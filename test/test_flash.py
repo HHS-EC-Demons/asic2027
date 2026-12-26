@@ -115,6 +115,7 @@ async def flash_limits(dut, prog):
         # more tries confirm a clock, or a lower one
         while True:
             mhz /= 1.06
+            assert mhz > 1.9
             await slow()
             f.half = round(500000 / mhz)
             if await good(f, data, name, rnd, 20):
