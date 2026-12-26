@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1/4, 2/4, 3/4, 4/4]
+        part: [1/4, 2/4, 3/4, 4/4, jtag]
     steps:
       - uses: actions/checkout@v7
         with:
