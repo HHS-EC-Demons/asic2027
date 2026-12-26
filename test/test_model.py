@@ -10,7 +10,7 @@ import fuzz
 import plants
 
 from chip import asm
-from compare import OUT, QUIRKS, WIRE, Bench, Case, check, judge, on_rtl, replay
+from compare import OUT, WIRE, Bench, Case, check, judge, on_rtl, replay
 from model import Model
 
 START = "wire ck=ui4\n do 1 { rise: }\n"     # ui4 rises at clock 0
@@ -1043,13 +1043,7 @@ ask("sync skips a bit", """
         st x, [0]
 """, {"ui2": [90, 240]})
 
-BUGS = ("high counts from a rise it did not see", "idle before ck rises for high",
-        "get before put in one round", "claim on a word after get", "time read beside a stream",
-        "a long silence on tape", "open drain on an inverted wire", "second put of a stuffed bit",
-        "idle after a stream heard nothing for long", "release of an inverted net",
-        "words nobody reads beside words to send", "mark beside a listener far behind")
-UNLIKE = BUGS[8], BUGS[11]      # a model has no switch for these
-ask(BUGS[2], """
+ask("get before put in one round", """
         wire in=ui1 out=uo0
         mov p, 100
         mov io, 0b0110
@@ -1057,7 +1051,7 @@ ask(BUGS[2], """
         mov x, io
         st x, [0]
 """, high=["ui1"])
-ask(BUGS[3], """
+ask("claim on a word after get", """
         wire in=ui1 out=uo0
         mov p, 100
         mov h, bad
@@ -1067,7 +1061,7 @@ ask(BUGS[3], """
         st x, [0]
 bad:    halt
 """, high=["ui1"])
-ask(BUGS[4], """
+ask("time read beside a stream", """
         wire in=ui1 out=uo0
         mov p, 200
         do 2 stream { p: get }
@@ -1077,7 +1071,7 @@ ask(BUGS[4], """
         idle
         do 1 { p: d0 }
 """)
-ask(BUGS[8], """
+ask("idle after a stream heard nothing for long", """
         wire in=ui1 ck=ui1 out=uo0
         mov p, 35000
         spawn other
@@ -1135,7 +1129,7 @@ ask("event overdue by 80000 clocks", """
 other:  do 2 { p: }
         push 1, x
 """, end=140000)
-ask(BUGS[5], """
+ask("a long silence on tape", """
         wire in=tape0 ck=tape0
         mode tape
         mov p, 4000
@@ -1148,20 +1142,20 @@ ask(BUGS[5], """
         sub x, t, x
         st x, [0]
 """, {"ui0": [100, 3340]}, end=9000)
-ask(BUGS[6], """
+ask("open drain on an inverted wire", """
         wire out=uio0
         mode od inv_out
         mov p, 100
         do 2 { p: d0 ; p: d1 }
 """)
-ask(BUGS[7], """
+ask("second put of a stuffed bit", """
         wire out=uo0
         mode stuff=2
         mov p, 100
         mov io, 0b0110
         do 4 { p: put ; p: putn }
 """)
-ask(BUGS[0], """
+ask("high counts from a rise it did not see", """
         wire ck=ui1 out=uo0
         mov p, 200
         do 1 { high: d0 }
@@ -1179,7 +1173,7 @@ bad:    mov io, 3
         do 2 { p: put }
         do 1 { p: d0 }
 """)
-ask(BUGS[1], """
+ask("idle before ck rises for high", """
         wire ck=ui1 out=uo0
         mov p, 200
         do 1 stream { high: }
@@ -1308,7 +1302,7 @@ ask("burst without bits after a wrong stuffed bit", """
         halt
 bad:    do 2 { p: d0 ; p: d1 }
 """, {"ui1": [15]})
-ask(BUGS[9], """
+ask("release of an inverted net", """
         wire in=net0 out=net0
         mode inv_out
         mov p, 100
@@ -1321,7 +1315,7 @@ ask(BUGS[9], """
 low:    mov x, 2
         st x, [0]
 """)
-ask(BUGS[10], """
+ask("words nobody reads beside words to send", """
         wire in=ui1 out=uo0
         mov p, 30
         mov io, 5
@@ -1332,7 +1326,7 @@ ask(BUGS[10], """
         mov x, 1
         st x, [0]
 """)
-ask(BUGS[11], """
+ask("mark beside a listener far behind", """
         wire in=tape0 ck=tape0
         mov p, 1000
         mark ui0
@@ -1351,9 +1345,9 @@ other:  do 1 { p: }
         push 1, x
 """, {"ui0": [100, 700, 1500, 2500]}, end=6000)
 
-# what rtl gets wrong on a single clock, with K for a number that moves this clock
+# an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
-    "lost write": """
+    "write meets delivery": """
         wire in=ui1 out=uo0
         mov p, K
         mov io, 1
@@ -1363,7 +1357,7 @@ RACES = {
         mov x, stat
         st x, [0]
 """,
-    "idle meets fail": """
+    "idle meets a failed claim": """
         wire in=ui1 out=uo0
         mov p, K
         mov h, bad
@@ -1401,46 +1395,36 @@ async def compare(dut, names, **kw):
 
 @cocotb.test()
 async def answers(dut):
-    names = [n for n in ASKS if n not in UNLIKE]
-    wrong = await compare(dut, names)
-    assert not wrong, f"{len(wrong)} of {len(names)} differ, {', '.join(wrong)}"
-
-
-@cocotb.test()
-async def known_bugs(dut):
-    """rtl still differs from its manual on these, so this fails once one is fixed"""
-    wrong = await compare(dut, BUGS, quirks=set(), settle=False)
-    assert wrong == list(BUGS), f"fixed, {', '.join(set(BUGS) - set(wrong))}"
+    wrong = await compare(dut, list(ASKS))
+    assert not wrong, f"{len(wrong)} of {len(ASKS)} differ, {', '.join(wrong)}"
 
 
 @cocotb.test()
 async def races(dut):
-    """a word or a stop gets lost on one clock, this fails once rtl keeps both"""
+    """an instruction meets an event on every clock around it"""
     b = Bench(dut)
     await b.start()
-    seen = {quirk: [] for quirk in RACES}
-    for quirk, text in RACES.items():
+    late = set()
+    for name, text in RACES.items():
         for k in range(4, 40):
-            ask(quirk, text.replace("K", str(k)))
-            c = case(quirk)
+            ask(name, text.replace("K", str(k)))
+            c = case(name)
             rtl = await on_rtl(b, c)
             off = replay(rtl, c)[1]
-            assert not off, f"{quirk} {k}, {off}"
-            if replay(rtl, c, quirks=QUIRKS - {quirk})[1]:
-                seen[quirk].append(k)
-                print(f"ASK {quirk} at p {k}, mem {rtl.mem[0]:x}")
-    assert all(seen.values()), f"fixed, {seen}"
+            assert not off, f"{name} {k}, {off}"
+            late.add((name, rtl.status["late"] & 1))
+    assert ("write meets delivery", 1) in late, "no word was lost, so late was not checked"
 
 
 @cocotb.test()
 async def first_delay(dut):
-    """a thread started by a host counts from an event of another thread, this fails once fixed"""
+    """a thread started by a host counts from its start"""
     prog = asm.assemble("""
 a:      mov p, 50000
         do 1 { now: ; p: }
         halt
 b:      wire out=uo0
-        mov p, 100
+        mov p, 1000
         do 1 { p: d0 }
         halt
 """)
@@ -1451,11 +1435,9 @@ b:      wire out=uo0
     await b.c.frame(6, words=[prog.labels["a"]])
     await b.c.cycles(1000)
     await b.c.frame(6, words=[prog.labels["b"]])
-    began = b.clock()
-    await b.c.cycles(60000)
-    after = [k - began for k, _ in b.trace.get(8, [])]
-    print(f"ASK first delay of 100 clocks took {after}")
-    assert after and after[0] > 1000, "fixed"
+    await b.c.cycles(2000)
+    falls = [k for k, _ in b.trace.get(8, [])]
+    assert falls == [b.born[1] + 1001], f"{falls} after a start at {b.born}"
 
 
 @cocotb.test()
