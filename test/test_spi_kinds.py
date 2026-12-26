@@ -115,3 +115,52 @@ async def low_bit_first(dut, mode):
     await c.push(0, [0x01, 0x80, 0x35, 0x1C7])
     assert await c.drain(1, 4) == [0x5A, 0x01, 0x80, 0x35]
     assert p.got == [0x01, 0x80, 0x35, 0xC7]
+
+
+def words(data):
+    data = data + [0] * (len(data) & 1)
+    return [a << 8 | b for a, b in zip(data[::2], data[1::2])]
+
+
+@cocotb.test()
+@cocotb.parametrize(step=[2, 5])
+async def quad(dut, step):
+    c, b = await on_board(dut)
+    rnd = random.Random(step)
+    data = [rnd.getrandbits(8) for _ in range(256)]
+    f = spi_kinds.QuadFlash(b, CS, SCK, [1, 2, 4, 5], data)
+    cocotb.start_soon(f.run())
+    await c.run("quad_ctrl", LINES=4, STEP=step)
+    # address on four lines, then on one
+    await c.push(0, [0xEB, 2 | 8 << 8, 0x1234, 0x5600])
+    assert await c.drain(1, 8) == words(data[0x56:0x66])
+    await c.push(0, [0x16B, 2 | 1 << 8, 0x1234, 0x21])
+    assert await c.drain(1, 1) == words(data[0x21:0x23])
+    # write enable, then address and 13 bytes on four lines
+    new = [rnd.getrandbits(8) for _ in range(13)]
+    await c.push(0, [0x06, 0, 0x38, 8] + words([0, 0, 0xF8] + new))
+    data[0xF8:0xF8 + 8] = new[:8]
+    data[0:5] = new[8:]
+    await c.push(0, [0xEB, 2 | 24 << 8, 0, 0xF000])
+    assert await c.drain(1, 24) == words((data + data)[0xF0:0xF0 + 48])
+    assert f.mem == data and f.writes == 1
+    assert abs(f.fastest - 4 * step * CLK_PS) < 50
+    assert not b.clashes
+    assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+@cocotb.parametrize(step=[2, 6])
+async def dual(dut, step):
+    c, b = await on_board(dut)
+    rnd = random.Random(step)
+    data = [rnd.getrandbits(8) for _ in range(256)]
+    f = spi_kinds.QuadFlash(b, CS, SCK, [1, 2, 4, 5], data)
+    cocotb.start_soon(f.run())
+    await c.run("quad_ctrl", LINES=2, STEP=step)
+    for at, n in ((0x40, 1), (0xF1, 24), (0x07, 5)):
+        await c.push(0, [0x13B, 2 | n << 8, 0x0042, at])
+        assert await c.drain(1, n) == words((data + data)[at:at + 2 * n])
+    assert abs(f.fastest - 2 * step * CLK_PS) < 50
+    assert not b.clashes
+    assert (await c.status())["late"] == 0
