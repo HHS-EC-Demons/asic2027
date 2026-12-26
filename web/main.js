@@ -16,6 +16,8 @@ let next = null; // newest story, maybe told before our scene was ready
 let reel = null; // and what our gates did during it
 let source = null; // text of identify.s
 let soon = 0; // timer until typed letters are sent
+let newest = 0; // number of our newest run, older ones say nothing
+let reading = null; // its message until our chip has read it
 
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 const plain = (text) => text.normalize("NFKD").replace(/[^ -~]/g, "").trim();
@@ -32,9 +34,10 @@ function hide() {
 async function run(text) {
   clearTimeout(soon);
   const typed = [...new TextEncoder().encode(text)];
-  const trace = new Trace();
+  const trace = new Trace(), mine = ++newest;
   let heard = false;
   next = null;
+  reading = text;
   document.body.dataset.state = "busy";
   try {
     if (!source) {
@@ -43,9 +46,11 @@ async function run(text) {
       source = await answer.text();
     }
   } catch {
-    return fail("Program did not load. Check your connection, then press Send again.");
+    if (mine === newest) fail("Program did not load. Check your connection, then press Send again.");
   }
+  if (mine !== newest || !source) return;
   post({ source, choice: hide(), bytes: typed }, (m) => {
+    if (mine !== newest) return;
     if (m.error) return fail(m.error);
     if (m.trace) {
       trace.add(m.trace);
@@ -55,6 +60,7 @@ async function run(text) {
       }
     }
     if (!m.result) return;
+    reading = null;
     next = new Story({ trace, result: m.result, typed });
     if (!next.found) return fail("Our chip could not read that. Type a longer message, then press Send.");
     $("answer").textContent = `Our chip read ${next.text}`;
@@ -66,6 +72,7 @@ async function run(text) {
 }
 
 function fail(text) {
+  reading = null;
   $("answer").textContent = text;
   document.body.dataset.state = "failed";
   stage?.stop();
@@ -92,7 +99,7 @@ form.addEventListener("submit", (e) => {
   field.value = text;
   field.blur();
   stage?.play(text);
-  if (next?.typed !== text) run(text);
+  if (![next?.typed, reading].includes(text)) run(text);
 });
 field.addEventListener("input", (e) => {
   field.setCustomValidity("");
