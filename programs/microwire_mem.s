@@ -25,12 +25,11 @@ hunt:   do 1 { rise: is1 }              # zeros before a start bit do not count
         and z, x, 63
         shr x, 4
         bset x, 3, read
+        beq x, 2, clear
         beq x, 1, all
         bset x, 2, write
-        beq x, 2, clear
         shr x, 1                        # 3 enables writes, 0 disables
         st x, [EN]
-rest:   do 16 { rise: }
         jmp rest
 
 read:   bset x, 2, erase
@@ -41,22 +40,24 @@ again:  ld io, [z]
         and z, 63
         jmp again
 
+all:    do 16 { rise: get }
+        mov q, 64
+        mov z, 0
+        mov y, io
+        jmp ready
+write:  do 16 { rise: get }
+        mov q, 1
+        mov y, io
+        jmp ready
+erase:  mov q, 1
+        jmp ones
 clear:  mov q, 64
         mov z, 0
-        jmp ones
-erase:  mov q, 1
 ones:   mov y, 0xffff
-        jmp ready
-all:    mov q, 64
-        mov z, 0
-        do 16 { rise: get }
-        jmp data
-write:  mov q, 1
-        do 16 { rise: get }
-data:   mov y, io
 ready:  ld x, [EN]
         beq x, 0, rest
         mov h, save                     # select falling starts a write
+rest:   do 16 { rise: }
         jmp rest
 save:   guard off
         mov x, 1
