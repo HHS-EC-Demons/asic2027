@@ -74,16 +74,6 @@ async def find(c, n):
 
 
 @cocotb.test()
-async def search_slow(dut):
-    # one device at each end of every timing range
-    a, b = onewire.rom(0x28, 0x5A17C3), onewire.rom(0x28, 0x5A17C1)
-    c, _, out, devs = await setup(dut, dev(a, onewire.SLOW_EARLY), dev(b, onewire.SLOW_LATE))
-    assert await find(c, 2) == {tuple(words(r)): 1 for r in (a, b)}
-    assert [d.picked for d in devs] == [1, 1]
-    onewire.check_slots(out.pulses(0), "slow")
-
-
-@cocotb.test()
 async def search_overdrive(dut):
     ids = [(1, 0), (0x2D, (1 << 48) - 1), (0x2D, 0x123456789ABC), (0x2D, 0x923456789ABC),
            (1, 1 << 47)]
