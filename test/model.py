@@ -169,7 +169,6 @@ class Burst:
         self.counter = next((i for i, e in enumerate(self.events)
                              if (e.data in (PUT, PUTN) if self.puts else e.get)), None)
         self.extra = False      # bit of this round was stuffed
-        self.bit = None         # bit sent in this round
         self.due = 0            # time of current event, for triggers that count
 
     def take(self, th):
@@ -366,21 +365,24 @@ class Model:
         owed, counts = bool(m.stuff and th.count >= m.stuff), b.at == b.counter
         if counts:
             b.extra = owed
-        if counts or b.bit is None:
-            b.bit = stuffed if owed else data
-        out = b.bit             # same for a whole round
+        elif b.counter is None:
+            owed = False
+        elif b.at > b.counter:  # goes on with a bit moved by its first event
+            owed, stuffed = b.extra, th.prior if m.same else 0
+        out = stuffed if owed else data
         bit = int(inp == th.last) if m.nrzi else inp
         wo = th.r[PINS] >> 10 & 31
         mine = th.level ^ m.inv_out
         if counts and b.extra and not b.puts and bit != stuffed:
             return False
-        if not [True, inp == 0, inp == 1, inp == mine, bit == data, inp == th.last,
+        if not [True, inp == 0, inp == 1, inp == mine, bit == out, inp == th.last,
                 inp != th.last, inp != ck][e.claim]:
             return False
         if e.get:
             th.last = inp
             if not b.extra and b.round < b.n:       # a last round may only hold a stuffed bit
                 b.got = b.got & ~(1 << at) | bit << at
+                b.word = b.word & ~(1 << at) | bit << at    # so a later put relays it
         if e.data:
             put = out ^ (e.data == PUTN)
             if m.nrzi:
@@ -410,7 +412,7 @@ class Model:
         """every round moves one bit, unless that bit was stuffed"""
         m = th.mode
         b.round += not b.extra
-        b.extra, b.bit = False, None
+        b.extra = False
         due = m.stuff and th.count >= m.stuff and b.counter is not None
         if b.round < b.n or due:
             return              # a last bit may still need a stuffed one

@@ -71,7 +71,7 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 
 Delays count from when an event was due, so instruction time between bursts causes no drift. An event that is already overdue fires at once and sets `late`. A delay of 0 is always overdue, so its event fires one clock after last event. A thread counts 65534 clocks since its last event and no more, so after a longer gap its next event fires at once and later delays count from there. A thread started by a host counts from its start.
 
-Each round moves one bit, so a second `put` repeats it and `get` never changes it. With no word waiting, `put` sends zeros. Two actions on one wire in one event have no defined result.
+Each round moves one bit, so a second `put` repeats it. After a `get`, a `put` or `ismatch` in that same round uses a bit just received, which relays a wire one event later. With no word waiting, `put` sends zeros. Two actions on one wire in one event have no defined result.
 
 A `do` takes a waiting `io` word, even with no `put`. A thread stops at its next `do` until a running burst ends. `do 8 stream { ... }` instead repeats without end, delivering a word every 8 rounds and taking a new word from `io` whenever one waits, and a thread keeps running beside it. `late` is also set when a stream delivers a word before its last one was read, or on a clock where one is written. With no word waiting, a sending stream ends after its last word. A receiving stream ends at a failed claim or `idle`. After a failed claim, words already delivered can still be read, and its next `do`, `sync` or empty `io` read goes to `h`.
 
