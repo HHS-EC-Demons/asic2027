@@ -289,3 +289,55 @@ function pickNext(by) {
   const life = list[Math.min(list.length - 1, Math.max(0, at + by))];
   if (life) pick(life);
 }
+
+// ---- time ----
+function move(clock) {
+  waves.picked = null;
+  waves.move(clock);
+  refresh();
+}
+
+function whole() {
+  seat = null;
+  waves.show(waves.zero, race.trace.clock);
+}
+
+function page(by) {
+  const { rounds, clock, winner } = race.trace;
+  if (!rounds.length) return;
+  stopPlay();
+  seat = seat === null ? (by > 0 ? 0 : rounds.length - 1) : Math.min(rounds.length - 1, Math.max(0, seat + by));
+  const { start: from, end } = rounds[seat];
+  const to = Math.min(clock, rounds[seat + 1]?.start ?? (winner ? winner.won : end));
+  const edge = (to - from) * 0.02;
+  waves.show(from - edge, to + edge);
+  move(to);
+}
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)");
+
+function play() {
+  if (playing) return stopPlay();
+  const { trace } = race;
+  if (waves.head >= trace.clock) {
+    waves.head = waves.zero;
+    if (seat !== null) whole();
+  }
+  $("play").textContent = "Pause";
+  let last = performance.now();
+  const step = (t) => {
+    playing = requestAnimationFrame(step);
+    if (calm.matches && t - last < 500) return; // steps instead of motion
+    const clock = waves.head + (t - last) / 1000 * Number($("speed").value) * MS;
+    last = t;
+    move(Math.min(trace.clock, clock));
+    if (clock >= trace.clock) stopPlay();
+  };
+  playing = requestAnimationFrame(step);
+}
+
+function stopPlay() {
+  cancelAnimationFrame(playing);
+  playing = null;
+  $("play").textContent = "Play";
+}
