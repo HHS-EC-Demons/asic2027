@@ -12,12 +12,13 @@ cover: depth 40
 smtbmc bitwuzla
 
 [script]
-read -formal -sv core_props.sv
-read -formal -sv core.v thread.v family.v alu.v wires.v tape.v mem.v
-prep -top core_props
+read -formal -sv any_mem.sv core.v thread.v family.v alu.v wires.v tape.v mem.v
+hierarchy -top core -chparam N 4
+prep -top core
 
 [files]
-core_props.sv
+any_mem.sv
+core_props.svh
 ../src/core.v
 ../src/thread.v
 ../src/family.v

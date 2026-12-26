@@ -548,4 +548,8 @@ module core #(
     end
   end
 
+`ifdef FORMAL
+`include "core_props.svh"
+`endif
+
 endmodule
