@@ -48,6 +48,14 @@ class Bench:
         for i, v in prog.data.items():
             self.data[i].value = v
 
+    def state(self):
+        """what a host would read, on this very clock"""
+        x = self.core
+        status = {k: int(getattr(x, "s_" + k).value) for k in ("alive", "solo", "late")} | {"irq": int(x.irq.value)}
+        ends = [(int(x.rp[q].value), int(x.wp[q].value)) for q in range(8)]
+        return status, {q: [int(self.data[128 + 16 * q + i % 16].value) for i in range(r, r + (w - r) % 32)]
+                        for q, (r, w) in enumerate(ends) if r != w}
+
     def clock(self):
         """rising edges since reset ended"""
         return int((get_sim_time("ps") - self.zero) / CLK_PS + 0.5)
@@ -123,10 +131,11 @@ class Case:
     """one program, its input levels over time, and where to look afterwards"""
 
     def __init__(self, prog, waves, starts=(0,), ui=0, uio=0xFF, end=2000, mem=(), regs=(),
-                 polys=POLYS):
+                 polys=POLYS, peek=False):
         self.prog, self.waves, self.starts = prog, sorted(waves), starts
         self.ui, self.uio, self.end = ui, uio, end      # end counts clocks after first wave
         self.mem, self.regs, self.polys = mem, regs, polys
+        self.peek = peek        # look inside instead of asking as a host, threads may still run
 
 
 class Seen:
@@ -162,12 +171,17 @@ async def on_rtl(b, case, load=True):
     await c.cycles(s.zero + case.end - b.clock())
     ran = time.time()
     s.trace = tidy(b.trace)
-    s.issued = [(slot, k, wait) for k, (slot, wait) in b.issued.items()]
-    s.status = await c.status()
+    # an instruction on this very clock has done nothing yet
+    s.issued = [(slot, k, wait) for k, (slot, wait) in b.issued.items() if k < b.clock()]
+    if case.peek:
+        s.status, s.queues = b.state()
+    else:
+        s.status = await c.status()
     s.mem = {a: int(b.data[a].value) for first, n in case.mem for a in range(first, first + n)}
     s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
-    s.queues = {q: [v for v in await c.pull(q, 16) if v is not None]
-                for q in range(8) if s.status["queues"] >> q & 1}
+    if not case.peek:
+        s.queues = {q: [v for v in await c.pull(q, 16) if v is not None]
+                    for q in range(8) if s.status["queues"] >> q & 1}
     s.took = {"load": ready - began, "run": ran - ready, "read": time.time() - ran}
     return s
 
