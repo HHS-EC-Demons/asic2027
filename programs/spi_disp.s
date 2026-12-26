@@ -18,11 +18,10 @@ word:   do 1 { now: }
         jmp done
 read:   do 8 now { q: dz c0 ; q: c1 get }
         push 1, io
-done:   do 1 { p: }
+done:   do 1 { now: ; p: }
         bset x, 9, end
         pull x, 0
         jmp word
-end:    do 1 { now: c0 }
-        do 1 { p: }
+end:    do 1 { now: c0 ; p: }
         pin uio0, high
         jmp idle
