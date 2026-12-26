@@ -9,6 +9,10 @@ on:
       - .github/workflows/area.yaml
   workflow_dispatch:
 
+concurrency:
+  group: area-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   area:
     runs-on: ubuntu-26.04
