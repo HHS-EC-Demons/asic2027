@@ -670,6 +670,57 @@ other:  do 1 { p: d0 }
         mov x, t
         st x, [2]
 """)
+ask("setting written beside a burst", """
+        wire in=ui1 out=uo0
+        mov p, 100
+        do 2 { p: d1 ; p: d0 }
+        mov p, 30
+        wire in=ui1 out=uo1
+        mode inv_out
+        do 1 { p: d1 }
+        mov x, t
+        st x, [0]
+""")
+ask("handler written beside a burst", """
+        wire in=ui1 out=uo0
+        mov p, 300
+        mov h, one
+        do 1 { p: is1 }
+        mov h, two
+        sync
+        halt
+one:    mov x, 1
+        st x, [0]
+        halt
+two:    mov x, 2
+        st x, [0]
+""")
+ask("queues", """
+        push 0, id
+        push 0, p
+        mov x, 5
+        push 3, x
+        push 3, x
+        pull y, 3
+        mov x, 20
+fill:   push 5, x
+        dec x, fill
+""", mem=[(0, 1), (128, 2), (176, 2), (208, 16)])
+ask("irq", "irq\n")
+ask("four reads of one crc", """
+        mov x, 0
+        crc id, 8
+        mov x, 0x1234
+        mov y, 0x5678
+        crc y, 8, slot1
+        st x, [0]
+        mov x, 0x1234
+        crc y, 8, slot1, wide
+        st x, [1]
+        st y, [2]
+        crc p, 1, slot0
+        st x, [3]
+""", polys=(0xA001, 0xEDB88320))
 
 
 @cocotb.test()
