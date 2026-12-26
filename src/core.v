@@ -58,7 +58,7 @@ module core #(
   wire [7:0] t_step;
   wire [3:0] tl;
   wire t_live, t_ok;
-  wire [23:0] pin = {tl, out_val[19:16], pad_in};
+  wire [23:0] pin = {tl, out_val[19:16] | ~out_oe[19:16], pad_in};
 
   // ---- thread slots ----
   wire [N-1:0] alive, solo, refute, die, elig, run, rf, late, hold, taped;
