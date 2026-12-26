@@ -76,6 +76,7 @@ async def stepper(dut):
         assert level == (n < 0)
         assert not [t for t, _ in way.edges if mine[0][0] - 0.65 <= t <= mine[-1][0] + mine[-1][1]]
         profile([t for t, _ in mine], tick * 1e-6, start / 32768, top / 32768, ramp / 32768)
+    assert (await c.status())["late"] == 0
 
 
 def profile(times, tick, start, top, ramp):

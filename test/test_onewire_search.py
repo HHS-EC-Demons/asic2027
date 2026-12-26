@@ -14,3 +14,4 @@ async def search_slow(dut):
     assert await find(c, 2) == {tuple(words(r)): 1 for r in (a, b)}
     assert [d.picked for d in devs] == [1, 1]
     onewire.check_slots(out.pulses(0), "slow")
+    assert (await c.status())["late"] == 0

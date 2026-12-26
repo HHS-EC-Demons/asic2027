@@ -62,3 +62,4 @@ async def one_led(dut):
     await leds.send(put, leds.to_bits(first))
     assert await collect(c, 1, 2) == [0x12, 0x3456]
     assert [leds.to_bytes(f) for f in leds.decode(out, "ws2812b")] == [rest, rest]
+    assert (await c.status())["late"] == 0
