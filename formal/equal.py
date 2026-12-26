@@ -7,6 +7,7 @@ usage equal.py SOURCE GATES.v CELLS.lib
 """
 
 import collections
+import functools
 import json
 import pathlib
 import random
@@ -146,35 +147,47 @@ def shared(gold, gate):
     return sorted({name for net in (gold, gate) for name, _ in net.free.values()})
 
 
+def levels(roll):
+    """random levels, in most tries one level is rare, so registers which seldom change show up too"""
+    a, b, c, d, e = (roll.getrandbits(TRIES) for _ in range(5))
+    quarter = TRIES // 4
+    parts = [a, a & b & c, a | b | c, a & b & c & d & e]
+    return sum((part >> quarter * k & (1 << quarter) - 1) << quarter * k for k, part in enumerate(parts))
+
+
 def told(gold, gate, found):
     """pairs others by what each does next, with all of these at reset and everything else at random"""
-    roll = random.Random(1)
+    roll, trail, stuck = random.Random(1), collections.defaultdict(tuple), 0
     while True:
         left = sorted(gold.flops.keys() - set(found.values()))
         lost = sorted(gate.flops.keys() - found.keys())
-        print(len(left), "registers and", len(lost), "flip-flops without a partner")
-        if not left or not lost:
+        if not stuck:
+            print(len(left), "registers and", len(lost), "flip-flops without a partner")
+        if not left or not lost or stuck == 40:
             return left, lost
         tie(gold, gate, found)
         start = {f: EVERY * gold.flops[f].first for f in left} | dict.fromkeys(lost, 0)
-        inputs = {name: roll.getrandbits(TRIES) for name in shared(gold, gate)} | {f"{f}.now": v for f, v in start.items()}
+        inputs = {name: levels(roll) for name in shared(gold, gate)} | {f"{f}.now": v for f, v in start.items()}
         sure = {gold.sure[net] for net, _ in gold.want.values() if net in gold.sure}
         a, b = gold.run(inputs, EVERY, *sure), gate.run(inputs, EVERY)
         known = EVERY
         for net in sure:
             known &= a[net] or EVERY
+        for side, flops in (a, left), (b, lost):
+            for f in flops:
+                trail[f] += (side[f"{f}.next"] ^ start[f]) & known,
         alike = collections.defaultdict(lambda: ([], []))
-        for f in left:
-            alike[(a[f"{f}.next"] ^ start[f]) & known][0].append(f)
-        for f in lost:
-            alike[b[f"{f}.next"] & known][1].append(f)
-        print(len(alike), "ways to go on, seen on", known.bit_count(), "states")
+        for k, flops in enumerate((left, lost)):
+            for f in flops:
+                alike[trail[f]][k].append(f)
         new = {there[0]: here[0] for here, there in alike.values() if len(here) == len(there) == 1}
-        if not new:  # flip-flops which do alike may share out their names in any way
+        if not new and stuck > 6:  # flip-flops which do alike may share out their names in any way
             new = {f: g for here, there in alike.values() if len(here) == len(there) for g, f in zip(here, there)}
-        if not new:
-            return left, lost
-        found |= new
+        stuck += 1
+        if new:
+            found |= new
+            trail.clear()
+            stuck = 0
 
 
 def group(names):
@@ -196,8 +209,19 @@ def write(path, inputs, parts, results):
         print(".end", file=f)
 
 
-def abc(gold, gate):
-    """hands both sides to abc, where our source leaves a level open both must only agree once it is known"""
+def same(inputs, **sides):
+    """hands two netlists to abc, true once it has a proof that no input tells them apart"""
+    for name, (parts, results) in sides.items():
+        write(f"{name}.blif", inputs, parts, results)
+    script = "; ".join(f"read_blif {name}.blif; strash; print_stats; write_aiger {name}.aig" for name in sides)
+    files = " ".join(f"{name}.aig" for name in sides)
+    out = subprocess.run(["yosys-abc", "-c", f"{script}; &cec -v {files}"], capture_output=True, text=True).stdout
+    print(out)
+    return "Networks are equivalent" in out
+
+
+def equal(gold, gate):
+    """where our source leaves a level open, both sides must only agree once it is known"""
     one, other, inputs = {}, {}, shared(gold, gate)
     for name, (net, low) in gold.want.items():
         also = [(f"s.{gold.sure[net]}", 0)] if net in gold.sure else []
@@ -205,12 +229,25 @@ def abc(gold, gate):
         net, low = gate.want[name]
         other[name] = [(f"g.{net}", low), *also]
     gold.want |= {f"known {net}": (net, 0) for net in gold.sure.values()}
-    write("source.blif", inputs, [("s.", gold)], one)
-    write("gates.blif", inputs, [("g.", gate), ("s.", gold)], other)
-    script = "; ".join(f"read_blif {n}.blif; strash; print_stats; write_aiger {n}.aig" for n in ("source", "gates"))
-    out = subprocess.run(["yosys-abc", "-c", f"{script}; &cec -v source.aig gates.aig"], capture_output=True, text=True).stdout
-    print(out)
-    return "Networks are equivalent" in out
+    return same(inputs, source=([("s.", gold)], one), gates=([("g.", gate), ("s.", gold)], other))
+
+
+def known(gold, opens, slots):
+    """slot numbers stay below their count from reset on, and while these do every level is known"""
+    ids, low = collections.defaultdict(dict), sum(1 << v for v in range(slots))
+    for flop, at in gold.flops.items():
+        for name in gold.names[at.q]:
+            if found := re.fullmatch(r"(.*\b\w*tid|.*\.root)\[([0-3])\]", name):
+                ids[found[1]][int(found[2])] = at
+    print("slot numbers in", ", ".join(sorted(ids)))
+    if any(sum(bits[i].first << i for i in range(4)) >= slots for bits in ids.values()):
+        return False
+    now = [gold.add([bits[i].q for i in range(4)], low) for bits in ids.values()]
+    then = [gold.add([bits[i].next for i in range(4)], low) for bits in ids.values()]
+    before, after = (functools.reduce(lambda a, b: gold.add([a, b], 0b1000), nets, "1") for nets in (now, then + sorted(opens)))
+    good = gold.add([before, after], 0b1101)
+    gold.want["good"] = good, 0
+    return same(shared(gold, gold), always=([("s.", gold)], {"good": [(f"s.{good}", 0)]}), true=([], {"good": []}))
 
 
 def main(folder, path, lib):
@@ -223,7 +260,7 @@ def main(folder, path, lib):
     left, lost = told(gold, gate, found)
     tie(gold, gate, found)
     if lost:
-        stop(f"no register for {group(lost)}, {[gate.names[gate.flops[f].q] for f in lost[:20]]}")
+        stop(f"no register for {group(lost)}, {[gate.names[gate.flops[f].q] for f in lost[:20]]}, left are {', '.join(left[:40])}")
     for f in left:  # a layout leaves out registers which never leave their first level, so both sides must agree on that
         q, first = gold.flops[f].q, gold.flops[f].first
         del gold.free[q], gold.want[f"{f}.reset"]
@@ -244,9 +281,14 @@ def main(folder, path, lib):
     if wrong:
         stop(f"{group(wrong)}, most often {max(wrong, key=wrong.get)}")
     results = len(gold.want)
-    if not abc(gold, gate):
+    if not equal(gold, gate):
         stop("no proof")
     print(f"PROVED all {results} results equal, for any input and from any state")
+    if opens:
+        slots = int(re.search(r"SLOTS = (\d+)", pathlib.Path(folder, "top.v").read_text())[1])
+        if not known(gold, set(opens.values()), slots):
+            stop("no proof that every level is known")
+        print(f"PROVED no result ever reads a level nobody set, with {slots} slots")
 
 
 main(*sys.argv[1:])
