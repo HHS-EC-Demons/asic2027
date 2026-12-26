@@ -71,3 +71,44 @@ step:   ld z, [STEP]
         jal p, rest
         jmp step
 
+polls:  ld y, [TARGET]
+        or y, 128
+        st y, [TARGET]
+        mov y, DATA0
+        st y, [WANT]
+        mov y, 3
+        st y, [TRIES]
+poll:   mov z, EVERY
+        jal p, rest
+        mov y, IN
+        jal p, once
+        beq y, 1, poll          # nothing new
+        beq y, 2, gone
+        beq y, 3, miss
+        mov y, 3
+        st y, [TRIES]
+        beq z, 0, poll
+        mov y, 0x200
+        push 1, y
+        jmp poll
+miss:   ld y, [TRIES]
+        sub y, 1
+        st y, [TRIES]
+        bne y, 0, poll
+gone:   mov y, 0x300
+        push 1, y
+        jmp begin
+
+# control transfer for step z, y ends 0 if it worked
+control: st p, [LINK]
+        st z, [PTR]             # steps start at word 0
+        mov y, 4
+        st y, [WORDS]
+        mov y, DATA0
+        st y, [PID]
+        mov y, SETUP
+        jal p, sure
+        bne y, 0, back
+        mov y, DATA1
+        st y, [PID]
+        st y, [WANT]
