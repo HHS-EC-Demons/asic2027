@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """small programs with one question each, answered by rtl and by a reference model"""
 
+import time
 import traceback
 
 import cocotb
 
+import fuzz
+import plants
+
 from chip import asm
-from compare import OUT, WIRE, Bench, Case, check
+from compare import OUT, WIRE, Bench, Case, check, judge
 
 START = "wire ck=ui4\n do 1 { rise: }\n"     # ui4 rises at clock 0
 ASKS = {}
@@ -1072,3 +1076,25 @@ async def known_bugs(dut):
     """rtl still differs from its manual on these, so this fails once one is fixed"""
     wrong = await compare(dut, BUGS, quirks=set())
     assert wrong == list(BUGS), f"fixed, {', '.join(set(BUGS) - set(wrong))}"
+
+
+@cocotb.test()
+async def planted(dut):
+    """random programs notice every wrong model"""
+    b = Bench(dut)
+    await b.start()
+    left = {name: plants.planted(name) for name in plants.PLANTS}
+    began, seed = time.time(), 0
+    while left and time.time() - began < 400:
+        for profile in fuzz.PROFILES:
+            case = fuzz.case(seed, profile, 0)
+            case.prog.data = {k: 0 for k in range(case.mem[0][1])}
+            rtl, _, bad, _ = await check(b, case)
+            assert not bad, f"seed {seed} of {profile} differs before planting"
+            for name in list(left):
+                _, bad, _ = judge(rtl, case, left[name], more=())
+                if bad:
+                    print(f"PLANT {name}, {profile} {seed} 0, {bad[0]}")
+                    del left[name]
+        seed += 1
+    assert not left, f"not noticed, {', '.join(left)}"
