@@ -41,7 +41,7 @@ def yosys(name, script):
 
 def source(folder):
     files = " ".join(sorted(str(p) for p in pathlib.Path(folder).glob("*.v")))
-    net = Logic(yosys("source", f"read_verilog -sv {files}; hierarchy -check -top {TOP}; proc; flatten; "
+    net = Logic(yosys("source", f"read_verilog -sv {files}; hierarchy -check -top {TOP}; proc; flatten -noscopeinfo; "
                       "memory; opt_expr; opt_clean; techmap; opt_expr; opt_clean"))
     for name, cell in net.cells.items():
         kind, pins = cell["type"], cell["connections"]
