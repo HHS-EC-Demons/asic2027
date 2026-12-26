@@ -88,3 +88,128 @@ class Watcher:
     def clean(self):
         assert self.fastest >= 1e9 / self.khz * 0.999, "scl is too fast"
         assert not self.b.clashes, "something drove a wire high"
+
+
+class Side:
+    def __init__(self, board, name):
+        self.b, self.name = board, name
+
+    def pull(self, wire, v):
+        self.b.drive(wire, None if v else 0, self.name)
+
+
+class Memory(Side):
+    """registers at a 7 or 10 bit address, a first byte picks one, and pec adds check bytes"""
+
+    def __init__(self, board, addr, ten=False, pec=False, stretch=0, reads=2, delay=100):
+        super().__init__(board, f"mem{addr}")
+        self.addr, self.ten, self.pec, self.reads = addr, ten, pec, reads
+        self.stretch, self.delay = stretch, delay
+        self.mem = [(i * 13 + 5) & 255 for i in range(256)]
+        self.ptr = 0
+        self.spoil = 0              # flips bits of a check byte sent
+        self.bad = 0                # wrong check bytes heard
+        self.crc = []
+
+    async def bit(self):
+        """a bit at a rising scl, then waits for scl to fall"""
+        b = self.b
+        await b.to(SCL, 1)
+        v = b.level[SDA]
+        while True:
+            await First(b.moved[SCL].wait(), b.moved[SDA].wait())
+            if not b.level[SCL]:
+                return v
+            raise Stop if b.level[SDA] else Start
+
+    async def byte(self):
+        v = 0
+        for _ in range(8):
+            v = v << 1 | await self.bit()
+        self.crc.append(v)
+        return v
+
+    async def ack(self):
+        await Timer(self.delay, "ns")
+        self.pull(SDA, 0)
+        if self.stretch:
+            self.pull(SCL, 0)
+            await Timer(self.stretch, "ns")
+            self.pull(SCL, 1)
+        await self.bit()
+        await Timer(self.delay, "ns")
+        self.pull(SDA, 1)
+
+    async def send(self, v):
+        for i in reversed(range(8)):
+            self.pull(SDA, v >> i & 1)
+            await self.bit()
+            await Timer(self.delay, "ns")
+        self.pull(SDA, 1)
+        return not await self.bit()
+
+    async def run(self):
+        b = self.b
+        event = None
+        while True:
+            try:
+                if event is not Start:
+                    await b.fall(SDA)
+                    if not b.level[SCL]:
+                        continue
+                    self.crc = []
+                    self.chosen = False     # a 10 bit read needs this address written first
+                event = None
+                await b.until(SCL, 0)
+                await self.transfer()
+            except (Start, Stop) as e:
+                event = type(e)
+
+    async def transfer(self):
+        head = await self.byte()
+        if self.ten:
+            if head >> 1 != 0x78 | self.addr >> 8:
+                return
+            if head & 1 and not self.chosen:
+                return
+        elif head >> 1 != self.addr:
+            return
+        await self.ack()
+        if self.ten and not head & 1:
+            if await self.byte() != self.addr & 255:
+                return
+            self.chosen = True
+            await self.ack()
+        if head & 1:
+            n, going = 0, True
+            while going:
+                await Timer(self.delay, "ns")
+                if self.pec and n == self.reads:
+                    v = crc8(self.crc) ^ self.spoil
+                else:
+                    v = self.mem[self.ptr]
+                    self.ptr = (self.ptr + 1) & 255
+                self.crc.append(v)
+                going = await self.send(v)
+                n += 1
+        else:
+            await self.hear()
+
+    async def hear(self):
+        got = []
+        try:
+            self.ptr = await self.byte()
+            await self.ack()
+            while True:
+                got.append(await self.byte())
+                await self.ack()
+        except Stop:
+            if self.pec and got:
+                if crc8(self.crc):
+                    self.bad += 1
+                    raise
+                got.pop()
+            for v in got:
+                self.mem[self.ptr] = v
+                self.ptr = (self.ptr + 1) & 255
+            raise
