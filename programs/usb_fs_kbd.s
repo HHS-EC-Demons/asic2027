@@ -138,3 +138,46 @@ bytes:  mov y, io
         crc y, 8, slot1
         st y, [z+BUF]
         add z, 1
+        blt z, 12, bytes
+        jmp wrong
+whole:  xor x, 0xb001
+        bne x, 0, again
+        mov mode, TX
+        mov io, SYNC
+        mov p, LEAD
+        do 8 stream { p: put }
+        mov p, 5
+        mov x, ACK
+        ld y, [WANT]
+        beq y, 1, takes
+        ld x, [ANSWER]
+takes:  mov io, x
+        st z, [SIZE]
+        st zero, [WANT]
+        bne x, ACK, finish
+        push 4, y
+        bne y, 1, finish
+        mov x, NAK              # until brain knows better
+        st x, [READY]
+        st x, [ANSWER]
+        jmp finish
+
+shake:  mov mode, TX            # answer with pid x
+        mov io, SYNC
+        mov p, LEAD
+        do 8 stream { p: put }
+        mov p, 5
+        mov io, x
+        jmp finish
+
+give:   mov mode, TX            # send data of endpoint x
+        mov io, SYNC
+        mov p, LEAD
+        do 8 stream { p: put }
+        mov p, 5
+        mov z, x
+        ld y, [z+PIDS]
+        mov io, y
+        add x, 1
+        st x, [WAIT]
+        mov x, 0xffff
