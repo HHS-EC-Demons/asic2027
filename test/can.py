@@ -67,3 +67,43 @@ def stuff(bits):
             run = 1
     return out
 
+
+class Bus:
+    """wired and of all senders, each node is delay away from it"""
+
+    def __init__(self, delay_ns=60):
+        self.delay = delay_ns
+        self.nodes = []
+        self.level = 1
+
+    def attach(self, hear):
+        """returns a function a node drives its tx with"""
+        node = {"out": 1, "hear": hear}
+        self.nodes.append(node)
+
+        async def later(v):
+            await Timer(self.delay, "ns")
+            node["out"] = v
+            level = min(n["out"] for n in self.nodes)
+            if level != self.level:
+                self.level = level
+                await Timer(self.delay, "ns")
+                for n in self.nodes:
+                    n["hear"](level)
+
+        return lambda v: cocotb.start_soon(later(v))
+
+
+async def attach_chip(bus, chip, rx=0, tx=0):
+    drive = bus.attach(lambda v: chip.set_ui(rx, v))
+    last = 1
+    while True:
+        await chip.dut.uo_out.value_change
+        v = chip.uo(tx)
+        if v != last:
+            last = v
+            drive(v)
+
+
+class CanError(Exception):
+    pass
