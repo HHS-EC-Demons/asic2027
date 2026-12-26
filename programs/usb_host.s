@@ -112,3 +112,66 @@ control: st p, [LINK]
         mov y, DATA1
         st y, [PID]
         st y, [WANT]
+        ld z, [PTR]
+        ld x, [z+3]
+        beq x, 0, status
+        st x, [LEFT]
+more:   mov y, IN
+        jal p, sure
+        bne y, 0, back
+        blt z, 8, close         # a short packet ends data
+        ld x, [LEFT]
+        sub x, 8
+        st x, [LEFT]
+        beq x, 0, close
+        bclr x, 15, more
+close:  st zero, [WORDS]
+        mov y, OUT
+        jmp final
+status: mov y, IN
+final:  jal p, sure
+back:   ld p, [LINK]
+        jr p
+
+# repeats token y while it is refused, and up to 3 times if it fails
+sure:   st p, [my+15]
+        mov x, 3
+        st x, [TRIES]
+again:  jal p, once
+        bne y, 1, heard
+        ld y, [my+13]
+        jmp again
+heard:  bne y, 3, enough
+        ld x, [TRIES]
+        sub x, 1
+        st x, [TRIES]
+        ld y, [my+13]
+        bne x, 0, again
+        mov y, 3
+enough: ld p, [my+15]
+        jr p
+
+# one transaction for token y, y ends 0 done, 1 refused, 2 stalled, 3 failed, z counts bytes read
+once:   st p, [my+14]
+        st y, [my+13]
+        jal x, beat
+        ld z, [TARGET]
+        mov x, 31
+        crc z, 8
+        shr q, z, 8
+        crc q, 1
+        shr q, 1
+        crc q, 1
+        shr q, 1
+        crc q, 1
+        xor x, 31
+        shl x, 11
+        or z, x
+        do 1 { now: }
+        jal x, start
+        mov io, z
+        shr z, 8
+        mov io, z
+        jal x, finish
+        ld y, [my+13]
+        beq y, IN, reply
