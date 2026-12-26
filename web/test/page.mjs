@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 const SITE = join(import.meta.dirname, "../../site");
 const SHOTS = join(import.meta.dirname, "../../shots");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json" };
-mkdirSync(SHOTS, { recursive: true });
+mkdirSync(join(SHOTS, "small"), { recursive: true });
 
 let sent = 0; // bytes a first visit downloads
 const server = createServer((req, res) => {
@@ -50,6 +50,12 @@ async function measure(page, name) {
   if (found.small.length) fault(`${name} has small text in ${found.small}`);
 }
 
+// a full picture, and a small one light enough for a log
+async function shoot(page, name) {
+  await page.screenshot({ path: join(SHOTS, `${name}.png`) });
+  await page.screenshot({ path: join(SHOTS, "small", `${name}.jpg`), type: "jpeg", quality: 45 });
+}
+
 const DEVICES = [
   ["uart", { wire: "2", baud: "115200" }, "UART on wire 2, 115200 baud, normal levels"],
   ["i2c", { scl: "3", sda: "1" }, "I2C, scl on wire 3, sda on wire 1"],
@@ -60,7 +66,7 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
   const page = await open(width, height, { colorScheme: size === "wide" ? "light" : "dark" });
   await page.goto(home);
   await page.waitForLoadState("networkidle");
-  await page.screenshot({ path: join(SHOTS, `idle-${size}.png`) });
+  await shoot(page, `idle-${size}`);
   if (size === "wide") console.log(`first visit loads ${sent} bytes`);
   for (const [kind, wires, want] of DEVICES) {
     await page.selectOption("[name=kind]", kind);
@@ -73,14 +79,14 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
     if (!count.includes("each as sent")) fault(`${kind} bytes ${count}`);
     console.log(`${size} ${kind}, ${verdict}. ${count}`);
     await measure(page, `${kind} ${size}`);
-    await page.screenshot({ path: join(SHOTS, `${kind}-${size}.png`) });
+    await shoot(page, `${kind}-${size}`);
   }
   // walk rounds and removals, then play
   await page.click("#roundLast");
   await page.click("#roundLast");
   await page.click("#last");
   console.log(await page.textContent("#detail"));
-  await page.screenshot({ path: join(SHOTS, `round-${size}.png`) });
+  await shoot(page, `round-${size}`);
   await page.focus("#waves");
   for (const key of ["ArrowLeft", "PageDown", "+", "-", "Home"]) await page.keyboard.press(key);
   await page.click("#play");
@@ -102,7 +108,7 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
   await page.waitForTimeout(1500);
   console.log(await page.textContent("#note"), await page.textContent("#queues"));
   await measure(page, `programs ${size}`);
-  await page.screenshot({ path: join(SHOTS, `programs-${size}.png`) });
+  await shoot(page, `programs-${size}`);
   await page.fill("[name=source]", "mov x, 1\nmov t, 2\n");
   await page.click("#editor .main");
   console.log(await page.textContent("#note"));
