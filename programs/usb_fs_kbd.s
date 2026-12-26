@@ -4,7 +4,7 @@
 .equ IDLE 8             # mode lsb
 .equ RX 8+16+128+6*512  # mode lsb nrzi sync stuff=6
 .equ TX 8+16+32+6*512   # mode lsb nrzi diff stuff=6
-.equ LEAD 30            # from both wires low to an answer, about 5 bits after they rest
+.equ LEAD 33            # from both wires low to an answer, about 6 bits after they rest
 .equ SYNC 0x80
 .equ ACK 0xd2
 .equ NAK 0x5a
@@ -42,9 +42,9 @@
 .equ WANT 176           # 1 while setup data is due, 2 for other data
 .equ WAIT 177           # endpoint plus 1 that wants an ack
 .equ HEARD 178          # pid of last data, first bit turned over
-.equ SIZE 179           # its bytes with crc
+.equ SIZE 179           # 12 less its bytes with crc
 .equ REPORT 180
-.equ BUF 208
+.equ BUF 220            # its first byte, others go down from here
 
         jal y, clear
         pin uo0, high
@@ -133,12 +133,11 @@ data:   st y, [HEARD]
         beq y, 0, skip
         mov h, whole
         mov x, 0xffff
-        mov z, 0
+        mov z, 12
 bytes:  mov y, io
         crc y, 8, slot1
-        st y, [z+BUF]
-        add z, 1
-        blt z, 12, bytes
+        st y, [z+BUF-12]
+        dec z, bytes
         jmp wrong
 whole:  xor x, 0xb001
         bne x, 0, again
@@ -235,7 +234,7 @@ light:  ld y, [HEARD]
         xor z, SWAP
         st z, [PIDO]
         ld y, [SIZE]
-        blt y, 3, brain
+        bge y, 10, brain
         ld y, [BUF]
         push 1, y
         jmp brain
@@ -250,7 +249,7 @@ order:  mov y, DATA1
         st y, [PIDO]
         st zero, [LEFT]
         ld y, [BUF]
-        ld z, [BUF+1]
+        ld z, [BUF-1]
         shl z, 8
         or y, z
         beq y, 0x0680, desc
@@ -272,7 +271,7 @@ no:     mov y, STALL
         st y, [READY]
         st y, [ANSWER]
         jmp brain
-desc:   ld y, [BUF+3]
+desc:   ld y, [BUF-3]
         mov z, DEVICE
         mov q, 18
         beq y, 1, size
@@ -286,9 +285,9 @@ desc:   ld y, [BUF+3]
         mov q, 63
         bne y, 0x22, no
 size:   st z, [FROMS]
-        ld y, [BUF+7]           # host may want less
+        ld y, [BUF-7]           # host may want less
         bne y, 0, all
-        ld y, [BUF+6]
+        ld y, [BUF-6]
         sub x, y, q
         bclr x, 15, all
         mov q, y
@@ -300,10 +299,10 @@ good:   ld y, [LEFT]
         mov y, 1
         st y, [READY]
         jmp brain
-addr:   ld y, [BUF+2]
+addr:   ld y, [BUF-2]
         st y, [NEXT]
         jmp good
-conf:   ld y, [BUF+2]
+conf:   ld y, [BUF-2]
         st y, [CONF]
         mov y, DATA0
         st y, [PIDS+1]
