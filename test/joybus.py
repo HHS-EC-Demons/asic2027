@@ -19,6 +19,7 @@ async def send(line, data, stop, unit=1.0):
 
 async def hear(line, limit=None):
     """bytes and low time of stop bit, or None if nothing comes"""
+    await line.wait(1)
     lows, t = [], await line.wait(0, limit)
     if t is None:
         return None
