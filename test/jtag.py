@@ -66,3 +66,53 @@ class Tap:
             await Timer(15, "ns")
             on = self.state in ("shdr", "shir")
             b.drive(self.tdo, self.sh & 1 if on else None, "tap")
+
+
+class Controller:
+    """drives on falling edges, reads just before rising ones"""
+
+    def __init__(self, board, mhz, tdo=TDO):
+        self.b, self.tdo = board, tdo
+        self.half = round(500000 / mhz)
+        self.watch = None
+        for w in (TMS, TDI, TCK):
+            board.drive(w, 1, "ctrl")
+
+    async def clock(self, tms, tdi=1):
+        b = self.b
+        b.drive(TCK, 0, "ctrl")
+        b.drive(TMS, tms, "ctrl")
+        b.drive(TDI, tdi, "ctrl")
+        await Timer(self.half, "ps")
+        v = b.level[self.tdo]
+        if self.watch:
+            self.watch()
+        b.drive(TCK, 1, "ctrl")
+        await Timer(self.half, "ps")
+        return v
+
+    async def moves(self, tms):
+        for v in tms:
+            await self.clock(v)
+
+    async def shift(self, v, n, out=1):
+        """n bits, last one leaves shift when out is 1"""
+        got = 0
+        for i in range(n):
+            got |= await self.clock(out if i == n - 1 else 0, v >> i & 1) << i
+        return got
+
+    async def reset(self):
+        await self.moves([1, 1, 1, 1, 1, 0])
+
+    async def ir(self, v, n):
+        await self.moves([1, 1, 0, 0])
+        got = await self.shift(v, n)
+        await self.moves([1, 0])
+        return got
+
+    async def dr(self, v, n):
+        await self.moves([1, 0, 0])
+        got = await self.shift(v, n)
+        await self.moves([1, 0])
+        return got
