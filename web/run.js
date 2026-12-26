@@ -10,13 +10,12 @@ const MS = ns(1e6);
 export const MOST = { uart: 40, i2c: 32, spi: 48 }; // bytes of a message
 
 // ---- unknown devices ----
-// says it is up before its message, as many boards do
-// dull data such as hihihi truly fits two rates, and this line keeps them apart
-const BOOT = [...new TextEncoder().encode("boot ok\r\n")];
-
+// repeats a short message, since a guess needs 8 good bytes to win
 function uart(sim, choice, bytes) {
   const dev = new Uart(sim, choice);
-  return { dev, talk: () => dev.send([...BOOT, ...bytes]) };
+  const all = [...bytes];
+  while (all.length < 12) all.push(...bytes);
+  return { dev, talk: () => dev.send(all) };
 }
 
 // writes a message to a memory, then reads it back

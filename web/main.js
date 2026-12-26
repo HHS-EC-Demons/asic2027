@@ -125,7 +125,7 @@ async function start() {
     return;
   }
   stopPlay();
-  race = { choice: c, trace: new Trace(), words: [], result: null, listed: 0, rounds: 0, rows: [] };
+  race = { choice: c, typed: bytes.length, trace: new Trace(), words: [], result: null, listed: 0, rounds: 0, rows: [] };
   seat = null;
   for (const id of ["log", "bytes", "count"]) $(id).replaceChildren();
   waves.clear();
@@ -246,7 +246,7 @@ function showBytes() {
     const same = result.sent.every((w, i) => w === result.got[i]);
     text += ` ${heard.length} of ${result.sent.length} bytes read${same ? ", each as sent" : ", some differ from what was sent"}.`;
     if (kind === "i2c") text += " A bar marks each start.";
-    if (kind === "uart") text += " Device says boot ok before its message.";
+    if (result.sent.length > race.typed && kind === "uart") text += " Device repeats a short message, since chip needs 8 good bytes.";
   }
   if ($("count").textContent !== text) $("count").textContent = text;
 }
