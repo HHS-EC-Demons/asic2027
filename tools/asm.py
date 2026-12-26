@@ -27,7 +27,9 @@ WIRES = {"none": 31}
 for _i in range(8):
     WIRES[f"uio{_i}"] = _i
     WIRES[f"ui{_i}"] = 8 + _i
+for _i in range(6):
     WIRES[f"uo{_i}"] = 8 + _i
+for _i in range(4):
     WIRES[f"net{_i}"] = 16 + _i
 
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
@@ -198,9 +200,9 @@ def encode(op, rest, names):
         if not 2 <= len(a) <= 4:
             raise AsmError("write crc as crc io, 8, slot1, wide")
         n = number(a[1], names)
-        if not 1 <= n <= 8:
-            raise AsmError("crc bit count must be 1 to 8")
-        return (1 << 30 | 10 << 26 | 1 << 25 | reg(a[0], READABLE, "source") << 17 | (n - 1)
+        if n not in (1, 8):
+            raise AsmError("crc takes 1 or 8 bits at a time")
+        return (1 << 30 | 10 << 26 | 1 << 25 | reg(a[0], READABLE, "source") << 17 | n
                 | ("slot1" in flags) << 4 | ("wide" in flags) << 5)
     if op == "ld":
         need(2)

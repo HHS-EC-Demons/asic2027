@@ -22,17 +22,16 @@ module alu (
 
   wire [15:0] shr = ((fn == 4'd8) ? ra : a) >> b[3:0];
 
-  // up to 8 bits per step, low bit first
-  reg [31:0] c;
-  reg fb;
+  // one bit or eight, low bit first
+  reg [31:0] c, c1;
   always @* begin
     c  = {cy, cx};
-    fb = 1'b0;
-    for (i = 0; i < 8; i = i + 1)
-      if (i[2:0] <= b[2:0]) begin
-        fb = c[0] ^ a[i];
-        c  = {1'b0, c[31:1]} ^ (poly & {32{fb}});
-      end
+    c1 = c;
+    for (i = 0; i < 8; i = i + 1) begin
+      c = {1'b0, c[31:1]} ^ (poly & {32{c[0] ^ a[i]}});
+      if (i == 0) c1 = c;
+    end
+    if (~b[3]) c = c1;
   end
   assign ry = c[31:16];
 
