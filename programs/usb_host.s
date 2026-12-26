@@ -230,3 +230,74 @@ end:    mode limit
         shr p, y, 4
         xor p, y
         and p, 15
+        bne p, 15, fail
+        and y, 15
+        beq y, 3, data
+        beq y, 11, data
+        mov x, y
+        mov y, 1
+        beq x, 10, leave        # nak
+        mov y, 2
+        beq x, 14, leave        # stall
+        mov y, 0
+        beq x, 2, leave         # ack
+fail:   mov y, 3
+leave:  ld p, [my+14]
+        jr p
+
+data:   xor x, 0xb001
+        bne x, 0, fail
+        st z, [my+12]
+        mov y, ACK
+        jal x, start
+        jal x, finish
+        ld x, [my]
+        ld z, [WANT]
+        xor x, z
+        bne x, 0, fail          # a repeat, our last ack got lost
+        xor z, 0x88
+        st z, [WANT]
+        mov z, 1
+        ld q, [my+12]
+        sub q, 2
+        beq q, 0, none
+hand:   ld y, [my+z]
+        push 1, y
+        add z, 1
+        dec q, hand
+none:   sub z, 1
+        mov y, 0
+        jmp leave
+
+start:  mode lsb nrzi diff stuff=6
+        mov p, TURN
+        do 1 { p: d0 c1 }
+        mov p, BIT
+        mov io, 0x80
+        do 8 stream { p: put }
+        mov io, y
+        jr x
+
+finish: do 2 { p: d0 c0 }
+        do 1 { p: d0 c1 }
+        do 1 { p: dz cz }
+        jr x
+
+# leaves room for a transaction in this frame, or sends its keep alive first
+beat:   ld y, [BEAT]
+        sub y, now, y
+        shr y, 3
+        blt y, 45000/8, on
+mark:   ld y, [BEAT]
+        sub y, now, y
+        mov p, FRAME
+        sub p, y
+        mode
+        do 1 { now: }
+        do 1 { p: d0 c0 }
+        mov p, 2*BIT
+        do 1 { p: d0 c1 }
+        mov p, BIT
+        do 1 { p: dz cz }
+        ld y, [BEAT]
+        add y, FRAME
