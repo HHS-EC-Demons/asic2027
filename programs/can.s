@@ -32,6 +32,7 @@ known:  shr z, p, 2             # sample at 11 sixteenths
         jal y, join
 
 quiet:  mode                    # wait for ten high bits
+        ld p, [my+15]
         mov z, 130              # more low bits than any frame has
         do 1 { now: }
 again:  mov y, 10
