@@ -95,7 +95,7 @@ even:   wire in=uio1 ck=net0 out=uio2
         blt x, 81, evenq
         do 4 { rise: }
         do 7 { rise: get }
-        blt x, 100, evenm
+        blt x, 110, evenm
         add z, io, io
         do 1 { rise: is0 }
         ld io, [z+IMG]
@@ -124,7 +124,7 @@ odd:    wire in=uio1 ck=net0 out=uio2
         blt x, 81, oddq
         do 4 { rise: }
         do 7 { rise: get }
-        blt x, 100, oddm
+        blt x, 110, oddm
         add z, io, io
         do 1 { rise: is1 }
         ld io, [z+IMG+1]
@@ -216,7 +216,8 @@ fast:   mov x, io
         mov x, io
         push 2, io
         mov y, 0
-rest:   sync
+rest:   idle                            # also drops a byte nobody read
+        jmp recv
 busy:   mov x, 1
         st x, [SR]
         mov p, BUSY
