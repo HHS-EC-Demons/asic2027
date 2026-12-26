@@ -9,7 +9,8 @@
 next:   pull x, 0
         bset x, 13, read
         pull y, 0
-        do 16 now { p: d1 c0 ; p: c1 }
+        do 1 { now: d1 }
+        do 16 { p: c0 ; p: c1 }
         do 16 { p: c0 ; p: c1 }
         mov io, x
         do 16 { p: put c0 ; p: c1 }
@@ -19,7 +20,8 @@ next:   pull x, 0
         push 1, zero
         jmp next
 
-read:   do 16 now { p: d1 c0 ; p: c1 }
+read:   do 1 { now: d1 }
+        do 16 { p: c0 ; p: c1 }
         do 16 { p: c0 ; p: c1 }
         shr io, x, 2
         do 14 { p: put c0 ; p: c1 }
