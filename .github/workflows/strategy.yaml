@@ -15,10 +15,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: before
-            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 200, "MAX_FANOUT_CONSTRAINT": 200, "PL_TARGET_DENSITY_PCT": 70, "PL_MAX_PHI_COEFFICIENT": 1.02}'
+          - name: before65
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 200, "MAX_FANOUT_CONSTRAINT": 200, "PL_TARGET_DENSITY_PCT": 65, "PNR_CORNERS": ["nom_slow_1p08V_125C"], "PL_MAX_PHI_COEFFICIENT": 1.02}'
             repair: true
             src: '5985e13'
+          - name: before70
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 200, "MAX_FANOUT_CONSTRAINT": 200, "PL_TARGET_DENSITY_PCT": 70, "PNR_CORNERS": ["nom_slow_1p08V_125C"], "PL_MAX_PHI_COEFFICIENT": 1.02}'
+            repair: true
+            src: '5985e13'
+          - name: after65
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 200, "MAX_FANOUT_CONSTRAINT": 200, "PL_TARGET_DENSITY_PCT": 65, "PNR_CORNERS": ["nom_slow_1p08V_125C"], "PL_MAX_PHI_COEFFICIENT": 1.02}'
+            repair: true
+          - name: after70
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 200, "MAX_FANOUT_CONSTRAINT": 200, "PL_TARGET_DENSITY_PCT": 70, "PNR_CORNERS": ["nom_slow_1p08V_125C"], "PL_MAX_PHI_COEFFICIENT": 1.02}'
+            repair: true
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -60,6 +70,10 @@ jobs:
           grep -hE "GPL-0019|DPL-0022|GRT-0018|GRT-0014|max_slew.*vio" harden.log | tail -8
           grep -hE "RSZ-0038|RSZ-0040" harden.log | tail -2
           jq -r '.metrics | to_entries[] | select(.key | test("(setup|hold)__ws|max_(slew|cap).*count|area__class:timing|area__stdcell")) | "\(.key) \(.value)"' $(ls -d runs/wokwi/*stamidpnr* | tail -1)/state_out.json | grep -v fast
+          for d in $(ls -d runs/wokwi/*stamidpnr*); do   # slow silicon, before and after timing repair
+            jq -r '.metrics | [.["timing__setup__ws__corner:nom_slow_1p08V_125C"], .["timing__hold__ws__corner:nom_slow_1p08V_125C"], .["design__max_slew_violation__count__corner:nom_slow_1p08V_125C"]] | "slow setup \(.[0]) hold \(.[1]) slews \(.[2])"' $d/state_out.json
+          done
+          grep -hE "repair_timing|^ *Iter|^ *[0-9]+\*? \||^ *final \|" harden.log | awk '/repair_timing/{n=0} n++<4 || /final/' | cut -c1-150
           grep -hA 14 "Final congestion report" harden.log | tail -15
           python3 .github/slow.py $(find $(ls -d runs/wokwi/*stamidpnr* | tail -1) -name max.rpt) | head -150
           odb=$(ls runs/wokwi/*-openroad-globalplacement/*.odb | tail -1)
