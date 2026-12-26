@@ -49,3 +49,67 @@ async function measure(page, name) {
   if (found.wide > 0) fault(`${name} is ${found.wide} px too wide`);
   if (found.small.length) fault(`${name} has small text in ${found.small}`);
 }
+
+const DEVICES = [
+  ["uart", { wire: "2", baud: "115200" }, "UART on wire 2, 115200 baud, normal levels"],
+  ["i2c", { scl: "3", sda: "1" }, "I2C, scl on wire 3, sda on wire 1"],
+  ["spi", { cs: "1", sck: "3", mosi: "0", miso: "2", mode: "0" }, "SPI, select on wire 1, clock on wire 3, data on wire 0, read as clock rises"],
+];
+
+for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) {
+  const page = await open(width, height, { colorScheme: size === "wide" ? "light" : "dark" });
+  await page.goto(home);
+  await page.waitForLoadState("networkidle");
+  await page.screenshot({ path: join(SHOTS, `idle-${size}.png`) });
+  if (size === "wide") console.log(`first visit loads ${sent} bytes`);
+  for (const [kind, wires, want] of DEVICES) {
+    await page.selectOption("[name=kind]", kind);
+    for (const [name, value] of Object.entries(wires)) await page.selectOption(`[name=${name}]`, value);
+    await page.click("#run");
+    await page.waitForFunction(() => document.querySelector("#count").textContent.includes("bytes read"), null, { timeout: 90000 })
+      .catch(() => fault(`${kind} at ${size} gave no bytes`));
+    const verdict = await page.textContent("#verdict"), count = await page.textContent("#count");
+    if (verdict !== `Chip says ${want}`) fault(`${kind} verdict ${verdict}`);
+    if (!count.includes("each as sent")) fault(`${kind} bytes ${count}`);
+    console.log(`${size} ${kind}, ${verdict}. ${count}`);
+    await measure(page, `${kind} ${size}`);
+    await page.screenshot({ path: join(SHOTS, `${kind}-${size}.png`) });
+  }
+  // walk rounds and removals, then play
+  await page.click("#roundLast");
+  await page.click("#roundLast");
+  await page.click("#last");
+  console.log(await page.textContent("#detail"));
+  await page.screenshot({ path: join(SHOTS, `round-${size}.png`) });
+  await page.focus("#waves");
+  for (const key of ["ArrowLeft", "PageDown", "+", "-", "Home"]) await page.keyboard.press(key);
+  await page.click("#play");
+  await page.waitForTimeout(300);
+  await page.click("#play");
+
+  await page.click("[data-view=programs]");
+  await page.waitForFunction(() => document.querySelector("[name=source]").value.length > 0);
+  for (const name of await page.$$eval("[name=program] option", (all) => all.map((o) => o.value))) {
+    await page.selectOption("[name=program]", name);
+    await page.waitForResponse(/programs/).catch(() => {});
+    await page.click("#editor .main");
+    await page.waitForFunction(() => /threads are alive/.test(document.querySelector("#note").textContent), null, { timeout: 60000 })
+      .catch(async () => fault(`${name} said ${await page.textContent("#note")}`));
+  }
+  await page.selectOption("[name=program]", "i2c_ctrl.s");
+  await page.waitForTimeout(500);
+  await page.click("#editor .main");
+  await page.waitForTimeout(1500);
+  console.log(await page.textContent("#note"), await page.textContent("#queues"));
+  await measure(page, `programs ${size}`);
+  await page.screenshot({ path: join(SHOTS, `programs-${size}.png`) });
+  await page.fill("[name=source]", "mov x, 1\nmov t, 2\n");
+  await page.click("#editor .main");
+  console.log(await page.textContent("#note"));
+  await page.close();
+}
+
+await browser.close();
+server.close();
+console.log(faults.length ? `${faults.length} faults` : "page works at both sizes");
+process.exit(faults.length ? 1 : 0);
