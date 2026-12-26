@@ -132,3 +132,28 @@ def layout(path):
         at = re.search(r"\+ (?:PLACED|FIXED) \( (-?\d+) (-?\d+) \)", pin)
         pins[pin.split()[0].replace("\\", "")] = way, *map(int, at.groups())
     return die, cells, nets, pins
+
+
+def stripes(path):
+    """power lines on top metal, (net, width, x, low end, high end) in nanometres"""
+    text = open(path).read()
+    part = text[text.index("\nSPECIALNETS") : text.index("\nEND SPECIALNETS")]
+    out = []
+    for net in part.split("\n    - ")[1:]:
+        for width, x0, y0, x1, y1 in re.findall(
+            r"(?:ROUTED|NEW) Metal4 (\d+) \+ SHAPE STRIPE \( (\d+) (\d+) \) \( (\S+) (\S+) \)", net
+        ):
+            if x1 in ("*", x0) and y1 != "*":
+                out.append((net.split()[0], int(width), int(x0), *sorted((int(y0), int(y1)))))
+    return out
+
+
+def delays(path):
+    """how long each cell takes to answer, in picoseconds, from an sdf file"""
+    out = {}
+    for cell in open(path).read().split("(CELL\n")[1:]:
+        name = re.search(r"\(INSTANCE ([^\s)]+)\)", cell)
+        times = [float(t) for path in re.findall(r"\(IOPATH (.*)", cell) for t in re.findall(r"\(([\d.]+):", path)]
+        if name and times:
+            out[name[1].replace("\\", "")] = 1000 * sum(times) / len(times)
+    return out
