@@ -8,7 +8,7 @@
     // a family where every guess failed keeps no pin change from any of them
     if ($past(fell)) wrong_guess_dropped : assert (~dd & ~cd);
     // a failed claim always sends a survivor to its handler, now or at its next port use
-    if ($past(live_on & ~load & ~(x_here & x_halt)))
+    if ($past(live_on & ~load & ~(x_here & (x_halt | x_idle))))
       goes_to_handler : assert (rf | (pc == $past(h)));
     // a removed copy is gone on next clock
     if ($past(die & ~load)) removed_at_once : assert (~alive & ~run);

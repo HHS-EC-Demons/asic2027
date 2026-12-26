@@ -437,7 +437,7 @@ module thread #(
       end
       if (x_here & x_idle) rf <= 1'b0;
       if (live_on) begin
-        if (p_bad & str & ~(x_here & x_bad)) rf <= 1'b1;
+        if (p_bad & str & ~(x_here & x_bad)) rf <= ~(x_here & x_idle);
         else pc <= h;
       end
 
