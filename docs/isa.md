@@ -92,6 +92,8 @@ When `get` and `put` share a burst, `io` returns received bits in low places, an
 
 `guard uio0 high` fails a running burst whenever that wire reaches that level. `guard off` removes it.
 
+A failed claim, `idle` or a new `mode` starts counting bits for `stuff` again. After `idle`, delays count from last event plus any delay already running, so with `limit` from its deadline.
+
 ## Compute
 
 | Instruction | Effect |
@@ -215,6 +217,8 @@ Host is an SPI controller in mode 0, high bit first, at most one eighth of clk. 
 | 0x80 | read status | | alive, alone, late, queues, irq, 0x2027, tape |
 | 0x9t | read registers of thread t | register | any |
 | 0xA0 | write polynomials | half word | slot 0 low, slot 0 high, slot 1 low, slot 1 high |
+
+Queue status holds a bit for each queue with room in bits 15 to 8, and for each queue with a word in bits 7 to 0. A push to a full queue drops its word.
 
 Tape status holds bit 11 input lost, bit 10 play is live, bit 9 mark still valid, and next word number in bits 8 to 0.
 

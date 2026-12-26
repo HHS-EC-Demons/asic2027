@@ -26,6 +26,9 @@
     if ($past(load)) starts_clean : assert (~run & ~rf & ~late & (w == W_NONE));
   end
 
+  // a burst that moves no bits would never end while a stuffed bit is due
+  always @* if (rst_n & alive & ~run) nothing_owed : assert (~owe);
+
   // clocks since last event while no burst runs, counted without wrapping
   wire f_wr = wb_en & (wb_dst == 4'd9);
   reg f_ran = 1'b0, f_known = 1'b0;

@@ -71,3 +71,22 @@ Every row runs in simulation against a separate model of its other side, at rate
 | Quadrature | receive | `quadrature` | every edge | `test_motion` |
 | Step and direction | send | `stepper` | with ramps | `test_motion` |
 | Frequency and duty | receive | `meter` | one wire | `test_meter` |
+
+## Line codes
+
+Chip does bit stuffing, checksums, line coding and clock recovery itself.
+
+| Protocol | Role | Program | Rate | Test |
+|---|---|---|---|---|
+| CAN 2.0 A and B | node with arbitration, retries and error flags | `can` | 125 kbit/s to 1 Mbit/s, 1% off | `test_can`, `test_can_send`, `test_can_arbitration` |
+| CAN at an unknown rate | node | `can` | 50 kbit/s to 1 Mbit/s | `test_can_rate`, `test_can_rate_noise` |
+| USB low speed | keyboard | `usb_kbd` | 1.5 Mbit/s, 1.5% off | `test_usb` |
+| USB low speed | host | `usb_host` | 1.5 Mbit/s, 1.5% off | `test_usb_host` |
+| USB full speed | keyboard | `usb_fs_kbd` | 12 Mbit/s, 0.25% off | `test_usb_fs` |
+| USB full speed | listener | `usb_sniff` | 12 Mbit/s, 0.25% off | `test_usb_sniff` |
+| 10BASE-T Ethernet, answers ARP and ping | both at once | `eth` | 10 Mbit/s, 100 ppm off | `test_eth` |
+| HDLC, NRZ and NRZI | both | `hdlc` | 64 kbit/s to 1 Mbit/s | `test_hdlc` |
+| Manchester, plain and differential, finds rate | both | `manch` | 50 kbit/s to 1 Mbit/s 10% off, sends to 5 Mbit/s | `test_manch` |
+| S/PDIF | both | `spdif` | 48 kHz, 0.2% off | `test_spdif` |
+| MIL-STD-1553B | terminal and controller | `mil1553` | 1 Mbit/s, 0.1% off | `test_mil1553` |
+| ARINC 429 | both | `arinc429` | 12.5 and 100 kbit/s, 1% off | `test_arinc429` |

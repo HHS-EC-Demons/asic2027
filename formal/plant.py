@@ -30,6 +30,7 @@ BUGS = [
     ("late event hidden", "thread.v", "if (go & is_time & ~m_tape & (old | (now != d))) late <= 1'b1;", ""),
     ("event one clock late", "thread.v", "wire hit = ~age[16] | old;", "wire hit = (~age[16] & |age[15:0]) | old;"),
     ("timer wraps while idle", "thread.v", "wire hit = ~age[16] | old;", "wire hit = ~age[16];"),
+    ("stuffed bit still due", "thread.v", "run <= 1'b0;\n        rc <= 3'd0;", "run <= 1'b0;"),
     ("word lost as stream ends", "thread.v", "(str & has_out & (hs == H_OUT))", "(str & has_out)"),
 ]
 
