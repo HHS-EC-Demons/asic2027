@@ -1475,9 +1475,8 @@ async def host_queue(dut):
     assert got == [*range(16), None]
 
 
-def mistakes(rtl, case, profile, kind):
-    off = replay(rtl, case, kind)[1]
-    return judge(rtl, case, kind, more=())[1] + [x for x in off if profile != "tape" or not fuzz.by_tape(x)]
+def mistakes(rtl, case, kind):
+    return judge(rtl, case, kind, more=())[1] + replay(rtl, case, kind)[1]
 
 
 @cocotb.test()
@@ -1492,10 +1491,10 @@ async def planted(dut):
             case = fuzz.case(seed, profile, 0)
             case.prog.data = {k: 0 for k in range(case.mem[0][1])}
             rtl = await on_rtl(b, case)
-            if mistakes(rtl, case, profile, Model):
+            if mistakes(rtl, case, Model):
                 continue            # its timing decides too much
             for name in list(left):
-                bad = mistakes(rtl, case, profile, left[name])
+                bad = mistakes(rtl, case, left[name])
                 if bad:
                     print(f"PLANT {name}, {profile} {seed} 0, {bad[0]}")
                     del left[name]
