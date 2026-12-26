@@ -117,6 +117,7 @@ Shared words 0 to 127 are free, 128 to 255 hold queues, and 256 to 511 hold priv
 | Instruction | Effect |
 |---|---|
 | `jmp a` `jal x, a` `jr x` | jump, call, return |
+| `jr x, a` | jump to `a` plus `x`, so each copy goes its own way |
 | `beq x, 5, a` `bne` `blt` `bge` | compare with a number below 8192 |
 | `bset x, 3, a` `bclr x, 3, a` | test a bit |
 | `dec x, a` | subtract 1, jump unless `x` was 1 |
