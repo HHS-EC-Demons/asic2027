@@ -133,6 +133,7 @@ th, td { padding: 1px 14px 1px 0; white-space: nowrap; }
   form { gap: 8px; }
   #answer { grid-template-columns: 1fr; }
   #verdict { font-size: 16px; }
+  .bar input[type="range"] { flex-basis: 220px; }
   .bar .pair { flex: 1; }
   .bar .pair button { flex: 1; padding-inline: 4px; }
 }
