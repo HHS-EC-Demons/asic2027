@@ -10,6 +10,7 @@ import os
 import pathlib
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -22,7 +23,7 @@ FILES = "thread core family alu wires host tape mem top".split()
 # quickest first, a change that gets past all of these counts as missed
 TESTS = ["mutant:questions", "test", "mutant:programs", "test_stuff", "test_take", "test_spi", "test_jtag",
          "test_stream", "test_tape"]
-LIMIT = 400         # seconds for one test, a change may also stop a chip for good
+LIMIT = {}          # seconds for each test, from a run on rtl as it is
 
 SWAP = {"&": "|", "|": "&", "^": "|", "==": "!=", "!=": "==", "+": "-", "-": "+", "<": "<=", ">": ">=",
         ">=": ">", "<=": "<", "<<": ">>", ">>": "<<", "&&": "||", "||": "&&", "~": "", "!": ""}
@@ -89,29 +90,43 @@ def every():
 
 
 def run(tmp, test):
+    """passed, failed, slow, or stopped, which is a simulation that ended without a result"""
     module, _, case = test.partition(":")
     env = dict(os.environ, COCOTB_TEST_MODULES=module)
     if case:
         env["COCOTB_TEST_FILTER"] = f"'{case}$$'"  # for make, then sh
     results = f"{tmp}/results.xml"
     pathlib.Path(results).unlink(missing_ok=True)
+    p = subprocess.Popen(["make", f"SRC_DIR={tmp}/src", f"SIM_BUILD={tmp}/build",
+                          f"COCOTB_RESULTS_FILE={results}"], cwd=HERE, env=env, start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
-        subprocess.run(["make", f"SRC_DIR={tmp}/src", f"SIM_BUILD={tmp}/build",
-                        f"COCOTB_RESULTS_FILE={results}"], cwd=HERE, env=env, capture_output=True,
-                       timeout=LIMIT)
+        p.wait(LIMIT.get(test, 1800))
     except subprocess.TimeoutExpired:
-        subprocess.run(["pkill", "-f", f"{tmp}/build"])
-        return "stopped"
+        os.killpg(p.pid, signal.SIGKILL)    # make, its shells and vvp
+        p.wait()
+        return "slow"
     if not pathlib.Path(results).exists():
         return "stopped" if list(pathlib.Path(tmp, "build").glob("*.vvp")) else "no build"
     xml = pathlib.Path(results).read_text()
     return "failed" if "<failure" in xml or "<error" in xml or "<testcase" not in xml else "passed"
 
 
+def healthy(test):
+    """a change may stop a chip for good, so tests get three times what they need without one"""
+    began = time.time()
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        shutil.copytree(SRC, f"{tmp}/src")
+        got = run(tmp, test)
+    LIMIT[test] = 3 * (time.time() - began) + 60
+    print(f"HEALTHY {test} {got}, limit {LIMIT[test]:.0f} s", flush=True)
+    return got == "passed"
+
+
 def hunt(site):
     name, line, what, a, b, new = site
     began = time.time()
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         shutil.copytree(SRC, f"{tmp}/src")
         path = pathlib.Path(tmp, "src", f"{name}.v")
         text = path.read_text()
@@ -123,9 +138,9 @@ def hunt(site):
                 by = "no build"
                 break
             if got != "passed":
-                by = test
+                by = test if got == "failed" else f"{test} {got}"
                 break
-    return f"MUTANT {name}.v:{line} | {what} | {by} | {time.time() - began:.0f} s"
+    return f"MUTANT {name}.v:{line}\t{what}\t{by}\t{time.time() - began:.0f} s"
 
 
 if __name__ == "__main__":
@@ -136,5 +151,7 @@ if __name__ == "__main__":
         sys.exit()
     part, parts = map(int, sys.argv[1:3])
     with ThreadPoolExecutor(os.cpu_count()) as pool:
+        if not all(list(pool.map(healthy, TESTS))):
+            sys.exit("a test fails on rtl as it is, so fix that first")
         for row in pool.map(hunt, todo[part::parts]):
             print(row, flush=True)
