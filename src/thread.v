@@ -15,15 +15,21 @@ module thread #(
     input wire [ 7:0] t_step,  // clocks of tape time passing on this clock
     input wire        act,     // may touch real wires
 
-    // take over this slot, either clean or as a copy of another thread
+    // take over this slot, either clean or to be filled with a copy of another thread
     input  wire         load,
     input  wire         load_fresh,
     input  wire [  3:0] load_x,
     input  wire [  3:0] load_root,
     input  wire [  8:0] load_pc,
-    input  wire [173:0] load_ctx,
-    input  wire         load_lag,   // its count of clocks moves on this clock
-    output wire [173:0] ctx,
+    output reg          fill,
+    input  wire [  2:0] part,       // third of a copy now on its way
+    input  wire [ 63:0] copy,
+    input  wire         copy_lag,   // its count of clocks moves on this clock
+
+    // registers read by an instruction or copy
+    input  wire [  2:0] a_sel,
+    input  wire [  1:0] b_sel,
+    output wire [ 63:0] port,
 
     // pipeline side
     input  wire        x_here,    // instruction for this slot is in execute
@@ -83,30 +89,41 @@ module thread #(
              W_SOME = 3'd5, W_ROOM = 3'd6;
 
   // ---- registers a copy inherits ----
-  reg [15:0] x, y, z, p, q, hr, pins;
+  reg [15:0] x, y, z, p, q, hr;
+  reg [14:0] pins;
   reg [ 8:0] h;
   reg [13:0] mode;
   reg [ 6:0] guard;
   reg [16:0] ago;  // clocks since last event, below 0 until next one is due
   reg [ 1:0] hs;
-  reg ls, lb, dv, doe, cv, coe, dd, cd, ckd, ind;
+  reg ls, lb, dv, doe, cv, coe, dd, cd;
   reg [2:0] rc;
 
-  assign ctx = {y, z, p, q, hr, pins, h, mode, guard, ago, hs, ls, lb, dv, doe, cv, coe, dd, cd,
-                ckd, ind, rc, x};
-  wire [15:0] l_y, l_z, l_p, l_q, l_hr, l_pins, l_x;
-  wire [ 8:0] l_h;
-  wire [13:0] l_mode;
-  wire [ 6:0] l_guard;
-  wire [16:0] l_ago;
-  wire [ 1:0] l_hs;
-  wire l_ls, l_lb, l_dv, l_doe, l_cv, l_coe, l_dd, l_cd, l_ckd, l_ind;
-  wire [2:0] l_rc;
-  assign {l_y, l_z, l_p, l_q, l_hr, l_pins, l_h, l_mode, l_guard, l_ago, l_hs, l_ls, l_lb,
-          l_dv, l_doe, l_cv, l_coe, l_dd, l_cd, l_ckd, l_ind, l_rc, l_x} = load_ctx;
+  // ---- shared read port, for an instruction or for a third of a copy ----
+  wire [15:0] state = {2'b00, ago[16], hs, ls, lb, dv, doe, cv, coe, dd, cd, rc};
+  reg [15:0] o_x, o_y, o_a, o_b;
+  always @* begin
+    o_x = part[0] ? {1'b0, pins} : part[1] ? {2'b00, mode} : part[2] ? state : x;
+    o_y = part[1] ? {h, guard} : y;
+    case (a_sel)
+      3'd2: o_a = z;
+      3'd3: o_a = p;
+      3'd4: o_a = q;
+      3'd5: o_a = hr;
+      default: o_a = ago[15:0];
+    endcase
+    case (b_sel)
+      2'd0: o_b = z;
+      2'd1: o_b = p;
+      2'd2: o_b = q;
+      default: o_b = hr;
+    endcase
+  end
+  assign port = {o_x, o_y, o_a, o_b};
 
   // ---- port state ----
   reg run, str, ph, first, sk, rf;
+  reg ckd, ind;  // levels one clock ago
   reg lag;  // a copy starts one clock behind
   reg [ 3:0] n;
   reg [ 4:0] rem;
@@ -304,6 +321,7 @@ module thread #(
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       alive <= 1'b0;
+      fill <= 1'b0;
       root <= ID;
       pc <= 9'd0;
       late <= 1'b0;
@@ -316,7 +334,7 @@ module thread #(
       w <= W_NONE;
       wch <= 3'd0;
       {x, y, z, p, q, hr} <= 96'd0;
-      pins <= 16'hffff;
+      pins <= 15'h7fff;
       h <= 9'd0;
       mode <= 14'd0;
       guard <= 7'd0;
@@ -326,23 +344,22 @@ module thread #(
       {ls, lb, dv, doe, cv, coe, dd, cd, ckd, ind} <= 10'd0;
       rc <= 3'd0;
     end else if (load) begin
-      alive <= 1'b1;
+      alive <= load_fresh;
+      fill <= ~load_fresh;
       root <= load_root;
       pc <= load_pc;
       late <= 1'b0;
       {run, str, ph, first, sk, rf} <= 6'd0;
       w <= W_NONE;
       x <= {12'd0, load_x};
-      {y, z, p, q, hr, h} <= {l_y, l_z, l_p, l_q, l_hr, l_h};
-      ago <= load_fresh ? 17'd0 : l_ago;
-      lag <= load_lag & ~load_fresh;
-      pins <= load_fresh ? 16'hffff : l_pins;
-      mode <= load_fresh ? 14'd0 : l_mode;
-      guard <= load_fresh ? 7'd0 : l_guard;
-      hs <= load_fresh ? H_EMPTY : l_hs;
-      {ls, lb, dv, doe, cv, coe, dd, cd, ckd, ind} <= load_fresh ? 10'd0 :
-          {l_ls, l_lb, l_dv, l_doe, l_cv, l_coe, l_dd, l_cd, l_ckd, l_ind};
-      rc <= load_fresh ? 3'd0 : l_rc;
+      ago <= 17'd0;
+      lag <= 1'b0;
+      pins <= 15'h7fff;
+      mode <= 14'd0;
+      guard <= 7'd0;
+      hs <= H_EMPTY;
+      {ls, lb, dv, doe, cv, coe, dd, cd} <= 8'd0;
+      rc <= 3'd0;
     end else begin
       ckd <= ck;
       ind <= in;
@@ -358,7 +375,7 @@ module thread #(
           4'd3: p <= wb_data;
           4'd4: q <= wb_data;
           4'd7: h <= wb_data[8:0];
-          4'd8: pins <= wb_data;
+          4'd8: pins <= wb_data[14:0];
           4'd9: mode <= wb_data[13:0];
           4'd10: guard <= wb_data[6:0];
           default: ;
@@ -441,8 +458,20 @@ module thread #(
         else pc <= h;
       end
 
+      // rest of a copy, in an order that ends with what moves
+      if (fill & part[0]) {pins, y, z, p} <= copy[62:0];
+      if (fill & part[1]) {mode, h, guard, q, hr} <= copy[61:0];
+      if (fill & part[2]) begin
+        {ago[16], hs, ls, lb, dv, doe, cv, coe, dd, cd, rc} <= copy[61:48];
+        ago[15:0] <= copy[31:16];
+        lag <= copy_lag;
+        alive <= 1'b1;
+        fill <= 1'b0;
+      end
+
       if (die | (x_here & x_halt)) begin
         alive <= 1'b0;
+        fill  <= 1'b0;
         run   <= 1'b0;
       end
     end

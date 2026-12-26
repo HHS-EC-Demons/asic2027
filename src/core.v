@@ -45,7 +45,6 @@ module core #(
     output wire [ 11:0] s_tape
 );
 
-  localparam CW = 174;
   genvar g;
   integer i, j;
 
@@ -66,7 +65,7 @@ module core #(
   wire [N*4-1:0] roots;
   wire [N*2-1:0] hs;
   wire [N*9-1:0] pcs;
-  wire [N*CW-1:0] ctxs;
+  wire [N*64-1:0] ports;  // registers each slot shows
   wire [N-1:0] dw, dw_val, dw_oe, cw, cw_val, cw_oe;
   wire [N*5-1:0] dw_idx, cw_idx;
   assign s_alive = alive;
@@ -74,11 +73,15 @@ module core #(
   assign s_late  = late;
 
   wire [N-1:0] load;
-  wire load_fresh, load_lag;
+  wire [N-1:0] fill;     // slots taken by a copy still on its way
+  wire load_fresh, copy_lag;
+  reg [2:0] part;
   wire [N*4-1:0] f_idx;
   wire [3:0] load_root;
   wire [8:0] load_pc;
-  wire [CW-1:0] x_ctx;
+  wire [2:0] a_sel;
+  wire [1:0] b_sel;
+  wire [63:0] port;
 
   // ---- execute stage registers ----
   reg x_v, x_host, x_io, x_iok;
@@ -117,9 +120,13 @@ module core #(
           .load_x    (load_fresh ? 4'd0 : f_idx[g*4+:4]),
           .load_root (load_root),
           .load_pc   (load_pc),
-          .load_ctx  (x_ctx),
-          .load_lag  (load_lag),
-          .ctx       (ctxs[g*CW+:CW]),
+          .fill      (fill[g]),
+          .part      (part),
+          .copy      (port),
+          .copy_lag  (copy_lag),
+          .a_sel     (a_sel),
+          .b_sel     (b_sel),
+          .port      (ports[g*64+:64]),
           .x_here    (here),
           .x_wait    (x_wait),
           .x_kind    (x_kind),
@@ -190,8 +197,8 @@ module core #(
     s2 = s_tid[1] ? s4[3:2] : s4[1:0];
     s_tid[0] = ~s2[0];
   end
-  wire s_go = s_any & ~h_imem & ~h_reg;
-  wire h_rgo = h_reg & ~d_v;  // so no fork can take its read port
+  wire s_go = s_any & ~h_imem & ~h_reg & ~part[0] & ~part[1];
+  wire h_rgo = h_reg & ~d_v & ~x_v & ~|part;  // so no copy can take its read port
   wire [8:0] s_pc = pcs[s_tid*9+:9];
 
   wire [31:0] im_q;
@@ -230,29 +237,27 @@ module core #(
 
   // ---- read registers ----
   wire [31:0] d_insn = d_host ? {2'b01, 4'd4, 1'b1, 4'd0, d_hreg, 17'd0} : im_q;
-  // a fork borrows this read port, and its displaced instruction runs again later
-  wire steal;
-  wire [3:0] r_tid = steal ? x_tid : d_tid;
-  wire [CW-1:0] dc = ctxs[r_tid*CW+:CW];
-  assign x_ctx = dc;
-  wire [15:0] c_y = dc[173:158], c_z = dc[157:142], c_p = dc[141:126], c_q = dc[125:110];
-  wire [15:0] c_hr = dc[109:94], c_x = dc[15:0];
-  wire [15:0] c_t = (taped[d_tid] ? tn : now) - dc[46:31];  // time of last event
+  // a copy borrows this read port for 3 clocks, and a displaced instruction runs again later
+  wire steal = |part;
+  reg [3:0] from_tid;
+  wire [3:0] r_tid = steal ? from_tid : d_tid;
+  assign port = ports[r_tid*64+:64];
+  wire [15:0] c_x = port[63:48], c_y = port[47:32], c_a = port[31:16], c_b = port[15:0];
+  wire [15:0] c_t = (taped[d_tid] ? tn : now) - c_a;  // time of last event
   wire [1:0] d_hs = hs[d_tid*2+:2];
   wire d_alu = (d_insn[31:30] == 2'b01);
   wire d_br = (d_insn[31:30] == 2'b10);
   wire d_ls = d_alu & ((d_insn[29:26] == 4'd11) | (d_insn[29:26] == 4'd12));
   wire d_breg = d_alu & ~d_insn[25] & ~d_ls;
   wire [3:0] d_as = d_insn[20:17];
+  assign a_sel = part[0] ? 3'd2 : part[1] ? 3'd4 : part[2] ? 3'd6 : d_as[2:0];
+  assign b_sel = part[0] ? 2'd1 : part[1] ? 2'd3 : d_ls ? 2'd0 : {d_insn[2], d_insn[0]};
   reg [15:0] d_a, d_b;
   always @* begin
     case (d_as)
       4'd0: d_a = c_x;
       4'd1: d_a = c_y;
-      4'd2: d_a = c_z;
-      4'd3: d_a = c_p;
-      4'd4: d_a = c_q;
-      4'd5: d_a = c_hr;
+      4'd2, 4'd3, 4'd4, 4'd5: d_a = c_a;
       4'd6: d_a = c_t;
       4'd8: d_a = pad_in;
       4'd11: d_a = {12'd0, d_tid};
@@ -262,15 +267,12 @@ module core #(
       default: d_a = 16'd0;
     endcase
     if (d_br) d_b = (d_insn[28:26] == 3'd6) ? 16'd1 : {3'd0, d_insn[25:21], d_insn[16:9]};
-    else if (d_ls) d_b = d_insn[16] ? c_z : 16'd0;
+    else if (d_ls) d_b = d_insn[16] ? c_b : 16'd0;
     else if (d_breg)
       case (d_insn[2:0])
         3'd0: d_b = c_x;
         3'd1: d_b = c_y;
-        3'd2: d_b = c_z;
-        3'd3: d_b = c_p;
-        3'd4: d_b = c_q;
-        3'd5: d_b = c_hr;
+        3'd2, 3'd3, 3'd4, 3'd5: d_b = c_b;
         default: d_b = 16'd0;
       endcase
     else d_b = d_insn[15:0];
@@ -331,7 +333,7 @@ module core #(
   wire b_past = y_pin & ~act[x_tid];
   wire b_some = y_pull & ~s_some[qn];
   wire b_room = y_push & ~s_room[qn];
-  wire b_free = (y_fork | y_spawn) & ~f_ok;
+  wire b_free = (y_fork | y_spawn) & (~f_ok | steal);
 
   assign x_toh  = x_live & hurt;
   assign x_wait = ~hurt & (b_port | b_in | b_out | b_solo | b_some | b_room | b_free | b_past);
@@ -380,14 +382,22 @@ module core #(
 
   // ---- fork, spawn and host start ----
   wire do_fork = x_ok & y_fork, do_spawn = x_ok & y_spawn;
-  assign steal = do_fork | do_spawn;
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      part <= 3'd0;
+      from_tid <= 4'd0;
+    end else begin
+      part <= {part[1:0], do_fork | do_spawn};
+      if (do_fork | do_spawn) from_tid <= x_tid;
+    end
+  end
   wire h_go = h_start & ~(x_live & (y_fork | y_spawn));
   wire [3:0] new_root;
   wire [N-1:0] f_sel;
   family #(
       .N(N)
   ) u_family (
-      .alive   (alive),
+      .alive   (alive | fill),
       .roots   (roots),
       .refute  (refute),
       .cut     (x_ok & y_cut),
@@ -404,7 +414,7 @@ module core #(
   wire h_took = h_go & f_ok;
   assign load = (do_fork | do_spawn | h_took) ? f_sel : {N{1'b0}};
   assign load_fresh = ~(do_fork | do_spawn);
-  assign load_lag = taped[x_tid] ? t_step[0] : 1'b1;  // tape time stands still while it computes
+  assign copy_lag = taped[from_tid] ? t_step[0] : 1'b1;  // tape time stands still while it computes
   assign load_root = do_fork ? roots[x_tid*4+:4] : new_root;
   assign load_pc = load_fresh ? h_wdata[8:0] : do_fork ? pc1 : x_insn[8:0];
 
