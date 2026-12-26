@@ -6,7 +6,7 @@ from collections import Counter
 import cocotb
 from cocotb.triggers import RisingEdge
 
-from chip import asm, fresh
+from chip import GATES, asm, fresh
 
 
 async def chip(dut, text):
@@ -52,7 +52,7 @@ async def irq_until_read(dut):
     assert (await c.status())["irq"] == 0
 
 
-@cocotb.test()
+@cocotb.test(skip=GATES)
 async def fair_turns(dut):
     """all busy threads get equal turns, and one alone gets a turn every 3 clocks"""
     core, size = dut.user_project.u_core, asm.SLOTS
