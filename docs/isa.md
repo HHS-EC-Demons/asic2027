@@ -92,7 +92,7 @@ When `get` and `put` share a burst, `io` returns received bits in low places, an
 
 `guard uio0 high` fails a running burst whenever that wire reaches that level. `guard off` removes it.
 
-A failed claim, `idle` or a new `mode` starts counting bits for `stuff` again. After `idle`, delays count from last event plus any delay already running, so with `limit` from its deadline.
+A burst with no `get` or `put` skips `stuff`. A count of bits outlasts a failed claim or `idle`, and a new `mode` clears it. After `idle`, delays count from last event plus any delay already running, so with `limit` from its deadline.
 
 ## Compute
 

@@ -191,7 +191,7 @@ module thread #(
                              : (ubit ? rc + 3'd1 : 3'd0);
   wire [2:0] rc_use = owe ? {2'b00, m_same} : rc_run;
   wire [2:0] rc_n = first_use ? (st_on ? rc_use : 3'd0) : rc;
-  wire owe_n = st_on & (rc_n == m_stuff);
+  wire owe_n = st_on & (has_out | has_in) & (rc_n == m_stuff);
   wire sk_now = first_use ? owe : sk;
   wire bad_st = ~has_out & first_use & owe & (bit_in ^ st_bit);
 
@@ -379,7 +379,6 @@ module thread #(
         sk <= 1'b0;
       end else if (p_bad | (x_here & x_idle)) begin
         run <= 1'b0;
-        rc <= 3'd0;
       end else if (go) begin
         first <= 1'b0;
         ph <= ~it_end;

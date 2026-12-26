@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""a burst stopped while a stuffed bit is due leaves nothing behind for a later burst"""
+"""a burst that moves no bits ends, even when one before stopped with a stuffed bit due"""
 
 import cocotb
 
