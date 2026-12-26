@@ -71,3 +71,25 @@ async def audio_24_bit(dut):
             assert side[24:] == [0] * 8
             got.append(int("".join(map(str, side[:24])), 2))
     assert len(got) >= 128 and got[:128] == sent
+
+
+@cocotb.test()
+@cocotb.parametrize(("bits", "khz"), [(32, 48), (64, 48.1), (64, 44.1), (64, 96), (128, 48)])
+async def audio_target(dut, bits, khz):
+    c, b, out, back = await setup(dut, bits + int(khz))
+    ctrl = audio.Clocker(b, bits, back, 1e6 / khz)
+    await c.run("audio_tgt", BITS=bits)
+    per = bits // 16
+    # first frame goes to finding ws, and a stop between runs starts both rings over
+    for frames in (64 // per + 2, 64 // per + 5):
+        await ctrl.run(frames)
+        sent = [w for f in ctrl.frames[1:] for w in audio.to_words(f)]
+        assert sent == [out[i % 64] for i in range(per * (frames - 2))]
+        # chip hears words from second frame on, and last one misses its last bit
+        n = per * (frames - 1) - 1
+        await c.cycles(400)
+        assert await c.read(POS) == [n % 64]
+        got = await c.read(IN, 64)
+        assert [got[i % 64] for i in range(n - 64, n)] == [back[(per + i) % 64] for i in range(n - 64, n)]
+    assert not b.clashes
+    assert (await c.status())["late"] == 0
