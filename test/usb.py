@@ -159,8 +159,11 @@ class Cable:
         await First(self.moved.wait(), Timer(max(1, round(limit)), "ps"))
         return self.moved.is_set()
 
-    async def hear(self, limit=18, spread=0.015):
+    async def hear(self, limit=18, spread=None):
         """a packet from chip, or none if nothing starts within limit bit times"""
+        if spread is None:
+            spread = 0.015 if self.low else 0.0025
+        shake = 25e3 if self.low else 3.5e3
         end = now() + limit * self.ideal
         while self.name(self.state) != "K":
             if now() >= end or not await self.change(end - now()):
@@ -174,7 +177,7 @@ class Cable:
             n = round((now() - last) / self.ideal)
             total += n
             drift = now() - start - total * self.ideal
-            if abs(drift) > 25e3 + spread * total * self.ideal:
+            if abs(drift) > shake + spread * total * self.ideal:
                 raise UsbError(f"edge {drift / 1e3} ns off after {total} bits")
             bits += [0] + [1] * (n - 1)
             last = now()
