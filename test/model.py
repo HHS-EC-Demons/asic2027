@@ -29,7 +29,7 @@ QUIRKS = {
     "get before put",   # put sends a bit that get took earlier in its round
     "t beside stream",  # t is time of next event while a stream runs
     "open drain",       # od looks at a level before inv_out or inv_ck, so high is driven
-    "second half",      # a second put of a round sends a stuffed bit that is due next
+    "second half",      # a second put of a round looks again whether a stuffed bit is due
 }
 
 
@@ -167,6 +167,7 @@ class Burst:
         self.counter = next((i for i, e in enumerate(self.events)
                              if (e.data in (PUT, PUTN) if self.puts else e.get)), None)
         self.extra = False      # bit of this round was stuffed
+        self.bit = None         # bit sent in this round
         self.due = 0            # time of current event, for triggers that count
         self.old = False        # last event was too long ago to count from
 
@@ -349,7 +350,9 @@ class Model:
         owed, counts = bool(m.stuff and th.count >= m.stuff), b.at == b.counter
         if counts:
             b.extra = owed
-        out = stuffed if b.extra or owed and "second half" in self.quirks else data
+        if counts or b.bit is None or "second half" in self.quirks:
+            b.bit = stuffed if owed else data
+        out = b.bit             # same for a whole round
         bit = int(inp == th.last) if m.nrzi else inp
         wo = th.r[PINS] >> 10 & 31
         mine = th.level ^ m.inv_out
@@ -393,7 +396,7 @@ class Model:
         """every round moves one bit, unless that bit was stuffed"""
         m = th.mode
         b.round += not b.extra
-        b.extra = False
+        b.extra, b.bit = False, None
         due = m.stuff and th.count >= m.stuff and (b.counter is not None or "endless burst" in self.quirks)
         if b.round < b.n or due:
             return              # a last bit may still need a stuffed one
