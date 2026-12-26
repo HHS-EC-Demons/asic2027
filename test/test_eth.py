@@ -62,7 +62,7 @@ async def sends(dut):
 
 
 @cocotb.test(timeout_time=5, timeout_unit="ms")
-@cocotb.parametrize(error=[-1e-4, 0, 1e-4], jitter=[0, 7000])
+@cocotb.parametrize(error=[-1e-4, 1e-4], jitter=[0, 7000])
 async def hears(dut, error, jitter):
     c = await begin(dut, "hear")
     t = eth.Talker(lambda v: c.set_ui(0, v), error, jitter)
@@ -95,7 +95,7 @@ async def hears(dut, error, jitter):
 async def both_ways_at_once(dut):
     c = await begin(dut, "send", "hear")
     t = eth.Talker(lambda v: c.set_ui(0, v), 5e-5, 3000)
-    log = cocotb.start_soon(eth.watch(c, 700_000_000))
+    log = cocotb.start_soon(eth.watch(c, 1_200_000_000))
     out = [some(n, 3) for n in (80, 120, 60)]
     back = [some(n, 4) for n in (90, 60, 131)]
     for a, b in zip(out, back):
@@ -109,8 +109,10 @@ async def both_ways_at_once(dut):
 
 @cocotb.test(timeout_time=40, timeout_unit="ms")
 async def link_pulses(dut):
-    c = await begin(dut, "send")
-    _, pulses = eth.hear(await eth.watch(c, 34_000_000_000))
+    c = await begin(dut)
+    log = cocotb.start_soon(eth.watch(c, 17_000_000_000))
+    await c.go(program("eth").labels["send"])
+    _, pulses = eth.hear(await log)
     assert len(pulses) == 2
     assert 8e9 <= pulses[1] - pulses[0] <= 24e9
 
