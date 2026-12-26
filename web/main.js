@@ -1,0 +1,95 @@
+// view one, a visitor hides a device on four wires and chip names it
+import { assemble } from "./asm.js";
+import { BAUDS } from "./devices.js";
+import { time, Waves } from "./draw.js";
+import { cancel, post } from "./job.js";
+import { code, guess, long, reason, roles, ROUNDS, roundTitle, sameGuess, short } from "./names.js";
+import { openPrograms } from "./programs.js";
+import { MOST, truth } from "./run.js";
+import { steer } from "./steer.js";
+import { BIT, spare, Trace } from "./trace.js";
+
+const $ = (id) => document.getElementById(id);
+const make = (tag, props = {}, ...kids) => {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...kids);
+  return el;
+};
+const MS = 60000;
+
+const form = $("device");
+const field = form.elements;
+const name = (life) => short(guess(life.round.y, life.copy));
+const wires = (first, label) => [0, 1, 2, 3].map((i) => ({ wire: first + i, label: `${label} ${i}` }));
+const rows = [...wires(BIT.uio, "wire"), { gap: true }, ...wires(BIT.tape, "tape"), { gap: true },
+  ...Array.from({ length: 16 }, (_, slot) => ({ slot }))];
+const waves = new Waves($("waves"), rows, { name, title: (round) => roundTitle(round.y), idle: "Press Run and 16 copies start guessing" });
+
+let source = null; // text of identify.s
+let prog = null;
+let race = null; // what this run showed so far
+let seat = null; // round in view, or null for a whole run
+let playing = null;
+
+// ---- device form ----
+function fill() {
+  for (const select of form.querySelectorAll("[data-wires]")) {
+    select.append(...[0, 1, 2, 3].map((i) => make("option", { textContent: i })));
+    select.value = select.dataset.wires;
+  }
+  field.baud.append(...BAUDS.map((b) => make("option", { textContent: b })));
+  field.baud.value = 115200;
+}
+
+function showKind() {
+  for (const group of form.querySelectorAll(".group")) group.hidden = group.dataset.kind !== field.kind.value;
+}
+
+// two signals never share a wire, so a taken wire swaps
+function swap(changed) {
+  const group = [...changed.closest(".group").querySelectorAll("[data-wires]")];
+  const other = group.find((s) => s !== changed && s.value === changed.value);
+  if (other) other.value = other.dataset.wires = changed.dataset.wires;
+  changed.dataset.wires = changed.value;
+}
+
+function choice() {
+  const n = (key) => Number(field[key].value);
+  const kind = field.kind.value;
+  if (kind === "uart") return { kind, wire: n("wire"), baud: n("baud"), inverted: field.inverted.checked };
+  if (kind === "i2c") return { kind, scl: n("scl"), sda: n("sda"), khz: n("khz") };
+  return { kind, cs: n("cs"), sck: n("sck"), mosi: n("mosi"), miso: n("miso"), mode: n("mode") };
+}
+
+// bytes of a message, or null once a visitor has been told what to fix
+function message(kind) {
+  const text = field.message.value, hex = field.form.value === "hex";
+  const parts = text.replace(/0x|,/gi, " ").split(/\s+/).filter(Boolean);
+  let fault = "";
+  let bytes = [...new TextEncoder().encode(text)];
+  if (hex) {
+    if (parts.every((p) => /^[\da-f]{1,2}$/i.test(p))) bytes = parts.map((p) => parseInt(p, 16));
+    else fault = "Hex bytes look like 9F 00 3C. Fix them, then press Run.";
+  }
+  if (!fault && !bytes.length) fault = "There is nothing to send. Type at least one byte, then press Run.";
+  if (!fault && bytes.length > MOST[kind]) {
+    fault = `This message holds ${bytes.length} bytes. Cut it to ${MOST[kind]}, then press Run.`;
+  }
+  field.message.setCustomValidity(fault);
+  if (fault) field.message.reportValidity();
+  return fault ? null : bytes;
+}
+
+function randomize() {
+  const any = (list) => list[Math.floor(Math.random() * list.length)];
+  const mixed = [0, 1, 2, 3].map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
+  field.kind.value = any(["uart", "i2c", "spi"]);
+  field.baud.value = any(BAUDS);
+  field.inverted.checked = any([true, false]);
+  field.khz.value = any([100, 400]);
+  field.mode.value = any([0, 1, 2, 3]);
+  field.wire.value = mixed[0];
+  [field.cs, field.sck, field.mosi, field.miso].forEach((s, i) => (s.value = s.dataset.wires = mixed[i]));
+  [field.scl, field.sda].forEach((s, i) => (s.value = s.dataset.wires = mixed[i]));
+  showKind();
+}
