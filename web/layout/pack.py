@@ -212,7 +212,7 @@ def main(made, lib, gds, out, *lefs):
                   for k, n in zip(kinds + fills, counts)],
         "stripes": read.stripes(f"{final}/def/{NAME}.def"),
         "ports": {p: at[1:] for p, at in pins.items() if p not in ("VPWR", "VGND")},
-        "blocks": [{"name": n, "kind": k, "x": x, "y": y, "turn": t, "size": sizes[k]["size"],
+        "blocks": [{"name": n, "kind": k, "x": x, "y": y, "turn": t, "size": sizes[k]["size"], "delay": round(slow.get(n, 0) / 10),
                     "pins": buses((p, number.get(of.get((n, p)), NONE)) for p in sizes[k]["pins"] if p.startswith("A_") and "BIST" not in p)}
                    for n, k, x, y, t in blocks],
         "pins": buses((p, number.get(net, NONE)) for p, net in tops.items()),
