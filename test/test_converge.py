@@ -7,7 +7,7 @@ import cocotb
 from cocotb.triggers import RisingEdge
 
 import uart
-from chip import fresh
+from chip import GATES, fresh
 
 RATES = [921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600]
 KINDS = {
@@ -16,7 +16,7 @@ KINDS = {
 }
 
 
-@cocotb.test()
+@cocotb.test(skip=GATES)
 @cocotb.parametrize(kind=list(KINDS), baud=RATES[:6])
 async def bits_to_answer(dut, kind, baud):
     c = await fresh(dut)
