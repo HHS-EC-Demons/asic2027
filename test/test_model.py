@@ -128,6 +128,86 @@ ask("nrzi out after release", """
         mov io, 1
         do 4 { p: put }
 """)
+ask("nrzi in, line starts high", """
+        wire in=ui1
+        mode nrzi
+        mov p, 20
+        do 4 { p: get }
+        mov x, io
+        st x, [0]
+        do 4 { p: get }
+        mov x, io
+        st x, [1]
+""", {"ui1": [30, 70, 110]}, high=["ui1"])
+ask("nrzi in, line starts low", """
+        wire in=ui1
+        mode nrzi
+        mov p, 20
+        do 4 { p: get }
+        mov x, io
+        st x, [0]
+""", {"ui1": [30, 70, 110]})
+ask("diff out", """
+        wire ck=uio1 out=uio0
+        mode diff
+        mov p, 20
+        mov io, 5
+        do 4 { p: put }
+        do 1 { p: d0 ; p: dz }
+        do 1 { p: dflip ; p: c0 }
+""")
+ask("stuffed ones out", """
+        wire out=uo0
+        mode stuff=3
+        mov p, 20
+        mov io, 0b11111011
+        do 8 { p: put }
+        do 1 { p: d0 ; p: d1 }
+        mov io, 0b0111
+        do 4 { p: put }
+        do 1 { p: d1 ; p: d0 }
+        mov io, 0b1011
+        do 4 { p: put }
+        do 1 { p: d0 ; p: d1 }
+""")
+ask("stuffed same bits out", """
+        wire out=uo0
+        mode stuff=3 same
+        mov p, 20
+        mov io, 0b00000111
+        do 8 { p: put }
+        do 1 { p: d0 ; p: d1 }
+        mov io, 0b1000
+        do 4 { p: put }
+        do 1 { p: d1 ; p: d0 }
+        mov io, 0b1111
+        do 4 { p: put }
+""")
+ask("stuffed ones in", """
+        wire in=ui1 out=uo0
+        mode stuff=3
+        mov p, 20
+        do 4 { p: get }
+        mov x, io
+        st x, [0]
+        do 4 { p: get }
+        mov x, io
+        st x, [1]
+        do 1 { p: d1 }
+""", {"ui1": [15, 75, 95, 115, 135]})
+ask("missing stuffed bit", """
+        wire in=ui1 out=uo0
+        mode stuff=3
+        mov p, 20
+        mov h, bad
+        do 8 { p: get }
+        mov x, io
+        st x, [0]
+        do 1 { p: d1 }
+        halt
+bad:    st x, [1]
+        do 1 { p: d1 ; p: d0 }
+""", {"ui1": [15]})
 
 
 @cocotb.test()
