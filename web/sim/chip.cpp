@@ -21,7 +21,7 @@ struct Slot {
 static Vchip* top;
 static Slot slots[16];
 static uint32_t now;           // clocks since reset
-static uint32_t tape, tape17;  // tape time, and its 17 bits in chip
+static uint32_t tape, tape16;  // tape time, and its 16 bits in chip
 static uint8_t pads = 0xff;    // outside levels on uio
 static uint32_t last_wires;
 static uint16_t began[16];     // where each slot started its burst
@@ -59,8 +59,8 @@ static void look() {
     wires.push_back(levels);
     last_wires = levels;
   }
-  tape += (CORE(tn) - tape17) & 0x1ffff;
-  tape17 = CORE(tn);
+  tape += (CORE(tn) - tape16) & 0xffff;
+  tape16 = CORE(tn);
 
   const int me = CORE(x_tid);
   if (CORE(x_ev)) began[me] = CORE(x_pc);
@@ -102,7 +102,7 @@ API void reset() {
               &SLOT(n, pc),   &SLOT(n, pins),  &SLOT(n, cur),  &SLOT(n, guard), &SLOT(n, late),      \
               &SLOT(n, p_bad), &SLOT(n, gone), &SLOT(n, over), &SLOT(n, moved), &SLOT(n, bad0)};
   EACH(FILL)
-  now = tape = tape17 = 0;
+  now = tape = tape16 = 0;
   last_wires = ~0u;
   wires.clear();
   events.clear();
