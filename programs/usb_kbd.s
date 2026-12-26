@@ -162,7 +162,12 @@ data:   xor x, 0xb001
         bne x, 0, hunt
         beq q, 0, hunt
         mov y, ACK
-        jal x, start
+        beq q, 1, take
+        ld p, [FAILS]
+        beq p, 0, take
+        mov y, STALL            # data of a request it does not know
+        jmp shake
+take:   jal x, start
         beq q, 1, setup
         ld q, [my]
         and q, 15
