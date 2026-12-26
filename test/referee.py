@@ -270,6 +270,15 @@ def cases():
             line("Read data", 0x33, near(done, 0x33, 2)), line("Fast read data", 0x7F, near(done, 0x7F, 2))])
 
 
+def agree(got, want):
+    if want[0] is ...:      # a decoder that needs a while to find its place
+        text = "\n".join
+        return len(got) > len(want) // 2 and text(got) + "\n" in text(want[1:-1]) + "\n" + "Audio 0x0\n" * 400
+    if want[-1] is ...:
+        return got[:len(want) - 1] == want[:-1]
+    return got == want
+
+
 def levels(file, rate):
     """bytes of 24 wires at a steady rate, from changes in a vcd file"""
     at, ids, now, out = 0, {}, {"ui": 0, "uo": 0, "io": 0}, bytearray()
@@ -294,9 +303,10 @@ def pick(raw, wires, rate):
     cols = []
     for w in wires:
         if w == "light0":
-            keep, left, col = int(30e-6 * rate), 0, bytearray()
+            keep, left, dark, col = int(30e-6 * rate), 0, False, bytearray()
             for v in raw[1::3]:
-                left = keep if v & 1 else max(0, left - 1)
+                dark |= not v & 1               # outputs are high until a program starts
+                left = keep if v & dark else max(0, left - 1)
                 col.append(0 if left else 1)            # low while there is light
             cols.append(col)
         else:
@@ -326,18 +336,25 @@ def judge(case, loud=False):
                               f"binary:numchannels={len(wires)}:samplerate={int(rate)}", "-P", decoders],
                              capture_output=True, text=True)
     lines = (out.stdout + out.stderr).splitlines()
-    got = [m[1] for m in (re.match(pattern, x) for x in lines) if m]
-    ok = got == want
+    got = [next(filter(None, m.groups())) for m in (re.match(pattern, x) for x in lines) if m]
+    ok = agree(got, want)
     head = f"{ran and ran[0]}, {len(raw) // 3} samples, {len(lines)} lines"
     if ok and not loud:
         return ok, name, [head]
-    show = lines if loud else got or lines
-    return ok, name, [head, f"want {want}"] + show[:400 if loud else 90]
+    if loud or not got:
+        return ok, name, [head, f"want {want}"] + lines[:400]
+    at = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b), min(len(got), len(want)))
+    return ok, name, [head, f"{len(got)} for {len(want)}, first other at {at}", f"got  {got[max(0, at - 3):at + 12]}",
+                      f"want {want[max(0, at - 3):at + 12]}"]
 
 
 if __name__ == "__main__":
     asked = sys.argv[1:]
-    todo = [c for c in cases() if not asked or c[0] in asked]
+    todo = list(cases())
+    if asked and re.fullmatch(r"\d/\d", asked[0]):
+        part, parts = map(int, asked.pop().split("/"))
+        todo = todo[part - 1::parts]
+    todo = [c for c in todo if not asked or c[0] in asked]
     print(subprocess.run(["sigrok-cli", "--version"], capture_output=True, text=True).stdout)
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         results = []
