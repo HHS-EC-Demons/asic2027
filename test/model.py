@@ -211,6 +211,7 @@ class Thread:
         self.family = {self}
         self.ready = 0
         self.blocked = False
+        self.lone = True        # alone as this clock began
 
     @property
     def alone(self):
@@ -246,6 +247,9 @@ class Model:
         self.since = [-1 << 20] * 32    # clock of last change seen
         self.trace = {}         # pad changes, wire to list of clock and level, None is released
         self.tape = None
+        self.heard = 0, False   # how far tape time is from real time in a replay, and if it plays
+        self.odd = []           # tape moves in a replay which recorded pins do not allow
+        self.refuted = set()    # copies whose claim instruction failed on this clock
         self.before = 0         # clock of last tick
         self.active = True
 
@@ -303,7 +307,7 @@ class Model:
             v = None if od and high else v ^ inv
         if v is None and w >= 16 and "low net" in self.quirks:
             v = 1 ^ inv
-        if th.alone and self.live(th, c):
+        if self.lone(th) and self.live(th, c):
             self.wire(w, v, c)
             th.pending.pop(w, None)
         else:
@@ -550,7 +554,9 @@ class Model:
         if cond == 6 and not claim:
             self.write(th, src, v - 1 & M16)
         if claim and not yes:
-            if th.alone:
+            if self.timing.exact:
+                self.refuted.add(th)
+            elif th.alone:
                 self.to_handler(th)
             else:
                 self.end(th)
@@ -662,20 +668,29 @@ class Model:
             self.to_handler(th)
             th.ready = self.timing.next(th.slot, c)
 
+    def lone(self, th):
+        return th.lone if self.timing.exact else th.alone
+
     def drop(self, lost, c):
-        """copies whose claim failed on this clock"""
-        lost = sorted(lost, key=lambda th: th.slot)
-        for th in lost:
-            if th.family <= set(lost) and th is not min(th.family, key=lambda x: x.slot):
+        """copies whose claim failed on this clock, in a burst or in an instruction"""
+        gone = lost | self.refuted
+        for th in sorted(gone, key=lambda th: th.slot):
+            if th.family <= gone and th is not min(th.family, key=lambda x: x.slot):
                 continue        # ended below, by its first rival
-            if th.family <= set(lost):
-                for x in list(th.family - {th}):
+            if th.family <= gone:
+                rivals = th.family - {th}
+                for x in rivals:
                     self.end(x)
+                if rivals or not self.lone(th):
                     th.pending = {}
-                self.lose(th, c)
+                if th in lost:
+                    self.lose(th, c)
+                if th in self.refuted:
+                    self.to_handler(th)
             else:
                 self.end(th)
             self.active = True
+        self.refuted = set()
 
     # ---- time ----
     def next_clock(self):
@@ -708,6 +723,7 @@ class Model:
         if self.tape:
             self.play(c)
         for th in self.threads.values():
+            th.lone = th.alone
             if th.pending and th.alone and self.live(th, c):
                 for w, v in th.pending.items():
                     self.wire(w, v, c)
@@ -716,8 +732,8 @@ class Model:
             step(c)
 
     def ports(self, c):
-        self.drop([th for th in self.threads.values()
-                   if th.run and c >= th.run.start and not self.port(th, c)], c)
+        self.drop({th for th in self.threads.values()
+                   if th.run and c >= th.run.start and not self.port(th, c)}, c)
 
     def issues(self, c):
         for th in list(self.threads.values()):
