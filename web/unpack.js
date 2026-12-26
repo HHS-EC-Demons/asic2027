@@ -23,7 +23,7 @@ export async function unpack(from) {
     name, wide, role, ins, outs: tables.length, tables: tables.map((t) => BigInt(`0x${t || 0}`)), first, last: first += boxes,
   }));
   return {
-    kinds, blocks: head.blocks, pins: head.pins, ports: head.ports, stripes: head.stripes, letters: head.letters,
+    kinds, blocks: head.blocks, pins: head.pins, ports: head.ports, stripes: head.stripes, letters: head.letters, missing: head.missing,
     width: head.die[2] / 1000, height: head.die[3] / 1000,
     box: part.box, what: part.what, delay: part.delay, slot: part.slot,
     cells: cells(part, kinds), ...wires(part),

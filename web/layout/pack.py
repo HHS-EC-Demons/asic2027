@@ -95,11 +95,11 @@ def owner(net, width):
     return int(found[1]) // (width if "ctxs" in found[0] else 1)
 
 
-def letters(number):
-    """nets of a byte each thread is reading, lowest bit first"""
-    out = collections.defaultdict(lambda: [NONE] * 8)
+def register(number, name, bits):
+    """nets of one register in every thread, lowest bit first"""
+    out = collections.defaultdict(lambda: [NONE] * bits)
     for net, n in number.items():
-        found = re.search(r"\bslot\[(\d+)\]\.t\.dr\[([0-7])\]$", net)
+        found = re.search(rf"\bslot\[(\d+)\]\.t\.{name}\[(\d+)\]$", net)
         if found:
             out[int(found[1])][int(found[2])] = n
     return [out[i] for i in range(max(out, default=-1) + 1)]
@@ -187,7 +187,8 @@ def main(made, lib, gds, out, *lefs):
     slot = [owner(of.get((c[2], "Q")), width) for c in placed if role(c[3]) == "flop"]
     print("delays in 10 ps", collections.Counter(d // 10 * 10 for d in delay).most_common(12))
     print("flip-flops per thread", sorted(collections.Counter(slot).items()))
-    print("letter bits per thread", [sum(n != NONE for n in byte) for byte in letters(number)])
+    letters, missing = register(number, "dr", 16), register(number, "rem", 5)  # a letter on its way, and bits still missing
+    print("letter and count bits per thread", [[sum(n != NONE for n in some) for some in both] for both in zip(letters, missing)])
 
     pack = Stream()
     pack.add("kind", "B", [kinds.index(c[3]) for c in placed])
@@ -216,7 +217,8 @@ def main(made, lib, gds, out, *lefs):
                     "pins": buses((p, number.get(of.get((n, p)), NONE)) for p in sizes[k]["pins"] if p.startswith("A_") and "BIST" not in p)}
                    for n, k, x, y, t in blocks],
         "pins": buses((p, number.get(net, NONE)) for p, net in tops.items()),
-        "letters": letters(number),
+        "letters": letters,
+        "missing": missing,
     })
 
 
