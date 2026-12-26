@@ -83,7 +83,9 @@ async def good(f, data, name, rnd, tries=5):
         at = rnd.randrange(256)
         send = CASES[name] + {"03": [at], "0b": [at, 0]}.get(name, [])
         want = {"9f": ID, "05": [0, 0, 0]}.get(name, around(data, at, 3))
-        if await f.frame(send, 3) != want:
+        got = await f.frame(send, 3)
+        if got != want:
+            f.b.chip.dut._log.info(f"{name} fails at {500000 / f.half:.2f} MHz, {at:#x} {got} not {want}")
             return False
     return True
 
@@ -101,9 +103,10 @@ async def flash_limits(dut, prog):
         mhz = 2.0
         while mhz < 32:
             f.half = round(500000 / mhz)
-            if not await good(f, data, name, rnd):
+            if await good(f, data, name, rnd):
+                best.setdefault(name, []).append(round(mhz, 2))
+            elif mhz > 1.5 * best[name][-1]:
                 break
-            best[name] = round(mhz, 2)
             mhz *= 1.06
         f.half = 250000
         await f.frame([0x05], 1)
