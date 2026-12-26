@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """outside end of a usb 1.1 or 2.0 cable, written from chapters 7, 8 and 9, all timing in ps"""
 
+import random
+
 import cocotb
 from cocotb.triggers import Event, First, Timer
 from cocotb.utils import get_sim_time
@@ -63,6 +65,8 @@ class Cable:
         self.state = None
         self.moved = Event()
         self.log = []
+        self.jitter = 0         # most an edge moves
+        self.rng = random.Random(1)
         self.eop = 0            # when an end of packet last returned to j
         self.clash = 0
 
@@ -121,11 +125,13 @@ class Cable:
                 out.append(0)
                 ones = 0
         at = "J"
-        for b in out:
+        start = now()
+        for i, b in enumerate(out, 1):
             if not b:
                 at = "K" if at == "J" else "J"
             self.drive(at)
-            await Timer(self.bit, "ps")
+            until = start + i * self.bit + self.rng.uniform(-self.jitter, self.jitter)
+            await Timer(round(until - now()), "ps")
         self.drive("0")
         await Timer(2 * self.bit, "ps")
         self.drive("J")
