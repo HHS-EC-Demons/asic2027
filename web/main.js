@@ -93,3 +93,92 @@ function randomize() {
   [field.scl, field.sda].forEach((s, i) => (s.value = s.dataset.wires = mixed[i]));
   showKind();
 }
+
+// ---- a link holds a whole choice ----
+function toLink(c) {
+  const all = new URLSearchParams({ ...c, message: field.message.value, form: field.form.value, run: 1 });
+  history.replaceState(null, "", `#${all}`);
+}
+
+function fromLink() {
+  const all = new URLSearchParams(location.hash.slice(1));
+  for (const [key, value] of all) {
+    const el = field[key];
+    if (el?.type === "checkbox") el.checked = value === "true";
+    else if (el?.matches?.("select")) {
+      if ([...el.options].some((o) => o.value === value)) el.value = value;
+      if (el.dataset.wires) el.dataset.wires = el.value;
+    } else if (key === "message") el.value = value;
+  }
+  showKind();
+  if (all.get("view") === "programs") view("programs");
+  else if (all.has("run")) start();
+}
+
+// ---- one run ----
+async function start() {
+  const c = choice();
+  const bytes = message(c.kind);
+  if (!bytes) return;
+  stopPlay();
+  toLink(c);
+  race = { choice: c, trace: new Trace(), words: [], result: null, listed: 0, rounds: 0, rows: [] };
+  seat = null;
+  $("log").replaceChildren();
+  waves.clear();
+  busy(true);
+  $("detail").textContent = "Loading a program of guesses through its host port.";
+  try {
+    if (!source) {
+      const answer = await fetch("programs/identify.s");
+      if (!answer.ok) throw new Error();
+      source = await answer.text();
+      prog = assemble(source, "identify.s");
+    }
+  } catch {
+    fail("Program identify.s did not load. Check your connection, then press Run again.");
+    return;
+  }
+  post({ source, choice: c, bytes }, hear);
+}
+
+function hear(m) {
+  const { trace, words } = race;
+  if (m.error) return fail(m.error);
+  if (m.word !== undefined) words.push(m);
+  if (m.trace) {
+    trace.add(m.trace);
+    if (trace.mark === null) return;
+    waves.trace = trace;
+    waves.zero = trace.mark;
+    waves.head = trace.clock;
+    waves.show(waves.zero, Math.max(trace.clock, waves.zero + 2 * MS));
+    refresh();
+  }
+  if (m.result) finish(m.result);
+}
+
+function busy(on) {
+  $("run").textContent = on ? "Stop" : "Run";
+  $("run").classList.toggle("main", !on);
+  for (const el of $("controls").querySelectorAll("button, input")) el.disabled = on || !race?.trace.mark;
+}
+
+function fail(text) {
+  $("verdict").textContent = "This run stopped.";
+  $("detail").textContent = text;
+  busy(false);
+}
+
+function finish(result) {
+  const { trace } = race;
+  race.result = result;
+  const total = (trace.clock - waves.zero) / MS;
+  const fits = [...$("speed").options].find((o) => Number(o.value) * 12 >= total);
+  if (fits) $("speed").value = fits.value;
+  busy(false);
+  whole();
+  move(trace.clock);
+  const speed = (result.clocks / result.seconds / 1e6).toFixed(2);
+  $("detail").textContent = `Your browser ran ${result.clocks.toLocaleString("en-US")} clocks of chip Verilog in ${result.seconds.toFixed(1)} s, ${speed} million a second. Pick a cross or a line in Removed guesses to see why a guess ended.`;
+}
