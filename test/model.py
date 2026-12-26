@@ -585,9 +585,19 @@ class Model:
         elif op == 10:
             self.irq = 1
         elif op == 11:
+            failed = bool(th.run and self.timing.exact and self.last_event(th, c))
             if th.run and "t beside stream" in self.quirks:
                 th.t = th.run.due
-            th.run, th.failed, th.out, th.word = None, False, None, None
+            th.run, th.failed, th.out, th.word = None, failed, None, None
+
+    def last_event(self, th, c):
+        """an event on a clock of idle still drives wires, returns whether its claim failed"""
+        old = th.last, th.count, th.prior
+        failed = not self.port(th, c)
+        th.last, th.count, th.prior = old
+        if failed:
+            th.run = None
+        return failed and "idle meets fail" in self.quirks
 
     def do(self, th, w, c):
         self.age(th, c)
