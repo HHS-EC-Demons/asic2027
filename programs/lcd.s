@@ -44,3 +44,59 @@ read:   bclr x, 8, take
 take:   push 1, y
         pin uio1, low
         jmp next
+
+# puts bits 7 to 4 of y on d7 to d4, then pulses e
+nibble: shr y, 4
+        wire out=uio4
+        mov io, y
+        do 1 { now: put }
+        shr y, 1
+        wire out=uio5
+        mov io, y
+        do 1 { now: put }
+        shr y, 1
+        wire out=uio6
+        mov io, y
+        do 1 { now: put }
+        shr y, 1
+        wire out=uio7
+        mov io, y
+        do 1 { now: put }
+        wire ck=uio0
+        mov p, HIGH
+        do 1 { p: c1 ; p: c0 }
+        do 1 { p: }
+        jr z
+
+# reads a byte into y, high half first
+fetch:  wire out=uio4
+        do 1 { now: dz }
+        wire out=uio5
+        do 1 { now: dz }
+        wire out=uio6
+        do 1 { now: dz }
+        wire out=uio7
+        do 1 { now: dz }
+        pin uio2, high
+        wire ck=uio0
+        mov p, HIGH
+        do 1 { now: ; p: c1 }
+        do 1 { p: }
+        mov y, pins
+        and y, 0xf0
+        do 1 { now: c0 ; p: }
+        do 1 { p: c1 ; p: }
+        mov q, pins
+        and q, 0xf0
+        shr q, 4
+        or y, q
+        do 1 { now: c0 ; p: }
+        pin uio2, low
+        jr z
+
+# waits q milliseconds
+rest:   mov p, 60000
+        do 1 { now: }
+tick:   do 1 { p: }
+        dec q, tick
+        jr x
