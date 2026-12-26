@@ -345,7 +345,7 @@ def frames(r, wire, level, bit):
     return out
 
 
-def image(seed, profile):
+def image(seed, profile, most=6):
     """assembly text for one image, and how many threads a host starts"""
     r = random.Random(f"{profile} {seed}")
     n = r.randint(5, 8)
@@ -361,7 +361,7 @@ def image(seed, profile):
         kind = Listener if profile == "tape" and i == 0 else Root
         root = kind(r, i, profile, mine, width[i])
         root.seed = seed
-        text += root.text(r.randint(3, 6))
+        text += root.text(r.randint(3, most))
     return text, n
 
 
@@ -383,7 +383,11 @@ def waves(seed, profile, turn):
 
 def case(seed, profile, turn):
     text, n = image(seed, profile)
-    prog = asm.assemble(text, f"{profile} {seed}")
+    try:
+        prog = asm.assemble(text, f"{profile} {seed}")
+    except asm.AsmError:        # one in 2000 is too long
+        text, n = image(seed, profile, 4)
+        prog = asm.assemble(text, f"{profile} {seed}")
     ui, uio, changes = waves(seed, profile, turn)
     return Case(prog, changes, starts=[prog.labels[f"r{i}"] for i in range(n)], ui=ui, uio=uio,
                 end=LENGTH + AFTER, mem=[(0, 4 * n)], polys=polys(seed))
