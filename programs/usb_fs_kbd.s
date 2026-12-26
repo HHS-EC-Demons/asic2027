@@ -181,3 +181,45 @@ give:   mov mode, TX            # send data of endpoint x
         add x, 1
         st x, [WAIT]
         mov x, 0xffff
+        ld q, [z+COUNTS]
+        ld z, [z+FROMS]
+        beq q, 0, sum
+next:   ld y, [z]
+        mov io, y
+        crc y, 8, slot1
+        add z, 1
+        dec q, next
+sum:    xor x, 0xffff
+        mov io, x
+        shr x, 8
+        mov io, x
+finish: mov q, 10
+        do 1 { p: d0 c0 }
+        mov mode, IDLE
+        do 1 { q: d1 c0 }
+        do 3 stream { now: dz cz ; rise: get }
+        jmp ready
+
+# all that may take longer, 1 is a setup, 2 is other data, 3 and 4 are acks for endpoints 0 and 1
+brain:  pull x, 4
+        beq x, 1, order
+        beq x, 2, light
+        beq x, 4, taken
+        ld y, [PIDS]
+        xor y, SWAP
+        st y, [PIDS]
+        ld y, [FROMS]
+        add y, 8
+        st y, [FROMS]
+        ld y, [LEFT]
+        sub y, 8
+        bclr y, 15, some
+        mov y, 0
+some:   st y, [LEFT]
+        jal q, part
+        ld y, [NEXT]
+        st y, [ADDR]
+        jal q, checks
+        jmp brain
+taken:  mov y, NAK
+        st y, [READY+1]
