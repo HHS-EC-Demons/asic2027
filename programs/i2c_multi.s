@@ -79,3 +79,59 @@ wrote:  ld x, [REND]
         jal x, send
 good:   mov y, 0
         jmp stop
+
+again:  do 1 { now: }
+        do 1 { q: dz ; p: cz }
+        do 1 { high: is1 d0 ; p: c0 }   # start again
+read:   mov z, 1
+        jal x, addr
+        mov z, RBUF
+byte:   mov y, 1
+        do 1 { now: dz }
+rbit:   do 1 { q: }
+        do 1 { p: cz ; rise: get }
+        do 1 { p: c0 }
+        shl y, 1
+        or y, y, io
+        bclr y, 8, rbit
+        and y, 255
+        st y, [z]
+        add z, 1
+        rev y, y, 8
+        ld x, [CRC]
+        crc y, 8, slot1
+        st x, [CRC]
+        ld y, [REND]
+        sub y, z
+        do 1 { now: }
+        beq y, 0, last
+        do 1 { q: d0 }
+        do 1 { p: cz ; rise: }
+        do 1 { p: c0 }
+        jmp byte
+last:   do 1 { q: dz }
+        do 1 { p: cz ; rise: isout }
+        do 1 { p: c0 }
+        ld y, [HEAD]
+        bclr y, 11, good
+        beq x, 0, good
+        mov y, 2
+
+stop:   do 1 { now: }
+        do 1 { q: d0 ; p: cz }
+        do 1 { high: dz ; p: }
+        push 1, y
+        bne y, 0, main
+        ld y, [HEAD]
+        shr y, 11
+        and y, 1
+        ld x, [REND]
+        beq x, RBUF, main
+        sub x, y
+        mov z, RBUF
+give:   ld y, [z]
+        push 1, y
+        add z, 1
+        sub y, x, z
+        bne y, 0, give
+        jmp main
