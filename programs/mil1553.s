@@ -43,7 +43,7 @@ fresh:  beq x, 0, answer        # this mode code reads an old status
 answer: mov h, spoilt
         wire in=ui1 ck=ui0
         mov p, 110
-        do 1 { p: get is0 }     # nothing may follow a last word
+        do 1 { p: is0 }         # nothing may follow a last word
         ld x, [my+3]
         shr z, x, 11
         beq z, 31, everyone
@@ -81,10 +81,10 @@ order:  pull x, 0
         ld x, [my+3]
         bset x, 10, sent
         jal y, words
-sent:   jal y, quiet
-        ld x, [my+3]
+sent:   ld x, [my+3]
         shr z, x, 11
         jal y, size
+        jal y, quiet
         mov x, 0
         beq z, 31, done         # nobody answers a call to all
         mov z, silent
@@ -138,7 +138,7 @@ first:  st y, [my+2]            # a command or status after silence, z handles a
 hush:   guard ui1 high
         wire in=ui0 ck=ui0
         mode inv_ck
-        mov p, 30
+        mov p, 12
         do 1 { now: }
         do 1 { high: }          # both wires low
         guard off
@@ -150,11 +150,11 @@ ever:   do 1 { rise: }
         mode limit
         mov p, 75
         mov q, 30
-        do 1 { p: ; edge: get is1 }
+        do 1 { p: ; edge: is1 }
         jmp word
 next:   st y, [my+2]            # a data word right behind another word
         mov p, 105
-        do 1 { p: ; edge: get is0 }
+        do 1 { p: ; edge: is0 }
 word:   mov p, 105              # sync and half a bit, less a quarter
         do 1 { p: ; edge: get }
         mov p, 45
