@@ -9,7 +9,7 @@ from cocotb.triggers import First, ReadOnly, RisingEdge, Timer
 from cocotb.utils import get_sim_time
 
 from chip import CLK_PS, Chip
-from model import POLYS, QUIRKS, Heard, Mixed, Model, Timing
+from model import NEVER, POLYS, QUIRKS, Heard, Mixed, Model, Timing
 
 WIRE = {f"uio{i}": i for i in range(8)} | {f"ui{i}": 8 + i for i in range(5)}
 OUT = {i: f"uio{i}" for i in range(8)} | {8 + i: f"uo{i}" for i in range(6)}
@@ -179,6 +179,9 @@ async def on_rtl(b, case, load=True):
         s.status = await c.status()
     s.mem = {a: int(b.data[a].value) for first, n in case.mem for a in range(first, first + n)}
     s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
+    end = b.clock()
+    await c.cycles(100)
+    s.awake = {slot for k, (slot, _) in b.issued.items() if k >= end}
     if not case.peek:
         s.queues = {q: [v for v in await c.pull(q, 16) if v is not None]
                     for q in range(8) if s.status["queues"] >> q & 1}
@@ -199,6 +202,8 @@ def on_model(case, rtl, timing, kind=Model, quirks=QUIRKS):
     s = results(m, case)
     s.trace = tidy(m.trace)
     if timing.exact:
+        s.stuck = [t for t, th in m.threads.items()
+                   if th.ready == NEVER and t not in rtl.awake and not m.waits(th, m.code[th.pc & 511])]
         return s
     # a host reads slowly, so results that still change have no value
     m.run(zero + case.end + LATER)
@@ -278,12 +283,12 @@ def differences(rtl, models):
 
 
 async def check(b, case, load=True, quirks=QUIRKS, cover=Model):
-    """what depends on instruction timing is settled by a replay with timing of rtl"""
+    """what depends on instruction timing is settled by a replay with timing of rtl, see rtl.off"""
     rtl = await on_rtl(b, case, load)
     models, bad, count = judge(rtl, case, quirks=quirks)
-    m, rtl.off, _ = replay(rtl, case, cover, quirks)
+    m, rtl.off, all_exact = replay(rtl, case, cover, quirks)
+    count["replayed"] = all_exact["exact"]
     if bad and not rtl.off:
-        count["settled"] = 1
         bad = []
     return rtl, [*models, m], bad, count
 
@@ -301,4 +306,5 @@ def judge(rtl, case, kind=Model, quirks=QUIRKS, more=MORE):
 def replay(rtl, case, kind=Model, quirks=QUIRKS):
     """a model whose instructions run on the same clocks as in rtl has to agree on everything"""
     m = on_model(case, rtl, Heard(rtl.issued), kind, quirks)
-    return m, *differences(rtl, [m])
+    bad, count = differences(rtl, [m])
+    return m, bad + [f"alive {t} could go on but never does on rtl" for t in m.stuck], count
