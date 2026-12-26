@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 
 import asm  # noqa: E402
 
+GATES = os.environ.get("GATES") == "yes"    # a finished layout has no names inside
 CLK_PS = 16666
 MHZ = 60
 

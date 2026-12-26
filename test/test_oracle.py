@@ -7,7 +7,7 @@ import cocotb
 from cocotb.triggers import RisingEdge
 
 import uart
-from chip import asm, fresh
+from chip import GATES, asm, fresh
 
 # sends each byte back one byte later, on edges timed from incoming bits
 ECHO = """
@@ -66,7 +66,7 @@ async def run(dut, setup, rates, data, baud):
     return pins, alive, late
 
 
-@cocotb.test()
+@cocotb.test(skip=GATES)
 @cocotb.parametrize(seed=range(12))
 async def same_as_told(dut, seed):
     rng = random.Random(seed)
