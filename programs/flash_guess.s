@@ -46,23 +46,13 @@ pick:   jmp ident
 # each put is one bit ahead, so last one is first bit of a reply
 ident:  wire in=uio1 ck=net0 out=uio2
         do 1 { now: d1 }
-        mov io, 0x3f
+        mov io, 0x3e
         do 8 { rise: isout put }
-        do 2 stream { rise: putn }      # starts empty, which sends 11
-        mov io, 2                       # rest of ef 40 16, inverted
-        mov x, stat
-        bclr x, 2, guess                # a clock far too fast has ended this stream
-        mov io, 0
+        do 6 stream { rise: put }       # starts empty, which sends 000000
+        mov io, 0x20                    # rest of 01 02 15 in sixes
         guard uio0 high
-        mov io, 1
-        mov io, 1
-        mov io, 3
-        mov io, 3
-        mov io, 3
-        mov io, 3
-        mov io, 1
-        mov io, 0
-        mov io, 3
+        mov io, 0x10
+        mov io, 0x2a
         sync
         jmp guess
 not9f:  do 1 { now: d1 }                # a rival up to last bit keeps early puts off miso
@@ -74,10 +64,12 @@ stat:   wire in=uio1 ck=net0 out=uio2
         mov io, 0x0a
         do 8 { rise: isout put }
         do 4 stream { rise: put }       # starts empty, which sends 0000
-        guard uio0 high
-show:   ld x, [SR]
+        ld x, [SR]
         shl io, x, 1
-        mov io, 0
+        guard uio0 high
+show:   mov io, 0
+        ld x, [SR]
+        shl io, x, 1
         jmp show
 not05:  mov io, 0x08
         do 8 { rise: isout put }

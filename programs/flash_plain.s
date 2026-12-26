@@ -41,9 +41,9 @@ fast:   do 16 { rise: }
         ld io, [z+IMG]
         jmp give
 
-ident:  mov io, 0xef40
+ident:  mov io, 0x0102
         do 16 stream now { rise: put }
-        mov io, 0x1600
+        mov io, 0x1500
         sync
         jmp rest
 

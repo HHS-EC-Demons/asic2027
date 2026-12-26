@@ -9,7 +9,7 @@ import flash
 from board import Board
 from chip import fresh
 
-ID = [0xEF, 0x40, 0x16]
+ID = [0x01, 0x02, 0x15]
 
 
 async def setup(dut, prog, mhz, mode=0):
