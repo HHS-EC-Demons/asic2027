@@ -10,10 +10,10 @@ start:  fork 8
         add z, x, RATES
         ld p, [z]
         shr p, 1                # half a bit
-        shr q, p, 1             # quarter of a bit
+        shr q, p, 2             # eighth of a bit
         mov z, 0
-look:   do 1 { fall: ; q: is0 }
-        do 1 { p: is0 }
+look:   do 1 { fall: ; q: is0 } # a slow guess meets fast bits here and fails soon
+        do 5 { q: is0 }
         do 8 { p: get ; p: issame }
         do 1 { p: is1 }
         st io, [my+z]           # keep bytes in a private page while rivals live
@@ -25,7 +25,7 @@ look:   do 1 { fall: ; q: is0 }
         spawn dump
         mov h, next
 next:   do 1 { fall: ; q: is0 }
-        do 1 { p: is0 }
+        do 5 { q: is0 }
         do 8 { p: get ; p: issame }
         do 1 { p: is1 }
         push 2, io
