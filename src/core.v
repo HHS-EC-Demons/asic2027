@@ -362,6 +362,8 @@ module core #(
                   b_some ? 3'd5 : b_room ? 3'd6 : 3'd7;
   assign x_ch   = (b_solo | b_past) ? {2'd0, b_past} : qn;
   assign x_ok   = x_live & ~hurt & ~x_wait;
+  // some need no look at rivals, so these arrive sooner than x_ok
+  wire x_read = x_live & ~b_in;
 
   reg cond;
   always @* begin
@@ -376,10 +378,10 @@ module core #(
       default: cond = 1'b1;
     endcase
   end
-  assign x_bad  = x_ok & ((is_claim & ~cond) | (y_tape & x_insn[0] & ~t_ok));
-  assign x_ev   = x_ok & is_ev;
-  assign x_idle = x_ok & y_idle;
-  assign x_halt = x_ok & y_halt;
+  assign x_bad  = x_read & ((is_claim & ~cond) | (y_tape & x_insn[0] & ~t_ok & t_solo));
+  assign x_ev   = x_live & is_ev & ~t_rf & ~t_run;
+  assign x_idle = x_read & y_idle;
+  assign x_halt = x_read & y_halt;
 
   wire [8:0] pc1 = x_pc + 9'd1;
   always @* begin
@@ -431,24 +433,32 @@ module core #(
   wire h_go = h_start & ~(x_live & (y_fork | y_spawn));
   wire [3:0] new_root;
   wire [N-1:0] f_sel;
+  wire [4:0] f_n = (x_live & y_fork) ? x_insn[4:0] : 5'd2;
+  wire [4:0] f_free;
+  reg [4:0] spare;  // free slots one clock ago, too many only right after one was taken
+  reg took;
   family #(
       .N(N)
   ) u_family (
       .alive   (alive | fill),
       .roots   (roots),
       .refute  (refute),
-      .cut     (x_ok & y_cut),
+      .cut     (x_read & y_cut),
       .cut_id  (x_tid),
       .stop    (h_stop ? h_wdata[N-1:0] : {N{1'b0}}),
       .die     (die),
       .solo    (solo),
       .new_root(new_root),
-      .f_n     ((x_live & y_fork) ? x_insn[4:0] : 5'd2),
-      .f_ok    (f_ok),
+      .f_n     (f_n),
+      .f_free  (f_free),
       .f_sel   (f_sel),
       .f_idx   (f_idx)
   );
   wire h_took = h_go & f_ok & ~busy;
+  always @(posedge clk or negedge rst_n)
+    if (!rst_n) {spare, took} <= 6'd0;
+    else {spare, took} <= {f_free, h_took};
+  assign f_ok = ~took & (spare + 5'd1 >= f_n);
   assign load = (do_fork | do_spawn | h_took) ? f_sel : {N{1'b0}};
   assign load_fresh = ~(do_fork | do_spawn);
   assign load_tape = ~load_fresh & taped[x_tid];

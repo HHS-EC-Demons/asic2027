@@ -21,7 +21,7 @@ module family #(
 
     // free slots taken by a fork of f_n copies, f_n counts its parent
     input  wire [    4:0] f_n,
-    output reg            f_ok,
+    output wire [    4:0] f_free,  // how many are free
     output reg  [  N-1:0] f_sel,
     output reg  [N*4-1:0] f_idx
 );
@@ -67,7 +67,7 @@ module family #(
       f_idx[t*4+:4] = cnt[t][3:0];
       f_sel[t] = ~alive[t] & (cnt[t] < f_n);
     end
-    f_ok = (cnt[N-1] + 5'd1 >= f_n);
   end
+  assign f_free = cnt[N-1];
 
 endmodule
