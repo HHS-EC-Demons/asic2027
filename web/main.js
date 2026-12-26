@@ -262,23 +262,36 @@ function showLog() {
     $("log").append(make("li", {}, button));
     list.push({ life, button });
   }
-  if (trace.winner && !race.crowned) crown(trace.winner);
+  if (trace.winner && !race.crown) race.crown = crown(trace.winner);
+  let row = won() ? race.crown : null; // line that goes with time cursor
   for (const { life, button } of list) {
-    button.classList.toggle("later", life.end > waves.head);
+    const later = life.end > waves.head;
+    button.classList.toggle("later", later);
     if (life === waves.picked) button.setAttribute("aria-current", "true");
     else button.removeAttribute("aria-current");
+    if (life === waves.picked || (!later && !won() && !waves.picked)) row = button;
   }
+  race.crown?.classList.toggle("later", !won());
+  if (row && row !== race.row) reveal(row);
+  race.row = row;
+}
+
+// scrolls a list, never this page
+function reveal(row) {
+  const box = $("log").getBoundingClientRect(), at = row.getBoundingClientRect();
+  if (at.top < box.top) $("log").scrollTop += at.top - box.top - 40;
+  else if (at.bottom > box.bottom) $("log").scrollTop += at.bottom - box.bottom + 8;
 }
 
 // last line, which copy won
 function crown(life) {
-  race.crowned = true;
   const rivals = race.trace.lanes.flat().filter((l) => l.round === life.round && l.how === "cut").length;
   const text = rivals ? `won and cut ${rivals} rival${rivals > 1 ? "s" : ""} still guessing` : "won with no rival left";
   const button = make("button", { type: "button", className: "won", onclick: () => (stopPlay(), move(life.won)) },
     make("span", { textContent: time(life.won - waves.zero) }), make("span", { textContent: name(life) }),
     make("small", { textContent: text }));
   $("log").append(make("li", {}, button));
+  return button;
 }
 
 function pick(life) {
@@ -291,9 +304,6 @@ function pick(life) {
   $("detail").replaceChildren(
     `${name(life)} in slot ${life.slot} ended at ${time(life.end - waves.zero, 4)}, ${time(life.heard, 4)} into its recording. `,
     `${why[0].toUpperCase()}${why.slice(1)}. Claim is on line ${line.no} of identify.s, `, make("code", { textContent: line.text }));
-  const row = race.rows.find((r) => r.life === life)?.button;
-  const box = $("log").getBoundingClientRect(), at = row?.getBoundingClientRect();
-  if (at && (at.top < box.top || at.bottom > box.bottom)) $("log").scrollTop += at.top - box.top - box.height / 2;
 }
 
 function pickNext(by) {
