@@ -32,7 +32,7 @@ class Bench:
     def __init__(self, dut):
         self.dut = dut
         self.c = Host(dut)
-        self.trace, self.tape = {}, {}
+        self.trace, self.tape, self.off = {}, {}, 0
         self.zero = 0
         self.outside = 0xFF     # uio levels from outside
 
@@ -82,15 +82,16 @@ class Bench:
 
     async def hear_tape(self, signal):
         """notes how far tape time is from real time, its levels, and whether it plays"""
-        x, long = self.core, 1 << 17
+        x, half = self.core, 1 << 16
         while True:
             await signal.value_change
             while True:
                 await ReadOnly()
                 if not x.tn.value.is_resolvable or not x.tl.value.is_resolvable:
                     break
-                off, plays = (int(x.tn.value) - int(x.now.value)) % long, not int(x.t_live.value)
-                self.tape[self.clock()] = off - long if off >= long // 2 else off, int(x.tl.value), plays
+                off, plays = int(x.tn.value) - int(x.now.value), not int(x.t_live.value)
+                self.off += (off - self.off + half) % (2 * half) - half     # both wrap at 17 bits
+                self.tape[self.clock()] = self.off, int(x.tl.value), plays
                 if not plays or signal is x.tl:
                     break
                 await RisingEdge(self.dut.clk)
@@ -105,7 +106,7 @@ class Bench:
         self.level()                    # chip drives nothing any more
         self.zero = get_sim_time("ps")
         self.pads = self.now()
-        self.trace, self.issued, self.tape = {}, {}, {}
+        self.trace, self.issued, self.tape, self.off = {}, {}, {}, 0
         await self.c.cycles(6)
 
     def level(self):
