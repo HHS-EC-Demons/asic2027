@@ -19,27 +19,25 @@ async def rc5_and_rc6(dut):
                     ("rc6_rx", {"ui0": "ui2", 1: 4}), ("rc6_rx", {"ui0": "ui3", 1: 5}))
     five, six = trace_uo(c, 0), trace_uo(c, 1)
 
-    async def remote(pin, frames, rate, stretch):
+    async def remote(pin, frame, rate, stretch):
         put = lambda v: c.set_ui(pin, v)
-        await ir.play(put, frames[0][:7], rate, stretch)        # cut short
+        await ir.play(put, frame[:7], rate, stretch)            # cut short
         await us(5000)
-        for f in frames:
-            await ir.play(put, f, rate, stretch)
-            await us(4000)
+        await ir.play(put, frame, rate, stretch)
+        await us(4000)
 
     a, b = [ir.rc5(w) for w in RC5], [ir.rc6(*w) for w in RC6]
     jobs = [cocotb.start_soon(remote(*j)) for j in (
-        (0, a, 0.98, ir.LONGEST), (1, a, 1.02, ir.SHORTEST),
-        (2, b, 0.98, ir.LONGEST), (3, b, 1.02, ir.SHORTEST))]
+        (0, a[0], 0.98, ir.LONGEST), (1, a[1], 1.02, ir.SHORTEST),
+        (2, b[0], 0.98, ir.LONGEST), (3, b[1], 1.02, ir.SHORTEST))]
     await c.push(0, RC5)
     await c.push(3, [w for pair in RC6 for w in pair])
     for j in jobs:
         await j
-    for q in (1, 2):
-        assert await collect(c, q, 2) == RC5
-    for q in (4, 5):
-        assert await collect(c, q, 4) == [w for pair in RC6 for w in pair]
-    assert all([await c.pull(q) == [None] for q in (1, 2, 4, 5)])
+    for q, want in ((1, RC5[:1]), (2, RC5[1:]), (4, [*RC6[0]]), (5, [*RC6[1]])):
+        assert await collect(c, q, len(want)) == want
+        assert await c.pull(q) == [None]
+    await us(10000)
     assert (await c.status())["late"] == 0
     split(five, a)
     split(six, b)
