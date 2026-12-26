@@ -19,8 +19,8 @@ next:   pull x, 0
         xor z, 1
         shl z, 15
         or y, z
-        mov io, x
         do 1 { now: }
+        mov io, x
         do 16 stream { p: put ; p: d0 c0 }
         mov io, y
         sync
