@@ -5,6 +5,7 @@
 .equ UNIT 33750         # 562.5 us
 .equ ON 526             # carrier of 38 kHz, a third of it lit
 .equ OFF 1053
+.equ FRAME 192          # units from one frame to a next, 108 ms
 
         pin net0, low
         spawn light
@@ -23,24 +24,31 @@ loop:   pull x, 0
 head:   do 1 { now: d1 }
         do 15 { p: }
         do 1 { p: d0 }          # 9 ms on
+        mov q, FRAME-16
         bset x, 8, again
         do 7 { p: }
         do 1 { p: d1 }          # 4.5 ms off
+        sub q, 8
         mov x, 32
 bit:    do 1 { p: d0 }          # 1 unit on, then 1 off for a 0 and 3 for a 1
+        sub q, 2
         bclr z, 0, short
         do 2 { p: }
+        sub q, 2
 short:  do 1 { p: d1 }
         shr z, 1
         dec x, more
 last:   do 1 { p: d0 }
-        do 1 { p: }
+        sub q, 1
+quiet:  do 1 { p: }
+        dec q, quiet
         jmp loop
 more:   bne x, 16, bit
         mov z, y
         jmp bit
 again:  do 3 { p: }
         do 1 { p: d1 }          # 2.25 ms off
+        sub q, 4
         jmp last
 
 # carrier while net0 is high
