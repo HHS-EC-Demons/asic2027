@@ -108,3 +108,77 @@ ms:     do 1 { p: }
         do 1 { now: d1 }
         do 1 { q: d0 c0 }
         jmp wait
+
+hear:   spawn keep
+        wire in=ui0 ck=ui0
+        mov p, 4                # from one bit into next, past an edge between bits
+        mov q, 6                # no edge for this long ends a frame
+listen: mov h, listen
+        mode
+        do 1 { now: }
+        do 1 { rise: }
+        mode lsb limit inv_in   # first half of a bit is its inverse
+        do 8 now { p: ; edge: get }     # preamble has no edges between bits
+        mov y, io
+        fork 8                  # one copy per place a byte may start
+        shl p, x, 1
+        shl y, x, 2
+        add p, y
+        add p, 76
+        do 8 stream { p: ; edge: get }
+        mov p, 4
+hunt:   mov y, io
+        beq y, 0xd5, start
+        claim y == 0x55
+        jmp hunt
+start:  cut
+        mov h, over
+        mov x, 0xffff
+        mov y, 0xffff
+heard:  mov z, io
+        crc z, 8, wide
+        push 3, z
+        jmp heard
+over:   xor x, 0x20e3           # what a good crc leaves
+        xor y, 0xdebb
+        or x, y
+        mov z, 0x100
+        beq x, 0, good
+        mov z, 0x200
+good:   push 3, z
+        jmp listen
+
+keep:   st zero, [LOST]
+        mov z, 256
+fresh:  mov y, 0                # bytes so far
+        mov q, z                # where this frame starts
+even:   pull x, 3
+        bge x, 0x100, done
+        add y, 1
+        st x, [z]
+        pull p, 3
+        bge p, 0x100, odd
+        add y, 1
+        shl p, 8
+        or x, p
+        st x, [z]
+        add z, 1
+        and z, 255
+        or z, 256
+        jmp even
+odd:    mov x, p
+        add z, 1
+        and z, 255
+        or z, 256
+done:   bne x, 0x100, bad
+        blt y, 64, bad
+        bge y, 513, bad
+        sub y, 4
+        push 1, q
+        push 1, y
+        jmp fresh
+bad:    ld x, [LOST]
+        add x, 1
+        st x, [LOST]
+        mov z, q
+        jmp fresh
