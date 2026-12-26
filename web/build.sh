@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 IMAGE=verilator/verilator:v5.054
 
 rm -rf site obj
-mkdir -p site/programs site/fonts site/three/addons/geometries site/three/addons/utils obj
+mkdir -p site/programs site/fonts site/three obj
 
 docker run --rm -u "$(id -u)" -v "$PWD:/work" -w /work $IMAGE \
   --cc --prefix Vchip --Mdir obj --top-module tt_um_hhs_asic2027 \
@@ -21,13 +21,14 @@ em++ -O3 -std=c++17 -include cstdint -Iobj -Iobj/include -Iobj/include/vltstd \
   -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_RUNTIME_METHODS=HEAPU32 -o site/core.js
 
 cp web/*.html web/*.css web/*.js site/
-npm install --prefix obj --no-save --no-package-lock --silent three@0.188.0 @fontsource-variable/saira@6.0.0
+npm install --prefix obj --no-save --no-package-lock --silent three@0.188.0 @fontsource-variable/saira@6.0.0 esbuild@0.28.2
 three=obj/node_modules/three saira=obj/node_modules/@fontsource-variable/saira
-cp $three/build/three.module.min.js $three/build/three.core.min.js $three/LICENSE site/three/
-cp $three/examples/jsm/geometries/RoundedBoxGeometry.js site/three/addons/geometries/
-cp $three/examples/jsm/utils/BufferGeometryUtils.js site/three/addons/utils/
+obj/node_modules/.bin/esbuild --minify --log-level=warning --outdir=site/three $three/build/three.module.js $three/build/three.core.js
+obj/node_modules/.bin/esbuild --minify --log-level=warning --outbase=$three/examples/jsm --outdir=site/three/addons \
+  $three/examples/jsm/geometries/RoundedBoxGeometry.js $three/examples/jsm/utils/BufferGeometryUtils.js
+cp $three/LICENSE site/three/
 cp $saira/files/saira-latin-wght-normal.woff2 site/fonts/saira.woff2
 cp $saira/LICENSE site/fonts/
 cp programs/*.s site/programs/
 (cd programs && ls ./*.s) | sed 's/^\.\/\(.*\)$/\1/' | jq -R . | jq -s . > site/programs/list.json
-ls -l site
+ls -l site site/three
