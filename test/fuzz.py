@@ -166,7 +166,7 @@ class Root:
         r, sub, over = self.r, self.label(), self.label()
         self.put(f"jal z, {sub}", f"jmp {over}", f"{sub}: xor y, {r.getrandbits(16)}", "jr z",
                  f"{over}: mov z, y", r.choice(["irq", "add y, pc, z", "and z, stat, 16", "sub y, zero, x",
-                                               "mov y, id", "xor y, pins, 5", "mov y, z"]))
+                                               "mov y, id", "and y, pins, 0x2000", "mov y, z"]))
 
     def pin(self):
         r = self.r
