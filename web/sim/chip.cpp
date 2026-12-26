@@ -11,7 +11,16 @@
 #define API extern "C" EMSCRIPTEN_KEEPALIVE
 #define CORE(v) top->rootp->tt_um_hhs_asic2027__DOT__u_core__DOT__##v
 #define SLOT(n, v) CORE(slot__BRA__##n##__KET____DOT__t__DOT__##v)
-#define EACH(M) M(0) M(1) M(2) M(3) M(4) M(5) M(6) M(7) M(8) M(9) M(10) M(11) M(12) M(13) M(14) M(15)
+#if SLOTS == 16
+#define MORE(M) M(12) M(13) M(14) M(15)
+#elif SLOTS == 14
+#define MORE(M) M(12) M(13)
+#elif SLOTS == 12
+#define MORE(M)
+#else
+#error "chip.cpp knows 12, 14 or 16 slots, add yours to MORE"
+#endif
+#define EACH(M) M(0) M(1) M(2) M(3) M(4) M(5) M(6) M(7) M(8) M(9) M(10) M(11) MORE(M)
 
 struct Slot {
   const SData *x, *y, *z, *p, *q, *pc, *pins, *cur;
@@ -19,12 +28,12 @@ struct Slot {
 };
 
 static Vchip* top;
-static Slot slots[16];
+static Slot slots[SLOTS];
 static uint32_t now;           // clocks since reset
 static uint32_t tape, tape16;  // tape time, and its 16 bits in chip
 static uint8_t pads = 0xff;    // outside levels on uio
 static uint32_t last_wires;
-static uint16_t began[16];     // where each slot started its burst
+static uint16_t began[SLOTS];    // where each slot started its burst
 
 // two words per change, clock and levels
 static std::vector<uint32_t> wires;
@@ -70,7 +79,7 @@ static void look() {
   if (!(refute | die | load) && system < 0) return;
 
   const bool fork = system == 1;
-  for (int n = 0; n < 16; n++) {
+  for (int n = 0; n < SLOTS; n++) {
     const uint32_t bit = 1u << n;
     if (refute & bit) note_refuted(n, die & bit);
     else if (die & bit) note(system == 2 ? CUT : STOPPED, n, 0, CORE(x_pc), me, 0);
