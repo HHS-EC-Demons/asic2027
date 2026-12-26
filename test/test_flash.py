@@ -109,8 +109,13 @@ async def flash_limits(dut, prog):
             best[name] = round(500000 / f.half, 2)
             mhz *= 1.06
             f.half = round(500000 / mhz)
+        # 20 MHz breaks some frames, and one slow frame has to be enough to recover
+        f.half = 25000
+        for _ in range(4):
+            await f.frame(CASES[name] + [0x33] * 5, 2)
         f.half = 250000
         await f.frame([0x05], 1)
+        assert await good(f, data, name, rnd)
     for gap in (2000, 1700, 1400, 1200, 1000, 800, 600, 400, 200):
         f.gap = gap * 1000
         if not all([await good(f, data, name, rnd) for name in CASES]):
