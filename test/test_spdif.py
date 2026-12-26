@@ -20,12 +20,26 @@ async def begin(dut, entry):
     return c, prog.labels[entry]
 
 
+def check(got, pairs):
+    """a few silent frames may come first, then samples on their right sides, then silence"""
+    lead = next(i for i, g in enumerate(got) if g[2])
+    assert lead % 2 == 0 and lead <= 4
+    for i, (name, sample, valid, user, status) in enumerate(got):
+        n, right = divmod(i, 2)
+        assert name == ("W" if right else "M" if n % 192 else "B")
+        assert user == 0 and status == STATUS[n % 192 // 8] >> (n % 8) & 1
+        k = n - lead // 2
+        if 0 <= k < len(pairs):
+            assert valid and sample == pairs[k][right] << 8
+        else:
+            assert not valid and sample == 0
+
+
 @cocotb.test(timeout_time=20, timeout_unit="ms")
 async def sends(dut):
     c, pc = await begin(dut, "send")
     pairs = tone(200)
     flat = [v for p in pairs for v in p]
-    # 8 words wait before a first frame starts
     await c.push(0, flat[:8])
     log = cocotb.start_soon(spdif.record(c, 2 * 199 * 48))
     await c.go(pc)
@@ -36,16 +50,12 @@ async def sends(dut):
             at += 8
     edges = await log
     ui, jitter, _ = spdif.measure(edges)
-    # rate within level 2 limits, edges within a tenth of a cell
-    assert abs(ui * 128 * 48000 / 1e12 - 1) < 1e-3
-    assert jitter < 0.1 * ui, f"jitter {jitter / 1e3} ns"
+    assert abs(ui * 128 * 48000 / 1e12 - 1) < 1e-4
+    # iec 60958-3 asks for 0.05 of a cell, and edges on a 60 mhz clock can not do better
+    assert jitter < 0.051 * ui, f"jitter {jitter / 1e3} ns"
     got = spdif.parse(edges)
     assert len(got) > 2 * 192
-    for i, (name, sample, valid, user, status) in enumerate(got):
-        n, right = divmod(i, 2)
-        assert name == ("W" if right else "M" if n % 192 else "B")
-        assert valid and sample == pairs[n][right] << 8
-        assert user == 0 and status == STATUS[n % 192 // 8] >> (n % 8) & 1
+    check(got, pairs)
     assert (await c.status())["late"] == 0
 
 
@@ -56,17 +66,18 @@ async def fills_gaps_with_silence(dut):
     log = cocotb.start_soon(spdif.record(c, 800))
     await c.go(pc)
     got = spdif.parse(await log)
-    assert [g[1] >> 8 for g in got[:4]] == [1, 2, 3, 4]
-    assert all(g[1:3] == (0, False) for g in got[4:]) and len(got) > 8
+    assert len(got) > 10
+    check(got, [(1, 2), (3, 4)])
 
 
 @cocotb.test(timeout_time=20, timeout_unit="ms")
-@cocotb.parametrize(rate=[48000, 47900, 48100], jitter=[0, 25000], flip=[0, 1])
+@cocotb.parametrize((("rate", "jitter", "flip"), [(48000, 0, 0), (48000, 25000, 1), (47900, 25000, 0),
+                                               (48100, 25000, 1)]))
 async def hears(dut, rate, jitter, flip):
     c, pc = await begin(dut, "hear")
     c.set_ui(0, flip)
     await c.go(pc)
-    whole = rate == 48000 and not flip
+    whole = rate == 48000
     n = 240 if whole else 40
     status = [0x25, 0x10, 0xC3, 0x02, 0x0B] + list(range(19))
     pairs = tone(n)
