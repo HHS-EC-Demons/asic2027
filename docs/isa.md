@@ -138,7 +138,7 @@ Shared words 0 to 127 are free, 128 to 255 hold queues, and 256 to 511 hold priv
 | `cut` | remove all rivals |
 | `solo` | block until alone |
 
-New threads start 14 clocks after a `fork` or `spawn` issues, and other threads issue nothing during 11 of those, though bursts go on.
+A thread issues again 10 clocks after its `fork` or `spawn`, or up to 16 when other threads need every clock, and new threads issue 3 clocks after that.
 
 If a copy fails while rivals remain, it ends. If every remaining copy fails on one clock, one in lowest slot goes on at `h` with none of its pending pin changes. A lone thread that fails also goes on at `h`. A `claim` that fails beside a stream does so while that stream runs on.
 

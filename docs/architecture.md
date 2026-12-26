@@ -26,7 +26,7 @@ One pipeline serves all slots in turn, with a stage each to pick a ready slot, r
 
 ## Guesses
 
-`fork 16` copies registers, wire settings and pending drive state into 15 free slots at once. Registers of a parent travel down its own pipeline, one per clock, over wires instructions already use, so a copy needs hardly any wiring of its own. All copies start 14 clocks later on one clock, and no thread issues an instruction during 11 of them, while bursts go on. Copies of one parent form a family.
+`fork 16` copies registers, wire settings and pending drive state into 15 free slots at once. Registers of a parent travel to all copies at once in 7 pairs, down its own pipeline and over wires instructions already use, so a copy needs hardly any wiring of its own. A pair takes a clock no thread needs, or every other clock if all are needed, so other threads keep at least half their speed and bursts never notice. Copies of one parent form a family.
 
 A claim can sit in a branch, in a received bit, in a start or stop bit, in bit stuffing, or in silence. Family logic looks at all failed claims at once and applies three rules.
 
@@ -70,7 +70,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 
 | Choice | Reason |
 |---|---|
-| Copies hold all state in flops | a fork takes 14 clocks for 1 copy or 15 |
+| Copies hold all state in flops | a fork takes as long for 15 copies as for 1 |
 | Failure removes a copy, no compare step | losers cost no instructions |
 | Two events in a burst | covers clock plus data, Manchester halves and bit center plus edge |
 | Edges sample one clock earlier | data may change on its own clock edge |
@@ -83,7 +83,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | Wrong copies never reach a pin, a queue or shared memory | `formal/core_props.svh`, proved for any length of run with 4 slots |
 | A wrong copy goes on the clock its claim fails | `formal/core_props.svh` |
 | An event fires on its clock or sets `late` | `formal/thread_props.svh` |
-| Proofs notice bugs | `formal/plant.py` plants 26 bugs, one at a time |
+| Proofs notice bugs | `formal/plant.py` plants 27 bugs, one at a time |
 | Tests notice bugs | `test/mutants.py` changes one symbol of RTL at a time |
 | Hardware matches docs/isa.md | `test/` |
 | Protocols work at their rates | `docs/protocols.md` names a test for each |
