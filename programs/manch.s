@@ -4,7 +4,8 @@
 # queue 0 takes bytes with 0x100 on a last one, sent low bit first after a preamble
 # queue 1 gives clocks per bit, plus 1 if plain wires are swapped, then bytes, then 0x100
 # receivers find rate and polarity, plain ones with 16 copies and others with 8
-.equ HALF 30            # half a bit in clocks for a sender
+.equ HALF 30            # half a bit in clocks for a sender, 6 or more
+.equ LEAD 40            # clocks before a preamble
 .equ FLIP 0             # 4 sends plain with wires swapped
 .equ RATES 0
 .equ OPEN 0x55
@@ -18,8 +19,10 @@ send:   mov mode, 8+FLIP        # low bit first
         do 1 { now: d0 }
 first:  pull x, 0
         do 1 { now: }
+        mov p, LEAD
         mov io, OPEN
         do 8 stream { p: putn ; p: put }
+        mov p, HALF
         mov io, OPEN
         mov io, OPEN
         mov io, OPEN
@@ -38,8 +41,10 @@ dsend:  mode lsb nrzi
         do 1 { now: d0 }
 first2: pull x, 0
         do 1 { now: }
+        mov p, LEAD
         mov io, 0xff            # ones flip only inside a bit
         do 8 stream { p: put ; p: dflip }
+        mov p, HALF
         mov io, 0xff
         mov io, 0xff
         mov io, 0x7f            # one 0 ends a preamble
@@ -117,7 +122,8 @@ bytes:  cut
         do 8 stream { p: ; edge: get }
         mov h, over
         shl z, q, 1
-        bclr x, 0, tell
+        bset x, 0, tell         # straight ones invert a level heard before an edge
+        bset x, 4, tell
         or z, 1
 tell:   push 1, z
 next:   mov z, io
