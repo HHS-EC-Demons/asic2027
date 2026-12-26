@@ -16,8 +16,8 @@ class Controller:
         self.half = round(500000 / mhz)
         self.setup = 250_000            # ps from select to first clock
         self.gap = 1_500_000            # ps between frames
-        self.loose = False              # a broken rule gives None in place of an error
-        self.missed = False
+        self.loose = False              # a broken rule is kept in why in place of an error
+        self.why = None
         board.drive(CS, 1, "ctrl")
         board.drive(SCK, mode >> 1, "ctrl")
         board.drive(MOSI, 1, "ctrl")
@@ -27,7 +27,7 @@ class Controller:
 
     def rule(self, ok, what):
         assert ok or self.loose, what
-        self.missed = self.missed or not ok
+        self.why = self.why or (None if ok else what)
 
     async def bit(self, v, read, quiet=True):
         b = self.b
@@ -47,7 +47,7 @@ class Controller:
     async def frame(self, send, n=0, bits=0):
         """sends bytes, then some extra bits, then reads n bytes"""
         b, out = self.b, []
-        self.missed = False
+        self.why = None
         b.drive(CS, 0, "ctrl")
         await Timer(max(self.setup - self.half, 1000), "ps")
         for at, v in enumerate(send):
@@ -68,4 +68,4 @@ class Controller:
         await Timer(100_000, "ps")
         self.rule(not self.driven(), "miso still driven 100 ns after select rose")
         await Timer(self.gap - 100_000, "ps")
-        return None if self.missed else out
+        return self.why or out
