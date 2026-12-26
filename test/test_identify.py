@@ -45,6 +45,19 @@ async def finds_uart(dut, case):
     assert (await c.tape())["lost"] == 0
 
 
+@cocotb.test()
+@cocotb.parametrize(text=[b"hihihihihihihi", b"aaaaaaaaaaaaaa", b"00000000000000", b"AT\r\nAT\r\nAT\r\n"],
+                    baud=[460800, 57600, 19200])
+async def finds_rate_of_dull_text(dut, text, baud):
+    """repeated letters fit faster rates as well, and only slowest fit is right"""
+    c = await fresh(dut)
+    c.set_uio(1, 1)
+    await c.run("identify")
+    await uart.send(lambda v: c.set_uio(1, v), list(text), baud)
+    assert await verdict(c) == ("uart", 1, baud, False)
+    assert await c.drain(1, len(text)) == list(text)
+
+
 async def spi_frame(c, cs, sck, mosi, miso, mode, data, half):
     """data changes on one clock edge and is read on its other one"""
     cpol, cpha = mode >> 1, mode & 1
