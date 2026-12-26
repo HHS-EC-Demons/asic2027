@@ -33,6 +33,6 @@ first:  guard off
 mixed:  idle
         mov x, 0x200
 done:   push 1, x
-        do 16 now { p: }
-        do 7 { p: }             # 22 half bits before next forward frame
+        do 16 { p: }            # 22 half bits before next forward frame, even after a slow answer
+        do 8 { p: }
         jmp loop
