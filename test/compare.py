@@ -41,9 +41,9 @@ class Bench:
         self.data = getattr(core.u_dmem.ram, ram).memory
         self.core, self.issued = core, {}
 
-    def load(self, prog):
+    def load(self, prog, code=True):
         """writes straight to memory, a host needs 256 clocks per instruction"""
-        for i, w in enumerate(prog.code):
+        for i, w in enumerate(prog.code if code else []):
             self.code[i].value = w
         for i, v in prog.data.items():
             self.data[i].value = v
@@ -157,8 +157,7 @@ def tidy(trace):
 async def on_rtl(b, case, load=True):
     c, began = b.c, time.time()
     await b.reset(case.ui, case.uio)
-    if load:
-        b.load(case.prog)
+    b.load(case.prog, load)
     if case.polys != POLYS:
         await c.frame(10, addr=0, words=[p >> s & 0xFFFF for p in case.polys for s in (0, 16)])
     s = Seen()
