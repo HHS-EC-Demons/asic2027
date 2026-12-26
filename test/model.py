@@ -117,6 +117,11 @@ class Burst:
         self.at = self.round = self.word = self.got = self.bit = 0
         self.due = 0            # time of current event, for triggers that count
 
+    def take(self, th):
+        """next word, a bit that sync skips keeps its old value"""
+        self.word, th.out = th.out or 0, None
+        self.got = self.word & (1 << self.n) - 1
+
 
 class Thread:
     def __init__(self, slot, pc):
@@ -335,11 +340,13 @@ class Model:
             if th.word is not None:
                 th.late = 1             # nobody read last word
             th.word = b.word >> b.n << b.n | b.got
-        b.round = b.got = 0
-        if b.stream and b.puts and th.out is not None:
-            b.word, th.out = th.out, None
-        elif not b.stream or b.puts:
+        if not b.stream or b.puts and th.out is None:
             th.run = None
+            return
+        b.round = 0
+        if not b.puts:
+            th.out = None               # io is one register
+        b.take(th)
 
     # ---- instructions ----
     def to_handler(self, th):
@@ -471,12 +478,13 @@ class Model:
         elif op == 10:
             self.irq = 1
         elif op == 11:
+            if th.run and "t beside stream" in self.quirks:
+                th.t = th.run.due
             th.run, th.failed, th.out, th.word = None, False, None, None
 
     def do(self, th, w, c):
         th.run = b = Burst(w, c + max(1, self.timing() - 2))
-        if th.out is not None:
-            b.word, th.out = th.out, None
+        b.take(th)
         self.arm(th)
         th.pc += 1
 
@@ -622,10 +630,12 @@ class Model:
         th.pc += 1
 
     def holds_time(self, th):
-        """a listener that computes, has a word to read or finds its queue full stops tape time"""
+        """a listener that computes between bursts, finds its queue full, or leaves a word of a
+        stream unread stops tape time"""
         w = self.code[th.pc & 511]
         full = w >> 26 == 0b110100 and len(self.queues[w & 7]) == 16
-        return th.mode.tape and (not th.blocked or full or th.word is not None)
+        busy = th.run is None or th.run.stream and th.word is not None
+        return th.mode.tape and (full or not th.blocked and busy)
 
     def hear(self):
         """levels on tape0 to tape3 at this point of play"""
