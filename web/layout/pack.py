@@ -126,7 +126,9 @@ def drawn(kinds, sizes, logic, gds):
         if role(kind) in ("gate", "flop", "clock gate") and not prove.right(role(kind), fets, logic[kind]):
             wrong.append(short(kind))
     checked = sum(role(k) in ("gate", "flop", "clock gate") for k in kinds)
-    print(checked - len(wrong), "of", checked, "kinds of cells compute what their library promises", *wrong)
+    if wrong:
+        raise SystemExit(f"transistors found in {', '.join(wrong)} compute something else than their library promises")
+    print("transistors of all", checked, "kinds of cells compute what their library promises")
     return box, what, node, side, counts
 
 
