@@ -63,7 +63,7 @@ jobs:
           name: die
           path: |
             site/die.bin
-            site/core.js
+            site/core.*
             site/asm.js
       - name: compare
         run: node web/test/gates.mjs site
