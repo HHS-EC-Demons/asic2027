@@ -1,0 +1,69 @@
+// plays unknown devices to a built site without a browser, every verdict and byte must be right
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const SITE = join(import.meta.dirname, "../../site");
+const load = (name) => import(join(SITE, name));
+const { default: create } = await load("core.js");
+const { identify, truth } = await load("run.js");
+const { sameGuess, short, guess, reason } = await load("names.js");
+const { assemble } = await load("asm.js");
+const { Trace } = await load("trace.js");
+
+const core = await create();
+const source = readFileSync(join(SITE, "programs/identify.s"), "utf8");
+const prog = assemble(source);
+const TEXT = "hello, which wire is this?";
+let bad = 0, clocks = 0, seconds = 0;
+
+async function race(choice, text = TEXT) {
+  const trace = new Trace();
+  const r = await identify(core, source, choice, [...new TextEncoder().encode(text)], (m) => m.trace && trace.add(m.trace));
+  const want = truth(choice);
+  const faults = [];
+  if (!r.verdict || !sameGuess(r.verdict, want)) faults.push(`verdict ${r.verdict ? short(r.verdict) : "none"}`);
+  if (JSON.stringify(r.got) !== JSON.stringify(r.sent)) faults.push(`got ${r.got} of ${r.sent}`);
+  if (r.lost) faults.push("recorder lost input");
+  if (trace.winner && !sameGuess(guess(trace.winner.round.y, trace.winner.copy), want)) faults.push("wrong lane won");
+  if (!trace.winner) faults.push("no lane won");
+  for (const e of trace.ends) faults.push(...lane(e));
+  bad += faults.length > 0;
+  clocks += r.clocks;
+  seconds += r.seconds;
+  const all = `${short(want)}, ${r.sent.length} bytes, ${trace.ends.length} guesses removed in ${trace.rounds.length} rounds`;
+  console.log(faults.length ? `FAIL ${all}, ${faults.join(", ")}` : `ok ${all}, ${r.clocks} clocks`);
+}
+
+// words on a lane must agree with wires its copy really held
+function lane(end) {
+  const g = guess(end.round.y, end.copy);
+  const pins = [end.pins & 31, end.pins >> 5 & 31].map((n) => n - 20);
+  const text = reason(end, prog);
+  if (/undefined|NaN|broke a claim|spare/.test(text)) return [`odd reason ${text}`];
+  if (!g || text === "x < 12 is false") return g ? [`${short(g)} ended as a spare copy`] : [];
+  const mine = g.kind === "uart" ? [g.wire] : g.kind === "i2c" ? [g.scl, g.sda] : [g.cs, g.sck, g.data];
+  return pins.every((n) => mine.includes(n)) ? [] : [`${short(g)} used wires ${pins}`];
+}
+
+const quick = process.argv[2] === "quick";
+const RATES = [921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600];
+for (const inverted of [false, true]) {
+  for (const [i, baud] of RATES.entries()) {
+    if (!quick || i % 3 === 0) await race({ kind: "uart", wire: i % 4, baud, inverted });
+  }
+}
+for (let scl = 0; scl < 4; scl++) {
+  for (let sda = 0; sda < 4; sda++) {
+    if (scl !== sda && (!quick || scl === 0)) await race({ kind: "i2c", scl, sda, khz: (scl + sda) % 2 ? 100 : 400 });
+  }
+}
+let mode = 0;
+for (const cs of [0, 1, 2, 3]) for (const sck of [0, 1, 2, 3]) for (const mosi of [0, 1, 2, 3]) {
+  if (new Set([cs, sck, mosi]).size < 3) continue;
+  const miso = 6 - cs - sck - mosi;
+  mode = (mode + 1) % 4;
+  if (!quick || cs === mode) await race({ kind: "spi", cs, sck, mosi, miso, mode });
+}
+console.log(`${clocks} clocks in ${seconds.toFixed(1)} s, ${Math.round(clocks / seconds)} clocks per second`);
+console.log(`${bad} runs failed`);
+process.exit(bad ? 1 : 0);
