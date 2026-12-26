@@ -107,7 +107,6 @@ module thread #(
 
   // ---- port state ----
   reg run, str, ph, first, sk, rf;
-  reg ob;   // bit this round sends
   reg lag;  // a copy starts one clock behind
   reg [ 3:0] n;
   reg [ 4:0] rem;
@@ -186,7 +185,10 @@ module thread #(
   wire st_on = |m_stuff;
   wire owe = st_on & (rc == m_stuff);
   wire st_bit = m_same & ~lb;
-  wire tx_bit = ph ? ob : owe ? st_bit : dr_bit;
+  // a second event of a round goes on with the bit of its first one, stuffed or not
+  wire again = ph & (has_out ? a_bit : ea[8]);
+  wire stuffed = again ? sk : (owe & (has_out | has_in));
+  wire tx_bit = stuffed ? (m_same & (lb ^ ~again)) : dr_bit;
   wire ubit = has_out ? tx_bit : bit_in;
   wire [2:0] rc_run = m_same ? ((rc != 3'd0 && ubit == lb) ? rc + 3'd1 : 3'd1)
                              : (ubit ? rc + 3'd1 : 3'd0);
@@ -319,7 +321,6 @@ module thread #(
       mode <= 14'd0;
       guard <= 7'd0;
       ago <= 17'd0;
-      ob <= 1'b0;
       lag <= 1'b0;
       hs <= H_EMPTY;
       {ls, lb, dv, doe, cv, coe, dd, cd, ckd, ind} <= 10'd0;
@@ -347,7 +348,6 @@ module thread #(
       ind <= in;
       lag <= 1'b0;
       ago <= ago_n;
-      if (~ph) ob <= tx_bit;
 
       // registers
       if (wb_en) begin
