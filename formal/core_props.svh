@@ -59,6 +59,18 @@
     for (b = 0; b < N; b = b + 1)
       if (solo[b] & ~h_stop) lone_never_dies : assert (~die[b]);
 
+  // ---- no copy is removed without a failed claim, a cut or a host ----
+  always @* if (rst_n)
+    for (b = 0; b < N; b = b + 1)
+      if (die[b] & ~h_stop & ~(x_ok & y_cut)) no_false_kill : assert (refute[b]);
+
+  // ---- of rivals that fail, all but one are removed at once ----
+  always @* if (rst_n)
+    for (a = 0; a < N; a = a + 1)
+      for (b = 0; b < N; b = b + 1)
+        if (a != b && alive[a] && alive[b] && roots[a*4+:4] == roots[b*4+:4] && refute[b] && !die[b])
+          wrong_copy_removed : assert (die[a]);
+
   // ---- 4. fork fills only free slots ----
   always @* if (rst_n) fork_takes_free : assert ((load & alive) == 0);
 
