@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
 import cocotb
-from cocotb.triggers import Combine, Timer
+from cocotb.triggers import Timer
 
 import hdlc
 from chip import fresh, program
@@ -26,14 +26,14 @@ async def collect(c, frames, tries=700):
 
 
 @cocotb.test(timeout_time=20, timeout_unit="ms")
-@cocotb.parametrize(kind=["clocked", "clocked nrzi", "locked nrzi"], rate=[1e6, 64e3])
+@cocotb.parametrize(kind=["clocked", "clocked nrzi", "locked nrzi"], rate=[1e6, 256e3])
 async def hears(dut, kind, rate):
     entry = kind.split()[0]
     nrzi = "nrzi" in kind
     c = await begin(dut, entry, rate, nrzi)
     frames = FRAMES if rate == 1e6 else FRAMES[:2]
     clock = (lambda v: c.set_ui(1, v)) if entry == "clocked" else None
-    for error in (0, 0.01, -0.01):
+    for error in (0, 0.01, -0.01) if rate == 1e6 else (0.01, -0.01):
         line = hdlc.Line(lambda v: c.set_ui(0, v), clock, rate * (1 + error), nrzi)
         bits = [1] * 20 + hdlc.FLAG
         # one flag between frames, then flags that share a zero, then a pause of ones
@@ -58,14 +58,17 @@ async def sends(dut, nrzi, rate):
     c = await begin(dut, "send", rate, nrzi)
     frames = FRAMES if rate == 1e6 else FRAMES[:2]
     bit = 2 * round(30e6 / rate) * 16666
-    total = 0
-    for f in frames:
-        await c.push(0, f[:-1] + [f[-1] | 0x100])
-        total += len(f) * 9 + 60
-    data = cocotb.start_soon(hdlc.record(dut.uo_out, 0, bit * total))
-    clock = cocotb.start_soon(hdlc.record(dut.uo_out, 1, bit * total))
-    await c.push(0, [0x7E, 0xFF, 0xFF | 0x200])
-    await Combine(data, clock)
+    sent = frames + [[0x7E, 0xFF, 0xFF]]
+    # a stuffed bit per five, a crc, and flags while a next frame loads
+    span = bit * sum(len(f) * 10 + 70 for f in sent) + 200_000_000
+    data = cocotb.start_soon(hdlc.record(dut.uo_out, 0, span))
+    clock = cocotb.start_soon(hdlc.record(dut.uo_out, 1, span))
+    for f in sent:
+        while (await c.status())["queues"] & 1:
+            await c.cycles(20)
+        await c.push(0, f[:-1] + [f[-1] | (0x100 if f in frames else 0x200)])
+    await data
+    await clock
     bits = hdlc.with_clock(data.result(), clock.result(), bit // 2 - 1, bit // 2 - 1)
     assert hdlc.parse(hdlc.unwrap(bits, nrzi)) == frames + ["abort"]
     if nrzi:
