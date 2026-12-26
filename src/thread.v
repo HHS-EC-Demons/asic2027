@@ -203,6 +203,7 @@ module thread #(
   wire go = run & fire0 & ~bad & ~gone;
   assign refute = alive & (p_bad | (x_here & x_bad));
   wire live_on = refute & ~die;
+  wire fell = live_on & ~solo;  // last of a family where every guess was wrong
 
   // ---- next position ----
   wire it_end = ph | ~has_b;
@@ -400,8 +401,8 @@ module thread #(
       end
 
       {dv, doe, cv, coe} <= {dv_n, doe_n, cv_n, coe_n};
-      dd <= (dd | drv_d) & ~act;
-      cd <= (cd | drv_c) & ~act;
+      dd <= (dd | drv_d) & ~act & ~fell;
+      cd <= (cd | drv_c) & ~act & ~fell;
       if (wb_en && wb_dst == 4'd9) begin
         rc <= 3'd0;
         lb <= 1'b0;
@@ -434,5 +435,9 @@ module thread #(
       end
     end
   end
+
+`ifdef FORMAL
+`include "thread_props.svh"
+`endif
 
 endmodule

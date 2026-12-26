@@ -1,0 +1,64 @@
+name: strategy
+
+# tries several mapping settings up to timing after clock tree
+on:
+  push:
+    paths:
+      - .github/workflows/strategy.yaml
+  workflow_dispatch:
+
+jobs:
+  try:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: area0
+            set: '{"SYNTH_STRATEGY": "AREA 0"}'
+          - name: area2
+            set: '{"SYNTH_STRATEGY": "AREA 2"}'
+          - name: delay1
+            set: '{"SYNTH_STRATEGY": "DELAY 1"}'
+          - name: own
+            set: '{"SYNTH_ABC_STRATEGY_SCRIPT": "dir::map.abc"}'
+          - name: fanout
+            set: '{"SYNTH_STRATEGY": "DELAY 4", "MAX_FANOUT_CONSTRAINT": 64}'
+    env:
+      PDK: ihp-sg13cmos5l
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: main
+          path: tt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: install tools
+        run: |
+          pip install -r tt/requirements.txt librelane==3.1.0
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.STAMidPNR-2"|' tt/project.py
+          jq '. + ${{ matrix.set }}' src/config.json > c.json && mv c.json src/config.json
+      - name: run
+        run: |
+          ./tt/tt_tool.py --create-user-config --pdk $PDK
+          ./tt/tt_tool.py --harden --pdk $PDK > harden.log 2>&1 || tail -60 harden.log
+      - name: report
+        if: always()
+        run: |
+          ls runs/wokwi | tail -5
+          grep -h "Chip area" runs/wokwi/*yosys-synthesis/reports/stat.rpt | tail -2
+          grep -hE "GPL-0019|GPL-0018|GPL-0301|GPL-0302" harden.log | tail -6
+          for d in runs/wokwi/*sta*pnr*; do echo "== $d"; cat $d/summary.rpt; done
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: strategy-${{ matrix.name }}
+          path: |
+            harden.log
+            runs/wokwi/*sta*
+            runs/wokwi/*yosys-synthesis/reports

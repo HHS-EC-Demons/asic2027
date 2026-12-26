@@ -132,7 +132,7 @@ Shared words 0 to 127 are free, 128 to 255 hold queues, and 256 to 511 hold priv
 | `cut` | remove all rivals |
 | `solo` | block until alone |
 
-If a copy fails while rivals remain, it ends. If every remaining copy fails on one clock, or a lone thread fails, one thread goes on at `h`.
+If a copy fails while rivals remain, it ends. If every remaining copy fails on one clock, one thread goes on at `h` with none of its pending pin changes. A lone thread that fails also goes on at `h`.
 
 Copies that are not alone keep pin changes pending, and block on `push`, `pull`, `pin`, `irq`, `spawn`, `mark`, `rewind` and shared `st`. A survivor applies its pending pin levels on its first clock alone.
 

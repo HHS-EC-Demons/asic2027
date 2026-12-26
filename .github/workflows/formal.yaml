@@ -19,9 +19,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: cd formal && sby -f core.sby ${{ matrix.task }}
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: formal-${{ matrix.task }}
           path: formal/core_${{ matrix.task }}/**/*.vcd
+
+  # every planted bug must break a proof
+  plant:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python3 formal/plant.py

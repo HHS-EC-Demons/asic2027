@@ -19,6 +19,7 @@ prep -top core
 [files]
 any_mem.sv
 core_props.svh
+thread_props.svh
 ../src/core.v
 ../src/thread.v
 ../src/family.v
