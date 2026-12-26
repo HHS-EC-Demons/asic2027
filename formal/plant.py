@@ -29,6 +29,7 @@ BUGS = [
     ("handler skipped", "thread.v", "else pc <= h;", "else pc <= pc;"),
     ("late event hidden", "thread.v", "if (go & is_time & ~m_tape & (now != d)) late <= 1'b1;", ""),
     ("event one clock late", "thread.v", "wire hit = ~age[16];", "wire hit = ~age[16] & |age[15:0];"),
+    ("word lost as stream ends", "thread.v", "(str & has_out & (hs == H_OUT))", "(str & has_out)"),
 ]
 
 root = pathlib.Path(__file__).parent.parent
