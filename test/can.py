@@ -173,3 +173,89 @@ class Node:
                 self.errors.append(str(e))
                 await self.flag()
 
+    async def frame(self):
+        out = stuff(self.queue[0].bits()) if self.queue else None
+        n = 0 if self.rx else 1     # hard sync on a start bit already there
+        bits, run, last, i, need, bad = [], 0, None, 0, 99, False
+        while True:
+            v = out[i] if out else 1
+            got = await self.bit(v, n)
+            n = 0
+            i += 1
+            if out and got != v:
+                k = len(bits)
+                if v == 1 and 0 < k <= (32 if self.queue[0].ext else 12):
+                    self.lost += 1
+                    out = None
+                else:
+                    raise CanError("bit")
+            if run == 5:
+                if got == last:
+                    raise CanError("stuff")
+                run, last = 1, got
+            else:
+                bits.append(got)
+                run = run + 1 if got == last else 1
+                last = got
+            if bits[0]:
+                return              # only a glitch
+            if len(bits) == 19 and not bits[13] or len(bits) == 39 and bits[13]:
+                size = 0 if bits[32 if bits[13] else 12] else min(value(bits[-4:]), 8) * 8
+                need = len(bits) + size + 15
+            if len(bits) == need and run < 5:
+                break
+        good = crc15(bits[:-15]) == bits[-15:]
+        if await self.bit(1) != 1:
+            raise CanError("crc delimiter")
+        ack = await self.bit(0 if good and not out else 1)
+        if out and ack:
+            raise CanError("ack")
+        if await self.bit(1) != 1:
+            raise CanError("ack delimiter")
+        if not good:
+            raise CanError("crc")
+        for i in range(7):
+            if await self.bit(1) != 1 and (out or i < 6):
+                raise CanError("end of frame")
+        if out:
+            self.sent.append(self.queue.pop(0))
+        else:
+            self.got.append(self.parse(bits))
+
+    @staticmethod
+    def parse(bits):
+        ext = bits[13] == 1
+        ident = value(bits[1:12])
+        at = 15
+        if ext:
+            ident = ident << 18 | value(bits[14:32])
+            at = 35
+        remote = bool(bits[32 if ext else 12])
+        n = value(bits[at:at + 4])
+        body = bits[at + 4:-15]
+        return Frame(ident, [value(body[i:i + 8]) for i in range(0, len(body), 8)], ext, remote, n)
+
+    async def pause(self):
+        """intermission, false if it is cut short, a low third bit is a start bit"""
+        for _ in range(2):
+            if await self.bit(1) == 0:
+                return False
+        self.edge.clear()
+        await First(Timer(self.tq * self.QUANTA, "ps"), self.edge.wait())
+        return True
+
+    async def flag(self):
+        quiet = False
+        while not quiet:
+            for _ in range(6):
+                await self.bit(0)
+            while await self.bit(1) == 0:
+                pass
+            for _ in range(7):
+                await self.bit(1)
+            quiet = await self.pause()
+
+
+async def play(node, bits):
+    """send raw bits without any rules, return levels heard"""
+    return [await node.bit(b) for b in bits]
