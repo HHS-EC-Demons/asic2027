@@ -130,8 +130,8 @@ module thread #(
   wire is_time = (trig == T_P) | (trig == T_Q);
   wire is_edge = (trig == T_RISE) | (trig == T_FALL) | (trig == T_EDGE);
   wire is_high = (trig == T_HIGH);
-  wire [16:0] t = m_tape ? tn : now;
-  wire [16:0] age = t - d;
+  wire [16:0] clock = m_tape ? tn : now;
+  wire [16:0] age = clock - d;
   wire hit = ~age[16];
   wire ck_edge = ck ^ ckd;
   reg fire0;
@@ -222,7 +222,7 @@ module thread #(
   wire from_now = run & (re_q | re_p | ~(is_time | is_high));
   wire use_p = re_p | (~re_q & st_p);
   wire use_q = re_q | (~re_p & st_q);
-  wire [16:0] base = from_now ? t : d;
+  wire [16:0] base = from_now ? clock : d;
   wire [16:0] sum = base + {1'b0, (p & {16{use_p}}) | (q & {16{use_q}})};
 
   // ---- drive ----
@@ -394,7 +394,7 @@ module thread #(
 
       if (arm) d <= sum;
       else if (run) begin
-        if (p_bad) d <= (fire0 & (is_time | is_high)) ? d : (over ? d : t);
+        if (p_bad) d <= (fire0 & (is_time | is_high)) ? d : (over ? d : clock);
         else if (go) d <= last ? base : sum;
         else if (re_q | re_p) d <= sum;
       end
