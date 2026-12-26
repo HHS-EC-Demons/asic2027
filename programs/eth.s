@@ -104,17 +104,16 @@ tail:   ld p, [SPAN]            # line must end high for 300 ns, then rest
         do 1 { p: d0 c0 }
         halt
 
-link:   do 1 { now: }
-        mov p, 60000
+link:   mov p, 60000
         mov q, 6
+pulse:  do 1 { now: d1 }
+        do 1 { q: d0 c0 }
 wait:   mov x, PULSES
 ms:     do 1 { p: }
         dec x, ms
         ld x, [SENDING]
         bne x, 0, wait
-        do 1 { now: d1 }
-        do 1 { q: d0 c0 }
-        jmp wait
+        jmp pulse
 
 hear:   spawn keep
         wire in=ui0 ck=ui0
