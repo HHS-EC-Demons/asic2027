@@ -244,3 +244,48 @@ function showBytes() {
   }
   if ($("count").textContent !== text) $("count").textContent = text;
 }
+
+// ---- removed guesses ----
+function showLog() {
+  const { trace, rows: list } = race;
+  for (; race.listed < trace.ends.length; race.listed++) {
+    const life = trace.ends[race.listed];
+    if (spare(life)) continue;
+    if (life.round.n >= race.rounds) {
+      race.rounds = life.round.n + 1;
+      $("log").append(make("li", { className: "round", textContent: `Round ${life.round.n + 1} ${roundTitle(life.round.y)}` }));
+    }
+    const button = make("button", { type: "button", onclick: () => pick(life) },
+      make("span", { textContent: time(life.end - waves.zero) }), make("span", { textContent: name(life) }),
+      make("small", { textContent: reason(life, prog) }));
+    $("log").append(make("li", {}, button));
+    list.push({ life, button });
+  }
+  for (const { life, button } of list) {
+    button.classList.toggle("later", life.end > waves.head);
+    if (life === waves.picked) button.setAttribute("aria-current", "true");
+    else button.removeAttribute("aria-current");
+  }
+}
+
+function pick(life) {
+  stopPlay();
+  waves.picked = life;
+  waves.move(life.end);
+  refresh();
+  const line = code(prog, life.pc);
+  const why = reason(life, prog);
+  $("detail").replaceChildren(
+    `${name(life)} in slot ${life.slot} ended at ${time(life.end - waves.zero, 4)}, ${time(life.heard, 4)} into its recording. `,
+    `${why[0].toUpperCase()}${why.slice(1)}. Claim is on line ${line.no} of identify.s, `, make("code", { textContent: line.text }));
+  const row = race.rows.find((r) => r.life === life)?.button;
+  const box = $("log").getBoundingClientRect(), at = row?.getBoundingClientRect();
+  if (at && (at.top < box.top || at.bottom > box.bottom)) $("log").scrollTop += at.top - box.top - box.height / 2;
+}
+
+function pickNext(by) {
+  const list = race.rows.map((r) => r.life).sort((a, b) => a.end - b.end);
+  const at = waves.picked?.end === waves.head ? list.indexOf(waves.picked) : list.findLastIndex((l) => l.end <= waves.head) + (by < 0 ? 1 : 0);
+  const life = list[Math.min(list.length - 1, Math.max(0, at + by))];
+  if (life) pick(life);
+}
