@@ -29,7 +29,7 @@ class Controller:
         assert ok or self.loose, what
         self.missed = self.missed or not ok
 
-    async def bit(self, v, read):
+    async def bit(self, v, read, quiet=True):
         b = self.b
         b.drive(SCK, 0, "ctrl")
         b.drive(MOSI, v, "ctrl")
@@ -38,7 +38,7 @@ class Controller:
         if read:
             self.rule(now() - b.since[MISO] >= 3000, "miso moved within 3 ns before a rising edge")
             self.rule(self.driven(), "miso is not driven")
-        else:
+        elif quiet:
             self.rule(not self.driven(), "miso driven before a reply")
         b.drive(SCK, 1, "ctrl")
         await Timer(self.half, "ps")
@@ -50,9 +50,11 @@ class Controller:
         self.missed = False
         b.drive(CS, 0, "ctrl")
         await Timer(max(self.setup - self.half, 1000), "ps")
-        for v in send:
+        for at, v in enumerate(send):
+            # miso may do anything in a dummy byte
+            quiet = send[0] != 0x0B or at < 4
             for i in reversed(range(8)):
-                await self.bit(v >> i & 1, False)
+                await self.bit(v >> i & 1, False, quiet)
         for _ in range(bits):
             await self.bit(1, False)
         for _ in range(n):
