@@ -223,3 +223,51 @@ some:   st y, [LEFT]
         jmp brain
 taken:  mov y, NAK
         st y, [READY+1]
+        ld y, [PIDS+1]
+        xor y, SWAP
+        st y, [PIDS+1]
+        jmp brain
+light:  ld y, [HEARD]
+        xor y, 1
+        ld z, [PIDO]
+        xor y, z
+        bne y, 0, brain         # seen before
+        xor z, SWAP
+        st z, [PIDO]
+        ld y, [SIZE]
+        blt y, 3, brain
+        ld y, [BUF]
+        push 1, y
+        jmp brain
+
+part:   blt y, 9, fits          # next packet has up to 8 of y bytes
+        mov y, 8
+fits:   st y, [COUNTS]
+        jr q
+
+order:  mov y, DATA1
+        st y, [PIDS]
+        st y, [PIDO]
+        st zero, [LEFT]
+        ld y, [BUF]
+        ld z, [BUF+1]
+        shl z, 8
+        or y, z
+        beq y, 0x0680, desc
+        beq y, 0x0681, desc
+        beq y, 0x0500, addr
+        beq y, 0x0900, conf
+        beq y, 0x0921, good     # report, protocol and idle need no action
+        beq y, 0x0a21, good
+        beq y, 0x0b21, good
+        mov z, NIL
+        mov q, 2
+        beq y, 0x0080, size     # status
+        beq y, 0x0081, size
+        beq y, 0x0082, size
+        mov z, CONF
+        mov q, 1
+        beq y, 0x0880, size
+no:     mov y, STALL
+        st y, [READY]
+        st y, [ANSWER]
