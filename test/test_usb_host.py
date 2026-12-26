@@ -18,6 +18,7 @@ async def begin(dut, error, reports, **defs):
     c = await fresh(dut)
     await c.frame(10, addr=0, words=[0x14, 0])
     d = usb.Device(c, MOUSE, CONFIG, reports, error)
+    d.skew = 210000 if error else 0
     cocotb.start_soon(d.run())
     live = cocotb.start_soon(d.live())
     await c.run("usb_host", **defs)

@@ -18,6 +18,7 @@ async def plug(dut, error=0.0):
     c = await fresh(dut)
     await c.frame(10, addr=0, words=[0x14, 0])
     h = usb.Host(c, low=True, error=error, pull=lambda: c.uo(0))
+    h.skew = 210000 if error else 0
     await c.run("usb_kbd")
     cocotb.start_soon(h.run())
     await Timer(5, "us")
