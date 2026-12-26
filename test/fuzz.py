@@ -368,7 +368,7 @@ def quiet(seed):
 
 def by_tape(difference):
     """whether speed of play decides this result, only thread 0 of an image listens"""
-    return difference.startswith(("alive", "solo", "late", "queue 0", "mem 0 ", "mem 1 ", "mem 2 ", "mem 3 "))
+    return difference.startswith(("alive", "path", "solo", "late", "queue 0", "mem 0 ", "mem 1 ", "mem 2 ", "mem 3 "))
 
 
 def tape_bit(seed):
