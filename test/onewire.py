@@ -87,3 +87,37 @@ class Device:
         await us(self.t[3])
         self.line.pull(self, False)
         await self.line.wait(1)
+
+    async def talk(self):
+        cmd = await self.byte()
+        if cmd == 0x33:
+            await self.send(self.rom)
+        elif cmd == 0x55:
+            for b in self.rom:
+                if await self.byte() != b:
+                    return
+        elif cmd == 0xF0:
+            for b in self.rom:
+                for i in range(8):
+                    v = b >> i & 1
+                    await self.slot(v)
+                    await self.slot(1 - v)
+                    if await self.slot() != v:
+                        return
+        elif cmd == 0x3C and self.fast:
+            self.t = self.fast
+        elif cmd != 0xCC:
+            return
+        self.picked += 1
+        if self.thermometer:
+            await self.function()
+
+    async def function(self):
+        cmd = await self.byte()
+        if cmd == 0x44:
+            self.pad[0:2] = self.temp.to_bytes(2, "little")
+        elif cmd == 0x4E:
+            for i in (2, 3, 4):
+                self.pad[i] = await self.byte()
+        elif cmd == 0xBE:
+            await self.send(self.pad + [crc8(self.pad)])
