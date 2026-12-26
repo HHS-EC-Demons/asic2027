@@ -57,6 +57,15 @@ function lane(end) {
 
 const quick = process.argv[2] === "quick";
 const RATES = [921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600];
+// trial of odd messages, prints and never fails
+if (process.argv[2] === "odd") {
+  for (const text of ["a", "hi", "test", "UUUU", "0000", "\0", "\x7f\x7f", "aaaaaaaaaaaaaaaaaaaa", "@@@@", "1234567890"]) {
+    for (const baud of RATES) await race({ kind: "uart", wire: 1, baud, inverted: false }, text);
+    for (const baud of RATES.slice(1, 5)) await race({ kind: "uart", wire: 3, baud, inverted: true }, text);
+  }
+  console.log(`${bad} odd runs wrong`);
+  process.exit(0);
+}
 for (const inverted of [false, true]) {
   for (const [i, baud] of RATES.entries()) {
     if (!quick || i % 3 === 0) await race({ kind: "uart", wire: i % 4, baud, inverted });

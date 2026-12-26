@@ -50,7 +50,11 @@ async function measure(page, name) {
   if (found.small.length) fault(`${name} has small text in ${found.small}`);
 }
 
-const shoot = (page, name) => page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
+mkdirSync(join(SHOTS, "small"), { recursive: true });
+const shoot = async (page, name) => {
+  await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
+  await page.screenshot({ path: join(SHOTS, "small", `${name}.jpg`), type: "jpeg", quality: 45, fullPage: true });
+};
 
 const DEVICES = [
   ["uart", { wire: "2", baud: "115200" }, "UART on wire 2, 115200 baud, normal levels"],
