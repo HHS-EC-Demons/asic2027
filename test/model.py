@@ -26,7 +26,6 @@ POLYS = 0xEDB88320, 0xA001      # polynomials after reset
 # where rtl does something else than its manual, each can be turned off
 QUIRKS = {
     "early high",       # a rise of ck between bursts is missed, so high counts from last event
-    "endless burst",    # a burst that moves no bits never ends while a stuffed bit is due
     "get before put",   # put sends a bit that get took earlier in its round
     "t beside stream",  # t is time of next event while a stream runs
     "open drain",       # od looks at a level before inv_out or inv_ck, so high is driven
@@ -427,7 +426,7 @@ class Model:
         m = th.mode
         b.round += not b.extra
         b.extra, b.bit = False, None
-        due = m.stuff and th.count >= m.stuff and (b.counter is not None or "endless burst" in self.quirks)
+        due = m.stuff and th.count >= m.stuff
         if b.round < b.n or due:
             return              # a last bit may still need a stuffed one
         if b.gets:
@@ -648,7 +647,7 @@ class Model:
     def lose(self, th, c):
         """a last copy goes to its handler, at once or when a stream next needs its burst"""
         stream = th.run.stream
-        th.run, th.failed, th.blocked = None, True, False
+        th.run, th.failed, th.blocked, th.count = None, True, False, 0
         if not stream:
             self.to_handler(th)
             th.ready = self.timing.next(th.slot, c)
