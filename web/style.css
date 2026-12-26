@@ -91,3 +91,35 @@ aside { display: flex; flex-direction: column; min-height: 0; border-left: 1px s
 .bar p { margin: 0; color: var(--dim); font-size: 12px; }
 output { font-variant-numeric: tabular-nums; min-width: 74px; text-align: right; }
 .pair { display: flex; gap: 4px; }
+
+/* ---- programs ---- */
+#programs { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 20px; align-items: start; }
+.code { flex: 1 0 100%; }
+textarea { width: 100%; height: calc(100dvh - 250px); min-height: 300px; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace !important; white-space: pre; overflow: auto; resize: vertical; tab-size: 8; }
+#output { display: grid; gap: 10px; min-width: 0; }
+#note { margin: 0; min-height: 2.8em; }
+#note.bad { color: var(--ink); font-weight: 600; }
+#pins { height: 340px; }
+.scroll { overflow-x: auto; }
+table { border-collapse: collapse; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+th { text-align: left; font-weight: 400; color: var(--dim); }
+th, td { padding: 1px 14px 1px 0; white-space: nowrap; }
+
+@media (max-width: 1000px) {
+  #stage { grid-template-columns: 1fr; }
+  #stage canvas { height: 520px; }
+  aside { border-left: 0; padding: 0; }
+  #log { flex: none; max-height: 300px; }
+  #programs { grid-template-columns: minmax(0, 1fr); }
+  textarea { height: 300px; }
+}
+
+@media (max-width: 600px) {
+  body { padding: 8px 10px 12px; }
+  form { gap: 8px; }
+  #answer { grid-template-columns: 1fr; }
+  #keys { display: none; }
+  #verdict { font-size: 16px; }
+  .bar .pair { flex: 1; }
+  .bar .pair button { flex: 1; padding-inline: 4px; }
+}
