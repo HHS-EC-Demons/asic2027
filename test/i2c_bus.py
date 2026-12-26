@@ -40,8 +40,9 @@ class Lost(Exception):
 class Watcher:
     """checks every edge against a speed class and keeps each transfer as (byte, ack) pairs"""
 
-    def __init__(self, board, khz):
+    def __init__(self, board, khz, target=False):
         self.b, self.khz = board, khz
+        self.target = target        # only a part that leaves scl alone has a limit on late data
         self.log = []
         self.fastest = 10**12
 
@@ -58,7 +59,7 @@ class Watcher:
             if b.since[SDA] == t:
                 moved = t
                 if not c:
-                    assert t - down <= valid, "data came too late after scl fell"
+                    assert t - down <= valid or not self.target, "data came too late after scl fell"
                     continue
                 if d:
                     assert t - up >= stop, "stop setup"
