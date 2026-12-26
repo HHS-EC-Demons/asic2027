@@ -84,6 +84,13 @@ jobs:
         with:
           name: site
           path: site
+      - name: add layout file for tries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          pack=$(gh run list -w pack.yaml -b bus -s success -L 1 --json databaseId --jq '.[0].databaseId // empty')
+          [ -z "$pack" ] || gh run download $pack -n die -D site/next
       - name: add layout
         env:
           GH_TOKEN: ${{ github.token }}
