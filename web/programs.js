@@ -105,7 +105,7 @@ function finish(trace, r) {
   waves.show(r.from, trace.clock);
   move(trace.clock);
   const alive = r.threads.filter((t) => t.alive).length;
-  say(`${prog.code.length} instructions ran for ${time(trace.clock - r.from, 1)}. ${alive} of 16 threads are alive. Speed was ${(r.clocks / r.seconds / 1e6).toFixed(2)} million clocks a second.`);
+  say(`${prog.code.length} instructions ran for ${time(trace.clock - r.from, 1)}. ${alive} thread${alive === 1 ? " is" : "s are"} alive. Speed was ${(r.clocks / r.seconds / 1e6).toFixed(2)} million clocks a second.`);
   table($("queues"), ["queue", "words"], r.queues.map((q, i) => [i, q.map(hex).join(" ") || "empty"]));
   table($("threads"), ["slot", "state", "line", "source", "x", "y", "z", "p", "q", "late", "private page"],
     r.threads.flatMap((t, slot) => {

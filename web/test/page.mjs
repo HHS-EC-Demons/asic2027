@@ -65,15 +65,15 @@ const DEVICES = [
 for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) {
   const page = await open(width, height, { colorScheme: size === "wide" ? "light" : "dark" });
   await page.goto(home);
-  await page.waitForLoadState("networkidle");
-  await shoot(page, `idle-${size}`);
+  const done = () => page.waitForFunction(() => document.querySelector("#count").textContent.includes("bytes read"), null, { timeout: 90000 });
+  await done(); // a first race starts by itself
+  await shoot(page, `first-${size}`);
   if (size === "wide") console.log(`first visit loads ${sent} bytes`);
   for (const [kind, wires, want] of DEVICES) {
     await page.selectOption("[name=kind]", kind);
     for (const [name, value] of Object.entries(wires)) await page.selectOption(`[name=${name}]`, value);
     await page.click("#run");
-    await page.waitForFunction(() => document.querySelector("#count").textContent.includes("bytes read"), null, { timeout: 90000 })
-      .catch(() => fault(`${kind} at ${size} gave no bytes`));
+    await done().catch(() => fault(`${kind} at ${size} gave no bytes`));
     const verdict = await page.textContent("#verdict"), count = await page.textContent("#count");
     if (verdict !== `Chip says ${want}`) fault(`${kind} verdict ${verdict}`);
     if (!count.includes("each as sent")) fault(`${kind} bytes ${count}`);
@@ -99,7 +99,7 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
     await page.selectOption("[name=program]", name);
     await page.waitForResponse(/programs/).catch(() => {});
     await page.click("#editor .main");
-    await page.waitForFunction(() => /threads are alive/.test(document.querySelector("#note").textContent), null, { timeout: 60000 })
+    await page.waitForFunction(() => /threads? (is|are) alive/.test(document.querySelector("#note").textContent), null, { timeout: 60000 })
       .catch(async () => fault(`${name} said ${await page.textContent("#note")}`));
   }
   await page.selectOption("[name=program]", "i2c_ctrl.s");
