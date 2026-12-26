@@ -124,10 +124,11 @@ async function start() {
   toLink(c);
   race = { choice: c, trace: new Trace(), words: [], result: null, listed: 0, rounds: 0, rows: [] };
   seat = null;
-  $("log").replaceChildren();
+  for (const id of ["log", "bytes", "count"]) $(id).replaceChildren();
   waves.clear();
   busy(true);
-  $("detail").textContent = "Loading a program of guesses through its host port.";
+  $("verdict").textContent = "Loading identify.s";
+  $("detail").textContent = "Program words go in through SPI host port, as on a real board.";
   try {
     if (!source) {
       const answer = await fetch("programs/identify.s");
