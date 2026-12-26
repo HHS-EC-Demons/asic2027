@@ -144,7 +144,7 @@ async def on_rtl(b, case, load=True):
     s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
     s.queues = {q: [v for v in await c.pull(q, 16) if v is not None]
                 for q in range(8) if s.status["queues"] >> q & 1}
-    s.took = [ready - began, ran - ready, time.time() - ran]
+    s.took = {"load": ready - began, "run": ran - ready, "read": time.time() - ran}
     return s
 
 
@@ -234,7 +234,7 @@ async def check(b, case, kind=Model, load=True, quirks=QUIRKS):
     return rtl, models, bad, count
 
 
-def judge(rtl, case, kind=Model, quirks=QUIRKS):
+def judge(rtl, case, kind=Model, quirks=QUIRKS, more=MORE):
     """a difference counts once many more paces agree against rtl"""
     def runs(paces, first=0):
         return [on_model(case, rtl.begin, rtl.zero, pace, i, kind, quirks)
@@ -242,7 +242,7 @@ def judge(rtl, case, kind=Model, quirks=QUIRKS):
 
     models = runs(PACES)
     bad, count = differences(rtl, models)
-    if bad:
-        models += runs(MORE, len(PACES))
+    if bad and more:
+        models += runs(more, len(PACES))
         bad, count = differences(rtl, models)
     return models, bad, count
