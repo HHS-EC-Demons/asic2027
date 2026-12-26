@@ -22,8 +22,8 @@ module thread #(
     input  wire [  3:0] load_x,
     input  wire [  3:0] load_root,
     input  wire [  8:0] load_pc,
-    input  wire [173:0] load_ctx,
-    output wire [173:0] ctx,
+    input  wire [174:0] load_ctx,
+    output wire [174:0] ctx,
 
     // pipeline side
     input  wire        x_here,    // instruction for this slot is in execute
@@ -88,11 +88,12 @@ module thread #(
   reg [13:0] mode;
   reg [ 6:0] guard;
   reg [16:0] d;
+  reg old;  // d is over 65535 clocks ago, too far back to compare
   reg [ 1:0] hs;
   reg ls, lb, dv, doe, cv, coe, dd, cd, ckd, ind;
   reg [2:0] rc;
 
-  assign ctx = {y, z, p, q, hr, pins, h, mode, guard, d, hs, ls, lb, dv, doe, cv, coe, dd, cd,
+  assign ctx = {old, y, z, p, q, hr, pins, h, mode, guard, d, hs, ls, lb, dv, doe, cv, coe, dd, cd,
                 ckd, ind, rc, x};
   wire [15:0] l_y, l_z, l_p, l_q, l_hr, l_pins, l_x;
   wire [ 8:0] l_h;
@@ -100,10 +101,10 @@ module thread #(
   wire [ 6:0] l_guard;
   wire [16:0] l_d;
   wire [ 1:0] l_hs;
-  wire l_ls, l_lb, l_dv, l_doe, l_cv, l_coe, l_dd, l_cd, l_ckd, l_ind;
+  wire l_old, l_ls, l_lb, l_dv, l_doe, l_cv, l_coe, l_dd, l_cd, l_ckd, l_ind;
   wire [2:0] l_rc;
-  assign {l_y, l_z, l_p, l_q, l_hr, l_pins, l_h, l_mode, l_guard, l_d, l_hs, l_ls, l_lb, l_dv,
-          l_doe, l_cv, l_coe, l_dd, l_cd, l_ckd, l_ind, l_rc, l_x} = load_ctx;
+  assign {l_old, l_y, l_z, l_p, l_q, l_hr, l_pins, l_h, l_mode, l_guard, l_d, l_hs, l_ls, l_lb,
+          l_dv, l_doe, l_cv, l_coe, l_dd, l_cd, l_ckd, l_ind, l_rc, l_x} = load_ctx;
 
   // ---- port state ----
   reg run, str, ph, first, sk, rf;
@@ -132,7 +133,7 @@ module thread #(
   wire is_high = (trig == T_HIGH);
   wire [16:0] clock = m_tape ? tn : now;
   wire [16:0] age = clock - d;
-  wire hit = ~age[16];
+  wire hit = ~age[16] | old;
   wire ck_edge = ck ^ ckd;
   reg fire0;
   always @* begin
@@ -220,7 +221,7 @@ module thread #(
   wire st_p = (st == T_P) | (st == T_HIGH);
   wire st_q = (st == T_Q) | (m_limit & ((st == T_RISE) | (st == T_FALL) | (st == T_EDGE)));
   wire re_q = run & resync, re_p = run & hold_high;
-  wire from_now = run & (re_q | re_p | ~(is_time | is_high));
+  wire from_now = run & (re_q | re_p | old | ~(is_time | is_high));
   wire use_p = re_p | (~re_q & st_p);
   wire use_q = re_q | (~re_p & st_q);
   wire [16:0] base = from_now ? clock : d;
@@ -311,6 +312,7 @@ module thread #(
       mode <= 14'd0;
       guard <= 7'd0;
       d <= 17'd0;
+      old <= 1'b0;
       hs <= H_EMPTY;
       {ls, lb, dv, doe, cv, coe, dd, cd, ckd, ind} <= 10'd0;
       rc <= 3'd0;
@@ -323,6 +325,7 @@ module thread #(
       w <= W_NONE;
       x <= {12'd0, load_x};
       {y, z, p, q, hr, h, d} <= {l_y, l_z, l_p, l_q, l_hr, l_h, l_d};
+      old <= l_old;
       pins <= load_fresh ? 16'hffff : l_pins;
       mode <= load_fresh ? 14'd0 : l_mode;
       guard <= load_fresh ? 7'd0 : l_guard;
@@ -398,10 +401,13 @@ module thread #(
 
       if (arm) d <= sum;
       else if (run) begin
-        if (p_bad) d <= (fire0 & (is_time | is_high)) ? d : (over ? d : clock);
+        if (p_bad) d <= (~old & (over | (fire0 & (is_time | is_high)))) ? d : clock;
         else if (go) d <= last ? base : sum;
         else if (re_q | re_p) d <= sum;
+        if (p_bad | go | re_q | re_p) old <= 1'b0;
       end
+      // tape time may step past 65535, but by 128 at most
+      if (~run & ((age == 17'h0ffff) | (age[16:7] == 10'h200))) old <= 1'b1;
 
       {dv, doe, cv, coe} <= {dv_n, doe_n, cv_n, coe_n};
       dd <= (dd | drv_d) & ~act & ~fell;
@@ -411,7 +417,7 @@ module thread #(
         lb <= 1'b0;
       end
 
-      if (go & is_time & ~m_tape & (now != d)) late <= 1'b1;
+      if (go & is_time & ~m_tape & (old | (now != d))) late <= 1'b1;
       if (deliver & (hs == H_IN) & ~x_take) late <= 1'b1;
 
       // flow
