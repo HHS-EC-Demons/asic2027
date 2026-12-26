@@ -11,9 +11,9 @@ BUSY = """
         wire out=uo0
         mov p, 1000
         mov z, LOOPS
-        do 1 { now: d1 }
+        do 1 { now: d0 }
 spin:   dec z, spin             # 3 clocks
-        do 1 { p: d0 }
+        do 1 { p: d1 }
         halt
 """
 
@@ -25,8 +25,8 @@ async def level(dut, v):
 
 
 async def pulse(dut):
-    start = await level(dut, 1)
-    return await level(dut, 0) - start
+    start = await level(dut, 0)  # outputs idle high
+    return await level(dut, 1) - start
 
 
 @cocotb.test()
