@@ -9,6 +9,7 @@ from chip import asm, fresh
 async def run(c, text):
     await c.load(asm.assemble(text))
     await c.go(0)
+    await c.cycles(300)
 
 
 @cocotb.test(expect_fail=True)
