@@ -135,8 +135,9 @@ def pick(raw, wires, rate):
 def judge(case, loud=False):
     name, module, which, rate, decoders, pattern, want = case
     with tempfile.TemporaryDirectory() as tmp:
-        env = dict(os.environ, COCOTB_TEST_MODULES=module, COCOTB_TEST_FILTER=rf"\.{which}(/|$)")
-        run = subprocess.run(["make", f"SIM_BUILD={tmp}/build", f"COCOTB_RESULTS_FILE={tmp}/results.xml",
+        # quoted for make, then for sh
+        env = dict(os.environ, COCOTB_TEST_MODULES=module, COCOTB_TEST_FILTER=rf"'\.{which}(/|$$)'")
+        run = subprocess.run(["make", "FST=", f"SIM_BUILD={tmp}/build", f"COCOTB_RESULTS_FILE={tmp}/results.xml",
                               f"COCOTB_PLUSARGS=+pads={tmp}/pads.vcd", f"PLUSARGS=+pads={tmp}/pads.vcd"],
                              cwd=HERE, env=env, capture_output=True, text=True)
         if not os.path.exists(f"{tmp}/pads.vcd"):
