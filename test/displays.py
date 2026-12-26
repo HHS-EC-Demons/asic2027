@@ -86,3 +86,92 @@ class Tm1637:
         elif v >> 6 == 2:
             self.light = v & 7 if v & 8 else None
         return False
+
+
+class Lcd:
+    """hd44780 with e 0, rs 1, rw 2 and d4 to d7 on 4 to 7, limits for a 2.7 V supply"""
+
+    E, RS, RW, D = 0, 1, 2, (4, 5, 6, 7)
+
+    def __init__(self, board, power_ms):
+        self.b, self.power = board, power_ms * 10**9
+        self.ram = [0x20] * 128
+        self.ac = 0
+        self.until = 0              # busy until this time
+        self.wake = []              # times of first four half bytes
+        self.half = None
+        self.modes = set()
+
+    def nibble(self):
+        return sum(self.b.level[w] << i for i, w in enumerate(self.D))
+
+    async def run(self):
+        b, rose = self.b, -10**12
+        while True:
+            await b.rise(self.E)
+            t = now()
+            assert t - rose >= 1_000_000, "e cycle under 1 us"
+            rose = t
+            for w in (self.RS, self.RW):
+                b.still(w, 60)
+            read, rs = b.level[self.RW], b.level[self.RS]
+            if read:
+                assert not int(b.chip.dut.uio_oe.value) & 0xF0, "chip drives data in a read"
+                busy = now() < self.until
+                v = self.ram[self.ac] if rs else busy << 7 | self.ac
+                v = v >> 4 if self.half is None else v & 15
+                cocotb.start_soon(self.show(v))
+            await b.fall(self.E)
+            assert now() - rose >= 450_000, "e pulse under 450 ns"
+            if read:
+                for w in self.D:
+                    b.drive(w, None, "lcd")
+                self.step(None, rs)
+            else:
+                for w in self.D:
+                    b.still(w, 195)
+                v, t = self.nibble(), now()
+                await Timer(20, "ns")
+                assert all(b.since[w] <= t for w in self.D + (self.RS, self.RW)), "hold after e"
+                self.step(v, rs)
+
+    async def show(self, v):
+        await Timer(360, "ns")
+        for i, w in enumerate(self.D):
+            self.b.drive(w, v >> i & 1, "lcd")
+
+    def step(self, v, rs):
+        """takes a half byte written, or None for one read"""
+        if len(self.wake) < 4:
+            assert v == (3 if len(self.wake) < 3 else 2) and not rs, "wrong wake up"
+            self.wake.append(now())
+            if len(self.wake) == 4:
+                a = self.wake
+                assert a[0] >= self.power and a[1] - a[0] >= 4_100_000_000
+                assert a[2] - a[1] >= 100_000_000 and a[3] - a[2] >= 37_000_000
+                self.until = now() + 37_000_000
+            return
+        if self.half is None:
+            self.half = v if v is not None else -1
+            return
+        half, self.half = self.half, None
+        if v is None:
+            if rs:
+                self.next()
+            return
+        assert now() >= self.until, "write while busy"
+        v |= half << 4
+        self.until = now() + 37_000_000
+        if rs:
+            self.ram[self.ac] = v
+            self.next()
+        elif v & 0x80:
+            self.ac = v & 127
+        elif v == 0x01:
+            self.ram, self.ac = [0x20] * 128, 0
+            self.until = now() + 1_520_000_000
+        else:
+            self.modes.add(v)
+
+    def next(self):
+        self.ac = {0x27: 0x40, 0x67: 0}.get(self.ac, self.ac + 1)
