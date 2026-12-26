@@ -3,6 +3,7 @@
 .equ T 26667            # 444 us, half a bit
 .equ ON 556             # carrier of 36 kHz, a third of it lit
 .equ OFF 1111
+.equ REST 188           # halves of silence, at least 6, so frames start 107 ms apart
 
         pin net0, low
         spawn light
@@ -24,7 +25,9 @@ loop:   pull x, 0
         mov io, y
         do 16 { p: put ; p: putn }
         do 1 { p: d0 }
-        do 6 { p: }             # 6 units of silence
+        mov z, REST
+quiet:  do 1 { p: }
+        dec z, quiet
         jmp loop
 
 # carrier while net0 is high

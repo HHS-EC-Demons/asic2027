@@ -28,7 +28,7 @@ async def both_ways(dut, name, put, frames, words, **defs):
     for q in (1, 2):
         assert await collect(c, q, len(words[0])) == words[q - 1]
         assert await c.pull(q) == [None]
-    await us(17000)                         # sender needs 54 ms for both
+    await us(21000)                         # senders need up to 57 ms for both
     assert (await c.status())["late"] == 0
     marks, starts = ir.bursts(out, 36), []
     for f in frames:
