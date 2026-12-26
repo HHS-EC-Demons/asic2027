@@ -1,0 +1,349 @@
+# SPDX-License-Identifier: Apache-2.0
+"""runs one program on rtl and on a reference model, and lists differences"""
+
+import copy
+import time
+
+import cocotb
+from cocotb.triggers import First, ReadOnly, RisingEdge, Timer
+from cocotb.utils import get_sim_time
+
+from chip import CLK_PS, Chip
+from model import NEVER, POLYS, QUIRKS, Heard, Mixed, Model, Timing
+
+WIRE = {f"uio{i}": i for i in range(8)} | {f"ui{i}": 8 + i for i in range(5)}
+OUT = {i: f"uio{i}" for i in range(8)} | {8 + i: f"uo{i}" for i in range(6)}
+# clocks per instruction, 16 busy threads get one each 16 clocks
+PACES = [Timing(3, 3), Timing(18, 18), Timing(3, 18, 1), Timing(3, 8, 2), Timing(6, 12, 3)]
+MORE = [Mixed(3, 18, i) for i in range(40)]
+LATER = 20000           # clocks after which a result has to be the same still
+
+
+class Host(Chip):
+    """same host with one timer per wait, it acts between clock edges"""
+
+    async def cycles(self, n):
+        await Timer(n * CLK_PS, "ps")
+
+
+class Bench:
+    """a chip whose uio wires are open to an outside world, any low wins"""
+
+    def __init__(self, dut):
+        self.dut = dut
+        self.c = Host(dut)
+        self.trace, self.tape, self.off = {}, {}, 0
+        self.zero = 0
+        self.outside = 0xFF     # uio levels from outside
+
+        core, ram = dut.user_project.u_core, "i_SRAM_1P_behavioral_bm_bist"
+        self.code = getattr(core.u_imem.ram, ram).memory
+        self.data = getattr(core.u_dmem.ram, ram).memory
+        self.core, self.issued = core, {}
+
+    def load(self, prog, code=True):
+        """writes straight to memory, a host needs 256 clocks per instruction"""
+        for i, w in enumerate(prog.code if code else []):
+            self.code[i].value = w
+        for i, v in prog.data.items():
+            self.data[i].value = v
+
+    def state(self):
+        """what a host would read, on this very clock"""
+        x = self.core
+        status = {k: int(getattr(x, "s_" + k).value) for k in ("alive", "solo", "late")} | {"irq": int(x.irq.value)}
+        ends = [(int(x.rp[q].value), int(x.wp[q].value)) for q in range(8)]
+        return status, {q: [int(self.data[128 + 16 * q + i % 16].value) for i in range(r, r + (w - r) % 32)]
+                        for q, (r, w) in enumerate(ends) if r != w}
+
+    def clock(self):
+        """rising edges since reset ended"""
+        return int((get_sim_time("ps") - self.zero) / CLK_PS + 0.5)
+
+    async def start(self):
+        await self.c.start()
+        await RisingEdge(self.dut.clk)
+        await Timer(CLK_PS // 2, "ps")
+        cocotb.start_soon(self.watch())
+        for signal in self.core.x_live, self.core.x_tid:
+            cocotb.start_soon(self.hear(signal))
+        for signal in self.core.t_live, self.core.tl:
+            cocotb.start_soon(self.hear_tape(signal))
+
+    async def hear(self, signal):
+        """notes when each thread runs an instruction, or has to wait"""
+        while True:
+            await signal.value_change
+            await ReadOnly()
+            x = self.core
+            self.issued.pop(self.clock(), None)
+            if str(x.x_live.value) == "1":
+                self.issued[self.clock()] = int(x.x_tid.value), str(x.x_wait.value) == "1", int(x.x_pc.value)
+
+    async def hear_tape(self, signal):
+        """notes how far tape time is from real time, its levels, and whether it plays"""
+        x, half = self.core, 1 << 16
+        while True:
+            await signal.value_change
+            while True:
+                await ReadOnly()
+                if not x.tn.value.is_resolvable or not x.tl.value.is_resolvable:
+                    break
+                off, plays = int(x.tn.value) - int(x.now.value), not int(x.t_live.value)
+                self.off += (off - self.off + half) % (2 * half) - half     # both wrap at 17 bits
+                self.tape[self.clock()] = self.off, int(x.tl.value), plays
+                if not plays or signal is x.tl:
+                    break
+                await RisingEdge(self.dut.clk)
+
+    async def reset(self, ui, uio):
+        self.c.ui, self.outside = 0x20 | ui, uio
+        self.dut.rst_n.value = 0
+        self.level()
+        self.dut.ui_in.value = self.c.ui
+        await self.c.cycles(6)
+        self.dut.rst_n.value = 1
+        self.level()                    # chip drives nothing any more
+        self.zero = get_sim_time("ps")
+        self.pads = self.now()
+        self.trace, self.issued, self.tape, self.off = {}, {}, {}, 0
+        await self.c.cycles(6)
+
+    def level(self):
+        out, oe = int(self.dut.uio_out.value), int(self.dut.uio_oe.value)
+        self.c.uio = self.outside & (out | ~oe) & 255
+        self.dut.uio_in.value = self.c.uio
+
+    def now(self):
+        d = self.dut
+        uo, out, oe = int(d.uo_out.value), int(d.uio_out.value), int(d.uio_oe.value)
+        return {i: (out >> i & 1 if oe >> i & 1 else None) for i in range(8)} | {
+            8 + i: uo >> i & 1 for i in range(6)}
+
+    async def watch(self):
+        d = self.dut
+        while True:
+            await First(d.uo_out.value_change, d.uio_out.value_change, d.uio_oe.value_change)
+            if not d.rst_n.value or not d.uio_oe.value.is_resolvable:
+                continue
+            new = self.now()
+            for w, v in new.items():
+                if v != self.pads[w]:
+                    self.trace.setdefault(w, []).append((self.clock(), v))
+            self.pads = new
+            self.level()
+
+    async def play(self, waves):
+        """waves hold clock, wire, level in order of time"""
+        for k, w, v in waves:
+            if k > self.clock():
+                await self.c.cycles(k - self.clock())
+            if w < 8:
+                self.outside = self.outside & ~(1 << w) | v << w
+                self.level()
+            else:
+                self.c.set_ui(w - 8, v)
+
+
+class Case:
+    """one program, its input levels over time, and where to look afterwards"""
+
+    def __init__(self, prog, waves, starts=(0,), ui=0, uio=0xFF, end=2000, mem=(), regs=(),
+                 polys=POLYS, peek=False):
+        self.prog, self.waves, self.starts = prog, sorted(waves), starts
+        self.ui, self.uio, self.end = ui, uio, end      # end counts clocks after first wave
+        self.mem, self.regs, self.polys = mem, regs, polys
+        self.peek = peek        # look inside instead of asking as a host, threads may still run
+
+
+class Seen:
+    """what a host and a logic analyzer can see"""
+
+
+def tidy(trace):
+    """one level per wire and clock, without steps between simulator deltas"""
+    out = {}
+    for w, rows in trace.items():
+        old = None if w < 8 else 1      # output only pins idle high
+        for k, v in sorted(dict(rows).items()):
+            if v != old:
+                out.setdefault(w, []).append((k, int(v) if v is not None else v))
+            old = v
+    return out
+
+
+async def on_rtl(b, case, load=True):
+    c, began = b.c, time.time()
+    await b.reset(case.ui, case.uio)
+    b.load(case.prog, load)
+    if case.polys != POLYS:
+        await c.frame(10, addr=0, words=[p >> s & 0xFFFF for p in case.polys for s in (0, 16)])
+    s = Seen()
+    s.begin = b.clock()
+    await c.frame(6, words=list(case.starts))
+    ready = time.time()
+    await c.cycles(80 + 24 * len(case.starts))    # time for slow threads to get ready
+    s.zero = b.clock()
+    await b.play([(s.zero + k, w, v) for k, w, v in case.waves])
+    await c.cycles(s.zero + case.end - b.clock())
+    ran = time.time()
+    s.trace = tidy(b.trace)
+    # an instruction on this very clock has done nothing yet
+    s.issued = [(slot, k, wait, pc) for k, (slot, wait, pc) in b.issued.items() if k < b.clock()]
+    s.tape = [(k, v) for k, v in b.tape.items() if k < b.clock()]
+    s.mem = {a: int(b.data[a].value) for first, n in case.mem for a in range(first, first + n)}
+    if case.peek:
+        s.status, s.queues = b.state()
+    else:
+        s.status = await c.status()
+    s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
+    end = b.clock()
+    await c.cycles(100)
+    s.awake = {slot for k, (slot, _, _) in b.issued.items() if k >= end}
+    if not case.peek:
+        s.queues = {q: [v for v in await c.pull(q, 16) if v is not None]
+                    for q in range(8) if s.status["queues"] >> q & 1}
+    s.took = {"load": ready - began, "run": ran - ready, "read": time.time() - ran}
+    return s
+
+
+def on_model(case, rtl, timing, kind=Model, quirks=QUIRKS):
+    zero = rtl.zero
+    m = kind(case.prog.code, case.prog.data, case.polys, copy.deepcopy(timing), quirks)
+    host = 0x20 | (case.starts[-1] & 1) << 6        # cs is high, mosi keeps its last bit
+    m.outside = m.lv = m.was = case.uio | (host | case.ui) << 8 | 0xFFFF0000
+    m.outside &= 0xFFFF
+    if timing.exact:
+        m.lv = m.was = m.lv & ~(15 << 20)       # tape starts low
+    for k, v in rtl.tape if timing.exact else ():
+        m.later(k, "tape", None, v)
+    m.run(rtl.begin)
+    for pc in case.starts:
+        m.start(pc)
+    m.wave((zero + k, w, v) for k, w, v in case.waves)
+    m.run(zero + case.end)
+    if timing.exact:
+        m.settle()
+    s = results(m, case)
+    s.trace = tidy(m.trace)
+    if timing.exact:
+        s.stuck = [t for t, th in m.threads.items()
+                   if th.ready == NEVER and t not in rtl.awake and not m.waits(th, m.code[th.pc & 511])]
+        s.path, s.odd = m.timing, m.odd[:3]
+        return s
+    # a host reads slowly, so results that still change have no value
+    m.run(zero + case.end + LATER)
+    end = results(m, case)
+    for name in ("mem", "regs", "queues"):
+        old, new = getattr(s, name), getattr(end, name)
+        setattr(s, name, {k: v if new.get(k) == v else object() for k, v in old.items()} | {
+            k: object() for k in new if k not in old})
+    for name, old in s.status.items():
+        s.status[name] = [v if v == new else object() for v, new in zip(old, end.status[name])]
+    return s
+
+
+def results(m, case):
+    ids = {**m.done, **m.threads}
+    s = Seen()
+    s.status = {"irq": [m.irq], "alive": [int(t in m.threads) for t in range(16)],
+                "solo": [int(t in m.threads and m.threads[t].alone) for t in range(16)],
+                "late": [ids[t].late if t in ids else None for t in range(16)]}
+    s.mem = {a: m.mem[a] for first, n in case.mem for a in range(first, first + n)}
+    s.regs = {t: ids[t].r[:5] if t in ids else None for t in case.regs}
+    s.queues = {q: list(v) for q, v in enumerate(m.queues) if v}
+    return s
+
+
+def same(rows):
+    return all(r == rows[0] for r in rows)
+
+
+def differences(rtl, models):
+    """checks whatever every timing of a model agrees on, returns differences and a count"""
+    bad, count = [], {"exact": 0, "loose": 0}
+
+    def look(name, got, want):
+        if same(want) and want[0] is not None:
+            count["exact"] += 1
+            if got != want[0]:
+                bad.append(f"{name} rtl {got} model {want[0]}")
+        else:
+            count["loose"] += 1
+
+    for w in OUT:
+        rows = [m.trace.get(w, []) for m in models]
+        got = rtl.trace.get(w, [])
+        for i, at in enumerate(zip(*rows)):
+            if not same([v for _, v in at]):
+                break
+            t = [k for k, _ in at]
+            k, v = got[i] if i < len(got) else (None, "no change")
+            name = f"{OUT[w]} change {i} at {t[0] - rtl.zero}"
+            look(name, v, [v for _, v in at])
+            if k is not None:
+                look(name + " time", k - rtl.zero, [x - rtl.zero for x in t])
+        if same([[v for _, v in r] for r in rows]) and len(got) > len(rows[0]):
+            bad.append(f"{OUT[w]} extra change on rtl {[(k - rtl.zero, v) for k, v in got[len(rows[0]):]]}")
+    for name, n in ("irq", 1), ("alive", 16), ("solo", 16), ("late", 16):
+        for t in range(n):
+            look(f"{name} {t}", rtl.status[name] >> t & 1, [m.status[name][t] for m in models])
+    for a in rtl.mem:
+        look(f"mem {a}", rtl.mem[a], [m.mem[a] for m in models])
+    for t, r in rtl.regs.items():
+        for i in range(5):
+            look(f"thread {t} {'xyzpq'[i]}", r[i], [m.regs[t][i] if isinstance(m.regs[t], list)
+                                                    else None for m in models])
+    for q in set(rtl.queues).union(*(m.queues for m in models)):
+        rows = [m.queues.get(q, []) for m in models]
+        got = rtl.queues.get(q, [])
+        if not all(isinstance(r, list) for r in rows):
+            continue
+        for i, at in enumerate(zip(*rows)):
+            if not same(at):
+                break
+            look(f"queue {q} word {i}", got[i] if i < len(got) else "missing", at)
+        if same(rows) and len(got) > len(rows[0]):
+            bad.append(f"queue {q} extra words on rtl {got[len(rows[0]):]}")
+    return bad, count
+
+
+async def check(b, case, load=True, quirks=QUIRKS, cover=Model, settle=True):
+    """a replay with timing of rtl settles what depends on it, see rtl.off"""
+    rtl = await on_rtl(b, case, load)
+    models, bad, count = judge(rtl, case, quirks=quirks)
+    m, rtl.off, all_exact = replay(rtl, case, cover, quirks)
+    count["replayed"] = all_exact["exact"]
+    if settle and not rtl.off:
+        bad = []
+    return rtl, [*models, m], bad, count
+
+
+def judge(rtl, case, kind=Model, quirks=QUIRKS, more=MORE):
+    """a difference counts once many more paces agree against rtl"""
+    models = [on_model(case, rtl, pace, kind, quirks) for pace in PACES]
+    bad, count = differences(rtl, models)
+    if bad and more:
+        models += [on_model(case, rtl, pace, kind, quirks) for pace in more]
+        bad, count = differences(rtl, models)
+    return models, bad, count
+
+
+def replay(rtl, case, kind=Model, quirks=QUIRKS):
+    """a model whose instructions and tape run on same clocks as in rtl has to agree on everything"""
+    m = on_model(case, rtl, Heard(rtl.issued), kind, quirks)
+    bad, count = differences(rtl, [m])
+    return m, bad + m.odd + paths(rtl, m.path) + [f"alive {t} could go on but never does on rtl" for t in m.stuck], count
+
+
+def paths(rtl, path):
+    """where a thread first runs other instructions than on rtl"""
+    first = dict(path.apart)
+    for (slot, c), pc in sorted(path.path.items(), key=lambda x: x[0][1]):
+        first.setdefault(slot, (c, pc, "nowhere"))
+    out = []
+    for slot, (c, got, want) in first.items():
+        before = [(k - rtl.zero, pc, "waits" if wait else "runs") for s, k, wait, pc in sorted(rtl.issued)
+                  if s == slot and c - 100 <= k <= c]
+        out.append(f"path {slot} at {c - rtl.zero} rtl {got} model {want}, before on rtl {before[-6:]}")
+    return out
