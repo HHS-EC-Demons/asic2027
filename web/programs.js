@@ -98,3 +98,50 @@ function run() {
     if (m.result) finish(trace, m.result);
   });
 }
+
+function finish(trace, r) {
+  waves.trace = trace;
+  waves.zero = r.from;
+  waves.show(r.from, trace.clock);
+  move(trace.clock);
+  const alive = r.threads.filter((t) => t.alive).length;
+  say(`${prog.code.length} instructions ran for ${time(trace.clock - r.from, 1)}. ${alive} of 16 threads are alive. Speed was ${(r.clocks / r.seconds / 1e6).toFixed(2)} million clocks a second.`);
+  table($("queues"), ["queue", "words"], r.queues.map((q, i) => [i, q.map(hex).join(" ") || "empty"]));
+  table($("threads"), ["slot", "state", "line", "source", "x", "y", "z", "p", "q", "late", "private page"],
+    r.threads.flatMap((t, slot) => {
+      if (!t.alive) return [];
+      const [no, text] = prog.lines[t.pc] ?? ["", ""];
+      const page = t.page.slice(0, t.page.findLastIndex(Boolean) + 1);
+      return [[slot, t.alone ? "alone" : "racing", no, text.split("#")[0].trim(), ...[t.x, t.y, t.z, t.p, t.q].map(hex),
+        t.late ? "yes" : "no", page.map(hex).join(" ") || "zeros"]];
+    }));
+}
+
+function table(el, head, rows) {
+  const line = (cells, tag) => {
+    const tr = document.createElement("tr");
+    tr.append(...cells.map((c) => make(tag, c)));
+    return tr;
+  };
+  el.replaceChildren(line(head, "th"), ...(rows.length ? rows : [["none"]]).map((r) => line(r, "td")));
+}
+
+function move(clock) {
+  waves.move(clock);
+  $("when").textContent = time(clock - waves.zero);
+  $("where").value = (clock - waves.zero) / (waves.trace.clock - waves.zero) * $("where").max;
+}
+
+$("editor").addEventListener("submit", (e) => {
+  e.preventDefault();
+  run();
+});
+field.program.addEventListener("change", load);
+$("where").oninput = () => {
+  if (waves.trace) move(Math.round(waves.zero + $("where").value / $("where").max * (waves.trace.clock - waves.zero)));
+};
+for (const b of document.querySelectorAll("[data-zoom]")) b.onclick = () => {
+  if (!waves.trace) return;
+  if (Number(b.dataset.zoom)) waves.zoom(Number(b.dataset.zoom));
+  else waves.show(waves.zero, waves.trace.clock);
+};
