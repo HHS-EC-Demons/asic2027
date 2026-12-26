@@ -35,8 +35,7 @@ guess:  guard off
         do 1 { now: d0 }                # first command bit most copies expect
         guard net2 high
         fork 6
-        add x, pick
-        jr x
+        jr x, pick
 pick:   jmp ident
         jmp not9f
         jmp stat
