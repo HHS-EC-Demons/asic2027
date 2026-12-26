@@ -226,3 +226,59 @@ class Host(Cable):
     async def send(self, p, addr, end, payload, which, spoil=0):
         """setup or out transaction, returns handshake pid or none"""
         await self.wait_gap()
+        await self.say(token(p, addr, end))
+        await self.wait_gap()
+        body = data(which, payload)
+        body[-1] ^= spoil
+        await self.say(body)
+        got = await self.answer()
+        return got[0] & 15 if got else None
+
+    async def fetch(self, addr, end, ack=True):
+        """in transaction, returns pid and payload"""
+        await self.wait_gap()
+        await self.say(token(IN, addr, end))
+        got = await self.answer()
+        if not got:
+            return None, None
+        p = got[0] & 15
+        if p not in (DATA0, DATA1):
+            return p, None
+        if got != data(p, got[1:-2]):
+            raise UsbError("bad crc from device")
+        if ack:
+            await self.wait_gap()
+            await self.say([pid(ACK)])
+        return p, got[1:-2]
+
+    async def control(self, addr, kind, request, value=0, index=0, length=0, out=None):
+        """whole control transfer, returns bytes read, or stall"""
+        n = len(out) if out else length
+        s = [kind, request, value & 255, value >> 8, index & 255, index >> 8, n & 255, n >> 8]
+        assert await self.send(SETUP, addr, 0, s, DATA0) == ACK
+        want = DATA1
+        if out:
+            for i in range(0, len(out), 8):
+                r = await self.send(OUT, addr, 0, out[i:i + 8], want)
+                if r == STALL:
+                    return "stall"
+                assert r == ACK
+                want ^= DATA0 ^ DATA1
+        elif length:
+            got = []
+            while True:
+                p, part = await self.fetch(addr, 0)
+                if p == STALL:
+                    return "stall"
+                assert p == want, f"pid {p}, wanted {want}"
+                got += part
+                want ^= DATA0 ^ DATA1
+                if len(part) < 8 or len(got) >= length:
+                    break
+            assert await self.send(OUT, addr, 0, [], DATA1) == ACK
+            return got
+        p, part = await self.fetch(addr, 0)
+        if p == STALL:
+            return "stall"
+        assert (p, part) == (DATA1, [])
+        return []
