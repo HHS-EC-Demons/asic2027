@@ -84,5 +84,6 @@ async def programs(dut):
         log.seek(0)
         text = log.read()
         print(text[text.find("FUZZ"):])
-        assert re.search(r" 0 differ", text) and not re.search(r" [1-9]\d* differ", text), "another core differs"
+        if not re.search(r" 0 differ", text) or re.search(r" [1-9]\d* differ", text):
+            wrong.append("another core")
     assert not wrong, f"seeds and turns {wrong[:20]}"
