@@ -1,0 +1,191 @@
+# SPDX-License-Identifier: Apache-2.0
+"""runs one program on rtl and on a reference model, and lists differences"""
+
+import cocotb
+from cocotb.triggers import ClockCycles, First
+from cocotb.utils import get_sim_time
+
+from chip import CLK_PS, Chip
+from model import Model, Timing
+
+WIRE = {f"uio{i}": i for i in range(8)} | {f"ui{i}": 8 + i for i in range(5)}
+OUT = {i: f"uio{i}" for i in range(8)} | {8 + i: f"uo{i}" for i in range(6)}
+# clocks per instruction, least and most, and whether a thread starts early
+PACES = [(3, 3, True), (18, 18, False), (3, 18, False)]
+
+
+class Bench:
+    """a chip whose uio wires are open to an outside world, any low wins"""
+
+    def __init__(self, dut):
+        self.dut = dut
+        self.c = Chip(dut)
+        self.trace = {}
+        self.zero = 0
+        self.outside = 0xFF     # uio levels from outside
+
+    def clock(self):
+        return (get_sim_time("ps") - self.zero) // CLK_PS
+
+    async def start(self):
+        await self.c.start()
+        cocotb.start_soon(self.watch())
+
+    async def reset(self, ui, uio):
+        self.c.ui, self.outside = 0x20 | ui, uio
+        self.dut.rst_n.value = 0
+        self.level()
+        self.dut.ui_in.value = self.c.ui
+        await ClockCycles(self.dut.clk, 6)
+        self.dut.rst_n.value = 1
+        self.zero = get_sim_time("ps")
+        self.pads = self.now()
+        self.trace = {}
+        await ClockCycles(self.dut.clk, 6)
+
+    def level(self):
+        out, oe = int(self.dut.uio_out.value), int(self.dut.uio_oe.value)
+        self.c.uio = self.outside & (out | ~oe) & 255
+        self.dut.uio_in.value = self.c.uio
+
+    def now(self):
+        d = self.dut
+        uo, out, oe = int(d.uo_out.value), int(d.uio_out.value), int(d.uio_oe.value)
+        return {i: (out >> i & 1 if oe >> i & 1 else None) for i in range(8)} | {
+            8 + i: uo >> i & 1 for i in range(6)}
+
+    async def watch(self):
+        d = self.dut
+        while True:
+            await First(d.uo_out.value_change, d.uio_out.value_change, d.uio_oe.value_change)
+            if not d.rst_n.value or not d.uio_oe.value.is_resolvable:
+                continue
+            new = self.now()
+            for w, v in new.items():
+                if v != self.pads[w]:
+                    self.trace.setdefault(w, []).append((self.clock(), v))
+            self.pads = new
+            self.level()
+
+    async def play(self, waves):
+        """waves hold clock, wire, level in order of time"""
+        for k, w, v in waves:
+            if k > self.clock():
+                await ClockCycles(self.dut.clk, k - self.clock())
+            if w < 8:
+                self.outside = self.outside & ~(1 << w) | v << w
+                self.level()
+            else:
+                self.c.set_ui(w - 8, v)
+
+
+class Case:
+    """one program, its input levels over time, and where to look afterwards"""
+
+    def __init__(self, prog, waves, starts=(0,), ui=0, uio=0xFF, end=2000, mem=(), regs=(),
+                 polys=(0, 0), late=True):
+        self.prog, self.waves, self.starts = prog, sorted(waves), starts
+        self.ui, self.uio, self.end = ui, uio, end      # end counts clocks after first wave
+        self.mem, self.regs, self.polys, self.late = mem, regs, polys, late
+
+
+class Seen:
+    """what a host and a logic analyzer can see"""
+
+
+async def on_rtl(b, case):
+    c = b.c
+    await b.reset(case.ui, case.uio)
+    await c.load(case.prog)
+    if case.polys != (0, 0):
+        await c.frame(10, addr=0, words=[p >> s & 0xFFFF for p in case.polys for s in (0, 16)])
+    await c.frame(6, words=list(case.starts))
+    s = Seen()
+    s.begin = b.clock()
+    await ClockCycles(b.dut.clk, 40 + 24 * len(case.starts))
+    s.zero = b.clock()
+    await b.play([(s.zero + k, w, v) for k, w, v in case.waves])
+    await ClockCycles(b.dut.clk, s.zero + case.end - b.clock())
+    s.trace = {w: list(v) for w, v in b.trace.items()}
+    s.status = await c.status()
+    s.mem = {}
+    for first, n in case.mem:
+        s.mem |= dict(enumerate(await c.read(first, n), first))
+    s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
+    s.queues = {q: [v for v in await c.pull(q, 17) if v is not None]
+                for q in range(8) if s.status["queues"] >> q & 1}
+    return s
+
+
+def on_model(case, begin, zero, pace=PACES[0], seed=0, kind=Model):
+    lo, hi, early = pace
+    m = kind(case.prog.code, case.prog.data, case.polys, Timing(lo, hi, seed))
+    m.outside = m.lv = m.was = case.uio | (0xE0 | case.ui) << 8 | 0xFF0000
+    m.outside &= 0xFFFF
+    m.run(begin - 140 * len(case.starts) if early else begin + 10)
+    for pc in case.starts:
+        m.start(pc)
+    m.wave((zero + k, w, v) for k, w, v in case.waves)
+    m.run(zero + case.end)
+    ids = {**m.done, **m.threads}
+    s = Seen()
+    s.trace = m.trace
+    s.status = {"alive": sum(1 << t for t in m.threads), "irq": m.irq,
+                "solo": sum(th.alone << t for t, th in m.threads.items()),
+                "late": sum(th.late << t for t, th in ids.items())}
+    s.mem = {a: m.mem[a] for first, n in case.mem for a in range(first, first + n)}
+    s.regs = {t: ids[t].r[:5] if t in ids else None for t in case.regs}
+    s.queues = {q: v for q, v in enumerate(m.queues) if v}
+    return s
+
+
+def same(rows):
+    return all(r == rows[0] for r in rows)
+
+
+def differences(rtl, models):
+    """checks whatever every timing of a model agrees on, returns differences and a count"""
+    bad, count = [], {"exact": 0, "loose": 0}
+
+    def look(name, got, want):
+        if same(want) and want[0] is not None:
+            count["exact"] += 1
+            if got != want[0]:
+                bad.append(f"{name} rtl {got} model {want[0]}")
+        else:
+            count["loose"] += 1
+
+    for w in OUT:
+        rows = [m.trace.get(w, []) for m in models]
+        got = rtl.trace.get(w, [])
+        for i, at in enumerate(zip(*rows)):
+            if not same([v for _, v in at]):
+                break
+            t = [k for k, _ in at]
+            k, v = got[i] if i < len(got) else (None, "no change")
+            name = f"{OUT[w]} change {i} at {t[0] - rtl.zero}"
+            look(name, v, [v for _, v in at])
+            if k is not None and same(t):
+                look(name + " time", k - rtl.zero, [t[0] - rtl.zero])
+            elif k is not None and not min(t) <= k <= max(t) + 40:
+                bad.append(f"{name} rtl at {k - rtl.zero} model from {min(t) - rtl.zero} to "
+                           f"{max(t) - rtl.zero}")
+        if same([[v for _, v in r] for r in rows]) and len(got) > len(rows[0]):
+            bad.append(f"{OUT[w]} extra change on rtl {[(k - rtl.zero, v) for k, v in got[len(rows[0]):]]}")
+    for name in ("alive", "solo", "late", "irq"):
+        look(name, rtl.status[name], [m.status[name] for m in models])
+    for a in rtl.mem:
+        look(f"mem {a}", rtl.mem[a], [m.mem[a] for m in models])
+    for t, r in rtl.regs.items():
+        for i in range(5):
+            look(f"thread {t} {'xyzpq'[i]}", r[i], [m.regs[t] and m.regs[t][i] for m in models])
+    for q in set(rtl.queues).union(*(m.queues for m in models)):
+        look(f"queue {q}", rtl.queues.get(q), [m.queues.get(q) for m in models])
+    return bad, count
+
+
+async def check(b, case, kind=Model):
+    rtl = await on_rtl(b, case)
+    models = [on_model(case, rtl.begin, rtl.zero, pace, i, kind) for i, pace in enumerate(PACES)]
+    bad, count = differences(rtl, models)
+    return rtl, models, bad, count
