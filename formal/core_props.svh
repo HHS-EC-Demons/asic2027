@@ -47,7 +47,7 @@
   // ---- 2. a family never vanishes unless its last thread halts or a host stops it ----
   (* anyconst *) reg [3:0] root;
   always @* begin
-    for (a = 0; a < N; a = a + 1) fam_is[a] = alive[a] & (roots[a*4+:4] == root);
+    for (a = 0; a < N; a = a + 1) fam_is[a] = (alive[a] | fill[a]) & (roots[a*4+:4] == root);
   end
   wire halts = x_ok & y_halt & (roots[x_tid*4+:4] == root);
   always @(posedge clk)
@@ -72,7 +72,21 @@
           wrong_copy_removed : assert (die[a]);
 
   // ---- 4. fork fills only free slots ----
-  always @* if (rst_n) fork_takes_free : assert ((load & alive) == 0);
+  always @* if (rst_n) fork_takes_free : assert ((load & (alive | fill)) == 0);
+
+  // ---- a copy reads its parent for 3 clocks, and nothing changes that parent meanwhile ----
+  always @* if (rst_n) begin
+    one_each : assert (~(d_v & x_v & ~d_host & ~x_host & (d_tid == x_tid)));
+    one_part : assert ((part == 0) | (part == 1) | (part == 2) | (part == 4));
+    if (steal) begin
+      port_is_free : assert (~(d_v & d_host));
+      parent_runs_nothing : assert (~(x_live & (x_tid == from_tid)));
+      parent_has_no_burst : assert (~(alive[from_tid] & run[from_tid]));
+      from_in_range : assert (from_tid < N);
+    end
+    if (part[1] | part[2]) parent_is_written : assert (~(m_v & (m_tid == from_tid)));
+    if (~steal) no_slot_left_open : assert (fill == 0);
+  end
 
   // ---- 5. removed copies stay silent ----
   always @* if (rst_n)
