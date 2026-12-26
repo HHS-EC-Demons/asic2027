@@ -244,16 +244,39 @@ class Root:
         trig = "p" if self.p * n > 200 else "q"
         if self.p * n <= 200 and self.q * n <= 200:
             return self.timed()
-        if r.random() < 0.5:
+        kind = r.choice(["out", "out", "in", "in", "both"])
+        if kind == "both":
+            return self.both(n, trig)
+        if kind == "out":
             self.put(f"mov io, {r.getrandbits(16)}", f"do {n} stream {{ {trig}: put }}")
             for _ in range(r.randint(1, 3)):
                 self.put(f"mov io, {r.getrandbits(16)}")
-            return self.put("sync")
+            return self.put(r.choice(["sync", "sync", "sync", "idle"]))
         after = self.label()
         self.put(f"mov h, {after}", f"do {n} stream {{ {trig}: get {r.choice(['', '', 'is0', 'issame', 'isflip'])} }}")
         for _ in range(r.randint(1, 3)):
             self.put(f"mov {r.choice('xyz')}, io", "add y, x")
+        self.spin()
         self.put("idle", f"{after}: mov h, {self.end}", "do 1 { edge: }")
+
+    def spin(self):
+        """some time beside a burst"""
+        if self.r.random() < 0.3:
+            at = self.label()
+            self.put(f"mov z, {self.r.randint(1, 60)}", f"{at}: dec z, {at}")
+
+    def both(self, n, trig):
+        """a stream that sends and receives, with words read and written soon or late"""
+        r, after = self.r, self.label()
+        body = r.choice([f"{trig}: put ; {trig}: get", f"{trig}: get put", f"{trig}: put ; {trig}: get issame"])
+        self.put(f"mov h, {after}", f"mov io, {r.getrandbits(16)}", f"do {n} stream {{ {body} }}",
+                 f"mov io, {r.getrandbits(16)}")
+        for _ in range(r.randint(1, 3)):
+            self.spin()
+            if r.random() < 0.9:
+                self.put(f"mov {r.choice('xy')}, io")
+            self.put(f"mov io, {r.getrandbits(16)}")
+        self.put(r.choice(["sync", "idle"]), f"{after}: mov h, {self.end}")
 
     # ---- guesses ----
     def guess(self):
