@@ -1,6 +1,6 @@
 name: route
 
-# tries router settings through detailed routing
+# tries layout settings up to timing of finished wires
 on:
   push:
     branches: [bus]
@@ -15,20 +15,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: a14d65
+          - name: f14
             set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "PL_TARGET_DENSITY_PCT": 65}'
             threads: 14
-          - name: a14d75
-            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "PL_TARGET_DENSITY_PCT": 75}'
+          - name: f14timed
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "PL_TARGET_DENSITY_PCT": 65, "PL_TIMING_DRIVEN": 1}'
             threads: 14
-          - name: a14pad
-            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "PL_TARGET_DENSITY_PCT": 70, "GPL_CELL_PADDING": 2}'
+          - name: f14margin
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "PL_TARGET_DENSITY_PCT": 65, "PL_RESIZER_SETUP_SLACK_MARGIN": 2.0, "GRT_RESIZER_SETUP_SLACK_MARGIN": 1.5}'
             threads: 14
-          - name: a16d65
-            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "PL_TARGET_DENSITY_PCT": 65}'
-          - name: a12d70
-            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "PL_TARGET_DENSITY_PCT": 70}'
-            threads: 12
+          - name: f14both
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "PL_TARGET_DENSITY_PCT": 65, "PL_TIMING_DRIVEN": 1, "PL_RESIZER_SETUP_SLACK_MARGIN": 2.0, "GRT_RESIZER_SETUP_SLACK_MARGIN": 1.5}'
+            threads: 14
+          - name: f16both
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "PL_TARGET_DENSITY_PCT": 65, "PL_TIMING_DRIVEN": 1, "PL_RESIZER_SETUP_SLACK_MARGIN": 2.0, "GRT_RESIZER_SETUP_SLACK_MARGIN": 1.5}'
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -45,8 +45,8 @@ jobs:
       - name: install tools
         run: |
           pip install -r tt/requirements.txt librelane==3.1.0
-          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.DetailedRouting"|' tt/project.py
-          grep -c "to OpenROAD.DetailedRouting" tt/project.py
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.STAPostPNR"|' tt/project.py
+          grep -c "to OpenROAD.STAPostPNR" tt/project.py
           jq '. * {"DRT_SAVE_DRC_REPORT_ITERS": 1} * ${{ matrix.set }}' src/config.json > c.json && mv c.json src/config.json
       - name: change thread count
         if: matrix.threads
@@ -62,10 +62,13 @@ jobs:
           grep -hE "GPL-0019|DPL-0022" harden.log | tail -2
           grep -hA 14 "Final congestion report" harden.log | tail -15
           grep -hE "DRT-0195|DRT-0199|DRT-0267|^(Viol|Metal|Short|Cut|Min|Off|Recheck)" harden.log
-          for d in $(ls -d runs/wokwi/*stamidpnr* | tail -1); do
-            jq -r '.metrics | "slow setup \(.["timing__setup__ws__corner:nom_slow_1p08V_125C"]) hold \(.["timing__hold__ws__corner:nom_slow_1p08V_125C"])"' $d/state_out.json
+          for d in $(ls -d runs/wokwi/*stamidpnr* runs/wokwi/*stapostpnr*); do
+            jq -r '.metrics | "slow setup \(.["timing__setup__ws__corner:nom_slow_1p08V_125C"]) hold \(.["timing__hold__ws__corner:nom_slow_1p08V_125C"]) typical setup \(.["timing__setup__ws__corner:nom_typ_1p20V_25C"])"' $d/state_out.json
           done
           python3 .github/shorts.py runs/wokwi
+          grep -hE "repair_timing|^ *Iter|^ *[0-9]+\*? \||^ *final \|" harden.log | awk '/repair_timing/{n=0} n++<4 || /final/' | cut -c1-150
+          python3 .github/slow.py $(find $(ls -d runs/wokwi/*stamidpnr* | tail -1) -name max.rpt) | head -45
+          python3 .github/slow.py $(find runs/wokwi/*stapostpnr* -path '*nom_slow*' -name max.rpt) | head -110
       - uses: actions/upload-artifact@v7
         if: always()
         with:
