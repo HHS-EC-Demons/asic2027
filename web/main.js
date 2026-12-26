@@ -111,8 +111,9 @@ function fromLink() {
     } else if (key === "message") el.value = value;
   }
   showKind();
-  if (all.get("view") === "programs") view("programs");
-  else start();
+  if (all.get("view") === "programs") return view("programs");
+  race = null;
+  view("race");
 }
 
 // ---- one run ----
@@ -370,6 +371,7 @@ function view(which) {
   for (const id of ["race", "programs"]) $(id).hidden = id !== which;
   for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", b.dataset.view === which);
   if (which === "programs") openPrograms();
+  else if (!race) start();
 }
 
 form.addEventListener("submit", (e) => {
@@ -404,7 +406,12 @@ $("head").oninput = () => {
   move(Math.round(waves.zero + $("head").value / $("head").max * (race.trace.clock - waves.zero)));
 };
 steer(waves, { moved: (clock) => (stopPlay(), move(clock)), picked: pick, page });
-for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => view(b.dataset.view);
+for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => {
+  if (b.dataset.view === "programs") history.replaceState(null, "", "#view=programs");
+  else toLink(choice());
+  view(b.dataset.view);
+};
 
 fill();
 fromLink();
+addEventListener("hashchange", fromLink);
