@@ -27,10 +27,13 @@ BUGS = [
     ("fork over a live slot", "family.v", "f_sel[t] = ~alive[t] & (cnt[t] < f_n);", "f_sel[t] = (cnt[t] < f_n);"),
     ("copy misses a register", "thread.v", "{l_y, l_z, l_p, l_q, l_hr, l_h, l_d}", "{l_y, l_z, l_q, l_q, l_hr, l_h, l_d}"),
     ("handler skipped", "thread.v", "else pc <= h;", "else pc <= pc;"),
-    ("late event hidden", "thread.v", "if (go & is_time & ~m_tape & (now != d)) late <= 1'b1;", ""),
-    ("event one clock late", "thread.v", "wire hit = ~age[16];", "wire hit = ~age[16] & |age[15:0];"),
+    ("late event hidden", "thread.v", "if (go & is_time & ~m_tape & (old | (now != d))) late <= 1'b1;", ""),
+    ("event one clock late", "thread.v", "wire hit = ~age[16] | old;", "wire hit = (~age[16] & |age[15:0]) | old;"),
+    ("timer wraps while idle", "thread.v", "wire hit = ~age[16] | old;", "wire hit = ~age[16];"),
     ("word lost as stream ends", "thread.v", "(str & has_out & (hs == H_OUT))", "(str & has_out)"),
 ]
+
+DEEP = {"timer wraps while idle"}  # needs 65536 clocks, so only induction gets there
 
 root = pathlib.Path(__file__).parent.parent
 
@@ -38,6 +41,7 @@ root = pathlib.Path(__file__).parent.parent
 def hunt(bug):
     """search a private copy with one bug in it"""
     name, file, old, new = bug
+    task, sign = ("prove", "Temporal induction failed") if name in DEEP else ("hunt", "DONE (FAIL")
     with tempfile.TemporaryDirectory() as tmp:
         for part in ("src", "formal"):
             shutil.copytree(root / part, f"{tmp}/{part}", ignore=shutil.ignore_patterns("core_hunt"))
@@ -46,10 +50,10 @@ def hunt(bug):
         if old not in good:
             return False, name, f"no longer matches {file}, update this list"
         path.write_text(good.replace(old, new, 1))
-        out = subprocess.run(["sby", "-f", "core.sby", "hunt"], cwd=f"{tmp}/formal", capture_output=True,
+        out = subprocess.run(["sby", "-f", "core.sby", task], cwd=f"{tmp}/formal", capture_output=True,
                              text=True).stdout
     seen = {line.split("ssert failed in ")[1] for line in out.splitlines() if "ssert failed in " in line}
-    return "DONE (FAIL" in out, name, " | ".join(sorted(seen))[:160] or out[-300:]
+    return sign in out, name, " | ".join(sorted(seen))[:160] or out[-300:]
 
 
 with ThreadPoolExecutor(os.cpu_count()) as pool:

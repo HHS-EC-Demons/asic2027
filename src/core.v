@@ -45,7 +45,7 @@ module core #(
     output wire [ 11:0] s_tape
 );
 
-  localparam CW = 174;
+  localparam CW = 175;
   genvar g;
   integer i, j;
 
