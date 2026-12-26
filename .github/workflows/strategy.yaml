@@ -15,13 +15,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: after
-            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 200, "MAX_FANOUT_CONSTRAINT": 200, "PL_TARGET_DENSITY_PCT": 70, "PL_MAX_PHI_COEFFICIENT": 1.02}'
-            repair: true
           - name: before
             set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 200, "MAX_FANOUT_CONSTRAINT": 200, "PL_TARGET_DENSITY_PCT": 70, "PL_MAX_PHI_COEFFICIENT": 1.02}'
             repair: true
-            src: 5985e13
+            src: '5985e13'
     env:
       PDK: ihp-sg13cmos5l
     steps:
