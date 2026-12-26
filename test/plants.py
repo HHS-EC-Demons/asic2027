@@ -19,6 +19,8 @@ PLANTS = {
     "low bit always last": ("at = b.round if m.lsb else", "at = b.round if False else"),
     "stuffed bit is not counted": ("not b.extra else 1\n", "not b.extra else 0\n"),
     "stuffing one bit late": ("bool(m.stuff and th.count >= m.stuff)", "bool(m.stuff and th.count > m.stuff)"),
+    "a failed burst keeps its count": ("th.blocked, th.count = None, True, False, 0", "th.blocked = None, True, False"),
+    "idle keeps a count": ("th.word, th.count = None, failed, None, None, 0", "th.word = None, failed, None, None"),
     "sync adds p": ("b.due, b.at = now + r[Q]", "b.due, b.at = now + r[P]"),
     "open drain drives high": ("None if od and high else v ^ inv", "v ^ inv"),
     "last copy keeps its pins": ("self.end(x)\n                    th.pending = {}\n", "self.end(x)\n"),
