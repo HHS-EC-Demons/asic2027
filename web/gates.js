@@ -9,7 +9,7 @@ export class Gates {
     const n = cells.n;
     this.value = new Uint8Array(nets + 1); // last one stays 0 for pins without a net
     this.none = nets;
-    this.moved = new Uint32Array(nets); // nets that toggled on last clock
+    this.moved = new Uint32Array(nets * 2); // nets that toggled on last clock
     this.count = 0;
 
     // which cell drives a net
@@ -30,14 +30,19 @@ export class Gates {
     };
     const flops = [], logic = [];
     for (let c = 0; c < n; c++) {
-      if (role(c) === "flop") flops.push(c);
+      if (role(c) === "flop") flops.push([climb(at(c, 0)), c]);
       else if (role(c) === "gate" || role(c) === "tie") logic.push(c);
     }
-    const list = (fn) => Int32Array.from(flops, fn);
+    flops.sort((a, b) => a[0] - b[0]); // ones that share a clock gate stay together
+    const list = (fn) => Int32Array.from(flops, ([, c]) => fn(c));
     this.flops = { n: flops.length, d: list((c) => this.net(at(c, 1))), reset: list((c) => this.net(at(c, 2))),
-      q: list((c) => cells.firstOut[c]), gate: list((c) => climb(at(c, 0))), next: new Uint8Array(flops.length),
+      q: list((c) => cells.firstOut[c]), cell: list((c) => c), change: new Int32Array(flops.length),
       not: list((c) => (cells.firstOut[c + 1] - cells.firstOut[c] > 1 ? cells.firstOut[c] + 1 : this.none)) };
-    this.open = new Uint8Array(this.gates.length);
+    this.open = new Uint8Array(this.gates.length + 1).fill(1); // first entry is for flip-flops without a gate
+    this.from = new Int32Array(this.gates.length + 2);
+    for (const [gate] of flops) this.from[gate + 2]++;
+    for (let i = 0; i <= this.gates.length; i++) this.from[i + 1] += this.from[i];
+    this.resets = [...new Set(this.flops.reset)];
 
     // ---- logic in order of depth, a net lists gates that read from this net ----
     const depth = new Int32Array(n).fill(-1), reads = new Uint32Array(nets + 2);
@@ -165,14 +170,19 @@ export class Gates {
   }
 
   edge() {
-    const { value, open, flops: f } = this;
-    for (let i = 0; i < open.length; i++) {
+    const { value, open, from, flops: f } = this;
+    for (let i = 0; i < this.gates.length; i++) {
       const [enable, up] = this.gates[i];
-      open[i] = value[enable] & (up < 0 ? 1 : open[up]);
+      open[i + 1] = value[enable] & open[up + 1];
     }
-    for (let i = 0; i < f.n; i++) {
-      const g = f.gate[i];
-      f.next[i] = value[f.reset[i]] & (g < 0 || open[g] ? value[f.d[i]] : value[f.q[i]]);
+    const reset = this.resets.some((net) => !value[net]);
+    let n = 0;
+    for (let g = 0; g < open.length; g++) {
+      if (!open[g] && !reset) continue;
+      for (let i = from[g]; i < from[g + 1]; i++) {
+        const next = (open[g] ? value[f.d[i]] : value[f.q[i]]) & (reset ? value[f.reset[i]] : 1);
+        if (next !== value[f.q[i]]) f.change[n++] = i;
+      }
     }
     for (const m of this.memories) {
       if (!value[m.en]) continue;
@@ -183,11 +193,35 @@ export class Gates {
       }
       if (value[m.re]) m.next = m.data[a];
     }
-    for (let i = 0; i < f.n; i++) {
-      if (f.next[i] === value[f.q[i]]) continue;
-      this.flip(f.q[i]);
-      this.flip(f.not[i]);
+    for (let i = 0; i < n; i++) {
+      this.flip(f.q[f.change[i]]);
+      this.flip(f.not[f.change[i]]);
     }
     for (const m of this.memories) this.write(m.dout, m.next);
+  }
+
+  // everything our chip remembers, enough to go on from here later
+  save() {
+    return { flops: Uint8Array.from(this.flops.q, (net) => this.value[net]), pins: this.read(this.pins.ui_in) | this.read(this.pins.uio_in) << 8,
+      memories: this.memories.map((m) => ({ data: m.data.slice(), next: m.next })) };
+  }
+
+  load({ flops, pins, memories }) {
+    this.count = 0;
+    this.write(this.pins.rst_n, 1);
+    this.write(this.pins.ena, 1);
+    this.write(this.pins.ui_in, pins & 255);
+    this.write(this.pins.uio_in, pins >> 8);
+    flops.forEach((v, i) => {
+      if (this.value[this.flops.q[i]] === v) return;
+      this.flip(this.flops.q[i]);
+      this.flip(this.flops.not[i]);
+    });
+    this.memories.forEach((m, i) => {
+      m.data.set(memories[i].data);
+      m.next = memories[i].next;
+      this.write(m.dout, m.next);
+    });
+    this.settle();
   }
 }
