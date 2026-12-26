@@ -125,7 +125,7 @@ void edge() {
   for (u32 m = 0; m < size[2]; m++) write(block + m * BLOCK + 76, 32, now.next[m], size[4]);
 }
 
-void* const rooms[] = {kind, depth, delay, table, out, reads, reader, room, flop, from, gate, block, pin, reset, size, &now, moved, wrote, log, about};
+void* const rooms[] = {kind, depth, delay, table, out, reads, reader, room, flop, from, gate, block, pin, reset, size, &now, moved, wrote, log, about, open};
 
 } // namespace
 

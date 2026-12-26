@@ -15,8 +15,8 @@ export async function gates(die, from = "gates.wasm") {
 class Gates {
   constructor(die, core) {
     const { cells, kinds, nets } = die, n = cells.n;
-    const [kind, depth, delay, table, out, reads, reader, room, flop, from, gate, block, pin, reset, size, now, moved, wrote, log, about] =
-      new Uint32Array(core.memory.buffer, core.where(), 20);
+    const [kind, depth, delay, table, out, reads, reader, room, flop, from, gate, block, pin, reset, size, now, moved, wrote, log, about, open] =
+      new Uint32Array(core.memory.buffer, core.where(), 21);
     const u8 = (at, n) => new Uint8Array(core.memory.buffer, at, n);
     const u16 = (at, n) => new Uint16Array(core.memory.buffer, at, n);
     const u32 = (at, n) => new Uint32Array(core.memory.buffer, at, n);
@@ -40,19 +40,19 @@ class Gates {
     }
 
     // ---- clock tree, each flip-flop and clock gate finds a clock gate above, or 0 for none ----
-    const tree = [NONE, 0], above = new Map();
+    const tree = [NONE, 0], above = this.beats = new Map(); // clock nets, each with its clock gate
     const climb = (net) => {
-      const cell = driver[net];
-      if (cell < 0) return 0;
-      if (!above.has(cell)) {
-        const up = climb(at(cell, 0));
-        above.set(cell, role(cell) === "clock gate" ? tree.push(at(cell, 1), up) / 2 - 1 : up);
+      if (!above.has(net)) {
+        const cell = driver[net], up = cell < 0 ? 0 : climb(at(cell, 0));
+        above.set(net, cell >= 0 && role(cell) === "clock gate" ? tree.push(at(cell, 1), up) / 2 - 1 : up);
       }
-      return above.get(cell);
+      return above.get(net);
     };
     const flops = [];
     for (let c = 0; c < n; c++) if (role(c) === "flop") flops.push([climb(at(c, 0)), c]);
     flops.sort((a, b) => a[0] - b[0]); // ones that share a clock gate stay together
+    for (const { pins: { A_CLK: [net] } } of die.blocks) climb(net);
+    this.open = u8(open, tree.length / 2); // which clock gates let last clock through
     const first = u32(from, tree.length / 2 + 1);
     for (const [g] of flops) first[g + 1]++;
     for (let g = 1; g < first.length; g++) first[g] += first[g - 1];
