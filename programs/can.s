@@ -96,7 +96,11 @@ tail:   do 15 { p: get }
         xor x, y                # 0 if both sides agree
         mode
         bne x, 0, wrong
-        ld y, [BUSY]
+        cut                     # a good crc settles which rate is right
+        ld y, [my+14]
+        bne y, 0, whose
+        jal y, join
+whose:  ld y, [BUSY]
         bne y, 0, mute
         do 1 { p: is1 }         # crc delimiter
         sub p, q
@@ -109,11 +113,7 @@ mute:   do 1 { p: is1 }
         do 1 { p: }
         do 1 { p: is1 }
 eof:    do 6 { p: is1 }
-        cut                     # a whole frame settles its rate
-        ld y, [my+14]
-        bne y, 0, mine
-        jal y, join
-mine:   ld y, [BUSY]
+        ld y, [BUSY]
         bne y, 0, sof           # own frame
 
         ld x, [my+0]
@@ -164,8 +164,9 @@ error:  ld y, [BUSY]
         do 1 { p: d1 }
         jmp quiet
 hush:   ld y, [my+14]
-        beq y, 0, find
-        jmp quiet
+        bne y, 0, quiet
+        mov h, find             # last copy to fail starts over
+        fail
 
 join:   st p, [RATE]
         st p, [my+14]
