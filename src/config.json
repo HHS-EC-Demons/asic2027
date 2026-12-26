@@ -13,7 +13,8 @@
 
   "//": "PL_TARGET_DENSITY_PCT - You can increase this if Global Placement fails with error GPL-0302.",
   "//": "Users have reported that values up to 80 worked well for them.",
-  "PL_TARGET_DENSITY_PCT": 65,
+  "PL_TARGET_DENSITY_PCT": 75,
+  "GPL_CELL_PADDING": 2,
 
   "//": "Settings with least routing overflow in .github/workflows/strategy.yaml",
   "PL_ROUTABILITY_DRIVEN": 0,
@@ -132,7 +133,8 @@
 
   "//": "Place for slow silicon, then repair timing",
   "PNR_CORNERS": ["nom_slow_1p08V_125C"],
-  "GRT_ADJUSTMENT": 0.1,
+  "GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1],
+  "CTS_APPLY_NDR": "none",
   "MAX_TRANSITION_CONSTRAINT": 2.0,
   "PL_RESIZER_SETUP_SLACK_MARGIN": 1.0,
   "GRT_RESIZER_SETUP_SLACK_MARGIN": 0.5,
