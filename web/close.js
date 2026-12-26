@@ -108,3 +108,67 @@ const SHAPES = {
       gl_FragColor = vec4(mix(vec3(0.004, 0.02, 0.013), c, exp(-max(away * haze - 1.3, 0.0))), 1.0);
     }`,
 };
+
+// ---- a soft light over each flip-flop of a letter ----
+function marks(shared) {
+  const shape = box();
+  shape.instanceCount = 8;
+  const mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({
+    uniforms: shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `uniform vec4 places[8]; uniform vec2 kept[8]; uniform vec3 eye; uniform float top; varying vec2 vAt; flat varying vec2 vKept; flat varying float vRoof;
+      void main() {
+        vec4 b = places[gl_InstanceID];
+        vec2 side = step(b.xy + b.zw * 0.5, eye.xy);
+        vec3 part = position.z < 0.5 ? vec3(position.xy, 1.0) : position.z < 1.5 ? vec3(side.x, position.xy) : vec3(position.x, side.y, position.y);
+        vAt = position.xy;
+        vRoof = step(position.z, 0.5);
+        vKept = kept[gl_InstanceID];
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(b.xy + part.xy * b.zw, part.z * (top + 1.5), 1.0);
+      }`,
+    fragmentShader: `varying vec2 vAt; flat varying vec2 vKept; flat varying float vRoof; uniform float now, show, soft;
+      void main() {
+        float age = now - vKept.x, one = max(vKept.y, 0.0) * smoothstep(0.0, 0.1, age), here = step(0.0, vKept.y);
+        vec2 rim = min(vAt, 1.0 - vAt) / fwidth(vAt);
+        float line = 1.0 - smoothstep(0.8, 2.2, min(rim.x, rim.y));
+        float a = line * (0.22 + one * 1.4) + one * (0.12 + vRoof * 0.12) + here * exp(-max(age, 0.0) * 5.0) * 0.6;
+        gl_FragColor = vec4(${GOLD} * a * show * (1.0 - soft), 1.0);
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 6;
+  return mesh;
+}
+
+// ---- strings of light from each digit of a sign down to its flip-flop ----
+function strings(shared) {
+  const shape = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1, 48, 1).translate(0.5, 0, 0));
+  shape.instanceCount = 8;
+  const mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({
+    uniforms: shared, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `uniform vec3 tops[8], feet[8]; uniform vec2 kept[8]; uniform float pixel, soft; varying vec2 vAt; flat varying vec2 vKept; flat varying float vStay;
+      void main() {
+        vStay = 1.0 - soft;
+        vec3 a = feet[gl_InstanceID], d = tops[gl_InstanceID], up = vec3(0.0, 0.0, (d.z - a.z) * 0.5);
+        float t = position.x, u = 1.0 - t;
+        vec3 p = a * u * u * u + (a + up) * 3.0 * u * u * t + (d - up) * 3.0 * u * t * t + d * t * t * t;
+        vec3 along = (up * (u * u + t * t) + (d - a - up * 2.0) * 2.0 * u * t);
+        vec4 at = modelViewMatrix * vec4(p, 1.0);
+        vec2 way = normalize((modelViewMatrix * vec4(along, 0.0)).xy + vec2(1e-6, 0.0));
+        at.xy += vec2(-way.y, way.x) * position.y * max(-at.z, 1e-4) * pixel * 9.0;
+        vAt = vec2(t, position.y * 2.0);
+        vKept = kept[gl_InstanceID];
+        gl_Position = projectionMatrix * at;
+      }`,
+    fragmentShader: `varying vec2 vAt; flat varying vec2 vKept; flat varying float vStay; uniform float now, show;
+      void main() {
+        float age = now - vKept.x, front = age * 3.4, one = max(vKept.y, 0.0), here = step(0.0, vKept.y);
+        float core = exp(-vAt.y * vAt.y * 14.0) + exp(-vAt.y * vAt.y * 2.5) * 0.16;
+        float pulse = exp(-abs(vAt.x - front) * 16.0) * here * (0.5 + one);
+        float on = smoothstep(vAt.x, vAt.x + 0.05, front) * here;
+        gl_FragColor = vec4(${GOLD} * core * (0.07 + on * one * 0.6 + pulse * 2.2) * show * (1.0 - vAt.y * vAt.y) * vStay, 1.0);
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 7;
+  return mesh;
+}
