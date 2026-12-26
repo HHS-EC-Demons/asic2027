@@ -59,7 +59,7 @@
   </form>
 
   <section id="answer" aria-label="Verdict">
-    <p id="verdict" role="status">Chip has not heard anything yet.</p>
+    <p id="verdict" role="status">Chip is loading</p>
     <p id="count"></p>
     <ol id="bytes" aria-label="Bytes read by chip"></ol>
   </section>
@@ -74,27 +74,27 @@
   </div>
 
   <section id="controls" aria-label="Time">
-    <p id="detail" aria-live="polite">Four wires are on top. Tape shows what guesses hear, since later rounds replay a recording 8 times faster.</p>
+    <p id="detail" aria-live="polite">Chip is loading.</p>
     <div class="bar">
       <button type="button" id="play" disabled>Play</button>
-      <label>1 s shows
+      <label>Speed
         <select id="speed">
-          <option value="0.02">0.02 ms</option>
-          <option value="0.1">0.1 ms</option>
-          <option value="0.5" selected>0.5 ms</option>
-          <option value="2">2 ms</option>
-          <option value="10">10 ms</option>
+          <option value="0.02">0.02 ms a second</option>
+          <option value="0.1">0.1 ms a second</option>
+          <option value="0.5" selected>0.5 ms a second</option>
+          <option value="2">2 ms a second</option>
+          <option value="10">10 ms a second</option>
         </select>
       </label>
       <input type="range" id="head" min="0" max="1000" value="0" aria-label="Time cursor" disabled>
       <output id="time">0.000 ms</output>
     </div>
     <div class="bar">
-      <span class="pair"><button type="button" id="last" disabled>Last removal</button><button type="button" id="next" disabled>Next removal</button></span>
-      <span class="pair"><button type="button" id="roundLast" disabled>Last round</button><button type="button" id="roundNext" disabled>Next round</button></span>
+      <span class="pair"><button type="button" id="last" disabled>Prev removal</button><button type="button" id="next" disabled>Next removal</button></span>
+      <span class="pair"><button type="button" id="roundLast" disabled>Prev round</button><button type="button" id="roundNext" disabled>Next round</button></span>
       <span class="pair"><button type="button" id="all" disabled>Whole run</button><button type="button" id="out" disabled aria-label="Zoom out">−</button><button type="button" id="in" disabled aria-label="Zoom in">+</button></span>
-      <p id="keys">Arrow keys move time, page keys change round, plus and minus zoom.</p>
     </div>
+    <p id="keys">Tape rows show what guesses hear. From round 2 on they replay one recording 8 times faster. A cross marks a failed claim, a line marks a copy cut by its winner. Arrow keys move time, page keys change round, plus and minus zoom.</p>
   </section>
 </main>
 
