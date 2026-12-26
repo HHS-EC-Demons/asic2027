@@ -9,8 +9,8 @@
         wire out=net0
         mov p, HALF
 loop:   pull x, 0
-        or io, x, 0x2000        # start bit
         do 1 { now: }
+        or io, x, 0x2000        # start bit
         do 14 { p: putn ; p: put }
         do 1 { p: d0 }
         jmp loop
