@@ -212,3 +212,41 @@ copy:   mov z, q
         bne x, 0x0008, take
         ld x, [7]
         and x, 255
+        bne x, 0x45, take       # ip 4 without options
+        ld x, [10]
+        and x, 0xff3f
+        bne x, 0, take          # a fragment
+        ld x, [11]
+        shr x, 8
+        bne x, 1, take          # icmp
+        ld x, [17]
+        bne x, 8, take          # echo request
+        mov z, 0
+mine:   ld x, [z]               # only to this station
+        ld y, [z+MAC]
+        xor x, y
+        bne x, 0, take
+        add z, 1
+        blt z, 3, mine
+        mov z, 15
+        jal q, for_us
+        ld x, [13]
+        st x, [15]
+        ld x, [14]
+        st x, [16]
+        ld x, [IP]
+        st x, [13]
+        ld x, [IP+1]
+        st x, [14]
+        st zero, [17]           # reply
+        ld x, [18]
+        add x, 8                # checksum makes up for it
+        bge x, 8, around
+        add x, 1
+around: st x, [18]
+        jmp reply
+
+arp:    ld x, [10]
+        bne x, 0x0100, take     # who has
+        mov z, 19
+        jal q, for_us
