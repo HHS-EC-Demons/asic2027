@@ -20,11 +20,11 @@ def name(rnd, guess):
     if rnd == 0:
         scl = guess // 3
         return ("i2c", scl, others(scl)[guess % 3])
-    if rnd < 3:
+    if rnd < 5:
         cs, i = guess // 3, guess % 3
-        return ("spi", cs, others(cs)[(i + 1) % 3], "rise" if rnd == 1 else "fall")
-    rate = guess >> 2 | (rnd in (4, 6)) << 2
-    return ("uart", guess & 3, RATES[rate], rnd >= 5)
+        return ("spi", cs, others(cs)[(i + 1) % 3], others(cs)[(i + (0 if rnd < 3 else 2)) % 3], rnd % 2)
+    rate = guess >> 2 | (rnd in (6, 8)) << 2
+    return ("uart", guess & 3, RATES[rate], rnd >= 7)
 
 
 async def verdict(c):
@@ -79,10 +79,9 @@ async def finds_spi(dut, case):
     for f in data:
         await spi_frame(c, cs, sck, mosi, miso, mode, f, half)
     got = await verdict(c)
-    assert got == ("spi", cs, sck, "rise" if mode in (0, 3) else "fall")
+    assert got == ("spi", cs, sck, mosi, int(mode in (0, 3)))
     sent = [a for f in data for a, _ in f]
-    back = [b for f in data for _, b in f]
-    assert await c.drain(1, len(sent)) in (sent, back)
+    assert await c.drain(1, len(sent)) == sent
     assert (await c.tape())["lost"] == 0
 
 
