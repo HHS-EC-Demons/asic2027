@@ -297,3 +297,92 @@ class Model:
             b.word, th.out = th.out, None
         elif not b.stream or b.puts:
             th.run = None
+
+    # ---- instructions ----
+    def to_handler(self, th):
+        th.run, th.failed, th.pc = None, False, th.r[H] & 511
+
+    def read(self, th, n, c):
+        if n == IO:
+            v, th.word = th.word, None
+            return v
+        if n == T:
+            return th.t & M16
+        if n == PINS:
+            return self.lv & M16
+        if n == STAT:
+            return (th.alone << 4 | th.late << 3 | (th.run is not None) << 2
+                    | (th.word is not None) << 1 | (th.out is not None))
+        return {ID: th.slot, PC: th.pc, NOW: c & M16, ZERO: 0}.get(n, th.r[n])
+
+    def write(self, th, n, v):
+        if n == IO:
+            th.out = v
+        else:
+            th.r[n] = v & {H: 0x1FF, PINS: 0x7FFF, MODE: 0x3FFF, GUARD: 0x7F}.get(n, M16)
+        if n == MODE:
+            th.mode = Mode(th.r[MODE])
+            th.count = 0
+
+    def stuck(self, th, sources, target):
+        """io not ready, or a port setting still in use"""
+        if target == IO and th.out is not None:
+            return True
+        if target in (P, Q, PINS, MODE, GUARD) and th.run:
+            return True
+        return IO in sources and th.word is None
+
+    def compute(self, th, w, c):
+        fn, target, a = w >> 26 & 15, w >> 21 & 15, w >> 17 & 15
+        num = w >> 25 & 1
+        sources = [a] + ([] if num else [w & 7])
+        if fn == 12:
+            target = None
+        if self.stuck(th, sources, target):
+            if IO in sources and th.word is None and th.failed:
+                self.to_handler(th)
+                return True
+            return False
+        if fn == 12 and not w & 512 and not th.alone:
+            return False
+        va = self.read(th, a, c)
+        vb = w & M16 if num else va if w & 7 == a else self.read(th, w & 7, c)
+        if fn == 10:
+            wide, poly = vb >> 5 & 1, self.polys[vb >> 4 & 1]
+            state = crc(th.r[X] | (th.r[Y] << 16 if wide else 0),
+                        poly if wide else poly & M16, va, vb & 15)
+            th.r[X] = state & M16
+            if wide:
+                th.r[Y] = state >> 16
+        elif fn in (11, 12):
+            at = vb + (th.r[Z] if w >> 16 & 1 else 0)
+            at = 256 + 16 * th.slot + (at & 15) if vb & 512 else at & 511
+            if fn == 11:
+                self.write(th, target, self.mem[at] or 0)
+            else:
+                self.mem[at] = va
+        else:
+            self.write(th, target, alu(fn, va, vb))
+        th.pc += 1
+        return True
+
+    def branch(self, th, w, c):
+        claim, cond, src = w >> 29 & 1, w >> 26 & 7, w >> 17 & 15
+        n = (w >> 21 & 31) << 8 | w >> 9 & 255
+        if self.stuck(th, [src], src if cond == 6 else None):
+            if src == IO and th.word is None and th.failed:
+                self.to_handler(th)
+                return True
+            return False
+        v = self.read(th, src, c)
+        yes = holds(cond, v, n)
+        if cond == 6 and not claim:
+            self.write(th, src, v - 1 & M16)
+        if claim and not yes:
+            if th.alone:
+                self.to_handler(th)
+            else:
+                self.end(th)
+            return True
+        th.pc = w & 511 if yes and not claim else th.pc + 1
+        return True
