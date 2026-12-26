@@ -26,7 +26,8 @@ async def wait_after_six_ones(dut, how):
         halt
 after:  guard off
         do 1 {{ p: }}
-        push 1, 7
+        mov x, 7
+        push 1, x
         halt
     """))
     await c.go(0)
