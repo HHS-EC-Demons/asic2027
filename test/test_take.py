@@ -25,3 +25,19 @@ async def do_without_put_takes_io(dut):
         halt
     """)
     assert c.uo(0) == 0
+
+
+@cocotb.test()
+async def idle_empties_io(dut):
+    """a handler can load io again after a word was left waiting"""
+    c = await fresh(dut)
+    await run(c, """
+        wire out=uo0
+        mov p, 60
+        mov io, 1
+        idle
+        mov io, 0
+        do 1 { now: put }
+        halt
+    """)
+    assert c.uo(0) == 0
