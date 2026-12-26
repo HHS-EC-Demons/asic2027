@@ -1,6 +1,7 @@
 // everything soldered onto our board except its main chip
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+import { SLOTS } from "./asm.js";
 import { COILS, CRYSTAL, HEADER, HOLES, ICS, LED_Z, SMALL, TALL, ledX, random } from "./board.js";
 
 const metal = (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 1 });
@@ -133,10 +134,10 @@ function rest(group) {
   group.add(copies(new RoundedBoxGeometry(0.12, 1.3, 0.12, 2, 0.03), GOLD, pins));
 }
 
-// 16 lamps in front of our chip, one for each guess
+// lamps in front of our chip, one for each guess
 export class Lamps {
   constructor(group) {
-    const at = Array.from({ length: 16 }, (_, i) => [ledX(i), 0.1, LED_Z]);
+    const at = Array.from({ length: SLOTS }, (_, i) => [ledX(i), 0.1, LED_Z]);
     const base = copies(new RoundedBoxGeometry(0.3, 0.12, 0.52, 2, 0.02), new THREE.MeshStandardMaterial({ color: "#e9e6da", roughness: 0.5 }), at);
     this.glass = copies(new RoundedBoxGeometry(0.24, 0.14, 0.3, 3, 0.05), new THREE.MeshBasicMaterial(), at.map(([x, , z]) => [x, 0.18, z]));
     this.halo = copies(new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({

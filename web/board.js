@@ -1,12 +1,14 @@
 // green circuit board, routed by a small lattice walk and painted onto a few textures
 import * as THREE from "three";
+import { SLOTS } from "./asm.js";
 
 export const W = 32, D = 20;
 export const PIN = 0.28; // distance between legs of our chip
 export const CAN = { x: -9.8, z: 0, w: 4.4, d: 3.6 };
 export const SCREEN = { x: 10.2, z: 0, w: 6.4, d: 2.9 };
 export const LED_Z = 6;
-export const ledX = (i) => (i - 7.5) * 0.62;
+const mid = (SLOTS - 1) / 2;
+export const ledX = (i) => (i - mid) * 0.62;
 
 export function random(seed) {
   return () => {
@@ -64,8 +66,8 @@ export const OUTPUTS = four.map((k) => {
   const a = k * PIN, b = k * 0.5, bend = Math.abs(a - b);
   return [[3.25, a], [5, a], [5 + bend, b], [SCREEN.x - SCREEN.w / 2 - 0.1, b]];
 });
-export const LAMPS = Array.from({ length: 16 }, (_, i) => {
-  const a = (i - 7.5) * PIN, b = ledX(i);
+export const LAMPS = Array.from({ length: SLOTS }, (_, i) => {
+  const a = (i - mid) * PIN, b = ledX(i);
   return [[a, 3.25], [a, 3.35], [b, 3.35 + Math.abs(a - b)], [b, LED_Z - 0.22]];
 });
 
@@ -177,7 +179,7 @@ function line(c, points, width) {
 function pads() {
   const all = []; // x, z, width, depth
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < SLOTS; i++) {
       all.push([s * 3.2, (i - 7.5) * PIN, 0.62, 0.17], [(i - 7.5) * PIN, s * 3.2, 0.17, 0.62]);
       all.push([ledX(i), LED_Z + s * 0.2, 0.3, 0.2]);
     }
