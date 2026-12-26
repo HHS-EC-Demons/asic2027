@@ -1,7 +1,7 @@
 // everything soldered onto our board except its main chip
 import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
-import { CAN, COILS, CRYSTAL, HEADER, HOLES, ICS, LED_Z, SCREEN, SMALL, TALL, ledX, random } from "./board.js";
+import { COILS, CRYSTAL, HEADER, HOLES, ICS, LED_Z, SMALL, TALL, ledX, random } from "./board.js";
 
 const metal = (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 1 });
 export const TIN = metal("#c4c9cc", 0.36);
@@ -33,6 +33,15 @@ export function leg(width, height, reach) {
   const shape = new THREE.ExtrudeGeometry(s, { depth: width, bevelEnabled: false });
   shape.translate(0, 0, -width / 2);
   return shape;
+}
+
+// case with a top that leans towards a visitor, and how far it leans
+export const lean = (d, low, high) => Math.atan((high - low) / d);
+export function wedge(w, d, low, high) {
+  const r = 0.07, s = new THREE.Shape();
+  s.moveTo(-d / 2, 0).lineTo(d / 2, 0).lineTo(d / 2, low).lineTo(-d / 2, high).closePath();
+  const shape = new THREE.ExtrudeGeometry(s, { depth: w - 2 * r, bevelSize: r, bevelThickness: r, bevelOffset: -r, bevelSegments: 4 });
+  return shape.translate(0, 0, r - w / 2).rotateY(-Math.PI / 2);
 }
 
 // picture with text for a part, drawn once
@@ -124,45 +133,6 @@ function rest(group) {
   group.add(copies(new RoundedBoxGeometry(0.12, 1.3, 0.12, 2, 0.03), GOLD, pins));
 }
 
-// metal box with a question mark, nobody knows how its device talks
-export class Mystery {
-  constructor(group) {
-    this.group = new THREE.Group();
-    this.group.position.set(CAN.x, 0, CAN.z);
-    const steel = metal("#b9bfc2", 0.34);
-    const wall = new THREE.Mesh(new RoundedBoxGeometry(CAN.w, 1.05, CAN.d, 4, 0.09), steel);
-    wall.position.y = 0.54;
-    const lid = new THREE.Mesh(new RoundedBoxGeometry(CAN.w - 0.24, 0.08, CAN.d - 0.24, 3, 0.04), steel);
-    lid.position.y = 1.08;
-    const dots = [];
-    for (let i = 0; i < 9; i++) for (const s of [-1, 1]) dots.push([(i - 4) * 0.42, 1.121, s * 1.32]);
-    const holes = copies(new THREE.CircleGeometry(0.075, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#050807" }), dots);
-    this.faces = new Map();
-    this.sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.1), new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.7, metalness: 0.2 }));
-    this.sign.rotation.x = -Math.PI / 2;
-    this.sign.position.y = 1.124;
-    this.group.add(wall, lid, holes, this.sign);
-    group.add(this.group);
-    this.show("?");
-  }
-
-  show(text) {
-    if (this.text === text) return;
-    this.text = text;
-    if (!this.faces.has(text)) {
-      this.faces.set(text, label(1024, 598, (c, w, h) => {
-        c.fillStyle = "#0b1210";
-        c.textAlign = "center";
-        c.textBaseline = "middle";
-        c.font = `800 ${text.length > 1 ? 330 : 560}px Saira, sans-serif`;
-        c.fillText(text, w / 2, h / 2 + 24);
-      }));
-    }
-    this.sign.material.map = this.faces.get(text);
-    this.sign.material.needsUpdate = true;
-  }
-}
-
 // 16 lamps in front of our chip, one for each guess
 export class Lamps {
   constructor(group) {
@@ -202,4 +172,3 @@ export function parts() {
   group.traverse((o) => (o.castShadow = o.receiveShadow = true));
   return group;
 }
-export { SCREEN };
