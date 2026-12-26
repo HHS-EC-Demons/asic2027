@@ -23,8 +23,52 @@ def hexes(data):
     return [f"{b:02X}" for b in data]
 
 
-def bits(v, n):
-    return [v >> i & 1 for i in range(n)]
+def runs(data, n):
+    return [data[i:i + n] for i in range(0, len(data), n)]
+
+
+def can_fields(f):
+    ident = [f"Identifier: {f.ident} (0x{f.ident:x})"]
+    if f.ext:
+        top = f.ident >> 18
+        ident = [f"Identifier: {top} (0x{top:x})", f"Full Identifier: {f.ident} (0x{f.ident:x})"]
+    kind = "remote" if f.remote else "data"
+    return ident + [f"Remote transmission request: {kind} frame", f"Data length code: {f.length}"] + [
+        f"Data byte {i}: 0x{b:02x}" for i, b in enumerate(f.data)] + ["ACK slot: ACK"]
+
+
+def jtag_scan(kind, n, tdi, tdo):
+    return [f"{kind} {k}: {v:0{n}b} (0x{v:x}), {n} bits" for k, v in (("TDI", tdi), ("TDO", tdo))]
+
+
+def usb_data(toggle, data):
+    return [f"DATA{toggle} [ " + "".join(f"{b:02X} " for b in data) + "]"]
+
+
+def usb_control(addr, setup, answer=None, out=None):
+    """tokens and data of one control transfer, eight bytes to a packet"""
+    to = f" ADDR {addr} EP 0"
+    said = ["SETUP" + to] + usb_data(0, setup)
+    if out:
+        said += ["OUT" + to] + usb_data(1, out)
+    if not answer:
+        return said + ["IN" + to] + usb_data(1, [])
+    for i, part in enumerate(runs(answer, 8)):
+        said += ["IN" + to] + usb_data(1 - i % 2, part)
+    return said + ["OUT" + to] + usb_data(1, [])
+
+
+def usb_reports(reports):
+    """an idle poll, then each report and one more idle poll"""
+    poll = ["IN ADDR 9 EP 1"]
+    said = list(poll)
+    for i, r in enumerate(reports):
+        said += poll + usb_data(i % 2, r) + poll
+    return said
+
+
+def modbus(address, name, *lines):
+    return [f"Slave ID: {address}" if address else "Broadcast message", f"Function {name}", *lines, "CRC correct"]
 
 
 def cases():
