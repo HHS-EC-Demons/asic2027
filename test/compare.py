@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """runs one program on rtl and on a reference model, and lists differences"""
 
+import time
+
 import cocotb
 from cocotb.triggers import ClockCycles, First
 from cocotb.utils import get_sim_time
 
 from chip import CLK_PS, Chip
-from model import Model, Timing
+from model import QUIRKS, Model, Timing
 
 WIRE = {f"uio{i}": i for i in range(8)} | {f"ui{i}": 8 + i for i in range(5)}
 OUT = {i: f"uio{i}" for i in range(8)} | {8 + i: f"uo{i}" for i in range(6)}
@@ -93,8 +95,20 @@ class Seen:
     """what a host and a logic analyzer can see"""
 
 
+def tidy(trace):
+    """one level per wire and clock, without steps between simulator deltas"""
+    out = {}
+    for w, rows in trace.items():
+        old = None if w < 8 else 0
+        for k, v in sorted(dict(rows).items()):
+            if v != old:
+                out.setdefault(w, []).append((k, int(v) if v is not None else v))
+            old = v
+    return out
+
+
 async def on_rtl(b, case, load=True):
-    c = b.c
+    c, began = b.c, time.time()
     await b.reset(case.ui, case.uio)
     if load:
         await c.load(case.prog)
@@ -107,20 +121,21 @@ async def on_rtl(b, case, load=True):
     s.zero = b.clock()
     await b.play([(s.zero + k, w, v) for k, w, v in case.waves])
     await ClockCycles(b.dut.clk, s.zero + case.end - b.clock())
-    s.trace = {w: list(v) for w, v in b.trace.items()}
+    s.trace = tidy(b.trace)
     s.status = await c.status()
     s.mem = {}
     for first, n in case.mem:
         s.mem |= dict(enumerate(await c.read(first, n), first))
     s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
-    s.queues = {q: [v for v in await c.pull(q, 17) if v is not None]
+    s.queues = {q: [v for v in await c.pull(q, 16) if v is not None]
                 for q in range(8) if s.status["queues"] >> q & 1}
+    s.took = time.time() - began
     return s
 
 
-def on_model(case, begin, zero, pace=PACES[0], seed=0, kind=Model):
+def on_model(case, begin, zero, pace=PACES[0], seed=0, kind=Model, quirks=QUIRKS):
     lo, hi, early = pace
-    m = kind(case.prog.code, case.prog.data, case.polys, Timing(lo, hi, seed))
+    m = kind(case.prog.code, case.prog.data, case.polys, Timing(lo, hi, seed), quirks)
     m.outside = m.lv = m.was = case.uio | (0xE0 | case.ui) << 8 | 0xFF0000
     m.outside &= 0xFFFF
     m.run(begin - 140 * len(case.starts) if early else begin + 10)
@@ -130,7 +145,7 @@ def on_model(case, begin, zero, pace=PACES[0], seed=0, kind=Model):
     m.run(zero + case.end)
     ids = {**m.done, **m.threads}
     s = Seen()
-    s.trace = m.trace
+    s.trace = tidy(m.trace)
     s.status = {"alive": sum(1 << t for t in m.threads), "irq": m.irq,
                 "solo": sum(th.alone << t for t, th in m.threads.items()),
                 "late": sum(th.late << t for t, th in ids.items())}
@@ -185,8 +200,8 @@ def differences(rtl, models):
     return bad, count
 
 
-async def check(b, case, kind=Model, load=True):
+async def check(b, case, kind=Model, load=True, quirks=QUIRKS):
     rtl = await on_rtl(b, case, load)
-    models = [on_model(case, rtl.begin, rtl.zero, pace, i, kind) for i, pace in enumerate(PACES)]
+    models = [on_model(case, rtl.begin, rtl.zero, pace, i, kind, quirks) for i, pace in enumerate(PACES)]
     bad, count = differences(rtl, models)
     return rtl, models, bad, count
