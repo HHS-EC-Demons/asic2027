@@ -466,6 +466,7 @@ module core #(
       .rst_n  (rst_n),
       .pin    (pin[19:0]),
       .mark   (x_ok & y_tape & ~x_insn[0]),
+      .heard  (taped[x_tid]),
       .src    (x_insn[2:1]),
       .back   (x_ok & y_tape & x_insn[0]),
       .step   (x_insn[3:1]),

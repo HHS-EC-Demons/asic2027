@@ -13,7 +13,8 @@ module tape (
     input wire rst_n,
     input wire [19:0] pin,
 
-    input wire       mark,   // remember this moment, as listeners see it
+    input wire       mark,   // remember this moment
+    input wire       heard,  // as listeners see it, not in real time
     input wire [1:0] src,    // which four wires to record from now on
     input wire       back,   // play again from there
     input wire [2:0] step,   // log2 of clocks passed per clock while behind
@@ -58,6 +59,7 @@ module tape (
     endcase
   end
   wire fresh = mark & ~(on & (src == sel));
+  wire past = heard & ~live;
   wire rec = fresh | (on & (lv_n != lv));
   // long waits lose detail, very long waits stop counting
   wire [16:0] dt1 = (&dt) ? dt : dt + 17'd1;
@@ -83,9 +85,9 @@ module tape (
       if (mark) begin
         on   <= 1'b1;
         sel  <= src;
-        mptr <= fresh ? wr1 : live ? wr : rd;
-        moff <= fresh ? 17'd0 : live ? dt : off;
-        mlv  <= fresh ? lv_n : tl;
+        mptr <= fresh ? wr1 : past ? rd : wr;
+        moff <= fresh ? 17'd0 : past ? off : dt;
+        mlv  <= fresh ? lv_n : past ? tl : lv;
         ok   <= 1'b1;
       end else if (rec & (wr1 == mptr)) ok <= 1'b0;
       if (rec & ~live & (wr1 == rd)) lost <= 1'b1;
