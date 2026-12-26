@@ -58,3 +58,45 @@ class Codec:
         """whole frames as left bits plus right bits"""
         h = self.halves[1:]
         return [l[1] + r[1] for l, r in zip(h[0::2], h[1::2])]
+
+
+class Clocker:
+    """clocks the chip, sends words over and over, and keeps frames it hears"""
+
+    def __init__(self, board, bits, words, frame_ns):
+        self.b, self.bits, self.words = board, bits, words
+        self.half = round(frame_ns * 1000 / bits / 2)
+        self.frames = []
+        board.drive(SCK, 1, "clocker")
+        board.drive(WS, 1, "clocker")
+        board.drive(IN, 0, "clocker")
+
+    async def run(self, frames):
+        b, pos, heard = self.b, 0, []
+        await self.bit(1, 0)
+        for n in range(frames * self.bits):
+            ws = n % self.bits >= self.bits // 2
+            v = self.words[pos // 16 % len(self.words)] >> (15 - pos % 16) & 1
+            # data lags ws by one sck
+            heard.append(await self.bit(ws, v if n else 0))
+            if n:
+                pos += 1
+        heard = heard[1:]
+        self.frames = [heard[i:i + self.bits] for i in range(0, len(heard) - self.bits + 1, self.bits)]
+
+    async def bit(self, ws, v):
+        b = self.b
+        b.drive(SCK, 0, "clocker")
+        await Timer(5, "ns")
+        b.drive(WS, int(ws), "clocker")
+        b.drive(IN, v, "clocker")
+        await Timer(self.half - 5000, "ps")
+        b.still(OUT, 10)
+        got = b.level[OUT]
+        b.drive(SCK, 1, "clocker")
+        await Timer(self.half, "ps")
+        return got
+
+
+def to_words(bits):
+    return [int("".join(map(str, bits[i:i + 16])), 2) for i in range(0, len(bits), 16)]
