@@ -83,3 +83,51 @@ function bake(renderer, die, tables, across) {
   renderer.setClearColor(clear, alpha);
   return target.texture;
 }
+
+// ---- cells, low blocks that rise where much is going on ----
+function city(die, light) {
+  const { cells, kinds, own } = die, n = cells.n;
+  const spot = new Uint16Array(n * 4);
+  for (let c = 0; c < n; c++) {
+    const kind = kinds[cells.kind[c]], net = kind.outs ? cells.firstOut[c] : cells.in[cells.firstIn[c]];
+    spot.set([cells.site[c], cells.row[c], net, kind.wide | own[c] << 8], c * 4);
+  }
+  const shape = new THREE.InstancedBufferGeometry().copy(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0.5));
+  shape.setIndex([...shape.index.array.slice(0, 30)]); // nobody sees undersides
+  shape.instanceCount = n;
+  const at = new THREE.InstancedBufferAttribute(spot, 4);
+  at.gpuType = THREE.IntType;
+  shape.setAttribute("spot", at);
+  const material = new THREE.MeshStandardMaterial({ metalness: 0.7, roughness: 0.34 });
+  material.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, light);
+    s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
+      attribute uvec4 spot; uniform vec3 slots[${SLOTS}]; uniform float rise, dim; ${NETS} ${HOLE}
+      varying vec4 vNet; varying vec3 vMe, vUm; varying vec2 vRoof;`)
+      .replace("#include <begin_vertex>", `
+        uint own = spot.w >> 8;
+        float seed = fract(sin(float(spot.x) * 12.9898 + float(spot.y) * 78.233) * 43758.5453);
+        vNet = net(spot.z);
+        vMe = own < ${SLOTS}u ? slots[own] : vec3(0.0);
+        float high = 1.6 + seed * 2.6 + rise * dim * (vNet.g * vNet.g * 60.0 + vNet.r * 7.0 + vMe.x * (2.0 + seed * seed * 13.0) + vMe.z * seed * 26.0);
+        float sunk = inside((vec2(spot.xy) + vec2(float(spot.w & 255u) * 0.5, 0.5)) * vec2(${SITE}, ${ROW}));
+        vec3 transformed = vec3((float(spot.x) + mix(0.12, float(spot.w & 255u) - 0.12, position.x)) * ${SITE},
+          (float(spot.y) + mix(0.06, 0.94, position.y)) * ${ROW}, position.z * high * (1.0 - sunk) - sunk);
+        vUm = transformed;
+        vRoof = vec2(normal.z, seed);`);
+    s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+      ${PHOTO} varying vec4 vNet; varying vec3 vMe, vUm; varying vec2 vRoof; uniform float dim;`)
+      .replace("#include <map_fragment>", `
+        float side = 1.0 - step(0.5, vRoof.x);
+        diffuseColor.rgb = seen(vUm.xy) * mix(1.5, 0.5, side);`)
+      .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+        vec3 warm = mix(${EMBER}, ${GOLD}, vRoof.y);
+        float lit = vMe.x * (0.1 + vNet.g * 0.9 + step(0.86, vRoof.y) * 0.5) * (1.0 + vMe.z * 1.4) + vNet.g * 0.5;
+        totalEmissiveRadiance += warm * (lit * mix(1.0, 0.55, side) + vNet.r * vNet.r * 2.6) * dim;
+        totalEmissiveRadiance += vec3(1.0, 0.2, 0.04) * vMe.y * (0.5 + side);`)
+      .replace("#include <opaque_fragment>", "outgoingLight *= dim; // our city goes dark around a close look\n#include <opaque_fragment>");
+  };
+  const mesh = new THREE.Mesh(shape, material);
+  mesh.frustumCulled = false;
+  return mesh;
+}
