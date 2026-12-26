@@ -19,8 +19,8 @@ AFTER = 1500        # clocks for programs to finish
 # what a thread is made of, by profile
 PROFILES = {
     "code": dict(compute=6, memory=3, skip=3, loop=2, queue=2, call=2, pin=1, timed=2, edges=1, wires=1),
-    "bursts": dict(compute=1, timed=6, edges=5, high=2, guard=1, loop=1, delays=2, stream=2, wires=1),
-    "coding": dict(compute=1, timed=6, edges=4, stream=2, coding=5, delays=1, wires=1),
+    "bursts": dict(compute=1, timed=6, edges=5, high=2, guard=1, loop=1, delays=2, stream=2, stopped=1, wires=1),
+    "coding": dict(compute=1, timed=6, edges=4, stream=2, stopped=3, coding=5, delays=1, wires=1),
     "guesses": dict(compute=1, memory=1, timed=2, edges=2, guess=5, delays=2, spawn=2),
     "tape": dict(compute=1, timed=3, edges=2, coding=1),
     "idle": dict(compute=1, timed=5, edges=4, high=3, guard=1, stream=1, coding=2, delays=2),
@@ -268,6 +268,25 @@ class Root:
         if self.r.random() < 0.3:
             at = self.label()
             self.put(f"mov z, {self.r.randint(1, 60)}", f"{at}: dec z, {at}")
+
+    def stopped(self):
+        """a stream that ends at about any time, maybe with a stuffed bit due, and bursts after"""
+        r, after = self.r, self.label()
+        self.modes = [m for m in ("lsb", "nrzi", "limit") if r.random() < 0.2] + [f"stuff={r.choice([1, 1, 2, 2, 3, 5])}"]
+        self.modes += ["same"] * (r.random() < 0.3)
+        trig = r.choice(["p", "p", "q", "edge", "high"])
+        self.put("sync", "mode " + " ".join(self.modes), f"mov h, {after}")
+        if r.random() < 0.3:
+            self.put(f"guard {r.choice(INPUTS)} {r.choice(['low', 'high'])}")
+        bit = r.choice(["put", "put", "get"])
+        self.put(f"mov io, {r.choice([0, 0xFFFF, 0xFFFF, r.getrandbits(16)])}", f"do 16 stream {{ {trig}: {bit} }}",
+                 f"mov z, {r.randint(1, 80)}", f"{after}_s: dec z, {after}_s")
+        if bit == "get" or r.random() < 0.7:
+            self.put("idle")
+        else:
+            self.put("mov io, 0", "sync")
+        self.put(f"{after}: guard off", f"mov h, {self.end}", f"do {r.randint(1, 3)} {{ p: d0 ; q: d1 }}",
+                 f"mov io, {r.getrandbits(16)}", f"do {r.randint(1, 8)} {{ {r.choice('pq')}: put }}")
 
     def both(self, n, trig):
         """a stream that sends and receives, with words read and written soon or late"""
