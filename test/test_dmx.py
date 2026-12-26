@@ -39,7 +39,8 @@ async def sender(dut):
     line = Line(lambda: c.uo(0), dut.uo_out)
     cocotb.start_soon(line.run())
     await c.run("dmx_tx")
-    slots = [0, 255, 0x55] + [random.Random(3).randint(0, 255) for _ in range(27)]
+    rnd = random.Random(3)
+    slots = [0, 255, 0x55] + [rnd.randint(0, 255) for _ in range(27)]
     for _ in range(2):
         await uart.feed(c, 0, [0x100] + slots)
     await us(800)
