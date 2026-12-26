@@ -197,10 +197,10 @@ class Model:
             return              # an output pin cannot be released
         self.later(c + PAD, "out", w, v)
 
-    def drive(self, th, w, v, c):
+    def drive(self, th, w, v, c, raw=False):
         if w == NONE:
             return
-        if th.mode.od and v == 1:
+        if th.mode.od and v == 1 and not raw:
             v = None
         if th.alone and self.live(th, c):
             self.wire(w, v, c)
@@ -214,7 +214,7 @@ class Model:
         """run a burst for one clock, False is a failed claim"""
         b, m, r = th.run, th.mode, th.r
         now = self.tape["at"] if m.tape and self.tape else c
-        step = self.step if m.tape else 1
+        step = max(self.step, 1) if m.tape else 1
         wi, wk = r[PINS] & 31, r[PINS] >> 5 & 31
         inp, old = (self.lv >> wi & 1) ^ m.inv_in, (self.was >> wi & 1) ^ m.inv_in
         ck, ck_old = (self.lv >> wk & 1) ^ m.inv_ck, (self.was >> wk & 1) ^ m.inv_ck
@@ -415,8 +415,7 @@ class Model:
                 return False
             self.write(th, target, q.pop(0))
         elif op == 6:
-            self.wire(n & 31, [None, 0, 1, None][n >> 5 & 3], c)
-            th.held[n & 31] = [None, 0, 1, None][n >> 5 & 3]
+            self.drive(th, n & 31, [None, 0, 1, None][n >> 5 & 3], c, raw=True)
         elif op == 7:
             return self.spawn(th, n)
         elif op == 8:
@@ -572,19 +571,29 @@ class Model:
 
     # ---- tape ----
     def record(self, th, n, c):
+        t = self.tape
         if not n & 1:
             first = [0, 4, 8, 16][n >> 1 & 3]
-            self.tape = {"first": first, "changes": [(c, self.lv >> first & 15)], "at": c, "mark": c,
-                         "speed": 1}
-        elif not self.tape or len(self.tape["changes"]) > 512:
+            if not t or t["first"] != first:
+                t = self.tape = {"first": first, "changes": [(c, self.lv >> first & 15)], "at": c,
+                                 "speed": 8}
+            t["mark"] = t["at"] if th.mode.tape else c
+        elif not t or sum(at > t["mark"] for at, _ in t["changes"]) >= 511:
             self.to_handler(th)
             return True
         else:
-            self.tape["at"], self.tape["speed"] = self.tape["mark"], 1 << (n >> 1 & 7)
-        th.t = self.tape["at"]
+            t["at"], t["speed"] = t["mark"], 1 << (n >> 1 & 7)
+        if th.mode.tape:
+            th.t = t["at"]
         self.hear()
         th.pc += 1
         return True
+
+    def holds_time(self, th):
+        """a listener that computes, has a word to read or finds its queue full stops tape time"""
+        w = self.code[th.pc & 511]
+        full = w >> 26 == 0b110100 and len(self.queues[w & 7]) == 16
+        return th.mode.tape and (not th.blocked or full or th.word is not None)
 
     def hear(self):
         """levels on tape0 to tape3 at this point of play"""
@@ -600,8 +609,9 @@ class Model:
         lv = self.lv >> t["first"] & 15
         if lv != t["changes"][-1][1]:
             t["changes"].append((c, lv))
-        if any(th.mode.tape and not th.blocked for th in self.threads.values()):
-            return              # time stops while a listener computes
+        self.step = 0
+        if any(self.holds_time(th) for th in self.threads.values()):
+            return
         self.step = min(t["speed"], c - t["at"])
         t["at"] += self.step
         self.hear()
