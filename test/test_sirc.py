@@ -34,7 +34,7 @@ async def both_ways(dut):
     await c.push(5, words(*long))
     for j in jobs:
         await j
-    await us(12000)
+    await us(32000)
     for q, f in ((1, short), (2, long), (3, mid)):
         want = words(*f)
         assert await collect(c, q, len(want)) == want
@@ -43,4 +43,5 @@ async def both_ways(dut):
     marks = ir.bursts(outs[0], 40)
     ir.check(ir.spans(marks[:13]), ir.sirc(short[1], 12), 40)
     ir.check(ir.spans(marks[13:]), ir.sirc(mid[1], 15), 40)
+    assert 45000 <= marks[13][0] - marks[0][0] < 45100, "frames start 45 ms apart"
     ir.check(ir.spans(ir.bursts(outs[1], 40)), ir.sirc(long[1], 20), 40)

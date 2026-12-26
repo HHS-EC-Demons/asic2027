@@ -3,6 +3,7 @@
 .equ T 36000            # 600 us
 .equ ON 500             # carrier of 40 kHz, a third of it lit
 .equ OFF 1000
+.equ FRAME 75           # units from one frame to a next, 45 ms
 
         pin net0, low
         spawn light
@@ -16,16 +17,20 @@ loop:   pull z, 0
 head:   do 1 { now: d1 }
         do 3 { p: }
         do 1 { p: d0 }          # 4 units on
+        mov q, FRAME-4
 bit:    do 1 { p: d1 }          # 1 unit off, then 1 on for a 0 and 2 for a 1
+        sub q, 2
         bclr x, 0, short
         do 1 { p: }
+        sub q, 1
 short:  do 1 { p: d0 }
         shr x, 1
         bclr y, 0, low
         or x, 0x8000
 low:    shr y, 1
         dec z, bit
-        do 1 { p: }
+quiet:  do 1 { p: }
+        dec q, quiet
         jmp loop
 
 # carrier while net0 is high
