@@ -73,7 +73,8 @@ class Clocker:
 
     async def run(self, frames):
         b, pos, heard = self.b, 0, []
-        await self.bit(1, 0)
+        for _ in range(4):
+            await self.bit(1, 0)
         for n in range(frames * self.bits):
             ws = n % self.bits >= self.bits // 2
             v = self.words[pos // 16 % len(self.words)] >> (15 - pos % 16) & 1
