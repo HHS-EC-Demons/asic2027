@@ -68,10 +68,14 @@ jobs:
     runs-on: ubuntu-26.04
     permissions:
       actions: read
+      contents: read
       pages: write
       id-token: write
     environment: github-pages
     steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/download-artifact@v8
         with:
           name: site
@@ -84,10 +88,13 @@ jobs:
         run: |
           [ -n "$RUN" ] || RUN=$(gh run list -w gds.yaml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId // empty')
           [ -n "$RUN" ] || exit 0
+          # only a layout of this very chip
+          made=$(gh run view $RUN --json headSha --jq .headSha)
+          git diff --quiet $made HEAD -- src info.yaml || { echo "no layout of this version yet"; exit 0; }
           gh run download $RUN -n tt_submission -D made
           gh run download $RUN -n gds_render -D site/chip
-          cp made/*.oas site/chip/chip.oas
-          view="https://gds-viewer.tinytapeout.com/?pdk=$(jq -r .PDK made/pdk.json)&model="
+          cp made/tt_submission/*.oas site/chip/chip.oas
+          view="https://gds-viewer.tinytapeout.com/?pdk=$(jq -r .PDK made/tt_submission/pdk.json)&model="
           echo "<!doctype html><title>chip layout</title><script>location.replace('$view' + encodeURIComponent(new URL('chip.oas', location.href)))</script>" > site/chip/index.html
           sed -i 's|>Source</a>|&\n    <a href="chip/">Layout</a>|' site/index.html
       - uses: actions/upload-pages-artifact@v5
