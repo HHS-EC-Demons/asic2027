@@ -15,14 +15,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: stack65
-            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 200, "MAX_FANOUT_CONSTRAINT": 200, "PL_TARGET_DENSITY_PCT": 65, "PL_MAX_PHI_COEFFICIENT": 1.02}'
-          - name: stack70
+          - name: after
             set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 200, "MAX_FANOUT_CONSTRAINT": 200, "PL_TARGET_DENSITY_PCT": 70, "PL_MAX_PHI_COEFFICIENT": 1.02}'
+            repair: true
+          - name: before
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 200, "MAX_FANOUT_CONSTRAINT": 200, "PL_TARGET_DENSITY_PCT": 70, "PL_MAX_PHI_COEFFICIENT": 1.02}'
+            repair: true
+            src: 5985e13
     env:
       PDK: ihp-sg13cmos5l
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/checkout@v7
         with:
           repository: TinyTapeout/tt-support-tools
@@ -35,8 +40,11 @@ jobs:
       - name: install tools
         run: |
           pip install -r tt/requirements.txt librelane==3.1.0
-          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.GlobalRouting --skip OpenROAD.ResizerTimingPostCTS"|' tt/project.py
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.GlobalRouting ${{ !matrix.repair && '--skip OpenROAD.ResizerTimingPostCTS' || '' }}"|' tt/project.py
           jq '. * {"GRT_OVERFLOW_ITERS": 5, "meta": {"substituting_steps": {"OpenROAD.RepairDesignPostGPL": "Project.RepairDesign"}}} * ${{ matrix.set || '{}' }}' src/config.json > c.json && mv c.json src/config.json
+      - name: take an older source
+        if: matrix.src
+        run: git checkout ${{ matrix.src }} -- src/*.v
       - name: change thread count
         if: matrix.threads
         run: |
@@ -54,12 +62,15 @@ jobs:
           grep -h "Chip area" runs/wokwi/*yosys-synthesis/reports/stat.rpt | tail -2
           grep -hE "GPL-0019|DPL-0022|GRT-0018|GRT-0014|max_slew.*vio" harden.log | tail -8
           grep -hE "RSZ-0038|RSZ-0040" harden.log | tail -2
-          jq -r '.metrics | to_entries[] | select(.key | test("(setup|hold)__ws|max_(slew|cap).*count|area__class:timing|area__stdcell")) | "\(.key) \(.value)"' $(ls -d runs/wokwi/*stamidpnr* | tail -1)/state_out.json | grep -vE "fast|slow"
+          jq -r '.metrics | to_entries[] | select(.key | test("(setup|hold)__ws|max_(slew|cap).*count|area__class:timing|area__stdcell")) | "\(.key) \(.value)"' $(ls -d runs/wokwi/*stamidpnr* | tail -1)/state_out.json | grep -v fast
           grep -hA 14 "Final congestion report" harden.log | tail -15
           python3 .github/slow.py $(find $(ls -d runs/wokwi/*stamidpnr* | tail -1) -name max.rpt) | head -150
           odb=$(ls runs/wokwi/*-openroad-globalplacement/*.odb | tail -1)
           docker run --rm -v $PWD:/w -w /w -e ODB=$odb ghcr.io/librelane/librelane:3.1.0 \
             openroad -exit -no_splash -python .github/wires.py
+          odb=$(ls runs/wokwi/*-openroad-globalrouting/*.odb | tail -1)
+          docker run --rm -v $PWD:/w -w /w -e ODB=$odb ghcr.io/librelane/librelane:3.1.0 \
+            openroad -exit -no_splash -python .github/crowded.py
       - uses: actions/upload-artifact@v7
         if: always()
         with:
