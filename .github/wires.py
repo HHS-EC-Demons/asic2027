@@ -3,12 +3,12 @@ import os
 import re
 from collections import defaultdict
 
-import odb
-from openroad import Tech
+from openroad import Design, Tech
 
-db = Tech().getDB()
-db = odb.read_db(db, os.environ["ODB"]) or db
-block = db.getChip().getBlock()
+tech = Tech()
+design = Design(tech)
+design.readDb(os.environ["ODB"])
+block = design.getBlock()
 um = block.getDbUnitsPerMicron()
 
 
