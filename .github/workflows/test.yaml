@@ -11,9 +11,11 @@ on:
     inputs:
       sets:
         description: names of tests to run, or none for all
+      layout:
+        description: run of gds.yaml whose finished gates take tests, or none for source
 
 concurrency:
-  group: test-${{ github.ref }}-${{ inputs.sets }}
+  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}
   cancel-in-progress: true
 
 jobs:
@@ -26,9 +28,12 @@ jobs:
       - id: find
         env:
           SETS: ${{ inputs.sets }}
+          LAYOUT: ${{ inputs.layout }}
         run: |
           cd test
           [ -n "$SETS" ] || SETS=$(ls test*.py | sed 's/.py$//')
+          # random programs need names inside our chip, which a layout has lost
+          [ -z "$LAYOUT" ] || SETS=$(for s in $SETS; do grep -q "import fuzz" $s.py || echo $s; done)
           echo "sets=$(printf '%s\n' $SETS | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
 
   test:
@@ -38,6 +43,9 @@ jobs:
       fail-fast: false
       matrix:
         set: ${{ fromJSON(needs.list.outputs.sets) }}
+    permissions:
+      actions: read
+      contents: read
     env:
       COCOTB_TEST_MODULES: ${{ matrix.set }}
     steps:
@@ -45,6 +53,24 @@ jobs:
         uses: actions/checkout@v7
         with:
           submodules: recursive
+
+      - name: Get gates
+        if: inputs.layout
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAYOUT: ${{ inputs.layout }}
+        run: |
+          gh run download $LAYOUT -n tt_submission -D made
+          cp made/tt_submission/*.v test/gate_level_netlist.v
+          jq -r '"GATES=yes\nPDK=\(.PDK)\nPDK_VERSION=\(.PDK_VERSION)\nPDK_ROOT=/home/runner/pdk"' made/tt_submission/pdk.json >> $GITHUB_ENV
+
+      - name: Get cells
+        if: inputs.layout
+        uses: TinyTapeout/ciel-action@v1
+        with:
+          pdk_name: ${{ env.PDK }}
+          pdk_version: ${{ env.PDK_VERSION }}
+          pdk_root: ${{ env.PDK_ROOT }}
 
       - name: Install iverilog
         shell: bash
