@@ -48,15 +48,15 @@ async def play(line, levels, rate=48000, jitter=0, flip=0):
 
 
 async def record(chip, n):
-    """n edges of uo0"""
+    """n edges of uo0, first a fall to rest, which does not count"""
     out = []
     level = chip.uo(0)
-    while len(out) < n:
+    while len(out) <= n:
         await chip.dut.uo_out.value_change
         if chip.uo(0) != level:
             level ^= 1
             out.append(get_sim_time("ps"))
-    return out
+    return out[1:]
 
 
 def measure(edges):
