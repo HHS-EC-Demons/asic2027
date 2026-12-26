@@ -98,3 +98,43 @@ async def keyboard_survives_errors(dut):
     ask = [0x80, 6, 0, 1, 0, 0, 18, 0]
     assert await h.send(SETUP, 0, 0, ask, DATA0, spoil=0x40) is None
     for bad in ([usb.pid(SETUP), 0x00, 0x11], [0xAD, 0x00, 0x10], [usb.pid(SETUP), 0x00],
+                usb.token(SETUP, 5, 0), usb.token(IN, 1, 0), usb.token(IN, 0, 2), SOF):
+        await h.wait_gap()
+        await h.say(bad)
+        assert await h.answer() is None
+    # data nobody asked for, or meant for another device
+    await h.say(usb.data(DATA0, ask))
+    assert await h.answer() is None
+    assert await h.send(SETUP, 3, 0, ask, DATA0) is None
+    # cut off inside a byte, then a stuffing error
+    await h.say(usb.data(DATA0, ask), cut=37)
+    assert await h.answer() is None
+    await h.say([usb.pid(DATA0), 0xFF, 0xFF, 0xFF, 0], stuffing=False)
+    assert await h.answer() is None
+    # requests it does not know
+    assert await control(h, 0, [0x80, 6, 0, 3, 0, 0, 4, 0]) == "stall"
+    assert await control(h, 0, [0x40, 0x77, 0, 0, 0, 0, 1, 0], out=[1]) == "stall"
+    # a lost ack repeats same data with same pid
+    assert await h.send(SETUP, 0, 0, ask, DATA0) == ACK
+    await Timer(5, "us")
+    first = await h.fetch(0, 0, ack=False)
+    assert first == (DATA1, list(DEVICE[:8]))
+    assert await h.fetch(0, 0) == first
+    assert await h.fetch(0, 0) == (DATA0, list(DEVICE[8:16]))
+    assert await h.fetch(0, 0) == (DATA1, list(DEVICE[16:]))
+    assert await h.send(OUT, 0, 0, [], DATA1) == ACK
+    # repeated data is acked again and kept once
+    assert await h.send(SETUP, 0, 0, [0x21, 9, 0, 2, 0, 0, 1, 0], DATA0) == ACK
+    await Timer(5, "us")
+    assert await h.send(OUT, 0, 0, [5], DATA1) == ACK
+    assert await h.send(OUT, 0, 0, [5], DATA1) == ACK
+    assert await h.fetch(0, 0) == (DATA1, [])
+    assert await c.drain(1, 1) == [5] and await c.pull(1) == [None]
+    # a reset clears its address
+    assert await control(h, 0, [0, 5, 77, 0, 0, 0, 0, 0]) == []
+    assert await control(h, 77, [0x80, 8, 0, 0, 0, 0, 1, 0]) == [0]
+    await h.reset(20)
+    await Timer(5, "us")
+    assert await control(h, 0, ask) == list(DEVICE)
+    assert h.clash == 0
+    assert (await c.status())["late"] == 0
