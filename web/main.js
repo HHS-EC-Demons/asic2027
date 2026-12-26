@@ -182,3 +182,65 @@ function finish(result) {
   const speed = (result.clocks / result.seconds / 1e6).toFixed(2);
   $("detail").textContent = `Your browser ran ${result.clocks.toLocaleString("en-US")} clocks of chip Verilog in ${result.seconds.toFixed(1)} s, ${speed} million a second. Pick a cross or a line in Removed guesses to see why a guess ended.`;
 }
+
+// ---- what a visitor sees at time cursor ----
+function refresh() {
+  if (refresh.frame) return;
+  refresh.frame = requestAnimationFrame(() => {
+    refresh.frame = null;
+    if (!race) return;
+    const { trace } = race;
+    waves.roles = won() ? roles(guess(trace.winner.round.y, trace.winner.copy)) : {};
+    showVerdict();
+    showBytes();
+    showLog();
+    $("time").textContent = time(waves.head - waves.zero);
+    $("head").value = (waves.head - waves.zero) / (trace.clock - waves.zero) * $("head").max;
+  });
+}
+
+const won = () => race.trace.winner && waves.head >= race.trace.winner.won;
+
+function showVerdict() {
+  const { trace, choice: c, result } = race;
+  let text, more;
+  if (won()) {
+    const mine = guess(trace.winner.round.y, trace.winner.copy);
+    text = `Chip says ${long(mine)}`;
+    more = `Settled ${time(trace.winner.won - waves.zero)} after recording began.`;
+    if (!sameGuess(mine, truth(c))) more = `Your device was ${long(truth(c))}. A short or repeating message can fit two guesses, so try a longer one.`;
+  } else {
+    const round = trace.rounds.findLast((r) => r.start <= waves.head);
+    const lives = trace.lanes.flat().filter((l) => l.round === round && !spare(l));
+    const left = lives.filter((l) => l.end > waves.head).length;
+    text = round ? `Round ${(round.y % ROUNDS) + 1}, ${left} of ${lives.length} guesses left` : "Recording four wires";
+    more = "Every guess hears one recording from its start.";
+    if (result && !trace.winner) {
+      text = "No guess fits";
+      more = "Chip tried all 124. Send a longer or more varied message, then press Run again.";
+    }
+  }
+  if ($("verdict").textContent !== text) $("verdict").textContent = text;
+  race.more = more;
+}
+
+function showBytes() {
+  const { words, result, choice: { kind } } = race;
+  const heard = words.slice(2).filter((w) => w.clock <= waves.head);
+  const list = $("bytes");
+  if (list.childElementCount !== heard.length || !heard.length) {
+    list.replaceChildren(...heard.map(({ word }) => {
+      const b = kind === "i2c" ? word >> 1 & 255 : word & 255;
+      const char = b > 32 && b < 127 ? String.fromCharCode(b) : b === 32 ? "␣" : "·";
+      return make("li", { className: kind === "i2c" && word & 0x200 ? "first" : "" },
+        b.toString(16).toUpperCase().padStart(2, "0"), make("span", { textContent: char }));
+    }));
+  }
+  let text = race.more;
+  if (won() && result) {
+    const same = result.sent.every((w, i) => w === result.got[i]);
+    text += ` ${heard.length} of ${result.sent.length} bytes read${same ? ", each as sent" : ", some differ from what was sent"}.`;
+    if (kind === "i2c") text += " A bar marks each start.";
+  }
+  if ($("count").textContent !== text) $("count").textContent = text;
+}
