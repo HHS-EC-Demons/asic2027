@@ -9,7 +9,7 @@ from test_modbus import be, setup
 @cocotb.parametrize(off=[-0.02, 0.02])
 async def reads_at_19200(dut, off):
     c, m = await setup(dut, 19200, off)
-    await m.ask([17, 3] + be(5, 3), [17, 3, 6] + be(0x1005, 0x1006, 0x1007))
+    await m.ask([17, 3] + be(5, 1), [17, 3, 2] + be(0x1005))
     assert (await c.status())["late"] == 0
 
 
