@@ -99,9 +99,7 @@ uart:   and z, x, 3
         shr z, x, 2
         bset y, 0, fast
         add z, 4
-fast:   ld p, [z+RATES]
-        shr p, 1                # half a bit
-        mov z, 8
+fast:   jal x, pace
         mode lsb tape limit
         blt y, 7, quietly
         mode lsb tape limit inv_in inv_ck
@@ -109,10 +107,10 @@ quietly: do 1 { edge: is1 }      # a quiet wire is high, so inverted levels show
         jmp start
 byte:   mov q, -1
         do 1 { fall: }
-start:  shr q, p, 1
-        do 1 { q: is0 ; p: is0 }
-        do 8 { p: get ; p: issame }
-        do 1 { p: is1 }
+start:  ld q, [my+2]
+        do 1 { p: is0 ; p: is0 }
+        do 8 { q: get ; p: issame }
+        do 1 { q: is1 }
         mov x, io
         dec z, byte
         bge y, 9, named
@@ -124,17 +122,25 @@ start:  shr q, p, 1
         mov x, 7
 slow:   st x, [my+1]
         mov z, x
-        ld p, [z+RATES]
-        shr p, 1
+        jal x, pace
         rewind 8
         do 1 { now: }
-        mov z, 8
         jmp byte
 faster: idle                    # drops a byte whose stop bit was wrong
         ld x, [my+1]
         beq x, 0, none
         sub x, 1
         jmp slow
+pace:   ld p, [z+RATES]         # samples at 5 and 10 sixteenths of a bit, so 3 bits in one show
+        shr q, p, 4
+        shr z, p, 2
+        add z, q
+        sub q, p, z
+        st q, [my+2]
+        mov p, z
+        mov z, 8
+        mov q, -1
+        jr x
 named:  and y, 7
         ld z, [my+1]
         ld x, [my]
@@ -160,10 +166,10 @@ decode: do 1 { now: }
         blt y, 7, text
         mode lsb tape inv_in inv_ck
 text:   mov h, text
-        do 1 { fall: ; q: is0 }
+        do 1 { fall: ; p: is0 }
         do 1 { p: is0 }
-        do 8 { p: get ; p: }
-        do 1 { p: is1 }
+        do 8 { q: get ; p: }
+        do 1 { q: is1 }
         push 1, io
         jmp text
 
