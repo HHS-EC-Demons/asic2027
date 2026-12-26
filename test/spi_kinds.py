@@ -211,3 +211,67 @@ class LowFirst(Part):
                     out = v
                 if not pha:
                     await self.to(pol)
+
+
+class QuadFlash(Part):
+    """serial flash with dual and quad commands, wires are io0 to io3"""
+
+    low = high = 4.5
+    before, after = 2, 3
+
+    def __init__(self, board, cs, sck, io, data):
+        super().__init__(board, cs, sck, io[0])
+        self.io = io
+        self.mem = list(data)
+        self.enabled = False
+        self.writes = 0
+
+    def let_go(self):
+        for w in self.io:
+            self.b.drive(w, None, "part")
+
+    async def number(self, bits, lanes):
+        v = 0
+        for _ in range(bits // lanes):
+            for w in reversed(await self.take(self.io[:lanes])):
+                v = v << 1 | w
+        return v
+
+    async def give(self, at, lanes):
+        b = self.b
+        while True:
+            for i in reversed(range(0, 8, lanes)):
+                await self.to(0)
+                await Timer(7, "ns")
+                oe = int(b.chip.dut.uio_oe.value)
+                for k, w in enumerate(self.io[:lanes]):
+                    assert not oe >> w & 1, "chip still drives a data wire"
+                    b.drive(w, self.mem[at & 255] >> (i + k) & 1, "part")
+                await self.to(1)
+            at += 1
+
+    async def frame(self):
+        cmd = await self.number(8, 1)
+        if cmd == 0x06:
+            self.enabled = True
+        elif cmd in (0x3B, 0x6B):
+            at = await self.number(24, 1)
+            for _ in range(8):
+                await self.to(1)
+            await self.give(at, 2 if cmd == 0x3B else 4)
+        elif cmd == 0xEB:
+            at = await self.number(24, 4)
+            await self.number(8, 4)
+            for _ in range(4):
+                await self.to(1)
+            await self.give(at, 4)
+        elif cmd == 0x38:
+            at = await self.number(24, 4)
+            assert self.enabled, "write without enable"
+            self.enabled = False
+            self.writes += 1
+            while True:
+                self.mem[at & 255] = await self.number(8, 4)
+                at += 1
+        else:
+            raise AssertionError(f"unknown command {cmd:02x}")
