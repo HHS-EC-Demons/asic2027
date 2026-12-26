@@ -213,3 +213,107 @@ class Memory(Side):
                 self.mem[self.ptr] = v
                 self.ptr = (self.ptr + 1) & 255
             raise
+
+
+class Controller(Side):
+    """backs off when it lets sda go and finds it low, and follows a shared clock"""
+
+    def __init__(self, board, khz, name="ctrl"):
+        super().__init__(board, name)
+        low, high, self.hold, self.setup, self.stopping, self.free, *_ = LIMITS[khz]
+        period = 1e6 / khz
+        self.high = max(high, round(period * 0.4))
+        self.low = max(low, round(period - self.high))
+
+    async def start(self, join=False):
+        """join starts just after someone else did"""
+        b = self.b
+        if join:
+            await b.fall(SDA)
+            await Timer(60, "ns")
+        else:
+            while not (b.level[SCL] and b.level[SDA]
+                       and now() - max(b.since[SCL], b.since[SDA]) >= self.free * 1000):
+                await Timer(50, "ns")
+        self.pull(SDA, 0)
+        await Timer(self.hold, "ns")
+        self.pull(SCL, 0)
+
+    async def again(self):
+        await Timer(self.low // 3, "ns")
+        self.pull(SDA, 1)
+        await Timer(self.low, "ns")
+        self.pull(SCL, 1)
+        await self.b.until(SCL, 1)
+        await Timer(self.setup, "ns")
+        self.pull(SDA, 0)
+        await Timer(self.hold, "ns")
+        self.pull(SCL, 0)
+
+    async def stop(self):
+        await Timer(self.low // 3, "ns")
+        self.pull(SDA, 0)
+        await Timer(self.low, "ns")
+        self.pull(SCL, 1)
+        await self.b.until(SCL, 1)
+        await Timer(self.stopping, "ns")
+        self.pull(SDA, 1)
+        await Timer(self.free, "ns")
+
+    async def bit(self, v, mine=True):
+        b = self.b
+        await Timer(self.low // 3, "ns")
+        self.pull(SDA, v)
+        await Timer(self.low - self.low // 3, "ns")
+        self.pull(SCL, 1)
+        await b.until(SCL, 1)
+        got = b.level[SDA]
+        if mine and v and not got:
+            raise Lost
+        await First(Timer(self.high, "ns"), b.moved[SCL].wait())
+        self.pull(SCL, 0)
+        return got
+
+    async def write(self, v):
+        for i in reversed(range(8)):
+            await self.bit(v >> i & 1)
+        return not await self.bit(1, mine=False)
+
+    async def read(self, ack):
+        v = 0
+        for _ in range(8):
+            v = v << 1 | await self.bit(1, mine=False)
+        await self.bit(0 if ack else 1)
+        return v
+
+    async def send(self, addr, data, stop=True):
+        """a whole write, gives how many bytes were answered"""
+        await self.start()
+        n = 0
+        for v in [addr << 1] + data:
+            if not await self.write(v):
+                break
+            n += 1
+        if stop:
+            await self.stop()
+        return n
+
+    async def fetch(self, addr, n, again=False):
+        await (self.again() if again else self.start())
+        if not await self.write(addr << 1 | 1):
+            await self.stop()
+            return None
+        out = [await self.read(i < n - 1) for i in range(n)]
+        await self.stop()
+        return out
+
+    async def compete(self, data):
+        """a write that begins with someone else, gives count of bytes sent before a loss, or None"""
+        await self.start(join=True)
+        for i, v in enumerate(data):
+            try:
+                assert await self.write(v), "no answer"
+            except Lost:
+                return i
+        await self.stop()
+        return None
