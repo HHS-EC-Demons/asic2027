@@ -1047,7 +1047,8 @@ BUGS = ("high counts from a rise it did not see", "idle before ck rises for high
         "get before put in one round", "claim on a word after get", "time read beside a stream",
         "a long silence on tape", "open drain on an inverted wire", "second put of a stuffed bit",
         "idle after a stream heard nothing for long", "release of an inverted net",
-        "words nobody reads beside words to send")
+        "words nobody reads beside words to send", "mark beside a listener far behind")
+UNLIKE = BUGS[8], BUGS[11]      # a model has no switch for these
 ask(BUGS[2], """
         wire in=ui1 out=uo0
         mov p, 100
@@ -1331,6 +1332,24 @@ ask(BUGS[10], """
         mov x, 1
         st x, [0]
 """)
+ask(BUGS[11], """
+        wire in=tape0 ck=tape0
+        mov p, 1000
+        mark ui0
+        do 1 { p: }
+        spawn other
+        mode tape
+        rewind 1                # stays 1000 clocks behind
+        pull x, 1
+        rewind 1
+        do 1 { edge: get }
+        mov x, io               # 1 before an edge at 2500, 0 before that at 1500
+        st x, [0]
+        halt
+other:  do 1 { p: }
+        mark ui0
+        push 1, x
+""", {"ui0": [100, 700, 1500, 2500]}, end=6000)
 
 # what rtl gets wrong on a single clock, with K for a number that moves this clock
 RACES = {
@@ -1382,7 +1401,7 @@ async def compare(dut, names, **kw):
 
 @cocotb.test()
 async def answers(dut):
-    names = [n for n in ASKS if n not in (BUGS[5], BUGS[8])]      # model cannot make these mistakes
+    names = [n for n in ASKS if n not in UNLIKE]
     wrong = await compare(dut, names)
     assert not wrong, f"{len(wrong)} of {len(names)} differ, {', '.join(wrong)}"
 
