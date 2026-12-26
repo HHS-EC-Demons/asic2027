@@ -24,11 +24,16 @@ async def begin(dut, error, reports, **defs):
     return c, d, live
 
 
-async def reads(c, d, what, tries=2500):
-    try:
-        got = await c.drain(1, len(what), tries)
-    except AssertionError as e:
-        raise AssertionError(f"{e}, requests {d.requests}, {len(d.strobes)} keep alives")
+async def reads(c, d, what):
+    got = []
+    end = usb.now() + 40e9
+    while len(got) < len(what):
+        v = (await c.pull(1))[0]
+        if v is None:
+            assert usb.now() < end, f"{got}, requests {d.requests}, {len(d.strobes)} keep alives"
+            await Timer(50, "us")
+        else:
+            got.append(v)
     assert got == what, d.requests
 
 
@@ -44,7 +49,7 @@ async def sets_up_a_mouse_in_real_time(dut):
     c, d, live = await begin(dut, 0.0, REPORTS[:1], REST=2, EVERY=2)
     await Timer(100, "us")
     d.plug(True)
-    await reads(c, d, setup_steps() + REPORTS[0] + [REPORT], 5000)
+    await reads(c, d, setup_steps() + REPORTS[0] + [REPORT])
     assert d.requests == ASKED
     assert len(d.resets) == 1 and d.resets[0] >= 10e9
     for a, b in zip(d.strobes, d.strobes[1:]):
