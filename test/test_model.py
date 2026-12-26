@@ -487,6 +487,91 @@ ask("net levels", """
         do 1 { p: get }
         push 0, io
 """, mem=[])
+ask("net delay", """
+        spawn other
+        wire ck=net0 out=uo0
+        do 2 { edge: dflip }
+        sync
+        mov x, t
+        st x, [0]
+        halt
+other:  wire out=net0
+        mov p, 200
+        mov q, 300
+        do 1 { p: d1 ; q: d0 }
+        do 1 { q: d1 }
+        do 1 { q: d0 }
+        sync
+        mov x, t
+        st x, [1]
+""")
+ask("own output claims", """
+        wire in=uio0 out=uio0
+        mov p, 40
+        mov h, bad
+        do 1 { p: d0 ; p: isout }
+        do 1 { p: d1 ; p: isout }
+        do 1 { p: dz ; p: isout }
+        sync
+        mov x, 1
+        st x, [0]
+        do 1 { p: d0 ; p: isout d1 }
+        do 1 { p: isout }
+        sync
+        mov x, 2
+        st x, [0]
+        do 1 { p: isout }
+        halt
+bad:    mov x, t
+        st x, [1]
+""", {"uio0": [500]})
+ask("compare with a word", """
+        wire in=ui1 out=uo0
+        mov p, 40
+        mov h, bad
+        mov io, 0b1101
+        do 4 { p: ismatch dflip }
+        sync
+        mov x, 1
+        st x, [0]
+        mov io, 0b1101
+        do 4 { p: ismatch dflip }
+        halt
+bad:    mov x, t
+        st x, [1]
+""", {"ui1": [30, 90, 130, 260]})
+
+ask("word written twice", """
+        wire out=uo0
+        mov p, 40
+        mov io, 1
+        do 1 { p: d0 }
+        mov io, 2
+        do 2 { p: put }
+        mov x, 1
+        st x, [0]
+""")
+ask("send without a word", """
+        wire out=uo0
+        mov p, 40
+        mov io, 0xA5C3
+        do 8 { p: put }
+        do 8 { p: put }
+        do 4 { p: put }
+""")
+ask("stream out", """
+        wire out=uo0
+        mov p, 30
+        mov io, 0xA5
+        do 8 stream { p: put }
+        mov io, 0x3C
+        mov io, 0x81
+        do 1 { p: d1 }
+        do 1 { p: d0 }
+        sync
+        mov x, t
+        st x, [0]
+""")
 
 
 @cocotb.test()
