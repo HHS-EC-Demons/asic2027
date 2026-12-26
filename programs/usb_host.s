@@ -1,0 +1,73 @@
+# usb low speed host, d+ uio0, d- uio1, both with 15k to ground outside
+# resets and sets up whatever low speed device shows up, then polls its endpoint 1
+# queue 1 gives bytes read, then 0x100 after each setup step or 0x200 after each report,
+#   and 0x300 when a device goes away or fails, after which it starts over
+# polynomial slot 0 must hold 0x14 for crc 5, slot 1 holds 0xa001 for crc 16 after reset
+.equ BIT 40
+.equ TURN 100           # from end of a packet to a driven j, one bit before next packet
+.equ ATTACH 60000       # clocks d- stays high before a reset
+.equ RESET 10           # ms of reset, then ms of rest after it
+.equ REST 10
+.equ EVERY 8            # ms between polls
+.equ FRAME 60000        # clocks in 1 ms
+.equ OUT 0xe1
+.equ IN 0x69
+.equ SETUP 0x2d
+.equ DATA0 0xc3
+.equ DATA1 0x4b
+.equ ACK 0xd2
+
+.equ STEPS 0            # each is one setup packet, first word holds type and request
+.word STEPS 0x0680 0x0100 0 8   0x0500 5 0 0   0x0680 0x0100 0 18
+.word STEPS+12 0x0680 0x0200 0 255   0x0900 1 0 0   0x0b21 0 0 0   0x0a21 0 0 0
+.equ LAST 28            # end of steps
+
+.equ TARGET 160         # address, plus endpoint times 128
+.equ PID 161            # data pid for next packet out
+.equ WANT 162           # data pid wanted next
+.equ PTR 163
+.equ WORDS 164
+.equ LEFT 165
+.equ STEP 166
+.equ TRIES 167
+.equ BEAT 168           # when this frame started
+.equ LINK 169
+
+begin:  mov h, begin
+        wire in=uio0 ck=uio1 out=uio0
+        mode
+        mov p, ATTACH
+        do 1 { now: dz cz }
+        do 1 { high: }          # device pulls d- up
+        mov p, FRAME
+        mov x, RESET
+        do 1 { now: d0 c0 }
+hold:   do 1 { p: }
+        dec x, hold
+        mov p, BIT
+        do 1 { now: d0 c1 }
+        do 1 { p: dz cz }
+        mov x, now
+        st x, [BEAT]
+        st zero, [TARGET]
+        st zero, [STEP]
+        mov z, REST
+        jal p, rest
+
+step:   ld z, [STEP]
+        beq z, LAST, polls
+        jal p, control
+        bne y, 0, gone
+        mov y, 0x100
+        push 1, y
+        ld z, [STEP]
+        add y, z, 4
+        st y, [STEP]
+        ld y, [z+STEPS]
+        bne y, 0x0500, step
+        ld y, [z+STEPS+1]       # an address holds after its transfer
+        st y, [TARGET]
+        mov z, 2
+        jal p, rest
+        jmp step
+
