@@ -15,7 +15,7 @@ async function send(page, name, text) {
 // a software GPU is slow, so pictures come from still frames
 const three = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
 await Promise.all([["wide", 1280, 760, "uart"], ["phone", 390, 844, "spi"]].map(async ([size, width, height, kind]) => {
-  const page = await open(three, width, height, { reducedMotion: "reduce", quiet: /GPU stall|GL Driver Message/ });
+  const page = await open(three, width, height, { reducedMotion: "reduce", quiet: /GPU stall|GL Driver Message|KHR_parallel_shader_compile/ });
   const before = loads.bytes;
   await page.goto(`${home}?device=${kind}`);
   await page.waitForFunction(() => document.getElementById("scene").stage?.story, null, { timeout: 180000 })
