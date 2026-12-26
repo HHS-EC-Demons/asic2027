@@ -218,3 +218,104 @@ function memory(block, light) {
     act: (dt) => (row.value.y *= Math.exp(-dt * 6)),
   };
 }
+
+// ---- where each thread lives, middle of its bigger half ----
+function middles({ cells, own }) {
+  const lists = Array.from({ length: SLOTS }, () => []);
+  for (let c = 0; c < cells.n; c++) if (own[c] < SLOTS) lists[own[c]].push([cells.site[c] * SITE, cells.row[c] * ROW]);
+  return lists.map((list) => {
+    if (!list.length) return null;
+    let mids = [list.reduce((a, b) => (b[1] < a[1] ? b : a)), list.reduce((a, b) => (b[1] > a[1] ? b : a))], parts;
+    for (let i = 0; i < 12; i++) {
+      parts = [[], []];
+      for (const p of list) parts[Number(Math.hypot(p[0] - mids[0][0], p[1] - mids[0][1]) > Math.hypot(p[0] - mids[1][0], p[1] - mids[1][1]))].push(p);
+      mids = parts.map((part, j) => (part.length ? [0, 1].map((k) => part.reduce((s, p) => s + p[k], 0) / part.length) : mids[j]));
+    }
+    return parts[0].length > parts[1].length ? mids : mids.reverse();
+  });
+}
+
+export class Die {
+  constructor(renderer, die, { small, slots }) {
+    this.die = die;
+    this.k = WIDE / die.width;
+    this.deep = die.height * this.k;
+    const n = die.nets;
+    this.glow = new Float32Array(n);
+    this.busy = new Float32Array(n);
+    this.dots = new Uint8Array(PER * Math.ceil(n / PER) * 4);
+    this.nets = new THREE.DataTexture(this.dots, PER, this.dots.length / 4 / PER);
+    this.nets.needsUpdate = true;
+    this.live = new Uint16Array(n);
+    this.lives = 0;
+    const tables = { ends: { value: table(die.wire.ends, ACROSS, 4, THREE.RGBAIntegerFormat, "RGBA16UI") },
+      about: { value: table(die.wire.about, ACROSS, 4, THREE.RGBAIntegerFormat, "RGBA16UI") } };
+    this.light = {
+      ...tables, slots, nets: { value: this.nets }, size: { value: new THREE.Vector2(die.width, die.height) }, rise: { value: 1 },
+      pixel: { value: 0.001 }, k: { value: this.k }, hole: { value: new THREE.Vector3(0, 0, -99) }, dim: { value: 1 },
+      photo: { value: bake(renderer, die, tables, Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize)) },
+    };
+    this.group = new THREE.Group();
+    this.group.position.set(-WIDE / 2, TOP, this.deep / 2);
+    this.group.rotation.x = -Math.PI / 2;
+    this.group.scale.setScalar(this.k);
+    this.trails = trails(this.light, small ? 60000 : 160000);
+    this.memories = die.blocks.map((b) => memory(b, this.light));
+    this.group.add(this.floor(), city(die, this.light), this.trails.mesh, ...this.memories.map((m) => m.mesh));
+    this.homes = middles(die).map((m) => m && m.map(([x, y]) => this.at(x, y)));
+  }
+
+  // place on our board of a point in micrometres
+  at(x, y, high = 0) {
+    return new THREE.Vector3(x * this.k - WIDE / 2, TOP + high * this.k, this.deep / 2 - y * this.k);
+  }
+
+  floor() {
+    const { width: w, height: h } = this.die;
+    const material = new THREE.MeshPhysicalMaterial({ metalness: 0.85, roughness: 0.32, iridescence: 1, iridescenceIOR: 1.9, iridescenceThicknessMaximum: 420 });
+    material.onBeforeCompile = (s) => {
+      Object.assign(s.uniforms, this.light);
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vUm;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvUm = position.xy;");
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nvarying vec2 vUm; uniform float dim; ${PHOTO} ${HOLE}`)
+        .replace("#include <map_fragment>", "diffuseColor.rgb = seen(vUm) * 1.5;")
+        .replace("#include <opaque_fragment>", "outgoingLight = mix(outgoingLight * dim * dim, vec3(0.004, 0.02, 0.013), inside(vUm));\n#include <opaque_fragment>");
+    };
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h).translate(w / 2, h / 2, 0), material);
+  }
+
+  // nets that switched on one clock
+  switched(nets, from = 0, to = nets.length) {
+    for (let i = from; i < to; i++) {
+      const net = nets[i];
+      if (this.glow[net] < 0.02) this.live[this.lives++] = net;
+      this.glow[net] = 1;
+      this.busy[net] += (1 - this.busy[net]) * 0.1;
+    }
+  }
+
+  act(dt, height, fov) {
+    const { glow, busy, dots, live, trails: { mesh, list }, die: { from } } = this;
+    const fade = Math.exp(-dt * 7), slow = Math.exp(-dt * 0.9);
+    for (let i = 0, j = 0; i < glow.length; i++, j += 4) {
+      glow[i] *= fade;
+      busy[i] *= slow;
+      dots[j] = glow[i] * 255;
+      dots[j + 1] = busy[i] * 255;
+    }
+    this.nets.needsUpdate = true;
+    for (const m of this.memories) m.act(dt);
+    let n = 0, kept = 0;
+    for (let i = 0; i < this.lives; i++) {
+      const net = live[i];
+      if (glow[net] < 0.02) continue;
+      live[kept++] = net;
+      for (let s = from[net]; s < from[net + 1] && n < list.array.length; s++) list.array[n++] = s;
+    }
+    this.lives = kept;
+    mesh.geometry.instanceCount = n;
+    list.clearUpdateRanges();
+    list.addUpdateRange(0, n);
+    list.needsUpdate = true;
+    this.light.pixel.value = 2 * Math.tan(fov * Math.PI / 360) / height; // size of one pixel one step away
+  }
+}
