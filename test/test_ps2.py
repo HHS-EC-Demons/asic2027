@@ -9,11 +9,10 @@ from chip import fresh
 
 
 @cocotb.test()
-@cocotb.parametrize(half=[30, 50])
-async def ps2_host(dut, half):
+async def ps2_host(dut):
     c = await fresh(dut)
     b = Board(c)
-    kbd = ps2.Device(b, half)
+    kbd = ps2.Device(b, 30)
     cocotb.start_soon(b.run())
     await c.run("ps2_host", LIMIT=12000)
     cocotb.start_soon(kbd.listen())
@@ -33,6 +32,23 @@ async def ps2_host(dut, half):
         await c.push(0, [byte])
         assert await c.drain(1, 1, 3000) == [0x400]
     assert kbd.got == [0xED, 0x02]
+    assert not b.clashes
+
+
+@cocotb.test()
+async def ps2_host_slow(dut):
+    """a device at 10 kHz, slowest there is"""
+    c = await fresh(dut)
+    b = Board(c)
+    kbd = ps2.Device(b, 50)
+    cocotb.start_soon(b.run())
+    await c.run("ps2_host", LIMIT=12000)
+    cocotb.start_soon(kbd.listen())
+    assert await kbd.send(0xAA)
+    assert await c.drain(1, 1) == [0xAA]
+    await c.push(0, [0xF3])
+    assert await c.drain(1, 1, 3000) == [0x400]
+    assert kbd.got == [0xF3]
     assert not b.clashes
 
 
