@@ -114,6 +114,7 @@ class Thread:
         self.last = 0           # level at last get
         self.count = self.prior = 0     # bits counted for stuffing
         self.pending = {}
+        self.held = {}          # levels this thread drives
         self.family = {self}
         self.ready = 0
         self.blocked = False
@@ -124,5 +125,86 @@ class Thread:
 
     def copy(self, slot):
         th = copy.copy(self)
-        th.slot, th.r, th.pending, th.run = slot, list(self.r), dict(self.pending), copy.copy(self.run)
+        th.slot, th.r, th.run = slot, list(self.r), copy.copy(self.run)
+        th.pending, th.held = dict(self.pending), dict(self.held)
         return th
+
+
+class Model:
+    """whole chip, with pads of an outside world where any low wins on uio"""
+
+    def __init__(self, code, data=None, polys=(0, 0), timing=None):
+        self.code = list(code) + [3 << 30] * (512 - len(code))
+        self.mem = [None] * 512
+        for k, v in (data or {}).items():
+            self.mem[k] = v
+        self.polys = polys
+        self.timing = timing or Timing()
+        self.queues = [[] for _ in range(8)]
+        self.threads = {}
+        self.done = {}          # threads that ended, by slot
+        self.now = 0
+        self.irq = 0
+        self.seq = 0
+        self.soon = []          # changes on their way, by clock
+        self.outside = 0xFFFF   # levels driven from outside, uio then ui
+        self.wires = {w: 0 for w in range(8, 14)} | {w: None for w in (*range(8), *range(16, 20))}
+        self.lv = self.was = 0xFFFFFF   # levels seen inside, now and one clock ago
+        self.since = [-1 << 20] * 32    # clock of last change seen
+        self.trace = {}         # pad changes, wire to list of clock and level, None is released
+        self.tape = None
+        self.step = 1
+        self.active = True
+
+    # ---- wires ----
+    def later(self, c, what, w, v):
+        self.seq += 1
+        heapq.heappush(self.soon, (c, self.seq, what, w, v))
+
+    def wave(self, changes):
+        """outside levels as clock, wire, level"""
+        for c, w, v in changes:
+            self.later(c, "outside", w, v)
+
+    def pad(self, w):
+        v = self.wires.get(w) if w < 8 else None
+        return (self.outside >> w & 1) & (1 if v is None else v)
+
+    def arrive(self, c, what, w, v):
+        if what == "see":
+            if self.lv >> w & 1 != v:
+                self.lv ^= 1 << w
+                self.since[w] = c
+                self.active = True
+            return
+        before = self.pad(w) if w < 16 else None
+        if what == "outside":
+            self.outside = self.outside & ~(1 << w) | v << w
+        else:
+            if self.wires[w] == v:
+                return
+            self.wires[w] = v
+            if w < 16:
+                self.trace.setdefault(w, []).append((c, v))
+        if w < 16 and self.pad(w) != before:
+            self.later(c + SEE, "see", w, self.pad(w))
+
+    def wire(self, w, v, c):
+        """drive a wire low or high, or release it with None"""
+        if w >= 16:
+            self.later(c + NET, "see", w, 1 if v is None else v)
+        elif w >= 8 and v is None:
+            return              # an output pin cannot be released
+        self.later(c + PAD, "out", w, v)
+
+    def drive(self, th, w, v, c):
+        if w == NONE:
+            return
+        if th.mode.od and v == 1:
+            v = None
+        if th.alone and self.live(th, c):
+            self.wire(w, v, c)
+            th.pending.pop(w, None)
+        else:
+            th.pending[w] = v
+        th.held[w] = v
