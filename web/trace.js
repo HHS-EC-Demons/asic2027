@@ -49,6 +49,7 @@ export class Trace {
     this.ends = []; // lives a claim ended, in order
     this.mark = null; // clock on which recording began
     this.winner = null;
+    this.settled = null; // clock on which a winner was sure of its answer
     this.replay = 0; // tape time at last mark or rewind
   }
 
@@ -101,11 +102,12 @@ export class Trace {
         this.close(open, clock, "stopped");
         break;
       case KIND.ALONE:
-        if (open?.round) {
-          this.winner = open;
-          open.won = clock;
-          open.round.end = clock;
-        }
+        if (!open?.round) break;
+        this.settled = clock;
+        if (open === this.winner) break; // a uart winner cuts again after trying slower rates
+        this.winner = open;
+        open.won = clock;
+        open.round.end = clock;
         break;
       case KIND.MARKED:
         this.mark ??= clock;
