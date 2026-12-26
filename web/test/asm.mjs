@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { assemble, listing } from "../asm.js";
+import { SLOTS, assemble, listing } from "../asm.js";
 
 const ROOT = join(import.meta.dirname, "../..");
 const ASM = join(ROOT, "tools/asm.py");
@@ -16,6 +16,10 @@ function check(name, want, got) {
   const i = a.findIndex((line, n) => line !== b[n]);
   console.log(`${name} differs at output line ${i + 1}, python ${a[i]}, page ${b[i]}`);
 }
+
+// each of these files holds its own slot count
+for (const f of ["src/top.v", "tools/asm.py", "test/model.py"])
+  check(`slot count of ${f}`, String(SLOTS), readFileSync(join(ROOT, f), "utf8").match(/SLOTS = (\d+)/)[1]);
 
 const files = readdirSync(join(ROOT, "programs")).filter((f) => f.endsWith(".s"));
 for (const f of files) {
@@ -31,7 +35,7 @@ const LINES = ["mov x, -1", "mov x, 0b101|0x1F<<2^3", "mov x, -7/2", "mov x, -7%
   "wire in=ui0 ck=net2 out=uo5", "wire out=uo9", "mode lsb nrzi stuff=6 same", "mode fast", "guard off",
   "guard uio3 high", "guard uio3", "dec p, 0", "dec t, 0", "jmp 511", "jmp 512", "bset stat, 4, 3",
   "blt x, 9000, 0", "blt x, -1, 0", "claim x set 3", "claim x ~ 3", "claim x", "fail", "halt", "halt 1",
-  "mark net0", "mark ui1", "rewind 128", "rewind 3", "fork 16", "fork 1", "push 7, now", "push 8, x",
+  "mark net0", "mark ui1", "rewind 128", "rewind 3", "fork 12", "fork 1", "push 7, now", "push 8, x",
   "pull io, 2", "pin uio0, off", "pin uio0, up", "spawn 9", "jr x", "jr x, 300", "jr y, 1, 2", "jal y, 4", "jump 3",
   "do 8 now { p: put c0 ; p: c1 get }", "do 8 stream { q: get }", "do 3 { now: }", "do 17 { p: get }",
   "do 1 { p: get ; q: ; p: }", "do 1 { p }", "do 1 { up: get }", "do 1 { p: get get }", "do 1 { : }",
