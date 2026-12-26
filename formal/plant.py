@@ -63,10 +63,26 @@ def hunt(bug):
     return sign in out, name, " | ".join(sorted(seen))[:160] or out[-300:]
 
 
+def control():
+    """search without a bug, which has to find nothing"""
+    with tempfile.TemporaryDirectory() as tmp:
+        for part in ("src", "formal"):
+            shutil.copytree(root / part, f"{tmp}/{part}", ignore=shutil.ignore_patterns("core_hunt"))
+        out = subprocess.run(["sby", "-f", "core.sby", "hunt"], cwd=f"{tmp}/formal", capture_output=True,
+                             text=True).stdout
+    seen = {line.split("ssert failed in ")[1] for line in out.splitlines() if "ssert failed in " in line}
+    return "DONE (PASS" in out, " | ".join(sorted(seen)) or out[-300:]
+
+
 with ThreadPoolExecutor(os.cpu_count()) as pool:
     results = []
+    clean = pool.submit(control)
     for ok, name, why in pool.map(hunt, BUGS):
         results.append(ok)
         print(f"{'caught' if ok else 'missed':7} {name:28} {why}", flush=True)
+    ok, why = clean.result()
+    print("clean" if ok else "wrong", "  no bug planted", "" if ok else why)
 missed = results.count(False)
+if not ok:
+    sys.exit("a search without a bug did not pass, so rows above prove nothing")
 sys.exit(f"{missed} planted bugs were missed" if missed else 0)
