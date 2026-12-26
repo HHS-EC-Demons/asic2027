@@ -49,3 +49,68 @@ async def jtag_host(dut, half):
     assert far.data == 0xCAFEF00D
     assert far.state == near.state == "idle" and not b.clashes
     assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+@cocotb.parametrize(mhz=[1, 1.25])
+async def jtag_target(dut, mhz):
+    c = await fresh(dut)
+    b = Board(c)
+    end = jtag.Tap(b, 5, 0x06433041, tdi=jtag.TDO, tdo=21, id_op=1)
+    j = jtag.Controller(b, mhz, tdo=21)
+    cocotb.start_soon(b.run())
+    await c.run("jtag_tap")
+    cocotb.start_soon(end.run())
+    await j.reset()
+    assert await j.dr(0, 64) == 0x4BA09477 << 32 | 0x06433041
+    assert await j.ir(0x1FF, 9) == 0b0001_00001
+    assert await j.dr(0x2BEEF, 18) == 0x2BEEF << 2 & 0x3FFFF
+    await j.ir(8 << 5 | 31, 9)
+    await j.dr(0x89ABCDEF << 1, 33)
+    assert await c.read(0, 2) == [0xCDEF, 0x89AB]
+    await c.write(0, [0x5678, 0x1234])
+    assert await j.dr(0, 33) >> 1 == 0x12345678
+    assert not b.clashes
+
+
+@cocotb.test()
+async def jtag_target_walk(dut):
+    """a long random walk beside a model with same registers, compared on every clock"""
+    c = await fresh(dut)
+    b = Board(c)
+    twin = jtag.Tap(b, 4, 0x4BA09477, tdo=22)
+    j = jtag.Controller(b, 1)
+    cocotb.start_soon(b.run())
+    await c.run("jtag_tap")
+    cocotb.start_soon(twin.run())
+    await j.reset()
+
+    def same():
+        on = int(dut.uio_oe.value) >> jtag.TDO & 1
+        assert on == (twin.state in ("shdr", "shir")), f"tdo drive in {twin.state}"
+        assert b.level[jtag.TDO] == b.level[22], f"tdo in {twin.state}"
+
+    j.watch = same
+    rnd = random.Random(1149)
+    for _ in range(700):
+        # shift states last longer than others
+        hold = twin.state in ("shdr", "shir")
+        await j.clock(int(rnd.random() < (0.08 if hold else 0.4)), rnd.getrandbits(1))
+        if twin.state == "reset":
+            await j.clock(0)
+    assert len(twin.seen) == 16
+    # known instructions with a pause in each scan
+    await j.reset()
+    for op in (8, 2, 15, 8):
+        await j.moves([1, 1, 0, 0])
+        await j.shift(op & 3, 2)
+        await j.moves([0, 0, 1, 0])
+        await j.shift(op >> 2, 2)
+        await j.moves([1, 1, 0, 0])
+        await j.shift(rnd.getrandbits(13), 13)
+        await j.moves([0, 1, 0])
+        await j.shift(rnd.getrandbits(40), 40)
+        await j.moves([1, 0])
+        assert twin.ir == op
+    lo, hi = await c.read(0, 2)
+    assert hi << 16 | lo == twin.data
