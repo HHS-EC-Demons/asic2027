@@ -1,0 +1,51 @@
+name: timing
+
+# stops after synthesis and prints slow paths, no layout
+on:
+  push:
+    paths:
+      - src/**
+      - .github/workflows/timing.yaml
+  workflow_dispatch:
+
+concurrency:
+  group: timing-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  timing:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    env:
+      PDK: ihp-sg13cmos5l
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: main
+          path: tt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: install tools
+        run: |
+          pip install -r tt/requirements.txt librelane==3.1.0
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.STAPrePNR"|' tt/project.py
+      - name: synthesis and timing
+        run: |
+          ./tt/tt_tool.py --create-user-config --pdk $PDK
+          ./tt/tt_tool.py --harden --pdk $PDK || ls runs/wokwi/*staprepnr
+      - name: report
+        run: |
+          cat runs/wokwi/*staprepnr/summary.rpt
+          for c in runs/wokwi/*staprepnr/*slow*; do head -400 $c/max.rpt; done
+          grep -h "Chip area" runs/wokwi/*yosys-synthesis/reports/stat.rpt | tail -5
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: timing
+          path: |
+            runs/wokwi/*staprepnr
+            runs/wokwi/*yosys-synthesis/reports
