@@ -50,9 +50,9 @@ async def sends(dut):
             at += 8
     edges = await log
     ui, jitter, _ = spdif.measure(edges)
-    assert abs(ui * 128 * 48000 / 1e12 - 1) < 1e-4
-    # iec 60958-3 asks for 0.05 of a cell, and edges on a 60 mhz clock can not do better
-    assert jitter < 0.051 * ui, f"jitter {jitter / 1e3} ns"
+    # iec 60958-3 allows 1000 ppm for normal accuracy, and 0.05 of a cell in jitter
+    assert abs(ui * 128 * 48000 / 1e12 - 1) < 2e-4
+    assert jitter < 0.05 * ui, f"jitter {jitter / 1e3} ns"
     got = spdif.parse(edges)
     assert len(got) > 2 * 192
     check(got, pairs)
