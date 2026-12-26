@@ -237,3 +237,78 @@ more:   pull y, 0
         dec z, more
 done:   st x, [my+3]
 
+go:     ld p, [my+15]
+        mov q, p
+        shl y, p, 3
+        shl p, 1
+        add p, y
+        wire in=ui0 ck=ui0
+        mode lsb stuff=5 same limit
+        mov io, 0
+        do 1 { now: put }       # counts a start bit, drives nothing
+        wire in=ui0 ck=ui0 out=uo0
+        do 1 { high: }          # ten quiet bits
+        mov h, start
+        do 1 { fall: }          # join a start bit, or make one after a bit
+start:  pin uo0, low
+        ld q, [my+14]
+        ld p, [my+15]
+        sub p, q
+        st p, [BUSY]
+        mov h, lost
+        ld x, [my+0]
+        mov io, x
+        do 13 { q: isout ; p: put }
+        bclr x, 12, base
+        ld io, [my+1]
+        do 16 { q: isout ; p: put }
+        ld io, [my+2]
+        do 4 { q: isout ; p: put }
+base:   mov h, bad              # nobody else may send from here on
+        ld io, [my+12]
+        do 5 { q: isout ; p: put }
+        ld z, [my+13]
+        beq z, 0, sum
+byte:   ld io, [my+z+3]
+        do 8 { q: isout ; p: put }
+        dec z, byte
+sum:    ld io, [my+3]
+        do 15 { q: isout ; p: put }
+        mode
+        do 1 { q: isout ; p: d1 }
+        do 1 { q: is1 ; p: }    # crc delimiter
+        do 1 { q: is0 ; p: }    # ack
+        do 8 { q: is1 ; p: }    # its delimiter and end of frame
+        st zero, [BUSY]
+        ld y, [ERRS]
+        beq y, 0, sent
+        sub y, 1
+        st y, [ERRS]
+sent:   push 2, zero
+        jmp take
+
+lost:   pin uo0, high
+        st zero, [BUSY]         # receiver side hears winner to its end
+        jmp go
+
+bad:    do 1 { p: d0 }
+        mode
+        ld p, [my+15]
+        shl y, p, 1
+        shl p, 2
+        add p, y
+        do 1 { p: d1 }
+        st zero, [BUSY]
+        ld y, [ERRS]
+        add y, 8
+        st y, [ERRS]
+        blt y, 256, go
+        st zero, [ERRS]         # bus off, drop this frame
+        mov y, 1
+        push 2, y
+        jmp take
+
+feed:   crc y, 1, slot1
+        shr y, 1
+        dec z, feed
+        jr p
