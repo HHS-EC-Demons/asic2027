@@ -6,6 +6,9 @@
 .equ TX 8+16+32+6*512   # mode lsb nrzi diff stuff=6
 .equ LEAD 33            # from both wires low to an answer, about 6 bits after they rest
 .equ SYNC 0x80
+.equ OUT 0xe1
+.equ IN 0x69
+.equ SETUP 0x2d
 .equ ACK 0xd2
 .equ NAK 0x5a
 .equ STALL 0x1e
@@ -41,7 +44,7 @@
 .equ ANSWER 175         # to data coming in
 .equ WANT 176           # 1 while setup data is due, 2 for other data
 .equ WAIT 177           # endpoint plus 1 that wants an ack
-.equ HEARD 178          # pid of last data, first bit turned over
+.equ HEARD 178          # pid of last data
 .equ SIZE 179           # 12 less its bytes with crc
 .equ REPORT 180
 .equ BUF 220            # its first byte, others go down from here
@@ -53,35 +56,40 @@
         spawn bus
         wire in=uio0 ck=uio1 out=uio0
         do 1 { now: dz cz }
+        mov q, 2
 
 again:  mov mode, IDLE          # a packet may start 2 bits after wires rest
-        do 3 stream { now: dz cz ; rise: get }
-        bne y, 0xd3, ready      # brain looks after an ack, as a next packet is close
-        mov y, 3
-        push 4, y
-ready:  mov h, again
-        mov p, 22               # from bit 4 of a sync to middle of a first pid bit
-        mov q, 2
-        mov y, io
-        idle
-        mov mode, RX            # bit 6 has begun, and bit 7 begins without an edge
+        do 1 { rise: ; q: }     # d- rises at bits 0, 2, 4 and 6 of a sync
+bit4:  mov p, 21               # from bit 4 to middle of a first pid bit
+        mov h, again
+        do 1 { rise: ; now: get }       # bit 2 is gone by now, so this is bit 4, a k like bit 7
+        mov z, io
+        mov mode, RX            # bit 7 begins without an edge
         do 8 stream { p: get ispair }
         mov p, 5
-        mov y, io               # a pid, but its first bit was held against j, not k
-        beq y, 0xd3, ack
-        beq y, 0x68, asked
-        beq y, 0xe0, told
-        beq y, 0x2c, setup
-        beq y, 0xc2, data
-        beq y, 0x4a, data
+        beq y, 0, due           # now there is time for a last packet, 0 was a token to this device
+        bne y, ACK, pid
+        mov y, 3
+        push 4, y
+        jmp pid
+due:    st x, [WANT]
+        mov y, 1
+pid:    mov y, io
+        beq y, ACK, ack
+        beq y, IN, asked
+        beq y, OUT, told
+        beq y, SETUP, setup
+        beq y, DATA0, data
+        beq y, DATA1, data
         jmp skip
 
+long:   mov y, 1                # more bytes than its kind may have
 wrong:  mov h, again
-skip:   mov z, io               # end of packet leaves for h, and y still has a pid
+skip:   mov z, io               # end of packet leaves for h
         jmp skip
 
 ack:    mov y, io
-        jmp wrong
+        jmp long
 
 asked:  ld z, [ADDR]
         mov x, 0
@@ -103,7 +111,7 @@ last:   mov y, io
         xor y, z
         bne y, 0, wrong
         mov y, io
-        jmp wrong
+        jmp long
 
 setup:  mov x, 1
         jmp token
@@ -115,12 +123,7 @@ token:  ld z, [ADDR]
         xor y, z
         bne y, 0, skip
         ld z, [CHECK]
-        mov h, due
         jmp last
-due:    mov mode, IDLE
-        do 3 stream { now: dz cz ; rise: get }
-        st x, [WANT]
-        jmp ready
 
 data:   st y, [HEARD]
         st zero, [WAIT]
@@ -133,9 +136,9 @@ bytes:  mov y, io
         crc y, 8, slot1
         st y, [z+BUF-12]
         dec z, bytes
-        jmp wrong
+        jmp long
 whole:  xor x, 0xb001
-        bne x, 0, again
+        bne x, 0, bad
         mov io, SYNC
         mov p, LEAD
         do 8 stream { p: put }
@@ -155,6 +158,9 @@ takes:  mov io, x
         st x, [READY]
         st x, [ANSWER]
         jmp finish
+
+bad:    mov y, 1
+        jmp again
 
 shake:  mov mode, TX            # answer with pid x
         mov io, SYNC
@@ -187,12 +193,14 @@ sum:    xor x, 0xffff
         mov io, x
         shr x, 8
         mov io, x
-finish: mov q, 10
+finish: mov y, 1
+        mov q, 10
         do 1 { p: d0 c0 }
         mov mode, IDLE
         do 1 { q: d1 c0 }
-        do 3 stream { now: dz cz ; rise: get }
-        jmp ready
+        mov q, 2
+        do 1 { now: dz cz ; rise: }
+        jmp bit4
 
 # all that may take longer, 1 is a setup, 2 is other data, 3 is an ack
 brain:  pull x, 4
@@ -225,7 +233,6 @@ taken:  mov y, NAK
         st y, [PIDS+1]
         jmp brain
 light:  ld y, [HEARD]
-        xor y, 1
         ld z, [PIDO]
         xor y, z
         bne y, 0, brain         # seen before
