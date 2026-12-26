@@ -23,7 +23,7 @@ async def senders(dut):
         ir.check(ir.spans(ir.bursts(out, 38)), want, 38)
     marks = ir.bursts(outs[2], 38)
     assert len(marks) == 4
-    assert 72000 <= marks[2][0] - marks[0][0] < 72100      # 128 units, 192 outside tests
+    assert abs(marks[2][0] - marks[0][0] - 72000) < 50      # 128 units, 192 outside tests
     for pair in marks[:2], marks[2:]:
         ir.check(ir.spans(pair), ir.NEC_REPEAT, 38)
     assert (await c.status())["late"] == 0
