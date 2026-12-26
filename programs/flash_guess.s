@@ -71,13 +71,10 @@ not9f:  do 1 { now: d1 }                # a rival up to last bit keeps early put
 stat:   wire in=uio1 ck=net0 out=uio2
         mov io, 0x0a
         do 8 { rise: isout put }
-        do 2 stream { rise: put }
-        mov io, 0
+        do 4 stream { rise: put }       # starts empty, which sends 0000
         guard uio0 high
 show:   ld x, [SR]
-        shr io, x, 1
         shl io, x, 1
-        mov io, 0
         mov io, 0
         jmp show
 not05:  mov io, 0x08
