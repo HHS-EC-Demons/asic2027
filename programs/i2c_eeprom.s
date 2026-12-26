@@ -24,7 +24,15 @@ begin:  wire in=uio3 ck=uio2 out=uio3
         do 8 { rise: get ; fall: issame }
         mov y, io
         do 1 { now: d0 }
+        st zero, [0]            # an empty page
+        st zero, [1]
+        st zero, [2]
+        st zero, [3]
         do 1 { rise: ; fall: dz }
+        st zero, [4]
+        st zero, [5]
+        st zero, [6]
+        st zero, [7]
         mov h, close
 write:  do 8 { rise: get ; fall: issame }
         mov x, io
@@ -56,21 +64,11 @@ close:  ld x, [8]
         beq x, 0, moved
         st zero, [8]
         mov x, pins
-        bset x, 3, keep
-        st zero, [0]            # a new start in place of a stop writes nothing
-        st zero, [1]
-        st zero, [2]
-        st zero, [3]
-        st zero, [4]
-        st zero, [5]
-        st zero, [6]
-        st zero, [7]
-        jmp begin
-keep:   and p, y, 0xf8
+        bclr x, 3, begin        # a new start in place of a stop writes nothing
+        and p, y, 0xf8
         mov q, 8
 save:   sub z, q, 1
         ld x, [z]
-        st zero, [z]
         bclr x, 8, clean
         and x, 255
         add z, p
