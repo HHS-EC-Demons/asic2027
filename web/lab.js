@@ -61,20 +61,14 @@ function choice() {
   return { kind, cs: n("cs"), sck: n("sck"), mosi: n("mosi"), miso: n("miso"), mode: n("mode") };
 }
 
-// bytes of a message, or null once a visitor has been told what to fix
+// bytes of a message, typed as text or as 0x48 0x69, or null once a visitor has been told what to fix
 function message(kind) {
-  const text = field.message.value, hex = field.form.value === "hex";
-  const parts = text.replace(/0x|,/gi, " ").split(/\s+/).filter(Boolean);
+  const text = field.message.value, parts = text.trim().split(/[\s,]+/);
+  const hex = parts.every((p) => /^0x[\da-f]{1,2}$/i.test(p));
+  const bytes = hex ? parts.map(Number) : [...new TextEncoder().encode(text)];
   let fault = "";
-  let bytes = [...new TextEncoder().encode(text)];
-  if (hex) {
-    if (parts.every((p) => /^[\da-f]{1,2}$/i.test(p))) bytes = parts.map((p) => parseInt(p, 16));
-    else fault = "Hex bytes look like 9F 00 3C. Fix them, then press Run.";
-  }
-  if (!fault && !bytes.length) fault = "There is nothing to send. Type at least one byte, then press Run.";
-  if (!fault && bytes.length > MOST[kind]) {
-    fault = `This message holds ${bytes.length} bytes. Cut it to ${MOST[kind]}, then press Run.`;
-  }
+  if (!bytes.length) fault = "There is nothing to send. Type at least one letter, then press Run.";
+  if (bytes.length > MOST[kind]) fault = `This message holds ${bytes.length} bytes. Cut it to ${MOST[kind]}, then press Run.`;
   field.message.setCustomValidity(fault);
   if (fault) field.message.reportValidity();
   return fault ? null : bytes;
@@ -96,7 +90,7 @@ function randomize() {
 
 // ---- a link holds a whole choice ----
 function toLink(c) {
-  const all = new URLSearchParams({ ...c, message: field.message.value, form: field.form.value });
+  const all = new URLSearchParams({ ...c, message: field.message.value });
   history.replaceState(null, "", `#${all}`);
 }
 
@@ -130,8 +124,8 @@ async function start() {
   for (const id of ["log", "bytes", "count"]) $(id).replaceChildren();
   waves.clear();
   busy(true);
-  $("verdict").textContent = "Loading identify.s";
-  $("detail").textContent = "Program words go in through SPI host port, as on a real board.";
+  $("verdict").textContent = "Recording four wires";
+  $("detail").textContent = "";
   try {
     if (!source) {
       const answer = await fetch("programs/identify.s");
@@ -165,7 +159,6 @@ function hear(m) {
 
 function busy(on) {
   $("run").textContent = on ? "Stop" : "Run";
-  $("run").classList.toggle("main", !on);
   for (const el of $("controls").querySelectorAll("button, input")) el.disabled = on || !race?.trace.mark;
 }
 
@@ -176,16 +169,10 @@ function fail(text) {
 }
 
 function finish(result) {
-  const { trace } = race;
   race.result = result;
-  const total = (trace.clock - waves.zero) / MS;
-  const fits = [...$("speed").options].find((o) => Number(o.value) * 12 >= total);
-  if (fits) $("speed").value = fits.value;
   busy(false);
   whole();
-  move(trace.clock);
-  const speed = (result.clocks / result.seconds / 1e6).toFixed(2);
-  $("detail").textContent = `Your browser ran ${result.clocks.toLocaleString("en-US")} clocks of chip Verilog in ${result.seconds.toFixed(1)} s, ${speed} million a second. Pick a cross or a line in Removed guesses to see why a guess ended.`;
+  move(race.trace.clock);
 }
 
 // ---- what a visitor sees at time cursor ----
@@ -215,24 +202,20 @@ function said() {
 function showVerdict() {
   const { trace, choice: c, result } = race;
   const mine = said(), first = trace.winner && guess(trace.winner.round.y, trace.winner.copy);
-  let text, more;
+  let text, more = "";
   if (mine) {
-    text = `Chip says ${long(mine)}`;
-    more = `Settled ${time(trace.settled - waves.zero)} after recording began.`;
-    if (!sameGuess(mine, first)) more += ` ${first.baud} baud won its race, but ${mine.baud} is slowest rate with 8 good bytes.`;
-    if (!sameGuess(mine, truth(c))) more += ` Your device was ${long(truth(c))}. A dull message can fit two guesses, so try a more varied one.`;
+    text = long(mine);
+    if (!sameGuess(mine, first)) more = `${first.baud} baud fits too, and our chip keeps its slowest fit.`;
+    if (!sameGuess(mine, truth(c))) more = `Your device was ${long(truth(c))}, so try a more varied message.`;
   } else if (result && !result.verdict) {
     text = "No guess fits";
-    more = "Chip tried all 124. Send a longer or more varied message, then press Run again.";
+    more = "Type a longer message, then press Run.";
   } else if (won()) {
-    text = `One guess left, ${short(first)}`;
-    more = first.kind === "uart" ? "Dull bytes can fit a faster rate too, so chip now tries rates from slowest up." : "Its answer is on its way.";
+    text = "One guess left";
   } else {
     const round = trace.rounds.findLast((r) => r.start <= waves.head);
-    const lives = trace.lanes.flat().filter((l) => l.round === round && !spare(l));
-    const left = lives.filter((l) => l.end > waves.head).length;
-    text = round ? `Round ${(round.y % ROUNDS) + 1}, ${left} of ${lives.length} guesses left` : "Recording four wires";
-    more = "Every guess hears one recording from its start.";
+    const left = trace.lanes.flat().filter((l) => l.round === round && !spare(l) && l.end > waves.head).length;
+    text = round ? `${left} ${left === 1 ? "guess" : "guesses"} left` : "Recording four wires";
   }
   if ($("verdict").textContent !== text) $("verdict").textContent = text;
   race.more = more;
@@ -245,17 +228,14 @@ function showBytes() {
   if (list.childElementCount !== heard.length || !heard.length) {
     list.replaceChildren(...heard.map(({ word }) => {
       const b = kind === "i2c" ? word >> 1 & 255 : word & 255;
-      const char = b > 32 && b < 127 ? String.fromCharCode(b) : b === 32 ? "␣" : "·";
-      return make("li", { className: kind === "i2c" && word & 0x200 ? "first" : "" },
-        b.toString(16).toUpperCase().padStart(2, "0"), make("span", { textContent: char }));
+      const char = b > 32 && b < 127 ? String.fromCharCode(b) : "\u00a0";
+      return make("li", {}, make("span", { textContent: char }), b.toString(16).toUpperCase().padStart(2, "0"));
     }));
   }
   let text = race.more;
   if (said() && result) {
     const same = result.sent.every((w, i) => w === result.got[i]);
-    text += ` ${heard.length} of ${result.sent.length} bytes read${same ? ", each as sent" : ", some differ from what was sent"}.`;
-    if (kind === "i2c") text += " A bar marks each start.";
-    if (result.sent.length > race.typed && kind === "uart") text += " Device repeats a short message, since chip needs 8 good bytes.";
+    text = `${heard.length} of ${result.sent.length} bytes read, ${same ? "each as sent" : "some differ"}. ${text}`;
   }
   if ($("count").textContent !== text) $("count").textContent = text;
 }
@@ -314,17 +294,7 @@ function pick(life) {
   waves.move(life.end);
   refresh();
   const line = code(prog, life.pc);
-  const why = reason(life, prog);
-  $("detail").replaceChildren(
-    `${name(life)} in slot ${life.slot} ended at ${time(life.end - waves.zero, 4)}, ${time(life.heard, 4)} into its recording. `,
-    `${why[0].toUpperCase()}${why.slice(1)}. Claim is on line ${line.no} of identify.s, `, make("code", { textContent: line.text }));
-}
-
-function pickNext(by) {
-  const list = race.rows.map((r) => r.life).sort((a, b) => a.end - b.end);
-  const at = waves.picked?.end === waves.head ? list.indexOf(waves.picked) : list.findLastIndex((l) => l.end <= waves.head) + (by < 0 ? 1 : 0);
-  const life = list[Math.min(list.length - 1, Math.max(0, at + by))];
-  if (life) pick(life);
+  $("detail").replaceChildren(`${name(life)} ended because ${reason(life, prog)}. `, make("code", { textContent: `${line.no} ${line.text}` }));
 }
 
 // ---- time ----
@@ -365,7 +335,7 @@ function play() {
   const step = (t) => {
     playing = requestAnimationFrame(step);
     if (calm.matches && t - last < 500) return; // steps instead of motion
-    const clock = waves.head + (t - last) / 1000 * Number($("speed").value) * MS;
+    const clock = waves.head + (t - last) / 6000 * (waves.to - waves.from); // one view takes 6 s
     last = t;
     move(Math.min(trace.clock, clock));
     if (clock >= trace.clock) stopPlay();
@@ -407,11 +377,6 @@ $("random").onclick = () => {
   start();
 };
 $("play").onclick = play;
-$("last").onclick = () => pickNext(-1);
-$("next").onclick = () => pickNext(1);
-$("roundLast").onclick = () => page(-1);
-$("roundNext").onclick = () => page(1);
-$("all").onclick = whole;
 $("in").onclick = () => waves.zoom(0.5);
 $("out").onclick = () => waves.zoom(2);
 $("head").oninput = () => {

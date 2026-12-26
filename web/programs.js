@@ -33,7 +33,7 @@ let prog = null;
 export async function openPrograms() {
   if (waves) return;
   waves = new Waves($("pins"), [...some(BIT.uio, 8, "uio"), { gap: true }, ...some(BIT.uo, 6, "uo")],
-    { idle: "Waves show here after a run" });
+    { idle: "Press Run" });
   steer(waves, { moved: move });
   field.guest.append(...Object.entries(GUESTS).map(([value, text]) => Object.assign(make("option", text), { value })));
   try {
@@ -63,7 +63,7 @@ function words(text) {
   return (text.match(/"[^"]*"|\S+/g) ?? []).flatMap((part) => {
     if (/^".*"$/.test(part)) return [...new TextEncoder().encode(part.slice(1, -1))];
     const v = /^(0x[\da-f]+|\d+)$/i.test(part) ? Number(part) : NaN;
-    if (!(v < 65536)) throw new AsmError(`Queue 0 cannot take ${part}. Write numbers such as 0x41, or text in quotes.`);
+    if (!(v < 65536)) throw new AsmError(`Input cannot take ${part}. Write numbers such as 0x41, or text in quotes.`);
     return v;
   });
 }
@@ -105,7 +105,7 @@ function finish(trace, r) {
   waves.show(r.from, trace.clock);
   move(trace.clock);
   const alive = r.threads.filter((t) => t.alive).length;
-  say(`${prog.code.length} instructions ran for ${time(trace.clock - r.from, 1)}. ${alive} thread${alive === 1 ? " is" : "s are"} alive. Speed was ${(r.clocks / r.seconds / 1e6).toFixed(2)} million clocks a second.`);
+  say(`${prog.code.length} instructions ran for ${time(trace.clock - r.from, 1)}, and ${alive} thread${alive === 1 ? " is" : "s are"} alive.`);
   table($("queues"), ["queue", "words"], r.queues.map((q, i) => [i, q.map(hex).join(" ") || "empty"]));
   table($("threads"), ["slot", "state", "line", "source", "x", "y", "z", "p", "q", "late", "private page"],
     r.threads.flatMap((t, slot) => {
@@ -141,7 +141,5 @@ $("where").oninput = () => {
   if (waves.trace) move(Math.round(waves.zero + $("where").value / $("where").max * (waves.trace.clock - waves.zero)));
 };
 for (const b of document.querySelectorAll("[data-zoom]")) b.onclick = () => {
-  if (!waves.trace) return;
-  if (Number(b.dataset.zoom)) waves.zoom(Number(b.dataset.zoom));
-  else waves.show(waves.zero, waves.trace.clock);
+  if (waves.trace) waves.zoom(Number(b.dataset.zoom));
 };
