@@ -4,21 +4,13 @@
 from cocotb.triggers import Timer
 from cocotb.utils import get_sim_time
 
+from bits import crc, to_bits
+
 FLAG = [0, 1, 1, 1, 1, 1, 1, 0]
 
 
 def fcs(bits):
-    r = 0xFFFF
-    for b in bits:
-        top = r >> 15 ^ b
-        r = r << 1 & 0xFFFF
-        if top:
-            r ^= 0x1021
-    return [r >> i & 1 ^ 1 for i in range(15, -1, -1)]
-
-
-def to_bits(data):
-    return [b >> i & 1 for b in data for i in range(8)]
+    return crc(bits, 0x1021, 16)
 
 
 def insert(bits):
