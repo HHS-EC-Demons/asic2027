@@ -53,6 +53,9 @@ class Timing:
     def waited(self, slot, c):
         return False
 
+    def meet(self, th, c):
+        """a thread runs its next instruction"""
+
     def step(self, speed):
         """tape clocks in one clock of play, where events may fire anywhere"""
         return speed if self.lo == self.hi else self.rand.randint(speed + 1 >> 1, speed)
@@ -70,15 +73,18 @@ class Mixed(Timing):
 
 
 class Heard(Timing):
-    """clocks at which another chip issued its instructions, as slot, clock, whether it had to wait"""
+    """instructions another chip issued, as slot, clock, whether it had to wait and its address"""
     exact = True
 
     def __init__(self, rows):
         super().__init__()
         self.at = [[] for _ in range(16)]
         self.wait = set()
-        for slot, c, wait in sorted(rows):
+        self.path = {}          # address by slot and clock, until a model gets there
+        self.apart = {}         # slot to clock, address there and address in model
+        for slot, c, wait, pc in sorted(rows):
             self.at[slot].append(c)
+            self.path[slot, c] = pc
             if wait:
                 self.wait.add((slot, c))
 
@@ -91,6 +97,11 @@ class Heard(Timing):
 
     def waited(self, slot, c):
         return (slot, c) in self.wait
+
+    def meet(self, th, c):
+        pc = self.path.pop((th.slot, c))
+        if pc != th.pc & 511:
+            self.apart.setdefault(th.slot, (c, pc, th.pc & 511))
 
 
 def reverse(v, n=16):
@@ -681,6 +692,7 @@ class Model:
 
     def issue(self, th, c):
         w = self.code[th.pc & 511]
+        self.timing.meet(th, c)
         if self.timing.waited(th.slot, c):
             th.blocked, th.ready = True, self.timing.next(th.slot, c)
             return
