@@ -14,6 +14,7 @@ X, Y, Z, P, Q, IO, T, H, PINS, MODE, GUARD, ID, STAT, PC, NOW, ZERO = range(16)
 M16 = 0xFFFF
 SEE = 2         # clocks from a pad change just after a clock edge to a level inside
 PAD = 1         # clocks from an event to its pad change
+LONG = 65535    # clocks without an event after which delays count from next one
 COUNT = 2       # clocks from reset to a count of 0 in now
 NET = 1         # clocks from an event to a net level inside
 NONE = 31
@@ -27,7 +28,6 @@ QUIRKS = {
     "endless burst",    # a burst that moves no bits never ends while a stuffed bit is due
     "get before put",   # put sends a bit that get took earlier in its round
     "t beside stream",  # t is time of next event while a stream runs
-    "long overdue",     # an event more than 65536 clocks overdue waits for as long again
     "open drain",       # od looks at a level before inv_out or inv_ck, so high is driven
     "second half",      # a second put of a round sends a stuffed bit that is due next
 }
@@ -168,6 +168,7 @@ class Burst:
                              if (e.data in (PUT, PUTN) if self.puts else e.get)), None)
         self.extra = False      # bit of this round was stuffed
         self.due = 0            # time of current event, for triggers that count
+        self.old = False        # last event was too long ago to count from
 
     def take(self, th):
         """next word, a bit that sync skips keeps its old value"""
@@ -286,6 +287,7 @@ class Model:
     def arm(self, th):
         """an event starts to wait, its delay is taken now"""
         b, r = th.run, th.r
+        b.old = False
         trig = AT_ONCE if b.first else b.events[b.at].trig
         edge = trig in (RISE, FALL, EDGE)
         b.due = th.t + (r[P] if trig in (ON_P, HIGH) else r[Q] if trig == ON_Q or edge and th.mode.limit else 0)
@@ -310,27 +312,26 @@ class Model:
         e = b.events[b.at]
         trig = AT_ONCE if b.first else e.trig
         if trig in (ON_P, ON_Q):
-            if "long overdue" in self.quirks and now > b.due:
-                b.due += now - b.due & ~0x1FFFF
-            if now < b.due or "long overdue" in self.quirks and now - b.due >> 16 & 1:
+            if now < b.due:
                 th.t = last
                 if m.sync and ck != ck_old:
                     b.due, b.at = now + r[Q], len(b.events) - 1
                     self.active = True
                 return True
             late = now > b.due and not m.tape
-            th.t = b.due
+            th.t = now if b.old else b.due
         elif trig == HIGH:
             th.t = self.highest(th)
             if not ck or now < th.t:
                 th.t = last
                 return True
+            th.t = now if b.old else th.t
         elif trig in (RISE, FALL, EDGE):
             if e.claim == ISSAME and old != th.last:
                 return False
             if ck == ck_old or trig != EDGE and ck != (trig == RISE):
                 over = m.limit and now >= b.due
-                th.t = b.due if over else last
+                th.t = last if not over else now if b.old else b.due
                 return not over
             inp = old           # in is sampled one clock before an edge
         b.first, b.armed = 0, c + 1
@@ -547,6 +548,7 @@ class Model:
         th.run = b = Burst(w, self.timing.first(c))
         b.take(th)
         self.arm(th)
+        b.old = c - th.t >= LONG and not th.mode.tape
         th.pc += 1
 
     # ---- guesses ----
@@ -625,7 +627,7 @@ class Model:
             at.append(b.start)
             trig = b.events[b.at].trig
             if trig in (ON_P, ON_Q):
-                at += [b.due, b.due + 0x20000]
+                at.append(b.due)
             elif trig == HIGH:
                 at.append(self.highest(th))
             elif th.mode.limit:
