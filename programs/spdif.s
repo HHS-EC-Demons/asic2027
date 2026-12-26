@@ -2,7 +2,7 @@
 #   send   out uo0, queue 0 takes samples, left first, silence marked invalid fills any gap
 #   hear   in ui0, either polarity, queue 1 gives samples, left first
 # words 32 to 43 hold channel status to send, 48 to 59 channel status heard
-# a cell is 9.765625 clocks, so net0 flips 64 times per 625 clocks
+# net0 flips 17 times per 166 clocks, once per cell and 94 ppm fast, for less jitter than an exact rate
 .equ CELLS 0            # 4 bits as 8 cells, first cell lowest, 0 flips a line
 .equ STATUS 32
 .equ HEARD 48
@@ -115,11 +115,10 @@ port:   mode lsb nrzi
 feed:   pull io, 2
         jmp feed
 
-ticks:  mode                    # 9 and 10 clocks per cell, spread so no edge strays half a clock
+ticks:  mode                    # cells last 10 or 9 clocks, spread so no edge strays half a clock
         wire out=net0
         mov p, 100
         mov q, 9
-        mov x, 3
         do 1 { now: }
         do 1 { p: dflip }
         mov p, 10
@@ -130,14 +129,6 @@ turn:   do 1 { p: dflip ; p: dflip }    # 10 10 10 9
         do 1 { p: dflip ; p: dflip }
         do 1 { p: dflip ; q: dflip }
         do 3 { p: dflip }               # 10 10 10 10 9
-        do 1 { p: dflip ; q: dflip }
-        dec x, turn
-        do 1 { p: dflip ; p: dflip }
-        do 1 { p: dflip ; q: dflip }
-        mov x, 3
-        do 1 { p: dflip ; p: dflip }
-        do 1 { p: dflip ; q: dflip }
-        do 3 { p: dflip }
         do 1 { p: dflip ; q: dflip }
         jmp turn
 
