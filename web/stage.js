@@ -189,3 +189,121 @@ export class Stage {
     if (this.calm) this.t = story.done + 1;
     else if (!film) this.t = 0;
     this.dirty = true;
+  }
+
+  stop() {
+    this.film = false;
+    this.dirty = true;
+  }
+
+  goal() {
+    const { story, t, shots } = this;
+    if (!this.film) {
+      const { stops, scroll } = this, last = stops.length - 2;
+      const i = clamp(stops.findLastIndex((y) => y <= scroll + 1), 0, last);
+      return between(shots.scroll[i], shots.scroll[i + 1], ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
+    }
+    const keys = [[0, shots.can], [0.6, shots.can], [LISTEN - 0.7, shots.wires]];
+    if (story) {
+      const last = story.rounds.at(-1);
+      keys.push([LISTEN - 0.4, shots.wires], [LISTEN + 0.8, shots.above], [last.from, shots.above], [last.from + 1.4, shots.low]);
+      keys.push([story.won + 0.7, shots.low], [story.typing + 0.2, shots.screen]);
+    }
+    const i = keys.findLastIndex(([at]) => at <= t);
+    if (i === keys.length - 1) return keys[i][1];
+    return between(keys[i][1], keys[i + 1][1], ease((t - keys[i][0]) / (keys[i + 1][0] - keys[i][0])));
+  }
+
+  look(dt) {
+    const goal = this.goal(), f = this.calm || !this.pose ? 1 : 1 - Math.exp(-dt * 3.6);
+    this.pose = this.pose ? between(this.pose, goal, f) : goal;
+    const { from, to, fov } = this.pose;
+    if (this.hold > 0) this.hold -= dt;
+    else {
+      this.turn = Math.atan2(Math.sin(this.turn), Math.cos(this.turn)) * Math.exp(-dt * 1.1);
+      this.tilt *= Math.exp(-dt * 1.1);
+    }
+    if (this.hold > 0 && this.spin) this.turn += this.spin * 0.2;
+    const sway = this.calm ? 0 : Math.sin(this.clock * 0.23) * 0.05;
+    const x = from[0] - to[0], y = from[1] - to[1], z = from[2] - to[2];
+    const flat = Math.hypot(x, z), far = Math.hypot(flat, y);
+    const a = Math.atan2(x, z) + this.turn + sway, b = clamp(Math.atan2(y, flat) + this.tilt, 0.08, 1.5);
+    const { camera } = this;
+    camera.position.set(to[0] + Math.sin(a) * Math.cos(b) * far, to[1] + Math.sin(b) * far, to[2] + Math.cos(a) * Math.cos(b) * far);
+    camera.lookAt(this.seat.set(...to));
+    // a narrow window keeps its sides, so it sees more above and below
+    const wide = this.shots === WIDE ? Math.max(1, 1.6 / camera.aspect) : 1;
+    camera.fov = 2 / RAD * Math.atan(Math.tan(fov * RAD / 2) * wide);
+    camera.near = clamp(far * 0.06, 0.02, 1);
+    camera.far = Math.max(70, far * 4);
+    camera.updateProjectionMatrix();
+    this.far = far;
+  }
+
+  act() {
+    const { story, t, chip, signals, lamps } = this;
+    const words = story ? story.words(t) : { word: "", text: "", sure: false };
+    let live = 0;
+    for (let i = 0; i < 16; i++) {
+      const [light, spark, glory] = story ? story.slotAt(i, t) : [0, 0, 0];
+      chip.light.slots.value[i].set(light, spark, glory);
+      lamps.set(i, light, spark, glory);
+      live += light;
+    }
+    chip.light.time.value = this.clock;
+    chip.light.busy.value = !story || t < story.won ? 1 : 0.15;
+    signals.shared.head.value = this.clock * 34;
+    const quiet = story && !this.film ? clamp((story.end - t) / 0.8) : 1; // loop ends in a short fade
+    // light walks over our board, then rushes into our chip
+    signals.in.front.value = 0.4 + 5.4 * clamp(t / 1.7) + signals.in.far * clamp((t - 1.7) / 0.6);
+    signals.in.power.value = story || this.heard ? quiet : 0;
+    signals.out.front.value = story?.verdict ? Math.max(0, t - story.won) / 1.5 * signals.out.far : 0;
+    signals.out.power.value = quiet;
+    this.can.show(story?.verdict && t > story.typing ? story.verdict : "?");
+    this.screen.show(words, t);
+    this.told({ ...words, live: Math.round(live), film: this.film, t, story });
+    const lid = clamp(this.pose.lid);
+    if (lid !== this.lid) {
+      this.lid = lid;
+      chip.open(lid);
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+  }
+
+  frame(now) {
+    requestAnimationFrame(this.frame);
+    const dt = Math.min(0.05, (now - this.last) / 1000);
+    this.last = now;
+    if (document.hidden) return;
+    this.clock = now / 1000;
+    this.scroll = scrollY;
+    if (this.calm) {
+      if (!this.dirty && this.scroll === this.seen) return;
+      this.seen = this.scroll;
+      this.dirty = false;
+    } else if (!this.story) {
+      if (this.heard) this.t = Math.min(LISTEN - 0.45, this.t + dt); // stay with our wires until an answer comes
+    } else {
+      this.t += dt;
+      if (this.film && this.t > this.story.done + 3) this.film = false;
+      const { story, stops, scroll } = this;
+      const inside = scroll > stops[1] + 100 && scroll < (stops[3] + stops[4]) / 2; // only races matter down there
+      if (!this.film && inside && this.t > story.won + 2.4) this.t = LISTEN - 0.1;
+      if (!this.film && this.t > story.end) this.t = 0;
+    }
+    this.fade = this.calm ? 1 : Math.min(1, this.fade + dt * 0.9);
+    this.look(dt);
+    this.act();
+    this.lens.render(this.scene, this.camera, { focus: this.far, open: this.pose.blur, shine: 0.55, fade: this.fade });
+    this.pace(dt);
+  }
+
+  // slow computers draw fewer dots
+  pace(dt) {
+    this.slow = (this.slow ?? 0) * 0.97 + (dt > 0.036 ? 0.03 : 0);
+    if (this.slow < 0.6 || this.sharp <= 0.6) return;
+    this.sharp *= 0.8;
+    this.slow = 0;
+    this.resize();
+  }
+}
