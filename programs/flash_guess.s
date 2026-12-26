@@ -24,7 +24,6 @@
         spawn hold3
         spawn recv
         spawn send
-        spawn busy
         mov h, guess
 
 # all of this up to a first clock has to fit between two frames
@@ -193,7 +192,14 @@ byte:   mov x, io
         and z, 255
         jmp byte
 wrote:  mov h, ready
-        push 0, x
+        guard off
+        mov x, 1                        # commands get no answer until a write has ended
+        st x, [SR]
+        mov p, BUSY
+        do 1 { now: }
+        do 1 { p: }
+        mov x, 0
+        st x, [SR]
         jmp ready
 wren:   mov x, 2
         st x, [SR]
@@ -208,15 +214,6 @@ fast:   mov x, WAIT
         st io, [ADDR]
 drop:   mov x, io
         jmp drop
-busy:   mov p, BUSY
-        pull x, 0                       # a write has ended
-        mov x, 1
-        st x, [SR]
-        do 1 { now: }
-        do 1 { p: }
-        mov x, 0
-        st x, [SR]
-        jmp busy
 
 # sends fast reads, first bits go nowhere since only a dummy byte leaves time to look
 send:   mov h, quiet
