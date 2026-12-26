@@ -32,7 +32,7 @@ const LINES = ["mov x, -1", "mov x, 0b101|0x1F<<2^3", "mov x, -7/2", "mov x, -7%
   "guard uio3 high", "guard uio3", "dec p, 0", "dec t, 0", "jmp 511", "jmp 512", "bset stat, 4, 3",
   "blt x, 9000, 0", "blt x, -1, 0", "claim x set 3", "claim x ~ 3", "claim x", "fail", "halt", "halt 1",
   "mark net0", "mark ui1", "rewind 128", "rewind 3", "fork 16", "fork 1", "push 7, now", "push 8, x",
-  "pull io, 2", "pin uio0, off", "pin uio0, up", "spawn 9", "jr x", "jal y, 4", "jump 3",
+  "pull io, 2", "pin uio0, off", "pin uio0, up", "spawn 9", "jr x", "jr x, 300", "jr y, 1, 2", "jal y, 4", "jump 3",
   "do 8 now { p: put c0 ; p: c1 get }", "do 8 stream { q: get }", "do 3 { now: }", "do 17 { p: get }",
   "do 1 { p: get ; q: ; p: }", "do 1 { p }", "do 1 { up: get }", "do 1 { p: get get }", "do 1 { : }",
   "do 1 { p: jump }", "do 1 p: get", "do 1 { high: isout c0 ; edge: ispair dflip cz }", "a: a: halt",

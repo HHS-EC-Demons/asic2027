@@ -289,8 +289,9 @@ def encode(op, rest, names):
         need(1)
         return 3 << 30 | 7 << 26 | 15 << 21 | 15 << 17 | target(a[0])
     if op == "jr":
-        need(1)
-        return 3 << 30 | 8 << 26 | 15 << 21 | reg(a[0], READABLE, "source") << 17
+        a += ["0"] * (len(a) == 1)
+        need(2)
+        return 3 << 30 | 8 << 26 | 15 << 21 | reg(a[0], READABLE, "source") << 17 | target(a[1])
     if op == "jal":
         need(2)
         return 3 << 30 | 9 << 26 | reg(a[0], WRITABLE, "target") << 21 | 15 << 17 | target(a[1])

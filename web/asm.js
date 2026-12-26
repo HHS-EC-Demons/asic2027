@@ -241,7 +241,7 @@ function guard(rest) {
 }
 
 function encode(op, rest, names) {
-  const a = args(rest);
+  let a = args(rest);
   const num = (t, bits = 16) => fit(number(t, names), bits, "number");
   const need = (n, list = a) => {
     if (list.length !== n) stop(`${op} takes ${n} operands, got ${list.length}`);
@@ -323,8 +323,9 @@ function encode(op, rest, names) {
     return system(7, 15, 15, num(a[0], 9));
   }
   if (op === "jr") {
-    need(1);
-    return system(8, 15, reg(a[0], READABLE, "source"), 0);
+    if (a.length === 1) a = [a[0], "0"];
+    need(2);
+    return system(8, 15, reg(a[0], READABLE, "source"), num(a[1], 9));
   }
   if (op === "jal") {
     need(2);
