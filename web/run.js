@@ -42,7 +42,7 @@ function spi(sim, choice, bytes) {
   function* talk() {
     yield* dev.frame([0x9f, 0, 0, 0]);
     for (let at = 0; at < bytes.length; at += 8) {
-      if (at) yield 4 * MS; // a real flash needs this long to store a page
+      if (at) yield 3 * MS; // a flash may need this long to store a page
       yield* dev.frame([0x06]);
       yield* dev.frame([0x02, 0, 0, at, ...bytes.slice(at, at + 8)]);
       yield* dev.frame([0x05, 0]);
