@@ -7,6 +7,7 @@ import operator
 import re
 import sys
 
+SLOTS = 16      # threads of this chip, also in src/top.v and web/asm.js
 REGS = {"x": 0, "y": 1, "z": 2, "p": 3, "q": 4, "io": 5, "t": 6, "h": 7, "pins": 8, "mode": 9,
         "guard": 10, "id": 11, "stat": 12, "pc": 13, "now": 14, "zero": 15}
 WRITABLE = {"x", "y", "z", "p", "q", "io", "h", "pins", "mode", "guard"}
@@ -270,8 +271,8 @@ def encode(op, rest, names):
     if op == "fork":
         need(1)
         n = number(a[0], names)
-        if not 2 <= n <= 16:
-            raise AsmError("fork count must be 2 to 16")
+        if not 2 <= n <= SLOTS:
+            raise AsmError(f"fork count must be 2 to {SLOTS}")
         return 3 << 30 | 1 << 26 | 15 << 21 | 15 << 17 | n
     if op == "push":
         need(2)

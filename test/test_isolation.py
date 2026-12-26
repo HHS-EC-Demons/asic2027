@@ -55,7 +55,7 @@ def noise(rng, n):
 
 
 @cocotb.test()
-@cocotb.parametrize(others=[0, 7, 15], seed=[1, 2, 3])
+@cocotb.parametrize(others=[0, 7, asm.SLOTS - 1], seed=[1, 2, 3])
 async def exact_under_load(dut, others, seed):
     rng = random.Random(seed * 100 + others)
     c = await fresh(dut)

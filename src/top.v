@@ -29,6 +29,8 @@ module tt_um_hhs_asic2027 (
     if (!rst) {s1, s0} <= 32'hffffffff;
     else {s1, s0} <= {s0, ui_in, uio_in};
 
+  localparam SLOTS = 16;  // threads, also in tools/asm.py and web/asm.js
+
   wire h_imem, h_dmem_rd, h_dmem_wr, h_push, h_pull, h_start, h_stop, h_reg, h_poly, h_irq_clr;
   wire h_ack, h_done, h_valid, irq, miso;
   wire [9:0] h_addr;
@@ -38,7 +40,9 @@ module tt_um_hhs_asic2027 (
   wire [11:0] s_tape;
   wire [23:0] val, oe;
 
-  core u_core (
+  core #(
+      .N(SLOTS)
+  ) u_core (
       .clk      (clk),
       .rst_n    (rst),
       .pad_in   (s1),

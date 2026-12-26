@@ -37,12 +37,12 @@ module core #(
     output reg         h_valid,
     output reg  [15:0] h_rdata,
 
-    output wire [N-1:0] s_alive,
-    output wire [N-1:0] s_solo,
-    output wire [N-1:0] s_late,
-    output wire [  7:0] s_some,
-    output wire [  7:0] s_room,
-    output wire [ 11:0] s_tape
+    output reg  [15:0] s_alive,
+    output reg  [15:0] s_solo,
+    output reg  [15:0] s_late,
+    output wire [ 7:0] s_some,
+    output wire [ 7:0] s_room,
+    output wire [11:0] s_tape
 );
 
   localparam CW = 171;
@@ -69,9 +69,12 @@ module core #(
   wire [N*CW-1:0] ctxs;
   wire [N-1:0] dw, dw_val, dw_oe, cw, cw_val, cw_oe;
   wire [N*5-1:0] dw_idx, cw_idx;
-  assign s_alive = alive;
-  assign s_solo  = solo & alive;
-  assign s_late  = late;
+  always @* begin
+    {s_alive, s_solo, s_late} = 48'd0;
+    s_alive[N-1:0] = alive;
+    s_solo[N-1:0] = solo & alive;
+    s_late[N-1:0] = late;
+  end
 
   wire [N-1:0] load;
   wire [N-1:0] fill;     // slots taken by a copy still on its way
@@ -211,6 +214,7 @@ module core #(
   wire c_go = sending & (turn | ~s_any);
   wire s_go = s_any & ~h_imem & ~h_reg & ~c_go;
   wire h_rgo = h_reg & ~c_go;
+  wire [3:0] h_slot = ({1'b0, h_id} < N[4:0]) ? h_id : 4'd0;
   wire [8:0] s_pc = pcs[s_tid*9+:9];
 
   wire [31:0] im_q;
@@ -241,8 +245,8 @@ module core #(
       if (c_go) begin
         d_tid <= from_tid;
       end else if (h_rgo) begin
-        d_tid <= h_id;
-        d_pc  <= pcs[h_id*9+:9];
+        d_tid <= h_slot;
+        d_pc  <= pcs[h_slot*9+:9];
       end else if (s_go) begin
         d_tid <= s_tid;
         d_pc <= s_pc;

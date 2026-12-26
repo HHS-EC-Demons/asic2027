@@ -55,8 +55,7 @@ async def irq_until_read(dut):
 @cocotb.test()
 async def fair_turns(dut):
     """all busy threads get equal turns, and one alone gets a turn every 3 clocks"""
-    core = dut.user_project.u_core
-    size = len(core.solo)
+    core, size = dut.user_project.u_core, asm.SLOTS
     c = await chip(dut, f"fork {size}\nloop: add y, 1\n jmp loop\n")
     for mask, each in ((0, 480 // size), (0xFFFE, 160)):
         await c.stop(mask)

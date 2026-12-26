@@ -437,7 +437,7 @@ def image(seed, profile, most=6):
     width = [1] * n
     if profile == "tape":
         width[0] += 3
-    for _ in range(16 - sum(width)):
+    for _ in range(asm.SLOTS - sum(width)):
         width[r.randrange(n)] += 1
     text = ""
     for i in range(n):

@@ -831,13 +831,13 @@ bad:    do 1 { p: }
 """)
 ask("too few free slots", """
         spawn other
-        fork 16
+        fork ALL
         mov y, 1
         st y, [my+1]
         halt
 other:  mov p, 1000
         do 1 { p: }
-""", mem=[(0, 1)], end=3000)
+""".replace("ALL", str(asm.SLOTS)), mem=[(0, 1)], end=3000)
 ask("stuffed bit that ends a stream word", """
         wire in=ui1 out=uo0
         mode stuff=3
