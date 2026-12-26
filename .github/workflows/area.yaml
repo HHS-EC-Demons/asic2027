@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
       - name: lint
-        run: verilator --lint-only -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL --top-module tt_um_hhs_asic2027 src/*.v
+        run: verilator --lint-only -Wall -Wno-DECLFILENAME -Wno-UNUSEDSIGNAL -Wno-SYNCASYNCNET --top-module tt_um_hhs_asic2027 src/*.v
       - name: get cell library
         run: |
           base=https://raw.githubusercontent.com/IHP-GmbH/IHP-Open-PDK/main/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib

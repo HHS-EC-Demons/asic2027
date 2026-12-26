@@ -103,7 +103,7 @@ module host (
         if (h_imem | h_dmem_wr | h_poly) h_addr <= h_addr + 10'd1;
       end
       if (h_done) begin
-        so   <= h_rdata;
+        so   <= h_valid ? h_rdata : 16'd0;
         good <= h_valid;
       end
 

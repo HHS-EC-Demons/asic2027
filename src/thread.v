@@ -72,11 +72,11 @@ module thread #(
     output wire [4:0] cw_idx
 );
 
-  localparam T_NONE = 3'd0, T_NOW = 3'd1, T_P = 3'd2, T_Q = 3'd3, T_RISE = 3'd4,
+  localparam T_NOW = 3'd1, T_P = 3'd2, T_Q = 3'd3, T_RISE = 3'd4,
              T_FALL = 3'd5, T_EDGE = 3'd6, T_HIGH = 3'd7;
   localparam H_EMPTY = 2'd0, H_OUT = 2'd1, H_IN = 2'd2;
   localparam W_NONE = 3'd0, W_PORT = 3'd1, W_IN = 3'd2, W_EMPTY = 3'd3, W_SOLO = 3'd4,
-             W_SOME = 3'd5, W_ROOM = 3'd6, W_POLL = 3'd7;
+             W_SOME = 3'd5, W_ROOM = 3'd6;
 
   // ---- registers a copy inherits ----
   reg [15:0] x, y, z, p, q, hr, pins;
