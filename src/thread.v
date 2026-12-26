@@ -278,7 +278,7 @@ module thread #(
     case (w)
       W_PORT:  wake = ~run | rf;
       W_IN:    wake = (hs == H_IN) | rf;
-      W_EMPTY: wake = (hs == H_EMPTY) | rf;
+      W_EMPTY: wake = (hs == H_EMPTY) | ((hs == H_IN) & ~run) | rf;
       W_SOLO:  wake = wch[0] ? act : solo;
       W_SOME:  wake = q_some[wch];
       W_ROOM:  wake = q_room[wch];
