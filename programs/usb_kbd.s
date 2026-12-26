@@ -120,3 +120,87 @@ give:   beq p, 1, give1
 give1:  mov y, NAK
         ld p, [FULL]
         beq p, 0, shake
+        ld y, [PID1]
+        mov z, REPORT
+        mov q, 8
+        mov p, 2
+
+send:   st p, [WAIT]            # y is a pid, z and q say which bytes
+        jal x, start
+        mov x, 0xffff
+        beq q, 0, sum
+next:   ld y, [z]
+        mov io, y
+        crc y, 8, slot1
+        add z, 1
+        dec q, next
+sum:    xor x, 0xffff
+        mov io, x
+        shr x, 8
+        mov io, x
+finish: do 2 { p: d0 c0 }
+        do 1 { p: d0 c1 }
+        do 1 { p: dz cz }
+        jmp hunt
+
+shake:  jal x, start
+        jmp finish
+
+start:  mode lsb nrzi diff stuff=6
+        mov p, TURN
+        do 1 { p: d0 c1 }
+        mov p, BIT
+        mov io, SYNC
+        do 8 stream { p: put }
+        mov io, y
+        jr x
+
+data:   xor x, 0xb001
+        bne x, 0, hunt
+        ld q, [WANT]
+        beq q, 0, hunt
+        st zero, [WANT]
+        mov y, ACK
+        jal x, start
+        beq q, 1, setup
+        ld q, [my]
+        and q, 15
+        ld x, [PIDO]
+        and x, 15
+        xor q, x
+        bne q, 0, finish        # seen before
+        ld x, [PIDO]
+        xor x, SWAP
+        st x, [PIDO]
+        blt z, 3, finish
+        ld y, [my+1]
+        push 1, y
+        jmp finish
+
+acked:  ld y, [WAIT]
+        st zero, [WAIT]
+        beq y, 0, hunt
+        beq y, 2, gone
+        ld y, [PID0]
+        xor y, SWAP
+        st y, [PID0]
+        ld y, [NEXT]
+        st y, [ADDR]
+        ld y, [FROM]
+        add y, 8
+        st y, [FROM]
+        ld y, [LEFT]
+        sub y, 8
+        bclr y, 15, some
+        mov y, 0
+some:   st y, [LEFT]
+        jmp hunt
+gone:   ld y, [PID1]
+        xor y, SWAP
+        st y, [PID1]
+        st zero, [FULL]
+        jmp hunt
+
+setup:  mov y, DATA1
+        st y, [PID0]
+        st y, [PIDO]
