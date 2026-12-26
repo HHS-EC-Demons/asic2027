@@ -204,3 +204,85 @@ gone:   ld y, [PID1]
 setup:  mov y, DATA1
         st y, [PID0]
         st y, [PIDO]
+        st y, [FAILS]
+        st zero, [LEFT]
+        ld y, [my+1]
+        ld z, [my+2]
+        shl z, 8
+        or y, z
+        beq y, 0x0680, desc
+        beq y, 0x0681, desc
+        beq y, 0x0500, addr
+        beq y, 0x0900, conf
+        beq y, 0x0921, good     # report, protocol and idle need no action
+        beq y, 0x0a21, good
+        beq y, 0x0b21, good
+        mov z, NIL
+        mov q, 2
+        beq y, 0x0080, size     # status
+        beq y, 0x0081, size
+        beq y, 0x0082, size
+        mov z, CONF
+        mov q, 1
+        beq y, 0x0880, size
+        jmp finish
+desc:   ld y, [my+4]
+        mov z, DEVICE
+        mov q, 18
+        beq y, 1, size
+        mov z, CONFIG
+        mov q, 34
+        beq y, 2, size
+        mov z, HID
+        mov q, 9
+        beq y, 0x21, size
+        mov z, KEYS
+        mov q, 63
+        bne y, 0x22, finish
+size:   st z, [FROM]
+        ld y, [my+8]            # host may want less
+        bne y, 0, all
+        ld y, [my+7]
+        sub x, y, q
+        bclr x, 15, all
+        mov q, y
+all:    st q, [LEFT]
+good:   st zero, [FAILS]
+        jmp finish
+addr:   ld y, [my+3]
+        st y, [NEXT]
+        jmp good
+conf:   ld y, [my+3]
+        st y, [CONF]
+        mov y, 0xc3
+        st y, [PID1]
+        jmp good
+
+reset:  jal y, clear
+        mode
+        do 1 { now: }
+        do 1 { high: }
+        jmp hunt
+
+clear:  st zero, [ADDR]
+        st zero, [NEXT]
+        st zero, [CONF]
+        st zero, [WAIT]
+        st zero, [WANT]
+        st zero, [LEFT]
+        st zero, [FAILS]
+        mov x, 0xc3
+        st x, [PID1]
+        jr y
+
+feed:   mov z, 0
+        st zero, [FULL]
+key:    pull x, 0
+        st x, [z+REPORT]
+        add z, 1
+        blt z, 8, key
+        mov x, 1
+        st x, [FULL]
+full:   ld x, [FULL]            # until host has it
+        bne x, 0, full
+        jmp feed
