@@ -23,7 +23,7 @@ export function guess(round, copy) {
 export const sameGuess = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export function short(g) {
-  if (!g) return "spare copy";
+  if (!g) return "no guess";
   if (g.kind === "i2c") return `i2c scl ${g.scl} sda ${g.sda}`;
   if (g.kind === "spi") return `spi cs ${g.cs} ck ${g.sck} d ${g.data} ${g.rise ? "rise" : "fall"}`;
   return `uart wire ${g.wire} ${g.baud}${g.inverted ? " inv" : ""}`;
@@ -81,7 +81,7 @@ export function reason(end, prog) {
       const text = code(prog, end.pc)?.text ?? "";
       if (text === "fail") return "found nothing in time";
       if (text.startsWith("rewind")) return "recording lost its start";
-      return `${text.replace(/^claim /, "")} is false`;
+      return `${text} failed`;
     }
   }
 }

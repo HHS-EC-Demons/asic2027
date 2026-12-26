@@ -39,8 +39,8 @@ function lane(end) {
   const g = guess(end.round.y, end.copy);
   const pins = [end.pins & 31, end.pins >> 5 & 31].map((n) => n - 20).filter((n) => n >= 0);
   const text = reason(end, prog);
-  if (/undefined|NaN|broke a claim|spare/.test(text)) return [`odd reason ${text}`];
-  if (!g || text === "x < 12 is false") return g ? [`${short(g)} ended as a spare copy`] : [];
+  if (/undefined|NaN|broke a claim/.test(text)) return [`odd reason ${text}`];
+  if (!g || text === "claim x < 12 failed") return g ? [`${short(g)} ended as a spare copy`] : [];
   const mine = g.kind === "uart" ? [g.wire] : g.kind === "i2c" ? [g.scl, g.sda] : [g.cs, g.sck, g.data];
   return pins.every((n) => mine.includes(n)) ? [] : [`${short(g)} used wires ${pins}`];
 }
