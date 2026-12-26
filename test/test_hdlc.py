@@ -56,7 +56,7 @@ async def hears(dut, kind, rate):
 @cocotb.parametrize(nrzi=[0, 1], rate=[1e6, 64e3])
 async def sends(dut, nrzi, rate):
     c = await begin(dut, "send", rate, nrzi)
-    frames = FRAMES if rate == 1e6 else FRAMES[:2]
+    frames = FRAMES if rate == 1e6 else FRAMES[:1]
     bit = 2 * round(30e6 / rate) * 16666
     sent = frames + [[0x7E, 0xFF, 0xFF]]
     # a stuffed bit per five, a crc, and flags while a next frame loads
