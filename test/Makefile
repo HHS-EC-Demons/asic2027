@@ -9,13 +9,13 @@ SRC_DIR = $(PWD)/../src
 PROJECT_SOURCES = top.v core.v thread.v family.v alu.v wires.v host.v tape.v mem.v sram_bb.v
 
 # SIM swaps SRAM macro ports for simulation models
-VERILOG_SOURCES += $(wildcard $(PWD)/sram_model/*.v)
 COMPILE_ARGS += -DSIM -DFUNCTIONAL
 
 ifneq ($(GATES),yes)
 
 # RTL simulation:
 SIM_BUILD				= sim_build/rtl
+VERILOG_SOURCES += $(wildcard $(PWD)/sram_model/*.v)
 VERILOG_SOURCES += $(addprefix $(SRC_DIR)/,$(PROJECT_SOURCES))
 
 else
@@ -30,7 +30,9 @@ PDK_LIBS_REF = $(PDK_ROOT)/$(PDK)/libs.ref
 VERILOG_SOURCES += $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_io/verilog/$(PDK_CELL_PREFIX)_io.v
 # Newer PDK versions ship the UDP (user-defined primitive) models in a separate file
 VERILOG_SOURCES += $(wildcard $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_stdcell/verilog/$(PDK_CELL_PREFIX)_udp.v)
-VERILOG_SOURCES += $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_stdcell/verilog/$(PDK_CELL_PREFIX)_stdcell.v
+# flops and memories answer 100 ps after their clock, so clock gates cause no races
+SLOWED = $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_stdcell/verilog/$(PDK_CELL_PREFIX)_stdcell.v $(wildcard $(PWD)/sram_model/*.v)
+VERILOG_SOURCES += $(PWD)/slowed.v
 
 # this gets copied in by the GDS action workflow
 VERILOG_SOURCES += $(PWD)/gate_level_netlist.v
@@ -49,3 +51,11 @@ COCOTB_TEST_MODULES ?= test
 
 # include cocotb's make rules to take care of the simulator setup
 include $(shell cocotb-config --makefiles)/Makefile.sim
+
+$(PWD)/slowed.v: $(SLOWED)
+	(echo '`timescale 1ns/10ps'; cat $^) | sed -E \
+	  -e 's/(buf|not) \((raw_Q|int_fwire_IQN), int_fwire_IQ\)/\1 #0.1 (\2, int_fwire_IQ)/' \
+	  -e 's/assign A_DOUT *= *dr_r/assign #0.1 A_DOUT = dr_r/' > $@
+
+clean::
+	rm -f $(PWD)/slowed.v

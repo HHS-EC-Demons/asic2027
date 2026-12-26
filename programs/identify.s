@@ -1,6 +1,6 @@
 # finds which protocol runs on uio0 to uio3, on which wires and at which rate
-# 100 guesses in 7 rounds, and every round hears one recording from its start
-#   round 0 i2c    1 and 2 spi, one per clock edge    3 and 4 uart    5 and 6 inverted uart
+# 124 guesses in 9 rounds, and every round hears one recording from its start
+#   round 0 i2c    1 to 4 spi, odd rounds sample on a rise    5 and 6 uart    7 and 8 inverted uart
 # queue 1 gets round and guess, then everything sent since recording began
 .equ T0 20
 .equ T1 21
@@ -11,14 +11,18 @@
 .word PAIRS+3 T1|T0<<5|T1<<10 T1|T2<<5|T1<<10 T1|T3<<5|T1<<10
 .word PAIRS+6 T2|T0<<5|T2<<10 T2|T1<<5|T2<<10 T2|T3<<5|T2<<10
 .word PAIRS+9 T3|T0<<5|T3<<10 T3|T1<<5|T3<<10 T3|T2<<5|T3<<10
-.equ LINES 12           # select data clock
+.equ LINES 12           # select data clock, then again with its other data wire
 .word LINES+0 T0|T1<<5|T2<<10 T0|T2<<5|T3<<10 T0|T3<<5|T1<<10
 .word LINES+3 T1|T0<<5|T2<<10 T1|T2<<5|T3<<10 T1|T3<<5|T0<<10
 .word LINES+6 T2|T0<<5|T1<<10 T2|T1<<5|T3<<10 T2|T3<<5|T0<<10
 .word LINES+9 T3|T0<<5|T1<<10 T3|T1<<5|T2<<10 T3|T2<<5|T0<<10
-.equ RATES 24           # clocks per bit
+.word LINES+12 T0|T3<<5|T2<<10 T0|T1<<5|T3<<10 T0|T2<<5|T1<<10
+.word LINES+15 T1|T3<<5|T2<<10 T1|T0<<5|T3<<10 T1|T2<<5|T0<<10
+.word LINES+18 T2|T3<<5|T1<<10 T2|T0<<5|T3<<10 T2|T1<<5|T0<<10
+.word LINES+21 T3|T2<<5|T1<<10 T3|T0<<5|T2<<10 T3|T1<<5|T0<<10
+.equ RATES 36           # clocks per bit
 .word RATES 65 130 260 521 1042 1563 3125 6250
-.equ PINS 32
+.equ PINS 44
 .word PINS T0|T0<<5 T1|T1<<5 T2|T2<<5 T3|T3<<5
 
         mode tape
@@ -30,7 +34,7 @@ round:  guard off
         fork 16
         st x, [my]
         mov q, -1               # 1.1 ms of silence ends a guess
-        bge y, 3, uart
+        bge y, 5, uart
         claim x < 12
         mov z, x
         bne y, 0, spi
@@ -42,21 +46,30 @@ round:  guard off
         mov z, 40
 look:   do 1 { fall: get }
         mov x, io
-        bset x, 0, begin        # sda fell while scl was high
-        dec z, look
+        bclr x, 0, skip
+        do 1 { now: get }
+        mov x, io
+        bset x, 0, begin        # sda fell while scl stayed high
+skip:   dec z, look
         fail
 begin:  ld x, [my+1]
         shr pins, x, 5
         do 1 { fall: is0 }
         do 9 { rise: get ; fall: issame }
-        claim io clear 0        # somebody answered
+        mov x, io
+        claim x != 0            # a select line stays low, an address does not
+        claim x clear 0         # somebody answered
         do 9 { rise: get ; fall: issame }
         mov x, io
         jmp won
 
 spi:    ld x, [z+LINES]
-        st x, [my+1]
-        mov z, 3
+        blt y, 3, first
+        ld x, [z+LINES+12]
+first:  st x, [my+1]
+        mov x, 12               # frames to look at
+        st x, [my+2]
+        mov z, 3                # good ones needed
 frame:  ld x, [my+1]
         guard off
         mode tape limit
@@ -65,16 +78,21 @@ frame:  ld x, [my+1]
         shr pins, x, 5          # in is data, ck is clock
         and x, 31
         or guard, x, 96         # select stays low for a whole byte
-        beq y, 1, bits
+        bset y, 0, bits
         mode tape limit inv_ck
 bits:   do 7 { rise: get ; fall: issame }
         mov x, io
-        claim x != 0            # a quiet wire proves nothing
-        claim x != 127
+        beq x, 0, quiet         # a quiet wire proves nothing
+        beq x, 127, quiet
         do 1 { rise: get }
         mov x, io
         dec z, frame
         jmp won
+quiet:  ld x, [my+2]
+        sub x, 1
+        st x, [my+2]
+        claim x != 0
+        jmp frame
 
 uart:   and z, x, 3
         ld pins, [z+PINS]
@@ -85,7 +103,7 @@ fast:   ld p, [z+RATES]
         shr p, 1                # half a bit
         mov z, 8
         mode lsb tape limit
-        blt y, 5, byte
+        blt y, 7, byte
         mode lsb tape limit inv_in inv_ck
 byte:   mov q, -1
         do 1 { fall: }
@@ -105,9 +123,9 @@ won:    cut
         rewind 8
 decode: do 1 { now: }
         beq y, 0, idle
-        blt y, 3, words
+        blt y, 5, words
         mode lsb tape
-        blt y, 5, text
+        blt y, 7, text
         mode lsb tape inv_in inv_ck
 text:   mov h, text
         do 1 { fall: ; q: is0 }
@@ -126,7 +144,7 @@ words:  guard off
         shr pins, x, 5
         and x, 31
         or guard, x, 96
-        beq y, 1, more
+        bset y, 0, more
         mode tape inv_ck
 more:   do 8 { rise: get }
         push 1, io
@@ -152,7 +170,7 @@ moved:  do 1 { now: get }       # sda moved while scl was high
         jmp again               # start again
 
 next:   add y, 1
-        beq y, 7, none
+        beq y, 9, none
         mov h, fresh
         rewind 8
         jmp round

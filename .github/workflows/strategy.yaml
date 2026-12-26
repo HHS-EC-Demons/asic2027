@@ -1,8 +1,11 @@
 name: strategy
 
-# tries several mapping settings up to timing after clock tree
+# tries several settings up to timing after clock tree
 on:
-  workflow_dispatch:
+  push:
+    branches: [dev]
+    paths:
+      - .github/workflows/strategy.yaml
 
 jobs:
   try:
@@ -12,16 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: area0
-            set: '{"SYNTH_STRATEGY": "AREA 0"}'
-          - name: area2
-            set: '{"SYNTH_STRATEGY": "AREA 2"}'
-          - name: delay1
-            set: '{"SYNTH_STRATEGY": "DELAY 1"}'
-          - name: own
-            set: '{"SYNTH_ABC_STRATEGY_SCRIPT": "dir::map.abc"}'
-          - name: fanout
-            set: '{"SYNTH_STRATEGY": "DELAY 4", "MAX_FANOUT_CONSTRAINT": 64}'
+          - name: fan10
+            set: '{"MAX_FANOUT_CONSTRAINT": 10}'
+          - name: fan20
+            set: '{}'
+          - name: fan40
+            set: '{"MAX_FANOUT_CONSTRAINT": 40}'
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -50,7 +49,8 @@ jobs:
           ls runs/wokwi | tail -5
           grep -h "Chip area" runs/wokwi/*yosys-synthesis/reports/stat.rpt | tail -2
           grep -hE "GPL-0019|GPL-0018|GPL-0301|GPL-0302" harden.log | tail -6
-          for d in runs/wokwi/*sta*pnr*; do echo "== $d"; cat $d/summary.rpt; done
+          jq -r '.metrics | to_entries[] | select(.key | test("(setup|hold)(_r2r)?__(ws|tns)|vio__count|instance__(area|utilization)|max_slew|max_cap")) | "\(.key) \(.value)"' runs/wokwi/*stamidpnr*/state_out.json | tail -60
+          find runs/wokwi/*stamidpnr* -name 'max.rpt' | sort | tail -3 | xargs -n1 head -150
       - uses: actions/upload-artifact@v7
         if: always()
         with:
