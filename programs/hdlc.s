@@ -16,7 +16,6 @@ send:   st zero, [READY]
         wire ck=uo1 out=uo0
         mov mode, LSB+NRZI
         mov p, HALF
-        mov y, 0                # high half of a short crc
         do 1 { now: d1 c0 }
 flags:  mov io, 0x7e
         do 8 { p: put c0 ; p: c1 }
@@ -65,7 +64,6 @@ full:   ld x, [READY]
 clocked: wire in=ui0 ck=ui1
         mov h, six
         st zero, [my+2]
-        mov y, 0
         mov mode, LSB+NRZI+STUFF
         do 8 stream { rise: get }
         jmp fresh
@@ -81,7 +79,6 @@ locked: wire in=ui0 ck=ui0
         mov q, HALF
         mov h, six2
         st zero, [my+2]
-        mov y, 0
         mov mode, LSB+NRZI+STUFF+SYNC
         do 8 stream { p: get }
         jmp fresh
@@ -104,9 +101,8 @@ whole:  mov z, 0x200
 ended:  push 1, z
 fresh:  mov x, 0xffff
         st zero, [my+2]
-        mov y, 0
 byte:   mov z, io
-        crc z, 8, slot1         # y is 0
+        crc z, 8, slot1
         ld y, [my+2]
         add y, 1
         st y, [my+2]
@@ -116,5 +112,4 @@ byte:   mov z, io
 keep:   ld y, [my]
         st y, [my+1]
         st z, [my]
-        mov y, 0
         jmp byte
