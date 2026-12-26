@@ -67,12 +67,8 @@ hunted: mov z, io
         mov mode, RX            # bit 7 begins without an edge
         do 8 stream { p: get ispair }
         mov p, 5
-        beq y, 0, due           # now there is time for a last packet, 0 was a token to this device
-        bne y, ACK, pid
-        mov y, 3
-        push 4, y
-        jmp pid
-due:    st x, [WANT]
+        bne y, 0, pid           # now there is time for a last packet, 0 was a token to this device
+        st x, [WANT]
         mov y, 1
 pid:    mov y, io
         beq y, ACK, ack
@@ -88,7 +84,8 @@ wrong:  mov h, again
 skip:   mov z, io               # end of packet leaves for h
         jmp skip
 
-ack:    mov y, io
+ack:    push 4, y               # a next packet is close, so brain does all else
+        mov y, io
         jmp long
 
 asked:  ld z, [ADDR]
@@ -205,7 +202,7 @@ finish: mov y, 1
         do 1 { rise: ; now: get }
         jmp hunted
 
-# all that may take longer, 1 is a setup, 2 is other data, 3 is an ack
+# all that may take longer, 1 is a setup, 2 is other data, or else an ack
 brain:  pull x, 4
         beq x, 1, order
         beq x, 2, light
