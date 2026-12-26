@@ -50,3 +50,24 @@ Every row runs in simulation against a separate model of its other side, at rate
 | 74HC595 and 74HC165 | controller | `shift_io` | 1 and 10 MHz | `test_pads` |
 | TM1637 | controller | `tm1637` | 500 kHz | `test_displays` |
 | HD44780 | controller | `lcd` | 4 wire bus | `test_displays` |
+
+## Pulses
+
+| Protocol | Role | Program | Rate | Test |
+|---|---|---|---|---|
+| 1-Wire | controller | `onewire_ctrl` | standard and overdrive | `test_onewire`, `test_onewire_search` |
+| DS18B20 | target | `ds18b20` | shortest and longest slots | `test_ds18b20`, `test_ds18b20_search` |
+| WS2812 and SK6812 | send, receive and pass on | `ws2812_tx`, `ws2812_rx`, `ws2812_pixel` | 800 kbit/s | `test_ws2812` |
+| DHT22 | both | `dht22_read`, `dht22_sensor` | sensor timing | `test_dht` |
+| Joybus, N64 and GameCube | both | `joybus_ctrl`, `joybus_pad` | bit unit 6% off | `test_joybus` |
+| HDMI CEC | both | `cec_ctrl`, `cec_target` | CEC timing | `test_cec`, `test_cec_refusals` |
+| SENT | both | `sent_tx`, `sent_rx` | 3 and 10 us ticks, 20% off | `test_sent` |
+| NEC infrared | both | `nec_tx`, `nec_rx` | 38 kHz carrier | `test_nec`, `test_nec_tx` |
+| RC5 and RC6 infrared | both | `rc5_tx`, `rc5_rx`, `rc6_tx`, `rc6_rx` | 36 kHz carrier | `test_rc5`, `test_rc6` |
+| Sony SIRC infrared | both | `sirc_tx`, `sirc_rx` | 40 kHz carrier | `test_sirc` |
+| Wiegand 26 | both | `wiegand_tx`, `wiegand_rx` | reader timing | `test_wiegand` |
+| Servo, 8 wires | send | `servo` | 3 and 20 ms frames | `test_servo` |
+| PPM, 8 channels | both | `ppm_tx`, `ppm_rx` | 20 ms frames | `test_servo` |
+| Quadrature | receive | `quadrature` | every edge | `test_motion` |
+| Step and direction | send | `stepper` | with ramps | `test_motion` |
+| Frequency and duty | receive | `meter` | one wire | `test_meter` |
