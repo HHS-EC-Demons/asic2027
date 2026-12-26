@@ -173,3 +173,67 @@ join:   st p, [RATE]
         spawn send
         jr y
 
+# sender, page holds id, more id, last id bits, crc, bytes, control bits, count, sample point, bit
+send:   st p, [my+15]
+        st q, [my+14]
+take:   pull z, 0
+        pull y, 0
+        mov x, 0
+        st z, [my+13]
+        bset z, 5, wide
+        rev y, y, 11
+        bclr z, 4, plain
+        or y, 0x800
+plain:  st y, [my+0]
+        mov z, 13
+        jal p, feed
+        jmp ctl
+wide:   shr z, y, 2
+        rev z, z, 11
+        or z, 0x1800
+        st z, [my+0]
+        shl y, 14
+        pull z, 0
+        st z, [my+2]
+        shr z, 2
+        or y, z
+        rev y, y, 16
+        st y, [my+1]
+        ld z, [my+2]
+        rev z, z, 2
+        ld y, [my+13]
+        and y, 0x10
+        shr y, 2
+        or z, y
+        st z, [my+2]
+        ld y, [my+0]
+        mov z, 13
+        jal p, feed
+        ld y, [my+1]
+        mov z, 16
+        jal p, feed
+        ld y, [my+2]
+        mov z, 4
+        jal p, feed
+ctl:    ld z, [my+13]
+        rev y, z, 4
+        shl y, 1
+        st y, [my+12]
+        mov z, 5
+        jal p, feed
+        ld z, [my+13]
+        and y, z, 15
+        blt y, 9, room
+        mov y, 8
+room:   bclr z, 4, count
+        mov y, 0
+count:  st y, [my+13]
+        beq y, 0, done
+        mov z, y
+more:   pull y, 0
+        rev y, y, 8
+        crc y, 8, slot1
+        st y, [my+z+3]
+        dec z, more
+done:   st x, [my+3]
+
