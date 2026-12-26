@@ -168,23 +168,26 @@ module core #(
   reg d_v, d_host;
   reg [3:0] d_tid, d_hreg;
   reg [8:0] d_pc;
-  reg [N-1:0] want;
+  reg [15:0] want, after, from;
+  reg [7:0] s8;
+  reg [3:0] s4;
+  reg [1:0] s2;
   reg [3:0] s_tid;
-  reg s_any, hi_any;
+  wire s_any = |want;
   always @* begin
+    want = 16'd0;
     for (i = 0; i < N; i = i + 1)
       want[i] = elig[i] & ~(d_v & (d_tid == i[3:0])) & ~(x_v & (x_tid == i[3:0]));
-    s_tid  = 4'd0;
-    s_any  = 1'b0;
-    hi_any = 1'b0;
-    for (i = N - 1; i >= 0; i = i - 1) if (want[i]) begin
-      s_tid = i[3:0];
-      s_any = 1'b1;
-    end
-    for (i = N - 1; i >= 0; i = i - 1) if (want[i] && i[3:0] > last_tid) begin
-      s_tid  = i[3:0];
-      hi_any = 1'b1;
-    end
+    after = want & (16'hfffe << last_tid);
+    from = (|after) ? after : want;
+    // lowest one, by halves
+    s_tid[3] = ~|from[7:0];
+    s8 = s_tid[3] ? from[15:8] : from[7:0];
+    s_tid[2] = ~|s8[3:0];
+    s4 = s_tid[2] ? s8[7:4] : s8[3:0];
+    s_tid[1] = ~|s4[1:0];
+    s2 = s_tid[1] ? s4[3:2] : s4[1:0];
+    s_tid[0] = ~s2[0];
   end
   wire s_go = s_any & ~h_imem & ~h_reg;
   wire h_rgo = h_reg & ~d_v;  // so no fork can take its read port
