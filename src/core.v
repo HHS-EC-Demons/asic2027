@@ -1,0 +1,504 @@
+/*
+ * Copyright (c) 2026 HHS-EC-Demons
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+`default_nettype none
+
+// one shared pipeline for all threads, one instruction in flight per thread
+//   s pick a ready thread    d read its registers    x execute    m write back
+module core #(
+    parameter N = 16
+) (
+    input wire clk,
+    input wire rst_n,
+    input wire [15:0] pad_in,  // settled levels, uio low and ui high
+
+    output wire [23:0] out_val,
+    output wire [23:0] out_oe,
+    output reg         irq,
+
+    // host requests, held until ack
+    input  wire        h_imem,
+    input  wire        h_dmem_rd,
+    input  wire        h_dmem_wr,
+    input  wire        h_push,
+    input  wire        h_pull,
+    input  wire        h_start,
+    input  wire        h_stop,
+    input  wire        h_reg,
+    input  wire        h_poly,
+    input  wire        h_irq_clr,
+    input  wire [ 9:0] h_addr,
+    input  wire [ 3:0] h_id,
+    input  wire [15:0] h_wdata,
+    output wire        h_ack,
+    output reg         h_done,
+    output reg         h_valid,
+    output reg  [15:0] h_rdata,
+
+    output wire [N-1:0] s_alive,
+    output wire [N-1:0] s_solo,
+    output wire [N-1:0] s_late,
+    output wire [  7:0] s_some,
+    output wire [  7:0] s_room
+);
+
+  localparam CW = 173;
+  genvar g;
+  integer i;
+
+  reg [16:0] now;
+  always @(posedge clk or negedge rst_n)
+    if (!rst_n) now <= 17'd0;
+    else now <= now + 17'd1;
+
+  wire [23:0] pin = {out_val[23:16], pad_in};
+
+  // ---- thread slots ----
+  wire [N-1:0] alive, solo, refute, die, elig, run, rf, late;
+  wire [N*4-1:0] roots;
+  wire [N*2-1:0] hs;
+  wire [N*9-1:0] pcs;
+  wire [N*CW-1:0] ctxs;
+  wire [N-1:0] dw, dw_val, dw_oe, cw, cw_val, cw_oe;
+  wire [N*5-1:0] dw_idx, cw_idx;
+  assign s_alive = alive;
+  assign s_solo  = solo & alive;
+  assign s_late  = late;
+
+  wire [N-1:0] load;
+  wire load_fresh;
+  wire [N*4-1:0] f_idx;
+  wire [3:0] load_root;
+  wire [8:0] load_pc;
+  wire [CW-1:0] x_ctx;
+
+  // ---- execute stage registers ----
+  reg x_v, x_host, x_io, x_iok;
+  reg [3:0] x_tid;
+  reg [8:0] x_pc;
+  reg [31:0] x_insn;
+  reg [15:0] x_a, x_b, x_cx, x_cy;
+
+  wire x_live = x_v & ~x_host & alive[x_tid];
+  wire x_wait, x_toh, x_ok, x_bad;
+  wire [2:0] x_kind, x_ch;
+  reg [8:0] x_pcn;
+
+  // ---- write back registers ----
+  reg m_v, m_yv, m_mem, m_host;
+  reg [3:0] m_tid, m_dst;
+  reg [15:0] m_res, m_y;
+  wire [15:0] dm_q;
+  wire [15:0] wb = m_mem ? dm_q : m_res;
+
+  wire x_ev, x_idle, x_halt;
+
+  generate
+    for (g = 0; g < N; g = g + 1) begin : slot
+      wire here = x_live & (x_tid == g[3:0]);
+      thread #(
+          .ID(g[3:0])
+      ) t (
+          .clk       (clk),
+          .rst_n     (rst_n),
+          .pin       (pin),
+          .now       (now),
+          .load      (load[g]),
+          .load_fresh(load_fresh),
+          .load_x    (load_fresh ? 4'd0 : f_idx[g*4+:4]),
+          .load_root (load_root),
+          .load_pc   (load_pc),
+          .load_ctx  (x_ctx),
+          .ctx       (ctxs[g*CW+:CW]),
+          .x_here    (here),
+          .x_wait    (x_wait),
+          .x_kind    (x_kind),
+          .x_ch      (x_ch),
+          .x_pc      (x_pcn),
+          .x_toh     (x_toh),
+          .x_ev      (x_ev),
+          .x_insn    (x_insn[29:0]),
+          .x_take    (here & x_ok & x_io),
+          .x_idle    (x_idle),
+          .x_halt    (x_halt),
+          .x_bad     (x_bad),
+          .wb_en     (m_v & (m_tid == g[3:0])),
+          .wb_dst    (m_dst),
+          .wb_data   (wb),
+          .wb_yen    (m_yv & (m_tid == g[3:0])),
+          .wb_y      (m_y),
+          .die       (die[g]),
+          .solo      (solo[g]),
+          .refute    (refute[g]),
+          .alive     (alive[g]),
+          .root      (roots[g*4+:4]),
+          .q_some    (s_some),
+          .q_room    (s_room),
+          .elig      (elig[g]),
+          .pc        (pcs[g*9+:9]),
+          .run_o     (run[g]),
+          .rf_o      (rf[g]),
+          .hs_o      (hs[g*2+:2]),
+          .late      (late[g]),
+          .dw        (dw[g]),
+          .dw_val    (dw_val[g]),
+          .dw_oe     (dw_oe[g]),
+          .dw_idx    (dw_idx[g*5+:5]),
+          .cw        (cw[g]),
+          .cw_val    (cw_val[g]),
+          .cw_oe     (cw_oe[g]),
+          .cw_idx    (cw_idx[g*5+:5])
+      );
+    end
+  endgenerate
+
+  // ---- pick a thread, round robin ----
+  reg [3:0] last_tid;
+  reg d_v, d_host;
+  reg [3:0] d_tid, d_hreg;
+  reg [8:0] d_pc;
+  reg [N-1:0] want;
+  reg [3:0] s_tid;
+  reg s_any, hi_any;
+  always @* begin
+    for (i = 0; i < N; i = i + 1)
+      want[i] = elig[i] & ~(d_v & (d_tid == i[3:0])) & ~(x_v & (x_tid == i[3:0]));
+    s_tid  = 4'd0;
+    s_any  = 1'b0;
+    hi_any = 1'b0;
+    for (i = N - 1; i >= 0; i = i - 1) if (want[i]) begin
+      s_tid = i[3:0];
+      s_any = 1'b1;
+    end
+    for (i = N - 1; i >= 0; i = i - 1) if (want[i] && i[3:0] > last_tid) begin
+      s_tid  = i[3:0];
+      hi_any = 1'b1;
+    end
+  end
+  wire s_go = s_any & ~h_imem & ~h_reg;
+  wire [8:0] s_pc = pcs[s_tid*9+:9];
+
+  wire [31:0] im_q;
+  imem u_imem (
+      .clk (clk),
+      .en  (h_imem | s_go),
+      .we  (h_imem),
+      .hi  (h_addr[0]),
+      .addr(h_imem ? h_addr[9:1] : s_pc),
+      .din (h_wdata),
+      .dout(im_q)
+  );
+
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      last_tid <= 4'd0;
+      d_v <= 1'b0;
+      d_host <= 1'b0;
+      d_tid <= 4'd0;
+      d_hreg <= 4'd0;
+      d_pc <= 9'd0;
+    end else begin
+      d_v <= (s_go & ~die[s_tid]) | h_reg;
+      d_host <= h_reg;
+      d_hreg <= h_addr[3:0];
+      if (h_reg) begin
+        d_tid <= h_id;
+        d_pc  <= pcs[h_id*9+:9];
+      end else if (s_go) begin
+        d_tid <= s_tid;
+        d_pc <= s_pc;
+        last_tid <= s_tid;
+      end
+    end
+  end
+
+  // ---- read registers ----
+  wire [31:0] d_insn = d_host ? {2'b01, 4'd4, 1'b1, 4'd0, d_hreg, 17'd0} : im_q;
+  wire [CW-1:0] dc = ctxs[d_tid*CW+:CW];
+  wire [15:0] c_y = dc[172:157], c_z = dc[156:141], c_p = dc[140:125], c_q = dc[124:109];
+  wire [15:0] c_hr = dc[108:93], c_x = dc[15:0];
+  wire [16:0] c_d = dc[47:31];
+  wire [1:0] d_hs = hs[d_tid*2+:2];
+  wire d_alu = (d_insn[31:30] == 2'b01);
+  wire d_br = (d_insn[31:30] == 2'b10);
+  wire d_ls = d_alu & ((d_insn[29:26] == 4'd11) | (d_insn[29:26] == 4'd12));
+  wire d_breg = d_alu & ~d_insn[25] & ~d_ls;
+  wire [3:0] d_as = d_insn[20:17];
+  reg [15:0] d_a, d_b;
+  always @* begin
+    case (d_as)
+      4'd0: d_a = c_x;
+      4'd1: d_a = c_y;
+      4'd2: d_a = c_z;
+      4'd3: d_a = c_p;
+      4'd4: d_a = c_q;
+      4'd5: d_a = c_hr;
+      4'd6: d_a = c_d[15:0];
+      4'd8: d_a = pad_in;
+      4'd11: d_a = {12'd0, d_tid};
+      4'd12: d_a = {11'd0, solo[d_tid], late[d_tid], run[d_tid], d_hs};
+      4'd13: d_a = {7'd0, d_pc};
+      4'd14: d_a = now[15:0];
+      default: d_a = 16'd0;
+    endcase
+    if (d_br) d_b = (d_insn[28:26] == 3'd6) ? 16'd1 : {3'd0, d_insn[25:21], d_insn[16:9]};
+    else if (d_ls) d_b = d_insn[16] ? c_z : 16'd0;
+    else if (d_breg)
+      case (d_insn[2:0])
+        3'd0: d_b = c_x;
+        3'd1: d_b = c_y;
+        3'd2: d_b = c_z;
+        3'd3: d_b = c_p;
+        3'd4: d_b = c_q;
+        3'd5: d_b = c_hr;
+        default: d_b = 16'd0;
+      endcase
+    else d_b = d_insn[15:0];
+  end
+
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      {x_v, x_host, x_io, x_iok} <= 4'd0;
+      x_tid <= 4'd0;
+      x_pc <= 9'd0;
+      x_insn <= 32'd0;
+      {x_a, x_b, x_cx, x_cy} <= 64'd0;
+    end else begin
+      x_v <= d_v & (d_host | ~die[d_tid]);
+      x_host <= d_host;
+      if (d_v) begin
+        x_tid <= d_tid;
+        x_pc <= d_pc;
+        x_insn <= d_insn;
+        x_a <= d_a;
+        x_b <= d_b;
+        x_cx <= c_x;
+        x_cy <= c_y;
+        x_io <= (d_insn[31:30] != 2'b00) & ((d_as == 4'd5) | (d_breg & (d_insn[2:0] == 3'd5)));
+        x_iok <= (d_hs == 2'd2);
+      end
+    end
+  end
+
+  // ---- execute ----
+  assign x_ctx = ctxs[x_tid*CW+:CW];
+  wire [1:0] op = x_insn[31:30];
+  wire [3:0] fn = x_insn[29:26];
+  wire is_ev = (op == 2'b00), is_alu = (op == 2'b01), is_br = (op == 2'b10), is_sys = (op == 2'b11);
+  wire is_ld = is_alu & (fn == 4'd11), is_st = is_alu & (fn == 4'd12);
+  wire is_crc = is_alu & (fn == 4'd10);
+  wire y_halt = is_sys & (fn == 4'd0), y_fork = is_sys & (fn == 4'd1), y_cut = is_sys & (fn == 4'd2);
+  wire y_solo = is_sys & (fn == 4'd3), y_push = is_sys & (fn == 4'd4), y_pull = is_sys & (fn == 4'd5);
+  wire y_pin = is_sys & (fn == 4'd6), y_spawn = is_sys & (fn == 4'd7), y_jr = is_sys & (fn == 4'd8);
+  wire y_jal = is_sys & (fn == 4'd9), y_irq = is_sys & (fn == 4'd10), y_idle = is_sys & (fn == 4'd11);
+  wire y_sync = is_sys & (fn == 4'd12);
+  wire is_claim = is_br & x_insn[29];
+  wire is_dec = is_br & ~x_insn[29] & (x_insn[28:26] == 3'd6);
+
+  wire t_run = run[x_tid], t_rf = rf[x_tid], t_solo = solo[x_tid];
+  wire [1:0] t_hs = hs[x_tid*2+:2];
+  wire [9:0] ea = x_b[9:0] + x_insn[9:0];
+  wire [2:0] qn = x_insn[2:0];
+  wire io_wr = ((is_alu & ~is_st) | y_pull | y_jal) & (x_insn[24:21] == 4'd5);
+
+  wire f_ok;
+  wire hurt = t_rf & (is_ev | (x_io & ~x_iok) | io_wr | y_sync);
+  wire b_port = t_run & (is_ev | y_fork | y_spawn | y_sync);
+  wire b_in = x_io & ~x_iok;
+  wire b_out = io_wr & ~x_io & ((t_hs == 2'd1) | ((t_hs == 2'd2) & t_run));
+  // anything a rival could see waits for a lone survivor
+  wire b_solo = ~t_solo & ((is_st & ~ea[9]) | y_push | y_pull | y_pin | y_spawn | y_irq | y_solo);
+  wire b_some = y_pull & ~s_some[qn];
+  wire b_room = y_push & ~s_room[qn];
+  wire b_free = (y_fork | y_spawn) & ~f_ok;
+
+  assign x_toh  = x_live & hurt;
+  assign x_wait = ~hurt & (b_port | b_in | b_out | b_solo | b_some | b_room | b_free);
+  assign x_kind = b_port ? 3'd1 : b_in ? 3'd2 : b_out ? 3'd3 : b_solo ? 3'd4 :
+                  b_some ? 3'd5 : b_room ? 3'd6 : 3'd7;
+  assign x_ch   = qn;
+  assign x_ok   = x_live & ~hurt & ~x_wait;
+
+  reg cond;
+  always @* begin
+    case (x_insn[28:26])
+      3'd0: cond = (x_a == x_b);
+      3'd1: cond = (x_a != x_b);
+      3'd2: cond = (x_a < x_b);
+      3'd3: cond = (x_a >= x_b);
+      3'd4: cond = x_a[x_b[3:0]];
+      3'd5: cond = ~x_a[x_b[3:0]];
+      3'd6: cond = (x_a != 16'd1);
+      default: cond = 1'b1;
+    endcase
+  end
+  assign x_bad  = x_ok & is_claim & ~cond;
+  assign x_ev   = x_ok & is_ev;
+  assign x_idle = x_ok & y_idle;
+  assign x_halt = x_ok & y_halt;
+
+  wire [8:0] pc1 = x_pc + 9'd1;
+  always @* begin
+    x_pcn = pc1;
+    if ((is_br & ~x_insn[29] & cond) | y_jal) x_pcn = x_insn[8:0];
+    if (y_jr) x_pcn = x_a[8:0];
+  end
+
+  reg [63:0] polys;
+  wire [15:0] alu_r, alu_y;
+  alu u_alu (
+      .fn  (is_dec ? 4'd2 : fn),
+      .a   (x_a),
+      .b   (x_b),
+      .cx  (x_cx),
+      .cy  (x_cy),
+      .poly(x_insn[4] ? polys[63:32] : polys[31:0]),
+      .r   (alu_r),
+      .ry  (alu_y)
+  );
+
+  // ---- fork, spawn and host start ----
+  wire do_fork = x_ok & y_fork, do_spawn = x_ok & y_spawn;
+  wire h_go = h_start & ~(x_live & (y_fork | y_spawn));
+  wire [3:0] new_root;
+  wire [N-1:0] f_sel;
+  family #(
+      .N(N)
+  ) u_family (
+      .alive   (alive),
+      .roots   (roots),
+      .refute  (refute),
+      .cut     (x_ok & y_cut),
+      .cut_id  (x_tid),
+      .stop    (h_stop ? h_wdata[N-1:0] : {N{1'b0}}),
+      .die     (die),
+      .solo    (solo),
+      .new_root(new_root),
+      .f_n     ((x_live & y_fork) ? x_insn[4:0] : 5'd2),
+      .f_ok    (f_ok),
+      .f_sel   (f_sel),
+      .f_idx   (f_idx)
+  );
+  wire h_took = h_go & f_ok;
+  assign load = (do_fork | do_spawn | h_took) ? f_sel : {N{1'b0}};
+  assign load_fresh = ~(do_fork | do_spawn);
+  assign load_root = do_fork ? roots[x_tid*4+:4] : new_root;
+  assign load_pc = load_fresh ? h_wdata[8:0] : do_fork ? pc1 : x_insn[8:0];
+
+  // ---- queues, 8 of 16 words, any thread or host at either end ----
+  reg [4:0] wp[0:7];
+  reg [4:0] rp[0:7];
+  generate
+    for (g = 0; g < 8; g = g + 1) begin : ql
+      wire [4:0] lv = wp[g] - rp[g];
+      assign s_some[g] = |lv;
+      assign s_room[g] = ~lv[4];
+    end
+  endgenerate
+
+  wire x_push = x_ok & y_push, x_pull = x_ok & y_pull;
+  wire x_mem = x_ok & (is_ld | is_st | y_push | y_pull);
+  wire h_mem = (h_dmem_rd | h_dmem_wr | h_push | h_pull) & ~x_mem;
+  wire [2:0] hq = h_id[2:0];
+  wire hp_ok = h_push & s_room[hq] & h_mem, hl_ok = h_pull & s_some[hq] & h_mem;
+  wire q_w = x_push | hp_ok, q_r = x_pull | hl_ok;
+  wire [2:0] q_n = x_mem ? qn : hq;
+  wire [3:0] q_p = q_w ? wp[q_n][3:0] : rp[q_n][3:0];
+  wire [8:0] qa = {2'b01, q_n, q_p};
+  wire [8:0] xa = (y_push | y_pull) ? qa : (ea[9] ? {1'b1, x_tid, ea[3:0]} : ea[8:0]);
+  wire [8:0] ha = (h_push | h_pull) ? qa : h_addr[8:0];
+
+  dmem u_dmem (
+      .clk (clk),
+      .en  (x_mem | h_mem),
+      .we  (x_mem ? (is_st | y_push) : (h_dmem_wr | hp_ok)),
+      .addr(x_mem ? xa : ha),
+      .din (x_mem ? x_a : h_wdata),
+      .dout(dm_q)
+  );
+
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      for (i = 0; i < 8; i = i + 1) begin
+        wp[i] <= 5'd0;
+        rp[i] <= 5'd0;
+      end
+      polys <= {32'h0000a001, 32'hedb88320};
+      irq <= 1'b0;
+    end else begin
+      if (q_w) wp[q_n] <= wp[q_n] + 5'd1;
+      if (q_r) rp[q_n] <= rp[q_n] + 5'd1;
+      if (h_poly) polys[h_addr[1:0]*16+:16] <= h_wdata;
+      if (x_ok & y_irq) irq <= 1'b1;
+      else if (h_irq_clr) irq <= 1'b0;
+    end
+  end
+
+  // ---- write back ----
+  wire x_wr = (is_alu & ~is_st) | is_dec | y_pull | y_jal | y_fork;
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      {m_v, m_yv, m_mem, m_host} <= 4'd0;
+      m_tid <= 4'd0;
+      m_dst <= 4'd0;
+      m_res <= 16'd0;
+      m_y   <= 16'd0;
+    end else begin
+      m_v <= x_ok & x_wr;
+      m_yv <= x_ok & is_crc & x_insn[5];
+      m_mem <= is_ld | y_pull;
+      m_host <= x_v & x_host;
+      if (x_v) begin
+        m_tid <= x_tid;
+        m_dst <= y_fork ? 4'd0 : is_dec ? x_insn[20:17] : x_insn[24:21];
+        m_res <= y_fork ? 16'd0 : y_jal ? {7'd0, pc1} : alu_r;
+        m_y   <= alu_y;
+      end
+    end
+  end
+
+  // ---- wires ----
+  wire [1:0] pc_code = x_insn[6:5];
+  wires #(
+      .N(N)
+  ) u_wires (
+      .clk   (clk),
+      .rst_n (rst_n),
+      .dw    (dw),
+      .dw_val(dw_val),
+      .dw_oe (dw_oe),
+      .dw_idx(dw_idx),
+      .cw    (cw),
+      .cw_val(cw_val),
+      .cw_oe (cw_oe),
+      .cw_idx(cw_idx),
+      .xw    (x_ok & y_pin),
+      .xw_val(pc_code != 2'd1),
+      .xw_oe (pc_code != 2'd3),
+      .xw_idx(x_insn[4:0]),
+      .val   (out_val),
+      .oe    (out_oe)
+  );
+
+  // ---- host answers ----
+  reg h_mrd;
+  assign h_ack = h_imem | h_mem | h_took | h_stop | h_reg | h_poly;
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      h_mrd   <= 1'b0;
+      h_done  <= 1'b0;
+      h_valid <= 1'b0;
+      h_rdata <= 16'd0;
+    end else begin
+      h_mrd  <= h_mem & (h_dmem_rd | h_pull);
+      h_done <= h_mrd | m_host;
+      if (h_mem) h_valid <= ~h_pull | s_some[hq];
+      if (m_host) h_valid <= 1'b1;
+      if (h_mrd) h_rdata <= dm_q;
+      if (m_host) h_rdata <= m_res;
+    end
+  end
+
+endmodule
