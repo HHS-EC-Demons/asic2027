@@ -11,8 +11,9 @@ import random
 
 X, Y, Z, P, Q, IO, T, H, PINS, MODE, GUARD, ID, STAT, PC, NOW, ZERO = range(16)
 M16 = 0xFFFF
-SEE = 3         # clocks from pad change to a level inside
+SEE = 2         # clocks from a pad change just after a clock edge to a level inside
 PAD = 1         # clocks from an event to its pad change
+COUNT = 2       # clocks from reset to a count of 0 in now
 NET = 1         # clocks from an event to a net level inside
 NONE = 31
 
@@ -251,7 +252,7 @@ class Model:
         out = (th.prior ^ 1 if m.same else 0) if extra else b.word >> at & 1
         bit = int(inp == th.last) if m.nrzi else inp
         wo = th.r[PINS] >> 10 & 31
-        mine = th.held.get(wo, self.wires.get(wo))
+        mine = th.held.get(wo, 0)
         mine = (1 if mine is None else mine) ^ m.inv_out
         if not [True, inp == 0, inp == 1, inp == mine, bit == out, inp == th.last,
                 inp != th.last, inp != ck][e.claim]:
@@ -307,13 +308,13 @@ class Model:
             v, th.word = th.word, None
             return v
         if n == T:
-            return th.t & M16
+            return th.t - COUNT & M16
         if n == PINS:
             return self.lv & M16
         if n == STAT:
             return (th.alone << 4 | th.late << 3 | (th.run is not None) << 2
                     | (th.word is not None) << 1 | (th.out is not None))
-        return {ID: th.slot, PC: th.pc, NOW: c & M16, ZERO: 0}.get(n, th.r[n])
+        return {ID: th.slot, PC: th.pc, NOW: c - COUNT & M16, ZERO: 0}.get(n, th.r[n])
 
     def write(self, th, n, v):
         if n == IO:
