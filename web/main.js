@@ -116,6 +116,7 @@ try {
   made.text = plain(field.value);
   await made.start(layout);
   stage = $("scene").stage = made;
+  document.body.classList.add("live");
 } catch (e) {
   console.warn(`3D view is off, ${e.message}`);
   document.body.classList.add("flat");

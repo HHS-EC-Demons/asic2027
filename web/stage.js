@@ -83,7 +83,7 @@ function sky(renderer) {
 
 export class Stage {
   constructor(canvas, { calm, told, typed }) {
-    Object.assign(this, { canvas, calm, told, typed, story: null, text: "", film: false, t: 0, scroll: 0, fade: 0, turn: 0, tilt: 0, spin: 0, hold: 0 });
+    Object.assign(this, { canvas, calm, told, typed, story: null, text: "", film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, hold: 0 });
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
     this.renderer = renderer;
     renderer.shadowMap.enabled = true;
@@ -101,9 +101,9 @@ export class Stage {
 
   async start(layout) {
     await this.build(await layout);
-    this.last = performance.now();
+    this.born = this.last = performance.now();
     this.frame = this.frame.bind(this);
-    requestAnimationFrame(this.frame);
+    this.frame(this.last);
   }
 
   // in small steps, so a page still answers while our board is painted
@@ -365,17 +365,16 @@ export class Stage {
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     if (document.hidden) return;
-    this.clock = now / 1000;
+    this.clock = Math.max(0, now - this.born) / 1000;
     this.scroll = scrollY;
     if (this.calm) {
       if (!this.dirty && this.scroll === this.seen) return;
       this.seen = this.scroll;
       this.dirty = false;
     } else this.pass(dt);
-    this.fade = this.calm ? 1 : Math.min(1, this.fade + dt * 0.9);
     this.look(dt);
     this.act(dt);
-    this.lens.render(this.scene, this.camera, { focus: this.far, open: this.pose.blur, shine: 0.55, fade: this.fade });
+    this.lens.render(this.scene, this.camera, { focus: this.far, open: this.pose.blur, shine: 0.55 });
     this.pace(dt);
   }
 

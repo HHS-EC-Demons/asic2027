@@ -23,7 +23,7 @@ const GLOW = `in vec2 at; out vec4 ink; uniform sampler2D from, wide; uniform ve
   }`;
 const FINAL = `in vec2 at; out vec4 ink;
   uniform sampler2D sharp, depth, glow, l0, l1, l2, l3;
-  uniform vec2 size; uniform float near, far, focus, open, shine, fade;
+  uniform vec2 size; uniform float near, far, focus, open, shine;
   // smooth reading of a small picture
   vec3 smoothly(sampler2D map, float scale) {
     vec2 full = size / scale, p = at * full - 0.5, f = fract(p), i = floor(p) + 0.5;
@@ -51,7 +51,7 @@ const FINAL = `in vec2 at; out vec4 ink;
     }
     c += texture(glow, at).rgb * shine;
     vec2 off = at - 0.5;
-    c = film(c * 1.25 * (1.0 - dot(off, off) * 0.55)) * fade;
+    c = film(c * 1.25 * (1.0 - dot(off, off) * 0.55));
     c = mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
     float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     ink = vec4(c + (grain - 0.5) / 255.0, 1.0);
@@ -74,7 +74,7 @@ export class Lens {
     this.final = pass(FINAL, {
       sharp: this.main.texture, depth: this.main.depthTexture, glow: this.up[0].texture,
       l0: this.down[0].texture, l1: this.down[1].texture, l2: this.down[2].texture, l3: this.down[3].texture,
-      size: new THREE.Vector2(), near: 0.1, far: 100, focus: 10, open: 1, shine: 0.5, fade: 0,
+      size: new THREE.Vector2(), near: 0.1, far: 100, focus: 10, open: 1, shine: 0.5,
     });
     const shape = new THREE.BufferGeometry();
     shape.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -96,7 +96,7 @@ export class Lens {
     this.renderer.render(this.sheet, this.eye);
   }
 
-  render(scene, camera, { focus, open, shine, fade }) {
+  render(scene, camera, { focus, open, shine }) {
     const { renderer, down, up, half, glow, final } = this;
     renderer.setRenderTarget(this.main);
     renderer.render(scene, camera);
@@ -114,7 +114,7 @@ export class Lens {
       glow.uniforms.texel.value.set(1 / wide.width, 1 / wide.height);
       this.pass(glow, up[i]);
     }
-    const set = { near: camera.near, far: camera.far, focus, open, shine, fade };
+    const set = { near: camera.near, far: camera.far, focus, open, shine };
     for (const [k, v] of Object.entries(set)) final.uniforms[k].value = v;
     this.pass(final, null);
   }
