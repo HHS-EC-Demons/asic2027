@@ -17,13 +17,14 @@ byte:   mov io, x
         do 1 { now: }
         bset y, 0, late
         mov io, x
-        do 8 { p: put c0 ; p: c1 get }
+        do 8 now { p: put c0 ; p: c1 get }
         do 1 { p: c0 }
         jmp done
 late:   mov io, x
-        do 8 { p: put c1 ; p: c0 get }
+        do 8 now { p: put c1 ; p: c0 get }
         do 1 { p: }
-done:   push 1, io
+done:   and z, io, 255
+        push 1, z
         bset x, 8, end
         pull x, 0
         jmp byte

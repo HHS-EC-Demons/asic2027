@@ -30,6 +30,7 @@ async def i2c_controller(dut, khz, stretch):
     assert await c.drain(1, 1) == [1]
     await c.cycles(2000)
     assert mem.stops == 3
+    assert (await c.status())["late"] == 0
 
 
 @cocotb.test()

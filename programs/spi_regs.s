@@ -20,7 +20,7 @@ write:  do 8 { rise: get }
         and z, 15
         jmp write
 read:   ld io, [z]
-        do 8 { fall: put ; rise: }
+        do 8 now { fall: put ; rise: }
         add z, 1
         and z, 15
         jmp read

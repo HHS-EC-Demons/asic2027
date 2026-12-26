@@ -17,6 +17,7 @@ async def controller(dut, mode, half):
     await c.push(0, sent[:-1] + [sent[-1] | 0x100])
     assert await c.drain(1, len(sent)) == reply
     assert t.heard == sent and t.frames == 1
+    assert (await c.status())["late"] == 0
 
 
 @cocotb.test()

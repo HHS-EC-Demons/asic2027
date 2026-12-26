@@ -113,11 +113,10 @@ class Memory:
             if c and not pc:
                 if state in ("addr", "ptr", "data") and len(bits) < 8:
                     bits.append(d)
-                elif state == "read" and len(bits) == 8:
+                elif state == "read" and len(bits) == 9:
+                    bits, out = [], None
                     if d:
                         state = "idle"
-                    else:
-                        bits.append(0)
             if pc and not c:
                 if state in ("addr", "ptr", "data"):
                     if len(bits) == 8:
@@ -148,13 +147,11 @@ class Memory:
                         elif state == "ptr":
                             state = "data"
                 if state == "read":
-                    if len(bits) == 9 or not bits and out is None:
-                        out, bits = self.mem[self.ptr], []
+                    if out is None:
+                        out = self.mem[self.ptr]
                         self.ptr = (self.ptr + 1) & 255
-                    if len(bits) < 8:
-                        b.drive(me, sda=(out >> (7 - len(bits))) & 1)
-                        bits.append(1)
-                    else:
-                        b.drive(me, sda=1)
+                    # bit 9 is released for an ack
+                    b.drive(me, sda=(out >> (7 - len(bits))) & 1 if len(bits) < 8 else 1)
+                    bits.append(1)
                 else:
                     out = None
