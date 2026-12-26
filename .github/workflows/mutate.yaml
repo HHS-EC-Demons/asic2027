@@ -25,7 +25,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r test/requirements.txt
-      - run: python3 test/mutants.py ${{ matrix.part }} 20 | tee part_${{ matrix.part }}.txt
+      - run: cd test && python3 mutants.py ${{ matrix.part }} 20 | tee ../part_${{ matrix.part }}.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
