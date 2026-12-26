@@ -98,4 +98,77 @@ export class Sim {
       }
     }
   }
+
+  // ---- host spi port, mode 0, high bit first ----
+  hostPin(mask, v) {
+    this.host = v ? this.host | mask : this.host & ~mask;
+    this.send();
+  }
+
+  *bits(value, n) {
+    let got = 0;
+    for (let i = n - 1; i >= 0; i--) {
+      this.hostPin(MOSI, value >> i & 1);
+      yield HALF;
+      got = got << 1 | this.core._pins() >> 7 & 1;
+      this.hostPin(SCK, 1);
+      yield HALF;
+      this.hostPin(SCK, 0);
+    }
+    return got;
+  }
+
+  *frame(cmd, { arg = 0, addr = null, words = [], read = 0 }) {
+    this.hostPin(SELECT, 0);
+    yield HALF;
+    yield* this.bits(cmd << 4 | arg, 8);
+    if (addr !== null) yield* this.bits(addr, 16);
+    for (const w of words) yield* this.bits(w, 16);
+    const out = [];
+    for (let i = 0; i < read; i++) {
+      const ok = (yield* this.bits(0, 8)) & 1;
+      const v = yield* this.bits(0, 16);
+      out.push(ok ? v : null);
+    }
+    yield HALF;
+    this.hostPin(SELECT, 1);
+    yield HALF * 2;
+    return out;
+  }
+
+  *load(prog) {
+    yield* this.frame(1, { addr: 0, words: prog.code.flatMap((w) => [w & 0xffff, w >>> 16]) });
+    for (const [addr, v] of prog.data) yield* this.frame(2, { addr, words: [v] });
+  }
+
+  *go(pc = 0) {
+    yield* this.frame(6, { words: [pc] });
+    yield 200;
+  }
+
+  *push(q, words) {
+    yield* this.frame(4, { arg: q, words });
+  }
+
+  *pull(q) {
+    return (yield* this.frame(5, { arg: q, read: 1 }))[0];
+  }
+
+  // alive, alone, late, queues, irq, version, tape
+  *status() {
+    return yield* this.frame(8, { read: 7 });
+  }
+
+  // ---- traces, copied out and dropped ----
+  take() {
+    const { core } = this;
+    const part = (at, n) => core.HEAPU32.slice(at >> 2, (at >> 2) + n);
+    const out = {
+      clock: this.clock,
+      wires: part(core._wires_at(), core._wires_len()),
+      events: part(core._events_at(), core._events_len()),
+    };
+    core._drop();
+    return out;
+  }
 }
