@@ -12,23 +12,21 @@
         mov h, next
         jmp next
 short:  mode                    # a sync broke off, so forget its limit
-next:   mov q, 14
-        do 1 { rise: }          # d- rises at bits 0, 2, 4 and 6 of a sync
+next:   do 1 { rise: }          # d- rises at bits 0, 2, 4 and 6 of a sync
         mode limit
-        do 2 stream { rise: get }
+        mov q, 23
         mov h, short
-        mov p, 22-14            # from bit 4 of a sync to middle of a first pid bit
-        mov y, io
-        idle                    # before bit 6, and its limit still counts as time spent
-        mov mode, RX            # bit 6 has begun, and bit 7 begins without an edge
+        do 1 { rise: }          # bit 2 is gone by now, so this is bit 4
+        mov p, 22               # from there to middle of a first pid bit
+        mov q, 2
+        mov mode, RX            # bit 7 begins without an edge
         do 8 stream { p: get ispair }
         mov p, 5
-        mov q, 2
         mov h, next
         mov y, io
         xor y, 1                # first bit was held against j, not k
-byte:   push 3, y
-        mov y, io
+        push 3, y
+byte:   push 3, io
         jmp byte
 
 watch:  mov h, low              # both wires low end a packet, or an error inside it
