@@ -70,6 +70,8 @@ end:    mode limit
         mov q, 300
         mov h, reset
         do 1 { rise: }          # j again, or a reset after 5 us
+        ld q, [WANT]
+        st zero, [WANT]
         ld y, [my]
         shr p, y, 4
         xor p, y
@@ -91,11 +93,10 @@ end:    mode limit
         and q, p, 127
         ld x, [ADDR]
         xor q, x
-        bne q, 0, hunt
+        bne q, 0, other
         shr p, 7
         and p, 15
         st zero, [WAIT]
-        st zero, [WANT]
         beq y, 9, give
         bne p, 0, hunt
         mov q, 1
@@ -103,6 +104,8 @@ end:    mode limit
         bne y, 1, hunt
         mov q, 2
 soon:   st q, [WANT]
+        jmp hunt
+other:  st zero, [WAIT]         # next ack is for somebody else
         jmp hunt
 
 give:   beq p, 1, give1
@@ -157,9 +160,7 @@ start:  mode lsb nrzi diff stuff=6
 
 data:   xor x, 0xb001
         bne x, 0, hunt
-        ld q, [WANT]
         beq q, 0, hunt
-        st zero, [WANT]
         mov y, ACK
         jal x, start
         beq q, 1, setup
