@@ -229,3 +229,74 @@ class Root:
         for _ in range(r.randint(1, 3)):
             self.put(f"mov {r.choice('xyz')}, io", "add y, x")
         self.put("idle", f"{after}: mov h, {self.end}", "do 1 { edge: }")
+
+    # ---- guesses ----
+    def guess(self):
+        r = self.r
+        if self.width < 2:
+            return self.timed()
+        after = self.label()
+        self.put(f"mov h, {after}", "sync", f"fork {r.randint(2, self.width)}")
+        if r.random() < 0.6:
+            self.put(f"shl y, x, {r.randint(0, 5)}", f"add {r.choice('pq')}, y, {r.randint(20, 120)}")
+        for _ in range(r.randint(1, 3)):
+            trig = r.choice(["p", "q", "rise", "fall", "edge"])
+            other = r.choice(["p", "q"])
+            body = [self.event(trig, 0.6), self.event(other, 0.4)][:r.randint(1, 2)]
+            if any("put" in e or "ismatch" in e for e in body):
+                self.put(f"mov io, {r.getrandbits(16)}")
+            self.put(f"do {r.randint(1, 3)} {{ {' ; '.join(body)} }}")
+            if any("get" in e for e in body):
+                self.put("mov z, io")
+            if r.random() < 0.3:
+                at = r.randint(0, 15)
+                self.put(f"st {r.choice('xz')}, [my+{at}]", f"ld z, [my+{at}]")
+            if r.random() < 0.3:
+                self.put(f"claim {r.choice(['x != ' + str(r.randint(0, 3)), 'x < 3', 'x >= 1', 'z set 0', 'z clear 0'])}")
+        # a lower x waits less, so one winner is certain
+        self.put("shl z, x, 6", "add p, z, 60", "do 1 { p: }", "sync",
+                 r.choice(["cut", f"claim x == {r.randint(0, 1)}"]), "solo", f"{after}: mov h, {self.end}")
+        self.delays()
+
+    def spawn(self):
+        r = self.r
+        if self.width < 2 or self.tail:
+            return self.compute()
+        self.width -= 1
+        child, over = self.label(), self.label()
+        self.put(f"spawn {child}", f"push {self.n}, x")
+        self.tail += [f"{child}: mov h, {over}", f"wire in={r.choice(INPUTS)} out={self.outs[-1]}",
+                      f"do {r.randint(1, 8)} {{ {r.choice('pq')}: get {r.choice(['', 'dflip', 'is0'])} }}",
+                      "xor y, io", f"{over}: push {self.n}, y", "halt"]
+
+
+def image(seed, profile):
+    """assembly text for one image, and how many threads a host starts"""
+    r = random.Random(f"{profile} {seed}")
+    n = r.randint(5, 8)
+    outs = r.sample(OUTPUTS, len(OUTPUTS))
+    width = [1] * n
+    for _ in range(16 - n):
+        width[r.randrange(n)] += 1
+    text = ""
+    for i in range(n):
+        mine = [outs.pop() for _ in range(r.randint(1, 2) if len(outs) > n - i else 1)]
+        text += Root(r, i, profile, mine, width[i]).text(r.randint(3, 6))
+    return text, n
+
+
+def waves(seed, profile, turn):
+    r = random.Random(f"{profile} {seed} {turn}")
+    ui, uio = r.getrandbits(4), r.getrandbits(8)
+    out = [(0, WIRE["ui4"], 1)]
+    for w in INPUTS:
+        out += wave(r, w, (uio | ui << 8) >> WIRE[w] & 1)
+    return ui, uio, out
+
+
+def case(seed, profile, turn):
+    text, n = image(seed, profile)
+    prog = asm.assemble(text, f"{profile} {seed}")
+    ui, uio, changes = waves(seed, profile, turn)
+    return Case(prog, changes, starts=[prog.labels[f"r{i}"] for i in range(n)], ui=ui, uio=uio,
+                end=LENGTH + AFTER, mem=[(0, 4 * n)])
