@@ -11,7 +11,7 @@ PLANTS = {
     "high waits one clock more": ("return max(since - 1 + th.r[P]", "return max(since + th.r[P]"),
     "limit one clock late": ("over = m.limit and now >= b.due", "over = m.limit and now > b.due"),
     "issame ignores what is between edges": ("if e.claim == ISSAME and old != th.last:", "if False:"),
-    "late event moves time": ("and not m.tape\n            th.t = b.due", "and not m.tape\n            th.t = now"),
+    "late event moves time": ("th.t = now if b.old else b.due\n        elif", "th.t = now\n        elif"),
     "late is never set": ("        if late:\n            th.late = 1", "        if late:\n            pass"),
     "guard at wrong level": ("== r[GUARD] >> 5 & 1:", "!= r[GUARD] >> 5 & 1:"),
     "nrzi keeps on 0": ("put = mine if put else 1 - mine", "put = 1 - mine if put else mine"),
