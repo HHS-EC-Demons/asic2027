@@ -91,3 +91,63 @@ data:   do 8 { p: get }
         rev y, y, 8
         st y, [my+z+3]
         dec z, data
+tail:   do 15 { p: get }
+        mov y, io
+        xor x, y                # 0 if both sides agree
+        mode
+        bne x, 0, wrong
+        ld y, [BUSY]
+        bne y, 0, mute
+        do 1 { p: is1 }         # crc delimiter
+        sub p, q
+        do 1 { p: d0 }          # ack
+        ld p, [my+15]
+        do 1 { p: d1 }
+        do 1 { q: is1 }
+        jmp eof
+mute:   do 1 { p: is1 }
+        do 1 { p: }
+        do 1 { p: is1 }
+eof:    do 6 { p: is1 }
+        cut                     # a whole frame settles its rate
+        ld y, [my+14]
+        bne y, 0, mine
+        jal y, join
+mine:   ld y, [BUSY]
+        bne y, 0, sof           # own frame
+
+        ld x, [my+0]
+        ld y, [my+3]
+        shr z, y, 4
+        rev z, z, 4
+        and y, 2
+        shl y, 3
+        or z, y
+        shr y, x, 12
+        shl y, 5
+        or z, y
+        push 1, z
+        rev y, x, 11
+        bclr x, 12, short
+        shl y, 2
+        ld z, [my+1]
+        shr z, 15
+        shl z, 1
+        or y, z
+        ld x, [my+2]
+        rev x, x, 16
+        shr z, x, 15
+        or y, z
+        push 1, y
+        shl y, x, 1
+        ld z, [my+3]
+        and z, 1
+        or y, z
+short:  push 1, y
+        ld z, [my+12]
+        beq z, 0, sof
+give:   ld y, [my+z+3]
+        push 1, y
+        dec z, give
+        jmp sof
+
