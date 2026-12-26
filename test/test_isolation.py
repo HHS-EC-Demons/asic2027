@@ -6,8 +6,7 @@ import random
 import cocotb
 from cocotb.triggers import RisingEdge
 
-import asm
-from chip import fresh
+from chip import asm, fresh
 
 BYTES = 24
 BIT = 120

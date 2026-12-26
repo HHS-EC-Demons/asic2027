@@ -371,7 +371,7 @@ module core #(
       .a   (x_a),
       .b   (x_b),
       .cx  (x_cx),
-      .cy  (x_cy),
+      .cy  (x_insn[5] ? x_cy : 16'd0),  // high half only for a wide crc
       .poly(x_insn[4] ? polys[63:32] : polys[31:0]),
       .r   (alu_r),
       .ry  (alu_y)

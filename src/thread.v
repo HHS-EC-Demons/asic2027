@@ -390,7 +390,8 @@ module thread #(
           rem <= {1'b0, n} + 5'd1;
           dr <= has_out ? hr : 16'd0;
           if (has_in) hr <= dr_n;
-          hs <= has_in ? H_IN : ((str & has_out) ? H_EMPTY : hs);
+          if (has_in) hs <= H_IN;
+          else if (str & has_out & (hs == H_OUT)) hs <= H_EMPTY;
         end
       end
       if (run & resync & ~p_bad) ph <= has_b;
