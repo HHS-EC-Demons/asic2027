@@ -572,6 +572,104 @@ ask("stream out", """
         mov x, t
         st x, [0]
 """)
+ask("stream in ends at a claim", """
+        wire in=ui1 out=uo0
+        mov p, 30
+        mov z, 0
+        mov h, bad
+        do 4 stream { p: get ; p: is1 }
+loop:   mov x, io
+        st x, [z]
+        add z, 1
+        jmp loop
+bad:    mov x, t
+        st x, [6]
+        st z, [7]
+        do 1 { p: d1 }
+""", {"ui1": [100, 130, 160, 190, 340, 370, 620]}, high=["ui1"])
+ask("stream in and idle", """
+        wire in=ui1 out=uo0
+        mov p, 30
+        do 4 stream { p: get }
+        mov x, io
+        st x, [0]
+        mov x, io
+        st x, [1]
+        idle
+        do 1 { p: d1 }
+        sync
+        mov x, t
+        st x, [2]
+""", {"ui1": [40, 100, 160, 190]}, high=["ui1"])
+ask("stream both ways", """
+        wire in=ui1 out=uo0
+        mov p, 30
+        mov io, 0xA5
+        do 8 stream { p: put ; p: get }
+        mov io, 0x3C
+        mov x, io
+        mov y, io
+        st x, [0]
+        st y, [1]
+""", {"ui1": [100, 160, 290, 340, 400, 550, 640]})
+ask("sync moves timing", """
+        wire in=ui1 ck=ui1 out=uo0
+        mode sync
+        mov p, 40
+        mov q, 20
+        do 8 { p: get dflip }
+        mov x, io
+        st x, [0]
+        do 1 { p: d1 ; q: d0 }
+        sync
+        mov y, t
+        st y, [1]
+""", {"ui1": [50, 95, 177, 180, 260]})
+ask("overdue", """
+        wire out=uo0
+        mov p, 1
+        mov q, 300
+        mov x, 40
+spin:   dec x, spin
+        do 1 { p: d1 ; q: d0 }
+        do 1 { q: d1 }
+        sync
+        mov y, t
+        st y, [0]
+""")
+ask("long overdue", """
+        wire out=uo0
+        mov p, 1
+        mov q, 300
+        mov x, 12000
+spin:   dec x, spin
+        do 1 { p: d1 ; q: d0 }
+        do 1 { q: d1 }
+""", end=45000)
+ask("no delay", """
+        wire out=uo0 ck=uo1
+        mov p, 0
+        mov q, 100
+        do 1 { q: d1 ; p: c1 }
+        do 1 { q: d0 }
+""")
+ask("spawn", """
+        wire out=uo0
+        mov p, 100
+        mov q, 200
+        mov h, 9
+        mov y, 0x55
+        do 1 { q: d1 }
+        sync
+        spawn other
+        mov x, 1
+        st x, [0]
+        halt
+other:  do 1 { p: d0 }
+        st y, [1]
+        mov x, t
+        st x, [2]
+""")
 
 
 @cocotb.test()
