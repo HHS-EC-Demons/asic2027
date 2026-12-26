@@ -1,13 +1,14 @@
-# spi flash of 256 bytes, one thread, modes 0 and 3, cs uio0, mosi uio1, miso uio2, sck uio3
+# spi flash of 256 bytes, one thread answers, modes 0 and 3, cs uio0, mosi uio1, miso uio2, sck uio3
 # bytes sit at data words 256 to 511, commands 9f 03 0b 05 06 04 02
 .equ IMG 256
 .equ SR 0               # status, bit 1 write enabled, bit 0 busy
 .word SR 0
 
+        wire ck=uio0 out=uio2
+        spawn letgo
 start:  guard off
-        wire in=uio1 ck=uio0 out=uio2
+        wire ck=uio0
         mov h, start
-        do 1 { now: dz }
         do 1 { fall: }
         wire in=uio1 ck=uio3 out=uio2
         guard uio0 high                 # a frame ends when select rises
@@ -73,3 +74,6 @@ byte:   do 8 { rise: get }
 wrote:  mov x, 0
         st x, [SR]
         jmp start
+
+letgo:  do 1 stream { rise: dz }        # miso goes free as soon as select rises
+        sync
