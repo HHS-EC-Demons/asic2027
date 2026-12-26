@@ -1,6 +1,6 @@
 name: strategy
 
-# tries several settings up to timing after clock tree
+# tries several settings up to a rough route
 on:
   push:
     branches: [dev]
@@ -15,12 +15,17 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: hold05
-            set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.05}'
-          - name: hold00
-            set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.0}'
-          - name: levels
-            set: '{"CTS_BALANCE_LEVELS": true}'
+          - name: base
+          - name: parts
+            set: '{"SYNTH_HIERARCHY_MODE": "deferred_flatten"}'
+          - name: twelve
+            threads: 12
+          - name: ten
+            threads: 10
+          - name: eight
+            threads: 8
+          - name: dense
+            set: '{"PL_TARGET_DENSITY_PCT": 85}'
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -37,8 +42,14 @@ jobs:
       - name: install tools
         run: |
           pip install -r tt/requirements.txt librelane==3.1.0
-          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.STAMidPNR-2"|' tt/project.py
-          jq '. + ${{ matrix.set }}' src/config.json > c.json && mv c.json src/config.json
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.GlobalRouting --skip OpenROAD.ResizerTimingPostCTS"|' tt/project.py
+          jq '. + {"GRT_OVERFLOW_ITERS": 5} + ${{ matrix.set || '{}' }}' src/config.json > c.json && mv c.json src/config.json
+      - name: change thread count
+        if: matrix.threads
+        run: |
+          sed -i 's/parameter N = 16/parameter N = ${{ matrix.threads }}/' src/*.v
+          sed -i 's/output wire \[N-1:0\] s_/output wire [15:0] s_/' src/core.v
+          jq '. + {"RUN_LINTER": 0}' src/config.json > c.json && mv c.json src/config.json
       - name: run
         run: |
           ./tt/tt_tool.py --create-user-config --pdk $PDK
@@ -46,22 +57,17 @@ jobs:
       - name: report
         if: always()
         run: |
-          ls runs/wokwi | tail -5
+          ls runs/wokwi | tail -3
           grep -h "Chip area" runs/wokwi/*yosys-synthesis/reports/stat.rpt | tail -2
-          grep -hE "GPL-0019|GPL-0018|GPL-0301|GPL-0302" harden.log | tail -6
-          head -v -n 1 runs/wokwi/*/runtime.txt | paste - - - | sort -t: -k2 | tail -80
-          net=$(ls -d runs/wokwi/*stamidpnr* | sort | tail -1)/state_in.json
-          jq -r .nl $net | xargs cat | grep -oE "^ *sg13cmos5l_[a-z0-9_]+ +[a-z_]+[0-9]+ " |
-            sed -E 's/[0-9]+ $//' | sort | uniq -c | sort -k1nr | grep -vE " _+$" | head -60
-          jq -r '.metrics | to_entries[] | select(.key | test("(setup|hold)(_r2r)?__(ws|tns)|vio__count|instance__(area|utilization)|max_slew|max_cap")) | "\(.key) \(.value)"' runs/wokwi/*stamidpnr*/state_out.json | tail -60
-          find runs/wokwi/*stamidpnr* -name 'max.rpt' | sort | tail -3 | xargs -n1 head -90
-          find runs/wokwi/*stamidpnr* -name '*skew*.rpt' | sort | tail -6 | xargs -n1 head -40
-          grep -iE "unknown|unrecognized|deprecated" harden.log | head
+          grep -hE "GPL-0019|DPL-0022|GRT-0018|GRT-0014" harden.log | tail -8
+          grep -hA 14 "Final congestion report" harden.log | tail -15
+          odb=$(ls runs/wokwi/*-openroad-globalplacement/*.odb | tail -1)
+          docker run --rm -v $PWD:/w -w /w -e ODB=$odb ghcr.io/librelane/librelane:3.1.0 \
+            openroad -exit -no_splash -python .github/wires.py
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: strategy-${{ matrix.name }}
           path: |
             harden.log
-            runs/wokwi/*sta*
             runs/wokwi/*yosys-synthesis/reports
