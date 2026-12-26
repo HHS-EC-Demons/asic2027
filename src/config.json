@@ -15,6 +15,12 @@
   "//": "Users have reported that values up to 80 worked well for them.",
   "PL_TARGET_DENSITY_PCT": 70,
 
+  "//": "Settings with least routing overflow in .github/workflows/strategy.yaml",
+  "PL_ROUTABILITY_DRIVEN": 0,
+  "PL_MAX_PHI_COEFFICIENT": 1.02,
+  "REPAIR_MAX_FANOUT": 200,
+  "MAX_FANOUT_CONSTRAINT": 200,
+
   "//": "Small cells first, and one clock gate for each register of 8 bits or more",
   "SYNTH_ABC_STRATEGY_SCRIPT": "dir::map.abc",
   "SYNTH_CLOCKGATE_MIN_WIDTH": 8,
@@ -27,7 +33,7 @@
   "CLOCK_PERIOD": 16.666,
 
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
-  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
+  "PL_RESIZER_HOLD_SLACK_MARGIN": 0.05,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,
 
   "//": "RUN_LINTER, LINTER_INCLUDE_PDK_MODELS - Disabling the linter is not recommended!",
@@ -41,7 +47,10 @@
   "//": "Power for both memories comes from extra stripes drawn after pdngen",
   "meta": {
     "flow": "Classic",
-    "substituting_steps": {"+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes"}
+    "substituting_steps": {
+      "+OpenROAD.GeneratePDN": "Project.ExtendPowerStripes",
+      "OpenROAD.RepairDesignPostGPL": "Project.RepairDesign"
+    }
   },
   "MACROS": {
     "RM_IHPSG13_1P_512x32_c2_bm_bist": {
