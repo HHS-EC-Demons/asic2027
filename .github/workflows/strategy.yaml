@@ -15,17 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: base
           - name: parts
             set: '{"SYNTH_HIERARCHY_MODE": "deferred_flatten"}'
-          - name: twelve
-            threads: 12
-          - name: ten
-            threads: 10
-          - name: eight
-            threads: 8
-          - name: dense
-            set: '{"PL_TARGET_DENSITY_PCT": 85}'
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -42,7 +33,7 @@ jobs:
       - name: install tools
         run: |
           pip install -r tt/requirements.txt librelane==3.1.0
-          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.GlobalRouting --skip OpenROAD.ResizerTimingPostCTS"|' tt/project.py
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.GlobalPlacement"|' tt/project.py
           jq '. + {"GRT_OVERFLOW_ITERS": 5} + ${{ matrix.set || '{}' }}' src/config.json > c.json && mv c.json src/config.json
       - name: change thread count
         if: matrix.threads
