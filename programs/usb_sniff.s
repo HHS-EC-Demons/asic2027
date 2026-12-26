@@ -10,10 +10,13 @@
         wire in=uio0 ck=uio1
         spawn watch
         mov h, next
+        jmp next
+short:  mode                    # a sync broke off, so forget its limit
 next:   mov q, 14
         do 1 { rise: }          # d- rises at bits 0, 2, 4 and 6 of a sync
         mode limit
         do 2 stream { rise: get }
+        mov h, short
         mov p, 22               # from bit 4 of a sync to middle of a first pid bit
         mov y, io
         idle                    # in time for bit 6
@@ -21,6 +24,7 @@ next:   mov q, 14
         do 8 stream { p: get ispair }
         mov p, 5
         mov q, 2
+        mov h, next
         mov y, io
         xor y, 1                # first bit was held against j, not k
 byte:   push 3, y
