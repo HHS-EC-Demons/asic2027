@@ -208,3 +208,92 @@ class Model:
         else:
             th.pending[w] = v
         th.held[w] = v
+
+    # ---- bursts ----
+    def port(self, th, c):
+        """run a burst for one clock, False is a failed claim"""
+        b, m, r = th.run, th.mode, th.r
+        now = self.tape["at"] if m.tape and self.tape else c
+        step = self.step if m.tape else 1
+        wi, wk = r[PINS] & 31, r[PINS] >> 5 & 31
+        inp, old = (self.lv >> wi & 1) ^ m.inv_in, (self.was >> wi & 1) ^ m.inv_in
+        ck, ck_old = (self.lv >> wk & 1) ^ m.inv_ck, (self.was >> wk & 1) ^ m.inv_ck
+        if r[GUARD] & 64 and (self.lv >> (r[GUARD] & 31) & 1) == r[GUARD] >> 5 & 1:
+            return False
+        e = b.events[b.at]
+        trig = AT_ONCE if b.first else e.trig
+        if m.sync and ck != ck_old:
+            b.moved = now + r[Q]
+        due = now
+        if trig in (ON_P, ON_Q):
+            due = th.t + r[P if trig == ON_P else Q] if b.moved is None else b.moved
+            if now < due:
+                return True
+            if due <= now - step:
+                th.late = 1
+        elif trig == HIGH:
+            if not ck or now < self.since[wk] + r[P]:
+                return True
+        elif trig in (RISE, FALL, EDGE):
+            if e.claim == ISSAME and old != th.last:
+                return False
+            if ck == ck_old or trig != EDGE and ck != (trig == RISE):
+                return not (m.limit and now >= th.t + r[Q])
+            inp = old           # in is sampled one clock before an edge
+        b.first, b.moved, th.t = 0, None, due
+        self.active = True
+        return self.fire(th, b, e, inp, ck, c)
+
+    def fire(self, th, b, e, inp, ck, c):
+        m = th.mode
+        at = b.round if m.lsb else b.n - 1 - b.round
+        extra = m.stuff and th.count >= m.stuff     # this round is a stuffed bit
+        out = (th.prior ^ 1 if m.same else 0) if extra else b.word >> at & 1
+        bit = int(inp == th.last) if m.nrzi else inp
+        wo = th.r[PINS] >> 10 & 31
+        mine = th.held.get(wo, self.wires.get(wo))
+        mine = (1 if mine is None else mine) ^ m.inv_out
+        if not [True, inp == 0, inp == 1, inp == mine, bit == out, inp == th.last,
+                inp != th.last, inp != ck][e.claim]:
+            return False
+        if e.get:
+            th.last, b.bit = inp, bit
+            if not extra:
+                b.got |= bit << at
+        if e.data:
+            put = out ^ (e.data == PUTN)
+            if m.nrzi:
+                put = mine if put else 1 - mine
+            v = [None, put, put, 0, 1, None, inp, 1 - mine][e.data]
+            self.drive(th, wo, None if v is None else v ^ m.inv_out, c)
+            if m.diff:
+                self.drive(th, th.r[PINS] >> 5 & 31, None if v is None else 1 - v ^ m.inv_ck, c)
+        if e.ck:
+            self.drive(th, th.r[PINS] >> 5 & 31, None if e.ck == 3 else (e.ck == 2) ^ m.inv_ck, c)
+        b.at += 1
+        if b.at == len(b.events):
+            b.at = 0
+            self.round(th, b, out if b.puts else b.bit, extra)
+        return True
+
+    def round(self, th, b, bit, extra):
+        """every round moves one bit, unless that bit was stuffed"""
+        m = th.mode
+        if m.stuff and (b.puts or b.gets):
+            if m.same:
+                th.count = th.count + 1 if bit == th.prior and not extra else 1
+                th.prior = bit
+            else:
+                th.count = th.count + 1 if bit and not extra else 0
+            if extra:
+                return
+        b.round += 1
+        if b.round < b.n:
+            return
+        if b.gets:
+            th.word = b.word >> b.n << b.n | b.got if b.puts else b.got
+        b.round = b.got = 0
+        if b.stream and b.puts and th.out is not None:
+            b.word, th.out = th.out, None
+        elif not b.stream or b.puts:
+            th.run = None
