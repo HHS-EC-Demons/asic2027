@@ -7,7 +7,7 @@ import { chromium } from "playwright";
 const SITE = join(import.meta.dirname, "../../site");
 const SHOTS = join(import.meta.dirname, "../../shots");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json" };
-mkdirSync(join(SHOTS, "small"), { recursive: true });
+mkdirSync(SHOTS, { recursive: true });
 
 let sent = 0; // bytes a first visit downloads
 const server = createServer((req, res) => {
@@ -50,11 +50,7 @@ async function measure(page, name) {
   if (found.small.length) fault(`${name} has small text in ${found.small}`);
 }
 
-// a full picture, and a small one light enough for a log
-async function shoot(page, name) {
-  await page.screenshot({ path: join(SHOTS, `${name}.png`) });
-  await page.screenshot({ path: join(SHOTS, "small", `${name}.jpg`), type: "jpeg", quality: 45 });
-}
+const shoot = (page, name) => page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: true });
 
 const DEVICES = [
   ["uart", { wire: "2", baud: "115200" }, "UART on wire 2, 115200 baud, normal levels"],
@@ -98,7 +94,7 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
   // a line of a list works from a keyboard, and a run stops when told
   await page.focus("#log button");
   await page.keyboard.press("Enter");
-  if (await page.locator("#log [aria-current]").count() !== 1) fault(`no guess picked at ${size}`);
+  await page.waitForSelector("#log [aria-current]", { timeout: 3000 }).catch(() => fault(`no guess picked at ${size}`));
   await page.click("#run");
   await page.click("#run");
   if (await page.textContent("#verdict") !== "This run stopped.") fault(`run went on at ${size}`);
