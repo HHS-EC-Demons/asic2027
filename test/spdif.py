@@ -47,7 +47,7 @@ async def play(line, levels, rate=48000, jitter=0, flip=0):
             last = v
 
 
-async def record(chip, n, timeout_us=200):
+async def record(chip, n):
     """n edges of uo0"""
     out = []
     level = chip.uo(0)
