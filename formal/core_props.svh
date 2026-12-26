@@ -104,6 +104,7 @@
       count_in_range : assert (cp != 4'd15 && from_tid < N);
       parent_runs_nothing : assert (~(d_v & ~d_host & d_tid == from_tid) & ~(x_v & ~x_host & x_tid == from_tid));
       parent_has_no_burst : assert (~run[from_tid]);
+      parent_is_whole : assert (~fill[from_tid]);
       if (cp > 1) parent_is_written : assert (~((m_v | m_yv) & m_tid == from_tid));
     end
     for (b = 0; b < N; b = b + 1)
