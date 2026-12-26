@@ -22,12 +22,11 @@
     // a word written into an empty register stays until some burst takes it
     if ($past(wb_en & (wb_dst == 4'd5) & (hs != H_OUT) & ~load & ~arm & ~deliver & ~(x_here & x_idle)))
       word_is_kept : assert (hs == H_OUT);
+    // a burst that moves no bits ends after its rounds, even while a stuffed bit is due
+    if ($past(go & it_end & (rem_n == 5'd0) & ~str & ~has_out & ~has_in)) wait_ends : assert (~run);
     // nothing left over from an earlier owner of this slot
     if ($past(load)) starts_clean : assert (~run & ~rf & ~late & (w == W_NONE));
   end
-
-  // a burst that moves no bits would never end while a stuffed bit is due
-  always @* if (rst_n & alive & ~run) nothing_owed : assert (~owe);
 
   // clocks since last event while no burst runs, counted without wrapping
   wire f_wr = wb_en & (wb_dst == 4'd9);
