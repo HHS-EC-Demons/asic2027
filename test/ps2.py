@@ -91,3 +91,55 @@ class Device(Lines):
             self.clk(1)
             self.data(1)
             self.got.append(v & 255)
+
+
+class Host(Lines):
+    def __init__(self, board):
+        super().__init__(board, "host")
+
+    async def receive(self):
+        """one frame, with every time in it checked"""
+        b, v = self.b, 0
+        for i in range(11):
+            await b.fall(CLK)
+            t = now()
+            if i:
+                assert 30 * US <= t - rise <= 50 * US, f"clock high for {(t - rise) / US} us"
+            setup = t - b.since[DATA]
+            if setup < 50 * US:
+                assert 5 * US <= setup <= 25 * US, f"data moved {setup / US} us before clock"
+            v |= b.level[DATA] << i
+            await b.rise(CLK)
+            rise = now()
+            assert 30 * US <= rise - t <= 50 * US, f"clock low for {(rise - t) / US} us"
+        assert v & 1 == 0 and v >> 10 == 1, "bad start or stop"
+        byte = v >> 1 & 255
+        assert v >> 9 & 1 == odd(byte), "bad parity"
+        return byte
+
+    async def stop(self, us=100):
+        """hold a device off"""
+        self.clk(0)
+        await Timer(us, "us")
+        self.clk(1)
+
+    async def send(self, byte, spoil=0):
+        """true if a device takes it"""
+        b = self.b
+        v = byte | (odd(byte) ^ spoil) << 8 | 1 << 9
+        self.clk(0)
+        await Timer(110, "us")
+        self.data(0)
+        await Timer(5, "us")
+        self.clk(1)
+        for i in range(10):
+            await First(b.moved[CLK].wait(), Timer(15, "ms"))
+            if b.level[CLK]:
+                await b.fall(CLK)
+            await Timer(1, "us")
+            self.data(v >> i & 1)
+            await b.rise(CLK)
+        await b.fall(CLK)
+        took = b.level[DATA] == 0
+        await b.rise(CLK)
+        return took
