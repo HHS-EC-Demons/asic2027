@@ -209,6 +209,97 @@ bad:    st x, [1]
         do 1 { p: d1 ; p: d0 }
 """, {"ui1": [15]})
 
+ask("compute corners", """
+        mov x, 0x8421
+        mov y, 17
+        shl z, x, y
+        st z, [0]
+        shr z, x, y
+        st z, [1]
+        shl z, x, 16
+        st z, [2]
+        mov z, pc
+        st z, [3]
+        jal z, next
+next:   st z, [4]
+        par z, x, 0x0421
+        st z, [5]
+        rev z, x, 5
+        st z, [6]
+        mov x, 0
+        dec x, over
+        mov x, 77
+over:   st x, [7]
+""")
+ask("address corners", """
+        mov z, 9
+        mov x, 0x1111
+        st x, [my+z]
+        st x, [my+18]
+        mov x, 0x2222
+        mov z, 514
+        st x, [z]
+        mov x, 0x3333
+        mov z, 0xFFFE
+        st x, [z+3]
+        ld y, [my+2]
+        st y, [3]
+""", mem=[(0, 8), (258, 1), (265, 1)])
+ask("state word", """
+        wire in=ui1 out=uo0
+        mov p, 100
+        mov x, stat
+        st x, [0]
+        mov io, 5
+        mov x, stat
+        st x, [1]
+        do 1 { p: put }
+        mov x, stat
+        st x, [2]
+        sync
+        mov x, stat
+        st x, [3]
+        do 1 { p: get }
+        sync
+        mov x, stat
+        st x, [4]
+        mov io, 6
+        mov x, stat
+        st x, [5]
+        mov y, io
+        st y, [6]
+        mov x, stat
+        st x, [7]
+""", high=["ui1"])
+ask("read back own word", "mov io, 5\n mov x, io\n st x, [0]\n")
+ask("word survives a later burst", """
+        wire in=ui1 out=uo0
+        mov p, 30
+        do 2 { p: get }
+        do 1 { p: d1 }
+        mov x, io
+        mov y, t
+        st x, [0]
+        st y, [1]
+""", high=["ui1"])
+ask("bad stop bit", """
+        wire in=ui1 out=uo0
+        mov p, 30
+        mov h, bad
+        do 2 { p: get }
+        do 1 { p: is0 d1 }
+        mov x, io
+        st x, [0]
+        mov x, 1
+        st x, [1]
+        halt
+bad:    mov x, t
+        st x, [2]
+        mov x, stat
+        st x, [3]
+        do 1 { p: d1 }
+""", high=["ui1"])
+
 
 @cocotb.test()
 async def answers(dut):
