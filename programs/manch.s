@@ -3,7 +3,7 @@
 #   dsend  differential, out uo0, a 0 also flips at start  dhear  its receiver, in ui0
 # queue 0 takes bytes with 0x100 on a last one, sent low bit first after a preamble
 # queue 1 gives clocks per bit, plus 1 if plain wires are swapped, then bytes, then 0x100
-# receivers find rate and polarity, plain ones with 16 copies and others with 8
+# receivers find a rate, plain ones also polarity among first 6 rates, with 12 copies
 .equ HALF 30            # half a bit in clocks for a sender, 6 or more
 .equ LEAD 40            # clocks before a preamble
 .equ FLIP 0             # 4 sends plain with wires swapped
@@ -61,9 +61,9 @@ rest:   do 1 { now: }           # quiet for eight bits
 
 hear:   mark ui0                # tape time stands still while copies compute
         wire in=tape0 ck=tape0
-        fork 16                 # 8 rates, straight and swapped
-        and z, x, 7
-        shr x, 3
+        fork 12                 # 6 rates, straight and swapped
+        shr z, x, 1
+        and x, 1
         or x, BASE
         jal y, rate
 lock:   mov h, hear
