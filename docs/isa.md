@@ -118,7 +118,7 @@ Shared words 0 to 127 are free, 128 to 255 hold queues, and 256 to 511 hold priv
 | `pin uo1, high` | drive a wire `low`, `high`, or `off` |
 | `irq` | raise irq pin for a host |
 | `sync` | wait until a burst ends |
-| `idle` | stop a burst |
+| `idle` | stop a burst and empty `io` |
 | `halt` | end this thread and its burst |
 
 ## Guesses
