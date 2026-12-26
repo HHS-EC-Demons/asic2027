@@ -1,0 +1,50 @@
+name: mutate
+
+# changes one symbol of rtl at a time, some test has to fail each time
+on:
+  push:
+    branches: [dev, timer, bus]
+    paths:
+      - .github/workflows/mutate.yaml
+  workflow_dispatch:
+
+jobs:
+  hunt:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r test/requirements.txt
+      - run: python3 test/mutants.py ${{ matrix.part }} 20 | tee part_${{ matrix.part }}.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutants-${{ matrix.part }}
+          path: part_*.txt
+
+  count:
+    needs: hunt
+    if: always()
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mutants-*
+          merge-multiple: true
+      - name: count changes by file and by test
+        run: |
+          cat part_*.txt | sort -V > all.txt
+          awk -F' [|] ' '{split($1, a, /[ :]/); n[a[2]]++; if ($3 == "missed") m[a[2]]++; if ($3 == "no build") b[a[2]]++}
+            END {for (f in n) print f, n[f] - b[f], "changes,", m[f] + 0, "missed"}' all.txt | sort
+          cut -d'|' -f3 all.txt | sort | uniq -c | sort -rn
+          grep '| missed |' all.txt
