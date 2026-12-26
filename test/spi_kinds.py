@@ -83,3 +83,37 @@ class Part:
         for _ in range(n):
             v = v << 1 | (await self.take([self.data]))[0]
         return v
+
+
+class Display(Part):
+    """9 bit words, 66 ns a clock to write and 150 ns to read, answers within 50 ns"""
+
+    low = high = 15
+    before = after = 10
+    ident = {0xDA: 0x7C, 0xDB: 0x89, 0xDC: 0xF0}
+
+    def __init__(self, board, cs, sck, data):
+        super().__init__(board, cs, sck, data)
+        self.words = []
+
+    async def frame(self):
+        assert self.b.level[self.sck] == 0
+        while True:
+            v = await self.byte(9)
+            self.words.append((v >> 8, v & 255))
+            if v in self.ident:
+                await self.reply(self.ident[v])
+
+    async def reply(self, v):
+        self.low = self.high = 60
+        for i in reversed(range(8)):
+            await self.to(0)
+            await Timer(10, "ns")
+            self.let_go()
+            await Timer(40, "ns")
+            assert not int(self.b.chip.dut.uio_oe.value) >> self.data & 1
+            self.b.drive(self.data, v >> i & 1, "part")
+            await self.to(1)
+
+    def end(self):
+        self.low = self.high = 15
