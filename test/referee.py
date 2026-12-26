@@ -145,39 +145,129 @@ def cases():
            start + ["Data: 0x44"] + start + [f"Data: 0x{b:02x}" for b in [0xBE] + pad + [onewire.crc8(pad)]])
     captured = 0b0001_00001
     yield ("jtag", "test_jtag", "jtag_host/half=60", 1e7, "jtag:tms=io0:tdi=io1:tdo=io2:tck=io3",
-           r"jtag-1: (.*)", None)
-    yield ("swd", "test_swd", "swd_host", 1.2e8, "swd:swclk=io2:swdio=io3", r"swd-1: (.*)", None)
-    yield ("mdio", "test_mdio", "mdio_controller/half=12", 5e7, "mdio:mdc=io2:mdio=io3", r"mdio-1: (.*)", None)
+           r"jtag-1: ([ID]R T.*)",
+           jtag_scan("DR", 64, 0, 0x4BA00477 << 32 | 0x06433041)
+           + jtag_scan("IR", 9, 0x1FF, captured) + jtag_scan("DR", 18, 0x2BEEF, 0x2BEEF << 2 & 0x3FFFF)
+           + jtag_scan("DR", 1, 1, 0)
+           + jtag_scan("IR", 9, 2 << 5 | 31, captured) + jtag_scan("DR", 33, 0, 0x4BA00477 << 1)
+           + jtag_scan("IR", 9, 15 << 5 | 3, captured) + jtag_scan("DR", 19, 0x15A5A | 1 << 18, 0)
+           + jtag_scan("DR", 19, 0, 0x15A5A)
+           + jtag_scan("IR", 9, 8 << 5 | 31, captured) + jtag_scan("DR", 33, 0xCAFEF00D << 1, 0))
+    yield ("swd", "test_swd", "swd_host/clocks=0", 1.2e8, "swd:swclk=io2:swdio=io3", r"swd-1: (.*)",
+           ["LINERESET", "IDCODE", "NOREPLY", "LINERESET", "JTAG->SWD", "LINERESET", "IDCODE", "OK", "0x0bc11477",
+            "W CTRL/STAT", "OK", "0x50000000", "R CTRL/STAT", "OK", "0xf0000000", "W AP4", "OK", "0x20000001",
+            "W APc", "OK", "0xffffffff", "R AP4", "OK", "0x00000000", "R APc", "OK", "0x20000001",
+            "RDBUFF", "OK", "0xffffffff"] + ["W AP0", "WAIT"] * 3 + ["W AP0", "OK", "0x12345678"]
+           + ["R AP0", "WAIT"] * 20 + ["R AP0", "FAULT", "W AP0", "FAULT", "W ABORT", "OK", "0x0000001e",
+                                       "R AP0", "OK", "0xffffffff", "RDBUFF", "OK", "0x12345678", ...])
+    phy = [(i * 0x1357 + 0x8001) & 0xFFFF for i in range(32)]
+    yield ("mdio", "test_mdio", "mdio_controller/half=12", 5e7, "mdio:mdc=io2:mdio=io3",
+           r"mdio-1: ((?:ADDR: .... )?(?:READ: |WRITE:) .*)",
+           ["WRITE: BEEF PHYAD: 09 REGAD: 04", "READ:  BEEF PHYAD: 09 REGAD: 04",
+            f"READ:  {phy[31]:04X} PHYAD: 09 REGAD: 31", "READ:  FFFF PHYAD: 10 REGAD: 04 ERROR",
+            "ADDR: C000 WRITE: 1234 PRTAD: 09 DEVAD: 01", "ADDR: C000 READ:  1234 PRTAD: 09 DEVAD: 01",
+            "ADDR: C001 READ:  8765 PRTAD: 09 DEVAD: 01", "ADDR: C001 READ:  8765 PRTAD: 09 DEVAD: 01"])
+    word = [(i * 1021 + 77) & 0xFFFF for i in range(64)]
+    read = lambda a, v: ["Read word", f"Address: 0x{a:04x}", f"Data: 0x{v:04x}"]
+    write = lambda a, v: ["Write word", f"Address: 0x{a:04x}", f"Data: 0x{v:04x}"]
     yield ("microwire", "test_microwire", "microwire_controller/half=30", 2e7,
            "microwire:cs=io0:sk=io3:si=io1:so=io2,eeprom93xx:addresssize=6:wordsize=16",
-           r"eeprom93xx-1: (.*)", None)
-    yield ("ps/2", "test_ps2", "ps2_host", 1e6, "ps2:clk=io2:data=io3", r"ps2-1: (.*)", None)
-    yield ("nec", "test_nec_tx", "senders", 1e6, "ir_nec:ir=light0:polarity=active-low", r"ir_nec-1: (.*)", None)
+           r"eeprom93xx-1: ((?:Read|Erase|Write) .*|Address: .*|Data: .*)",
+           read(0, word[0]) + read(63, word[63]) + read(21, word[21]) + write(5, 0x1234) + read(5, word[5])
+           + ["Write enable"] + write(5, 0xA5C3) + read(5, 0xA5C3)
+           + ["Erase word", "Address: 0x0006"] + read(6, 0xFFFF) + read(7, word[7])
+           + ["Write all memory", "Data: 0x0ff1"] + read(40, 0x0FF1) + ["Write disable"])
+    yield ("ps/2", "test_ps2", "ps2_host_slow", 1e6, "ps2:clk=io2:data=io3", r"ps2-1: (Data: .*|Parity .*)",
+           ["Data: aa", "Parity OK", "Data: f3", "Parity OK"])
+    yield ("nec", "test_nec_tx", "senders", 1e6, "ir_nec:ir=light0:polarity=active-low",
+           r"ir_nec-1: ((?:Address|Command)#?: .*)",
+           ["Address: 0x04", "Address#: 0xFB", "Command: 0x16", "Command#: 0xE9"])
     yield ("rc5", "test_rc5", "rc5", 1e6, "ir_rc5:ir=light0:polarity=active-low:protocol=extended",
-           r"ir_rc5-1: (.*)", None)
-    yield ("rc6", "test_rc6", "rc6", 1e6, "ir_rc6:ir=light0", r"ir_rc6-1: (.*)", None)
-    yield ("sirc", "test_sirc", "both_ways", 1e6, "ir_sirc:ir=light0:polarity=active-low", r"ir_sirc-1: (.*)", None)
+           r"ir_rc5-1: (CMD\[6\]#: \d|Togglebit: \d|Address: \d+|Command: \d+)",
+           [x for w in (0x1175, 0x0AAA) for x in (
+               f"CMD[6]#: {w >> 12}", f"Togglebit: {w >> 11 & 1}", f"Address: {w >> 6 & 31}",
+               f"Command: {(1 - (w >> 12)) << 6 | w & 63}")])
+    yield ("rc6", "test_rc6", "rc6", 1e6, "ir_rc6:ir=light0:polarity=active-low", r"ir_rc6-1: ((?:Address|Data): ..)",
+           ["Address: 04", "Data: A5", "Address: FF", "Data: 00"])
+    yield ("sirc", "test_sirc", "both_ways", 1e6, "ir_sirc:ir=light0:polarity=active-low",
+           r"ir_sirc-1: ((?:Command|Address): .*)",
+           [x for v in (0x0B5, 0x7F80) for x in (f"Command: 0x{v & 127:02X}", f"Address: 0x{v >> 7:02X}")])
     yield ("wiegand", "test_wiegand", "both_roles", 1e6, "wiegand:d0=uo0:d1=uo1:active=low:bitwidth_ms=1",
-           r"wiegand-1: (.*)", None)
-    yield ("dali", "test_dali_ctrl", "asks_a_gear", 1e6, "dali:dali=uo0:polarity=active-low", r"dali-1: (.*)", None)
-    yield ("s/pdif", "test_spdif", "sends", 1e8, "spdif:data=uo0", r"spdif-1: (.*)", None)
-    yield ("ws2812", "test_ws2812", "strip", 2e7, "rgb_led_ws281x:din=uo0", r"rgb_led_ws281x-1: (#.*)", None)
-    yield ("cec", "test_cec", "both_roles", 1e5, "cec:cec=io0", r"cec-1: (.*)", None)
+           r"wiegand-1: (\d+ bits .*)",
+           ["26 bits " + "".join(map(str, test_wiegand.to_bits(*card))) for card in ((0xFF, 0xFFFE), (0x5A, 0x1C37))])
+    yield ("dali", "test_dali_ctrl", "asks_a_gear", 1e6, "dali:dali=uo0:polarity=active-low",
+           r"dali-1: (Raw data: .*|Short address: .*|Command: .*)",
+           ["Raw data: 0B", "Raw data: A0", "Short address: 5", "Command: 160 (Query Level)"])
+    tone = [f"Audio 0x{v << 8:x}" for pair in test_spdif.tone(200) for v in pair]
+    yield ("s/pdif", "test_spdif", "sends", 1e8, "spdif:data=uo0", r"spdif-1: (Audio 0x.*)", [..., *tone, ...])
+    r = random.Random(3)
+    strips = [[r.randrange(256) for _ in range(180)], [0xFF, 0x00] * 90, [0xA5] * 9]
+    yield ("ws2812", "test_ws2812", "strip/.*size=3.*", 2e7, "rgb_led_ws281x:din=uo0",
+           r"rgb_led_ws281x-1: (#.*)",
+           [f"#{red:02x}{green:02x}{blue:02x}" for f in strips for green, red, blue in runs(f, 3)])
+    yield ("cec", "test_cec", "both_roles", 1e5, "cec:cec=io0", r"cec-1: (0x..|EOM=.)$",
+           ["0x04", "EOM=N", "0x36", "EOM=Y"])
+
+    device, config, keys = list(test_usb.DEVICE), list(test_usb.CONFIG), list(test_usb.KEYS)
+    reports = [2, 0, 0x0B, 0, 0, 0, 0, 0], [0] * 8, [0xFF] * 8
+    light = usb_control(9, [0x21, 9, 0, 2, 0, 0, 1, 0], out=[2]) + usb_reports(reports)
+    begin = usb_control(0, [0x80, 6, 0, 1, 0, 0, 8, 0], device[:8]) + usb_control(0, [0, 5, 9, 0, 0, 0, 0, 0])
     yield ("usb low speed", "test_usb", "keyboard_enumerates/error=0.0", 3e7,
-           "usb_signalling:dp=io0:dm=io1:signalling=low-speed,usb_packet", r"usb_packet-1: ([A-Z0-9]+ .*)", None)
-    yield ("usb full speed", "test_usb_fs", "keyboard_enumerates", 1.2e8,
-           "usb_signalling:dp=io0:dm=io1:signalling=full-speed,usb_packet", r"usb_packet-1: ([A-Z0-9]+ .*)", None)
-    yield ("sd card", "test_sdcard", "large_card/half=8", 3e7,
-           "spi:cs=io0:mosi=io1:miso=io2:clk=io3,sdcard_spi", r"sdcard_spi-1: (.*)", None)
-    yield ("i2s", "test_audio", "audio_controller", 2e7, "i2s:sck=io0:ws=io1:sd=io2", r"i2s-1: (.*)", None)
-    yield ("dht22", "test_dht", "sensor", 1e6, "am230x:sda=io0:device=am230x", r"am230x-1: (.*)", None)
+           "usb_signalling:dp=io0:dm=io1:signalling=low-speed,usb_packet", r"usb_packet-1: ([A-Z0-9]+ .*)",
+           begin + usb_control(9, [0x80, 6, 0, 1, 0, 0, 18, 0], device)
+           + usb_control(9, [0x80, 6, 0, 2, 0, 0, 9, 0], config[:9])
+           + usb_control(9, [0x80, 6, 0, 2, 0, 0, 255, 0], config)
+           + usb_control(9, [0x80, 8, 0, 0, 0, 0, 1, 0], [0]) + usb_control(9, [0, 9, 1, 0, 0, 0, 0, 0])
+           + usb_control(9, [0x80, 8, 0, 0, 0, 0, 1, 0], [1]) + usb_control(9, [0x80, 0, 0, 0, 0, 0, 2, 0], [0, 0])
+           + usb_control(9, [0x21, 10, 0, 0, 0, 0, 0, 0])
+           + usb_control(9, [0x81, 6, 0, 0x22, 0, 0, 63, 0], keys) + light)
+    yield ("usb full speed", "test_usb_fs", "keyboard_enumerates/error=0.0025/jitter=2000.*", 1.2e8,
+           "usb_signalling:dp=io0:dm=io1:signalling=full-speed,usb_packet", r"usb_packet-1: ([A-Z0-9]+ .*)",
+           begin + [f"SOF {3 << 7 | 0x55}"] + usb_control(9, [0x80, 6, 0, 1, 0, 0, 18, 0], device)
+           + usb_control(9, [0x80, 6, 0, 2, 0, 0, 255, 0], config) + usb_control(9, [0, 9, 1, 0, 0, 0, 0, 0])
+           + usb_control(9, [0x80, 8, 0, 0, 0, 0, 1, 0], [1])
+           + usb_control(9, [0x81, 6, 0, 0x22, 0, 0, 63, 0], keys) + light)
+    block = lambda n: ["CMD17", str([(n * 7 + i * 13 + (i >> 8)) & 255 for i in range(512)])]
+    yield ("sd card", "test_sdcard", "large_card/half=8", 3e7, "spi:cs=io0:mosi=io1:miso=io2:clk=io3,sdcard_spi",
+           r"sdcard_spi-1: (?:Command: (A?CMD\d+)|Block data: (.*))",
+           ["CMD0", "CMD8", "CMD59", "CMD55", "ACMD41", "CMD55", "ACMD41", "CMD58"] + block(0) + block(0x20304) + [...])
+    r = random.Random(32 + 1250)
+    played = [r.getrandbits(16) for _ in range(64)]
+    yield ("i2s", "test_audio", "audio_controller/shape=0", 2e7, "i2s:sck=io0:ws=io1:sd=io2", r"i2s-1: (\w+ channel: .*)",
+           [f"{('Left', 'Right')[i % 2]} channel: {v:08x}" for i, v in enumerate(played)] + [...])
+    yield ("dht22", "test_dht", "sensor", 1e6, "am230x:sda=io0:device=am230x",
+           r"am230x-1: (Byte: .*|Humidity: .*|Temperature: .*|Checksum: .*)",
+           [x for a, b, rh, t in ((652, 351, "65.2", "35.1"), (0xFF, 0x8065, "25.5", "-10.1")) for y in [
+               [f"Byte: 0x{v:02x}" for v in dht.frame(a, b)]] for x in (
+                   *y[:2], f"Humidity: {rh} %", *y[2:4], f"Temperature: {t} \u00b0C", y[4], "Checksum: OK")])
+    holding, single, many = "3: Read Holding Registers", "6: Write Single Register", "16: Write Multiple Registers"
+    put = modbus(17, single, "Address 0x9", "Register Value 0xBEEF")
     yield ("modbus", "test_modbus", "reads_and_writes", 4e6,
-           "uart:rx=uo0:tx=ui0:baudrate=115200:parity=even,modbus:scchannel=RX:cschannel=TX",
-           r"modbus-1: (.*)", None)
-    yield ("nes pad", "test_pads", "pad_host/bits=8", 1e6,
-           "spi:cs=io0:clk=io1:miso=io2:cs_polarity=active-high,nes_gamepad", r"nes_gamepad-1: (.*)", None)
-    yield ("spi flash", "test_flash", "flash_commands/prog=flash_guess/mode=0", 3e7,
-           "spi:cs=io0:mosi=io1:miso=io2:clk=io3,spiflash", r"spiflash-1: (.*)", None)
+           "uart:rx=uo0:tx=ui0:baudrate=115200:parity=even,modbus:scchannel=RX:cschannel=TX", r"modbus-1: (.*?)(?: / \d+)?$",
+           modbus(17, holding, "Start at address 0x3E", "Read 2 units of data")
+           + modbus(17, holding, "Byte count: 4", "0x103E", "0x103F") + put + put
+           + modbus(17, many, "Start at address 0xA", "Write 2 Registers", "Byte count: 4",
+                    "Value 0x0", "Value 0xFF", "Value 0xA5", "Value 0x5A")
+           + modbus(17, many, "Start at address 0xA", "Write 2 Registers")
+           + modbus(0, single, "Address 0x1", "Register Value 0x7777"))
+    names, r = ("A", "B", "Select", "Start", "North", "South", "West", "East"), random.Random(8)
+    held = [r.getrandbits(8) for _ in range(4)]
+    yield ("nes pad", "test_pads", "pad_host/bits=8", 1e6, "spi:clk=io1:miso=io2:cpol=1,nes_gamepad",
+           r"nes_gamepad-1: (.*)", [" + ".join(n for i, n in enumerate(names) if v << i & 128) for v in held])
+    r = random.Random(25)
+    data = [r.getrandbits(8) for _ in range(256)]
+    done = list(data)
+    done[0xFE], done[0xFF], done[0] = 0xA1, 0xB2, 0xC3
+    line = lambda name, at, d: f"{name} (addr 0x{at:06x}, {len(d)} bytes): " + " ".join(f"{b:02x}" for b in d)
+    near = test_flash.around
+    yield ("spi flash", "test_flash", "flash_commands/prog=1/mode=0", 3e7,
+           "spi:cs=io0:mosi=io1:miso=io2:clk=io3,spiflash",
+           r"spiflash-1: ((?:Read data|Fast read data|Page program) \(addr .*)",
+           [line("Read data", 0xFE, near(data, 0xFE, 4)), line("Read data", 0x123455, near(data, 0x55, 3)),
+            line("Fast read data", 0x81, near(data, 0x81, 3)), line("Page program", 0x10, [0xA1]),
+            line("Page program", 0xFE, [0xA1, 0xB2, 0xC3]), line("Read data", 0xFD, near(done, 0xFD, 5)),
+            line("Page program", 0x20, [0]), line("Fast read data", 0x20, [done[0x20]]),
+            line("Read data", 0x33, near(done, 0x33, 2)), line("Fast read data", 0x7F, near(done, 0x7F, 2))])
 
 
 def levels(file, rate):
