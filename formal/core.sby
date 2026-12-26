@@ -1,0 +1,27 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 3
+cover: mode cover
+cover: depth 40
+
+[engines]
+smtbmc bitwuzla
+
+[script]
+read -formal -sv core_props.sv
+read -formal -sv core.v thread.v family.v alu.v wires.v tape.v mem.v
+prep -top core_props
+
+[files]
+core_props.sv
+../src/core.v
+../src/thread.v
+../src/family.v
+../src/alu.v
+../src/wires.v
+../src/tape.v
+../src/mem.v

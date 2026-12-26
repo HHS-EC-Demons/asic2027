@@ -1,0 +1,27 @@
+name: formal
+
+on:
+  push:
+    paths:
+      - src/**
+      - formal/**
+      - .github/workflows/formal.yaml
+  workflow_dispatch:
+
+jobs:
+  prove:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [prove, cover]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+      - run: cd formal && sby -f core.sby ${{ matrix.task }}
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: formal-${{ matrix.task }}
+          path: formal/core_${{ matrix.task }}/**/*.vcd
