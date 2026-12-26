@@ -1,7 +1,8 @@
 // light on wires, its shape is what a device really sent
 import * as THREE from "three";
 import { INPUTS, OUTPUTS, PIN } from "./board.js";
-import { DIE, STREET, bond, dieX, dieZ, finger } from "./chip.js";
+import { DIE, bond, finger } from "./chip.js";
+import { TOP } from "./die.js";
 import { COLUMNS } from "./story.js";
 
 const DENSE = 24; // samples on one unit of board
@@ -88,34 +89,29 @@ function strips(paths) {
 }
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
-// one way through board, leg, gold wire and die
-function inward(trace, i, s) {
+// one way through board, leg, gold wire and along an edge of our die to a pin of its layout
+function inward(trace, i, s, port) {
   const { leg: [lx, lz], tip, pad } = finger(s < 0 ? "left" : "right", i);
-  const lane = dieZ(STREET) + i * 0.0125;
   const ends = trace.map(([x, z]) => [v(x, 0.004, z), 0.2, FLAT, 1]);
   const legs = [[v(s * 3.05, 0.09, i * PIN), 0.12, FLAT, 0], [v(s * 2.86, 0.31, i * PIN), 0.12, FLAT, 0], [v(s * 2.52, 0.31, i * PIN), 0.12, FLAT, 0]];
   const gold = [[v(lx, 0.305, lz), 0.1, 0.5, 0], [v(tip[0], 0.305, tip[1]), 0.06, 0.4, 0]];
   const wire = bond(tip, pad).getPoints(14).map((p) => [p, 0.035, SMALL * 1.6, 0]);
-  const edge = s * (DIE.w / 2 - 0.009 - (i + 1.5) * 0.011), top = DIE.top + 0.004; // up along a free edge, then into our street
-  const die = [[v(pad[0], top, pad[1]), 0.016, SMALL, 0], [v(edge, top, pad[1]), 0.012, SMALL, 0], [v(edge, top, lane), 0.012, SMALL, 0], [v(edge - s * 0.06, top, lane), 0.012, SMALL, 0.6]];
-  return { ends, rest: [...legs, ...gold, ...wire, ...die], lane };
+  const edge = s * (DIE.w / 2 + 0.024 - (i + 1.5) * 0.008), back = -DIE.d / 2 - 0.024 + (i + 1.5) * 0.008, y = TOP + 0.004;
+  const die = [[v(pad[0], y, pad[1]), 0.016, SMALL, 0], [v(edge, y, pad[1]), 0.01, SMALL, 0], [v(edge, y, back), 0.01, SMALL, 0],
+    [v(port.x, y, back), 0.01, SMALL, 0], [v(port.x, y, port.z), 0.008, SMALL, 0]];
+  return [...ends, ...legs, ...gold, ...wire, ...die];
 }
 
 export class Signals {
-  constructor(group) {
+  constructor(group, die) {
     this.map = new THREE.DataTexture(new Uint8Array(COLUMNS * 4).fill(255), COLUMNS, 4, THREE.RedFormat);
     this.map.unpackAlignment = 1;
     this.map.minFilter = this.map.magFilter = THREE.NearestFilter;
     this.map.needsUpdate = true;
     this.shared = { wave: { value: this.map }, head: { value: 0 }, columns: { value: 64 } };
-    const ins = INPUTS.map((trace, k) => {
-      const { ends, rest, lane } = inward(trace, k - 1.5, -1);
-      return [...ends, ...rest, [v(dieX(1425), DIE.top + 0.004, lane), 0.012, SMALL, 0.6]];
-    });
-    const outs = OUTPUTS.map((trace, k) => {
-      const { ends, rest, lane } = inward([...trace].reverse(), k - 1.5, 1);
-      return [[v(dieX(1425), DIE.top + 0.004, lane), 0.012, SMALL, 0.6], ...rest.reverse(), ...ends.reverse()];
-    });
+    const port = (name) => die.at(...die.die.ports[name].map((v) => v / 1000));
+    const ins = INPUTS.map((trace, k) => inward(trace, k - 1.5, -1, port(`uio_in[${k}]`)));
+    const outs = OUTPUTS.map((trace, k) => inward([...trace].reverse(), k - 1.5, 1, port(`uo_out[${7 - k}]`)).reverse());
     this.in = this.make(group, ins);
     this.out = this.make(group, outs);
   }
