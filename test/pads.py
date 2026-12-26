@@ -198,8 +198,10 @@ class PsxConsole:
                 await Timer(self.half, "ns")
             out.append(got)
             start = now()
-            await First(b.fall(ACK), Timer(100, "us"))
-            if b.level[ACK]:
+            ack = cocotb.start_soon(b.fall(ACK))
+            await First(ack, Timer(100, "us"))
+            if not ack.done():
+                ack.cancel()
                 break
             self.waits.append((now() - start) // 1000)
             await b.rise(ACK)
