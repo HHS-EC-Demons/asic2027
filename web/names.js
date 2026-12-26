@@ -18,6 +18,54 @@ export function guess(round, copy) {
   return baud ? { kind: "uart", wire: copy & 3, baud, inverted: round > 7 } : null;
 }
 
+// first bytes one guess makes out of our recording, up to where it failed
+export function decode(trace, g, heard = Infinity, most = 24) {
+  const out = [], from = trace.mark ?? 0, until = from + heard;
+  if (!g) return out;
+  // toggles of some wires in order, each with levels after it
+  const edges = (wires) => wires.flatMap((w) => {
+    const { at, n } = trace.wires[w], list = [];
+    for (let i = trace.wires[w].before(from); i < n && at[i] <= until && list.length < most * 40; i++) list.push([at[i], w]);
+    return list;
+  }).sort((a, b) => a[0] - b[0]);
+  const level = (w, at) => trace.wires[w].level(at);
+  let v = 0, n = 0;
+  if (g.kind === "uart") {
+    const bit = 6e7 / g.baud, flip = Number(g.inverted);
+    let free = from;
+    for (const [at] of edges([g.wire])) {
+      if (at < free || level(g.wire, at) ^ flip) continue;
+      free = at + bit * 9.4;
+      if (free > until || out.length === most) break;
+      for (v = 0, n = 0; n < 8; n++) v |= (level(g.wire, at + bit * (n + 1.35)) ^ flip) << n;
+      out.push(v);
+    }
+  } else if (g.kind === "i2c") {
+    for (const [at, w] of edges([g.scl, g.sda])) {
+      if (!level(g.scl, at)) continue;
+      if (w === g.sda) v = n = 0; // start or stop
+      else if (++n < 9) v = v << 1 | level(g.sda, at);
+      else {
+        out.push(v);
+        v = n = 0;
+      }
+      if (out.length === most) break;
+    }
+  } else {
+    for (const [at, w] of edges([g.cs, g.sck])) {
+      if (w === g.cs || level(g.cs, at)) v = n = 0;
+      else if (Boolean(level(g.sck, at)) === g.rise) {
+        v = v << 1 | level(g.data, at);
+        if (++n < 8) continue;
+        out.push(v);
+        v = n = 0;
+      }
+      if (out.length === most) break;
+    }
+  }
+  return out;
+}
+
 export const sameGuess = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export function short(g) {
