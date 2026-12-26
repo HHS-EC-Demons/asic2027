@@ -328,9 +328,10 @@ class Model:
     def highest(self, th):
         """when ck will have been high for long enough"""
         since = self.since[th.r[PINS] >> 5 & 31]
-        if "early high" in self.quirks and since <= th.run.armed:
-            since = 0
-        return max(since - 1 + th.r[P], th.run.due)
+        full = since - 1 + th.r[P]
+        if since > th.run.armed:
+            return full
+        return th.run.due if "early high" in self.quirks else max(full, th.run.due)
 
     def port(self, th, c):
         """run a burst for one clock, False is a failed claim"""

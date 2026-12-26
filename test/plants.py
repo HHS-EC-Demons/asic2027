@@ -8,7 +8,7 @@ import model
 # name, text in model.py and what replaces it
 PLANTS = {
     "edges sample in as they come": ("old if edge else inp", "inp"),
-    "high waits one clock more": ("return max(since - 1 + th.r[P]", "return max(since + th.r[P]"),
+    "high waits one clock more": ("full = since - 1 + th.r[P]", "full = since + th.r[P]"),
     "limit one clock late": ("over = edge and m.limit and overdue", "over = edge and m.limit and now > due"),
     "issame ignores what is between edges": ("moved = edge and e.claim == ISSAME and old != th.last", "moved = False"),
     "late event moves time": ("at = due if (fires and not edge or over)", "at = due if over"),
