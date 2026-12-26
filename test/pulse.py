@@ -2,6 +2,7 @@
 """outside wires for pulse tests, times in us and independent of chip clocks"""
 
 import os
+import re
 
 import cocotb
 from cocotb.triggers import First, Timer
@@ -19,12 +20,23 @@ async def us(t):
         await Timer(max(1, round(t * 1e6)), "ps")
 
 
+def rewire(text, swaps):
+    """swap wire names, or queues when keys are numbers"""
+    for old, new in swaps.items():
+        if isinstance(old, int):
+            text = re.sub(rf"\b(push|pull \w+,) {old}\b", rf"\1 {new}", text)
+        else:
+            text = re.sub(rf"\b{old}\b", new, text)
+    return text
+
+
 async def start_all(c, *names, **defs):
-    """put several programs in memory one after another and start each"""
+    """put several programs in memory and start each, a name may come with swaps for rewire"""
     at = 0
     for name in names:
+        name, swaps = name if isinstance(name, tuple) else (name, {})
         with open(os.path.join(ROOT, "programs", name + ".s")) as f:
-            prog = asm.assemble("halt\n" * at + f.read(), name, defs)
+            prog = asm.assemble("halt\n" * at + rewire(f.read(), swaps), name, defs)
         prog.code = prog.code[at:]
         await c.load(prog, at)
         await c.go(at)
