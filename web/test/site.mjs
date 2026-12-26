@@ -4,9 +4,9 @@ import { createServer } from "node:http";
 import { extname, join } from "node:path";
 import { chromium } from "playwright";
 
-const SITE = join(import.meta.dirname, "../../site");
+export const SITE = join(import.meta.dirname, "../../site");
 const SHOTS = join(import.meta.dirname, "../../shots");
-const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".woff2": "font/woff2" };
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".woff2": "font/woff2", ".webp": "image/webp", ".jpg": "image/jpeg" };
 mkdirSync(SHOTS, { recursive: true });
 
 export const loads = { bytes: 0 }; // what visits download
