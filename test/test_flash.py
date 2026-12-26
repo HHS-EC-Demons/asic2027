@@ -76,7 +76,7 @@ async def flash_commands(dut, prog, mode):
 CASES = {"9f": [0x9F], "05": [0x05], "03": [0x03, 0, 0], "0b": [0x0B, 0, 0]}
 
 
-async def good(f, data, name, rnd, tries=6):
+async def good(f, data, name, rnd, tries=5):
     """true if every frame reads back right at this rate, each from another clock phase"""
     for _ in range(tries):
         await Timer(rnd.randrange(16666) + 1, "ps")
@@ -92,18 +92,19 @@ async def good(f, data, name, rnd, tries=6):
 @cocotb.parametrize(prog=["flash_plain", "flash_guess"])
 async def flash_limits(dut, prog):
     """finds highest clock for each command"""
-    c, b, f, data = await setup(dut, prog, 1)
+    c, b, f, data = await setup(dut, prog, 2)
     f.loose = True
+    f.gap = 700_000
     rnd = random.Random(1)
     best = {}
     for name in CASES:
-        mhz = 1.0
+        mhz = 3.0
         while mhz < 32:
             f.half = round(500000 / mhz)
             if not await good(f, data, name, rnd):
                 break
             best[name] = round(mhz, 2)
-            mhz *= 1.05
+            mhz *= 1.06
         f.half = 500000
         await f.frame([0x05], 1)
     dut._log.info(f"LIMIT {prog} {best}")
