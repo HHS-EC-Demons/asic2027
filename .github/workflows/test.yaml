@@ -1,12 +1,22 @@
 name: test
 on: [push, workflow_dispatch]
 jobs:
+  list:
+    runs-on: ubuntu-26.04
+    outputs:
+      sets: ${{ steps.find.outputs.sets }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: find
+        run: echo "sets=$(cd test && ls test*.py | sed 's/.py$//' | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
+
   test:
+    needs: list
     runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
       matrix:
-        set: [test, test_spi, test_i2c, test_tape]
+        set: ${{ fromJSON(needs.list.outputs.sets) }}
     env:
       COCOTB_TEST_MODULES: ${{ matrix.set }}
     steps:
