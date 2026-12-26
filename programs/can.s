@@ -151,3 +151,25 @@ give:   ld y, [my+z+3]
         dec z, give
         jmp sof
 
+wrong:  do 3 { p: }             # flag a bad crc after ack delimiter
+error:  ld y, [BUSY]
+        bne y, 0, hush
+        mode
+        sub p, q
+        do 1 { p: d0 }          # six low bits tell every node
+        ld p, [my+15]
+        shl y, p, 1
+        shl p, 2
+        add p, y
+        do 1 { p: d1 }
+        jmp quiet
+hush:   ld y, [my+14]
+        beq y, 0, find
+        jmp quiet
+
+join:   st p, [RATE]
+        st p, [my+14]
+        st zero, [BUSY]
+        spawn send
+        jr y
+
