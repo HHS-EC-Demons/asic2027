@@ -413,4 +413,48 @@ export class Close {
     for (let i = 0; i < this.wave.length; i += 2) this.wave[i] = -1000;
     this.shared.whole.value = -9;
   }
+
+  // far is a distance of our camera in micrometres
+  act(dt, { far, here, camera, height }) {
+    const { shared, seat, reel, die: { light: { hole } } } = this, share = (a, b) => clamp(Math.log(a / far) / Math.log(a / b));
+    const grow = here && seat && reel.tile ? share(seat.span * 9, seat.span * 3) : 0;
+    this.group.visible = grow > 0.001;
+    this.deep = 0;
+    this.die.light.dim.value = 1;
+    if (!this.group.visible) return void hole.value.set(0, 0, -99);
+    if (!this.tile) this.build();
+    const { origin, tile } = this, { mid, span } = seat;
+    shared.now.value = this.now += dt;
+    shared.reach.value = (this.most + EDGE) * grow;
+    hole.value.set(...origin, shared.reach.value);
+    this.die.light.dim.value = 1 - grow * 0.8;
+    const deep = share(span * 1.5, this.tall ? 46 : 25), soft = this.deep = shared.soft.value = deep * deep * (3 - 2 * deep), all = floors(1 + soft * 1.9);
+    all.forEach((f, i) => shared.floors.value[i].set(...f));
+    shared.top.value = all[11][1];
+    // its digit stands on our floor in front of our flip-flop
+    shared.star.value.set(seat.x - origin[0] + (this.tall ? seat.wide * 0.5 + 5 : seat.wide * 0.8), seat.y - origin[1] - (this.tall ? 8 : 2.4), 1.3);
+    shared.dots.value = this.tall ? 0.72 : 0.4;
+    shared.haze.value = soft / far * 0.55;
+    shared.eye.value.copy(camera.position);
+    this.group.worldToLocal(shared.eye.value);
+    shared.cut.value = -this.most + (seat.y + 0.26 - origin[1] + this.most) * soft; // right behind a power rail
+    shared.slow.value = Math.max(40, far * 4);
+    shared.pixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / height;
+    shared.show.value = share(span * 6, span * 3);
+    // our sign stands over all eight, its digits hang on strings
+    const size = span * (this.tall ? 0.84 : 0.62) / PLATE[0], up = span * 0.34, right = this.right.setFromMatrixColumn(camera.matrixWorld, 0);
+    shared.dot_.value = size;
+    shared.middle.value.set(mid[0] - origin[0], mid[1] - origin[1], up + PLATE[1] * size * 0.5);
+    for (let b = 0; b < 8; b++) {
+      const side = (3.5 - b) * 6 * size;
+      shared.tops.value[b].set(shared.middle.value.x + right.x * side, shared.middle.value.y - right.z * side, up);
+    }
+    this.play(dt);
+    // what lies on silicon is hidden from afar
+    const wide = far * 1.7 + 14, seen = [Math.min(wide, Math.max(0, (190 - far) * 0.9)), wide, wide];
+    this.halls.forEach((mesh, i) => {
+      const { counts } = tile.halls[i];
+      mesh.geometry.instanceCount = seen[i] ? counts[Math.min(counts.length - 1, Math.ceil(seen[i] / RING))] : 0;
+    });
+  }
 }
