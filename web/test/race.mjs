@@ -37,7 +37,7 @@ async function race(choice, text = TEXT) {
 // words on a lane must agree with wires its copy really held
 function lane(end) {
   const g = guess(end.round.y, end.copy);
-  const pins = [end.pins & 31, end.pins >> 5 & 31].map((n) => n - 20);
+  const pins = [end.pins & 31, end.pins >> 5 & 31].map((n) => n - 20).filter((n) => n >= 0);
   const text = reason(end, prog);
   if (/undefined|NaN|broke a claim|spare/.test(text)) return [`odd reason ${text}`];
   if (!g || text === "x < 12 is false") return g ? [`${short(g)} ended as a spare copy`] : [];
