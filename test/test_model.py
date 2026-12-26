@@ -982,10 +982,32 @@ ask("edge as an event is due", """
         mov q, 33
         do 6 { p: dflip }
 """, {"ui1": [59, 121, 180]})
+ask("edges heard again after rewind", """
+        wire in=tape0 ck=tape0
+        mode tape
+        mov p, 900
+        mark ui0
+        do 1 { p: }
+        rewind 1
+        do 1 { edge: }
+        mov x, t
+        do 1 { edge: get }
+        sub x, t, x
+        st x, [0]
+        mov x, io
+        st x, [1]
+        mark ui0                # a moment in tape time
+        do 1 { edge: }
+        rewind 1
+        mov x, t
+        do 1 { edge: }
+        sub x, t, x
+        st x, [2]
+""", {"ui0": [100, 340, 700]}, end=4000)
 
 BUGS = ("high counts from a rise it did not see", "burst without bits after a wrong stuffed bit",
         "get before put in one round", "claim on a word after get", "time read beside a stream",
-        "event overdue by 80000 clocks")
+        "event overdue by 80000 clocks", "a long silence on tape")
 ask(BUGS[2], """
         wire in=ui1 out=uo0
         mov p, 100
@@ -1026,6 +1048,19 @@ ask(BUGS[5], """
 other:  do 2 { p: }
         push 1, x
 """, end=140000)
+ask(BUGS[6], """
+        wire in=tape0 ck=tape0
+        mode tape
+        mov p, 4000
+        mark ui0
+        do 1 { p: }
+        rewind 4
+        do 1 { edge: }
+        mov x, t
+        do 1 { edge: }
+        sub x, t, x
+        st x, [0]
+""", {"ui0": [100, 3340]}, end=9000)
 ask(BUGS[0], """
         wire ck=ui1 out=uo0
         mov p, 200
