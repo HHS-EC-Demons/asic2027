@@ -192,7 +192,8 @@ async def on_rtl(b, case, load=True):
 def on_model(case, rtl, timing, kind=Model, quirks=QUIRKS):
     zero = rtl.zero
     m = kind(case.prog.code, case.prog.data, case.polys, copy.deepcopy(timing), quirks)
-    m.outside = m.lv = m.was = case.uio | (0xE0 | case.ui) << 8 | 0xFFFF0000
+    host = 0x20 | (case.starts[-1] & 1) << 6        # cs is high, mosi keeps its last bit
+    m.outside = m.lv = m.was = case.uio | (host | case.ui) << 8 | 0xFFFF0000
     m.outside &= 0xFFFF
     m.run(rtl.begin)
     for pc in case.starts:
