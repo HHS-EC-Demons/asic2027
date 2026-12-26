@@ -20,7 +20,7 @@ PROFILES = {
     "code": dict(compute=6, memory=3, skip=3, loop=2, queue=2, call=2, pin=1, timed=2, edges=1, wires=1),
     "bursts": dict(compute=1, timed=6, edges=5, high=2, guard=1, loop=1, delays=2, stream=2, wires=1),
     "coding": dict(compute=1, timed=6, edges=4, stream=2, coding=5, delays=1, wires=1),
-    "guesses": dict(compute=1, memory=1, timed=2, edges=2, guess=5, delays=2, spawn=1),
+    "guesses": dict(compute=1, memory=1, timed=2, edges=2, guess=5, delays=2, spawn=2),
     "tape": dict(compute=1, timed=3, edges=2, coding=1),
 }
 
@@ -80,7 +80,7 @@ class Root:
         data, clock = r.sample(INPUTS + [f"net{r.randrange(4)}"], 2)
         if r.random() < 0.2:
             clock = data
-        if len(self.outs) > 1 and r.random() < 0.4:
+        if len(self.outs) > 1 and self.outs[1] != "uo5" and r.random() < 0.4:     # ui5 belongs to a host
             clock = self.outs[1]
         self.out, self.own_ck = self.outs[0], clock in self.outs[1:]
         if self.n < 4 and r.random() < 0.25:
@@ -114,12 +114,14 @@ class Root:
     def compute(self, n=None):
         r = self.r
         for _ in range(n or r.randint(1, 4)):
-            op = r.choice(["mov", "add", "sub", "and", "or", "xor", "shl", "shr", "rev", "par", "crc"])
+            op = r.choice(["mov", "add", "sub", "and", "or", "xor", "shl", "shr", "shift", "rev", "par", "crc"])
             a, b = r.choice("xyz"), r.choice("xyzpq")
             if op == "mov":
                 self.put(f"mov {a}, {self.value()}")
             elif op in ("shl", "shr"):
                 self.put(f"{op} {a}, {b}, {r.randint(0, 15)}")
+            elif op == "shift":
+                self.put(f"{r.choice(['shl', 'shr'])} {a}, {b}, {r.choice('xyz')}")
             elif op == "rev":
                 self.put(f"rev {a}, {b}, {r.randint(1, 16)}")
             elif op == "crc":
@@ -186,7 +188,7 @@ class Root:
 
     def rounds(self, clocks, most=600):
         """a count short enough to finish"""
-        return self.r.choice([n for n in (1, 1, 2, 3, 4, 7, 8, 8, 16) if n * clocks <= most] or [1])
+        return self.r.choice([n for n in (1, 2, 4, 8, 16, self.r.randint(1, 16)) if n * clocks <= most] or [1])
 
     def burst(self, events, clocks, keep="xyz", claims=False):
         r = self.r
@@ -206,8 +208,8 @@ class Root:
     def timed(self, keep="xyz"):
         r = self.r
         claims = r.choice([0, 0, 0.5])
-        trigs = [r.choice("pq") for _ in range(r.randint(1, 2))]
-        self.burst([self.event(t, claims) for t in trigs], sum({"p": self.p, "q": self.q}[t] for t in trigs),
+        trigs = [r.choice("pq")] + r.choice([[], ["p"], ["q"], ["p"], ["q"], ["now"]])
+        self.burst([self.event(t, claims) for t in trigs], sum({"p": self.p, "q": self.q, "now": 1}[t] for t in trigs),
                    keep, claims)
 
     def edges(self):
@@ -276,7 +278,7 @@ class Root:
 
     def spawn(self):
         r = self.r
-        if self.width < 2 or self.tail:
+        if self.width < 2 or self.tail or self.own_ck or len(self.outs) < 2:
             return self.compute()
         self.width -= 1
         child, over = self.label(), self.label()
@@ -304,6 +306,8 @@ class Listener(Root):
             for _ in range(r.randint(1, 2)):
                 r.choice([self.frame, self.frame, self.rates])()
             if r.random() < 0.3:
+                self.flow()
+            if r.random() < 0.3:
                 self.put("mark ui0")
         self.put(f"{self.end}: mode", *[f"st {v}, [{self.n * 4 + i}]" for i, v in enumerate("xyz")], "halt")
         return "\n".join(self.lines) + "\n"
@@ -321,6 +325,12 @@ class Listener(Root):
                  f"do 1 {{ {r.choice(['rise', 'fall', 'edge'])}: ; q: get }}", f"push {self.n}, io",
                  f"do {r.randint(1, 16)} {{ p: get {claim} }}", f"push {self.n}, io",
                  f"{after}: mov h, {self.end}")
+
+    def flow(self):
+        """a stream, tape stops while a word waits to be read"""
+        r, after = self.r, self.label()
+        self.put(f"mov h, {after}", f"mov p, {self.bit}", "do 1 { edge: }", f"do {r.randint(1, 16)} stream {{ p: get }}")
+        self.put(*[f"push {self.n}, io"] * r.randint(1, 3), "idle", f"{after}: mov h, {self.end}")
 
     def rates(self):
         """copies try rates apart by a factor of 2"""
