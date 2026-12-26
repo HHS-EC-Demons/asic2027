@@ -138,13 +138,15 @@ Copies that are not alone keep pin changes pending, and block on `push`, `pull`,
 
 ## Tape
 
-`mark ui0` starts recording `ui0` to `ui3` and remembers this moment. It also takes `uio0`, `uio4` or `net0`. A change on any of four wires takes one of 512 words, and silence takes none.
+`mark ui0` starts recording `ui0` to `ui3` and remembers this moment. It also takes `uio0`, `uio4` or `net0`. A change on any of four wires takes one of 512 words, and silence takes none. A later `mark` of those same wires only remembers a new moment.
 
-`rewind 8` returns to a marked moment and plays from there at 8 clocks per clock until play reaches real time. It takes powers of 2 up to 128, and it fails when 512 changes have overwritten that moment.
+`rewind 8` returns to a marked moment and plays from there at 8 clocks per clock until play reaches real time. It takes powers of 2 up to 128, and it fails when 511 changes have overwritten that moment.
 
-Threads in `mode tape` count tape time and should listen on `tape0` to `tape3`. Tape time stops whenever such a thread computes, so a guess made late sees exactly what an early guess saw. Pin changes stay pending until play reaches real time, but queues work at once.
+Threads in `mode tape` count tape time and should listen on `tape0` to `tape3`. Tape time stops whenever such a thread computes, holds a received word it has not read, or blocks on a full queue, then plays at its last `rewind` speed, 8 at reset, until it reaches real time. So a program in `mode tape` sees each input edge however long it computes, and a guess made late sees exactly what an early guess saw. A mark set by such a thread is a moment in tape time.
 
-Events may fire up to one step late during fast play, so keep `rewind` speed below a quarter of a bit.
+Pin changes and `pin` stay pending until play reaches real time, but queues work at once. Play that falls 511 changes behind loses input and sets a flag in host status.
+
+Events may fire up to one step late during fast play, so keep speed below a quarter of a bit. After `rewind 1` play keeps a constant delay.
 
 ## Encoding
 
@@ -213,6 +215,8 @@ Host is an SPI controller in mode 0, high bit first, at most one eighth of clk. 
 | 0x80 | read status | | alive, alone, late, queues, irq, 0x2027, tape |
 | 0x9t | read registers of thread t | register | any |
 | 0xA0 | write polynomials | half word | slot 0 low, slot 0 high, slot 1 low, slot 1 high |
+
+Tape status holds bit 11 input lost, bit 10 play is live, bit 9 mark still valid, and next word number in bits 8 to 0.
 
 Data addresses 0x200 to 0x3FF reach tape. A tape word holds new levels in bits 15 to 12, and bits 10 to 0 count clocks since last change, times 64 when bit 11 is set.
 
