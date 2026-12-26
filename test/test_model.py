@@ -11,6 +11,7 @@ import plants
 
 from chip import asm
 from compare import OUT, QUIRKS, WIRE, Bench, Case, check, judge, on_rtl, replay
+from model import Model
 
 START = "wire ck=ui4\n do 1 { rise: }\n"     # ui4 rises at clock 0
 ASKS = {}
@@ -1305,6 +1306,11 @@ b:      wire out=uo0
     assert after and after[0] > 1000, "fixed"
 
 
+def mistakes(rtl, case, profile, kind):
+    off = replay(rtl, case, kind)[1]
+    return judge(rtl, case, kind, more=())[1] + [x for x in off if profile != "tape" or not fuzz.by_tape(x)]
+
+
 @cocotb.test()
 async def planted(dut):
     """random programs notice every wrong model"""
@@ -1317,10 +1323,10 @@ async def planted(dut):
             case = fuzz.case(seed, profile, 0)
             case.prog.data = {k: 0 for k in range(case.mem[0][1])}
             rtl = await on_rtl(b, case)
-            if judge(rtl, case, more=())[1]:
+            if mistakes(rtl, case, profile, Model):
                 continue            # its timing decides too much
             for name in list(left):
-                _, bad, _ = judge(rtl, case, left[name], more=())
+                bad = mistakes(rtl, case, profile, left[name])
                 if bad:
                     print(f"PLANT {name}, {profile} {seed} 0, {bad[0]}")
                     del left[name]
