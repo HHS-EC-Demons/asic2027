@@ -74,97 +74,121 @@
   // ---- 4. fork fills only free slots ----
   always @* if (rst_n) fork_takes_free : assert ((load & (alive | fill)) == 0);
 
-  // ---- a copy is exact, though its registers travel one per clock ----
-  function [15:0] pick(input [CW-1:0] c, input integer r);
+  // ---- a copy is exact, though its registers travel two at a time ----
+  function [31:0] pair(input [CW-1:0] c, input integer r);
     case (r)
-      1: pick = c[170:155];
-      2: pick = c[154:139];
-      3: pick = c[138:123];
-      4: pick = c[122:107];
-      5: pick = c[106:91];
-      7: pick = {7'd0, c[90:82]};
-      8: pick = {1'b0, c[81:67]};
-      9: pick = {2'd0, c[66:53]};
-      10: pick = {9'd0, c[52:46]};
-      11: pick = {3'd0, c[28:21], 2'd0, c[18:16]};  // without pending pin flags
-      default: pick = 16'd0;                        // time is held against its parent below
+      1: pair = {c[45:29], c[81:67]};                          // time and pins, sign between
+      2: pair = {c[170:139]};                                  // y and z
+      3: pair = {16'd0, c[138:123]};                           // p
+      4: pair = {16'd0, c[122:107]};                           // q
+      5: pair = {16'd0, c[106:91]};                            // hr
+      6: pair = {16'd0, c[52:46], c[90:82]};                   // guard and h
+      7: pair = {3'd0, c[28:21], 2'd0, c[18:16], 2'd0, c[66:53]};  // state without pending flags, mode
+      default: pair = 32'd0;
     endcase
   endfunction
+  function [31:0] put(input [31:0] v, input [1:0] flags);
+    put = v | {11'd0, flags, 19'd0};
+  endfunction
   wire [CW-1:0] from_is = ctxs[from_tid*CW+:CW];
-  reg [CW-1:0] from_was;  // same one clock ago
-  always @(posedge clk) from_was <= from_is;
+  reg [CW-1:0] from_was;     // same one clock ago
   reg [1:0] flags1, flags2;  // pending pin flags one and two clocks ago
-  always @(posedge clk) {flags1, flags2} <= {from_is[20:19], flags1};
+  always @(posedge clk) begin
+    from_was <= from_is;
+    {flags1, flags2} <= {from_is[20:19], flags1};
+  end
 
-  // nothing else changes a parent while its registers leave
+  // which pair is where
+  wire [2:0] x_w = x_insn[2:0];
+  reg [2:0] m_w;
+  always @(posedge clk) m_w <= x_w;
+  wire [3:0] sent = {~sending, cp} - 4'd1;
+  wire [3:0] past_d = sent - {3'd0, d_copy};
+  wire [3:0] past_x = past_d - {3'd0, x_copy};
+  wire [3:0] landed = past_x - {3'd0, m_copy};
   always @* if (rst_n) begin
-    one_each : assert (~(d_v & x_v & ~d_host & ~x_host & (d_tid == x_tid)));
-    if (~copying) all_copies_done : assert (fill == 0);
-    if (copying) begin
-      count_in_range : assert (cp != 4'd15 && from_tid < N);
-      parent_runs_nothing : assert (~(d_v & ~d_host & d_tid == from_tid) & ~(x_v & ~x_host & x_tid == from_tid));
-      parent_has_no_burst : assert (~run[from_tid]);
-      parent_is_whole : assert (~fill[from_tid]);
-      if (cp > 1) parent_is_written : assert (~((m_v | m_yv) & m_tid == from_tid));
+    if (d_v & x_v & ~d_host & ~x_host) one_each : assert (d_tid != x_tid);
+    busy_until_all_land : assert (busy == (sending | d_copy | x_copy | m_copy));
+    if (~busy) all_copies_done : assert (fill == 0 && lag == 0);
+    if (d_copy) read_right : assert (d_v & d_host & {1'b0, d_hreg} == {1'b0, sent} & d_hreg != 0 & ~d_hreg[3] & d_tid == from_tid);
+    if (x_copy) begin
+      execute_right : assert (x_v & x_host & x_tid == from_tid & {1'b0, x_w} == past_d & x_w != 0);
+      form_right : assert (x_insn[31:25] == 7'b0100000 & x_insn[24:21] == ((x_w == 1) ? 4'd8 : (x_w == 6) ? 4'd7 :
+                           (x_w == 7) ? 4'd9 : {1'b0, x_w}));
     end
+    if (m_copy) begin
+      write_right : assert (m_v & ~m_mem & ~m_host & {1'b0, m_w} == past_x & m_w != 0 & m_yv == (m_w == 2));
+      place_right : assert (m_dst == ((m_w == 1) ? 4'd8 : (m_w == 6) ? 4'd7 : (m_w == 7) ? 4'd9 : {1'b0, m_w}));
+    end
+  end
+
+  // nothing changes a parent until its last pair lands
+  always @* if (rst_n & busy) begin
+    from_in_range : assert (from_tid < N);
+    parent_is_whole : assert (~fill[from_tid]);
+    parent_has_no_burst : assert (~run[from_tid]);
+    if (d_v & ~d_host & d_tid == from_tid) parent_reads_late : assert ((x_copy & x_w == 7) | (m_copy & m_w == 7));
+    if (x_v & ~x_host & x_tid == from_tid) parent_runs_late : assert (m_copy & m_w == 7);
+    if ((m_v | m_yv) & ~m_copy & m_tid == from_tid) parent_writes_x : assert (~m_yv & m_dst == 0);
     for (b = 0; b < N; b = b + 1)
       if (fill[b]) begin
-        copy_is_not_written : assert (~((m_v | m_yv) & m_tid == b));
+        copy_is_not_written : assert (~((m_v | m_yv) & ~m_copy & m_tid == b));
         copy_shares_time : assert (taped[b] == taped[from_tid]);
       end
   end
 
-  // where each register is on its way
+  // each pair is right wherever it is
   always @* if (rst_n) begin
-    at_read : assert (d_copy == (cp >= 2 && cp <= 12));
-    at_execute : assert (x_copy == (cp >= 3 && cp <= 13));
-    at_write : assert (m_copy == (cp >= 4 && cp <= 14));
-    if (d_copy) read_right : assert (d_v & d_host & d_hreg == cp - 4'd1 & d_tid == from_tid);
-    if (x_copy) begin
-      execute_right : assert (x_v & x_host & x_tid == from_tid & x_b == 0 & x_insn == {7'b0101001, cp - 4'd2, cp - 4'd2, 17'd0});
-      if (cp != 8 && cp != 13) value_read : assert (x_a == pick(from_is, cp - 2));
-      if (cp == 13) flags_read : assert (x_a == (pick(from_is, 11) | {11'd0, flags1, 3'd0}));
-    end
-    if (m_copy) begin
-      write_right : assert (~m_v & ~m_yv & ~m_mem & ~m_host & m_dst == cp - 4'd3);
-      if (cp != 9 && cp != 14) value_moved : assert (m_res == pick(from_is, cp - 3));
-      if (cp == 14) flags_moved : assert (m_res == (pick(from_is, 11) | {11'd0, flags2, 3'd0}));
-    end
+    if (x_copy && x_w != 1) pair_read : assert ({(x_w == 2 || x_w == 7) ? x_a : 16'd0, x_b} ==
+                                                put(pair(from_is, x_w), (x_w == 7) ? flags1 : 2'd0));
+    if (m_copy && m_w != 1) pair_moved : assert ({(m_w == 2 || m_w == 7) ? m_y : 16'd0, m_res} ==
+                                                 put(pair(from_is, m_w), (m_w == 7) ? flags2 : 2'd0));
+    if (x_copy && x_w == 1) pins_read : assert (x_b[14:0] == from_is[81:67]);
+    if (m_copy && m_w == 1) pins_moved : assert (m_res[14:0] == from_is[81:67]);
     for (b = 0; b < N; b = b + 1)
-      for (a = 1; a < 11; a = a + 1)
-        if (fill[b] && a != 6 && cp >= a + 4)
-          value_landed : assert (pick(ctxs[b*CW+:CW], a) == pick(from_is, a));
+      if (fill[b]) begin
+        if (landed >= 1) pins_landed : assert (ctxs[b*CW+67+:15] == from_is[81:67]);
+        for (a = 2; a < 7; a = a + 1)
+          if (landed >= a) pair_landed : assert (pair(ctxs[b*CW+:CW], a) == pair(from_is, a));
+      end
   end
 
   // a count of clocks moves on while it travels, and clocks it missed are added after it lands
   wire signed [18:0] from_ago = $signed(from_is[45:29]);
   wire signed [18:0] far_is = taped[from_tid] ? 19'sd65280 : 19'sd65534;
   wire far_from = (from_ago >= far_is);
+  wire signed [18:0] step0 = $signed({18'd0, steps[0]});
+  wire signed [18:0] step1 = $signed({18'd0, steps[1]});
+  wire signed [18:0] step2 = $signed({18'd0, steps[2]});
+  wire signed [18:0] due_x = $signed({x_b[15], x_a}) + step0;
+  wire signed [18:0] due_m = $signed({m_res[15], m_y}) + step0 + step1;
   reg signed [18:0] due[0:N-1];
   always @*
     for (a = 0; a < N; a = a + 1) begin
       due[a] = $signed(ctxs[a*CW+29+:17]);
-      if (cp <= 4'd12) due[a] = due[a] + $signed({18'd0, steps[2]});
-      if (cp <= 4'd11) due[a] = due[a] + $signed({18'd0, steps[1]});
-      if (cp <= 4'd10) due[a] = due[a] + $signed({18'd0, steps[0]});
+      if (|lag) due[a] = due[a] + step2;
+      if (|lag[1:0]) due[a] = due[a] + step1;
+      if (lag[0]) due[a] = due[a] + step0;
     end
-  wire signed [18:0] due_x = $signed({x_neg, x_a}) + $signed({18'd0, steps[0]});
-  wire signed [18:0] due_m = $signed({m_y[0], m_res}) + $signed({18'd0, steps[0]}) + $signed({18'd0, steps[1]});
   always @* if (rst_n) begin
     if (|hold) tape_stands_still : assert (t_step <= 8'd1);
-    if (cp == 4'd8 && |fill) time_read : assert (due_x == from_ago | (far_from & due_x >= far_is));
-    if (cp == 4'd9 && |fill) time_moved : assert (due_m == from_ago | (far_from & due_m >= far_is));
+    lag_after_landing : assert ((lag == 0) | (lag == 1 & landed == 1) | (lag == 2 & (landed == 1 | landed == 2)) |
+                                (lag == 4 & landed >= 1 & landed <= 3));
+    if (busy && landed == 0) no_lag_yet : assert (lag == 0);
+    if (|fill && x_copy && x_w == 1) time_read : assert (due_x == from_ago | (far_from & due_x >= far_is));
+    if (|fill && m_copy && m_w == 1) time_moved : assert (due_m == from_ago | (far_from & due_m >= far_is));
     for (a = 0; a < N; a = a + 1)
-      if (fill[a] && cp >= 4'd10) time_landed : assert (due[a] == from_ago | (far_from & due[a] >= far_is));
+      if (fill[a] && landed >= 1) time_landed : assert (due[a] == from_ago | (far_from & due[a] >= far_is));
   end
 
   // so a copy starts as its parent was, apart from x
   always @(posedge clk) if (past & rst_n)
     for (b = 0; b < N; b = b + 1)
-      if ($past(fill_end & fill[b] & ~die[b])) begin
+      if ($past(m_copy & (m_w == 7) & fill[b] & ~die[b])) begin
         copy_starts : assert (alive[b] & ~fill[b]);
-        for (a = 1; a < 12; a = a + 1)
-          copy_is_exact : assert (pick(ctxs[b*CW+:CW], a) == pick(from_was, a));
+        copy_has_pins : assert (ctxs[b*CW+67+:15] == from_was[81:67]);
+        for (a = 2; a < 8; a = a + 1)
+          copy_is_exact : assert (pair(ctxs[b*CW+:CW], a) == pair(from_was, a));
       end
 
   // ---- 5. removed copies stay silent ----
