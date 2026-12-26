@@ -20,7 +20,7 @@ BUGS = [
     ("nobody dies", "family.v", "(refute[t] & (others | lower))", "(refute[t] & 1'b0)"),
     ("last two both die", "family.v", "(others | lower)", "(|same[t])"),
     ("cut hits strangers", "family.v", "(cut_id != t[3:0]) & same[t][cut_id]", "(cut_id != t[3:0])"),
-    ("fork over a live slot", "family.v", "if (cnt < f_n) f_sel[t] = 1'b1;", "if (cnt < f_n) f_sel = f_sel | (16'd1 << t) | 16'd1;"),
+    ("fork over a live slot", "family.v", "f_sel[t] = ~alive[t] & (cnt[t] < f_n);", "f_sel[t] = (cnt[t] < f_n);"),
     ("copy misses a register", "thread.v", "{l_y, l_z, l_p, l_q, l_hr, l_h, l_d}", "{l_y, l_z, l_q, l_q, l_hr, l_h, l_d}"),
     ("handler skipped", "thread.v", "else pc <= h;", "else pc <= pc;"),
 ]
