@@ -5,6 +5,7 @@ time is counted in rising clock edges. instruction timing is not fixed by a manu
 so Timing picks it, and only results equal under every Timing can be held against rtl
 """
 
+import copy
 import heapq
 import random
 
@@ -77,3 +78,51 @@ class Mode:
         self.lsb, self.nrzi, self.diff = v >> 3 & 1, v >> 4 & 1, v >> 5 & 1
         self.od, self.sync, self.limit = v >> 6 & 1, v >> 7 & 1, v >> 8 & 1
         self.stuff, self.same, self.tape = v >> 9 & 7, v >> 12 & 1, v >> 13 & 1
+
+
+AT_ONCE, ON_P, ON_Q, RISE, FALL, EDGE, HIGH = range(1, 8)
+PUT, PUTN, D0, D1, DZ, DCOPY, DFLIP = range(1, 8)
+IS0, IS1, ISOUT, ISMATCH, ISSAME, ISFLIP, ISPAIR = range(1, 8)
+
+
+class Event:
+    def __init__(self, v):
+        self.trig, self.get = v >> 9, v >> 8 & 1
+        self.data, self.ck, self.claim = v >> 5 & 7, v >> 3 & 3, v & 7
+
+
+class Burst:
+    def __init__(self, w, start):
+        self.first, self.stream, self.n = w >> 29 & 1, w >> 28 & 1, (w >> 24 & 15) + 1
+        self.events = [Event(w >> 12 & 0xFFF)] + ([Event(w & 0xFFF)] if w & 0xFFF else [])
+        self.puts = any(e.data in (PUT, PUTN) or e.claim == ISMATCH for e in self.events)
+        self.gets = any(e.get for e in self.events)
+        self.start = start      # first clock an event may fire
+        self.at = self.round = self.word = self.got = self.bit = 0
+        self.moved = None       # time of next event after an edge in sync mode
+
+
+class Thread:
+    def __init__(self, slot, pc):
+        self.slot, self.pc = slot, pc
+        self.r = [0] * 16
+        self.mode = Mode(0)
+        self.t = self.late = 0
+        self.run = None
+        self.failed = False     # a burst failed and h is still to be taken
+        self.out = self.word = None     # waiting to go out, and delivered
+        self.last = 0           # level at last get
+        self.count = self.prior = 0     # bits counted for stuffing
+        self.pending = {}
+        self.family = {self}
+        self.ready = 0
+        self.blocked = False
+
+    @property
+    def alone(self):
+        return len(self.family) == 1
+
+    def copy(self, slot):
+        th = copy.copy(self)
+        th.slot, th.r, th.pending, th.run = slot, list(self.r), dict(self.pending), copy.copy(self.run)
+        return th
