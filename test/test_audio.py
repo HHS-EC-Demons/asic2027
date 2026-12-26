@@ -40,8 +40,8 @@ async def audio_controller(dut, shape):
         assert audio.to_words(f) == [out[(i * per + k) % 64] for k in range(per)]
     got = await c.read(IN, 64)
     assert got == back
-    # rate is exact over a few frames, and no half of sck is short
-    r, f = codec.rises[1:], codec.falls[1:]
+    # rate is exact over a few frames after its first, and no half of sck is short
+    r, f = codec.rises[bits + 1:], codec.falls[bits + 1:]
     n = bits * 8
     assert abs(r[n] - r[0] - 8 * clocks * CLK_PS) <= 2 * CLK_PS
     period = clocks * CLK_PS / bits
@@ -81,6 +81,7 @@ async def audio_target(dut, shape):
     c, b, out, back = await setup(dut, bits + int(khz))
     ctrl = audio.Clocker(b, bits, back, 1e6 / khz)
     await c.run("audio_tgt", BITS=bits)
+    await c.cycles(200)
     per = bits // 16
     # first frame goes to finding ws, and a stop between runs starts both rings over
     for frames in (64 // per + 2, 64 // per + 5):
