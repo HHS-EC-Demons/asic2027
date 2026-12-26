@@ -60,7 +60,7 @@ def message(data):
 
 
 @cocotb.test()
-@cocotb.parametrize(baud=[115200, 1000000, 3000000])
+@cocotb.parametrize(baud=[115200, 1000000, 3000000, 6000000])
 async def request_and_reply(dut, baud):
     c, pair, de = await node(dut, baud)
     bit = 1e12 / baud
