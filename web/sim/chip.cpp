@@ -11,16 +11,19 @@
 #define API extern "C" EMSCRIPTEN_KEEPALIVE
 #define CORE(v) top->rootp->tt_um_hhs_asic2027__DOT__u_core__DOT__##v
 #define SLOT(n, v) CORE(slot__BRA__##n##__KET____DOT__t__DOT__##v)
+#define EIGHT(M) M(0) M(1) M(2) M(3) M(4) M(5) M(6) M(7)
+#define TWELVE(M) EIGHT(M) M(8) M(9) M(10) M(11)
 #if SLOTS == 16
-#define MORE(M) M(12) M(13) M(14) M(15)
+#define EACH(M) TWELVE(M) M(12) M(13) M(14) M(15)
 #elif SLOTS == 14
-#define MORE(M) M(12) M(13)
+#define EACH(M) TWELVE(M) M(12) M(13)
 #elif SLOTS == 12
-#define MORE(M)
+#define EACH(M) TWELVE(M)
+#elif SLOTS == 8
+#define EACH(M) EIGHT(M)
 #else
-#error "chip.cpp knows 12, 14 or 16 slots, add yours to MORE"
+#error "chip.cpp knows 8, 12, 14 or 16 slots, add yours here"
 #endif
-#define EACH(M) M(0) M(1) M(2) M(3) M(4) M(5) M(6) M(7) M(8) M(9) M(10) M(11) MORE(M)
 
 struct Slot {
   const SData *x, *y, *z, *p, *q, *pc, *pins, *cur;
