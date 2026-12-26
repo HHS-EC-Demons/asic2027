@@ -8,7 +8,7 @@ and a queue, so a difference on one of these points at one thread
 import random
 
 from chip import asm
-from compare import WIRE, Case
+from compare import POLYS, WIRE, Case
 
 INPUTS = ["ui0", "ui1", "ui2", "ui3"] + [f"uio{i}" for i in range(8)]
 OUTPUTS = [f"uo{i}" for i in range(6)] + [f"uio{i}" for i in range(8)]
@@ -362,6 +362,11 @@ def image(seed, profile):
     return text, n
 
 
+def polys(seed):
+    r = random.Random(f"poly {seed}")
+    return POLYS if r.random() < 0.3 else (r.getrandbits(32), r.getrandbits(32))
+
+
 def waves(seed, profile, turn):
     r = random.Random(f"{profile} {seed} {turn}")
     ui, uio = r.getrandbits(4), r.getrandbits(8)
@@ -378,4 +383,4 @@ def case(seed, profile, turn):
     prog = asm.assemble(text, f"{profile} {seed}")
     ui, uio, changes = waves(seed, profile, turn)
     return Case(prog, changes, starts=[prog.labels[f"r{i}"] for i in range(n)], ui=ui, uio=uio,
-                end=LENGTH + AFTER, mem=[(0, 4 * n)])
+                end=LENGTH + AFTER, mem=[(0, 4 * n)], polys=polys(seed))
