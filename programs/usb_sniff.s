@@ -16,11 +16,11 @@ next:   mov q, 14
         do 2 stream { rise: get }
         mov p, 22               # from bit 4 of a sync to middle of a first pid bit
         mov y, io
-        mov q, 2
-        idle
+        idle                    # in time for bit 6
         mov mode, RX            # bit 6 has begun, and bit 7 begins without an edge
         do 8 stream { p: get ispair }
         mov p, 5
+        mov q, 2
         mov y, io
         xor y, 1                # first bit was held against j, not k
 byte:   push 3, y
