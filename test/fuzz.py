@@ -17,10 +17,11 @@ AFTER = 1500        # clocks for programs to finish
 
 # what a thread is made of, by profile
 PROFILES = {
-    "code": dict(compute=6, memory=3, skip=3, loop=2, queue=2, timed=2, edges=1),
+    "code": dict(compute=6, memory=3, skip=3, loop=2, queue=2, call=2, pin=1, timed=2, edges=1),
     "bursts": dict(compute=1, timed=6, edges=5, high=2, guard=1, loop=1, delays=2, stream=2),
     "coding": dict(compute=1, timed=6, edges=4, stream=2, coding=5, delays=1),
     "guesses": dict(compute=1, memory=1, timed=2, edges=2, guess=5, delays=2, spawn=1),
+    "tape": dict(compute=1, timed=3, edges=2, coding=1),
 }
 
 
@@ -156,6 +157,17 @@ class Root:
         for _ in range(n):
             self.put(f"pull {r.choice('xyz')}, {self.n}")
 
+    def call(self):
+        r, sub, over = self.r, self.label(), self.label()
+        self.put(f"jal z, {sub}", f"jmp {over}", f"{sub}: xor y, {r.getrandbits(16)}", "jr z",
+                 f"{over}: mov z, y", r.choice(["irq", "add y, pc, z", "and z, stat, 16", "sub y, zero, x"])
+                 if r.random() < 0.7 else "mov y, z")
+
+    def pin(self):
+        r = self.r
+        self.put(f"pin {self.out}, {r.choice(['low', 'high', 'off'])}")
+        self.compute(1)
+
     # ---- bursts ----
     def event(self, trig, claims=0.0):
         r, acts = self.r, []
@@ -271,18 +283,82 @@ class Root:
                       "xor y, io", f"{over}: push {self.n}, y", "halt"]
 
 
+class Listener(Root):
+    """a thread that hears a recording, its results are words because its pins have no exact time"""
+
+    def text(self, blocks):
+        r = self.r
+        self.end = self.label()
+        self.bit = tape_bit(self.seed)
+        self.speeds = [s for s in (1, 2, 4, 8, 16) if s * 5 <= self.bit]
+        self.put(f"r{self.n}: wire ck=ui4", f"mov h, {self.end}", "do 1 { rise: }",
+                 f"mov p, {r.randint(1, 2500)}", "mark ui0", "do 1 { p: }", "mov x, 0", "mov y, 0")
+        if r.random() < 0.3:
+            self.put("sync", "mark ui0", "do 1 { p: }")
+        self.options()
+        for _ in range(r.randint(1, 2)):
+            self.put(f"rewind {r.choice(self.speeds)}")
+            for _ in range(r.randint(1, 2)):
+                r.choice([self.frame, self.frame, self.rates])()
+            if r.random() < 0.3:
+                self.put("mark ui0")
+        self.put(f"{self.end}: mode", *[f"st {v}, [{self.n * 4 + i}]" for i, v in enumerate("xyz")], "halt")
+        return "\n".join(self.lines) + "\n"
+
+    def options(self):
+        r = self.r
+        flip = ["inv_in", "inv_ck"] if r.random() < 0.3 else []
+        self.put(f"wire in=tape{r.randint(0, 3)} ck=tape{r.randint(0, 3)}",
+                 "mode tape " + " ".join(flip + ["lsb"] * r.randint(0, 1) + ["nrzi"] * (r.random() < 0.2)))
+
+    def frame(self):
+        r, after = self.r, self.label()
+        claim = r.choice(["", "", "is0", "is1", "issame", "isflip"])
+        self.put(f"mov h, {after}", f"mov p, {self.bit}", f"mov q, {self.bit // 2}",
+                 f"do 1 {{ {r.choice(['rise', 'fall', 'edge'])}: ; q: get }}", f"push {self.n}, io",
+                 f"do {r.randint(1, 16)} {{ p: get {claim} }}", f"push {self.n}, io",
+                 f"{after}: mov h, {self.end}")
+
+    def rates(self):
+        """copies try rates apart by a factor of 2"""
+        r, after = self.r, self.label()
+        self.put(f"mov h, {after}", f"fork {min(self.width, 4)}", f"mov p, {self.bit // 4}", "shl p, p, x",
+                 "do 1 { edge: ; p: get }", f"do {r.randint(2, 6)} {{ p: issame ; p: get }}", "mov y, io",
+                 "shl z, x, 7", "add p, z, 90", "do 1 { p: }", "cut", f"push {self.n}, y",
+                 f"{after}: mov h, {self.end}", "solo", f"push {self.n}, x")
+
+
+def tape_bit(seed):
+    return random.Random(f"bit {seed}").randint(24, 120)
+
+
+def frames(r, wire, level, bit):
+    """levels that last whole bits, with gaps of any length"""
+    k, out = r.randint(10, 200), []
+    while k < LENGTH:
+        level ^= 1
+        out.append((k, WIRE[wire], level))
+        k += bit * r.choice([1, 1, 1, 2, 2, 3, 4]) + (r.randint(0, 5 * bit) if r.random() < 0.1 else 0)
+    return out
+
+
 def image(seed, profile):
     """assembly text for one image, and how many threads a host starts"""
     r = random.Random(f"{profile} {seed}")
     n = r.randint(5, 8)
     outs = r.sample(OUTPUTS, len(OUTPUTS))
     width = [1] * n
-    for _ in range(16 - n):
+    if profile == "tape":
+        width[0] += 3
+    for _ in range(16 - sum(width)):
         width[r.randrange(n)] += 1
     text = ""
     for i in range(n):
         mine = [outs.pop() for _ in range(r.randint(1, 2) if len(outs) > n - i else 1)]
-        text += Root(r, i, profile, mine, width[i]).text(r.randint(3, 6))
+        kind = Listener if profile == "tape" and i == 0 else Root
+        root = kind(r, i, profile, mine, width[i])
+        root.seed = seed
+        text += root.text(r.randint(3, 6))
     return text, n
 
 
@@ -291,7 +367,9 @@ def waves(seed, profile, turn):
     ui, uio = r.getrandbits(4), r.getrandbits(8)
     out = [(0, WIRE["ui4"], 1)]
     for w in INPUTS:
-        out += wave(r, w, (uio | ui << 8) >> WIRE[w] & 1)
+        level = (uio | ui << 8) >> WIRE[w] & 1
+        slow = profile == "tape" and w[:2] == "ui" and w[2] != "o"
+        out += frames(r, w, level, tape_bit(seed)) if slow else wave(r, w, level)
     return ui, uio, out
 
 
