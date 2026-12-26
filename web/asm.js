@@ -332,3 +332,60 @@ function encode(op, rest, names) {
   }
   stop(`unknown instruction ${op}`);
 }
+
+// ---- whole program ----
+// code holds words, data maps address to word, lines gives line number and text of each word
+export function assemble(text, name = "input") {
+  const prog = { code: [], data: new Map(), labels: {}, lines: [] };
+  const names = Object.create(null);
+  const todo = [];
+  const later = [];
+  const at = (no, work) => {
+    try {
+      work();
+    } catch (e) {
+      if (!(e instanceof AsmError)) throw e;
+      const err = new AsmError(`${name} line ${no}, ${e.message}`);
+      err.line = no;
+      throw err;
+    }
+  };
+
+  text.split(/\r\n|\n|\r/).forEach((raw, i) => at(i + 1, () => {
+    let line = raw.split("#")[0].trim();
+    let m = /^([A-Za-z_]\w*):(?!\s*(?:get|put))\s*(.*)/.exec(line);
+    while (m && !line.startsWith("do ")) {
+      if (m[1] in names) stop(`name ${m[1]} is already defined`);
+      names[m[1]] = BigInt(todo.length);
+      prog.labels[m[1]] = todo.length;
+      line = m[2];
+      m = /^([A-Za-z_]\w*):\s*(.*)/.exec(line);
+    }
+    if (!line) return;
+    const [op, rest] = split(line, " ");
+    if (op === ".equ") {
+      const [k, v] = split(rest.trim(), " ");
+      names[k] = number(v, names);
+    } else if (op === ".word") later.push([i + 1, ...split(rest.trim(), " ")]);
+    else todo.push([i + 1, raw, op, rest.trim()]);
+  }));
+
+  if (todo.length > 512) stop(`${name} has ${todo.length} instructions, at most 512 fit`);
+  for (const [no, raw, op, rest] of todo) at(no, () => {
+    prog.code.push(encode(op, rest, names) >>> 0);
+    prog.lines.push([no, raw]);
+  });
+  for (const [no, where, vals] of later) at(no, () => {
+    const base = Number(number(where, names));
+    items(vals).forEach((v, i) => prog.data.set(base + i, fit(number(v, names), 16, "word")));
+  });
+  return prog;
+}
+
+// same text as tools/asm.py prints
+export function listing(prog) {
+  const hex = (v, n) => v.toString(16).padStart(n, "0");
+  const data = [...prog.data].sort((a, b) => a[0] - b[0]);
+  return prog.code.map((w) => `${hex(w, 8)}\n`).join("") +
+    data.map(([k, v]) => `@${hex(k, 3)} ${hex(v, 4)}\n`).join("");
+}
