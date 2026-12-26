@@ -24,6 +24,7 @@ project:
     - "alu.v"
     - "wires.v"
     - "host.v"
+    - "tape.v"
     - "mem.v"
     - "sram_bb.v"
 

@@ -6,7 +6,7 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = top.v core.v thread.v family.v alu.v wires.v host.v mem.v sram_bb.v
+PROJECT_SOURCES = top.v core.v thread.v family.v alu.v wires.v host.v tape.v mem.v sram_bb.v
 
 # SIM swaps SRAM macro ports for simulation models
 VERILOG_SOURCES += $(wildcard $(PWD)/sram_model/*.v)

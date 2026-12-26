@@ -41,10 +41,11 @@ module core #(
     output wire [N-1:0] s_solo,
     output wire [N-1:0] s_late,
     output wire [  7:0] s_some,
-    output wire [  7:0] s_room
+    output wire [  7:0] s_room,
+    output wire [ 10:0] s_tape
 );
 
-  localparam CW = 173;
+  localparam CW = 174;
   genvar g;
   integer i;
 
@@ -53,10 +54,14 @@ module core #(
     if (!rst_n) now <= 17'd0;
     else now <= now + 17'd1;
 
-  wire [23:0] pin = {out_val[23:16], pad_in};
+  wire [16:0] tn;
+  wire [3:0] tl;
+  wire t_live, t_ok;
+  wire [23:0] pin = {tl, out_val[19:16], pad_in};
 
   // ---- thread slots ----
-  wire [N-1:0] alive, solo, refute, die, elig, run, rf, late;
+  wire [N-1:0] alive, solo, refute, die, elig, run, rf, late, hold, taped;
+  wire [N-1:0] act = solo & (~taped | {N{t_live}});
   wire [N*4-1:0] roots;
   wire [N*2-1:0] hs;
   wire [N*9-1:0] pcs;
@@ -105,6 +110,8 @@ module core #(
           .rst_n     (rst_n),
           .pin       (pin),
           .now       (now),
+          .tn        (tn),
+          .act       (act[g]),
           .load      (load[g]),
           .load_fresh(load_fresh),
           .load_x    (load_fresh ? 4'd0 : f_idx[g*4+:4]),
@@ -140,6 +147,8 @@ module core #(
           .pc        (pcs[g*9+:9]),
           .run_o     (run[g]),
           .rf_o      (rf[g]),
+          .hold      (hold[g]),
+          .tape_o    (taped[g]),
           .hs_o      (hs[g*2+:2]),
           .late      (late[g]),
           .dw        (dw[g]),
@@ -178,6 +187,7 @@ module core #(
     end
   end
   wire s_go = s_any & ~h_imem & ~h_reg;
+  wire h_rgo = h_reg & ~d_v;  // so no fork can take its read port
   wire [8:0] s_pc = pcs[s_tid*9+:9];
 
   wire [31:0] im_q;
@@ -200,10 +210,10 @@ module core #(
       d_hreg <= 4'd0;
       d_pc <= 9'd0;
     end else begin
-      d_v <= (s_go & ~die[s_tid]) | h_reg;
-      d_host <= h_reg;
+      d_v <= (s_go & ~die[s_tid]) | h_rgo;
+      d_host <= h_rgo;
       d_hreg <= h_addr[3:0];
-      if (h_reg) begin
+      if (h_rgo) begin
         d_tid <= h_id;
         d_pc  <= pcs[h_id*9+:9];
       end else if (s_go) begin
@@ -221,8 +231,8 @@ module core #(
   wire [3:0] r_tid = steal ? x_tid : d_tid;
   wire [CW-1:0] dc = ctxs[r_tid*CW+:CW];
   assign x_ctx = dc;
-  wire [15:0] c_y = dc[172:157], c_z = dc[156:141], c_p = dc[140:125], c_q = dc[124:109];
-  wire [15:0] c_hr = dc[108:93], c_x = dc[15:0];
+  wire [15:0] c_y = dc[173:158], c_z = dc[157:142], c_p = dc[141:126], c_q = dc[125:110];
+  wire [15:0] c_hr = dc[109:94], c_x = dc[15:0];
   wire [16:0] c_d = dc[47:31];
   wire [1:0] d_hs = hs[d_tid*2+:2];
   wire d_alu = (d_insn[31:30] == 2'b01);
@@ -296,7 +306,7 @@ module core #(
   wire y_solo = is_sys & (fn == 4'd3), y_push = is_sys & (fn == 4'd4), y_pull = is_sys & (fn == 4'd5);
   wire y_pin = is_sys & (fn == 4'd6), y_spawn = is_sys & (fn == 4'd7), y_jr = is_sys & (fn == 4'd8);
   wire y_jal = is_sys & (fn == 4'd9), y_irq = is_sys & (fn == 4'd10), y_idle = is_sys & (fn == 4'd11);
-  wire y_sync = is_sys & (fn == 4'd12);
+  wire y_sync = is_sys & (fn == 4'd12), y_tape = is_sys & (fn == 4'd13);
   wire is_claim = is_br & x_insn[29];
   wire is_dec = is_br & ~x_insn[29] & (x_insn[28:26] == 3'd6);
 
@@ -312,13 +322,15 @@ module core #(
   wire b_in = x_io & ~x_iok;
   wire b_out = io_wr & ~x_io & ((t_hs == 2'd1) | ((t_hs == 2'd2) & t_run));
   // anything a rival could see waits for a lone survivor
-  wire b_solo = ~t_solo & ((is_st & ~ea[9]) | y_push | y_pull | y_pin | y_spawn | y_irq | y_solo);
+  wire b_solo = ~t_solo & ((is_st & ~ea[9]) | y_push | y_pull | y_pin | y_spawn | y_irq | y_solo |
+                          y_tape);
+  wire b_past = y_pin & ~act[x_tid];
   wire b_some = y_pull & ~s_some[qn];
   wire b_room = y_push & ~s_room[qn];
   wire b_free = (y_fork | y_spawn) & ~f_ok;
 
   assign x_toh  = x_live & hurt;
-  assign x_wait = ~hurt & (b_port | b_in | b_out | b_solo | b_some | b_room | b_free);
+  assign x_wait = ~hurt & (b_port | b_in | b_out | b_solo | b_some | b_room | b_free | b_past);
   assign x_kind = b_port ? 3'd1 : b_in ? 3'd2 : b_out ? 3'd3 : b_solo ? 3'd4 :
                   b_some ? 3'd5 : b_room ? 3'd6 : 3'd7;
   assign x_ch   = qn;
@@ -337,7 +349,7 @@ module core #(
       default: cond = 1'b1;
     endcase
   end
-  assign x_bad  = x_ok & is_claim & ~cond;
+  assign x_bad  = x_ok & ((is_claim & ~cond) | (y_tape & x_insn[0] & ~t_ok));
   assign x_ev   = x_ok & is_ev;
   assign x_idle = x_ok & y_idle;
   assign x_halt = x_ok & y_halt;
@@ -404,7 +416,8 @@ module core #(
 
   wire x_push = x_ok & y_push, x_pull = x_ok & y_pull;
   wire x_mem = x_ok & (is_ld | is_st | y_push | y_pull);
-  wire h_mem = (h_dmem_rd | h_dmem_wr | h_push | h_pull) & ~x_mem;
+  wire h_tape = (h_dmem_rd | h_dmem_wr) & h_addr[9];
+  wire h_mem = (h_dmem_rd | h_dmem_wr | h_push | h_pull) & ~h_tape & ~x_mem;
   wire [2:0] hq = h_id[2:0];
   wire hp_ok = h_push & s_room[hq] & h_mem, hl_ok = h_pull & s_some[hq] & h_mem;
   wire q_w = x_push | hp_ok, q_r = x_pull | hl_ok;
@@ -439,6 +452,32 @@ module core #(
       else if (h_irq_clr) irq <= 1'b0;
     end
   end
+
+  // ---- tape ----
+  wire t_ack;
+  wire [15:0] t_q;
+  tape u_tape (
+      .clk    (clk),
+      .rst_n  (rst_n),
+      .pin    (pin[19:0]),
+      .mark   (x_ok & y_tape & ~x_insn[0]),
+      .src    (x_insn[2:1]),
+      .back   (x_ok & y_tape & x_insn[0]),
+      .step   (x_insn[3:1]),
+      .hold   (|hold),
+      .tn     (tn),
+      .tl     (tl),
+      .live   (t_live),
+      .ok     (t_ok),
+      .head   (s_tape[8:0]),
+      .h_req  (h_tape),
+      .h_we   (h_dmem_wr),
+      .h_addr (h_addr[8:0]),
+      .h_wdata(h_wdata),
+      .h_ack  (t_ack),
+      .q      (t_q)
+  );
+  assign s_tape[10:9] = {t_live, t_ok};
 
   // ---- write back ----
   wire x_wr = (is_alu & ~is_st) | is_dec | y_pull | y_jal | y_fork;
@@ -487,20 +526,24 @@ module core #(
   );
 
   // ---- host answers ----
-  reg h_mrd;
-  assign h_ack = h_imem | h_mem | h_took | h_stop | h_reg | h_poly;
+  reg h_mrd, h_trd;
+  assign h_ack = h_imem | h_mem | t_ack | h_took | h_stop | h_rgo | h_poly;
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       h_mrd   <= 1'b0;
+      h_trd   <= 1'b0;
       h_done  <= 1'b0;
       h_valid <= 1'b0;
       h_rdata <= 16'd0;
     end else begin
       h_mrd  <= h_mem & (h_dmem_rd | h_pull);
-      h_done <= h_mrd | m_host;
+      h_trd  <= t_ack & h_dmem_rd;
+      h_done <= h_mrd | h_trd | m_host;
       if (h_mem) h_valid <= ~h_pull | s_some[hq];
+      if (t_ack) h_valid <= 1'b1;
       if (m_host) h_valid <= 1'b1;
       if (h_mrd) h_rdata <= dm_q;
+      if (h_trd) h_rdata <= t_q;
       if (m_host) h_rdata <= m_res;
     end
   end

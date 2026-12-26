@@ -37,6 +37,7 @@ module host (
     input wire [15:0] s_late,
     input wire [ 7:0] s_some,
     input wire [ 7:0] s_room,
+    input wire [10:0] s_tape,
     input wire        irq
 );
 
@@ -77,6 +78,7 @@ module host (
       3'd2: stat = s_late;
       3'd3: stat = {s_room, s_some};
       3'd4: stat = {15'd0, irq};
+      3'd6: stat = {5'd0, s_tape};
       default: stat = 16'h2027;
     endcase
   end
