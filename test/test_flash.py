@@ -74,6 +74,9 @@ async def flash_commands(dut, prog, mode):
 
 
 CASES = {"9f": [0x9F], "05": [0x05], "03": [0x03, 0, 0], "0b": [0x0B, 0, 0]}
+# MHz each program has to reach
+WANT = {"flash_plain": {"9f": 3, "05": 2.5, "03": 4.2, "0b": 2.8},
+        "flash_guess": {"9f": 11.4, "05": 11.4, "03": 6, "0b": 18}}
 
 
 async def good(f, data, name, rnd, tries=5):
@@ -85,7 +88,7 @@ async def good(f, data, name, rnd, tries=5):
         want = {"9f": ID, "05": [0, 0, 0]}.get(name, around(data, at, 3))
         got = await f.frame(send, 3)
         if got != want:
-            f.b.chip.dut._log.info(f"{name} fails at {500000 / f.half:.2f} MHz, {at:#x} {got} not {want}")
+            f.b.chip.dut._log.info(f"{name} fails at {500000 / f.half:.2f} MHz, {got}")
             return False
     return True
 
@@ -93,7 +96,7 @@ async def good(f, data, name, rnd, tries=5):
 @cocotb.test()
 @cocotb.parametrize(prog=["flash_plain", "flash_guess"])
 async def flash_limits(dut, prog):
-    """finds highest clock for each command"""
+    """raises clock until a command fails, then cuts time between frames"""
     c, b, f, data = await setup(dut, prog, 2)
     f.loose = True
     f.gap = 2_000_000
@@ -101,19 +104,18 @@ async def flash_limits(dut, prog):
     best = {}
     for name in CASES:
         mhz = 2.0
-        while mhz < 32:
-            f.half = round(500000 / mhz)
-            if await good(f, data, name, rnd):
-                best.setdefault(name, []).append(round(mhz, 2))
-            elif mhz > 1.5 * best.get(name, [2])[-1]:
-                break
+        f.half = 250000
+        while await good(f, data, name, rnd):
+            best[name] = round(500000 / f.half, 2)
             mhz *= 1.06
+            f.half = round(500000 / mhz)
         f.half = 250000
         await f.frame([0x05], 1)
-    # shortest time with select high, in ns
     for gap in (2000, 1700, 1400, 1200, 1000, 800, 600, 400, 200):
         f.gap = gap * 1000
         if not all([await good(f, data, name, rnd) for name in CASES]):
             break
-        best["gap"] = gap
+        best["gap ns"] = gap
     dut._log.info(f"LIMIT {prog} {best}")
+    assert all(best[name] >= mhz for name, mhz in WANT[prog].items())
+    assert best["gap ns"] <= 1400
