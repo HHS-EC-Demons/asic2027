@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """outside i2c parts on open drain wires, scl 2, sda 3, with limits from the i2c bus specification"""
 
+import cocotb
 from cocotb.triggers import First, Timer
 
-from board import now
+from board import Board, now
+from chip import fresh
 
 SCL, SDA = 2, 3
 
@@ -318,3 +320,13 @@ class Controller(Side):
                 return i
         await self.stop()
         return None
+
+
+async def setup(dut, khz, target=False):
+    c = await fresh(dut)
+    b = Board(c)
+    w = Watcher(b, khz, target)
+    cocotb.start_soon(b.run())
+    cocotb.start_soon(w.run())
+    await c.frame(0xA, addr=2, words=[0x00E0, 0])
+    return c, b, w
