@@ -4,8 +4,8 @@
 .equ LO 0
 .equ HI 16
 .equ ACK 32             # answers for dp and ap, 1 ok, 2 wait, 4 fault
-.word LO+2 0x1477
-.word HI+2 0x2ba0
+.word LO 0 0 0x1477 0 0 0 0 0 0 0 0 0 0 0 0 0
+.word HI 0 0 0x2ba0 0 0 0 0 0 0 0 0 0 0 0 0 0
 .word ACK 1 1
 
         wire in=uio3 ck=uio2 out=uio3
