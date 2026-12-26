@@ -108,3 +108,103 @@ async def console(board, bits):
         b.drive(1, 1, "console")
         await Timer(6, "us")
     return v
+
+
+ATT, CMD, DAT, CLK, ACK = 0, 1, 2, 3, 4
+
+
+class Over(Exception):
+    """att rose"""
+
+
+class PsxPad:
+    """digital pad, moves dat as clk falls, reads cmd as clk rises, acks all but its last byte"""
+
+    def __init__(self, board, ack_us=8):
+        self.b, self.ack_us = board, ack_us
+        self.buttons = 0xFFFF       # 0 is pressed
+        self.heard = []
+        self.fastest = 10**12
+
+    async def edge(self, v):
+        b = self.b
+        while True:
+            await First(b.moved[CLK].wait(), b.moved[ATT].wait())
+            if b.level[ATT]:
+                raise Over
+            if b.level[CLK] == v:
+                return
+
+    async def trade(self, out):
+        b, v = self.b, 0
+        for i in range(8):
+            await self.edge(0)
+            t = now()
+            await Timer(500, "ns")
+            b.drive(DAT, None if out >> i & 1 else 0, "pad")
+            await self.edge(1)
+            assert now() - t >= 1_900_000, "clk low under 1.9 us"
+            self.fastest = min(self.fastest, 2 * (now() - t))
+            b.still(CMD, 1000)
+            v |= b.level[CMD] << i
+        self.heard.append(v)
+        return v
+
+    async def ack(self):
+        await Timer(self.ack_us, "us")
+        self.b.drive(ACK, 0, "pad")
+        await Timer(2500, "ns")
+        self.b.drive(ACK, None, "pad")
+
+    async def run(self):
+        b = self.b
+        while True:
+            await b.fall(ATT)
+            try:
+                if await self.trade(0xFF) == 0x01:
+                    await self.ack()
+                    if await self.trade(0x41) == 0x42:
+                        for v in (0x5A, self.buttons & 255, self.buttons >> 8):
+                            await self.ack()
+                            await self.trade(v)
+            except Over:
+                pass
+            await b.until(ATT, 1)
+            b.drive(DAT, None, "pad")
+
+
+class PsxConsole:
+    def __init__(self, board, khz=250):
+        self.b = board
+        self.half = round(500_000 / khz)
+        self.waits = []             # from last clock to each ack in ns
+        for w in (ATT, CMD, CLK):
+            board.drive(w, 1, "console")
+
+    async def frame(self, data):
+        """gives bytes read until one gets no ack in 100 us"""
+        b, out = self.b, []
+        b.drive(ATT, 0, "console")
+        await Timer(20, "us")
+        for n, v in enumerate(data):
+            got = 0
+            for i in range(8):
+                b.drive(CLK, 0, "console")
+                b.drive(CMD, v >> i & 1, "console")
+                await Timer(self.half, "ns")
+                b.still(DAT, 500)
+                got |= b.level[DAT] << i
+                b.drive(CLK, 1, "console")
+                await Timer(self.half, "ns")
+            out.append(got)
+            start = now()
+            await First(b.fall(ACK), Timer(100, "us"))
+            if b.level[ACK]:
+                break
+            self.waits.append((now() - start) // 1000)
+            await b.rise(ACK)
+            await Timer(2, "us")
+        b.drive(ATT, 1, "console")
+        b.drive(CMD, 1, "console")
+        await Timer(20, "us")
+        return out
