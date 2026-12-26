@@ -425,4 +425,4 @@ def case(seed, profile, turn):
         prog = asm.assemble(text, f"{profile} {seed}")
     ui, uio, changes = waves(seed, profile, turn)
     return Case(prog, changes, starts=[prog.labels[f"r{i}"] for i in range(n)], ui=ui, uio=uio,
-                end=LENGTH + AFTER + (quiet(seed) if profile == "idle" else 0), mem=[(0, 4 * n)], polys=polys(seed))
+                end=LENGTH + AFTER + (quiet(seed) if profile == "idle" else 0), mem=[(0, 4 * n)], polys=polys(seed), peek=True)
