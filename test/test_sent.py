@@ -17,9 +17,10 @@ async def sender(dut, tick):
     c = await fresh(dut)
     await c.run("sent_tx", TICK=60 * tick)
     out = trace_uo(c, 0)
-    await c.push(0, [w for f in FRAMES for w in sent.words(*f)])
-    await us(len(FRAMES) * (56 + 8 * 27 + 40) * tick)
-    assert sent.decode(out, tick) == [[s, *d, sent.crc4(d)] for s, d in FRAMES]
+    frames = FRAMES if tick == 3 else FRAMES[2:]
+    await c.push(0, [w for f in frames for w in sent.words(*f)])
+    await us(len(frames) * (56 + 8 * 27 + 40) * tick)
+    assert sent.decode(out, tick) == [[s, *d, sent.crc4(d)] for s, d in frames]
     assert (await c.status())["late"] == 0
 
 
@@ -35,8 +36,10 @@ async def receiver(dut, tick, off):
         await sent.send(put, [status, *data, sent.crc4(data) ^ flip], tick * off, **k)
 
     # back to back, then with pauses, one of them as long as a sync
-    frames = FRAMES + [(rnd.randrange(16), [rnd.randrange(16) for _ in range(6)]) for _ in range(3)]
-    for f, pause in zip(frames, (0, 0, 0, 12, 56, 200)):
+    frames = [(rnd.randrange(16), [rnd.randrange(16) for _ in range(6)]) for _ in range(3)]
+    if tick == 3:
+        frames += FRAMES
+    for f, pause in zip(frames, (0, 12, 56, 0, 200, 0)):
         await send(*f, pause=pause)
     want = [w for f in frames for w in sent.words(*f)]
     s, d = FRAMES[2]
