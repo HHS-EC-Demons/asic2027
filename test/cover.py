@@ -25,6 +25,7 @@ SPACE = {
     "trigger and claim": list(product(TRIG[1:], CLAIM[1:], ENDS)),
     "mode and bit": list(product(MODE, ["put", "get"])),
     "stuff": list(range(1, 8)),
+    "stop and stuff": list(product(["claim", "idle"], ["bit due", "some counted", "none counted"])),
     "count": list(range(1, 17)),
     "burst": ["first now", "stream", "one event", "two events"],
     "compute": [(f, s) for f, s in product(ALU, ["register", "number"])
@@ -78,6 +79,16 @@ class Cover(Model):
             self.hit("stuff", m.stuff)
         return ok
 
+    def stop(self, th, how):
+        n = th.mode.stuff
+        if n:
+            self.hit("stop and stuff", (how, "bit due" if th.count >= n else "some counted" if th.count
+                                        else "none counted"))
+
+    def lose(self, th, c):
+        self.stop(th, "claim")
+        super().lose(th, c)
+
     def compute(self, th, w, c):
         fn, num = w >> 26 & 15, w >> 25 & 1
         self.hit("compute", (ALU[fn], ["register", "number"][num]))
@@ -98,6 +109,8 @@ class Cover(Model):
 
     def system(self, th, w, c):
         self.hit("system", SYSTEM[w >> 26 & 15])
+        if w >> 26 & 15 == 11 and th.run:
+            self.stop(th, "idle")
         super().system(th, w, c)
 
 
