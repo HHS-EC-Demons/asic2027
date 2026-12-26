@@ -33,7 +33,12 @@
   always @* if (rst_n & fill)
     unfinished_is_idle : assert (~alive & ~run & (w == W_NONE) & ~f_ran & ~f_known);
 
-  always @* if (rst_n & alive & run & ~str) waits_for_port : assert (w == W_PORT);
+  always @* if (rst_n) begin
+    if (alive & run & ~str) waits_for_port : assert (w == W_PORT);
+    // a blocked push or pull goes on as soon as its queue allows
+    if ((w == W_SOME) & q_some[wch]) wakes_for_word : assert (wake);
+    if ((w == W_ROOM) & q_room[wch]) wakes_for_room : assert (wake);
+  end
 
   // clocks since last event while no burst runs, counted without wrapping
   wire f_wr = wb_en & (wb_dst == 4'd9);

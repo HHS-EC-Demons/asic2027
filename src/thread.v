@@ -64,9 +64,14 @@ module thread #(
     output reg        alive,
     output reg  [3:0] root,
 
-    // queue levels, for blocked push and pull
+    // last change of a queue, for blocked push and pull
+    input wire       q_in,
+    input wire       q_out,
+    input wire [2:0] q_at,
+`ifdef FORMAL
     input wire [7:0] q_some,
     input wire [7:0] q_room,
+`endif
 
     // state for pipeline and host
     output wire        elig,
@@ -315,8 +320,8 @@ module thread #(
       W_IN:    wake = (hs == H_IN) | rf;
       W_EMPTY: wake = (hs == H_EMPTY) | ((hs == H_IN) & ~run) | rf;
       W_SOLO:  wake = wch[0] ? act : solo;
-      W_SOME:  wake = q_some[wch];
-      W_ROOM:  wake = q_room[wch];
+      W_SOME:  wake = q_in & (q_at == wch);
+      W_ROOM:  wake = q_out & (q_at == wch);
       default: wake = 1'b1;
     endcase
   end

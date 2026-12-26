@@ -108,6 +108,8 @@ module core #(
   wire [2:0] d_bs;
   reg d_v, d_host, d_copy;
   reg [3:0] d_tid, d_hreg;
+  reg q_in, q_out;  // a word went in or out on last clock
+  reg [2:0] q_at;
 
   generate
     for (g = 0; g < N; g = g + 1) begin : slot
@@ -162,8 +164,13 @@ module core #(
           .refute    (refute[g]),
           .alive     (alive[g]),
           .root      (roots[g*4+:4]),
+          .q_in      (q_in),
+          .q_out     (q_out),
+          .q_at      (q_at),
+`ifdef FORMAL
           .q_some    (s_some),
           .q_room    (s_room),
+`endif
           .elig      (elig[g]),
           .pc        (pcs[g*9+:9]),
           .run_o     (run[g]),
@@ -508,7 +515,9 @@ module core #(
       end
       polys <= {32'h0000a001, 32'hedb88320};
       irq <= 1'b0;
+      {q_in, q_out, q_at} <= 5'd0;
     end else begin
+      {q_in, q_out, q_at} <= {q_w, q_r, q_n};
       if (q_w) wp[q_n] <= wp[q_n] + 5'd1;
       if (q_r) rp[q_n] <= rp[q_n] + 5'd1;
       if (h_poly) polys[h_addr[1:0]*16+:16] <= h_wdata;
