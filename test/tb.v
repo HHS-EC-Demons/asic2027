@@ -36,4 +36,25 @@ module tb ();
       .rst_n  (rst_n)     // not reset
   );
 
+  // levels on every pad, for referee.py
+  wire [7:0] io = (uio_out & uio_oe) | (uio_in & ~uio_oe);
+  pads pads (
+      .ui(ui_in),
+      .uo(uo_out),
+      .io(io)
+  );
+
+endmodule
+
+module pads (
+    input wire [7:0] ui,
+    input wire [7:0] uo,
+    input wire [7:0] io
+);
+  reg [2047:0] file;
+  initial
+    if ($value$plusargs("pads=%s", file)) begin
+      $dumpfile(file);
+      $dumpvars(1, pads);
+    end
 endmodule
