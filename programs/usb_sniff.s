@@ -1,0 +1,86 @@
+# usb full speed listener, d+ uio0, d- uio1, 5 clocks per bit
+# queue 1 gives two words per packet, where it starts and its length in bytes, plus 0x8000 if it is bad
+# packets fill a ring of words 256 to 511, one byte per word, from pid to crc
+# polynomial slot 0 must hold 0x14 for crc 5, slot 1 holds 0xa001 for crc 16 after reset
+.equ RX 8+16+128+6*512  # mode lsb nrzi sync stuff=6
+.equ END 0
+.equ LAST 0x100         # marks end of a packet on queue 3
+
+        spawn keep
+        wire in=uio0 ck=uio1
+        spawn watch
+        mov h, next
+next:   mode                    # forgets ones of a broken packet, too
+        do 1 { rise: }          # d- rises at bits 0, 2, 4 and 6 of a sync
+        mode limit
+        mov q, 23
+        mov p, 21               # from bit 4 to middle of a first pid bit
+        do 1 { rise: ; now: get }       # bit 2 is gone by now, so this is bit 4, a k like bit 7
+        mov y, io
+        mov q, 2
+        mov mode, RX            # bit 7 begins without an edge
+        do 8 stream { p: get ispair }
+        mov p, 5
+byte:   push 3, io
+        jmp byte
+
+watch:  mov h, low              # both wires low end a packet, or an error inside it
+        mov y, LAST
+        mode sync               # wires may cross while both are low, so look at middles of bits only
+        mov q, 2
+        jmp quiet
+low:    push 3, y
+quiet:  mov p, 12
+        do 1 { rise: }
+        do 16 stream { p: ispair }
+        mov p, 5
+        sync
+
+keep:   mov z, 256
+fresh:  mov q, z
+        mov y, 0
+        mov x, 0xffff
+        pull p, 3
+        bge p, LAST, fresh
+        jmp store
+more:   pull p, 3
+        bge p, LAST, judge
+        crc p, 8, slot1
+store:  st p, [z]
+        add y, 1
+        add z, 1
+        and z, 255
+        or z, 256
+        jmp more
+
+judge:  st z, [END]
+        push 1, q
+        mov z, q
+        ld p, [z]
+        shr z, p, 4
+        xor z, p
+        and z, 15
+        bne z, 15, spoilt       # upper half of a pid inverts its lower half
+        and p, 3
+        beq p, 1, token
+        beq p, 3, data
+        beq y, 1, good          # handshake
+        jmp spoilt
+data:   xor x, 0xb001
+        beq x, 0, good
+        jmp spoilt
+token:  bne y, 3, spoilt
+        mov x, 31
+        add z, q, 1
+        and z, 255
+        ld p, [z+256]
+        crc p, 8
+        add z, 1
+        and z, 255
+        ld p, [z+256]
+        crc p, 8
+        beq x, 6, good
+spoilt: or y, 0x8000
+good:   push 1, y
+        ld z, [END]
+        jmp fresh
