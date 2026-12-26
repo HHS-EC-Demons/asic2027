@@ -1,0 +1,25 @@
+name: referee
+
+# sigrok decoders have to read what our tests send
+on:
+  push:
+    branches: [main, dev, timer, bus]
+    paths:
+      - test/referee.py
+      - .github/workflows/referee.yaml
+  workflow_dispatch:
+
+jobs:
+  judge:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - run: sudo apt-get update && sudo apt-get install -y iverilog sigrok-cli
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r test/requirements.txt
+      - run: python3 test/referee.py
