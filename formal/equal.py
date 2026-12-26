@@ -181,6 +181,38 @@ def group(names):
     return ", ".join(f"{n} {name}" for name, n in collections.Counter(re.sub(r"\d+", "#", n) for n in names).most_common(12))
 
 
+def write(path, inputs, parts, results):
+    with open(path, "w") as f:
+        print(f".model {TOP}", file=f)
+        for name in inputs:
+            print(".inputs", name, file=f)
+        for name in results:
+            print(".outputs", name, file=f)
+        for mark, net in parts:
+            net.write(f, mark)
+        for name, spots in results.items():
+            print(".names", *(n for n, _ in spots), name, file=f)
+            print("".join(str(1 - low) for _, low in spots), "1", file=f)
+        print(".end", file=f)
+
+
+def abc(gold, gate):
+    """hands both sides to abc, where our source leaves a level open both must only agree once it is known"""
+    one, other, inputs = {}, {}, shared(gold, gate)
+    for name, (net, low) in gold.want.items():
+        also = [(f"s.{gold.sure[net]}", 0)] if net in gold.sure else []
+        one[name] = [(f"s.{net}", low), *also]
+        net, low = gate.want[name]
+        other[name] = [(f"g.{net}", low), *also]
+    gold.want |= {f"known {net}": (net, 0) for net in gold.sure.values()}
+    write("source.blif", inputs, [("s.", gold)], one)
+    write("gates.blif", inputs, [("g.", gate), ("s.", gold)], other)
+    script = "; ".join(f"read_blif {n}.blif; strash; print_stats; write_aiger {n}.aig" for n in ("source", "gates"))
+    out = subprocess.run(["yosys-abc", "-c", f"{script}; &cec -v source.aig gates.aig"], capture_output=True, text=True).stdout
+    print(out)
+    return "Networks are equivalent" in out
+
+
 def main(folder, path, lib):
     gold, (gate, gated) = source(folder), layout(path, lib)
     print(len(gold.flops), "registers in source,", len(gate.flops), "flip-flops,", gated, "clock gates and", len(gate.cells), "cells in layout")
@@ -211,6 +243,10 @@ def main(folder, path, lib):
     print(len(gold.want), "results on", TRIES, "random states,", len(wrong), "differ")
     if wrong:
         stop(f"{group(wrong)}, most often {max(wrong, key=wrong.get)}")
+    results = len(gold.want)
+    if not abc(gold, gate):
+        stop("no proof")
+    print(f"PROVED all {results} results equal, for any input and from any state")
 
 
 main(*sys.argv[1:])
