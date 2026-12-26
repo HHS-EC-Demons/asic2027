@@ -33,3 +33,99 @@ export function seat(die, { slot, bits, bytes }) {
   const cells = nets.map((net) => driver(die, net));
   return { nets, feet, mid, star, cells, ...cells[star], span: Math.max(46, 2 * Math.max(...far)) };
 }
+
+export function tile(die, [mx, my], reach) {
+  const { cells, box, what, node, wire, via, nets } = die, wired = die.wired ??= wiring(die);
+  const halls = Array.from({ length: 3 }, () => Array.from({ length: Math.ceil(reach / RING) + 1 }, () => []));
+  const put = (x0, y0, x1, y1, sort, way, net, far) => {
+    const d = Math.hypot(Math.max(x0, -x1, 0), Math.max(y0, -y1, 0)); // from our middle to its nearest edge
+    if (d > reach) return;
+    halls[HALL[sort]][Math.floor(d / RING)].push([sort, x0, y0, x1, y1, sort | way << 8, net, far]);
+  };
+  const power = nets; // two nodes for power, then nodes inside cells
+  let next = nets + 2;
+
+  // ---- wires, cut where our view ends ----
+  const cut = (v) => clamp(v, -reach, reach);
+  for (let w = 0; w < wire.n; w++) {
+    const i = w * 4, net = wire.about[i], layer = wire.about[i + 1];
+    const x0 = wire.ends[i] * X - mx, y0 = wire.ends[i + 1] * Y - my, x1 = wire.ends[i + 2] * X - mx, y1 = wire.ends[i + 3] * Y - my;
+    if (Math.max(x0, x1) < -reach || Math.min(x0, x1) > reach || Math.max(y0, y1) < -reach || Math.min(y0, y1) > reach) continue;
+    const a = cut(x0), b = cut(y0), c = cut(x1), d = cut(y1), gone = Math.abs(a - x0) + Math.abs(b - y0);
+    const half = layer === 1 ? 0.08 : 0.1, way = c > a ? 1 : c < a ? 2 : d >= b ? 3 : 4;
+    put(Math.min(a, c) - half, Math.min(b, d) - half, Math.max(a, c) + half, Math.max(b, d) + half, METAL + (layer === 1 ? 0 : layer * 2), way, net, Math.min(65535, wire.about[i + 2] + gone / STEP));
+  }
+  const landings = new Map(); // where wires come down to cells
+  for (let v = 0; v < via.n; v++) {
+    const i = v * 4, x = via.at[i] * X - mx, y = via.at[i + 1] * Y - my;
+    if (Math.abs(x) > reach || Math.abs(y) > reach) continue;
+    const net = via.at[i + 2], far = via.at[i + 3];
+    put(x - 0.095, y - 0.095, x + 0.095, y + 0.095, VIA + (via.low[v] - 1) * 2, 0, net, far);
+    if (via.low[v] !== 1) continue;
+    if (!landings.has(net)) landings.set(net, []);
+    landings.get(net).push([x, y, far]);
+  }
+  for (const [, wide, x, low, high] of die.stripes) put((x - wide / 2) / 1000 - mx, low / 1000 - my, (x + wide / 2) / 1000 - mx, high / 1000 - my, METAL + 8, 0, power, 0);
+
+  // ---- cells, then plain ones in gaps between ----
+  const near = [];
+  const draw = (kind, x, y, turn, of, far) => {
+    const w = kind.wide * SITE, flipX = turn === 1 || turn === 3, flipY = turn > 1;
+    for (let b = kind.first; b < kind.last; b++) {
+      let [x0, y0, x1, y1] = box.subarray(b * 4, b * 4 + 4);
+      [x0, y0, x1, y1] = [x0, y0, x1, y1].map((v) => (v - 100) / 200);
+      if (flipX) [x0, x1] = [w - x1, w - x0];
+      if (flipY) [y0, y1] = [ROW - y1, ROW - y0];
+      put(x + x0, y + y0, x + x1, y + y1, what[b], 0, of(node[b]), far(node[b]));
+    }
+  };
+  const fills = die.kinds.filter((k) => k.role === "fill" && /^fill/.test(k.name)).sort((a, b) => b.wide - a.wide);
+  const ends = new Map(); // where cells of each row end
+  const plain = (row, turn, from, to) => {
+    let at = from;
+    for (const kind of fills) {
+      for (; at + kind.wide <= to; at += kind.wide) draw(kind, at * SITE - mx, row * ROW - my, turn, (n) => power + (n === VDD ? 0 : 1), () => 0);
+    }
+  };
+  for (let c = 0; c < cells.n; c++) {
+    const row = cells.row[c], y = row * ROW - my;
+    if (Math.abs(y) > reach + ROW) continue;
+    const kind = die.kinds[cells.kind[c]], wide = kind.wide * SITE, x = cells.site[c] * SITE - mx;
+    const seen = Math.hypot(clamp(0, x, x + wide), clamp(0, y, y + ROW)) < reach;
+    if (seen && ends.has(row)) plain(row, cells.turn[c] & 2 ? 2 : 0, ends.get(row), cells.site[c]);
+    ends.set(row, cells.site[c] + kind.wide);
+    if (!seen) continue;
+    const ins = inputs(die, c), out = cells.firstOut[c], inside = next;
+    const ways = ins.map((net) => {
+      let best = Infinity, way = 0;
+      for (const [lx, ly, far] of landings.get(net) ?? []) {
+        const d = Math.hypot(lx - clamp(lx, x, x + wide), ly - clamp(ly, y, y + ROW));
+        if (d < best) [best, way] = [d, far];
+      }
+      return way;
+    });
+    next += wired[cells.kind[c]].nodes - INSIDE;
+    draw(kind, x, y, cells.turn[c], (n) => {
+      if (n < kind.ins) return ins[n] === NONE ? power + 1 : ins[n];
+      if (n >= OUT && n < OUT + kind.outs) return out + n - OUT;
+      return n >= INSIDE ? inside + n - INSIDE : power + (n === VDD ? 0 : 1);
+    }, (n) => (n < kind.ins ? ways[n] : 0));
+    near.push({ kind: cells.kind[c], nets: ins, out, inside });
+  }
+
+  return {
+    power, nodes: next, cells: near,
+    halls: halls.map((rings) => {
+      const all = rings.reduce((n, r) => n + r.length, 0), out = { counts: [], box: new Float32Array(all * 4), what: new Uint16Array(all * 4) };
+      let n = 0;
+      for (const ring of rings) {
+        for (const [, x0, y0, x1, y1, ...about] of ring.sort((a, b) => b[0] - a[0])) { // upper ones first, they hide lower ones
+          out.box.set([x0, y0, x1, y1], n * 4);
+          out.what.set(about, n++ * 4);
+        }
+        out.counts.push(n); // shapes up to each ring
+      }
+      return out;
+    }),
+  };
+}
