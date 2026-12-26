@@ -93,10 +93,11 @@ class Seen:
     """what a host and a logic analyzer can see"""
 
 
-async def on_rtl(b, case):
+async def on_rtl(b, case, load=True):
     c = b.c
     await b.reset(case.ui, case.uio)
-    await c.load(case.prog)
+    if load:
+        await c.load(case.prog)
     if case.polys != (0, 0):
         await c.frame(10, addr=0, words=[p >> s & 0xFFFF for p in case.polys for s in (0, 16)])
     await c.frame(6, words=list(case.starts))
@@ -184,8 +185,8 @@ def differences(rtl, models):
     return bad, count
 
 
-async def check(b, case, kind=Model):
-    rtl = await on_rtl(b, case)
+async def check(b, case, kind=Model, load=True):
+    rtl = await on_rtl(b, case, load)
     models = [on_model(case, rtl.begin, rtl.zero, pace, i, kind) for i, pace in enumerate(PACES)]
     bad, count = differences(rtl, models)
     return rtl, models, bad, count

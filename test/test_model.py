@@ -3,7 +3,7 @@
 
 import cocotb
 
-import asm
+from chip import asm
 from compare import WIRE, Bench, Case, check
 
 START = "wire ck=ui4\n do 1 { rise: }\n"     # ui4 rises at clock 0
@@ -729,7 +729,12 @@ async def answers(dut):
     await b.start()
     wrong = []
     for name in ASKS:
-        rtl, _, bad, _ = await check(b, case(name))
+        try:
+            rtl, _, bad, _ = await check(b, case(name))
+        except Exception as e:
+            print(f"ASK {name} stopped, {e!r}")
+            wrong.append(name)
+            continue
         if bad:
             wrong.append(name)
             trace = {w: [(k - rtl.zero, v) for k, v in t] for w, t in rtl.trace.items()}
