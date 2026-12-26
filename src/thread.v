@@ -379,6 +379,7 @@ module thread #(
         sk <= 1'b0;
       end else if (p_bad | (x_here & x_idle)) begin
         run <= 1'b0;
+        rc <= 3'd0;
       end else if (go) begin
         first <= 1'b0;
         ph <= ~it_end;
