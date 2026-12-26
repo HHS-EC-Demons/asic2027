@@ -49,3 +49,73 @@ class Tally:
         took = ", ".join(f"{k} {v:.0f} s" for k, v in self.time.items())
         return (f"{self.images} images, {self.threads} thread runs, {self.count['exact']} exact and "
                 f"{self.count['loose']} loose results, {took}, {len(self.wrong)} differ")
+
+
+async def one(b, tally, seed, profile, turn, kept, load):
+    """returns shared memory after a run, which its next run starts from"""
+    name = f"{profile} {seed} {turn}"
+    case = fuzz.case(seed, profile, turn)
+    case.prog.data = {k: kept.get(k, 0) for k in range(case.mem[0][1])}
+    try:
+        rtl, models, bad, count = await check(b, case, cover.Cover, load)
+    except Exception:
+        print(f"FUZZ {name} stopped")
+        traceback.print_exc()
+        tally.wrong.append(name)
+        return {}
+    tally.threads += len(case.starts)
+    tally.count.update(count)
+    tally.time.update(rtl.took)
+    if bad:
+        report(name, rtl, models, bad)
+        tally.wrong.append(name)
+    return rtl.mem
+
+
+async def many(b, profiles, tally):
+    began, i, kept = time.time(), PART, {}
+    while time.time() - began < SECONDS:
+        for turn in range(TURNS):
+            kept = await one(b, tally, FIRST + i, profiles[i // CORES % len(profiles)], turn, kept, turn == 0)
+            if not kept:
+                break
+        tally.images += 1
+        i += CORES
+
+
+def helpers():
+    """same simulation once more for every other core, each with its own seeds"""
+    env = {k: v for k, v in os.environ.items() if not k.startswith(("MAKE", "MFLAGS", "COCOTB_RESULTS"))}
+    for i in range(1, CORES):
+        log = open(f"fuzz_{i}.log", "w+")
+        yield i, log, subprocess.Popen(["make", f"COCOTB_RESULTS_FILE=results_{i}.xml"], stdout=log, stderr=log,
+                                       env=env | {"FUZZ_PART": str(i)})
+
+
+async def run(dut, *profiles):
+    tally = Tally()
+    team = list(helpers()) if PART == 0 and not ONE else []
+    b = Bench(dut)
+    await b.start()
+    if ONE:
+        profile, seed, turn = ONE.split()
+        await one(b, tally, int(seed), profile, int(turn), {}, True)
+    else:
+        await many(b, profiles, tally)
+    hits = cover.Cover.hits
+    if PART:
+        with open(f"fuzz_{PART}.pickle", "wb") as f:
+            pickle.dump((tally, hits), f)
+    for i, log, p in team:
+        p.wait()
+        log.seek(0)
+        print("".join(x for x in log if x.startswith("FUZZ") or "Error" in x))
+        with open(f"fuzz_{i}.pickle", "rb") as f:
+            theirs, more = pickle.load(f)
+        tally.add(theirs)
+        for k in hits:
+            hits[k].update(more[k])
+    print(f"FUZZ {' '.join(profiles)}, {tally}")
+    for line in cover.table(hits):
+        print(f"FUZZ fields, {line}")
+    assert not tally.wrong, f"rerun with FUZZ_SEED, {tally.wrong[:20]}"
