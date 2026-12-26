@@ -29,6 +29,7 @@ BUGS = [
     ("copy sends a wrong register", "core.v", "3'd3: d_b = c_p;", "3'd3: d_b = c_q;"),
     ("copy taken from a busy thread", "core.v", "t_run & (is_ev | y_fork | y_spawn", "t_run & (is_ev | y_spawn"),
     ("parent goes on too soon", "core.v", "~(sending & (from_tid == i[3:0]))", "1'b1"),
+    ("fork with too few slots", "core.v", "~took & (spare", "(spare"),
     ("fork beside a fork", "core.v", "(~f_ok | busy)", "~f_ok"),
     ("handler skipped", "thread.v", "else pc <= h;", "else pc <= pc;"),
     ("late event hidden", "thread.v", "if (go & is_time & ~m_tape & (|ago)) late <= 1'b1;", ""),
