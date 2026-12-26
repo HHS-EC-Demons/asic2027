@@ -120,7 +120,10 @@ function fromLink() {
 async function start() {
   const c = choice();
   const bytes = message(c.kind);
-  if (!bytes) return;
+  if (!bytes) {
+    if (!race) $("verdict").textContent = "Fix your message, then press Run";
+    return;
+  }
   stopPlay();
   race = { choice: c, trace: new Trace(), words: [], result: null, listed: 0, rounds: 0, rows: [] };
   seat = null;
@@ -140,7 +143,8 @@ async function start() {
     fail("Program identify.s did not load. Check your connection, then press Run again.");
     return;
   }
-  post({ source, choice: c, bytes }, hear);
+  const mine = race;
+  post({ source, choice: c, bytes }, (m) => mine === race && hear(m));
 }
 
 function hear(m) {

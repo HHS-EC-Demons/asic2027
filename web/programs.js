@@ -90,13 +90,13 @@ function run() {
   }
   const trace = new Trace();
   waves.clear();
-  say(`Running ${prog.code.length} instructions.`);
   const clocks = Number(field.span.value) * MS;
   post({ source, name, kind: field.guest.value, words: list, clocks }, (m) => {
     if (m.error) say(m.error, true);
     if (m.trace) trace.add(m.trace);
     if (m.result) finish(trace, m.result);
   });
+  say(`Running ${prog.code.length} instructions.`);
 }
 
 function finish(trace, r) {
