@@ -1,0 +1,55 @@
+// words and messages from asm.js must equal those of tools/asm.py
+import { execFileSync, spawnSync } from "node:child_process";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { assemble, listing } from "../asm.js";
+
+const ROOT = join(import.meta.dirname, "../..");
+const ASM = join(ROOT, "tools/asm.py");
+let bad = 0;
+
+function check(name, want, got) {
+  if (want === got) return;
+  bad += 1;
+  const a = want.split("\n"), b = got.split("\n");
+  const i = a.findIndex((line, n) => line !== b[n]);
+  console.log(`${name} differs at output line ${i + 1}, python ${a[i]}, page ${b[i]}`);
+}
+
+const files = readdirSync(join(ROOT, "programs")).filter((f) => f.endsWith(".s"));
+for (const f of files) {
+  const path = join(ROOT, "programs", f);
+  check(f, execFileSync("python3", [ASM, path], { encoding: "utf8" }), listing(assemble(readFileSync(path, "utf8"), path)));
+}
+
+// lines no program holds, right and wrong
+const LINES = ["mov x, -1", "mov x, 0b101|0x1F<<2^3", "mov x, -7/2", "mov x, -7%4", "mov x, ~5&0xff",
+  "mov x, (2+3)*4", "mov x, stat", "mov t, 1", "mov x, 65536", "mov x, 07", "mov x, q7", "mov x, 3 4",
+  "add x, y", "add x, y, z, p", "add x, 5, now", "rev x, y, 8", "rev x, 17", "rev x, y", "par x, y, z",
+  "crc io, 8, slot1, wide", "crc io, 2", "crc io", "ld x, [my+z+3]", "ld x, 5", "st pc, [z+0x7f]",
+  "wire in=ui0 ck=net2 out=uo5", "wire out=uo9", "mode lsb nrzi stuff=6 same", "mode fast", "guard off",
+  "guard uio3 high", "guard uio3", "dec p, 0", "dec t, 0", "jmp 511", "jmp 512", "bset stat, 4, 3",
+  "blt x, 9000, 0", "blt x, -1, 0", "claim x set 3", "claim x ~ 3", "claim x", "fail", "halt", "halt 1",
+  "mark net0", "mark ui1", "rewind 128", "rewind 3", "fork 16", "fork 1", "push 7, now", "push 8, x",
+  "pull io, 2", "pin uio0, off", "pin uio0, up", "spawn 9", "jr x", "jal y, 4", "jump 3",
+  "do 8 now { p: put c0 ; p: c1 get }", "do 8 stream { q: get }", "do 3 { now: }", "do 17 { p: get }",
+  "do 1 { p: get ; q: ; p: }", "do 1 { p }", "do 1 { up: get }", "do 1 { p: get get }", "do 1 { : }",
+  "do 1 { p: jump }", "do 1 p: get", "do 1 { high: isout c0 ; edge: ispair dflip cz }", "a: a: halt",
+  ".equ K 5+5", ".equ K L", ".word 4 1 2 70000", ".word 4 1,2 3", "two: labels: here: jmp here"];
+const dir = mkdtempSync(join(tmpdir(), "asm-"));
+LINES.forEach((line, i) => {
+  const path = join(dir, `${i}.s`);
+  writeFileSync(path, `${line}\n`);
+  const py = spawnSync("python3", [ASM, path], { encoding: "utf8" });
+  let got;
+  try {
+    got = listing(assemble(`${line}\n`, path));
+  } catch (e) {
+    got = `assembly stopped, ${e.message}\n`;
+  }
+  check(line, py.stdout || py.stderr, got);
+});
+
+console.log(`${files.length} programs and ${LINES.length} single lines, ${bad} differ`);
+process.exit(bad ? 1 : 0);

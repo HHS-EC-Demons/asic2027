@@ -1,0 +1,178 @@
+// whole runs for a worker or a test, tell gets every trace part and queue word as it comes
+import { assemble } from "./asm.js";
+import { I2cController, I2cMemory, SpiController, SpiFlash, Uart } from "./devices.js";
+import { guess } from "./names.js";
+import { ns, Sim } from "./sim.js";
+
+const PART = 15000; // most clocks between two looks at a trace
+const MS = ns(1e6);
+
+export const MOST = { uart: 40, i2c: 32, spi: 48 }; // bytes of a message
+
+// ---- unknown devices ----
+// repeats a short message, since a guess needs 8 good bytes to win
+function uart(sim, choice, bytes) {
+  const dev = new Uart(sim, choice);
+  const all = [...bytes];
+  while (all.length < 12) all.push(...bytes);
+  return { dev, talk: () => dev.send(all) };
+}
+
+// writes a message to a memory, then reads it back
+function i2c(sim, choice, bytes) {
+  const dev = new I2cController(sim, choice);
+  new I2cMemory(sim, choice);
+  function* talk() {
+    yield* dev.start();
+    for (const b of [0xa0, 0x10, ...bytes]) yield* dev.write(b);
+    yield* dev.stop();
+    yield* dev.start();
+    for (const b of [0xa0, 0x10]) yield* dev.write(b);
+    yield* dev.start();
+    yield* dev.write(0xa1);
+    for (let i = 1; i <= bytes.length; i++) yield* dev.read(i < bytes.length);
+    yield* dev.stop();
+  }
+  return { dev, talk };
+}
+
+// asks a flash for its name, then writes a message in pages of 8 bytes
+function spi(sim, choice, bytes) {
+  const dev = new SpiController(sim, choice);
+  new SpiFlash(sim, choice);
+  function* talk() {
+    yield* dev.frame([0x9f, 0, 0, 0]);
+    for (let at = 0; at < bytes.length; at += 8) {
+      if (at) yield 3 * MS; // a flash may need this long to store a page
+      yield* dev.frame([0x06]);
+      yield* dev.frame([0x02, 0, 0, at, ...bytes.slice(at, at + 8)]);
+      yield* dev.frame([0x05, 0]);
+    }
+  }
+  return { dev, talk };
+}
+
+const UNKNOWN = { uart, i2c, spi };
+
+// what a right verdict looks like
+export function truth(c) {
+  if (c.kind === "uart") return { kind: "uart", wire: c.wire, baud: c.baud, inverted: c.inverted };
+  if (c.kind === "i2c") return { kind: "i2c", scl: c.scl, sda: c.sda };
+  return { kind: "spi", cs: c.cs, sck: c.sck, data: c.mosi, rise: c.mode === 0 || c.mode === 3 };
+}
+
+// left tells how many clocks to run next, 0 once a run is over
+async function drive(sim, left, tell, pause) {
+  let busy = 0;
+  const from = sim.clock;
+  for (let n = left(); n > 0; n = left()) {
+    const t = performance.now();
+    sim.run(Math.min(n, PART));
+    busy += performance.now() - t;
+    tell({ trace: sim.take() });
+    await pause?.();
+  }
+  return { clocks: sim.clock - from, seconds: busy / 1000 };
+}
+
+// loads identify.s, plays one unknown device to it and reads queue 1 until every byte is back
+export async function identify(core, source, choice, bytes, tell, pause) {
+  const sim = new Sim(core);
+  const prog = assemble(source, "identify.s");
+  const { dev, talk } = UNKNOWN[choice.kind](sim, choice, bytes);
+  const words = [];
+  let quiet = null; // clock on which device had sent everything
+  let status = null;
+
+  function* device() {
+    yield* talk();
+    quiet = sim.clock;
+  }
+  function* host() {
+    yield* sim.load(prog);
+    yield* sim.go();
+    sim.start(device());
+    const enough = () => words.length >= dev.sent.length + 2;
+    while (quiet === null || (!enough() && sim.clock - quiet < 25 * MS)) {
+      const w = yield* sim.pull(1);
+      if (w === null) yield 2000;
+      else {
+        words.push(w);
+        tell({ word: w, clock: sim.clock });
+      }
+    }
+    status = yield* sim.status();
+  }
+
+  sim.start(host());
+  const left = () => (status ? 0 : quiet === null ? PART : 3000);
+  const speed = await drive(sim, left, tell, pause);
+  const [round, copy, ...got] = words;
+  return { ...speed, verdict: words.length < 2 ? null : guess(round, copy), got, sent: dev.sent,
+    late: status?.[2], lost: status?.[6] >> 11 & 1 };
+}
+
+// ---- any program ----
+export const GUESTS = {
+  none: "nothing",
+  uart: "UART sender on ui0, 115200 baud",
+  memory: "I2C memory on uio2 and uio3",
+  controller: "I2C controller on uio2 and uio3",
+  flash: "SPI flash on uio0 to uio3",
+  host: "SPI controller on uio0 to uio3",
+};
+
+function guest(sim, kind) {
+  const bus = { scl: 2, sda: 3, khz: 400 };
+  const pins = { cs: 0, mosi: 1, miso: 2, sck: 3, mode: 0 };
+  const text = [...new TextEncoder().encode("hello chip")];
+  if (kind === "memory") new I2cMemory(sim, bus);
+  else if (kind === "flash") new SpiFlash(sim, pins);
+  else if (kind === "uart") return new Uart(sim, { wire: 8, baud: 115200 }).send(text);
+  else if (kind === "controller") return i2c(sim, bus, [0x99, 0x88, 0x77]).talk();
+  else if (kind === "host") {
+    const dev = new SpiController(sim, pins);
+    return (function* () {
+      yield* dev.frame([0x05, 0xaa, 0xbb, 0xcc]);
+      yield* dev.frame([0x85, 0, 0, 0]);
+    })();
+  }
+  return null;
+}
+
+// runs a program for some clocks with one guest attached and words waiting in queue 0
+export async function play(core, { source, name, kind, words, clocks }, tell, pause) {
+  const sim = new Sim(core);
+  const prog = assemble(source, name);
+  sim.live = true;
+  const talk = guest(sim, kind);
+  let from = null;
+  function* host() {
+    yield* sim.load(prog);
+    yield* sim.go();
+    from = sim.clock;
+    if (talk) sim.start(talk);
+    for (const w of words) {
+      while (((yield* sim.status())[3] >> 8 & 1) === 0) yield 500; // room in queue 0
+      yield* sim.push(0, [w]);
+    }
+  }
+  sim.start(host());
+  const left = () => (from === null ? 1000 : from + clocks - sim.clock);
+  const speed = await drive(sim, left, tell, pause);
+  return { ...speed, from, ...state(core) };
+}
+
+// queues and threads as they stand now
+function state(core) {
+  const queues = Array.from({ length: 8 }, (_, q) => {
+    const both = core._queue(q), wp = both >> 5, rp = both & 31;
+    return Array.from({ length: (wp - rp) & 31 }, (_, i) => core._data(128 + q * 16 + ((rp + i) & 15)));
+  });
+  const NAMES = ["alive", "alone", "x", "y", "z", "p", "q", "pc", "late"];
+  const threads = Array.from({ length: 16 }, (_, n) => ({
+    ...Object.fromEntries(NAMES.map((k, i) => [k, core._slot(n, i)])),
+    page: Array.from({ length: 16 }, (_, i) => core._data(256 + n * 16 + i)),
+  }));
+  return { queues, threads };
+}
