@@ -3,7 +3,7 @@
 
 import random
 
-from cocotb.triggers import Timer
+from cocotb.triggers import First, Timer
 from cocotb.utils import get_sim_time
 
 from bits import crc, to_bits, to_bytes
@@ -55,15 +55,16 @@ async def watch(chip, ps):
     """times and levels of both td wires as one difference"""
     now = get_sim_time("ps")
     end = now + ps
-    out = [(now, chip.uo(0) - chip.uo(1))]
-    while now < end:
-        await chip.dut.uo_out.value_change
+    lv = chip.uo(0) - chip.uo(1)
+    out = [(now, lv)]
+    while now + 1 < end:
+        await First(chip.dut.uo_out.value_change, Timer(round(end - now - 1), "ps"))
         now = get_sim_time("ps")
         await Timer(1, "ps")        # let both wires settle
         lv = chip.uo(0) - chip.uo(1)
         if out[-1][1] != lv:
             out.append((now, lv))
-    return out
+    return out + [(end, lv)]
 
 
 def hear(log, spread=1000):
@@ -80,8 +81,8 @@ def hear(log, spread=1000):
             pulses.append(t)
             i += 1
             continue
-        halves = [0]                    # a frame leaves idle inside its first bit
-        start = t - BT // 2
+        halves = []
+        start = t
         while i < len(runs) and runs[i][2]:
             t, n, v = runs[i]
             k = round(n / (BT / 2))
