@@ -6,8 +6,10 @@
 .equ IMG 256
 .equ SR 0               # status, bit 1 write enabled, bit 0 busy
 .equ BUSY 600           # clocks a page program takes
-.equ NONE 0x100         # tells sender this frame has no fast read
-.word SR 0
+.equ ADDR 1             # address of a fast read, or one of these
+.equ WAIT 0x8000
+.equ QUIT 0x4000
+.word SR 0 QUIT
 
         wire ck=uio0 out=uio2
         spawn letgo
@@ -20,8 +22,6 @@
         mode
         spawn hold2
         spawn hold3
-        mov y, 0
-        mov q, NONE
         spawn recv
         spawn send
 
@@ -74,12 +74,12 @@ stat:   wire in=uio1 ck=net0 out=uio2
         do 2 stream { rise: put }
         mov io, 0
         guard uio0 high
-poll:   ld x, [SR]
+show:   ld x, [SR]
         shr io, x, 1
         shl io, x, 1
         mov io, 0
         mov io, 0
-        jmp poll
+        jmp show
 not05:  mov io, 0x08
         do 8 { rise: isout put }
         jmp guess
@@ -173,11 +173,11 @@ again:  do 16 { rise: }
         do 1 { high: }
         jr y
 
-# receives every byte, runs writes, and hands fast read addresses to send
-recv:   guard off
-        beq y, 0, ready
-        push 2, q
-ready:  mov y, 1                        # a word for send is owed
+# receives every byte, runs writes, and passes on fast read addresses
+recv:   idle                            # also drops a byte nobody read
+        guard off
+        mov y, QUIT
+        st y, [ADDR]
         mov h, recv
         wire ck=uio0
         do 1 { fall: }
@@ -186,14 +186,12 @@ ready:  mov y, 1                        # a word for send is owed
         guard uio0 high
         mov x, io
         beq x, 0x0b, fast
-        push 2, q
-        mov y, 0
         ld z, [SR]
-        bset z, 0, rest
+        bset z, 0, recv
         beq x, 0x06, wren
         beq x, 0x04, wrdi
-        bne x, 0x02, rest
-        bclr z, 1, rest
+        bne x, 0x02, recv
+        bclr z, 1, recv
         mov x, io
         mov x, io
         mov z, io
@@ -208,16 +206,17 @@ wrote:  guard off
         jmp recv
 wren:   mov x, 2
         st x, [SR]
-        jmp rest
+        jmp recv
 wrdi:   mov x, 0
         st x, [SR]
-        jmp rest
-fast:   mov x, io
-        mov x, io
-        push 2, io
-        mov y, 0
-rest:   idle                            # also drops a byte nobody read
         jmp recv
+fast:   mov y, WAIT
+        st y, [ADDR]
+        mov x, io
+        mov x, io
+        st io, [ADDR]
+drop:   mov x, io
+        jmp drop
 busy:   mov x, 1
         st x, [SR]
         mov p, BUSY
@@ -227,27 +226,35 @@ busy:   mov x, 1
         st x, [SR]
         halt
 
-# counts clocks beside recv, so a fast read starts on time
-send:   mov y, 0
-sent:   guard off
-        beq y, 0, armed
-        pull z, 2
-armed:  mov y, 1
-        mov h, sent
+# a pair for fast reads, one puts bits all along, and its rival keeps those off miso
+# until it fails on last clock before a reply
+send:   idle
+        guard off
+        mov h, send
         wire ck=uio0
+        fork 2
+        beq x, 1, rival
         do 1 { fall: }
-        wire ck=uio3
-        do 8 stream now { rise: put }   # goes nowhere until out is set
+        wire ck=uio3 out=uio2
+        do 8 stream now { rise: put }
         guard uio0 high
         mov io, 0
         mov io, 0
         mov io, 0
         mov io, 0
-        pull z, 2
-        mov y, 0
-        bset z, 8, quiet
+poll:   ld z, [ADDR]
+        bset z, 15, poll
+        bset z, 14, quit
         ld io, [z+IMG]
-        wire ck=uio3 out=uio2
         jmp more
-quiet:  idle
-        jmp sent
+quit:   fail
+rival:  do 1 { fall: }
+        wire ck=uio3                    # no input reads as 1
+        mov io, 0xff
+        do 8 stream { rise: put ismatch }
+        guard uio0 high
+        mov io, 0xff
+        mov io, 0xff
+        mov io, 0xff
+        mov io, 0xfe
+        sync
