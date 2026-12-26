@@ -10,7 +10,7 @@
 .equ LOW 2
 .equ BLOCKS 3           # 1 when a card counts in blocks, 0 in bytes
 .equ BLOCK 256
-.word CMD 0 0 0 0
+.word CMD 0 0 0 0 0 0
 
         wire in=uio2 ck=uio3 out=uio1
         mov p, SLOW
@@ -92,14 +92,15 @@ refuse: jal z, end
         jmp give
 begin:  bne y, 0xfe, none
         mov x, 0
+        mov y, 0                        # a crc runs through y as well
         mov z, 0
         do 16 stream { p: c1 ; p: get c0 }
-word:   mov y, io
-        st y, [z+BLOCK]
-        rev y, y, 16
-        crc y, 8, slot0
-        shr y, 8
-        crc y, 8, slot0
+word:   mov q, io
+        st q, [z+BLOCK]
+        rev q, q, 16
+        crc q, 8, slot0
+        shr q, 8
+        crc q, 8, slot0
         add z, 1
         bne z, 256, word
         rev y, io, 16
@@ -115,9 +116,9 @@ word:   mov y, io
 plain:  st x, [CMD]
         st zero, [HIGH]
         st zero, [LOW]
-        mov q, z
+        st z, [5]
         jal z, ask
-        mov z, q
+        ld z, [5]
 end:    pin uio0, high
         do 1 { now: }
         do 8 { p: c1 ; p: c0 }
@@ -132,19 +133,20 @@ tail:   do 16 { p: c1 ; p: c0 }
 # sends a command, y is its first response byte, 0xff for none
 ask:    st z, [4]
         mov x, 0
-        ld y, [CMD]
-        rev y, y, 8
-        crc y, 8, slot1
-        ld y, [HIGH]
-        rev y, y, 16
-        crc y, 8, slot1
-        shr y, 8
-        crc y, 8, slot1
-        ld y, [LOW]
-        rev y, y, 16
-        crc y, 8, slot1
-        shr y, 8
-        crc y, 8, slot1
+        mov y, 0
+        ld q, [CMD]
+        rev q, q, 8
+        crc q, 8, slot1
+        ld q, [HIGH]
+        rev q, q, 16
+        crc q, 8, slot1
+        shr q, 8
+        crc q, 8, slot1
+        ld q, [LOW]
+        rev q, q, 16
+        crc q, 8, slot1
+        shr q, 8
+        crc q, 8, slot1
         rev x, x, 7
         shl x, 1
         or x, 1
