@@ -72,7 +72,7 @@ summary::marker { color: var(--gold); }
 #log .round { font-weight: 700; padding: 14px 8px 4px; }
 
 /* ---- program ---- */
-#programs { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 18px; align-items: start; }
+#programs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
 #editor > label { flex: 1 1 110px; }
 #editor > .wide { flex: 1 1 60%; }
 textarea { flex: 1 0 100%; height: calc(100svh - 330px); min-height: 320px; padding: 14px; font: var(--mono); white-space: pre; overflow: auto; resize: vertical; tab-size: 8; }
