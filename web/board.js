@@ -162,3 +162,99 @@ function route() {
   return { tracks, vias };
 }
 
+// ---- paint ----
+const COPPER = "#196a40", GAP = "#0a3c25", TRACK = "#227f4c", GOLD = "#e9bd62", SILK = "#eef4ec";
+// second picture, red holds height, green holds roughness and blue holds metal
+const flat = (h, rough, metal) => `rgb(${h},${rough},${metal})`;
+
+function line(c, points, width) {
+  c.lineWidth = width;
+  c.beginPath();
+  points.forEach(([x, z], i) => (i ? c.lineTo(x, z) : c.moveTo(x, z)));
+  c.stroke();
+}
+
+function pads() {
+  const all = []; // x, z, width, depth
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 16; i++) {
+      all.push([s * 3.2, (i - 7.5) * PIN, 0.62, 0.17], [(i - 7.5) * PIN, s * 3.2, 0.17, 0.62]);
+      all.push([ledX(i), LED_Z + s * 0.2, 0.3, 0.2]);
+    }
+    for (const p of ICS) {
+      const pitch = (p.w - 0.3) / p.pins;
+      for (let i = 0; i < p.pins; i++) {
+        const at = (i - (p.pins - 1) / 2) * pitch;
+        all.push([p.x + at, p.z + s * (p.d / 2 + 0.24), 0.15, 0.5]);
+        if (p.square) all.push([p.x + s * (p.w / 2 + 0.24), p.z + at, 0.5, 0.15]);
+      }
+    }
+    for (const p of SMALL) all.push(p.turned ? [p.x, p.z + s * 0.27, 0.36, 0.28] : [p.x + s * 0.27, p.z, 0.28, 0.36]);
+    for (const p of COILS) all.push([p.x + s * p.w * 0.46, p.z, 0.5, p.w * 0.7]);
+    for (const p of TALL) all.push([p.x, p.z + s * p.r * 0.75, 0.4, 0.9]);
+    all.push([CRYSTAL.x, CRYSTAL.z + s * 0.75, 0.7, 0.6]);
+    for (let i = 0; i < 9; i++) {
+      all.push([CAN.x - CAN.w / 2 + 0.3 + i * 0.475, CAN.z + s * (CAN.d / 2 + 0.05), 0.3, 0.3]);
+      all.push([SCREEN.x - 2.6 + i * 0.65, SCREEN.z + s * (SCREEN.d / 2 + 0.05), 0.3, 0.3]);
+    }
+  }
+  return all;
+}
+
+function outlines(c) {
+  const box = (x, z, w, d) => c.strokeRect(x - w / 2, z - d / 2, w, d);
+  const corner = (x, z, w, d, n) => {
+    for (const a of [-1, 1]) for (const b of [-1, 1]) {
+      line(c, [[x + a * (w / 2 - n), z + b * d / 2], [x + a * w / 2, z + b * d / 2], [x + a * w / 2, z + b * (d / 2 - n)]], 0.05);
+    }
+  };
+  corner(0, 0, 5.5, 5.5, 0.5);
+  corner(CAN.x, CAN.z, CAN.w + 0.5, CAN.d + 0.6, 0.6);
+  corner(SCREEN.x, SCREEN.z, SCREEN.w + 0.5, SCREEN.d + 0.6, 0.6);
+  c.lineWidth = 0.05;
+  for (const p of ICS) {
+    if (!p.square) box(p.x, p.z, p.w + 0.12, p.d - 0.16);
+    c.beginPath();
+    c.arc(p.x - p.w / 2 - 0.35, p.z + p.d / 2 + 0.35, 0.08, 0, 7);
+    c.fill();
+  }
+  for (const p of COILS) box(p.x, p.z, p.w + 0.36, p.w + 0.24);
+  for (const p of TALL) {
+    c.beginPath();
+    c.arc(p.x, p.z, p.r + 0.14, 0, 7);
+    c.stroke();
+  }
+  box(HEADER.x, HEADER.z, HEADER.n * HEADER.pitch + 0.2, 1.2);
+  box(CRYSTAL.x, CRYSTAL.z, CRYSTAL.w + 0.2, CRYSTAL.d + 0.2);
+  c.beginPath();
+  c.arc(-3.05, 3.05, 0.1, 0, 7);
+  c.fill();
+}
+
+// soft dark patches under parts, drawn once on a small picture
+function shadows() {
+  const scale = 40, canvas = document.createElement("canvas");
+  canvas.width = W * scale;
+  canvas.height = D * scale;
+  const c = canvas.getContext("2d");
+  c.fillStyle = "#fff";
+  c.fillRect(0, 0, canvas.width, canvas.height);
+  c.setTransform(scale, 0, 0, scale, W / 2 * scale, D / 2 * scale);
+  c.fillStyle = "#04170c";
+  c.shadowColor = "#03130a";
+  const soft = (x, z, w, d, blur) => {
+    c.shadowBlur = blur * scale;
+    c.fillRect(x - w / 2, z - d / 2, w, d);
+  };
+  soft(0, 0, 5, 5, 0.9);
+  soft(CAN.x, CAN.z, CAN.w - 0.1, CAN.d - 0.1, 0.9);
+  soft(SCREEN.x, SCREEN.z, SCREEN.w - 0.1, SCREEN.d - 0.1, 0.9);
+  for (const p of ICS) soft(p.x, p.z, p.w - 0.1, p.d - 0.1, 0.5);
+  for (const p of COILS) soft(p.x, p.z, p.w - 0.1, p.w - 0.1, 0.5);
+  for (const p of TALL) soft(p.x, p.z, p.r * 1.7, p.r * 1.7, 0.6);
+  for (const p of SMALL) soft(p.x, p.z, p.turned ? 0.3 : 0.7, p.turned ? 0.7 : 0.3, 0.2);
+  soft(CRYSTAL.x, CRYSTAL.z, CRYSTAL.w, CRYSTAL.d, 0.3);
+  soft(HEADER.x, HEADER.z, HEADER.n * HEADER.pitch, 0.9, 0.4);
+  return canvas;
+}
+
