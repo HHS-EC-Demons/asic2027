@@ -234,3 +234,101 @@ function digit(shared) {
   mesh.renderOrder = 8;
   return mesh;
 }
+
+const CLOCK = 1667; // one clock of our chip in 10 ps
+const BEAT = 0.27; // seconds for one clock here
+const SKIP = 0.16; // and to rush on to its next bit
+const REST = 1.7; // a whole letter stays this long
+
+export class Close {
+  constructor(die, layout, { small, calm }) {
+    Object.assign(this, { die, layout, calm, most: small ? 62 : 96, kinds: wiring(layout), now: 0, t: 0, letter: 0, seat: null, tile: null, reel: null });
+    this.group = new THREE.Group();
+    this.group.visible = false;
+    const list = (n, make) => ({ value: Array.from({ length: n }, make) });
+    this.shared = {
+      waves: { value: null }, now: { value: 0 }, slow: { value: 200 }, floors: list(12, () => new THREE.Vector2()), cut: { value: -999 }, reach: { value: 0 },
+      tints: { value: LOOKS.map((l) => new THREE.Vector3(...l)) }, skins: { value: LOOKS.map((l) => new THREE.Vector2(l[3], l[4])) },
+      eye: { value: new THREE.Vector3() }, top: { value: 4 }, haze: { value: 0 }, power: { value: 0 }, soft: { value: 0 }, best: { value: 0 }, star: { value: new THREE.Vector3() }, dots: { value: 0.4 }, bit: { value: new THREE.Vector2(0, -1) },
+      places: list(8, () => new THREE.Vector4()),
+      tops: list(8, () => new THREE.Vector3()), feet: list(8, () => new THREE.Vector3()), kept: list(8, () => new THREE.Vector2(0, -1)),
+      middle: { value: new THREE.Vector3() }, dot_: { value: 1 }, show: { value: 0 }, code: { value: 32 }, whole: { value: 1e9 }, pixel: { value: 0.001 },
+    };
+    const material = new THREE.ShaderMaterial({ ...SHAPES, uniforms: this.shared, side: THREE.DoubleSide });
+    this.halls = [0, 1, 2].map((i) => {
+      const mesh = new THREE.Mesh(box(), material);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = -i; // upper halls first
+      return mesh;
+    });
+    this.group.add(...this.halls, marks(this.shared), strings(this.shared), plate(this.shared), digit(this.shared));
+    this.right = new THREE.Vector3();
+    die.group.add(this.group);
+  }
+
+  // goes to flip-flops of one winner, or to none
+  aim(story, reel) {
+    Object.assign(this, { story, reel, letter: 0, tile: null, seat: story?.slot >= 0 && story.bytes.length ? seat(this.layout, story) : null });
+    this.group.visible = false;
+    if (!this.seat) return;
+    const { x, y, wide, mid } = this.seat, room = this.most * 0.35;
+    this.origin = [x + wide / 2, y + ROW / 2].map((v, i) => v + clamp(mid[i] - v, -room, room));
+    reel.near(this.origin, this.most);
+    reel.look(0);
+  }
+
+  // where a camera stands for all eight bits, then for one of them
+  shots(shot, tall) {
+    if (!this.seat) return [];
+    const { die, seat: { x, y, wide, mid, span } } = this, RAD = Math.PI / 180;
+    this.tall = tall;
+    const from = (to, far, turn, up) => [to.x + Math.sin(turn * RAD) * Math.cos(up * RAD) * far * die.k, to.y + Math.sin(up * RAD) * far * die.k, to.z + Math.cos(turn * RAD) * Math.cos(up * RAD) * far * die.k];
+    const letter = die.at(mid[0], mid[1], span * (tall ? 0.26 : 0.16)), one = die.at(x + wide / 2, y + ROW * 0.5, 2.3);
+    return [
+      shot(from(letter, span * (tall ? 3.6 : 2.4), -24, 40), letter.toArray(), tall ? 42 : 32, 0.9, 1),
+      shot(from(one, tall ? 40 : 21, 16, 25), one.toArray(), tall ? 42 : 34, 0.7, 1),
+    ];
+  }
+
+  build() {
+    const { origin, seat: { nets, feet, cells, star }, layout: { beats }, shared } = this, tile = this.tile = this.reel.tile;
+    this.group.position.set(...origin, 0);
+    // shapes of our eight flip-flops and of wires that leave from there
+    const homes = cells.map(({ x, y, wide }) => [x - origin[0], y - origin[1], x - origin[0] + wide, y - origin[1] + ROW]);
+    for (const { box, what } of tile.halls) {
+      for (let i = 0; i < what.length; i += 4) {
+        const x = (box[i] + box[i + 2]) / 2, y = (box[i + 1] + box[i + 3]) / 2, low = (what[i] & 255) <= VIA;
+        what[i + 3] = nets.indexOf(what[i + 1]) + 1 || (low && homes.findIndex((h) => x > h[0] && x < h[2] && y > h[1] && y < h[3]) + 1);
+      }
+    }
+    shared.best.value = star + 1;
+    tile.halls.forEach(({ box, what }, i) => {
+      const shape = this.halls[i].geometry, about = new THREE.InstancedBufferAttribute(what, 4);
+      about.gpuType = THREE.IntType;
+      shape.setAttribute("box", new THREE.InstancedBufferAttribute(box, 4));
+      shape.setAttribute("what", about);
+    });
+    shared.power.value = tile.power;
+    this.cells = tile.cells.map(({ kind, ...cell }) => ({ ...cell, cell: new Switches(this.kinds[kind]) }));
+    this.readers = new Map(); // cells here that read each net
+    for (const one of this.cells) {
+      for (const net of new Set(one.nets)) {
+        if (!this.readers.has(net)) this.readers.set(net, []);
+        this.readers.get(net).push(one);
+      }
+    }
+    const high = Math.ceil(tile.nodes / PER);
+    this.level = new Uint8Array(high * PER);
+    this.level[tile.power] = 1;
+    this.wave = new Float32Array(high * PER * 2);
+    for (let i = 0; i < this.level.length; i++) this.wave.set([-1000, this.level[i]], i * 2);
+    this.map?.dispose();
+    this.map = this.shared.waves.value = new THREE.DataTexture(this.wave, PER, high, THREE.RGFormat, THREE.FloatType);
+    this.map.internalFormat = "RG32F";
+    this.map.needsUpdate = true;
+    this.beats = [...this.readers.keys()].filter((net) => beats.has(net)).map((net) => [net, beats.get(net)]);
+    feet.forEach(([x, y], b) => shared.feet.value[b].set(x - origin[0], y - origin[1], 1.2));
+    cells.forEach(({ x, y, wide }, b) => shared.places.value[b].set(x - origin[0], y - origin[1], wide, ROW));
+    this.restart();
+  }
+}
