@@ -81,3 +81,53 @@ async def swd_host(dut, clocks):
     want = sum(clocks) * 16666
     assert want - 10 <= t.shortest <= want + 10
     assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+@cocotb.parametrize(mhz=[1, 4])
+async def swd_target(dut, mhz):
+    c = await fresh(dut)
+    b = Board(c)
+    p = swd.Probe(b, mhz)
+    cocotb.start_soon(b.run())
+    await c.run("swd_target")
+    assert await p.request(0, 1, 0) == 7
+    await p.switch()
+    assert await p.get(0, 0) == (1, 0x2BA01477)
+    # back to back, no idle clocks
+    assert await p.put(0, 4, 0x50000000) == 1
+    assert await p.get(0, 4) == (1, 0x50000000)
+    vals = [0x11223344, 0x55667788, 0x99AABBCC, 0xDDEEFF01]
+    for i, v in enumerate(vals):
+        assert await p.put(1, i * 4, v) == 1
+    # each ap read gives value of a read before it
+    got = [await p.get(1, i * 4) for i in (0, 3, 1, 2)] + [await p.get(0, 12)]
+    assert got[1:] == [(1, vals[i]) for i in (0, 3, 1, 2)]
+    await p.send(0, 40)
+    assert await p.get(0, 12) == (1, vals[2])
+    # bad parity on data makes a fault, abort clears it
+    assert await p.put(1, 0, 0xDEADBEEF, spoil=1) == 1
+    await p.send(0, 8)
+    assert (await p.get(1, 0))[0] == 4
+    assert await p.put(1, 0, 1) == 4
+    assert await p.get(0, 0) == (1, 0x2BA01477)
+    assert await p.put(0, 0, 0x1E) == 1
+    assert (await p.get(1, 0))[0] == 1
+    assert await p.get(0, 12) == (1, vals[0])
+    # a busy access port answers wait
+    await c.write(33, [2])
+    assert await p.get(1, 0) == (2, None)
+    assert await p.get(0, 0) == (1, 0x2BA01477)
+    await c.write(33, [1])
+    assert (await p.get(1, 0))[0] == 1
+    # bad parity in a request gets no answer until a line reset
+    assert await p.request(0, 1, 0, spoil=16) == 7
+    assert await p.request(0, 1, 0) == 7
+    await p.reset()
+    assert await p.get(0, 0) == (1, 0x2BA01477)
+    # a line reset in place of write data
+    assert await p.request(1, 0, 0) == 1
+    await p.clock()
+    await p.reset()
+    assert await p.get(0, 0) == (1, 0x2BA01477)
+    assert not b.clashes
