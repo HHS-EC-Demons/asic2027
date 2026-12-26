@@ -4,6 +4,7 @@ import { spare } from "./trace.js";
 
 export const TYPE = 1.1; // seconds until every letter is typed
 export const LISTEN = 3.4; // and until a first round starts
+const EARLY = 0.6; // gates start this long before a first round
 export const COLUMNS = 2048; // samples of each wire
 const LOSING = 5; // seconds shared by all rounds without a winner
 const LAST = 3.4; // seconds of a round with a winner
@@ -13,15 +14,36 @@ export class Story {
   constructor({ trace, result, typed }) {
     this.wave = sample(trace);
     this.typed = new TextDecoder().decode(new Uint8Array(typed));
-    const got = message(result, typed);
-    this.text = new TextDecoder().decode(new Uint8Array(got));
+    const kind = result.verdict?.kind;
+    // which words of a winner hold letters, and where in a word their bits are
+    this.words = places(result, typed.length);
+    this.bits = { first: kind === "i2c" ? 1 : 0, up: kind === "uart", single: kind === "spi" };
+    this.bytes = this.words.map((i) => result.got[i] >> this.bits.first & 255);
+    this.text = new TextDecoder().decode(new Uint8Array(this.bytes));
     this.found = Boolean(result.verdict);
     this.right = this.found && this.text === this.typed;
+    this.keys = [[TYPE, result.began]]; // moments of this film with their chip clocks
     this.play(trace);
     this.typing = this.won + 1.6;
     this.each = Math.min(0.11, 2 / Math.max(1, this.text.length));
     this.done = this.typing + this.each * this.text.length;
     this.end = this.done + 5;
+    this.first = LISTEN - EARLY;
+    const last = result.at[Math.min(result.at.length, result.got.length) - 1] ?? result.ended;
+    this.keys.push([this.won, trace.settled ?? last], [this.typing, result.at[0] ?? last], [this.done, last], [this.end, result.ended]);
+    this.keys.reduce((a, b) => (b[1] = Math.max(a[1], b[1]), b)); // time never runs back
+  }
+
+  // chip clock at one moment
+  clock(t) {
+    const { keys } = this, i = Math.min(keys.length - 2, Math.max(0, keys.findLastIndex((k) => k[0] <= t)));
+    const [[a, p], [b, q]] = [keys[i], keys[i + 1]];
+    return Math.round(p + (q - p) * Math.min(1, Math.max(0, (t - a) / (b - a || 1))));
+  }
+
+  // chip clocks for a whole film
+  frames(rate) {
+    return Uint32Array.from({ length: Math.ceil((this.end - this.first) * rate) }, (_, i) => this.clock(this.first + i / rate));
   }
 
   play(trace) {
@@ -36,7 +58,11 @@ export class Story {
       const lost = lives.filter((l) => l !== winner && l.how !== "cut").sort((a, b) => a.end - b.end);
       const ends = new Map(lives.map((l) => [l.slot, from + span]));
       // early ones fall fast, last ones hold on
-      lost.forEach((l, i) => ends.set(l.slot, from + 0.35 + (span - 0.5) * ((i + 1) / (lost.length + 1)) ** 1.4));
+      this.keys.push([from, round.start]);
+      lost.forEach((l, i) => {
+        ends.set(l.slot, from + 0.35 + (span - 0.5) * ((i + 1) / (lost.length + 1)) ** 1.4);
+        this.keys.push([ends.get(l.slot), l.end]);
+      });
       if (winner && round === last) ends.set(winner.slot, Infinity);
       const reads = new Map(lives.map((l) => [l.slot, decode(trace, guess(round.y, l.copy), l.heard)]));
       const out = { from, to: from + span, ends, reads };
@@ -87,17 +113,17 @@ export class Story {
   }
 }
 
-// bytes a visitor typed, taken from words our chip gave back
-function message({ verdict, got }, typed) {
+// where bytes a visitor typed are among words our chip gave back
+function places({ verdict, got }, n) {
+  const some = (from, most) => got.slice(from, from + most).map((_, i) => from + i);
   if (!verdict) return [];
-  const n = typed.length;
-  if (verdict.kind === "uart") return got.slice(0, n).map((w) => w & 255);
-  if (verdict.kind === "i2c") return got.slice(2, 2 + n).map((w) => w >> 1 & 255);
+  if (verdict.kind === "uart") return some(0, n);
+  if (verdict.kind === "i2c") return some(2, n);
   const out = []; // pages of 8 bytes, each behind an enable, a command and an address
   for (let at = 4; out.length < n && at < got.length; at += 2) {
     at += 5;
-    const page = got.slice(at, at + Math.min(8, n - out.length));
-    out.push(...page.map((w) => w & 255));
+    const page = some(at, Math.min(8, n - out.length));
+    out.push(...page);
     at += page.length;
   }
   return out;
