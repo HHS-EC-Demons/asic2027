@@ -23,7 +23,7 @@ const name = (life) => short(guess(life.round.y, life.copy));
 const wires = (first, label) => [0, 1, 2, 3].map((i) => ({ wire: first + i, label: `${label} ${i}` }));
 const rows = [...wires(BIT.uio, "wire"), { gap: true }, ...wires(BIT.tape, "tape"), { gap: true },
   ...Array.from({ length: 16 }, (_, slot) => ({ slot }))];
-const waves = new Waves($("waves"), rows, { name, title: (round) => roundTitle(round.y), idle: "Press Run and 16 copies start guessing" });
+const waves = new Waves($("waves"), rows, { name, title: (round) => roundTitle(round.y), idle: "" });
 
 let source = null; // text of identify.s
 let prog = null;
@@ -96,7 +96,7 @@ function randomize() {
 
 // ---- a link holds a whole choice ----
 function toLink(c) {
-  const all = new URLSearchParams({ ...c, message: field.message.value, form: field.form.value, run: 1 });
+  const all = new URLSearchParams({ ...c, message: field.message.value, form: field.form.value });
   history.replaceState(null, "", `#${all}`);
 }
 
@@ -112,7 +112,7 @@ function fromLink() {
   }
   showKind();
   if (all.get("view") === "programs") view("programs");
-  else if (all.has("run")) start();
+  else start();
 }
 
 // ---- one run ----
@@ -121,7 +121,6 @@ async function start() {
   const bytes = message(c.kind);
   if (!bytes) return;
   stopPlay();
-  toLink(c);
   race = { choice: c, trace: new Trace(), words: [], result: null, listed: 0, rounds: 0, rows: [] };
   seat = null;
   for (const id of ["log", "bytes", "count"]) $(id).replaceChildren();
@@ -364,7 +363,10 @@ function view(which) {
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
-  if ($("run").textContent === "Run") return start();
+  if ($("run").textContent === "Run") {
+    toLink(choice());
+    return start();
+  }
   cancel();
   fail("You stopped it. Press Run to start again.");
 });
@@ -375,6 +377,7 @@ form.addEventListener("input", (e) => {
 });
 $("random").onclick = () => {
   randomize();
+  toLink(choice());
   start();
 };
 $("play").onclick = play;
