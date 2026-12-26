@@ -113,6 +113,36 @@ byte:   mov q, -1
         do 1 { p: is1 }
         mov x, io
         dec z, byte
+        bge y, 9, named
+
+        cut                     # slow bytes often fit a faster rate too, so slowest fit wins
+        sub y, 1
+        or y, 9                 # first round of this polarity, plus 8 for this pass
+        mov h, faster
+        mov x, 7
+slow:   st x, [my+1]
+        mov z, x
+        ld p, [z+RATES]
+        shr p, 1
+        rewind 8
+        do 1 { now: }
+        mov z, 8
+        jmp byte
+faster: idle                    # drops a byte whose stop bit was wrong
+        ld x, [my+1]
+        beq x, 0, none
+        sub x, 1
+        jmp slow
+named:  and y, 7
+        ld z, [my+1]
+        ld x, [my]
+        and x, 3                # wire
+        blt z, 4, quick
+        add y, 1
+        sub z, 4
+quick:  shl z, 2
+        or x, x, z
+        st x, [my]
 
 won:    cut
         ld x, [my]
