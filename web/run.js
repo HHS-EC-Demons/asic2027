@@ -4,7 +4,7 @@ import { I2cController, I2cMemory, SpiController, SpiFlash, Uart } from "./devic
 import { guess } from "./names.js";
 import { ns, Sim } from "./sim.js";
 
-const PART = 40000; // clocks between two looks at a trace
+const PART = 15000; // most clocks between two looks at a trace
 const MS = ns(1e6);
 
 export const MOST = { uart: 48, i2c: 32, spi: 48 }; // bytes of a message
@@ -60,12 +60,13 @@ export function truth(c) {
   return { kind: "spi", cs: c.cs, sck: c.sck, data: c.mosi, rise: c.mode === 0 || c.mode === 3 };
 }
 
-async function drive(sim, over, limit, tell, pause) {
+// left tells how many clocks to run next, 0 once a run is over
+async function drive(sim, left, tell, pause) {
   let busy = 0;
   const from = sim.clock;
-  while (!over() && sim.clock - from < limit) {
+  for (let n = left(); n > 0; n = left()) {
     const t = performance.now();
-    sim.run(PART);
+    sim.run(Math.min(n, PART));
     busy += performance.now() - t;
     tell({ trace: sim.take() });
     await pause?.();
@@ -103,7 +104,8 @@ export async function identify(core, source, choice, bytes, tell, pause) {
   }
 
   sim.start(host());
-  const speed = await drive(sim, () => status, 400 * MS, tell, pause);
+  const left = () => (status ? 0 : quiet === null ? PART : 3000);
+  const speed = await drive(sim, left, tell, pause);
   const [round, copy, ...got] = words;
   return { ...speed, verdict: words.length < 2 ? null : guess(round, copy), got, sent: dev.sent,
     late: status?.[2], lost: status?.[6] >> 11 & 1 };
@@ -155,7 +157,8 @@ export async function play(core, { source, name, kind, words, clocks }, tell, pa
     }
   }
   sim.start(host());
-  const speed = await drive(sim, () => from !== null && sim.clock - from >= clocks, Infinity, tell, pause);
+  const left = () => (from === null ? 1000 : from + clocks - sim.clock);
+  const speed = await drive(sim, left, tell, pause);
   return { ...speed, from, ...state(core) };
 }
 
