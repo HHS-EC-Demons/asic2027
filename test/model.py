@@ -169,7 +169,6 @@ class Burst:
         self.extra = False      # bit of this round was stuffed
         self.bit = None         # bit sent in this round
         self.due = 0            # time of current event, for triggers that count
-        self.old = False        # last event was too long ago to count from
 
     def take(self, th):
         """next word, a bit that sync skips keeps its old value"""
@@ -183,6 +182,7 @@ class Thread:
         self.r = [0] * 16
         self.mode = Mode(0)
         self.t = self.late = 0
+        self.stale = False      # last event is too long ago to count from
         self.run = None
         self.failed = False     # a burst failed and h is still to be taken
         self.out = self.word = None     # waiting to go out, and delivered
@@ -285,10 +285,17 @@ class Model:
             th.pending[w] = v
 
     # ---- bursts ----
+    def clock(self, th, c):
+        return self.tape["at"] if th.mode.tape and self.tape else c
+
+    def age(self, th, c):
+        """a long wait between bursts is remembered until next event"""
+        if not th.run and self.clock(th, c) - th.t >= LONG:
+            th.stale = True
+
     def arm(self, th):
         """an event starts to wait, its delay is taken now"""
         b, r = th.run, th.r
-        b.old = False
         trig = AT_ONCE if b.first else b.events[b.at].trig
         edge = trig in (RISE, FALL, EDGE)
         b.due = th.t + (r[P] if trig in (ON_P, HIGH) else r[Q] if trig == ON_Q or edge and th.mode.limit else 0)
@@ -303,36 +310,36 @@ class Model:
     def port(self, th, c):
         """run a burst for one clock, False is a failed claim"""
         b, m, r = th.run, th.mode, th.r
-        now = self.tape["at"] if m.tape and self.tape else c
+        now = self.clock(th, c)
         wi, wk = r[PINS] & 31, r[PINS] >> 5 & 31
         inp, old = (self.lv >> wi & 1) ^ m.inv_in, (self.was >> wi & 1) ^ m.inv_in
         ck, ck_old = (self.lv >> wk & 1) ^ m.inv_ck, (self.was >> wk & 1) ^ m.inv_ck
-        last, th.t, late = th.t, now, False
+        last, th.t, stale, th.stale, late = th.t, now, th.stale, False, False
         if r[GUARD] & 64 and (self.lv >> (r[GUARD] & 31) & 1) == r[GUARD] >> 5 & 1:
             return False
         e = b.events[b.at]
         trig = AT_ONCE if b.first else e.trig
         if trig in (ON_P, ON_Q):
-            if now < b.due:
+            if now < b.due and not stale:
                 th.t = last
                 if m.sync and ck != ck_old:
                     b.due, b.at = now + r[Q], len(b.events) - 1
                     self.active = True
                 return True
-            late = now > b.due and not m.tape
-            th.t = now if b.old else b.due
+            late = (now > b.due or stale) and not m.tape
+            th.t = now if stale else b.due
         elif trig == HIGH:
             th.t = self.highest(th)
-            if not ck or now < th.t:
+            if not ck or now < th.t and not stale:
                 th.t = last
                 return True
-            th.t = now if b.old else th.t
+            th.t = now if stale else th.t
         elif trig in (RISE, FALL, EDGE):
             if e.claim == ISSAME and old != th.last:
                 return False
             if ck == ck_old or trig != EDGE and ck != (trig == RISE):
-                over = m.limit and now >= b.due
-                th.t = last if not over else now if b.old else b.due
+                over = m.limit and (now >= b.due or stale)
+                th.t, th.stale = last if not over else now if stale else b.due, stale and not over
                 return not over
             inp = old           # in is sampled one clock before an edge
         b.first, b.armed = 0, c + 1
@@ -434,6 +441,8 @@ class Model:
         if n == IO:
             th.out, th.word = v, None       # an unread word is lost
         else:
+            if n == MODE:
+                self.age(th, self.now)  # in time of its old mode
             th.r[n] = v & {H: 0x1FF, PINS: 0x7FFF, MODE: 0x3FFF, GUARD: 0x7F}.get(n, M16)
         if n == MODE:
             th.mode = Mode(th.r[MODE])
@@ -548,10 +557,10 @@ class Model:
             th.run, th.failed, th.out, th.word = None, False, None, None
 
     def do(self, th, w, c):
+        self.age(th, c)
         th.run = b = Burst(w, self.timing.first(c))
         b.take(th)
         self.arm(th)
-        b.old = c - th.t >= LONG and not th.mode.tape
         th.pc += 1
 
     # ---- guesses ----
