@@ -10,7 +10,7 @@ import fuzz
 import plants
 
 from chip import asm
-from compare import OUT, WIRE, Bench, Case, check, judge, on_rtl
+from compare import OUT, QUIRKS, WIRE, Bench, Case, check, judge, on_rtl, replay
 
 START = "wire ck=ui4\n do 1 { rise: }\n"     # ui4 rises at clock 0
 ASKS = {}
@@ -1045,7 +1045,8 @@ ask("sync skips a bit", """
 BUGS = ("high counts from a rise it did not see", "burst without bits after a wrong stuffed bit",
         "get before put in one round", "claim on a word after get", "time read beside a stream",
         "a long silence on tape", "open drain on an inverted wire", "second put of a stuffed bit",
-        "idle after a stream heard nothing for long")
+        "idle after a stream heard nothing for long", "release of an inverted net",
+        "words nobody reads beside words to send")
 ask(BUGS[2], """
         wire in=ui1 out=uo0
         mov p, 100
@@ -1172,6 +1173,54 @@ ask(BUGS[1], """
         halt
 bad:    do 2 { p: d0 ; p: d1 }
 """, {"ui1": [15]})
+ask(BUGS[9], """
+        wire in=net0 out=net0
+        mode inv_out
+        mov p, 100
+        mov h, low
+        do 1 { p: dz ; p: is1 }
+        sync
+        mov x, 1
+        st x, [0]
+        halt
+low:    mov x, 2
+        st x, [0]
+""")
+ask(BUGS[10], """
+        wire in=ui1 out=uo0
+        mov p, 30
+        mov io, 5
+        do 4 stream { p: put ; p: get }
+        mov io, 3
+        mov io, 9
+        sync
+        mov x, 1
+        st x, [0]
+""")
+
+# what rtl gets wrong on a single clock, with K for a number that moves this clock
+RACES = {
+    "lost write": """
+        wire in=ui1 out=uo0
+        mov p, K
+        mov io, 1
+        do 1 stream { p: put ; p: get }
+        mov io, 1
+        sync
+        mov x, stat
+        st x, [0]
+""",
+    "idle meets fail": """
+        wire in=ui1 out=uo0
+        mov p, K
+        mov h, bad
+        do 1 stream { p: is1 }
+        idle
+        do 1 { p: d0 }
+        halt
+bad:    mov x, 1
+        st x, [0]
+"""}
 
 
 async def compare(dut, names, **kw):
@@ -1209,6 +1258,25 @@ async def known_bugs(dut):
     """rtl still differs from its manual on these, so this fails once one is fixed"""
     wrong = await compare(dut, BUGS, quirks=set())
     assert wrong == list(BUGS), f"fixed, {', '.join(set(BUGS) - set(wrong))}"
+
+
+@cocotb.test()
+async def races(dut):
+    """a word or a stop gets lost on one clock, this fails once rtl keeps both"""
+    b = Bench(dut)
+    await b.start()
+    for quirk, text in RACES.items():
+        seen = []
+        for k in range(4, 40):
+            ask(quirk, text.replace("K", str(k)))
+            c = case(quirk)
+            rtl = await on_rtl(b, c)
+            off = replay(rtl, c)[1]
+            assert not off, f"{quirk} {k}, {off}"
+            if replay(rtl, c, quirks=QUIRKS - {quirk})[1]:
+                seen.append(k)
+                print(f"ASK {quirk} at p {k}, mem {rtl.mem[0]:x}")
+        assert seen, f"fixed, {quirk}"
 
 
 @cocotb.test()
