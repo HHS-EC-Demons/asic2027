@@ -3,7 +3,7 @@ name: referee
 # sigrok decoders have to read what our tests send
 on:
   push:
-    branches: [main, dev, timer, bus]
+    branches: [main, dev, timer, bus, route]
     paths:
       - test/referee.py
       - .github/workflows/referee.yaml
@@ -13,6 +13,10 @@ jobs:
   judge:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1/4, 2/4, 3/4, 4/4]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -22,4 +26,11 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install -r test/requirements.txt
-      - run: cd test && python3 referee.py
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libsigrokdecode
+          ref: 71f451443029322d57376214c330b518efd84f88
+          path: decoders
+      - run: cd test && python3 referee.py ${{ matrix.part }}
+        env:
+          SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
