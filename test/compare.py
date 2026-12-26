@@ -25,7 +25,7 @@ class Bench:
         self.outside = 0xFF     # uio levels from outside
 
     def clock(self):
-        return (get_sim_time("ps") - self.zero) // CLK_PS
+        return round((get_sim_time("ps") - self.zero) / CLK_PS)
 
     async def start(self):
         await self.c.start()
