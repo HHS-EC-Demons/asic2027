@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """plant one bug at a time and check that some proof fails"""
 
+import os
 import pathlib
+import shutil
 import subprocess
 import sys
+import tempfile
+from concurrent.futures import ThreadPoolExecutor
 
 BUGS = [
     # name, file, old text, new text
@@ -25,22 +29,33 @@ BUGS = [
     ("handler skipped", "thread.v", "else pc <= h;", "else pc <= pc;"),
     ("late event hidden", "thread.v", "if (go & is_time & ~m_tape & (now != d)) late <= 1'b1;", ""),
     ("event one clock late", "thread.v", "wire hit = ~age[16];", "wire hit = ~age[16] & |age[15:0];"),
+    ("word lost as stream ends", "thread.v", "(str & has_out & (hs == H_OUT))", "(str & has_out)"),
 ]
 
-here = pathlib.Path(__file__).parent
-missed = 0
-for name, file, old, new in BUGS:
-    path = here.parent / "src" / file
-    good = path.read_text()
-    if old not in good:
-        sys.exit(f"{name} no longer matches {file}, update this list")
-    path.write_text(good.replace(old, new, 1))
-    out = subprocess.run(["sby", "-f", "core.sby", "hunt"], cwd=here, capture_output=True, text=True).stdout
-    path.write_text(good)
-    seen = sorted({line.split("ssert failed in ")[1] for line in out.splitlines() if "ssert failed in " in line})
-    ok = "DONE (FAIL" in out
-    missed += not ok
-    print(f"{'caught' if ok else 'missed':7} {name:28} {' | '.join(seen)[:160]}", flush=True)
-    if "DONE (ERROR" in out:
-        print(out[-1500:])
+root = pathlib.Path(__file__).parent.parent
+
+
+def hunt(bug):
+    """search a private copy with one bug in it"""
+    name, file, old, new = bug
+    with tempfile.TemporaryDirectory() as tmp:
+        for part in ("src", "formal"):
+            shutil.copytree(root / part, f"{tmp}/{part}", ignore=shutil.ignore_patterns("core_hunt"))
+        path = pathlib.Path(tmp, "src", file)
+        good = path.read_text()
+        if old not in good:
+            return False, name, f"no longer matches {file}, update this list"
+        path.write_text(good.replace(old, new, 1))
+        out = subprocess.run(["sby", "-f", "core.sby", "hunt"], cwd=f"{tmp}/formal", capture_output=True,
+                             text=True).stdout
+    seen = {line.split("ssert failed in ")[1] for line in out.splitlines() if "ssert failed in " in line}
+    return "DONE (FAIL" in out, name, " | ".join(sorted(seen))[:160] or out[-300:]
+
+
+with ThreadPoolExecutor(os.cpu_count()) as pool:
+    results = []
+    for ok, name, why in pool.map(hunt, BUGS):
+        results.append(ok)
+        print(f"{'caught' if ok else 'missed':7} {name:28} {why}", flush=True)
+missed = results.count(False)
 sys.exit(f"{missed} planted bugs were missed" if missed else 0)
