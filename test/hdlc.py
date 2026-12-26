@@ -78,3 +78,51 @@ class Line:
             self.at = self.at ^ (1 - b) if self.nrzi else b
             if self.clock:
                 self.clock(0)
+            self.data(self.at)
+            await Timer(self.bit // 2, "ps")
+            if self.clock:
+                self.clock(1)
+            await Timer(self.bit - self.bit // 2, "ps")
+
+
+async def record(signal, bit, ps):
+    """times and levels of one output bit"""
+    now = get_sim_time("ps")
+    end = now + ps
+    out = [(now, int(signal.value) >> bit & 1)]
+    while get_sim_time("ps") < end:
+        await signal.value_change
+        v = int(signal.value) >> bit & 1
+        if v != out[-1][1]:
+            out.append((get_sim_time("ps"), v))
+    return out
+
+
+def unwrap(levels, nrzi):
+    if not nrzi:
+        return levels
+    return [int(a == b) for a, b in zip(levels, levels[1:])]
+
+
+def with_clock(data, clock, setup, hold):
+    """sample data on each rising clock, checks setup and hold in ps"""
+    out, i = [], 0
+    for t, v in clock[1:]:
+        if v:
+            while i + 1 < len(data) and data[i + 1][0] <= t:
+                i += 1
+            assert t - data[i][0] >= setup, "data moved too close to clock"
+            if i + 1 < len(data):
+                assert data[i + 1][0] - t >= hold, "data did not hold"
+            out.append(data[i][1])
+    return out
+
+
+def without_clock(data, bit, jitter):
+    """whole bit times between edges"""
+    out = []
+    for (t0, v), (t1, _) in zip(data[1:], data[2:]):
+        n = round((t1 - t0) / bit)
+        assert abs(t1 - t0 - n * bit) <= jitter, "edge out of place"
+        out += [v] * n
+    return out
