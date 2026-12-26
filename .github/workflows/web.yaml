@@ -1,0 +1,59 @@
+name: web
+
+on:
+  push:
+    paths:
+      - src/**
+      - programs/**
+      - tools/asm.py
+      - test/sram_model/**
+      - web/**
+      - .github/workflows/web.yaml
+  workflow_dispatch:
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  EMSDK: 7.0.5
+  PLAYWRIGHT: 1.66.1
+
+jobs:
+  site:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: compare assemblers
+        run: node web/test/asm.mjs
+      - name: get emscripten
+        run: |
+          git clone -q --depth 1 -b $EMSDK https://github.com/emscripten-core/emsdk ~/emsdk
+          ~/emsdk/emsdk install $EMSDK
+          ~/emsdk/emsdk activate $EMSDK
+      - name: build
+        run: |
+          . ~/emsdk/emsdk_env.sh
+          web/build.sh
+      - name: race devices without a browser
+        run: node web/test/race.mjs
+      - name: race devices in chromium
+        if: always()
+        run: |
+          npm install --no-save --no-package-lock --silent playwright@$PLAYWRIGHT
+          npx playwright install --with-deps chromium > /dev/null
+          node web/test/page.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: site
+          path: site
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots
+          path: shots/*.png

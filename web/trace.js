@@ -1,0 +1,141 @@
+// change lists of a run, as chip.cpp records them
+import { WHY } from "./names.js";
+
+export const FOREVER = 0xffffffff;
+export const BIT = { uio: 0, uo: 8, tape: 14, live: 18, oe: 19, irq: 27 };
+const BITS = 28;
+const KIND = { FORKED: 1, STARTED: 2, REFUTED: 3, FELL: 4, CUT: 5, STOPPED: 6, ALONE: 7, MARKED: 8, REWOUND: 9 };
+
+// clocks on which one wire toggled
+class Toggles {
+  constructor(level) {
+    this.first = level;
+    this.at = new Uint32Array(64);
+    this.n = 0;
+  }
+
+  add(clock) {
+    if (this.n === this.at.length) {
+      const more = new Uint32Array(this.n * 2);
+      more.set(this.at);
+      this.at = more;
+    }
+    this.at[this.n++] = clock;
+  }
+
+  // how many toggles came at or before this clock
+  before(clock) {
+    let a = 0, b = this.n;
+    while (a < b) {
+      const mid = (a + b) >> 1;
+      if (this.at[mid] <= clock) a = mid + 1;
+      else b = mid;
+    }
+    return a;
+  }
+
+  level(clock) {
+    return this.first ^ (this.before(clock) & 1);
+  }
+}
+
+export class Trace {
+  constructor() {
+    this.clock = 0; // how far this run got
+    this.wires = null;
+    this.last = 0;
+    this.lanes = Array.from({ length: 16 }, () => []); // lives of each slot in order
+    this.rounds = []; // one per fork
+    this.ends = []; // lives a claim ended, in order
+    this.mark = null; // clock on which recording began
+    this.winner = null;
+    this.settled = null; // clock on which a winner was sure of its answer
+    this.replay = 0; // tape time at last mark or rewind
+  }
+
+  add({ clock, wires, events }) {
+    for (let i = 0; i < wires.length; i += 2) this.addLevels(wires[i], wires[i + 1]);
+    for (let i = 0; i < events.length; i += 6) this.addEvent(events.subarray(i, i + 6));
+    this.clock = clock;
+  }
+
+  addLevels(clock, levels) {
+    if (this.wires) {
+      for (let diff = this.last ^ levels, b = 0; diff; diff >>= 1, b++) {
+        if (diff & 1) this.wires[b].add(clock);
+      }
+    } else this.wires = Array.from({ length: BITS }, (_, b) => new Toggles(levels >> b & 1));
+    this.last = levels;
+  }
+
+  addEvent([clock, tape, what, pc, a, b]) {
+    const kind = what & 255, slot = what >> 8 & 255, why = what >> 16;
+    const life = this.lanes[slot].at(-1);
+    const open = life && life.end === FOREVER ? life : null;
+    switch (kind) {
+      case KIND.FORKED: {
+        let round = this.rounds.at(-1);
+        if (round?.start !== clock) {
+          round = { n: this.rounds.length, y: a & 65535, start: clock, end: FOREVER };
+          this.rounds.push(round);
+        }
+        this.close(open, clock, "forked");
+        this.lanes[slot].push({ slot, round, copy: b, start: clock, end: FOREVER, how: "" });
+        break;
+      }
+      case KIND.STARTED:
+        this.lanes[slot].push({ slot, round: null, copy: 0, start: clock, end: FOREVER, how: "" });
+        break;
+      case KIND.REFUTED:
+      case KIND.FELL:
+        // a lone thread may fail as often as it likes once it has won
+        if (!open?.round || open === this.winner) break;
+        this.close(open, clock, "failed");
+        Object.assign(open, { why, pc, pins: a & 65535, guard: a >>> 16, cur: b & 4095, q: b >>> 16, heard: tape - this.replay });
+        this.ends.push(open);
+        if (kind === KIND.FELL) open.round.end = clock;
+        break;
+      case KIND.CUT:
+        this.close(open, clock, "cut");
+        break;
+      case KIND.STOPPED:
+        this.close(open, clock, "stopped");
+        break;
+      case KIND.ALONE:
+        if (!open?.round) break;
+        this.settled = clock;
+        if (open === this.winner) break; // a uart winner cuts again after trying slower rates
+        this.winner = open;
+        open.won = clock;
+        open.round.end = clock;
+        break;
+      case KIND.MARKED:
+        this.mark ??= clock;
+        this.replay = tape;
+        break;
+      case KIND.REWOUND:
+        this.replay = tape;
+    }
+  }
+
+  close(life, clock, how) {
+    if (life) Object.assign(life, { end: clock, how });
+  }
+
+  // life of a slot at this clock, or its last one before
+  life(slot, clock) {
+    let found = null;
+    for (const life of this.lanes[slot]) {
+      if (life.start > clock) break;
+      found = life;
+    }
+    return found;
+  }
+
+  levels(clock) {
+    return this.wires?.map((w) => w.level(clock)) ?? [];
+  }
+}
+
+// copies without a guess end on their first claim
+export const spare = (life) => life.why === WHY.CLAIM && life.copy > 11 && life.round.y < 5;
