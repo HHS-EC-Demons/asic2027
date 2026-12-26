@@ -17,12 +17,12 @@ send:   st zero, [READY]
         mov mode, LSB+NRZI
         mov p, HALF
         do 1 { now: d1 c0 }
-flags:  mov io, 0x7e
+flags:  ld x, [READY]           # before a flag, so little is left to do after one
+        ld q, [0]
+mark:   mov io, 0x7e
         do 8 { p: put c0 ; p: c1 }
-        ld x, [READY]
         beq x, 0, flags
         mov mode, LSB+NRZI+STUFF
-        ld q, [0]
         mov io, q
         do 8 stream { p: put c0 ; p: c1 }
         mov z, 0
@@ -39,15 +39,17 @@ last:   xor x, 0xffff
         shr x, 8
         mov io, x
         st zero, [READY]
+        mov x, 0
         sync
         mov mode, LSB+NRZI
-        jmp flags
+        jmp mark
 kill:   st zero, [READY]
+        mov x, 0
         sync
         mov mode, LSB+NRZI
         mov io, 0xff            # more than six ones
         do 8 { p: put c0 ; p: c1 }
-        jmp flags
+        jmp mark
 
 feed:   mov z, 0
 fill:   pull x, 0
