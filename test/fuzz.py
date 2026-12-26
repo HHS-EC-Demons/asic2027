@@ -81,7 +81,7 @@ class Root:
             clock = data
         if len(self.outs) > 1 and r.random() < 0.4:
             clock = self.outs[1]
-        self.out, self.ck = self.outs[0], clock
+        self.out, self.own_ck = self.outs[0], clock in self.outs[1:]
         self.put(f"wire in={data} ck={clock} out={self.out}")
 
     def delays(self):
@@ -94,8 +94,9 @@ class Root:
 
     def coding(self):
         r = self.r
+        # diff drives ck, so only with a ck of its own
         pick = [m for m in ("inv_in", "inv_ck", "inv_out", "lsb", "nrzi", "diff", "od", "sync", "limit")
-                if r.random() < 0.25]
+                if r.random() < 0.25 and (m != "diff" or self.own_ck)]
         if r.random() < 0.4:
             pick += [f"stuff={r.randint(1, 7)}"] + ["same"] * r.randint(0, 1)
         self.modes = pick
@@ -162,7 +163,7 @@ class Root:
             acts.append("get")
         if r.random() < 0.6:
             acts.append(r.choice(["put", "put", "putn", "d0", "d1", "dz", "dcopy", "dflip"]))
-        if self.ck in self.outs and "diff" not in self.modes and r.random() < 0.4:
+        if self.own_ck and "diff" not in self.modes and r.random() < 0.4:
             acts.append(r.choice(["c0", "c1", "cz"]))
         if r.random() < claims:
             acts.append(r.choice(["is0", "is1", "isout", "ismatch", "issame", "isflip", "ispair"]))
