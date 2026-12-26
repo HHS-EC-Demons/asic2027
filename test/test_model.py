@@ -1247,6 +1247,15 @@ ask("limit with a stuffed bit due", """
         halt
 bad:    do 2 { p: d0 ; p: d1 }
 """, {"ui1": [50, 100]}, high=["ui2"])
+ask("get in a round of a last stuffed bit", """
+        wire in=ui1 out=uo0
+        mode stuff=1
+        mov p, 100
+        mov io, 1
+        do 1 { p: get ; p: put }
+        mov x, io
+        st x, [0]
+""", {"ui1": [50, 200]})
 ask("idle after a burst that counted", """
         wire out=uo0
         mode stuff=3
