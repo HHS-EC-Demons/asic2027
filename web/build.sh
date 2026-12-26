@@ -17,9 +17,12 @@ docker run --rm -u "$(id -u)" -v "$PWD:/work" --entrypoint cp $IMAGE \
 
 slots=$(sed -n 's/.*localparam SLOTS = \([0-9]*\);.*/\1/p' src/top.v)
 em++ -O3 -std=c++17 -DSLOTS="$slots" -include cstdint -Iobj -Iobj/include -Iobj/include/vltstd \
-  web/sim/*.cpp obj/*.cpp obj/include/verilated.cpp obj/include/verilated_threads.cpp \
+  web/sim/chip.cpp obj/*.cpp obj/include/verilated.cpp obj/include/verilated_threads.cpp \
   --no-entry -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web,worker,node -sFILESYSTEM=0 \
   -sALLOW_MEMORY_GROWTH=1 -sEXPORTED_RUNTIME_METHODS=HEAPU32 -o site/core.js
+
+em++ -O3 -std=c++17 --no-entry -sEXPORTED_FUNCTIONS=_where,_state,_init,_tick,_outputs,_run \
+  -o site/gates.wasm web/sim/gates.cpp
 
 cp web/*.html web/*.css web/*.js site/
 npm install --prefix obj --no-save --no-package-lock --silent three@0.188.0 @fontsource-variable/saira@6.0.0 esbuild@0.28.2
