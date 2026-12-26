@@ -63,11 +63,6 @@ module core #(
   // ---- thread slots ----
   wire [N-1:0] alive, solo, refute, die, elig, run, rf, late, hold, taped;
   wire [N-1:0] act = solo & (~taped | {N{t_live}});
-  // alone one clock ago, and still so for any thread that executes
-  reg [N-1:0] lone;
-  always @(posedge clk or negedge rst_n)
-    if (!rst_n) lone <= {N{1'b0}};
-    else lone <= solo;
   wire [N*4-1:0] roots;
   wire [N*2-1:0] hs;
   wire [N*9-1:0] pcs;
@@ -342,7 +337,7 @@ module core #(
   wire is_claim = is_br & x_insn[29];
   wire is_dec = is_br & ~x_insn[29] & (x_insn[28:26] == 3'd6);
 
-  wire t_run = run[x_tid], t_rf = rf[x_tid], t_solo = lone[x_tid];
+  wire t_run = run[x_tid], t_rf = rf[x_tid], t_solo = solo[x_tid];
   wire [1:0] t_hs = hs[x_tid*2+:2];
   wire [9:0] ea = x_b[9:0] + x_insn[9:0];
   wire [2:0] qn = x_insn[2:0];
@@ -356,7 +351,7 @@ module core #(
   // anything a rival could see waits for a lone survivor
   wire b_solo = ~t_solo & ((is_st & ~ea[9]) | y_push | y_pull | y_pin | y_spawn | y_irq | y_solo |
                           y_tape);
-  wire b_past = y_pin & ~(t_solo & (~taped[x_tid] | t_live));
+  wire b_past = y_pin & ~act[x_tid];
   wire b_some = y_pull & ~s_some[qn];
   wire b_room = y_push & ~s_room[qn];
   wire b_free = (y_fork | y_spawn) & (~f_ok | busy);

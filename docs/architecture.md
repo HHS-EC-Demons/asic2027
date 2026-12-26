@@ -83,7 +83,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | Wrong copies never reach a pin, a queue or shared memory | `formal/core_props.svh`, proved for any length of run with 4 slots |
 | A wrong copy goes on the clock its claim fails | `formal/core_props.svh` |
 | An event fires on its clock or sets `late` | `formal/thread_props.svh` |
-| Proofs notice bugs | `formal/plant.py` plants 29 bugs, one at a time |
+| Proofs notice bugs | `formal/plant.py` plants 28 bugs, one at a time |
 | Tests notice bugs | `test/mutants.py` changes one symbol of RTL at a time |
 | Hardware matches docs/isa.md | `test/` |
 | Protocols work at their rates | `docs/protocols.md` names a test for each |
