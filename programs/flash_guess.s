@@ -84,7 +84,8 @@ not05:  mov io, 0x08
         do 8 { rise: isout put }
         jmp guess
 
-# x becomes 8 clock periods, which tells if last address bit is here before its byte is fetched
+# x becomes 8 clock periods, which tells if last address bit is seen before a stream starts
+# net2 or net3 then ends one reader, and ends its rival with a frame
 even:   wire in=uio1 ck=net0 out=uio2
         mov io, 3
         do 8 { rise: ismatch }
@@ -92,25 +93,24 @@ even:   wire in=uio1 ck=net0 out=uio2
         do 8 { rise: }
         sub x, t, x
         do 4 { rise: }
-        blt x, 81, evenq
+        blt x, 88, evenq
         do 4 { rise: }
+        blt x, 90, evenm
         do 7 { rise: get }
-        blt x, 110, evenm
         add z, io, io
-        do 1 { rise: is0 }
+        ld io, [z+IMG]
+        do 8 stream { rise: put }
+        jmp more
+evenm:  do 7 { rise: get }
+        jmp evenn                       # three clocks later
+evenq:  do 4 { rise: }
+        do 7 { rise: get }
+evenn:  add z, io, io
         ld io, [z+IMG]
         do 8 stream now { rise: put }
-        guard uio0 high
 more:   add z, 1
         and z, 255
         ld io, [z+IMG]
-        jmp more
-evenq:  do 4 { rise: }
-        do 7 { rise: get }
-evenm:  add z, io, io
-        ld io, [z+IMG]
-        do 8 stream now { rise: put }
-        guard uio0 high
         jmp more
 
 odd:    wire in=uio1 ck=net0 out=uio2
@@ -121,23 +121,23 @@ odd:    wire in=uio1 ck=net0 out=uio2
         do 8 { rise: }
         sub x, t, x
         do 4 { rise: }
-        blt x, 81, oddq
+        blt x, 88, oddq
         do 4 { rise: }
+        blt x, 90, oddm
         do 7 { rise: get }
-        blt x, 110, oddm
         add z, io, io
-        do 1 { rise: is1 }
         ld io, [z+IMG+1]
-        do 8 stream now { rise: put }
-oddt:   guard uio0 high
-        add z, 1
-        jmp more
+        do 8 stream { rise: put }
+        jmp oddt
+oddm:   do 7 { rise: get }
+        jmp oddn                        # three clocks later
 oddq:   do 4 { rise: }
         do 7 { rise: get }
-oddm:   add z, io, io
+oddn:   add z, io, io
         ld io, [z+IMG+1]
         do 8 stream now { rise: put }
-        jmp oddt
+oddt:   add z, 1
+        jmp more
 
 # helpers, one thread each
 letgo:  do 1 stream { rise: dz }
@@ -226,16 +226,14 @@ busy:   mov x, 1
         st x, [SR]
         halt
 
-# a pair for fast reads, one puts bits all along, and its rival keeps those off miso
-# until it fails on last clock before a reply
+# sends fast reads, first bits go nowhere since only a dummy byte leaves time to look
 send:   idle
         guard off
         mov h, send
         wire ck=uio0
-        fork 2
-        beq x, 1, rival
+        do 1 { high: }
         do 1 { fall: }
-        wire ck=uio3 out=uio2
+        wire ck=uio3
         do 8 stream now { rise: put }
         guard uio0 high
         mov io, 0
@@ -244,17 +242,7 @@ send:   idle
         mov io, 0
 poll:   ld z, [ADDR]
         bset z, 15, poll
-        bset z, 14, quit
+        bset z, 14, send
         ld io, [z+IMG]
+        wire ck=uio3 out=uio2
         jmp more
-quit:   fail
-rival:  do 1 { fall: }
-        wire ck=uio3                    # no input reads as 1
-        mov io, 0xff
-        do 8 stream { rise: put ismatch }
-        guard uio0 high
-        mov io, 0xff
-        mov io, 0xff
-        mov io, 0xff
-        mov io, 0xfe
-        sync
