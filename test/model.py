@@ -444,7 +444,7 @@ class Model:
             return not th.failed
         writes = target if compute and op != 12 or kind == 3 and op in (5, 9) else (
             a if kind == 2 and op & 7 == 6 else None)
-        if writes == IO and th.out is not None:
+        if writes == IO and (th.out is not None or th.word is not None and th.run and not reads):
             return True
         if compute:
             return op == 12 and self.address(th, w) >> 4 != 16 + th.slot and not th.alone
@@ -452,17 +452,18 @@ class Model:
             return False
         q = self.queues[w & 7]
         return (op in (3, 4, 5, 6, 7, 10, 13) and not th.alone or op == 4 and len(q) == 16
-                or op == 5 and not q or op == 12 and th.run is not None
+                or op == 5 and not q or op in (1, 7, 12) and th.run is not None
                 or op in (1, 7) and self.free((w & 31) - 1 if op == 1 else 1) is None)
 
     def misses(self, th, w):
-        """a failed stream shows at do, sync or a read of io with no word left"""
+        """a failed stream shows at do, sync, a write of io, or a read with no word left"""
         kind, op = w >> 30, w >> 26 & 15
         if kind == 0 or kind == 3 and op == 12:
             return True
         reads = w >> 17 & 15 == IO and (kind in (1, 2) or op in (4, 8)) or (
             kind == 1 and not w >> 25 & 1 and w & 7 == IO)
-        return reads and th.word is None
+        writes = kind == 1 and w >> 26 & 15 != 12 or kind == 3 and op in (5, 9)
+        return reads and th.word is None or writes and w >> 21 & 15 == IO
 
     def address(self, th, w):
         at = (w & M16) + (th.r[Z] if w >> 16 & 1 else 0)
@@ -563,18 +564,20 @@ class Model:
         th.r[X] = 0
         for i, s in enumerate(self.free(n - 1), 1):
             new = th.copy(s)
-            new.r[X] = i
+            new.r[X], new.late, new.failed = i, 0, False
             th.family.add(new)
             self.add(new, self.now)
 
     def spawn(self, th, pc):
-        new = Thread(self.free(1)[0], pc)
-        new.r, new.mode, new.t = list(th.r), th.mode, th.t
+        """a new thread starts with everything but late"""
+        new = th.copy(self.free(1)[0])
+        new.pc, new.late, new.failed, new.family = pc, 0, False, {new}
         self.add(new, self.now)
 
     def end(self, th, halted=False):
         th.family.discard(th)
         del self.threads[th.slot]
+        self.done.pop(th.slot, None)
         if halted:
             self.done[th.slot] = th
         self.active = True
@@ -700,7 +703,7 @@ class Model:
         w = self.code[th.pc & 511]
         full = w >> 26 == 0b110100 and len(self.queues[w & 7]) == 16
         busy = th.run is None or th.run.stream and th.word is not None
-        return th.mode.tape and (full or not th.blocked and busy)
+        return th.mode.tape and (full or busy and not (th.blocked and self.waits(th, w)))
 
     def hear(self):
         """levels on tape0 to tape3 at this point of play"""
