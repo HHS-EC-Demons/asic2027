@@ -12,15 +12,15 @@ def now():
 
 
 class Board:
-    """wires 0 to 7 are uio, 8 to 13 are uo, 16 to 20 are ui, and a wire nobody drives reads its pull"""
+    """wires 0 to 7 are uio, 8 to 13 uo, 16 to 20 ui, 21 to 31 never reach a chip"""
 
     def __init__(self, chip):
         self.chip = chip
-        self.level = [1] * 24
-        self.pull = [1] * 24
-        self.since = [0] * 24
-        self.held = [{} for _ in range(24)]
-        self.moved = [Event() for _ in range(24)]
+        self.level = [1] * 32
+        self.pull = [1] * 32
+        self.since = [0] * 32
+        self.held = [{} for _ in range(32)]
+        self.moved = [Event() for _ in range(32)]
         self.poke = Event()
         self.clashes = []
 
@@ -43,12 +43,12 @@ class Board:
     def settle(self):
         d = self.chip.dut
         oe, out, uo = int(d.uio_oe.value), int(d.uio_out.value), int(d.uo_out.value)
-        for w in range(21):
+        for w in range(32):
             by = [v for v in self.held[w].values() if v is not None]
             if w < 8 and oe >> w & 1:
                 by.append(out >> w & 1)
-            elif 8 <= w < 16:
-                by.append(uo >> (w - 8) & 1)
+            elif UO <= w < UI:
+                by.append(uo >> (w - UO) & 1)
             if len(set(by)) > 1:
                 self.clashes.append((now(), w))
             v = min(by) if by else self.pull[w]
@@ -57,7 +57,7 @@ class Board:
                 self.since[w] = now()
                 if w < 8:
                     self.chip.set_uio(w, v)
-                elif w >= UI:
+                elif UI <= w < 21:
                     self.chip.set_ui(w - UI, v)
                 self.moved[w].set()
                 self.moved[w].clear()
