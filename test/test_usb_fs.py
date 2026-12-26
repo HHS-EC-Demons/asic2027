@@ -11,11 +11,12 @@ from usb import ACK, DATA0, DATA1, IN, NAK, OUT, SETUP, STALL
 SOF = usb.token(usb.SOF, 0x55, 3)
 
 
-async def plug(dut, error=0.0, jitter=0):
+async def plug(dut, error=0.0, jitter=0, skew=0):
     c = await fresh(dut)
     await c.frame(10, addr=0, words=[0x14, 0])
     h = usb.Host(c, low=False, error=error, pull=lambda: c.uo(0))
     h.jitter = jitter
+    h.skew = skew
     await c.run("usb_fs_kbd")
     cocotb.start_soon(h.run())
     await Timer(5, "us")
@@ -63,9 +64,9 @@ async def control(h, addr, s, out=None):
 
 
 @cocotb.test(timeout_time=5, timeout_unit="ms")
-@cocotb.parametrize(error=[-0.0025, 0.0025], jitter=[0, 9000])
-async def keyboard_enumerates(dut, error, jitter):
-    c, h = await plug(dut, error, jitter)
+@cocotb.parametrize(("error", [-0.0025, 0.0025]), (("jitter", "skew"), [(9000, 0), (2000, 14000)]))
+async def keyboard_enumerates(dut, error, jitter, skew):
+    c, h = await plug(dut, error, jitter, skew)
     assert await control(h, 0, [0x80, 6, 0, 1, 0, 0, 8, 0]) == list(DEVICE[:8])
     await h.reset(20)
     await Timer(5, "us")

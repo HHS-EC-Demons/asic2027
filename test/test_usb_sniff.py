@@ -17,12 +17,13 @@ def some(n):
     return [rng.randrange(256) for _ in range(n)]
 
 
-async def begin(dut, error, jitter):
+async def begin(dut, error, jitter, skew=0):
     c = await fresh(dut)
     await c.frame(10, addr=0, words=[0x14, 0])
     d = usb.Cable(c, low=False, error=error)
     d.settle()
     d.jitter = jitter
+    d.skew = skew
     await c.run("usb_sniff")
     return c, d
 
@@ -53,9 +54,9 @@ SPOILT = [usb.data(DATA0, [1, 2, 3])[:-1] + [0], [usb.pid(IN), 1, 2], [0x11], [0
 
 
 @cocotb.test(timeout_time=5, timeout_unit="ms")
-@cocotb.parametrize(error=[-0.0025, 0.0025], jitter=[0, 9000])
-async def hears_all_packets(dut, error, jitter):
-    c, d = await begin(dut, error, jitter)
+@cocotb.parametrize(("error", [-0.0025, 0.0025]), (("jitter", "skew"), [(9000, 0), (2000, 14000)]))
+async def hears_all_packets(dut, error, jitter, skew):
+    c, d = await begin(dut, error, jitter, skew)
     talk = [[SOF], [usb.token(SETUP, 0, 0), usb.data(DATA0, [0x80, 6, 0, 1, 0, 0, 64, 0]), [usb.pid(ACK)]],
             [usb.token(IN, 0x7F, 15), usb.data(DATA1, some(64)), [usb.pid(ACK)]],
             [usb.token(OUT, 1, 2), usb.data(DATA0, []), [usb.pid(NAK)]],
