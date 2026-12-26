@@ -1407,6 +1407,23 @@ b:      wire out=uo0
     assert after and after[0] > 1000, "fixed"
 
 
+@cocotb.test()
+async def host_queue(dut):
+    """status bits of a queue, and a word pushed to a full one"""
+    b = Bench(dut)
+    await b.start()
+    await b.reset(0, 0xFF)
+    seen = [(await b.c.status())["queues"]]
+    for words in [0], range(1, 16), [16, 17]:
+        await b.c.push(3, list(words))
+        seen.append((await b.c.status())["queues"])
+    got = await b.c.pull(3, 17)
+    seen.append((await b.c.status())["queues"])
+    print(f"ASK queue 3 status {[f'{x:x}' for x in seen]}, words {got}")
+    assert seen == [0xFF00, 0xFF08, 0xF708, 0xF708, 0xFF00]
+    assert got == [*range(16), None]
+
+
 def mistakes(rtl, case, profile, kind):
     off = replay(rtl, case, kind)[1]
     return judge(rtl, case, kind, more=())[1] + [x for x in off if profile != "tape" or not fuzz.by_tape(x)]
