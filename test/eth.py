@@ -53,15 +53,17 @@ class Talker:
 
 async def watch(chip, ps):
     """times and levels of both td wires as one difference"""
-    end = get_sim_time("ps") + ps
-    out = []
-    while True:
-        lv = chip.uo(0) - chip.uo(1)
-        if not out or out[-1][1] != lv:
-            out.append((get_sim_time("ps"), lv))
-        if get_sim_time("ps") >= end:
-            return out
+    now = get_sim_time("ps")
+    end = now + ps
+    out = [(now, chip.uo(0) - chip.uo(1))]
+    while now < end:
         await chip.dut.uo_out.value_change
+        now = get_sim_time("ps")
+        await Timer(1, "ps")        # let both wires settle
+        lv = chip.uo(0) - chip.uo(1)
+        if out[-1][1] != lv:
+            out.append((now, lv))
+    return out
 
 
 def hear(log, spread=1000):
