@@ -74,6 +74,8 @@ class Cover(Model):
         fn, num = w >> 26 & 15, w >> 25 & 1
         self.hit("compute", (ALU[fn], ["register", "number"][num]))
         self.hit("source", REG[w >> 17 & 15])
+        if not num:
+            self.hit("source", REG[w & 7])
         if fn != 12:
             self.hit("target", REG[w >> 21 & 15])
         super().compute(th, w, c)
