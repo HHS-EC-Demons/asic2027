@@ -10,6 +10,9 @@ on:
       - web/**
       - .github/workflows/web.yaml
   workflow_dispatch:
+    inputs:
+      layout:
+        description: number of a gds run to show, or none for last good one
 
 concurrency:
   group: web-${{ github.ref }}
@@ -57,3 +60,37 @@ jobs:
         with:
           name: shots
           path: shots/*.png
+
+  # playground at /, a 3d view of our layout at /chip/
+  publish:
+    needs: site
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+    environment: github-pages
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: site
+      - name: add layout
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN: ${{ inputs.layout }}
+        run: |
+          [ -n "$RUN" ] || RUN=$(gh run list -w gds.yaml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId // empty')
+          [ -n "$RUN" ] || exit 0
+          gh run download $RUN -n tt_submission -D made
+          gh run download $RUN -n gds_render -D site/chip
+          cp made/*.oas site/chip/chip.oas
+          view="https://gds-viewer.tinytapeout.com/?pdk=$(jq -r .PDK made/pdk.json)&model="
+          echo "<!doctype html><title>chip layout</title><script>location.replace('$view' + encodeURIComponent(new URL('chip.oas', location.href)))</script>" > site/chip/index.html
+          sed -i 's|>Source</a>|&\n    <a href="chip/">Layout</a>|' site/index.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+      - uses: actions/deploy-pages@v5
