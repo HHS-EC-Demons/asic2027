@@ -331,4 +331,86 @@ export class Close {
     cells.forEach(({ x, y, wide }, b) => shared.places.value[b].set(x - origin[0], y - origin[1], wide, ROW));
     this.restart();
   }
+
+  // ---- what switches ----
+  put(net, level, when) {
+    if (this.level[net] === level) return;
+    this.level[net] = level;
+    this.wave[net * 2] = when;
+    this.wave[net * 2 + 1] = level;
+    this.map.needsUpdate = true;
+    if (net === this.seat.nets[this.seat.star]) this.shared.bit.value.set(when, level); // what our flip-flop holds
+  }
+
+  // transistors of one cell follow its inputs, whatever is inside moves a moment later
+  follow({ cell, nets, inside }, when, bit) {
+    const ins = nets.map((net) => (net === NONE ? 0 : this.level[net]));
+    if (bit === undefined) cell.set(ins);
+    else cell.wake(ins, bit);
+    for (let n = INSIDE; n < cell.kind.nodes; n++) this.put(inside + n - INSIDE, cell.level[n], when + 0.02);
+  }
+
+  change(net, level, when) {
+    if (this.level[net] === level) return;
+    this.put(net, level, when);
+    for (const one of this.readers.get(net) ?? []) this.follow(one, when);
+  }
+
+  // ---- one letter, bit after bit ----
+  restart() {
+    Object.assign(this, { t: 0, window: -1, events: [], next: 0 });
+    this.shared.code.value = this.story.bytes[this.letter];
+    this.shared.whole.value = 1e9;
+    for (const kept of this.shared.kept.value) kept.set(0, -1);
+  }
+
+  // jumps to a moment right before a bit comes, then lists all that follows
+  open(i, bits) {
+    const { levels, ticks } = bits[i], { now, layout: { nets, beats } } = this;
+    for (let net = 0; net < nets; net++) if (this.level[net] !== levels[net] && !beats.has(net)) this.put(net, levels[net], now + (net * 7919 % 97) / 97 * SKIP);
+    for (const one of this.cells) this.follow(one, now + SKIP * 0.5, this.level[one.out]);
+    const seen = levels.slice();
+    this.events = ticks.flatMap(({ moved, open }, n) => {
+      const list = [];
+      for (const [net, gate] of this.beats) if (open[gate]) list.push([0, net, 1], [CLOCK / 2, net, 0]);
+      for (const m of moved.slice().sort((a, b) => a - b)) list.push([m >>> 16, m & 0xffff, seen[m & 0xffff] ^= 1]);
+      return list.sort((a, b) => a[0] - b[0]).map(([time, net, level]) => [now + SKIP + (n + time / CLOCK) * BEAT, net, level]);
+    });
+    this.next = 0;
+    this.window = i;
+  }
+
+  play(dt) {
+    const { reel, story: { bytes }, letter, shared: { kept, whole } } = this, bits = reel.close[letter];
+    if (!bits) return reel.look(letter);
+    reel.look((letter + 1) % bytes.length);
+    if (this.calm) return this.still(bits);
+    this.t += dt;
+    const long = SKIP + bits[0].ticks.length * BEAT, i = Math.floor(this.t / long);
+    if (i > this.window && i < bits.length) this.open(i, bits);
+    while (this.next < this.events.length && this.events[this.next][0] <= this.now) {
+      const [when, net, level] = this.events[this.next++];
+      this.change(net, level, when);
+    }
+    // a digit comes with its bit
+    for (let b = 0; b <= Math.min(i, bits.length - 1); b++) {
+      const { bit, value } = bits[b];
+      if (kept.value[bit].y < 0 && this.t - b * long > SKIP + BEAT) kept.value[bit].set(this.now, value);
+    }
+    if (i >= bits.length && whole.value > this.now + 1) whole.value = this.now;
+    if (this.t > long * bits.length + REST) {
+      this.letter = (letter + 1) % bytes.length;
+      this.restart();
+    }
+  }
+
+  // a whole letter at rest, for visitors who want no motion
+  still(bits) {
+    if (this.window >= 0) return;
+    this.open(bits.length - 1, bits);
+    for (const [, net, level] of this.events) this.change(net, level, 0);
+    for (const { bit, value } of bits) this.shared.kept.value[bit].set(-9, value);
+    for (let i = 0; i < this.wave.length; i += 2) this.wave[i] = -1000;
+    this.shared.whole.value = -9;
+  }
 }
