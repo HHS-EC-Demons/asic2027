@@ -84,7 +84,8 @@ class Chip:
             await self.bits(w, 16)
         out = []
         for _ in range(read):
-            ok = await self.bits(0, 8) & 1
+            ok = await self.bits(0, 8)
+            assert ok < 2, "a bit is set before a word starts"
             v = await self.bits(0, 16)
             out.append(v if ok else None)
         await self.cycles(self.half)
@@ -127,6 +128,7 @@ class Chip:
 
     async def tape(self):
         v = (await self.frame(8, read=7))[6]
+        assert v < 1 << 12
         return {"head": v & 511, "ok": v >> 9 & 1, "live": v >> 10 & 1, "lost": v >> 11 & 1}
 
     async def status(self):
