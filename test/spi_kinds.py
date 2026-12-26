@@ -176,3 +176,38 @@ class Link(Part):
 
     def let_go(self):
         self.latched.append(self.shift)
+
+
+class LowFirst(Part):
+    """echoes each byte one byte later, low bit first, any mode"""
+
+    before = after = 20
+
+    def __init__(self, board, cs, sck, data, out, mode):
+        super().__init__(board, cs, sck, data)
+        self.out, self.mode = out, mode
+        self.got = []
+
+    def let_go(self):
+        self.b.drive(self.out, None, "part")
+
+    async def frame(self):
+        b = self.b
+        pol, pha = self.mode >> 1, self.mode & 1
+        assert b.level[self.sck] == pol
+        out = 0x5A
+        while True:
+            v = 0
+            for i in range(8):
+                if pha:
+                    await self.to(1 - pol)
+                await Timer(30, "ns")
+                b.drive(self.out, out >> i & 1, "part")
+                await self.to(pol if pha else 1 - pol)
+                b.still(self.data, self.before)
+                v |= b.level[self.data] << i
+                if i == 7:
+                    self.got.append(v)
+                    out = v
+                if not pha:
+                    await self.to(pol)
