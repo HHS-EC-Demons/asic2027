@@ -3,14 +3,29 @@ import { end, fault, home, launch, loads, measure, open, shoot } from "./site.mj
 
 const read = (page) => page.waitForFunction(() => !["busy", undefined].includes(document.body.dataset.state), null, { timeout: 120000 });
 
-// first was typed before, and our chip still reads it when a visitor presses Send
+// types a first message and sends another at the moment our chip starts to read
+const early = ([first, text]) => new Promise((done) => {
+  const field = document.getElementById("message");
+  const type = (letters) => {
+    field.value = letters;
+    field.dispatchEvent(new InputEvent("input", { data: letters }));
+  };
+  new MutationObserver((_, watch) => {
+    if (document.body.dataset.state !== "busy") return;
+    watch.disconnect();
+    if (text !== first) type(text);
+    document.querySelector("#send button").click();
+    done(true);
+  }).observe(document.body, { attributeFilter: ["data-state"] });
+  type(first);
+  setTimeout(done, 30000, false);
+});
+
 async function send(page, name, text, first) {
-  if (first) {
-    await page.fill("#message", first);
-    await page.waitForSelector("body[data-state=busy]", { timeout: 60000 });
-  }
-  if (text !== first) await page.fill("#message", text);
-  await page.click("#send button");
+  if (!first) {
+    await page.fill("#message", text);
+    await page.click("#send button");
+  } else if (!(await page.evaluate(early, [first, text]))) fault(`${name} never read ${first}`);
   await read(page).catch(() => fault(`${name} gave no answer`));
   const answer = await page.textContent("#answer");
   if (await page.evaluate(() => document.body.dataset.state !== "read" || document.body.dataset.right !== "true")) fault(`${name} said ${answer}`);
