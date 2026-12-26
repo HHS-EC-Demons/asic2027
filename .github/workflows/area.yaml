@@ -33,6 +33,8 @@ jobs:
           yosys -q -l area.log -s tools/area.ys
           grep -E "Chip area|Delay|Warning|Error" area.log | grep -vE "list of registers|ABC: Warning" | tail -60
           grep -E "Path *[0-9]" area.log | tail -60
+          echo "cells of one thread"
+          awk '/^=== /{p=/thread/} p && /sg13g2_/{print}' area.log | sort -u | sort -k3nr | head -50
       - uses: actions/upload-artifact@v7
         with:
           name: area
