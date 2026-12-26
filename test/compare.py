@@ -188,19 +188,21 @@ def on_model(case, rtl, timing, kind=Model, quirks=QUIRKS):
     # a host reads slowly, so results that still change have no value
     m.run(zero + case.end + LATER)
     end = results(m, case)
-    for name in ("status", "mem", "regs", "queues"):
+    for name in ("mem", "regs", "queues"):
         old, new = getattr(s, name), getattr(end, name)
         setattr(s, name, {k: v if new.get(k) == v else object() for k, v in old.items()} | {
             k: object() for k in new if k not in old})
+    for name, old in s.status.items():
+        s.status[name] = [v if v == new else object() for v, new in zip(old, end.status[name])]
     return s
 
 
 def results(m, case):
     ids = {**m.done, **m.threads}
     s = Seen()
-    s.status = {"alive": sum(1 << t for t in m.threads), "irq": m.irq,
-                "solo": sum(th.alone << t for t, th in m.threads.items()),
-                "late": sum(th.late << t for t, th in ids.items())}
+    s.status = {"irq": [m.irq], "alive": [int(t in m.threads) for t in range(16)],
+                "solo": [int(t in m.threads and m.threads[t].alone) for t in range(16)],
+                "late": [ids[t].late if t in ids else None for t in range(16)]}
     s.mem = {a: m.mem[a] for first, n in case.mem for a in range(first, first + n)}
     s.regs = {t: ids[t].r[:5] if t in ids else None for t in case.regs}
     s.queues = {q: list(v) for q, v in enumerate(m.queues) if v}
@@ -233,15 +235,13 @@ def differences(rtl, models):
             k, v = got[i] if i < len(got) else (None, "no change")
             name = f"{OUT[w]} change {i} at {t[0] - rtl.zero}"
             look(name, v, [v for _, v in at])
-            if k is not None and same(t):
-                look(name + " time", k - rtl.zero, [t[0] - rtl.zero])
-            elif k is not None and not min(t) <= k <= max(t) + 40:
-                bad.append(f"{name} rtl at {k - rtl.zero} model from {min(t) - rtl.zero} to "
-                           f"{max(t) - rtl.zero}")
+            if k is not None:
+                look(name + " time", k - rtl.zero, [x - rtl.zero for x in t])
         if same([[v for _, v in r] for r in rows]) and len(got) > len(rows[0]):
             bad.append(f"{OUT[w]} extra change on rtl {[(k - rtl.zero, v) for k, v in got[len(rows[0]):]]}")
-    for name in ("alive", "solo", "late", "irq"):
-        look(name, rtl.status[name], [m.status[name] for m in models])
+    for name, n in ("irq", 1), ("alive", 16), ("solo", 16), ("late", 16):
+        for t in range(n):
+            look(f"{name} {t}", rtl.status[name] >> t & 1, [m.status[name][t] for m in models])
     for a in rtl.mem:
         look(f"mem {a}", rtl.mem[a], [m.mem[a] for m in models])
     for t, r in rtl.regs.items():
