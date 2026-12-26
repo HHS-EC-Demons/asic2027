@@ -22,6 +22,7 @@ PROFILES = {
     "coding": dict(compute=1, timed=6, edges=4, stream=2, coding=5, delays=1, wires=1),
     "guesses": dict(compute=1, memory=1, timed=2, edges=2, guess=5, delays=2, spawn=2),
     "tape": dict(compute=1, timed=3, edges=2, coding=1),
+    "idle": dict(compute=1, timed=5, edges=4, high=3, guard=1, stream=1, coding=2, delays=2),
 }
 
 
@@ -55,7 +56,7 @@ class Root:
         self.labels += 1
         return f"r{self.n}_{self.labels}"
 
-    def text(self, blocks):
+    def text(self, blocks, profile):
         r = self.r
         self.end = self.label()
         self.put(f"r{self.n}: wire ck=ui4", f"mov h, {self.end}", "do 1 { rise: }")
@@ -64,7 +65,9 @@ class Root:
         self.wires()
         self.delays()
         names, weights = zip(*self.kinds.items())
-        for _ in range(blocks):
+        for i in range(blocks):
+            if profile == "idle" and i == 1:
+                self.put("sync", f"pull z, {self.n}")
             getattr(self, r.choices(names, weights)[0])()
         self.put(f"{self.end}: guard off", "sync")
         for i, v in enumerate(["x", "y", "z", "t"]):
@@ -291,7 +294,7 @@ class Root:
 class Listener(Root):
     """a thread that hears a recording, its results are words because its pins have no exact time"""
 
-    def text(self, blocks):
+    def text(self, blocks, profile):
         r = self.r
         self.end = self.label()
         self.bit = tape_bit(self.seed)
@@ -341,6 +344,24 @@ class Listener(Root):
                  f"{after}: mov h, {self.end}", "solo", f"push {self.n}, x")
 
 
+class Waker(Root):
+    """lets every other thread go on after a long wait"""
+
+    def text(self, blocks, profile):
+        r, n = self.r, self.r.randint(4, 8)
+        self.put(f"r{self.n}: wire ck=ui4", "do 1 { rise: }", f"mov p, {quiet(self.seed) // n}", f"do {n} {{ p: }}")
+        for i in r.sample(range(1, 8), 7):
+            self.put(f"push {i}, x", f"mov q, {r.randint(1, 200)}", "do 1 { q: }")
+        self.put("halt")
+        return "\n".join(self.lines) + "\n"
+
+
+def quiet(seed):
+    """clocks without events, around and above 65536"""
+    r = random.Random(f"quiet {seed}")
+    return r.choice([r.randint(65000, 67500), r.randint(65000, 67500), r.randint(65000, 200000)])
+
+
 def tape_bit(seed):
     return random.Random(f"bit {seed}").randint(24, 120)
 
@@ -368,10 +389,10 @@ def image(seed, profile, most=6):
     text = ""
     for i in range(n):
         mine = [outs.pop() for _ in range(r.randint(1, 2) if len(outs) > n - i else 1)]
-        kind = Listener if profile == "tape" and i == 0 else Root
+        kind = {"tape": Listener, "idle": Waker}.get(profile, Root) if i == 0 else Root
         root = kind(r, i, profile, mine, width[i])
         root.seed = seed
-        text += root.text(r.randint(3, most))
+        text += root.text(r.randint(3, most), profile)
     return text, n
 
 
@@ -387,7 +408,11 @@ def waves(seed, profile, turn):
     for w in INPUTS:
         level = (uio | ui << 8) >> WIRE[w] & 1
         slow = profile == "tape" and w[:2] == "ui" and w[2] != "o"
-        out += frames(r, w, level, tape_bit(seed)) if slow else wave(r, w, level)
+        mine = frames(r, w, level, tape_bit(seed)) if slow else wave(r, w, level)
+        out += mine
+        if profile == "idle":
+            level ^= len(mine) & 1
+            out += [(k + quiet(seed) - 100, w, v) for k, w, v in wave(r, w, level)]
     return ui, uio, out
 
 
@@ -400,4 +425,4 @@ def case(seed, profile, turn):
         prog = asm.assemble(text, f"{profile} {seed}")
     ui, uio, changes = waves(seed, profile, turn)
     return Case(prog, changes, starts=[prog.labels[f"r{i}"] for i in range(n)], ui=ui, uio=uio,
-                end=LENGTH + AFTER, mem=[(0, 4 * n)], polys=polys(seed))
+                end=LENGTH + AFTER + (quiet(seed) if profile == "idle" else 0), mem=[(0, 4 * n)], polys=polys(seed))
