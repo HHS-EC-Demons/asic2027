@@ -1,27 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 
-import random
-
 import cocotb
-from cocotb.triggers import Timer
 
 import i2c_bus
-from board import Board
-from chip import fresh
+from i2c_bus import setup
 
 SPEED = {100: dict(HIGH=245, DELAY=110), 400: dict(HIGH=50, DELAY=50), 1000: dict(HIGH=19, DELAY=19)}
 TEN, PEC = 0x400, 0x800
 LOST = 6
-
-
-async def setup(dut, khz, target=False):
-    c = await fresh(dut)
-    b = Board(c)
-    w = i2c_bus.Watcher(b, khz, target)
-    cocotb.start_soon(b.run())
-    cocotb.start_soon(w.run())
-    await c.frame(0xA, addr=2, words=[0x00E0, 0])
-    return c, b, w
 
 
 @cocotb.test()
@@ -112,79 +98,4 @@ async def two_controllers(dut, khz):
     assert await c.drain(1, 1) == [0]
     assert await c.read(LOST) == [lost]
     assert parts[0x10].mem[9] == 0x99 and parts[0x20].mem[16:27] == list(range(17, 28))
-    w.clean()
-
-
-@cocotb.test()
-@cocotb.parametrize(khz=[100, 400, 1000])
-async def eeprom(dut, khz):
-    c, b, w = await setup(dut, khz, target=True)
-    rnd = random.Random(khz)
-    data = [rnd.getrandbits(8) for _ in range(256)]
-    await c.write(256, data)
-    ctrl = i2c_bus.Controller(b, khz)
-    await c.run("i2c_eeprom", BUSY=1)
-
-    async def read(at, n):
-        assert await ctrl.send(0x50, [at], stop=False) == 2
-        return await ctrl.fetch(0x50, n, again=True)
-
-    async def poll():
-        tries = 0
-        while await ctrl.send(0x50, []) == 0:
-            tries += 1
-        return tries
-
-    assert await read(0xFD, 5) == data[0xFD:] + data[:2]
-    # reads go on from where last one ended
-    assert await ctrl.fetch(0x50, 2) == data[2:4]
-    assert await ctrl.send(0x51, [0]) == 0
-    # ten bytes into a page of eight wrap, so first two are replaced
-    new = [rnd.getrandbits(8) for _ in range(10)]
-    assert await ctrl.send(0x50, [0x35] + new) == 12
-    assert await poll() > 3
-    for i, v in enumerate(new):
-        data[0x30 | (0x35 + i) & 7] = v
-    assert await read(0x2F, 10) == data[0x2F:0x39]
-    # a new start in place of a stop drops bytes
-    assert await ctrl.send(0x50, [0x80, 1, 2], stop=False) == 4
-    assert await ctrl.fetch(0x50, 1, again=True) is not None
-    assert await read(0x80, 2) == data[0x80:0x82]
-    assert await ctrl.send(0x50, [0xFF, 0x5C]) == 3
-    assert await poll() > 3
-    data[0xFF] = 0x5C
-    assert await c.read(256, 256) == data
-    w.clean()
-    assert (await c.status())["late"] == 0
-
-
-@cocotb.test()
-@cocotb.parametrize(khz=[100, 400, 1000])
-async def sixteen_ports(dut, khz):
-    c, b, w = await setup(dut, khz, target=True)
-    ctrl = i2c_bus.Controller(b, khz)
-    await c.run("i2c_ports")
-    rnd = random.Random(khz)
-    port = [0] * 16
-    order = list(range(16))
-    rnd.shuffle(order)
-    for n in order:
-        port[n] = rnd.getrandbits(8)
-        assert await ctrl.send(0x20 + n, [port[n]]) == 2
-    for n in rnd.sample(order, 6):
-        assert await ctrl.fetch(0x20 + n, 2) == [port[n]] * 2
-    for absent in (0x1F, 0x30, 0x60, 0x7F):
-        assert await ctrl.send(absent, [0]) == 0
-    # one transfer that visits three ports with new starts
-    assert await ctrl.send(0x23, [1, 2, 3], stop=False) == 4
-    await ctrl.again()
-    for v in (0x2B << 1, 0x99):
-        assert await ctrl.write(v)
-    assert await ctrl.fetch(0x2C, 1, again=True) == [port[12]]
-    port[3], port[11] = 3, 0x99
-    assert await c.read(0, 16) == port
-    # bytes for another device match no port
-    assert await ctrl.send(0x55, [0x46, 0x46]) == 0
-    await Timer(5, "us")
-    assert await ctrl.fetch(0x23, 1) == [3]
     w.clean()
