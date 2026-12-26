@@ -456,3 +456,114 @@ class Model:
             b.word, th.out = th.out, None
         th.pc += 1
         return True
+
+    # ---- guesses ----
+    def free(self, n):
+        slots = [s for s in range(16) if s not in self.threads]
+        return slots[:n] if len(slots) >= n else None
+
+    def add(self, th, c):
+        self.threads[th.slot] = th
+        th.ready = c + self.timing()
+        self.active = True
+
+    def start(self, pc, c=None):
+        """host starts a thread"""
+        th = Thread(self.free(1)[0], pc)
+        self.add(th, self.now if c is None else c)
+        return th
+
+    def fork(self, th, n):
+        slots = self.free(n - 1)
+        if slots is None:
+            return False
+        th.pc += 1
+        th.r[X] = 0
+        for i, s in enumerate(slots, 1):
+            new = th.copy(s)
+            new.r[X] = i
+            th.family.add(new)
+            self.add(new, self.now)
+        return True
+
+    def spawn(self, th, pc):
+        slots = self.free(1)
+        if slots is None:
+            return False
+        new = Thread(slots[0], pc)
+        new.r, new.mode, new.t = list(th.r), th.mode, th.t
+        self.add(new, self.now)
+        th.pc += 1
+        return True
+
+    def end(self, th, halted=False):
+        th.family.discard(th)
+        del self.threads[th.slot]
+        if halted:
+            self.done[th.slot] = th
+        self.active = True
+
+    def drop(self, lost):
+        """copies whose claim failed on this clock"""
+        for th in sorted(lost, key=lambda th: th.slot):
+            if th.family <= set(lost):
+                # nobody is left, so first one goes on
+                for x in list(th.family - {th}):
+                    self.end(x)
+                th.run, th.failed, th.pending = None, True, {}
+            elif th in th.family:
+                self.end(th)
+            self.active = True
+
+    # ---- time ----
+    def next_clock(self):
+        c = self.now + 1
+        if self.active or self.tape and any(th.mode.tape for th in self.threads.values()):
+            return c
+        at = [self.soon[0][0]] if self.soon else []
+        for th in self.threads.values():
+            if not th.blocked:
+                at.append(th.ready)
+            b, r = th.run, th.r
+            if not b:
+                continue
+            at.append(b.start)
+            trig = b.events[b.at].trig
+            if trig in (ON_P, ON_Q):
+                at.append(th.t + r[P if trig == ON_P else Q] if b.moved is None else b.moved)
+            elif trig == HIGH:
+                at.append(self.since[r[PINS] >> 5 & 31] + r[P])
+            elif th.mode.limit:
+                at.append(th.t + r[Q])
+        at = [x for x in at if x >= c]
+        return min(at) if at else None
+
+    def tick(self, c):
+        self.now, self.active, self.was = c, False, self.lv
+        while self.soon and self.soon[0][0] <= c:
+            _, _, what, w, v = heapq.heappop(self.soon)
+            self.arrive(c, what, w, v)
+        if self.tape:
+            self.play(c)
+        for th in self.threads.values():
+            if th.pending and th.alone and self.live(th, c):
+                for w, v in th.pending.items():
+                    self.wire(w, v, c)
+                th.pending = {}
+        self.drop([th for th in self.threads.values()
+                   if th.run and c >= th.run.start and not self.port(th, c)])
+        for th in list(self.threads.values()):
+            if self.threads.get(th.slot) is th and th.ready <= c:
+                w = self.code[th.pc & 511]
+                th.blocked = not [self.do, self.compute, self.branch, self.system][w >> 30](th, w, c)
+                if not th.blocked:
+                    th.ready = c + self.timing()
+                    self.active = True
+
+    def run(self, end):
+        while True:
+            c = self.next_clock()
+            if c is None or c > end:
+                break
+            self.tick(c)
+        self.now = end
