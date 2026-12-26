@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0
+"""outside shift registers, and game pads with their consoles"""
+
+import cocotb
+from cocotb.triggers import First, Timer
+
+from board import now
+
+
+class ShiftOut:
+    """two 74hc595 in a chain, ser 1, srclk 3, rclk 0, limits at 4.5 V"""
+
+    def __init__(self, board):
+        self.b = board
+        self.shift, self.out = 0, []
+        self.fastest = 10**12
+
+    async def run(self):
+        b, rose, fell = self.b, -10**12, -10**12
+        while True:
+            await First(b.moved[3].wait(), b.moved[0].wait())
+            t = now()
+            if b.since[3] == t and b.level[3]:
+                assert t - fell >= 20_000
+                b.still(1, 25)
+                self.fastest = min(self.fastest, t - rose)
+                rose = t
+                self.shift = (self.shift << 1 | b.level[1]) & 0xFFFF
+            elif b.since[3] == t:
+                assert t - rose >= 20_000
+                fell = t
+            elif b.level[0]:
+                assert t - rose >= 19_000, "rclk too soon after srclk"
+                self.out.append(self.shift)
+
+
+class ShiftIn:
+    """two 74hc165 in a chain, qh 2, clk 3, sh/ld 4, limits at 4.5 V"""
+
+    def __init__(self, board):
+        self.b = board
+        self.inputs = 0
+        self.shift = 0
+
+    async def run(self):
+        b, loaded = self.b, -10**12
+        while True:
+            await First(b.moved[3].wait(), b.moved[4].wait())
+            t = now()
+            if b.since[4] == t:
+                assert not b.level[4] or t - loaded >= 20_000, "load pulse too short"
+                self.shift = self.inputs
+                loaded = t
+            elif b.level[3] and b.level[4]:
+                assert t - loaded >= 20_000, "clock too soon after load"
+                self.shift = self.shift << 1 & 0xFFFF
+            else:
+                continue
+            cocotb.start_soon(self.show(self.shift >> 15))
+
+    async def show(self, v):
+        await Timer(30, "ns")
+        self.b.drive(2, v, "165")
