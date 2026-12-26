@@ -78,3 +78,41 @@ ex1by:  mov y, pins                     # last bit in is first one out after a p
         shr y, 1
         and y, 1
         jmp ex1dr
+
+selir:  mov h, reset
+        do 1 { rise: is0 }
+        mov y, 1                        # capture ir
+        mov h, ex1ir
+        do 1 { rise: is0 }
+shir:   mov h, ex1ir
+        wire in=uio1 ck=uio3 out=uio2
+        guard net0 high
+        mov io, y
+        do 1 stream { fall: put ; rise: get }
+ibit:   shr io, y, 1
+        mov x, io
+        shr y, 1
+        bclr x, 0, ibit
+        or y, 8
+        jmp ibit
+ex1ir:  guard off
+        wire in=uio0 ck=uio3 out=uio2
+        mov h, updir
+        do 1 { now: dz }
+        do 1 { rise: is0 }
+        mov h, ex2ir                    # pause ir
+pair:   do 1 { rise: is0 }
+        jmp pair
+ex2ir:  mov h, updir
+        do 1 { rise: is0 }
+        jmp shir
+updir:  mov x, bypass
+        bne y, 2, notid
+        mov x, idcode
+notid:  bne y, 8, notdat
+        mov x, data
+notdat: st x, [my]
+        jmp leave
+
+echo:   do 16 stream { rise: dcopy }    # net0 holds tms from last rise
+        sync
