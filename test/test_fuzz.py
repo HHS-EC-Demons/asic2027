@@ -2,6 +2,7 @@
 """random programs on rtl and on a reference model"""
 
 import os
+import re
 import subprocess
 import time
 import traceback
@@ -26,12 +27,10 @@ def report(rtl, models, bad, lines):
             print(f"FUZZ    {w} {name} {[(k - rtl.zero, v) for k, v in rows[:25]]}")
 
 
-async def many(dut, profile, seconds, first, step):
-    b = Bench(dut)
-    await b.start()
+async def many(b, profile, seconds, first, step):
     began, seed, wrong, threads, images = time.time(), first, [], 0, 0
     total = {"exact": 0, "loose": 0}
-    kept, spent = {}, 0
+    kept, spent = {}, [0, 0, 0]
     while time.time() - began < seconds:
         images += 1
         for turn in range(TURNS):
@@ -46,7 +45,7 @@ async def many(dut, profile, seconds, first, step):
                 kept = {}
                 break
             kept = rtl.mem
-            spent += rtl.took
+            spent = [a + b for a, b in zip(spent, rtl.took)]
             threads += len(case.starts)
             for k, v in count.items():
                 total[k] += v
@@ -55,8 +54,8 @@ async def many(dut, profile, seconds, first, step):
                 report(rtl, models, bad, 6 if any(s == seed for s, _ in wrong) else 12)
                 wrong.append((seed, turn))
         seed += step
-    print(f"FUZZ {profile} {images} images, {threads} threads, {total}, {spent:.0f} of "
-          f"{time.time() - began:.0f} s on rtl, {len(wrong)} differ")
+    print(f"FUZZ {profile} {images} images, {threads} threads, {total}, {time.time() - began:.0f} s, "
+          f"load run read {[round(x) for x in spent]}, {len(wrong)} differ")
     return wrong
 
 
@@ -75,11 +74,15 @@ def helpers():
 async def programs(dut):
     team = helpers() if PART == 0 else []
     names = list(fuzz.PROFILES)
-    wrong = await many(dut, names[PART % len(names)], SECONDS, PART, CORES)
+    wrong = []
+    b = Bench(dut)
+    await b.start()
+    for name in names[PART::CORES]:
+        wrong += await many(b, name, SECONDS / len(names[PART::CORES]), PART, CORES)
     for log, p in team:
         p.wait()
         log.seek(0)
         text = log.read()
         print(text[text.find("FUZZ"):])
-        assert " 0 differ" in text, "another core found a difference"
+        assert re.search(r" 0 differ", text) and not re.search(r" [1-9]\d* differ", text), "another core differs"
     assert not wrong, f"seeds and turns {wrong[:20]}"
