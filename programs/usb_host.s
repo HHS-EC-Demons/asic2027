@@ -6,7 +6,7 @@
 .equ BIT 40
 .equ TURN 100           # from end of a packet to a driven j, one bit before next packet
 .equ ATTACH 60000       # clocks d- stays high before a reset
-.equ RESET 10           # ms of reset, then ms of rest after it
+.equ RESET 11           # ms of reset, devices may need 10, then ms of rest after it
 .equ REST 10
 .equ EVERY 8            # ms between polls
 .equ FRAME 60000        # clocks in 1 ms
@@ -307,11 +307,7 @@ mark:   ld y, [BEAT]
 on:     jr x
 
 rest:   st p, [LINK2]           # z frames without a transaction
-early:  ld y, [BEAT]
-        sub y, now, y
-        shr y, 3
-        blt y, 45000/8, early
-        jal x, mark
-        dec z, early
+empty:  jal x, mark
+        dec z, empty
         ld p, [LINK2]
         jr p
