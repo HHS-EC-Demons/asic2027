@@ -282,3 +282,115 @@ class Host(Cable):
             return "stall"
         assert (p, part) == (DATA1, [])
         return []
+
+
+class Device(Cable):
+    """a low speed device with one interrupt endpoint, answers to its own clock"""
+
+    def __init__(self, chip, device, config, reports, error=0.0, gap=3):
+        super().__init__(chip, low=True, error=error, pull=lambda: self.plugged)
+        self.plugged = False
+        self.device, self.config, self.gap = list(device), list(config), gap
+        self.reports = [list(r) for r in reports]
+        self.trouble = []       # drop, nak, stall, bad or deaf to its ack, one used up per answer
+        self.requests, self.strobes, self.resets = [], [], []
+        self.clear()
+
+    def clear(self):
+        self.addr = self.next = self.configured = 0
+        self.toggle = DATA0
+        self.sending, self.sent, self.pid0, self.want = [], None, DATA1, None
+
+    def plug(self, on):
+        self.plugged = on
+        self.settle()
+
+    async def answer(self, body):
+        what = self.trouble.pop(0) if self.trouble else None
+        if what == "drop":
+            return
+        if what in ("nak", "stall"):
+            body = [pid(NAK if what == "nak" else STALL)]
+        elif what == "bad":
+            body = body[:-1] + [body[-1] ^ 0x10] if len(body) > 1 else [0x55]
+        await Timer(max(1, self.eop + round(self.gap * self.bit) - now()), "ps")
+        await self.say(body)
+        return what is None
+
+    async def live(self):
+        while True:
+            if self.name(self.state) == "J" or not self.plugged:
+                last = self.eop
+                await self.change(1e12)
+                continue
+            if self.name(self.state) == "0":
+                start = now()
+                while self.name(self.state) == "0" and self.plugged:
+                    await self.change(1e12)
+                width = now() - start
+                if width > 2.5e6:
+                    self.clear()
+                    self.resets.append(width)
+                    self.strobes = []
+                else:
+                    assert 1.25e6 <= width <= 1.5e6, "keep alive has a wrong width"
+                    self.strobes.append(start)
+                self.eop = now()
+                continue
+            started = now()
+            assert started - last >= 2 * self.ideal, "packets too close"
+            body = await self.hear(spread=0.0025)
+            await self.packet(body, started - last)
+
+    async def packet(self, body, gap):
+        p = body[0] & 15
+        want, self.want = self.want, None
+        sent, self.sent = self.sent, None
+        if p in (SETUP, OUT, IN):
+            bits = to_bits(body[1:])
+            assert len(bits) == 16 and crc(bits[:11], 0x05, 5) == bits[11:], "bad token"
+            addr, end = to_bytes(bits[:7] + [0])[0], sum(b << i for i, b in enumerate(bits[7:11]))
+            if addr != self.addr:
+                return
+            if p != IN:
+                assert end == 0
+                self.want = p
+            elif end == 0:
+                part = self.sending[:8]
+                if await self.answer(data(self.pid0, part)):
+                    self.sent = 0
+            elif self.configured and self.reports:
+                if await self.answer(data(self.toggle, self.reports[0])):
+                    self.sent = 1
+            else:
+                await self.answer([pid(NAK)])
+        elif p in (DATA0, DATA1):
+            assert want, "data without a token"
+            assert body == data(p, body[1:-2]), "bad data crc"
+            assert gap <= 7.5 * self.ideal, "data came too late after its token"
+            if not await self.answer([pid(ACK)]):
+                return
+            if want == SETUP:
+                assert p == DATA0 and len(body) == 11
+                self.setup(body[1:-2])
+        elif p == ACK:
+            assert gap <= 7.5 * self.ideal, "ack came too late"
+            if sent == 0:
+                self.sending = self.sending[8:]
+                self.pid0 ^= DATA0 ^ DATA1
+                self.addr = self.next
+            elif sent == 1:
+                self.reports.pop(0)
+                self.toggle ^= DATA0 ^ DATA1
+
+    def setup(self, s):
+        self.requests.append(bytes(s).hex())
+        length = s[6] | s[7] << 8
+        self.pid0 = DATA1
+        self.sending = []
+        if s[:2] == [0x80, 6]:
+            self.sending = {1: self.device, 2: self.config}[s[3]][:length]
+        elif s[:2] == [0, 5]:
+            self.next = s[2]
+        elif s[:2] == [0, 9]:
+            self.configured = s[2]
