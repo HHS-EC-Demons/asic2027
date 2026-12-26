@@ -67,8 +67,10 @@ def measure(edges):
         n = round((b - a) / ui)
         assert 1 <= n <= 3, f"{(b - a) / 1e3} ns between edges"
         at.append(at[-1] + n)
-    real = (edges[-1] - edges[0]) / at[-1]
-    off = [t - edges[0] - k * real for t, k in zip(edges, at)]
+    # least squares, so no single edge sets a slope
+    mt, mk = sum(edges) / len(edges), sum(at) / len(at)
+    real = sum((k - mk) * (t - mt) for t, k in zip(edges, at)) / sum((k - mk) ** 2 for k in at)
+    off = [t - mt - (k - mk) * real for t, k in zip(edges, at)]
     return real, (max(off) - min(off)) / 2, at
 
 
