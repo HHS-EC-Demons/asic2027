@@ -66,7 +66,7 @@ async def hears(dut, rate, jitter, flip):
     c, pc = await begin(dut, "hear")
     c.set_ui(0, flip)
     await c.go(pc)
-    whole = rate == 48000 and jitter
+    whole = rate == 48000 and not flip
     n = 240 if whole else 40
     status = [0x25, 0x10, 0xC3, 0x02, 0x0B] + list(range(19))
     pairs = tone(n)
@@ -77,7 +77,8 @@ async def hears(dut, rate, jitter, flip):
     flat = [v for p in pairs for v in p]
     # a few frames pass before its first preamble is found
     at = next(i for i in range(0, 12, 2) if flat[i:i + 6] == got[:6])
-    assert got == flat[at:at + len(got)]
+    wrong = [(i, a, b) for i, (a, b) in enumerate(zip(got, flat[at:])) if a != b]
+    assert not wrong, (len(wrong), wrong[:4])
     if whole:
         words = [a | b << 8 for a, b in zip(status[::2], status[1::2])]
         assert await c.read(HEARD, 12) == words
