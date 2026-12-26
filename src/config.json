@@ -48,7 +48,7 @@
       "instances": {
         "u_core.u_imem.ram": {
           "location": [
-            363.04,
+            3.36,
             3.78
           ],
           "orientation": "FS"
@@ -76,17 +76,17 @@
       "instances": {
         "u_core.u_dmem.ram": {
           "location": [
-            812.64,
+            1442.08,
             3.78
           ],
           "orientation": "FS"
         },
         "u_core.u_tape.u_mem.ram": {
           "location": [
-            1082.4,
-            3.78
+            1442.08,
+            514.08
           ],
-          "orientation": "FS"
+          "orientation": "N"
         }
       },
       "gds": [
