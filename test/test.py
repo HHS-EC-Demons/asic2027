@@ -1,81 +1,54 @@
-# SPDX-FileCopyrightText: 2026 HHS-EC-Demons
 # SPDX-License-Identifier: Apache-2.0
 
-import random
-
 import cocotb
-from cocotb.clock import Clock
-from cocotb.triggers import ClockCycles, FallingEdge
 
-BIT = 521  # clocks per bit, 115200 baud at 60 MHz
-
-
-async def reset(dut):
-    cocotb.start_soon(Clock(dut.clk, 16666, unit="ps").start())
-    dut.ena.value = 1
-    dut.ui_in.value = 0
-    dut.uio_in.value = 0
-    dut.rst_n.value = 0
-    await ClockCycles(dut.clk, 10)
-    dut.rst_n.value = 1
-    await ClockCycles(dut.clk, 5)
-
-
-def pin(dut, n):
-    return (int(dut.uo_out.value) >> n) & 1
-
-
-async def read_byte(dut):
-    """Receiver written apart from the design, samples the middle of each bit."""
-    while pin(dut, 0):
-        await FallingEdge(dut.clk)
-    await ClockCycles(dut.clk, BIT // 2)
-    assert pin(dut, 0) == 0, "start bit"
-    value = 0
-    for i in range(8):
-        await ClockCycles(dut.clk, BIT)
-        value |= pin(dut, 0) << i
-    await ClockCycles(dut.clk, BIT)
-    assert pin(dut, 0) == 1, "stop bit"
-    return value
-
-
-async def send(dut, value):
-    dut.ui_in.value = value
-    dut.uio_in.value = 1
-    await ClockCycles(dut.clk, 4)
-    dut.uio_in.value = 0
+import uart
+from chip import fresh
 
 
 @cocotb.test()
-async def idle_after_reset(dut):
-    await reset(dut)
-    for _ in range(50):
-        await FallingEdge(dut.clk)
-        assert int(dut.uo_out.value) == 1
-        assert int(dut.uio_oe.value) == 0
+async def host_memory(dut):
+    c = await fresh(dut)
+    words = [0x1234, 0xFFFF, 0x0000, 0xA55A, 0x8001]
+    await c.write(0x20, words)
+    assert await c.read(0x20, 5) == words
+    s = await c.status()
+    assert s["alive"] == 0 and s["version"] == 0x2027
+    assert await c.pull(3) == [None]
+    await c.push(3, [7, 8, 9])
+    assert await c.pull(3, 4) == [7, 8, 9, None]
 
 
 @cocotb.test()
-async def sends_bytes(dut):
-    await reset(dut)
-    rng = random.Random(1)
-    for value in [0x00, 0xFF, 0x55, 0x41] + [rng.randrange(256) for _ in range(6)]:
-        reader = cocotb.start_soon(read_byte(dut))
-        await send(dut, value)
-        got = await reader
-        assert got == value, f"sent {value:02x}, got {got:02x}"
-        while pin(dut, 1):
-            await FallingEdge(dut.clk)
+async def uart_transmit(dut):
+    c = await fresh(dut)
+    await c.run("uart_tx")
+    data = [0x00, 0xFF, 0x55, 0x41, 0x80, 0x01]
+    task = cocotb.start_soon(uart.receive(lambda: c.uo(0), len(data), 115200))
+    await c.push(0, data)
+    assert await task == data
 
 
 @cocotb.test()
-async def reset_stops_a_byte(dut):
-    await reset(dut)
-    await send(dut, 0x00)
-    await ClockCycles(dut.clk, 3 * BIT)
-    assert pin(dut, 1) == 1
-    dut.rst_n.value = 0
-    await ClockCycles(dut.clk, 3)
-    await FallingEdge(dut.clk)
-    assert int(dut.uo_out.value) == 1
+async def uart_receive(dut):
+    c = await fresh(dut)
+    await c.run("uart_rx")
+    data = [0x00, 0xFF, 0x55, 0x41, 0x80, 0x01]
+    await uart.send(lambda v: c.set_ui(0, v), data, 115200)
+    assert await c.drain(1, len(data)) == data
+
+
+@cocotb.test()
+async def uart_unknown_rate(dut):
+    c = await fresh(dut)
+    await c.run("uart_guess")
+    data = list(b"hello chip")
+    for baud, clocks in ((115200, 521), (921600, 65)):
+        assert (await c.status())["alive"] == 0xFF
+        await uart.send(lambda v: c.set_ui(0, v), data, baud)
+        got = await c.drain(1, len(data) + 1)
+        assert got == [clocks] + data
+        s = await c.status()
+        assert bin(s["alive"]).count("1") == 1
+        await c.stop()
+        await c.go(0)
