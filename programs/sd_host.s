@@ -80,7 +80,8 @@ read:   st x, [HIGH]
         jal z, ask
         bne y, 0, refuse
         mov q, 50000
-token:  do 8 { p: c1 ; p: get c0 }
+token:  do 1 { now: ; p: }
+        do 8 now { p: c1 ; p: get c0 }
         mov y, io
         bne y, 0xff, begin
         dec q, token
@@ -94,7 +95,8 @@ begin:  bne y, 0xfe, none
         mov x, 0
         mov y, 0                        # a crc runs through y as well
         mov z, 0
-        do 16 stream { p: c1 ; p: get c0 }
+        do 1 { now: ; p: }
+        do 16 stream now { p: c1 ; p: get c0 }
 word:   mov q, io
         st q, [z+BLOCK]
         rev q, q, 16
@@ -120,8 +122,8 @@ plain:  st x, [CMD]
         jal z, ask
         ld z, [5]
 end:    pin uio0, high
-        do 1 { now: }
-        do 8 { p: c1 ; p: c0 }
+        do 1 { now: ; p: }
+        do 8 now { p: c1 ; p: c0 }
         jr z
 
 # reads 4 bytes after a response, keeps last 2 in y
@@ -151,8 +153,8 @@ ask:    st z, [4]
         shl x, 1
         or x, 1
         pin uio0, low
-        do 1 { now: }
-        do 8 { p: c1 ; p: c0 }
+        do 1 { now: ; p: }
+        do 8 now { p: c1 ; p: c0 }
         ld io, [CMD]
         do 8 now { p: put c0 ; p: c1 }
         do 1 { now: ; p: }
@@ -166,7 +168,8 @@ ask:    st z, [4]
         do 8 now { p: put c0 ; p: c1 }
         do 1 { now: ; p: d1 c0 }
         mov x, 10
-resp:   do 8 { p: c1 ; p: get c0 }
+resp:   do 1 { now: ; p: }
+        do 8 now { p: c1 ; p: get c0 }
         mov y, io
         bclr y, 7, got
         dec x, resp
