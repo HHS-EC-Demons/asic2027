@@ -19,7 +19,7 @@ COUNT = 2       # clocks from reset to a count of 0 in now
 NET = 1         # clocks from an event to a net level inside
 WRITE = 2       # clocks until a burst sees a register that an instruction writes beside it
 NONE = 31
-SLOTS = 16      # threads
+SLOTS = 8      # threads
 NEVER = 1 << 60
 
 POLYS = 0xEDB88320, 0xA001      # polynomials after reset

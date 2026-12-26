@@ -1,6 +1,6 @@
 // assembler for the page, a port of tools/asm.py with equal words and equal messages
 
-export const SLOTS = 16; // threads of this chip
+export const SLOTS = 8; // threads of this chip
 const REGS = { x: 0, y: 1, z: 2, p: 3, q: 4, io: 5, t: 6, h: 7, pins: 8, mode: 9, guard: 10, id: 11,
   stat: 12, pc: 13, now: 14, zero: 15 };
 const WRITABLE = ["x", "y", "z", "p", "q", "io", "h", "pins", "mode", "guard"];
