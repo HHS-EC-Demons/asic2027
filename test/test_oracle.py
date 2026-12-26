@@ -74,13 +74,17 @@ async def same_as_told(dut, seed):
     bit = round(60e6 / baud)
     n = rng.choice([2, 5, 8, 16])
     rates = rivals(rng, bit, n)
-    data = [rng.randrange(256) for _ in range(14)]
+    # a rival fails only on bits it samples, so slowest one sets how long to send
+    size = 14 + 24 * max(rates) // (10 * bit)
+    data = [rng.randrange(256) for _ in range(size)]
     told, _, late = await run(dut, "mov x, 0", [bit], data, baud)
     assert late == 0
     guessed, alive, _ = await run(dut, f"fork {n}", rates, data, baud)
-    win = alive.index(1)
+    win = alive.index(1) if 1 in alive else len(alive)
+    assert 0 not in alive, "right guess was removed"
     assert win < len(guessed) - 10 * bit, "answer came too late to compare"
     assert all(p == guessed[0] for p in guessed[:win]), "a pin moved before one guess was left"
     # two clocks for its last pending level to reach a pad
     assert guessed[win + 2:] == told[win + 2:]
-    cocotb.log.info(f"seed {seed} {baud} baud, {n} guesses, answer after {win / bit:.1f} bits, same from there on")
+    cocotb.log.info(f"seed {seed} {baud} baud, {n} guesses, answer after {win / bit:.1f} bits "
+                    f"or {win / max(rates):.1f} bits of its slowest rival, same from there on")
