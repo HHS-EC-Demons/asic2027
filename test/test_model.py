@@ -6,7 +6,7 @@ import traceback
 import cocotb
 
 from chip import asm
-from compare import WIRE, Bench, Case, check
+from compare import OUT, WIRE, Bench, Case, check
 
 START = "wire ck=ui4\n do 1 { rise: }\n"     # ui4 rises at clock 0
 ASKS = {}
@@ -724,27 +724,201 @@ ask("four reads of one crc", """
         st x, [3]
 """, polys=(0xA001, 0xEDB88320))
 
+ask("rise while waiting for high", """
+        wire ck=ui1 out=uo0
+        mov p, 20
+        mov q, 100
+        do 2 { high: d0 ; q: d1 }
+""", {"ui1": [45, 50, 60, 185, 190]})
+ask("release a low output only pin", """
+        wire out=uo0
+        mov p, 100
+        do 1 { p: d0 ; p: dz }
+        do 1 { p: d0 }
+        pin uo0, off
+        do 1 { p: dcopy }
+""")
+ask("flip after moving to another wire", """
+        wire out=uo0
+        mov p, 100
+        do 1 { p: d0 }
+        wire out=uo1
+        do 1 { p: d1 }
+        wire out=uo0
+        do 1 { p: dflip ; p: dflip }
+        do 1 { p: d1 }
+        pin uo0, low
+        do 1 { p: dflip }
+""")
+ask("mode clears a run of ones", """
+        wire out=uo0
+        mode stuff=3
+        mov p, 80
+        mov io, 3
+        do 2 { p: put }
+        mode stuff=3
+        mov io, 7
+        do 4 { p: put }
+        do 1 { p: d1 }
+""")
+ask("bits after a wrong stuffed bit", """
+        wire in=ui1 out=uo0
+        mode stuff=3
+        mov p, 80
+        mov h, bad
+        do 4 { p: get }
+        halt
+bad:    mov h, worse
+        do 4 { p: get dflip }
+        mov x, io
+        st x, [0]
+        halt
+worse:  mov x, 1
+        st x, [1]
+""", {"ui1": [15, 360, 440]})
+ask("overdue by most of a count", """
+        wire out=uo0
+        mov p, 40000
+        mov q, 300
+        spawn other
+        pull x, 1
+        mov p, 1
+        do 1 { p: d0 ; q: d1 }
+        sync
+        mov x, t
+        st x, [0]
+        halt
+other:  do 1 { p: }
+        push 1, x
+""", end=80000)
+ask("settings written beside a stream", """
+        wire in=ui1 out=uo0
+        mov p, 100
+        do 4 stream { p: get dflip }
+        mov x, io
+        mov p, 50
+        mov x, io
+        wire in=ui1 out=uo1
+        mov x, io
+        idle
+        st x, [0]
+""", {"ui1": [130, 230, 300, 420, 700]}, end=3000)
+ask("stream overrun", """
+        wire in=ui1
+        mov p, 10
+        do 4 stream { p: get }
+        mov x, 300
+spin:   dec x, spin
+        idle
+        mov x, stat
+        st x, [0]
+        mov x, io
+        st x, [1]
+""", {"ui1": [50, 90, 130, 150]}, end=8000)
+ask("claims with actions of a lone thread", """
+        wire in=ui1 out=uo0 ck=uo1
+        mov p, 100
+        mov h, bad
+        do 1 { p: d1 c1 }
+        do 1 { p: is1 d0 c0 }
+        halt
+bad:    do 1 { p: }
+""")
+ask("too few free slots", """
+        spawn other
+        fork 16
+        mov y, 1
+        st y, [my+1]
+        halt
+other:  mov p, 1000
+        do 1 { p: }
+""", mem=[(0, 1)], end=3000)
+ask("stuffed bit that ends a stream word", """
+        wire in=ui1 out=uo0
+        mode stuff=3
+        mov p, 60
+        mov io, 7
+        do 3 stream { p: put }
+        mov io, 5
+        sync
+        do 1 { p: d1 }
+        do 3 stream { p: get dflip }
+        mov x, io
+        st x, [0]
+        mov x, io
+        idle
+        st x, [1]
+""", {"ui1": [10, 690, 750]}, end=3000)
 
-@cocotb.test()
-async def answers(dut):
+ask("out and ck on one wire", """
+        wire ck=uio1 out=uio1
+        mov p, 100
+        do 1 { p: d0 }
+        do 1 { p: cz }
+        do 1 { p: c1 }
+        do 1 { p: d0 }
+        do 1 { p: dz c0 }
+        do 1 { p: d1 c0 }
+        do 1 { p: d0 cz }
+""")
+
+BUGS = ("high counts from a rise it did not see", "crc keeps y out", "burst without bits after a wrong stuffed bit")
+ask(BUGS[0], """
+        wire ck=ui1 out=uo0
+        mov p, 200
+        mov q, 40
+        mov x, 20
+spin:   dec x, spin
+        do 1 { high: d0 }
+""", {"ui1": [30]})
+ask(BUGS[1], """
+        mov x, 0x1234
+        mov y, 0xFFFF
+        crc p, 8
+        st x, [0]
+""", polys=(0xA001, 0))
+ask(BUGS[2], """
+        wire in=ui1 out=uo0
+        mode stuff=3
+        mov p, 80
+        mov h, bad
+        do 4 { p: get }
+        halt
+bad:    do 2 { p: d0 ; p: d1 }
+""", {"ui1": [15]})
+
+
+async def compare(dut, names, **kw):
     b = Bench(dut)
     await b.start()
     wrong = []
-    for name in ASKS:
+    for name in names:
         try:
-            rtl, _, bad, _ = await check(b, case(name))
+            rtl, _, bad, _ = await check(b, case(name), **kw)
         except Exception as e:
             print(f"ASK {name} stopped, {e!r}")
             traceback.print_exc()
             wrong.append(name)
             continue
+        print(f"ASK {name} {'differs' if bad else 'agrees'}")
         if bad:
             wrong.append(name)
-            trace = {w: [(k - rtl.zero, v) for k, v in t] for w, t in rtl.trace.items()}
-            print(f"ASK {name} differs, rtl {rtl.status} mem {[f'{v:x}' for v in rtl.mem.values()]}")
-            print(f"ASK    trace {trace} regs {rtl.regs} queues {rtl.queues}")
+            trace = {OUT[w]: [(k - rtl.zero, v) for k, v in t[:40]] for w, t in rtl.trace.items()}
+            print(f"ASK    rtl {rtl.status} mem {[f'{v:x}' for v in rtl.mem.values()]}")
+            print(f"ASK    rtl {trace} queues {rtl.queues}")
             for x in bad:
                 print(f"ASK    {x}")
-        else:
-            print(f"ASK {name} agrees")
-    assert not wrong, f"{len(wrong)} of {len(ASKS)} differ, {' '.join(wrong)}"
+    return wrong
+
+
+@cocotb.test()
+async def answers(dut):
+    wrong = await compare(dut, ASKS)
+    assert not wrong, f"{len(wrong)} of {len(ASKS)} differ, {', '.join(wrong)}"
+
+
+@cocotb.test()
+async def known_bugs(dut):
+    """rtl still differs from its manual on these, so this fails once one is fixed"""
+    wrong = await compare(dut, BUGS, quirks=set())
+    assert wrong == list(BUGS), f"fixed, {', '.join(set(BUGS) - set(wrong))}"
