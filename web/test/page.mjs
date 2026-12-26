@@ -41,7 +41,7 @@ for (const kind of ["uart", "i2c", "spi"]) {
   await page.goto(`${home}?device=${kind}`);
   await page.waitForSelector("body.flat", { timeout: 60000 }).catch(() => fault("page without 3D has no plain look"));
   await read(page);
-  for (const text of ["hello world", "ok", "16 guesses listen at once, 1 wins"]) await send(page, `plain ${kind}`, text.slice(0, 32));
+  for (const text of ["hello world", "ok", "12 guesses listen at once, 1 wins"]) await send(page, `plain ${kind}`, text.slice(0, 32));
 }
 await measure(page, "plain front");
 await shoot(page, "front-plain");
