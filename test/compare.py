@@ -172,11 +172,11 @@ async def on_rtl(b, case, load=True):
     s.trace = tidy(b.trace)
     # an instruction on this very clock has done nothing yet
     s.issued = [(slot, k, wait, pc) for k, (slot, wait, pc) in b.issued.items() if k < b.clock()]
+    s.mem = {a: int(b.data[a].value) for first, n in case.mem for a in range(first, first + n)}
     if case.peek:
         s.status, s.queues = b.state()
     else:
         s.status = await c.status()
-    s.mem = {a: int(b.data[a].value) for first, n in case.mem for a in range(first, first + n)}
     s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
     end = b.clock()
     await c.cycles(100)
