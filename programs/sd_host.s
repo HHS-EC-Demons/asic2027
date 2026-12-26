@@ -64,3 +64,49 @@ again:  mov x, 0x77                     # next command is of another set
         mov p, HALF
         mov y, 0
 give:   push 1, y
+
+        pull y, 0
+        pull x, 0
+        ld z, [BLOCKS]
+        bne z, 0, read
+        shl x, 9
+        shr z, y, 7
+        or x, z
+        shl y, 9
+read:   st x, [HIGH]
+        st y, [LOW]
+        mov x, 0x51
+        st x, [CMD]
+        jal z, ask
+        bne y, 0, refuse
+        mov q, 50000
+token:  do 8 { p: c1 ; p: get c0 }
+        mov y, io
+        bne y, 0xff, begin
+        dec q, token
+none:   jal z, end
+        mov y, 2
+        jmp give
+refuse: jal z, end
+        or y, 0x100
+        jmp give
+begin:  bne y, 0xfe, none
+        mov x, 0
+        mov z, 0
+        do 16 stream { p: c1 ; p: get c0 }
+word:   mov y, io
+        st y, [z+BLOCK]
+        rev y, y, 16
+        crc y, 8, slot0
+        shr y, 8
+        crc y, 8, slot0
+        add z, 1
+        bne z, 256, word
+        rev y, io, 16
+        idle
+        do 1 { now: c0 }
+        sub y, x
+        jal z, end
+        beq y, 0, give
+        mov y, 1
+        jmp give
