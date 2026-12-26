@@ -63,7 +63,8 @@ const DEVICES = [
 ];
 
 for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) {
-  const page = await open(width, height, { colorScheme: size === "wide" ? "light" : "dark" });
+  const looks = size === "wide" ? { colorScheme: "light" } : { colorScheme: "dark", reducedMotion: "reduce" };
+  const page = await open(width, height, looks);
   await page.goto(home);
   const done = () => page.waitForFunction(() => document.querySelector("#count").textContent.includes("bytes read"), null, { timeout: 90000 });
   await done(); // a first race starts by itself
@@ -90,8 +91,17 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
   await page.focus("#waves");
   for (const key of ["ArrowLeft", "PageDown", "+", "-", "Home"]) await page.keyboard.press(key);
   await page.click("#play");
-  await page.waitForTimeout(300);
+  await page.waitForTimeout(1200);
   await page.click("#play");
+  if (await page.textContent("#time") === "0.000 ms") fault(`play stood still at ${size}`);
+
+  // a line of a list works from a keyboard, and a run stops when told
+  await page.focus("#log button");
+  await page.keyboard.press("Enter");
+  if (await page.locator("#log [aria-current]").count() !== 1) fault(`no guess picked at ${size}`);
+  await page.click("#run");
+  await page.click("#run");
+  if (await page.textContent("#verdict") !== "This run stopped.") fault(`run went on at ${size}`);
 
   await page.click("[data-view=programs]");
   await page.waitForFunction(() => document.querySelector("[name=source]").value.length > 0);
