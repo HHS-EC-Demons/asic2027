@@ -15,8 +15,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: parts
-            set: '{"SYNTH_HIERARCHY_MODE": "deferred_flatten"}'
+          - name: nofix
+            set: '{"RUN_POST_GPL_DESIGN_REPAIR": 0}'
+          - name: plain
+            set: '{"PL_ROUTABILITY_DRIVEN": 0}'
+          - name: slow
+            set: '{"PL_MAX_PHI_COEFFICIENT": 1.02}'
+          - name: ends
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1172.32, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 3.78]}}}}}'
+          - name: left
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [452.96, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [722.72, 3.78]}}}}}'
+          - name: endsplain
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1172.32, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 3.78]}}}}, "PL_ROUTABILITY_DRIVEN": 0}'
+          - name: endsnofix
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1172.32, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 3.78]}}}}, "RUN_POST_GPL_DESIGN_REPAIR": 0}'
+          - name: coarse
+            set: '{"PL_WIRE_LENGTH_COEF": 0.1}'
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -33,8 +47,8 @@ jobs:
       - name: install tools
         run: |
           pip install -r tt/requirements.txt librelane==3.1.0
-          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.GlobalPlacement"|' tt/project.py
-          jq '. + {"GRT_OVERFLOW_ITERS": 5} + ${{ matrix.set || '{}' }}' src/config.json > c.json && mv c.json src/config.json
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.GlobalRouting --skip OpenROAD.ResizerTimingPostCTS"|' tt/project.py
+          jq '. * {"GRT_OVERFLOW_ITERS": 5} * ${{ matrix.set || '{}' }}' src/config.json > c.json && mv c.json src/config.json
       - name: change thread count
         if: matrix.threads
         run: |
@@ -50,7 +64,8 @@ jobs:
         run: |
           ls runs/wokwi | tail -3
           grep -h "Chip area" runs/wokwi/*yosys-synthesis/reports/stat.rpt | tail -2
-          grep -hE "GPL-0019|DPL-0022|GRT-0018|GRT-0014" harden.log | tail -8
+          grep -hE "GPL-0019|DPL-0022|GRT-0018|GRT-0014|max_slew.*vio" harden.log | tail -8
+          grep -hE "^ +[0-9]+ \|" harden.log | tail -1
           grep -hA 14 "Final congestion report" harden.log | tail -15
           odb=$(ls runs/wokwi/*-openroad-globalplacement/*.odb | tail -1)
           docker run --rm -v $PWD:/w -w /w -e ODB=$odb ghcr.io/librelane/librelane:3.1.0 \
