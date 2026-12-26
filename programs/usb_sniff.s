@@ -17,9 +17,9 @@ next:   mov q, 14
         mode limit
         do 2 stream { rise: get }
         mov h, short
-        mov p, 22               # from bit 4 of a sync to middle of a first pid bit
+        mov p, 22-14            # from bit 4 of a sync to middle of a first pid bit
         mov y, io
-        idle                    # in time for bit 6
+        idle                    # before bit 6, and its limit still counts as time spent
         mov mode, RX            # bit 6 has begun, and bit 7 begins without an edge
         do 8 stream { p: get ispair }
         mov p, 5
