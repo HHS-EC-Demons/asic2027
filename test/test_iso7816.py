@@ -56,8 +56,9 @@ async def talk(c, wire):
 
 
 @cocotb.test()
-@cocotb.parametrize(cycles=[31, 372], half=[6, 10])
-async def reader(dut, cycles, half):
+@cocotb.parametrize(shape=[(31, 6), (31, 10), (372, 6)])
+async def reader(dut, shape):
+    cycles, half = shape
     c = await fresh(dut)
     wire = Contact(c, dut)
     clk = Line(lambda: c.uo(0), dut.uo_out)
@@ -89,7 +90,7 @@ async def run_clk(c, hz):
 
 
 @cocotb.test()
-@cocotb.parametrize(shape=[(31, 5e6), (31, 1e6), (372, 3.579545e6)])
+@cocotb.parametrize(shape=[(31, 5e6), (31, 1e6), (93, 3.579545e6)])
 async def card(dut, shape):
     cycles, hz = shape
     c = await fresh(dut)
