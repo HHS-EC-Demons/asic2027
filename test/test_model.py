@@ -396,6 +396,97 @@ one:    do 1 { p: d0 ; p: is1 }
 two:    do 1 { p: d1 ; q: is0 }
         do 1 { p: d0 }
 """, {"ui1": [90]})
+ask("pin change on last clock together", """
+        wire in=ui1 out=uo0
+        mov p, 40
+        mov q, 100
+        fork 2
+        beq x, 0, one
+        do 4 { p: dflip }
+        solo
+        st x, [0]
+        halt
+one:    do 2 { p: }
+        do 1 { p: is1 }
+""")
+ask("all copies fail", """
+        wire in=ui1 out=uo0
+        mov p, 40
+        mov h, bad
+        fork 4
+        do 1 { p: d1 }
+        do 1 { p: is1 }
+        halt
+bad:    st x, [0]
+        mov y, t
+        st y, [1]
+        mov y, id
+        st y, [2]
+        do 1 { p: }
+        do 1 { p: d1 ; p: d0 }
+""")
+ask("cut", """
+        wire out=uo0
+        mov p, 90
+        fork 4
+        claim x >= 2
+        beq x, 3, go
+        solo
+go:     do 1 { p: d1 ; p: d0 }
+        cut
+        st x, [0]
+""")
+ask("copies of a running burst", """
+        wire out=uo0 in=ui1
+        mov p, 200
+        do 2 { p: d1 ; p: d0 }
+        fork 2
+        do 1 { p: d1 }
+        claim x == 1
+        st x, [0]
+""")
+ask("pin levels", """
+        wire out=uio0 ck=uio1
+        mov p, 100
+        pin uio0, low
+        do 1 { p: }
+        pin uio0, high
+        do 1 { p: }
+        mode od
+        pin uio0, high
+        do 1 { p: d0 c0 }
+        do 1 { p: d1 c1 }
+        do 1 { p: dflip }
+        do 1 { p: dflip }
+        do 1 { p: dz cz }
+        do 1 { p: dflip }
+""")
+ask("release an output only pin", """
+        wire out=uo0 ck=uo1
+        mov p, 100
+        do 1 { p: d1 c1 }
+        do 1 { p: dz cz }
+        do 1 { p: dflip }
+        do 1 { p: d1 }
+        pin uo0, off
+        do 1 { p: dflip }
+""")
+ask("net levels", """
+        wire in=net0 ck=net1 out=net0
+        mov p, 50
+        mov y, 0
+        do 1 { p: get }
+        push 0, io
+        do 1 { p: d1 }
+        do 1 { p: get }
+        push 0, io
+        do 1 { p: d0 }
+        do 1 { p: get }
+        push 0, io
+        do 1 { p: dz }
+        do 1 { p: get }
+        push 0, io
+""", mem=[])
 
 
 @cocotb.test()
