@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 const site = `${process.cwd()}/${process.argv[2] ?? "site"}`;
 const load = (name) => import(`${site}/${name}`);
 const { unpack } = await load("unpack.js");
-const { Gates } = await load("gates.js");
+const { gates } = await load("gates.js");
 const { owners, SHARED } = await load("owner.js");
 const { identify, play } = await load("run.js");
 const core = await (await load("core.js")).default();
@@ -39,21 +39,20 @@ about.forEach((a, i) => {
 });
 
 // looks like one chip to run.js, but steps both
+const START = 20; // clocks of a reset
+const wasm = readFileSync(`${site}/gates.wasm`);
 let chip, ui, pads, clocks, wrong, moved, busy, log;
 const both = {
   ...core,
   _reset() {
-    const t = performance.now();
-    chip = new Gates(die);
-    console.log(`  ready in ${Math.round(performance.now() - t)} ms, ${chip.flops.n} flip-flops, ${chip.gates.length} clock gates, ${chip.levels} gates deep`);
     [ui, pads, clocks, wrong, moved, busy, log] = [0x3f, 0xff, 0, 0, 0, 0, []];
     core._reset();
-    warm(chip);
+    chip.run(START);
   },
   _set_pins(a, b) {
     core._set_pins(a, b);
     [ui, pads] = [a, b];
-    log.push([clocks, a, b]);
+    log.push(START + clocks, a | b << 8);
   },
   _step(n, watch) {
     const before = core._pins(), t = performance.now();
@@ -62,7 +61,7 @@ const both = {
       core._step(1, 0);
       chip.tick(ui, pads);
       i++;
-      moved += chip.count;
+      moved += chip.about[0];
       const want = core._pins(), got = chip.outputs();
       if (want !== got && wrong++ < 5) console.log(`  clock ${clocks + i}, source gives ${want.toString(16)}, gates give ${got.toString(16)}`);
       stop = watch && want !== before;
@@ -74,29 +73,22 @@ const both = {
 };
 Object.defineProperty(both, "HEAPU32", { get: () => core.HEAPU32 });
 
-function warm(chip) {
-  for (let i = 0; i < 20; i++) chip.tick(0x3f, 0xff, Number(i >= 10));
+async function fresh(pins) {
+  const chip = await gates(die, wasm);
+  chip.play(pins);
+  return chip;
 }
 
 // same pins again for gates alone, halfway a saved state goes on in a new chip
-function again(name, end) {
-  let alone = new Gates(die), at = 0;
-  warm(alone);
-  const t = performance.now(), half = end >> 1;
-  let [a, b] = [0x3f, 0xff];
-  for (const [clock, x, y] of [...log, [end, 0, 0]]) {
-    for (; at < clock; at++) {
-      if (at === half) {
-        const kept = alone.save();
-        alone = new Gates(die);
-        alone.load(kept);
-      }
-      alone.tick(a, b);
-    }
-    [a, b] = [x, y];
-  }
-  const same = alone.value.every((v, i) => v === chip.value[i]);
-  console.log(`  gates alone take ${((performance.now() - t) / end * 1000).toFixed(1)} us per clock and end ${same ? "in" : "NOT in"} same state`);
+async function again() {
+  const end = START + clocks, pins = Uint32Array.from(log);
+  const first = await fresh(pins), second = await fresh(pins);
+  const t = performance.now();
+  first.run(end >> 1);
+  second.load(first.save());
+  second.run(end);
+  const took = performance.now() - t, same = second.value.every((v, i) => v === chip.value[i]);
+  console.log(`  gates alone take ${(took / end * 1000).toFixed(2)} us per clock and end ${same ? "in" : "NOT in"} same state`);
   if (!same) bad++;
 }
 
@@ -111,6 +103,9 @@ const RUNS = [
 let bad = 0;
 for (const [name, run] of RUNS) {
   console.log(name);
+  t = performance.now();
+  chip = await fresh([]);
+  console.log(`  ready in ${Math.round(performance.now() - t)} ms, ${chip.flops} flip-flops, ${chip.gated} clock gates, ${chip.levels} gates deep`);
   try {
     const got = await run(readFileSync(`${site}/programs/${name}`, "utf8"), () => {});
     if (got.got) console.log(`  read ${JSON.stringify(String.fromCharCode(...got.got))}`);
@@ -118,9 +113,9 @@ for (const [name, run] of RUNS) {
     console.log(`  not run, ${e.message}`);
     continue;
   }
-  const same = chip.memories.map((m) => m.data.reduce((n, v, i) => n + (v === core._data(i)), 0));
-  console.log(`  ${clocks} clocks, ${wrong} differ, ${(moved / clocks).toFixed(1)} nets move per clock, ${(busy / clocks * 1000).toFixed(1)} us per clock, data words that match in each memory ${same}`);
+  const same = chip.words[0].reduce((n, v, i) => n + (v === core._data(i)), 0);
+  console.log(`  ${clocks} clocks, ${wrong} differ, ${(moved / clocks).toFixed(1)} nets move per clock, ${(busy / clocks * 1000).toFixed(1)} us per clock, ${same} of 512 data words match`);
   bad += wrong;
-  again(name, clocks);
+  await again();
 }
 process.exit(bad ? 1 : 0);
