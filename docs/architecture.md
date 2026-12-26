@@ -36,6 +36,19 @@ A claim can sit in a branch, in a received bit, in a start or stop bit, in bit s
 
 Rule 3 lets a guess transmit early. A copy may drive its reply into pending state, and those levels reach pads on the clock its last rival fails, or never.
 
+## Gain from guessing
+
+An SPI flash must answer right after its command ends. `flash_guess` prepares six answers before that, while `flash_plain` starts work once its command is known.
+
+| Command | One thread | Six guesses |
+|---|---|---|
+| 9F, read id | 2.84 MHz | 11.49 MHz |
+| 05, read status | 2.52 MHz | 11.49 MHz |
+| 03, read | 4.02 MHz | 5.71 MHz |
+| 0B, fast read | 2.84 MHz | 18.31 MHz |
+
+Each is a highest clock where 20 frames at random clock phases read back right in `test/test_flash.py`. A frame needs 250 ns from select to first clock, and miso is already driven during a dummy byte of 0B. Guessing needs 1.4 us between frames, and one thread needs 0.4 us.
+
 ## Tape
 
 A guess made late has already missed its data. So a recorder stores each change of four wires with its duration, and `rewind` lets all listeners hear a marked moment again at up to 128 clocks per clock. Threads in tape mode count tape time, so their bit timing needs no change.
@@ -70,5 +83,6 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | Wrong copies never reach a pin, a queue or shared memory | `formal/core_props.svh`, proved for any length of run with 4 slots |
 | A wrong copy goes on the clock its claim fails | `formal/core_props.svh` |
 | An event fires on its clock or sets `late` | `formal/thread_props.svh` |
-| Proofs notice bugs | `formal/plant.py` plants 19 bugs, one at a time |
+| Proofs notice bugs | `formal/plant.py` plants 20 bugs, one at a time |
 | Hardware matches docs/isa.md | `test/` |
+| Protocols work at their rates | `docs/protocols.md` names a test for each |

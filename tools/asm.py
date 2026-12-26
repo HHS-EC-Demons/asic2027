@@ -115,11 +115,11 @@ def event(text):
     return v
 
 
-def encode_do(rest):
-    m = re.fullmatch(r"(\d+)\s*((?:stream|now|\s)*)\{(.*)\}", rest)
+def encode_do(rest, names):
+    m = re.fullmatch(r"(\S.*?)\s*((?:\b(?:stream|now)\b\s*)*)\{(.*)\}", rest)
     if not m:
         raise AsmError("write do as do 8 { p: get } or do 8 stream { p: put ; p: get }")
-    n, flags, body = int(m[1]), m[2].split(), m[3].split(";")
+    n, flags, body = number(m[1], names), m[2].split(), m[3].split(";")
     if not 1 <= n <= 16:
         raise AsmError("do count must be 1 to 16")
     if len(body) > 2:
@@ -171,7 +171,7 @@ def encode(op, rest, names):
             raise AsmError(f"{op} takes {n} operands, got {len(a)}")
 
     if op == "do":
-        return encode_do(rest)
+        return encode_do(rest, names)
     if op in ALU:
         fn = ALU[op]
         if op == "mov":
