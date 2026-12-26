@@ -17,6 +17,7 @@ PAD = 1         # clocks from an event to its pad change
 LONG = 65535    # clocks without an event after which delays count from next one
 COUNT = 2       # clocks from reset to a count of 0 in now
 NET = 1         # clocks from an event to a net level inside
+WRITE = 2       # clocks until a burst sees a register that an instruction writes beside it
 NONE = 31
 NEVER = 1 << 60
 
@@ -246,6 +247,10 @@ class Model:
         return (self.outside >> w & 1) & (1 if v is None else v)
 
     def arrive(self, c, what, w, v):
+        if what == "register":
+            self.put(*w, v)
+            self.active = True
+            return
         if what == "see":
             if self.lv >> w & 1 != v:
                 self.lv ^= 1 << w
@@ -435,6 +440,12 @@ class Model:
         return {ID: th.slot, PC: th.pc, NOW: c - COUNT - self.timing.exact & M16, ZERO: 0}.get(n, th.r[n])
 
     def write(self, th, n, v):
+        if self.timing.exact:
+            self.later(self.now + WRITE, "register", (th, n), v)
+        else:
+            self.put(th, n, v)
+
+    def put(self, th, n, v):
         if n == IO:
             th.out, th.word = v, None       # an unread word is lost
         else:
@@ -694,6 +705,12 @@ class Model:
                 break
             self.tick(c)
         self.now = end
+
+    def settle(self):
+        """registers written last"""
+        for _, _, what, w, v in sorted(self.soon):
+            if what == "register":
+                self.put(*w, v)
 
     # ---- tape ----
     def record(self, th, n, c):
