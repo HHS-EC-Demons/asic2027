@@ -108,3 +108,67 @@ export async function identify(core, source, choice, bytes, tell, pause) {
   return { ...speed, verdict: words.length < 2 ? null : guess(round, copy), got, sent: dev.sent,
     late: status?.[2], lost: status?.[6] >> 11 & 1 };
 }
+
+// ---- any program ----
+export const GUESTS = {
+  none: "nothing",
+  uart: "UART sender on ui0, 115200 baud",
+  memory: "I2C memory on uio2 and uio3",
+  controller: "I2C controller on uio2 and uio3",
+  flash: "SPI flash on uio0 to uio3",
+  host: "SPI controller on uio0 to uio3",
+};
+
+function guest(sim, kind) {
+  const bus = { scl: 2, sda: 3, khz: 400 };
+  const pins = { cs: 0, mosi: 1, miso: 2, sck: 3, mode: 0 };
+  const text = [...new TextEncoder().encode("hello chip")];
+  if (kind === "memory") new I2cMemory(sim, bus);
+  else if (kind === "flash") new SpiFlash(sim, pins);
+  else if (kind === "uart") return new Uart(sim, { wire: 8, baud: 115200 }).send(text);
+  else if (kind === "controller") return i2c(sim, bus, [0x99, 0x88, 0x77]).talk();
+  else if (kind === "host") {
+    const dev = new SpiController(sim, pins);
+    return (function* () {
+      yield* dev.frame([0x05, 0xaa, 0xbb, 0xcc]);
+      yield* dev.frame([0x85, 0, 0, 0]);
+    })();
+  }
+  return null;
+}
+
+// runs a program for some clocks with one guest attached and words waiting in queue 0
+export async function play(core, { source, name, kind, words, clocks }, tell, pause) {
+  const sim = new Sim(core);
+  const prog = assemble(source, name);
+  sim.live = true;
+  const talk = guest(sim, kind);
+  let from = null;
+  function* host() {
+    yield* sim.load(prog);
+    yield* sim.go();
+    from = sim.clock;
+    if (talk) sim.start(talk);
+    for (const w of words) {
+      while (((yield* sim.status())[3] >> 8 & 1) === 0) yield 500; // room in queue 0
+      yield* sim.push(0, [w]);
+    }
+  }
+  sim.start(host());
+  const speed = await drive(sim, () => from !== null && sim.clock - from >= clocks, Infinity, tell, pause);
+  return { ...speed, from, ...state(core) };
+}
+
+// queues and threads as they stand now
+function state(core) {
+  const queues = Array.from({ length: 8 }, (_, q) => {
+    const both = core._queue(q), wp = both >> 5, rp = both & 31;
+    return Array.from({ length: (wp - rp) & 31 }, (_, i) => core._data(128 + q * 16 + ((rp + i) & 15)));
+  });
+  const NAMES = ["alive", "alone", "x", "y", "z", "p", "q", "pc", "late"];
+  const threads = Array.from({ length: 16 }, (_, n) => ({
+    ...Object.fromEntries(NAMES.map((k, i) => [k, core._slot(n, i)])),
+    page: Array.from({ length: 16 }, (_, i) => core._data(256 + n * 16 + i)),
+  }));
+  return { queues, threads };
+}
