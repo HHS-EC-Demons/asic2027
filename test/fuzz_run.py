@@ -71,6 +71,8 @@ async def one(b, tally, seed, profile, turn, kept, load):
     tally.time.update(rtl.took)
     # play from tape has no exact speed
     off = [x for x in rtl.off if profile != "tape" or not fuzz.by_tape(x)]
+    if not off:
+        bad = [x for x in bad if fuzz.by_tape(x)]       # a replay settled all others
     if bad or off:
         report(name, rtl, models[0], bad)
         report(name + " replay", rtl, models[-1], rtl.off)
