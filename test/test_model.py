@@ -1199,7 +1199,7 @@ async def compare(dut, names, **kw):
 
 @cocotb.test()
 async def answers(dut):
-    names = [n for n in ASKS if n != "a long silence on tape"]     # model has no such mistake to turn on
+    names = [n for n in ASKS if n not in (BUGS[5], BUGS[8])]      # model cannot make these mistakes
     wrong = await compare(dut, names)
     assert not wrong, f"{len(wrong)} of {len(names)} differ, {', '.join(wrong)}"
 
@@ -1209,6 +1209,32 @@ async def known_bugs(dut):
     """rtl still differs from its manual on these, so this fails once one is fixed"""
     wrong = await compare(dut, BUGS, quirks=set())
     assert wrong == list(BUGS), f"fixed, {', '.join(set(BUGS) - set(wrong))}"
+
+
+@cocotb.test()
+async def first_delay(dut):
+    """a thread started by a host counts from an event of another thread, this fails once fixed"""
+    prog = asm.assemble("""
+a:      mov p, 50000
+        do 1 { now: ; p: }
+        halt
+b:      wire out=uo0
+        mov p, 100
+        do 1 { p: d0 }
+        halt
+""")
+    b = Bench(dut)
+    await b.start()
+    await b.reset(0, 0xFF)
+    b.load(prog)
+    await b.c.frame(6, words=[prog.labels["a"]])
+    await b.c.cycles(1000)
+    await b.c.frame(6, words=[prog.labels["b"]])
+    began = b.clock()
+    await b.c.cycles(60000)
+    after = [k - began for k, _ in b.trace.get(8, [])]
+    print(f"ASK first delay of 100 clocks took {after}")
+    assert after and after[0] > 1000, "fixed"
 
 
 @cocotb.test()
