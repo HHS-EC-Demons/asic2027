@@ -119,9 +119,9 @@ ticks:  mode                    # 9 and 10 clocks per cell, spread so no edge st
         wire out=net0
         mov p, 100
         mov q, 9
+        mov x, 3
         do 1 { now: }
         do 1 { p: dflip }
-        mov x, 3
         mov p, 10
 turn:   do 1 { p: dflip ; p: dflip }    # 10 10 10 9
         do 1 { p: dflip ; q: dflip }
