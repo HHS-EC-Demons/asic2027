@@ -1044,8 +1044,7 @@ ask("sync skips a bit", """
 
 BUGS = ("high counts from a rise it did not see", "burst without bits after a wrong stuffed bit",
         "get before put in one round", "claim on a word after get", "time read beside a stream",
-        "event overdue by 80000 clocks", "a long silence on tape", "open drain on an inverted wire",
-        "second put of a stuffed bit")
+        "a long silence on tape", "open drain on an inverted wire", "second put of a stuffed bit")
 ask(BUGS[2], """
         wire in=ui1 out=uo0
         mov p, 100
@@ -1074,7 +1073,7 @@ ask(BUGS[4], """
         idle
         do 1 { p: d0 }
 """)
-ask(BUGS[5], """
+ask("event overdue by 80000 clocks", """
         wire out=uo0
         mov p, 40000
         mov q, 300
@@ -1086,7 +1085,7 @@ ask(BUGS[5], """
 other:  do 2 { p: }
         push 1, x
 """, end=140000)
-ask(BUGS[6], """
+ask(BUGS[5], """
         wire in=tape0 ck=tape0
         mode tape
         mov p, 4000
@@ -1099,13 +1098,13 @@ ask(BUGS[6], """
         sub x, t, x
         st x, [0]
 """, {"ui0": [100, 3340]}, end=9000)
-ask(BUGS[7], """
+ask(BUGS[6], """
         wire out=uio0
         mode od inv_out
         mov p, 100
         do 2 { p: d0 ; p: d1 }
 """)
-ask(BUGS[8], """
+ask(BUGS[7], """
         wire out=uo0
         mode stuff=2
         mov p, 100
