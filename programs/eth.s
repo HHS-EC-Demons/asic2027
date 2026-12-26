@@ -250,3 +250,47 @@ arp:    ld x, [10]
         bne x, 0x0100, take     # who has
         mov z, 19
         jal q, for_us
+        mov z, 0
+turn:   ld x, [z+11]            # sender becomes target
+        st x, [z+16]
+        add z, 1
+        blt z, 5, turn
+        mov z, 0
+own:    ld x, [z+MAC]           # and both addresses follow each other here
+        st x, [z+11]
+        add z, 1
+        blt z, 5, own
+        mov x, 0x0200
+        st x, [10]
+
+reply:  mov z, 0
+back:   ld x, [z+3]
+        st x, [z]
+        ld x, [z+MAC]
+        st x, [z+3]
+        add z, 1
+        blt z, 3, back
+        push 0, p
+        mov q, 300
+begun:  do 1 { now: }           # buffer is busy until this frame is out
+        do 1 { q: }
+        ld x, [SENDING]
+        beq x, 0, begun
+gone:   do 1 { now: }
+        do 1 { q: }
+        ld x, [SENDING]
+        bne x, 0, gone
+        ld x, [REPLIES]
+        add x, 1
+        st x, [REPLIES]
+        jmp take
+
+for_us: ld x, [z]               # return only if words at z hold own ip
+        ld y, [IP]
+        xor x, y
+        bne x, 0, take
+        ld x, [z+1]
+        ld y, [IP+1]
+        xor x, y
+        bne x, 0, take
+        jr q
