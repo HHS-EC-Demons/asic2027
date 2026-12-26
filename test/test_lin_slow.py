@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""lin responder at 2400 baud, slowest common rate"""
+"""lin responder at 10417 baud and at 2400, slowest common rate"""
 
 import cocotb
 
@@ -8,8 +8,9 @@ from test_lin_resp import fetch, setup
 
 
 @cocotb.test()
-async def answers_at_2400(dut):
+@cocotb.parametrize(baud=[2400, 10417])
+async def answers_slowly(dut, baud):
     c, bus = await setup(dut)
-    node = lin.Node(bus, 2400)
+    node = lin.Node(bus, baud)
     assert await fetch(bus, node, 0x3D, 1) == [0xFF, lin.checksum([0xFF])]
     assert (await c.status())["late"] == 0

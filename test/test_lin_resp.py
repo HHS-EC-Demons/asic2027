@@ -38,15 +38,14 @@ async def fetch(bus, node, n, count):
 
 
 @cocotb.test()
-@cocotb.parametrize(baud=[19200, 10417, 20000 * 1.005])
+@cocotb.parametrize(baud=[19200, 20000 * 1.005])
 async def answers_at_any_rate(dut, baud):
     c, bus = await setup(dut)
     node = lin.Node(bus, baud)
     p = lin.pid(0x12)
     assert await fetch(bus, node, 0x12, 2) == [0xFF, 0x3C, lin.checksum([p, 0xFF, 0x3C])]
-    if baud > 15000:
-        assert await fetch(bus, node, 0x3D, 1) == [0xFF, lin.checksum([0xFF])]
-        assert await c.drain(1, 2) == [0x112, 0x13D]
+    assert await fetch(bus, node, 0x3D, 1) == [0xFF, lin.checksum([0xFF])]
+    assert await c.drain(1, 2) == [0x112, 0x13D]
     assert (await c.status())["late"] == 0
 
 
