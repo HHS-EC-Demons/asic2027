@@ -1,0 +1,66 @@
+# sd card host over spi, cs uio0, mosi uio1, miso uio2, sck uio3
+# wakes a card at 400 kHz, then queue 0 takes a block number, low word first
+# its 512 bytes land in data words 256 to 511 and queue 1 gives a result
+# 0 done, 1 wrong check word, 2 no data, 3 no card, or 0x100 plus an error a card gave
+# needs polynomial 0 set to 0x8408 for data and polynomial 1 set to 0x48 for commands
+.equ HALF 4
+.equ SLOW 75
+.equ CMD 0              # command byte, then high and low word of its argument
+.equ HIGH 1
+.equ LOW 2
+.equ BLOCKS 3           # 1 when a card counts in blocks, 0 in bytes
+.equ BLOCK 256
+.word CMD 0 0 0 0
+
+        wire in=uio2 ck=uio3 out=uio1
+        mov p, SLOW
+        pin uio0, high
+        do 1 { now: d1 c0 }
+        mov q, 10
+first:  do 8 { p: c1 ; p: c0 }          # card needs 74 clocks before select falls
+        dec q, first
+
+        mov x, 0x40                     # go idle
+        jal z, plain
+        bne y, 0x01, dead
+        mov x, 0x48                     # voltage check
+        st x, [CMD]
+        mov x, 0x1aa
+        st x, [LOW]
+        jal z, ask
+        bne y, 0x01, dead
+        jal z, tail
+        beq y, 0x1aa, wake
+dead:   mov y, 3
+        push 1, y
+        halt
+wake:   mov x, 0x7b                     # check words on
+        st x, [CMD]
+        mov x, 1
+        st x, [LOW]
+        jal z, ask
+        jal z, end
+again:  mov x, 0x77                     # next command is of another set
+        jal z, plain
+        mov x, 0x69                     # start up
+        st x, [CMD]
+        mov x, 0x4000
+        st x, [HIGH]
+        jal z, ask
+        jal z, end
+        beq y, 0x01, again
+        bne y, 0, dead
+        mov x, 0x7a                     # read operating conditions
+        st x, [CMD]
+        st zero, [HIGH]
+        jal z, ask
+        do 16 { p: c1 ; p: get c0 }
+        mov y, io
+        shr y, 14
+        and y, 1
+        st y, [BLOCKS]
+        do 16 { p: c1 ; p: c0 }
+        jal z, end
+        mov p, HALF
+        mov y, 0
+give:   push 1, y
