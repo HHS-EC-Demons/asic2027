@@ -15,22 +15,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: fan16
-            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1172.32, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 3.78]}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 16}'
-          - name: fan32
-            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1172.32, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 3.78]}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 32}'
-          - name: nofix
-            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1172.32, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 3.78]}}}}, "PL_ROUTABILITY_DRIVEN": 0, "RUN_POST_GPL_DESIGN_REPAIR": 0}'
-          - name: slow
-            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1172.32, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 3.78]}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 32, "PL_MAX_PHI_COEFFICIENT": 1.02}'
-          - name: loose
-            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1172.32, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 3.78]}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 32, "PL_TARGET_DENSITY_PCT": 64}'
-          - name: dense
-            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1172.32, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 3.78]}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 32, "PL_TARGET_DENSITY_PCT": 80}'
-          - name: spread
-            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1172.32, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 3.78]}}}}, "REPAIR_MAX_FANOUT": 32}'
-          - name: stack
-            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 32}'
+          - name: ends70
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1172.32, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 3.78]}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 32, "MAX_FANOUT_CONSTRAINT": 32, "PL_TARGET_DENSITY_PCT": 70, "PL_MAX_PHI_COEFFICIENT": 1.02}'
+          - name: ends80
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1172.32, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 3.78]}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 32, "MAX_FANOUT_CONSTRAINT": 32, "PL_TARGET_DENSITY_PCT": 80, "PL_MAX_PHI_COEFFICIENT": 1.02}'
+          - name: ends90
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1172.32, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 3.78]}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 32, "MAX_FANOUT_CONSTRAINT": 32, "PL_TARGET_DENSITY_PCT": 90, "PL_MAX_PHI_COEFFICIENT": 1.02}'
+          - name: stack70
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 32, "MAX_FANOUT_CONSTRAINT": 32, "PL_TARGET_DENSITY_PCT": 70, "PL_MAX_PHI_COEFFICIENT": 1.02}'
+          - name: stack80
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 32, "MAX_FANOUT_CONSTRAINT": 32, "PL_TARGET_DENSITY_PCT": 80, "PL_MAX_PHI_COEFFICIENT": 1.02}'
+          - name: stack90
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 32, "MAX_FANOUT_CONSTRAINT": 32, "PL_TARGET_DENSITY_PCT": 90, "PL_MAX_PHI_COEFFICIENT": 1.02}'
+          - name: fan20
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 20, "MAX_FANOUT_CONSTRAINT": 20, "PL_TARGET_DENSITY_PCT": 80, "PL_MAX_PHI_COEFFICIENT": 1.02}'
+          - name: fan64
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 64, "MAX_FANOUT_CONSTRAINT": 64, "PL_TARGET_DENSITY_PCT": 80, "PL_MAX_PHI_COEFFICIENT": 1.02}'
+          - name: deep
+            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 32, "MAX_FANOUT_CONSTRAINT": 32, "PL_TARGET_DENSITY_PCT": 80, "PL_MAX_PHI_COEFFICIENT": 1.02, "GRT_OVERFLOW_ITERS": 50}'
     env:
       PDK: ihp-sg13cmos5l
     steps:
