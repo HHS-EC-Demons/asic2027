@@ -171,3 +171,49 @@ export class SpiController {
 }
 
 const FLASH = { write: 0x02, read: 0x03, status: 0x05, enable: 0x06, id: 0x9f };
+
+// flash memory, releases its data wire until it has something to say
+export class SpiFlash {
+  constructor(sim, { cs, sck, mosi, miso, mode }) {
+    Object.assign(this, { sim, cs, sck, mosi, miso, edge: mode === 0 || mode === 3 ? 1 : 0 });
+    this.mem = new Uint8Array(256).fill(0xff);
+    this.writable = false;
+    this.clear();
+    sim.watch((now, before) => this.see(now, now ^ before));
+  }
+
+  clear() {
+    Object.assign(this, { n: 0, v: 0, bytes: 0, cmd: 0, at: 0, out: null });
+  }
+
+  see(now, changed) {
+    if (changed >> this.cs & 1) {
+      if (this.cmd === FLASH.write) this.writable = false;
+      this.clear();
+      this.sim.drive(this, this.miso, 1);
+    } else if (!(now >> this.cs & 1) && changed >> this.sck & 1) {
+      if ((now >> this.sck & 1) === this.edge) this.sample(now >> this.mosi & 1);
+      else if (this.out !== null) this.sim.drive(this, this.miso, this.out >> (7 - this.n) & 1);
+    }
+  }
+
+  sample(bit) {
+    this.v = (this.v << 1 | bit) & 255;
+    this.n = (this.n + 1) % 8;
+    if (this.n) return;
+    this.take(this.v, this.bytes);
+    this.bytes += 1;
+  }
+
+  take(v, i) {
+    if (i === 0) {
+      this.cmd = v;
+      if (v === FLASH.enable) this.writable = true;
+    } else if (i < 4) this.at = (this.at << 8 | v) & 255;
+    else if (this.cmd === FLASH.write && this.writable) this.mem[this.at++ & 255] = v;
+
+    if (this.cmd === FLASH.id) this.out = [0xef, 0x40, 0x18][i] ?? 0xff;
+    else if (this.cmd === FLASH.status) this.out = this.writable ? 2 : 0;
+    else if (this.cmd === FLASH.read && i >= 3) this.out = this.mem[this.at++ & 255];
+  }
+}
