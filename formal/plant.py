@@ -26,7 +26,7 @@ BUGS = [
     ("cut hits strangers", "family.v", "(cut_id != t[3:0]) & same[t][cut_id]", "(cut_id != t[3:0])"),
     ("fork over a live slot", "family.v", "f_sel[t] = ~alive[t] & (cnt[t] < f_n);", "f_sel[t] = (cnt[t] < f_n);"),
     ("copy misses a register", "thread.v", "4'd7: guard <= wb_data[15:9];", ""),
-    ("copy sends a wrong register", "core.v", "3'd3: d_b = c_p;", "3'd3: d_b = c_q;"),
+    ("copy sends a wrong register", "thread.v", "3'd3: rb = p;", "3'd3: rb = q;"),
     ("copy taken from a busy thread", "core.v", "t_run & (is_ev | y_fork | y_spawn", "t_run & (is_ev | y_spawn"),
     ("parent goes on too soon", "core.v", "~(sending & (from_tid == i[3:0]))", "1'b1"),
     ("fork with too few slots", "core.v", "~took & (spare", "(spare"),

@@ -33,6 +33,8 @@
   always @* if (rst_n & fill)
     unfinished_is_idle : assert (~alive & ~run & (w == W_NONE) & ~f_ran & ~f_known);
 
+  always @* if (rst_n & alive & run & ~str) waits_for_port : assert (w == W_PORT);
+
   // clocks since last event while no burst runs, counted without wrapping
   wire f_wr = wb_en & (wb_dst == 4'd9);
   reg [16:0] f_gap = 17'd0;

@@ -18,6 +18,12 @@
     for (b = 0; b < N; b = b + 1) roots_in_range : assert (roots[b*4+:4] < N);
   end
 
+  // ---- a thread stands still while its instruction is on its way, so its pc can be read late ----
+  always @* if (rst_n) begin
+    if (d_v & ~d_host & alive[d_tid]) reads_own_pc : assert (elig[d_tid] & (pcs[d_tid*9+:9] == d_pc));
+    if (x_v & ~x_host & alive[x_tid]) runs_own_pc : assert (elig[x_tid] & (pcs[x_tid*9+:9] == x_pc));
+  end
+
   // ---- 1. a guess with rivals leaves no trace outside its own slot ----
   reg one_solo;
   always @* begin
