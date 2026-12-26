@@ -299,6 +299,103 @@ bad:    mov x, t
         st x, [3]
         do 1 { p: d1 }
 """, high=["ui1"])
+ask("fail with nothing to stop for", """
+        wire in=ui1 out=uo0
+        mov p, 30
+        mov h, bad
+        do 1 { p: is0 }
+        mov x, 40
+spin:   st x, [0]
+        dec x, spin
+        mov x, 1
+        st x, [1]
+        halt
+bad:    st x, [2]
+""", high=["ui1"])
+ask("limit", """
+        wire ck=ui1 out=uo0
+        mode limit
+        mov p, 30
+        mov q, 60
+        mov h, bad
+        do 2 { rise: d1 ; fall: d0 }
+        halt
+bad:    do 1 { p: d1 ; p: d0 }
+        sync
+        mov x, t
+        st x, [0]
+""", {"ui1": [50, 100]})
+ask("limit meets an edge", """
+        wire ck=ui1 out=uo0
+        mode limit
+        mov q, 60
+        do 1 { rise: d1 }
+""", {"ui1": [60]})
+ask("guard already met", """
+        wire ck=ui2 out=uo0
+        guard ui1 high
+        mov p, 30
+        mov q, 200
+        mov h, bad
+        do 1 { q: d1 }
+        halt
+bad:    guard off
+        do 1 { p: d1 ; p: d0 }
+        sync
+        mov x, t
+        st x, [0]
+""", high=["ui1"])
+ask("guard later", """
+        wire ck=ui2 out=uo0
+        guard ui1 high
+        mov p, 30
+        mov q, 200
+        mov h, bad
+        do 1 { p: d1 }
+        do 1 { q: d0 }
+        halt
+bad:    guard off
+        do 1 { q: d0 ; p: d1 }
+        sync
+        mov x, t
+        st x, [0]
+""", {"ui1": [100]})
+ask("same until an edge", """
+        wire in=ui1 ck=ui2 out=uo0
+        mov p, 30
+        mov q, 100
+        mov h, bad
+        do 4 { rise: get ; fall: issame d1 }
+        halt
+bad:    do 1 { q: d1 ; p: d0 }
+        sync
+        mov x, t
+        st x, [0]
+""", {"ui1": [45, 150], "ui2": [20, 45, 80, 100, 130, 180]})
+
+ask("slots of copies", """
+        fork 5
+        mov y, id
+        st x, [my]
+        st y, [my+1]
+        solo
+""", mem=[(256 + 16 * i, 2) for i in range(5)])
+ask("last copy left", """
+        wire in=ui1 out=uo0
+        mov p, 40
+        mov q, 100
+        fork 3
+        beq x, 0, one
+        beq x, 1, two
+        do 1 { p: d1 ; q: is1 }
+        do 1 { p: d0 ; p: d1 }
+        solo
+        st x, [0]
+        halt
+one:    do 1 { p: d0 ; p: is1 }
+two:    do 1 { p: d1 ; q: is0 }
+        do 1 { p: d0 }
+""", {"ui1": [90]})
 
 
 @cocotb.test()
