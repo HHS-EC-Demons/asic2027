@@ -175,3 +175,58 @@ once:   st p, [my+14]
         jal x, finish
         ld y, [my+13]
         beq y, IN, reply
+        ld y, [PID]
+        jal x, start
+        mov x, 0xffff
+        ld z, [PTR]
+        ld q, [WORDS]
+        beq q, 0, sum
+next:   ld y, [z]
+        mov io, y
+        crc y, 8, slot1
+        shr y, 8
+        mov io, y
+        crc y, 8, slot1
+        add z, 1
+        dec q, next
+sum:    xor x, 0xffff
+        mov io, x
+        shr x, 8
+        mov io, x
+        jal x, finish
+
+reply:  mode limit              # at most 18 bit times for an answer
+        mov q, 640
+        mov h, fail
+        do 1 { fall: }
+        mode lsb nrzi diff sync stuff=6
+        mov q, BIT/2
+        mov p, BIT+BIT/2
+        mov h, end
+        do 1 { p: get }
+        mov p, BIT
+        mov y, io
+        mov z, 0
+        st zero, [my]
+seek:   do 1 { p: get ispair }  # first 1 ends sync
+        mov y, io
+        beq y, 0, seek
+        do 8 stream { p: get ispair }
+        mov y, io
+        st y, [my]
+        mov x, 0xffff
+byte:   mov y, io               # end of packet leaves from here
+        add z, 1
+        st y, [my+z]
+        crc y, 8, slot1
+        blt z, 12, byte
+        idle
+
+end:    mode limit
+        mov q, 300
+        mov h, fail
+        do 1 { rise: }
+        ld y, [my]
+        shr p, y, 4
+        xor p, y
+        and p, 15
