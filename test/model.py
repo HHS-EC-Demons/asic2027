@@ -35,7 +35,6 @@ QUIRKS = {
     "lost write",       # a word written to io just as another is delivered gets lost
     "idle meets fail",  # a claim that fails on a clock of idle still leads to h
     "idle before high", # idle while high waits for ck to rise counts later delays from idle plus p
-    "claim keeps bits", # a failed claim instruction does not restart a count of bits for stuff
 }
 
 
@@ -428,7 +427,7 @@ class Model:
         m = th.mode
         b.round += not b.extra
         b.extra, b.bit = False, None
-        due = m.stuff and th.count >= m.stuff
+        due = m.stuff and th.count >= m.stuff and b.counter is not None
         if b.round < b.n or due:
             return              # a last bit may still need a stuffed one
         if b.gets:
@@ -553,8 +552,6 @@ class Model:
         if claim and not yes:
             if th.alone:
                 self.to_handler(th)
-                if "claim keeps bits" not in self.quirks:
-                    th.count = 0
             else:
                 self.end(th)
             return
@@ -592,7 +589,7 @@ class Model:
             failed = bool(th.run and self.timing.exact and self.last_event(th, c))
             if th.run:
                 th.t = self.running(th, c)
-            th.run, th.failed, th.out, th.word, th.count = None, failed, None, None, 0
+            th.run, th.failed, th.out, th.word = None, failed, None, None
 
     def running(self, th, c):
         """time of last event and any delay that runs already"""
@@ -660,7 +657,7 @@ class Model:
     def lose(self, th, c):
         """a last copy goes to its handler, at once or when a stream next needs its burst"""
         stream = th.run.stream
-        th.run, th.failed, th.blocked, th.count = None, True, False, 0
+        th.run, th.failed, th.blocked = None, True, False
         if not stream:
             self.to_handler(th)
             th.ready = self.timing.next(th.slot, c)
