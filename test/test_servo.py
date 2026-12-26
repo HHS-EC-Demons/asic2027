@@ -61,8 +61,9 @@ async def ppm(dut):
     assert await collect(c, 1, 1) == [5]
     assert await c.read(32, 5) == [1100, 1900, 1300, 1700, 1500]
 
-    rises = [t for t, _ in out.pulses(1)]
-    assert all(abs(w - 300) < 0.1 for _, w in out.pulses(1))
+    highs = out.pulses(1)[1:]               # first one began before our trace
+    rises = [t for t, _ in highs]
+    assert all(abs(w - 300) < 0.1 for _, w in highs)
     gaps = [b - a for a, b in zip(rises, rises[1:])]
     i = next(i for i, g in enumerate(gaps) if g > 3000)
     before, after = gaps[:i], gaps[i + 1:]
