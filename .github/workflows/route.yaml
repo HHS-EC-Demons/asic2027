@@ -15,21 +15,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: same
-            set: '{}'
-          - name: even
-            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1]}'
-          - name: high
-            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.7, 0.15, 0.1, 1]}'
-          - name: spread
-            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1}'
-          - name: padded
-            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "GPL_CELL_PADDING": 2, "PL_TARGET_DENSITY_PCT": 80}'
-          - name: metal1
-            set: '{"GRT_LAYER_ADJUSTMENTS": [0.8, 0.5, 0.2, 0.2, 1], "RT_MIN_LAYER": "Metal1"}'
-          - name: twelve
-            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1]}'
+          - name: t12d75
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_TARGET_DENSITY_PCT": 75}'
             threads: 12
+          - name: t12d85
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_TARGET_DENSITY_PCT": 85}'
+            threads: 12
+          - name: t12clock
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_TARGET_DENSITY_PCT": 75, "CTS_APPLY_NDR": "none"}'
+            threads: 12
+          - name: t12padded
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_TARGET_DENSITY_PCT": 75, "GPL_CELL_PADDING": 2, "CTS_APPLY_NDR": "none"}'
+            threads: 12
+          - name: t14d75
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_TARGET_DENSITY_PCT": 75, "CTS_APPLY_NDR": "none"}'
+            threads: 14
+          - name: t16d80
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_TARGET_DENSITY_PCT": 80, "CTS_APPLY_NDR": "none"}'
     env:
       PDK: ihp-sg13cmos5l
     steps:
