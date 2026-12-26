@@ -41,8 +41,6 @@ jobs:
           web/build.sh
       - name: race devices without a browser
         run: node web/test/race.mjs
-      - name: try odd messages
-        run: node web/test/race.mjs odd || true
       - name: race devices in chromium
         run: |
           npm install --no-save --no-package-lock --silent playwright@$PLAYWRIGHT

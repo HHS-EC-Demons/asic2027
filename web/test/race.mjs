@@ -64,17 +64,15 @@ for (const cs of [0, 1, 2, 3]) for (const sck of [0, 1, 2, 3]) for (const mosi o
   mode = (mode + 1) % 4;
   if (!quick || cs === mode) await race({ kind: "spi", cs, sck, mosi, miso, mode });
 }
-// short and dull messages
-if (process.argv[2] === "odd") {
-  bad = 0;
-  for (const text of ["a", "hi", "test", "UUUU", "0000", "\0", "\x7f\x7f", "aaaaaaaaaaaaaaaaaaaa", "@@@@", "1234567890"]) {
-    for (const baud of RATES) await race({ kind: "uart", wire: 1, baud, inverted: false }, text);
-    for (const baud of RATES.slice(1, 5)) await race({ kind: "uart", wire: 3, baud, inverted: true }, text);
-    await race({ kind: "i2c", scl: 2, sda: 0, khz: 400 }, text);
-    await race({ kind: "spi", cs: 1, sck: 0, mosi: 3, miso: 2, mode: 0 }, text);
-    await race({ kind: "spi", cs: 2, sck: 3, mosi: 0, miso: 1, mode: 1 }, text);
-  }
+// short, dull and longest messages
+for (const text of quick ? [] : ["a", "hi", "\0", "U".repeat(32)]) {
+  for (const baud of [921600, 230400, 115200, 57600]) await race({ kind: "uart", wire: 1, baud, inverted: false }, text);
+  await race({ kind: "uart", wire: 3, baud: 115200, inverted: true }, text);
+  await race({ kind: "i2c", scl: 2, sda: 0, khz: 400 }, text);
+  await race({ kind: "spi", cs: 1, sck: 0, mosi: 3, miso: 2, mode: 0 }, text);
+  await race({ kind: "spi", cs: 2, sck: 3, mosi: 0, miso: 1, mode: 1 }, text);
 }
+await race({ kind: "uart", wire: 0, baud: 921600, inverted: false }, "U".repeat(40));
 console.log(`${clocks} clocks in ${seconds.toFixed(1)} s, ${Math.round(clocks / seconds)} clocks per second`);
 console.log(`${bad} runs failed`);
 process.exit(bad ? 1 : 0);
