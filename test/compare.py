@@ -4,7 +4,7 @@
 import time
 
 import cocotb
-from cocotb.triggers import ClockCycles, First
+from cocotb.triggers import First, RisingEdge, Timer
 from cocotb.utils import get_sim_time
 
 from chip import CLK_PS, Chip
@@ -16,21 +16,31 @@ OUT = {i: f"uio{i}" for i in range(8)} | {8 + i: f"uo{i}" for i in range(6)}
 PACES = [(3, 3, True), (18, 18, False), (3, 18, False)]
 
 
+class Host(Chip):
+    """same host with one timer per wait, it acts between clock edges"""
+
+    async def cycles(self, n):
+        await Timer(n * CLK_PS, "ps")
+
+
 class Bench:
     """a chip whose uio wires are open to an outside world, any low wins"""
 
     def __init__(self, dut):
         self.dut = dut
-        self.c = Chip(dut)
+        self.c = Host(dut)
         self.trace = {}
         self.zero = 0
         self.outside = 0xFF     # uio levels from outside
 
     def clock(self):
-        return round((get_sim_time("ps") - self.zero) / CLK_PS)
+        """rising edges since reset ended"""
+        return int((get_sim_time("ps") - self.zero) / CLK_PS + 0.5)
 
     async def start(self):
         await self.c.start()
+        await RisingEdge(self.dut.clk)
+        await Timer(CLK_PS // 2, "ps")
         cocotb.start_soon(self.watch())
 
     async def reset(self, ui, uio):
@@ -38,12 +48,12 @@ class Bench:
         self.dut.rst_n.value = 0
         self.level()
         self.dut.ui_in.value = self.c.ui
-        await ClockCycles(self.dut.clk, 6)
+        await self.c.cycles(6)
         self.dut.rst_n.value = 1
         self.zero = get_sim_time("ps")
         self.pads = self.now()
         self.trace = {}
-        await ClockCycles(self.dut.clk, 6)
+        await self.c.cycles(6)
 
     def level(self):
         out, oe = int(self.dut.uio_out.value), int(self.dut.uio_oe.value)
@@ -73,7 +83,7 @@ class Bench:
         """waves hold clock, wire, level in order of time"""
         for k, w, v in waves:
             if k > self.clock():
-                await ClockCycles(self.dut.clk, k - self.clock())
+                await self.c.cycles(k - self.clock())
             if w < 8:
                 self.outside = self.outside & ~(1 << w) | v << w
                 self.level()
@@ -99,7 +109,7 @@ def tidy(trace):
     """one level per wire and clock, without steps between simulator deltas"""
     out = {}
     for w, rows in trace.items():
-        old = None if w < 8 else 0
+        old = None if w < 8 else 1      # output only pins idle high
         for k, v in sorted(dict(rows).items()):
             if v != old:
                 out.setdefault(w, []).append((k, int(v) if v is not None else v))
@@ -117,10 +127,12 @@ async def on_rtl(b, case, load=True):
     await c.frame(6, words=list(case.starts))
     s = Seen()
     s.begin = b.clock()
-    await ClockCycles(b.dut.clk, 40 + 24 * len(case.starts))
+    ready = time.time()
+    await c.cycles(40 + 24 * len(case.starts))
     s.zero = b.clock()
     await b.play([(s.zero + k, w, v) for k, w, v in case.waves])
-    await ClockCycles(b.dut.clk, s.zero + case.end - b.clock())
+    await c.cycles(s.zero + case.end - b.clock())
+    ran = time.time()
     s.trace = tidy(b.trace)
     s.status = await c.status()
     s.mem = {}
@@ -129,7 +141,7 @@ async def on_rtl(b, case, load=True):
     s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
     s.queues = {q: [v for v in await c.pull(q, 16) if v is not None]
                 for q in range(8) if s.status["queues"] >> q & 1}
-    s.took = time.time() - began
+    s.took = [ready - began, ran - ready, time.time() - ran]
     return s
 
 
