@@ -172,3 +172,65 @@ function strings(shared) {
   mesh.renderOrder = 7;
   return mesh;
 }
+
+// ---- a sign with one letter over its eight bits ----
+const PLATE = [52, 36]; // dots
+function plate(shared) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+    uniforms: { ...shared, font: { value: font() } }, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: `uniform vec3 middle; uniform float dot_; varying vec2 vAt;
+      void main() {
+        vec4 at = modelViewMatrix * vec4(middle, 1.0);
+        float size = length(modelViewMatrix[0].xyz) * dot_;
+        at.xy += position.xy * vec2(${PLATE.map((v) => v.toFixed(1))}) * size;
+        vAt = uv;
+        gl_Position = projectionMatrix * at;
+      }`,
+    fragmentShader: `varying vec2 vAt; uniform sampler2D font; uniform float now, show, soft, code, whole; uniform vec2 kept[8];
+      float ink(float code, vec2 spot) { return texture2D(font, vec2(code * 6.0 + spot.x + 0.5, spot.y + 0.5) / vec2(1536.0, 8.0)).r; }
+      float dotted(vec2 at) { vec2 c = abs(fract(at) - 0.5); return 1.0 - smoothstep(0.4, 0.5, max(c.x, c.y)); }
+      void main() {
+        vec2 full = vec2(${PLATE.map((v) => v.toFixed(1))}), grid = vec2(vAt.x, 1.0 - vAt.y) * full;
+        float on = 0.0;
+        vec2 big = (grid - vec2(18.5, 2.5)) / 3.0, low = grid - vec2(2.5, 26.5);
+        if (min(big.x, big.y) >= 0.0 && big.x < 5.0 && big.y < 7.0) {
+          float age = now - whole;
+          on = ink(code, floor(big)) * dotted(big) * (age < 0.0 ? 0.1 : 1.0 + exp(-age * 4.0) * 3.0);
+        }
+        if (min(low.x, low.y) >= 0.0 && low.x < 47.0 && low.y < 7.0) {
+          vec2 bit = kept[7 - int(low.x / 6.0)];
+          float age = now - bit.x - 0.28;
+          if (bit.y >= 0.0 && age > 0.0) on = ink(48.0 + bit.y, floor(vec2(mod(low.x, 6.0), low.y))) * dotted(low) * (0.2 + bit.y * 0.8 + exp(-age * 5.0) * 2.0);
+        }
+        vec2 shade = smoothstep(vec2(0.0), vec2(9.0, 8.0), min(grid, full - grid));
+        gl_FragColor = vec4(mix(vec3(0.003, 0.014, 0.009), vec3(4.4, 2.3, 0.55), min(on, 1.0)) * max(1.0, on), show * (1.0 - soft) * max(0.72 * shade.x * shade.y, min(on, 1.0)));
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 8;
+  return mesh;
+}
+
+// ---- a bit of its own, once we are down at one flip-flop ----
+function digit(shared) {
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+    uniforms: { ...shared, font: { value: font() } }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `uniform vec3 star; uniform float dots; varying vec2 vAt;
+      void main() {
+        vec4 at = modelViewMatrix * vec4(star, 1.0);
+        at.xy += position.xy * vec2(5.0, 7.0) * length(modelViewMatrix[0].xyz) * dots;
+        vAt = uv;
+        gl_Position = projectionMatrix * at;
+      }`,
+    fragmentShader: `varying vec2 vAt; uniform sampler2D font; uniform vec2 bit; uniform float now, soft;
+      void main() {
+        vec2 at = vec2(vAt.x, 1.0 - vAt.y) * vec2(5.0, 7.0), c = abs(fract(at) - 0.5);
+        float age = now - bit.x, on = texture2D(font, vec2((48.0 + max(bit.y, 0.0)) * 6.0 + floor(at.x) + 0.5, floor(at.y) + 0.5) / vec2(1536.0, 8.0)).r;
+        if (bit.y < 0.0) discard;
+        gl_FragColor = vec4(vec3(4.4, 2.3, 0.55) * on * (1.0 - smoothstep(0.4, 0.5, max(c.x, c.y))) * (0.12 + bit.y * 0.8 + exp(-max(age, 0.0) * 5.0) * 1.6) * soft, 1.0);
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 8;
+  return mesh;
+}
