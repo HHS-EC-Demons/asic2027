@@ -21,7 +21,6 @@
   "SYNTH_CLOCKGATE_POSEDGE_ICG": "sg13cmos5l_lgcp_1/GATE/CLK/GCLK",
   "SYNTH_EXCLUDED_CELL_FILE": "dir::unused.cells",
   "PNR_EXCLUDED_CELL_FILE": "dir::unused.cells",
-  "MAX_FANOUT_CONSTRAINT": 20,
 
   "//": "CLOCK_PERIOD - Increase this in case you are getting setup time violations.",
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",

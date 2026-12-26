@@ -67,9 +67,9 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 
 `do 8 now { ... }` fires its first event at once whatever its trigger says. Edge triggers sample `in` one clock before their edge.
 
-Delays count from when an event was due, so instruction time between bursts causes no drift. An event that is already overdue fires at once and sets `late`.
+Delays count from when an event was due, so instruction time between bursts causes no drift. An event that is already overdue fires at once and sets `late`. After 65536 clocks without an event, later delays count from there.
 
-A thread stops at its next `do` until a running burst ends. `do 8 stream { ... }` instead repeats without end, delivering a word every 8 rounds and taking a new word from `io` whenever one waits, and a thread keeps running beside it. With no word waiting, a sending stream ends after its last word. A receiving stream ends at a failed claim or `idle`. After a failed claim, words already delivered can still be read, and its next `do`, `sync` or empty `io` read goes to `h`.
+A `do` takes a waiting `io` word, even with no `put`. A thread stops at its next `do` until a running burst ends. `do 8 stream { ... }` instead repeats without end, delivering a word every 8 rounds and taking a new word from `io` whenever one waits, and a thread keeps running beside it. With no word waiting, a sending stream ends after its last word. A receiving stream ends at a failed claim or `idle`. After a failed claim, words already delivered can still be read, and its next `do`, `sync` or empty `io` read goes to `h`.
 
 When `get` and `put` share a burst, `io` returns received bits in low places, and higher bits keep their old values.
 
@@ -119,7 +119,7 @@ Shared words 0 to 127 are free, 128 to 255 hold queues, and 256 to 511 hold priv
 | `irq` | raise irq pin for a host |
 | `sync` | wait until a burst ends |
 | `idle` | stop a burst |
-| `halt` | end this thread |
+| `halt` | end this thread and its burst |
 
 ## Guesses
 
