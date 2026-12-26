@@ -549,7 +549,7 @@ class Model:
         if op == 0:
             return self.end(th, halted=True)
         if op == 8:
-            th.pc = self.read(th, a, c) & 511
+            th.pc = self.read(th, a, c) + n & 511
             return
         if op == 13:
             return self.record(th, n, c)
