@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: Apache-2.0
+
+import random
+
+import cocotb
+from cocotb.triggers import Timer
+
+import flash
+from board import Board
+from chip import fresh
+
+ID = [0xEF, 0x40, 0x16]
+
+
+async def setup(dut, prog, mhz, mode=0):
+    c = await fresh(dut)
+    b = Board(c)
+    f = flash.Controller(b, mhz, mode)
+    cocotb.start_soon(b.run())
+    rnd = random.Random(25)
+    data = [rnd.getrandbits(8) for _ in range(256)]
+    await c.write(256, data)
+    await c.run(prog)
+    await c.cycles(200)
+    return c, b, f, data
+
+
+def around(data, at, n):
+    return [data[(at + i) & 255] for i in range(n)]
+
+
+@cocotb.test()
+@cocotb.parametrize(prog=["flash_plain", "flash_guess"], mode=[0, 3])
+async def flash_commands(dut, prog, mode):
+    c, b, f, data = await setup(dut, prog, 2, mode)
+    assert await f.frame([0x9F], 3) == ID
+    assert await f.frame([0x05], 2) == [0, 0]
+    assert await f.frame([0x03, 0, 0, 0xFE], 4) == around(data, 0xFE, 4)
+    assert await f.frame([0x03, 0x12, 0x34, 0x55], 3) == around(data, 0x55, 3)
+    assert await f.frame([0x0B, 0, 0, 0x81, 0xFF], 3) == around(data, 0x81, 3)
+    # a program needs write enable first, and enable clears after it
+    await f.frame([0x02, 0, 0, 0x10, 0xA1])
+    assert (await c.read(256 + 0x10))[0] == data[0x10]
+    await f.frame([0x06])
+    assert await f.frame([0x05], 2) == [2, 2]
+    await f.frame([0x04])
+    assert await f.frame([0x05], 1) == [0]
+    await f.frame([0x06])
+    await f.frame([0x02, 0, 0, 0xFE, 0xA1, 0xB2, 0xC3])
+    data[0xFE], data[0xFF], data[0] = 0xA1, 0xB2, 0xC3
+    while await f.frame([0x05], 1) != [0]:
+        pass
+    assert await f.frame([0x03, 0, 0, 0xFD], 5) == around(data, 0xFD, 5)
+    await f.frame([0x02, 0, 0, 0x20, 0x00])
+    assert await f.frame([0x0B, 0, 0, 0x20, 0], 1) == [data[0x20]]
+    # unknown commands and cut frames get no answer and leave no trace
+    await f.frame([0xAB, 0, 0, 0, 0])
+    for bits in (1, 7, 12, 27, 31):
+        await f.frame([], bits=bits)
+    await f.frame([0x03, 0, 0], bits=5)
+    await f.frame([0x9F])
+    assert await f.frame([0x03, 0, 0, 0x33], 2) == around(data, 0x33, 2)
+    # clocks for another device while select stays high
+    for i in range(21):
+        b.drive(flash.SCK, i & 1, "ctrl")
+        b.drive(flash.MOSI, i >> 1 & 1, "ctrl")
+        await Timer(200, "ns")
+        assert not f.driven()
+    b.drive(flash.SCK, mode >> 1, "ctrl")
+    await Timer(200, "ns")
+    assert await f.frame([0x9F], 3) == ID
+    assert await f.frame([0x0B, 0, 0, 0x7F, 0], 2) == around(data, 0x7F, 2)
+    assert not b.clashes
+
+
+CASES = {"9f": [0x9F], "05": [0x05], "03": [0x03, 0, 0], "0b": [0x0B, 0, 0]}
+
+
+async def good(f, data, name, rnd, tries=6):
+    """true if every frame reads back right at this rate, each from another clock phase"""
+    for _ in range(tries):
+        await Timer(rnd.randrange(16666) + 1, "ps")
+        at = rnd.randrange(256)
+        send = CASES[name] + {"03": [at], "0b": [at, 0]}.get(name, [])
+        want = {"9f": ID, "05": [0, 0, 0]}.get(name, around(data, at, 3))
+        if await f.frame(send, 3) != want:
+            return False
+    return True
+
+
+@cocotb.test()
+@cocotb.parametrize(prog=["flash_plain", "flash_guess"])
+async def flash_limits(dut, prog):
+    """finds highest clock for each command"""
+    c, b, f, data = await setup(dut, prog, 1)
+    f.loose = True
+    rnd = random.Random(1)
+    best = {}
+    for name in CASES:
+        mhz = 1.0
+        while mhz < 32:
+            f.half = round(500000 / mhz)
+            if not await good(f, data, name, rnd):
+                break
+            best[name] = round(mhz, 2)
+            mhz *= 1.05
+        f.half = 500000
+        await f.frame([0x05], 1)
+    dut._log.info(f"LIMIT {prog} {best}")
