@@ -228,7 +228,7 @@ def on_model(case, rtl, timing, kind=Model, quirks=QUIRKS):
     if timing.exact:
         s.stuck = [t for t, th in m.threads.items()
                    if th.ready == NEVER and t not in rtl.awake and not m.waits(th, m.code[th.pc & 511])]
-        s.path = m.timing
+        s.path, s.odd = m.timing, m.odd[:3]
         return s
     # a host reads slowly, so results that still change have no value
     m.run(zero + case.end + LATER)
@@ -329,10 +329,10 @@ def judge(rtl, case, kind=Model, quirks=QUIRKS, more=MORE):
 
 
 def replay(rtl, case, kind=Model, quirks=QUIRKS):
-    """a model whose instructions run on the same clocks as in rtl has to agree on everything"""
+    """a model whose instructions and tape run on same clocks as in rtl has to agree on everything"""
     m = on_model(case, rtl, Heard(rtl.issued), kind, quirks)
     bad, count = differences(rtl, [m])
-    return m, bad + paths(rtl, m.path) + [f"alive {t} could go on but never does on rtl" for t in m.stuck], count
+    return m, bad + m.odd + paths(rtl, m.path) + [f"alive {t} could go on but never does on rtl" for t in m.stuck], count
 
 
 def paths(rtl, path):
