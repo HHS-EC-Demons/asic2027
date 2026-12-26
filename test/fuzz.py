@@ -154,3 +154,78 @@ class Root:
             self.compute(1)
         for _ in range(n):
             self.put(f"pull {r.choice('xyz')}, {self.n}")
+
+    # ---- bursts ----
+    def event(self, trig, claims=0.0):
+        r, acts = self.r, []
+        if r.random() < 0.4:
+            acts.append("get")
+        if r.random() < 0.6:
+            acts.append(r.choice(["put", "put", "putn", "d0", "d1", "dz", "dcopy", "dflip"]))
+        if self.ck in self.outs and "diff" not in self.modes and r.random() < 0.4:
+            acts.append(r.choice(["c0", "c1", "cz"]))
+        if r.random() < claims:
+            acts.append(r.choice(["is0", "is1", "isout", "ismatch", "issame", "isflip", "ispair"]))
+        return f"{trig}: {' '.join(acts)}"
+
+    def rounds(self, clocks, most=600):
+        """a count short enough to finish"""
+        return self.r.choice([n for n in (1, 1, 2, 3, 4, 7, 8, 8, 16) if n * clocks <= most] or [1])
+
+    def burst(self, events, clocks, keep="xyz", claims=False):
+        r = self.r
+        body = " ; ".join(events)
+        after = self.label()
+        if claims:
+            self.put(f"mov h, {after}")
+        if any(a in body for a in ("put", "ismatch")):
+            self.put(f"mov io, {r.getrandbits(16)}")
+        now = "now " if r.random() < 0.03 else ""
+        self.put(f"do {self.rounds(clocks)} {now}{{ {body} }}")
+        if "get" in body:
+            self.put(f"mov {r.choice(keep)}, io")
+        if claims:
+            self.put("sync", f"{after}: mov h, {self.end}")
+
+    def timed(self, keep="xyz"):
+        r = self.r
+        claims = r.choice([0, 0, 0.5])
+        trigs = [r.choice("pq") for _ in range(r.randint(1, 2))]
+        self.burst([self.event(t, claims) for t in trigs], sum({"p": self.p, "q": self.q}[t] for t in trigs),
+                   keep, claims)
+
+    def edges(self):
+        r = self.r
+        limit = "limit" in self.modes
+        claims = r.choice([0, 0.5]) or limit
+        trigs = [r.choice(["rise", "fall", "edge"]), r.choice(["rise", "fall", "edge", "p", "q"])]
+        r.shuffle(trigs)
+        self.burst([self.event(t, claims) for t in trigs[:r.randint(1, 2)]], 150, claims=claims)
+
+    def high(self):
+        r = self.r
+        self.burst([self.event("high"), self.event(r.choice(["p", "q", "fall", "edge"]))][:r.randint(1, 2)],
+                   200)
+
+    def guard(self):
+        r, after = self.r, self.label()
+        self.put(f"mov h, {after}", f"guard {r.choice(INPUTS)} {r.choice(['low', 'high'])}")
+        r.choice([self.timed, self.edges])()
+        self.put(f"{after}: guard off", f"mov h, {self.end}")
+
+    def stream(self):
+        r = self.r
+        n = r.choice([4, 8, 8, 16])
+        trig = "p" if self.p * n > 200 else "q"
+        if self.p * n <= 200 and self.q * n <= 200:
+            return self.timed()
+        if r.random() < 0.5:
+            self.put(f"mov io, {r.getrandbits(16)}", f"do {n} stream {{ {trig}: put }}")
+            for _ in range(r.randint(1, 3)):
+                self.put(f"mov io, {r.getrandbits(16)}")
+            return self.put("sync")
+        after = self.label()
+        self.put(f"mov h, {after}", f"do {n} stream {{ {trig}: get {r.choice(['', '', 'is0', 'issame', 'isflip'])} }}")
+        for _ in range(r.randint(1, 3)):
+            self.put(f"mov {r.choice('xyz')}, io", "add y, x")
+        self.put("idle", f"{after}: mov h, {self.end}", "do 1 { edge: }")
