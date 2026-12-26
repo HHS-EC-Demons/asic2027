@@ -44,3 +44,46 @@ fresh:  mov q, z
         mov y, 0
         mov x, 0xffff
         pull p, 3
+        bge p, LAST, fresh
+        jmp store
+more:   pull p, 3
+        bge p, LAST, judge
+        crc p, 8, slot1
+store:  st p, [z]
+        add y, 1
+        add z, 1
+        and z, 255
+        or z, 256
+        jmp more
+
+judge:  st z, [END]
+        push 1, q
+        mov z, q
+        ld p, [z]
+        shr z, p, 4
+        xor z, p
+        and z, 15
+        bne z, 15, spoilt       # upper half of a pid inverts its lower half
+        and p, 3
+        beq p, 1, token
+        beq p, 3, data
+        beq y, 1, good          # handshake
+        jmp spoilt
+data:   xor x, 0xb001
+        beq x, 0, good
+        jmp spoilt
+token:  bne y, 3, spoilt
+        mov x, 31
+        add z, q, 1
+        and z, 255
+        ld p, [z+256]
+        crc p, 8
+        add z, 1
+        and z, 255
+        ld p, [z+256]
+        crc p, 8
+        beq x, 6, good
+spoilt: or y, 0x8000
+good:   push 1, y
+        ld z, [END]
+        jmp fresh
