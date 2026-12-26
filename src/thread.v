@@ -1,0 +1,429 @@
+/*
+ * Copyright (c) 2026 HHS-EC-Demons
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+`default_nettype none
+
+// one thread slot, holding registers and a port that touches wires on exact clocks
+module thread #(
+    parameter [3:0] ID = 4'd0
+) (
+    input wire clk,
+    input wire rst_n,
+    input wire [23:0] pin,  // settled levels
+    input wire [16:0] now,
+
+    // take over this slot, either clean or as a copy of another thread
+    input  wire         load,
+    input  wire         load_fresh,
+    input  wire [  3:0] load_x,
+    input  wire [  3:0] load_root,
+    input  wire [  8:0] load_pc,
+    input  wire [172:0] load_ctx,
+    output wire [172:0] ctx,
+
+    // pipeline side
+    input  wire        x_here,    // instruction for this slot is in execute
+    input  wire        x_wait,    // block, keep pc
+    input  wire [ 2:0] x_kind,
+    input  wire [ 2:0] x_ch,
+    input  wire [ 8:0] x_pc,
+    input  wire        x_toh,     // refuted port seen, go to handler
+    input  wire        x_ev,      // start port
+    input  wire [29:0] x_insn,
+    input  wire        x_take,    // io register consumed
+    input  wire        x_idle,    // stop port
+    input  wire        x_halt,
+    input  wire        x_bad,     // software claim failed
+    input  wire        wb_en,
+    input  wire [ 3:0] wb_dst,
+    input  wire [15:0] wb_data,
+    input  wire        wb_yen,
+    input  wire [15:0] wb_y,
+
+    // family side
+    input  wire       die,
+    input  wire       solo,
+    output wire       refute,
+    output reg        alive,
+    output reg  [3:0] root,
+
+    // queue levels, for blocked push and pull
+    input wire [7:0] q_some,
+    input wire [7:0] q_room,
+
+    // state for pipeline and host
+    output wire        elig,
+    output reg  [ 8:0] pc,
+    output wire        run_o,
+    output wire        rf_o,
+    output wire [ 1:0] hs_o,
+    output reg         late,
+
+    // pin writes
+    output wire       dw,
+    output wire       dw_val,
+    output wire       dw_oe,
+    output wire [4:0] dw_idx,
+    output wire       cw,
+    output wire       cw_val,
+    output wire       cw_oe,
+    output wire [4:0] cw_idx
+);
+
+  localparam T_NONE = 3'd0, T_NOW = 3'd1, T_P = 3'd2, T_Q = 3'd3, T_RISE = 3'd4,
+             T_FALL = 3'd5, T_EDGE = 3'd6, T_HIGH = 3'd7;
+  localparam H_EMPTY = 2'd0, H_OUT = 2'd1, H_IN = 2'd2;
+  localparam W_NONE = 3'd0, W_PORT = 3'd1, W_IN = 3'd2, W_EMPTY = 3'd3, W_SOLO = 3'd4,
+             W_SOME = 3'd5, W_ROOM = 3'd6, W_POLL = 3'd7;
+
+  // ---- registers a copy inherits ----
+  reg [15:0] x, y, z, p, q, hr, pins;
+  reg [ 8:0] h;
+  reg [12:0] mode;
+  reg [ 6:0] guard;
+  reg [16:0] d;
+  reg [ 1:0] hs;
+  reg ls, lb, dv, doe, cv, coe, dd, cd, ckd, ind;
+  reg [2:0] rc;
+
+  assign ctx = {y, z, p, q, hr, pins, h, mode, guard, d, hs, ls, lb, dv, doe, cv, coe, dd, cd,
+                ckd, ind, rc, x};
+  wire [15:0] l_y, l_z, l_p, l_q, l_hr, l_pins, l_x;
+  wire [ 8:0] l_h;
+  wire [12:0] l_mode;
+  wire [ 6:0] l_guard;
+  wire [16:0] l_d;
+  wire [ 1:0] l_hs;
+  wire l_ls, l_lb, l_dv, l_doe, l_cv, l_coe, l_dd, l_cd, l_ckd, l_ind;
+  wire [2:0] l_rc;
+  assign {l_y, l_z, l_p, l_q, l_hr, l_pins, l_h, l_mode, l_guard, l_d, l_hs, l_ls, l_lb, l_dv,
+          l_doe, l_cv, l_coe, l_dd, l_cd, l_ckd, l_ind, l_rc, l_x} = load_ctx;
+
+  // ---- port state ----
+  reg run, str, ph, first, sk, rf;
+  reg [ 3:0] n;
+  reg [ 4:0] rem;
+  reg [11:0] ea, eb;
+  reg [15:0] dr;
+  reg [2:0] w, wch;
+
+  wire m_inv_in = mode[0], m_inv_ck = mode[1], m_inv_out = mode[2], m_lsb = mode[3];
+  wire m_nrzi = mode[4], m_diff = mode[5], m_od = mode[6], m_sync = mode[7], m_limit = mode[8];
+  wire [2:0] m_stuff = mode[11:9];
+  wire m_same = mode[12];
+
+  // ---- wires seen by this thread ----
+  wire [31:0] pinx = {8'hff, pin};
+  wire in = pinx[pins[4:0]] ^ m_inv_in;
+  wire ck = pinx[pins[9:5]] ^ m_inv_ck;
+
+  // ---- trigger ----
+  wire has_b = |eb[11:9];
+  wire [11:0] cur = ph ? eb : ea;
+  wire [2:0] trig = first ? T_NOW : cur[11:9];
+  wire is_time = (trig == T_P) | (trig == T_Q);
+  wire is_edge = (trig == T_RISE) | (trig == T_FALL) | (trig == T_EDGE);
+  wire is_high = (trig == T_HIGH);
+  wire [16:0] age = now - d;
+  wire hit = ~age[16];
+  wire ck_edge = ck ^ ckd;
+  reg fire0;
+  always @* begin
+    case (trig)
+      T_NOW:   fire0 = 1'b1;
+      T_P:     fire0 = hit;
+      T_Q:     fire0 = hit;
+      T_RISE:  fire0 = ck & ~ckd;
+      T_FALL:  fire0 = ~ck & ckd;
+      T_EDGE:  fire0 = ck_edge;
+      T_HIGH:  fire0 = ck & hit;
+      default: fire0 = 1'b1;
+    endcase
+  end
+  wire resync = m_sync & is_time & ck_edge & ~fire0;
+  wire hold_high = is_high & ~ck;
+
+  // ---- sample and claims ----
+  // edges read data from one clock earlier, before its sender can change
+  wire raw = is_edge ? ind : in;
+  wire bit_in = m_nrzi ? ~(raw ^ ls) : raw;
+  wire [3:0] idx = m_lsb ? (n + 4'd1 - rem[3:0]) : (rem[3:0] - 4'd1);
+  wire dr_bit = dr[idx];
+  wire line = dv ^ m_inv_out;
+  reg bad0;
+  always @* begin
+    case (cur[2:0])
+      3'd0: bad0 = 1'b0;
+      3'd1: bad0 = raw;
+      3'd2: bad0 = ~raw;
+      3'd3: bad0 = raw ^ line;
+      3'd4: bad0 = bit_in ^ dr_bit;
+      3'd5: bad0 = raw ^ ls;
+      3'd6: bad0 = ~(raw ^ ls);
+      default: bad0 = ~(raw ^ ck);
+    endcase
+  end
+
+  // ---- bit stuffing ----
+  wire [2:0] da = ea[7:5], db = eb[7:5];
+  wire a_bit = (da == 3'd1) | (da == 3'd2);
+  wire b_bit = has_b & ((db == 3'd1) | (db == 3'd2));
+  wire has_out = a_bit | b_bit;
+  wire has_in = ea[8] | (has_b & eb[8]);
+  wire samp = cur[8];
+  wire [2:0] dcode = cur[7:5];
+  wire is_bit = (dcode == 3'd1) | (dcode == 3'd2);
+  wire first_use = has_out ? (ph ? (is_bit & ~a_bit) : is_bit) : (ph ? (samp & ~ea[8]) : samp);
+  wire st_on = |m_stuff;
+  wire owe = st_on & (rc == m_stuff);
+  wire st_bit = m_same & ~lb;
+  wire tx_bit = owe ? st_bit : dr_bit;
+  wire ubit = has_out ? tx_bit : bit_in;
+  wire [2:0] rc_run = m_same ? ((rc != 3'd0 && ubit == lb) ? rc + 3'd1 : 3'd1)
+                             : (ubit ? rc + 3'd1 : 3'd0);
+  wire [2:0] rc_use = owe ? {2'b00, m_same} : rc_run;
+  wire [2:0] rc_n = first_use ? (st_on ? rc_use : 3'd0) : rc;
+  wire owe_n = st_on & (rc_n == m_stuff);
+  wire sk_now = first_use ? owe : sk;
+  wire bad_st = ~has_out & first_use & owe & (bit_in ^ st_bit);
+
+  wire bad = bad0 | bad_st;
+  wire gone = guard[6] & (pinx[guard[4:0]] == guard[5]);
+  wire over = m_limit & is_edge & hit & ~fire0;
+  wire p_bad = run & (gone | over | (fire0 & bad));
+  wire go = run & fire0 & ~bad & ~gone;
+  assign refute = alive & (p_bad | (x_here & x_bad));
+  wire live_on = refute & ~die;
+
+  // ---- next position ----
+  wire it_end = ph | ~has_b;
+  wire [4:0] rem_n = rem - {4'd0, ~sk_now & (rem != 5'd0)};
+  wire w_end = it_end & (rem_n == 5'd0) & ~owe_n;
+  wire refill = ~has_out | (hs == H_OUT);
+  wire last = w_end & ~(str & refill);
+
+  // ---- time of last event, or of next one while running ----
+  wire [2:0] nt = it_end ? ea[11:9] : eb[11:9];
+  wire [2:0] at = x_insn[29] ? T_NOW : x_insn[23:21];
+  wire arm = x_here & x_ev;
+  wire [2:0] st = arm ? at : nt;
+  wire st_p = (st == T_P) | (st == T_HIGH);
+  wire st_q = (st == T_Q) | (m_limit & ((st == T_RISE) | (st == T_FALL) | (st == T_EDGE)));
+  wire re_q = run & resync, re_p = run & hold_high;
+  wire from_now = run & (re_q | re_p | ~(is_time | is_high));
+  wire use_p = re_p | (~re_q & st_p);
+  wire use_q = re_q | (~re_p & st_q);
+  wire [16:0] base = from_now ? now : d;
+  wire [16:0] sum = base + {1'b0, (p & {16{use_p}}) | (q & {16{use_q}})};
+
+  // ---- drive ----
+  wire [2:0] ccode = {1'b0, cur[4:3]};
+  wire drv_d = go & (dcode != 3'd0);
+  wire drv_c = go & ((ccode != 3'd0) | (m_diff & drv_d));
+  reg lvl, rel;
+  always @* begin
+    rel = 1'b0;
+    case (dcode)
+      3'd1: lvl = m_nrzi ? (line ^ ~tx_bit) : tx_bit;
+      3'd2: lvl = m_nrzi ? (line ^ tx_bit) : ~tx_bit;
+      3'd3: lvl = 1'b0;
+      3'd4: lvl = 1'b1;
+      3'd5: begin
+        lvl = 1'b1;
+        rel = 1'b1;
+      end
+      3'd6: lvl = raw;
+      default: lvl = ~line;
+    endcase
+  end
+  wire c_auto = m_diff & (ccode == 3'd0);
+  wire c_lvl = c_auto ? ~lvl : (ccode != 3'd1);
+  wire c_rel = c_auto ? rel : (ccode == 3'd3);
+  wire dv_n = drv_d ? (lvl ^ m_inv_out) : dv;
+  wire doe_n = drv_d ? ~(rel | (m_od & lvl)) : doe;
+  wire cv_n = drv_c ? (c_lvl ^ m_inv_ck) : cv;
+  wire coe_n = drv_c ? ~(c_rel | (m_od & c_lvl)) : coe;
+
+  // only a lone survivor reaches a real wire, others stay pending
+  assign dw = alive & solo & (drv_d | dd);
+  assign dw_val = dv_n;
+  assign dw_oe = doe_n;
+  assign dw_idx = pins[14:10];
+  assign cw = alive & solo & (drv_c | cd);
+  assign cw_val = cv_n;
+  assign cw_oe = coe_n;
+  assign cw_idx = pins[9:5];
+
+  // ---- blocked or ready ----
+  reg wake;
+  always @* begin
+    case (w)
+      W_PORT:  wake = ~run | rf;
+      W_IN:    wake = (hs == H_IN) | rf;
+      W_EMPTY: wake = (hs == H_EMPTY) | rf;
+      W_SOLO:  wake = solo;
+      W_SOME:  wake = q_some[wch];
+      W_ROOM:  wake = q_room[wch];
+      default: wake = 1'b1;
+    endcase
+  end
+  assign elig = alive & (w == W_NONE);
+  assign run_o = run;
+  assign rf_o = rf;
+  assign hs_o = hs;
+
+  wire deliver = go & w_end & has_in;
+  wire [15:0] dr_mask = 16'd1 << idx;
+  wire [15:0] dr_n = (samp & ~sk_now & (rem != 5'd0)) ?
+                     ((dr & ~dr_mask) | (dr_mask & {16{bit_in}})) : dr;
+
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      alive <= 1'b0;
+      root <= ID;
+      pc <= 9'd0;
+      late <= 1'b0;
+      {run, str, ph, first, sk, rf} <= 6'd0;
+      n <= 4'd0;
+      rem <= 5'd0;
+      ea <= 12'd0;
+      eb <= 12'd0;
+      dr <= 16'd0;
+      w <= W_NONE;
+      wch <= 3'd0;
+      {x, y, z, p, q, hr} <= 96'd0;
+      pins <= 16'hffff;
+      h <= 9'd0;
+      mode <= 13'd0;
+      guard <= 7'd0;
+      d <= 17'd0;
+      hs <= H_EMPTY;
+      {ls, lb, dv, doe, cv, coe, dd, cd, ckd, ind} <= 10'd0;
+      rc <= 3'd0;
+    end else if (load) begin
+      alive <= 1'b1;
+      root <= load_root;
+      pc <= load_pc;
+      late <= 1'b0;
+      {run, str, ph, first, sk, rf} <= 6'd0;
+      w <= W_NONE;
+      x <= {12'd0, load_x};
+      {y, z, p, q, hr, h, d} <= {l_y, l_z, l_p, l_q, l_hr, l_h, l_d};
+      pins <= load_fresh ? 16'hffff : l_pins;
+      mode <= load_fresh ? 13'd0 : l_mode;
+      guard <= load_fresh ? 7'd0 : l_guard;
+      hs <= load_fresh ? H_EMPTY : l_hs;
+      {ls, lb, dv, doe, cv, coe, dd, cd, ckd, ind} <= load_fresh ? 10'd0 :
+          {l_ls, l_lb, l_dv, l_doe, l_cv, l_coe, l_dd, l_cd, l_ckd, l_ind};
+      rc <= load_fresh ? 3'd0 : l_rc;
+    end else begin
+      ckd <= ck;
+      ind <= in;
+
+      // registers
+      if (wb_en) begin
+        case (wb_dst)
+          4'd0: x <= wb_data;
+          4'd1: y <= wb_data;
+          4'd2: z <= wb_data;
+          4'd3: p <= wb_data;
+          4'd4: q <= wb_data;
+          4'd7: h <= wb_data[8:0];
+          4'd8: pins <= wb_data;
+          4'd9: mode <= wb_data[12:0];
+          4'd10: guard <= wb_data[6:0];
+          default: ;
+        endcase
+      end
+      if (wb_yen) y <= wb_y;
+
+      // word register, shared by both directions
+      if (x_take) hs <= H_EMPTY;
+      if (wb_en && wb_dst == 4'd5) begin
+        hr <= wb_data;
+        hs <= H_OUT;
+      end
+      if (arm) begin
+        dr <= (hs == H_OUT) ? hr : 16'd0;
+        if (hs == H_OUT) hs <= H_EMPTY;
+      end
+      if (x_here & x_idle) hs <= H_EMPTY;
+
+      // port
+      if (arm) begin
+        run <= 1'b1;
+        first <= x_insn[29];
+        str <= x_insn[28];
+        n <= x_insn[27:24];
+        rem <= {1'b0, x_insn[27:24]} + 5'd1;
+        ea <= x_insn[23:12];
+        eb <= x_insn[11:0];
+        ph <= 1'b0;
+        sk <= 1'b0;
+      end else if (p_bad | (x_here & x_idle)) begin
+        run <= 1'b0;
+      end else if (go) begin
+        first <= 1'b0;
+        ph <= ~it_end;
+        sk <= it_end ? 1'b0 : sk_now;
+        rc <= rc_n;
+        if (first_use & st_on) lb <= ubit;
+        if (samp) ls <= raw;
+        dr <= dr_n;
+        if (it_end) rem <= rem_n;
+        if (w_end) begin
+          if (last) run <= 1'b0;
+          rem <= {1'b0, n} + 5'd1;
+          dr <= has_out ? hr : 16'd0;
+          if (has_in) hr <= dr_n;
+          hs <= has_in ? H_IN : ((str & has_out) ? H_EMPTY : hs);
+        end
+      end
+      if (run & resync & ~p_bad) ph <= has_b;
+
+      if (arm) d <= sum;
+      else if (run) begin
+        if (p_bad) d <= (fire0 & (is_time | is_high)) ? d : (over ? d : now);
+        else if (go) d <= last ? base : sum;
+        else if (re_q | re_p) d <= sum;
+      end
+
+      {dv, doe, cv, coe} <= {dv_n, doe_n, cv_n, coe_n};
+      dd <= (dd | drv_d) & ~solo;
+      cd <= (cd | drv_c) & ~solo;
+      if (wb_en && wb_dst == 4'd9) begin
+        rc <= 3'd0;
+        lb <= 1'b0;
+      end
+
+      if (go & is_time & (now != d)) late <= 1'b1;
+      if (deliver & (hs == H_IN) & ~x_take) late <= 1'b1;
+
+      // flow
+      if (x_here) begin
+        if (~x_wait) pc <= x_pc;
+        w <= x_wait ? x_kind : ((x_ev & ~x_insn[28]) ? W_PORT : W_NONE);
+        wch <= x_ch;
+        if (x_toh) begin
+          pc <= h;
+          rf <= 1'b0;
+        end
+      end else if (wake) begin
+        w <= W_NONE;
+      end
+      if (x_here & x_idle) rf <= 1'b0;
+      if (live_on) begin
+        if (p_bad & str & ~(x_here & x_bad)) rf <= 1'b1;
+        else pc <= h;
+      end
+
+      if (die | (x_here & x_halt)) begin
+        alive <= 1'b0;
+        run   <= 1'b0;
+      end
+    end
+  end
+
+endmodule
