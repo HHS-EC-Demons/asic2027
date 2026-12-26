@@ -28,7 +28,7 @@ def ask(name, text, waves=None, high=(), low=(), **kw):
 
 def case(name):
     text, changes, kw = ASKS[name]
-    prog = asm.assemble(START + text, name)
+    prog = asm.assemble(START + text + "\n halt\n", name)
     for i in range(16):
         prog.data.setdefault(i, 0xEE00 + i)
     return Case(prog, changes, **kw)
