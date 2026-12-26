@@ -67,3 +67,42 @@ async def pad_device(dut, bits):
         want = buttons << 4 | 15
         assert await pads.console(b, n) == want >> (bits + 4 - n)
     assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+async def playstation_host(dut):
+    c, b = await on_board(dut)
+    p = pads.PsxPad(b)
+    await c.run("psx_host")
+    cocotb.start_soon(p.run())
+    for p.buttons in (0xFFFF, 0xBFF7, 0x1234):
+        await c.push(0, [0x01, 0x42, 0x00, 0x00, 0x100])
+        assert await c.drain(1, 5) == [0xFF, 0x41, 0x5A, p.buttons & 255, p.buttons >> 8]
+    assert p.heard == [0x01, 0x42, 0, 0, 0] * 3
+    # nobody answers for a memory card, so its first byte ends that frame
+    await c.push(0, [0x81])
+    assert await c.drain(1, 1) == [0x1FF]
+    await c.push(0, [0x01, 0x42, 0x00, 0x00, 0x100])
+    assert (await c.drain(1, 5))[1] == 0x41
+    assert abs(p.fastest - 240 * CLK_PS) < 50
+    assert not b.clashes
+    assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+@cocotb.parametrize(khz=[250, 500])
+async def playstation_pad(dut, khz):
+    c, b = await on_board(dut)
+    h = pads.PsxConsole(b, khz)
+    await c.run("psx_pad")
+    poll = [0x01, 0x42, 0, 0, 0]
+    assert await h.frame(poll) == [0xFF, 0x41, 0x5A, 0xFF, 0xFF]
+    for v in (0xFFF7, 0x3CA5):
+        await c.write(0, [v])
+        assert await h.frame(poll) == [0xFF, 0x41, 0x5A, v & 255, v >> 8]
+    assert all(2_000 < w < 12_000 for w in h.waits) and len(h.waits) == 12
+    # a memory card shares these wires, so this pad stays quiet
+    assert await h.frame([0x81, 0x52]) == [0xFF]
+    assert await h.frame(poll) == [0xFF, 0x41, 0x5A, 0xA5, 0x3C]
+    assert not b.clashes
+    assert (await c.status())["late"] == 0
