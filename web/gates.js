@@ -133,7 +133,10 @@ class Gates {
   run(to) {
     const { pins, log, core } = this;
     for (let n = log.length; n === log.length;) {
-      for (n = 0; n < log.length && this.next < pins.length && pins[this.next] < to;) log[n++] = pins[this.next++];
+      for (n = 0; n < log.length && this.next < pins.length && pins[this.next] < to; n += 2, this.next += 2) {
+        log[n] = pins[this.next];
+        log[n + 1] = pins[this.next + 1];
+      }
       core.run(n, n === log.length ? log[n - 2] : to);
     }
   }
