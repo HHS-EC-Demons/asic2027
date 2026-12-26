@@ -62,8 +62,10 @@ slots:  mov io, x
         dec z, slots
         jr y
 
-reset:  ld p, [my+RESET]
-        do 1 { now: d0 ; p: dz }
+reset:  ld p, [my+GAP]
+        do 1 { now: ; p: d0 }
+        ld p, [my+RESET]
+        do 1 { p: dz }
         ld p, [my+LOOK]
         do 1 { p: get }
         mov x, io
