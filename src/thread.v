@@ -149,19 +149,6 @@ module thread #(
   wire [3:0] idx = m_lsb ? (n + 4'd1 - rem[3:0]) : (rem[3:0] - 4'd1);
   wire dr_bit = dr[idx];
   wire line = dv ^ m_inv_out;
-  reg bad0;
-  always @* begin
-    case (cur[2:0])
-      3'd0: bad0 = 1'b0;
-      3'd1: bad0 = raw;
-      3'd2: bad0 = ~raw;
-      3'd3: bad0 = raw ^ line;
-      3'd4: bad0 = bit_in ^ tx_bit;
-      3'd5: bad0 = raw ^ ls;
-      3'd6: bad0 = ~(raw ^ ls);
-      default: bad0 = ~(raw ^ ck);
-    endcase
-  end
 
   // ---- bit stuffing ----
   wire [2:0] da = ea[7:5], db = eb[7:5];
@@ -188,6 +175,19 @@ module thread #(
   wire owe_n = st_on & (has_out | has_in) & (rc_n == m_stuff);
   wire sk_now = first_use ? owe : sk;
   wire bad_st = ~has_out & first_use & owe & (bit_in ^ st_bit);
+  reg bad0;
+  always @* begin
+    case (cur[2:0])
+      3'd0: bad0 = 1'b0;
+      3'd1: bad0 = raw;
+      3'd2: bad0 = ~raw;
+      3'd3: bad0 = raw ^ line;
+      3'd4: bad0 = bit_in ^ tx_bit;
+      3'd5: bad0 = raw ^ ls;
+      3'd6: bad0 = ~(raw ^ ls);
+      default: bad0 = ~(raw ^ ck);
+    endcase
+  end
 
   wire bad = bad0 | bad_st;
   wire gone = guard[6] & (pinx[guard[4:0]] == guard[5]);
