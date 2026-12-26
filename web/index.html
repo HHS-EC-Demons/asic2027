@@ -64,14 +64,8 @@
     <ol id="bytes" aria-label="Bytes read by chip"></ol>
   </section>
 
-  <div id="stage">
-    <canvas id="waves" tabindex="0" role="img" aria-describedby="keys"
-      aria-label="Four wires over time, four tape wires as guesses hear them, and one lane for each of 16 thread slots"></canvas>
-    <aside>
-      <h2>Removed guesses</h2>
-      <ol id="log"></ol>
-    </aside>
-  </div>
+  <canvas id="waves" tabindex="0" role="img" aria-describedby="keys"
+    aria-label="Four wires over time, four tape wires as guesses hear them, and one lane for each of 16 thread slots"></canvas>
 
   <section id="controls" aria-label="Time">
     <p id="detail" aria-live="polite">Chip is loading.</p>
@@ -94,8 +88,13 @@
       <span class="pair"><button type="button" id="roundLast" disabled>Prev round</button><button type="button" id="roundNext" disabled>Next round</button></span>
       <span class="pair"><button type="button" id="all" disabled>Whole run</button><button type="button" id="out" disabled aria-label="Zoom out">−</button><button type="button" id="in" disabled aria-label="Zoom in">+</button></span>
     </div>
-    <p id="keys">Tape rows show what guesses hear. From round 2 on they replay one recording 8 times faster. A cross marks a failed claim, a line marks a copy cut by its winner. Arrow keys move time, page keys change round, plus and minus zoom.</p>
+    <p id="keys">Tape rows show what guesses hear. From round 2 on they replay one recording 8 times faster. A cross marks a failed claim, a line marks a copy its winner cut. Arrow keys move time, page keys change round, plus and minus zoom.</p>
   </section>
+
+  <aside>
+    <h2>Removed guesses</h2>
+    <ol id="log"></ol>
+  </aside>
 </main>
 
 <main id="programs" hidden>
