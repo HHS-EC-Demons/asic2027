@@ -110,3 +110,60 @@ word:   mov y, io
         beq y, 0, give
         mov y, 1
         jmp give
+
+# sends command x with argument 0 and ends its frame
+plain:  st x, [CMD]
+        st zero, [HIGH]
+        st zero, [LOW]
+        mov q, z
+        jal z, ask
+        mov z, q
+end:    pin uio0, high
+        do 1 { now: }
+        do 8 { p: c1 ; p: c0 }
+        jr z
+
+# reads 4 bytes after a response, keeps last 2 in y
+tail:   do 16 { p: c1 ; p: c0 }
+        do 16 { p: c1 ; p: get c0 }
+        mov y, io
+        jmp end
+
+# sends a command, y is its first response byte, 0xff for none
+ask:    st z, [4]
+        mov x, 0
+        ld y, [CMD]
+        rev y, y, 8
+        crc y, 8, slot1
+        ld y, [HIGH]
+        rev y, y, 16
+        crc y, 8, slot1
+        shr y, 8
+        crc y, 8, slot1
+        ld y, [LOW]
+        rev y, y, 16
+        crc y, 8, slot1
+        shr y, 8
+        crc y, 8, slot1
+        rev x, x, 7
+        shl x, 1
+        or x, 1
+        pin uio0, low
+        do 1 { now: }
+        do 8 { p: c1 ; p: c0 }
+        ld io, [CMD]
+        do 8 now { p: put c0 ; p: c1 }
+        ld io, [HIGH]
+        do 16 now { p: put c0 ; p: c1 }
+        ld io, [LOW]
+        do 16 now { p: put c0 ; p: c1 }
+        mov io, x
+        do 8 now { p: put c0 ; p: c1 }
+        do 1 { now: d1 c0 }
+        mov x, 10
+resp:   do 8 { p: c1 ; p: get c0 }
+        mov y, io
+        bclr y, 7, got
+        dec x, resp
+got:    ld z, [4]
+        jr z
