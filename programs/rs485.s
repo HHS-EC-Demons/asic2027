@@ -29,16 +29,24 @@ byte:   and y, x, 0xff
 last:   pin uo1, low            # stop bit just ended
         jmp send
 
-recv:   wire in=ui0 ck=ui0
+recv:   wire in=ui0 ck=ui0 out=net0
         mov p, BIT
         mov q, BIT/2
-        mov h, hunt
-hunt:   do 1 { fall: ; q: is0 }
-data:   do 9 { p: get }
-        do 1 stream { fall: ; q: is0 put }      # put drives nothing but ends this after one start
-        mov x, io
+        do 1 { now: d0 }
+        spawn words
+        mov h, find
+find:   do 1 { fall: }
+        do 1 { q: is0 }
+bits:   do 8 { p: dflip }       # net0 flips in the middle of each bit
+        do 1 { p: dflip ; fall: }       # next start may come at once after a stop bit
+        do 1 { q: is0 }
+        jmp bits
+
+words:  wire in=ui0 ck=net0
+        do 9 stream { edge: get }
+word:   mov x, io
         and y, x, 0xff
         bset x, 8, good
         or y, 0x8000
 good:   push 1, y
-        jmp data
+        jmp word
