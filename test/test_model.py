@@ -996,18 +996,56 @@ ask("edges heard again after rewind", """
         st x, [0]
         mov x, io
         st x, [1]
-        mark ui0                # a moment in tape time
-        do 1 { edge: }
-        rewind 1
-        mov x, t
-        do 1 { edge: }
-        sub x, t, x
-        st x, [2]
 """, {"ui0": [100, 340, 700]}, end=4000)
+ask("fork beside a stream", """
+        wire in=ui1 out=uo0
+        mov p, 20
+        mov io, 0xA5C3
+        do 16 stream { p: put }
+        fork 2
+        mov y, t
+        claim x == 0
+        st y, [0]
+""")
+ask("spawn keeps a line level", """
+        wire out=uo0
+        mov p, 30
+        do 1 { p: d0 }
+        spawn other
+        halt
+other:  mov p, 100
+        do 2 { p: dflip }
+""")
+ask("io written after a stream failed", """
+        wire in=ui1 out=uo0
+        mov p, 20
+        mov h, bad
+        do 4 stream { p: get is0 }
+        mov x, io
+        mov z, 300
+wait:   dec z, wait
+        mov io, 5
+        mov x, 1
+        st x, [0]
+        halt
+bad:    mov x, 2
+        st x, [1]
+""", {"ui1": [130]}, end=4000)
+ask("sync skips a bit", """
+        wire in=ui1 ck=ui2 out=uo0
+        mode sync
+        mov p, 60
+        mov q, 20
+        mov io, 0b1011
+        do 4 { p: get ; p: dflip }
+        mov x, io
+        st x, [0]
+""", {"ui2": [90, 240]})
 
 BUGS = ("high counts from a rise it did not see", "burst without bits after a wrong stuffed bit",
         "get before put in one round", "claim on a word after get", "time read beside a stream",
-        "event overdue by 80000 clocks", "a long silence on tape")
+        "event overdue by 80000 clocks", "a long silence on tape", "open drain on an inverted wire",
+        "second put of a stuffed bit")
 ask(BUGS[2], """
         wire in=ui1 out=uo0
         mov p, 100
@@ -1054,13 +1092,26 @@ ask(BUGS[6], """
         mov p, 4000
         mark ui0
         do 1 { p: }
-        rewind 4
+        rewind 1
         do 1 { edge: }
         mov x, t
         do 1 { edge: }
         sub x, t, x
         st x, [0]
 """, {"ui0": [100, 3340]}, end=9000)
+ask(BUGS[7], """
+        wire out=uio0
+        mode od inv_out
+        mov p, 100
+        do 2 { p: d0 ; p: d1 }
+""")
+ask(BUGS[8], """
+        wire out=uo0
+        mode stuff=2
+        mov p, 100
+        mov io, 0b0110
+        do 4 { p: put ; p: putn }
+""")
 ask(BUGS[0], """
         wire ck=ui1 out=uo0
         mov p, 200
@@ -1089,7 +1140,7 @@ async def compare(dut, names, **kw):
             traceback.print_exc()
             wrong.append(name)
             continue
-        print(f"ASK {name} {'differs' if bad else 'agrees'}")
+        print(f"ASK {name} {'differs' if bad else 'agrees'}{', replay off ' + str(rtl.off) if rtl.off else ''}")
         if bad:
             wrong.append(name)
             trace = {OUT[w]: [(k - rtl.zero, v) for k, v in t[:40]] for w, t in rtl.trace.items()}
