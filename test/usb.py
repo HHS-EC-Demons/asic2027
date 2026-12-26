@@ -7,6 +7,8 @@ import cocotb
 from cocotb.triggers import Event, First, Timer
 from cocotb.utils import get_sim_time
 
+from bits import crc, to_bits, to_bytes
+
 OUT, IN, SOF, SETUP = 0x1, 0x9, 0x5, 0xD
 DATA0, DATA1 = 0x3, 0xB
 ACK, NAK, STALL = 0x2, 0xA, 0xE
@@ -14,26 +16,6 @@ ACK, NAK, STALL = 0x2, 0xA, 0xE
 
 def pid(p):
     return p | (~p & 15) << 4
-
-
-def crc(bits, poly, n):
-    """high bit first long division as chapter 8 draws it, remainder inverted"""
-    r = (1 << n) - 1
-    for b in bits:
-        top = r >> (n - 1) & 1 ^ b
-        r = r << 1 & (1 << n) - 1
-        if top:
-            r ^= poly
-    r ^= (1 << n) - 1
-    return [r >> i & 1 for i in range(n - 1, -1, -1)]
-
-
-def to_bits(data):
-    return [b >> i & 1 for b in data for i in range(8)]
-
-
-def to_bytes(bits):
-    return [sum(bits[i + k] << k for k in range(8)) for i in range(0, len(bits), 8)]
 
 
 def token(p, addr, end):
