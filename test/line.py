@@ -15,12 +15,15 @@ class Line:
     async def run(self):
         while True:
             await First(*(s.value_change for s in self.signals))
-            t, v = get_sim_time("ps"), self.level()
-            if t == self.times[-1]:
-                self.levels[-1] = v
-            elif v != self.levels[-1]:
-                self.times.append(t)
-                self.levels.append(v)
+            self.note()
+
+    def note(self):
+        t, v = get_sim_time("ps"), self.level()
+        if t == self.times[-1]:
+            self.levels[-1] = v
+        elif v != self.levels[-1]:
+            self.times.append(t)
+            self.levels.append(v)
 
     def at(self, t):
         return self.levels[bisect_right(self.times, t) - 1]
