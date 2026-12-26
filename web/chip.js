@@ -164,8 +164,9 @@ function town(light) {
   // shared logic, low fields between our memories
   for (const [left, low, nx, ny] of [[440, 8, 74, 14], [1444, 206, 19, 23]]) {
     for (let i = 0; i < nx * ny; i++) {
-      if (rand() < 0.1) continue;
-      const x = left + (i % nx + 0.5) * 13.3, y = low + (Math.floor(i / nx) + 0.5) * 13.2, high = 0.014 + rand() ** 3 * 0.07;
+      const x = left + (i % nx + 0.5) * 13.3, y = low + (Math.floor(i / nx) + 0.5) * 13.2;
+      if (rand() < 0.1 || Math.abs(y - STREET) < 21) continue; // our street runs through
+      const high = 0.014 + rand() ** 3 * 0.07;
       at.push([dieX(x), DIE.top, dieZ(y), 0, 0.022, high, 0.021]);
       tint.push(color.setHSL(0.08 + rand() * 0.06, 0.35, 0.12 + rand() * 0.08).clone());
       who.push(-1, rand(), high, 0.4);

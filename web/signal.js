@@ -96,8 +96,8 @@ function inward(trace, i, s) {
   const legs = [[v(s * 3.05, 0.09, i * PIN), 0.12, FLAT, 0], [v(s * 2.86, 0.31, i * PIN), 0.12, FLAT, 0], [v(s * 2.52, 0.31, i * PIN), 0.12, FLAT, 0]];
   const gold = [[v(lx, 0.305, lz), 0.1, 0.5, 0], [v(tip[0], 0.305, tip[1]), 0.06, 0.4, 0]];
   const wire = bond(tip, pad).getPoints(14).map((p) => [p, 0.035, SMALL * 1.6, 0]);
-  const bend = Math.abs(pad[1] - lane);
-  const die = [[v(pad[0] - s * 0.04, DIE.top + 0.004, pad[1]), 0.02, SMALL, 0.2], [v(pad[0] - s * (0.04 + bend), DIE.top + 0.004, lane), 0.012, SMALL, 0.6]];
+  const edge = s * (DIE.w / 2 - 0.009 - (i + 1.5) * 0.011), top = DIE.top + 0.004; // up along a free edge, then into our street
+  const die = [[v(pad[0], top, pad[1]), 0.016, SMALL, 0], [v(edge, top, pad[1]), 0.012, SMALL, 0], [v(edge, top, lane), 0.012, SMALL, 0], [v(edge - s * 0.06, top, lane), 0.012, SMALL, 0.6]];
   return { ends, rest: [...legs, ...gold, ...wire, ...die], lane };
 }
 
