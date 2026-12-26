@@ -13,6 +13,8 @@ module thread #(
     input wire rst_n,
     input wire [23:0] pin,  // settled levels
     input wire [16:0] now,
+    input wire [16:0] tn,     // time on tape
+    input wire        act,    // may touch real wires
 
     // take over this slot, either clean or as a copy of another thread
     input  wire         load,
@@ -20,8 +22,8 @@ module thread #(
     input  wire [  3:0] load_x,
     input  wire [  3:0] load_root,
     input  wire [  8:0] load_pc,
-    input  wire [172:0] load_ctx,
-    output wire [172:0] ctx,
+    input  wire [173:0] load_ctx,
+    output wire [173:0] ctx,
 
     // pipeline side
     input  wire        x_here,    // instruction for this slot is in execute
@@ -58,6 +60,8 @@ module thread #(
     output reg  [ 8:0] pc,
     output wire        run_o,
     output wire        rf_o,
+    output wire        hold,     // busy between ports, so tape must stop
+    output wire        tape_o,
     output wire [ 1:0] hs_o,
     output reg         late,
 
@@ -81,7 +85,7 @@ module thread #(
   // ---- registers a copy inherits ----
   reg [15:0] x, y, z, p, q, hr, pins;
   reg [ 8:0] h;
-  reg [12:0] mode;
+  reg [13:0] mode;
   reg [ 6:0] guard;
   reg [16:0] d;
   reg [ 1:0] hs;
@@ -92,7 +96,7 @@ module thread #(
                 ckd, ind, rc, x};
   wire [15:0] l_y, l_z, l_p, l_q, l_hr, l_pins, l_x;
   wire [ 8:0] l_h;
-  wire [12:0] l_mode;
+  wire [13:0] l_mode;
   wire [ 6:0] l_guard;
   wire [16:0] l_d;
   wire [ 1:0] l_hs;
@@ -112,7 +116,7 @@ module thread #(
   wire m_inv_in = mode[0], m_inv_ck = mode[1], m_inv_out = mode[2], m_lsb = mode[3];
   wire m_nrzi = mode[4], m_diff = mode[5], m_od = mode[6], m_sync = mode[7], m_limit = mode[8];
   wire [2:0] m_stuff = mode[11:9];
-  wire m_same = mode[12];
+  wire m_same = mode[12], m_tape = mode[13];
 
   // ---- wires seen by this thread ----
   wire [31:0] pinx = {8'hff, pin};
@@ -126,7 +130,8 @@ module thread #(
   wire is_time = (trig == T_P) | (trig == T_Q);
   wire is_edge = (trig == T_RISE) | (trig == T_FALL) | (trig == T_EDGE);
   wire is_high = (trig == T_HIGH);
-  wire [16:0] age = now - d;
+  wire [16:0] t = m_tape ? tn : now;
+  wire [16:0] age = t - d;
   wire hit = ~age[16];
   wire ck_edge = ck ^ ckd;
   reg fire0;
@@ -217,7 +222,7 @@ module thread #(
   wire from_now = run & (re_q | re_p | ~(is_time | is_high));
   wire use_p = re_p | (~re_q & st_p);
   wire use_q = re_q | (~re_p & st_q);
-  wire [16:0] base = from_now ? now : d;
+  wire [16:0] base = from_now ? t : d;
   wire [16:0] sum = base + {1'b0, (p & {16{use_p}}) | (q & {16{use_q}})};
 
   // ---- drive ----
@@ -248,12 +253,12 @@ module thread #(
   wire cv_n = drv_c ? (c_lvl ^ m_inv_ck) : cv;
   wire coe_n = drv_c ? ~(c_rel | (m_od & c_lvl)) : coe;
 
-  // only a lone survivor reaches a real wire, others stay pending
-  assign dw = alive & solo & (drv_d | dd);
+  // only a lone survivor in real time reaches a wire, others stay pending
+  assign dw = alive & act & (drv_d | dd);
   assign dw_val = dv_n;
   assign dw_oe = doe_n;
   assign dw_idx = pins[14:10];
-  assign cw = alive & solo & (drv_c | cd);
+  assign cw = alive & act & (drv_c | cd);
   assign cw_val = cv_n;
   assign cw_oe = coe_n;
   assign cw_idx = pins[9:5];
@@ -274,6 +279,8 @@ module thread #(
   assign elig = alive & (w == W_NONE);
   assign run_o = run;
   assign rf_o = rf;
+  assign tape_o = m_tape;
+  assign hold = alive & m_tape & ~run & ~w[2];
   assign hs_o = hs;
 
   wire deliver = go & w_end & has_in;
@@ -298,7 +305,7 @@ module thread #(
       {x, y, z, p, q, hr} <= 96'd0;
       pins <= 16'hffff;
       h <= 9'd0;
-      mode <= 13'd0;
+      mode <= 14'd0;
       guard <= 7'd0;
       d <= 17'd0;
       hs <= H_EMPTY;
@@ -314,7 +321,7 @@ module thread #(
       x <= {12'd0, load_x};
       {y, z, p, q, hr, h, d} <= {l_y, l_z, l_p, l_q, l_hr, l_h, l_d};
       pins <= load_fresh ? 16'hffff : l_pins;
-      mode <= load_fresh ? 13'd0 : l_mode;
+      mode <= load_fresh ? 14'd0 : l_mode;
       guard <= load_fresh ? 7'd0 : l_guard;
       hs <= load_fresh ? H_EMPTY : l_hs;
       {ls, lb, dv, doe, cv, coe, dd, cd, ckd, ind} <= load_fresh ? 10'd0 :
@@ -334,7 +341,7 @@ module thread #(
           4'd4: q <= wb_data;
           4'd7: h <= wb_data[8:0];
           4'd8: pins <= wb_data;
-          4'd9: mode <= wb_data[12:0];
+          4'd9: mode <= wb_data[13:0];
           4'd10: guard <= wb_data[6:0];
           default: ;
         endcase
@@ -387,20 +394,20 @@ module thread #(
 
       if (arm) d <= sum;
       else if (run) begin
-        if (p_bad) d <= (fire0 & (is_time | is_high)) ? d : (over ? d : now);
+        if (p_bad) d <= (fire0 & (is_time | is_high)) ? d : (over ? d : t);
         else if (go) d <= last ? base : sum;
         else if (re_q | re_p) d <= sum;
       end
 
       {dv, doe, cv, coe} <= {dv_n, doe_n, cv_n, coe_n};
-      dd <= (dd | drv_d) & ~solo;
-      cd <= (cd | drv_c) & ~solo;
+      dd <= (dd | drv_d) & ~act;
+      cd <= (cd | drv_c) & ~act;
       if (wb_en && wb_dst == 4'd9) begin
         rc <= 3'd0;
         lb <= 1'b0;
       end
 
-      if (go & is_time & (now != d)) late <= 1'b1;
+      if (go & is_time & ~m_tape & (now != d)) late <= 1'b1;
       if (deliver & (hs == H_IN) & ~x_take) late <= 1'b1;
 
       // flow
