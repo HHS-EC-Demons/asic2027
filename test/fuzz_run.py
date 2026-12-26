@@ -33,7 +33,7 @@ def report(name, rtl, model, bad):
 
 class Tally:
     def __init__(self):
-        self.images = self.runs = self.threads = self.clocks = self.off = 0
+        self.images = self.runs = self.threads = self.clocks = 0
         self.count, self.time = Counter(), Counter()
         self.wrong = []
 
@@ -46,7 +46,7 @@ class Tally:
         return (f"{self.images} images, {self.runs} runs, {self.threads} thread runs, "
                 f"{self.clocks} clocks, "
                 f"{self.count['exact']} exact and {self.count['loose']} loose results, "
-                f"{self.count['replayed']} results replayed, {self.off} replays off by tape, {took}, "
+                f"{self.count['replayed']} results replayed, {took}, "
                 f"{len(self.wrong)} differ")
 
 
@@ -67,15 +67,10 @@ async def one(b, tally, seed, profile, turn, kept, load):
     tally.clocks += case.end
     tally.count.update(count)
     tally.time.update(rtl.took)
-    # play from tape has no exact speed
-    off = [x for x in rtl.off if profile != "tape" or not fuzz.by_tape(x)]
-    if not off:
-        bad = [x for x in bad if fuzz.by_tape(x)]       # a replay settled all others
-    if bad or off:
+    if bad or rtl.off:
         report(name, rtl, models[0], bad)
         report(name + " replay", rtl, models[-1], rtl.off)
         tally.wrong.append(name)
-    tally.off += bool(rtl.off)
     return rtl.mem
 
 
