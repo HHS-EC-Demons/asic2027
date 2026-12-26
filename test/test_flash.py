@@ -47,6 +47,8 @@ async def flash_commands(dut, prog, mode):
     assert await f.frame([0x05], 1) == [0]
     await f.frame([0x06])
     await f.frame([0x02, 0, 0, 0xFE, 0xA1, 0xB2, 0xC3])
+    if prog == "flash_guess":           # stays busy for 10 us
+        assert await f.frame([0x05], 1) == [1]
     data[0xFE], data[0xFF], data[0] = 0xA1, 0xB2, 0xC3
     while await f.frame([0x05], 1) != [0]:
         pass
