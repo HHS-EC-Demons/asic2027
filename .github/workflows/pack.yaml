@@ -44,9 +44,9 @@ jobs:
         run: |
           raw=https://raw.githubusercontent.com/IHP-GmbH
           cells=$raw/ihp-sg13cmos5l/$PDK/libs.ref/sg13cmos5l_stdcell
-          curl -sSfLO $cells/lef/sg13cmos5l_stdcell.lef -O $cells/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib -O $cells/gds/sg13cmos5l_stdcell.gds
+          curl -sSfL --retry 5 --retry-all-errors -O $cells/lef/sg13cmos5l_stdcell.lef -O $cells/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib -O $cells/gds/sg13cmos5l_stdcell.gds
           memory=$raw/IHP-Open-PDK/$MEMORY/ihp-sg13g2/libs.ref/sg13g2_sram/lef
-          for n in 16 32; do curl -sSfLO $memory/RM_IHPSG13_1P_512x${n}_c2_bm_bist.lef; done
+          for n in 16 32; do curl -sSfL --retry 5 --retry-all-errors -O $memory/RM_IHPSG13_1P_512x${n}_c2_bm_bist.lef; done
       - name: pack
         run: python3 web/layout/pack.py made *.lib *.gds die.bin *.lef
       - name: get emscripten
