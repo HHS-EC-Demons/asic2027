@@ -107,3 +107,69 @@ async def attach_chip(bus, chip, rx=0, tx=0):
 
 class CanError(Exception):
     pass
+
+
+class Node:
+    """one controller with 16 quanta per bit, sample after 12, jump width 3"""
+
+    QUANTA, SAMPLE, JUMP = 16, 12, 3
+
+    def __init__(self, bus, rate, error=0.0, name="node"):
+        self.name = name
+        self.tq = round(1e12 / rate / self.QUANTA * (1 + error))
+        self.rx = 1
+        self.edge = Event()
+        self.drive = bus.attach(self.hear)
+        self.queue, self.sent, self.got, self.errors = [], [], [], []
+        self.lost = 0
+        self.wake = Event()
+        self.last = 1           # level at last sample point
+
+    def hear(self, v):
+        self.rx = v
+        self.edge.set()
+
+    def send(self, frame):
+        self.queue.append(frame)
+        self.wake.set()
+
+    async def bit(self, v, n=0):
+        """send one bit from quantum n on, return level at its sample point"""
+        self.drive(v)
+        end, sample = self.QUANTA, self.SAMPLE
+        got, seen, moved = None, self.rx, False
+        while n < end:
+            await Timer(self.tq, "ps")
+            n += 1
+            if n == sample:
+                got = self.last = self.rx
+            if self.rx == 0 and seen == 1 and self.last == 1 and not moved:
+                moved = True
+                if got is None:
+                    if v == 1:  # late edge makes this bit longer, unless it is our own
+                        late = min(n - 1, self.JUMP)
+                        sample, end = sample + late, end + late
+                else:           # early edge ends this bit sooner
+                    end = max(n, end - self.JUMP)
+            seen = self.rx
+        return got
+
+    async def run(self):
+        quiet = 0
+        while quiet < 11:
+            quiet = quiet + 1 if await self.bit(1) else 0
+        while True:
+            self.edge.clear()
+            self.wake.clear()
+            if self.rx and not self.queue:
+                await First(self.edge.wait(), self.wake.wait())
+                if self.rx and not self.queue:
+                    continue
+            try:
+                await self.frame()
+                if not await self.pause():
+                    raise CanError("overload")
+            except CanError as e:
+                self.errors.append(str(e))
+                await self.flag()
+
