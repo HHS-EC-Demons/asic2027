@@ -3,10 +3,6 @@
 
   reg f_past = 1'b0;
   reg f_ran = 1'b0, f_known = 1'b0;
-  // what each part of a copy holds
-  wire [62:0] f_part0 = {pins, y, z, p};
-  wire [61:0] f_part1 = {mode, h, guard, q, hr};
-  wire [13:0] f_part2 = {ago[16], hs, ls, lb, dv, doe, cv, coe, dd, cd, rc};
   always @(posedge clk) f_past <= rst_n;
 
   always @(posedge clk) if (f_past & rst_n) begin
@@ -17,11 +13,6 @@
       goes_to_handler : assert (rf | (pc == $past(h)));
     // a removed copy is gone on next clock
     if ($past(die & ~load)) removed_at_once : assert (~alive & ~fill & ~run);
-    // each part of a copy lands in same registers it was read from
-    if ($past(fill & ~die & part[0])) part_0_lands : assert (f_part0 == $past(copy[62:0]));
-    if ($past(fill & ~die & part[1])) part_1_lands : assert (f_part1 == $past(copy[61:0]));
-    if ($past(fill & ~die & part[2])) part_2_lands : assert (alive & ~fill & (f_part2 == $past(copy[61:48])) &
-                                                            (ago[15:0] == $past(copy[31:16])));
     // a timed event fires on its exact clock, or late is set and stays set
     if ($past(go & is_time & ~m_tape & (|ago) & ~load)) late_is_told : assert (late);
     if ($past(late & ~load)) late_is_kept : assert (late);
@@ -39,24 +30,8 @@
     if ($past(load)) starts_clean : assert (~run & ~rf & ~late & (w == W_NONE));
   end
 
-  always @* if (rst_n) begin
-    if (part[0]) part_0_shown : assert (port[62:0] == f_part0);
-    if (part[1]) part_1_shown : assert (port[61:0] == f_part1);
-    if (part[2]) part_2_shown : assert (port[61:48] == f_part2 && port[31:16] == ago[15:0]);
-    if (fill) unfinished_is_idle : assert (~alive & ~run & ~wb_en & ~f_ran & ~f_known);
-  end
-
-  // two clocks after a copy starts, it counts from its parent's last event
-  reg f_copied = 1'b0;
-  reg [16:0] f_parent = 17'd0;
-  always @(posedge clk) begin
-    f_copied <= rst_n & fill & part[2] & ~die & copy_lag & ~m_tape;
-    f_parent <= {copy[61], copy[31:16]};
-    if (f_past & rst_n)
-      if ($past(rst_n & f_copied & ~load & ~arm))
-        copy_keeps_time : assert (($past(f_parent) >= 17'd65534 && ~$past(f_parent[16])) ? far :
-                                  (ago == $past(f_parent) + 17'd2));
-  end
+  always @* if (rst_n & fill)
+    unfinished_is_idle : assert (~alive & ~run & (w == W_NONE) & ~f_ran & ~f_known);
 
   // clocks since last event while no burst runs, counted without wrapping
   wire f_wr = wb_en & (wb_dst == 4'd9);
