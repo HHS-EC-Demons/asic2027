@@ -8,9 +8,12 @@ on:
       - tools/**
       - .github/workflows/test.yaml
   workflow_dispatch:
+    inputs:
+      sets:
+        description: names of tests to run, or none for all
 
 concurrency:
-  group: test-${{ github.ref }}
+  group: test-${{ github.ref }}-${{ inputs.sets }}
   cancel-in-progress: true
 
 jobs:
@@ -21,7 +24,12 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: find
-        run: echo "sets=$(cd test && ls test*.py | sed 's/.py$//' | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
+        env:
+          SETS: ${{ inputs.sets }}
+        run: |
+          cd test
+          [ -n "$SETS" ] || SETS=$(ls test*.py | sed 's/.py$//')
+          echo "sets=$(printf '%s\n' $SETS | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
 
   test:
     needs: list
