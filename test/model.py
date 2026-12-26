@@ -279,6 +279,8 @@ class Model:
                 self.since[w] = c
                 self.active = True
             return
+        if what == "tape":
+            return self.follow(c, *v)
         before = self.pad(w) if w < 16 else None
         if what == "outside":
             self.outside = self.outside & ~(1 << w) | v << w
@@ -315,6 +317,8 @@ class Model:
 
     # ---- bursts ----
     def clock(self, th, c):
+        if th.mode.tape and self.timing.exact:
+            return c + self.heard[0]
         return self.tape["at"] if th.mode.tape and self.tape else c
 
     def age(self, th, c):
@@ -695,7 +699,7 @@ class Model:
     # ---- time ----
     def next_clock(self):
         c = self.now + 1
-        lags = self.tape and self.tape["at"] != self.now
+        lags = self.timing.exact or self.tape and self.tape["at"] != self.now
         if self.active or lags and any(th.mode.tape for th in self.threads.values()):
             return c
         at = [self.soon[0][0]] if self.soon else []
@@ -781,15 +785,17 @@ class Model:
             first = [0, 4, 8, 16][n >> 1 & 3]
             if not t or t["first"] != first:
                 t = self.tape = {"first": first, "changes": [(c, self.lv >> first & 15)], "at": c,
-                                 "speed": 8}
+                                 "speed": 8, "lag": -self.heard[0], "held": 0, "still": 0}
             t["mark"] = t["at"] if th.mode.tape else c
         elif not t or sum(at > t["mark"] for at, _ in t["changes"]) >= 511:
             return self.to_handler(th)
         else:
             t["at"], t["speed"] = t["mark"], 1 << (n >> 1 & 7)
-        if th.mode.tape:
-            th.t = t["at"]
-        self.hear()
+            t["lag"] = t["at"] - c - self.heard[0]
+        if not self.timing.exact:
+            if th.mode.tape:
+                th.t = t["at"]
+            self.hear()
         th.pc += 1
 
     def holds_time(self, th):
@@ -816,11 +822,51 @@ class Model:
         lv = self.lv >> t["first"] & 15
         if lv != t["changes"][-1][1]:
             t["changes"].append((c, lv))
-        if any(self.holds_time(th) for th in self.threads.values()):
+        busy = any(self.holds_time(th) for th in self.threads.values())
+        if self.timing.exact:
+            return self.moves(t, c, busy)
+        if busy:
             return
         t["at"] = c if t["at"] == self.before else min(c, t["at"] + self.timing.step(t["speed"]))
         self.hear()
 
+    def follow(self, c, off, levels, plays):
+        """a replay is told how tape moves, and checks it against pins recorded here"""
+        t, played = self.tape, self.heard[1]
+        self.heard = off, plays
+        self.levels(levels, c + off)
+        self.active = True
+        if not t:
+            return
+        at = c + off + t["lag"]
+        ends = [k for k, _ in t["changes"][1:]] + [c]
+        # a silence over 2047 clocks is rounded down to a multiple of 64
+        lost = sum(64 for (k, _), end in zip(t["changes"], ends) if end - k > 2047)
+        if played and not plays:
+            if not -4 <= c - at <= lost + 4:
+                self.odd.append(f"tape is live at {c}, {c - at} clocks behind")
+            t["lag"], at = -off, c
+        low, high = at - t["speed"] - 2, at + lost + 2
+        if c > t["changes"][0][0] + 4 and not any(
+                v == levels and k <= high and (end >= low or end == c)
+                for (k, v), end in zip(t["changes"], ends)):
+            self.odd.append(f"tape levels {levels:04b} at {c} were not there at {at}")
+
+    def moves(self, t, c, busy):
+        """tape has to stop for a busy listener, and may not rest or hurry otherwise"""
+        before, t["at"] = t["at"], c + self.heard[0] + t["lag"]
+        moved = t["at"] - before
+        t["held"] = t["held"] + 1 if busy else 0
+        t["still"] = 0 if busy or moved else t["still"] + 1
+        if t["held"] > 4 and moved:
+            self.odd.append(f"tape moves by {moved} at {c} beside a busy listener")
+        if t["still"] > 12:
+            self.odd.append(f"tape rests at {c}")
+        if self.heard[1] and moved > t["speed"] * (c - self.before):
+            self.odd.append(f"tape moves by {moved} at {c}, over its speed")
+
     def live(self, th, c):
         """pin changes wait until play reaches real time"""
+        if self.timing.exact:
+            return not (th.mode.tape and self.heard[1])
         return not th.mode.tape or not self.tape or self.tape["at"] == c
