@@ -54,3 +54,34 @@
         wire in=uio0 ck=uio1 out=uio0
         do 1 { now: dz cz }
 
+again:  mov mode, IDLE          # a packet may start 2 bits after wires rest
+        do 3 stream { now: dz cz ; rise: get }
+ready:  mov h, again
+        mov p, 22               # from bit 4 of a sync to middle of a first pid bit
+        mov q, 2
+        mov y, io
+        idle
+        mov mode, RX            # bit 6 has begun, and bit 7 begins without an edge
+        do 8 stream { p: get ispair }
+        mov p, 5
+        mov y, io               # a pid, but its first bit was held against j, not k
+        beq y, 0x68, asked
+        beq y, 0xe0, told
+        beq y, 0x2c, setup
+        beq y, 0xc2, data
+        beq y, 0x4a, data
+        beq y, 0xd3, ack
+        jmp skip
+
+wrong:  mov h, again
+skip:   mov y, io               # end of packet leaves for h
+        jmp skip
+
+asked:  ld z, [ADDR]
+        mov x, 0
+        st zero, [WANT]
+        st zero, [WAIT]
+        mov y, io
+        xor y, z
+        beq y, 0, mine
+        bne y, 0x80, skip
