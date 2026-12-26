@@ -4,10 +4,12 @@
 
 python3 referee.py          # all of them, needs sigrok-cli
 python3 referee.py can      # one of them, with everything its decoder said
+python3 referee.py 2/4      # second part of four
 """
 
 import os
 import pathlib
+import random
 import re
 import subprocess
 import sys
@@ -72,38 +74,76 @@ def modbus(address, name, *lines):
 
 
 def cases():
-    """name, test and its filter, samples per second, decoders, pattern to find, what it should give"""
+    """name, test and its filter, samples per second, decoders, pattern to find, what it should give
+
+    ... at an end of a list lets a decoder miss what comes there, or say more
+    """
+    import dht
+    import lin
+    import onewire
     import test_can
+    import test_flash
     import test_midi
-    import test_spdif
     import test_sbus
+    import test_spdif
     import test_uart
-    from test_modbus import crc
+    import test_usb
+    import test_wiegand
 
     song = [b for wire, _ in test_midi.SONG for b in wire]
-    sticks = test_sbus.pack(test_sbus.sticks(9), 3)
     yield ("uart", "test_uart", "tx_rate/baud=115200", 4e6, "uart:rx=uo0:baudrate=115200",
            r"uart-1: ([0-9A-F]{2})$", hexes(test_uart.sample(8, 14)))
     yield ("midi", "test_midi", "sends_song", 1e6, "uart:rx=uo0:baudrate=31250,midi",
            r"uart-1: ([0-9A-F]{2})$", hexes(song))
+    first, second = test_sbus.sticks(9), test_sbus.sticks(10)
     yield ("sbus", "test_sbus", "sends_frames", 2e6,
            "uart:rx=uo0:baudrate=100000:parity=even:stop_bits=2:invert_rx=yes,sbus_futaba",
-           r"uart-1: ([0-9A-F]{2})$", hexes(sticks))
+           r"sbus_futaba-1: (0x..|\d+)$",
+           ["0x0f"] + [str(v) for v in first + [1, 1, 0, 0]] + ["0x00", "0x0f", str(second[0]), ...])
+    data = [0x12, 0xFE, 0x80]
     yield ("lin", "test_lin", "sends_data", 1e6, "uart:rx=uo0:baudrate=19200,lin",
-           r"lin-1: (?:ID|Data|Checksum): ([^ ]+)", None)
-    yield ("dmx512", "test_dmx", "sender", 4e6, "dmx512:dmx=uo0", r"dmx512-1: (.*)", None)
+           r"lin-1: ((?:ID|Data|Checksum): .*)",
+           [f"ID: 01 Parity: {lin.pid(1) >> 6} (ok)"] + [f"Data: 0x{b:02X}" for b in data]
+           + [f"Checksum: 0x{lin.checksum([lin.pid(1)] + data):02X}", ...])
+    r = random.Random(3)
+    slots = [0, 255, 0x55] + [r.randint(0, 255) for _ in range(27)]
+    yield ("dmx512", "test_dmx", "sender", 4e6, "uart:rx=uo0:baudrate=250000:stop_bits=2,dmx512",
+           r"dmx512-1: (?:STARTCODE|DATABYTE \d+:) (\d+)$", [str(v) for v in [0] + slots] * 2)
+    sent, reply = [0x00, 0xFF, 0xA5, 0x3C, 0x81], [0x9F, 0x12, 0x34, 0xE7, 0x01]
     for mode in range(4):
         yield (f"spi mode {mode}", "test_spi", f"spi_controller/mode={mode}/half=30", 2e7,
                f"spi:clk=io3:mosi=io1:miso=io2:cs=io0:cpol={mode >> 1}:cpha={mode & 1}",
-               r"spi-1: ([0-9A-F]{2})$", None)
+               r"spi-1: ([0-9A-F]{2})$", hexes(b for pair in zip(reply, sent) for b in pair))
     yield ("i2c", "test_i2c", "i2c_controller/khz=400/stretch=7000", 1e7, "i2c:scl=io2:sda=io3",
-           r"i2c-1: (.*)", None)
-    yield ("i2c eeprom", "test_i2c_targets", "eeprom/khz=400", 1e7,
-           "i2c:scl=io2:sda=io3,eeprom24xx", r"eeprom24xx-1: (.*)", None)
-    yield ("can", "test_can_send", r"sends/kbit=500/error=0.01", 2e7,
-           "can:can_rx=ui0:nominal_bitrate=500000", r"can-1: (.*)", None)
+           r"i2c-1: (Start.*|Stop|Address .*|Data .*|N?ACK)$",
+           ["Start", "Address write: 50", "ACK", "Data write: 10", "ACK", "Data write: DE", "ACK",
+            "Data write: AD", "ACK", "Data write: 5A", "ACK", "Stop",
+            "Start", "Address write: 50", "ACK", "Data write: 11", "ACK",
+            "Start repeat", "Address read: 50", "ACK", "Data read: AD", "ACK", "Data read: 5A", "NACK", "Stop",
+            "Start", "Address write: 21", "NACK", "Stop"])
+    r = random.Random(400)
+    held = [r.getrandbits(8) for _ in range(256)]
+    new = [r.getrandbits(8) for _ in range(10)]
+    after = list(held)
+    for i, v in enumerate(new):
+        after[0x30 | (0x35 + i) & 7] = v
+    text = lambda data: " ".join(hexes(data))
+    yield ("i2c eeprom", "test_i2c_targets", "eeprom/khz=400", 1e7, "i2c:scl=io2:sda=io3,eeprom24xx",
+           r"eeprom24xx-1: ((?:Page write|Byte write|Sequential random read) .*)",
+           [f"Sequential random read (addr=FD, 5 bytes): {text(held[0xFD:] + held[:2])}",
+            f"Page write (addr=35, 10 bytes): {text(new)}",
+            f"Sequential random read (addr=2F, 10 bytes): {text(after[0x2F:0x39])}",
+            f"Sequential random read (addr=80, 2 bytes): {text(held[0x80:0x82])}",
+            "Byte write (addr=FF, 1 byte): 5C"])
+    yield ("can", "test_can_send", r"sends/kbit=500/error=0.01", 2e7, "can:can_rx=ui0:nominal_bitrate=500000",
+           r"can-1: ((?:Full )?Identifier: .*|Remote .*|Data (?:length|byte) .*|CRC is .*|ACK slot: .*)",
+           [x for f in test_can.STD + test_can.EXT for x in can_fields(f)])
+    pad = [0x91, 0x01, 0x4B, 0x46, 0x7F, 0xFF, 0x0C, 0x10]
+    start = ["Reset/presence: true", "ROM command: 0xcc 'Skip ROM'"]
     yield ("1-wire", "test_onewire", "read_temperature", 2e6, "onewire_link:owr=io0,onewire_network",
-           r"onewire_network-1: (.*)", None)
+           r"onewire_network-1: (.*)",
+           start + ["Data: 0x44"] + start + [f"Data: 0x{b:02x}" for b in [0xBE] + pad + [onewire.crc8(pad)]])
+    captured = 0b0001_00001
     yield ("jtag", "test_jtag", "jtag_host/half=60", 1e7, "jtag:tms=io0:tdi=io1:tdo=io2:tck=io3",
            r"jtag-1: (.*)", None)
     yield ("swd", "test_swd", "swd_host", 1.2e8, "swd:swclk=io2:swdio=io3", r"swd-1: (.*)", None)
