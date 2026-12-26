@@ -102,6 +102,7 @@ class Chip:
 
     async def go(self, pc=0):
         await self.frame(6, words=[pc])
+        await self.cycles(200)
 
     async def run(self, name, **defs):
         prog = program(name, **defs)
@@ -131,7 +132,7 @@ class Chip:
     async def reg(self, tid, first, n=1):
         return await self.frame(9, tid, addr=first, read=n)
 
-    async def drain(self, q, n, tries=2000):
+    async def drain(self, q, n, tries=300):
         """wait for n words from a queue"""
         out = []
         for _ in range(tries):
@@ -140,7 +141,7 @@ class Chip:
             v = (await self.pull(q, 1))[0]
             if v is not None:
                 out.append(v)
-        raise AssertionError(f"queue {q} gave {len(out)} of {n} words")
+        raise AssertionError(f"queue {q} gave {len(out)} of {n} words, {out}")
 
 
 async def fresh(dut):

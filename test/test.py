@@ -49,6 +49,6 @@ async def uart_unknown_rate(dut):
         got = await c.drain(1, len(data) + 1)
         assert got == [half] + data
         s = await c.status()
-        assert bin(s["alive"]).count("1") == 1
+        assert bin(s["alive"]).count("1") == 2 and s["late"] == 0
         await c.stop()
         await c.go(0)

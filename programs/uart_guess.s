@@ -15,22 +15,29 @@ start:  fork 8
 look:   do 1 { fall: ; q: is0 }
         do 1 { p: is0 }
         do 8 { p: get ; p: issame }
-        do 1 { p: is1 ; p: is1 }
+        do 1 { p: is1 }
         st io, [my+z]           # keep bytes in a private page while rivals live
         add z, 1
         claim z < 16
         bclr stat, 4, look      # bit 4 is set once no rival is left
-        push 1, p
-        mov y, z
-        mov z, 0
-dump:   ld x, [my+z]
-        push 1, x
-        add z, 1
-        dec y, dump
+        shl y, id, 4
+        add y, 256              # where this page sits in shared memory
+        spawn dump
         mov h, next
 next:   do 1 { fall: ; q: is0 }
         do 1 { p: is0 }
         do 8 { p: get ; p: issame }
-        do 1 { p: is1 ; p: is1 }
-        push 1, io
+        do 1 { p: is1 }
+        push 2, io
         jmp next
+
+dump:   push 1, p               # half a bit in clocks, then kept bytes, then new ones
+        mov x, z
+        mov z, y
+old:    ld y, [z]
+        push 1, y
+        add z, 1
+        dec x, old
+new:    pull x, 2
+        push 1, x
+        jmp new
