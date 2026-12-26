@@ -97,3 +97,30 @@
     </div>
   </section>
 </main>
+
+<main id="programs" hidden>
+  <form id="editor">
+    <label>Program <select name="program"></select></label>
+    <label>Attached device <select name="guest"></select></label>
+    <label class="wide">Words for queue 0 <input name="words" autocomplete="off" spellcheck="false"></label>
+    <label>Run for
+      <select name="span"><option value="0.2">0.2 ms</option><option value="1" selected>1 ms</option><option value="5">5 ms</option><option value="20">20 ms</option></select>
+    </label>
+    <div class="buttons"><button type="submit" class="main">Assemble and run</button></div>
+    <label class="code">Source <textarea name="source" spellcheck="false" rows="16"></textarea></label>
+  </form>
+  <section id="output">
+    <p id="note" role="status">Pick a program, change it if you like, then run it.</p>
+    <canvas id="pins" tabindex="0" role="img" aria-label="Waves of uio0 to uio7 and uo0 to uo5"></canvas>
+    <div class="bar">
+      <button type="button" data-zoom="0">Whole run</button><button type="button" data-zoom="2" aria-label="Zoom out">−</button><button type="button" data-zoom="0.5" aria-label="Zoom in">+</button>
+      <input type="range" id="where" min="0" max="1000" value="0" aria-label="Time cursor"><output id="when">0.000 ms</output>
+    </div>
+    <h2>Queues after run</h2>
+    <div class="scroll"><table id="queues"></table></div>
+    <h2>Threads after run</h2>
+    <div class="scroll"><table id="threads"></table></div>
+  </section>
+</main>
+</body>
+</html>
