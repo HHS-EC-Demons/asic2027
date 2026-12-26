@@ -36,9 +36,9 @@ watch:  mov h, low              # both wires low end a packet, or an error insid
         do 1 { now: }
         do 16 stream { p: ispair }
         sync
-low:    mov y, LAST
+low:    mov p, 24               # past both low bits, and hear stores a last byte first
+        mov y, LAST
         push 3, y
-        mov p, 14
         do 1 { p: }
         jmp watch
 
