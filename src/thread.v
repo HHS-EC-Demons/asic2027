@@ -282,7 +282,8 @@ module thread #(
   assign rf_o = rf;
   assign tape_o = m_tape;
   // tape time runs only while a listener listens, or waits for others
-  assign hold = alive & m_tape & (~run | (hs == H_IN)) & (~w[2] | (w == W_ROOM));
+  wire behind = str & (hs == H_IN) & (w == W_NONE);  // a stream has a word it cannot hand over
+  assign hold = alive & m_tape & ((~run & ~w[2]) | (w == W_ROOM) | behind);
   assign hs_o = hs;
 
   wire deliver = go & w_end & has_in;
