@@ -23,7 +23,7 @@ const name = (life) => short(guess(life.round.y, life.copy));
 const wires = (first, label) => [0, 1, 2, 3].map((i) => ({ wire: first + i, label: `${label} ${i}` }));
 const rows = [...wires(BIT.uio, "wire"), { gap: true }, ...wires(BIT.tape, "tape"), { gap: true },
   ...Array.from({ length: 16 }, (_, slot) => ({ slot }))];
-const waves = new Waves($("waves"), rows, { name, title: (round) => roundTitle(round.y), idle: "" });
+const waves = new Waves($("waves"), rows, { name, title: (round) => roundTitle(round.y) });
 
 let source = null; // text of identify.s
 let prog = null;
