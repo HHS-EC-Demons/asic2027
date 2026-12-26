@@ -14,10 +14,10 @@ TEN, PEC = 0x400, 0x800
 LOST = 6
 
 
-async def setup(dut, khz, *devices):
+async def setup(dut, khz, target=False):
     c = await fresh(dut)
     b = Board(c)
-    w = i2c_bus.Watcher(b, khz)
+    w = i2c_bus.Watcher(b, khz, target)
     cocotb.start_soon(b.run())
     cocotb.start_soon(w.run())
     await c.frame(0xA, addr=2, words=[0x00E0, 0])
@@ -118,7 +118,7 @@ async def two_controllers(dut, khz):
 @cocotb.test()
 @cocotb.parametrize(khz=[100, 400, 1000])
 async def eeprom(dut, khz):
-    c, b, w = await setup(dut, khz)
+    c, b, w = await setup(dut, khz, target=True)
     rnd = random.Random(khz)
     data = [rnd.getrandbits(8) for _ in range(256)]
     await c.write(256, data)
@@ -161,7 +161,7 @@ async def eeprom(dut, khz):
 @cocotb.test()
 @cocotb.parametrize(khz=[100, 400, 1000])
 async def sixteen_ports(dut, khz):
-    c, b, w = await setup(dut, khz)
+    c, b, w = await setup(dut, khz, target=True)
     ctrl = i2c_bus.Controller(b, khz)
     await c.run("i2c_ports")
     rnd = random.Random(khz)
