@@ -43,7 +43,7 @@
     if (part[0]) part_0_shown : assert (port[62:0] == f_part0);
     if (part[1]) part_1_shown : assert (port[61:0] == f_part1);
     if (part[2]) part_2_shown : assert (port[61:48] == f_part2 && port[31:16] == ago[15:0]);
-    if (fill) unfinished_is_idle : assert (~alive & ~run & ~f_ran & ~f_known);
+    if (fill) unfinished_is_idle : assert (~alive & ~run & ~wb_en & ~f_ran & ~f_known);
   end
 
   // two clocks after a copy starts, it counts from its parent's last event
