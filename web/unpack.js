@@ -25,7 +25,7 @@ export async function unpack(from) {
     first, last: first += boxes, fets, side: (side += fets) - fets,
   }));
   return {
-    kinds, blocks: head.blocks, pins: head.pins, ports: head.ports, stripes: head.stripes, letters: head.letters, missing: head.missing,
+    kinds, blocks: head.blocks, pins: head.pins, ports: head.ports, stripes: head.stripes, letters: head.letters, missing: head.missing, whole: head.whole,
     width: head.die[2] / 1000, height: head.die[3] / 1000,
     box: part.box, what: part.what, node: part.node, side: part.side, delay: part.delay, slot: part.slot,
     cells: cells(part, kinds), ...wires(part),

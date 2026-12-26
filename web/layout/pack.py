@@ -96,13 +96,16 @@ def owner(net, width):
     return int(found[1]) // (width if "ctxs" in found[0] else 1)
 
 
-def register(number, name, bits):
-    """nets of one register in every thread, lowest bit first"""
+def register(number, name, bits, width=0, low=0):
+    """nets of one register in every thread, lowest bit first, some have names from a bus all threads share"""
     out = collections.defaultdict(lambda: [NONE] * bits)
     for net, n in number.items():
-        found = re.search(rf"\bslot\[(\d+)\]\.t\.{name}\[(\d+)\]$", net)
-        if found:
+        if found := re.search(rf"\bslot\[(\d+)\]\.t\.{name}\[(\d+)\]$", net):
             out[int(found[1])][int(found[2])] = n
+        elif width and (found := re.search(r"\bctxs\[(\d+)\]$", net)):
+            thread, bit = divmod(int(found[1]), width)
+            if low <= bit < low + bits:
+                out[thread][bit - low] = n
     return [out[i] for i in range(max(out, default=-1) + 1)]
 
 
@@ -199,8 +202,9 @@ def main(made, lib, gds, out, *lefs):
     slot = [owner(of.get((c[2], "Q")), width) for c in placed if role(c[3]) == "flop"]
     print("delays in 10 ps", collections.Counter(d // 10 * 10 for d in delay).most_common(12))
     print("flip-flops per thread", sorted(collections.Counter(slot).items()))
-    letters, missing = register(number, "dr", 16), register(number, "rem", 5)  # a letter on its way, and bits still missing
-    print("letter and count bits per thread", [[sum(n != NONE for n in some) for some in both] for both in zip(letters, missing)])
+    # a letter on its way, how many bits are still missing, and a letter once whole, which sits above 91 other bits in src/thread.v
+    letters, missing, whole = register(number, "dr", 16), register(number, "rem", 5), register(number, "hr", 16, width, 91)
+    print("bits found per thread", [[sum(n != NONE for n in some) for some in all_] for all_ in zip(letters, missing, whole)])
 
     pack = Stream()
     pack.add("kind", "B", [kinds.index(c[3]) for c in placed])
@@ -233,6 +237,7 @@ def main(made, lib, gds, out, *lefs):
         "pins": buses((p, number.get(net, NONE)) for p, net in tops.items()),
         "letters": letters,
         "missing": missing,
+        "whole": whole,
     })
 
 
