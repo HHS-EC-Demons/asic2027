@@ -1,0 +1,74 @@
+# Architecture
+
+A wire protocol emulator usually needs its user to name a protocol, a rate and a wire order first. This chip can start with none of those, because a thread splits into copies, each copy holds one guess, and hardware removes a copy on the same clock its guess proves false.
+
+```mermaid
+flowchart LR
+  pads[19 wires] --> sync[2 flop sync]
+  sync --> slots[16 thread slots, each with its own port]
+  sync --> tape[tape, 512 changes]
+  tape --> slots
+  slots -->|failed claims| family[family logic]
+  family -->|remove or free| slots
+  slots -->|only a lone survivor| pads
+  imem[512 instructions] --> pipe[shared pipeline]
+  slots <--> pipe
+  pipe <--> dmem[shared words, 8 queues, private pages]
+  host[SPI host] <--> dmem
+  host --> imem
+```
+
+## Split between port and pipeline
+
+Every slot holds a port and a set of registers. A port runs one burst, which is up to 16 repeats of two events, and an event waits for a time or an edge, then drives, samples or checks a wire. Times count from its last event and not from an instruction, so a program may run late without moving an edge. If an event does fire late, a sticky flag records so.
+
+One pipeline serves all slots in turn, with a stage each to pick a ready slot, read registers, execute and write back. A slot can issue every 3 clocks, and all 16 slots share 60 million instructions per second. Compute speed therefore changes with load, while port timing does not, and `test/test_isolation.py` checks one waveform clock by clock beside 15 busy threads.
+
+## Guesses
+
+`fork 16` copies registers, wire settings and pending drive state into 15 free slots, all on one clock. Copies of one parent form a family.
+
+A claim can sit in a branch, in a received bit, in a start or stop bit, in bit stuffing, or in silence. Family logic looks at all failed claims at once and applies three rules.
+
+1. A failed copy goes if any copy of its family still stands
+2. If all fail together, one stays, drops its pending pin changes and jumps to its handler
+3. A copy with no family left is alone, and only then may it change a pin, write shared memory, or use a queue
+
+Rule 3 lets a guess transmit early. A copy may drive its reply into pending state, and those levels reach pads on the clock its last rival fails, or never.
+
+## Tape
+
+A guess made late has already missed its data. So a recorder stores each change of four wires with its duration, and `rewind` lets all listeners hear a marked moment again at up to 128 clocks per clock. Threads in tape mode count tape time, so their bit timing needs no change.
+
+Tape time stops while a listener computes and speeds up again until play reaches real time. A program can therefore test 124 guesses in 9 rounds, as `programs/identify.s` does, then decode from the first byte recorded.
+
+## Sizes
+
+| Part | Size |
+|---|---|
+| threads | 16, one shared pipeline |
+| program | 512 instructions of 32 bits |
+| data | 512 words of 16 bits, with 128 shared, 8 queues of 16, and 16 private per slot |
+| tape | 512 changes of four wires |
+| wires | 8 two way, 6 out, 5 in, 4 on chip |
+| clock | 60 MHz |
+
+## Choices
+
+| Choice | Reason |
+|---|---|
+| Copies hold all state in flops | a fork finishes in one clock, so no copy misses an edge |
+| Failure removes a copy, no compare step | losers cost no instructions |
+| Two events in a burst | covers clock plus data, Manchester halves and bit center plus edge |
+| Edges sample one clock earlier | data may change on its own clock edge |
+| Three small memories | tape, program and data each need a port every clock |
+
+## Checks
+
+| Claim | Where |
+|---|---|
+| Wrong copies never reach a pin, a queue or shared memory | `formal/core_props.svh`, proved for any length of run with 4 slots |
+| A wrong copy goes on the clock its claim fails | `formal/core_props.svh` |
+| An event fires on its clock or sets `late` | `formal/thread_props.svh` |
+| Proofs notice bugs | `formal/plant.py` plants 19 bugs, one at a time |
+| Hardware matches docs/isa.md | `test/` |

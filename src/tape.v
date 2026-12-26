@@ -5,14 +5,15 @@
 
 `default_nettype none
 
-// records four wires, then plays them back faster than real time until live again
+// records four wires and shows them to listeners, live or from an earlier moment
+//   time stands still while a listener is busy, then runs faster until live again
 //   one word per change, 4 new levels and how long old levels lasted
 module tape (
     input wire clk,
     input wire rst_n,
     input wire [19:0] pin,
 
-    input wire       mark,   // remember this moment
+    input wire       mark,   // remember this moment, as listeners see it
     input wire [1:0] src,    // which four wires to record from now on
     input wire       back,   // play again from there
     input wire [2:0] step,   // log2 of clocks passed per clock while behind
@@ -22,6 +23,7 @@ module tape (
     output reg  [ 3:0] tl,    // levels seen by listeners
     output reg         live,
     output reg         ok,    // marked moment is still on tape
+    output reg         lost,  // a listener fell 511 changes behind
     output wire [ 8:0] head,
 
     input  wire        h_req,
@@ -32,12 +34,16 @@ module tape (
     output wire [15:0] q
 );
 
+  reg [8:0] rd;   // where listeners are
+  reg [16:0] off;
+
   // ---- recorder ----
   reg on;
   reg [1:0] sel;
   reg [3:0] lv;
   reg [16:0] dt;
   reg [8:0] wr, mptr;
+  reg [16:0] moff;
   reg [3:0] mlv;
   assign head = wr;
 
@@ -50,7 +56,8 @@ module tape (
       default: lv_n = pin[19:16];
     endcase
   end
-  wire rec = mark | (on & (lv_n != lv));
+  wire fresh = mark & ~(on & (src == sel));
+  wire rec = fresh | (on & (lv_n != lv));
   // long waits lose detail, very long waits stop counting
   wire [16:0] dt1 = (&dt) ? dt : dt + 17'd1;
   wire [11:0] dt_c = |dt1[16:11] ? {1'b1, dt1[16:6]} : {1'b0, dt1[10:0]};
@@ -64,8 +71,10 @@ module tape (
       dt <= 17'd0;
       wr <= 9'd0;
       mptr <= 9'd0;
+      moff <= 17'd0;
       mlv <= 4'd0;
       ok <= 1'b0;
+      lost <= 1'b0;
     end else begin
       lv <= lv_n;
       dt <= rec ? 17'd0 : dt1;
@@ -73,21 +82,22 @@ module tape (
       if (mark) begin
         on   <= 1'b1;
         sel  <= src;
-        mptr <= wr1;
-        mlv  <= lv_n;
+        mptr <= fresh ? wr1 : live ? wr : rd;
+        moff <= fresh ? 17'd0 : live ? dt : off;
+        mlv  <= fresh ? lv_n : tl;
         ok   <= 1'b1;
       end else if (rec & (wr1 == mptr)) ok <= 1'b0;
+      if (rec & ~live & (wr1 == rd)) lost <= 1'b1;
     end
   end
 
   // ---- player ----
-  reg [8:0] rd;
-  reg [16:0] off;
   reg [15:0] e;
   reg ev, get;
   reg [2:0] k;
   wire more = (rd != wr);
   wire fetch = ~live & more & ~ev & ~get & ~rec;
+  wire drop = live & hold & on;
 
   wire [16:0] len = ~more ? dt : e[11] ? {e[10:0], 6'd0} : {6'd0, e[10:0]};
   wire signed [17:0] left = $signed({1'b0, len}) - $signed({1'b0, off});
@@ -103,16 +113,21 @@ module tape (
       off <= 17'd0;
       e <= 16'd0;
       {ev, get} <= 2'b00;
-      k <= 3'd0;
+      k <= 3'd3;
       tn <= 17'd0;
       tl <= 4'd0;
       live <= 1'b1;
     end else if (back) begin
       rd <= mptr;
-      off <= 17'd0;
+      off <= moff;
       {ev, get} <= 2'b00;
       k <= step;
       tl <= mlv;
+      live <= 1'b0;
+    end else if (drop) begin
+      rd <= wr;
+      off <= dt;
+      {ev, get} <= 2'b00;
       live <= 1'b0;
     end else begin
       get <= fetch;

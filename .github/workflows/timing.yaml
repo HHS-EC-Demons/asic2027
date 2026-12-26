@@ -2,10 +2,6 @@ name: timing
 
 # stops after synthesis and prints slow paths, no layout
 on:
-  push:
-    paths:
-      - src/**
-      - .github/workflows/timing.yaml
   workflow_dispatch:
 
 concurrency:

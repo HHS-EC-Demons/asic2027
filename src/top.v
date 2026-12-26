@@ -35,7 +35,7 @@ module tt_um_hhs_asic2027 (
   wire [3:0] h_id;
   wire [15:0] h_wdata, h_rdata, s_alive, s_solo, s_late;
   wire [7:0] s_some, s_room;
-  wire [10:0] s_tape;
+  wire [11:0] s_tape;
   wire [23:0] val, oe;
 
   core u_core (

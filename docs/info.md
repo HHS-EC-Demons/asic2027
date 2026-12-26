@@ -1,11 +1,25 @@
 ## How it works
 
-First version, used to check every build step. A byte on DATA0 to DATA7 goes out on TX as UART at 115200 baud, with 8 data bits, no parity and 1 stop bit. BUSY stays high until TX finishes.
+Up to 16 threads share one processor. Each thread also has a port of its own, which shifts bits in and out on exact clocks while programs compute.
+
+A thread can split into up to 16 copies, and each copy holds a different guess, such as a baud rate, a clock edge or which wire is which. Each received bit can carry a claim, and a false claim removes a copy on that same clock. Pin changes, queue words and shared memory writes of a copy take effect only once no rival is left, so a wrong guess leaves no trace outside its own slot.
+
+A recorder keeps last 511 changes of four wires. A guess made late replays them up to 128 clocks per clock, then goes on live, so nothing sent before a right guess is lost.
+
+Programs load through an SPI port. docs/isa.md lists every instruction, and programs/ holds examples.
 
 ## How to test
 
-Set clk to 60 MHz and pulse rst_n low. Put a byte on DATA0 to DATA7, then raise GO for at least 2 clocks and read TX with any 3.3 V UART adapter at 115200 baud.
+Set clk to 60 MHz and pulse rst_n low. Connect an SPI controller in mode 0, at most 7.5 MHz, to HOST_CS_N, HOST_MOSI, HOST_SCK and HOST_MISO.
+
+1. Run `python3 tools/asm.py programs/uart_tx.s` for program words
+2. Send 0x10, address 0x0000, then each word with its low half first
+3. Send 0x60 and start address 0x0000
+4. Send 0x40 and 0x0041 to queue a letter A
+5. Read UART output at 115200 baud, 8 data bits, no parity
+
+For an unknown device, load programs/identify.s, connect its wires to IO0 to IO3, then read queue 1 with 0x51.
 
 ## External hardware
 
-3.3 V UART adapter
+Any SPI controller, such as an RP2040 board, and 3.3 V devices to talk to
