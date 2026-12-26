@@ -8,6 +8,7 @@ from can import Frame
 from test_can import EXT, STD, begin, heard, result, words
 
 ASK = Frame(0x155, [0x33, 0xF0])
+RATES = [1000, 800, 500, 250, 125, 100, 83.333, 50]
 
 
 async def break_off(node):
@@ -27,9 +28,7 @@ async def joined(c, kbit, node):
     assert (await c.status())["late"] == 0
 
 
-@cocotb.test(timeout_time=30, timeout_unit="ms")
-@cocotb.parametrize(kbit=[1000, 800, 500, 250, 125, 100, 83.333, 50], noise=[0, 1])
-async def finds_rate(dut, kbit, noise):
+async def find(dut, kbit, noise):
     c, bus = await begin(dut, 0)
     node = can.Node(bus, kbit * 1000, 0.01 * noise)
     if noise:
@@ -43,6 +42,12 @@ async def finds_rate(dut, kbit, noise):
     # a first good frame gets its ack too
     assert node.errors == []
     await joined(c, kbit, node)
+
+
+@cocotb.test(timeout_time=30, timeout_unit="ms")
+@cocotb.parametrize(kbit=RATES)
+async def finds_rate(dut, kbit):
+    await find(dut, kbit, 0)
 
 
 @cocotb.test(timeout_time=30, timeout_unit="ms")
