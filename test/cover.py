@@ -51,6 +51,14 @@ class Cover(Model):
             if on:
                 self.hit("burst", name)
 
+    def port(self, th, c):
+        b, m, guard = th.run, th.mode, th.r[10]
+        e, first = b.events[b.at], b.first
+        ok = super().port(th, c)
+        if not ok and e.claim == 5 and e.trig in (4, 5, 6) and not (first or m.limit or guard & 64):
+            self.hit("trigger and claim", (TRIG[e.trig], "issame", "failed"))
+        return ok
+
     def fire(self, th, b, e, inp, ck, c):
         first = b.at == 0 and b.round == 0 and self.code[th.pc - 1] >> 29 == 1
         trig, m = TRIG[AT_ONCE if first else e.trig], th.mode
