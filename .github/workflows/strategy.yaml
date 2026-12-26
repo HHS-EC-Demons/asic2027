@@ -15,16 +15,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: n16
-            set: '{"PL_ACROSS_WEIGHT": 1.0, "PL_TARGET_DENSITY_PCT": 65}'
-          - name: n16aware
-            set: '{"PL_ROUTABILITY_DRIVEN": 1, "PL_TARGET_DENSITY_PCT": 65, "meta": {"substituting_steps": {"OpenROAD.GlobalPlacement": "OpenROAD.GlobalPlacement"}}}'
-          - name: n14
-            set: '{"PL_ACROSS_WEIGHT": 1.0, "PL_TARGET_DENSITY_PCT": 70}'
+          - name: n14d65
+            set: '{"PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "meta": {"substituting_steps": {"OpenROAD.GlobalPlacement": "OpenROAD.GlobalPlacement"}}, "PL_TARGET_DENSITY_PCT": 65}'
             threads: 14
-          - name: n14aware
-            set: '{"PL_ROUTABILITY_DRIVEN": 1, "PL_TARGET_DENSITY_PCT": 65, "meta": {"substituting_steps": {"OpenROAD.GlobalPlacement": "OpenROAD.GlobalPlacement"}}}'
+          - name: n14d80
+            set: '{"PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "meta": {"substituting_steps": {"OpenROAD.GlobalPlacement": "OpenROAD.GlobalPlacement"}}, "PL_TARGET_DENSITY_PCT": 80}'
             threads: 14
+          - name: n16d80
+            set: '{"PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "meta": {"substituting_steps": {"OpenROAD.GlobalPlacement": "OpenROAD.GlobalPlacement"}}, "PL_TARGET_DENSITY_PCT": 80}'
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -51,9 +49,7 @@ jobs:
       - name: change thread count
         if: matrix.threads
         run: |
-          sed -i 's/parameter N = 16/parameter N = ${{ matrix.threads }}/' src/*.v
-          sed -i 's/output wire \[N-1:0\] s_/output wire [15:0] s_/' src/core.v
-          jq '. + {"RUN_LINTER": 0}' src/config.json > c.json && mv c.json src/config.json
+          sed -i 's/SLOTS = 16/SLOTS = ${{ matrix.threads }}/' src/top.v
       - name: run
         run: |
           ./tt/tt_tool.py --create-user-config --pdk $PDK
