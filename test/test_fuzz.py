@@ -2,6 +2,7 @@
 """random programs on rtl and on a reference model"""
 
 import time
+import traceback
 
 import cocotb
 
@@ -26,6 +27,7 @@ async def many(dut, profile, seconds, first=0):
                 kept = rtl.mem
             except Exception as e:
                 rtl, bad, count, kept = None, [repr(e)], {}, {}
+                traceback.print_exc()
             threads += len(case.starts)
             for k, v in count.items():
                 total[k] += v

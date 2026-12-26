@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """small programs with one question each, answered by rtl and by a reference model"""
 
+import traceback
+
 import cocotb
 
 from chip import asm
@@ -733,6 +735,7 @@ async def answers(dut):
             rtl, _, bad, _ = await check(b, case(name))
         except Exception as e:
             print(f"ASK {name} stopped, {e!r}")
+            traceback.print_exc()
             wrong.append(name)
             continue
         if bad:
