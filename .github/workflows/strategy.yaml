@@ -66,6 +66,7 @@ jobs:
           grep -hE "RSZ-0038|RSZ-0040" harden.log | tail -2
           jq -r '.metrics | to_entries[] | select(.key | test("(setup|hold)__ws|max_(slew|cap).*count|area__class:timing|area__stdcell")) | "\(.key) \(.value)"' $(ls -d runs/wokwi/*stamidpnr* | tail -1)/state_out.json | grep -vE "fast|slow"
           grep -hA 14 "Final congestion report" harden.log | tail -15
+          python3 .github/slow.py $(find $(ls -d runs/wokwi/*stamidpnr* | tail -1) -name max.rpt) | head -150
           odb=$(ls runs/wokwi/*-openroad-globalplacement/*.odb | tail -1)
           docker run --rm -v $PWD:/w -w /w -e ODB=$odb ghcr.io/librelane/librelane:3.1.0 \
             openroad -exit -no_splash -python .github/wires.py
