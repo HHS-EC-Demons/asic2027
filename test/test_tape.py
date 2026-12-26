@@ -28,7 +28,7 @@ async def trace_for_host(dut):
     assert [w >> 12 for w in got] == want
     for w, n in zip(got[1:], waits):
         assert n - 64 < lasted(w) <= n if n > 2047 else lasted(w) == n
-    assert (await c.tape()) == {"head": len(waits) + 1, "ok": 1, "live": 1}
+    assert (await c.tape()) == {"head": len(waits) + 1, "ok": 1, "live": 1, "lost": 0}
 
 
 @cocotb.test()

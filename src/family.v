@@ -29,13 +29,19 @@ module family #(
   integer t, u;
   reg [N-1:0] same[0:N-1];
   reg [N-1:0] used;
-  reg [4:0] cnt;
-  reg others, lower;
+  reg [4:0] cnt[0:N-1];
+  reg others, lower, kin;
 
   always @* begin
-    for (t = 0; t < N; t = t + 1)
-      for (u = 0; u < N; u = u + 1)
-        same[t][u] = (u != t) & alive[u] & (roots[t*4+:4] == roots[u*4+:4]);
+    // each pair shares one comparator
+    for (t = 0; t < N; t = t + 1) begin
+      same[t][t] = 1'b0;
+      for (u = 0; u < t; u = u + 1) begin
+        kin = (roots[t*4+:4] == roots[u*4+:4]);
+        same[t][u] = kin & alive[u];
+        same[u][t] = kin & alive[t];
+      end
+    end
 
     for (t = 0; t < N; t = t + 1) begin
       solo[t] = ~|same[t];
@@ -52,16 +58,16 @@ module family #(
     new_root = 4'd0;
     for (t = N - 1; t >= 0; t = t - 1) if (~used[t]) new_root = t[3:0];
 
-    cnt = 5'd1;
-    f_sel = {N{1'b0}};
-    f_idx = {N * 4{1'b0}};
-    for (t = 0; t < N; t = t + 1)
-      if (~alive[t]) begin
-        f_idx[t*4+:4] = cnt[3:0];
-        if (cnt < f_n) f_sel[t] = 1'b1;
-        cnt = cnt + 5'd1;
-      end
-    f_ok = (cnt >= f_n);
+    // number free slots from 1 upward, adding in halves to stay fast
+    for (t = 0; t < N; t = t + 1) cnt[t] = {4'd0, ~alive[t]};
+    for (u = 1; u < N; u = u * 2)
+      for (t = 0; t < N; t = t + 1)
+        if ((t / u) % 2 == 1) cnt[t] = cnt[t] + cnt[(t/u)*u-1];
+    for (t = 0; t < N; t = t + 1) begin
+      f_idx[t*4+:4] = cnt[t][3:0];
+      f_sel[t] = ~alive[t] & (cnt[t] < f_n);
+    end
+    f_ok = (cnt[N-1] + 5'd1 >= f_n);
   end
 
 endmodule
