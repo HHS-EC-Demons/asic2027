@@ -505,13 +505,15 @@ class Model:
 
     def drop(self, lost):
         """copies whose claim failed on this clock"""
-        for th in sorted(lost, key=lambda th: th.slot):
+        lost = sorted(lost, key=lambda th: th.slot)
+        for th in lost:
+            if th.family <= set(lost) and th is not min(th.family, key=lambda x: x.slot):
+                continue        # ended below, by its first rival
             if th.family <= set(lost):
-                # nobody is left, so first one goes on
                 for x in list(th.family - {th}):
                     self.end(x)
                 th.run, th.failed, th.pending = None, True, {}
-            elif th in th.family:
+            else:
                 self.end(th)
             self.active = True
 
@@ -567,3 +569,43 @@ class Model:
                 break
             self.tick(c)
         self.now = end
+
+    # ---- tape ----
+    def record(self, th, n, c):
+        if not n & 1:
+            first = [0, 4, 8, 16][n >> 1 & 3]
+            self.tape = {"first": first, "changes": [(c, self.lv >> first & 15)], "at": c, "mark": c,
+                         "speed": 1}
+        elif not self.tape or len(self.tape["changes"]) > 512:
+            self.to_handler(th)
+            return True
+        else:
+            self.tape["at"], self.tape["speed"] = self.tape["mark"], 1 << (n >> 1 & 7)
+        th.t = self.tape["at"]
+        self.hear()
+        th.pc += 1
+        return True
+
+    def hear(self):
+        """levels on tape0 to tape3 at this point of play"""
+        t = self.tape
+        lv = [v for at, v in t["changes"] if at <= t["at"]][-1]
+        for i in range(4):
+            if (self.lv >> 20 + i & 1) != lv >> i & 1:
+                self.lv ^= 1 << 20 + i
+                self.since[20 + i] = t["at"]
+
+    def play(self, c):
+        t = self.tape
+        lv = self.lv >> t["first"] & 15
+        if lv != t["changes"][-1][1]:
+            t["changes"].append((c, lv))
+        if any(th.mode.tape and not th.blocked for th in self.threads.values()):
+            return              # time stops while a listener computes
+        self.step = min(t["speed"], c - t["at"])
+        t["at"] += self.step
+        self.hear()
+
+    def live(self, th, c):
+        """pin changes wait until play reaches real time"""
+        return not th.mode.tape or not self.tape or self.tape["at"] == c
