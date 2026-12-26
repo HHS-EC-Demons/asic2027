@@ -153,3 +153,69 @@ class Target:
             self.ctrl = v
         elif addr == 8:
             self.select = v
+
+
+class Probe:
+    """host that drives on falling edges and reads just before rising ones"""
+
+    def __init__(self, board, mhz):
+        self.b = board
+        self.half = round(500000 / mhz)
+        board.drive(CLK, 1, "probe")
+
+    async def clock(self, v=None):
+        b = self.b
+        b.drive(CLK, 0, "probe")
+        b.drive(DIO, v, "probe")
+        await Timer(self.half, "ps")
+        got = b.level[DIO]
+        if v is None:
+            b.still(DIO, 4)
+        b.drive(CLK, 1, "probe")
+        await Timer(self.half, "ps")
+        return got
+
+    async def send(self, v, n):
+        for i in range(n):
+            await self.clock(v >> i & 1)
+
+    async def read(self, n):
+        v = 0
+        for i in range(n):
+            v |= await self.clock() << i
+        return v
+
+    async def reset(self, ones=50):
+        await self.send((1 << ones) - 1, ones)
+        await self.send(0, 2)
+
+    async def switch(self):
+        await self.reset()
+        await self.send(0xE79E, 16)
+        await self.reset()
+
+    async def request(self, ap, rd, addr, spoil=0):
+        v = ap | rd << 1 | addr & 12
+        v |= (bin(v).count("1") & 1) << 4
+        await self.send(0x81 | (v ^ spoil) << 1, 8)
+        await self.clock()
+        ack = await self.read(3)
+        if ack != OK:
+            await self.clock()
+        return ack
+
+    async def get(self, ap, addr):
+        ack = await self.request(ap, 1, addr)
+        if ack != OK:
+            return ack, None
+        v = await self.read(33)
+        await self.clock()
+        assert bin(v).count("1") % 2 == 0, f"bad parity in {v:x}"
+        return ack, v & 0xFFFFFFFF
+
+    async def put(self, ap, addr, v, spoil=0):
+        ack = await self.request(ap, 0, addr)
+        if ack == OK:
+            await self.clock()
+            await self.send(v | ((bin(v).count("1") & 1) ^ spoil) << 32, 33)
+        return ack
