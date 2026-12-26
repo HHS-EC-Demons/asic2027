@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: Apache-2.0
+"""what a host reads, clears and loads beside running threads, and how threads share clocks"""
+
+from collections import Counter
+
+import cocotb
+from cocotb.triggers import RisingEdge
+
+from chip import asm, fresh
+
+
+async def chip(dut, text):
+    c = await fresh(dut)
+    await c.load(asm.assemble(text))
+    await c.go(0)
+    return c
+
+
+@cocotb.test()
+async def registers(dut):
+    """each register of each thread, also right after a queue that gave nothing"""
+    c = await chip(dut, """
+        mov x, 0x1234
+        mov y, 0x2345
+        mov z, 0x3456
+        mov p, 0x4567
+        mov q, 0x5678
+        mov io, 0x6789
+        add x, id, x
+here:   jmp here
+""")
+    await c.go(0)
+    await c.go(0)
+    for tid in range(3):
+        assert await c.pull(5) == [None]
+        assert await c.reg(tid, 0, 6) == [0x1234 + tid, 0x2345, 0x3456, 0x4567, 0x5678, 0x6789]
+        assert await c.reg(tid, 11) == [tid]
+        assert await c.reg(tid, 13) == [7]
+
+
+@cocotb.test()
+async def irq_until_read(dut):
+    c = await fresh(dut)
+    await c.load(asm.assemble("irq\n halt\n"))
+    assert c.uo(6) == 0
+    await c.go(0)
+    assert c.uo(6) == 1
+    await c.frame(8, read=4)        # ends before irq
+    assert c.uo(6) == 1
+    assert (await c.frame(8, read=5))[4] == 1
+    assert c.uo(6) == 0
+    assert (await c.status())["irq"] == 0
+
+
+@cocotb.test()
+async def fair_turns(dut):
+    """all busy threads get equal turns, and one alone gets a turn every 3 clocks"""
+    core = dut.user_project.u_core
+    size = len(core.solo)
+    c = await chip(dut, f"fork {size}\nloop: add y, 1\n jmp loop\n")
+    for mask, each in ((0, 480 // size), (0xFFFE, 160)):
+        await c.stop(mask)
+        turns = Counter()
+        for _ in range(480):
+            await RisingEdge(dut.clk)
+            if int(core.x_live.value):
+                turns[int(core.x_tid.value)] += 1
+        left = [t for t in range(size) if not mask >> t & 1]
+        assert turns == {t: each for t in left}, turns
+
+
+@cocotb.test()
+async def load_beside_a_thread(dut):
+    """a host loads code and reads registers while a thread checks its own sums"""
+    c = await chip(dut, """
+        mov x, 0
+        mov y, 0
+loop:   add x, 1
+        add y, 1
+        sub z, x, y
+        bne z, 0, bad
+        jmp loop
+bad:    push 1, x
+        halt
+""")
+    other = asm.assemble("add x, 7\n" * 60 + "halt\n")
+    for at in 100, 300:
+        await c.load(other, at)
+        await c.reg(0, 0, 40)
+    await c.go(100)
+    assert await c.pull(1) == [None], "a sum went wrong"
+    assert (await c.status())["alive"] == 1
+
+
+@cocotb.test()
+async def tape_runs_over(dut):
+    """a listener 511 changes behind still has them all, and one more is too many"""
+    c = await chip(dut, "mode tape\n mark ui0\nhere: jmp here\n")
+    for i in range(512):
+        if i == 511:
+            assert await c.tape() == {"head": 0, "ok": 1, "live": 0, "lost": 0}
+        c.set_ui(0, i & 1)
+        await c.cycles(4)
+    assert await c.tape() == {"head": 1, "ok": 0, "live": 0, "lost": 1}
+
+
+@cocotb.test()
+async def marks(dut):
+    """a new mark adds a word only if it changes which wires are recorded"""
+    c = await chip(dut, "mark ui0\n pull x, 0\n mark ui0\n pull x, 0\n mark uio0\n halt\n")
+    heads = [(await c.tape())["head"]]
+    for flips in 3, 1:
+        for _ in range(flips):
+            c.set_ui(0, ~c.ui & 1)
+            await c.cycles(9)
+        heads.append((await c.tape())["head"])
+        await c.push(0, [0])
+        await c.cycles(40)
+        heads.append((await c.tape())["head"])
+    assert heads == [1, 4, 4, 5, 6]
