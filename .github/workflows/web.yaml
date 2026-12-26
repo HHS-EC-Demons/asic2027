@@ -41,25 +41,14 @@ jobs:
           web/build.sh
       - name: race devices without a browser
         run: node web/test/race.mjs
-      - name: try other guess programs
-        if: always()
-        run: |
-          for p in b; do
-            IDENTIFY=web/test/try_$p.s node web/test/race.mjs > $p.txt &
-            IDENTIFY=web/test/try_$p.s node web/test/race.mjs odd > $p-odd.txt &
-          done
-          wait
-          for f in b b-odd; do echo "== $f"; cat $f.txt; done
       - name: race devices in chromium
         if: always()
         run: |
           npm install --no-save --no-package-lock --silent playwright@$PLAYWRIGHT
           npx playwright install --with-deps chromium > /dev/null
           node web/test/page.mjs
-      - name: print pictures
-        if: always()
-        run: for f in shots/small/*.jpg; do base64 -w 2000 $f | sed "s|^|IMG $(basename $f) |"; done
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: site
           path: site
