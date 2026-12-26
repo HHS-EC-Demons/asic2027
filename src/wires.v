@@ -5,7 +5,7 @@
 
 `default_nettype none
 
-// output registers, 0 to 7 are uio, 8 to 15 are uo, 16 to 23 stay on chip
+// output registers, 0 to 7 are uio, 8 to 15 are uo, 16 to 19 stay on chip
 module wires #(
     parameter N = 16
 ) (
@@ -30,19 +30,38 @@ module wires #(
 );
 
   // last writer wins, writers on one clock combine
+  localparam W = 2 * N + 1;
+  wire [W-1:0] w = {xw, cw, dw};
+  wire [W-1:0] w_val = {xw_val, cw_val, dw_val};
+  wire [W-1:0] w_oe = {xw_oe, cw_oe, dw_oe};
+  wire [W*5-1:0] w_idx = {xw_idx, cw_idx, dw_idx};
+
+  // split each index once, then one gate per crossing
+  wire [W-1:0] lo[0:7];
+  wire [W-1:0] gw[0:2];
+  wire [W-1:0] gv[0:2];
+  wire [W-1:0] ge[0:2];
   wire [23:0] we, v, e;
   genvar i, t;
   generate
-    for (i = 0; i < 24; i = i + 1) begin : wire_i
-      wire [N-1:0] dh, ch;
-      for (t = 0; t < N; t = t + 1) begin : from_t
-        assign dh[t] = dw[t] & (dw_idx[t*5+:5] == i[4:0]);
-        assign ch[t] = cw[t] & (cw_idx[t*5+:5] == i[4:0]);
+    for (t = 0; t < W; t = t + 1) begin : split
+      for (i = 0; i < 8; i = i + 1) begin : low
+        assign lo[i][t] = (w_idx[t*5+:3] == i[2:0]);
       end
-      wire xh = xw & (xw_idx == i[4:0]);
-      assign we[i] = (|dh) | (|ch) | xh;
-      assign v[i]  = (|(dh & dw_val)) | (|(ch & cw_val)) | (xh & xw_val);
-      assign e[i]  = (|(dh & dw_oe)) | (|(ch & cw_oe)) | (xh & xw_oe);
+      for (i = 0; i < 3; i = i + 1) begin : high
+        assign gw[i][t] = w[t] & (w_idx[t*5+3+:2] == i[1:0]);
+        assign gv[i][t] = gw[i][t] & w_val[t];
+        assign ge[i][t] = gw[i][t] & w_oe[t];
+      end
+    end
+    for (i = 0; i < 24; i = i + 1) begin : wire_i
+      if (i == 14 || i == 15 || i > 19) begin : none
+        assign {we[i], v[i], e[i]} = 3'b000;
+      end else begin : some
+        assign we[i] = |(lo[i%8] & gw[i/8]);
+        assign v[i]  = |(lo[i%8] & gv[i/8]);
+        assign e[i]  = |(lo[i%8] & ge[i/8]);
+      end
     end
   endgenerate
 
