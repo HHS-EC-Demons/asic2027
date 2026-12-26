@@ -5,7 +5,8 @@
 .equ QUIET 5000         # looks without a pulse that end a card, 25 ms
 
         mov p, TICK
-card:   mov z, 0
+card:   do 1 { now: }
+        mov z, 0
 wait:   mov q, QUIET
 look:   do 1 { p: }
         mov x, pins
@@ -27,12 +28,11 @@ look:   do 1 { p: }
         and y, 0xfff
         or y, z
         push 1, y
-        jmp again
+        jmp card
 wrong:  mov x, 0x100
         jmp tell
 short:  mov x, 0x200
 tell:   push 1, x
-again:  do 1 { now: }
         jmp card
 
 pulse:  mov q, x
