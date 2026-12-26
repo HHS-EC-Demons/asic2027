@@ -21,7 +21,7 @@ async def write_as_a_stream_ends(dut):
     """a word written on any clock is either taken by a stream or still waiting"""
     c = await fresh(dut)
     lost = []
-    for wait in range(4, 24):
+    for wait in range(1, 61):
         await c.load(asm.assemble(WRITE, "write", {"WAIT": wait}))
         await c.go(0)
         stat = (await c.read(0))[0]
