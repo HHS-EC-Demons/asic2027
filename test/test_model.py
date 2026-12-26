@@ -1256,6 +1256,25 @@ ask("get in a round of a last stuffed bit", """
         mov x, io
         st x, [0]
 """, {"ui1": [50, 200]})
+ask("second put after a last stuffed bit", """
+        wire out=uo0
+        mode stuff=1
+        mov p, 100
+        mov io, 1
+        do 1 { p: put ; p: put }
+        do 2 { p: d1 ; p: d0 }
+""")
+ask("ismatch after a last stuffed bit", """
+        wire in=ui1 out=uo0
+        mode stuff=1
+        mov p, 100
+        mov h, bad
+        mov io, 1
+        do 1 { p: put ; p: ismatch }
+        do 1 { p: d1 }
+        halt
+bad:    do 2 { p: d1 ; p: d0 }
+""", {"ui1": [250]}, high=["ui1"])
 ask("idle after a burst that counted", """
         wire out=uo0
         mode stuff=3
