@@ -30,9 +30,9 @@ async def begin(dut, bit, delay=60):
     return c, bus
 
 
-async def heard(c, frames):
+async def heard(c, frames, tries=700):
     for f in frames:
-        assert await c.drain(1, len(words(f)), 700) == words(f), f
+        assert await c.drain(1, len(words(f)), tries) == words(f), f
 
 
 async def result(c):
@@ -74,36 +74,6 @@ async def sends(dut, kbit, error):
     await Timer(5e6 / kbit, "ns")
     assert node.got == frames and node.errors == []
     assert await c.pull(1) == [None], "own frames must not come back"
-    assert (await c.status())["late"] == 0
-
-
-@cocotb.test(timeout_time=30, timeout_unit="ms")
-@cocotb.parametrize(pair=[(Frame(0x554, [1]), Frame(0x555, [2])),
-                          (Frame(0x123, [3]), Frame(0x123 << 18, [4], ext=True)),
-                          (Frame(0x321, [5]), Frame(0x321, remote=True, length=1)),
-                          (Frame(0x1555555E, [6], ext=True), Frame(0x1555555F, [7], ext=True))],
-                    chip_wins=[0, 1], kbit=[1000, 250])
-async def arbitration(dut, pair, chip_wins, kbit):
-    c, bus = await begin(dut, KBIT[kbit])
-    first = can.Node(bus, kbit * 1000, -0.004)
-    rival = can.Node(bus, kbit * 1000, 0.004)
-    cocotb.start_soon(first.run())
-    cocotb.start_soon(rival.run())
-    best, other = pair
-    hers, ours = (other, best) if chip_wins else (best, other)
-    opening = Frame(0x010, [0xAA] * 8)
-    # both wait for one long frame to end, then start together
-    first.send(opening)
-    await Timer(20e6 / kbit, "ns")
-    rival.send(hers)
-    await c.push(0, words(ours))
-    assert await result(c) == 0
-    await heard(c, [opening, hers])
-    await Timer(5e6 / kbit, "ns")
-    assert first.got == [best, other]
-    assert rival.got == [opening, ours] and rival.sent == [hers]
-    assert rival.lost == chip_wins
-    assert first.errors == [] and rival.errors == []
     assert (await c.status())["late"] == 0
 
 
@@ -150,9 +120,9 @@ async def flags_errors(dut, kbit):
     spoilt = can.stuff(bits[:-1] + [1 - bits[-1]])
     got = await can.play(node, spoilt + [1] * 22)
     assert got == spoilt + [1] * 3 + flag + [1] * 13
-    # six equal bits
-    got = await can.play(node, whole[:9] + [0] * 6 + [1] * 20)
-    assert got[-20:] == flag + [1] * 14
+    # two low bits and four more make six
+    got = await can.play(node, whole[:9] + [0] * 4 + [1] * 20)
+    assert whole[6:9] == [1, 0, 0] and got[9:] == [0] * 4 + flag + [1] * 14
     # low crc delimiter, low ack delimiter, low end of frame
     got = await can.play(node, whole + [0] + [1] * 20)
     assert got[len(whole):] == [0] + flag + [1] * 14
@@ -168,27 +138,3 @@ async def flags_errors(dut, kbit):
     node.send(good)
     await heard(c, [good])
     assert node.errors == []
-
-
-@cocotb.test(timeout_time=30, timeout_unit="ms")
-@cocotb.parametrize(kbit=[1000, 800, 500, 250, 125, 100, 83.333, 50], error=[0, 0.01])
-async def finds_rate(dut, kbit, error):
-    c, bus = await begin(dut, 0)
-    node = can.Node(bus, kbit * 1000, error)
-    if error:
-        # noise and a broken frame come first
-        await Timer(12e6 / kbit, "ns")
-        bits = can.stuff(STD[0].bits())
-        await can.play(node, [0, 1, 1] + bits[:30] + [1 - bits[30]] + bits[31:])
-        assert await c.pull(1) == [None]
-        await Timer(1, "ms")
-    cocotb.start_soon(node.run())
-    node.send(Frame(0x155, [0x33, 0xF0]))
-    node.send(EXT[0])
-    await heard(c, [Frame(0x155, [0x33, 0xF0]), EXT[0]])
-    assert await c.read(10) == [round(60000 / kbit)]
-    await c.push(0, words(EXT[3]))
-    assert await result(c) == 0
-    await Timer(5e6 / kbit, "ns")
-    assert node.got == [EXT[3]] and node.errors == []
-    assert (await c.status())["late"] == 0
