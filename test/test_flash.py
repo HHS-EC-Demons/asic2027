@@ -75,8 +75,8 @@ async def flash_commands(dut, prog, mode):
 
 CASES = {"9f": [0x9F], "05": [0x05], "03": [0x03, 0, 0], "0b": [0x0B, 0, 0]}
 # MHz each program has to reach
-WANT = {"flash_plain": {"9f": 3, "05": 2.5, "03": 4.2, "0b": 2.8},
-        "flash_guess": {"9f": 11.4, "05": 11.4, "03": 6, "0b": 18}}
+WANT = {"flash_plain": {"9f": 2.6, "05": 2.3, "03": 4, "0b": 2.6},
+        "flash_guess": {"9f": 10.8, "05": 10.8, "03": 5.7, "0b": 17}}
 
 
 async def good(f, data, name, rnd, tries=5):
@@ -102,19 +102,29 @@ async def flash_limits(dut, prog):
     f.gap = 2_000_000
     rnd = random.Random(1)
     best = {}
+
+    async def slow():
+        f.half = 250000
+        await f.frame([0x05], 1)
+
     for name in CASES:
         mhz = 2.0
-        f.half = 250000
         while await good(f, data, name, rnd):
-            best[name] = round(500000 / f.half, 2)
             mhz *= 1.06
             f.half = round(500000 / mhz)
+        # more tries confirm a clock, or a lower one
+        while True:
+            mhz /= 1.06
+            await slow()
+            f.half = round(500000 / mhz)
+            if await good(f, data, name, rnd, 20):
+                break
+        best[name] = round(mhz, 2)
         # 20 MHz breaks some frames, and one slow frame has to be enough to recover
         f.half = 25000
         for _ in range(4):
             await f.frame(CASES[name] + [0x33] * 5, 2)
-        f.half = 250000
-        await f.frame([0x05], 1)
+        await slow()
         assert await good(f, data, name, rnd)
     for gap in (2000, 1700, 1400, 1200, 1000, 800, 600, 400, 200):
         f.gap = gap * 1000
