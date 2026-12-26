@@ -18,7 +18,9 @@
 .word STATUS 4 0x0200 2 0 0 0 0 0 0 0 0 0       # consumer, copy allowed, 48 khz, 16 bits
 .word HEAD 0 0 0 0
 
-send:   spawn port
+send:   wire out=net0           # wires start high
+        do 1 { now: d0 }
+        spawn port
         spawn fill
 frame:  ld y, [HEAD]            # both sides go silent, or none
         ld z, [TAIL]
@@ -117,7 +119,7 @@ ticks:  mode                    # 9 and 10 clocks per cell, spread so no edge st
         wire out=net0
         mov p, 100
         mov q, 9
-        do 1 { now: d0 }
+        do 1 { now: }
         do 1 { p: dflip }
         mov x, 3
         mov p, 10
