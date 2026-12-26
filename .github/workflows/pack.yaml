@@ -10,6 +10,7 @@ on:
       - web/unpack.js
       - web/gates.js
       - web/owner.js
+      - web/sim/gates.cpp
       - web/test/gates.mjs
 
 env:
@@ -64,6 +65,8 @@ jobs:
           path: |
             site/die.bin
             site/core.*
+            site/gates.wasm
             site/asm.js
+            site/programs
       - name: compare
         run: node web/test/gates.mjs site
