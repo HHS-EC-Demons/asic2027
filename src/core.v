@@ -385,7 +385,7 @@ module core #(
   always @* begin
     x_pcn = pc1;
     if ((is_br & ~x_insn[29] & cond) | y_jal) x_pcn = x_insn[8:0];
-    if (y_jr) x_pcn = x_a[8:0];
+    if (y_jr) x_pcn = x_a[8:0] + x_insn[8:0];
   end
 
   reg [63:0] polys;
