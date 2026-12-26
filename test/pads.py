@@ -61,3 +61,50 @@ class ShiftIn:
     async def show(self, v):
         await Timer(30, "ns")
         self.b.drive(2, v, "165")
+
+
+class Pad:
+    """nes or snes pad, latch 0, clock 1, data 2, a pressed button is low"""
+
+    def __init__(self, board, bits):
+        self.b, self.bits = board, bits
+        self.pressed = 0
+        self.widths = []            # latch pulses in ps
+
+    async def run(self):
+        b, shift, rose, fell = self.b, 0, 0, 0
+        b.drive(2, 1, "pad")
+        while True:
+            await First(b.moved[0].wait(), b.moved[1].wait())
+            if b.since[0] == now():
+                if b.level[0]:
+                    rose = now()
+                else:
+                    self.widths.append(now() - rose)
+                shift = self.pressed << 1 | 1       # a pad gives low after its last button
+                b.drive(2, 1 - (shift >> self.bits & 1), "pad")
+                fell = now()
+            elif b.level[1]:
+                assert now() - fell >= 5_000_000, "clock too fast"
+                shift = shift << 1 | 1
+                await Timer(200, "ns")
+                b.drive(2, 1 - (shift >> self.bits & 1), "pad")
+            else:
+                fell = now()
+
+
+async def console(board, bits):
+    """reads a pad the way a snes does, a 12 us latch, then 12 us a bit, sampled as clock falls"""
+    b, v = board, 0
+    b.drive(0, 1, "console")
+    await Timer(12, "us")
+    b.drive(0, 0, "console")
+    await Timer(6, "us")
+    for _ in range(bits):
+        b.still(2, 1000)
+        v = v << 1 | (1 - b.level[2])
+        b.drive(1, 0, "console")
+        await Timer(6, "us")
+        b.drive(1, 1, "console")
+        await Timer(6, "us")
+    return v
