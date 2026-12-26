@@ -17,6 +17,13 @@ COUNT = 2       # clocks from reset to a count of 0 in now
 NET = 1         # clocks from an event to a net level inside
 NONE = 31
 
+# where rtl does something else than its manual, each can be turned off
+QUIRKS = {
+    "early high",       # a rise of ck between bursts is missed, so high counts from last event
+    "y in crc",         # crc without wide still shifts y into x
+    "endless burst",    # a burst that moves no bits never ends while a stuffed bit is due
+}
+
 
 class Timing:
     """clocks each instruction takes, drawn from lo to hi"""
@@ -47,9 +54,9 @@ def alu(fn, a, b):
     if fn == 5:
         return a ^ b
     if fn == 6:
-        return a << b & M16 if b < 16 else 0
+        return a << (b & 15) & M16
     if fn == 7:
-        return a >> b if b < 16 else 0
+        return a >> (b & 15)
     if fn == 8:
         return reverse(a) >> (b & 15)
     if fn == 9:
@@ -98,7 +105,7 @@ class Burst:
         self.events = [Event(w >> 12 & 0xFFF)] + ([Event(w & 0xFFF)] if w & 0xFFF else [])
         self.puts = any(e.data in (PUT, PUTN) or e.claim == ISMATCH for e in self.events)
         self.gets = any(e.get for e in self.events)
-        self.start = start      # first clock an event may fire
+        self.start = self.armed = start     # first clock an event may fire, and current event
         self.at = self.round = self.word = self.got = self.bit = 0
         self.moved = None       # time of next event after an edge in sync mode
 
@@ -134,12 +141,12 @@ class Thread:
 class Model:
     """whole chip, with pads of an outside world where any low wins on uio"""
 
-    def __init__(self, code, data=None, polys=(0, 0), timing=None):
+    def __init__(self, code, data=None, polys=(0, 0), timing=None, quirks=QUIRKS):
         self.code = list(code) + [3 << 30] * (512 - len(code))
         self.mem = [None] * 512
         for k, v in (data or {}).items():
             self.mem[k] = v
-        self.polys = polys
+        self.polys, self.quirks = polys, quirks
         self.timing = timing or Timing()
         self.queues = [[] for _ in range(8)]
         self.threads = {}
@@ -149,7 +156,7 @@ class Model:
         self.seq = 0
         self.soon = []          # changes on their way, by clock
         self.outside = 0xFFFF   # levels driven from outside, uio then ui
-        self.wires = {w: 0 for w in range(8, 14)} | {w: None for w in (*range(8), *range(16, 20))}
+        self.wires = {w: 1 for w in range(8, 14)} | {w: None for w in (*range(8), *range(16, 20))}
         self.lv = self.was = 0xFFFFFF   # levels seen inside, now and one clock ago
         self.since = [-1 << 20] * 32    # clock of last change seen
         self.trace = {}         # pad changes, wire to list of clock and level, None is released
@@ -211,6 +218,13 @@ class Model:
         th.held[w] = v
 
     # ---- bursts ----
+    def highest(self, th):
+        """when ck will have been high for long enough"""
+        since = self.since[th.r[PINS] >> 5 & 31]
+        if "early high" in self.quirks and since <= th.run.armed:
+            since = th.t
+        return max(since, th.t) + th.r[P]
+
     def port(self, th, c):
         """run a burst for one clock, False is a failed claim"""
         b, m, r = th.run, th.mode, th.r
@@ -233,7 +247,7 @@ class Model:
             if due <= now - step:
                 th.late = 1
         elif trig == HIGH:
-            if not ck or now < self.since[wk] + r[P]:
+            if not ck or now < self.highest(th):
                 return True
         elif trig in (RISE, FALL, EDGE):
             if e.claim == ISSAME and old != th.last:
@@ -241,19 +255,21 @@ class Model:
             if ck == ck_old or trig != EDGE and ck != (trig == RISE):
                 return not (m.limit and now >= th.t + r[Q])
             inp = old           # in is sampled one clock before an edge
-        b.first, b.moved, th.t = 0, None, due
+        b.first, b.moved, b.armed, th.t = 0, None, c + 1, due
         self.active = True
         return self.fire(th, b, e, inp, ck, c)
 
     def fire(self, th, b, e, inp, ck, c):
         m = th.mode
         at = b.round if m.lsb else b.n - 1 - b.round
-        extra = m.stuff and th.count >= m.stuff     # this round is a stuffed bit
+        extra = m.stuff and th.count >= m.stuff and (b.puts or b.gets)  # this round is stuffed
         out = (th.prior ^ 1 if m.same else 0) if extra else b.word >> at & 1
         bit = int(inp == th.last) if m.nrzi else inp
         wo = th.r[PINS] >> 10 & 31
         mine = th.held.get(wo, 0)
         mine = (1 if mine is None else mine) ^ m.inv_out
+        if e.get and extra and not b.puts and bit != out:
+            return False
         if not [True, inp == 0, inp == 1, inp == mine, bit == out, inp == th.last,
                 inp != th.last, inp != ck][e.claim]:
             return False
@@ -286,13 +302,13 @@ class Model:
                 th.prior = bit
             else:
                 th.count = th.count + 1 if bit and not extra else 0
-            if extra:
-                return
-        b.round += 1
-        if b.round < b.n:
-            return
+        if not extra:
+            b.round += 1
+        due = m.stuff and th.count >= m.stuff and (b.puts or b.gets or "endless burst" in self.quirks)
+        if b.round < b.n or due:
+            return              # a last bit may still need a stuffed one
         if b.gets:
-            th.word = b.word >> b.n << b.n | b.got if b.puts else b.got
+            th.word = b.word >> b.n << b.n | b.got
         b.round = b.got = 0
         if b.stream and b.puts and th.out is not None:
             b.word, th.out = th.out, None
@@ -318,7 +334,7 @@ class Model:
 
     def write(self, th, n, v):
         if n == IO:
-            th.out = v
+            th.out, th.word = v, None       # an unread word is lost
         else:
             th.r[n] = v & {H: 0x1FF, PINS: 0x7FFF, MODE: 0x3FFF, GUARD: 0x7F}.get(n, M16)
         if n == MODE:
@@ -333,6 +349,10 @@ class Model:
             return True
         return IO in sources and th.word is None
 
+    def address(self, th, w):
+        at = (w & M16) + (th.r[Z] if w >> 16 & 1 else 0)
+        return 256 + 16 * th.slot + (at & 15) if at & 512 else at & 511
+
     def compute(self, th, w, c):
         fn, target, a = w >> 26 & 15, w >> 21 & 15, w >> 17 & 15
         num = w >> 25 & 1
@@ -344,20 +364,21 @@ class Model:
                 self.to_handler(th)
                 return True
             return False
-        if fn == 12 and not w & 512 and not th.alone:
+        if fn == 12 and self.address(th, w) >> 4 != 16 + th.slot and not th.alone:
             return False
         va = self.read(th, a, c)
         vb = w & M16 if num else va if w & 7 == a else self.read(th, w & 7, c)
         if fn == 10:
             wide, poly = vb >> 5 & 1, self.polys[vb >> 4 & 1]
-            state = crc(th.r[X] | (th.r[Y] << 16 if wide else 0),
-                        poly if wide else poly & M16, va, vb & 15)
+            if wide or "y in crc" in self.quirks:
+                state = crc(th.r[X] | th.r[Y] << 16, poly, va, vb & 15)
+            else:
+                state = crc(th.r[X], poly & M16, va, vb & 15)
             th.r[X] = state & M16
             if wide:
                 th.r[Y] = state >> 16
         elif fn in (11, 12):
-            at = vb + (th.r[Z] if w >> 16 & 1 else 0)
-            at = 256 + 16 * th.slot + (at & 15) if vb & 512 else at & 511
+            at = self.address(th, w)
             if fn == 11:
                 self.write(th, target, self.mem[at] or 0)
             else:
@@ -503,7 +524,16 @@ class Model:
             self.done[th.slot] = th
         self.active = True
 
-    def drop(self, lost):
+    def lose(self, th, c):
+        """a last copy goes to its handler, at once or when a stream next needs its burst"""
+        stream = th.run.stream
+        th.t = self.tape["at"] if th.mode.tape and self.tape else c
+        th.run, th.failed = None, True
+        if not stream:
+            self.to_handler(th)
+            th.ready = c + self.timing()
+
+    def drop(self, lost, c):
         """copies whose claim failed on this clock"""
         lost = sorted(lost, key=lambda th: th.slot)
         for th in lost:
@@ -512,7 +542,8 @@ class Model:
             if th.family <= set(lost):
                 for x in list(th.family - {th}):
                     self.end(x)
-                th.run, th.failed, th.pending = None, True, {}
+                    th.pending = {}
+                self.lose(th, c)
             else:
                 self.end(th)
             self.active = True
@@ -534,7 +565,7 @@ class Model:
             if trig in (ON_P, ON_Q):
                 at.append(th.t + r[P if trig == ON_P else Q] if b.moved is None else b.moved)
             elif trig == HIGH:
-                at.append(self.since[r[PINS] >> 5 & 31] + r[P])
+                at.append(self.highest(th))
             elif th.mode.limit:
                 at.append(th.t + r[Q])
         at = [x for x in at if x >= c]
@@ -553,11 +584,11 @@ class Model:
                     self.wire(w, v, c)
                 th.pending = {}
         self.drop([th for th in self.threads.values()
-                   if th.run and c >= th.run.start and not self.port(th, c)])
+                   if th.run and c >= th.run.start and not self.port(th, c)], c)
         for th in list(self.threads.values()):
             if self.threads.get(th.slot) is th and th.ready <= c:
                 w = self.code[th.pc & 511]
-                th.blocked = not [self.do, self.compute, self.branch, self.system][w >> 30](th, w, c)
+                th.blocked = th.run and not th.run.stream or not [self.do, self.compute, self.branch, self.system][w >> 30](th, w, c)
                 if not th.blocked:
                     th.ready = c + self.timing()
                     self.active = True
