@@ -55,11 +55,8 @@ more2:  mov io, x
 end2:   jal y, rest
         jmp first2
 
-rest:   mov x, 8                # quiet for eight bits
-        do 1 { p: }
-pause:  do 1 { p: }
-        do 1 { p: }
-        dec x, pause
+rest:   do 1 { now: }           # quiet for eight bits
+        do 16 { p: }
         jr y
 
 hear:   mark ui0                # tape time stands still while copies compute
