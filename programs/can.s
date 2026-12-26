@@ -1,0 +1,93 @@
+# can 2.0 a and b node, rx ui0, tx uo0
+# queue 0 takes frames to send, queue 1 gives frames heard, queue 2 gives 0 per frame sent, 1 if dropped
+# a frame is its length, plus 0x10 for remote, plus 0x20 for extended, then id, then a word per byte
+# an extended id takes two words, high 13 bits first
+# polynomial slot 1 must hold 0x4cd1, which is crc 15 for low bit first
+.equ BIT 0              # clocks per bit, 0 finds it
+.equ RATES 0
+.equ BUSY 8             # not 0 while this chip sends or still looks for a rate
+.equ ERRS 9             # grows by 8 per failure, shrinks by 1 per frame sent
+.equ RATE 10            # clocks per bit in use
+.word RATES 60 75 120 240 480 600 720 1200
+.word BUSY 1 0 0
+
+        pin uo0, high
+        mov p, BIT
+        wire in=ui0 ck=ui0 out=uo0
+        bne p, 0, known
+find:   fork 8                  # one copy per rate, all silent
+        add z, x, RATES
+        ld p, [z]
+known:  shr y, p, 2             # sample at 11 sixteenths
+        sub q, p, y
+        shr y, p, 4
+        sub q, y
+        st p, [my+15]
+        shl y, p, 3             # nine and a half bits
+        add y, p
+        shr z, p, 1
+        add y, z
+        st y, [my+13]
+        st zero, [my+14]        # sender not started
+        mov y, BIT
+        beq y, 0, quiet
+        jal y, join
+
+quiet:  mode                    # wait for a free bus
+        ld p, [my+13]
+        do 1 { now: }
+        do 1 { high: }
+        ld p, [my+15]
+sof:    mov h, sof
+        mode lsb stuff=5 same sync
+        do 1 { fall: ; q: get is0 }
+        mov h, error
+        mov y, io
+        do 13 { p: get }
+        mov y, io               # id, rtr, ide, first bit lowest
+        st y, [my+0]
+        mov x, 0
+        bset y, 12, long
+        shl z, y, 6             # zeros in front leave an empty crc alone
+        crc z, 8, slot1
+        shr z, 8
+        crc z, 8, slot1
+        do 5 { p: get }
+        shr y, 10
+        mov z, io
+        shl z, 3
+        or y, z
+        jmp ctrl
+long:   do 1 { p: get }
+        mov z, io
+        shl z, 15
+        shl y, 2
+        or z, y
+        st z, [my+1]
+        crc z, 8, slot1
+        shr z, 8
+        crc z, 8, slot1
+        do 16 { p: get }
+        mov z, io
+        st z, [my+2]
+        crc z, 8, slot1
+        shr z, 8
+        crc z, 8, slot1
+        do 8 { p: get }
+        mov y, io
+ctrl:   st y, [my+3]            # last id bit, rtr, two others, length
+        crc y, 8, slot1
+        shr z, y, 4
+        rev z, z, 4
+        blt z, 9, fits
+        mov z, 8
+fits:   bclr y, 1, body
+        mov z, 0
+body:   st z, [my+12]
+        beq z, 0, tail
+data:   do 8 { p: get }
+        mov y, io
+        crc y, 8, slot1
+        rev y, y, 8
+        st y, [my+z+3]
+        dec z, data
