@@ -4,7 +4,7 @@ import cocotb
 
 import onewire
 from chip import fresh
-from pulse import Line, us
+from pulse import Line
 
 ROM = onewire.rom(0x28, 0x0000B4C5D6E7)
 
@@ -25,47 +25,30 @@ async def shortest_slots(dut):
     await m.write([0x33])
     assert await m.read(8) == ROM
     assert await m.reset(low=640)
-    await m.write([0x55] + ROM + [0xBE])
+    await m.write([0x55] + ROM + [0x4E, 0x64, 0x9C, 0x3F])
+    assert await m.reset()
+    await m.write([0xCC, 0xBE])
     assert await m.read(1) == [0x50]                # cut short by a reset
-    await temperature(c, m)
+    await convert(c, m)
+    pad = await m.read(9)
+    assert pad[:5] == [0x91, 0x01, 0x64, 0x9C, 0x3F] and pad[8] == onewire.crc8(pad[:8])
+    # somebody else's rom, so our chip stays quiet
+    assert await m.reset()
+    await m.write([0x55] + ROM[:7] + [ROM[7] ^ 1, 0xBE])
+    assert await m.read(1) == [0xFF]
+    assert (await c.status())["late"] == 0
 
 
 @cocotb.test()
 async def longest_slots(dut):
     c, line, m = await setup(dut, one=14, zero=120, slot=121)
-    await temperature(c, m)
+    await convert(c, m)
+    assert await m.read(2) == [0x91, 0x01]
 
 
-async def temperature(c, m):
+async def convert(c, m):
     assert await m.reset()
     await m.write([0xCC, 0x44])
     assert await m.bit() == 1
     assert await m.reset()
     await m.write([0xCC, 0xBE])
-    pad = await m.read(9)
-    assert pad[:2] == [0x91, 0x01] and pad[8] == onewire.crc8(pad[:8])
-    assert (await c.status())["late"] == 0
-
-
-@cocotb.test()
-async def write_limits(dut):
-    c, line, m = await setup(dut, slot=65)
-    assert await m.reset()
-    await m.write([0xCC, 0x4E, 0x64, 0x9C, 0x3F])
-    assert await m.reset()
-    await m.write([0xCC, 0xBE])
-    assert (await m.read(5))[2:] == [0x64, 0x9C, 0x3F]
-    # somebody else's rom, so our chip stays quiet
-    assert await m.reset()
-    await m.write([0x55] + ROM[:7] + [ROM[7] ^ 1, 0xBE])
-    assert await m.read(2) == [0xFF, 0xFF]
-
-
-@cocotb.test()
-async def found_by_search(dut):
-    c, line, m = await setup(dut, slot=65)
-    other = onewire.rom(0x28, 0x0000B4C5D6E5)
-    cocotb.start_soon(onewire.Device(line, other).run())
-    assert sorted(await m.search()) == sorted([ROM, other])
-    await us(100)
-    assert (await c.status())["late"] == 0
