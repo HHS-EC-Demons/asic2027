@@ -85,3 +85,56 @@ asked:  ld z, [ADDR]
         xor y, z
         beq y, 0, mine
         bne y, 0x80, skip
+        mov x, 1
+mine:   mov z, x
+        ld y, [z+READY]
+        ld z, [z+CHECK]
+        mov h, give
+        beq y, 1, last
+        mov h, shake
+        mov x, y
+last:   mov y, io
+        xor y, z
+        bne y, 0, wrong
+        mov y, io
+        jmp wrong
+
+setup:  mov x, 1
+        jmp token
+told:   mov x, 2
+token:  ld z, [ADDR]
+        st zero, [WAIT]
+        st zero, [WANT]
+        mov y, io
+        xor y, z
+        bne y, 0, skip
+        ld z, [CHECK]
+        mov h, due
+        jmp last
+due:    mov mode, IDLE
+        do 3 stream { now: dz cz ; rise: get }
+        st x, [WANT]
+        jmp ready
+
+ack:    mov h, acked
+        mov y, io
+        jmp wrong
+acked:  mov mode, IDLE
+        do 3 stream { now: dz cz ; rise: get }
+        ld y, [WAIT]
+        st zero, [WAIT]
+        beq y, 0, ready
+        add y, 2
+        push 4, y
+        jmp ready
+
+data:   st y, [HEARD]
+        ld y, [WANT]
+        beq y, 0, skip
+        mov h, whole
+        mov x, 0xffff
+        mov z, 0
+bytes:  mov y, io
+        crc y, 8, slot1
+        st y, [z+BUF]
+        add z, 1
