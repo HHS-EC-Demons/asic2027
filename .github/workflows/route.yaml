@@ -15,23 +15,20 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: t12d75
-            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_TARGET_DENSITY_PCT": 75}'
-            threads: 12
-          - name: t12d85
-            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_TARGET_DENSITY_PCT": 85}'
-            threads: 12
-          - name: t12clock
-            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_TARGET_DENSITY_PCT": 75, "CTS_APPLY_NDR": "none"}'
-            threads: 12
-          - name: t12padded
-            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_TARGET_DENSITY_PCT": 75, "GPL_CELL_PADDING": 2, "CTS_APPLY_NDR": "none"}'
-            threads: 12
-          - name: t14d75
-            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_TARGET_DENSITY_PCT": 75, "CTS_APPLY_NDR": "none"}'
+          - name: a14d65
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "PL_TARGET_DENSITY_PCT": 65}'
             threads: 14
-          - name: t16d80
-            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_TARGET_DENSITY_PCT": 80, "CTS_APPLY_NDR": "none"}'
+          - name: a14d75
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "PL_TARGET_DENSITY_PCT": 75}'
+            threads: 14
+          - name: a14pad
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "PL_TARGET_DENSITY_PCT": 70, "GPL_CELL_PADDING": 2}'
+            threads: 14
+          - name: a16d65
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "PL_TARGET_DENSITY_PCT": 65}'
+          - name: a12d70
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none", "PL_TARGET_DENSITY_PCT": 70}'
+            threads: 12
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -54,9 +51,7 @@ jobs:
       - name: change thread count
         if: matrix.threads
         run: |
-          sed -i 's/parameter N = 16/parameter N = ${{ matrix.threads }}/' src/*.v
-          sed -i 's/output wire \[N-1:0\] s_/output wire [15:0] s_/' src/core.v
-          jq '. + {"RUN_LINTER": 0}' src/config.json > c.json && mv c.json src/config.json
+          sed -i 's/SLOTS = 16/SLOTS = ${{ matrix.threads }}/' src/top.v
       - name: run
         run: |
           ./tt/tt_tool.py --create-user-config --pdk $PDK
