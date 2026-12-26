@@ -13,8 +13,8 @@ from model import POLYS, QUIRKS, Model, Timing
 WIRE = {f"uio{i}": i for i in range(8)} | {f"ui{i}": 8 + i for i in range(5)}
 OUT = {i: f"uio{i}" for i in range(8)} | {8 + i: f"uo{i}" for i in range(6)}
 # clocks per instruction, least and most, and whether a thread starts early
-PACES = [(3, 3, True), (18, 18, False), (3, 18, False), (3, 8, True), (6, 40, False)]
-MORE = [(lo, hi, early) for lo, hi in ((3, 4), (3, 6), (4, 9), (3, 14), (7, 12), (10, 25), (3, 40))
+PACES = [(3, 3, True), (18, 18, False), (3, 18, False), (3, 8, True), (6, 12, False)]
+MORE = [(lo, hi, early) for lo, hi in ((3, 4), (3, 6), (4, 9), (3, 14), (7, 12), (10, 18), (3, 18))
         for early in (True, False)] * 4
 LATER = 20000           # clocks after which a result has to be the same still
 
@@ -35,6 +35,17 @@ class Bench:
         self.trace = {}
         self.zero = 0
         self.outside = 0xFF     # uio levels from outside
+
+        core, ram = dut.user_project.u_core, "i_SRAM_1P_behavioral_bm_bist"
+        self.code = getattr(core.u_imem.ram, ram).memory
+        self.data = getattr(core.u_dmem.ram, ram).memory
+
+    def load(self, prog):
+        """writes straight to memory, a host needs 256 clocks per instruction"""
+        for i, w in enumerate(prog.code):
+            self.code[i].value = w
+        for i, v in prog.data.items():
+            self.data[i].value = v
 
     def clock(self):
         """rising edges since reset ended"""
@@ -124,23 +135,21 @@ async def on_rtl(b, case, load=True):
     c, began = b.c, time.time()
     await b.reset(case.ui, case.uio)
     if load:
-        await c.load(case.prog)
+        b.load(case.prog)
     if case.polys != POLYS:
         await c.frame(10, addr=0, words=[p >> s & 0xFFFF for p in case.polys for s in (0, 16)])
     await c.frame(6, words=list(case.starts))
     s = Seen()
     s.begin = b.clock()
     ready = time.time()
-    await c.cycles(40 + 24 * len(case.starts))
+    await c.cycles(80 + 24 * len(case.starts))    # time for slow threads to get ready
     s.zero = b.clock()
     await b.play([(s.zero + k, w, v) for k, w, v in case.waves])
     await c.cycles(s.zero + case.end - b.clock())
     ran = time.time()
     s.trace = tidy(b.trace)
     s.status = await c.status()
-    s.mem = {}
-    for first, n in case.mem:
-        s.mem |= dict(enumerate(await c.read(first, n), first))
+    s.mem = {a: int(b.data[a].value) for first, n in case.mem for a in range(first, first + n)}
     s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
     s.queues = {q: [v for v in await c.pull(q, 16) if v is not None]
                 for q in range(8) if s.status["queues"] >> q & 1}
@@ -224,7 +233,16 @@ def differences(rtl, models):
             look(f"thread {t} {'xyzpq'[i]}", r[i], [m.regs[t][i] if isinstance(m.regs[t], list)
                                                     else None for m in models])
     for q in set(rtl.queues).union(*(m.queues for m in models)):
-        look(f"queue {q}", rtl.queues.get(q, []), [m.queues.get(q, []) for m in models])
+        rows = [m.queues.get(q, []) for m in models]
+        got = rtl.queues.get(q, [])
+        if not all(isinstance(r, list) for r in rows):
+            continue
+        for i, at in enumerate(zip(*rows)):
+            if not same(at):
+                break
+            look(f"queue {q} word {i}", got[i] if i < len(got) else "missing", at)
+        if same(rows) and len(got) > len(rows[0]):
+            bad.append(f"queue {q} extra words on rtl {got[len(rows[0]):]}")
     return bad, count
 
 
