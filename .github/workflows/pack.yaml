@@ -1,0 +1,38 @@
+name: pack
+
+# turns a finished layout into a small file for our page
+on:
+  push:
+    branches: [bus]
+    paths:
+      - .github/workflows/pack.yaml
+      - web/layout/**
+
+env:
+  RUN: 52001540944
+
+jobs:
+  pack:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - name: get layout
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download $RUN -R ${{ github.repository }} -n GDS_logs -D made
+      - name: look
+        run: |
+          find made -maxdepth 4 | head -150
+          find made -path '*final*' -type f | xargs ls -l | awk '{print $5, $9}'
+          def=$(find made -path '*final/def*' -name '*.def' | head -1)
+          head -60 "$def"
+          grep -nE "^(COMPONENTS|PINS|NETS|SPECIALNETS|VIAS|BLOCKAGES|NONDEFAULTRULES|END)" "$def"
+          awk '/^COMPONENTS/{n=12} n-->0' "$def"
+          awk '/^PINS/{n=20} n-->0' "$def"
+          awk '/^NETS/{n=60} n-->0' "$def" | cut -c1-600
+          awk '/^SPECIALNETS/{n=25} n-->0' "$def" | cut -c1-400
+          grep -m 40 -nE "slot\\\\?\[3\\\\?\].*x\\\\?\[5|RM_IHP" "$def" | cut -c1-300
