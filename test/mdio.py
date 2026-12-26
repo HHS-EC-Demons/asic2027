@@ -80,3 +80,42 @@ class Phy:
                 self.mmd[self.at] = v
             else:
                 self.at = v
+
+
+class Station:
+    """reads just before each rising edge"""
+
+    def __init__(self, board, mhz):
+        self.b, self.half = board, round(500000 / mhz)
+        board.drive(MDC, 0, "sta")
+
+    async def clock(self, v=None):
+        b = self.b
+        b.drive(MDIO, v, "sta")
+        await Timer(self.half, "ps")
+        got = b.level[MDIO]
+        if v is None:
+            b.still(MDIO, 10)
+        b.drive(MDC, 1, "sta")
+        await Timer(self.half, "ps")
+        b.drive(MDC, 0, "sta")
+        return got
+
+    async def send(self, v, n):
+        for i in reversed(range(n)):
+            await self.clock(v >> i & 1)
+
+    async def frame(self, start, op, phy, reg, data=None, ones=32):
+        """data to write, or None to read, which gives turnaround bit and data"""
+        await self.send((1 << ones) - 1, ones)
+        await self.send(start << 12 | op << 10 | phy << 5 | reg, 14)
+        if data is not None:
+            await self.send(2, 2)
+            await self.send(data, 16)
+            return None
+        await self.clock()
+        ta = await self.clock()
+        v = 0
+        for _ in range(16):
+            v = v << 1 | await self.clock()
+        return ta, v
