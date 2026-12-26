@@ -43,11 +43,11 @@ async def uart_unknown_rate(dut):
     c = await fresh(dut)
     await c.run("uart_guess")
     data = list(b"hello chip")
-    for baud, clocks in ((115200, 521), (921600, 65)):
+    for baud, half in ((115200, 260), (921600, 32)):
         assert (await c.status())["alive"] == 0xFF
         await uart.send(lambda v: c.set_ui(0, v), data, baud)
         got = await c.drain(1, len(data) + 1)
-        assert got == [clocks] + data
+        assert got == [half] + data
         s = await c.status()
         assert bin(s["alive"]).count("1") == 1
         await c.stop()
