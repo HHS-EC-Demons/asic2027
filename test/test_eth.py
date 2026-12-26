@@ -39,9 +39,11 @@ async def give(c, frame):
 async def take(c, n):
     at, size = await c.drain(1, 2, 300)
     assert size == n
-    words = []
-    for i in range((n + 1) // 2):
-        words += await c.read(256 + (at + i) % 256)
+    size = (n + 1) // 2
+    first = min(size, 512 - at)     # rest wraps around
+    words = await c.read(at, first)
+    if size > first:
+        words += await c.read(256, size - first)
     return [b for w in words for b in (w & 255, w >> 8)][:n]
 
 
