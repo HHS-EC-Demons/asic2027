@@ -144,7 +144,7 @@ async def quad(dut, step):
     await c.push(0, [0xEB, 2 | 24 << 8, 0, 0xF000])
     assert await c.drain(1, 24) == words((data + data)[0xF0:0xF0 + 48])
     assert f.mem == data and f.writes == 1
-    assert abs(f.fastest - 4 * step * CLK_PS) < 50
+    assert f.fastest <= 4 * step * CLK_PS
     assert not b.clashes
     assert (await c.status())["late"] == 0
 
@@ -161,6 +161,6 @@ async def dual(dut, step):
     for at, n in ((0x40, 1), (0xF1, 24), (0x07, 5)):
         await c.push(0, [0x13B, 2 | n << 8, 0x0042, at])
         assert await c.drain(1, n) == words((data + data)[at:at + 2 * n])
-    assert abs(f.fastest - 2 * step * CLK_PS) < 50
+    assert f.fastest <= 2 * step * CLK_PS
     assert not b.clashes
     assert (await c.status())["late"] == 0
