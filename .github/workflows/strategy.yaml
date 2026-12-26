@@ -15,12 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: slew10
-            set: '{}'
-          - name: slew15
-            set: '{"MAX_TRANSITION_CONSTRAINT": 1.5}'
-          - name: slew20
-            set: '{"MAX_TRANSITION_CONSTRAINT": 2.0}'
+          - name: hold05
+            set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.05}'
+          - name: hold00
+            set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.0}'
+          - name: levels
+            set: '{"CTS_BALANCE_LEVELS": true}'
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -54,7 +54,9 @@ jobs:
           jq -r .nl $net | xargs cat | grep -oE "^ *sg13cmos5l_[a-z0-9_]+ +[a-z_]+[0-9]+ " |
             sed -E 's/[0-9]+ $//' | sort | uniq -c | sort -k1nr | grep -vE " _+$" | head -60
           jq -r '.metrics | to_entries[] | select(.key | test("(setup|hold)(_r2r)?__(ws|tns)|vio__count|instance__(area|utilization)|max_slew|max_cap")) | "\(.key) \(.value)"' runs/wokwi/*stamidpnr*/state_out.json | tail -60
-          find runs/wokwi/*stamidpnr* -name 'max.rpt' | sort | tail -3 | xargs -n1 head -150
+          find runs/wokwi/*stamidpnr* -name 'max.rpt' | sort | tail -3 | xargs -n1 head -90
+          find runs/wokwi/*stamidpnr* -name '*skew*.rpt' | sort | tail -6 | xargs -n1 head -40
+          grep -iE "unknown|unrecognized|deprecated" harden.log | head
       - uses: actions/upload-artifact@v7
         if: always()
         with:
