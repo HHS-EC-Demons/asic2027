@@ -4,11 +4,13 @@ import random
 
 import cocotb
 from cocotb.triggers import Timer
+from cocotb.utils import get_sim_time
 
 import eth
+import ping
 from chip import fresh, program
 
-SENDING, LOST = 200, 202
+SENDING, LOST, REPLIES = 200, 202, 203
 
 
 def some(n, seed=0):
@@ -109,3 +111,37 @@ async def link_pulses(dut):
     _, pulses = eth.hear(await eth.watch(c, 34_000_000_000))
     assert len(pulses) == 2
     assert 8e9 <= pulses[1] - pulses[0] <= 24e9
+
+
+@cocotb.test(timeout_time=5, timeout_unit="ms")
+async def answers_arp_and_ping(dut):
+    me, my_ip = [0x02, 0, 0, 0, 0, 1], [10, 0, 0, 2]
+    you, your_ip = [0x00, 0x1B, 0x21, 0xAA, 0xBB, 0xCC], [10, 0, 0, 77]
+    c = await begin(dut, "answer")
+    t = eth.Talker(lambda v: c.set_ui(0, v), -5e-5, 3000)
+    log = cocotb.start_soon(eth.watch(c, 2_300_000_000))
+    ask = ping.arp(1, you, your_ip, [0] * 6, my_ip, to=ping.BROADCAST)
+    # carries out of a checksum in both ways, odd and even lengths
+    data = [some(56), some(33), some(1), [0] * 32, [0xFF] * 200, []]
+    pings = [ping.echo(8, you, your_ip, me, my_ip, d, seq) for seq, d in enumerate(data)]
+    ignored = [ping.arp(1, you, your_ip, [0] * 6, [10, 0, 0, 3], to=ping.BROADCAST),
+               ping.arp(2, you, your_ip, me, my_ip),
+               ping.echo(8, you, your_ip, me, [10, 0, 1, 2], data[0]),
+               ping.echo(8, you, your_ip, [2, 0, 0, 0, 0, 2], my_ip, data[0]),
+               ping.echo(0, you, your_ip, me, my_ip, data[0]),
+               ping.echo(8, you, your_ip, me, my_ip, data[0], proto=17),
+               ping.echo(8, you, your_ip, me, my_ip, data[0], flags=0x20)]
+    ends = []
+    for f in [ask, ask] + pings[:3] + ignored + pings[3:]:
+        await t.send(eth.packet(f))
+        ends.append(get_sim_time("ps"))
+        await Timer(9600, "ns")
+        if f in pings:
+            await Timer(len(f) * 800 + 20000, "ns")
+    heard, _ = eth.hear(await log)
+    want = [ping.arp(2, me, my_ip, you, your_ip)] * 2
+    want += [ping.echo(0, me, my_ip, you, your_ip, d, seq) for seq, d in enumerate(data)]
+    assert [f[2] for f in heard] == [eth.packet(f) for f in want]
+    assert heard[0][0] - ends[0] < 100e6
+    assert await c.read(REPLIES) == [len(want)]
+    assert (await c.status())["late"] == 0
