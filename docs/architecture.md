@@ -26,7 +26,7 @@ One pipeline serves all slots in turn, with a stage each to pick a ready slot, r
 
 ## Guesses
 
-`fork 16` copies registers, wire settings and pending drive state into 15 free slots, all on one clock. Copies of one parent form a family.
+`fork 16` copies registers, wire settings and pending drive state into 15 free slots at once. A copy moves in three parts over wires instructions use to read registers, so it adds little wiring, and all copies start 3 clocks later. Copies of one parent form a family.
 
 A claim can sit in a branch, in a received bit, in a start or stop bit, in bit stuffing, or in silence. Family logic looks at all failed claims at once and applies three rules.
 
@@ -70,7 +70,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 
 | Choice | Reason |
 |---|---|
-| Copies hold all state in flops | a fork finishes in one clock, so no copy misses an edge |
+| Copies hold all state in flops | a fork takes 3 clocks for 1 copy or 15 |
 | Failure removes a copy, no compare step | losers cost no instructions |
 | Two events in a burst | covers clock plus data, Manchester halves and bit center plus edge |
 | Edges sample one clock earlier | data may change on its own clock edge |
@@ -83,6 +83,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | Wrong copies never reach a pin, a queue or shared memory | `formal/core_props.svh`, proved for any length of run with 4 slots |
 | A wrong copy goes on the clock its claim fails | `formal/core_props.svh` |
 | An event fires on its clock or sets `late` | `formal/thread_props.svh` |
-| Proofs notice bugs | `formal/plant.py` plants 21 bugs, one at a time |
+| Proofs notice bugs | `formal/plant.py` plants 25 bugs, one at a time |
+| Tests notice bugs | `test/mutants.py` changes one symbol of RTL at a time |
 | Hardware matches docs/isa.md | `test/` |
 | Protocols work at their rates | `docs/protocols.md` names a test for each |
