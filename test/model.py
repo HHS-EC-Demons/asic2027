@@ -31,6 +31,10 @@ QUIRKS = {
     "t beside stream",  # t is time of next event while a stream runs
     "open drain",       # od looks at a level before inv_out or inv_ck, so high is driven
     "second half",      # a second put of a round looks again whether a stuffed bit is due
+    "low net",          # inv_out or inv_ck turns a released net low
+    "stuck write",      # a write of io beside a stream waits for a read, even after its stream ended
+    "lost write",       # a word written to io just as another is delivered gets lost
+    "idle meets fail",  # a claim that fails on a clock of idle still leads to h
 }
 
 
@@ -294,6 +298,8 @@ class Model:
         if v is not None:
             high = v if "open drain" in self.quirks else v ^ inv
             v = None if od and high else v ^ inv
+        if v is None and w >= 16 and "low net" in self.quirks:
+            v = 1 ^ inv
         if th.alone and self.live(th, c):
             self.wire(w, v, c)
             th.pending.pop(w, None)
