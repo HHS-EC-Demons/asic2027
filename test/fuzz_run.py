@@ -82,8 +82,9 @@ async def one(b, tally, seed, profile, turn, kept, load):
 async def many(b, profiles, tally):
     began, i, kept = time.time(), PART, {}
     while time.time() - began < SECONDS:
-        for turn in range(TURNS):
-            kept = await one(b, tally, FIRST + i, profiles[i // CORES % len(profiles)], turn, kept, turn == 0)
+        profile = profiles[i // CORES % len(profiles)]
+        for turn in range(1 if profile == "idle" else TURNS):
+            kept = await one(b, tally, FIRST + i, profile, turn, kept, turn == 0)
             if not kept:
                 break
         tally.images += 1
