@@ -11,7 +11,7 @@ const { assemble } = await load("asm.js");
 const { Trace } = await load("trace.js");
 
 const core = await create();
-const source = readFileSync(join(SITE, "programs/identify.s"), "utf8");
+const source = readFileSync(process.env.IDENTIFY ?? join(SITE, "programs/identify.s"), "utf8");
 const prog = assemble(source);
 const TEXT = "hello, which wire is this?";
 let bad = 0, clocks = 0, seconds = 0;

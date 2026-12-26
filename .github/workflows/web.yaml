@@ -41,9 +41,15 @@ jobs:
           web/build.sh
       - name: race devices without a browser
         run: node web/test/race.mjs
-      - name: try odd messages
+      - name: try other guess programs
         if: always()
-        run: node web/test/race.mjs odd
+        run: |
+          for p in a b; do
+            IDENTIFY=web/test/try_$p.s node web/test/race.mjs > $p.txt &
+            IDENTIFY=web/test/try_$p.s node web/test/race.mjs odd > $p-odd.txt &
+          done
+          wait
+          for f in a a-odd b b-odd; do echo "== $f"; cat $f.txt; done
       - name: race devices in chromium
         if: always()
         run: |
