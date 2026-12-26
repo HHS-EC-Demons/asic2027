@@ -105,7 +105,7 @@ async def flash_limits(dut, prog):
             f.half = round(500000 / mhz)
             if await good(f, data, name, rnd):
                 best.setdefault(name, []).append(round(mhz, 2))
-            elif mhz > 1.5 * best[name][-1]:
+            elif mhz > 1.5 * best.get(name, [2])[-1]:
                 break
             mhz *= 1.06
         f.half = 250000
