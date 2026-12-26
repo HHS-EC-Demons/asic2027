@@ -49,6 +49,19 @@ An SPI flash must answer right after its command ends. `flash_guess` prepares si
 
 Each is a highest clock where 20 frames at random clock phases read back right in `test/test_flash.py`. A frame needs 250 ns from select to first clock, and miso is already driven during a dummy byte of 0B. Guessing needs 1.4 us between frames, and one thread needs 0.4 us.
 
+A receiver that starts with eight rates, `uart_guess`, needs this many bits of a line at an unknown rate before one copy is left. Each cell holds a median and a worst case of five messages, from `test/test_converge.py`.
+
+| Baud | Random bytes | English text |
+|---|---|---|
+| 921600 | 19.0, 36.0 | 24.1, 36.0 |
+| 460800 | 19.0, 30.0 | 30.0, 42.0 |
+| 230400 | 10.6, 22.6 | 22.6, 33.0 |
+| 115200 | 11.3, 22.6 | 22.6, 33.0 |
+| 57600 | 11.2, 22.6 | 16.5, 22.6 |
+| 38400 | 19.0, 27.1 | 10.2, 11.5 |
+
+No byte is lost meanwhile, because every copy receives while its guess stands. Some short byte patterns with pauses fit two rates, and then two copies stay until a later byte tells.
+
 ## Tape
 
 A guess made late has already missed its data. So a recorder stores each change of four wires with its duration, and `rewind` lets all listeners hear a marked moment again at up to 128 clocks per clock. Threads in tape mode count tape time, so their bit timing needs no change.
