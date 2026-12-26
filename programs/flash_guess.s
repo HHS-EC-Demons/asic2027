@@ -93,9 +93,9 @@ even:   wire in=uio1 ck=net0 out=uio2
         do 8 { rise: }
         sub x, t, x
         do 4 { rise: }
-        blt x, 88, evenq
+        blt x, 84, evenq
         do 4 { rise: }
-        blt x, 90, evenm
+        blt x, 100, evenm
         do 7 { rise: get }
         add z, io, io
         ld io, [z+IMG]
@@ -121,9 +121,9 @@ odd:    wire in=uio1 ck=net0 out=uio2
         do 8 { rise: }
         sub x, t, x
         do 4 { rise: }
-        blt x, 88, oddq
+        blt x, 84, oddq
         do 4 { rise: }
-        blt x, 90, oddm
+        blt x, 100, oddm
         do 7 { rise: get }
         add z, io, io
         ld io, [z+IMG+1]
