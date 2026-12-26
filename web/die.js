@@ -305,13 +305,12 @@ export class Die {
     this.nets.needsUpdate = true;
     for (const m of this.memories) m.act(dt);
     let n = 0, kept = 0;
-    for (let i = 0; i < this.lives; i++) {
-      const net = live[i];
-      if (glow[net] < 0.02) continue;
-      live[kept++] = net;
-      for (let s = from[net]; s < from[net + 1] && n < list.array.length; s++) list.array[n++] = s;
-    }
+    for (let i = 0; i < this.lives; i++) if (glow[live[i]] >= 0.02) live[kept++] = live[i];
     this.lives = kept;
+    // newest first, since a busy clock can bring more than fits
+    for (let i = kept - 1; i >= 0; i--) {
+      for (let s = from[live[i]]; s < from[live[i] + 1] && n < list.array.length; s++) list.array[n++] = s;
+    }
     mesh.geometry.instanceCount = n;
     list.clearUpdateRanges();
     list.addUpdateRange(0, n);
