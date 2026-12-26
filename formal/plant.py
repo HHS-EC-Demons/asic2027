@@ -31,6 +31,7 @@ BUGS = [
     ("event one clock late", "thread.v", "wire hit = ~ago[16];", "wire hit = ~ago[16] & |ago;"),
     ("timer wraps while idle", "thread.v", "wire far = hit &", "wire far = 1'b0 &"),
     ("copy one clock behind", "thread.v", "lag <= load_lag & ~load_fresh;", "lag <= 1'b0;"),
+    ("open drain drives high", "thread.v", "(m_od & (lvl ^ m_inv_out))", "(m_od & lvl)"),
     ("stuffed bit still due", "thread.v", "st_on & (has_out | has_in) & (rc_n", "st_on & (rc_n"),
     ("word lost as stream ends", "thread.v", "(str & has_out & (hs == H_OUT))", "(str & has_out)"),
 ]

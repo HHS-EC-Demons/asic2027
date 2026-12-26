@@ -257,9 +257,9 @@ module thread #(
   wire c_lvl = c_auto ? ~lvl : (ccode != 3'd1);
   wire c_rel = c_auto ? rel : (ccode == 3'd3);
   wire dv_n = drv_d ? (lvl ^ m_inv_out) : dv;
-  wire doe_n = drv_d ? ~(rel | (m_od & lvl)) : doe;
+  wire doe_n = drv_d ? ~(rel | (m_od & (lvl ^ m_inv_out))) : doe;
   wire cv_n = drv_c ? (c_lvl ^ m_inv_ck) : cv;
-  wire coe_n = drv_c ? ~(c_rel | (m_od & c_lvl)) : coe;
+  wire coe_n = drv_c ? ~(c_rel | (m_od & (c_lvl ^ m_inv_ck))) : coe;
 
   // only a lone survivor in real time reaches a wire, others stay pending
   assign dw = alive & act & (drv_d | dd);
