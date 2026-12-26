@@ -18,14 +18,16 @@ export async function unpack(from) {
   const size = new Uint32Array(all, 0, 1)[0];
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(all, 4, size)));
   const part = Object.fromEntries(Object.entries(head.parts).map(([name, [code, at, n]]) => [name, new KIND[code](all, 4 + size + at, n)]));
-  let first = 0;
-  const kinds = head.kinds.map(([name, wide, boxes, role, ins, ...tables]) => ({
-    name, wide, role, ins, outs: tables.length, tables: tables.map((t) => BigInt(`0x${t || 0}`)), first, last: first += boxes,
+  let first = 0, side = 0;
+  // transistors are last among boxes of a kind, side holds a node left and right of each
+  const kinds = head.kinds.map(([name, wide, boxes, fets, role, ins, ...tables]) => ({
+    name, wide, role, ins, outs: tables.length, tables: tables.map((t) => BigInt(`0x${t || 0}`)),
+    first, last: first += boxes, fets, side: (side += fets) - fets,
   }));
   return {
     kinds, blocks: head.blocks, pins: head.pins, ports: head.ports, stripes: head.stripes, letters: head.letters, missing: head.missing,
     width: head.die[2] / 1000, height: head.die[3] / 1000,
-    box: part.box, what: part.what, delay: part.delay, slot: part.slot,
+    box: part.box, what: part.what, node: part.node, side: part.side, delay: part.delay, slot: part.slot,
     cells: cells(part, kinds), ...wires(part),
   };
 }

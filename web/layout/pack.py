@@ -10,6 +10,7 @@ import re
 import struct
 import sys
 
+import prove
 import read
 import shapes
 import walk
@@ -20,8 +21,8 @@ NONE = 0xFFFF
 SKIP = ("fill", "decap")
 SHARED, UNKNOWN = 255, 254  # who a flip-flop works for, if not one thread
 EDGE = 100  # shapes start this far left of and below their cell, in 5 nanometres
-LAYER = ("active", "gate", "contact", "metal")
-VDD, VSS, INSIDE = 13, 14, 15
+LAYER = ("active", "gate", "contact", "metal", "n", "p")  # a transistor is drawn where its gate crosses
+VDD, VSS, ALONE, INSIDE = 13, 14, 15, 16  # numbers of nodes in a cell, after 8 inputs and 5 outputs
 
 
 def short(kind):
@@ -106,19 +107,27 @@ def register(number, name, bits):
 
 
 def drawn(kinds, sizes, logic, gds):
-    """boxes of every kind of cell, numbers and what each box is"""
-    polygons, box, what, counts = shapes.cells(gds), [], [], []
+    """boxes of every kind of cell with layer and node of each, transistors last, and nodes on both sides of these"""
+    polygons, box, what, node, side, counts, wrong = shapes.cells(gds), [], [], [], [], [], []
     for kind in kinds:
         pins = {n: [[round(v * 200) for v in m[1:]] for m in p["metal"]] for n, p in sizes[kind]["pins"].items()}
-        code = {"VDD": VDD, "VSS": VSS, None: INSIDE}
+        code = {"VDD": VDD, "VSS": VSS, None: ALONE}
         code |= {n: i for i, n in enumerate(logic[kind]["in"])}
         code |= {n: 8 + i for i, n in enumerate(logic[kind]["out"])}
-        found = shapes.describe(polygons[kind], pins)
-        counts.append(len(found))
-        for layer, x0, y0, x1, y1, pin in found:
-            box += [max(0, v + EDGE) for v in (x0, y0, x1, y1)]
-            what.append(LAYER.index(layer) * 16 + code[pin])
-    return box, what, counts
+        inside = iter(range(INSIDE, 256))
+        number = lambda n: code[n] if n in code else code.setdefault(n, next(inside))
+        parts, fets = shapes.describe(polygons[kind], pins)
+        for layer, *place, n in parts + [("p" if p else "n", *place, gate) for place, gate, _, _, p in fets]:
+            box += [max(0, v + EDGE) for v in place]
+            what.append(LAYER.index(layer))
+            node.append(number(n))
+        side += [number(n) for f in fets for n in f[2:4]]
+        counts.append((len(parts) + len(fets), len(fets)))
+        if role(kind) in ("gate", "flop", "clock gate") and not prove.right(role(kind), fets, logic[kind]):
+            wrong.append(short(kind))
+    checked = sum(role(k) in ("gate", "flop", "clock gate") for k in kinds)
+    print(checked - len(wrong), "of", checked, "kinds of cells compute what their library promises", *wrong)
+    return box, what, node, side, counts
 
 
 def main(made, lib, gds, out, *lefs):
@@ -182,7 +191,8 @@ def main(made, lib, gds, out, *lefs):
     print(len(moves), "moves", len(steps), "step bytes", lost, "points not reached")
 
     fills = [k for k in logic if short(k).startswith(SKIP)]
-    box, what, counts = drawn(kinds + fills, sizes, logic, gds)
+    box, what, node, side, counts = drawn(kinds + fills, sizes, logic, gds)
+    print(sum(counts[kinds.index(c[3])][1] for c in placed), "transistors in", len(placed), "cells")
     delay = [min(255, round(slow.get(c[2], 0) / 10)) for c in placed]
     slot = [owner(of.get((c[2], "Q")), width) for c in placed if role(c[3]) == "flop"]
     print("delays in 10 ps", collections.Counter(d // 10 * 10 for d in delay).most_common(12))
@@ -200,6 +210,8 @@ def main(made, lib, gds, out, *lefs):
     pack.add("slot", "B", slot)
     pack.add("box", "H", box)
     pack.add("what", "B", what)
+    pack.add("node", "B", node)
+    pack.add("side", "B", side)
     pack.add("in", "H", [number.get(of.get((c[2], pin)), NONE) for c in placed for pin in logic[c[3]]["in"]])
     pack.add("layer", "B", begin[0::3])
     pack.add("x", "H", begin[1::3])
@@ -208,7 +220,7 @@ def main(made, lib, gds, out, *lefs):
     pack.add("step", "B", steps)
     pack.save(out, {
         "die": die,
-        "kinds": [[short(k), round(sizes[k]["size"][0] * 1000 / SITE), n, role(k), len(logic[k]["in"]),
+        "kinds": [[short(k), round(sizes[k]["size"][0] * 1000 / SITE), *n, role(k), len(logic[k]["in"]),
                    *[f"{t:x}" if isinstance(t, int) else "" for t in logic[k]["out"].values()]]
                   for k, n in zip(kinds + fills, counts)],
         "stripes": read.stripes(f"{final}/def/{NAME}.def"),
