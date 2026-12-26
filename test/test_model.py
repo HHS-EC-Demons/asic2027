@@ -928,7 +928,100 @@ bad:    mov x, stat
         st x, [1]
         idle
 """, {"ui1": [100]}, end=3000)
-BUGS = ("high counts from a rise it did not see", "burst without bits after a wrong stuffed bit")
+ask("polynomials after reset", """
+        mov x, 0
+        mov y, 0
+        mov z, 1
+        crc z, 1, slot0, wide
+        st x, [0]
+        st y, [1]
+        mov x, 0
+        mov y, 0
+        crc z, 1, slot1, wide
+        st x, [2]
+        st y, [3]
+""")
+ask("short crc with a long polynomial", """
+        mov x, 0x1234
+        mov y, 0xFFFF
+        crc y, 8
+        st x, [0]
+""", polys=(0xEDB88320, 0))
+ask("words nobody reads in time", """
+        wire in=ui1 out=uo0
+        mov p, 25
+        do 4 stream { p: get dflip }
+poll:   mov x, pins             # ui2 rises at 1000
+        bclr x, 10, poll
+        mov x, io
+        st x, [0]
+        mov x, io
+        st x, [1]
+        idle
+        mov x, stat
+        st x, [2]
+""", {"ui1": [50, 90, 130, 150, 260, 310, 440, 480, 600, 700, 1040, 1100], "ui2": [1000]})
+ask("edge moves timing past a first event", """
+        wire in=ui1 ck=ui1 out=uo0
+        mode sync
+        mov p, 60
+        mov q, 40
+        do 3 { p: d0 ; p: d1 get }
+        mov x, io
+        st x, [0]
+        do 2 { p: dflip }
+""", {"ui1": [90, 200, 263, 330]})
+ask("edge as an event is due", """
+        wire in=ui1 ck=ui1 out=uo0
+        mode sync
+        mov p, 60
+        mov q, 33
+        do 6 { p: dflip }
+""", {"ui1": [59, 121, 180]})
+
+BUGS = ("high counts from a rise it did not see", "burst without bits after a wrong stuffed bit",
+        "get before put in one round", "claim on a word after get", "time read beside a stream",
+        "event overdue by 80000 clocks")
+ask(BUGS[2], """
+        wire in=ui1 out=uo0
+        mov p, 100
+        mov io, 0b0110
+        do 4 { p: get ; p: put }
+        mov x, io
+        st x, [0]
+""", high=["ui1"])
+ask(BUGS[3], """
+        wire in=ui1 out=uo0
+        mov p, 100
+        mov h, bad
+        mov io, 0b0110
+        do 4 { p: get ; p: ismatch }
+        mov x, 1
+        st x, [0]
+bad:    halt
+""", high=["ui1"])
+ask(BUGS[4], """
+        wire in=ui1 out=uo0
+        mov p, 200
+        do 2 stream { p: get }
+        mov x, io
+        mov y, t
+        st y, [0]
+        idle
+        do 1 { p: d0 }
+""")
+ask(BUGS[5], """
+        wire out=uo0
+        mov p, 40000
+        mov q, 300
+        spawn other
+        pull x, 1
+        mov p, 1
+        do 1 { p: d0 ; q: d1 }
+        halt
+other:  do 2 { p: }
+        push 1, x
+""", end=140000)
 ask(BUGS[0], """
         wire ck=ui1 out=uo0
         mov p, 200
