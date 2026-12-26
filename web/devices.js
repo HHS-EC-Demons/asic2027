@@ -82,3 +82,62 @@ export class I2cController {
     return (yield* this.byte(0xff, more ? 0 : 1)) >> 1;
   }
 }
+
+// 256 byte memory, answers one address
+export class I2cMemory {
+  constructor(sim, { scl, sda, addr = 0x50 }) {
+    Object.assign(this, { sim, scl, sda, addr, state: "idle", n: 0, v: 0, at: 0 });
+    this.mem = Uint8Array.from({ length: 256 }, (_, i) => i * 7 + 3);
+    sim.watch((now, before) => this.see(now >> scl & 1, now >> sda & 1, before >> scl & 1, before >> sda & 1));
+  }
+
+  set(v) {
+    this.sim.after(ns(100), () => this.sim.drive(this, this.sda, v));
+  }
+
+  see(c, d, pc, pd) {
+    if (c && pc && d !== pd) {
+      this.state = d ? "idle" : "addr";
+      this.n = this.v = 0;
+      this.set(1);
+    } else if (this.state === "idle") return;
+    else if (c && !pc) {
+      if (this.n < 8) this.v = (this.v << 1 | d) & 255;
+      else if (this.state === "read" && d) this.state = "idle";
+      this.n += 1;
+    } else if (!c && pc) this.fall();
+  }
+
+  fall() {
+    const reading = this.state === "read";
+    if (this.n === 8) {
+      if (reading) this.set(1);
+      else this.take();
+    } else {
+      if (this.n === 9) {
+        this.n = 0;
+        this.state = this.next;
+        if (this.state === "read") this.out = this.mem[this.at++ & 255];
+        else this.set(1);
+      }
+      if (this.state === "read") this.set(this.out >> (7 - this.n) & 1);
+    }
+  }
+
+  take() {
+    if (this.state === "addr") {
+      if (this.v >> 1 !== this.addr) {
+        this.state = "idle";
+        return;
+      }
+      this.next = this.v & 1 ? "read" : "point";
+    } else if (this.state === "point") {
+      this.at = this.v;
+      this.next = "write";
+    } else {
+      this.mem[this.at++ & 255] = this.v;
+      this.next = "write";
+    }
+    this.set(0);
+  }
+}
