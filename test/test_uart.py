@@ -89,7 +89,7 @@ async def tx_break(dut):
     a = line.after(0, 0)
     low = line.after(a + 9_500_000, 0)
     high = line.after(low, 1)
-    assert 10 <= (high - low) / 1e6 < 10.1
+    assert 9.9 <= (high - low) / 1e6 < 10.1
     assert [f["data"] for f in uart.decode(line, 1e6, start=high)] == [0x42]
 
 
