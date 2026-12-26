@@ -1,0 +1,56 @@
+# usb full speed keyboard, d+ uio0, d- uio1, 5 clocks per bit, uo0 high turns on a 1.5k pull up to d+
+# queue 0 takes reports of 8 bytes, one per word, queue 1 gives each led byte
+# polynomial slot 0 must hold 0x14 for crc 5, slot 1 holds 0xa001 for crc 16 after reset
+.equ IDLE 8             # mode lsb
+.equ RX 8+16+128+6*512  # mode lsb nrzi sync stuff=6
+.equ TX 8+16+32+6*512   # mode lsb nrzi diff stuff=6
+.equ LEAD 30            # from both wires low to an answer, about 5 bits after they rest
+.equ SYNC 0x80
+.equ ACK 0xd2
+.equ NAK 0x5a
+.equ STALL 0x1e
+.equ DATA0 0xc3
+.equ DATA1 0x4b
+.equ SWAP 0x88          # turns data0 into data1 and back
+
+# descriptors, one byte per word
+.equ DEVICE 0
+.equ CONFIG 18
+.equ HID 36
+.equ KEYS 52
+.equ NIL 115
+.word DEVICE 0x12 1 0x10 1 0 0 0 8 0x09 0x12 1 0 0 1 0 0 0 1
+.word CONFIG 9 2 34 0 1 1 0 0xa0 50  9 4 0 0 1 3 1 1 0
+.word HID 9 0x21 0x11 1 0 1 0x22 63 0  7 5 0x81 3 8 0 10
+.word KEYS 5 1 9 6 0xa1 1 5 7 0x19 0xe0 0x29 0xe7 0x15 0 0x25 1 0x75 1 0x95 8 0x81 2
+.word KEYS+22 0x95 1 0x75 8 0x81 1 0x95 5 0x75 1 5 8 0x19 1 0x29 5 0x91 2 0x95 1 0x75 3 0x91 1
+.word KEYS+46 0x95 6 0x75 8 0x15 0 0x25 0x65 5 7 0x19 0 0x29 0x65 0x81 0 0xc0
+.word NIL 0 0
+
+# state, in words of queues 2 and 3, pairs are for endpoints 0 and 1
+.equ PIDS 160           # of next data out
+.equ COUNTS 162         # its bytes
+.equ FROMS 164          # where they are
+.equ READY 166          # 1 sends data, else a pid to answer with
+.equ CHECK 168          # last byte of a token to this endpoint
+.equ ADDR 170
+.equ NEXT 171           # address to use once this transfer ends
+.equ CONF 172
+.equ LEFT 173           # bytes endpoint 0 still owes
+.equ PIDO 174           # next pid for data coming in
+.equ ANSWER 175         # to data coming in
+.equ WANT 176           # 1 while setup data is due, 2 for other data
+.equ WAIT 177           # endpoint plus 1 that wants an ack
+.equ HEARD 178          # pid of last data, first bit turned over
+.equ SIZE 179           # its bytes with crc
+.equ REPORT 180
+.equ BUF 208
+
+        jal y, clear
+        pin uo0, high
+        spawn brain
+        spawn feed
+        spawn bus
+        wire in=uio0 ck=uio1 out=uio0
+        do 1 { now: dz cz }
+
