@@ -39,13 +39,14 @@ jobs:
           ~/emsdk/emsdk install $EMSDK
           ~/emsdk/emsdk activate $EMSDK
       - name: build
+        id: build
         run: |
           . ~/emsdk/emsdk_env.sh
           web/build.sh
       - name: race devices without a browser
         run: node web/test/race.mjs
       - name: race devices in chromium
-        if: always()
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           npm install --no-save --no-package-lock --silent playwright@$PLAYWRIGHT
           npx playwright install --with-deps chromium > /dev/null
