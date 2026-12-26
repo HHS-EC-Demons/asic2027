@@ -23,8 +23,9 @@ async def setup(dut, seed):
 
 
 @cocotb.test()
-@cocotb.parametrize(("bits", "clocks"), [(32, 1250), (64, 1250), (64, 625), (128, 1250)])
-async def audio_controller(dut, bits, clocks):
+@cocotb.parametrize(shape=[(32, 1250), (64, 1250), (64, 625), (128, 1250)])
+async def audio_controller(dut, shape):
+    bits, clocks = shape
     c, b, out, back = await setup(dut, bits + clocks)
     codec = audio.Codec(b, bits, back)
     cocotb.start_soon(codec.run())
@@ -74,8 +75,9 @@ async def audio_24_bit(dut):
 
 
 @cocotb.test()
-@cocotb.parametrize(("bits", "khz"), [(32, 48), (64, 48.1), (64, 44.1), (64, 96), (128, 48)])
-async def audio_target(dut, bits, khz):
+@cocotb.parametrize(shape=[(32, 48), (64, 48.1), (64, 44.1), (64, 96), (128, 48)])
+async def audio_target(dut, shape):
+    bits, khz = shape
     c, b, out, back = await setup(dut, bits + int(khz))
     ctrl = audio.Clocker(b, bits, back, 1e6 / khz)
     await c.run("audio_tgt", BITS=bits)
