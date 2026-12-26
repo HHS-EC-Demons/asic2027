@@ -56,14 +56,14 @@
         spawn bus
         wire in=uio0 ck=uio1 out=uio0
         do 1 { now: dz cz }
-        mov q, 2
 
 again:  mov mode, IDLE          # a packet may start 2 bits after wires rest
-        do 1 { rise: ; q: }     # d- rises at bits 0, 2, 4 and 6 of a sync
-bit4:  mov p, 21               # from bit 4 to middle of a first pid bit
+        do 1 { rise: }          # d- rises at bits 0, 2, 4 and 6 of a sync
+        mov q, 2
+        mov p, 21               # from bit 4 to middle of a first pid bit
         mov h, again
         do 1 { rise: ; now: get }       # bit 2 is gone by now, so this is bit 4, a k like bit 7
-        mov z, io
+hunted: mov z, io
         mov mode, RX            # bit 7 begins without an edge
         do 8 stream { p: get ispair }
         mov p, 5
@@ -198,9 +198,12 @@ finish: mov y, 1
         do 1 { p: d0 c0 }
         mov mode, IDLE
         do 1 { q: d1 c0 }
+        do 1 { now: dz cz ; rise: }     # an ack may come soon, so no jump until bit 4
         mov q, 2
-        do 1 { now: dz cz ; rise: }
-        jmp bit4
+        mov p, 21
+        mov h, again
+        do 1 { rise: ; now: get }
+        jmp hunted
 
 # all that may take longer, 1 is a setup, 2 is other data, 3 is an ack
 brain:  pull x, 4
