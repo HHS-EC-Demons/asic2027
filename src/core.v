@@ -75,13 +75,13 @@ module core #(
 
   wire [N-1:0] load;
   wire [N-1:0] fill;     // slots taken by a copy still on its way
-  wire load_fresh, load_tape, fill_lag, fill_end;
+  wire load_fresh, load_tape, fill_lag;
   wire [N*4-1:0] f_idx;
   wire [3:0] load_root;
   wire [8:0] load_pc;
 
   // ---- execute stage registers ----
-  reg x_v, x_host, x_copy, x_neg, x_io, x_iok;
+  reg x_v, x_host, x_copy, x_io, x_iok;
   reg [3:0] x_tid;
   reg [8:0] x_pc;
   reg [31:0] x_insn;
@@ -103,6 +103,7 @@ module core #(
 
   generate
     for (g = 0; g < N; g = g + 1) begin : slot
+      wire mine = m_copy ? fill[g] : (m_tid == g[3:0]);  // all copies fill at once
       wire here = x_live & (x_tid == g[3:0]);
       thread #(
           .ID(g[3:0])
@@ -120,7 +121,6 @@ module core #(
           .load_tape (load_tape),
           .fill      (fill[g]),
           .fill_lag  (fill_lag),
-          .fill_end  (fill_end),
           .ctx       (ctxs[g*CW+:CW]),
           .x_here    (here),
           .x_wait    (x_wait),
@@ -134,10 +134,10 @@ module core #(
           .x_idle    (x_idle),
           .x_halt    (x_halt),
           .x_bad     (x_bad),
-          .wb_en     (m_copy ? fill[g] : (m_v & (m_tid == g[3:0]))),
+          .wb_en     (m_v & mine),
           .wb_dst    (m_dst),
           .wb_data   (wb),
-          .wb_yen    (m_yv & (m_tid == g[3:0])),
+          .wb_yen    (m_yv & mine),
           .wb_y      (m_y),
           .die       (die[g]),
           .solo      (solo[g]),
@@ -170,6 +170,12 @@ module core #(
   reg [3:0] last_tid;
   reg d_v, d_host, d_copy;
   reg [3:0] d_tid, d_hreg;
+  // a copy sends registers of its parent down this pipeline, two at a time
+  reg [2:0] cp;        // pair to send next, 0 once all 7 have left
+  reg busy;            // until last pair has arrived
+  reg turn;            // last clock was not for a copy
+  reg [3:0] from_tid;  // parent
+  wire sending = |cp;
   reg [8:0] d_pc;
   reg [15:0] want, after, from;
   reg [7:0] s8;
@@ -180,7 +186,8 @@ module core #(
   always @* begin
     want = 16'd0;
     for (i = 0; i < N; i = i + 1)
-      want[i] = elig[i] & ~(d_v & (d_tid == i[3:0])) & ~(x_v & (x_tid == i[3:0]));
+      want[i] = elig[i] & ~(d_v & ~d_copy & (d_tid == i[3:0])) & ~(x_v & ~x_copy & (x_tid == i[3:0])) &
+                ~(sending & (from_tid == i[3:0]));
     after = want & (16'hfffe << last_tid);
     from = (|after) ? after : want;
     // lowest one, by halves
@@ -192,11 +199,8 @@ module core #(
     s2 = s_tid[1] ? s4[3:2] : s4[1:0];
     s_tid[0] = ~s2[0];
   end
-  // a copy sends registers 1 to 11 of its parent down this pipeline, one per clock
-  reg [3:0] cp;  // register to send next, then 3 more clocks until each has arrived
-  reg [3:0] from_tid;
-  wire copying = |cp;
-  wire c_go = copying & ~(&cp[3:2]);
+  // a copy takes clocks no thread can use, or every other one
+  wire c_go = sending & (turn | ~s_any);
   wire s_go = s_any & ~h_imem & ~h_reg & ~c_go;
   wire h_rgo = h_reg & ~c_go;
   wire [8:0] s_pc = pcs[s_tid*9+:9];
@@ -225,7 +229,7 @@ module core #(
       d_v <= (s_go & ~die[s_tid]) | h_rgo | c_go;
       d_host <= h_rgo | c_go;
       d_copy <= c_go;
-      d_hreg <= c_go ? cp : h_addr[3:0];
+      d_hreg <= c_go ? {1'b0, cp} : h_addr[3:0];
       if (c_go) begin
         d_tid <= from_tid;
       end else if (h_rgo) begin
@@ -240,7 +244,12 @@ module core #(
   end
 
   // ---- read registers ----
-  wire [31:0] d_insn = d_host ? {2'b01, 4'd4, 1'b1, d_hreg, d_hreg, 17'd0} : im_q;
+  // pairs are pins and time, z and y, p, q, hr, h and guard, mode and state
+  wire [2:0] pr = d_hreg[2:0];
+  wire [3:0] pr_dst = (pr == 3'd1) ? 4'd8 : (pr == 3'd6) ? 4'd7 : (pr == 3'd7) ? 4'd9 : {1'b0, pr};
+  wire [3:0] pr_src = (pr == 3'd1) ? 4'd6 : (pr == 3'd2) ? 4'd1 : (pr == 3'd7) ? 4'd11 : 4'd15;
+  wire [31:0] d_insn = d_copy ? {2'b01, 4'd0, 1'b0, pr_dst, pr_src, 14'd0, pr} :
+                       d_host ? {2'b01, 4'd4, 1'b1, 4'd0, d_hreg, 17'd0} : im_q;
   wire [15:0] c_x, c_y, c_z, c_p, c_q, c_hr;
   wire [8:0] c_h;
   wire [14:0] c_pins;
@@ -266,10 +275,7 @@ module core #(
       4'd4: d_a = c_q;
       4'd5: d_a = c_hr;
       4'd6: d_a = d_copy ? c_ago[15:0] : c_t;
-      4'd7: d_a = {7'd0, c_h};
-      4'd8: d_a = d_copy ? {1'b0, c_pins} : pad_in;
-      4'd9: d_a = {2'd0, c_mode};
-      4'd10: d_a = {9'd0, c_guard};
+      4'd8: d_a = pad_in;
       4'd11: d_a = d_copy ? {3'd0, c_state} : {12'd0, d_tid};
       4'd12: d_a = {11'd0, solo[d_tid], late[d_tid], run[d_tid], d_hs};
       4'd13: d_a = {7'd0, d_pc};
@@ -281,19 +287,20 @@ module core #(
     else if (d_breg)
       case (d_insn[2:0])
         3'd0: d_b = c_x;
-        3'd1: d_b = c_y;
+        3'd1: d_b = d_copy ? {c_ago[16], c_pins} : c_y;
         3'd2: d_b = c_z;
         3'd3: d_b = c_p;
         3'd4: d_b = c_q;
         3'd5: d_b = c_hr;
-        default: d_b = 16'd0;
+        3'd6: d_b = {c_guard, c_h};
+        default: d_b = {2'd0, c_mode};
       endcase
     else d_b = d_insn[15:0];
   end
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      {x_v, x_host, x_copy, x_neg, x_io, x_iok} <= 6'd0;
+      {x_v, x_host, x_copy, x_io, x_iok} <= 5'd0;
       x_tid <= 4'd0;
       x_pc <= 9'd0;
       x_insn <= 32'd0;
@@ -302,7 +309,6 @@ module core #(
       x_v <= d_v & (d_host | ~die[d_tid]);
       x_host <= d_host;
       x_copy <= d_copy;
-      x_neg <= c_ago[16];
       if (d_v) begin
         x_tid <= d_tid;
         x_pc <= d_pc;
@@ -348,7 +354,7 @@ module core #(
   wire b_past = y_pin & ~act[x_tid];
   wire b_some = y_pull & ~s_some[qn];
   wire b_room = y_push & ~s_room[qn];
-  wire b_free = (y_fork | y_spawn) & (~f_ok | copying);
+  wire b_free = (y_fork | y_spawn) & (~f_ok | busy);
 
   assign x_toh  = x_live & hurt;
   assign x_wait = ~hurt & (b_port | b_in | b_out | b_solo | b_some | b_room | b_free | b_past);
@@ -397,20 +403,31 @@ module core #(
 
   // ---- fork, spawn and host start ----
   wire do_fork = x_ok & y_fork, do_spawn = x_ok & y_spawn;
-  reg [2:0] steps;  // whether time passed on each of 3 clocks since a count was read
+  reg [2:0] steps;  // whether time passed on each of last 3 clocks
+  reg [2:0] lag;    // clocks since a count arrived, which missed 3 on its way
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      cp <= 4'd0;
+      cp <= 3'd0;
+      busy <= 1'b0;
+      turn <= 1'b0;
       from_tid <= 4'd0;
       steps <= 3'd0;
+      lag <= 3'd0;
     end else begin
-      if (do_fork | do_spawn) from_tid <= x_tid;
-      cp <= (do_fork | do_spawn) ? 4'd1 : (cp == 4'd14) ? 4'd0 : cp + {3'd0, copying};
+      if (do_fork | do_spawn) begin
+        cp <= 3'd1;
+        busy <= 1'b1;
+        from_tid <= x_tid;
+      end else begin
+        cp <= cp + {2'd0, c_go};
+        if (m_copy & (m_dst == 4'd9)) busy <= 1'b0;
+      end
+      turn <= ~c_go;
       steps <= {steps[1:0], ~taped[from_tid] | t_step[0]};  // tape time may stand still
+      lag <= {lag[1:0], m_copy & (m_dst == 4'd8)};
     end
   end
-  assign fill_lag = steps[2] & ((cp == 4'd10) | (cp == 4'd11) | (cp == 4'd12));
-  assign fill_end = (cp == 4'd14);
+  assign fill_lag = steps[2] & (|lag);
   wire h_go = h_start & ~(x_live & (y_fork | y_spawn));
   wire [3:0] new_root;
   wire [N-1:0] f_sel;
@@ -431,7 +448,7 @@ module core #(
       .f_sel   (f_sel),
       .f_idx   (f_idx)
   );
-  wire h_took = h_go & f_ok & ~copying;
+  wire h_took = h_go & f_ok & ~busy;
   assign load = (do_fork | do_spawn | h_took) ? f_sel : {N{1'b0}};
   assign load_fresh = ~(do_fork | do_spawn);
   assign load_tape = ~load_fresh & taped[x_tid];
@@ -527,8 +544,8 @@ module core #(
       m_res <= 16'd0;
       m_y   <= 16'd0;
     end else begin
-      m_v <= x_ok & x_wr;
-      m_yv <= x_ok & is_crc & x_insn[5];
+      m_v <= (x_ok & x_wr) | x_copy;
+      m_yv <= (x_ok & is_crc & x_insn[5]) | (x_copy & (x_insn[2:0] == 3'd2));
       m_mem <= is_ld | y_pull;
       m_host <= x_v & x_host & ~x_copy;
       m_copy <= x_copy;
@@ -536,7 +553,7 @@ module core #(
         m_tid <= x_tid;
         m_dst <= y_fork ? 4'd0 : is_dec ? x_insn[20:17] : x_insn[24:21];
         m_res <= y_fork ? 16'd0 : y_jal ? {7'd0, pc1} : alu_r;
-        m_y   <= {alu_y[15:1], x_copy ? x_neg : alu_y[0]};
+        m_y   <= x_copy ? x_a : alu_y;
       end
     end
   end

@@ -22,9 +22,8 @@ module thread #(
     input  wire [  3:0] load_root,
     input  wire [  8:0] load_pc,
     input  wire         load_tape,
-    output reg          fill,       // registers of a copy still arrive one by one
+    output reg          fill,       // registers of a copy still arrive, two at a time
     input  wire         fill_lag,   // add a clock that passed on their way
-    input  wire         fill_end,
     output wire [170:0] ctx,
 
     // pipeline side
@@ -430,13 +429,18 @@ module thread #(
         else pc <= h;
       end
 
-      // two more registers only a copy gets, and state comes last as it all arrives at once
-      if (fill & wb_en & (wb_dst == 4'd6)) ago <= {wb_y[0], wb_data};
-      if (fill & wb_en & (wb_dst == 4'd11))
-        {hs, ls, lb, dv, doe, cv, coe, dd, cd, rc} <= wb_data[12:0];
-      if (fill & fill_end) begin
-        alive <= 1'b1;
-        fill  <= 1'b0;
+      // what else a copy gets beside some registers, and it starts with its last pair
+      if (fill & wb_en) begin
+        case (wb_dst)
+          4'd8: ago <= {wb_data[15], wb_y};
+          4'd7: guard <= wb_data[15:9];
+          4'd9: begin
+            {hs, ls, lb, dv, doe, cv, coe, dd, cd, rc} <= wb_y[12:0];
+            alive <= 1'b1;
+            fill  <= 1'b0;
+          end
+          default: ;
+        endcase
       end
 
       if (die | (x_here & x_halt)) begin
