@@ -77,6 +77,7 @@ class Bench:
         self.dut.ui_in.value = self.c.ui
         await self.c.cycles(6)
         self.dut.rst_n.value = 1
+        self.level()                    # chip drives nothing any more
         self.zero = get_sim_time("ps")
         self.pads = self.now()
         self.trace, self.issued = {}, {}
@@ -174,7 +175,7 @@ async def on_rtl(b, case, load=True):
 def on_model(case, rtl, timing, kind=Model, quirks=QUIRKS):
     zero = rtl.zero
     m = kind(case.prog.code, case.prog.data, case.polys, copy.deepcopy(timing), quirks)
-    m.outside = m.lv = m.was = case.uio | (0xE0 | case.ui) << 8 | 0xFF0000
+    m.outside = m.lv = m.was = case.uio | (0xE0 | case.ui) << 8 | 0xFFFF0000
     m.outside &= 0xFFFF
     m.run(rtl.begin)
     for pc in case.starts:
