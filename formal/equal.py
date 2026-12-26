@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""proves that gates of a finished layout compute what our source says, for any input and from any state
+
+both leave reset in one state, so equal next states and equal outputs hold for any length of run
+
+usage equal.py SOURCE GATES.v CELLS.lib
+"""
+
+import collections
+import json
+import pathlib
+import random
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "web/layout"))
+
+import read  # noqa: E402
+from logic import Flop, Logic  # noqa: E402
+
+TOP = "tt_um_hhs_asic2027"
+TRIES = 4096  # random states before a proof starts, so a wrong gate shows up with a name
+EVERY = (1 << TRIES) - 1
+
+# truth tables of simple yosys gates, first input is lowest bit
+PLAIN = {"$_BUF_": ("A", 0b10), "$_NOT_": ("A", 0b01), "$_AND_": ("AB", 0b1000), "$_OR_": ("AB", 0b1110),
+         "$_XOR_": ("AB", 0b0110), "$_NAND_": ("AB", 0b0111), "$_NOR_": ("AB", 0b0001), "$_XNOR_": ("AB", 0b1001),
+         "$_ANDNOT_": ("AB", 0b0010), "$_ORNOT_": ("AB", 0b1011), "$_MUX_": ("ABS", 0b11001010)}
+MUX = 0b11001010
+
+
+def stop(text):
+    raise SystemExit(f"FAIL {text}")
+
+
+def yosys(name, script):
+    subprocess.run(["yosys", "-q", "-p", f"{script}; write_json {name}.json"], check=True)
+    return json.load(open(f"{name}.json"))["modules"][TOP]
+
+
+def source(folder):
+    files = " ".join(sorted(str(p) for p in pathlib.Path(folder).glob("*.v")))
+    net = Logic(yosys("source", f"read_verilog -sv {files}; hierarchy -check -top {TOP}; proc; flatten; "
+                      "memory; opt_expr; opt_clean; techmap; opt_expr; opt_clean"))
+    for name, cell in net.cells.items():
+        kind, pins = cell["type"], cell["connections"]
+        if kind in PLAIN:
+            ins, table = PLAIN[kind]
+            net.made[pins["Y"][0]] = [pins[p][0] for p in ins], table
+        elif kind in ("$_DFF_PN0_", "$_DFF_PN1_"):
+            if "clk" not in net.names[pins["C"][0]]:
+                stop(f"{name} has another clock")
+            q = pins["Q"][0]
+            net.flops[(net.names[q] or [f"net{q}"])[0]] = Flop(q, None, pins["D"][0], pins["R"][0], int(kind[-2]))
+        elif kind.startswith("RM_IHPSG13"):
+            net.memory(name, pins)
+        else:
+            stop(f"{name} is a {kind}")
+    return net
+
+
+def clock(net, gated, bit):
+    """follows a clock back to its pin, returns nets which must be high for an edge to pass"""
+    gates, turned = [], False
+    while net.ins.get(bit) != "clk[0]":
+        if bit in gated:
+            if turned:
+                stop("a clock is turned behind a clock gate")
+            gate, bit = gated[bit]
+            gates.append(gate)
+        elif bit in net.made and len(net.made[bit][0]) == 1:
+            (bit,), table = net.made[bit]
+            turned ^= table == 0b01
+        else:
+            stop(f"clock {net.names[bit]} comes from logic")
+    if turned:
+        stop("a flip-flop runs on falling edges")
+    return gates
+
+
+def layout(path, lib):
+    kinds, net = read.liberty(lib), Logic(yosys("gates", f"read_verilog {path}"))
+    gated, kept = {}, []
+    for name, cell in net.cells.items():
+        kind, pins = cell["type"], cell["connections"]
+        if kind.startswith("RM_IHPSG13"):
+            net.memory(name, pins)
+            kept.append((name, None, pins))
+        elif kind not in kinds:
+            stop(f"{name} is a {kind}")
+        elif not kinds[kind]["keep"]:
+            for pin, table in kinds[kind]["out"].items():
+                if pins.get(pin):
+                    net.made[pins[pin][0]] = [pins[p][0] for p in kinds[kind]["in"]], table
+        elif "GCLK" in kinds[kind]["out"]:
+            gated[pins["GCLK"][0]] = pins["GATE"][0], pins["CLK"][0]
+        else:
+            kept.append((name, kind, pins))
+    for name, kind, pins in kept:
+        if not kind:
+            if clock(net, gated, pins["A_CLK"][0]):
+                stop(f"{name} has a gated clock")
+            continue
+        q, qn = (pins[p][0] if pins.get(p) else None for p in ("Q", "Q_N"))
+        after = pins["D"][0]
+        for on in clock(net, gated, pins["CLK"][0]):
+            after = net.add([q or net.add([qn], 0b01), after, on], MUX)
+        net.flops[name] = Flop(q, qn, after, pins["RESET_B"][0], 0)
+    return net, len(gated)
+
+
+def named(gold, gate):
+    """pairs flip-flops by names a layout kept on wires behind them"""
+    home = {name: flop for flop, at in gold.flops.items() for name in gold.names[at.q]}
+    behind, found = collections.defaultdict(list), {}
+    for out, (pins, table) in gate.made.items():
+        if len(pins) == 1:
+            behind[pins[0]].append((out, table == 0b01))
+    for flop, at in gate.flops.items():
+        spots = [(net, low) for net, low in ((at.q, 0), (at.qn, 1)) if net is not None]
+        for net, low in spots:  # grows as it goes
+            flops = [home[n] for n in gate.names[net] if n in home and gold.flops[home[n]].first == low]
+            if flops:
+                found[flop] = flops[0]
+                break
+            spots += [(out, low ^ turned) for out, turned in behind[net]]
+    return found
+
+
+def tie(gold, gate, found):
+    """same names on both sides, a flip-flop always leaves reset low, so some hold their register turned"""
+    gold.tie({f: (f, 0, f) for f in gold.flops})
+    seen, shared = set(), {}
+    for flop in gate.flops:
+        home = found.get(flop, flop)
+        shared[flop] = home, gold.flops[home].first if flop in found else 0, flop if home in seen else home
+        if flop in found and home in seen:
+            for end in "next", "reset":
+                gold.want[f"{flop}.{end}"] = gold.want[f"{home}.{end}"]
+        seen.add(home)
+    gate.tie(shared)
+
+
+def shared(gold, gate):
+    return sorted({name for net in (gold, gate) for name, _ in net.free.values()})
+
+
+def told(gold, gate, found):
+    """pairs others by what each does next, with all of these at reset and everything else at random"""
+    roll = random.Random(1)
+    while True:
+        left = sorted(gold.flops.keys() - set(found.values()))
+        lost = sorted(gate.flops.keys() - found.keys())
+        print(len(left), "registers and", len(lost), "flip-flops without a partner")
+        if not left or not lost:
+            return left, lost
+        tie(gold, gate, found)
+        start = {f: EVERY * gold.flops[f].first for f in left} | dict.fromkeys(lost, 0)
+        inputs = {name: roll.getrandbits(TRIES) for name in shared(gold, gate)} | {f"{f}.now": v for f, v in start.items()}
+        sure = {gold.sure[net] for net, _ in gold.want.values() if net in gold.sure}
+        a, b = gold.run(inputs, EVERY, *sure), gate.run(inputs, EVERY)
+        known = EVERY
+        for net in sure:
+            known &= a[net] or EVERY
+        alike = collections.defaultdict(lambda: ([], []))
+        for f in left:
+            alike[(a[f"{f}.next"] ^ start[f]) & known][0].append(f)
+        for f in lost:
+            alike[b[f"{f}.next"] & known][1].append(f)
+        print(len(alike), "ways to go on, seen on", known.bit_count(), "states")
+        new = {there[0]: here[0] for here, there in alike.values() if len(here) == len(there) == 1}
+        if not new:  # flip-flops which do alike may share out their names in any way
+            new = {f: g for here, there in alike.values() if len(here) == len(there) for g, f in zip(here, there)}
+        if not new:
+            return left, lost
+        found |= new
+
+
+def group(names):
+    return ", ".join(f"{n} {name}" for name, n in collections.Counter(re.sub(r"\d+", "#", n) for n in names).most_common(12))
+
+
+def main(folder, path, lib):
+    gold, (gate, gated) = source(folder), layout(path, lib)
+    print(len(gold.flops), "registers in source,", len(gate.flops), "flip-flops,", gated, "clock gates and", len(gate.cells), "cells in layout")
+    found = named(gold, gate)
+    print(len(found), "flip-flops found by name")
+    tie(gold, gate, found)
+    gold.doubt()
+    left, lost = told(gold, gate, found)
+    tie(gold, gate, found)
+    if lost:
+        stop(f"no register for {group(lost)}, {[gate.names[gate.flops[f].q] for f in lost[:20]]}")
+    for f in left:  # a layout leaves out registers which never leave their first level, so both sides must agree on that
+        q, first = gold.flops[f].q, gold.flops[f].first
+        del gold.free[q], gold.want[f"{f}.reset"]
+        gold.made[q] = [], first
+        gate.want[f"{f}.next"] = str(first), 0
+    print(len(left), "registers never leave their first level,", group(left))
+    for side, one, other in ("source", gold, gate), ("layout", gate, gold):
+        if alone := one.want.keys() - other.want.keys():
+            stop(f"{len(alone)} results only in {side}, {group(alone)}")
+    opens = {n: gold.sure[net] for n, (net, _) in gold.want.items() if net in gold.sure}
+    print(len(opens), "results may read a level nobody set,", group(opens))
+    roll = random.Random(2)
+    inputs = {name: roll.getrandbits(TRIES) for name in shared(gold, gate)}
+    a, b = gold.run(inputs, EVERY, *set(opens.values())), gate.run(inputs, EVERY)
+    wrong = {n: ((a[n] ^ b[n]) & a.get(opens.get(n), EVERY)).bit_count() for n in gold.want}
+    wrong = {n: count for n, count in wrong.items() if count}
+    print(len(gold.want), "results on", TRIES, "random states,", len(wrong), "differ")
+    if wrong:
+        stop(f"{group(wrong)}, most often {max(wrong, key=wrong.get)}")
+
+
+main(*sys.argv[1:])
