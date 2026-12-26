@@ -1,6 +1,6 @@
 name: strategy
 
-# tries several mapping settings up to timing after clock tree
+# tries several settings up to timing after clock tree
 on:
   push:
     branches: [dev]
@@ -15,12 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: area0
-            set: '{"SYNTH_STRATEGY": "AREA 0", "PL_TARGET_DENSITY_PCT": 74}'
-          - name: gated
-            set: '{"SYNTH_STRATEGY": "AREA 0", "PL_TARGET_DENSITY_PCT": 70, "SYNTH_CLOCKGATE_MIN_WIDTH": 8, "SYNTH_CLOCKGATE_POSEDGE_ICG": "sg13cmos5l_lgcp_1/GATE/CLK/GCLK", "SYNTH_EXCLUDED_CELL_FILE": "dir::unused.cells", "PNR_EXCLUDED_CELL_FILE": "dir::unused.cells"}'
-          - name: gated_own
-            set: '{"SYNTH_ABC_STRATEGY_SCRIPT": "dir::map.abc", "PL_TARGET_DENSITY_PCT": 70, "SYNTH_CLOCKGATE_MIN_WIDTH": 8, "SYNTH_CLOCKGATE_POSEDGE_ICG": "sg13cmos5l_lgcp_1/GATE/CLK/GCLK", "SYNTH_EXCLUDED_CELL_FILE": "dir::unused.cells", "PNR_EXCLUDED_CELL_FILE": "dir::unused.cells"}'
+          - name: fan10
+            set: '{"MAX_FANOUT_CONSTRAINT": 10}'
+          - name: fan20
+            set: '{}'
+          - name: fan40
+            set: '{"MAX_FANOUT_CONSTRAINT": 40}'
     env:
       PDK: ihp-sg13cmos5l
     steps:
