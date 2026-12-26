@@ -20,10 +20,12 @@ ECHO = """
         ld p, [z+RATES]
         shr p, 1
         shr q, p, 1
-        mov io, 0x55
+        mov y, 0x55
 loop:   do 1 { fall: d0 ; q: is0 }
         do 1 { p: is0 }
+        mov io, y
         do 8 { p: get put ; p: issame }
+        mov y, io
         do 1 { p: is1 d1 }
         jmp loop
 lost:   halt
@@ -46,6 +48,8 @@ async def run(dut, setup, rates, data, baud):
     await c.write(0, rates)
     await c.load(asm.assemble(ECHO % setup))
     await c.go()
+    s = await c.status()
+    assert s["late"] == 0
     pins, alive = [], []
 
     async def watch():
