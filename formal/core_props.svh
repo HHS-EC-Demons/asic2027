@@ -91,6 +91,8 @@
     endcase
   endfunction
   wire [CW-1:0] from_is = ctxs[from_tid*CW+:CW];
+  reg [CW-1:0] from_was;  // same one clock ago
+  always @(posedge clk) from_was <= from_is;
   reg [1:0] flags1, flags2;  // pending pin flags one and two clocks ago
   always @(posedge clk) {flags1, flags2} <= {from_is[20:19], flags1};
 
@@ -161,7 +163,7 @@
       if ($past(fill_end & fill[b] & ~die[b])) begin
         copy_starts : assert (alive[b] & ~fill[b]);
         for (a = 1; a < 12; a = a + 1)
-          copy_is_exact : assert (pick(ctxs[b*CW+:CW], a) == $past(pick(from_is, a)));
+          copy_is_exact : assert (pick(ctxs[b*CW+:CW], a) == pick(from_was, a));
       end
 
   // ---- 5. removed copies stay silent ----
