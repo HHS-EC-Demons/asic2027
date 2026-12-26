@@ -21,15 +21,11 @@ module thread #(
     input  wire [  3:0] load_x,
     input  wire [  3:0] load_root,
     input  wire [  8:0] load_pc,
-    output reg          fill,
-    input  wire [  2:0] part,       // third of a copy now on its way
-    input  wire [ 63:0] copy,
-    input  wire         copy_lag,   // its count of clocks moves on this clock
-
-    // registers read by an instruction or copy
-    input  wire [  2:0] a_sel,
-    input  wire [  1:0] b_sel,
-    output wire [ 63:0] port,
+    input  wire         load_tape,
+    output reg          fill,       // registers of a copy still arrive one by one
+    input  wire         fill_lag,   // add a clock that passed on their way
+    input  wire         fill_end,
+    output wire [170:0] ctx,
 
     // pipeline side
     input  wire        x_here,    // instruction for this slot is in execute
@@ -99,32 +95,11 @@ module thread #(
   reg ls, lb, dv, doe, cv, coe, dd, cd;
   reg [2:0] rc;
 
-  // ---- shared read port, for an instruction or for a third of a copy ----
-  wire [15:0] state = {2'b00, ago[16], hs, ls, lb, dv, doe, cv, coe, dd, cd, rc};
-  reg [15:0] o_x, o_y, o_a, o_b;
-  always @* begin
-    o_x = part[0] ? {1'b0, pins} : part[1] ? {2'b00, mode} : part[2] ? state : x;
-    o_y = part[1] ? {h, guard} : y;
-    case (a_sel)
-      3'd2: o_a = z;
-      3'd3: o_a = p;
-      3'd4: o_a = q;
-      3'd5: o_a = hr;
-      default: o_a = ago[15:0];
-    endcase
-    case (b_sel)
-      2'd0: o_b = z;
-      2'd1: o_b = p;
-      2'd2: o_b = q;
-      default: o_b = hr;
-    endcase
-  end
-  assign port = {o_x, o_y, o_a, o_b};
+  assign ctx = {y, z, p, q, hr, h, pins, mode, guard, ago, hs, ls, lb, dv, doe, cv, coe, dd, cd, rc, x};
 
   // ---- port state ----
   reg run, str, ph, first, sk, rf;
   reg ckd, ind;  // levels one clock ago
-  reg lag;  // a copy starts one clock behind
   reg [ 3:0] n;
   reg [ 4:0] rem;
   reg [11:0] ea, eb;
@@ -251,7 +226,7 @@ module thread #(
   wire waits = next & ~(arm & far);  // after so long any event is overdue
   wire [15:0] wait_n = (p & {16{waits & use_p}}) | (q & {16{waits & use_q}});
   wire [7:0] tick = (far & ~event_now) ? 8'd0 : m_tape ? t_step : 8'd1;
-  wire [16:0] ago_n = (ago & {17{~clear}}) - {1'b0, wait_n} + {9'd0, tick} + {16'd0, lag & ~far};
+  wire [16:0] ago_n = (ago & {17{~clear}}) - {1'b0, wait_n} + {9'd0, tick} + {16'd0, fill & fill_lag & ~far};
 
   // ---- drive ----
   wire [2:0] ccode = {1'b0, cur[4:3]};
@@ -310,7 +285,7 @@ module thread #(
   assign tape_o = m_tape;
   // tape time runs only while a listener listens, or waits for others
   wire behind = str & (hs == H_IN) & (w == W_NONE);  // a stream has a word it cannot hand over
-  assign hold = alive & m_tape & ((~run & ~w[2]) | (w == W_ROOM) | behind);
+  assign hold = (alive | fill) & m_tape & ((~run & ~w[2]) | (w == W_ROOM) | behind);
   assign hs_o = hs;
 
   wire deliver = go & w_end & has_in;
@@ -339,7 +314,6 @@ module thread #(
       mode <= 14'd0;
       guard <= 7'd0;
       ago <= 17'd0;
-      lag <= 1'b0;
       hs <= H_EMPTY;
       {ls, lb, dv, doe, cv, coe, dd, cd, ckd, ind} <= 10'd0;
       rc <= 3'd0;
@@ -353,9 +327,8 @@ module thread #(
       w <= W_NONE;
       x <= {12'd0, load_x};
       ago <= 17'd0;
-      lag <= 1'b0;
       pins <= 15'h7fff;
-      mode <= 14'd0;
+      mode <= {load_tape, 13'd0};
       guard <= 7'd0;
       hs <= H_EMPTY;
       {ls, lb, dv, doe, cv, coe, dd, cd} <= 8'd0;
@@ -363,7 +336,6 @@ module thread #(
     end else begin
       ckd <= ck;
       ind <= in;
-      lag <= 1'b0;
       ago <= ago_n;
 
       // registers
@@ -458,15 +430,13 @@ module thread #(
         else pc <= h;
       end
 
-      // rest of a copy, in an order that ends with what moves
-      if (fill & part[0]) {pins, y, z, p} <= copy[62:0];
-      if (fill & part[1]) {mode, h, guard, q, hr} <= copy[61:0];
-      if (fill & part[2]) begin
-        {ago[16], hs, ls, lb, dv, doe, cv, coe, dd, cd, rc} <= copy[61:48];
-        ago[15:0] <= copy[31:16];
-        lag <= copy_lag;
+      // two more registers only a copy gets, and state comes last as it all arrives at once
+      if (fill & wb_en & (wb_dst == 4'd6)) ago <= {wb_y[0], wb_data};
+      if (fill & wb_en & (wb_dst == 4'd11))
+        {hs, ls, lb, dv, doe, cv, coe, dd, cd, rc} <= wb_data[12:0];
+      if (fill & fill_end) begin
         alive <= 1'b1;
-        fill <= 1'b0;
+        fill  <= 1'b0;
       end
 
       if (die | (x_here & x_halt)) begin
