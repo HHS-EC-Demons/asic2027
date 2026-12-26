@@ -31,6 +31,19 @@ async def start_all(c, *names, **defs):
         at += len(prog.code)
 
 
+async def collect(c, q, n, every=100, limit=60000):
+    """n words from a queue, looking once every so many us"""
+    out, end = [], now() + limit
+    while len(out) < n:
+        v = (await c.pull(q))[0]
+        if v is None:
+            assert now() < end, f"queue {q} gave {len(out)} of {n} words, {out}"
+            await us(every)
+        else:
+            out.append(v)
+    return out
+
+
 class Trace:
     """time and level of each change on one chip output"""
 
