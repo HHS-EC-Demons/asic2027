@@ -1044,7 +1044,8 @@ ask("sync skips a bit", """
 
 BUGS = ("high counts from a rise it did not see", "burst without bits after a wrong stuffed bit",
         "get before put in one round", "claim on a word after get", "time read beside a stream",
-        "a long silence on tape", "open drain on an inverted wire", "second put of a stuffed bit")
+        "a long silence on tape", "open drain on an inverted wire", "second put of a stuffed bit",
+        "idle after a stream heard nothing for long")
 ask(BUGS[2], """
         wire in=ui1 out=uo0
         mov p, 100
@@ -1073,6 +1074,52 @@ ask(BUGS[4], """
         idle
         do 1 { p: d0 }
 """)
+ask(BUGS[8], """
+        wire in=ui1 ck=ui1 out=uo0
+        mov p, 35000
+        spawn other
+        do 8 stream { rise: get }
+        pull x, 1
+        idle
+        mov p, 100
+        do 1 { p: d0 }
+        mov x, 1
+        st x, [0]
+        halt
+other:  do 2 { p: }
+        push 1, x
+""", end=80000)
+ask("rate after a wait of 70000 clocks", """
+        wire out=uo0
+        mov p, 35000
+        spawn other
+        pull x, 1
+        mov p, 100
+        do 4 { p: dflip }
+        halt
+other:  do 2 { p: }
+        push 1, x
+""", end=80000)
+ask("tape plays past a long silence", """
+        wire in=tape0 ck=tape0 out=uo0
+        mode tape
+        mark ui0
+        mov p, 40000
+        spawn other
+        do 2 { p: }
+        rewind 128
+        pull x, 1
+        mov p, 100
+        do 1 { p: d0 }
+        mov x, 1
+        st x, [0]
+        halt
+other:  mode
+        do 2 { p: }
+        mov p, 5000
+        do 1 { p: }
+        push 1, x
+""", end=90000)
 ask("event overdue by 80000 clocks", """
         wire out=uo0
         mov p, 40000
