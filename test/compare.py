@@ -307,13 +307,13 @@ def differences(rtl, models):
     return bad, count
 
 
-async def check(b, case, load=True, quirks=QUIRKS, cover=Model):
-    """what depends on instruction timing is settled by a replay with timing of rtl, see rtl.off"""
+async def check(b, case, load=True, quirks=QUIRKS, cover=Model, settle=True):
+    """a replay with timing of rtl settles what depends on it, see rtl.off"""
     rtl = await on_rtl(b, case, load)
     models, bad, count = judge(rtl, case, quirks=quirks)
     m, rtl.off, all_exact = replay(rtl, case, cover, quirks)
     count["replayed"] = all_exact["exact"]
-    if bad and not rtl.off:
+    if settle and not rtl.off:
         bad = []
     return rtl, [*models, m], bad, count
 
