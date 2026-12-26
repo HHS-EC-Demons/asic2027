@@ -3,6 +3,7 @@
 """changes one symbol of rtl at a time and checks that some test fails
 
 python3 mutants.py 3 80    # runs part 3 of 80
+python3 mutants.py 3 80 missed.txt    # slower tests, on changes that list says were missed
 python3 mutants.py list    # prints every change
 """
 
@@ -20,9 +21,11 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = pathlib.Path(__file__).resolve().parent
 SRC = HERE.parent / "src"
 FILES = "thread core family alu wires host tape mem top".split()
-# quickest first, a change that gets past all of these counts as missed
+# quickest first, then slower ones on what gets past these, and a change that gets past all counts as missed
 TESTS = ["mutant:questions", "test", "mutant:programs", "test_stuff", "test_take", "test_spi", "test_jtag",
          "test_stream", "test_tape"]
+SLOWER = ["test_host", "test_crc", "test_model", "test_fuzz_guess", "test_fuzz_idle", "test_fuzz", "test_pads",
+          "test_idle", "test_isolation", "test_i2c_bus", "test_oracle"]
 LIMIT = {}          # seconds for each test, from a run on rtl as it is
 
 SWAP = {"&": "|", "|": "&", "^": "|", "==": "!=", "!=": "==", "+": "-", "-": "+", "<": "<=", ">": ">=",
@@ -150,6 +153,11 @@ if __name__ == "__main__":
             print(f"{s[0]}.v:{s[1]} {s[2]}")
         sys.exit()
     part, parts = map(int, sys.argv[1:3])
+    if sys.argv[3:]:
+        rows = [line.split("\t") for line in open(sys.argv[3])]
+        missed = {(row[0], row[1]) for row in rows if row[2] == "missed"}
+        todo = [s for s in todo if (f"MUTANT {s[0]}.v:{s[1]}", s[2]) in missed]
+        TESTS[:] = SLOWER
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         if not all(list(pool.map(healthy, TESTS))):
             sys.exit("a test fails on rtl as it is, so fix that first")

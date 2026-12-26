@@ -33,8 +33,40 @@ jobs:
           name: mutants-${{ matrix.part }}
           path: part_*.txt
 
-  count:
+  # slower tests, on what got past quick ones
+  again:
     needs: hunt
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mutants-*
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r test/requirements.txt
+      - shell: bash
+        run: |
+          cat part_*.txt | grep ^MUTANT > quick.txt
+          cd test && python3 mutants.py ${{ matrix.part }} 20 ../quick.txt | tee ../again_${{ matrix.part }}.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutants-again-${{ matrix.part }}
+          path: again_*.txt
+
+  count:
+    needs: again
     if: always()
     runs-on: ubuntu-26.04
     steps:
@@ -45,7 +77,10 @@ jobs:
           merge-multiple: true
       - name: count changes by file and by test
         run: |
-          cat part_*.txt | grep ^MUTANT | sort -V > all.txt
+          cat part_*.txt | grep ^MUTANT > quick.txt
+          cat again_*.txt | grep ^MUTANT > slow.txt || true
+          # one line of rtl may hold a change twice, so whatever ran again counts only there
+          awk -F'\t' 'NR == FNR {ran[$1, $2] = 1; next} !(($1, $2) in ran)' slow.txt quick.txt | cat - slow.txt | sort -V > all.txt
           awk -F'\t' '{split($1, a, /[ :]/); n[a[2]]++; if ($3 == "missed") m[a[2]]++; if ($3 == "no build") b[a[2]]++}
             END {for (f in n) print f, n[f] - b[f], "changes,", m[f] + 0, "missed"}' all.txt | sort
           cut -f3 all.txt | sort | uniq -c | sort -rn
