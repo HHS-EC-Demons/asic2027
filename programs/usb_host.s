@@ -301,3 +301,13 @@ mark:   ld y, [BEAT]
         do 1 { p: dz cz }
         ld y, [BEAT]
         add y, FRAME
+        st y, [BEAT]
+on:     jr x
+
+rest:   ld y, [BEAT]            # z frames without a transaction
+        sub y, now, y
+        shr y, 3
+        blt y, 45000/8, rest
+        jal x, mark
+        dec z, rest
+        jr p
