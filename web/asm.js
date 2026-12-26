@@ -114,3 +114,62 @@ function fit(v, bits, what) {
   if (v < -(top >> 1n) || v >= top) stop(`${what} ${v} does not fit in ${bits} bits`);
   return Number(v & (top - 1n));
 }
+
+function reg(name, allowed, what) {
+  if (!allowed.includes(name)) {
+    stop(`${name} cannot be a ${what}, use one of ${[...allowed].sort().join(" ")}`);
+  }
+  return REGS[name];
+}
+
+// ---- bursts ----
+function event(text) {
+  if (!text.includes(":")) stop(`event ${text.trim()} needs a trigger, such as p: get`);
+  const [left, acts] = split(text, ":");
+  const trig = left.trim();
+  if (!has(TRIG, trig)) stop(`unknown trigger ${trig}, use one of ${Object.keys(TRIG).join(" ")}`);
+  let v = TRIG[trig] << 9;
+  const seen = new Set();
+  for (const a of items(acts)) {
+    let kind, bits;
+    if (a === "get") [kind, bits] = ["get", 1 << 8];
+    else if (has(DATA, a)) [kind, bits] = ["data", DATA[a] << 5];
+    else if (has(CLOCK, a)) [kind, bits] = ["clock", CLOCK[a] << 3];
+    else if (has(CHECK, a)) [kind, bits] = ["check", CHECK[a]];
+    else stop(`unknown action ${a}`);
+    if (seen.has(kind)) stop(`two ${kind} actions in one event, split them`);
+    seen.add(kind);
+    v |= bits;
+  }
+  return v;
+}
+
+function burst(rest) {
+  const m = /^(\d+)\s*((?:stream|now|\s)*)\{(.*)\}$/.exec(rest);
+  if (!m) stop("write do as do 8 { p: get } or do 8 stream { p: put ; p: get }");
+  const n = Number(m[1]);
+  const flags = words(m[2]);
+  const body = m[3].split(";");
+  if (n < 1 || n > 16) stop("do count must be 1 to 16");
+  if (body.length > 2) stop("do takes one or two events");
+  const a = event(body[0]);
+  const b = body.length === 2 ? event(body[1]) : 0;
+  const first = flags.includes("now") || a >> 9 === 1;
+  if (a >> 9 === 0 && !first) stop("first event needs a trigger");
+  if (body.length === 2 && b >> 9 === 0) stop("second event needs a trigger");
+  return first << 29 | flags.includes("stream") << 28 | (n - 1) << 24 | a << 12 | b;
+}
+
+function address(text, names) {
+  const m = /^\[(.*)\]$/.exec(text.trim());
+  if (!m) stop(`write an address as [z+1], [my+1] or [my+z], not ${text}`);
+  const parts = m[1].split("+").map((p) => p.trim());
+  const left = parts.filter((p) => p !== "z" && p !== "my");
+  const base = parts.includes("my") ? 512n : 0n;
+  const at = left.length ? number(left.join("+"), names) : 0n;
+  return parts.includes("z") << 16 | fit(at + base, 16, "address");
+}
+
+function branch(cond, a, imm, target, claim = 0) {
+  return 2 << 30 | claim << 29 | cond << 26 | (imm >> 8) << 21 | a << 17 | (imm & 255) << 9 | target;
+}
