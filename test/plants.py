@@ -24,7 +24,7 @@ PLANTS = {
     "stuffing without bits": (" >= m.stuff and b.counter is not None", " >= m.stuff"),
     "sync adds p": ("b.due, b.at = now + r[Q]", "b.due, b.at = now + r[P]"),
     "open drain drives high": ("None if od and high else v ^ inv", "v ^ inv"),
-    "last copy keeps its pins": ("self.end(x)\n                    th.pending = {}\n", "self.end(x)\n"),
+    "last copy keeps its pins": ("if rivals or not self.lone(th):", "if False:"),
     "highest slot goes on": ("min(th.family, key", "max(th.family, key"),
     "release reads low": ("th.level = (1 if v is None", "th.level = (0 if v is None"),
     "crc drops its last bit": ("poly, va, vb & 15)", "poly, va, (vb & 15) - 1)"),
