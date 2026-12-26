@@ -1388,13 +1388,13 @@ async def compare(dut, names, **kw):
             traceback.print_exc()
             wrong.append(name)
             continue
-        print(f"ASK {name} {'differs' if bad else 'agrees'}{', replay off ' + str(rtl.off) if rtl.off else ''}")
-        if bad:
+        print(f"ASK {name} {'differs' if bad or rtl.off else 'agrees'}")
+        if bad or rtl.off and kw.get("settle", True):
             wrong.append(name)
             trace = {OUT[w]: [(k - rtl.zero, v) for k, v in t[:40]] for w, t in rtl.trace.items()}
             print(f"ASK    rtl {rtl.status} mem {[f'{v:x}' for v in rtl.mem.values()]}")
             print(f"ASK    rtl {trace} queues {rtl.queues}")
-            for x in bad:
+            for x in bad or rtl.off:
                 print(f"ASK    {x}")
     return wrong
 
@@ -1409,7 +1409,7 @@ async def answers(dut):
 @cocotb.test()
 async def known_bugs(dut):
     """rtl still differs from its manual on these, so this fails once one is fixed"""
-    wrong = await compare(dut, BUGS, quirks=set())
+    wrong = await compare(dut, BUGS, quirks=set(), settle=False)
     assert wrong == list(BUGS), f"fixed, {', '.join(set(BUGS) - set(wrong))}"
 
 
