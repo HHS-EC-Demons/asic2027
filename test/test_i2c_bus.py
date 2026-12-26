@@ -74,3 +74,42 @@ async def packet_error_check(dut, khz):
     assert await c.drain(1, 3) == [0, 0xEF, m.mem[0x12]]
     w.clean()
     assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+@cocotb.parametrize(khz=[100, 400, 1000])
+async def two_controllers(dut, khz):
+    c, b, w = await setup(dut, khz)
+    parts = {a: i2c_bus.Memory(b, a) for a in (0x10, 0x20, 0x50, 0x60)}
+    for m in parts.values():
+        cocotb.start_soon(m.run())
+    rival = i2c_bus.Controller(b, khz, "rival")
+    await c.run("i2c_multi", **SPEED[khz])
+    lost = 0
+    # address and data of chip, then of its rival, and where rival should lose
+    for mine, data, theirs, reply, at in [
+        (0x50, [1, 0xAA], 0x20, [2, 0x77], None),       # chip loses in its address
+        (0x10, [3, 0x55], 0x60, [4, 0x66], 0),          # chip wins
+        (0x60, [5, 0xF0], 0x60, [5, 0x70], None),       # chip loses in its last byte
+        (0x60, [6, 0x0F], 0x60, [7, 0x0F], 1),          # chip wins in its second byte
+    ]:
+        run = cocotb.start_soon(rival.compete([theirs << 1] + reply))
+        await c.push(0, [mine, 2] + data)
+        assert await c.drain(1, 1) == [0]
+        assert await run == at
+        assert parts[mine].mem[data[0]] == data[1]
+        if at is None:
+            lost += 1
+            assert parts[theirs].mem[reply[0]] == (reply[1] if data[0] != reply[0] else data[1])
+        assert await c.read(LOST) == [lost]
+    sent = [t for t in w.log if len(t) == 3 and t[0][1]]
+    assert [(0xC0, 1), (5, 1), (0x70, 1)] in sent and [(0xC0, 1), (5, 1), (0xF0, 1)] in sent
+    # chip holds off while a rival owns this bus
+    run = cocotb.start_soon(rival.send(0x20, list(range(16, 28))))
+    await b.fall(i2c_bus.SCL)
+    await c.push(0, [0x10, 2, 9, 0x99])
+    assert await run == 13
+    assert await c.drain(1, 1) == [0]
+    assert await c.read(LOST) == [lost]
+    assert parts[0x10].mem[9] == 0x99 and parts[0x20].mem[16:27] == list(range(17, 28))
+    w.clean()
