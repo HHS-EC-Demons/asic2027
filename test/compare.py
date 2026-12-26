@@ -32,7 +32,7 @@ class Bench:
     def __init__(self, dut):
         self.dut = dut
         self.c = Host(dut)
-        self.trace = {}
+        self.trace, self.tape = {}, {}
         self.zero = 0
         self.outside = 0xFF     # uio levels from outside
 
@@ -67,6 +67,8 @@ class Bench:
         cocotb.start_soon(self.watch())
         for signal in self.core.x_live, self.core.x_tid:
             cocotb.start_soon(self.hear(signal))
+        for signal in self.core.t_live, self.core.tl:
+            cocotb.start_soon(self.hear_tape(signal))
 
     async def hear(self, signal):
         """notes when each thread runs an instruction, or has to wait"""
@@ -78,6 +80,21 @@ class Bench:
             if str(x.x_live.value) == "1":
                 self.issued[self.clock()] = int(x.x_tid.value), str(x.x_wait.value) == "1", int(x.x_pc.value)
 
+    async def hear_tape(self, signal):
+        """notes how far tape time is from real time, its levels, and whether it plays"""
+        x, long = self.core, 1 << 17
+        while True:
+            await signal.value_change
+            while True:
+                await ReadOnly()
+                if not x.tn.value.is_resolvable or not x.tl.value.is_resolvable:
+                    break
+                off, plays = (int(x.tn.value) - int(x.now.value)) % long, not int(x.t_live.value)
+                self.tape[self.clock()] = off - long if off >= long // 2 else off, int(x.tl.value), plays
+                if not plays or signal is x.tl:
+                    break
+                await RisingEdge(self.dut.clk)
+
     async def reset(self, ui, uio):
         self.c.ui, self.outside = 0x20 | ui, uio
         self.dut.rst_n.value = 0
@@ -88,7 +105,7 @@ class Bench:
         self.level()                    # chip drives nothing any more
         self.zero = get_sim_time("ps")
         self.pads = self.now()
-        self.trace, self.issued = {}, {}
+        self.trace, self.issued, self.tape = {}, {}, {}
         await self.c.cycles(6)
 
     def level(self):
@@ -172,6 +189,7 @@ async def on_rtl(b, case, load=True):
     s.trace = tidy(b.trace)
     # an instruction on this very clock has done nothing yet
     s.issued = [(slot, k, wait, pc) for k, (slot, wait, pc) in b.issued.items() if k < b.clock()]
+    s.tape = [(k, v) for k, v in b.tape.items() if k < b.clock()]
     s.mem = {a: int(b.data[a].value) for first, n in case.mem for a in range(first, first + n)}
     if case.peek:
         s.status, s.queues = b.state()
@@ -194,6 +212,10 @@ def on_model(case, rtl, timing, kind=Model, quirks=QUIRKS):
     host = 0x20 | (case.starts[-1] & 1) << 6        # cs is high, mosi keeps its last bit
     m.outside = m.lv = m.was = case.uio | (host | case.ui) << 8 | 0xFFFF0000
     m.outside &= 0xFFFF
+    if timing.exact:
+        m.lv = m.was = m.lv & ~(15 << 20)       # tape starts low
+    for k, v in rtl.tape if timing.exact else ():
+        m.later(k, "tape", None, v)
     m.run(rtl.begin)
     for pc in case.starts:
         m.start(pc)
