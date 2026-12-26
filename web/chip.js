@@ -19,6 +19,7 @@ export const dieZ = (y) => (CORE.h / 2 - y) * K;
 export const STREET = 455; // free lane between both rows of guesses
 const ROW = SLOTS / 2, STEP = 1404 / ROW; // guesses side by side
 const BLOCK = { w: STEP - 5.5, h: 212, x: 26 };
+export const DISTRICT = STEP * K; // width of one guess
 const CAVITY = { w: 4.3, d: 2.5 };
 const BODY = 5, TOP = 0.62, SHELF = 0.3;
 
