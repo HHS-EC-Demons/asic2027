@@ -2,7 +2,9 @@
 import * as THREE from "three";
 import { SLOTS } from "./asm.js";
 import { SCREEN, board } from "./board.js";
-import { Chip, home } from "./chip.js";
+import { Chip } from "./chip.js";
+import { Close } from "./close.js";
+import { Die } from "./die.js";
 import { Lens } from "./lens.js";
 import { Lamps, parts } from "./parts.js";
 import { Screen } from "./screen.js";
@@ -43,14 +45,18 @@ const TALL = {
   screen: shot([10.2, 13, 9.4], [10.2, 0.2, 1.2], 42, 0.8, 1),
 };
 
+// on its way from one shot to another a distance shrinks or grows by even shares, so a dive never rushes
 function between(a, b, f) {
-  const three = (p, q) => p.map((x, i) => mix(x, q[i], f));
-  return shot(three(a.from, b.from), three(a.to, b.to), mix(a.fov, b.fov, f), mix(a.blur, b.blur, f), mix(a.lid, b.lid, f));
+  const ways = [a, b].map(({ from, to }) => from.map((v, i) => v - to[i])), [p, q] = ways.map((w) => Math.hypot(...w));
+  const far = p * (q / p) ** f, left = Math.abs(q / p - 1) < 1e-3 ? 1 - f : (far - q) / (p - q);
+  const way = ways[0].map((v, i) => mix(v / p, ways[1][i] / q, f)), long = Math.hypot(...way);
+  const to = b.to.map((v, i) => v + (a.to[i] - v) * left);
+  return shot(to.map((v, i) => v + way[i] / long * far), to, mix(a.fov, b.fov, f), mix(a.blur, b.blur, f), mix(a.lid, b.lid, f));
 }
 
 // one guess and its sign, seen from nearer
-function near({ low: { from, to, fov, blur, lid } }, slot) {
-  const { x, y, z } = home(slot), mid = [x, y + 0.24, z];
+function near({ low: { from, to, fov, blur, lid } }, { x, y, z }) {
+  const mid = [x, y + 0.24, z];
   return shot(mid.map((v, i) => v + (from[i] - to[i]) * 0.72), mid, fov, blur, lid);
 }
 
@@ -93,15 +99,15 @@ export class Stage {
     this.drag();
   }
 
-  async start() {
-    await this.build();
+  async start(layout) {
+    await this.build(await layout);
     this.last = performance.now();
     this.frame = this.frame.bind(this);
     requestAnimationFrame(this.frame);
   }
 
   // in small steps, so a page still answers while our board is painted
-  async build() {
+  async build(layout) {
     const rest = () => new Promise((go) => setTimeout(go));
     const { renderer } = this;
     const scene = this.scene = new THREE.Scene();
@@ -126,12 +132,22 @@ export class Stage {
     this.sender = new Sender(scene);
     this.lamps = new Lamps(scene);
     this.screen = new Screen(scene, { ...SCREEN, low: 0.35, high: 1.15, wide: SCREEN.w - 0.4 });
-    this.chip = new Chip(scene);
-    this.signals = new Signals(scene);
-    this.signs = new Signs(scene, this.chip.light.slots);
+    await rest();
+    const slots = this.slots = { value: Array.from({ length: SLOTS }, () => new THREE.Vector3()) };
+    const die = this.die = new Die(renderer, layout, { small: this.small, slots });
+    this.homes = die.homes.map((h) => h?.[0] ?? die.at(layout.width / 2, layout.height / 2));
+    await rest();
+    this.chip = new Chip(scene, die);
+    this.signals = new Signals(scene, die);
+    this.signs = new Signs(scene, slots, this.homes);
+    this.close = new Close(die, layout, { small: this.small, calm: this.calm });
     this.seat = new THREE.Vector3();
     await rest();
-    await renderer.compileAsync(scene, this.camera);
+    // for our lens, not for a screen, so nothing compiles twice
+    renderer.setRenderTarget(this.lens.main);
+    const ready = renderer.compileAsync(scene, this.camera);
+    renderer.setRenderTarget(null);
+    await ready;
     renderer.shadowMap.needsUpdate = true;
   }
 
@@ -144,7 +160,9 @@ export class Stage {
     this.lens.resize(width, height);
     this.camera.aspect = w / h;
     this.shots = w / h < 0.85 ? TALL : WIDE;
-    this.stops = [...document.querySelectorAll("section")].map((s) => s.offsetTop + s.offsetHeight - innerHeight);
+    const parts = [...document.querySelectorAll("section")], end = (s, part = 1) => s.offsetTop + s.offsetHeight * part - innerHeight;
+    this.stops = parts.map((s) => end(s));
+    this.stops.splice(-1, 0, end(parts.at(-1), 0.54)); // our last one goes down in two steps
     this.dirty = true;
   }
 
@@ -184,7 +202,8 @@ export class Stage {
 
   // letters a visitor typed, nothing is sent yet
   type(text, letter) {
-    Object.assign(this, { text, story: null, heard: false, t: TYPE, dirty: true });
+    Object.assign(this, { text, story: null, reel: null, heard: false, t: TYPE, dirty: true });
+    this.close?.aim(null, null);
     if (letter) this.sender.press(letter);
   }
 
@@ -203,11 +222,15 @@ export class Stage {
     this.signals.load(wave);
   }
 
-  show(story) {
+  show(story, reel) {
     if (this.text && this.text !== story.typed) return;
     this.story = story;
+    this.reel = reel;
+    this.picture = -1;
     this.text = story.typed;
     this.signals.load(story.wave);
+    this.close.aim(story, reel);
+    reel.news = () => (this.dirty = true);
     if (this.calm) this.t = story.done + 1;
     this.dirty = true;
   }
@@ -222,15 +245,16 @@ export class Stage {
     if (!this.film) {
       const { stops, scroll } = this, last = stops.length - 2;
       const i = clamp(stops.findLastIndex((y) => y <= scroll + 1), 0, last);
-      const winner = story?.slot >= 0 ? near(shots, story.slot) : shots.low;
-      return between(shots.scroll[i], shots.scroll[i + 1] ?? winner, ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
+      const winner = story?.slot >= 0 ? near(shots, this.homes[story.slot]) : shots.low;
+      const all = [...shots.scroll, winner, ...this.close.shots(shot, shots === TALL)], at = (j) => all[Math.min(j, all.length - 1)];
+      return between(at(i), at(i + 1), ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
     }
     const keys = [[TYPE, shots.can], [TYPE + 0.6, shots.can], [LISTEN - 0.7, shots.wires]];
     if (story) {
       const last = story.rounds.at(-1);
       keys.push([LISTEN - 0.4, shots.wires], [LISTEN + 0.8, shots.above], [last.from, shots.above], [last.from + 1.4, shots.low]);
       if (story.slot >= 0) {
-        const winner = near(shots, story.slot);
+        const winner = near(shots, this.homes[story.slot]);
         keys.push([story.won - 1, shots.low], [story.won, winner], [story.won + 1, winner], [story.typing + 0.2, shots.screen]);
       }
     }
@@ -259,22 +283,22 @@ export class Stage {
     // a narrow window keeps its sides, so it sees more above and below
     const wide = this.shots === WIDE ? Math.max(1, 1.6 / camera.aspect) : 1;
     camera.fov = 2 / RAD * Math.atan(Math.tan(fov * RAD / 2) * wide);
-    camera.near = clamp(far * 0.06, 0.02, 1);
+    camera.near = Math.min(1, far * 0.06);
     camera.far = Math.max(70, far * 4);
     camera.updateProjectionMatrix();
     this.far = far;
   }
 
   act(dt) {
-    const { story, t, chip, signals, lamps, signs, sender, screen, clock } = this;
+    const { story, t, chip, die, signals, lamps, signs, sender, screen, clock } = this;
     for (let i = 0; i < SLOTS; i++) {
       const [light, spark, glory] = story ? story.slotAt(i, t) : [0, 0, 0];
-      chip.light.slots.value[i].set(light, spark, glory);
+      this.slots.value[i].set(light, spark, glory);
       lamps.set(i, light, spark, glory);
       if (light) signs.write(i, story.signAt(i, t), dt);
     }
-    chip.light.time.value = clock;
-    chip.light.busy.value = !story || t < story.won ? 1 : 0.15;
+    this.gates(dt);
+    this.close.act(dt, { far: this.far / die.k, here: !this.film && this.scroll > this.stops[2], camera: this.camera, height: this.canvas.height });
     // light walks over our board, then rushes into our chip
     const quiet = story && !this.film ? clamp((story.end - t) / 0.8) : 1; // a loop ends in a short fade
     signals.shared.head.value = clock * 34;
@@ -291,12 +315,29 @@ export class Stage {
     screen.show(story?.text ?? "", story ? story.letters(t) : 0, Infinity, clock);
     this.told({ word: t < LISTEN || !story ? 0 : t < story.won ? 1 : 2, film: this.film });
     const lid = clamp(this.pose.lid);
-    signs.open.value = ease((lid - 0.7) / 0.3); // our lid would cut through them
+    signs.open.value = ease((lid - 0.7) / 0.3) * (1 - this.close.shared.show.value); // our lid would cut through them
     if (lid !== this.lid) {
       this.lid = lid;
       chip.open(lid);
       this.renderer.shadowMap.needsUpdate = true;
     }
+  }
+
+  // our die shows what our gates did since last picture
+  gates(dt) {
+    const { reel, die, t } = this;
+    if (reel?.n > 0) {
+      const f = Math.max(0, reel.picture(t));
+      if (f < this.picture || this.picture < 0) {
+        this.picture = -1;
+        reel.stored.forEach((words, m) => die.memories[m].fill(words)); // time went back
+      }
+      reel.writes(this.picture, f, (m, at, word) => die.memories[m].write(at, word));
+      for (let i = Math.max(this.picture + 1, f - 12); i <= f; i++) reel.nets(i, (nets, a, b) => die.switched(nets, a, b));
+      if (f > this.picture) reel.rows(f, (m, at) => die.memories[m].look(at));
+      this.picture = f;
+    }
+    die.act(dt, this.canvas.height, this.camera.fov);
   }
 
   // story time, each scene repeats its own part
@@ -311,9 +352,9 @@ export class Stage {
       if (this.t > story.done + 3) this.film = false;
       return;
     }
-    const near = stops.map((y) => Math.abs(y - scroll)), scene = near.indexOf(Math.min(...near));
+    const near = stops.map((y) => Math.abs(y - scroll)), scene = Math.min(3, near.indexOf(Math.min(...near)));
     const hurry = scene === 3 ? this.t < story.won : scene === 0 && this.t > TYPE && this.t < story.typing;
-    this.t += dt * (hurry ? 2.6 : 1);
+    this.t += dt * (hurry ? Math.max(2.6, scene === 3 ? (story.won - this.t) * 1.6 : 0) : 1);
     if (scene === 1) this.t = Math.min(this.t, story.end - 0.9);
     else if (scene === 2 && this.t > story.won + 2.2) this.t = LISTEN - 0.1;
     else if (this.t > story.end) this.t = scene === 3 ? story.won : 0;

@@ -1,5 +1,6 @@
 // a visitor types a message, it runs over four wires and our chip reads it back
 import { BAUDS } from "./devices.js";
+import { Film, layout } from "./film.js";
 import { post } from "./job.js";
 import { Stage } from "./stage.js";
 import { Story, sample } from "./story.js";
@@ -12,6 +13,7 @@ const WORDS = [...document.querySelectorAll("h2")].map((h) => h.textContent);
 
 let stage = null;
 let next = null; // newest story, maybe told before our scene was ready
+let reel = null; // and what our gates did during it
 let source = null; // text of identify.s
 let soon = 0; // timer until typed letters are sent
 
@@ -58,7 +60,8 @@ async function run(text) {
     $("answer").textContent = `Our chip read ${next.text}`;
     document.body.dataset.state = "read";
     document.body.dataset.right = next.right;
-    stage?.show(next);
+    reel = new Film(next, m.result);
+    stage?.show(next, reel);
   });
 }
 
@@ -111,10 +114,10 @@ await Promise.race([document.fonts.load("700 40px Saira"), new Promise((go) => s
 try {
   const made = new Stage($("scene"), { calm, told, typed });
   made.text = plain(field.value);
-  await made.start();
+  await made.start(layout);
   stage = $("scene").stage = made;
 } catch (e) {
   console.warn(`3D view is off, ${e.message}`);
   document.body.classList.add("flat");
 }
-if (next?.found) stage?.show(next);
+if (next?.found) stage?.show(next, reel);
