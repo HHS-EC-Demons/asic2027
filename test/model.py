@@ -28,6 +28,8 @@ QUIRKS = {
     "get before put",   # put sends a bit that get took earlier in its round
     "t beside stream",  # t is time of next event while a stream runs
     "long overdue",     # an event more than 65536 clocks overdue waits for as long again
+    "open drain",       # od looks at a level before inv_out or inv_ck, so high is driven
+    "second half",      # a second put of a round sends a stuffed bit that is due next
 }
 
 
@@ -160,7 +162,11 @@ class Burst:
         self.puts = any(e.data in (PUT, PUTN) for e in self.events)
         self.gets = any(e.get for e in self.events)
         self.start = self.armed = start     # first clock an event may fire, and current event
-        self.at = self.round = self.word = self.got = self.bit = 0
+        self.at = self.round = self.word = self.got = 0
+        # a round moves one bit, at its first event that puts, or else gets
+        self.counter = next((i for i, e in enumerate(self.events)
+                             if (e.data in (PUT, PUTN) if self.puts else e.get)), None)
+        self.extra = False      # bit of this round was stuffed
         self.due = 0            # time of current event, for triggers that count
 
     def take(self, th):
@@ -181,7 +187,7 @@ class Thread:
         self.last = 0           # level at last get
         self.count = self.prior = 0     # bits counted for stuffing
         self.pending = {}
-        self.level = 0          # last level driven on out, 1 after a release
+        self.level = 0          # last level driven on out
         self.family = {self}
         self.ready = 0
         self.blocked = False
@@ -264,11 +270,12 @@ class Model:
             v = 1               # an output only pin goes high
         self.later(c + PAD, "out", w, v)
 
-    def drive(self, th, w, v, c, raw=False):
+    def drive(self, th, w, v, c, inv=0, od=0):
         if w == NONE:
             return
-        if th.mode.od and v == 1 and not raw:
-            v = None
+        if v is not None:
+            high = v if "open drain" in self.quirks else v ^ inv
+            v = None if od and high else v ^ inv
         if th.alone and self.live(th, c):
             self.wire(w, v, c)
             th.pending.pop(w, None)
@@ -332,19 +339,22 @@ class Model:
     def fire(self, th, b, e, inp, ck, c):
         m = th.mode
         at = b.round if m.lsb else max(b.n - 1 - b.round, 0)
-        extra = m.stuff and th.count >= m.stuff and (b.puts or b.gets)  # this round is stuffed
-        out = (th.prior ^ 1 if m.same else 0) if extra else b.word >> at & 1
+        data, stuffed = b.word >> at & 1, th.prior ^ 1 if m.same else 0
+        owed, counts = bool(m.stuff and th.count >= m.stuff), b.at == b.counter
+        if counts:
+            b.extra = owed
+        out = stuffed if b.extra or owed and "second half" in self.quirks else data
         bit = int(inp == th.last) if m.nrzi else inp
         wo = th.r[PINS] >> 10 & 31
         mine = th.level ^ m.inv_out
-        if e.get and extra and not b.puts and bit != out:
+        if counts and b.extra and not b.puts and bit != stuffed:
             return False
-        if not [True, inp == 0, inp == 1, inp == mine, bit == out, inp == th.last,
+        if not [True, inp == 0, inp == 1, inp == mine, bit == data, inp == th.last,
                 inp != th.last, inp != ck][e.claim]:
             return False
         if e.get:
-            th.last, b.bit = inp, bit
-            if not extra:
+            th.last = inp
+            if not b.extra:
                 b.got = b.got & ~(1 << at) | bit << at
                 if "get before put" in self.quirks:
                     b.word = b.word & ~(1 << at) | bit << at
@@ -353,33 +363,32 @@ class Model:
             if m.nrzi:
                 put = mine if put else 1 - mine
             v = [None, put, put, 0, 1, None, inp, 1 - mine][e.data]
-            v = None if v is None else v ^ m.inv_out
-            th.level = 1 if v is None else v
-            self.drive(th, wo, v, c)
-            if m.diff:
-                self.drive(th, th.r[PINS] >> 5 & 31, None if v is None else 1 - v ^ m.inv_out ^ m.inv_ck, c)
-        if e.ck:
-            self.drive(th, th.r[PINS] >> 5 & 31, None if e.ck == 3 else (e.ck == 2) ^ m.inv_ck, c)
+            th.level = (1 if v is None else v) ^ m.inv_out
+            self.drive(th, wo, v, c, m.inv_out, m.od)
+        if e.ck or e.data and m.diff:
+            v = [None if v is None else 1 - v, 0, 1, None][e.ck] if m.diff and e.data else [0, 0, 1, None][e.ck]
+            self.drive(th, th.r[PINS] >> 5 & 31, v, c, m.inv_ck, m.od)
+        if counts and m.stuff:
+            bit = out if b.puts else bit
+            if m.same:
+                th.count = th.count + 1 if bit == th.prior and not b.extra else 1
+            else:
+                th.count = th.count + 1 if bit and not b.extra else 0
+            th.prior = bit
         b.at += 1
         if b.at == len(b.events):
             b.at = 0
-            self.round(th, b, out if b.puts else b.bit, extra)
+            self.round(th, b)
         if th.run:
             self.arm(th)
         return True
 
-    def round(self, th, b, bit, extra):
+    def round(self, th, b):
         """every round moves one bit, unless that bit was stuffed"""
         m = th.mode
-        if m.stuff and (b.puts or b.gets):
-            if m.same:
-                th.count = th.count + 1 if bit == th.prior and not extra else 1
-                th.prior = bit
-            else:
-                th.count = th.count + 1 if bit and not extra else 0
-        if not extra:
-            b.round += 1
-        due = m.stuff and th.count >= m.stuff and (b.puts or b.gets or "endless burst" in self.quirks)
+        b.round += not b.extra
+        b.extra = False
+        due = m.stuff and th.count >= m.stuff and (b.counter is not None or "endless burst" in self.quirks)
         if b.round < b.n or due:
             return              # a last bit may still need a stuffed one
         if b.gets:
@@ -515,7 +524,7 @@ class Model:
         elif op == 5:
             self.write(th, target, self.queues[n & 7].pop(0))
         elif op == 6:
-            self.drive(th, n & 31, [None, 0, 1, None][n >> 5 & 3], c, raw=True)
+            self.drive(th, n & 31, [None, 0, 1, None][n >> 5 & 3], c)
         elif op == 7:
             self.spawn(th, n)
         elif op == 9:
