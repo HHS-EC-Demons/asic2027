@@ -35,7 +35,7 @@
   wire [16:0] f_now = f_end ? age : f_gap;
   always @(posedge clk) begin
     f_ran <= rst_n & run & ~load & ~die & ~f_wr & ~(x_here & (x_idle | x_halt));
-    f_known <= rst_n & f_ok & ~load & ~f_wr;
+    f_known <= rst_n & f_ok & ~load & ~die & ~f_wr;  // a removed copy may stop mid step
     f_gap <= (f_now == 17'h10000) ? f_now : f_now + 17'd1;
   end
   wire f_timed = arm & ((at == T_P) | (at == T_Q));
