@@ -127,7 +127,7 @@ class Chip:
 
     async def tape(self):
         v = (await self.frame(8, read=7))[6]
-        return {"head": v & 511, "ok": v >> 9 & 1, "live": v >> 10 & 1}
+        return {"head": v & 511, "ok": v >> 9 & 1, "live": v >> 10 & 1, "lost": v >> 11 & 1}
 
     async def status(self):
         v = await self.frame(8, read=6)
