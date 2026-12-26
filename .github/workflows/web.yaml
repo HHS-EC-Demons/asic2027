@@ -40,25 +40,9 @@ jobs:
           . ~/emsdk/emsdk_env.sh
           web/build.sh
       - name: race devices without a browser
-        run: node web/test/race.mjs quick
-      - name: try build options
-        run: |
-          . ~/emsdk/emsdk_env.sh
-          cp web/build.sh /tmp/base.sh
-          mkdir -p /tmp/sites
-          bench() { cp -r site /tmp/sites/$1; echo "BENCH $1 $(ls -l site/core.wasm | awk '{print $5}') $(node $2 web/test/race.mjs quick | grep second)"; }
-          bench base
-          bench baseline-only --liftoff-only
-          bench optimized-only --no-liftoff
-          try() { name=$1; shift; sed "$@" /tmp/base.sh > web/build.sh; web/build.sh > /tmp/$name.log 2>&1 && bench $name || echo "BENCH $name did not build"; }
-          try nolto -e 's/ -flto//'
-          try nolto-split -e 's/ -flto//' -e 's/--flatten/--flatten --output-split-cfuncs 300/'
-          try split -e 's/--flatten/--flatten --output-split-cfuncs 300/'
-          try simd -e 's/ -flto/ -flto -msimd128/'
-          try nolto-simd-split -e 's/ -flto/ -msimd128/' -e 's/--flatten/--flatten --output-split-cfuncs 300/'
-          try hier -e 's/ -flto//' -e 's/ --flatten//'
-          cp /tmp/base.sh web/build.sh
-          rm -rf site && cp -r /tmp/sites/base site
+        run: node web/test/race.mjs
+      - name: try odd messages
+        run: node web/test/race.mjs odd || true
       - name: race devices in chromium
         run: |
           npm install --no-save --no-package-lock --silent playwright@$PLAYWRIGHT

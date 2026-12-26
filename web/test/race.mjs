@@ -31,7 +31,7 @@ async function race(choice, text = TEXT) {
   clocks += r.clocks;
   seconds += r.seconds;
   const all = `${short(want)}, ${r.sent.length} bytes, ${trace.ends.length} guesses removed in ${trace.rounds.length} rounds`;
-  console.log(faults.length ? `FAIL ${all}, ${faults.join(", ")}` : `ok ${all}, ${r.clocks} clocks`);
+  console.log(JSON.stringify(text), faults.length ? `FAIL ${all}, ${faults.join(", ")}` : `ok ${all}, ${r.clocks} clocks`);
 }
 
 // words on a lane must agree with wires its copy really held
@@ -63,6 +63,17 @@ for (const cs of [0, 1, 2, 3]) for (const sck of [0, 1, 2, 3]) for (const mosi o
   const miso = 6 - cs - sck - mosi;
   mode = (mode + 1) % 4;
   if (!quick || cs === mode) await race({ kind: "spi", cs, sck, mosi, miso, mode });
+}
+// short and dull messages
+if (process.argv[2] === "odd") {
+  bad = 0;
+  for (const text of ["a", "hi", "test", "UUUU", "0000", "\0", "\x7f\x7f", "aaaaaaaaaaaaaaaaaaaa", "@@@@", "1234567890"]) {
+    for (const baud of RATES) await race({ kind: "uart", wire: 1, baud, inverted: false }, text);
+    for (const baud of RATES.slice(1, 5)) await race({ kind: "uart", wire: 3, baud, inverted: true }, text);
+    await race({ kind: "i2c", scl: 2, sda: 0, khz: 400 }, text);
+    await race({ kind: "spi", cs: 1, sck: 0, mosi: 3, miso: 2, mode: 0 }, text);
+    await race({ kind: "spi", cs: 2, sck: 3, mosi: 0, miso: 1, mode: 1 }, text);
+  }
 }
 console.log(`${clocks} clocks in ${seconds.toFixed(1)} s, ${Math.round(clocks / seconds)} clocks per second`);
 console.log(`${bad} runs failed`);
