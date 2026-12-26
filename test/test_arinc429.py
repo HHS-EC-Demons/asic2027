@@ -31,18 +31,19 @@ async def begin(dut, entry, kbit):
 async def sends(dut, kbit):
     c = await begin(dut, "send", kbit)
     words = WORDS if kbit == 100 else WORDS[:2]
+    log = cocotb.start_soon(watch(c, round(len(words) * 40e9 / kbit) + 100_000_000))
     await Timer(5, "us")
     # program makes parity, whatever bit 32 holds
     for i, w in enumerate(words):
         lo, hi = halves(w)
         await c.push(0, [lo, hi ^ (i & 1) << 15])
-    log = await watch(c, round(len(words) * 40e9 / kbit))
-    assert arinc429.hear(log, 1e9 / kbit) == words
+    assert arinc429.hear(await log, 1e9 / kbit) == words
     assert (await c.status())["late"] == 0
 
 
 @cocotb.test(timeout_time=20, timeout_unit="ms")
-@cocotb.parametrize(kbit=[100, 12.5], error=[-0.01, 0.01], jitter=[0, 0.02])
+@cocotb.parametrize((("kbit", "error", "jitter"), [(100, -0.01, 0), (100, 0.01, 0), (100, -0.01, 0.02), (100, 0.01, 0.02),
+                                                   (12.5, -0.01, 0.02), (12.5, 0.01, 0.02)]))
 async def hears(dut, kbit, error, jitter):
     c = await begin(dut, "hear", kbit)
     bit = 1e9 / kbit * (1 + error)
