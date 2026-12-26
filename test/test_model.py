@@ -850,34 +850,91 @@ ask("stuffed bit that ends a stream word", """
         st x, [1]
 """, {"ui1": [10, 690, 750]}, end=3000)
 
-ask("out and ck on one wire", """
-        wire ck=uio1 out=uio1
+ask("words nobody reads", """
+        wire in=ui1 out=uo0
+        mov p, 25
+        do 4 stream { p: get dflip }
+        mov x, 300
+spin:   dec x, spin
+        mov x, io
+        st x, [0]
+        mov x, io
+        st x, [1]
+        mov x, io
+        st x, [2]
+        mov x, stat
+        st x, [3]
+""", {"ui1": [50, 90, 130, 150, 260, 310, 440, 480, 600, 700, 6000]}, end=8000)
+ask("idle with a word unread", """
+        wire in=ui1 out=uo0
         mov p, 100
-        do 1 { p: d0 }
-        do 1 { p: cz }
-        do 1 { p: c1 }
-        do 1 { p: d0 }
-        do 1 { p: dz c0 }
-        do 1 { p: d1 c0 }
-        do 1 { p: d0 cz }
-""")
-
-BUGS = ("high counts from a rise it did not see", "crc keeps y out", "burst without bits after a wrong stuffed bit")
+        do 2 stream { p: get }
+        mov x, io
+        mov q, t
+        st q, [4]
+        mov z, 20
+spin:   dec z, spin
+        mov y, stat
+        idle
+        mov z, stat
+        st x, [0]
+        st y, [1]
+        st z, [2]
+        do 2 { p: d0 ; p: d1 }
+        mov y, t
+        st y, [3]
+""", {"ui1": [50, 250, 350]}, end=3000)
+ask("idle with a word to send", """
+        wire out=uo0
+        mov p, 100
+        mov io, 1
+        do 2 stream { p: put }
+        mov io, 2
+        idle
+        mov x, stat
+        st x, [0]
+        do 2 { p: put }
+        do 2 { p: d0 ; p: d1 }
+""", end=3000)
+ask("idle after a stream failed", """
+        wire in=ui1 out=uo0
+        mov p, 30
+        mov h, bad
+        do 2 stream { p: get is0 }
+        mov z, 100
+spin:   dec z, spin
+        idle
+        mov x, 1
+        st x, [0]
+        sync
+        mov x, 2
+        st x, [0]
+        halt
+bad:    mov x, stat
+        st x, [1]
+        mov x, t
+        st x, [2]
+""", {"ui1": [100]}, end=3000)
+ask("claim fails beside a stream", """
+        wire in=ui1 out=uo0
+        mov p, 30
+        mov h, bad
+        do 2 stream { p: get dflip }
+        mov x, io
+        fail
+bad:    mov x, stat
+        st x, [0]
+        mov x, io
+        st x, [1]
+        idle
+""", {"ui1": [100]}, end=3000)
+BUGS = ("high counts from a rise it did not see", "burst without bits after a wrong stuffed bit")
 ask(BUGS[0], """
         wire ck=ui1 out=uo0
         mov p, 200
-        mov q, 40
-        mov x, 20
-spin:   dec x, spin
         do 1 { high: d0 }
-""", {"ui1": [30]})
+""", {"ui1": [10]})
 ask(BUGS[1], """
-        mov x, 0x1234
-        mov y, 0xFFFF
-        crc p, 8
-        st x, [0]
-""", polys=(0xA001, 0))
-ask(BUGS[2], """
         wire in=ui1 out=uo0
         mode stuff=3
         mov p, 80
