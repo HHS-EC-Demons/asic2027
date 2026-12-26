@@ -6,6 +6,7 @@ and a queue, so a difference on one of these points at one thread
 """
 
 import random
+import re
 
 from chip import asm
 from compare import POLYS, WIRE, Case
@@ -26,16 +27,19 @@ PROFILES = {
 }
 
 
-def wave(r, wire, level):
+def wave(r, wire, level, delays):
     """clocks and levels of one wire, in one of several styles"""
-    style = r.choice(["slow", "fast", "clock", "mixed", "few"])
-    lo, hi = {"slow": (40, 400), "fast": (2, 40), "clock": (0, 0), "mixed": (1, 200), "few": (300, 1500)}[style]
+    style = r.choice(["slow", "fast", "clock", "mixed", "few", "near"])
+    lo, hi = {"slow": (40, 400), "fast": (2, 40), "mixed": (1, 200), "few": (300, 1500)}.get(style, (0, 0))
     period = r.randint(5, 120)
     k, out = r.randint(10, 200), []
     while k < LENGTH and len(out) < 250:
         level ^= 1
         out.append((k, WIRE[wire], level))
-        k += period if style == "clock" else r.randint(lo, hi)
+        if style == "near":         # an edge just as a delay ends
+            k += max(1, r.choice(delays) + r.randint(-2, 2))
+        else:
+            k += period if style == "clock" else r.randint(lo, hi)
     return out
 
 
@@ -433,18 +437,19 @@ def polys(seed):
     return POLYS if r.random() < 0.3 else (r.getrandbits(32), r.getrandbits(32))
 
 
-def waves(seed, profile, turn):
+def waves(seed, profile, turn, text):
     r = random.Random(f"{profile} {seed} {turn}")
+    delays = [int(x) for x in re.findall(r"mov [pq], (\d+)", text)]
     ui, uio = r.getrandbits(4), r.getrandbits(8)
     out = [(0, WIRE["ui4"], 1)]
     for w in INPUTS:
         level = (uio | ui << 8) >> WIRE[w] & 1
         slow = profile == "tape" and w[:2] == "ui" and w[2] != "o"
-        mine = frames(r, w, level, tape_bit(seed)) if slow else wave(r, w, level)
+        mine = frames(r, w, level, tape_bit(seed)) if slow else wave(r, w, level, delays)
         out += mine
         if profile == "idle":
             level ^= len(mine) & 1
-            out += [(k + quiet(seed) - 100, w, v) for k, w, v in wave(r, w, level)]
+            out += [(k + quiet(seed) - 100, w, v) for k, w, v in wave(r, w, level, delays)]
     return ui, uio, out
 
 
@@ -455,6 +460,6 @@ def case(seed, profile, turn):
     except asm.AsmError:        # one in 2000 is too long
         text, n = image(seed, profile, 4)
         prog = asm.assemble(text, f"{profile} {seed}")
-    ui, uio, changes = waves(seed, profile, turn)
+    ui, uio, changes = waves(seed, profile, turn, text)
     return Case(prog, changes, starts=[prog.labels[f"r{i}"] for i in range(n)], ui=ui, uio=uio,
                 end=LENGTH + AFTER + (quiet(seed) if profile == "idle" else 0), mem=[(0, 4 * n)], polys=polys(seed), peek=True)
