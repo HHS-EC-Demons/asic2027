@@ -1,23 +1,21 @@
 // words for what programs/identify.s knows only as numbers
 import { BAUDS } from "./devices.js";
 
-export const ROUNDS = 9;
+export const ROUNDS = 11;
 const others = (a) => [0, 1, 2, 3].filter((b) => b !== a);
 
 // what a round and copy number stand for, null for a copy without a guess
 export function guess(round, copy) {
   if (round === 0) {
-    if (copy > 11) return null;
     const scl = Math.floor(copy / 3);
     return { kind: "i2c", scl, sda: others(scl)[copy % 3] };
   }
   if (round < 5) {
-    if (copy > 11) return null;
     const cs = Math.floor(copy / 3), i = copy % 3, left = others(cs);
     return { kind: "spi", cs, sck: left[(i + 1) % 3], data: left[(i + (round < 3 ? 0 : 2)) % 3], rise: round % 2 === 1 };
   }
-  const slow = round === 6 || round === 8 ? 4 : 0;
-  return { kind: "uart", wire: copy & 3, baud: BAUDS[(copy >> 2) + slow], inverted: round > 6 };
+  const baud = BAUDS[(round - 5) % 3 * 3 + (copy >> 2)];
+  return baud ? { kind: "uart", wire: copy & 3, baud, inverted: round > 7 } : null;
 }
 
 export const sameGuess = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -40,7 +38,7 @@ export function long(g) {
 export function roundTitle(round) {
   if (round === 0) return "i2c";
   if (round < 5) return round % 2 ? "spi rise" : "spi fall";
-  return `uart ${round % 2 ? "fast" : "slow"}${round > 6 ? " inv" : ""}`;
+  return `uart ${["fast", "mid", "slow"][(round - 5) % 3]}${round > 7 ? " inv" : ""}`;
 }
 
 // what each wire turned out to be

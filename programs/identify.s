@@ -1,6 +1,6 @@
 # finds which protocol runs on uio0 to uio3, on which wires and at which rate
-# 124 guesses in 9 rounds, and every round hears one recording from its start
-#   round 0 i2c    1 to 4 spi, odd rounds sample on a rise    5 and 6 uart    7 and 8 inverted uart
+# 124 guesses in 11 rounds, and every round hears one recording from its start
+#   round 0 i2c    1 to 4 spi, odd rounds sample on a rise    5 to 7 uart    8 to 10 inverted uart
 # queue 1 gets round and guess, then everything sent since recording began
 .equ T0 20
 .equ T1 21
@@ -31,11 +31,10 @@ fresh:  mark uio0
 round:  guard off
         do 1 { now: }           # time counts from here
         mov h, next
-        fork 16
+        fork 12
         st x, [my]
         mov q, -1               # 1.1 ms of silence ends a guess
         bge y, 5, uart
-        claim x < 12
         mov z, x
         bne y, 0, spi
 
@@ -96,12 +95,17 @@ quiet:  ld x, [my+2]
 
 uart:   and z, x, 3
         ld pins, [z+PINS]
-        shr z, x, 2
-        bset y, 0, fast
-        add z, 4
-fast:   jal x, pace
+        sub z, y, 5             # three rates a round
+        blt z, 3, upright
+        sub z, 3
+upright: shl p, z, 1
+        add z, z, p
+        shr p, x, 2
+        add z, p
+        claim z < 8
+        jal x, pace
         mode lsb tape limit
-        blt y, 7, quietly
+        blt y, 8, quietly
         mode lsb tape limit inv_in inv_ck
 quietly: do 1 { edge: is1 }      # a quiet wire is high, so inverted levels show here
         jmp start
@@ -113,11 +117,13 @@ start:  ld q, [my+2]
         do 1 { q: is1 }
         mov x, io
         dec z, byte
-        bge y, 9, named
+        bge y, 16, named
 
         cut                     # slow bytes often fit a faster rate too, so slowest fit wins
-        sub y, 1
-        or y, 9                 # first round of this polarity, plus 8 for this pass
+        mov x, 16+5             # first round of this polarity, plus 16 for this pass
+        blt y, 8, settle
+        mov x, 16+8
+settle: mov y, x
         mov h, faster
         mov x, 7
 slow:   st x, [my+1]
@@ -141,13 +147,14 @@ pace:   ld p, [z+RATES]         # samples at 5 and 10 sixteenths of a bit, so 3 
         mov z, 8
         mov q, -1
         jr x
-named:  and y, 7
+named:  and y, 15
         ld z, [my+1]
         ld x, [my]
         and x, 3                # wire
-        blt z, 4, quick
+third:  blt z, 3, quick
         add y, 1
-        sub z, 4
+        sub z, 3
+        jmp third
 quick:  shl z, 2
         or x, x, z
         st x, [my]
@@ -163,7 +170,7 @@ decode: do 1 { now: }
         beq y, 0, idle
         blt y, 5, words
         mode lsb tape
-        blt y, 7, text
+        blt y, 8, text
         mode lsb tape inv_in inv_ck
 text:   mov h, text
         do 1 { fall: ; p: is0 }
@@ -208,7 +215,7 @@ moved:  do 1 { now: get }       # sda moved while scl was high
         jmp again               # start again
 
 next:   add y, 1
-        beq y, 9, none
+        beq y, 11, none
         mov h, fresh
         rewind 8
         jmp round

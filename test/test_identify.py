@@ -23,8 +23,8 @@ def name(rnd, guess):
     if rnd < 5:
         cs, i = guess // 3, guess % 3
         return ("spi", cs, others(cs)[(i + 1) % 3], others(cs)[(i + (0 if rnd < 3 else 2)) % 3], rnd % 2)
-    rate = guess >> 2 | (rnd in (6, 8)) << 2
-    return ("uart", guess & 3, RATES[rate], rnd >= 7)
+    rate = (rnd - 5) % 3 * 3 + (guess >> 2)
+    return ("uart", guess & 3, RATES[rate], rnd >= 8)
 
 
 async def verdict(c):

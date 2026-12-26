@@ -66,7 +66,7 @@ No byte is lost meanwhile, because every copy receives while its guess stands. S
 
 A guess made late has already missed its data. So a recorder stores each change of four wires with its duration, and `rewind` lets all listeners hear a marked moment again at up to 128 clocks per clock. Threads in tape mode count tape time, so their bit timing needs no change.
 
-Tape time stops while a listener computes and speeds up again until play reaches real time. A program can therefore test 124 guesses in 9 rounds, as `programs/identify.s` does, then decode from the first byte recorded.
+Tape time stops while a listener computes and speeds up again until play reaches real time. A program can therefore test 124 guesses in 11 rounds, as `programs/identify.s` does, then decode from the first byte recorded.
 
 ## Sizes
 

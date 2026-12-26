@@ -138,4 +138,4 @@ export class Trace {
 }
 
 // copies without a guess end on their first claim
-export const spare = (life) => life.why === WHY.CLAIM && life.copy > 11 && life.round.y < 5;
+export const spare = (life) => life.why === WHY.CLAIM && life.copy > 7 && (life.round.y === 7 || life.round.y === 10);
