@@ -102,3 +102,16 @@ async def daisy_chain(dut, mhz):
         assert (last.latched[-1], first.latched[-1]) == (words[0], words[2])
         held = words
     assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+@cocotb.parametrize(mode=[0, 1, 2, 3])
+async def low_bit_first(dut, mode):
+    c, b = await on_board(dut)
+    p = spi_kinds.LowFirst(b, CS, SCK, SDA, OUT, mode)
+    # an 8 in INV sends low bit first
+    await c.run("spi_ctrl", HALF=8, PHASE=mode & 1, INV=8 + (mode & 2))
+    cocotb.start_soon(p.run())
+    await c.push(0, [0x01, 0x80, 0x35, 0x1C7])
+    assert await c.drain(1, 4) == [0x5A, 0x01, 0x80, 0x35]
+    assert p.got == [0x01, 0x80, 0x35, 0xC7]
