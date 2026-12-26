@@ -1,0 +1,85 @@
+// our real layout in 3D, every cell, wire and stored bit in its place, lit by whatever switches
+import * as THREE from "three";
+import { SLOTS } from "./asm.js";
+import { ROW, SITE, X, Y } from "./unpack.js";
+
+export const WIDE = 3.4; // die on our board
+export const TOP = 0.27;
+const ACROSS = 2048; // texels in one line of a wire table
+const PER = 256; // nets in one line
+const GOLD = "vec3(1.0, 0.58, 0.14)", EMBER = "vec3(1.0, 0.36, 0.04)";
+// a round place where a close look shows real shapes, 1 inside
+const HOLE = "uniform vec3 hole; float inside(vec2 um) { return clamp((hole.z - distance(um, hole.xy)) / 12.0, 0.0, 1.0); }";
+
+// numbers a shader can look up
+function table(from, across, size, format, internal) {
+  const high = Math.max(1, Math.ceil(from.length / size / across));
+  const data = new Uint16Array(across * high * size);
+  data.set(from);
+  const map = new THREE.DataTexture(data, across, high, format, THREE.UnsignedShortType);
+  map.internalFormat = internal;
+  map.needsUpdate = true;
+  return map;
+}
+
+const WIRES = `uniform highp usampler2D ends, about;
+  const vec2 UNIT = vec2(${X}, ${Y});
+  void wire(uint i, out vec4 at, out uvec4 of) {
+    ivec2 t = ivec2(i & ${ACROSS - 1}u, i >> ${Math.log2(ACROSS)});
+    at = vec4(texelFetch(ends, t, 0)) * UNIT.xyxy;
+    of = texelFetch(about, t, 0);
+  }`;
+const NETS = `uniform sampler2D nets;
+  vec4 net(uint i) { return texelFetch(nets, ivec2(i & ${PER - 1}u, i >> ${Math.log2(PER)}), 0); }`;
+// what a microscope would see, metal layers over cells
+const PHOTO = `uniform sampler2D photo; uniform vec2 size;
+  vec3 seen(vec2 um) {
+    vec4 m = texture2D(photo, um / size);
+    vec2 at = um / size;
+    vec3 c = mix(vec3(0.012, 0.05, 0.042), vec3(0.03, 0.15, 0.12), m.a);
+    c = mix(c, vec3(0.30, 0.16, 0.42), m.r * 0.42);
+    c = mix(c, vec3(0.08, 0.42, 0.44), m.g * 0.46);
+    c = mix(c, vec3(1.0, 0.66, 0.27), m.b * 0.62);
+    return c * (0.75 + 0.35 * sin(at.x * 5.0 + at.y * 3.0 + vec3(0.0, 1.4, 2.6)));
+  }`;
+
+// ---- one picture of all wires and cells from above, a channel for each metal and one for cells ----
+function bake(renderer, die, tables, across) {
+  const target = new THREE.WebGLRenderTarget(across, Math.round(across * die.height / die.width), { samples: 4, depthBuffer: false, generateMipmaps: true,
+    minFilter: THREE.LinearMipmapLinearFilter });
+  target.texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  const scene = new THREE.Scene(), eye = new THREE.Camera();
+  const size = { value: new THREE.Vector2(die.width, die.height) };
+  const add = (count, uniforms, vertexShader, fragmentShader) => {
+    const shape = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0));
+    shape.instanceCount = count;
+    const mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({ uniforms: { size, ...uniforms }, vertexShader, fragmentShader, depthTest: false,
+      transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide }));
+    mesh.frustumCulled = false;
+    scene.add(mesh);
+    return shape;
+  };
+  add(die.wire.n, tables, `uniform vec2 size; varying vec4 vInk; ${WIRES}
+    void main() {
+      vec4 at; uvec4 of;
+      wire(uint(gl_InstanceID), at, of);
+      vec2 low = min(at.xy, at.zw) - 0.13, high = max(at.xy, at.zw) + 0.13;
+      vInk = vec4(of.y == 2u, of.y == 3u, of.y == 4u, 0.0);
+      gl_Position = vec4(mix(low, high, position.xy) / size * 2.0 - 1.0, 0.0, 1.0);
+    }`, "varying vec4 vInk; void main() { gl_FragColor = vInk; }");
+  const box = (list) => new THREE.InstancedBufferAttribute(new Float32Array(list.flat()), 4);
+  const flat = `uniform vec2 size; attribute vec4 box; varying float vTone;
+    void main() { vTone = box.z * box.w; gl_Position = vec4((box.xy + position.xy * box.zw) / size * 2.0 - 1.0, 0.0, 1.0); }`;
+  const { cells, kinds } = die, places = [];
+  for (let c = 0; c < cells.n; c++) places.push([cells.site[c] * SITE + 0.1, cells.row[c] * ROW + 0.3, kinds[cells.kind[c]].wide * SITE - 0.2, ROW - 0.6]);
+  add(cells.n, {}, flat, "varying float vTone; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.45 + 0.5 * fract(vTone * 7.31)); }").setAttribute("box", box(places));
+  const power = die.stripes.map(([, wide, x, low, high]) => [(x - wide / 2) / 1000, low / 1000, wide / 1000, (high - low) / 1000]);
+  add(power.length, {}, flat, "void main() { gl_FragColor = vec4(0.0, 0.0, 1.0, 0.0); }").setAttribute("box", box(power));
+  const clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
+  renderer.setClearColor(0, 0);
+  renderer.setRenderTarget(target);
+  renderer.render(scene, eye);
+  renderer.setRenderTarget(null);
+  renderer.setClearColor(clear, alpha);
+  return target.texture;
+}
