@@ -189,4 +189,104 @@ export class Waves {
     ctx.lineTo(this.x(end), place());
     ctx.stroke();
   }
+
+  life({ y, h }, life) {
+    const { ctx, color, trace } = this;
+    if (!life.round || spare(life)) return;
+    const end = Math.min(life.end === FOREVER ? trace.clock : life.end, trace.clock);
+    const a = Math.max(this.gutter, this.x(life.start)), b = this.x(end);
+    if (b < this.gutter || a > this.w) return;
+    const mine = life === trace.winner;
+    const top = Math.round(y + 2), tall = Math.max(4, Math.round(h - 4));
+    ctx.fillStyle = mine ? color.accent : color.bar;
+    ctx.fillRect(a, top, Math.max(1.5, b - a), tall);
+
+    ctx.fillStyle = mine ? color["on-accent"] : color.ink;
+    const name = this.name(life);
+    const texts = mine && life.won ? [`${name}, alone since ${time(life.won - this.zero)}`, name] : [name];
+    const text = texts.find((t) => ctx.measureText(t).width < Math.min(b, this.w) - a - 16);
+    if (text && h > 13) ctx.fillText(text, a + 5, y + h / 2 + 0.5);
+    if (life.how === "failed") this.cross(b, y + h / 2, life === this.picked);
+    else if (life.how === "cut") this.stroke(b, top, b, top + tall, color.ink, 1.5);
+  }
+
+  cross(x, y, picked) {
+    const { ctx, color } = this;
+    const r = picked ? 5 : 3.5;
+    if (picked) {
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, 7);
+      ctx.fillStyle = color.page;
+      ctx.fill();
+      ctx.strokeStyle = color.accent;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+    this.stroke(x - r, y - r, x + r, y + r, color.ink, 1.75);
+    this.stroke(x - r, y + r, x + r, y - r, color.ink, 1.75);
+  }
+
+  stroke(x0, y0, x1, y1, style, width = 1) {
+    const { ctx } = this;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.strokeStyle = style;
+    ctx.lineWidth = width;
+    ctx.stroke();
+    ctx.lineWidth = 1;
+  }
+
+  label(row) {
+    if (row.gap) return;
+    const { ctx, color, trace } = this;
+    const y = row.y + row.h / 2 + 0.5;
+    ctx.fillStyle = color.ink;
+    if (row.wire !== undefined) {
+      ctx.fillText(row.label, 0, y);
+      const role = this.roles[row.wire];
+      if (role) {
+        ctx.fillStyle = color.accent;
+        ctx.fillText(role, 48, y);
+      }
+      return;
+    }
+    const life = trace ? trace.life(row.slot, this.head) : { copy: row.slot, round: { y: 0 }, start: 0, end: FOREVER };
+    ctx.fillStyle = color.dim;
+    ctx.fillText(String(row.slot), 0, y);
+    if (!life?.round) return;
+    const alive = life.end > this.head;
+    ctx.fillStyle = !alive ? color.dim : life === trace?.winner && this.head >= life.won ? color.accent : color.ink;
+    const text = this.name(life);
+    ctx.fillText(text, 20, y, this.gutter - 26);
+    if (!alive) this.stroke(20, y, 20 + Math.min(ctx.measureText(text).width, this.gutter - 26), y, color.dim);
+  }
+
+  axis() {
+    const { ctx, color } = this;
+    const wide = this.w - this.gutter - RIGHT;
+    const span = (this.to - this.from) / MS;
+    const least = span * 78 / wide; // room for one label
+    const power = 10 ** Math.floor(Math.log10(least));
+    const step = [1, 2, 5, 10].map((n) => n * power).find((s) => s >= least);
+    const digits = Math.max(0, -Math.floor(Math.log10(step) + 1e-9));
+    this.stroke(this.gutter, this.bottom + 0.5, this.w, this.bottom + 0.5, color.line);
+    ctx.fillStyle = color.dim;
+    const first = Math.ceil((this.from - this.zero) / MS / step - 1e-9);
+    for (let i = first; ; i++) {
+      const clock = this.zero + i * step * MS;
+      if (clock > this.to) break;
+      const x = this.x(clock);
+      this.stroke(x, this.bottom, x, this.bottom + 5, color.dim);
+      const text = `${(i * step).toFixed(digits)} ms`;
+      const width = ctx.measureText(text).width;
+      ctx.fillText(text, Math.min(x - (i ? width / 2 : 0), this.w - width), this.bottom + 13);
+    }
+  }
+
+  cursor() {
+    const x = this.x(this.head);
+    if (x < this.gutter - 1 || x > this.w) return;
+    this.stroke(x, HEAD - 4, x, this.bottom, this.color.accent, 1.5);
+  }
 }
