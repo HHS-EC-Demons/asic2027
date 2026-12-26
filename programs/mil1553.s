@@ -71,3 +71,57 @@ spoilt: mov y, ERROR
 
 control: jal y, begin
 order:  pull x, 0
+        do 1 { now: }
+        st x, [my+3]
+        jal y, size
+        ld x, [my+3]
+        mov p, 300              # at least 4 us since last message
+        mov z, 1
+        jal y, send
+        ld x, [my+3]
+        bset x, 10, sent
+        jal y, words
+sent:   jal y, quiet
+        ld x, [my+3]
+        shr z, x, 11
+        jal y, size
+        mov x, 0
+        beq z, 31, done         # nobody answers a call to all
+        mov z, silent
+        mov q, 850              # 14 us and some more
+        jal y, first
+        st x, [my+5]
+        ld y, [my+3]
+        xor y, x
+        shr y, 11
+        bne y, 0, silent
+        ld y, [my+3]
+        bclr y, 10, done
+        bset x, 10, done        # it heard an error and sends no words
+        ld z, [my]
+        beq z, 0, done
+gather: jal y, next
+        ld z, [my+1]
+        st x, [z+IN]
+        add z, 1
+        st z, [my+1]
+        ld z, [my]
+        sub z, 1
+        st z, [my]
+        bne z, 0, gather
+        ld x, [my+5]
+done:   push 2, zero
+        push 2, x
+        jmp order
+silent: mov y, 1
+        push 2, y
+        jmp order
+
+size:   st zero, [my+1]         # counts words that go with command x, x ends 0 for mode code 2
+        and p, x, 31
+        shr x, 5
+        and x, 31
+        beq x, 0, code
+        beq x, 31, code
+        bne p, 0, some
+        mov p, 32
