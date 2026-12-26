@@ -1204,7 +1204,7 @@ RACES = {
         wire in=ui1 out=uo0
         mov p, K
         mov io, 1
-        do 1 stream { p: put ; p: get }
+        do 1 stream { p: get put }
         mov io, 1
         sync
         mov x, stat
@@ -1265,8 +1265,8 @@ async def races(dut):
     """a word or a stop gets lost on one clock, this fails once rtl keeps both"""
     b = Bench(dut)
     await b.start()
+    seen = {quirk: [] for quirk in RACES}
     for quirk, text in RACES.items():
-        seen = []
         for k in range(4, 40):
             ask(quirk, text.replace("K", str(k)))
             c = case(quirk)
@@ -1274,9 +1274,9 @@ async def races(dut):
             off = replay(rtl, c)[1]
             assert not off, f"{quirk} {k}, {off}"
             if replay(rtl, c, quirks=QUIRKS - {quirk})[1]:
-                seen.append(k)
+                seen[quirk].append(k)
                 print(f"ASK {quirk} at p {k}, mem {rtl.mem[0]:x}")
-        assert seen, f"fixed, {quirk}"
+    assert all(seen.values()), f"fixed, {seen}"
 
 
 @cocotb.test()
