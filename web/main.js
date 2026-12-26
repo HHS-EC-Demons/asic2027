@@ -341,3 +341,43 @@ function stopPlay() {
   playing = null;
   $("play").textContent = "Play";
 }
+
+// ---- wiring ----
+function view(which) {
+  for (const id of ["race", "programs"]) $(id).hidden = id !== which;
+  for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", b.dataset.view === which);
+  if (which === "programs") openPrograms();
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  if ($("run").textContent === "Run") return start();
+  cancel();
+  fail("You stopped it. Press Run to start again.");
+});
+form.addEventListener("input", (e) => {
+  field.message.setCustomValidity("");
+  if (e.target.dataset.wires && e.target !== field.wire) swap(e.target);
+  if (e.target === field.kind) showKind();
+});
+$("random").onclick = () => {
+  randomize();
+  start();
+};
+$("play").onclick = play;
+$("last").onclick = () => pickNext(-1);
+$("next").onclick = () => pickNext(1);
+$("roundLast").onclick = () => page(-1);
+$("roundNext").onclick = () => page(1);
+$("all").onclick = whole;
+$("in").onclick = () => waves.zoom(0.5);
+$("out").onclick = () => waves.zoom(2);
+$("head").oninput = () => {
+  stopPlay();
+  move(Math.round(waves.zero + $("head").value / $("head").max * (race.trace.clock - waves.zero)));
+};
+steer(waves, { moved: (clock) => (stopPlay(), move(clock)), picked: pick, page });
+for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => view(b.dataset.view);
+
+fill();
+fromLink();
