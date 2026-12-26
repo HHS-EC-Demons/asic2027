@@ -6,7 +6,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        set: [test, test_spi, test_i2c]
+        set: [test, test_spi, test_i2c, test_tape]
     env:
       COCOTB_TEST_MODULES: ${{ matrix.set }}
     steps:

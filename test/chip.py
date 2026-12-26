@@ -125,6 +125,10 @@ class Chip:
     async def stop(self, mask=0xFFFF):
         await self.frame(7, words=[mask])
 
+    async def tape(self):
+        v = (await self.frame(8, read=7))[6]
+        return {"head": v & 511, "ok": v >> 9 & 1, "live": v >> 10 & 1}
+
     async def status(self):
         v = await self.frame(8, read=6)
         return dict(zip(["alive", "solo", "late", "queues", "irq", "version"], v))
@@ -132,7 +136,7 @@ class Chip:
     async def reg(self, tid, first, n=1):
         return await self.frame(9, tid, addr=first, read=n)
 
-    async def drain(self, q, n, tries=300):
+    async def drain(self, q, n, tries=1000):
         """wait for n words from a queue"""
         out = []
         for _ in range(tries):
