@@ -1,13 +1,20 @@
 # 10base-t ethernet at 10 mbit/s, start any of these
 #   send    td+ uo0, td- uo1, queue 0 takes a length in bytes for a frame at word 0, two bytes per word
 #   hear    rd ui0, queue 1 gives where a good frame starts and its length, both without crc
+#   answer  both of these, and replies to arp and ping up to 254 bytes
 # sender adds preamble, padding, crc 32 and link pulses
 # frames heard fill a ring of words 256 to 511
 .equ SENDING 200        # not 0 while a frame goes out
 .equ SPAN 201           # clocks from a start mark to end of its last bit
 .equ LOST 202           # frames with a bad crc or a bad size
+.equ REPLIES 203
+.equ MAC 204            # own address, low byte of each word first
+.equ IP 207
 .equ LEAD 40            # clocks from a start mark to first bit
 .equ PULSES 16          # ms between link pulses
+.word REPLIES 0
+.word MAC 0x0002 0x0000 0x0100          # 02:00:00:00:00:01
+.word IP 0x000a 0x0200                  # 10.0.0.2
 
 send:   wire ck=uo1 out=uo0
         mode lsb diff
@@ -182,3 +189,26 @@ bad:    ld x, [LOST]
         st x, [LOST]
         mov z, q
         jmp fresh
+
+answer: spawn send
+        spawn hear
+take:   pull q, 1
+        pull p, 1
+        bge p, 255, take
+        mov y, 0
+copy:   mov z, q
+        ld x, [z]
+        mov z, y
+        st x, [z]
+        add q, 1
+        and q, 255
+        or q, 256
+        add y, 1
+        shl x, y, 1
+        sub x, p
+        bset x, 15, copy
+        ld x, [6]
+        beq x, 0x0608, arp
+        bne x, 0x0008, take
+        ld x, [7]
+        and x, 255
