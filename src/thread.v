@@ -421,6 +421,7 @@ module thread #(
 
       if (go & is_time & ~m_tape & (|ago)) late <= 1'b1;
       if (deliver & (hs == H_IN) & ~x_take) late <= 1'b1;
+      if (deliver & wb_en & (wb_dst == 4'd5)) late <= 1'b1;
 
       // flow
       if (x_here) begin
