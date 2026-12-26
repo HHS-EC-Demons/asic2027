@@ -45,9 +45,8 @@ module core #(
     output wire [ 11:0] s_tape
 );
 
-  localparam CW = 171;
   genvar g;
-  integer i, j;
+  integer i, j, k;
 
   reg [15:0] now;
   always @(posedge clk or negedge rst_n)
@@ -66,7 +65,11 @@ module core #(
   wire [N*4-1:0] roots;
   wire [N*2-1:0] hs;
   wire [N*9-1:0] pcs;
+  wire [N*16-1:0] of_a, of_b, of_y, of_ago;  // registers each slot gives
+`ifdef FORMAL
+  localparam CW = 171;
   wire [N*CW-1:0] ctxs;
+`endif
   wire [N-1:0] dw, dw_val, dw_oe, cw, cw_val, cw_oe;
   wire [N*5-1:0] dw_idx, cw_idx;
   assign s_alive = alive;
@@ -85,7 +88,7 @@ module core #(
   reg [3:0] x_tid;
   reg [8:0] x_pc;
   reg [31:0] x_insn;
-  reg [15:0] x_a, x_b, x_cx, x_cy;
+  reg [15:0] x_a, x_b, x_y;
 
   wire x_live = x_v & ~x_host & alive[x_tid];
   wire x_wait, x_toh, x_ok, x_bad;
@@ -100,6 +103,11 @@ module core #(
   wire [15:0] wb = m_mem ? dm_q : m_res;
 
   wire x_ev, x_idle, x_halt;
+
+  wire [3:0] d_as;
+  wire [2:0] d_bs;
+  reg d_v, d_host, d_copy;
+  reg [3:0] d_tid, d_hreg;
 
   generate
     for (g = 0; g < N; g = g + 1) begin : slot
@@ -121,7 +129,17 @@ module core #(
           .load_tape (load_tape),
           .fill      (fill[g]),
           .fill_lag  (fill_lag),
+          .r_on      (d_tid == g[3:0]),
+          .r_copy    (d_copy),
+          .r_as      (d_as),
+          .r_bs      (d_bs),
+          .r_a       (of_a[g*16+:16]),
+          .r_b       (of_b[g*16+:16]),
+          .r_y       (of_y[g*16+:16]),
+          .r_ago     (of_ago[g*16+:16]),
+`ifdef FORMAL
           .ctx       (ctxs[g*CW+:CW]),
+`endif
           .x_here    (here),
           .x_wait    (x_wait),
           .x_kind    (x_kind),
@@ -168,8 +186,6 @@ module core #(
 
   // ---- pick a thread, round robin ----
   reg [3:0] last_tid;
-  reg d_v, d_host, d_copy;
-  reg [3:0] d_tid, d_hreg;
   // a copy sends registers of its parent down this pipeline, two at a time
   reg [2:0] cp;        // pair to send next, 0 once all 7 have left
   reg busy;            // until last pair has arrived
@@ -234,7 +250,6 @@ module core #(
         d_tid <= from_tid;
       end else if (h_rgo) begin
         d_tid <= h_id;
-        d_pc  <= pcs[h_id*9+:9];
       end else if (s_go) begin
         d_tid <= s_tid;
         d_pc <= s_pc;
@@ -250,51 +265,38 @@ module core #(
   wire [3:0] pr_src = (pr == 3'd1) ? 4'd6 : (pr == 3'd2) ? 4'd1 : (pr == 3'd7) ? 4'd11 : 4'd15;
   wire [31:0] d_insn = d_copy ? {2'b01, 4'd0, 1'b0, pr_dst, pr_src, 14'd0, pr} :
                        d_host ? {2'b01, 4'd4, 1'b1, 4'd0, d_hreg, 17'd0} : im_q;
-  wire [15:0] c_x, c_y, c_z, c_p, c_q, c_hr;
-  wire [8:0] c_h;
-  wire [14:0] c_pins;
-  wire [13:0] c_mode;
-  wire [6:0] c_guard;
-  wire [16:0] c_ago;
-  wire [12:0] c_state;
-  assign {c_y, c_z, c_p, c_q, c_hr, c_h, c_pins, c_mode, c_guard, c_ago, c_state, c_x} = ctxs[d_tid*CW+:CW];
-  wire [15:0] c_t = (taped[d_tid] ? tn : now) - c_ago[15:0];  // time of last event
+  reg [15:0] c_a, c_b, c_y, c_ago;  // of one slot, all others give 0
+  always @* begin
+    {c_a, c_b, c_y, c_ago} = 64'd0;
+    for (k = 0; k < N; k = k + 1) begin
+      c_a = c_a | of_a[k*16+:16];
+      c_b = c_b | of_b[k*16+:16];
+      c_y = c_y | of_y[k*16+:16];
+      c_ago = c_ago | of_ago[k*16+:16];
+    end
+  end
+  wire [15:0] c_t = (taped[d_tid] ? tn : now) - c_ago;  // time of last event
   wire [1:0] d_hs = hs[d_tid*2+:2];
   wire d_alu = (d_insn[31:30] == 2'b01);
   wire d_br = (d_insn[31:30] == 2'b10);
   wire d_ls = d_alu & ((d_insn[29:26] == 4'd11) | (d_insn[29:26] == 4'd12));
-  wire d_breg = d_alu & ~d_insn[25] & ~d_ls;
-  wire [3:0] d_as = d_insn[20:17];
+  wire d_crc = d_alu & (d_insn[29:26] == 4'd10);  // steps x, or y and x
+  wire d_breg = d_alu & ~d_insn[25] & ~d_ls & ~d_crc;
+  assign d_as = d_insn[20:17];
+  assign d_bs = d_ls ? 3'd2 : d_crc ? 3'd0 : d_insn[2:0];
   reg [15:0] d_a, d_b;
   always @* begin
     case (d_as)
-      4'd0: d_a = c_x;
-      4'd1: d_a = c_y;
-      4'd2: d_a = c_z;
-      4'd3: d_a = c_p;
-      4'd4: d_a = c_q;
-      4'd5: d_a = c_hr;
-      4'd6: d_a = d_copy ? c_ago[15:0] : c_t;
+      4'd6: d_a = d_copy ? c_ago : c_t;
       4'd8: d_a = pad_in;
-      4'd11: d_a = d_copy ? {3'd0, c_state} : {12'd0, d_tid};
+      4'd11: d_a = d_copy ? c_a : {12'd0, d_tid};
       4'd12: d_a = {11'd0, solo[d_tid], late[d_tid], run[d_tid], d_hs};
-      4'd13: d_a = {7'd0, d_pc};
       4'd14: d_a = now;
-      default: d_a = 16'd0;
+      default: d_a = c_a;
     endcase
     if (d_br) d_b = (d_insn[28:26] == 3'd6) ? 16'd1 : {3'd0, d_insn[25:21], d_insn[16:9]};
-    else if (d_ls) d_b = d_insn[16] ? c_z : 16'd0;
-    else if (d_breg)
-      case (d_insn[2:0])
-        3'd0: d_b = c_x;
-        3'd1: d_b = d_copy ? {c_ago[16], c_pins} : c_y;
-        3'd2: d_b = c_z;
-        3'd3: d_b = c_p;
-        3'd4: d_b = c_q;
-        3'd5: d_b = c_hr;
-        3'd6: d_b = {c_guard, c_h};
-        default: d_b = {2'd0, c_mode};
-      endcase
+    else if (d_ls) d_b = d_insn[16] ? c_b : 16'd0;
+    else if (d_breg | d_crc) d_b = c_b;
     else d_b = d_insn[15:0];
   end
 
@@ -304,7 +306,7 @@ module core #(
       x_tid <= 4'd0;
       x_pc <= 9'd0;
       x_insn <= 32'd0;
-      {x_a, x_b, x_cx, x_cy} <= 64'd0;
+      {x_a, x_b, x_y} <= 48'd0;
     end else begin
       x_v <= d_v & (d_host | ~die[d_tid]);
       x_host <= d_host;
@@ -315,8 +317,7 @@ module core #(
         x_insn <= d_insn;
         x_a <= d_a;
         x_b <= d_b;
-        x_cx <= c_x;
-        x_cy <= c_y;
+        x_y <= c_y;
         x_io <= (d_insn[31:30] != 2'b00) & ((d_as == 4'd5) | (d_breg & (d_insn[2:0] == 3'd5)));
         x_iok <= (d_hs == 2'd2);
       end
@@ -397,8 +398,8 @@ module core #(
       .fn  (is_dec ? 4'd2 : fn),
       .a   (x_a),
       .b   (x_b),
-      .cx  (x_cx),
-      .cy  (x_insn[5] ? x_cy : 16'd0),  // high half only for a wide crc
+      .cy  (x_insn[5] ? x_y : 16'd0),  // high half only for a wide crc
+      .by8 (x_insn[3]),
       .poly(x_insn[4] ? polys[63:32] : polys[31:0]),
       .r   (alu_r),
       .ry  (alu_y)

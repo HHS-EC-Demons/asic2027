@@ -24,7 +24,19 @@ module thread #(
     input  wire         load_tape,
     output reg          fill,       // registers of a copy still arrive, two at a time
     input  wire         fill_lag,   // add a clock that passed on their way
+
+    // two registers read by an instruction, or a pair a copy takes along
+    input  wire         r_on,
+    input  wire         r_copy,
+    input  wire [  3:0] r_as,
+    input  wire [  2:0] r_bs,
+    output wire [ 15:0] r_a,
+    output wire [ 15:0] r_b,
+    output wire [ 15:0] r_y,
+    output wire [ 15:0] r_ago,
+`ifdef FORMAL
     output wire [170:0] ctx,
+`endif
 
     // pipeline side
     input  wire        x_here,    // instruction for this slot is in execute
@@ -94,7 +106,37 @@ module thread #(
   reg ls, lb, dv, doe, cv, coe, dd, cd;
   reg [2:0] rc;
 
+  reg [15:0] ra, rb;
+  always @* begin
+    case (r_as)
+      4'd0: ra = x;
+      4'd1: ra = y;
+      4'd2: ra = z;
+      4'd3: ra = p;
+      4'd4: ra = q;
+      4'd5: ra = hr;
+      4'd11: ra = {3'd0, hs, ls, lb, dv, doe, cv, coe, dd, cd, rc};
+      4'd13: ra = {7'd0, pc};
+      default: ra = 16'd0;
+    endcase
+    case (r_bs)
+      3'd0: rb = x;
+      3'd1: rb = r_copy ? {ago[16], pins} : y;
+      3'd2: rb = z;
+      3'd3: rb = p;
+      3'd4: rb = q;
+      3'd5: rb = hr;
+      3'd6: rb = {guard, h};
+      default: rb = {2'd0, mode};
+    endcase
+  end
+  assign r_a = ra & {16{r_on}};
+  assign r_b = rb & {16{r_on}};
+  assign r_y = y & {16{r_on}};
+  assign r_ago = ago[15:0] & {16{r_on}};
+`ifdef FORMAL
   assign ctx = {y, z, p, q, hr, h, pins, mode, guard, ago, hs, ls, lb, dv, doe, cv, coe, dd, cd, rc, x};
+`endif
 
   // ---- port state ----
   reg run, str, ph, first, sk, rf;

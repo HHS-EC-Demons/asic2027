@@ -9,8 +9,8 @@ module alu (
     input  wire [ 3:0] fn,
     input  wire [15:0] a,
     input  wire [15:0] b,
-    input  wire [15:0] cx,    // low and high half of a running crc
-    input  wire [15:0] cy,
+    input  wire [15:0] cy,     // high half of a running crc, b is its low half
+    input  wire        by8,    // step eight bits
     input  wire [31:0] poly,
     output reg  [15:0] r,
     output wire [15:0] ry
@@ -25,13 +25,13 @@ module alu (
   // one bit or eight, low bit first
   reg [31:0] c, c1;
   always @* begin
-    c  = {cy, cx};
+    c  = {cy, b};
     c1 = c;
     for (i = 0; i < 8; i = i + 1) begin
       c = {1'b0, c[31:1]} ^ (poly & {32{c[0] ^ a[i]}});
       if (i == 0) c1 = c;
     end
-    if (~b[3]) c = c1;
+    if (~by8) c = c1;
   end
   assign ry = c[31:16];
 
