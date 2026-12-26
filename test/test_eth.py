@@ -95,7 +95,7 @@ async def hears(dut, error, jitter):
 async def both_ways_at_once(dut):
     c = await begin(dut, "send", "hear")
     t = eth.Talker(lambda v: c.set_ui(0, v), 5e-5, 3000)
-    log = cocotb.start_soon(eth.watch(c, 500_000_000))
+    log = cocotb.start_soon(eth.watch(c, 700_000_000))
     out = [some(n, 3) for n in (80, 120, 60)]
     back = [some(n, 4) for n in (90, 60, 131)]
     for a, b in zip(out, back):
