@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: Apache-2.0
+"""outside 1-wire devices, timed from ds18b20 and ds2431 data sheets"""
+
+from pulse import now, us
+
+
+class Reset(Exception):
+    pass
+
+
+def crc8(data):
+    """x8 + x5 + x4 + 1, low bit first"""
+    c = 0
+    for b in data:
+        for i in range(8):
+            c = c >> 1 ^ (0x8C if (c ^ b >> i) & 1 else 0)
+    return c
+
+
+def rom(family, serial):
+    data = [family] + list(serial.to_bytes(6, "little"))
+    return data + [crc8(data)]
+
+
+# sample, hold a 0, presence delay and presence length, at both ends of each allowed range
+SLOW_EARLY = (15, 15, 15, 60)
+SLOW_LATE = (60, 45, 60, 240)
+FAST_EARLY = (2, 2, 2, 8)
+FAST_LATE = (6, 5, 6, 24)
+
+
+class Device:
+    """ds18b20, or any device with only a rom, overdrive if fast is given"""
+
+    def __init__(self, line, rom, slow=SLOW_EARLY, fast=None, thermometer=False):
+        self.line, self.rom, self.slow, self.fast = line, rom, slow, fast
+        self.t = slow
+        self.thermometer = thermometer
+        self.temp = 0x0191
+        self.pad = [0x50, 0x05, 0x4B, 0x46, 0x7F, 0xFF, 0x0C, 0x10]
+        self.resets = self.picked = 0
+
+    async def slot(self, bit=1):
+        """one time slot, drives a 0 if bit is 0, returns level at its sample time"""
+        w, start = self.line, await self.line.wait(0)
+        sample, hold = self.t[:2]
+        if not bit:
+            w.pull(self)
+            await us(hold)
+            w.pull(self, False)
+        await us(start + sample - now())
+        v = w.level
+        limit = 120 if self.t is self.slow else 16
+        if await w.wait(1, start + limit + 1 - now()) is None:
+            await w.wait(1)
+            raise Reset(now() - start)
+        return v
+
+    async def byte(self):
+        return sum([await self.slot() << i for i in range(8)])
+
+    async def send(self, data):
+        for b in data:
+            for i in range(8):
+                await self.slot(b >> i & 1)
+
+    async def run(self):
+        low = None
+        while True:
+            try:
+                if low is None:
+                    await self.slot()
+                else:
+                    await self.present(low)
+                    low = None
+                    await self.talk()
+            except Reset as r:
+                low = r.args[0]
+
+    async def present(self, low):
+        if low >= 480:
+            self.t = self.slow
+        assert (480 <= low <= 640) if self.t is self.slow else (48 <= low <= 80), f"reset {low} us"
+        self.resets += 1
+        await us(self.t[2])
+        self.line.pull(self)
+        await us(self.t[3])
+        self.line.pull(self, False)
+        await self.line.wait(1)
