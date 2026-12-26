@@ -78,6 +78,17 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
     await measure(page, `${kind} ${size}`);
     await shoot(page, `${kind}-${size}`);
   }
+  // a dull message races to a faster rate, and page tells why chip kept a slower one
+  await page.selectOption("[name=kind]", "uart");
+  await page.fill("[name=message]", "hihihihihihihi");
+  await page.click("#run");
+  await done().catch(() => fault(`dull text at ${size} gave no bytes`));
+  const dull = await page.textContent("#verdict"), why = await page.textContent("#count");
+  if (dull !== `Chip says ${DEVICES[0][2]}`) fault(`dull verdict ${dull}`);
+  if (!/baud won its race, but 115200 is slowest/.test(why)) fault(`dull text said ${why}`);
+  console.log(`${size} dull, ${dull}. ${why}`);
+  await shoot(page, `dull-${size}`);
+
   // walk rounds and removals, then play
   await page.click("#roundLast");
   await page.click("#roundLast");
