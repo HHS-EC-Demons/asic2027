@@ -19,7 +19,8 @@ module tape (
     input wire [2:0] step,   // log2 of clocks passed per clock while behind
     input wire       hold,   // a listener is still busy, so time stands still
 
-    output reg  [16:0] tn,    // time seen by listeners
+    output reg  [15:0] tn,    // time seen by listeners
+    output wire [ 7:0] tn_step,  // clocks passing for listeners on this clock
     output reg  [ 3:0] tl,    // levels seen by listeners
     output reg         live,
     output reg         ok,    // marked moment is still on tape
@@ -104,8 +105,9 @@ module tape (
   wire [7:0] by = 8'd1 << k;
   wire fin = (left <= $signed({10'd0, by}));
   wire go = ~live & ~hold & (~more | ev);
-  wire [16:0] add = left[17] ? 17'd0 : fin ? left[16:0] : {9'd0, by};
+  wire [7:0] add = left[17] ? 8'd0 : fin ? left[7:0] : by;
   wire catch_up = go & fin & ~more;
+  assign tn_step = (back | drop) ? 8'd0 : live ? 8'd1 : go ? add + {7'd0, catch_up} : 8'd0;
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -114,7 +116,7 @@ module tape (
       e <= 16'd0;
       {ev, get} <= 2'b00;
       k <= 3'd3;
-      tn <= 17'd0;
+      tn <= 16'd0;
       tl <= 4'd0;
       live <= 1'b1;
     end else if (back) begin
@@ -130,12 +132,12 @@ module tape (
       {ev, get} <= 2'b00;
       live <= 1'b0;
     end else begin
+      tn <= tn + {8'd0, tn_step};
       get <= fetch;
       if (get) begin
         e  <= q;
         ev <= 1'b1;
       end
-      if (live | go) tn <= tn + (live ? 17'd0 : add) + {16'd0, live | catch_up};
       if (go) begin
         off <= off + {9'd0, by};
         if (fin) begin

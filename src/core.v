@@ -45,16 +45,17 @@ module core #(
     output wire [ 11:0] s_tape
 );
 
-  localparam CW = 175;
+  localparam CW = 174;
   genvar g;
   integer i, j;
 
-  reg [16:0] now;
+  reg [15:0] now;
   always @(posedge clk or negedge rst_n)
-    if (!rst_n) now <= 17'd0;
-    else now <= now + 17'd1;
+    if (!rst_n) now <= 16'd0;
+    else now <= now + 16'd1;
 
-  wire [16:0] tn;
+  wire [15:0] tn;
+  wire [7:0] t_step;
   wire [3:0] tl;
   wire t_live, t_ok;
   wire [23:0] pin = {tl, out_val[19:16], pad_in};
@@ -73,7 +74,7 @@ module core #(
   assign s_late  = late;
 
   wire [N-1:0] load;
-  wire load_fresh;
+  wire load_fresh, load_lag;
   wire [N*4-1:0] f_idx;
   wire [3:0] load_root;
   wire [8:0] load_pc;
@@ -109,8 +110,7 @@ module core #(
           .clk       (clk),
           .rst_n     (rst_n),
           .pin       (pin),
-          .now       (now),
-          .tn        (tn),
+          .t_step    (t_step),
           .act       (act[g]),
           .load      (load[g]),
           .load_fresh(load_fresh),
@@ -118,6 +118,7 @@ module core #(
           .load_root (load_root),
           .load_pc   (load_pc),
           .load_ctx  (x_ctx),
+          .load_lag  (load_lag),
           .ctx       (ctxs[g*CW+:CW]),
           .x_here    (here),
           .x_wait    (x_wait),
@@ -236,7 +237,7 @@ module core #(
   assign x_ctx = dc;
   wire [15:0] c_y = dc[173:158], c_z = dc[157:142], c_p = dc[141:126], c_q = dc[125:110];
   wire [15:0] c_hr = dc[109:94], c_x = dc[15:0];
-  wire [16:0] c_d = dc[47:31];
+  wire [15:0] c_t = (taped[d_tid] ? tn : now) - dc[46:31];  // time of last event
   wire [1:0] d_hs = hs[d_tid*2+:2];
   wire d_alu = (d_insn[31:30] == 2'b01);
   wire d_br = (d_insn[31:30] == 2'b10);
@@ -252,12 +253,12 @@ module core #(
       4'd3: d_a = c_p;
       4'd4: d_a = c_q;
       4'd5: d_a = c_hr;
-      4'd6: d_a = c_d[15:0];
+      4'd6: d_a = c_t;
       4'd8: d_a = pad_in;
       4'd11: d_a = {12'd0, d_tid};
       4'd12: d_a = {11'd0, solo[d_tid], late[d_tid], run[d_tid], d_hs};
       4'd13: d_a = {7'd0, d_pc};
-      4'd14: d_a = now[15:0];
+      4'd14: d_a = now;
       default: d_a = 16'd0;
     endcase
     if (d_br) d_b = (d_insn[28:26] == 3'd6) ? 16'd1 : {3'd0, d_insn[25:21], d_insn[16:9]};
@@ -403,6 +404,7 @@ module core #(
   wire h_took = h_go & f_ok;
   assign load = (do_fork | do_spawn | h_took) ? f_sel : {N{1'b0}};
   assign load_fresh = ~(do_fork | do_spawn);
+  assign load_lag = taped[x_tid] ? t_step[0] : 1'b1;  // tape time stands still while it computes
   assign load_root = do_fork ? roots[x_tid*4+:4] : new_root;
   assign load_pc = load_fresh ? h_wdata[8:0] : do_fork ? pc1 : x_insn[8:0];
 
@@ -469,6 +471,7 @@ module core #(
       .step   (x_insn[3:1]),
       .hold   (|hold),
       .tn     (tn),
+      .tn_step(t_step),
       .tl     (tl),
       .live   (t_live),
       .ok     (t_ok),
