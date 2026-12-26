@@ -20,7 +20,6 @@ NONE = 31
 # where rtl does something else than its manual, each can be turned off
 QUIRKS = {
     "early high",       # a rise of ck between bursts is missed, so high counts from last event
-    "y in crc",         # crc without wide still shifts y into x
     "endless burst",    # a burst that moves no bits never ends while a stuffed bit is due
 }
 
@@ -34,6 +33,10 @@ class Timing:
 
     def __call__(self):
         return self.rand.randint(self.lo, self.hi)
+
+    def step(self, speed):
+        """tape clocks in one clock of play, where events may fire anywhere"""
+        return speed if self.lo == self.hi else self.rand.randint(speed + 1 >> 1, speed)
 
 
 def reverse(v, n=16):
@@ -122,7 +125,7 @@ class Thread:
         self.last = 0           # level at last get
         self.count = self.prior = 0     # bits counted for stuffing
         self.pending = {}
-        self.held = {}          # levels this thread drives
+        self.level = 0          # last level driven on out, 1 after a release
         self.family = {self}
         self.ready = 0
         self.blocked = False
@@ -134,7 +137,7 @@ class Thread:
     def copy(self, slot):
         th = copy.copy(self)
         th.slot, th.r, th.run = slot, list(self.r), copy.copy(self.run)
-        th.pending, th.held = dict(self.pending), dict(self.held)
+        th.pending = dict(self.pending)
         return th
 
 
@@ -202,7 +205,7 @@ class Model:
         if w >= 16:
             self.later(c + NET, "see", w, 1 if v is None else v)
         elif w >= 8 and v is None:
-            return              # an output pin cannot be released
+            v = 1               # an output only pin goes high
         self.later(c + PAD, "out", w, v)
 
     def drive(self, th, w, v, c, raw=False):
@@ -215,15 +218,14 @@ class Model:
             th.pending.pop(w, None)
         else:
             th.pending[w] = v
-        th.held[w] = v
 
     # ---- bursts ----
     def highest(self, th):
         """when ck will have been high for long enough"""
         since = self.since[th.r[PINS] >> 5 & 31]
         if "early high" in self.quirks and since <= th.run.armed:
-            since = th.t
-        return max(since, th.t) + th.r[P]
+            since = 0
+        return max(since - 1, th.t) + th.r[P]
 
     def port(self, th, c):
         """run a burst for one clock, False is a failed claim"""
@@ -266,8 +268,7 @@ class Model:
         out = (th.prior ^ 1 if m.same else 0) if extra else b.word >> at & 1
         bit = int(inp == th.last) if m.nrzi else inp
         wo = th.r[PINS] >> 10 & 31
-        mine = th.held.get(wo, 0)
-        mine = (1 if mine is None else mine) ^ m.inv_out
+        mine = th.level ^ m.inv_out
         if e.get and extra and not b.puts and bit != out:
             return False
         if not [True, inp == 0, inp == 1, inp == mine, bit == out, inp == th.last,
@@ -282,9 +283,11 @@ class Model:
             if m.nrzi:
                 put = mine if put else 1 - mine
             v = [None, put, put, 0, 1, None, inp, 1 - mine][e.data]
-            self.drive(th, wo, None if v is None else v ^ m.inv_out, c)
+            v = None if v is None else v ^ m.inv_out
+            th.level = 1 if v is None else v
+            self.drive(th, wo, v, c)
             if m.diff:
-                self.drive(th, th.r[PINS] >> 5 & 31, None if v is None else 1 - v ^ m.inv_ck, c)
+                self.drive(th, th.r[PINS] >> 5 & 31, None if v is None else 1 - v ^ m.inv_out ^ m.inv_ck, c)
         if e.ck:
             self.drive(th, th.r[PINS] >> 5 & 31, None if e.ck == 3 else (e.ck == 2) ^ m.inv_ck, c)
         b.at += 1
@@ -341,13 +344,39 @@ class Model:
             th.mode = Mode(th.r[MODE])
             th.count = 0
 
-    def stuck(self, th, sources, target):
-        """io not ready, or a port setting still in use"""
-        if target == IO and th.out is not None:
+    def waits(self, th, w):
+        """whether an instruction has to wait"""
+        kind, op, target, a = w >> 30, w >> 26 & 15, w >> 21 & 15, w >> 17 & 15
+        if th.run and not th.run.stream:
             return True
-        if target in (P, Q, PINS, MODE, GUARD) and th.run:
+        if kind == 0:
+            return th.run is not None
+        compute = kind == 1
+        reads = a == IO and (compute or kind == 2 or op in (4, 8)) or (
+            compute and not w >> 25 & 1 and w & 7 == IO)
+        if reads and th.word is None:
+            return not th.failed
+        writes = target if compute and op != 12 or kind == 3 and op in (5, 9) else (
+            a if kind == 2 and op & 7 == 6 else None)
+        if writes == IO and th.out is not None:
             return True
-        return IO in sources and th.word is None
+        if compute:
+            return op == 12 and self.address(th, w) >> 4 != 16 + th.slot and not th.alone
+        if kind == 2:
+            return False
+        q = self.queues[w & 7]
+        return (op in (3, 4, 5, 6, 7, 10, 13) and not th.alone or op == 4 and len(q) == 16
+                or op == 5 and not q or op == 12 and th.run is not None
+                or op in (1, 7) and self.free((w & 31) - 1 if op == 1 else 1) is None)
+
+    def misses(self, th, w):
+        """a failed stream shows at do, sync or a read of io with no word left"""
+        kind, op = w >> 30, w >> 26 & 15
+        if kind == 0 or kind == 3 and op == 12:
+            return True
+        reads = w >> 17 & 15 == IO and (kind in (1, 2) or op in (4, 8)) or (
+            kind == 1 and not w >> 25 & 1 and w & 7 == IO)
+        return reads and th.word is None
 
     def address(self, th, w):
         at = (w & M16) + (th.r[Z] if w >> 16 & 1 else 0)
@@ -356,24 +385,11 @@ class Model:
     def compute(self, th, w, c):
         fn, target, a = w >> 26 & 15, w >> 21 & 15, w >> 17 & 15
         num = w >> 25 & 1
-        sources = [a] + ([] if num else [w & 7])
-        if fn == 12:
-            target = None
-        if self.stuck(th, sources, target):
-            if IO in sources and th.word is None and th.failed:
-                self.to_handler(th)
-                return True
-            return False
-        if fn == 12 and self.address(th, w) >> 4 != 16 + th.slot and not th.alone:
-            return False
         va = self.read(th, a, c)
         vb = w & M16 if num else va if w & 7 == a else self.read(th, w & 7, c)
         if fn == 10:
             wide, poly = vb >> 5 & 1, self.polys[vb >> 4 & 1]
-            if wide or "y in crc" in self.quirks:
-                state = crc(th.r[X] | th.r[Y] << 16, poly, va, vb & 15)
-            else:
-                state = crc(th.r[X], poly & M16, va, vb & 15)
+            state = crc(th.r[X] | (th.r[Y] << 16 if wide else 0), poly, va, vb & 15)
             th.r[X] = state & M16
             if wide:
                 th.r[Y] = state >> 16
@@ -386,16 +402,10 @@ class Model:
         else:
             self.write(th, target, alu(fn, va, vb))
         th.pc += 1
-        return True
 
     def branch(self, th, w, c):
         claim, cond, src = w >> 29 & 1, w >> 26 & 7, w >> 17 & 15
         n = (w >> 21 & 31) << 8 | w >> 9 & 255
-        if self.stuck(th, [src], src if cond == 6 else None):
-            if src == IO and th.word is None and th.failed:
-                self.to_handler(th)
-                return True
-            return False
         v = self.read(th, src, c)
         yes = holds(cond, v, n)
         if cond == 6 and not claim:
@@ -405,78 +415,45 @@ class Model:
                 self.to_handler(th)
             else:
                 self.end(th)
-            return True
+            return
         th.pc = w & 511 if yes and not claim else th.pc + 1
-        return True
 
     def system(self, th, w, c):
-        op, a, n = w >> 26 & 15, w >> 17 & 15, w & 511
+        op, a, target, n = w >> 26 & 15, w >> 17 & 15, w >> 21 & 15, w & 511
         if op == 0:
-            self.end(th, halted=True)
-            return True
-        if op in (4, 5, 6, 7, 10, 13) and not th.alone:
-            return False
+            return self.end(th, halted=True)
+        if op == 8:
+            th.pc = self.read(th, a, c) & 511
+            return
+        if op == 13:
+            return self.record(th, n, c)
+        th.pc += 1
         if op == 1:
-            return self.fork(th, n & 31)
-        if op == 2:
+            self.fork(th, n & 31)
+        elif op == 2:
             for x in list(th.family - {th}):
                 self.end(x)
-        elif op == 3 and not th.alone:
-            return False
         elif op == 4:
-            q = self.queues[n & 7]
-            if len(q) == 16 or self.stuck(th, [a], None):
-                if a == IO and th.word is None and th.failed:
-                    self.to_handler(th)
-                    return True
-                return False
-            q.append(self.read(th, a, c))
+            self.queues[n & 7].append(self.read(th, a, c))
         elif op == 5:
-            q, target = self.queues[n & 7], w >> 21 & 15
-            if not q or self.stuck(th, [], target):
-                return False
-            self.write(th, target, q.pop(0))
+            self.write(th, target, self.queues[n & 7].pop(0))
         elif op == 6:
             self.drive(th, n & 31, [None, 0, 1, None][n >> 5 & 3], c, raw=True)
         elif op == 7:
-            return self.spawn(th, n)
-        elif op == 8:
-            if self.stuck(th, [a], None):
-                return False
-            th.pc = self.read(th, a, c) & 511
-            return True
+            self.spawn(th, n)
         elif op == 9:
-            if self.stuck(th, [], w >> 21 & 15):
-                return False
-            self.write(th, w >> 21 & 15, th.pc + 1)
+            self.write(th, target, th.pc)
             th.pc = n
-            return True
         elif op == 10:
             self.irq = 1
         elif op == 11:
             th.run = None
-        elif op == 12:
-            if th.failed:
-                self.to_handler(th)
-                return True
-            if th.run:
-                return False
-        elif op == 13:
-            return self.record(th, n, c)
-        th.pc += 1
-        return True
 
     def do(self, th, w, c):
-        if th.failed:
-            self.to_handler(th)
-            return True
-        if th.run:
-            return False
         th.run = b = Burst(w, c + max(1, self.timing() - 2))
         if th.out is not None:
             b.word, th.out = th.out, None
         th.pc += 1
-        return True
 
     # ---- guesses ----
     def free(self, n):
@@ -495,27 +472,17 @@ class Model:
         return th
 
     def fork(self, th, n):
-        slots = self.free(n - 1)
-        if slots is None:
-            return False
-        th.pc += 1
         th.r[X] = 0
-        for i, s in enumerate(slots, 1):
+        for i, s in enumerate(self.free(n - 1), 1):
             new = th.copy(s)
             new.r[X] = i
             th.family.add(new)
             self.add(new, self.now)
-        return True
 
     def spawn(self, th, pc):
-        slots = self.free(1)
-        if slots is None:
-            return False
-        new = Thread(slots[0], pc)
+        new = Thread(self.free(1)[0], pc)
         new.r, new.mode, new.t = list(th.r), th.mode, th.t
         self.add(new, self.now)
-        th.pc += 1
-        return True
 
     def end(self, th, halted=False):
         th.family.discard(th)
@@ -528,7 +495,7 @@ class Model:
         """a last copy goes to its handler, at once or when a stream next needs its burst"""
         stream = th.run.stream
         th.t = self.tape["at"] if th.mode.tape and self.tape else c
-        th.run, th.failed = None, True
+        th.run, th.failed, th.blocked = None, True, False
         if not stream:
             self.to_handler(th)
             th.ready = c + self.timing()
@@ -587,11 +554,21 @@ class Model:
                    if th.run and c >= th.run.start and not self.port(th, c)], c)
         for th in list(self.threads.values()):
             if self.threads.get(th.slot) is th and th.ready <= c:
-                w = self.code[th.pc & 511]
-                th.blocked = th.run and not th.run.stream or not [self.do, self.compute, self.branch, self.system][w >> 30](th, w, c)
-                if not th.blocked:
-                    th.ready = c + self.timing()
-                    self.active = True
+                self.issue(th, c)
+
+    def issue(self, th, c):
+        w = self.code[th.pc & 511]
+        if th.failed and self.misses(th, w):
+            self.to_handler(th)
+        elif self.waits(th, w):
+            th.blocked = True
+            return
+        elif th.blocked and self.timing.hi > 3:
+            th.blocked, th.ready = False, c + max(1, self.timing() - 3)     # it takes time to notice
+            return
+        else:
+            [self.do, self.compute, self.branch, self.system][w >> 30](th, w, c)
+        th.blocked, th.ready, self.active = False, c + self.timing(), True
 
     def run(self, end):
         while True:
@@ -611,15 +588,13 @@ class Model:
                                  "speed": 8}
             t["mark"] = t["at"] if th.mode.tape else c
         elif not t or sum(at > t["mark"] for at, _ in t["changes"]) >= 511:
-            self.to_handler(th)
-            return True
+            return self.to_handler(th)
         else:
             t["at"], t["speed"] = t["mark"], 1 << (n >> 1 & 7)
         if th.mode.tape:
             th.t = t["at"]
         self.hear()
         th.pc += 1
-        return True
 
     def holds_time(self, th):
         """a listener that computes, has a word to read or finds its queue full stops tape time"""
@@ -644,7 +619,7 @@ class Model:
         self.step = 0
         if any(self.holds_time(th) for th in self.threads.values()):
             return
-        self.step = min(t["speed"], c - t["at"])
+        self.step = min(self.timing.step(t["speed"]), c - t["at"])
         t["at"] += self.step
         self.hear()
 
