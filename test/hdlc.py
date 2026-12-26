@@ -87,14 +87,15 @@ class Line:
 
 async def record(signal, bit, ps):
     """times and levels of one output bit"""
-    now = get_sim_time("ps")
-    end = now + ps
-    out = [(now, int(signal.value) >> bit & 1)]
+    end = get_sim_time("ps") + ps
+    out = [(0, int(signal.value) >> bit & 1)]
     while get_sim_time("ps") < end:
         await signal.value_change
+        now = get_sim_time("ps")
+        await Timer(1, "ps")        # let all bits settle
         v = int(signal.value) >> bit & 1
         if v != out[-1][1]:
-            out.append((get_sim_time("ps"), v))
+            out.append((now, v))
     return out
 
 

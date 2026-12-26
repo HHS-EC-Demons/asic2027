@@ -87,6 +87,7 @@ async def talks_to_itself(dut):
     async def wire():
         while True:
             await dut.uo_out.value_change
+            await Timer(5, "ns")
             c.set_ui(0, c.uo(0))
 
     cocotb.start_soon(wire())
