@@ -258,3 +258,111 @@ function shadows() {
   return canvas;
 }
 
+// one region of our board as two pictures
+function paint(net, [x, z, w, d], scale) {
+  const [color, body] = [0, 1].map(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(d * scale);
+    const c = canvas.getContext("2d");
+    c.setTransform(scale, 0, 0, scale, -x * scale, -z * scale);
+    c.lineJoin = c.lineCap = "round";
+    return c;
+  });
+  const both = (a, b, draw) => {
+    for (const [c, ink] of [[color, a], [body, b]]) {
+      c.strokeStyle = c.fillStyle = ink;
+      draw(c);
+    }
+  };
+  const circle = (c, [px, pz], r) => {
+    c.beginPath();
+    c.arc(px, pz, r, 0, 7);
+    c.fill();
+  };
+  const wires = [...INPUTS, ...OUTPUTS];
+  both(COPPER, flat(150, 92, 0), (c) => c.fillRect(x, z, w, d));
+  both(GAP, flat(96, 100, 0), (c) => {
+    for (const t of [...net.tracks, ...LAMPS]) line(c, t, 0.17);
+    for (const t of wires) line(c, t, 0.3);
+    for (const v of net.vias) circle(c, v, 0.135);
+  });
+  both(TRACK, flat(158, 86, 0), (c) => {
+    for (const t of [...net.tracks, ...LAMPS]) line(c, t, 0.085);
+    for (const v of net.vias) circle(c, v, 0.1);
+  });
+  both(GAP, flat(80, 110, 0), (c) => {
+    for (const [px, pz, pw, pd] of net.pads) c.fillRect(px - pw / 2 - 0.05, pz - pd / 2 - 0.05, pw + 0.1, pd + 0.1);
+    for (const h of HOLES) circle(c, h, 0.82);
+  });
+  both(GOLD, flat(140, 62, 255), (c) => {
+    for (const [px, pz, pw, pd] of net.pads) c.fillRect(px - pw / 2, pz - pd / 2, pw, pd);
+    for (const t of wires) line(c, t, 0.13);
+    for (const v of net.vias) circle(c, v, 0.078);
+    for (const h of HOLES) circle(c, h, 0.75);
+  });
+  both("#04100a", flat(0, 230, 0), (c) => {
+    for (const v of net.vias) circle(c, v, 0.04);
+    for (const h of HOLES) circle(c, h, 0.46);
+  });
+  both(SILK, flat(172, 190, 0), (c) => {
+    outlines(c);
+    c.font = "700 0.62px Saira, sans-serif";
+    c.textAlign = "right";
+    c.fillText("asic2027", 8.6, 3.2);
+  });
+  color.globalCompositeOperation = "multiply";
+  color.drawImage(net.shade, -W / 2, -D / 2, W, D);
+  return [color.canvas, body.canvas];
+}
+
+function texture(canvas, color, sharp) {
+  const map = new THREE.CanvasTexture(canvas);
+  if (color) map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = sharp;
+  return map;
+}
+
+function material(net, region, scale, sharp) {
+  const [color, body] = paint(net, region, scale);
+  const map = texture(color, true, sharp), rest = texture(body, false, sharp);
+  return new THREE.MeshStandardMaterial({
+    map, roughnessMap: rest, metalnessMap: rest, bumpMap: rest, bumpScale: 2.2, roughness: 1, metalness: 1,
+  });
+}
+
+function outline(r) {
+  const s = new THREE.Shape(), a = W / 2, b = D / 2;
+  s.moveTo(-a + r, -b).lineTo(a - r, -b).absarc(a - r, -b + r, r, -Math.PI / 2, 0);
+  s.lineTo(a, b - r).absarc(a - r, b - r, r, 0, Math.PI / 2);
+  s.lineTo(-a + r, b).absarc(-a + r, b - r, r, Math.PI / 2, Math.PI);
+  s.lineTo(-a, -b + r).absarc(-a + r, -b + r, r, Math.PI, Math.PI * 1.5);
+  for (const [x, z] of HOLES) s.holes.push(new THREE.Path().absarc(x, -z, 0.45, 0, Math.PI * 2, true));
+  return s;
+}
+
+// detail is how many texture dots cover one unit near our chip, one piece at a time
+export function* board(detail, sharp) {
+  const net = { ...route(), pads: pads(), shade: shadows() };
+  const shape = outline(0.9);
+  const top = new THREE.ShapeGeometry(shape, 12);
+  const at = top.attributes.position, uv = top.attributes.uv;
+  for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / W + 0.5, at.getY(i) / D + 0.5);
+  const face = new THREE.Mesh(top, material(net, [-W / 2, -D / 2, W, D], detail * 0.4, sharp));
+  face.rotation.x = -Math.PI / 2;
+  const body = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.5, bevelEnabled: false, curveSegments: 12 }),
+    new THREE.MeshStandardMaterial({ color: "#b9a45c", roughness: 0.7 }));
+  body.rotation.x = -Math.PI / 2;
+  body.position.y = -0.51;
+  body.receiveShadow = face.receiveShadow = true;
+  yield body;
+  yield face;
+  // sharper pictures lie where a camera comes close
+  for (const [x, z, w, d] of [[-12.4, -4, 8.2, 8], [-4.2, -4.2, 8.4, 8.4], [4.2, -4, 9.4, 8]]) {
+    const near = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material(net, [x, z, w, d], detail, sharp));
+    near.rotation.x = -Math.PI / 2;
+    near.position.set(x + w / 2, 0.002, z + d / 2);
+    near.receiveShadow = true;
+    yield near;
+  }
+}
