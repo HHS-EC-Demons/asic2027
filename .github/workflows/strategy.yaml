@@ -15,12 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: fan10
-            set: '{"MAX_FANOUT_CONSTRAINT": 10}'
-          - name: fan20
+          - name: slew10
             set: '{}'
-          - name: fan40
-            set: '{"MAX_FANOUT_CONSTRAINT": 40}'
+          - name: slew15
+            set: '{"MAX_TRANSITION_CONSTRAINT": 1.5}'
+          - name: slew20
+            set: '{"MAX_TRANSITION_CONSTRAINT": 2.0}'
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -49,6 +49,10 @@ jobs:
           ls runs/wokwi | tail -5
           grep -h "Chip area" runs/wokwi/*yosys-synthesis/reports/stat.rpt | tail -2
           grep -hE "GPL-0019|GPL-0018|GPL-0301|GPL-0302" harden.log | tail -6
+          head -v -n 1 runs/wokwi/*/runtime.txt | paste - - - | sort -t: -k2 | tail -80
+          net=$(ls -d runs/wokwi/*stamidpnr* | sort | tail -1)/state_in.json
+          jq -r .nl $net | xargs cat | grep -oE "^ *sg13cmos5l_[a-z0-9_]+ +[a-z_]+[0-9]+ " |
+            sed -E 's/[0-9]+ $//' | sort | uniq -c | sort -k1nr | grep -vE " _+$" | head -60
           jq -r '.metrics | to_entries[] | select(.key | test("(setup|hold)(_r2r)?__(ws|tns)|vio__count|instance__(area|utilization)|max_slew|max_cap")) | "\(.key) \(.value)"' runs/wokwi/*stamidpnr*/state_out.json | tail -60
           find runs/wokwi/*stamidpnr* -name 'max.rpt' | sort | tail -3 | xargs -n1 head -150
       - uses: actions/upload-artifact@v7
