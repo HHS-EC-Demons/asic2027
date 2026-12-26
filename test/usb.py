@@ -161,3 +161,68 @@ class Cable:
         start = last = now()
         self.start = start
         bits, total = [], 0
+        while self.name(self.state) != "0":
+            if not await self.change(9 * self.ideal):
+                raise UsbError("line stopped inside a packet")
+            n = round((now() - last) / self.ideal)
+            total += n
+            drift = now() - start - total * self.ideal
+            if abs(drift) > 25e3 + spread * total * self.ideal:
+                raise UsbError(f"edge {drift / 1e3} ns off after {total} bits")
+            bits += [0] + [1] * (n - 1)
+            last = now()
+        if not await self.change(4 * self.ideal) or self.name(self.state) != "J":
+            raise UsbError("end of packet does not return to j")
+        width = now() - last
+        lo, hi = (1.25e6, 1.5e6) if self.low else (160e3, 175e3)
+        if not lo <= width <= hi:
+            raise UsbError(f"end of packet lasts {width / 1e3} ns")
+        self.eop = now()
+        await Timer(round(1.5 * self.ideal), "ps")
+        if self.theirs():
+            raise UsbError("wires still driven after a packet")
+        return self.decode(bits)
+
+    @staticmethod
+    def decode(bits):
+        out, ones = [], 0
+        for b in bits:
+            if ones == 6:
+                if b:
+                    raise UsbError("no stuffed bit")
+                ones = 0
+                continue
+            out.append(b)
+            ones = ones + 1 if b else 0
+        if out[:8] != [0] * 7 + [1]:
+            raise UsbError(f"bad sync {out[:8]}")
+        out = out[8:]
+        if len(out) % 8 or not out:
+            raise UsbError(f"{len(out)} bits are not whole bytes")
+        body = to_bytes(out)
+        if body[0] >> 4 != ~body[0] & 15:
+            raise UsbError(f"bad pid {body[0]:x}")
+        return body
+
+
+class Host(Cable):
+    """a host controller with one device at far end"""
+
+    GAP = 2         # bit times between end of a packet and its next one, least allowed
+
+    async def wait_gap(self):
+        await Timer(max(1, self.eop + round(self.GAP * self.bit) - now()), "ps")
+
+    async def answer(self):
+        """what a device replies, checked for turnaround"""
+        eop = self.eop
+        got = await self.hear()
+        if got:
+            gap = (self.start - eop) / self.ideal
+            if not 2 <= gap <= 6.5:
+                raise UsbError(f"answer came after {gap} bit times")
+        return got
+
+    async def send(self, p, addr, end, payload, which, spoil=0):
+        """setup or out transaction, returns handshake pid or none"""
+        await self.wait_gap()
