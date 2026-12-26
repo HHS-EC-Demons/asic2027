@@ -375,7 +375,7 @@ class Model:
 
     def fire(self, th, b, e, inp, ck, c):
         m = th.mode
-        at = b.round if m.lsb else max(b.n - 1 - b.round, 0)
+        at = (b.round if m.lsb else b.n - 1 - b.round) & 15
         data, stuffed = b.word >> at & 1, th.prior ^ 1 if m.same else 0
         owed, counts = bool(m.stuff and th.count >= m.stuff), b.at == b.counter
         if counts:
@@ -393,7 +393,7 @@ class Model:
             return False
         if e.get:
             th.last = inp
-            if not b.extra:
+            if not b.extra and b.round < b.n:       # a last round may only hold a stuffed bit
                 b.got = b.got & ~(1 << at) | bit << at
                 if "get before put" in self.quirks:
                     b.word = b.word & ~(1 << at) | bit << at

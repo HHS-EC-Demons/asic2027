@@ -16,7 +16,7 @@ PLANTS = {
     "late is never set": ("not m.tape:\n            th.late = 1", "not m.tape:\n            pass"),
     "guard at wrong level": ("== r[GUARD] >> 5 & 1\n", "!= r[GUARD] >> 5 & 1\n"),
     "nrzi keeps on 0": ("put = mine if put else 1 - mine", "put = 1 - mine if put else mine"),
-    "low bit always last": ("at = b.round if m.lsb else", "at = b.round if False else"),
+    "low bit always last": ("(b.round if m.lsb else", "(b.round if False else"),
     "stuffed bit is not counted": ("not b.extra else 1\n", "not b.extra else 0\n"),
     "stuffing one bit late": ("bool(m.stuff and th.count >= m.stuff)", "bool(m.stuff and th.count > m.stuff)"),
     "a failure forgets a count": ("th.blocked = None, True, False\n", "th.blocked, th.count = None, True, False, 0\n"),
