@@ -103,6 +103,7 @@ class Cable:
         self.settle()
         while True:
             await First(d.uio_oe.value_change, d.uio_out.value_change, d.uo_out.value_change)
+            await Timer(1, "ps")        # let all bits settle
             self.settle()
 
     def drive(self, name):
