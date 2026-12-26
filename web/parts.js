@@ -97,3 +97,109 @@ function tall(group) {
     group.add(base, can, top);
   }
 }
+
+function rest(group) {
+  const add = (shape, material, x, y, z) => {
+    const mesh = new THREE.Mesh(shape, material);
+    mesh.position.set(x, y, z);
+    group.add(mesh);
+    return mesh;
+  };
+  const ferrite = new THREE.MeshStandardMaterial({ color: "#2c2f31", roughness: 0.8 });
+  for (const { x, z, w } of COILS) {
+    add(new RoundedBoxGeometry(w, 0.8, w, 4, 0.16), ferrite, x, 0.42, z);
+    add(new THREE.CylinderGeometry(w * 0.3, w * 0.3, 0.02, 40), EPOXY, x, 0.825, z);
+  }
+  add(new RoundedBoxGeometry(CRYSTAL.w, 0.5, CRYSTAL.d, 8, 0.24), TIN, CRYSTAL.x, 0.28, CRYSTAL.z);
+  for (const [x, z] of HOLES) {
+    const ring = add(new THREE.TorusGeometry(0.49, 0.06, 8, 40), GOLD, x, -0.02, z);
+    ring.rotation.x = Math.PI / 2;
+  }
+  const { n, pitch } = HEADER, pins = [], blocks = [];
+  for (let i = 0; i < n; i++) {
+    blocks.push([HEADER.x + (i - (n - 1) / 2) * pitch, 0.24, HEADER.z]);
+    for (const s of [-1, 1]) pins.push([HEADER.x + (i - (n - 1) / 2) * pitch, 0.7, HEADER.z + s * 0.25]);
+  }
+  group.add(copies(new RoundedBoxGeometry(0.49, 0.46, 0.98, 2, 0.05), EPOXY, blocks));
+  group.add(copies(new RoundedBoxGeometry(0.12, 1.3, 0.12, 2, 0.03), GOLD, pins));
+}
+
+// metal box with a question mark, nobody knows how its device talks
+export class Mystery {
+  constructor(group) {
+    this.group = new THREE.Group();
+    this.group.position.set(CAN.x, 0, CAN.z);
+    const steel = metal("#b9bfc2", 0.34);
+    const wall = new THREE.Mesh(new RoundedBoxGeometry(CAN.w, 1.05, CAN.d, 4, 0.09), steel);
+    wall.position.y = 0.54;
+    const lid = new THREE.Mesh(new RoundedBoxGeometry(CAN.w - 0.24, 0.08, CAN.d - 0.24, 3, 0.04), steel);
+    lid.position.y = 1.08;
+    const dots = [];
+    for (let i = 0; i < 9; i++) for (const s of [-1, 1]) dots.push([(i - 4) * 0.42, 1.121, s * 1.32]);
+    const holes = copies(new THREE.CircleGeometry(0.075, 16).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: "#050807" }), dots);
+    this.faces = new Map();
+    this.sign = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 2.1), new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.7, metalness: 0.2 }));
+    this.sign.rotation.x = -Math.PI / 2;
+    this.sign.position.y = 1.124;
+    this.group.add(wall, lid, holes, this.sign);
+    group.add(this.group);
+    this.show("?");
+  }
+
+  show(text) {
+    if (this.text === text) return;
+    this.text = text;
+    if (!this.faces.has(text)) {
+      this.faces.set(text, label(1024, 598, (c, w, h) => {
+        c.fillStyle = "#0b1210";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        c.font = `800 ${text.length > 1 ? 330 : 560}px Saira, sans-serif`;
+        c.fillText(text, w / 2, h / 2 + 24);
+      }));
+    }
+    this.sign.material.map = this.faces.get(text);
+    this.sign.material.needsUpdate = true;
+  }
+}
+
+// 16 lamps in front of our chip, one for each guess
+export class Lamps {
+  constructor(group) {
+    const at = Array.from({ length: 16 }, (_, i) => [ledX(i), 0.1, LED_Z]);
+    const base = copies(new RoundedBoxGeometry(0.3, 0.12, 0.52, 2, 0.02), new THREE.MeshStandardMaterial({ color: "#e9e6da", roughness: 0.5 }), at);
+    this.glass = copies(new RoundedBoxGeometry(0.24, 0.14, 0.3, 3, 0.05), new THREE.MeshBasicMaterial(), at.map(([x, , z]) => [x, 0.18, z]));
+    this.halo = copies(new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      map: label(128, 128, (c) => {
+        const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+        for (const [stop, a] of [[0, 0.5], [0.2, 0.22], [0.5, 0.05], [1, 0]]) g.addColorStop(stop, `rgba(255,255,255,${a})`);
+        c.fillStyle = "#000";
+        c.fillRect(0, 0, 128, 128);
+        c.fillStyle = g;
+        c.fillRect(0, 0, 128, 128);
+      }),
+    }), at.map(([x, , z]) => [x, 0.012, z]));
+    this.halo.castShadow = this.halo.receiveShadow = this.glass.castShadow = false;
+    this.tint = new THREE.Color();
+    group.add(base, this.glass, this.halo);
+  }
+
+  set(i, light, spark, glory) {
+    const power = light * (1 + glory * 1.4);
+    this.glass.setColorAt(i, this.tint.setRGB(0.05 + power * 4.6 + spark * 5, 0.04 + power * 2.3 + spark * 1.1, 0.03 + power * 0.45 + spark * 0.3));
+    this.halo.setColorAt(i, this.tint.setRGB(power * 1.2 + spark, power * 0.62 + spark * 0.2, power * 0.12));
+    this.glass.instanceColor.needsUpdate = this.halo.instanceColor.needsUpdate = true;
+  }
+}
+
+export function parts() {
+  const group = new THREE.Group();
+  chips(group);
+  small(group);
+  tall(group);
+  rest(group);
+  group.traverse((o) => (o.castShadow = o.receiveShadow = true));
+  return group;
+}
+export { SCREEN };
