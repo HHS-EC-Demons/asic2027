@@ -29,23 +29,22 @@ module wires #(
     output reg [23:0] oe
 );
 
-  integer i, t;
-  reg [23:0] we, v, e;
-  always @* begin
-    for (i = 0; i < 24; i = i + 1) begin
-      we[i] = xw & (xw_idx == i[4:0]);
-      v[i]  = we[i] & xw_val;
-      e[i]  = we[i] & xw_oe;
-      for (t = 0; t < N; t = t + 1) begin
-        we[i] = we[i] | (dw[t] & (dw_idx[t*5+:5] == i[4:0]));
-        v[i]  = v[i] | (dw[t] & dw_val[t] & (dw_idx[t*5+:5] == i[4:0]));
-        e[i]  = e[i] | (dw[t] & dw_oe[t] & (dw_idx[t*5+:5] == i[4:0]));
-        we[i] = we[i] | (cw[t] & (cw_idx[t*5+:5] == i[4:0]));
-        v[i]  = v[i] | (cw[t] & cw_val[t] & (cw_idx[t*5+:5] == i[4:0]));
-        e[i]  = e[i] | (cw[t] & cw_oe[t] & (cw_idx[t*5+:5] == i[4:0]));
+  // last writer wins, writers on one clock combine
+  wire [23:0] we, v, e;
+  genvar i, t;
+  generate
+    for (i = 0; i < 24; i = i + 1) begin : wire_i
+      wire [N-1:0] dh, ch;
+      for (t = 0; t < N; t = t + 1) begin : from_t
+        assign dh[t] = dw[t] & (dw_idx[t*5+:5] == i[4:0]);
+        assign ch[t] = cw[t] & (cw_idx[t*5+:5] == i[4:0]);
       end
+      wire xh = xw & (xw_idx == i[4:0]);
+      assign we[i] = (|dh) | (|ch) | xh;
+      assign v[i]  = (|(dh & dw_val)) | (|(ch & cw_val)) | (xh & xw_val);
+      assign e[i]  = (|(dh & dw_oe)) | (|(ch & cw_oe)) | (xh & xw_oe);
     end
-  end
+  endgenerate
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
