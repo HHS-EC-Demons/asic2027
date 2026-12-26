@@ -34,7 +34,8 @@ BUGS = [
     ("word lost as stream ends", "thread.v", "(str & has_out & (hs == H_OUT))", "(str & has_out)"),
 ]
 
-DEEP = {"timer wraps while idle"}  # needs 65536 clocks, so only induction gets there
+# these need more clocks than a search covers, so only induction gets there
+DEEP = {"timer wraps while idle", "stuffed bit still due"}
 
 root = pathlib.Path(__file__).parent.parent
 
