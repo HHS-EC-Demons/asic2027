@@ -24,8 +24,11 @@ async def begin(dut, error, reports, **defs):
     return c, d, live
 
 
-async def reads(c, d, what, tries=4000):
-    got = await c.drain(1, len(what), tries)
+async def reads(c, d, what, tries=2500):
+    try:
+        got = await c.drain(1, len(what), tries)
+    except AssertionError as e:
+        raise AssertionError(f"{e}, requests {d.requests}, {len(d.strobes)} keep alives")
     assert got == what, d.requests
 
 
@@ -38,10 +41,10 @@ def setup_steps():
 
 @cocotb.test(timeout_time=80, timeout_unit="ms")
 async def sets_up_a_mouse_in_real_time(dut):
-    c, d, live = await begin(dut, 0.0, REPORTS[:1])
+    c, d, live = await begin(dut, 0.0, REPORTS[:1], REST=2, EVERY=2)
     await Timer(100, "us")
     d.plug(True)
-    await reads(c, d, setup_steps() + REPORTS[0] + [REPORT], 20000)
+    await reads(c, d, setup_steps() + REPORTS[0] + [REPORT], 5000)
     assert d.requests == ASKED
     assert len(d.resets) == 1 and d.resets[0] >= 10e9
     for a, b in zip(d.strobes, d.strobes[1:]):
