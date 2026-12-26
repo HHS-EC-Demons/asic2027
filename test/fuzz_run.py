@@ -37,7 +37,7 @@ def report(name, rtl, model, bad):
 
 class Tally:
     def __init__(self):
-        self.images = self.runs = self.threads = self.off = 0
+        self.images = self.runs = self.threads = self.clocks = self.off = 0
         self.count, self.time = Counter(), Counter()
         self.wrong = []
 
@@ -48,6 +48,7 @@ class Tally:
     def __str__(self):
         took = ", ".join(f"{k} {v:.0f} s" for k, v in self.time.items())
         return (f"{self.images} images, {self.runs} runs, {self.threads} thread runs, "
+                f"{self.clocks} clocks, "
                 f"{self.count['exact']} exact and {self.count['loose']} loose results, "
                 f"{self.count['replayed']} results replayed, {self.off} replays off by tape, {took}, "
                 f"{len(self.wrong)} differ")
@@ -67,6 +68,7 @@ async def one(b, tally, seed, profile, turn, kept, load):
         return {}
     tally.runs += 1
     tally.threads += len(case.starts)
+    tally.clocks += case.end
     tally.count.update(count)
     tally.time.update(rtl.took)
     # play from tape has no exact speed
