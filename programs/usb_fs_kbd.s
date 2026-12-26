@@ -2,7 +2,7 @@
 # queue 0 takes reports of 8 bytes, one per word, queue 1 gives each led byte
 # polynomial slot 0 must hold 0x14 for crc 5, slot 1 holds 0xa001 for crc 16 after reset
 .equ IDLE 8             # mode lsb
-.equ RX 8+16+128+6*512  # mode lsb nrzi sync stuff=6
+.equ RX 8+16+32+128+6*512  # mode lsb nrzi diff sync stuff=6, where diff is for an answer
 .equ TX 8+16+32+6*512   # mode lsb nrzi diff stuff=6
 .equ LEAD 33            # from both wires low to an answer, about 6 bits after they rest
 .equ SYNC 0x80
@@ -56,6 +56,9 @@
 
 again:  mov mode, IDLE          # a packet may start 2 bits after wires rest
         do 3 stream { now: dz cz ; rise: get }
+        bne y, 0xd3, ready      # brain looks after an ack, as a next packet is close
+        mov y, 3
+        push 4, y
 ready:  mov h, again
         mov p, 22               # from bit 4 of a sync to middle of a first pid bit
         mov q, 2
@@ -65,17 +68,20 @@ ready:  mov h, again
         do 8 stream { p: get ispair }
         mov p, 5
         mov y, io               # a pid, but its first bit was held against j, not k
+        beq y, 0xd3, ack
         beq y, 0x68, asked
         beq y, 0xe0, told
         beq y, 0x2c, setup
         beq y, 0xc2, data
         beq y, 0x4a, data
-        beq y, 0xd3, ack
         jmp skip
 
 wrong:  mov h, again
-skip:   mov y, io               # end of packet leaves for h
+skip:   mov z, io               # end of packet leaves for h, and y still has a pid
         jmp skip
+
+ack:    mov y, io
+        jmp wrong
 
 asked:  ld z, [ADDR]
         mov x, 0
@@ -116,19 +122,8 @@ due:    mov mode, IDLE
         st x, [WANT]
         jmp ready
 
-ack:    mov h, acked
-        mov y, io
-        jmp wrong
-acked:  mov mode, IDLE
-        do 3 stream { now: dz cz ; rise: get }
-        ld y, [WAIT]
-        st zero, [WAIT]
-        beq y, 0, ready
-        add y, 2
-        push 4, y
-        jmp ready
-
 data:   st y, [HEARD]
+        st zero, [WAIT]
         ld y, [WANT]
         beq y, 0, skip
         mov h, whole
@@ -141,11 +136,11 @@ bytes:  mov y, io
         jmp wrong
 whole:  xor x, 0xb001
         bne x, 0, again
-        mov mode, TX
         mov io, SYNC
         mov p, LEAD
         do 8 stream { p: put }
         mov p, 5
+        mov mode, TX            # before our own edges move timing
         mov x, ACK
         ld y, [WANT]
         beq y, 1, takes
@@ -199,11 +194,14 @@ finish: mov q, 10
         do 3 stream { now: dz cz ; rise: get }
         jmp ready
 
-# all that may take longer, 1 is a setup, 2 is other data, 3 and 4 are acks for endpoints 0 and 1
+# all that may take longer, 1 is a setup, 2 is other data, 3 is an ack
 brain:  pull x, 4
         beq x, 1, order
         beq x, 2, light
-        beq x, 4, taken
+        ld x, [WAIT]
+        st zero, [WAIT]
+        beq x, 0, brain
+        beq x, 2, taken
         ld y, [PIDS]
         xor y, SWAP
         st y, [PIDS]
