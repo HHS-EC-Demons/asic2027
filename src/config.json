@@ -73,6 +73,13 @@
             3.78
           ],
           "orientation": "FS"
+        },
+        "u_core.u_tape.u_mem.ram": {
+          "location": [
+            1082.4,
+            3.78
+          ],
+          "orientation": "FS"
         }
       },
       "gds": [
@@ -98,7 +105,9 @@
     "u_core.u_imem.ram VPWR VGND VDD! VSS!",
     "u_core.u_imem.ram VPWR VGND VDDARRAY! VSS!",
     "u_core.u_dmem.ram VPWR VGND VDD! VSS!",
-    "u_core.u_dmem.ram VPWR VGND VDDARRAY! VSS!"
+    "u_core.u_dmem.ram VPWR VGND VDDARRAY! VSS!",
+    "u_core.u_tape.u_mem.ram VPWR VGND VDD! VSS!",
+    "u_core.u_tape.u_mem.ram VPWR VGND VDDARRAY! VSS!"
   ],
   "PDN_CFG": "dir::pdn_cfg.tcl",
   "EXTEND_STRIPES_SRAM_ARRAY_EVERY_OTHER": true,
