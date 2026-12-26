@@ -115,7 +115,7 @@ export class Waves {
 
     ctx.save();
     ctx.beginPath();
-    ctx.rect(this.gutter, 0, this.w - this.gutter, this.h);
+    ctx.rect(this.gutter - 5, 0, this.w, this.h);
     ctx.clip();
     if (trace?.wires) this.drawRun();
     ctx.restore();
@@ -138,6 +138,7 @@ export class Waves {
     if (lanes.length) this.drawRounds();
     for (const row of this.rows) if (row.wire !== undefined) this.wave(row, trace.wires[row.wire]);
     for (const row of lanes) for (const life of trace.lanes[row.slot]) this.life(row, life);
+    for (const row of lanes) for (const life of trace.lanes[row.slot]) this.mark(row, life);
     // what comes after a cursor stays faint
     ctx.globalAlpha = 0.62;
     ctx.fillStyle = color.page;
@@ -199,15 +200,22 @@ export class Waves {
     const mine = life === trace.winner;
     const top = Math.round(y + 2), tall = Math.max(4, Math.round(h - 4));
     ctx.fillStyle = mine ? color.accent : color.bar;
-    ctx.fillRect(a, top, Math.max(1.5, b - a), tall);
+    ctx.fillRect(a, top, Math.max(1.5, b - a - (mine ? 0 : 1.5)), tall);
 
     ctx.fillStyle = mine ? color["on-accent"] : color.ink;
     const name = this.name(life);
     const texts = mine && life.won ? [`${name}, alone since ${time(life.won - this.zero)}`, name] : [name];
     const text = texts.find((t) => ctx.measureText(t).width < Math.min(b, this.w) - a - 16);
     if (text && h > 13) ctx.fillText(text, a + 5, y + h / 2 + 0.5);
-    if (life.how === "failed") this.cross(b, y + h / 2, life === this.picked);
-    else if (life.how === "cut") this.stroke(b, top, b, top + tall, color.ink, 1.5);
+  }
+
+  // a cross for a failed claim, a line for a copy its rival cut
+  mark({ y, h }, life) {
+    if (!life.round || spare(life)) return;
+    const x = this.x(life.end);
+    if (x < this.gutter - 5 || x > this.w) return;
+    if (life.how === "failed") this.cross(x, y + h / 2, life === this.picked);
+    else if (life.how === "cut") this.stroke(x, y + 2, x, y + h - 2, this.color.ink, 1.5);
   }
 
   cross(x, y, picked) {
