@@ -79,6 +79,7 @@ locked: wire in=ui0 ck=ui0
         mov q, HALF
         mov h, six2
         st zero, [my+2]
+        do 1 { now: }
         mov mode, LSB+NRZI+STUFF+SYNC
         do 8 stream { p: get }
         jmp skip
