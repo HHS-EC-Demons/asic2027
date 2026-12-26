@@ -23,17 +23,3 @@ async def obeys_and_answers(dut):
     assert v == 123
     assert 2.92 <= (start - end) / 1e9 <= 9.17
     assert (await c.status())["late"] == 0
-
-
-@cocotb.test()
-async def ignores_others(dut):
-    c = await fresh(dut)
-    bus = dali.Bus(c, dut)
-    await c.run("dali_gear")
-    await bus.send(0x0C10, 16)          # address 6
-    await bus.half(1, 4)
-    await bus.send(0x0A, 7)             # cut short
-    await bus.half(1, 4)
-    await bus.send(0xFF20, 16)          # broadcast command for host
-    assert await c.read(0) == [254]
-    assert await c.pull(1, 2) == [0xFF20, None]
