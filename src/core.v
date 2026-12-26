@@ -42,7 +42,7 @@ module core #(
     output wire [N-1:0] s_late,
     output wire [  7:0] s_some,
     output wire [  7:0] s_room,
-    output wire [ 10:0] s_tape
+    output wire [ 11:0] s_tape
 );
 
   localparam CW = 174;
@@ -331,9 +331,9 @@ module core #(
 
   assign x_toh  = x_live & hurt;
   assign x_wait = ~hurt & (b_port | b_in | b_out | b_solo | b_some | b_room | b_free | b_past);
-  assign x_kind = b_port ? 3'd1 : b_in ? 3'd2 : b_out ? 3'd3 : b_solo ? 3'd4 :
+  assign x_kind = b_port ? 3'd1 : b_in ? 3'd2 : b_out ? 3'd3 : (b_solo | b_past) ? 3'd4 :
                   b_some ? 3'd5 : b_room ? 3'd6 : 3'd7;
-  assign x_ch   = qn;
+  assign x_ch   = (b_solo | b_past) ? {2'd0, b_past} : qn;
   assign x_ok   = x_live & ~hurt & ~x_wait;
 
   reg cond;
@@ -469,6 +469,7 @@ module core #(
       .tl     (tl),
       .live   (t_live),
       .ok     (t_ok),
+      .lost   (s_tape[11]),
       .head   (s_tape[8:0]),
       .h_req  (h_tape),
       .h_we   (h_dmem_wr),
