@@ -16,21 +16,31 @@ const prog = assemble(source);
 const TEXT = "hello, which wire is this?";
 let bad = 0, clocks = 0, seconds = 0;
 
+// chip may pick a slower rate once a lane has won
+const anyRate = (g) => ({ ...g, baud: 0 });
+
 async function race(choice, text = TEXT) {
   const trace = new Trace();
-  const r = await identify(core, source, choice, [...new TextEncoder().encode(text)], (m) => m.trace && trace.add(m.trace));
+  const words = []; // clocks on which words of queue 1 came
+  const r = await identify(core, source, choice, [...new TextEncoder().encode(text)], (m) => {
+    if (m.trace) trace.add(m.trace);
+    else words.push(m.clock);
+  });
   const want = truth(choice);
+  const first = trace.winner && guess(trace.winner.round.y, trace.winner.copy);
   const faults = [];
   if (!r.verdict || !sameGuess(r.verdict, want)) faults.push(`verdict ${r.verdict ? short(r.verdict) : "none"}`);
   if (JSON.stringify(r.got) !== JSON.stringify(r.sent)) faults.push(`got ${r.got} of ${r.sent}`);
   if (r.lost) faults.push("recorder lost input");
-  if (trace.winner && !sameGuess(guess(trace.winner.round.y, trace.winner.copy), want)) faults.push("wrong lane won");
-  if (!trace.winner) faults.push("no lane won");
+  if (!first) faults.push("no lane won");
+  else if (!sameGuess(anyRate(first), anyRate(want))) faults.push(`lane ${short(first)} won`);
+  if (words[1] && !(trace.winner?.won <= trace.settled && trace.settled < words[1])) faults.push("answer came before it was settled");
   for (const e of trace.ends) faults.push(...lane(e));
   bad += faults.length > 0;
   clocks += r.clocks;
   seconds += r.seconds;
-  const all = `${short(want)}, ${r.sent.length} bytes, ${trace.ends.length} guesses removed in ${trace.rounds.length} rounds`;
+  const all = `${short(want)}, ${r.sent.length} bytes, ${trace.ends.length} guesses removed in ${trace.rounds.length} rounds` +
+    (first && r.verdict && !sameGuess(first, r.verdict) ? `, ${first.baud} baud won first` : "");
   console.log(JSON.stringify(text), faults.length ? `FAIL ${all}, ${faults.join(", ")}` : `ok ${all}, ${r.clocks} clocks`);
 }
 
