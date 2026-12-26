@@ -94,17 +94,23 @@ async def flash_limits(dut, prog):
     """finds highest clock for each command"""
     c, b, f, data = await setup(dut, prog, 2)
     f.loose = True
-    f.gap = 700_000
+    f.gap = 2_000_000
     rnd = random.Random(1)
     best = {}
     for name in CASES:
-        mhz = 3.0
+        mhz = 2.0
         while mhz < 32:
             f.half = round(500000 / mhz)
             if not await good(f, data, name, rnd):
                 break
             best[name] = round(mhz, 2)
             mhz *= 1.06
-        f.half = 500000
+        f.half = 250000
         await f.frame([0x05], 1)
+    # shortest time with select high, in ns
+    for gap in (2000, 1700, 1400, 1200, 1000, 800, 600, 400, 200):
+        f.gap = gap * 1000
+        if not all([await good(f, data, name, rnd) for name in CASES]):
+            break
+        best["gap"] = gap
     dut._log.info(f"LIMIT {prog} {best}")
