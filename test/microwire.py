@@ -112,3 +112,60 @@ class Memory:
             self.enabled = code == 3
         elif self.enabled:
             self.write = [(i, v) for i in (range(64) if every else [a])]
+
+
+class Controller:
+    def __init__(self, board, khz):
+        self.b = board
+        self.half = round(500_000_000 / khz)
+        for w in (CS, DI, SK):
+            board.drive(w, 0, "ctrl")
+
+    async def tick(self, di):
+        """gives do from just before sk rises, which must have settled 200 ns after last rise"""
+        b = self.b
+        b.drive(DI, di, "ctrl")
+        await Timer(self.half, "ps")
+        got = b.level[DO]
+        settled = b.since[DO] - self.rose <= 200_000 or b.since[DO] < self.rose
+        b.drive(SK, 1, "ctrl")
+        self.rose = now()
+        await Timer(self.half, "ps")
+        b.drive(SK, 0, "ctrl")
+        return got, settled
+
+    async def command(self, op, a, data=None, read=0):
+        b, out = self.b, []
+        self.rose = 0
+        b.drive(CS, 1, "ctrl")
+        await Timer(100, "ns")
+        for v in (0, 0, 1, op >> 1, op & 1, *(a >> i & 1 for i in reversed(range(6)))):
+            await self.tick(v)
+        if data is not None:
+            for i in reversed(range(16)):
+                await self.tick(data >> i & 1)
+        for n in range(read):
+            if n == 0:
+                assert (await self.tick(0))[0] == 0, "no zero before data"
+            bits = [await self.tick(0) for _ in range(16)]
+            assert all(ok for _, ok in bits), "do moved later than 200 ns after sk"
+            out.append(int("".join(str(v) for v, _ in bits), 2))
+        if read:
+            # last bit is on do after its own rise
+            await Timer(self.half, "ps")
+        b.drive(CS, 0, "ctrl")
+        await Timer(100, "ns")
+        assert not int(b.chip.dut.uio_oe.value) >> DO & 1, "do still driven"
+        await Timer(400, "ns")
+        return out
+
+    async def ready(self):
+        """selects until a write is over, gives time it took in ns"""
+        b, start = self.b, now()
+        b.drive(CS, 1, "ctrl")
+        await Timer(500, "ns")
+        assert b.level[DO] == 0, "not busy after a write"
+        await b.rise(DO)
+        b.drive(CS, 0, "ctrl")
+        await Timer(500, "ns")
+        return (now() - start) // 1000
