@@ -11,7 +11,7 @@
 start:  guard off
         wire ck=uio0
         mov h, hunt
-        do 1 { rise: }                  # select
+        do 1 { high: }                  # select, which may have come already
         wire in=uio1 ck=uio3 out=uio2
 hunt:   do 1 { rise: is1 }              # zeros before a start bit do not count
         guard uio0 low
