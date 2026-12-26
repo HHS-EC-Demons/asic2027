@@ -141,3 +141,33 @@ export class I2cMemory {
     this.set(0);
   }
 }
+
+// ---- spi, high bit first ----
+export class SpiController {
+  constructor(sim, { cs, sck, mosi, mode, half = ns(250) }) {
+    Object.assign(this, { sim, cs, sck, mosi, idle: mode >> 1, late: mode & 1, half, sent: [] });
+    sim.drive(this, sck, this.idle);
+  }
+
+  *frame(bytes) {
+    const { sim, idle, late, half } = this;
+    sim.drive(this, this.cs, 0);
+    yield half;
+    for (const b of bytes) {
+      for (const v of bits(b)) {
+        if (late) sim.drive(this, this.sck, 1 - idle);
+        sim.drive(this, this.mosi, v);
+        yield half;
+        sim.drive(this, this.sck, late ? idle : 1 - idle);
+        yield half;
+        if (!late) sim.drive(this, this.sck, idle);
+      }
+      this.sent.push(b);
+    }
+    yield half;
+    sim.drive(this, this.cs, 1);
+    yield half * 4;
+  }
+}
+
+const FLASH = { write: 0x02, read: 0x03, status: 0x05, enable: 0x06, id: 0x9f };
