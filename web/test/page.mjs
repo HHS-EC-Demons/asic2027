@@ -125,6 +125,18 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
   await page.close();
 }
 
+// a link opens its own device
+const page = await open(1440, 900);
+await page.goto(`${home}#kind=i2c&scl=2&sda=3&khz=100&message=48 69&form=hex`);
+await page.waitForFunction(() => document.querySelector("#count").textContent.includes("bytes read"), null, { timeout: 90000 })
+  .catch(() => fault("link gave no bytes"));
+const linked = await page.textContent("#verdict");
+if (linked !== "Chip says I2C, scl on wire 2, sda on wire 3") fault(`link led to ${linked}`);
+await page.fill("[name=message]", "zz");
+await page.click("#run");
+const hint = await page.$eval("[name=message]", (el) => el.validationMessage);
+if (!hint.startsWith("Hex bytes look like")) fault(`bad hex said ${hint}`);
+
 await browser.close();
 server.close();
 console.log(faults.length ? `${faults.length} faults` : "page works at both sizes");
