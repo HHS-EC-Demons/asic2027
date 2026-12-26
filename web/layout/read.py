@@ -89,7 +89,7 @@ def liberty(path):
 
 
 def layout(path):
-    """places of cells and wires of nets, in nanometres"""
+    """places of cells, wires of nets and pins of a chip, in nanometres"""
     text = open(path).read()
     die = [int(v) for v in re.search(r"DIEAREA \( (\d+) (\d+) \) \( (\d+) (\d+) \)", text).groups()]
     cells = {}
@@ -125,4 +125,10 @@ def layout(path):
             if via:
                 vias.append((via, *points[-1]))
         nets[name.replace("\\", "")] = ends, lines, vias
-    return die, cells, nets
+    pins = {}
+    part = text[text.index("\nPINS") : text.index("\nEND PINS")]
+    for pin in part.split("\n    - ")[1:]:
+        way = re.search(r"\+ DIRECTION (\w+)", pin)[1]
+        at = re.search(r"\+ (?:PLACED|FIXED) \( (-?\d+) (-?\d+) \)", pin)
+        pins[pin.split()[0].replace("\\", "")] = way, *map(int, at.groups())
+    return die, cells, nets, pins

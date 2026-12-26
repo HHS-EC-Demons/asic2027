@@ -34,6 +34,31 @@ def graph(lines, vias):
     for via, x, y in vias:
         low = int(via[3])
         join((low, x, y), (low + 1, x, y))
+    return mend(touch)
+
+
+def mend(touch):
+    """joins parts that meet on a wider patch of metal, by their closest points"""
+    left, parts = set(touch), []
+    while left:
+        part, ends = set(), [next(iter(left))]
+        while ends:
+            p = ends.pop()
+            if p not in part:
+                part.add(p)
+                ends += touch[p]
+        left -= part
+        parts.append(part)
+    parts.sort(key=len)
+    while len(parts) > 1:
+        part = parts.pop(0)
+        _, a, b, other = min(
+            (abs(a[1] - b[1]) + abs(a[2] - b[2]) + 1e6 * (a[0] != b[0]), a, b, i)
+            for i, rest in enumerate(parts) for a in part for b in rest
+        )
+        touch[a].append(b)
+        touch[b].append(a)
+        parts[other] |= part
     return touch
 
 
@@ -68,8 +93,11 @@ def walk(touch, start, moves, steps):
         else:
             dx = round(to[1] / X) - round(at[1] / X)
             dy = round(to[2] / Y) - round(at[2] / Y)
-            if dx or dy:
-                moves.append((EAST if dx > 0 else WEST) if dx else NORTH if dy > 0 else SOUTH)
-                steps.extend(length(abs(dx or dy)))
+            if dx:
+                moves.append(EAST if dx > 0 else WEST)
+                steps.extend(length(abs(dx)))
+            if dy:
+                moves.append(NORTH if dy > 0 else SOUTH)
+                steps.extend(length(abs(dy)))
         seen.add(to)
         at = to
