@@ -138,3 +138,115 @@ oddm:   add z, io, io
         ld io, [z+IMG+1]
         do 8 stream now { rise: put }
         jmp oddt
+
+# helpers, one thread each
+letgo:  do 1 stream { rise: dz }
+        sync
+gate:   guard off
+        wire ck=uio0 out=net0
+        mov h, gate
+        do 1 { now: d0 }
+        do 1 { fall: }
+        wire ck=uio3 out=net0
+        do 1 stream { rise: d1 ; fall: d0 }
+        guard uio0 high
+        sync
+pulse:  mov p, 10                       # end of a frame fails every guess
+        do 1 { now: d0 }
+        do 1 stream { rise: d1 ; p: d0 }
+        sync
+hold2:  wire in=uio1 ck=net0 out=net2
+        guard net2 high
+        jal y, count
+        jmp hold2
+hold3:  mode inv_in inv_out
+        wire in=uio1 ck=net0 out=net3
+        guard net3 low
+        jal y, count
+        jmp hold3
+count:  mov h, again
+again:  do 16 { rise: }
+        do 14 { rise: }
+        do 1 { rise: ; rise: dcopy }    # last address bit fails one of two readers
+        guard off
+        wire ck=uio0
+        do 1 { high: }
+        jr y
+
+# receives every byte, runs writes, and hands fast read addresses to send
+recv:   guard off
+        beq y, 0, ready
+        push 2, q
+ready:  mov y, 1                        # a word for send is owed
+        mov h, recv
+        wire ck=uio0
+        do 1 { fall: }
+        wire in=uio1 ck=uio3
+        do 8 stream { rise: get }
+        guard uio0 high
+        mov x, io
+        beq x, 0x0b, fast
+        push 2, q
+        mov y, 0
+        ld z, [SR]
+        bset z, 0, rest
+        beq x, 0x06, wren
+        beq x, 0x04, wrdi
+        bne x, 0x02, rest
+        bclr z, 1, rest
+        mov x, io
+        mov x, io
+        mov z, io
+        mov h, wrote
+byte:   mov x, io
+        st x, [z+IMG]
+        add z, 1
+        and z, 255
+        jmp byte
+wrote:  guard off
+        spawn busy
+        jmp recv
+wren:   mov x, 2
+        st x, [SR]
+        jmp rest
+wrdi:   mov x, 0
+        st x, [SR]
+        jmp rest
+fast:   mov x, io
+        mov x, io
+        push 2, io
+        mov y, 0
+rest:   sync
+busy:   mov x, 1
+        st x, [SR]
+        mov p, BUSY
+        do 1 { now: }
+        do 1 { p: }
+        mov x, 0
+        st x, [SR]
+        halt
+
+# counts clocks beside recv, so a fast read starts on time
+send:   mov y, 0
+sent:   guard off
+        beq y, 0, armed
+        pull z, 2
+armed:  mov y, 1
+        mov h, sent
+        wire ck=uio0
+        do 1 { fall: }
+        wire ck=uio3
+        do 8 stream now { rise: put }   # goes nowhere until out is set
+        guard uio0 high
+        mov io, 0
+        mov io, 0
+        mov io, 0
+        mov io, 0
+        pull z, 2
+        mov y, 0
+        bset z, 8, quiet
+        ld io, [z+IMG]
+        wire ck=uio3 out=uio2
+        jmp more
+quiet:  idle
+        jmp sent
