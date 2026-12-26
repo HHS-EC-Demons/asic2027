@@ -69,3 +69,96 @@ export const LAMPS = Array.from({ length: 16 }, (_, i) => {
   return [[a, 3.25], [a, 3.35], [b, 3.35 + Math.abs(a - b)], [b, LED_Z - 0.22]];
 });
 
+// ---- router ----
+const DIRS = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]].map(([x, z]) => {
+  const n = Math.hypot(x, z);
+  return [x / n, z / n];
+});
+const CELL = 0.1, NX = W / CELL, NZ = D / CELL;
+const used = new Uint8Array(NX * NZ);
+const cell = (x, z) => {
+  const i = Math.floor((x + W / 2) / CELL), k = Math.floor((z + D / 2) / CELL);
+  return i < 0 || k < 0 || i >= NX || k >= NZ ? -1 : k * NX + i;
+};
+
+function block(x, z, w, d) {
+  for (let a = x - w / 2; a <= x + w / 2; a += CELL) {
+    for (let b = z - d / 2; b <= z + d / 2; b += CELL) if (cell(a, b) >= 0) used[cell(a, b)] = 1;
+  }
+}
+
+function each(points, tell) {
+  for (let i = 1; i < points.length; i++) {
+    const [[ax, az], [bx, bz]] = [points[i - 1], points[i]];
+    const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.08));
+    for (let k = 0; k <= n; k++) if (tell(ax + (bx - ax) * k / n, az + (bz - az) * k / n) === false) return false;
+  }
+  return true;
+}
+
+const free = (points) => each(points, (x, z) => cell(x, z) >= 0 && !used[cell(x, z)]);
+const take = (points) => each(points, (x, z) => block(x, z, 0.2, 0.2));
+
+// same path moved sideways, corners stay at 45 degrees
+function beside(points, by) {
+  return points.map(([x, z], i) => {
+    const [px, pz] = points[Math.max(0, i - 1)], [nx, nz] = points[Math.min(points.length - 1, i + 1)];
+    const la = Math.hypot(x - px, z - pz) || 1, lb = Math.hypot(nx - x, nz - z) || 1;
+    let a = [(x - px) / la, (z - pz) / la], b = [(nx - x) / lb, (nz - z) / lb];
+    if (i === 0) a = b;
+    if (i === points.length - 1) b = a;
+    const mx = -(a[1] + b[1]), mz = a[0] + b[0], m = Math.hypot(mx, mz);
+    const reach = by / (m / 2);
+    return [x + mx / m * reach, z + mz / m * reach];
+  });
+}
+
+function route() {
+  const rand = random(20270118);
+  const tracks = [], vias = [];
+  block(0, 0, 6.8, 6.8);
+  block(CAN.x, CAN.z, CAN.w + 0.6, CAN.d + 0.6);
+  block(SCREEN.x, SCREEN.z, SCREEN.w + 0.6, SCREEN.d + 0.6);
+  for (const p of ICS) block(p.x, p.z, p.w + (p.square ? 1.1 : 0.3), p.d + 1.1);
+  for (const p of TALL) block(p.x, p.z, p.r * 2 + 0.3, p.r * 2 + 0.3);
+  for (const p of COILS) block(p.x, p.z, p.w + 0.4, p.w + 0.4);
+  for (const p of SMALL) block(p.x, p.z, p.turned ? 0.5 : 0.9, p.turned ? 0.9 : 0.5);
+  for (const [x, z] of HOLES) block(x, z, 1.6, 1.6);
+  block(CRYSTAL.x, CRYSTAL.z, CRYSTAL.w + 0.3, CRYSTAL.d + 0.4);
+  block(HEADER.x, HEADER.z, HEADER.n * HEADER.pitch + 0.5, 1.5);
+  block(0, LED_Z, 10.4, 0.9);
+  for (const wire of [...INPUTS, ...OUTPUTS, ...LAMPS]) take(wire);
+  const TRIES = 9000;
+  for (let tries = 0; tries < TRIES; tries++) {
+    const left = 1 - tries / TRIES; // long wide groups first, short ones fill gaps
+    const n = 1 + Math.floor(rand() ** 1.3 * (1 + 6 * left)), pitch = 0.21;
+    let dir = Math.floor(rand() * 8), x = (rand() - 0.5) * (W - 1), z = (rand() - 0.5) * (D - 1);
+    const base = dir, points = [[x, z]];
+    for (let legs = 1 + Math.floor(rand() * 4); legs > 0; legs--) {
+      const long = 0.5 + n * 0.12 + rand() * (legs % 2 ? 0.8 + 3.2 * left : 0.5 + left);
+      x += DIRS[dir][0] * long;
+      z += DIRS[dir][1] * long;
+      points.push([x, z]);
+      const turn = rand() < 0.5 ? 1 : 7, next = (dir + turn) % 8;
+      dir = [0, 1, 7].includes((next - base + 8) % 8) ? next : (dir + 8 - turn) % 8;
+    }
+    const lines = Array.from({ length: n }, (_, k) => beside(points, (k - (n - 1) / 2) * pitch));
+    if (!lines.every(free)) continue;
+    lines.forEach(take);
+    for (const line of lines) {
+      tracks.push(line);
+      for (const end of [line[0], line.at(-1)]) {
+        vias.push(end);
+        block(end[0], end[1], 0.3, 0.3);
+      }
+    }
+  }
+  for (let x = -W / 2 + 0.5; x < W / 2; x += 0.62) {
+    for (let z = -D / 2 + 0.5; z < D / 2; z += 0.62) {
+      if (used[cell(x, z)] || rand() < 0.35) continue;
+      vias.push([x, z]);
+    }
+  }
+  return { tracks, vias };
+}
+
