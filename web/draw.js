@@ -32,7 +32,8 @@ export class Waves {
     this.scale = devicePixelRatio || 1;
     canvas.width = Math.round(this.w * this.scale);
     canvas.height = Math.round(this.h * this.scale);
-    this.gutter = this.w < 600 ? 142 : 176;
+    const lanes = this.rows.some((r) => r.slot !== undefined);
+    this.gutter = !lanes ? 56 : this.w < 600 ? 142 : 168;
     this.queue();
   }
 
@@ -154,7 +155,8 @@ export class Waves {
       if (b < this.gutter || a > this.w) return;
       this.stroke(Math.round(a) + 0.5, 2, Math.round(a) + 0.5, this.bottom, color.line);
       const left = Math.max(a, this.gutter) + 5;
-      const text = [`round ${i + 1} ${this.title(round)}`, `${i + 1}`].find((t) => ctx.measureText(t).width < b - left - 3);
+      const room = Math.min(b, this.w - RIGHT) - left - 3;
+      const text = [`round ${i + 1} ${this.title(round)}`, `${i + 1}`].find((t) => ctx.measureText(t).width < room);
       ctx.fillStyle = color.dim;
       if (text) ctx.fillText(text, left, HEAD / 2);
     });
@@ -265,9 +267,7 @@ export class Waves {
     if (!life?.round) return;
     const alive = life.end > this.head;
     ctx.fillStyle = !alive ? color.dim : life === trace?.winner && this.head >= life.won ? color.accent : color.ink;
-    const text = this.name(life);
-    ctx.fillText(text, 20, y, this.gutter - 26);
-    if (!alive) this.stroke(20, y, 20 + Math.min(ctx.measureText(text).width, this.gutter - 26), y, color.dim);
+    ctx.fillText(this.name(life), 20, y, this.gutter - 26);
   }
 
   axis() {
