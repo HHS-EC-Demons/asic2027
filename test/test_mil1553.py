@@ -11,6 +11,7 @@ from chip import fresh, program
 from mil1553 import HALF, Bus, halves
 
 OUT, IN = 0, 32
+# jitter of 75 ns moves two crossings up to 150 ns apart, all a receiver has to bear
 SPAN = 20e6                     # ps nobody may answer in, more than any response time
 
 
@@ -42,7 +43,7 @@ async def begin(dut, entry):
 
 
 @cocotb.test(timeout_time=20, timeout_unit="ms")
-@cocotb.parametrize(rate=[-1e-3, 1e-3], jitter=[0, 100_000])
+@cocotb.parametrize(rate=[-1e-3, 1e-3], jitter=[0, 75_000])
 async def terminal(dut, rate, jitter):
     c, bus = await begin(dut, "terminal")
     stored = some(32, 9)
@@ -118,7 +119,7 @@ async def terminal_keeps_up(dut):
 
 
 @cocotb.test(timeout_time=20, timeout_unit="ms")
-@cocotb.parametrize(rate=[-1e-3, 1e-3], jitter=[0, 100_000], delay=[4e6, 12e6])
+@cocotb.parametrize(rate=[-1e-3, 1e-3], jitter=[0, 75_000], delay=[4e6, 12e6])
 async def control(dut, rate, jitter, delay):
     c, bus = await begin(dut, "control")
     stored = some(32, 5)
