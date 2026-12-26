@@ -131,3 +131,42 @@ function city(die, light) {
   mesh.frustumCulled = false;
   return mesh;
 }
+
+// ---- light that runs along wires of nets that switched ----
+function trails(light, most) {
+  const shape = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1));
+  const list = new THREE.InstancedBufferAttribute(new Uint32Array(most), 1);
+  list.setUsage(THREE.DynamicDrawUsage);
+  shape.setAttribute("seg", list);
+  shape.instanceCount = 0;
+  const mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({
+    uniforms: light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    vertexShader: `attribute uint seg; uniform float pixel, k; varying vec2 vAt, vUm; varying float vFar, vGlow; ${WIRES} ${NETS}
+      void main() {
+        vec4 at; uvec4 of;
+        wire(seg, at, of);
+        vGlow = net(of.x).r;
+        vec2 way = at.zw - at.xy;
+        float reach = max(length(way), 0.01);
+        way /= reach;
+        float high = 5.0 + float(of.y) * 2.2;
+        vec4 mid = modelViewMatrix * vec4((at.xy + at.zw) * 0.5, high, 1.0);
+        float thick = max(0.24, -mid.z * pixel / k * 1.7) * 0.5;
+        vec2 um = mix(at.xy, at.zw, position.x + 0.5) + way * thick * position.x * 2.0 + vec2(-way.y, way.x) * thick * position.y * 2.0;
+        vAt = vec2(position.y * 2.0, 0.0);
+        vUm = um;
+        vFar = (float(of.z) + (position.x + 0.5) * reach / 0.11) * 0.11;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(um, high, 1.0);
+      }`,
+    fragmentShader: `varying vec2 vAt, vUm; varying float vFar, vGlow; uniform float dim; ${HOLE}
+      void main() {
+        float age = -log(max(vGlow, 0.004)); // 0 as a net switches, light needs time to get along its wire
+        float front = age * 900.0, on = smoothstep(vFar - 6.0, vFar, front) * vGlow;
+        float edge = 1.0 - vAt.x * vAt.x;
+        gl_FragColor = vec4(mix(${EMBER}, ${GOLD}, on) * on * edge * 1.7 * dim * (1.0 - inside(vUm)), 1.0);
+      }`,
+  }));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 3;
+  return { mesh, list };
+}
