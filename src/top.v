@@ -16,29 +16,96 @@ module tt_um_hhs_asic2027 (
     input  wire       rst_n
 );
 
-  // go comes from another clock, so two flops settle it before use
-  reg [2:0] go;
-  always @(posedge clk) begin
-    if (!rst_n) go <= 3'b000;
-    else go <= {go[1:0], uio_in[0]};
-  end
+  // reset ends on a clock edge
+  reg [1:0] rst_s;
+  always @(posedge clk or negedge rst_n)
+    if (!rst_n) rst_s <= 2'b00;
+    else rst_s <= {rst_s[0], 1'b1};
+  wire rst = rst_s[1];
 
-  wire tx, busy;
-  uart_tx #(
-      .CLKS_PER_BIT(521)
-  ) u_tx (
-      .clk  (clk),
-      .rst_n(rst_n),
-      .start(go[1] & ~go[2]),
-      .data (ui_in),
-      .tx   (tx),
-      .busy (busy)
+  // outside levels come from other clocks, so two flops settle each one
+  reg [15:0] s0, s1;
+  always @(posedge clk or negedge rst)
+    if (!rst) {s1, s0} <= 32'hffffffff;
+    else {s1, s0} <= {s0, ui_in, uio_in};
+
+  wire h_imem, h_dmem_rd, h_dmem_wr, h_push, h_pull, h_start, h_stop, h_reg, h_poly, h_irq_clr;
+  wire h_ack, h_done, h_valid, irq, miso;
+  wire [9:0] h_addr;
+  wire [3:0] h_id;
+  wire [15:0] h_wdata, h_rdata, s_alive, s_solo, s_late;
+  wire [7:0] s_some, s_room;
+  wire [23:0] val, oe;
+
+  core u_core (
+      .clk      (clk),
+      .rst_n    (rst),
+      .pad_in   (s1),
+      .out_val  (val),
+      .out_oe   (oe),
+      .irq      (irq),
+      .h_imem   (h_imem),
+      .h_dmem_rd(h_dmem_rd),
+      .h_dmem_wr(h_dmem_wr),
+      .h_push   (h_push),
+      .h_pull   (h_pull),
+      .h_start  (h_start),
+      .h_stop   (h_stop),
+      .h_reg    (h_reg),
+      .h_poly   (h_poly),
+      .h_irq_clr(h_irq_clr),
+      .h_addr   (h_addr),
+      .h_id     (h_id),
+      .h_wdata  (h_wdata),
+      .h_ack    (h_ack),
+      .h_done   (h_done),
+      .h_valid  (h_valid),
+      .h_rdata  (h_rdata),
+      .s_alive  (s_alive),
+      .s_solo   (s_solo),
+      .s_late   (s_late),
+      .s_some   (s_some),
+      .s_room   (s_room)
   );
 
-  assign uo_out  = {6'b0, busy, tx};
-  assign uio_out = 8'b0;
-  assign uio_oe  = 8'b0;
+  host u_host (
+      .clk      (clk),
+      .rst_n    (rst),
+      .sck      (ui_in[7]),
+      .cs_n     (ui_in[5]),
+      .mosi     (ui_in[6]),
+      .miso     (miso),
+      .h_imem   (h_imem),
+      .h_dmem_rd(h_dmem_rd),
+      .h_dmem_wr(h_dmem_wr),
+      .h_push   (h_push),
+      .h_pull   (h_pull),
+      .h_start  (h_start),
+      .h_stop   (h_stop),
+      .h_reg    (h_reg),
+      .h_poly   (h_poly),
+      .h_irq_clr(h_irq_clr),
+      .h_addr   (h_addr),
+      .h_id     (h_id),
+      .h_wdata  (h_wdata),
+      .h_ack    (h_ack),
+      .h_done   (h_done),
+      .h_valid  (h_valid),
+      .h_rdata  (h_rdata),
+      .s_alive  (s_alive),
+      .s_solo   (s_solo),
+      .s_late   (s_late),
+      .s_some   (s_some),
+      .s_room   (s_room),
+      .irq      (irq)
+  );
 
-  wire _unused = &{ena, uio_in[7:1], 1'b0};
+  // a released output reads high, like a pulled up wire
+  wire [7:0] uo = val[15:8] | ~oe[15:8];
+  assign uo_out  = {miso, irq, uo[5:0]};
+  assign uio_out = val[7:0];
+  assign uio_oe  = oe[7:0];
+
+  wire _unused = &{ena, uo[7:6], oe[23:16], 1'b0};
 
 endmodule
