@@ -304,20 +304,21 @@ class Model:
         wi, wk = r[PINS] & 31, r[PINS] >> 5 & 31
         inp, old = (self.lv >> wi & 1) ^ m.inv_in, (self.was >> wi & 1) ^ m.inv_in
         ck, ck_old = (self.lv >> wk & 1) ^ m.inv_ck, (self.was >> wk & 1) ^ m.inv_ck
-        last, th.t = th.t, now
+        last, th.t, late = th.t, now, False
         if r[GUARD] & 64 and (self.lv >> (r[GUARD] & 31) & 1) == r[GUARD] >> 5 & 1:
             return False
         e = b.events[b.at]
         trig = AT_ONCE if b.first else e.trig
         if trig in (ON_P, ON_Q):
+            if "long overdue" in self.quirks and now > b.due:
+                b.due += now - b.due & ~0x1FFFF
             if now < b.due or "long overdue" in self.quirks and now - b.due >> 16 & 1:
                 th.t = last
                 if m.sync and ck != ck_old:
                     b.due, b.at = now + r[Q], len(b.events) - 1
                     self.active = True
                 return True
-            if now > b.due and not m.tape:
-                th.late = 1
+            late = now > b.due and not m.tape
             th.t = b.due
         elif trig == HIGH:
             th.t = self.highest(th)
@@ -334,7 +335,11 @@ class Model:
             inp = old           # in is sampled one clock before an edge
         b.first, b.armed = 0, c + 1
         self.active = True
-        return self.fire(th, b, e, inp, ck, c)
+        if not self.fire(th, b, e, inp, ck, c):
+            return False
+        if late:
+            th.late = 1
+        return True
 
     def fire(self, th, b, e, inp, ck, c):
         m = th.mode
