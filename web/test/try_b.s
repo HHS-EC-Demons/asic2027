@@ -139,6 +139,7 @@ pace:   ld p, [z+RATES]         # looks at 5 and 10 sixteenths of a bit, so 3 bi
         st q, [my+2]
         mov p, z
         mov z, 8
+        mov q, -1
         jr x
 named:  and y, 7
         ld z, [my+1]

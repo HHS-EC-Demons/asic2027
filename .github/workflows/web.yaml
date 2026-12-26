@@ -44,12 +44,12 @@ jobs:
       - name: try other guess programs
         if: always()
         run: |
-          for p in a b; do
+          for p in b; do
             IDENTIFY=web/test/try_$p.s node web/test/race.mjs > $p.txt &
             IDENTIFY=web/test/try_$p.s node web/test/race.mjs odd > $p-odd.txt &
           done
           wait
-          for f in a a-odd b b-odd; do echo "== $f"; cat $f.txt; done
+          for f in b b-odd; do echo "== $f"; cat $f.txt; done
       - name: race devices in chromium
         if: always()
         run: |
