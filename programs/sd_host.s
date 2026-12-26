@@ -155,13 +155,16 @@ ask:    st z, [4]
         do 8 { p: c1 ; p: c0 }
         ld io, [CMD]
         do 8 now { p: put c0 ; p: c1 }
+        do 1 { now: ; p: }
         ld io, [HIGH]
         do 16 now { p: put c0 ; p: c1 }
+        do 1 { now: ; p: }
         ld io, [LOW]
         do 16 now { p: put c0 ; p: c1 }
+        do 1 { now: ; p: }
         mov io, x
         do 8 now { p: put c0 ; p: c1 }
-        do 1 { now: d1 c0 }
+        do 1 { now: ; p: d1 c0 }
         mov x, 10
 resp:   do 8 { p: c1 ; p: get c0 }
         mov y, io
