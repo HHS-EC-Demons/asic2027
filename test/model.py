@@ -224,7 +224,7 @@ class Model:
         self.soon = []          # changes on their way, by clock
         self.outside = 0xFFFF   # levels driven from outside, uio then ui
         self.wires = {w: 1 for w in range(8, 14)} | {w: None for w in (*range(8), *range(16, 20))}
-        self.lv = self.was = 0xFFFFFF   # levels seen inside, now and one clock ago
+        self.lv = self.was = 0xFFFFFFFF     # levels seen inside, now and one clock ago
         self.since = [-1 << 20] * 32    # clock of last change seen
         self.trace = {}         # pad changes, wire to list of clock and level, None is released
         self.tape = None
@@ -310,43 +310,40 @@ class Model:
     def port(self, th, c):
         """run a burst for one clock, False is a failed claim"""
         b, m, r = th.run, th.mode, th.r
-        now = self.clock(th, c)
+        now, stale = self.clock(th, c), th.stale
         wi, wk = r[PINS] & 31, r[PINS] >> 5 & 31
         inp, old = (self.lv >> wi & 1) ^ m.inv_in, (self.was >> wi & 1) ^ m.inv_in
         ck, ck_old = (self.lv >> wk & 1) ^ m.inv_ck, (self.was >> wk & 1) ^ m.inv_ck
-        last, th.t, stale, th.stale, late = th.t, now, th.stale, False, False
-        if r[GUARD] & 64 and (self.lv >> (r[GUARD] & 31) & 1) == r[GUARD] >> 5 & 1:
-            return False
         e = b.events[b.at]
         trig = AT_ONCE if b.first else e.trig
-        if trig in (ON_P, ON_Q):
-            if now < b.due and not stale:
-                th.t = last
-                if m.sync and ck != ck_old:
-                    b.due, b.at = now + r[Q], len(b.events) - 1
-                    self.active = True
-                return True
-            late = (now > b.due or stale) and not m.tape
-            th.t = now if stale else b.due
-        elif trig == HIGH:
-            th.t = self.highest(th)
-            if not ck or now < th.t and not stale:
-                th.t = last
-                return True
-            th.t = now if stale else th.t
-        elif trig in (RISE, FALL, EDGE):
-            if e.claim == ISSAME and old != th.last:
-                return False
-            if ck == ck_old or trig != EDGE and ck != (trig == RISE):
-                over = m.limit and (now >= b.due or stale)
-                th.t, th.stale = last if not over else now if stale else b.due, stale and not over
-                return not over
-            inp = old           # in is sampled one clock before an edge
+        timed, edge = trig in (ON_P, ON_Q), trig in (RISE, FALL, EDGE)
+        due = b.due if timed or edge else self.highest(th) if trig == HIGH else now
+        fires = overdue = now >= due or stale       # nothing to count from after a long wait
+        if trig == HIGH:
+            fires = fires and ck
+        if edge:
+            fires = ck != ck_old and (trig == EDGE or ck == (trig == RISE))
+        over = edge and m.limit and overdue and not fires
+        at = due if (fires and not edge or over) and not stale else now
+        gone = r[GUARD] & 64 and (self.lv >> (r[GUARD] & 31) & 1) == r[GUARD] >> 5 & 1
+        moved = edge and e.claim == ISSAME and old != th.last
+        if gone or over or moved:
+            th.t, th.stale = at, False
+            return False
+        if not fires:
+            if timed and m.sync and ck != ck_old:
+                b.due, b.at = now + r[Q], len(b.events) - 1
+                self.active = True
+            if trig == HIGH and not ck:
+                th.stale = False
+            return True
+        th.t, th.stale = at, False
         b.first, b.armed = 0, c + 1
         self.active = True
-        if not self.fire(th, b, e, inp, ck, c):
+        # in is sampled one clock before an edge
+        if not self.fire(th, b, e, old if edge else inp, ck, c):
             return False
-        if late:
+        if timed and (now > due or stale) and not m.tape:
             th.late = 1
         return True
 
