@@ -493,8 +493,10 @@ class Model:
             return not th.failed
         writes = target if compute and op != 12 or kind == 3 and op in (5, 9) else (
             a if kind == 2 and op & 7 == 6 else None)
-        if writes == IO and (th.out is not None or th.word is not None and th.run and not reads):
-            return True
+        if writes == IO and not reads:
+            unread = th.word is not None and (th.run or th.blocked) and "stuck write" in self.quirks
+            if th.out is not None or unread:
+                return True
         if compute:
             return op == 12 and self.address(th, w) >> 4 != 16 + th.slot and not th.alone
         if kind == 2:
