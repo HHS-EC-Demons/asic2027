@@ -24,7 +24,9 @@ A thread may `fork` into up to 16 copies, and each copy holds a different guess 
 
 Reading `pins` returns levels of ui in bits 15 to 8 and uio in bits 7 to 0.
 
-Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an older word still waits to go out.
+Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an older word still waits to go out, or while a running stream has delivered a word nobody read.
+
+`t` is when a next event is due while a burst runs, and it is exact for 65534 clocks after an event.
 
 `t`, `pins`, `id`, `stat`, `pc`, `now` and `zero` may only be a first source.
 
@@ -38,7 +40,7 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 | `net0` to `net3` | on chip, any thread drives and any thread reads |
 | `tape0` to `tape3` | four recorded wires, input only |
 
-`wire in=ui0 ck=uio1 out=uo0` sets all three, and any left out becomes none. Input levels arrive 3 clocks after a pad changes, and pads change 1 clock after an event fires.
+`wire in=ui0 ck=uio1 out=uo0` sets all three, and any left out becomes none. A level arrives 2 clocks after its pad changes, and a pad changes 1 clock after its event fires, so an answer takes 3 clocks from pad to pad. An unset input and a released `net` wire read high, and a released `uo` pin goes high.
 
 ## Bursts
 
@@ -49,7 +51,7 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 | `now` | at once |
 | `p` `q` | that many clocks after last event |
 | `rise` `fall` `edge` | on a change of `ck` |
-| `high` | once `ck` has stayed high for `p` clocks |
+| `high` | once `ck` has stayed high for `p` clocks, counted from last event if it was high before |
 
 | Action | Effect |
 |---|---|
@@ -67,9 +69,11 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 
 `do 8 now { ... }` fires its first event at once whatever its trigger says. Edge triggers sample `in` one clock before their edge.
 
-Delays count from when an event was due, so instruction time between bursts causes no drift. An event that is already overdue fires at once and sets `late`. After 65536 clocks without an event, later delays count from there.
+Delays count from when an event was due, so instruction time between bursts causes no drift. An event that is already overdue fires at once and sets `late`. A delay of 0 is always overdue, so its event fires one clock after last event. A thread counts 65534 clocks since its last event and no more, so after a longer gap its next event fires at once and later delays count from there. A thread started by a host counts from its start.
 
-A `do` takes a waiting `io` word, even with no `put`. A thread stops at its next `do` until a running burst ends. `do 8 stream { ... }` instead repeats without end, delivering a word every 8 rounds and taking a new word from `io` whenever one waits, and a thread keeps running beside it. With no word waiting, a sending stream ends after its last word. A receiving stream ends at a failed claim or `idle`. After a failed claim, words already delivered can still be read, and its next `do`, `sync` or empty `io` read goes to `h`.
+Each round moves one bit, so a second `put` repeats it and `get` never changes it. With no word waiting, `put` sends zeros. Two actions on one wire in one event have no defined result.
+
+A `do` takes a waiting `io` word, even with no `put`. A thread stops at its next `do` until a running burst ends. `do 8 stream { ... }` instead repeats without end, delivering a word every 8 rounds and taking a new word from `io` whenever one waits, and a thread keeps running beside it. `late` is also set when a stream delivers a word before its last one was read, or on a clock where one is written. With no word waiting, a sending stream ends after its last word. A receiving stream ends at a failed claim or `idle`. After a failed claim, words already delivered can still be read, and its next `do`, `sync` or empty `io` read goes to `h`.
 
 When `get` and `put` share a burst, `io` returns received bits in low places, and higher bits keep their old values.
 
@@ -83,9 +87,9 @@ When `get` and `put` share a burst, `io` returns received bits in low places, an
 | `inv_in` `inv_ck` `inv_out` | invert that wire |
 | `nrzi` | 0 flips a line, 1 keeps it |
 | `diff` | `ck` drives inverse of `out` |
-| `od` | open drain, high releases |
+| `od` | open drain, a wire is only pulled low |
 | `sync` | an edge on `ck` moves timing, next event fires `q` clocks after it |
-| `limit` | an edge trigger fails after `q` clocks |
+| `limit` | an edge trigger fails `q` clocks after last event, unless its edge comes on that clock |
 | `stuff=6` | after 6 ones, insert or remove a 0 |
 | `same` | with `stuff=5`, count equal bits and insert their inverse |
 | `tape` | use tape time |
@@ -127,20 +131,20 @@ Shared words 0 to 127 are free, 128 to 255 hold queues, and 256 to 511 hold priv
 
 | Instruction | Effect |
 |---|---|
-| `fork 8` | become 8 copies, `x` holds 0 to 7 |
-| `spawn a` | start an unrelated thread at `a` with a copy of these registers |
+| `fork 8` | become 8 copies, `x` holds 0 to 7, blocks until 7 slots are free and a burst ends |
+| `spawn a` | start an unrelated thread at `a` with a copy of everything but `late` |
 | `claim x == 5` | also `!=` `<` `>=` `set` `clear` |
 | `fail` | a claim nothing can meet |
 | `cut` | remove all rivals |
 | `solo` | block until alone |
 
-If a copy fails while rivals remain, it ends. If every remaining copy fails on one clock, one thread goes on at `h` with none of its pending pin changes. A lone thread that fails also goes on at `h`.
+If a copy fails while rivals remain, it ends. If every remaining copy fails on one clock, one in lowest slot goes on at `h` with none of its pending pin changes. A lone thread that fails also goes on at `h`. A `claim` that fails beside a stream does so while that stream runs on.
 
 Copies that are not alone keep pin changes pending, and block on `push`, `pull`, `pin`, `irq`, `spawn`, `mark`, `rewind` and shared `st`. A survivor applies its pending pin levels on its first clock alone.
 
 ## Tape
 
-`mark ui0` starts recording `ui0` to `ui3` and remembers this moment. It also takes `uio0`, `uio4` or `net0`. A change on any of four wires takes one of 512 words, and silence takes none. A later `mark` of those same wires only remembers a new moment.
+`mark ui0` starts recording `ui0` to `ui3` and remembers this moment. It also takes `uio0`, `uio4` or `net0`. A change on any of four wires takes one of 512 words, and silence takes none. Silence above 2047 clocks is kept to 64 clocks, so play may be that much shorter. Before any `mark`, `tape0` to `tape3` follow `uio0` to `uio3`. A later `mark` of those same wires only remembers a new moment.
 
 `rewind 8` returns to a marked moment and plays from there at 8 clocks per clock until play reaches real time. It takes powers of 2 up to 128, and it fails when 511 changes have overwritten that moment.
 
