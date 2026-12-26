@@ -2,6 +2,7 @@ name: area
 
 on:
   push:
+    branches: [main, dev]
     paths:
       - src/**
       - tools/area.ys
