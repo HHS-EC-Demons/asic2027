@@ -19,6 +19,7 @@ BUGS = [
     ("irq before alone", "core.v", "y_spawn | y_irq | y_solo", "y_spawn | y_solo"),
     ("store before alone", "core.v", "((is_st & ~ea[9]) | y_push", "(y_push"),
     ("private store elsewhere", "core.v", "{1'b1, x_tid, ea[3:0]}", "{1'b1, ea[7:0]}"),
+    ("alone too soon", "core.v", "lone <= solo;", "lone <= {N{1'b1}};"),
     ("mark before alone", "core.v", "y_solo |\n                          y_tape)", "y_solo)"),
     ("whole family dies", "family.v", "(others | lower)", "1'b1"),
     ("nobody dies", "family.v", "(refute[t] & (others | lower))", "(refute[t] & 1'b0)"),

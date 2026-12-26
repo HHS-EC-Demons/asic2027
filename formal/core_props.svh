@@ -197,9 +197,16 @@
     short_claim : assert (x_bad == (x_ok & ((is_claim & ~cond) | (y_tape & x_insn[0] & ~t_ok))));
     short_cut : assert ((x_read & y_cut) == (x_ok & y_cut));
     short_tape : assert (x_tape == (x_ok & y_tape));
+    if (x_live & t_solo) still_alone : assert (solo[x_tid]);
     if (~took & ~busy) spare_is_safe : assert (spare <= f_free + 5'd1);
     if (do_fork | do_spawn | h_took) enough_slots : assert (f_free + 5'd1 >= f_n);
   end
+
+  reg forked;
+  always @(posedge clk) forked <= do_fork;
+  always @* if (rst_n & ~forked)
+    for (b = 0; b < N; b = b + 1)
+      if (alive[b] & lone[b]) alone_lasts : assert (solo[b]);
 
   // ---- 5. removed copies stay silent ----
   always @* if (rst_n)
