@@ -32,6 +32,7 @@
 .equ TRIES 167
 .equ BEAT 168           # when this frame started
 .equ LINK 169
+.equ LINK2 170
 
 begin:  mov h, begin
         wire in=uio0 ck=uio1 out=uio0
@@ -167,6 +168,7 @@ once:   st p, [my+14]
         xor x, 31
         shl x, 11
         or z, x
+        ld y, [my+13]
         do 1 { now: }
         jal x, start
         mov io, z
@@ -304,10 +306,12 @@ mark:   ld y, [BEAT]
         st y, [BEAT]
 on:     jr x
 
-rest:   ld y, [BEAT]            # z frames without a transaction
+rest:   st p, [LINK2]           # z frames without a transaction
+early:  ld y, [BEAT]
         sub y, now, y
         shr y, 3
-        blt y, 45000/8, rest
+        blt y, 45000/8, early
         jal x, mark
-        dec z, rest
+        dec z, early
+        ld p, [LINK2]
         jr p
