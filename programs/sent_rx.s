@@ -69,7 +69,7 @@ check:  shl x, 4
 good:   push 1, y
         jmp find
 more:   bne q, 3, check
-        mov x, y
+        shr x, y, 4
         jmp check
 
 # clocks between last two falls
