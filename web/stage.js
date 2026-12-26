@@ -1,50 +1,45 @@
 // one scene, one camera and one clock
 import * as THREE from "three";
 import { SLOTS } from "./asm.js";
-import { board } from "./board.js";
-import { Chip, STREET, dieZ, home } from "./chip.js";
+import { SCREEN, board } from "./board.js";
+import { Chip, home } from "./chip.js";
 import { Lens } from "./lens.js";
-import { Lamps, Mystery, parts } from "./parts.js";
+import { Lamps, parts } from "./parts.js";
 import { Screen } from "./screen.js";
+import { Sender } from "./sender.js";
 import { Signals } from "./signal.js";
-import { LISTEN } from "./story.js";
+import { Signs } from "./signs.js";
+import { LISTEN, TYPE } from "./story.js";
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x) => { const v = clamp(x); return v * v * v * (v * (v * 6 - 15) + 10); };
 const mix = (a, b, f) => a + (b - a) * f;
 const RAD = Math.PI / 180;
-const street = dieZ(STREET);
 
 // where a camera stands, looks and how open its lens is, plus how far our lid is off
 const shot = (from, to, fov, blur, lid) => ({ from, to, fov, blur, lid });
 const WIDE = {
   scroll: [
-    shot([-8.4, 10, 18.4], [-1.1, 0, 2.5], 34, 1, 0),
+    shot([-8.2, 14.6, 21.6], [-0.35, 0, 2.45], 39, 1, 0),
     shot([-10.6, 3.4, 6.6], [-5.2, 0.2, 0], 30, 2.4, 0),
-    shot([-1.1, 3.7, 3.1], [-0.1, 0.25, 0], 30, 0.9, 1),
-    shot([-1.72, 0.92, 0.86], [-0.28, 0.27, street + 0.02], 32, 1.3, 1),
-    shot([8, 6.6, 11.8], [8.2, 0, 1], 32, 1.3, 1),
-    shot([0, 30, 9], [0, 0, 0.6], 38, 0.4, 0),
+    shot([-1.5, 2.9, 3.3], [-0.12, 0.4, 0.12], 30, 0.7, 1),
   ],
   can: shot([-13.6, 3.6, 5.4], [-8.4, 0.5, 0], 32, 2, 0),
   wires: shot([-7.4, 1.5, 3.7], [-3.6, 0.2, 0], 34, 2.6, 0.2),
-  above: shot([-0.3, 4.1, 2.9], [-0.1, 0.27, 0], 30, 1.2, 1),
-  low: shot([-1.4, 1.25, 1.3], [-0.12, 0.27, -0.12], 30, 1.2, 1),
+  above: shot([-0.6, 3.1, 3.1], [-0.06, 0.4, 0.04], 31, 0.8, 1),
+  low: shot([-1.6, 1.62, 1.75], [-0.14, 0.42, -0.16], 32, 1, 1),
   screen: shot([10.2, 5.8, 5.9], [10.2, 0.2, 0.1], 34, 1, 1),
 };
 const TALL = {
   scroll: [
-    shot([-13, 17, 17], [0.4, 0, -0.6], 42, 0.9, 0),
+    shot([-24, 21, 18], [1, 0, 1.3], 39, 0.8, 0),
     shot([-13, 5.2, 8.2], [-6, 0.2, 0.2], 44, 2.2, 0),
-    shot([-1, 7.6, 4.6], [0, 0.25, 0.2], 40, 1.2, 1),
-    shot([-1.7, 1.6, 1.2], [-0.3, 0.27, street], 44, 1.2, 1),
-    shot([9.6, 11.4, 13], [10.1, 0, 2.2], 44, 1, 1),
-    shot([-10, 25, 14], [0, 0, 1.6], 48, 0.5, 0),
+    shot([-4.6, 4.9, 1.3], [-0.05, 0.1, -0.1], 42, 0.8, 1),
   ],
-  can: shot([-14.5, 6, 8.4], [-9, 0.4, 0.4], 44, 1.8, 0),
+  can: shot([-14.4, 8.8, 11.4], [-9.9, 0.1, 1.1], 40, 1.4, 0),
   wires: shot([-9.5, 2.6, 4.4], [-4.4, 0.2, 0], 48, 2.4, 0.2),
-  above: shot([-0.2, 6.6, 3.7], [0, 0.27, 0.15], 40, 1, 1),
-  low: shot([-1.9, 1.7, 1.5], [-0.3, 0.27, 0], 42, 1.8, 1),
+  above: shot([-4.6, 4.9, 1.3], [-0.05, 0.1, -0.1], 42, 0.8, 1),
+  low: shot([-3.4, 2.9, 1.6], [-0.35, 0.2, -0.14], 41, 1, 1),
   screen: shot([10.2, 13, 9.4], [10.2, 0.2, 1.2], 42, 0.8, 1),
 };
 
@@ -53,10 +48,10 @@ function between(a, b, f) {
   return shot(three(a.from, b.from), three(a.to, b.to), mix(a.fov, b.fov, f), mix(a.blur, b.blur, f), mix(a.lid, b.lid, f));
 }
 
-// same view from nearer, with one guess in its middle
-function near({ from, to, fov, blur, lid }, slot) {
-  const { x, y, z } = home(slot);
-  return shot([x + (from[0] - to[0]) * 0.62, y + (from[1] - to[1]) * 0.62, z + (from[2] - to[2]) * 0.62], [x, y, z], fov, blur, lid);
+// one guess and its sign, seen from nearer
+function near({ low: { from, to, fov, blur, lid } }, slot) {
+  const { x, y, z } = home(slot), mid = [x, y + 0.24, z];
+  return shot(mid.map((v, i) => v + (from[i] - to[i]) * 0.72), mid, fov, blur, lid);
 }
 
 // soft lamps around our table, seen only as reflections
@@ -81,8 +76,8 @@ function sky(renderer) {
 }
 
 export class Stage {
-  constructor(canvas, { calm, told }) {
-    Object.assign(this, { canvas, calm, told, story: null, film: false, t: 0, scroll: 0, fade: 0, turn: 0, tilt: 0, spin: 0, hold: 0 });
+  constructor(canvas, { calm, told, typed }) {
+    Object.assign(this, { canvas, calm, told, typed, story: null, text: "", film: false, t: 0, scroll: 0, fade: 0, turn: 0, tilt: 0, spin: 0, hold: 0 });
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
     this.renderer = renderer;
     renderer.shadowMap.enabled = true;
@@ -128,11 +123,12 @@ export class Stage {
     }
     scene.add(parts());
     await rest();
-    this.can = new Mystery(scene);
+    this.sender = new Sender(scene);
     this.lamps = new Lamps(scene);
-    this.screen = new Screen(scene);
+    this.screen = new Screen(scene, { ...SCREEN, low: 0.35, high: 1.15, wide: SCREEN.w - 0.4 });
     this.chip = new Chip(scene);
     this.signals = new Signals(scene);
+    this.signs = new Signs(scene, this.chip.light.slots);
     this.seat = new THREE.Vector3();
     await rest();
     await renderer.compileAsync(scene, this.camera);
@@ -155,14 +151,27 @@ export class Stage {
   // sideways drags turn our board, a finger still scrolls up and down
   drag() {
     let from = null;
-    const area = document.documentElement;
+    const area = document.documentElement, ray = new THREE.Raycaster(), at = new THREE.Vector2();
+    const key = (e) => {
+      if (!this.sender || this.film || e.target.closest("a, button, input, form, label")) return undefined;
+      ray.setFromCamera(at.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / this.canvas.clientHeight * 2), this.camera);
+      return this.sender.under(ray.ray);
+    };
     area.addEventListener("pointerdown", (e) => {
       if (e.target.closest("a, button, input, form, label")) return;
+      const letter = key(e);
+      if (letter) {
+        e.preventDefault();
+        return this.typed(letter);
+      }
       from = [e.clientX, e.clientY];
       this.spin = 0;
     });
     area.addEventListener("pointermove", (e) => {
-      if (!from) return;
+      if (!from) {
+        if (e.pointerType === "mouse") this.canvas.classList.toggle("key", Boolean(key(e)));
+        return;
+      }
       this.spin = -(e.clientX - from[0]) * 0.006;
       this.turn += this.spin;
       if (e.pointerType === "mouse") this.tilt = clamp(this.tilt + (e.clientY - from[1]) * 0.003, -0.5, 0.35);
@@ -173,14 +182,18 @@ export class Stage {
     for (const name of ["pointerup", "pointercancel"]) area.addEventListener(name, () => (from = null));
   }
 
-  // our device talks, a story follows once our chip has answered
-  wait() {
-    this.story = null;
-    this.heard = false;
-    this.t = 0;
+  // letters a visitor typed, nothing is sent yet
+  type(text, letter) {
+    Object.assign(this, { text, story: null, heard: false, t: TYPE, dirty: true });
+    if (letter) this.sender.press(letter);
+  }
+
+  // follows letters from our sender to our screen, a story may come a little later
+  play(text) {
+    if (this.story?.typed !== text) this.type(text);
+    this.t = TYPE;
     this.film = !this.calm;
     this.turn = this.tilt = this.spin = 0;
-    this.can.show("?");
     this.dirty = true;
   }
 
@@ -190,11 +203,12 @@ export class Stage {
     this.signals.load(wave);
   }
 
-  show(story, film) {
+  show(story) {
+    if (this.text && this.text !== story.typed) return;
     this.story = story;
+    this.text = story.typed;
     this.signals.load(story.wave);
     if (this.calm) this.t = story.done + 1;
-    else if (!film) this.t = 0;
     this.dirty = true;
   }
 
@@ -208,14 +222,15 @@ export class Stage {
     if (!this.film) {
       const { stops, scroll } = this, last = stops.length - 2;
       const i = clamp(stops.findLastIndex((y) => y <= scroll + 1), 0, last);
-      return between(shots.scroll[i], shots.scroll[i + 1], ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
+      const winner = story?.slot >= 0 ? near(shots, story.slot) : shots.low;
+      return between(shots.scroll[i], shots.scroll[i + 1] ?? winner, ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
     }
-    const keys = [[0, shots.can], [0.6, shots.can], [LISTEN - 0.7, shots.wires]];
+    const keys = [[TYPE, shots.can], [TYPE + 0.6, shots.can], [LISTEN - 0.7, shots.wires]];
     if (story) {
       const last = story.rounds.at(-1);
       keys.push([LISTEN - 0.4, shots.wires], [LISTEN + 0.8, shots.above], [last.from, shots.above], [last.from + 1.4, shots.low]);
       if (story.slot >= 0) {
-        const winner = near(shots.low, story.slot);
+        const winner = near(shots, story.slot);
         keys.push([story.won - 1, shots.low], [story.won, winner], [story.won + 1, winner], [story.typing + 0.2, shots.screen]);
       }
     }
@@ -250,34 +265,58 @@ export class Stage {
     this.far = far;
   }
 
-  act() {
-    const { story, t, chip, signals, lamps } = this;
-    const words = story ? story.words(t) : { word: "", text: "", sure: false };
-    let live = 0;
+  act(dt) {
+    const { story, t, chip, signals, lamps, signs, sender, screen, clock } = this;
     for (let i = 0; i < SLOTS; i++) {
       const [light, spark, glory] = story ? story.slotAt(i, t) : [0, 0, 0];
       chip.light.slots.value[i].set(light, spark, glory);
       lamps.set(i, light, spark, glory);
-      live += light;
+      if (light) signs.write(i, story.signAt(i, t), dt);
     }
-    chip.light.time.value = this.clock;
+    chip.light.time.value = clock;
     chip.light.busy.value = !story || t < story.won ? 1 : 0.15;
-    signals.shared.head.value = this.clock * 34;
-    const quiet = story && !this.film ? clamp((story.end - t) / 0.8) : 1; // loop ends in a short fade
     // light walks over our board, then rushes into our chip
-    signals.in.front.value = 0.4 + 5.4 * clamp(t / 1.7) + signals.in.far * clamp((t - 1.7) / 0.6);
-    signals.in.power.value = story || this.heard ? quiet : 0;
-    signals.out.front.value = story?.verdict ? Math.max(0, t - story.won) / 1.5 * signals.out.far : 0;
+    const quiet = story && !this.film ? clamp((story.end - t) / 0.8) : 1; // a loop ends in a short fade
+    signals.shared.head.value = clock * 34;
+    signals.in.front.value = 5.8 * clamp((t - TYPE) / 1.2) + signals.in.far * clamp((t - TYPE - 1.2) / 0.6);
+    signals.in.power.value = (story || this.heard) && t > TYPE ? quiet : 0;
+    signals.out.front.value = story?.found ? Math.max(0, t - story.won) / 1.5 * signals.out.far : 0;
     signals.out.power.value = quiet;
-    this.can.show(story?.verdict && t > story.typing ? story.verdict : "?");
-    this.screen.show(words, t);
-    this.told({ ...words, live: Math.round(live), film: this.film, t, story });
+    // letters come one by one, and keys go down with them
+    const [shown, gone] = story ? story.sent(t) : [this.text.length, 0];
+    if (story && t < TYPE && shown !== this.shown) sender.press(this.text[shown - 1] ?? "");
+    this.shown = shown;
+    sender.act(dt);
+    sender.screen.show(this.text, shown, gone, clock);
+    screen.show(story?.text ?? "", story ? story.letters(t) : 0, Infinity, clock);
+    this.told({ word: t < LISTEN || !story ? 0 : t < story.won ? 1 : 2, film: this.film });
     const lid = clamp(this.pose.lid);
+    signs.open.value = ease((lid - 0.7) / 0.3); // our lid would cut through them
     if (lid !== this.lid) {
       this.lid = lid;
       chip.open(lid);
       this.renderer.shadowMap.needsUpdate = true;
     }
+  }
+
+  // story time, each scene repeats its own part
+  pass(dt) {
+    const { story, stops, scroll } = this;
+    if (!story) {
+      if (this.heard) this.t = Math.min(LISTEN - 0.45, this.t + dt); // stays with our wires until an answer comes
+      return;
+    }
+    if (this.film) {
+      this.t += dt;
+      if (this.t > story.done + 3) this.film = false;
+      return;
+    }
+    const near = stops.map((y) => Math.abs(y - scroll)), scene = near.indexOf(Math.min(...near));
+    const hurry = scene === 3 ? this.t < story.won : scene === 0 && this.t > TYPE && this.t < story.typing;
+    this.t += dt * (hurry ? 2.6 : 1);
+    if (scene === 1) this.t = Math.min(this.t, story.end - 0.9);
+    else if (scene === 2 && this.t > story.won + 2.2) this.t = LISTEN - 0.1;
+    else if (this.t > story.end) this.t = scene === 3 ? story.won : 0;
   }
 
   frame(now) {
@@ -291,19 +330,10 @@ export class Stage {
       if (!this.dirty && this.scroll === this.seen) return;
       this.seen = this.scroll;
       this.dirty = false;
-    } else if (!this.story) {
-      if (this.heard) this.t = Math.min(LISTEN - 0.45, this.t + dt); // stay with our wires until an answer comes
-    } else {
-      this.t += dt;
-      if (this.film && this.t > this.story.done + 3) this.film = false;
-      const { story, stops, scroll } = this;
-      const inside = scroll > stops[1] + 100 && scroll < (stops[3] + stops[4]) / 2; // only races matter down there
-      if (!this.film && inside && this.t > story.won + 2.4) this.t = LISTEN - 0.1;
-      if (!this.film && this.t > story.end) this.t = 0;
-    }
+    } else this.pass(dt);
     this.fade = this.calm ? 1 : Math.min(1, this.fade + dt * 0.9);
     this.look(dt);
-    this.act();
+    this.act(dt);
     this.lens.render(this.scene, this.camera, { focus: this.far, open: this.pose.blur, shine: 0.55, fade: this.fade });
     this.pace(dt);
   }
