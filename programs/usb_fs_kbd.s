@@ -271,3 +271,71 @@ order:  mov y, DATA1
 no:     mov y, STALL
         st y, [READY]
         st y, [ANSWER]
+        jmp brain
+desc:   ld y, [BUF+3]
+        mov z, DEVICE
+        mov q, 18
+        beq y, 1, size
+        mov z, CONFIG
+        mov q, 34
+        beq y, 2, size
+        mov z, HID
+        mov q, 9
+        beq y, 0x21, size
+        mov z, KEYS
+        mov q, 63
+        bne y, 0x22, no
+size:   st z, [FROMS]
+        ld y, [BUF+7]           # host may want less
+        bne y, 0, all
+        ld y, [BUF+6]
+        sub x, y, q
+        bclr x, 15, all
+        mov q, y
+all:    st q, [LEFT]
+good:   ld y, [LEFT]
+        jal q, part
+        mov y, ACK
+        st y, [ANSWER]
+        mov y, 1
+        st y, [READY]
+        jmp brain
+addr:   ld y, [BUF+2]
+        st y, [NEXT]
+        jmp good
+conf:   ld y, [BUF+2]
+        st y, [CONF]
+        mov y, DATA0
+        st y, [PIDS+1]
+        jmp good
+
+bus:    wire ck=uio0
+        mode inv_ck
+        mov p, 150
+        do 1 { now: }
+        do 1 { high: }          # d+ low for 2.5 us is a reset
+        jal y, clear
+        mode
+        do 1 { high: }
+        jmp bus
+
+clear:  st zero, [ADDR]
+        st zero, [NEXT]
+        st zero, [CONF]
+        st zero, [WAIT]
+        st zero, [WANT]
+        mov x, NAK
+        st x, [READY]
+        st x, [READY+1]
+        st x, [ANSWER]
+        mov x, DATA0
+        st x, [PIDS+1]
+        mov x, 8
+        st x, [COUNTS+1]
+        mov x, REPORT
+        st x, [FROMS+1]
+        jal q, checks
+        jr y
+
+checks: ld z, [ADDR]            # crc 5 of tokens to both endpoints
+        mov p, q
