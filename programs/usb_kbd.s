@@ -42,6 +42,7 @@
         jal y, clear
         pin uo0, high
         spawn feed
+        spawn bus
 
 hunt:   wire in=uio0 ck=uio1 out=uio0
         mode lsb nrzi diff sync stuff=6
@@ -68,8 +69,8 @@ byte:   mov y, io               # end of packet leaves from here
 
 end:    mode limit
         mov q, 300
-        mov h, reset
-        do 1 { rise: }          # j again, or a reset after 5 us
+        mov h, rest
+        do 1 { rise: }          # j again, or a reset
         ld q, [WANT]
         st zero, [WANT]
         ld y, [my]
@@ -264,11 +265,23 @@ conf:   ld y, [my+3]
         st y, [PID1]
         jmp good
 
-reset:  jal y, clear
-        mode
+rest:   mode
         do 1 { now: }
         do 1 { high: }
         jmp hunt
+
+bus:    mov h, bus
+        guard uio0 high
+        wire ck=uio1
+        mode inv_ck
+        mov p, 180
+        do 1 { now: }
+        do 1 { high: }          # both wires low for 3 us are a reset
+        guard off
+        jal y, clear
+        mode
+        do 1 { high: }
+        jmp bus
 
 clear:  st zero, [ADDR]
         st zero, [NEXT]
