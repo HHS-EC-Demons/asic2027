@@ -339,3 +339,32 @@ clear:  st zero, [ADDR]
 
 checks: ld z, [ADDR]            # crc 5 of tokens to both endpoints
         mov p, q
+        jal q, check
+        st x, [CHECK]
+        ld z, [ADDR]
+        or z, 0x80
+        jal q, check
+        st x, [CHECK+1]
+        jr p
+check:  mov x, 31
+        crc z, 8
+        crc zero, 1
+        crc zero, 1
+        crc zero, 1
+        xor x, 31
+        shl x, 3
+        jr q
+
+feed:   mov z, 0
+key:    pull x, 0
+        st x, [z+REPORT]
+        add z, 1
+        blt z, 8, key
+        mov x, 1
+        st x, [READY+1]
+        mov p, 300
+held:   do 1 { now: }           # until host has it
+        do 1 { p: }
+        ld x, [READY+1]
+        beq x, 1, held
+        jmp feed
