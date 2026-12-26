@@ -50,7 +50,7 @@ jobs:
           bench base
           bench baseline-only --liftoff-only
           bench optimized-only --no-liftoff
-          try() { name=$1; shift; sed "$@" /tmp/base.sh > web/build.sh; web/build.sh > /tmp/$name.log 2>&1 && bench $name; }
+          try() { name=$1; shift; sed "$@" /tmp/base.sh > web/build.sh; web/build.sh > /tmp/$name.log 2>&1 && bench $name || echo "BENCH $name did not build"; }
           try nolto -e 's/ -flto//'
           try nolto-split -e 's/ -flto//' -e 's/--flatten/--flatten --output-split-cfuncs 300/'
           try split -e 's/--flatten/--flatten --output-split-cfuncs 300/'
