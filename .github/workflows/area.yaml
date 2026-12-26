@@ -11,6 +11,7 @@ on:
 jobs:
   area:
     runs-on: ubuntu-26.04
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
@@ -23,7 +24,7 @@ jobs:
       - name: synthesis
         run: |
           yosys -q -l area.log -s tools/area.ys
-          grep -E "Chip area|Delay|Warning|Error" area.log | grep -v "list of registers" | tail -60
+          grep -E "Chip area|Delay|Warning|Error" area.log | grep -vE "list of registers|ABC: Warning" | tail -60
           grep -E "Path *[0-9]" area.log | tail -60
       - uses: actions/upload-artifact@v7
         with:
