@@ -7,14 +7,14 @@ import model
 
 # name, text in model.py and what replaces it
 PLANTS = {
-    "edges sample in as they come": ("            inp = old  ", "            pass  "),
+    "edges sample in as they come": ("old if edge else inp", "inp"),
     "high waits one clock more": ("return max(since - 1 + th.r[P]", "return max(since + th.r[P]"),
-    "limit one clock late": ("over = m.limit and now >= b.due", "over = m.limit and now > b.due"),
-    "issame ignores what is between edges": ("if e.claim == ISSAME and old != th.last:", "if False:"),
-    "late event moves time": ("th.t = now if stale else b.due\n        elif", "th.t = now\n        elif"),
-    "delays go on from an old event": ("th.t = now if stale else b.due\n        elif", "th.t = b.due\n        elif"),
-    "late is never set": ("        if late:\n            th.late = 1", "        if late:\n            pass"),
-    "guard at wrong level": ("== r[GUARD] >> 5 & 1:", "!= r[GUARD] >> 5 & 1:"),
+    "limit one clock late": ("over = edge and m.limit and overdue", "over = edge and m.limit and now > due"),
+    "issame ignores what is between edges": ("moved = edge and e.claim == ISSAME and old != th.last", "moved = False"),
+    "late event moves time": ("at = due if (fires and not edge or over)", "at = due if over"),
+    "delays go on from an old event": ("or over) and not stale else now", "or over) else now"),
+    "late is never set": ("not m.tape:\n            th.late = 1", "not m.tape:\n            pass"),
+    "guard at wrong level": ("== r[GUARD] >> 5 & 1\n", "!= r[GUARD] >> 5 & 1\n"),
     "nrzi keeps on 0": ("put = mine if put else 1 - mine", "put = 1 - mine if put else mine"),
     "low bit always last": ("at = b.round if m.lsb else", "at = b.round if False else"),
     "stuffed bit is not counted": ("not b.extra else 1\n", "not b.extra else 0\n"),
