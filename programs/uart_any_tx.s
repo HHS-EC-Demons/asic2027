@@ -24,6 +24,8 @@ loop:   pull x, 0
 raw:    bne z, 0, slow
         mov io, x
         bset stat, 2, loop      # a running burst takes it with no gap
+        idle                    # a word written just as a burst ends is lost, so write again
+        mov io, x
         jmp burst+2*(LEN-7)
 burst:  do 7 stream { now: put ; p: }
         jmp loop
