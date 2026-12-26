@@ -74,7 +74,10 @@ jobs:
 
       - name: Install iverilog
         shell: bash
-        run: sudo apt-get update && sudo apt-get install -y iverilog
+        run: |
+          # cells of a layout need a newer one, same as in Tiny Tapeout's own gate test
+          [ "$GATES" != yes ] || wget -q https://github.com/TinyTapeout/iverilog/releases/download/v13.0/iverilog_13.0-1_amd64.deb
+          sudo apt-get update && sudo apt-get install -y $(ls ./iverilog*.deb 2> /dev/null || echo iverilog)
 
       # Set Python up and install cocotb
       - name: Setup python
