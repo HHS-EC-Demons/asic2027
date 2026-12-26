@@ -83,6 +83,12 @@ for (const text of quick ? [] : ["a", "hi", "\0", "U".repeat(32)]) {
   await race({ kind: "spi", cs: 2, sck: 3, mosi: 0, miso: 1, mode: 1 }, text);
 }
 await race({ kind: "uart", wire: 0, baud: 921600, inverted: false }, "U".repeat(40));
+// dull messages look like other rates or levels too
+for (const text of quick ? [] : ["hihihihihihihi", "aaaaaaaaaaaaaa", "00000000000000", "AT\r\n".repeat(4)]) {
+  for (const inverted of [false, true]) {
+    for (const baud of RATES) await race({ kind: "uart", wire: 1, baud, inverted }, text);
+  }
+}
 console.log(`${clocks} clocks in ${seconds.toFixed(1)} s, ${Math.round(clocks / seconds)} clocks per second`);
 console.log(`${bad} runs failed`);
 process.exit(bad ? 1 : 0);
