@@ -202,6 +202,8 @@ class Thread:
         self.run = None
         self.failed = False     # a burst failed and h is still to be taken
         self.out = self.word = None     # waiting to go out, and delivered
+        self.given = 0          # clock of last delivery
+        self.missed = 0, None   # clock when a word was lost, and that word
         self.last = 0           # level at last get
         self.count = self.prior = 0     # bits counted for stuffing
         self.pending = {}
@@ -263,7 +265,8 @@ class Model:
 
     def arrive(self, c, what, w, v):
         if what == "register":
-            self.put(*w, v)
+            if w[1] != IO or w[0].given != c - 1 or "lost write" not in self.quirks:
+                self.put(*w, v)
             self.active = True
             return
         if what == "see":
@@ -429,6 +432,8 @@ class Model:
         if b.gets:
             if th.word is not None:
                 th.late = 1             # nobody read last word
+                th.missed = self.now, th.word
+            th.given = self.now
             th.word = b.word >> b.n << b.n | b.got
         if not b.stream or b.puts and th.out is None:
             th.run = None
@@ -445,7 +450,8 @@ class Model:
     def read(self, th, n, c):
         if n == IO:
             v, th.word = th.word, None
-            return v
+            # a read that starts just before another word gets there
+            return th.missed[1] if self.timing.exact and th.missed[0] == c - 1 else v
         if n == T:
             ahead = th.run and "t beside stream" in self.quirks
             return (th.run.due if ahead else th.t) - COUNT & M16
