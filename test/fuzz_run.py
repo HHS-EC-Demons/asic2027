@@ -49,7 +49,7 @@ class Tally:
         took = ", ".join(f"{k} {v:.0f} s" for k, v in self.time.items())
         return (f"{self.images} images, {self.runs} runs, {self.threads} thread runs, "
                 f"{self.count['exact']} exact and {self.count['loose']} loose results, "
-                f"{self.count['settled']} runs settled by replay, {self.off} replays off, {took}, "
+                f"{self.count['replayed']} results replayed, {self.off} replays off by tape, {took}, "
                 f"{len(self.wrong)} differ")
 
 
@@ -69,13 +69,13 @@ async def one(b, tally, seed, profile, turn, kept, load):
     tally.threads += len(case.starts)
     tally.count.update(count)
     tally.time.update(rtl.took)
-    if bad:
+    # play from tape has no exact speed
+    off = [x for x in rtl.off if profile != "tape" or not fuzz.by_tape(x)]
+    if bad or off:
         report(name, rtl, models[0], bad)
+        report(name + " replay", rtl, models[-1], rtl.off)
         tally.wrong.append(name)
-    if rtl.off:
-        tally.off += 1
-        if tally.off < 12:
-            report(name + " replay", rtl, models[-1], rtl.off)
+    tally.off += bool(rtl.off)
     return rtl.mem
 
 
