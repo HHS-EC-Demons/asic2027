@@ -141,7 +141,10 @@ class Root:
 
     def skip(self):
         r, over = self.r, self.label()
-        if r.random() < 0.5:
+        if r.random() < 0.3:        # equal for once
+            v, n = r.choice("xyz"), r.getrandbits(13)
+            self.put(f"mov {v}, {n}", f"{r.choice(['beq', 'bne'])} {v}, {n}, {over}")
+        elif r.random() < 0.5:
             self.put(f"{r.choice(['bset', 'bclr'])} {r.choice('xyzpq')}, {r.randint(0, 15)}, {over}")
         else:
             self.put(f"{r.choice(['beq', 'bne', 'blt', 'bge'])} {r.choice('xyz')}, "
@@ -169,7 +172,7 @@ class Root:
         r, sub, over = self.r, self.label(), self.label()
         self.put(f"jal z, {sub}", f"jmp {over}", f"{sub}: xor y, {r.getrandbits(16)}", "jr z",
                  f"{over}: mov z, y", r.choice(["irq", "add y, pc, z", "and z, stat, 16", "sub y, zero, x",
-                                               "mov y, id", "and y, pins, 0x2000", "mov y, z"]))
+                                               "mov y, id", "xor y, pins, 5", "mov y, now", "mov y, z"]))
 
     def pin(self):
         r = self.r
@@ -225,8 +228,9 @@ class Root:
 
     def high(self):
         r = self.r
-        self.burst([self.event("high"), self.event(r.choice(["p", "q", "fall", "edge"]))][:r.randint(1, 2)],
-                   200)
+        claims = r.choice([0, 0.5])
+        self.burst([self.event("high", claims), self.event(r.choice(["p", "q", "fall", "edge"]), claims)]
+                   [:r.randint(1, 2)], 200, claims=claims)
 
     def guard(self):
         r, after = self.r, self.label()
@@ -360,6 +364,11 @@ def quiet(seed):
     """clocks without events, around and above 65536"""
     r = random.Random(f"quiet {seed}")
     return r.choice([r.randint(65000, 67500), r.randint(65000, 67500), r.randint(65000, 200000)])
+
+
+def by_tape(difference):
+    """whether speed of play decides this result, only thread 0 of an image listens"""
+    return difference.startswith(("alive", "solo", "late", "queue 0", "mem 0 ", "mem 1 ", "mem 2 ", "mem 3 "))
 
 
 def tape_bit(seed):
