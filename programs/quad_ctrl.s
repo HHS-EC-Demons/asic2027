@@ -7,7 +7,7 @@
 .equ LINES 4
 .equ STEP 2             # clocks per bit on a line
 .equ LEAD 50            # clocks from a start pulse to first bit
-.equ EVEN 0x1111        # bits of a word that belong to uio1
+.equ EVEN 0xffff/((1<<LINES)-1)         # bits of a word that belong to uio1
 .equ COUNT 0
 .equ BUF 8              # room for 24 words per line
 
