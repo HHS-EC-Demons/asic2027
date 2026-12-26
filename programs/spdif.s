@@ -125,3 +125,39 @@ fall:   mov p, 20
         mov p, 19
         do 15 { p: c0 ; q: c0 }
         jmp fall
+
+# page holds this subframe, frame number, 1 for right, status word so far, odd ones, 1 for an inverted line
+hear:   st zero, [my+5]
+        st zero, [ERRS]
+        mov x, 0x100
+        st x, [my+1]            # no block start seen yet
+        mark ui0
+        rewind 2                # falls behind while it computes, then catches up
+        wire in=tape0 ck=tape0
+        jmp find
+lost:   idle
+        ld x, [my+5]
+        xor x, 3
+        st x, [my+5]
+find:   mov y, 0x2000           # mode tape
+        ld x, [my+5]
+        or y, x
+        mov mode, y
+        mov p, 25               # only a preamble stays high for 3 cells
+        do 1 { now: }
+        do 1 { high: }
+        mode tape lsb nrzi sync
+        mov p, 10
+        mov q, 5
+        do 13 { p: get }
+        do 16 stream { p: get }
+        mov x, io
+        mov x, io
+        mov x, io
+        mov x, io
+        mov x, io               # skip a right half that comes first
+        and z, x, 255
+        bne z, 0x96, begin
+        mov x, io
+        mov x, io
+        mov x, io
