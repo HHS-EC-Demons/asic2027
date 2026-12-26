@@ -80,7 +80,8 @@ export async function identify(core, source, choice, bytes, tell, pause) {
   const sim = new Sim(core);
   const prog = assemble(source, "identify.s");
   const { dev, talk } = UNKNOWN[choice.kind](sim, choice, bytes);
-  const words = [];
+  const words = [], at = []; // and a clock for each word
+  let began = 0;
   let quiet = null; // clock on which device had sent everything
   let status = null;
 
@@ -91,6 +92,7 @@ export async function identify(core, source, choice, bytes, tell, pause) {
   function* host() {
     yield* sim.load(prog);
     yield* sim.go();
+    began = sim.clock;
     sim.start(device());
     const enough = () => words.length >= dev.sent.length + 2;
     while (quiet === null || (!enough() && sim.clock - quiet < 25 * MS)) {
@@ -98,6 +100,7 @@ export async function identify(core, source, choice, bytes, tell, pause) {
       if (w === null) yield 2000;
       else {
         words.push(w);
+        at.push(sim.clock);
         tell({ word: w, clock: sim.clock });
       }
     }
@@ -109,7 +112,7 @@ export async function identify(core, source, choice, bytes, tell, pause) {
   const speed = await drive(sim, left, tell, pause);
   const [round, copy, ...got] = words;
   return { ...speed, verdict: words.length < 2 ? null : guess(round, copy), got, sent: dev.sent,
-    late: status?.[2], lost: status?.[6] >> 11 & 1 };
+    late: status?.[2], lost: status?.[6] >> 11 & 1, began, ended: sim.clock, at: at.slice(2), pins: Uint32Array.from(sim.pins) };
 }
 
 // ---- any program ----

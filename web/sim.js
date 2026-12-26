@@ -22,11 +22,13 @@ export class Sim {
     this.host = SELECT;
     this.live = false; // whether outside devices listen to chip outputs
     this.levels = 0x1fff;
+    this.pins = []; // clock and pin levels of every change, for a second chip
     this.send();
   }
 
   send() {
     this.core._set_pins(this.host | this.levels >> 8, this.levels & 255);
+    this.pins.push(this.clock, this.host | this.levels >> 8 | (this.levels & 255) << 8);
   }
 
   // ---- wires, low if anybody pulls low ----
