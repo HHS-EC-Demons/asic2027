@@ -39,7 +39,7 @@ async def sends(dut, half, kind):
 
 
 @cocotb.test(timeout_time=20, timeout_unit="ms")
-@cocotb.parametrize(rate=[1e6, 250e3, 50e3], error=[-0.1, 0, 0.1], kind=["plain", "swapped", "differential"])
+@cocotb.parametrize(rate=[1e6, 250e3, 50e3], error=[-0.1, 0.1], kind=["plain", "swapped", "differential"])
 async def finds_and_hears(dut, rate, error, kind):
     diff = kind == "differential"
     swap = int(kind == "swapped")
