@@ -25,19 +25,19 @@ SECONDS = 3000 if BY_HAND else 240
 FIRST = int(os.environ.get("GITHUB_RUN_NUMBER", 0)) * 10000 if BY_HAND else 0
 
 
-def report(name, rtl, models, bad):
+def report(name, rtl, model, bad):
     print(f"FUZZ {name} differs {len(bad)} times")
     for x in bad[:12]:
         print(f"FUZZ    {x}")
     for w in sorted({x.split()[0] for x in bad} & set(OUT.values())):
-        for who, seen in ("rtl", rtl), ("model", models[0]):
+        for who, seen in ("rtl", rtl), ("model", model):
             rows = seen.trace.get(WIRE.get(w, 8 + int(w[-1])), [])
             print(f"FUZZ    {w} {who} {[(k - rtl.zero, v) for k, v in rows[:30]]}")
 
 
 class Tally:
     def __init__(self):
-        self.images = self.threads = 0
+        self.images = self.runs = self.threads = self.off = 0
         self.count, self.time = Counter(), Counter()
         self.wrong = []
 
@@ -47,8 +47,10 @@ class Tally:
 
     def __str__(self):
         took = ", ".join(f"{k} {v:.0f} s" for k, v in self.time.items())
-        return (f"{self.images} images, {self.threads} thread runs, {self.count['exact']} exact and "
-                f"{self.count['loose']} loose results, {took}, {len(self.wrong)} differ")
+        return (f"{self.images} images, {self.runs} runs, {self.threads} thread runs, "
+                f"{self.count['exact']} exact and {self.count['loose']} loose results, "
+                f"{self.count['settled']} runs settled by replay, {self.off} replays off, {took}, "
+                f"{len(self.wrong)} differ")
 
 
 async def one(b, tally, seed, profile, turn, kept, load):
@@ -57,18 +59,23 @@ async def one(b, tally, seed, profile, turn, kept, load):
     case = fuzz.case(seed, profile, turn)
     case.prog.data = {k: kept.get(k, 0) for k in range(case.mem[0][1])}
     try:
-        rtl, models, bad, count = await check(b, case, cover.Cover, load)
+        rtl, models, bad, count = await check(b, case, load, cover=cover.Cover)
     except Exception:
         print(f"FUZZ {name} stopped")
         traceback.print_exc()
         tally.wrong.append(name)
         return {}
+    tally.runs += 1
     tally.threads += len(case.starts)
     tally.count.update(count)
     tally.time.update(rtl.took)
     if bad:
-        report(name, rtl, models, bad)
+        report(name, rtl, models[0], bad)
         tally.wrong.append(name)
+    if rtl.off:
+        tally.off += 1
+        if tally.off < 12:
+            report(name + " replay", rtl, models[-1], rtl.off)
     return rtl.mem
 
 
