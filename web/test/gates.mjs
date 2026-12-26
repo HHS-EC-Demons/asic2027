@@ -3,10 +3,11 @@ import { readFileSync } from "node:fs";
 
 const site = `${process.cwd()}/${process.argv[2] ?? "site"}`;
 const load = (name) => import(`${site}/${name}`);
-const { unpack } = await load("unpack.js");
+const { NONE, unpack } = await load("unpack.js");
 const { gates } = await load("gates.js");
 const { owners, SHARED } = await load("owner.js");
 const { identify, play } = await load("run.js");
+const { Switches, inputs, wiring, OUT } = await load("switches.js");
 const core = await (await load("core.js")).default();
 
 let t = performance.now();
@@ -92,6 +93,43 @@ async function again() {
   if (!same) bad++;
 }
 
+// every transistor of every cell for a few clocks, each cell has to agree with its gate
+async function transistors(n) {
+  const chip = await fresh(Uint32Array.from(log)), { value, beats, open } = chip;
+  let from = 0; // a while without news on any pin, near our middle
+  for (let i = 2; i < log.length && from < clocks / 2; i += 2) if (log[i] - log[i - 2] > n + 10) from = log[i - 2] + 5;
+  chip.run(from);
+  const kinds = wiring(die), all = [], misses = new Map();
+  for (let c = 0; c < die.cells.n; c++) {
+    const kind = kinds[die.cells.kind[c]], out = die.cells.firstOut[c];
+    if (["gate", "flop", "clock gate"].includes(kind.role)) all.push({ cell: new Switches(kind), name: die.kinds[die.cells.kind[c]].name, nets: inputs(die, c), out });
+  }
+  const levels = ({ nets }, value, high) => nets.map((net) => (beats.has(net) ? high & open[beats.get(net)] : net === NONE ? 0 : value[net]));
+  const check = ({ cell, name, out }, high) => {
+    for (let o = 0; o < cell.kind.outs; o++) {
+      const want = beats.has(out + o) ? high & open[beats.get(out + o)] : value[out + o];
+      if (cell.level[OUT + o] !== want) misses.set(name, (misses.get(name) ?? 0) + 1);
+    }
+  };
+  for (const one of all) one.cell.wake(levels(one, value, 0), value[one.out]);
+  const t = performance.now();
+  for (let i = 0; i < n; i++) {
+    const old = value.slice();
+    chip.run(from + i + 1);
+    for (const one of all) {
+      one.cell.set(levels(one, old, 1));
+      one.cell.set(levels(one, value, 1));
+      check(one, 1);
+      one.cell.set(levels(one, value, 0));
+      check(one, 0);
+    }
+  }
+  const many = all.reduce((sum, { cell }) => sum + cell.kind.fets.length / 4, 0), wrong = [...misses.values()].reduce((a, b) => a + b, 0);
+  console.log(`  ${many} transistors in ${all.length} cells for ${n} clocks from ${from}, ${wrong} outputs differ from gates, ${((performance.now() - t) / n).toFixed(0)} ms per clock`);
+  if (wrong) console.log(`  ${[...misses].map(([name, times]) => `${name} ${times}`).join(", ")}`);
+  bad += wrong;
+}
+
 const bytes = [..."hello chip"].map((c) => c.charCodeAt(0));
 const RUNS = [
   ["identify.s", (source, tell) => identify(both, source, { kind: "uart", wire: 2, baud: 115200 }, bytes, tell)],
@@ -117,5 +155,6 @@ for (const [name, run] of RUNS) {
   console.log(`  ${clocks} clocks, ${wrong} differ, ${(moved / clocks).toFixed(1)} nets move per clock, ${(busy / clocks * 1000).toFixed(1)} us per clock, ${same} of 512 data words match`);
   bad += wrong;
   await again();
+  await transistors(20);
 }
 process.exit(bad ? 1 : 0);

@@ -9,6 +9,7 @@ on:
       - web/layout/**
       - web/unpack.js
       - web/gates.js
+      - web/switches.js
       - web/owner.js
       - web/sim/gates.cpp
       - web/test/gates.mjs
