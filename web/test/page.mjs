@@ -92,6 +92,9 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
   if (!/baud won its race, but 115200 is slowest/.test(why)) fault(`dull text said ${why}`);
   console.log(`${size} dull, ${dull}. ${why}`);
   await shoot(page, `dull-${size}`);
+  await page.click("#log .won"); // back to where its race ended, before a rate was chosen
+  await page.waitForFunction(() => document.querySelector("#verdict").textContent.startsWith("One guess left"), null, { timeout: 3000 })
+    .catch(async () => fault(`won line led to ${await page.textContent("#verdict")}`));
 
   // walk rounds and removals, then play
   await page.click("#roundLast");
