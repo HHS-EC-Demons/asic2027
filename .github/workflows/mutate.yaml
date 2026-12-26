@@ -3,7 +3,7 @@ name: mutate
 # changes one symbol of rtl at a time, some test has to fail each time
 on:
   push:
-    branches: [dev, timer, bus]
+    branches: [dev]
     paths:
       - .github/workflows/mutate.yaml
   workflow_dispatch:
