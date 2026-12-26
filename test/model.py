@@ -5,6 +5,7 @@ time is counted in rising clock edges. instruction timing is not fixed by a manu
 so Timing picks it, and only results equal under every Timing can be held against rtl
 """
 
+import bisect
 import copy
 import heapq
 import random
@@ -16,6 +17,7 @@ PAD = 1         # clocks from an event to its pad change
 COUNT = 2       # clocks from reset to a count of 0 in now
 NET = 1         # clocks from an event to a net level inside
 NONE = 31
+NEVER = 1 << 60
 
 POLYS = 0xEDB88320, 0xA001      # polynomials after reset
 
@@ -31,17 +33,61 @@ QUIRKS = {
 
 class Timing:
     """clocks each instruction takes, drawn from lo to hi"""
+    exact = False
 
     def __init__(self, lo=3, hi=3, seed=0):
         self.lo, self.hi = lo, hi
         self.rand = random.Random(seed)
 
-    def __call__(self):
-        return self.rand.randint(self.lo, self.hi)
+    def next(self, slot, c):
+        """clock of next instruction"""
+        return c + self.rand.randint(self.lo, self.hi)
+
+    def first(self, c):
+        """clock when a burst may fire first"""
+        return c + max(1, self.rand.randint(self.lo, self.hi) - 2)
+
+    def waited(self, slot, c):
+        return False
 
     def step(self, speed):
         """tape clocks in one clock of play, where events may fire anywhere"""
         return speed if self.lo == self.hi else self.rand.randint(speed + 1 >> 1, speed)
+
+
+class Mixed(Timing):
+    """each slot has a speed of its own"""
+
+    def __init__(self, lo, hi, seed):
+        super().__init__(lo, hi, seed)
+        self.speed = [sorted(self.rand.randint(lo, hi) for _ in range(2)) for _ in range(16)]
+
+    def next(self, slot, c):
+        return c + self.rand.randint(*self.speed[slot])
+
+
+class Heard(Timing):
+    """clocks at which another chip issued its instructions, as slot, clock, whether it had to wait"""
+    exact = True
+
+    def __init__(self, rows):
+        super().__init__()
+        self.at = [[] for _ in range(16)]
+        self.wait = set()
+        for slot, c, wait in sorted(rows):
+            self.at[slot].append(c)
+            if wait:
+                self.wait.add((slot, c))
+
+    def next(self, slot, c):
+        i = bisect.bisect_right(self.at[slot], c)
+        return self.at[slot][i] if i < len(self.at[slot]) else NEVER
+
+    def first(self, c):
+        return c + 1
+
+    def waited(self, slot, c):
+        return (slot, c) in self.wait
 
 
 def reverse(v, n=16):
@@ -360,11 +406,11 @@ class Model:
             ahead = th.run and "t beside stream" in self.quirks
             return (th.run.due if ahead else th.t) - COUNT & M16
         if n == PINS:
-            return self.lv & M16
+            return (self.was if self.timing.exact else self.lv) & M16
         if n == STAT:
             return (th.alone << 4 | th.late << 3 | (th.run is not None) << 2
                     | (th.word is not None) << 1 | (th.out is not None))
-        return {ID: th.slot, PC: th.pc, NOW: c - COUNT & M16, ZERO: 0}.get(n, th.r[n])
+        return {ID: th.slot, PC: th.pc, NOW: c - COUNT - self.timing.exact & M16, ZERO: 0}.get(n, th.r[n])
 
     def write(self, th, n, v):
         if n == IO:
@@ -483,7 +529,7 @@ class Model:
             th.run, th.failed, th.out, th.word = None, False, None, None
 
     def do(self, th, w, c):
-        th.run = b = Burst(w, c + max(1, self.timing() - 2))
+        th.run = b = Burst(w, self.timing.first(c))
         b.take(th)
         self.arm(th)
         th.pc += 1
@@ -495,7 +541,7 @@ class Model:
 
     def add(self, th, c):
         self.threads[th.slot] = th
-        th.ready = c + self.timing()
+        th.ready = self.timing.next(th.slot, c)
         self.active = True
 
     def start(self, pc, c=None):
@@ -530,7 +576,7 @@ class Model:
         th.run, th.failed, th.blocked = None, True, False
         if not stream:
             self.to_handler(th)
-            th.ready = c + self.timing()
+            th.ready = self.timing.next(th.slot, c)
 
     def drop(self, lost, c):
         """copies whose claim failed on this clock"""
@@ -555,9 +601,8 @@ class Model:
             return c
         at = [self.soon[0][0]] if self.soon else []
         for th in self.threads.values():
-            if not th.blocked:
-                at.append(th.ready)
-            b, r = th.run, th.r
+            at.append(th.ready)
+            b = th.run
             if not b:
                 continue
             at.append(b.start)
@@ -583,25 +628,36 @@ class Model:
                 for w, v in th.pending.items():
                     self.wire(w, v, c)
                 th.pending = {}
+        for step in (self.issues, self.ports) if self.timing.exact else (self.ports, self.issues):
+            step(c)
+
+    def ports(self, c):
         self.drop([th for th in self.threads.values()
                    if th.run and c >= th.run.start and not self.port(th, c)], c)
+
+    def issues(self, c):
         for th in list(self.threads.values()):
             if self.threads.get(th.slot) is th and th.ready <= c:
                 self.issue(th, c)
 
     def issue(self, th, c):
         w = self.code[th.pc & 511]
+        if self.timing.waited(th.slot, c):
+            th.blocked, th.ready = True, self.timing.next(th.slot, c)
+            return
         if th.failed and self.misses(th, w):
             self.to_handler(th)
         elif self.waits(th, w):
             th.blocked = True
+            if self.timing.exact:
+                th.ready = self.timing.next(th.slot, c)
             return
         elif th.blocked and self.timing.hi > 3:
-            th.blocked, th.ready = False, c + max(1, self.timing() - 3)     # it takes time to notice
+            th.blocked, th.ready = False, self.timing.first(c)      # it takes time to notice
             return
         else:
             [self.do, self.compute, self.branch, self.system][w >> 30](th, w, c)
-        th.blocked, th.ready, self.active = False, c + self.timing(), True
+        th.blocked, th.ready, self.active = False, self.timing.next(th.slot, c), True
 
     def run(self, end):
         while True:
