@@ -1,0 +1,219 @@
+# Instruction set
+
+Chip runs up to 16 threads from one 512 word program memory. Each thread owns a port, which touches wires on exact clocks while its thread computes.
+
+A thread may `fork` into up to 16 copies, and each copy holds a different guess about a signal. A copy makes claims about levels on its wires. A false claim removes its copy on that same clock, along with every pin change it had pending. Nothing a copy does can reach a pin, a queue or shared memory until it is alone.
+
+## Registers
+
+| Name | Bits | Use |
+|---|---|---|
+| `x` `y` `z` | 16 | general, `z` also indexes memory |
+| `p` `q` | 16 | delays in clocks, used by triggers `p` and `q` |
+| `io` | 16 | word going to or coming from a port |
+| `h` | 9 | handler, address to run after a failed claim |
+| `pins` | 15 | wire numbers for input, clock and output, set with `wire` |
+| `mode` | 14 | line coding, set with `mode` |
+| `guard` | 7 | set with `guard` |
+| `t` | 16 | time of last event, read only |
+| `now` | 16 | clock counter, read only |
+| `id` | 4 | slot number, read only |
+| `stat` | 5 | bit 4 alone, bit 3 late, bit 2 port busy, bits 1 to 0 state of `io`, read only |
+| `pc` | 9 | read only |
+| `zero` | 16 | always 0 |
+
+Reading `pins` returns levels of ui in bits 15 to 8 and uio in bits 7 to 0.
+
+Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an older word still waits to go out.
+
+`t`, `pins`, `id`, `stat`, `pc`, `now` and `zero` may only be a first source.
+
+## Wires
+
+| Name | Meaning |
+|---|---|
+| `uio0` to `uio7` | both directions |
+| `ui0` to `ui4` | input only |
+| `uo0` to `uo5` | output only |
+| `net0` to `net3` | on chip, any thread drives and any thread reads |
+| `tape0` to `tape3` | four recorded wires, input only |
+
+`wire in=ui0 ck=uio1 out=uo0` sets all three, and any left out becomes none. Input levels arrive 3 clocks after a pad changes, and pads change 1 clock after an event fires.
+
+## Bursts
+
+`do 8 { p: put c0 ; p: c1 get }` repeats its one or two events 8 times. An event has a trigger, then up to one action of each kind.
+
+| Trigger | Fires |
+|---|---|
+| `now` | at once |
+| `p` `q` | that many clocks after last event |
+| `rise` `fall` `edge` | on a change of `ck` |
+| `high` | once `ck` has stayed high for `p` clocks |
+
+| Action | Effect |
+|---|---|
+| `get` | shift `in` into this word |
+| `put` `putn` | drive `out` with next bit, or its inverse |
+| `d0` `d1` `dz` | drive `out` low, high, or release it |
+| `dcopy` `dflip` | drive `out` with level of `in`, or flip it |
+| `c0` `c1` `cz` | drive `ck` low, high, or release it |
+| `is0` `is1` | claim `in` is low or high |
+| `isout` | claim `in` equals what this thread drives on `out` |
+| `ismatch` | claim `in` equals next bit of `io` |
+| `issame` | claim `in` equals its last `get`, and on an edge trigger, claim no change on any clock before that edge |
+| `isflip` | claim `in` differs from its last `get` |
+| `ispair` | claim `in` and `ck` differ |
+
+`do 8 now { ... }` fires its first event at once whatever its trigger says. Edge triggers sample `in` one clock before their edge.
+
+Delays count from when an event was due, so instruction time between bursts causes no drift. An event that is already overdue fires at once and sets `late`.
+
+A thread stops at its next `do` until a running burst ends. `do 8 stream { ... }` instead repeats without end, delivering a word every 8 rounds and taking a new word from `io` whenever one waits, and a thread keeps running beside it. With no word waiting, a sending stream ends after its last word. A receiving stream ends at a failed claim or `idle`. After a failed claim, words already delivered can still be read, and its next `do`, `sync` or empty `io` read goes to `h`.
+
+When `get` and `put` share a burst, `io` returns received bits in low places, and higher bits keep their old values.
+
+## Line coding
+
+`mode lsb nrzi` turns on named options, and `mode` alone clears all.
+
+| Option | Effect |
+|---|---|
+| `lsb` | low bit first, otherwise high bit first |
+| `inv_in` `inv_ck` `inv_out` | invert that wire |
+| `nrzi` | 0 flips a line, 1 keeps it |
+| `diff` | `ck` drives inverse of `out` |
+| `od` | open drain, high releases |
+| `sync` | an edge on `ck` moves timing, next event fires `q` clocks after it |
+| `limit` | an edge trigger fails after `q` clocks |
+| `stuff=6` | after 6 ones, insert or remove a 0 |
+| `same` | with `stuff=5`, count equal bits and insert their inverse |
+| `tape` | use tape time |
+
+`guard uio0 high` fails a running burst whenever that wire reaches that level. `guard off` removes it.
+
+## Compute
+
+| Instruction | Effect |
+|---|---|
+| `mov a, b` | copy a register or number |
+| `add` `sub` `and` `or` `xor` `shl` `shr` | `add x, y, 3` or `add x, 3` |
+| `rev x, y, 8` | reverse low 8 bits |
+| `par x, y, z` | parity of `y` and `z` ANDed |
+| `crc io, 8, slot1, wide` | step a CRC held in `x`, by 1 or 8 bits, low bit first. `slot1` picks polynomial 1, `wide` keeps high half in `y` |
+| `ld x, [z+4]` `st x, [z+4]` | shared memory, 512 words |
+| `ld x, [my+z]` `st x, [my+3]` | private page of 16 words |
+
+Shared words 0 to 127 are free, 128 to 255 hold queues, and 256 to 511 hold private pages in slot order.
+
+## Flow
+
+| Instruction | Effect |
+|---|---|
+| `jmp a` `jal x, a` `jr x` | jump, call, return |
+| `beq x, 5, a` `bne` `blt` `bge` | compare with a number below 8192 |
+| `bset x, 3, a` `bclr x, 3, a` | test a bit |
+| `dec x, a` | subtract 1, jump unless `x` was 1 |
+| `push 1, x` `pull x, 1` | one of 8 queues of 16 words, blocks on full or empty |
+| `pin uo1, high` | drive a wire `low`, `high`, or `off` |
+| `irq` | raise irq pin for a host |
+| `sync` | wait until a burst ends |
+| `idle` | stop a burst |
+| `halt` | end this thread |
+
+## Guesses
+
+| Instruction | Effect |
+|---|---|
+| `fork 8` | become 8 copies, `x` holds 0 to 7 |
+| `spawn a` | start an unrelated thread at `a` with a copy of these registers |
+| `claim x == 5` | also `!=` `<` `>=` `set` `clear` |
+| `fail` | a claim nothing can meet |
+| `cut` | remove all rivals |
+| `solo` | block until alone |
+
+If a copy fails while rivals remain, it ends. If every remaining copy fails on one clock, or a lone thread fails, one thread goes on at `h`.
+
+Copies that are not alone keep pin changes pending, and block on `push`, `pull`, `pin`, `irq`, `spawn`, `mark`, `rewind` and shared `st`. A survivor applies its pending pin levels on its first clock alone.
+
+## Tape
+
+`mark ui0` starts recording `ui0` to `ui3` and remembers this moment. It also takes `uio0`, `uio4` or `net0`. A change on any of four wires takes one of 512 words, and silence takes none.
+
+`rewind 8` returns to a marked moment and plays from there at 8 clocks per clock until play reaches real time. It takes powers of 2 up to 128, and it fails when 512 changes have overwritten that moment.
+
+Threads in `mode tape` count tape time and should listen on `tape0` to `tape3`. Tape time stops whenever such a thread computes, so a guess made late sees exactly what an early guess saw. Pin changes stay pending until play reaches real time, but queues work at once.
+
+Events may fire up to one step late during fast play, so keep `rewind` speed below a quarter of a bit.
+
+## Encoding
+
+| Bits 31 to 30 | Kind |
+|---|---|
+| 00 | burst |
+| 01 | compute |
+| 10 | branch or claim |
+| 11 | system |
+
+| Burst bits | Field |
+|---|---|
+| 29 | first event fires now |
+| 28 | stream |
+| 27 to 24 | count minus 1 |
+| 23 to 12 | first event |
+| 11 to 0 | second event, 0 for none |
+
+| Event bits | Field | Values from 0 |
+|---|---|---|
+| 11 to 9 | trigger | none, now, p, q, rise, fall, edge, high |
+| 8 | get | |
+| 7 to 5 | data | none, put, putn, d0, d1, dz, dcopy, dflip |
+| 4 to 3 | clock | none, c0, c1, cz |
+| 2 to 0 | claim | none, is0, is1, isout, ismatch, issame, isflip, ispair |
+
+| Compute bits | Field |
+|---|---|
+| 29 to 26 | mov, add, sub, and, or, xor, shl, shr, rev, par, crc, ld, st |
+| 25 | second source is a number |
+| 24 to 21 | target |
+| 20 to 17 | first source |
+| 16 | address adds `z` |
+| 15 to 0 | number, or second source in bits 2 to 0 |
+
+| Branch bits | Field |
+|---|---|
+| 29 | claim |
+| 28 to 26 | equal, not equal, below, not below, bit set, bit clear, dec, always |
+| 25 to 21, 16 to 9 | number |
+| 20 to 17 | source |
+| 8 to 0 | target |
+
+| System bits | Field |
+|---|---|
+| 29 to 26 | halt, fork, cut, solo, push, pull, pin, spawn, jr, jal, irq, idle, sync, tape |
+| 24 to 21 | target |
+| 20 to 17 | source |
+| 8 to 0 | address, count, queue, or pin code and wire |
+
+Register numbers 0 to 15 are x, y, z, p, q, io, t, h, pins, mode, guard, id, stat, pc, now, zero.
+
+## Host port
+
+Host is an SPI controller in mode 0, high bit first, at most one eighth of clk. `ui7` is sck, `ui6` is data in, `ui5` is select, `uo7` is data out and `uo6` is irq. A frame is a command byte, an address for some commands, then any number of 16 bit words.
+
+| Byte | Command | Address | Words |
+|---|---|---|---|
+| 0x10 | write program | half word | low half first |
+| 0x20 | write data | word | any |
+| 0x30 | read data | word | any |
+| 0x4q | push to queue q | | any |
+| 0x5q | pull from queue q | | any |
+| 0x60 | start a thread | | address |
+| 0x70 | stop threads | | one bit each |
+| 0x80 | read status | | alive, alone, late, queues, irq, 0x2027, tape |
+| 0x9t | read registers of thread t | register | any |
+| 0xA0 | write polynomials | half word | slot 0 low, slot 0 high, slot 1 low, slot 1 high |
+
+Data addresses 0x200 to 0x3FF reach tape. A tape word holds new levels in bits 15 to 12, and bits 10 to 0 count clocks since last change, times 64 when bit 11 is set.
+
+Each word read takes 24 clocks of sck. First 8 return zeros and a flag bit last, which is 0 when a queue was empty, and 16 data bits follow.
