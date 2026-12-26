@@ -4,6 +4,7 @@
 # word 2 becomes nonzero after an update of DATA
 .equ ID_LOW 0x9477
 .equ ID_HIGH 0x4ba0
+.word 0 0 0 0
 
         wire in=uio0 ck=uio3 out=net0
         spawn echo
