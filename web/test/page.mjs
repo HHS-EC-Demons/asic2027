@@ -12,6 +12,26 @@ async function send(page, name, text) {
   console.log(`${name}, ${answer}`);
 }
 
+// gates of our layout must hold what a visitor sent, bit by bit
+async function gates(page, name) {
+  const near = () => {
+    const { reel } = document.getElementById("scene").stage;
+    return Boolean(reel.tile && reel.close[0]);
+  };
+  await page.waitForFunction(near, null, { timeout: 120000 }).catch(() => fault(`${name} has no close look`));
+  const [want, got] = await page.evaluate(() => {
+    const { reel, story } = document.getElementById("scene").stage;
+    return [story.bytes[0], reel.close[0]?.reduce((v, { bit, value }) => v | value << bit, 0)];
+  });
+  if (got !== want) fault(`${name} gates hold ${got}, not ${want}`);
+  console.log(`${name}, eight flip-flops hold ${got}`);
+}
+
+const drawn = () => {
+  const { stage } = document.getElementById("scene");
+  return stage.seen === scrollY && !stage.dirty;
+};
+
 // a software GPU is slow, so pictures come from still frames
 const three = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
 await Promise.all([["wide", 1280, 760, "uart"], ["phone", 390, 844, "spi"]].map(async ([size, width, height, kind]) => {
@@ -24,10 +44,11 @@ await Promise.all([["wide", 1280, 760, "uart"], ["phone", 390, 844, "spi"]].map(
   await read(page);
   await measure(page, `front ${size}`);
   await send(page, `${size} ${kind}`, "meet me at noon");
+  await gates(page, `${size} ${kind}`);
   const stops = await page.evaluate(() => document.getElementById("scene").stage.stops);
   for (const [i, y] of stops.entries()) {
     await page.evaluate((top) => scrollTo(0, top), y);
-    await page.waitForTimeout(2500);
+    await page.waitForFunction(drawn, null, { timeout: 120000 }).catch(() => fault(`${size} never drew scene ${i}`));
     await shoot(page, `front-${size}-${i}`, false);
   }
   await page.close();
