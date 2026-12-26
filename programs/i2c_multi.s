@@ -135,3 +135,51 @@ give:   ld y, [z]
         sub y, x, z
         bne y, 0, give
         jmp main
+
+lost:   do 1 { now: dz cz }
+        ld x, [LOST]
+        add x, 1
+        st x, [LOST]
+        jmp open
+
+# sends first address byte, z holds its read bit, then goes on as send
+addr:   ld y, [HEAD]
+        bset y, 10, ten
+        shl y, 1
+        and y, 0xfe
+        jmp first
+ten:    shr y, 7
+        and y, 6
+        or y, 0xf0
+first:  or y, z
+send:   st x, [RET]
+        ld x, [CRC]
+        rev y, y, 8
+        crc y, 8, slot1
+        st x, [CRC]
+        or y, 0x100
+        do 1 { now: }
+wbit:   mov io, y
+        do 1 { q: put }
+        do 1 { p: cz ; rise: isout }    # another controller pulling sda low refutes this
+        do 1 { p: c0 }
+        shr y, 1
+        bne y, 1, wbit
+        do 1 { q: dz }
+        do 1 { p: cz ; rise: get }
+        do 1 { p: c0 }
+        mov y, io
+        bset y, 0, stop                 # y is 1, no answer
+        ld x, [RET]
+        jr x
+
+# keeps BUSY at 1 from a start to a stop
+watch:  mov h, watch
+        wire in=uio2 ck=uio3
+moved:  do 1 { edge: is1 }              # sda moved while scl was high
+        mov x, pins
+        shr x, 3
+        and x, 1
+        xor x, 1
+        st x, [BUSY]
+        jmp moved
