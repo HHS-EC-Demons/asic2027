@@ -2,8 +2,7 @@
 
 import cocotb
 
-import asm
-from chip import fresh
+from chip import asm, fresh
 
 STEP = """
         mov x, 0xffff
