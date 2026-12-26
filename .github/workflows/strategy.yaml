@@ -17,14 +17,14 @@ jobs:
         include:
           - name: n16
             set: '{"PL_ACROSS_WEIGHT": 1.0, "PL_TARGET_DENSITY_PCT": 65}'
-          - name: n16w20
-            set: '{"PL_ACROSS_WEIGHT": 2.0, "PL_TARGET_DENSITY_PCT": 65}'
+          - name: n16aware
+            set: '{"PL_ROUTABILITY_DRIVEN": 1, "PL_TARGET_DENSITY_PCT": 65, "meta": {"substituting_steps": {"OpenROAD.GlobalPlacement": "OpenROAD.GlobalPlacement"}}}'
           - name: n14
             set: '{"PL_ACROSS_WEIGHT": 1.0, "PL_TARGET_DENSITY_PCT": 70}'
             threads: 14
-          - name: n12
-            set: '{"PL_ACROSS_WEIGHT": 1.0, "PL_TARGET_DENSITY_PCT": 75}'
-            threads: 12
+          - name: n14aware
+            set: '{"PL_ROUTABILITY_DRIVEN": 1, "PL_TARGET_DENSITY_PCT": 65, "meta": {"substituting_steps": {"OpenROAD.GlobalPlacement": "OpenROAD.GlobalPlacement"}}}'
+            threads: 14
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -72,7 +72,7 @@ jobs:
           grep -hE "repair_timing|^ *Iter|^ *[0-9]+\*? \||^ *final \|" harden.log | awk '/repair_timing/{n=0} n++<4 || /final/' | cut -c1-150
           grep -hA 14 "Final congestion report" harden.log | tail -15
           python3 .github/slow.py $(find $(ls -d runs/wokwi/*stamidpnr* | tail -1) -name max.rpt) | head -150
-          odb=$(ls runs/wokwi/*-project-placeacross/*.odb | tail -1)
+          odb=$(ls runs/wokwi/*-{project-placeacross,openroad-globalplacement}/*.odb 2> /dev/null | tail -1)
           docker run --rm -v $PWD:/w -w /w -e ODB=$odb ghcr.io/librelane/librelane:3.1.0 \
             openroad -exit -no_splash -python .github/wires.py
           odb=$(ls runs/wokwi/*-openroad-globalrouting/*.odb | tail -1)
