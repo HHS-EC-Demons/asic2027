@@ -49,3 +49,74 @@ hunt:   wire in=uio0 ck=uio1 out=uio0
         mov p, BIT
         mov q, BIT/2
         st zero, [my]
+        mov z, 0
+        do 1 { fall: ; q: get }
+        mov y, io
+seek:   do 1 { p: get ispair }  # first 1 ends sync
+        mov y, io
+        beq y, 0, seek
+        do 8 stream { p: get ispair }
+        mov y, io
+        st y, [my]
+        mov x, 0xffff
+byte:   mov y, io               # end of packet leaves from here
+        add z, 1
+        st y, [my+z]
+        crc y, 8, slot1
+        blt z, 12, byte
+        idle                    # too long to be a packet
+
+end:    mode limit
+        mov q, 300
+        mov h, reset
+        do 1 { rise: }          # j again, or a reset after 5 us
+        ld y, [my]
+        shr p, y, 4
+        xor p, y
+        and p, 15
+        bne p, 15, hunt
+        and y, 15
+        beq y, 3, data
+        beq y, 11, data
+        beq y, 2, acked
+        bne z, 2, hunt
+        mov x, 31
+        ld p, [my+1]
+        crc p, 8
+        ld q, [my+2]
+        crc q, 8
+        bne x, 6, hunt
+        shl q, 8
+        or p, q
+        and q, p, 127
+        ld x, [ADDR]
+        xor q, x
+        bne q, 0, hunt
+        shr p, 7
+        and p, 15
+        st zero, [WAIT]
+        st zero, [WANT]
+        beq y, 9, give
+        bne p, 0, hunt
+        mov q, 1
+        beq y, 13, soon
+        bne y, 1, hunt
+        mov q, 2
+soon:   st q, [WANT]
+        jmp hunt
+
+give:   beq p, 1, give1
+        bne p, 0, hunt
+        mov y, STALL
+        ld p, [FAILS]
+        bne p, 0, shake
+        ld y, [PID0]
+        ld z, [FROM]
+        ld q, [LEFT]
+        mov p, 1
+        blt q, 9, send
+        mov q, 8
+        jmp send
+give1:  mov y, NAK
+        ld p, [FULL]
+        beq p, 0, shake
