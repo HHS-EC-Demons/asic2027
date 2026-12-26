@@ -2,8 +2,7 @@
 # queue 1 gives two words per packet, where it starts and its length in bytes, plus 0x8000 if it is bad
 # packets fill a ring of words 256 to 511, one byte per word, from pid to crc
 # polynomial slot 0 must hold 0x14 for crc 5, slot 1 holds 0xa001 for crc 16 after reset
-.equ CODED 8+16+6*512   # mode lsb nrzi stuff=6
-.equ SYNC 128
+.equ RX 8+16+128+6*512  # mode lsb nrzi sync stuff=6
 .equ END 0
 .equ LAST 0x100         # marks end of a packet on queue 3
 
@@ -11,17 +10,17 @@
         wire in=uio0 ck=uio1
         spawn watch
         mov h, next
-next:   mov p, 22               # from bit 4 of a sync to middle of a first pid bit
-        mov q, 14
+next:   mov q, 14
         do 1 { rise: }          # d- rises at bits 0, 2, 4 and 6 of a sync
         mode limit
-        do 2 { rise: get }
-        mov mode, CODED
+        do 2 stream { rise: get }
+        mov p, 22               # from bit 4 of a sync to middle of a first pid bit
+        mov y, io
+        mov q, 2
+        idle
+        mov mode, RX            # bit 6 has begun, and bit 7 begins without an edge
         do 8 stream { p: get ispair }
         mov p, 5
-        mov q, 2
-        mov mode, CODED+SYNC    # by now bit 6 has begun, and bit 7 begins without an edge
-        mov y, io
         mov y, io
         xor y, 1                # first bit was held against j, not k
 byte:   push 3, y
