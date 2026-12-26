@@ -61,3 +61,103 @@ class Cable:
         self.pull = pull if pull else lambda: True      # is a device pull up on
         self.mine = None                                # what this model drives
         self.state = None
+        self.moved = Event()
+        self.log = []
+        self.eop = 0            # when an end of packet last returned to j
+        self.clash = 0
+
+    # j and k swap meaning between speeds
+    def level(self, name):
+        return {"J": (0, 1) if self.low else (1, 0), "K": (1, 0) if self.low else (0, 1),
+                "0": (0, 0)}[name]
+
+    def name(self, lv):
+        return {self.level("J"): "J", self.level("K"): "K", (0, 0): "0", (1, 1): "1"}[lv]
+
+    def theirs(self):
+        oe = int(self.chip.dut.uio_oe.value)
+        out = int(self.chip.dut.uio_out.value)
+        on = oe >> self.dp & 1, oe >> self.dm & 1
+        if on == (0, 0):
+            return None
+        if on != (1, 1):
+            raise UsbError("only one of two wires is driven")
+        return out >> self.dp & 1, out >> self.dm & 1
+
+    def settle(self):
+        them = self.theirs()
+        if them and self.mine and them != self.mine:
+            self.clash += 1
+        lv = self.mine or them or (self.level("J") if self.pull() else (0, 0))
+        if lv != self.state:
+            self.state = lv
+            self.chip.set_uio(self.dp, lv[0])
+            self.chip.set_uio(self.dm, lv[1])
+            if self.log and self.log[-1][0] == now():
+                self.log.pop()
+            self.log.append((now(), self.name(lv)))
+            self.moved.set()
+
+    async def run(self):
+        d = self.chip.dut
+        self.settle()
+        while True:
+            await First(d.uio_oe.value_change, d.uio_out.value_change, d.uo_out.value_change)
+            self.settle()
+
+    def drive(self, name):
+        self.mine = None if name is None else self.level(name)
+        self.settle()
+
+    async def say(self, body, sync=8, cut=None, stuffing=True):
+        """send a packet, sync may lose bits, cut ends it after that many bits"""
+        bits = [0] * (sync - 1) + [1] + to_bits(body)
+        out, ones = [], 0
+        for b in bits[:cut]:
+            out.append(b)
+            ones = ones + 1 if b else 0
+            if ones == 6 and stuffing:
+                out.append(0)
+                ones = 0
+        at = "J"
+        for b in out:
+            if not b:
+                at = "K" if at == "J" else "J"
+            self.drive(at)
+            await Timer(self.bit, "ps")
+        self.drive("0")
+        await Timer(2 * self.bit, "ps")
+        self.drive("J")
+        self.eop = now()
+        await Timer(self.bit, "ps")
+        self.drive(None)
+
+    async def strobe(self):
+        """low speed keep alive"""
+        self.drive("0")
+        await Timer(2 * self.bit, "ps")
+        self.drive("J")
+        self.eop = now()
+        await Timer(self.bit, "ps")
+        self.drive(None)
+
+    async def reset(self, us):
+        self.drive("0")
+        await Timer(us, "us")
+        self.drive(None)
+        self.eop = now()
+
+    async def change(self, limit):
+        self.moved.clear()
+        await First(self.moved.wait(), Timer(max(1, round(limit)), "ps"))
+        return self.moved.is_set()
+
+    async def hear(self, limit=18, spread=0.015):
+        """a packet from chip, or none if nothing starts within limit bit times"""
+        end = now() + limit * self.ideal
+        while self.name(self.state) != "K":
+            if now() >= end or not await self.change(end - now()):
+                return None
+        start = last = now()
+        self.start = start
+        bits, total = [], 0
