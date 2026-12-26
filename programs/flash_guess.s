@@ -24,12 +24,13 @@
         spawn hold3
         spawn recv
         spawn send
+        spawn busy
+        mov h, guess
 
+# all of this up to a first clock has to fit between two frames
 guess:  guard off
         wire ck=uio0
-        do 1 { now: }
         do 1 { high: }                  # until select is high
-        mov h, guess
         wire in=uio1 ck=net0
         do 1 { now: d0 }                # first command bit most copies expect
         guard net2 high
@@ -133,9 +134,9 @@ oddt:   add z, 1
 # helpers, one thread each
 letgo:  do 1 stream { rise: dz }
         sync
-gate:   guard off
+gate:   mov h, shut
+shut:   guard off
         wire ck=uio0 out=net0
-        mov h, gate
         do 1 { now: d0 }
         do 1 { fall: }
         wire ck=uio3 out=net0
@@ -165,11 +166,11 @@ again:  do 16 { rise: }
         jr y
 
 # receives every byte, runs writes, and passes on fast read addresses
-recv:   idle                            # also drops a byte nobody read
+recv:   mov y, QUIT
+        mov h, ready
+ready:  idle                            # also drops a byte nobody read
         guard off
-        mov y, QUIT
         st y, [ADDR]
-        mov h, recv
         wire ck=uio0
         do 1 { fall: }
         wire in=uio1 ck=uio3
@@ -178,11 +179,11 @@ recv:   idle                            # also drops a byte nobody read
         mov x, io
         beq x, 0x0b, fast
         ld z, [SR]
-        bset z, 0, recv
+        bset z, 0, ready
         beq x, 0x06, wren
         beq x, 0x04, wrdi
-        bne x, 0x02, recv
-        bclr z, 1, recv
+        bne x, 0x02, ready
+        bclr z, 1, ready
         mov x, io
         mov x, io
         mov z, io
@@ -192,35 +193,36 @@ byte:   mov x, io
         add z, 1
         and z, 255
         jmp byte
-wrote:  guard off
-        spawn busy
-        jmp recv
+wrote:  mov h, ready
+        push 0, x
+        jmp ready
 wren:   mov x, 2
         st x, [SR]
-        jmp recv
+        jmp ready
 wrdi:   mov x, 0
         st x, [SR]
-        jmp recv
-fast:   mov y, WAIT
-        st y, [ADDR]
+        jmp ready
+fast:   mov x, WAIT
+        st x, [ADDR]
         mov x, io
         mov x, io
         st io, [ADDR]
 drop:   mov x, io
         jmp drop
-busy:   mov x, 1
+busy:   mov p, BUSY
+        pull x, 0                       # a write has ended
+        mov x, 1
         st x, [SR]
-        mov p, BUSY
         do 1 { now: }
         do 1 { p: }
         mov x, 0
         st x, [SR]
-        halt
+        jmp busy
 
 # sends fast reads, first bits go nowhere since only a dummy byte leaves time to look
-send:   idle
+send:   mov h, quiet
+quiet:  idle
         guard off
-        mov h, send
         wire ck=uio0
         do 1 { high: }
         do 1 { fall: }
@@ -233,11 +235,11 @@ send:   idle
         mov io, 0
 poll:   ld z, [ADDR]
         bset z, 15, poll
-        bset z, 14, send
+        bset z, 14, quiet
         ld io, [z+IMG]
         wire ck=uio3 out=uio2
 next:   mov x, stat
-        bclr x, 2, send                 # a clock far too fast has ended this stream
+        bclr x, 2, quiet                # a clock far too fast has ended this stream
         add z, 1
         and z, 255
         ld io, [z+IMG]
