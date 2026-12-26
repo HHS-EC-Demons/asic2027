@@ -1,8 +1,99 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>asic2027 playground</title>
+<meta name="description" content="Run a protocol chip in your browser and watch it name an unknown device">
+<link rel="icon" href="data:,">
 <link rel="stylesheet" href="style.css">
-<h1>asic2027</h1>
-</html>
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<header>
+  <h1>asic2027 playground</h1>
+  <p>Our chip's Verilog runs in your browser. It names an unknown device by racing 16 guesses at a time.</p>
+  <nav aria-label="Views">
+    <button type="button" data-view="race" aria-pressed="true">Unknown device</button>
+    <button type="button" data-view="programs" aria-pressed="false">Programs</button>
+    <a href="https://github.com/HHS-EC-Demons/asic2027">Source</a>
+  </nav>
+</header>
+
+<main id="race">
+  <form id="device">
+    <label>Device
+      <select name="kind">
+        <option value="uart">UART</option>
+        <option value="i2c">I2C and memory</option>
+        <option value="spi">SPI flash</option>
+      </select>
+    </label>
+    <div class="group" data-kind="uart">
+      <label>Wire <select name="wire" data-wires="2"></select></label>
+      <label>Baud <select name="baud"></select></label>
+      <label class="tick"><input type="checkbox" name="inverted"> Inverted</label>
+    </div>
+    <div class="group" data-kind="i2c" hidden>
+      <label>scl wire <select name="scl" data-wires="0"></select></label>
+      <label>sda wire <select name="sda" data-wires="1"></select></label>
+      <label>Speed
+        <select name="khz"><option value="100">100 kHz</option><option value="400" selected>400 kHz</option></select>
+      </label>
+    </div>
+    <div class="group" data-kind="spi" hidden>
+      <label>Select <select name="cs" data-wires="0"></select></label>
+      <label>Clock <select name="sck" data-wires="1"></select></label>
+      <label>Data out <select name="mosi" data-wires="2"></select></label>
+      <label>Data in <select name="miso" data-wires="3"></select></label>
+      <label>Mode <select name="mode"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
+    </div>
+    <label class="wide">Message <input name="message" value="hello, which wire is this?" autocomplete="off" spellcheck="false"></label>
+    <label>Typed as
+      <select name="form"><option value="text">Text</option><option value="hex">Hex bytes</option></select>
+    </label>
+    <div class="buttons">
+      <button type="button" id="random">Random</button>
+      <button type="submit" id="run" class="main">Run</button>
+    </div>
+  </form>
+
+  <section id="answer" aria-label="Verdict">
+    <p id="verdict" role="status">Chip has not heard anything yet.</p>
+    <p id="count"></p>
+    <ol id="bytes" aria-label="Bytes read by chip"></ol>
+  </section>
+
+  <div id="stage">
+    <canvas id="waves" tabindex="0" role="img" aria-describedby="keys"
+      aria-label="Four wires over time, four tape wires as guesses hear them, and one lane for each of 16 thread slots"></canvas>
+    <aside>
+      <h2>Removed guesses</h2>
+      <ol id="log"></ol>
+    </aside>
+  </div>
+
+  <section id="controls" aria-label="Time">
+    <p id="detail" aria-live="polite">Four wires are on top. Tape shows what guesses hear, since later rounds replay a recording 8 times faster.</p>
+    <div class="bar">
+      <button type="button" id="play" disabled>Play</button>
+      <label>1 s shows
+        <select id="speed">
+          <option value="0.02">0.02 ms</option>
+          <option value="0.1">0.1 ms</option>
+          <option value="0.5" selected>0.5 ms</option>
+          <option value="2">2 ms</option>
+          <option value="10">10 ms</option>
+        </select>
+      </label>
+      <input type="range" id="head" min="0" max="1000" value="0" aria-label="Time cursor" disabled>
+      <output id="time">0.000 ms</output>
+    </div>
+    <div class="bar">
+      <span class="pair"><button type="button" id="last" disabled>Last removal</button><button type="button" id="next" disabled>Next removal</button></span>
+      <span class="pair"><button type="button" id="roundLast" disabled>Last round</button><button type="button" id="roundNext" disabled>Next round</button></span>
+      <span class="pair"><button type="button" id="all" disabled>Whole run</button><button type="button" id="out" disabled aria-label="Zoom out">−</button><button type="button" id="in" disabled aria-label="Zoom in">+</button></span>
+      <p id="keys">Arrow keys move time, page keys change round, plus and minus zoom.</p>
+    </div>
+  </section>
+</main>
