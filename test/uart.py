@@ -75,3 +75,11 @@ def decode(line, baud, bits=8, parity="none", stop=1, start=0):
                     "spare": None if end is None else (end - t0) / bit - n})
         t0 = end
     return out
+
+
+async def feed(chip, q, words):
+    """push more words than a queue holds, each once there is room"""
+    for w in words:
+        while not (await chip.frame(8, read=4))[3] >> (8 + q) & 1:
+            pass
+        await chip.push(q, [w])
