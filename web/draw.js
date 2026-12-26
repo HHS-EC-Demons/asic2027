@@ -102,4 +102,91 @@ export class Waves {
     }
     return best;
   }
+
+  // ---- drawing ----
+  draw() {
+    const { ctx, color, trace } = this;
+    this.layout();
+    ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0);
+    ctx.clearRect(0, 0, this.w, this.h);
+    ctx.font = `12px ${this.font}`;
+    ctx.textBaseline = "middle";
+    ctx.lineWidth = 1;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(this.gutter, 0, this.w - this.gutter, this.h);
+    ctx.clip();
+    if (trace?.wires) this.drawRun();
+    ctx.restore();
+
+    for (const row of this.rows) this.label(row);
+    this.stroke(this.gutter + 0.5, HEAD, this.gutter + 0.5, this.bottom, color.line);
+    this.axis();
+    if (trace) this.cursor();
+    else {
+      ctx.fillStyle = color.dim;
+      ctx.textAlign = "center";
+      ctx.fillText(this.idle, (this.gutter + this.w) / 2, HEAD + 60, this.w - this.gutter - 20);
+      ctx.textAlign = "left";
+    }
+  }
+
+  drawRun() {
+    const { ctx, color, trace } = this;
+    const lanes = this.rows.filter((r) => r.slot !== undefined);
+    if (lanes.length) this.drawRounds();
+    for (const row of this.rows) if (row.wire !== undefined) this.wave(row, trace.wires[row.wire]);
+    for (const row of lanes) for (const life of trace.lanes[row.slot]) this.life(row, life);
+    // what comes after a cursor stays faint
+    ctx.globalAlpha = 0.62;
+    ctx.fillStyle = color.page;
+    const x = Math.max(this.gutter, this.x(this.head));
+    ctx.fillRect(x, 0, this.w - x, this.bottom);
+    ctx.globalAlpha = 1;
+  }
+
+  drawRounds() {
+    const { ctx, color, trace } = this;
+    trace.rounds.forEach((round, i) => {
+      const a = this.x(round.start), b = this.x(trace.rounds[i + 1]?.start ?? trace.clock);
+      if (b < this.gutter || a > this.w) return;
+      this.stroke(Math.round(a) + 0.5, 2, Math.round(a) + 0.5, this.bottom, color.line);
+      const left = Math.max(a, this.gutter) + 5;
+      const text = [`round ${i + 1} ${this.title(round)}`, `${i + 1}`].find((t) => ctx.measureText(t).width < b - left - 3);
+      ctx.fillStyle = color.dim;
+      if (text) ctx.fillText(text, left, HEAD / 2);
+    });
+  }
+
+  wave({ y, h }, wire) {
+    const { ctx } = this;
+    const high = Math.round(y + h * 0.2) + 0.5, low = Math.round(y + h * 0.8) + 0.5;
+    const end = Math.min(this.to, this.trace.clock);
+    const pixel = (this.to - this.from) / (this.w - this.gutter - RIGHT);
+    let i = wire.before(this.from);
+    let level = wire.first ^ (i & 1);
+    const place = () => (level ? high : low);
+    ctx.strokeStyle = ctx.fillStyle = this.color.ink;
+    ctx.beginPath();
+    ctx.moveTo(this.gutter, place());
+    while (i < wire.n && wire.at[i] <= end) {
+      const x = this.x(wire.at[i]);
+      ctx.lineTo(x, place());
+      let j = i; // toggles closer than a pixel become one block
+      while (j + 1 < wire.n && wire.at[j + 1] <= end && wire.at[j + 1] - wire.at[j] < pixel * 1.5) j++;
+      if (j - i > 2) {
+        ctx.fillRect(x, high, Math.max(1, this.x(wire.at[j]) - x), low - high);
+        level ^= (j - i + 1) & 1;
+        ctx.moveTo(this.x(wire.at[j]), place());
+        i = j + 1;
+      } else {
+        level ^= 1;
+        ctx.lineTo(x, place());
+        i++;
+      }
+    }
+    ctx.lineTo(this.x(end), place());
+    ctx.stroke();
+  }
 }
