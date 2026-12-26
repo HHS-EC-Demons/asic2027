@@ -35,3 +35,54 @@ fresh:  mov z, 0                # bits so far, low half in x, high half in y
 bit:    wire in=ui1 ck=ui0
         mov h, other
         mode limit
+        beq z, 0, wait
+        jmp rises
+wait:   mode
+rises:  guard ui1 high
+        do 1 { rise: }          # line a first means 1
+        guard off
+        mov p, 0x8000
+        jmp check
+other:  guard off
+        mode
+        do 1 { now: get }
+        mov p, io
+        beq p, 0, ended         # neither line rose
+        wire in=ui0 ck=ui1
+        mov p, 0
+check:  bge z, 16, upper
+        shr x, 1
+        or x, p
+        jmp count
+upper:  shr y, 1
+        or y, p
+count:  add z, 1
+        mov h, lost
+        mode limit
+        mov p, HALF/2
+        do 1 { p: get is0 }     # other line rests, this one falls soon
+        mov p, io
+        do 1 { fall: }
+        jmp bit
+
+ended:  bne z, 32, lost
+        par p, x, 0xffff
+        par q, y, 0xffff
+        xor p, q
+        beq p, 0, lost
+        push 1, x
+        push 1, y
+        jmp fresh
+lost:   guard off
+        mode
+        ld p, [LOST]
+        add p, 1
+        st p, [LOST]
+        mov p, 3*HALF           # wait for null on line a, then b
+        wire ck=ui0
+        mode inv_ck
+        do 1 { now: }
+        do 1 { high: }
+        wire ck=ui1
+        do 1 { high: }
+        jmp fresh
