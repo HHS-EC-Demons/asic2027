@@ -342,7 +342,7 @@ class Root:
 
 
 class Listener(Root):
-    """a thread that hears a recording, its results are words because its pins have no exact time"""
+    """a thread that hears a recording"""
 
     def text(self, blocks, profile):
         r = self.r
@@ -410,11 +410,6 @@ def quiet(seed):
     """clocks without events, around and above 65536"""
     r = random.Random(f"quiet {seed}")
     return r.choice([r.randint(65000, 67500), r.randint(65000, 67500), r.randint(65000, 200000)])
-
-
-def by_tape(difference):
-    """whether speed of play decides this result, only thread 0 of an image listens"""
-    return difference.startswith(("alive", "path", "solo", "late", "queue 0", "mem 0 ", "mem 1 ", "mem 2 ", "mem 3 "))
 
 
 def tape_bit(seed):
