@@ -7,14 +7,16 @@ import { ns, Sim } from "./sim.js";
 const PART = 15000; // most clocks between two looks at a trace
 const MS = ns(1e6);
 
-export const MOST = { uart: 48, i2c: 32, spi: 48 }; // bytes of a message
+export const MOST = { uart: 40, i2c: 32, spi: 48 }; // bytes of a message
 
 // ---- unknown devices ----
+// says it is up before its message, as many boards do
+// dull data such as hihihi truly fits two rates, and this line keeps them apart
+const BOOT = [...new TextEncoder().encode("boot ok\r\n")];
+
 function uart(sim, choice, bytes) {
   const dev = new Uart(sim, choice);
-  const all = [...bytes];
-  while (all.length < 12) all.push(...bytes); // 8 good bytes settle a race
-  return { dev, talk: () => dev.send(all) };
+  return { dev, talk: () => dev.send([...BOOT, ...bytes]) };
 }
 
 // writes a message to a memory, then reads it back

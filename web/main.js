@@ -241,6 +241,7 @@ function showBytes() {
     const same = result.sent.every((w, i) => w === result.got[i]);
     text += ` ${heard.length} of ${result.sent.length} bytes read${same ? ", each as sent" : ", some differ from what was sent"}.`;
     if (kind === "i2c") text += " A bar marks each start.";
+    if (kind === "uart") text += " Device says boot ok before its message.";
   }
   if ($("count").textContent !== text) $("count").textContent = text;
 }
