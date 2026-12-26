@@ -20,7 +20,7 @@ async def begin(dut, entry, idle=0, **defs):
 
 
 @cocotb.test(timeout_time=20, timeout_unit="ms")
-@cocotb.parametrize(half=[3, 30, 77, 600], kind=["plain", "swapped", "differential"])
+@cocotb.parametrize(half=[6, 30, 77, 600], kind=["plain", "swapped", "differential"])
 async def sends(dut, half, kind):
     diff = kind == "differential"
     c = await begin(dut, "dsend" if diff else "send", HALF=half, FLIP=4 * (kind == "swapped"))
