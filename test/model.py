@@ -34,6 +34,8 @@ QUIRKS = {
     "stuck write",      # a write of io beside a stream waits for a read, even after its stream ended
     "lost write",       # a word written to io just as another is delivered gets lost
     "idle meets fail",  # a claim that fails on a clock of idle still leads to h
+    "idle before high", # idle while high waits for ck to rise counts later delays from idle plus p
+    "claim keeps bits", # a failed claim instruction does not restart a count of bits for stuff
 }
 
 
@@ -551,6 +553,8 @@ class Model:
         if claim and not yes:
             if th.alone:
                 self.to_handler(th)
+                if "claim keeps bits" not in self.quirks:
+                    th.count = 0
             else:
                 self.end(th)
             return
@@ -586,9 +590,18 @@ class Model:
             self.irq = 1
         elif op == 11:
             failed = bool(th.run and self.timing.exact and self.last_event(th, c))
-            if th.run and "t beside stream" in self.quirks:
-                th.t = th.run.due
-            th.run, th.failed, th.out, th.word = None, failed, None, None
+            if th.run:
+                th.t = self.running(th, c)
+            th.run, th.failed, th.out, th.word, th.count = None, failed, None, None, 0
+
+    def running(self, th, c):
+        """time of last event and any delay that runs already"""
+        b, wire = th.run, th.r[PINS] >> 5 & 31
+        if b.first or b.events[b.at].trig != HIGH:
+            return b.due
+        if (self.lv >> wire & 1) ^ th.mode.inv_ck:
+            return self.highest(th)
+        return self.clock(th, c) + th.r[P] if "idle before high" in self.quirks else th.t
 
     def last_event(self, th, c):
         """an event on a clock of idle still drives wires, returns whether its claim failed"""
