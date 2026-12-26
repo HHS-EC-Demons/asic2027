@@ -2,7 +2,7 @@
 #   send   out uo0, queue 0 takes samples, left first, silence marked invalid fills any gap
 #   hear   in ui0, either polarity, queue 1 gives samples, left first
 # words 32 to 43 hold channel status to send, 48 to 59 channel status heard
-# a cell is 9.765625 clocks, so two threads share a clock of 625 per 64 cells on net0
+# a cell is 9.765625 clocks, so net0 flips 64 times per 625 clocks
 .equ CELLS 0            # 4 bits as 8 cells, first cell lowest, 0 flips a line
 .equ STATUS 32
 .equ HEARD 48
@@ -20,7 +20,15 @@
 
 send:   spawn port
         spawn fill
-frame:  ld y, [FRAME]
+frame:  ld y, [HEAD]            # both sides go silent, or none
+        ld z, [TAIL]
+        sub y, z
+        and y, 31
+        mov z, 0
+        blt y, 2, none
+        mov z, 1
+none:   st z, [my+1]
+        ld y, [FRAME]
         mov q, LEFT
         bne y, 0, left
         mov q, BLOCK
@@ -35,11 +43,10 @@ same:   st y, [FRAME]
         jmp frame
 
 half:   push 2, q
-        ld y, [TAIL]
-        ld z, [HEAD]
         mov q, 1                # not valid
-        xor x, y, z
+        ld x, [my+1]
         beq x, 0, cells
+        ld y, [TAIL]
         mov z, y
         and z, 15
         ld x, [z+RING]
@@ -106,52 +113,56 @@ port:   mode lsb nrzi
 feed:   pull io, 2
         jmp feed
 
-ticks:  mode                    # cells last 10 10 10 9 clocks, and once per 64 a 10 replaces a 9
-        wire ck=net0
-        mov q, 20
+ticks:  mode                    # 9 and 10 clocks per cell, spread so no edge strays half a clock
+        wire out=net0
         mov p, 100
-        do 1 { now: }
-        spawn falls
-        mov p, 90
-        do 1 { p: }
-rises:  mov p, 20
-        do 1 { p: c1 ; q: c1 }
-        mov p, 19
-        do 15 { p: c1 ; q: c1 }
-        jmp rises
-falls:  do 1 { p: }
-fall:   mov p, 20
-        do 1 { p: c0 ; q: c0 }
-        mov p, 19
-        do 15 { p: c0 ; q: c0 }
-        jmp fall
+        mov q, 9
+        do 1 { now: d0 }
+        do 1 { p: dflip }
+        mov x, 3
+        mov p, 10
+turn:   do 1 { p: dflip ; p: dflip }    # 10 10 10 9
+        do 1 { p: dflip ; q: dflip }
+        do 1 { p: dflip ; p: dflip }
+        do 1 { p: dflip ; q: dflip }
+        do 1 { p: dflip ; p: dflip }
+        do 1 { p: dflip ; q: dflip }
+        do 3 { p: dflip }               # 10 10 10 10 9
+        do 1 { p: dflip ; q: dflip }
+        dec x, turn
+        do 1 { p: dflip ; p: dflip }
+        do 1 { p: dflip ; q: dflip }
+        mov x, 3
+        do 1 { p: dflip ; p: dflip }
+        do 1 { p: dflip ; q: dflip }
+        do 3 { p: dflip }
+        do 1 { p: dflip ; q: dflip }
+        jmp turn
 
 # page holds this subframe, frame number, 1 for right, status word so far, odd ones, 1 for an inverted line
 hear:   st zero, [my+5]
         st zero, [ERRS]
         mov x, 0x100
         st x, [my+1]            # no block start seen yet
-        mark ui0
-        rewind 2                # falls behind while it computes, then catches up
-        wire in=tape0 ck=tape0
+        wire in=ui0 ck=ui0
         jmp find
 lost:   idle
         ld x, [my+5]
         xor x, 3
         st x, [my+5]
-find:   mov y, 0x2000           # mode tape
-        ld x, [my+5]
-        or y, x
-        mov mode, y
+find:   ld x, [my+5]
+        mov mode, x
         mov p, 25               # only a preamble stays high for 3 cells
         do 1 { now: }
         do 1 { high: }
-        mode tape lsb nrzi sync
-        mov p, 10
+        mode lsb nrzi
+        mov p, 136              # to middle of cell 16
         mov q, 5
-        do 13 { p: get }
         do 16 stream { p: get }
-        mov x, io
+        mov p, 10
+        mov z, 48
+later:  dec z, later            # edges may move timing once cell 16 has passed
+        mode lsb nrzi sync
         mov x, io
         mov x, io
         mov x, io
