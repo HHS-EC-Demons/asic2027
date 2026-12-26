@@ -121,3 +121,82 @@ class Device:
                 self.pad[i] = await self.byte()
         elif cmd == 0xBE:
             await self.send(self.pad + [crc8(self.pad)])
+
+
+# lengths a controller may use, for a 1 or a read, a 0, a reset, then least rest after a reset,
+# least slot and least recovery
+RULES = {"slow": ((1, 15), (60, 120), (480, 640), 480, 65, 5),
+         "fast": ((1, 2), (6, 15.5), (48, 80), 48, 8, 2)}
+
+
+def check_slots(lows, speed):
+    """every low pulse from a controller has to be a legal slot or reset"""
+    one, zero, reset, rest, slot, gap = RULES[speed]
+    for (t, w), (after, _) in zip(lows, lows[1:] + [(1e9, 0)]):
+        assert any(a <= w <= b for a, b in (one, zero, reset)), f"low for {w} us at {t}"
+        if w >= reset[0]:
+            assert after - t - w >= rest, f"slot too soon after a reset at {t}"
+        else:
+            assert after - t >= slot and after - t - w >= gap, f"slot too short at {t}"
+
+
+class Controller:
+    """low time of a 1 and of a 0, whole slot and sample time"""
+
+    def __init__(self, line, one=6, zero=60, slot=70, sample=15):
+        self.line = line
+        self.one, self.zero, self.length, self.sample = one, zero, slot, sample
+
+    async def reset(self, low=480):
+        w = self.line
+        w.pull(self)
+        await us(low)
+        w.pull(self, False)
+        up = await w.wait(1)
+        down = await w.wait(0, 100)
+        if down is None:
+            return False
+        end = await w.wait(1)
+        assert 15 <= down - up <= 60 and 60 <= end - down <= 240, "presence outside its limits"
+        await us(up + 480 - now())
+        return True
+
+    async def bit(self, v=1):
+        w, start = self.line, now()
+        w.pull(self)
+        await us(self.one if v else self.zero)
+        w.pull(self, False)
+        await us(start + self.sample - now())
+        got = w.level
+        await us(start + self.length - now())
+        assert w.level, "wire still low at end of a slot"
+        return got
+
+    async def write(self, data):
+        for b in data:
+            for i in range(8):
+                await self.bit(b >> i & 1)
+
+    async def read(self, n):
+        return [sum([await self.bit() << i for i in range(8)]) for _ in range(n)]
+
+    async def search(self):
+        """every rom on this wire, by dallas search"""
+        found, last = [], 0
+        while True:
+            assert await self.reset()
+            await self.write([0xF0])
+            old, bits, zero = found[-1] if found else [], [], 0
+            for i in range(1, 65):
+                a, b = await self.bit(), await self.bit()
+                assert not (a and b), "nobody answered"
+                if a == b:
+                    a = old[i - 1] if i < last else int(i == last)
+                    if not a:
+                        zero = i
+                bits.append(a)
+                await self.bit(a)
+            found.append(bits)
+            last = zero
+            if not last:
+                return [[sum(r[j * 8 + i] << i for i in range(8)) for j in range(8)] for r in found]
