@@ -30,12 +30,18 @@ module family #(
   reg [N-1:0] same[0:N-1];
   reg [N-1:0] used;
   reg [4:0] cnt[0:N-1];
-  reg others, lower;
+  reg others, lower, kin;
 
   always @* begin
-    for (t = 0; t < N; t = t + 1)
-      for (u = 0; u < N; u = u + 1)
-        same[t][u] = (u != t) & alive[u] & (roots[t*4+:4] == roots[u*4+:4]);
+    // each pair shares one comparator
+    for (t = 0; t < N; t = t + 1) begin
+      same[t][t] = 1'b0;
+      for (u = 0; u < t; u = u + 1) begin
+        kin = (roots[t*4+:4] == roots[u*4+:4]);
+        same[t][u] = kin & alive[u];
+        same[u][t] = kin & alive[t];
+      end
+    end
 
     for (t = 0; t < N; t = t + 1) begin
       solo[t] = ~|same[t];
