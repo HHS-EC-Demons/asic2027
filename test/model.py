@@ -386,3 +386,73 @@ class Model:
             return True
         th.pc = w & 511 if yes and not claim else th.pc + 1
         return True
+
+    def system(self, th, w, c):
+        op, a, n = w >> 26 & 15, w >> 17 & 15, w & 511
+        if op == 0:
+            self.end(th, halted=True)
+            return True
+        if op in (4, 5, 6, 7, 10, 13) and not th.alone:
+            return False
+        if op == 1:
+            return self.fork(th, n & 31)
+        if op == 2:
+            for x in list(th.family - {th}):
+                self.end(x)
+        elif op == 3 and not th.alone:
+            return False
+        elif op == 4:
+            q = self.queues[n & 7]
+            if len(q) == 16 or self.stuck(th, [a], None):
+                if a == IO and th.word is None and th.failed:
+                    self.to_handler(th)
+                    return True
+                return False
+            q.append(self.read(th, a, c))
+        elif op == 5:
+            q, target = self.queues[n & 7], w >> 21 & 15
+            if not q or self.stuck(th, [], target):
+                return False
+            self.write(th, target, q.pop(0))
+        elif op == 6:
+            self.wire(n & 31, [None, 0, 1, None][n >> 5 & 3], c)
+            th.held[n & 31] = [None, 0, 1, None][n >> 5 & 3]
+        elif op == 7:
+            return self.spawn(th, n)
+        elif op == 8:
+            if self.stuck(th, [a], None):
+                return False
+            th.pc = self.read(th, a, c) & 511
+            return True
+        elif op == 9:
+            if self.stuck(th, [], w >> 21 & 15):
+                return False
+            self.write(th, w >> 21 & 15, th.pc + 1)
+            th.pc = n
+            return True
+        elif op == 10:
+            self.irq = 1
+        elif op == 11:
+            th.run = None
+        elif op == 12:
+            if th.failed:
+                self.to_handler(th)
+                return True
+            if th.run:
+                return False
+        elif op == 13:
+            return self.record(th, n, c)
+        th.pc += 1
+        return True
+
+    def do(self, th, w, c):
+        if th.failed:
+            self.to_handler(th)
+            return True
+        if th.run:
+            return False
+        th.run = b = Burst(w, c + max(1, self.timing() - 2))
+        if th.out is not None:
+            b.word, th.out = th.out, None
+        th.pc += 1
+        return True
