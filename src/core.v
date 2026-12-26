@@ -216,7 +216,11 @@ module core #(
 
   // ---- read registers ----
   wire [31:0] d_insn = d_host ? {2'b01, 4'd4, 1'b1, 4'd0, d_hreg, 17'd0} : im_q;
-  wire [CW-1:0] dc = ctxs[d_tid*CW+:CW];
+  // a fork borrows this read port, and its displaced instruction runs again later
+  wire steal;
+  wire [3:0] r_tid = steal ? x_tid : d_tid;
+  wire [CW-1:0] dc = ctxs[r_tid*CW+:CW];
+  assign x_ctx = dc;
   wire [15:0] c_y = dc[172:157], c_z = dc[156:141], c_p = dc[140:125], c_q = dc[124:109];
   wire [15:0] c_hr = dc[108:93], c_x = dc[15:0];
   wire [16:0] c_d = dc[47:31];
@@ -266,7 +270,7 @@ module core #(
       x_insn <= 32'd0;
       {x_a, x_b, x_cx, x_cy} <= 64'd0;
     end else begin
-      x_v <= d_v & (d_host | ~die[d_tid]);
+      x_v <= d_v & ~steal & (d_host | ~die[d_tid]);
       x_host <= d_host;
       if (d_v) begin
         x_tid <= d_tid;
@@ -283,7 +287,6 @@ module core #(
   end
 
   // ---- execute ----
-  assign x_ctx = ctxs[x_tid*CW+:CW];
   wire [1:0] op = x_insn[31:30];
   wire [3:0] fn = x_insn[29:26];
   wire is_ev = (op == 2'b00), is_alu = (op == 2'b01), is_br = (op == 2'b10), is_sys = (op == 2'b11);
@@ -361,6 +364,7 @@ module core #(
 
   // ---- fork, spawn and host start ----
   wire do_fork = x_ok & y_fork, do_spawn = x_ok & y_spawn;
+  assign steal = do_fork | do_spawn;
   wire h_go = h_start & ~(x_live & (y_fork | y_spawn));
   wire [3:0] new_root;
   wire [N-1:0] f_sel;
