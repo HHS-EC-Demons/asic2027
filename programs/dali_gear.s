@@ -41,8 +41,8 @@ recall: st z, [0]
         jmp hunt
 answer: do 14 { p: }            # wait about 6 ms
         mode                    # high bit first
-        mov io, z
         do 1 { p: d0 ; p: d1 }
+        mov io, z
         do 8 { p: putn ; p: put }
         do 5 { p: d1 }
         jmp hunt

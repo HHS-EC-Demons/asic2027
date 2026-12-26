@@ -9,8 +9,8 @@
 loop:   pull x, 0
         mode                    # high bit first
         mov q, TE
-        mov io, x
         do 1 now { p: d0 ; p: d1 }      # start bit, a one is low then high
+        mov io, x
         do 16 { p: putn ; p: put }
         do 5 { p: d1 }          # two stop bits
         mode inv_in limit
