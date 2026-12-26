@@ -31,6 +31,104 @@ def case(name):
         prog.data.setdefault(i, 0xEE00 + i)
     return Case(prog, changes, **kw)
 
+ask("pad to pad", """
+        wire ck=ui1 out=uo0
+        mov p, 7
+        do 1 { rise: d1 ; p: d0 }
+        do 1 { p: d1 }
+        sync
+        mov x, t
+        st x, [0]
+""", {"ui1": [100]})
+ask("time of an edge", "sync\n mov x, t\n st x, [0]\n")
+ask("edges while no burst runs", """
+        wire ck=ui1 out=uo0
+        mov p, 9
+        do 1 { rise: d1 }
+        do 1 { fall: d0 }
+        do 1 { p: d1 }
+""", {"ui1": [100, 101, 200, 210]})
+ask("high long before", """
+        wire ck=ui1 out=uo0
+        mov p, 20
+        mov q, 100
+        do 1 { q: d1 }
+        do 1 { high: d0 }
+        sync
+        mov x, t
+        do 1 { q: d1 }
+        st x, [0]
+""", {"ui1": [10]})
+ask("high after a rise", """
+        wire ck=ui1 out=uo0
+        mov p, 20
+        mov q, 100
+        do 2 { high: d1 ; q: d0 }
+        do 1 { q: d1 }
+        sync
+        mov x, t
+        st x, [0]
+""", {"ui1": [10, 25, 40, 90]})
+ask("two gets each round", """
+        wire in=ui1
+        mov p, 20
+        do 4 { p: get ; p: get }
+        mov x, io
+        st x, [0]
+""", {"ui1": [15, 35, 75, 115, 135]})
+ask("two puts each round", """
+        wire out=uo0
+        mov p, 20
+        mov io, 0xA5
+        do 4 { p: put ; p: put }
+        mov io, 0xA5
+        do 4 { p: putn ; p: put }
+        mode lsb
+        mov io, 0xA5
+        do 4 { p: put ; p: d0 }
+""")
+ask("get and put", """
+        wire in=ui1 out=uo0
+        mov p, 20
+        mov io, 0xABC5
+        do 5 { p: put ; p: get }
+        mov x, io
+        st x, [0]
+        mode lsb
+        mov io, 0xABC5
+        do 5 { p: put ; p: get }
+        mov x, io
+        st x, [1]
+        mov io, 0xABC5
+        do 5 { p: get }
+        mov x, io
+        st x, [2]
+""", {"ui1": [50, 90, 130, 290, 370, 450]})
+ask("nrzi out", """
+        wire out=uo0
+        mode nrzi
+        mov p, 20
+        mov io, 0xA5
+        do 8 { p: put }
+        do 1 { p: d1 }
+        mov io, 0xA5
+        do 8 { p: put }
+        do 1 { p: dz }
+        mov io, 0xA5
+        do 8 { p: putn }
+""")
+ask("nrzi out after release", """
+        wire out=uio0
+        mode nrzi
+        mov p, 20
+        mov io, 0xA5
+        do 4 { p: put }
+        do 1 { p: d0 }
+        do 1 { p: dz }
+        mov io, 1
+        do 4 { p: put }
+""")
+
 
 @cocotb.test()
 async def answers(dut):
