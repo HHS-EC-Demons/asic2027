@@ -3,7 +3,9 @@ read_verilog -sv src/top.v src/core.v src/thread.v src/family.v src/alu.v src/wi
 hierarchy -check -top tt_um_hhs_asic2027
 synth -top tt_um_hhs_asic2027 -noabc
 dfflibmap -liberty slow.lib
-abc -liberty slow.lib -D 14000 -script +strash;ifraig;scorr;dch,-f;map,-B,0.9;topo;buffer,-c;upsize;dnsize;stime,-p
+abc -liberty slow.lib -D 14000
 tee -a area.log stat -liberty slow.lib
 flatten
+opt_clean
+abc -liberty slow.lib -D 14000 -script +strash;&get,-n;&dch,-f;&nf;&put;buffer,-c;upsize,-D,14000;dnsize,-D,14000;stime,-p
 tee -a area.log stat -liberty slow.lib

@@ -23,7 +23,8 @@ jobs:
       - name: synthesis
         run: |
           yosys -q -l area.log -s tools/area.ys
-          grep -E "Chip area|cells|dfrbp|Delay|Warning: Latch" area.log | tail -60
+          grep -E "Chip area|Delay|Warning|Error" area.log | grep -v "list of registers" | tail -60
+          grep -E "Path *[0-9]" area.log | tail -60
       - uses: actions/upload-artifact@v7
         with:
           name: area
