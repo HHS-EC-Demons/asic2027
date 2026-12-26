@@ -115,8 +115,9 @@ async def rx_rate(dut, baud):
         await Timer(round(3e12 / baud), "ps")
         got = [v for v in await c.pull(1, 16) if v is not None]
         res.append(got == data)
-    dut._log.info(f"rx at {baud} gives {res}, late {(await c.status())['late']}")
     assert all(res)
+    if baud <= 6e6:                 # above that a start bit is checked one clock late
+        assert (await c.status())["late"] == 0
 
 
 @cocotb.test()
