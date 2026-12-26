@@ -14,30 +14,39 @@
         pin uo0, high
         mov p, BIT
         wire in=ui0 ck=ui0 out=uo0
+        mov y, 0
         bne p, 0, known
-find:   fork 8                  # one copy per rate, all silent
+find:   mov y, 0
+split:  fork 8                  # one copy per rate, all silent
         add z, x, RATES
         ld p, [z]
-known:  shr y, p, 2             # sample at 11 sixteenths
-        sub q, p, y
-        shr y, p, 4
-        sub q, y
+known:  shr z, p, 2             # sample at 11 sixteenths
+        sub q, p, z
+        shr z, p, 4
+        sub q, z
         st p, [my+15]
-        shl y, p, 3             # nine and a half bits
-        add y, p
-        shr z, p, 1
-        add y, z
-        st y, [my+13]
         st zero, [my+14]        # sender not started
+        bne y, 0, sof
         mov y, BIT
         beq y, 0, quiet
         jal y, join
 
-quiet:  mode                    # wait for a free bus
-        ld p, [my+13]
+quiet:  mode                    # wait for ten high bits
+        mov z, 130              # more low bits than any frame has
         do 1 { now: }
-        do 1 { high: }
-        ld p, [my+15]
+again:  mov y, 10
+one:    do 1 { p: get }
+        mov x, io
+        bne x, 0, high1
+        dec z, again
+        jmp hush
+high1:  dec y, one
+        ld y, [my+14]
+        bne y, 0, sof
+        bne p, 1200, sof
+        cut                     # silence at a slowest rate, so every rate starts afresh
+        mov y, 1
+        jmp split
 sof:    mov h, sof
         mode lsb stuff=5 same sync
         do 1 { fall: ; q: get is0 }
