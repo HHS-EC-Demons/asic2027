@@ -45,3 +45,72 @@ function split(text, cut) {
   const i = text.indexOf(cut);
   return i < 0 ? [text, ""] : [text.slice(0, i), text.slice(i + cut.length)];
 }
+
+// ---- numbers, worked out with whole numbers of any size as python does ----
+const LEVEL = [["|"], ["^"], ["&"], ["<<", ">>"], ["+", "-"], ["*", "//", "/", "%"]];
+const floor = (a, b) => (a % b !== 0n && a < 0n !== b < 0n ? a / b - 1n : a / b);
+const OPS = {
+  "|": (a, b) => a | b,
+  "^": (a, b) => a ^ b,
+  "&": (a, b) => a & b,
+  "<<": (a, b) => a << b,
+  ">>": (a, b) => a >> b,
+  "+": (a, b) => a + b,
+  "-": (a, b) => a - b,
+  "*": (a, b) => a * b,
+  "//": floor,
+  "/": floor,
+  "%": (a, b) => a - floor(a, b) * b,
+};
+
+function number(text, names) {
+  const bad = () => stop(`cannot read number ${text}`);
+  const token = /\s*(0[xX][\da-fA-F]+|0[bB][01]+|0[oO][0-7]+|\d+|[A-Za-z_]\w*|<<|>>|\/\/|[-+*/%|&^~()])/y;
+  const list = [];
+  const src = text.trim();
+  while (token.lastIndex < src.length) {
+    const m = token.exec(src);
+    if (!m) bad();
+    list.push(m[1]);
+  }
+  let at = 0;
+
+  function atom() {
+    const t = list[at++];
+    if (t === undefined) bad();
+    if (t === "-") return -atom();
+    if (t === "~") return ~atom();
+    if (t === "(") {
+      const v = level(0);
+      if (list[at++] !== ")") bad();
+      return v;
+    }
+    if (/^\d/.test(t)) return /^0\d*[1-9]/.test(t) ? bad() : BigInt(t);
+    if (!/^[A-Za-z_]/.test(t)) bad();
+    if (!has(names, t)) stop(`unknown name ${t}, define it with .equ or a label`);
+    return names[t];
+  }
+
+  function level(n) {
+    if (n === LEVEL.length) return atom();
+    let v = level(n + 1);
+    while (LEVEL[n].includes(list[at])) {
+      const op = list[at++];
+      const b = level(n + 1);
+      if (b === 0n && (op === "/" || op === "//" || op === "%")) bad();
+      if (b < 0n && (op === "<<" || op === ">>")) bad();
+      v = OPS[op](v, b);
+    }
+    return v;
+  }
+
+  const v = level(0);
+  if (at !== list.length) bad();
+  return v;
+}
+
+function fit(v, bits, what) {
+  const top = 1n << BigInt(bits);
+  if (v < -(top >> 1n) || v >= top) stop(`${what} ${v} does not fit in ${bits} bits`);
+  return Number(v & (top - 1n));
+}
