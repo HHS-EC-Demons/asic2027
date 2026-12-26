@@ -109,7 +109,7 @@ class Cable:
                 ones = 0
         at = "J"
         cross = [0 if b else self.rng.uniform(0, self.skew) for b in out] + [0]
-        start = now()
+        start = now() + cross[0] / 2    # bits begin in middle of a crossing
         for i, b in enumerate(out, 1):
             if not b:
                 at = "K" if at == "J" else "J"
