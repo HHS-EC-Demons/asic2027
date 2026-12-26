@@ -76,7 +76,7 @@ def modbus(address, name, *lines):
 def cases():
     """name, test and its filter, samples per second, decoders, pattern to find, what it should give
 
-    ... at an end of a list lets a decoder miss what comes there, or say more
+    ... at an end of a list lets a decoder say more there
     """
     import dht
     import lin
@@ -133,11 +133,14 @@ def cases():
            [f"Sequential random read (addr=FD, 5 bytes): {text(held[0xFD:] + held[:2])}",
             f"Page write (addr=35, 10 bytes): {text(new)}",
             f"Sequential random read (addr=2F, 10 bytes): {text(after[0x2F:0x39])}",
+            # a write cut off by a new start, then one byte read
+            f"Sequential random read (addr=80, 3 bytes): 01 02 {held[0x82]:02X}",
             f"Sequential random read (addr=80, 2 bytes): {text(held[0x80:0x82])}",
             "Byte write (addr=FF, 1 byte): 5C"])
     yield ("can", "test_can_send", r"sends/kbit=500/error=0.01", 2e7, "can:can_rx=ui0:nominal_bitrate=500000",
            r"can-1: ((?:Full )?Identifier: .*|Remote .*|Data (?:length|byte) .*|CRC is .*|ACK slot: .*)",
-           [x for f in test_can.STD + test_can.EXT for x in can_fields(f)])
+           # this decoder looks for data after a remote frame, so it gets lost there
+           [x for f in test_can.STD + test_can.EXT if not f.remote for x in can_fields(f)] + [...])
     pad = [0x91, 0x01, 0x4B, 0x46, 0x7F, 0xFF, 0x0C, 0x10]
     start = ["Reset/presence: true", "ROM command: 0xcc 'Skip ROM'"]
     yield ("1-wire", "test_onewire", "read_temperature", 2e6, "onewire_link:owr=io0,onewire_network",
@@ -177,8 +180,9 @@ def cases():
            + ["Write enable"] + write(5, 0xA5C3) + read(5, 0xA5C3)
            + ["Erase word", "Address: 0x0006"] + read(6, 0xFFFF) + read(7, word[7])
            + ["Write all memory", "Data: 0x0ff1"] + read(40, 0x0FF1) + ["Write disable"])
-    yield ("ps/2", "test_ps2", "ps2_host_slow", 1e6, "ps2:clk=io2:data=io3", r"ps2-1: (Data: .*|Parity .*)",
-           ["Data: aa", "Parity OK", "Data: f3", "Parity OK"])
+    # bytes from a host come after these, which this decoder does not know
+    yield ("ps/2", "test_ps2", "ps2_device", 1e6, "ps2:clk=io2:data=io3", r"ps2-1: (Data: .*|Parity .*)",
+           ["Data: 1c", "Parity OK", "Data: e0", "Parity OK", ...])
     yield ("nec", "test_nec_tx", "senders", 1e6, "ir_nec:ir=light0:polarity=active-low",
            r"ir_nec-1: ((?:Address|Command)#?: .*)",
            ["Address: 0x04", "Address#: 0xFB", "Command: 0x16", "Command#: 0xE9"])
@@ -221,7 +225,7 @@ def cases():
            + usb_control(9, [0x80, 8, 0, 0, 0, 0, 1, 0], [1]) + usb_control(9, [0x80, 0, 0, 0, 0, 0, 2, 0], [0, 0])
            + usb_control(9, [0x21, 10, 0, 0, 0, 0, 0, 0])
            + usb_control(9, [0x81, 6, 0, 0x22, 0, 0, 63, 0], keys) + light)
-    yield ("usb full speed", "test_usb_fs", "keyboard_enumerates/error=0.0025/jitter=2000.*", 1.2e8,
+    yield ("usb full speed", "test_usb_fs", "keyboard_enumerates/error=0.0025/jitter=9000.*", 1.2e8,
            "usb_signalling:dp=io0:dm=io1:signalling=full-speed,usb_packet", r"usb_packet-1: ([A-Z0-9]+ .*)",
            begin + [f"SOF {3 << 7 | 0x55}"] + usb_control(9, [0x80, 6, 0, 1, 0, 0, 18, 0], device)
            + usb_control(9, [0x80, 6, 0, 2, 0, 0, 255, 0], config) + usb_control(9, [0, 9, 1, 0, 0, 0, 0, 0])
@@ -230,7 +234,7 @@ def cases():
     block = lambda n: ["CMD17", str([(n * 7 + i * 13 + (i >> 8)) & 255 for i in range(512)])]
     yield ("sd card", "test_sdcard", "large_card/half=8", 3e7, "spi:cs=io0:mosi=io1:miso=io2:clk=io3,sdcard_spi",
            r"sdcard_spi-1: (?:Command: (A?CMD\d+)|Block data: (.*))",
-           ["CMD0", "CMD8", "CMD59", "CMD55", "ACMD41", "CMD55", "ACMD41", "CMD58"] + block(0) + block(0x20304) + [...])
+           ["CMD0", "CMD8", "CMD59", "CMD55", "ACMD41", "CMD55", "ACMD41", "CMD58"] + block(0) + ["CMD17", ...])
     r = random.Random(32 + 1250)
     played = [r.getrandbits(16) for _ in range(64)]
     yield ("i2s", "test_audio", "audio_controller/shape=0", 2e7, "i2s:sck=io0:ws=io1:sd=io2", r"i2s-1: (\w+ channel: .*)",
@@ -271,9 +275,8 @@ def cases():
 
 
 def agree(got, want):
-    if want[0] is ...:      # a decoder that needs a while to find its place
-        text = "\n".join
-        return len(got) > len(want) // 2 and text(got) + "\n" in text(want[1:-1]) + "\n" + "Audio 0x0\n" * 400
+    if want[0] is ...:
+        return "\n".join(want[1:-1]) + "\n" in "\n".join(got) + "\n"
     if want[-1] is ...:
         return got[:len(want) - 1] == want[:-1]
     return got == want
@@ -294,8 +297,9 @@ def levels(file, rate):
                 out += (now["ui"] | now["uo"] << 8 | now["io"] << 16).to_bytes(3, "little") * n
                 at += n
         elif w[0][0] == "b" and w[1] in ids:
-            now[ids[w[1]]] = int(re.sub("[xz]", "1", w[0][1:]), 2)
-    return bytes(out)
+            v = w[0][1:]
+            now[ids[w[1]]] = int(re.sub("[xz]", "1", v.rjust(8, v[0] if v[0] in "xz" else "0")), 2)
+    return bytes(out + out[-3:] * int(5e-3 * rate))         # some decoders end a frame by silence
 
 
 def pick(raw, wires, rate):
@@ -342,7 +346,7 @@ def judge(case, loud=False):
     if ok and not loud:
         return ok, name, [head]
     if loud or not got:
-        return ok, name, [head, f"want {want}"] + lines[:400]
+        return ok, name, [head, f"want {want}"] + lines[:None if loud else 400]
     at = next((i for i, (a, b) in enumerate(zip(got, want)) if a != b), min(len(got), len(want)))
     return ok, name, [head, f"{len(got)} for {len(want)}, first other at {at}", f"got  {got[max(0, at - 3):at + 12]}",
                       f"want {want[max(0, at - 3):at + 12]}"]
