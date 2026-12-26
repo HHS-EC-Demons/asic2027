@@ -23,14 +23,43 @@ def part(name):
     return "core" if "u_core" in name else "top"
 
 
+def length(net):
+    """um across and up of a shortest tree over all pins of a net, some 10 percent more than a router needs"""
+    left = []
+    for t in net.getITerms():
+        b = t.getInst().getBBox()
+        left.append(((b.xMin() + b.xMax()) / 2, (b.yMin() + b.yMax()) / 2))
+    for t in net.getBTerms():
+        b = t.getBBox()
+        left.append(((b.xMin() + b.xMax()) / 2, (b.yMin() + b.yMax()) / 2))
+    across = up = 0.0
+    if not left:
+        return across, up
+    x, y = left.pop()
+    near = [(abs(a - x) + abs(b - y), x, y) for a, b in left]
+    while left:
+        i = min(range(len(left)), key=lambda k: near[k][0])
+        (x, y), (_, fx, fy) = left[i], near[i]
+        across += abs(x - fx)
+        up += abs(y - fy)
+        left[i], near[i] = left[-1], near[-1]
+        left.pop()
+        near.pop()
+        for k, (a, b) in enumerate(left):
+            d = abs(a - x) + abs(b - y)
+            if d < near[k][0]:
+                near[k] = (d, x, y)
+    return across / um, up / um
+
+
+size_of = {}
 kinds = defaultdict(lambda: [0, 0.0, 0.0])
 names = defaultdict(lambda: [0, 0.0, 0.0])
 for net in block.getNets():
     if net.getSigType() in ("POWER", "GROUND"):
         continue
     parts = {part(t.getInst().getName()) for t in net.getITerms()}
-    box = net.getTermBBox()
-    w, h = box.dx() / um, box.dy() / um
+    w, h = size_of[net.getId()] = length(net)
     slots = {p for p in parts if p.startswith("slot")}
     rest = sorted(parts - slots)
     kind = {0: "", 1: "one slot"}.get(len(slots), "many slots")
@@ -89,19 +118,21 @@ while moved:
 
 flow = defaultdict(lambda: [0, 0.0, 0.0])
 size = defaultdict(lambda: [0, 0.0, 0.0])
+pins = defaultdict(lambda: [0, 0.0, 0.0])
 word = lambda n: "none" if n == 0 else "one" if n == 1 else "many"
 for net in block.getNets():
     if net.getSigType() in ("POWER", "GROUND"):
         continue
-    box = net.getTermBBox()
-    w, h = box.dx() / um, box.dy() / um
+    w, h = size_of[net.getId()]
     a, b = bin(before[net.getId()] & SLOTS).count("1"), bin(after[net.getId()] & SLOTS).count("1")
     reach = next((k for k in (30, 100, 300, 600, 1200) if w + h < k), 9999)
-    for table, key in ((flow, f"from {word(a)} to {word(b)}"), (size, f"under {reach} um")):
+    n = net.getITermCount()
+    many = next((k for k in (2, 4, 8, 16, 32, 64, 128) if n <= k), 9999)
+    for table, key in ((flow, f"from {word(a)} to {word(b)}"), (size, f"under {reach} um"), (pins, f"to {many} pins")):
         table[key][0] += 1
         table[key][1] += w
         table[key][2] += h
-for title, table in (("slots feeding a net and fed by it", flow), ("length", size)):
+for title, table in (("slots feeding a net and fed by it", flow), ("length", size), ("pins", pins)):
     print(title)
     for key, v in sorted(table.items(), key=lambda i: -i[1][1]):
         print(f"{v[0]:7} {v[1]:9.0f} {v[2]:9.0f}  {key}")
