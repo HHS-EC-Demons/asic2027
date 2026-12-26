@@ -92,7 +92,7 @@ def run(tmp, test):
     module, _, case = test.partition(":")
     env = dict(os.environ, COCOTB_TEST_MODULES=module)
     if case:
-        env["COCOTB_TEST_FILTER"] = case + "$"
+        env["COCOTB_TEST_FILTER"] = f"'{case}$$'"  # for make, then sh
     results = f"{tmp}/results.xml"
     pathlib.Path(results).unlink(missing_ok=True)
     try:
