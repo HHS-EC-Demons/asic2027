@@ -82,7 +82,8 @@ good:   mov y, 0
 
 again:  do 1 { now: }
         do 1 { q: dz ; p: cz }
-        do 1 { high: is1 d0 ; p: c0 }   # start again
+        do 1 { high: ; high: is1 d0 }   # start again
+        do 1 { p: c0 }
 read:   mov z, 1
         jal x, addr
         mov z, RBUF
@@ -97,10 +98,12 @@ rbit:   do 1 { q: }
         and y, 255
         st y, [z]
         add z, 1
-        rev y, y, 8
         ld x, [CRC]
-        crc y, 8, slot1
+        rev q, y, 8
+        mov y, 0                        # a crc runs through y as well
+        crc q, 8, slot1
         st x, [CRC]
+        mov q, DELAY
         ld y, [REND]
         sub y, z
         do 1 { now: }
@@ -154,10 +157,12 @@ ten:    shr y, 7
 first:  or y, z
 send:   st x, [RET]
         ld x, [CRC]
-        rev y, y, 8
-        crc y, 8, slot1
+        rev q, y, 8
+        mov y, 0
+        crc q, 8, slot1
         st x, [CRC]
-        or y, 0x100
+        or y, q, 0x100
+        mov q, DELAY
         do 1 { now: }
 wbit:   mov io, y
         do 1 { q: put }
