@@ -117,3 +117,62 @@ class Display(Part):
 
     def end(self):
         self.low = self.high = 15
+
+
+class Sensor(Part):
+    """registers over 3 wires in mode 3, 200 ns a clock, first byte is read, many, and 6 address bits"""
+
+    low = high = 80
+    before = after = 5
+
+    def __init__(self, board, cs, sck, data):
+        super().__init__(board, cs, sck, data)
+        self.reg = [0xE5] + [(i * 29 + 7) & 255 for i in range(1, 64)]
+        self.off = -10**9
+
+    async def frame(self):
+        b = self.b
+        assert b.level[self.sck] == 1, "sck must idle high"
+        assert now() - self.off >= 150_000, "select was high for under 150 ns"
+        head = await self.byte()
+        at = head & 63
+        while True:
+            if head & 128:
+                for i in reversed(range(8)):
+                    await self.to(0)
+                    await Timer(40, "ns")
+                    assert not int(b.chip.dut.uio_oe.value) >> self.data & 1
+                    b.drive(self.data, self.reg[at] >> i & 1, "part")
+                    await self.to(1)
+            else:
+                self.reg[at] = await self.byte()
+            if head & 64:
+                at = (at + 1) & 63
+
+    def end(self):
+        assert now() - self.edge >= 5000, "select rose too soon after sck"
+        self.off = now()
+
+
+class Link(Part):
+    """16 bit shift register, a bit moves on 20 ns after sck falls"""
+
+    before = after = 10
+
+    def __init__(self, board, cs, sck, data, out):
+        super().__init__(board, cs, sck, data)
+        self.out = out
+        self.shift = 0
+        self.latched = []
+        board.drive(out, 0, "part")
+
+    async def frame(self):
+        while True:
+            self.b.drive(self.out, self.shift >> 15, "part")
+            bit = (await self.take([self.data]))[0]
+            self.shift = (self.shift << 1 | bit) & 0xFFFF
+            await self.to(0)
+            await Timer(20, "ns")
+
+    def let_go(self):
+        self.latched.append(self.shift)
