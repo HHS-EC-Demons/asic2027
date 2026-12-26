@@ -1,21 +1,27 @@
 """packs a finished layout for our page, every gate, every wire and what each gate computes
 
-usage pack.py RUN CELLS.lib OUT CELLS.lef MEMORY.lef...
+usage pack.py RUN CELLS.lib CELLS.gds OUT CELLS.lef MEMORY.lef...
 """
 
 import collections
 import gzip
 import json
+import re
 import struct
 import sys
 
 import read
+import shapes
 import walk
 
 NAME = "tt_um_hhs_asic2027"
 SITE, ROW = 480, 3780  # nanometres
 NONE = 0xFFFF
 SKIP = ("fill", "decap")
+SHARED, UNKNOWN = 255, 254  # who a flip-flop works for, if not one thread
+EDGE = 100  # shapes start this far left of and below their cell, in 5 nanometres
+LAYER = ("active", "gate", "contact", "metal")
+VDD, VSS, INSIDE = 13, 14, 15
 
 
 def short(kind):
@@ -23,9 +29,9 @@ def short(kind):
 
 
 def role(kind):
-    for name in ("dfrb", "lgcp", "tie", "antenna"):
+    for name in ("dfrb", "lgcp", "tie", "antenna", *SKIP):
         if short(kind).startswith(name):
-            return {"dfrb": "flop", "lgcp": "clock gate"}.get(name, name)
+            return {"dfrb": "flop", "lgcp": "clock gate", "decap": "fill"}.get(name, name)
     return "gate"
 
 
@@ -81,11 +87,38 @@ class Stream:
             print(f"  {name} {n} values, {len(gzip.compress(data, 9))} packed")
 
 
-def main(made, lib, out, *lefs):
+def owner(net, width):
+    """thread a flip-flop belongs to, by name of its net"""
+    found = re.search(r"\bslot\[(\d+)\]", net or "") or re.search(r"\bctxs\[(\d+)\]", net or "")
+    if not found:
+        return UNKNOWN if re.fullmatch(r"_\d+_", net or "_0_") else SHARED
+    return int(found[1]) // (width if "ctxs" in found[0] else 1)
+
+
+def drawn(kinds, sizes, logic, gds):
+    """boxes of every kind of cell, numbers and what each box is"""
+    polygons, box, what, counts = shapes.cells(gds), [], [], []
+    for kind in kinds:
+        pins = {n: [[round(v * 200) for v in m[1:]] for m in p["metal"]] for n, p in sizes[kind]["pins"].items()}
+        code = {"VDD": VDD, "VSS": VSS, None: INSIDE}
+        code |= {n: i for i, n in enumerate(logic[kind]["in"])}
+        code |= {n: 8 + i for i, n in enumerate(logic[kind]["out"])}
+        found = shapes.describe(polygons[kind], pins)
+        counts.append(len(found))
+        for layer, x0, y0, x1, y1, pin in found:
+            box += [max(0, v + EDGE) for v in (x0, y0, x1, y1)]
+            what.append(LAYER.index(layer) * 16 + code[pin])
+    return box, what, counts
+
+
+def main(made, lib, gds, out, *lefs):
     sizes, logic = {}, read.liberty(lib)
     for path in lefs:
         sizes |= read.lef(path)
-    die, cells, nets, pins = read.layout(f"{made}/runs/wokwi/final/def/{NAME}.def")
+    final = f"{made}/runs/wokwi/final"
+    die, cells, nets, pins = read.layout(f"{final}/def/{NAME}.def")
+    slow = read.delays(f"{final}/sdf/nom_typ_1p20V_25C/{NAME}__nom_typ_1p20V_25C.sdf")
+    width = int(re.search(r"localparam CW = (\d+);", open("src/core.v").read())[1])
     of = {end: net for net, (ends, _, _) in nets.items() for end in ends if end[0] != "PIN"}
     tops = {pin: net for net, (ends, _, _) in nets.items() for where, pin in ends if where == "PIN"}
 
@@ -138,12 +171,23 @@ def main(made, lib, out, *lefs):
         lost += len(touch) - len(seen)
     print(len(moves), "moves", len(steps), "step bytes", lost, "points not reached")
 
+    fills = [k for k in logic if short(k).startswith(SKIP)]
+    box, what, counts = drawn(kinds + fills, sizes, logic, gds)
+    delay = [min(255, round(slow.get(c[2], 0) / 10)) for c in placed]
+    slot = [owner(of.get((c[2], "Q")), width) for c in placed if role(c[3]) == "flop"]
+    print("delays in 10 ps", collections.Counter(d // 10 * 10 for d in delay).most_common(12))
+    print("flip-flops per thread", sorted(collections.Counter(slot).items()))
+
     pack = Stream()
     pack.add("kind", "B", [kinds.index(c[3]) for c in placed])
     pack.add("row", "B", [(c[0] - die[1]) // ROW for c in placed])
     pack.add("site", "H", [b if a[0] != c[0] else b - (a[1] - die[0]) // SITE
                            for a, c, b in zip([(None, 0)] + placed, placed, [(c[1] - die[0]) // SITE for c in placed])])
     pack.add("turn", "B", [("N", "FN", "FS", "S").index(c[4]) for c in placed])
+    pack.add("delay", "B", delay)
+    pack.add("slot", "B", slot)
+    pack.add("box", "H", box)
+    pack.add("what", "B", what)
     pack.add("in", "H", [number.get(of.get((c[2], pin)), NONE) for c in placed for pin in logic[c[3]]["in"]])
     pack.add("layer", "B", begin[0::3])
     pack.add("x", "H", begin[1::3])
@@ -152,8 +196,11 @@ def main(made, lib, out, *lefs):
     pack.add("step", "B", steps)
     pack.save(out, {
         "die": die,
-        "kinds": [[short(k), round(sizes[k]["size"][0] * 1000 / SITE), role(k), len(logic[k]["in"]),
-                   *[f"{t:x}" if isinstance(t, int) else "" for t in logic[k]["out"].values()]] for k in kinds],
+        "kinds": [[short(k), round(sizes[k]["size"][0] * 1000 / SITE), n, role(k), len(logic[k]["in"]),
+                   *[f"{t:x}" if isinstance(t, int) else "" for t in logic[k]["out"].values()]]
+                  for k, n in zip(kinds + fills, counts)],
+        "stripes": read.stripes(f"{final}/def/{NAME}.def"),
+        "ports": {p: at[1:] for p, at in pins.items() if p not in ("VPWR", "VGND")},
         "blocks": [{"name": n, "kind": k, "x": x, "y": y, "turn": t, "size": sizes[k]["size"],
                     "pins": buses((p, number.get(of.get((n, p)), NONE)) for p in sizes[k]["pins"] if p.startswith("A_") and "BIST" not in p)}
                    for n, k, x, y, t in blocks],
