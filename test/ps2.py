@@ -66,6 +66,9 @@ class Device(Lines):
             await Timer(2, "us")
             if b.level[CLK] or b.held[CLK].get("device") == 0:
                 continue
+            await Timer(1, "us")
+            if b.level[CLK]:            # that was our own pulse ending
+                continue
             low = b.since[CLK]
             await b.rise(CLK)
             assert now() - low >= 100 * US, "clock was not held low for 100 us"
