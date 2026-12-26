@@ -107,6 +107,7 @@ module thread #(
 
   // ---- port state ----
   reg run, str, ph, first, sk, rf;
+  reg ob;   // bit this round sends
   reg lag;  // a copy starts one clock behind
   reg [ 3:0] n;
   reg [ 4:0] rem;
@@ -165,7 +166,7 @@ module thread #(
       3'd1: bad0 = raw;
       3'd2: bad0 = ~raw;
       3'd3: bad0 = raw ^ line;
-      3'd4: bad0 = bit_in ^ dr_bit;
+      3'd4: bad0 = bit_in ^ tx_bit;
       3'd5: bad0 = raw ^ ls;
       3'd6: bad0 = ~(raw ^ ls);
       default: bad0 = ~(raw ^ ck);
@@ -185,7 +186,7 @@ module thread #(
   wire st_on = |m_stuff;
   wire owe = st_on & (rc == m_stuff);
   wire st_bit = m_same & ~lb;
-  wire tx_bit = owe ? st_bit : dr_bit;
+  wire tx_bit = ph ? ob : owe ? st_bit : dr_bit;
   wire ubit = has_out ? tx_bit : bit_in;
   wire [2:0] rc_run = m_same ? ((rc != 3'd0 && ubit == lb) ? rc + 3'd1 : 3'd1)
                              : (ubit ? rc + 3'd1 : 3'd0);
@@ -318,6 +319,7 @@ module thread #(
       mode <= 14'd0;
       guard <= 7'd0;
       ago <= 17'd0;
+      ob <= 1'b0;
       lag <= 1'b0;
       hs <= H_EMPTY;
       {ls, lb, dv, doe, cv, coe, dd, cd, ckd, ind} <= 10'd0;
@@ -345,6 +347,7 @@ module thread #(
       ind <= in;
       lag <= 1'b0;
       ago <= ago_n;
+      if (~ph) ob <= tx_bit;
 
       // registers
       if (wb_en) begin
