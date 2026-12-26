@@ -48,6 +48,7 @@ class Cable:
         self.moved = Event()
         self.log = []
         self.jitter = 0         # most an edge moves
+        self.skew = 0           # longest both wires are low or high as they cross
         self.rng = random.Random(1)
         self.eop = 0            # when an end of packet last returned to j
         self.clash = 0
@@ -55,7 +56,7 @@ class Cable:
     # j and k swap meaning between speeds
     def level(self, name):
         return {"J": (0, 1) if self.low else (1, 0), "K": (1, 0) if self.low else (0, 1),
-                "0": (0, 0)}[name]
+                "0": (0, 0), "1": (1, 1)}[name]
 
     def name(self, lv):
         return {self.level("J"): "J", self.level("K"): "K", (0, 0): "0", (1, 1): "1"}[lv]
@@ -107,12 +108,16 @@ class Cable:
                 out.append(0)
                 ones = 0
         at = "J"
+        cross = [0 if b else self.rng.uniform(0, self.skew) for b in out] + [0]
         start = now()
         for i, b in enumerate(out, 1):
             if not b:
                 at = "K" if at == "J" else "J"
+                if self.skew:
+                    self.drive(self.rng.choice("01"))
+                    await Timer(1 + round(cross[i - 1]), "ps")
             self.drive(at)
-            until = start + i * self.bit + self.rng.uniform(-self.jitter, self.jitter)
+            until = start + i * self.bit + self.rng.uniform(-self.jitter, self.jitter) - cross[i] / 2
             await Timer(round(until - now()), "ps")
         self.drive("0")
         await Timer(2 * self.bit, "ps")
