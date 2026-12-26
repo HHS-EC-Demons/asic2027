@@ -1043,11 +1043,11 @@ ask("sync skips a bit", """
         st x, [0]
 """, {"ui2": [90, 240]})
 
-BUGS = ("high counts from a rise it did not see", "claim instruction fails while counting bits",
+BUGS = ("high counts from a rise it did not see", "idle before ck rises for high",
         "get before put in one round", "claim on a word after get", "time read beside a stream",
         "a long silence on tape", "open drain on an inverted wire", "second put of a stuffed bit",
         "idle after a stream heard nothing for long", "release of an inverted net",
-        "words nobody reads beside words to send", "idle before ck rises for high")
+        "words nobody reads beside words to send")
 ask(BUGS[2], """
         wire in=ui1 out=uo0
         mov p, 100
@@ -1165,7 +1165,7 @@ ask(BUGS[0], """
         mov p, 200
         do 1 { high: d0 }
 """, {"ui1": [10]})
-ask(BUGS[1], """
+ask("claim instruction fails while counting bits", """
         wire out=uo0
         mode stuff=3
         mov p, 100
@@ -1178,7 +1178,7 @@ bad:    mov io, 3
         do 2 { p: put }
         do 1 { p: d0 }
 """)
-ask(BUGS[11], """
+ask(BUGS[1], """
         wire ck=ui1 out=uo0
         mov p, 200
         do 1 stream { high: }
@@ -1217,6 +1217,8 @@ poll:   mov x, pins             # ui2 rises at 330
         bclr x, 10, poll
         idle
         do 2 { p: d0 ; p: d1 }
+        mov io, 3
+        do 2 { p: put }         # sends that bit first
         sync
         mov x, 1
         st x, [0]
@@ -1232,6 +1234,8 @@ ask("guard with a stuffed bit due", """
         halt
 bad:    guard off
         do 2 { p: d0 ; p: d1 }
+        mov io, 3
+        do 2 { p: put }
 """, {"ui2": [350]})
 ask("limit with a stuffed bit due", """
         wire in=ui2 ck=ui1 out=uo0
