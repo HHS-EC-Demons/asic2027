@@ -161,3 +161,75 @@ find:   mov y, 0x2000           # mode tape
         mov x, io
         mov x, io
         mov x, io
+sub:    mov x, io
+begin:  and z, x, 255
+        mov y, 1
+        beq z, 0x96, side
+        mov y, 0
+        beq z, 0x36, side
+        bne z, 0xc6, lost
+        st zero, [my+1]
+side:   st y, [my+2]
+        shr x, 8
+        jal y, pack
+        st x, [my+4]
+        mov x, io
+        jal y, pack
+        ld y, [my+4]
+        xor y, x
+        st y, [my+4]
+        shr x, 4                # slots 8 to 11 lie below 16 bits
+        st x, [my]
+        mov x, io
+        jal y, pack
+        ld y, [my+4]
+        xor y, x
+        st y, [my+4]
+        shl x, 4
+        ld y, [my]
+        or x, y
+        st x, [my]
+        mov x, io
+        jal y, pack
+        ld y, [my+4]
+        xor y, x
+        par y, y, 255
+        beq y, 0, even
+        ld y, [ERRS]
+        add y, 1
+        st y, [ERRS]
+even:   shl y, x, 12
+        ld z, [my]
+        or y, z
+        push 1, y
+        ld y, [my+2]
+        bne y, 0, sub
+        ld z, [my+1]            # status comes one bit per frame, from its left half
+        bge z, 192, sub
+        shl x, 9
+        and x, 0x8000
+        ld y, [my+3]
+        shr y, 1
+        or y, x
+        st y, [my+3]
+        add x, z, 1
+        st x, [my+1]
+        and x, 15
+        bne x, 0, sub
+        shr z, 4
+        st y, [z+HEARD]
+        jmp sub
+
+pack:   xor x, 0xffff           # odd cells hold inverse bits
+        shr x, 1
+        and x, 0x5555
+        shr z, x, 1
+        or x, z
+        and x, 0x3333
+        shr z, x, 2
+        or x, z
+        and x, 0x0f0f
+        shr z, x, 4
+        or x, z
+        and x, 255
+        jr y
