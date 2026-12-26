@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>asic2027</title>
+<meta name="description" content="Hide a message on four wires and watch our chip read every letter">
+<meta name="theme-color" content="#04120b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' rx='1.5' fill='%231c7a45'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%23ffb43a'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{ "imports": { "three": "./three/three.module.min.js", "three/addons/": "./three/addons/" } }</script>
+<script type="module" src="main.js"></script>
+</head>
+<body data-state="busy">
+<canvas id="scene" aria-hidden="true"></canvas>
+<header>
+  <a href="./">asic2027</a>
+  <nav><a href="lab.html">Lab</a><a href="https://github.com/HHS-EC-Demons/asic2027">Code</a></nav>
+</header>
+<main>
+  <section id="top">
+    <h1>This chip cracks unknown signals</h1>
+    <form id="send">
+      <label for="message">Your secret message</label>
+      <div><input id="message" name="message" value="hello world" maxlength="32" required autocomplete="off" spellcheck="false" enterkeyhint="send"><button>Send</button></div>
+    </form>
+    <p id="answer" role="status"></p>
+  </section>
+  <section><h2>Four wires arrive with no labels</h2></section>
+  <section><h2>16 guesses listen at once</h2></section>
+  <section><h2>Wrong guesses go dark</h2></section>
+  <section><h2>One guess left reads every letter</h2></section>
+  <section id="end"><h2>Now write your own program</h2><a class="button" href="lab.html#view=programs">Open lab</a></section>
+</main>
+<div id="film" aria-hidden="true"><p id="word">Listening</p><p id="line"></p><button type="button" id="skip" tabindex="-1">Skip</button></div>
+</body>
+</html>
