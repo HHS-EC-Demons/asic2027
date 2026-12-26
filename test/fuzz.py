@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: Apache-2.0
+"""random programs, a seed picks everything
+
+one image holds several unrelated threads. each owns its output wires, 12 shared words
+and a queue, so a difference on one of these points at one thread
+"""
+
+import random
+
+from chip import asm
+from compare import WIRE, Case
+
+INPUTS = ["ui0", "ui1", "ui2", "ui3"] + [f"uio{i}" for i in range(8)]
+OUTPUTS = [f"uo{i}" for i in range(6)] + [f"uio{i}" for i in range(8)]
+LENGTH = 5000       # clocks of input waves
+AFTER = 1500        # clocks for programs to finish
+
+# what a thread is made of, by profile
+PROFILES = {
+    "code": dict(compute=6, memory=3, skip=3, loop=2, queue=2, timed=2, edges=1),
+    "bursts": dict(compute=1, timed=6, edges=5, high=2, guard=1, loop=1, delays=2, stream=2),
+    "coding": dict(compute=1, timed=6, edges=4, stream=2, coding=5, delays=1),
+    "guesses": dict(compute=1, memory=1, timed=2, edges=2, guess=5, delays=2, spawn=1),
+}
+
+
+def wave(r, wire, level):
+    """clocks and levels of one wire, in one of several styles"""
+    style = r.choice(["slow", "fast", "clock", "mixed", "few"])
+    lo, hi = {"slow": (40, 400), "fast": (2, 40), "clock": (0, 0), "mixed": (1, 200), "few": (300, 1500)}[style]
+    period = r.randint(5, 120)
+    k, out = r.randint(10, 200), []
+    while k < LENGTH and len(out) < 250:
+        level ^= 1
+        out.append((k, WIRE[wire], level))
+        k += period if style == "clock" else r.randint(lo, hi)
+    return out
+
+
+class Root:
+    """one random thread"""
+
+    def __init__(self, r, n, profile, outs, width):
+        self.r, self.n, self.outs, self.width = r, n, outs, width
+        self.kinds = PROFILES[profile]
+        self.lines, self.tail = [], []
+        self.labels = 0
+        self.modes = []
+
+    def put(self, *lines):
+        self.lines += lines
+
+    def label(self):
+        self.labels += 1
+        return f"r{self.n}_{self.labels}"
+
+    def text(self, blocks):
+        r = self.r
+        self.end = self.label()
+        self.put(f"r{self.n}: wire ck=ui4", f"mov h, {self.end}", "do 1 { rise: }")
+        for v in "xyz":
+            self.put(f"mov {v}, {r.getrandbits(16)}")
+        self.wires()
+        self.delays()
+        names, weights = zip(*self.kinds.items())
+        for _ in range(blocks):
+            getattr(self, r.choices(names, weights)[0])()
+        self.put(f"{self.end}: guard off", "sync")
+        for i, v in enumerate(["x", "y", "z", "t"]):
+            if v == "t":
+                self.put("mov x, t")
+            self.put(f"st {'x' if v == 't' else v}, [{self.n * 4 + i}]")
+        self.put("halt")
+        return "\n".join(self.lines + self.tail) + "\n"
+
+    # ---- settings ----
+    def wires(self):
+        r = self.r
+        data, clock = r.sample(INPUTS, 2)
+        if r.random() < 0.2:
+            clock = data
+        if len(self.outs) > 1 and r.random() < 0.4:
+            clock = self.outs[1]
+        self.out, self.ck = self.outs[0], clock
+        self.put(f"wire in={data} ck={clock} out={self.out}")
+
+    def delays(self):
+        r = self.r
+        long, short = r.randint(40, 300), r.choice([1, 2, 3, r.randint(4, 40), r.randint(40, 200)])
+        if r.random() < 0.5:
+            long, short = short, long
+        self.p, self.q = long, short
+        self.put(f"mov p, {long}", f"mov q, {short}")
+
+    def coding(self):
+        r = self.r
+        pick = [m for m in ("inv_in", "inv_ck", "inv_out", "lsb", "nrzi", "diff", "od", "sync", "limit")
+                if r.random() < 0.25]
+        if r.random() < 0.4:
+            pick += [f"stuff={r.randint(1, 7)}"] + ["same"] * r.randint(0, 1)
+        self.modes = pick
+        self.put("mode " + " ".join(pick))
+
+    # ---- compute ----
+    def value(self):
+        r = self.r
+        return r.choice([r.getrandbits(16), r.getrandbits(4), "x", "y", "z", 1 << r.randint(0, 15), 0xFFFF])
+
+    def compute(self, n=None):
+        r = self.r
+        for _ in range(n or r.randint(1, 4)):
+            op = r.choice(["mov", "add", "sub", "and", "or", "xor", "shl", "shr", "rev", "par", "crc"])
+            a, b = r.choice("xyz"), r.choice("xyzpq")
+            if op == "mov":
+                self.put(f"mov {a}, {self.value()}")
+            elif op in ("shl", "shr"):
+                self.put(f"{op} {a}, {b}, {r.randint(0, 15)}")
+            elif op == "rev":
+                self.put(f"rev {a}, {b}, {r.randint(1, 16)}")
+            elif op == "crc":
+                self.put(f"crc {b}, {r.choice([1, 8])}, slot{r.randint(0, 1)}{r.choice(['', ', wide'])}")
+            else:
+                self.put(f"{op} {a}, {b}, {self.value()}")
+
+    def memory(self):
+        r = self.r
+        v, at = r.choice("xyz"), r.choice([f"my+{r.randint(0, 15)}", f"{64 + self.n * 8 + r.randint(0, 7)}"])
+        self.put(f"st {v}, [{at}]")
+        self.compute(1)
+        self.put(f"ld {r.choice('xyz')}, [{at}]")
+
+    def skip(self):
+        r, over = self.r, self.label()
+        if r.random() < 0.5:
+            self.put(f"{r.choice(['bset', 'bclr'])} {r.choice('xyzpq')}, {r.randint(0, 15)}, {over}")
+        else:
+            self.put(f"{r.choice(['beq', 'bne', 'blt', 'bge'])} {r.choice('xyz')}, "
+                     f"{r.choice([r.getrandbits(13), r.getrandbits(3)])}, {over}")
+        self.compute()
+        self.put(f"{over}: xor x, 1")
+
+    def loop(self):
+        """body keeps z, which counts rounds"""
+        top = self.label()
+        self.put(f"mov z, {self.r.randint(1, 4)}", f"{top}: add y, x")
+        self.timed(keep="xy")
+        self.put(f"dec z, {top}")
+
+    def queue(self):
+        r = self.r
+        n = r.randint(1, 5)
+        for _ in range(n):
+            self.put(f"push {self.n}, {r.choice('xyz')}")
+            self.compute(1)
+        for _ in range(n):
+            self.put(f"pull {r.choice('xyz')}, {self.n}")
