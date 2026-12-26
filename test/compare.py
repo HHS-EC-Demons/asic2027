@@ -8,12 +8,15 @@ from cocotb.triggers import First, RisingEdge, Timer
 from cocotb.utils import get_sim_time
 
 from chip import CLK_PS, Chip
-from model import QUIRKS, Model, Timing
+from model import POLYS, QUIRKS, Model, Timing
 
 WIRE = {f"uio{i}": i for i in range(8)} | {f"ui{i}": 8 + i for i in range(5)}
 OUT = {i: f"uio{i}" for i in range(8)} | {8 + i: f"uo{i}" for i in range(6)}
 # clocks per instruction, least and most, and whether a thread starts early
-PACES = [(3, 3, True), (18, 18, False), (3, 18, False)]
+PACES = [(3, 3, True), (18, 18, False), (3, 18, False), (3, 8, True), (6, 40, False)]
+MORE = [(lo, hi, early) for lo, hi in ((3, 4), (3, 6), (4, 9), (3, 14), (7, 12), (10, 25), (3, 40))
+        for early in (True, False)] * 4
+LATER = 20000           # clocks after which a result has to be the same still
 
 
 class Host(Chip):
@@ -95,10 +98,10 @@ class Case:
     """one program, its input levels over time, and where to look afterwards"""
 
     def __init__(self, prog, waves, starts=(0,), ui=0, uio=0xFF, end=2000, mem=(), regs=(),
-                 polys=(0, 0), late=True):
+                 polys=POLYS):
         self.prog, self.waves, self.starts = prog, sorted(waves), starts
         self.ui, self.uio, self.end = ui, uio, end      # end counts clocks after first wave
-        self.mem, self.regs, self.polys, self.late = mem, regs, polys, late
+        self.mem, self.regs, self.polys = mem, regs, polys
 
 
 class Seen:
@@ -122,7 +125,7 @@ async def on_rtl(b, case, load=True):
     await b.reset(case.ui, case.uio)
     if load:
         await c.load(case.prog)
-    if case.polys != (0, 0):
+    if case.polys != POLYS:
         await c.frame(10, addr=0, words=[p >> s & 0xFFFF for p in case.polys for s in (0, 16)])
     await c.frame(6, words=list(case.starts))
     s = Seen()
@@ -155,15 +158,27 @@ def on_model(case, begin, zero, pace=PACES[0], seed=0, kind=Model, quirks=QUIRKS
         m.start(pc)
     m.wave((zero + k, w, v) for k, w, v in case.waves)
     m.run(zero + case.end)
+    s = results(m, case)
+    s.trace = tidy(m.trace)
+    # a host reads slowly, so results that still change have no value
+    m.run(zero + case.end + LATER)
+    end = results(m, case)
+    for name in ("status", "mem", "regs", "queues"):
+        old, new = getattr(s, name), getattr(end, name)
+        setattr(s, name, {k: v if new.get(k) == v else object() for k, v in old.items()} | {
+            k: object() for k in new if k not in old})
+    return s
+
+
+def results(m, case):
     ids = {**m.done, **m.threads}
     s = Seen()
-    s.trace = tidy(m.trace)
     s.status = {"alive": sum(1 << t for t in m.threads), "irq": m.irq,
                 "solo": sum(th.alone << t for t, th in m.threads.items()),
                 "late": sum(th.late << t for t, th in ids.items())}
     s.mem = {a: m.mem[a] for first, n in case.mem for a in range(first, first + n)}
     s.regs = {t: ids[t].r[:5] if t in ids else None for t in case.regs}
-    s.queues = {q: v for q, v in enumerate(m.queues) if v}
+    s.queues = {q: list(v) for q, v in enumerate(m.queues) if v}
     return s
 
 
@@ -206,14 +221,28 @@ def differences(rtl, models):
         look(f"mem {a}", rtl.mem[a], [m.mem[a] for m in models])
     for t, r in rtl.regs.items():
         for i in range(5):
-            look(f"thread {t} {'xyzpq'[i]}", r[i], [m.regs[t] and m.regs[t][i] for m in models])
+            look(f"thread {t} {'xyzpq'[i]}", r[i], [m.regs[t][i] if isinstance(m.regs[t], list)
+                                                    else None for m in models])
     for q in set(rtl.queues).union(*(m.queues for m in models)):
-        look(f"queue {q}", rtl.queues.get(q), [m.queues.get(q) for m in models])
+        look(f"queue {q}", rtl.queues.get(q, []), [m.queues.get(q, []) for m in models])
     return bad, count
 
 
 async def check(b, case, kind=Model, load=True, quirks=QUIRKS):
     rtl = await on_rtl(b, case, load)
-    models = [on_model(case, rtl.begin, rtl.zero, pace, i, kind, quirks) for i, pace in enumerate(PACES)]
-    bad, count = differences(rtl, models)
+    models, bad, count = judge(rtl, case, kind, quirks)
     return rtl, models, bad, count
+
+
+def judge(rtl, case, kind=Model, quirks=QUIRKS):
+    """a difference counts once many more paces agree against rtl"""
+    def runs(paces, first=0):
+        return [on_model(case, rtl.begin, rtl.zero, pace, i, kind, quirks)
+                for i, pace in enumerate(paces, first)]
+
+    models = runs(PACES)
+    bad, count = differences(rtl, models)
+    if bad:
+        models += runs(MORE, len(PACES))
+        bad, count = differences(rtl, models)
+    return models, bad, count
