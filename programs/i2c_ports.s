@@ -1,13 +1,14 @@
-# sixteen 8 bit ports on one bus, scl uio2, sda uio3
+# twelve 8 bit ports on one bus, scl uio2, sda uio3
 # port n answers at address BASE plus n and is data word n, a write sets it and a read gets it
 # one copy per address waits before an address begins, and wrong ones end by themselves
 .equ BASE 0x20
-.word 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+.equ PORTS 12
+.word 0 0 0 0 0 0 0 0 0 0 0 0 0
 
         mode od
         wire in=uio3 ck=uio2 out=uio3
 moved:  mov h, other            # after a start or a stop
-        fork 16
+        fork PORTS
         add io, x, BASE
         do 7 { rise: ismatch }
         mov h, moved

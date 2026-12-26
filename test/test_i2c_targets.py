@@ -54,29 +54,29 @@ async def eeprom(dut, khz):
 
 @cocotb.test()
 @cocotb.parametrize(khz=[100, 400, 1000])
-async def sixteen_ports(dut, khz):
+async def twelve_ports(dut, khz):
     c, b, w = await setup(dut, khz, target=True)
     ctrl = i2c_bus.Controller(b, khz)
     await c.run("i2c_ports")
     rnd = random.Random(khz)
-    port = [0] * 16
-    order = list(range(16))
+    port = [0] * 12
+    order = list(range(12))
     rnd.shuffle(order)
     for n in order:
         port[n] = rnd.getrandbits(8)
         assert await ctrl.send(0x20 + n, [port[n]]) == 2
     for n in rnd.sample(order, 6):
         assert await ctrl.fetch(0x20 + n, 2) == [port[n]] * 2
-    for absent in (0x1F, 0x30, 0x60, 0x7F):
+    for absent in (0x1F, 0x2C, 0x60, 0x7F):
         assert await ctrl.send(absent, [0]) == 0
     # one transfer that visits three ports with new starts
     assert await ctrl.send(0x23, [1, 2, 3], stop=False) == 4
     await ctrl.again()
-    for v in (0x2B << 1, 0x99):
+    for v in (0x2A << 1, 0x99):
         assert await ctrl.write(v)
-    assert await ctrl.fetch(0x2C, 1, again=True) == [port[12]]
-    port[3], port[11] = 3, 0x99
-    assert await c.read(0, 16) == port
+    assert await ctrl.fetch(0x2B, 1, again=True) == [port[11]]
+    port[3], port[10] = 3, 0x99
+    assert await c.read(0, 12) == port
     # bytes for another device match no port
     assert await ctrl.send(0x55, [0x46, 0x46]) == 0
     await Timer(5, "us")
