@@ -1,6 +1,6 @@
 // assembler for the page, a port of tools/asm.py with equal words and equal messages
 
-const SLOTS = 16n; // threads of this chip
+export const SLOTS = 16; // threads of this chip
 const REGS = { x: 0, y: 1, z: 2, p: 3, q: 4, io: 5, t: 6, h: 7, pins: 8, mode: 9, guard: 10, id: 11,
   stat: 12, pc: 13, now: 14, zero: 15 };
 const WRITABLE = ["x", "y", "z", "p", "q", "io", "h", "pins", "mode", "guard"];
@@ -303,7 +303,7 @@ function encode(op, rest, names) {
   if (op === "fork") {
     need(1);
     const n = number(a[0], names);
-    if (n < 2n || n > SLOTS) stop(`fork count must be 2 to ${SLOTS}`);
+    if (n < 2n || n > BigInt(SLOTS)) stop(`fork count must be 2 to ${SLOTS}`);
     return system(1, 15, 15, Number(n));
   }
   if (op === "push") {

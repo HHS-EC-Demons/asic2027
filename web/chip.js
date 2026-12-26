@@ -1,6 +1,7 @@
 // our chip, a package with a lid, gold wires and a die, blocks lie where our layout puts them
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { SLOTS } from "./asm.js";
 import { PIN, random } from "./board.js";
 import { EPOXY, GOLD, TIN, copies, label, leg } from "./parts.js";
 
@@ -16,13 +17,14 @@ const K = DIE.w / CORE.w;
 export const dieX = (x) => (x - CORE.w / 2) * K;
 export const dieZ = (y) => (CORE.h / 2 - y) * K;
 export const STREET = 455; // free lane between both rows of guesses
-const BLOCK = { w: 170, h: 212, x: 26, step: 175.5 };
+const ROW = SLOTS / 2, STEP = 1404 / ROW; // guesses side by side
+const BLOCK = { w: STEP - 5.5, h: 212, x: 26 };
 const CAVITY = { w: 4.3, d: 2.5 };
 const BODY = 5, TOP = 0.62, SHELF = 0.3;
 
 // middle of one guess on our die
 export const home = (slot) => new THREE.Vector3(
-  dieX(BLOCK.x + (slot % 8) * BLOCK.step + BLOCK.w / 2), DIE.top, dieZ(slot < 8 ? STREET + 14 + BLOCK.h / 2 : STREET - 14 - BLOCK.h / 2));
+  dieX(BLOCK.x + (slot % ROW) * STEP + BLOCK.w / 2), DIE.top, dieZ(slot < ROW ? STREET + 14 + BLOCK.h / 2 : STREET - 14 - BLOCK.h / 2));
 
 // where one leg meets gold inside, i counts along a side from -7.5 to 7.5
 export function finger(side, i) {
@@ -128,12 +130,12 @@ function ground() {
   return slab;
 }
 
-// a small town, 16 districts for 16 guesses and three grids of memory
+// a small town, one district per guess and three grids of memory
 function town(light) {
   const rand = random(2027), at = [], tint = [], who = [];
   const color = new THREE.Color();
-  for (let slot = 0; slot < 16; slot++) {
-    const { x, z } = home(slot), nx = 13, nz = 16;
+  for (let slot = 0; slot < SLOTS; slot++) {
+    const { x, z } = home(slot), nx = Math.round(BLOCK.w / 13), nz = 16;
     const w = BLOCK.w * K / nx, d = BLOCK.h * K / nz;
     const taken = new Uint8Array(nx * nz);
     for (let k = 0; k < nz; k++) {
@@ -178,7 +180,7 @@ function town(light) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, light);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
-      attribute vec4 who; uniform vec3 slots[16]; uniform float time;
+      attribute vec4 who; uniform vec3 slots[${SLOTS}]; uniform float time;
       varying vec4 vWho; varying vec3 vLight; varying vec3 vAt; varying float vRoof;`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>
         vWho = who; vRoof = normal.y; vAt = position;
@@ -211,7 +213,7 @@ function town(light) {
 export class Chip {
   constructor(group) {
     this.light = {
-      slots: { value: Array.from({ length: 16 }, () => new THREE.Vector3()) },
+      slots: { value: Array.from({ length: SLOTS }, () => new THREE.Vector3()) },
       time: { value: 0 }, busy: { value: 1 },
     };
     this.lid = cover();

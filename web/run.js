@@ -1,5 +1,5 @@
 // whole runs for a worker or a test, tell gets every trace part and queue word as it comes
-import { assemble } from "./asm.js";
+import { SLOTS, assemble } from "./asm.js";
 import { I2cController, I2cMemory, SpiController, SpiFlash, Uart } from "./devices.js";
 import { guess } from "./names.js";
 import { ns, Sim } from "./sim.js";
@@ -170,7 +170,7 @@ function state(core) {
     return Array.from({ length: (wp - rp) & 31 }, (_, i) => core._data(128 + q * 16 + ((rp + i) & 15)));
   });
   const NAMES = ["alive", "alone", "x", "y", "z", "p", "q", "pc", "late"];
-  const threads = Array.from({ length: 16 }, (_, n) => ({
+  const threads = Array.from({ length: SLOTS }, (_, n) => ({
     ...Object.fromEntries(NAMES.map((k, i) => [k, core._slot(n, i)])),
     page: Array.from({ length: 16 }, (_, i) => core._data(256 + n * 16 + i)),
   }));

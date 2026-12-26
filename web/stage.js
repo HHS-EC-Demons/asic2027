@@ -1,5 +1,6 @@
 // one scene, one camera and one clock
 import * as THREE from "three";
+import { SLOTS } from "./asm.js";
 import { board } from "./board.js";
 import { Chip, STREET, dieZ, home } from "./chip.js";
 import { Lens } from "./lens.js";
@@ -253,7 +254,7 @@ export class Stage {
     const { story, t, chip, signals, lamps } = this;
     const words = story ? story.words(t) : { word: "", text: "", sure: false };
     let live = 0;
-    for (let i = 0; i < 16; i++) {
+    for (let i = 0; i < SLOTS; i++) {
       const [light, spark, glory] = story ? story.slotAt(i, t) : [0, 0, 0];
       chip.light.slots.value[i].set(light, spark, glory);
       lamps.set(i, light, spark, glory);

@@ -1,4 +1,5 @@
 // change lists of a run, as chip.cpp records them
+import { SLOTS } from "./asm.js";
 import { WHY } from "./names.js";
 
 export const FOREVER = 0xffffffff;
@@ -44,7 +45,7 @@ export class Trace {
     this.clock = 0; // how far this run got
     this.wires = null;
     this.last = 0;
-    this.lanes = Array.from({ length: 16 }, () => []); // lives of each slot in order
+    this.lanes = Array.from({ length: SLOTS }, () => []); // lives of each slot in order
     this.rounds = []; // one per fork
     this.ends = []; // lives a claim ended, in order
     this.mark = null; // clock on which recording began
