@@ -25,18 +25,16 @@ byte:   push 3, io
         jmp byte
 
 watch:  mov h, low              # both wires low end a packet, or an error inside it
-        mode sync               # looks at middles of bits, as wires may cross while both are low
+        mov y, LAST
+        mode sync               # wires may cross while both are low, so look at middles of bits only
         mov q, 2
-        mov p, 12
-        do 1 { now: }
+        jmp quiet
+low:    push 3, y
+quiet:  mov p, 12
+        do 1 { rise: }
         do 16 stream { p: ispair }
         mov p, 5
         sync
-low:    mov p, 24               # past both low bits, and hear stores a last byte first
-        mov y, LAST
-        push 3, y
-        do 1 { p: }
-        jmp watch
 
 keep:   mov z, 256
 fresh:  mov q, z
