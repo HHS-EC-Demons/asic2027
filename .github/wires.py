@@ -89,32 +89,44 @@ for inst, reg in zip(insts, is_reg):
         (drives if pin.isOutputSignal() else loads)[inst.getId()].append(net.getId())
         if reg and pin.isOutputSignal():
             home[inst.getId()] = part(net.getName())
-bit = lambda p: 1 << int(p[4:]) if p and p.startswith("slot") else 0
-before, after = defaultdict(int), defaultdict(int)
-for inst, reg in zip(insts, is_reg):
-    if reg:
-        for n in drives[inst.getId()]:
-            before[n] |= bit(home.get(inst.getId()))
-        for n in loads[inst.getId()]:
-            after[n] |= bit(home.get(inst.getId()))
 gates = [i.getId() for i, reg in zip(insts, is_reg) if not reg]
-moved = True
-while moved:
-    moved = False
-    for g in gates:
-        come = go = 0
-        for n in loads[g]:
-            come |= before[n]
-        for n in drives[g]:
-            go |= after[n]
-        for n in drives[g]:
-            if come & ~before[n]:
-                before[n] |= come
-                moved = True
-        for n in loads[g]:
-            if go & ~after[n]:
-                after[n] |= go
-                moved = True
+
+
+def spread(marks):
+    """marks of registers in front of and behind each net, all marks as bits of one number"""
+    before, after = defaultdict(int), defaultdict(int)
+    for inst, reg in zip(insts, is_reg):
+        if reg:
+            for n in drives[inst.getId()]:
+                before[n] |= marks(inst)
+            for n in loads[inst.getId()]:
+                after[n] |= marks(inst)
+    moved = True
+    while moved:
+        moved = False
+        for g in gates:
+            come = go = 0
+            for n in loads[g]:
+                come |= before[n]
+            for n in drives[g]:
+                go |= after[n]
+            for n in drives[g]:
+                if come & ~before[n]:
+                    before[n] |= come
+                    moved = True
+            for n in loads[g]:
+                if go & ~after[n]:
+                    after[n] |= go
+                    moved = True
+    return before, after
+
+
+def slot_of(inst):
+    p = home.get(inst.getId()) or ""
+    return 1 << int(p[4:]) if p.startswith("slot") else 0
+
+
+before, after = spread(slot_of)
 
 flow = defaultdict(lambda: [0, 0.0, 0.0])
 size = defaultdict(lambda: [0, 0.0, 0.0])
@@ -136,3 +148,40 @@ for title, table in (("slots feeding a net and fed by it", flow), ("length", siz
     print(title)
     for key, v in sorted(table.items(), key=lambda i: -i[1][1]):
         print(f"{v[0]:7} {v[1]:9.0f} {v[2]:9.0f}  {key}")
+
+# which registers long wires come from and go to
+numbers, titles = {}, []
+
+
+def title_of(inst):
+    if inst.getMaster().isBlock():
+        name = part(inst.getName())
+    else:
+        nets = [pin.getNet() for pin in inst.getITerms() if pin.isOutputSignal() and pin.getNet()]
+        name = re.sub(r"\d+", "#", nets[0].getName().replace("\\", "")) if nets else "none"
+        name = re.sub(r"^u_core\.|\bt\.|\[#\]", "", name)
+    if name not in numbers:
+        numbers[name] = len(titles)
+        titles.append(name)
+    return 1 << numbers[name]
+
+
+def short(marks):
+    names = [t for i, t in enumerate(titles) if marks >> i & 1]
+    return " ".join(names[:4]) + (f" and {len(names) - 4} more" if len(names) > 4 else "") or "pads"
+
+
+before, after = spread(title_of)
+pairs = defaultdict(lambda: [0, 0.0, 0.0])
+for net in block.getNets():
+    if net.getSigType() in ("POWER", "GROUND"):
+        continue
+    w, h = size_of[net.getId()]
+    if w > 150:
+        row = pairs[f"{short(before[net.getId()])}  TO  {short(after[net.getId()])}"]
+        row[0] += 1
+        row[1] += w
+        row[2] += h
+print("registers at both ends of wires over 150 um across")
+for key, v in sorted(pairs.items(), key=lambda i: -i[1][1])[:120]:
+    print(f"{v[0]:7} {v[1]:9.0f} {v[2]:9.0f}  {key}")
