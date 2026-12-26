@@ -74,15 +74,15 @@ ended:  bne z, 32, lost
         push 1, y
         jmp fresh
 lost:   guard off
-        mode
         ld p, [LOST]
         add p, 1
         st p, [LOST]
-        mov p, 3*HALF           # wait for null on line a, then b
+        mov h, null
+null:   guard ui1 high          # both lines rest for longer than inside a word
         wire ck=ui0
         mode inv_ck
+        mov p, HALF+HALF/2
         do 1 { now: }
         do 1 { high: }
-        wire ck=ui1
-        do 1 { high: }
+        guard off
         jmp fresh
