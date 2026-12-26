@@ -47,7 +47,7 @@ module core #(
 
   localparam CW = 174;
   genvar g;
-  integer i;
+  integer i, j;
 
   reg [16:0] now;
   always @(posedge clk or negedge rst_n)
@@ -438,9 +438,9 @@ module core #(
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      for (i = 0; i < 8; i = i + 1) begin
-        wp[i] <= 5'd0;
-        rp[i] <= 5'd0;
+      for (j = 0; j < 8; j = j + 1) begin
+        wp[j] <= 5'd0;
+        rp[j] <= 5'd0;
       end
       polys <= {32'h0000a001, 32'hedb88320};
       irq <= 1'b0;
