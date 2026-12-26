@@ -1,4 +1,4 @@
-# rc5 infrared receiver on ui0, from a demodulator that is low while it sees a carrier
+# rc5 infrared receiver on ui0, from a demodulator, low while it sees a carrier
 # queue 1 gives 13 bits, 1 (0 for commands from 64), toggle, 5 of address, 6 of command
 .equ STEP 40000         # 667 us, twice this is three quarters of a bit
 .equ LIMIT 40000

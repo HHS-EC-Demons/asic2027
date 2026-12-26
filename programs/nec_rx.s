@@ -1,4 +1,4 @@
-# nec infrared receiver on ui0, from a demodulator that is low while it sees a carrier
+# nec infrared receiver on ui0, from a demodulator, low while it sees a carrier
 # queue 1 gives a command, then its address, or only 0x100 for a repeat code
 # an address with a matching inverse comes as 8 bits, others as 16
 .equ LONG 60000         # 1 ms

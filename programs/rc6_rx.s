@@ -1,4 +1,4 @@
-# rc6 infrared receiver on ui0, from a demodulator that is low while it sees a carrier
+# rc6 infrared receiver on ui0, from a demodulator, low while it sees a carrier
 # queue 1 gives mode times 2 plus toggle, then address and command in one word
 .equ T 26667            # 444 us, half a bit
 .equ LONG 60000         # 1 ms

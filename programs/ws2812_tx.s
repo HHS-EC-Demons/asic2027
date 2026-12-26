@@ -16,7 +16,7 @@ loop:   pull x, 0
         ld y, [z]
         mov p, BIT-ZERO
         do 1 { now: }
-        shr io, y, 8            # after that do, since any do takes this word
+        shr io, y, 8            # comes after now, since any do takes a waiting word
         do 8 stream { p: d1 c1 ; q: put c0 }    # ends once io runs dry
 next:   dec x, low
         jmp done

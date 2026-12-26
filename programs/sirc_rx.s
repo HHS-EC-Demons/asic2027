@@ -1,4 +1,4 @@
-# sony sirc infrared receiver on ui0, from a demodulator that is low while it sees a carrier
+# sony sirc infrared receiver on ui0, from a demodulator, low while it sees a carrier
 # queue 1 gives a bit count, 12, 15 or 20, then bits low first, in two words if above 16
 .equ MID 54000          # 900 us, a mark lasts 600 for a 0 and 1200 for a 1
 .equ LIMIT 65000        # 1083 us without a mark ends a frame
