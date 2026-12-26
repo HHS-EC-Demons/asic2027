@@ -173,3 +173,162 @@ function address(text, names) {
 function branch(cond, a, imm, target, claim = 0) {
   return 2 << 30 | claim << 29 | cond << 26 | (imm >> 8) << 21 | a << 17 | (imm & 255) << 9 | target;
 }
+
+// ---- one instruction ----
+const system = (fn, target, source, low) => 3 << 30 | fn << 26 | target << 21 | source << 17 | low;
+
+function compute(op, a, need, names) {
+  const fn = ALU[op];
+  if (op === "mov") {
+    need(2);
+    if (READABLE.includes(a[1]) && !SECOND.includes(a[1])) {
+      // these registers only reach input a, so or with zero moves them
+      return 1 << 30 | 4 << 26 | 1 << 25 | reg(a[0], WRITABLE, "target") << 21 | REGS[a[1]] << 17;
+    }
+    a = [a[0], "zero", a[1]];
+  } else if (a.length === 2) a = [a[0], a[0], a[1]];
+  need(3, a);
+  const w = 1 << 30 | fn << 26 | reg(a[0], WRITABLE, "target") << 21 | reg(a[1], READABLE, "source") << 17;
+  if (SECOND.includes(a[2])) {
+    if (op === "rev") stop("rev takes a fixed bit count, such as rev x, 8");
+    return w | REGS[a[2]];
+  }
+  if (READABLE.includes(a[2])) stop(`${a[2]} can only be a first source`);
+  let v = number(a[2], names);
+  if (op === "rev") {
+    if (v < 1n || v > 16n) stop("rev bit count must be 1 to 16");
+    v = 16n - v;
+  }
+  return w | 1 << 25 | fit(v, 16, "number");
+}
+
+function crc(a, names) {
+  const flags = a.slice(2);
+  if (a.length < 2 || a.length > 4) stop("write crc as crc io, 8, slot1, wide");
+  const n = number(a[1], names);
+  if (n !== 1n && n !== 8n) stop("crc takes 1 or 8 bits at a time");
+  return 1 << 30 | 10 << 26 | 1 << 25 | reg(a[0], READABLE, "source") << 17 | Number(n) |
+    flags.includes("slot1") << 4 | flags.includes("wide") << 5;
+}
+
+function wire(rest) {
+  const v = { in: 31, ck: 31, out: 31 };
+  for (const item of items(rest)) {
+    const [k, name] = split(item, "=");
+    if (!has(v, k) || !has(WIRES, name)) stop(`cannot read ${item}, write wire in=ui0 ck=ui1 out=uo0`);
+    v[k] = WIRES[name];
+  }
+  return v.in | v.ck << 5 | v.out << 10;
+}
+
+function mode(rest, names) {
+  let v = 0;
+  for (const item of items(rest)) {
+    if (item.startsWith("stuff=")) v |= fit(number(item.slice(6), names), 3, "number") << 9;
+    else if (has(MODE, item)) v |= MODE[item];
+    else stop(`unknown mode ${item}`);
+  }
+  return v;
+}
+
+function guard(rest) {
+  if (rest.trim() === "off") return 0;
+  const [w, level] = split(rest.trim(), " ");
+  if (!has(WIRES, w) || !["low", "high"].includes(level.trim())) {
+    stop("write guard uio3 high, or guard off");
+  }
+  return 64 | (level.trim() === "high") << 5 | WIRES[w];
+}
+
+function encode(op, rest, names) {
+  const a = args(rest);
+  const num = (t, bits = 16) => fit(number(t, names), bits, "number");
+  const need = (n, list = a) => {
+    if (list.length !== n) stop(`${op} takes ${n} operands, got ${list.length}`);
+  };
+
+  if (op === "do") return burst(rest);
+  if (has(ALU, op)) return compute(op, a, need, names);
+  if (op === "crc") return crc(a, names);
+  if (op === "wire") return encode("mov", `pins, ${wire(rest)}`, names);
+  if (op === "mode") return encode("mov", `mode, ${mode(rest, names)}`, names);
+  if (op === "guard") return encode("mov", `guard, ${guard(rest)}`, names);
+  if (op === "ld") {
+    need(2);
+    return 1 << 30 | 11 << 26 | 1 << 25 | reg(a[0], WRITABLE, "target") << 21 | 15 << 17 | address(a[1], names);
+  }
+  if (op === "st") {
+    need(2);
+    return 1 << 30 | 12 << 26 | 1 << 25 | 15 << 21 | reg(a[0], READABLE, "source") << 17 | address(a[1], names);
+  }
+
+  if (op === "dec") {
+    need(2);
+    const both = WRITABLE.filter((r) => READABLE.includes(r));
+    return branch(6, reg(a[0], both, "counter"), 0, num(a[1], 9));
+  }
+  if (op === "jmp") {
+    need(1);
+    return branch(7, 15, 0, num(a[0], 9));
+  }
+  if (has(COND, op)) {
+    need(3);
+    return branch(COND[op], reg(a[0], READABLE, "source"), num(a[1], 13), num(a[2], 9));
+  }
+  if (op === "claim") {
+    const m = /^(\S+)\s+(\S+)\s+(.+)$/.exec(rest);
+    if (!m || !has(CLAIM, m[2])) {
+      stop("write claim x == 5, claim x != 5, claim x < 5, claim x >= 5 or claim x set 3");
+    }
+    return branch(CLAIM[m[2]], reg(m[1], READABLE, "source"), num(m[3], 13), 0, 1);
+  }
+  if (op === "fail") return branch(1, 15, 0, 0, 1);
+
+  if (has(PLAIN, op)) {
+    need(0);
+    return system(PLAIN[op], 15, 15, 0);
+  }
+  if (op === "mark") {
+    need(1);
+    if (!has(TAPE, a[0])) stop(`mark takes first of four wires, one of ${Object.keys(TAPE).join(" ")}`);
+    return system(13, 15, 15, TAPE[a[0]] << 1);
+  }
+  if (op === "rewind") {
+    need(1);
+    const step = [1n, 2n, 4n, 8n, 16n, 32n, 64n, 128n].indexOf(number(a[0], names));
+    if (step < 0) stop("rewind speed must be 1, 2, 4, 8, 16, 32, 64 or 128");
+    return system(13, 15, 15, step << 1 | 1);
+  }
+  if (op === "fork") {
+    need(1);
+    const n = number(a[0], names);
+    if (n < 2n || n > 16n) stop("fork count must be 2 to 16");
+    return system(1, 15, 15, Number(n));
+  }
+  if (op === "push") {
+    need(2);
+    return system(4, 15, reg(a[1], READABLE, "source"), num(a[0], 3));
+  }
+  if (op === "pull") {
+    need(2);
+    return system(5, reg(a[0], WRITABLE, "target"), 15, num(a[1], 3));
+  }
+  if (op === "pin") {
+    need(2);
+    if (!has(WIRES, a[0]) || !has(LEVELS, a[1])) stop("write pin uio3, low or high or off");
+    return system(6, 15, 15, LEVELS[a[1]] << 5 | WIRES[a[0]]);
+  }
+  if (op === "spawn") {
+    need(1);
+    return system(7, 15, 15, num(a[0], 9));
+  }
+  if (op === "jr") {
+    need(1);
+    return system(8, 15, reg(a[0], READABLE, "source"), 0);
+  }
+  if (op === "jal") {
+    need(2);
+    return system(9, reg(a[0], WRITABLE, "target"), 15, num(a[1], 9));
+  }
+  stop(`unknown instruction ${op}`);
+}
