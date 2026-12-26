@@ -1043,11 +1043,11 @@ ask("sync skips a bit", """
         st x, [0]
 """, {"ui2": [90, 240]})
 
-BUGS = ("high counts from a rise it did not see", "burst without bits after a wrong stuffed bit",
+BUGS = ("high counts from a rise it did not see", "claim instruction fails while counting bits",
         "get before put in one round", "claim on a word after get", "time read beside a stream",
         "a long silence on tape", "open drain on an inverted wire", "second put of a stuffed bit",
         "idle after a stream heard nothing for long", "release of an inverted net",
-        "words nobody reads beside words to send")
+        "words nobody reads beside words to send", "idle before ck rises for high")
 ask(BUGS[2], """
         wire in=ui1 out=uo0
         mov p, 100
@@ -1166,6 +1166,107 @@ ask(BUGS[0], """
         do 1 { high: d0 }
 """, {"ui1": [10]})
 ask(BUGS[1], """
+        wire out=uo0
+        mode stuff=3
+        mov p, 100
+        mov h, bad
+        mov io, 3
+        do 2 { p: put }
+        sync
+        claim x == 1
+bad:    mov io, 3
+        do 2 { p: put }
+        do 1 { p: d0 }
+""")
+ask(BUGS[11], """
+        wire ck=ui1 out=uo0
+        mov p, 200
+        do 1 stream { high: }
+poll:   mov x, pins             # ui2 rises at 1000
+        bclr x, 10, poll
+        idle
+        do 1 { p: d0 }
+""", {"ui2": [1000]}, end=3000)
+ask("idle while high counts", """
+        wire ck=ui1 out=uo0
+        mov p, 1000
+        do 1 stream { high: }
+poll:   mov x, pins             # ui2 rises at 500
+        bclr x, 10, poll
+        idle
+        do 1 { p: d0 }
+""", {"ui1": [100], "ui2": [500]}, end=3000)
+ask("idle beside an edge with a limit", """
+        wire ck=ui1 out=uo0
+        mode limit
+        mov p, 100
+        mov q, 500
+        do 1 stream { edge: }
+poll:   mov x, pins             # ui2 rises at 300
+        bclr x, 10, poll
+        idle
+        do 1 { p: d0 }
+""", {"ui1": [100], "ui2": [300]})
+ask("idle with a stuffed bit due", """
+        wire out=uo0
+        mode stuff=3
+        mov p, 100
+        mov io, 7
+        do 3 stream { p: put }
+poll:   mov x, pins             # ui2 rises at 330
+        bclr x, 10, poll
+        idle
+        do 2 { p: d0 ; p: d1 }
+        sync
+        mov x, 1
+        st x, [0]
+""", {"ui2": [330]})
+ask("guard with a stuffed bit due", """
+        wire out=uo0
+        mode stuff=3
+        mov p, 100
+        mov h, bad
+        guard ui2 high          # rises at 350
+        mov io, 7
+        do 3 { p: put }
+        halt
+bad:    guard off
+        do 2 { p: d0 ; p: d1 }
+""", {"ui2": [350]})
+ask("limit with a stuffed bit due", """
+        wire in=ui2 ck=ui1 out=uo0
+        mode stuff=2 limit
+        mov p, 100
+        mov q, 80
+        mov h, bad
+        do 4 { edge: get }
+        halt
+bad:    do 2 { p: d0 ; p: d1 }
+""", {"ui1": [50, 100]}, high=["ui2"])
+ask("idle after a burst that counted", """
+        wire out=uo0
+        mode stuff=3
+        mov p, 100
+        mov io, 3
+        do 2 { p: put }
+        sync
+        idle
+        mov io, 3
+        do 2 { p: put }
+        do 1 { p: d0 }
+""")
+ask("count goes on in a next burst", """
+        wire out=uo0
+        mode stuff=3
+        mov p, 100
+        mov io, 3
+        do 2 { p: put }
+        sync
+        mov io, 3
+        do 2 { p: put }
+        do 1 { p: d0 }
+""")
+ask("burst without bits after a wrong stuffed bit", """
         wire in=ui1 out=uo0
         mode stuff=3
         mov p, 80
