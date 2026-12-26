@@ -364,6 +364,7 @@ module core #(
   assign x_ok   = x_live & ~hurt & ~x_wait;
   // some need no look at rivals, so these arrive sooner than x_ok
   wire x_read = x_live & ~b_in;
+  wire x_tape = x_read & y_tape & t_solo;
 
   reg cond;
   always @* begin
@@ -378,7 +379,7 @@ module core #(
       default: cond = 1'b1;
     endcase
   end
-  assign x_bad  = x_read & ((is_claim & ~cond) | (y_tape & x_insn[0] & ~t_ok & t_solo));
+  assign x_bad  = (x_read & is_claim & ~cond) | (x_tape & x_insn[0] & ~t_ok);
   assign x_ev   = x_live & is_ev & ~t_rf & ~t_run;
   assign x_idle = x_read & y_idle;
   assign x_halt = x_read & y_halt;
@@ -435,7 +436,7 @@ module core #(
   wire [N-1:0] f_sel;
   wire [4:0] f_n = (x_live & y_fork) ? x_insn[4:0] : 5'd2;
   wire [4:0] f_free;
-  reg [4:0] spare;  // free slots one clock ago, too many only right after one was taken
+  reg [4:0] spare;  // most copies a fork could make one clock ago, too high only after a slot was taken
   reg took;
   family #(
       .N(N)
@@ -457,8 +458,8 @@ module core #(
   wire h_took = h_go & f_ok & ~busy;
   always @(posedge clk or negedge rst_n)
     if (!rst_n) {spare, took} <= 6'd0;
-    else {spare, took} <= {f_free, h_took};
-  assign f_ok = ~took & (spare + 5'd1 >= f_n);
+    else {spare, took} <= {f_free + 5'd1, h_took};
+  assign f_ok = ~took & (spare >= f_n);
   assign load = (do_fork | do_spawn | h_took) ? f_sel : {N{1'b0}};
   assign load_fresh = ~(do_fork | do_spawn);
   assign load_tape = ~load_fresh & taped[x_tid];
@@ -522,10 +523,10 @@ module core #(
       .clk    (clk),
       .rst_n  (rst_n),
       .pin    (pin[19:0]),
-      .mark   (x_ok & y_tape & ~x_insn[0]),
+      .mark   (x_tape & ~x_insn[0]),
       .heard  (taped[x_tid]),
       .src    (x_insn[2:1]),
-      .back   (x_ok & y_tape & x_insn[0]),
+      .back   (x_tape & x_insn[0]),
       .step   (x_insn[3:1]),
       .hold   (|hold),
       .tn     (tn),
