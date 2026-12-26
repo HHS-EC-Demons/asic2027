@@ -147,7 +147,7 @@ def cases():
            r"onewire_network-1: (.*)",
            start + ["Data: 0x44"] + start + [f"Data: 0x{b:02x}" for b in [0xBE] + pad + [onewire.crc8(pad)]])
     captured = 0b0001_00001
-    yield ("jtag", "test_jtag", "jtag_host/half=60", 1e7, "jtag:tms=io0:tdi=io1:tdo=io2:tck=io3",
+    yield ("jtag", "test_jtag", "jtag_host/half=60", 5e7, "jtag:tms=io0:tdi=io1:tdo=io2:tck=io3",
            r"jtag-1: ([ID]R T.*)",
            jtag_scan("DR", 64, 0, 0x4BA00477 << 32 | 0x06433041)
            + jtag_scan("IR", 9, 0x1FF, captured) + jtag_scan("DR", 18, 0x2BEEF, 0x2BEEF << 2 & 0x3FFFF)
