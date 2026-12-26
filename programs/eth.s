@@ -53,3 +53,58 @@ clear:  bge z, 30, full
         jmp clear
 full:   mov x, 60
         jmp frame
+
+line:   pull q, 2
+        mov x, 0xffff
+        mov y, 0xffff
+        st x, [SENDING]
+        do 1 { now: }           # start mark
+        spawn tail
+        mov p, LEAD
+        mov io, 0x55
+        do 8 stream { p: putn ; p: put }
+        mov p, 3
+        mov io, 0x55
+        mov io, 0x55
+        mov io, 0x55
+        mov io, 0x55
+        mov io, 0x55
+        mov io, 0x55
+        mov io, 0xd5
+byte:   mov io, q
+        crc q, 8, wide
+        bset q, 8, last
+        pull q, 2
+        jmp byte
+last:   xor x, 0xffff
+        xor y, 0xffff
+        mov io, x
+        shr x, 8
+        mov io, x
+        mov io, y
+        shr y, 8
+        mov io, y
+        sync
+        st zero, [SENDING]
+        mov p, 576              # 9.6 us between frames
+        do 1 { p: }
+        mov p, 3
+        jmp line
+
+tail:   ld p, [SPAN]            # line must end high for 300 ns, then rest
+        do 1 { p: d1 }
+        mov p, 18
+        do 1 { p: d0 c0 }
+        halt
+
+link:   do 1 { now: }
+        mov p, 60000
+        mov q, 6
+wait:   mov x, PULSES
+ms:     do 1 { p: }
+        dec x, ms
+        ld x, [SENDING]
+        bne x, 0, wait
+        do 1 { now: d1 }
+        do 1 { q: d0 c0 }
+        jmp wait
