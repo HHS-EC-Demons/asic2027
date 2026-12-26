@@ -17,9 +17,9 @@ AFTER = 1500        # clocks for programs to finish
 
 # what a thread is made of, by profile
 PROFILES = {
-    "code": dict(compute=6, memory=3, skip=3, loop=2, queue=2, call=2, pin=1, timed=2, edges=1),
-    "bursts": dict(compute=1, timed=6, edges=5, high=2, guard=1, loop=1, delays=2, stream=2),
-    "coding": dict(compute=1, timed=6, edges=4, stream=2, coding=5, delays=1),
+    "code": dict(compute=6, memory=3, skip=3, loop=2, queue=2, call=2, pin=1, timed=2, edges=1, wires=1),
+    "bursts": dict(compute=1, timed=6, edges=5, high=2, guard=1, loop=1, delays=2, stream=2, wires=1),
+    "coding": dict(compute=1, timed=6, edges=4, stream=2, coding=5, delays=1, wires=1),
     "guesses": dict(compute=1, memory=1, timed=2, edges=2, guess=5, delays=2, spawn=1),
     "tape": dict(compute=1, timed=3, edges=2, coding=1),
 }
@@ -77,12 +77,15 @@ class Root:
     # ---- settings ----
     def wires(self):
         r = self.r
-        data, clock = r.sample(INPUTS, 2)
+        data, clock = r.sample(INPUTS + [f"net{r.randrange(4)}"], 2)
         if r.random() < 0.2:
             clock = data
         if len(self.outs) > 1 and r.random() < 0.4:
             clock = self.outs[1]
         self.out, self.own_ck = self.outs[0], clock in self.outs[1:]
+        if self.n < 4 and r.random() < 0.25:
+            self.out = f"net{self.n}"
+            data = r.choice([data, self.out])
         self.put(f"wire in={data} ck={clock} out={self.out}")
 
     def delays(self):
@@ -160,8 +163,8 @@ class Root:
     def call(self):
         r, sub, over = self.r, self.label(), self.label()
         self.put(f"jal z, {sub}", f"jmp {over}", f"{sub}: xor y, {r.getrandbits(16)}", "jr z",
-                 f"{over}: mov z, y", r.choice(["irq", "add y, pc, z", "and z, stat, 16", "sub y, zero, x"])
-                 if r.random() < 0.7 else "mov y, z")
+                 f"{over}: mov z, y", r.choice(["irq", "add y, pc, z", "and z, stat, 16", "sub y, zero, x",
+                                               "mov y, id", "mov y, h", "xor y, pins", "mov y, z"]))
 
     def pin(self):
         r = self.r
@@ -193,7 +196,7 @@ class Root:
             self.put(f"mov h, {after}")
         if any(a in body for a in ("put", "ismatch")):
             self.put(f"mov io, {r.getrandbits(16)}")
-        now = "now " if r.random() < 0.03 else ""
+        now = "now " if r.random() < 0.06 else ""
         self.put(f"do {self.rounds(clocks)} {now}{{ {body} }}")
         if "get" in body:
             self.put(f"mov {r.choice(keep)}, io")
