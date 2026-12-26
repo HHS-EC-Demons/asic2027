@@ -1,0 +1,78 @@
+name: route
+
+# tries router settings through detailed routing
+on:
+  push:
+    branches: [bus]
+    paths:
+      - .github/workflows/route.yaml
+
+jobs:
+  try:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: same
+            set: '{}'
+          - name: even
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1]}'
+          - name: high
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.7, 0.15, 0.1, 1]}'
+          - name: spread
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1}'
+          - name: padded
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "GPL_CELL_PADDING": 2, "PL_TARGET_DENSITY_PCT": 80}'
+          - name: metal1
+            set: '{"GRT_LAYER_ADJUSTMENTS": [0.8, 0.5, 0.2, 0.2, 1], "RT_MIN_LAYER": "Metal1"}'
+          - name: twelve
+            set: '{"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1]}'
+            threads: 12
+    env:
+      PDK: ihp-sg13cmos5l
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: main
+          path: tt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: 'pip'
+      - name: install tools
+        run: |
+          pip install -r tt/requirements.txt librelane==3.1.0
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.DetailedRouting"|' tt/project.py
+          grep -c "to OpenROAD.DetailedRouting" tt/project.py
+          jq '. * {"DRT_SAVE_DRC_REPORT_ITERS": 1} * ${{ matrix.set }}' src/config.json > c.json && mv c.json src/config.json
+      - name: change thread count
+        if: matrix.threads
+        run: |
+          sed -i 's/parameter N = 16/parameter N = ${{ matrix.threads }}/' src/*.v
+          sed -i 's/output wire \[N-1:0\] s_/output wire [15:0] s_/' src/core.v
+          jq '. + {"RUN_LINTER": 0}' src/config.json > c.json && mv c.json src/config.json
+      - name: run
+        run: |
+          ./tt/tt_tool.py --create-user-config --pdk $PDK
+          timeout 335m ./tt/tt_tool.py --harden --pdk $PDK > harden.log 2>&1 || tail -30 harden.log
+      - name: report
+        if: always()
+        run: |
+          grep -hE "GPL-0019|DPL-0022" harden.log | tail -2
+          grep -hA 14 "Final congestion report" harden.log | tail -15
+          grep -hE "DRT-0195|DRT-0199|DRT-0267|^(Viol|Metal|Short|Cut|Min|Off|Recheck)" harden.log
+          for d in $(ls -d runs/wokwi/*stamidpnr* | tail -1); do
+            jq -r '.metrics | "slow setup \(.["timing__setup__ws__corner:nom_slow_1p08V_125C"]) hold \(.["timing__hold__ws__corner:nom_slow_1p08V_125C"])"' $d/state_out.json
+          done
+          python3 .github/shorts.py runs/wokwi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: route-${{ matrix.name }}
+          path: |
+            harden.log
+            runs/wokwi/*detailedrouting*/drt-run-0/*.drc
