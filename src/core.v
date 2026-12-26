@@ -42,7 +42,7 @@ module core #(
     output wire [N-1:0] s_late,
     output wire [  7:0] s_some,
     output wire [  7:0] s_room,
-    output wire [ 10:0] s_tape
+    output wire [ 11:0] s_tape
 );
 
   localparam CW = 174;
@@ -168,23 +168,26 @@ module core #(
   reg d_v, d_host;
   reg [3:0] d_tid, d_hreg;
   reg [8:0] d_pc;
-  reg [N-1:0] want;
+  reg [15:0] want, after, from;
+  reg [7:0] s8;
+  reg [3:0] s4;
+  reg [1:0] s2;
   reg [3:0] s_tid;
-  reg s_any, hi_any;
+  wire s_any = |want;
   always @* begin
+    want = 16'd0;
     for (i = 0; i < N; i = i + 1)
       want[i] = elig[i] & ~(d_v & (d_tid == i[3:0])) & ~(x_v & (x_tid == i[3:0]));
-    s_tid  = 4'd0;
-    s_any  = 1'b0;
-    hi_any = 1'b0;
-    for (i = N - 1; i >= 0; i = i - 1) if (want[i]) begin
-      s_tid = i[3:0];
-      s_any = 1'b1;
-    end
-    for (i = N - 1; i >= 0; i = i - 1) if (want[i] && i[3:0] > last_tid) begin
-      s_tid  = i[3:0];
-      hi_any = 1'b1;
-    end
+    after = want & (16'hfffe << last_tid);
+    from = (|after) ? after : want;
+    // lowest one, by halves
+    s_tid[3] = ~|from[7:0];
+    s8 = s_tid[3] ? from[15:8] : from[7:0];
+    s_tid[2] = ~|s8[3:0];
+    s4 = s_tid[2] ? s8[7:4] : s8[3:0];
+    s_tid[1] = ~|s4[1:0];
+    s2 = s_tid[1] ? s4[3:2] : s4[1:0];
+    s_tid[0] = ~s2[0];
   end
   wire s_go = s_any & ~h_imem & ~h_reg;
   wire h_rgo = h_reg & ~d_v;  // so no fork can take its read port
@@ -331,9 +334,9 @@ module core #(
 
   assign x_toh  = x_live & hurt;
   assign x_wait = ~hurt & (b_port | b_in | b_out | b_solo | b_some | b_room | b_free | b_past);
-  assign x_kind = b_port ? 3'd1 : b_in ? 3'd2 : b_out ? 3'd3 : b_solo ? 3'd4 :
+  assign x_kind = b_port ? 3'd1 : b_in ? 3'd2 : b_out ? 3'd3 : (b_solo | b_past) ? 3'd4 :
                   b_some ? 3'd5 : b_room ? 3'd6 : 3'd7;
-  assign x_ch   = qn;
+  assign x_ch   = (b_solo | b_past) ? {2'd0, b_past} : qn;
   assign x_ok   = x_live & ~hurt & ~x_wait;
 
   reg cond;
@@ -469,6 +472,7 @@ module core #(
       .tl     (tl),
       .live   (t_live),
       .ok     (t_ok),
+      .lost   (s_tape[11]),
       .head   (s_tape[8:0]),
       .h_req  (h_tape),
       .h_we   (h_dmem_wr),

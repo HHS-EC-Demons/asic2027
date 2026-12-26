@@ -1,12 +1,15 @@
 [tasks]
 prove
 cover
+hunt
 
 [options]
 prove: mode prove
 prove: depth 3
 cover: mode cover
 cover: depth 40
+hunt: mode bmc
+hunt: depth 16
 
 [engines]
 smtbmc bitwuzla

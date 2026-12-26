@@ -2,11 +2,16 @@ name: area
 
 on:
   push:
+    branches: [main, dev]
     paths:
       - src/**
       - tools/area.ys
       - .github/workflows/area.yaml
   workflow_dispatch:
+
+concurrency:
+  group: area-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   area:

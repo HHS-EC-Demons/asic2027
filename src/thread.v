@@ -271,7 +271,7 @@ module thread #(
       W_PORT:  wake = ~run | rf;
       W_IN:    wake = (hs == H_IN) | rf;
       W_EMPTY: wake = (hs == H_EMPTY) | rf;
-      W_SOLO:  wake = solo;
+      W_SOLO:  wake = wch[0] ? act : solo;
       W_SOME:  wake = q_some[wch];
       W_ROOM:  wake = q_room[wch];
       default: wake = 1'b1;
@@ -281,7 +281,9 @@ module thread #(
   assign run_o = run;
   assign rf_o = rf;
   assign tape_o = m_tape;
-  assign hold = alive & m_tape & ~run & ~w[2];
+  // tape time runs only while a listener listens, or waits for others
+  wire behind = str & (hs == H_IN) & (w == W_NONE);  // a stream has a word it cannot hand over
+  assign hold = alive & m_tape & ((~run & ~w[2]) | (w == W_ROOM) | behind);
   assign hs_o = hs;
 
   wire deliver = go & w_end & has_in;
