@@ -11,7 +11,8 @@ on:
       - web/gates.js
       - web/switches.js
       - web/owner.js
-      - web/sim/gates.cpp
+      - web/sim/**
+      - web/build.sh
       - web/test/gates.mjs
 
 env:

@@ -26,6 +26,9 @@ jobs:
   site:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -45,11 +48,20 @@ jobs:
           web/build.sh
       - name: race devices without a browser
         run: node web/test/race.mjs
-      - name: race devices in chromium
+      - name: take chip, programs and layout of one version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh run download $(gh run list -w pack.yaml -b bus -s success -L 1 --json databaseId --jq '.[0].databaseId') -n die -D pack
+          rm -r site/programs
+          cp -r pack/* site/
+      - name: draw stills, then race devices in chromium
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
           npm install --no-save --no-package-lock --silent playwright@$PLAYWRIGHT
           npx playwright install --with-deps chromium > /dev/null
+          node web/test/still.mjs
           node web/test/page.mjs & page=$!
           node web/test/lab.mjs || bad=1
           wait $page || bad=1
