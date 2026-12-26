@@ -79,6 +79,11 @@ async def flags_broken_packets(dut):
     for b in broken:
         await play(d, [b, good], gap=8)
         await heard(c, [b, good])
+    # one that ends inside its sync says nothing
+    await d.say([], cut=3)
+    await Timer(7 * d.bit, "ps")
+    await play(d, [good])
+    await heard(c, [good])
     # bus reset, then silence
     await d.reset(20)
     await play(d, [good, good])
