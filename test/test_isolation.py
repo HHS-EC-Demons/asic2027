@@ -19,8 +19,8 @@ VICTIM = """
         mov z, 0
         do 1 { now: d1 }
         do 8 { p: d1 }
-loop:   ld io, [z]
-        do 1 { p: d0 }
+loop:   do 1 { p: d0 }
+        ld io, [z]
         do 8 { p: put }
         do 1 { p: d1 }
         add z, 1
@@ -92,5 +92,6 @@ async def exact_under_load(dut, others, seed):
     for b in data:
         want += [0] + [(b >> i) & 1 for i in range(8)] + [1]
     got = levels[first:first + len(want) * BIT]
-    assert got == [v for v in want for _ in range(BIT)]
+    wrong = [i for i, v in enumerate(got) if v != want[i // BIT]]
+    assert not wrong and len(got) == len(want) * BIT, f"first wrong clock {wrong[:1]}"
     assert (await c.status())["late"] & 1 << others == 0
