@@ -103,11 +103,13 @@ fast:   ld p, [z+RATES]
         shr p, 1                # half a bit
         mov z, 8
         mode lsb tape limit
-        blt y, 7, byte
+        blt y, 7, quietly
         mode lsb tape limit inv_in inv_ck
+quietly: do 1 { edge: is1 }      # a quiet wire is high, so inverted levels show here
+        jmp start
 byte:   mov q, -1
         do 1 { fall: }
-        shr q, p, 1
+start:  shr q, p, 1
         do 1 { q: is0 ; p: is0 }
         do 8 { p: get ; p: issame }
         do 1 { p: is1 }
