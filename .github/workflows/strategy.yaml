@@ -3,7 +3,7 @@ name: strategy
 # tries several settings up to a rough route
 on:
   push:
-    branches: [dev, timer, bus, route]
+    branches: [bus]
     paths:
       - .github/workflows/strategy.yaml
 
@@ -15,20 +15,22 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: before65
-            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 200, "MAX_FANOUT_CONSTRAINT": 200, "PL_TARGET_DENSITY_PCT": 65, "PNR_CORNERS": ["nom_slow_1p08V_125C"], "PL_MAX_PHI_COEFFICIENT": 1.02}'
-            repair: true
-            src: '5985e13'
-          - name: before70
-            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 200, "MAX_FANOUT_CONSTRAINT": 200, "PL_TARGET_DENSITY_PCT": 70, "PNR_CORNERS": ["nom_slow_1p08V_125C"], "PL_MAX_PHI_COEFFICIENT": 1.02}'
-            repair: true
-            src: '5985e13'
-          - name: after65
-            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 200, "MAX_FANOUT_CONSTRAINT": 200, "PL_TARGET_DENSITY_PCT": 65, "PNR_CORNERS": ["nom_slow_1p08V_125C"], "PL_MAX_PHI_COEFFICIENT": 1.02}'
-            repair: true
-          - name: after70
-            set: '{"MACROS": {"RM_IHPSG13_1P_512x32_c2_bm_bist": {"instances": {"u_core.u_imem.ram": {"location": [3.36, 3.78]}}}, "RM_IHPSG13_1P_512x16_c2_bm_bist": {"instances": {"u_core.u_dmem.ram": {"location": [1442.08, 3.78]}, "u_core.u_tape.u_mem.ram": {"location": [1442.08, 514.08], "orientation": "N"}}}}, "PL_ROUTABILITY_DRIVEN": 0, "REPAIR_MAX_FANOUT": 200, "MAX_FANOUT_CONSTRAINT": 200, "PL_TARGET_DENSITY_PCT": 70, "PNR_CORNERS": ["nom_slow_1p08V_125C"], "PL_MAX_PHI_COEFFICIENT": 1.02}'
-            repair: true
+          - name: w10
+            set: '{"PL_ACROSS_WEIGHT": 1.0, "PL_TARGET_DENSITY_PCT": 65}'
+          - name: w13
+            set: '{"PL_ACROSS_WEIGHT": 1.25, "PL_TARGET_DENSITY_PCT": 65}'
+          - name: w15
+            set: '{"PL_ACROSS_WEIGHT": 1.5, "PL_TARGET_DENSITY_PCT": 65}'
+          - name: w20
+            set: '{"PL_ACROSS_WEIGHT": 2.0, "PL_TARGET_DENSITY_PCT": 65}'
+          - name: w15d70
+            set: '{"PL_ACROSS_WEIGHT": 1.5, "PL_TARGET_DENSITY_PCT": 70}'
+          - name: twelve10
+            set: '{"PL_ACROSS_WEIGHT": 1.0, "PL_TARGET_DENSITY_PCT": 65}'
+            threads: 12
+          - name: twelve15
+            set: '{"PL_ACROSS_WEIGHT": 1.5, "PL_TARGET_DENSITY_PCT": 65}'
+            threads: 12
     env:
       PDK: ihp-sg13cmos5l
     steps:
@@ -47,8 +49,8 @@ jobs:
       - name: install tools
         run: |
           pip install -r tt/requirements.txt librelane==3.1.0
-          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.GlobalRouting ${{ !matrix.repair && '--skip OpenROAD.ResizerTimingPostCTS' || '' }}"|' tt/project.py
-          jq '. * {"GRT_OVERFLOW_ITERS": 5, "meta": {"substituting_steps": {"OpenROAD.RepairDesignPostGPL": "Project.RepairDesign"}}} * ${{ matrix.set || '{}' }}' src/config.json > c.json && mv c.json src/config.json
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.GlobalRouting"|' tt/project.py
+          jq '. * {"GRT_OVERFLOW_ITERS": 5, "GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "meta": {"substituting_steps": {"OpenROAD.GlobalPlacement": "Project.PlaceAcross"}}} * ${{ matrix.set }}' src/config.json > c.json && mv c.json src/config.json
       - name: take an older source
         if: matrix.src
         run: git checkout ${{ matrix.src }} -- src/*.v
