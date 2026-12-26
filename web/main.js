@@ -262,11 +262,23 @@ function showLog() {
     $("log").append(make("li", {}, button));
     list.push({ life, button });
   }
+  if (trace.winner && !race.crowned) crown(trace.winner);
   for (const { life, button } of list) {
     button.classList.toggle("later", life.end > waves.head);
     if (life === waves.picked) button.setAttribute("aria-current", "true");
     else button.removeAttribute("aria-current");
   }
+}
+
+// last line, which copy won
+function crown(life) {
+  race.crowned = true;
+  const rivals = race.trace.lanes.flat().filter((l) => l.round === life.round && l.how === "cut").length;
+  const text = rivals ? `won and cut ${rivals} rival${rivals > 1 ? "s" : ""} still guessing` : "won with no rival left";
+  const button = make("button", { type: "button", className: "won", onclick: () => (stopPlay(), move(life.won)) },
+    make("span", { textContent: time(life.won - waves.zero) }), make("span", { textContent: name(life) }),
+    make("small", { textContent: text }));
+  $("log").append(make("li", {}, button));
 }
 
 function pick(life) {
