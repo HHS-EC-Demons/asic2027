@@ -97,3 +97,31 @@ room:   ld y, [HEAD]
         st y, [HEAD]
         jmp fill
 
+port:   mode lsb nrzi
+        wire ck=net0 out=uo0
+        do 1 { now: d0 }
+        pull io, 2
+        spawn ticks
+        do 16 stream { edge: put }
+feed:   pull io, 2
+        jmp feed
+
+ticks:  mode                    # cells last 10 10 10 9 clocks, and once per 64 a 10 replaces a 9
+        wire ck=net0
+        mov q, 20
+        mov p, 100
+        do 1 { now: }
+        spawn falls
+        mov p, 90
+        do 1 { p: }
+rises:  mov p, 20
+        do 1 { p: c1 ; q: c1 }
+        mov p, 19
+        do 15 { p: c1 ; q: c1 }
+        jmp rises
+falls:  do 1 { p: }
+fall:   mov p, 20
+        do 1 { p: c0 ; q: c0 }
+        mov p, 19
+        do 15 { p: c0 ; q: c0 }
+        jmp fall
