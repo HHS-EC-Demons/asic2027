@@ -50,3 +50,57 @@ class Talker:
     async def pulse(self):
         await self.play([1, 1])
 
+
+async def watch(chip, ps):
+    """times and levels of both td wires as one difference"""
+    end = get_sim_time("ps") + ps
+    out = []
+    while True:
+        lv = chip.uo(0) - chip.uo(1)
+        if not out or out[-1][1] != lv:
+            out.append((get_sim_time("ps"), lv))
+        if get_sim_time("ps") >= end:
+            return out
+        await chip.dut.uo_out.value_change
+
+
+def hear(log, spread=1000):
+    """frames and link pulses in a log, checked for shape and timing"""
+    frames, pulses = [], []
+    runs = [(t, t1 - t, v) for (t, v), (t1, _) in zip(log, log[1:])]
+    i = 0
+    while i < len(runs):
+        t, n, v = runs[i]
+        if v == 0:
+            i += 1
+            continue
+        if v == 1 and abs(n - BT) <= spread + 7000 and (i + 1 == len(runs) or runs[i + 1][2] == 0):
+            pulses.append(t)
+            i += 1
+            continue
+        halves = [0]                    # a frame leaves idle inside its first bit
+        start = t - BT // 2
+        while i < len(runs) and runs[i][2]:
+            t, n, v = runs[i]
+            k = round(n / (BT / 2))
+            drift = t + n - start - (len(halves) + k) * BT / 2
+            assert abs(drift) <= spread + 1e-4 * (t - start), f"edge {drift} ps off"
+            halves += [int(v > 0)] * k
+            i += 1
+        # last run is start of idle, high for at least 250 ns
+        idle = 0
+        while halves[-1 - idle] == 1:
+            idle += 1
+        body = halves[:len(halves) - idle]
+        if len(body) % 2:
+            body.append(1)
+            idle -= 1
+        assert 5 <= idle <= 7, f"start of idle lasts {idle} half bits"
+        bits = []
+        for a, b in zip(body[::2], body[1::2]):
+            assert a != b, "no edge inside a bit"
+            bits.append(b)
+        assert bits[:64] == PREAMBLE, "bad preamble"
+        frames.append((start, start + len(body) * BT // 2, to_bytes(bits[64:])))
+        assert len(bits) % 8 == 0
+    return frames, pulses
