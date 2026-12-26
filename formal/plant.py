@@ -23,6 +23,8 @@ BUGS = [
     ("fork over a live slot", "family.v", "f_sel[t] = ~alive[t] & (cnt[t] < f_n);", "f_sel[t] = (cnt[t] < f_n);"),
     ("copy misses a register", "thread.v", "{l_y, l_z, l_p, l_q, l_hr, l_h, l_d}", "{l_y, l_z, l_q, l_q, l_hr, l_h, l_d}"),
     ("handler skipped", "thread.v", "else pc <= h;", "else pc <= pc;"),
+    ("late event hidden", "thread.v", "if (go & is_time & ~m_tape & (now != d)) late <= 1'b1;", ""),
+    ("event one clock late", "thread.v", "wire hit = ~age[16];", "wire hit = ~age[16] & |age[15:0];"),
 ]
 
 here = pathlib.Path(__file__).parent
