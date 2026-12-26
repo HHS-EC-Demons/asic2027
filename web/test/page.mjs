@@ -3,12 +3,17 @@ import { end, fault, home, launch, loads, measure, open, shoot } from "./site.mj
 
 const read = (page) => page.waitForFunction(() => !["busy", undefined].includes(document.body.dataset.state), null, { timeout: 120000 });
 
-async function send(page, name, text) {
-  await page.fill("#message", text);
+// first was typed before, and our chip still reads it when a visitor presses Send
+async function send(page, name, text, first) {
+  if (first) {
+    await page.fill("#message", first);
+    await page.waitForSelector("body[data-state=busy]", { timeout: 60000 });
+  }
+  if (text !== first) await page.fill("#message", text);
   await page.click("#send button");
   await read(page).catch(() => fault(`${name} gave no answer`));
   const answer = await page.textContent("#answer");
-  if (await page.evaluate(() => document.body.dataset.right) !== "true") fault(`${name} said ${answer}`);
+  if (await page.evaluate(() => document.body.dataset.state !== "read" || document.body.dataset.right !== "true")) fault(`${name} said ${answer}`);
   console.log(`${name}, ${answer}`);
 }
 
@@ -62,7 +67,9 @@ for (const kind of ["uart", "i2c", "spi"]) {
   await page.goto(`${home}?device=${kind}`);
   await page.waitForSelector("body.flat", { timeout: 60000 }).catch(() => fault("page without 3D has no plain look"));
   await read(page);
-  for (const text of ["hello world", "ok", "12 guesses listen at once, 1 wins"]) await send(page, `plain ${kind}`, text.slice(0, 32));
+  await send(page, `plain ${kind}`, "hello world");
+  await send(page, `plain ${kind}`, "ok", "ok");
+  await send(page, `plain ${kind}`, "12 guesses listen, 1 wins", "hi");
 }
 await measure(page, "plain front");
 await shoot(page, "front-plain");
