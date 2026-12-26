@@ -102,12 +102,13 @@ async function transistors(n) {
   const kinds = wiring(die), all = [], misses = new Map();
   for (let c = 0; c < die.cells.n; c++) {
     const kind = kinds[die.cells.kind[c]], out = die.cells.firstOut[c];
-    if (["gate", "flop", "clock gate"].includes(kind.role)) all.push({ cell: new Switches(kind), name: die.kinds[die.cells.kind[c]].name, nets: inputs(die, c), out });
+    if (["gate", "flop", "clock gate"].includes(kind.role)) all.push({ cell: new Switches(kind), name: die.kinds[die.cells.kind[c]].name, table: die.kinds[die.cells.kind[c]].tables[0], nets: inputs(die, c), out });
   }
   const levels = ({ nets }, value, high) => nets.map((net) => (beats.has(net) ? high & open[beats.get(net)] : net === NONE ? 0 : value[net]));
-  const check = ({ cell, name, out }, high) => {
+  const check = ({ cell, name, nets, out, table }, high) => {
+    const load = cell.kind.role === "gate" && nets.some((net) => beats.has(net)); // on our clock, but nothing reads its answer
     for (let o = 0; o < cell.kind.outs; o++) {
-      const want = beats.has(out + o) ? high & open[beats.get(out + o)] : value[out + o];
+      const want = beats.has(out + o) ? high & open[beats.get(out + o)] : load ? Number(table >> BigInt(nets.reduce((n, _, i) => n | cell.level[i] << i, 0)) & 1n) : value[out + o];
       if (cell.level[OUT + o] !== want) misses.set(name, (misses.get(name) ?? 0) + 1);
     }
   };
