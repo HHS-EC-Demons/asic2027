@@ -14,23 +14,23 @@ next:   mode                    # forgets ones of a broken packet, too
         do 1 { rise: }          # d- rises at bits 0, 2, 4 and 6 of a sync
         mode limit
         mov q, 23
-        mov p, 22               # from bit 4 to middle of a first pid bit
-        do 1 { rise: get }      # bit 2 is gone by now, so this is bit 4, with a j before it
+        mov p, 21               # from bit 4 to middle of a first pid bit
+        do 1 { rise: ; now: get }       # bit 2 is gone by now, so this is bit 4, a k like bit 7
         mov y, io
         mov q, 2
         mov mode, RX            # bit 7 begins without an edge
         do 8 stream { p: get ispair }
         mov p, 5
-        mov y, io
-        xor y, 1                # first bit was held against j, not k
-        push 3, y
 byte:   push 3, io
         jmp byte
 
 watch:  mov h, low              # both wires low end a packet, or an error inside it
-        mov p, 4
+        mode sync               # looks at middles of bits, as wires may cross while both are low
+        mov q, 2
+        mov p, 12
         do 1 { now: }
         do 16 stream { p: ispair }
+        mov p, 5
         sync
 low:    mov p, 24               # past both low bits, and hear stores a last byte first
         mov y, LAST
