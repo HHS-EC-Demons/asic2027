@@ -1,0 +1,149 @@
+/*
+ * Copyright (c) 2026 HHS-EC-Demons
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+`default_nettype none
+
+// records four wires, then plays them back faster than real time until live again
+//   one word per change, 4 new levels and how long old levels lasted
+module tape (
+    input wire clk,
+    input wire rst_n,
+    input wire [19:0] pin,
+
+    input wire       mark,   // remember this moment
+    input wire [1:0] src,    // which four wires to record from now on
+    input wire       back,   // play again from there
+    input wire [2:0] step,   // log2 of clocks passed per clock while behind
+    input wire       hold,   // a listener is still busy, so time stands still
+
+    output reg  [16:0] tn,    // time seen by listeners
+    output reg  [ 3:0] tl,    // levels seen by listeners
+    output reg         live,
+    output reg         ok,    // marked moment is still on tape
+    output wire [ 8:0] head,
+
+    input  wire        h_req,
+    input  wire        h_we,
+    input  wire [ 8:0] h_addr,
+    input  wire [15:0] h_wdata,
+    output wire        h_ack,
+    output wire [15:0] q
+);
+
+  // ---- recorder ----
+  reg on;
+  reg [1:0] sel;
+  reg [3:0] lv;
+  reg [16:0] dt;
+  reg [8:0] wr, mptr;
+  reg [3:0] mlv;
+  assign head = wr;
+
+  reg [3:0] lv_n;
+  always @* begin
+    case (mark ? src : sel)
+      2'd0: lv_n = pin[3:0];
+      2'd1: lv_n = pin[7:4];
+      2'd2: lv_n = pin[11:8];
+      default: lv_n = pin[19:16];
+    endcase
+  end
+  wire rec = mark | (on & (lv_n != lv));
+  // long waits lose detail, very long waits stop counting
+  wire [16:0] dt1 = (&dt) ? dt : dt + 17'd1;
+  wire [11:0] dt_c = |dt1[16:11] ? {1'b1, dt1[16:6]} : {1'b0, dt1[10:0]};
+  wire [8:0] wr1 = wr + 9'd1;
+
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      on <= 1'b0;
+      sel <= 2'd0;
+      lv <= 4'd0;
+      dt <= 17'd0;
+      wr <= 9'd0;
+      mptr <= 9'd0;
+      mlv <= 4'd0;
+      ok <= 1'b0;
+    end else begin
+      lv <= lv_n;
+      dt <= rec ? 17'd0 : dt1;
+      if (rec) wr <= wr1;
+      if (mark) begin
+        on   <= 1'b1;
+        sel  <= src;
+        mptr <= wr1;
+        mlv  <= lv_n;
+        ok   <= 1'b1;
+      end else if (rec & (wr1 == mptr)) ok <= 1'b0;
+    end
+  end
+
+  // ---- player ----
+  reg [8:0] rd;
+  reg [16:0] off;
+  reg [15:0] e;
+  reg ev, get;
+  reg [2:0] k;
+  wire more = (rd != wr);
+  wire fetch = ~live & more & ~ev & ~get & ~rec;
+
+  wire [16:0] len = ~more ? dt : e[11] ? {e[10:0], 6'd0} : {6'd0, e[10:0]};
+  wire signed [17:0] left = $signed({1'b0, len}) - $signed({1'b0, off});
+  wire [7:0] by = 8'd1 << k;
+  wire fin = (left <= $signed({10'd0, by}));
+  wire go = ~live & ~hold & (~more | ev);
+  wire [16:0] add = left[17] ? 17'd0 : fin ? left[16:0] : {9'd0, by};
+  wire catch_up = go & fin & ~more;
+
+  always @(posedge clk or negedge rst_n) begin
+    if (!rst_n) begin
+      rd <= 9'd0;
+      off <= 17'd0;
+      e <= 16'd0;
+      {ev, get} <= 2'b00;
+      k <= 3'd0;
+      tn <= 17'd0;
+      tl <= 4'd0;
+      live <= 1'b1;
+    end else if (back) begin
+      rd <= mptr;
+      off <= 17'd0;
+      {ev, get} <= 2'b00;
+      k <= step;
+      tl <= mlv;
+      live <= 1'b0;
+    end else begin
+      get <= fetch;
+      if (get) begin
+        e  <= q;
+        ev <= 1'b1;
+      end
+      if (live | go) tn <= tn + (live ? 17'd0 : add) + {16'd0, live | catch_up};
+      if (go) begin
+        off <= off + {9'd0, by};
+        if (fin) begin
+          off <= 17'd0;
+          if (more) begin
+            rd <= rd + 9'd1;
+            tl <= e[15:12];
+            ev <= 1'b0;
+          end else live <= 1'b1;
+        end
+      end
+      if (live | catch_up) tl <= lv_n;
+    end
+  end
+
+  assign h_ack = h_req & ~rec & ~fetch;
+  dmem u_mem (
+      .clk (clk),
+      .en  (rec | fetch | h_ack),
+      .we  (rec | (h_ack & h_we)),
+      .addr(rec ? wr : fetch ? rd : h_addr),
+      .din (rec ? {lv_n, dt_c} : h_wdata),
+      .dout(q)
+  );
+
+endmodule
