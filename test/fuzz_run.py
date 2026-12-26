@@ -19,10 +19,6 @@ TURNS = 6           # sets of input waves for each image
 CORES = os.cpu_count() or 1
 PART = int(os.environ.get("FUZZ_PART", 0))
 ONE = os.environ.get("FUZZ_SEED")
-# a run started by hand takes longer and goes on where others stopped
-BY_HAND = os.environ.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
-SECONDS = 3000 if BY_HAND else 240
-FIRST = int(os.environ.get("GITHUB_RUN_NUMBER", 0)) * 10000 if BY_HAND else 0
 
 
 def report(name, rtl, model, bad):
@@ -83,12 +79,12 @@ async def one(b, tally, seed, profile, turn, kept, load):
     return rtl.mem
 
 
-async def many(b, profiles, tally):
+async def many(b, profiles, tally, seconds, first):
     began, i, kept = time.time(), PART, {}
-    while time.time() - began < SECONDS:
+    while time.time() - began < seconds:
         profile = profiles[i // CORES % len(profiles)]
         for turn in range(1 if profile == "idle" else TURNS):
-            kept = await one(b, tally, FIRST + i, profile, turn, kept, turn == 0)
+            kept = await one(b, tally, first + i, profile, turn, kept, turn == 0)
             if not kept:
                 break
         tally.images += 1
@@ -104,7 +100,7 @@ def helpers():
                                        env=env | {"FUZZ_PART": str(i)})
 
 
-async def run(dut, *profiles):
+async def run(dut, *profiles, seconds=240, first=0):
     tally = Tally()
     team = list(helpers()) if PART == 0 and not ONE else []
     b = Bench(dut)
@@ -113,7 +109,7 @@ async def run(dut, *profiles):
         profile, seed, turn = ONE.split()
         await one(b, tally, int(seed), profile, int(turn), {}, True)
     else:
-        await many(b, profiles, tally)
+        await many(b, profiles, tally, seconds, first)
     hits = cover.Cover.hits
     if PART:
         with open(f"fuzz_{PART}.pickle", "wb") as f:
