@@ -22,7 +22,8 @@ DATA = {"put": 1, "putn": 2, "d0": 3, "d1": 4, "dz": 5, "dcopy": 6, "dflip": 7}
 CLOCK = {"c0": 1, "c1": 2, "cz": 3}
 CHECK = {"is0": 1, "is1": 2, "isout": 3, "ismatch": 4, "issame": 5, "isflip": 6, "ispair": 7}
 MODE = {"inv_in": 1, "inv_ck": 2, "inv_out": 4, "lsb": 8, "nrzi": 16, "diff": 32, "od": 64,
-        "sync": 128, "limit": 256, "same": 4096}
+        "sync": 128, "limit": 256, "same": 4096, "tape": 8192}
+TAPE = {"uio0": 0, "uio4": 1, "ui0": 2, "net0": 3}
 WIRES = {"none": 31}
 for _i in range(8):
     WIRES[f"uio{_i}"] = _i
@@ -31,6 +32,7 @@ for _i in range(6):
     WIRES[f"uo{_i}"] = 8 + _i
 for _i in range(4):
     WIRES[f"net{_i}"] = 16 + _i
+    WIRES[f"tape{_i}"] = 20 + _i
 
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
        ast.FloorDiv: operator.floordiv, ast.Div: operator.floordiv, ast.LShift: operator.lshift,
@@ -254,6 +256,17 @@ def encode(op, rest, names):
     if op in ("halt", "cut", "solo", "irq", "idle", "sync"):
         need(0)
         return 3 << 30 | {"halt": 0, "cut": 2, "solo": 3, "irq": 10, "idle": 11, "sync": 12}[op] << 26 | 15 << 21 | 15 << 17
+    if op == "mark":
+        need(1)
+        if a[0] not in TAPE:
+            raise AsmError(f"mark takes first of four wires, one of {' '.join(TAPE)}")
+        return 3 << 30 | 13 << 26 | 15 << 21 | 15 << 17 | TAPE[a[0]] << 1
+    if op == "rewind":
+        need(1)
+        n = number(a[0], names)
+        if n not in (1, 2, 4, 8, 16, 32, 64, 128):
+            raise AsmError("rewind speed must be 1, 2, 4, 8, 16, 32, 64 or 128")
+        return 3 << 30 | 13 << 26 | 15 << 21 | 15 << 17 | n.bit_length() - 1 << 1 | 1
     if op == "fork":
         need(1)
         n = number(a[0], names)
