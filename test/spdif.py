@@ -59,3 +59,40 @@ async def record(chip, n, timeout_us=200):
     return out
 
 
+def measure(edges):
+    """cell length and largest distance of an edge from an even grid"""
+    ui = 1e12 / 48000 / 128
+    at = [0]
+    for a, b in zip(edges, edges[1:]):
+        n = round((b - a) / ui)
+        assert 1 <= n <= 3, f"{(b - a) / 1e3} ns between edges"
+        at.append(at[-1] + n)
+    real = (edges[-1] - edges[0]) / at[-1]
+    off = [t - edges[0] - k * real for t, k in zip(edges, at)]
+    return real, (max(off) - min(off)) / 2, at
+
+
+def parse(edges):
+    """subframes as preamble, sample, valid, user, status"""
+    _, _, at = measure(edges)
+    flips = [0] * (at[-1] + 1)
+    for k in at:
+        flips[k] = 1
+    marks = {}
+    for name, levels in PREAMBLES.items():
+        lv = [0] + [int(c) for c in levels]
+        marks[tuple(a ^ b for a, b in zip(lv, lv[1:]))] = name
+    k = 0
+    while tuple(flips[k:k + 8]) not in marks:
+        k += 1
+    out = []
+    while k + 64 <= len(flips):
+        name = marks[tuple(flips[k:k + 8])]
+        slots = []
+        for i in range(k + 8, k + 64, 2):
+            assert flips[i], "no edge at start of a bit"
+            slots.append(flips[i + 1])
+        assert sum(slots) % 2 == 0, "odd parity"
+        out.append((name, sum(b << i for i, b in enumerate(slots[:24])), slots[24] == 0, slots[25], slots[26]))
+        k += 64
+    return out
