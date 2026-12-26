@@ -13,7 +13,7 @@ async def sends(dut, kbit, error):
     c, bus = await begin(dut, KBIT[kbit])
     node = can.Node(bus, kbit * 1000, error)
     cocotb.start_soon(node.run())
-    frames = STD + EXT if kbit > 250 else [STD[0], EXT[3]]
+    frames = sorted(STD + EXT, key=lambda f: f.remote) if kbit > 250 else [STD[0], EXT[3]]
     for f in frames:
         await give(c, f)
         assert await result(c) == 0
