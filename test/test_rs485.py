@@ -72,7 +72,7 @@ async def request_and_reply(dut, baud):
         while de.after(start, 1) is None or c.uo(1):
             await Timer(50, "ns")
         await Timer(round(bit), "ps")   # a quick peer answers one bit after release
-        up, down = de.after(start, 1), de.after(start, 0)
+        up = de.after(start, 1) down = de.after(up, 0)
         got = uart.decode(pair.wire, baud, start=start)
         assert [f["data"] for f in got] == ask and all(f["stop"] for f in got)
         assert got[0]["at"] - up >= 0.9 * bit
