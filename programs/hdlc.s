@@ -66,7 +66,7 @@ clocked: wire in=ui0 ck=ui1
         st zero, [my+2]
         mov mode, LSB+NRZI+STUFF
         do 8 stream { rise: get }
-        jmp fresh
+        jmp skip
 six:    mov mode, LSB+NRZI      # sixth one in a row, 0 makes it a flag
         do 1 { rise: get }
         mov z, io
@@ -81,7 +81,7 @@ locked: wire in=ui0 ck=ui0
         st zero, [my+2]
         mov mode, LSB+NRZI+STUFF+SYNC
         do 8 stream { p: get }
-        jmp fresh
+        jmp skip
 six2:   mov mode, LSB+NRZI+SYNC
         do 1 { p: get }
         mov z, io
@@ -89,11 +89,15 @@ six2:   mov mode, LSB+NRZI+SYNC
         do 8 stream { p: get }
 
 judge:  ld y, [my+2]            # bytes since last flag
-        beq y, 0, fresh
-        beq z, 0, whole
+        beq z, 0, flag
+        st zero, [my+2]
+        beq y, 0, skip
         mov z, 0x300
-        jmp ended
-whole:  mov z, 0x200
+        push 1, z
+skip:   mov z, io               # until a flag leads to six
+        jmp skip
+flag:   beq y, 0, fresh
+        mov z, 0x200
         blt y, 4, ended
         xor x, 0xf0b8           # what a good crc leaves
         bne x, 0, ended
