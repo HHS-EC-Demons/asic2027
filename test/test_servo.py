@@ -69,5 +69,6 @@ async def ppm(dut):
     before, after = gaps[:i], gaps[i + 1:]
     assert len(before) == 7 and len(after) >= 1
     want = sent[1:] + [20000 - sum(sent)] + sent
-    assert all(abs(a - b) < 0.1 for a, b in zip(gaps, want)), gaps
+    # test clock itself is 40 ppm fast
+    assert all(abs(a - b) < 0.05 + b * 1e-4 for a, b in zip(gaps, want)), gaps
     assert (await c.status())["late"] == 0
