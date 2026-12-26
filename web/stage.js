@@ -1,7 +1,7 @@
 // one scene, one camera and one clock
 import * as THREE from "three";
 import { board } from "./board.js";
-import { Chip, STREET, dieZ } from "./chip.js";
+import { Chip, STREET, dieZ, home } from "./chip.js";
 import { Lens } from "./lens.js";
 import { Lamps, Mystery, parts } from "./parts.js";
 import { Screen } from "./screen.js";
@@ -50,6 +50,12 @@ const TALL = {
 function between(a, b, f) {
   const three = (p, q) => p.map((x, i) => mix(x, q[i], f));
   return shot(three(a.from, b.from), three(a.to, b.to), mix(a.fov, b.fov, f), mix(a.blur, b.blur, f), mix(a.lid, b.lid, f));
+}
+
+// same view from nearer, with one guess in its middle
+function near({ from, to, fov, blur, lid }, slot) {
+  const { x, y, z } = home(slot);
+  return shot([x + (from[0] - to[0]) * 0.62, y + (from[1] - to[1]) * 0.62, z + (from[2] - to[2]) * 0.62], [x, y, z], fov, blur, lid);
 }
 
 // soft lamps around our table, seen only as reflections
@@ -207,7 +213,10 @@ export class Stage {
     if (story) {
       const last = story.rounds.at(-1);
       keys.push([LISTEN - 0.4, shots.wires], [LISTEN + 0.8, shots.above], [last.from, shots.above], [last.from + 1.4, shots.low]);
-      keys.push([story.won + 0.7, shots.low], [story.typing + 0.2, shots.screen]);
+      if (story.slot >= 0) {
+        const winner = near(shots.low, story.slot);
+        keys.push([story.won - 1, shots.low], [story.won, winner], [story.won + 1, winner], [story.typing + 0.2, shots.screen]);
+      }
     }
     const i = keys.findLastIndex(([at]) => at <= t);
     if (i === keys.length - 1) return keys[i][1];

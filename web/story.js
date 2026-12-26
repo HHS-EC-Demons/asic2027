@@ -16,7 +16,7 @@ export class Story {
     this.text = this.verdict ? new TextDecoder().decode(new Uint8Array(got)) : "";
     this.right = Boolean(this.verdict) && got.length === typed.length && got.every((b, i) => b === typed[i]);
     this.play(trace);
-    this.typing = this.won + 1.6;
+    this.typing = this.won + 2.2;
     this.each = Math.min(0.09, 2 / Math.max(1, this.text.length));
     this.done = this.typing + this.each * this.text.length;
     this.end = this.done + 4;
