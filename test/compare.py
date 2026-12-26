@@ -1,21 +1,21 @@
 # SPDX-License-Identifier: Apache-2.0
 """runs one program on rtl and on a reference model, and lists differences"""
 
+import copy
 import time
 
 import cocotb
-from cocotb.triggers import First, RisingEdge, Timer
+from cocotb.triggers import First, ReadOnly, RisingEdge, Timer
 from cocotb.utils import get_sim_time
 
 from chip import CLK_PS, Chip
-from model import POLYS, QUIRKS, Model, Timing
+from model import POLYS, QUIRKS, Heard, Mixed, Model, Timing
 
 WIRE = {f"uio{i}": i for i in range(8)} | {f"ui{i}": 8 + i for i in range(5)}
 OUT = {i: f"uio{i}" for i in range(8)} | {8 + i: f"uo{i}" for i in range(6)}
-# clocks per instruction, least and most, and whether a thread starts early
-PACES = [(3, 3, True), (18, 18, False), (3, 18, False), (3, 8, True), (6, 12, False)]
-MORE = [(lo, hi, early) for lo, hi in ((3, 4), (3, 6), (4, 9), (3, 14), (7, 12), (10, 18), (3, 18))
-        for early in (True, False)] * 4
+# clocks per instruction, 16 busy threads get one each 16 clocks
+PACES = [Timing(3, 3), Timing(18, 18), Timing(3, 18, 1), Timing(3, 8, 2), Timing(6, 12, 3)]
+MORE = [Mixed(3, 18, i) for i in range(40)]
 LATER = 20000           # clocks after which a result has to be the same still
 
 
@@ -39,6 +39,7 @@ class Bench:
         core, ram = dut.user_project.u_core, "i_SRAM_1P_behavioral_bm_bist"
         self.code = getattr(core.u_imem.ram, ram).memory
         self.data = getattr(core.u_dmem.ram, ram).memory
+        self.core, self.issued = core, {}
 
     def load(self, prog):
         """writes straight to memory, a host needs 256 clocks per instruction"""
@@ -56,6 +57,18 @@ class Bench:
         await RisingEdge(self.dut.clk)
         await Timer(CLK_PS // 2, "ps")
         cocotb.start_soon(self.watch())
+        for signal in self.core.x_live, self.core.x_tid:
+            cocotb.start_soon(self.hear(signal))
+
+    async def hear(self, signal):
+        """notes when each thread runs an instruction, or has to wait"""
+        while True:
+            await signal.value_change
+            await ReadOnly()
+            x = self.core
+            self.issued.pop(self.clock(), None)
+            if str(x.x_live.value) == "1":
+                self.issued[self.clock()] = int(x.x_tid.value), str(x.x_wait.value) == "1"
 
     async def reset(self, ui, uio):
         self.c.ui, self.outside = 0x20 | ui, uio
@@ -66,7 +79,7 @@ class Bench:
         self.dut.rst_n.value = 1
         self.zero = get_sim_time("ps")
         self.pads = self.now()
-        self.trace = {}
+        self.trace, self.issued = {}, {}
         await self.c.cycles(6)
 
     def level(self):
@@ -138,9 +151,9 @@ async def on_rtl(b, case, load=True):
         b.load(case.prog)
     if case.polys != POLYS:
         await c.frame(10, addr=0, words=[p >> s & 0xFFFF for p in case.polys for s in (0, 16)])
-    await c.frame(6, words=list(case.starts))
     s = Seen()
     s.begin = b.clock()
+    await c.frame(6, words=list(case.starts))
     ready = time.time()
     await c.cycles(80 + 24 * len(case.starts))    # time for slow threads to get ready
     s.zero = b.clock()
@@ -148,6 +161,7 @@ async def on_rtl(b, case, load=True):
     await c.cycles(s.zero + case.end - b.clock())
     ran = time.time()
     s.trace = tidy(b.trace)
+    s.issued = [(slot, k, wait) for k, (slot, wait) in b.issued.items()]
     s.status = await c.status()
     s.mem = {a: int(b.data[a].value) for first, n in case.mem for a in range(first, first + n)}
     s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
@@ -157,18 +171,20 @@ async def on_rtl(b, case, load=True):
     return s
 
 
-def on_model(case, begin, zero, pace=PACES[0], seed=0, kind=Model, quirks=QUIRKS):
-    lo, hi, early = pace
-    m = kind(case.prog.code, case.prog.data, case.polys, Timing(lo, hi, seed), quirks)
+def on_model(case, rtl, timing, kind=Model, quirks=QUIRKS):
+    zero = rtl.zero
+    m = kind(case.prog.code, case.prog.data, case.polys, copy.deepcopy(timing), quirks)
     m.outside = m.lv = m.was = case.uio | (0xE0 | case.ui) << 8 | 0xFF0000
     m.outside &= 0xFFFF
-    m.run(begin - 140 * len(case.starts) if early else begin + 10)
+    m.run(rtl.begin)
     for pc in case.starts:
         m.start(pc)
     m.wave((zero + k, w, v) for k, w, v in case.waves)
     m.run(zero + case.end)
     s = results(m, case)
     s.trace = tidy(m.trace)
+    if timing.exact:
+        return s
     # a host reads slowly, so results that still change have no value
     m.run(zero + case.end + LATER)
     end = results(m, case)
@@ -246,21 +262,28 @@ def differences(rtl, models):
     return bad, count
 
 
-async def check(b, case, kind=Model, load=True, quirks=QUIRKS):
+async def check(b, case, load=True, quirks=QUIRKS, cover=Model):
+    """what depends on instruction timing is settled by a replay with timing of rtl"""
     rtl = await on_rtl(b, case, load)
-    models, bad, count = judge(rtl, case, kind, quirks)
-    return rtl, models, bad, count
+    models, bad, count = judge(rtl, case, quirks=quirks)
+    m, rtl.off, _ = replay(rtl, case, cover, quirks)
+    if bad and not rtl.off:
+        count["settled"] = 1
+        bad = []
+    return rtl, [*models, m], bad, count
 
 
 def judge(rtl, case, kind=Model, quirks=QUIRKS, more=MORE):
     """a difference counts once many more paces agree against rtl"""
-    def runs(paces, first=0):
-        return [on_model(case, rtl.begin, rtl.zero, pace, i, kind, quirks)
-                for i, pace in enumerate(paces, first)]
-
-    models = runs(PACES)
+    models = [on_model(case, rtl, pace, kind, quirks) for pace in PACES]
     bad, count = differences(rtl, models)
     if bad and more:
-        models += runs(more, len(PACES))
+        models += [on_model(case, rtl, pace, kind, quirks) for pace in more]
         bad, count = differences(rtl, models)
     return models, bad, count
+
+
+def replay(rtl, case, kind=Model, quirks=QUIRKS):
+    """a model whose instructions run on the same clocks as in rtl has to agree on everything"""
+    m = on_model(case, rtl, Heard(rtl.issued), kind, quirks)
+    return m, *differences(rtl, [m])
