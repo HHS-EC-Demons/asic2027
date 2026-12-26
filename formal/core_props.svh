@@ -118,7 +118,7 @@
     at_write : assert (m_copy == (cp >= 4 && cp <= 14));
     if (d_copy) read_right : assert (d_v & d_host & d_hreg == cp - 4'd1 & d_tid == from_tid);
     if (x_copy) begin
-      execute_right : assert (x_v & x_host & x_b == 0 & x_insn == {7'b0101001, cp - 4'd2, cp - 4'd2, 17'd0});
+      execute_right : assert (x_v & x_host & x_tid == from_tid & x_b == 0 & x_insn == {7'b0101001, cp - 4'd2, cp - 4'd2, 17'd0});
       if (cp != 8 && cp != 13) value_read : assert (x_a == pick(from_is, cp - 2));
       if (cp == 13) flags_read : assert (x_a == (pick(from_is, 11) | {11'd0, flags1, 3'd0}));
     end
