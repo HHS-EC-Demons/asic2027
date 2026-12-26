@@ -76,7 +76,7 @@ class Bench:
             x = self.core
             self.issued.pop(self.clock(), None)
             if str(x.x_live.value) == "1":
-                self.issued[self.clock()] = int(x.x_tid.value), str(x.x_wait.value) == "1"
+                self.issued[self.clock()] = int(x.x_tid.value), str(x.x_wait.value) == "1", int(x.x_pc.value)
 
     async def reset(self, ui, uio):
         self.c.ui, self.outside = 0x20 | ui, uio
@@ -172,7 +172,7 @@ async def on_rtl(b, case, load=True):
     ran = time.time()
     s.trace = tidy(b.trace)
     # an instruction on this very clock has done nothing yet
-    s.issued = [(slot, k, wait) for k, (slot, wait) in b.issued.items() if k < b.clock()]
+    s.issued = [(slot, k, wait, pc) for k, (slot, wait, pc) in b.issued.items() if k < b.clock()]
     if case.peek:
         s.status, s.queues = b.state()
     else:
@@ -181,7 +181,7 @@ async def on_rtl(b, case, load=True):
     s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
     end = b.clock()
     await c.cycles(100)
-    s.awake = {slot for k, (slot, _) in b.issued.items() if k >= end}
+    s.awake = {slot for k, (slot, _, _) in b.issued.items() if k >= end}
     if not case.peek:
         s.queues = {q: [v for v in await c.pull(q, 16) if v is not None]
                     for q in range(8) if s.status["queues"] >> q & 1}
@@ -200,6 +200,8 @@ def on_model(case, rtl, timing, kind=Model, quirks=QUIRKS):
         m.start(pc)
     m.wave((zero + k, w, v) for k, w, v in case.waves)
     m.run(zero + case.end)
+    if timing.exact:
+        m.settle()
     s = results(m, case)
     s.trace = tidy(m.trace)
     if timing.exact:
@@ -309,4 +311,17 @@ def replay(rtl, case, kind=Model, quirks=QUIRKS):
     """a model whose instructions run on the same clocks as in rtl has to agree on everything"""
     m = on_model(case, rtl, Heard(rtl.issued), kind, quirks)
     bad, count = differences(rtl, [m])
-    return m, bad + [f"alive {t} could go on but never does on rtl" for t in m.stuck], count
+    return m, bad + paths(rtl, m.path) + [f"alive {t} could go on but never does on rtl" for t in m.stuck], count
+
+
+def paths(rtl, path):
+    """where a thread first runs other instructions than on rtl"""
+    first = dict(path.apart)
+    for (slot, c), pc in sorted(path.path.items(), key=lambda x: x[0][1]):
+        first.setdefault(slot, (c, pc, "nowhere"))
+    out = []
+    for slot, (c, got, want) in first.items():
+        before = [(k - rtl.zero, pc, "waits" if wait else "runs") for s, k, wait, pc in sorted(rtl.issued)
+                  if s == slot and c - 100 <= k <= c]
+        out.append(f"path {slot} at {c - rtl.zero} rtl {got} model {want}, before on rtl {before[-6:]}")
+    return out
