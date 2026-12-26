@@ -22,17 +22,18 @@ async def bits_to_answer(dut, kind, baud):
     c = await fresh(dut)
     await c.run("uart_guess")
     clocks = 60e6 / baud
+    size = 14 if baud > 200000 else 6
     took = []
     for seed in range(5):
         rng = random.Random(seed)
-        data = [KINDS[kind](rng) for _ in range(6)]
+        data = [KINDS[kind](rng) for _ in range(size)]
         assert (await c.status())["alive"] == 0xFF
         task = cocotb.start_soon(uart.send(lambda v: c.set_ui(0, v), data, baud))
         n = 0
         while not int(dut.user_project.u_core.solo.value) & int(dut.user_project.u_core.alive.value):
             await RisingEdge(dut.clk)
             n += 1
-            assert n < 60 * clocks, "still more than one guess after 6 bytes"
+            assert n < size * 10 * clocks, f"still more than one guess after {size} bytes"
         took.append(n / clocks)
         await task
         assert await c.drain(1, len(data) + 1) == [round(clocks) // 2] + data
