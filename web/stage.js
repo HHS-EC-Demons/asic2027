@@ -73,3 +73,119 @@ function sky(renderer) {
   return map;
 }
 
+export class Stage {
+  constructor(canvas, { calm, told }) {
+    Object.assign(this, { canvas, calm, told, story: null, film: false, t: 0, scroll: 0, fade: 0, turn: 0, tilt: 0, spin: 0, hold: 0 });
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+    this.renderer = renderer;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    this.small = Math.min(innerWidth, innerHeight) < 600;
+    this.sharp = Math.min(devicePixelRatio, this.small ? 2 : 1.5);
+    this.lens = new Lens(renderer, 4);
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 120);
+    this.pose = null;
+    this.resize();
+    new ResizeObserver(() => this.resize()).observe(canvas);
+    this.drag();
+  }
+
+  async start() {
+    await this.build();
+    this.last = performance.now();
+    this.frame = this.frame.bind(this);
+    requestAnimationFrame(this.frame);
+  }
+
+  // in small steps, so a page still answers while our board is painted
+  async build() {
+    const rest = () => new Promise((go) => setTimeout(go));
+    const { renderer } = this;
+    const scene = this.scene = new THREE.Scene();
+    scene.background = new THREE.Color("#04120b");
+    scene.fog = new THREE.Fog("#04120b", 24, 62);
+    scene.environment = sky(renderer);
+    scene.environmentIntensity = 0.62;
+    const sun = new THREE.DirectionalLight("#fff0d8", 2.5);
+    sun.position.set(-11, 17, -9);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 14, bottom: -14, near: 4, far: 42 });
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.02;
+    scene.add(sun);
+    for (const part of board(this.small ? 110 : 200, Math.min(8, renderer.capabilities.getMaxAnisotropy()))) {
+      scene.add(part);
+      await rest();
+    }
+    scene.add(parts());
+    await rest();
+    this.can = new Mystery(scene);
+    this.lamps = new Lamps(scene);
+    this.screen = new Screen(scene);
+    this.chip = new Chip(scene);
+    this.signals = new Signals(scene);
+    this.seat = new THREE.Vector3();
+    await rest();
+    await renderer.compileAsync(scene, this.camera);
+    renderer.shadowMap.needsUpdate = true;
+  }
+
+  resize() {
+    const { clientWidth: w, clientHeight: h } = this.canvas;
+    if (!w || !h) return;
+    this.renderer.setPixelRatio(this.sharp);
+    this.renderer.setSize(w, h, false);
+    const { width, height } = this.canvas;
+    this.lens.resize(width, height);
+    this.camera.aspect = w / h;
+    this.shots = w / h < 0.85 ? TALL : WIDE;
+    this.stops = [...document.querySelectorAll("section")].map((s) => s.offsetTop + s.offsetHeight - innerHeight);
+    this.dirty = true;
+  }
+
+  // sideways drags turn our board, a finger still scrolls up and down
+  drag() {
+    let from = null;
+    const area = document.documentElement;
+    area.addEventListener("pointerdown", (e) => {
+      if (e.target.closest("a, button, input, form, label")) return;
+      from = [e.clientX, e.clientY];
+      this.spin = 0;
+    });
+    area.addEventListener("pointermove", (e) => {
+      if (!from) return;
+      this.spin = -(e.clientX - from[0]) * 0.006;
+      this.turn += this.spin;
+      if (e.pointerType === "mouse") this.tilt = clamp(this.tilt + (e.clientY - from[1]) * 0.003, -0.5, 0.35);
+      from = [e.clientX, e.clientY];
+      this.hold = 1.2;
+      this.dirty = true;
+    });
+    for (const name of ["pointerup", "pointercancel"]) area.addEventListener(name, () => (from = null));
+  }
+
+  // our device talks, a story follows once our chip has answered
+  wait() {
+    this.story = null;
+    this.heard = false;
+    this.t = 0;
+    this.film = !this.calm;
+    this.turn = this.tilt = this.spin = 0;
+    this.can.show("?");
+    this.dirty = true;
+  }
+
+  // first part of a recording, enough to light our wires
+  hear(wave) {
+    this.heard = true;
+    this.signals.load(wave);
+  }
+
+  show(story, film) {
+    this.story = story;
+    this.signals.load(story.wave);
+    if (this.calm) this.t = story.done + 1;
+    else if (!film) this.t = 0;
+    this.dirty = true;
