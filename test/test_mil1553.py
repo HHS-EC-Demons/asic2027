@@ -102,3 +102,58 @@ async def terminal(dut, rate, jitter):
 async def terminal_keeps_up(dut):
     """messages with least gap, 4 us from last bit to next sync"""
     c, bus = await begin(dut, "terminal")
+    end = await bus.say(message(command(9, 0, 1, 1), [0]))
+    for i in range(4):
+        await Timer(round(end + 4e6 - 3 * HALF - get_sim_time("ps")), "ps")
+        end = await bus.say(message(command(5, 0, 1, 1), [0x100 + i]))
+        await Timer(12, "us")
+        got = await bus.quiet(1e6)
+        assert [g[2] for g in got] == [[("c", 5 << 11)]]
+        word = cocotb.start_soon(c.read(IN))
+        wait = got[0][1] - HALF + 4e6 - 3 * HALF - get_sim_time("ps")
+        await Timer(max(1, round(wait)), "ps")
+        end = await bus.say(message(command(9, 0, 1, 1), [i]))
+        assert await word == [0x100 + i]
+    assert (await c.status())["late"] == 0
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms")
+@cocotb.parametrize(rate=[-1e-3, 1e-3], jitter=[0, 100_000], delay=[4e6, 12e6])
+async def control(dut, rate, jitter, delay):
+    c, bus = await begin(dut, "control")
+    stored = some(32, 5)
+    await c.write(OUT, stored)
+
+    async def order(word, sent, answer):
+        """chip sends a command, an outside terminal answers after delay"""
+        await c.push(0, [word])
+        await Timer(20, "us")
+        start, end, words = (await bus.quiet(1e6))[0]
+        assert words == [("c", word)] + [("d", w) for w in sent]
+        if answer:
+            await Timer(round(end - HALF + delay - 3 * HALF - get_sim_time("ps")), "ps")
+            await bus.say(answer, rate, jitter)
+
+    ok = 7 << 11
+    for n in (1, 6, 32):
+        await order(command(7, 0, 2, n), stored[:n], message(ok))
+        assert await c.drain(2, 2, 100) == [0, ok]
+        data = some(n, n)
+        await order(command(7, 1, 2, n), [], message(ok, data))
+        assert await c.drain(2, 2, 100) == [0, ok]
+        assert await c.read(IN, n) == data
+    await order(command(7, 1, 0, 2), [], message(ok))
+    assert await c.drain(2, 2, 100) == [0, ok]
+    await order(command(31, 0, 2, 2), stored[:2], None)
+    assert await c.drain(2, 2, 100) == [0, 0]
+    # a terminal that heard an error sends its status alone
+    await order(command(7, 1, 2, 3), [], message(ok | 0x400))
+    assert await c.drain(2, 2, 100) == [0, ok | 0x400]
+    bad = [None, message(6 << 11), halves("c", ok, spoil=True), message(ok, [1]),
+           message(ok, [1]) + halves("d", 2, spoil=True)]
+    for answer in bad:
+        await order(command(7, 1, 2, 2), [], answer)
+        assert await c.drain(2, 1, 100) == [1]
+    await order(command(7, 0, 2, 1), stored[:1], message(ok))
+    assert await c.drain(2, 2, 100) == [0, ok]
+    assert (await c.status())["late"] == 0
