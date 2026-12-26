@@ -50,8 +50,10 @@ ident:  wire in=uio1 ck=net0 out=uio2
         do 8 { rise: isout put }
         do 2 stream { rise: putn }      # starts empty, which sends 11
         mov io, 2                       # rest of ef 40 16, inverted
-        guard uio0 high
+        mov x, stat
+        bclr x, 2, guess                # a clock far too fast has ended this stream
         mov io, 0
+        guard uio0 high
         mov io, 1
         mov io, 1
         mov io, 3
@@ -148,7 +150,7 @@ gate:   guard off
         do 1 stream { rise: d1 ; fall: d0 }
         guard uio0 high
         sync
-pulse:  mov p, 10                       # end of a frame fails every guess
+pulse:  mov p, 16                       # end of a frame fails every guess
         do 1 { now: d0 }
         do 1 stream { rise: d1 ; p: d0 }
         sync
@@ -242,4 +244,9 @@ poll:   ld z, [ADDR]
         bset z, 14, send
         ld io, [z+IMG]
         wire ck=uio3 out=uio2
-        jmp more
+next:   mov x, stat
+        bclr x, 2, send                 # a clock far too fast has ended this stream
+        add z, 1
+        and z, 255
+        ld io, [z+IMG]
+        jmp next
