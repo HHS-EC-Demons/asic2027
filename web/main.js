@@ -195,7 +195,7 @@ function refresh() {
     refresh.frame = null;
     if (!race) return;
     const { trace } = race;
-    waves.roles = won() ? roles(guess(trace.winner.round.y, trace.winner.copy)) : {};
+    waves.roles = roles(said());
     showVerdict();
     showBytes();
     showLog();
@@ -206,24 +206,33 @@ function refresh() {
 
 const won = () => race.trace.winner && waves.head >= race.trace.winner.won;
 
+// what chip reported, once time cursor is past it
+function said() {
+  const [round, copy] = race.words, { settled } = race.trace;
+  return copy && settled !== null && waves.head >= settled ? guess(round.word, copy.word) : null;
+}
+
 function showVerdict() {
   const { trace, choice: c, result } = race;
+  const mine = said(), first = trace.winner && guess(trace.winner.round.y, trace.winner.copy);
   let text, more;
-  if (won()) {
-    const mine = guess(trace.winner.round.y, trace.winner.copy);
+  if (mine) {
     text = `Chip says ${long(mine)}`;
-    more = `Settled ${time(trace.winner.won - waves.zero)} after recording began.`;
-    if (!sameGuess(mine, truth(c))) more = `Your device was ${long(truth(c))}. A short or repeating message can fit two guesses, so try a longer one.`;
+    more = `Settled ${time(trace.settled - waves.zero)} after recording began.`;
+    if (!sameGuess(mine, first)) more += ` ${first.baud} baud won its race, but ${mine.baud} is slowest rate with 8 good bytes.`;
+    if (!sameGuess(mine, truth(c))) more += ` Your device was ${long(truth(c))}. A dull message can fit two guesses, so try a more varied one.`;
+  } else if (result && !result.verdict) {
+    text = "No guess fits";
+    more = "Chip tried all 124. Send a longer or more varied message, then press Run again.";
+  } else if (won()) {
+    text = `One guess left, ${short(first)}`;
+    more = first.kind === "uart" ? "Dull bytes can fit a faster rate too, so chip now tries rates from slowest up." : "Its answer is on its way.";
   } else {
     const round = trace.rounds.findLast((r) => r.start <= waves.head);
     const lives = trace.lanes.flat().filter((l) => l.round === round && !spare(l));
     const left = lives.filter((l) => l.end > waves.head).length;
     text = round ? `Round ${(round.y % ROUNDS) + 1}, ${left} of ${lives.length} guesses left` : "Recording four wires";
     more = "Every guess hears one recording from its start.";
-    if (result && !trace.winner) {
-      text = "No guess fits";
-      more = "Chip tried all 124. Send a longer or more varied message, then press Run again.";
-    }
   }
   if ($("verdict").textContent !== text) $("verdict").textContent = text;
   race.more = more;
@@ -242,7 +251,7 @@ function showBytes() {
     }));
   }
   let text = race.more;
-  if (won() && result) {
+  if (said() && result) {
     const same = result.sent.every((w, i) => w === result.got[i]);
     text += ` ${heard.length} of ${result.sent.length} bytes read${same ? ", each as sent" : ", some differ from what was sent"}.`;
     if (kind === "i2c") text += " A bar marks each start.";
@@ -331,12 +340,12 @@ function whole() {
 }
 
 function page(by) {
-  const { rounds, clock, winner } = race.trace;
+  const { rounds, clock, settled } = race.trace;
   if (!rounds.length) return;
   stopPlay();
   seat = seat === null ? (by > 0 ? 0 : rounds.length - 1) : Math.min(rounds.length - 1, Math.max(0, seat + by));
   const { start: from, end } = rounds[seat];
-  const to = Math.min(clock, rounds[seat + 1]?.start ?? (winner ? winner.won : end));
+  const to = Math.min(clock, rounds[seat + 1]?.start ?? settled ?? end);
   const edge = (to - from) * 0.02;
   waves.show(from - edge, to + edge);
   move(to);
