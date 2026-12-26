@@ -81,3 +81,56 @@ two:    push 1, x
 end:    do 1 { now: c0 }
         pin uio0, high
         jmp main
+
+one:    ld io, [BUF]
+        do 16 now { p: put c0 ; p: c1 }
+        ld io, [BUF+1]
+        do 8 now { p: put c0 ; p: c1 }
+        do 4 now { p: dz c0 ; p: c1 }
+        jmp back
+
+# starts all lines, then makes 4 clocks for each word of 4 lines, 8 for 2 lines
+go:     st z, [COUNT]
+        and x, z, 255
+        shl x, 2/LINES
+        bclr z, 8, pulse
+        add x, 1                        # 4 clocks of rest
+pulse:  wire ck=uio3 out=net0
+        do 1 { now: d1 c0 }
+        mov p, LEAD+1+(LINES-1)*STEP+STEP/2-LINES*STEP/2
+        do 4 stream { p: c0 put ; p: c1 }       # empty words, which also end start pulse
+        mov p, LINES*STEP/2
+        jmp left
+more:   mov io, 0
+left:   dec x, more
+        sync
+        jr q
+
+line:   st p, [my]
+        st z, [my+1]
+next:   do 1 { rise: }
+        ld p, [my]
+        ld x, [COUNT]
+        bset x, 8, take
+        mov z, BUF
+        ld io, [z]
+        do 16 stream { p: put }
+        mov p, STEP
+        jmp fed
+feed:   add z, 1
+        ld io, [z]
+fed:    dec x, feed
+        mov q, 4*STEP
+        do 1 { q: dz }
+        jmp next
+take:   and x, 255
+        ld z, [my+1]
+        add p, 3+4*LINES*STEP
+        do 16 stream { p: get }
+        mov p, STEP
+got:    and q, io, y
+        st q, [z]
+        add z, 1
+        dec x, got
+        idle
+        jmp next
