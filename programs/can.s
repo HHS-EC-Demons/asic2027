@@ -14,6 +14,7 @@
         pin uo0, high
         mov p, BIT
         wire in=ui0 ck=ui0 out=uo0
+        spawn send
         mov y, 0
         bne p, 0, known
 find:   mov y, 0
@@ -181,11 +182,14 @@ hush:   ld y, [my+14]
 join:   st p, [RATE]
         st p, [my+14]
         st zero, [BUSY]
-        spawn send
+        push 3, p               # a sender starts once it knows a rate
+        push 3, q
         jr y
 
 # sender, page holds id, more id, last id bits, crc, bytes, control bits, count, sample point, bit
-send:   st p, [my+15]
+send:   pull p, 3
+        pull q, 3
+        st p, [my+15]
         st q, [my+14]
 take:   pull z, 0
         pull y, 0
