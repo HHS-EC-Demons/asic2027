@@ -803,11 +803,13 @@ class Model:
     def hear(self):
         """levels on tape0 to tape3 at this point of play"""
         t = self.tape
-        lv = [v for at, v in t["changes"] if at <= t["at"]][-1]
+        self.levels([v for at, v in t["changes"] if at <= t["at"]][-1], t["at"])
+
+    def levels(self, new, at):
         for i in range(4):
-            if (self.lv >> 20 + i & 1) != lv >> i & 1:
+            if (self.lv >> 20 + i & 1) != new >> i & 1:
                 self.lv ^= 1 << 20 + i
-                self.since[20 + i] = t["at"]
+                self.since[20 + i] = at
 
     def play(self, c):
         t = self.tape
