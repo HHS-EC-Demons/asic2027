@@ -9,7 +9,7 @@ from cocotb.triggers import First, ReadOnly, RisingEdge, Timer
 from cocotb.utils import get_sim_time
 
 from chip import CLK_PS, Chip
-from model import NEVER, POLYS, QUIRKS, Heard, Mixed, Model, Timing
+from model import NEVER, POLYS, Heard, Mixed, Model, Timing
 
 WIRE = {f"uio{i}": i for i in range(8)} | {f"ui{i}": 8 + i for i in range(5)}
 OUT = {i: f"uio{i}" for i in range(8)} | {8 + i: f"uo{i}" for i in range(6)}
@@ -39,7 +39,7 @@ class Bench:
         core, ram = dut.user_project.u_core, "i_SRAM_1P_behavioral_bm_bist"
         self.code = getattr(core.u_imem.ram, ram).memory
         self.data = getattr(core.u_dmem.ram, ram).memory
-        self.core, self.issued = core, {}
+        self.core, self.issued, self.born = core, {}, []
 
     def load(self, prog, code=True):
         """writes straight to memory, a host needs 256 clocks per instruction"""
@@ -67,6 +67,7 @@ class Bench:
         cocotb.start_soon(self.watch())
         for signal in self.core.x_live, self.core.x_tid:
             cocotb.start_soon(self.hear(signal))
+        cocotb.start_soon(self.births())
         for signal in self.core.t_live, self.core.tl:
             cocotb.start_soon(self.hear_tape(signal))
 
@@ -80,9 +81,17 @@ class Bench:
             if str(x.x_live.value) == "1":
                 self.issued[self.clock()] = int(x.x_tid.value), str(x.x_wait.value) == "1", int(x.x_pc.value)
 
+    async def births(self):
+        """notes when a host starts a thread, its first delay counts from there"""
+        while True:
+            await self.core.h_took.value_change
+            await ReadOnly()
+            if str(self.core.h_took.value) == "1":
+                self.born.append(self.clock() + 1)
+
     async def hear_tape(self, signal):
         """notes how far tape time is from real time, its levels, and whether it plays"""
-        x, half = self.core, 1 << 16
+        x, half = self.core, 1 << 15
         while True:
             await signal.value_change
             while True:
@@ -90,7 +99,7 @@ class Bench:
                 if not x.tn.value.is_resolvable or not x.tl.value.is_resolvable:
                     break
                 off, plays = int(x.tn.value) - int(x.now.value), not int(x.t_live.value)
-                self.off += (off - self.off + half) % (2 * half) - half     # both wrap at 17 bits
+                self.off += (off - self.off + half) % (2 * half) - half     # both wrap at 16 bits
                 self.tape[self.clock()] = self.off, int(x.tl.value), plays
                 if not plays or signal is x.tl:
                     break
@@ -106,7 +115,7 @@ class Bench:
         self.level()                    # chip drives nothing any more
         self.zero = get_sim_time("ps")
         self.pads = self.now()
-        self.trace, self.issued, self.tape, self.off = {}, {}, {}, 0
+        self.trace, self.issued, self.tape, self.off, self.born = {}, {}, {}, 0, []
         await self.c.cycles(6)
 
     def level(self):
@@ -183,7 +192,7 @@ async def on_rtl(b, case, load=True):
     await c.frame(6, words=list(case.starts))
     ready = time.time()
     await c.cycles(80 + 24 * len(case.starts))    # time for slow threads to get ready
-    s.zero = b.clock()
+    s.zero, s.born = b.clock(), list(b.born)
     await b.play([(s.zero + k, w, v) for k, w, v in case.waves])
     await c.cycles(s.zero + case.end - b.clock())
     ran = time.time()
@@ -207,9 +216,9 @@ async def on_rtl(b, case, load=True):
     return s
 
 
-def on_model(case, rtl, timing, kind=Model, quirks=QUIRKS):
+def on_model(case, rtl, timing, kind=Model):
     zero = rtl.zero
-    m = kind(case.prog.code, case.prog.data, case.polys, copy.deepcopy(timing), quirks)
+    m = kind(case.prog.code, case.prog.data, case.polys, copy.deepcopy(timing))
     host = 0x20 | (case.starts[-1] & 1) << 6        # cs is high, mosi keeps its last bit
     m.outside = m.lv = m.was = case.uio | (host | case.ui) << 8 | 0xFFFF0000
     m.outside &= 0xFFFF
@@ -218,8 +227,8 @@ def on_model(case, rtl, timing, kind=Model, quirks=QUIRKS):
     for k, v in rtl.tape if timing.exact else ():
         m.later(k, "tape", None, v)
     m.run(rtl.begin)
-    for pc in case.starts:
-        m.start(pc)
+    for pc, t in zip(case.starts, rtl.born, strict=True):
+        m.start(pc).t = t
     m.wave((zero + k, w, v) for k, w, v in case.waves)
     m.run(zero + case.end)
     if timing.exact:
@@ -308,30 +317,30 @@ def differences(rtl, models):
     return bad, count
 
 
-async def check(b, case, load=True, quirks=QUIRKS, cover=Model, settle=True):
+async def check(b, case, load=True, cover=Model, settle=True):
     """a replay with timing of rtl settles what depends on it, see rtl.off"""
     rtl = await on_rtl(b, case, load)
-    models, bad, count = judge(rtl, case, quirks=quirks)
-    m, rtl.off, all_exact = replay(rtl, case, cover, quirks)
+    models, bad, count = judge(rtl, case)
+    m, rtl.off, all_exact = replay(rtl, case, cover)
     count["replayed"] = all_exact["exact"]
     if settle and not rtl.off:
         bad = []
     return rtl, [*models, m], bad, count
 
 
-def judge(rtl, case, kind=Model, quirks=QUIRKS, more=MORE):
+def judge(rtl, case, kind=Model, more=MORE):
     """a difference counts once many more paces agree against rtl"""
-    models = [on_model(case, rtl, pace, kind, quirks) for pace in PACES]
+    models = [on_model(case, rtl, pace, kind) for pace in PACES]
     bad, count = differences(rtl, models)
     if bad and more:
-        models += [on_model(case, rtl, pace, kind, quirks) for pace in more]
+        models += [on_model(case, rtl, pace, kind) for pace in more]
         bad, count = differences(rtl, models)
     return models, bad, count
 
 
-def replay(rtl, case, kind=Model, quirks=QUIRKS):
+def replay(rtl, case, kind=Model):
     """a model whose instructions and tape run on same clocks as in rtl has to agree on everything"""
-    m = on_model(case, rtl, Heard(rtl.issued), kind, quirks)
+    m = on_model(case, rtl, Heard(rtl.issued), kind)
     bad, count = differences(rtl, [m])
     return m, bad + m.odd + paths(rtl, m.path) + [f"alive {t} could go on but never does on rtl" for t in m.stuck], count
 

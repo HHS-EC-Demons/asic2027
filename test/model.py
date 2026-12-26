@@ -14,7 +14,7 @@ X, Y, Z, P, Q, IO, T, H, PINS, MODE, GUARD, ID, STAT, PC, NOW, ZERO = range(16)
 M16 = 0xFFFF
 SEE = 2         # clocks from a pad change just after a clock edge to a level inside
 PAD = 1         # clocks from an event to its pad change
-LONG = 65535    # clocks without an event after which delays count from next one
+LONG = 65534    # a thread counts this many clocks since its last event and no more
 COUNT = 2       # clocks from reset to a count of 0 in now
 NET = 1         # clocks from an event to a net level inside
 WRITE = 2       # clocks until a burst sees a register that an instruction writes beside it
@@ -22,20 +22,6 @@ NONE = 31
 NEVER = 1 << 60
 
 POLYS = 0xEDB88320, 0xA001      # polynomials after reset
-
-# where rtl does something else than its manual, each can be turned off
-QUIRKS = {
-    "early high",       # a rise of ck between bursts is missed, so high counts from last event
-    "get before put",   # put sends a bit that get took earlier in its round
-    "t beside stream",  # t is time of next event while a stream runs
-    "open drain",       # od looks at a level before inv_out or inv_ck, so high is driven
-    "second half",      # a second put of a round looks again whether a stuffed bit is due
-    "low net",          # inv_out or inv_ck turns a released net low
-    "stuck write",      # a write of io beside a stream waits for a read, even after its stream ended
-    "lost write",       # a word written to io just as another is delivered gets lost
-    "idle meets fail",  # a claim that fails on a clock of idle still leads to h
-    "idle before high", # idle while high waits for ck to rise counts later delays from idle plus p
-}
 
 
 class Timing:
@@ -198,7 +184,6 @@ class Thread:
         self.r = [0] * 16
         self.mode = Mode(0)
         self.t = self.late = 0
-        self.stale = False      # last event is too long ago to count from
         self.run = None
         self.failed = False     # a burst failed and h is still to be taken
         self.out = self.word = None     # waiting to go out, and delivered
@@ -227,12 +212,12 @@ class Thread:
 class Model:
     """whole chip, with pads of an outside world where any low wins on uio"""
 
-    def __init__(self, code, data=None, polys=POLYS, timing=None, quirks=QUIRKS):
+    def __init__(self, code, data=None, polys=POLYS, timing=None):
         self.code = list(code) + [3 << 30] * (512 - len(code))
         self.mem = [None] * 512
         for k, v in (data or {}).items():
             self.mem[k] = v
-        self.polys, self.quirks = polys, quirks
+        self.polys = polys
         self.timing = timing or Timing()
         self.queues = [[] for _ in range(8)]
         self.threads = {}
@@ -250,6 +235,7 @@ class Model:
         self.heard = 0, False   # how far tape time is from real time in a replay, and if it plays
         self.odd = []           # tape moves in a replay which recorded pins do not allow
         self.refuted = set()    # copies whose claim instruction failed on this clock
+        self.quits = set()      # copies whose burst failed on a clock of idle
         self.before = 0         # clock of last tick
         self.active = True
 
@@ -269,7 +255,9 @@ class Model:
 
     def arrive(self, c, what, w, v):
         if what == "register":
-            if w[1] != IO or w[0].given != c - 1 or "lost write" not in self.quirks:
+            if w[1] == IO and w[0].given == c - 1:
+                w[0].late = 1       # another word came just now, so this one is lost
+            else:
                 self.put(*w, v)
             self.active = True
             return
@@ -305,10 +293,9 @@ class Model:
         if w == NONE:
             return
         if v is not None:
-            high = v if "open drain" in self.quirks else v ^ inv
-            v = None if od and high else v ^ inv
-        if v is None and w >= 16 and "low net" in self.quirks:
-            v = 1 ^ inv
+            v ^= inv
+            if od and v:
+                v = None
         if self.lone(th) and self.live(th, c):
             self.wire(w, v, c)
             th.pending.pop(w, None)
@@ -321,11 +308,6 @@ class Model:
             return c + self.heard[0]
         return self.tape["at"] if th.mode.tape and self.tape else c
 
-    def age(self, th, c):
-        """a long wait between bursts is remembered until next event"""
-        if not th.run and self.clock(th, c) - th.t >= LONG:
-            th.stale = True
-
     def arm(self, th):
         """an event starts to wait, its delay is taken now"""
         b, r = th.run, th.r
@@ -334,17 +316,15 @@ class Model:
         b.due = th.t + (r[P] if trig in (ON_P, HIGH) else r[Q] if trig == ON_Q or edge and th.mode.limit else 0)
 
     def highest(self, th):
-        """when ck will have been high for long enough"""
+        """when ck will have been high for long enough, a rise before this event is not seen"""
         since = self.since[th.r[PINS] >> 5 & 31]
         full = since - 1 + th.r[P]
-        if since > th.run.armed:
-            return full
-        return th.run.due if "early high" in self.quirks else max(full, th.run.due)
+        return full if since > th.run.armed else th.run.due
 
     def port(self, th, c):
         """run a burst for one clock, False is a failed claim"""
         b, m, r = th.run, th.mode, th.r
-        now, stale = self.clock(th, c), th.stale
+        now = self.clock(th, c)
         wi, wk = r[PINS] & 31, r[PINS] >> 5 & 31
         inp, old = (self.lv >> wi & 1) ^ m.inv_in, (self.was >> wi & 1) ^ m.inv_in
         ck, ck_old = (self.lv >> wk & 1) ^ m.inv_ck, (self.was >> wk & 1) ^ m.inv_ck
@@ -352,32 +332,30 @@ class Model:
         trig = AT_ONCE if b.first else e.trig
         timed, edge = trig in (ON_P, ON_Q), trig in (RISE, FALL, EDGE)
         due = b.due if timed or edge else self.highest(th) if trig == HIGH else now
-        fires = overdue = now >= due or stale       # nothing to count from after a long wait
+        fires = overdue = now >= due
         if trig == HIGH:
             fires = fires and ck
         if edge:
             fires = ck != ck_old and (trig == EDGE or ck == (trig == RISE))
         over = edge and m.limit and overdue and not fires
-        at = due if (fires and not edge or over) and not stale else now
+        at = due if (fires and not edge or over) and now - due < LONG else now
         gone = r[GUARD] & 64 and (self.lv >> (r[GUARD] & 31) & 1) == r[GUARD] >> 5 & 1
         moved = edge and e.claim == ISSAME and old != th.last
         if gone or over or moved:
-            th.t, th.stale = at, False
+            th.t = at
             return False
         if not fires:
             if timed and m.sync and ck != ck_old:
                 b.due, b.at = now + r[Q], len(b.events) - 1
                 self.active = True
-            if trig == HIGH and not ck:
-                th.stale = False
             return True
-        th.t, th.stale = at, False
+        th.t = at
         b.first, b.armed = 0, c + 1
         self.active = True
         # in is sampled one clock before an edge
         if not self.fire(th, b, e, old if edge else inp, ck, c):
             return False
-        if timed and (now > due or stale) and not m.tape:
+        if timed and now > due and not m.tape:
             th.late = 1
         return True
 
@@ -388,7 +366,7 @@ class Model:
         owed, counts = bool(m.stuff and th.count >= m.stuff), b.at == b.counter
         if counts:
             b.extra = owed
-        if counts or b.bit is None or "second half" in self.quirks:
+        if counts or b.bit is None:
             b.bit = stuffed if owed else data
         out = b.bit             # same for a whole round
         bit = int(inp == th.last) if m.nrzi else inp
@@ -403,8 +381,6 @@ class Model:
             th.last = inp
             if not b.extra and b.round < b.n:       # a last round may only hold a stuffed bit
                 b.got = b.got & ~(1 << at) | bit << at
-                if "get before put" in self.quirks:
-                    b.word = b.word & ~(1 << at) | bit << at
         if e.data:
             put = out ^ (e.data == PUTN)
             if m.nrzi:
@@ -462,8 +438,8 @@ class Model:
             # a read that starts just before another word gets there
             return th.missed[1] if self.timing.exact and th.missed[0] == c - 1 else v
         if n == T:
-            ahead = th.run and "t beside stream" in self.quirks
-            return (th.run.due if ahead else th.t) - COUNT & M16
+            t = th.run.due if th.run else th.t      # beside a stream its next event
+            return max(t, self.clock(th, c) - self.timing.exact - LONG) - COUNT & M16
         if n == PINS:
             return (self.was if self.timing.exact else self.lv) & M16
         if n == STAT:
@@ -481,12 +457,12 @@ class Model:
         if n == IO:
             th.out, th.word = v, None       # an unread word is lost
         else:
-            if n == MODE:
-                self.age(th, self.now)  # in time of its old mode
+            age = self.clock(th, self.now) - th.t
             th.r[n] = v & {H: 0x1FF, PINS: 0x7FFF, MODE: 0x3FFF, GUARD: 0x7F}.get(n, M16)
         if n == MODE:
             th.mode = Mode(th.r[MODE])
             th.count = 0
+            th.t = self.clock(th, self.now) - age   # tape time counts from elsewhere
 
     def waits(self, th, w):
         """whether an instruction has to wait"""
@@ -503,8 +479,7 @@ class Model:
         writes = target if compute and op != 12 or kind == 3 and op in (5, 9) else (
             a if kind == 2 and op & 7 == 6 else None)
         if writes == IO and not reads:
-            unread = th.word is not None and (th.run or th.blocked) and "stuck write" in self.quirks
-            if th.out is not None or unread:
+            if th.out is not None or th.word is not None and th.run:
                 return True
         if compute:
             return op == 12 and self.address(th, w) >> 4 != 16 + th.slot and not th.alone
@@ -599,7 +574,9 @@ class Model:
             failed = bool(th.run and self.timing.exact and self.last_event(th, c))
             if th.run:
                 th.t = self.running(th, c)
-            th.run, th.failed, th.out, th.word = None, failed, None, None
+            if failed:
+                self.quits.add(th)      # a rival still ends, a lone thread goes on
+            th.run, th.failed, th.out, th.word = None, False, None, None
 
     def running(self, th, c):
         """time of last event and any delay that runs already"""
@@ -608,7 +585,7 @@ class Model:
             return b.due
         if (self.lv >> wire & 1) ^ th.mode.inv_ck:
             return self.highest(th)
-        return self.clock(th, c) + th.r[P] if "idle before high" in self.quirks else th.t
+        return self.clock(th, c) + th.r[P]
 
     def last_event(self, th, c):
         """an event on a clock of idle still drives wires, returns whether its claim failed"""
@@ -617,13 +594,15 @@ class Model:
         th.last, th.count, th.prior = old
         if failed:
             th.run = None
-        return failed and "idle meets fail" in self.quirks
+        return failed
 
     def do(self, th, w, c):
-        self.age(th, c)
         th.run = b = Burst(w, self.timing.first(c))
         b.take(th)
         self.arm(th)
+        now = self.clock(th, c)
+        if now - th.t >= LONG:
+            b.due = now         # overdue whatever its delay, and later delays count from here
         th.pc += 1
 
     # ---- guesses ----
@@ -677,7 +656,7 @@ class Model:
 
     def drop(self, lost, c):
         """copies whose claim failed on this clock, in a burst or in an instruction"""
-        gone = lost | self.refuted
+        gone = lost | self.refuted | self.quits
         for th in sorted(gone, key=lambda th: th.slot):
             if th.family <= gone and th is not min(th.family, key=lambda x: x.slot):
                 continue        # ended below, by its first rival
@@ -694,7 +673,7 @@ class Model:
             else:
                 self.end(th)
             self.active = True
-        self.refuted = set()
+        self.refuted, self.quits = set(), set()
 
     # ---- time ----
     def next_clock(self):
