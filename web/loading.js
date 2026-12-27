@@ -38,6 +38,7 @@ export function tell(part, share = 1) {
 export async function still() {
   document.body.classList.add("flat");
   const picture = new Image();
+  picture.fetchPriority = "high";
   picture.src = getComputedStyle(document.body, "::before").backgroundImage.slice(5, -2);
   await picture.decode().catch(() => 0);
   open();
