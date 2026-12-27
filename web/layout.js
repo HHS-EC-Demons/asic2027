@@ -115,6 +115,96 @@ function hover(at) {
   });
 }
 
+// ---- hands on our chip ----
+const spot = (e) => [e.clientX - view.w / 2, view.h / 2 - e.clientY];
+let pinch = null, path = [], from = null;
+function pair() {
+  const [a, b] = [...fingers.values()].map(({ at }) => at);
+  return { mid: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], far: Math.hypot(a[0] - b[0], a[1] - b[1]), turn: Math.atan2(a[1] - b[1], a[0] - b[0]) };
+}
+function hold() {
+  const [first] = fingers.values();
+  path = [];
+  if (fingers.size === 2) {
+    pinch = { ...pair(), high: view.high, from: view.turn };
+    view.grab(...pinch.mid);
+    from = null;
+  } else if (!first.orbit) view.grab(...first.at);
+}
+canvas.addEventListener("pointerdown", (e) => {
+  if (!silicon || fingers.size > 1) return;
+  canvas.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId, { at: spot(e), orbit: e.pointerType === "mouse" && (e.button === 2 || e.shiftKey || e.ctrlKey) });
+  canvas.classList.add("held");
+  from = spot(e);
+  hold();
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!silicon) return;
+  const finger = fingers.get(e.pointerId), at = spot(e);
+  if (e.pointerType === "mouse") over = at;
+  if (!finger) return e.pointerType === "mouse" && hover(at);
+  const [dx, dy] = [at[0] - finger.at[0], at[1] - finger.at[1]];
+  finger.at = at;
+  if (from && Math.hypot(at[0] - from[0], at[1] - from[1]) > TAP) from = null;
+  if (from && fingers.size === 1) return;
+  if (fingers.size === 2) {
+    const two = pair();
+    view.aim.high = Math.min(view.top * 1.1, Math.max(LEAST, pinch.high * pinch.far / Math.max(20, two.far)));
+    view.aim.turn = pinch.from + two.turn - pinch.turn;
+    view.drag(...two.mid);
+  } else if (finger.orbit) view.orbit(-dx * 0.005, -dy * 0.004);
+  else {
+    path = [...path.filter(([t]) => e.timeStamp - t < 90), [e.timeStamp, ...at]];
+    view.drag(...at);
+  }
+  wake();
+});
+function leave(e) {
+  if (!fingers.delete(e.pointerId)) return;
+  if (fingers.size) hold();
+  else {
+    canvas.classList.remove("held");
+    const [a, b] = [path[0], path.at(-1)], t = a && e.timeStamp - b[0] < 60 ? (b[0] - a[0]) / 1000 : 0;
+    if (from && e.type === "pointerup") touch(from);
+    else if (t > 0.02) view.let((b[1] - a[1]) / t, (b[2] - a[2]) / t);
+    if (!from) wake();
+  }
+  path = [];
+}
+for (const name of ["pointerup", "pointercancel"]) canvas.addEventListener(name, leave);
+canvas.addEventListener("pointerleave", (e) => silicon && e.pointerType === "mouse" && hover(null));
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  if (!silicon) return;
+  const by = Math.exp(-e.deltaY * (e.deltaMode ? 30 : 1) * (e.ctrlKey ? 0.01 : 0.0022));
+  view.zoom(Math.min(3, Math.max(1 / 3, by)), ...spot(e));
+  wake();
+}, { passive: false });
+canvas.addEventListener("dblclick", (e) => {
+  if (!silicon) return;
+  view.zoom(e.shiftKey ? 1 / 4 : 4, ...spot(e));
+  wake();
+});
+for (const button of document.querySelectorAll("#zoom button")) button.addEventListener("click", () => {
+  if (!silicon) return;
+  view.zoom(Number(button.dataset.by));
+  wake();
+});
+addEventListener("keydown", (e) => {
+  if (!silicon || e.ctrlKey || e.metaKey || e.altKey) return;
+  const step = view.unit * 0.25, way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
+  if (way && e.shiftKey) view.orbit(way[0] * 0.2, way[1] * 0.12);
+  else if (way) view.move(way[0] * step, way[1] * step);
+  else if (e.key === "+" || e.key === "=") view.zoom(1.8);
+  else if (e.key === "-" || e.key === "_") view.zoom(1 / 1.8);
+  else if (["Escape", "Home", "0"].includes(e.key)) view.reset();
+  else return;
+  e.preventDefault();
+  wake();
+});
+
 // ---- start, and again once a phone took our graphics away ----
 async function start() {
   const { net = NONE, first } = now ?? {};
