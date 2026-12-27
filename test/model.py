@@ -916,11 +916,12 @@ class Model:
 
     def holds_time(self, th):
         """a listener that computes between bursts, finds its queue full, or leaves a word of a
-        stream unread stops tape time"""
+        stream unread stops tape time, and so does one which can only wait for io without a burst"""
         w = self.code[th.pc & 511]
         full = th.blocked and w >> 26 == 0b110100 and len(self.queues[w & 7]) == 16
         busy = th.run is None or th.run.stream and th.word is not None
-        return th.mode.tape and (full or busy and not (th.blocked and self.waits(th, w)))
+        rests = th.blocked and self.waits(th, w) and (th.run or not self.waits_for_io(th, w))
+        return th.mode.tape and (full or busy and not rests)
 
     def hear(self):
         """levels on tape0 to tape3 at this point of play"""
