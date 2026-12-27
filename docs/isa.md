@@ -149,7 +149,7 @@ Copies that are not alone keep pin changes pending, and block on `push`, `pull`,
 
 `mark ui0` starts recording `ui0` to `ui3` and remembers this moment. It also takes `uio0`, `uio4` or `net0`. A change on any of four wires takes one of 512 words, and silence takes none. Silence above 2047 clocks is kept to 64 clocks, so play may be that much shorter. Before any `mark`, `tape0` to `tape3` follow `uio0` to `uio3`. A later `mark` of those same wires only remembers a new moment.
 
-`rewind 8` returns to a marked moment and plays from there at 8 clocks per clock until play reaches real time. It takes powers of 2 up to 128, and it fails when 511 changes have overwritten that moment.
+`rewind 8` returns to a marked moment and plays from there at 8 clocks per clock until play reaches real time. It takes powers of 2 up to 128, and it fails when 511 changes have overwritten that moment. Time since a thread's last event goes on over a jump, so a program fires `now` first to count from there.
 
 Threads in `mode tape` count tape time and should listen on `tape0` to `tape3`. Tape time stops whenever such a thread computes, holds a received word it has not read, or blocks on a full queue, then plays at its last `rewind` speed, 8 at reset, until it reaches real time. So a program in `mode tape` sees each input edge however long it computes, and a guess made late sees exactly what an early guess saw. A mark set by such a thread is a moment in tape time.
 
