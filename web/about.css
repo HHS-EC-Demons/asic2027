@@ -1,5 +1,4 @@
 /* one picture beside a few words each, and in a wide window a picture runs out at one side */
-nav { gap: clamp(10px, 5vw - 5px, 24px); }
 nav [aria-current] { color: var(--gold); }
 
 main { --far: clamp(64px, 9vw, 136px); display: grid; gap: var(--far); padding: 8px 0 var(--far); font-size: clamp(19px, 1.6vw, 24px); line-height: 1.45; }
