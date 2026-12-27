@@ -112,7 +112,7 @@ A burst with no `get` or `put` skips `stuff`. A count of bits outlasts a failed 
 | `ld x, [z+4]` `st x, [z+4]` | shared memory, 512 words |
 | `ld x, [my+z]` `st x, [my+3]` | private page of 16 words |
 
-Shared words 0 to 127 are free, 128 to 255 hold queues, 256 to 479 hold private pages in slot order, and those above are free.
+Shared words 0 to 127 are free, 128 to 255 hold queues, 256 to 479 hold private pages in slot order, and those above are free. A sum wraps around at 512, or at 16 in a private page.
 
 ## Flow
 
