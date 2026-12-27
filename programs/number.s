@@ -24,20 +24,49 @@
 .equ QUIET 0x4000       # 0.27 ms of silence ends a guess, so a drawing needs 38400 baud or more
 .equ RATES 36           # clocks per bit
 .word RATES 65 130 260 521 1042 1563 3125 6250
-.equ DOTS 0             # 16 words, tables above are free by then
 .equ PINS 44
 .word PINS T0|T0<<5 T1|T1<<5 T2|T2<<5 T3|T3<<5
-.equ SHAPES 48           # dots of ten digits
-.word SHAPES+0 0x0180 0x07e0 0x0ff0 0x1c38 0x1818 0x181c 0x381c 0x381c 0x381c 0x381c 0x1818 0x1838 0x1c38 0x0ff0 0x07e0 0x0180
-.word SHAPES+16 0x0040 0x00e0 0x01e0 0x03e0 0x07e0 0x02c0 0x00c0 0x00c0 0x00c0 0x00c0 0x00c0 0x00c0 0x00c0 0x00c0 0x00c0 0x0080
-.word SHAPES+32 0x0380 0x0fe0 0x1ff0 0x1c30 0x1830 0x1830 0x0070 0x0060 0x00e0 0x01c0 0x0380 0x0700 0x0e00 0x1ffc 0x3ff8 0x18e0
-.word SHAPES+48 0x0380 0x0fe0 0x1ff0 0x1c30 0x0030 0x0070 0x03e0 0x03e0 0x03f0 0x0038 0x0018 0x0018 0x1c38 0x1ff0 0x0fe0 0x0180
-.word SHAPES+64 0x0600 0x0600 0x0600 0x0e00 0x0c60 0x1c60 0x1c60 0x3860 0x3ffc 0x3ffc 0x0ce0 0x00e0 0x00e0 0x00e0 0x00e0 0x0040
-.word SHAPES+112 0x0018 0x07f8 0x0ff8 0x0e00 0x0c00 0x0d80 0x0fe0 0x0ff0 0x0038 0x0018 0x0018 0x0038 0x1830 0x1ff0 0x0fe0 0x0380
-.word SHAPES+128 0x0020 0x0070 0x01e0 0x03c0 0x0700 0x0700 0x0e00 0x0dc0 0x1ff0 0x1ff0 0x1e38 0x1c18 0x0c38 0x0ff0 0x07e0 0x0180
-.word SHAPES+144 0x0018 0x1ff8 0x1ff8 0x0038 0x0030 0x0070 0x0060 0x00e0 0x00c0 0x01c0 0x01c0 0x0180 0x0380 0x0380 0x0300 0x0300
-.word SHAPES+160 0x0180 0x07c0 0x0ff0 0x0c70 0x0c30 0x0e70 0x07e0 0x03c0 0x07f0 0x0e70 0x1c38 0x1c38 0x1c38 0x0ff0 0x07e0 0x0180
-.word SHAPES+176 0x0180 0x07e0 0x0ff0 0x0c38 0x1c38 0x1c78 0x0ff8 0x0ff0 0x03b0 0x0030 0x0070 0x0060 0x0060 0x00e0 0x00c0 0x0040
+.equ BELOW 0            # ink below each row, tables above are free once a drawing comes
+.equ DOTS 16            # 16 rows
+.equ ABOVE 32
+.equ COUNTS 0
+.equ CHOSEN 504         # kinds with weights, for each row of zones
+.word CHOSEN 0x30f8 0x2fef 0x2f7f 0x0174
+.equ EXTRA 468
+.word EXTRA 26 85 36 38 31 36 34 29 0 36
+.equ PLACES 452         # 12 words before weights 12 to 35 of each digit, weights 0 to 11 are in page digit
+.word PLACES 36 60 84 108 148 172 196 220 468 408
+# weights plus 8, four in a word for zones from left to right
+.word 260 0x6cdb 0x58aa 0xc359 0x518b 0x7886 0x75b8 0xff98 0x7a98 0x9661 0x998a 0x86ac 0x6167
+.word 48 0x79ff 0xbf14 0xf898 0x1f87 0x78c5 0xb9cc 0xa766 0x7b99 0x8361 0xca56 0xa966 0xca87
+.word 60 0x1575 0x59bb 0x9f19 0xff58 0x69c4 0x9bc9 0x937b 0xd856 0x17bf 0x335b 0x8854 0xca86
+.word 276 0xf611 0x88cb 0x2111 0x1581 0x42ff 0xa764 0x1117 0x966b 0x8451 0x4bbd 0x4528 0xf713
+.word 72 0xda76 0xafb1 0x153a 0x1d48 0xf111 0xd85f 0x1b2f 0xd276 0x817f 0x1aa9 0x16b1 0x4962
+.word 84 0xfa3c 0xfdfd 0x18b2 0x1198 0x811b 0x166f 0x4a9a 0x6dfb 0x3211 0xbace 0xfffd 0x9b8c
+.word 292 0x8eff 0x8877 0x89de 0xb9ff 0xbb61 0x658f 0x4cd5 0x8644 0x964c 0x479b 0x4355 0x4c9a
+.word 96 0xb9ca 0xf75a 0x1166 0x1722 0x168c 0x8651 0xa635 0x8878 0x977d 0xca74 0x77a9 0xeed9
+.word 108 0x4b78 0x6679 0xfb45 0x1cb9 0x12af 0xa567 0xcbb8 0x7b39 0xb743 0x2bdf 0xaa9f 0xfb4b
+.word 308 0x3aaf 0xb87a 0xffe8 0xb7fd 0x9b11 0x8949 0x1a9c 0x839b 0x5771 0x5a41 0x15cb 0xdfd3
+.word 120 0x5711 0xdffe 0x9188 0x1146 0x17c5 0x1749 0x8aef 0x57bf 0x6661 0xb676 0xc89f 0x616d
+.word 132 0xdfe3 0x1652 0x917b 0x2967 0xfc41 0x869a 0x1115 0x6335 0x7fff 0xcfd1 0xa846 0xf871
+.word 324 0x5431 0x137b 0x8116 0xeffb 0xcaff 0x22ac 0x1bf6 0x9d86 0x8b91 0x9788 0xc7a1 0x534a
+.word 160 0xadaf 0xdcba 0x1115 0xfe88 0x9df4 0x8785 0x4df8 0xaa95 0xceb3 0x559b 0x6777 0xa896
+.word 172 0x8369 0x58bf 0x15c7 0x1689 0x88f6 0x89b9 0x26f5 0x5567 0x9411 0xa11f 0x457a 0x258a
+.word 340 0xa761 0xcb86 0x16fd 0x4211 0x42bf 0x575d 0x9fa9 0x8b88 0x898f 0x9843 0x98dc 0x16fe
+.word 184 0xbbaf 0x2211 0xf4fd 0xfeea 0x18b1 0x599a 0x4411 0x9879 0x5844 0x6588 0x867f 0x169a
+.word 196 0xfd86 0x88aa 0x8698 0x4566 0x9c8b 0xe587 0x1111 0x677a 0x3bff 0xbd89 0x8769 0xd866
+.word 356 0x119c 0x8987 0x714b 0x9131 0x48fb 0xd644 0x6fe9 0xa955 0x658f 0xaa79 0x54ee 0x11dd
+.word 208 0x434c 0xcd89 0x91dc 0x9c99 0xbc9a 0xf639 0xbab1 0x9889 0x79a5 0xeea7 0xacbb 0x8989
+.word 220 0x14b7 0x8adf 0xf649 0x1f97 0x1498 0x18a8 0xfea9 0x7777 0x14ff 0x18fc 0xbd37 0x9c86
+.word 372 0x99a7 0x475a 0xfff5 0xfb77 0x5117 0x9f86 0x3abb 0xb946 0x7991 0x13aa 0x1171 0xf276
+.word 232 0xd5af 0x5b99 0xf148 0x1189 0x785a 0x145c 0x2c64 0x997b 0x3d91 0x78a8 0x4571 0x19a9
+.word 244 0xa475 0xc98f 0x11aa 0x159c 0x1511 0x158f 0x7ac7 0x78cc 0xf931 0x1141 0x8caf 0x18a8
+.word 388 0xbccc 0x79a5 0x78ff 0x119c 0xbc11 0x946a 0x9fe9 0x76ea 0x96bf 0x9834 0xffaf 0xb875
+.word 480 0x8c61 0x116f 0x2f7a 0x6a59 0xf8ff 0xb9ca 0x949d 0x68e9 0x757a 0xef79 0x6bcf 0xfc77
+.word 492 0x697d 0x2711 0x1e9a 0xfc65 0x16c1 0xa9b8 0xffa6 0xa956 0x48ff 0x3a47 0x7831 0xe615
+.word 404 0xffff 0xfdd9 0x16e9 0x35df 0xef11 0x9ad3 0xffb4 0x4a99 0xac71 0xc79f 0xf977 0x1cb4
+.word 420 0x5b96 0x517f 0x118a 0xff58 0x1114 0xfd9c 0xf35a 0x9954 0xba33 0x548c 0xf45d 0x1777
+.word 436 0x1d89 0x4267 0x6176 0xf714 0xfffc 0xf711 0x11ef 0x1398 0x9747 0xf88d 0x3418 0x4578
 
         mode tape
         mov y, 0
@@ -240,7 +269,7 @@ moved:  do 1 { now: get }       # sda moved while scl was high
         bset z, 0, idle         # stop
         jmp again               # start again
 
-# puts byte q at place y, and goes on to a last race once a drawing is whole
+# puts byte q at place y, and goes on to a name once a drawing is whole
 keep:   bge y, 32, past
         st x, [my+3]
         shr z, y, 1
@@ -256,46 +285,233 @@ past:   add y, 1
 digit:  guard off
         mode
         wire                    # an unset wire reads high
+        jal p, home
+        mov x, 0
+        mov z, 16
+lower:  st x, [z+BELOW-1]
+        ld y, [z+DOTS-1]
+        or x, x, y
+        dec z, lower
+        mov x, 0
+upper:  st x, [z+ABOVE]
+        ld y, [z+DOTS]
+        or x, x, y
+        add z, 1
+        blt z, 16, upper
+
+        mov y, 34               # each copy counts dots of one kind in 16 zones
+        mov h, counted
+        fork 14
+        mov z, 0
+zones:  mov y, 0                # four counts for zones beside each other
+row:    mov p, id
+        jr p, kinds
+kinds:  jmp ink
+        jmp across
+        jmp down
+        jmp falling
+        jmp rising
+        jmp top
+        jmp side
+        jmp corner
+        jmp ledge
+        jmp bay
+        jmp cup
+        jmp hole
+        jmp sky
+nook:   ld p, [z+DOTS]          # no ink, but some right above and on its left
+        shr q, p, 1
+        or q, q, p
+        xor q, q, p
+        ld p, [z+DOTS-1]
+        and q, q, p
+        jmp tally
+across: ld p, [z+DOTS]          # four beside each other
+        shl q, p, 1
+        and p, p, q
+        shl q, p, 2
+        and q, q, p
+        jmp tally
+down:   ld q, [z+DOTS+2]        # three below each other
+        ld p, [z+DOTS+1]
+        and q, q, p
+        jmp base
+falling: ld q, [z+DOTS+2]       # three on a slope
+        shl q, 1
+        ld p, [z+DOTS+1]
+        and q, q, p
+        shl q, 1
+        jmp base
+rising: ld q, [z+DOTS+2]
+        shr q, 1
+        ld p, [z+DOTS+1]
+        and q, q, p
+        shr q, 1
+base:   ld p, [z+DOTS]
+        and q, q, p
+        jmp tally
+side:   ld q, [z+DOTS]          # none on its left
+        shr p, q, 1
+        or q, q, p
+        xor q, q, p
+        jmp tally
+corner: ld q, [z+DOTS]          # none on its left and right above
+        shr p, q, 1
+        or q, q, p
+        xor q, q, p
+        jmp roof
+top:    ld q, [z+DOTS]          # none right above
+roof:   ld p, [z+DOTS-1]
+        or q, q, p
+        xor q, q, p
+        jmp tally
+ledge:
+bay:    ld p, [z+DOTS]          # no ink here and further right
+        sub q, p, 1
+        or q, q, p
+        xor q, q, p
+        mov p, id
+        beq p, 9, shut
+        ld p, [z+ABOVE]         # some above, none below
+        and q, q, p
+        ld p, [z+BELOW]
+        or q, q, p
+        xor q, q, p
+        jmp most
+cup:
+hole:   ld p, [z+DOTS]          # no ink, but some on both sides
+        rev x, p, 16
+        sub q, zero, x
+        or x, x, q
+        rev x, 16
+        sub q, p, 1
+        or q, q, p
+        or x, x, q
+        xor q, x, q
+        mov p, id
+        beq p, 10, open
+shut:   ld p, [z+ABOVE]         # some above and below
+        and q, q, p
+        jmp floor
+sky:    ld p, [z+DOTS]          # a row without ink
+        mov q, 0
+        bne p, 0, tally
+        mov q, 0xffff
+open:   ld p, [z+ABOVE]         # none above, some below
+        or q, q, p
+        xor q, q, p
+floor:  ld p, [z+BELOW]
+        and q, q, p
+        jmp most
+ink:    ld q, [z+DOTS]
+most:   and q, 0xeeee           # three dots of four, since a count of 16 would not fit
+tally:  shr p, q, 1             # adds dots of q to four counts of 4 bits
+        and p, 0x5555
+        sub q, q, p
+        shr p, q, 2
+        and p, 0x3333
+        and q, 0x3333
+        add q, q, p
+        add y, y, q
+        add z, 1
+        bset z, 0, row
+        bset z, 1, row
+        mov p, z
+        shr z, 2
+        st y, [my+z+15]         # row of zones 0 to 3
+        mov z, p
+        blt z, 16, zones
+        fail                    # last copy goes on
+
+counted: jal p, home
+        mov p, 0                # counts with weights move beside each other
+        mov y, 0
+level:  mov z, y
+        ld q, [z+CHOSEN]
+        add z, 256
+take:   bclr q, 0, leave
+        ld x, [z]
+        mov y, z
+        mov z, p
+        st x, [z+COUNTS]
+        add p, 1
+        mov z, y
+leave:  shr q, 1
+        add z, 16
+        blt z, 480, take
+        and y, z, 3
+        add y, 1
+        blt y, 4, level
+
+        mov y, 33               # each copy adds up weights of one digit
+        mov h, summed
+        fork 10
+        mov z, x
+        ld y, [z+EXTRA]
+        ld p, [z+PLACES]
+        st p, [my]
+        mov z, 0
+four:   ld q, [z+COUNTS]
+        beq q, 0, done4
+        st z, [my+1]
+        blt z, 12, near
+        ld p, [my]
+        add z, z, p
+        blt z, 432, far
+        bge z, 480, far
+        add z, 4                # words 0 to 3 of a page are in use
+far:    ld x, [z]
+        jmp times
+near:   ld x, [my+z+4]
+times:  and p, x, 15            # a weight times a count
+        bclr q, 0, twos
+        add y, y, p
+twos:   shl p, 1
+        bclr q, 1, fours
+        add y, y, p
+fours:  shl p, 1
+        bclr q, 2, eights
+        add y, y, p
+eights: shl p, 1
+        bclr q, 3, zone
+        add y, y, p
+zone:   shr x, 4
+        shr q, 4
+        bne q, 0, times
+        ld z, [my+1]
+done4:  add z, 1
+        blt z, 36, four
+        st y, [my+2]
+        fail
+
+summed: jal p, home
+        mov p, 0x7fff
+        mov z, 0
+least:  ld x, [z+258]           # sum of each digit
+        sub q, x, p
+        bclr q, 15, above
+        mov p, x
+above:  add z, 16
+        blt z, 160, least
+        mov y, 32               # copy x stands for digit x
         mov h, sure
         do 1 { now: }
         fork 10
-        st x, [my]
-        shl y, x, 4
-        blt x, 5, near
-        add y, 32               # queue 1 lies in between
-near:   mov x, 0                # dots that differ from this digit
-        mov z, 0
-row:    ld p, [z+DOTS]
-        add z, z, y
-        ld q, [z+SHAPES]
-        sub z, z, y
-        xor p, p, q
-        shr q, p, 1
-        and q, 0x5555
-        sub p, p, q
-        shr q, p, 2
-        and q, 0x3333
-        and p, 0x3333
-        add p, p, q
-        shr q, p, 4
-        add p, p, q
-        and p, 0x0f0f
-        shr q, p, 8
-        add p, p, q
-        and p, 31
-        add x, x, p
-        add z, 1
-        blt z, 16, row
-        shl x, 4
-        mov p, 8192             # worst digit fails first, best one last
-        sub p, p, x
-        ld x, [my]
-        add p, p, x
-        do 1 { p: is0 }
-sure:   ld x, [my]
+        ld x, [my+2]
+        sub p, x, p
+        shl p, 1
+        add p, 128
+        do 1 { p: is0 }         # least sum fails first, best one last
+sure:   mov x, id
         or x, 0x8000
         push 1, x
         halt
+
+home:   mov x, id               # goes on in slot 0, so copy x of a fork gets slot x
+        beq x, 0, there
+        spawn home
+        halt
+there:  jr p
 
 next:   add y, 1
         beq y, 11, none
