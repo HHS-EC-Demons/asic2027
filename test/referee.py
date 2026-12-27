@@ -83,8 +83,10 @@ def cases():
     import lin
     import onewire
     import test_can
+    import test_dsi
     import test_flash
     import test_midi
+    import test_miller
     import test_sbus
     import test_spdif
     import test_uart
@@ -273,6 +275,15 @@ def cases():
             line("Page program", 0xFE, [0xA1, 0xB2, 0xC3]), line("Read data", 0xFD, near(done, 0xFD, 5)),
             line("Page program", 0x20, [0]), line("Fast read data", 0x20, [done[0x20]]),
             line("Read data", 0x33, near(done, 0x33, 2)), line("Fast read data", 0x7F, near(done, 0x7F, 2))])
+
+    # programs below came after our source was frozen
+    yield ("dsi", "test_dsi", "real_rate", 1e6, "dsi:dsi=uo0", r"dsi-1: ((?:Startbit|Data|Level): .*)",
+           ["Startbit: 0", "Startbit: 0", "Data: 5B", "Level: 35%"])
+    fours = lambda bits: "".join(f"{b} " if i % 4 == 3 else str(b) for i, b in enumerate(bits))
+    for plain, edge in enumerate(("falling", "either")):
+        yield ("miller plain" if plain else "miller", "test_miller", f"both_ways/plain={plain}", 1e7,
+               f"miller:data=uo0:baudrate=106000:edge={edge}", r"miller-1: ([01 ]{5,})$",
+               [fours(test_miller.bits(*f)) for f in test_miller.FRAMES])
 
 
 def agree(got, want):
