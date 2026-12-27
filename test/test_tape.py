@@ -3,7 +3,7 @@
 import cocotb
 
 import uart
-from chip import fresh
+from chip import asm, fresh
 
 
 def lasted(word):
@@ -45,3 +45,27 @@ async def uart_late_guess(dut, baud, flip):
     s = await c.status()
     assert bin(s["alive"]).count("1") == 2 and s["late"] == 0
     assert (await c.tape())["live"] == 1
+
+
+@cocotb.test()
+async def time_of_edges(dut):
+    """times are exact live and in play, but a silence above 2047 clocks keeps a multiple of 64"""
+    c = await fresh(dut)
+    waits = [37, 1200, 2047, 5000, 90, 3000]
+    listen = f"""
+        mov z, {len(waits) + 1}
+here:   do 1 {{ edge: }}
+        mov x, t
+        push 1, x
+        dec z, here
+"""
+    await c.load(asm.assemble("wire ck=tape0\n mode tape\n mark ui0\n" + listen + "rewind 1\n"
+                              + listen.replace("here", "there") + "halt\n"))
+    await c.go(0)
+    for n in [*waits, 0]:
+        c.set_ui(0, ~c.ui & 1)
+        await c.cycles(n)
+    t = await c.drain(1, 2 * len(waits) + 2)
+    gaps = [b - a & 0xFFFF for a, b in zip(t, t[1:])]
+    assert gaps[:len(waits)] == waits
+    assert gaps[len(waits) + 1:] == [n if n < 2048 else n & ~63 for n in waits]
