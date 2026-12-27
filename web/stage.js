@@ -88,14 +88,11 @@ const rest = () => new Promise((go) => setTimeout(go));
 export class Stage {
   #dirty = false;
   // told hears which scene our film shows, desk says what a visitor does with our form and links, pin lays these over our 3D things and tell hears which part of us is ready
-  constructor(canvas, { calm, told, desk, links, pin, tell }) {
+  constructor(canvas, { gl, calm, told, desk, links, pin, tell }) {
     Object.assign(this, { canvas, calm, told, desk, links, pin, tell, story: null, drawing: null, waits: false, film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0 });
     this.shut = true; // one picture stands still until our whole page is loaded
     this.full = false; // and shapes of our closest look are the last part of it
-    // our lens holds all depth, and an opaque canvas without any costs a weak chip a fifth less
-    const context = canvas.getContext("webgl2", { alpha: false, depth: false, stencil: false, antialias: false });
-    const renderer = new THREE.WebGLRenderer({ canvas, context });
-    this.renderer = renderer;
+    const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, context: gl }); // our lens holds all depth
     renderer.capabilities.getMaxAnisotropy(); // costs nothing now, and later up to 60 ms once a card is at work
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;

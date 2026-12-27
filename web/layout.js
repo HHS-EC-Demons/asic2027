@@ -1,5 +1,6 @@
 // our real layout as a map, from a whole chip down to single transistors, drawn only while something changes
 import { Budget, measure } from "./budget.js";
+import { context } from "./context.js";
 import { load } from "./load.js";
 import * as loading from "./loading.js";
 import { photo } from "./photo.js";
@@ -10,9 +11,7 @@ import { View } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("map"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-// a browser picks our graphics card, since a stronger one often has to hand each picture over to a weaker one,
-// and an opaque canvas without depth of its own costs a weak card less
-const gl = canvas.getContext("webgl2", { alpha: false, depth: false, stencil: false, antialias: false });
+const gl = context(canvas);
 const REST = 0.12; // seconds without a change until one sharp picture stays
 const RUN = 0.4, FIRST = 1; // seconds until light has gone through a whole net, and through a first one nobody touched
 const GONE = 0.12; // and until it is dark again

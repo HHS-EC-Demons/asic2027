@@ -1,4 +1,5 @@
 // a visitor draws a number, it runs over four wires and our chip names it
+import { context } from "./context.js";
 import { Film, layout } from "./film.js";
 import { front, link, pin } from "./form.js";
 import { post } from "./job.js";
@@ -259,10 +260,12 @@ function begin() {
 example(any([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]));
 run(drawing);
 loading.all.then(begin);
-// letters on our board need their font first
-await Promise.race([document.fonts.load("700 40px Saira"), new Promise((go) => setTimeout(go, 2500))]).catch(() => {});
 try {
-  const { Stage } = await import("./stage.js"), made = new Stage(canvas, { calm, told, desk, links: links.map((a) => a.textContent), pin: lay, tell: loading.tell });
+  const gl = context(canvas);
+  if (!gl) throw new Error("this browser has no WebGL");
+  // letters on our board need their font first
+  await Promise.race([document.fonts.load("700 40px Saira"), new Promise((go) => setTimeout(go, 2500))]).catch(() => {});
+  const { Stage } = await import("./stage.js"), made = new Stage(canvas, { gl, calm, told, desk, links: links.map((a) => a.textContent), pin: lay, tell: loading.tell });
   loading.tell("stage");
   await made.start(layout);
   stage = canvas.stage = made;
