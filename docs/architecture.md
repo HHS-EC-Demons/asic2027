@@ -6,7 +6,7 @@ A wire protocol emulator usually needs its user to name a protocol, a rate and a
 flowchart LR
   pads[19 wires] --> sync[2 flop sync]
   sync --> slots[14 thread slots, each with its own port]
-  sync --> tape[tape, 512 changes]
+  sync --> tape[tape, 512 words]
   tape --> slots
   slots -->|failed claims| family[family logic]
   family -->|remove or free| slots
@@ -75,7 +75,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | threads | 14, one shared pipeline |
 | program | 512 instructions of 32 bits |
 | data | 512 words of 16 bits, with 128 shared, 8 queues of 16, and 16 private per slot |
-| tape | 512 changes of four wires |
+| tape | 512 words, one for each change of four wires |
 | wires | 8 two way, 6 out, 5 in, 4 on chip |
 | clock | 60 MHz |
 
