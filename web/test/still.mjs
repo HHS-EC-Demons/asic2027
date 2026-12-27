@@ -11,7 +11,7 @@ function draw({ w, h, over, lit, type, quality }) {
   renderer.setPixelRatio(1);
   renderer.setSize(w, h, false);
   lens.resize(w, h);
-  camera.aspect = Math.max(1.6, w / h);
+  camera.aspect = stage.tall ? w / h : Math.max(1.6, w / h);
   stage.look(0);
   stage.act(0);
   camera.aspect = w / h;
@@ -25,7 +25,7 @@ const browser = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftsh
 await Promise.all([
   [1280, 800, [["share.jpg", { w: 1200, h: 630, over: 1, lit: true, type: "image/jpeg", quality: 0.86 }],
     ["wide.webp", { w: 1120, h: 860, over: 1.9, lit: false, type: "image/webp", quality: 0.72 }]]],
-  [390, 844, [["tall.webp", { w: 680, h: 800, over: 1, lit: false, type: "image/webp", quality: 0.72 }]]],
+  [390, 844, [["tall.webp", { w: 680, h: 920, over: 1.15, lit: false, type: "image/webp", quality: 0.72 }]]],
 ].map(async ([width, height, stills]) => {
   const page = await open(browser, width, height, { reducedMotion: "reduce", quiet: /GPU stall|GL Driver Message|KHR_parallel|404/ });
   await page.goto(`${home}?device=uart`);
