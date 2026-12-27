@@ -3,10 +3,11 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SITE, end, fault, home, launch, open } from "./site.mjs";
 
-// one picture, over is how much more than a visitor sees fits in there, and one that is not lit shows our board at rest
+// one picture, over is how much more than a visitor sees fits in there, a lit one shows an answer, others an empty pad for ink of their own page
 function draw({ w, h, over, lit, type, quality }) {
-  const { stage } = document.getElementById("scene"), { renderer, lens, camera, scene } = stage;
-  if (!lit) Object.assign(stage, { story: null, reel: null, heard: false, t: 0, shut: true });
+  const { stage } = document.getElementById("scene"), { renderer, lens, camera, scene, sender, story } = stage;
+  Object.assign(stage, { waits: false }, lit ? { t: story.done + 1 } : { story: null, reel: null, heard: false, t: 0, shut: true });
+  if (!lit) sender.show({ strokes: [], n: 0 });
   Object.assign(stage, { scroll: 0, pose: null, part: 1 });
   renderer.setPixelRatio(1);
   renderer.setSize(w, h, false);
@@ -37,7 +38,7 @@ function map({ w, h, unit, lit, type, quality }) {
 }
 
 const browser = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
-const board = { url: `${home}?device=uart`, ready: () => document.getElementById("scene").stage?.shut === false, draw };
+const board = { url: `${home}?device=uart`, ready: () => document.getElementById("scene").stage?.shut === false && document.body.dataset.state === "read", draw };
 const chip = { url: `${home}chip/`, ready: () => document.getElementById("map").view && !document.documentElement.classList.contains("loading"), draw: map };
 const webp = { type: "image/webp", quality: 0.72 }, jpeg = { type: "image/jpeg", quality: 0.86 };
 await Promise.all([
