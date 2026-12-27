@@ -51,9 +51,8 @@ export async function measure(page, name) {
   if (found.small.length) fault(`${name} has small text in ${found.small}`);
 }
 
-// pictures are only there to look at, and chromium sometimes never hands one back, so tests go on without it
-export const shoot = (page, name, fullPage = true) => page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage, timeout: 20000 })
-  .catch(() => console.log(`no picture ${name} after 20 s`));
+export const shoot = (page, name, fullPage = true) => page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage, timeout: 60000 })
+  .catch(() => fault(`${name} gave no picture`));
 
 export function end(good) {
   server.close();

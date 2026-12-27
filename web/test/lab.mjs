@@ -63,6 +63,12 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
   await page.click("#run");
   if (await page.textContent("#verdict") !== "This run stopped.") fault(`run went on at ${size}`);
 
+  // a very narrow window has no room for a time axis, and has to answer all the same
+  await page.setViewportSize({ width: 200, height });
+  await page.waitForFunction(() => document.querySelector("#waves").clientWidth < 170, null, { timeout: 10000 })
+    .catch(() => fault(`a narrow window froze our page at ${size}`));
+  await page.setViewportSize({ width, height });
+
   await page.click("[data-view=programs]");
   await page.waitForFunction(() => document.querySelector("[name=source]").value.length > 0);
   for (const name of await page.$$eval("[name=program] option", (all) => all.map((o) => o.value))) {

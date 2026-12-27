@@ -77,6 +77,7 @@ def cases():
     """name, test and its filter, samples per second, decoders, pattern to find, what it should give
 
     ... at an end of a list lets a decoder say more there
+    a slow signal which a test runs faster has a pair of rates, samples to take and samples to report
     """
     import dht
     import lin
@@ -322,6 +323,7 @@ def pick(raw, wires, rate):
 
 def judge(case, loud=False):
     name, module, which, rate, decoders, pattern, want = case
+    rate, told = rate if isinstance(rate, tuple) else (rate, rate)
     with tempfile.TemporaryDirectory() as tmp:
         # quoted for make, then for sh
         env = dict(os.environ, COCOTB_TEST_MODULES=module, COCOTB_TEST_FILTER=rf"'\.{which}(/|$$)'")
@@ -337,7 +339,7 @@ def judge(case, loud=False):
             decoders = re.sub(rf"={w}\b", f"={i}", decoders)
         pathlib.Path(tmp, "x.bin").write_bytes(pick(raw, wires, rate))
         out = subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.bin", "-I",
-                              f"binary:numchannels={len(wires)}:samplerate={int(rate)}", "-P", decoders],
+                              f"binary:numchannels={len(wires)}:samplerate={int(told)}", "-P", decoders],
                              capture_output=True, text=True)
     lines = (out.stdout + out.stderr).splitlines()
     got = [next(filter(None, m.groups())) for m in (re.match(pattern, x) for x in lines) if m]
@@ -359,6 +361,8 @@ if __name__ == "__main__":
         part, parts = map(int, asked.pop().split("/"))
         todo = todo[part - 1::parts]
     todo = [c for c in todo if not asked or c[0] in asked]
+    if left := set(asked) - {c[0] for c in todo}:
+        sys.exit(f"no case is named {', '.join(left)}, look in cases() for names")
     print(subprocess.run(["sigrok-cli", "--version"], capture_output=True, text=True).stdout)
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         results = []

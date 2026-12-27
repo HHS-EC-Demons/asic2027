@@ -397,7 +397,7 @@ export class Stage {
 
   frame(now) {
     requestAnimationFrame(this.frame);
-    const dt = Math.min(0.05, (now - this.last) / 1000);
+    const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
     if (document.hidden) return;
     this.clock = Math.max(0, now - this.born) / 1000;

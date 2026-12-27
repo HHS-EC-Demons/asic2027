@@ -8,6 +8,9 @@ on:
       - test/referee.py
       - .github/workflows/referee.yaml
   workflow_dispatch:
+    inputs:
+      cases:
+        description: names of cases to judge with commas between, or none for all
 
 jobs:
   judge:
@@ -16,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1/4, 2/4, 3/4, 4/4]
+        part: ${{ fromJSON(inputs.cases && '["chosen"]' || '["1/4", "2/4", "3/4", "4/4"]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,6 +34,8 @@ jobs:
           repository: sigrokproject/libsigrokdecode
           ref: 71f451443029322d57376214c330b518efd84f88
           path: decoders
-      - run: cd test && python3 referee.py ${{ matrix.part }}
+      - run: cd test && IFS=, && python3 referee.py ${CASES:-$PART}
         env:
+          CASES: ${{ inputs.cases }}
+          PART: ${{ matrix.part }}
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders

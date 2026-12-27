@@ -40,7 +40,7 @@ export class Waves {
   queue() {
     this.frame ??= requestAnimationFrame(() => {
       this.frame = null;
-      if (this.w) this.draw();
+      if (this.w > this.gutter + RIGHT) this.draw(); // hidden or too narrow to show any time
     });
   }
 

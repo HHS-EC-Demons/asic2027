@@ -9,7 +9,8 @@ body::before { content: ""; position: fixed; inset: 0; height: 100lvh; z-index: 
 #scene:active { cursor: grabbing; }
 #scene.key { cursor: pointer; }
 
-header { position: fixed; inset: 0 0 auto; z-index: 2; text-shadow: 0 1px 10px rgb(2 14 8 / 0.95); }
+/* our links stand in dark air above our board, and scroll away with our first scene */
+header { position: absolute; inset: 0 0 auto; z-index: 2; }
 
 /* each scene is one window high, our last one has two steps */
 main { position: relative; pointer-events: none; }
@@ -37,7 +38,7 @@ form button::after { content: ""; position: absolute; inset: -8px -30px -44px -8
 /* ---- while our film runs ---- */
 #skip { position: fixed; z-index: 3; right: var(--edge); top: 12px; visibility: hidden; }
 .film #skip { visibility: visible; }
-.film nav { visibility: hidden; }
+.film header { visibility: hidden; }
 #skip::after { content: ""; position: absolute; inset: -6px; }
 
 /* ---- without 3D ---- */
