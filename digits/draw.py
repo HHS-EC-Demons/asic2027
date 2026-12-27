@@ -6,6 +6,7 @@ import numpy as np
 from numba import njit, prange
 
 from number import LONG, PEN, dots
+from styles import ways
 
 
 @njit(cache=True)
@@ -74,11 +75,30 @@ def draw(points, lines, point_at, line_at, paths, pick, seed, strength, long, pe
     return out
 
 
+def joined(d, name, digits):
+    """arrays of data.py with one more set, digits come with strokes"""
+    more = {k: [] for k in d}
+    for digit, strokes in digits:
+        p = np.concatenate(strokes)
+        to = np.arange(len(p))
+        start = np.maximum(to - 1, 0)
+        first = np.cumsum([0] + [len(s) for s in strokes[:-1]])
+        start[first] = first
+        for k, v in {"set": len(d["names"]), "digit": digit, "writer": 0, "point_n": len(p), "line_n": len(p)}.items():
+            more[k].append([v])
+        more["points"].append(p)
+        more["lines"].append(np.stack([start, to], 1))
+    more["names"] = [[name]]
+    return {k: np.concatenate([v, np.concatenate(more[k]).astype(v.dtype if k != "names" else str)]) for k, v in d.items()}
+
+
 class Digits:
     long, pen, mid = LONG, PEN, 1.0
 
     def __init__(self, path):
-        d = np.load(path)
+        d = dict(np.load(path))
+        for name, seed in (("own", 1), ("own test", 2)):
+            d = joined(d, name, list(ways(10, seed)))
         self.names = list(d["names"])
         self.set, self.digit, self.writer = d["set"], d["digit"].astype(np.int64), d["writer"]
         self.points, self.lines = d["points"], d["lines"]
@@ -94,7 +114,7 @@ class Digits:
 
 
 # bent copies of each digit to fit with, and what each counts
-TIMES = {"mnist": (5, 1.0), "pen": (30, 1.5), "uji": (100, 1.5), "web": (60, 1.5)}
+TIMES = {"mnist": (5, 1.0), "pen": (30, 1.5), "uji": (100, 1.5), "web": (60, 1.5), "own": (40, 1.5)}
 
 
 def sets(d):
@@ -102,9 +122,9 @@ def sets(d):
     mnist, pen, uji, web = (d.of(name) for name in ("mnist", "pen", "uji", "web"))
     by_uji, by_web = d.writer[uji], d.writer[web]
     return (
-        {"mnist": mnist[:50000], "pen": pen[:6000], "uji": uji[by_uji < 30]},
+        {"mnist": mnist[:50000], "pen": pen[:6000], "uji": uji[by_uji < 30], "own": d.of("own")},
         {"mnist": mnist[50000:], "pen": pen[6000:], "uji": uji[(by_uji >= 30) & (by_uji < 40)], "web": web[by_web % 2 == 0]},
-        {"mnist": d.of("mnist test"), "pen": d.of("pen test"), "uji": uji[by_uji >= 40], "web": web[by_web % 2 == 1]},
+        {"mnist": d.of("mnist test"), "pen": d.of("pen test"), "uji": uji[by_uji >= 40], "web": web[by_web % 2 == 1], "own": d.of("own test")},
     )
 
 
