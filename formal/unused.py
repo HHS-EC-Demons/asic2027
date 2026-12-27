@@ -159,3 +159,63 @@ def spread(net, conditions):
     if left - {"u_host.sh[15]"}:
         raise SystemExit(f"FAIL no register named {', '.join(sorted(left)[:9])}")
     return out
+
+
+class Rules:
+    """a chip with conditions for its registers, outputs and memory pins"""
+
+    def __init__(self, net):
+        self.net = net
+        self.slots = slots = int(re.search(r"SLOTS = (\d+)", pathlib.Path(mutants.SRC, "top.v").read_text())[1])
+        now, after = When(net, "q"), When(net, "next")
+        self.home = now.home
+        self.now = spread(net, matters(now, slots))
+        self.after = {f"{flop}.next": cond for flop, cond in spread(net, matters(after, slots)).items()}
+        self.usual, self.stays = usual(now, slots), usual(after, slots)
+        for name in net.outs:
+            ram, _, pin = name.partition(".A_")
+            if found := re.fullmatch(r"uio_out\[(\d)\]", name):
+                self.after[name] = net.outs[f"uio_oe[{found[1]}]"]
+            elif pin.startswith("BIST_") and not pin.startswith("BIST_EN"):
+                self.after[name] = net.outs[f"{ram}.A_BIST_EN[0]"]
+            elif pin and not pin.startswith(("MEN", "DLY", "BIST")):
+                on = net.outs[f"{ram}.A_MEN[0]"]
+                self.after[name] = now.both(on, net.outs[f"{ram}.A_WEN[0]"]) if pin.startswith(("DIN", "BM")) else on
+
+    def when(self, name):
+        """conditions for a result to matter, as nets of this chip"""
+        return [(f"s.{self.usual}", 0), (f"s.{self.after.get(name, '1')}", 0)]
+
+    def conditions(self):
+        return {n for n in (self.usual, *self.now.values(), *self.after.values()) if n not in ("0", "1")}
+
+    def first(self):
+        """levels of all registers after reset"""
+        return {name: 0 for name in names(self.net)} | {
+            f"{f}.now": EVERY * (at.first or f.startswith("rst_s[")) for f, at in self.net.flops.items()}
+
+    def tries(self, roll):
+        """random levels in which most of what always holds does"""
+        out = {name: levels(roll) for name in names(self.net)}
+        at = lambda name: f"{self.home[name]}.now"  # noqa: E731
+        c = "u_core."
+        for i in range(2):
+            out[at(f"rst_s[{i}]")] = EVERY
+        for name in [c + n for n in ("last_tid", "d_tid", "x_tid", "m_tid", "from_tid")] + [f"{c}slot[{g}].t.root" for g in range(self.slots)]:
+            numbers = [roll.randrange(self.slots) for _ in range(TRIES)]
+            for i in range(4):
+                out[at(f"{name}[{i}]")] = sum((n >> i & 1) << k for k, n in enumerate(numbers))
+        for g in range(self.slots):
+            alive, fill, run, *w = (at(f"{c}slot[{g}].t.{n}") for n in ("alive", "fill", "run", "w[0]", "w[1]", "w[2]"))
+            out[fill] &= ~out[alive]
+            out[run] &= out[alive]
+            for n in w:
+                out[n] &= ~out[fill]
+        d_v, d_host, d_copy, x_v, x_host, x_copy, m_v, m_copy = (
+            at(c + n) for n in ("d_v", "d_host", "d_copy", "x_v", "x_host", "x_copy", "m_v", "m_copy"))
+        out[d_v] |= out[d_copy]
+        out[d_host] |= out[d_copy]
+        out[x_v] |= out[x_copy]
+        out[x_host] |= out[x_copy]
+        out[m_v] |= out[m_copy]
+        return out
