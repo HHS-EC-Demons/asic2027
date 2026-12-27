@@ -450,8 +450,17 @@ class Model:
         b.take(th)
 
     # ---- instructions ----
-    def to_handler(self, th):
-        th.failed, th.pc = False, th.r[H] & 511
+    def to_handler(self, th, still=False):
+        th.failed, th.pc = still, th.r[H] & 511
+
+    def refute(self, th):
+        """an instruction claims something false, and a stream which failed before still shows later"""
+        if self.timing.exact:
+            self.refuted.add(th)
+        elif th.alone:
+            self.to_handler(th, th.failed)
+        else:
+            self.end(th)
 
     def read(self, th, n, c):
         if n == IO:
@@ -563,13 +572,7 @@ class Model:
         if cond == 6 and not claim:
             self.write(th, src, v - 1 & M16)
         if claim and not yes:
-            if self.timing.exact:
-                self.refuted.add(th)
-            elif th.alone:
-                self.to_handler(th)
-            else:
-                self.end(th)
-            return
+            return self.refute(th)
         th.pc = w & 511 if yes and not claim else th.pc + 1
 
     def system(self, th, w, c):
@@ -712,7 +715,7 @@ class Model:
                 if th in lost:
                     self.lose(th, c)
                 if th in self.refuted:
-                    self.to_handler(th)
+                    self.to_handler(th, th.failed and th not in lost)
             else:
                 self.end(th)
             self.active = True
@@ -870,7 +873,7 @@ class Model:
                                  "speed": 8, "lag": -self.heard[0], "held": 0, "still": 0}
             t["mark"] = t["at"] if th.mode.tape else c
         elif not t or sum(at > t["mark"] for at, _ in t["changes"]) >= 511:
-            return self.to_handler(th)
+            return self.refute(th)
         else:
             t["back"] += t["at"] - t["mark"]
             t["at"], t["speed"] = t["mark"], 1 << (n >> 1 & 7)
