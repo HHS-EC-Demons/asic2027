@@ -35,6 +35,8 @@ bit:    mov y, 1                # a 1 has its mark half way
         bset x, 0, send
         mov y, 2                # any other 0 has one at its start
 send:   mov io, y
+        shr p, z, 3             # a bit is 566.4 clocks, so 2 bits of 9 get 2 more
+        add p, HALF-PAUSE
         do 2 { p: putn ; q: c1 }
         shr x, 1
         dec z, bit
