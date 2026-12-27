@@ -1544,6 +1544,94 @@ next:   pull x, 1
         dec z, next
         st y, [0]
 """, {"ui0": [90, 130, 250, 370, 410, 490, 690, 810, 850, 930, 1090, 1130, 1210, 1370, 1410, 1530]}, end=6000)
+ask("open drain on an inverted clock", """
+        wire ck=uio0
+        mode od inv_ck
+        mov p, 100
+        do 2 { p: c1 ; p: c0 }
+""")
+ask("slot of a thread that was late and failed", """
+        wire in=ui1
+        mov h, bad
+        mov p, 1
+        spawn first
+        mov p, 400
+        do 1 { p: }
+        spawn next
+        halt
+first:  do 2 { p: }             # overdue
+        do 1 stream { p: is1 }
+        mov y, 20
+here:   dec y, here
+        halt                    # before it notices
+next:   do 1 { p: }
+        mov x, stat
+        st x, [0]
+        halt
+bad:    mov x, 99
+        st x, [0]
+""")
+ask("ismatch in a stream", """
+        wire in=ui1
+        mov p, 100
+        mov h, bad
+        mov io, 0b1010
+        do 4 stream { p: ismatch }
+        mov io, 0b0110
+        mov io, 0b0001
+        mov io, 0b1111          # fails on its second bit
+        sync
+        halt
+bad:    mov x, t
+        st x, [0]
+""", {"ui1": [50, 150, 250, 350, 550, 750, 1150, 1350]}, end=3000)
+ask("io written beside a stream without bits", """
+        mov p, 100
+        do 2 stream { p: }
+        mov io, 5
+        mov io, 6
+        mov x, stat
+        st x, [0]
+        do 1 { p: }
+""")
+ask("mode between two events of a stuffed bit", """
+        wire out=uo0
+        mode stuff=2 same
+        mov p, 100
+        do 2 stream { p: put ; p: put }
+poll:   mov x, pins             # ui2 rises at 550, a stuffed 1 goes out at 500 and 600
+        bclr x, 10, poll
+        mode stuff=2 same
+        sync
+""", {"ui2": [550]})
+ask("pull and jal into io", """
+        wire out=uo0
+        mov p, 60
+        mov x, 9
+        push 1, x
+        mov x, 6
+        push 1, x
+        mov io, 5
+        do 4 stream { p: put }
+        pull io, 1
+        pull io, 1              # blocks until its first word went out
+        jal io, next
+next:   sync
+        mov x, 1
+        st x, [0]
+""")
+ask("do after a stream failed", """
+        wire in=ui1 out=uo0
+        mov p, 50
+        mov h, bad
+        do 1 stream { p: is1 }
+        mov x, 40
+here:   dec x, here
+        do 1 { p: d0 }
+        halt
+bad:    mov x, 1
+        st x, [0]
+""")
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
