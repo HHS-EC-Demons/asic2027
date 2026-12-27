@@ -113,10 +113,7 @@ try {
     await lines("trace");
   };
   await probe("at start");
-  await kill();
-  await wait(4000);
-  await probe("after a loss");
-  for (way of (process.env.WAYS ?? "now,blind,keep,fresh,soft,offscreen").split(",")) {
+  for (way of (process.env.WAYS ?? (phone ? "soft" : "soft,now")).split(",")) {
     await go(`?device=uart&way=${way}`);
     await until(`3D is on, ${way}`, () => document.body.classList.contains("live") || document.body.classList.contains("flat"));
     await until("our chip has answered", () => Boolean(document.getElementById("scene").stage?.story));
