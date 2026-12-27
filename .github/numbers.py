@@ -9,7 +9,11 @@ run = sys.argv[1]
 wanted = re.compile(r"^(design__(core|die|instance)__area$|design__instance__(area|count)__(stdcell|macros)$|design__instance__utilization$"
                     r"|timing__(setup|hold)__ws__corner|timing__clock__fmax.*corner|design__max_.*_violation__count__corner"
                     r"|power__.*__total$|route__(wirelength|vias)$|route__drc_errors$|route__antenna_violation__count$)")
-for name, value in sorted(json.load(open(f"{run}/final/metrics.json")).items()):
+try:
+    metrics = json.load(open(f"{run}/final/metrics.json"))
+except FileNotFoundError:  # a trial ends right after its last timing report
+    metrics = json.load(open(max(glob.glob(f"{run}/*stapostpnr*/state_out.json"))))["metrics"]
+for name, value in sorted(metrics.items()):
     if wanted.search(name):
         print(f"{value:<24} {name}")
 
