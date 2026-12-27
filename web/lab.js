@@ -17,6 +17,7 @@ const make = (tag, props = {}, ...kids) => {
   return el;
 };
 const MS = 60000;
+const BEAT = 30; // least milliseconds from one picture to a next while our chip runs
 
 const form = $("device");
 const field = form.elements;
@@ -153,7 +154,9 @@ function hear(m) {
   if (m.word !== undefined) words.push(m);
   if (m.trace) {
     trace.add(m.trace);
-    if (trace.mark === null) return;
+    const now = performance.now();
+    if (trace.mark === null || !m.result && now - race.drawn < BEAT) return;
+    race.drawn = now;
     waves.trace = trace;
     waves.zero = trace.mark;
     waves.head = trace.clock;
