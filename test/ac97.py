@@ -13,7 +13,7 @@ PERIOD, JITTER, SETUP, HOLD = 81380, 750, 10000, 10000
 
 
 class Codec:
-    """high is how long bit_clk stays high, delay how long data moves after it rises, all in ns"""
+    """high is how long bit_clk stays high, delay how long data moves after its rise, all in ns"""
 
     def __init__(self, board, high, delay, asleep=3):
         self.b, self.high, self.delay, self.asleep = board, high * 1000, delay * 1000, asleep

@@ -1,4 +1,4 @@
-# sae j1850 vpw node, hears a bus on ui0 and drives it from uo0, high is active
+# sae j1850 vpw node, hears a bus on ui0 and drives uo0, high is active
 # queue 0 takes up to 11 bytes of a frame to send, plus 0x100 on a last one, its crc is made here
 # queue 1 gives bytes of each frame heard, plus 0x100 on a last one, or only 0x200 for a broken frame
 # queue 2 gives 0 for each frame sent, and a frame which loses its turn goes out again

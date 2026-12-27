@@ -1,6 +1,6 @@
 # usb power delivery port on uio0, an outside stage shifts levels of a cc wire, bmc at 300 kbit/s
 # queue 0 takes a header, then two words for each object, a header of 0 sends a hard reset
-# queue 1 gives messages heard in that same form, each already answered with good crc
+# queue 1 gives messages heard in this same form, each already answered with good crc
 # queue 2 gives 0 once a message was answered, 1 if nobody did in 3 tries, 2 when a hard reset was heard
 .equ SOURCE 0           # 1 for a source, which also is a host
 .equ HALF 100           # clocks in half a bit
@@ -8,7 +8,7 @@
 .equ CODE 32            # symbols for 4 bits
 .equ WANT 48            # upper half of a header which waits for its good crc
 .equ TRIES 49
-.equ BUF 64             # bytes of a message as they come in
+.equ BUF 64             # bytes of a message coming in
 .word NIB 0 0 0 0 0 0 0 0 0 1 4 5 0 0 6 7 0 0 8 9 2 3 10 11 0 0 12 13 14 15 0 0
 .word CODE 0x1e 0x09 0x14 0x15 0x0a 0x0b 0x0e 0x0f 0x12 0x13 0x16 0x17 0x1a 0x1b 0x1c 0x1d
 .word WANT 0
@@ -135,7 +135,7 @@ eop:    mov io, 0x0d
 tail:   do 5 { p: dflip ; p: putn }
         do 1 { p: dflip }       # ends last bit
         do 1 { p: }
-        do 3 { p: d0 }          # low before it lets go
+        do 3 { p: d0 }          # low before letting go
         do 1 { p: dz }
         pin net1, low
         jmp rest
@@ -202,7 +202,7 @@ over:   mov y, 0x200
         push 5, y
         jmp hear
 
-# checks a message, answers it and hands it to host
+# checks and answers a message, then gives its words to a host
 check:  wire ck=net1
 new:    mov x, 0xffff
         mov y, 0xffff

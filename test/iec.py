@@ -28,7 +28,7 @@ class Bus:
         return True
 
     async def hear(self, ended=lambda: False):
-        """one byte and whether it is a last one, with data low before and after, or None once it ended"""
+        """one byte and whether it is a last one, with data low before and after, or None after its end"""
         await self.until(lambda: self.clk.level or ended())
         if ended():
             return None
@@ -86,7 +86,7 @@ class Bus:
 
 
 class Drive(Bus):
-    """keeps what it hears and sends a file whenever it has to talk"""
+    """keeps all bytes heard and sends a file once told to talk"""
 
     def __init__(self, c, times, addr, file):
         super().__init__(c, "drive", times)

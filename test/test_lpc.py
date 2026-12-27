@@ -76,7 +76,7 @@ async def writes(dut):
 
 @cocotb.test()
 async def failures(dut):
-    """a device reports an error, nobody answers and our chip stops that cycle by 4 clocks, next one works"""
+    """a device reports an error, nobody answers and our chip stops a cycle by 4 clocks, next one works"""
     c, b, d = await setup(dut, ports={0x80: 0x12, 0x81: 0x34})
     d.absent = {0x81}
     d.syncs = [5, 10]

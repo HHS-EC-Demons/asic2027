@@ -61,7 +61,7 @@ async def follows(dut, rate, skew):
 @cocotb.test()
 async def sizes(dut):
     """channel b with longest and shortest payload, longest and shortest start, and a low tail as in dynamic slots,
-    a second frame begins at last place it fits in memory"""
+    a second frame begins at last place with room in memory"""
     c, b, bus = await setup(dut, 0.9985, SEED_LOW=0xB3D5, SEED_HIGH=0xF7)
     for body, start, tail in ((frame(1, bytes([255] * 244)), 9, 0), (frame(2047, r.randbytes(254)), 15, 25),
                               (frame(5, null=1), 3, 0), (frame(60, bytes(20), cycle=21), 9, 1)):

@@ -40,7 +40,7 @@ def packets(clock, data):
 
 @cocotb.test()
 async def both_roles(dut):
-    """chip shows four readings, last one twice, while it reads an outside caliper"""
+    """chip shows four readings, last one twice, while reading an outside caliper"""
     c = await fresh(dut)
     await start_all(c, "caliper_tx", "caliper_rx", REST=1)
     clock, data = trace_uo(c, 0), trace_uo(c, 1)

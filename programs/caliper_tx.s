@@ -1,5 +1,5 @@
 # digital caliper sender, clock uo0 rests high, data uo1
-# queue 0 takes a reading, low 16 bits then 8 more, and it goes out low bit first until a next one comes
+# queue 0 takes a reading, low 16 bits then 8 more, sent low bit first until a next one comes
 # bits 0 to 19 count steps of 0.01 mm, bit 20 is minus, bit 23 means steps of 0.0005 inch
 .equ HALF 5250          # half a clock, 87.5 us
 .equ REST 86            # times 1.4 ms between packets, for 8 packets a second

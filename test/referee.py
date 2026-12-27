@@ -309,7 +309,7 @@ def cases():
            r"(?:pjdl|pjon)-1: (INIT .*|RX \S+ - .*|.*mismatch.*)",
            [said(answered, " WAIT 06"), "RX 44 - TX 11 - DATA 00 55 ff - ACK 06",
             said(silent, " SHORT"), "RX 44 - TX 11 - DATA 80", said(free), "RX BC - TX 11 - DATA 01"])
-    # our chip only answers here, other tests of it use pads which this decoder takes for bits
+    # our chip only answers here, other receiver tests use pads which this decoder takes for bits
     good = test_pjdl_rx.GOOD
     yield ("pjdl receiver", "test_pjdl_rx", "stays_silent", 2e6, "pjdl:data=io0:mode=4,pjon",
            r"(?:pjdl|pjon)-1: (INIT .*|RX \S+ - .*|.*mismatch.*)",
@@ -340,8 +340,8 @@ def cases():
                       maple.packet(1, 0, 12, test_maple.SAVE), maple.packet(0, 1, 7)), ...])
     yield ("ac97", "test_ac97", "controller/high=36.*", 1e8, "ac97:sync=uo1:clk=ui0:out=uo0",
            r"ac97-1: ((?!0{5}$)[0-9a-f]{5}|READ|WRITE|ADDR: ..|DATA: ....|.* error)$",
-           ["02000", "WRITE", "ADDR:  2", "08080", "DATA:  808", "82000", "READ", "ADDR:  2", "fc000", "READ", "ADDR: 7c",
-            *(f"{v:04x}0" for v in test_ac97.SOUND if v for _ in "ab")])
+           ["02000", "WRITE", "ADDR:  2", "08080", "DATA:  808", "82000", "READ", "ADDR:  2", "fc000", "READ",
+            "ADDR: 7c", *(f"{v:04x}0" for v in test_ac97.SOUND if v for _ in "ab")])
 
     def on_lfast(data, upper):
         pay, channel = data[1:], data[0] >> 1 & 15
@@ -353,7 +353,7 @@ def cases():
         if upper:
             yield from (f"{pay[0] >> 5:02X}", upper, *(f"{b:02X}" for b in pay[2:-2]), "CRC OK")
 
-    # this decoder needs 8 bits of rest between frames and no long runs in them, so not all of them count
+    # this decoder needs 8 bits of rest between frames and no long runs of equal bits, so only some count
     names = ("", "Write 4 byte with ACK", "Read 4 byte", "ACK", "Stream 32 byte with ACK", "")
     yield ("lfast", "test_lfast", "sends", 1e8, "lfast:data=uo0,sipi", r"(?:lfast|sipi)-1: ((?!No LVDS)..+)$",
            [..., *(x for f in zip(test_lfast.SMALL + test_lfast.LARGE, names) for x in on_lfast(*f)), ...])

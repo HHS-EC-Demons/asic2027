@@ -37,7 +37,7 @@ LARGE = [frame(4, sipi(4, 23, *r.choices(range(256), k=32))), frame(5, r.choices
 
 
 def words(data):
-    """a frame as our chip takes and gives it"""
+    """words of a frame for our chip and from our chip"""
     pay = data[1:] + [0] * (len(data) % 2 ^ 1)
     return [data[0]] + [hi << 8 | lo for hi, lo in zip(pay[::2], pay[1::2])]
 
@@ -100,7 +100,7 @@ async def sends(dut):
 @cocotb.test()
 @cocotb.parametrize(off=[-0.0005, 0.0005])
 async def hears(dut, off):
-    """all sizes with a clock 0.05 percent off, among them a wrong sync pattern and a spike"""
+    """all sizes with a clock 0.05 percent off, with a wrong sync pattern and a spike in between"""
     c, far = await setup(dut, off)
 
     async def talk():

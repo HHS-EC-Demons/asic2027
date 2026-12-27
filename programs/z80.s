@@ -3,7 +3,7 @@
 # an outside gate passes /iorq for these two addresses, and always while /m1 is low
 # a0 low is data, queue 0 takes bytes for a cpu to read, queue 1 gives bytes from a cpu
 # a0 high reads as state, bit 0 a byte waits, bit 2 room to write, and a write there gives 0x100 more
-# /int goes low for each new byte until a cpu takes a vector or that byte
+# /int goes low for each new byte until a cpu takes a vector or its byte
 .equ VECTOR 0x40
 .equ OUT 0
 .equ STATE 1

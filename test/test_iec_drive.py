@@ -18,7 +18,7 @@ async def setup(dut, times):
 @cocotb.test()
 @cocotb.parametrize(n=[3, 1])
 async def drive(dut, n):
-    """an outside controller saves to our chip, then loads from it"""
+    """an outside controller saves to our chip, then loads back"""
     c, ctrl = await setup(dut, FAST if n == 3 else SLOW)
     data = [0x00, 0xFF, 0xA6][-n:]
     await ctrl.attention(0x28, 0xF2)

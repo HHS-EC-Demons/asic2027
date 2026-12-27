@@ -35,7 +35,7 @@ class Device:
         return v
 
     async def give(self, v):
-        """levels come 11 ns after a rising clock, a host sees them at next one"""
+        """levels come 11 ns after a rising clock, a host reads all at next one"""
         await Timer(11, "ns")
         for w in LAD:
             self.b.drive(w, v >> w & 1)

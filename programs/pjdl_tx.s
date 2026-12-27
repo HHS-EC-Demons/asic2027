@@ -1,5 +1,5 @@
 # pjdl sender in mode 1 on uio0, one wire with a pull down, for pjon packets
-# queue 0 takes bytes of a frame, plus 0x100 on a last one, or plus 0x300 if it wants an answer
+# queue 0 takes bytes of a frame, plus 0x100 on a last one, or plus 0x300 for an answer
 # queue 1 gives each answer, 6 from a receiver which took a frame, or 0x100 for none
 .equ US 60
 .equ BIT 44*US          # 40, 28 or 26 us in modes 2 to 4

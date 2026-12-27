@@ -4,7 +4,7 @@
 # queue 2 takes a left and a right sample for each frame, queue 3 gives those a codec sends
 # everything moves on falling edges, so a codec sees a new bit before its next falling edge
 .equ CMD 0              # words of next frame from queue 0, one bit early, since codec data comes one bit later
-.equ PCM 16             # words from queue 2, both are merged and cleared as they go out
+.equ PCM 16             # words from queue 2, both are merged and cleared once sent
 .equ IN 34              # words 0 to 5 of last frame from codec
 .word CMD 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
 .word PCM 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0

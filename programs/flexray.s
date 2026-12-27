@@ -3,7 +3,7 @@
 # queue 0 takes a frame for each cycle, two bytes a word, header first, with room for a cycle number
 # queue 1 gives where words of a frame heard start and how many, 0x100 more if bad, own ones too
 # an own frame follows a good sync frame by SLOTS slots
-.equ SYNC 1             # slot of that sync frame
+.equ SYNC 1             # slot of a sync frame to follow
 .equ SLOT 3000          # clocks in a slot
 .equ SLOTS 2
 .equ LEAD 165           # from start of a sync frame to its time as read, and through pins
@@ -127,7 +127,7 @@ more:   shr x, 1
 quit:   idle
         jmp hear
 
-# checks frames and puts them in a ring
+# checks frames and saves each in a ring
 keep:   mov z, RING
 frame:  blt z, 382, fits        # one of any size
         mov z, RING

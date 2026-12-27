@@ -5,9 +5,9 @@ import cocotb
 
 from pulse import now, us
 
-# short, long and start of frame as a node may send them
+# short, long and start of frame as a node may send
 NORMAL, SHORTEST, LONGEST = (64, 128, 200), (49, 112, 182), (79, 145, 218)
-# and as a node has to accept them
+# and as a node has to accept
 NARROW, WIDE = (35, 98, 165), (95, 162, 237)
 
 
