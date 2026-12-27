@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -284,6 +285,8 @@ def cases():
     import test_maple
     import test_pjdl
     import test_pjdl_rx
+    import test_usb_pd
+    import usb_pd
 
     yield ("caliper", "test_caliper", "both_roles", 1e6, "caliper:clk=uo0:data=uo1", r"caliper-1: (.*)",
            ["12.34mm", "-0.5in", "0.0mm", "-32.7675in", "-32.7675in"])
@@ -346,10 +349,26 @@ def cases():
         if upper:
             yield from (f"{pay[0] >> 5:02X}", upper, *(f"{b:02X}" for b in pay[2:-2]), "CRC OK")
 
-    # this decoder takes a pause for a run of 10 equal bits behind a header, so frames of all ones or zeros come last
+    # this decoder needs 8 bits of rest between frames and no long runs in them, so not all of them count
     names = ("", "Write 4 byte with ACK", "Read 4 byte", "ACK", "Stream 32 byte with ACK", "")
     yield ("lfast", "test_lfast", "sends", 1e8, "lfast:data=uo0,sipi", r"(?:lfast|sipi)-1: ((?!No LVDS)..+)$",
-           [*(x for f in zip(test_lfast.SMALL + test_lfast.LARGE, names) for x in on_lfast(*f)), ...])
+           [..., *(x for f in zip(test_lfast.SMALL + test_lfast.LARGE, names) for x in on_lfast(*f)), ...])
+
+    def on_cc(text, *words):
+        yield from (f"H:{words[0]:04x}", f"(r2) {text}")
+        yield from (f"[{i // 2}]{words[i + 1]:04x}{words[i]:04x}" for i in range(1, len(words), 2))
+        yield f"CRC:{zlib.crc32(b''.join(w.to_bytes(2, 'little') for w in words)):08x}"
+
+    head, good = usb_pd.header, usb_pd.GOOD
+    # first line of each pair comes from an outside source, apart from a request
+    yield ("usb pd", "test_usb_pd", "sink/rate=270", 1e7, "usb_power_delivery:cc1=io0",
+           r"usb_power_delivery-1: (H:\w+|\(r.*|\[\d\]\w+|CRC:\w+|Bad.*|No .*|Trunc.*)$",
+           [*on_cc("SRC[0]: SOURCE CAP", head(1, 0, 4, 1, 1), *test_usb_pd.CAPS),
+            *on_cc("SNK[0]: GOOD CRC", head(good, 0)),
+            *on_cc("SNK[0]: REQUEST", head(2, 0, 1), *test_usb_pd.REQUEST),
+            *on_cc("SRC[0]: GOOD CRC", head(good, 0, 0, 1, 1)),
+            *on_cc("SRC[1]: ACCEPT", head(3, 1, 0, 1, 1)), *on_cc("SNK[1]: GOOD CRC", head(good, 1)),
+            *on_cc("SRC[2]: PS RDY", head(6, 2, 0, 1, 1)), *on_cc("SNK[2]: GOOD CRC", head(good, 2))])
 
 
 def agree(got, want):
