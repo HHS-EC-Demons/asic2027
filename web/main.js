@@ -100,6 +100,10 @@ const middle = new IntersectionObserver((seen) => {
 }, { rootMargin: "-50% 0px" });
 for (const part of parts) middle.observe(part);
 
+// our 3D view draws nothing while all stands still, and any scroll of a few pixels wakes it
+const steps = new IntersectionObserver(() => stage?.stir(), { threshold: Array.from({ length: 251 }, (_, i) => i / 250) });
+for (const part of parts) steps.observe(part);
+
 const leave = () => stage?.film && stage.stop();
 
 // ---- our real form lies unseen over our 3D sender, or over a still of this until 3D is ready ----
@@ -118,7 +122,7 @@ function desk() {
   const [from, to] = [field.selectionStart, field.selectionEnd].map((i) => plain(field.value.slice(0, i)).length);
   return { on: document.activeElement === field, text: plain(field.value), from, to, warm: button.matches(mouse.matches ? ":hover, :focus-visible" : ":focus-visible") };
 }
-const wake = () => stage && (stage.dirty = true);
+const wake = () => stage?.stir();
 document.addEventListener("selectionchange", wake);
 for (const name of ["focus", "blur", "pointerenter", "pointerleave"]) for (const el of [field, button]) el.addEventListener(name, wake);
 button.addEventListener("pointerdown", () => stage?.press("send"));

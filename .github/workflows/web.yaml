@@ -10,9 +10,6 @@ on:
       - web/**
       - .github/workflows/web.yaml
   workflow_dispatch:
-    inputs:
-      layout:
-        description: number of a gds run to show, or none for last good one
 
 concurrency:
   group: web-${{ github.ref }}
@@ -61,9 +58,12 @@ jobs:
           npm install --no-save --no-package-lock --silent playwright@$PLAYWRIGHT
           npx playwright install --with-deps chromium > /dev/null
           node web/test/still.mjs
+          # each publishing has addresses of its own, so no cache mixes old files with new ones
+          sed -Ei 's/\b((main|stage|shared|lab|layout|core|(gate|layout)?worker)\.js|(core|gates)\.wasm|die\.bin|(chip-)?(wide|tall)\.webp)([")])/\1?v=${{ github.run_id }}\6/g' site/*.js site/*.html site/chip/*.html
           node web/test/page.mjs || bad=1
           node web/test/letters.mjs & letters=$!
           node web/test/lab.mjs || bad=1
+          node web/test/layout.mjs || bad=1
           wait $letters || bad=1
           exit ${bad:-0}
       - uses: actions/upload-artifact@v7
@@ -77,7 +77,6 @@ jobs:
           name: shots
           path: shots/*.png
 
-  # our page at /, a 3d view of our layout at /chip/
   publish:
     needs: site
     if: github.ref == 'refs/heads/main'
@@ -89,30 +88,10 @@ jobs:
       id-token: write
     environment: github-pages
     steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
       - uses: actions/download-artifact@v8
         with:
           name: site
           path: site
-      - name: add layout
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN: ${{ inputs.layout }}
-        run: |
-          [ -n "$RUN" ] || RUN=$(gh run list -w gds.yaml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId // empty')
-          [ -n "$RUN" ] || exit 0
-          # only a layout of this very chip
-          made=$(gh run view $RUN --json headSha --jq .headSha)
-          git diff --quiet $made HEAD -- src info.yaml || { echo "no layout of this version yet"; exit 0; }
-          gh run download $RUN -n tt_submission -D made
-          gh run download $RUN -n gds_render -D site/chip
-          cp made/tt_submission/*.oas site/chip/chip.oas
-          view="https://gds-viewer.tinytapeout.com/?pdk=$(jq -r .PDK made/tt_submission/pdk.json)&model="
-          echo "<!doctype html><title>chip layout</title><script>location.replace('$view' + encodeURIComponent(new URL('chip.oas', location.href)))</script>" > site/chip/index.html
-          sed -i 's|>Code</a>|&<a href="chip/">Layout</a>|' site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

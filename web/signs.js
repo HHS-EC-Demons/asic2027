@@ -127,7 +127,7 @@ export class Signs {
       form.setAttribute("slot", new THREE.InstancedBufferAttribute(new Float32Array(SLOTS).map((_, i) => i), 1));
       const mesh = new THREE.Mesh(form, material);
       mesh.frustumCulled = false;
-      mesh.renderOrder = 5;
+      mesh.renderOrder = material.transparent ? 5 : -4; // screens stand before everything else
       group.add(mesh);
     }
   }

@@ -6,14 +6,14 @@ import { clamp } from "./shots.js";
 const EM = 128; // dots of one letter's size
 const PAD = 0.15, BASE = 0.35; // empty rim beside letters, and how far a line stands above its lowest edge
 const SOFT = 5; // how far an edge is blurred in our picture, a sharp edge comes back at any size
-const LAYERS = 18; // sheets that make up a body
+const LAYERS = 18; // most sheets that make up a body
 const RISE = 0.14, SINK = 0.08; // seconds to come up and to go
 
 // corners of each square in a grid, column after column, so words of any length share one list
 // (a Mac stops for about 30 ms at each new list)
-let corners;
+const corners = [];
 function grid(nx, ny) {
-  if (!(corners?.count >= nx * ny * 6)) {
+  if (!(corners[ny]?.count >= nx * ny * 6)) {
     const list = [];
     for (let k = 0; k < 2 * nx; k++) {
       for (let j = 0; j < ny; j++) {
@@ -21,9 +21,9 @@ function grid(nx, ny) {
         list.push(a, a + 1, d, a + 1, d + 1, d);
       }
     }
-    corners = new THREE.Uint16BufferAttribute(list, 1);
+    corners[ny] = new THREE.Uint16BufferAttribute(list, 1);
   }
-  return corners;
+  return corners[ny];
 }
 
 // a word as one soft picture
@@ -42,11 +42,14 @@ function soft(text) {
   return { map, long: long / EM, wide: w / EM, high: h / EM };
 }
 
+const here = new THREE.Vector3();
+
 export class Word {
-  constructor(group, text, { em, deep }) {
+  // flat says that ground below never bends
+  constructor(group, text, { em, deep, flat: even }) {
     const { map, ...one } = this.one = soft(text);
-    const thick = this.thick = { value: 0 };
-    Object.assign(this, { grow: 0, out: 0, nx: Math.ceil(one.wide * 14), ny: Math.ceil(one.high * 14) });
+    const thick = this.thick = { value: 0 }, last = this.last = { value: LAYERS - 1 };
+    Object.assign(this, { grow: 0, out: 0, mid: new THREE.Vector3(), nx: even ? 1 : Math.ceil(one.wide * 14), ny: even ? 1 : Math.ceil(one.high * 14) });
     this.size(em, deep);
     this.ys = new Float32Array((this.nx + 1) * (this.ny + 1));
     const shape = this.shape = new THREE.InstancedBufferGeometry(), { nx, ny } = this;
@@ -55,14 +58,14 @@ export class Word {
     shape.setIndex(grid(nx, ny));
     shape.setDrawRange(0, nx * ny * 6);
     shape.instanceCount = LAYERS;
-    shape.setAttribute("layer", new THREE.InstancedBufferAttribute(new Float32Array(LAYERS).map((_, i) => 1 - i / (LAYERS - 1)), 1)); // from top to bottom, so hidden dots cost nothing
     const material = this.material = new THREE.MeshStandardMaterial({
       color: "#eef4ec", roughness: 0.5, alphaMap: map, alphaTest: 1, alphaToCoverage: true, bumpMap: map, bumpScale: 2, side: THREE.DoubleSide,
     });
     material.onBeforeCompile = (s) => {
-      s.uniforms.thick = thick;
-      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float layer; uniform float thick; varying float vLayer;")
-        .replace("#include <begin_vertex>", "vLayer = layer;\nvec3 transformed = position + normal * layer * thick;");
+      Object.assign(s.uniforms, { thick, last });
+      // from top to bottom, so hidden dots cost nothing
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float thick, last; varying float vLayer;")
+        .replace("#include <begin_vertex>", "vLayer = 1.0 - float(gl_InstanceID) / last;\nvec3 transformed = position + normal * vLayer * thick;");
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLayer;")
         .replace("#include <map_fragment>", "diffuseColor.rgb *= mix(0.22, 1.0, step(0.99, vLayer));");
     };
@@ -71,11 +74,12 @@ export class Word {
     // where letters touch ground they keep light away
     const flat = new THREE.InstancedBufferGeometry();
     flat.instanceCount = 1;
-    for (const name of ["position", "normal", "uv", "layer"]) flat.setAttribute(name, shape.attributes[name]);
+    for (const name of ["position", "normal", "uv"]) flat.setAttribute(name, shape.attributes[name]);
     flat.setIndex(shape.index);
     flat.setDrawRange(0, nx * ny * 6);
     this.shade = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ color: "#010a05", alphaMap: map, transparent: true, depthWrite: false }));
     this.shade.renderOrder = 1;
+    this.mesh.renderOrder = -4; // nothing lies on a word
     for (const mesh of [this.shade, this.mesh]) {
       mesh.frustumCulled = mesh.visible = false;
       group.add(mesh);
@@ -93,7 +97,8 @@ export class Word {
   // turn is how far this line turns from left to right, ground tells how high things are
   lay({ x, z, turn = 0, part = 0 }, ground) {
     const { nx, ny, wide, high, em, long, ys, shape: { attributes: { position: at, normal: up } } } = this;
-    const [c, s] = [Math.cos(turn), Math.sin(turn)], n = ny + 1, left = em * PAD + long * part;
+    const [c, s] = [Math.cos(turn), Math.sin(turn)], n = ny + 1, left = em * PAD + long * part, mid = (0.5 - part) * long;
+    this.mid.set(x + mid * c, ground(x, z), z + mid * s);
     for (let k = 0, i = 0; k <= nx; k++) {
       for (let j = 0; j <= ny; j++, i++) {
         const u = k / nx * wide - left, v = (j / ny - 1) * high + em * BASE;
@@ -110,6 +115,14 @@ export class Word {
       }
     }
     at.needsUpdate = up.needsUpdate = true;
+  }
+
+  // no more sheets than our screen can show
+  fit(camera, height) {
+    const { mesh: { matrixWorld: world }, deep, shape, last } = this, far = here.copy(this.mid).applyMatrix4(world).distanceTo(camera.position);
+    const dots = deep * world.getMaxScaleOnAxis() * height / (2 * Math.tan(camera.fov * Math.PI / 360) * Math.max(far, 1e-4));
+    shape.instanceCount = clamp(Math.ceil(dots * 1.3) + 1, 2, LAYERS);
+    last.value = shape.instanceCount - 1;
   }
 
   // letters swell out of their ground, or sink back

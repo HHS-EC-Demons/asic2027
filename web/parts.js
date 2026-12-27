@@ -11,6 +11,9 @@ export const GOLD = metal("#f0bd58", 0.24);
 export const EPOXY = new THREE.MeshStandardMaterial({ color: "#101312", roughness: 0.5 });
 const CERAMIC = new THREE.MeshStandardMaterial({ color: "#ffffff", roughness: 0.45 });
 
+// a box with soft edges, one step around a corner looks round enough as light bends over it
+export const soft = (w, h, d, r, steps = 1) => new RoundedBoxGeometry(w, h, d, steps, r);
+
 const spot = new THREE.Object3D();
 // one mesh for many copies, each place is x, y, z, turn and size
 export function copies(shape, material, places) {
@@ -50,7 +53,7 @@ function chips(group) {
   const legs = [];
   for (const p of ICS) {
     const h = p.square ? 0.36 : 0.5;
-    const body = new THREE.Mesh(new RoundedBoxGeometry(p.w, h, p.d, 3, 0.06), EPOXY);
+    const body = new THREE.Mesh(soft(p.w, h, p.d, 0.06), EPOXY);
     body.position.set(p.x, h / 2 + 0.06, p.z);
     group.add(body);
     const pitch = (p.w - 0.3) / p.pins;
@@ -70,10 +73,10 @@ function small(group) {
     bodies.push([p.x, h / 2 + 0.02, p.z, turn, 1, h, 1]);
     for (const s of [-1, 1]) ends.push([p.x + (p.turned ? 0 : s * 0.3), h / 2 + 0.02, p.z + (p.turned ? s * 0.3 : 0), turn, 1, h * 1.04, 1]);
   }
-  const body = copies(new RoundedBoxGeometry(0.52, 1, 0.33, 2, 0.03), CERAMIC, bodies);
+  const body = copies(soft(0.52, 1, 0.33, 0.03), CERAMIC, bodies);
   const tint = new THREE.Color();
   SMALL.forEach((p, i) => body.setColorAt(i, p.dark ? tint.set("#101314") : tint.set("#b08f63").offsetHSL(0, 0, rand() * 0.06 - 0.03)));
-  group.add(body, copies(new RoundedBoxGeometry(0.15, 1, 0.35, 2, 0.03), TIN, ends));
+  group.add(body, copies(soft(0.15, 1, 0.35, 0.03), TIN, ends));
 }
 
 function tall(group) {
@@ -85,7 +88,7 @@ function tall(group) {
   });
   for (const { x, z, r } of TALL) {
     const h = r * 1.9;
-    const base = new THREE.Mesh(new RoundedBoxGeometry(r * 2.08, 0.24, r * 2.08, 2, 0.05), EPOXY);
+    const base = new THREE.Mesh(soft(r * 2.08, 0.24, r * 2.08, 0.05), EPOXY);
     base.position.set(x, 0.13, z);
     const points = [[0, h], [r * 0.86, h], [r * 0.95, h - 0.03], [r * 0.95, h - 0.24], [r * 0.9, h - 0.3], [r * 0.95, h - 0.36], [r * 0.95, 0.24]];
     const can = new THREE.Mesh(new THREE.LatheGeometry(points.reverse().map(([a, b]) => new THREE.Vector2(a, b)), 48), TIN);
@@ -106,10 +109,10 @@ function rest(group) {
   };
   const ferrite = new THREE.MeshStandardMaterial({ color: "#2c2f31", roughness: 0.8 });
   for (const { x, z, w } of COILS) {
-    add(new RoundedBoxGeometry(w, 0.8, w, 4, 0.16), ferrite, x, 0.42, z);
+    add(soft(w, 0.8, w, 0.16, 3), ferrite, x, 0.42, z);
     add(new THREE.CylinderGeometry(w * 0.3, w * 0.3, 0.02, 40), EPOXY, x, 0.825, z);
   }
-  add(new RoundedBoxGeometry(CRYSTAL.w, 0.5, CRYSTAL.d, 8, 0.24), TIN, CRYSTAL.x, 0.28, CRYSTAL.z);
+  add(soft(CRYSTAL.w, 0.5, CRYSTAL.d, 0.24, 5), TIN, CRYSTAL.x, 0.28, CRYSTAL.z);
   for (const [x, z] of HOLES) {
     const ring = add(new THREE.TorusGeometry(0.49, 0.06, 8, 40), GOLD, x, -0.02, z);
     ring.rotation.x = Math.PI / 2;
@@ -119,16 +122,16 @@ function rest(group) {
     blocks.push([HEADER.x + (i - (n - 1) / 2) * pitch, 0.24, HEADER.z]);
     for (const s of [-1, 1]) pins.push([HEADER.x + (i - (n - 1) / 2) * pitch, 0.7, HEADER.z + s * 0.25]);
   }
-  group.add(copies(new RoundedBoxGeometry(0.49, 0.46, 0.98, 2, 0.05), EPOXY, blocks));
-  group.add(copies(new RoundedBoxGeometry(0.12, 1.3, 0.12, 2, 0.03), GOLD, pins));
+  group.add(copies(soft(0.49, 0.46, 0.98, 0.05), EPOXY, blocks));
+  group.add(copies(soft(0.12, 1.3, 0.12, 0.03), GOLD, pins));
 }
 
 // lamps in front of our chip, one for each guess
 export class Lamps {
   constructor(group) {
     const at = Array.from({ length: SLOTS }, (_, i) => [ledX(i), 0.1, LED_Z]);
-    const base = copies(new RoundedBoxGeometry(0.3, 0.12, 0.52, 2, 0.02), new THREE.MeshStandardMaterial({ color: "#e9e6da", roughness: 0.5 }), at);
-    this.glass = copies(new RoundedBoxGeometry(0.24, 0.14, 0.3, 3, 0.05), new THREE.MeshBasicMaterial(), at.map(([x, , z]) => [x, 0.18, z]));
+    const base = copies(soft(0.3, 0.12, 0.52, 0.02), new THREE.MeshStandardMaterial({ color: "#e9e6da", roughness: 0.5 }), at);
+    this.glass = copies(soft(0.24, 0.14, 0.3, 0.05, 2), new THREE.MeshBasicMaterial(), at.map(([x, , z]) => [x, 0.18, z]));
     this.halo = copies(new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
       map: picture(128, 128, (c) => {

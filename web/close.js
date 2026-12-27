@@ -1,6 +1,7 @@
 // a close look at one letter in our chip, real shapes of every cell and wire around eight flip-flops that hold it
 import * as THREE from "three";
 import { Blocks } from "./blocks.js";
+import { CORNER, boxes } from "./box.js";
 import { Word, drape } from "./letters.js";
 import { clamp, shot } from "./shots.js";
 import { INSIDE, Switches, wiring } from "./switches.js";
@@ -27,32 +28,18 @@ const WAVE = `uniform highp sampler2D waves; uniform float now, slow;
   // light needs time to come along a wire, a long way takes little more than a short one
   float late(float far) { return 0.12 * (1.0 - exp(-far / (slow * 0.12))); }`;
 
-// three sides of a box are enough, its top and two that face our camera
-const SIDES = new THREE.Uint16BufferAttribute([0, 1, 2].flatMap((side) => [0, 1, 2, 0, 2, 3].map((i) => side * 4 + i)), 1);
-function box() {
-  const shape = new THREE.InstancedBufferGeometry(), at = [];
-  for (let side = 0; side < 3; side++) {
-    for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) at.push(u, v, side);
-  }
-  shape.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
-  shape.setIndex(SIDES);
-  shape.instanceCount = 0;
-  return shape;
-}
-
+// values stay equal on one side of a box anyway, and `flat` ones make a Mac rewrite each list of corners
 const SHAPES = {
   vertexShader: `attribute vec4 box; attribute uvec4 what;
-    uniform vec2 floors[12]; uniform vec3 tints[12]; uniform vec2 skins[12]; uniform vec3 eye; uniform float cut, reach, power, soft, best; ${WAVE}
-    flat varying vec4 vWave; flat varying vec3 vTint, vSide, vSize; flat varying vec3 vSkin; varying vec3 vPlace, vUm; varying float vFar;
+    uniform vec2 floors[12]; uniform vec3 tints[12]; uniform vec2 skins[12]; uniform vec3 eye; uniform float cut, reach, power, soft, best; ${WAVE} ${CORNER}
+    varying vec4 vWave; varying vec3 vTint, vSide, vSize; varying vec3 vSkin; varying vec3 vPlace, vUm; varying float vFar;
     void main() {
       int sort = int(what.x & 255u), way = int(what.x >> 8);
       vec4 b = box;
       if (sort == 4 || sort == 5) b += vec4(-0.006, 0.0, 0.006, 0.0);
       b.y = max(b.y, cut); // our view into this chip is cut open
-      vec2 deep = floors[sort], half_ = (b.zw - b.xy) * 0.5;
-      vec3 mid = vec3(b.xy + half_, 0.0), side = step(mid, eye); // which sides face us
-      vec3 part = position.z < 0.5 ? vec3(position.xy, 1.0) : position.z < 1.5 ? vec3(side.x, position.xy) : vec3(position.x, side.y, position.y);
-      vSide = position.z < 0.5 ? vec3(0.0, 0.0, 1.0) : position.z < 1.5 ? vec3(side.x * 2.0 - 1.0, 0.0, 0.0) : vec3(0.0, side.y * 2.0 - 1.0, 0.0);
+      vec2 deep = floors[sort];
+      vec3 part = corner((b.xy + b.zw) * 0.5, eye.xy, vSide);
       vec2 um = mix(b.xy, b.zw, part.xy);
       float up = clamp((reach - length(um)) / ${EDGE.toFixed(1)}, 0.0, 1.0);
       vUm = vec3(um, mix(deep.x, deep.y, part.z) * up - (1.0 - up) * 0.4);
@@ -69,7 +56,7 @@ const SHAPES = {
       vPlace = (part - 0.5) * vSize;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(vUm, 1.0);
     }`,
-  fragmentShader: `flat varying vec4 vWave; flat varying vec3 vTint, vSide, vSize; flat varying vec3 vSkin; varying vec3 vPlace, vUm; varying float vFar;
+  fragmentShader: `varying vec4 vWave; varying vec3 vTint, vSide, vSize; varying vec3 vSkin; varying vec3 vPlace, vUm; varying float vFar;
     uniform vec3 eye; uniform float haze, top; ${WAVE}
     vec3 lamp(vec3 r, vec3 way, float wide, float soft, vec3 tint) { return tint * smoothstep(wide - soft, wide + soft, dot(r, normalize(way))); }
     // lamps around our table, as metal sees them
@@ -92,10 +79,11 @@ const SHAPES = {
       bend.xy += vPlace.xy / max(vSize.xy, 0.5) * 0.9 * clamp(thin / px * 0.4 - 0.4, 0.0, 1.0);
       vec3 n = normalize(vSide + bend * (1.0 - abs(vSide)));
       float facing = max(dot(n, v), 0.0), shade = mix(0.3, 1.0, clamp(vUm.z / top, 0.0, 1.0));
-      vec3 bright = mix(vTint, vec3(1.0), pow(1.0 - facing, 5.0) * 0.8);
-      vec3 metal = bright * sky(reflect(-v, n), vSkin.x);
-      vec3 plain = vTint * (0.16 + 0.9 * max(dot(n, normalize(vec3(-0.5, 0.3, 0.8))), 0.0)) + sky(reflect(-v, n), 0.5) * 0.05;
-      vec3 c = mix(plain, metal, vSkin.y) * shade;
+      bool metal = vSkin.y > 0.5;
+      vec3 c = sky(reflect(-v, n), metal ? vSkin.x : 0.5);
+      if (metal) c *= mix(vTint, vec3(1.0), pow(1.0 - facing, 5.0) * 0.8);
+      else c = vTint * (0.16 + 0.9 * max(dot(n, normalize(vec3(-0.5, 0.3, 0.8))), 0.0)) + c * 0.05;
+      c *= shade;
       // what its net does
       float age = now - vWave.x - late(vFar), on = smoothstep(0.0, 0.05, age);
       float high = mix(1.0 - vWave.y, vWave.y, on), flash = on * exp(-max(age, 0.0) * 5.0) * step(-500.0, vWave.x);
@@ -111,21 +99,19 @@ const SHAPES = {
 
 // ---- a soft light over each flip-flop of a letter ----
 function marks(shared) {
-  const shape = box();
-  shape.instanceCount = 8;
+  const shape = boxes(8);
   const mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({
     uniforms: shared, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    vertexShader: `uniform vec4 places[8]; uniform vec2 kept[8]; uniform vec3 eye; uniform float top; varying vec2 vAt; flat varying vec2 vKept; flat varying float vRoof;
+    vertexShader: `uniform vec4 places[8]; uniform vec2 kept[8]; uniform vec3 eye; uniform float top; varying vec2 vAt; varying vec2 vKept; varying float vRoof; ${CORNER}
       void main() {
         vec4 b = places[gl_InstanceID];
-        vec2 side = step(b.xy + b.zw * 0.5, eye.xy);
-        vec3 part = position.z < 0.5 ? vec3(position.xy, 1.0) : position.z < 1.5 ? vec3(side.x, position.xy) : vec3(position.x, side.y, position.y);
+        vec3 way, part = corner(b.xy + b.zw * 0.5, eye.xy, way);
         vAt = position.xy;
         vRoof = step(position.z, 0.5);
         vKept = kept[gl_InstanceID];
         gl_Position = projectionMatrix * modelViewMatrix * vec4(b.xy + part.xy * b.zw, part.z * (top + 1.5), 1.0);
       }`,
-    fragmentShader: `varying vec2 vAt; flat varying vec2 vKept; flat varying float vRoof; uniform float now, show, soft;
+    fragmentShader: `varying vec2 vAt; varying vec2 vKept; varying float vRoof; uniform float now, show, soft;
       void main() {
         float age = now - vKept.x, one = max(vKept.y, 0.0) * smoothstep(0.0, 0.04, age), here = step(0.0, vKept.y);
         vec2 rim = min(vAt, 1.0 - vAt) / fwidth(vAt);
@@ -145,7 +131,7 @@ function strings(shared) {
   shape.instanceCount = 8;
   const mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({
     uniforms: shared, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    vertexShader: `uniform vec3 tops[8], feet[8]; uniform vec2 kept[8]; uniform float pixel, soft; varying vec2 vAt; flat varying vec2 vKept; flat varying float vStay;
+    vertexShader: `uniform vec3 tops[8], feet[8]; uniform vec2 kept[8]; uniform float pixel, soft; varying vec2 vAt; varying vec2 vKept; varying float vStay;
       void main() {
         vStay = 1.0 - soft;
         vec3 a = feet[gl_InstanceID], d = tops[gl_InstanceID], up = vec3(0.0, 0.0, (d.z - a.z) * 0.5);
@@ -159,7 +145,7 @@ function strings(shared) {
         vKept = kept[gl_InstanceID];
         gl_Position = projectionMatrix * at;
       }`,
-    fragmentShader: `varying vec2 vAt; flat varying vec2 vKept; flat varying float vStay; uniform float now, show;
+    fragmentShader: `varying vec2 vAt; varying vec2 vKept; varying float vStay; uniform float now, show;
       void main() {
         float age = now - vKept.x, front = age * 7.0, one = max(vKept.y, 0.0), here = step(0.0, vKept.y);
         float core = exp(-vAt.y * vAt.y * 14.0) + exp(-vAt.y * vAt.y * 2.5) * 0.16;
@@ -194,9 +180,9 @@ export class Close {
     };
     const material = new THREE.ShaderMaterial({ ...SHAPES, uniforms: this.shared, side: THREE.DoubleSide });
     this.halls = [0, 1, 2].map((i) => {
-      const mesh = new THREE.Mesh(box(), material);
+      const mesh = new THREE.Mesh(boxes(), material);
       mesh.frustumCulled = false;
-      mesh.renderOrder = -i; // upper halls first
+      mesh.renderOrder = -1 - i; // upper halls first
       return mesh;
     });
     this.group.add(...this.halls, marks(this.shared), strings(this.shared));
@@ -236,28 +222,41 @@ export class Close {
   // our word lies in front of a letter's flip-flops, or as near as it fits, and bends over all below
   say() {
     const { word, tall, most, layout, origin, seat, tile: { halls } } = this, { mid, span } = seat, em = span * (tall ? 0.12 : 0.11), all = floors(1);
+    this.said = tall;
     word.size(em, em * 0.12);
     const place = spot(layout, seat, origin, most, word, [mid[0] - (tall ? word.long / 2 : span * 0.5), mid[1] - span * (tall ? 0.62 : 0.47)], tall ? 3 : 1);
     const x = place[0] - origin[0], z = origin[1] - place[1];
     const boxes = layout.blocks.map(({ x: bx, y: by, size: [w, h] }) => [bx / 1000 + w / 2 - origin[0], origin[1] - by / 1000 - h / 2, w, h, BLOCK]);
+    const [left, right, low, high] = [x - em, x + word.long + em, -z - em, em * 1.4 - z];
     for (const { box, what } of halls) {
       for (let i = 0; i < what.length; i += 4) {
-        const [x0, y0, x1, y1] = box.subarray(i, i + 4);
-        if (x1 > x - em && x0 < x + word.long + em && -y0 > z - em * 1.4 && -y1 < z + em) boxes.push([(x0 + x1) / 2, -(y0 + y1) / 2, x1 - x0, y1 - y0, all[what[i] & 255][1]]);
+        const x0 = box[i], y0 = box[i + 1], x1 = box[i + 2], y1 = box[i + 3];
+        if (x1 > left && x0 < right && y0 < high && y1 > low) boxes.push([(x0 + x1) / 2, -(y0 + y1) / 2, x1 - x0, y1 - y0, all[what[i] & 255][1]]);
       }
     }
     word.lay({ x, z }, drape(boxes, [x - em, z - em * 1.4, word.long + em * 2, em * 2.4], em / 24, 0.5));
+  }
+
+  // makes our shapes before somebody comes near
+  ready() {
+    if (!this.tile && this.seat && this.reel.tile) this.build();
   }
 
   build() {
     const { origin, seat: { nets, feet, cells, star }, layout: { beats }, shared } = this, tile = this.tile = this.reel.tile;
     this.group.position.set(...origin, 0);
     // shapes of our eight flip-flops and of wires that leave from there
-    const homes = cells.map(({ x, y, wide }) => [x - origin[0], y - origin[1], x - origin[0] + wide, y - origin[1] + ROW]);
+    const homes = cells.map(({ x, y, wide }) => [x - origin[0], y - origin[1], x - origin[0] + wide, y - origin[1] + ROW]), whose = new Uint8Array(tile.nodes);
+    const [left, down, right, up] = [Math.min, Math.min, Math.max, Math.max].map((f, k) => f(...homes.map((h) => h[k])));
+    nets.forEach((net, i) => (whose[net] = i + 1));
     for (const { box, what } of tile.halls) {
       for (let i = 0; i < what.length; i += 4) {
-        const x = (box[i] + box[i + 2]) / 2, y = (box[i + 1] + box[i + 3]) / 2, low = (what[i] & 255) <= VIA;
-        what[i + 3] = nets.indexOf(what[i + 1]) + 1 || (low && homes.findIndex((h) => x > h[0] && x < h[2] && y > h[1] && y < h[3]) + 1);
+        let mine = whose[what[i + 1]];
+        if (!mine && (what[i] & 255) <= VIA) {
+          const x = (box[i] + box[i + 2]) / 2, y = (box[i + 1] + box[i + 3]) / 2;
+          if (x > left && x < right && y > down && y < up) mine = homes.findIndex((h) => x > h[0] && x < h[2] && y > h[1] && y < h[3]) + 1;
+        }
+        what[i + 3] = mine;
       }
     }
     shared.best.value = star + 1;
@@ -353,13 +352,15 @@ export class Close {
     this.window = i;
   }
 
-  play(dt) {
+  play(dt, tired) {
     const { reel, story: { bytes }, letter, shared: { kept } } = this, bits = reel.close[letter];
     if (!bits) return reel.look(letter);
     reel.look((letter + 1) % bytes.length);
     if (this.calm) return this.still(bits);
-    this.t += dt;
-    const long = SKIP + bits[0].ticks.length * BEAT, i = Math.floor(this.t / long);
+    const long = SKIP + bits[0].ticks.length * BEAT, end = long * bits.length + REST;
+    this.over = tired && this.t > end - 0.2; // a whole letter stays once nobody moves anything
+    if (!this.over) this.t += dt;
+    const i = Math.floor(this.t / long);
     if (i > this.window && i < bits.length) this.open(i, bits);
     while (this.next < this.events.length && this.events[this.next][0] <= this.now) {
       const [when, net, level] = this.events[this.next++];
@@ -372,7 +373,7 @@ export class Close {
       if (kept.value[bit].y < 0 && this.t - b * long > SKIP + BEAT) kept.value[bit].set(this.now, value);
     }
     if (i >= bits.length) this.whole = Math.min(this.whole, this.now);
-    if (this.t > long * bits.length + REST) {
+    if (this.t > end) {
       this.letter = (letter + 1) % bytes.length;
       this.restart();
     }
@@ -408,14 +409,16 @@ export class Close {
   }
 
   // far is a distance of our camera in micrometres
-  act(dt, { far, here, camera, height }) {
+  act(dt, { far, here, camera, height, tired }) {
     const { shared, seat, reel, die: { light: { hole } } } = this, share = (a, b) => clamp(Math.log(a / far) / Math.log(a / b));
     const grow = here && seat && reel.tile ? share(seat.span * 9, seat.span * 3) : 0;
     this.group.visible = grow > 0.001;
     shared.show.value = this.deep = 0;
+    this.over = true;
     this.die.light.dim.value = 1;
     if (!this.group.visible) return void hole.value.set(0, 0, -99);
     if (!this.tile) this.build();
+    else if (this.said !== this.tall) this.say(); // a phone was turned
     const { origin, tile } = this, { mid, span } = seat;
     shared.now.value = this.now += dt;
     shared.reach.value = (this.most + EDGE) * grow;
@@ -431,7 +434,7 @@ export class Close {
     shared.slow.value = Math.max(40, far * 4);
     shared.pixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / height;
     shared.show.value = share(span * 6, span * 3);
-    this.play(dt);
+    this.play(dt, tired);
     this.write();
     this.sign.show(shared.show.value * (1 - soft));
     this.digit.show(soft);

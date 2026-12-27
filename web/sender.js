@@ -1,9 +1,8 @@
 // small device a visitor types on, letters show on its screen and leave on four wires
 import * as THREE from "three";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CAN } from "./form.js";
-import { copies, TIN } from "./parts.js";
+import { copies, soft, TIN } from "./parts.js";
 import { picture } from "./picture.js";
 import { Screen } from "./screen.js";
 
@@ -23,12 +22,12 @@ export class Sender {
     this.screen = new Screen(group, { ...CAN, body, wide: 3.94, back: -1.13 });
     const { top } = this.screen;
     this.rim = new THREE.MeshStandardMaterial({ color: "#0c100f", roughness: 0.4, emissive: "#ff9d1c", emissiveIntensity: 0 });
-    const rim = new THREE.Mesh(new RoundedBoxGeometry(4.1, 0.02, 1.64, 3, 0.01), this.rim);
+    const rim = new THREE.Mesh(soft(4.1, 0.02, 1.64, 0.01), this.rim);
     rim.position.set(0, -0.006, -1.13);
     this.keys = this.keyboard();
     top.add(rim, this.keys);
     // four pins where our wires start
-    group.add(copies(new RoundedBoxGeometry(0.42, 0.1, 0.16, 2, 0.03), TIN, [-1.5, -0.5, 0.5, 1.5].map((k) => [CAN.x + CAN.w / 2 + 0.08, 0.06, k * 0.62])));
+    group.add(copies(soft(0.42, 0.1, 0.16, 0.03), TIN, [-1.5, -0.5, 0.5, 1.5].map((k) => [CAN.x + CAN.w / 2 + 0.08, 0.06, k * 0.62])));
   }
 
   local = new THREE.Ray();
@@ -36,7 +35,7 @@ export class Sender {
 
   keyboard() {
     const parts = KEYS.map(({ x, z, w, d }, i) => {
-      const shape = new RoundedBoxGeometry(w, 0.16, d, 3, 0.045).translate(x, 0.06, z);
+      const shape = soft(w, 0.16, d, 0.045).translate(x, 0.06, z);
       const at = shape.attributes.position, n = at.count, uv = shape.attributes.uv;
       for (let k = 0; k < n; k++) uv.setXY(k, at.getX(k) / AREA.w + 0.5, 1 - (at.getZ(k) - FRONT) / AREA.d);
       shape.setAttribute("key", new THREE.BufferAttribute(new Float32Array(n).fill(i), 1));

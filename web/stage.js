@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { SLOTS } from "./asm.js";
 import { SCREEN, TURNED, board } from "./board.js";
+import { Budget, measure } from "./budget.js";
 import { Chip } from "./chip.js";
 import { Close } from "./close.js";
 import { Die } from "./die.js";
@@ -22,6 +23,13 @@ const BACK = 6; // and how fast our board turns back after a drag
 const BLINK = 0.53; // seconds our caret is on, then off
 const NEAR = 0.85; // our lid comes off after this part of our way to our die, so its bright frame never sweeps by
 const LIFT = 0.35; // seconds our lid takes
+const AWAKE = 12; // seconds our scenes repeat after a visitor's last move, then each runs on to its best moment and stays there
+const CALM = 2; // seconds until light has left our wires by then
+const PAUSE = 100; // milliseconds until our graphics card has drawn all it still had to
+const QUICK = 11, EASY = 28; // least milliseconds from one picture to a next one, and on a weak computer while only lights move
+// milliseconds of a first picture with few dots, a card at rest is up to three times slower than one at work, so these are rough
+const STRONG = 3, GOOD = 8, FAIR = 14, SLOW = 45;
+const DOTS = 6e6; // most dots of one picture, a very large screen gets fewer for each of its own
 
 // soft lamps around our table, seen only as reflections
 function sky(renderer) {
@@ -47,10 +55,10 @@ function sky(renderer) {
 const LONG = 50000; // corners of a shape worth a list
 
 // a Mac stops for about 30 ms at each new list of corners, so a small shape repeats its corners in place of one
-function unlist({ geometry, material, count = 1 }) {
+function unlist({ geometry, count = 1 }) {
   const { index, attributes, drawRange, instanceCount = count } = geometry ?? {};
-  // words share one list, a shape without copies gets many later, and flat values need a list anyway, one for each drawing if there is none
-  if (!index || drawRange.count < Infinity || !instanceCount || index.count * instanceCount > LONG || material.vertexShader?.includes("flat varying")) return;
+  // words share one list, and a shape without copies gets many later
+  if (!index || drawRange.count < Infinity || !instanceCount || index.count * instanceCount > LONG) return;
   for (const [name, { array, itemSize, normalized, isInstancedBufferAttribute }] of Object.entries(attributes)) {
     if (isInstancedBufferAttribute) continue;
     const next = new array.constructor(index.count * itemSize).map((_, i) => array[index.getX(Math.floor(i / itemSize)) * itemSize + i % itemSize]);
@@ -62,19 +70,30 @@ function unlist({ geometry, material, count = 1 }) {
 const rest = () => new Promise((go) => setTimeout(go));
 
 export class Stage {
+  #dirty = false;
   // told hears which scene our film shows, typed gets keys of our 3D sender, desk says what a visitor does in our form and pin lays this form over our sender
   constructor(canvas, { calm, told, typed, desk, pin }) {
     Object.assign(this, { canvas, calm, told, typed, desk, pin, story: null, text: "", film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0 });
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+    // our lens holds all depth, and an opaque canvas without any costs a weak chip a fifth less
+    const context = canvas.getContext("webgl2", { alpha: false, depth: false, stencil: false, antialias: false });
+    const renderer = new THREE.WebGLRenderer({ canvas, context });
     this.renderer = renderer;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
     this.small = Math.min(innerWidth, innerHeight) < 600;
-    this.sharp = this.full = Math.min(devicePixelRatio, this.small ? 2 : 1.5);
+    // most dots for each pixel of our window, then a part of these and samples for each, a weak computer moves with fewer of both and still rests with all
+    this.most = Math.min(devicePixelRatio, this.small ? 2 : 1.5);
+    this.still = { sharp: 1, samples: 4 };
+    this.moving = this.mode = { sharp: Math.max(Math.min(1, 1 / this.most), 2 / 3), samples: 0 };
+    this.budget = new Budget();
+    this.hurry = 1; // part of these dots while our camera flies, when nobody sees fine details
     this.part = 1; // how much of our picture gets drawn
-    this.slow = this.quick = 0;
-    this.lens = new Lens(renderer, 4);
+    this.idle = this.quiet = this.clock = 0;
+    this.light = 150; // how far light has come, so our wires show how a message starts
+    this.flow = 1;
+    this.next = 0; // our next picture, none while our page rests
+    this.lens = new Lens(renderer);
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 120);
     this.pose = null;
     this.resize();
@@ -82,11 +101,56 @@ export class Stage {
     this.drag();
   }
 
+  // something changed, so a picture has to come
+  set dirty(on) {
+    this.#dirty = on;
+    if (on) this.wake();
+  }
+
+  get dirty() {
+    return this.#dirty;
+  }
+
+  wake() {
+    clearTimeout(this.later);
+    if (this.next || !this.alive) return;
+    this.last = performance.now() - QUICK;
+    this.next = requestAnimationFrame(this.frame);
+  }
+
+  // a visitor moved something, so our scenes go on
+  stir() {
+    this.idle = this.quiet = 0;
+    this.dirty = true;
+  }
+
   async start(layout) {
     await this.build(await layout);
-    this.born = this.last = performance.now();
+    await this.tune();
     this.frame = this.frame.bind(this);
-    this.frame(this.last);
+    this.alive = true;
+    this.wake();
+    this.frame(performance.now());
+  }
+
+  // a few pictures nobody sees tell how fast this computer draws
+  async tune() {
+    const { renderer, still, moving } = this;
+    this.look(0);
+    this.act(0);
+    const cost = this.cost = await measure(renderer.getContext(), () => this.draw());
+    this.weak = cost > STRONG;
+    if (!this.weak) this.moving = still;
+    else if (cost < GOOD) this.moving = { ...still, samples: 0 };
+    else this.hurry = 0.75;
+    if (cost > FAIR) moving.sharp *= clamp(Math.sqrt(FAIR / cost), 0.7, 1);
+    if (cost > SLOW) this.calm = this.close.calm = true; // pictures come only when a visitor moves something
+    if (cost > 3 * SLOW) { // no real graphics card at all
+      this.most *= moving.sharp;
+      this.still = this.moving = { sharp: 1, samples: 0 };
+    }
+    this.mode = this.moving; // what comes first is a flight or our film
+    this.resize();
   }
 
   // in small steps, so a page still answers meanwhile
@@ -126,6 +190,8 @@ export class Stage {
     await this.shaders();
     // a phone may take our graphics memory while a page rests, and these pictures live only there
     canvas.addEventListener("webglcontextrestored", () => {
+      this.lens.renew();
+      this.fit(this.mode);
       redraw();
       scene.environment = sky(renderer);
       die.light.photo.value = die.photo();
@@ -188,10 +254,7 @@ export class Stage {
   resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!w || !h) return;
-    this.renderer.setPixelRatio(this.sharp);
-    this.renderer.setSize(w, h, false);
-    const { width, height } = this.canvas;
-    this.lens.resize(width, height, this.part);
+    this.fit(this.mode);
     this.camera.aspect = w / h;
     const tall = isTall(w / h), turned = tall !== this.tall;
     this.tall = tall;
@@ -199,8 +262,24 @@ export class Stage {
     // six shots stand at even steps on our way down
     const way = document.querySelector("main").offsetHeight - h;
     this.stops = [0, 1, 2, 3, 4, 5].map((i) => way * i / 5);
+    if (this.alive) { // a new size leaves our canvas empty
+      this.look(0);
+      this.act(0);
+      this.draw();
+    }
     this.dirty = true;
     if (turned) this.face();
+  }
+
+  // gives our canvas its dots, all of these or only as many as a moving picture may have,
+  // a new size stops a busy graphics card for up to 90 ms and an idle one for 12, so this comes only while our page rests
+  fit(mode) {
+    const { canvas, renderer, lens, most } = this, { clientWidth: w, clientHeight: h } = canvas;
+    this.mode = mode;
+    this.part = mode === this.moving ? this.budget.part : 1;
+    renderer.setPixelRatio(Math.min(most, Math.sqrt(DOTS / (w * h))) * mode.sharp);
+    renderer.setSize(w, h, false);
+    lens.resize(canvas.width, canvas.height, this.part, mode.samples);
   }
 
   // sideways drags turn our board, a finger still scrolls up and down
@@ -214,6 +293,7 @@ export class Stage {
     };
     area.addEventListener("pointerdown", (e) => {
       if (e.target.closest("a, button, input")) return;
+      this.stir();
       const letter = key(e);
       if (letter) {
         e.preventDefault();
@@ -224,6 +304,7 @@ export class Stage {
       this.spin = 0;
     });
     area.addEventListener("pointermove", (e) => {
+      if (!this.calm || from) this.stir();
       if (!from) {
         if (e.pointerType === "mouse") this.canvas.classList.toggle("key", Boolean(key(e)));
         return;
@@ -233,7 +314,6 @@ export class Stage {
       this.spin = mix(this.spin, turn * 1000 / Math.max(4, e.timeStamp - from[2]), 0.5);
       if (e.pointerType === "mouse") this.tilt = clamp(this.tilt + (e.clientY - from[1]) * 0.003, -0.5, 0.35);
       from = [e.clientX, e.clientY, e.timeStamp];
-      this.dirty = true;
     });
     // a tap ends our film, but not a second one on Send
     area.addEventListener("pointerup", (e) => {
@@ -247,6 +327,7 @@ export class Stage {
         from = null;
         this.held = false;
         this.hold = 0.6;
+        this.stir();
       });
     }
   }
@@ -260,20 +341,21 @@ export class Stage {
 
   press(letter) {
     if (letter) this.sender.press(letter);
-    this.dirty = true;
+    this.stir();
   }
 
   // follows letters from our sender to our screen, a story may come a little later
   play(text) {
     if (this.story?.typed !== text) this.type(text);
     if (!this.calm) Object.assign(this, { film: true, t: TYPE, begin: this.pose, hold: 0 }); // else an answer stays in view
-    this.dirty = true;
+    this.stir();
   }
 
   // first part of a recording, enough to light our wires
   hear(wave) {
     this.heard = true;
     this.signals.load(wave);
+    this.stir();
   }
 
   show(story, reel) {
@@ -286,13 +368,13 @@ export class Stage {
     this.close.aim(story, reel);
     this.words.aim(this.homes[story.slot]);
     reel.news = () => (this.dirty = true);
-    if (this.calm) this.t = story.done + 1;
-    this.dirty = true;
+    if (this.calm) this.t = this.best(0);
+    this.stir();
   }
 
   stop() {
     this.film = false;
-    this.dirty = true;
+    this.stir();
   }
 
   goal() {
@@ -331,18 +413,18 @@ export class Stage {
       this.turn += this.spin * dt;
       if (pull) this.tilt *= Math.exp(-dt * pull);
     }
-    const sway = this.calm ? 0 : Math.sin(this.clock * 0.23) * 0.05;
     const x = from[0] - to[0], y = from[1] - to[1], z = from[2] - to[2];
     const flat = Math.hypot(x, z), far = Math.hypot(flat, y);
-    const a = Math.atan2(x, z) + this.turn + sway, b = clamp(Math.atan2(y, flat) + this.tilt, 0.08, 1.5);
-    const { camera } = this;
+    const a = Math.atan2(x, z) + this.turn, b = clamp(Math.atan2(y, flat) + this.tilt, 0.08, 1.5);
+    const { camera, seat } = this, { x: px, y: py, z: pz } = camera.position, open = camera.fov;
     camera.position.set(to[0] + Math.sin(a) * Math.cos(b) * far, to[1] + Math.sin(b) * far, to[2] + Math.cos(a) * Math.cos(b) * far);
-    camera.lookAt(this.seat.set(...to));
+    camera.lookAt(seat.set(...to));
     camera.fov = lens(fov, camera.aspect);
     camera.near = Math.min(1, far * 0.06);
     camera.far = Math.max(70, far * 4);
     camera.updateProjectionMatrix();
     this.far = far;
+    this.steady = seat.set(px, py, pz).distanceTo(camera.position) < far * 1e-4 && Math.abs(open - camera.fov) < 0.01;
     if (!this.film && this.scroll < this.stops[1]) this.pin({ from: camera.position.toArray(), to, fov: camera.fov });
   }
 
@@ -353,7 +435,7 @@ export class Stage {
   }
 
   act(dt) {
-    const { story, t, chip, die, signals, lamps, signs, screen, clock } = this, pace = this.calm ? Infinity : dt;
+    const { story, t, chip, die, signals, lamps, signs, screen, lens, camera } = this, pace = this.calm ? Infinity : dt, height = lens.main.height * this.part;
     const soft = this.calm ? 1 : 1 - Math.exp(-dt * 6); // cells follow slowly, so quick rounds never flash
     for (let i = 0; i < SLOTS; i++) {
       const [light, spark, glory] = story ? story.slotAt(i, t) : [0, 0, 0];
@@ -362,12 +444,16 @@ export class Stage {
       lamps.set(i, light, spark, glory);
       if (light) signs.write(i, story.signAt(i, t));
     }
-    this.gates(dt);
-    this.close.act(dt, { far: this.far / die.k, here: !this.film && this.scroll > this.stops[2], camera: this.camera, height: this.canvas.height * this.part });
-    chip.wires.act(pace, this.camera, this.far);
+    const off = Number(this.pose.lid > NEAR), was = this.lid ?? off, lid = clamp(off, was - pace / LIFT, was + pace / LIFT);
+    if (lid) {
+      this.gates();
+      die.act(dt, height, camera);
+    } else this.picture = -1; // nobody sees our gates below a shut lid
+    this.close.act(dt, { far: this.far / die.k, here: !this.film && this.scroll > this.stops[2], camera, height, tired: this.tired });
+    chip.wires.act(pace, camera, this.far);
     // light walks over our board, then rushes into our chip
     const quiet = story && !this.film ? clamp((story.end - t) / 0.2) : 1; // a loop ends in a short fade
-    signals.shared.head.value = clock * 44;
+    signals.shared.head.value = this.light += dt * this.flow * 44;
     signals.in.front.value = 5.8 * clamp((t - TYPE - 0.15) / 0.6) + signals.in.far * clamp((t - TYPE - 0.75) / 0.4);
     signals.in.power.value = (story || this.heard) && t > TYPE ? quiet : 0;
     signals.out.front.value = story?.found ? Math.max(0, t - story.won) / 0.9 * signals.out.far : 0;
@@ -376,11 +462,10 @@ export class Stage {
     screen.show(story?.text ?? "", { shown: story ? story.letters(t) : 0 });
     const scene = !this.film ? null : t < LISTEN || !story ? 1 : t < story.won ? 2 : 3;
     this.told(scene);
-    const off = Number(this.pose.lid > NEAR), was = this.lid ?? off, lid = clamp(off, was - pace / LIFT, was + pace / LIFT);
     signs.open.value = ease((lid - 0.7) / 0.3) * clamp(1 - this.close.shared.show.value * 4); // our lid would cut through these
     // words lie on our lid while this is shut, on our die once this is far away, and on real wires
     const which = scene ?? Math.min(4, this.spot()), free = which < 2 ? lid < 0.02 : which < 4 ? lid > 0.9 : this.close.tile && this.close.deep < 0.1;
-    this.words.act(pace, free ? which : -1);
+    this.words.act(pace, free ? which : -1, camera, height);
     if (lid !== this.lid) {
       this.lid = lid;
       chip.open(lid);
@@ -395,7 +480,7 @@ export class Stage {
     this.shown = shown;
     const { from, to } = desk, key = `${desk.text}|${from}|${to}|${desk.on}`;
     if (key !== this.hand) Object.assign(this, { hand: key, moved: clock }); // a caret stays on while a hand is busy
-    const caret = !this.calm && (clock - this.moved) % (2 * BLINK) > BLINK ? -1 : from;
+    const caret = !this.calm && !this.quiet && (clock - this.moved) % (2 * BLINK) > BLINK ? -1 : from;
     if (desk.on) sender.screen.show(desk.text, from < to ? { from, to } : { caret });
     else sender.screen.show(text, { shown, caret: shown < text.length || !text ? shown : -1 });
     sender.rim.emissiveIntensity = desk.on ? 1.6 : 0;
@@ -404,20 +489,24 @@ export class Stage {
   }
 
   // our die shows what our gates did since last picture
-  gates(dt) {
+  gates() {
     const { reel, die, t } = this;
-    if (reel?.n > 0) {
-      const f = Math.max(0, reel.picture(t));
-      if (f < this.picture || this.picture < 0) {
-        this.picture = -1;
-        reel.stored.forEach((words, m) => die.memories[m].fill(words)); // time went back
-      }
-      reel.writes(this.picture, f, (m, at, word) => die.memories[m].write(at, word));
-      for (let i = Math.max(this.picture + 1, f - 12); i <= f; i++) reel.nets(i, (nets, a, b) => die.switched(nets, a, b));
-      if (f > this.picture) reel.rows(f, (m, at) => die.memories[m].look(at));
-      this.picture = f;
+    if (!(reel?.n > 0)) return;
+    const f = Math.max(0, reel.picture(t));
+    if (f < this.picture || this.picture < 0) {
+      this.picture = -1;
+      reel.stored.forEach((words, m) => die.memories[m].fill(words)); // time went back
     }
-    die.act(dt, this.canvas.height * this.part, this.camera.fov);
+    reel.writes(this.picture, f, (m, at, word) => die.memories[m].write(at, word));
+    for (let i = Math.max(this.picture + 1, f - 12); i <= f; i++) reel.nets(i, (nets, a, b) => die.switched(nets, a, b));
+    if (f > this.picture) reel.rows(f, (m, at) => die.memories[m].look(at));
+    this.picture = f;
+  }
+
+  // where a scene stays once nobody moves anything, each at its most telling moment
+  best(scene) {
+    const { story } = this;
+    return scene === 1 ? story.end - 0.4 : scene === 2 ? story.won + 1.2 : story.done + 1;
   }
 
   // story time, each scene repeats its own part
@@ -435,43 +524,57 @@ export class Stage {
     }
     const scene = Math.min(3, this.spot());
     const hurry = scene === 3 ? this.t < story.won : scene === 0 && this.t > TYPE && this.t < story.typing;
+    const best = this.best(scene), before = this.t;
     this.t += dt * (hurry ? Math.max(2, scene === 3 ? (story.won - this.t) * 4 : 0) : 1);
-    if (scene === 1) this.t = Math.min(this.t, story.end - 0.4);
+    if ((scene === 1 || this.tired && before <= best) && this.t > best) this.t = best;
     else if (scene === 2 && this.t > story.won + 1.2) this.t = LISTEN - 0.05;
     else if (this.t > story.end) this.t = scene === 3 ? story.won + 0.4 : 0; // wrong guesses are gone by then
   }
 
-  frame(now) {
-    requestAnimationFrame(this.frame);
-    const dt = clamp((now - this.last) / 1000, 0, 0.1); // a busy computer may hand us a time from before our start
-    this.last = now;
-    if (document.hidden) return;
-    this.clock = Math.max(0, now - this.born) / 1000;
-    this.scroll = scrollY;
-    if (this.calm) {
-      if (!this.dirty && this.scroll === this.seen) return;
-      this.seen = this.scroll;
-      this.dirty = false;
-    } else this.pass(dt);
-    this.look(dt);
-    this.act(dt);
+  draw() {
     this.lens.render(this.scene, this.camera, { focus: this.far, open: this.pose.blur, shine: 0.55 });
-    this.pace(dt);
   }
 
-  // slow computers draw fewer dots, and one that was only busy for a moment gets its dots back once
-  pace(dt) {
-    this.slow = this.slow * 0.97 + (dt > 0.036 ? 0.03 : 0);
-    this.quick = dt < 0.02 ? this.quick + dt : 0;
-    const { film, sharp, full } = this, was = sharp * this.part;
-    let next = was;
-    if (this.slow > 0.6 && was > 0.6) next *= 0.8;
-    else if (this.quick > 4 && was < full && !film) next = full, this.full = 0;
-    if (next !== was) this.slow = this.quick = 0;
-    // a new canvas stops our picture for a moment, so a film goes on in one corner of its old canvas
-    if (!film && next !== sharp) {
-      Object.assign(this, { sharp: next, part: 1 });
-      this.resize();
-    } else if (next !== was) this.lens.use(this.part = next / sharp);
+  // one picture, and a next one only while something moves
+  frame(now) {
+    this.next = requestAnimationFrame(this.frame);
+    const gap = now - this.last, moved = this.scroll !== scrollY;
+    if (gap >= 0 && gap < (this.weak && this.steady && !moved ? EASY : QUICK)) return;
+    const dt = clamp(gap / 1000, 0, 0.1); // a busy computer may hand us a time from before our start
+    this.last = now;
+    if (document.hidden) return;
+    this.scroll = scrollY;
+    this.idle = moved || this.held || this.film ? 0 : this.idle + dt;
+    this.tired = this.calm || this.idle > AWAKE;
+    const { t } = this, fresh = moved || this.#dirty;
+    this.#dirty = false;
+    if (this.calm && !fresh) {
+      if (this.idle > 0.2) this.rest();
+      return;
+    }
+    if (!this.calm) this.pass(dt);
+    const over = this.tired && t === this.t && this.close.over;
+    this.quiet = over ? this.quiet + dt : 0;
+    this.flow = this.calm ? 0 : mix(this.flow, Number(!over), 1 - Math.exp(-dt * 3)); // light slows down, then stands
+    this.clock += dt;
+    if (this.mode !== this.moving) this.fit(this.moving);
+    this.look(dt);
+    const part = this.budget.next(dt) * (this.steady ? 1 : this.hurry);
+    if (part !== this.part) this.lens.use(this.part = part);
+    this.act(dt);
+    this.draw();
+    if (this.steady && !moved) this.close.ready();
+    if (this.quiet > CALM && !this.calm) this.rest();
+  }
+
+  // until something changes nothing is drawn, and one picture with all dots stays
+  rest() {
+    cancelAnimationFrame(this.next);
+    this.next = 0;
+    if (this.mode !== this.still) this.later = setTimeout(() => {
+      this.fit(this.still);
+      this.act(0);
+      this.draw();
+    }, PAUSE);
   }
 }

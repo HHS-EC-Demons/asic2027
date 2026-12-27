@@ -24,5 +24,6 @@ function over([w, h], [[ax, ay], [bx, by], [cx, cy], [dx, dy]]) {
 }
 
 export function pin(form, view, tall, size) {
-  form.style.transform = over([SHEET, SHEET], corners(tall).map(seen(view, size)));
+  const place = over([SHEET, SHEET], corners(tall).map(seen(view, size)));
+  if (place !== form.place) form.style.transform = form.place = place;
 }

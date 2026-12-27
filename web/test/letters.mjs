@@ -27,7 +27,7 @@ const LISTS = [
 // runs in a page, with both workers our front page has
 async function send([devices, text]) {
   const at = (name) => new URL(`/${name}`, location.href).href;
-  const [{ Trace }, { Story }, source] = await Promise.all([import(at("trace.js")), import(at("story.js")),
+  const [{ Trace }, { Story }, source] = await Promise.all([import(at("source/trace.js")), import(at("source/story.js")),
     fetch(at("programs/identify.s")).then((r) => r.text())]);
   const [model, gates] = ["worker.js", "gateworker.js"].map((name) => new Worker(at(name), { type: "module" }));
   const typed = [...new TextEncoder().encode(text)], out = [];
