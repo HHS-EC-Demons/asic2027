@@ -351,7 +351,8 @@ module core #(
 
   wire t_run = run[x_tid], t_rf = rf[x_tid], t_solo = solo[x_tid];
   wire [1:0] t_hs = hs[x_tid*2+:2];
-  wire [9:0] ea = x_b[9:0] + x_insn[9:0];
+  wire own = x_insn[9];  // private page, and no sum leaves it
+  wire [8:0] ea = x_b[8:0] + x_insn[8:0];
   wire [2:0] qn = x_insn[2:0];
   wire io_wr = ((is_alu & ~is_st) | y_pull | y_jal) & (x_insn[24:21] == 4'd5);
 
@@ -361,7 +362,7 @@ module core #(
   wire b_in = x_io & ~x_iok;
   wire b_out = io_wr & ~x_io & ((t_hs == 2'd1) | ((t_hs == 2'd2) & t_run));
   // anything a rival could see waits for a lone survivor
-  wire b_solo = ~t_solo & ((is_st & ~ea[9]) | y_push | y_pull | y_pin | y_spawn | y_irq | y_solo |
+  wire b_solo = ~t_solo & ((is_st & ~own) | y_push | y_pull | y_pin | y_spawn | y_irq | y_solo |
                           y_tape);
   wire b_past = y_pin & ~act[x_tid];
   wire b_some = y_pull & ~s_some[qn];
@@ -499,7 +500,7 @@ module core #(
   wire [2:0] q_n = x_mem ? qn : hq;
   wire [3:0] q_p = q_w ? wp[q_n][3:0] : rp[q_n][3:0];
   wire [8:0] qa = {2'b01, q_n, q_p};
-  wire [8:0] xa = (y_push | y_pull) ? qa : (ea[9] ? {1'b1, x_tid, ea[3:0]} : ea[8:0]);
+  wire [8:0] xa = (y_push | y_pull) ? qa : (own ? {1'b1, x_tid, ea[3:0]} : ea);
   wire [8:0] ha = (h_push | h_pull) ? qa : h_addr[8:0];
 
   dmem u_dmem (
