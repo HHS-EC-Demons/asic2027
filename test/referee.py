@@ -280,6 +280,7 @@ def cases():
     import pjdl
     import test_ac97
     import test_j1850
+    import test_lfast
     import test_maple
     import test_pjdl
     import test_pjdl_rx
@@ -301,12 +302,11 @@ def cases():
            r"(?:pjdl|pjon)-1: (INIT .*|RX \S+ - .*|.*mismatch.*)",
            [said(answered, " WAIT 06"), "RX 44 - TX 11 - DATA 00 55 ff - ACK 06",
             said(silent, " SHORT"), "RX 44 - TX 11 - DATA 80", said(free), "RX BC - TX 11 - DATA 01"])
-    # our chip only answers here, and pads as long as a sender may make them look like 3 bits to this decoder
-    zeros, good = pjdl.packet(44, 11, [0x00, 0x77, 0xFF]), test_pjdl_rx.GOOD
-    yield ("pjdl receiver", "test_pjdl_rx", "answers/rate=0.98.*", 2e6, "pjdl:data=io0,pjon",
+    # our chip only answers here, other tests of it use pads which this decoder takes for bits
+    good = test_pjdl_rx.GOOD
+    yield ("pjdl receiver", "test_pjdl_rx", "stays_silent", 2e6, "pjdl:data=io0:mode=4,pjon",
            r"(?:pjdl|pjon)-1: (INIT .*|RX \S+ - .*|.*mismatch.*)",
-           [said(zeros, " WAIT 06"), "RX 44 - TX 11 - DATA 00 77 ff - ACK 06",
-            said(good, " WAIT 06"), f"RX 44 - TX 11 - DATA {good[5]:02x} - ACK 06"])
+           [..., said(good, " WAIT 06"), f"RX 44 - TX 11 - DATA {good[5]:02x} - ACK 06", ...])
     yield ("iec", "test_iec", "controller/n=3", 1e6, "ieee488:dio1=io2:clk=io1:atn=io0:iec_periph=yes",
            r"ieee488-1: (/?[0-9a-f]{2}|[A-Z][a-z].*|EOI)$",
            ["/28", "Listen 8", "Disk 0", "/f2", "Secondary 242", "Open 2", "48", "00", "49", "EOI", "/3f", "Unlisten",
@@ -335,6 +335,21 @@ def cases():
            r"ac97-1: ((?!0{5}$)[0-9a-f]{5}|READ|WRITE|ADDR: ..|DATA: ....|.* error)$",
            ["02000", "WRITE", "ADDR:  2", "08080", "DATA:  808", "82000", "READ", "ADDR:  2", "fc000", "READ", "ADDR: 7c",
             *(f"{v:04x}0" for v in test_ac97.SOUND if v for _ in "ab")])
+
+    def on_lfast(data, upper):
+        pay, channel = data[1:], data[0] >> 1 & 15
+        yield from ("Sync OK", f"{8 * len(pay)} bit" + f" / {len(pay)} byte" * (len(pay) > 1))
+        if not channel:
+            yield from ("Interface Control / PING", "PING")
+            return
+        yield from (f"Data Channel {chr(61 + channel)}", *(f"{b:02X}" for b in pay))
+        if upper:
+            yield from (f"{pay[0] >> 5:02X}", upper, *(f"{b:02X}" for b in pay[2:-2]), "CRC OK")
+
+    # this decoder takes a pause for a run of 10 equal bits behind a header, so frames of all ones or zeros come last
+    names = ("", "Write 4 byte with ACK", "Read 4 byte", "ACK", "Stream 32 byte with ACK", "")
+    yield ("lfast", "test_lfast", "sends", 1e8, "lfast:data=uo0,sipi", r"(?:lfast|sipi)-1: ((?!No LVDS)..+)$",
+           [*(x for f in zip(test_lfast.SMALL + test_lfast.LARGE, names) for x in on_lfast(*f)), ...])
 
 
 def agree(got, want):
