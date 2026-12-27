@@ -311,6 +311,13 @@ def cases():
            [x for ask, answer, _ in test_sdq.TALKS for x in talk(ask, answer)] + [...])
     yield ("sdq accessory", "test_sdq", "accessory", 1e7, "sdq:sdq=io0", r"sdq-1: (Byte: .*|Break)$",
            [x for number in test_sdq.IDS for x in talk([0x74, 0, 2], [0x75] + number)] + [...])
+    yield ("dcf77", "test_dcf77", "both_ways", (1e6, 200), "dcf77:data=uo0", r"dcf77-1: (?!Unknown|Bit)(.*: .*)", [
+        "Special bits: 10110100101101", "Call bit: not set", "Summer time announcement: not active",
+        "CEST: not in effect", "CET: in effect", "Leap second announcement: not active", "Minutes: 59",
+        "Minute parity: OK", "Hours: 23", "Hour parity: OK", "Day: 31", "Day of week: 4 (Thursday)",
+        "Month: 12 (December)", "Year: 26", "Date parity: OK"])
+    yield ("em4100", "test_em4100", "real_rate", 1e6, "em4100:data=uo0:polarity=active-low", r"em4100-1: (Tag: .*)",
+           ["Tag: 0102ABCDEF"])
 
 
 def agree(got, want):
