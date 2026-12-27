@@ -274,6 +274,22 @@ def cases():
             line("Page program", 0x20, [0]), line("Fast read data", 0x20, [done[0x20]]),
             line("Read data", 0x33, near(done, 0x33, 2)), line("Fast read data", 0x7F, near(done, 0x7F, 2))])
 
+    # programs below came after our source was frozen
+    import j1850
+    import test_j1850
+
+    yield ("caliper", "test_caliper", "both_roles", 1e6, "caliper:clk=uo0:data=uo1", r"caliper-1: (.*)",
+           ["12.34mm", "-0.5in", "0.0mm", "-32.7675in", "-32.7675in"])
+    low = lambda data: [f"{b:02x}" for b in data]
+    for speed, sent in ((1, test_j1850.SENT[:2]), (4, test_j1850.SENT)):
+        want = []
+        for d in sent:
+            d = low(d + [j1850.crc8(d)])
+            want += [f"{speed}x SOF"] + [x for i, b in enumerate(d) for x in [b] * (2 if i < 4 else 1)]
+            want += [" ".join(d[4:-1]), d[-1], "EOF"]
+        yield (f"j1850 {speed}x", "test_j1850", f"takes_turns/speed={speed}", 1e6, "sae_j1850_vpw:data=uo0",
+               r"sae_j1850_vpw-1: (\dx SOF|EOF|[0-9a-f]{2}(?: [0-9a-f]{2})*|[A-Z][a-z].*)$", want)
+
 
 def agree(got, want):
     if want[0] is ...:
