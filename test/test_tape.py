@@ -69,3 +69,64 @@ here:   do 1 {{ edge: }}
     gaps = [b - a & 0xFFFF for a, b in zip(t, t[1:])]
     assert gaps[:len(waits)] == waits
     assert gaps[len(waits) + 1:] == [n if n < 2048 else n & ~63 for n in waits]
+
+
+@cocotb.test()
+async def marks_in_silence(dut):
+    """play starts at the clock of a mark, whether it is a first one or falls in a long silence"""
+    # play starts at mark, and tape1 changes 500 clocks after tape0
+    text = """
+        wire ck=ui0
+        {first}
+        mov p, {delay}
+        do 1 {{ edge: }}
+        do 1 {{ p: }}
+        mark ui0
+        do 1 {{ edge: }}
+        do 1 {{ p: }}
+        wire ck=tape1
+        mode tape
+        rewind 1
+        do 1 {{ now: }}
+        mov x, t
+        do 1 {{ edge: }}
+        sub x, t, x
+        push 1, x
+        halt
+"""
+
+    async def gap(delay, wait, first="mark ui0"):
+        """clocks on tape from that mark to an edge on tape1"""
+        c = await fresh(dut)
+        await c.load(asm.assemble(text.format(delay=delay, first=first)))
+        await c.go(0)
+        for wire, n in (0, wait), (0, 500), (1, delay + 1500):
+            c.set_ui(wire, ~c.ui >> wire & 1)
+            await c.cycles(n)
+        return (await c.pull(1))[0]
+
+    late = 1500 + 500 - 1000 - await gap(1000, 1500)   # a mark comes this long after its delay
+    assert 0 < late < 20
+    assert await gap(1000, 1500, "mov x, 0") == 1000 - late, "first mark"
+    for delay, wait in (2100, 2200), (2100, 2175), (2130, 2175), (2150, 2175), (4000, 5000):
+        kept = max(0, (wait & ~63) - delay - late)
+        assert await gap(delay, wait) == kept + 500, f"mark after {delay}, edge after {wait}"
+
+
+@cocotb.test()
+@cocotb.parametrize(speed=[2, 8, 128])
+async def times_into_real_time(dut, speed):
+    """times stay exact as play reaches real time"""
+    c = await fresh(dut)
+    listen = "here{0}: do 1 {{ edge: }}\n mov x, t\n push 1, x\n dec z, here{0}\n"
+    await c.load(asm.assemble("wire ck=tape0\n mode tape\n mark ui0\n mov z, 3\n" + listen.format(1)
+                              + f"rewind {speed}\n mov z, 6\n" + listen.format(2) + "halt\n"))
+    await c.go(0)
+    waits = [37, 1200, 4000, 500, 90]
+    for n in [*waits, 0]:
+        c.set_ui(0, ~c.ui & 1)
+        await c.cycles(n)
+    t = (await c.drain(1, 9))[3:]
+    gaps = [b - a & 0xFFFF for a, b in zip(t, t[1:])]
+    # an edge right before play catches up may be up to one step late
+    assert gaps[0] == 37 and gaps[1] + gaps[2] == 5200 and 0 <= gaps[1] - 1200 <= speed and gaps[3:] == [500, 90], gaps
