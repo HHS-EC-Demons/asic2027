@@ -58,6 +58,7 @@ class Port:
             await flip(t + self.ui)
         await us(2)
         self.b.drive(0, None)
+        await self.b.until(0, 1)
 
     async def hear(self, limit=1500):
         """words of a next frame, or its four start symbols if nothing follows, or None after limit"""
