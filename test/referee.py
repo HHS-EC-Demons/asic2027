@@ -90,6 +90,7 @@ def cases():
     import test_sbus
     import test_sle44xx
     import test_spdif
+    import test_swim
     import test_tlc5620
     import test_uart
     import test_usb
@@ -311,8 +312,8 @@ def cases():
            r"aud-1: (0x[0-9A-F]{8})$", [f"0x{a:08X}" for a in test_aud.EDGES + test_aud.branches(3, 30)])
     card, code = test_sle44xx.content(1), (0x12, 0x34, 0x56)
     out = lambda data: "Outgoing: " + " ".join(f"{b:02x}" for b in data)
-    took = lambda n: f"{n} clocks, I/O 1"
-    yield ("sle44xx", "test_sle44xx", "sle44xx_reader", 1e6, "sle44xx:rst=uo0:clk=uo1:io=io0",
+    took = lambda n: f"{n + 1} clocks, I/O 1"         # a stop counts as one more there
+    yield ("sle44xx", "test_sle44xx", "sle44xx_reader", 1e7, "sle44xx:rst=uo0:clk=uo1:io=io0",
            r"sle44xx-1: (Answer To Reset: .. .. .. ..|(?:read|compare|update|write) .*|Outgoing: .*)$"
            r"|sle44xx-1: Processing: .* ms, (.*)",
            ["Answer To Reset: a2 13 10 91", "read main memory, addr f8", out(card[0xF8:]),
@@ -325,6 +326,9 @@ def cases():
               "read protection memory, addr 00", out([0xDF, 0xFF, 0xFF, 0xFF]),
               "update main memory, addr 05, data 99", took(2), "update main memory, addr 41, data c3", took(255),
               "read main memory, addr 41", out([0xC3])])
+    yield ("swim", "test_swim", "swim_host/rate=1.05", 2e7, "swim:swim=io0",
+           r"swim-1: (enter sequence|synchronization frame|system reset|(?:read|write) on-the-fly|byte count 0x..|"
+           r"address 0x.{6}|0x..|n?ack)$", test_swim.heard())
 
 
 def agree(got, want):
