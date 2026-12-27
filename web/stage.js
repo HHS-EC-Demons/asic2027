@@ -61,7 +61,10 @@ function unlist({ geometry, count = 1 }) {
   if (!index || drawRange.count < Infinity || !instanceCount || index.count * instanceCount > LONG) return;
   for (const [name, { array, itemSize, normalized, isInstancedBufferAttribute }] of Object.entries(attributes)) {
     if (isInstancedBufferAttribute) continue;
-    const next = new array.constructor(index.count * itemSize).map((_, i) => array[index.getX(Math.floor(i / itemSize)) * itemSize + i % itemSize]);
+    const next = new array.constructor(index.count * itemSize);
+    for (let i = 0, k = 0; i < index.count; i++) {
+      for (let j = 0, at = index.array[i] * itemSize; j < itemSize; j++) next[k++] = array[at + j];
+    }
     geometry.setAttribute(name, new THREE.BufferAttribute(next, itemSize, normalized));
   }
   geometry.setIndex(null);
