@@ -113,7 +113,7 @@ class Photo {
       renderer.render(scene, eye);
       renderer.setRenderTarget(null);
       renderer.setClearColor(clear, alpha);
-      if (strips > 1) await done(renderer.getContext());
+      if (strips > 1 && !document.hidden) await done(renderer.getContext()); // a tab in our background gets time only once a second
     }
   }
 }
