@@ -163,3 +163,33 @@ async def reset_in_mid_program(dut):
         await c.cycles(3)
         dut.rst_n.value = 1
         await c.cycles(10)
+
+
+@cocotb.test()
+async def start_beside_busy_threads(dut):
+    c = await chip(dut, f"""
+        fork {asm.SLOTS - 2}
+loop:   add y, 1
+        jmp loop
+        push 1, id
+        halt
+""")
+    for _ in range(2):
+        await c.go(3)
+        assert await c.pull(1) == [asm.SLOTS - 2]
+
+
+@cocotb.test()
+async def stop_beside_a_fork(dut):
+    """a stop ends copies on any clock of a fork, also those not complete yet"""
+    c = await fresh(dut)
+    await c.load(asm.assemble(f"wire ck=ui1\n do 1 {{ rise: }}\n fork {asm.SLOTS}\nhere: jmp here\n"))
+    for k in range(165, 197):       # a stop acts about 196 clocks after its frame starts
+        c.set_ui(1, 0)
+        await c.go(0)
+        stop = cocotb.start_soon(c.stop())
+        await c.cycles(k)
+        c.set_ui(1, 1)
+        await stop
+        await c.cycles(60)
+        assert await c.frame(8, read=1) == [0], f"edge {k} clocks after a frame starts"
