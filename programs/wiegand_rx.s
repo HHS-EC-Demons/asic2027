@@ -43,9 +43,9 @@ pulse:  mov q, x
         bne q, 0, wait          # shorter than 5 us is noise
         beq x, 0, both
         shl y, 1
-        bset x, 9, zero
+        bset x, 9, bit0
         or y, 1
-zero:   add z, 1
+bit0:   add z, 1
         bne z, 13, hold
         st y, [my+0]
 hold:   do 1 { p: }

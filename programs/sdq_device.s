@@ -21,9 +21,9 @@ bit:    do 1 { fall: }
         do 1 { rise: }
         sub y, t, y
         bge y, BREAK, ended
-        bge y, LOOK, zero
+        bge y, LOOK, bit0
         or z, 0x200
-zero:   shr z, 1
+bit0:   shr z, 1
         bclr z, 0, bit
         shr z, 1
         crc z, 8, slot1

@@ -37,7 +37,7 @@ guess:  guard off
         jr x, pick
 pick:   jmp ident
         jmp not9f
-        jmp stat
+        jmp state
         jmp not05
         jmp even
         jmp odd
@@ -59,7 +59,7 @@ not9f:  do 1 { now: d1 }                # a rival up to last bit keeps early put
         do 8 { rise: isout put }
         jmp guess
 
-stat:   wire in=uio1 ck=net0 out=uio2
+state:  wire in=uio1 ck=net0 out=uio2
         mov io, 0x0a
         do 8 { rise: isout put }
         do 4 stream { rise: put }       # starts empty, which sends 0000

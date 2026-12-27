@@ -16,16 +16,16 @@ wait:   mov q, HALF*7/2         # silence ends a frame, sooner after a 0
         mov q, HALF*9/2
 hear:   jal p, mark
         bset y, 8, one
-        blt x, HALF*5/2, zero   # one bit from a 0 to a 0, half a bit more to a 1
+        blt x, HALF*5/2, bit0   # one bit from a 0 to a 0, half a bit more to a 1
         jmp set
 one:    blt x, HALF*5/2, set    # one bit from a 1 to a 1
         jal p, clear            # or a 0 with no mark, and one more bit
-        blt x, HALF*7/2, zero
+        blt x, HALF*7/2, bit0
 set:    mov p, wait
         shr y, 1
         or y, 0x100
         jmp count
-zero:   mov p, wait
+bit0:   mov p, wait
 clear:  shr y, 1
 count:  add z, 1
         bne z, 9, back

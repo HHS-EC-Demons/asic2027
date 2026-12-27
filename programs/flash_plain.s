@@ -16,7 +16,7 @@ start:  guard off
         mov x, io
         beq x, 0x03, read
         beq x, 0x9f, ident
-        beq x, 0x05, stat
+        beq x, 0x05, state
         beq x, 0x0b, fast
         beq x, 0x06, wren
         beq x, 0x04, wrdi
@@ -47,7 +47,7 @@ ident:  mov io, 0x0102
         sync
         jmp rest
 
-stat:   ld io, [SR]
+state:  ld io, [SR]
         do 8 stream now { rise: put }
 poll:   ld io, [SR]
         jmp poll
