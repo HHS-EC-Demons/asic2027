@@ -1932,7 +1932,8 @@ b:      wire out=uo0
     await b.c.frame(6, words=[prog.labels["b"]])
     await b.c.cycles(2000)
     falls = [k for k, _ in b.trace.get(8, [])]
-    assert falls == [b.born[1] + 1001], f"{falls} after a start at {b.born}"
+    born = [k + 1 for k, kind, *_ in b.asked if kind == "start"]
+    assert falls == [born[1] + 1001], f"{falls} after a start at {born}"
 
 
 @cocotb.test()
