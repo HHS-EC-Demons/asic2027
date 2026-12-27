@@ -98,15 +98,25 @@ function bake(renderer, die, tables, across) {
 }
 
 // ---- cells, low blocks that rise where much is going on ----
-const [EAST, NORTH] = [8, 4]; // our city in 32 parts, so a near view draws only those it sees
+const EAST = 8, NORTH = 4, PARTS = EAST * NORTH; // our city in 32 parts, so a near view draws only those it sees
 const TALLEST = 112, EDGE = 16; // micrometres a tower can reach, and a cell can stand out of its part
 function city(die, light) {
   const { cells, kinds, own, width, height } = die, n = cells.n, seeds = die.seeds = new Uint8Array(n);
-  const parts = Array.from({ length: EAST * NORTH }, () => []), group = new THREE.Group();
+  const part = new Uint8Array(n), many = new Uint16Array(PARTS), group = new THREE.Group();
   for (let c = 0; c < n; c++) {
     seeds[c] = Math.imul(cells.site[c] * 73 + cells.row[c] * 1031 + 7, 0x9e3779b1) >>> 24;
     const x = (cells.site[c] + kinds[cells.kind[c]].wide / 2) * SITE / width, y = (cells.row[c] + 0.5) * ROW / height;
-    parts[Math.min(NORTH - 1, Math.floor(y * NORTH)) * EAST + Math.min(EAST - 1, Math.floor(x * EAST))].push(c);
+    many[part[c] = Math.min(NORTH - 1, Math.floor(y * NORTH)) * EAST + Math.min(EAST - 1, Math.floor(x * EAST))]++;
+  }
+  const spots = Array.from(many, (m) => new Uint16Array(m * 4)), tints = Array.from(many, (m) => new Uint8Array(m));
+  many.fill(0);
+  for (let c = 0; c < n; c++) {
+    const p = part[c], k = many[p]++, kind = kinds[cells.kind[c]], spot = spots[p];
+    spot[k * 4] = cells.site[c];
+    spot[k * 4 + 1] = cells.row[c];
+    spot[k * 4 + 2] = kind.outs ? cells.firstOut[c] : cells.in[cells.firstIn[c]];
+    spot[k * 4 + 3] = kind.wide | own[c] << 8;
+    tints[p][k] = seeds[c];
   }
   const material = new THREE.MeshStandardMaterial({ metalness: 0.7, roughness: 0.34 });
   material.onBeforeCompile = (s) => {
@@ -140,15 +150,11 @@ function city(die, light) {
         totalEmissiveRadiance += vec3(1.0, 0.2, 0.04) * vMe.y * (0.5 + side);`)
       .replace("#include <opaque_fragment>", "outgoingLight *= dim; // our city goes dark around a close look\n#include <opaque_fragment>");
   };
-  for (const [i, list] of parts.entries()) {
-    const spot = new Uint16Array(list.length * 4), shape = boxes(list.length), at = new THREE.InstancedBufferAttribute(spot, 4);
-    for (const [k, c] of list.entries()) {
-      const kind = kinds[cells.kind[c]], net = kind.outs ? cells.firstOut[c] : cells.in[cells.firstIn[c]];
-      spot.set([cells.site[c], cells.row[c], net, kind.wide | own[c] << 8], k * 4);
-    }
+  for (const [i, spot] of spots.entries()) {
+    const shape = boxes(many[i]), at = new THREE.InstancedBufferAttribute(spot, 4);
     at.gpuType = THREE.IntType;
     shape.setAttribute("spot", at);
-    shape.setAttribute("seed", new THREE.InstancedBufferAttribute(Uint8Array.from(list, (c) => seeds[c]), 1, true));
+    shape.setAttribute("seed", new THREE.InstancedBufferAttribute(tints[i], 1, true));
     shape.setDrawRange(0, shape.index.count); // all parts share one list of corners
     const [w, h] = [width / EAST, height / NORTH];
     shape.boundingSphere = new THREE.Sphere(new THREE.Vector3((i % EAST + 0.5) * w, (Math.floor(i / EAST) + 0.5) * h, TALLEST / 2), Math.hypot(w / 2 + EDGE, h / 2, TALLEST / 2));
