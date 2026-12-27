@@ -1814,6 +1814,21 @@ other:  wire in=tape0 ck=tape0
         mov x, 1
         st x, [0]
 """, {"ui0": [2500]}, end=5000)
+ask("other wires marked far behind", """
+        wire in=tape0 ck=tape0
+        mode tape
+        mov p, 1000
+        mark ui0
+        do 1 { p: }
+        rewind 1                # stays 1000 clocks behind
+        mark uio0               # seen after both edges of ui0 before it
+        mov z, 0
+next:   do 1 { edge: }
+        mov x, t
+        st x, [z]
+        add z, 1
+        bne z, 5, next
+""", {"ui0": [100, 700, 900, 1200], "uio0": [500, 1500, 1900]}, end=5000)
 ask("mark again far behind", """
         wire in=tape0 ck=tape0
         mode tape
@@ -1867,6 +1882,24 @@ here:   dec q, here             # longer than a word
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
+    "a listener forks beside other copies": """
+        spawn other
+        wire in=tape0 ck=tape0
+        mode tape
+        mov p, K
+        mark ui0
+        do 1 { p: }
+        add y, 1
+        add y, 1
+        fork 2
+        do 1 { now: ; p: }
+        mov x, t
+        st x, [my+1]
+        halt
+other:  mov p, 24
+        do 1 { p: }
+        fork 3
+""",
     "write meets delivery": """
         wire in=ui1 out=uo0
         mov p, K
