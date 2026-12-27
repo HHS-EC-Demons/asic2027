@@ -15,8 +15,8 @@ const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const canvas = $("scene"), form = $("send"), pad = $("pad"), [clear, send] = form.querySelectorAll("button");
 const nav = $("more"), links = [...nav.children];
 const parts = [...document.querySelectorAll("section")], last = parts.length - 1;
-// where our greeting lies on bare board, from left to right and from far to near
-const LINE = { wide: [-4.9, 5.65, 7.7, 8.9], tall: [-3.9, 3.7, 4.5, 5.4] };
+// where our greeting lies on bare board without 3D, its middle from left to right, then from far to near
+const LINE = { wide: [0.4, 7.7, 8.9], tall: [-0.1, 4.5, 5.4] };
 
 let stage = null;
 let next = null; // newest story, maybe told before our scene was ready
@@ -127,10 +127,11 @@ function lay(view, end) {
 }
 function settle() {
   const wide = size()[0] / size()[1], tall = isTall(wide), first = shots(tall).scroll[0], view = { ...first, fov: lens(first.fov, wide) };
-  const place = (spots) => front(view, tall, size(), spots[tall ? "tall" : "wide"]), title = document.querySelector("h1");
   if (stage) return;
   lay(view);
-  if (begun) title.style.transform = over([title.offsetWidth, title.offsetHeight], place(LINE));
+  if (!begun) return;
+  const title = document.querySelector("h1"), [mid, far, near] = LINE[tall ? "tall" : "wide"], half = (near - far) * title.offsetWidth / title.offsetHeight / 2;
+  title.style.transform = over([title.offsetWidth, title.offsetHeight], front(view, tall, size(), [mid - half, mid + half, far, near]));
 }
 new ResizeObserver(settle).observe(canvas);
 
@@ -194,7 +195,9 @@ for (const name of ["pointerup", "pointercancel"]) {
     changed();
   });
 }
+// whoever gets there by keyboard also gets its scene
 pad.addEventListener("focus", () => place && !line && scrollTo(0, 0));
+nav.addEventListener("focusin", () => place < last && scrollTo(0, document.documentElement.scrollHeight));
 
 clear.addEventListener("click", () => {
   put([]);
@@ -212,19 +215,20 @@ form.addEventListener("submit", (e) => {
 });
 
 // a digit key draws a number too, so nobody needs a pointer
-addEventListener("keydown", (e) => {
-  if (e.key === "Escape") leave();
-  if (!begun || place || film !== null || e.ctrlKey || e.metaKey || e.altKey) return;
+pad.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const name = { Backspace: "Clear", Delete: "Clear", Enter: "Send" }[e.key];
   if (/^\d$/.test(e.key)) {
+    leave();
     example(e.key);
     used = true;
     changed(0);
-  } else if (e.key === "Backspace" || e.key === "Delete") clear.click();
-  else if (e.key === "Enter" && [pad, document.body].includes(document.activeElement)) {
-    stage?.press("Send");
-    form.requestSubmit();
+  } else if (name) {
+    stage?.press(name);
+    (name === "Send" ? send : clear).click();
   }
 });
+addEventListener("keydown", (e) => e.key === "Escape" && leave());
 addEventListener("wheel", leave, { passive: true });
 addEventListener("touchmove", (e) => Math.abs(e.touches[0].clientY - (leave.y ?? e.touches[0].clientY)) > 30 && leave(), { passive: true });
 addEventListener("touchstart", (e) => (leave.y = e.touches[0].clientY), { passive: true });
