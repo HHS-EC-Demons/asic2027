@@ -357,6 +357,7 @@ module core #(
   wire io_wr = ((is_alu & ~is_st) | y_pull | y_jal) & (x_insn[24:21] == 4'd5);
 
   wire f_ok;
+  reg took;  // a host start took a slot one clock ago
   wire hurt = t_rf & (is_ev | (x_io & ~x_iok) | io_wr | y_sync);
   wire b_port = t_run & (is_ev | y_fork | y_spawn | y_sync);
   wire b_in = x_io & ~x_iok;
@@ -371,8 +372,9 @@ module core #(
 
   assign x_toh  = x_live & hurt;
   assign x_wait = ~hurt & (b_port | b_in | b_out | b_solo | b_some | b_room | b_free | b_past);
+  // a fork held up by other copies tries again at once, so a listener stays busy and misses nothing
   assign x_kind = b_port ? 3'd1 : b_in ? 3'd2 : b_out ? 3'd3 : (b_solo | b_past) ? 3'd4 :
-                  b_some ? 3'd5 : b_room ? 3'd6 : 3'd7;
+                  b_some ? 3'd5 : b_room ? 3'd6 : {3{~(busy | took | h_stop)}};
   assign x_ch   = (b_solo | b_past) ? {2'd0, b_past} : qn;
   assign x_ok   = x_live & ~hurt & ~x_wait;
   // some need no look at rivals, so these arrive sooner than x_ok
@@ -450,7 +452,6 @@ module core #(
   wire [4:0] f_n = (x_live & y_fork) ? x_insn[4:0] : 5'd2;
   wire [4:0] f_free;
   reg [4:0] spare;  // most copies a fork could make one clock ago, too high only after a slot was taken
-  reg took;
   family #(
       .N(N)
   ) u_family (
