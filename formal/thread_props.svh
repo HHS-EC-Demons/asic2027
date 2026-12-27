@@ -44,6 +44,16 @@
     if (w != W_NONE) not_looked_yet : assert (str);
   end
 
+  // real time stays for a pin that woke in real time, until this pin runs
+  reg f_woke = 1'b0;
+  always @(posedge clk) f_woke <= rst_n & ~load & ~x_here & (f_woke | ((w == W_SOLO) & wch[0] & act));
+  always @* if (rst_n & f_woke) pin_keeps_real_time : assert (~hold);
+
+  // a fork blocked for lack of slots looks again once there are enough
+  reg [4:0] f_need;
+  always @(posedge clk) if (x_here & x_wait & (x_kind == W_SLOT)) f_need <= f_n;
+  always @* if (rst_n & alive & (w == W_SLOT) & (spare >= f_need)) wakes_for_slots : assert (wake);
+
   // a second event goes on with a stuffed bit, whatever its thread changed since a first one
   reg f_bit;
   always @(posedge clk) if (go & first_use) f_bit <= ubit;

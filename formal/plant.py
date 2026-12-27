@@ -35,6 +35,8 @@ BUGS = [
     ("fork beside a fork", "core.v", "(~f_ok | busy | h_stop)", "(~f_ok | h_stop)"),
     ("fork beside a stop", "core.v", "(~f_ok | busy | h_stop)", "(~f_ok | busy)"),
     ("handler skipped", "thread.v", "else pc <= h;", "else pc <= pc;"),
+    ("pin loses real time", "thread.v", " & ~woke & ", " & "),
+    ("fork sleeps on", "core.v", "f_free >= spare}", "f_free > spare}"),
     ("pull blocks past a failure", "thread.v", " | (rf & str);", ";"),
     ("late event hidden", "thread.v", "if (go & is_time & ~m_tape & (|ago)) late <= 1'b1;", ""),
     ("event one clock late", "thread.v", "wire hit = ~ago[16];", "wire hit = ~ago[16] & |ago;"),
