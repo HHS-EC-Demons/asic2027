@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { SLOTS } from "./asm.js";
 import { SCREEN, TURNED, board } from "./board.js";
+import { Budget, measure } from "./budget.js";
 import { Chip } from "./chip.js";
 import { Close } from "./close.js";
 import { Die } from "./die.js";
@@ -65,16 +66,26 @@ export class Stage {
   // told hears which scene our film shows, typed gets keys of our 3D sender, desk says what a visitor does in our form and pin lays this form over our sender
   constructor(canvas, { calm, told, typed, desk, pin }) {
     Object.assign(this, { canvas, calm, told, typed, desk, pin, story: null, text: "", film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0 });
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
+    // our lens holds all depth, and an opaque canvas without any costs a weak chip a fifth less
+    const context = canvas.getContext("webgl2", { alpha: false, depth: false, stencil: false, antialias: false });
+    const renderer = new THREE.WebGLRenderer({ canvas, context });
     this.renderer = renderer;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
     this.small = Math.min(innerWidth, innerHeight) < 600;
-    this.sharp = this.full = Math.min(devicePixelRatio, this.small ? 2 : 1.5);
+    // most dots for each pixel of our window, then a part of these and samples for each, a weak computer moves with fewer of both and still rests with all
+    this.most = Math.min(devicePixelRatio, this.small ? 2 : 1.5);
+    this.still = { sharp: 1, samples: 4 };
+    this.moving = this.mode = { sharp: Math.max(Math.min(1, 1 / this.most), 2 / 3), samples: 0 };
+    this.budget = new Budget();
+    this.hurry = 1; // part of these dots while our camera flies, when nobody sees fine details
     this.part = 1; // how much of our picture gets drawn
-    this.slow = this.quick = 0;
-    this.lens = new Lens(renderer, 4);
+    this.idle = this.quiet = this.clock = 0;
+    this.light = 150; // how far light has come, so our wires show how a message starts
+    this.flow = 1;
+    this.next = 0; // our next picture, none while our page rests
+    this.lens = new Lens(renderer);
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 120);
     this.pose = null;
     this.resize();
@@ -126,6 +137,8 @@ export class Stage {
     await this.shaders();
     // a phone may take our graphics memory while a page rests, and these pictures live only there
     canvas.addEventListener("webglcontextrestored", () => {
+      this.lens.renew();
+      this.fit(this.mode);
       redraw();
       scene.environment = sky(renderer);
       die.light.photo.value = die.photo();
@@ -188,10 +201,7 @@ export class Stage {
   resize() {
     const { clientWidth: w, clientHeight: h } = this.canvas;
     if (!w || !h) return;
-    this.renderer.setPixelRatio(this.sharp);
-    this.renderer.setSize(w, h, false);
-    const { width, height } = this.canvas;
-    this.lens.resize(width, height, this.part);
+    this.fit(this.mode);
     this.camera.aspect = w / h;
     const tall = isTall(w / h), turned = tall !== this.tall;
     this.tall = tall;
@@ -199,8 +209,24 @@ export class Stage {
     // six shots stand at even steps on our way down
     const way = document.querySelector("main").offsetHeight - h;
     this.stops = [0, 1, 2, 3, 4, 5].map((i) => way * i / 5);
+    if (this.alive) { // a new size leaves our canvas empty
+      this.look(0);
+      this.act(0);
+      this.draw();
+    }
     this.dirty = true;
     if (turned) this.face();
+  }
+
+  // gives our canvas its dots, all of these or only as many as a moving picture may have,
+  // a new size stops a busy graphics card for up to 90 ms and an idle one for 12, so this comes only while our page rests
+  fit(mode) {
+    const { canvas, renderer, lens, most } = this, { clientWidth: w, clientHeight: h } = canvas;
+    this.mode = mode;
+    this.part = mode === this.moving ? this.budget.part : 1;
+    renderer.setPixelRatio(Math.min(most, Math.sqrt(DOTS / (w * h))) * mode.sharp);
+    renderer.setSize(w, h, false);
+    lens.resize(canvas.width, canvas.height, this.part, mode.samples);
   }
 
   // sideways drags turn our board, a finger still scrolls up and down
