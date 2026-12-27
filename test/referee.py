@@ -82,6 +82,7 @@ def cases():
     import dht
     import lin
     import onewire
+    import test_aud
     import test_can
     import test_flash
     import test_midi
