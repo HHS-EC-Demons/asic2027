@@ -21,6 +21,7 @@
 .word LINES+15 T1|T3<<5|T2<<10 T1|T0<<5|T3<<10 T1|T2<<5|T0<<10
 .word LINES+18 T2|T3<<5|T1<<10 T2|T0<<5|T3<<10 T2|T1<<5|T0<<10
 .word LINES+21 T3|T2<<5|T1<<10 T3|T0<<5|T2<<10 T3|T1<<5|T0<<10
+.equ QUIET 0x4000       # 0.27 ms of silence ends a guess, so a drawing needs 38400 baud or more
 .equ RATES 36           # clocks per bit
 .word RATES 65 130 260 521 1042 1563 3125 6250
 .equ DOTS 0             # 16 words, tables above are free by then
@@ -46,7 +47,7 @@ round:  guard off
         mov h, next
         fork 12
         st x, [my]
-        mov q, -1               # 1.1 ms of silence ends a guess
+        mov q, QUIET
         bge y, 5, uart
         mov z, x
         bne y, 0, spi
@@ -122,7 +123,7 @@ upright: shl p, z, 1
         mode lsb tape limit inv_in inv_ck
 quietly: do 1 { edge: is1 }      # a quiet wire is high, so inverted levels show here
         jmp start
-byte:   mov q, -1
+byte:   mov q, QUIET
         do 1 { fall: }
 start:  ld q, [my+2]
         do 1 { p: is0 ; p: is0 }
@@ -158,7 +159,7 @@ pace:   ld p, [z+RATES]         # samples at 5 and 10 sixteenths of a bit, so 3 
         st q, [my+2]
         mov p, z
         mov z, 8
-        mov q, -1
+        mov q, QUIET
         jr x
 named:  and y, 15
         ld z, [my+1]
