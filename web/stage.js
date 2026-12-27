@@ -85,9 +85,11 @@ const rest = () => new Promise((go) => setTimeout(go));
 
 export class Stage {
   #dirty = false;
-  // told hears which scene our film shows, typed gets keys of our 3D sender, desk says what a visitor does in our form and pin lays this form over our sender
-  constructor(canvas, { calm, told, typed, desk, pin }) {
-    Object.assign(this, { canvas, calm, told, typed, desk, pin, story: null, text: "", film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0 });
+  // told hears which scene our film shows, typed gets keys of our 3D sender, desk says what a visitor does in our form, pin lays this form over our sender and tell hears which part of us is ready
+  constructor(canvas, { calm, told, typed, desk, pin, tell }) {
+    Object.assign(this, { canvas, calm, told, typed, desk, pin, tell, story: null, text: "", film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0 });
+    this.shut = true; // one picture stands still until our whole page is loaded
+    this.full = false; // and shapes of our closest look are the last part of it
     // our lens holds all depth, and an opaque canvas without any costs a weak chip a fifth less
     const context = canvas.getContext("webgl2", { alpha: false, depth: false, stencil: false, antialias: false });
     const renderer = new THREE.WebGLRenderer({ canvas, context });
@@ -128,7 +130,7 @@ export class Stage {
 
   wake() {
     clearTimeout(this.later);
-    if (this.next || !this.alive) return;
+    if (this.next || !this.alive || this.shut) return;
     this.last = performance.now() - QUICK;
     this.next = requestAnimationFrame(this.frame);
   }
@@ -141,14 +143,25 @@ export class Stage {
 
   async start(layout) {
     await this.table();
+    this.tell("board");
     await this.town(await layout);
+    this.tell("chip");
     await Promise.all(this.ready);
+    this.tell("shaders");
     this.warm();
     await this.tune();
     this.frame = this.frame.bind(this);
     this.alive = true;
-    this.wake();
-    this.frame(performance.now());
+    this.look(0);
+    this.act(0);
+    this.draw();
+    this.tell("first");
+  }
+
+  // all is loaded, so our first scene starts
+  open(text) {
+    Object.assign(this, { shut: false, text, t: this.calm && this.story ? this.best(0) : 0 });
+    this.stir();
   }
 
   // a few pictures nobody sees tell how fast this computer draws
@@ -238,19 +251,25 @@ export class Stage {
     return ready;
   }
 
-  // a first drawing is slow, so this one nobody sees holds all shapes, also those our film shows later
+  // each first use of a shader is slow, so all of these come before our first picture
   warm() {
-    const { renderer, scene, camera, lens } = this, shut = [];
+    const { renderer } = this;
     for (const program of renderer.info.programs) {
       program.getUniforms();
       program.getAttributes();
     }
     this.die.photo.draw();
-    scene.traverse((o) => o.visible || shut.push(o));
-    for (const o of shut) o.visible = true;
-    lens.render(scene, camera, { focus: 10, open: 0, shine: 0 });
-    for (const o of shut) o.visible = false;
+    this.unseen();
     renderer.shadowMap.needsUpdate = this.dirty = true;
+  }
+
+  // one picture nobody sees holds all shapes, also those our film shows later
+  unseen() {
+    const { scene, camera, lens } = this, off = [];
+    scene.traverse((o) => o.visible || off.push(o));
+    for (const o of off) o.visible = true;
+    lens.render(scene, camera, { focus: 10, open: 0, shine: 0 });
+    for (const o of off) o.visible = false;
   }
 
   // a wide window looks at our board from its front and a tall one from its left side, so all that carries letters turns
@@ -322,7 +341,7 @@ export class Stage {
       return this.sender.under(ray.ray);
     };
     area.addEventListener("pointerdown", (e) => {
-      if (e.target.closest("a, button, input")) return;
+      if (this.shut || e.target.closest("a, button, input")) return;
       this.stir();
       const letter = key(e);
       if (letter) {
@@ -334,6 +353,7 @@ export class Stage {
       this.spin = 0;
     });
     area.addEventListener("pointermove", (e) => {
+      if (this.shut) return;
       if (!this.calm || from) this.stir();
       if (!from) {
         if (e.pointerType === "mouse") this.canvas.classList.toggle("key", Boolean(key(e)));
@@ -397,9 +417,21 @@ export class Stage {
     this.signals.load(story.wave);
     this.close.aim(story, reel);
     this.words.aim(this.homes[story.slot]);
-    reel.news = () => (this.dirty = true);
+    reel.news = () => this.prepare();
     if (this.calm) this.t = this.best(0);
     this.stir();
+  }
+
+  // shapes of our closest look come last, our graphics card gets these before a first dive needs them
+  prepare() {
+    this.dirty = true;
+    if (!this.shut || this.full || !this.close.ready()) return;
+    this.full = true;
+    this.close.fill();
+    this.unseen();
+    this.act(0);
+    this.draw();
+    this.tell("close");
   }
 
   stop() {
@@ -505,14 +537,14 @@ export class Stage {
 
   // our sender shows what a visitor types, or letters come one by one and keys go down with them
   write(dt) {
-    const { story, t, sender, clock, text } = this, desk = this.desk(), shown = story && !desk.on ? story.keyed(t) : text.length;
+    const { story, t, sender, clock, shut } = this, text = shut ? "" : this.text, desk = this.desk(), shown = story && !desk.on ? story.keyed(t) : text.length;
     if (story && t < TYPE && shown !== this.shown) sender.press(text[shown - 1] ?? "");
     this.shown = shown;
     const { from, to } = desk, key = `${desk.text}|${from}|${to}|${desk.on}`;
     if (key !== this.hand) Object.assign(this, { hand: key, moved: clock }); // a caret stays on while a hand is busy
     const caret = !this.calm && !this.quiet && (clock - this.moved) % (2 * BLINK) > BLINK ? -1 : from;
     if (desk.on) sender.screen.show(desk.text, from < to ? { from, to } : { caret });
-    else sender.screen.show(text, { shown, caret: shown < text.length || !text ? shown : -1 });
+    else sender.screen.show(text, { shown, caret: !shut && (shown < text.length || !text) ? shown : -1 });
     sender.rim.emissiveIntensity = desk.on ? 1.6 : 0;
     sender.warm.value = Number(desk.warm);
     if (sender.act(dt)) this.dirty = true;

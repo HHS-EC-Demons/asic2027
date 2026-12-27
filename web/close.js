@@ -237,9 +237,15 @@ export class Close {
     word.lay({ x, z }, drape(boxes, [x - em, z - em * 1.4, word.long + em * 2, em * 2.4], em / 24, 0.5));
   }
 
-  // makes our shapes before somebody comes near
+  // makes our shapes before somebody comes near, and says if all are here
   ready() {
     if (!this.tile && this.seat && this.reel.tile) this.build();
+    return Boolean(this.tile || !this.seat);
+  }
+
+  // all shapes at once, for a picture nobody sees
+  fill() {
+    if (this.tile) this.halls.forEach((mesh, i) => (mesh.geometry.instanceCount = this.tile.halls[i].counts.at(-1)));
   }
 
   build() {

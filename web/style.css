@@ -1,3 +1,5 @@
+/* a scrollbar is there from our start, so nothing moves aside once our page opens */
+html { overflow-y: scroll; }
 /* 3D takes over from our still with one cut, both frame our board alike */
 #scene { position: fixed; inset: 0; width: 100%; height: 100lvh; touch-action: pan-y; cursor: grab; visibility: hidden; }
 .live #scene { visibility: visible; }
@@ -7,14 +9,17 @@ body::before { content: ""; position: fixed; inset: 0; height: 100lvh; z-index: 
   body::before { background-image: url(tall.webp); background-size: auto calc(1.15 * min(100lvh, 217.4vw)); }
 }
 #scene:active { cursor: grabbing; }
+.loading #scene { touch-action: none; cursor: progress; }
 #scene.key { cursor: pointer; }
 
-/* our links stand in dark air above our board, and scroll away with our first scene */
+/* our links stand in dark air above our board, scroll away with our first scene and come back with our last one */
 header { position: absolute; inset: 0 0 auto; z-index: 2; }
+.end header { position: fixed; }
 
-/* each step is one window high, our last scene has two */
+/* each stop is one window high */
 main { position: relative; pointer-events: none; }
 section { height: 100svh; }
+:is(.loading, .flat) section + section { display: none; }
 
 /* words of our scenes are things in our 3D world, words.js lays these there, so here they are only read aloud */
 h1, h2, #answer { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -26,8 +31,8 @@ form > * { position: absolute; }
 [data-scene="0"] form > * { pointer-events: auto; }
 input { left: 13px; top: 23px; width: 394px; height: 148px; border: 0; padding: 0 16px; border-radius: 0; background: #070b09; box-shadow: 0 0 0 9px #070b09; color: var(--gold); font: 700 50px/1 Saira, system-ui, sans-serif; text-align: center; opacity: 0; }
 input:focus-visible { outline: none; }
-/* our 3D screen shows its letters, so this one is seen only without 3D, and over our still once a visitor uses it */
-body:not(.live) :is(input:focus, .typed input), .flat input { opacity: 1; }
+/* our 3D screen shows its letters, so this one is seen only without 3D */
+.flat input { opacity: 1; }
 form button { left: 287px; top: 320px; width: 126px; height: 80px; background: none !important; color: transparent; border-radius: 6px; }
 form button::after { content: ""; position: absolute; inset: -8px -30px -44px -8px; } /* a thumb hits a bit beside it too */
 
@@ -38,5 +43,5 @@ form button::after { content: ""; position: absolute; inset: -8px -30px -44px -8
 .film header { visibility: hidden; }
 .film #scene { cursor: pointer; }
 
-/* ---- without 3D ---- */
-.flat section + section { display: none; }
+/* ---- without 3D our greeting is text, laid on our board like a printed line ---- */
+.flat h1 { position: fixed; left: 0; top: 0; width: auto; height: auto; clip-path: none; transform-origin: 0 0; font: 700 96px/1 Saira, system-ui, sans-serif; white-space: nowrap; }

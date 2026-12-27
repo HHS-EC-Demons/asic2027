@@ -2,8 +2,10 @@
 import { BAUDS } from "./devices.js";
 import { Film, layout } from "./film.js";
 import { plain } from "./font.js";
-import { pin } from "./form.js";
+import { front, pin } from "./form.js";
 import { post } from "./job.js";
+import * as loading from "./loading.js";
+import { over } from "./sheet.js";
 import { isTall, lens, shots } from "./shots.js";
 import { Story, sample } from "./story.js";
 import { Trace } from "./trace.js";
@@ -11,7 +13,9 @@ import { Trace } from "./trace.js";
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const canvas = $("scene"), form = $("send"), field = form.elements.message, button = form.querySelector("button");
-const parts = [...document.querySelectorAll("section")];
+const parts = [...document.querySelectorAll("section")], last = parts.length - 1;
+// where our bar and then our greeting lie on bare board, from left to right and from far to near
+const SLOT = { wide: [-4.9, 5.65, 8.1, 8.55], tall: [-3.9, 3.7, 4.8, 5.13] }, LINE = { wide: [-4.9, 5.65, 7.7, 8.9], tall: [-3.9, 3.7, 4.5, 5.4] };
 
 let stage = null;
 let next = null; // newest story, maybe told before our scene was ready
@@ -23,6 +27,11 @@ let reading = null; // its message until our chip has read it
 let place = 0; // which scene is in the middle of our window
 let film = null; // and which one our film shows while it runs
 let sent = false; // a visitor pressed Send before our scene was ready
+let begun = false; // our page is open
+
+// ---- nothing moves or reacts until our page has all it needs ----
+loading.way({ "core.wasm": 1, "die.bin": 3, stage: 3, board: 3, chip: 3, shaders: 1, first: 3, answer: 2, close: 2 });
+history.scrollRestoration = "manual";
 
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 const message = () => plain(field.value).trim();
@@ -72,6 +81,7 @@ async function run(text) {
     document.body.dataset.state = "read";
     document.body.dataset.right = next.right;
     reel = new Film(next, m.result);
+    loading.tell("answer");
     stage?.show(next, reel);
   });
 }
@@ -80,12 +90,18 @@ function fail(text) {
   reading = null;
   $("answer").textContent = text;
   document.body.dataset.state = "failed";
+  loading.tell("answer");
+  loading.tell("close");
   stage?.stop();
 }
 
+// our page ends as it starts, so our form works in both places
+const home = () => !place || place === last;
+
 function turn() {
   document.body.classList.toggle("film", film !== null);
-  document.body.dataset.scene = film ?? place;
+  document.body.classList.toggle("end", place === last);
+  document.body.dataset.scene = film ?? (home() ? 0 : place);
 }
 
 function told(scene) {
@@ -111,10 +127,15 @@ function lay(view) {
   const size = [canvas.clientWidth, canvas.clientHeight];
   pin(form, view, isTall(size[0] / size[1]), size);
 }
-new ResizeObserver(() => {
-  const wide = canvas.clientWidth / canvas.clientHeight, view = shots(isTall(wide)).scroll[0];
-  if (!stage) lay({ ...view, fov: lens(view.fov, wide) });
-}).observe(canvas);
+function settle() {
+  const size = [canvas.clientWidth, canvas.clientHeight], wide = size[0] / size[1], tall = isTall(wide), first = shots(tall).scroll[0], view = { ...first, fov: lens(first.fov, wide) };
+  const place = (spots) => front(view, tall, size, spots[tall ? "tall" : "wide"]), title = document.querySelector("h1");
+  if (!begun) loading.lay(place(SLOT));
+  if (stage) return;
+  lay(view);
+  if (begun) title.style.transform = over([title.offsetWidth, title.offsetHeight], place(LINE));
+}
+new ResizeObserver(settle).observe(canvas);
 
 // what a visitor does there, our 3D sender shows all of this
 const mouse = matchMedia("(hover: hover)");
@@ -136,7 +157,7 @@ field.addEventListener("click", (e) => {
 });
 field.addEventListener("focus", () => {
   leave();
-  if (place) scrollTo(0, 0);
+  if (!home()) scrollTo(0, 0);
 });
 field.setSelectionRange(field.value.length, field.value.length);
 
@@ -161,7 +182,6 @@ form.addEventListener("submit", (e) => {
 });
 field.addEventListener("input", (e) => {
   field.setCustomValidity("");
-  form.className = "typed";
   const text = message();
   stage?.type(text, e.inputType?.startsWith("delete") ? "\b" : e.data);
   clearTimeout(soon);
@@ -171,25 +191,33 @@ addEventListener("keydown", (e) => {
   if (e.key === "Escape") leave();
   // letters typed anywhere go into our form, a space still scrolls
   const letter = e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey;
-  if (letter && document.activeElement === document.body && !(film ?? place)) field.focus({ preventScroll: true });
+  if (letter && document.activeElement === document.body && film === null && home()) field.focus({ preventScroll: true });
 });
 addEventListener("wheel", leave, { passive: true });
 addEventListener("touchmove", (e) => Math.abs(e.touches[0].clientY - (leave.y ?? e.touches[0].clientY)) > 30 && leave(), { passive: true });
 addEventListener("touchstart", (e) => (leave.y = e.touches[0].clientY), { passive: true });
 
+function begin() {
+  begun = true;
+  document.body.classList.toggle("flat", !stage);
+  settle();
+  stage?.open(message());
+  if (sent) stage?.play(message());
+}
+
 run(message());
+loading.all.then(begin);
 // letters on our board need their font first
 await Promise.race([document.fonts.load("700 40px Saira"), new Promise((go) => setTimeout(go, 2500))]).catch(() => {});
 try {
-  const { Stage } = await import("./stage.js"), made = new Stage(canvas, { calm, told, typed, desk, pin: lay });
-  made.text = message();
+  const { Stage } = await import("./stage.js"), made = new Stage(canvas, { calm, told, typed, desk, pin: lay, tell: loading.tell });
+  loading.tell("stage");
   await made.start(layout);
   stage = canvas.stage = made;
-  stage.text = message(); // maybe other letters by now
   document.body.classList.add("live");
+  if (next?.found) stage.show(next, reel);
 } catch (e) {
   console.warn(`3D view is off, ${e.message}`);
-  document.body.classList.add("flat");
+  loading.open();
 }
-if (next?.found) stage?.show(next, reel);
-if (sent) stage?.play(message());
+if (begun && stage) begin(); // our page was open before our 3D view was ready
