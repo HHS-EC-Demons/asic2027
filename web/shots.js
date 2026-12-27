@@ -14,14 +14,14 @@ export function shot(to, [far, turn, up], fov, blur, lid) {
 
 const WIDE = {
   scroll: [
-    shot([-0.35, 0, 2.45], [25.3, -22, 35], 39, 1, 0),
+    shot([-1.7, 0, 2.3], [23.6, -18, 35], 39, 1, 0),
     shot([-4, 0.2, 0.3], [10.7, -34, 27], 30, 1.1, 0),
     shot([-0.12, 0.4, 0.12], [4.3, -23, 36], 30, 0.7, 1),
   ],
   pad: shot([-9.4, 1, 0.3], [10.5, -20, 46], 34, 0.7, 0),
   low: shot([-0.14, 0.42, -0.16], [2.7, -37, 27], 32, 1, 1),
   screen: shot([9.8, 0.2, 0.7], [10.4, -16, 40], 34, 0.8, 1),
-  end: shot([0.38, 0, 5], [14.5, -9, 33], 39, 0.9, 0),
+  end: shot([0.38, 0, 4.6], [14.2, -9, 39], 39, 0.8, 0),
 };
 // a tall window looks along our wires, so words run along z there
 const TALL = {
@@ -33,7 +33,7 @@ const TALL = {
   pad: shot([-9.6, 1, 0], [13.5, -98, 50], 50, 0.7, 0),
   low: shot([-0.3, 0.3, 0], [3.9, -108, 40], 44, 1, 1),
   screen: shot([8.7, 0.2, 0], [15, -98, 50], 50, 0.8, 1),
-  end: shot([0.38, 0, 3.6], [23, -7, 52], 50, 0.6, 0),
+  end: shot([0.38, 0, 3.2], [22, -5, 50], 50, 0.6, 0),
 };
 export const isTall = (aspect) => aspect < 0.85;
 export const shots = (tall) => (tall ? TALL : WIDE);

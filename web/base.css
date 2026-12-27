@@ -53,10 +53,10 @@ noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight:
    light runs around its legs without an end, fast on its far side where nobody sees it, and is on each other side from this share of a lap on,
    and gold legs tell how much is here, loading.js sets --done */
 .loading #load {
-  --u: min(100lvh, 62.5vw); --s: calc(var(--u) * 0.0558087); --w: 5; --d: 5; --h: 0.62;
+  --u: min(100lvh, 62.5vw); --s: calc(var(--u) * 0.0598287); --w: 5; --d: 5; --h: 0.62;
   --n: 16; --m: 16; --pitch: 0.28; --gap: 0; --reach: 0.92; --ground: 5; --lamp: 7; --tail: 3; --lap: 1.25s; --right: 0.1; --near: 0.4; --left: 0.7;
   position: fixed; left: 50%; top: 50lvh; z-index: 3; display: block; transform-style: preserve-3d;
-  transform: perspective(calc(var(--u) * 1.41196)) rotateX(55deg) rotateZ(-22deg) translate3d(calc(var(--s) * 0.35), calc(var(--s) * -2.45), 0);
+  transform: perspective(calc(var(--u) * 1.41196)) rotateX(55deg) rotateZ(-18deg) translate3d(calc(var(--s) * 1.7), calc(var(--s) * -2.3), 0);
 }
 @media (max-aspect-ratio: 17/20) {
   .loading #load {
