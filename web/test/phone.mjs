@@ -21,9 +21,19 @@ console.log(kind, at(), JSON.stringify(session.capabilities));
 const base = `/session/${session.sessionId}`;
 const run = (f, ...args) => call("POST", `${base}/execute/sync`, { script: `return (${f}).apply(null, arguments)`, args });
 const later = (f, ...args) => call("POST", `${base}/execute/async`, { script: `(${f}).apply(null, arguments)`, args });
-const picture = async (name, wide = phone ? 390 : 760) => {
+// a true picture of this screen, and "canvas" is what our 3D view holds right after it is drawn
+const picture = async (name, wide = phone ? 390 : 760, way = "screen") => {
   const png = `${kind}-${name}.png`, jpg = `${kind}-${name}.jpg`;
-  writeFileSync(png, Buffer.from(await call("GET", `${base}/screenshot`), "base64"));
+  if (way === "canvas") {
+    const url = await run(() => {
+      const s = document.getElementById("scene").stage;
+      s.lens.render(s.scene, s.camera, { focus: s.far, open: s.pose.blur, shine: 0.55 });
+      return s.canvas.toDataURL("image/png");
+    });
+    writeFileSync(png, Buffer.from(url.split(",")[1], "base64"));
+  } else if (way === "driver") writeFileSync(png, Buffer.from(await call("GET", `${base}/screenshot`), "base64"));
+  else if (phone) execFileSync("xcrun", ["simctl", "io", process.env.PHONE, "screenshot", png], { stdio: "ignore" });
+  else execFileSync("screencapture", ["-x", png], { stdio: "inherit" });
   execFileSync("sips", ["-s", "format", "jpeg", "-s", "formatOptions", "62", "--resampleWidth", String(wide), png, "--out", jpg], { stdio: "ignore" });
   const text = readFileSync(jpg).toString("base64");
   for (let i = 0; i < text.length; i += 4000) console.log(`PICTURE ${kind}-${name} ${text.slice(i, i + 4000)}`);
@@ -66,14 +76,14 @@ try {
   const rate = () => later(function (done) { let n = 0; const t = performance.now(), f = () => { n++; performance.now() - t > 3000 ? done(Math.round(n / (performance.now() - t) * 1000)) : requestAnimationFrame(f); }; requestAnimationFrame(f); });
   console.log(kind, at(), "frames a second", await rate());
   await picture("title");
+  await picture("driver", undefined, "driver");
+  await picture("canvas", undefined, "canvas");
   await probe("title");
-  await wait(500);
-  await picture("probed");
   for (const n of [1, 2, 3, 4, 5]) {
     await run((k) => scrollTo(0, k * document.querySelector("section").offsetHeight), n);
     await wait(phone ? 6000 : 5000);
     await picture("stop" + n);
-    await probe("stop" + n);
+    if (n === 2) await picture("canvas2", undefined, "canvas");
   }
   await run(() => scrollTo(0, 0));
   await wait(5000);
