@@ -2,6 +2,7 @@
 import { Budget, measure } from "./budget.js";
 import { load } from "./load.js";
 import * as loading from "./loading.js";
+import { photo } from "./photo.js";
 import { THICK } from "./shaders.js";
 import { Silicon } from "./silicon.js";
 import { Touch } from "./touch.js";
@@ -16,11 +17,15 @@ const gl = canvas.getContext("webgl2", { alpha: false, depth: false, stencil: fa
 const REST = 0.12; // seconds without a change until one sharp picture stays
 const RUN = 0.4, FIRST = 1; // seconds until light has gone through a whole net, and through a first one nobody touched
 const GONE = 0.12; // and until it is dark again
-const STRONG = 2, FAIR = 8; // milliseconds a plain picture takes on a good computer, and on one that still moves well
+// milliseconds a plain picture takes on a good computer, on one that still moves well, and on one without a graphics card
+const STRONG = 2, FAIR = 8, POOR = 60;
 const LEAST = 4.5, TAP = 8; // a finger that moved less dots than this meant one place
 
 const DOTS = 8e6; // most dots of one picture, a very large screen gets fewer for each of its own
 const LONG = 1724, DEEP = 711; // micrometres of our chip, for a bar beside it before our layout is here
+
+// a picture of our whole chip has this many dots across, and a phone needs fewer
+const ACROSS = gl && Math.min(Math.min(screen.width, screen.height) < 600 ? 2048 : 4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
 
 const best = () => Math.min(2, devicePixelRatio, Math.sqrt(DOTS / Math.max(1, canvas.clientWidth * canvas.clientHeight)));
 let moving = { sharp: 1, samples: 0 }, still = { samples: 4 }, budget = new Budget();
@@ -33,7 +38,7 @@ function fail(text) {
 }
 
 // ---- a bar on our gold plate, and nothing reacts until all is here ----
-loading.way({ "die.bin": 3, sorted: 4, shapes: 3, shaders: 2 });
+loading.way({ "die.bin": 3, sorted: 3, shapes: 2, photo: 2, shaders: 2 });
 const slot = new ResizeObserver(() => {
   const { clientWidth: w, clientHeight: h } = canvas, home = new View(LONG, DEEP, true);
   home.size(w, h);
@@ -227,16 +232,18 @@ addEventListener("keydown", (e) => {
 });
 
 // ---- start, and again once a phone took our graphics away ----
-async function start() {
+async function start(picture) {
   const { net = NONE, first } = now ?? {};
   silicon = now = null;
-  const made = await Silicon.make(gl, data, Math.min(screen.width, screen.height) < 600);
+  const made = await Silicon.make(gl, data);
+  loading.tell("shapes");
+  await made.take(await picture ?? photo(data, ACROSS));
   view.look();
   canvas.silicon = silicon = made; // our tests look in here too
   if (net !== NONE) shine(net, true, first);
 }
 
-async function open(got) {
+async function open(got, picture) {
   data = got;
   hand = new Touch(data);
   view = new View(data.width, data.height, calm);
@@ -248,13 +255,14 @@ async function open(got) {
     if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
   };
   size();
-  await start();
-  loading.tell("shapes");
+  await start(picture);
   // a card that needs long for a plain picture draws fewer dots while something moves
   const cost = await measure(gl, () => draw({ sharp: 1, samples: 0 }));
+  loading.tell("shaders", 0.2);
   if (cost < STRONG) moving = { sharp: Math.min(1.5, best()), samples: 4 };
-  else if (cost > FAIR) moving.sharp = 0.75;
-  if (cost > STRONG && best() > 1.5) still.samples = 2; // its dots are small already
+  else if (cost > FAIR) moving.sharp = cost > POOR ? 0.5 : 0.75;
+  if (cost > POOR) still.samples = 0;
+  else if (cost > STRONG && best() > 1.5) still.samples = 2; // its dots are small already
   await warm();
   Object.assign(canvas, { view, hand, cost, moving, wake, draw, keep, touch, shine });
   new ResizeObserver(() => {
@@ -293,12 +301,19 @@ if (!gl) fail("This browser has no 3D. Open this page in another one.");
 else {
   const worker = new Worker(new URL("layoutworker.js", import.meta.url), { type: "module" });
   worker.onerror = () => fail("Layout did not load. Reload this page.");
+  worker.postMessage({ dots: ACROSS });
   load(worker, "die.bin");
+  let there;
+  const picture = new Promise((done) => (there = done));
   worker.onmessage = ({ data: got }) => {
-    worker.terminate();
+    if (got.error) return fail(got.error);
+    if (got.photo) {
+      worker.terminate();
+      loading.tell("photo");
+      return there(got.photo);
+    }
     loading.tell("sorted");
-    if (got.error) fail(got.error);
-    else document.fonts.load("700 96px Saira").catch(() => 0).then(() => open(got)).catch(off);
+    document.fonts.load("700 96px Saira").catch(() => 0).then(() => open(got, picture)).catch(off);
   };
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
