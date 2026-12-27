@@ -64,6 +64,8 @@ await Promise.all([["wide", 1280, 760, "uart"], ["phone", 390, 844, "spi"]].map(
   await read(page);
   await measure(page, `front ${size}`);
   await send(page, `${size} ${kind}`, "meet me at noon");
+  await page.click("#send button"); // same words once more, and our screen still shows an answer
+  if (await page.evaluate(() => { const { t, story } = document.getElementById("scene").stage; return !story || t < story.done; })) fault(`${size} lost its answer`);
   await gates(page, `${size} ${kind}`);
   const stops = await page.evaluate(() => document.getElementById("scene").stage.stops);
   for (const [i, y] of stops.entries()) {
