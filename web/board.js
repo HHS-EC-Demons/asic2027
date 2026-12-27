@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { SLOTS } from "./asm.js";
 import { CAN } from "./form.js";
+import { picture } from "./picture.js";
 
 export const W = 32, D = 20;
 export const PIN = 0.28; // distance between legs of our chip
@@ -233,15 +234,15 @@ function outlines(c, screen) {
   c.fill();
 }
 
-// soft dark patches under parts, drawn once on a small picture
-function shadows(screen) {
+// soft dark patches under parts, on a small picture of one region
+function shadows(screen, [left, top, wide, deep]) {
   const scale = 40, canvas = document.createElement("canvas");
-  canvas.width = W * scale;
-  canvas.height = D * scale;
+  canvas.width = Math.round(wide * scale);
+  canvas.height = Math.round(deep * scale);
   const c = canvas.getContext("2d");
   c.fillStyle = "#fff";
   c.fillRect(0, 0, canvas.width, canvas.height);
-  c.setTransform(scale, 0, 0, scale, W / 2 * scale, D / 2 * scale);
+  c.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
   c.fillStyle = "#04170c";
   c.shadowColor = "#03130a";
   const soft = (x, z, w, d, blur) => {
@@ -260,71 +261,50 @@ function shadows(screen) {
   return canvas;
 }
 
-// one region of our board as two pictures
-function paint(net, [x, z, w, d], scale) {
-  const [color, body] = [0, 1].map(() => {
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(w * scale);
-    canvas.height = Math.round(d * scale);
-    const c = canvas.getContext("2d");
-    c.setTransform(scale, 0, 0, scale, -x * scale, -z * scale);
-    c.lineJoin = c.lineCap = "round";
-    return c;
-  });
-  const both = (a, b, draw) => {
-    for (const [c, ink] of [[color, a], [body, b]]) {
-      c.strokeStyle = c.fillStyle = ink;
-      draw(c);
-    }
-  };
-  const circle = (c, [px, pz], r) => {
+// one region of our board, either its colours or its body
+function paint(c, net, region, scale, colors) {
+  const [x, z, w, d] = region;
+  c.setTransform(scale, 0, 0, scale, -x * scale, -z * scale);
+  c.lineJoin = c.lineCap = "round";
+  const ink = (color, body) => (c.strokeStyle = c.fillStyle = colors ? color : body);
+  const circle = ([px, pz], r) => {
     c.beginPath();
     c.arc(px, pz, r, 0, 7);
     c.fill();
   };
   const wires = [...INPUTS, ...OUTPUTS];
-  both(COPPER, flat(150, 92, 0), (c) => c.fillRect(x, z, w, d));
-  both(GAP, flat(96, 100, 0), (c) => {
-    for (const t of [...net.tracks, ...LAMPS]) line(c, t, 0.17);
-    for (const t of wires) line(c, t, 0.3);
-    for (const v of net.vias) circle(c, v, 0.135);
-  });
-  both(TRACK, flat(158, 86, 0), (c) => {
-    for (const t of [...net.tracks, ...LAMPS]) line(c, t, 0.085);
-    for (const v of net.vias) circle(c, v, 0.1);
-  });
-  both(GAP, flat(80, 110, 0), (c) => {
-    for (const [px, pz, pw, pd] of net.pads) c.fillRect(px - pw / 2 - 0.05, pz - pd / 2 - 0.05, pw + 0.1, pd + 0.1);
-    for (const h of HOLES) circle(c, h, 0.82);
-  });
-  both(GOLD, flat(140, 62, 255), (c) => {
-    for (const [px, pz, pw, pd] of net.pads) c.fillRect(px - pw / 2, pz - pd / 2, pw, pd);
-    for (const t of wires) line(c, t, 0.13);
-    for (const v of net.vias) circle(c, v, 0.078);
-    for (const h of HOLES) circle(c, h, 0.75);
-  });
-  both("#04100a", flat(0, 230, 0), (c) => {
-    for (const v of net.vias) circle(c, v, 0.04);
-    for (const h of HOLES) circle(c, h, 0.46);
-  });
-  both(SILK, flat(172, 190, 0), (c) => outlines(c, net.screen));
-  color.globalCompositeOperation = "multiply";
-  color.drawImage(net.shade, -W / 2, -D / 2, W, D);
-  return [color.canvas, body.canvas];
+  ink(COPPER, flat(150, 92, 0));
+  c.fillRect(x, z, w, d);
+  ink(GAP, flat(96, 100, 0));
+  for (const t of [...net.tracks, ...LAMPS]) line(c, t, 0.17);
+  for (const t of wires) line(c, t, 0.3);
+  for (const v of net.vias) circle(v, 0.135);
+  ink(TRACK, flat(158, 86, 0));
+  for (const t of [...net.tracks, ...LAMPS]) line(c, t, 0.085);
+  for (const v of net.vias) circle(v, 0.1);
+  ink(GAP, flat(80, 110, 0));
+  for (const [px, pz, pw, pd] of net.pads) c.fillRect(px - pw / 2 - 0.05, pz - pd / 2 - 0.05, pw + 0.1, pd + 0.1);
+  for (const h of HOLES) circle(h, 0.82);
+  ink(GOLD, flat(140, 62, 255));
+  for (const [px, pz, pw, pd] of net.pads) c.fillRect(px - pw / 2, pz - pd / 2, pw, pd);
+  for (const t of wires) line(c, t, 0.13);
+  for (const v of net.vias) circle(v, 0.078);
+  for (const h of HOLES) circle(h, 0.75);
+  ink("#04100a", flat(0, 230, 0));
+  for (const v of net.vias) circle(v, 0.04);
+  for (const h of HOLES) circle(h, 0.46);
+  ink(SILK, flat(172, 190, 0));
+  outlines(c, net.screen);
+  if (!colors) return;
+  c.globalCompositeOperation = "multiply";
+  c.drawImage(shadows(net.screen, region), x, z, w, d);
 }
 
-function texture(canvas, color, sharp) {
-  const map = new THREE.CanvasTexture(canvas);
-  if (color) map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = sharp;
-  return map;
-}
-
-function material(net, region, scale, sharp) {
-  const [color, body] = paint(net, region, scale);
-  const map = texture(color, true, sharp), rest = texture(body, false, sharp);
+function material(net, region, scale) {
+  const [map, body] = [true, false].map((colors) =>
+    picture(Math.round(region[2] * scale), Math.round(region[3] * scale), (c) => paint(c, net, region, scale, colors), colors));
   return new THREE.MeshStandardMaterial({
-    map, roughnessMap: rest, metalnessMap: rest, bumpMap: rest, bumpScale: 2.2, roughness: 1, metalness: 1,
+    map, roughnessMap: body, metalnessMap: body, bumpMap: body, bumpScale: 2.2, roughness: 1, metalness: 1,
   });
 }
 
@@ -339,13 +319,13 @@ function outline(r) {
 }
 
 // detail is how many texture dots cover one unit near our chip, one piece at a time
-export function* board(detail, sharp, tall) {
-  const screen = tall ? TURNED : SCREEN, net = { ...route(), pads: pads(tall), shade: shadows(screen), screen };
+export function* board(detail, tall) {
+  const net = { ...route(), pads: pads(tall), screen: tall ? TURNED : SCREEN };
   const shape = outline(0.9);
   const top = new THREE.ShapeGeometry(shape, 12);
   const at = top.attributes.position, uv = top.attributes.uv;
   for (let i = 0; i < at.count; i++) uv.setXY(i, at.getX(i) / W + 0.5, at.getY(i) / D + 0.5);
-  const face = new THREE.Mesh(top, material(net, [-W / 2, -D / 2, W, D], detail * 0.4, sharp));
+  const face = new THREE.Mesh(top, material(net, [-W / 2, -D / 2, W, D], detail * 0.4));
   face.rotation.x = -Math.PI / 2;
   const body = new THREE.Mesh(new THREE.ExtrudeGeometry(shape, { depth: 0.5, bevelEnabled: false, curveSegments: 12 }),
     new THREE.MeshStandardMaterial({ color: "#b9a45c", roughness: 0.7 }));
@@ -356,7 +336,7 @@ export function* board(detail, sharp, tall) {
   yield face;
   // sharper pictures lie where a camera comes close
   for (const [x, z, w, d] of [[-12.4, -4, 8.2, 8], [-4.2, -4.2, 8.4, 8.4], [4.2, -4, 9.4, 8]]) {
-    const near = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material(net, [x, z, w, d], detail, sharp));
+    const near = new THREE.Mesh(new THREE.PlaneGeometry(w, d), material(net, [x, z, w, d], detail));
     near.rotation.x = -Math.PI / 2;
     near.position.set(x + w / 2, 0.002, z + d / 2);
     near.receiveShadow = true;

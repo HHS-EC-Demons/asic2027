@@ -8,6 +8,7 @@ import { Die } from "./die.js";
 import { CAN } from "./form.js";
 import { Lens } from "./lens.js";
 import { Lamps, parts } from "./parts.js";
+import { redraw } from "./picture.js";
 import { Screen } from "./screen.js";
 import { Sender } from "./sender.js";
 import { Signals } from "./signal.js";
@@ -125,6 +126,7 @@ export class Stage {
     await this.shaders();
     // a phone may take our graphics memory while a page rests, and these pictures live only there
     canvas.addEventListener("webglcontextrestored", () => {
+      redraw();
       scene.environment = sky(renderer);
       die.light.photo.value = die.photo();
       renderer.shadowMap.needsUpdate = this.dirty = true;
@@ -168,8 +170,8 @@ export class Stage {
 
   // pads and soft shades on our board belong to one place of our screen, so another needs new pictures
   async paint(tall) {
-    const { scene, renderer, small, ground } = this, made = this.ground = Object.assign([], { tall });
-    for (const part of board(small ? 110 : 200, Math.min(8, renderer.capabilities.getMaxAnisotropy()), tall)) {
+    const { scene, small, ground } = this, made = this.ground = Object.assign([], { tall });
+    for (const part of board(small ? 110 : 200, tall)) {
       made.push(part);
       await rest();
     }
