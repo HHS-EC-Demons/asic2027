@@ -24,7 +24,27 @@ const GLOW = `in vec2 at; out vec4 ink; uniform sampler2D from, wide; uniform ve
   }`;
 const FINAL = `in vec2 at; out vec4 ink;
   uniform sampler2D sharp, depth, glow, l0, l1, l2, l3;
-  uniform vec2 size; uniform vec4 part; uniform float near, far, focus, open, shine;
+  uniform vec2 size; uniform vec4 part; uniform float near, far, focus, open, shine, edges;
+  // a dot with its weight, so a bright one never wins over its dark neighbours
+  vec4 tame(vec2 p) {
+    vec3 c = texture(sharp, clamp(p, 0.5 / size, part.zw)).rgb;
+    float weight = 1.0 / (1.0 + dot(c, vec3(0.3, 0.6, 0.1)));
+    return vec4(c * weight, weight);
+  }
+  float lit(vec4 dot_) { return sqrt(dot(dot_.rgb, vec3(0.3, 0.6, 0.1))); }
+  // softens steps along an edge, for pictures with one sample a dot
+  vec3 smoothed(vec2 p) {
+    vec2 one = 1.0 / size;
+    vec4 mid = tame(p), nw = tame(p - one), ne = tame(p + one * vec2(1.0, -1.0)), sw = tame(p + one * vec2(-1.0, 1.0)), se = tame(p + one);
+    float m = lit(mid), a = lit(nw), b = lit(ne), c = lit(sw), d = lit(se), low = min(m, min(min(a, b), min(c, d))), high = max(m, max(max(a, b), max(c, d)));
+    if (high - low < max(0.03, high * 0.1)) return mid.rgb / mid.w;
+    vec2 way = vec2(c + d - a - b, a + c - b - d);
+    way = clamp(way / (min(abs(way.x), abs(way.y)) + max((a + b + c + d) * 0.03, 0.008)), -6.0, 6.0) * one;
+    vec4 near_ = tame(p - way / 6.0) + tame(p + way / 6.0), wide = near_ * 0.5 + (tame(p - way * 0.5) + tame(p + way * 0.5)) * 0.5;
+    float all = lit(wide * 0.5);
+    vec4 best = all < low || all > high ? near_ : wide;
+    return best.rgb / best.w;
+  }
   // smooth reading of a small picture
   vec3 smoothly(sampler2D map, float scale) {
     vec2 full = size / scale, p = at * full - 0.5, f = fract(p), i = floor(p) + 0.5;
@@ -45,7 +65,7 @@ const FINAL = `in vec2 at; out vec4 ink;
     float d = texture(depth, own).r * 2.0 - 1.0;
     float z = 2.0 * near * far / (far + near - d * (far - near));
     float blur = clamp(abs(z - focus) / z * open - 0.12, 0.0, 1.0) * 4.0;
-    vec3 c = texture(sharp, own).rgb;
+    vec3 c = edges > 0.5 && blur < 1.0 ? smoothed(own) : texture(sharp, own).rgb;
     if (blur > 0.0) {
       vec3 a = blur < 1.0 ? c : blur < 2.0 ? smoothly(l0, 2.0) : blur < 3.0 ? smoothly(l1, 4.0) : smoothly(l2, 8.0);
       vec3 b = blur < 1.0 ? smoothly(l0, 2.0) : blur < 2.0 ? smoothly(l1, 4.0) : blur < 3.0 ? smoothly(l2, 8.0) : smoothly(l3, 16.0);
@@ -65,28 +85,38 @@ const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({
 });
 
 export class Lens {
-  constructor(renderer, samples) {
+  constructor(renderer) {
     this.renderer = renderer;
-    const soft = { ...LIGHT, depthBuffer: false };
-    this.main = new THREE.WebGLRenderTarget(1, 1, { ...LIGHT, samples, depthTexture: new THREE.DepthTexture(1, 1) });
-    this.down = Array.from({ length: LEVELS }, () => new THREE.WebGLRenderTarget(1, 1, soft));
-    this.up = Array.from({ length: LEVELS - 1 }, () => new THREE.WebGLRenderTarget(1, 1, soft));
     this.part = new THREE.Vector4();
     this.half = pass(HALF, { from: null, texel: new THREE.Vector2(), part: WHOLE });
     this.glow = pass(GLOW, { from: null, wide: null, texel: new THREE.Vector2(), keep: 0.9 });
     this.final = pass(FINAL, {
-      sharp: this.main.texture, depth: this.main.depthTexture, glow: this.up[0].texture,
-      l0: this.down[0].texture, l1: this.down[1].texture, l2: this.down[2].texture, l3: this.down[3].texture,
-      size: new THREE.Vector2(), part: this.part, near: 0.1, far: 100, focus: 10, open: 1, shine: 0.5,
+      sharp: null, depth: null, glow: null, l0: null, l1: null, l2: null, l3: null,
+      size: new THREE.Vector2(), part: this.part, near: 0.1, far: 100, focus: 10, open: 1, shine: 0.5, edges: 0,
     });
     const shape = new THREE.BufferGeometry();
     shape.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     this.sheet = new THREE.Mesh(shape, this.half);
     this.sheet.frustumCulled = false;
     this.eye = new THREE.Camera();
+    this.renew();
   }
 
-  resize(w, h, part = 1) {
+  // pictures our light goes through, first ones and new ones once a phone took our graphics memory
+  renew() {
+    const make = (n) => Array.from({ length: n }, () => new THREE.WebGLRenderTarget(1, 1, { ...LIGHT, depthBuffer: false }));
+    const main = this.main = new THREE.WebGLRenderTarget(1, 1, { ...LIGHT, depthTexture: new THREE.DepthTexture(1, 1) }), [down, up] = [this.down, this.up] = [make(LEVELS), make(LEVELS - 1)];
+    const maps = { sharp: main.texture, depth: main.depthTexture, glow: up[0].texture, l0: down[0].texture, l1: down[1].texture, l2: down[2].texture, l3: down[3].texture };
+    for (const [name, map] of Object.entries(maps)) this.final.uniforms[name].value = map;
+  }
+
+  // samples for each dot, and without these our last pass smooths edges
+  resize(w, h, part = 1, samples = 4) {
+    if (samples !== this.main.samples) {
+      this.main.samples = samples;
+      this.main.dispose();
+    }
+    this.final.uniforms.edges.value = samples ? 0 : 1;
     this.main.setSize(w, h);
     this.down.forEach((t, i) => t.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
     this.up.forEach((t, i) => t.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
