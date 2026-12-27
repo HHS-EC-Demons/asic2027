@@ -56,9 +56,12 @@ module thread #(
     input wire       q_in,
     input wire       q_out,
     input wire [2:0] q_at,
+    input wire       freed,  // more slots are free now, for a blocked fork
 `ifdef FORMAL
     input wire [7:0] q_some,
     input wire [7:0] q_room,
+    input wire [4:0] spare,
+    input wire [4:0] f_n,
 `endif
 
     // state for pipeline and host
@@ -86,7 +89,7 @@ module thread #(
              T_FALL = 3'd5, T_EDGE = 3'd6, T_HIGH = 3'd7;
   localparam H_EMPTY = 2'd0, H_OUT = 2'd1, H_IN = 2'd2;
   localparam W_NONE = 3'd0, W_PORT = 3'd1, W_IN = 3'd2, W_EMPTY = 3'd3, W_SOLO = 3'd4,
-             W_SOME = 3'd5, W_ROOM = 3'd6;
+             W_SOME = 3'd5, W_ROOM = 3'd6, W_SLOT = 3'd7;
 
   // ---- registers a copy inherits ----
   reg [15:0] x, y, z, p, q, hr;
@@ -280,7 +283,8 @@ module thread #(
       W_SOLO:  wake = wch[0] ? act : solo;
       W_SOME:  wake = (q_in & (q_at == wch)) | (rf & str);  // look once more after a failed stream
       W_ROOM:  wake = q_out & (q_at == wch);
-      default: wake = 1'b1;
+      W_SLOT:  wake = freed;
+      default: wake = 1'b0;
     endcase
   end
   assign elig = alive & (w == W_NONE);

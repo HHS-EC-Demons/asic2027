@@ -107,6 +107,9 @@ module core #(
 
   reg q_in, q_out;  // a word went in or out on last clock
   reg [2:0] q_at;
+  reg [4:0] spare;  // most copies a fork could make one clock ago, too high only after a slot was taken
+  reg freed;  // `spare` has just grown
+  wire [4:0] f_n;
 
   generate
     for (g = 0; g < N; g = g + 1) begin : slot
@@ -154,9 +157,12 @@ module core #(
           .q_in      (q_in),
           .q_out     (q_out),
           .q_at      (q_at),
+          .freed     (freed),
 `ifdef FORMAL
           .q_some    (s_some),
           .q_room    (s_room),
+          .spare     (spare),
+          .f_n       (f_n),
 `endif
           .elig      (elig[g]),
           .pc        (pcs[g*9+:9]),
@@ -452,9 +458,8 @@ module core #(
   wire h_go = h_start & ~(x_live & (y_fork | y_spawn));
   wire [3:0] new_root;
   wire [N-1:0] f_sel;
-  wire [4:0] f_n = (x_live & y_fork) ? x_insn[4:0] : 5'd2;
+  assign f_n = (x_live & y_fork) ? x_insn[4:0] : 5'd2;
   wire [4:0] f_free;
-  reg [4:0] spare;  // most copies a fork could make one clock ago, too high only after a slot was taken
   family #(
       .N(N)
   ) u_family (
@@ -474,8 +479,8 @@ module core #(
   );
   assign h_took = h_go & f_ok & ~busy;
   always @(posedge clk or negedge rst_n)
-    if (!rst_n) {spare, took} <= 6'd0;
-    else {spare, took} <= {f_free + 5'd1, h_took};
+    if (!rst_n) {spare, took, freed} <= 7'd0;
+    else {spare, took, freed} <= {f_free + 5'd1, h_took, f_free >= spare};
   assign f_ok = ~took & (spare >= f_n);
   assign load = (do_fork | do_spawn | h_took) ? f_sel : {N{1'b0}};
   assign load_fresh = ~(do_fork | do_spawn);
