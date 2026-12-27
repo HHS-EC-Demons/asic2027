@@ -276,10 +276,12 @@ def cases():
             line("Read data", 0x33, near(done, 0x33, 2)), line("Fast read data", 0x7F, near(done, 0x7F, 2))])
 
     # programs below came after our source was frozen
+    import flexray
     import j1850
     import maple
     import pjdl
     import test_ac97
+    import test_flexray
     import test_j1850
     import test_lfast
     import test_maple
@@ -369,6 +371,18 @@ def cases():
             *on_cc("SRC[0]: GOOD CRC", head(good, 0, 0, 1, 1)),
             *on_cc("SRC[1]: ACCEPT", head(3, 1, 0, 1, 1)), *on_cc("SNK[1]: GOOD CRC", head(good, 1)),
             *on_cc("SRC[2]: PS RDY", head(6, 2, 0, 1, 1)), *on_cc("SNK[2]: GOOD CRC", head(good, 2))])
+
+    want = []
+    for cycle, own in zip(test_flexray.CYCLES, test_flexray.OWN):
+        body = flexray.frame(4, own, cycle)
+        check = flexray.crc(int.from_bytes(body, "big"), 8 * len(body), 0x5D6DCB, 24, 0xFEDCBA)
+        want += ["Transmission start sequence", "FSS", "Reserved bit: 0", "Payload preamble indicator: 0",
+                 "Null frame indicator: data frame", "Sync frame indicator: 0", "Startup frame indicator: 0",
+                 "Frame ID: 4", "Payload length: 8",
+                 f"Header CRC: 0x{int.from_bytes(body[2:5], 'big') >> 6 & 0x7FF:X} (OK)",
+                 f"Cycle: {cycle}", *(f"Data byte {i}: 0x{v:02x}" for i, v in enumerate(own)),
+                 f"Frame CRC: 0x{check:X} (OK)", "Frame end sequence", "Channel idle delimiter"]
+    yield ("flexray", "test_flexray", "follows/rate=1/.*", 1e8, "flexray:channel=uo0", r"flexray-1: (..+)$", want)
 
 
 def agree(got, want):
