@@ -1,0 +1,35 @@
+/* one picture beside a few words each, and in a wide window a picture runs out at one side */
+nav { gap: clamp(10px, 5vw - 5px, 24px); }
+nav [aria-current] { color: var(--gold); }
+
+main { --far: clamp(64px, 9vw, 136px); display: grid; gap: var(--far); padding: 8px 0 var(--far); font-size: clamp(19px, 1.6vw, 24px); line-height: 1.45; }
+section { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(20px, 5vw, 88px); align-items: center; }
+section > :not(img) { max-width: 36em; padding-left: var(--edge); }
+img { display: block; width: 100%; height: auto; border-radius: 12px 0 0 12px; background: #0b2a1a; }
+h1 { margin-bottom: 0.5em; font-size: clamp(30px, 3.4vw, 50px); line-height: 1.1; letter-spacing: -0.02em; text-wrap: balance; }
+p { text-wrap: pretty; }
+.button { display: inline-block; margin-top: 1.2em; padding: 14px 22px; font-size: 17px; }
+
+.left { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.left img { border-radius: 0 12px 12px 0; }
+.left p { padding: 0 var(--edge) 0 0; }
+
+.wide, .big { grid-template-columns: minmax(0, 1fr); }
+.wide { gap: clamp(20px, 3vw, 40px); }
+.wide img { height: min(80vh, 56vw); border-radius: 0; object-fit: cover; object-position: 50% 42%; }
+
+.big { font-size: clamp(22px, 2.5vw, 36px); font-weight: 600; line-height: 1.35; }
+.big p { padding-right: var(--edge); }
+.big a { color: var(--gold); text-decoration: underline 3px; text-underline-offset: 6px; }
+@media (hover: hover) and (pointer: fine) {
+  .big a:hover { color: #ffc766; }
+}
+
+/* on a phone a picture stands above its words, only our first words come before all else */
+@media (max-width: 760px) {
+  section, .left { grid-template-columns: minmax(0, 1fr); }
+  section > :not(img), .left p { padding: 0 var(--edge); }
+  section + section img { order: -1; }
+  img, .left img { border-radius: 0; }
+  .wide img { height: auto; }
+}
