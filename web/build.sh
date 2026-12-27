@@ -24,15 +24,12 @@ em++ -O3 -std=c++17 -DSLOTS="$slots" -include cstdint -Iobj -Iobj/include -Iobj/
 em++ -O3 -std=c++17 --no-entry -sEXPORTED_FUNCTIONS=_where,_state,_init,_tick,_outputs,_run \
   -o site/gates.wasm web/sim/gates.cpp
 
-cp web/*.html web/*.css web/*.js site/
 npm install --prefix obj --no-save --no-package-lock --silent three@0.188.0 @fontsource-variable/saira@6.0.0 esbuild@0.28.2
 three=obj/node_modules/three saira=obj/node_modules/@fontsource-variable/saira
-obj/node_modules/.bin/esbuild --minify --log-level=warning --outdir=site/three $three/build/three.module.js $three/build/three.core.js
-obj/node_modules/.bin/esbuild --minify --log-level=warning --outbase=$three/examples/jsm --outdir=site/three/addons \
-  $three/examples/jsm/geometries/RoundedBoxGeometry.js $three/examples/jsm/utils/BufferGeometryUtils.js
+node web/bundle.mjs
 cp $three/LICENSE site/three/
 cp $saira/files/saira-latin-wght-normal.woff2 site/fonts/saira.woff2
 cp $saira/LICENSE site/fonts/
 cp programs/*.s site/programs/
 (cd programs && ls ./*.s) | sed 's/^\.\/\(.*\)$/\1/' | jq -R . | jq -s . > site/programs/list.json
-ls -l site site/three
+ls -l site
