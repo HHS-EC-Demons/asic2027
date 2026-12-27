@@ -276,7 +276,10 @@ def cases():
 
     # programs below came after our source was frozen
     import j1850
+    import pjdl
     import test_j1850
+    import test_pjdl
+    import test_pjdl_rx
 
     yield ("caliper", "test_caliper", "both_roles", 1e6, "caliper:clk=uo0:data=uo1", r"caliper-1: (.*)",
            ["12.34mm", "-0.5in", "0.0mm", "-32.7675in", "-32.7675in"])
@@ -289,6 +292,27 @@ def cases():
             want += [" ".join(d[4:-1]), d[-1], "EOF"]
         yield (f"j1850 {speed}x", "test_j1850", f"takes_turns/speed={speed}", 1e6, "sae_j1850_vpw:data=uo0",
                r"sae_j1850_vpw-1: (\dx SOF|EOF|[0-9a-f]{2}(?: [0-9a-f]{2})*|[A-Z][a-z].*)$", want)
+    said = lambda d, end="": "INIT " + " ".join(low(d)) + end
+    answered, silent, free = test_pjdl.SENT
+    yield ("pjdl", "test_pjdl", "sends/mode=1", 2e6, "pjdl:data=io0,pjon",
+           r"(?:pjdl|pjon)-1: (INIT .*|RX \S+ - .*|.*mismatch.*)",
+           [said(answered, " WAIT 06"), "RX 44 - TX 11 - DATA 00 55 ff - ACK 06",
+            said(silent, " SHORT"), "RX 44 - TX 11 - DATA 80", said(free), "RX BC - TX 11 - DATA 01"])
+    # our chip only answers here
+    zeros, good = pjdl.packet(44, 11, [0x00, 0x77, 0xFF]), test_pjdl_rx.GOOD
+    yield ("pjdl receiver", "test_pjdl_rx", "answers/rate=1.02.*", 2e6, "pjdl:data=io0,pjon",
+           r"(?:pjdl|pjon)-1: (INIT .*|RX \S+ - .*|.*mismatch.*)",
+           [said(zeros, " WAIT 06"), "RX 44 - TX 11 - DATA 00 77 ff - ACK 06",
+            said(good, " WAIT 06"), f"RX 44 - TX 11 - DATA {good[5]:02x} - ACK 06"])
+    yield ("iec", "test_iec", "controller/n=3", 1e6, "ieee488:dio1=io2:clk=io1:atn=io0:iec_periph=yes",
+           r"ieee488-1: (/?[0-9a-f]{2}|[A-Z][a-z].*|EOI)$",
+           ["/28", "Listen 8", "Disk 0", "/f2", "Secondary 242", "Open 2", "48", "00", "49", "EOI", "/3f", "Unlisten",
+            "/48", "Talk 8", "Disk 0", "/62", "Secondary 2", "Reopen 2", "00", "ff", "a6", "EOI", "/5f", "Untalk",
+            "/29", "Listen 9", "Disk 1"])
+    yield ("iec drive", "test_iec_drive", "drive/n=3", 1e6, "ieee488:dio1=io2:clk=io1:atn=io0:iec_periph=yes",
+           r"ieee488-1: (/?[0-9a-f]{2}|[A-Z][a-z].*|EOI)$",
+           ["/28", "Listen 8", "Disk 0", "/f2", "Secondary 242", "Open 2", "00", "ff", "a6", "EOI", "/3f", "Unlisten",
+            "/48", "Talk 8", "Disk 0", "/62", "Secondary 2", "Reopen 2", "00", "ff", "a6", "EOI", "/5f", "Untalk"])
 
 
 def agree(got, want):
