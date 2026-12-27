@@ -39,6 +39,11 @@ jobs:
           git fetch -q --depth 1 origin $sha
           git checkout -q $sha -- src
           curl -sSfL --retry 5 --retry-all-errors -O https://raw.githubusercontent.com/IHP-GmbH/ihp-sg13cmos5l/$PDK/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
+      - name: check stripes
+        run: |
+          find made -name "*.gds" | head
+          /usr/bin/python3 -m venv v && v/bin/pip install -q klayout
+          v/bin/python .github/stripes.py $(find made -path "*final*" -name "*.gds" | head -1) || true
       - name: show numbers
         run: python3 .github/numbers.py made/runs/wokwi
       - name: prove
