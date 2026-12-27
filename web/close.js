@@ -191,16 +191,18 @@ export class Close {
     // a word lies on wires, in a world where y goes up
     const flat = new THREE.Group();
     flat.rotation.x = Math.PI / 2;
-    this.word = new Word(flat, "Switching", { em: 1, deep: 1 });
+    this.word = new Word(flat, "Tiny switches hold\neach dot of your drawing", { em: 1, deep: 1 });
     this.group.add(flat);
     die.group.add(this.group);
   }
 
   // goes to flip-flops of one winner, or to none
   aim(story, reel) {
-    Object.assign(this, { story, reel, turn: 0, tile: null, seat: story?.found ? seat(this.layout, { ...story, bytes: story.looks.map((i) => story.bytes[i]) }) : null });
+    const some = story?.found ? story.looks.map((i) => story.bytes[i]) : [];
+    Object.assign(this, { story, reel, tile: null, seat: some.length ? seat(this.layout, { ...story, bytes: some }) : null });
     this.group.visible = false;
     if (!this.seat) return;
+    this.turn = Math.max(0, some.findIndex((byte) => byte >> this.seat.star & 1)); // starts with light
     const { x, y, wide, mid } = this.seat, room = this.most * 0.35;
     this.origin = [x + wide / 2, y + ROW / 2].map((v, i) => v + clamp(mid[i] - v, -room, room));
     reel.near(this.origin, this.most);
@@ -226,20 +228,20 @@ export class Close {
 
   // our word lies in front of a letter's flip-flops, or as near as it fits, and bends over all below
   say() {
-    const { word, tall, most, layout, origin, seat, tile: { halls } } = this, { mid, span } = seat, em = span * (tall ? 0.12 : 0.11), all = floors(1);
+    const { word, tall, most, layout, origin, seat, tile: { halls } } = this, { mid, span } = seat, em = span * (tall ? 0.068 : 0.06), all = floors(1);
     this.said = tall;
     word.size(em, em * 0.12);
-    const place = spot(layout, seat, origin, most, word, [mid[0] - (tall ? word.long / 2 : span * 0.5), mid[1] - span * (tall ? 0.62 : 0.47)], tall ? 3 : 1);
+    const { fall } = word, place = spot(layout, seat, origin, most, word, [mid[0] - (tall ? word.long / 2 : span * 0.5), mid[1] - span * (tall ? 0.56 : 0.43) - fall], tall ? 3 : 1);
     const x = place[0] - origin[0], z = origin[1] - place[1];
     const boxes = layout.blocks.map(({ x: bx, y: by, size: [w, h] }) => [bx / 1000 + w / 2 - origin[0], origin[1] - by / 1000 - h / 2, w, h, BLOCK]);
-    const [left, right, low, high] = [x - em, x + word.long + em, -z - em, em * 1.4 - z];
+    const [left, right, low, high] = [x - em, x + word.long + em, -z - em, em * 1.4 + fall - z];
     for (const { box, what } of halls) {
       for (let i = 0; i < what.length; i += 4) {
         const x0 = box[i], y0 = box[i + 1], x1 = box[i + 2], y1 = box[i + 3];
         if (x1 > left && x0 < right && y0 < high && y1 > low) boxes.push([(x0 + x1) / 2, -(y0 + y1) / 2, x1 - x0, y1 - y0, all[what[i] & 255][1]]);
       }
     }
-    word.lay({ x, z }, drape(boxes, [x - em, z - em * 1.4, word.long + em * 2, em * 2.4], em / 24, 0.5));
+    word.lay({ x, z }, drape(boxes, [x - em, z - em * 1.4 - fall, word.long + em * 2, em * 2.4 + fall], em / 24, 0.5));
   }
 
   // makes our shapes before somebody comes near, and says if all are here
