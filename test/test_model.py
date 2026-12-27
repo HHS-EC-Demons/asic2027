@@ -1941,6 +1941,50 @@ new:    do 2 { now: d1 ; now: d0 }
         wire out=uo1
         do 1 { now: d0 }
 """, asks=[(300, "start", 0, 0, "new")])
+ask("pin of a lone listener", """
+        wire in=tape0 ck=tape0
+        mode tape
+        mark ui0
+        mov p, 30
+        do 1 { p: }
+        rewind 2
+        pin uo1, low            # once play is in real time
+        mov x, 7
+        st x, [0]
+        pin uo2, low
+        st x, [1]
+""", end=1500)
+ask("listeners meet at pin", """
+        spawn other
+        spawn other
+        spawn other
+        mov z, 0
+other:  mode tape
+        mark ui0
+        mov p, 30
+        do 1 { p: }
+        pin uo1, low
+        st p, [my]
+        halt
+""", end=1500)
+ask("two forks wait beside listeners", """
+        wire in=tape0 ck=tape0
+        mov h, gone
+        mode tape
+        mark ui0
+        mov p, 100
+        fork 13
+        blt x, 2, more
+        do 1 { p: is0 }         # false for all, and only then slots get free
+gone:   halt
+more:   mov y, x
+        fork 4                  # two of these have one free slot
+        bne x, 0, gone
+        st y, [my]
+        cut
+        mov x, 7
+        st x, [0]
+""", high=("ui0",), end=1500)
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
