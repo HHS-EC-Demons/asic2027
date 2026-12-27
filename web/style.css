@@ -12,10 +12,9 @@ body::before { content: ""; position: fixed; inset: 0; height: 100lvh; z-index: 
 /* our links stand in dark air above our board, and scroll away with our first scene */
 header { position: absolute; inset: 0 0 auto; z-index: 2; }
 
-/* each scene is one window high, our last one has two steps */
+/* each step is one window high, our last scene has two */
 main { position: relative; pointer-events: none; }
 section { height: 100svh; }
-section:last-child { height: 200svh; }
 
 /* words of our scenes are things in our 3D world, words.js lays these there, so here they are only read aloud */
 h1, h2, #answer { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
