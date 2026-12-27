@@ -16,6 +16,8 @@ const DARK = 0.05; // and when nobody sees its rest
 const GOLD = "vec3(1.0, 0.58, 0.14)", EMBER = "vec3(1.0, 0.36, 0.04)";
 // a round place where a close look shows real shapes, 1 inside
 const HOLE = "uniform vec3 hole; float inside(vec2 um) { return clamp((hole.z - distance(um, hole.xy)) / 12.0, 0.0, 1.0); }";
+// towers under a sentence and in front of it stay low and dark, so its letters stand out, flat has a middle and half a size
+const LOW = "uniform vec4 flat_; uniform float low; float full(vec2 um) { vec2 d = abs(um - flat_.xy) - flat_.zw; return 1.0 - low * (1.0 - smoothstep(0.0, 30.0, max(d.x, d.y))); }";
 
 // numbers a shader can look up
 function table(from, across, size, format, internal) {
@@ -143,7 +145,7 @@ function city(die, light) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, light);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
-      attribute uvec4 spot; attribute float seed; uniform vec3 slots[${SLOTS}], eye; uniform float rise, dim; ${NETS} ${HOLE} ${CORNER}
+      attribute uvec4 spot; attribute float seed; uniform vec3 slots[${SLOTS}], eye; uniform float rise, dim; ${NETS} ${HOLE} ${LOW} ${CORNER}
       varying vec4 vNet; varying vec3 vMe, vUm; varying vec2 vRoof;`)
       .replace("#include <beginnormal_vertex>", `
         float wide = float(spot.w & 255u);
@@ -153,22 +155,21 @@ function city(die, light) {
         uint own = spot.w >> 8;
         vNet = net(spot.z);
         vMe = own < ${SLOTS}u ? slots[own] : vec3(0.0);
-        float high = 1.6 + seed * 2.6 + rise * dim * (vNet.g * vNet.g * 60.0 + vNet.r * 7.0 + vMe.x * (2.0 + seed * seed * 13.0) + vMe.z * seed * 26.0);
+        float high = 1.6 + seed * 2.6 + rise * dim * full(mid) * (vNet.g * vNet.g * 60.0 + vNet.r * 7.0 + vMe.x * (2.0 + seed * seed * 13.0) + vMe.z * seed * 26.0);
         float sunk = inside(mid);
         vec3 transformed = vec3((float(spot.x) + mix(0.12, wide - 0.12, part.x)) * ${SITE},
           (float(spot.y) + mix(0.06, 0.94, part.y)) * ${ROW}, part.z * high * (1.0 - sunk) - sunk);
         vUm = transformed;
         vRoof = vec2(objectNormal.z, seed);`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      ${PHOTO} varying vec4 vNet; varying vec3 vMe, vUm; varying vec2 vRoof; uniform float dim, gain;`)
+      ${PHOTO} ${LOW} varying vec4 vNet; varying vec3 vMe, vUm; varying vec2 vRoof; uniform float dim, gain;`)
       .replace("#include <map_fragment>", `
         float side = 1.0 - step(0.5, vRoof.x);
         diffuseColor.rgb = seen(vUm.xy) * mix(1.5, 0.5, side);`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         vec3 warm = mix(${EMBER}, ${GOLD}, vRoof.y);
         float lit = vMe.x * (0.1 + vNet.g * 0.9 + step(0.86, vRoof.y) * 0.5) * (1.0 + vMe.z * 1.4) + vNet.g * 0.5;
-        totalEmissiveRadiance += warm * (lit * mix(1.0, 0.55, side) + vNet.r * vNet.r * 2.6 * gain) * dim;
-        totalEmissiveRadiance += vec3(1.0, 0.2, 0.04) * vMe.y * (0.5 + side);`)
+        totalEmissiveRadiance += (warm * (lit * mix(1.0, 0.55, side) + vNet.r * vNet.r * 2.6 * gain) * dim + vec3(1.0, 0.2, 0.04) * vMe.y * (0.5 + side)) * full(vUm.xy);`)
       .replace("#include <opaque_fragment>", "outgoingLight *= dim; // our city goes dark around a close look\n#include <opaque_fragment>");
   };
   for (const [i, spot] of spots.entries()) {
@@ -210,12 +211,12 @@ function trails(light, most) {
         vFar = (float(of.z) + (position.x + 0.5) * reach / 0.11) * 0.11;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(um, high, 1.0);
       }`,
-    fragmentShader: `varying vec2 vAt, vUm; varying float vFar, vGlow; uniform float dim, gain; ${HOLE}
+    fragmentShader: `varying vec2 vAt, vUm; varying float vFar, vGlow; uniform float dim, gain; ${HOLE} ${LOW}
       void main() {
         float age = -log(max(vGlow, 0.004)); // 0 as a net switches, light needs time to get along its wire
         float front = age * ${(6300 / FADE).toFixed(1)}, on = smoothstep(vFar - 6.0, vFar, front) * vGlow;
         float edge = 1.0 - vAt.x * vAt.x;
-        gl_FragColor = vec4(mix(${EMBER}, ${GOLD}, on) * on * edge * 1.7 * gain * dim * (1.0 - inside(vUm)), 1.0);
+        gl_FragColor = vec4(mix(${EMBER}, ${GOLD}, on) * on * edge * 1.7 * gain * dim * (1.0 - inside(vUm)) * full(vUm), 1.0);
       }`,
   }));
   mesh.frustumCulled = false;
@@ -326,11 +327,11 @@ export class Roof {
   }
 
   act(dt) {
-    const { die: { glow, busy, light: { slots, dim } }, soft, high, nx, nz, fall } = this;
+    const { die: { glow, busy, light: { slots, dim, low } }, soft, high, nx, nz, fall } = this;
     soft.fill(LOWEST);
     for (const [i, net, own, seed] of this.under) {
       const me = slots.value[own];
-      const tower = 1.6 + seed * 2.6 + dim.value * (busy[net] ** 2 * 60 + glow[net] * 7 + (me ? me.x * (2 + seed * seed * 13) + me.z * seed * 26 : 0));
+      const tower = 1.6 + seed * 2.6 + dim.value * (1 - low.value) * (busy[net] ** 2 * 60 + glow[net] * 7 + (me ? me.x * (2 + seed * seed * 13) + me.z * seed * 26 : 0));
       if (tower > soft[i]) soft[i] = tower;
     }
     spread(soft, nx, nz, fall);
@@ -358,7 +359,7 @@ export class Die {
     this.photo = new Photo(renderer, die, tables, Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize));
     this.light = {
       ...tables, slots, nets: { value: this.nets }, size: { value: new THREE.Vector2(die.width, die.height) }, rise: { value: 1 },
-      pixel: { value: 0.001 }, eye: { value: new THREE.Vector3() }, k: { value: this.k }, hole: { value: new THREE.Vector3(0, 0, -99) }, dim: { value: 1 }, gain: { value: 1 },
+      pixel: { value: 0.001 }, eye: { value: new THREE.Vector3() }, k: { value: this.k }, hole: { value: new THREE.Vector3(0, 0, -99) }, flat_: { value: new THREE.Vector4() }, low: { value: 0 }, dim: { value: 1 }, gain: { value: 1 },
       photo: this.photo,
     };
     this.group = new THREE.Group();
@@ -374,6 +375,12 @@ export class Die {
   // place on our board of a point in micrometres
   at(x, y, high = 0) {
     return new THREE.Vector3(x * this.k - WIDE / 2, TOP + high * this.k, this.deep / 2 - y * this.k);
+  }
+
+  // our city stays low in one place on our board, from 0 not at all to 1 flat
+  hush([x, z, w, d], part) {
+    this.light.flat_.value.set(...[x + w / 2 + WIDE / 2, this.deep / 2 - z - d / 2, w / 2, d / 2].map((v) => v / this.k));
+    this.light.low.value = part;
   }
 
   floor() {
