@@ -375,4 +375,121 @@ export class Silicon {
     gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
     gl.disable(gl.BLEND);
   }
+
+  // a picture of our scene, darker around a touched net, then light and words over it
+  over(view, w, h, { parts }) {
+    const { gl, dim, made: { shade: { program, at } } } = this;
+    parts.forEach((part, i) => {
+      gl.activeTexture(gl.TEXTURE2 + i);
+      gl.bindTexture(gl.TEXTURE_2D, part);
+    });
+    gl.bindVertexArray(this.sheets);
+    gl.disable(gl.DEPTH_TEST);
+    gl.useProgram(program);
+    gl.uniform1i(at.photo, 2);
+    gl.uniform1f(at.dim, dim);
+    gl.uniform1f(at.close, Math.min(1, Math.max(0, Math.log(view.top / view.high) / 1.2)));
+    gl.uniform1f(at.head, 56 * h / view.h);
+    gl.uniform2f(at.dots, w, h);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.enable(gl.BLEND);
+    this.lights(view, w, h);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    this.marks.draw(view, () => this.use("mark", view));
+    gl.disable(gl.BLEND);
+  }
+
+  // ---- nets that a visitor touches, light comes along from where a net begins ----
+  light(boxes, reach) {
+    return { buffer: this.buffer(new Float32Array(boxes)), n: boxes.length / 8, reach, front: 0, level: 1 };
+  }
+
+  dark(one) {
+    this.gl.deleteBuffer(one.buffer);
+  }
+
+  lights(view, w, h) {
+    const { gl, lit } = this;
+    if (!lit.length) return;
+    const at = this.use("lit", view);
+    gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
+    gl.uniform1i(at.depth, 3);
+    gl.uniform2f(at.dots, w, h);
+    gl.enableVertexAttribArray(1);
+    gl.enableVertexAttribArray(2);
+    gl.vertexAttribDivisor(2, 1);
+    for (const { buffer, n, front, level } of lit) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+      gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 32, 0);
+      gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, 16);
+      gl.uniform1f(at.front, front);
+      gl.uniform1f(at.level, level);
+      // a glow goes through whatever lies above, its wire itself does not
+      gl.uniform1f(at.glow, 1);
+      gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, n);
+      // where its pieces meet a wire is no brighter
+      gl.uniform1f(at.glow, 0);
+      gl.blendEquation(gl.MAX);
+      gl.drawElementsInstanced(gl.TRIANGLES, 18, gl.UNSIGNED_SHORT, 0, n);
+      gl.blendEquation(gl.FUNC_ADD);
+    }
+    gl.disableVertexAttribArray(1);
+    gl.disableVertexAttribArray(2);
+  }
+
+  // dots of a micrometre from which each sort of shape begins to rise, and where it stands
+  rise(view) {
+    const { best, unit, high, h } = view, now = best * unit / high, big = Math.max(1, h * best / 1350), near = unit / high;
+    // upper floors open one after another as a visitor dives
+    const there = OPEN.map(([a, b]) => { const f = Math.min(1, Math.max(0, (b - near) / (b - a))); return f * f * (3 - 2 * f); });
+    return { now, near, there, wires: [3.6 * big, 6.5 * big], vias: [13 * big, 20 * big], cells: [15 * big, 26 * big] };
+  }
+
+  // cells in sight in order of their kinds, this goes to our graphics card before anything is drawn
+  gather(view, rise) {
+    const { gl, data: { cells: { at, first }, kinds } } = this, close = this.runs(view, rise.cells[0]), counts = new Uint32Array(kinds.length + 1), seen = [];
+    const { eye, right, up, ahead, focal, w, h } = view;
+    for (const [a, b] of close) {
+      for (let i = first[a] * 4; i < first[b] * 4; i += 4) {
+        const wide = kinds[at[i + 2]].wide * SITE, x = at[i] * SITE + wide / 2 - eye[0], y = (at[i + 1] + 0.5) * ROW - eye[1], z = 0.7 - eye[2], big = (wide + ROW) * 0.5;
+        const far = ahead[0] * x + ahead[1] * y + ahead[2] * z + big;
+        if (Math.abs(right[0] * x + right[1] * y) - big > far * w / 2 / focal || Math.abs(up[0] * x + up[1] * y + up[2] * z) - big > far * h / 2 / focal) continue;
+        seen.push(i);
+        counts[at[i + 2] + 1]++;
+      }
+    }
+    if (!seen.length) return null;
+    for (let k = 0; k < kinds.length; k++) counts[k + 1] += counts[k];
+    const next = counts.slice(), out = new Uint16Array(seen.length * 4);
+    for (const i of seen) {
+      const to = next[at[i + 2]]++ * 4;
+      for (let k = 0; k < 4; k++) out[to + k] = at[i + k];
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.near);
+    gl.bufferData(gl.ARRAY_BUFFER, out, gl.DYNAMIC_DRAW);
+    return counts;
+  }
+
+  // each shape of these, all cells of one kind at once
+  cells(view, rise, counts) {
+    if (!counts) return;
+    const { gl } = this, at = this.use(rise.near > 16 ? "cell" : "farCell", view), [[m, thick]] = FLOORS;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.shapes);
+    gl.uniform1i(at.shapes, 1);
+    gl.uniform2f(at.rise, ...rise.cells);
+    gl.uniform2fv(at.deep, [-0.3, 0.32, 0.02, 0.18, 0.02, m - 0.02, m, thick, 0.01, 0.2, 0.01, 0.2]);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.near);
+    gl.enableVertexAttribArray(1);
+    for (const [k, { first, wide, all, few }] of this.kinds.entries()) {
+      const many = counts[k + 1] - counts[k];
+      if (!many) continue;
+      gl.uniform1i(at.first, first);
+      gl.uniform1f(at.wide, wide);
+      gl.vertexAttribIPointer(1, 4, gl.UNSIGNED_SHORT, 8, counts[k] * 8);
+      const shapes = rise.now > rise.cells[1] ? all : few;
+      gl.drawElementsInstanced(gl.TRIANGLES, shapes * 18, gl.UNSIGNED_SHORT, 0, many);
+      this.near_ += shapes * many;
+    }
+  }
 }
