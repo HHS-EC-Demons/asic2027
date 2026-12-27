@@ -302,3 +302,90 @@ def case(seed, threads, world, only=None):
     waves = [x for x in waves if only is None or x[1] in only]
     return Case(prog, waves, starts=[prog.labels[t[0].split(":")[0]] for t in threads], ui=ui, uio=uio, end=END,
                 mem=[(0, 128), (256, 224)], peek=True)
+
+
+async def differ(b, c):
+    """what a replay says, or None for a program without a defined result"""
+    rtl = await on_rtl(b, c)
+    m, off, count = replay(rtl, c, cover.Cover)
+    return None if m.clash else off, count
+
+
+async def shrink(b, seed, threads, world, seconds=60):
+    """drops threads, then lines, then waves, while a difference stays"""
+    began = time.time()
+
+    async def fails(threads, only=None):
+        try:
+            return time.time() - began < seconds and bool((await differ(b, case(seed, threads, world, only)))[0])
+        except asm.AsmError:
+            return False
+
+    for t in threads:
+        if await fails([t]):
+            threads = [t]
+            break
+    for size in 32, 16, 8, 4, 2, 1:
+        for k, i in [(k, i) for k, t in enumerate(threads) for i in range(1, len(t), size)]:
+            t = threads[k]
+            empty = [x.split(":")[0] + ":" for x in t[i:i + size]]
+            less = [*threads[:k], t[:i] + empty + t[i + size:], *threads[k + 1:]]
+            if empty != t[i:i + size] and await fails(less):
+                threads = less
+    only = {x[1] for x in world[2]}
+    for w in sorted(only):
+        if await fails(threads, only - {w}):
+            only -= {w}
+    return threads, only
+
+
+def show(name, c, off):
+    print(f"FUZZ {name} differs {len(off)} times, ui {c.ui:x} uio {c.uio:x}")
+    for x in off[:6]:
+        print(f"FUZZ    {x}")
+    for w in sorted({x[1] for x in c.waves}):
+        print(f"FUZZ    wire {w} toggles at {[k for k, x, _ in c.waves if x == w][:40]}")
+
+
+async def one(b, seed):
+    """whether a program differs, and a count"""
+    threads, world = image(seed)
+    c = case(seed, threads, world)
+    off, count = await differ(b, c)
+    if off:
+        show(f"loose {seed}", c, off)
+        less, only = await shrink(b, seed, threads, world)
+        c = case(seed, less, world, only)
+        show(f"loose {seed} short", c, (await differ(b, c))[0] or [])
+        for t in less:
+            print("\n".join(f"FUZZ    {x}" for x in t if x.split(":", 1)[1].strip() or x == t[0]))
+    return off, count, len(threads)
+
+
+async def many(b, profiles, tally, seconds, first):
+    began, unclear = time.time(), 0
+    seeds = [int(fuzz_run.ONE)] if fuzz_run.ONE else itertools.count(first + fuzz_run.PART, fuzz_run.CORES)
+    for seed in seeds:
+        if time.time() - began > seconds or len(tally.wrong) == 5:
+            break
+        tally.images += 1
+        try:
+            off, count, threads = await one(b, seed)
+        except Exception:
+            print(f"FUZZ loose {seed} stopped")
+            traceback.print_exc()
+            off, count, threads = True, {}, 0
+        if off is None:
+            unclear += 1
+            continue
+        tally.runs += 1
+        tally.threads += threads
+        tally.clocks += END
+        tally.count.update(count)
+        if off:
+            tally.wrong.append(seed)
+    print(f"FUZZ {unclear} programs without a defined result")
+
+
+async def run(dut, **kw):
+    await fuzz_run.run(dut, "loose", many=many, **kw)

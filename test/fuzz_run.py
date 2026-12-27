@@ -75,6 +75,10 @@ async def one(b, tally, seed, profile, turn, kept, load):
 
 
 async def many(b, profiles, tally, seconds, first):
+    if ONE:
+        profile, seed, turn = ONE.split()
+        await one(b, tally, int(seed), profile, int(turn), {}, True)
+        return
     began, i, kept = time.time(), PART, {}
     while time.time() - began < seconds:
         profile = profiles[i // CORES % len(profiles)]
@@ -95,16 +99,12 @@ def helpers():
                                        env=env | {"FUZZ_PART": str(i)})
 
 
-async def run(dut, *profiles, seconds=240, first=0):
+async def run(dut, *profiles, seconds=240, first=0, many=many):
     tally = Tally()
     team = list(helpers()) if PART == 0 and not ONE else []
     b = Bench(dut)
     await b.start()
-    if ONE:
-        profile, seed, turn = ONE.split()
-        await one(b, tally, int(seed), profile, int(turn), {}, True)
-    else:
-        await many(b, profiles, tally, seconds, first)
+    await many(b, profiles, tally, seconds, first)
     hits = cover.Cover.hits
     if PART:
         with open(f"fuzz_{PART}.pickle", "wb") as f:
