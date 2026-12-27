@@ -15,8 +15,12 @@ import { LISTEN, TYPE } from "./story.js";
 
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const ease = (x) => { const v = clamp(x); return v * v * v * (v * (v * 6 - 15) + 10); };
+// a cut between two shots of our film, quick in its middle and soft at both ends
+const swift = (x) => { const v = clamp(x); return v < 0.5 ? 8 * v ** 4 : 1 - 8 * (1 - v) ** 4; };
 const mix = (a, b, f) => a + (b - a) * f;
 const RAD = Math.PI / 180;
+const FOLLOW = 12; // how fast our camera follows a scroll, nearly there after 5 / 12 seconds
+const BACK = 6; // and how fast our board turns back after a drag
 
 // where a camera stands, looks and how open its lens is, plus how far our lid is off
 const shot = (from, to, fov, blur, lid) => ({ from, to, fov, blur, lid });
@@ -83,7 +87,7 @@ function sky(renderer) {
 
 export class Stage {
   constructor(canvas, { calm, told, typed }) {
-    Object.assign(this, { canvas, calm, told, typed, story: null, text: "", film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, hold: 0 });
+    Object.assign(this, { canvas, calm, told, typed, story: null, text: "", film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0 });
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
     this.renderer = renderer;
     renderer.shadowMap.enabled = true;
@@ -182,7 +186,8 @@ export class Stage {
         e.preventDefault();
         return this.typed(letter);
       }
-      from = [e.clientX, e.clientY];
+      from = [e.clientX, e.clientY, e.timeStamp];
+      this.held = true;
       this.spin = 0;
     });
     area.addEventListener("pointermove", (e) => {
@@ -190,14 +195,21 @@ export class Stage {
         if (e.pointerType === "mouse") this.canvas.classList.toggle("key", Boolean(key(e)));
         return;
       }
-      this.spin = -(e.clientX - from[0]) * 0.006;
-      this.turn += this.spin;
+      const turn = -(e.clientX - from[0]) * 0.006;
+      this.turn += turn;
+      this.spin = mix(this.spin, turn * 1000 / Math.max(4, e.timeStamp - from[2]), 0.5);
       if (e.pointerType === "mouse") this.tilt = clamp(this.tilt + (e.clientY - from[1]) * 0.003, -0.5, 0.35);
-      from = [e.clientX, e.clientY];
-      this.hold = 1.2;
+      from = [e.clientX, e.clientY, e.timeStamp];
       this.dirty = true;
     });
-    for (const name of ["pointerup", "pointercancel"]) area.addEventListener(name, () => (from = null));
+    for (const name of ["pointerup", "pointercancel"]) {
+      area.addEventListener(name, (e) => {
+        if (from && e.timeStamp - from[2] > 60) this.spin = 0; // a hand that stopped first throws nothing
+        from = null;
+        this.held = false;
+        this.hold = 0.6;
+      });
+    }
   }
 
   // letters a visitor typed, nothing is sent yet
@@ -264,15 +276,19 @@ export class Stage {
   }
 
   look(dt) {
-    const goal = this.goal(), f = this.calm || !this.pose ? 1 : 1 - Math.exp(-dt * 3.6);
-    this.pose = this.pose ? between(this.pose, goal, f) : goal;
+    // one step after another makes a spring without a bounce, it starts as softly as it lands
+    const goal = this.goal(), f = this.calm || !this.pose ? 1 : 1 - Math.exp(-dt * FOLLOW);
+    this.lead = f < 1 ? between(this.lead, goal, f) : goal;
+    this.pose = f < 1 ? between(this.pose, this.lead, f) : goal;
     const { from, to, fov } = this.pose;
-    if (this.hold > 0) this.hold -= dt;
-    else {
-      this.turn = Math.atan2(Math.sin(this.turn), Math.cos(this.turn)) * Math.exp(-dt * 1.1);
-      this.tilt *= Math.exp(-dt * 1.1);
+    // a flick turns our board on, then a spring brings it back
+    if (!this.held) {
+      const pull = (this.hold -= dt) > 0 ? 0 : BACK;
+      this.turn = Math.atan2(Math.sin(this.turn), Math.cos(this.turn));
+      this.spin -= (pull * pull * this.turn + 2 * Math.max(pull, 2) * this.spin) * dt;
+      this.turn += this.spin * dt;
+      if (pull) this.tilt *= Math.exp(-dt * pull);
     }
-    if (this.hold > 0 && this.spin) this.turn += this.spin * 0.2;
     const sway = this.calm ? 0 : Math.sin(this.clock * 0.23) * 0.05;
     const x = from[0] - to[0], y = from[1] - to[1], z = from[2] - to[2];
     const flat = Math.hypot(x, z), far = Math.hypot(flat, y);
