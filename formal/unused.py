@@ -439,22 +439,25 @@ def look(site):
     return f"UNUSED {name}.v:{line}\t{what}\t{found}\t{time.time() - began:.0f} s"
 
 
-def main():
-    """both proofs about our rules themselves"""
+def main(part=0, parts=1):
+    """both proofs about our rules themselves, or one part of these"""
     start()
     print(len(rules.now), "of", len(rules.net.flops), "registers only matter at times", flush=True)
     if not always(rules):
         sys.exit("FAIL a rule may stop to hold")
     print("PROVED rules on states hold from reset on", flush=True)
     twin, rules.tell = ready(mutants.SRC), True
-    if wrong := unsettled(rules, twin, [n for n in twin.want if not n.endswith(".reset")]):
+    todo = sorted(n for n in twin.want if not n.endswith(".reset"))
+    todo = todo[len(todo) * part // parts:len(todo) * (part + 1) // parts]
+    print(len(todo), "results from", todo[0], "to", todo[-1], flush=True)
+    if wrong := unsettled(rules, twin, todo):
         sys.exit(f"FAIL {len(wrong)} results may read a level while its condition says no, {group(wrong)}")
     print("PROVED no result reads a register while its level does not matter", flush=True)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) == 1:
-        main()
+    if len(sys.argv) < 4:
+        main(*map(int, sys.argv[1:]))
     else:
         part, parts, how = int(sys.argv[1]), int(sys.argv[2]), mutants.ends(sys.argv[3:])
         todo = [s for s in mutants.every() if how.get((f"{s[0]}.v:{s[1]}", s[2])) == "missed"]
