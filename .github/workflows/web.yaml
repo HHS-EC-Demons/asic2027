@@ -15,11 +15,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [iphone, mac]
+        kind: [iphone, mac, macmove]
     steps:
       - uses: actions/checkout@v7
       - run: sw_vers; xcodebuild -version; xcrun simctl list devices available | grep -E "^--|iPhone" | tail -20
       - run: sudo safaridriver --enable
+      - if: matrix.kind == 'macmove'
+        run: |
+          defaults read com.apple.universalaccess reduceMotion || true
+          defaults write com.apple.universalaccess reduceMotion -bool false || sudo defaults write com.apple.universalaccess reduceMotion -bool false || true
+          defaults read com.apple.universalaccess reduceMotion || true
       - if: matrix.kind == 'iphone'
         run: |
           id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("^iPhone 1[67]"))][0].udid')

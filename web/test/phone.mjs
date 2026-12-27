@@ -37,6 +37,7 @@ try {
   await call("POST", `${base}/timeouts`, { script: 60000 });
   if (!phone) await call("POST", `${base}/window/rect`, { width: 1440, height: 900 }).catch(() => {});
   await call("POST", `${base}/url`, { url: home + "?device=uart" });
+  for (let i = 0; i < 60; i++) if (await run((h) => location.href.startsWith(h) && document.readyState !== "loading", home).catch(() => false)) break; else await wait(100);
   await run(() => {
     window.faults = [];
     addEventListener("error", (e) => window.faults.push("error " + e.message));
@@ -44,7 +45,7 @@ try {
     for (const k of ["error", "warn"]) { const old = console[k]; console[k] = (...a) => { window.faults.push(k + " " + a.join(" ").slice(0, 600)); old.apply(console, a); }; }
     return location.href;
   });
-  console.log(kind, at(), "page asked for");
+  console.log(kind, at(), "page has begun", JSON.stringify(await run(() => ({ calm: matchMedia("(prefers-reduced-motion: reduce)").matches, hidden: document.hidden, href: location.href }))));
   await until("still or 3D seen", () => document.readyState !== "loading" && document.querySelector("#send") !== null);
   await until("3D is on", () => document.body.classList.contains("live") || document.body.classList.contains("flat"));
   await until("our chip has answered", () => Boolean(document.getElementById("scene").stage?.story));
@@ -54,13 +55,25 @@ try {
     const bad = s.renderer.info.programs.filter((p) => !gl.getProgramParameter(p.program, gl.LINK_STATUS)).map((p) => p.name);
     return { agent: navigator.userAgent, size: [innerWidth, innerHeight, devicePixelRatio], canvas: [s.canvas.width, s.canvas.height], gpu: info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL), programs: s.renderer.info.programs.length, bad, error: gl.getError(), classes: document.body.className };
   })));
+  const probe = async (what) => console.log(kind, "probe", what, JSON.stringify(await run(() => {
+    const s = document.getElementById("scene").stage, out = { t: s.t, scroll: s.scroll, y: scrollY, dirty: s.dirty, seen: s.seen, film: s.film, story: Boolean(s.story), picture: s.picture, reel: s.reel?.n, lid: s.lid, from: s.pose?.from, faults: window.faults.slice(0, 6) };
+    for (const [name, f] of [["look", () => s.look(0.016)], ["act", () => s.act(0.016)], ["draw", () => s.lens.render(s.scene, s.camera, { focus: s.far, open: s.pose.blur, shine: 0.55 })]]) {
+      try { f(); } catch (e) { out[name] = `${e.name} ${e.message} ${e.stack}`.slice(0, 700); }
+    }
+    out.error = s.renderer.getContext().getError();
+    return out;
+  })));
   const rate = () => later(function (done) { let n = 0; const t = performance.now(), f = () => { n++; performance.now() - t > 3000 ? done(Math.round(n / (performance.now() - t) * 1000)) : requestAnimationFrame(f); }; requestAnimationFrame(f); });
   console.log(kind, at(), "frames a second", await rate());
   await picture("title");
+  await probe("title");
+  await wait(500);
+  await picture("probed");
   for (const n of [1, 2, 3, 4, 5]) {
     await run((k) => scrollTo(0, k * document.querySelector("section").offsetHeight), n);
     await wait(phone ? 6000 : 5000);
     await picture("stop" + n);
+    await probe("stop" + n);
   }
   await run(() => scrollTo(0, 0));
   await wait(5000);
