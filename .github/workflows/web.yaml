@@ -2,119 +2,39 @@ name: web
 
 on:
   push:
+    branches: [trial]
     paths:
-      - src/**
-      - programs/**
-      - tools/asm.py
-      - test/sram_model/**
-      - web/**
+      - web/test/freeze.mjs
       - .github/workflows/web.yaml
   workflow_dispatch:
-    inputs:
-      layout:
-        description: number of a gds run to show, or none for last good one
-
-concurrency:
-  group: web-${{ github.ref }}
-  cancel-in-progress: true
-
-env:
-  EMSDK: 7.0.5
-  PLAYWRIGHT: 1.66.1
 
 jobs:
-  site:
+  freeze:
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
-    permissions:
-      actions: read
-      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1]
+    env:
+      PLAYWRIGHT: 1.66.1
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: compare assemblers
-        run: node web/test/asm.mjs
-      - name: get emscripten
-        run: |
-          git clone -q --depth 1 -b $EMSDK https://github.com/emscripten-core/emsdk ~/emsdk
-          ~/emsdk/emsdk install $EMSDK
-          ~/emsdk/emsdk activate $EMSDK
-      - name: build
-        id: build
-        run: |
-          . ~/emsdk/emsdk_env.sh
-          web/build.sh
-      - name: race devices without a browser
-        run: node web/test/race.mjs
-      - name: take chip, programs and layout of one version
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-        run: |
-          gh run download $(gh run list -w pack.yaml -b bus -s success -L 1 --json databaseId --jq '.[0].databaseId') -n die -D pack
-          rm -r site/programs
-          cp -r pack/* site/
-      - name: draw stills, then race devices in chromium
-        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
-        run: |
+      - run: gh run download 52050764192 -n site -D site
+      - run: |
           npm install --no-save --no-package-lock --silent playwright@$PLAYWRIGHT
           npx playwright install --with-deps chromium > /dev/null
-          node web/test/still.mjs
-          node web/test/page.mjs || bad=1
-          node web/test/letters.mjs & letters=$!
-          node web/test/lab.mjs || bad=1
-          wait $letters || bad=1
-          exit ${bad:-0}
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: site
-          path: site
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: shots
-          path: shots/*.png
-
-  # our page at /, a 3d view of our layout at /chip/
-  publish:
-    needs: site
-    if: github.ref == 'refs/heads/main'
-    runs-on: ubuntu-26.04
-    permissions:
-      actions: read
-      contents: read
-      pages: write
-      id-token: write
-    environment: github-pages
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: actions/download-artifact@v8
-        with:
-          name: site
-          path: site
-      - name: add layout
-        env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          RUN: ${{ inputs.layout }}
+      - if: matrix.part == 0
         run: |
-          [ -n "$RUN" ] || RUN=$(gh run list -w gds.yaml -b main -s success -L 1 --json databaseId --jq '.[0].databaseId // empty')
-          [ -n "$RUN" ] || exit 0
-          # only a layout of this very chip
-          made=$(gh run view $RUN --json headSha --jq .headSha)
-          git diff --quiet $made HEAD -- src info.yaml || { echo "no layout of this version yet"; exit 0; }
-          gh run download $RUN -n tt_submission -D made
-          gh run download $RUN -n gds_render -D site/chip
-          cp made/tt_submission/*.oas site/chip/chip.oas
-          view="https://gds-viewer.tinytapeout.com/?pdk=$(jq -r .PDK made/tt_submission/pdk.json)&model="
-          echo "<!doctype html><title>chip layout</title><script>location.replace('$view' + encodeURIComponent(new URL('chip.oas', location.href)))</script>" > site/chip/index.html
-          sed -i 's|>Code</a>|&<a href="chip/">Layout</a>|' site/index.html site/lab.html
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: site
-      - uses: actions/deploy-pages@v5
+          node web/test/freeze.mjs alone full
+          node web/test/letters.mjs > /dev/null & node web/test/freeze.mjs beside full
+          node web/test/freeze.mjs view view
+      - if: matrix.part == 1
+        run: |
+          node web/test/freeze.mjs without none
+          node web/test/freeze.mjs nogpu full --disable-gpu
+          node web/test/freeze.mjs soft full --disable-gpu-compositing
