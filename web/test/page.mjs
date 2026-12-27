@@ -1,5 +1,5 @@
 // sends messages through our front page, with 3D and without
-import { end, fault, home, launch, loads, measure, open, shoot } from "./site.mjs";
+import { end, fault, home, launch, loads, measure, open, shoot, start } from "./site.mjs";
 
 const read = (page) => page.waitForFunction(() => !["busy", undefined].includes(document.body.dataset.state), null, { timeout: 120000 });
 
@@ -119,9 +119,8 @@ const alone = new Promise((done) => (counted = done));
 await Promise.all([["wide", 1280, 760, "uart"], ["phone", 390, 844, "spi"]].map(async ([size, width, height, kind]) => {
   const page = await open(three, width, height, { reducedMotion: "reduce", quiet: /GPU stall|GL Driver Message|KHR_parallel_shader_compile/ });
   if (size === "phone") await alone;
-  await page.goto(`${home}?device=${kind}`);
-  await page.waitForFunction(() => document.getElementById("scene").stage?.story, null, { timeout: 180000 })
-    .catch(() => fault(`${size} has no 3D view`));
+  await start(page, size, `${home}?device=${kind}`, "core.wasm");
+  if (!(await page.evaluate(() => document.getElementById("scene").stage?.story))) fault(`${size} has no 3D view`);
   if (size === "wide") {
     const { files, bytes } = loads;
     console.log(`first visit loads ${files} files with ${bytes} bytes`);
@@ -144,9 +143,13 @@ await Promise.all([["wide", 1280, 760, "uart"], ["phone", 390, 844, "spi"]].map(
     seen.push(await visit(i));
     await shoot(page, `front-${size}-${i}`, false);
   }
+  // our page ends with our whole board, and our form works there too
+  await send(page, `${size} at its end`, "one more");
+  if (await page.evaluate(() => scrollY < innerHeight)) fault(`${size} left its end for a message`);
   for (const bad of await page.evaluate(room)) fault(`${size} word of guess ${bad}`);
+  const before = await visit(0);
   await page.evaluate(forget);
-  const light = [seen[0], await visit(0)].map((a) => a.light.toFixed(1)), lid = await page.evaluate(late), { signs } = await visit(2);
+  const light = [before, await visit(0)].map((a) => a.light.toFixed(1)), lid = await page.evaluate(late), { signs } = await visit(2);
   if (Math.abs(light[0] - light[1]) > 1) fault(`${size} came back with light ${light[1]}, not ${light[0]}`);
   if (lid !== 0) fault(`${size} threw its lid to ${lid}`);
   if (seen[2].signs < 1 || signs < 1) fault(`${size} hides its question screens`);

@@ -1,5 +1,5 @@
 // looks at our layout with a mouse, fingers and keys, from a whole chip down to single cells
-import { end, fault, home, launch, measure, open, shoot } from "./site.mjs";
+import { end, fault, home, launch, measure, open, shoot, start } from "./site.mjs";
 
 const NONE = 0xffff, calm = { reducedMotion: "reduce", quiet: /GPU stall|GL Driver Message|KHR_parallel/ };
 const close = (a, b, far) => Math.abs(a - b) <= far;
@@ -40,8 +40,8 @@ const wire = ([x, y, reach, floor]) => {
 
 async function visit(browser, name, width, height, phone) {
   const page = await open(browser, width, height, { ...calm, ...phone && { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } });
-  await page.goto(`${home}chip/`);
-  await page.waitForFunction(() => document.getElementById("map").view, null, { timeout: 180000 }).catch(() => fault(`${name} has no 3D`));
+  await start(page, name, `${home}chip/`, "die.bin");
+  if (!(await page.evaluate(() => document.getElementById("map").view))) fault(`${name} has no 3D`);
   await measure(page, name);
   const first = await page.evaluate(look), check = (good, text) => good || fault(`${name} ${text}`);
   check(close(first.high, first.top, 1), `starts ${first.high} um high, not ${first.top}`);

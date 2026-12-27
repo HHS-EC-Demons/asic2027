@@ -42,6 +42,28 @@ export async function open(browser, width, height, { quiet = /^$/, ...options } 
   return page;
 }
 
+// opens a page with one file held back, and until that file comes no wheel, click or key may change anything
+export async function start(page, name, url, file) {
+  const shut = () => page.evaluate(() => document.documentElement.classList.contains("loading"));
+  const state = () => page.evaluate(() => [scrollY, document.activeElement.tagName, location.href, ...Array.from(document.querySelectorAll("input"), (el) => el.value)].join());
+  let go;
+  const held = new Promise((done) => (go = done));
+  await page.route((at) => at.pathname.endsWith(file), (route) => held.then(() => route.continue()));
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  const first = await state();
+  await page.mouse.move(200, 300);
+  await page.mouse.wheel(0, 900);
+  await page.mouse.click(200, 300);
+  for (const key of ["PageDown", "x", "Tab", "Enter"]) await page.keyboard.press(key);
+  const then = await state();
+  if (!(await shut())) fault(`${name} opened without ${file}`);
+  if (then !== first) fault(`${name} went from ${first} to ${then} while loading`);
+  go();
+  await page.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 180000 }).catch(() => fault(`${name} never opened`));
+  const full = await page.getAttribute("#load", "aria-valuenow");
+  if (full !== "100") fault(`${name} opened at ${full} percent`);
+}
+
 // nothing may stick out sideways and no text may be smaller than 12 px
 export async function measure(page, name) {
   const found = await page.evaluate(() => {

@@ -1,5 +1,5 @@
 // races one device of each kind in our lab page, runs every program and saves pictures
-import { end, fault, home, launch, measure, open, shoot } from "./site.mjs";
+import { end, fault, home, launch, measure, open, shoot, start } from "./site.mjs";
 
 const lab = `${home}lab.html`;
 const browser = await launch();
@@ -12,7 +12,7 @@ const DEVICES = [
 
 for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) {
   const page = await open(browser, width, height, size === "wide" ? {} : { reducedMotion: "reduce" });
-  await page.goto(lab);
+  await start(page, `lab at ${size}`, lab, "core.wasm");
   const done = () => page.waitForFunction(() => document.querySelector("#count").textContent.includes("bytes read"), null, { timeout: 90000 });
   await done(); // a first race starts by itself
   await shoot(page, `first-${size}`);
