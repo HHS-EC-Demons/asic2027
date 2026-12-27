@@ -128,11 +128,14 @@ export class Word {
 // a soft sheet over boxes, each with a middle, a size and a top, steep is how fast it can fall beside them
 export function drape(boxes, [x0, z0, w, d], step, steep) {
   const nx = Math.ceil(w / step) + 1, nz = Math.ceil(d / step) + 1, field = new Float32Array(nx * nz);
+  // points of our grid that a box covers, a thin one takes its nearest point
+  const covers = (mid, size, from, n) => {
+    const a = (mid - size / 2 - from) / step, b = (mid + size / 2 - from) / step, thin = Math.ceil(a) > Math.floor(b), near = Math.round((a + b) / 2);
+    return [Math.max(0, thin ? near : Math.ceil(a)), Math.min(n - 1, thin ? near : Math.floor(b))];
+  };
   for (const [x, z, bw, bd, top] of boxes) {
-    const [a, b] = [x - bw / 2, x + bw / 2].map((v) => (v - x0) / step), [e, f] = [z - bd / 2, z + bd / 2].map((v) => (v - z0) / step);
-    for (let k = Math.max(0, Math.ceil(e)); k <= Math.min(nz - 1, f); k++) {
-      for (let i = Math.max(0, Math.ceil(a)); i <= Math.min(nx - 1, b); i++) field[k * nx + i] = Math.max(field[k * nx + i], top);
-    }
+    const [a, b] = covers(x, bw, x0, nx), [e, f] = covers(z, bd, z0, nz);
+    for (let k = e; k <= f; k++) for (let i = a; i <= b; i++) field[k * nx + i] = Math.max(field[k * nx + i], top);
   }
   spread(field, nx, nz, steep * step);
   for (let i = 0; i < 4; i++) soften(field, nx, nz);
