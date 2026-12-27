@@ -83,9 +83,14 @@ def cases():
     import lin
     import onewire
     import test_can
+    import test_dsi
     import test_flash
     import test_midi
+    import test_miller
+    import test_ook
+    import test_rc_encode
     import test_sbus
+    import test_sdq
     import test_spdif
     import test_uart
     import test_usb
@@ -273,6 +278,68 @@ def cases():
             line("Page program", 0xFE, [0xA1, 0xB2, 0xC3]), line("Read data", 0xFD, near(done, 0xFD, 5)),
             line("Page program", 0x20, [0]), line("Fast read data", 0x20, [done[0x20]]),
             line("Read data", 0x33, near(done, 0x33, 2)), line("Fast read data", 0x7F, near(done, 0x7F, 2))])
+
+    # programs below came after our source was frozen
+    yield ("dsi", "test_dsi", "real_rate", 1e6, "dsi:dsi=uo0", r"dsi-1: ((?:Startbit|Data|Level): .*)",
+           ["Startbit: 0", "Startbit: 0", "Data: 5B", "Level: 35%"])
+    fours = lambda bits: "".join(f"{b} " if i % 4 == 3 else str(b) for i, b in enumerate(bits))
+    for plain, edge in enumerate(("falling", "either")):
+        yield ("miller plain" if plain else "miller", "test_miller", f"both_ways/plain={plain}", 1e7,
+               f"miller:data=uo0:baudrate=106000:edge={edge}", r"miller-1: ([01 ]{5,})$",
+               [fours(test_miller.bits(*f)) for f in test_miller.FRAMES])
+    # a code after a first one, which this decoder reads half a pulse late
+    inputs, key = test_rc_encode.KEYS
+    yield ("pt2262", "test_rc_encode", "both_ways", (2e6, 2e5), "rc_encode:data=uo0", r"rc_encode-1: ([01fU])$",
+           [..., *inputs, ...])
+    v = int(key[:20][::-1], 2)
+    yield ("ev1527", "test_rc_encode", "both_ways", (2e6, 2e5), "rc_encode:data=uo0:linecoding=xx1527",
+           r"rc_encode-1: +(Address .*|K0 .*)",
+           [..., f"Address 0x{v & 255:X} {v >> 8 & 255:X} {v >> 16:X}",
+            ", ".join(f"K{i} = {b}" for i, b in enumerate(key[20:])), ...])
+    # a dot of 25 us stands for 100 ms
+    yield ("morse", "test_morse", "both_ways", (2e6, 500), "morse:data=uo0", r"morse-1: (\w{3,}|[.],.*)$",
+           "the quick brown fox jumps over lazy dogs 12345 67890".split() + [".,:?\u2019-/()\u201c \u201d=+@"])
+    said = r"qi-1: ((?:Signal|Control|Configuration|Identification|Proprietary|Checksum).*)"
+    yield ("qi", "test_qi", "real_rate", 2e5, "qi:qi=uo0", said, ["Signal Strength: 90", "Checksum OK"])
+    yield ("qi packets", "test_qi", "all_lengths", (2e6, 1e5), "qi:qi=uo0", said, [x for v in (
+        "Signal Strength: 200", "Control Error: -11",
+        "Configuration: Power Class = 0, Maximum Power = 10, Prop = 0,Count = 0, Window Size = 8, Window Offset = 3",
+        "Identification: Version = 1.2, Manufacturer = 00ff, Device = 7fff00a5",
+        "Proprietary") for x in (v, "Checksum OK")])
+    # both ends share a wire, and tests go on with broken requests and answers
+    talk = lambda *parts: [x for v in parts for x in ["Break"] + [f"Byte: 0x{b:02x}" for b in v + [test_sdq.crc(v)]]]
+    yield ("sdq host", "test_sdq", "host", 1e7, "sdq:sdq=io0", r"sdq-1: (Byte: .*|Break)$",
+           [x for ask, answer, _ in test_sdq.TALKS for x in talk(ask, answer)] + [...])
+    yield ("sdq accessory", "test_sdq", "accessory", 1e7, "sdq:sdq=io0", r"sdq-1: (Byte: .*|Break)$",
+           [x for number in test_sdq.IDS for x in talk([0x74, 0, 2], [0x75] + number)] + [...])
+    yield ("dcf77", "test_dcf77", "both_ways", (1e6, 200), "dcf77:data=uo0", r"dcf77-1: (?!Unknown|Bit)(.*: .*)", [
+        "Special bits: 10110100101101", "Call bit: not set", "Summer time announcement: not active",
+        "CEST: not in effect", "CET: in effect", "Leap second announcement: not active", "Minutes: 59",
+        "Minute parity: OK", "Hours: 23", "Hour parity: OK", "Day: 31", "Day of week: 4 (Thursday)",
+        "Month: 12 (December)", "Year: 26", "Date parity: OK"])
+    yield ("em4100", "test_em4100", "real_rate", 1e6, "em4100:data=uo0:polarity=active-low", r"em4100-1: (Tag: .*)",
+           ["Tag: 0102ABCDEF"])
+    yield ("t55xx", "test_t55xx", "real_rate", 2e6, "t55xx:data=uo0", r"t55xx-1: (\w[^:]*: .*)", [
+        "Opcode: 10", "Lock: 0", "Data: 148040", "Addr: 0", "Safer Key: 0", "Data Bit Rate: RF/64",
+        "Modulation: Manchester", "PSK-CF: RF/2", "AOR: 0", "Max-Block: 2", "PWD: 0", "ST-sequence terminator: 0",
+        "POR delay: 0"])
+    yield ("t55xx tag", "test_t55xx", "blocks", (5e6, 1e6), "em4100:data=uo0:polarity=active-low:datarate=16",
+           r"em4100-1: (Tag: .*)", ["Tag: 5E3A096533"])     # its first frame only tells a decoder where bits start
+    yield ("em4305", "test_em4305", "real_rate", 2e6, "em4305:data=uo0:w_zero_on_min=13",
+           r"em4305-1: (Write word|Addr: .*|Data: .*|.* parity .*|Stop .*)", [
+               "Write word", "Row parity OK", "Addr: 5", "Row parity OK",
+               # bytes of 0xcafe1234 from low to high, but this decoder takes a first bit as highest
+               *(x for v in ("2C", "48", "7F", "53") for x in (f"Data: {v}", "Row parity OK")),
+               "Column parity OK", "Stop bit"])
+    yield ("em4305 tag", "test_em4305_tag", "card_words", (4e6, 1e6), "em4100:data=uo0:polarity=active-low:datarate=16",
+           r"em4100-1: (Tag: .*)", [..., "Tag: 5E3A096533", ...])
+    total = [sum(v) for v in test_ook.SENT]
+    yield ("ook", "test_ook", "both_ways", (1e6, 1e5), "ook:data=uo0,ook_oregon",
+           "ook_oregon-1: (SensorID: .*|RollingCode: .*|Ch \\d|Batt .*|.*\u2103|Hum .*|Checksum .*)", [
+               "SensorID: f824", "RollingCode: 5c", "Ch 2", "Batt OK", "+21.5\u2103", "Hum 47%",
+               f"Checksum OK Calc {total[0]:X} Rx {total[0]:02X} ",
+               "SensorID: f824", "RollingCode: a1", "Ch 3", "Batt Low", "-13.7\u2103", "Hum 98%",
+               f"Checksum OK Calc {total[1]:X} Rx {total[1]:02X} "])
 
 
 def agree(got, want):

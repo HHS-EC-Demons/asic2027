@@ -90,3 +90,19 @@ Chip does bit stuffing, checksums, line coding and clock recovery itself.
 | S/PDIF | both | `spdif` | 48 kHz, 0.2% off | `test_spdif` |
 | MIL-STD-1553B | terminal and controller | `mil1553` | 1 Mbit/s, 0.1% off | `test_mil1553` |
 | ARINC 429 | both | `arinc429` | 12.5 and 100 kbit/s, 1% off | `test_arinc429` |
+
+## Written after our source was frozen
+
+| Protocol | Role | Program | Rate | Test |
+|---|---|---|---|---|
+| DSI lighting | both | `dsi_ctrl`, `dsi_gear` | 1200 baud, 10% off | `test_dsi` |
+| Miller code of ISO 14443 A, modified and plain | both | `miller_tx`, `miller_rx` | 106 kbit/s, 2% off | `test_miller` |
+| PT2262 and EV1527 radio remotes | both | `remote_tx`, `remote_rx` | 350 us units, tested 10 times faster, 30% off | `test_rc_encode` |
+| Morse | both | `morse_tx`, `morse_rx` | 60 ms dots, tested 2400 times faster | `test_morse` |
+| Qi, messages of a device | both | `qi_device`, `qi_charger` | 2 kbit/s, 4% off | `test_qi` |
+| SDQ, id wire of phones | both | `sdq_host`, `sdq_device` | measured times | `test_sdq` |
+| DCF77 time signal | both | `dcf77_tx`, `dcf77_rx` | 1 bit/s, tested 5000 times faster | `test_dcf77` |
+| EM4100 tag | both | `em4100_tag`, `em4100_read` | 125 kHz field, 64, 32 and 16 cycles a bit | `test_em4100` |
+| T5577 tag | both | `t55xx_tag`, `t55xx_ctrl` | 125 kHz field, 64, 16 and 8 cycles a bit | `test_t55xx` |
+| EM4305 tag | both | `em4305_tag`, `em4305_ctrl` | 125 kHz field, 64 and 16 cycles a bit | `test_em4305`, `test_em4305_tag` |
+| Oregon Scientific v3 weather sensors | both | `ook_tx`, `ook_rx` | 1024 bit/s, tested 10 times faster, 3% off | `test_ook` |
