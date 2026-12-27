@@ -1,6 +1,8 @@
 // our real layout as a map, from a whole chip down to single transistors, drawn only while something changes
 import { Budget, measure } from "./budget.js";
 import { load } from "./load.js";
+import * as loading from "./loading.js";
+import { THICK } from "./shaders.js";
 import { Silicon } from "./silicon.js";
 import { Touch } from "./touch.js";
 import { NONE } from "./unpack.js";
@@ -18,15 +20,33 @@ const STRONG = 2, FAIR = 8; // milliseconds a plain picture takes on a good comp
 const LEAST = 4.5, TAP = 8; // a finger that moved less dots than this meant one place
 
 const DOTS = 8e6; // most dots of one picture, a very large screen gets fewer for each of its own
+const LONG = 1724, DEEP = 711; // micrometres of our chip, for a bar beside it before our layout is here
 
 const best = () => Math.min(2, devicePixelRatio, Math.sqrt(DOTS / Math.max(1, canvas.clientWidth * canvas.clientHeight)));
 let moving = { sharp: 1, samples: 0 }, still = { samples: 4 }, budget = new Budget();
-let data, view, silicon, hand, next = 0, last = 0, quiet = 0, kept = false, now = null;
+let data, view, silicon, hand, next = 0, last = 0, quiet = 0, kept = false, now = null, begun = false;
 const fingers = new Map(); // where each finger or mouse button holds our chip
 
 function fail(text) {
   $("answer").textContent = text;
+  loading.open();
 }
+
+// ---- a bar on our gold plate, and nothing reacts until all is here ----
+loading.way({ "die.bin": 3, sorted: 4, shapes: 3, shaders: 2 });
+const slot = new ResizeObserver(() => {
+  const { clientWidth: w, clientHeight: h } = canvas, home = new View(LONG, DEEP, true);
+  home.size(w, h);
+  home.look();
+  const ends = home.tall ? [[-70, DEEP], [-70, 0], [-110, 0], [-110, DEEP]] : [[0, -70], [LONG, -70], [LONG, -105], [0, -105]];
+  loading.lay(ends.map(([x, y]) => home.cast(x, y, -THICK)).map(([px, py]) => [w / 2 + px, h / 2 - py]));
+});
+slot.observe(canvas);
+loading.all.then(() => {
+  slot.disconnect();
+  begun = true;
+  if (canvas.view) greet();
+});
 
 // ---- pictures ----
 const draw = ({ sharp, samples } = moving, part = 1) => silicon.draw(view, { w: Math.round(view.w * sharp * part), h: Math.round(view.h * sharp * part), samples });
@@ -194,7 +214,7 @@ for (const button of document.querySelectorAll("#zoom button")) button.addEventL
   wake();
 });
 addEventListener("keydown", (e) => {
-  if (!silicon || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (!silicon || !begun || e.ctrlKey || e.metaKey || e.altKey) return;
   const step = view.unit * 0.25, way = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
   if (way && e.shiftKey) view.orbit(way[0] * 0.2, way[1] * 0.12);
   else if (way) view.move(way[0] * step, way[1] * step);
@@ -229,28 +249,35 @@ async function open(got) {
   };
   size();
   await start();
+  loading.tell("shapes");
   // a card that needs long for a plain picture draws fewer dots while something moves
   const cost = await measure(gl, () => draw({ sharp: 1, samples: 0 }));
   if (cost < STRONG) moving = { sharp: Math.min(1.5, best()), samples: 4 };
   else if (cost > FAIR) moving.sharp = 0.75;
   if (cost > STRONG && best() > 1.5) still.samples = 2; // its dots are small already
+  await warm();
   Object.assign(canvas, { view, hand, cost, moving, wake, draw, keep, touch, shine });
   new ResizeObserver(() => {
     size();
     wake();
   }).observe(canvas);
+  keep();
   document.body.classList.add("live");
-  shine(hand.widest, false, true); // one signal shows what a touch does
-  wake();
-  warm();
+  if (begun) greet();
+  else loading.tell("shaders");
 }
 
-// a first use of each shader is slow, so all of these come while nobody moves anything
+// one signal shows what a touch does
+function greet() {
+  shine(hand.widest, false, true);
+  wake();
+}
+
+// a first use of each shader is slow, so all of these come before anybody moves anything
 async function warm() {
   for (const samples of new Set([moving.samples, still.samples])) {
     for (const high of [130, 40, 12]) {
-      do await new Promise((go) => setTimeout(go, 60));
-      while (next);
+      await new Promise((go) => setTimeout(go));
       const near = Object.assign(Object.create(View.prototype), view, { high });
       silicon.scene(near.look(), 32, 32, silicon.frame("warm", 32, 32, samples));
     }
@@ -269,6 +296,7 @@ else {
   load(worker, "die.bin");
   worker.onmessage = ({ data: got }) => {
     worker.terminate();
+    loading.tell("sorted");
     if (got.error) fail(got.error);
     else document.fonts.load("700 96px Saira").catch(() => 0).then(() => open(got)).catch(off);
   };
