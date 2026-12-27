@@ -1485,6 +1485,65 @@ bad:    do 2 { p: d0 ; p: d1 }
         mov x, t
         st x, [0]
 """, {"ui1": [450]})
+for w in "uio0", "uio4", "net0":
+    ask(f"tape of {w}", f"""
+        spawn other
+        wire in=tape0 ck=tape0
+        mode tape
+        mov p, 900
+        mark {w}
+        do 1 {{ p: }}
+        rewind 1
+        do 1 {{ edge: }}
+        mov x, t
+        do 1 {{ edge: get }}
+        sub x, t, x
+        st x, [0]
+        mov x, io
+        st x, [1]
+        halt
+other:  wire out=net0
+        mov p, 150
+        do 2 {{ p: d0 ; p: d1 }}
+""", {w: [100, 340, 700]} if w != "net0" else {}, end=4000)
+ask("rewind without a mark", """
+        mode tape
+        mov h, bad
+        rewind 1
+        mov x, 1
+        st x, [0]
+        halt
+bad:    mov x, 2
+        st x, [0]
+""")
+ask("tape wires without a mark", "mode tape\n mov p, 50\n" + "".join(f"""
+        wire in=tape{i}
+        do 1 {{ p: get }}
+        mov x, io
+        st x, [{i}]
+""" for i in range(4)), high=["ui0", "ui1", "ui2", "ui3"])
+ask("listener beside a full queue", """
+        spawn reader
+        wire in=tape0
+        mode tape
+        mov p, 40
+        mov z, 40
+        mark ui0
+        do 1 stream { p: get }
+loop:   mov x, io
+        push 1, x
+        dec z, loop
+        idle
+        halt
+reader: mov p, 2000             # queue is full long before
+        do 1 { p: }
+        mov z, 40
+next:   pull x, 1
+        shl y, 1
+        or y, y, x
+        dec z, next
+        st y, [0]
+""", {"ui0": [90, 130, 250, 370, 410, 490, 690, 810, 850, 930, 1090, 1130, 1210, 1370, 1410, 1530]}, end=6000)
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
