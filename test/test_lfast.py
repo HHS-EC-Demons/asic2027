@@ -88,9 +88,9 @@ async def finish(c, far):
 
 @cocotb.test()
 async def sends(dut):
-    """all sizes, small frames without a pause"""
+    """small frames without a pause, then all sizes one by one"""
     c, far = await setup(dut)
-    for group in SMALL, *([data] for data in LARGE):
+    for group in SMALL, *([data] for data in SMALL + LARGE):
         await c.push(0, [w for data in group for w in words(data)])
         for data in group:
             assert await far.heard() == data
