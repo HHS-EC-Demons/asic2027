@@ -52,13 +52,8 @@ export async function measure(page, name) {
 }
 
 // pictures are only there to look at, and chromium sometimes never hands one back, so tests go on without it
-export async function shoot(page, name, fullPage = true) {
-  for (const left of [1, 0]) {
-    const got = await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage, timeout: 40000 }).then(() => true, () => false);
-    if (got) return;
-    console.log(`no picture ${name} after 40 s, ${left} tries left`);
-  }
-}
+export const shoot = (page, name, fullPage = true) => page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage, timeout: 20000 })
+  .catch(() => console.log(`no picture ${name} after 20 s`));
 
 export function end(good) {
   server.close();
