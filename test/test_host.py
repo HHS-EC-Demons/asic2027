@@ -189,7 +189,6 @@ loop:   dec z, loop
 """}
 
 
-
 @cocotb.test()
 async def reset_in_mid_program(dut):
     """a reset clears all a host can read, whatever ran before"""
@@ -262,3 +261,32 @@ async def blocked_threads(dut):
         await c.cycles(3500)
         for took in await c.pull(3, 3):
             assert 3003 <= took < 3010      # 1001 instructions, each after 3 clocks
+
+
+@cocotb.test()
+async def frames_cut_short(dut):
+    """a host may end a frame anywhere, and half a word changes nothing"""
+    c = await fresh(dut)
+    await c.write(5, [0x1234])
+    for n in 1, 7, 8, 9, 23, 24, 25, 39, 40:
+        c.set_ui(5, 0)
+        await c.cycles(4)
+        await c.bits(0x200005FFFF >> 40 - n, n)
+        c.set_ui(5, 1)
+        await c.cycles(8)
+        assert await c.read(5) == [0x1234 if n < 40 else 0xFFFF], n
+
+
+@cocotb.test()
+async def busy_memory(dut):
+    """threads come first at memory, and a word a host cannot get in time has no flag"""
+    c = await fresh(dut)
+    want = [100 + i for i in range(24)]
+    await c.write(0, want)
+    await c.load(asm.assemble("loop: ld x, [99]\n" + "ld y, [98]\n" * 60 + "jmp loop\n"))
+    assert await c.read(0, 24) == want
+    for _ in range(asm.SLOTS):
+        await c.go(0)
+    got = [await c.read(0, 24) for _ in range(5)]
+    assert all(v in (None, w) for row in got for v, w in zip(row, want)), got
+    assert {v is None for row in got for v in row} == {True, False}, "memory was never busy, or always"

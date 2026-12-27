@@ -88,6 +88,7 @@ class Chip:
             ok = await self.bits(0, 8)
             assert ok < 2, "a bit is set before a word starts"
             v = await self.bits(0, 16)
+            assert ok or not v, "a word without a flag has to be 0"
             out.append(v if ok else None)
         await self.cycles(self.half)
         self.set_ui(5, 1)
