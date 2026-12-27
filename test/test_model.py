@@ -37,7 +37,8 @@ def case(name):
     prog = asm.assemble(START + text + "\n halt\n", name)
     for i in range(16):
         prog.data.setdefault(i, 0xEE00 + i)
-    return Case(prog, changes, **kw)
+    asks = [(*x, prog.labels.get(word, word)) for *x, word in kw.get("asks", ())]
+    return Case(prog, changes, **kw | {"asks": asks})
 
 ask("pad to pad", """
         wire ck=ui1 out=uo0
@@ -1889,6 +1890,57 @@ here:   dec q, here             # longer than a word
         dec z, loop
         idle
 """, {"ui0": [50, 90, 110, 170, 230, 250, 310, 370, 390, 410, 530, 550]}, end=3000)
+ask("a failed stream ends a blocked pull", """
+        wire in=ui1 ck=ui0 out=uo0
+        mov h, gone
+        guard ui2 high
+        do 8 stream { rise: get }
+        pull io, 0              # no word ever comes
+        do 1 { now: d1 }
+        halt
+gone:   guard off
+        mov p, 50
+        do 1 { p: d0 }
+        mov x, 7
+        st x, [0]
+""", {"ui2": [100]})
+ask("a pull goes on after a failed stream", """
+        spawn feed
+        wire in=ui1 ck=ui0 out=uo0
+        mov h, gone
+        guard ui2 high
+        do 8 stream { rise: get }
+        pull x, 0
+        st x, [0]
+        do 1 { now: d0 }        # only this one goes to its handler
+        halt
+gone:   mov x, 7
+        st x, [1]
+        halt
+feed:   mov p, 400
+        do 1 { p: }
+        mov y, 4660
+        push 0, y
+""", {"ui2": [100]})
+ask("delays of over 65536 clocks in all", """
+        wire out=uo0
+        mov p, 40000
+        do 1 stream { p: get }
+        idle
+        do 1 { p: d0 }          # looks overdue
+        mov x, t
+        st x, [0]
+        mov x, stat
+        st x, [1]
+""")
+ask("a new thread names no wire", """
+        wire out=uio0
+        do 1 { now: d0 }
+        halt
+new:    do 2 { now: d1 ; now: d0 }
+        wire out=uo1
+        do 1 { now: d0 }
+""", asks=[(300, "start", 0, 0, "new")])
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
@@ -1909,6 +1961,15 @@ RACES = {
 other:  mov p, 24
         do 1 { p: }
         fork 3
+""",
+    "delays add up to 65536 clocks": """
+        wire out=uo0
+        mov p, 32768
+        mov q, 32768
+        add q, q, K
+        do 1 stream { p: get }
+        idle
+        do 1 { q: d0 }
 """,
     "write meets delivery": """
         wire in=ui1 out=uo0
