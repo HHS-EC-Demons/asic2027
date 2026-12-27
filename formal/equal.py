@@ -311,10 +311,10 @@ def known(gold, opens, slots):
     fits = functools.reduce(lambda a, b: a & b, (got[net] for net in now), EVERY)
     if unset := [name for name, net in needs.items() if ~got[net] & fits]:
         stop(f"{len(unset)} results read a level nobody set in {fits.bit_count()} random states, {group(unset)}")
-    before, after = (functools.reduce(lambda a, b: gold.add([a, b], 0b1000), nets, "1") for nets in (now, sorted(set(needs.values()))))
-    good = gold.add([before, after], 0b1101)
-    gold.want["good"] = good, 0
-    return same(shared(gold, gold), always=([("s.", gold)], {"good": [(f"s.{good}", 0)]}), true=([], {"good": []}))
+    before = functools.reduce(lambda a, b: gold.add([a, b], 0b1000), now, "1")
+    good = {name: gold.add([before, net], 0b1101) for name, net in needs.items()}
+    gold.want |= {f"good {name}": (net, 0) for name, net in good.items()}
+    return same(shared(gold, gold), always=([("s.", gold)], {name: [(f"s.{net}", 0)] for name, net in good.items()}), true=([], dict.fromkeys(good, [])))
 
 
 def main(folder, path, lib):
