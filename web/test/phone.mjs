@@ -12,9 +12,11 @@ const call = async (method, path, body) => {
   return value;
 };
 for (let i = 0; i < 60; i++) { await wait(500); if (await call("GET", "/status").catch(() => null)) break; }
-const want = { browserName: "safari", pageLoadStrategy: "none", ...(phone && { platformName: "iOS", "safari:useSimulator": true, "safari:deviceType": "iPhone" }) };
+const want = { browserName: "safari", pageLoadStrategy: "none", ...(phone && { platformName: "iOS", "safari:useSimulator": true, "safari:deviceUDID": process.env.PHONE }) };
 const t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(1) + " s";
-const session = await call("POST", "/session", { capabilities: { alwaysMatch: want } });
+let session;
+for (let i = 0; i < 6 && !session; i++) session = await call("POST", "/session", { capabilities: { alwaysMatch: want } }).catch((e) => console.log(kind, at(), "no session yet", e.message.slice(0, 160)));
+if (!session) { console.log(kind, "FAIL no session"); driver.kill(); process.exit(1); }
 console.log(kind, at(), JSON.stringify(session.capabilities));
 const base = `/session/${session.sessionId}`;
 const run = (f, ...args) => call("POST", `${base}/execute/sync`, { script: `return (${f}).apply(null, arguments)`, args });

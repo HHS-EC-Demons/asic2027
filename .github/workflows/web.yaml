@@ -20,4 +20,13 @@ jobs:
       - uses: actions/checkout@v7
       - run: sw_vers; xcodebuild -version; xcrun simctl list devices available | grep -E "^--|iPhone" | tail -20
       - run: sudo safaridriver --enable
+      - if: matrix.kind == 'iphone'
+        run: |
+          id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("^iPhone 1[67]"))][0].udid')
+          xcrun simctl list devices available | grep $id
+          echo PHONE=$id >> $GITHUB_ENV
+          time xcrun simctl boot $id
+          time xcrun simctl bootstatus $id -b | tail -2
+          time xcrun simctl openurl $id https://example.com
+          sleep 30
       - run: node web/test/phone.mjs ${{ matrix.kind }}
