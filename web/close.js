@@ -410,7 +410,7 @@ export class Close {
     const { shared, seat, reel, die: { light: { hole } } } = this, share = (a, b) => clamp(Math.log(a / far) / Math.log(a / b));
     const grow = here && seat && reel.tile ? share(seat.span * 9, seat.span * 3) : 0;
     this.group.visible = grow > 0.001;
-    this.deep = 0;
+    shared.show.value = this.deep = 0;
     this.die.light.dim.value = 1;
     if (!this.group.visible) return void hole.value.set(0, 0, -99);
     if (!this.tile) this.build();
