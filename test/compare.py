@@ -2,6 +2,7 @@
 """runs one program on rtl and on a reference model, and lists differences"""
 
 import copy
+import re
 import time
 from collections import Counter
 
@@ -19,7 +20,7 @@ PACES = [Timing(3, 3), Timing(18, 18), Timing(3, 18, 1), Timing(3, 8, 2), Timing
 MORE = [Mixed(3, 18, i) for i in range(40)]
 LATER = 20000           # clocks after which a result has to be the same still
 ASKS = ("start", "stop", "push", "pull", "dmem_rd", "dmem_wr", "imem", "reg", "poly")      # by a host
-READS = "pull", "dmem_rd", "reg"
+READS = "pull", "dmem_rd", "reg", "tape"
 STEPS = ("pc", "run", "ph", "first", "rem", "hs", "late", "rf", "ck", "in", "rc", "dv", "doe", "pins", "mode", "p", "q")
 REGS = {"x": 0, "y": 1, "z": 2, "p": 3, "q": 4, "h": 7, "pins": 8, "mode": 9, "guard": 10}      # a host reads five
 
@@ -59,7 +60,9 @@ class Bench:
         """what a host would read, on this very clock"""
         x = self.core
         status = {k: int(getattr(x, "s_" + k).value) for k in ("alive", "solo", "late")} | {"irq": int(x.irq.value)}
-        status["alive"] |= int(x.fill.value)        # copies on their way
+        fill = int(x.fill.value)        # copies on their way
+        status["alive"] |= fill
+        status["solo"] |= fill & int(x.solo.value)
         ends = [(int(x.rp[q].value), int(x.wp[q].value)) for q in range(8)]
         return status, {q: [int(self.data[128 + 16 * q + i % 16].value) for i in range(r, r + (w - r) % 32)]
                         for q, (r, w) in enumerate(ends) if r != w}
@@ -76,9 +79,9 @@ class Bench:
         await RisingEdge(self.dut.clk)
         await Timer(CLK_PS // 2, "ps")
         cocotb.start_soon(self.watch())
-        for signal in self.core.x_live, self.core.x_tid:
+        for signal in self.core.x_live, self.core.x_tid, self.core.h_stop:     # a stop may hold up a fork
             cocotb.start_soon(self.hear(signal))
-        for signal in self.core.h_ack, self.core.h_irq_clr:
+        for signal in self.core.h_ack, self.core.h_took, self.core.h_irq_clr:
             cocotb.start_soon(self.serve(signal))
         cocotb.start_soon(self.answer())
         for signal in self.core.t_live, self.core.tl:
@@ -102,9 +105,14 @@ class Bench:
             await ReadOnly()
             if str(signal.value) != "1":
                 continue
-            done = {"start": x.h_took, "reg": x.h_rgo} | dict.fromkeys(("push", "pull", "dmem_rd", "dmem_wr"), x.h_mem)
-            kinds = ["irq_clr"] if signal is x.h_irq_clr else [
-                k for k in ASKS if str(getattr(h, "h_" + k).value) == "1" and str(done.get(k, x.h_ack).value) == "1"]
+            if signal is x.h_ack:
+                done = {"reg": x.h_rgo} | dict.fromkeys(("push", "pull", "dmem_rd", "dmem_wr"), x.h_mem)
+                kinds = [k for k in ASKS[1:]
+                         if str(getattr(h, "h_" + k).value) == "1" and str(done.get(k, x.h_ack).value) == "1"]
+                if str(x.t_ack.value) == "1":
+                    kinds.append("tape")
+            else:
+                kinds = ["start" if signal is x.h_took else "irq_clr"]
             if "stop" in kinds:
                 for name in "alive", "fill", "refute":
                     self.near[f"stop {name}"] += int(getattr(x, name).value) & int(h.h_wdata.value) > 0
@@ -117,8 +125,9 @@ class Bench:
             await x.h_done.value_change
             await ReadOnly()
             if str(x.h_done.value) == "1":
-                k = next((k for k, kind, *_ in reversed(self.asked) if kind in READS), None)
-                self.answers[k] = int(x.h_rdata.value) if str(x.h_valid.value) == "1" else "nothing"
+                k, kind = next((x[:2] for x in reversed(self.asked) if x[1] in READS), (None, None))
+                if kind != "tape":          # its words may be unwritten
+                    self.answers[k] = int(x.h_rdata.value) if str(x.h_valid.value) == "1" else "nothing"
 
     def ask(self, kind, who, addr, word):
         """leaves a request where our host port would, right between two clock edges"""
@@ -426,7 +435,8 @@ def replay(rtl, case, kind=Model):
             count["exact"] += 1
             if want != got:
                 bad.append(f"host {kind} of {who} {addr} at {k - rtl.zero} rtl {got} model {want}")
-    return m, bad + m.odd + paths(rtl, m.path) + [f"alive {t} could go on but never does on rtl" for t in m.stuck], count
+    odd = [re.sub(r"(?<= at )\d+", lambda at: str(int(at[0]) - rtl.zero), x) for x in m.odd]
+    return m, bad + odd + paths(rtl, m.path) + [f"alive {t} could go on but never does on rtl" for t in m.stuck], count
 
 
 def paths(rtl, path):

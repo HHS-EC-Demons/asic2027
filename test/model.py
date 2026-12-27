@@ -196,6 +196,7 @@ class Thread:
         self.family = {self}
         self.ready = 0
         self.blocked = False
+        self.held_up = False    # a fork blocked by copies on their way
         self.lone, self.turned = True, 0    # alone as this clock began, and when this changed
         self.swap = 0, None     # clock of new wires or mode, and in and ck through old ones just before
         self.past = 0, None, None       # clock of a burst, and what t and stat gave as this clock began
@@ -265,6 +266,7 @@ class Model:
         self.before = 0         # clock of last tick
         self.active = True
         self.asked = []         # requests of a host on this clock
+        self.sent = -99         # clock of a last fork or spawn, whose copies need 10 more
         self.looks = []         # registers a host reads on this clock
         self.answers = {}       # what a host reads, by clock of its request
         self.ended = {}         # threads that ended, a next one in same slot finds these registers
@@ -459,7 +461,7 @@ class Model:
     def round(self, th, b):
         """every round moves one bit, unless that bit was stuffed"""
         m = th.mode
-        b.round += not b.extra
+        b.round += not b.extra and b.round < b.n     # a last round goes on until its stuffed bit moved
         b.extra = False
         due = m.stuff and th.count >= m.stuff and b.counter is not None
         if b.round < b.n or due:
@@ -583,9 +585,9 @@ class Model:
         if fn == 10:
             wide, poly = vb >> 5 & 1, self.polys[vb >> 4 & 1]
             state = crc(th.r[X] | (th.r[Y] << 16 if wide else 0), poly, va, vb & 15)
-            th.r[X] = state & M16
+            self.write(th, X, state & M16)
             if wide:
-                th.r[Y] = state >> 16
+                self.write(th, Y, state >> 16)
         elif fn in (11, 12):
             at = self.address(th, w)
             if fn == 11:
@@ -623,6 +625,7 @@ class Model:
             return self.record(th, n, c)
         th.pc += 1
         if op == 1:
+            self.sent = c
             self.fork(th, n & 31)
         elif op == 2:
             if self.timing.exact:
@@ -636,6 +639,7 @@ class Model:
         elif op == 6:
             self.wire(n & 31, [None, 0, 1, None][n >> 5 & 3], c, (th.slot, "pin"))
         elif op == 7:
+            self.sent = c
             self.spawn(th, n)
         elif op == 9:
             self.write(th, target, th.pc)
@@ -863,7 +867,7 @@ class Model:
         th.issued = True
         self.timing.meet(th, c)
         if self.timing.waited(th.slot, c):
-            th.blocked, th.ready = True, self.timing.next(th.slot, c)
+            th.blocked, th.ready, th.held_up = True, self.timing.next(th.slot, c), c <= self.sent + 10
             return
         if th.failed and self.misses(th, w):
             self.to_handler(th)
@@ -900,12 +904,15 @@ class Model:
         t = self.tape
         if not n & 1:
             first = [0, 4, 8, 16][n >> 1 & 3]
-            if not t or t["first"] != first:
+            fresh, new = not t or t["first"] != first, (c, self.lv >> first & 15)
+            if not t:
                 # clocks of a listener go on after a jump, back tells how far tape is behind these
-                back = t["at"] + t["back"] - c if t else 0
-                t = self.tape = {"first": first, "changes": [(c, self.lv >> first & 15)], "at": c, "back": back,
-                                 "speed": 8, "lag": -self.heard[0], "held": 0, "still": 0}
-            t["mark"] = t["at"] if th.mode.tape else c
+                t = self.tape = {"first": first, "changes": [new], "at": c, "back": 0, "speed": 8,
+                                 "lag": -self.heard[0], "held": 0, "still": 0}
+            elif fresh:         # play goes on through what it has of older wires
+                t["first"] = first
+                t["changes"].append(new)
+            t["mark"] = c if fresh or not th.mode.tape else t["at"]
         elif not t or sum(at > t["mark"] for at, _ in t["changes"]) >= 511:
             return self.refute(th)
         else:
@@ -918,12 +925,16 @@ class Model:
 
     def holds_time(self, th):
         """a listener that computes between bursts, finds its queue full, or leaves a word of a
-        stream unread stops tape time, and so does one which can only wait for io without a burst"""
+        stream unread stops tape time, and so does one which can only wait for io without a burst.
+        a fork without enough free slots may or may not, which gives none"""
         w = self.code[th.pc & 511]
+        if th.mode.tape and th.blocked and not th.run and w >> 26 in (0b110001, 0b110111) and (
+                th.alone or w >> 26 == 0b110001):
+            return th.held_up or None
         full = th.blocked and w >> 26 == 0b110100 and len(self.queues[w & 7]) == 16
         busy = th.run is None or th.run.stream and th.word is not None
         rests = th.blocked and self.waits(th, w) and (th.run or not self.waits_for_io(th, w))
-        return th.mode.tape and (full or busy and not rests)
+        return bool(th.mode.tape and (full or busy and not rests))
 
     def hear(self):
         """levels on tape0 to tape3 at this point of play"""
@@ -940,7 +951,8 @@ class Model:
         lv = self.lv >> t["first"] & 15
         if lv != t["changes"][-1][1]:
             t["changes"].append((c, lv))
-        busy = any(self.holds_time(th) for th in self.threads.values())
+        all_say = {self.holds_time(th) for th in self.threads.values()}
+        busy = True if True in all_say else None if None in all_say else False
         if self.timing.exact:
             return self.moves(t, c, busy)
         if busy:
@@ -977,7 +989,7 @@ class Model:
         before, t["at"] = t["at"], c + self.heard[0] + t["lag"]
         moved = t["at"] - before
         t["held"] = t["held"] + 1 if busy else 0
-        t["still"] = 0 if busy or moved else t["still"] + 1
+        t["still"] = 0 if moved or busy is not False else t["still"] + 1
         if t["held"] > 4 and moved:
             self.odd.append(f"tape moves by {moved} at {c} beside a busy listener")
         if t["still"] > 12:

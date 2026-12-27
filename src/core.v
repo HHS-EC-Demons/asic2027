@@ -33,6 +33,7 @@ module core #(
     input  wire [ 3:0] h_id,
     input  wire [15:0] h_wdata,
     output wire        h_ack,
+    output wire        h_took,
     output reg         h_done,
     output reg         h_valid,
     output reg  [15:0] h_rdata,
@@ -212,7 +213,9 @@ module core #(
   end
   // a copy takes clocks no thread can use, or every other one
   wire c_go = sending & (turn | ~s_any);
-  wire s_go = s_any & ~h_imem & ~h_reg & ~c_go;
+  // threads go first at data memory, but a host that had to stand back gets it within 3 clocks
+  reg h_waits;
+  wire s_go = s_any & ~h_imem & ~h_reg & ~c_go & ~h_waits;
   wire h_rgo = h_reg & ~c_go;
   wire [3:0] h_slot = ({1'b0, h_id} < N[4:0]) ? h_id : 4'd0;
   wire [8:0] s_pc = pcs[s_tid*9+:9];
@@ -357,6 +360,7 @@ module core #(
   wire io_wr = ((is_alu & ~is_st) | y_pull | y_jal) & (x_insn[24:21] == 4'd5);
 
   wire f_ok;
+  reg took;  // a host start took a slot one clock ago
   wire hurt = t_rf & (is_ev | (x_io & ~x_iok) | io_wr | y_sync);
   wire b_port = t_run & (is_ev | y_fork | y_spawn | y_sync);
   wire b_in = x_io & ~x_iok;
@@ -371,8 +375,9 @@ module core #(
 
   assign x_toh  = x_live & hurt;
   assign x_wait = ~hurt & (b_port | b_in | b_out | b_solo | b_some | b_room | b_free | b_past);
+  // a fork held up by other copies tries again at once, so a listener stays busy and misses nothing
   assign x_kind = b_port ? 3'd1 : b_in ? 3'd2 : b_out ? 3'd3 : (b_solo | b_past) ? 3'd4 :
-                  b_some ? 3'd5 : b_room ? 3'd6 : 3'd7;
+                  b_some ? 3'd5 : b_room ? 3'd6 : {3{~(busy | took | h_stop)}};
   assign x_ch   = (b_solo | b_past) ? {2'd0, b_past} : qn;
   assign x_ok   = x_live & ~hurt & ~x_wait;
   // some need no look at rivals, so these arrive sooner than x_ok
@@ -450,7 +455,6 @@ module core #(
   wire [4:0] f_n = (x_live & y_fork) ? x_insn[4:0] : 5'd2;
   wire [4:0] f_free;
   reg [4:0] spare;  // most copies a fork could make one clock ago, too high only after a slot was taken
-  reg took;
   family #(
       .N(N)
   ) u_family (
@@ -468,7 +472,7 @@ module core #(
       .f_sel   (f_sel),
       .f_idx   (f_idx)
   );
-  wire h_took = h_go & f_ok & ~busy;
+  assign h_took = h_go & f_ok & ~busy;
   always @(posedge clk or negedge rst_n)
     if (!rst_n) {spare, took} <= 6'd0;
     else {spare, took} <= {f_free + 5'd1, h_took};
@@ -493,7 +497,11 @@ module core #(
   wire x_push = x_ok & y_push, x_pull = x_ok & y_pull;
   wire x_mem = x_ok & (is_ld | is_st | y_push | y_pull);
   wire h_tape = (h_dmem_rd | h_dmem_wr) & h_addr[9];
-  wire h_mem = (h_dmem_rd | h_dmem_wr | h_push | h_pull) & ~h_tape & ~x_mem;
+  wire h_data = (h_dmem_rd | h_dmem_wr | h_push | h_pull) & ~h_tape;
+  wire h_mem = h_data & ~x_mem;
+  always @(posedge clk or negedge rst_n)
+    if (!rst_n) h_waits <= 1'b0;
+    else h_waits <= h_data & x_mem;
   wire [2:0] hq = h_id[2:0];
   wire hp_ok = h_push & s_room[hq] & h_mem, hl_ok = h_pull & s_some[hq] & h_mem;
   wire q_w = x_push | hp_ok, q_r = x_pull | hl_ok;
@@ -609,7 +617,7 @@ module core #(
 
   // ---- host answers ----
   reg h_mrd, h_trd;
-  assign h_ack = h_imem | h_mem | t_ack | h_took | h_stop | h_rgo | h_poly;
+  assign h_ack = h_imem | h_mem | t_ack | h_stop | h_rgo | h_poly;
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       h_mrd   <= 1'b0;

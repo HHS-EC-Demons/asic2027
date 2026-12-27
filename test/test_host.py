@@ -323,21 +323,22 @@ late:   push 1, id
 
 @cocotb.test()
 async def busy_memory(dut):
-    """threads come first at memory, and a word a host cannot get in time has no flag"""
+    """no word of a host gets lost or goes elsewhere while threads use memory on nearly every clock"""
     c = await fresh(dut)
     want = [100 + i for i in range(24)]
     await c.write(0, want)
     await c.load(asm.assemble("loop: ld x, [99]\n" + "ld y, [98]\n" * 60 + "jmp loop\n"))
-    assert await c.read(0, 24) == want
     for _ in range(asm.SLOTS):
         await c.go(0)
-    got = [await c.read(0, 24) for _ in range(5)]
-    assert all(v in (None, w) for row in got for v, w in zip(row, want)), got
-    assert {v is None for row in got for v in row} == {True, False}, "memory was never busy, or always"
-    # and a queue loses no word, however late a host gets one
-    await c.stop()
+    for _ in range(5):
+        assert await c.read(0, 24) == want
     await c.push(1, want[:16])
-    for _ in range(asm.SLOTS):
-        await c.go(0)
-    got = await c.pull(1, 100)
-    assert [v for v in got if v is not None] == want[:16] and None in got[:got.index(want[15])]
+    assert await c.pull(1, 17) == want[:16] + [None]
+    # a next command follows each word at once
+    for i, w in enumerate(want):
+        await c.write(24 + i, [w])
+        await c.push(1, [w])
+        assert await c.pull(2) == [None]
+        await c.write(48 + i, [w])
+        assert await c.pull(1) == [w], i
+    assert await c.read(0, 72) == 3 * want

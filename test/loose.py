@@ -31,9 +31,9 @@ HOST = {"reg": 8, "dmem_rd": 4, "dmem_wr": 4, "push": 4, "pull": 3, "start": 3, 
 class Writer(Model):
     """writes an instruction as soon as some thread gets there"""
 
-    def __init__(self, r, roots, delays, listener):
+    def __init__(self, r, roots, delays, listeners):
         super().__init__([None] * 512, {}, timing=Timing(3, r.choice([3, 5, 8]), r.random()))
-        self.r, self.delays, self.listener = r, delays, listener
+        self.r, self.delays, self.listeners = r, delays, listeners
         self.part = 512 // roots
         self.lines = {}
         outs = r.sample(fuzz.OUTPUTS, len(fuzz.OUTPUTS))
@@ -83,7 +83,7 @@ class Writer(Model):
     def pick(self):
         """an instruction, or none if it would wait for ever"""
         kinds = dict(KINDS)
-        if self.root == 0 and self.listener:
+        if self.root < self.listeners:
             kinds["tape"] = 3
         th, r = self.th, self.r
         if th.word is not None:
@@ -161,13 +161,13 @@ class Writer(Model):
                 if r.random() < 0.2 and (m != "diff" or own_ck)]
         if r.random() < 0.5:
             pick += [f"stuff={r.choice([1, 2, 2, 3, 3, r.randint(1, 7)])}"] + ["same"] * r.randint(0, 1)
-        if self.root == 0 and self.listener and r.random() < 0.6:
+        if self.root < self.listeners and r.random() < 0.6:
             pick.append("tape")
         return "mode " + " ".join(pick)
 
     def a_wire(self, r, th):
         data, clock = r.choices(fuzz.INPUTS + [f"net{r.randrange(4)}"], k=2)
-        if self.root == 0 and self.listener and r.random() < 0.7:
+        if self.root < self.listeners and r.random() < 0.7:
             data, clock = r.choices([f"tape{i}" for i in range(4)], k=2)
         mine, spare = self.outs[self.root]
         if r.random() < 0.3 and spare != "uo5":         # ui5 belongs to a host
@@ -272,7 +272,7 @@ def image(seed):
     waves = [(0, WIRE["ui4"], 1)]
     for w in fuzz.INPUTS:
         waves += [x for x in fuzz.wave(r, w, (uio | ui << 8) >> WIRE[w] & 1, delays) if x[0] < END - 200]
-    m = Writer(r, roots, delays, r.random() < 0.3)
+    m = Writer(r, roots, delays, r.choice([0, 0, 0, 0, 0, 0, 0, 1, 1, 2]))
     m.outside = m.lv = m.was = uio | (0x20 | ui) << 8 | 0xFFFF0000
     m.outside &= 0xFFFF
     m.lv = m.was = m.lv & ~(15 << 20)
@@ -304,7 +304,8 @@ def asks(seed, roots, part):
         who = {"reg": slot, "push": root, "pull": root}.get(kind, 0)
         addr = {"reg": r.choice([0, 1, 2, 3, 4, 6, 6, 8, 11, 12, 12, 13, 14, 15]), "imem": r.randrange(1024),
                 "poly": r.randrange(4)}.get(kind, r.choice(
-                    [root * 4 + r.randrange(4), 64 + root * 8 + r.randrange(8), 256 + slot * 16 + r.randrange(16)]))
+                    [root * 4 + r.randrange(4), 64 + root * 8 + r.randrange(8), 256 + slot * 16 + r.randrange(16)]
+                    + [512 + r.randrange(512)] * (kind == "dmem_rd")))        # a word of tape
         mask = r.choice([1 << slot, 1 << slot, r.getrandbits(14) & r.getrandbits(14), 0xFFFF])
         word = {"start": f"a{root * part + 2}", "stop": mask}.get(kind, r.getrandbits(16))
         rows.append((k, kind, who, addr, word))
@@ -339,7 +340,8 @@ async def differ(b, c):
 
 def sort(text):
     """what kind of difference this is"""
-    return re.sub(r"\d+", "", text.replace("uio", "uo").split()[0]) + (" stuck" if "could go on" in text else "")
+    words = text.replace("uio", "uo").split()
+    return re.sub(r"\d+", "", " ".join(words[:1 + (words[0] == "tape")])) + (" stuck" if "could go on" in text else "")
 
 
 async def shrink(b, seed, threads, world, off, seconds=60):

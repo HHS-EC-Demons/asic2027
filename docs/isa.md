@@ -90,7 +90,7 @@ When `get` and `put` share a burst, `io` returns received bits in low places, an
 | `nrzi` | 0 flips a line, 1 keeps it |
 | `diff` | `ck` drives inverse of `out` |
 | `od` | open drain, a wire is only pulled low |
-| `sync` | an edge on `ck` moves timing, next event fires `q` clocks after it |
+| `sync` | an edge on `ck` before a timed event skips to last event of its round, which fires `q` clocks after that edge |
 | `limit` | an edge trigger fails `q` clocks after last event, unless its edge comes on that clock |
 | `stuff=6` | after 6 ones, insert or remove a 0 |
 | `same` | with `stuff=5`, count equal bits and insert their inverse |
@@ -149,7 +149,7 @@ Copies that are not alone keep pin changes pending, and block on `push`, `pull`,
 
 ## Tape
 
-`mark ui0` starts recording `ui0` to `ui3` and remembers this moment. It also takes `uio0`, `uio4` or `net0`. A change on any of four wires takes one of 512 words, and silence takes none. Silence above 2047 clocks is kept to 64 clocks, so play may be that much shorter. Before any `mark`, `tape0` to `tape3` follow `uio0` to `uio3`. A later `mark` of those same wires only remembers a new moment, and a `mark` which starts a recording remembers its next clock.
+`mark ui0` starts recording `ui0` to `ui3` and remembers this moment. It also takes `uio0`, `uio4` or `net0`. A change on any of four wires takes one of 512 words, and silence takes none. Silence above 2047 clocks is kept to 64 clocks, so play may be that much shorter. Before any `mark`, `tape0` to `tape3` follow `uio0` to `uio3` and tape time is real time. A later `mark` of those same wires only remembers a new moment, and a `mark` which starts a recording remembers its next clock. Play reaches other wires only after all it still has of older ones.
 
 `rewind 8` returns to a marked moment and plays from there at 8 clocks per clock until play reaches real time. It takes powers of 2 up to 128. It fails without a marked moment or after 511 changes have overwritten one, and play then stays where it was. Time since a thread's last event goes on over a jump, so a program fires `now` first to count from there.
 
@@ -235,4 +235,4 @@ Tape status holds bit 11 input lost, bit 10 play is live, bit 9 mark still valid
 
 Data addresses 0x200 to 0x3FF reach tape. A tape word holds new levels in bits 15 to 12, and bits 10 to 0 count clocks since last change, times 64 when bit 11 is set.
 
-Each word read takes 24 clocks of sck. First 8 return zeros and a flag bit last, and 16 data bits follow. Flag and data are 0 when a queue was empty. Flag is 0 too when threads used data memory on every clock since this word began, and then a queue keeps its word, so a host can read again. A word written or pushed is lost when threads use data memory on every clock until a next one is complete.
+Each word read takes 24 clocks of sck. First 8 return zeros and a flag bit last, and 16 data bits follow. Flag and data are 0 when a queue was empty. Threads go first at data memory, but a host gets each of its words within 3 clocks. Tape has no such rule, so flag is 0 when its wires changed on every clock since a word of it began.
