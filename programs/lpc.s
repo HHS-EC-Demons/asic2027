@@ -1,4 +1,5 @@
-# lpc host with its own slow clock, 1 to 2 mhz, lclk uo0, /lframe uo1, /lreset uo2, lad0 to lad3 on uio0 to uio3
+# lpc host with its own slow clock of 0.8 to 2.9 mhz, for devices which allow less than 33 mhz
+# lclk uo0, /lframe uo1, /lreset uo2, lad0 to lad3 on uio0 to uio3
 # queue 0 takes how many nibbles to send plus 16 times how many to read, up to 15 and 4
 #   then nibbles to send, four to a word and first one high, from a start field up to a turnaround
 # queue 1 gives a sync from its device, 0 if all went well, 10 for an error, 15 if nobody answered
