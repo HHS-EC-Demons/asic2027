@@ -372,7 +372,7 @@ export class Stage {
 
   // what a visitor drew, nothing is sent yet
   ink(drawing) {
-    Object.assign(this, { drawing, waits: true, story: null, reel: null, heard: false, t: DRAWN });
+    Object.assign(this, { drawing, waits: true, story: null, reel: null, heard: false, known: false, t: DRAWN });
     this.close.aim(null, null);
     this.stir();
   }
@@ -385,7 +385,7 @@ export class Stage {
   // follows a drawing from our pad to our second screen, a story may come a little later
   play(drawing) {
     if (this.story?.drawing.n !== drawing.n) this.ink(drawing);
-    this.waits = false;
+    this.waits = this.known = false;
     if (!this.calm) Object.assign(this, { film: true, t: DRAWN, begin: this.pose, hold: 0 }); // else an answer stays in view
     this.stir();
   }
@@ -511,12 +511,14 @@ export class Stage {
     signals.out.front.value = story?.found ? part(t, story.named + 0.1, story.cut) * signals.out.far : 0;
     signals.out.power.value = quiet;
     this.write(dt);
-    screen.show(...story ? story.answer(t) : [null, 0, null]);
     const scene = !this.film ? null : t < LISTEN - 0.8 || !story ? 1 : t < story.won ? 2 : t < story.name - 0.4 ? 3 : t < story.cut ? NAMING : ANSWER;
     this.told(scene);
     signs.open.value = ease((lid - 0.7) / 0.3) * clamp(1 - this.close.shared.show.value * 4); // our lid would cut through these
     // words lie on our lid while this is shut, on our die once this is far away, on real wires and on our board
-    const which = scene ?? WAY[this.spot()], free = which < 2 || which === END ? lid < 0.02 : which === 4 ? this.close.tile && this.close.deep < 0.1 : lid > 0.9;
+    const which = scene ?? WAY[this.spot()];
+    this.known ||= t >= story?.done; // a number stays on our second screen once our chip has told it
+    screen.show(...story ? story.answer(this.known && which !== ANSWER ? story.end : t) : [null, 0, null]);
+    const free = which < 2 || which === END ? lid < 0.02 : which === 4 ? this.close.tile && this.close.deep < 0.1 : lid > 0.9;
     this.words.act(pace, free && !this.shut ? which : -1, camera, height);
     const front = !this.film && this.scroll > stops[SEE] + 1; // our last view is from our board's front in any window
     if (front !== this.front) {
