@@ -278,6 +278,7 @@ def cases():
     import j1850
     import maple
     import pjdl
+    import test_ac97
     import test_j1850
     import test_maple
     import test_pjdl
@@ -330,6 +331,10 @@ def cases():
     yield ("maple console", "test_maple", "console/step=250.*", 2e7, "maple_bus:sdcka=io0:sdckb=io1", said,
            [*on_maple(ask, info, maple.packet(*state), maple.packet(0, 0x20, 8, test_maple.INPUTS),
                       maple.packet(1, 0, 12, test_maple.SAVE), maple.packet(0, 1, 7)), ...])
+    yield ("ac97", "test_ac97", "controller/high=36.*", 1e8, "ac97:sync=uo1:clk=ui0:out=uo0",
+           r"ac97-1: ((?!0{5}$)[0-9a-f]{5}|READ|WRITE|ADDR: ..|DATA: ....|.* error)$",
+           ["02000", "WRITE", "ADDR:  2", "08080", "DATA:  808", "82000", "READ", "ADDR:  2", "fc000", "READ", "ADDR: 7c",
+            *(f"{v:04x}0" for v in test_ac97.SOUND if v for _ in "ab")])
 
 
 def agree(got, want):
