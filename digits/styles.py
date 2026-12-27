@@ -61,6 +61,18 @@ WAYS = """
 9 ring .48 .3 .24 .24 0 -360 curve .72 .12 .73 .55 .68 .88 .45 .95 .25 .85
 9 ring .5 .22 .18 .18 0 -360 line .68 .22 .62 .95
 """
+LEANING = """
+1 line .8 .05 .3 .95
+1 line .3 .05 .65 .95
+1 line .45 .3 .78 .05 .4 .95
+1 line .6 .2 .8 .05 .35 .95
+7 line .35 .08 .95 .08 .25 .95
+7 line .3 .1 .9 .05 .2 .95
+7 line .35 .08 .95 .08 .3 .95 line .4 .5 .8 .45
+4 line .8 .05 .1 .7 .95 .7 line .7 .4 .55 .95
+4 line .7 .95 .8 .05 .1 .68 .95 .68
+4 line .6 .05 .1 .6 .9 .6 line .7 .35 .5 .95
+"""
 
 
 def path(kind, v):
@@ -79,10 +91,10 @@ def path(kind, v):
     return np.concatenate(out)
 
 
-def ways(copies, seed):
+def ways(text, copies, seed):
     """digits with strokes, each copy differs a little"""
     rnd = np.random.default_rng(seed)
-    for line in WAYS.split("\n"):
+    for line in text.split("\n"):
         digit, *parts = line.split() or [None]
         if digit is None:
             continue

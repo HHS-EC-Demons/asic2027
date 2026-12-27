@@ -5,8 +5,8 @@ import math
 import numpy as np
 from numba import njit, prange
 
-from number import dots, flat, upright
-from styles import ways
+from number import LEAN, WIDER, dots, flat
+from styles import LEANING, WAYS, ways
 
 
 @njit(cache=True)
@@ -59,25 +59,26 @@ def bend(p, lines, path, strength):
     return q, new[:m]
 
 
-# our pad lies tilted, so a digit drawn upright on a screen leans and is narrow, new x and y are sums of old ones
-WAYS = np.array([[[1, 0], [0, 1]], [[0.669, -0.054], [0.155, 1]], [[0.922, -0.09], [0.068, 1]]])
-SHARE = [0.4, 0.4, 0.2]  # along our pad, upright on a wide screen, upright on a phone
+# new x and y as sums of old ones, first drawn along our pad, then upright on a screen while our pad lies tilted in a page
+TURNS = np.array([[[1, 0], [0, 1]], [[0.669, -0.054], [0.155, 1]], [[0.922, -0.09], [0.068, 1]], [[1, -0.35], [0, 1]], [[1, 0.35], [0, 1]]])
+NAMES = ["along", "wide screen", "phone", "leaning right", "leaning left"]
+SHARE = [0.4, 0.4, 0.2]  # of first three in a mix
 
 
 @njit(cache=True, parallel=True)
-def draw(points, lines, point_at, line_at, paths, pick, ways, seed, strength, lean, even):
+def draw(points, lines, point_at, line_at, paths, pick, turns, seed, strength, lean, most):
     """rows of dots for each picked digit"""
     out = np.zeros((len(pick), 16), np.uint16)
     for k in prange(len(pick)):
         i = pick[k]
-        q, t, m = points[point_at[i]:point_at[i + 1]].astype(np.float64), lines[line_at[i]:line_at[i + 1]], WAYS[ways[k]]
+        q, t, m = points[point_at[i]:point_at[i + 1]].astype(np.float64), lines[line_at[i]:line_at[i + 1]], TURNS[turns[k]]
         for n in range(len(q)):
             x, y = q[n, 0], q[n, 1]
             q[n, 0], q[n, 1] = m[0, 0] * x + m[0, 1] * y, m[1, 0] * x + m[1, 1] * y
         if strength > 0:
             np.random.seed(seed * 1000003 + k)
             q, t = bend(q, t, paths[i], strength)
-        out[k] = dots(upright(q, t, lean, even), t)
+        out[k] = dots(q, t, lean, most)
     return out
 
 
@@ -95,12 +96,12 @@ def joined(d, name, digits):
 
 
 class Digits:
-    lean, even = 0.0, 1.0
+    lean, most = LEAN, WIDER
 
     def __init__(self, path):
         d = dict(np.load(path))
-        for name, seed in (("own", 1), ("own test", 2)):
-            d = joined(d, name, list(ways(10, seed)))
+        for name, text, seed in (("own", WAYS + LEANING, 1), ("own test", WAYS, 2), ("leaning test", LEANING, 2)):
+            d = joined(d, name, list(ways(text, 10, seed)))
         self.names = list(d["names"])
         self.set, self.digit, self.writer = d["set"], d["digit"].astype(np.int64), d["writer"]
         self.points, self.lines = d["points"], d["lines"]
@@ -111,10 +112,10 @@ class Digits:
     def of(self, name):
         return np.nonzero(self.set == self.names.index(name))[0]
 
-    def rows(self, pick, seed=0, strength=0.0, way=None):
-        """way is a place in WAYS, or none for a mix"""
-        ways = np.random.default_rng(seed).choice(3, len(pick), p=SHARE) if way is None else np.full(len(pick), way)
-        return draw(self.points, self.lines, self.point_at, self.line_at, self.paths, np.asarray(pick, np.int64), ways, seed, float(strength), float(self.lean), float(self.even))
+    def rows(self, pick, seed=0, strength=0.0, turn=None):
+        """turn is a place in TURNS, or none for a mix"""
+        turns = np.random.default_rng(seed).choice(3, len(pick), p=SHARE) if turn is None else np.full(len(pick), turn)
+        return draw(self.points, self.lines, self.point_at, self.line_at, self.paths, np.asarray(pick, np.int64), turns, seed, float(strength), self.lean, self.most)
 
 
 # bent copies of each digit to fit with, and what each counts
@@ -128,7 +129,7 @@ def sets(d):
     return (
         {"mnist": mnist[:50000], "pen": pen[:6000], "uji": uji[by_uji < 30], "own": d.of("own")},
         {"mnist": mnist[50000:], "pen": pen[6000:], "uji": uji[(by_uji >= 30) & (by_uji < 40)], "web": web[by_web % 2 == 0]},
-        {"mnist": d.of("mnist test"), "pen": d.of("pen test"), "uji": uji[by_uji >= 40], "web": web[by_web % 2 == 1], "own": d.of("own test")},
+        {"mnist": d.of("mnist test"), "pen": d.of("pen test"), "uji": uji[by_uji >= 40], "web": web[by_web % 2 == 1], "own": d.of("own test"), "leaning": d.of("leaning test")},
     )
 
 
