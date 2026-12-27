@@ -14,6 +14,7 @@ export class Waves {
     this.clear();
     new ResizeObserver(() => this.resize()).observe(canvas);
     document.fonts.ready.then(() => this.resize());
+    document.addEventListener("visibilitychange", () => this.queue()); // a phone may clear our canvas while a page rests
   }
 
   clear() {
