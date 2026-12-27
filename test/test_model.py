@@ -701,6 +701,50 @@ ask("mode beside a burst", """
         mode inv_ck
         mode
 """)
+ask("claim after a failed stream", """
+        wire in=ui1 out=uo0
+        mov h, bad
+        mov p, 5
+        do 1 stream { p: get is1 }      # fails, and only a later do shows that
+        mov x, 20
+wait:   dec x, wait
+        claim x == 1                    # so this one gets there first
+        halt
+bad:    add y, y, 1
+        do 1 { now: }                   # here once more
+        st y, [0]
+""")
+ask("rewind after a failed stream", """
+        wire in=ui1 out=uo0
+        mov h, bad
+        mov p, 5
+        do 1 stream { p: get is1 }
+        mov x, 20
+wait:   dec x, wait
+        rewind 8                        # nothing was marked
+        halt
+bad:    add y, y, 1
+        do 1 { now: }
+        st y, [0]
+""")
+ask("tape mode beside a burst", """
+        wire in=ui1 out=uo0
+        mark ui0
+        mov p, 60
+        mov x, 30
+wait:   dec x, wait
+        mode tape
+        rewind 2
+        do 2 stream { p: d1 get ; p: d0 }
+        mode                            # delays go on in real time
+        mov y, io
+        st y, [0]
+        mode tape
+        do 2 stream { p: d1 get ; p: d0 }
+        mov x, 40
+more:   dec x, more
+        mode
+""", {"ui1": [30, 80, 100, 150, 220, 300]})
 ask("setting written beside a burst", """
         wire in=ui1 out=uo0
         mov p, 100
