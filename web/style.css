@@ -9,11 +9,9 @@ html { overflow-y: scroll; }
   .flat::before { background-image: url(tall.webp); background-size: auto calc(1.15 * min(100lvh, 217.4vw)); }
 }
 #scene:active { cursor: grabbing; }
-#scene.key { cursor: pointer; }
 
-/* our links stand in dark air above our board, scroll away with our first scene and come back with our last one */
+/* our links stand in dark air above our board and scroll away with our first scene, large keys take over at our end */
 header { position: absolute; inset: 0 0 auto; z-index: 2; }
-.end header { position: fixed; }
 
 /* each stop is one window high */
 main { position: relative; pointer-events: none; }
@@ -23,17 +21,22 @@ section { height: 100svh; }
 /* words of our scenes are things in our 3D world, words.js lays these there, so here they are only read aloud */
 h1, h2, #answer { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-/* our form is a sheet over our 3D sender, 100 of its pixels are one unit there and main.js lays this sheet in place */
-form { position: fixed; left: 0; top: 0; width: 420px; height: 420px; transform-origin: 0 0; }
-form:not([style]) { display: none; }
+/* our form is a sheet over our 3D sender, 100 of its pixels are one unit there and form.js lays this sheet in place */
+form, #more { position: fixed; left: 0; top: 0; transform-origin: 0 0; }
+:is(form, #more):not([style]) { display: none; }
+form { width: 540px; height: 540px; }
 form > * { position: absolute; }
-[data-scene="0"] form > * { pointer-events: auto; }
-input { left: 13px; top: 23px; width: 394px; height: 148px; border: 0; padding: 0 16px; border-radius: 0; background: #070b09; box-shadow: 0 0 0 9px #070b09; color: var(--gold); font: 700 50px/1 Saira, system-ui, sans-serif; text-align: center; opacity: 0; }
-input:focus-visible { outline: none; }
-/* our 3D screen shows its letters, so this one is seen only without 3D */
-.flat input { opacity: 1; }
-form button { left: 287px; top: 320px; width: 126px; height: 80px; background: none !important; color: transparent; border-radius: 6px; }
-form button::after { content: ""; position: absolute; inset: -8px -30px -44px -8px; } /* a thumb hits a bit beside it too */
+[data-scene="0"] form > *, [data-scene="end"] #more > * { pointer-events: auto; }
+#pad { left: 20px; top: 12.5px; width: 500px; height: 375px; color: var(--gold); touch-action: none; cursor: crosshair; }
+form button { left: 210px; top: 412px; width: 310px; height: 112px; background: none !important; color: transparent; border-radius: 6px; }
+form button[type] { left: 20px; width: 180px; }
+#pad:focus-visible { outline: none; } /* its 3D rim lights up */
+.flat #pad:focus-visible { outline: 6px solid var(--gold); }
+
+/* real links lie over large 3D keys at our end, each is as large as its key */
+#more { display: grid; gap: 20px; grid: 170px / repeat(4, 240px); }
+#more.two { grid: 150px 150px / 400px 400px; }
+#more a { color: transparent; border-radius: 7px; }
 
 /* our 3D screen says what our chip read, so words stand here only when something went wrong or without 3D */
 :is([data-state="failed"], .flat) #answer { position: fixed; left: var(--edge); bottom: clamp(24px, 6svh, 56px); width: auto; height: auto; max-width: min(420px, 100vw - 2 * var(--edge)); clip-path: none; font-weight: 600; text-shadow: 0 1px 10px rgb(2 14 8 / 0.9); }

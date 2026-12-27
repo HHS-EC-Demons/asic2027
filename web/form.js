@@ -10,7 +10,7 @@ const RISE = 0.05; // our pad lies on this top and keys stand a bit higher
 // large keys along our board's front edge, four in a row or two by two, style.css has a grid of 100 pixels for each unit
 export const LINKS = {
   wide: { x: 0.38, z: 8.3, w: 2.4, d: 1.7, across: 4 },
-  tall: { x: 0.38, z: 8.15, w: 4.6, d: 1.5, across: 2 },
+  tall: { x: 0.38, z: 8.15, w: 4, d: 1.5, across: 2 },
 };
 export const GAP = 0.2, HIGH = 0.36; // between two of these, and how high one stands
 
@@ -49,5 +49,6 @@ export function pin(form, view, tall, size) {
 export function link(nav, view, tall, size) {
   const { x, z, w, d, across } = LINKS[tall ? "tall" : "wide"], down = Math.ceil(nav.children.length / across);
   const [wide, deep] = [across * (w + GAP) - GAP, down * (d + GAP) - GAP];
+  nav.classList.toggle("two", tall);
   lay(nav, [wide * 100, deep * 100], [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([right, near]) => [x + right * wide / 2, HIGH, z + near * deep / 2]).map(seen(view, size)));
 }

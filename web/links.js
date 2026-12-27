@@ -45,8 +45,10 @@ export class Links {
       return one.translate(x, HIGH / 2, z);
     }));
     const map = picture(2048, Math.round(2048 * d / wide), (c, across, high) => {
-      const dots = across / wide;
-      Object.assign(c, { textAlign: "center", textBaseline: "middle", font: `700 ${0.8 * dots}px Saira, sans-serif` });
+      const dots = across / wide, font = (size) => (c.font = `700 ${size * dots}px Saira, sans-serif`);
+      Object.assign(c, { textAlign: "center", textBaseline: "middle" });
+      font(1);
+      font(Math.min(0.5 * d, (w - 0.56) * dots / Math.max(...names.map((name) => c.measureText(name).width))));
       names.forEach((name, i) => {
         c.fillStyle = i ? "#1b2220" : "#ffb43a";
         c.fillRect(i / names.length * across, 0, across / names.length + 1, high);
