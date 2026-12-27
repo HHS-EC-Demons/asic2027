@@ -209,7 +209,7 @@ export class Close {
 
   // where a camera stands for all eight bits, then for one of them
   shots(tall) {
-    if (!this.seat) return [];
+    if (!this.seat) return null;
     const { die, seat: { x, y, wide, mid, span } } = this;
     this.tall = tall;
     const letter = die.at(mid[0], mid[1], span * (tall ? 0.26 : 0.16)), one = die.at(x + wide / 2, y + ROW * 0.5, 2.3);

@@ -30,6 +30,8 @@ const QUICK = 11, EASY = 28; // least milliseconds from one picture to a next on
 // milliseconds of a first picture with few dots, a card at rest is up to three times slower than one at work, so these are rough
 const STRONG = 3, GOOD = 8, FAIR = 14, SLOW = 45;
 const DOTS = 6e6; // most dots of one picture, a very large screen gets fewer for each of its own
+const WAY = [0, 1, 2, 3, 4, 4, 5, 0]; // which scene each stop of our page shows, our whole board starts and ends it
+const ANSWER = 6; // stop where our chip's answer comes
 
 // soft lamps around our table, seen only as reflections
 function sky(renderer) {
@@ -287,9 +289,9 @@ export class Stage {
     const tall = isTall(w / h), turned = tall !== this.tall;
     this.tall = tall;
     this.shots = shots(tall);
-    // six shots stand at even steps on our way down
-    const way = document.querySelector("main").offsetHeight - h;
-    this.stops = [0, 1, 2, 3, 4, 5].map((i) => way * i / 5);
+    // our shots stand at even steps on our way down, one window each
+    const way = document.querySelector("section").offsetHeight * WAY.length - h;
+    this.stops = WAY.map((_, i) => way * i / (WAY.length - 1));
     if (this.alive) { // a new size leaves our canvas empty
       this.look(0);
       this.act(0);
@@ -410,8 +412,8 @@ export class Stage {
     if (!this.film) {
       const { stops, scroll } = this, last = stops.length - 2;
       const i = clamp(stops.findLastIndex((y) => y <= scroll + 1), 0, last);
-      const all = [...shots.scroll, winner, ...this.close.shots(tall)], at = (j) => all[Math.min(j, all.length - 1)];
-      return between(at(i), at(i + 1), ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
+      const all = [...shots.scroll, winner, ...this.close.shots(tall) ?? [winner, winner], shots.screen, shots.scroll[0]];
+      return between(all[i], all[i + 1], ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
     }
     // each shot holds still for a moment, and a move to its next one takes half a second or so
     const [first, wires, above] = shots.scroll, keys = [[TYPE, this.begin ?? first], [TYPE + 0.7, wires]];
@@ -453,10 +455,10 @@ export class Stage {
     camera.updateProjectionMatrix();
     this.far = far;
     this.steady = seat.set(px, py, pz).distanceTo(camera.position) < far * 1e-4 && Math.abs(open - camera.fov) < 0.01;
-    if (!this.film && this.scroll < this.stops[1]) this.pin({ from: camera.position.toArray(), to, fov: camera.fov });
+    if (!this.film && (this.scroll < this.stops[1] || this.scroll > this.stops[ANSWER])) this.pin({ from: camera.position.toArray(), to, fov: camera.fov });
   }
 
-  // which of our six places a visitor is at
+  // which stop a visitor is at
   spot() {
     const far = this.stops.map((y) => Math.abs(y - this.scroll));
     return far.indexOf(Math.min(...far));
@@ -488,12 +490,12 @@ export class Stage {
     signals.out.power.value = quiet;
     this.write(dt);
     screen.show(story?.text ?? "", { shown: story ? story.letters(t) : 0 });
-    const scene = !this.film ? null : t < LISTEN || !story ? 1 : t < story.won ? 2 : 3;
+    const scene = !this.film ? null : t < LISTEN || !story ? 1 : t < story.won ? 2 : t < story.cut ? 3 : 5;
     this.told(scene);
     signs.open.value = ease((lid - 0.7) / 0.3) * clamp(1 - this.close.shared.show.value * 4); // our lid would cut through these
-    // words lie on our lid while this is shut, on our die once this is far away, and on real wires
-    const which = scene ?? Math.min(4, this.spot()), free = which < 2 ? lid < 0.02 : which < 4 ? lid > 0.9 : this.close.tile && this.close.deep < 0.1;
-    this.words.act(pace, free ? which : -1, camera, height);
+    // words lie on our lid while this is shut, on our die once this is far away, on real wires and on our board
+    const which = scene ?? WAY[this.spot()], free = which < 2 ? lid < 0.02 : which < 4 ? lid > 0.9 : which > 4 || this.close.tile && this.close.deep < 0.1;
+    this.words.act(pace, free && !this.shut ? which : -1, camera, height);
     if (lid !== this.lid) {
       this.lid = lid;
       chip.open(lid);
@@ -550,7 +552,9 @@ export class Stage {
       if (this.t > story.done + 1.4) this.film = false;
       return;
     }
-    const scene = Math.min(3, this.spot());
+    const spot = this.spot(), scene = Math.min(3, WAY[spot]);
+    if (spot === ANSWER && this.at !== ANSWER) this.t = Math.min(this.t, story.won + 0.4); // whoever comes here sees light arrive and each letter come
+    this.at = spot;
     const hurry = scene === 3 ? this.t < story.won : scene === 0 && this.t > TYPE && this.t < story.typing;
     const best = this.best(scene), before = this.t;
     this.t += dt * (hurry ? Math.max(2, scene === 3 ? (story.won - this.t) * 4 : 0) : 1);
