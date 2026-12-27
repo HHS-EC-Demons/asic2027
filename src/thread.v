@@ -171,7 +171,7 @@ module thread #(
   // a second event of a round goes on with the bit of its first one, stuffed or not
   wire again = ph & (has_out ? a_bit : ea[8]);
   wire stuffed = again ? sk : (owe & (has_out | has_in));
-  wire tx_bit = stuffed ? (again ? lb : st_bit) : dr_bit;
+  wire tx_bit = stuffed ? (m_same & (lb ^ ~again)) : dr_bit;
   wire ubit = has_out ? tx_bit : bit_in;
   wire [2:0] rc_run = m_same ? ((rc != 3'd0 && ubit == lb) ? rc + 3'd1 : 3'd1)
                              : (ubit ? rc + 3'd1 : 3'd0);
@@ -296,7 +296,6 @@ module thread #(
   wire [15:0] dr_mask = 16'd1 << idx;
   wire [15:0] dr_n = (samp & ~sk_now & (rem != 5'd0)) ?
                      ((dr & ~dr_mask) | (dr_mask & {16{bit_in}})) : dr;
-  wire [15:0] word = (hs == H_OUT) ? hr : 16'd0;  // next one to match, send or fill
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -367,7 +366,7 @@ module thread #(
         hs <= H_OUT;
       end
       if (arm) begin
-        dr <= word;
+        dr <= (hs == H_OUT) ? hr : 16'd0;
         if (hs == H_OUT) hs <= H_EMPTY;
       end
       if (x_here & x_idle) hs <= H_EMPTY;
@@ -397,10 +396,10 @@ module thread #(
         if (w_end) begin
           if (last) run <= 1'b0;
           rem <= {1'b0, n} + 5'd1;
-          dr <= word;
+          dr <= has_out ? hr : 16'd0;
           if (has_in) hr <= dr_n;
           if (has_in) hs <= H_IN;
-          else if (hs == H_OUT) hs <= H_EMPTY;
+          else if (str & has_out & (hs == H_OUT)) hs <= H_EMPTY;
         end
       end
       if (run & resync & ~p_bad) ph <= has_b;
@@ -408,7 +407,10 @@ module thread #(
       {dv, doe, cv, coe} <= {dv_n, doe_n, cv_n, coe_n};
       dd <= (dd | drv_d) & ~act & ~fell;
       cd <= (cd | drv_c) & ~act & ~fell;
-      if (wb_en && wb_dst == 4'd9) rc <= 3'd0;
+      if (wb_en && wb_dst == 4'd9) begin
+        rc <= 3'd0;
+        lb <= 1'b0;
+      end
 
       if (go & is_time & ~m_tape & (|ago)) late <= 1'b1;
       if (deliver & (hs == H_IN) & ~x_take) late <= 1'b1;

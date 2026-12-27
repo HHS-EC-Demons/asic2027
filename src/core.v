@@ -540,7 +540,7 @@ module core #(
       .mark   (x_tape & ~x_insn[0]),
       .heard  (taped[x_tid]),
       .src    (x_insn[2:1]),
-      .back   (x_tape & x_insn[0] & t_ok),
+      .back   (x_tape & x_insn[0]),
       .step   (x_insn[3:1]),
       .hold   (|hold),
       .tn     (tn),
