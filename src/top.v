@@ -32,7 +32,7 @@ module tt_um_hhs_asic2027 (
   localparam SLOTS = 14;  // threads, also in tools/asm.py and web/asm.js
 
   wire h_imem, h_dmem_rd, h_dmem_wr, h_push, h_pull, h_start, h_stop, h_reg, h_poly, h_irq_clr;
-  wire h_ack, h_took, h_done, h_valid, irq, miso;
+  wire h_ack, h_done, h_valid, irq, miso;
   wire [9:0] h_addr;
   wire [3:0] h_id;
   wire [15:0] h_wdata, h_rdata, s_alive, s_solo, s_late;
@@ -63,7 +63,6 @@ module tt_um_hhs_asic2027 (
       .h_id     (h_id),
       .h_wdata  (h_wdata),
       .h_ack    (h_ack),
-      .h_took   (h_took),
       .h_done   (h_done),
       .h_valid  (h_valid),
       .h_rdata  (h_rdata),
@@ -96,7 +95,6 @@ module tt_um_hhs_asic2027 (
       .h_id     (h_id),
       .h_wdata  (h_wdata),
       .h_ack    (h_ack),
-      .h_took   (h_took),
       .h_done   (h_done),
       .h_valid  (h_valid),
       .h_rdata  (h_rdata),

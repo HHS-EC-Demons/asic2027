@@ -28,7 +28,6 @@ module host (
     output reg  [ 3:0] h_id,
     output reg  [15:0] h_wdata,
     input  wire        h_ack,
-    input  wire        h_took,
     input  wire        h_done,
     input  wire        h_valid,
     input  wire [15:0] h_rdata,
@@ -101,7 +100,6 @@ module host (
       h_wdata <= 16'd0;
     end else begin
       h_irq_clr <= 1'b0;
-      if (h_took) h_start <= 1'b0;
       if (h_ack) begin
         {h_imem, h_dmem_rd, h_dmem_wr, h_push, h_pull, h_start, h_stop, h_reg, h_poly} <= 9'd0;
         if (h_imem | h_dmem_wr | h_poly) h_addr <= h_addr + 10'd1;
@@ -125,7 +123,6 @@ module host (
             cmd <= sh_n[7:4];
             h_id <= sh_n[3:0];
             h_addr <= 10'd0;
-            h_dmem_wr <= 1'b0;  // a last word for tape found no free clock
             ph <= has_addr ? 2'd1 : 2'd2;
           end
           2'd1:
@@ -164,7 +161,7 @@ module host (
           end
         endcase
       end else if (down & (ph == 2'd2) & rd) begin
-        if (cnt == 5'd6) h_dmem_rd <= 1'b0;  // tape had no free clock
+        if (cnt == 5'd6) {h_dmem_rd, h_pull} <= 2'd0;  // too late, so a queue keeps its word
         if (cnt == 5'd7) miso <= good;
         else if (cnt >= 5'd8) begin
           miso <= so[15];
