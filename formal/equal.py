@@ -306,4 +306,5 @@ def main(folder, path, lib):
         print(f"PROVED no result ever reads a level nobody set, with {slots} slots")
 
 
-main(*sys.argv[1:])
+if __name__ == "__main__":
+    main(*sys.argv[1:])
