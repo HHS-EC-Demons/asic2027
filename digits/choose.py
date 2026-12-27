@@ -19,7 +19,8 @@ class Least:
     """least squares over any part of all counts"""
 
     def __init__(self, x, y, w):
-        size = x.shape[1] * 16 + 1
+        self.kinds = x.shape[1]
+        size = self.kinds * 16 + 1
         self.gram, self.right, self.last = np.zeros((size, size)), np.zeros((size, 10)), size - 1
         for at in range(0, len(x), 50000):
             f, g, v = flat(x[at:at + 50000]), np.eye(10, dtype=np.float32)[y[at:at + 50000]], w[at:at + 50000, None].astype(np.float32)
@@ -38,7 +39,7 @@ class Least:
 
         def best(units):
             used = {u // 4 for u in units}
-            free = [k * 4 + r for k in range(len(KINDS)) if len(used) < most or k in used for r in range(4) if k * 4 + r not in units]
+            free = [k * 4 + r for k in range(self.kinds) if len(used) < most or k in used for r in range(4) if k * 4 + r not in units]
             return max(free, key=lambda u: self.solve(units + [u])[2])
 
         while len(units) < count:

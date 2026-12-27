@@ -13,6 +13,44 @@ LONG = 13.4
 PEN = 0.9
 
 
+def flat(strokes):
+    """points of all strokes, and lines as places of two points each"""
+    points = np.concatenate([np.asarray(s, np.float64) for s in strokes])
+    to = np.arange(len(points))
+    start, first = np.maximum(to - 1, 0), np.cumsum([0] + [len(s) for s in strokes[:-1]])
+    start[first] = first
+    return points, np.stack([start, to], 1)
+
+
+@njit(cache=True)
+def upright(points, lines, lean, even, most=1.5):
+    """takes some slant out, and makes narrow drawings a little wider"""
+    p = points.astype(np.float64)
+    if len(p) < 2:
+        return p
+    all_ = sx = sy = sxy = syy = 0.0
+    for n in range(len(lines)):
+        a, b = lines[n, 0], lines[n, 1]
+        ax, ay, bx, by = p[a, 0] - p[0, 0], p[a, 1] - p[0, 1], p[b, 0] - p[0, 0], p[b, 1] - p[0, 1]
+        far = ((bx - ax) * (bx - ax) + (by - ay) * (by - ay)) ** 0.5
+        all_ += far
+        sx += far * (ax + bx) / 2
+        sy += far * (ay + by) / 2
+        sxy += far * (2 * ax * ay + 2 * bx * by + ax * by + bx * ay) / 6
+        syy += far * (ay * ay + ay * by + by * by) / 3
+    if all_ <= 0:
+        return p
+    high = syy / all_ - (sy / all_) ** 2
+    w, h = p[:, 0].max() - p[:, 0].min(), p[:, 1].max() - p[:, 1].min()
+    if lean > 0 and h > w / 2 and high > 0:
+        slope = min(0.7, max(-0.7, lean * (sxy / all_ - sx * sy / all_ / all_) / high))
+        p[:, 0] -= slope * (p[:, 1] - p[0, 1])
+        w = p[:, 0].max() - p[:, 0].min()
+    if even < 1 and 0 < w < h:
+        p[:, 0] *= min(most, (w / h) ** (even - 1))
+    return p
+
+
 @njit(cache=True)
 def dots(points, lines, long_=LONG, pen=PEN, mid=1.0):
     """16 rows of 16 dots, leftmost dot is a high bit, lines hold places of two points each"""

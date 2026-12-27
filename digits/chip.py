@@ -20,6 +20,7 @@ KINDS = ["ink", "H3", "across", "H5", "down", "V4", "V5", "falling", "D4", "D5",
 KINDS += ["top", "B", "side", "R", "corner", "TR", "BL", "BR"]
 KINDS += ["right", "ledge", "rightd", "bay", "left", "leftu", "leftd", "leftud"]
 KINDS += ["in", "inu", "cup", "hole", "empty", "emptyu", "sky", "emptyud", "nook", "iUR", "iDL", "iDR"]
+USED = ["ink", "across", "down", "falling", "rising", "top", "side", "corner", "ledge", "bay", "cup", "hole", "sky", "nook"]
 # rows of zones with weights, from choose.py
 ROWS = [
     "falling:0 rising:0 top:0 side:0 corner:0 sky:0 nook:0",

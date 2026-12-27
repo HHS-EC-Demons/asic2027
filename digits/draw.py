@@ -5,7 +5,7 @@ import math
 import numpy as np
 from numba import njit, prange
 
-from number import LONG, PEN, dots
+from number import dots, flat, upright
 from styles import ways
 
 
@@ -59,19 +59,25 @@ def bend(p, lines, path, strength):
     return q, new[:m]
 
 
+# our pad lies tilted, so a digit drawn upright on a screen leans and is narrow, new x and y are sums of old ones
+WAYS = np.array([[[1, 0], [0, 1]], [[0.669, -0.054], [0.155, 1]], [[0.922, -0.09], [0.068, 1]]])
+SHARE = [0.4, 0.4, 0.2]  # along our pad, upright on a wide screen, upright on a phone
+
+
 @njit(cache=True, parallel=True)
-def draw(points, lines, point_at, line_at, paths, pick, seed, strength, long, pen, mid):
+def draw(points, lines, point_at, line_at, paths, pick, ways, seed, strength, lean, even):
     """rows of dots for each picked digit"""
     out = np.zeros((len(pick), 16), np.uint16)
     for k in prange(len(pick)):
         i = pick[k]
-        p, s = points[point_at[i]:point_at[i + 1]], lines[line_at[i]:line_at[i + 1]]
+        q, t, m = points[point_at[i]:point_at[i + 1]].astype(np.float64), lines[line_at[i]:line_at[i + 1]], WAYS[ways[k]]
+        for n in range(len(q)):
+            x, y = q[n, 0], q[n, 1]
+            q[n, 0], q[n, 1] = m[0, 0] * x + m[0, 1] * y, m[1, 0] * x + m[1, 1] * y
         if strength > 0:
             np.random.seed(seed * 1000003 + k)
-            q, t = bend(p, s, paths[i], strength)
-            out[k] = dots(q, t, long, pen, mid)
-        else:
-            out[k] = dots(p, s, long, pen, mid)
+            q, t = bend(q, t, paths[i], strength)
+        out[k] = dots(upright(q, t, lean, even), t)
     return out
 
 
@@ -79,21 +85,17 @@ def joined(d, name, digits):
     """arrays of data.py with one more set, digits come with strokes"""
     more = {k: [] for k in d}
     for digit, strokes in digits:
-        p = np.concatenate(strokes)
-        to = np.arange(len(p))
-        start = np.maximum(to - 1, 0)
-        first = np.cumsum([0] + [len(s) for s in strokes[:-1]])
-        start[first] = first
-        for k, v in {"set": len(d["names"]), "digit": digit, "writer": 0, "point_n": len(p), "line_n": len(p)}.items():
+        points, lines = flat(strokes)
+        for k, v in {"set": len(d["names"]), "digit": digit, "writer": 0, "point_n": len(points), "line_n": len(lines)}.items():
             more[k].append([v])
-        more["points"].append(p)
-        more["lines"].append(np.stack([start, to], 1))
+        more["points"].append(points)
+        more["lines"].append(lines)
     more["names"] = [[name]]
     return {k: np.concatenate([v, np.concatenate(more[k]).astype(v.dtype if k != "names" else str)]) for k, v in d.items()}
 
 
 class Digits:
-    long, pen, mid = LONG, PEN, 1.0
+    lean, even = 0.0, 1.0
 
     def __init__(self, path):
         d = dict(np.load(path))
@@ -109,8 +111,10 @@ class Digits:
     def of(self, name):
         return np.nonzero(self.set == self.names.index(name))[0]
 
-    def rows(self, pick, seed=0, strength=0.0):
-        return draw(self.points, self.lines, self.point_at, self.line_at, self.paths, np.asarray(pick, np.int64), seed, float(strength), self.long, self.pen, self.mid)
+    def rows(self, pick, seed=0, strength=0.0, way=None):
+        """way is a place in WAYS, or none for a mix"""
+        ways = np.random.default_rng(seed).choice(3, len(pick), p=SHARE) if way is None else np.full(len(pick), way)
+        return draw(self.points, self.lines, self.point_at, self.line_at, self.paths, np.asarray(pick, np.int64), ways, seed, float(strength), float(self.lean), float(self.even))
 
 
 # bent copies of each digit to fit with, and what each counts
