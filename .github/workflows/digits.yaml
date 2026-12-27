@@ -31,10 +31,14 @@ jobs:
           mkdir -p ~/digits
           python digits/data.py ~/digits/all.npz
 
-  measure:
+  try:
     needs: get
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -45,5 +49,5 @@ jobs:
           path: ~/digits
           key: digits-${{ hashFiles('digits/data.py') }}
           fail-on-cache-miss: true
-      - run: pip install -q numpy numba
-      - run: python digits/measure.py ~/digits/all.npz programs/number.s
+      - run: pip install -q numpy numba && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python digits/choose.py ~/digits/all.npz ${{ matrix.part }} 6
