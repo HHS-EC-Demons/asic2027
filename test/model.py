@@ -492,15 +492,18 @@ class Model:
         if n == IO:
             th.out, th.word = v, None       # an unread word is lost
         else:
-            age = self.clock(th, self.now) - th.t
             if n in (PINS, MODE):
                 exact = self.timing.exact
                 th.swap = self.now + (not exact), self.sees(th, self.was if exact else self.lv)
             th.r[n] = v & {H: 0x1FF, PINS: 0x7FFF, MODE: 0x3FFF, GUARD: 0x7F}.get(n, M16)
         if n == MODE:
+            before = self.clock(th, self.now)
             th.mode = Mode(th.r[MODE])
             th.count = 0
-            th.t = self.clock(th, self.now) - age   # tape time counts from elsewhere
+            moved = self.clock(th, self.now) - before       # tape time counts from elsewhere
+            th.t += moved
+            if th.run:
+                th.run.due += moved
 
     def waits(self, th, w):
         """whether an instruction has to wait"""
