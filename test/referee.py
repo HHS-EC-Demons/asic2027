@@ -87,6 +87,7 @@ def cases():
     import test_flash
     import test_midi
     import test_miller
+    import test_ook
     import test_rc_encode
     import test_sbus
     import test_sdq
@@ -323,15 +324,22 @@ def cases():
         "Modulation: Manchester", "PSK-CF: RF/2", "AOR: 0", "Max-Block: 2", "PWD: 0", "ST-sequence terminator: 0",
         "POR delay: 0"])
     yield ("t55xx tag", "test_t55xx", "blocks", (5e6, 1e6), "em4100:data=uo0:polarity=active-low:datarate=16",
-           r"em4100-1: (Tag: .*)", ["Tag: 5E3A096533"] * 2 + [...])
+           r"em4100-1: (Tag: .*)", ["Tag: 5E3A096533"])     # its first frame only tells a decoder where bits start
     yield ("em4305", "test_em4305", "real_rate", 2e6, "em4305:data=uo0:w_zero_on_min=13",
            r"em4305-1: (Write word|Addr: .*|Data: .*|.* parity .*|Stop .*)", [
                "Write word", "Row parity OK", "Addr: 5", "Row parity OK",
                # bytes of 0xcafe1234 from low to high, but this decoder takes a first bit as highest
                *(x for v in ("2C", "48", "7F", "53") for x in (f"Data: {v}", "Row parity OK")),
                "Column parity OK", "Stop bit"])
-    yield ("em4305 tag", "test_em4305", "card_words", (4e6, 1e6), "em4100:data=uo0:polarity=active-low:datarate=16",
+    yield ("em4305 tag", "test_em4305_tag", "card_words", (4e6, 1e6), "em4100:data=uo0:polarity=active-low:datarate=16",
            r"em4100-1: (Tag: .*)", [..., "Tag: 5E3A096533", ...])
+    total = [sum(v) for v in test_ook.SENT]
+    yield ("ook", "test_ook", "both_ways", (1e6, 1e5), "ook:data=uo0,ook_oregon",
+           "ook_oregon-1: (SensorID: .*|RollingCode: .*|Ch \\d|Batt .*|.*\u2103|Hum .*|Checksum .*)", [
+               "SensorID: f824", "RollingCode: 5c", "Ch 2", "Batt OK", "+21.5\u2103", "Hum 47%",
+               f"Checksum OK Calc {total[0]:X} Rx {total[0]:02X} ",
+               "SensorID: f824", "RollingCode: a1", "Ch 3", "Batt Low", "-13.7\u2103", "Hum 98%",
+               f"Checksum OK Calc {total[1]:X} Rx {total[1]:02X} "])
 
 
 def agree(got, want):
