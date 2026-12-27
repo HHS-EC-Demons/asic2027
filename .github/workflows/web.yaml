@@ -112,7 +112,7 @@ jobs:
           cp made/tt_submission/*.oas site/chip/chip.oas
           view="https://gds-viewer.tinytapeout.com/?pdk=$(jq -r .PDK made/tt_submission/pdk.json)&model="
           echo "<!doctype html><title>chip layout</title><script>location.replace('$view' + encodeURIComponent(new URL('chip.oas', location.href)))</script>" > site/chip/index.html
-          sed -i 's|>Code</a>|&<a href="chip/">Layout</a>|' site/index.html site/lab.html
+          sed -i 's|>Code</a>|&<a href="chip/">Layout</a>|' site/index.html
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site
