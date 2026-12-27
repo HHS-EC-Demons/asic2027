@@ -130,8 +130,8 @@ def named(gold, gate):
     return found
 
 
-def split(gold, gate, found):
-    """layouts before 8cb61e1 hold host phase as a bit for each of its three states, 00 and 10 and 01"""
+def phase(gate, found):
+    """layouts before 8cb61e1 hold host phase as a bit for each of its three states, 00 and 10 and 01, and first one has no name"""
     behind, hot = collections.defaultdict(list), {}
     for out, (pins, table) in gate.made.items():
         if len(pins) == 1:
@@ -144,11 +144,16 @@ def split(gold, gate, found):
                 break
             spots += [(out, low ^ turned) for out, turned in behind[net]]
     print("phase bits", hot)
-    if sorted(hot) != [0, 1, 2] or [low for _, low in (hot[0], hot[1], hot[2])] != [1, 0, 0]:
+    if any(hot.get(k, (0, 1))[1] for k in (1, 2)):
         stop("host phase looks different")
-    idle, data, address = (hot[k][0] for k in range(3))
-    found.pop(idle, None)
+    data, address = hot[1][0], hot[2][0]
+    if 0 in hot:
+        found.pop(hot[0][0], None)
     found[data], found[address] = "u_host.ph[1]", "u_host.ph[0]"
+    return data, address
+
+
+def split(gold, gate, data, address, idle):
     at, two, one = gate.flops.pop(idle), gate.flops[data], gate.flops[address]
     high = two.q or gate.add([two.qn], 0b01)
     fresh = gate.add([], 0)
@@ -305,12 +310,15 @@ def main(folder, path, lib):
     if twins := gold.merge():
         print(len(twins), "registers always agree with another one,", ", ".join(f"{b} with {a}" for a, b in twins[:12]))
     found = named(gold, gate)
-    PATCH[0] = split(gold, gate, found)
+    data, address = phase(gate, found)
     print(len(found), "flip-flops found by name")
     tie(gold, gate, found)
     gold.doubt()
     left, lost = told(gold, gate, found)
+    if len(lost) == 1:
+        PATCH[0] = split(gold, gate, data, address, lost.pop())
     tie(gold, gate, found)
+    gold.doubt()
     if lost:
         stop(f"no register for {group(lost)}, {[gate.names[gate.flops[f].q] for f in lost[:20]]}, left are {', '.join(left[:40])}")
     for f in left:  # a layout leaves out registers which never leave their first level, so both sides must agree on that
