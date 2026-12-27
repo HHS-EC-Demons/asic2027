@@ -1,0 +1,63 @@
+// five words of our page, each lies where its scene happens and only one is out
+import { Roof, WIDE } from "./die.js";
+import { Word, drape } from "./letters.js";
+import { clamp } from "./shots.js";
+
+const LID = [0, 0, 5, 5, 0.63]; // our chip as one box
+const DEEP = 1.4; // our die from front to back
+
+export class Words {
+  constructor(scene, die, last) {
+    const word = (text, em, deep) => new Word(scene, text, { em, deep });
+    this.die = die;
+    this.title = [word("Say", 1.2, 0.12), word("hi to our", 1.2, 0.12), word("chip", 1.2, 0.12)];
+    this.listening = word("Listening", 0.55, 0.065);
+    this.guessing = word("Guessing", 0.23, 0.028);
+    this.reading = word("Reading", 0.13, 0.018);
+    this.all = [this.title, [this.listening], [this.guessing], [this.reading], [last]];
+    this.sheet = drape([LID], [-7, -7, 14, 14], 0.05, 0.7);
+    this.rides = new Map(); // words on our die, each with its place and a roof below
+  }
+
+  // a goes to a visitor's right and b comes nearer, a tall window sees our board from its left side
+  at(a, b, part = 0, turn = 0) {
+    return this.tall ? { x: -b, z: a, part, turn: turn + Math.PI / 2 } : { x: a, z: b, part, turn };
+  }
+
+  face(tall) {
+    this.tall = tall;
+    const [say, mid, chip] = this.title, front = tall ? 1.6 : 2.05; // small parts stand in front of our chip's legs
+    for (const word of this.title) word.size(tall ? 1 : 1.2, 0.12);
+    say.lay(this.at(tall ? -2.2 : -2.5, front, 1), this.sheet);
+    mid.lay(this.at(0, front, 0.5), this.sheet);
+    chip.lay(this.at(tall ? 2.2 : 3.5, front), this.sheet);
+    this.listening.lay(tall ? this.at(0, 2.44, 0.5) : this.at(-4.95, 1.75, 0, 0.12), this.sheet);
+    this.ride(this.guessing, tall ? this.at(0, 1.45, 0.5) : this.at(-0.75, 0.62));
+    this.aim(this.home);
+  }
+
+  // our winner is read where it lives
+  aim(home) {
+    this.home = home;
+    if (!home) return;
+    const { tall, reading: { long } } = this, [a, b, wide, deep] = tall ? [home.z, -home.x, DEEP, WIDE] : [home.x, home.z, WIDE, DEEP], room = (wide - long) / 2 - 0.04;
+    this.ride(this.reading, this.at(clamp(a, -room, room), Math.min(b + 0.24, deep / 2 - 0.05), 0.5));
+  }
+
+  // letters lie on towers and move with them
+  ride(word, place) {
+    const { em, long } = word, { x, z, part, turn } = place, [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const ends = [[-long * part - em, -em * 1.2], [long * (1 - part) + em, em * 0.6]].map(([u, v]) => [x + u * c - v * s, z + u * s + v * c]);
+    const [x0, z0] = [0, 1].map((i) => Math.min(ends[0][i], ends[1][i])), [x1, z1] = [0, 1].map((i) => Math.max(ends[0][i], ends[1][i]));
+    this.rides.set(word, { place, roof: new Roof(this.die, [x0, z0, x1 - x0, z1 - z0]) });
+  }
+
+  act(dt, which) {
+    for (const [i, list] of this.all.entries()) for (const word of list) word.show(i === which, dt);
+    for (const [word, { place, roof }] of this.rides) {
+      if (!word.mesh.visible) continue;
+      roof.act(dt);
+      word.lay(place, roof.at);
+    }
+  }
+}
