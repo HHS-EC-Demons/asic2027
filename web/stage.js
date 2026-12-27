@@ -70,7 +70,8 @@ export class Stage {
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
     this.small = Math.min(innerWidth, innerHeight) < 600;
-    this.sharp = this.most = Math.min(devicePixelRatio, this.small ? 2 : 1.5);
+    this.sharp = this.full = Math.min(devicePixelRatio, this.small ? 2 : 1.5);
+    this.part = 1; // how much of our picture gets drawn
     this.slow = this.quick = 0;
     this.lens = new Lens(renderer, 4);
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 120);
@@ -188,7 +189,7 @@ export class Stage {
     this.renderer.setPixelRatio(this.sharp);
     this.renderer.setSize(w, h, false);
     const { width, height } = this.canvas;
-    this.lens.resize(width, height);
+    this.lens.resize(width, height, this.part);
     this.camera.aspect = w / h;
     const tall = isTall(w / h), turned = tall !== this.tall;
     this.tall = tall;
@@ -354,7 +355,7 @@ export class Stage {
       if (light) signs.write(i, story.signAt(i, t));
     }
     this.gates(dt);
-    this.close.act(dt, { far: this.far / die.k, here: !this.film && this.scroll > this.stops[2], camera: this.camera, height: this.canvas.height });
+    this.close.act(dt, { far: this.far / die.k, here: !this.film && this.scroll > this.stops[2], camera: this.camera, height: this.canvas.height * this.part });
     // light walks over our board, then rushes into our chip
     const quiet = story && !this.film ? clamp((story.end - t) / 0.2) : 1; // a loop ends in a short fade
     signals.shared.head.value = clock * 44;
@@ -407,7 +408,7 @@ export class Stage {
       if (f > this.picture) reel.rows(f, (m, at) => die.memories[m].look(at));
       this.picture = f;
     }
-    die.act(dt, this.canvas.height, this.camera.fov);
+    die.act(dt, this.canvas.height * this.part, this.camera.fov);
   }
 
   // story time, each scene repeats its own part
@@ -453,10 +454,15 @@ export class Stage {
   pace(dt) {
     this.slow = this.slow * 0.97 + (dt > 0.036 ? 0.03 : 0);
     this.quick = dt < 0.02 ? this.quick + dt : 0;
-    if (this.slow > 0.6 && this.sharp > 0.6) this.sharp *= 0.8;
-    else if (this.quick > 4 && this.sharp < this.most) this.sharp = this.most, this.most = 0;
-    else return;
-    this.slow = this.quick = 0;
-    this.resize();
+    const { film, sharp, full } = this, was = sharp * this.part;
+    let next = was;
+    if (this.slow > 0.6 && was > 0.6) next *= 0.8;
+    else if (this.quick > 4 && was < full && !film) next = full, this.full = 0;
+    if (next !== was) this.slow = this.quick = 0;
+    // a new canvas stops our picture for a moment, so a film goes on in one corner of its old canvas
+    if (!film && next !== sharp) {
+      Object.assign(this, { sharp: next, part: 1 });
+      this.resize();
+    } else if (next !== was) this.lens.use(this.part = next / sharp);
   }
 }

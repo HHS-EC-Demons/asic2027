@@ -3,9 +3,10 @@ import * as THREE from "three";
 
 const LEVELS = 5;
 const LIGHT = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat }; // small dots, bright colours
+const WHOLE = new THREE.Vector4(1, 1, 1, 1);
 const VERTEX = "out vec2 at; void main() { at = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }";
-const HALF = `in vec2 at; out vec4 ink; uniform sampler2D from; uniform vec2 texel;
-  vec3 tap(float x, float y) { return min(texture(from, at + texel * vec2(x, y)).rgb, vec3(24.0)); }
+const HALF = `in vec2 at; out vec4 ink; uniform sampler2D from; uniform vec2 texel; uniform vec4 part;
+  vec3 tap(float x, float y) { return min(texture(from, min(at * part.xy + texel * vec2(x, y), part.zw)).rgb, vec3(24.0)); }
   void main() {
     vec3 mid = tap(-1.0, -1.0) + tap(1.0, -1.0) + tap(-1.0, 1.0) + tap(1.0, 1.0);
     vec3 far = tap(-2.0, -2.0) + tap(2.0, -2.0) + tap(-2.0, 2.0) + tap(2.0, 2.0);
@@ -23,7 +24,7 @@ const GLOW = `in vec2 at; out vec4 ink; uniform sampler2D from, wide; uniform ve
   }`;
 const FINAL = `in vec2 at; out vec4 ink;
   uniform sampler2D sharp, depth, glow, l0, l1, l2, l3;
-  uniform vec2 size; uniform float near, far, focus, open, shine;
+  uniform vec2 size; uniform vec4 part; uniform float near, far, focus, open, shine;
   // smooth reading of a small picture
   vec3 smoothly(sampler2D map, float scale) {
     vec2 full = size / scale, p = at * full - 0.5, f = fract(p), i = floor(p) + 0.5;
@@ -40,10 +41,11 @@ const FINAL = `in vec2 at; out vec4 ink;
     return clamp(c, 0.0, 1.0);
   }
   void main() {
-    float d = texture(depth, at).r * 2.0 - 1.0;
+    vec2 own = min(at * part.xy, part.zw);
+    float d = texture(depth, own).r * 2.0 - 1.0;
     float z = 2.0 * near * far / (far + near - d * (far - near));
     float blur = clamp(abs(z - focus) / z * open - 0.12, 0.0, 1.0) * 4.0;
-    vec3 c = texture(sharp, at).rgb;
+    vec3 c = texture(sharp, own).rgb;
     if (blur > 0.0) {
       vec3 a = blur < 1.0 ? c : blur < 2.0 ? smoothly(l0, 2.0) : blur < 3.0 ? smoothly(l1, 4.0) : smoothly(l2, 8.0);
       vec3 b = blur < 1.0 ? smoothly(l0, 2.0) : blur < 2.0 ? smoothly(l1, 4.0) : blur < 3.0 ? smoothly(l2, 8.0) : smoothly(l3, 16.0);
@@ -69,12 +71,13 @@ export class Lens {
     this.main = new THREE.WebGLRenderTarget(1, 1, { ...LIGHT, samples, depthTexture: new THREE.DepthTexture(1, 1) });
     this.down = Array.from({ length: LEVELS }, () => new THREE.WebGLRenderTarget(1, 1, soft));
     this.up = Array.from({ length: LEVELS - 1 }, () => new THREE.WebGLRenderTarget(1, 1, soft));
-    this.half = pass(HALF, { from: null, texel: new THREE.Vector2() });
+    this.part = new THREE.Vector4();
+    this.half = pass(HALF, { from: null, texel: new THREE.Vector2(), part: WHOLE });
     this.glow = pass(GLOW, { from: null, wide: null, texel: new THREE.Vector2(), keep: 0.9 });
     this.final = pass(FINAL, {
       sharp: this.main.texture, depth: this.main.depthTexture, glow: this.up[0].texture,
       l0: this.down[0].texture, l1: this.down[1].texture, l2: this.down[2].texture, l3: this.down[3].texture,
-      size: new THREE.Vector2(), near: 0.1, far: 100, focus: 10, open: 1, shine: 0.5,
+      size: new THREE.Vector2(), part: this.part, near: 0.1, far: 100, focus: 10, open: 1, shine: 0.5,
     });
     const shape = new THREE.BufferGeometry();
     shape.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -83,11 +86,19 @@ export class Lens {
     this.eye = new THREE.Camera();
   }
 
-  resize(w, h) {
+  resize(w, h, part = 1) {
     this.main.setSize(w, h);
     this.down.forEach((t, i) => t.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
     this.up.forEach((t, i) => t.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
     this.final.uniforms.size.value.set(w, h);
+    this.use(part);
+  }
+
+  // a slow computer draws our scene in one corner of its picture, so nothing has to be made anew
+  use(part) {
+    const { width: w, height: h, viewport } = this.main, [x, y] = [w, h].map((n) => Math.round(n * part));
+    viewport.set(0, 0, x, y);
+    this.part.set(x / w, y / h, (x - 0.5) / w, (y - 0.5) / h);
   }
 
   // makes our three shaders side by side
@@ -116,6 +127,7 @@ export class Lens {
     for (const to of down) {
       half.uniforms.from.value = from.texture;
       half.uniforms.texel.value.set(1 / from.width, 1 / from.height);
+      half.uniforms.part.value = from === this.main ? this.part : WHOLE;
       this.pass(half, to);
       from = to;
     }
