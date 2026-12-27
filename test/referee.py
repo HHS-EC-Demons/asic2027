@@ -86,30 +86,38 @@ def cases():
     import lin
     import maple
     import onewire
-    import pjdl
     import usb_pd
     import test_ac97
+    import test_aud
+    import test_avr_pdi
     import test_can
-    import test_dsi
+    import test_cjtag
     import test_flash
     import test_flexray
     import test_j1850
     import test_lfast
     import test_lpc
     import test_maple
+    import test_mcs48
     import test_midi
     import test_miller
     import test_ook
+    import test_parallel
     import test_pjdl
     import test_pjdl_rx
     import test_rc_encode
     import test_sbus
+    import test_sdmode
     import test_sdq
+    import test_sle44xx
     import test_spdif
+    import test_swim
+    import test_tlc5620
     import test_uart
     import test_usb
     import test_usb_pd
     import test_wiegand
+    import test_xy2_100
     import test_z80
 
     song = [b for wire, _ in test_midi.SONG for b in wire]
@@ -294,6 +302,75 @@ def cases():
             line("Page program", 0xFE, [0xA1, 0xB2, 0xC3]), line("Read data", 0xFD, near(done, 0xFD, 5)),
             line("Page program", 0x20, [0]), line("Fast read data", 0x20, [done[0x20]]),
             line("Read data", 0x33, near(done, 0x33, 2)), line("Fast read data", 0x7F, near(done, 0x7F, 2))])
+    yield ("tlc5620", "test_tlc5620", "tlc5620_controller/half=30", 2e7, "tlc5620:clk=uo0:data=uo1:load=uo2:ldac=uo3",
+           r"tlc5620-1: (DAC select: .*|Gain: .*|DAC value: .*|Falling edge on LDAC)$",
+           [x for w in test_tlc5620.orders(30) for x in (
+               f"DAC select: DAC{'ABCD'[w >> 9 & 3]}", f"Gain: x{1 + (w >> 8 & 1)}", f"DAC value: {w & 255}",
+               *["Falling edge on LDAC"] * (w < test_tlc5620.HOLD))])
+    # a position of 0 looks like one bit, so none is in this part
+    yield ("xy2-100", "test_xy2_100", "xy2_100_sender/half=15", 2e7, "xy2-100:clk=io0:sync=io1:data=io2",
+           r"xy2-100-1: (16 bit Position Frame|OK|-\d+|\d\d+)$",
+           [..., *(x for v, _ in test_xy2_100.points(15, 12)[1:8] for x in (
+               "16 bit Position Frame", "OK", str(v - 65536 * (v >> 15)))), ...])
+    # status moves 50 ns after a rising clk, where this decoder reads
+    yield ("xy2-100 status", "test_xy2_100", "xy2_100_receiver/khz=1980", 1e8,
+           "xy2-100:clk=ui0:sync=ui1:data=ui2:status=uo0", r"xy2-100-1: (Status 0x.*)",
+           [..., *[f"Status 0x{(0x2A5 << 10 | 0x133) >> 1:X}"] * 12, ...])
+    r = random.Random(1)
+    held = [r.getrandbits(8) for _ in range(128)]
+    read = lambda a, v: [f"addr: {a:02X}", "CB: 00", f"read: {a:02X}", "read", f"{v:02X}"]
+    write = lambda a, v: [f"addr: {a:02X}", "CB: 01", f"data: {v:02X}", f"Write to {a:02X}: {v:02X}"]
+    # its decoder reads 6 samples after clk falls at these rates, 3 us, and a memory needs up to 2.5 us
+    yield ("sda2506", "test_sda2506", "sda2506_controller/prog=1", (2e6, 4e5), "sda2506:clk=io3:d=io1:ce=io0",
+           r"sda2506-1: ((?:addr|CB|read|data|Erase): ..|read|Write to .*|[0-9A-F]{2})$",
+           read(0, held[0]) + read(127, held[127]) + read(85, held[85]) + ["addr: 05", "CB: 01", "Erase: 05"]
+           + read(5, 0xFF) + write(5, 0xA5) + read(5, 0xA5) + write(6, 0x3C) + read(6, held[6] & 0x3C)
+           + write(7, 0) + read(7, 0) + write(8, 0xFF) + read(8, held[8]) + read(4, held[4]))
+    yield ("parallel", "test_parallel", "parallel_sender/half=2", 1.2e8,
+           "parallel:clk=uo0:" + ":".join(f"d{i}=io{i}" for i in range(8)) + ":rst=uo1:reset_polarity=high-active",
+           r"parallel-1: ([0-9a-f]{2})$",
+           [f"{b:02x}" for b in test_parallel.EDGES + test_parallel.sample(2, 256) + test_parallel.sample(1, 32)])
+    yield ("aud", "test_aud", "aud_trace/high=3", 1e8,
+           "aud:audck=uo0:naudsync=uo1:audata3=uo5:audata2=uo4:audata1=uo3:audata0=uo2",
+           r"aud-1: (0x[0-9A-F]{8})$", [f"0x{a:08X}" for a in test_aud.EDGES + test_aud.branches(3, 30)])
+    card, code = test_sle44xx.content(1), (0x12, 0x34, 0x56)
+    out = lambda data: "Outgoing: " + " ".join(f"{b:02x}" for b in data)
+    took = lambda n: f"{n + 1} clocks, I/O 1"         # a stop counts as one more there
+    yield ("sle44xx", "test_sle44xx", "sle44xx_reader", 1e7, "sle44xx:rst=uo0:clk=uo1:io=io0",
+           r"sle44xx-1: (Answer To Reset: .. .. .. ..|(?:read|compare|update|write) .*|Outgoing: .*)$"
+           r"|sle44xx-1: Processing: .* ms, (.*)",
+           ["Answer To Reset: a2 13 10 91", "read main memory, addr f8", out(card[0xF8:]),
+            "read main memory, addr 20", out(card[0x20:0x23]), "read security memory", out([7, 0, 0, 0]),
+            "update main memory, addr 40, data 00", took(2), "update security memory, addr 00, data 03", took(9)]
+           + [x for i, v in enumerate(code) for x in (
+               f"compare verification data, addr {i + 1:02x}, data {v:02x}", took(2))]
+           + ["update security memory, addr 00, data ff", took(9), "read security memory", out((7, *code)),
+              f"write protection memory, addr 05, data {card[5]:02x}", took(9),
+              "read protection memory, addr 00", out([0xDF, 0xFF, 0xFF, 0xFF]),
+              "update main memory, addr 05, data 99", took(2), "update main memory, addr 41, data c3", took(255),
+              "read main memory, addr 41", out([0xC3])])
+    yield ("swim", "test_swim", "swim_host/rate=1.05", 2e7, "swim:swim=io0",
+           r"swim-1: (enter sequence|synchronization frame|system reset|(?:read|write) on-the-fly|byte count 0x..|"
+           r"address 0x.{6}|0x..|n?ack)$", test_swim.heard())
+    yield ("avr_pdi", "test_avr_pdi", "pdi_host/half=30", 1e7, "avr_pdi:reset=uo0:data=io0",
+           r"avr_pdi-1: ((?:LDS|LD|STS|ST|LDCS|REPEAT|STCS|KEY) .*)$",
+           [x for _, _, names in test_avr_pdi.script() for x in names])
+    again = 0, 32, 0, test_cjtag.IDCODE
+    for name, test, rate, on, times in (("cjtag", "cjtag_host/half=60", 1e7, "cjtag:tckc=uo0:tmsc=io0", 1),
+                                        ("cjtag tap", "cjtag_tap/mhz=1", 1e8, "cjtag:tckc=ui0:tmsc=io0", 2),
+                                        ("cjtag tap wires", "cjtag_tap/mhz=1", 1e8,
+                                         "jtag:tdi=uo2:tdo=ui1:tck=uo0:tms=uo1", 2)):
+        yield (name, "test_cjtag", test, rate, on, r"c?jtag-1: ([DI]R TD[IO]: .*)$",
+               [x for kind, n, v, got in [*test_cjtag.scans(), *[again] * times]
+                for x in jtag_scan("IR" if kind else "DR", n, v, got)])
+    bus = ":".join(f"d{i}=io{i}" for i in range(8))
+    yield ("mcs48", "test_mcs48", "mcs48_cpu", 1e8, f"mcs48:ale=uo0:psen=uo1:{bus}:a8=uo2:a9=uo3:a10=uo4:a11=uo5",
+           r"mcs48-1: (.*)", [f"{a:04X}:{v:02X}" for a, v in test_mcs48.fetched()])
+    yield ("mcs48 memory", "test_mcs48", "mcs48_mem/mhz=2", 1e8,        # a11 is a free pin which rests high
+           f"mcs48:ale=ui1:psen=ui2:{bus}:a8=ui0:a9=ui3:a10=ui4:a11=uo5",
+           r"mcs48-1: (.*)", [f"{a | 0x800:04X}:{v:02X}" for a, v in test_mcs48.answered()] + [...])
+    yield ("sdcard_sd", "test_sdmode", "sdmode_host/half=3", 5e7, "sdcard_sd:cmd=io4:clk=io5",
+           r"sdcard_sd-1: ((?:Argument|CRC): 0x.*|Response: .*|A?CMD\d+ .*)$", list(test_sdmode.heard()))
 
     # programs below came after our source was frozen
     yield ("dsi", "test_dsi", "real_rate", 1e6, "dsi:dsi=uo0", r"dsi-1: ((?:Startbit|Data|Level): .*)",
@@ -533,6 +610,11 @@ def judge(case, loud=False):
         out = subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.bin", "-I",
                               f"binary:numchannels={len(wires)}:samplerate={int(told)}", "-P", decoders],
                              capture_output=True, text=True)
+        if "no attribute 'samplerate'" in out.stdout + out.stderr:      # only a session file tells a rate early
+            subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.bin", "-I",
+                            f"binary:numchannels={len(wires)}:samplerate={int(told)}", "-o", f"{tmp}/x.sr"])
+            out = subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.sr", "-P", decoders],
+                                 capture_output=True, text=True)
     lines = (out.stdout + out.stderr).splitlines()
     got = [next(filter(None, m.groups())) for m in (re.match(pattern, x) for x in lines) if m]
     ok = agree(got, want)
