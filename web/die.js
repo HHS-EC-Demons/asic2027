@@ -1,6 +1,7 @@
 // our real layout in 3D, every cell, wire and stored bit in its place, lit by whatever switches
 import * as THREE from "three";
 import { SLOTS } from "./asm.js";
+import { CORNER, boxes } from "./box.js";
 import { between, soften, spread } from "./letters.js";
 import { BLOCK, ROW, SITE, X, Y } from "./unpack.js";
 
@@ -10,6 +11,7 @@ const ACROSS = 2048; // texels in one line of a wire table
 const PER = 256; // nets in one line
 const CROWD = 600; // nets that switch at once until each gives half its light
 const FADE = 2.5; // how fast that light goes again
+const DARK = 0.05; // and when nobody sees its rest
 const GOLD = "vec3(1.0, 0.58, 0.14)", EMBER = "vec3(1.0, 0.36, 0.04)";
 // a round place where a close look shows real shapes, 1 inside
 const HOLE = "uniform vec3 hole; float inside(vec2 um) { return clamp((hole.z - distance(um, hole.xy)) / 12.0, 0.0, 1.0); }";
@@ -96,37 +98,36 @@ function bake(renderer, die, tables, across) {
 }
 
 // ---- cells, low blocks that rise where much is going on ----
+const [EAST, NORTH] = [8, 4]; // our city in 32 parts, so a near view draws only those it sees
+const TALLEST = 112, EDGE = 16; // micrometres a tower can reach, and a cell can stand out of its part
 function city(die, light) {
-  const { cells, kinds, own } = die, n = cells.n;
-  const spot = new Uint16Array(n * 4), seeds = die.seeds = new Uint8Array(n);
+  const { cells, kinds, own, width, height } = die, n = cells.n, seeds = die.seeds = new Uint8Array(n);
+  const parts = Array.from({ length: EAST * NORTH }, () => []), group = new THREE.Group();
   for (let c = 0; c < n; c++) {
     seeds[c] = Math.imul(cells.site[c] * 73 + cells.row[c] * 1031 + 7, 0x9e3779b1) >>> 24;
-    const kind = kinds[cells.kind[c]], net = kind.outs ? cells.firstOut[c] : cells.in[cells.firstIn[c]];
-    spot.set([cells.site[c], cells.row[c], net, kind.wide | own[c] << 8], c * 4);
+    const x = (cells.site[c] + kinds[cells.kind[c]].wide / 2) * SITE / width, y = (cells.row[c] + 0.5) * ROW / height;
+    parts[Math.min(NORTH - 1, Math.floor(y * NORTH)) * EAST + Math.min(EAST - 1, Math.floor(x * EAST))].push(c);
   }
-  const shape = new THREE.InstancedBufferGeometry().copy(new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0.5));
-  shape.setIndex([...shape.index.array.slice(0, 30)]); // nobody sees undersides
-  shape.instanceCount = n;
-  const at = new THREE.InstancedBufferAttribute(spot, 4);
-  at.gpuType = THREE.IntType;
-  shape.setAttribute("spot", at);
-  shape.setAttribute("seed", new THREE.InstancedBufferAttribute(seeds, 1, true));
   const material = new THREE.MeshStandardMaterial({ metalness: 0.7, roughness: 0.34 });
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, light);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
-      attribute uvec4 spot; attribute float seed; uniform vec3 slots[${SLOTS}]; uniform float rise, dim; ${NETS} ${HOLE}
+      attribute uvec4 spot; attribute float seed; uniform vec3 slots[${SLOTS}], eye; uniform float rise, dim; ${NETS} ${HOLE} ${CORNER}
       varying vec4 vNet; varying vec3 vMe, vUm; varying vec2 vRoof;`)
+      .replace("#include <beginnormal_vertex>", `
+        float wide = float(spot.w & 255u);
+        vec2 mid = (vec2(spot.xy) + vec2(wide * 0.5, 0.5)) * vec2(${SITE}, ${ROW});
+        vec3 objectNormal, part = corner(mid, eye.xy, objectNormal);`)
       .replace("#include <begin_vertex>", `
         uint own = spot.w >> 8;
         vNet = net(spot.z);
         vMe = own < ${SLOTS}u ? slots[own] : vec3(0.0);
         float high = 1.6 + seed * 2.6 + rise * dim * (vNet.g * vNet.g * 60.0 + vNet.r * 7.0 + vMe.x * (2.0 + seed * seed * 13.0) + vMe.z * seed * 26.0);
-        float sunk = inside((vec2(spot.xy) + vec2(float(spot.w & 255u) * 0.5, 0.5)) * vec2(${SITE}, ${ROW}));
-        vec3 transformed = vec3((float(spot.x) + mix(0.12, float(spot.w & 255u) - 0.12, position.x)) * ${SITE},
-          (float(spot.y) + mix(0.06, 0.94, position.y)) * ${ROW}, position.z * high * (1.0 - sunk) - sunk);
+        float sunk = inside(mid);
+        vec3 transformed = vec3((float(spot.x) + mix(0.12, wide - 0.12, part.x)) * ${SITE},
+          (float(spot.y) + mix(0.06, 0.94, part.y)) * ${ROW}, part.z * high * (1.0 - sunk) - sunk);
         vUm = transformed;
-        vRoof = vec2(normal.z, seed);`);
+        vRoof = vec2(objectNormal.z, seed);`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
       ${PHOTO} varying vec4 vNet; varying vec3 vMe, vUm; varying vec2 vRoof; uniform float dim, gain;`)
       .replace("#include <map_fragment>", `
@@ -139,9 +140,23 @@ function city(die, light) {
         totalEmissiveRadiance += vec3(1.0, 0.2, 0.04) * vMe.y * (0.5 + side);`)
       .replace("#include <opaque_fragment>", "outgoingLight *= dim; // our city goes dark around a close look\n#include <opaque_fragment>");
   };
-  const mesh = new THREE.Mesh(shape, material);
-  mesh.frustumCulled = false;
-  return mesh;
+  for (const [i, list] of parts.entries()) {
+    const spot = new Uint16Array(list.length * 4), shape = boxes(list.length), at = new THREE.InstancedBufferAttribute(spot, 4);
+    for (const [k, c] of list.entries()) {
+      const kind = kinds[cells.kind[c]], net = kind.outs ? cells.firstOut[c] : cells.in[cells.firstIn[c]];
+      spot.set([cells.site[c], cells.row[c], net, kind.wide | own[c] << 8], k * 4);
+    }
+    at.gpuType = THREE.IntType;
+    shape.setAttribute("spot", at);
+    shape.setAttribute("seed", new THREE.InstancedBufferAttribute(Uint8Array.from(list, (c) => seeds[c]), 1, true));
+    shape.setDrawRange(0, shape.index.count); // all parts share one list of corners
+    const [w, h] = [width / EAST, height / NORTH];
+    shape.boundingSphere = new THREE.Sphere(new THREE.Vector3((i % EAST + 0.5) * w, (Math.floor(i / EAST) + 0.5) * h, TALLEST / 2), Math.hypot(w / 2 + EDGE, h / 2, TALLEST / 2));
+    const mesh = new THREE.Mesh(shape, material);
+    mesh.renderOrder = -1; // hides most of what lies below, so that comes later
+    group.add(mesh);
+  }
+  return group;
 }
 
 // ---- light that runs along wires of nets that switched ----
@@ -217,6 +232,7 @@ function memory(block, light) {
   };
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, BLOCK), material);
   mesh.position.set(block.x / 1000 + w / 2, block.y / 1000 + h / 2, BLOCK / 2);
+  mesh.renderOrder = -1;
   const put = (at, word) => {
     for (let b = 0; b < bits; b++) data[(at >> 2) * bits * WAYS + b * WAYS + (at & 3)] = (word >>> b & 1) * 255;
     map.needsUpdate = true;
@@ -287,12 +303,13 @@ export class Die {
     this.nets.needsUpdate = true;
     this.live = new Uint16Array(n);
     this.lives = 0;
+    this.warm = true; // something still glows
     const tables = { ends: { value: table(die.wire.ends, ACROSS, 4, THREE.RGBAIntegerFormat, "RGBA16UI") },
       about: { value: table(die.wire.about, ACROSS, 4, THREE.RGBAIntegerFormat, "RGBA16UI") } };
     this.photo = () => bake(renderer, die, tables, Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize));
     this.light = {
       ...tables, slots, nets: { value: this.nets }, size: { value: new THREE.Vector2(die.width, die.height) }, rise: { value: 1 },
-      pixel: { value: 0.001 }, k: { value: this.k }, hole: { value: new THREE.Vector3(0, 0, -99) }, dim: { value: 1 }, gain: { value: 1 },
+      pixel: { value: 0.001 }, eye: { value: new THREE.Vector3() }, k: { value: this.k }, hole: { value: new THREE.Vector3(0, 0, -99) }, dim: { value: 1 }, gain: { value: 1 },
       photo: { value: this.photo() },
     };
     this.group = new THREE.Group();
@@ -327,36 +344,41 @@ export class Die {
   switched(nets, from = 0, to = nets.length) {
     for (let i = from; i < to; i++) {
       const net = nets[i];
-      if (this.glow[net] < 0.02) this.live[this.lives++] = net;
+      if (this.glow[net] < DARK) this.live[this.lives++] = net;
       this.glow[net] = 1;
       this.busy[net] += (1 - this.busy[net]) * 0.1;
     }
+    this.warm ||= to > from;
   }
 
-  act(dt, height, fov) {
-    const { glow, busy, dots, live, trails: { mesh, list }, die: { from } } = this;
+  act(dt, height, camera) {
+    const { glow, busy, dots, live, light, trails: { mesh, list }, die: { from } } = this;
+    light.pixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / height; // size of one pixel one step away
+    this.group.worldToLocal(light.eye.value.copy(camera.position));
+    for (const m of this.memories) m.act(dt);
+    if (!this.warm) return;
     const fade = Math.exp(-dt * FADE), slow = Math.exp(-dt * 0.9);
-    let fresh = 0;
+    let fresh = 0, most = 0;
     for (let i = 0, j = 0; i < glow.length; i++, j += 4) {
       fresh += (glow[i] *= fade) ** 2;
       busy[i] *= slow;
+      if (busy[i] > most) most = busy[i];
       dots[j] = glow[i] * 255;
       dots[j + 1] = busy[i] * 255;
     }
-    this.light.gain.value = 1 / (1 + fresh / CROWD); // many lights at once share our brightness, so a busy clock never flashes
+    this.warm = most * 255 > 0.5;
+    light.gain.value = 1 / (1 + fresh / CROWD); // many lights at once share our brightness, so a busy clock never flashes
     this.nets.needsUpdate = true;
-    for (const m of this.memories) m.act(dt);
     let n = 0, kept = 0;
-    for (let i = 0; i < this.lives; i++) if (glow[live[i]] >= 0.02) live[kept++] = live[i];
+    for (let i = 0; i < this.lives; i++) if (glow[live[i]] >= DARK) live[kept++] = live[i];
     this.lives = kept;
     // newest first, since a busy clock can bring more than fits
-    for (let i = kept - 1; i >= 0; i--) {
+    for (let i = kept - 1; i >= 0 && n < list.array.length; i--) {
       for (let s = from[live[i]]; s < from[live[i] + 1] && n < list.array.length; s++) list.array[n++] = s;
     }
     mesh.geometry.instanceCount = n;
     list.clearUpdateRanges();
     list.addUpdateRange(0, n);
     list.needsUpdate = true;
-    this.light.pixel.value = 2 * Math.tan(fov * Math.PI / 360) / height; // size of one pixel one step away
   }
 }
