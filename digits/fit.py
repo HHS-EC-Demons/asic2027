@@ -24,11 +24,18 @@ def count(m, d, picks):
 def main(path):
     d = Digits(path)
     fit, choose, test = sets(d)
-    everyone = {name: np.concatenate([fit.get(name, choose[name][:0]), choose[name]]) for name in choose}
+    everyone = {name: np.concatenate([p[name] for p in (fit, choose) if name in p]) for name in fit | choose}
     rows, y, weight = drawn(d, everyone)
-    m = net.fit(picked(rows), y, weight)
-    print("\n".join(words(m)))
-    count(m, d, test)
+    x = picked(rows)
+    best = None
+    for seed in range(1, 7):
+        m = net.fit(x, y, weight, seed=seed)
+        miss = 100 * np.average(net.named(m, x) != y, weights=weight)
+        print(f"seed {seed} misses {miss:.3f} percent of digits in its fit", flush=True)
+        if best is None or miss < best[0]:
+            best = miss, m
+    print("\n".join(words(best[1])))
+    count(best[1], d, test)
 
 
 if __name__ == "__main__":
