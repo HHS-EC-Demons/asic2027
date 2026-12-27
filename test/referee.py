@@ -392,17 +392,13 @@ def cases():
            "z80:" + ":".join(f"d{i}=io{i}" for i in range(8)) + ":m1=ui3:rd=ui1:wr=ui2:mreq=uo5:iorq=ui0",
            r"z80-1: (..+)$", hexes(seen))
 
-    # by its standard a start field ends with /lframe low, this decoder takes one clock later,
-    # so each nibble has a name of its next field, and two warnings about that are left out
+    # this decoder takes any change while lclk is high as one more clock, and a device moves its wires 11 ns after
+    # lclk rises, so only fields sent by our chip count here
     want = []
-    for kind, addr, v in test_lpc.READS:
-        want += ["Reserved" if kind else "Start of cycle for a target",
-                 f"Cycle type: {'Memory' if kind else 'I/O'} read",
-                 f"Address: 0x{addr & 0xFFFFFFF:07x}f" if kind else f"Address: 0x{addr & 0xFFF:03x}f",
-                 "TAR, cycle 0: 1111", "TAR, cycle 1: 0000", f"SYNC, cycle 0: {v & 15:04b}", f"DATA: 0xf{v >> 4:x}",
-                 "TAR, cycle 0: 1111", "TAR, cycle 1: 1111"]
+    for kind, addr, _ in test_lpc.READS:
+        want += [f"Cycle type: {'Memory' if kind else 'I/O'} read", f"Address: 0x{addr:0{8 if kind else 4}x}"]
     yield ("lpc", "test_lpc", "reads", 2e7, "lpc:lframe=uo1:lclk=uo0:lad0=io0:lad1=io1:lad2=io2:lad3=io3",
-           r"lpc-1: ((?!.*\((?:expected|reserved)).*)$", want)
+           r"lpc-1: ((?:Cycle|Address).*)$", want)
 
 
 def agree(got, want):
