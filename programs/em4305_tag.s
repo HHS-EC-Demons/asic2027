@@ -190,7 +190,7 @@ idle:   do 1 { rise: }
         dec x, idle
         jr y
 
-hear:   mov h, zero             # z bits, low one first, at top of x
+hear:   mov h, off              # z bits, low one first, at top of x
         mode
         do 1 { rise: }          # field may still be off
         mode limit
@@ -200,7 +200,7 @@ on:     do 1 { rise: }
         shr x, 1
         or x, 0x8000            # no gap in 32 cycles
         jmp then
-zero:   shr x, 1
+off:    shr x, 1                # field stopped
 then:   dec z, hear
         jr y
 
