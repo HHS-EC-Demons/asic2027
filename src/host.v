@@ -60,8 +60,8 @@ module host (
   wire up = sck_s[1] & ~sck_s[2];
   wire down = ~sck_s[1] & sck_s[2];
 
-  // phase 0 command, 1 address, 2 data
-  reg [1:0] ph;
+  // phase 0 command, 1 address, 2 data, and finished gates keep these two bits as they are here
+  (* fsm_encoding = "none" *) reg [1:0] ph;
   reg [4:0] cnt;
   reg [3:0] cmd;
   reg [15:0] sh, so;
