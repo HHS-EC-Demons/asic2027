@@ -6,13 +6,11 @@ import time
 import numpy as np
 
 import net
+from chip import KINDS, every, zones
 from draw import Digits, drawn, sets
-from look import NAMES, zones
 
 ROWS = 36  # four weights of 4 bits each, for every digit
 MAPS = 14  # one for each slot
-# a flood takes too long on our chip
-POOL = [k for k, name in enumerate(NAMES) if name != "hole"]
 
 
 def tests(d):
@@ -21,8 +19,8 @@ def tests(d):
     out = {}
     for n, p in val.items():
         times = {"mnist": 1, "pen": 4}.get(n, 12)
-        out[n] = zones(d.rows(p)), d.digit[p]
-        out[n + " bent"] = np.concatenate([zones(d.rows(p, 99 + k, 1.0)) for k in range(times)]), np.tile(d.digit[p], times)
+        out[n] = zones(every(d.rows(p))), d.digit[p]
+        out[n + " bent"] = np.concatenate([zones(every(d.rows(p, 99 + k, 1.0))) for k in range(times)]), np.tile(d.digit[p], times)
     return out
 
 
@@ -53,7 +51,7 @@ class Least:
 
         def best(units):
             used = {u // 4 for u in units}
-            free = [k * 4 + r for k in POOL if len(used) < most or k in used for r in range(4) if k * 4 + r not in units]
+            free = [k * 4 + r for k in range(len(KINDS)) if len(used) < most or k in used for r in range(4) if k * 4 + r not in units]
             return max(free, key=lambda u: self.solve(units + [u])[2])
 
         while len(units) < count:
@@ -73,38 +71,37 @@ class Least:
 def name(units):
     by = {}
     for u in sorted(units):
-        by.setdefault(NAMES[u // 4], []).append(str(u % 4))
+        by.setdefault(KINDS[u // 4], []).append(str(u % 4))
     return " ".join(f"{k}{'' if len(v) == 4 else ':' + ''.join(v)}" for k, v in by.items())
+
+
+def packed(units, m):
+    """weights as our program holds them, four in a word and 8 more than they are, a line for each digit"""
+    w = m["v"].reshape(10, len(units), 4) + 8
+    return [" ".join(f"{a << 12 | b << 8 | c << 4 | d:04x}" for a, b, c, d in digit) + f" {b}" for digit, b in zip(w, m["b"])]
 
 
 def main(path, part, parts):
     d = Digits(path)
-    for way in [(13.0, 0.9, 1.0), (13.6, 0.85, 0.0), (13.0, 0.8, 1.0), (13.4, 1.0, 1.0), (13.6, 1.0, 0.0), (13.0, 1.15, 0.0)][part::parts]:
+    for way in [(13.4, 1.0, 1.0), (13.4, 0.9, 1.0), (13.0, 1.0, 1.0), (13.6, 1.0, 1.0)][part::parts]:
         t = time.time()
         d.long, d.pen, d.mid = way
         rows, y, w, _ = drawn(d)
-        x = np.minimum(zones(rows), 15)
-        seen = {n: (np.minimum(z, 15), v) for n, (z, v) in tests(d).items()}
+        x = zones(every(rows))
+        seen = tests(d)
         least = Least(x, y, w)
-        ready = {n: (flat(z), v) for n, (z, v) in seen.items()}
-
-        def missed(units):
-            at, c, _ = least.solve(units)
-            return np.mean([np.mean((f[:, at] @ c).argmax(1) != v) for f, v in ready.values()])
-
-        whole = []
-        while len(whole) < ROWS // 4:
-            whole.append(min((k for k in POOL if k not in whole), key=lambda k: missed([m * 4 + r for m in whole + [k] for r in range(4)])))
-        plans = {"maps": [m * 4 + r for m in whole for r in range(4)], "rows": least.pick(ROWS, MAPS), "rows of 9": least.pick(ROWS, 9)}
-        print(f"long {way[0]} pen {way[1]} mid {way[2]}  {time.time() - t:.0f} s", flush=True)
-        for label, units in plans.items():
-            at = np.array([u * 4 + i for u in sorted(units) for i in range(4)])
-            every = []
+        for most in (MAPS, 12):
+            units = sorted(least.pick(ROWS, most), key=lambda u: (u % 4, u // 4))
+            at = np.array([u * 4 + i for u in units for i in range(4)])
+            best = None
             for seed in (1, 2, 3):
                 m = net.fit(x.reshape(len(x), -1)[:, at], y, w, 0, (7, False), seed=seed)
-                every.append([100 * np.mean(net.scores(m, z.reshape(len(z), -1)[:, at]).argmax(1) != v) for z, v in seen.values()])
-            miss = np.mean(every, 0)
-            print(f"  {label:9} straight {100 * missed(units):.2f} miss", " ".join(f"{v:5.2f}" for v in miss), f"mean {np.mean(miss):.2f}  {time.time() - t:.0f} s  {name(units)}", flush=True)
+                miss = [100 * np.mean(net.scores(m, z.reshape(len(z), -1)[:, at]).argmax(1) != v) for z, v in seen.values()]
+                print(f"long {way[0]} pen {way[1]} mid {way[2]} kinds {most} seed {seed} miss", " ".join(f"{v:5.2f}" for v in miss), f"mean {np.mean(miss):.2f}  {time.time() - t:.0f} s  {name(units)}", flush=True)
+                if best is None or np.mean(miss) < best[0]:
+                    best = np.mean(miss), m
+            print("units", " ".join(f"{KINDS[u // 4]}:{u % 4}" for u in units))
+            print("\n".join(f"digit {k} {line}" for k, line in enumerate(packed(units, best[1]))), flush=True)
 
 
 if __name__ == "__main__":

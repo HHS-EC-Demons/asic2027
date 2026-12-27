@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2, 3, 4, 5]
+        part: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -50,4 +50,4 @@ jobs:
           key: digits-${{ hashFiles('digits/data.py') }}
           fail-on-cache-miss: true
       - run: pip install -q numpy numba && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-      - run: python digits/choose.py ~/digits/all.npz ${{ matrix.part }} 6
+      - run: python digits/choose.py ~/digits/all.npz ${{ matrix.part }} 4
