@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """outside sd card in sd mode, from part 1 of the sd physical layer specification
 
-a card moves its wires within 14 ns after clk falls and looks at them as clk rises, still for 5 ns before and after
+a card moves its wires within 14 ns after clk falls, and samples as clk rises, with levels still for 5 ns around
 """
 
 import random

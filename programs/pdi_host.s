@@ -1,6 +1,6 @@
 # programmer for a pdi port of an xmega chip, pdi_clk uo0 which is also its reset, pdi_data uio0
 # start of this program enables a port, then queue 0 takes 0 to 0xff to send a byte,
-# 0x100 plus a count to read that many bytes, and 0x200 for a break
+# 0x100 plus a count of bytes to read, and 0x200 for a break
 # queue 1 gives bytes read, with 0x100 added for wrong parity, or 0x200 if nothing came for 320 bits
 .equ HALF 30            # half a clock at 1 MHz
 .equ READY 600          # data high for 10 us, which turns reset off

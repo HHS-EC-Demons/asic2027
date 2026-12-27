@@ -8,7 +8,7 @@
 .equ SPREAD 0           # bits 0 to 3 of a number go to bits 0, 4, 8 and 12
 .equ HALVES 16          # last address
 .equ PLACES 18          # nibbles of an address for each size, first one in bit 1
-.equ BITS 22            # bits of a low half that change for each size
+.equ BITS 22            # bits of a low half which change for each size
 .equ HERE 26            # where notes go
 .equ OLD 27             # notes main looks at, two in a row
 .equ NEW 28

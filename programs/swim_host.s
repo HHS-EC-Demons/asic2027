@@ -7,7 +7,7 @@
 # 0x101 there means a chip said no each time, 0x102 no answer, and then words below 0x100 are dropped
 .equ HALF 30000         # 500 us
 .equ UNIT 15            # 2 swim clocks of 125 ns, low part of a 1
-.equ TRIES 1000         # a chip says no while it still writes a byte
+.equ TRIES 1000         # a chip says no while a byte is being written
 .equ WAIT 60000         # 1 ms
 .equ PACE 0             # end of a 1 to end of a 0
 .equ LOOK 1             # start of a bit to its sample

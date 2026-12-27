@@ -24,7 +24,7 @@ next:   pull x, 0
         shr y, 8
         beq y, 0, change
         jal q, read
-        pin uo0, high           # a card may have more to give, this ends it
+        pin uo0, high           # ends an answer a card may still give
         do 1 { p: ; p: }
         pin uo0, low
         jmp next

@@ -36,7 +36,7 @@ def sample(at):
 
 
 class Xmega:
-    """pdi port with all instructions, which only drives a bit that differs from one before"""
+    """pdi port with all instructions, which only drives a bit which differs from one before"""
 
     def __init__(self, board, clk=UO, data=0):
         self.b, self.clk, self.data = board, clk, data

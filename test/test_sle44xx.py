@@ -163,7 +163,7 @@ class Reader:
         await Timer(self.quarter * n, "ps")
 
     async def pulse(self):
-        """gives io shortly before clk falls, and wants it 2.5 us after a fall"""
+        """gives io shortly before clk falls, and wants a new level 2.5 us after a fall"""
         b = self.b
         b.drive(self.clk, 1)
         await self.wait(2)
