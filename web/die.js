@@ -204,27 +204,28 @@ function memory(block, light) {
   const map = new THREE.DataTexture(data, bits * WAYS, rows, THREE.RedFormat);
   map.unpackAlignment = 1;
   map.needsUpdate = true;
-  const row = { value: new THREE.Vector2(0, 0) };
+  const row = { value: new THREE.Vector2(0, 0) }, plan = { value: new THREE.Vector4(w, h, bits * WAYS, rows) };
+  const flip = { value: Number(block.turn === "FS" || block.turn === "S") };
   const material = new THREE.MeshStandardMaterial({ metalness: 0.75, roughness: 0.3 });
   material.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, light, { stored: { value: map }, row });
+    Object.assign(s.uniforms, light, { stored: { value: map }, row, plan, flip });
     s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vUm; varying float vRoof;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvUm = position; vRoof = normal.z;");
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      uniform sampler2D stored; uniform vec2 row; varying vec3 vUm; varying float vRoof;
+      uniform sampler2D stored; uniform vec2 row; uniform vec4 plan; uniform float flip; varying vec3 vUm; varying float vRoof;
       vec3 hue(float h) { return clamp(abs(fract(h + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }`)
       .replace("#include <map_fragment>", `
-        vec2 at = vUm.xy / vec2(${w.toFixed(2)}, ${h.toFixed(2)}) + 0.5;
-        ${block.turn === "FS" || block.turn === "S" ? "at.y = 1.0 - at.y;" : ""}
+        vec2 at = vUm.xy / plan.xy + 0.5;
+        at.y = mix(at.y, 1.0 - at.y, flip);
         // decoders in its middle, amplifiers where its pins are
         float half_ = at.x < 0.5 ? 0.0 : 1.0, u = (at.x - half_ * 0.52) / 0.48, v = (at.y - 0.13) / 0.85;
         bool cell = u > 0.02 && u < 0.98 && v > 0.0 && v < 1.0;
-        vec2 grid = vec2((u + half_) * ${(bits * WAYS / 2).toFixed(1)}, v * ${rows.toFixed(1)}), f = abs(fract(grid) - 0.5);
+        vec2 grid = vec2((u + half_) * plan.z * 0.5, v * plan.w), f = abs(fract(grid) - 0.5);
         float wide = clamp(max(fwidth(grid.x), fwidth(grid.y)) * 1.5 - 0.4, 0.0, 1.0);
         float tile = mix(step(f.x, 0.4) * step(f.y, 0.36), 0.6, wide);
         vec3 tint = mix(vec3(0.62), hue(0.44 + at.x * 0.26 + at.y * 0.12), 0.7);
-        float bit = cell ? texture2D(stored, (floor(grid) + 0.5) / vec2(${(bits * WAYS).toFixed(1)}, ${rows.toFixed(1)})).r : 0.0;
-        diffuseColor.rgb = cell ? tint * (0.1 + 0.3 * tile) : tint * (0.09 + 0.1 * step(0.5, fract(at.x * ${(bits * WAYS).toFixed(1)} * 0.5)));
+        float bit = cell ? texture2D(stored, (floor(grid) + 0.5) / plan.zw).r : 0.0;
+        diffuseColor.rgb = cell ? tint * (0.1 + 0.3 * tile) : tint * (0.09 + 0.1 * step(0.5, fract(at.x * plan.z * 0.5)));
         diffuseColor.rgb *= mix(0.4, 1.0, step(0.5, vRoof));`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         float read = cell ? row.y * (1.0 - smoothstep(0.5, 1.5, abs(grid.y - row.x - 0.5))) : 0.0;
