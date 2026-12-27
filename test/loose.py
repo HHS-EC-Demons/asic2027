@@ -340,7 +340,8 @@ async def differ(b, c):
 
 def sort(text):
     """what kind of difference this is"""
-    return re.sub(r"\d+", "", text.replace("uio", "uo").split()[0]) + (" stuck" if "could go on" in text else "")
+    words = text.replace("uio", "uo").split()
+    return re.sub(r"\d+", "", " ".join(words[:1 + (words[0] == "tape")])) + (" stuck" if "could go on" in text else "")
 
 
 async def shrink(b, seed, threads, world, off, seconds=60):
