@@ -335,7 +335,7 @@ function play() {
   const step = (t) => {
     playing = requestAnimationFrame(step);
     if (calm.matches && t - last < 500) return; // steps instead of motion
-    const clock = waves.head + (t - last) / 6000 * (waves.to - waves.from); // one view takes 6 s
+    const clock = waves.head + (t - last) / 3000 * (waves.to - waves.from); // one view takes 3 s
     last = t;
     move(Math.min(trace.clock, clock));
     if (clock >= trace.clock) stopPlay();
