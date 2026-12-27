@@ -171,7 +171,7 @@ module thread #(
   // a second event of a round goes on with the bit of its first one, stuffed or not
   wire again = ph & (has_out ? a_bit : ea[8]);
   wire stuffed = again ? sk : (owe & (has_out | has_in));
-  wire tx_bit = stuffed ? (m_same & (lb ^ ~again)) : dr_bit;
+  wire tx_bit = stuffed ? (again ? lb : st_bit) : dr_bit;
   wire ubit = has_out ? tx_bit : bit_in;
   wire [2:0] rc_run = m_same ? ((rc != 3'd0 && ubit == lb) ? rc + 3'd1 : 3'd1)
                              : (ubit ? rc + 3'd1 : 3'd0);
@@ -408,10 +408,7 @@ module thread #(
       {dv, doe, cv, coe} <= {dv_n, doe_n, cv_n, coe_n};
       dd <= (dd | drv_d) & ~act & ~fell;
       cd <= (cd | drv_c) & ~act & ~fell;
-      if (wb_en && wb_dst == 4'd9) begin
-        rc <= 3'd0;
-        lb <= 1'b0;
-      end
+      if (wb_en && wb_dst == 4'd9) rc <= 3'd0;
 
       if (go & is_time & ~m_tape & (|ago)) late <= 1'b1;
       if (deliver & (hs == H_IN) & ~x_take) late <= 1'b1;
