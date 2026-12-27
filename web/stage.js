@@ -55,7 +55,8 @@ export class Stage {
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
     this.small = Math.min(innerWidth, innerHeight) < 600;
-    this.sharp = Math.min(devicePixelRatio, this.small ? 2 : 1.5);
+    this.sharp = this.most = Math.min(devicePixelRatio, this.small ? 2 : 1.5);
+    this.slow = this.quick = 0;
     this.lens = new Lens(renderer, 4);
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 120);
     this.pose = null;
@@ -412,12 +413,14 @@ export class Stage {
     this.pace(dt);
   }
 
-  // slow computers draw fewer dots
+  // slow computers draw fewer dots, and one that was only busy for a moment gets its dots back once
   pace(dt) {
-    this.slow = (this.slow ?? 0) * 0.97 + (dt > 0.036 ? 0.03 : 0);
-    if (this.slow < 0.6 || this.sharp <= 0.6) return;
-    this.sharp *= 0.8;
-    this.slow = 0;
+    this.slow = this.slow * 0.97 + (dt > 0.036 ? 0.03 : 0);
+    this.quick = dt < 0.02 ? this.quick + dt : 0;
+    if (this.slow > 0.6 && this.sharp > 0.6) this.sharp *= 0.8;
+    else if (this.quick > 4 && this.sharp < this.most) this.sharp = this.most, this.most = 0;
+    else return;
+    this.slow = this.quick = 0;
     this.resize();
   }
 }
