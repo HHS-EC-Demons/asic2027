@@ -258,7 +258,7 @@ export class Stage {
       program.getUniforms();
       program.getAttributes();
     }
-    await this.die.photo.draw(8);
+    await this.die.photo.draw(true);
     this.unseen();
     renderer.shadowMap.needsUpdate = this.dirty = true;
   }

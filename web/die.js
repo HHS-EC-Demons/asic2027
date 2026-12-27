@@ -59,27 +59,46 @@ function quads(n) {
 }
 
 // ---- one picture of all wires and cells from above, a channel for each metal and one for cells ----
+const STRIPS = 8; // each is a drawing of its own
+// which of n things lie in each strip, and one that lies in several is in all of these
+function sorted(n, wide, low, high) {
+  const first = new Uint8Array(n), last = new Uint8Array(n), many = new Uint32Array(STRIPS);
+  for (let i = 0; i < n; i++) {
+    first[i] = Math.max(0, (low(i) - 0.3) / wide);
+    last[i] = Math.min(STRIPS - 1, (high(i) + 0.3) / wide);
+    for (let s = first[i]; s <= last[i]; s++) many[s]++;
+  }
+  const lists = Array.from(many, (m) => new Uint32Array(m));
+  many.fill(0);
+  for (let i = 0; i < n; i++) for (let s = first[i]; s <= last[i]; s++) lists[s][many[s]++] = i;
+  return lists;
+}
 class Photo {
   constructor(renderer, die, tables, across) {
     Object.assign(this, { renderer, across, down: Math.round(across * die.height / die.width), scene: new THREE.Scene(), eye: new THREE.Camera(), value: null });
     this.renew();
-    const size = { value: new THREE.Vector2(die.width, die.height) };
-    const add = (count, uniforms, vertexShader, fragmentShader) => {
-      const shape = quads(count).translate(0.5, 0.5, 0);
-      const mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({ uniforms: { size, ...uniforms }, vertexShader, fragmentShader, depthTest: false,
-        transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide }));
-      mesh.frustumCulled = false;
-      this.scene.add(mesh);
-      return shape;
+    this.strips = Array.from({ length: STRIPS }, () => new THREE.Group());
+    this.scene.add(...this.strips);
+    const size = { value: new THREE.Vector2(die.width, die.height) }, wide = die.width / STRIPS;
+    const ink = (uniforms, vertexShader, fragmentShader) => new THREE.ShaderMaterial({ uniforms: { size, ...uniforms }, vertexShader, fragmentShader, depthTest: false,
+      transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide });
+    const add = (name, lists, each, material) => {
+      for (const [s, list] of lists.entries()) {
+        const mesh = new THREE.Mesh(quads(list.length / each).translate(0.5, 0.5, 0).setAttribute(name, new THREE.InstancedBufferAttribute(list, each)), material);
+        mesh.frustumCulled = false;
+        this.strips[s].add(mesh);
+      }
     };
-    add(die.wire.n, tables, `uniform vec2 size; varying vec4 vInk; ${WIRES}
+    const metal = ink(tables, `attribute uint seg; uniform vec2 size; varying vec4 vInk; ${WIRES}
       void main() {
         vec4 at; uvec4 of;
-        wire(uint(gl_InstanceID), at, of);
+        wire(seg, at, of);
         vec2 low = min(at.xy, at.zw) - 0.13, high = max(at.xy, at.zw) + 0.13;
         vInk = vec4(of.y == 2u, of.y == 3u, of.y == 4u, 0.0);
         gl_Position = vec4(mix(low, high, position.xy) / size * 2.0 - 1.0, 0.0, 1.0);
       }`, "varying vec4 vInk; void main() { gl_FragColor = vInk; }");
+    const { n, ends } = die.wire;
+    add("seg", sorted(n, wide, (i) => Math.min(ends[i * 4], ends[i * 4 + 2]) * X, (i) => Math.max(ends[i * 4], ends[i * 4 + 2]) * X), 1, metal);
     const flat = `uniform vec2 size; attribute vec4 box; varying float vTone;
       void main() { vTone = box.z * box.w; gl_Position = vec4((box.xy + position.xy * box.zw) / size * 2.0 - 1.0, 0.0, 1.0); }`;
     const { cells, kinds } = die, places = new Float32Array(cells.n * 4);
@@ -89,9 +108,14 @@ class Photo {
       places[i++] = kinds[cells.kind[c]].wide * SITE - 0.2;
       places[i++] = ROW - 0.6;
     }
-    add(cells.n, {}, flat, "varying float vTone; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.45 + 0.5 * fract(vTone * 7.31)); }").setAttribute("box", new THREE.InstancedBufferAttribute(places, 4));
     const power = Float32Array.from(die.stripes.flatMap(([, wide, x, low, high]) => [x - wide / 2, low, wide, high - low]), (v) => v / 1000);
-    add(die.stripes.length, {}, flat, "void main() { gl_FragColor = vec4(0.0, 0.0, 1.0, 0.0); }").setAttribute("box", new THREE.InstancedBufferAttribute(power, 4));
+    const part = (from) => sorted(from.length / 4, wide, (i) => from[i * 4], (i) => from[i * 4] + from[i * 4 + 2]).map((list) => {
+      const some = new Float32Array(list.length * 4);
+      list.forEach((i, k) => some.set(from.subarray(i * 4, i * 4 + 4), k * 4));
+      return some;
+    });
+    add("box", part(places), 4, ink({}, flat, "varying float vTone; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.45 + 0.5 * fract(vTone * 7.31)); }"));
+    add("box", part(power), 4, ink({}, flat, "void main() { gl_FragColor = vec4(0.0, 0.0, 1.0, 0.0); }"));
   }
 
   // also after a phone took our graphics memory
@@ -101,19 +125,20 @@ class Photo {
     this.value.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
   }
 
-  // all at once, or in strips with time after each, since nothing else on a screen moves while our card works on one large drawing
-  async draw(strips = 1) {
-    const { renderer, target, scene, eye, across, down } = this, clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), wide = Math.ceil(across / strips);
-    target.scissorTest = strips > 1;
-    for (let x = 0; x < across; x += wide) {
-      target.scissor.set(x, 0, wide, down);
-      target.texture.generateMipmaps = x + wide >= across;
+  // strip by strip, and with time after each if wanted, since nothing else on a screen moves while our card works on one large drawing
+  async draw(rest) {
+    const { renderer, target, scene, eye, across, down, strips } = this, clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), wide = Math.ceil(across / STRIPS);
+    target.scissorTest = true;
+    for (let s = 0; s < STRIPS; s++) {
+      for (const [k, strip] of strips.entries()) strip.visible = k === s;
+      target.scissor.set(s * wide, 0, wide, down);
+      target.texture.generateMipmaps = s === STRIPS - 1;
       renderer.setClearColor(0, 0);
       renderer.setRenderTarget(target);
       renderer.render(scene, eye);
       renderer.setRenderTarget(null);
       renderer.setClearColor(clear, alpha);
-      if (strips > 1 && !document.hidden) await done(renderer.getContext()); // a tab in our background gets time only once a second
+      if (rest && !document.hidden) await done(renderer.getContext()); // a tab in our background gets time only once a second
     }
   }
 }
