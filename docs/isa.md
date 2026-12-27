@@ -75,7 +75,7 @@ Delays count from when an event was due, so instruction time between bursts caus
 
 Each round moves one bit, so a second `put` repeats it. After a `get`, a `put` or `ismatch` in that same round uses a bit just received, which relays a wire one event later. With no word waiting, `put` sends zeros. Two actions on one wire on one clock have no defined result, even from two threads.
 
-A `do` takes a waiting `io` word, even with no `put`. A thread goes on once its `do` ends. `do 8 stream { ... }` instead repeats without end, delivering a word every 8 rounds and taking a new word from `io` whenever one waits, and a thread keeps running beside it. `late` is also set when a stream delivers a word before its last one was read, or on a clock where one is written. With no word waiting, a sending stream ends after its last word. A receiving stream ends at a failed claim or `idle`. After a failed claim, words already delivered can still be read, and its next `do`, `sync` or empty `io` read goes to `h`.
+A `do` takes a waiting `io` word, even with no `put`. A thread goes on once its `do` ends. `do 8 stream { ... }` instead repeats without end, delivering a word every 8 rounds and taking a new word from `io` whenever one waits, and a thread keeps running beside it. `late` is also set when a stream delivers a word before its last one was read, or on a clock where one is written. With no word waiting, a sending stream ends after its last word. A receiving stream ends at a failed claim or `idle`. After a failed claim, words already delivered can still be read, and its next `do`, `sync`, write of `io` or empty `io` read goes to `h`, also one that already blocks.
 
 When `get` and `put` share a burst, `io` returns received bits in low places, and higher bits keep their old values.
 
@@ -98,7 +98,7 @@ When `get` and `put` share a burst, `io` returns received bits in low places, an
 
 `guard uio0 high` fails a running burst whenever that wire reaches that level. `guard off` removes it.
 
-A burst with no `get` or `put` skips `stuff`. A count of bits outlasts a failed claim or `idle`, and a new `mode` clears it. After `idle`, delays count from last event plus any delay already running, so with `limit` from its deadline.
+A burst with no `get` or `put` skips `stuff`. A count of bits outlasts a failed claim or `idle`, and a new `mode` clears it. After `idle`, delays count from last event plus any delay already running, so with `limit` from its deadline, and a sum above 65536 clocks counts as overdue.
 
 ## Compute
 
@@ -155,7 +155,7 @@ Copies that are not alone keep pin changes pending, and block on `push`, `pull`,
 
 Threads in `mode tape` count tape time and should listen on `tape0` to `tape3`. Tape time stops whenever such a thread computes, holds a received word it has not read, or blocks on a full queue, then plays at its last `rewind` speed, 8 at reset, until it reaches real time. So a program in `mode tape` sees each input edge however long it computes, and a guess made late sees exactly what an early guess saw. A mark set by such a thread is a moment in tape time.
 
-Pin changes stay pending and `pin` blocks until play reaches real time, but queues work at once. Play that falls 511 changes behind loses input and sets a flag in host status.
+Pin changes stay pending and `pin` blocks until play reaches real time, but queues work at once. Play that falls 511 changes behind loses input and sets a flag in host status. Each change and each step of play needs a clock of one memory, so play rests while recorded wires change on every clock.
 
 Events may fire up to one step late during fast play, so keep speed below a quarter of a bit. After `rewind 1` play keeps a constant delay.
 
