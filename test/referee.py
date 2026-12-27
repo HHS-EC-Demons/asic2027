@@ -295,8 +295,8 @@ def cases():
     held = [r.getrandbits(8) for _ in range(128)]
     read = lambda a, v: [f"addr: {a:02X}", "CB: 00", f"read: {a:02X}", "read", f"{v:02X}"]
     write = lambda a, v: [f"addr: {a:02X}", "CB: 01", f"data: {v:02X}", f"Write to {a:02X}: {v:02X}"]
-    # at this rate its decoder reads data as clk rises, and at others before a memory has to show data
-    yield ("sda2506", "test_sda2506", "sda2506_controller/prog=1", 5e5, "sda2506:clk=io3:d=io1:ce=io0",
+    # its decoder reads 6 samples after clk falls at these rates, 3 us, and a memory needs up to 2.5 us
+    yield ("sda2506", "test_sda2506", "sda2506_controller/prog=1", (2e6, 4e5), "sda2506:clk=io3:d=io1:ce=io0",
            r"sda2506-1: ((?:addr|CB|read|data|Erase): ..|read|Write to .*|[0-9A-F]{2})$",
            read(0, held[0]) + read(127, held[127]) + read(85, held[85]) + ["addr: 05", "CB: 01", "Erase: 05"]
            + read(5, 0xFF) + write(5, 0xA5) + read(5, 0xA5) + write(6, 0x3C) + read(6, held[6] & 0x3C)
@@ -305,6 +305,9 @@ def cases():
            "parallel:clk=uo0:" + ":".join(f"d{i}=io{i}" for i in range(8)) + ":rst=uo1:reset_polarity=high-active",
            r"parallel-1: ([0-9a-f]{2})$",
            [f"{b:02x}" for b in test_parallel.EDGES + test_parallel.sample(2, 256) + test_parallel.sample(1, 32)])
+    yield ("aud", "test_aud", "aud_trace/high=3", 1e8,
+           "aud:audck=uo0:naudsync=uo1:audata3=uo5:audata2=uo4:audata1=uo3:audata0=uo2",
+           r"aud-1: (0x[0-9A-F]{8})$", [f"0x{a:08X}" for a in test_aud.EDGES + test_aud.branches(3, 30)])
     card, code = test_sle44xx.content(1), (0x12, 0x34, 0x56)
     out = lambda data: "Outgoing: " + " ".join(f"{b:02x}" for b in data)
     took = lambda n: f"{n} clocks, I/O 1"
