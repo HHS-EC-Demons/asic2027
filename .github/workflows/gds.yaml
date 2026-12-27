@@ -27,6 +27,9 @@ jobs:
         with:
           pdk: ihp-sg13cmos5l # or ihp-sg13g2
 
+      - name: show numbers
+        run: python3 .github/numbers.py runs/wokwi
+
   precheck:
     needs: gds
     runs-on: ubuntu-26.04
