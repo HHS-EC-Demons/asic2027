@@ -108,16 +108,16 @@ note:   mov x, io
 
 # notes stay if naudsync was low in them, just before or just after
 audsync:  do 16 stream { rise: get }
-        jmp look
+        jmp rest
+low:    mov q, 3
 keep:   add z, 1
         st z, [HERE]
 look:   mov x, io
         st p, [my+z]
-        or y, x, p
-        or y, q
-        mov q, p
         mov p, x
-        bne y, 0, keep
+        bne x, 0, low
+        dec q, keep
+rest:   mov q, 1
         and z, 15
         jmp look
 
