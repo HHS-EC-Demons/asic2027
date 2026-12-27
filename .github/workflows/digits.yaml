@@ -1,0 +1,53 @@
+name: digits
+# fits weights of programs/number.s on public sets of handwritten digits
+on:
+  push:
+    paths:
+      - digits/**
+      - .github/workflows/digits.yaml
+
+concurrency:
+  group: digits-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  get:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - id: kept
+        uses: actions/cache@v6
+        with:
+          path: ~/digits
+          key: digits-${{ hashFiles('digits/data.py') }}
+      - name: get digits
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          pip install -q numpy scipy scikit-image
+          mkdir -p ~/digits
+          python digits/data.py ~/digits/all.npz
+
+  try:
+    needs: get
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/digits
+          key: digits-${{ hashFiles('digits/data.py') }}
+          fail-on-cache-miss: true
+      - run: pip install -q numpy numba && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+      - run: python digits/choose.py ~/digits/all.npz ${{ matrix.part }} 4

@@ -64,7 +64,7 @@ const DRAWN = {
   } },
   spi: { first: 11, *talk(dev, dots) {
     for (const bytes of [[0x9f, 0, 0, 0], [0x06], [0x05, 0]]) yield* dev.frame(bytes);
-    yield 3 * MS; // our recorder holds 511 changes, and a page has more, so a guess must win first
+    yield 0.6 * MS; // our recorder holds 511 changes, and a page has more, so a guess must win first
     for (const bytes of [[0x02, 0, 0, 0, ...dots], [0x05, 0]]) yield* dev.frame(bytes);
   } },
 };
