@@ -87,6 +87,7 @@ def cases():
     import test_flash
     import test_midi
     import test_miller
+    import test_rc_encode
     import test_sbus
     import test_spdif
     import test_uart
@@ -284,6 +285,18 @@ def cases():
         yield ("miller plain" if plain else "miller", "test_miller", f"both_ways/plain={plain}", 1e7,
                f"miller:data=uo0:baudrate=106000:edge={edge}", r"miller-1: ([01 ]{5,})$",
                [fours(test_miller.bits(*f)) for f in test_miller.FRAMES])
+    # a code after a first one, which this decoder reads half a pulse late
+    inputs, key = test_rc_encode.KEYS
+    yield ("pt2262", "test_rc_encode", "both_ways", (2e6, 2e5), "rc_encode:data=uo0", r"rc_encode-1: ([01fU])$",
+           [..., *inputs, ...])
+    v = int(key[:20][::-1], 2)
+    yield ("ev1527", "test_rc_encode", "both_ways", (2e6, 2e5), "rc_encode:data=uo0:linecoding=xx1527",
+           r"rc_encode-1: +(Address .*|K0 .*)",
+           [..., f"Address 0x{v & 255:X} {v >> 8 & 255:X} {v >> 16:X}",
+            ", ".join(f"K{i} = {b}" for i, b in enumerate(key[20:])), ...])
+    # a dot of 25 us stands for 100 ms
+    yield ("morse", "test_morse", "both_ways", (2e6, 500), "morse:data=uo0", r"morse-1: (\w{3,}|[.],.*)$",
+           "the quick brown fox jumps over lazy dogs 12345 67890".split() + [".,:?\u2019-/()\u201c \u201d=+@"])
 
 
 def agree(got, want):
