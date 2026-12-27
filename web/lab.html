@@ -4,8 +4,12 @@
 <meta charset="utf-8">
 <script>document.documentElement.className = "loading"; onerror = () => (document.documentElement.className = "");</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>asic2027 lab</title>
-<meta name="description" content="Hide a device from our chip, or write a program for it">
+<title>Try our tiny computer chip</title>
+<meta name="description" content="Pick a device and our chip finds out which one you picked, or write a program for our chip">
+<meta property="og:title" content="Try our tiny computer chip">
+<meta property="og:description" content="Pick a device and our chip finds out which one you picked, or write a program for our chip">
+<meta property="og:image" content="https://asic2027.netlify.app/share.jpg">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#04120b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' rx='1.5' fill='%231c7a45'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%23ffb43a'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
@@ -20,6 +24,7 @@
 <header>
   <a href="./">asic2027</a>
   <nav>
+    <a href="about/">About</a>
     <button type="button" data-view="race" aria-pressed="true">Guess</button>
     <button type="button" data-view="programs" aria-pressed="false">Program</button>
     <a href="https://github.com/HHS-EC-Demons/asic2027">Code</a>
@@ -28,8 +33,7 @@
 
 <main id="race">
   <noscript>Turn on JavaScript to run our chip</noscript>
-  <h1 id="verdict" role="status">Chip is loading</h1>
-  <p id="count"></p>
+  <h1>Pick a device, press Run, and our chip finds out which one you picked</h1>
   <form id="device" class="panel">
     <label>Device
       <select name="kind">
@@ -64,7 +68,10 @@
     </div>
   </form>
 
+  <h1 id="verdict" role="status">Chip is loading</h1>
+  <p id="count"></p>
   <section class="panel" aria-label="Recording">
+    <p>Each green bar is a guess, each cross marks a wrong one, and gold is right</p>
     <canvas id="waves" tabindex="0" role="img"
       aria-label="Four wires over time, then what each guess heard and when each one ended. Arrow keys move time, page keys change round, plus and minus zoom."></canvas>
     <div class="bar" id="controls">
@@ -85,7 +92,7 @@
 </main>
 
 <main id="programs" hidden>
-  <h1 class="unseen">Program</h1>
+  <h1 style="grid-column: 1 / -1">Pick a program or write your own, then press Run</h1>
   <form id="editor" class="panel">
     <label>Program <select name="program"></select></label>
     <label>Attached <select name="guest"></select></label>
@@ -104,7 +111,7 @@
         <span class="pair"><button type="button" class="quiet" data-zoom="2" aria-label="Zoom out">−</button><button type="button" class="quiet" data-zoom="0.5" aria-label="Zoom in">+</button></span>
       </div>
     </div>
-    <p id="note" role="status">Pick a program, change it if you like, then run it.</p>
+    <p id="note" role="status">Each row shows what one pin of our chip does</p>
     <details class="panel">
       <summary>Queues and threads</summary>
       <div class="scroll"><table id="queues"></table></div>

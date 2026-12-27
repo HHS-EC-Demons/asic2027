@@ -214,8 +214,8 @@ function showVerdict() {
   const mine = said(), first = trace.winner && guess(trace.winner.round.y, trace.winner.copy);
   let text, more = "";
   if (mine) {
-    text = long(mine);
-    if (!sameGuess(mine, first)) more = `${first.baud} baud fits too, and our chip keeps its slowest fit.`;
+    text = `Our chip found ${long(mine)}`;
+    if (!sameGuess(mine, first)) more = `${first.baud} baud fits too, and our chip keeps a slower one.`;
     if (!sameGuess(mine, truth(c))) more = `Your device was ${long(truth(c))}, so try a more varied message.`;
   } else if (result && !result.verdict) {
     text = "No guess fits";
