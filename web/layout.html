@@ -20,15 +20,17 @@
 <script type="speculationrules">{ "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }</script>
 </head>
 <body>
-<h1>This is our whole chip, so zoom in and touch any wire</h1>
-<canvas id="map" tabindex="0" aria-label="Our whole chip, where arrow keys move, plus and minus zoom, and Escape goes back"></canvas>
 <div id="load" role="progressbar" aria-label="Loading" aria-valuenow="0"><b></b><i></i><i></i><i></i><i></i></div>
 <noscript>Turn on JavaScript to see our chip</noscript>
 <header>
   <a href="./">asic2027</a>
   <nav><a href="about/">About</a><a href="lab.html">Lab</a><a href="https://github.com/HHS-EC-Demons/asic2027">Code</a></nav>
 </header>
-<div id="zoom"><button type="button" data-by="3" aria-label="Zoom in">+</button><button type="button" data-by="0.333" aria-label="Zoom out">&minus;</button></div>
-<p id="answer" role="status"></p>
+<main>
+  <h1>This is our whole chip, so zoom in and touch any wire</h1>
+  <canvas id="map" tabindex="0" aria-label="Our whole chip, where arrow keys move, plus and minus zoom, and Escape goes back"></canvas>
+  <div id="zoom"><button type="button" data-by="3" aria-label="Zoom in">+</button><button type="button" data-by="0.333" aria-label="Zoom out">&minus;</button></div>
+  <p id="answer" role="status"></p>
+</main>
 </body>
 </html>
