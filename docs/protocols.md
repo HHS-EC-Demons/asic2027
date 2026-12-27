@@ -102,3 +102,7 @@ Chip does bit stuffing, checksums, line coding and clock recovery itself.
 | Sega Maple bus | console and device | `maple` | sends 2 Mbit/s, hears 1.3 to 2.7 Mbit/s | `test_maple` |
 | AC'97 | controller | `ac97` | 12.288 MHz, 48 kHz stereo both ways | `test_ac97` |
 | LFAST, slow mode | both | `lfast` | 5 Mbit/s, 0.05% off | `test_lfast` |
+| USB Power Delivery | port of a source or a sink with answers and retries | `usb_pd` | 300 kbit/s, hears 270 to 330 kbit/s | `test_usb_pd` |
+| FlexRay | node with one static slot | `flexray` | 10 Mbit/s, 0.15% off | `test_flexray` |
+| Z80 bus | i/o port with interrupts | `z80` | 2.5 and 4 MHz | `test_z80` |
+| LPC | host with a slow clock | `lpc` | 0.8 to 2.9 MHz, a PC board has 33 MHz | `test_lpc` |
