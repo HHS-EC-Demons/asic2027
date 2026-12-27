@@ -209,7 +209,7 @@ await page.click("#send button:last-child");
 const hint = await page.textContent("#answer");
 if (hint !== "Draw a number first, then press Send." || !(await page.evaluate(() => document.getElementById("answer").offsetWidth > 99))) fault(`empty pad said ${hint}`);
 
-// a mere touch changes nothing
+// two digits side by side get a hint, and a mere touch changes nothing
 const pad = await page.locator("#pad").boundingBox(), pen = async (...path) => {
   for (const [i, [x, y]] of path.entries()) {
     await page.mouse.move(pad.x + pad.width * x, pad.y + pad.height * y, { steps: 5 });
@@ -223,5 +223,9 @@ await pen([0.3, 0.2], [0.3, 0.8]);
 const one = await ink();
 await pen([0.8, 0.3]);
 if (await ink() !== one) fault("a touch leaves a dot");
+await pen([0.7, 0.2], [0.7, 0.8]);
+await page.waitForSelector('[data-state="failed"]', { timeout: 20000 }).catch(() => fault("two digits get no hint"));
+const two = await page.textContent("#answer");
+if (!two.startsWith("Our chip reads one digit at a time.")) fault(`two digits gave ${two}`);
 await plain.close();
 end("front page works");

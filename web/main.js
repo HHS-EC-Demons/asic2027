@@ -162,6 +162,20 @@ const example = (digit) => put(SAMPLES[digit].map((stroke) => stroke.map(([x, y]
 
 const long = (path) => path.reduce((sum, [x, y], i) => sum + (i && Math.hypot(x - path[i - 1][0], y - path[i - 1][1])), 0);
 
+// two tall groups of lines side by side are two digits
+function several(strokes) {
+  const reach = (paths, k) => [Math.min, Math.max].map((most) => most(...paths.flat().map((p) => p[k])));
+  const high = (paths) => reach(paths, 1).reduce((top, low) => low - top), all = high(strokes);
+  const groups = [];
+  for (const path of [...strokes].sort((a, b) => reach([a], 0)[0] - reach([b], 0)[0])) {
+    if (groups.length && reach([path], 0)[0] < reach(groups.at(-1), 0)[1] + all * 0.08) groups.at(-1).push(path);
+    else groups.push([path]);
+  }
+  return groups.filter((paths) => high(paths) > all * 0.65).length > 1;
+}
+
+const alone = () => fail("Our chip reads one digit at a time. Press Clear, then draw a number from 0 to 9.");
+
 // goes to our chip once a hand rests
 function changed(wait = 350) {
   if (document.body.dataset.state === "failed") document.body.dataset.state = "busy";
@@ -169,7 +183,7 @@ function changed(wait = 350) {
   newest++;
   next = null;
   clearTimeout(soon);
-  if (drawing.bytes) soon = setTimeout(run, wait, drawing);
+  if (drawing.bytes) soon = setTimeout(several(drawing.strokes) ? alone : run, wait, drawing);
 }
 
 // a point of our window in dots of our pad, style.css says where this lies on its sheet
@@ -221,6 +235,7 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
   if (!drawing.bytes) return fail("Draw a number first, then press Send.");
   used = true;
+  if (several(drawing.strokes)) return alone();
   if (stage) stage.play(drawing);
   else sent = true;
   if (![next?.drawing.n, reading].includes(drawing.n)) run(drawing);
