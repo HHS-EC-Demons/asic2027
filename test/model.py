@@ -427,8 +427,6 @@ class Model:
             th.run = None
             return
         b.round = 0
-        if not b.puts:
-            th.out = None               # io is one register
         b.take(th)
 
     # ---- instructions ----
