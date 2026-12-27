@@ -4,8 +4,8 @@ import { Blocks } from "./blocks.js";
 import { Word, drape } from "./letters.js";
 import { clamp, shot } from "./shots.js";
 import { INSIDE, Switches, wiring } from "./switches.js";
-import { RING, STEP, VIA, seat } from "./tile.js";
-import { NONE, ROW } from "./unpack.js";
+import { RING, STEP, VIA, seat, spot } from "./tile.js";
+import { BLOCK, NONE, ROW } from "./unpack.js";
 
 const PER = 256; // nets in one line of a table
 const EDGE = 12; // micrometres on which our city sinks and these shapes rise
@@ -233,18 +233,20 @@ export class Close {
     ];
   }
 
-  // our word lies in front of a letter's flip-flops and bends over every wire below
+  // our word lies in front of a letter's flip-flops, or as near as it fits, and bends over all below
   say() {
-    const { word, tall, origin, seat: { mid, span }, tile: { halls } } = this, em = span * (tall ? 0.12 : 0.11), all = floors(1);
+    const { word, tall, most, layout, origin, seat, tile: { halls } } = this, { mid, span } = seat, em = span * (tall ? 0.12 : 0.11), all = floors(1);
     word.size(em, em * 0.12);
-    const x = mid[0] - origin[0] - (tall ? word.long / 2 : span * 0.5), z = origin[1] - mid[1] + span * (tall ? 0.62 : 0.5), boxes = [];
+    const place = spot(layout, seat, origin, most, word, [mid[0] - (tall ? word.long / 2 : span * 0.5), mid[1] - span * (tall ? 0.62 : 0.47)], tall ? 3 : 1);
+    const x = place[0] - origin[0], z = origin[1] - place[1];
+    const boxes = layout.blocks.map(({ x: bx, y: by, size: [w, h] }) => [bx / 1000 + w / 2 - origin[0], origin[1] - by / 1000 - h / 2, w, h, BLOCK]);
     for (const { box, what } of halls) {
       for (let i = 0; i < what.length; i += 4) {
         const [x0, y0, x1, y1] = box.subarray(i, i + 4);
         if (x1 > x - em && x0 < x + word.long + em && -y0 > z - em * 1.4 && -y1 < z + em) boxes.push([(x0 + x1) / 2, -(y0 + y1) / 2, x1 - x0, y1 - y0, all[what[i] & 255][1]]);
       }
     }
-    word.lay({ x, z }, drape(boxes, [x - em, z - em * 1.4, word.long + em * 2, em * 2.4], em / 24, 1));
+    word.lay({ x, z }, drape(boxes, [x - em, z - em * 1.4, word.long + em * 2, em * 2.4], em / 24, 0.5));
   }
 
   build() {

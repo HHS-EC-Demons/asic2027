@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { SLOTS } from "./asm.js";
 import { between, soften, spread } from "./letters.js";
-import { ROW, SITE, X, Y } from "./unpack.js";
+import { BLOCK, ROW, SITE, X, Y } from "./unpack.js";
 
 export const WIDE = 3.4; // die on our board
 export const TOP = 0.27;
@@ -215,8 +215,8 @@ function memory(block, light) {
         float read = cell ? row.y * (1.0 - smoothstep(0.5, 1.5, abs(grid.y - row.x - 0.5))) : 0.0;
         totalEmissiveRadiance += step(0.5, vRoof) * tile * ${GOLD} * (bit * (0.75 + read * 4.0) + read * 0.5);`);
   };
-  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, 5), material);
-  mesh.position.set(block.x / 1000 + w / 2, block.y / 1000 + h / 2, 2.5);
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, BLOCK), material);
+  mesh.position.set(block.x / 1000 + w / 2, block.y / 1000 + h / 2, BLOCK / 2);
   const put = (at, word) => {
     for (let b = 0; b < bits; b++) data[(at >> 2) * bits * WAYS + b * WAYS + (at & 3)] = (word >>> b & 1) * 255;
     map.needsUpdate = true;
