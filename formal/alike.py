@@ -83,13 +83,10 @@ def start():
 
 
 def look(site):
-    name, line, what, a, b, new = site
+    name, line, what, *_ = site
     began = time.time()
     shutil.rmtree("src", ignore_errors=True)
-    shutil.copytree(mutants.SRC, "src")
-    path = pathlib.Path("src", f"{name}.v")
-    text = path.read_text()
-    path.write_text(text[:a] + new + text[b:])
+    mutants.planted(".", site)
     try:
         found = verdict(gold, ready("src"))
     except (SystemExit, subprocess.CalledProcessError) as e:

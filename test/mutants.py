@@ -4,8 +4,8 @@
 
 python3 mutants.py list    # prints every change
 python3 mutants.py 3 80 quick alike.txt    # part 3 of 80, without changes that list says make no difference
-python3 mutants.py 3 80 slow quick.txt    # slower tests, on changes that list says were missed
-python3 mutants.py count alike.txt quick.txt slow.txt    # how each change ended
+python3 mutants.py 3 80 slow quick.txt proof.txt    # slower tests, on changes these lists say were missed
+python3 mutants.py count alike.txt quick.txt proof.txt slow.txt    # how each change ended
 """
 
 import collections
@@ -26,8 +26,8 @@ FILES = "thread core family alu wires host tape mem top".split()
 # quickest first, then slower ones on what gets past these, and a change that gets past all counts as missed
 TESTS = ["mutant:questions", "test", "mutant:programs", "test_stuff", "test_take", "test_spi", "test_jtag",
          "test_stream", "test_tape"]
-SLOWER = ["test_host", "test_crc", "test_model", "test_fuzz_guess", "test_fuzz_idle", "test_fuzz", "test_pads",
-          "test_idle", "test_isolation", "test_i2c_bus", "test_oracle"]
+SLOWER = ["mutant:questions", "test_host", "test_crc", "test_model", "test_fuzz_guess", "test_fuzz_idle", "test_fuzz",
+          "test_pads", "test_idle", "test_isolation", "test_i2c_bus", "test_oracle"]
 LIMIT = {}          # seconds for each test, from a run on rtl as it is
 
 SWAP = {"&": "|", "|": "&", "^": "|", "==": "!=", "!=": "==", "+": "-", "-": "+", "<": "<=", ">": ">=",
@@ -133,14 +133,20 @@ def healthy(test):
     return got == "passed"
 
 
+def planted(folder, site):
+    """a copy of rtl with one change in it"""
+    name, _, _, a, b, new = site
+    shutil.copytree(SRC, f"{folder}/src")
+    path = pathlib.Path(folder, "src", f"{name}.v")
+    text = path.read_text()
+    path.write_text(text[:a] + new + text[b:])
+
+
 def hunt(site):
-    name, line, what, a, b, new = site
+    name, line, what, *_ = site
     began = time.time()
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        shutil.copytree(SRC, f"{tmp}/src")
-        path = pathlib.Path(tmp, "src", f"{name}.v")
-        text = path.read_text()
-        path.write_text(text[:a] + new + text[b:])
+        planted(tmp, site)
         by = "missed"
         for test in TESTS:
             got = run(tmp, test)
@@ -169,8 +175,8 @@ def count(files):
     total = {name: collections.Counter() for name in FILES}
     for name, line, what, *_ in todo[1:]:
         end = how.get((f"{name}.v:{line}", what), "no result")
-        if end.startswith(("test", "mutant")):
-            tests[end] += 1
+        if end.startswith(("test", "mutant", "proof")):
+            tests[end.partition(",")[0]] += 1
             end = "caught"
         elif end not in ("alike", "missed", "no build"):
             end = "never ran"
