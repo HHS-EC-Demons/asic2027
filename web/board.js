@@ -333,6 +333,7 @@ export function* board(detail, tall) {
   body.rotation.x = -Math.PI / 2;
   body.position.y = -0.51;
   body.receiveShadow = face.receiveShadow = true;
+  [face.renderOrder, body.renderOrder] = [4, 5]; // under everything else, so dots that others hide cost nothing
   yield body;
   yield face;
   // sharper pictures lie where a camera comes close
@@ -341,6 +342,7 @@ export function* board(detail, tall) {
     near.rotation.x = -Math.PI / 2;
     near.position.set(x + w / 2, 0.002, z + d / 2);
     near.receiveShadow = true;
+    near.renderOrder = 3;
     yield near;
   }
 }

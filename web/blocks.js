@@ -22,6 +22,7 @@ export class Blocks {
       fragmentShader: "varying vec3 vInk; void main() { gl_FragColor = vec4(vInk, 1.0); }",
     }));
     this.mesh.frustumCulled = this.mesh.visible = false;
+    this.mesh.renderOrder = -4;
     group.add(this.mesh);
   }
 

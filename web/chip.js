@@ -94,6 +94,7 @@ function shell() {
   base.position.y = 0.06;
   const floor = new THREE.Mesh(new THREE.BoxGeometry(CAVITY.w + 0.1, 0.06, CAVITY.d + 0.1), GOLD);
   floor.position.y = 0.15;
+  floor.renderOrder = 2; // our die hides most of it
   const legs = [];
   for (let i = -7.5; i <= 7.5; i++) {
     legs.push([i * PIN, 0.012, BODY / 2, -Math.PI / 2], [i * PIN, 0.012, -BODY / 2, Math.PI / 2]);
@@ -123,9 +124,7 @@ function cover() {
 
 // silicon under our wires, dark around a close look like everything else
 function slab({ dim }) {
-  const silicon = new THREE.MeshPhysicalMaterial({
-    color: "#23323a", metalness: 0.85, roughness: 0.3, iridescence: 1, iridescenceIOR: 1.9, iridescenceThicknessMaximum: 420,
-  });
+  const silicon = new THREE.MeshStandardMaterial({ color: "#2a3f49", metalness: 0.85, roughness: 0.3 });
   silicon.onBeforeCompile = (s) => {
     s.uniforms.dim = dim;
     s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nuniform float dim;")
@@ -133,6 +132,7 @@ function slab({ dim }) {
   };
   const body = new THREE.Mesh(new THREE.BoxGeometry(DIE.w + 0.06, TOP - 0.182, DIE.d + 0.06), silicon);
   body.position.y = (TOP + 0.178) / 2;
+  body.renderOrder = 1;
   return body;
 }
 
