@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -80,21 +81,36 @@ def cases():
     a slow signal which a test runs faster has a pair of rates, samples to take and samples to report
     """
     import dht
+    import flexray
+    import j1850
     import lin
+    import maple
     import onewire
+    import pjdl
+    import usb_pd
+    import test_ac97
     import test_can
     import test_dsi
     import test_flash
+    import test_flexray
+    import test_j1850
+    import test_lfast
+    import test_lpc
+    import test_maple
     import test_midi
     import test_miller
     import test_ook
+    import test_pjdl
+    import test_pjdl_rx
     import test_rc_encode
     import test_sbus
     import test_sdq
     import test_spdif
     import test_uart
     import test_usb
+    import test_usb_pd
     import test_wiegand
+    import test_z80
 
     song = [b for wire, _ in test_midi.SONG for b in wire]
     yield ("uart", "test_uart", "tx_rate/baud=115200", 4e6, "uart:rx=uo0:baudrate=115200",
@@ -341,6 +357,114 @@ def cases():
                "SensorID: f824", "RollingCode: a1", "Ch 3", "Batt Low", "-13.7\u2103", "Hum 98%",
                f"Checksum OK Calc {total[1]:X} Rx {total[1]:02X} "])
 
+    yield ("caliper", "test_caliper", "both_roles", 1e6, "caliper:clk=uo0:data=uo1", r"caliper-1: (.*)",
+           ["12.34mm", "-0.5in", "0.0mm", "-32.7675in", "-32.7675in"])
+    low = lambda data: [f"{b:02x}" for b in data]
+    for speed, sent in ((1, test_j1850.SENT[:2]), (4, test_j1850.SENT)):
+        want = []
+        for d in sent:
+            d = low(d + [j1850.crc8(d)])
+            want += [f"{speed}x SOF"] + [x for i, b in enumerate(d) for x in [b] * (2 if i < 4 else 1)]
+            want += [" ".join(d[4:-1]), d[-1], "EOF"]
+        yield (f"j1850 {speed}x", "test_j1850", f"takes_turns/speed={speed}", 1e6, "sae_j1850_vpw:data=uo0",
+               r"sae_j1850_vpw-1: (\dx SOF|EOF|[0-9a-f]{2}(?: [0-9a-f]{2})*|[A-Z][a-z].*)$", want)
+    said = lambda d, end="": "INIT " + " ".join(low(d)) + end
+    answered, silent, free = test_pjdl.SENT
+    yield ("pjdl", "test_pjdl", "sends/mode=1", 2e6, "pjdl:data=io0,pjon",
+           r"(?:pjdl|pjon)-1: (INIT .*|RX \S+ - .*|.*mismatch.*)",
+           [said(answered, " WAIT 06"), "RX 44 - TX 11 - DATA 00 55 ff - ACK 06",
+            said(silent, " SHORT"), "RX 44 - TX 11 - DATA 80", said(free), "RX BC - TX 11 - DATA 01"])
+    # our chip only answers here, other receiver tests use pads which this decoder takes for bits
+    good = test_pjdl_rx.GOOD
+    yield ("pjdl receiver", "test_pjdl_rx", "stays_silent", 2e6, "pjdl:data=io0:mode=4,pjon",
+           r"(?:pjdl|pjon)-1: (INIT .*|RX \S+ - .*|.*mismatch.*)",
+           [..., said(good, " WAIT 06"), f"RX 44 - TX 11 - DATA {good[5]:02x} - ACK 06", ...])
+    yield ("iec", "test_iec", "controller/n=3", 1e6, "ieee488:dio1=io2:clk=io1:atn=io0:iec_periph=yes",
+           r"ieee488-1: (/?[0-9a-f]{2}|[A-Z][a-z].*|EOI)$",
+           ["/28", "Listen 8", "Disk 0", "/f2", "Secondary 242", "Open 2", "48", "00", "49", "EOI", "/3f", "Unlisten",
+            "/48", "Talk 8", "Disk 0", "/62", "Secondary 2", "Reopen 2", "00", "ff", "a6", "EOI", "/5f", "Untalk",
+            "/29", "Listen 9", "Disk 1"])
+    yield ("iec drive", "test_iec_drive", "drive/n=3", 1e6, "ieee488:dio1=io2:clk=io1:atn=io0:iec_periph=yes",
+           r"ieee488-1: (/?[0-9a-f]{2}|[A-Z][a-z].*|EOI)$",
+           ["/28", "Listen 8", "Disk 0", "/f2", "Secondary 242", "Open 2", "00", "ff", "a6", "EOI", "/3f", "Unlisten",
+            "/48", "Talk 8", "Disk 0", "/62", "Secondary 2", "Reopen 2", "00", "ff", "a6", "EOI", "/5f", "Untalk"])
+
+    def on_maple(*packets):
+        for p in packets:
+            names = ["Size", "SrcAP", "DstAP", "Cmd"] + ["Data"] * (len(p) - 5) + ["Cksum"]
+            yield from ["Start pattern", *(f"{a}: {v:02X}" for a, v in zip(names, p)), "End pattern"]
+
+    ask, info = maple.packet(0x20, 0, 1), maple.packet(0, 0x20, 5, test_maple.ABOUT)
+    poll, state = ([a, b, 9, test_maple.INPUTS[:4]] for a, b in ((0x60, 0x40), (0x20, 0)))
+    said = r"maple_bus-1: (\w+: [0-9A-F]{2}|\S+ error|(?:Start|End) pattern)$"
+    yield ("maple device", "test_maple", "device/step=160", 2e7, "maple_bus:sdcka=io0:sdckb=io1", said,
+           [*on_maple(ask, info, maple.packet(*poll), maple.packet(0x40, 0x60, 8, test_maple.INPUTS),
+                      maple.packet(0x20, 0, 11), maple.packet(0, 0x20, 0xFD)), ...])
+    yield ("maple console", "test_maple", "console/step=250.*", 2e7, "maple_bus:sdcka=io0:sdckb=io1", said,
+           [*on_maple(ask, info, maple.packet(*state), maple.packet(0, 0x20, 8, test_maple.INPUTS),
+                      maple.packet(1, 0, 12, test_maple.SAVE), maple.packet(0, 1, 7)), ...])
+    yield ("ac97", "test_ac97", "controller/high=36.*", 1e8, "ac97:sync=uo1:clk=ui0:out=uo0",
+           r"ac97-1: ((?!0{5}$)[0-9a-f]{5}|READ|WRITE|ADDR: ..|DATA: ....|.* error)$",
+           ["02000", "WRITE", "ADDR:  2", "08080", "DATA:  808", "82000", "READ", "ADDR:  2", "fc000", "READ",
+            "ADDR: 7c", *(f"{v:04x}0" for v in test_ac97.SOUND if v for _ in "ab")])
+
+    def on_lfast(data, upper):
+        pay, channel = data[1:], data[0] >> 1 & 15
+        yield from ("Sync OK", f"{8 * len(pay)} bit" + f" / {len(pay)} byte" * (len(pay) > 1))
+        if not channel:
+            yield from ("Interface Control / PING", "PING")
+            return
+        yield from (f"Data Channel {chr(61 + channel)}", *(f"{b:02X}" for b in pay))
+        if upper:
+            yield from (f"{pay[0] >> 5:02X}", upper, *(f"{b:02X}" for b in pay[2:-2]), "CRC OK")
+
+    # this decoder needs 8 bits of rest between frames and no long runs of equal bits, so only some count
+    names = ("", "Write 4 byte with ACK", "Read 4 byte", "ACK", "Stream 32 byte with ACK", "")
+    yield ("lfast", "test_lfast", "sends", 1e8, "lfast:data=uo0,sipi", r"(?:lfast|sipi)-1: ((?!No LVDS)..+)$",
+           [..., *(x for f in zip(test_lfast.SMALL + test_lfast.LARGE, names) for x in on_lfast(*f)), ...])
+
+    def on_cc(text, *words):
+        yield from (f"H:{words[0]:04x}", f"(r2) {text}")
+        yield from (f"[{i // 2}]{words[i + 1]:04x}{words[i]:04x}" for i in range(1, len(words), 2))
+        yield f"CRC:{zlib.crc32(b''.join(w.to_bytes(2, 'little') for w in words)):08x}"
+
+    head, good = usb_pd.header, usb_pd.GOOD
+    # first line of each pair comes from an outside source, apart from a request
+    yield ("usb pd", "test_usb_pd", "sink/rate=270", 1e7, "usb_power_delivery:cc1=io0",
+           r"usb_power_delivery-1: (H:\w+|\(r.*|\[\d\]\w+|CRC:\w+|Bad.*|No .*|Trunc.*)$",
+           [*on_cc("SRC[0]: SOURCE CAP", head(1, 0, 4, 1, 1), *test_usb_pd.CAPS),
+            *on_cc("SNK[0]: GOOD CRC", head(good, 0)),
+            *on_cc("SNK[0]: REQUEST", head(2, 0, 1), *test_usb_pd.REQUEST),
+            *on_cc("SRC[0]: GOOD CRC", head(good, 0, 0, 1, 1)),
+            *on_cc("SRC[1]: ACCEPT", head(3, 1, 0, 1, 1)), *on_cc("SNK[1]: GOOD CRC", head(good, 1)),
+            *on_cc("SRC[2]: PS RDY", head(6, 2, 0, 1, 1)), *on_cc("SNK[2]: GOOD CRC", head(good, 2))])
+
+    want = []
+    for cycle, own in zip(test_flexray.CYCLES, test_flexray.OWN):
+        body = flexray.frame(4, own, cycle)
+        check = flexray.crc(int.from_bytes(body, "big"), 8 * len(body), 0x5D6DCB, 24, 0xFEDCBA)
+        want += ["Transmission start sequence", "FSS", "Reserved bit: 0", "Payload preamble indicator: 0",
+                 "Null frame indicator: data frame", "Sync frame indicator: 0", "Startup frame indicator: 0",
+                 "Frame ID: 4", "Payload length: 8",
+                 f"Header CRC: 0x{int.from_bytes(body[2:5], 'big') >> 6 & 0x7FF:X} (OK)",
+                 f"Cycle: {cycle}", *(f"Data byte {i}: 0x{v:02x}" for i, v in enumerate(own)),
+                 f"Frame CRC: 0x{check:X} (OK)", "Frame end sequence", "Channel idle delimiter"]
+    yield ("flexray", "test_flexray", "follows/rate=1/.*", 1e8, "flexray:channel=uo0", r"flexray-1: (..+)$", want)
+
+    # wire uo5 stays high in place of /mreq, so only cycles for our chip count, and a last byte never gets told
+    seen = [4, *(x for v in test_z80.READ for x in (5, v)), 4, *test_z80.WRITTEN, 0x3C]
+    yield ("z80", "test_z80", "port/kind=z80a", 2e7,
+           "z80:" + ":".join(f"d{i}=io{i}" for i in range(8)) + ":m1=ui3:rd=ui1:wr=ui2:mreq=uo5:iorq=ui0",
+           r"z80-1: (..+)$", hexes(seen))
+
+    # this decoder takes any change while lclk is high as one more clock, and a device moves its wires 11 ns after
+    # lclk rises, so only fields sent by our chip count here
+    want = []
+    for kind, addr, _ in test_lpc.READS:
+        want += [f"Cycle type: {'Memory' if kind else 'I/O'} read", f"Address: 0x{addr:0{8 if kind else 4}x}"]
+    yield ("lpc", "test_lpc", "reads", 2e7, "lpc:lframe=uo1:lclk=uo0:lad0=io0:lad1=io1:lad2=io2:lad3=io3",
+           r"lpc-1: ((?:Cycle|Address).*)$", want)
+
 
 def agree(got, want):
     if want[0] is ...:
@@ -385,7 +509,8 @@ def pick(raw, wires, rate):
             v, i = WIRES[w]
             table = bytes(b >> i & 1 for b in range(256))
             cols.append(raw["ui uo io".split().index(v)::3].translate(table))
-    return bytes(sum(b << i for i, b in enumerate(row)) for row in zip(*cols))
+    n = (len(wires) + 7) // 8               # a sample takes a byte for each eight wires
+    return b"".join(sum(b << i for i, b in enumerate(row)).to_bytes(n, "little") for row in zip(*cols))
 
 
 def judge(case, loud=False):

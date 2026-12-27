@@ -106,3 +106,14 @@ Chip does bit stuffing, checksums, line coding and clock recovery itself.
 | T5577 tag | both | `t55xx_tag`, `t55xx_ctrl` | 125 kHz field, 64, 16 and 8 cycles a bit | `test_t55xx` |
 | EM4305 tag | both | `em4305_tag`, `em4305_ctrl` | 125 kHz field, 64 and 16 cycles a bit | `test_em4305`, `test_em4305_tag` |
 | Oregon Scientific v3 weather sensors | both | `ook_tx`, `ook_rx` | 1024 bit/s, tested 10 times faster, 3% off | `test_ook` |
+| Digital caliper | both | `caliper_tx`, `caliper_rx` | 4 to 8.3 kbit/s | `test_caliper` |
+| SAE J1850 VPW | node with arbitration and retries | `j1850` | 10.4 and 41.6 kbit/s | `test_j1850` |
+| PJDL, single wire link of PJON | sender and receiver with answers | `pjdl_tx`, `pjdl_rx` | 2.0 to 3.3 kB/s, modes 1 to 4 | `test_pjdl`, `test_pjdl_rx` |
+| Commodore serial bus, IEEE 488 on three wires | controller and drive | `iec` | sends 7.7 kbit/s, hears up to 25 kbit/s | `test_iec`, `test_iec_drive` |
+| Sega Maple bus | console and device | `maple` | sends 2 Mbit/s, hears 1.3 to 2.7 Mbit/s | `test_maple` |
+| AC'97 | controller | `ac97` | 12.288 MHz, 48 kHz stereo both ways | `test_ac97` |
+| LFAST, slow mode | both | `lfast` | 5 Mbit/s, 0.05% off | `test_lfast` |
+| USB Power Delivery | port of a source or a sink with answers and retries | `usb_pd` | 300 kbit/s, hears 270 to 330 kbit/s | `test_usb_pd` |
+| FlexRay | node with one static slot | `flexray` | 10 Mbit/s, 0.15% off | `test_flexray` |
+| Z80 bus | i/o port with interrupts | `z80` | 2.5 and 4 MHz | `test_z80` |
+| LPC | host with a slow clock | `lpc` | 0.8 to 2.9 MHz, a PC board has 33 MHz | `test_lpc` |
