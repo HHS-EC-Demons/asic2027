@@ -18,8 +18,10 @@ const WIDE = {
     shot([-5.2, 0.2, 0], [9.1, -39, 21], 30, 2.4, 0),
     shot([-0.12, 0.4, 0.12], [4.3, -23, 36], 30, 0.7, 1),
   ],
+  pad: shot([-9.4, 1, 0.3], [10.5, -20, 46], 34, 0.7, 0),
   low: shot([-0.14, 0.42, -0.16], [2.7, -37, 27], 32, 1, 1),
   screen: shot([9.8, 0.2, 0.7], [10.4, -16, 40], 34, 0.8, 1),
+  end: shot([0.38, 0, 5], [14.5, -9, 33], 39, 0.9, 0),
 };
 // a tall window looks along our wires, so words run along z there
 const TALL = {
@@ -28,8 +30,10 @@ const TALL = {
     shot([-4.3, 0.2, 0.1], [10.5, -98, 46], 50, 2.2, 0),
     shot([-0.05, 0.1, 0], [6.3, -104, 48], 48, 0.8, 1),
   ],
+  pad: shot([-9.6, 1, 0], [13.5, -98, 50], 50, 0.7, 0),
   low: shot([-0.3, 0.3, 0], [3.9, -108, 40], 44, 1, 1),
   screen: shot([8.7, 0.2, 0], [15, -98, 50], 50, 0.8, 1),
+  end: shot([0.38, 0, 3.6], [23, -7, 52], 50, 0.6, 0),
 };
 export const isTall = (aspect) => aspect < 0.85;
 export const shots = (tall) => (tall ? TALL : WIDE);
@@ -44,8 +48,8 @@ export function between(a, b, f) {
 }
 
 // one guess and its sign, seen from nearer
-export function near({ low: { from, to, ...rest } }, { x, y, z }) {
-  const mid = [x, y + 0.24, z];
+export function near({ low: { from, to, ...rest } }, { x, y, z }, up = 0.24) {
+  const mid = [x, y + up, z];
   return { ...rest, from: mid.map((v, i) => v + (from[i] - to[i]) * 0.72), to: mid };
 }
 
