@@ -112,6 +112,7 @@ module thread #(
   reg [11:0] ea, eb;
   reg [15:0] dr;
   reg [2:0] w, wch;
+  reg woke;  // in real time for a `pin` that has not run yet
 
   wire m_inv_in = mode[0], m_inv_ck = mode[1], m_inv_out = mode[2], m_lsb = mode[3];
   wire m_nrzi = mode[4], m_diff = mode[5], m_od = mode[6], m_sync = mode[7], m_limit = mode[8];
@@ -293,7 +294,7 @@ module thread #(
   assign tape_o = m_tape;
   // tape time runs only while a listener listens, or waits for others
   wire behind = str & (hs == H_IN) & (w == W_NONE);  // a stream has a word it cannot hand over
-  assign hold = (alive | fill) & m_tape & ((~run & ~w[2]) | (w == W_ROOM) | behind);
+  assign hold = (alive | fill) & m_tape & ~woke & ((~run & ~w[2]) | (w == W_ROOM) | behind);
   assign hs_o = hs;
 
   wire deliver = go & w_end & has_in;
@@ -317,6 +318,7 @@ module thread #(
       dr <= 16'd0;
       w <= W_NONE;
       wch <= 3'd0;
+      woke <= 1'b0;
       {x, y, z, p, q, hr} <= 96'd0;
       pins <= 15'h7fff;
       h <= 9'd0;
@@ -334,6 +336,7 @@ module thread #(
       late <= 1'b0;
       {run, str, ph, first, sk, rf} <= 6'd0;
       w <= W_NONE;
+      woke <= 1'b0;
       x <= {12'd0, load_x};
       ago <= 17'd0;
       pins <= 15'h7fff;
@@ -423,12 +426,14 @@ module thread #(
         if (~x_wait) pc <= x_pc;
         w <= x_wait ? x_kind : ((x_ev & ~x_insn[28]) ? W_PORT : W_NONE);
         wch <= x_ch;
+        woke <= 1'b0;
         if (x_toh) begin
           pc <= h;
           rf <= 1'b0;
         end
       end else if (wake) begin
         w <= W_NONE;
+        woke <= (w == W_SOLO) & wch[0];
         if (rf) str <= 1'b0;
       end
       if (x_here & x_idle) rf <= 1'b0;
