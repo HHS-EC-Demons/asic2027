@@ -296,6 +296,7 @@ module thread #(
   wire [15:0] dr_mask = 16'd1 << idx;
   wire [15:0] dr_n = (samp & ~sk_now & (rem != 5'd0)) ?
                      ((dr & ~dr_mask) | (dr_mask & {16{bit_in}})) : dr;
+  wire [15:0] word = (hs == H_OUT) ? hr : 16'd0;  // next one to match, send or fill
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -366,7 +367,7 @@ module thread #(
         hs <= H_OUT;
       end
       if (arm) begin
-        dr <= (hs == H_OUT) ? hr : 16'd0;
+        dr <= word;
         if (hs == H_OUT) hs <= H_EMPTY;
       end
       if (x_here & x_idle) hs <= H_EMPTY;
@@ -396,10 +397,10 @@ module thread #(
         if (w_end) begin
           if (last) run <= 1'b0;
           rem <= {1'b0, n} + 5'd1;
-          dr <= has_out ? hr : 16'd0;
+          dr <= word;
           if (has_in) hr <= dr_n;
           if (has_in) hs <= H_IN;
-          else if (str & has_out & (hs == H_OUT)) hs <= H_EMPTY;
+          else if (hs == H_OUT) hs <= H_EMPTY;
         end
       end
       if (run & resync & ~p_bad) ph <= has_b;
