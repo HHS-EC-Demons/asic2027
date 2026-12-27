@@ -5,12 +5,13 @@ import { clamp } from "./shots.js";
 
 const LID = [0, 0, 5, 5, 0.63]; // our chip as one box
 const DEEP = 1.4; // our die from front to back
+const BARE = 0.004; // our board itself, a hair higher so a shade never flickers on it
 
 export class Words {
   constructor(scene, die, last) {
     const word = (text, em, deep) => new Word(scene, text, { em, deep });
     this.die = die;
-    this.title = [word("Say", 1.2, 0.12), word("hi to our", 1.2, 0.12), word("chip", 1.2, 0.12)];
+    this.title = [word("Say hi to", 1.3, 0.12), word("our chip", 1.3, 0.12)];
     this.listening = word("Listening", 0.55, 0.065);
     this.guessing = word("Guessing", 0.23, 0.028);
     this.reading = word("Reading", 0.13, 0.018);
@@ -26,11 +27,11 @@ export class Words {
 
   face(tall) {
     this.tall = tall;
-    const [say, mid, chip] = this.title, front = tall ? 1.6 : 2.05; // small parts stand in front of our chip's legs
-    for (const word of this.title) word.size(tall ? 1 : 1.2, 0.12);
-    say.lay(this.at(tall ? -2.2 : -2.5, front, 1), this.sheet);
-    mid.lay(this.at(0, front, 0.5), this.sheet);
-    chip.lay(this.at(tall ? 2.2 : 3.5, front), this.sheet);
+    // our greeting lies on bare board, on a phone our wires run between its two halves
+    const [say, chip] = this.title, [em, from, to, front] = tall ? [0.78, -0.88, 0.84, 5.25] : [1.3, 0.45, 0.77, 8.7];
+    for (const word of this.title) word.size(em, em * 0.09);
+    say.lay(this.at(from, front, 1), () => BARE);
+    chip.lay(this.at(to, front), () => BARE);
     this.listening.lay(tall ? this.at(0, 2.44, 0.5) : this.at(-4.95, 1.75, 0, 0.12), this.sheet);
     this.ride(this.guessing, tall ? this.at(0, 1.45, 0.5) : this.at(-0.75, 0.62));
     this.aim(this.home);
