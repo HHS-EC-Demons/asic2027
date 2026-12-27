@@ -36,6 +36,14 @@
   always @* if (rst_n & fill)
     unfinished_is_idle : assert (~alive & ~run & (w == W_NONE) & ~f_ran & ~f_known);
 
+  // a pull blocked beside a stream runs again once this stream has failed
+  reg f_looked = 1'b0;
+  always @(posedge clk) f_looked <= rst_n & rf & (f_looked | x_here);
+  always @* if (rst_n & rf & ~f_looked) begin
+    if (w == W_SOME) failure_ends_pull : assert (wake);
+    if (w != W_NONE) not_looked_yet : assert (str);
+  end
+
   // a second event goes on with a stuffed bit, whatever its thread changed since a first one
   reg f_bit;
   always @(posedge clk) if (go & first_use) f_bit <= ubit;
