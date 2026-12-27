@@ -284,10 +284,12 @@ def cases():
     import test_flexray
     import test_j1850
     import test_lfast
+    import test_lpc
     import test_maple
     import test_pjdl
     import test_pjdl_rx
     import test_usb_pd
+    import test_z80
     import usb_pd
 
     yield ("caliper", "test_caliper", "both_roles", 1e6, "caliper:clk=uo0:data=uo1", r"caliper-1: (.*)",
@@ -383,6 +385,24 @@ def cases():
                  f"Cycle: {cycle}", *(f"Data byte {i}: 0x{v:02x}" for i, v in enumerate(own)),
                  f"Frame CRC: 0x{check:X} (OK)", "Frame end sequence", "Channel idle delimiter"]
     yield ("flexray", "test_flexray", "follows/rate=1/.*", 1e8, "flexray:channel=uo0", r"flexray-1: (..+)$", want)
+
+    # wire uo5 stays high in place of /mreq, so only cycles for our chip count, and a last byte never gets told
+    seen = [4, *(x for v in test_z80.READ for x in (5, v)), 4, *test_z80.WRITTEN, 0x3C]
+    yield ("z80", "test_z80", "port/kind=z80a", 2e7,
+           "z80:" + ":".join(f"d{i}=io{i}" for i in range(8)) + ":m1=ui3:rd=ui1:wr=ui2:mreq=uo5:iorq=ui0",
+           r"z80-1: (..+)$", hexes(seen))
+
+    # by its standard a start field ends with /lframe low, this decoder takes one clock later,
+    # so each nibble has a name of its next field, and two warnings about that are left out
+    want = []
+    for kind, addr, v in test_lpc.READS:
+        want += ["Reserved" if kind else "Start of cycle for a target",
+                 f"Cycle type: {'Memory' if kind else 'I/O'} read",
+                 f"Address: 0x{addr & 0xFFFFFFF:07x}f" if kind else f"Address: 0x{addr & 0xFFF:03x}f",
+                 "TAR, cycle 0: 1111", "TAR, cycle 1: 0000", f"SYNC, cycle 0: {v & 15:04b}", f"DATA: 0xf{v >> 4:x}",
+                 "TAR, cycle 0: 1111", "TAR, cycle 1: 1111"]
+    yield ("lpc", "test_lpc", "reads", 2e7, "lpc:lframe=uo1:lclk=uo0:lad0=io0:lad1=io1:lad2=io2:lad3=io3",
+           r"lpc-1: ((?!.*\((?:expected|reserved)).*)$", want)
 
 
 def agree(got, want):
