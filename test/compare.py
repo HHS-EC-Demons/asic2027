@@ -120,8 +120,9 @@ class Bench:
             await x.h_done.value_change
             await ReadOnly()
             if str(x.h_done.value) == "1":
-                k = next((k for k, kind, *_ in reversed(self.asked) if kind in READS), None)
-                self.answers[k] = int(x.h_rdata.value) if str(x.h_valid.value) == "1" else "nothing"
+                k, kind = next((x[:2] for x in reversed(self.asked) if x[1] in READS), (None, None))
+                if kind != "tape":          # its words may be unwritten
+                    self.answers[k] = int(x.h_rdata.value) if str(x.h_valid.value) == "1" else "nothing"
 
     def ask(self, kind, who, addr, word):
         """leaves a request where our host port would, right between two clock edges"""
