@@ -85,6 +85,7 @@ def cases():
     import test_aud
     import test_avr_pdi
     import test_cjtag
+    import test_mcs48
     import test_can
     import test_flash
     import test_midi
@@ -342,6 +343,12 @@ def cases():
         yield (name, "test_cjtag", test, rate, on, r"c?jtag-1: ([DI]R TD[IO]: .*)$",
                [x for kind, n, v, got in [*test_cjtag.scans(), *[again] * times]
                 for x in jtag_scan("IR" if kind else "DR", n, v, got)])
+    bus = ":".join(f"d{i}=io{i}" for i in range(8))
+    yield ("mcs48", "test_mcs48", "mcs48_cpu", 1e8, f"mcs48:ale=uo0:psen=uo1:{bus}:a8=uo2:a9=uo3:a10=uo4:a11=uo5",
+           r"mcs48-1: (.*)", [f"{a:04X}:{v:02X}" for a, v in test_mcs48.fetched()])
+    yield ("mcs48 memory", "test_mcs48", "mcs48_mem/mhz=2", 1e8,        # a11 is a free pin which rests high
+           f"mcs48:ale=ui1:psen=ui2:{bus}:a8=ui0:a9=ui3:a10=ui4:a11=uo5",
+           r"mcs48-1: (.*)", [f"{a | 0x800:04X}:{v:02X}" for a, v in test_mcs48.answered()] + [...])
 
 
 def agree(got, want):
