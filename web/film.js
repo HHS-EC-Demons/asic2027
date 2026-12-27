@@ -1,4 +1,6 @@
 // pictures from our gate simulation, what switched and what was stored at each moment of a story
+import { load } from "./load.js";
+
 export const RATE = 60; // pictures in one second of a story
 
 const worker = new Worker(new URL("gateworker.js", import.meta.url), { type: "module" });
@@ -16,6 +18,7 @@ worker.onmessage = ({ data }) => {
   film?.news?.();
 };
 worker.onerror = () => fail(new Error("Chip layout did not start. Reload this page, or try a newer browser."));
+load(worker, "die.bin", "gates.wasm");
 
 export class Film {
   constructor(story, { pins, loaded, began }) {

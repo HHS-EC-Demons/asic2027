@@ -7,15 +7,9 @@ export const NONE = 0xffff;
 
 const KIND = { B: Uint8Array, H: Uint16Array };
 
-async function open(from) {
-  const got = typeof from === "string" ? await fetch(from) : new Response(from);
-  if (!got.ok) throw new Error("Chip layout did not load. Reload this page.");
-  return new Response(got.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
-}
-
-// from is an address or bytes
-export async function unpack(from) {
-  const all = await open(from);
+// packed holds die.bin
+export async function unpack(packed) {
+  const all = await new Response(new Response(packed).body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
   const size = new Uint32Array(all, 0, 1)[0];
   const head = JSON.parse(new TextDecoder().decode(new Uint8Array(all, 4, size)));
   const part = Object.fromEntries(Object.entries(head.parts).map(([name, [code, at, n]]) => [name, new KIND[code](all, 4 + size + at, n)]));

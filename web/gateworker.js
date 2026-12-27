@@ -12,12 +12,15 @@ let kept = null; // and with a program but before its start, same for every send
 let marks = []; // states from which each word of a winner can be seen again
 let log = null; // clock and levels in turn, for every change on a pin
 let done = false;
-let layout, second; // a chip of its own for close looks
+let start; // gets files from our page
+let core, layout, second; // a chip of its own for close looks
 
-const ready = unpack("die.bin").then((die) => {
-  layout = die;
-  const chip = gates(die);
-  chip.then(({ beats }) => postMessage({ die: { ...die, own: owners(die), beats } })).catch(() => {});
+const ready = new Promise((go) => (start = go)).then(async (files) => {
+  if (!files.length) throw new Error("Chip layout did not load. Reload this page.");
+  core = files[1];
+  layout = await unpack(files[0]);
+  const chip = await gates(layout, core);
+  postMessage({ die: { ...layout, own: owners(layout), beats: chip.beats } });
   return chip;
 });
 ready.catch((e) => postMessage({ error: e.message }));
@@ -25,6 +28,7 @@ const pause = (ms = 0) => new Promise((go) => setTimeout(go, ms));
 
 let last = Promise.resolve(); // close looks share one chip, so each starts after one before
 onmessage = async ({ data }) => {
+  if (data.files) return start(data.files);
   if (!await ready.then(() => true, () => false)) return; // our page knows about this already
   if (data.frames) film(data);
   else if (data.reach) near(data);
@@ -38,7 +42,7 @@ function near({ id, middle, reach }) {
 
 // one letter bit by bit, words of a winner are numbered from 0
 async function look({ id, letter, word, ...how }) {
-  const chip = await (second ??= ready.then(() => gates(layout)));
+  const chip = await (second ??= ready.then(() => gates(layout, core)));
   chip.play(log);
   while (current === id && !marks[word - 1] && !done) await pause(60);
   if (current !== id || !marks[word - 1]) return;
