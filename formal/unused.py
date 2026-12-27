@@ -135,13 +135,17 @@ def usual(w, slots):
     needs = lambda a, *more: some(off(a), both(*more))  # noqa: E731
     d_live = "0"
     out = [b("rst_s[0]"), b("rst_s[1]"),
-           needs(b(c + "d_copy"), b(c + "d_v"), b(c + "d_host")), needs(b(c + "x_copy"), b(c + "x_v"), b(c + "x_host")), needs(b(c + "m_copy"), b(c + "m_v"))]
+           needs(b(c + "d_copy"), b(c + "d_v"), b(c + "d_host")), needs(b(c + "x_copy"), b(c + "x_v"), b(c + "x_host")),
+           needs(b(c + "m_copy"), b(c + "m_v")), needs(b(c + "m_yv"), b(c + "m_v")),
+           # a read for a host or a copy goes down as a mov or an or
+           needs(both(b(c + "x_v"), b(c + "x_host")), among(c + "x_insn", 6, [0b010000, 0b010100], 26))]
     for name in "last_tid", "d_tid", "x_tid", "m_tid", "from_tid":
         out.append(among(c + name, 4, range(slots)))
     for g in range(slots):
         t = f"{c}slot[{g}].t."
         alive, fill, run = b(t + "alive"), b(t + "fill"), b(t + "run")
-        out += [among(t + "root", 4, range(slots)), needs(run, alive), needs(fill, off(alive), among(t + "w", 3, [0]))]
+        out += [among(t + "root", 4, range(slots)), needs(run, alive), needs(fill, off(alive), among(t + "w", 3, [0])),
+                needs(both(fill, b(c + "m_v"), among(c + "m_tid", 4, [g])), b(c + "m_copy"))]
         d_live = some(d_live, both(alive, among(c + "d_tid", 4, [g])))
     out.append(some(off(b(c + "d_v")), b(c + "d_host"), d_live))
     return both(*out)
@@ -218,7 +222,11 @@ class Rules:
         out[d_host] |= out[d_copy]
         out[x_v] |= out[x_copy]
         out[x_host] |= out[x_copy]
-        out[m_v] |= out[m_copy]
+        out[m_v] |= out[m_copy] | out[at(c + "m_yv")]
+        for i, level in enumerate((0, 0, None, 0, 1, 0)):
+            bit = at(f"{c}x_insn[{26 + i}]")
+            if level is not None:
+                out[bit] = out[bit] & ~out[x_host] | out[x_host] * level
         return out
 
 
