@@ -78,17 +78,14 @@ function cover() {
     transparent: true, roughness: 0.9,
     map: label(1024, 1024, (c) => {
       c.fillStyle = "#b9c0bd";
-      c.font = "700 156px Saira, sans-serif";
-      c.fillText("asic2027", 90, 560);
-      c.beginPath();
-      c.arc(130, 890, 34, 0, 7);
-      c.fill();
+      c.font = "700 110px Saira, sans-serif";
+      c.fillText("asic2027", 60, 150);
     }),
   }));
   mark.position.y = h + 0.003;
   group.add(body, mark);
   group.position.y = SHELF + 0.002;
-  return group;
+  return [group, mark];
 }
 
 // silicon under our wires, dark around a close look like everything else
@@ -108,15 +105,20 @@ function slab({ dim }) {
 
 export class Chip {
   constructor(group, die) {
-    this.lid = cover();
+    [this.lid, this.mark] = cover();
     this.inside = new THREE.Group();
     this.inside.add(...frame(), slab(die.light), die.group);
     group.add(...shell(), this.inside, this.lid);
   }
 
+  // print on our lid reads well from our side, or from our left side for a tall window
+  face(tall) {
+    this.mark.rotation.y = tall ? -Math.PI / 2 : 0;
+  }
+
   // 0 is shut, 1 is far away
   open(x) {
-    const v = x * x * (3 - 2 * x);
+    const v = x * x * x; // slow while it leaves its seat, and while it lands
     this.lid.visible = x < 0.995;
     this.inside.visible = x > 0.002;
     this.lid.position.set(v * 1.2, SHELF + 0.002 + v * 9, -v * 7);
