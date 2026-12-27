@@ -30,7 +30,6 @@ const WIDE = {
     shot([-10.6, 3.4, 6.6], [-5.2, 0.2, 0], 30, 2.4, 0),
     shot([-1.5, 2.9, 3.3], [-0.12, 0.4, 0.12], 30, 0.7, 1),
   ],
-  can: shot([-13.6, 3.6, 5.4], [-8.4, 0.5, 0], 32, 2, 0),
   wires: shot([-7.4, 1.5, 3.7], [-3.6, 0.2, 0], 34, 2.6, 0.2),
   above: shot([-0.6, 3.1, 3.1], [-0.06, 0.4, 0.04], 31, 0.8, 1),
   low: shot([-1.6, 1.62, 1.75], [-0.14, 0.42, -0.16], 32, 1, 1),
@@ -42,7 +41,6 @@ const TALL = {
     shot([-13, 5.2, 8.2], [-6, 0.2, 0.2], 44, 2.2, 0),
     shot([-4.6, 4.9, 1.3], [-0.05, 0.1, -0.1], 42, 0.8, 1),
   ],
-  can: shot([-14.4, 8.8, 11.4], [-9.9, 0.1, 1.1], 40, 1.4, 0),
   wires: shot([-9.5, 2.6, 4.4], [-4.4, 0.2, 0], 48, 2.4, 0.2),
   above: shot([-4.6, 4.9, 1.3], [-0.05, 0.1, -0.1], 42, 0.8, 1),
   low: shot([-3.4, 2.9, 1.6], [-0.35, 0.2, -0.14], 41, 1, 1),
@@ -62,6 +60,12 @@ function between(a, b, f) {
 function near({ low: { from, to, fov, blur, lid } }, { x, y, z }) {
   const mid = [x, y + 0.24, z];
   return shot(mid.map((v, i) => v + (from[i] - to[i]) * 0.72), mid, fov, blur, lid);
+}
+
+// same shot moved sideways, part of its way toward one place
+function aside({ from, to, fov, blur, lid }, { x, z }, part) {
+  const move = [(x - to[0]) * part, 0, (z - to[2]) * part];
+  return shot(from.map((v, i) => v + move[i]), to.map((v, i) => v + move[i]), fov, blur, lid);
 }
 
 // soft lamps around our table, seen only as reflections
@@ -223,8 +227,9 @@ export class Stage {
   play(text) {
     if (this.story?.typed !== text) this.type(text);
     this.t = TYPE;
+    this.begin = this.pose;
     this.film = !this.calm;
-    this.turn = this.tilt = this.spin = 0;
+    this.hold = 0;
     this.dirty = true;
   }
 
@@ -253,26 +258,25 @@ export class Stage {
   }
 
   goal() {
-    const { story, t, shots } = this;
+    const { story, t, shots } = this, winner = story?.slot >= 0 ? near(shots, this.homes[story.slot]) : shots.low;
     if (!this.film) {
       const { stops, scroll } = this, last = stops.length - 2;
       const i = clamp(stops.findLastIndex((y) => y <= scroll + 1), 0, last);
-      const winner = story?.slot >= 0 ? near(shots, this.homes[story.slot]) : shots.low;
       const all = [...shots.scroll, winner, ...this.close.shots(shot, shots === TALL)], at = (j) => all[Math.min(j, all.length - 1)];
       return between(at(i), at(i + 1), ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
     }
-    const keys = [[TYPE, shots.can], [TYPE + 0.6, shots.can], [LISTEN - 0.7, shots.wires]];
+    // each shot holds still for a moment, and a move to its next one takes half a second or so
+    const keys = [[TYPE, this.begin ?? shots.scroll[0]], [TYPE + 0.7, shots.wires]];
     if (story) {
-      const last = story.rounds.at(-1);
-      keys.push([LISTEN - 0.4, shots.wires], [LISTEN + 0.8, shots.above], [last.from, shots.above], [last.from + 1.4, shots.low]);
-      if (story.slot >= 0) {
-        const winner = near(shots, this.homes[story.slot]);
-        keys.push([story.won - 1, shots.low], [story.won, winner], [story.won + 1, winner], [story.typing + 0.2, shots.screen]);
-      }
+      const last = story.rounds.at(-1).from, sign = this.signs.at[story.slot];
+      keys.push([LISTEN - 0.25, shots.wires], [LISTEN + 0.45, shots.above]);
+      // letters of a winner stay in view, and a film with few rounds has no time for this shot
+      if (last > LISTEN + 1) keys.push([last, shots.above], [last + 0.7, sign ? aside(shots.low, sign, 0.6) : shots.low]);
+      if (sign) keys.push([story.won - 0.4, keys.at(-1)[1]], [story.won + 0.1, winner], [story.cut, winner], [story.cut, shots.screen]);
     }
     const i = keys.findLastIndex(([at]) => at <= t);
     if (i === keys.length - 1) return keys[i][1];
-    return between(keys[i][1], keys[i + 1][1], ease((t - keys[i][0]) / (keys[i + 1][0] - keys[i][0])));
+    return between(keys[i][1], keys[i + 1][1], swift((t - keys[i][0]) / (keys[i + 1][0] - keys[i][0])));
   }
 
   look(dt) {
@@ -318,11 +322,11 @@ export class Stage {
     this.gates(dt);
     this.close.act(dt, { far: this.far / die.k, here: !this.film && this.scroll > this.stops[2], camera: this.camera, height: this.canvas.height });
     // light walks over our board, then rushes into our chip
-    const quiet = story && !this.film ? clamp((story.end - t) / 0.8) : 1; // a loop ends in a short fade
-    signals.shared.head.value = clock * 34;
-    signals.in.front.value = 5.8 * clamp((t - TYPE) / 1.2) + signals.in.far * clamp((t - TYPE - 1.2) / 0.6);
+    const quiet = story && !this.film ? clamp((story.end - t) / 0.2) : 1; // a loop ends in a short fade
+    signals.shared.head.value = clock * 44;
+    signals.in.front.value = 5.8 * clamp((t - TYPE - 0.15) / 0.6) + signals.in.far * clamp((t - TYPE - 0.75) / 0.4);
     signals.in.power.value = (story || this.heard) && t > TYPE ? quiet : 0;
-    signals.out.front.value = story?.found ? Math.max(0, t - story.won) / 1.5 * signals.out.far : 0;
+    signals.out.front.value = story?.found ? Math.max(0, t - story.won) / 0.9 * signals.out.far : 0;
     signals.out.power.value = quiet;
     // letters come one by one, and keys go down with them
     const [shown, gone] = story ? story.sent(t) : [this.text.length, 0];
@@ -366,15 +370,16 @@ export class Stage {
       return;
     }
     if (this.film) {
+      if (this.t < story.cut && this.t + dt >= story.cut) this.pose = null; // no flight, since both shots show one message
       this.t += dt;
-      if (this.t > story.done + 3) this.film = false;
+      if (this.t > story.done + 1.4) this.film = false;
       return;
     }
     const near = stops.map((y) => Math.abs(y - scroll)), scene = Math.min(3, near.indexOf(Math.min(...near)));
     const hurry = scene === 3 ? this.t < story.won : scene === 0 && this.t > TYPE && this.t < story.typing;
-    this.t += dt * (hurry ? Math.max(2.6, scene === 3 ? (story.won - this.t) * 1.6 : 0) : 1);
-    if (scene === 1) this.t = Math.min(this.t, story.end - 0.9);
-    else if (scene === 2 && this.t > story.won + 2.2) this.t = LISTEN - 0.1;
+    this.t += dt * (hurry ? Math.max(2, scene === 3 ? (story.won - this.t) * 4 : 0) : 1);
+    if (scene === 1) this.t = Math.min(this.t, story.end - 0.4);
+    else if (scene === 2 && this.t > story.won + 1.2) this.t = LISTEN - 0.05;
     else if (this.t > story.end) this.t = scene === 3 ? story.won : 0;
   }
 
