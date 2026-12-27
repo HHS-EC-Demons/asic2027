@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { SLOTS } from "./asm.js";
 import { CORNER, boxes } from "./box.js";
+import { done } from "./budget.js";
 import { between, soften, spread } from "./letters.js";
 import { BLOCK, ROW, SITE, X, Y } from "./unpack.js";
 
@@ -100,13 +101,20 @@ class Photo {
     this.value.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
   }
 
-  draw() {
-    const { renderer, target, scene, eye } = this, clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
-    renderer.setClearColor(0, 0);
-    renderer.setRenderTarget(target);
-    renderer.render(scene, eye);
-    renderer.setRenderTarget(null);
-    renderer.setClearColor(clear, alpha);
+  // all at once, or in strips with time after each, since nothing else on a screen moves while our card works on one large drawing
+  async draw(strips = 1) {
+    const { renderer, target, scene, eye, across, down } = this, clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), wide = Math.ceil(across / strips);
+    target.scissorTest = strips > 1;
+    for (let x = 0; x < across; x += wide) {
+      target.scissor.set(x, 0, wide, down);
+      target.texture.generateMipmaps = x + wide >= across;
+      renderer.setClearColor(0, 0);
+      renderer.setRenderTarget(target);
+      renderer.render(scene, eye);
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(clear, alpha);
+      if (strips > 1) await done(renderer.getContext());
+    }
   }
 }
 

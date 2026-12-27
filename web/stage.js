@@ -148,7 +148,7 @@ export class Stage {
     this.tell("chip");
     await Promise.all(this.ready);
     this.tell("shaders");
-    this.warm();
+    await this.warm();
     await this.tune();
     this.frame = this.frame.bind(this);
     this.alive = true;
@@ -252,13 +252,13 @@ export class Stage {
   }
 
   // each first use of a shader is slow, so all of these come before our first picture
-  warm() {
+  async warm() {
     const { renderer } = this;
     for (const program of renderer.info.programs) {
       program.getUniforms();
       program.getAttributes();
     }
-    this.die.photo.draw();
+    await this.die.photo.draw(8);
     this.unseen();
     renderer.shadowMap.needsUpdate = this.dirty = true;
   }
