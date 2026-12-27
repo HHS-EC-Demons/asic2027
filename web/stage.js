@@ -522,7 +522,7 @@ export class Stage {
     const which = scene ?? WAY[this.spot()], free = which < 2 || which === END ? lid < 0.02 : which === 4 ? this.close.tile && this.close.deep < 0.1 : lid > 0.9;
     this.words.act(pace, free && !this.shut ? which : -1, camera, height);
     const front = !this.film && this.scroll > stops[SEE] + 1; // our last view is from our board's front in any window
-    if (front !== this.front && (lid > 0.99 || !front || this.front === undefined)) {
+    if (front !== this.front) {
       this.front = front;
       chip.face(this.tall && !front);
     }
