@@ -102,3 +102,59 @@ export class Word {
     this.mesh.visible = this.shade.visible = grow > 0;
   }
 }
+
+// a soft sheet over boxes, each with a middle, a size and a top, steep is how fast it can fall beside them
+export function drape(boxes, [x0, z0, w, d], step, steep) {
+  const nx = Math.ceil(w / step) + 1, nz = Math.ceil(d / step) + 1, field = new Float32Array(nx * nz);
+  for (const [x, z, bw, bd, top] of boxes) {
+    const [a, b] = [x - bw / 2, x + bw / 2].map((v) => (v - x0) / step), [e, f] = [z - bd / 2, z + bd / 2].map((v) => (v - z0) / step);
+    for (let k = Math.max(0, Math.ceil(e)); k <= Math.min(nz - 1, f); k++) {
+      for (let i = Math.max(0, Math.ceil(a)); i <= Math.min(nx - 1, b); i++) field[k * nx + i] = Math.max(field[k * nx + i], top);
+    }
+  }
+  spread(field, nx, nz, steep * step);
+  for (let i = 0; i < 4; i++) soften(field, nx, nz);
+  return between(field, nx, nz, x0, z0, step);
+}
+
+// a high point of a grid lifts all points around it, less by one fall for each step
+export function spread(field, nx, nz, fall) {
+  const long = fall * Math.SQRT2;
+  const pull = (i, k, di, dk, by) => {
+    const a = i + di, b = k + dk;
+    if (a >= 0 && b >= 0 && a < nx && b < nz) field[k * nx + i] = Math.max(field[k * nx + i], field[b * nx + a] - by);
+  };
+  for (const way of [1, -1]) {
+    for (let k = way > 0 ? 0 : nz - 1; k >= 0 && k < nz; k += way) {
+      for (let i = way > 0 ? 0 : nx - 1; i >= 0 && i < nx; i += way) {
+        pull(i, k, -way, 0, fall);
+        pull(i, k, 0, -way, fall);
+        pull(i, k, -way, -way, long);
+        pull(i, k, way, -way, long);
+      }
+    }
+  }
+}
+
+const spare = [];
+// takes corners off, each point of a grid moves towards its neighbours
+export function soften(field, nx, nz) {
+  if (!(spare[0]?.length >= field.length)) spare[0] = new Float32Array(field.length);
+  const next = spare[0];
+  for (const [dx, dz] of [[1, 0], [0, 1]]) {
+    for (let k = 0, at = 0; k < nz; k++) {
+      for (let i = 0; i < nx; i++, at++) {
+        const a = field[Math.max(0, k - dz) * nx + Math.max(0, i - dx)], b = field[Math.min(nz - 1, k + dz) * nx + Math.min(nx - 1, i + dx)];
+        next[at] = field[at] * 0.5 + (a + b) * 0.25;
+      }
+    }
+    field.set(next.subarray(0, field.length));
+  }
+}
+
+// height at any place between points of a grid
+export const between = (field, nx, nz, x0, z0, step) => (x, z) => {
+  const u = clamp((x - x0) / step, 0, nx - 1.001), v = clamp((z - z0) / step, 0, nz - 1.001);
+  const i = Math.floor(u), k = Math.floor(v), f = u - i, g = v - k, at = k * nx + i;
+  return (field[at] * (1 - f) + field[at + 1] * f) * (1 - g) + (field[at + nx] * (1 - f) + field[at + nx + 1] * f) * g;
+};
