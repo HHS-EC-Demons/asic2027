@@ -126,3 +126,36 @@ def matters(w, slots):
     out["h_id"] = out["h_addr"] = some(known, *asks.values())
     out["h_wdata"] = some(*(asks[n] for n in ("imem", "dmem_wr", "push", "start", "stop", "poly")))
     return out
+
+
+def usual(w, slots):
+    """what always holds from reset on, and lets conditions above stay simple"""
+    b, both, some, off, among = w.bit, w.both, w.some, w.off, w.among
+    c = "u_core."
+    needs = lambda a, *more: some(off(a), both(*more))  # noqa: E731
+    d_live = "0"
+    out = [b("rst_s[0]"), b("rst_s[1]"),
+           needs(b(c + "d_copy"), b(c + "d_v"), b(c + "d_host")), needs(b(c + "x_copy"), b(c + "x_v"), b(c + "x_host")), needs(b(c + "m_copy"), b(c + "m_v"))]
+    for name in "last_tid", "d_tid", "x_tid", "m_tid", "from_tid":
+        out.append(among(c + name, 4, range(slots)))
+    for g in range(slots):
+        t = f"{c}slot[{g}].t."
+        alive, fill, run = b(t + "alive"), b(t + "fill"), b(t + "run")
+        out += [among(t + "root", 4, range(slots)), needs(run, alive), needs(fill, off(alive), among(t + "w", 3, [0]))]
+        d_live = some(d_live, both(alive, among(c + "d_tid", 4, [g])))
+    out.append(some(off(b(c + "d_v")), b(c + "d_host"), d_live))
+    return both(*out)
+
+
+def spread(net, conditions):
+    """a condition for each flip-flop which has one"""
+    out = {}
+    for flop, at in net.flops.items():
+        for name in net.names[at.q]:
+            for start in name, re.sub(r"\[\d+\]$", "", name):
+                if start in conditions:
+                    out[flop] = conditions[start]
+    left = {start for start in conditions if not any(re.sub(r"\[\d+\]$", "", n) == start or n == start for at in net.flops.values() for n in net.names[at.q])}
+    if left - {"u_host.sh[15]"}:
+        raise SystemExit(f"FAIL no register named {', '.join(sorted(left)[:9])}")
+    return out
