@@ -1,4 +1,4 @@
-// finds clocks on which our chip stores each bit of one letter, and all that switches around these
+// finds clocks on which our chip stores each bit of one byte, and all that switches around these
 import { NONE } from "./unpack.js";
 
 const BEFORE = 1, AFTER = 2; // clocks we show around a stored bit
@@ -12,7 +12,7 @@ export function handed(die, { about, wrote }) {
   return n;
 }
 
-// flip-flops that take each bit of a letter, a device without a second edge brings its last bit when a word is whole
+// flip-flops that take each bit of a byte, a device without a second edge brings its last bit when a word is whole
 export const homes = (die, { slot, first, single }) => Array.from({ length: 8 }, (_, b) => (single && !b ? die.whole : die.letters)[slot][first + b]);
 
 // a word starts right after one before was handed over, mark holds a state before that and how many were handed over by then
