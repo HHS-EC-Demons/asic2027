@@ -55,14 +55,14 @@ export class Screen {
     });
   }
 
-  // squares for each dot of a drawing, light gives how bright one is by its row, or nothing for a row that is not here
-  drawing(bytes, x, y, size, light) {
+  // squares for each dot of a drawing, light gives how bright one is by its row, or nothing for a row that is not here, and none reaches below end
+  drawing(bytes, x, y, size, light, end = Infinity) {
     for (let r = 0; r < bytes.length / 2; r++) {
-      const v = light(r);
-      if (!v) continue;
+      const v = light(r), top = y + r * size, mid = (size >> 1) - 1;
+      if (!v || top >= end) continue;
       for (let c = 0; c < 16; c++) {
-        if (bytes[r * 2 + (c >> 3)] >> (7 - c % 8) & 1) this.fill(x + c * size, y + r * size, size - 1, size - 1, v);
-        else this.fill(x + c * size + (size >> 1) - 1, y + r * size + (size >> 1) - 1, 1, 1, 40);
+        if (bytes[r * 2 + (c >> 3)] >> (7 - c % 8) & 1) this.fill(x + c * size, top, size - 1, Math.min(size - 1, end - top), v);
+        else if (top + mid < end) this.fill(x + c * size + mid, top + mid, 1, 1, 40);
       }
     }
   }

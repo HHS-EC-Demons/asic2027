@@ -88,7 +88,7 @@ export class Sender {
       screen.lay(dots.fill(0, 0, y * COLS), COLS, 0, 0);
     }
     if (y && bytes) {
-      screen.drawing(bytes, (COLS - 16 * SIZE) / 2, 0, SIZE, (r) => ((r + 1) * SIZE > y ? 0 : r + 1 < gone ? 105 : r < gone ? 255 : 200));
+      screen.drawing(bytes, (COLS - 16 * SIZE) / 2, 0, SIZE, (r) => (r + 1 < gone ? 105 : r < gone ? 255 : 200), y);
       if (y < ROWS) screen.fill(0, y, COLS, 1);
     }
     screen.map.needsUpdate = true;
