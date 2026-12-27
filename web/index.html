@@ -26,16 +26,18 @@
   <nav><a href="lab.html">Lab</a><a href="https://github.com/HHS-EC-Demons/asic2027">Code</a></nav>
 </header>
 <main>
-  <section id="top">
-    <h1><label for="message">Say hi to our chip</label></h1>
-    <form id="send"><input id="message" name="message" value="hello chip" maxlength="32" required autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button>Send</button></form>
-    <p id="answer" role="status"></p>
+  <section class="on">
+    <div class="words">
+      <h1><label for="message">Say hi to our chip</label></h1>
+      <form id="send"><input id="message" name="message" value="hello chip" maxlength="32" required autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button>Send</button></form>
+      <p id="answer" role="status"></p>
+    </div>
   </section>
-  <section><h2>Listening</h2></section>
-  <section><h2>Guessing</h2></section>
-  <section><h2>Reading</h2></section>
-  <section><h2>Switching</h2></section>
+  <section><h2 class="words">Listening</h2></section>
+  <section><h2 class="words">Guessing</h2></section>
+  <section><h2 class="words">Reading</h2></section>
+  <section><h2 class="words">Switching</h2></section>
 </main>
-<div id="film" aria-hidden="true"><p id="word"></p><button type="button" id="skip" tabindex="-1">Skip</button></div>
+<button type="button" id="skip" tabindex="-1" aria-hidden="true">Skip</button>
 </body>
 </html>

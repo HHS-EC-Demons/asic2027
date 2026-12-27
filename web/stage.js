@@ -160,9 +160,9 @@ export class Stage {
     this.lens.resize(width, height);
     this.camera.aspect = w / h;
     this.shots = w / h < 0.85 ? TALL : WIDE;
-    const parts = [...document.querySelectorAll("section")], end = (s, part = 1) => s.offsetTop + s.offsetHeight * part - innerHeight;
-    this.stops = parts.map((s) => end(s));
-    this.stops.splice(-1, 0, end(parts.at(-1), 0.54)); // our last one goes down in two steps
+    // six shots stand at even steps on our way down
+    const way = document.querySelector("main").offsetHeight - h;
+    this.stops = [0, 1, 2, 3, 4, 5].map((i) => way * i / 5);
     this.dirty = true;
   }
 
@@ -313,7 +313,7 @@ export class Stage {
     sender.act(dt);
     sender.screen.show(this.text, shown, gone, clock);
     screen.show(story?.text ?? "", story ? story.letters(t) : 0, Infinity, clock);
-    this.told({ word: t < LISTEN || !story ? 0 : t < story.won ? 1 : 2, film: this.film });
+    this.told(!this.film ? null : t < LISTEN || !story ? 1 : t < story.won ? 2 : 3);
     const lid = clamp(this.pose.lid);
     signs.open.value = ease((lid - 0.7) / 0.3) * (1 - this.close.shared.show.value); // our lid would cut through them
     if (lid !== this.lid) {

@@ -9,7 +9,7 @@ import { Trace } from "./trace.js";
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const form = $("send"), field = form.elements.message;
-const WORDS = [...document.querySelectorAll("h2")].map((h) => h.textContent);
+const parts = [...document.querySelectorAll("section")];
 
 let stage = null;
 let next = null; // newest story, maybe told before our scene was ready
@@ -18,6 +18,8 @@ let source = null; // text of identify.s
 let soon = 0; // timer until typed letters are sent
 let newest = 0; // number of our newest run, older ones say nothing
 let reading = null; // its message until our chip has read it
+let place = 0; // which scene is in the middle of our window
+let film = null; // and which one our film shows while it runs
 
 const any = (list) => list[Math.floor(Math.random() * list.length)];
 const plain = (text) => text.normalize("NFKD").replace(/[^ -~]/g, "").trim();
@@ -78,11 +80,23 @@ function fail(text) {
   stage?.stop();
 }
 
-// one big word over our film
-function told({ word, film }) {
-  document.body.classList.toggle("film", film);
-  if (film && $("word").textContent !== WORDS[word]) $("word").textContent = WORDS[word];
+// words of one scene are on screen, all others are not
+function turn() {
+  document.body.classList.toggle("film", film !== null);
+  for (const [i, part] of parts.entries()) part.classList.toggle("on", i === (film ?? place));
 }
+
+function told(scene) {
+  if (scene === film) return;
+  film = scene;
+  turn();
+}
+
+const middle = new IntersectionObserver((seen) => {
+  for (const { isIntersecting, target } of seen) if (isIntersecting) place = parts.indexOf(target);
+  turn();
+}, { rootMargin: "-50% 0px" });
+for (const part of parts) middle.observe(part);
 
 // a key on our 3D sender works too
 function typed(letter) {
@@ -106,7 +120,7 @@ field.addEventListener("input", (e) => {
   const text = plain(field.value);
   stage?.type(text, e.data);
   clearTimeout(soon);
-  if (text) soon = setTimeout(run, 500, text);
+  if (text) soon = setTimeout(run, 350, text);
 });
 const leave = () => stage?.film && stage.stop();
 $("skip").onclick = leave;
