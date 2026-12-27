@@ -77,6 +77,12 @@
         if (a != b && alive[a] && alive[b] && roots[a*4+:4] == roots[b*4+:4] && refute[b] && !die[b])
           wrong_copy_removed : assert (die[a]);
 
+  // ---- a host stop ends all it names, also copies made on its clock ----
+  always @(posedge clk)
+    if (past & rst_n)
+      for (b = 0; b < N; b = b + 1)
+        if ($past(h_stop & ~h_start & h_wdata[b])) stop_misses_none : assert (~alive[b] & ~fill[b]);
+
   // ---- 4. fork fills only free slots ----
   always @* if (rst_n) fork_takes_free : assert ((load & (alive | fill)) == 0);
 

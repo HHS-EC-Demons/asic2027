@@ -366,7 +366,7 @@ module core #(
   wire b_past = y_pin & ~act[x_tid];
   wire b_some = y_pull & ~s_some[qn];
   wire b_room = y_push & ~s_room[qn];
-  wire b_free = (y_fork | y_spawn) & (~f_ok | busy);
+  wire b_free = (y_fork | y_spawn) & (~f_ok | busy | h_stop);  // a stop would miss new copies
 
   assign x_toh  = x_live & hurt;
   assign x_wait = ~hurt & (b_port | b_in | b_out | b_solo | b_some | b_room | b_free | b_past);
