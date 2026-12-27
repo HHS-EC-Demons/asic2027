@@ -9,7 +9,32 @@ on:
   workflow_dispatch:
 
 jobs:
+  # changes which make no difference, proved from any state and for any input
+  alike:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: 10     # so other runs get a turn
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - shell: bash     # so a crash is not hidden by tee
+        run: python3 formal/alike.py ${{ matrix.part }} 20 | tee alike_${{ matrix.part }}.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutants-alike-${{ matrix.part }}
+          path: alike_*.txt
+
+  # quick tests, on all others
   hunt:
+    needs: alike
+    if: ${{ !cancelled() }}     # a change without a proof gets tested
     runs-on: ubuntu-26.04
     timeout-minutes: 330
     strategy:
@@ -21,22 +46,29 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mutants-alike-*
+          merge-multiple: true
       - run: sudo apt-get update && sudo apt-get install -y iverilog
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - run: pip install -r test/requirements.txt
-      - shell: bash     # so a crash is not hidden by tee
-        run: cd test && python3 mutants.py ${{ matrix.part }} 20 | tee ../part_${{ matrix.part }}.txt
+      - shell: bash
+        run: |
+          cat alike_*.txt | grep ^ALIKE > alike.txt
+          cd test && python3 mutants.py ${{ matrix.part }} 20 quick ../alike.txt | tee ../part_${{ matrix.part }}.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: mutants-${{ matrix.part }}
+          name: mutants-quick-${{ matrix.part }}
           path: part_*.txt
 
   # slower tests, on what got past quick ones
   again:
     needs: hunt
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 350
     strategy:
@@ -50,7 +82,7 @@ jobs:
           submodules: recursive
       - uses: actions/download-artifact@v8
         with:
-          pattern: mutants-*
+          pattern: mutants-quick-*
           merge-multiple: true
       - run: sudo apt-get update && sudo apt-get install -y iverilog
       - uses: actions/setup-python@v7
@@ -60,12 +92,12 @@ jobs:
       - shell: bash
         run: |
           cat part_*.txt | grep ^MUTANT > quick.txt
-          cd test && python3 mutants.py ${{ matrix.part }} 20 ../quick.txt | tee ../again_${{ matrix.part }}.txt
+          cd test && python3 mutants.py ${{ matrix.part }} 20 slow ../quick.txt | tee ../slow_${{ matrix.part }}.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: mutants-again-${{ matrix.part }}
-          path: again_*.txt
+          name: mutants-slow-${{ matrix.part }}
+          path: slow_*.txt
 
   count:
     needs: again
@@ -78,14 +110,4 @@ jobs:
           pattern: mutants-*
           merge-multiple: true
       - name: count changes by file and by test
-        run: |
-          cat part_*.txt | grep ^MUTANT > quick.txt
-          cat again_*.txt | grep ^MUTANT > slow.txt || true
-          # one line of rtl may hold a change twice, so whatever ran again counts only there
-          awk -F'\t' 'NR == FNR {ran[$1, $2] = 1; next} !(($1, $2) in ran)' slow.txt quick.txt | cat - slow.txt | sort -V > all.txt
-          awk -F'\t' '{split($1, a, /[ :]/); n[a[2]]++; if ($3 == "missed") m[a[2]]++; if ($3 == "no build") b[a[2]]++}
-            END {for (f in n) print f, n[f] - b[f], "changes,", m[f] + 0, "missed"}' all.txt | sort
-          cut -f3 all.txt | sort | uniq -c | sort -rn
-          awk -F'\t' '$3 == "missed"' all.txt
-          grep -P "no change\tmissed" all.txt
-          test $(wc -l < all.txt) = $(python3 test/mutants.py list | wc -l)
+        run: python3 test/mutants.py count alike_*.txt part_*.txt slow_*.txt

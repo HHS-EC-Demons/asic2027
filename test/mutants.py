@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """changes one symbol of rtl at a time and checks that some test fails
 
-python3 mutants.py 3 80    # runs part 3 of 80
-python3 mutants.py 3 80 missed.txt    # slower tests, on changes that list says were missed
 python3 mutants.py list    # prints every change
+python3 mutants.py 3 80 quick alike.txt    # part 3 of 80, without changes that list says make no difference
+python3 mutants.py 3 80 slow quick.txt    # slower tests, on changes that list says were missed
+python3 mutants.py count alike.txt quick.txt slow.txt    # how each change ended
 """
 
+import collections
 import os
 import pathlib
 import re
@@ -88,8 +90,13 @@ def sites(name):
 
 
 def every():
-    """first row changes nothing, so that one has to be missed"""
-    return [("thread", 1, "no change", 0, 0, "")] + [(name, *s) for name in FILES for s in sites(name)]
+    """first row changes nothing, and one change found again on one line gets a number"""
+    rows, seen = [("thread", 1, "no change", 0, 0, "")] + [(name, *s) for name in FILES for s in sites(name)], collections.Counter()
+    for i, (name, line, what, *spot) in enumerate(rows):
+        seen[name, line, what] += 1
+        if (n := seen[name, line, what]) > 1:
+            rows[i] = name, line, f"{what}, {n}", *spot
+    return rows
 
 
 def run(tmp, test):
@@ -146,18 +153,50 @@ def hunt(site):
     return f"MUTANT {name}.v:{line}\t{what}\t{by}\t{time.time() - began:.0f} s"
 
 
+def ends(files):
+    """how each change ended, and what ran last counts"""
+    how = {}
+    for row in (line for file in files for line in open(file)):
+        if row.count("\t") == 3:
+            place, what, end, _ = row.split("\t")
+            how[place.split()[1], what] = end
+    return how
+
+
+def count(files):
+    """prints changes of each file by how these ended, then what no test found, and stops if some never ran"""
+    how, todo, tests, left = ends(files), every(), collections.Counter(), []
+    total = {name: collections.Counter() for name in FILES}
+    for name, line, what, *_ in todo[1:]:
+        end = how.get((f"{name}.v:{line}", what), "no result")
+        if end.startswith(("test", "mutant")):
+            tests[end] += 1
+            end = "caught"
+        elif end not in ("alike", "missed", "no build"):
+            end = "never ran"
+        total[name][end] += 1
+        if end in ("missed", "never ran"):
+            left.append(f"{end}\t{name}.v:{line}\t{what}")
+    for name, n in [*total.items(), ("all", sum(total.values(), collections.Counter()))]:
+        print(f"{name:7} {n.total() - n['no build']:5} changes, {n['caught']:5} caught, {n['alike']:4} make no difference, {n['missed']:4} missed, {n['never ran']} never ran")
+    print("\n".join(f"{n:5} {test}" for test, n in tests.most_common()), "\n".join(left), sep="\n\n")
+    return not any(n["never ran"] for n in total.values()) and how.get(("thread.v:1", "no change")) == "alike"
+
+
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["count"]:
+        sys.exit(not count(sys.argv[2:]))
     todo = every()
     if sys.argv[1:] == ["list"]:
         for s in todo:
             print(f"{s[0]}.v:{s[1]} {s[2]}")
         sys.exit()
-    part, parts = map(int, sys.argv[1:3])
-    if sys.argv[3:]:
-        rows = [line.split("\t") for line in open(sys.argv[3])]
-        missed = {(row[0], row[1]) for row in rows if row[2] == "missed"}
-        todo = [s for s in todo if (f"MUTANT {s[0]}.v:{s[1]}", s[2]) in missed]
+    part, parts, how = int(sys.argv[1]), int(sys.argv[2]), ends(sys.argv[4:])
+    if sys.argv[3] == "slow":
         TESTS[:] = SLOWER
+        todo = [s for s in todo if how.get((f"{s[0]}.v:{s[1]}", s[2])) == "missed"]
+    else:
+        todo = [s for s in todo if how.get((f"{s[0]}.v:{s[1]}", s[2])) != "alike"]
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         if not all(list(pool.map(healthy, TESTS))):
             sys.exit("a test fails on rtl as it is, so fix that first")
