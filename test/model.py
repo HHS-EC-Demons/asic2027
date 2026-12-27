@@ -528,7 +528,7 @@ class Model:
             if th.out is not None or th.word is not None and th.run:
                 return True
         if compute:
-            return op == 12 and self.address(th, w) >> 4 != 16 + th.slot and not th.alone
+            return op == 12 and not w >> 9 & 1 and not th.alone
         if kind == 2:
             return False
         q = self.queues[w & 7]
@@ -548,8 +548,9 @@ class Model:
         return reads and th.word is None or writes and w >> 21 & 15 == IO
 
     def address(self, th, w):
-        at = (w & M16) + (th.r[Z] if w >> 16 & 1 else 0)
-        return 256 + 16 * th.slot + (at & 15) if at & 512 else at & 511
+        """a sum wraps in its private page, or in all of memory"""
+        at = (w & 511) + (th.r[Z] if w >> 16 & 1 else 0)
+        return 256 + 16 * th.slot + (at & 15) if w >> 9 & 1 else at & 511
 
     def compute(self, th, w, c):
         fn, target, a = w >> 26 & 15, w >> 21 & 15, w >> 17 & 15
