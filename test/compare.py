@@ -244,7 +244,7 @@ def on_model(case, rtl, timing, kind=Model):
     if timing.exact:
         s.stuck = [t for t, th in m.threads.items()
                    if th.ready == NEVER and t not in rtl.awake and not m.waits(th, m.code[th.pc & 511])]
-        s.path, s.odd = m.timing, m.odd[:3]
+        s.path, s.odd, s.clash = m.timing, m.odd[:3], m.clash
         return s
     # a host reads slowly, so results that still change have no value
     m.run(zero + case.end + LATER)
