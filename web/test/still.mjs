@@ -32,6 +32,7 @@ function map({ w, h, unit, lit, type, quality }) {
   view.reset(true);
   view.look();
   if (lit) canvas.shine(hand.widest, true, true);
+  if (!lit) silicon.marks.said = []; // nobody can zoom into a still
   silicon.marks.act(1, view);
   silicon.draw(view, { w, h, samples: 4, stays: true });
   return canvas.toDataURL(type, quality).split(",")[1];
