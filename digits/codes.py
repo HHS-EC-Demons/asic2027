@@ -9,10 +9,10 @@ from torch.nn.functional import cross_entropy, kl_div, log_softmax, softmax
 
 import teach
 from blocks import KINDS, near, through
-from draw import Digits
+from draw import Digits, drawn, sets
 from look import NAMES, zones
 from net import SQUASH
-from sweep import ORDER, drawn, sets
+from sweep import ORDER
 
 torch.set_num_threads(4)
 ZONES = 16

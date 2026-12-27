@@ -93,6 +93,26 @@ class Digits:
         return draw(self.points, self.lines, self.point_at, self.line_at, self.paths, np.asarray(pick, np.int64), seed, float(strength), self.long, self.pen, self.mid)
 
 
+TIMES = (("mnist", 5, 1.0), ("pen", 30, 1.5), ("uji", 100, 1.5))
+
+
+def sets(d):
+    """places of digits to fit with, and of others to choose with"""
+    uji, web, mnist, pen = d.of("uji"), d.of("web"), d.of("mnist"), d.of("pen")
+    fit = {"mnist": mnist[:50000], "pen": pen[:6000], "uji": uji[d.writer[uji] < 30]}
+    val = {"mnist": mnist[50000:], "pen": pen[6000:], "uji": uji[(d.writer[uji] >= 30) & (d.writer[uji] < 40)], "web": web[d.writer[web] % 2 == 0]}
+    return fit, val
+
+
+def drawn(d, times=TIMES):
+    """rows of dots to fit with, digits and weights, then tests by name"""
+    fit, val = sets(d)
+    rows = np.concatenate([d.rows(fit[name], k + 1, 1.0 if k else 0.0) for name, n, _ in times for k in range(n)])
+    y = np.concatenate([d.digit[fit[name]] for name, n, _ in times for _ in range(n)])
+    w = np.concatenate([np.full(len(fit[name]) * n, weight) for name, n, weight in times])
+    return rows, y, w, {f"{n}{' bent' if s else ''}": (d.rows(p, 99, s), d.digit[p]) for n, p in val.items() for s in (0, 1)}
+
+
 def show(rows):
     """digits beside each other as text"""
     return "\n".join("  ".join(format(int(r[i]), "016b").replace("0", ".").replace("1", "#") for r in rows) for i in range(16))

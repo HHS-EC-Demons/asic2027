@@ -6,9 +6,9 @@ import time
 import numpy as np
 
 import net
-from draw import Digits
+from draw import Digits, drawn, sets
 from look import NAMES, zones
-from sweep import ORDER, drawn
+from sweep import ORDER
 
 
 def main(path, part, parts):

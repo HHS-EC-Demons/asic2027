@@ -7,31 +7,11 @@ import time
 import numpy as np
 
 import net
-from draw import Digits
+from draw import Digits, drawn
 from look import NAMES, zones
 
 ORDER = ["ink", "T", "D4", "hole", "BR", "R", "H5", "V5", "TL", "gaplu", "iDR", "iUR", "BL", "V4", "H4", "E4", "gaplru", "TR", "gapru", "gaprud"]
 KINDS = {"1": (1, True, 1), "1.6": (1, False, 2), "2": (3, True, 2), "3": (3, False, 3), "3 odd": (7, True, 3), "4": (7, False, 4)}
-TIMES = (("mnist", 5, 1.0), ("pen", 30, 1.5), ("uji", 100, 1.5))
-
-
-def sets(d):
-    """places of digits to fit with, and of others to choose with"""
-    uji, web, mnist, pen = d.of("uji"), d.of("web"), d.of("mnist"), d.of("pen")
-    fit = {"mnist": mnist[:50000], "pen": pen[:6000], "uji": uji[d.writer[uji] < 30]}
-    val = {"mnist": mnist[50000:], "pen": pen[6000:], "uji": uji[(d.writer[uji] >= 30) & (d.writer[uji] < 40)], "web": web[d.writer[web] % 2 == 0]}
-    return fit, val
-
-
-def drawn(d, times=TIMES):
-    """rows of dots to fit with, digits and weights, then tests by name"""
-    fit, val = sets(d)
-    rows = np.concatenate([d.rows(fit[name], k + 1, 1.0 if k else 0.0) for name, n, _ in times for k in range(n)])
-    y = np.concatenate([d.digit[fit[name]] for name, n, _ in times for _ in range(n)])
-    w = np.concatenate([np.full(len(fit[name]) * n, weight) for name, n, weight in times])
-    return rows, y, w, {f"{n}{' bent' if s else ''}": (d.rows(p, 99, s), d.digit[p]) for n, p in val.items() for s in (0, 1)}
-
-
 def main(path, big, part, parts):
     d = Digits(path)
     rows, y, w, tests = drawn(d)

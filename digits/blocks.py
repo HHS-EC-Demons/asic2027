@@ -9,9 +9,8 @@ import torch
 from torch.nn.functional import cross_entropy, kl_div, log_softmax, softmax
 
 import teach
-from draw import Digits
+from draw import Digits, drawn, sets
 from look import NAMES, zones
-from sweep import drawn, sets
 
 torch.set_num_threads(4)
 ZONES = 16

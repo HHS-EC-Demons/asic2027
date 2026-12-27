@@ -7,8 +7,7 @@ import numpy as np
 import torch
 from torch.nn.functional import cross_entropy
 
-from draw import Digits
-from sweep import sets
+from draw import Digits, drawn, sets
 
 torch.set_num_threads(4)
 
