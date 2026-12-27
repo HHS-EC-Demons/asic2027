@@ -27,7 +27,7 @@ function sky(renderer) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color("#07130d");
   const lamp = (x, y, z, w, h, power, tint) => {
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(power), side: THREE.DoubleSide }));
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h).toNonIndexed(), new THREE.MeshBasicMaterial({ color: new THREE.Color(tint).multiplyScalar(power), side: THREE.DoubleSide }));
     mesh.position.set(x, y, z);
     mesh.lookAt(0, 0, 0);
     scene.add(mesh);
@@ -41,6 +41,21 @@ function sky(renderer) {
   const map = maker.fromScene(scene, 0.02).texture;
   maker.dispose();
   return map;
+}
+
+const LONG = 50000; // corners of a shape worth a list
+
+// a Mac stops for about 30 ms at each new list of corners, so a small shape repeats its corners in place of one
+function unlist({ geometry, material, count = 1 }) {
+  const { index, attributes, drawRange, instanceCount = count } = geometry ?? {};
+  // words share one list, a shape without copies gets many later, and flat values need a list anyway, one for each drawing if there is none
+  if (!index || drawRange.count < Infinity || !instanceCount || index.count * instanceCount > LONG || material.vertexShader?.includes("flat varying")) return;
+  for (const [name, { array, itemSize, normalized, isInstancedBufferAttribute }] of Object.entries(attributes)) {
+    if (isInstancedBufferAttribute) continue;
+    const next = new array.constructor(index.count * itemSize).map((_, i) => array[index.getX(Math.floor(i / itemSize)) * itemSize + i % itemSize]);
+    geometry.setAttribute(name, new THREE.BufferAttribute(next, itemSize, normalized));
+  }
+  geometry.setIndex(null);
 }
 
 const rest = () => new Promise((go) => setTimeout(go));
@@ -106,17 +121,35 @@ export class Stage {
     this.words = new Words(scene, die, this.close.word);
     await rest();
     await this.face();
-    // for our lens, not for a screen, so nothing compiles twice
-    renderer.setRenderTarget(this.lens.main);
-    const ready = renderer.compileAsync(scene, this.camera);
-    renderer.setRenderTarget(null);
-    await ready;
+    await this.shaders();
     // a phone may take our graphics memory while a page rests, and these pictures live only there
     canvas.addEventListener("webglcontextrestored", () => {
       scene.environment = sky(renderer);
       die.light.photo.value = die.photo();
       renderer.shadowMap.needsUpdate = this.dirty = true;
     });
+  }
+
+  // shaders get made side by side, and each first use is slow once shapes queue up for drawing, so all of these come before
+  async shaders() {
+    const { renderer, scene, camera, lens } = this;
+    scene.traverse(unlist);
+    const ready = [lens.ready()];
+    renderer.setRenderTarget(lens.main); // for our lens, not for a screen, so nothing compiles twice
+    ready.push(renderer.compileAsync(scene, camera));
+    renderer.setRenderTarget(null);
+    await Promise.all(ready);
+    for (const program of renderer.info.programs) {
+      program.getUniforms();
+      program.getAttributes();
+    }
+    // a first drawing is slow too, so this one also holds all shapes our film shows later
+    const shut = [];
+    scene.traverse((o) => o.visible || shut.push(o));
+    for (const o of shut) o.visible = true;
+    lens.render(scene, camera, { focus: 10, open: 0, shine: 0 });
+    for (const o of shut) o.visible = false;
+    renderer.shadowMap.needsUpdate = this.dirty = true;
   }
 
   // a wide window looks at our board from its front and a tall one from its left side, so all that carries letters turns

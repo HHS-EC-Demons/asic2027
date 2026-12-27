@@ -90,6 +90,18 @@ export class Lens {
     this.final.uniforms.size.value.set(w, h);
   }
 
+  // makes our three shaders side by side
+  ready() {
+    const { renderer, sheet, eye, half, glow, final, up: [soft] } = this;
+    const all = [[half, soft], [glow, soft], [final, null]].map(([material, target]) => {
+      sheet.material = material;
+      renderer.setRenderTarget(target);
+      return renderer.compileAsync(sheet, eye);
+    });
+    renderer.setRenderTarget(null);
+    return Promise.all(all);
+  }
+
   pass(material, target) {
     this.sheet.material = material;
     this.renderer.setRenderTarget(target);
