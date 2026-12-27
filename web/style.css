@@ -40,6 +40,7 @@ form button[type] { left: 20px; width: 180px; }
 
 /* our 3D screen says what our chip read, so words stand here only when something went wrong or without 3D */
 :is([data-state="failed"], .flat) #answer { position: fixed; left: var(--edge); bottom: clamp(24px, 6svh, 56px); width: auto; height: auto; max-width: min(420px, 100vw - 2 * var(--edge)); clip-path: none; font-weight: 600; text-shadow: 0 1px 10px rgb(2 14 8 / 0.9); }
+.flat #answer { font-size: 24px; }
 
 /* ---- while our film runs ---- */
 .film header { visibility: hidden; }
