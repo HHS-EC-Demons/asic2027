@@ -42,7 +42,7 @@ export async function open(browser, width, height, { quiet = /^$/, ...options } 
   return page;
 }
 
-// opens a page with one file held back, and until that file comes no wheel, click or key may change anything
+// opens a page with one file held back, until that file comes a light runs around our chip and no wheel, click or key may change anything
 export async function start(page, name, url, file) {
   const shut = () => page.evaluate(() => document.documentElement.classList.contains("loading"));
   const state = () => page.evaluate(() => [scrollY, document.activeElement.tagName, location.href, ...Array.from(document.querySelectorAll("input"), (el) => el.value)].join());
@@ -57,11 +57,13 @@ export async function start(page, name, url, file) {
   for (const key of ["PageDown", "x", "Tab", "Enter"]) await page.keyboard.press(key);
   const then = await state();
   if (!(await shut())) fault(`${name} opened without ${file}`);
+  if (!(await page.evaluate(() => document.querySelector("#load b").offsetWidth && document.getAnimations().some((a) => a.playState === "running")))) fault(`${name} shows no light while loading`);
   if (then !== first) fault(`${name} went from ${first} to ${then} while loading`);
   go();
   await page.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 180000 }).catch(() => fault(`${name} never opened`));
   const full = await page.getAttribute("#load", "aria-valuenow");
   if (full !== "100") fault(`${name} opened at ${full} percent`);
+  if (await page.evaluate(() => performance.getEntriesByType("resource").some((r) => r.name.includes(".webp")))) fault(`${name} loaded a still`);
 }
 
 // nothing may stick out sideways and no text may be smaller than 12 px
