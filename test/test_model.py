@@ -1624,14 +1624,15 @@ ask("io written beside a stream without bits", """
         st x, [0]
         do 1 { p: }
 """)
-ask("mode between two events of a stuffed bit", """
+for same in "same", "":
+    ask(f"mode {same or 'without same'} between two events of a stuffed bit", f"""
         wire out=uo0
         mode stuff=2 same
         mov p, 100
-        do 2 stream { p: put ; p: put }
+        do 2 stream {{ p: put ; p: put }}
 poll:   mov x, pins             # ui2 rises at 550, a stuffed 1 goes out at 500 and 600
         bclr x, 10, poll
-        mode stuff=2 same
+        mode stuff=2 {same}
         sync
 """, {"ui2": [550]})
 ask("pull and jal into io", """
@@ -1814,7 +1815,18 @@ bad:    mov x, 1
         halt
 bad:    mov x, 1
         st x, [0]
-"""}
+""",
+    "a mode meets a stuffed bit": """
+        wire out=uo0
+        mov p, K
+""" + "".join(f"""
+        mode stuff=2 same       # a stuffed bit goes out at 5 and at 6 times K
+        do 3 stream {{ p: put ; p: put }}
+        mov x, {n}
+w{n}:   dec x, w{n}
+        mode stuff=2 same
+        sync
+""" for n in (7, 13, 21, 32, 48, 65))}
 
 
 async def compare(dut, names, **kw):

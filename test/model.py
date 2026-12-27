@@ -369,7 +369,7 @@ class Model:
         elif b.counter is None:
             owed = False
         elif b.at > b.counter:  # goes on with a bit moved by its first event
-            owed, stuffed = b.extra, th.prior if m.same else 0
+            owed, stuffed = b.extra, th.prior
         out = stuffed if owed else data
         bit = int(inp == th.last) if m.nrzi else inp
         wo = th.r[PINS] >> 10 & 31
