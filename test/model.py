@@ -888,10 +888,12 @@ class Model:
         self.now = end
 
     def settle(self):
-        """registers written last"""
-        for _, _, what, w, v in sorted(self.soon):
+        """registers written last, and wires on a next clock"""
+        for c, _, what, w, v in sorted(self.soon):
             if what == "register":
                 self.put(*w, v)
+            elif what == "out" and c <= self.now + PAD:
+                self.arrive(c, what, w, v)
 
     # ---- tape ----
     def record(self, th, n, c):
