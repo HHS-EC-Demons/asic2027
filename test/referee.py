@@ -87,9 +87,11 @@ def cases():
     import test_midi
     import test_sbus
     import test_spdif
+    import test_tlc5620
     import test_uart
     import test_usb
     import test_wiegand
+    import test_xy2_100
 
     song = [b for wire, _ in test_midi.SONG for b in wire]
     yield ("uart", "test_uart", "tx_rate/baud=115200", 4e6, "uart:rx=uo0:baudrate=115200",
@@ -273,6 +275,19 @@ def cases():
             line("Page program", 0xFE, [0xA1, 0xB2, 0xC3]), line("Read data", 0xFD, near(done, 0xFD, 5)),
             line("Page program", 0x20, [0]), line("Fast read data", 0x20, [done[0x20]]),
             line("Read data", 0x33, near(done, 0x33, 2)), line("Fast read data", 0x7F, near(done, 0x7F, 2))])
+    yield ("tlc5620", "test_tlc5620", "tlc5620_controller/half=30", 2e7, "tlc5620:clk=uo0:data=uo1:load=uo2:ldac=uo3",
+           r"tlc5620-1: (DAC select: .*|Gain: .*|DAC value: .*|Falling edge on LDAC)$",
+           [x for w in test_tlc5620.orders(30) for x in (
+               f"DAC select: DAC{'ABCD'[w >> 9 & 3]}", f"Gain: x{1 + (w >> 8 & 1)}", f"DAC value: {w & 255}",
+               *["Falling edge on LDAC"] * (w < test_tlc5620.HOLD))])
+    # a position of 0 looks like one bit, so none is in this part
+    yield ("xy2-100", "test_xy2_100", "xy2_100_sender/half=15", 2e7, "xy2-100:clk=io0:sync=io1:data=io2",
+           r"xy2-100-1: (16 bit Position Frame|OK|-\d+|\d\d+)$",
+           [..., *(x for v, _ in test_xy2_100.points(15, 12)[1:8] for x in (
+               "16 bit Position Frame", "OK", str(v - 65536 * (v >> 15)))), ...])
+    yield ("xy2-100 status", "test_xy2_100", "xy2_100_receiver/khz=1980", 2e7,
+           "xy2-100:clk=ui0:sync=ui1:data=ui2:status=uo0", r"xy2-100-1: (Status 0x.*)",
+           [..., *[f"Status 0x{(0x2A5 << 10 | 0x133) >> 1:X}"] * 12, ...])
 
 
 def agree(got, want):
