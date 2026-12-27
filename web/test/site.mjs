@@ -18,7 +18,7 @@ const server = createServer((req, res) => {
     const body = zip ? gzipSync(plain) : plain; // like our host
     loads.bytes += body.length;
     loads.files++;
-    res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "text/plain", ...zip && { "content-encoding": "gzip" } }).end(body);
+    res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "text/plain", "cache-control": "max-age=600", ...zip && { "content-encoding": "gzip" } }).end(body);
   } catch {
     res.writeHead(404).end();
   }

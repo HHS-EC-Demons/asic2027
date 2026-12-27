@@ -61,10 +61,22 @@ function unlist({ geometry, count = 1 }) {
   if (!index || drawRange.count < Infinity || !instanceCount || index.count * instanceCount > LONG) return;
   for (const [name, { array, itemSize, normalized, isInstancedBufferAttribute }] of Object.entries(attributes)) {
     if (isInstancedBufferAttribute) continue;
-    const next = new array.constructor(index.count * itemSize).map((_, i) => array[index.getX(Math.floor(i / itemSize)) * itemSize + i % itemSize]);
+    const next = new array.constructor(index.count * itemSize);
+    for (let i = 0, k = 0; i < index.count; i++) {
+      for (let j = 0, at = index.array[i] * itemSize; j < itemSize; j++) next[k++] = array[at + j];
+    }
     geometry.setAttribute(name, new THREE.BufferAttribute(next, itemSize, normalized));
   }
   geometry.setIndex(null);
+}
+
+// one shape for each kind that throws a shadow, else a first drawing would stop for their shaders
+function shades(sun) {
+  const scene = new THREE.Scene(), shape = new THREE.PlaneGeometry(), material = new THREE.MeshDepthMaterial({ side: THREE.BackSide });
+  const [many, tinted] = [0, 1].map(() => new THREE.InstancedMesh(shape, material, 1));
+  tinted.setColorAt(0, new THREE.Color());
+  scene.add(sun.clone(), new THREE.Mesh(shape, material), many, tinted);
+  return scene;
 }
 
 const rest = () => new Promise((go) => setTimeout(go));
@@ -78,6 +90,7 @@ export class Stage {
     const context = canvas.getContext("webgl2", { alpha: false, depth: false, stencil: false, antialias: false });
     const renderer = new THREE.WebGLRenderer({ canvas, context });
     this.renderer = renderer;
+    renderer.capabilities.getMaxAnisotropy(); // costs nothing now, and later up to 60 ms once a card is at work
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
@@ -125,7 +138,10 @@ export class Stage {
   }
 
   async start(layout) {
-    await this.build(await layout);
+    await this.table();
+    await this.town(await layout);
+    await Promise.all(this.ready);
+    this.warm();
     await this.tune();
     this.frame = this.frame.bind(this);
     this.alive = true;
@@ -153,9 +169,9 @@ export class Stage {
     this.resize();
   }
 
-  // in small steps, so a page still answers meanwhile
-  async build(layout) {
-    const { canvas, renderer } = this;
+  // our board with all its parts needs no layout, small steps keep our page free meanwhile
+  async table() {
+    const { renderer } = this;
     const scene = this.scene = new THREE.Scene();
     scene.background = new THREE.Color("#04120b");
     scene.fog = new THREE.Fog("#04120b", 24, 62);
@@ -169,51 +185,65 @@ export class Stage {
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.02;
     scene.add(sun);
+    await rest();
     scene.add(parts());
     await rest();
     this.sender = new Sender(scene);
     this.lamps = new Lamps(scene);
     this.screen = new Screen(scene, { ...SCREEN, low: 0.35, high: 1.15, wide: SCREEN.w - 0.4 });
     await rest();
+    await this.face();
+    this.ready = [this.lens.ready(), this.compile(scene), this.compile(shades(sun))];
+  }
+
+  // our chip with everything in there
+  async town(layout) {
+    const { canvas, renderer, scene, ready } = this, town = new THREE.Group();
+    scene.add(town);
     const [slots, soft] = [this.slots, this.soft] = [0, 1].map(() => ({ value: Array.from({ length: SLOTS }, () => new THREE.Vector3()) }));
     const die = this.die = new Die(renderer, layout, { small: this.small, slots: soft });
+    ready.push(this.compile(die.photo.scene, die.photo.target), this.compile(die.group));
     this.homes = die.homes.map((h) => h?.[0] ?? die.at(layout.width / 2, layout.height / 2));
     await rest();
-    this.chip = new Chip(scene, die);
-    this.signals = new Signals(scene, die);
-    this.signs = new Signs(scene, slots, this.homes);
+    this.chip = new Chip(town, die);
+    this.signals = new Signals(town, die);
+    this.signs = new Signs(town, slots, this.homes);
     this.close = new Close(die, layout, { small: this.small, calm: this.calm });
     this.seat = new THREE.Vector3();
-    this.words = new Words(scene, die, this.close.word);
     await rest();
+    this.words = new Words(town, die, this.close.word);
     await this.face();
-    await this.shaders();
+    ready.push(this.compile(town));
     // a phone may take our graphics memory while a page rests, and these pictures live only there
     canvas.addEventListener("webglcontextrestored", () => {
       this.lens.renew();
       this.fit(this.mode);
       redraw();
       scene.environment = sky(renderer);
-      die.light.photo.value = die.photo();
+      die.photo.renew();
+      die.photo.draw();
       renderer.shadowMap.needsUpdate = this.dirty = true;
     });
   }
 
-  // shaders get made side by side, and each first use is slow once shapes queue up for drawing, so all of these come before
-  async shaders() {
-    const { renderer, scene, camera, lens } = this;
-    scene.traverse(unlist);
-    const ready = [lens.ready()];
-    renderer.setRenderTarget(lens.main); // for our lens, not for a screen, so nothing compiles twice
-    ready.push(renderer.compileAsync(scene, camera));
+  // shaders get made side by side while we build on, each for its own target and not for a screen, so nothing compiles twice
+  compile(part, target = this.lens.main) {
+    const { renderer, scene, camera } = this;
+    part.traverse(unlist);
+    renderer.setRenderTarget(target);
+    const ready = renderer.compileAsync(part, camera, part.isScene ? part : scene);
     renderer.setRenderTarget(null);
-    await Promise.all(ready);
+    return ready;
+  }
+
+  // a first drawing is slow, so this one nobody sees holds all shapes, also those our film shows later
+  warm() {
+    const { renderer, scene, camera, lens } = this, shut = [];
     for (const program of renderer.info.programs) {
       program.getUniforms();
       program.getAttributes();
     }
-    // a first drawing is slow too, so this one also holds all shapes our film shows later
-    const shut = [];
+    this.die.photo.draw();
     scene.traverse((o) => o.visible || shut.push(o));
     for (const o of shut) o.visible = true;
     lens.render(scene, camera, { focus: 10, open: 0, shine: 0 });
@@ -223,13 +253,11 @@ export class Stage {
 
   // a wide window looks at our board from its front and a tall one from its left side, so all that carries letters turns
   async face() {
-    const { tall, words, renderer } = this;
-    if (!words) return; // still being built
+    const { tall, renderer } = this;
+    if (!this.screen) return; // still being built
     this.sender.screen.face(CAN, tall);
     this.screen.face(tall ? TURNED : SCREEN, tall);
-    this.chip.face(tall);
-    this.signs.face(tall);
-    words.face(tall);
+    for (const part of [this.chip, this.signs, this.words]) part?.face(tall);
     if (this.ground?.tall !== tall) await this.paint(tall);
     renderer.shadowMap.needsUpdate = this.dirty = true;
   }

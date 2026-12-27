@@ -6,7 +6,7 @@ const rest = () => new Promise((go) => setTimeout(go));
 // milliseconds one picture takes, our page stays free meanwhile
 export async function measure(gl, draw) {
   const clock = gl.getExtension("EXT_disjoint_timer_query_webgl2"), costs = [];
-  for (let i = 0, n = 1; i < 6; i++) { // a card starts slowly and other work gets in between, so our best one counts
+  for (let i = 0, n = 1, last = 0; i < 6; i++) { // a card starts slowly and other work gets in between, so our best one counts
     const query = clock && gl.createQuery(), start = performance.now();
     if (clock) gl.beginQuery(clock.TIME_ELAPSED_EXT, query);
     for (let k = 0; k < n; k++) draw();
@@ -25,9 +25,11 @@ export async function measure(gl, draw) {
       await rest();
     }
     if (clock) gl.deleteQuery(query);
+    const best = Math.min(...costs);
     costs.push(cost / n);
+    if (cost > 100 && i || i > 1 && cost / n > best * 0.9 && n === last) break; // no better than before
+    last = n;
     if (!clock && cost < 16) n = Math.min(8, n * 2); // a timer of our page is coarse, so more pictures share it
-    if (cost > 100 && i) break;
   }
   return Math.min(...costs);
 }

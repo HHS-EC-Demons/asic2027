@@ -29,7 +29,11 @@ async function send([devices, text]) {
   const at = (name) => new URL(`/${name}`, location.href).href;
   const [{ Trace }, { Story }, source] = await Promise.all([import(at("source/trace.js")), import(at("source/story.js")),
     fetch(at("programs/identify.s")).then((r) => r.text())]);
-  const [model, gates] = ["worker.js", "gateworker.js"].map((name) => new Worker(at(name), { type: "module" }));
+  const [model, gates] = await Promise.all([["worker.js", "core.wasm"], ["gateworker.js", "die.bin", "gates.wasm"]].map(async ([name, ...names]) => {
+    const worker = new Worker(at(name), { type: "module" }), files = await Promise.all(names.map((file) => fetch(at(file)).then((r) => r.arrayBuffer())));
+    worker.postMessage({ files }, files);
+    return worker;
+  }));
   const typed = [...new TextEncoder().encode(text)], out = [];
   for (const [i, choice] of devices.entries()) {
     const id = i + 1, trace = new Trace();
@@ -38,6 +42,8 @@ async function send([devices, text]) {
         if (data.trace) trace.add(data.trace);
         if (data.result || data.error) go(data.result ?? data);
       };
+      model.onerror = () => go({ error: "worker did not start" });
+      setTimeout(go, 90000, { error: "no answer in 90 s" });
       model.postMessage({ id, source, choice, bytes: typed });
     });
     if (result.error) return [...out, { choice, error: result.error }];

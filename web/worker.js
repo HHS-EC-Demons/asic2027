@@ -2,13 +2,20 @@
 import create from "./core.js";
 import { identify, play } from "./run.js";
 
-const ready = create().catch(() => {
+// file holds core.wasm
+const open = (file) => new Promise((go, stop) => {
+  const instantiateWasm = (parts, done) => WebAssembly.instantiate(file, parts).then(({ instance }) => done(instance)).catch(stop);
+  create({ instantiateWasm }).then(go, stop);
+});
+let start; // gets this file from our page
+const ready = new Promise((go) => (start = go)).then(([file]) => open(file)).catch(() => {
   throw new Error("Chip file did not load. Check your connection, then reload this page.");
 });
 ready.catch(() => {}); // told again on each run
 let current = 0;
 
 onmessage = async ({ data }) => {
+  if (data.files) return start(data.files);
   const { id, choice, bytes, source } = data;
   current = id;
   if (data.stop) return;

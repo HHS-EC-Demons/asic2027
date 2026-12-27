@@ -1,5 +1,6 @@
 // our real layout as a map, from a whole chip down to single transistors, drawn only while something changes
 import { Budget, measure } from "./budget.js";
+import { load } from "./load.js";
 import { Silicon } from "./silicon.js";
 import { Touch } from "./touch.js";
 import { NONE } from "./unpack.js";
@@ -263,8 +264,9 @@ const off = (e) => {
 };
 if (!gl) fail("This browser has no 3D. Open this page in another one.");
 else {
-  const worker = new Worker(new URL("./layoutworker.js", import.meta.url), { type: "module" });
+  const worker = new Worker(new URL("layoutworker.js", import.meta.url), { type: "module" });
   worker.onerror = () => fail("Layout did not load. Reload this page.");
+  load(worker, "die.bin");
   worker.onmessage = ({ data: got }) => {
     worker.terminate();
     if (got.error) fail(got.error);

@@ -1,5 +1,5 @@
 // hands out pens for 2D pictures, and main memory draws where Safari's graphics leave a picture empty
-let plain;
+let plain = navigator.vendor.startsWith("Apple") ? undefined : false; // a check stops a page for up to 50 ms, so others get one only after a loss
 
 // one dot shows if graphics draw, and our page checks again after a loss
 export function check() {
