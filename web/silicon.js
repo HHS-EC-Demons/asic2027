@@ -269,4 +269,110 @@ export class Silicon {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
     this.over(view, w, h, shown);
+  }
+
+  scene(view, w, h, frame) {
+    const { gl, data } = this, { nx, ny } = data, all = nx * ny;
+    view.fine = view.focal * view.best; // dots of one micrometre one micrometre away, in our sharpest picture
+    // lamps turn with our camera, so light looks good from anywhere
+    const turned = (side, front, high) => {
+      const [s, c] = [Math.sin(view.turn), Math.cos(view.turn)], v = [side * c + front * s, front * c - side * s, high], l = Math.hypot(...v);
+      return v.map((n) => n / l);
+    };
+    view.lamp = turned(-0.35, 0.75, 0.75);
+    view.window = turned(0.7, 0.3, 0.6);
+    const rise = this.rise(view), { near } = rise, shapes = this.gather(view, rise);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, frame.at);
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(4 / 255, 18 / 255, 11 / 255, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthFunc(gl.LEQUAL);
+    gl.bindVertexArray(this.sheets);
+    this.near_ = 0;
+
+    // ---- wires and vias, upper floors first ----
+    const close = this.runs(view, rise.wires[0]);
+    if (close.length) {
+      gl.enableVertexAttribArray(1);
+      const at = this.use(near > 9 ? "wire" : "farWire", view);
+      gl.uniform2f(at.rise, ...rise.wires);
+      const sides = rise.now > rise.wires[1] * 1.2 ? 18 : 6;
+      for (let floor = 4; floor > 0; floor--) {
+        const [low, thick] = FLOORS[floor - 1], there = rise.there[floor - 1];
+        if (!there) continue;
+        gl.uniform1f(at.there, there);
+        gl.uniform1i(at.floor_, floor - 1);
+        gl.uniform2f(at.deep, low, thick);
+        gl.uniform1f(at.hole, 0);
+        if (floor === 4) {
+          gl.bindBuffer(gl.ARRAY_BUFFER, this.cut);
+          gl.uniform2f(at.unit, 1, 1);
+          for (const { wide, from, n } of this.stripes) {
+            gl.uniform1f(at.wide, wide);
+            gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, from * 16);
+            gl.drawElementsInstanced(gl.TRIANGLES, 18, gl.UNSIGNED_SHORT, 0, n);
+          }
+        }
+        gl.uniform2f(at.unit, X, Y);
+        gl.uniform1f(at.wide, floor === 1 ? 0.08 : 0.1);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.wires);
+        for (const [a, b] of close) {
+          const [from, to] = [a, b].map((t) => data.wires.first[(4 - floor) * all + t]);
+          if (from === to) continue;
+          gl.vertexAttribPointer(1, 4, gl.UNSIGNED_SHORT, false, 8, from * 8);
+          gl.drawElementsInstanced(gl.TRIANGLES, sides, gl.UNSIGNED_SHORT, 0, to - from);
+          this.near_ += to - from;
+        }
+      }
+      const small = this.runs(view, rise.vias[0]);
+      if (small.length) {
+        gl.uniform2f(at.rise, ...rise.vias);
+        gl.uniform1f(at.hole, 1);
+        gl.uniform1f(at.wide, 0.095);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.vias);
+        for (let floor = 3; floor > 0; floor--) {
+          if (!rise.there[floor]) continue;
+          gl.uniform1f(at.there, rise.there[floor]);
+          const low = FLOORS[floor - 1][0] + FLOORS[floor - 1][1];
+          gl.uniform2f(at.deep, low, FLOORS[floor][0] - low);
+          for (const [a, b] of small) {
+            const [from, to] = [a, b].map((t) => data.vias.first[(3 - floor) * all + t]);
+            if (from === to) continue;
+            gl.vertexAttribPointer(1, 2, gl.UNSIGNED_SHORT, false, 4, from * 4);
+            gl.drawElementsInstanced(gl.TRIANGLES, 18, gl.UNSIGNED_SHORT, 0, to - from);
+            this.near_ += to - from;
+          }
+        }
+      }
+    }
+    this.cells(view, rise, shapes);
+
+    // ---- memories, then our die and its plate ----
+    gl.disableVertexAttribArray(1);
+    const at = this.use("memory", view);
+    gl.uniform2f(at.deep, 0, BLOCK);
+    for (const { x, y, size: [wide, high], turn, pins } of data.blocks) {
+      gl.uniform4f(at.box, x / 1000, y / 1000, x / 1000 + wide, y / 1000 + high);
+      gl.uniform2f(at.grid, pins.A_DOUT.length * 4, (1 << pins.A_ADDR.length) / 4);
+      gl.uniform1f(at.over, turn.endsWith("S") ? 1 : 0);
+      gl.drawElements(gl.TRIANGLES, 18, gl.UNSIGNED_SHORT, 0);
+    }
+    const die = this.use("die", view);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.photo);
+    gl.uniform1i(die.photo, 0);
+    gl.uniform2f(die.rise, ...rise.wires);
+    gl.uniform1f(die.plate, 0);
+    gl.uniform2f(die.deep, -THICK, 0);
+    gl.uniform4f(die.box, 0, 0, data.width, data.height);
+    gl.drawElements(gl.TRIANGLES, 18, gl.UNSIGNED_SHORT, 0);
+    gl.enable(gl.BLEND);
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+    gl.uniform1f(die.plate, 1);
+    gl.uniform2f(die.deep, -THICK, -THICK);
+    gl.uniform4f(die.box, -1100, -1100, data.width + 1100, data.height + 1100);
+    gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
+    gl.disable(gl.BLEND);
+  }
 }
