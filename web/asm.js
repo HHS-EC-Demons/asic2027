@@ -166,9 +166,8 @@ function address(text, names) {
   if (!m) stop(`write an address as [z+1], [my+1] or [my+z], not ${text}`);
   const parts = m[1].split("+").map((p) => p.trim());
   const left = parts.filter((p) => p !== "z" && p !== "my");
-  const base = parts.includes("my") ? 512n : 0n;
   const at = left.length ? number(left.join("+"), names) : 0n;
-  return parts.includes("z") << 16 | fit(at + base, 16, "address");
+  return parts.includes("z") << 16 | parts.includes("my") << 9 | fit(at, 9, "address");
 }
 
 function branch(cond, a, imm, target, claim = 0) {
