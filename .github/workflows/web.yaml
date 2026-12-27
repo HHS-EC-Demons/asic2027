@@ -37,4 +37,5 @@ jobs:
           time xcrun simctl bootstatus $id -b | tail -2
           time xcrun simctl openurl $id https://example.com
           sleep 30
+      - run: git fetch -q --depth 1 origin dev && git checkout -q FETCH_HEAD -- $(git ls-tree --name-only FETCH_HEAD web/ | grep -E '\.(js|html|css)$') programs
       - run: node web/test/${{ startsWith(matrix.kind, 'lost') && 'lost' || 'why' }}.mjs ${{ matrix.kind }}
