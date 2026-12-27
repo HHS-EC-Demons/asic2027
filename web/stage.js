@@ -218,10 +218,7 @@ export class Stage {
   // follows letters from our sender to our screen, a story may come a little later
   play(text) {
     if (this.story?.typed !== text) this.type(text);
-    this.t = TYPE;
-    this.begin = this.pose;
-    this.film = !this.calm;
-    this.hold = 0;
+    if (!this.calm) Object.assign(this, { film: true, t: TYPE, begin: this.pose, hold: 0 }); // else an answer stays in view
     this.dirty = true;
   }
 
