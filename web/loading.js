@@ -1,6 +1,6 @@
 // our chip stands in for a page until all of it is here, base.css draws it, and until then nothing else can be used
 const PATIENCE = 15000; // milliseconds without any news until our page opens anyway
-const FULL = 250; // until a visitor has seen all legs lit
+const FULL = 150; // until a visitor has seen all legs lit
 const LEAST = 500; // and from our start, since a chip seen for less only flashes
 
 const page = document.documentElement, chip = document.getElementById("load"), start = performance.now();
