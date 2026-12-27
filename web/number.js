@@ -1,8 +1,8 @@
 // turns a pen path into 16 by 16 dots, as our chip gets a drawn number
 
 export const SIZE = 16;
-const LONG = 13; // dots from end to end of a path
-const PEN = 1.15; // radius of our round pen in dots
+const LONG = 13.4; // dots from end to end of a path
+const PEN = 0.9; // radius of our round pen in dots
 
 // squared distance from a point to a line between a and b
 function apart(x, y, [ax, ay], [bx, by]) {
@@ -19,7 +19,18 @@ export function dots(strokes) {
   if (!xs.length) return null;
   const left = Math.min(...xs), top = Math.min(...ys), w = Math.max(...xs) - left, h = Math.max(...ys) - top;
   const scale = LONG / (Math.max(w, h) || 1);
-  const place = ([x, y]) => [(x - left - w / 2) * scale + SIZE / 2, (y - top - h / 2) * scale + SIZE / 2];
+  // middle of all ink goes to our middle, as far as ink stays inside
+  let all = 0, right = 0, down = 0;
+  for (const stroke of strokes) for (let i = 1; i < stroke.length; i++) {
+    const [ax, ay] = stroke[i - 1], [bx, by] = stroke[i], far = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+    all += far;
+    right += far * ((ax + bx) / 2 - left - w / 2);
+    down += far * ((ay + by) / 2 - top - h / 2);
+  }
+  const room = (side) => Math.max(0, SIZE / 2 - PEN - side * scale / 2);
+  const shift = (sum, most) => (all > 0 ? Math.min(most, Math.max(-most, -sum / all * scale)) : 0);
+  const ox = SIZE / 2 + shift(right, room(w)), oy = SIZE / 2 + shift(down, room(h));
+  const place = ([x, y]) => [(x - left - w / 2) * scale + ox, (y - top - h / 2) * scale + oy];
   const out = new Uint8Array(SIZE * SIZE / 8);
   for (const stroke of strokes) {
     const path = stroke.map(place);

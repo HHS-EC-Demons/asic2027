@@ -75,7 +75,7 @@ def draw(points, lines, point_at, line_at, paths, pick, seed, strength, long, pe
 
 
 class Digits:
-    long, pen, mid = LONG, PEN, 0.0
+    long, pen, mid = LONG, PEN, 1.0
 
     def __init__(self, path):
         d = np.load(path)

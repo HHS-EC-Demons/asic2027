@@ -9,12 +9,12 @@ except ImportError:
         return args[0] if args else lambda f: f
 
 SIZE = 16
-LONG = 13.0
-PEN = 1.15
+LONG = 13.4
+PEN = 0.9
 
 
 @njit(cache=True)
-def dots(points, lines, long_=LONG, pen=PEN, mid=0.0):
+def dots(points, lines, long_=LONG, pen=PEN, mid=1.0):
     """16 rows of 16 dots, leftmost dot is a high bit, lines hold places of two points each"""
     left = right = float(points[0, 0])
     top = low = float(points[0, 1])
