@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <script>document.documentElement.className = "loading"; onerror = () => (document.documentElement.className = "");</script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>asic2027</title>
-<meta name="description" content="Type a message and watch our chip read every letter from four wires">
-<meta property="og:title" content="asic2027">
-<meta property="og:description" content="Type a message and watch our chip read every letter from four wires">
+<title>Draw a number for our tiny computer chip</title>
+<meta name="description" content="High school students designed this chip for a contest, so draw a number and watch our chip find out which one">
+<meta property="og:title" content="Draw a number for our tiny computer chip">
+<meta property="og:description" content="High school students designed this chip for a contest, so draw a number and watch our chip find out which one">
 <meta property="og:image" content="https://asic2027.netlify.app/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#04120b">
@@ -29,21 +29,30 @@
 <noscript>Turn on JavaScript to see our chip</noscript>
 <header>
   <a href="./">asic2027</a>
-  <nav><a href="lab.html">Lab</a><a href="https://github.com/HHS-EC-Demons/asic2027">Code</a><a href="chip/">Layout</a></nav>
+  <nav><a href="about/">About</a><a href="lab.html">Lab</a><a href="chip/">Layout</a><a href="https://github.com/HHS-EC-Demons/asic2027">Code</a></nav>
 </header>
 <main>
   <section>
-    <h1><label for="message">Say hi to our chip</label></h1>
-    <form id="send"><input id="message" name="message" value="hello chip" maxlength="32" required autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button>Send</button></form>
+    <h1 id="ask">Draw a number</h1>
+    <h2>High school students designed this computer chip</h2>
+    <form id="send" aria-labelledby="ask">
+      <canvas id="pad" role="application" aria-label="Drawing pad, draw with a pointer or press a digit key" tabindex="0"></canvas>
+      <button type="button">Clear</button>
+      <button>Send</button>
+    </form>
     <p id="answer" role="status"></p>
   </section>
-  <section><h2>Listening</h2></section>
-  <section><h2>Guessing</h2></section>
-  <section><h2>Reading</h2></section>
-  <section><h2>Switching</h2></section>
+  <section><h2>Four wires carry your drawing to our chip</h2></section>
+  <section><h2>Our chip tries 12 ways to read your drawing</h2></section>
+  <section><h2>One way works, so your drawing appears</h2></section>
+  <section><h2>Tiny switches hold each dot of your drawing</h2></section>
   <section aria-hidden="true"></section>
-  <section><h2>Answering</h2></section>
-  <section aria-hidden="true"></section>
+  <section><h2>Wrong numbers drop out until one is left</h2></section>
+  <section><h2>Your drawing and our chip's answer</h2></section>
+  <section>
+    <h2>We designed this for a Jane Street contest, and about four winners become real chips</h2>
+    <nav id="more" aria-label="More pages"><a href="about/">About</a><a href="lab.html">Lab</a><a href="chip/">Layout</a><a href="https://github.com/HHS-EC-Demons/asic2027">Code</a></nav>
+  </section>
 </main>
 </body>
 </html>
