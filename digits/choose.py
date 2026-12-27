@@ -1,27 +1,14 @@
-"""picks maps, or single rows of zones, for one straight sum per digit, choose.py digits.npz part parts"""
+"""picks rows of zones for ROWS in chip.py, choose.py digits.npz"""
 
 import sys
-import time
 
 import numpy as np
 
-import net
 from chip import KINDS, every, zones
 from draw import Digits, drawn, sets
 
 ROWS = 36  # four weights of 4 bits each, for every digit
 MAPS = 14  # one for each slot
-
-
-def tests(d):
-    """bent ones many times, so few writers still give a steady number"""
-    _, val = sets(d)
-    out = {}
-    for n, p in val.items():
-        times = {"mnist": 1, "pen": 4}.get(n, 12)
-        out[n] = zones(every(d.rows(p))), d.digit[p]
-        out[n + " bent"] = np.concatenate([zones(every(d.rows(p, 99 + k, 1.0))) for k in range(times)]), np.tile(d.digit[p], times)
-    return out
 
 
 def flat(z):
@@ -75,34 +62,12 @@ def name(units):
     return " ".join(f"{k}{'' if len(v) == 4 else ':' + ''.join(v)}" for k, v in by.items())
 
 
-def packed(units, m):
-    """weights as our program holds them, four in a word and 8 more than they are, a line for each digit"""
-    w = m["v"].reshape(10, len(units), 4) + 8
-    return [" ".join(f"{a << 12 | b << 8 | c << 4 | d:04x}" for a, b, c, d in digit) + f" {b}" for digit, b in zip(w, m["b"])]
-
-
-def main(path, part, parts):
+def main(path):
     d = Digits(path)
-    for way in [(13.4, 1.0, 1.0), (13.4, 0.9, 1.0), (13.0, 1.0, 1.0), (13.6, 1.0, 1.0)][part::parts]:
-        t = time.time()
-        d.long, d.pen, d.mid = way
-        rows, y, w, _ = drawn(d)
-        x = zones(every(rows))
-        seen = tests(d)
-        least = Least(x, y, w)
-        for most in (MAPS, 12):
-            units = sorted(least.pick(ROWS, most), key=lambda u: (u % 4, u // 4))
-            at = np.array([u * 4 + i for u in units for i in range(4)])
-            best = None
-            for seed in (1, 2, 3):
-                m = net.fit(x.reshape(len(x), -1)[:, at], y, w, 0, (7, False), seed=seed)
-                miss = [100 * np.mean(net.scores(m, z.reshape(len(z), -1)[:, at]).argmax(1) != v) for z, v in seen.values()]
-                print(f"long {way[0]} pen {way[1]} mid {way[2]} kinds {most} seed {seed} miss", " ".join(f"{v:5.2f}" for v in miss), f"mean {np.mean(miss):.2f}  {time.time() - t:.0f} s  {name(units)}", flush=True)
-                if best is None or np.mean(miss) < best[0]:
-                    best = np.mean(miss), m
-            print("units", " ".join(f"{KINDS[u // 4]}:{u % 4}" for u in units))
-            print("\n".join(f"digit {k} {line}" for k, line in enumerate(packed(units, best[1]))), flush=True)
+    rows, y, weight = drawn(d, sets(d)[0])
+    units = Least(zones(every(rows)), y, weight).pick(ROWS, MAPS)
+    print(name(units))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], int(sys.argv[2]), int(sys.argv[3]))
+    main(sys.argv[1])
