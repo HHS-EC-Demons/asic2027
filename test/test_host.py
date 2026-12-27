@@ -290,3 +290,10 @@ async def busy_memory(dut):
     got = [await c.read(0, 24) for _ in range(5)]
     assert all(v in (None, w) for row in got for v, w in zip(row, want)), got
     assert {v is None for row in got for v in row} == {True, False}, "memory was never busy, or always"
+    # and a queue loses no word, however late a host gets one
+    await c.stop()
+    await c.push(1, want[:16])
+    for _ in range(asm.SLOTS):
+        await c.go(0)
+    got = await c.pull(1, 100)
+    assert [v for v in got if v is not None] == want[:16] and None in got[:got.index(want[15])]

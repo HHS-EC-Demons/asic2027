@@ -161,6 +161,7 @@ module host (
           end
         endcase
       end else if (down & (ph == 2'd2) & rd) begin
+        if (cnt == 5'd6) {h_dmem_rd, h_pull} <= 2'd0;  // too late, so a queue keeps its word
         if (cnt == 5'd7) miso <= good;
         else if (cnt >= 5'd8) begin
           miso <= so[15];
