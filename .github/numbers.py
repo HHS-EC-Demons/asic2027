@@ -20,3 +20,15 @@ for report in sorted(glob.glob(f"{run}/*stapostpnr*/*/checks.rpt")):
         if past:
             print(f"\n{report.split('/')[-2]}, {len(past)} pins past {limit}")
             print("\n".join(past[:15]))
+
+# shapes which Magic calls an illegal overlap, by what it says and where
+for path in glob.glob(f"{run}/*magic-spiceextraction/feedback.txt"):
+    text = open(path).read()
+    notes = {}
+    for x0, y0, x1, y1, said in re.findall(r"box\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s*\n\s*feedback add\s+(.*)", text):
+        notes.setdefault(said, []).append((x0, y0, x1, y1))
+    print(f"\nMagic feedback, {len(text.splitlines())} lines, {sum(map(len, notes.values()))} shapes")
+    for said, boxes in notes.items():
+        print(len(boxes), said)
+        print("\n".join(" ".join(b) for b in boxes[:110]))
+    print("\n".join(text.splitlines()[:12]))
