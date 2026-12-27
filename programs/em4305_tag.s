@@ -3,7 +3,7 @@
 # data words 0 to 31 hold words 0 to 15, low half first, so 2 and 3 are its serial number
 # 4 and 5 a password, 8 and 9 settings, and from 10 on what a tag sends when nobody talks
 # reads, writes and logs in, but has no protect and disable commands
-.equ GAP 1440           # clocks without an edge that make a gap, 3 cycles
+.equ GAP 1440           # clocks without an edge in a gap, 3 cycles
 .equ PAUSE 73           # cycles before an answer, 586 us
 .equ STORE 1352         # cycles to store a word, 10.8 ms
 .equ WORDS 0

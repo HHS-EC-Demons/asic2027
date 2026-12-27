@@ -79,7 +79,7 @@ async def both_ways(dut):
 
 @cocotb.test()
 async def refusals(dut):
-    """a code counts only when it comes twice with 24 pulses"""
+    """a code counts only when sent twice with 24 pulses"""
     c, _ = await begin(dut, "remote_rx", TICK=120)
     r = random.Random(9)
     a = "".join(r.choice("01") for _ in range(24))

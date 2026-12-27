@@ -39,7 +39,7 @@ async def key(c, pin, signals, dot, wobble=0.0):
 
 
 async def talk(c, text, want):
-    """feed a sender and empty receivers by turns, until each queue gave what it should"""
+    """feed a sender and empty receivers by turns, until each queue gave all its words"""
     left, got = list(text.encode()), {q: [] for q in want}
     end = now() + 40000
     while left or any(len(got[q]) < len(want[q]) for q in want):

@@ -2,7 +2,7 @@
 # ui0 comes from its demodulator, manchester, a 1 is low then high
 # queue 0 takes a command plus 16 times a word number, 1 reads a word, 2 writes one, 3 protects some, 4 logs in
 # all but 1 take two words of data, low half first, and our chip adds each parity
-# queue 1 gives a word that was read, low half first, then 0x100
+# queue 1 gives a word from a tag, low half first, then 0x100
 # or 0x200 if a tag refused or a parity was wrong, or 0x300 if no answer came
 .equ CYCLE 480          # clocks in a cycle of this field
 .equ BIT 30720          # clocks in a bit of a tag, 64 cycles

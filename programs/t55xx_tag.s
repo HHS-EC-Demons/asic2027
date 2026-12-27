@@ -1,7 +1,7 @@
 # t5577 tag, ui0 is a square wave from its coil which stops in each gap, uo0 low puts a load on this coil
 # data words 0 to 15 hold blocks 0 to 7, high half first, block 0 has rate, last block and password bit
 # a 1 is low then high, block 7 may be a password, each block can be locked
-.equ GAP 1440           # clocks without an edge that make a gap, 3 cycles
+.equ GAP 1440           # clocks without an edge in a gap, 3 cycles
 .equ STORE 700          # cycles to store a block, 5.6 ms
 .equ BLOCK 0
 .word BLOCK 0x0014 0x8040 0xff80 0 0 0 0 0 0 0 0 0 0 0 0 0

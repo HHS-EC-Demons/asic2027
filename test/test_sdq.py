@@ -22,7 +22,7 @@ IDS = [[0x10, 0x0C, 0, 0, 0, 0], [0xFF] * 6, [r.randrange(256) for _ in range(6)
 
 
 def crc(data):
-    """x8 + x5 + x4 + 1 as in 1-wire, but it starts from all ones, which acts on a first byte"""
+    """x8 + x5 + x4 + 1 as in 1-wire, but from all ones, which acts on a first byte"""
     return crc8([data[0] ^ 0xFF] + data[1:])
 
 

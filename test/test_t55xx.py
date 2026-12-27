@@ -92,7 +92,7 @@ async def real_rate(dut):
 
 
 async def begin(dut):
-    """a field 5 times faster, and a tag that stores a block in 20 cycles"""
+    """a field 5 times faster, and a tag with 20 cycles to store a block"""
     c = await fresh(dut)
     c.set_ui(0, 0)
     await c.run("t55xx_tag", GAP=288, STORE=20)

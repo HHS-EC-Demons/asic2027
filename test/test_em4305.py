@@ -88,7 +88,7 @@ class Reader(test_t55xx.Reader):
         self.start = len(self.out.edges)
 
     async def hears(self, *parts, rate=16, wait=120):
-        """what a tag sends, it puts no load on its coil between two parts"""
+        """what a tag sends, with no load on its coil between two parts"""
         await self.on(wait + rate * sum(map(len, parts)))
         for bits in parts:
             halves = [v for b in bits for v in (1 - b, b)]
