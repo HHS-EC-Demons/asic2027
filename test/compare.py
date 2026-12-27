@@ -77,7 +77,7 @@ class Bench:
         await RisingEdge(self.dut.clk)
         await Timer(CLK_PS // 2, "ps")
         cocotb.start_soon(self.watch())
-        for signal in self.core.x_live, self.core.x_tid:
+        for signal in self.core.x_live, self.core.x_tid, self.core.h_stop:     # a stop may hold up a fork
             cocotb.start_soon(self.hear(signal))
         for signal in self.core.h_ack, self.core.h_irq_clr:
             cocotb.start_soon(self.serve(signal))
