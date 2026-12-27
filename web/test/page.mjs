@@ -61,11 +61,18 @@ const look = () => {
   return { light: dots.reduce((sum, v) => sum + v, 0) / dots.length, signs: signs.open.value };
 };
 
-// takes our graphics memory away and gives it back, as a phone does while a page rests
+// takes our graphics memory away and gives it back, as a phone does while a page rests, and like Safari then draws 2D only in main memory
 const forget = async () => {
-  const memory = document.getElementById("scene").stage.renderer.getContext().getExtension("WEBGL_lose_context");
+  const memory = document.getElementById("scene").stage.renderer.getContext().getExtension("WEBGL_lose_context"), old = HTMLCanvasElement.prototype.getContext;
   memory.loseContext();
   await new Promise((go) => setTimeout(go, 300));
+  HTMLCanvasElement.prototype.getContext = function (kind, how) {
+    const c = old.call(this, kind, how);
+    if (kind !== "2d" || how?.willReadFrequently) return c;
+    c.clip(new Path2D());
+    c.getImageData = () => { throw new DOMException("The object is in an invalid state.", "InvalidStateError"); };
+    return c;
+  };
   memory.restoreContext();
   await new Promise((go) => setTimeout(go, 300));
 };

@@ -1,4 +1,5 @@
 // draws wires and lanes of a run on a canvas
+import { pen } from "./pen.js";
 import { FOREVER, spare } from "./trace.js";
 
 const AXIS = 26, HEAD = 26, GAP = 12, RIGHT = 10;
@@ -10,7 +11,7 @@ export const time = (clocks, digits = 3) => `${(clocks / MS).toFixed(digits)} ms
 export class Waves {
   constructor(canvas, rows, { name = () => "", title = () => "", idle = "" } = {}) {
     Object.assign(this, { canvas, rows, name, title, idle });
-    this.ctx = canvas.getContext("2d");
+    this.ctx = pen(canvas);
     this.clear();
     new ResizeObserver(() => this.resize()).observe(canvas);
     document.fonts.ready.then(() => this.resize());
