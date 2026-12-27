@@ -52,14 +52,15 @@ port:   guard off
         guard net0 high
 
 wait:   sync
-        ld p, [LOOK]
-        do 5 { fall: ; p: get } # start bit 0, 3 bits of a command, parity
+        do 1 { fall: }          # start bit 0
+order:  ld p, [LOOK]
+        do 4 { fall: ; p: get } # 3 bits of a command, parity
         mov x, io
-        par z, x, 0x1f
+        par z, x, 0xf
         jal q, answer
-        beq z, 1, wait
-        beq x, 0x18, both
-        beq x, 0x14, both
+        beq z, 1, order
+        beq x, 0xc, both
+        beq x, 0xa, both
         bne x, 0, wait
         mov x, 2
         push 1, x
@@ -89,7 +90,7 @@ inside: ld x, [CSR]
         mov z, VOID
 set:    st z, [SPOT]
         ld x, [KIND]
-        beq x, 0x14, write
+        beq x, 0xa, write
 
 read:   ld z, [SPOT]
         mov x, 0
@@ -133,17 +134,17 @@ pace:   ld x, [CSR]
 
 # gets x and answers
 byte:   sync
-        ld p, [LOOK]
-        do 10 { fall: ; p: get }
+        do 1 { fall: }
+begun:  ld p, [LOOK]
+        do 9 { fall: ; p: get }
         mov x, io
-        par z, x, 0x3ff
+        par z, x, 0x1ff
         jal q, answer
-        beq z, 1, byte          # a host sends this one again
-        shr x, 1
+        beq z, 1, begun         # a host sends this one again
         rev x, x, 8
         jr y
 
-# sends 1 for a z of 0, and goes on while this bit still leaves
+# sends 1 for a z of 0 and goes on while this bit still leaves, or sends 0 and ends as a next start bit falls
 answer: xor io, z, 1
         ld p, [REST]
         do 1 stream { p: d0 ; p: put }
@@ -151,7 +152,7 @@ answer: xor io, z, 1
         beq z, 0, back
         sync
         ld p, [PACE]
-        do 1 { p: dz }
+        do 1 { p: dz ; fall: }
         jr q
 
 # sends x until a host answers 1

@@ -59,11 +59,13 @@ write:  pull x, 0
         jal y, count
         jmp write
 
-read:   ld p, [LOOK]
+read:   mov q, WAIT
+        do 1 { fall: }                  # start bit 1
+begun:  ld p, [LOOK]
         mov q, WAIT
-        do 10 { fall: ; p: get }        # start bit 1, a byte with high bit first, parity
+        do 9 { fall: ; p: get }         # a byte with high bit first, parity
         mov x, io
-        par z, x, 0x3fe
+        par z, x, 0x1ff
         xor z, 1
         mov io, z
         ld p, [REST]
@@ -71,10 +73,10 @@ read:   ld p, [LOOK]
         do 1 { p: d0 ; q: put }         # 1 is an ack
         beq z, 1, right
         ld p, [PACE]
-        do 1 { p: dz }
-        jmp read                        # this byte comes again
-right:  shr x, 1
-        rev x, x, 8
+        mov q, WAIT
+        do 1 { p: dz ; fall: }
+        jmp begun                       # this byte comes again
+right:  rev x, x, 8
         push 1, x
         jal y, count
         jmp read
