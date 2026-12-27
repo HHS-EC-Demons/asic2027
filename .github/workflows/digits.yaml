@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  look:
+  get:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     steps:
@@ -19,14 +19,55 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - run: pip install -q numpy numba scipy scikit-image && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-      - uses: actions/cache@v6
+      - id: kept
+        uses: actions/cache@v6
         with:
           path: ~/digits
           key: digits-${{ hashFiles('digits/data.py') }}
       - name: get digits
+        if: steps.kept.outputs.cache-hit != 'true'
         run: |
+          pip install -q numpy scipy scikit-image
           mkdir -p ~/digits
-          [ -f ~/digits/all.npz ] || python digits/data.py ~/digits/all.npz
-      - name: look
-        run: python digits/look.py ~/digits/all.npz
+          python digits/data.py ~/digits/all.npz
+
+  try:
+    needs: get
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - sweep.py 0 12
+          - sweep.py 1 12
+          - sweep.py 2 12
+          - sweep.py 3 12
+          - sweep.py 4 12
+          - sweep.py 5 12
+          - sweep.py 6 12
+          - sweep.py 7 12
+          - sweep.py 8 12
+          - sweep.py 9 12
+          - sweep.py 10 12
+          - sweep.py 11 12
+          - conv.py 0 4
+          - conv.py 1 4
+          - conv.py 2 4
+          - conv.py 3 4
+          - pool.py 1 20
+          - pool.py 2 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -q numpy numba && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+      - uses: actions/cache/restore@v6
+        with:
+          path: ~/digits
+          key: digits-${{ hashFiles('digits/data.py') }}
+          fail-on-cache-miss: true
+      - run: |
+          set -- ${{ matrix.run }}
+          python digits/$1 ~/digits/all.npz $2 $3
