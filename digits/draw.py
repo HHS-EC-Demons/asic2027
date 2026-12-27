@@ -5,7 +5,7 @@ import math
 import numpy as np
 from numba import njit, prange
 
-from number import dots
+from number import LONG, PEN, dots
 
 
 @njit(cache=True)
@@ -59,7 +59,7 @@ def bend(p, lines, path, strength):
 
 
 @njit(cache=True, parallel=True)
-def draw(points, lines, point_at, line_at, paths, pick, seed, strength):
+def draw(points, lines, point_at, line_at, paths, pick, seed, strength, long, pen, mid):
     """rows of dots for each picked digit"""
     out = np.zeros((len(pick), 16), np.uint16)
     for k in prange(len(pick)):
@@ -68,13 +68,15 @@ def draw(points, lines, point_at, line_at, paths, pick, seed, strength):
         if strength > 0:
             np.random.seed(seed * 1000003 + k)
             q, t = bend(p, s, paths[i], strength)
-            out[k] = dots(q, t)
+            out[k] = dots(q, t, long, pen, mid)
         else:
-            out[k] = dots(p, s)
+            out[k] = dots(p, s, long, pen, mid)
     return out
 
 
 class Digits:
+    long, pen, mid = LONG, PEN, 0.0
+
     def __init__(self, path):
         d = np.load(path)
         self.names = list(d["names"])
@@ -88,7 +90,7 @@ class Digits:
         return np.nonzero(self.set == self.names.index(name))[0]
 
     def rows(self, pick, seed=0, strength=0.0):
-        return draw(self.points, self.lines, self.point_at, self.line_at, self.paths, np.asarray(pick, np.int64), seed, float(strength))
+        return draw(self.points, self.lines, self.point_at, self.line_at, self.paths, np.asarray(pick, np.int64), seed, float(strength), self.long, self.pen, self.mid)
 
 
 def show(rows):
