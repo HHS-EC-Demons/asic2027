@@ -362,3 +362,69 @@ def settles(rules, twin):
         return same(sorted(sides[0].inputs | sides[1].inputs), source=([("s.", sides[0])], one), twin=([("g.", sides[1]), ("s.", sides[0])], other))
     finally:
         gold.want = kept
+
+
+def verdict(rules, twin):
+    gold = rules.net
+    if more := twin.want.keys() - gold.want.keys():
+        return f"{len(more)} results only here, {min(more)}"
+    if lost := [n for n in gold.outs if n not in twin.want]:
+        return f"{len(lost)} results lost, {lost[0]}"
+    todo, resets = others(rules, twin)
+    if resets:
+        return f"{len(resets)} registers have another reset, {resets[0]}"
+    if wrong := todo and unsettled(rules, twin, todo):
+        return f"{len(wrong)} of {len(todo)} results differ, {wrong[0]}"
+    late = early(rules, twin)
+    if late and not settles(rules, twin):
+        return f"{len(late)} registers leave reset on another level, {late[0]}"
+    return "unused"
+
+
+def start():
+    global rules
+    os.chdir(tempfile.mkdtemp())
+    rules = Rules(ready(mutants.SRC))
+
+
+def ready(folder):
+    net = source(folder, True)
+    net.tie({f: (f, 0, f) for f in net.flops})
+    return net
+
+
+def look(site):
+    name, line, what, *_ = site
+    began = time.time()
+    shutil.rmtree("src", ignore_errors=True)
+    mutants.planted(".", site)
+    try:
+        with contextlib.redirect_stdout(io.StringIO()):
+            found = verdict(rules, ready("src"))
+    except (SystemExit, subprocess.CalledProcessError) as e:
+        found = f"stopped, {e}".splitlines()[0][:150]
+    return f"UNUSED {name}.v:{line}\t{what}\t{found}\t{time.time() - began:.0f} s"
+
+
+def main():
+    """both proofs about our rules themselves"""
+    start()
+    print(len(rules.now), "of", len(rules.net.flops), "registers only matter at times", flush=True)
+    if not always(rules):
+        sys.exit("FAIL a rule may stop to hold")
+    print("PROVED rules on states hold from reset on", flush=True)
+    twin = ready(mutants.SRC)
+    if wrong := unsettled(rules, twin, [n for n in twin.want if not n.endswith(".reset")]):
+        sys.exit(f"FAIL {len(wrong)} results may read a level while its condition says no, {group(wrong)}")
+    print("PROVED no result reads a register while its level does not matter", flush=True)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) == 1:
+        main()
+    else:
+        part, parts, how = int(sys.argv[1]), int(sys.argv[2]), mutants.ends(sys.argv[3:])
+        todo = [s for s in mutants.every() if how.get((f"{s[0]}.v:{s[1]}", s[2])) == "missed"]
+        with ProcessPoolExecutor(os.cpu_count(), initializer=start) as pool:
+            for row in pool.map(look, todo[part::parts]):
+                print(row, flush=True)
