@@ -164,7 +164,7 @@ class Burst:
         self.events = [Event(w >> 12 & 0xFFF)] + ([Event(w & 0xFFF)] if w & 0xFFF else [])
         self.puts = any(e.data in (PUT, PUTN) for e in self.events)
         self.gets = any(e.get for e in self.events)
-        self.start = self.armed = start     # first clock an event may fire, and current event
+        self.start = start      # first clock an event may fire
         self.at = self.round = self.word = self.got = 0
         # a round moves one bit, at its first event that puts, or else gets
         self.counter = next((i for i, e in enumerate(self.events)
@@ -196,7 +196,10 @@ class Thread:
         self.family = {self}
         self.ready = 0
         self.blocked = False
-        self.lone = True        # alone as this clock began
+        self.lone, self.turned = True, 0    # alone as this clock began, and when this changed
+        self.swap = 0, None     # clock of new wires or mode, and in and ck through old ones just before
+        self.past = 0, None, None       # clock of a burst, and what t and stat gave as this clock began
+        self.issued = False     # its registers have arrived
 
     @property
     def alone(self):
@@ -229,7 +232,6 @@ class Model:
         self.outside = 0xFFFF   # levels driven from outside, uio then ui
         self.wires = {w: 1 for w in range(8, 14)} | {w: None for w in (*range(8), *range(16, 20))}
         self.lv = self.was = 0xFFFFFFFF     # levels seen inside, now and one clock ago
-        self.since = [-1 << 20] * 32    # clock of last change seen
         self.drove, self.clash = {}, False      # last writer of each wire, two on one clock clash
         self.trace = {}         # pad changes, wire to list of clock and level, None is released
         self.tape = None
@@ -265,7 +267,6 @@ class Model:
         if what == "see":
             if self.lv >> w & 1 != v:
                 self.lv ^= 1 << w
-                self.since[w] = c
                 self.active = True
             return
         if what == "tape":
@@ -324,23 +325,26 @@ class Model:
         edge = trig in (RISE, FALL, EDGE)
         b.due = th.t + (r[P] if trig in (ON_P, HIGH) else r[Q] if trig == ON_Q or edge and th.mode.limit else 0)
 
-    def highest(self, th):
-        """when ck will have been high for long enough, a rise before this event is not seen"""
-        since = self.since[th.r[PINS] >> 5 & 31]
-        full = since - 1 + th.r[P]
-        return full if since > th.run.armed else th.run.due
+    def sees(self, th, lv):
+        """in and ck of a thread"""
+        pins, m = th.r[PINS], th.mode
+        return (lv >> (pins & 31) & 1) ^ m.inv_in, (lv >> (pins >> 5 & 31) & 1) ^ m.inv_ck
 
     def port(self, th, c):
         """run a burst for one clock, False is a failed claim"""
         b, m, r = th.run, th.mode, th.r
         now = self.clock(th, c)
-        wi, wk = r[PINS] & 31, r[PINS] >> 5 & 31
-        inp, old = (self.lv >> wi & 1) ^ m.inv_in, (self.was >> wi & 1) ^ m.inv_in
-        ck, ck_old = (self.lv >> wk & 1) ^ m.inv_ck, (self.was >> wk & 1) ^ m.inv_ck
+        th.past = c, b.due, self.stat(th)
+        inp, ck = self.sees(th, self.lv)
+        # so a new wire or mode beside a burst may look like an edge
+        old, ck_old = th.swap[1] if th.swap[0] == c else self.sees(th, self.was)
         e = b.events[b.at]
         trig = AT_ONCE if b.first else e.trig
         timed, edge = trig in (ON_P, ON_Q), trig in (RISE, FALL, EDGE)
-        due = b.due if timed or edge else self.highest(th) if trig == HIGH else now
+        if trig == HIGH and not ck:
+            b.due = now + r[P]          # moves on until ck is high
+            self.active = True
+        due = now if trig == AT_ONCE else b.due
         fires = overdue = now >= due
         if trig == HIGH:
             fires = fires and ck
@@ -359,7 +363,7 @@ class Model:
                 self.active = True
             return True
         th.t = at
-        b.first, b.armed = 0, c + 1
+        b.first = 0
         self.active = True
         # in is sampled one clock before an edge
         if not self.fire(th, b, e, old if edge else inp, ck, c):
@@ -446,15 +450,20 @@ class Model:
             v, th.word = th.word, None
             # a read that starts just before another word gets there
             return th.missed[1] if self.timing.exact and th.missed[0] == c - 1 else v
+        just = self.timing.exact and th.past[0] == c - 1    # an event on this clock is not seen yet
         if n == T:
-            t = th.run.due if th.run else th.t      # beside a stream its next event
+            t = th.past[1] if just else th.run.due if th.run else th.t      # beside a stream its next event
             return max(t, self.clock(th, c) - self.timing.exact - LONG) - COUNT & M16
         if n == PINS:
             return (self.was if self.timing.exact else self.lv) & M16
         if n == STAT:
-            return (th.alone << 4 | th.late << 3 | (th.run is not None) << 2
-                    | (th.word is not None) << 1 | (th.out is not None))
+            alone = th.lone != (th.turned == c) if self.timing.exact else th.alone
+            return alone << 4 | (th.past[2] if just else self.stat(th))
         return {ID: th.slot, PC: th.pc, NOW: c - COUNT - self.timing.exact & M16, ZERO: 0}.get(n, th.r[n])
+
+    def stat(self, th):
+        """late, port busy, a word came, a word waits to go out"""
+        return th.late << 3 | (th.run is not None) << 2 | (th.word is not None) << 1 | (th.out is not None)
 
     def write(self, th, n, v):
         if self.timing.exact:
@@ -467,6 +476,9 @@ class Model:
             th.out, th.word = v, None       # an unread word is lost
         else:
             age = self.clock(th, self.now) - th.t
+            if n in (PINS, MODE):
+                exact = self.timing.exact
+                th.swap = self.now + (not exact), self.sees(th, self.was if exact else self.lv)
             th.r[n] = v & {H: 0x1FF, PINS: 0x7FFF, MODE: 0x3FFF, GUARD: 0x7F}.get(n, M16)
         if n == MODE:
             th.mode = Mode(th.r[MODE])
@@ -583,22 +595,13 @@ class Model:
         elif op == 11:
             failed = bool(th.run and self.timing.exact and self.last_event(th, c))
             if th.run:
-                th.t = self.running(th, c)
+                th.t = th.run.due       # with any delay that runs already
             if failed:
                 self.quits.add(th)      # a rival still ends, a lone thread goes on
             th.run, th.failed, th.out, th.word = None, False, None, None
 
-    def running(self, th, c):
-        """time of last event and any delay that runs already"""
-        b, wire = th.run, th.r[PINS] >> 5 & 31
-        if b.first or b.events[b.at].trig != HIGH:
-            return b.due
-        if (self.lv >> wire & 1) ^ th.mode.inv_ck:
-            return self.highest(th)
-        return self.clock(th, c) + th.r[P]
-
     def last_event(self, th, c):
-        """an event on a clock of idle still drives wires, returns whether its claim failed"""
+        """an event on a clock of idle or halt still drives wires, returns whether its claim failed"""
         old = th.last, th.count, th.prior
         failed = not self.port(th, c)
         th.last, th.count, th.prior = old
@@ -699,20 +702,22 @@ class Model:
                 continue
             at.append(b.start)
             trig = b.events[b.at].trig
-            if trig in (ON_P, ON_Q):
-                at.append(b.due)
-            elif trig == HIGH:
-                at.append(self.highest(th))
-            elif th.mode.limit:
+            if trig in (ON_P, ON_Q, HIGH) or th.mode.limit:
                 at.append(b.due)
         at = [x for x in at if x >= c]
         return min(at) if at else None
 
     def tick(self, c):
         self.before, self.now, self.active, self.was = self.now, c, False, self.lv
+        registers = []          # these change after levels have moved
         while self.soon and self.soon[0][0] <= c:
             _, _, what, w, v = heapq.heappop(self.soon)
-            self.arrive(c, what, w, v)
+            if what in ("register", "value"):
+                registers.append((what, w, v))
+            else:
+                self.arrive(c, what, w, v)
+        for x in registers:
+            self.arrive(c, *x)
         if self.tape:
             self.play(c)
         for th in self.threads.values():
@@ -797,13 +802,12 @@ class Model:
     def hear(self):
         """levels on tape0 to tape3 at this point of play"""
         t = self.tape
-        self.levels([v for at, v in t["changes"] if at <= t["at"]][-1], t["at"] + t["back"])
+        self.levels([v for at, v in t["changes"] if at <= t["at"]][-1])
 
-    def levels(self, new, at):
+    def levels(self, new):
         for i in range(4):
             if (self.lv >> 20 + i & 1) != new >> i & 1:
                 self.lv ^= 1 << 20 + i
-                self.since[20 + i] = at
 
     def play(self, c):
         t = self.tape
@@ -822,7 +826,7 @@ class Model:
         """a replay is told how tape moves, and checks it against pins recorded here"""
         t, played = self.tape, self.heard[1]
         self.heard = off, plays
-        self.levels(levels, c + off)
+        self.levels(levels)
         self.active = True
         if not t:
             if plays:
