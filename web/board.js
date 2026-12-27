@@ -180,10 +180,8 @@ function line(c, points, width) {
 function pads(tall) {
   const all = []; // x, z, width, depth
   for (const s of [-1, 1]) {
-    for (let i = 0; i < SLOTS; i++) {
-      all.push([s * 3.2, (i - 7.5) * PIN, 0.62, 0.17], [(i - 7.5) * PIN, s * 3.2, 0.17, 0.62]);
-      all.push([ledX(i), LED_Z + s * 0.2, 0.3, 0.2]);
-    }
+    for (let i = -7.5; i <= 7.5; i++) all.push([s * 3.2, i * PIN, 0.62, 0.17], [i * PIN, s * 3.2, 0.17, 0.62]);
+    for (let i = 0; i < SLOTS; i++) all.push([ledX(i), LED_Z + s * 0.2, 0.3, 0.2]);
     for (const p of ICS) {
       const pitch = (p.w - 0.3) / p.pins;
       for (let i = 0; i < p.pins; i++) {
