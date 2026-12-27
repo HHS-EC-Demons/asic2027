@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { PIN } from "./board.js";
 import { TOP, WIDE } from "./die.js";
-import { EPOXY, GOLD, TIN, copies, label, leg } from "./parts.js";
+import { EPOXY, GOLD, TIN, copies, leg } from "./parts.js";
+import { picture } from "./picture.js";
 
 export const DIE = { w: WIDE, d: WIDE * 710.64 / 1724.16 }; // same size for every layout, 8 by 4 tiles
 const CAVITY = { w: 4.3, d: 2.5 };
@@ -76,7 +77,7 @@ function cover() {
     { depth: h - 0.05, bevelThickness: 0.05, bevelSize: 0.05, bevelSegments: 3 }).rotateX(-Math.PI / 2), EPOXY);
   const mark = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({
     transparent: true, roughness: 0.9,
-    map: label(1024, 1024, (c) => {
+    map: picture(1024, 1024, (c) => {
       c.fillStyle = "#b9c0bd";
       c.font = "700 110px Saira, sans-serif";
       c.fillText("asic2027", 60, 150);

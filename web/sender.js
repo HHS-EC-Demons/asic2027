@@ -3,7 +3,8 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { CAN } from "./form.js";
-import { copies, label, TIN } from "./parts.js";
+import { copies, TIN } from "./parts.js";
+import { picture } from "./picture.js";
 import { Screen } from "./screen.js";
 
 const PITCH = 0.4, DEEP = 0.37, GAP = 0.06, FRONT = 0.02; // between keys, and where a first line starts
@@ -41,7 +42,7 @@ export class Sender {
       shape.setAttribute("key", new THREE.BufferAttribute(new Float32Array(n).fill(i), 1));
       return shape;
     });
-    const map = label(1024, Math.round(1024 * AREA.d / AREA.w), (c, w, h) => {
+    const map = picture(1024, Math.round(1024 * AREA.d / AREA.w), (c, w, h) => {
       const dots = w / AREA.w;
       c.fillStyle = "#1b2220";
       c.fillRect(0, 0, w, h);

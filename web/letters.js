@@ -1,5 +1,6 @@
 // letters with a body, they lie on whatever is there and bend over it
 import * as THREE from "three";
+import { picture } from "./picture.js";
 import { clamp } from "./shots.js";
 
 const EM = 128; // dots of one letter's size
@@ -26,26 +27,24 @@ function grid(nx, ny) {
 }
 
 // a word as one soft picture
-function picture(text) {
-  const c = document.createElement("canvas").getContext("2d"), font = `700 ${EM}px Saira, sans-serif`;
-  c.font = font;
-  const long = c.measureText(text).width, w = Math.ceil(long + EM * PAD * 2), h = Math.ceil(EM * 1.3);
-  c.canvas.width = w;
-  c.canvas.height = h;
-  c.font = font;
-  c.fillRect(0, 0, w, h);
-  c.fillStyle = c.shadowColor = "#fff";
-  c.shadowBlur = SOFT * 2;
-  c.shadowOffsetX = w * 2;
-  c.fillText(text, EM * PAD - w * 2, h - EM * BASE);
-  const map = new THREE.CanvasTexture(c.canvas);
-  map.anisotropy = 8;
+function soft(text) {
+  const font = `700 ${EM}px Saira, sans-serif`, ruler = document.createElement("canvas").getContext("2d");
+  ruler.font = font;
+  const long = ruler.measureText(text).width, w = Math.ceil(long + EM * PAD * 2), h = Math.ceil(EM * 1.3);
+  const map = picture(w, h, (c) => {
+    c.font = font;
+    c.fillRect(0, 0, w, h);
+    c.fillStyle = c.shadowColor = "#fff";
+    c.shadowBlur = SOFT * 2;
+    c.shadowOffsetX = w * 2;
+    c.fillText(text, EM * PAD - w * 2, h - EM * BASE);
+  }, false);
   return { map, long: long / EM, wide: w / EM, high: h / EM };
 }
 
 export class Word {
   constructor(group, text, { em, deep }) {
-    const { map, ...one } = this.one = picture(text);
+    const { map, ...one } = this.one = soft(text);
     const thick = this.thick = { value: 0 };
     Object.assign(this, { grow: 0, out: 0, nx: Math.ceil(one.wide * 14), ny: Math.ceil(one.high * 14) });
     this.size(em, deep);

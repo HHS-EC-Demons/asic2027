@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { SLOTS } from "./asm.js";
 import { COILS, CRYSTAL, HEADER, HOLES, ICS, LED_Z, SMALL, TALL, ledX, random } from "./board.js";
+import { picture } from "./picture.js";
 
 const metal = (color, roughness) => new THREE.MeshStandardMaterial({ color, roughness, metalness: 1 });
 export const TIN = metal("#c4c9cc", 0.36);
@@ -45,18 +46,6 @@ export function wedge(w, d, low, high) {
   return shape.translate(0, 0, r - w / 2).rotateY(-Math.PI / 2);
 }
 
-// picture with text for a part, drawn once
-export function label(w, h, draw) {
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  draw(canvas.getContext("2d"), w, h);
-  const map = new THREE.CanvasTexture(canvas);
-  map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 8;
-  return map;
-}
-
 function chips(group) {
   const legs = [];
   for (const p of ICS) {
@@ -88,7 +77,7 @@ function small(group) {
 }
 
 function tall(group) {
-  const mark = label(256, 256, (c) => {
+  const mark = picture(256, 256, (c) => {
     c.fillStyle = "#d9dcdd";
     c.fillRect(0, 0, 256, 256);
     c.fillStyle = "#15191a";
@@ -142,7 +131,7 @@ export class Lamps {
     this.glass = copies(new RoundedBoxGeometry(0.24, 0.14, 0.3, 3, 0.05), new THREE.MeshBasicMaterial(), at.map(([x, , z]) => [x, 0.18, z]));
     this.halo = copies(new THREE.PlaneGeometry(2.6, 2.6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      map: label(128, 128, (c) => {
+      map: picture(128, 128, (c) => {
         const g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
         for (const [stop, a] of [[0, 0.5], [0.2, 0.22], [0.5, 0.05], [1, 0]]) g.addColorStop(stop, `rgba(255,255,255,${a})`);
         c.fillStyle = "#000";
