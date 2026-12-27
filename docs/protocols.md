@@ -97,3 +97,5 @@ Chip does bit stuffing, checksums, line coding and clock recovery itself.
 |---|---|---|---|---|
 | Digital caliper | both | `caliper_tx`, `caliper_rx` | 4 to 8.3 kbit/s | `test_caliper` |
 | SAE J1850 VPW | node with arbitration and retries | `j1850` | 10.4 and 41.6 kbit/s | `test_j1850` |
+| PJDL, single wire link of PJON | sender and receiver with answers | `pjdl_tx`, `pjdl_rx` | 2.0 and 3.3 kB/s, modes 1 and 4 | `test_pjdl`, `test_pjdl_rx` |
+| Commodore serial bus, IEEE 488 on three wires | controller and drive | `iec` | sends 7.7 kbit/s, hears up to 25 kbit/s | `test_iec`, `test_iec_drive` |
