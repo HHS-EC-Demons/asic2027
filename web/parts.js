@@ -154,6 +154,7 @@ export class Lamps {
     this.halo.castShadow = this.halo.receiveShadow = this.glass.castShadow = false;
     this.tint = new THREE.Color();
     group.add(base, this.glass, this.halo);
+    for (let i = 0; i < SLOTS; i++) this.set(i, 0, 0, 0); // shaders get made for lamps with colours
   }
 
   set(i, light, spark, glory) {
