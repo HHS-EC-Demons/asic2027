@@ -285,6 +285,32 @@ async def frames_cut_short(dut):
 
 
 @cocotb.test()
+async def start_without_a_slot(dut):
+    """a start with no free slot stays pending, and any command but status drops it"""
+    size = asm.SLOTS
+    c = await fresh(dut)
+    await c.load(asm.assemble("""
+loop:   jmp loop
+brief:  mov p, 4000
+        do 1 { now: }
+        do 1 { p: }
+        halt
+late:   push 1, id
+        halt
+"""))
+    for _ in range(size - 1):
+        await c.go(0)
+    for drops in False, True:
+        await c.go(1)
+        await c.go(5)
+        assert (await c.status())["alive"] == (1 << size) - 1
+        if drops:
+            await c.read(0, 1)
+        await c.cycles(4000)
+        assert await c.pull(1) == [None if drops else size - 1]
+
+
+@cocotb.test()
 async def busy_memory(dut):
     """threads come first at memory, and a word a host cannot get in time has no flag"""
     c = await fresh(dut)

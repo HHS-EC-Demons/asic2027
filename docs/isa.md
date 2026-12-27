@@ -225,10 +225,12 @@ Host is an SPI controller in mode 0, high bit first, at most one eighth of clk. 
 | 0x9t | read registers of thread t | register | any |
 | 0xA0 | write polynomials | half word | slot 0 low, slot 0 high, slot 1 low, slot 1 high |
 
+A start takes a free slot. With none free a start stays pending until one is, and any command but a status read drops a pending start.
+
 Queue status holds a bit for each queue with room in bits 15 to 8, and for each queue with a word in bits 7 to 0. A push to a full queue drops its word.
 
 Tape status holds bit 11 input lost, bit 10 play is live, bit 9 mark still valid, and next word number in bits 8 to 0.
 
 Data addresses 0x200 to 0x3FF reach tape. A tape word holds new levels in bits 15 to 12, and bits 10 to 0 count clocks since last change, times 64 when bit 11 is set.
 
-Each word read takes 24 clocks of sck. First 8 return zeros and a flag bit last, and 16 data bits follow. Flag and data are 0 when a queue was empty. Flag is 0 too when threads used data memory on every clock since this word began, and then a queue keeps its word, so a host can read again.
+Each word read takes 24 clocks of sck. First 8 return zeros and a flag bit last, and 16 data bits follow. Flag and data are 0 when a queue was empty. Flag is 0 too when threads used data memory on every clock since this word began, and then a queue keeps its word, so a host can read again. A word written or pushed is lost when threads use data memory on every clock until a next one is complete.
