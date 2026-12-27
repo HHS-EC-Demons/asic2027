@@ -29,6 +29,7 @@ PLAIN = {"$_BUF_": ("A", 0b10), "$_NOT_": ("A", 0b01), "$_AND_": ("AB", 0b1000),
          "$_XOR_": ("AB", 0b0110), "$_NAND_": ("AB", 0b0111), "$_NOR_": ("AB", 0b0001), "$_XNOR_": ("AB", 0b1001),
          "$_ANDNOT_": ("AB", 0b0010), "$_ORNOT_": ("AB", 0b1011), "$_MUX_": ("ABS", 0b11001010)}
 MUX = 0b11001010
+PATCH = [lambda: None]
 
 
 def stop(text):
@@ -129,6 +130,53 @@ def named(gold, gate):
     return found
 
 
+def split(gold, gate, found):
+    """layouts before 8cb61e1 hold host phase as a bit for each of its three states, 00 and 10 and 01"""
+    behind, hot = collections.defaultdict(list), {}
+    for out, (pins, table) in gate.made.items():
+        if len(pins) == 1:
+            behind[pins[0]].append((out, table == 0b01))
+    for flop, at in gate.flops.items():
+        spots = [(net, low) for net, low in ((at.q, 0), (at.qn, 1)) if net is not None]
+        for net, low in spots:
+            if names := [n for n in gate.names[net] if n.startswith("u_host.ph[")]:
+                hot[int(names[0][10])] = flop, low
+                break
+            spots += [(out, low ^ turned) for out, turned in behind[net]]
+    print("phase bits", hot)
+    if sorted(hot) != [0, 1, 2] or [low for _, low in (hot[0], hot[1], hot[2])] != [1, 0, 0]:
+        stop("host phase looks different")
+    idle, data, address = (hot[k][0] for k in range(3))
+    found.pop(idle, None)
+    found[data], found[address] = "u_host.ph[1]", "u_host.ph[0]"
+    at, two, one = gate.flops.pop(idle), gate.flops[data], gate.flops[address]
+    high = two.q or gate.add([two.qn], 0b01)
+    fresh = gate.add([], 0)
+    del gate.made[fresh]
+    for net, table in (one.q, 0b0010), (one.qn, 0b1101):
+        if net is not None:
+            gate.made[net] = [fresh, high], table
+    low = one.q or gate.add([one.qn], 0b01)
+    for net, table in (at.q, 0b1110), (at.qn, 0b0001):
+        if net is not None:
+            gate.made[net] = [low, high], table
+    a, b = gold.flops["u_host.ph[0]"], gold.flops["u_host.ph[1]"]
+    new = gold.add([], 0)
+    del gold.made[new]
+    gold.made[a.q] = [new, b.q], 0b0010
+    idles, fine = gold.add([a.next, b.next], 0b0001), gold.add([a.next, b.next], 0b0111)
+
+    def patch():
+        del gold.free[a.q]
+        gold.free[new] = "u_host.ph[0].now", 0
+        for net in one.q, one.qn:
+            gate.free.pop(net, None)
+        gate.free[fresh] = "u_host.ph[0].now", 0
+        gold.want |= {"idle.next": (idles, 0), "idle.reset": (a.reset, 0), "phase.fine": (fine, 0)}
+        gate.want |= {"idle.next": (at.next, 1), "idle.reset": (at.reset, 0), "phase.fine": ("1", 0)}
+    return patch
+
+
 def tie(gold, gate, found):
     """same names on both sides, a flip-flop always leaves reset low, so some hold their register turned"""
     gold.tie({f: (f, 0, f) for f in gold.flops})
@@ -141,6 +189,7 @@ def tie(gold, gate, found):
                 gold.want[f"{flop}.{end}"] = gold.want[f"{home}.{end}"]
         seen.add(home)
     gate.tie(shared)
+    PATCH[0]()
 
 
 def shared(gold, gate):
@@ -256,6 +305,7 @@ def main(folder, path, lib):
     if twins := gold.merge():
         print(len(twins), "registers always agree with another one,", ", ".join(f"{b} with {a}" for a, b in twins[:12]))
     found = named(gold, gate)
+    PATCH[0] = split(gold, gate, found)
     print(len(found), "flip-flops found by name")
     tie(gold, gate, found)
     gold.doubt()
