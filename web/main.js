@@ -1,6 +1,6 @@
 // a visitor draws a number, it runs over four wires and our chip names it
 import { context } from "./context.js";
-import { Film, layout } from "./film.js";
+import { Film, open } from "./film.js";
 import { front, link, pin } from "./form.js";
 import { post } from "./job.js";
 import * as loading from "./loading.js";
@@ -19,6 +19,9 @@ const parts = [...document.querySelectorAll("section")], last = parts.length - 1
 // where our greeting lies on bare board without 3D, its middle from left to right, then from far to near
 const LINE = { wide: [0.4, 7.7, 8.9], tall: [-0.1, 4.5, 5.4] };
 
+// a browser that cannot draw our board gets a still, and none of our 3D files
+const gl = context(canvas), layout = gl && open(), code = gl && import("./stage.js");
+for (const part of [layout, code]) part?.catch(() => {}); // whoever builds our scene hears about this
 let stage = null;
 let next = null; // newest story, maybe told before our scene was ready
 let reel = null; // and what our gates did during it
@@ -83,7 +86,7 @@ async function run(mine) {
     $("answer").textContent = `Our chip read ${next.digit}`;
     document.body.dataset.state = "read";
     document.body.dataset.right = next.right;
-    reel = new Film(next, m.result);
+    if (gl) reel = new Film(next, m.result);
     loading.tell("answer");
     stage?.show(next, reel);
   });
@@ -261,11 +264,10 @@ example(any([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]));
 run(drawing);
 loading.all.then(begin);
 try {
-  const gl = context(canvas);
   if (!gl) throw new Error("this browser has no WebGL");
   // letters on our board need their font first
   await Promise.race([document.fonts.load("700 40px Saira"), new Promise((go) => setTimeout(go, 2500))]).catch(() => {});
-  const { Stage } = await import("./stage.js"), made = new Stage(canvas, { gl, calm, told, desk, links: links.map((a) => a.textContent), pin: lay, tell: loading.tell });
+  const { Stage } = await code, made = new Stage(canvas, { gl, calm, told, desk, links: links.map((a) => a.textContent), pin: lay, tell: loading.tell });
   loading.tell("stage");
   await made.start(layout);
   stage = canvas.stage = made;
