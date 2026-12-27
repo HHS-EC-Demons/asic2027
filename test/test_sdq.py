@@ -80,8 +80,9 @@ async def host(dut):
     assert crc([0x74, 0x00, 0x02]) == 0x1F                  # seen on a real wire
 
     async def ask(request, answer, times, want, wait=4, **k):
+        heard = cocotb.start_soon(hear(line, 100))
         await c.push(0, [len(request), *request])
-        assert await hear(line, 100) == [-1, *request, crc(request), -1]
+        assert await heard == [-1, *request, crc(request), -1]
         await us(wait)
         await send(line, answer, times, **k)
         assert await collect(c, 1, len(want)) == want
@@ -105,7 +106,7 @@ async def accessory(dut):
     async def say(data, times, **k):
         await low(line, times[2], 4.5)
         await send(line, data, times, **k)
-        await low(line, times[2], 0)
+        await low(line, times[2], 1)
 
     for number, times in zip(IDS, (USUAL, FAST, SLOW)):
         await c.write(0, number)
