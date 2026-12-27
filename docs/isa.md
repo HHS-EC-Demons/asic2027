@@ -149,7 +149,7 @@ Copies that are not alone keep pin changes pending, and block on `push`, `pull`,
 
 ## Tape
 
-`mark ui0` starts recording `ui0` to `ui3` and remembers this moment. It also takes `uio0`, `uio4` or `net0`. A change on any of four wires takes one of 512 words, and silence takes none. Silence above 2047 clocks is kept to 64 clocks, so play may be that much shorter. Before any `mark`, `tape0` to `tape3` follow `uio0` to `uio3`. A later `mark` of those same wires only remembers a new moment, and a `mark` which starts a recording remembers its next clock.
+`mark ui0` starts recording `ui0` to `ui3` and remembers this moment. It also takes `uio0`, `uio4` or `net0`. A change on any of four wires takes one of 512 words, and silence takes none. Silence above 2047 clocks is kept to 64 clocks, so play may be that much shorter. Before any `mark`, `tape0` to `tape3` follow `uio0` to `uio3`. A later `mark` of those same wires only remembers a new moment, and a `mark` which starts a recording remembers its next clock. Play reaches other wires only after all it still has of older ones.
 
 `rewind 8` returns to a marked moment and plays from there at 8 clocks per clock until play reaches real time. It takes powers of 2 up to 128. It fails without a marked moment or after 511 changes have overwritten one, and play then stays where it was. Time since a thread's last event goes on over a jump, so a program fires `now` first to count from there.
 
