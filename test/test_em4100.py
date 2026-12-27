@@ -58,6 +58,7 @@ async def real_rate(dut):
     await start_all(c, "em4100_tag", *(("em4100_read", {"ui0": f"ui{i}", 1: i, "30720": str(480 * n)})
                                        for i, n in rates.items()))
     out = trace_uo(c, 0)
+    await c.write(0, words(TAGS[0]))
     cocotb.start_soon(field(c, 0, CYCLE))
     for i, n in rates.items():
         cocotb.start_soon(tag(c, i, [0] + bits(TAGS[i + 1]) * (64 // n), n * CYCLE))
