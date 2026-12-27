@@ -117,3 +117,49 @@ async def marks(dut):
         await c.cycles(40)
         heads.append((await c.tape())["head"])
     assert heads == [1, 4, 4, 5, 6]
+
+
+def text(name):
+    return PROGRAMS[name].replace("SLOTS", str(asm.SLOTS))
+
+
+PROGRAMS = {
+    # leaves something in all a host can read
+    "mess": """
+        mov x, 0x1111
+        mov y, 0x2222
+        mov z, 0x3333
+        mov q, 0x4444
+        mark ui0
+        irq
+        push 3, x
+        mode stuff=3 same
+        do 2 { p: }             # overdue, so late is set
+        mov p, 0x5555
+        fork SLOTS
+        mov io, 0x6666
+        do 16 stream { p: put }
+here:   jmp here
+"""}
+
+
+
+@cocotb.test()
+async def reset_in_mid_program(dut):
+    """a reset clears all a host can read, whatever ran before"""
+    c = await fresh(dut)
+    for again in range(2):
+        assert await c.frame(8, read=7) == [0, 0, 0, 0xFF00, 0, 0x2027, 0x400]
+        for tid in range(asm.SLOTS):
+            assert await c.reg(tid, 0, 6) + await c.reg(tid, 11, 3) == [0] * 6 + [tid, 16, 0], tid
+        await c.load(asm.assemble(text("mess")))
+        await c.go(0)
+        for _ in range(3):
+            c.set_ui(0, ~c.ui & 1)
+            await c.cycles(20)
+        alive, solo, late, queues, irq, _, tape = await c.frame(8, read=7)
+        assert (alive, solo, queues, irq) == ((1 << asm.SLOTS) - 1, 0, 0xFF08, 1) and late & 1 and tape & 0x200
+        dut.rst_n.value = 0
+        await c.cycles(3)
+        dut.rst_n.value = 1
+        await c.cycles(10)
