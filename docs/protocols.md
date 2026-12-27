@@ -90,3 +90,19 @@ Chip does bit stuffing, checksums, line coding and clock recovery itself.
 | S/PDIF | both | `spdif` | 48 kHz, 0.2% off | `test_spdif` |
 | MIL-STD-1553B | terminal and controller | `mil1553` | 1 Mbit/s, 0.1% off | `test_mil1553` |
 | ARINC 429 | both | `arinc429` | 12.5 and 100 kbit/s, 1% off | `test_arinc429` |
+
+## Written after our source was frozen
+
+| Protocol | Role | Program | Rate | Test |
+|---|---|---|---|---|
+| TLC5620 converter | both | `tlc5620_ctrl`, `tlc5620_dac` | 0.5 and 1 MHz | `test_tlc5620` |
+| XY2-100 laser scanner | both | `xy2_100_tx`, `xy2_100_head` | 1 and 2 MHz, 1% off | `test_xy2_100` |
+| SDA 2506 memory | both | `sda2506_ctrl`, `sda2506_mem` | 100 kHz | `test_sda2506` |
+| Parallel bus with 8 data wires | both | `parallel_tx`, `parallel_rx` | 15 MHz in blocks of 16 bytes, 256 bytes at most | `test_parallel` |
+| SLE 4442 card | reader and card | `sle44xx_read`, `sle44xx_card` | 7 and 50 kHz | `test_sle44xx` |
+| AUD, SuperH branch trace | port and probe | `aud_trace`, `aud_probe` | 10 and 20 MHz | `test_aud` |
+| SWIM, STM8 debug wire | both | `swim_host`, `swim_port` | both speeds 5% off, wake 5 times faster except once | `test_swim` |
+| PDI, XMEGA debug port | both | `pdi_host`, `pdi_target` | 12 kHz to 5 MHz | `test_avr_pdi` |
+| MCS-48 program memory bus | cpu side and memory of 1 Kbyte | `mcs48_cpu`, `mcs48_mem` | 2.5 us for each byte, as at 6 MHz | `test_mcs48` |
+| cJTAG, OScan1 | host and front of a tap | `cjtag_host`, `cjtag_tap` | 0.5 to 3 MHz | `test_cjtag` |
+| SD card, 1 and 4 data wires | host | `sdmode_host` | 0.4, 5 and 10 MHz | `test_sdmode` |
