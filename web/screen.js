@@ -4,10 +4,19 @@ import { glyph } from "./font.js";
 import { EPOXY, lean, wedge } from "./parts.js";
 
 const COLS = 128, ROWS = 48;
-const DIM = 70, BRIGHT = 255;
 
-// letters in largest size that keeps every word whole
+// letters in largest size that keeps every word whole, each line with a number of its first letter
 export function fit(text) {
+  let n = 0;
+  const { size, lines } = split(text);
+  return { size, lines: lines.map((line) => {
+    const at = text.indexOf(line, n);
+    n = at + line.length;
+    return { line, at };
+  }) };
+}
+
+function split(text) {
   for (const size of [4, 3, 2, 1]) {
     const across = Math.floor((COLS + size) / (6 * size)), down = Math.floor((ROWS + size) / (8 * size));
     const words = text.split(" "), lines = [""];
@@ -24,16 +33,15 @@ export function fit(text) {
 }
 
 export class Screen {
-  constructor(group, { x, z, w, d, low, high, body = EPOXY, wide = w - 0.5, back = 0 }) {
+  constructor(group, { w, d, low, high, body = EPOXY, wide = w - 0.5, back = 0 }) {
     this.dots = new Uint8Array(COLS * ROWS);
     this.map = new THREE.DataTexture(this.dots, COLS, ROWS, THREE.RedFormat);
     this.map.unpackAlignment = 1;
     const frame = new THREE.Mesh(wedge(w, d, low, high), body);
-    frame.position.set(x, 0, z);
     frame.castShadow = frame.receiveShadow = true;
     // things on this top move and turn with it
     this.top = new THREE.Group();
-    this.top.position.set(x, (low + high) / 2, z);
+    this.top.position.y = (low + high) / 2;
     this.top.rotation.x = lean(d, low, high);
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(wide, wide * ROWS / COLS), new THREE.ShaderMaterial({
       uniforms: { map: { value: this.map } },
@@ -51,41 +59,56 @@ export class Screen {
     glass.rotation.x = -Math.PI / 2;
     glass.position.set(0, 0.006, back);
     this.top.add(glass);
-    group.add(frame, this.top);
+    this.group = new THREE.Group();
+    this.group.add(frame, this.top);
+    group.add(this.group);
   }
 
-  fill(x, y, w, h, ink) {
+  // stands at a place and looks towards us, or towards our left side for a tall window
+  face({ x, z }, tall) {
+    this.group.position.set(x, 0, z);
+    this.group.rotation.y = tall ? -Math.PI / 2 : 0;
+  }
+
+  fill(x, y, w, h, on = true) {
     for (let r = Math.max(0, y); r < Math.min(ROWS, y + h); r++) {
-      this.dots.fill(ink, (ROWS - 1 - r) * COLS + Math.max(0, x), (ROWS - 1 - r) * COLS + Math.min(COLS, x + w));
+      this.dots.fill(on ? 255 : 0, (ROWS - 1 - r) * COLS + Math.max(0, x), (ROWS - 1 - r) * COLS + Math.min(COLS, x + w));
     }
   }
 
-  // first letters of a text, bright up to one point, and a block that blinks where a next one goes
-  show(text, shown, bright, t) {
-    const beat = shown < text.length || !text ? Math.floor(t * 2.6) % 2 : 0;
-    const key = `${text}|${shown}|${bright}|${beat}`;
+  // first letters of a text, maybe with a caret before one letter, or with some picked ones in dark on light
+  show(text, { shown = text.length, caret = -1, from = 0, to = 0 }) {
+    const key = `${text}|${shown}|${caret}|${from}|${to}`;
     if (key === this.key) return;
     this.key = key;
     this.dots.fill(0);
     const { size, lines } = text === this.text ? this.form : (this.form = fit(text));
     this.text = text;
     const top = Math.round((ROWS - lines.length * 8 * size + size) / 2);
-    let n = 0;
-    lines.forEach((line, row) => {
+    lines.forEach(({ line, at }, row) => {
       const left = Math.round((COLS - line.length * 6 * size + size) / 2), y = top + row * 8 * size;
-      for (const [i, letter] of [...line].entries()) {
-        const x = left + i * 6 * size;
-        if (n === shown && beat) this.fill(x, y, 5 * size, 7 * size, DIM);
-        if (n < shown) {
-          for (const [c, bits] of glyph(letter.charCodeAt(0)).entries()) {
-            for (let k = 0; k < 8; k++) if (bits >> k & 1) this.fill(x + c * size, y + k * size, size, size, n < bright ? BRIGHT : DIM);
+      for (let i = 0, n = at; i <= line.length; i++, n++) {
+        const x = left + i * 6 * size, picked = n >= from && n < to && i < line.length;
+        if (picked) this.fill(x - size, y - 1, 7 * size, 7 * size + 2);
+        if (i < line.length && n < shown) {
+          for (const [c, bits] of glyph(line.charCodeAt(i)).entries()) {
+            for (let k = 0; k < 8; k++) if (bits >> k & 1) this.fill(x + c * size, y + k * size, size, size, !picked);
           }
         }
-        n += 1;
+        if (n === caret && lines[row + 1]?.at !== n) { // behind a last letter there is room for a wide bar, between two letters only for a thin one
+          const last = i === line.length, thick = last ? size : Math.max(1, size - 2);
+          this.fill(Math.min(COLS - thick, last ? x : x - size + (size > 1)), y - 1, thick, 7 * size + 2);
+        }
       }
-      n += 1; // a space at each line's end
     });
-    if (!text && beat) this.fill(COLS / 2 - 8, 10, 15, 28, DIM);
     this.map.needsUpdate = true;
+  }
+
+  // number of a letter at one place, both from 0 to 1
+  letter(across, down) {
+    const { size, lines } = this.form, high = lines.length * 8 * size - size;
+    const row = Math.min(lines.length - 1, Math.max(0, Math.floor((down * ROWS - (ROWS - high) / 2) / (8 * size)))), { line: { length }, at } = lines[row];
+    const i = Math.round((across * COLS - (COLS - length * 6 * size + size) / 2) / (6 * size));
+    return at + Math.min(length, Math.max(0, i));
   }
 }

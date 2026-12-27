@@ -12,6 +12,9 @@ const LETTERS = "0000000000" + "00005F0000" + "0007000700" + "147F147F14" + "242
   + "FC18242418" + "18242418FC" + "7C08040408" + "4854545424" + "04043F4424" + "3C4040207C" + "1C2040201C" + "3C4030403C"
   + "4428102844" + "4C9090907C" + "4464544C44" + "0008364100" + "0000770000" + "0041360800" + "0201020402";
 
+// text with only letters we have
+export const plain = (text) => text.normalize("NFKD").replace(/[^ -~]/g, "");
+
 // columns of any byte, one without a letter shows its 8 bits as wide and narrow bars
 export function glyph(code) {
   if (code > 31 && code < 127) {
