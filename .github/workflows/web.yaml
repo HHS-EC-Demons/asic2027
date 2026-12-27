@@ -4,37 +4,20 @@ on:
   push:
     branches: [trial]
     paths:
-      - web/test/freeze.mjs
+      - web/test/phone.mjs
       - .github/workflows/web.yaml
   workflow_dispatch:
 
 jobs:
-  freeze:
-    runs-on: ubuntu-26.04
+  safari:
+    runs-on: macos-15
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1]
-    env:
-      PLAYWRIGHT: 1.66.1
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
+        kind: [iphone, mac]
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - run: gh run download 52050764192 -n site -D site
-      - run: |
-          npm install --no-save --no-package-lock --silent playwright@$PLAYWRIGHT
-          npx playwright install --with-deps chromium > /dev/null
-      - if: matrix.part == 0
-        run: |
-          node web/test/freeze.mjs alone full
-          node web/test/letters.mjs > /dev/null & node web/test/freeze.mjs beside full
-          node web/test/freeze.mjs view view
-      - if: matrix.part == 1
-        run: |
-          node web/test/freeze.mjs without none
-          node web/test/freeze.mjs nogpu full --disable-gpu
-          node web/test/freeze.mjs soft full --disable-gpu-compositing
+      - run: sw_vers; xcodebuild -version; xcrun simctl list devices available | grep -E "^--|iPhone" | tail -20
+      - run: sudo safaridriver --enable
+      - run: node web/test/phone.mjs ${{ matrix.kind }}
