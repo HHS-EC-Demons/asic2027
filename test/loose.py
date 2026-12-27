@@ -256,3 +256,49 @@ class Writer(Model):
             return None
         return r.choice([f"mark {r.choice(['ui0', 'ui0', 'ui0', 'uio0', 'uio4', 'net0'])}",
                          f"rewind {r.choice([1, 2, 4, 8, 8, 16, 128])}"])
+
+
+def image(seed):
+    """lines of each thread, and what its outside world does"""
+    r = random.Random(f"loose {seed}")
+    roots = r.randint(3, 6)
+    delays = [r.randint(*r.choice([(1, 4), (4, 40), (4, 40), (40, 120)])) for _ in range(5)]
+    ui, uio = r.getrandbits(4), r.getrandbits(8)
+    waves = [(0, WIRE["ui4"], 1)]
+    for w in fuzz.INPUTS:
+        waves += [x for x in fuzz.wave(r, w, (uio | ui << 8) >> WIRE[w] & 1, delays) if x[0] < END - 200]
+    m = Writer(r, roots, delays, r.random() < 0.3)
+    m.outside = m.lv = m.was = uio | (0x20 | ui) << 8 | 0xFFFF0000
+    m.outside &= 0xFFFF
+    m.lv = m.was = m.lv & ~(15 << 20)
+    for i in range(roots):
+        at = i * m.part
+        for k, text in enumerate([
+                "wire ck=ui4", "do 1 { rise: }", *[f"mov {v}, {r.getrandbits(16)}" for v in "xyz"],
+                *[f"mov {v}, {r.choice(delays)}" for v in "pq"], f"mov h, a{at + 12}",
+                f"wire in={r.choice(fuzz.INPUTS)} ck={r.choice(fuzz.INPUTS)} out={m.outs[i][0]}"]):
+            m.note(at + k, text)
+        m.start(at)
+    m.wave((100 + k, w, v) for k, w, v in waves)
+    m.run(100 + END)
+    threads = []
+    for i in range(roots):
+        at, last = i * m.part, max(k for k in m.lines if k // m.part == i)
+        last = min(last + 14, at + m.part - 1)
+        threads.append([f"a{k}: {m.lines.get(k, '')}" for k in range(at, last + 1)] + [f"end{i}: halt"])
+    return threads, (ui, uio, waves)
+
+
+def case(seed, threads, world, only=None):
+    """only names wires that change, all of these without it"""
+    text = "\n".join("\n".join(t) for t in threads) + "\n"
+    known = {x.split(":")[0] for t in threads for x in t}
+    text += "\n".join(f"{x}:" for x in NAMES if x not in known) + "\nhalt\n"      # nobody goes there in a model
+    prog = asm.assemble(text, f"loose {seed}")
+    prog.code += [3 << 30] * (512 - len(prog.code))
+    r = random.Random(f"memory {seed}")
+    prog.data = {i: r.getrandbits(16) for i in range(512)}
+    ui, uio, waves = world
+    waves = [x for x in waves if only is None or x[1] in only]
+    return Case(prog, waves, starts=[prog.labels[t[0].split(":")[0]] for t in threads], ui=ui, uio=uio, end=END,
+                mem=[(0, 128), (256, 224)], peek=True)
