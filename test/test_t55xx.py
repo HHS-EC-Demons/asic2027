@@ -32,14 +32,14 @@ def command(block, data=None, lock=0, password=None):
 
 
 class Reader:
-    """makes a field for a tag on ui0, sends commands and hears answers"""
+    """makes a field for a tag, sends commands and hears answers"""
 
-    def __init__(self, c, out, cycle):
-        self.c, self.out, self.cycle = c, out, cycle
+    def __init__(self, c, out, cycle, pin=0):
+        self.c, self.out, self.cycle, self.pin = c, out, cycle, pin
 
     async def on(self, cycles):
         for i in range(2 * cycles):
-            self.c.set_ui(0, 1 - i % 2)
+            self.c.set_ui(self.pin, 1 - i % 2)
             await us(self.cycle / 2)
 
     async def say(self, bits, times=USUAL):
