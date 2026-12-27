@@ -1,10 +1,11 @@
 // one scene, one camera and one clock
 import * as THREE from "three";
 import { SLOTS } from "./asm.js";
-import { SCREEN, board } from "./board.js";
+import { SCREEN, TURNED, board } from "./board.js";
 import { Chip } from "./chip.js";
 import { Close } from "./close.js";
 import { Die } from "./die.js";
+import { CAN } from "./form.js";
 import { Lens } from "./lens.js";
 import { Lamps, parts } from "./parts.js";
 import { Screen } from "./screen.js";
@@ -42,9 +43,12 @@ function sky(renderer) {
   return map;
 }
 
+const rest = () => new Promise((go) => setTimeout(go));
+
 export class Stage {
-  constructor(canvas, { calm, told, typed }) {
-    Object.assign(this, { canvas, calm, told, typed, story: null, text: "", film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0 });
+  // told hears which scene our film shows, typed gets keys of our 3D sender, desk says what a visitor does in our form and pin lays this form over our sender
+  constructor(canvas, { calm, told, typed, desk, pin }) {
+    Object.assign(this, { canvas, calm, told, typed, desk, pin, story: null, text: "", film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0 });
     const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance" });
     this.renderer = renderer;
     renderer.shadowMap.enabled = true;
@@ -67,9 +71,8 @@ export class Stage {
     this.frame(this.last);
   }
 
-  // in small steps, so a page still answers while our board is painted
+  // in small steps, so a page still answers meanwhile
   async build(layout) {
-    const rest = () => new Promise((go) => setTimeout(go));
     const { renderer } = this;
     const scene = this.scene = new THREE.Scene();
     scene.background = new THREE.Color("#04120b");
@@ -84,10 +87,6 @@ export class Stage {
     sun.shadow.bias = -0.0004;
     sun.shadow.normalBias = 0.02;
     scene.add(sun);
-    for (const part of board(this.small ? 110 : 200, Math.min(8, renderer.capabilities.getMaxAnisotropy()))) {
-      scene.add(part);
-      await rest();
-    }
     scene.add(parts());
     await rest();
     this.sender = new Sender(scene);
@@ -103,13 +102,44 @@ export class Stage {
     this.signs = new Signs(scene, slots, this.homes);
     this.close = new Close(die, layout, { small: this.small, calm: this.calm });
     this.seat = new THREE.Vector3();
+    this.words = new Words(scene, die, this.close.word);
     await rest();
+    await this.face();
     // for our lens, not for a screen, so nothing compiles twice
     renderer.setRenderTarget(this.lens.main);
     const ready = renderer.compileAsync(scene, this.camera);
     renderer.setRenderTarget(null);
     await ready;
-    renderer.shadowMap.needsUpdate = true;
+  }
+
+  // a wide window looks at our board from its front and a tall one from its left side, so all that carries letters turns
+  async face() {
+    const { tall, words, renderer } = this;
+    if (!words) return; // still being built
+    this.sender.screen.face(CAN, tall);
+    this.screen.face(tall ? TURNED : SCREEN, tall);
+    this.chip.face(tall);
+    this.signs.face(tall);
+    words.face(tall);
+    if (this.ground?.tall !== tall) await this.paint(tall);
+    renderer.shadowMap.needsUpdate = this.dirty = true;
+  }
+
+  // pads and soft shades on our board belong to one place of our screen, so another needs new pictures
+  async paint(tall) {
+    const { scene, renderer, small, ground } = this, made = this.ground = Object.assign([], { tall });
+    for (const part of board(small ? 110 : 200, Math.min(8, renderer.capabilities.getMaxAnisotropy()), tall)) {
+      made.push(part);
+      await rest();
+    }
+    if (this.ground !== made) return; // turned back meanwhile
+    scene.add(...made);
+    for (const { geometry, material } of ground ?? []) {
+      geometry.dispose();
+      for (const name of ["map", "roughnessMap"]) material[name]?.dispose();
+      material.dispose();
+    }
+    scene.remove(...ground ?? []);
   }
 
   resize() {
@@ -120,11 +150,14 @@ export class Stage {
     const { width, height } = this.canvas;
     this.lens.resize(width, height);
     this.camera.aspect = w / h;
-    this.shots = w / h < 0.85 ? TALL : WIDE;
+    const tall = isTall(w / h), turned = tall !== this.tall;
+    this.tall = tall;
+    this.shots = shots(tall);
     // six shots stand at even steps on our way down
     const way = document.querySelector("main").offsetHeight - h;
     this.stops = [0, 1, 2, 3, 4, 5].map((i) => way * i / 5);
     this.dirty = true;
+    if (turned) this.face();
   }
 
   // sideways drags turn our board, a finger still scrolls up and down
