@@ -12,16 +12,15 @@
         wire in=ui0
         mov p, TICK
         mov q, 2*UNIT           # anything longer is a dash
-        do 1 { now: }
-letter: mov z, 0                # code so far
+        mov z, 0                # code so far
         mov y, 1                # place of next signal in it
-        bset pins, 8, down
-quiet:  do 1 { p: }
-        bclr pins, 8, quiet
+        do 1 { now: }
+quiet:  do 1 { p: get }
+        beq io, 0, quiet
 down:   mov x, 0
 key:    add x, 1
-        do 1 { p: }
-        bset pins, 8, key
+        do 1 { p: get }
+        beq io, 1, key
         sub x, q
         bset x, 15, dot
         or z, y
@@ -37,19 +36,21 @@ learn:  add q, x                # q follows twice a dot
         shl y, 1
         mov p, TICK
         mov x, q
-up:     do 1 { p: }
-        bset pins, 8, down
+up:     do 1 { p: get }
+        beq io, 1, down
         dec x, up
         or z, y
         push 2, z
+        mov z, 0
+        mov y, 1
         shr x, q, 1
         add x, q
-pause:  do 1 { p: }
-        bset pins, 8, letter
+pause:  do 1 { p: get }
+        beq io, 1, down
         dec x, pause
         mov x, 1                # 5 dots of silence end a word
         push 2, x
-        jmp letter
+        jmp quiet
 
 # finds a letter for each code
 names:  pull y, 2

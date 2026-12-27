@@ -11,15 +11,15 @@
 fresh:  mov x, 0xffff
         st x, [my+OLD]
 start:  mov z, 0                # pulses so far
-gap:    do 1 { p: }
-        bclr pins, 8, gap
+gap:    do 1 { p: get }
+        beq io, 0, gap
 pulse:  mov x, 0
 high:   add x, 1
-        do 1 { p: }
-        bset pins, 8, high
+        do 1 { p: get }
+        beq io, 1, high
         shl y, x, 3             # a gap of 8 times a pulse is a sync
-low:    do 1 { p: }
-        bset pins, 8, bit
+low:    do 1 { p: get }
+        beq io, 1, bit
         dec y, low
         bne z, 24, fresh
         ld x, [my+NEW]          # compare with last code
