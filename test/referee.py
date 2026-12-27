@@ -324,6 +324,14 @@ def cases():
         "POR delay: 0"])
     yield ("t55xx tag", "test_t55xx", "blocks", (5e6, 1e6), "em4100:data=uo0:polarity=active-low:datarate=16",
            r"em4100-1: (Tag: .*)", ["Tag: 5E3A096533"] * 2 + [...])
+    yield ("em4305", "test_em4305", "real_rate", 2e6, "em4305:data=uo0:w_zero_on_min=13",
+           r"em4305-1: (Write word|Addr: .*|Data: .*|.* parity .*|Stop .*)", [
+               "Write word", "Row parity OK", "Addr: 5", "Row parity OK",
+               # bytes of 0xcafe1234 from low to high, but this decoder takes a first bit as highest
+               *(x for v in ("2C", "48", "7F", "53") for x in (f"Data: {v}", "Row parity OK")),
+               "Column parity OK", "Stop bit"])
+    yield ("em4305 tag", "test_em4305", "card_words", (4e6, 1e6), "em4100:data=uo0:polarity=active-low:datarate=16",
+           r"em4100-1: (Tag: .*)", [..., "Tag: 5E3A096533", ...])
 
 
 def agree(got, want):
