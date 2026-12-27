@@ -276,8 +276,10 @@ def cases():
 
     # programs below came after our source was frozen
     import j1850
+    import maple
     import pjdl
     import test_j1850
+    import test_maple
     import test_pjdl
     import test_pjdl_rx
 
@@ -298,9 +300,9 @@ def cases():
            r"(?:pjdl|pjon)-1: (INIT .*|RX \S+ - .*|.*mismatch.*)",
            [said(answered, " WAIT 06"), "RX 44 - TX 11 - DATA 00 55 ff - ACK 06",
             said(silent, " SHORT"), "RX 44 - TX 11 - DATA 80", said(free), "RX BC - TX 11 - DATA 01"])
-    # our chip only answers here
+    # our chip only answers here, and pads as long as a sender may make them look like 3 bits to this decoder
     zeros, good = pjdl.packet(44, 11, [0x00, 0x77, 0xFF]), test_pjdl_rx.GOOD
-    yield ("pjdl receiver", "test_pjdl_rx", "answers/rate=1.02.*", 2e6, "pjdl:data=io0,pjon",
+    yield ("pjdl receiver", "test_pjdl_rx", "answers/rate=0.98.*", 2e6, "pjdl:data=io0,pjon",
            r"(?:pjdl|pjon)-1: (INIT .*|RX \S+ - .*|.*mismatch.*)",
            [said(zeros, " WAIT 06"), "RX 44 - TX 11 - DATA 00 77 ff - ACK 06",
             said(good, " WAIT 06"), f"RX 44 - TX 11 - DATA {good[5]:02x} - ACK 06"])
@@ -313,6 +315,21 @@ def cases():
            r"ieee488-1: (/?[0-9a-f]{2}|[A-Z][a-z].*|EOI)$",
            ["/28", "Listen 8", "Disk 0", "/f2", "Secondary 242", "Open 2", "00", "ff", "a6", "EOI", "/3f", "Unlisten",
             "/48", "Talk 8", "Disk 0", "/62", "Secondary 2", "Reopen 2", "00", "ff", "a6", "EOI", "/5f", "Untalk"])
+
+    def on_maple(*packets):
+        for p in packets:
+            names = ["Size", "SrcAP", "DstAP", "Cmd"] + ["Data"] * (len(p) - 5) + ["Cksum"]
+            yield from ["Start pattern", *(f"{a}: {v:02X}" for a, v in zip(names, p)), "End pattern"]
+
+    ask, info = maple.packet(0x20, 0, 1), maple.packet(0, 0x20, 5, test_maple.ABOUT)
+    poll, state = ([a, b, 9, test_maple.INPUTS[:4]] for a, b in ((0x60, 0x40), (0x20, 0)))
+    said = r"maple_bus-1: (\w+: [0-9A-F]{2}|\S+ error|(?:Start|End) pattern)$"
+    yield ("maple device", "test_maple", "device/step=160", 2e7, "maple_bus:sdcka=io0:sdckb=io1", said,
+           [*on_maple(ask, info, maple.packet(*poll), maple.packet(0x40, 0x60, 8, test_maple.INPUTS),
+                      maple.packet(0x20, 0, 11), maple.packet(0, 0x20, 0xFD)), ...])
+    yield ("maple console", "test_maple", "console/step=250.*", 2e7, "maple_bus:sdcka=io0:sdckb=io1", said,
+           [*on_maple(ask, info, maple.packet(*state), maple.packet(0, 0x20, 8, test_maple.INPUTS),
+                      maple.packet(1, 0, 12, test_maple.SAVE), maple.packet(0, 1, 7)), ...])
 
 
 def agree(got, want):
