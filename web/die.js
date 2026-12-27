@@ -1,6 +1,7 @@
 // our real layout in 3D, every cell, wire and stored bit in its place, lit by whatever switches
 import * as THREE from "three";
 import { SLOTS } from "./asm.js";
+import { between, soften, spread } from "./letters.js";
 import { ROW, SITE, X, Y } from "./unpack.js";
 
 export const WIDE = 3.4; // die on our board
@@ -89,8 +90,9 @@ function bake(renderer, die, tables, across) {
 // ---- cells, low blocks that rise where much is going on ----
 function city(die, light) {
   const { cells, kinds, own } = die, n = cells.n;
-  const spot = new Uint16Array(n * 4);
+  const spot = new Uint16Array(n * 4), seeds = die.seeds = new Uint8Array(n);
   for (let c = 0; c < n; c++) {
+    seeds[c] = Math.imul(cells.site[c] * 73 + cells.row[c] * 1031 + 7, 0x9e3779b1) >>> 24;
     const kind = kinds[cells.kind[c]], net = kind.outs ? cells.firstOut[c] : cells.in[cells.firstIn[c]];
     spot.set([cells.site[c], cells.row[c], net, kind.wide | own[c] << 8], c * 4);
   }
@@ -100,15 +102,15 @@ function city(die, light) {
   const at = new THREE.InstancedBufferAttribute(spot, 4);
   at.gpuType = THREE.IntType;
   shape.setAttribute("spot", at);
+  shape.setAttribute("seed", new THREE.InstancedBufferAttribute(seeds, 1, true));
   const material = new THREE.MeshStandardMaterial({ metalness: 0.7, roughness: 0.34 });
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, light);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
-      attribute uvec4 spot; uniform vec3 slots[${SLOTS}]; uniform float rise, dim; ${NETS} ${HOLE}
+      attribute uvec4 spot; attribute float seed; uniform vec3 slots[${SLOTS}]; uniform float rise, dim; ${NETS} ${HOLE}
       varying vec4 vNet; varying vec3 vMe, vUm; varying vec2 vRoof;`)
       .replace("#include <begin_vertex>", `
         uint own = spot.w >> 8;
-        float seed = fract(sin(float(spot.x) * 12.9898 + float(spot.y) * 78.233) * 43758.5453);
         vNet = net(spot.z);
         vMe = own < ${SLOTS}u ? slots[own] : vec3(0.0);
         float high = 1.6 + seed * 2.6 + rise * dim * (vNet.g * vNet.g * 60.0 + vNet.r * 7.0 + vMe.x * (2.0 + seed * seed * 13.0) + vMe.z * seed * 26.0);
@@ -237,6 +239,35 @@ function middles({ cells, own }) {
   });
 }
 
+const LOWEST = 5; // micrometres, about as high as a quiet city and our memories
+// a soft sheet over one part of our city, it rises and falls with towers below
+export class Roof {
+  constructor(die, [x, z, w, d], step = 0.03) {
+    const { die: { cells, kinds, own, seeds }, k, deep } = die, nx = Math.ceil(w / step) + 1, nz = Math.ceil(d / step) + 1;
+    Object.assign(this, { die, nx, nz, fall: 0.36 * step / k, high: new Float32Array(nx * nz).fill(LOWEST), soft: new Float32Array(nx * nz), under: [] });
+    for (let c = 0; c < cells.n; c++) {
+      const kind = kinds[cells.kind[c]];
+      const i = Math.round(((cells.site[c] + kind.wide / 2) * SITE * k - WIDE / 2 - x) / step), j = Math.round((deep / 2 - (cells.row[c] + 0.5) * ROW * k - z) / step);
+      if (i >= 0 && j >= 0 && i < nx && j < nz) this.under.push([j * nx + i, kind.outs ? cells.firstOut[c] : cells.in[cells.firstIn[c]], own[c], seeds[c] / 255]);
+    }
+    const at = between(this.high, nx, nz, x, z, step);
+    this.at = (px, pz) => TOP + at(px, pz) * k;
+  }
+
+  act(dt) {
+    const { die: { glow, busy, light: { slots, dim } }, soft, high, nx, nz, fall } = this;
+    soft.fill(LOWEST);
+    for (const [i, net, own, seed] of this.under) {
+      const me = slots.value[own];
+      const tower = 1.6 + seed * 2.6 + dim.value * (busy[net] ** 2 * 60 + glow[net] * 7 + (me ? me.x * (2 + seed * seed * 13) + me.z * seed * 26 : 0));
+      if (tower > soft[i]) soft[i] = tower;
+    }
+    spread(soft, nx, nz, fall);
+    for (let i = 0; i < 3; i++) soften(soft, nx, nz);
+    const f = 1 - Math.exp(-dt * 14);
+    for (let i = 0; i < high.length; i++) high[i] += (soft[i] - high[i]) * f;
+  }
+}
 export class Die {
   constructor(renderer, die, { small, slots }) {
     this.die = die;
