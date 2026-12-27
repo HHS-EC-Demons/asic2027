@@ -305,7 +305,7 @@ late:   push 1, id
         await c.go(5)
         assert (await c.status())["alive"] == (1 << size) - 1
         if drops:
-            await c.read(0, 1)
+            await c.reg(0, 0)
         await c.cycles(4000)
         assert await c.pull(1) == [None if drops else size - 1]
 
