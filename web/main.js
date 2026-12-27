@@ -14,8 +14,8 @@ const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const canvas = $("scene"), form = $("send"), field = form.elements.message, button = form.querySelector("button");
 const parts = [...document.querySelectorAll("section")], last = parts.length - 1;
-// where our bar and then our greeting lie on bare board, from left to right and from far to near
-const SLOT = { wide: [-4.9, 5.65, 8.1, 8.55], tall: [-3.9, 3.7, 4.8, 5.13] }, LINE = { wide: [-4.9, 5.65, 7.7, 8.9], tall: [-3.9, 3.7, 4.5, 5.4] };
+// where our greeting lies on bare board, from left to right and from far to near
+const LINE = { wide: [-4.9, 5.65, 7.7, 8.9], tall: [-3.9, 3.7, 4.5, 5.4] };
 
 let stage = null;
 let next = null; // newest story, maybe told before our scene was ready
@@ -122,7 +122,7 @@ for (const part of parts) steps.observe(part);
 
 const leave = () => stage?.film && stage.stop();
 
-// ---- our real form lies unseen over our 3D sender, or over a still of this until 3D is ready ----
+// ---- our real form lies unseen over our 3D sender, or over a still of this without 3D ----
 function lay(view) {
   const size = [canvas.clientWidth, canvas.clientHeight];
   pin(form, view, isTall(size[0] / size[1]), size);
@@ -130,7 +130,6 @@ function lay(view) {
 function settle() {
   const size = [canvas.clientWidth, canvas.clientHeight], wide = size[0] / size[1], tall = isTall(wide), first = shots(tall).scroll[0], view = { ...first, fov: lens(first.fov, wide) };
   const place = (spots) => front(view, tall, size, spots[tall ? "tall" : "wide"]), title = document.querySelector("h1");
-  if (!begun) loading.lay(place(SLOT));
   if (stage) return;
   lay(view);
   if (begun) title.style.transform = over([title.offsetWidth, title.offsetHeight], place(LINE));
@@ -218,6 +217,6 @@ try {
   if (next?.found) stage.show(next, reel);
 } catch (e) {
   console.warn(`3D view is off, ${e.message}`);
-  loading.open();
+  loading.still();
 }
 if (begun && stage) begin(); // our page was open before our 3D view was ready

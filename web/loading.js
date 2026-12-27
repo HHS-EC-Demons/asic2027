@@ -1,18 +1,19 @@
-// a bar shows how far our page has come, and until all of it is here nothing else can be used
-import { over } from "./sheet.js";
-
-const BAR = [1000, 44]; // our bar as a flat sheet in pixels, base.css has this size too
+// our chip stands in for a page until all of it is here, base.css draws it, and until then nothing else can be used
 const PATIENCE = 15000; // milliseconds without any news until our page opens anyway
-const FULL = 120; // and until a visitor has seen a full bar
+const FULL = 250; // until a visitor has seen all legs lit
+const LEAST = 500; // and from our start, since a chip seen for less only flashes
 
-const page = document.documentElement, bar = document.getElementById("load");
-const others = [...document.body.children].filter((part) => part !== bar);
+const page = document.documentElement, chip = document.getElementById("load"), start = performance.now();
+const others = [...document.body.children].filter((part) => part !== chip);
 let lengths = {}, shares = {}, timer = 0, full = false, go;
 
 export const all = new Promise((done) => (go = done));
 
+// a script in our head did this before, so nothing else was ever seen, and from here on a fault is ours to handle
 page.classList.add("loading");
+window.onerror = null;
 for (const part of others) part.inert = true;
+tell();
 
 // names each part of our way and how long it takes, compared with others
 export function way(parts) {
@@ -26,15 +27,21 @@ export function tell(part, share = 1) {
   if (part) shares[part] = Math.max(shares[part] ?? 0, share);
   const names = Object.keys(lengths), sum = (of) => names.reduce((s, name) => s + lengths[name] * of(name), 0);
   const done = sum((name) => shares[name] ?? 0) / (sum(() => 1) || 1);
-  bar.firstElementChild.style.transform = `scaleX(${done.toFixed(4)})`;
-  bar.ariaValueNow = Math.round(done * 100);
+  chip.style.setProperty("--done", done.toFixed(4));
+  chip.ariaValueNow = Math.round(done * 100);
   full = done >= 1;
   clearTimeout(timer);
-  timer = setTimeout(open, full ? FULL : PATIENCE);
+  timer = setTimeout(open, full ? Math.max(FULL, LEAST - performance.now() + start) : PATIENCE);
 }
 
-// lays our bar over four corners in a window
-export const lay = (corners) => (bar.style.transform = over(BAR, corners));
+// a page without 3D opens over a picture, and no other page gets one
+export async function still() {
+  document.body.classList.add("flat");
+  const picture = new Image();
+  picture.src = getComputedStyle(document.body, "::before").backgroundImage.slice(5, -2);
+  await picture.decode().catch(() => 0);
+  open();
+}
 
 export function open() {
   clearTimeout(timer);

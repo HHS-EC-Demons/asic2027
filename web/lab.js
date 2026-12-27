@@ -404,12 +404,3 @@ fill();
 loading.way({ "core.wasm": 3, program: 1, chip: 2 });
 fromLink();
 addEventListener("hashchange", fromLink);
-// our bar lies where waves come
-const slot = new ResizeObserver(() => {
-  const { left, top, width, height } = $($("race").hidden ? "pins" : "waves").getBoundingClientRect(), long = Math.round(Math.min(420, width * 0.6));
-  const [x, y] = [left + (width - long) / 2, Math.min(top + height / 2, innerHeight - 60)].map(Math.round);
-  loading.lay([[x, y], [x + long, y], [x + long, y + 14], [x, y + 14]]);
-});
-slot.observe($("waves"));
-slot.observe($("pins"));
-loading.all.then(() => slot.disconnect());
