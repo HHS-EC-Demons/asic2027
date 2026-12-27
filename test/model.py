@@ -900,12 +900,15 @@ class Model:
         t = self.tape
         if not n & 1:
             first = [0, 4, 8, 16][n >> 1 & 3]
-            if not t or t["first"] != first:
+            fresh, new = not t or t["first"] != first, (c, self.lv >> first & 15)
+            if not t:
                 # clocks of a listener go on after a jump, back tells how far tape is behind these
-                back = t["at"] + t["back"] - c if t else 0
-                t = self.tape = {"first": first, "changes": [(c, self.lv >> first & 15)], "at": c, "back": back,
-                                 "speed": 8, "lag": -self.heard[0], "held": 0, "still": 0}
-            t["mark"] = t["at"] if th.mode.tape else c
+                t = self.tape = {"first": first, "changes": [new], "at": c, "back": 0, "speed": 8,
+                                 "lag": -self.heard[0], "held": 0, "still": 0}
+            elif fresh:         # play goes on through what it has of older wires
+                t["first"] = first
+                t["changes"].append(new)
+            t["mark"] = c if fresh or not th.mode.tape else t["at"]
         elif not t or sum(at > t["mark"] for at, _ in t["changes"]) >= 511:
             return self.refute(th)
         else:
