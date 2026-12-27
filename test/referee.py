@@ -83,6 +83,7 @@ def cases():
     import lin
     import onewire
     import test_aud
+    import test_avr_pdi
     import test_can
     import test_flash
     import test_midi
@@ -329,6 +330,9 @@ def cases():
     yield ("swim", "test_swim", "swim_host/rate=1.05", 2e7, "swim:swim=io0",
            r"swim-1: (enter sequence|synchronization frame|system reset|(?:read|write) on-the-fly|byte count 0x..|"
            r"address 0x.{6}|0x..|n?ack)$", test_swim.heard())
+    yield ("avr_pdi", "test_avr_pdi", "pdi_host/half=30", 1e7, "avr_pdi:reset=uo0:data=io0",
+           r"avr_pdi-1: ((?:LDS|LD|STS|ST|LDCS|REPEAT|STCS|KEY) .*)$",
+           [x for _, _, names in test_avr_pdi.script() for x in names])
 
 
 def agree(got, want):
@@ -399,6 +403,11 @@ def judge(case, loud=False):
         out = subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.bin", "-I",
                               f"binary:numchannels={len(wires)}:samplerate={int(told)}", "-P", decoders],
                              capture_output=True, text=True)
+        if "no attribute 'samplerate'" in out.stdout + out.stderr:      # only a session file tells a rate early
+            subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.bin", "-I",
+                            f"binary:numchannels={len(wires)}:samplerate={int(told)}", "-o", f"{tmp}/x.sr"])
+            out = subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.sr", "-P", decoders],
+                                 capture_output=True, text=True)
     lines = (out.stdout + out.stderr).splitlines()
     got = [next(filter(None, m.groups())) for m in (re.match(pattern, x) for x in lines) if m]
     ok = agree(got, want)
