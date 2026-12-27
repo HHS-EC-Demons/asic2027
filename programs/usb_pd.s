@@ -154,6 +154,7 @@ hear:   guard off
         mov p, HALF*3/2
         mov q, HALF*2           # no edge for this long after a bit ends a message
         do 1 { edge: get d1 }
+        mov y, io               # a word left there makes next one late
         mode lsb nrzi limit
 look:   do 8 { p: ; edge: get } # skips an edge inside a bit, a 0 differs from last level
         mov y, io
