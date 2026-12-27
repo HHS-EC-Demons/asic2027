@@ -174,6 +174,7 @@ class Rules:
         now, after = When(net, "q"), When(net, "next")
         self.home = now.home
         self.up = {self.home[f"rst_s[{i}]"] for i in range(2)}      # high once reset has ended
+        self.tell = False       # whether to print what a wrong result reads
         self.now = spread(net, matters(now, slots))
         self.after = {f"{flop}.next": cond for flop, cond in spread(net, matters(after, slots)).items()}
         self.usual, self.stays = usual(now, slots), usual(after, slots)
@@ -272,19 +273,41 @@ def unsettled(rules, twin, todo):
 
 def tried(rules, twin, todo):
     """results which differ on random levels"""
-    roll, wrong = random.Random(1), []
+    roll = random.Random(1)
     for _ in range(4):
         inputs = rules.tries(roll)
         a = rules.net.run(inputs, EVERY, *rules.conditions()) | {"0": 0, "1": EVERY}
-        b = twin.run(inputs | {f"s.{n}": v for n, v in a.items()}, EVERY, *set(twin.sure.values())) | {"0": 0}
-        for n in todo:
-            far = twin.want[n][0]
-            clear = b[twin.sure[far]] if far in twin.sure else EVERY
-            if (a[n] ^ b[n] | ~clear) & a[rules.usual] & a[rules.after.get(n, "1")]:
-                wrong.append(n)
-        if wrong:
-            break
-    return wrong
+
+        def differs(names, held=()):
+            """wrong ones of these results, while all levels with these conditions matter"""
+            b = twin.run(inputs | {f"s.{n}": EVERY if n in held else v for n, v in a.items()}, EVERY, *set(twin.sure.values())) | {"0": 0}
+            clear = {n: b[twin.sure[far]] if far in twin.sure else EVERY for n in names for far in [twin.want[n][0]]}
+            return [n for n in names if (a[n] ^ b[n] | ~clear[n]) & a[rules.usual] & a[rules.after.get(n, "1")]]
+
+        if wrong := differs(todo):
+            if rules.tell:
+                blame(rules, wrong, differs)
+            return wrong
+    return []
+
+
+def blame(rules, wrong, differs):
+    """prints which registers each kind of wrong result reads, found by halves"""
+    seen = set()
+    for n in wrong:
+        if (kind := re.sub(r"\d+", "#", n)) in seen:
+            continue
+        seen.add(kind)
+        every = left = sorted(set(rules.now.values()))
+        while len(left) > 1:
+            half = left[:len(left) // 2], left[len(left) // 2:]
+            smaller = [h for h in half if differs([n], set(every) - set(h))]
+            if not smaller:
+                break
+            left = smaller[0]
+        of = [min(rules.net.names[rules.net.flops[f].q], key=len) for f, c in rules.now.items() if c in left]
+        print("  ", min(rules.net.names[rules.net.flops[n[:-5]].q], key=len) if n.endswith(".next") else n,
+              "reads one of", *sorted(of)[:20], flush=True)
 
 
 def proved(rules, twin, todo):
@@ -423,7 +446,7 @@ def main():
     if not always(rules):
         sys.exit("FAIL a rule may stop to hold")
     print("PROVED rules on states hold from reset on", flush=True)
-    twin = ready(mutants.SRC)
+    twin, rules.tell = ready(mutants.SRC), True
     if wrong := unsettled(rules, twin, [n for n in twin.want if not n.endswith(".reset")]):
         sys.exit(f"FAIL {len(wrong)} results may read a level while its condition says no, {group(wrong)}")
     print("PROVED no result reads a register while its level does not matter", flush=True)
