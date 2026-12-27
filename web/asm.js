@@ -145,10 +145,10 @@ function event(text) {
   return v;
 }
 
-function burst(rest) {
-  const m = /^(\d+)\s*((?:stream|now|\s)*)\{(.*)\}$/.exec(rest);
+function burst(rest, names) {
+  const m = /^(\S.*?)\s*((?:\b(?:stream|now)\b\s*)*)\{(.*)\}$/.exec(rest);
   if (!m) stop("write do as do 8 { p: get } or do 8 stream { p: put ; p: get }");
-  const n = Number(m[1]);
+  const n = Number(number(m[1], names));
   const flags = words(m[2]);
   const body = m[3].split(";");
   if (n < 1 || n > 16) stop("do count must be 1 to 16");
@@ -248,7 +248,7 @@ function encode(op, rest, names) {
     if (list.length !== n) stop(`${op} takes ${n} operands, got ${list.length}`);
   };
 
-  if (op === "do") return burst(rest);
+  if (op === "do") return burst(rest, names);
   if (has(ALU, op)) return compute(op, a, need, names);
   if (op === "crc") return crc(a, names);
   if (op === "wire") return encode("mov", `pins, ${wire(rest)}`, names);
