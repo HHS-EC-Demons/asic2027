@@ -13,8 +13,9 @@
   --gold: #ffb43a;
   --ink: #0b1a11;
   --edge: clamp(20px, 4vw, 56px);
-  --out: cubic-bezier(0.16, 1, 0.3, 1);
-  font: 500 17px/1.35 Saira, system-ui, sans-serif;
+  --out: cubic-bezier(0.23, 1, 0.32, 1);
+  --quick: 0.1s; /* all that moves on a page moves this long, and nothing fades */
+  font: 500 16px/1.4 Saira, system-ui, sans-serif;
   background: var(--board);
   color: var(--silk);
 }
@@ -23,25 +24,24 @@
 [hidden] { display: none !important; }
 body { overflow-x: clip; }
 a { color: inherit; text-decoration: none; }
+a, button, input, select { touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; border-radius: 6px; }
 
-header { display: flex; justify-content: space-between; align-items: center; padding: 20px var(--edge); font-size: 20px; font-weight: 700; }
-nav { display: flex; gap: 28px; }
-header :is(a, button) { padding: 8px 0; transition: color 0.2s; }
-header :is(a, button):hover { color: var(--gold); }
+header { display: flex; justify-content: space-between; align-items: center; padding: 10px var(--edge); font-size: 16px; font-weight: 700; }
+nav { display: flex; gap: 24px; }
+header :is(a, button) { padding: 11px 0; }
 
 button, .button {
-  border: 0; border-radius: 9px; padding: 14px 26px; cursor: pointer;
-  background: var(--gold); color: var(--ink); font: 700 20px/1 Saira, system-ui, sans-serif;
-  transition: transform 0.16s var(--out), background-color 0.2s;
+  border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer;
+  background: var(--gold); color: var(--ink); font: 700 15px/1.2 Saira, system-ui, sans-serif;
+  transition: transform var(--quick) var(--out);
 }
-button:hover, .button:hover { background: #ffc766; }
+@media (hover: hover) and (pointer: fine) {
+  header :is(a, button):hover { color: var(--gold); }
+  button:hover, .button:hover { background: #ffc766; }
+}
 button:active, .button:active { transform: scale(0.97); }
 
-@media (max-width: 700px) {
-  header { padding-block: 14px; }
-  nav { gap: 20px; }
-}
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }

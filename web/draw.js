@@ -110,7 +110,7 @@ export class Waves {
     this.layout();
     ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     ctx.clearRect(0, 0, this.w, this.h);
-    ctx.font = `600 14px ${this.font}`;
+    ctx.font = `600 13px ${this.font}`;
     ctx.textBaseline = "middle";
     ctx.lineWidth = 1;
 
