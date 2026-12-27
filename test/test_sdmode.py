@@ -195,10 +195,10 @@ class Card:
             return
         cols, self.block = [list(k) for k in zip(*self.block)], None
         good = all(k[0] == 0 and k[-1] == 1 and k[-17:-1] == bits(crc16(k[1:-17]), 16) for k in cols)
+        good = good and self.spoil is None
         if good:
             flat = [b for row in zip(*(k[1:-17] for k in reversed(cols))) for b in row]
             self.mem[self.at] = [value(flat[i:i + 8]) for i in range(0, 4096, 8)]
-        good = good and self.spoil is None
         told = [0, *bits(2 if good else 5, 3), 1]
         self.show = [[None] * 4] * 2 + [[v, None, None, None] for v in told] + self.low(300 * good)
 
