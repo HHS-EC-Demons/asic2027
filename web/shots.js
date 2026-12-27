@@ -33,7 +33,7 @@ const TALL = {
   pad: shot([-9.6, 1, 0], [13.5, -98, 50], 50, 0.7, 0),
   low: shot([-0.3, 0.3, 0], [3.9, -108, 40], 44, 1, 1),
   screen: shot([8.7, 0.2, 0], [15, -98, 50], 50, 0.8, 1),
-  end: shot([0.38, 0, 3.2], [22, -5, 50], 50, 0.6, 0),
+  end: shot([0.6, 0, 3.4], [23.6, -3, 48], 50, 0.6, 0),
 };
 export const isTall = (aspect) => aspect < 0.85;
 export const shots = (tall) => (tall ? TALL : WIDE);

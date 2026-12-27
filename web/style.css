@@ -35,7 +35,7 @@ form button[type] { left: 20px; width: 180px; }
 
 /* real links lie over large 3D keys at our end, each is as large as its key */
 #more { display: grid; gap: 20px; grid: 170px / repeat(4, 240px); }
-#more.two { grid: 150px 150px / 400px 400px; }
+#more.two { grid: 150px 150px / 360px 360px; }
 #more a { color: transparent; border-radius: 7px; }
 
 /* our 3D screen says what our chip read, so words stand here only when something went wrong or without 3D */

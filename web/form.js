@@ -10,7 +10,7 @@ const RISE = 0.05; // our pad lies on this top and keys stand a bit higher
 // large keys along our board's front edge, four in a row or two by two, style.css has a grid of 100 pixels for each unit
 export const LINKS = {
   wide: { x: 0.38, z: 8.3, w: 2.4, d: 1.7, across: 4 },
-  tall: { x: 0.38, z: 8.15, w: 4, d: 1.5, across: 2 },
+  tall: { x: 0.38, z: 8.15, w: 3.6, d: 1.5, across: 2 },
 };
 export const GAP = 0.2, HIGH = 0.36; // between two of these, and how high one stands
 
