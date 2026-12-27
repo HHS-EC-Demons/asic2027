@@ -3,6 +3,7 @@
 
 import copy
 import time
+from collections import Counter
 
 import cocotb
 from cocotb.triggers import First, ReadOnly, RisingEdge, Timer
@@ -38,9 +39,11 @@ class Bench:
         self.outside = 0xFF     # uio levels from outside
 
         core, ram = dut.user_project.u_core, "i_SRAM_1P_behavioral_bm_bist"
+        self.host = dut.user_project.u_host
         self.code = getattr(core.u_imem.ram, ram).memory
         self.data = getattr(core.u_dmem.ram, ram).memory
-        self.core, self.issued, self.born = core, {}, []
+        self.core, self.issued, self.asked, self.answers = core, {}, [], {}
+        self.near = Counter()   # stops of threads, of copies on their way, and beside a failed claim
 
     def load(self, prog, code=True):
         """writes straight to memory, a host needs 256 clocks per instruction"""
@@ -71,7 +74,9 @@ class Bench:
         cocotb.start_soon(self.watch())
         for signal in self.core.x_live, self.core.x_tid:
             cocotb.start_soon(self.hear(signal))
-        cocotb.start_soon(self.births())
+        for signal in self.core.h_ack, self.core.h_irq_clr:
+            cocotb.start_soon(self.serve(signal))
+        cocotb.start_soon(self.answer())
         for signal in self.core.t_live, self.core.tl:
             cocotb.start_soon(self.hear_tape(signal))
 
@@ -85,13 +90,42 @@ class Bench:
             if str(x.x_live.value) == "1":
                 self.issued[self.clock()] = int(x.x_tid.value), str(x.x_wait.value) == "1", int(x.x_pc.value)
 
-    async def births(self):
-        """notes when a host starts a thread, its first delay counts from there"""
+    async def serve(self, signal):
+        """notes what a host asks for, on a clock when our chip serves it"""
+        x, h = self.core, self.host
         while True:
-            await self.core.h_took.value_change
+            await signal.value_change
             await ReadOnly()
-            if str(self.core.h_took.value) == "1":
-                self.born.append(self.clock() + 1)
+            if str(signal.value) != "1":
+                continue
+            done = {"start": x.h_took, "reg": x.h_rgo} | dict.fromkeys(("push", "pull", "dmem_rd", "dmem_wr"), x.h_mem)
+            kinds = ["irq_clr"] if signal is x.h_irq_clr else [
+                k for k in ASKS if str(getattr(h, "h_" + k).value) == "1" and str(done.get(k, x.h_ack).value) == "1"]
+            if "stop" in kinds:
+                for name in "alive", "fill", "refute":
+                    self.near[f"stop {name}"] += int(getattr(x, name).value) & int(h.h_wdata.value) > 0
+            for k in kinds:
+                self.asked.append((self.clock(), k, *(int(r.value) for r in (h.h_id, h.h_addr, h.h_wdata))))
+
+    async def answer(self):
+        x = self.core
+        while True:
+            await x.h_done.value_change
+            await ReadOnly()
+            if str(x.h_done.value) == "1":
+                k = next((k for k, kind, *_ in reversed(self.asked) if kind in READS), None)
+                self.answers[k] = int(x.h_rdata.value) if str(x.h_valid.value) == "1" else "nothing"
+
+    def ask(self, kind, who, addr, word):
+        """leaves a request where our host port would, right between two clock edges"""
+        h = self.host
+        waits = [k for k in ASKS if str(getattr(h, "h_" + k).value) == "1"]
+        if waits not in ([], ["start"]) or self.clock() - self.asked[-1][0] < 8:
+            return                      # an older one goes first, with its answer
+        h.h_id.value, h.h_addr.value = who, addr
+        if kind not in (*READS, "irq_clr"):         # any other command drops a start that waits
+            h.h_start.value, h.h_wdata.value = 0, word
+        getattr(h, "h_" + kind).value = 1
 
     async def hear_tape(self, signal):
         """notes how far tape time is from real time, its levels, and whether it plays"""
@@ -119,7 +153,7 @@ class Bench:
         self.level()                    # chip drives nothing any more
         self.zero = get_sim_time("ps")
         self.pads = self.now()
-        self.trace, self.issued, self.tape, self.off, self.born = {}, {}, {}, 0, []
+        self.trace, self.issued, self.tape, self.off, self.asked, self.answers = {}, {}, {}, 0, [], {}
         await self.c.cycles(6)
 
     def level(self):
@@ -146,12 +180,14 @@ class Bench:
             self.pads = new
             self.level()
 
-    async def play(self, waves):
-        """waves hold clock, wire, level in order of time"""
-        for k, w, v in waves:
+    async def play(self, waves, asks=()):
+        """waves hold clock, wire, level, and asks hold clock and a request"""
+        for k, w, v in sorted([*waves, *((k, 99, x) for k, *x in asks)]):
             if k > self.clock():
                 await self.c.cycles(k - self.clock())
-            if w < 8:
+            if w == 99:
+                self.ask(*v)
+            elif w < 8:
                 self.outside = self.outside & ~(1 << w) | v << w
                 self.level()
             else:
@@ -162,8 +198,8 @@ class Case:
     """one program, its input levels over time, and where to look afterwards"""
 
     def __init__(self, prog, waves, starts=(0,), ui=0, uio=0xFF, end=2000, mem=(), regs=(),
-                 polys=POLYS, peek=False):
-        self.prog, self.waves, self.starts = prog, sorted(waves), starts
+                 polys=POLYS, peek=False, asks=()):
+        self.prog, self.waves, self.starts, self.asks = prog, sorted(waves), starts, asks
         self.ui, self.uio, self.end = ui, uio, end      # end counts clocks after first wave
         self.mem, self.regs, self.polys = mem, regs, polys
         self.peek = peek        # look inside instead of asking as a host, threads may still run
@@ -192,18 +228,19 @@ async def on_rtl(b, case, load=True):
     if case.polys != POLYS:
         await c.frame(10, addr=0, words=[p >> s & 0xFFFF for p in case.polys for s in (0, 16)])
     s = Seen()
-    s.begin = b.clock()
     await c.frame(6, words=list(case.starts))
     ready = time.time()
     await c.cycles(80 + 24 * len(case.starts))    # time for slow threads to get ready
-    s.zero, s.born = b.clock(), list(b.born)
-    await b.play([(s.zero + k, w, v) for k, w, v in case.waves])
+    s.zero = b.clock()
+    await b.play([(s.zero + k, w, v) for k, w, v in case.waves], [(s.zero + k, *x) for k, *x in case.asks])
     await c.cycles(s.zero + case.end - b.clock())
     ran = time.time()
     s.trace = tidy(b.trace)
     # an instruction on this very clock has done nothing yet
     s.issued = [(slot, k, wait, pc) for k, (slot, wait, pc) in b.issued.items() if k < b.clock()]
     s.tape = [(k, v) for k, v in b.tape.items() if k < b.clock()]
+    s.asked = [x for x in b.asked if x[0] < b.clock()]
+    s.answers = {k: v for k, v in b.answers.items() if k < b.clock() - 5}
     s.mem = {a: int(b.data[a].value) for first, n in case.mem for a in range(first, first + n)}
     if case.peek:
         s.status, s.queues = b.state()
@@ -230,11 +267,16 @@ def on_model(case, rtl, timing, kind=Model):
     m.outside &= 0xFFFF
     if timing.exact:
         m.lv = m.was = m.lv & ~(15 << 20)       # tape starts low
-    for k, v in rtl.tape if timing.exact else ():
-        m.later(k, "tape", None, v)
-    m.run(rtl.begin)
-    for pc, t in zip(case.starts, rtl.born, strict=True):
-        m.start(pc).t = t
+    if timing.exact:
+        for k, v in rtl.tape:
+            m.later(k, "tape", None, v)
+        for k, *v in rtl.asked:
+            m.later(k, "host", None, v)
+    else:
+        for k, kind, _, _, pc in rtl.asked:
+            if kind == "start":
+                m.run(k)
+                m.start(pc & 511).t = k + 1
     m.wave((zero + k, w, v) for k, w, v in case.waves)
     m.run(zero + case.end)
     if timing.exact:
@@ -244,7 +286,7 @@ def on_model(case, rtl, timing, kind=Model):
     if timing.exact:
         s.stuck = [t for t, th in m.threads.items()
                    if th.ready == NEVER and t not in rtl.awake and not m.waits(th, m.code[th.pc & 511])]
-        s.path, s.odd, s.clash = m.timing, m.odd[:3], m.clash
+        s.path, s.odd, s.clash, s.answers = m.timing, m.odd[:3], m.clash, m.answers
         return s
     # a host reads slowly, so results that still change have no value
     m.run(zero + case.end + LATER)
@@ -347,6 +389,12 @@ def replay(rtl, case, kind=Model):
     """a model whose instructions and tape run on same clocks as in rtl has to agree on everything"""
     m = on_model(case, rtl, Heard(rtl.issued), kind)
     bad, count = differences(rtl, [m])
+    for k, kind, who, addr, _ in rtl.asked:
+        want, got = m.answers.get(k), rtl.answers.get(k)
+        if None not in (want, got):
+            count["exact"] += 1
+            if want != got:
+                bad.append(f"host {kind} of {who} {addr} at {k - rtl.zero} rtl {got} model {want}")
     return m, bad + m.odd + paths(rtl, m.path) + [f"alive {t} could go on but never does on rtl" for t in m.stuck], count
 
 
