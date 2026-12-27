@@ -461,7 +461,7 @@ class Model:
     def round(self, th, b):
         """every round moves one bit, unless that bit was stuffed"""
         m = th.mode
-        b.round += not b.extra
+        b.round += not b.extra and b.round < b.n     # a last round goes on until its stuffed bit moved
         b.extra = False
         due = m.stuff and th.count >= m.stuff and b.counter is not None
         if b.round < b.n or due:
