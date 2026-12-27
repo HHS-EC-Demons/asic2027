@@ -451,6 +451,18 @@ def pick(raw, wires, rate):
     return bytes(sum(b << i for i, b in enumerate(row)) for row in zip(*cols))
 
 
+pick_8 = pick
+
+
+def pick(raw, wires, rate):
+    """a bus of more than 8 wires takes two bytes a sample"""
+    if len(wires) <= 8:
+        return pick_8(raw, wires, rate)
+    out = bytearray(len(raw) // 3 * 2)
+    out[::2], out[1::2] = pick_8(raw, wires[:8], rate), pick_8(raw, wires[8:], rate)
+    return bytes(out)
+
+
 def judge(case, loud=False):
     name, module, which, rate, decoders, pattern, want = case
     rate, told = rate if isinstance(rate, tuple) else (rate, rate)
