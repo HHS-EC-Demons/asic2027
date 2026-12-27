@@ -18,6 +18,9 @@ OUT = {i: f"uio{i}" for i in range(8)} | {8 + i: f"uo{i}" for i in range(6)}
 PACES = [Timing(3, 3), Timing(18, 18), Timing(3, 18, 1), Timing(3, 8, 2), Timing(6, 12, 3)]
 MORE = [Mixed(3, 18, i) for i in range(40)]
 LATER = 20000           # clocks after which a result has to be the same still
+ASKS = ("start", "stop", "push", "pull", "dmem_rd", "dmem_wr", "imem", "reg", "poly")      # by a host
+READS = "pull", "dmem_rd", "reg"
+STEPS = ("pc", "run", "ph", "first", "rem", "hs", "late", "rf", "ck", "in", "rc", "dv", "doe", "pins", "mode", "p", "q")
 REGS = {"x": 0, "y": 1, "z": 2, "p": 3, "q": 4, "h": 7, "pins": 8, "mode": 9, "guard": 10}      # a host reads five
 
 
@@ -257,6 +260,32 @@ async def on_rtl(b, case, load=True):
                     for q in range(8) if s.status["queues"] >> q & 1}
     s.took = {"load": ready - began, "run": ran - ready, "read": time.time() - ran}
     return s
+
+
+async def steps(b, case):
+    """state of each thread on rtl, a row for each clock when something other than time changed"""
+    rows, last = [], {}
+
+    async def look():
+        while True:
+            await RisingEdge(b.dut.clk)
+            await ReadOnly()
+            alive = b.core.alive.value
+            if not alive.is_resolvable:
+                continue
+            for t in (t for t in range(16) if int(alive) >> t & 1 or t in last):
+                x = b.core.slot[t].t
+                now = [str(x.alive.value), *(getattr(x, name).value for name in STEPS)]
+                now = [f"{int(v):x}" if hasattr(v, "is_resolvable") and v.is_resolvable else str(v) for v in now]
+                if last.get(t) != now:
+                    old, last[t] = last.get(t, [None] * len(now)), now
+                    ago = int(x.ago.value)
+                    rows.append((b.clock(), t, ago - (ago >> 16 << 17), " ".join(
+                        f"{name} {v}" for name, v, o in zip(("alive", *STEPS), now, old) if v != o)))
+    task = cocotb.start_soon(look())
+    rtl = await on_rtl(b, case)
+    task.cancel()
+    return [(k - rtl.zero, *x) for k, *x in rows]
 
 
 def on_model(case, rtl, timing, kind=Model):
