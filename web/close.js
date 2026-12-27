@@ -1,6 +1,8 @@
 // a close look at one letter in our chip, real shapes of every cell and wire around eight flip-flops that hold it
 import * as THREE from "three";
-import { font } from "./signs.js";
+import { Blocks } from "./blocks.js";
+import { Word, drape } from "./letters.js";
+import { clamp, shot } from "./shots.js";
 import { INSIDE, Switches, wiring } from "./switches.js";
 import { RING, STEP, VIA, seat } from "./tile.js";
 import { NONE, ROW } from "./unpack.js";
@@ -14,8 +16,6 @@ const LOOKS = [
   [0.03, 0.2, 0.12, 0.6, 0], [0.5, 0.46, 0.34, 0.5, 0], [0.62, 0.42, 0.2, 0.4, 1], [0.95, 0.56, 0.22, 0.35, 1], [0.3, 0.2, 0.1, 0.6, 0], [0.3, 0.2, 0.1, 0.6, 0],
   [0.62, 0.42, 0.2, 0.4, 1], [0.98, 0.62, 0.26, 0.3, 1], [0.62, 0.42, 0.2, 0.4, 1], [1, 0.68, 0.32, 0.25, 1], [0.62, 0.42, 0.2, 0.4, 1], [1, 0.74, 0.4, 0.2, 1],
 ];
-
-const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
 // low and high end of each sort of shape, floors move apart as spread grows
 function floors(spread) {
@@ -173,68 +173,6 @@ function strings(shared) {
   return mesh;
 }
 
-// ---- a sign with one letter over its eight bits ----
-const PLATE = [52, 36]; // dots
-function plate(shared) {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-    uniforms: { ...shared, font: { value: font() } }, transparent: true, depthTest: false, depthWrite: false,
-    vertexShader: `uniform vec3 middle; uniform float dot_; varying vec2 vAt;
-      void main() {
-        vec4 at = modelViewMatrix * vec4(middle, 1.0);
-        float size = length(modelViewMatrix[0].xyz) * dot_;
-        at.xy += position.xy * vec2(${PLATE.map((v) => v.toFixed(1))}) * size;
-        vAt = uv;
-        gl_Position = projectionMatrix * at;
-      }`,
-    fragmentShader: `varying vec2 vAt; uniform sampler2D font; uniform float now, show, soft, code, whole; uniform vec2 kept[8];
-      float ink(float code, vec2 spot) { return texture2D(font, vec2(code * 6.0 + spot.x + 0.5, spot.y + 0.5) / vec2(1536.0, 8.0)).r; }
-      float dotted(vec2 at) { vec2 c = abs(fract(at) - 0.5); return 1.0 - smoothstep(0.4, 0.5, max(c.x, c.y)); }
-      void main() {
-        vec2 full = vec2(${PLATE.map((v) => v.toFixed(1))}), grid = vec2(vAt.x, 1.0 - vAt.y) * full;
-        float on = 0.0;
-        vec2 big = (grid - vec2(18.5, 2.5)) / 3.0, low = grid - vec2(2.5, 26.5);
-        if (min(big.x, big.y) >= 0.0 && big.x < 5.0 && big.y < 7.0) {
-          float age = now - whole;
-          on = ink(code, floor(big)) * dotted(big) * (age < 0.0 ? 0.1 : 1.0 + exp(-age * 9.0) * 3.0);
-        }
-        if (min(low.x, low.y) >= 0.0 && low.x < 47.0 && low.y < 7.0) {
-          vec2 bit = kept[7 - int(low.x / 6.0)];
-          float age = now - bit.x - 0.14;
-          if (bit.y >= 0.0 && age > 0.0) on = ink(48.0 + bit.y, floor(vec2(mod(low.x, 6.0), low.y))) * dotted(low) * (0.2 + bit.y * 0.8 + exp(-age * 9.0) * 2.0);
-        }
-        vec2 shade = smoothstep(vec2(0.0), vec2(9.0, 8.0), min(grid, full - grid));
-        gl_FragColor = vec4(mix(vec3(0.003, 0.014, 0.009), vec3(4.4, 2.3, 0.55), min(on, 1.0)) * max(1.0, on), show * (1.0 - soft) * max(0.72 * shade.x * shade.y, min(on, 1.0)));
-      }`,
-  }));
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 8;
-  return mesh;
-}
-
-// ---- a bit of its own, once we are down at one flip-flop ----
-function digit(shared) {
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
-    uniforms: { ...shared, font: { value: font() } }, transparent: true, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `uniform vec3 star; uniform float dots; varying vec2 vAt;
-      void main() {
-        vec4 at = modelViewMatrix * vec4(star, 1.0);
-        at.xy += position.xy * vec2(5.0, 7.0) * length(modelViewMatrix[0].xyz) * dots;
-        vAt = uv;
-        gl_Position = projectionMatrix * at;
-      }`,
-    fragmentShader: `varying vec2 vAt; uniform sampler2D font; uniform vec2 bit; uniform float now, soft;
-      void main() {
-        vec2 at = vec2(vAt.x, 1.0 - vAt.y) * vec2(5.0, 7.0), c = abs(fract(at) - 0.5);
-        float age = now - bit.x, on = texture2D(font, vec2((48.0 + max(bit.y, 0.0)) * 6.0 + floor(at.x) + 0.5, floor(at.y) + 0.5) / vec2(1536.0, 8.0)).r;
-        if (bit.y < 0.0) discard;
-        gl_FragColor = vec4(vec3(4.4, 2.3, 0.55) * on * (1.0 - smoothstep(0.4, 0.5, max(c.x, c.y))) * (0.12 + bit.y * 0.8 + exp(-max(age, 0.0) * 9.0) * 1.6) * soft, 1.0);
-      }`,
-  }));
-  mesh.frustumCulled = false;
-  mesh.renderOrder = 8;
-  return mesh;
-}
-
 const CLOCK = 1667; // one clock of our chip in 10 ps
 const BEAT = 0.16; // seconds for one clock here
 const SKIP = 0.08; // and to rush on to its next bit
@@ -249,10 +187,9 @@ export class Close {
     this.shared = {
       waves: { value: null }, now: { value: 0 }, slow: { value: 200 }, floors: list(12, () => new THREE.Vector2()), cut: { value: -999 }, reach: { value: 0 },
       tints: { value: LOOKS.map((l) => new THREE.Vector3(...l)) }, skins: { value: LOOKS.map((l) => new THREE.Vector2(l[3], l[4])) },
-      eye: { value: new THREE.Vector3() }, top: { value: 4 }, haze: { value: 0 }, power: { value: 0 }, soft: { value: 0 }, best: { value: 0 }, star: { value: new THREE.Vector3() }, dots: { value: 0.4 }, bit: { value: new THREE.Vector2(0, -1) },
+      eye: { value: new THREE.Vector3() }, top: { value: 4 }, haze: { value: 0 }, power: { value: 0 }, soft: { value: 0 }, best: { value: 0 },
       places: list(8, () => new THREE.Vector4()),
-      tops: list(8, () => new THREE.Vector3()), feet: list(8, () => new THREE.Vector3()), kept: list(8, () => new THREE.Vector2(0, -1)),
-      middle: { value: new THREE.Vector3() }, dot_: { value: 1 }, show: { value: 0 }, code: { value: 32 }, whole: { value: 1e9 }, pixel: { value: 0.001 },
+      tops: list(8, () => new THREE.Vector3()), feet: list(8, () => new THREE.Vector3()), kept: list(8, () => new THREE.Vector2(0, -1)), show: { value: 0 }, pixel: { value: 0.001 },
     };
     const material = new THREE.ShaderMaterial({ ...SHAPES, uniforms: this.shared, side: THREE.DoubleSide });
     this.halls = [0, 1, 2].map((i) => {
@@ -261,8 +198,14 @@ export class Close {
       mesh.renderOrder = -i; // upper halls first
       return mesh;
     });
-    this.group.add(...this.halls, marks(this.shared), strings(this.shared), plate(this.shared), digit(this.shared));
-    this.right = new THREE.Vector3();
+    this.group.add(...this.halls, marks(this.shared), strings(this.shared));
+    this.sign = new Blocks(this.group, 9); // a letter over its eight bits
+    this.digit = new Blocks(this.group, 1); // a bit of its own, once we are down at one flip-flop
+    // a word lies on wires, in a world where y goes up
+    const flat = new THREE.Group();
+    flat.rotation.x = Math.PI / 2;
+    this.word = new Word(flat, "Switching", { em: 1, deep: 1 });
+    this.group.add(flat);
     die.group.add(this.group);
   }
 
@@ -278,16 +221,29 @@ export class Close {
   }
 
   // where a camera stands for all eight bits, then for one of them
-  shots(shot, tall) {
+  shots(tall) {
     if (!this.seat) return [];
-    const { die, seat: { x, y, wide, mid, span } } = this, RAD = Math.PI / 180;
+    const { die, seat: { x, y, wide, mid, span } } = this;
     this.tall = tall;
-    const from = (to, far, turn, up) => [to.x + Math.sin(turn * RAD) * Math.cos(up * RAD) * far * die.k, to.y + Math.sin(up * RAD) * far * die.k, to.z + Math.cos(turn * RAD) * Math.cos(up * RAD) * far * die.k];
     const letter = die.at(mid[0], mid[1], span * (tall ? 0.26 : 0.16)), one = die.at(x + wide / 2, y + ROW * 0.5, 2.3);
     return [
-      shot(from(letter, span * (tall ? 3.6 : 2.4), -24, 40), letter.toArray(), tall ? 42 : 32, 0.9, 1),
-      shot(from(one, tall ? 40 : 21, 16, 25), one.toArray(), tall ? 42 : 34, 0.7, 1),
+      shot(letter.toArray(), [span * (tall ? 3.6 : 2.4) * die.k, -24, 40], tall ? 42 : 32, 0.9, 1),
+      shot(one.toArray(), [(tall ? 40 : 21) * die.k, 16, 25], tall ? 42 : 34, 0.7, 1),
     ];
+  }
+
+  // our word lies in front of a letter's flip-flops and bends over every wire below
+  say() {
+    const { word, tall, origin, seat: { mid, span }, tile: { halls } } = this, em = span * (tall ? 0.12 : 0.11), all = floors(1);
+    word.size(em, em * 0.12);
+    const x = mid[0] - origin[0] - (tall ? word.long / 2 : span * 0.5), z = origin[1] - mid[1] + span * (tall ? 0.62 : 0.5), boxes = [];
+    for (const { box, what } of halls) {
+      for (let i = 0; i < what.length; i += 4) {
+        const [x0, y0, x1, y1] = box.subarray(i, i + 4);
+        if (x1 > x - em && x0 < x + word.long + em && -y0 > z - em * 1.4 && -y1 < z + em) boxes.push([(x0 + x1) / 2, -(y0 + y1) / 2, x1 - x0, y1 - y0, all[what[i] & 255][1]]);
+      }
+    }
+    word.lay({ x, z }, drape(boxes, [x - em, z - em * 1.4, word.long + em * 2, em * 2.4], em / 24, 1));
   }
 
   build() {
@@ -329,6 +285,7 @@ export class Close {
     this.beats = [...this.readers.keys()].filter((net) => beats.has(net)).map((net) => [net, beats.get(net)]);
     feet.forEach(([x, y], b) => shared.feet.value[b].set(x - origin[0], y - origin[1], 1.2));
     cells.forEach(({ x, y, wide }, b) => shared.places.value[b].set(x - origin[0], y - origin[1], wide, ROW));
+    this.say();
     this.restart();
   }
 
@@ -339,7 +296,6 @@ export class Close {
     this.wave[net * 2] = when;
     this.wave[net * 2 + 1] = level;
     this.map.needsUpdate = true;
-    if (net === this.seat.nets[this.seat.star]) this.shared.bit.value.set(when, level); // what our flip-flop holds
   }
 
   // transistors of one cell follow its inputs, whatever is inside moves a moment later
@@ -359,8 +315,7 @@ export class Close {
   // ---- one letter, bit after bit ----
   restart() {
     Object.assign(this, { t: 0, window: -1, events: [], next: 0 });
-    this.shared.code.value = this.story.bytes[this.letter];
-    this.shared.whole.value = 1e9;
+    this.whole = Infinity;
     for (const kept of this.shared.kept.value) kept.set(0, -1);
   }
 
@@ -381,7 +336,7 @@ export class Close {
   }
 
   play(dt) {
-    const { reel, story: { bytes }, letter, shared: { kept, whole } } = this, bits = reel.close[letter];
+    const { reel, story: { bytes }, letter, shared: { kept } } = this, bits = reel.close[letter];
     if (!bits) return reel.look(letter);
     reel.look((letter + 1) % bytes.length);
     if (this.calm) return this.still(bits);
@@ -397,7 +352,7 @@ export class Close {
       const { bit, value } = bits[b];
       if (kept.value[bit].y < 0 && this.t - b * long > SKIP + BEAT) kept.value[bit].set(this.now, value);
     }
-    if (i >= bits.length && whole.value > this.now + 1) whole.value = this.now;
+    if (i >= bits.length) this.whole = Math.min(this.whole, this.now);
     if (this.t > long * bits.length + REST) {
       this.letter = (letter + 1) % bytes.length;
       this.restart();
@@ -411,7 +366,25 @@ export class Close {
     for (const [, net, level] of this.events) this.change(net, level, 0);
     for (const { bit, value } of bits) this.shared.kept.value[bit].set(-9, value);
     for (let i = 0; i < this.wave.length; i += 2) this.wave[i] = -1000;
-    this.shared.whole.value = -9;
+    this.whole = -9;
+  }
+
+  // our letter stands over its eight bits, each on a string from its flip-flop, and one bit stands in front of its own flip-flop
+  write() {
+    const { tall, now, whole, story, origin, seat: { mid, span, star, nets, x, y, wide }, shared: { kept, tops } } = this;
+    const bits = kept.value.map(({ x: when, y: value }) => (now > when + 0.14 ? value : -1)), one = this.level[nets[star]], done = now >= whole;
+    const key = [this.letter, tall, ...bits, one, done, ...origin].join();
+    if (key === this.wrote) return;
+    this.wrote = key;
+    const size = span * (tall ? 0.64 : 0.44) / 52, up = span * 0.3, [mx, my] = mid.map((v, i) => v - origin[i]), all = [];
+    all.push({ code: story.bytes[this.letter], x: mx, y: my, z: up + size * 9.5, size: size * 3, lit: Number(done) });
+    bits.forEach((value, b) => {
+      const x = mx + (3.5 - b) * 6 * size;
+      tops.value[b].set(x, my, up);
+      if (value >= 0) all.push({ code: 48 + value, x, y: my, z: up, size, lit: value ? 1 : 0.3 });
+    });
+    this.sign.write(all);
+    this.digit.write([{ code: 48 + one, x: x - origin[0] + (tall ? wide * 0.5 + 5 : wide * 0.8), y: y - origin[1] - (tall ? 8 : 2.4), z: 0.1, size: tall ? 0.46 : 0.26, lit: one ? 1 : 0.3 }]);
   }
 
   // far is a distance of our camera in micrometres
@@ -431,9 +404,6 @@ export class Close {
     const deep = share(span * 1.5, this.tall ? 46 : 25), soft = this.deep = shared.soft.value = deep * deep * (3 - 2 * deep), all = floors(1 + soft * 1.9);
     all.forEach((f, i) => shared.floors.value[i].set(...f));
     shared.top.value = all[11][1];
-    // its digit stands on our floor in front of our flip-flop
-    shared.star.value.set(seat.x - origin[0] + (this.tall ? seat.wide * 0.5 + 5 : seat.wide * 0.8), seat.y - origin[1] - (this.tall ? 8 : 2.4), 1.3);
-    shared.dots.value = this.tall ? 0.46 : 0.26;
     shared.haze.value = soft / far * 0.55;
     shared.eye.value.copy(camera.position);
     this.group.worldToLocal(shared.eye.value);
@@ -441,15 +411,10 @@ export class Close {
     shared.slow.value = Math.max(40, far * 4);
     shared.pixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / height;
     shared.show.value = share(span * 6, span * 3);
-    // our sign stands over all eight, its digits hang on strings
-    const size = span * (this.tall ? 0.64 : 0.44) / PLATE[0], up = span * 0.3, right = this.right.setFromMatrixColumn(camera.matrixWorld, 0);
-    shared.dot_.value = size;
-    shared.middle.value.set(mid[0] - origin[0], mid[1] - origin[1], up + PLATE[1] * size * 0.5);
-    for (let b = 0; b < 8; b++) {
-      const side = (3.5 - b) * 6 * size;
-      shared.tops.value[b].set(shared.middle.value.x + right.x * side, shared.middle.value.y - right.z * side, up);
-    }
     this.play(dt);
+    this.write();
+    this.sign.show(shared.show.value * (1 - soft));
+    this.digit.show(soft);
     // what lies on silicon is hidden from afar
     const wide = far * 1.7 + 14, seen = [Math.min(wide, Math.max(0, (190 - far) * 0.9)), wide, wide];
     this.halls.forEach((mesh, i) => {
