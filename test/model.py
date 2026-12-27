@@ -182,6 +182,7 @@ class Thread:
     def __init__(self, slot, pc):
         self.slot, self.pc = slot, pc
         self.r = [0] * 16
+        self.r[PINS] = 0x7FFF   # no wire yet
         self.mode = Mode(0)
         self.t = self.late = 0
         self.run = None
