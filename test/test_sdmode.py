@@ -79,7 +79,8 @@ class Card:
         self.say = []               # levels to come on cmd, one for each falling clk
         self.show = []              # and on dat0 to dat3
         self.block = None           # levels of dat0 to dat3 while a host writes
-        self.at = self.rest = self.early = 0
+        self.at = self.rest = self.idle = 0
+        self.least = 74             # clocks a host has to give before a next command
         self.fastest = 10**12
         self.spoil = None           # wire on which a block goes wrong
         self.lie = self.quiet = self.stuck = False
@@ -113,14 +114,15 @@ class Card:
         if self.say:
             return
         if not self.cmd and cmd:
-            self.early += 1
+            self.idle += 1
             return
         self.cmd.append(cmd)
         if len(self.cmd) == 48:
             v, self.cmd = value(self.cmd), []
             assert v >> 46 == 1 and v & 255 == crc7(v >> 8, 5) << 1 | 1, f"bad command {v:012x}"
-            assert self.early >= 74, "too few clocks before a first command"
+            assert self.idle >= self.least, "too few clocks before a command"
             self.command(v >> 40 & 63, v >> 8 & 0xFFFFFFFF)
+            self.idle, self.least = 0, 8 + bool(self.say)       # an end bit of an answer counts too
 
     def answer(self, n, arg, check=True):
         v = n << 32 | arg
