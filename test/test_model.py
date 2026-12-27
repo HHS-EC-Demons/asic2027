@@ -1632,6 +1632,117 @@ here:   dec x, here
 bad:    mov x, 1
         st x, [0]
 """)
+ask("push before a rival ends", """
+        wire in=ui1
+        mov p, 300
+        fork 2
+        bne x, 0, wrong
+        push 1, p               # blocks until 300
+        mov x, 1
+        st x, [0]
+        halt
+wrong:  do 1 { p: is1 }
+""")
+ask("push and pin far behind", """
+        wire in=tape0 ck=tape0
+        mode tape
+        mov p, 300
+        mark ui0
+        do 1 { p: }
+        rewind 1                # stays 300 clocks behind
+        fork 2
+        bne x, 0, wrong
+        push 1, p               # once alone
+        st p, [0]
+        pin uo1, low            # never
+        st p, [1]
+        halt
+wrong:  do 1 { p: is1 }
+""")
+for how, first in {"on tape": "mark ui0", "before any mark": "mov x, 0"}.items():
+    w = "ui0" if "ui0" in first else "uio0"
+    ask(f"fork {how}", f"""
+        wire in=tape0 ck=tape0
+        mode tape
+        mov p, 100
+        {first}
+        do 1 {{ edge: }}
+        fork 2
+        mov y, t
+        st y, [my]
+        do 1 {{ p: }}
+        mov y, t
+        st y, [my+1]
+""", {w: [150]}, mem=[(256, 2), (272, 2)])
+ask("fork beside a slow tape", """
+        wire ck=ui1 out=uo0
+        spawn other
+        mov p, 1500
+        do 1 { p: }
+        fork 2
+        claim x == 1
+        do 1 { p: d0 }
+        halt
+other:  wire in=tape0 ck=tape0
+        mov p, 1000
+        mark ui0
+        do 1 { p: }
+        mode tape
+        rewind 1                # stays 1000 clocks behind
+        do 1 { edge: }
+        mov x, 1
+        st x, [0]
+""", {"ui0": [2500]}, end=5000)
+ask("mark again far behind", """
+        wire in=tape0 ck=tape0
+        mode tape
+        mov p, 1600
+        mark ui0
+        do 1 { p: }             # three edges pass
+        rewind 1
+        do 1 { edge: }
+        mark ui0                # after its first edge
+        do 1 { edge: }
+        mov x, t
+        do 1 { edge: }
+        sub x, t, x
+        st x, [0]
+        rewind 1
+        do 1 { edge: }
+        mov x, t
+        do 1 { edge: }
+        sub x, t, x
+        st x, [1]
+""", {"ui0": [300, 700, 1200]}, end=6000)
+ask("rewind by a thread in real time", """
+        mark ui0
+        spawn other
+        mov p, 1000
+        do 1 { p: }
+        rewind 8
+        halt
+other:  wire ck=tape0
+        mode tape
+        do 3 { edge: }          # a third one is its first again
+        mov x, t
+        do 1 { edge: }
+        sub x, t, x
+        st x, [0]
+""", {"ui0": [200, 500]}, end=3000)
+ask("words on tape beside long sums", """
+        wire in=tape0
+        mode tape
+        mov p, 20
+        mov z, 7
+        mark ui0
+        do 4 stream { p: get }
+loop:   mov x, io
+        mov q, 40
+here:   dec q, here             # longer than a word
+        st x, [z]
+        dec z, loop
+        idle
+""", {"ui0": [50, 90, 110, 170, 230, 250, 310, 370, 390, 410, 530, 550]}, end=3000)
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
