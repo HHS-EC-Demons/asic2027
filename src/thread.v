@@ -278,7 +278,7 @@ module thread #(
       W_IN:    wake = (hs == H_IN) | rf;
       W_EMPTY: wake = (hs == H_EMPTY) | ((hs == H_IN) & ~run) | rf;
       W_SOLO:  wake = wch[0] ? act : solo;
-      W_SOME:  wake = q_in & (q_at == wch);
+      W_SOME:  wake = (q_in & (q_at == wch)) | (rf & str);  // look once more after a failed stream
       W_ROOM:  wake = q_out & (q_at == wch);
       default: wake = 1'b1;
     endcase
@@ -425,6 +425,7 @@ module thread #(
         end
       end else if (wake) begin
         w <= W_NONE;
+        if (rf) str <= 1'b0;
       end
       if (x_here & x_idle) rf <= 1'b0;
       if (live_on) begin
