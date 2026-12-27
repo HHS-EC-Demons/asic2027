@@ -37,7 +37,7 @@ export class Story {
     this.compare(trace);
     this.cut = this.named + 1.1; // from our die to our second screen
     this.done = this.cut + 0.9; // its number is there
-    this.end = this.done + 3;
+    this.end = this.done + 6;
     this.first = LISTEN - EARLY;
     const last = at[Math.min(at.length, got.length) - 1] ?? ended;
     this.keys.push([this.won, trace.settled ?? last], [this.reads, at[first] ?? last], [this.whole, last], [this.done, named ?? last], [this.end, ended]);

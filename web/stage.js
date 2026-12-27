@@ -162,7 +162,7 @@ export class Stage {
 
   // all is loaded, so our first scene starts
   open(drawing) {
-    Object.assign(this, { shut: false, drawing, t: this.calm && this.story ? this.story.done + 1 : 0 });
+    Object.assign(this, { shut: false, drawing, t: this.calm ? DRAWN : 0 });
     this.stir();
   }
 
@@ -281,7 +281,8 @@ export class Stage {
     if (!this.screen) return; // still being built
     this.sender.screen.face(CAN, tall);
     this.screen.face(tall ? TURNED : SCREEN, tall);
-    for (const one of [this.keys, this.chip, this.signs, this.words]) one?.face(tall);
+    for (const one of [this.keys, this.signs, this.words]) one?.face(tall);
+    this.front = undefined; // print on our lid turns as well
     if (this.ground?.tall !== tall) await this.paint(tall);
     renderer.shadowMap.needsUpdate = this.dirty = true;
   }
@@ -408,7 +409,6 @@ export class Stage {
     this.close.aim(story, reel);
     this.words.aim(this.homes[story.slot]);
     reel.news = () => this.prepare();
-    if (this.calm) this.t = story.done + 1;
     this.stir();
   }
 
@@ -521,6 +521,11 @@ export class Stage {
     // words lie on our lid while this is shut, on our die once this is far away, on real wires and on our board
     const which = scene ?? WAY[this.spot()], free = which < 2 || which === END ? lid < 0.02 : which === 4 ? this.close.tile && this.close.deep < 0.1 : lid > 0.9;
     this.words.act(pace, free && !this.shut ? which : -1, camera, height);
+    const front = !this.film && this.scroll > stops[SEE] + 1; // our last view is from our board's front in any window
+    if (front !== this.front && (lid > 0.99 || !front || this.front === undefined)) {
+      this.front = front;
+      chip.face(this.tall && !front);
+    }
     if (lid !== this.lid) {
       this.lid = lid;
       chip.open(lid);
@@ -536,7 +541,7 @@ export class Stage {
       sender.show(drawing, over ? {} : { drawn: t < DRAWN ? part(t, 0.15, DRAWN - 0.15) : 1, line: part(t, DRAWN + 0.1, SENT - 0.1), sent: part(t, SENT, SENT + 1.4) });
     }
     sender.rim.emissiveIntensity = desk.on ? 1.6 : 0;
-    desk.warm.forEach((on, i) => (sender.warm.value[i] = Number(on || i && this.waits && drawing?.bytes)));
+    desk.warm.forEach((on, i) => (sender.warm.value[i] = Number(on || Boolean(i && this.waits && drawing?.bytes))));
     // large keys come up as somebody gets to our page's end
     const up = this.film ? 0 : clamp((this.scroll - stops[SEE]) / (stops[SEE + 1] - stops[SEE]) * 2 - 1);
     if (up !== this.up) this.renderer.shadowMap.needsUpdate = true;
@@ -561,14 +566,18 @@ export class Stage {
 
   // part of our story each scene repeats, from where to where, and a moment at which it stays once nobody moves anything
   span(scene) {
-    const { won, whole, name, named, cut, done, end } = this.story, still = scene === 1 ? end - 0.4 : done + 1;
-    return [[0, end, still], [0, still, still], [LISTEN - 0.05, won + 1.6, won + 1.4], [won, name - 0.2, whole + 0.5], [won, name - 0.2, whole + 0.5],
+    const { rounds, won, whole, name, named, done, end } = this.story, still = scene === 1 ? end - 0.4 : done + 1;
+    return [[0, end, still], [0, still, still], [LISTEN - 0.05, won + 1.6, rounds.at(-1).full + 0.05], [won, name - 0.2, whole + 0.5], [won, name - 0.2, whole + 0.5],
       [name - 0.1, named + 1.6, named + 0.9], [0, still, still], [0, end, still]][scene];
   }
 
   // story time, each scene repeats its own part
   pass(dt) {
     const { story, film } = this;
+    if (this.calm) { // visitors who want no motion get that moment at once
+      if (story) this.t = this.waits && !WAY[this.spot()] ? DRAWN : this.span(WAY[this.spot()])[2];
+      return;
+    }
     if (!story) { // stays with our wires until an answer comes
       this.t = Math.max(this.t, Math.min(this.heard && !this.waits ? LISTEN - 0.45 : film ? SENT : 0, this.t + dt));
       return;
@@ -613,7 +622,7 @@ export class Stage {
       if (this.idle > 0.2) this.rest();
       return;
     }
-    if (!this.calm) this.pass(dt);
+    this.pass(dt);
     const over = this.tired && t === this.t && this.close.over;
     this.quiet = over ? this.quiet + dt : 0;
     this.flow = this.calm ? 0 : mix(this.flow, Number(!over), 1 - Math.exp(-dt * 3)); // light slows down, then stands
