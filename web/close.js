@@ -199,7 +199,7 @@ export class Close {
   // goes to flip-flops of one winner, or to none
   aim(story, reel) {
     const some = story?.found ? story.looks.map((i) => story.bytes[i]) : [];
-    Object.assign(this, { story, reel, tile: null, seat: some.length ? seat(this.layout, { ...story, bytes: some }) : null });
+    Object.assign(this, { story, reel, tile: null, seat: some.length ? seat(this.layout, { slot: story.slot, bits: story.bits, bytes: some }) : null });
     this.group.visible = false;
     if (!this.seat) return;
     this.turn = Math.max(0, some.findIndex((byte) => byte >> this.seat.star & 1)); // starts with light
