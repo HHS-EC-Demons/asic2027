@@ -207,7 +207,7 @@ class Thread:
 
     def copy(self, slot):
         th = copy.copy(self)
-        th.slot, th.r, th.run = slot, list(self.r), copy.copy(self.run)
+        th.slot, th.r, th.run, th.issued = slot, list(self.r), copy.copy(self.run), False
         th.pending = dict(self.pending)
         return th
 
@@ -238,7 +238,8 @@ class Model:
         self.heard = 0, False   # how far tape time is from real time in a replay, and if it plays
         self.odd = []           # tape moves in a replay which recorded pins do not allow
         self.refuted = set()    # copies whose claim instruction failed on this clock
-        self.quits = set()      # copies whose burst failed on a clock of idle
+        self.quits = set()      # copies whose burst failed on a clock of idle or halt
+        self.cuts, self.halts = set(), set()    # threads which cut rivals or halt on this clock
         self.before = 0         # clock of last tick
         self.active = True
 
@@ -567,7 +568,12 @@ class Model:
     def system(self, th, w, c):
         op, a, target, n = w >> 26 & 15, w >> 17 & 15, w >> 21 & 15, w & 511
         if op == 0:
-            return self.end(th, halted=True)
+            if not self.timing.exact:
+                return self.end(th, halted=True)
+            if th.run and self.last_event(th, c):
+                self.quits.add(th)
+            th.run = None
+            return self.halts.add(th)
         if op == 8:
             th.pc = self.read(th, a, c) + n & 511
             return
@@ -577,8 +583,10 @@ class Model:
         if op == 1:
             self.fork(th, n & 31)
         elif op == 2:
-            for x in list(th.family - {th}):
-                self.end(x)
+            if self.timing.exact:
+                self.cuts.add(th)
+            else:
+                self.keep(th)
         elif op == 4:
             self.queues[n & 7].append(self.read(th, a, c))
         elif op == 5:
@@ -645,6 +653,7 @@ class Model:
     def spawn(self, th, pc):
         """a new thread starts with everything but late"""
         new = th.copy(self.free(1)[0])
+        new.r[X] = 1
         new.pc, new.late, new.failed, new.family = pc, 0, False, {new}
         self.add(new, self.now)
 
@@ -667,9 +676,17 @@ class Model:
     def lone(self, th):
         return th.lone if self.timing.exact else th.alone
 
+    def keep(self, th):
+        """end all rivals"""
+        for x in list(th.family - {th}):
+            self.end(x)
+
     def drop(self, lost, c):
         """copies whose claim failed on this clock, in a burst or in an instruction"""
         gone = lost | self.refuted | self.quits
+        for th in self.cuts - gone:
+            self.keep(th)
+        gone = {th for th in gone if self.threads.get(th.slot) is th}
         for th in sorted(gone, key=lambda th: th.slot):
             if th.family <= gone and th is not min(th.family, key=lambda x: x.slot):
                 continue        # ended below, by its first rival
@@ -686,7 +703,10 @@ class Model:
             else:
                 self.end(th)
             self.active = True
-        self.refuted, self.quits = set(), set()
+        for th in self.halts:
+            if self.threads.get(th.slot) is th:
+                self.end(th, halted=True)
+        self.refuted, self.quits, self.cuts, self.halts = set(), set(), set(), set()
 
     # ---- time ----
     def next_clock(self):
@@ -721,7 +741,8 @@ class Model:
         if self.tape:
             self.play(c)
         for th in self.threads.values():
-            th.lone = th.alone
+            if th.lone != th.alone:
+                th.lone, th.turned = th.alone, c
             if th.alone and self.live(th, c):
                 self.apply(th, c)
         for step in (self.issues, self.ports) if self.timing.exact else (self.ports, self.issues):
@@ -738,6 +759,7 @@ class Model:
 
     def issue(self, th, c):
         w = self.code[th.pc & 511]
+        th.issued = True
         self.timing.meet(th, c)
         if self.timing.waited(th.slot, c):
             th.blocked, th.ready = True, self.timing.next(th.slot, c)
