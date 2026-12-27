@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""proves that a change of rtl only reaches registers while nobody can read them
+
+many registers keep an old level after its last use. below, each of these has a condition, made from other
+registers, for when its level matters. then two chips, one of them changed, start from any two states which
+agree wherever levels matter. if all outputs agree, and both states agree again wherever levels matter next,
+nobody can ever tell these chips apart
+"""
+
+import contextlib
+import functools
+import io
+import os
+import pathlib
+import random
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ProcessPoolExecutor
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "test")]
+
+import mutants  # noqa: E402
+from equal import EVERY, TRIES, group, levels, same, source  # noqa: E402
+
+SETTLE = 4  # clocks after reset until registers with another first level must agree
+READS = 3, 5, 8, 9  # host commands which read
+
+
+class When:
+    """conditions as logic on registers, on their levels now or on next ones"""
+
+    def __init__(self, net, end):
+        self.net, self.end = net, end
+        self.home = {name: flop for flop, at in net.flops.items() for name in net.names[at.q]}
+
+    def bit(self, name):
+        return getattr(self.net.flops[self.home[name]], self.end)
+
+    def both(self, *nets):
+        return functools.reduce(lambda a, b: self.net.add([a, b], 0b1000), nets)
+
+    def some(self, *nets):
+        return functools.reduce(lambda a, b: self.net.add([a, b], 0b1110), nets)
+
+    def off(self, net):
+        return self.net.add([net], 0b01)
+
+    def among(self, name, size, values, low=0):
+        """some bits of a register hold one of these numbers"""
+        return self.net.add([self.bit(f"{name}[{low + i}]") for i in range(size)], sum(1 << v for v in set(values)))
+
+
+def matters(w, slots):
+    """start of a register's name to a condition for its level to matter, all others always do"""
+    b, both, some, off, among = w.bit, w.both, w.some, w.off, w.among
+    core, host, tape = "u_core.", "u_host.", "u_core.u_tape."
+    d_v, d_host, d_copy = (b(core + n) for n in ("d_v", "d_host", "d_copy"))
+    x_v, x_host, x_copy = (b(core + n) for n in ("x_v", "x_host", "x_copy"))
+    m_v, m_yv, m_mem, m_host, m_copy = (b(core + n) for n in ("m_v", "m_yv", "m_mem", "m_host", "m_copy"))
+    sending = among(core + "cp", 3, range(1, 8))
+    out = {}
+    for g in range(slots):
+        t = f"{core}slot[{g}].t."
+        live = some(b(t + "alive"), b(t + "fill"))
+        # a parent's registers still travel to its copies after its end
+        here = some(live, both(sending, among(core + "from_tid", 4, [g])), both(d_copy, among(core + "d_tid", 4, [g])))
+        for name in ("pins", "guard", "ls", "lb", "dv", "doe", "cv", "coe", "dd", "cd", "rc", *(f"mode[{i}]" for i in range(13))):
+            out[t + name] = here
+        for name in "rf", "w":
+            out[t + name] = live
+        out[t + "wch"] = both(live, among(t + "w", 3, [4, 5, 6]))
+        for name in "str", "ph", "first", "sk", "n", "rem", "ea", "eb", "dr", "ckd", "ind":
+            out[t + name] = b(t + "run")
+    of_thread = both(x_v, off(x_host))
+    for name in "d_host", "d_tid":
+        out[core + name] = d_v
+    out[core + "d_hreg"] = both(d_v, d_host)
+    out[core + "d_pc"] = both(d_v, off(d_copy))
+    for name in "x_host", "x_tid", "x_insn", "x_a", "x_b":
+        out[core + name] = x_v
+    for name in "x_io", "x_iok", "x_pc", "x_cx", "x_cy":
+        out[core + name] = of_thread
+    out[core + "m_mem"] = out[core + "m_dst"] = m_v
+    out[core + "m_tid"] = both(some(m_v, m_yv), off(m_copy))
+    out[core + "m_res"] = some(both(m_v, off(m_mem)), m_host)
+    out[core + "m_y"] = some(m_yv, m_copy)
+    out[core + "turn"] = sending
+    # a copy's count gets back 3 clocks it missed, if time passed then
+    d_time = both(d_copy, among(core + "d_hreg", 3, [1]))
+    x_time = both(x_copy, among(core + "x_insn", 4, [8], 21))
+    m_time = both(m_copy, among(core + "m_dst", 4, [8]))
+    lag = [b(f"{core}lag[{i}]") for i in range(3)]
+    out[core + "steps[0]"] = some(x_time, m_time, lag[0])
+    out[core + "steps[1]"] = some(m_time, lag[0], lag[1])
+    out[core + "steps[2]"] = some(*lag)
+    out[core + "from_tid"] = some(sending, d_time, x_time, m_time)
+    out[core + "q_at"] = some(b(core + "q_in"), b(core + "q_out"))
+    out[core + "spare"] = out[core + "took"] = some(b("h_start"), of_thread)
+    out["h_rdata"] = b("h_done")
+    out["h_valid"] = some(b("h_done"), b(core + "h_mrd"), b(core + "h_trd"))
+    # tape
+    out[tape + "lv"] = b(tape + "on")
+    for name in "mptr", "moff", "mlv":
+        out[tape + name] = b(tape + "ok")
+    away = off(b(tape + "live"))
+    for name in "rd", "off", "ev", "get":
+        out[tape + name] = away
+    out[tape + "e"] = both(away, b(tape + "ev"))
+    for i in (*range(14), *range(16, 20)):
+        out[f"u_core.u_wires.val[{i}]"] = b(f"u_core.u_wires.oe[{i}]")
+    # host port
+    chosen = off(b(host + "cs_s[1]"))
+    asks = {n: b("h_" + n) for n in ("imem", "dmem_rd", "dmem_wr", "push", "pull", "start", "stop", "reg", "poly")}
+    known = both(chosen, among(host + "ph", 2, [1, 2, 3]))
+    out[host + "ph"] = out[host + "cnt"] = chosen
+    out[host + "cmd"] = known
+    for i in range(16):
+        out[f"{host}sh[{i}]"] = both(chosen, among(host + "cnt", 5, range(i + 1, 32))) if i < 15 else "0"
+    out[host + "good"] = both(chosen, among(host + "ph", 2, [2, 3]), among(host + "cnt", 5, range(1, 32)), among(host + "cmd", 4, READS))
+    out["h_id"] = out["h_addr"] = some(known, *asks.values())
+    out["h_wdata"] = some(*(asks[n] for n in ("imem", "dmem_wr", "push", "start", "stop", "poly")))
+    return out
