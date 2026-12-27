@@ -38,7 +38,7 @@ export class Marks {
     gl.generateMipmap(gl.TEXTURE_2D);
     for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
     canvas.width = canvas.height = 0;
-    Object.assign(this, { gl, names, said, grow: 0, quarter: null });
+    Object.assign(this, { gl, names, said, most: Math.max(...said.map((one) => one.long)), grow: 0, quarter: null });
   }
 
   // letters come up out of a memory or sink back, tells whether these still move
@@ -52,7 +52,7 @@ export class Marks {
   }
 
   draw(view, use) {
-    const { gl, names, said, grow, quarter } = this;
+    const { gl, names, said, most, grow, quarter } = this;
     if (!grow) return;
     const at = use(), out = 1 - (1 - grow) ** 3, near = view.unit / view.high, [s, c] = [Math.sin(quarter * QUARTER), Math.cos(quarter * QUARTER)].map(Math.round);
     gl.activeTexture(gl.TEXTURE0);
@@ -76,7 +76,7 @@ export class Marks {
     }
     // our sentence lies on our plate before that side of our chip which is nearest, in two lines along a long side and in three along a short one,
     // and there all lines begin a little further in, since near ones are larger and so go out to a visitor's left
-    const { width, height } = view, [side, tall, from] = c ? [width, height, 0] : [height, width, 1.4], em = Math.min(LARGE, Math.max(LEAST, TALL / near), side / (from + said[0].long));
+    const { width, height } = view, [side, tall, from] = c ? [width, height, 0] : [height, width, 1.4], em = Math.min(LARGE, Math.max(LEAST, TALL / near), side / (from + most));
     said.forEach((one, i) => {
       const row = c ? Math.min(i, 1) : i, a = c && i > 1 ? said[1].long + SPACE : from;
       lay(one, width / 2, height / 2, -THICK, em, a * em - side / 2, -tall / 2 - AWAY - em * (0.75 + row * HIGH));
