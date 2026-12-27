@@ -34,8 +34,11 @@ export class Sender {
   back = new THREE.Matrix4();
 
   keyboard() {
+    const caps = new Map(); // nearly all keys share one shape
     const parts = KEYS.map(({ x, z, w, d }, i) => {
-      const shape = soft(w, 0.16, d, 0.045).translate(x, 0.06, z);
+      const size = `${w.toFixed(3)} ${d.toFixed(3)}`;
+      if (!caps.has(size)) caps.set(size, soft(w, 0.16, d, 0.045));
+      const shape = caps.get(size).clone().translate(x, 0.06, z);
       const at = shape.attributes.position, n = at.count, uv = shape.attributes.uv;
       for (let k = 0; k < n; k++) uv.setXY(k, at.getX(k) / AREA.w + 0.5, 1 - (at.getZ(k) - FRONT) / AREA.d);
       shape.setAttribute("key", new THREE.BufferAttribute(new Float32Array(n).fill(i), 1));
