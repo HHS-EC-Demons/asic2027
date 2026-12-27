@@ -1,8 +1,8 @@
 ## How it works
 
-Up to 16 threads share one processor. Each thread also has a port of its own, which shifts bits in and out on exact clocks while programs compute.
+Up to 14 threads share one processor. Each thread also has a port of its own, which shifts bits in and out on exact clocks while programs compute.
 
-A thread can split into up to 16 copies, and each copy holds a different guess, such as a baud rate, a clock edge or which wire is which. Each received bit can carry a claim, and a false claim removes a copy on that same clock. Pin changes, queue words and shared memory writes of a copy take effect only once no rival is left, so a wrong guess leaves no trace outside its own slot.
+A thread can split into up to 14 copies, and each copy holds a different guess, such as a baud rate, a clock edge or which wire is which. Each received bit can carry a claim, and a false claim removes a copy on that same clock. Pin changes, queue words and shared memory writes of a copy take effect only once no rival is left, so a wrong guess leaves no trace outside its own slot.
 
 A recorder keeps last 511 changes of four wires. A guess made late replays them up to 128 clocks per clock, then goes on live, so nothing sent before a right guess is lost.
 

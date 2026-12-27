@@ -5,7 +5,7 @@ A wire protocol emulator usually needs its user to name a protocol, a rate and a
 ```mermaid
 flowchart LR
   pads[19 wires] --> sync[2 flop sync]
-  sync --> slots[16 thread slots, each with its own port]
+  sync --> slots[14 thread slots, each with its own port]
   sync --> tape[tape, 512 changes]
   tape --> slots
   slots -->|failed claims| family[family logic]
@@ -22,11 +22,11 @@ flowchart LR
 
 Every slot holds a port and a set of registers. A port runs one burst, which is up to 16 repeats of two events, and an event waits for a time or an edge, then drives, samples or checks a wire. Times count from its last event and not from an instruction, so a program may run late without moving an edge. If an event does fire late, a sticky flag records so.
 
-One pipeline serves all slots in turn, with a stage each to pick a ready slot, read registers, execute and write back. A slot can issue every 3 clocks, and all 16 slots share 60 million instructions per second. Compute speed therefore changes with load, while port timing does not, and `test/test_isolation.py` checks one waveform clock by clock beside 15 busy threads.
+One pipeline serves all slots in turn, with a stage each to pick a ready slot, read registers, execute and write back. A slot can issue every 3 clocks, and all 14 slots share 60 million instructions per second. Compute speed therefore changes with load, while port timing does not, and `test/test_isolation.py` checks one waveform clock by clock beside 13 busy threads.
 
 ## Guesses
 
-`fork 16` copies registers, wire settings and pending drive state into 15 free slots at once. Registers of a parent travel to all copies at once in 7 pairs, down its own pipeline and over wires instructions already use, so a copy needs hardly any wiring of its own. A pair takes a clock no thread needs, or every other clock if all are needed, so other threads keep at least half their speed and bursts never notice. Copies of one parent form a family.
+`fork 14` copies registers, wire settings and pending drive state into 13 free slots at once. Registers of a parent travel to all copies at once in 7 pairs, down its own pipeline and over wires instructions already use, so a copy needs hardly any wiring of its own. A pair takes a clock no thread needs, or every other clock if all are needed, so other threads keep at least half their speed and bursts never notice. Copies of one parent form a family.
 
 A claim can sit in a branch, in a received bit, in a start or stop bit, in bit stuffing, or in silence. Family logic looks at all failed claims at once and applies three rules.
 
@@ -72,7 +72,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 
 | Part | Size |
 |---|---|
-| threads | 16, one shared pipeline |
+| threads | 14, one shared pipeline |
 | program | 512 instructions of 32 bits |
 | data | 512 words of 16 bits, with 128 shared, 8 queues of 16, and 16 private per slot |
 | tape | 512 changes of four wires |
@@ -83,7 +83,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 
 | Choice | Reason |
 |---|---|
-| Copies hold all state in flops | a fork takes as long for 15 copies as for 1 |
+| Copies hold all state in flops | a fork takes as long for 13 copies as for 1 |
 | Failure removes a copy, no compare step | losers cost no instructions |
 | Two events in a burst | covers clock plus data, Manchester halves and bit center plus edge |
 | Edges sample one clock earlier | data may change on its own clock edge |

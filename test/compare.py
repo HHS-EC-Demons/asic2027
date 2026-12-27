@@ -13,7 +13,7 @@ from model import NEVER, POLYS, Heard, Mixed, Model, Timing
 
 WIRE = {f"uio{i}": i for i in range(8)} | {f"ui{i}": 8 + i for i in range(5)}
 OUT = {i: f"uio{i}" for i in range(8)} | {8 + i: f"uo{i}" for i in range(6)}
-# clocks per instruction, 16 busy threads get one each 16 clocks
+# clocks per instruction, 14 busy threads get one each 14 clocks
 PACES = [Timing(3, 3), Timing(18, 18), Timing(3, 18, 1), Timing(3, 8, 2), Timing(6, 12, 3)]
 MORE = [Mixed(3, 18, i) for i in range(40)]
 LATER = 20000           # clocks after which a result has to be the same still

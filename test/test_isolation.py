@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""a port keeps exact time whatever 15 other threads do"""
+"""a port keeps exact time whatever 13 other threads do"""
 
 import random
 

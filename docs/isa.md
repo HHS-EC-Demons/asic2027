@@ -1,8 +1,8 @@
 # Instruction set
 
-Chip runs up to 16 threads from one 512 word program memory. Each thread owns a port, which touches wires on exact clocks while its thread computes.
+Chip runs up to 14 threads from one 512 word program memory. Each thread owns a port, which touches wires on exact clocks while its thread computes.
 
-A thread may `fork` into up to 16 copies, and each copy holds a different guess about a signal. A copy makes claims about levels on its wires. A false claim removes its copy on that same clock, along with every pin change it had pending. Nothing a copy does can reach a pin, a queue or shared memory until it is alone.
+A thread may `fork` into up to 14 copies, and each copy holds a different guess about a signal. A copy makes claims about levels on its wires. A false claim removes its copy on that same clock, along with every pin change it had pending. Nothing a copy does can reach a pin, a queue or shared memory until it is alone.
 
 ## Registers
 
@@ -110,7 +110,7 @@ A burst with no `get` or `put` skips `stuff`. A count of bits outlasts a failed 
 | `ld x, [z+4]` `st x, [z+4]` | shared memory, 512 words |
 | `ld x, [my+z]` `st x, [my+3]` | private page of 16 words |
 
-Shared words 0 to 127 are free, 128 to 255 hold queues, and 256 to 511 hold private pages in slot order.
+Shared words 0 to 127 are free, 128 to 255 hold queues, 256 to 479 hold private pages in slot order, and those above are free.
 
 ## Flow
 
