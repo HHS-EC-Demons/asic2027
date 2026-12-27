@@ -23,12 +23,12 @@ jobs:
       - uses: actions/checkout@v7
       - run: sw_vers; xcodebuild -version; xcrun simctl list devices available | grep -E "^--|iPhone" | tail -20
       - run: sudo safaridriver --enable
-      - if: matrix.kind == 'macmove'
+      - if: matrix.kind == 'macmove' || matrix.kind == 'lost'
         run: |
           defaults read com.apple.universalaccess reduceMotion || true
           defaults write com.apple.universalaccess reduceMotion -bool false || sudo defaults write com.apple.universalaccess reduceMotion -bool false || true
           defaults read com.apple.universalaccess reduceMotion || true
-      - if: matrix.kind == 'iphone'
+      - if: matrix.kind == 'iphone' || matrix.kind == 'lostphone'
         run: |
           id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("^iPhone 1[67]"))][0].udid')
           xcrun simctl list devices available | grep $id
@@ -37,4 +37,4 @@ jobs:
           time xcrun simctl bootstatus $id -b | tail -2
           time xcrun simctl openurl $id https://example.com
           sleep 30
-      - run: node web/test/why.mjs ${{ matrix.kind }}
+      - run: node web/test/${{ startsWith(matrix.kind, 'lost') && 'lost' || 'why' }}.mjs ${{ matrix.kind }}
