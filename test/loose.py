@@ -88,3 +88,64 @@ class Writer(Model):
             kinds["cut"] = 3
         names, weights = zip(*kinds.items())
         return getattr(self, "a_" + r.choices(names, weights)[0])(r, th)
+
+    # ---- bursts ----
+    def endless(self, th):
+        return th.run is not None and not th.run.puts and not any(e.claim for e in th.run.events)
+
+    def a_burst(self, r, th):
+        if self.endless(th) and not self.rare():
+            return "idle"
+        own_ck = self.wire_of(th, 5) == self.outs[self.root][1]
+        trigs = r.choices(["p", "q", "now", "rise", "fall", "edge", "high"], [4, 3, 1, 1, 1, 1, 1],
+                          k=r.choice([1, 1, 2, 2, 2]))
+        claims = r.choice([0, 0, 0.3])
+        events = []
+        for t in trigs:
+            acts = ["get"] * (r.random() < 0.45)
+            if r.random() < 0.65:
+                acts.append(r.choice(["put", "put", "put", "putn", "d0", "d1", "dz", "dcopy", "dflip"]))
+            if own_ck and not th.mode.diff and r.random() < 0.4:
+                acts.append(r.choice(["c0", "c1", "cz"]))
+            if r.random() < claims:
+                acts.append(r.choice(["is0", "is1", "isout", "ismatch", "issame", "isflip", "ispair"]))
+            events.append(f"{t}: {' '.join(acts)}")
+        stream = r.random() < 0.65
+        clocks = sum({"p": th.r[3], "q": th.r[4], "now": 1}.get(t, 60) for t in trigs)
+        most = 400 if stream else 250
+        n = r.choice([n for n in (1, 2, 4, 8, 16, r.randint(1, 16)) if n * clocks <= most] or [1])
+        return f"do {n} {'now ' * self.rare(0.1)}{'stream ' * stream}{{ {' ; '.join(events)} }}"
+
+    def wire_of(self, th, shift):
+        w = th.r[8] >> shift & 31
+        return next((name for name in fuzz.OUTPUTS if asm.WIRES[name] == w), None)
+
+    def a_stop(self, r, th):
+        if th.run is None:
+            return None
+        return "idle" if self.endless(th) or r.random() < 0.5 else "sync"
+
+    def a_write(self, r, th):
+        full = th.out is not None and not (th.run and th.run.stream) or th.word is not None and th.run
+        if full and not self.rare():
+            return None
+        pick = [f"mov io, {r.getrandbits(16)}",
+                f"mov io, {r.choice([0, 0xFFFF, 'x', 'now', 'stat', 't', 'pins'])}",
+                f"add io, {r.choice('xyzpq')}, {r.getrandbits(4)}", f"ld io, [my+{r.randint(0, 15)}]", f"jal io, a{self.at + 1}"]
+        if self.queues[self.root] and th.alone:
+            pick += [f"pull io, {self.root}"] * 2
+        return r.choice(pick)
+
+    def a_read(self, r, th):
+        if th.word is None and not (th.run and th.run.gets) and not self.rare():
+            return None
+        v = r.choice("xyz")
+        pick = [f"mov {v}, io", f"mov {v}, io", f"xor {v}, io, 5", f"add {v}, {r.choice('xyz')}, io",
+                f"st io, [my+{r.randint(0, 15)}]",
+                f"{r.choice(['bset', 'bclr'])} io, {r.randint(0, 7)}, {self.ahead()}",
+                f"{r.choice(['beq', 'bne', 'blt', 'bge'])} io, {r.getrandbits(6)}, {self.ahead()}",
+                f"crc io, {r.choice([1, 8])}, slot{r.randint(0, 1)}", "mov io, io", f"shl io, io, {r.randint(0, 9)}",
+                f"claim io {r.choice(['set', 'clear'])} {r.randint(0, 7)}", f"dec io, {self.ahead()}"]
+        if th.alone and len(self.queues[self.root]) < 16:
+            pick += [f"push {self.root}, io"] * 2
+        return r.choice(pick)
