@@ -69,6 +69,13 @@ async def fair_turns(dut):
 
 
 @cocotb.test()
+async def fork_time(dut):
+    """a lone thread goes on 10 clocks after its fork, and its copy 3 clocks later"""
+    c = await chip(dut, "mov y, now\n fork 2\n sub y, now, y\n st y, [my]\n halt\n")
+    assert [(await c.read(256 + 16 * i))[0] for i in range(2)] == [3 + 10, 3 + 13]
+
+
+@cocotb.test()
 async def load_beside_a_thread(dut):
     """a host loads code and reads registers while a thread checks its own sums"""
     c = await chip(dut, """
