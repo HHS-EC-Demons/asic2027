@@ -534,22 +534,14 @@ class Model:
 
     def waits(self, th, w):
         """whether an instruction has to wait"""
-        kind, op, target, a = w >> 30, w >> 26 & 15, w >> 21 & 15, w >> 17 & 15
+        kind, op = w >> 30, w >> 26 & 15
         if th.run and not th.run.stream:
             return True
         if kind == 0:
             return th.run is not None
-        compute = kind == 1
-        reads = a == IO and (compute or kind == 2 or op in (4, 8)) or (
-            compute and not w >> 25 & 1 and w & 7 == IO)
-        if reads and th.word is None:
+        if self.waits_for_io(th, w):
             return not th.failed
-        writes = target if compute and op != 12 or kind == 3 and op in (5, 9) else (
-            a if kind == 2 and op & 7 == 6 else None)
-        if writes == IO and not reads:
-            if th.out is not None or th.word is not None and th.run:
-                return True
-        if compute:
+        if kind == 1:
             return op == 12 and not w >> 9 & 1 and not th.alone
         if kind == 2:
             return False
@@ -559,15 +551,24 @@ class Model:
                 or op == 6 and not self.live(th, self.now)
                 or op in (1, 7) and self.free((w & 31) - 1 if op == 1 else 1) is None)
 
+    def io(self, w):
+        """whether an instruction takes a word out of io, and whether it only puts one there"""
+        kind, op = w >> 30, w >> 26 & 15
+        reads = w >> 17 & 15 == IO and (kind in (1, 2) or kind == 3 and op in (4, 8)) or (
+            kind == 1 and not w >> 25 & 1 and w & 7 == IO)
+        return reads, w >> 21 & 15 == IO and (kind == 1 and op != 12 or kind == 3 and op in (5, 9))
+
+    def waits_for_io(self, th, w):
+        """no word to take, or no room for one"""
+        reads, writes = self.io(w)
+        if reads:
+            return th.word is None
+        return writes and (th.out is not None or th.word is not None and th.run is not None)
+
     def misses(self, th, w):
         """a failed stream shows at do, sync, a write of io, or a read with no word left"""
-        kind, op = w >> 30, w >> 26 & 15
-        if kind == 0 or kind == 3 and op == 12:
-            return True
-        reads = w >> 17 & 15 == IO and (kind in (1, 2) or op in (4, 8)) or (
-            kind == 1 and not w >> 25 & 1 and w & 7 == IO)
-        writes = kind == 1 and w >> 26 & 15 != 12 or kind == 3 and op in (5, 9)
-        return reads and th.word is None or writes and w >> 21 & 15 == IO
+        reads, writes = self.io(w)
+        return w >> 30 == 0 or w >> 26 == 0b111100 or reads and th.word is None or writes
 
     def address(self, th, w):
         """a sum wraps in its private page, or in all of memory"""
