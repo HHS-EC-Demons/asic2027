@@ -86,6 +86,7 @@ def cases():
     import test_avr_pdi
     import test_cjtag
     import test_mcs48
+    import test_sdmode
     import test_can
     import test_flash
     import test_midi
@@ -349,6 +350,8 @@ def cases():
     yield ("mcs48 memory", "test_mcs48", "mcs48_mem/mhz=2", 1e8,        # a11 is a free pin which rests high
            f"mcs48:ale=ui1:psen=ui2:{bus}:a8=ui0:a9=ui3:a10=ui4:a11=uo5",
            r"mcs48-1: (.*)", [f"{a | 0x800:04X}:{v:02X}" for a, v in test_mcs48.answered()] + [...])
+    yield ("sdcard_sd", "test_sdmode", "sdmode_host/half=3", 5e7, "sdcard_sd:cmd=io4:clk=io5",
+           r"sdcard_sd-1: ((?:Argument|CRC): 0x.*|Response: .*|A?CMD\d+ .*)$", list(test_sdmode.heard()))
 
 
 def agree(got, want):
