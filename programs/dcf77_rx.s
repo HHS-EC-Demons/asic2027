@@ -12,7 +12,9 @@ find:   mov y, 14*TENTH         # 1.4 s of silence can only be end of a minute
 gap:    do 1 { p: get }
         beq io, 1, find
         dec y, gap
-minute: mov z, 16
+minute: do 1 { p: get }         # silence before a minute is no error
+        beq io, 0, minute
+        mov z, 16
         jal q, hear
         st x, [my+0]
         bset x, 0, bad          # second 0 is always a 0
