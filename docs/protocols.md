@@ -90,3 +90,10 @@ Chip does bit stuffing, checksums, line coding and clock recovery itself.
 | S/PDIF | both | `spdif` | 48 kHz, 0.2% off | `test_spdif` |
 | MIL-STD-1553B | terminal and controller | `mil1553` | 1 Mbit/s, 0.1% off | `test_mil1553` |
 | ARINC 429 | both | `arinc429` | 12.5 and 100 kbit/s, 1% off | `test_arinc429` |
+
+## Written after our source was frozen
+
+| Protocol | Role | Program | Rate | Test |
+|---|---|---|---|---|
+| Digital caliper | both | `caliper_tx`, `caliper_rx` | 4 to 8.3 kbit/s | `test_caliper` |
+| SAE J1850 VPW | node with arbitration and retries | `j1850` | 10.4 and 41.6 kbit/s | `test_j1850` |
