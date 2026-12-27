@@ -19,7 +19,7 @@ PACES = [Timing(3, 3), Timing(18, 18), Timing(3, 18, 1), Timing(3, 8, 2), Timing
 MORE = [Mixed(3, 18, i) for i in range(40)]
 LATER = 20000           # clocks after which a result has to be the same still
 ASKS = ("start", "stop", "push", "pull", "dmem_rd", "dmem_wr", "imem", "reg", "poly")      # by a host
-READS = "pull", "dmem_rd", "reg"
+READS = "pull", "dmem_rd", "reg", "tape"
 STEPS = ("pc", "run", "ph", "first", "rem", "hs", "late", "rf", "ck", "in", "rc", "dv", "doe", "pins", "mode", "p", "q")
 REGS = {"x": 0, "y": 1, "z": 2, "p": 3, "q": 4, "h": 7, "pins": 8, "mode": 9, "guard": 10}      # a host reads five
 
@@ -105,6 +105,8 @@ class Bench:
             done = {"start": x.h_took, "reg": x.h_rgo} | dict.fromkeys(("push", "pull", "dmem_rd", "dmem_wr"), x.h_mem)
             kinds = ["irq_clr"] if signal is x.h_irq_clr else [
                 k for k in ASKS if str(getattr(h, "h_" + k).value) == "1" and str(done.get(k, x.h_ack).value) == "1"]
+            if signal is x.h_ack and str(x.t_ack.value) == "1":
+                kinds.append("tape")
             if "stop" in kinds:
                 for name in "alive", "fill", "refute":
                     self.near[f"stop {name}"] += int(getattr(x, name).value) & int(h.h_wdata.value) > 0

@@ -304,7 +304,8 @@ def asks(seed, roots, part):
         who = {"reg": slot, "push": root, "pull": root}.get(kind, 0)
         addr = {"reg": r.choice([0, 1, 2, 3, 4, 6, 6, 8, 11, 12, 12, 13, 14, 15]), "imem": r.randrange(1024),
                 "poly": r.randrange(4)}.get(kind, r.choice(
-                    [root * 4 + r.randrange(4), 64 + root * 8 + r.randrange(8), 256 + slot * 16 + r.randrange(16)]))
+                    [root * 4 + r.randrange(4), 64 + root * 8 + r.randrange(8), 256 + slot * 16 + r.randrange(16)]
+                    + [512 + r.randrange(512)] * (kind == "dmem_rd")))        # a word of tape
         mask = r.choice([1 << slot, 1 << slot, r.getrandbits(14) & r.getrandbits(14), 0xFFFF])
         word = {"start": f"a{root * part + 2}", "stop": mask}.get(kind, r.getrandbits(16))
         rows.append((k, kind, who, addr, word))
