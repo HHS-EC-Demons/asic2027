@@ -99,3 +99,6 @@ Chip does bit stuffing, checksums, line coding and clock recovery itself.
 | SAE J1850 VPW | node with arbitration and retries | `j1850` | 10.4 and 41.6 kbit/s | `test_j1850` |
 | PJDL, single wire link of PJON | sender and receiver with answers | `pjdl_tx`, `pjdl_rx` | 2.0 and 3.3 kB/s, modes 1 and 4 | `test_pjdl`, `test_pjdl_rx` |
 | Commodore serial bus, IEEE 488 on three wires | controller and drive | `iec` | sends 7.7 kbit/s, hears up to 25 kbit/s | `test_iec`, `test_iec_drive` |
+| Sega Maple bus | console and device | `maple` | sends 2 Mbit/s, hears 1.3 to 2.7 Mbit/s | `test_maple` |
+| AC'97 | controller | `ac97` | 12.288 MHz, 48 kHz stereo both ways | `test_ac97` |
+| LFAST, slow mode | both | `lfast` | 5 Mbit/s, 0.05% off | `test_lfast` |
