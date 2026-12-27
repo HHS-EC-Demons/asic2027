@@ -84,4 +84,4 @@ jobs:
       - run: |
           part=${{ matrix.part }}
           [ $part -lt 14 ] || exec python digits/shape.py ~/digits/all.npz $((part - 14)) 4
-          python digits/blocks.py ~/digits/all.npz ~/big/big.pt $part 14
+          python digits/codes.py ~/digits/all.npz ~/big/big.pt $part 14

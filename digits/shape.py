@@ -14,15 +14,14 @@ from sweep import ORDER, drawn
 def main(path, part, parts):
     d = Digits(path)
     some = [NAMES.index(k) for k in ORDER]
-    ways = [(13.0, 1.15, 0.0), (13.0, 1.15, 1.0), (13.0, 1.0, 0.0), (13.0, 1.3, 0.0), (12.0, 1.15, 0.0), (12.0, 1.15, 1.0), (12.0, 1.15, 0.5), (12.0, 1.3, 0.0),
-            (13.6, 1.0, 0.0), (13.6, 1.15, 0.0), (13.0, 0.85, 0.0), (11.0, 1.15, 1.0), (13.0, 1.5, 0.0), (12.0, 1.0, 1.0), (13.0, 1.15, 0.5), (13.0, 1.0, 1.0)]
+    ways = [(13.0, 0.9, 1.0), (13.6, 0.9, 1.0), (14.0, 0.95, 0.0), (13.4, 1.0, 1.0), (13.0, 0.8, 1.0), (13.6, 0.85, 0.0), (12.6, 0.9, 1.0), (13.4, 0.8, 1.0)]
     for way in ways[part::parts]:
         t = time.time()
         d.long, d.pen, d.mid = way
         rows, y, w, tests = drawn(d)
         x = zones(rows)[:, some]
         seen = {n: (zones(r)[:, some], v) for n, (r, v) in tests.items()}
-        for n, hidden in ((8, 10), (14, 14)):
+        for n, hidden in ((14, 14),):
             misses = []
             for seed in (1, 2, 3):
                 f = net.SQUASH["4"]
