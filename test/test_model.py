@@ -1428,6 +1428,63 @@ ask("each net", "mov p, 60\n" + "".join(f"""
         st x, [{i}]
         st y, [{i + 4}]
 """ for i in range(4)), mem=[(0, 8)])
+ask("flips of an inverted wire", """
+        wire out=uo0
+        mode inv_out
+        mov p, 50
+        do 3 { p: dflip }
+        mode inv_out nrzi
+        mov io, 6
+        do 4 { p: put }
+""")
+ask("isout of an inverted wire", """
+        wire in=net0 out=net0
+        mode inv_in inv_out
+        mov p, 50
+        do 2 { p: d0 ; p: isout }
+        do 2 { p: d1 ; p: isout }
+        mov x, 1
+        st x, [0]
+""")
+ask("stuffing with putn", """
+        wire out=uo0
+        mode stuff=2
+        mov p, 50
+        mov io, 0b01101001
+        do 8 { p: putn }
+""")
+ask("unstuff in a second event", """
+        wire in=ui1
+        mode stuff=2
+        mov p, 40
+        do 4 { p: ; p: get }
+        mov x, io
+        st x, [0]
+""", {"ui1": [40, 200, 280, 360]})
+ask("unstuff equal bits", """
+        wire in=ui1
+        mode stuff=3 same
+        mov p, 50
+        mov h, bad
+        do 6 { p: get }
+        mov x, io
+        st x, [0]
+        halt
+bad:    mov x, 99
+        st x, [0]
+""", {"ui1": [175, 225, 275, 325]})
+ask("burst without bits after half a stuffed round", """
+        wire in=ui1 out=uo0
+        mode stuff=2
+        mov p, 80
+        mov h, bad
+        mov io, 12
+        do 4 { p: put ; p: is0 }        # fails at 480, just after a stuffed bit
+        halt
+bad:    do 2 { p: d0 ; p: d1 }
+        mov x, t
+        st x, [0]
+""", {"ui1": [450]})
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
