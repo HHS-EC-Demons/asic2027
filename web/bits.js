@@ -58,10 +58,12 @@ export async function bits(chip, die, { mark, word, slot, first, up, single }, r
       chip.run(Math.min(clock - BEFORE, chip.time[0] + 3000));
       await rest();
     }
-    const levels = value.slice(), ticks = [];
+    // our look ends with a last bit, a device without a second edge clears all others on this very clock
+    const levels = value.slice(), ticks = [], end = clock + (out.length < order.length - 1 ? AFTER : single ? -1 : 0);
     while (chip.time[0] <= clock + AFTER) {
+      const shown = chip.time[0] <= end;
       chip.run(chip.time[0] + 1);
-      ticks.push({ moved: chip.moved.slice(0, about[0]), open: chip.open.slice() });
+      if (shown) ticks.push({ moved: chip.moved.slice(0, about[0]), open: chip.open.slice() });
     }
     out.push({ bit, clock, value: value[letter[bit]], levels, ticks });
   }

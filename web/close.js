@@ -405,8 +405,8 @@ export class Close {
 
   // our drawing stands over eight flip-flops, each holds one of its dots on a string, and one dot stands in front of its own flip-flop
   write() {
-    const { tall, now, whole, story: { bytes }, origin, letter, seat: { mid, span, star, nets, x, y, wide }, shared: { kept, tops } } = this;
-    const bits = kept.value.map(({ x: when, y: value }) => (now > when + 0.14 ? value : -1)), one = this.level[nets[star]], done = now >= whole;
+    const { tall, now, whole, story: { bytes }, origin, letter, seat: { mid, span, star, x, y, wide }, shared: { kept, tops } } = this;
+    const bits = kept.value.map(({ x: when, y: value }) => (now > when + 0.14 ? value : -1)), one = Math.max(0, bits[star]), done = now >= whole;
     const key = [letter, tall, ...bits, one, done, ...origin].join();
     if (key === this.wrote) return;
     this.wrote = key;
