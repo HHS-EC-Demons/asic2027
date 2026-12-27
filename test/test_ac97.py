@@ -7,7 +7,7 @@ import cocotb
 from ac97 import Codec
 from board import Board
 from chip import fresh
-from pulse import collect
+from pulse import collect, us
 
 SOUND = [0x0000, 0xFFFF, 0x8000, 0x7FFF, 0x0001, 0x5555] + random.Random(3).choices(range(1 << 16), k=10)
 pairs = lambda words: list(zip(words[::2], words[1::2]))
@@ -28,6 +28,7 @@ async def controller(dut, high, delay):
     codec.record = pairs(SOUND[::-1])
     await c.push(2, SOUND)
     assert await collect(c, 3, 16, every=1, limit=1000) == SOUND[::-1]
+    await us(60)            # sound for a codec lags behind by up to 3 frames
     first = codec.played[0][0]
     assert codec.played == [(first + i, *pair) for i, pair in enumerate(pairs(SOUND))]
     assert await c.pull(1) == await c.pull(3) == [None]
