@@ -697,7 +697,7 @@ class Model:
         return th
 
     def fork(self, th, n):
-        th.r[X] = 0
+        self.write(th, X, 0)
         for i, s in enumerate(self.free(n - 1), 1):
             new = th.copy(s)
             new.r[X], new.late, new.failed = i, 0, False
