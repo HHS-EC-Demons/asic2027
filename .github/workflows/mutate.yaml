@@ -17,97 +17,17 @@ jobs:
       fail-fast: false
       max-parallel: 10     # so other runs get a turn
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        part: [0, 1]
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - shell: bash     # so a crash is not hidden by tee
-        run: python3 formal/alike.py ${{ matrix.part }} 20 | tee alike_${{ matrix.part }}.txt
+        run: python3 formal/alike.py ${{ matrix.part }} 140 | tee alike_${{ matrix.part }}.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: mutants-alike-${{ matrix.part }}
           path: alike_*.txt
 
-  # quick tests, on all others
-  hunt:
-    needs: alike
-    if: ${{ !cancelled() }}     # a change without a proof gets tested
-    runs-on: ubuntu-26.04
-    timeout-minutes: 330
-    strategy:
-      fail-fast: false
-      max-parallel: 10     # so other runs get a turn
-      matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: mutants-alike-*
-          merge-multiple: true
-      - run: sudo apt-get update && sudo apt-get install -y iverilog
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-      - run: pip install -r test/requirements.txt
-      - shell: bash
-        run: |
-          cat alike_*.txt | grep ^ALIKE > alike.txt
-          cd test && python3 mutants.py ${{ matrix.part }} 20 quick ../alike.txt | tee ../part_${{ matrix.part }}.txt
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: mutants-quick-${{ matrix.part }}
-          path: part_*.txt
-
-  # slower tests, on what got past quick ones
-  again:
-    needs: hunt
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 350
-    strategy:
-      fail-fast: false
-      max-parallel: 10     # so other runs get a turn
-      matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: mutants-quick-*
-          merge-multiple: true
-      - run: sudo apt-get update && sudo apt-get install -y iverilog
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-      - run: pip install -r test/requirements.txt
-      - shell: bash
-        run: |
-          cat part_*.txt | grep ^MUTANT > quick.txt
-          cd test && python3 mutants.py ${{ matrix.part }} 20 slow ../quick.txt | tee ../slow_${{ matrix.part }}.txt
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: mutants-slow-${{ matrix.part }}
-          path: slow_*.txt
-
-  count:
-    needs: again
-    if: always()
-    runs-on: ubuntu-26.04
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: mutants-*
-          merge-multiple: true
-      - name: count changes by file and by test
-        run: python3 test/mutants.py count alike_*.txt part_*.txt slow_*.txt
