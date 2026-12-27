@@ -49,9 +49,10 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/big
-          key: big-${{ hashFiles('digits/data.py', 'digits/teach.py', 'digits/draw.py', 'digits/number.py') }}
-      - if: steps.kept.outputs.cache-hit != 'true'
-        run: |
+          key: big-1
+          restore-keys: big-
+      - run: |
+          [ -s ~/big/big.pt ] && exit
           pip install -q numpy numba && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           mkdir -p ~/big
           python digits/teach.py ~/digits/all.npz ~/big/big.pt
@@ -78,6 +79,9 @@ jobs:
       - uses: actions/cache/restore@v6
         with:
           path: ~/big
-          key: big-${{ hashFiles('digits/data.py', 'digits/teach.py', 'digits/draw.py', 'digits/number.py') }}
+          key: big-1
           fail-on-cache-miss: true
-      - run: python digits/sweep.py ~/digits/all.npz ~/big/big.pt ${{ matrix.part }} 18
+      - run: |
+          part=${{ matrix.part }}
+          [ $part -lt 14 ] || exec python digits/shape.py ~/digits/all.npz $((part - 14)) 4
+          python digits/blocks.py ~/digits/all.npz ~/big/big.pt $part 14
