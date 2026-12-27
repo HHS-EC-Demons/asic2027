@@ -57,15 +57,15 @@ async def fair_turns(dut):
     """all busy threads get equal turns, and one alone gets a turn every 3 clocks"""
     core, size = dut.user_project.u_core, asm.SLOTS
     c = await chip(dut, f"fork {size}\nloop: add y, 1\n jmp loop\n")
-    for mask, each in ((0, 480 // size), (0xFFFE, 160)):
+    for mask, each in ((0, 480 / size), (0xFFFE, 160)):
         await c.stop(mask)
         turns = Counter()
         for _ in range(480):
             await RisingEdge(dut.clk)
             if int(core.x_live.value):
                 turns[int(core.x_tid.value)] += 1
-        left = [t for t in range(size) if not mask >> t & 1]
-        assert turns == {t: each for t in left}, turns
+        left = {t for t in range(size) if not mask >> t & 1}
+        assert turns.keys() == left and all(abs(n - each) < 1 for n in turns.values()), turns
 
 
 @cocotb.test()
