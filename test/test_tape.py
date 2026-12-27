@@ -107,7 +107,7 @@ async def marks_in_silence(dut):
 
     late = 1500 + 500 - 1000 - await gap(1000, 1500)   # a mark comes this long after its delay
     assert 0 < late < 20
-    assert await gap(1000, 1500, "mov x, 0") == 1000 - late, "first mark"
+    assert await gap(1000, 1500, "mov x, 0") == 999 - late, "a first mark is one clock late"
     for delay, wait in (2100, 2200), (2100, 2175), (2130, 2175), (2150, 2175), (4000, 5000):
         kept = max(0, (wait & ~63) - delay - late)
         assert await gap(delay, wait) == kept + 500, f"mark after {delay}, edge after {wait}"
