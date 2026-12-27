@@ -99,6 +99,11 @@
   always @* if (past & rst_n)
     if (held_up & alive[held_tid]) copies_stop_tape : assert (hold[held_tid]);
 
+  // ---- a host gets data memory within 3 clocks ----
+  reg [1:0] waited;
+  always @(posedge clk) waited <= {waited[0] & past, h_waits & rst_n};
+  always @* if (past & rst_n & waited[1]) host_gets_memory : assert (~x_mem);
+
   // ---- 4. fork fills only free slots ----
   always @* if (rst_n) fork_takes_free : assert ((load & (alive | fill)) == 0);
 
