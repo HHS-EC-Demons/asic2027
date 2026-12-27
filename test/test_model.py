@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """small programs with one question each, answered by rtl and by a reference model"""
 
+import itertools
 import time
 import traceback
 
@@ -338,6 +339,15 @@ ask("limit meets an edge", """
         mov q, 60
         do 1 { rise: d1 }
 """, {"ui1": [60]})
+ask("edge right after a limit", """
+        wire ck=ui1 out=uo0
+        mode limit
+        mov q, 60
+        mov h, bad
+        do 1 { rise: d1 }
+        halt
+bad:    st q, [0]
+""", {"ui1": [61]})
 ask("guard already met", """
         wire ck=ui2 out=uo0
         guard ui1 high
@@ -2001,24 +2011,34 @@ def mistakes(rtl, case, kind):
     return judge(rtl, case, kind, more=())[1] + replay(rtl, case, kind)[1]
 
 
+def programs():
+    """questions about limits, which edges of random programs seldom meet, and then these"""
+    for name in ASKS:
+        if "limit" in name:
+            yield name, case(name)
+    for seed in itertools.count():
+        for profile in fuzz.PROFILES:
+            c = fuzz.case(seed, profile, 0)
+            c.prog.data = {k: 0 for k in range(c.mem[0][1])}
+            yield f"{profile} {seed} 0", c
+
+
 @cocotb.test()
 async def planted(dut):
-    """random programs notice every wrong model"""
+    """these programs notice every wrong model"""
     b = Bench(dut)
     await b.start()
     left = {name: plants.planted(name) for name in plants.PLANTS}
-    began, seed = time.time(), 0
-    while left and time.time() - began < 400:
-        for profile in fuzz.PROFILES:
-            case = fuzz.case(seed, profile, 0)
-            case.prog.data = {k: 0 for k in range(case.mem[0][1])}
-            rtl = await on_rtl(b, case)
-            if mistakes(rtl, case, Model):
-                continue            # its timing decides too much
-            for name in list(left):
-                bad = mistakes(rtl, case, left[name])
-                if bad:
-                    print(f"PLANT {name}, {profile} {seed} 0, {bad[0]}")
-                    del left[name]
-        seed += 1
+    began = time.time()
+    for title, c in programs():
+        if not left or time.time() - began > 400:
+            break
+        rtl = await on_rtl(b, c)
+        if mistakes(rtl, c, Model):
+            continue            # its timing decides too much
+        for name in list(left):
+            bad = mistakes(rtl, c, left[name])
+            if bad:
+                print(f"PLANT {name}, {title}, {bad[0]}")
+                del left[name]
     assert not left, f"not noticed, {', '.join(left)}"
