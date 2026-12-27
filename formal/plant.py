@@ -17,7 +17,7 @@ BUGS = [
     ("wrong guess kept", "thread.v", "dd <= (dd | drv_d) & ~act & ~fell;", "dd <= (dd | drv_d) & ~act;"),
     ("push before alone", "core.v", "y_push | y_pull | y_pin |", "y_pull | y_pin |"),
     ("irq before alone", "core.v", "y_spawn | y_irq | y_solo", "y_spawn | y_solo"),
-    ("store before alone", "core.v", "((is_st & ~ea[9]) | y_push", "(y_push"),
+    ("store before alone", "core.v", "((is_st & ~own) | y_push", "(y_push"),
     ("private store elsewhere", "core.v", "{1'b1, x_tid, ea[3:0]}", "{1'b1, ea[7:0]}"),
     ("mark before alone", "core.v", "y_solo |\n                          y_tape)", "y_solo)"),
     ("whole family dies", "family.v", "(others | lower)", "1'b1"),

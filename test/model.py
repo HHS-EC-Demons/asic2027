@@ -212,6 +212,28 @@ class Thread:
         return th
 
 
+class Queue:
+    """up to 16 words, which others may change in shared memory"""
+
+    def __init__(self, mem, at):
+        self.mem, self.at, self.first, self.count = mem, at, 0, 0
+
+    def __len__(self):
+        return self.count
+
+    def __iter__(self):
+        return (self.mem[self.at + (self.first + i) % 16] for i in range(self.count))
+
+    def push(self, v):
+        self.mem[self.at + (self.first + self.count) % 16] = v
+        self.count += 1
+
+    def pull(self):
+        v = next(iter(self))
+        self.first, self.count = self.first + 1, self.count - 1
+        return v
+
+
 class Model:
     """whole chip, with pads of an outside world where any low wins on uio"""
 
@@ -222,7 +244,7 @@ class Model:
             self.mem[k] = v
         self.polys = polys
         self.timing = timing or Timing()
-        self.queues = [[] for _ in range(8)]
+        self.queues = [Queue(self.mem, 128 + 16 * q) for q in range(8)]
         self.threads = {}
         self.done = {}          # threads that ended, by slot
         self.now = 0
@@ -512,23 +534,15 @@ class Model:
 
     def waits(self, th, w):
         """whether an instruction has to wait"""
-        kind, op, target, a = w >> 30, w >> 26 & 15, w >> 21 & 15, w >> 17 & 15
+        kind, op = w >> 30, w >> 26 & 15
         if th.run and not th.run.stream:
             return True
         if kind == 0:
             return th.run is not None
-        compute = kind == 1
-        reads = a == IO and (compute or kind == 2 or op in (4, 8)) or (
-            compute and not w >> 25 & 1 and w & 7 == IO)
-        if reads and th.word is None:
+        if self.waits_for_io(th, w):
             return not th.failed
-        writes = target if compute and op != 12 or kind == 3 and op in (5, 9) else (
-            a if kind == 2 and op & 7 == 6 else None)
-        if writes == IO and not reads:
-            if th.out is not None or th.word is not None and th.run:
-                return True
-        if compute:
-            return op == 12 and self.address(th, w) >> 4 != 16 + th.slot and not th.alone
+        if kind == 1:
+            return op == 12 and not w >> 9 & 1 and not th.alone
         if kind == 2:
             return False
         q = self.queues[w & 7]
@@ -537,19 +551,29 @@ class Model:
                 or op == 6 and not self.live(th, self.now)
                 or op in (1, 7) and self.free((w & 31) - 1 if op == 1 else 1) is None)
 
+    def io(self, w):
+        """whether an instruction takes a word out of io, and whether it only puts one there"""
+        kind, op = w >> 30, w >> 26 & 15
+        reads = w >> 17 & 15 == IO and (kind in (1, 2) or kind == 3 and op in (4, 8)) or (
+            kind == 1 and not w >> 25 & 1 and w & 7 == IO)
+        return reads, w >> 21 & 15 == IO and (kind == 1 and op != 12 or kind == 3 and op in (5, 9))
+
+    def waits_for_io(self, th, w):
+        """no word to take, or no room for one"""
+        reads, writes = self.io(w)
+        if reads:
+            return th.word is None
+        return writes and (th.out is not None or th.word is not None and th.run is not None)
+
     def misses(self, th, w):
         """a failed stream shows at do, sync, a write of io, or a read with no word left"""
-        kind, op = w >> 30, w >> 26 & 15
-        if kind == 0 or kind == 3 and op == 12:
-            return True
-        reads = w >> 17 & 15 == IO and (kind in (1, 2) or op in (4, 8)) or (
-            kind == 1 and not w >> 25 & 1 and w & 7 == IO)
-        writes = kind == 1 and w >> 26 & 15 != 12 or kind == 3 and op in (5, 9)
-        return reads and th.word is None or writes and w >> 21 & 15 == IO
+        reads, writes = self.io(w)
+        return w >> 30 == 0 or w >> 26 == 0b111100 or reads and th.word is None or writes
 
     def address(self, th, w):
-        at = (w & M16) + (th.r[Z] if w >> 16 & 1 else 0)
-        return 256 + 16 * th.slot + (at & 15) if at & 512 else at & 511
+        """a sum wraps in its private page, or in all of memory"""
+        at = (w & 511) + (th.r[Z] if w >> 16 & 1 else 0)
+        return 256 + 16 * th.slot + (at & 15) if w >> 9 & 1 else at & 511
 
     def compute(self, th, w, c):
         fn, target, a = w >> 26 & 15, w >> 21 & 15, w >> 17 & 15
@@ -606,9 +630,9 @@ class Model:
             else:
                 self.keep(th)
         elif op == 4:
-            self.queues[n & 7].append(self.read(th, a, c))
+            self.queues[n & 7].push(self.read(th, a, c))
         elif op == 5:
-            self.write(th, target, self.queues[n & 7].pop(0))
+            self.write(th, target, self.queues[n & 7].pull())
         elif op == 6:
             self.wire(n & 31, [None, 0, 1, None][n >> 5 & 3], c, (th.slot, "pin"))
         elif op == 7:
@@ -743,9 +767,9 @@ class Model:
         elif kind == "irq_clr":
             self.irq = 0
         elif kind == "push" and len(q) < 16:
-            q.append(word)
+            q.push(word)
         elif kind == "pull":
-            self.answers[c] = q.pop(0) if q else "nothing"
+            self.answers[c] = q.pull() if q else "nothing"
         elif kind == "dmem_wr":
             self.mem[addr] = word
         elif kind == "dmem_rd":
@@ -864,10 +888,12 @@ class Model:
         self.now = end
 
     def settle(self):
-        """registers written last"""
-        for _, _, what, w, v in sorted(self.soon):
+        """registers written last, and wires on a next clock"""
+        for c, _, what, w, v in sorted(self.soon):
             if what == "register":
                 self.put(*w, v)
+            elif what == "out" and c <= self.now + PAD:
+                self.arrive(c, what, w, v)
 
     # ---- tape ----
     def record(self, th, n, c):
@@ -892,11 +918,12 @@ class Model:
 
     def holds_time(self, th):
         """a listener that computes between bursts, finds its queue full, or leaves a word of a
-        stream unread stops tape time"""
+        stream unread stops tape time, and so does one which can only wait for io without a burst"""
         w = self.code[th.pc & 511]
         full = th.blocked and w >> 26 == 0b110100 and len(self.queues[w & 7]) == 16
         busy = th.run is None or th.run.stream and th.word is not None
-        return th.mode.tape and (full or busy and not (th.blocked and self.waits(th, w)))
+        rests = th.blocked and self.waits(th, w) and (th.run or not self.waits_for_io(th, w))
+        return th.mode.tape and (full or busy and not rests)
 
     def hear(self):
         """levels on tape0 to tape3 at this point of play"""

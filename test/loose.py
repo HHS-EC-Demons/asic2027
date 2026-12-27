@@ -237,9 +237,10 @@ class Writer(Model):
         return self.alone(th) and r.choice([out] * 4 + ["irq"])
 
     def a_memory(self, r, th):
-        at = r.choice([f"my+{r.randint(0, 15)}", "my+z", f"my+z+{r.randint(0, 99)}"]
-                      + [f"{64 + self.root * 8 + r.randint(0, 7)}"] * self.alone(th))
-        return f"{r.choice(['st', 'ld'])} {r.choice('xyz')}, [{at}]"
+        op, at = r.choice(["st", "ld"]), [f"my+{r.randint(0, 15)}", "my+z", f"my+z+{r.randint(0, 511)}"]
+        if op == "ld" or self.alone(th):
+            at += [f"{64 + self.root * 8 + r.randint(0, 7)}", f"z+{r.randint(0, 511)}"]
+        return f"{op} {r.choice('xyz')}, [{r.choice(at)}]"
 
     def a_queue(self, r, th):
         n = len(self.queues[self.root])
@@ -325,7 +326,7 @@ def case(seed, threads, world, only=None):
               prog.code[addr >> 1] >> 16 * (addr & 1) & 0xFFFF if kind == "imem" else word)       # as it was
              for k, kind, who, addr, word in asked]
     return Case(prog, waves, starts=[prog.labels[t[0].split(":")[0]] for t in threads], ui=ui, uio=uio, end=END,
-                mem=[(0, 128), (256, 224)], peek=True, asks=asked)
+                mem=[(0, 512)], peek=True, asks=asked)
 
 
 async def differ(b, c):

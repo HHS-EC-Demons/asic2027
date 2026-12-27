@@ -151,7 +151,7 @@ def address(text, names):
     mine = "my" in parts
     parts = [p for p in parts if p not in ("z", "my")]
     imm = number("+".join(parts), names) if parts else 0
-    return zed << 16 | fit(imm + (512 if mine else 0), 16, "address")
+    return zed << 16 | mine << 9 | fit(imm, 9, "address")
 
 
 def branch(cond, a, imm, target, claim=0):

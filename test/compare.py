@@ -309,7 +309,7 @@ def on_model(case, rtl, timing, kind=Model):
                 m.run(k)
                 m.start(pc & 511).t = k + 1
     m.wave((zero + k, w, v) for k, w, v in case.waves)
-    m.run(zero + case.end)
+    m.run(zero + case.end - (timing.exact and case.peek))   # events of a last clock show on a next one
     if timing.exact:
         m.settle()
     s = results(m, case, rtl)
