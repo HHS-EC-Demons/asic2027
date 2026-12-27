@@ -31,10 +31,10 @@ jobs:
           mkdir -p ~/digits
           python digits/data.py ~/digits/all.npz
 
-  teach:
+  measure:
     needs: get
     runs-on: ubuntu-26.04
-    timeout-minutes: 90
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -45,43 +45,5 @@ jobs:
           path: ~/digits
           key: digits-${{ hashFiles('digits/data.py') }}
           fail-on-cache-miss: true
-      - id: kept
-        uses: actions/cache@v6
-        with:
-          path: ~/big
-          key: big-1
-          restore-keys: big-
-      - run: |
-          [ -s ~/big/big.pt ] && exit
-          pip install -q numpy numba && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-          mkdir -p ~/big
-          python digits/teach.py ~/digits/all.npz ~/big/big.pt
-
-  try:
-    needs: teach
-    runs-on: ubuntu-26.04
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-      - run: pip install -q numpy numba && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-      - uses: actions/cache/restore@v6
-        with:
-          path: ~/digits
-          key: digits-${{ hashFiles('digits/data.py') }}
-          fail-on-cache-miss: true
-      - uses: actions/cache/restore@v6
-        with:
-          path: ~/big
-          key: big-1
-          fail-on-cache-miss: true
-      - run: |
-          part=${{ matrix.part }}
-          [ $part -lt 14 ] || exec python digits/shape.py ~/digits/all.npz $((part - 14)) 4
-          python digits/codes.py ~/digits/all.npz ~/big/big.pt $part 14
+      - run: pip install -q numpy numba
+      - run: python digits/measure.py ~/digits/all.npz programs/number.s
