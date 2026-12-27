@@ -6,18 +6,21 @@
 .equ SYNC 1             # slot of that sync frame
 .equ SLOT 3000          # clocks in a slot
 .equ SLOTS 2
-.equ LEAD 83            # from start of a sync frame to its time as read, and through pins
+.equ LEAD 165           # from start of a sync frame to its time as read, and through pins
 .equ SEED_LOW 0x3b7f    # channel a starts at 0xfedcba, channel b at 0xabcdef, which is 0xf7b3d5 here
 .equ SEED_HIGH 0x5d
 .equ WHEN 0             # when a frame began
-.equ SYNCED 1           # same of last good sync frame
-.equ CYCLE 2
-.equ FROM 3
-.equ SIZE 4
-.equ BUF 4              # own frame, last word first, up to 120 words behind its header
+.equ BEGAN 1            # same for a frame under check
+.equ SYNCED 2           # and for last good sync frame
+.equ CYCLE 3
+.equ FROM 4
+.equ SIZE 5
+.equ BUF 5              # own frame, last word first, up to 119 words behind its header
 .equ RING 256           # words of frames heard, without a frame crc
 
         pin net0, low           # pulse for a good sync frame
+        pin net1, low
+        spawn falls
         spawn hear
         spawn keep
 
@@ -84,41 +87,59 @@ sum:    rev q, x, 8
         do 1 { p: c1 }
         jmp send
 
-# queue 2 gets a time, then a byte with next two bits above, 1 if another byte follows, 2 at an end
+# net1 flips at each fall in a frame, since rises may come 40 ns off
+falls:  wire ck=ui0 out=net1
+        mov h, rest
+        mov q, 96               # 16 bits without a fall end a frame
+rest:   mode
+        mov p, 30
+        do 1 { high: }
+        do 1 { fall: dflip }    # start sequence
+        mode limit
+        do 1 { rise: }
+        do 1 { fall: dflip }    # low bit before first byte
+        do 16 stream { fall: dflip }
+        mov x, t
+        st x, [WHEN]
+        sync
+
+# queue 2 gets bytes of a frame, 0x100 more if another one follows, or 0x200 if its coding is broken
 hear:   wire in=ui0 ck=ui0
-wait11: mode
-        mov h, wait11
+        mode lsb
         mov p, 66
         do 1 { high: }          # 11 bits of rest
-        mode sync lsb           # each edge moves next sample to a third of its bit
-        mov p, 6
+        wire in=ui0 ck=net1
+        mode sync lsb
+        mov p, 600
         mov q, 2
-        do 1 { rise: ; q: is1 }
-        do 1 { p: is1 ; p: is0 }
-        do 10 stream { p: get }
-        mov x, 0                # t would be one bit less so soon
-        mov x, t
+        do 1 { edge: }
+        do 10 stream { p: get } # each fall moves next sample to 3 clocks behind it
+        mov p, 6
+        mov x, io               # a low bit, a byte and a high bit
+        bset x, 0, quit         # no fall came
+more:   shr x, 1
         push 2, x
-byte:   mov x, io
+        bclr x, 8, quit
+        mov x, io
+        bclr x, 0, more
+        mov x, 0x200
         push 2, x
-        shr x, 8
-        beq x, 1, byte
-        idle
-        bne x, 3, wait11
-        push 2, zero
-        jmp wait11
+quit:   idle
+        jmp hear
 
 # checks frames and puts them in a ring
 keep:   mov z, RING
-frame:  blt z, 383, fits        # one of any size
+frame:  blt z, 382, fits        # one of any size
         mov z, RING
 fits:   st z, [FROM]
-        pull p, 2
-        st p, [WHEN]
         mov x, SEED_LOW
         mov y, SEED_HIGH
+        pull p, 2
+        ld q, [WHEN]
+        st q, [BEGAN]
+        jmp first
 even:   pull p, 2
-        crc p, 8, wide
+first:  crc p, 8, wide
         rev q, p, 8
         shl q, 8
         bclr p, 8, cut          # never an odd number of bytes
@@ -131,9 +152,8 @@ even:   pull p, 2
         add z, 1
         or z, RING
         jmp even
-cut:    mov p, 0
+cut:    mov p, 0x200
 last:   shr p, 8
-        xor p, 2
         or p, x
         or p, y                 # 0 for a good end and a good crc
         mov y, z
@@ -162,7 +182,7 @@ last:   shr p, 8
         ld q, [z+2]
         and q, 0x3f00
         st q, [CYCLE]
-        ld q, [WHEN]
+        ld q, [BEGAN]
         st q, [SYNCED]
         pin net0, high
         pin net0, low

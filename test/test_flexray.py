@@ -3,7 +3,7 @@
 import random
 
 import cocotb
-from cocotb.triggers import Timer
+from cocotb.triggers import Timer, with_timeout
 
 from board import Board, now
 from chip import fresh, program
@@ -48,7 +48,7 @@ async def follows(dut, rate, skew):
             await Timer(max(1, round(start + (slot - 1) * SLOT * 1e6 * rate - now())), "ps")
             said.append(frame(slot, r.randbytes(size), cycle, sync=slot == 1))
             await bus.say(bits(said[-1]))
-        at, got = await bus.hear()
+        at, got = await with_timeout(bus.hear(), 200, "us")
         said.append(frame(4, own, cycle))
         assert got == bits(said[-1])
         assert abs(at - start - 3 * SLOT * 1e6 * rate) < 200000
@@ -60,10 +60,11 @@ async def follows(dut, rate, skew):
 
 @cocotb.test()
 async def sizes(dut):
-    """channel b with longest and shortest payload, longest and shortest start, and a low tail as in dynamic slots"""
+    """channel b with longest and shortest payload, longest and shortest start, and a low tail as in dynamic slots,
+    a second frame begins at last place it fits in memory"""
     c, b, bus = await setup(dut, 0.9985, SEED_LOW=0xB3D5, SEED_HIGH=0xF7)
-    for body, start, tail in ((frame(2047, r.randbytes(254)), 15, 25), (frame(5, null=1), 3, 0),
-                              (frame(60, bytes(20), cycle=21), 9, 1)):
+    for body, start, tail in ((frame(1, bytes([255] * 244)), 9, 0), (frame(2047, r.randbytes(254)), 15, 25),
+                              (frame(5, null=1), 3, 0), (frame(60, bytes(20), cycle=21), 9, 1)):
         await bus.say(bits(body, "b", start=start) + [0] * tail)
         await heard(c, body)
     assert await c.pull(1) == [None]
@@ -88,6 +89,6 @@ async def refuses(dut):
         assert await c.pull(1) == [None] and not b.since[TXEN]
     start = now()
     await bus.say(good)
-    at, got = await bus.hear()
+    at, got = await with_timeout(bus.hear(), 200, "us")
     assert got == bits(frame(4, own, 5)) and abs(at - start - 3 * SLOT * 1e6) < 2 * BIT
     assert (await c.status())["late"] == 0
