@@ -140,7 +140,12 @@ export class Sim {
 
   *load(prog) {
     yield* this.frame(1, { addr: 0, words: prog.code.flatMap((w) => [w & 0xffff, w >>> 16]) });
-    for (const [addr, v] of prog.data) yield* this.frame(2, { addr, words: [v] });
+    // words that follow each other share a frame
+    const data = [...prog.data].sort((a, b) => a[0] - b[0]);
+    for (let i = 0, end; i < data.length; i = end) {
+      for (end = i + 1; data[end]?.[0] === data[end - 1][0] + 1;) end++;
+      yield* this.frame(2, { addr: data[i][0], words: data.slice(i, end).map((d) => d[1]) });
+    }
   }
 
   *go(pc = 0) {
