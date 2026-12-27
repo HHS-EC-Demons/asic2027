@@ -212,6 +212,28 @@ class Thread:
         return th
 
 
+class Queue:
+    """up to 16 words, which others may change in shared memory"""
+
+    def __init__(self, mem, at):
+        self.mem, self.at, self.first, self.count = mem, at, 0, 0
+
+    def __len__(self):
+        return self.count
+
+    def __iter__(self):
+        return (self.mem[self.at + (self.first + i) % 16] for i in range(self.count))
+
+    def push(self, v):
+        self.mem[self.at + (self.first + self.count) % 16] = v
+        self.count += 1
+
+    def pull(self):
+        v = next(iter(self))
+        self.first, self.count = self.first + 1, self.count - 1
+        return v
+
+
 class Model:
     """whole chip, with pads of an outside world where any low wins on uio"""
 
@@ -222,7 +244,7 @@ class Model:
             self.mem[k] = v
         self.polys = polys
         self.timing = timing or Timing()
-        self.queues = [[] for _ in range(8)]
+        self.queues = [Queue(self.mem, 128 + 16 * q) for q in range(8)]
         self.threads = {}
         self.done = {}          # threads that ended, by slot
         self.now = 0
@@ -607,9 +629,9 @@ class Model:
             else:
                 self.keep(th)
         elif op == 4:
-            self.queues[n & 7].append(self.read(th, a, c))
+            self.queues[n & 7].push(self.read(th, a, c))
         elif op == 5:
-            self.write(th, target, self.queues[n & 7].pop(0))
+            self.write(th, target, self.queues[n & 7].pull())
         elif op == 6:
             self.wire(n & 31, [None, 0, 1, None][n >> 5 & 3], c, (th.slot, "pin"))
         elif op == 7:
@@ -744,9 +766,9 @@ class Model:
         elif kind == "irq_clr":
             self.irq = 0
         elif kind == "push" and len(q) < 16:
-            q.append(word)
+            q.push(word)
         elif kind == "pull":
-            self.answers[c] = q.pop(0) if q else "nothing"
+            self.answers[c] = q.pull() if q else "nothing"
         elif kind == "dmem_wr":
             self.mem[addr] = word
         elif kind == "dmem_rd":
