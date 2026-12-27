@@ -76,4 +76,104 @@ const wires = (near) => ({
     void main() { ink = vec4(wire(vUm, worn(vSize, vPlace, vSide, 0.05), vSide.z), 1.0); }` : `${HEAD} ${FAR}`,
 });
 
-export const SHADERS = { wire: wires(true), farWire: wires(false) };
+// all shapes of cells of one kind
+const SKINS = `const vec3 SKIN[6] = vec3[6](vec3(0.02, 0.17, 0.10), vec3(0.26, 0.15, 0.46), vec3(0.62, 0.42, 0.20), vec3(0.92, 0.50, 0.20), vec3(0.95, 0.45, 0.10), vec3(0.95, 0.45, 0.10));
+  vec3 skin(vec3 um, vec3 n, int sort, float top) {
+    vec3 v = normalize(eye - um), tint = SKIN[sort];
+    vec3 c = sort == 2 || sort == 3 ? metal(tint, n, v, 0.3) : tint * (0.2 + 0.8 * max(dot(n, lamp), 0.0)) + sky(reflect(-v, n), 0.6) * 0.04;
+    return film(c * mix(0.4, 1.0, clamp(um.z / 1.4 + 0.15, 0.0, 1.0)) * mix(0.75, 1.0, top) * 1.25);
+  }`;
+const cells = (near) => ({
+  vertex: `${HEAD} ${CORNER} ${near ? "" : PLAIN + SKINS}
+    layout(location = 1) in uvec4 cell;
+    uniform usampler2D shapes; uniform int first; uniform float wide; uniform vec2 deep[6], rise;
+    ${near ? "out vec3 vUm, vPlace, vSide, vSize; out float vSort;" : "out vec3 vInk;"}
+    void main() {
+      vec2 home = vec2(cell.xy) * vec2(${SITE}, ${ROW});
+      float up = smoothstep(rise.x, rise.y, scale(vec3(home + vec2(wide, ${ROW}) * 0.5, 0.0)));
+      if (up <= 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
+      int i = first + gl_VertexID / 12;
+      uvec2 raw = texelFetch(shapes, ivec2(i & 255, i >> 8), 0).rg;
+      vec4 b = (vec4(raw.r & 4095u, raw.r >> 12 & 1023u, raw.g & 4095u, raw.g >> 12 & 1023u) - 100.0) / 200.0;
+      if ((cell.w & 1u) == 1u) b.xz = wide - b.zx;
+      if (cell.w > 1u) b.yw = ${ROW} - b.wy;
+      int sort = int(raw.r >> 22 & 15u);
+      if (sort > 3) b += vec4(-0.006, 0.0, 0.006, 0.0);
+      vec3 way, part = place(home + (b.xy + b.zw) * 0.5, way);
+      vec2 d = deep[sort];
+      vec3 um = vec3(home + mix(b.xy, b.zw, part.xy), max(0.0, d.x * up) + d.y * up * part.z + 0.004);
+      ${near ? "vSort = float(sort); vSide = way; vSize = vec3(b.zw - b.xy, d.y); vPlace = (part - 0.5) * vSize; vUm = um;" : "vInk = skin(um, way, sort, way.z);"}
+      gl_Position = lens * vec4(um, 1.0);
+    }`,
+  fragment: near ? `${HEAD} ${LIGHT} ${SKINS} in vec3 vUm, vPlace, vSide, vSize; in float vSort; out vec4 ink;
+    void main() { ink = vec4(skin(vUm, worn(vSize, vPlace, vSide, 0.045), int(vSort + 0.5), vSide.z), 1.0); }` : `${HEAD} ${FAR}`,
+});
+
+// our die with a picture of all its wires, on a gold plate
+const DIE = {
+  vertex: `${HEAD} ${CORNER}
+    uniform vec4 box; uniform vec2 deep; out vec3 vUm, vSide;
+    void main() {
+      vec3 part = place((box.xy + box.zw) * 0.5, vSide);
+      vUm = vec3(mix(box.xy, box.zw, part.xy), mix(deep.x, deep.y, part.z));
+      gl_Position = lens * vec4(vUm, 1.0);
+    }`,
+  fragment: `${HEAD} ${LIGHT}
+    in vec3 vUm, vSide; out vec4 ink; uniform sampler2D photo; uniform vec2 rise; uniform float plate;
+    void show(vec3 c, float a) { ink = vec4(film(c * 1.25), a); }
+    void main() {
+      vec3 v = normalize(eye - vUm);
+      if (plate > 0.5) {
+        vec2 out_ = max(abs(vUm.xy - size * 0.5) - size * 0.5, 0.0);
+        float d = length(out_);
+        show(metal(vec3(0.95, 0.56, 0.18), vec3(0.0, 0.0, 1.0), v, 0.7) * 0.42 * smoothstep(-30.0, 170.0, d), exp(-d / 165.0));
+        return;
+      }
+      if (vSide.z < 0.5) { // cut silicon
+        float low = clamp(-vUm.z / ${THICK.toFixed(1)}, 0.0, 1.0);
+        show(metal(vec3(0.16, 0.19, 0.2), vSide, v, 0.6) + vec3(0.30, 0.17, 0.05) * low * low * 0.5, 1.0);
+        return;
+      }
+      vec4 m = texture(photo, vUm.xy / size);
+      vec3 cells = mix(vec3(0.010, 0.040, 0.034), vec3(0.025, 0.13, 0.10), m.a), c = cells;
+      c = mix(c, vec3(0.30, 0.16, 0.42), m.r * 0.5);
+      c = mix(c, vec3(0.08, 0.42, 0.44), m.g * 0.5);
+      c = mix(c, vec3(1.0, 0.66, 0.27), m.b * 0.62);
+      // real wires stand where a view is close, so there our picture shows only silicon
+      float up = smoothstep(rise.x, rise.y, scale(vUm));
+      c = mix(c * hue(vUm.xy, v), cells * 0.35, up);
+      vec3 r = reflect(-v, vec3(0.0, 0.0, 1.0));
+      show(c * (0.36 + sky(r, 0.7) * 0.8 * (1.0 - up * 0.7)), 1.0);
+    }`,
+};
+
+// memories, one tile for each stored bit
+const MEMORY = {
+  vertex: DIE.vertex,
+  fragment: `${HEAD} ${LIGHT}
+    in vec3 vUm, vSide; out vec4 ink; uniform vec4 box; uniform vec2 grid; uniform float over;
+    void show(vec3 c, float a) { ink = vec4(film(c * 1.25), a); }
+    vec3 colour(float h) { return clamp(abs(fract(h + vec3(0.0, 0.667, 0.333)) * 6.0 - 3.0) - 1.0, 0.0, 1.0); }
+    void main() {
+      vec3 v = normalize(eye - vUm);
+      vec2 at = (vUm.xy - box.xy) / (box.zw - box.xy);
+      if (over > 0.5) at.y = 1.0 - at.y;
+      vec3 tint = mix(vec3(0.62), colour(0.44 + at.x * 0.26 + at.y * 0.12), 0.7);
+      if (vSide.z < 0.5) { show(metal(tint * 0.3, vSide, v, 0.5), 1.0); return; }
+      // decoders in its middle, amplifiers where its pins are
+      float right = at.x < 0.5 ? 0.0 : 1.0, u = (at.x - right * 0.52) / 0.48, w = (at.y - 0.13) / 0.85;
+      bool cell = u > 0.02 && u < 0.98 && w > 0.0 && w < 1.0;
+      vec2 spot = vec2((u + right) * grid.x * 0.5, w * grid.y), f = abs(fract(spot) - 0.5);
+      vec2 wide = fwidth(spot);
+      float soft = clamp(max(wide.x, wide.y) * 1.5 - 0.4, 0.0, 1.0);
+      vec2 inner = smoothstep(vec2(0.42) + wide, vec2(0.42) - wide, f);
+      float tile = mix(inner.x * inner.y, 0.6, soft);
+      vec2 group = spot / 8.0, near = 0.5 - abs(fract(group) - 0.5), one = fwidth(group);
+      vec2 gap = 1.0 - smoothstep(vec2(0.035), vec2(0.035) + one * 1.5, near);
+      tile *= 1.0 - 0.75 * max(gap.x, gap.y) * clamp(1.6 - max(one.x, one.y) * 4.0, 0.0, 1.0);
+      vec3 c = cell ? tint * (0.04 + 0.22 * tile) : tint * (0.05 + 0.05 * mix(step(0.5, fract(at.x * grid.x * 0.5)), 0.5, soft));
+      show(c * (0.5 + sky(reflect(-v, vec3(0.0, 0.0, 1.0)), 0.55) * 1.2), 1.0);
+    }`,
+};
+
+export const SHADERS = { wire: wires(true), farWire: wires(false), cell: cells(true), farCell: cells(false), die: DIE, memory: MEMORY };
