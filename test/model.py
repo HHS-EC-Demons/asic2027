@@ -932,14 +932,15 @@ class Model:
     def holds_time(self, th):
         """a listener that computes between bursts, finds its queue full, or leaves a word of a
         stream unread stops tape time, and so does one which can only wait for io without a burst.
-        a fork without enough free slots may or may not, which gives none"""
+        a fork without enough free slots may or may not, which gives none, and a pin needs real time"""
         w = self.code[th.pc & 511]
         if th.mode.tape and th.blocked and not th.run and w >> 26 in (0b110001, 0b110111) and (
                 th.alone or w >> 26 == 0b110001):
             return th.held_up or None
         full = th.blocked and w >> 26 == 0b110100 and len(self.queues[w & 7]) == 16
         busy = th.run is None or th.run.stream and th.word is not None
-        rests = th.blocked and self.waits(th, w) and (th.run or not self.waits_for_io(th, w))
+        rests = th.blocked and (w >> 26 == 0b110110 or
+                                self.waits(th, w) and (th.run or not self.waits_for_io(th, w)))
         return bool(th.mode.tape and (full or busy and not rests))
 
     def hear(self):
