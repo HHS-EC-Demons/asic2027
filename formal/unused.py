@@ -219,3 +219,72 @@ class Rules:
         out[x_host] |= out[x_copy]
         out[m_v] |= out[m_copy]
         return out
+
+
+def shapes(net, seen):
+    """a number for each net, equal for nets made alike from equal inputs"""
+    out = {n: seen.setdefault(n, len(seen)) for n in "01x"} | {n: seen.setdefault(at, len(seen)) for n, at in net.free.items()}
+    for n in net.order():
+        pins, table = net.made[n]
+        out[n] = seen.setdefault((table, *(out[p] for p in pins)), len(seen))
+    return out
+
+
+def others(rules, twin):
+    """results whose logic is not built alike on both sides, and registers with another reset"""
+    seen, gold = {}, rules.net
+    a, b = shapes(gold, seen), shapes(twin, seen)
+    apart = [n for n in gold.want if n in twin.want and a[gold.want[n][0]] != b[twin.want[n][0]]]
+    return ([n for n in apart if not n.endswith(".reset")],
+            [n for n in apart if n.endswith(".reset") and twin.flops[n[:-6]].first is not None])
+
+
+def names(*nets):
+    return sorted({name for net in nets for name, _ in net.free.values() if not name.startswith("s.")})
+
+
+def unsettled(rules, twin, todo):
+    """from states which agree where levels matter, both have to give equal results where these matter, and none
+    from a level which does not, returns what does not"""
+    gold, kept, had, doubts = rules.net, rules.net.want, (twin.want, dict(twin.free)), {}
+    for flop, cond in rules.now.items():
+        if flop in twin.flops:
+            twin.last += 1
+            twin.free[twin.last] = f"s.{cond}", 0
+            doubts[twin.flops[flop].q] = twin.last
+    twin.want = {n: twin.want[n] for n in todo}
+    twin.doubt(doubts)
+    gold.want = {n: gold.want[n] for n in todo}
+    try:
+        return tried(rules, twin, todo) or ([] if proved(rules, twin, todo) else ["no proof"])
+    finally:
+        gold.want, (twin.want, twin.free) = kept, had
+
+
+def tried(rules, twin, todo):
+    """results which differ on random levels"""
+    roll, wrong = random.Random(1), []
+    for _ in range(4):
+        inputs = rules.tries(roll)
+        a = rules.net.run(inputs, EVERY, *rules.conditions()) | {"0": 0, "1": EVERY}
+        b = twin.run(inputs | {f"s.{n}": v for n, v in a.items()}, EVERY, *set(twin.sure.values())) | {"0": 0}
+        for n in todo:
+            far = twin.want[n][0]
+            clear = b[twin.sure[far]] if far in twin.sure else EVERY
+            if (a[n] ^ b[n] | ~clear) & a[rules.usual] & a[rules.after.get(n, "1")]:
+                wrong.append(n)
+        if wrong:
+            break
+    return wrong
+
+
+def proved(rules, twin, todo):
+    gold, one, other = rules.net, {}, {}
+    for n in todo:
+        (net, low), (far, turned), when = gold.want[n], twin.want[n], rules.when(n)
+        one[n], other[n] = [(f"s.{net}", low), *when], [(f"g.{far}", turned), *when]
+        if far in twin.sure:
+            one[f"sure.{n}"], other[f"sure.{n}"] = when, [(f"g.{twin.sure[far]}", 0), *when]
+    gold.want = gold.want | {f"when {n}": (n, 0) for n in rules.conditions()}
+    twin.want = twin.want | {f"sure {n}": (n, 0) for n in twin.sure.values()}
+    return same(names(gold, twin), source=([("s.", gold)], one), twin=([("g.", twin), ("s.", gold)], other))
