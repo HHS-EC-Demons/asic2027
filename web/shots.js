@@ -19,7 +19,7 @@ const WIDE = {
     shot([-0.12, 0.4, 0.12], [4.3, -23, 36], 30, 0.7, 1),
   ],
   low: shot([-0.14, 0.42, -0.16], [2.7, -37, 27], 32, 1, 1),
-  screen: shot([10.2, 0.2, 0.1], [8.1, 0, 44], 34, 1, 1),
+  screen: shot([9.8, 0.2, 0.7], [10.4, -16, 40], 34, 0.8, 1),
 };
 // a tall window looks along our wires, so words run along z there
 const TALL = {
@@ -29,7 +29,7 @@ const TALL = {
     shot([-0.05, 0.1, 0], [6.3, -104, 48], 48, 0.8, 1),
   ],
   low: shot([-0.3, 0.3, 0], [3.9, -108, 40], 44, 1, 1),
-  screen: shot([8.45, 0.2, 0], [15, -90, 50], 50, 0.8, 1),
+  screen: shot([8.7, 0.2, 0], [15, -98, 50], 50, 0.8, 1),
 };
 export const isTall = (aspect) => aspect < 0.85;
 export const shots = (tall) => (tall ? TALL : WIDE);

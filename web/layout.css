@@ -11,6 +11,7 @@ body:not(.live)::before { content: ""; position: fixed; inset: 0; background: ur
 header { position: absolute; inset: 0 0 auto; z-index: 1; pointer-events: none; }
 header a { pointer-events: auto; }
 h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.loading #zoom { visibility: hidden; }
 #zoom { position: fixed; right: var(--edge); bottom: max(var(--edge), env(safe-area-inset-bottom)); display: grid; gap: 8px; }
 #zoom button { width: 44px; height: 44px; padding: 0; font-size: 24px; line-height: 1; }
 #answer { position: fixed; left: var(--edge); bottom: var(--edge); max-width: min(420px, 100vw - 2 * var(--edge) - 60px); font-weight: 600; }

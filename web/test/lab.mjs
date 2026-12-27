@@ -1,5 +1,5 @@
 // races one device of each kind in our lab page, runs every program and saves pictures
-import { end, fault, home, launch, measure, open, shoot } from "./site.mjs";
+import { end, fault, home, launch, measure, open, shoot, start } from "./site.mjs";
 
 const lab = `${home}lab.html`;
 const browser = await launch();
@@ -12,7 +12,7 @@ const DEVICES = [
 
 for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) {
   const page = await open(browser, width, height, size === "wide" ? {} : { reducedMotion: "reduce" });
-  await page.goto(lab);
+  await start(page, `lab at ${size}`, lab, "core.wasm");
   const done = () => page.waitForFunction(() => document.querySelector("#count").textContent.includes("bytes read"), null, { timeout: 90000 });
   await done(); // a first race starts by itself
   await shoot(page, `first-${size}`);
@@ -104,6 +104,12 @@ await page.fill("[name=message]", "");
 await page.click("#run");
 const hint = await page.$eval("[name=message]", (el) => el.validationMessage);
 if (!hint.startsWith("There is nothing to send")) fault(`empty message said ${hint}`);
+// a link with a message too long opens at once, so a visitor can cut it
+await page.goto(`${home}programs/identify.s`);
+await page.goto(`${lab}#kind=spi&message=${"a".repeat(400)}`);
+await page.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 8000 }).catch(() => fault("a long message locks our lab"));
+const cut = await page.$eval("[name=message]", (el) => el.validationMessage);
+if (!cut.startsWith("This message holds 400 bytes")) fault(`long message said ${cut}`);
 
 await browser.close();
 end("lab works at both sizes");

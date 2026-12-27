@@ -1,4 +1,4 @@
-// five words of our page, each lies where its scene happens and only one is out
+// six words of our page, each lies where its scene happens and only one is out
 import { Roof, WIDE } from "./die.js";
 import { Word, drape } from "./letters.js";
 import { clamp } from "./shots.js";
@@ -15,7 +15,8 @@ export class Words {
     this.listening = word("Listening", 0.55, 0.065);
     this.guessing = word("Guessing", 0.23, 0.028);
     this.reading = word("Reading", 0.13, 0.018);
-    this.all = [this.title, [this.listening], [this.guessing], [this.reading], [last]];
+    this.answering = word("Answering", 0.5, 0.05);
+    this.all = [this.title, [this.listening], [this.guessing], [this.reading], [last], [this.answering]];
     this.sheet = drape([LID], [-7, -7, 14, 14], 0.05, 0.7);
     this.rides = new Map(); // words on our die, each with its place and a roof below
   }
@@ -32,6 +33,8 @@ export class Words {
     for (const word of this.title) word.size(em, em * 0.09);
     say.lay(this.at(from, front, 1), () => BARE);
     chip.lay(this.at(to, front), () => BARE);
+    this.answering.size(tall ? 0.8 : 0.5, tall ? 0.07 : 0.045);
+    this.answering.lay(tall ? this.at(0, -11.9, 0.5) : this.at(10.2, 2.7, 0.5), () => BARE);
     this.listening.lay(tall ? this.at(0, 2.44, 0.5) : this.at(-4.95, 1.75, 0, 0.12), this.sheet);
     this.ride(this.guessing, tall ? this.at(0, 1.45, 0.5) : this.at(-0.75, 0.62));
     this.aim(this.home);

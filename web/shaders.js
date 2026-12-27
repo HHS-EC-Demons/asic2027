@@ -207,21 +207,6 @@ const LIT = {
     }`,
 };
 
-// one picture of all wires and cells from above, a channel for each metal and one for cells
-const BAKE = {
-  vertex: `#version 300 es
-    precision highp float; layout(location = 0) in uvec4 corner; layout(location = 1) in vec4 ends;
-    uniform vec2 unit, size, part; uniform float wide, cell; out float vTone;
-    void main() {
-      vec4 b = ends * unit.xyxy;
-      if (cell > 0.5) b = vec4(ends.xy * unit + vec2(0.1, 0.3), (ends.xy + vec2(ends.z, 1.0)) * unit - vec2(0.1, 0.3));
-      vTone = 0.45 + 0.5 * fract((b.z - b.x) * 21.3);
-      vec2 at = mix(min(b.xy, b.zw) - wide, max(b.xy, b.zw) + wide, vec2(corner.xy)) / size;
-      gl_Position = vec4((at.x * part.x - part.y) * 2.0 - 1.0, at.y * 2.0 - 1.0, 0.0, 1.0);
-    }`,
-  fragment: "#version 300 es\nprecision highp float; in float vTone; out vec4 ink; uniform vec4 tone; void main() { ink = tone * (tone.a > 0.0 ? vTone : 1.0); }",
-};
-
 // darkens all that lies around a touched net, and rims of a close view so words of our page stay easy to read
 const SHADE = {
   vertex: "#version 300 es\nvoid main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }",
@@ -256,4 +241,4 @@ const MARK = {
     }`,
 };
 
-export const SHADERS = { wire: wires(true), farWire: wires(false), cell: cells(true), farCell: cells(false), die: DIE, memory: MEMORY, shade: SHADE, lit: LIT, mark: MARK, bake: BAKE };
+export const SHADERS = { wire: wires(true), farWire: wires(false), cell: cells(true), farCell: cells(false), die: DIE, memory: MEMORY, shade: SHADE, lit: LIT, mark: MARK };
