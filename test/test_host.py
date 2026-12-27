@@ -165,11 +165,20 @@ bad:    mov x, 99
         push 1, x
         halt
 old:    wire in=ui1 out=net0
+        mov y, 0x123
+        mov z, 0x456
         mov p, 40
+        mov q, 7
         do 1 { p: d1 get }
         mov io, 5
         guard ui1 high
         push 1, id
+        halt
+keep:   push 1, x
+        push 1, y
+        push 1, z
+        push 1, p
+        push 1, q
         halt
 """,
     # one of three counters, and all ways to wait
@@ -249,11 +258,13 @@ async def stop_beside_a_fork(dut):
 
 @cocotb.test()
 async def used_slot(dut):
-    """a thread finds nothing of one that had its slot before"""
+    """a thread finds only y, z, p, q and h of one that had its slot before"""
     c = await chip(dut, text("used"))
     assert await c.pull(1) == [0]
     await c.go(1)
     assert await c.pull(1) == [40]
+    await c.go(asm.assemble(text("used")).labels["keep"])
+    assert await c.pull(1, 5) == [0, 0x123, 0x456, 40, 7]
 
 
 @cocotb.test()

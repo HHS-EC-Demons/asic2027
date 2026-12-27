@@ -227,7 +227,7 @@ Host is an SPI controller in mode 0, high bit first, at most one eighth of clk. 
 | 0x9t | read registers of thread t | register | any |
 | 0xA0 | write polynomials | half word | slot 0 low, slot 0 high, slot 1 low, slot 1 high |
 
-A start takes a free slot. With none free a start stays pending until one is, and any command but a status read drops a pending start.
+A start takes a free slot. Its thread begins with `x` 0, no wires, `mode` 0, no guard and an empty `io`, while `y`, `z`, `p`, `q` and `h` keep what a last thread left in that slot. With none free a start stays pending until one is, and any command but a status read drops a pending start.
 
 Queue status holds a bit for each queue with room in bits 15 to 8, and for each queue with a word in bits 7 to 0. A push to a full queue drops its word.
 
