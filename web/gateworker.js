@@ -8,7 +8,7 @@ import { unpack } from "./unpack.js";
 const PART = 40; // milliseconds between two looks for a newer run
 let current = 0;
 let fresh = null; // our chip before its first clock
-let kept = null; // and right after its program was loaded, same on every run
+let kept = null; // and with a program but before its start, same for every sender
 let marks = []; // states from which each word of a winner can be seen again
 let log = null; // clock and levels in turn, for every change on a pin
 let done = false;
@@ -52,20 +52,22 @@ async function look({ id, letter, word, ...how }) {
 }
 
 // pins holds clock and levels in turn, frames one clock for each picture
-async function film({ id, pins, began, frames }) {
+async function film({ id, pins, loaded, began, frames }) {
   current = id;
   marks = [];
   log = pins;
   done = false;
   const chip = await ready, { about, moved, wrote } = chip;
   chip.play(pins);
-  chip.load(kept?.began === began ? kept.state : fresh ??= chip.save());
-  while (chip.time[0] < began) {
-    chip.run(Math.min(began, chip.time[0] + 4000));
-    await pause();
-    if (current !== id) return;
+  chip.load(kept?.loaded === loaded ? kept.state : fresh ??= chip.save());
+  for (const to of [loaded, began]) {
+    while (chip.time[0] < to) {
+      chip.run(Math.min(to, chip.time[0] + 4000));
+      await pause();
+      if (current !== id) return;
+    }
+    if (to === loaded) kept = { loaded, state: chip.save() };
   }
-  kept = { began, state: chip.save() };
   postMessage({ id, stored: chip.words.map((w) => w.slice()) });
 
   let from = 0; // first picture not sent yet

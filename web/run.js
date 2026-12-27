@@ -81,7 +81,7 @@ export async function identify(core, source, choice, bytes, tell, pause) {
   const prog = assemble(source, "identify.s");
   const { dev, talk } = UNKNOWN[choice.kind](sim, choice, bytes);
   const words = [], at = []; // and a clock for each word
-  let began = 0;
+  let loaded = 0, began = 0;
   let quiet = null; // clock on which device had sent everything
   let status = null;
 
@@ -91,6 +91,7 @@ export async function identify(core, source, choice, bytes, tell, pause) {
   }
   function* host() {
     yield* sim.load(prog);
+    loaded = sim.clock;
     yield* sim.go();
     began = sim.clock;
     sim.start(device());
@@ -112,7 +113,7 @@ export async function identify(core, source, choice, bytes, tell, pause) {
   const speed = await drive(sim, left, tell, pause);
   const [round, copy, ...got] = words;
   return { ...speed, verdict: words.length < 2 ? null : guess(round, copy), got, sent: dev.sent,
-    late: status?.[2], lost: status?.[6] >> 11 & 1, began, ended: sim.clock, at: at.slice(2), pins: Uint32Array.from(sim.pins) };
+    late: status?.[2], lost: status?.[6] >> 11 & 1, loaded, began, ended: sim.clock, at: at.slice(2), pins: Uint32Array.from(sim.pins) };
 }
 
 // ---- any program ----

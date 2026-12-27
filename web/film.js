@@ -18,7 +18,7 @@ worker.onmessage = ({ data }) => {
 worker.onerror = () => fail(new Error("Chip layout did not start. Reload this page, or try a newer browser."));
 
 export class Film {
-  constructor(story, { pins, began }) {
+  constructor(story, { pins, loaded, began }) {
     this.id = ++films;
     this.first = story.first;
     this.parts = [];
@@ -28,7 +28,7 @@ export class Film {
     this.close = []; // letters bit by bit, same
     this.story = story;
     film = this;
-    worker.postMessage({ id: this.id, pins, began, frames: story.frames(RATE) });
+    worker.postMessage({ id: this.id, pins, loaded, began, frames: story.frames(RATE) });
   }
 
   near(middle, reach) {
