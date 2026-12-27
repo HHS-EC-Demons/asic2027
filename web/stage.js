@@ -203,7 +203,7 @@ export class Stage {
 
   // sideways drags turn our board, a finger still scrolls up and down
   drag() {
-    let from = null;
+    let from = null, down = null;
     const area = document.documentElement, ray = new THREE.Raycaster(), at = new THREE.Vector2();
     const key = (e) => {
       if (!this.sender || this.film || e.target.closest("a, button, input")) return undefined;
@@ -217,7 +217,7 @@ export class Stage {
         e.preventDefault();
         return this.typed(letter);
       }
-      from = [e.clientX, e.clientY, e.timeStamp];
+      from = down = [e.clientX, e.clientY, e.timeStamp];
       this.held = true;
       this.spin = 0;
     });
@@ -232,6 +232,12 @@ export class Stage {
       if (e.pointerType === "mouse") this.tilt = clamp(this.tilt + (e.clientY - from[1]) * 0.003, -0.5, 0.35);
       from = [e.clientX, e.clientY, e.timeStamp];
       this.dirty = true;
+    });
+    // a tap ends our film, but not a second one on Send
+    area.addEventListener("pointerup", (e) => {
+      const still = down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8 && e.timeStamp - down[2] < 300;
+      if (still && this.film && this.t > TYPE + 0.8) this.stop();
+      down = null;
     });
     for (const name of ["pointerup", "pointercancel"]) {
       area.addEventListener(name, (e) => {

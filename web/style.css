@@ -36,10 +36,8 @@ form button::after { content: ""; position: absolute; inset: -8px -30px -44px -8
 :is([data-state="failed"], .flat) #answer { position: fixed; left: var(--edge); bottom: clamp(24px, 6svh, 56px); width: auto; height: auto; max-width: min(420px, 100vw - 2 * var(--edge)); clip-path: none; font-weight: 600; text-shadow: 0 1px 10px rgb(2 14 8 / 0.9); }
 
 /* ---- while our film runs ---- */
-#skip { position: fixed; z-index: 3; right: var(--edge); top: 12px; visibility: hidden; }
-.film #skip { visibility: visible; }
 .film header { visibility: hidden; }
-#skip::after { content: ""; position: absolute; inset: -6px; }
+.film #scene { cursor: pointer; }
 
 /* ---- without 3D ---- */
 .flat section + section { display: none; }

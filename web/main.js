@@ -163,7 +163,6 @@ field.addEventListener("input", (e) => {
   clearTimeout(soon);
   if (text) soon = setTimeout(run, 350, text);
 });
-$("skip").onclick = leave;
 addEventListener("keydown", (e) => {
   if (e.key === "Escape") leave();
   // letters typed anywhere go into our form, a space still scrolls
