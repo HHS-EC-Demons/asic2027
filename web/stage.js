@@ -11,62 +11,15 @@ import { Screen } from "./screen.js";
 import { Sender } from "./sender.js";
 import { Signals } from "./signal.js";
 import { Signs } from "./signs.js";
+import { aside, between, clamp, ease, isTall, lens, mix, near, shots, swift } from "./shots.js";
 import { LISTEN, TYPE } from "./story.js";
+import { Words } from "./words.js";
 
-const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const ease = (x) => { const v = clamp(x); return v * v * v * (v * (v * 6 - 15) + 10); };
-// a cut between two shots of our film, quick in its middle and soft at both ends
-const swift = (x) => { const v = clamp(x); return v < 0.5 ? 8 * v ** 4 : 1 - 8 * (1 - v) ** 4; };
-const mix = (a, b, f) => a + (b - a) * f;
-const RAD = Math.PI / 180;
 const FOLLOW = 12; // how fast our camera follows a scroll, nearly there after 5 / 12 seconds
 const BACK = 6; // and how fast our board turns back after a drag
-
-// where a camera stands, looks and how open its lens is, plus how far our lid is off
-const shot = (from, to, fov, blur, lid) => ({ from, to, fov, blur, lid });
-const WIDE = {
-  scroll: [
-    shot([-8.2, 14.6, 21.6], [-0.35, 0, 2.45], 39, 1, 0),
-    shot([-10.6, 3.4, 6.6], [-5.2, 0.2, 0], 30, 2.4, 0),
-    shot([-1.5, 2.9, 3.3], [-0.12, 0.4, 0.12], 30, 0.7, 1),
-  ],
-  wires: shot([-7.4, 1.5, 3.7], [-3.6, 0.2, 0], 34, 2.6, 0.2),
-  above: shot([-0.6, 3.1, 3.1], [-0.06, 0.4, 0.04], 31, 0.8, 1),
-  low: shot([-1.6, 1.62, 1.75], [-0.14, 0.42, -0.16], 32, 1, 1),
-  screen: shot([10.2, 5.8, 5.9], [10.2, 0.2, 0.1], 34, 1, 1),
-};
-const TALL = {
-  scroll: [
-    shot([-24, 21, 18], [1, 0, 1.3], 39, 0.8, 0),
-    shot([-13, 5.2, 8.2], [-6, 0.2, 0.2], 44, 2.2, 0),
-    shot([-4.6, 4.9, 1.3], [-0.05, 0.1, -0.1], 42, 0.8, 1),
-  ],
-  wires: shot([-9.5, 2.6, 4.4], [-4.4, 0.2, 0], 48, 2.4, 0.2),
-  above: shot([-4.6, 4.9, 1.3], [-0.05, 0.1, -0.1], 42, 0.8, 1),
-  low: shot([-3.4, 2.9, 1.6], [-0.35, 0.2, -0.14], 41, 1, 1),
-  screen: shot([10.2, 13, 9.4], [10.2, 0.2, 1.2], 42, 0.8, 1),
-};
-
-// on its way from one shot to another a distance shrinks or grows by even shares, so a dive never rushes
-function between(a, b, f) {
-  const ways = [a, b].map(({ from, to }) => from.map((v, i) => v - to[i])), [p, q] = ways.map((w) => Math.hypot(...w));
-  const far = p * (q / p) ** f, left = Math.abs(q / p - 1) < 1e-3 ? 1 - f : (far - q) / (p - q);
-  const way = ways[0].map((v, i) => mix(v / p, ways[1][i] / q, f)), long = Math.hypot(...way);
-  const to = b.to.map((v, i) => v + (a.to[i] - v) * left);
-  return shot(to.map((v, i) => v + way[i] / long * far), to, mix(a.fov, b.fov, f), mix(a.blur, b.blur, f), mix(a.lid, b.lid, f));
-}
-
-// one guess and its sign, seen from nearer
-function near({ low: { from, to, fov, blur, lid } }, { x, y, z }) {
-  const mid = [x, y + 0.24, z];
-  return shot(mid.map((v, i) => v + (from[i] - to[i]) * 0.72), mid, fov, blur, lid);
-}
-
-// same shot moved sideways, part of its way toward one place
-function aside({ from, to, fov, blur, lid }, { x, z }, part) {
-  const move = [(x - to[0]) * part, 0, (z - to[2]) * part];
-  return shot(from.map((v, i) => v + move[i]), to.map((v, i) => v + move[i]), fov, blur, lid);
-}
+const BLINK = 0.53; // seconds our caret is on, then off
+const NEAR = 0.85; // our lid comes off after this part of our way to our die, so its bright frame never sweeps by
+const LIFT = 0.35; // seconds our lid takes
 
 // soft lamps around our table, seen only as reflections
 function sky(renderer) {
@@ -258,20 +211,20 @@ export class Stage {
   }
 
   goal() {
-    const { story, t, shots } = this, winner = story?.slot >= 0 ? near(shots, this.homes[story.slot]) : shots.low;
+    const { story, t, shots, tall } = this, winner = story?.slot >= 0 ? near(shots, this.homes[story.slot]) : shots.low;
     if (!this.film) {
       const { stops, scroll } = this, last = stops.length - 2;
       const i = clamp(stops.findLastIndex((y) => y <= scroll + 1), 0, last);
-      const all = [...shots.scroll, winner, ...this.close.shots(shot, shots === TALL)], at = (j) => all[Math.min(j, all.length - 1)];
+      const all = [...shots.scroll, winner, ...this.close.shots(tall)], at = (j) => all[Math.min(j, all.length - 1)];
       return between(at(i), at(i + 1), ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
     }
     // each shot holds still for a moment, and a move to its next one takes half a second or so
-    const keys = [[TYPE, this.begin ?? shots.scroll[0]], [TYPE + 0.7, shots.wires]];
+    const [first, wires, above] = shots.scroll, keys = [[TYPE, this.begin ?? first], [TYPE + 0.7, wires]];
     if (story) {
       const last = story.rounds.at(-1).from, sign = this.signs.at[story.slot];
-      keys.push([LISTEN - 0.25, shots.wires], [LISTEN + 0.45, shots.above]);
+      keys.push([LISTEN - 0.4, wires], [LISTEN + 0.3, above]);
       // letters of a winner stay in view, and a film with few rounds has no time for this shot
-      if (last > LISTEN + 1) keys.push([last, shots.above], [last + 0.7, sign ? aside(shots.low, sign, 0.6) : shots.low]);
+      if (last > LISTEN + 1) keys.push([last, above], [last + 0.7, sign ? aside(shots.low, sign, 0.6) : shots.low]);
       if (sign) keys.push([story.won - 0.4, keys.at(-1)[1]], [story.won + 0.1, winner], [story.cut, winner], [story.cut, shots.screen]);
     }
     const i = keys.findLastIndex(([at]) => at <= t);
@@ -300,9 +253,7 @@ export class Stage {
     const { camera } = this;
     camera.position.set(to[0] + Math.sin(a) * Math.cos(b) * far, to[1] + Math.sin(b) * far, to[2] + Math.cos(a) * Math.cos(b) * far);
     camera.lookAt(this.seat.set(...to));
-    // a narrow window keeps its sides, so it sees more above and below
-    const wide = this.shots === WIDE ? Math.max(1, 1.6 / camera.aspect) : 1;
-    camera.fov = 2 / RAD * Math.atan(Math.tan(fov * RAD / 2) * wide);
+    camera.fov = lens(fov, camera.aspect);
     camera.near = Math.min(1, far * 0.06);
     camera.far = Math.max(70, far * 4);
     camera.updateProjectionMatrix();
@@ -364,7 +315,7 @@ export class Stage {
 
   // story time, each scene repeats its own part
   pass(dt) {
-    const { story, stops, scroll } = this;
+    const { story } = this;
     if (!story) {
       if (this.heard) this.t = Math.min(LISTEN - 0.45, this.t + dt); // stays with our wires until an answer comes
       return;
@@ -375,7 +326,7 @@ export class Stage {
       if (this.t > story.done + 1.4) this.film = false;
       return;
     }
-    const near = stops.map((y) => Math.abs(y - scroll)), scene = Math.min(3, near.indexOf(Math.min(...near)));
+    const scene = Math.min(3, this.spot());
     const hurry = scene === 3 ? this.t < story.won : scene === 0 && this.t > TYPE && this.t < story.typing;
     this.t += dt * (hurry ? Math.max(2, scene === 3 ? (story.won - this.t) * 4 : 0) : 1);
     if (scene === 1) this.t = Math.min(this.t, story.end - 0.4);
