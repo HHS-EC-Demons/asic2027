@@ -306,7 +306,7 @@ class Model:
     def clock(self, th, c):
         if th.mode.tape and self.timing.exact:
             return c + self.heard[0]
-        return self.tape["at"] if th.mode.tape and self.tape else c
+        return self.tape["at"] + self.tape["back"] if th.mode.tape and self.tape else c
 
     def arm(self, th):
         """an event starts to wait, its delay is taken now"""
@@ -766,17 +766,18 @@ class Model:
         if not n & 1:
             first = [0, 4, 8, 16][n >> 1 & 3]
             if not t or t["first"] != first:
-                t = self.tape = {"first": first, "changes": [(c, self.lv >> first & 15)], "at": c,
+                # clocks of a listener go on after a jump, back tells how far tape is behind these
+                back = t["at"] + t["back"] - c if t else 0
+                t = self.tape = {"first": first, "changes": [(c, self.lv >> first & 15)], "at": c, "back": back,
                                  "speed": 8, "lag": -self.heard[0], "held": 0, "still": 0}
             t["mark"] = t["at"] if th.mode.tape else c
         elif not t or sum(at > t["mark"] for at, _ in t["changes"]) >= 511:
             return self.to_handler(th)
         else:
+            t["back"] += t["at"] - t["mark"]
             t["at"], t["speed"] = t["mark"], 1 << (n >> 1 & 7)
             t["lag"] = t["at"] - c - self.heard[0]
         if not self.timing.exact:
-            if th.mode.tape:
-                th.t = t["at"]
             self.hear()
         th.pc += 1
 
@@ -784,14 +785,14 @@ class Model:
         """a listener that computes between bursts, finds its queue full, or leaves a word of a
         stream unread stops tape time"""
         w = self.code[th.pc & 511]
-        full = w >> 26 == 0b110100 and len(self.queues[w & 7]) == 16
+        full = th.blocked and w >> 26 == 0b110100 and len(self.queues[w & 7]) == 16
         busy = th.run is None or th.run.stream and th.word is not None
         return th.mode.tape and (full or busy and not (th.blocked and self.waits(th, w)))
 
     def hear(self):
         """levels on tape0 to tape3 at this point of play"""
         t = self.tape
-        self.levels([v for at, v in t["changes"] if at <= t["at"]][-1], t["at"])
+        self.levels([v for at, v in t["changes"] if at <= t["at"]][-1], t["at"] + t["back"])
 
     def levels(self, new, at):
         for i in range(4):
