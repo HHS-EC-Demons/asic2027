@@ -242,6 +242,9 @@ class Model:
         self.cuts, self.halts = set(), set()    # threads which cut rivals or halt on this clock
         self.before = 0         # clock of last tick
         self.active = True
+        self.asked = []         # requests of a host on this clock
+        self.answers = {}       # what a host reads, by clock of its request
+        self.ended = {}         # threads that ended, a next one in same slot finds these registers
 
     # ---- wires ----
     def later(self, c, what, w, v):
@@ -272,6 +275,10 @@ class Model:
             return
         if what == "tape":
             return self.follow(c, *v)
+        if what == "host":
+            return self.asked.append(v)
+        if what in ("answer", "value"):
+            return self.answer(c, w, *v)
         before = self.pad(w) if w < 16 else None
         if what == "outside":
             self.outside = self.outside & ~(1 << w) | v << w
@@ -638,7 +645,12 @@ class Model:
 
     def start(self, pc, c=None):
         """host starts a thread"""
-        th = Thread(self.free(1)[0], pc)
+        slot = self.free(1)[0]
+        th = Thread(slot, pc)
+        if slot in self.ended:
+            old = self.ended[slot]
+            for n in (Y, Z, P, Q, H):       # nobody knows what a copy got that ended on its way
+                th.r[n] = old.r[n] if old.issued else None
         self.add(th, self.now if c is None else c)
         return th
 
@@ -659,6 +671,7 @@ class Model:
 
     def end(self, th, halted=False):
         th.family.discard(th)
+        self.ended[th.slot] = th
         del self.threads[th.slot]
         self.done.pop(th.slot, None)
         if halted:
@@ -708,6 +721,54 @@ class Model:
                 self.end(th, halted=True)
         self.refuted, self.quits, self.cuts, self.halts = set(), set(), set(), set()
 
+    # ---- host, in a replay ----
+    def serve(self, c, kind, who, addr, word):
+        """a request on a clock when our chip serves it, before threads act"""
+        q = self.queues[who & 7]
+        if kind == "start" and not self.free(1):
+            self.odd.append(f"a host starts a thread at {c} without a free slot")
+        elif kind == "start":
+            self.start(word & 511, c).t = c + 1
+        elif kind == "irq_clr":
+            self.irq = 0
+        elif kind == "push" and len(q) < 16:
+            q.append(word)
+        elif kind == "pull":
+            self.answers[c] = q.pop(0) if q else "nothing"
+        elif kind == "dmem_wr":
+            self.mem[addr] = word
+        elif kind == "dmem_rd":
+            self.answers[c] = self.mem[addr]
+        elif kind == "imem":            # an instruction leaves memory 2 clocks before it runs
+            self.later(c + 3, "answer", kind, (addr, word, c))
+        elif kind == "reg" and who in self.threads:
+            if addr == PC:
+                self.answers[c] = self.threads[who].pc
+            else:
+                self.later(c + 1 + (addr > Q), "value" if addr <= Q else "answer", kind,
+                           (addr, self.threads[who], c))
+        self.active = True
+
+    def answer(self, c, kind, addr, what, asked):
+        if kind == "imem":
+            at, high = addr >> 1, addr & 1
+            self.code[at] = self.code[at] & 0xFFFF << 16 * (not high) | what << 16 * high
+        elif what.issued and self.threads.get(what.slot) is what:
+            self.answers[asked] = what.r[addr] if addr <= Q else self.read(what, addr, c)
+
+    def served(self, kind, who, addr, word):
+        """these act after all threads"""
+        if kind == "stop":
+            for slot in range(SLOTS):
+                if word >> slot & 1 and slot in self.threads:
+                    self.end(self.threads[slot])
+        elif kind == "poly":
+            n, low = addr >> 1 & 1, 16 * (addr & 1)
+            polys = list(self.polys)
+            polys[n] = polys[n] & ~(0xFFFF << low) | word << low
+            self.polys = tuple(polys)
+            self.active = True
+
     # ---- time ----
     def next_clock(self):
         c = self.now + 1
@@ -745,8 +806,13 @@ class Model:
                 th.lone, th.turned = th.alone, c
             if th.alone and self.live(th, c):
                 self.apply(th, c)
+        asked, self.asked = self.asked, []
+        for x in asked:
+            self.serve(c, *x)
         for step in (self.issues, self.ports) if self.timing.exact else (self.ports, self.issues):
             step(c)
+        for x in asked:
+            self.served(*x)
 
     def ports(self, c):
         self.drop({th for th in self.threads.values()
