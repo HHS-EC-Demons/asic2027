@@ -7,7 +7,7 @@ import operator
 import re
 import sys
 
-SLOTS = 16      # threads of this chip, also in src/top.v and web/asm.js
+SLOTS = 14      # threads of this chip, also in src/top.v and web/asm.js
 REGS = {"x": 0, "y": 1, "z": 2, "p": 3, "q": 4, "io": 5, "t": 6, "h": 7, "pins": 8, "mode": 9,
         "guard": 10, "id": 11, "stat": 12, "pc": 13, "now": 14, "zero": 15}
 WRITABLE = {"x", "y", "z", "p", "q", "io", "h", "pins", "mode", "guard"}
