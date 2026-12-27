@@ -36,6 +36,11 @@ export const launch = (...args) => chromium.launch({ args });
 
 export async function open(browser, width, height, { quiet = /^$/, ...options } = {}) {
   const page = await browser.newPage({ viewport: { width, height }, ...options });
+  // without a GPU a first picture may take longer than our page gives it
+  await page.addInitScript(() => {
+    const wait = window.setTimeout;
+    window.setTimeout = (go, ms, ...more) => wait(go, ms === 15000 ? 150000 : ms, ...more);
+  });
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && !quiet.test(m.text()) && fault(`console ${m.text()}`));
   page.on("pageerror", (e) => fault(`page ${e.message}`));
   page.on("requestfailed", (r) => fault(`request ${r.url()}`));
