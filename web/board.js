@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { SLOTS } from "./asm.js";
 import { CAN } from "./form.js";
+import { pen } from "./pen.js";
 import { picture } from "./picture.js";
 
 export const W = 32, D = 20;
@@ -239,7 +240,7 @@ function shadows(screen, [left, top, wide, deep]) {
   const scale = 40, canvas = document.createElement("canvas");
   canvas.width = Math.round(wide * scale);
   canvas.height = Math.round(deep * scale);
-  const c = canvas.getContext("2d");
+  const c = pen(canvas);
   c.fillStyle = "#fff";
   c.fillRect(0, 0, canvas.width, canvas.height);
   c.setTransform(scale, 0, 0, scale, -left * scale, -top * scale);
