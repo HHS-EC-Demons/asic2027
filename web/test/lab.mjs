@@ -104,6 +104,12 @@ await page.fill("[name=message]", "");
 await page.click("#run");
 const hint = await page.$eval("[name=message]", (el) => el.validationMessage);
 if (!hint.startsWith("There is nothing to send")) fault(`empty message said ${hint}`);
+// a link with a message too long opens at once, so a visitor can cut it
+await page.goto(`${home}programs/identify.s`);
+await page.goto(`${lab}#kind=spi&message=${"a".repeat(400)}`);
+await page.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 8000 }).catch(() => fault("a long message locks our lab"));
+const cut = await page.$eval("[name=message]", (el) => el.validationMessage);
+if (!cut.startsWith("This message holds 400 bytes")) fault(`long message said ${cut}`);
 
 await browser.close();
 end("lab works at both sizes");

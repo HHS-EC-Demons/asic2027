@@ -71,7 +71,10 @@ function message(kind) {
   if (!bytes.length) fault = "There is nothing to send. Type at least one letter, then press Run.";
   if (bytes.length > MOST[kind]) fault = `This message holds ${bytes.length} bytes. Cut it to ${MOST[kind]}, then press Run.`;
   field.message.setCustomValidity(fault);
-  if (fault) field.message.reportValidity();
+  if (fault) {
+    loading.open(); // nothing runs until a visitor mends this
+    field.message.reportValidity();
+  }
   return fault ? null : bytes;
 }
 
