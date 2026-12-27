@@ -72,7 +72,7 @@ async def same_as_told(dut, seed):
     rng = random.Random(seed)
     baud = rng.choice([921600, 460800, 230400, 115200])
     bit = round(60e6 / baud)
-    n = rng.choice([2, 5, 8, 16])
+    n = rng.choice([2, 5, 8, asm.SLOTS])
     rates = rivals(rng, bit, n)
     # a rival fails only on bits it samples, so slowest one sets how long to send
     size = 14 + 24 * max(rates) // (10 * bit)
