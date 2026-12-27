@@ -1,11 +1,12 @@
 // green circuit board, routed by a small lattice walk and painted onto a few textures
 import * as THREE from "three";
 import { SLOTS } from "./asm.js";
+import { CAN } from "./form.js";
 
 export const W = 32, D = 20;
 export const PIN = 0.28; // distance between legs of our chip
-export const CAN = { x: -9.8, z: 0, w: 4.4, d: 3.6 };
 export const SCREEN = { x: 10.2, z: 0, w: 6.4, d: 2.9 };
+export const TURNED = { x: 8.45, z: 0, w: 2.9, d: 6.4 }; // same screen, turned for a tall window
 export const LED_Z = 6;
 const mid = (SLOTS - 1) / 2;
 export const ledX = (i) => (i - mid) * 0.62;
@@ -120,7 +121,7 @@ function route() {
   const tracks = [], vias = [];
   block(0, 0, 6.8, 6.8);
   block(CAN.x, CAN.z, CAN.w + 0.6, CAN.d + 0.6);
-  block(SCREEN.x, SCREEN.z, SCREEN.w + 0.6, SCREEN.d + 0.6);
+  for (const p of [SCREEN, TURNED]) block(p.x, p.z, p.w + 0.6, p.d + 0.6);
   for (const p of ICS) block(p.x, p.z, p.w + (p.square ? 1.1 : 0.3), p.d + 1.1);
   for (const p of TALL) block(p.x, p.z, p.r * 2 + 0.3, p.r * 2 + 0.3);
   for (const p of COILS) block(p.x, p.z, p.w + 0.4, p.w + 0.4);
@@ -176,7 +177,7 @@ function line(c, points, width) {
   c.stroke();
 }
 
-function pads() {
+function pads(tall) {
   const all = []; // x, z, width, depth
   for (const s of [-1, 1]) {
     for (let i = 0; i < SLOTS; i++) {
@@ -195,15 +196,16 @@ function pads() {
     for (const p of COILS) all.push([p.x + s * p.w * 0.46, p.z, 0.5, p.w * 0.7]);
     for (const p of TALL) all.push([p.x, p.z + s * p.r * 0.75, 0.4, 0.9]);
     all.push([CRYSTAL.x, CRYSTAL.z + s * 0.75, 0.7, 0.6]);
-    for (let i = 0; i < 9; i++) {
-      all.push([CAN.x - CAN.w / 2 + 0.3 + i * 0.475, CAN.z + s * (CAN.d / 2 + 0.05), 0.3, 0.3]);
-      all.push([SCREEN.x - 2.6 + i * 0.65, SCREEN.z + s * (SCREEN.d / 2 + 0.05), 0.3, 0.3]);
+    for (let i = -4; i <= 4; i++) {
+      all.push([CAN.x + i * 0.48, CAN.z + s * (CAN.d / 2 + 0.05), 0.3, 0.3]);
+      if (!tall) all.push([SCREEN.x + i * 0.65, SCREEN.z + s * (SCREEN.d / 2 + 0.05), 0.3, 0.3]);
+      else if (s > 0) all.push([TURNED.x + TURNED.w / 2 + 0.05, TURNED.z + i * 0.65, 0.3, 0.3]);
     }
   }
   return all;
 }
 
-function outlines(c) {
+function outlines(c, screen) {
   const box = (x, z, w, d) => c.strokeRect(x - w / 2, z - d / 2, w, d);
   const corner = (x, z, w, d, n) => {
     for (const a of [-1, 1]) for (const b of [-1, 1]) {
@@ -212,7 +214,7 @@ function outlines(c) {
   };
   corner(0, 0, 5.5, 5.5, 0.5);
   corner(CAN.x, CAN.z, CAN.w + 0.5, CAN.d + 0.6, 0.6);
-  corner(SCREEN.x, SCREEN.z, SCREEN.w + 0.5, SCREEN.d + 0.6, 0.6);
+  corner(screen.x, screen.z, screen.w + 0.5, screen.d + 0.6, 0.6);
   c.lineWidth = 0.05;
   for (const p of ICS) {
     if (!p.square) box(p.x, p.z, p.w + 0.12, p.d - 0.16);
@@ -234,7 +236,7 @@ function outlines(c) {
 }
 
 // soft dark patches under parts, drawn once on a small picture
-function shadows() {
+function shadows(screen) {
   const scale = 40, canvas = document.createElement("canvas");
   canvas.width = W * scale;
   canvas.height = D * scale;
@@ -250,7 +252,7 @@ function shadows() {
   };
   soft(0, 0, 5, 5, 0.9);
   soft(CAN.x, CAN.z, CAN.w - 0.1, CAN.d - 0.1, 0.9);
-  soft(SCREEN.x, SCREEN.z, SCREEN.w - 0.1, SCREEN.d - 0.1, 0.9);
+  soft(screen.x, screen.z, screen.w - 0.1, screen.d - 0.1, 0.9);
   for (const p of ICS) soft(p.x, p.z, p.w - 0.1, p.d - 0.1, 0.5);
   for (const p of COILS) soft(p.x, p.z, p.w - 0.1, p.w - 0.1, 0.5);
   for (const p of TALL) soft(p.x, p.z, p.r * 1.7, p.r * 1.7, 0.6);
@@ -307,12 +309,7 @@ function paint(net, [x, z, w, d], scale) {
     for (const v of net.vias) circle(c, v, 0.04);
     for (const h of HOLES) circle(c, h, 0.46);
   });
-  both(SILK, flat(172, 190, 0), (c) => {
-    outlines(c);
-    c.font = "700 0.62px Saira, sans-serif";
-    c.textAlign = "right";
-    c.fillText("asic2027", 8.6, 3.2);
-  });
+  both(SILK, flat(172, 190, 0), (c) => outlines(c, net.screen));
   color.globalCompositeOperation = "multiply";
   color.drawImage(net.shade, -W / 2, -D / 2, W, D);
   return [color.canvas, body.canvas];
@@ -344,8 +341,8 @@ function outline(r) {
 }
 
 // detail is how many texture dots cover one unit near our chip, one piece at a time
-export function* board(detail, sharp) {
-  const net = { ...route(), pads: pads(), shade: shadows() };
+export function* board(detail, sharp, tall) {
+  const screen = tall ? TURNED : SCREEN, net = { ...route(), pads: pads(tall), shade: shadows(screen), screen };
   const shape = outline(0.9);
   const top = new THREE.ShapeGeometry(shape, 12);
   const at = top.attributes.position, uv = top.attributes.uv;
