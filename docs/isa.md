@@ -90,7 +90,7 @@ When `get` and `put` share a burst, `io` returns received bits in low places, an
 | `nrzi` | 0 flips a line, 1 keeps it |
 | `diff` | `ck` drives inverse of `out` |
 | `od` | open drain, a wire is only pulled low |
-| `sync` | an edge on `ck` moves timing, next event fires `q` clocks after it |
+| `sync` | an edge on `ck` before a timed event skips to last event of its round, which fires `q` clocks after that edge |
 | `limit` | an edge trigger fails `q` clocks after last event, unless its edge comes on that clock |
 | `stuff=6` | after 6 ones, insert or remove a 0 |
 | `same` | with `stuff=5`, count equal bits and insert their inverse |
