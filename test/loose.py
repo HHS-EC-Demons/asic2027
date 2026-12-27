@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""any instructions in any order, most of these beside a burst that still runs
+"""any instructions in any order, most of these beside a burst that still runs, and a host at work
 
 a program gets written while a model runs it, so few threads wait for ever. then rtl runs it, and a
 replay with clocks of rtl knows what it has to do
@@ -7,14 +7,16 @@ replay with clocks of rtl knows what it has to do
 
 import itertools
 import random
+import re
 import time
 import traceback
+from collections import Counter
 
 import cover
 import fuzz
 import fuzz_run
 from chip import asm
-from compare import WIRE, Bench, Case, on_rtl, replay
+from compare import WIRE, Case, on_rtl, replay, steps
 from model import Model, Timing
 
 END = 2400          # clocks of one run
@@ -22,6 +24,8 @@ NAMES = {f"a{i}": i for i in range(512)}        # a label for each address
 KINDS = {"burst": 10, "write": 7, "read": 5, "coding": 4, "wire": 3, "delay": 4, "handler": 3, "guard": 2,
          "stop": 3, "sums": 5, "jump": 2, "loop": 1, "guess": 2, "claim": 1, "pin": 1, "memory": 2, "queue": 2,
          "spawn": 0.1, "tape": 0}
+HOST = {"reg": 8, "dmem_rd": 4, "dmem_wr": 4, "push": 4, "pull": 3, "start": 3, "imem": 3, "stop": 1.5, "irq_clr": 1,
+        "poly": 1}
 
 
 class Writer(Model):
@@ -286,7 +290,24 @@ def image(seed):
         at, last = i * m.part, max(k for k in m.lines if k // m.part == i)
         last = min(last + 14, at + m.part - 1)
         threads.append([f"a{k}: {m.lines.get(k, '')}" for k in range(at, last + 1)] + [f"end{i}: halt"])
-    return threads, (ui, uio, waves)
+    return threads, (ui, uio, waves, asks(seed, roots, m.part))
+
+
+def asks(seed, roots, part):
+    """what a host asks for, as clock, kind, id, address and word"""
+    r = random.Random(f"host {seed}")
+    rows = []
+    for k in sorted(r.sample(range(END - 100), r.choice([0, 15, 50, 150]))):
+        kind = r.choices(*zip(*HOST.items()))[0]
+        root, slot = r.randrange(roots), r.choice([r.randrange(14), r.randrange(6)])
+        who = {"reg": slot, "push": root, "pull": root}.get(kind, 0)
+        addr = {"reg": r.choice([0, 1, 2, 3, 4, 6, 6, 8, 11, 12, 12, 13, 14, 15]), "imem": r.randrange(1024),
+                "poly": r.randrange(4)}.get(kind, r.choice(
+                    [root * 4 + r.randrange(4), 64 + root * 8 + r.randrange(8), 256 + slot * 16 + r.randrange(16)]))
+        mask = r.choice([1 << slot, 1 << slot, r.getrandbits(14) & r.getrandbits(14), 0xFFFF])
+        word = {"start": f"a{root * part + 2}", "stop": mask}.get(kind, r.getrandbits(16))
+        rows.append((k, kind, who, addr, word))
+    return rows
 
 
 def case(seed, threads, world, only=None):
@@ -298,45 +319,66 @@ def case(seed, threads, world, only=None):
     prog.code += [3 << 30] * (512 - len(prog.code))
     r = random.Random(f"memory {seed}")
     prog.data = {i: r.getrandbits(16) for i in range(512)}
-    ui, uio, waves = world
+    ui, uio, waves, asked = world
     waves = [x for x in waves if only is None or x[1] in only]
+    asked = [(k, kind, who, addr, prog.labels[word] if kind == "start" else
+              prog.code[addr >> 1] >> 16 * (addr & 1) & 0xFFFF if kind == "imem" else word)       # as it was
+             for k, kind, who, addr, word in asked]
     return Case(prog, waves, starts=[prog.labels[t[0].split(":")[0]] for t in threads], ui=ui, uio=uio, end=END,
-                mem=[(0, 128), (256, 224)], peek=True)
+                mem=[(0, 128), (256, 224)], peek=True, asks=asked)
 
 
 async def differ(b, c):
     """what a replay says, or None for a program without a defined result"""
     rtl = await on_rtl(b, c)
     m, off, count = replay(rtl, c, cover.Cover)
+    count = Counter(count) + Counter(f"host {x[1]}" for x in rtl.asked)
     return None if m.clash else off, count
 
 
-async def shrink(b, seed, threads, world, seconds=60):
-    """drops threads, then lines, then waves, while a difference stays"""
-    began = time.time()
+def sort(text):
+    """what kind of difference this is"""
+    return re.sub(r"\d+", "", text.replace("uio", "uo").split()[0]) + (" stuck" if "could go on" in text else "")
 
-    async def fails(threads, only=None):
-        try:
-            return time.time() - began < seconds and bool((await differ(b, case(seed, threads, world, only)))[0])
-        except asm.AsmError:
+
+async def shrink(b, seed, threads, world, off, seconds=60):
+    """drops threads, then lines, then waves and requests, while such a difference stays"""
+    began, kind = time.time(), sort(off[0])
+
+    async def fails(threads, only=None, asked=world[3]):
+        if time.time() - began > seconds:
             return False
+        try:
+            off = (await differ(b, case(seed, threads, (*world[:3], asked), only)))[0]
+        except (asm.AsmError, TypeError):       # a line is missing that others need
+            return False
+        return bool(off) and sort(off[0]) == kind
 
+    asked = world[3]
+    if asked and await fails(threads, asked=[]):
+        asked = []
     for t in threads:
-        if await fails([t]):
+        if await fails([t], asked=asked):
             threads = [t]
             break
+    for size in 16, 4, 1:
+        for i in range(0, len(asked), size):
+            less = [x for k, x in enumerate(asked) if x and not i <= k < i + size]
+            if len(less) < len([x for x in asked if x]) and await fails(threads, asked=less):
+                asked = [x if not i <= k < i + size else None for k, x in enumerate(asked)]
+        asked = [x for x in asked if x]
     for size in 32, 16, 8, 4, 2, 1:
         for k, i in [(k, i) for k, t in enumerate(threads) for i in range(1, len(t), size)]:
             t = threads[k]
             empty = [x.split(":")[0] + ":" for x in t[i:i + size]]
             less = [*threads[:k], t[:i] + empty + t[i + size:], *threads[k + 1:]]
-            if empty != t[i:i + size] and await fails(less):
+            if empty != t[i:i + size] and await fails(less, asked=asked):
                 threads = less
     only = {x[1] for x in world[2]}
     for w in sorted(only):
-        if await fails(threads, only - {w}):
+        if await fails(threads, only - {w}, asked):
             only -= {w}
-    return threads, only
+    return threads, only, asked
 
 
 def show(name, c, off):
@@ -354,11 +396,18 @@ async def one(b, seed):
     off, count = await differ(b, c)
     if off:
         show(f"loose {seed}", c, off)
-        less, only = await shrink(b, seed, threads, world)
-        c = case(seed, less, world, only)
-        show(f"loose {seed} short", c, (await differ(b, c))[0] or [])
+        less, only, asked = await shrink(b, seed, threads, world, off)
+        c = case(seed, less, (*world[:3], asked), only)
+        off = (await differ(b, c))[0] or off
+        show(f"loose {seed} short", c, off)
+        for x in asked:
+            print(f"FUZZ    host {x}")
         for t in less:
             print("\n".join(f"FUZZ    {x}" for x in t if x.split(":", 1)[1].strip() or x == t[0]))
+        at = re.search(r"(?: at |\()(-?\d+)", off[0])
+        rows = [x for x in await steps(b, c) if not at or x[0] <= int(at[1]) + 8]
+        for k, t, ago, text in rows[-60:]:
+            print(f"FUZZ    {k} thread {t} ago {ago} {text}")
     return off, count, len(threads)
 
 
@@ -385,6 +434,8 @@ async def many(b, profiles, tally, seconds, first):
         if off:
             tally.wrong.append(seed)
     print(f"FUZZ {unclear} programs without a defined result")
+    print("FUZZ requests served", {k: v for k, v in sorted(tally.count.items()) if k[:4] == "host"})
+    print("FUZZ requests met", dict(b.near))
 
 
 async def run(dut, **kw):
