@@ -58,43 +58,56 @@ function quads(n) {
 }
 
 // ---- one picture of all wires and cells from above, a channel for each metal and one for cells ----
-function bake(renderer, die, tables, across) {
-  const target = new THREE.WebGLRenderTarget(across, Math.round(across * die.height / die.width), { samples: 4, depthBuffer: false, generateMipmaps: true,
-    minFilter: THREE.LinearMipmapLinearFilter });
-  target.texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const scene = new THREE.Scene(), eye = new THREE.Camera();
-  const size = { value: new THREE.Vector2(die.width, die.height) };
-  const add = (count, uniforms, vertexShader, fragmentShader) => {
-    const shape = quads(count).translate(0.5, 0.5, 0);
-    const mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({ uniforms: { size, ...uniforms }, vertexShader, fragmentShader, depthTest: false,
-      transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide }));
-    mesh.frustumCulled = false;
-    scene.add(mesh);
-    return shape;
-  };
-  add(die.wire.n, tables, `uniform vec2 size; varying vec4 vInk; ${WIRES}
-    void main() {
-      vec4 at; uvec4 of;
-      wire(uint(gl_InstanceID), at, of);
-      vec2 low = min(at.xy, at.zw) - 0.13, high = max(at.xy, at.zw) + 0.13;
-      vInk = vec4(of.y == 2u, of.y == 3u, of.y == 4u, 0.0);
-      gl_Position = vec4(mix(low, high, position.xy) / size * 2.0 - 1.0, 0.0, 1.0);
-    }`, "varying vec4 vInk; void main() { gl_FragColor = vInk; }");
-  const box = (list) => new THREE.InstancedBufferAttribute(new Float32Array(list.flat()), 4);
-  const flat = `uniform vec2 size; attribute vec4 box; varying float vTone;
-    void main() { vTone = box.z * box.w; gl_Position = vec4((box.xy + position.xy * box.zw) / size * 2.0 - 1.0, 0.0, 1.0); }`;
-  const { cells, kinds } = die, places = [];
-  for (let c = 0; c < cells.n; c++) places.push([cells.site[c] * SITE + 0.1, cells.row[c] * ROW + 0.3, kinds[cells.kind[c]].wide * SITE - 0.2, ROW - 0.6]);
-  add(cells.n, {}, flat, "varying float vTone; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.45 + 0.5 * fract(vTone * 7.31)); }").setAttribute("box", box(places));
-  const power = die.stripes.map(([, wide, x, low, high]) => [(x - wide / 2) / 1000, low / 1000, wide / 1000, (high - low) / 1000]);
-  add(power.length, {}, flat, "void main() { gl_FragColor = vec4(0.0, 0.0, 1.0, 0.0); }").setAttribute("box", box(power));
-  const clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
-  renderer.setClearColor(0, 0);
-  renderer.setRenderTarget(target);
-  renderer.render(scene, eye);
-  renderer.setRenderTarget(null);
-  renderer.setClearColor(clear, alpha);
-  return target.texture;
+class Photo {
+  constructor(renderer, die, tables, across) {
+    Object.assign(this, { renderer, across, down: Math.round(across * die.height / die.width), scene: new THREE.Scene(), eye: new THREE.Camera(), value: null });
+    this.renew();
+    const size = { value: new THREE.Vector2(die.width, die.height) };
+    const add = (count, uniforms, vertexShader, fragmentShader) => {
+      const shape = quads(count).translate(0.5, 0.5, 0);
+      const mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({ uniforms: { size, ...uniforms }, vertexShader, fragmentShader, depthTest: false,
+        transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide }));
+      mesh.frustumCulled = false;
+      this.scene.add(mesh);
+      return shape;
+    };
+    add(die.wire.n, tables, `uniform vec2 size; varying vec4 vInk; ${WIRES}
+      void main() {
+        vec4 at; uvec4 of;
+        wire(uint(gl_InstanceID), at, of);
+        vec2 low = min(at.xy, at.zw) - 0.13, high = max(at.xy, at.zw) + 0.13;
+        vInk = vec4(of.y == 2u, of.y == 3u, of.y == 4u, 0.0);
+        gl_Position = vec4(mix(low, high, position.xy) / size * 2.0 - 1.0, 0.0, 1.0);
+      }`, "varying vec4 vInk; void main() { gl_FragColor = vInk; }");
+    const flat = `uniform vec2 size; attribute vec4 box; varying float vTone;
+      void main() { vTone = box.z * box.w; gl_Position = vec4((box.xy + position.xy * box.zw) / size * 2.0 - 1.0, 0.0, 1.0); }`;
+    const { cells, kinds } = die, places = new Float32Array(cells.n * 4);
+    for (let c = 0, i = 0; c < cells.n; c++) {
+      places[i++] = cells.site[c] * SITE + 0.1;
+      places[i++] = cells.row[c] * ROW + 0.3;
+      places[i++] = kinds[cells.kind[c]].wide * SITE - 0.2;
+      places[i++] = ROW - 0.6;
+    }
+    add(cells.n, {}, flat, "varying float vTone; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, 0.45 + 0.5 * fract(vTone * 7.31)); }").setAttribute("box", new THREE.InstancedBufferAttribute(places, 4));
+    const power = Float32Array.from(die.stripes.flatMap(([, wide, x, low, high]) => [x - wide / 2, low, wide, high - low]), (v) => v / 1000);
+    add(die.stripes.length, {}, flat, "void main() { gl_FragColor = vec4(0.0, 0.0, 1.0, 0.0); }").setAttribute("box", new THREE.InstancedBufferAttribute(power, 4));
+  }
+
+  // also after a phone took our graphics memory
+  renew() {
+    this.target = new THREE.WebGLRenderTarget(this.across, this.down, { samples: 4, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    this.value = this.target.texture; // so our shaders can take all of this as a uniform
+    this.value.anisotropy = Math.min(8, this.renderer.capabilities.getMaxAnisotropy());
+  }
+
+  draw() {
+    const { renderer, target, scene, eye } = this, clear = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
+    renderer.setClearColor(0, 0);
+    renderer.setRenderTarget(target);
+    renderer.render(scene, eye);
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(clear, alpha);
+  }
 }
 
 // ---- cells, low blocks that rise where much is going on ----
@@ -334,11 +347,11 @@ export class Die {
     this.warm = true; // something still glows
     const tables = { ends: { value: table(die.wire.ends, ACROSS, 4, THREE.RGBAIntegerFormat, "RGBA16UI") },
       about: { value: table(die.wire.about, ACROSS, 4, THREE.RGBAIntegerFormat, "RGBA16UI") } };
-    this.photo = () => bake(renderer, die, tables, Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize));
+    this.photo = new Photo(renderer, die, tables, Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize));
     this.light = {
       ...tables, slots, nets: { value: this.nets }, size: { value: new THREE.Vector2(die.width, die.height) }, rise: { value: 1 },
       pixel: { value: 0.001 }, eye: { value: new THREE.Vector3() }, k: { value: this.k }, hole: { value: new THREE.Vector3(0, 0, -99) }, dim: { value: 1 }, gain: { value: 1 },
-      photo: { value: this.photo() },
+      photo: this.photo,
     };
     this.group = new THREE.Group();
     this.group.position.set(-WIDE / 2, TOP, this.deep / 2);
