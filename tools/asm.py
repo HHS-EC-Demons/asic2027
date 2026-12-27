@@ -13,6 +13,7 @@ REGS = {"x": 0, "y": 1, "z": 2, "p": 3, "q": 4, "io": 5, "t": 6, "h": 7, "pins":
 WRITABLE = {"x", "y", "z", "p", "q", "io", "h", "pins", "mode", "guard"}
 READABLE = {"x", "y", "z", "p", "q", "io", "t", "pins", "id", "stat", "pc", "now", "zero"}
 SECOND = {"x", "y", "z", "p", "q", "io"}
+TAKEN = {*REGS, "my"}       # no label or constant may have one of these names
 
 ALU = {"mov": 0, "add": 1, "sub": 2, "and": 3, "or": 4, "xor": 5, "shl": 6, "shr": 7, "rev": 8,
        "par": 9}
@@ -299,6 +300,13 @@ def encode(op, rest, names):
     raise AsmError(f"unknown instruction {op}")
 
 
+def fresh(name, names):
+    if name in TAKEN:
+        raise AsmError(f"name {name} is reserved, pick another")
+    if name in names:
+        raise AsmError(f"name {name} is already defined")
+
+
 def assemble(text, name="input", defs=None):
     prog = Program()
     names = dict(defs or {})
@@ -309,8 +317,7 @@ def assemble(text, name="input", defs=None):
         try:
             m = re.match(r"([A-Za-z_]\w*):(?!\s*(?:get|put))\s*(.*)", line)
             while m and not line.startswith("do "):
-                if m[1] in names:
-                    raise AsmError(f"name {m[1]} is already defined")
+                fresh(m[1], names)
                 names[m[1]] = len(todo)
                 prog.labels[m[1]] = len(todo)
                 line = m[2]
@@ -321,6 +328,7 @@ def assemble(text, name="input", defs=None):
             if op == ".equ":
                 k, _, v = rest.strip().partition(" ")
                 if k not in (defs or {}):
+                    fresh(k, names)
                     names[k] = number(v, names)
             elif op == ".word":
                 at, _, vals = rest.strip().partition(" ")

@@ -337,6 +337,11 @@ function encode(op, rest, names) {
 
 // ---- whole program ----
 // code holds words, data maps address to word, lines gives line number and text of each word
+function fresh(name, names) {
+  if (has(REGS, name) || name === "my") stop(`name ${name} is reserved, pick another`);
+  if (name in names) stop(`name ${name} is already defined`);
+}
+
 export function assemble(text, name = "input") {
   const prog = { code: [], data: new Map(), labels: {}, lines: [] };
   const names = Object.create(null);
@@ -357,7 +362,7 @@ export function assemble(text, name = "input") {
     let line = raw.split("#")[0].trim();
     let m = /^([A-Za-z_]\w*):(?!\s*(?:get|put))\s*(.*)/.exec(line);
     while (m && !line.startsWith("do ")) {
-      if (m[1] in names) stop(`name ${m[1]} is already defined`);
+      fresh(m[1], names);
       names[m[1]] = BigInt(todo.length);
       prog.labels[m[1]] = todo.length;
       line = m[2];
@@ -367,6 +372,7 @@ export function assemble(text, name = "input") {
     const [op, rest] = split(line, " ");
     if (op === ".equ") {
       const [k, v] = split(rest.trim(), " ");
+      fresh(k, names);
       names[k] = number(v, names);
     } else if (op === ".word") later.push([i + 1, ...split(rest.trim(), " ")]);
     else todo.push([i + 1, raw, op, rest.trim()]);

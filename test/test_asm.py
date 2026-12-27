@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""counts of do can be names, and bad counts are errors"""
+"""counts of do can be names, and bad counts and reserved names are errors"""
 
 import cocotb
 
@@ -25,3 +25,13 @@ async def bad_counts(dut, count):
     except asm.AsmError:
         return
     raise AssertionError(f"do {count} was accepted")
+
+
+@cocotb.test()
+async def reserved_names(dut):
+    for text in ("zero: halt", "my: halt", ".equ id 3", ".equ K 1\n.equ K 2", "K: halt\n.equ K 2"):
+        try:
+            code(text)
+        except asm.AsmError:
+            continue
+        raise AssertionError(f"{text!r} was accepted")
