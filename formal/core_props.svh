@@ -89,6 +89,16 @@
     if (past & rst_n)
       if ($past(x_tape & x_insn[0] & ~t_ok & t_live & ~(|hold))) failed_rewind_stays : assert (t_live);
 
+  // ---- a listener whose fork is held up by other copies keeps tape where it is ----
+  reg held_up;
+  reg [3:0] held_tid;
+  always @(posedge clk) begin
+    held_up <= x_live & taped[x_tid] & ~hurt & ~b_port & ~b_solo & (y_fork | y_spawn) & busy;
+    held_tid <= x_tid;
+  end
+  always @* if (past & rst_n)
+    if (held_up & alive[held_tid]) copies_stop_tape : assert (hold[held_tid]);
+
   // ---- 4. fork fills only free slots ----
   always @* if (rst_n) fork_takes_free : assert ((load & (alive | fill)) == 0);
 
