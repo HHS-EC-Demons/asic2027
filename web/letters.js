@@ -8,6 +8,23 @@ const SOFT = 5; // how far an edge is blurred in our picture, a sharp edge comes
 const LAYERS = 18; // sheets that make up a body
 const RISE = 0.14, SINK = 0.08; // seconds to come up and to go
 
+// corners of each square in a grid, column after column, so words of any length share one list
+// (a Mac stops for about 30 ms at each new list)
+let corners;
+function grid(nx, ny) {
+  if (!(corners?.count >= nx * ny * 6)) {
+    const list = [];
+    for (let k = 0; k < 2 * nx; k++) {
+      for (let j = 0; j < ny; j++) {
+        const a = k * (ny + 1) + j, d = a + ny + 1;
+        list.push(a, a + 1, d, a + 1, d + 1, d);
+      }
+    }
+    corners = new THREE.Uint16BufferAttribute(list, 1);
+  }
+  return corners;
+}
+
 // a word as one soft picture
 function picture(text) {
   const c = document.createElement("canvas").getContext("2d"), font = `700 ${EM}px Saira, sans-serif`;
@@ -33,7 +50,11 @@ export class Word {
     Object.assign(this, { grow: 0, out: 0, nx: Math.ceil(one.wide * 14), ny: Math.ceil(one.high * 14) });
     this.size(em, deep);
     this.ys = new Float32Array((this.nx + 1) * (this.ny + 1));
-    const shape = this.shape = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1, this.nx, this.ny));
+    const shape = this.shape = new THREE.InstancedBufferGeometry(), { nx, ny } = this;
+    for (const name of ["position", "normal"]) shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(this.ys.length * 3), 3));
+    shape.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(this.ys.length * 2).map((_, i) => i % 2 ? 1 - (i >> 1) % (ny + 1) / ny : Math.floor((i >> 1) / (ny + 1)) / nx), 2));
+    shape.setIndex(grid(nx, ny));
+    shape.setDrawRange(0, nx * ny * 6);
     shape.instanceCount = LAYERS;
     shape.setAttribute("layer", new THREE.InstancedBufferAttribute(new Float32Array(LAYERS).map((_, i) => 1 - i / (LAYERS - 1)), 1)); // from top to bottom, so hidden dots cost nothing
     const material = this.material = new THREE.MeshStandardMaterial({
@@ -49,9 +70,11 @@ export class Word {
     this.mesh = new THREE.Mesh(shape, material);
     this.mesh.receiveShadow = true;
     // where letters touch ground they keep light away
-    const flat = shape.clone();
+    const flat = new THREE.InstancedBufferGeometry();
     flat.instanceCount = 1;
-    for (const name of ["position", "normal"]) flat.setAttribute(name, shape.attributes[name]);
+    for (const name of ["position", "normal", "uv", "layer"]) flat.setAttribute(name, shape.attributes[name]);
+    flat.setIndex(shape.index);
+    flat.setDrawRange(0, nx * ny * 6);
     this.shade = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ color: "#010a05", alphaMap: map, transparent: true, depthWrite: false }));
     this.shade.renderOrder = 1;
     for (const mesh of [this.shade, this.mesh]) {
@@ -71,18 +94,18 @@ export class Word {
   // turn is how far this line turns from left to right, ground tells how high things are
   lay({ x, z, turn = 0, part = 0 }, ground) {
     const { nx, ny, wide, high, em, long, ys, shape: { attributes: { position: at, normal: up } } } = this;
-    const [c, s] = [Math.cos(turn), Math.sin(turn)], n = nx + 1, left = em * PAD + long * part;
-    for (let j = 0, i = 0; j <= ny; j++) {
-      for (let k = 0; k <= nx; k++, i++) {
+    const [c, s] = [Math.cos(turn), Math.sin(turn)], n = ny + 1, left = em * PAD + long * part;
+    for (let k = 0, i = 0; k <= nx; k++) {
+      for (let j = 0; j <= ny; j++, i++) {
         const u = k / nx * wide - left, v = (j / ny - 1) * high + em * BASE;
         const px = x + u * c - v * s, pz = z + u * s + v * c;
         at.setXYZ(i, px, ys[i] = ground(px, pz), pz);
       }
     }
     const [du, dv] = [wide / nx, high / ny];
-    for (let j = 0, i = 0; j <= ny; j++) {
-      for (let k = 0; k <= nx; k++, i++) {
-        const a = (ys[k < nx ? i + 1 : i] - ys[k ? i - 1 : i]) / du / (k && k < nx ? 2 : 1), b = (ys[j < ny ? i + n : i] - ys[j ? i - n : i]) / dv / (j && j < ny ? 2 : 1);
+    for (let k = 0, i = 0; k <= nx; k++) {
+      for (let j = 0; j <= ny; j++, i++) {
+        const a = (ys[k < nx ? i + n : i] - ys[k ? i - n : i]) / du / (k && k < nx ? 2 : 1), b = (ys[j < ny ? i + 1 : i] - ys[j ? i - 1 : i]) / dv / (j && j < ny ? 2 : 1);
         const gx = a * c - b * s, gz = a * s + b * c, l = Math.hypot(gx, gz, 1);
         up.setXYZ(i, -gx / l, 1 / l, -gz / l);
       }

@@ -28,14 +28,14 @@ const WAVE = `uniform highp sampler2D waves; uniform float now, slow;
   float late(float far) { return 0.12 * (1.0 - exp(-far / (slow * 0.12))); }`;
 
 // three sides of a box are enough, its top and two that face our camera
+const SIDES = new THREE.Uint16BufferAttribute([0, 1, 2].flatMap((side) => [0, 1, 2, 0, 2, 3].map((i) => side * 4 + i)), 1);
 function box() {
-  const shape = new THREE.InstancedBufferGeometry(), at = [], index = [];
+  const shape = new THREE.InstancedBufferGeometry(), at = [];
   for (let side = 0; side < 3; side++) {
     for (const [u, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) at.push(u, v, side);
-    index.push(...[0, 1, 2, 0, 2, 3].map((i) => side * 4 + i));
   }
   shape.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
-  shape.setIndex(index);
+  shape.setIndex(SIDES);
   shape.instanceCount = 0;
   return shape;
 }

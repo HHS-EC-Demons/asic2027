@@ -4,7 +4,7 @@ import { glyph } from "./font.js";
 
 export class Blocks {
   constructor(group, most) {
-    const shape = this.shape = new THREE.InstancedBufferGeometry().copy(new THREE.BoxGeometry(1, 1, 1));
+    const shape = this.shape = new THREE.InstancedBufferGeometry().copy(new THREE.BoxGeometry(1, 1, 1).toNonIndexed());
     this.spots = new THREE.InstancedBufferAttribute(new Float32Array(most * 40 * 4), 4);
     this.lit = new THREE.InstancedBufferAttribute(new Float32Array(most * 40), 1);
     shape.setAttribute("spot", this.spots);

@@ -46,6 +46,15 @@ const PHOTO = `uniform sampler2D photo; uniform vec2 size;
     return c * (0.75 + 0.35 * sin(at.x * 5.0 + at.y * 3.0 + vec3(0.0, 1.4, 2.6)));
   }`;
 
+// one quad for many copies, and all of these share one list of corners
+const QUAD = new THREE.PlaneGeometry(1, 1);
+function quads(n) {
+  const shape = new THREE.InstancedBufferGeometry().copy(QUAD);
+  shape.setIndex(QUAD.index);
+  shape.instanceCount = n;
+  return shape;
+}
+
 // ---- one picture of all wires and cells from above, a channel for each metal and one for cells ----
 function bake(renderer, die, tables, across) {
   const target = new THREE.WebGLRenderTarget(across, Math.round(across * die.height / die.width), { samples: 4, depthBuffer: false, generateMipmaps: true,
@@ -54,8 +63,7 @@ function bake(renderer, die, tables, across) {
   const scene = new THREE.Scene(), eye = new THREE.Camera();
   const size = { value: new THREE.Vector2(die.width, die.height) };
   const add = (count, uniforms, vertexShader, fragmentShader) => {
-    const shape = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1).translate(0.5, 0.5, 0));
-    shape.instanceCount = count;
+    const shape = quads(count).translate(0.5, 0.5, 0);
     const mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({ uniforms: { size, ...uniforms }, vertexShader, fragmentShader, depthTest: false,
       transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide }));
     mesh.frustumCulled = false;
@@ -138,11 +146,9 @@ function city(die, light) {
 
 // ---- light that runs along wires of nets that switched ----
 function trails(light, most) {
-  const shape = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1));
-  const list = new THREE.InstancedBufferAttribute(new Uint32Array(most), 1);
+  const shape = quads(0), list = new THREE.InstancedBufferAttribute(new Uint32Array(most), 1);
   list.setUsage(THREE.DynamicDrawUsage);
   shape.setAttribute("seg", list);
-  shape.instanceCount = 0;
   const mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({
     uniforms: light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: `attribute uint seg; uniform float pixel, k; varying vec2 vAt, vUm; varying float vFar, vGlow; ${WIRES} ${NETS}
