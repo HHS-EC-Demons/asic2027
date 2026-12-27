@@ -119,13 +119,13 @@ export class Signs {
     }
   }
 
-  // two rows over our die, each screen near its thread and turned towards a visitor, far ones stand higher so none hides another
+  // two rows over our die, each screen near its thread and turned towards a visitor, far ones stand higher so none hides another or our words in front
   face(tall) {
     this.turn.value = tall ? -Math.PI / 2 : 0;
     const order = this.homes.map((h, i) => [h, i]).sort((a, b) => a[0].z - b[0].z);
     for (const row of [0, 1]) {
       order.slice(row * HALF, (row + 1) * HALF).sort((a, b) => a[0].x - b[0].x).forEach(([, i], k) => {
-        this.at[i].set((k - (HALF - 1) / 2) * ACROSS, TOP + (tall ? 0.24 + k * 0.06 : row ? 0.28 : 0.4), row ? 0.36 : -0.36);
+        this.at[i].set((k - (HALF - 1) / 2) * ACROSS + (tall ? 0.13 : 0), TOP + (tall ? 0.24 + k * 0.06 : row ? 0.28 : 0.4), row ? 0.36 : -0.36);
       });
     }
   }
