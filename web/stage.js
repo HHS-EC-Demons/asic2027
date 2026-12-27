@@ -305,7 +305,7 @@ export class Stage {
     const { canvas, renderer, lens, most } = this, { clientWidth: w, clientHeight: h } = canvas;
     this.mode = mode;
     this.part = mode === this.moving ? this.budget.part : 1;
-    renderer.setPixelRatio(Math.min(most, Math.sqrt(DOTS / (w * h))) * mode.sharp);
+    renderer.setPixelRatio(Math.max(1 / Math.min(w, h), Math.min(most, Math.sqrt(DOTS / (w * h))) * mode.sharp));
     renderer.setSize(w, h, false);
     lens.resize(canvas.width, canvas.height, this.part, mode.samples);
   }
