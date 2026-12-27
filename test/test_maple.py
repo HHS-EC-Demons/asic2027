@@ -68,8 +68,9 @@ async def console(dut, step, gap):
     c, b, pad = await setup(dut, "port", step, gap)
 
     async def ask(data, answer, whole=True):
+        hears = cocotb.start_soon(pad.hear())
         await c.push(0, data)
-        assert (await pad.hear())[:-1] == data
+        assert (await hears)[:-1] == data
         await us(60)
         cocotb.start_soon(pad.say(answer, whole))
         return await heard(c)
