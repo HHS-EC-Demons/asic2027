@@ -176,4 +176,84 @@ const MEMORY = {
     }`,
 };
 
-export const SHADERS = { wire: wires(true), farWire: wires(false), cell: cells(true), farCell: cells(false), die: DIE, memory: MEMORY };
+// one net that a visitor touches, each box holds where its wire starts and ends, half its width, both heights and how far it is from its driver
+const LIT = {
+  vertex: `${HEAD} ${CORNER}
+    layout(location = 1) in vec4 ends; layout(location = 2) in vec4 more;
+    uniform float glow; out vec2 vFrom, vSize; out float vFar, vHalf, vDot, vLong; out vec3 vTone;
+    void main() {
+      vec2 low = min(ends.xy, ends.zw), high = max(ends.xy, ends.zw), mid = (low + high) * 0.5;
+      float one = 1.0 / scale(vec3(mid, more.y)), half_ = max(more.x, one * 1.1) + one * 0.6, rim = half_ + glow * one * 14.0;
+      vec3 way, part = place(mid, way);
+      vec2 um = mix(low - rim, high + rim, part.xy);
+      vFar = more.w * 0.11 + length(clamp(um, low, high) - ends.xy);
+      vFrom = um - mid;
+      vSize = (high - low) * 0.5;
+      vHalf = half_;
+      vDot = one;
+      vTone = way.z > 0.5 ? vec3(1.0, 0.80, 0.40) : way.x != 0.0 ? vec3(0.95, 0.56, 0.17) : vec3(0.84, 0.42, 0.09);
+      vLong = min(1.0, (high.x - low.x + high.y - low.y) / one / 14.0 + 0.04); // a long wire gives more light than a short one
+      gl_Position = lens * vec4(um, mix(more.y, more.z, part.z) + 0.02, 1.0);
+    }`,
+  fragment: `${HEAD}
+    in vec2 vFrom, vSize; in float vFar, vHalf, vDot, vLong; in vec3 vTone; out vec4 ink; uniform float glow, front, level; uniform sampler2D depth;
+    void main() {
+      vec2 full = vec2(textureSize(depth, 0));
+      if (glow < 0.5 && gl_FragCoord.z > texelFetch(depth, ivec2(gl_FragCoord.xy / dots * full), 0).r + fwidth(gl_FragCoord.z) * (0.5 + dots.x / full.x)) discard;
+      float on = smoothstep(vFar - 1.0, vFar + 2.0 + vDot * 4.0, front), head = exp(-abs(front - vFar) / (4.0 + vDot * 12.0));
+      float away = max(0.0, length(max(abs(vFrom) - vSize, 0.0)) - vHalf * 0.6) / vDot;
+      vec3 c = glow > 0.5 ? vec3(1.0, 0.50, 0.10) * (exp(-away * 0.5) * 0.42 + exp(-away * 0.14) * 0.20) * vLong * (1.0 + head * 1.5) : mix(vTone, vec3(1.0, 0.95, 0.80), head);
+      ink = vec4(c * on * level, 1.0);
+    }`,
+};
+
+// one picture of all wires and cells from above, a channel for each metal and one for cells
+const BAKE = {
+  vertex: `#version 300 es
+    precision highp float; layout(location = 0) in uvec4 corner; layout(location = 1) in vec4 ends;
+    uniform vec2 unit, size, part; uniform float wide, cell; out float vTone;
+    void main() {
+      vec4 b = ends * unit.xyxy;
+      if (cell > 0.5) b = vec4(ends.xy * unit + vec2(0.1, 0.3), (ends.xy + vec2(ends.z, 1.0)) * unit - vec2(0.1, 0.3));
+      vTone = 0.45 + 0.5 * fract((b.z - b.x) * 21.3);
+      vec2 at = mix(min(b.xy, b.zw) - wide, max(b.xy, b.zw) + wide, vec2(corner.xy)) / size;
+      gl_Position = vec4((at.x * part.x - part.y) * 2.0 - 1.0, at.y * 2.0 - 1.0, 0.0, 1.0);
+    }`,
+  fragment: "#version 300 es\nprecision highp float; in float vTone; out vec4 ink; uniform vec4 tone; void main() { ink = tone * (tone.a > 0.0 ? vTone : 1.0); }",
+};
+
+// darkens all that lies around a touched net, and rims of a close view so words of our page stay easy to read
+const SHADE = {
+  vertex: "#version 300 es\nvoid main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }",
+  fragment: `#version 300 es
+    precision highp float; uniform highp sampler2D photo; uniform vec2 dots; uniform float dim, close, head; out vec4 ink;
+    void main() {
+      vec2 at = gl_FragCoord.xy / dots, out_ = at * 2.0 - 1.0;
+      float rim = 1.0 - close * (0.5 * smoothstep(0.75, 1.9, dot(out_, out_)) + 0.62 * smoothstep(head * 1.5, head * 0.5, (1.0 - at.y) * dots.y));
+      ink = vec4(texture(photo, at).rgb * rim * (1.0 - dim * 0.38), 1.0);
+    }`,
+};
+
+// solid letters on our memories, sheet by sheet from a shade below up to a bright face
+const MARK = {
+  vertex: `${HEAD} layout(location = 0) in uvec4 corner; uniform vec4 from, ways; uniform vec4 box; uniform float em, thick, deep; out vec2 vAt; out float vSheet;
+    void main() {
+      vec2 at = vec2(corner.xy);
+      vAt = vec2(mix(box.x, box.z, at.x), mix(box.y, box.w, at.y));
+      vSheet = float(gl_InstanceID) / ${LETTER.sheets - 1}.0;
+      vec2 um = from.xy + ways.xy * (at.x * from.z - ${LETTER.pad}) * em + ways.zw * (at.y * from.w - ${LETTER.base}) * em;
+      gl_Position = lens * vec4(um, deep + thick * vSheet, 1.0);
+    }`,
+  fragment: `${HEAD} in vec2 vAt; in float vSheet; out vec4 ink; uniform sampler2D photo; uniform vec4 ways; uniform float out_;
+    void main() {
+      float a = texture(photo, vAt).r, edge = 0.95 - 0.45 * out_;
+      if (vSheet < 0.01) { ink = vec4(0.0, 0.03, 0.015, 0.75 * out_ * smoothstep(0.0, 0.5, textureLod(photo, vAt, 2.5).r)); return; }
+      vec2 rise = vec2(dFdx(a), dFdy(a)), to = vec2(textureLodOffset(photo, vAt, 1.0, ivec2(1, 0)).r - textureLodOffset(photo, vAt, 1.0, ivec2(-1, 0)).r, textureLodOffset(photo, vAt, 1.0, ivec2(0, 1)).r - textureLodOffset(photo, vAt, 1.0, ivec2(0, -1)).r);
+      vec3 n = normalize(vec3(-(ways.xy * to.x + ways.zw * to.y) * (vSheet > 0.99 ? 1.2 : 9.0), vSheet > 0.99 ? 1.0 : 0.25));
+      float light = max(dot(n, lamp), 0.0);
+      vec3 c = vec3(0.933, 0.957, 0.925) * (vSheet > 0.99 ? 0.5 + 0.62 * light : 0.12 + 0.42 * light);
+      ink = vec4(min(c, vec3(0.96, 0.98, 0.95)), clamp((a - edge) / max(length(rise), 0.004) + 0.5, 0.0, 1.0));
+    }`,
+};
+
+export const SHADERS = { wire: wires(true), farWire: wires(false), cell: cells(true), farCell: cells(false), die: DIE, memory: MEMORY, shade: SHADE, lit: LIT, mark: MARK, bake: BAKE };
