@@ -13,6 +13,7 @@ ones:   do 1 { edge: }          # two for each 1 of a preamble
         jmp ones
 start:  blt z, 8, hunt
         do 1 { now: get }       # a start bit has no edge half way
+        mov y, io               # only its level counts
         mov h, lost
         mov y, 0
         mov z, 0                # checksum
