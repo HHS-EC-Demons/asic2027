@@ -87,6 +87,7 @@ def cases():
     import test_midi
     import test_parallel
     import test_sbus
+    import test_sle44xx
     import test_spdif
     import test_tlc5620
     import test_uart
@@ -294,7 +295,8 @@ def cases():
     held = [r.getrandbits(8) for _ in range(128)]
     read = lambda a, v: [f"addr: {a:02X}", "CB: 00", f"read: {a:02X}", "read", f"{v:02X}"]
     write = lambda a, v: [f"addr: {a:02X}", "CB: 01", f"data: {v:02X}", f"Write to {a:02X}: {v:02X}"]
-    yield ("sda2506", "test_sda2506", "sda2506_controller/prog=1", 1e6, "sda2506:clk=io3:d=io1:ce=io0",
+    # at this rate its decoder reads data as clk rises, and at others before a memory has to show data
+    yield ("sda2506", "test_sda2506", "sda2506_controller/prog=1", 5e5, "sda2506:clk=io3:d=io1:ce=io0",
            r"sda2506-1: ((?:addr|CB|read|data|Erase): ..|read|Write to .*|[0-9A-F]{2})$",
            read(0, held[0]) + read(127, held[127]) + read(85, held[85]) + ["addr: 05", "CB: 01", "Erase: 05"]
            + read(5, 0xFF) + write(5, 0xA5) + read(5, 0xA5) + write(6, 0x3C) + read(6, held[6] & 0x3C)
@@ -303,6 +305,22 @@ def cases():
            "parallel:clk=uo0:" + ":".join(f"d{i}=io{i}" for i in range(8)) + ":rst=uo1:reset_polarity=high-active",
            r"parallel-1: ([0-9a-f]{2})$",
            [f"{b:02x}" for b in test_parallel.EDGES + test_parallel.sample(2, 256) + test_parallel.sample(1, 32)])
+    card, code = test_sle44xx.content(1), (0x12, 0x34, 0x56)
+    out = lambda data: "Outgoing: " + " ".join(f"{b:02x}" for b in data)
+    took = lambda n: f"{n} clocks, I/O 1"
+    yield ("sle44xx", "test_sle44xx", "sle44xx_reader", 1e6, "sle44xx:rst=uo0:clk=uo1:io=io0",
+           r"sle44xx-1: (Answer To Reset: .. .. .. ..|(?:read|compare|update|write) .*|Outgoing: .*)$"
+           r"|sle44xx-1: Processing: .* ms, (.*)",
+           ["Answer To Reset: a2 13 10 91", "read main memory, addr f8", out(card[0xF8:]),
+            "read main memory, addr 20", out(card[0x20:0x23]), "read security memory", out([7, 0, 0, 0]),
+            "update main memory, addr 40, data 00", took(2), "update security memory, addr 00, data 03", took(9)]
+           + [x for i, v in enumerate(code) for x in (
+               f"compare verification data, addr {i + 1:02x}, data {v:02x}", took(2))]
+           + ["update security memory, addr 00, data ff", took(9), "read security memory", out((7, *code)),
+              f"write protection memory, addr 05, data {card[5]:02x}", took(9),
+              "read protection memory, addr 00", out([0xDF, 0xFF, 0xFF, 0xFF]),
+              "update main memory, addr 05, data 99", took(2), "update main memory, addr 41, data c3", took(255),
+              "read main memory, addr 41", out([0xC3])])
 
 
 def agree(got, want):
@@ -348,6 +366,8 @@ def pick(raw, wires, rate):
             v, i = WIRES[w]
             table = bytes(b >> i & 1 for b in range(256))
             cols.append(raw["ui uo io".split().index(v)::3].translate(table))
+    if len(cols) > 8:
+        return b"".join(sum(b << i for i, b in enumerate(row)).to_bytes(2, "little") for row in zip(*cols))
     return bytes(sum(b << i for i, b in enumerate(row)) for row in zip(*cols))
 
 
