@@ -9,9 +9,9 @@ const BARE = 0.004; // our board itself, a hair higher so a shade never flickers
 
 export class Words {
   constructor(scene, die, last) {
-    const word = (text, em, deep) => new Word(scene, text, { em, deep });
+    const word = (text, em, deep, flat) => new Word(scene, text, { em, deep, flat });
     this.die = die;
-    this.title = [word("Say hi to", 1.3, 0.12), word("our chip", 1.3, 0.12)];
+    this.title = [word("Say hi to", 1.3, 0.12, true), word("our chip", 1.3, 0.12, true)];
     this.listening = word("Listening", 0.55, 0.065);
     this.guessing = word("Guessing", 0.23, 0.028);
     this.reading = word("Reading", 0.13, 0.018);
@@ -53,8 +53,13 @@ export class Words {
     this.rides.set(word, { place, roof: new Roof(this.die, [x0, z0, x1 - x0, z1 - z0]) });
   }
 
-  act(dt, which) {
-    for (const [i, list] of this.all.entries()) for (const word of list) word.show(i === which, dt);
+  act(dt, which, camera, height) {
+    for (const [i, list] of this.all.entries()) {
+      for (const word of list) {
+        word.show(i === which, dt);
+        if (word.mesh.visible) word.fit(camera, height);
+      }
+    }
     for (const [word, { place, roof }] of this.rides) {
       if (!word.mesh.visible) continue;
       roof.act(dt);
