@@ -2,6 +2,7 @@
 """runs one program on rtl and on a reference model, and lists differences"""
 
 import copy
+import re
 import time
 from collections import Counter
 
@@ -428,7 +429,8 @@ def replay(rtl, case, kind=Model):
             count["exact"] += 1
             if want != got:
                 bad.append(f"host {kind} of {who} {addr} at {k - rtl.zero} rtl {got} model {want}")
-    return m, bad + m.odd + paths(rtl, m.path) + [f"alive {t} could go on but never does on rtl" for t in m.stuck], count
+    odd = [re.sub(r"(?<= at )\d+", lambda at: str(int(at[0]) - rtl.zero), x) for x in m.odd]
+    return m, bad + odd + paths(rtl, m.path) + [f"alive {t} could go on but never does on rtl" for t in m.stuck], count
 
 
 def paths(rtl, path):
