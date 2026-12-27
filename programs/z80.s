@@ -37,16 +37,17 @@ read:   ld y, [STATE]
         and x, 0x1800
         or x, y
         bset x, 12, show
-        ld y, [BYTE]
+        bclr x, 0, old
+        pin uo0, high           # before a cpu looks at /int again
+old:    ld y, [BYTE]
 show:   st y, [OUT]
         pin net0, high
         pin net0, low
-        mov p, 60               # all wires hold their levels by then
+        mov p, 30               # all wires hold their levels by then
         do 1 { now: ; p: }
 go:     pin uo1, high
         do 1 { rise: }
         bne x, 0x0805, next     # a byte was there and got read
-        pin uo0, high
         mov y, 4
         st y, [STATE]
         pin net1, high
