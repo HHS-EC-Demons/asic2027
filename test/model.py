@@ -489,6 +489,7 @@ class Model:
         q = self.queues[w & 7]
         return (op in (3, 4, 5, 6, 7, 10, 13) and not th.alone or op == 4 and len(q) == 16
                 or op == 5 and not q or op in (1, 7, 12) and th.run is not None
+                or op == 6 and not self.live(th, self.now)
                 or op in (1, 7) and self.free((w & 31) - 1 if op == 1 else 1) is None)
 
     def misses(self, th, w):

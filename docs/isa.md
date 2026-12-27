@@ -153,7 +153,7 @@ Copies that are not alone keep pin changes pending, and block on `push`, `pull`,
 
 Threads in `mode tape` count tape time and should listen on `tape0` to `tape3`. Tape time stops whenever such a thread computes, holds a received word it has not read, or blocks on a full queue, then plays at its last `rewind` speed, 8 at reset, until it reaches real time. So a program in `mode tape` sees each input edge however long it computes, and a guess made late sees exactly what an early guess saw. A mark set by such a thread is a moment in tape time.
 
-Pin changes and `pin` stay pending until play reaches real time, but queues work at once. Play that falls 511 changes behind loses input and sets a flag in host status.
+Pin changes stay pending and `pin` blocks until play reaches real time, but queues work at once. Play that falls 511 changes behind loses input and sets a flag in host status.
 
 Events may fire up to one step late during fast play, so keep speed below a quarter of a bit. After `rewind 1` play keeps a constant delay.
 
