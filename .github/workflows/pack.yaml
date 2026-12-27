@@ -41,7 +41,7 @@ jobs:
           gh run download $RUN -n GDS_logs -D made
           sha=$(gh run view $RUN --json headSha --jq .headSha)
           git fetch -q --depth 1 origin $sha
-          git checkout -q $sha -- src programs test/sram_model web/asm.js
+          git checkout -q $sha -- src test/sram_model
       - name: get cells
         run: |
           raw=https://raw.githubusercontent.com/IHP-GmbH
@@ -68,7 +68,5 @@ jobs:
             site/die.bin
             site/core.*
             site/gates.wasm
-            site/asm.js
-            site/programs
       - name: compare
         run: node web/test/gates.mjs site
