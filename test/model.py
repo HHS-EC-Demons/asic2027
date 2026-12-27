@@ -723,7 +723,9 @@ class Model:
     def lose(self, th, c):
         """a last copy goes to its handler, at once or when a stream next needs its burst"""
         stream = th.run.stream
-        th.run, th.failed, th.blocked = None, True, False
+        th.run, th.failed = None, True
+        w = self.code[th.pc & 511]
+        th.blocked = th.blocked and self.waits(th, w) and not self.misses(th, w)
         if not stream:
             self.to_handler(th)
             th.ready = self.timing.next(th.slot, c)
