@@ -1635,6 +1635,18 @@ poll:   mov x, pins             # ui2 rises at 550, a stuffed 1 goes out at 500 
         mode stuff=2 {same}
         sync
 """, {"ui2": [550]})
+ask("wire between a pending pin and a cut", """
+        wire out=uo0 ck=uo2
+        mov p, 50
+        fork 2
+        do 1 { p: d0 c0 }       # waits until one copy is left
+        wire out=uo1 ck=uo3
+        beq x, 1, gone
+        mov y, 9
+wait:   dec y, wait
+        cut
+gone:   jmp gone
+""")
 ask("pull and jal into io", """
         wire out=uo0
         mov p, 60

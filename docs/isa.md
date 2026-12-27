@@ -71,7 +71,7 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 
 Delays count from when an event was due, so instruction time between bursts causes no drift. An event that is already overdue fires at once and sets `late`. A delay of 0 is always overdue, so its event fires one clock after last event. A thread counts 65534 clocks since its last event and no more, so after a longer gap its next event fires at once and later delays count from there. A thread started by a host counts from its start.
 
-Each round moves one bit, so a second `put` repeats it. After a `get`, a `put` or `ismatch` in that same round uses a bit just received, which relays a wire one event later. With no word waiting, `put` sends zeros. Two actions on one wire in one event have no defined result.
+Each round moves one bit, so a second `put` repeats it. After a `get`, a `put` or `ismatch` in that same round uses a bit just received, which relays a wire one event later. With no word waiting, `put` sends zeros. Two actions on one wire on one clock have no defined result, even from two threads.
 
 A `do` takes a waiting `io` word, even with no `put`. A thread goes on once its `do` ends. `do 8 stream { ... }` instead repeats without end, delivering a word every 8 rounds and taking a new word from `io` whenever one waits, and a thread keeps running beside it. `late` is also set when a stream delivers a word before its last one was read, or on a clock where one is written. With no word waiting, a sending stream ends after its last word. A receiving stream ends at a failed claim or `idle`. After a failed claim, words already delivered can still be read, and its next `do`, `sync` or empty `io` read goes to `h`.
 
@@ -143,7 +143,7 @@ A thread issues again 10 clocks after its `fork` or `spawn`, or up to 16 when ot
 
 If a copy fails while rivals remain, it ends. If every remaining copy fails on one clock, one in lowest slot goes on at `h` with none of its pending pin changes. A lone thread that fails also goes on at `h`. A `claim` that fails beside a stream does so while that stream runs on.
 
-Copies that are not alone keep pin changes pending, and block on `push`, `pull`, `pin`, `irq`, `spawn`, `mark`, `rewind` and shared `st`. A survivor applies its pending pin levels on its first clock alone.
+Copies that are not alone keep pin changes pending, and block on `push`, `pull`, `pin`, `irq`, `spawn`, `mark`, `rewind` and shared `st`. A survivor applies pending levels on its first clock alone, to wires its `wire` names by then.
 
 ## Tape
 

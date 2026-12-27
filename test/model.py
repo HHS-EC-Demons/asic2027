@@ -18,7 +18,7 @@ LONG = 65534    # a thread counts this many clocks since its last event and no m
 COUNT = 2       # clocks from reset to a count of 0 in now
 NET = 1         # clocks from an event to a net level inside
 WRITE = 2       # clocks until a burst sees a register that an instruction writes beside it
-NONE = 31
+CK, OUT = 5, 10     # where pins holds these wires
 SLOTS = 14      # threads
 NEVER = 1 << 60
 
@@ -191,7 +191,7 @@ class Thread:
         self.missed = 0, None   # clock when a word was lost, and that word
         self.last = 0           # level at last get
         self.count = self.prior = 0     # bits counted for stuffing
-        self.pending = {}
+        self.pending = {}       # levels that wait until it is alone, by OUT or CK
         self.level = 0          # last level driven on out
         self.family = {self}
         self.ready = 0
@@ -230,6 +230,7 @@ class Model:
         self.wires = {w: 1 for w in range(8, 14)} | {w: None for w in (*range(8), *range(16, 20))}
         self.lv = self.was = 0xFFFFFFFF     # levels seen inside, now and one clock ago
         self.since = [-1 << 20] * 32    # clock of last change seen
+        self.drove, self.clash = {}, False      # last writer of each wire, two on one clock clash
         self.trace = {}         # pad changes, wire to list of clock and level, None is released
         self.tape = None
         self.heard = 0, False   # how far tape time is from real time in a replay, and if it plays
@@ -281,26 +282,34 @@ class Model:
         if w < 16 and self.pad(w) != before:
             self.later(c + SEE, "see", w, self.pad(w))
 
-    def wire(self, w, v, c):
+    def wire(self, w, v, c, who):
         """drive a wire low or high, or release it with None"""
+        if w > 19:
+            return              # tape wires have no output
+        at, other, old = self.drove.get(w, (None, None, None))
+        self.clash |= at == c and other != who and old != v     # no defined result
+        self.drove[w] = c, who, v
         if w >= 16:
             self.later(c + NET, "see", w, 1 if v is None else v)
         elif w >= 8 and v is None:
             v = 1               # an output only pin goes high
         self.later(c + PAD, "out", w, v)
 
-    def drive(self, th, w, v, c, inv=0, od=0):
-        if w == NONE:
-            return
+    def drive(self, th, shift, v, c, inv=0, od=0):
+        """out or ck of a thread, found by its place in pins"""
         if v is not None:
             v ^= inv
             if od and v:
                 v = None
+        th.pending[shift] = v
         if self.lone(th) and self.live(th, c):
-            self.wire(w, v, c)
-            th.pending.pop(w, None)
-        else:
-            th.pending[w] = v
+            self.apply(th, c)
+
+    def apply(self, th, c):
+        """pending levels go to wires of this moment"""
+        for shift, v in th.pending.items():
+            self.wire(th.r[PINS] >> shift & 31, v, c, (th.slot, shift))
+        th.pending = {}
 
     # ---- bursts ----
     def clock(self, th, c):
@@ -372,7 +381,6 @@ class Model:
             owed, stuffed = b.extra, th.prior
         out = stuffed if owed else data
         bit = int(inp == th.last) if m.nrzi else inp
-        wo = th.r[PINS] >> 10 & 31
         mine = th.level ^ m.inv_out
         if counts and b.extra and not b.puts and bit != stuffed:
             return False
@@ -390,10 +398,10 @@ class Model:
                 put = mine if put else 1 - mine
             v = [None, put, put, 0, 1, None, inp, 1 - mine][e.data]
             th.level = (1 if v is None else v) ^ m.inv_out
-            self.drive(th, wo, v, c, m.inv_out, m.od)
+            self.drive(th, OUT, v, c, m.inv_out, m.od)
         if e.ck or e.data and m.diff:
             v = [None if v is None else 1 - v, 0, 1, None][e.ck] if m.diff and e.data else [0, 0, 1, None][e.ck]
-            self.drive(th, th.r[PINS] >> 5 & 31, v, c, m.inv_ck, m.od)
+            self.drive(th, CK, v, c, m.inv_ck, m.od)
         if counts and m.stuff:
             bit = out if b.puts else bit
             if m.same:
@@ -564,7 +572,7 @@ class Model:
         elif op == 5:
             self.write(th, target, self.queues[n & 7].pop(0))
         elif op == 6:
-            self.drive(th, n & 31, [None, 0, 1, None][n >> 5 & 3], c)
+            self.wire(n & 31, [None, 0, 1, None][n >> 5 & 3], c, (th.slot, "pin"))
         elif op == 7:
             self.spawn(th, n)
         elif op == 9:
@@ -709,10 +717,8 @@ class Model:
             self.play(c)
         for th in self.threads.values():
             th.lone = th.alone
-            if th.pending and th.alone and self.live(th, c):
-                for w, v in th.pending.items():
-                    self.wire(w, v, c)
-                th.pending = {}
+            if th.alone and self.live(th, c):
+                self.apply(th, c)
         for step in (self.issues, self.ports) if self.timing.exact else (self.ports, self.issues):
             step(c)
 
