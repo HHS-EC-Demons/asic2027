@@ -179,4 +179,94 @@ export class Silicon {
     if (more) gl.texParameteri(gl.TEXTURE_2D, more.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(more.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
   }
+
+  // tiles in sight that are close enough for more detail, row by row as runs of neighbours
+  runs(view, least) {
+    const { data: { nx, ny } } = this, { eye, right, up, ahead, focal, w, h } = view, out = [];
+    const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [0, 1, 2].map((i) => right[i] * focal * a + up[i] * focal * b + ahead[i] * (a ? w / 2 : h / 2)));
+    const half = TILE / 2 + 0.2, tall = TOP / 2, far = view.fine / least;
+    for (let y = 0; y < ny; y++) {
+      let from = -1;
+      for (let x = 0; x <= nx; x++) {
+        const c = [(x + 0.5) * TILE - eye[0], (y + 0.5) * TILE - eye[1], tall - eye[2]];
+        const seen = x < nx && Math.hypot(...c.map((v, i) => Math.max(0, Math.abs(v) - (i < 2 ? half : tall)))) < far
+          && sides.every((n) => n[0] * c[0] + n[1] * c[1] + n[2] * c[2] + (Math.abs(n[0]) + Math.abs(n[1])) * half + Math.abs(n[2]) * tall > 0);
+        if (seen && from < 0) from = x;
+        if (!seen && from >= 0) {
+          out.push([y * nx + from, y * nx + x]);
+          from = -1;
+        }
+      }
+    }
+    return out;
+  }
+
+  // values each shader takes
+  use(name, view) {
+    const { gl, made: { [name]: { program, at } }, data } = this;
+    gl.useProgram(program);
+    gl.uniformMatrix4fv(at.lens, false, view.matrix);
+    gl.uniform3fv(at.eye, view.eye);
+    if (at.lamp) gl.uniform3fv(at.lamp, view.lamp);
+    if (at.window) gl.uniform3fv(at.window, view.window);
+    if (at.size) gl.uniform2f(at.size, data.width, data.height);
+    gl.uniform1f(at.fine, view.fine);
+    return at;
+  }
+
+  // a place to draw, with some samples a dot, or a picture that shaders can read with its depths
+  frame(name, w, h, samples) {
+    const { gl, frames } = this, old = frames[name];
+    if (old?.w === w && old.h === h && old.samples === samples) return old;
+    this.free(name);
+    const at = gl.createFramebuffer(), parts = [];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, at);
+    for (const [spot, format] of [[gl.COLOR_ATTACHMENT0, gl.RGBA8], [gl.DEPTH_ATTACHMENT, gl.DEPTH_COMPONENT24]]) {
+      const part = samples ? gl.createRenderbuffer() : gl.createTexture();
+      parts.push(part);
+      if (samples) {
+        gl.bindRenderbuffer(gl.RENDERBUFFER, part);
+        gl.renderbufferStorageMultisample(gl.RENDERBUFFER, Math.min(samples, gl.getParameter(gl.MAX_SAMPLES)), format, w, h);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, spot, gl.RENDERBUFFER, part);
+      } else {
+        gl.bindTexture(gl.TEXTURE_2D, part);
+        gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, h);
+        for (const side of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, side, format === gl.RGBA8 ? gl.LINEAR : gl.NEAREST);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, spot, gl.TEXTURE_2D, part, 0);
+      }
+    }
+    return frames[name] = { at, parts, w, h, samples };
+  }
+
+  free(name) {
+    const { gl, frames: { [name]: old } } = this;
+    if (!old) return;
+    gl.deleteFramebuffer(old.at);
+    for (const part of old.parts) old.samples ? gl.deleteRenderbuffer(part) : gl.deleteTexture(part);
+    delete this.frames[name];
+  }
+
+  copy(from, to, w, h, what) {
+    const { gl } = this;
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, from);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, to);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, what, gl.NEAREST);
+  }
+
+  // Our scene goes into a picture of its own with as many dots as it may have, and our page always keeps its size,
+  // since a new size stops a browser for up to 90 ms. One that stays needs no scene again while light over it changes.
+  draw(view, { w, h, samples, stays }) {
+    const { gl } = this, name = stays ? "kept" : "quick", to = this.frame(name, w, h, 0), soft = samples ? this.frame("soft", w, h, samples) : to;
+    this.scene(view, w, h, soft);
+    if (samples) this.copy(soft.at, to.at, w, h, gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    if (stays) this.free("soft");
+    this.shown = to;
+    this.touch(view);
+  }
+
+  touch(view) {
+    const { gl, shown } = this, { width: w, height: h } = gl.canvas;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, w, h);
+    this.over(view, w, h, shown);
 }
