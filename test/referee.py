@@ -89,6 +89,7 @@ def cases():
     import test_miller
     import test_rc_encode
     import test_sbus
+    import test_sdq
     import test_spdif
     import test_uart
     import test_usb
@@ -297,6 +298,19 @@ def cases():
     # a dot of 25 us stands for 100 ms
     yield ("morse", "test_morse", "both_ways", (2e6, 500), "morse:data=uo0", r"morse-1: (\w{3,}|[.],.*)$",
            "the quick brown fox jumps over lazy dogs 12345 67890".split() + [".,:?\u2019-/()\u201c \u201d=+@"])
+    said = r"qi-1: ((?:Signal|Control|Configuration|Identification|Proprietary|Checksum).*)"
+    yield ("qi", "test_qi", "real_rate", 2e5, "qi:qi=uo0", said, ["Signal Strength: 90", "Checksum OK"])
+    yield ("qi packets", "test_qi", "all_lengths", (2e6, 1e5), "qi:qi=uo0", said, [x for v in (
+        "Signal Strength: 200", "Control Error: -11",
+        "Configuration: Power Class = 0, Maximum Power = 10, Prop = 0,Count = 0, Window Size = 8, Window Offset = 3",
+        "Identification: Version = 1.2, Manufacturer = 00ff, Device = 7fff00a5",
+        "Proprietary") for x in (v, "Checksum OK")])
+    # both ends share a wire, and tests go on with broken requests and answers
+    talk = lambda *parts: [x for v in parts for x in ["Break"] + [f"Byte: 0x{b:02x}" for b in v + [test_sdq.crc(v)]]]
+    yield ("sdq host", "test_sdq", "host", 1e7, "sdq:sdq=io0", r"sdq-1: (Byte: .*|Break)$",
+           [x for ask, answer, _ in test_sdq.TALKS for x in talk(ask, answer)] + [...])
+    yield ("sdq accessory", "test_sdq", "accessory", 1e7, "sdq:sdq=io0", r"sdq-1: (Byte: .*|Break)$",
+           [x for number in test_sdq.IDS for x in talk([0x74, 0, 2], [0x75] + number)] + [...])
 
 
 def agree(got, want):
