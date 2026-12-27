@@ -12,7 +12,7 @@ createServer((q, r) => {
   let p = new URL(q.url, "http://x").pathname;
   if (p === "/") p = "/index.html";
   if (p === "/blank") return r.writeHead(200, { "content-type": "text/html" }).end("<!doctype html><title>blank</title><p>blank");
-  const file = p === "/picture.js" ? join("web/try", p) : join(p.startsWith("/programs/") ? "" : "web", p);
+  const file = p === "/picture.js" && way !== "final" ? join("web/try", p) : join(p.startsWith("/programs/") ? "" : "web", p);
   if (p.startsWith("/three/") || !existsSync(file)) return r.writeHead(302, { location: LIVE + p, "access-control-allow-origin": "*" }).end();
   let body = readFileSync(file);
   if (p === "/index.html") body = String(body).replace("<script", `<script>globalThis.TRY = "${way}"</script><script`);
@@ -113,7 +113,7 @@ try {
     await lines("trace");
   };
   await probe("at start");
-  for (way of (process.env.WAYS ?? (phone ? "soft" : "soft,now")).split(",")) {
+  for (way of (process.env.WAYS ?? "final").split(",")) {
     await go(`?device=uart&way=${way}`);
     await until(`3D is on, ${way}`, () => document.body.classList.contains("live") || document.body.classList.contains("flat"));
     await until("our chip has answered", () => Boolean(document.getElementById("scene").stage?.story));
