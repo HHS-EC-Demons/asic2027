@@ -59,6 +59,7 @@ class Bench:
         """what a host would read, on this very clock"""
         x = self.core
         status = {k: int(getattr(x, "s_" + k).value) for k in ("alive", "solo", "late")} | {"irq": int(x.irq.value)}
+        status["alive"] |= int(x.fill.value)        # copies on their way
         ends = [(int(x.rp[q].value), int(x.wp[q].value)) for q in range(8)]
         return status, {q: [int(self.data[128 + 16 * q + i % 16].value) for i in range(r, r + (w - r) % 32)]
                         for q, (r, w) in enumerate(ends) if r != w}
@@ -248,7 +249,8 @@ async def on_rtl(b, case, load=True):
     if case.peek:
         s.status, s.queues = b.state()
         busy = {slot for slot, k, _, _ in s.issued if k > b.clock() - 5}
-        s.regs = {t: b.registers(t) for t in range(16) if s.status["alive"] >> t & 1 and t not in busy}
+        there = int(b.core.alive.value)
+        s.regs = {t: b.registers(t) for t in range(16) if there >> t & 1 and t not in busy}
     else:
         s.status = await c.status()
         s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
