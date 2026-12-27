@@ -13,6 +13,7 @@ on:
 
 jobs:
   safari:
+    if: ${{ !contains(inputs.kinds, 'lighthouse') }}
     runs-on: macos-15
     timeout-minutes: 40
     strategy:
@@ -39,3 +40,18 @@ jobs:
           sleep 30
       - run: git fetch -q --depth 1 origin dev && git checkout -q FETCH_HEAD -- $(git ls-tree --name-only FETCH_HEAD web/ | grep -E '\.(js|html|css)$') programs
       - run: node web/test/${{ startsWith(matrix.kind, 'live') && 'live' || startsWith(matrix.kind, 'lost') && 'lost' || 'why' }}.mjs ${{ matrix.kind }}
+
+  lighthouse:
+    if: contains(inputs.kinds, 'lighthouse')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - run: |
+          for path in "" lab.html chip/; do for way in mobile desktop; do
+            echo "== /$path $way"
+            npx --yes lighthouse@latest "https://asic2027.netlify.app/$path" $([ $way = desktop ] && echo --preset=desktop) --quiet \
+              --chrome-flags="--headless=new --no-sandbox" --output=json --output-path=out.json || continue
+            jq -r '([.categories[] | "\(.id) \((.score // 0) * 100 | round)"] | join(", ")),
+              ([.audits["first-contentful-paint", "largest-contentful-paint", "speed-index", "total-blocking-time", "cumulative-layout-shift", "interactive"] | select(. != null) | "\(.id) \(.displayValue)"] | join(", ")),
+              (.audits[] | select(.score != null and .score < 0.9 and .scoreDisplayMode != "manual" and .scoreDisplayMode != "notApplicable") | "   \(.id) \(.score) \(.displayValue // "") \(.title)")' out.json
+          done; done
