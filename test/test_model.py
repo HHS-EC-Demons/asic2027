@@ -240,7 +240,7 @@ next:   st z, [4]
 over:   st x, [7]
 """)
 ask("address corners", """
-        mov z, 9
+        mov z, 521
         mov x, 0x1111
         st x, [my+z]
         st x, [my+18]
