@@ -7,6 +7,9 @@ on:
       - web/test/why.mjs
       - .github/workflows/web.yaml
   workflow_dispatch:
+    inputs:
+      kinds:
+        default: '["macmove"]'
 
 jobs:
   safari:
@@ -15,7 +18,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [iphone, macmove]
+        kind: ${{ fromJSON(inputs.kinds || '["macmove"]') }}
     steps:
       - uses: actions/checkout@v7
       - run: sw_vers; xcodebuild -version; xcrun simctl list devices available | grep -E "^--|iPhone" | tail -20

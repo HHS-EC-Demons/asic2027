@@ -35,6 +35,33 @@ const screen = (name, wide = phone ? 300 : 640) => {
   else execFileSync("screencapture", ["-x", png], { stdio: "inherit" });
   print(name, png, wide);
 };
+// what Safari's graphics drew into our canvas, read back dot by dot, since a virtual Mac shows no canvas on its screen
+const drawn = async (name) => {
+  const { w, h, text } = await run(() => {
+    const s = document.getElementById("scene").stage, gl = s.renderer.getContext(), [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight], dots = new Uint8Array(w * h * 4);
+    s.lens.render(s.scene, s.camera, { focus: s.far, open: s.pose.blur, shine: 0.55 });
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, dots);
+    let text = "";
+    for (let i = 0; i < dots.length; i += 32768) text += String.fromCharCode(...dots.subarray(i, i + 32768));
+    return { w, h, text: btoa(text) };
+  });
+  const dots = Buffer.from(text, "base64"), row = Math.ceil(w * 3 / 4) * 4, bmp = Buffer.alloc(54 + row * h);
+  bmp.write("BM", 0);
+  for (const [at, v] of [[2, bmp.length], [10, 54], [14, 40], [18, w], [22, h]]) bmp.writeUInt32LE(v, at);
+  bmp.writeUInt16LE(1, 26);
+  bmp.writeUInt16LE(24, 28);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) bmp[54 + y * row + x * 3 + c] = dots[(y * w + x) * 4 + 2 - c];
+  writeFileSync(`${kind}-${name}.bmp`, bmp);
+  print(name, `${kind}-${name}.bmp`, 640);
+};
+const stops = async (take) => {
+  const tops = await run(() => document.getElementById("scene").stage.stops);
+  for (const [i, top] of tops.entries()) {
+    await run((top) => scrollTo({ top, behavior: "instant" }), top);
+    await wait(3000);
+    await take(`stop${i}`);
+  }
+};
 const until = async (what, f, seconds = 120) => {
   for (let i = 0; i < seconds; i++) { if (await run(f).catch(() => null)) return say(what); await wait(1000); }
   say("FAIL", what, "not within", seconds, "s");
@@ -65,39 +92,25 @@ try {
   say("state", await state());
   screen("now");
   if (!phone) {
-    // can Safari show any WebGL here at all, and our canvas after one plain clear
+    // a plain box, a 2D canvas and a WebGL canvas side by side, so a screen that shows no canvas is not held against our page
     await run(() => {
-      for (const [i, name] of ["webgl2", "2d"].entries()) {
-        const c = Object.assign(document.createElement("canvas"), { width: 200, height: 120, id: "test" + i });
-        c.style.cssText = `position:fixed;z-index:9;left:${20 + i * 220}px;top:60px`;
+      const put = (name, left, color) => {
+        const c = Object.assign(document.createElement(name), { width: 200, height: 120 });
+        c.style.cssText = `position:fixed;z-index:9;left:${left}px;top:60px;width:200px;height:120px`;
+        if (name === "div") c.style.background = color;
         document.body.append(c);
-        const g = c.getContext(name);
-        if (i) { g.fillStyle = "blue"; g.fillRect(0, 0, 200, 120); } else { g.clearColor(1, 0, 0, 1); g.clear(g.COLOR_BUFFER_BIT); }
-      }
-      const s = document.getElementById("scene").stage, gl = s.renderer.getContext();
-      window.frameWas = s.frame;
-      s.frame = () => {}; // our loop rests from its next frame on
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.clearColor(1, 0, 1, 1);
-      gl.clear(gl.COLOR_BUFFER_BIT);
+        return c;
+      };
+      put("div", 20, "lime");
+      const flat = put("canvas", 240).getContext("2d"), deep = put("canvas", 460).getContext("webgl2");
+      flat.fillStyle = "blue";
+      flat.fillRect(0, 0, 200, 120);
+      deep.clearColor(1, 0, 0, 1);
+      deep.clear(deep.COLOR_BUFFER_BIT);
     });
     await wait(1500);
     screen("control");
-    await run(() => { const s = document.getElementById("scene").stage; s.canvas.style.display = "none"; void s.canvas.offsetHeight; s.canvas.style.display = ""; });
-    await wait(1500);
-    screen("again");
-    for (const [name, sharp, samples] of [["small", 0.5, 4], ["plain", 0.5, 0]]) {
-      say(name, await run((sharp, samples) => {
-        const s = document.getElementById("scene").stage;
-        s.sharp = sharp;
-        s.lens.main.samples = samples;
-        s.resize();
-        s.lens.render(s.scene, s.camera, { focus: s.far, open: s.pose.blur, shine: 0.55 });
-        return [s.canvas.width, s.canvas.height, s.renderer.getContext().getError(), s.renderer.getContext().isContextLost()];
-      }, sharp, samples));
-      await wait(1500);
-      screen(name);
-    }
+    await stops(drawn);
     say("state", await state());
   } else {
     const change = async (name, f) => { say(name, await later(f)); await wait(2500); screen(name); };
