@@ -585,9 +585,9 @@ class Model:
         if fn == 10:
             wide, poly = vb >> 5 & 1, self.polys[vb >> 4 & 1]
             state = crc(th.r[X] | (th.r[Y] << 16 if wide else 0), poly, va, vb & 15)
-            th.r[X] = state & M16
+            self.write(th, X, state & M16)
             if wide:
-                th.r[Y] = state >> 16
+                self.write(th, Y, state >> 16)
         elif fn in (11, 12):
             at = self.address(th, w)
             if fn == 11:
