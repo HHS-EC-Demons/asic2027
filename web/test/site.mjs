@@ -2,20 +2,23 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 
 export const SITE = join(import.meta.dirname, "../../site");
-const SHOTS = join(import.meta.dirname, "../../shots");
+const SOURCE = join(import.meta.dirname, ".."), SHOTS = join(import.meta.dirname, "../../shots");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".woff2": "font/woff2", ".webp": "image/webp", ".jpg": "image/jpeg" };
 mkdirSync(SHOTS, { recursive: true });
 
-export const loads = { bytes: 0 }; // what visits download
+export const loads = { bytes: 0, files: 0 }; // what visits download
 const server = createServer((req, res) => {
-  const path = new URL(req.url, "http://x").pathname.replace(/\/$/, "/index.html");
+  const path = new URL(req.url, "http://x").pathname.replace(/\/$/, "/index.html"), own = path.startsWith("/source/"); // a test may load one of our own files alone
   try {
-    const body = readFileSync(join(SITE, path));
+    const plain = readFileSync(own ? join(SOURCE, path.slice(8)) : join(SITE, path)), zip = /html|js|css|wasm|json|\.s$/.test(extname(path));
+    const body = zip ? gzipSync(plain) : plain; // like our host
     loads.bytes += body.length;
-    res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "text/plain" }).end(body);
+    loads.files++;
+    res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "text/plain", ...zip && { "content-encoding": "gzip" } }).end(body);
   } catch {
     res.writeHead(404).end();
   }

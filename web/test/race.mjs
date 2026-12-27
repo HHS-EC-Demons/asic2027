@@ -1,14 +1,13 @@
 // plays unknown devices to a built site without a browser, every verdict and byte must be right
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { assemble } from "../asm.js";
+import { guess, reason, sameGuess, short } from "../names.js";
+import { identify, truth } from "../run.js";
+import { Trace } from "../trace.js";
 
 const SITE = join(import.meta.dirname, "../../site");
-const load = (name) => import(join(SITE, name));
-const { default: create } = await load("core.js");
-const { identify, truth } = await load("run.js");
-const { sameGuess, short, guess, reason } = await load("names.js");
-const { assemble } = await load("asm.js");
-const { Trace } = await load("trace.js");
+const { default: create } = await import(join(SITE, "core.js"));
 
 const core = await create();
 const source = readFileSync(join(SITE, "programs/identify.s"), "utf8");

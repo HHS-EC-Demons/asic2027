@@ -1,14 +1,13 @@
 // usage: node web/test/gates.mjs site, runs gates of a layout beside our source and compares pins on every clock
 import { readFileSync } from "node:fs";
+import { gates } from "../gates.js";
+import { owners, SHARED } from "../owner.js";
+import { identify, play } from "../run.js";
+import { Switches, inputs, wiring, OUT } from "../switches.js";
+import { NONE, unpack } from "../unpack.js";
 
 const site = `${process.cwd()}/${process.argv[2] ?? "site"}`;
-const load = (name) => import(`${site}/${name}`);
-const { NONE, unpack } = await load("unpack.js");
-const { gates } = await load("gates.js");
-const { owners, SHARED } = await load("owner.js");
-const { identify, play } = await load("run.js");
-const { Switches, inputs, wiring, OUT } = await load("switches.js");
-const core = await (await load("core.js")).default();
+const core = await (await import(`${site}/core.js`)).default();
 
 let t = performance.now();
 const die = await unpack(readFileSync(`${site}/die.bin`));
