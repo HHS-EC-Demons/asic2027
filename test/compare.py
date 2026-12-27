@@ -265,7 +265,7 @@ async def on_rtl(b, case, load=True):
 
 
 async def steps(b, case):
-    """state of each thread on rtl, a row for each clock when something other than time changed"""
+    """state of each thread on rtl, a row for each clock when something other than time changed, and how tape moved"""
     rows, last = [], {}
 
     async def look():
@@ -287,7 +287,7 @@ async def steps(b, case):
     task = cocotb.start_soon(look())
     rtl = await on_rtl(b, case)
     task.cancel()
-    return [(k - rtl.zero, *x) for k, *x in rows]
+    return [(k - rtl.zero, *x) for k, *x in rows], [(k - rtl.zero, *x) for k, x in rtl.tape]
 
 
 def on_model(case, rtl, timing, kind=Model):

@@ -405,15 +405,23 @@ async def one(b, seed):
         for t in less:
             print("\n".join(f"FUZZ    {x}" for x in t if x.split(":", 1)[1].strip() or x == t[0]))
         at = re.search(r"(?: at |\()(-?\d+)", off[0])
-        rows = [x for x in await steps(b, c) if not at or x[0] <= int(at[1]) + 8]
-        for k, t, ago, text in rows[-60:]:
+        rows, tape = await steps(b, c)
+        end = int(at[1]) + 8 if at else END
+        near = [x for x in rows if x[0] <= end][-60:]
+        # threads named above may have got stuck long before
+        for t in {int(n) for x in off for n in re.findall(r"^(?:alive|solo|path|thread) (\d+)", x)}:
+            near += [x for x in rows if x[1] == t and x not in near][-25:]
+        for k, t, ago, text in sorted(near):
             print(f"FUZZ    {k} thread {t} ago {ago} {text}")
+        for k, behind, levels, plays in [x for x in tape if x[0] <= end][-40:] if "tape" in str(off) else []:
+            print(f"FUZZ    {k} tape {behind} levels {levels:04b}{' plays' * plays}")
     return off, count, len(threads)
 
 
 async def many(b, profiles, tally, seconds, first):
     began, unclear = time.time(), 0
-    seeds = [int(fuzz_run.ONE)] if fuzz_run.ONE else itertools.count(first + fuzz_run.PART, fuzz_run.CORES)
+    seeds = [int(x) for x in fuzz_run.ONE.split()] if fuzz_run.ONE else itertools.count(
+        first + fuzz_run.PART, fuzz_run.CORES)
     for seed in seeds:
         if time.time() - began > seconds or len(tally.wrong) == 5:
             break
