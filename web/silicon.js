@@ -101,4 +101,82 @@ export class Silicon {
     gl.bufferData(kind, data, gl.STATIC_DRAW);
     return made;
   }
+
+  // drawn part by part, so little memory is needed at once
+  bake(across) {
+    const { gl, data, made: { bake: { program, at } } } = this, { width, height } = data, high = Math.round(across * height / width), PARTS = 4, wide = across / PARTS;
+    this.photo = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.photo);
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(across)) + 1, gl.RGBA8, across, high);
+    // one with four samples a dot, and one that takes a smooth picture from there
+    const [soft, plain] = [Math.min(4, gl.getParameter(gl.MAX_SAMPLES)), 0].map((samples) => {
+      const frame = gl.createFramebuffer(), dots = gl.createRenderbuffer();
+      gl.bindRenderbuffer(gl.RENDERBUFFER, dots);
+      gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, wide, high);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, dots);
+      return { frame, dots };
+    });
+    const { cells, wires, kinds, nx, ny } = data, all = nx * ny, flat = new Float32Array(cells.of.length * 3);
+    for (let i = 0; i < cells.of.length; i++) flat.set([cells.at[i * 4], cells.at[i * 4 + 1], kinds[cells.at[i * 4 + 2]].wide], i * 3);
+    const boxes = this.buffer(flat);
+    gl.useProgram(program);
+    gl.bindVertexArray(this.sheets);
+    gl.enableVertexAttribArray(1);
+    gl.disable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.uniform2f(at.size, width, height);
+    gl.viewport(0, 0, wide, high);
+    const draw = (from, n, size, kind, step, tone, unit, thick, cell = 0) => {
+      gl.bindBuffer(gl.ARRAY_BUFFER, from);
+      gl.vertexAttribPointer(1, size, kind, false, step, 0);
+      gl.uniform4f(at.tone, ...tone);
+      gl.uniform2f(at.unit, ...unit);
+      gl.uniform1f(at.wide, thick);
+      gl.uniform1f(at.cell, cell);
+      gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, n);
+    };
+    for (let p = 0; p < PARTS; p++) {
+      gl.bindFramebuffer(gl.FRAMEBUFFER, soft.frame);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.uniform2f(at.part, PARTS, p);
+      draw(boxes, cells.of.length, 3, gl.FLOAT, 0, [0, 0, 0, 1], [SITE, ROW], 0, 1);
+      [[0, 0, 1], [0, 1, 0], [1, 0, 0]].forEach((tone, floor) => {
+        const [first, last] = [floor, floor + 1].map((f) => wires.first[f * all]);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.wires);
+        gl.vertexAttribPointer(1, 4, gl.UNSIGNED_SHORT, false, 8, first * 8);
+        gl.uniform4f(at.tone, ...tone, 0);
+        gl.uniform2f(at.unit, X, Y);
+        gl.uniform1f(at.wide, 0.13);
+        gl.uniform1f(at.cell, 0);
+        gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, last - first);
+      });
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.cut);
+      gl.uniform4f(at.tone, 0, 0, 1, 0);
+      gl.uniform2f(at.unit, 1, 1);
+      for (const { wide, from, n } of this.stripes) {
+        gl.uniform1f(at.wide, wide);
+        gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, from * 16);
+        gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, n);
+      }
+      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, plain.frame);
+      gl.blitFramebuffer(0, 0, wide, high, 0, 0, wide, high, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, plain.frame);
+      gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, p * wide, 0, 0, 0, wide, high);
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.disable(gl.BLEND);
+    for (const { frame, dots } of [soft, plain]) {
+      gl.deleteFramebuffer(frame);
+      gl.deleteRenderbuffer(dots);
+    }
+    gl.deleteBuffer(boxes);
+    gl.bindTexture(gl.TEXTURE_2D, this.photo);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    const more = gl.getExtension("EXT_texture_filter_anisotropic");
+    if (more) gl.texParameteri(gl.TEXTURE_2D, more.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(more.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
+  }
 }
