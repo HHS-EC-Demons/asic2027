@@ -233,18 +233,31 @@ def equal(gold, gate):
 
 
 def known(gold, opens, slots):
-    """slot numbers stay below their count from reset on, and while these do every level is known"""
+    """slot numbers stay below their count from reset on, and while these do every level is known, unless a memory is off and drops it"""
     ids, low = collections.defaultdict(dict), sum(1 << v for v in range(slots))
     for flop, at in gold.flops.items():
         for name in gold.names[at.q]:
             if found := re.fullmatch(r"(.*\b\w*tid|.*\.root)\[([0-3])\]", name):
-                ids[found[1]][int(found[2])] = at
+                ids[found[1]][int(found[2])] = flop, at
     print("slot numbers in", ", ".join(sorted(ids)))
-    if any(sum(bits[i].first << i for i in range(4)) >= slots for bits in ids.values()):
+    if any(sum(bits[i][1].first << i for i in range(4)) >= slots for bits in ids.values()):
         return False
-    now = [gold.add([bits[i].q for i in range(4)], low) for bits in ids.values()]
-    then = [gold.add([bits[i].next for i in range(4)], low) for bits in ids.values()]
-    before, after = (functools.reduce(lambda a, b: gold.add([a, b], 0b1000), nets, "1") for nets in (now, then + sorted(opens)))
+    now = [gold.add([bits[i][1].q for i in range(4)], low) for bits in ids.values()]
+    needs = {f"{name}.next": gold.add([bits[i][1].next for i in range(4)], low) for name, bits in ids.items()}
+    for name, net in opens.items():
+        ram, _, pin = name.partition(".A_")
+        needs[name] = gold.add([net, gold.want[f"{ram}.A_MEN[0]"][0]], 0b1011) if pin and not pin.startswith("MEN") else net
+    roll = random.Random(3)  # a few tries first, so a level nobody set shows up with a name
+    inputs = {name: levels(roll) for name in shared(gold, gold)}
+    for bits in ids.values():
+        numbers = [roll.randrange(slots) for _ in range(TRIES)]
+        for i in range(4):
+            inputs[f"{bits[i][0]}.now"] = sum((n >> i & 1) << k for k, n in enumerate(numbers))
+    got = gold.run(inputs, EVERY, *now, *needs.values())
+    fits = functools.reduce(lambda a, b: a & b, (got[net] for net in now), EVERY)
+    if unset := [name for name, net in needs.items() if ~got[net] & fits]:
+        stop(f"{len(unset)} results read a level nobody set in {fits.bit_count()} random states, {group(unset)}")
+    before, after = (functools.reduce(lambda a, b: gold.add([a, b], 0b1000), nets, "1") for nets in (now, sorted(set(needs.values()))))
     good = gold.add([before, after], 0b1101)
     gold.want["good"] = good, 0
     return same(shared(gold, gold), always=([("s.", gold)], {"good": [(f"s.{good}", 0)]}), true=([], {"good": []}))
@@ -288,7 +301,7 @@ def main(folder, path, lib):
     print(f"PROVED all {results} results equal, for any input and from any state")
     if opens:
         slots = int(re.search(r"SLOTS = (\d+)", pathlib.Path(folder, "top.v").read_text())[1])
-        if not known(gold, set(opens.values()), slots):
+        if not known(gold, opens, slots):
             stop("no proof that every level is known")
         print(f"PROVED no result ever reads a level nobody set, with {slots} slots")
 
