@@ -15,16 +15,18 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: h12s8, set: '{"GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12, "REPAIR_HOLD_SETUP_MARGIN": 0.8}' }
-          - { name: h12s5, set: '{"GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12, "REPAIR_HOLD_SETUP_MARGIN": 0.5}' }
-          - { name: h15s8, set: '{"GRT_RESIZER_HOLD_SLACK_MARGIN": 0.15, "REPAIR_HOLD_SETUP_MARGIN": 0.8}' }
-          - { name: p12h15s5, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.12, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.15, "REPAIR_HOLD_SETUP_MARGIN": 0.5}' }
+          - { name: as_before, set: '{"REPAIR_HOLD_SETUP_MARGIN": 1.5}' }
+          - { name: late12, set: '{"GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12, "REPAIR_HOLD_SETUP_MARGIN": 0.5}' }
+          - { name: early15, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.15, "REPAIR_HOLD_SETUP_MARGIN": 0.8, "meta": {"substituting_steps": {"OpenROAD.ResizerTimingPostCTS": "Project.RepairPlacedTiming"}}}' }
+          - { name: both12, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.12, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12, "REPAIR_HOLD_SETUP_MARGIN": 0.8, "meta": {"substituting_steps": {"OpenROAD.ResizerTimingPostCTS": "Project.RepairPlacedTiming"}}}' }
     env:
       PDK: ihp-sg13cmos5l
-      # timing reports halfway cannot handle two silicon corners, so these steps are left out
+      # timing reports halfway cannot handle two silicon corners, so these steps are left out,
+      # and no cell goes right of a memory, since its wires would have to cross that memory
       BASE: >-
         {"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none",
         "PNR_CORNERS": ["nom_slow_1p08V_125C", "nom_fast_1p32V_m40C"], "DRT_SAVE_DRC_REPORT_ITERS": 1,
+        "FP_OBSTRUCTIONS": [[1679.5, 0, 1724.16, 198], [1679.5, 511, 1724.16, 710.64]],
         "meta": {"substituting_steps": {"OpenROAD.STAMidPNR*": null,
         "OpenROAD.ResizerTimingPostGRT": "Project.RepairTiming"}}}
     steps:
