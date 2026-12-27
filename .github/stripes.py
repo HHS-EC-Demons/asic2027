@@ -33,28 +33,23 @@ def nets_of(chip, shapes):
     return nets, layer
 
 
-def inside(polygon):
-    """a point inside of a polygon"""
-    return max(db.Region(polygon).decompose_trapezoids_to_region().each(), key=lambda p: p.area()).bbox().center()
-
-
-def name_at(nets, layer, at):
+def net_of(nets, layer, polygon):
+    """name of a net, a merged polygon always belongs to one"""
+    at = max(db.Region(polygon).decompose_trapezoids_to_region().each(), key=lambda p: p.area()).bbox().center()
     net = nets.probe_net(layer, at)
-    return (net.name or f"no pin, {net.circuit().name} {net.cluster_id}") if net else "nothing"
+    return (net.name or f"no pin, {net.circuit().name} {net.cluster_id}") if net else "no net"
 
 
 def touches(ours, shapes, memory, place, box, shift=0):
-    """counts pairs of a net of ours and a net inside a memory, wherever both have metal at one place"""
+    """counts pairs of a net of ours and a net inside a memory, wherever metal of both meets"""
     (our_nets, our_layers), (its_nets, its_layers) = ours, memory
     pairs = collections.Counter()
     for metal in METALS:
         its = its_layers[metal].flatten().merged()
         for p in shapes[metal].interacting(db.Region(box)).each():
-            here = db.Region(p.transformed(place.inverted()).moved(shift, 0))
-            for piece in (its & here).merged().each():
-                at = inside(piece)
-                back = place * db.Point(at.x - shift, at.y)
-                pairs[name_at(our_nets, our_layers[metal], back), name_at(its_nets, its_layers[metal], at)] += 1
+            met = its.interacting(db.Region(p.transformed(place.inverted()).moved(shift, 0)))
+            for q in met.each():
+                pairs[net_of(our_nets, our_layers[metal], p), net_of(its_nets, its_layers[metal], q)] += 1
     return pairs
 
 
@@ -83,7 +78,7 @@ def main(path):
             for our, its in pairs:
                 owners[its].add(our)
             wrong = [(our, its) for our, its in pairs if our in POWER and its not in POWER[our]
-                     or our not in POWER and (its in RAILS or its.startswith("no ") or its == "nothing")]
+                     or our not in POWER and (its in RAILS or its.startswith("no "))]
             wrong += [(" and ".join(sorted(o)), its) for its, o in owners.items() if len(o) > 1]
             where = f"{inst.cell.name} at {inst.bbox().left * chip.dbu:.2f} {inst.bbox().bottom * chip.dbu:.2f}"
             print(f"{where}{f', wires moved by {shift * chip.dbu:.1f} um' if shift else ''}, {len(wrong)} wrong")
