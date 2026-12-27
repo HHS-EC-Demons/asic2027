@@ -66,6 +66,26 @@ class Logic:
                 elif pin.startswith("A_") and pin != "A_CLK":
                     self.outs[f"{name}.{pin}[{i}]"] = bit
 
+    def merge(self):
+        """registers with one next level, one reset and one first level always agree, so a layout may keep only one"""
+        def back(net):
+            while net in self.made and self.made[net][1] == 0b10 and len(self.made[net][0]) == 1:
+                net = self.made[net][0][0]
+            return net
+        twins = []
+        while True:
+            seen, count = {}, len(twins)
+            for flop, at in list(self.flops.items()):
+                kept = seen.setdefault((back(at.next), back(at.reset), at.first), flop)
+                if kept != flop:
+                    q = self.flops[kept].q
+                    self.made[at.q] = [q], 0b10
+                    self.names[q] += self.names[at.q]
+                    twins.append((kept, flop))
+                    del self.flops[flop]
+            if len(twins) == count:
+                return twins
+
     def tie(self, shared):
         """gives state names both sides use, a flip-flop may hold its level turned, and a second copy needs its own spot"""
         self.free = {net: (name, 0) for net, name in self.ins.items()}

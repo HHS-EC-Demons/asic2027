@@ -253,6 +253,8 @@ def known(gold, opens, slots):
 def main(folder, path, lib):
     gold, (gate, gated) = source(folder), layout(path, lib)
     print(len(gold.flops), "registers in source,", len(gate.flops), "flip-flops,", gated, "clock gates and", len(gate.cells), "cells in layout")
+    if twins := gold.merge():
+        print(len(twins), "registers always agree with another one,", ", ".join(f"{b} with {a}" for a, b in twins[:12]))
     found = named(gold, gate)
     print(len(found), "flip-flops found by name")
     tie(gold, gate, found)
