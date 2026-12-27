@@ -16,6 +16,7 @@ const NEEDS = {
   "i2c_ctrl.s": ["memory", "0x1A0 0x10 0xDE 0xAD 0x25A 0x1A0 0x11 0x1A1 0x400 0xE00"],
   "i2c_regs.s": ["controller", ""],
   "identify.s": ["controller", ""],
+  "number.s": ["controller", ""],
   "spi_ctrl.s": ["flash", "0x9F 0 0 0x100"],
   "spi_regs.s": ["host", ""],
   "trace.s": ["uart", ""],
