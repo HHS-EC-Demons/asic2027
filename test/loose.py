@@ -149,3 +149,110 @@ class Writer(Model):
         if th.alone and len(self.queues[self.root]) < 16:
             pick += [f"push {self.root}, io"] * 2
         return r.choice(pick)
+
+    # ---- settings, on any clock of a burst ----
+    def a_coding(self, r, th):
+        own_ck = self.wire_of(th, 5) == self.outs[self.root][1]
+        pick = [m for m in ("inv_in", "inv_ck", "inv_out", "lsb", "nrzi", "diff", "od", "sync", "limit")
+                if r.random() < 0.2 and (m != "diff" or own_ck)]
+        if r.random() < 0.5:
+            pick += [f"stuff={r.choice([1, 2, 2, 3, 3, r.randint(1, 7)])}"] + ["same"] * r.randint(0, 1)
+        if self.root == 0 and self.listener and r.random() < 0.6:
+            pick.append("tape")
+        return "mode " + " ".join(pick)
+
+    def a_wire(self, r, th):
+        data, clock = r.choices(fuzz.INPUTS + [f"net{r.randrange(4)}"], k=2)
+        if self.root == 0 and self.listener and r.random() < 0.7:
+            data, clock = r.choices([f"tape{i}" for i in range(4)], k=2)
+        mine, spare = self.outs[self.root]
+        if r.random() < 0.3 and spare != "uo5":         # ui5 belongs to a host
+            clock = spare
+        if self.root < 4 and r.random() < 0.3:
+            mine = f"net{self.root}"
+        if r.random() < 0.2:
+            data = mine if mine[:2] != "uo" else data
+        return f"wire in={data} ck={clock} out={mine}"
+
+    def a_delay(self, r, th):
+        v = r.choice("pq")
+        small = [x for i, x in enumerate("xyzpq") if 0 < th.r[i] < 150]
+        return r.choice([f"mov {v}, {r.choice([*self.delays, r.randint(0, 4), r.randint(1, 60)])}"] * 3
+                        + [f"mov {v}, {x}" for x in small] + [f"xor {v}, {x}, {r.randint(1, 7)}" for x in small])
+
+    def a_handler(self, r, th):
+        return f"mov h, {self.ahead(12)}"
+
+    def a_guard(self, r, th):
+        return r.choice(["guard off", f"guard {r.choice(fuzz.INPUTS)} {r.choice(['low', 'high'])}"])
+
+    # ---- all else ----
+    def a_sums(self, r, th):
+        v, a, b = (r.choice(x) for x in ("xyz", "xyzpq", "xyz"))
+        n = r.choice([r.getrandbits(16), r.getrandbits(4), "x", "y", "z"])
+        return r.choice([
+            f"mov {v}, {r.choice(['t', 'now', 'stat', 'pins', 'pc', 'id', 'zero', 'p', 'q', str(n)])}",
+            f"add {v}, {r.choice(['t', 'now', 'stat', 'pins'])}, {b}",
+            f"{r.choice(['add', 'sub', 'and', 'or', 'xor', 'par'])} {v}, {a}, {n}",
+            f"{r.choice(['shl', 'shr'])} {v}, {a}, {r.choice([r.randint(0, 15), b])}",
+            f"rev {v}, {a}, {r.randint(1, 16)}",
+            f"crc {a}, {r.choice([1, 8])}, slot{r.randint(0, 1)}{r.choice(['', ', wide'])}"])
+
+    def a_jump(self, r, th):
+        a, n = r.choice(["x", "y", "z", "stat", "now", "t", "pins"]), r.choice([r.getrandbits(13), th.r[0] & 0x1FFF])
+        return r.choice([f"{r.choice(['beq', 'bne', 'blt', 'bge'])} {a}, {n}, {self.ahead()}",
+                         f"{r.choice(['bset', 'bclr'])} {a}, {r.randint(0, 15)}, {self.ahead()}",
+                         f"jmp {self.ahead()}", f"jal {r.choice('xyz')}, {self.ahead()}"]
+                        + [f"jr {'xyz'[i]}, {self.ahead(2)}" for i in range(3) if th.r[i] < 4])
+
+    def a_loop(self, r, th):
+        back = max(self.root * self.part, self.at - r.randint(1, 6))
+        small = [v for i, v in enumerate("xyz") if 0 < th.r[i] < 5]
+        return f"dec {r.choice(small)}, a{back}" if small else f"mov {r.choice('xyz')}, {r.randint(1, 4)}"
+
+    def a_guess(self, r, th):
+        n = r.choice([2, 2, 3, 4, 5])
+        if self.endless(th) or not th.alone or self.free(n - 1) is None:
+            return None
+        return f"fork {n}"
+
+    def a_cut(self, r, th):
+        return r.choice(["cut", "cut", "solo", *[f"claim x {r.choice(['==', '!=', '<', '>='])} {r.randint(0, 2)}"] * 3])
+
+    def a_claim(self, r, th):
+        n = r.choice([0, 1, 2, r.getrandbits(13)])
+        return r.choice([f"claim {r.choice('xyz')} {r.choice(['==', '!=', '<', '>='])} {n}", "fail", "cut",
+                         f"claim {r.choice(['stat', 'pins', 'now'])} {r.choice(['set', 'clear'])} {r.randint(0, 15)}"])
+
+    def alone(self, th):
+        """all else a rival can only wait for"""
+        return th.alone or self.rare()
+
+    def a_pin(self, r, th):
+        out = f"pin {self.outs[self.root][0]}, {r.choice(['low', 'high', 'off'])}"
+        return self.alone(th) and r.choice([out] * 4 + ["irq"])
+
+    def a_memory(self, r, th):
+        at = r.choice([f"my+{r.randint(0, 15)}", "my+z", f"my+z+{r.randint(0, 99)}"]
+                      + [f"{64 + self.root * 8 + r.randint(0, 7)}"] * self.alone(th))
+        return f"{r.choice(['st', 'ld'])} {r.choice('xyz')}, [{at}]"
+
+    def a_queue(self, r, th):
+        n = len(self.queues[self.root])
+        if not self.alone(th):
+            return None
+        if n and r.random() < 0.4 or self.rare():
+            return f"pull {r.choice('xyzpq')}, {self.root}"
+        return f"push {self.root}, {r.choice(['x', 'y', 'z', 't', 'now', 'stat'])}" if n < 16 or self.rare() else None
+
+    def a_spawn(self, r, th):
+        """a second thread on same wires, queue and shared words"""
+        if self.endless(th) or not th.alone or len(self.threads) > 11:
+            return None
+        return f"spawn {self.ahead(12)}"
+
+    def a_tape(self, r, th):
+        if not self.alone(th):
+            return None
+        return r.choice([f"mark {r.choice(['ui0', 'ui0', 'ui0', 'uio0', 'uio4', 'net0'])}",
+                         f"rewind {r.choice([1, 2, 4, 8, 8, 16, 128])}"])
