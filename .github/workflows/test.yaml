@@ -13,9 +13,11 @@ on:
         description: names of tests to run, or none for all
       layout:
         description: run of gds.yaml whose finished gates take tests, or none for source
+      seed:
+        description: random programs to run again, or none
 
 concurrency:
-  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}
+  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.seed }}
   cancel-in-progress: true
 
 jobs:
@@ -48,6 +50,7 @@ jobs:
       contents: read
     env:
       COCOTB_TEST_MODULES: ${{ matrix.set }}
+      FUZZ_SEED: ${{ inputs.seed }}
     steps:
       - name: Checkout repo
         uses: actions/checkout@v7
