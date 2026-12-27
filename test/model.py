@@ -362,6 +362,8 @@ class Model:
         trig = AT_ONCE if b.first else b.events[b.at].trig
         edge = trig in (RISE, FALL, EDGE)
         b.due = th.t + (r[P] if trig in (ON_P, HIGH) else r[Q] if trig == ON_Q or edge and th.mode.limit else 0)
+        if b.due - self.clock(th, self.now) > (1 << 16) + 1:
+            b.due -= 1 << 17        # delays of 65536 clocks in all look overdue
 
     def sees(self, th, lv):
         """in and ck of a thread"""
