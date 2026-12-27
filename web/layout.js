@@ -283,12 +283,12 @@ function greet() {
 
 // a first use of each shader is slow, so all of these come before anybody moves anything
 async function warm() {
-  for (const samples of new Set([moving.samples, still.samples])) {
-    for (const high of [130, 40, 12]) {
-      await new Promise((go) => setTimeout(go));
-      const near = Object.assign(Object.create(View.prototype), view, { high });
-      silicon.scene(near.look(), 32, 32, silicon.frame("warm", 32, 32, samples));
-    }
+  const ways = [...new Set([moving.samples, still.samples])].flatMap((samples) => [130, 40, 12].map((high) => [samples, high]));
+  for (const [i, [samples, high]] of ways.entries()) {
+    await new Promise((go) => setTimeout(go));
+    const near = Object.assign(Object.create(View.prototype), view, { high });
+    silicon.scene(near.look(), 32, 32, silicon.frame("warm", 32, 32, samples));
+    loading.tell("shaders", 0.2 + 0.7 * (i + 1) / ways.length);
   }
   silicon.free("warm");
 }
