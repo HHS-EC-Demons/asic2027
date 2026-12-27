@@ -1567,6 +1567,24 @@ RACES = {
         halt
 bad:    mov x, 1
         st x, [0]
+""",
+    "a register changes as a word comes": """
+        wire in=ui1
+        mov p, K
+        do 1 stream { p: get }
+""" + 14 * "        add y, 1\n" + """
+        idle
+""",
+    "an instruction meets a failed claim": """
+        wire in=ui1
+        mov p, K
+        mov h, bad
+        do 1 stream { p: get is1 }
+""" + 14 * "        add y, 1\n" + """
+        mov x, io
+        halt
+bad:    mov x, 1
+        st x, [0]
 """}
 
 
