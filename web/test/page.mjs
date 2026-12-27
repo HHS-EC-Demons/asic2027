@@ -47,9 +47,10 @@ async function gates(page, name) {
   console.log(`${name}, eight flip-flops hold ${got}`);
 }
 
+// our page rests once one sharp picture is there
 const drawn = () => {
   const { stage } = document.getElementById("scene");
-  return stage.seen === scrollY && !stage.dirty;
+  return stage.scroll === scrollY && !stage.dirty && !stage.next && stage.mode === stage.still;
 };
 
 // how bright our picture is, and how far question screens are open
@@ -83,8 +84,8 @@ const late = () => {
   window.requestAnimationFrame = () => 0;
   stage.calm = false;
   stage.frame(stage.last - 3000);
-  Object.assign(stage, { calm: true, dirty: true });
   window.requestAnimationFrame = next;
+  Object.assign(stage, { calm: true, dirty: true });
   return stage.lid;
 };
 
