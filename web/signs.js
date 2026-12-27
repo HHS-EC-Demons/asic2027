@@ -26,11 +26,11 @@ export function font() {
 
 const SHARED = `attribute float slot; varying vec2 vAt; varying vec3 vLight; varying float vSlot, vWide;
   uniform vec3 at[${SLOTS}], homes[${SLOTS}], slots[${SLOTS}]; uniform float wide[${SLOTS}]; uniform float open;
-  // a wrong guess drops, a right one grows and moves over its own cells
+  // a wrong guess drops, a right one moves over its own cells
   vec4 middle(int i) {
     vLight = slots[i]; vAt = uv; vSlot = slot; vWide = wide[i] * 6.0 - 1.0 + ${(RIM * 2).toFixed(1)};
     float fall = step(vLight.x, 0.001) * (1.0 - vLight.y) * 0.22;
-    return modelViewMatrix * vec4(mix(at[i] - vec3(0.0, fall, 0.0), homes[i] + vec3(0.0, 0.42, 0.0), vLight.z), 1.0);
+    return modelViewMatrix * vec4(mix(at[i] - vec3(0.0, fall, 0.0), homes[i] + vec3(0.0, 0.38, 0.0), vLight.z), 1.0);
   }
   float seen() { return max(vLight.x, vLight.y) * open; }`;
 
@@ -39,7 +39,7 @@ const SIGN = {
     void main() {
       vec4 mid = middle(int(slot + 0.5));
       float shake = vLight.y * sin(vLight.y * 60.0 + slot) * 0.03;
-      mid.xy += position.xy * vec2(vWide, ${ROWS.toFixed(1)} * smoothstep(0.0, 0.6, seen())) * ${DOT.toFixed(5)} * (1.0 - vLight.z * 0.15) + vec2(shake, 0.0);
+      mid.xy += position.xy * vec2(vWide, ${ROWS.toFixed(1)} * smoothstep(0.0, 0.6, seen())) * ${DOT.toFixed(5)} * (1.0 - vLight.z * 0.4) + vec2(shake, 0.0);
       mid.z += vWide * 0.004; // letters stand before question marks
       gl_Position = projectionMatrix * mid;
     }`,
@@ -56,7 +56,7 @@ const SIGN = {
         on = texture2D(font, vec2(code * 6.0 + mod(spot.x, 6.0) + 0.5, spot.y + 0.5) / vec2(1536.0, 8.0)).r;
       }
       float wide = fwidth(grid.x);
-      float dot = mix(1.0 - smoothstep(0.4, 0.5, max(abs(cell.x), abs(cell.y))), 0.92, clamp(wide * 2.0 - 0.3, 0.0, 1.0));
+      float dot = mix(1.0 - smoothstep(0.4, 0.5, max(abs(cell.x), abs(cell.y))), 0.92, clamp(wide * 3.0 - 0.3, 0.0, 1.0));
       vec3 ink = vec3(4.4, 2.3, 0.55) * vLight.x + vec3(5.0, 0.6, 0.12) * vLight.y;
       gl_FragColor = vec4(vec3(0.004, 0.012, 0.008) + ink * on * dot + vec3(0.5, 0.05, 0.01) * vLight.y, 1.0);
     }`,
@@ -101,7 +101,8 @@ export class Signs {
     const shape = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1, 1));
     shape.instanceCount = SLOTS;
     shape.setAttribute("slot", new THREE.InstancedBufferAttribute(new Float32Array(SLOTS).map((_, i) => i), 1));
-    const uniforms = { font: { value: font() }, text: { value: this.text }, slots, at: { value: places(homes) }, homes: { value: homes }, open: this.open, wide: this.wide };
+    this.at = places(homes);
+    const uniforms = { font: { value: font() }, text: { value: this.text }, slots, at: { value: this.at }, homes: { value: homes }, open: this.open, wide: this.wide };
     for (const [i, material] of [
       new THREE.ShaderMaterial({ ...BEAM, uniforms, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }),
       new THREE.ShaderMaterial({ ...SIGN, uniforms, transparent: true }),
@@ -114,9 +115,8 @@ export class Signs {
   }
 
   // codes of a few letters for one guess, a sign is as wide as its letters
-  write(slot, codes, dt) {
-    const { value } = this.wide, want = Math.max(1, codes.length);
-    value[slot] = codes.length > value[slot] ? value[slot] + (want - value[slot]) * (1 - Math.exp(-dt * 14)) : want;
+  write(slot, codes) {
+    this.wide.value[slot] = Math.max(1, codes.length);
     for (let i = 0; i < LETTERS; i++) {
       const code = codes[i] ?? 32, at = slot * LETTERS + i;
       if (this.codes[at] === code) continue;

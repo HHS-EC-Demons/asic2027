@@ -25,7 +25,7 @@ function floors(spread) {
 
 const WAVE = `uniform highp sampler2D waves; uniform float now, slow;
   // light needs time to come along a wire, a long way takes little more than a short one
-  float late(float far) { return 0.22 * (1.0 - exp(-far / (slow * 0.22))); }`;
+  float late(float far) { return 0.12 * (1.0 - exp(-far / (slow * 0.12))); }`;
 
 // three sides of a box are enough, its top and two that face our camera
 function box() {
@@ -127,10 +127,10 @@ function marks(shared) {
       }`,
     fragmentShader: `varying vec2 vAt; flat varying vec2 vKept; flat varying float vRoof; uniform float now, show, soft;
       void main() {
-        float age = now - vKept.x, one = max(vKept.y, 0.0) * smoothstep(0.0, 0.1, age), here = step(0.0, vKept.y);
+        float age = now - vKept.x, one = max(vKept.y, 0.0) * smoothstep(0.0, 0.04, age), here = step(0.0, vKept.y);
         vec2 rim = min(vAt, 1.0 - vAt) / fwidth(vAt);
         float line = 1.0 - smoothstep(0.8, 2.2, min(rim.x, rim.y));
-        float a = line * (0.22 + one * 1.4) + one * (0.12 + vRoof * 0.12) + here * exp(-max(age, 0.0) * 5.0) * 0.6;
+        float a = line * (0.22 + one * 1.4) + one * (0.12 + vRoof * 0.12) + here * exp(-max(age, 0.0) * 9.0) * 0.6;
         gl_FragColor = vec4(${GOLD} * a * show * (1.0 - soft), 1.0);
       }`,
   }));
@@ -161,7 +161,7 @@ function strings(shared) {
       }`,
     fragmentShader: `varying vec2 vAt; flat varying vec2 vKept; flat varying float vStay; uniform float now, show;
       void main() {
-        float age = now - vKept.x, front = age * 3.4, one = max(vKept.y, 0.0), here = step(0.0, vKept.y);
+        float age = now - vKept.x, front = age * 7.0, one = max(vKept.y, 0.0), here = step(0.0, vKept.y);
         float core = exp(-vAt.y * vAt.y * 14.0) + exp(-vAt.y * vAt.y * 2.5) * 0.16;
         float pulse = exp(-abs(vAt.x - front) * 16.0) * here * (0.5 + one);
         float on = smoothstep(vAt.x, vAt.x + 0.05, front) * here;
@@ -195,12 +195,12 @@ function plate(shared) {
         vec2 big = (grid - vec2(18.5, 2.5)) / 3.0, low = grid - vec2(2.5, 26.5);
         if (min(big.x, big.y) >= 0.0 && big.x < 5.0 && big.y < 7.0) {
           float age = now - whole;
-          on = ink(code, floor(big)) * dotted(big) * (age < 0.0 ? 0.1 : 1.0 + exp(-age * 4.0) * 3.0);
+          on = ink(code, floor(big)) * dotted(big) * (age < 0.0 ? 0.1 : 1.0 + exp(-age * 9.0) * 3.0);
         }
         if (min(low.x, low.y) >= 0.0 && low.x < 47.0 && low.y < 7.0) {
           vec2 bit = kept[7 - int(low.x / 6.0)];
-          float age = now - bit.x - 0.28;
-          if (bit.y >= 0.0 && age > 0.0) on = ink(48.0 + bit.y, floor(vec2(mod(low.x, 6.0), low.y))) * dotted(low) * (0.2 + bit.y * 0.8 + exp(-age * 5.0) * 2.0);
+          float age = now - bit.x - 0.14;
+          if (bit.y >= 0.0 && age > 0.0) on = ink(48.0 + bit.y, floor(vec2(mod(low.x, 6.0), low.y))) * dotted(low) * (0.2 + bit.y * 0.8 + exp(-age * 9.0) * 2.0);
         }
         vec2 shade = smoothstep(vec2(0.0), vec2(9.0, 8.0), min(grid, full - grid));
         gl_FragColor = vec4(mix(vec3(0.003, 0.014, 0.009), vec3(4.4, 2.3, 0.55), min(on, 1.0)) * max(1.0, on), show * (1.0 - soft) * max(0.72 * shade.x * shade.y, min(on, 1.0)));
@@ -227,7 +227,7 @@ function digit(shared) {
         vec2 at = vec2(vAt.x, 1.0 - vAt.y) * vec2(5.0, 7.0), c = abs(fract(at) - 0.5);
         float age = now - bit.x, on = texture2D(font, vec2((48.0 + max(bit.y, 0.0)) * 6.0 + floor(at.x) + 0.5, floor(at.y) + 0.5) / vec2(1536.0, 8.0)).r;
         if (bit.y < 0.0) discard;
-        gl_FragColor = vec4(vec3(4.4, 2.3, 0.55) * on * (1.0 - smoothstep(0.4, 0.5, max(c.x, c.y))) * (0.12 + bit.y * 0.8 + exp(-max(age, 0.0) * 5.0) * 1.6) * soft, 1.0);
+        gl_FragColor = vec4(vec3(4.4, 2.3, 0.55) * on * (1.0 - smoothstep(0.4, 0.5, max(c.x, c.y))) * (0.12 + bit.y * 0.8 + exp(-max(age, 0.0) * 9.0) * 1.6) * soft, 1.0);
       }`,
   }));
   mesh.frustumCulled = false;
@@ -236,9 +236,9 @@ function digit(shared) {
 }
 
 const CLOCK = 1667; // one clock of our chip in 10 ps
-const BEAT = 0.27; // seconds for one clock here
-const SKIP = 0.16; // and to rush on to its next bit
-const REST = 1.7; // a whole letter stays this long
+const BEAT = 0.16; // seconds for one clock here
+const SKIP = 0.08; // and to rush on to its next bit
+const REST = 1; // a whole letter stays this long
 
 export class Close {
   constructor(die, layout, { small, calm }) {
@@ -433,7 +433,7 @@ export class Close {
     shared.top.value = all[11][1];
     // its digit stands on our floor in front of our flip-flop
     shared.star.value.set(seat.x - origin[0] + (this.tall ? seat.wide * 0.5 + 5 : seat.wide * 0.8), seat.y - origin[1] - (this.tall ? 8 : 2.4), 1.3);
-    shared.dots.value = this.tall ? 0.72 : 0.4;
+    shared.dots.value = this.tall ? 0.46 : 0.26;
     shared.haze.value = soft / far * 0.55;
     shared.eye.value.copy(camera.position);
     this.group.worldToLocal(shared.eye.value);
@@ -442,7 +442,7 @@ export class Close {
     shared.pixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / height;
     shared.show.value = share(span * 6, span * 3);
     // our sign stands over all eight, its digits hang on strings
-    const size = span * (this.tall ? 0.84 : 0.62) / PLATE[0], up = span * 0.34, right = this.right.setFromMatrixColumn(camera.matrixWorld, 0);
+    const size = span * (this.tall ? 0.64 : 0.44) / PLATE[0], up = span * 0.3, right = this.right.setFromMatrixColumn(camera.matrixWorld, 0);
     shared.dot_.value = size;
     shared.middle.value.set(mid[0] - origin[0], mid[1] - origin[1], up + PLATE[1] * size * 0.5);
     for (let b = 0; b < 8; b++) {

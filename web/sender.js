@@ -73,7 +73,7 @@ export class Sender {
 
   // keys come up again
   act(dt) {
-    const f = Math.exp(-dt * 9);
+    const f = Math.exp(-dt * 16);
     this.down.value.forEach((v, i, all) => (all[i] = v < 0.01 ? 0 : v * f));
   }
 
