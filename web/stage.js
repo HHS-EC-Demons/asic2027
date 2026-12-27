@@ -433,7 +433,7 @@ export class Stage {
 
   frame(now) {
     requestAnimationFrame(this.frame);
-    const dt = Math.min(0.1, (now - this.last) / 1000);
+    const dt = clamp((now - this.last) / 1000, 0, 0.1); // a busy computer may hand us a time from before our start
     this.last = now;
     if (document.hidden) return;
     this.clock = Math.max(0, now - this.born) / 1000;
