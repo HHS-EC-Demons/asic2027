@@ -1,0 +1,32 @@
+name: digits
+# fits weights of programs/number.s on public sets of handwritten digits
+on:
+  push:
+    paths:
+      - digits/**
+      - .github/workflows/digits.yaml
+
+concurrency:
+  group: digits-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -q numpy numba scipy scikit-image && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+      - uses: actions/cache@v6
+        with:
+          path: ~/digits
+          key: digits-${{ hashFiles('digits/data.py') }}
+      - name: get digits
+        run: |
+          mkdir -p ~/digits
+          [ -f ~/digits/all.npz ] || python digits/data.py ~/digits/all.npz
+      - name: look
+        run: python digits/look.py ~/digits/all.npz
