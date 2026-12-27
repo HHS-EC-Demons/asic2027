@@ -165,12 +165,12 @@ export class Stage {
     let from = null;
     const area = document.documentElement, ray = new THREE.Raycaster(), at = new THREE.Vector2();
     const key = (e) => {
-      if (!this.sender || this.film || e.target.closest("a, button, input, form, label")) return undefined;
+      if (!this.sender || this.film || e.target.closest("a, button, input")) return undefined;
       ray.setFromCamera(at.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / this.canvas.clientHeight * 2), this.camera);
       return this.sender.under(ray.ray);
     };
     area.addEventListener("pointerdown", (e) => {
-      if (e.target.closest("a, button, input, form, label")) return;
+      if (e.target.closest("a, button, input")) return;
       const letter = key(e);
       if (letter) {
         e.preventDefault();
@@ -204,9 +204,14 @@ export class Stage {
 
   // letters a visitor typed, nothing is sent yet
   type(text, letter) {
-    Object.assign(this, { text, story: null, reel: null, heard: false, t: TYPE, dirty: true });
+    Object.assign(this, { text, story: null, reel: null, heard: false, t: TYPE });
     this.close?.aim(null, null);
+    this.press(letter);
+  }
+
+  press(letter) {
     if (letter) this.sender.press(letter);
+    this.dirty = true;
   }
 
   // follows letters from our sender to our screen, a story may come a little later
@@ -233,6 +238,7 @@ export class Stage {
     this.text = story.typed;
     this.signals.load(story.wave);
     this.close.aim(story, reel);
+    this.words.aim(this.homes[story.slot]);
     reel.news = () => (this.dirty = true);
     if (this.calm) this.t = story.done + 1;
     this.dirty = true;
@@ -291,10 +297,17 @@ export class Stage {
     camera.far = Math.max(70, far * 4);
     camera.updateProjectionMatrix();
     this.far = far;
+    if (!this.film && this.scroll < this.stops[1]) this.pin({ from: camera.position.toArray(), to, fov: camera.fov });
+  }
+
+  // which of our six places a visitor is at
+  spot() {
+    const far = this.stops.map((y) => Math.abs(y - this.scroll));
+    return far.indexOf(Math.min(...far));
   }
 
   act(dt) {
-    const { story, t, chip, die, signals, lamps, signs, sender, screen, clock } = this;
+    const { story, t, chip, die, signals, lamps, signs, screen, clock } = this, pace = this.calm ? Infinity : dt;
     const soft = this.calm ? 1 : 1 - Math.exp(-dt * 6); // cells follow slowly, so quick rounds never flash
     for (let i = 0; i < SLOTS; i++) {
       const [light, spark, glory] = story ? story.slotAt(i, t) : [0, 0, 0];
@@ -312,21 +325,35 @@ export class Stage {
     signals.in.power.value = (story || this.heard) && t > TYPE ? quiet : 0;
     signals.out.front.value = story?.found ? Math.max(0, t - story.won) / 0.9 * signals.out.far : 0;
     signals.out.power.value = quiet;
-    // letters come one by one, and keys go down with them
-    const [shown, gone] = story ? story.sent(t) : [this.text.length, 0];
-    if (story && t < TYPE && shown !== this.shown) sender.press(this.text[shown - 1] ?? "");
-    this.shown = shown;
-    sender.act(dt);
-    sender.screen.show(this.text, shown, gone, clock);
-    screen.show(story?.text ?? "", story ? story.letters(t) : 0, Infinity, clock);
-    this.told(!this.film ? null : t < LISTEN || !story ? 1 : t < story.won ? 2 : 3);
-    const lid = clamp(this.pose.lid);
-    signs.open.value = ease((lid - 0.7) / 0.3) * (1 - this.close.shared.show.value); // our lid would cut through them
+    this.write(dt);
+    screen.show(story?.text ?? "", { shown: story ? story.letters(t) : 0 });
+    const scene = !this.film ? null : t < LISTEN || !story ? 1 : t < story.won ? 2 : 3;
+    this.told(scene);
+    const off = Number(this.pose.lid > NEAR), was = this.lid ?? off, lid = clamp(off, was - pace / LIFT, was + pace / LIFT);
+    signs.open.value = ease((lid - 0.7) / 0.3) * clamp(1 - this.close.shared.show.value * 4); // our lid would cut through these
+    // words lie on our lid while this is shut, on our die once this is far away, and on real wires
+    const which = scene ?? Math.min(4, this.spot()), free = which < 2 ? lid < 0.02 : which < 4 ? lid > 0.9 : this.close.tile && this.close.deep < 0.1;
+    this.words.act(pace, free ? which : -1);
     if (lid !== this.lid) {
       this.lid = lid;
       chip.open(lid);
       this.renderer.shadowMap.needsUpdate = true;
     }
+  }
+
+  // our sender shows what a visitor types, or letters come one by one and keys go down with them
+  write(dt) {
+    const { story, t, sender, clock, text } = this, desk = this.desk(), shown = story && !desk.on ? story.keyed(t) : text.length;
+    if (story && t < TYPE && shown !== this.shown) sender.press(text[shown - 1] ?? "");
+    this.shown = shown;
+    const { from, to } = desk, key = `${desk.text}|${from}|${to}|${desk.on}`;
+    if (key !== this.hand) Object.assign(this, { hand: key, moved: clock }); // a caret stays on while a hand is busy
+    const caret = !this.calm && (clock - this.moved) % (2 * BLINK) > BLINK ? -1 : from;
+    if (desk.on) sender.screen.show(desk.text, from < to ? { from, to } : { caret });
+    else sender.screen.show(text, { shown, caret: shown < text.length || !text ? shown : -1 });
+    sender.rim.emissiveIntensity = desk.on ? 1.6 : 0;
+    sender.warm.value = Number(desk.warm);
+    if (sender.act(dt)) this.dirty = true;
   }
 
   // our die shows what our gates did since last picture
@@ -364,7 +391,7 @@ export class Stage {
     this.t += dt * (hurry ? Math.max(2, scene === 3 ? (story.won - this.t) * 4 : 0) : 1);
     if (scene === 1) this.t = Math.min(this.t, story.end - 0.4);
     else if (scene === 2 && this.t > story.won + 1.2) this.t = LISTEN - 0.05;
-    else if (this.t > story.end) this.t = scene === 3 ? story.won : 0;
+    else if (this.t > story.end) this.t = scene === 3 ? story.won + 0.4 : 0; // wrong guesses are gone by then
   }
 
   frame(now) {

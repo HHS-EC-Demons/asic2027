@@ -109,10 +109,9 @@ export class Story {
     return Math.min(this.text.length, Math.floor(Math.max(0, t - this.typing) / this.each));
   }
 
-  // how many letters are typed, then how many are on their way
-  sent(t) {
-    const n = this.typed.length;
-    return [Math.min(n, Math.ceil(n * t / TYPE)), Math.min(n, Math.ceil(n * (t - TYPE) / 0.5))].map((v) => Math.max(0, v));
+  // how many letters are typed
+  keyed(t) {
+    return Math.max(0, Math.min(this.typed.length, Math.ceil(this.typed.length * t / TYPE)));
   }
 }
 
