@@ -1,4 +1,6 @@
-"""same whole numbers as programs/number.s works with, a word of four counts for each kind of stroke and row of zones"""
+"""same whole numbers as programs/number.s works with, a word of four counts for each kind of dot and row of zones"""
+
+import re
 
 import numpy as np
 
@@ -13,9 +15,19 @@ except ImportError:
 ALL = 0xffff
 SOME = 0xeeee  # three dots of four, since a count of 16 would not fit
 
-# what a dot of each kind is, r holds a row of ink, a and b rows above and below, up and down all ink there
-KINDS = ["ink", "H3", "H4", "H5", "V3", "V4", "V5", "D3", "D4", "D5", "E3", "E4", "E5", "T", "B", "L", "R", "TL", "TR", "BL", "BR"]
-KINDS += [side + way for side in ("right", "left", "in", "empty") for way in ("", "u", "d", "ud")] + ["iUL", "iUR", "iDL", "iDR"]
+# kinds of dots, 14 of them are in programs/number.s
+KINDS = ["ink", "H3", "across", "H5", "down", "V4", "V5", "falling", "D4", "D5", "rising", "E4", "E5"]
+KINDS += ["top", "B", "side", "R", "corner", "TR", "BL", "BR"]
+KINDS += ["right", "ledge", "rightd", "bay", "left", "leftu", "leftd", "leftud"]
+KINDS += ["in", "inu", "cup", "hole", "empty", "emptyu", "sky", "emptyud", "nook", "iUR", "iDL", "iDR"]
+# rows of zones with weights, from choose.py
+ROWS = [
+    "falling:0 rising:0 top:0 side:0 corner:0 sky:0 nook:0",
+    "ink:1 across:1 down:1 falling:1 top:1 side:1 corner:1 ledge:1 bay:1 cup:1 hole:1 nook:1",
+    "ink:2 across:2 down:2 falling:2 rising:2 top:2 side:2 ledge:2 bay:2 cup:2 hole:2 nook:2",
+    "down:3 rising:3 top:3 side:3 ledge:3",
+]
+ROWS = [KINDS.index(k) * 4 + int(r) for line in ROWS for k, r in (unit.split(":") for unit in line.split())]
 
 
 @njit(cache=True)
@@ -94,3 +106,37 @@ def every(rows):
 def zones(words):
     """four counts of each word, from left to right"""
     return (words[..., None] >> np.array([12, 8, 4, 0], np.uint16) & 15).astype(np.uint8)
+
+
+def picked(rows):
+    """counts which have weights, a line for each drawing"""
+    x = zones(every(rows))
+    return x.reshape(len(x), -1, 4)[:, ROWS].reshape(len(x), -1)
+
+
+# words of our program with an extra for each digit, then with weights
+EXTRA = [468 + d for d in range(10)]
+PAGES = [[260 + 16 * d + i for i in range(12)] for d in range(10)]
+OTHERS = [[48 + 24 * d + i for i in range(24)] for d in range(4)] + [[160 + 24 * d + i for i in range(24)] for d in range(4)]
+OTHERS += [list(range(480, 504)), [*range(420, 432), *range(436, 448)]]
+
+
+def words(m):
+    """lines of data for programs/number.s, weights are 8 more there"""
+    w = m["weights"].reshape(10, -1, 4) + 8
+    w = w[..., 0] << 12 | w[..., 1] << 8 | w[..., 2] << 4 | w[..., 3]
+    out = [f".word EXTRA {' '.join(str(v) for v in m['extra'] - m['extra'].min())}"]
+    for d in range(10):
+        at = PAGES[d] + OTHERS[d]
+        out += [f".word {at[i]} " + " ".join(f"0x{v:04x}" for v in w[d, i:i + 12]) for i in (0, 12, 24)]
+    return out
+
+
+def read(path):
+    """weights of programs/number.s"""
+    held = {}
+    for at, line in re.findall(r"^\.word (EXTRA|\d+) (.*)$", open(path).read(), re.M):
+        for i, v in enumerate(line.split()):
+            held[(EXTRA[0] if at == "EXTRA" else int(at)) + i] = int(v, 0)
+    w = np.array([[held[at] for at in PAGES[d] + OTHERS[d]] for d in range(10)])
+    return {"weights": (w[..., None] >> np.array([12, 8, 4, 0]) & 15).reshape(10, -1) - 8, "extra": np.array([held[at] for at in EXTRA])}
