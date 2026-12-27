@@ -83,6 +83,11 @@
       for (b = 0; b < N; b = b + 1)
         if ($past(h_stop & ~h_start & h_wdata[b])) stop_misses_none : assert (~alive[b] & ~fill[b]);
 
+  // ---- a rewind which fails leaves play where it was ----
+  always @(posedge clk)
+    if (past & rst_n)
+      if ($past(x_tape & x_insn[0] & ~t_ok & t_live & ~(|hold))) failed_rewind_stays : assert (t_live);
+
   // ---- 4. fork fills only free slots ----
   always @* if (rst_n) fork_takes_free : assert ((load & (alive | fill)) == 0);
 

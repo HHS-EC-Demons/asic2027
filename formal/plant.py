@@ -39,7 +39,11 @@ BUGS = [
     ("copy one clock behind", "core.v", "(|lag)", "(|lag[1:0])"),
     ("open drain drives high", "thread.v", "(m_od & (lvl ^ m_inv_out))", "(m_od & lvl)"),
     ("stuffed bit still due", "thread.v", "st_on & (has_out | has_in) & (rc_n", "st_on & (rc_n"),
-    ("word lost as stream ends", "thread.v", "(str & has_out & (hs == H_OUT))", "(str & has_out)"),
+    ("word lost as stream ends", "thread.v", "else if (hs == H_OUT) hs <= H_EMPTY;", "else hs <= H_EMPTY;"),
+    ("stream takes one word", "thread.v", "+ 5'd1;\n          dr <= word;", "+ 5'd1;\n          dr <= 16'd0;"),
+    ("failed rewind moves play", "core.v", "(x_tape & x_insn[0] & t_ok)", "(x_tape & x_insn[0])"),
+    ("mode clears a stuffed bit", "thread.v", "4'd9) rc <= 3'd0;", "4'd9) {lb, rc} <= 4'd0;"),
+    ("mode turns a stuffed bit", "thread.v", "(again ? lb : st_bit)", "(m_same & (lb ^ ~again))"),
 ]
 
 # these need more clocks than a search covers, so only induction gets there

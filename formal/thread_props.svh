@@ -21,6 +21,9 @@
     // a word written into an empty register stays until some burst takes it
     if ($past(wb_en & (wb_dst == 4'd5) & (hs != H_OUT) & ~load & ~fill & ~arm & ~deliver & ~(x_here & x_idle)))
       word_is_kept : assert (hs == H_OUT);
+    // each word starts with one that waits in io, or with zeros
+    if ($past((arm | (go & w_end & ~(x_here & x_idle))) & ~load))
+      word_is_taken : assert (dr == $past((hs == H_OUT) ? hr : 16'd0));
     // a burst that moves no bits ends after its rounds, even while a stuffed bit is due
     if ($past(go & it_end & (rem_n == 5'd0) & ~str & ~has_out & ~has_in)) wait_ends : assert (~run);
     // an open drain wire is only ever pulled low
@@ -32,6 +35,11 @@
 
   always @* if (rst_n & fill)
     unfinished_is_idle : assert (~alive & ~run & (w == W_NONE) & ~f_ran & ~f_known);
+
+  // a second event goes on with a stuffed bit, whatever its thread changed since a first one
+  reg f_bit;
+  always @(posedge clk) if (go & first_use) f_bit <= ubit;
+  always @* if (rst_n & run & sk) bit_is_repeated : assert (again & (lb == f_bit) & (tx_bit == f_bit));
 
   always @* if (rst_n) begin
     if (alive & run & ~str) waits_for_port : assert (w == W_PORT);
