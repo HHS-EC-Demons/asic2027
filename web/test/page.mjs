@@ -70,6 +70,17 @@ const forget = async () => {
   await new Promise((go) => setTimeout(go, 300));
 };
 
+// where our lid is after a frame whose time lies before our start, as on a busy computer
+const late = () => {
+  const { stage } = document.getElementById("scene"), next = window.requestAnimationFrame;
+  window.requestAnimationFrame = () => 0;
+  stage.calm = false;
+  stage.frame(stage.last - 3000);
+  Object.assign(stage, { calm: true, dirty: true });
+  window.requestAnimationFrame = next;
+  return stage.lid;
+};
+
 // a software GPU is slow, so pictures come from still frames
 const three = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
 await Promise.all([["wide", 1280, 760, "uart"], ["phone", 390, 844, "spi"]].map(async ([size, width, height, kind]) => {
@@ -96,8 +107,9 @@ await Promise.all([["wide", 1280, 760, "uart"], ["phone", 390, 844, "spi"]].map(
     await shoot(page, `front-${size}-${i}`, false);
   }
   await page.evaluate(forget);
-  const light = [seen[0], await visit(0)].map((a) => a.light.toFixed(1)), { signs } = await visit(2);
+  const light = [seen[0], await visit(0)].map((a) => a.light.toFixed(1)), lid = await page.evaluate(late), { signs } = await visit(2);
   if (Math.abs(light[0] - light[1]) > 1) fault(`${size} came back with light ${light[1]}, not ${light[0]}`);
+  if (lid !== 0) fault(`${size} threw its lid to ${lid}`);
   if (seen[2].signs < 1 || signs < 1) fault(`${size} hides its question screens`);
   await page.close();
 }));
