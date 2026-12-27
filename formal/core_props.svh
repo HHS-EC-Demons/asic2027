@@ -47,6 +47,7 @@
   always @* if (rst_n) begin
     if (x_mem & (is_st | y_push) & ~xa[8]) store_only_by_lone : assert (x_solo);
     if (x_mem & is_st & xa[8] & ~x_solo) own_page_only : assert (xa[7:4] == x_tid);
+    if (x_mem & (is_ld | is_st) & own) no_sum_leaves_a_page : assert (xa[8:4] == {1'b1, x_tid});
     if (x_ok & y_tape) tape_only_by_lone : assert (x_solo);
   end
 
