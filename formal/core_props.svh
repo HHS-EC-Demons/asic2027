@@ -47,6 +47,7 @@
   always @* if (rst_n) begin
     if (x_mem & (is_st | y_push) & ~xa[8]) store_only_by_lone : assert (x_solo);
     if (x_mem & is_st & xa[8] & ~x_solo) own_page_only : assert (xa[7:4] == x_tid);
+    if (x_mem & (is_ld | is_st) & own) no_sum_leaves_a_page : assert (xa[8:4] == {1'b1, x_tid});
     if (x_ok & y_tape) tape_only_by_lone : assert (x_solo);
   end
 
@@ -87,6 +88,21 @@
   always @(posedge clk)
     if (past & rst_n)
       if ($past(x_tape & x_insn[0] & ~t_ok & t_live & ~(|hold))) failed_rewind_stays : assert (t_live);
+
+  // ---- a listener whose fork is held up by other copies keeps tape where it is ----
+  reg held_up;
+  reg [3:0] held_tid;
+  always @(posedge clk) begin
+    held_up <= x_live & taped[x_tid] & ~hurt & ~b_port & ~b_solo & (y_fork | y_spawn) & busy;
+    held_tid <= x_tid;
+  end
+  always @* if (past & rst_n)
+    if (held_up & alive[held_tid]) copies_stop_tape : assert (hold[held_tid]);
+
+  // ---- a host gets data memory within 3 clocks ----
+  reg [1:0] waited;
+  always @(posedge clk) waited <= {waited[0] & past, h_waits & rst_n};
+  always @* if (past & rst_n & waited[1]) host_gets_memory : assert (~x_mem);
 
   // ---- 4. fork fills only free slots ----
   always @* if (rst_n) fork_takes_free : assert ((load & (alive | fill)) == 0);

@@ -19,6 +19,8 @@ TURNS = 6           # sets of input waves for each image
 CORES = os.cpu_count() or 1
 PART = int(os.environ.get("FUZZ_PART", 0))
 ONE = os.environ.get("FUZZ_SEED")
+# long runs start elsewhere each time, also beside each other
+FRESH = (int(os.environ.get("GITHUB_RUN_NUMBER", 0)) * 20 + int(os.environ.get("TASK", 0))) * 10000
 
 
 def report(name, rtl, model, bad):

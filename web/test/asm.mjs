@@ -31,7 +31,7 @@ for (const f of files) {
 const LINES = ["mov x, -1", "mov x, 0b101|0x1F<<2^3", "mov x, -7/2", "mov x, -7%4", "mov x, ~5&0xff",
   "mov x, (2+3)*4", "mov x, stat", "mov t, 1", "mov x, 65536", "mov x, 07", "mov x, q7", "mov x, 3 4",
   "add x, y", "add x, y, z, p", "add x, 5, now", "rev x, y, 8", "rev x, 17", "rev x, y", "par x, y, z",
-  "crc io, 8, slot1, wide", "crc io, 2", "crc io", "ld x, [my+z+3]", "ld x, 5", "st pc, [z+0x7f]",
+  "crc io, 8, slot1, wide", "crc io, 2", "crc io", "ld x, [my+z+3]", "ld x, 5", "ld x, [512]", "st x, [z+-1]", "ld x, [my+600]", "ld x, [my+-1]", "st pc, [z+0x7f]",
   "wire in=ui0 ck=net2 out=uo5", "wire out=uo9", "mode lsb nrzi stuff=6 same", "mode fast", "guard off",
   "guard uio3 high", "guard uio3", "dec p, 0", "dec t, 0", "jmp 511", "jmp 512", "bset stat, 4, 3",
   "blt x, 9000, 0", "blt x, -1, 0", "claim x set 3", "claim x ~ 3", "claim x", "fail", "halt", "halt 1",

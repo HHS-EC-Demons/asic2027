@@ -165,11 +165,20 @@ bad:    mov x, 99
         push 1, x
         halt
 old:    wire in=ui1 out=net0
+        mov y, 0x123
+        mov z, 0x456
         mov p, 40
+        mov q, 7
         do 1 { p: d1 get }
         mov io, 5
         guard ui1 high
         push 1, id
+        halt
+keep:   push 1, x
+        push 1, y
+        push 1, z
+        push 1, p
+        push 1, q
         halt
 """,
     # one of three counters, and all ways to wait
@@ -249,11 +258,13 @@ async def stop_beside_a_fork(dut):
 
 @cocotb.test()
 async def used_slot(dut):
-    """a thread finds nothing of one that had its slot before"""
+    """a thread finds only y, z, p, q and h of one that had its slot before"""
     c = await chip(dut, text("used"))
     assert await c.pull(1) == [0]
     await c.go(1)
     assert await c.pull(1) == [40]
+    await c.go(asm.assemble(text("used")).labels["keep"])
+    assert await c.pull(1, 5) == [0, 0x123, 0x456, 40, 7]
 
 
 @cocotb.test()
@@ -312,21 +323,22 @@ late:   push 1, id
 
 @cocotb.test()
 async def busy_memory(dut):
-    """threads come first at memory, and a word a host cannot get in time has no flag"""
+    """no word of a host gets lost or goes elsewhere while threads use memory on nearly every clock"""
     c = await fresh(dut)
     want = [100 + i for i in range(24)]
     await c.write(0, want)
     await c.load(asm.assemble("loop: ld x, [99]\n" + "ld y, [98]\n" * 60 + "jmp loop\n"))
-    assert await c.read(0, 24) == want
     for _ in range(asm.SLOTS):
         await c.go(0)
-    got = [await c.read(0, 24) for _ in range(5)]
-    assert all(v in (None, w) for row in got for v, w in zip(row, want)), got
-    assert {v is None for row in got for v in row} == {True, False}, "memory was never busy, or always"
-    # and a queue loses no word, however late a host gets one
-    await c.stop()
+    for _ in range(5):
+        assert await c.read(0, 24) == want
     await c.push(1, want[:16])
-    for _ in range(asm.SLOTS):
-        await c.go(0)
-    got = await c.pull(1, 100)
-    assert [v for v in got if v is not None] == want[:16] and None in got[:got.index(want[15])]
+    assert await c.pull(1, 17) == want[:16] + [None]
+    # a next command follows each word at once
+    for i, w in enumerate(want):
+        await c.write(24 + i, [w])
+        await c.push(1, [w])
+        assert await c.pull(2) == [None]
+        await c.write(48 + i, [w])
+        assert await c.pull(1) == [w], i
+    assert await c.read(0, 72) == 3 * want

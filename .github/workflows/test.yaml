@@ -10,12 +10,14 @@ on:
   workflow_dispatch:
     inputs:
       sets:
-        description: names of tests to run, or none for all
+        description: names of tests to run, also a name twice for random ones, or none for all
       layout:
         description: run of gds.yaml whose finished gates take tests, or none for source
+      seed:
+        description: random programs to run again, or none
 
 concurrency:
-  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}
+  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.seed }}
   cancel-in-progress: true
 
 jobs:
@@ -33,7 +35,7 @@ jobs:
           cd test
           [ -n "$SETS" ] || SETS=$(ls test*.py | sed 's/.py$//')
           # random programs need names inside our chip, which a layout has lost
-          [ -z "$LAYOUT" ] || SETS=$(for s in $SETS; do grep -q "import fuzz" $s.py || echo $s; done)
+          [ -z "$LAYOUT" ] || SETS=$(for s in $SETS; do grep -qE "import (fuzz|loose)" $s.py || echo $s; done)
           echo "sets=$(printf '%s\n' $SETS | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
 
   test:
@@ -48,6 +50,8 @@ jobs:
       contents: read
     env:
       COCOTB_TEST_MODULES: ${{ matrix.set }}
+      FUZZ_SEED: ${{ inputs.seed }}
+      TASK: ${{ strategy.job-index }}
     steps:
       - name: Checkout repo
         uses: actions/checkout@v7
@@ -107,7 +111,7 @@ jobs:
         if: success() || failure()
         uses: actions/upload-artifact@v7
         with:
-          name: results-${{ matrix.set }}
+          name: results-${{ matrix.set }}-${{ strategy.job-index }}
           path: |
             test/tb.fst
             test/results.xml

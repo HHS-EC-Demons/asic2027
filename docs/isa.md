@@ -69,6 +69,8 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 
 `do 8 now { ... }` fires its first event at once whatever its trigger says. Edge triggers sample `in` one clock before their edge.
 
+A new `wire` or `mode` acts at once on a burst which still runs, so another level on `ck` counts as an edge.
+
 Delays count from when an event was due, so instruction time between bursts causes no drift. An event that is already overdue fires at once and sets `late`. A delay of 0 is always overdue, so its event fires one clock after last event. A thread counts 65534 clocks since its last event and no more, so after a longer gap its next event fires at once and later delays count from there. A thread started by a host counts from its start.
 
 Each round moves one bit, so a second `put` repeats it. After a `get`, a `put` or `ismatch` in that same round uses a bit just received, which relays a wire one event later. With no word waiting, `put` sends zeros. Two actions on one wire on one clock have no defined result, even from two threads.
@@ -88,7 +90,7 @@ When `get` and `put` share a burst, `io` returns received bits in low places, an
 | `nrzi` | 0 flips a line, 1 keeps it |
 | `diff` | `ck` drives inverse of `out` |
 | `od` | open drain, a wire is only pulled low |
-| `sync` | an edge on `ck` moves timing, next event fires `q` clocks after it |
+| `sync` | an edge on `ck` before a timed event skips to last event of its round, which fires `q` clocks after that edge |
 | `limit` | an edge trigger fails `q` clocks after last event, unless its edge comes on that clock |
 | `stuff=6` | after 6 ones, insert or remove a 0 |
 | `same` | with `stuff=5`, count equal bits and insert their inverse |
@@ -110,7 +112,7 @@ A burst with no `get` or `put` skips `stuff`. A count of bits outlasts a failed 
 | `ld x, [z+4]` `st x, [z+4]` | shared memory, 512 words |
 | `ld x, [my+z]` `st x, [my+3]` | private page of 16 words |
 
-Shared words 0 to 127 are free, 128 to 255 hold queues, 256 to 479 hold private pages in slot order, and those above are free.
+Shared words 0 to 127 are free, 128 to 255 hold queues, 256 to 479 hold private pages in slot order, and those above are free. A sum wraps around at 512, or at 16 in a private page.
 
 ## Flow
 
@@ -133,7 +135,7 @@ Shared words 0 to 127 are free, 128 to 255 hold queues, 256 to 479 hold private 
 | Instruction | Effect |
 |---|---|
 | `fork 8` | become 8 copies, `x` holds 0 to 7, blocks until 7 slots are free and a burst ends |
-| `spawn a` | start an unrelated thread at `a` with a copy of everything but `late` |
+| `spawn a` | start an unrelated thread at `a` with `x` 1 and a copy of all else but `late` |
 | `claim x == 5` | also `!=` `<` `>=` `set` `clear` |
 | `fail` | a claim nothing can meet |
 | `cut` | remove all rivals |
@@ -147,7 +149,7 @@ Copies that are not alone keep pin changes pending, and block on `push`, `pull`,
 
 ## Tape
 
-`mark ui0` starts recording `ui0` to `ui3` and remembers this moment. It also takes `uio0`, `uio4` or `net0`. A change on any of four wires takes one of 512 words, and silence takes none. Silence above 2047 clocks is kept to 64 clocks, so play may be that much shorter. Before any `mark`, `tape0` to `tape3` follow `uio0` to `uio3`. A later `mark` of those same wires only remembers a new moment, and a `mark` which starts a recording remembers its next clock.
+`mark ui0` starts recording `ui0` to `ui3` and remembers this moment. It also takes `uio0`, `uio4` or `net0`. A change on any of four wires takes one of 512 words, and silence takes none. Silence above 2047 clocks is kept to 64 clocks, so play may be that much shorter. Before any `mark`, `tape0` to `tape3` follow `uio0` to `uio3` and tape time is real time. A later `mark` of those same wires only remembers a new moment, and a `mark` which starts a recording remembers its next clock. Play reaches other wires only after all it still has of older ones.
 
 `rewind 8` returns to a marked moment and plays from there at 8 clocks per clock until play reaches real time. It takes powers of 2 up to 128. It fails without a marked moment or after 511 changes have overwritten one, and play then stays where it was. Time since a thread's last event goes on over a jump, so a program fires `now` first to count from there.
 
@@ -225,7 +227,7 @@ Host is an SPI controller in mode 0, high bit first, at most one eighth of clk. 
 | 0x9t | read registers of thread t | register | any |
 | 0xA0 | write polynomials | half word | slot 0 low, slot 0 high, slot 1 low, slot 1 high |
 
-A start takes a free slot. With none free a start stays pending until one is, and any command but a status read drops a pending start.
+A start takes a free slot. Its thread begins with `x` 0, no wires, `mode` 0, no guard and an empty `io`, while `y`, `z`, `p`, `q` and `h` keep what a last thread left in that slot. With none free a start stays pending until one is, and any command but a status read drops a pending start.
 
 Queue status holds a bit for each queue with room in bits 15 to 8, and for each queue with a word in bits 7 to 0. A push to a full queue drops its word.
 
@@ -233,4 +235,4 @@ Tape status holds bit 11 input lost, bit 10 play is live, bit 9 mark still valid
 
 Data addresses 0x200 to 0x3FF reach tape. A tape word holds new levels in bits 15 to 12, and bits 10 to 0 count clocks since last change, times 64 when bit 11 is set.
 
-Each word read takes 24 clocks of sck. First 8 return zeros and a flag bit last, and 16 data bits follow. Flag and data are 0 when a queue was empty. Flag is 0 too when threads used data memory on every clock since this word began, and then a queue keeps its word, so a host can read again. A word written or pushed is lost when threads use data memory on every clock until a next one is complete.
+Each word read takes 24 clocks of sck. First 8 return zeros and a flag bit last, and 16 data bits follow. Flag and data are 0 when a queue was empty. Threads go first at data memory, but a host gets each of its words within 3 clocks. Tape has no such rule, so flag is 0 when its wires changed on every clock since a word of it began.

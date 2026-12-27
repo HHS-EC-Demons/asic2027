@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """small programs with one question each, answered by rtl and by a reference model"""
 
+import itertools
 import time
 import traceback
 
@@ -239,7 +240,7 @@ next:   st z, [4]
 over:   st x, [7]
 """)
 ask("address corners", """
-        mov z, 9
+        mov z, 521
         mov x, 0x1111
         st x, [my+z]
         st x, [my+18]
@@ -338,6 +339,15 @@ ask("limit meets an edge", """
         mov q, 60
         do 1 { rise: d1 }
 """, {"ui1": [60]})
+ask("edge right after a limit", """
+        wire ck=ui1 out=uo0
+        mode limit
+        mov q, 60
+        mov h, bad
+        do 1 { rise: d1 }
+        halt
+bad:    st q, [0]
+""", {"ui1": [61]})
 ask("guard already met", """
         wire ck=ui2 out=uo0
         guard ui1 high
@@ -677,6 +687,74 @@ other:  do 1 { p: d0 }
         mov x, t
         st x, [2]
 """)
+ask("x after spawn", """
+        mov x, 7
+        spawn other
+        st x, [0]
+        halt
+other:  st x, [1]
+""")
+ask("wire beside a burst", """
+        wire ck=ui1 out=uo0             # low, and first flip gives high
+        do 2 stream { edge: dflip }
+        wire ck=uio1 out=uo0            # high
+        wire ck=uio2 out=uo0            # high too, so no edge
+        wire ck=ui2 out=uo0
+        wire ck=uio3 out=uo0
+""")
+ask("mode beside a burst", """
+        wire ck=ui1 out=uo0
+        do 1 stream { edge: dflip }
+        mode inv_ck
+        mode inv_ck lsb
+        mode
+        mode inv_ck
+        mode
+""")
+ask("claim after a failed stream", """
+        wire in=ui1 out=uo0
+        mov h, bad
+        mov p, 5
+        do 1 stream { p: get is1 }      # fails, and only a later do shows that
+        mov x, 20
+wait:   dec x, wait
+        claim x == 1                    # so this one gets there first
+        halt
+bad:    add y, y, 1
+        do 1 { now: }                   # here once more
+        st y, [0]
+""")
+ask("rewind after a failed stream", """
+        wire in=ui1 out=uo0
+        mov h, bad
+        mov p, 5
+        do 1 stream { p: get is1 }
+        mov x, 20
+wait:   dec x, wait
+        rewind 8                        # nothing was marked
+        halt
+bad:    add y, y, 1
+        do 1 { now: }
+        st y, [0]
+""")
+ask("tape mode beside a burst", """
+        wire in=ui1 out=uo0
+        mark ui0
+        mov p, 60
+        mov x, 30
+wait:   dec x, wait
+        mode tape
+        rewind 2
+        do 2 stream { p: d1 get ; p: d0 }
+        mode                            # delays go on in real time
+        mov y, io
+        st y, [0]
+        mode tape
+        do 2 stream { p: d1 get ; p: d0 }
+        mov x, 40
+more:   dec x, more
+        mode
+""", {"ui1": [30, 80, 100, 150, 220, 300]})
 ask("setting written beside a burst", """
         wire in=ui1 out=uo0
         mov p, 100
@@ -1736,6 +1814,31 @@ other:  wire in=tape0 ck=tape0
         mov x, 1
         st x, [0]
 """, {"ui0": [2500]}, end=5000)
+ask("edges skip a last stuffed bit", """
+        wire ck=ui1 out=uo0
+        mode sync stuff=2 same
+        mov p, 100
+        mov q, 40
+        mov io, 0x400F          # no bit but its last four may show
+        do 4 { p: put ; p: put }
+        mov x, t
+        st x, [0]
+""", {"ui1": [1050, 1150, 1230]}, end=3000)
+ask("other wires marked far behind", """
+        wire in=tape0 ck=tape0
+        mode tape
+        mov p, 1000
+        mark ui0
+        do 1 { p: }
+        rewind 1                # stays 1000 clocks behind
+        mark uio0               # seen after both edges of ui0 before it
+        mov z, 0
+next:   do 1 { edge: }
+        mov x, t
+        st x, [z]
+        add z, 1
+        bne z, 5, next
+""", {"ui0": [100, 700, 900, 1200], "uio0": [500, 1500, 1900]}, end=5000)
 ask("mark again far behind", """
         wire in=tape0 ck=tape0
         mode tape
@@ -1789,6 +1892,24 @@ here:   dec q, here             # longer than a word
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
+    "a listener forks beside other copies": """
+        spawn other
+        wire in=tape0 ck=tape0
+        mode tape
+        mov p, K
+        mark ui0
+        do 1 { p: }
+        add y, 1
+        add y, 1
+        fork 2
+        do 1 { now: ; p: }
+        mov x, t
+        st x, [my+1]
+        halt
+other:  mov p, 24
+        do 1 { p: }
+        fork 3
+""",
     "write meets delivery": """
         wire in=ui1 out=uo0
         mov p, K
@@ -1798,6 +1919,14 @@ RACES = {
         sync
         mov x, stat
         st x, [0]
+""",
+    "halt meets an event": """
+        wire out=uo0 ck=uo1
+        mov p, K
+        do 2 stream { p: d0 c0 ; p: dz }
+        add y, 1
+        add y, 1
+        halt
 """,
     "idle meets a failed claim": """
         wire in=ui1 out=uo0
@@ -1908,7 +2037,8 @@ b:      wire out=uo0
     await b.c.frame(6, words=[prog.labels["b"]])
     await b.c.cycles(2000)
     falls = [k for k, _ in b.trace.get(8, [])]
-    assert falls == [b.born[1] + 1001], f"{falls} after a start at {b.born}"
+    born = [k + 1 for k, kind, *_ in b.asked if kind == "start"]
+    assert falls == [born[1] + 1001], f"{falls} after a start at {born}"
 
 
 @cocotb.test()
@@ -1932,24 +2062,34 @@ def mistakes(rtl, case, kind):
     return judge(rtl, case, kind, more=())[1] + replay(rtl, case, kind)[1]
 
 
+def programs():
+    """questions about limits, which edges of random programs seldom meet, and then these"""
+    for name in ASKS:
+        if "limit" in name:
+            yield name, case(name)
+    for seed in itertools.count():
+        for profile in fuzz.PROFILES:
+            c = fuzz.case(seed, profile, 0)
+            c.prog.data = {k: 0 for k in range(c.mem[0][1])}
+            yield f"{profile} {seed} 0", c
+
+
 @cocotb.test()
 async def planted(dut):
-    """random programs notice every wrong model"""
+    """these programs notice every wrong model"""
     b = Bench(dut)
     await b.start()
     left = {name: plants.planted(name) for name in plants.PLANTS}
-    began, seed = time.time(), 0
-    while left and time.time() - began < 400:
-        for profile in fuzz.PROFILES:
-            case = fuzz.case(seed, profile, 0)
-            case.prog.data = {k: 0 for k in range(case.mem[0][1])}
-            rtl = await on_rtl(b, case)
-            if mistakes(rtl, case, Model):
-                continue            # its timing decides too much
-            for name in list(left):
-                bad = mistakes(rtl, case, left[name])
-                if bad:
-                    print(f"PLANT {name}, {profile} {seed} 0, {bad[0]}")
-                    del left[name]
-        seed += 1
+    began = time.time()
+    for title, c in programs():
+        if not left or time.time() - began > 400:
+            break
+        rtl = await on_rtl(b, c)
+        if mistakes(rtl, c, Model):
+            continue            # its timing decides too much
+        for name in list(left):
+            bad = mistakes(rtl, c, left[name])
+            if bad:
+                print(f"PLANT {name}, {title}, {bad[0]}")
+                del left[name]
     assert not left, f"not noticed, {', '.join(left)}"
