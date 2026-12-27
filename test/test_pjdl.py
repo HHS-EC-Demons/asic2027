@@ -10,7 +10,7 @@ SENT = [packet(44, 11, [0x00, 0x55, 0xFF]), packet(44, 11, [0x80]), packet(0, 11
 
 
 @cocotb.test()
-@cocotb.parametrize(mode=[1, 4])
+@cocotb.parametrize(mode=[1, 2, 3, 4])
 async def sends(dut, mode):
     """one frame gets an answer, one gets none and one is for all"""
     c, b = await setup(dut, mode, "pjdl_tx")

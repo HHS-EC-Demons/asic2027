@@ -16,11 +16,11 @@ async def send(other, frame, wants=True):
 
 
 @cocotb.test()
-@cocotb.parametrize((("rate", "stretch"), [(1.02, 10), (0.98, -3)]))
-async def answers(dut, rate, stretch):
-    """a sender with its clock 2 percent off and its pads too long or too short"""
-    c, b = await setup(dut, 1, "pjdl_rx")
-    other = Device(b, 0, 1, rate, stretch)
+@cocotb.parametrize((("mode", "rate", "stretch"), [(1, 1.02, 10), (1, 0.98, -3), (2, 1, 0), (3, 1, 0)]))
+async def answers(dut, mode, rate, stretch):
+    """a sender with its clock 2 percent off and its pads too long or too short, then two faster modes"""
+    c, b = await setup(dut, mode, "pjdl_rx")
+    other = Device(b, 0, mode, rate, stretch)
     for frame in packet(44, 11, [0x00, 0x77, 0xFF]), GOOD:
         assert await send(other, frame) == 6
         assert await collect(c, 1, len(frame) + 1) == frame + [0x100]
