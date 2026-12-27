@@ -85,6 +85,7 @@ def cases():
     import test_can
     import test_flash
     import test_midi
+    import test_parallel
     import test_sbus
     import test_spdif
     import test_tlc5620
@@ -285,9 +286,23 @@ def cases():
            r"xy2-100-1: (16 bit Position Frame|OK|-\d+|\d\d+)$",
            [..., *(x for v, _ in test_xy2_100.points(15, 12)[1:8] for x in (
                "16 bit Position Frame", "OK", str(v - 65536 * (v >> 15)))), ...])
-    yield ("xy2-100 status", "test_xy2_100", "xy2_100_receiver/khz=1980", 2e7,
+    # status moves 50 ns after a rising clk, where this decoder reads
+    yield ("xy2-100 status", "test_xy2_100", "xy2_100_receiver/khz=1980", 1e8,
            "xy2-100:clk=ui0:sync=ui1:data=ui2:status=uo0", r"xy2-100-1: (Status 0x.*)",
            [..., *[f"Status 0x{(0x2A5 << 10 | 0x133) >> 1:X}"] * 12, ...])
+    r = random.Random(1)
+    held = [r.getrandbits(8) for _ in range(128)]
+    read = lambda a, v: [f"addr: {a:02X}", "CB: 00", f"read: {a:02X}", "read", f"{v:02X}"]
+    write = lambda a, v: [f"addr: {a:02X}", "CB: 01", f"data: {v:02X}", f"Write to {a:02X}: {v:02X}"]
+    yield ("sda2506", "test_sda2506", "sda2506_controller/prog=1", 1e6, "sda2506:clk=io3:d=io1:ce=io0",
+           r"sda2506-1: ((?:addr|CB|read|data|Erase): ..|read|Write to .*|[0-9A-F]{2})$",
+           read(0, held[0]) + read(127, held[127]) + read(85, held[85]) + ["addr: 05", "CB: 01", "Erase: 05"]
+           + read(5, 0xFF) + write(5, 0xA5) + read(5, 0xA5) + write(6, 0x3C) + read(6, held[6] & 0x3C)
+           + write(7, 0) + read(7, 0) + write(8, 0xFF) + read(8, held[8]) + read(4, held[4]))
+    yield ("parallel", "test_parallel", "parallel_sender/half=2", 1.2e8,
+           "parallel:clk=uo0:" + ":".join(f"d{i}=io{i}" for i in range(8)) + ":rst=uo1:reset_polarity=high-active",
+           r"parallel-1: ([0-9a-f]{2})$",
+           [f"{b:02x}" for b in test_parallel.EDGES + test_parallel.sample(2, 256) + test_parallel.sample(1, 32)])
 
 
 def agree(got, want):
