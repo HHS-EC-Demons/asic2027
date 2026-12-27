@@ -1,4 +1,5 @@
 // lays our real form over our 3D sender, so a visitor types and clicks on a thing in our scene
+import { over } from "./sheet.js";
 import { seen } from "./shots.js";
 
 export const CAN = { x: -9.8, z: 0, w: 4.6, d: 4.6, low: 0.45, high: 1.65 }; // our sender, low in front and high behind
@@ -15,12 +16,9 @@ function corners(tall) {
   });
 }
 
-// css that lays a flat sheet of w by h over four corners, clockwise from its top left one
-function over([w, h], [[ax, ay], [bx, by], [cx, cy], [dx, dy]]) {
-  const px = bx - cx, py = by - cy, qx = dx - cx, qy = dy - cy, sx = ax - bx + cx - dx, sy = ay - by + cy - dy, all = px * qy - qx * py;
-  const g = (sx * qy - qx * sy) / all, k = (px * sy - sx * py) / all;
-  const m = [(bx - ax + g * bx) / w, (by - ay + g * by) / w, 0, g / w, (dx - ax + k * dx) / h, (dy - ay + k * dy) / h, 0, k / h, 0, 0, 1, 0, ax, ay, 0, 1];
-  return `matrix3d(${m.map((v) => +v.toFixed(7))})`;
+// corners of a strip on bare board where our greeting stands, from a to b along our front and from far to near across
+export function front(view, tall, size, [a, b, far, near]) {
+  return [[a, far], [b, far], [b, near], [a, near]].map(([right, out]) => (tall ? [-out, 0, right] : [right, 0, out])).map(seen(view, size));
 }
 
 export function pin(form, view, tall, size) {
