@@ -177,6 +177,7 @@ const CLOCK = 1667; // one clock of our chip in 10 ps
 const BEAT = 0.16; // seconds for one clock here
 const SKIP = 0.08; // and to rush on to its next bit
 const REST = 1; // a whole letter stays this long
+const EYE = 0.4; // a wire shows its next change this many seconds later at best, faster ones would flicker
 
 export class Close {
   constructor(die, layout, { small, calm }) {
@@ -277,6 +278,7 @@ export class Close {
     this.level = new Uint8Array(high * PER);
     this.level[tile.power] = 1;
     this.wave = new Float32Array(high * PER * 2);
+    this.fast = new Set();
     for (let i = 0; i < this.level.length; i++) this.wave.set([-1000, this.level[i]], i * 2);
     this.map?.dispose();
     this.map = this.shared.waves.value = new THREE.DataTexture(this.wave, PER, high, THREE.RGFormat, THREE.FloatType);
@@ -293,9 +295,23 @@ export class Close {
   put(net, level, when) {
     if (this.level[net] === level) return;
     this.level[net] = level;
+    if (when - this.wave[net * 2] < EYE) this.fast.add(net);
+    else this.light(net, when);
+  }
+
+  light(net, when) {
     this.wave[net * 2] = when;
-    this.wave[net * 2 + 1] = level;
+    this.wave[net * 2 + 1] = this.level[net];
     this.map.needsUpdate = true;
+  }
+
+  // wires that changed too soon show where these are by now
+  rest() {
+    for (const net of this.fast) {
+      if (this.now - this.wave[net * 2] < EYE) continue;
+      this.fast.delete(net);
+      if (this.wave[net * 2 + 1] !== this.level[net]) this.light(net, this.now);
+    }
   }
 
   // transistors of one cell follow its inputs, whatever is inside moves a moment later
@@ -347,6 +363,7 @@ export class Close {
       const [when, net, level] = this.events[this.next++];
       this.change(net, level, when);
     }
+    this.rest();
     // a digit comes with its bit
     for (let b = 0; b <= Math.min(i, bits.length - 1); b++) {
       const { bit, value } = bits[b];
@@ -365,7 +382,8 @@ export class Close {
     this.open(bits.length - 1, bits);
     for (const [, net, level] of this.events) this.change(net, level, 0);
     for (const { bit, value } of bits) this.shared.kept.value[bit].set(-9, value);
-    for (let i = 0; i < this.wave.length; i += 2) this.wave[i] = -1000;
+    this.level.forEach((level, net) => this.wave.set([-1000, level], net * 2));
+    this.fast.clear();
     this.whole = -9;
   }
 
