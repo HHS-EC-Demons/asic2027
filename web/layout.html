@@ -5,10 +5,10 @@
 <script>document.documentElement.className = "loading"; onerror = () => (document.documentElement.className = "");</script>
 <base href="../">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>asic2027 layout</title>
-<meta name="description" content="Zoom from our whole chip down to single transistors">
-<meta property="og:title" content="asic2027 layout">
-<meta property="og:description" content="Zoom from our whole chip down to single transistors">
+<title>Zoom into our tiny computer chip</title>
+<meta name="description" content="Zoom from our whole chip down to single wires and parts">
+<meta property="og:title" content="Zoom into our tiny computer chip">
+<meta property="og:description" content="Zoom from our whole chip down to single wires and parts">
 <meta property="og:image" content="https://asic2027.netlify.app/chip.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#04120b">
@@ -20,13 +20,13 @@
 <script type="speculationrules">{ "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }</script>
 </head>
 <body>
-<h1>Layout of our chip</h1>
-<canvas id="map" tabindex="0" aria-label="Our whole chip, arrow keys move it, plus and minus zoom, Escape goes back"></canvas>
+<h1>This is our whole chip, so zoom in and touch any wire</h1>
+<canvas id="map" tabindex="0" aria-label="Our whole chip, where arrow keys move, plus and minus zoom, and Escape goes back"></canvas>
 <div id="load" role="progressbar" aria-label="Loading" aria-valuenow="0"><b></b><i></i><i></i><i></i><i></i></div>
 <noscript>Turn on JavaScript to see our chip</noscript>
 <header>
   <a href="./">asic2027</a>
-  <nav><a href="lab.html">Lab</a><a href="https://github.com/HHS-EC-Demons/asic2027">Code</a></nav>
+  <nav><a href="about/">About</a><a href="lab.html">Lab</a><a href="https://github.com/HHS-EC-Demons/asic2027">Code</a></nav>
 </header>
 <div id="zoom"><button type="button" data-by="3" aria-label="Zoom in">+</button><button type="button" data-by="0.333" aria-label="Zoom out">&minus;</button></div>
 <p id="answer" role="status"></p>
