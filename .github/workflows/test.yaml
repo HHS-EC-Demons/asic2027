@@ -35,7 +35,7 @@ jobs:
           cd test
           [ -n "$SETS" ] || SETS=$(ls test*.py | sed 's/.py$//')
           # random programs need names inside our chip, which a layout has lost
-          [ -z "$LAYOUT" ] || SETS=$(for s in $SETS; do grep -q "import fuzz" $s.py || echo $s; done)
+          [ -z "$LAYOUT" ] || SETS=$(for s in $SETS; do grep -qE "import (fuzz|loose)" $s.py || echo $s; done)
           echo "sets=$(printf '%s\n' $SETS | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
 
   test:
