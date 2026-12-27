@@ -53,5 +53,5 @@ jobs:
               --chrome-flags="--headless=new --no-sandbox" --output=json --output-path=out.json || continue
             jq -r '([.categories[] | "\(.id) \((.score // 0) * 100 | round)"] | join(", ")),
               ([.audits["first-contentful-paint", "largest-contentful-paint", "speed-index", "total-blocking-time", "cumulative-layout-shift", "interactive"] | select(. != null) | "\(.id) \(.displayValue)"] | join(", ")),
-              (.audits[] | select(.score != null and .score < 0.9 and .scoreDisplayMode != "manual" and .scoreDisplayMode != "notApplicable") | "   \(.id) \(.score) \(.displayValue // "") \(.title)")' out.json
+              (.audits[] | select(.score != null and .score < 0.9 and .scoreDisplayMode != "manual" and .scoreDisplayMode != "notApplicable") | "   \(.id) \(.score) \(.displayValue // "") \(.title)", (.details.items // [] | .[:6][] | "      " + (tostring | .[:700])))' out.json
           done; done
