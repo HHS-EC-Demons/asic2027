@@ -1,14 +1,16 @@
 // a visitor types a message, it runs over four wires and our chip reads it back
 import { BAUDS } from "./devices.js";
 import { Film, layout } from "./film.js";
+import { plain } from "./font.js";
+import { pin } from "./form.js";
 import { post } from "./job.js";
-import { Stage } from "./stage.js";
+import { isTall, lens, shots } from "./shots.js";
 import { Story, sample } from "./story.js";
 import { Trace } from "./trace.js";
 
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const form = $("send"), field = form.elements.message;
+const canvas = $("scene"), form = $("send"), field = form.elements.message, button = form.querySelector("button");
 const parts = [...document.querySelectorAll("section")];
 
 let stage = null;
@@ -20,9 +22,10 @@ let newest = 0; // number of our newest run, older ones say nothing
 let reading = null; // its message until our chip has read it
 let place = 0; // which scene is in the middle of our window
 let film = null; // and which one our film shows while it runs
+let sent = false; // a visitor pressed Send before our scene was ready
 
 const any = (list) => list[Math.floor(Math.random() * list.length)];
-const plain = (text) => text.normalize("NFKD").replace(/[^ -~]/g, "").trim();
+const message = () => plain(field.value).trim();
 
 // a sender nobody has told our chip about
 function hide() {
@@ -80,10 +83,9 @@ function fail(text) {
   stage?.stop();
 }
 
-// words of one scene are on screen, all others are not
 function turn() {
   document.body.classList.toggle("film", film !== null);
-  for (const [i, part] of parts.entries()) part.classList.toggle("on", i === (film ?? place));
+  document.body.dataset.scene = film ?? place;
 }
 
 function told(scene) {
@@ -98,48 +100,93 @@ const middle = new IntersectionObserver((seen) => {
 }, { rootMargin: "-50% 0px" });
 for (const part of parts) middle.observe(part);
 
+const leave = () => stage?.film && stage.stop();
+
+// ---- our real form lies unseen over our 3D sender, or over a still of this until 3D is ready ----
+function lay(view) {
+  const size = [canvas.clientWidth, canvas.clientHeight];
+  pin(form, view, isTall(size[0] / size[1]), size);
+}
+new ResizeObserver(() => {
+  const wide = canvas.clientWidth / canvas.clientHeight, view = shots(isTall(wide)).scroll[0];
+  if (!stage) lay({ ...view, fov: lens(view.fov, wide) });
+}).observe(canvas);
+
+// what a visitor does there, our 3D sender shows all of this
+const mouse = matchMedia("(hover: hover)");
+function desk() {
+  const [from, to] = [field.selectionStart, field.selectionEnd].map((i) => plain(field.value.slice(0, i)).length);
+  return { on: document.activeElement === field, text: plain(field.value), from, to, warm: button.matches(mouse.matches ? ":hover, :focus-visible" : ":focus-visible") };
+}
+const wake = () => stage && (stage.dirty = true);
+document.addEventListener("selectionchange", wake);
+for (const name of ["focus", "blur", "pointerenter", "pointerleave"]) for (const el of [field, button]) el.addEventListener(name, wake);
+button.addEventListener("pointerdown", () => stage?.press("send"));
+
+// a click goes to a letter on our 3D screen, two clicks pick all
+field.addEventListener("click", (e) => {
+  if (!stage) return;
+  const at = stage.sender.screen.letter(e.offsetX / field.offsetWidth, e.offsetY / field.offsetHeight);
+  if (e.detail > 1) field.select();
+  else field.setSelectionRange(at, at);
+});
+field.addEventListener("focus", () => {
+  leave();
+  if (place) scrollTo(0, 0);
+});
+field.setSelectionRange(field.value.length, field.value.length);
+
 // a key on our 3D sender works too
 function typed(letter) {
-  if (field.value.length >= field.maxLength) return;
-  field.value += letter;
+  const { selectionStart: a, selectionEnd: b, value, maxLength } = field, back = letter === "\b";
+  if (back) field.setRangeText("", a === b ? Math.max(0, a - 1) : a, b, "end");
+  else if (value.length - (b - a) < maxLength) field.setRangeText(letter, a, b, "end");
   field.dispatchEvent(new InputEvent("input", { data: letter }));
 }
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
-  const text = plain(field.value);
+  const text = message();
   field.setCustomValidity(text ? "" : "Type a few plain letters, then press Send.");
   if (!form.reportValidity()) return;
   field.value = text;
   field.blur();
-  stage?.play(text);
+  if (stage) stage.play(text);
+  else sent = true;
   if (![next?.typed, reading].includes(text)) run(text);
 });
 field.addEventListener("input", (e) => {
   field.setCustomValidity("");
-  const text = plain(field.value);
-  stage?.type(text, e.data);
+  form.className = "typed";
+  const text = message();
+  stage?.type(text, e.inputType?.startsWith("delete") ? "\b" : e.data);
   clearTimeout(soon);
   if (text) soon = setTimeout(run, 350, text);
 });
-const leave = () => stage?.film && stage.stop();
 $("skip").onclick = leave;
-addEventListener("keydown", (e) => e.key === "Escape" && leave());
+addEventListener("keydown", (e) => {
+  if (e.key === "Escape") leave();
+  // letters typed anywhere go into our form, a space still scrolls
+  const letter = e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey;
+  if (letter && document.activeElement === document.body && !(film ?? place)) field.focus({ preventScroll: true });
+});
 addEventListener("wheel", leave, { passive: true });
 addEventListener("touchmove", (e) => Math.abs(e.touches[0].clientY - (leave.y ?? e.touches[0].clientY)) > 30 && leave(), { passive: true });
 addEventListener("touchstart", (e) => (leave.y = e.touches[0].clientY), { passive: true });
 
-run(plain(field.value));
+run(message());
 // letters on our board need their font first
 await Promise.race([document.fonts.load("700 40px Saira"), new Promise((go) => setTimeout(go, 2500))]).catch(() => {});
 try {
-  const made = new Stage($("scene"), { calm, told, typed });
-  made.text = plain(field.value);
+  const { Stage } = await import("./stage.js"), made = new Stage(canvas, { calm, told, typed, desk, pin: lay });
+  made.text = message();
   await made.start(layout);
-  stage = $("scene").stage = made;
+  stage = canvas.stage = made;
+  stage.text = message(); // maybe other letters by now
   document.body.classList.add("live");
 } catch (e) {
   console.warn(`3D view is off, ${e.message}`);
   document.body.classList.add("flat");
 }
 if (next?.found) stage?.show(next, reel);
+if (sent) stage?.play(message());
