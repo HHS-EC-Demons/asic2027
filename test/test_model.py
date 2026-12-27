@@ -1814,6 +1814,16 @@ other:  wire in=tape0 ck=tape0
         mov x, 1
         st x, [0]
 """, {"ui0": [2500]}, end=5000)
+ask("edges skip a last stuffed bit", """
+        wire ck=ui1 out=uo0
+        mode sync stuff=2 same
+        mov p, 100
+        mov q, 40
+        mov io, 0x400F          # no bit but its last four may show
+        do 4 { p: put ; p: put }
+        mov x, t
+        st x, [0]
+""", {"ui1": [1050, 1150, 1230]}, end=3000)
 ask("other wires marked far behind", """
         wire in=tape0 ck=tape0
         mode tape
