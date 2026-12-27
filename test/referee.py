@@ -84,6 +84,7 @@ def cases():
     import onewire
     import test_aud
     import test_avr_pdi
+    import test_cjtag
     import test_can
     import test_flash
     import test_midi
@@ -333,6 +334,14 @@ def cases():
     yield ("avr_pdi", "test_avr_pdi", "pdi_host/half=30", 1e7, "avr_pdi:reset=uo0:data=io0",
            r"avr_pdi-1: ((?:LDS|LD|STS|ST|LDCS|REPEAT|STCS|KEY) .*)$",
            [x for _, _, names in test_avr_pdi.script() for x in names])
+    again = 0, 32, 0, test_cjtag.IDCODE
+    for name, test, rate, on, times in (("cjtag", "cjtag_host/half=60", 1e7, "cjtag:tckc=uo0:tmsc=io0", 1),
+                                        ("cjtag tap", "cjtag_tap/mhz=1", 1e8, "cjtag:tckc=ui0:tmsc=io0", 2),
+                                        ("cjtag tap wires", "cjtag_tap/mhz=1", 1e8,
+                                         "jtag:tdi=uo2:tdo=ui1:tck=uo0:tms=uo1", 2)):
+        yield (name, "test_cjtag", test, rate, on, r"c?jtag-1: ([DI]R TD[IO]: .*)$",
+               [x for kind, n, v, got in [*test_cjtag.scans(), *[again] * times]
+                for x in jtag_scan("IR" if kind else "DR", n, v, got)])
 
 
 def agree(got, want):
