@@ -1,6 +1,5 @@
 // our chip, a package with a lid, gold wires and a die
 import * as THREE from "three";
-import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { PIN } from "./board.js";
 import { TOP, WIDE } from "./die.js";
 import { EPOXY, GOLD, TIN, copies, leg } from "./parts.js";
@@ -27,6 +26,33 @@ export const bond = ([ax, az], [bx, bz]) => new THREE.CubicBezierCurve3(
   new THREE.Vector3(ax, SHELF + 0.01, az), new THREE.Vector3(ax * 0.97 + bx * 0.03, SHELF + 0.2, az * 0.97 + bz * 0.03),
   new THREE.Vector3(ax * 0.3 + bx * 0.7, SHELF + 0.16, az * 0.3 + bz * 0.7), new THREE.Vector3(bx, TOP + 0.004, bz));
 
+// thin tubes in one shape, each path stays in a plane that stands upright, so one side of its tube always looks across
+function tubes(paths, steps = 18, sides = 6) {
+  const at = [], up = [], wire = [], index = [], p = new THREE.Vector3(), way = new THREE.Vector3(), side = new THREE.Vector3(), over = new THREE.Vector3(), out = new THREE.Vector3();
+  for (const [i, path] of paths.entries()) {
+    side.subVectors(path.v3, path.v0).setY(0).normalize().set(-side.z, 0, side.x);
+    for (let k = 0; k <= steps; k++) {
+      path.getPoint(k / steps, p);
+      path.getTangent(k / steps, way);
+      over.crossVectors(way, side);
+      for (let j = 0; j < sides; j++) {
+        const a = j / sides * Math.PI * 2, n = at.length / 3, m = j + 1 < sides ? n + 1 : n + 1 - sides;
+        out.copy(side).multiplyScalar(Math.cos(a)).addScaledVector(over, Math.sin(a));
+        at.push(p.x + out.x * THIN, p.y + out.y * THIN, p.z + out.z * THIN);
+        up.push(out.x, out.y, out.z);
+        wire.push(i);
+        if (k < steps) index.push(n, m, n + sides, m, m + sides, n + sides);
+      }
+    }
+  }
+  const shape = new THREE.BufferGeometry();
+  shape.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
+  shape.setAttribute("normal", new THREE.Float32BufferAttribute(up, 3));
+  shape.setAttribute("wire", new THREE.Float32BufferAttribute(wire, 1));
+  shape.setIndex(index);
+  return shape;
+}
+
 // gold wires, one that comes between our camera and a close look, or too near our lens, turns thin until none of it is left
 class Wires {
   constructor(paths) {
@@ -40,10 +66,7 @@ class Wires {
         transformed -= normal * ${THIN} * (1.0 - dot(full[id >> 2], vec4(equal(ivec4(id & 3), ivec4(0, 1, 2, 3)))));`);
     };
     this.points = paths.map((path) => path.getPoints(12));
-    this.mesh = new THREE.Mesh(mergeGeometries(paths.map((path, i) => {
-      const tube = new THREE.TubeGeometry(path, 18, THIN, 6);
-      return tube.setAttribute("wire", new THREE.BufferAttribute(new Float32Array(tube.attributes.position.count).fill(i), 1));
-    })), gold);
+    this.mesh = new THREE.Mesh(tubes(paths), gold);
   }
 
   act(pace, camera, far) {
