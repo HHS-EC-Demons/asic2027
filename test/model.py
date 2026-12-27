@@ -792,7 +792,7 @@ class Model:
             at.append(b.start)
             trig = b.events[b.at].trig
             if trig in (ON_P, ON_Q, HIGH) or th.mode.limit:
-                at.append(b.due)
+                at.append(b.due + self.now - self.clock(th, self.now))     # tape may lag behind by its jumps
         at = [x for x in at if x >= c]
         return min(at) if at else None
 
