@@ -11,8 +11,8 @@
 next:   pull x, 0
         beq x, 0, reset
         pull y, 0
-        do 1 { now: ; p: c1 }
-        do 1 { p: d0 }          # start, io falls while clk is high
+        do 1 { now: ; p: }
+        do 1 { p: c1 ; p: d0 }  # start, io falls while clk is high
         mov z, 16
         jal q, send
         mov x, y
