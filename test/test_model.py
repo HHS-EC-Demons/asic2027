@@ -1910,6 +1910,14 @@ other:  mov p, 24
         mov x, stat
         st x, [0]
 """,
+    "halt meets an event": """
+        wire out=uo0 ck=uo1
+        mov p, K
+        do 2 stream { p: d0 c0 ; p: dz }
+        add y, 1
+        add y, 1
+        halt
+""",
     "idle meets a failed claim": """
         wire in=ui1 out=uo0
         mov p, K
