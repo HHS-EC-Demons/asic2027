@@ -288,3 +288,77 @@ def proved(rules, twin, todo):
     gold.want = gold.want | {f"when {n}": (n, 0) for n in rules.conditions()}
     twin.want = twin.want | {f"sure {n}": (n, 0) for n in twin.sure.values()}
     return same(names(gold, twin), source=([("s.", gold)], one), twin=([("g.", twin), ("s.", gold)], other))
+
+
+def always(rules):
+    """what always holds does so after reset, and on each clock if it did one before"""
+    gold, kept = rules.net, rules.net.want
+    if gold.run(rules.first(), EVERY, rules.usual)[rules.usual] != EVERY:
+        raise SystemExit("FAIL a rule is wrong after reset")
+    ends = gold.add([rules.usual, rules.stays], 0b1101)
+    gold.want = {"ends": (ends, 0)}
+    try:
+        return same(names(gold), always=([("s.", gold)], {"ends": [(f"s.{ends}", 0)]}), true=([], {"ends": []}))
+    finally:
+        gold.want = kept
+
+
+def early(rules, twin):
+    """registers which leave reset on another level, or on any, while it matters"""
+    first = {f: at.first for f, at in rules.net.flops.items()}
+    apart = [f for f, at in twin.flops.items() if at.first != first[f]]
+    got = rules.net.run(rules.first(), EVERY, *rules.conditions()) | {"0": 0}
+    return [f for f in apart if f not in rules.now or got[rules.now[f]]]
+
+
+class Steps:
+    """a chip on its first clocks after reset, as one piece of logic"""
+
+    def __init__(self, net, loose):
+        self.net, self.loose = net, loose
+        self.after = {f"{flop}.now": at for flop, at in net.flops.items()}
+        self.inputs = set()
+
+    def write(self, f, mark):
+        for step in range(SETTLE):
+            here = f"{mark}{step}."
+            print(f".names {here}0\n.names {here}x\n.names {here}1\n1", file=f)
+            for n, (name, low) in self.net.free.items():
+                at = self.after.get(name)
+                if at and step and (at.next != "x" or not self.loose):
+                    print(f".names {mark}{step - 1}.{at.next} {here}{n}\n1 1", file=f)
+                elif at and (at.first is not None or name.startswith("rst_s[")):
+                    print(f".names {here}{n}" + "\n1" * (at.first or name.startswith("rst_s[")), file=f)
+                else:
+                    print(f".names {self.input(name, step)} {here}{n}\n{1 - low} 1", file=f)
+            for n in self.net.order():
+                pins, table = self.net.made[n]
+                # a level nobody set may read as anything, anew at each place
+                ins = [self.input(f"open{n}.{i}", step) if p == "x" and self.loose else f"{here}{p}" for i, p in enumerate(pins)]
+                print(".names", *ins, f"{here}{n}", file=f)
+                for mix in range(1 << len(pins)):
+                    if table >> mix & 1:
+                        print("".join(str(mix >> i & 1) for i in range(len(pins))), "1", file=f)
+
+    def input(self, name, step):
+        self.inputs.add(f"{name}@{step}")
+        return f"{name}@{step}"
+
+
+def settles(rules, twin):
+    """from reset on nobody can tell both chips apart, and a few clocks later they agree wherever levels matter"""
+    gold, kept, one, other = rules.net, rules.net.want, {}, {}
+    ends = [f"{flop}.next" for flop in twin.flops]
+    gold.want = kept | {f"when {n}": (n, 0) for n in rules.conditions()}
+    sides = Steps(gold, False), Steps(twin, True)
+    for step in range(SETTLE):
+        for n in (*gold.outs, *(ends if step == SETTLE - 1 else [])):
+            when = [(f"s.{step}.{rules.after.get(n, '1')}", 0)]
+            one[f"{n}@{step}"] = [(f"s.{step}.{gold.want[n][0]}", 0), *when]
+            other[f"{n}@{step}"] = [(f"g.{step}.{twin.want[n][0]}", 0), *when]
+    try:
+        for side in sides:      # a first look only gathers names of inputs
+            side.write(open(os.devnull, "w"), "")
+        return same(sorted(sides[0].inputs | sides[1].inputs), source=([("s.", sides[0])], one), twin=([("g.", sides[1]), ("s.", sides[0])], other))
+    finally:
+        gold.want = kept
