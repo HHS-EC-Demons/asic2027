@@ -8,6 +8,8 @@ A recorder keeps last 511 changes of four wires. A guess made late replays them 
 
 Programs load through an SPI port. docs/isa.md lists every instruction, and programs/ holds examples.
 
+https://asic2027.netlify.app runs this chip in a browser, so a program can be tried without a board.
+
 ## How to test
 
 Set clk to 60 MHz and pulse rst_n low. Connect an SPI controller in mode 0, at most 7.5 MHz, to HOST_CS_N, HOST_MOSI, HOST_SCK and HOST_MISO.
