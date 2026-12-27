@@ -49,6 +49,7 @@ await Promise.all([
   [chip, 390, 844, [["chip-tall.webp", { w: 766, h: 1232, unit: 880, ...webp }]]],
 ].map(async ([{ url, ready, draw }, width, height, stills]) => {
   const page = await open(browser, width, height, { reducedMotion: "reduce", quiet: /GPU stall|GL Driver Message|KHR_parallel/ });
+  await page.route("**/*.webp", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' })); // a slow page opens over a still, which comes only now
   await page.goto(url);
   await page.waitForFunction(ready, null, { timeout: 240000 }).catch(() => fault(`no 3D view at ${url}`));
   for (const [name, how] of stills) {
