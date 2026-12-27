@@ -1,4 +1,4 @@
-/* shared by both pages */
+/* shared by all pages */
 @font-face {
   font-family: Saira;
   src: url("fonts/saira.woff2") format("woff2");
@@ -42,12 +42,75 @@ button, .button {
 }
 button:active, .button:active { transform: scale(0.97); }
 
-/* until all is here nothing scrolls or reacts, and gold fills a slot, loading.js lays this in place */
+/* until a page is loaded nothing else is there, scrolls or reacts */
 .loading { overscroll-behavior: none; touch-action: none; cursor: progress; }
-#load { display: none; position: fixed; left: 0; top: 0; z-index: 3; width: 1000px; height: 44px; transform-origin: 0 0; background: #020c07; }
-.loading #load[style] { display: block; }
-#load i { display: block; height: 100%; background: var(--gold); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.25s var(--out); }
+.loading body > :not(#load), .loading body::before { visibility: hidden; }
+.loading header > a { visibility: visible; }
+noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight: 600; }
+#load { display: none; }
 
+/* our chip, seen by our first camera in shots.js, so our 3D one comes at this place, --s is one unit of our board there,
+   light runs around its legs without an end, fast on its far side where nobody sees it, and is on each other side from this share of a lap on,
+   and gold legs tell how much is here, loading.js sets --done */
+.loading #load {
+  --u: min(100lvh, 62.5vw); --s: calc(var(--u) * 0.0558087); --w: 5; --d: 5; --h: 0.62;
+  --n: 16; --m: 16; --pitch: 0.28; --gap: 0; --reach: 0.92; --ground: 5; --lamp: 7; --tail: 3; --lap: 1.25s; --right: 0.1; --near: 0.4; --left: 0.7;
+  position: fixed; left: 50%; top: 50lvh; z-index: 3; display: block; transform-style: preserve-3d;
+  transform: perspective(calc(var(--u) * 1.41196)) rotateX(55deg) rotateZ(-22deg) translate3d(calc(var(--s) * 0.35), calc(var(--s) * -2.45), 0);
+}
+@media (max-aspect-ratio: 17/20) {
+  .loading #load {
+    --u: min(100lvh, 217.4vw); --s: calc(var(--u) * 0.0456277);
+    transform: perspective(calc(var(--u) * 1.07225)) rotateX(48deg) rotateZ(-5deg) translate3d(calc(var(--s) * -0.3), calc(var(--s) * -3.8), 0);
+  }
+}
+
+/* ground around it, and a soft light there which goes along with that on its legs */
+#load::before, #load::after { content: ""; position: absolute; left: calc(var(--x) * -1); top: calc(var(--y) * -1); width: calc(var(--x) * 2); height: calc(var(--y) * 2); }
+#load::before {
+  --x: calc(var(--s) * (var(--w) / 2 + var(--ground))); --y: calc(var(--s) * (var(--d) / 2 + var(--ground)));
+  background: radial-gradient(closest-side, #0d3f23, #0d3f2300);
+}
+#load::after {
+  --x: calc(var(--s) * var(--lamp) / 2); --y: var(--x); --a: calc(var(--s) * (var(--w) / 2 + var(--gap) + var(--reach) / 2)); --b: calc(var(--s) * (var(--d) / 2 + var(--gap) + var(--reach) / 2));
+  background: radial-gradient(closest-side, #ffb43a4d, #ffb43a00); transform: translate(calc(var(--a) * -1), calc(var(--b) * -1)); animation: go var(--lap) linear infinite;
+}
+@keyframes go { 10% { transform: translate(var(--a), calc(var(--b) * -1)); } 40% { transform: translate(var(--a), var(--b)); } 70% { transform: translate(calc(var(--a) * -1), var(--b)); } }
+
+/* its top with two sides that a visitor sees */
+#load b, #load b::before, #load b::after { position: absolute; left: 0; top: 0; width: calc(var(--s) * var(--w)); height: calc(var(--s) * var(--h)); transform-origin: 0 0; background: #0c100e; }
+#load b { left: calc(var(--s) * var(--w) / -2); top: calc(var(--s) * var(--d) / -2); height: calc(var(--s) * var(--d)); transform-style: preserve-3d; transform: translateZ(calc(var(--s) * var(--h))); background: linear-gradient(115deg, #2a302d, #171c19); }
+#load b::before, #load b::after { content: ""; }
+#load b::before { top: 100%; transform: rotateX(-90deg); }
+#load b::after { width: calc(var(--s) * var(--d)); transform: rotateZ(90deg) rotateX(-90deg); background: #1a201d; }
+
+/* legs on its far, right, near and left side, far ones are hidden, so gold starts on its right side and ends on its left one */
+#load i {
+  --turn: 0deg; --at: 0; --legs: var(--n); --half: calc(var(--d) / 2); --all: calc(var(--n) + 2 * var(--m)); --from: 0.9; --long: calc(var(--s) * var(--pitch) * var(--legs));
+  position: absolute; left: calc(var(--long) / -2); bottom: 0; width: var(--long); height: calc(var(--s) * var(--reach)); overflow: hidden; background: #2a5e42;
+  transform-origin: 50% 100%; transform: rotateZ(var(--turn)) translate3d(0, calc(var(--s) * -1 * (var(--half) + var(--gap))), calc(var(--s) * var(--h) * 0.15));
+  -webkit-mask: linear-gradient(90deg, #0000 28%, #000 0 72%, #0000 0) 0 0 / calc(100% / var(--legs)) 100%;
+  mask: linear-gradient(90deg, #0000 28%, #000 0 72%, #0000 0) 0 0 / calc(100% / var(--legs)) 100%;
+}
+#load i:nth-of-type(even) { --legs: var(--m); --half: calc(var(--w) / 2); }
+#load i:nth-of-type(2) { --turn: 90deg; --at: var(--right); --from: 0; }
+#load i:nth-of-type(3) { --turn: 180deg; --at: var(--near); --from: calc(var(--m) / var(--all)); }
+#load i:nth-of-type(4) { --turn: 270deg; --at: var(--left); --from: calc((var(--m) + var(--n)) / var(--all)); }
+#load i::before, #load i::after { content: ""; position: absolute; inset: 0; will-change: transform; }
+#load i::before { background: var(--gold); transform-origin: 0 50%; transform: scaleX(clamp(0, (var(--done, 0) - var(--from)) * var(--all) / var(--legs), 1)); transition: transform 0.25s var(--out); }
+#load i::after {
+  right: auto; width: calc(var(--s) * var(--tail)); background: linear-gradient(90deg, #ffb43a00, #ffb43a 60%, #fff3d6);
+  transform: translateX(-100%); animation: run var(--lap) linear infinite; animation-delay: calc(var(--lap) * (var(--at) - 1));
+}
+/* light passes one side in this share of a whole lap, which is its way there and its own length by all of its way */
+#load i:first-of-type::after { animation-name: pass; }
+@keyframes pass { 14%, to { transform: translateX(var(--long)); } }
+@keyframes run { 41%, to { transform: translateX(var(--long)); } }
+
+/* no light runs for calm visitors, only ground breathes while gold legs come */
+@keyframes breathe { from { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) {
-  * { transition: none !important; }
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  #load::before { animation: breathe 1.6s ease-in-out infinite alternate !important; }
+  #load::after { display: none; }
 }

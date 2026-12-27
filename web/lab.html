@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<script>document.documentElement.className = "loading"; onerror = () => (document.documentElement.className = "");</script>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>asic2027 lab</title>
 <meta name="description" content="Hide a device from our chip, or write a program for it">
@@ -15,7 +16,7 @@
 <script type="speculationrules">{ "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }</script>
 </head>
 <body>
-<div id="load" role="progressbar" aria-label="Loading"><i></i></div>
+<div id="load" role="progressbar" aria-label="Loading" aria-valuenow="0"><b></b><i></i><i></i><i></i><i></i></div>
 <header>
   <a href="./">asic2027</a>
   <nav>
@@ -26,6 +27,7 @@
 </header>
 
 <main id="race">
+  <noscript>Turn on JavaScript to run our chip</noscript>
   <h1 id="verdict" role="status">Chip is loading</h1>
   <p id="count"></p>
   <form id="device" class="panel">

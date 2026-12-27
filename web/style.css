@@ -1,15 +1,14 @@
 /* a scrollbar is there from our start, so nothing moves aside once our page opens */
 html { overflow-y: scroll; }
-/* 3D takes over from our still with one cut, both frame our board alike */
+/* 3D takes over from our loading chip with one cut, both stand at one place */
 #scene { position: fixed; inset: 0; width: 100%; height: 100lvh; touch-action: pan-y; cursor: grab; visibility: hidden; }
 .live #scene { visibility: visible; }
-/* a soft still of our board until 3D is ready, test/still.mjs draws both and stage.js frames our board alike */
-body::before { content: ""; position: fixed; inset: 0; height: 100lvh; z-index: -1; background: url(wide.webp) center / auto calc(1.9 * min(100lvh, 62.5vw)); }
+/* a soft still of our board for browsers without 3D, test/still.mjs draws both and stage.js frames our board alike */
+.flat::before { content: ""; position: fixed; inset: 0; height: 100lvh; z-index: -1; background: url(wide.webp) center / auto calc(1.9 * min(100lvh, 62.5vw)); }
 @media (max-aspect-ratio: 17/20) {
-  body::before { background-image: url(tall.webp); background-size: auto calc(1.15 * min(100lvh, 217.4vw)); }
+  .flat::before { background-image: url(tall.webp); background-size: auto calc(1.15 * min(100lvh, 217.4vw)); }
 }
 #scene:active { cursor: grabbing; }
-.loading #scene { touch-action: none; cursor: progress; }
 #scene.key { cursor: pointer; }
 
 /* our links stand in dark air above our board, scroll away with our first scene and come back with our last one */
