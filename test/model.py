@@ -961,7 +961,7 @@ class Model:
             holds = self.holds_time(th)
             th.holds = (th.holds or 0) + 1 if holds else holds
         all_say = [th.holds for th in self.threads.values()]
-        busy = max(x or 0 for x in all_say) or (None if None in all_say else 0)
+        busy = max((x or 0 for x in all_say), default=0) or (None if None in all_say else 0)
         if self.timing.exact:
             return self.moves(t, c, busy)
         if busy:
