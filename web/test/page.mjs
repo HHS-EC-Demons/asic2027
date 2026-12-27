@@ -114,13 +114,20 @@ const room = async () => {
 
 // a software GPU is slow, so pictures come from still frames
 const three = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
+let counted; // a first visit runs alone, so its files can be counted
+const alone = new Promise((done) => (counted = done));
 await Promise.all([["wide", 1280, 760, "uart"], ["phone", 390, 844, "spi"]].map(async ([size, width, height, kind]) => {
   const page = await open(three, width, height, { reducedMotion: "reduce", quiet: /GPU stall|GL Driver Message|KHR_parallel_shader_compile/ });
-  const before = loads.bytes;
+  if (size === "phone") await alone;
   await page.goto(`${home}?device=${kind}`);
   await page.waitForFunction(() => document.getElementById("scene").stage?.story, null, { timeout: 180000 })
     .catch(() => fault(`${size} has no 3D view`));
-  if (size === "wide") console.log(`first visit loads at most ${loads.bytes - before} bytes`);
+  if (size === "wide") {
+    const { files, bytes } = loads;
+    console.log(`first visit loads ${files} files with ${bytes} bytes`);
+    if (files > 16 || bytes > 1.4e6) fault("a first visit loads too much, at most 16 files with 1400000 bytes");
+    counted();
+  }
   await read(page);
   await measure(page, `front ${size}`);
   await send(page, `${size} ${kind}`, "meet me at noon");
