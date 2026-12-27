@@ -52,6 +52,24 @@ const drawn = () => {
   return stage.seen === scrollY && !stage.dirty;
 };
 
+// how bright our picture is, and how far question screens are open
+const look = () => {
+  const { stage } = document.getElementById("scene"), { lens, scene, camera, far, pose, signs, renderer } = stage, gl = renderer.getContext();
+  const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight], dots = new Uint8Array(w * h * 4);
+  lens.render(scene, camera, { focus: far, open: pose.blur, shine: 0.55 });
+  gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, dots);
+  return { light: dots.reduce((sum, v) => sum + v, 0) / dots.length, signs: signs.open.value };
+};
+
+// takes our graphics memory away and gives it back, as a phone does while a page rests
+const forget = async () => {
+  const memory = document.getElementById("scene").stage.renderer.getContext().getExtension("WEBGL_lose_context");
+  memory.loseContext();
+  await new Promise((go) => setTimeout(go, 300));
+  memory.restoreContext();
+  await new Promise((go) => setTimeout(go, 300));
+};
+
 // a software GPU is slow, so pictures come from still frames
 const three = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
 await Promise.all([["wide", 1280, 760, "uart"], ["phone", 390, 844, "spi"]].map(async ([size, width, height, kind]) => {
@@ -67,12 +85,20 @@ await Promise.all([["wide", 1280, 760, "uart"], ["phone", 390, 844, "spi"]].map(
   await page.click("#send button"); // same words once more, and our screen still shows an answer
   if (await page.evaluate(() => { const { t, story } = document.getElementById("scene").stage; return !story || t < story.done; })) fault(`${size} lost its answer`);
   await gates(page, `${size} ${kind}`);
-  const stops = await page.evaluate(() => document.getElementById("scene").stage.stops);
-  for (const [i, y] of stops.entries()) {
-    await page.evaluate((top) => scrollTo(0, top), y);
+  const stops = await page.evaluate(() => document.getElementById("scene").stage.stops), seen = [];
+  const visit = async (i) => {
+    await page.evaluate((top) => scrollTo(0, top), stops[i]);
     await page.waitForFunction(drawn, null, { timeout: 120000 }).catch(() => fault(`${size} never drew scene ${i}`));
+    return page.evaluate(look);
+  };
+  for (const i of stops.keys()) {
+    seen.push(await visit(i));
     await shoot(page, `front-${size}-${i}`, false);
   }
+  await page.evaluate(forget);
+  const light = [seen[0], await visit(0)].map((a) => a.light.toFixed(1)), { signs } = await visit(2);
+  if (Math.abs(light[0] - light[1]) > 1) fault(`${size} came back with light ${light[1]}, not ${light[0]}`);
+  if (seen[2].signs < 1 || signs < 1) fault(`${size} hides its question screens`);
   await page.close();
 }));
 await three.close();
