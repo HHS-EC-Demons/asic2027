@@ -318,6 +318,12 @@ def cases():
         "Month: 12 (December)", "Year: 26", "Date parity: OK"])
     yield ("em4100", "test_em4100", "real_rate", 1e6, "em4100:data=uo0:polarity=active-low", r"em4100-1: (Tag: .*)",
            ["Tag: 0102ABCDEF"])
+    yield ("t55xx", "test_t55xx", "real_rate", 2e6, "t55xx:data=uo0", r"t55xx-1: (\w[^:]*: .*)", [
+        "Opcode: 10", "Lock: 0", "Data: 148040", "Addr: 0", "Safer Key: 0", "Data Bit Rate: RF/64",
+        "Modulation: Manchester", "PSK-CF: RF/2", "AOR: 0", "Max-Block: 2", "PWD: 0", "ST-sequence terminator: 0",
+        "POR delay: 0"])
+    yield ("t55xx tag", "test_t55xx", "blocks", (5e6, 1e6), "em4100:data=uo0:polarity=active-low:datarate=16",
+           r"em4100-1: (Tag: .*)", ["Tag: 5E3A096533"] * 2 + [...])
 
 
 def agree(got, want):
