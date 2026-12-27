@@ -79,7 +79,7 @@ class Bench:
         cocotb.start_soon(self.watch())
         for signal in self.core.x_live, self.core.x_tid, self.core.h_stop:     # a stop may hold up a fork
             cocotb.start_soon(self.hear(signal))
-        for signal in self.core.h_ack, self.core.h_irq_clr:
+        for signal in self.core.h_ack, self.core.h_took, self.core.h_irq_clr:
             cocotb.start_soon(self.serve(signal))
         cocotb.start_soon(self.answer())
         for signal in self.core.t_live, self.core.tl:
@@ -103,11 +103,14 @@ class Bench:
             await ReadOnly()
             if str(signal.value) != "1":
                 continue
-            done = {"start": x.h_took, "reg": x.h_rgo} | dict.fromkeys(("push", "pull", "dmem_rd", "dmem_wr"), x.h_mem)
-            kinds = ["irq_clr"] if signal is x.h_irq_clr else [
-                k for k in ASKS if str(getattr(h, "h_" + k).value) == "1" and str(done.get(k, x.h_ack).value) == "1"]
-            if signal is x.h_ack and str(x.t_ack.value) == "1":
-                kinds.append("tape")
+            if signal is x.h_ack:
+                done = {"reg": x.h_rgo} | dict.fromkeys(("push", "pull", "dmem_rd", "dmem_wr"), x.h_mem)
+                kinds = [k for k in ASKS[1:]
+                         if str(getattr(h, "h_" + k).value) == "1" and str(done.get(k, x.h_ack).value) == "1"]
+                if str(x.t_ack.value) == "1":
+                    kinds.append("tape")
+            else:
+                kinds = ["start" if signal is x.h_took else "irq_clr"]
             if "stop" in kinds:
                 for name in "alive", "fill", "refute":
                     self.near[f"stop {name}"] += int(getattr(x, name).value) & int(h.h_wdata.value) > 0
