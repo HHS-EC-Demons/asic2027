@@ -254,17 +254,38 @@ function memory(block, light) {
 
 // ---- where each thread lives, middle of its bigger half ----
 function middles({ cells, own }) {
-  const lists = Array.from({ length: SLOTS }, () => []);
-  for (let c = 0; c < cells.n; c++) if (own[c] < SLOTS) lists[own[c]].push([cells.site[c] * SITE, cells.row[c] * ROW]);
-  return lists.map((list) => {
-    if (!list.length) return null;
-    let mids = [list.reduce((a, b) => (b[1] < a[1] ? b : a)), list.reduce((a, b) => (b[1] > a[1] ? b : a))], parts;
-    for (let i = 0; i < 12; i++) {
-      parts = [[], []];
-      for (const p of list) parts[Number(Math.hypot(p[0] - mids[0][0], p[1] - mids[0][1]) > Math.hypot(p[0] - mids[1][0], p[1] - mids[1][1]))].push(p);
-      mids = parts.map((part, j) => (part.length ? [0, 1].map((k) => part.reduce((s, p) => s + p[k], 0) / part.length) : mids[j]));
+  const all = Array.from({ length: SLOTS }, () => [[], []]);
+  for (let c = 0; c < cells.n; c++) {
+    if (own[c] >= SLOTS) continue;
+    all[own[c]][0].push(cells.site[c] * SITE);
+    all[own[c]][1].push(cells.row[c] * ROW);
+  }
+  return all.map(([x, y]) => {
+    if (!x.length) return null;
+    let low = 0, high = 0, na, nb;
+    for (let i = 1; i < y.length; i++) {
+      if (y[i] < y[low]) low = i;
+      if (y[i] > y[high]) high = i;
     }
-    return parts[0].length > parts[1].length ? mids : mids.reverse();
+    let [ax, ay, bx, by] = [x[low], y[low], x[high], y[high]];
+    for (let round = 0; round < 12; round++) {
+      let sx = 0, sy = 0, tx = 0, ty = 0;
+      na = nb = 0;
+      for (let i = 0; i < x.length; i++) {
+        if ((x[i] - ax) ** 2 + (y[i] - ay) ** 2 > (x[i] - bx) ** 2 + (y[i] - by) ** 2) {
+          tx += x[i];
+          ty += y[i];
+          nb++;
+        } else {
+          sx += x[i];
+          sy += y[i];
+          na++;
+        }
+      }
+      if (na) [ax, ay] = [sx / na, sy / na];
+      if (nb) [bx, by] = [tx / nb, ty / nb];
+    }
+    return na > nb ? [[ax, ay], [bx, by]] : [[bx, by], [ax, ay]];
   });
 }
 
