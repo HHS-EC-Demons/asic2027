@@ -4,7 +4,7 @@
 /* a soft still of our board until 3D is ready, test/still.mjs draws both and stage.js frames our board alike */
 body::before { content: ""; position: fixed; inset: 0; height: 100lvh; z-index: -1; background: url(wide.webp) center / auto calc(1.9 * min(100lvh, 62.5vw)); }
 @media (max-aspect-ratio: 17/20) {
-  body::before { background-image: url(tall.webp); background-size: auto 100lvh; }
+  body::before { background-image: url(tall.webp); background-size: auto calc(1.15 * min(100lvh, 217.4vw)); }
 }
 #scene:active { cursor: grabbing; }
 #scene.key { cursor: pointer; }
@@ -16,26 +16,29 @@ main { position: relative; pointer-events: none; }
 section { height: 100svh; }
 section:last-child { height: 200svh; }
 
-/* words stand in one corner and change with a cut, a next one slides in from behind an edge */
-.words { position: fixed; left: var(--edge); bottom: clamp(24px, 6svh, 56px); clip-path: inset(0 0 100%); translate: 0 100%; }
-.on .words { clip-path: inset(-60px); translate: 0; transition: clip-path var(--quick) var(--out), translate var(--quick) var(--out); }
-h1, h2 { font-size: clamp(26px, 3vw, 44px); font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; text-shadow: 0 0 22px rgb(2 14 8 / 0.9), 0 1px 5px rgb(2 14 8 / 0.7); }
+/* words of our scenes are things in our 3D world, words.js lays these there, so here they are only read aloud */
+h1, h2, #answer { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
-form { margin-top: 12px; width: min(300px, 100vw - 2 * var(--edge)); display: flex; background: var(--silk); border-radius: 12px; padding: 4px; box-shadow: 0 8px 28px rgb(2 14 8 / 0.5); }
-input { flex: 1; min-width: 0; border: 0; background: none; color: var(--ink); font: 600 16px/1.25 Saira, system-ui, sans-serif; padding: 8px 12px; }
+/* our form is a sheet over our 3D sender, 100 of its pixels are one unit there and main.js lays this sheet in place */
+form { position: fixed; left: 0; top: 0; width: 420px; height: 420px; transform-origin: 0 0; }
+form:not([style]) { display: none; }
+form > * { position: absolute; }
+[data-scene="0"] form > * { pointer-events: auto; }
+input { left: 13px; top: 23px; width: 394px; height: 148px; border: 0; padding: 0 16px; border-radius: 0; background: #070b09; box-shadow: 0 0 0 9px #070b09; color: var(--gold); font: 700 50px/1 Saira, system-ui, sans-serif; text-align: center; opacity: 0; }
 input:focus-visible { outline: none; }
-form:has(input:focus) { outline: 2px solid var(--gold); outline-offset: 2px; }
-.on :is(label, form) { pointer-events: auto; }
-/* our screen says what our chip read, so words appear here only when something went wrong or without 3D */
-#answer { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-:is([data-state="failed"], .flat) #answer { position: static; width: auto; height: auto; min-height: 1.35em; clip-path: none; margin-top: 10px; font-weight: 600; text-shadow: 0 1px 10px rgb(2 14 8 / 0.9); }
+/* our 3D screen shows its letters, so this one is seen only without 3D, and over our still once a visitor uses it */
+body:not(.live) :is(input:focus, .typed input), .flat input { opacity: 1; }
+form button { left: 287px; top: 320px; width: 126px; height: 80px; background: none !important; color: transparent; border-radius: 6px; }
+form button::after { content: ""; position: absolute; inset: -8px -30px -44px -8px; } /* a thumb hits a bit beside it too */
+
+/* our 3D screen says what our chip read, so words stand here only when something went wrong or without 3D */
+:is([data-state="failed"], .flat) #answer { position: fixed; left: var(--edge); bottom: clamp(24px, 6svh, 56px); width: auto; height: auto; max-width: min(420px, 100vw - 2 * var(--edge)); clip-path: none; font-weight: 600; text-shadow: 0 1px 10px rgb(2 14 8 / 0.9); }
 
 /* ---- while our film runs ---- */
 #skip { position: fixed; z-index: 3; right: var(--edge); top: 12px; visibility: hidden; }
 .film #skip { visibility: visible; }
 .film nav { visibility: hidden; }
-:is(#skip, form button)::after { content: ""; position: absolute; inset: -6px; } /* a thumb hits a bit beside it too */
-form button { position: relative; }
+#skip::after { content: ""; position: absolute; inset: -6px; }
 
 /* ---- without 3D ---- */
 .flat section + section { display: none; }

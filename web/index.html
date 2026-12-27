@@ -17,26 +17,27 @@
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{ "imports": { "three": "./three/three.module.js", "three/addons/": "./three/addons/" } }</script>
+<link rel="modulepreload" href="three/three.core.js">
+<link rel="modulepreload" href="three/three.module.js">
+<link rel="modulepreload" href="stage.js">
 <script type="module" src="main.js"></script>
 </head>
-<body data-state="busy">
+<body data-state="busy" data-scene="0">
 <canvas id="scene" aria-hidden="true"></canvas>
 <header>
   <a href="./">asic2027</a>
   <nav><a href="lab.html">Lab</a><a href="https://github.com/HHS-EC-Demons/asic2027">Code</a></nav>
 </header>
 <main>
-  <section class="on">
-    <div class="words">
-      <h1><label for="message">Say hi to our chip</label></h1>
-      <form id="send"><input id="message" name="message" value="hello chip" maxlength="32" required autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button>Send</button></form>
-      <p id="answer" role="status"></p>
-    </div>
+  <section>
+    <h1><label for="message">Say hi to our chip</label></h1>
+    <form id="send"><input id="message" name="message" value="hello chip" maxlength="32" required autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="send"><button>Send</button></form>
+    <p id="answer" role="status"></p>
   </section>
-  <section><h2 class="words">Listening</h2></section>
-  <section><h2 class="words">Guessing</h2></section>
-  <section><h2 class="words">Reading</h2></section>
-  <section><h2 class="words">Switching</h2></section>
+  <section><h2>Listening</h2></section>
+  <section><h2>Guessing</h2></section>
+  <section><h2>Reading</h2></section>
+  <section><h2>Switching</h2></section>
 </main>
 <button type="button" id="skip" tabindex="-1" aria-hidden="true">Skip</button>
 </body>
