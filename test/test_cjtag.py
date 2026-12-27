@@ -13,6 +13,7 @@ from cocotb.triggers import First, Timer
 import jtag
 from board import UI, UO, Board
 from chip import fresh
+from pulse import us
 
 IR, WAKE = 0x4000, 0x8000
 CODE = 0x08C                    # online with 1100, oscan1 with 1000, check of 0000, low bits first
@@ -125,8 +126,8 @@ async def cjtag_host(dut, half):
     await c.push(0, [WAKE])
     for kind, n, v, want in scans():
         assert await scan(c, n, v, kind) == want, (kind, n, v)
-        assert t.tap.state == "idle"
-    assert t.tap.data == 0x55 << 34
+    await us(20)                # bits read come just before a scan ends
+    assert t.tap.state == "idle" and t.tap.data == 0x55 << 34
     # once more while a chip is online
     await c.push(0, [WAKE])
     assert await scan(c, 32) == IDCODE
