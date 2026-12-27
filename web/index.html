@@ -12,14 +12,15 @@
 <meta name="theme-color" content="#04120b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' rx='1.5' fill='%231c7a45'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%23ffb43a'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="wide.webp" as="image" type="image/webp" media="(min-aspect-ratio: 17/20)">
-<link rel="preload" href="tall.webp" as="image" type="image/webp" media="(max-aspect-ratio: 17/20)">
+<link rel="preload" href="wide.webp" as="image" type="image/webp" fetchpriority="high" media="(min-aspect-ratio: 17/20)">
+<link rel="preload" href="tall.webp" as="image" type="image/webp" fetchpriority="high" media="(max-aspect-ratio: 17/20)">
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{ "imports": { "three": "./three/three.module.js", "three/addons/": "./three/addons/" } }</script>
 <link rel="modulepreload" href="three/three.core.js">
 <link rel="modulepreload" href="three/three.module.js">
 <link rel="modulepreload" href="stage.js">
+<link rel="modulepreload" href="core.js">
 <script type="module" src="main.js"></script>
 <script type="speculationrules">{ "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }</script>
 </head>
