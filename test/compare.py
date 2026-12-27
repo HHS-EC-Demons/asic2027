@@ -17,6 +17,7 @@ OUT = {i: f"uio{i}" for i in range(8)} | {8 + i: f"uo{i}" for i in range(6)}
 PACES = [Timing(3, 3), Timing(18, 18), Timing(3, 18, 1), Timing(3, 8, 2), Timing(6, 12, 3)]
 MORE = [Mixed(3, 18, i) for i in range(40)]
 LATER = 20000           # clocks after which a result has to be the same still
+REGS = {"x": 0, "y": 1, "z": 2, "p": 3, "q": 4, "h": 7, "pins": 8, "mode": 9, "guard": 10}      # a host reads five
 
 
 class Host(Chip):
@@ -55,6 +56,9 @@ class Bench:
         ends = [(int(x.rp[q].value), int(x.wp[q].value)) for q in range(8)]
         return status, {q: [int(self.data[128 + 16 * q + i % 16].value) for i in range(r, r + (w - r) % 32)]
                         for q, (r, w) in enumerate(ends) if r != w}
+
+    def registers(self, slot):
+        return [int(getattr(self.core.slot[slot].t, name).value) for name in REGS]
 
     def clock(self):
         """rising edges since reset ended"""
@@ -203,9 +207,11 @@ async def on_rtl(b, case, load=True):
     s.mem = {a: int(b.data[a].value) for first, n in case.mem for a in range(first, first + n)}
     if case.peek:
         s.status, s.queues = b.state()
+        busy = {slot for slot, k, _, _ in s.issued if k > b.clock() - 5}
+        s.regs = {t: b.registers(t) for t in range(16) if s.status["alive"] >> t & 1 and t not in busy}
     else:
         s.status = await c.status()
-    s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
+        s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
     end = b.clock()
     await c.cycles(100)
     s.awake = {slot for k, (slot, _, _) in b.issued.items() if k >= end}
@@ -233,7 +239,7 @@ def on_model(case, rtl, timing, kind=Model):
     m.run(zero + case.end)
     if timing.exact:
         m.settle()
-    s = results(m, case)
+    s = results(m, case, rtl)
     s.trace = tidy(m.trace)
     if timing.exact:
         s.stuck = [t for t, th in m.threads.items()
@@ -242,7 +248,7 @@ def on_model(case, rtl, timing, kind=Model):
         return s
     # a host reads slowly, so results that still change have no value
     m.run(zero + case.end + LATER)
-    end = results(m, case)
+    end = results(m, case, rtl)
     for name in ("mem", "regs", "queues"):
         old, new = getattr(s, name), getattr(end, name)
         setattr(s, name, {k: v if new.get(k) == v else object() for k, v in old.items()} | {
@@ -252,14 +258,14 @@ def on_model(case, rtl, timing, kind=Model):
     return s
 
 
-def results(m, case):
+def results(m, case, rtl):
     ids = {**m.done, **m.threads}
     s = Seen()
     s.status = {"irq": [m.irq], "alive": [int(t in m.threads) for t in range(16)],
                 "solo": [int(t in m.threads and m.threads[t].alone) for t in range(16)],
                 "late": [ids[t].late if t in ids else None for t in range(16)]}
     s.mem = {a: m.mem[a] for first, n in case.mem for a in range(first, first + n)}
-    s.regs = {t: ids[t].r[:5] if t in ids else None for t in case.regs}
+    s.regs = {t: [ids[t].r[i] for i in REGS.values()] if t in ids else None for t in rtl.regs}
     s.queues = {q: list(v) for q, v in enumerate(m.queues) if v}
     return s
 
@@ -300,9 +306,8 @@ def differences(rtl, models):
     for a in rtl.mem:
         look(f"mem {a}", rtl.mem[a], [m.mem[a] for m in models])
     for t, r in rtl.regs.items():
-        for i in range(5):
-            look(f"thread {t} {'xyzpq'[i]}", r[i], [m.regs[t][i] if isinstance(m.regs[t], list)
-                                                    else None for m in models])
+        for i, (name, v) in enumerate(zip(REGS, r)):
+            look(f"thread {t} {name}", v, [m.regs[t][i] if isinstance(m.regs[t], list) else None for m in models])
     for q in set(rtl.queues).union(*(m.queues for m in models)):
         rows = [m.queues.get(q, []) for m in models]
         got = rtl.queues.get(q, [])
