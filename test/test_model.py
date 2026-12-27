@@ -1345,6 +1345,43 @@ other:  do 1 { p: }
         push 1, x
 """, {"ui0": [100, 700, 1500, 2500]}, end=6000)
 
+ask("parity of two ones", """
+        mov x, 0x0101
+        par x, x, 0xFF0F
+        st x, [0]
+""")
+# what a copy does before it ends reaches nobody
+for name, act in {"push": "push 1, x", "pull": "pull x, 2", "pin": "pin uo1, low", "spawn": "spawn other",
+                  "irq": "irq"}.items():
+    ask(f"{name} of a wrong guess", f"""
+        wire in=ui1
+        mov x, 77
+        push 2, x
+        mov p, 300
+        fork 2
+        bne x, 0, wrong
+        do 2 {{ p: }}
+        pull y, 2
+        st y, [0]
+        halt
+wrong:  do 1 stream {{ p: is1 }}      # fails at 300
+        {act}
+        halt
+other:  st x, [1]
+""")
+ask("io written twice by rivals", """
+        wire out=uo0
+        mov p, 40
+        fork 2
+        do 4 stream { p: put }
+        mov io, 5
+        mov io, 3
+        mov io, 9
+        claim x == 0
+        sync
+        st x, [0]
+""")
+
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
     "write meets delivery": """
