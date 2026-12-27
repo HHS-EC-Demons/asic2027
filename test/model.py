@@ -819,6 +819,8 @@ class Model:
         self.levels(levels, c + off)
         self.active = True
         if not t:
+            if plays:
+                self.odd.append(f"tape is behind at {c} without a recording")
             return
         at = c + off + t["lag"]
         ends = [k for k, _ in t["changes"][1:]] + [c]

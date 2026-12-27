@@ -1507,6 +1507,7 @@ other:  wire out=net0
         do 2 {{ p: d0 ; p: d1 }}
 """, {w: [100, 340, 700]} if w != "net0" else {}, end=4000)
 ask("rewind without a mark", """
+        wire in=tape0, out=uo1
         mode tape
         mov h, bad
         rewind 1
@@ -1515,7 +1516,36 @@ ask("rewind without a mark", """
         halt
 bad:    mov x, 2
         st x, [0]
+        mov p, 100
+        do 2 { p: d0 get ; p: d1 }
+        mov x, io
+        st x, [1]
 """)
+ask("rewind to a lost mark", """
+        spawn noise
+        mark net0
+        pull x, 1
+        wire ck=tape1
+        mode tape
+        mov h, bad
+        rewind 1
+        mov x, 1
+        st x, [0]
+        halt
+bad:    do 1 { edge: }
+        mov x, 2
+        st x, [0]
+        halt
+noise:  wire out=net0
+        mov p, 6
+        mov z, 40
+flips:  do 16 { p: dflip }
+        dec z, flips
+        push 1, z
+        wire out=net1
+        mov p, 1000
+        do 1 { p: d0 }
+""", end=9000)
 ask("tape wires without a mark", "mode tape\n mov p, 50\n" + "".join(f"""
         wire in=tape{i}
         do 1 {{ p: get }}
