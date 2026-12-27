@@ -4,7 +4,7 @@ on:
   push:
     branches: [trial]
     paths:
-      - web/test/phone.mjs
+      - web/test/why.mjs
       - .github/workflows/web.yaml
   workflow_dispatch:
 
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [iphone, mac, macmove]
+        kind: [iphone, macmove]
     steps:
       - uses: actions/checkout@v7
       - run: sw_vers; xcodebuild -version; xcrun simctl list devices available | grep -E "^--|iPhone" | tail -20
@@ -34,4 +34,4 @@ jobs:
           time xcrun simctl bootstatus $id -b | tail -2
           time xcrun simctl openurl $id https://example.com
           sleep 30
-      - run: node web/test/phone.mjs ${{ matrix.kind }}
+      - run: node web/test/why.mjs ${{ matrix.kind }}
