@@ -140,6 +140,52 @@ PROGRAMS = {
         mov io, 0x6666
         do 16 stream { p: put }
 here:   jmp here
+""",
+    # one leaves levels, a word and a guard behind, and one checks for these
+    "used": """
+        jmp old
+        wire in=ui1 out=net0
+        mov p, 40
+        mov h, bad
+        mov io, 9               # blocks on a word left there
+        do 1 { p: isflip }      # ui1 is high, and no get came before
+        do 1 { p: dflip }       # from low to high
+        wire in=net0
+        do 1 { p: is1 }
+        push 1, p
+        halt
+bad:    mov x, 99
+        push 1, x
+        halt
+old:    wire in=ui1 out=net0
+        mov p, 40
+        do 1 { p: d1 get }
+        mov io, 5
+        guard ui1 high
+        push 1, id
+        halt
+""",
+    # one of three counters, and all ways to wait
+    "waits": """
+        jmp count
+        pull x, 0               # an empty queue
+        jmp fill                # a full one
+        mov x, io               # no word comes
+        jmp twice               # no burst takes a first word
+        jmp rivals              # both stay
+        do 1 { rise: }          # no edge comes
+fill:   push 1, x
+        jmp fill
+twice:  mov io, x
+        jmp twice
+rivals: fork 2
+        solo
+count:  pull z, 2
+        mov y, now
+loop:   dec z, loop
+        sub x, now, y
+        push 3, x
+        jmp count
 """}
 
 
@@ -193,3 +239,26 @@ async def stop_beside_a_fork(dut):
         await stop
         await c.cycles(60)
         assert await c.frame(8, read=1) == [0], f"edge {k} clocks after a frame starts"
+
+
+@cocotb.test()
+async def used_slot(dut):
+    """a thread finds nothing of one that had its slot before"""
+    c = await chip(dut, text("used"))
+    assert await c.pull(1) == [0]
+    await c.go(1)
+    assert await c.pull(1) == [40]
+
+
+@cocotb.test()
+async def blocked_threads(dut):
+    """threads that wait take no turns from three that count"""
+    c = await chip(dut, text("waits"))
+    for pc in 0, 0, 1, 2, 3, 4, 5, 6:
+        await c.go(pc)
+    for q in 0, 1:
+        await c.push(2, [1000] * 3)
+        await c.reg(q, 0)           # a last queue number stays on wires inside
+        await c.cycles(3500)
+        for took in await c.pull(3, 3):
+            assert 3003 <= took < 3010      # 1001 instructions, each after 3 clocks
