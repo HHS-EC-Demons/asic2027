@@ -29,6 +29,7 @@ let source = null; // text of number.s
 let drawing = null; // strokes in dots of our pad, bytes our chip gets, null for none, and n grows with each change
 let used = true; // an example or a drawing already sent, a next stroke starts over
 let line = null; // what a pen is at right now
+let before = []; // strokes and used as this pen came down
 let soon = 0; // timer until a drawing goes to our chip
 let newest = 0; // number of our newest run, older ones say nothing
 let reading = 0; // n of its drawing until our chip has read it
@@ -159,6 +160,8 @@ function put(strokes) {
 // one of our own numbers in a relaxed hand
 const example = (digit) => put(SAMPLES[digit].map((stroke) => stroke.map(([x, y]) => [COLS / 2 + (x - 0.5) * 80, ROWS / 2 + (y - 0.5) * 80])));
 
+const long = (path) => path.reduce((sum, [x, y], i) => sum + (i && Math.hypot(x - path[i - 1][0], y - path[i - 1][1])), 0);
+
 // goes to our chip once a hand rests
 function changed(wait = 350) {
   if (document.body.dataset.state === "failed") document.body.dataset.state = "busy";
@@ -180,6 +183,7 @@ pad.addEventListener("pointerdown", (e) => {
   pad.setPointerCapture(e.pointerId);
   leave();
   line = [point(e)];
+  before = [drawing.strokes, used];
   put([...used ? [] : drawing.strokes, line]);
   used = false;
   changed();
@@ -195,6 +199,10 @@ pad.addEventListener("pointermove", (e) => {
 for (const name of ["pointerup", "pointercancel"]) {
   pad.addEventListener(name, () => {
     if (!line) return;
+    if (long(line) < 3) { // a mere touch changes nothing
+      put(before[0]);
+      used = before[1];
+    }
     line = null;
     changed();
   });

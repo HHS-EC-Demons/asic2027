@@ -208,5 +208,20 @@ await page.click("#send button");
 await page.click("#send button:last-child");
 const hint = await page.textContent("#answer");
 if (hint !== "Draw a number first, then press Send." || !(await page.evaluate(() => document.getElementById("answer").offsetWidth > 99))) fault(`empty pad said ${hint}`);
+
+// a mere touch changes nothing
+const pad = await page.locator("#pad").boundingBox(), pen = async (...path) => {
+  for (const [i, [x, y]] of path.entries()) {
+    await page.mouse.move(pad.x + pad.width * x, pad.y + pad.height * y, { steps: 5 });
+    if (!i) await page.mouse.down();
+  }
+  await page.mouse.up();
+};
+const ink = () => page.evaluate(() => document.getElementById("pad").toDataURL());
+await page.click("#send button");
+await pen([0.3, 0.2], [0.3, 0.8]);
+const one = await ink();
+await pen([0.8, 0.3]);
+if (await ink() !== one) fault("a touch leaves a dot");
 await plain.close();
 end("front page works");
