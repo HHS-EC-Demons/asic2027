@@ -263,9 +263,11 @@ async def on_rtl(b, case, load=True):
     else:
         s.status = await c.status()
         s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
-    end = b.clock()
-    await c.cycles(100)
-    s.awake = {slot for k, (slot, _, _) in b.issued.items() if k >= end}
+    end, stays = b.clock(), 0xFFFF
+    for _ in range(100):
+        await c.cycles(1)
+        stays &= int(b.core.alive.value)
+    s.awake = {t for t in range(16) if not stays >> t & 1} | {t for k, (t, _, _) in b.issued.items() if k >= end}
     if not case.peek:
         s.queues = {q: [v for v in await c.pull(q, 16) if v is not None]
                     for q in range(8) if s.status["queues"] >> q & 1}
