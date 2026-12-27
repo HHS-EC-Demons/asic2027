@@ -209,7 +209,7 @@ async def cjtag_tap(dut, mhz):
     for code in None, CODE ^ 1, CODE ^ 0x80, 0:
         if code is not None:
             await h.pick(code)
-        for v in 1, 0, 1, 1, 0, 0:
+        for v in 1, 1, 1, 1, 1, 0:
             await h.pulse(v)
     assert t.count == 0
     await h.escape(10)
@@ -234,7 +234,7 @@ async def cjtag_tap(dut, mhz):
     for n in 4, 10:
         await h.escape(n)
         before = t.count
-        for v in 1, 0, 1, 1, 0, 0:
+        for v in 1, 1, 1, 1, 1, 0:
             await h.pulse(v)
         assert t.count == before
         await h.pick(CODE | CHECK)

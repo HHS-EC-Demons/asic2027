@@ -7,7 +7,7 @@
         mode lsb
         wire in=uio0 ck=uo0 out=uio0
         mov p, HALF
-        do 1 { now: d0 c1 }
+        do 1 { now: c0 }
 next:   pull z, 0
         bset z, 15, wake
         mov y, 0b1001           # select dr, capture, shift
