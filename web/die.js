@@ -7,6 +7,8 @@ export const WIDE = 3.4; // die on our board
 export const TOP = 0.27;
 const ACROSS = 2048; // texels in one line of a wire table
 const PER = 256; // nets in one line
+const CROWD = 600; // nets that switch at once until each gives half its light
+const FADE = 2.5; // how fast that light goes again
 const GOLD = "vec3(1.0, 0.58, 0.14)", EMBER = "vec3(1.0, 0.36, 0.04)";
 // a round place where a close look shows real shapes, 1 inside
 const HOLE = "uniform vec3 hole; float inside(vec2 um) { return clamp((hole.z - distance(um, hole.xy)) / 12.0, 0.0, 1.0); }";
@@ -116,14 +118,14 @@ function city(die, light) {
         vUm = transformed;
         vRoof = vec2(normal.z, seed);`);
     s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-      ${PHOTO} varying vec4 vNet; varying vec3 vMe, vUm; varying vec2 vRoof; uniform float dim;`)
+      ${PHOTO} varying vec4 vNet; varying vec3 vMe, vUm; varying vec2 vRoof; uniform float dim, gain;`)
       .replace("#include <map_fragment>", `
         float side = 1.0 - step(0.5, vRoof.x);
         diffuseColor.rgb = seen(vUm.xy) * mix(1.5, 0.5, side);`)
       .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
         vec3 warm = mix(${EMBER}, ${GOLD}, vRoof.y);
         float lit = vMe.x * (0.1 + vNet.g * 0.9 + step(0.86, vRoof.y) * 0.5) * (1.0 + vMe.z * 1.4) + vNet.g * 0.5;
-        totalEmissiveRadiance += warm * (lit * mix(1.0, 0.55, side) + vNet.r * vNet.r * 2.6) * dim;
+        totalEmissiveRadiance += warm * (lit * mix(1.0, 0.55, side) + vNet.r * vNet.r * 2.6 * gain) * dim;
         totalEmissiveRadiance += vec3(1.0, 0.2, 0.04) * vMe.y * (0.5 + side);`)
       .replace("#include <opaque_fragment>", "outgoingLight *= dim; // our city goes dark around a close look\n#include <opaque_fragment>");
   };
@@ -158,12 +160,12 @@ function trails(light, most) {
         vFar = (float(of.z) + (position.x + 0.5) * reach / 0.11) * 0.11;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(um, high, 1.0);
       }`,
-    fragmentShader: `varying vec2 vAt, vUm; varying float vFar, vGlow; uniform float dim; ${HOLE}
+    fragmentShader: `varying vec2 vAt, vUm; varying float vFar, vGlow; uniform float dim, gain; ${HOLE}
       void main() {
         float age = -log(max(vGlow, 0.004)); // 0 as a net switches, light needs time to get along its wire
-        float front = age * 900.0, on = smoothstep(vFar - 6.0, vFar, front) * vGlow;
+        float front = age * ${(6300 / FADE).toFixed(1)}, on = smoothstep(vFar - 6.0, vFar, front) * vGlow;
         float edge = 1.0 - vAt.x * vAt.x;
-        gl_FragColor = vec4(mix(${EMBER}, ${GOLD}, on) * on * edge * 1.7 * dim * (1.0 - inside(vUm)), 1.0);
+        gl_FragColor = vec4(mix(${EMBER}, ${GOLD}, on) * on * edge * 1.7 * gain * dim * (1.0 - inside(vUm)), 1.0);
       }`,
   }));
   mesh.frustumCulled = false;
@@ -252,7 +254,7 @@ export class Die {
       about: { value: table(die.wire.about, ACROSS, 4, THREE.RGBAIntegerFormat, "RGBA16UI") } };
     this.light = {
       ...tables, slots, nets: { value: this.nets }, size: { value: new THREE.Vector2(die.width, die.height) }, rise: { value: 1 },
-      pixel: { value: 0.001 }, k: { value: this.k }, hole: { value: new THREE.Vector3(0, 0, -99) }, dim: { value: 1 },
+      pixel: { value: 0.001 }, k: { value: this.k }, hole: { value: new THREE.Vector3(0, 0, -99) }, dim: { value: 1 }, gain: { value: 1 },
       photo: { value: bake(renderer, die, tables, Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize)) },
     };
     this.group = new THREE.Group();
@@ -295,13 +297,15 @@ export class Die {
 
   act(dt, height, fov) {
     const { glow, busy, dots, live, trails: { mesh, list }, die: { from } } = this;
-    const fade = Math.exp(-dt * 7), slow = Math.exp(-dt * 0.9);
+    const fade = Math.exp(-dt * FADE), slow = Math.exp(-dt * 0.9);
+    let fresh = 0;
     for (let i = 0, j = 0; i < glow.length; i++, j += 4) {
-      glow[i] *= fade;
+      fresh += (glow[i] *= fade) ** 2;
       busy[i] *= slow;
       dots[j] = glow[i] * 255;
       dots[j + 1] = busy[i] * 255;
     }
+    this.light.gain.value = 1 / (1 + fresh / CROWD); // many lights at once share our brightness, so a busy clock never flashes
     this.nets.needsUpdate = true;
     for (const m of this.memories) m.act(dt);
     let n = 0, kept = 0;

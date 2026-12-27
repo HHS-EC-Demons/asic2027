@@ -137,8 +137,8 @@ export class Stage {
     this.lamps = new Lamps(scene);
     this.screen = new Screen(scene, { ...SCREEN, low: 0.35, high: 1.15, wide: SCREEN.w - 0.4 });
     await rest();
-    const slots = this.slots = { value: Array.from({ length: SLOTS }, () => new THREE.Vector3()) };
-    const die = this.die = new Die(renderer, layout, { small: this.small, slots });
+    const [slots, soft] = [this.slots, this.soft] = [0, 1].map(() => ({ value: Array.from({ length: SLOTS }, () => new THREE.Vector3()) }));
+    const die = this.die = new Die(renderer, layout, { small: this.small, slots: soft });
     this.homes = die.homes.map((h) => h?.[0] ?? die.at(layout.width / 2, layout.height / 2));
     await rest();
     this.chip = new Chip(scene, die);
@@ -307,11 +307,13 @@ export class Stage {
 
   act(dt) {
     const { story, t, chip, die, signals, lamps, signs, sender, screen, clock } = this;
+    const soft = this.calm ? 1 : 1 - Math.exp(-dt * 6); // cells follow slowly, so quick rounds never flash
     for (let i = 0; i < SLOTS; i++) {
       const [light, spark, glory] = story ? story.slotAt(i, t) : [0, 0, 0];
       this.slots.value[i].set(light, spark, glory);
+      this.soft.value[i].lerp(this.slots.value[i], soft);
       lamps.set(i, light, spark, glory);
-      if (light) signs.write(i, story.signAt(i, t), dt);
+      if (light) signs.write(i, story.signAt(i, t));
     }
     this.gates(dt);
     this.close.act(dt, { far: this.far / die.k, here: !this.film && this.scroll > this.stops[2], camera: this.camera, height: this.canvas.height });
