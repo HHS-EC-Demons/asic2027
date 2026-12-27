@@ -42,6 +42,12 @@ button, .button {
 }
 button:active, .button:active { transform: scale(0.97); }
 
+/* until all is here nothing scrolls or reacts, and gold fills a slot, loading.js lays this in place */
+.loading { overscroll-behavior: none; touch-action: none; cursor: progress; }
+#load { display: none; position: fixed; left: 0; top: 0; z-index: 3; width: 1000px; height: 44px; transform-origin: 0 0; background: #020c07; }
+.loading #load[style] { display: block; }
+#load i { display: block; height: 100%; background: var(--gold); transform: scaleX(0); transform-origin: 0 50%; transition: transform 0.25s var(--out); }
+
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
