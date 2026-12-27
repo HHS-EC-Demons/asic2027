@@ -23,12 +23,12 @@ jobs:
       - uses: actions/checkout@v7
       - run: sw_vers; xcodebuild -version; xcrun simctl list devices available | grep -E "^--|iPhone" | tail -20
       - run: sudo safaridriver --enable
-      - if: matrix.kind == 'macmove' || matrix.kind == 'lost'
+      - if: matrix.kind == 'macmove' || matrix.kind == 'lost' || matrix.kind == 'livemac'
         run: |
           defaults read com.apple.universalaccess reduceMotion || true
           defaults write com.apple.universalaccess reduceMotion -bool false || sudo defaults write com.apple.universalaccess reduceMotion -bool false || true
           defaults read com.apple.universalaccess reduceMotion || true
-      - if: matrix.kind == 'iphone' || matrix.kind == 'lostphone'
+      - if: endsWith(matrix.kind, 'phone')
         run: |
           id=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | test("^iPhone 1[67]"))][0].udid')
           xcrun simctl list devices available | grep $id
@@ -38,4 +38,4 @@ jobs:
           time xcrun simctl openurl $id https://example.com
           sleep 30
       - run: git fetch -q --depth 1 origin dev && git checkout -q FETCH_HEAD -- $(git ls-tree --name-only FETCH_HEAD web/ | grep -E '\.(js|html|css)$') programs
-      - run: node web/test/${{ startsWith(matrix.kind, 'lost') && 'lost' || 'why' }}.mjs ${{ matrix.kind }}
+      - run: node web/test/${{ startsWith(matrix.kind, 'live') && 'live' || startsWith(matrix.kind, 'lost') && 'lost' || 'why' }}.mjs ${{ matrix.kind }}
