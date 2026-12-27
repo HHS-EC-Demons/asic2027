@@ -105,10 +105,10 @@ async def errors(dut):
 
 @cocotb.test()
 async def real_speed(dut):
-    """a start at 1024 bits a second"""
+    """silence and a start at 1024 bits a second"""
     c, out = await begin(dut, "ook_tx")
     await c.push(0, [15, 0xF])
-    await us(10 * BIT)
+    await us(18 * BIT)
     out.edges = out.edges[:19]
     check(out, [1] * 9, BIT)
     assert (await c.status())["late"] == 0
