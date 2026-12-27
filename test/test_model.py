@@ -677,6 +677,30 @@ other:  do 1 { p: d0 }
         mov x, t
         st x, [2]
 """)
+ask("x after spawn", """
+        mov x, 7
+        spawn other
+        st x, [0]
+        halt
+other:  st x, [1]
+""")
+ask("wire beside a burst", """
+        wire ck=ui1 out=uo0             # low, and first flip gives high
+        do 2 stream { edge: dflip }
+        wire ck=uio1 out=uo0            # high
+        wire ck=uio2 out=uo0            # high too, so no edge
+        wire ck=ui2 out=uo0
+        wire ck=uio3 out=uo0
+""")
+ask("mode beside a burst", """
+        wire ck=ui1 out=uo0
+        do 1 stream { edge: dflip }
+        mode inv_ck
+        mode inv_ck lsb
+        mode
+        mode inv_ck
+        mode
+""")
 ask("setting written beside a burst", """
         wire in=ui1 out=uo0
         mov p, 100
