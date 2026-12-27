@@ -364,6 +364,7 @@ export class Stage {
     }
     this.gates(dt);
     this.close.act(dt, { far: this.far / die.k, here: !this.film && this.scroll > this.stops[2], camera: this.camera, height: this.canvas.height * this.part });
+    chip.wires.act(pace, this.camera, this.far);
     // light walks over our board, then rushes into our chip
     const quiet = story && !this.film ? clamp((story.end - t) / 0.2) : 1; // a loop ends in a short fade
     signals.shared.head.value = clock * 44;

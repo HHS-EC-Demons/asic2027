@@ -5,10 +5,13 @@ import { PIN } from "./board.js";
 import { TOP, WIDE } from "./die.js";
 import { EPOXY, GOLD, TIN, copies, leg } from "./parts.js";
 import { picture } from "./picture.js";
+import { clamp } from "./shots.js";
 
 export const DIE = { w: WIDE, d: WIDE * 710.64 / 1724.16 }; // same size for every layout, 8 by 4 tiles
 const CAVITY = { w: 4.3, d: 2.5 };
 const BODY = 5, LID = 0.62, SHELF = 0.3;
+const THIN = 0.0085; // half of what a gold wire measures across
+const AWAY = 0.1; // seconds until a wire is out of sight
 
 // where one leg meets gold inside, i counts along a side from -7.5 to 7.5
 export function finger(side, i) {
@@ -24,6 +27,39 @@ export const bond = ([ax, az], [bx, bz]) => new THREE.CubicBezierCurve3(
   new THREE.Vector3(ax, SHELF + 0.01, az), new THREE.Vector3(ax * 0.97 + bx * 0.03, SHELF + 0.2, az * 0.97 + bz * 0.03),
   new THREE.Vector3(ax * 0.3 + bx * 0.7, SHELF + 0.16, az * 0.3 + bz * 0.7), new THREE.Vector3(bx, TOP + 0.004, bz));
 
+// gold wires, one that comes between our camera and a close look, or too near our lens, turns thin until none of it is left
+class Wires {
+  constructor(paths) {
+    const full = this.full = Array.from({ length: Math.ceil(paths.length / 4) }, () => new THREE.Vector4(1, 1, 1, 1)), gold = GOLD.clone();
+    gold.onBeforeCompile = (s) => {
+      s.uniforms.full = { value: full };
+      s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
+        attribute float wire; uniform vec4 full[${full.length}];`)
+        .replace("#include <begin_vertex>", `#include <begin_vertex>
+        int id = int(wire + 0.5);
+        transformed -= normal * ${THIN} * (1.0 - dot(full[id >> 2], vec4(equal(ivec4(id & 3), ivec4(0, 1, 2, 3)))));`);
+    };
+    this.points = paths.map((path) => path.getPoints(12));
+    this.mesh = new THREE.Mesh(mergeGeometries(paths.map((path, i) => {
+      const tube = new THREE.TubeGeometry(path, 18, THIN, 6);
+      return tube.setAttribute("wire", new THREE.BufferAttribute(new Float32Array(tube.attributes.position.count).fill(i), 1));
+    })), gold);
+  }
+
+  act(pace, camera, far) {
+    const reach = far < 1.2 ? far * 1.25 : 0, eye = camera.position, p = new THREE.Vector3();
+    camera.updateMatrixWorld();
+    const covers = (q) => {
+      const away = q.distanceTo(eye);
+      return away < 0.5 || away < reach && Math.max(Math.abs(p.copy(q).project(camera).x), Math.abs(p.y)) < 1.1;
+    };
+    for (const [i, points] of this.points.entries()) {
+      const was = this.full[i >> 2].getComponent(i & 3), step = pace / AWAY;
+      this.full[i >> 2].setComponent(i & 3, clamp(Number(!points.some(covers)), was - step, was + step));
+    }
+  }
+}
+
 function frame() {
   const at = [], wires = [];
   for (const side of ["front", "back", "left", "right"]) {
@@ -35,17 +71,13 @@ function frame() {
       const p = [[ax - dx * a, az - dz * a], [ax + dx * a, az + dz * a], [bx + dx * b, bz + dz * b], [bx - dx * b, bz - dz * b]];
       const up = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[1][1] - p[0][1]) * (p[2][0] - p[0][0]) < 0;
       for (const k of up ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) at.push(p[k][0], y, p[k][1]);
-      wires.push(new THREE.TubeGeometry(bond([bx, bz], pad), 18, 0.0085, 6));
+      wires.push(bond([bx, bz], pad));
     }
   }
   const flat = new THREE.BufferGeometry();
   flat.setAttribute("position", new THREE.Float32BufferAttribute(at, 3));
   flat.computeVertexNormals();
-  // a wire makes way for a camera that comes near
-  const gold = GOLD.clone();
-  gold.onBeforeCompile = (s) => (s.fragmentShader = s.fragmentShader.replace("#include <clipping_planes_fragment>", `#include <clipping_planes_fragment>
-    if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) > (length(vViewPosition) - 0.3) * 2.5) discard;`));
-  return [new THREE.Mesh(flat, GOLD), new THREE.Mesh(mergeGeometries(wires), gold)];
+  return [new THREE.Mesh(flat, GOLD), new Wires(wires)];
 }
 
 function rounded(w, d, r) {
@@ -108,7 +140,9 @@ export class Chip {
   constructor(group, die) {
     [this.lid, this.mark] = cover();
     this.inside = new THREE.Group();
-    this.inside.add(...frame(), slab(die.light), die.group);
+    const [fingers, wires] = frame();
+    this.wires = wires;
+    this.inside.add(fingers, wires.mesh, slab(die.light), die.group);
     group.add(...shell(), this.inside, this.lid);
   }
 

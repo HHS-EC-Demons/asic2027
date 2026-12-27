@@ -34,6 +34,25 @@ export function seat(die, { slot, bits, bytes }) {
   return { nets, feet, mid, star, cells, ...cells[star], span: Math.max(46, 2 * Math.max(...far)) };
 }
 
+// a free place for a word that wants to start at x and y, on our die and in our tile, off all eight flip-flops and rather off memories,
+// it only moves up, away from a window's lower edge, but stays in front of a letter's sign, and aside tells how much a step sideways costs against that
+export function spot(die, { span, cells, mid }, [mx, my], reach, { long, em }, [x, y], aside) {
+  const low = em * 0.4, high = em, side = em * 0.2, step = span / 25, blocks = die.blocks.map(({ x: bx, y: by, size: [w, h] }) => [bx / 1000, by / 1000, w, h]);
+  const over = (a, b, [ox, oy, w, h]) => Math.max(0, Math.min(a + long + side, ox + w) - Math.max(a - side, ox)) * Math.max(0, Math.min(b + high, oy + h) - Math.max(b - low, oy));
+  let best = [x, y], least = Infinity;
+  for (let j = 0; j <= 30; j++) {
+    for (let i = -30; i <= 30; i++) {
+      const a = x + i * step, b = y + j * step, away = Math.hypot(i * aside, j) / 25;
+      if (away >= least || a < side || b < low || a + long + side > die.width || b + em * 0.5 > mid[1]) continue;
+      if (Math.hypot(Math.max(mx - a, a + long - mx), Math.max(my - b + low, b + high - my)) > reach) continue;
+      const cost = away + blocks.reduce((sum, block) => sum + over(a, b, block), 0) / (long * em) * 0.4
+        + cells.reduce((sum, { x: cx, y: cy, wide }) => sum + over(a, b, [cx, cy, wide, ROW]) / (wide * ROW) * 2, 0);
+      if (cost < least) [best, least] = [[a, b], cost];
+    }
+  }
+  return best;
+}
+
 export function tile(die, [mx, my], reach) {
   const { cells, box, what, node, wire, via, nets } = die, wired = die.wired ??= wiring(die);
   const halls = Array.from({ length: 3 }, () => Array.from({ length: Math.ceil(reach / RING) + 1 }, () => []));

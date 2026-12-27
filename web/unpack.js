@@ -2,6 +2,7 @@
 const END = 0, FORK = 1, UP = 2, DOWN = 3; // then east, west, north and south
 export const X = 0.12, Y = 0.105; // micrometres per wire unit
 export const SITE = 0.48, ROW = 3.78; // micrometres per cell unit
+export const BLOCK = 5; // micrometres from bottom to top of a memory as we draw it
 export const NONE = 0xffff;
 
 const KIND = { B: Uint8Array, H: Uint16Array };
