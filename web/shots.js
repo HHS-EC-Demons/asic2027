@@ -2,8 +2,6 @@
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const mix = (a, b, f) => a + (b - a) * f;
 export const ease = (x) => { const v = clamp(x); return v * v * v * (v * (v * 6 - 15) + 10); };
-// a cut between two shots of our film, quick in its middle and soft at both ends
-export const swift = (x) => { const v = clamp(x); return v < 0.5 ? 8 * v ** 4 : 1 - 8 * (1 - v) ** 4; };
 export const RAD = Math.PI / 180;
 
 // looks at one place from far away, turned around it and up in degrees, blur is how open a lens is and lid how far our lid is off

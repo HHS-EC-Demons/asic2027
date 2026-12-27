@@ -4,7 +4,7 @@ import { spare } from "./trace.js";
 
 export const DRAWN = 1.2; // seconds until a hand has drawn a number
 export const SENT = DRAWN + 0.9; // until all of it is dots, then row after row leaves
-export const LISTEN = SENT + 2.6; // and until a first round starts
+export const LISTEN = SENT + 3.8; // and until a first round starts
 const EARLY = 0.4; // gates start this long before a first round
 export const COLUMNS = 2048; // samples of each wire
 const LOSING = 3; // seconds shared by all rounds without a winner

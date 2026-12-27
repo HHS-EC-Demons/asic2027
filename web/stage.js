@@ -15,7 +15,7 @@ import { redraw } from "./picture.js";
 import { Sender } from "./sender.js";
 import { Signals } from "./signal.js";
 import { Signs } from "./signs.js";
-import { aside, between, clamp, ease, isTall, lens, mix, near, shots, swift } from "./shots.js";
+import { aside, between, clamp, ease, isTall, lens, mix, near, shots } from "./shots.js";
 import { DRAWN, LISTEN, SENT, part } from "./story.js";
 import { Words } from "./words.js";
 
@@ -435,10 +435,10 @@ export class Stage {
       return between(all[i], all[i + 1], ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
     }
     // each shot holds still for a while, and a move to its next one takes about a second
-    const keys = [[DRAWN, this.begin ?? first], [DRAWN + 0.7, shots.pad], [SENT + 0.4, shots.pad], [SENT + 1.4, wires]];
+    const keys = [[DRAWN, this.begin ?? first], [DRAWN + 0.7, shots.pad], [SENT + 0.3, shots.pad], [SENT + 1.7, wires]];
     if (story) {
       const guess = story.rounds.at(-1).from, sign = this.signs.at[story.slot], last = this.signs.at[story.last];
-      keys.push([LISTEN - 0.6, wires], [LISTEN + 0.3, above]);
+      keys.push([LISTEN - 1.2, wires], [LISTEN, above]);
       // a winner stays in view, and a film with few rounds has no time for this shot
       if (guess > LISTEN + 1) keys.push([guess, above], [guess + 1, sign ? aside(shots.low, sign, 0.6) : shots.low]);
       if (sign) keys.push([story.won - 0.2, keys.at(-1)[1]], [story.reads, winner], [story.name - 0.8, winner], [story.name + 0.2, above]);
@@ -447,7 +447,7 @@ export class Stage {
     }
     const i = keys.findLastIndex(([at]) => at <= t);
     if (i === keys.length - 1) return keys[i][1];
-    return between(keys[i][1], keys[i + 1][1], swift((t - keys[i][0]) / (keys[i + 1][0] - keys[i][0])));
+    return between(keys[i][1], keys[i + 1][1], ease((t - keys[i][0]) / (keys[i + 1][0] - keys[i][0])));
   }
 
   look(dt) {
@@ -512,7 +512,7 @@ export class Stage {
     signals.out.power.value = quiet;
     this.write(dt);
     screen.show(...story ? story.answer(t) : [null, 0, null]);
-    const scene = !this.film ? null : t < LISTEN || !story ? 1 : t < story.won ? 2 : t < story.name - 0.4 ? 3 : t < story.cut ? NAMING : ANSWER;
+    const scene = !this.film ? null : t < LISTEN - 0.8 || !story ? 1 : t < story.won ? 2 : t < story.name - 0.4 ? 3 : t < story.cut ? NAMING : ANSWER;
     this.told(scene);
     signs.open.value = ease((lid - 0.7) / 0.3) * clamp(1 - this.close.shared.show.value * 4); // our lid would cut through these
     // words lie on our lid while this is shut, on our die once this is far away, on real wires and on our board
