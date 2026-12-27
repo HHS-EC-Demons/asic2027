@@ -39,5 +39,7 @@ jobs:
           git fetch -q --depth 1 origin $sha
           git checkout -q $sha -- src
           curl -sSfL --retry 5 --retry-all-errors -O https://raw.githubusercontent.com/IHP-GmbH/ihp-sg13cmos5l/$PDK/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
+      - name: show numbers
+        run: python3 .github/numbers.py made/runs/wokwi
       - name: prove
         run: python3 formal/equal.py src made/runs/wokwi/final/pnl/*.v *.lib
