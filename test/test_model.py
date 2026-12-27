@@ -11,7 +11,7 @@ import plants
 
 from chip import asm
 from compare import OUT, WIRE, Bench, Case, check, judge, on_rtl, replay
-from model import Model
+from model import SLOTS, Model
 
 START = "wire ck=ui4\n do 1 { rise: }\n"     # ui4 rises at clock 0
 ASKS = {}
@@ -1344,7 +1344,6 @@ other:  do 1 { p: }
         mark ui0
         push 1, x
 """, {"ui0": [100, 700, 1500, 2500]}, end=6000)
-
 ask("parity of two ones", """
         mov x, 0x0101
         par x, x, 0xFF0F
@@ -1381,6 +1380,54 @@ ask("io written twice by rivals", """
         sync
         st x, [0]
 """)
+ask("clock wire of rivals", """
+        wire ck=uio3 out=uo0
+        mov p, 100
+        fork 2
+        do 2 { p: c1 ; p: c0 }
+        claim x == 0
+        do 1 { p: }
+        st x, [0]
+""")
+ask("guard of a copy", """
+        mov p, 100
+        mov h, bad
+        guard ui2 high          # rises at 500, for both
+        fork 2
+        do 8 { p: }
+bad:    st x, [0]
+""", {"ui2": [500]})
+ask("fork into every slot", f"""
+        fork {SLOTS}
+        claim x == {SLOTS - 1}
+        mov y, id
+        st y, [0]
+""")
+ask("halt beside a stream", """
+        wire in=ui1
+        mov p, 30
+        do 2 stream { p: get }
+        halt
+""")
+ask("pin off", """
+        pin uio3, low
+        pin uio3, off
+        pin uio3, high
+        pin uio3, off
+        pin uo2, low
+        pin uo2, off
+""")
+ask("each net", "mov p, 60\n" + "".join(f"""
+        wire in=net{i}
+        pin net{i}, low
+        do 1 {{ p: get }}
+        pin net{i}, high
+        mov x, io
+        do 1 {{ p: get }}
+        mov y, io
+        st x, [{i}]
+        st y, [{i + 4}]
+""" for i in range(4)), mem=[(0, 8)])
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
