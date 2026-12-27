@@ -60,7 +60,9 @@ class Bench:
         """what a host would read, on this very clock"""
         x = self.core
         status = {k: int(getattr(x, "s_" + k).value) for k in ("alive", "solo", "late")} | {"irq": int(x.irq.value)}
-        status["alive"] |= int(x.fill.value)        # copies on their way
+        fill = int(x.fill.value)        # copies on their way
+        status["alive"] |= fill
+        status["solo"] |= fill & int(x.solo.value)
         ends = [(int(x.rp[q].value), int(x.wp[q].value)) for q in range(8)]
         return status, {q: [int(self.data[128 + 16 * q + i % 16].value) for i in range(r, r + (w - r) % 32)]
                         for q, (r, w) in enumerate(ends) if r != w}
