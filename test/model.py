@@ -202,6 +202,7 @@ class Thread:
         self.swap = 0, None     # clock of new wires or mode, and in and ck through old ones just before
         self.past = 0, None, None       # clock of a burst, and what t and stat gave as this clock began
         self.issued = False     # its registers have arrived
+        self.holds = 0          # clocks since it began to stop tape time
 
     @property
     def alone(self):
@@ -209,7 +210,7 @@ class Thread:
 
     def copy(self, slot):
         th = copy.copy(self)
-        th.slot, th.r, th.run, th.issued = slot, list(self.r), copy.copy(self.run), False
+        th.slot, th.r, th.run, th.issued, th.holds = slot, list(self.r), copy.copy(self.run), False, 0
         th.pending = dict(self.pending)
         return th
 
@@ -913,7 +914,7 @@ class Model:
             if not t:
                 # clocks of a listener go on after a jump, back tells how far tape is behind these
                 t = self.tape = {"first": first, "changes": [new], "at": c, "back": 0, "speed": 8,
-                                 "lag": -self.heard[0], "held": 0, "still": 0}
+                                 "lag": -self.heard[0], "still": 0}
             elif fresh:         # play goes on through what it has of older wires
                 t["first"] = first
                 t["changes"].append(new)
@@ -956,8 +957,11 @@ class Model:
         lv = self.lv >> t["first"] & 15
         if lv != t["changes"][-1][1]:
             t["changes"].append((c, lv))
-        all_say = {self.holds_time(th) for th in self.threads.values()}
-        busy = True if True in all_say else None if None in all_say else False
+        for th in self.threads.values():
+            holds = self.holds_time(th)
+            th.holds = (th.holds or 0) + 1 if holds else holds
+        all_say = [th.holds for th in self.threads.values()]
+        busy = max(x or 0 for x in all_say) or (None if None in all_say else 0)
         if self.timing.exact:
             return self.moves(t, c, busy)
         if busy:
@@ -993,9 +997,9 @@ class Model:
         """tape has to stop for a busy listener, and may not rest or hurry otherwise"""
         before, t["at"] = t["at"], c + self.heard[0] + t["lag"]
         moved = t["at"] - before
-        t["held"] = t["held"] + 1 if busy else 0
-        t["still"] = 0 if moved or busy is not False else t["still"] + 1
-        if t["held"] > 4 and moved:
+        # each change takes a clock of tape memory, which play needs too
+        t["still"] = 0 if moved or busy != 0 else t["still"] + (t["changes"][-1][0] != c)
+        if moved and busy and busy > 4:
             self.odd.append(f"tape moves by {moved} at {c} beside a busy listener")
         if t["still"] > 12:
             self.odd.append(f"tape rests at {c}")
