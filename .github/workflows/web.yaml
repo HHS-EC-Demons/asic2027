@@ -58,12 +58,14 @@ jobs:
           npm install --no-save --no-package-lock --silent playwright@$PLAYWRIGHT
           npx playwright install --with-deps chromium > /dev/null
           node web/test/still.mjs
+          node web/test/scenes.mjs
           # each publishing has addresses of its own, so no cache mixes old files with new ones
-          perl -pi -e 's/\b(?:(?:stage|core|(?:gate|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/identify\.s|(?:chip-)?(?:wide|tall)\.webp)(?=[")])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/chip/*.html
+          perl -pi -e 's/\b(?:(?:stage|core|(?:gate|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/identify\.s|(?:chip-)?(?:wide|tall)\.webp|about-\w+\.webp)(?=[")])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
           node web/test/page.mjs || bad=1
           node web/test/letters.mjs & letters=$!
           node web/test/lab.mjs || bad=1
           node web/test/layout.mjs || bad=1
+          node web/test/about.mjs || bad=1
           wait $letters || bad=1
           exit ${bad:-0}
       - uses: actions/upload-artifact@v7
