@@ -8,7 +8,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 /* while all this loads our die stands where our real one comes, view.js has this camera, and --s is one micrometre */
 .loading #load {
   --u: min(100dvh, 66.667vw); --s: calc(var(--u) / 1357.82); --w: 1724.16; --d: 710.64; --h: 70;
-  --n: 34; --m: 14; --pitch: 48; --gap: 32; --reach: 58; --ground: 330; --lamp: 800; --tail: 560; --lap: 2.4s; --corner: 0.344;
+  --n: 34; --m: 14; --pitch: 48; --gap: 32; --reach: 58; --ground: 330; --lamp: 800; --tail: 560; --lap: 2.4s; --right: 0.344; --near: 0.5; --left: 0.844;
   top: 50%; transform: perspective(calc(var(--u) * 1.86603)) rotateX(50deg) rotateZ(-24deg) translate3d(calc(var(--s) * 60.35), calc(var(--s) * -118.21), calc(var(--s) * -70));
 }
 #load b { background: linear-gradient(var(--along, 90deg), #90582766, #7d425d66, #3a6d7f66, #549d8866, #9aa96366, #95842f66), #0c1210; }
@@ -19,7 +19,7 @@ html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 @media (max-aspect-ratio: 17/20) {
   /* a phone looks along our die */
   .loading #load {
-    --u: min(100dvh, 192.308vw); --s: calc(var(--u) / 2255.44); --w: 710.64; --d: 1724.16; --n: 14; --m: 34; --gap: 22; --reach: 46; --corner: 0.156; --along: 0deg;
+    --u: min(100dvh, 192.308vw); --s: calc(var(--u) / 2255.44); --w: 710.64; --d: 1724.16; --n: 14; --m: 34; --gap: 22; --reach: 46; --right: 0.156; --left: 0.656; --along: 0deg;
     transform: perspective(calc(var(--u) * 1.86603)) rotateX(42deg) rotateZ(12deg) translate3d(calc(var(--s) * 34.51), calc(var(--s) * -141.26), calc(var(--s) * -70));
   }
   #load i:nth-of-type(odd)::after { animation-name: run; }

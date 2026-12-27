@@ -50,10 +50,11 @@ noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight:
 #load { display: none; }
 
 /* our chip, seen by our first camera in shots.js, so our 3D one comes at this place, --s is one unit of our board there,
-   light runs around its legs without an end, and gold ones tell how much is here, loading.js sets --done */
+   light runs around its legs without an end, fast on its far side where nobody sees it, and is on each other side from this share of a lap on,
+   and gold legs tell how much is here, loading.js sets --done */
 .loading #load {
   --u: min(100lvh, 62.5vw); --s: calc(var(--u) * 0.0558087); --w: 5; --d: 5; --h: 0.62;
-  --n: 16; --m: 16; --pitch: 0.28; --gap: 0; --reach: 0.92; --ground: 5; --lamp: 7; --tail: 3; --lap: 1.5s; --corner: 0.25;
+  --n: 16; --m: 16; --pitch: 0.28; --gap: 0; --reach: 0.92; --ground: 5; --lamp: 7; --tail: 3; --lap: 1.25s; --right: 0.1; --near: 0.4; --left: 0.7;
   position: fixed; left: 50%; top: 50lvh; z-index: 3; display: block; transform-style: preserve-3d;
   transform: perspective(calc(var(--u) * 1.41196)) rotateX(55deg) rotateZ(-22deg) translate3d(calc(var(--s) * 0.35), calc(var(--s) * -2.45), 0);
 }
@@ -74,7 +75,7 @@ noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight:
   --x: calc(var(--s) * var(--lamp) / 2); --y: var(--x); --a: calc(var(--s) * (var(--w) / 2 + var(--gap) + var(--reach) / 2)); --b: calc(var(--s) * (var(--d) / 2 + var(--gap) + var(--reach) / 2));
   background: radial-gradient(closest-side, #ffb43a4d, #ffb43a00); transform: translate(calc(var(--a) * -1), calc(var(--b) * -1)); animation: go var(--lap) linear infinite;
 }
-@keyframes go { 25% { transform: translate(var(--a), calc(var(--b) * -1)); } 50% { transform: translate(var(--a), var(--b)); } 75% { transform: translate(calc(var(--a) * -1), var(--b)); } }
+@keyframes go { 10% { transform: translate(var(--a), calc(var(--b) * -1)); } 40% { transform: translate(var(--a), var(--b)); } 70% { transform: translate(calc(var(--a) * -1), var(--b)); } }
 
 /* its top with two sides that a visitor sees */
 #load b, #load b::before, #load b::after { position: absolute; left: 0; top: 0; width: calc(var(--s) * var(--w)); height: calc(var(--s) * var(--h)); transform-origin: 0 0; background: #0c100e; }
@@ -92,9 +93,9 @@ noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight:
   mask: linear-gradient(90deg, #0000 28%, #000 0 72%, #0000 0) 0 0 / calc(100% / var(--legs)) 100%;
 }
 #load i:nth-of-type(even) { --legs: var(--m); --half: calc(var(--w) / 2); }
-#load i:nth-of-type(2) { --turn: 90deg; --at: var(--corner); --from: 0; }
-#load i:nth-of-type(3) { --turn: 180deg; --at: 0.5; --from: calc(var(--m) / var(--all)); }
-#load i:nth-of-type(4) { --turn: 270deg; --at: calc(0.5 + var(--corner)); --from: calc((var(--m) + var(--n)) / var(--all)); }
+#load i:nth-of-type(2) { --turn: 90deg; --at: var(--right); --from: 0; }
+#load i:nth-of-type(3) { --turn: 180deg; --at: var(--near); --from: calc(var(--m) / var(--all)); }
+#load i:nth-of-type(4) { --turn: 270deg; --at: var(--left); --from: calc((var(--m) + var(--n)) / var(--all)); }
 #load i::before, #load i::after { content: ""; position: absolute; inset: 0; will-change: transform; }
 #load i::before { background: var(--gold); transform-origin: 0 50%; transform: scaleX(clamp(0, (var(--done, 0) - var(--from)) * var(--all) / var(--legs), 1)); transition: transform 0.25s var(--out); }
 #load i::after {
@@ -102,7 +103,9 @@ noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight:
   transform: translateX(-100%); animation: run var(--lap) linear infinite; animation-delay: calc(var(--lap) * (var(--at) - 1));
 }
 /* light passes one side in this share of a whole lap, which is its way there and its own length by all of its way */
-@keyframes run { 34%, to { transform: translateX(var(--long)); } }
+#load i:first-of-type::after { animation-name: pass; }
+@keyframes pass { 14%, to { transform: translateX(var(--long)); } }
+@keyframes run { 41%, to { transform: translateX(var(--long)); } }
 
 /* no light runs for calm visitors, only ground breathes while gold legs come */
 @keyframes breathe { from { opacity: 0.35; } }
