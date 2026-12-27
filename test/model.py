@@ -243,6 +243,7 @@ class Model:
         self.before = 0         # clock of last tick
         self.active = True
         self.asked = []         # requests of a host on this clock
+        self.looks = []         # registers a host reads on this clock
         self.answers = {}       # what a host reads, by clock of its request
         self.ended = {}         # threads that ended, a next one in same slot finds these registers
 
@@ -277,8 +278,12 @@ class Model:
             return self.follow(c, *v)
         if what == "host":
             return self.asked.append(v)
-        if what in ("answer", "value"):
-            return self.answer(c, w, *v)
+        if what == "look":
+            return self.looks.append(v)
+        if what == "code":
+            at, high, half = w >> 1, w & 1, v
+            self.code[at] = self.code[at] & 0xFFFF << 16 * (not high) | half << 16 * high
+            return
         before = self.pad(w) if w < 16 else None
         if what == "outside":
             self.outside = self.outside & ~(1 << w) | v << w
@@ -746,21 +751,18 @@ class Model:
         elif kind == "dmem_rd":
             self.answers[c] = self.mem[addr]
         elif kind == "imem":            # an instruction leaves memory 2 clocks before it runs
-            self.later(c + 3, "answer", kind, (addr, word, c))
+            self.later(c + 3, "code", addr, word)
         elif kind == "reg" and who in self.threads:
             if addr == PC:
                 self.answers[c] = self.threads[who].pc
             else:
-                self.later(c + 1 + (addr > Q), "value" if addr <= Q else "answer", kind,
-                           (addr, self.threads[who], c))
+                self.later(c + 1, "look", None, (self.threads[who], addr, c))
         self.active = True
 
-    def answer(self, c, kind, addr, what, asked):
-        if kind == "imem":
-            at, high = addr >> 1, addr & 1
-            self.code[at] = self.code[at] & 0xFFFF << 16 * (not high) | what << 16 * high
-        elif what.issued and self.threads.get(what.slot) is what:
-            self.answers[asked] = what.r[addr] if addr <= Q else self.read(what, addr, c)
+    def look(self, c, th, addr, asked):
+        """a read sees a register as this clock begins, like an instruction that runs one clock later"""
+        if th.issued and self.threads.get(th.slot) is th:
+            self.answers[asked] = self.lv & M16 if addr == PINS else self.read(th, addr, c + 1)
 
     def served(self, kind, who, addr, word):
         """these act after all threads"""
@@ -799,12 +801,12 @@ class Model:
         registers = []          # these change after levels have moved
         while self.soon and self.soon[0][0] <= c:
             _, _, what, w, v = heapq.heappop(self.soon)
-            if what in ("register", "value"):
-                registers.append((what, w, v))
+            if what == "register":
+                registers.append((w, v))
             else:
                 self.arrive(c, what, w, v)
-        for x in registers:
-            self.arrive(c, *x)
+        for w, v in registers:
+            self.arrive(c, "register", w, v)
         if self.tape:
             self.play(c)
         for th in self.threads.values():
@@ -812,6 +814,9 @@ class Model:
                 th.lone, th.turned = th.alone, c
             if th.alone and self.live(th, c):
                 self.apply(th, c)
+        looks, self.looks = self.looks, []
+        for x in looks:
+            self.look(c, *x)
         asked, self.asked = self.asked, []
         for x in asked:
             self.serve(c, *x)
