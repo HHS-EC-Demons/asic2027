@@ -74,7 +74,7 @@ export class Stage {
 
   // in small steps, so a page still answers meanwhile
   async build(layout) {
-    const { renderer } = this;
+    const { canvas, renderer } = this;
     const scene = this.scene = new THREE.Scene();
     scene.background = new THREE.Color("#04120b");
     scene.fog = new THREE.Fog("#04120b", 24, 62);
@@ -111,6 +111,12 @@ export class Stage {
     const ready = renderer.compileAsync(scene, this.camera);
     renderer.setRenderTarget(null);
     await ready;
+    // a phone may take our graphics memory while a page rests, and these pictures live only there
+    canvas.addEventListener("webglcontextrestored", () => {
+      scene.environment = sky(renderer);
+      die.light.photo.value = die.photo();
+      renderer.shadowMap.needsUpdate = this.dirty = true;
+    });
   }
 
   // a wide window looks at our board from its front and a tall one from its left side, so all that carries letters turns
