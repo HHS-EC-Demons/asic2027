@@ -169,6 +169,7 @@ class Rules:
         self.slots = slots = int(re.search(r"SLOTS = (\d+)", pathlib.Path(mutants.SRC, "top.v").read_text())[1])
         now, after = When(net, "q"), When(net, "next")
         self.home = now.home
+        self.up = {self.home[f"rst_s[{i}]"] for i in range(2)}      # high once reset has ended
         self.now = spread(net, matters(now, slots))
         self.after = {f"{flop}.next": cond for flop, cond in spread(net, matters(after, slots)).items()}
         self.usual, self.stays = usual(now, slots), usual(after, slots)
@@ -192,15 +193,15 @@ class Rules:
     def first(self):
         """levels of all registers after reset"""
         return {name: 0 for name in names(self.net)} | {
-            f"{f}.now": EVERY * (at.first or f.startswith("rst_s[")) for f, at in self.net.flops.items()}
+            f"{f}.now": EVERY * (at.first or f in self.up) for f, at in self.net.flops.items()}
 
     def tries(self, roll):
         """random levels in which most of what always holds does"""
         out = {name: levels(roll) for name in names(self.net)}
         at = lambda name: f"{self.home[name]}.now"  # noqa: E731
         c = "u_core."
-        for i in range(2):
-            out[at(f"rst_s[{i}]")] = EVERY
+        for flop in self.up:
+            out[f"{flop}.now"] = EVERY
         for name in [c + n for n in ("last_tid", "d_tid", "x_tid", "m_tid", "from_tid")] + [f"{c}slot[{g}].t.root" for g in range(self.slots)]:
             numbers = [roll.randrange(self.slots) for _ in range(TRIES)]
             for i in range(4):
@@ -314,9 +315,10 @@ def early(rules, twin):
 class Steps:
     """a chip on its first clocks after reset, as one piece of logic"""
 
-    def __init__(self, net, loose):
+    def __init__(self, net, loose, up):
         self.net, self.loose = net, loose
         self.after = {f"{flop}.now": at for flop, at in net.flops.items()}
+        self.up = {f"{flop}.now" for flop in up}
         self.inputs = set()
 
     def write(self, f, mark):
@@ -327,8 +329,8 @@ class Steps:
                 at = self.after.get(name)
                 if at and step and (at.next != "x" or not self.loose):
                     print(f".names {mark}{step - 1}.{at.next} {here}{n}\n1 1", file=f)
-                elif at and (at.first is not None or name.startswith("rst_s[")):
-                    print(f".names {here}{n}" + "\n1" * (at.first or name.startswith("rst_s[")), file=f)
+                elif at and (at.first is not None or name in self.up):
+                    print(f".names {here}{n}" + "\n1" * (at.first or name in self.up), file=f)
                 else:
                     print(f".names {self.input(name, step)} {here}{n}\n{1 - low} 1", file=f)
             for n in self.net.order():
@@ -350,7 +352,7 @@ def settles(rules, twin):
     gold, kept, one, other = rules.net, rules.net.want, {}, {}
     ends = [f"{flop}.next" for flop in twin.flops]
     gold.want = kept | {f"when {n}": (n, 0) for n in rules.conditions()}
-    sides = Steps(gold, False), Steps(twin, True)
+    sides = Steps(gold, False, rules.up), Steps(twin, True, rules.up)
     for step in range(SETTLE):
         for n in (*gold.outs, *(ends if step == SETTLE - 1 else [])):
             when = [(f"s.{step}.{rules.after.get(n, '1')}", 0)]
