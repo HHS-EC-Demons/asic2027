@@ -224,3 +224,94 @@ inline vector<Word> words_of(const Sheet &s, const vector<Item> &fields, const V
   }
   return out;
 }
+
+// value of an answer, terms are taken from left to right
+struct Reader {
+  const Sheet &s;
+  const Values &sent;
+  const vector<uint16_t> &memory;
+  int turn, half;       // which word of a repeated field, which 16 bits of a wide one
+  bool wide, many;
+  string t;
+  size_t at = 0;
+
+  uint32_t sum() {
+    uint32_t v = 0;
+    char act = '+';
+    while (at < t.size() && t[at] != ']') {
+      if (strchr("+-^", t[at])) {
+        act = t[at++];
+        continue;
+      }
+      uint32_t x = term();
+      v = act == '+' ? v + x : act == '-' ? v - x : v ^ x;
+    }
+    return v;
+  }
+  uint32_t term() {
+    size_t from = at;
+    while (at < t.size() && (isalnum(t[at]) || t[at] == '_')) at++;
+    string w = t.substr(from, at - from);
+    if (w.empty()) fail("cannot read %s", t.c_str());
+    if (isdigit(w[0])) return Sheet::num(w);
+    if (w == "memory" && at < t.size() && t[at] == '[') {
+      at++;
+      uint32_t place = sum();
+      at++;
+      int each = wide ? 2 : 1;
+      if (many) place += turn * each;
+      uint32_t v = memory[place & 63];
+      return wide ? v | memory[(place + 1) & 63] << 16 : v;
+    }
+    auto &x = sent.at(w);
+    return x[x.size() > 1 || s.find(w)->many ? turn : 0];
+  }
+};
+
+inline Values answer_to(const Sheet &s, const Values &sent, const vector<uint16_t> &memory) {
+  Values out;
+  for (auto &f : s.reply) {
+    if (f.check) continue;
+    for (int i = 0; i < times(f, sent); i++) {
+      Reader r{s, sent, memory, i, 0, f.bits > 16, f.many, f.answer};
+      out[f.name].push_back(r.sum() & f.mask());
+    }
+    if (!times(f, sent)) out[f.name] = {};
+  }
+  return out;
+}
+
+// is an answer field one value for every request
+inline bool constant(const Sheet &s, const Item &f, uint32_t &value) {
+  if (f.check || f.many) return false;
+  string t = f.answer, w;
+  Values v;
+  for (size_t i = 0; i <= t.size(); i++) {
+    if (i < t.size() && (isalnum(t[i]) || t[i] == '_')) {
+      w += t[i];
+      continue;
+    }
+    if (!w.empty() && !isdigit(w[0])) {
+      const Item *g = s.find(w);
+      if (!g || !g->fixed) return false;
+      v[w] = {g->value};
+    }
+    w.clear();
+  }
+  vector<uint16_t> none(64);
+  Reader r{s, v, none, 0, 0, false, false, t};
+  value = r.sum() & f.mask();
+  return true;
+}
+
+// 16 bit words a host sees, constants are left out
+inline void host_words(const Sheet &s, const vector<Item> &fields, const Values &v, bool reply, vector<uint16_t> &out) {
+  for (auto &f : fields) {
+    uint32_t c;
+    if (f.check || (reply ? constant(s, f, c) : f.fixed)) continue;
+    for (uint32_t x : v.at(f.name)) {
+      out.push_back(x);
+      if (f.bits > 16) out.push_back(x >> 16);
+    }
+  }
+}
