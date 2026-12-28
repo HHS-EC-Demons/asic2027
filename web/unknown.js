@@ -261,8 +261,37 @@ function ps2(sim, choice, bytes, say) {
   };
 }
 
-export const DEVICES = { uart, spi, i2c, usb, ethernet, jtag, swd, ps2 };
-export const MOST = { uart: 40, spi: 48, i2c: 32, usb: 32, ps2: 16 }; // letters of a message, others have none
+// one part of a car sends up to 8 bytes at a time, and another part answers
+function can(sim, choice, bytes, say) {
+  const put = wires(sim, choice, { rx: 1 }), bit = ns(1e9 / choice.rate);
+  return function* () {
+    for (const [i, part] of chunks(bytes, 8).entries()) {
+      const id = 0x123 + i;
+      say(FIRST | id);
+      for (const b of part) say(b, letter(b));
+      const bits = [0, ...high(id, 11), 0, 0, 0, ...high(part.length, 4), ...part.flatMap((b) => high(b, 8))];
+      let run = 0, last = 2;
+      for (const b of [...bits, ...crc(bits, 0x4599, 0, 15)]) {
+        put("rx", b);
+        yield bit;
+        run = b === last ? run + 1 : 1;
+        last = b;
+        if (run < 5) continue;
+        put("rx", last = 1 - b); // five alike, so an opposite one is stuffed in
+        yield bit;
+        run = 1;
+      }
+      for (const b of [1, 0, 1, 1, 1, 1, 1, 1, 1, 1]) { // a zero is an answer
+        put("rx", b);
+        yield bit;
+      }
+      yield 100 * US;
+    }
+  };
+}
+
+export const DEVICES = { uart, spi, i2c, usb, ethernet, jtag, swd, ps2, can };
+export const MOST = { uart: 40, spi: 48, i2c: 32, usb: 32, ps2: 16, can: 32 }; // letters of a message, others have none
 export const PAUSE = 0.3 * MS; // before a device says its message again
 
 // what a right name looks like
@@ -276,6 +305,6 @@ export function truth(c) {
     case "jtag": return { kind: "jtag", tck: c.tck, tms: c.tms, tdo: c.tdo };
     case "swd": return { kind: "swd", clk: c.clk, dio: c.dio };
     case "ps2": return { kind: "ps2", clk: c.clk, dat: c.dat };
-    default: return null;
+    default: return { kind: "can", wire: c.rx, baud: c.rate };
   }
 }
