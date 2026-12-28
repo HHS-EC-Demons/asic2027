@@ -27,8 +27,7 @@ jobs:
       - name: how it went
         if: always()
         run: |
-          cat rates*.csv
-          tail -n 30 rates*.log
+          cat rates*.csv || true
           grep -h RELOAD rates*.log || true
       - uses: actions/upload-artifact@v7
         with:

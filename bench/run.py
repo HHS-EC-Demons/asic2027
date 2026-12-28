@@ -42,7 +42,9 @@ def rates(a):
         task.wait()                     # a failed test is a result, so an exit code means nothing
         log.close()
         if not os.path.exists(out):
-            sys.exit(f"No results in {out}, read {out}.log")
+            with open(out + ".log") as f:
+                print(*f.readlines()[-30:], sep="")
+            sys.exit("No test ran, see lines above and fix them first")
         with open(out, newline="") as f:
             head, *more = csv.reader(f)
         rows += more
