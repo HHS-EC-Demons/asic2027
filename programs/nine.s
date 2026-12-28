@@ -80,9 +80,6 @@
 .equ MODES 216          # its line coding, bit 15 for one turned around
 .word MODES+2 TAPE TAPE TAPE TAPE TAPE TAPE FALL TAPE FALL FAST|LSB FAST|FLIP LSB LSB FLIP LSB FLIP
 .equ LIMIT 0x100
-.equ PROOF 240          # a bit for each byte with a bit alone, but none a steady clock makes
-.word PROOF 0xaebe 0xaeff 0xffff 0xaefe 0xffff 0xffdf 0xffff 0x7f7f
-.word PROOF+8 0xafbe 0xaefb 0xffff 0x7fff 0xafae 0x77df 0x7fbe 0x065a
 .equ FIRST 2            # rounds have numbers 2 to 17
 .equ LAST 17
 .equ REST 6000          # so much silence at most goes on tape before a first edge
@@ -560,9 +557,10 @@ proven: mov z, text
         mov h, text             # in midst of traffic
         mov y, 1
         jmp name
-miss:   ld z, [QUIET]
+miss:   bge p, 300, wrong       # silence before our mark may be part of a slow byte
+        ld z, [QUIET]
         claim z != 0            # a first edge begins a byte, so all bytes have to fit
-        or y, 31                # in mid traffic begin again at another edge
+wrong:  or y, 31                # in mid traffic begin again at another edge
         add y, 1
         claim y clear 8
         jmp byte
