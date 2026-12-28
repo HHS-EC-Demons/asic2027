@@ -1,6 +1,6 @@
 #!/bin/sh
 # power of a finished layout in made/, from gates simulated for LONG ns of each load
-# power/run.sh loads, then power/run.sh report
+# power/run.sh loads, then power/run.sh report, which prints one line of each load such as POWER uart60 9.86 mW
 set -e
 cd "$(dirname "$0")/.."
 LONG=200000
@@ -38,6 +38,7 @@ else
       -v /home/runner/pdk:/home/runner/pdk \
       -e CELLS="$libs/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib" \
       -e MEMORIES="$libs/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x32_c2_bm_bist_typ_1p20V_25C.lib $libs/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x16_c2_bm_bist_typ_1p20V_25C.lib" \
-      ghcr.io/librelane/librelane:3.1.0 sta -no_splash -exit power/report.tcl
+      ghcr.io/librelane/librelane:3.1.0 sta -no_splash -exit power/report.tcl | tee "$dir/report"
+    awk -v load="$name" '$1 == "Total" { printf "POWER %s %.2f mW\n", load, $5 * 1000; n++ } END { exit !n }' "$dir/report"
   done
 fi
