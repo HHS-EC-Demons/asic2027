@@ -6,6 +6,7 @@ on:
     branches: [signals]
     paths:
       - bench/**
+      - '!bench/faults.py'
       - .github/workflows/bench.yaml
 
 jobs:
@@ -33,3 +34,26 @@ jobs:
         with:
           name: rates${{ matrix.part }}
           path: rates${{ matrix.part }}.csv
+
+  table:
+    needs: rates
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: rates*
+          merge-multiple: true
+      - run: |
+          head -n 1 rates0.csv > all.csv
+          tail -q -n +2 rates[0-9].csv >> all.csv
+          python3 bench/run.py --table --out all.csv
+
+  # every number of others has to stand in its source
+  sources:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: python3 bench/sources.py
