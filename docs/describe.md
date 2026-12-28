@@ -22,6 +22,15 @@ python3 tools/describe.py invented/probe.txt device
 
 If our chip cannot run a protocol, describe.py names a limit in place of a program.
 
+Both programs can play against a model of their other side, in our Verilog and without a chip.
+
+```
+sh invented/build.sh                              # once, needs docker, g++ and python3
+python3 invented/run.py try invented/probe.txt
+controller works, 103 program words
+device works, 96 program words
+```
+
 ## Lines
 
 Text after `#` is a note, and numbers are decimal, `0x` or `0b`.
@@ -109,3 +118,5 @@ A program starts at word 0. Polynomial 0 is printed by describe.py if there is a
 |---|---|---|
 | controller | all fields of `send` but constants and check, 16 bits a word, above 16 bits low half first | 0 after a good exchange, then fields of `reply` but constants and check, 1 after a broken answer, 2 if no answer came |
 | device | nothing | fields of `send` but constants and check for each good frame, or 0 if there are none |
+
+A host reads one value in about 260 clocks, and our chip holds 16 of these, so a device which hears short words back to back at high rates needs a pause now and then.
