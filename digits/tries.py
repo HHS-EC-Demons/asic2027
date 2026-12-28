@@ -98,6 +98,55 @@ class Two(torch.nn.Module):
         return s[:, :10], s[:, 10:]
 
 
+class Tiles(torch.nn.Module):
+    """same small weights look at each part of a drawing in turn, layers are high,wide,out,bits,shift and a last one is only bits"""
+
+    def __init__(self, x, plan):
+        super().__init__()
+        *layers, last = plan.split("/")
+        self.layers, deep, side, seen = [], 14, (4, 4), x[:200000].float().mean((0, 2, 3))
+        self.w, self.b = torch.nn.ParameterList(), torch.nn.ParameterList()
+        for layer in layers:
+            high, wide, out, bits, shift = (int(v) for v in layer.split(","))
+            place = torch.arange(side[0] * side[1]).view(side)
+            at = torch.stack([place[r:r + high, c:c + wide].flatten() for r in range(side[0] - high + 1) for c in range(side[1] - wide + 1)])
+            side = side[0] - high + 1, side[1] - wide + 1
+            w = torch.randn(out, deep * high * wide) * (0.5 if deep == 14 else 0.7)
+            self.w.append(torch.nn.Parameter(w))
+            mean = seen.repeat_interleave(high * wide) if deep == 14 else torch.full((deep * high * wide,), 4.0)
+            self.b.append(torch.nn.Parameter(torch.rand(out) * 8 - (w @ mean) / 2 ** shift))
+            self.layers.append((at, (2 ** bits - 1) / 2 if bits else None, 2.0 ** shift))
+            deep = out
+        n = deep * side[0] * side[1]
+        self.c, self.d = torch.nn.Parameter(torch.randn(11, n) * 0.7), torch.nn.Parameter(torch.zeros(11))
+        self.heat, self.last, self.on = torch.nn.Parameter(torch.tensor(0.0)), (2 ** int(last) - 1) / 2 if int(last) else None, False
+        self.bits = sum(w.numel() * int(p.split(",")[3]) for w, p in zip(self.w, layers)) + self.c.numel() * int(last) + 16 * (sum(len(b) for b in self.b) + 11)
+
+    def start(self):
+        self.on = True
+
+    def near(self, v, top):
+        if top is None:
+            return v
+        v = torch.clamp(v, -top, top)
+        return through(torch.clamp(torch.floor(v) + 0.5, -top, top), v) if self.on else v
+
+    def forward(self, x):
+        x = x.flatten(2)
+        for w, b, (at, top, part) in zip(self.w, self.b, self.layers):
+            b = b * part
+            if self.on:
+                b = through(torch.round(b), b)
+            h = x[:, :, at].transpose(1, 2).flatten(2)  # drawing, place, kind and part of it
+            h = torch.clamp((h @ self.near(w, top).T + b) / part, 0, 15.99)
+            x = (through(torch.floor(h), h) if self.on else h).transpose(1, 2)
+        return x.flatten(1) @ self.near(self.c, self.last).T * 0.05 * torch.exp(self.heat) + self.d
+
+    def split(self, x):
+        s = self(x)
+        return s[:, :10], s[:, 10:]
+
+
 class Net(torch.nn.Module):
     """far more than our chip could hold, shows how much these dots can tell at all"""
 
@@ -215,6 +264,15 @@ def main(path, part):
         train(n, lambda some: pictures(rows[some.numpy()]), y, weight, 5, 512, 3e-3)
         return tell("net", lambda r: n.split(pictures(r)))
     least = Least(x, y, weight)
+    if part.startswith("tiles"):
+        for plan in part.split()[1:]:
+            torch.manual_seed(1)
+            small = torch.from_numpy(x)
+            n = Tiles(small, plan)
+            print(plan, n.bits / 16, "words", flush=True)
+            train(n, lambda some: small[some].float(), y, weight, 40, 1024, 8e-3, 14, 0.0)
+            tell(f"tiles {plan} in {n.bits / 16:.0f} words", lambda r: n.split(torch.from_numpy(zones(r).astype(np.float32))))
+        return None
     if part.startswith("two"):
         for plan in part.split()[1:]:
             bits, count, hidden, shift = (int(v) for v in plan.split(","))
