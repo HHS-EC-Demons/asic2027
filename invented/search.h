@@ -4,7 +4,7 @@
 
 struct Library {
   struct Program {
-    long limit = 0;             // clocks a host gives it
+    long first = 0, limit = 0;  // clocks a host gives it until wires rested once, and from there
     vector<int> names;          // a protocol for each guess
     vector<vector<uint16_t>> frames;
   };
@@ -21,7 +21,7 @@ struct Library {
       if (what == "program") {
         programs.emplace_back();
         auto &p = programs.back();
-        head >> p.limit;
+        head >> p.first >> p.limit;
         for (int x; head >> x;) p.names.push_back(x);
         while (getline(in, line) && line != ".") {
           std::istringstream words(line);
@@ -43,8 +43,8 @@ struct Search {
   Play p;
   size_t at = 0, seen = 0, sweep = 0, tried = 0;
   int name = -1;                // what our chip says
-  long begun = -1, named = 0;
-  bool over = false;
+  long begun = -1, named = 0, quiet = 0;
+  bool over = false, rested = false;
   vector<uint16_t> words;       // all that comes after a name
   struct Sent {
     double from, to;
@@ -55,10 +55,16 @@ struct Search {
   Search(const Library &lib, int id, const Sheet &s, Vchip *top)
       : lib(lib), id(id), needs(lib.needs.at(id)), p(s, top, id * 2 + 77) {}
 
+  // a later program looks for longer pauses, so all of these are useless on wires without any
+  bool useless() {
+    long most = 0;
+    for (size_t i = at; i < lib.programs.size(); i++) most = std::max(most, lib.programs[i].first);
+    return at == lib.programs.size() || quiet > most;
+  }
   // a host loads one program after another, all of them up to 3 times
   void open(bool stop) {
-    if (at == lib.programs.size()) {
-      at = 0;
+    if (useless()) {
+      at = quiet = 0;
       if (++sweep == (needs ? 3 : 1)) {
         over = true;
         return;
@@ -68,6 +74,7 @@ struct Search {
     if (stop) q.push_back({0x70, 0x3fff});
     for (auto &f : lib.programs[at].frames) q.push_back(f);
     begun = -1;
+    rested = false;
     tried++;
   }
   void look() {
@@ -85,13 +92,18 @@ struct Search {
     auto &now = lib.programs[at];
     if (seen < h.got.size()) {
       int k = h.got[seen++];
-      if (k > 0 && k <= int(now.names.size())) {
+      if (k == 0xffff) {
+        if (!rested) begun = p.w.now;
+        rested = true;
+        quiet = 0;
+      } else if (k > 0 && k <= int(now.names.size())) {
         name = now.names[k - 1];
         named = p.w.now;
       } else {
         at++, open(false);
       }
-    } else if (p.w.now - begun > now.limit) {
+    } else if (p.w.now - begun > (rested ? now.limit : now.first)) {
+      if (!rested) quiet += now.first;
       at++, open(true);
     }
   }
