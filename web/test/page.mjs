@@ -191,9 +191,9 @@ await Promise.all([["wide", 1280, 760, "uart", 7, "mouse"], ["phone", 390, 844, 
 }));
 await three.close();
 
-// a browser without 3D still sends and reads drawings
-const plain = await launch("--disable-gpu", "--disable-3d-apis");
-const page = await open(plain, 390, 844, { quiet: /WebGL|3D view is off/ });
+// a computer without a graphics card gets no 3D, and still sends and reads drawings
+const plain = await launch("--disable-gpu", "--enable-unsafe-swiftshader");
+const page = await open(plain, 390, 844, { card: false, quiet: /WebGL|3D view is off|GPU stall|GL Driver Message/ });
 for (const [kind, digit] of [["uart", 0], ["i2c", 5], ["spi", 8]]) {
   await page.goto(`${home}?device=${kind}`);
   await page.waitForSelector("body.flat", { timeout: 60000 }).catch(() => fault("page without 3D has no plain look"));
@@ -202,6 +202,7 @@ for (const [kind, digit] of [["uart", 0], ["i2c", 5], ["spi", 8]]) {
   await send(page, `plain ${kind}`, 6, "early", 6);
   await send(page, `plain ${kind}`, 2, "early", 9);
 }
+if (await page.evaluate(() => performance.getEntriesByType("resource").some((r) => /stage|die\.bin/.test(r.name)))) fault("plain front loads 3D files");
 await measure(page, "plain front");
 await shoot(page, "front-plain");
 await page.click("#send button");

@@ -47,4 +47,4 @@ form button[type] { left: 20px; width: 180px; }
 .film #scene { cursor: pointer; }
 
 /* ---- without 3D our greeting is text, laid on our board like a printed line ---- */
-.flat h1 { position: fixed; left: 0; top: 0; width: auto; height: auto; clip-path: none; transform-origin: 0 0; font: 700 96px/1 Saira, system-ui, sans-serif; white-space: nowrap; }
+.flat h1 { position: fixed; left: 0; top: 0; width: auto; height: auto; clip-path: none; transform-origin: 0 0; font: 700 96px/1 var(--font); white-space: nowrap; }

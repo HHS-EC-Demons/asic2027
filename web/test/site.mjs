@@ -34,8 +34,14 @@ export const fault = (text) => {
 
 export const launch = (...args) => chromium.launch({ args });
 
-export async function open(browser, width, height, { quiet = /^$/, ...options } = {}) {
+// no test computer has a graphics card, so our page gets told there is one, unless `card` is false
+export async function open(browser, width, height, { quiet = /^$/, card = true, ...options } = {}) {
   const page = await browser.newPage({ viewport: { width, height }, ...options });
+  if (card) await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext, { getExtension } = WebGL2RenderingContext.prototype;
+    HTMLCanvasElement.prototype.getContext = function (kind, how) { return get.call(this, kind, how && { ...how, failIfMajorPerformanceCaveat: false }); };
+    WebGL2RenderingContext.prototype.getExtension = function (name) { return name === "WEBGL_debug_renderer_info" ? null : getExtension.call(this, name); };
+  });
   // without a GPU a first picture may take longer than our page gives it
   await page.addInitScript(() => {
     const wait = window.setTimeout;
