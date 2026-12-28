@@ -141,7 +141,7 @@ def cause(row, case, root, after, first):
         why = why or "enough words but no name"
         enough = "yes" if enough else "no"
     if row["verdict"] == "right":
-        return enough, "", "", ""
+        return enough, "", found, ""
     if wrong or why == "enough words but no name":
         at = numpy.flatnonzero(levels[1:] != levels[:-1])
         shown = "; ".join([f"{len(at)} changes in {(at[-1] - at[0]) / record.rate * 1e3:.4g} ms"]
