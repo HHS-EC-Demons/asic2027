@@ -5,8 +5,8 @@
 from math import ceil
 
 CLK = 60_000_000
-LONGEST = 65000         # clocks one delay may last
-WINDOW = 60000          # longer waits are cut in parts of this
+LONGEST = 65000         # clocks one delay may last, longer waits are cut in parts
+WINDOW = 60000          # and in parts of this where our chip counts bits
 
 
 class Limit(Exception):
@@ -118,6 +118,54 @@ class Line:
         self.b.op("mov y, io")
         if self.turned:
             self.b.op(f"xor y, {(1 << n) - 1}")
+
+    def edge(self, kind, window, act, clocks):
+        """an edge which has to come within a window, and one delay may be too short for that"""
+        b = self.b
+        n = ceil(window / LONGEST) if window else 1
+        if window:
+            b.set("q", ceil(window / n))
+        if n > 1:
+            got = b.name("got")
+            for _ in range(n - 1):
+                more = b.name("more")
+                b.op(f"mov h, {more}")
+                b.hear(f"do 1 {{ {kind}: {act}}}", 1)
+                b.op(f"jmp {got}")
+                b.lines.append(f"{more}:")
+            b.op(f"mov h, {b.handler}")
+        b.hear(f"do 1 {{ {kind}: {act}}}", clocks)
+        if n > 1:
+            b.lines.append(f"{got}:")
+            b.op(f"mov h, {b.handler}")
+
+    def slowly(self, n, kind, window, sample, clocks):
+        """y gets n bits one by one, its highest bit in use counts"""
+        b = self.b
+
+        def one():
+            self.edge(kind, window, "" if sample else "get ", clocks)
+            if sample:
+                k = ceil(sample / LONGEST)
+                b.set("p", round(sample / k))
+                for c in chunks(k - 1):
+                    b.hear(f"do {c} {{ p: }}", 1)
+                b.hear("do 1 { p: get }", 1)
+            b.op("shl y, 1", "or y, io")
+        b.op("mov y, 1")
+        top, outer = b.name("bit"), b.path
+        b.path = []
+        b.lose("p", "q")
+        b.lines.append(f"{top}:")
+        one()
+        b.op(f"bclr y, {min(n, 15)}, {top}")
+        b.path = outer + b.path * min(n, 15)
+        if n == 16:
+            one()
+        else:
+            b.op(f"and y, {(1 << n) - 1}")
+        if self.s.low_first:
+            b.op(f"rev y, y, {n}")
 
     def ready(self):
         """delays while bits come in"""
@@ -345,7 +393,7 @@ class Uart(Line):
         return self.drift(n + 1.5, n + 1)
 
     def lead(self, window):
-        self.window = max(window or 0, self.pause)
+        self.window = max(window, self.pause) if window else None
         self.b.mode(*self.rx("limit" if window else ""))
 
     def settled(self):
@@ -355,8 +403,7 @@ class Uart(Line):
     def hear(self, n):
         b = self.b
         b.set("p", self.T)
-        b.set("q", self.window)
-        b.hear("do 1 { fall: }", (self.s.stop - 0.5) * self.t)
+        self.edge("fall", self.window, "", (self.s.stop - 0.5) * self.t)
         b.set("q", max(2, round(self.t / 2)))
         b.hear("do 1 { q: is0 }", self.t / 2)
         b.hear(f"do {n} {{ p: get }}", n * self.t)
@@ -447,8 +494,12 @@ class Pulse(Line):
         self.window = self.pause
 
     def hear(self, n):
+        if max(self.sample, self.window or 0) > LONGEST:
+            self.slowly(n, self.edge_on, self.window, self.sample, self.span)
+            return
         self.b.set("p", self.sample)
-        self.b.set("q", self.window)
+        if self.window:
+            self.b.set("q", ceil(self.window))
         self.b.hear(f"do {n} {{ {self.each} }}", n * self.span)
         self.heard(n)
 
@@ -561,9 +612,14 @@ class Clocked(Line):
         if not self.s.select:
             self.b.mode(*self.rx("limit"))
 
-    def ready(self):
-        if not self.s.select:
-            self.b.set("q", delay(1.5 * self.t, "a pause between clocks"))
+    def hear(self, n):
+        pause = None if self.s.select else 1.5 * self.t
+        if pause and pause > LONGEST:
+            self.slowly(n, self.take, pause, 0, self.t)
+            return
+        if pause:
+            self.b.set("q", ceil(pause))
+        super().hear(n)
 
     def tx(self):
         return self.lsb, "inv_ck" if self.low else ""

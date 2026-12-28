@@ -34,7 +34,7 @@ class Maker:
     def __init__(self, sheet, role, turn=0.5, boost=False):
         self.s, self.role, self.turn, self.boost = sheet, role, turn, boost
         self.lines, self.path, self.have, self.labels = [], [], {}, 0
-        self.cells, self.top = {}, MEMORY.stop
+        self.cells, self.top, self.handler = {}, MEMORY.stop, None
         there = "back" if "back" in sheet.wires else "data"
         hear, talk = (there, "data") if role == "controller" else ("data", there)
         self.shared = bool(sheet.reply) and there == "data"
@@ -93,6 +93,11 @@ class Maker:
 
     def mode(self, *flags):
         self.setting("mode", " ".join(f for f in flags if f))
+
+    def broken(self, name):
+        """a false claim or a missing edge goes on there"""
+        self.op(f"mov h, {name}")
+        self.handler = name
 
     def wire(self, **ends):
         self.setting("wire", " ".join(f"{k}={v}" for k, v in ends.items() if v))
@@ -608,7 +613,7 @@ def device(m):
     s, c = m.s, m.code
     m.todo = list(s.reply)
     m.play(m.speed)
-    m.op("mov h, hunt")
+    m.broken("hunt")
     m.label("hunt", "after a frame or a false claim")
     if m.boost:
         m.play(8)
@@ -697,7 +702,7 @@ def controller(m):
     m.fetch()
     if s.reply:
         m.label("rest", "a line rests so long before a frame")
-        m.op("mov h, rest")
+        m.broken("rest")
         c.quiet(s.gap + c.still()[1] + 0.5)
         m.path.append(("free",))
     else:
@@ -815,7 +820,7 @@ def hear_reply(m, off):
     m.have["mode"] = "tape"
     if s.code == "clock":
         m.path.append(("turn", c.T))
-        m.op("mov h, broken")
+        m.broken("broken")
         m.wire(**{"in": c.hear_on, "ck": c.watch})
         c.lead(None)
         for k in chunks(max(a - 1, 0)):
@@ -828,16 +833,17 @@ def hear_reply(m, off):
         m.mode(*c.rx(*c.nrz(), want=c.low))
         c.settle()
         if n > 1:
-            m.op(f"mov z, {n}", "mov h, again")
+            m.op(f"mov z, {n}")
+            m.broken("again")
         else:
-            m.op("mov h, none")
+            m.broken("none")
         m.mode(*c.rx(*c.nrz(), "limit", want=c.low))
         m.set("q", round(window / n))
         m.lines.append("wait:")
         if not c.first:             # looks once more from here, now for bits
             m.op("mark uio0")
         m.hear(f"do 1 {{ {c.first or 'fall'}: }}", (a + b) / 2 * c.t, quiet=True)
-        m.op("mov h, broken")
+        m.broken("broken")
         if not c.first:
             m.op(f"rewind {m.speed}")
             m.hear("do 1 { now: }", 1)
