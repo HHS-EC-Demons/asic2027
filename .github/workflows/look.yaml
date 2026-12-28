@@ -1,0 +1,91 @@
+name: look
+
+# shows wires around words a program missed
+on:
+  push:
+    branches: [signals]
+    paths:
+      - .github/workflows/look.yaml
+
+env:
+  DUMPS: 0ad13477abc959d37fc9a5acbd23901c371c9c76
+  TESTS: fc52cda196a4ee9fa536393dacd58eacde1f0754
+  DECODERS: 71f451443029322d57376214c330b518efd84f88
+  THEIRS: vignesh-nagarajan-vn/Chameleon-ASIC/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf
+
+jobs:
+  look:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        only:
+          - sla24c02-s-3_powerup rding_temper_i2c_usb_led_eeprom_and_sensor_snippet pca9571_simple
+          - st_m24c02_powerup_and_reset sockit_owm/onewire.sr apple_av_hdmi
+          - isp_atmega88_erase_chip rfm12 ce_without_wren rtc_ds1307_200khz ws2812b_neopixel24_4mhz_verylong
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-dumps
+          ref: ${{ env.DUMPS }}
+          path: dumps
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-test
+          ref: ${{ env.TESTS }}
+          path: sigrok-test
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libsigrokdecode
+          ref: ${{ env.DECODERS }}
+          path: decoders
+      - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
+      - run: signals/build.sh
+      # plays of earlier runs, whichever part made these
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard1-any
+          restore-keys: heard1-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard2-any
+          restore-keys: heard2-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard3-any
+          restore-keys: heard3-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard4-any
+          restore-keys: heard4-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard5-any
+          restore-keys: heard5-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard6-any
+          restore-keys: heard6-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard7-any
+          restore-keys: heard7-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard8-any
+          restore-keys: heard8-
+      - run: |
+          curl -sSfL "https://raw.githubusercontent.com/$THEIRS/test/recordings/results.json" -o theirs.json
+          /usr/bin/python3 -u signals/look.py dumps sigrok-test --theirs theirs.json --only ${{ matrix.only }}
+        env:
+          SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
