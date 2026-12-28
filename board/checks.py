@@ -564,8 +564,9 @@ def part_in_words(r, got, pins):
     kind, wires, low, high = got
     at = [wires >> 4 * i & 15 for i in range(4)]
     on = [r.label(pins[i]) if i < 8 else "no wire" for i in at]
-    if kind == 1:
-        return f"jtag port, tck on {on[0]}, tms on {on[1]}, tdo on {on[2]}, tdi on {on[3]}, id 0x{high:04x}{low:04x}"
+    if kind == 1:                               # once for each chip of a chain, from tdo on
+        ident = f"id 0x{high:04x}{low:04x}" if low | high else "a chip without an id"
+        return f"jtag port, tck on {on[0]}, tms on {on[1]}, tdo on {on[2]}, tdi on {on[3]}, {ident}"
     if kind == 2:
         return f"swd port, clock on {on[0]}, data on {on[1]}, id 0x{high:04x}{low:04x}"
     if kind == 3:

@@ -194,7 +194,7 @@ def sockets(state, pins):
 def find(log, state, pins=range(8)):
     """probe.s on eight wires of a board whose parts say nothing"""
     b, log.name, known, n = state.b, "find", 0, 0
-    print(f"put up to 8 wires of a 3.3 V board on {sockets(state, pins)} and join both grounds")
+    print(f"put up to 8 wires of a 3.3 V board on {sockets(state, pins)}, each through 1 kohm, and join both grounds")
     state.fresh()
     for i, pin in enumerate(pins):
         b.join(f"uio{i}", pin)
@@ -207,7 +207,7 @@ def find(log, state, pins=range(8)):
             for i in range(2 if got[0] in (2, 4) else 4):
                 known |= 1 << (got[1] >> 4 * i & 15) & 255
             n += 1
-    print(f"{n} parts found, raw log is {os.path.abspath(log.path)}")
+    print(f"{n} chips found, raw log is {os.path.abspath(log.path)}")
 
 
 def follow(log, state, pins=(0, 1, 2, 3)):
