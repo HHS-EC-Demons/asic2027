@@ -60,17 +60,17 @@ class Maker:
 
     def wait(self, ops, first):
         """so many instructions, then an event due so many clocks after one before"""
-        self.path += [("op",)] * ops + ([("drive", first)] if first is not None else [])
+        self.path += [("op",)] * ops + ([("drive", first, first)] if first is not None else [])
 
     def hear(self, text, clocks, quiet=False, note=""):
         """a burst in tape time, which lasts so many clocks of a line"""
         self.line(text, note)
         self.path.append(("hear", clocks, quiet))
 
-    def drive(self, text, first, note=""):
+    def drive(self, text, first, note="", clocks=0):
         """a burst in real time, due so many clocks after a last event, or None for any time"""
         self.line(text, note)
-        self.path.append(("drive", first))
+        self.path.append(("drive", first, max(clocks, first or 0)))
 
     def name(self, stem):
         self.labels += 1

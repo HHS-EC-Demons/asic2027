@@ -233,7 +233,7 @@ class Line:
 
     def say(self, n, load):
         load("io")
-        self.b.drive(f"do {n} {{ {self.out} }}", self.ahead)
+        self.b.drive(f"do {n} {{ {self.out} }}", self.ahead, clocks=n * self.t)
 
     def say_lead(self):
         bits = self.s.lead
@@ -439,7 +439,7 @@ class Uart(Line):
         b = self.b
         b.drive(f"do 1 {{ p: {self.mark} }}", self.T)
         load("io")
-        b.drive(f"do {n} {{ {self.out} }}", self.T)
+        b.drive(f"do {n} {{ {self.out} }}", self.T, clocks=n * self.t)
         b.drive(f"do {self.s.stop} {{ p: {self.rest} }}", self.T)
 
     def end(self, release):
@@ -717,7 +717,8 @@ class Clocked(Line):
         """a first bit of a frame stands on its wire before a first edge if that edge takes it"""
         load("io")
         now = " now" if due is None and self.s.kind == "first" else ""
-        self.b.drive(f"do {n}{now} {{ {self.out} }}", self.soonest(2) if due == 0 else due)
+        self.b.drive(f"do {n}{now} {{ {self.out} }}", self.soonest(2) if due == 0 else due,
+                     clocks=self.soonest(2 * n - 1))
 
 
 KINDS = {"plain": Plain, "flip": Plain, "manchester": Manchester, "biphase": Biphase,
