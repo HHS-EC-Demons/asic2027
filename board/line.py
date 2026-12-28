@@ -113,3 +113,139 @@ def ports():
         found = sorted(glob.glob("/dev/serial/by-id/*Digilent*if01*"))
         return found or sorted(glob.glob("/dev/ttyUSB*"))[-1:]
     return sorted(glob.glob("/dev/cu.usbserial-210*1")) or sorted(glob.glob("/dev/cu.usbserial*"))[-1:]
+
+
+class Bench:
+    """bridge of bench.v, with our chip on its other side"""
+
+    def __init__(self, port, log=lambda *a: None):
+        self.port = port
+        self.log = log
+        self.shown = {}
+
+    # ---- commands of our bridge
+    def ask(self, data, n, wait=None):
+        self.port.write(data)
+        got = self.port.read(n, wait or self.port.wait)
+        if len(got) < n:
+            raise Lost(f"command {data[:1]} gave {len(got)} of {n} bytes, press reset and start again")
+        return got
+
+    def say(self, data):
+        """a command which gives only its own letter back"""
+        got = self.ask(data, 1)
+        if got != data[:1]:
+            raise Lost(f"command {data[:1]} gave {got}, press reset and start again")
+
+    def hello(self):
+        """who is there, whatever state our bridge was in"""
+        self.port.set(BAUD)
+        self.port.sleep(self.port.rest)
+        while self.port.read(4096, self.port.gap):
+            pass
+        got = self.ask(b"V", 12)
+        magic, version, board, khz, slots, pins, commit = struct.unpack(">HBBHBBI", got)
+        if magic != MAGIC or version != 1:
+            raise Lost(f"{got.hex()} is no answer of our bridge, load our bitstream first")
+        self.khz, self.slots, self.pins, self.board, self.commit = khz, slots, pins, board, f"{commit:08x}"
+        return self
+
+    def show(self, pin, what):
+        self.shown[pin] = what
+        self.say(bytes([ord("W"), pin, SHOW[what]]))
+
+    def hear(self, wire, pin):
+        self.say(bytes([ord("I"), WIRE[wire], HEAR[pin] if pin in HEAR else pin]))
+
+    def join(self, wire, pin):
+        """a two way wire of our chip on a board pin"""
+        self.hear(wire, pin)
+        self.show(pin, wire)
+
+    def free(self):
+        """no board pin is driven and no chip input hears one"""
+        for pin, what in list(self.shown.items()):
+            if what != "off":
+                self.show(pin, "off")
+        for wire in list(WIRE)[:13]:
+            self.hear(wire, "high")
+
+    def levels(self):
+        """a bit for each board pin"""
+        return int.from_bytes(self.ask(b"L", 8), "big")
+
+    def lend(self, seconds, talk=lambda: None):
+        """our chip owns this serial line meanwhile, and talk() uses it from this side"""
+        ms = max(1, round(seconds * 1000))
+        self.port.write(b"T" + ms.to_bytes(2, "big"))
+        self.port.drain()
+        out = talk()
+        if self.port.read(1, seconds + self.port.wait) != b"T":
+            raise Lost("our bridge did not take its line back, press reset and start again")
+        return out
+
+    def record(self):
+        self.say(b"A")
+
+    def recorded(self):
+        """levels of uio0 to uio7, ui0 to ui4 and uo0 to uo2 since record(), as clock and levels"""
+        n = int.from_bytes(self.ask(b"N", 2), "big")
+        raw = self.ask(b"D" + n.to_bytes(2, "big"), 4 * n + 1)
+        out, t = [], 0
+        for since, now in struct.iter_unpack(">HH", raw[:-1]):
+            t += since
+            out.append((t, now))
+        return out
+
+    # ---- host port of our chip, as docs/isa.md has it
+    def frame(self, data, wait=None):
+        data = bytes(data)
+        return self.ask(b"S" + len(data).to_bytes(2, "big") + data, len(data), wait)
+
+    def send(self, head, words):
+        self.frame(bytes(head) + b"".join((w & 0xFFFF).to_bytes(2, "big") for w in words))
+
+    def fetch(self, head, n):
+        """n words, None for each word without a flag"""
+        got = self.frame(bytes(head) + bytes(3 * n))[len(head):]
+        return [int.from_bytes(got[i + 1:i + 3], "big") if got[i] & 1 else None
+                for i in range(0, 3 * n, 3)]
+
+    def reset(self):
+        self.say(b"X")
+
+    def start(self, pc=0):
+        self.send([0x60], [pc])
+
+    def stop(self, mask=0xFFFF):
+        self.send([0x70], [mask])
+
+    def write(self, addr, words):
+        self.send([0x20, addr >> 8, addr & 255], words)
+
+    def read(self, addr, n=1):
+        return self.fetch([0x30, addr >> 8, addr & 255], n)
+
+    def push(self, q, words):
+        self.send([0x40 | q], words)
+
+    def pull(self, q, n=16):
+        return [w for w in self.fetch([0x50 | q], n) if w is not None]
+
+    def drain(self, q, n, wait=None):
+        """n words of a queue, fewer once none come for wait seconds"""
+        out, last, wait = [], self.port.now(), wait or 10 * self.port.gap
+        while len(out) < n:
+            got = self.pull(q, min(16, n - len(out)))
+            out += got
+            if got:
+                last = self.port.now()
+            elif self.port.now() - last > wait:
+                break
+        return out
+
+    def polynomial(self, slot, value):
+        self.send([0xA0, 0, 2 * slot], [value & 0xFFFF, value >> 16])
+
+    def status(self):
+        return dict(zip(["alive", "alone", "late", "queues", "irq", "version", "tape"], self.fetch([0x80], 7)))
