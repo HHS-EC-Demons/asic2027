@@ -73,7 +73,7 @@ cmd:    wire ck=uio3 out=uio1
         jal q, clocks
 back:   shr p, y, 8
         beq p, 0, end
-        mov z, 3|(10*HALF+3)<<8
+        mov z, 3|(10*HALF+2)<<8
         jal q, go
         shr x, y, 8
         add x, 2                # 4 clocks of rest come first
