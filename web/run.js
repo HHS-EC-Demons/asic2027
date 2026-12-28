@@ -2,8 +2,10 @@
 import { SLOTS, assemble } from "./asm.js";
 import { I2cController, I2cMemory, SpiController, SpiFlash, Uart } from "./devices.js";
 import { guess } from "./names.js";
+import { answer } from "./nine.js";
 import { NONE } from "./number.js";
 import { ns, Sim } from "./sim.js";
+import { DEVICES, PAUSE } from "./unknown.js";
 
 const PART = 15000; // most clocks between two looks at a trace
 const MS = ns(1e6);
@@ -140,6 +142,62 @@ export async function number(core, source, choice, dots, tell, pause) {
   const out = await hear(core, assemble(source, "number.s"), choice, dots, talk, (words) => words.at(-1) >> 15 === 1, tell, pause);
   const digit = out.got.at(-1) >> 15 === 1 ? Math.min(NONE, out.got.pop() & 15) : null;
   return { ...out, first, digit, named: digit === null ? null : out.at.pop() };
+}
+
+// ---- nine devices ----
+const LONGEST = 90 * MS; // until we give up on a name
+
+// how many first words of a message end what a chip told
+function heard(got, sent) {
+  for (let n = Math.min(got.length, sent.length); n > 0; n--) {
+    const from = got.length - n;
+    if (got[from] === sent[0] && sent.slice(0, n).every((w, i) => w === got[from + i])) return n;
+  }
+  return 0;
+}
+
+// runs nine.s until every word of one message is back in order
+export async function hide(core, prog, choice, bytes, tell, pause) {
+  const sim = new Sim(core), sent = [], letters = [], got = [], starts = [];
+  const talk = DEVICES[choice.kind](sim, choice, bytes, (word, letter = "") => {
+    sent.push(word);
+    letters.push(letter);
+  });
+  let whole = Infinity; // words of one message
+  let first = null, name = null, status = null, began = 0, back = 0;
+
+  function* device() {
+    yield 0.2 * MS; // wires rest before a first edge
+    for (;;) {
+      starts.push(sim.clock);
+      yield* talk();
+      if (whole === Infinity) whole = sent.length;
+      yield PAUSE;
+    }
+  }
+  function* host() {
+    yield* sim.load(prog);
+    yield* sim.frame(10, { addr: 2, words: [0x4cd1, 0] }); // crc 15 of can, low bit first
+    yield* sim.go();
+    began = sim.clock;
+    sim.start(device());
+    while (back < whole && sim.clock - began < LONGEST) {
+      const word = yield* sim.pull(1);
+      if (word === null) yield 2000;
+      else if (first === null) first = word;
+      else if (name === null) tell({ name: name = answer(first, word), clock: sim.clock });
+      else {
+        got.push(word);
+        back = heard(got, sent.slice(0, whole));
+        tell({ words: sent.slice(0, back), letters: letters.slice(0, back), clock: sim.clock });
+      }
+    }
+    status = yield* sim.status();
+  }
+
+  sim.start(host());
+  const speed = await drive(sim, () => (status ? 0 : PART), tell, pause);
+  return { ...speed, name, got, starts, sent: sent.slice(0, whole), whole: back === whole, late: status[2] };
 }
 
 // ---- any program ----
