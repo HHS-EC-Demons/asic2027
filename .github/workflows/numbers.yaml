@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   layout:
-    name: ${{ matrix.slots }} slots
+    name: ${{ matrix.slots }} slots, run ${{ matrix.run }}
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     strategy:
@@ -22,6 +22,7 @@ jobs:
         include:
           - {slots: 8, run: 52001540944}
           - {slots: 12, run: 52044666905}
+          - {slots: 14, run: 52062377432}
           - {slots: 14, run: 52296436414}
     env:
       GH_TOKEN: ${{ github.token }}
