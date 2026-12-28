@@ -99,8 +99,9 @@ def play(a):
     seed = value(a.seed)
     part, parts = map(int, a.part.split("/"))
     known = []
+    todo = sorted(range(part - 1, a.count, parts), key=lambda i: draw.draw(seed, i)["rate"])    # slow ones take longest
     with ThreadPoolExecutor(a.runs or os.cpu_count()) as pool:
-        for r in pool.map(lambda i: drawn(seed, i, a.fast), range(part - 1, a.count, parts)):
+        for r in pool.map(lambda i: drawn(seed, i, a.fast), todo):
             if not r:
                 continue
             known.append(r)

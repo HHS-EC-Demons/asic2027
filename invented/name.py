@@ -80,12 +80,13 @@ def hide(a):
                                     [draw.text(draw.draw(f"{seed}/others", i)) for i in range(a.count // 10)])
     part, parts = map(int, a.part.split("/"))
     print(f"{a.count - len(unknown)} protocols of {a.count} in {text.count('program ')} programs", flush=True)
+    todo = sorted(sorted(sheets)[part - 1::parts], key=lambda i: int(sheets[i][1].split("rate")[1].split()[0]))
     with tempfile.NamedTemporaryFile("w", suffix=".txt") as f, open(a.out, "w") as out:
         f.write(text)
         f.flush()
 
         with ThreadPoolExecutor(a.runs or os.cpu_count()) as pool:
-            for r in pool.map(lambda i: search(f.name, i), sorted(sheets)[part - 1::parts]):
+            for r in pool.map(lambda i: search(f.name, i), todo):
                 needs, sheet = sheets[r["id"]]
                 print(json.dumps(r), flush=True)
                 out.write(json.dumps({**r, "seed": seed, "needs": needs, "text": sheet}) + "\n")
