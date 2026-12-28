@@ -200,6 +200,8 @@ class Guess(Maker):
             c.settled = lambda: None
             if s.code == "clock":
                 c.hear = lambda n: Line.hear(c, n)
+        if self.rest[0] > self.rest[1]:
+            raise Limit("a level within a frame lasts as long as a pause between two, so a start is hard to find")
         self.poly = flip(s.check.poly, s.check.bits) if s.check and s.check.kind == "crc" else 0
         self.write()
         if slot is None and self.size > ROOM:
@@ -330,9 +332,16 @@ class Guess(Maker):
     @cached_property
     def rest(self):
         """clocks its wires rest, most within a frame and least between two"""
-        s, t = self.s, self.code.t
-        inside = 0 if s.select else self.code.still()[0] or s.gap / 2      # a frame with a select starts with an edge of its own
-        return (inside + 0.2) * (1 + s.error) * t, 0.9 * s.gap * (1 - s.error) * t
+        s, c = self.s, self.code
+        if s.select:                    # a frame starts with an edge of its own
+            inside = 0
+        elif s.pulse:
+            inside = max(*s.pulse, s.stop, *s.lead)
+        elif s.code in ("plain", "flip"):
+            inside = max(c.still()[0] or s.gap / 2, *c.runs())
+        else:
+            inside = c.still()[0]
+        return (inside + 0.2) * (1 + s.error) * c.t, 0.9 * s.gap * (1 - s.error) * c.t
 
     @cached_property
     def late(self):

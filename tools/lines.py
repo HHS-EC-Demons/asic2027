@@ -281,15 +281,18 @@ class Plain(Line):
             return (s.stuff[0] + self.flips,) * 2
         return 0, max(self.b.length(s.send), self.b.length(s.reply))
 
+    def runs(self):
+        """bits each level of a lead lasts"""
+        level, levels = 0, []
+        for b in self.s.lead:
+            level = level ^ (b == int(self.s.kind)) if self.flips else b
+            levels.append(level)
+        return [len(list(g)) for _, g in groupby(levels)]
+
     def longest(self):
         """bits a level may last, and one at end of a lead goes on, since stuffing counts from a next bit"""
-        s, level, levels = self.s, 0, []
-        for b in s.lead:
-            level = level ^ (b == int(s.kind)) if self.flips else b
-            levels.append(level)
-        runs = [len(list(g)) for _, g in groupby(levels)]
-        within, most = self.still()
-        return max(*runs, runs[-1] + (s.stuff[0] if within else most))
+        runs, (within, most) = self.runs(), self.still()
+        return max(*runs, runs[-1] + (self.s.stuff[0] if within else most))
 
     def room(self):
         run = self.longest()
