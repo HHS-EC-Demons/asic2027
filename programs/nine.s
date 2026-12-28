@@ -1,8 +1,8 @@
 # names a protocol on uio0 to uio3 in any wire order, then tells what was sent
 # queue 1 gets a name, then a word with wires, then all traffic since recording began
-#   1 uart
+#   1 uart    2 spi
 # wires are 20 to 23, bits 14 to 10 clock, 9 to 5 data, 4 to 0 select, tdo or place in RATES,
-# bit 15 for an inverted uart
+# bit 15 for an inverted uart or an spi which samples on a fall
 # in traffic bit 15 marks a first word of each message
 .equ T0 20
 .equ T1 21
@@ -17,6 +17,16 @@
 .word RATES 60 65 130 260 521 1042 1563 3125 6250 120 240 480 600 720
 .word RATES+14 750 40   # an eighth of a rest on ps/2 and usb
 .word RATES+T0 0 0 0 0
+.equ LINES 37           # select data clock, then again with its other data wire
+.word LINES+0 T0|T1<<5|T2<<10 T0|T2<<5|T3<<10 T0|T3<<5|T1<<10
+.word LINES+3 T1|T0<<5|T2<<10 T1|T2<<5|T3<<10 T1|T3<<5|T0<<10
+.word LINES+6 T2|T0<<5|T1<<10 T2|T1<<5|T3<<10 T2|T3<<5|T0<<10
+.word LINES+9 T3|T0<<5|T1<<10 T3|T1<<5|T2<<10 T3|T2<<5|T0<<10
+.word LINES+12 WATCH|7 T0|T3<<5|T2<<10 T0|T1<<5|T3<<10
+.word LINES+15 T0|T2<<5|T1<<10 T1|T3<<5|T2<<10 T1|T0<<5|T3<<10
+.word LINES+18 T1|T2<<5|T0<<10 T2|T3<<5|T1<<10 T2|T0<<5|T3<<10
+.word LINES+21 T2|T1<<5|T0<<10 T3|T2<<5|T1<<10 T3|T0<<5|T2<<10
+.word LINES+24 T3|T1<<5|T0<<10 WATCH|7
 .equ UARTS 89
 .word UARTS+0 0|W0 0|W1 0|W2 0|W3 1|W0 1|W1 1|W2
 .word UARTS+7 1|W3 2|W0 2|W1 2|W2 2|W3 WATCH|7 3|W0
@@ -30,21 +40,22 @@
 .equ QUIET 142          # 0 if all wires were silent before our mark, else REST
 .word QUIET 6000
 .equ ROUNDS 184         # where a round starts
-.word ROUNDS+2 uart uart uart uart uart uart
+.word ROUNDS+2 uart uart spi spi spi spi uart uart uart uart
 .equ WHERE 200          # where its wires are
-.word WHERE+2 UARTS UARTS UARTS+13 UARTS+13 UARTS+26 UARTS+26
+.word WHERE+2 UARTS UARTS LINES LINES LINES+13 LINES+13 UARTS+13 UARTS+13 UARTS+26 UARTS+26
 .equ TAPE 0x2000
 .equ LSB 0x2008
+.equ FALL 0xa002
 .equ FLIP 0xa00b
 .equ FAST 0x4000         # played at 8 and not 32 clocks per clock
 .equ MODES 216          # its line coding, bit 15 for one turned around
-.word MODES+2 FAST|LSB FAST|FLIP LSB FLIP LSB FLIP
+.word MODES+2 FAST|LSB FAST|FLIP TAPE FALL TAPE FALL LSB FLIP LSB FLIP
 .equ LIMIT 0x100
 .equ PROOF 240          # a bit for each byte with a bit alone, but none a steady clock makes
 .word PROOF 0xaebe 0xaeff 0xffff 0xaefe 0xffff 0xffdf 0xffff 0x7f7f
 .word PROOF+8 0xafbe 0xaefb 0xffff 0x7fff 0xafae 0x77df 0x7fbe 0x065a
-.equ FIRST 2            # rounds have numbers 2 to 7
-.equ LAST 7
+.equ FIRST 2            # rounds have numbers 2 to 11
+.equ LAST 11
 .equ REST 6000          # so much silence at most goes on tape before a first edge
 
         mov y, FIRST
@@ -126,6 +137,48 @@ name:   cut                     # y is a name, told once
         push 1, x
         st zero, [ROUND]
 known:  jr z
+
+spi:    mov y, 3                # good frames needed
+        shl pins, x, 5          # ck is select
+        mode tape
+        do 1 { fall: }
+bits:   ld mode, [my+8]
+        ld x, [my+1]
+        shr pins, x, 5          # in is data, ck is clock
+        and z, x, 31
+        or guard, z, 96         # select stays low for a whole byte
+        do 7 { rise: get ; fall: issame }
+        mov x, io
+        do 1 { rise: }
+        guard off
+        beq x, 0, gap           # a quiet wire proves nothing
+        beq x, 127, gap
+        dec y, gap
+        mov y, 2
+        jal z, name
+        jal z, again
+words:  guard off
+        ld x, [my+1]
+        mode tape
+        shl pins, x, 5
+        do 1 { fall: }
+        shr pins, x, 5
+        and z, x, 31
+        or guard, z, 96
+        mov z, 0x8000
+        ld mode, [my+8]
+more:   do 8 { rise: get }
+        or z, z, io
+        push 1, z
+        mov z, 0
+        jmp more
+gap:    ld x, [my+1]
+        shr z, x, 10
+        shl x, 5
+        or pins, x, z           # in is clock, ck is select
+        mode tape
+        do 1 { rise: get ; fall: issame }       # which rests between frames
+        jmp bits
 
 uart:   ld x, [my+8]
         or mode, x, LIMIT
