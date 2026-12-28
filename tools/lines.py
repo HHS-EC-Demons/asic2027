@@ -80,11 +80,12 @@ class Line:
     def nrz(self):
         return ()
 
-    def quiet(self, bits):
-        """line stays at rest so long, else this starts over at h"""
+    def quiet(self, bits, live=False):
+        """line stays at rest so long, else this starts over at h, `live` looks at pads and not at tape"""
         b, clocks = self.b, bits * self.t
-        b.wire(**{"in": self.watch, "ck": self.watch})
-        b.mode(*self.rx(*self.nrz(), want=self.low))
+        watch = self.watch.replace("tape", "uio") if live else self.watch
+        b.wire(**{"in": watch, "ck": watch})
+        b.mode(*[m for m in self.rx(*self.nrz(), want=self.low) if m != "tape" or not live])
         once = min(round(clocks), WINDOW)
         b.set("p", once)
         b.hear("do 1 { now: ; high: }", once, quiet=True)

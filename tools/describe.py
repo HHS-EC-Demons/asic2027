@@ -722,7 +722,7 @@ def controller(m):
     if s.reply:
         m.label("rest", "a line rests so long before a frame")
         m.broken("rest")
-        c.quiet(s.gap + c.still()[1] + 0.5)
+        c.quiet(s.gap + c.still()[1] + 0.5, live=True)
         m.path.append(("free",))
     else:
         m.mode()
