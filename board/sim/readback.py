@@ -158,3 +158,98 @@ class Database:
     def site(self, name):
         with open(self.path(f"site_type_{name}.json")) as f:
             return json.load(f)["site_pins"]
+
+
+# ---------------------------------------------------------------- wires
+
+class Fabric:
+    """active features of each tile, and a way back from any wire to its driver"""
+
+    def __init__(self, db, words):
+        self.db, self.on, self.pips, self.nodes, self.names, self.known = db, {}, {}, {}, [], {}
+        strange = 0
+        for tile, t in db.grid.items():
+            for bus, b in t["bits"].items():
+                alias = b.get("alias")
+                kind, skip = (alias["type"], alias["start_offset"]) if alias else (t["type"], 0)
+                base, ones = int(b["baseaddr"], 16), set()
+                for f in range(b["frames"]):
+                    frame = words[base + f]
+                    for i in range(b["words"]):
+                        w = frame[b["offset"] + i]
+                        if b["offset"] + i == 50:
+                            w &= ~0x1FFF        # a checksum of this frame
+                        while w:
+                            low = w & -w
+                            ones.add((f, 32 * (i + skip) + low.bit_length() - 1))
+                            w ^= low
+                (table, zero), left = db.bits(kind, bus), set(ones)
+                got = self.on.setdefault(tile, set())
+                got.update(feature for feature, _, low in zero if ones.isdisjoint(low))
+                for one in ones:
+                    for feature, high, low in table.get(one, ()):
+                        if ones.issuperset(high) and ones.isdisjoint(low):
+                            got.add(feature)
+                            left.difference_update(high)
+                strange += len(left)
+                if left and strange < 200:
+                    print("no feature explains", tile, bus, sorted(left)[:8])
+        self.strange = strange
+        for tile, got in self.on.items():
+            pips = db.kind(db.grid[tile]["type"])[0]
+            for feature in got:
+                two = tuple(feature.split("."))
+                if two in pips:
+                    self.pips.setdefault((tile, two[0]), []).append(two[1])
+
+    def node(self, tile, wire):
+        """number of a metal wire, which may cross many tiles"""
+        if (tile, wire) not in self.nodes:
+            n = len(self.names)
+            self.nodes[tile, wire] = n
+            self.names.append([(tile, wire)])
+            for t, w in self.names[n]:
+                g = self.db.grid[t]
+                for dx, dy, kind, other in self.db.joins.get((g["type"], w), ()):
+                    near = self.db.at.get((g["grid_x"] + dx, g["grid_y"] + dy))
+                    if near and self.db.grid[near]["type"] == kind and (near, other) not in self.nodes:
+                        self.nodes[near, other] = n
+                        self.names[n].append((near, other))
+        return self.nodes[tile, wire]
+
+    def source(self, tile, wire, seen=()):
+        """what drives a wire, 0 or 1 or a pin of a site as tile, site, type and pin, else None"""
+        n = self.node(tile, wire)
+        if n in self.known:
+            return self.known[n]
+        need(n not in seen, "a loop of wires at", tile, wire)
+        seen, found, rest = (*seen, n), set(), None
+        for t, w in self.names[n]:
+            _, _, pins, always, default, _ = self.db.kind(self.db.grid[t]["type"])
+            for key, kind, pin in pins.get(w, ()):
+                found.add(int(pin == "HARD1") if kind == "TIEOFF" else (t, key, kind, pin))
+            for src in (*self.pips.get((t, w), ()), *always.get(w, ())):
+                got = self.source(t, src, seen)
+                if got is not None:
+                    found.add(got)
+            if w in default:
+                rest = int(default[w] == "VCC_WIRE")
+        found = {memory_pin(f) for f in found}
+        need(len(found) < 2, "two drivers", tile, wire, found)
+        self.known[n] = found.pop() if found else rest
+        return self.known[n]
+
+
+def memory_pin(f):
+    """a block memory has its pins twice, as one of 36 and as two of 18 kbit"""
+    if isinstance(f, int) or not f[1].startswith("RAMB"):
+        return f
+    tile, key, kind, pin = f
+    name, bit = re.fullmatch(r"(DO[AB]DO|DOP[AB]DOP|DO|DOP|\w+?)(\d*)", pin).groups()
+    bit = int(bit or 0)
+    if kind == "FIFO18E1" and name in ("DO", "DOP"):
+        wide = 16 if name == "DO" else 2
+        name, bit = name + "AB"[bit // wide] + name, bit % wide
+    if kind == "RAMBFIFO36E1" and re.fullmatch("DOP?[AB]DOP?", name):
+        return tile, bit % 2, name, bit // 2
+    return tile, int(kind == "RAMB18E1"), name, bit
