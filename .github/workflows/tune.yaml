@@ -3,7 +3,7 @@ name: tune
 # plays equal made traffic to several versions of our naming program
 on:
   push:
-    branches: [tune]
+    branches: [tune, rounds]
     paths:
       - tune/**
       - .github/workflows/tune.yaml

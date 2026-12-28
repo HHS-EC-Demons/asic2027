@@ -68,18 +68,21 @@
 .word PS2S+9 14|T3<<5|T2<<10 14|T0<<5|T3<<10 14|T1<<5|T3<<10 14|T2<<5|T3<<10
 .equ ROUNDS 183         # where a round starts
 .word ROUNDS+2 debug spi spi spi spi i2c usb idle idle uart uart
-.word ROUNDS+13 ps2 uart uart i2c uart uart lost uart uart uart uart
-.equ WHERE 205          # where its wires are
+.word ROUNDS+13 ps2 uart uart debug i2c uart uart lost uart uart uart
+.word ROUNDS+24 uart
+.equ WHERE 206          # where its wires are
 .word WHERE+2 PAIRS LINES LINES LINES+12 LINES+12 PAIRS USBS CANS CANS+12 UARTS UARTS
-.word WHERE+13 PS2S UARTS+12 UARTS+12 ASKS SLOW SLOW ASKS RARE RARE SLOWER SLOWER
+.word WHERE+13 PS2S UARTS+12 UARTS+12 ASKS ASKS SLOW SLOW ASKS RARE RARE SLOWER
+.word WHERE+24 SLOWER
 .equ TAPE 0x2000
 .equ LSB 0x2008
 .equ FALL 0xa002
 .equ FLIP 0xa00b
 .equ FAST 0x4000         # played at 8 and not 32 clocks per clock
-.equ MODES 227          # its line coding, bit 15 for one turned around
+.equ MODES 229          # its line coding, bit 15 for one turned around
 .word MODES+2 TAPE TAPE FALL TAPE FALL TAPE TAPE TAPE TAPE LIMIT|FAST|LSB LIMIT|FAST|FLIP
-.word MODES+13 LSB LIMIT|LSB LIMIT|FLIP TAPE LIMIT|LSB LIMIT|FLIP TAPE LIMIT|FAST|LSB LIMIT|FAST|FLIP LSB FLIP
+.word MODES+13 LSB LIMIT|LSB LIMIT|FLIP TAPE TAPE LIMIT|LSB LIMIT|FLIP TAPE LIMIT|FAST|LSB LIMIT|FAST|FLIP LSB
+.word MODES+24 FLIP
 .equ SLOW 480
 .word SLOW+0 6|W0 6|W1 6|W2 6|W3 7|W0 7|W1 7|W2 7|W3
 .word SLOW+8 8|W0 8|W1 8|W2 8|W3 WATCH|8
@@ -87,18 +90,12 @@
 .word SLOWER+0 17|W0 17|W1 17|W2 17|W3 18|W0 18|W1 18|W2 18|W3
 .word SLOWER+8 19|W0 19|W1 19|W2 19|W3 WATCH|19
 .equ LIMIT 0x100
-.equ FIRST 2            # rounds have numbers 2 to 23
-.equ SLOWEST 22         # from here on only once rounds are long
-.equ LAST 23
+.equ FIRST 2            # rounds have numbers 2 to 24
+.equ SLOWEST 23         # from here on only once rounds are long
+.equ LAST 24
 .equ REST 6000          # so much silence at most goes on tape before a first edge
 
-        jmp first
-still:  st zero, [QUIET]        # all wires were silent for so long
-first:  mov z, 1
-        mov x, 8
-        st x, [TICKS]           # and short rounds may name a sender again
-        jmp mark
-hear:   mode                    # a mark is gone, so a new one is real time
+hear:   mode                    # no mark or an old one, so a new one is real time
         ld x, [TICKS]
         shl z, x, 1             # so many edges may pass until a silence or an ethernet frame
 later:  mov x, REST
@@ -118,6 +115,12 @@ mark:   mov h, still
         cut
         mov x, moved
         jmp ether
+
+still:  st zero, [QUIET]        # all wires were silent for so long
+        mov z, 1
+        mov x, 8
+        st x, [TICKS]           # and short rounds may name a sender again
+        jmp mark
 
 live:   mode tape limit
         mark uio0
@@ -154,6 +157,8 @@ told:   ld x, [my+z+8]
         push 1, x
         dec z, told
         mov q, 30
+        mark uio0
+        rewind 8                # rest of a frame needs no exact clocks
 skip:   do 16 { edge: }         # until this frame ends
         jmp skip
 
@@ -204,7 +209,8 @@ longer: mov y, FIRST
         st x, [TICKS]
         jmp round
 
-again:  ld mode, [my+8]         # a reader starts from a first bit
+again:  ld x, [my+8]            # a reader starts from a first bit
+        and mode, x, 0xfeff     # and may hear silence for long
         mov h, z
         rewind 8
         jr z

@@ -95,13 +95,7 @@
 .equ LAST 24
 .equ REST 6000          # so much silence at most goes on tape before a first edge
 
-        jmp first
-still:  st zero, [QUIET]        # all wires were silent for so long
-first:  mov z, 1
-        mov x, 8
-        st x, [TICKS]           # and short rounds may name a sender again
-        jmp mark
-hear:   mode                    # a mark is gone, so a new one is real time
+hear:   mode                    # no mark or an old one, so a new one is real time
         ld x, [TICKS]
         shl z, x, 1             # so many edges may pass until a silence or an ethernet frame
 later:  mov x, REST
@@ -121,6 +115,14 @@ mark:   mov h, still
         cut
         mov x, moved
         jmp ether
+
+still:  st zero, [QUIET]        # all wires were silent for so long
+        mov z, 1
+        ld x, [TICKS]
+        shr x, 1
+        or x, 8                 # and shorter rounds may name a sender again
+        st x, [TICKS]
+        jmp mark
 
 live:   mode tape limit
         mark uio0
@@ -157,6 +159,8 @@ told:   ld x, [my+z+8]
         push 1, x
         dec z, told
         mov q, 30
+        mark uio0
+        rewind 8                # rest of a frame needs no exact clocks
 skip:   do 16 { edge: }         # until this frame ends
         jmp skip
 
@@ -207,8 +211,11 @@ longer: mov y, FIRST
         st x, [TICKS]
         jmp round
 
-again:  ld mode, [my+8]         # a reader starts from a first bit
+again:  ld x, [my+8]            # a reader starts from a first bit
+        and mode, x, 0xfeff     # and may hear silence for long
         mov h, z
+        ld x, [QUIET]
+        bne x, 0, known         # in midst of traffic it goes on from here
         rewind 8
         jr z
 
@@ -548,11 +555,8 @@ gap:    ld x, [my+1]
         mode tape
         do 1 { rise: }
         do 1 { now: get ; fall: issame }        # a clock rests between frames
-        jal z, open
-        bclr io, 0, bits        # a clock which rests low, or one whose first edge
-        bset x, 15, bits        # samples, may follow any change of data
-        do 1 { now: get ; fall: issame }        # and i2c begins with a fall of data here
-        jmp bits
+        mov z, bits
+        jmp open
 frame:  ld x, [my+1]
         shl pins, x, 5          # ck is select
         mode tape

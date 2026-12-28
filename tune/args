@@ -1,4 +1,4 @@
---first 9500 --count 24 --ms 40 --long 1 --most 2
+--first 9500 --count 24 --ms 40 --long 1
 --kinds uart --bauds 1200,2400,4800 --first 9300 --count 6 --ms 700 --most 2
 --kinds uart --bauds 31250,250000,500000 --first 9400 --count 6 --ms 200 --most 2
 --kinds uart --bauds 9600,19200 --gap 30 --first 9600 --count 6 --ms 200 --most 2
