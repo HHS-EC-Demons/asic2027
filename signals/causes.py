@@ -25,7 +25,7 @@ HELP = {                            # what would give a name, for each cause
     "a protocol outside our list": "nothing, since no name is right",
     "a rate outside our list": "a longer list of rates",
     "a word of 7 or 9 bits": "a round for each word length",
-    "a long id or a can fd frame": "a round for each format of can",
+    "a can fd frame": "a reader for this format",
     "no select wire goes low": "a round without a select wire",
     "a rate of 12 Mbit/s": "a program for full speed only",
     "a false name came first": "stricter checks in a round",
@@ -75,7 +75,7 @@ def useful(case, levels, rate, at):
     if case.kind == "ps2":
         return [w.at for w in sent["any"]]
     if case.kind in ("usb", "can"):
-        return [0 for w in sent["any"] if isinstance(w, int) and w >> 15]
+        return [0 for w in judge.first_bits(sent)["any"] if isinstance(w, int) and w >> 15]
     return [0] * (len(sent["any"]) // 2)
 
 
@@ -104,8 +104,8 @@ def cause(row, case, root, after):
         return (why or ("a mark is gone after 511 changes" if row["lost"] == "1" else "enough words but no name"),
                 ", ".join(f"{k} {v}" for k, v in found.items() if v or k in ("good", "falls", "frames", "messages")))
     at = useful(case, levels, record.rate, roles)
-    if case.kind == "can" and (not at or "can_fd" in case.path):
-        return "a long id or a can fd frame", ""
+    if case.kind == "can" and "can_fd" in case.path:
+        return "a can fd frame", ""
     need = NEEDS[case.kind] * (2 if case.kind == "uart" and case.bits() > 300000 else 1)
     if len(at) < need:
         return "too few words for a name", f"{len(at)} of {need}"

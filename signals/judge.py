@@ -125,6 +125,11 @@ def can(levels, rate, at, options):
     return {"any": out}, sum(c == "warning" for c, _ in said)
 
 
+def first_bits(sent):
+    """same words, but only 11 of 29 bits of a long id, since programs/nine.s tells no more"""
+    return {k: [0x8000 | int(w[8:]) >> 18 if str(w).startswith("long id ") else w for w in words] for k, words in sent.items()}
+
+
 def jtag(levels, rate, at, options):
     """first 32 bits after each reset, which are an id if first of these is high, and every scan to show that it reads"""
     out, scans, fresh = [], [], False

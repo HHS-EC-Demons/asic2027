@@ -208,6 +208,7 @@ def one(args, case):
         return {**out, "group": "quiet"}
     at = {role: i for i, role in enumerate(case.wires)}
     sent, bad = judge.sent(case.kind, levels, record.rate, at, case.options) if case.decoder in choose.KINDS else ({}, 0)
+    sent = judge.first_bits(sent)
     out["group"] = group(case, record, levels, sent, bad)
     out["seconds"] = round(len(levels) / record.rate, 3)
     if args.look:
@@ -226,7 +227,7 @@ def one(args, case):
         clocks, seen = harmed(args.damage, clocks, seen, pads.values(), r)
         end = max(end, int(clocks[-1]) + 1)
         whole = numpy.repeat(seen, numpy.diff(numpy.append(clocks, end)).astype("i8"))
-        theirs, _ = judge.sent(case.kind, whole, CLK, pads, case.options)
+        theirs = judge.first_bits(judge.sent(case.kind, whole, CLK, pads, case.options)[0])
     words, tape, clocks_run = play(args, frames(reader, args.program), numpy.column_stack([clocks, seen]), end + rest)
 
     answer, traffic = reader.read([w for _, w in words])
