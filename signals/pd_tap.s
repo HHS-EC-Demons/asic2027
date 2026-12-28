@@ -12,21 +12,14 @@ hear:   mode lsb nrzi           # a bit starts with an edge, a 1 has another one
         do 1 { edge: get }
         mov y, io               # a word left there makes next one late
         mode lsb nrzi limit
-look:   do 8 { p: ; edge: get } # skips an edge inside a bit, a 0 differs from last level
+        mov x, 0xffff
+look:   do 1 { p: ; edge: get } # skips an edge inside a bit, a 0 differs from last level
         mov y, io
-        beq y, 0x55, found
-        bne y, 0xaa, look
-found:  shr y, 7
-pair:   do 1 { p: ; edge: get } # preamble ends with two equal bits
-        mov x, io
-        xor y, x
-        beq y, 0, twice
-        mov y, x
-        jmp pair
-twice:  bne x, 0, hear          # a reset has no message
-        do 3 { p: ; edge: get }
-        mov y, io
-        bne y, 6, hear
+        shl y, 15
+        shr x, 1
+        or x, y
+        shr y, x, 11
+        bne y, 24, look         # no preamble holds 0 0 0 1 1, so a message starts here, even after a broken preamble
         do 15 { p: ; edge: get }
         mov y, io               # which partner a message is for
         mov y, 0x100
