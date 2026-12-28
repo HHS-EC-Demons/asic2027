@@ -69,7 +69,7 @@ def spi(levels, rate, at, options):
     bad = sum(c == "warning" for c, _ in said)
     if word:                                    # bytes as they pass, whatever a word is
         said = sigrok(levels, rate, called("spi", at, keep), shown)
-    return {role: [int(t, 16) for c, t in said if c == f"{role}-data"] for role in ("mosi", "miso") if role in at}, bad
+    return {role: [word(t) for c, t in said if c == f"{role}-data"] for role in ("mosi", "miso") if role in at}, bad
 
 
 def i2c(levels, rate, at, options):
@@ -152,7 +152,7 @@ def swd(levels, rate, at, options):
     out = []
     for _, text in sigrok(levels, rate, called("swd", at, options), "swd=data"):
         v = int(text, 16)
-        out += [v & 0xFFFF, v >> 16]
+        out += [word(text, v & 0xFFFF), word(text, v >> 16)]
     return {"any": out}, 0
 
 
@@ -172,16 +172,22 @@ Kept = collections.namedtuple("Kept", "missing wrong extra early")
 
 def compare(want, got):
     """how many words are missing, wrong or extra, by diff, and how many of all missing ones came before a first told word"""
+    want, got = ([f"{w}" for w in words] for words in (want, got))
     with tempfile.TemporaryDirectory() as tmp:
         for name, words in (("want", want), ("got", got)):
             pathlib.Path(tmp, name).write_text("".join(f"{w}\n" for w in words))
         out = subprocess.run(["diff", "--minimal", f"{tmp}/want", f"{tmp}/got"], capture_output=True, text=True).stdout
     missing = wrong = extra = early = 0
+    whole = True                                # only gaps so far
     for a, b, c, d, e in re.findall(r"^(\d+)(?:,(\d+))?([acd])(\d+)(?:,(\d+))?$", out, re.M):
         lost = int(b or a) - int(a) + 1 if c != "a" else 0
         more = int(e or d) - int(d) + 1 if c != "d" else 0
         wrong += min(lost, more)
         missing += max(0, lost - more)
-        early += max(0, lost - more) if a == "1" else 0
         extra += max(0, more - lost)
+        whole = whole and c == "d"
+        # our first words may also be equal words sent right before this gap ends, and then all of this came before
+        end, told = int(b or a), int(d)
+        if a == "1" or whole and want[end - told:end] == got[:told]:
+            early = missing
     return Kept(missing, wrong, extra, early)
