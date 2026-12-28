@@ -765,7 +765,8 @@ class Model:
         stream = th.run.stream
         th.run, th.failed = None, True
         w = self.code[th.pc & 511]
-        th.blocked = th.blocked and self.waits(th, w) and not self.misses(th, w)
+        # a blocked pin stays so until a next clock finds this copy alone in real time
+        th.blocked = th.blocked and (w >> 26 == 0b110110 or self.waits(th, w)) and not self.misses(th, w)
         if not stream:
             self.to_handler(th)
             th.ready = self.timing.next(th.slot, c)

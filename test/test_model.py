@@ -2155,6 +2155,22 @@ other:  mov p, 150
         mov x, 1
         st x, [0]
 """, {"ui0": [100]}, end=3000)
+ask("pin of a last copy on tape", """
+        mark ui0
+        wire in=tape0
+        mov p, 40
+        mov h, gone
+        mode tape
+        fork 2
+        do 1 stream { p: is1 }  # false for both, and only then a pin may run
+        pin uo1, low
+        mov y, 3
+        st y, [my]
+        sync
+        halt
+gone:   mov y, 2
+        st y, [my+1]
+""")
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
