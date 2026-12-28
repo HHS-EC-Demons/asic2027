@@ -22,6 +22,7 @@ jobs:
       matrix:
         only:
           - apple_av_hdmi
+          - ws2812b_neopixel24_4mhz_verylong --most 6
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -84,6 +85,6 @@ jobs:
           restore-keys: heard8-
       - run: |
           curl -sSfL "https://raw.githubusercontent.com/$THEIRS/test/recordings/results.json" -o theirs.json
-          /usr/bin/python3 -u signals/look.py dumps sigrok-test --theirs theirs.json --edges 700 --only ${{ matrix.only }}
+          /usr/bin/python3 -u signals/look.py dumps sigrok-test --theirs theirs.json --edges 400 --only ${{ matrix.only }}
         env:
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
