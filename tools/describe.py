@@ -6,6 +6,7 @@ usage describe.py sheet.txt controller|device [-o program.s]
 docs/describe.md tells what each line of a description means
 """
 
+import collections
 import sys
 from itertools import product
 from math import ceil
@@ -697,6 +698,7 @@ def device(m):
     c.lead(None)
     c.body()
     m.take(s.send, m.run)
+    m.path.append(("asked",))
     c.finish()
     if s.reply:
         reply(m)
@@ -927,10 +929,29 @@ def hear_reply(m, off):
 
 
 # ---- time ----
+def making(m, count):
+    """when a second thread has made each word of an answer, in clocks since its start, and how long all takes"""
+    made, clocks = collections.defaultdict(list), 0
+
+    def walk(steps):
+        nonlocal clocks
+        for step in steps:
+            if step[0] == "op":
+                clocks += 3
+            elif step[0] == "made":
+                made[step[1]].append(clocks)
+            elif step[0] == "loop":
+                for _ in range(m.s.words(step[1], count) - step[3]):
+                    walk(step[2])
+    walk(m.side)
+    return made, clocks
+
+
 def timing(m, count):
     """walks steps of two frames in a row, raises Limit where our program comes late"""
     s, dense = m.s, m.code.density
-    now = {"behind": 0.0, "ops": 0, "queue": 0, "worst": 0.0, "speed": m.speed}
+    now = {"behind": 0.0, "ops": 0, "queue": 0, "worst": 0.0, "speed": m.speed, "line": 0.0, "start": 0.0}
+    made, took = making(m, count)
 
     def spent():
         clocks = now["behind"] + 5 + 3 * now["ops"]
@@ -952,7 +973,19 @@ def timing(m, count):
                 now["queue"] += 1
                 if now["queue"] > 16:
                     now["behind"] += HOST
+            elif kind == "spawn":           # a thread rests for 10 clocks, and a new one starts after up to 26
+                now["spawned"] = now["line"] + now["behind"] + 5 + 3 * now["ops"] + 26
+                now["ops"] += 3
+            elif kind == "asked":
+                if took > now["line"] - now["start"]:
+                    raise Limit(f"too fast, an answer takes {took} clocks to make and a next request may come sooner")
+            elif kind == "need" and len(made[step[1]]) > now.get(step[1], 0):
+                due = now["spawned"] + made[step[1]][now[step[1]]]
+                now[step[1]] += 1
+                if due > now["line"]:
+                    raise Limit(f"too fast, a word of an answer is due {due - now['line']:.0f} clocks before it is made")
             elif kind in ("hear", "rest"):
+                now["line"] += step[1] * (1 - s.error)
                 clocks = spent() if kind == "hear" else now["behind"]
                 now["worst"] = max(now["worst"], clocks)
                 share = 1 / now["speed"]
@@ -965,6 +998,8 @@ def timing(m, count):
                     what = "an answer may come" if kind == "turn" else "a next bit is due"
                     raise Limit(f"too fast, {what} {step[1]:.0f} clocks after one before and our program needs {clocks:.0f}")
                 now["behind"] = 0.0
+                if kind == "drive":
+                    now["line"] += step[2]
             elif kind == "leave":           # what our program is behind would shift all that follows
                 if now["behind"] > 1:
                     raise Limit(f"too fast, our program is {now['behind']:.0f} clocks behind when an answer is due")
@@ -977,7 +1012,8 @@ def timing(m, count):
 
     ends = []
     for _ in range(4):
-        now["queue"] = 0
+        now["queue"], now["start"] = 0, now["line"]
+        now.update(dict.fromkeys(m.made, 0))
         walk(m.path)
         ends.append(now["behind"])
     if ends[-1] > ends[-2] + 1:
