@@ -1,0 +1,24 @@
+name: made
+
+# plays made traffic of nine protocols to our chip
+on:
+  push:
+    branches: [signals]
+    paths:
+      - signals/made.py
+      - signals/traffic.py
+      - .github/workflows/made.yaml
+
+jobs:
+  made:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: signals/build.sh
+      - run: /usr/bin/python3 signals/made.py --seeds 7000 7001 7002
+      - uses: actions/upload-artifact@v7
+        with:
+          name: made
+          path: made.csv
