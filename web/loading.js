@@ -1,5 +1,6 @@
 // our chip stands in for a page until all of it is here, base.css draws it, and until then nothing else can be used
-const PATIENCE = 15000; // milliseconds without any news until our page opens anyway
+const PATIENCE = 15000; // milliseconds without any news until our page opens anyway, over a picture if it has one
+const LONGEST = 5000; // for which a picture may keep it closed
 const FULL = 150; // until a visitor has seen all legs lit
 const LEAST = 500; // and from our start, since a chip seen for less only flashes
 
@@ -31,7 +32,7 @@ export function tell(part, share = 1) {
   chip.ariaValueNow = Math.round(done * 100);
   full = done >= 1;
   clearTimeout(timer);
-  timer = setTimeout(open, full ? Math.max(FULL, LEAST - performance.now() + start) : PATIENCE);
+  timer = full ? setTimeout(open, Math.max(FULL, LEAST - performance.now() + start)) : setTimeout(still, PATIENCE);
 }
 
 // a page without 3D opens over a picture, and no other page gets one
@@ -40,7 +41,7 @@ export async function still() {
   const picture = new Image();
   picture.fetchPriority = "high";
   picture.src = getComputedStyle(document.body, "::before").backgroundImage.slice(5, -2);
-  await picture.decode().catch(() => 0);
+  await Promise.race([picture.decode().catch(() => 0), new Promise((go) => setTimeout(go, LONGEST))]);
   open();
 }
 
