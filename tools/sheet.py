@@ -201,3 +201,89 @@ class Sheet:
                 raise Mistake("code pulse needs four numbers, mark and space of a 0, then of a 1")
         elif self.code != "plain":
             raise Mistake(f"code {self.code} is unknown")
+
+    def check_lead(self):
+        if self.code == "pulse":
+            if len(self.lead) not in (0, 2):
+                raise Mistake("a lead of code pulse is a mark and a space")
+        elif self.code in ("uart", "clock"):
+            if self.lead:
+                raise Mistake(f"code {self.code} takes no lead, use a constant field")
+        elif not self.lead:
+            raise Mistake(f"code {self.code} needs a lead, so a receiver finds a first bit")
+        elif self.code == "plain" and self.lead[0] == self.rest:
+            raise Mistake("a lead has to leave level rest with its first bit")
+        elif self.code == "flip" and self.lead[0] != int(self.kind):
+            raise Mistake("a lead has to flip its line with its first bit")
+
+    def fields(self, items, sent):
+        """fields of one frame, `sent` holds those of a request if this is its reply"""
+        out = []
+        for item in items:
+            if item == "check":
+                if not self.check:
+                    raise Mistake("a frame has a check, so a line check must describe one")
+                out.append(Field("", self.check.bits))
+                continue
+            m = re.fullmatch(r"([a-z]\w*):(\d+)(?:\*(\w+)([+-]\d+)?)?(?:=(\S+))?", item)
+            if not m:
+                raise Mistake(f"cannot read {item}, write name:bits, name:bits=5 or name:bits*count")
+            f = Field(m[1], int(m[2]))
+            if not 1 <= f.bits <= 32:
+                raise Mistake(f"{f.name} has {f.bits} bits, use 1 to 32")
+            if self.char and f.bits % self.char:
+                raise Mistake(f"{f.name} has {f.bits} bits, which is no whole number of characters")
+            names = sent if sent is not None else {g.name: g for g in out if g.name}
+            if m[3]:
+                if m[3].isdigit():
+                    f.times = (None, int(m[3]))
+                elif m[3] in names:
+                    f.times = (m[3], int(m[4] or 0))
+                else:
+                    raise Mistake(f"{m[3]} has to come before {f.name}")
+            if sent is not None:
+                if not m[5]:
+                    raise Mistake(f"{f.name} of a reply needs = and what a device answers")
+                f.expr = terms(m[5], sent)
+                f.value = constant(f, sent)
+            elif m[5] and ".." in m[5]:
+                a, b = m[5].split("..")
+                f.low, f.high = number(a), number(b)
+            elif m[5]:
+                f.value = number(m[5]) & f.mask
+            out.append(f)
+        if sum(f.times is not None for f in out) > 1:
+            raise Mistake("a frame can repeat one field only")
+        if self.char and any(f.bits % self.char for f in out):
+            raise Mistake(f"check has {self.check.bits} bits, which is no whole number of characters")
+        return out
+
+    def words(self, f, count=None):
+        """how often a field comes, for one count or as fewest and most"""
+        name, add = f.times
+        if name is None:
+            return (add, add) if count is None else add
+        c = next(g for g in self.send if g.name == name)
+        if count is not None:
+            return count + add
+        return (c.value + add,) * 2 if c.value is not None else (c.low + add, c.high + add)
+
+    def counts(self):
+        """every value a count field can have, or one None if there is no such field"""
+        for f in self.send + self.reply:
+            if f.times and f.times[0]:
+                c = next(g for g in self.send if g.name == f.times[0])
+                return [c.value] if c.value is not None else list(range(c.low, c.high + 1))
+        return [0]
+
+
+def constant(f, sent):
+    """value of a reply field which is one for every request"""
+    v = 0
+    for op, term in f.expr:
+        if isinstance(term, tuple):
+            if term[0] != "field" or sent[term[1]].value is None:
+                return None
+            term = sent[term[1]].value
+        v = v + term if op == "+" else v - term if op == "-" else v ^ term
+    return v & f.mask
