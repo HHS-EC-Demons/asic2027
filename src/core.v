@@ -379,6 +379,9 @@ module core #(
 
   wire f_ok;
   reg took;  // a host start took a slot one clock ago
+  reg lead_v;
+  reg [3:0] lead;  // of all held up forks this one goes first
+  wire f_after = lead_v & (lead != x_tid);
   wire hurt = t_rf & (is_ev | y_fork | y_spawn | (x_io & ~x_iok) | io_wr | y_sync);
   wire b_port = t_run & (is_ev | y_fork | y_spawn | y_sync);
   wire b_in = x_io & ~x_iok;
@@ -389,13 +392,14 @@ module core #(
   wire b_past = y_pin & ~pin_ok[x_tid];
   wire b_some = y_pull & ~s_some[qn];
   wire b_room = y_push & ~s_room[qn];
-  wire b_free = (y_fork | y_spawn) & (~f_ok | busy | h_stop);  // a stop would miss new copies
+  // a stop would miss new copies, and a start goes before any fork
+  wire b_free = (y_fork | y_spawn) & (~f_ok | busy | h_stop | h_start | f_after);
 
   assign x_toh  = x_live & hurt;
   assign x_wait = ~hurt & (b_port | b_in | b_out | b_solo | b_some | b_room | b_free | b_past);
-  // a fork held up by other copies tries again at once, so a listener stays busy and misses nothing
+  // a fork held up by others tries again at once, so a listener stays busy and misses nothing
   assign x_kind = b_port ? 3'd1 : b_in ? 3'd2 : b_out ? 3'd3 : (b_solo | b_past) ? 3'd4 :
-                  b_some ? 3'd5 : b_room ? 3'd6 : {3{~(busy | took | h_stop)}};
+                  b_some ? 3'd5 : b_room ? 3'd6 : {3{~(busy | took | h_stop | (h_start & f_ok) | f_after)}};
   assign x_ch   = (b_solo | b_past) ? {2'd0, b_past} : qn;
   assign x_ok   = x_live & ~hurt & ~x_wait;
   // some need no look at rivals, so these arrive sooner than x_ok
@@ -470,10 +474,35 @@ module core #(
     end
   end
   assign fill_lag = steps[2] & (|lag);
-  wire h_go = h_start & ~(x_live & (y_fork | y_spawn));
+
+  // held up forks take turns, going round from last parent
+  reg [N-1:0] held, held_x;
+  reg [15:0] f_wait, f_next;
+  reg [3:0] f_lead;
+  always @* begin
+    held_x = {N{1'b0}};
+    held_x[x_tid] = x_live;
+    f_wait = 16'd0;
+    f_wait[N-1:0] = held;
+    f_next = f_wait & (16'hfffe << from_tid);
+    if (~|f_next) f_next = f_wait;
+    f_lead = 4'd0;
+    for (i = N - 1; i >= 0; i = i - 1) if (f_next[i]) f_lead = i[3:0];
+  end
+  always @(posedge clk or negedge rst_n)
+    if (!rst_n) begin
+      held <= {N{1'b0}};
+      lead_v <= 1'b0;
+      lead <= 4'd0;
+    end else begin
+      held <= alive & ((held & ~held_x) | (held_x & {N{x_wait & (x_kind == 3'd0)}}));
+      lead_v <= |held;
+      lead <= f_lead;
+    end
+
   wire [3:0] new_root;
   wire [N-1:0] f_sel;
-  assign f_n = (x_live & y_fork) ? x_insn[4:0] : 5'd2;
+  assign f_n = (y_fork & ~h_start) ? x_insn[4:0] : 5'd2;
   wire [4:0] f_free;
   family #(
       .N(N)
@@ -492,7 +521,7 @@ module core #(
       .f_sel   (f_sel),
       .f_idx   (f_idx)
   );
-  assign h_took = h_go & f_ok & ~busy;
+  assign h_took = h_start & f_ok & ~busy;
   always @(posedge clk or negedge rst_n)
     if (!rst_n) {spare, took, freed} <= 7'd0;
     else {spare, took, freed} <= {f_free + 5'd1, h_took, f_free >= spare};
