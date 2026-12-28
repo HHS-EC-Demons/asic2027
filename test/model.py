@@ -924,6 +924,9 @@ class Model:
         th.issued = True
         self.timing.meet(th, c)
         if self.timing.waited(th.slot, c):
+            th.tries += 1
+            if th.tries == (4 if w >> 26 == 0b110110 else 100):
+                self.odd.append(f"thread {th.slot} tries in vain at {c}")
             th.blocked, th.ready, th.held_up = True, self.timing.next(th.slot, c), c <= self.sent + 10
             return
         if th.failed and self.misses(th, w):
