@@ -369,3 +369,32 @@ def rounds(guesses):
         out.append(now)
         left = later
     return out
+
+
+def main():
+    names = [a for a in sys.argv[1:] if a != "-o"]
+    if "-o" in sys.argv:
+        names.remove(sys.argv[sys.argv.index("-o") + 1])
+    if not names:
+        sys.exit("write which.py one.txt two.txt ... [-o program.s]")
+    guesses = []
+    for k, name in enumerate(names):
+        try:
+            with open(name) as f:
+                guesses.append(Guess(f.read(), k + 1))
+        except (OSError, Mistake, Limit) as e:
+            sys.exit(f"{name} gives no guess, {e}")
+    try:
+        text, prog, poly = program(guesses)
+    except asm.AsmError as e:
+        sys.exit(f"these are too many, {e}")
+    if "-o" in sys.argv:
+        with open(sys.argv[sys.argv.index("-o") + 1], "w") as f:
+            f.write(text)
+        print(f"{len(prog.code)} of 512 words, polynomials {poly[0]:#x} and {poly[1]:#x}")
+    else:
+        print(text, end="")
+
+
+if __name__ == "__main__":
+    main()
