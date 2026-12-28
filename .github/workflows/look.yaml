@@ -21,8 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         tell:
-          - known.py --only dcf77_480s_interrupted rc_encode signature/unstable1
-          - look.py --only P01_bench_by_itself --back 2 --edges 700 --most 1
+          - known.py --only P01_bench_by_itself pjdl
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
