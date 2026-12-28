@@ -19,6 +19,8 @@ DIV ?= 30
 WIRES := $(if $(filter basys3,$(BOARD)),desk,chicago)
 endif
 SEED ?= 1
+# placements to try, fastest one is kept
+TRY ?= 1
 KHZ := $(shell expr $(IN) \* 1000 \* $(MUL) / $(DIV))
 COMMIT := $(shell git rev-parse HEAD | cut -c 1-8)
 DB ?= $(HOME)/openxc7/share/nextpnr/external/prjxray-db/artix7
@@ -47,9 +49,14 @@ $(B)/net.json: $(SRC)
 	  synth_xilinx -flatten -abc9 -arch xc7 -top $(BOARD); write_json $@; tee -o $(B)/cells.txt stat" \
 	  > $(B)/yosys.log 2>&1 || (tail -40 $(B)/yosys.log; exit 1)
 
-$(B)/net.fasm: $(B)/net.json $(BOARD).xdc
-	nextpnr-xilinx --device $(PART) -o xdc=$(BOARD).xdc -o fasm=$@ --json $< --report $(B)/report.json --seed $(SEED) \
-	  > $(B)/pnr.log 2>&1 || (tail -60 $(B)/pnr.log; exit 1)
+$(B)/net_%.fasm: $(B)/net.json $(BOARD).xdc
+	nextpnr-xilinx --device $(PART) -o xdc=$(BOARD).xdc -o fasm=$@ --json $< --seed $* > $(B)/pnr_$*.log 2>&1 \
+	  || (tail -60 $(B)/pnr_$*.log; exit 1)
+
+$(B)/net.fasm: $(TRY:%=$(B)/net_%.fasm)
+	for i in $(TRY); do sed -n "s/.*Max.*clk': *\([0-9.]*\) MHz.*/\1 $$i/p" $(B)/pnr_$$i.log | tail -1; done \
+	  | sort -rn | tee $(B)/tries.txt
+	i=`head -1 $(B)/tries.txt | cut -d ' ' -f 2`; cp $(B)/net_$$i.fasm $@; cp $(B)/pnr_$$i.log $(B)/pnr.log
 
 # each pull up of our pin list must arrive in a bitstream
 $(B)/board.bit: $(B)/net.fasm
