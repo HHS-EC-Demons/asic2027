@@ -782,3 +782,83 @@ def digits(r):
         right += ok
     need(right == 14, f"{right} of 14 right")
     return "14 of 14 right"
+
+
+# ---------------------------------------------------------------- an eye outside our fpga
+
+def read_uart(seen, g, baud):
+    """bytes on one pin, and its measured bit time"""
+    edges = [(t, v >> g & 1) for t, v in seen]
+    moves = [e for i, e in enumerate(edges) if i == 0 or e[1] != edges[i - 1][1]]
+    out, i, bit = [], 1, 1 / baud
+    spans = []
+
+    def level(t):
+        now = 1
+        for at, v in moves:
+            if at > t:
+                break
+            now = v
+        return now
+
+    while i < len(moves):
+        t, v = moves[i]
+        if v:
+            i += 1
+            continue
+        out.append(sum(level(t + (1.5 + k) * bit) << k for k in range(8)))
+        inside = [m for m in moves[i:] if m[0] < t + 9.5 * bit]
+        last = inside[-1][0]
+        spans.append((last - t) / max(1, round((last - t) / bit)))
+        while i < len(moves) and moves[i][0] < t + 9.5 * bit:
+            i += 1
+    return bytes(out), sum(spans) / len(spans) if spans else 0
+
+
+def read_spi(seen, cs, sck, mosi):
+    out, bits, was = [], [], None
+    for _, v in seen:
+        now = v >> cs & 1, v >> sck & 1
+        if now[0]:
+            bits = []
+        elif was and was == (0, 0) and now[1]:
+            bits.append(v >> mosi & 1)
+            if len(bits) == 8:
+                out.append(int("".join(map(str, bits)), 2))
+                bits = []
+        was = now
+    return bytes(out)
+
+
+@check("capture", "Raspberry Pi samples wires of our chip and decodes 32 serial bytes at 115200 baud, bit time within 1%, and 16 SPI bytes", pi=True)
+def capture(r):
+    b, pi = r.b, r.pi
+    r.fresh()
+    pi.free()
+    tx, cs, mosi, sck = [r.of_pi(g) for g in (19, 21, 20, 18)]
+    b.show(tx, "uo0")
+    r.begin(r.build("uart_tx", BIT=r.bit(115200)))
+    data = r.bytes(r.few(32, 16))
+
+    def send():
+        for i in range(0, len(data), 16):
+            b.push(0, data[i:i + 16])
+            r.port.sleep(200 / 115200)
+
+    seen = pi.watch(send)
+    got, bit = read_uart(seen, 19, 115200)
+    r.log("capture", getattr(pi, "sampled", "simulated"), "changes", len(seen), "sent", data.hex(), "decoded", got.hex(),
+          "bit us", bit * 1e6)
+    need(got == data, "serial bytes differ")
+    need(0.99 < bit * 115200 < 1.01, f"a bit takes {bit * 1e6:.3f} us")
+    r.fresh()
+    b.show(cs, "uio0")
+    b.show(mosi, "uio1")
+    b.show(sck, "uio3")
+    r.begin(r.build("spi_ctrl", HALF=240))
+    frame = r.bytes(16)
+    seen = pi.watch(lambda: r.spi(frame))
+    heard = read_spi(seen, 21, 18, 20)
+    r.log("capture spi changes", len(seen), "sent", frame.hex(), "decoded", heard.hex())
+    need(heard == frame, "SPI bytes differ")
+    return f"48 bytes decoded, a serial bit takes {bit * 1e6:.3f} us" if r.real else f"all decoded, bit {bit * 1e6:.3f} us"
