@@ -57,12 +57,12 @@ module core #(
 
   wire [15:0] tn;
   wire [7:0] t_step;
-  wire [3:0] tl;
-  wire t_live, t_ok;
+  wire [3:0] tl, t_was;
+  wire t_live, t_ok, t_moves;
   wire [23:0] pin = {tl, out_val[19:16] | ~out_oe[19:16], pad_in};
 
   // ---- thread slots ----
-  wire [N-1:0] alive, solo, refute, die, elig, run, rf, late, hold, taped, pin_ok;
+  wire [N-1:0] alive, solo, refute, die, elig, run, rf, late, seen, hold, taped, pin_ok;
   wire [N-1:0] act = solo & (~taped | {N{t_live}});
   wire [N*4-1:0] roots;
   wire [N*2-1:0] hs;
@@ -105,6 +105,7 @@ module core #(
 
   reg m_over;  // `io` held a word already as this one was on its way
   wire x_ev, x_idle, x_halt;
+  wire x_back;  // play goes back
 
   reg q_in, q_out;  // a word went in or out on last clock
   reg [2:0] q_at;
@@ -123,6 +124,9 @@ module core #(
           .rst_n     (rst_n),
           .pin       (pin),
           .t_step    (t_step),
+          .t_moves   (t_moves),
+          .t_back    (x_back),
+          .t_was     (t_was),
           .act       (act[g]),
           .load      (load[g]),
           .load_fresh(load_fresh),
@@ -130,6 +134,7 @@ module core #(
           .load_root (load_root),
           .load_pc   (load_pc),
           .load_tape (load_tape),
+          .load_seen (seen[x_tid]),
           .fill      (fill[g]),
           .fill_lag  (fill_lag),
           .ctx       (ctxs[g*CW+:CW]),
@@ -175,6 +180,7 @@ module core #(
           .pin_ok    (pin_ok[g]),
           .hs_o      (hs[g*2+:2]),
           .late      (late[g]),
+          .seen      (seen[g]),
           .dw        (dw[g]),
           .dw_val    (dw_val[g]),
           .dw_oe     (dw_oe[g]),
@@ -408,6 +414,7 @@ module core #(
     endcase
   end
   assign x_bad  = (x_read & is_claim & ~cond) | (x_tape & x_insn[0] & ~t_ok);
+  assign x_back = x_tape & x_insn[0] & t_ok;
   assign x_ev   = x_live & is_ev & ~t_rf & ~t_run;
   assign x_idle = x_read & y_idle;
   assign x_halt = x_read & y_halt;
@@ -560,12 +567,15 @@ module core #(
       .mark   (x_tape & ~x_insn[0]),
       .heard  (taped[x_tid]),
       .src    (x_insn[2:1]),
-      .back   (x_tape & x_insn[0] & t_ok),
+      .back   (x_back),
       .step   (x_insn[3:1]),
       .hold   (|hold),
+      .looked (seen[x_tid] | run[x_tid]),
       .tn     (tn),
       .tn_step(t_step),
+      .moves  (t_moves),
       .tl     (tl),
+      .tw     (t_was),
       .live   (t_live),
       .ok     (t_ok),
       .lost   (s_tape[11]),

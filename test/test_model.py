@@ -2054,6 +2054,32 @@ for at in 2060, 2079, 2080, 2081, 2100:
 gone:   mov x, 2
         st x, [0]
 """, {"ui0": [40 + 4 * i for i in range(600)], "ui1": [at]}, end=3000)
+ask("an edge right after a last event", """
+        wire in=tape0 ck=tape0
+        mode tape
+        mov p, 60
+        mark ui0
+        do 1 { rise: ; p: }
+        do 1 { edge: }
+        mov x, t
+        st x, [0]
+""", {"ui0": [100, 161, 400]})
+ask("rewind beside another listener", """
+        wire in=tape0 ck=tape0
+        mode tape
+        spawn other
+        mov p, 300
+        mark ui0
+        do 1 now { now: ; p: }
+        rewind 1
+        do 1 now { now: ; p: }
+        halt
+other:  mov p, 150
+        do 1 now { now: ; p: }
+        do 1 { fall: }          # there is only a rise
+        mov x, 1
+        st x, [0]
+""", {"ui0": [100]}, end=3000)
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {

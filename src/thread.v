@@ -13,6 +13,9 @@ module thread #(
     input wire rst_n,
     input wire [23:0] pin,  // settled levels
     input wire [ 7:0] t_step,  // clocks of tape time passing on this clock
+    input wire        t_moves, // tape takes a step on this clock
+    input wire        t_back,  // or goes back to a marked moment
+    input wire [ 3:0] t_was,   // levels on tape just before its last step ended
     input wire        act,     // may touch real wires
 
     // take over this slot, either clean or to be filled with a copy of another thread
@@ -22,6 +25,7 @@ module thread #(
     input  wire [  3:0] load_root,
     input  wire [  8:0] load_pc,
     input  wire         load_tape,
+    input  wire         load_seen,
     output reg          fill,       // registers of a copy still arrive, two at a time
     input  wire         fill_lag,   // add a clock that passed on their way
     output wire [171:0] ctx,
@@ -75,6 +79,7 @@ module thread #(
     output wire        pin_ok,   // a `pin` may run
     output wire [ 1:0] hs_o,
     output reg         late,
+    output reg         seen,     // a burst has looked at tape since its last step
 
     // pin writes
     output wire       dw,
@@ -126,6 +131,10 @@ module thread #(
   wire [31:0] pinx = {8'hff, pin};
   wire in = pinx[pins[4:0]] ^ m_inv_in;
   wire ck = pinx[pins[9:5]] ^ m_inv_ck;
+  // and just before, where a change on tape lasts until a burst has looked at it
+  wire [3:0] tape_was = seen ? pin[23:20] : t_was;
+  wire in_was = (m_tape & (pins[4:2] == 3'd5)) ? tape_was[pins[1:0]] ^ m_inv_in : ind;
+  wire ck_was = (m_tape & (pins[9:7] == 3'd5)) ? tape_was[pins[6:5]] ^ m_inv_ck : ckd;
 
   // ---- trigger ----
   wire has_b = |eb[11:9];
@@ -137,15 +146,15 @@ module thread #(
   wire hit = ~ago[16];
   // counting stops at 65534, or up to 254 sooner in tape time, which moves in steps
   wire far = hit & (&ago[15:8]) & (m_tape | (&ago[7:1]));
-  wire ck_edge = ck ^ ckd;
+  wire ck_edge = ck ^ ck_was;
   reg fire0;
   always @* begin
     case (trig)
       T_NOW:   fire0 = 1'b1;
       T_P:     fire0 = hit;
       T_Q:     fire0 = hit;
-      T_RISE:  fire0 = ck & ~ckd;
-      T_FALL:  fire0 = ~ck & ckd;
+      T_RISE:  fire0 = ck & ~ck_was;
+      T_FALL:  fire0 = ~ck & ck_was;
       T_EDGE:  fire0 = ck_edge;
       T_HIGH:  fire0 = ck & hit;
       default: fire0 = 1'b1;
@@ -156,7 +165,7 @@ module thread #(
 
   // ---- sample and claims ----
   // edges read data from one clock earlier, before its sender can change
-  wire raw = is_edge ? ind : in;
+  wire raw = is_edge ? in_was : in;
   wire bit_in = m_nrzi ? ~(raw ^ ls) : raw;
   wire [3:0] idx = m_lsb ? (n + 4'd1 - rem[3:0]) : (rem[3:0] - 4'd1);
   wire dr_bit = dr[idx];
@@ -331,7 +340,7 @@ module thread #(
       guard <= 7'd0;
       ago <= 17'd0;
       hs <= H_EMPTY;
-      {ls, lb, dv, doe, cv, coe, dd, cd, wv, ckd, ind} <= 11'd0;
+      {ls, lb, dv, doe, cv, coe, dd, cd, wv, ckd, ind, seen} <= 12'd0;
       rc <= 3'd0;
     end else if (load) begin
       alive <= load_fresh;
@@ -349,10 +358,12 @@ module thread #(
       guard <= 7'd0;
       hs <= H_EMPTY;
       {ls, lb, dv, doe, cv, coe, dd, cd, wv} <= 9'd0;
+      seen <= load_seen & ~load_fresh & ~t_moves & ~t_back;
       rc <= 3'd0;
     end else begin
       ckd <= ck;
       ind <= in;
+      seen <= t_back ? run : ~t_moves & (seen | run);
       ago <= ago_n;
 
       // registers
