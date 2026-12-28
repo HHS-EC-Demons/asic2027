@@ -910,8 +910,10 @@ def hear_reply(m, off):
         c.body()
     m.take(s.reply, m.back)
     c.finish()
-    if s.select and c.tail > c.t:
-        m.hear("do 1 { p: }", c.tail)
+    if s.select and c.tail > c.t:       # a frame ends well after its last sample
+        parts = ceil(c.tail / WINDOW)
+        m.set("p", round(c.tail / parts))
+        m.hear(f"do {parts} {{ p: }}", c.tail)
     m.mode()                        # a slow host stops no time on tape
     m.op("push 1, zero", note="a good answer, its values follow")
     m.path.append(("push",))
