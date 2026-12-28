@@ -33,7 +33,7 @@ for seed in seeds:
           f"{least['flip-flops']} ps to flip-flops and {least['memories']} ps to memories, with {short} paths too short")
 if not tries:
     sys.exit("no placement is left, raise DIV for a slower clock")
-short, _, seed = min(tries)
-print(f"placement {seed} is best" + ", but a path between regions may fail on a fast chip" * (short > 0))
+short, mhz, seed = min(tries)
+print(f"placement {seed} is best at {-mhz} MHz" + ", but a path between regions may fail on a fast chip" * (short > 0))
 shutil.copy(f"{folder}/net_{seed}.fasm", f"{folder}/net.fasm")
 shutil.copy(f"{folder}/pnr_{seed}.log", f"{folder}/pnr.log")
