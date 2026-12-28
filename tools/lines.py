@@ -50,13 +50,14 @@ class Line:
         self.setup()
 
     def setup(self):
-        self.whole(self.T, self.t)
+        """times of a code"""
 
-    def whole(self, ours, wanted):
-        off, most = abs(ours / wanted - 1), self.s.error
+    def whole(self, ours, wanted, unit):
+        """our chip counts whole clocks, a receiver stands a tenth of a unit and its clock error"""
+        off, most = abs(ours - wanted), 0.1 * unit + self.s.error * wanted
         if off > most:
-            raise Limit(f"a bit lasts {wanted:.2f} clocks and our chip counts whole ones, "
-                        f"which is {off * 100:.2f} percent off where {most * 100:.2f} is allowed")
+            raise Limit(f"too fast, a level of {wanted:.2f} clocks lasts {ours} on our chip, "
+                        f"which counts whole ones, and may be off by {most:.2f}")
 
     def drift(self, bits, whole):
         """how far a sample moves in bits without a level change"""
@@ -199,6 +200,8 @@ class Plain(Line):
         self.ahead = self.T
         self.tail = self.t / 2
         self.density = 1 / self.t
+        run = self.still()[1]
+        self.whole(run * self.T, run * self.t, self.t)
 
     def nrz(self):
         return ("nrzi",) if self.flips else ()
@@ -255,6 +258,8 @@ class Halves(Line):
         super().setup()
         self.ahead = self.T - self.T // 2       # from a middle to next bit
         self.density = 2 / self.t
+        self.whole(self.T, self.t, self.t / 2)
+        self.whole(self.ahead, self.t / 2, self.t / 2)
 
     def room(self):
         return self.t * (0.15 - 0.75 * self.s.error) - 0.5
@@ -412,7 +417,7 @@ class Pulse(Line):
         return max(s.pulse[1], s.pulse[3], *s.lead[1:]), 0 if s.stop else max(s.pulse[1], s.pulse[3])
 
     def room(self):
-        return (self.near - 0.2 * self.level) * self.t - self.sample * self.s.error - 0.5
+        return (self.near - 0.2) * self.t - self.sample * self.s.error - 0.5
 
     def hold(self, units, level, last):
         """a level of a lead lasts so many units, `last` is an edge which ends it"""
@@ -540,6 +545,7 @@ class Clocked(Line):
         self.take, self.shift = ("fall", "rise") if self.s.kind == "first" else ("rise", "fall")
         self.each, self.out = f"{self.take}: get", f"{self.shift}: put"
         self.ahead = self.T
+        self.whole(self.T - self.T // 2, self.t / 2, self.t / 2)
         self.density = 3 / self.t
         self.tail = 0
         self.watch = self.b.wired("tape", "clock")
