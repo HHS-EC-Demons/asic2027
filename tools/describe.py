@@ -358,8 +358,8 @@ class Maker:
             self.op(f"ld z, {self.halves(c)[0]}", *([f"add z, {add & 0xFFFF}"] if add else []))
 
     def take(self, fields, run):
-        known = set()
-        for i, f in enumerate(fields):
+        known, begun = set(), False
+        for f in fields:
             if f.times:
                 self.answer(known)
                 also = self.beside(f, known)
@@ -393,8 +393,9 @@ class Maker:
                 else:
                     self.right(f)
                     self.step(run, f, constant=True, fresh=True)
-            if i == 0:
+            if not begun and (not f.times or self.s.words(f)[0] > 0):       # one which may come 0 times starts nothing
                 self.code.settled()
+                begun = True
             known.add(f.name)
             self.answer(known)
 
