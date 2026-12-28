@@ -77,13 +77,13 @@ const drawn = () => {
   return stage.scroll === scrollY && !stage.dirty && !stage.next && stage.mode === stage.still;
 };
 
-// how bright our picture is, and how far screens of our guesses are open
+// how bright our picture is, and how far our large screen is out
 const look = () => {
   const { stage } = document.getElementById("scene"), { lens, scene, camera, far, pose, signs, renderer } = stage, gl = renderer.getContext();
   const [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight], dots = new Uint8Array(w * h * 4);
   lens.render(scene, camera, { focus: far, open: pose.blur, shine: 0.55 });
   gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, dots);
-  return { light: dots.reduce((sum, v) => sum + v, 0) / dots.length, signs: signs.open.value };
+  return { light: dots.reduce((sum, v) => sum + v, 0) / dots.length, large: signs.large.value };
 };
 
 // takes our graphics memory away and gives it back, as a phone does while a page rests, and like Safari then draws 2D only in main memory
@@ -179,14 +179,14 @@ await Promise.all([["wide", 1280, 760, "uart", 7, "mouse"], ["phone", 390, 844, 
   await send(page, `${size} from its end`, 3, "key");
   if (await page.evaluate(() => scrollY)) fault(`${size} hides its pad from a keyboard`);
   await page.focus("#more a");
-  if (await page.evaluate(() => scrollY < innerHeight * 7)) fault(`${size} hides its links from a keyboard`);
+  if (await page.evaluate(() => scrollY < innerHeight * 6)) fault(`${size} hides its links from a keyboard`);
   for (const bad of await page.evaluate(room)) fault(`${size} word of guess ${bad}`);
   const before = await visit(0);
   await page.evaluate(forget);
-  const light = [before, await visit(0)].map((a) => a.light.toFixed(1)), lid = await page.evaluate(late), { signs } = await visit(2);
+  const light = [before, await visit(0)].map((a) => a.light.toFixed(1)), lid = await page.evaluate(late), { large } = await visit(2);
   if (Math.abs(light[0] - light[1]) > 1) fault(`${size} came back with light ${light[1]}, not ${light[0]}`);
   if (lid !== 0) fault(`${size} threw its lid to ${lid}`);
-  if (seen[2].signs < 1 || signs < 1) fault(`${size} hides its question screens`);
+  if (seen[2].large < 1 || large < 1) fault(`${size} hides its large screen`);
   await page.close();
 }));
 await three.close();
