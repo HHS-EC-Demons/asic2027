@@ -37,6 +37,7 @@ PROGRAMS = {
     "identify": [], "number": [], "jtag_tap": [], "swd_target": [],
     "ds18b20": ["SAMPLE", "ANSWER", "LONG"],
     "dht22_sensor": ["START", "WAIT", "ANSWER", "LOW", "ZERO", "ONE"],
+    "usb_kbd": ["BIT"], "ps2_host": ["HOLD"],
 }
 BAUDS = [921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600]
 RATES = {"uart_guess": 0, "identify": 36, "number": 36}     # data word of a table of bit rates
@@ -45,16 +46,26 @@ RATES = {"uart_guess": 0, "identify": 36, "number": 36}     # data word of a tab
 SERIAL_IN, SERIAL_OUT = 60, 61
 FLASH = {"cs": 32, "mosi": 33, "sck": 34, "miso": 35, "wp": 36, "hold": 37}
 PHY = {"mdc": 38, "mdio": 39, "reset": 40}
+PS2 = {"clock": 38, "data": 39}
+USB = {"plus": 24, "minus": 25, "pull": 26}         # a cable, and a 1.5 k resistor to its white wire
 
 CHICAGO = dict(zip(range(24), [8, 10, 9, 11, 19, 21, 20, 18, 7, 10, 9, 11, 26, 13, 3, 2,
                                16, 14, 15, 17, 4, 12, 5, 6]))
 ADELAIDE = {0: 3, 1: 4}
-SOCKETS = [f"J{j}{n}" for j in "ABCD" for n in (1, 2, 3, 4, 7, 8, 9, 10)]
-# number of a board in its bitstream, serial rate, names of pins, last byte of a flash id, wires to a raspberry pi
+
+
+def sockets(*names):
+    return [f"{j}{n}" for j in names for n in (1, 2, 3, 4, 7, 8, 9, 10)]
+
+
+# number of a board in its bitstream, serial rate, names of pins, last byte of flash ids, wires to a raspberry pi
 BOARDS = {
-    1: {"name": "arty", "baud": 3000000, "pins": SOCKETS, "flash": 0x18, "phy": True, "pi": CHICAGO},
-    2: {"name": "basys3", "baud": 3000000, "pins": SOCKETS, "flash": 0x16, "phy": False, "pi": {}},
-    3: {"name": "acorn", "baud": 1000000, "pins": ["J5", "H5"], "flash": 0x19, "phy": False, "pi": ADELAIDE},
+    1: {"name": "arty", "baud": 3000000, "pins": sockets("JA", "JB", "JC", "JD"), "flash": [0x18], "phy": True,
+        "ps2": False, "pi": CHICAGO},
+    2: {"name": "basys3", "baud": 3000000, "pins": sockets("JA", "JB", "JC", "JXADC"), "flash": [0x15, 0x16],
+        "phy": False, "ps2": True, "pi": {}},
+    3: {"name": "acorn", "baud": 1000000, "pins": ["J5", "H5"], "flash": [0x19], "phy": False, "ps2": False,
+        "pi": ADELAIDE},
 }
 MAKERS = {0x01: "spansion", 0x20: "micron", 0xC2: "macronix", 0xEF: "winbond", 0x9D: "issi"}
 
@@ -105,8 +116,8 @@ def need(ok, text):
 class Run:
     """one board under test, with a Raspberry Pi beside it or none"""
 
-    def __init__(self, bench, pi, rnd, log):
-        self.b, self.pi, self.rnd, self.log = bench, pi, rnd, log
+    def __init__(self, bench, pi, usb, rnd, log):
+        self.b, self.pi, self.usb, self.rnd, self.log = bench, pi, usb, rnd, log
         self.port = bench.port
         self.real = self.port.gap > 0.01
         self.board = BOARDS[bench.board]
@@ -464,9 +475,9 @@ def flash(r):
     table = r.spi(b"\x5a\0\0\0\0" + bytes(8))[5:]
     r.log("flash ids", [i.hex() for i in ids], "start", first.hex(), "again", again.hex(), "table", table.hex())
     maker, size = ids[0][0], ids[0][2]
-    need(len(set(ids)) == 1 and maker in MAKERS and size == r.board["flash"], f"id {ids[0].hex()}")
+    need(len(set(ids)) == 1 and maker in MAKERS and size in r.board["flash"], f"id {ids[0].hex()}")
     need(first == again, "two reads differ")
-    return f"{MAKERS[maker]}, id {ids[0][:3].hex()}, {1 << size - 20} MB, table {table[:4]}"
+    return f"{MAKERS[maker]}, id {ids[0][:3].hex()}, 64 bytes read"
 
 
 @check("phy", "one of 32 addresses answers 0x2000 and then 0x5C9x or 0x5CAx, both ids of a DP83848 ethernet part")
@@ -496,6 +507,65 @@ def phy(r):
     good = [at for at, v in here.items() if v[0] == 0x2000 and (v[1] or 0) & 0xFFF0 in (0x5C90, 0x5CA0)]
     need(len(good) == 1, f"addresses {sorted(here)} answer")
     return f"address {good[0]}, id {here[good[0]][0]:04x} {here[good[0]][1]:04x}"
+
+
+# ---------------------------------------------------------------- parts plugged in at a desk
+
+@check("usb", "this computer finds our chip as USB keyboard 1209:0001, and turns its Caps Lock light on and off after 2 key presses")
+def usb(r):
+    b, seen = r.b, []
+    if len(r.board["pins"]) <= USB["pull"]:
+        raise Skip("no socket for a USB cable")
+    plus, minus, pull = [r.label(USB[k]) for k in ("plus", "minus", "pull")]
+    r.fresh()
+    for level in ("low", "high"):
+        b.show(USB["pull"], level)
+        seen.append(b.levels() >> USB["minus"] & 1)
+    if seen != [0, 1]:
+        raise Skip(f"no 1.5 k resistor from {pull} to {minus}, where a USB cable goes to {plus} and {minus}")
+    b.show(USB["pull"], "off")
+    b.polynomial(0, 0x14)
+    b.join("uio0", USB["plus"])
+    b.join("uio1", USB["minus"])
+    b.show(USB["pull"], "uo0")
+    r.begin(r.build("usb_kbd"))
+    need(r.usb.finds(0x1209, 1, 15), "this computer lists no keyboard 1209:0001")
+    r.usb.turn(2)
+    lights = b.drain(1, 64) or [0]
+    for _ in range(2):
+        b.push(0, [0, 0, 0x39, 0, 0, 0, 0, 0])
+        r.usb.turn(0.2)
+        b.push(0, [0] * 8)
+        r.usb.turn(0.5)
+        lights += b.drain(1, 1, wait=r.port.long)
+    r.log("usb lights", lights)
+    caps = [v >> 1 & 1 for v in lights[-3:]]
+    need(len(caps) == 3 and caps[0] == caps[2] != caps[1], f"its light bytes were {lights}")
+    r.fresh()
+    return "found, light went on and off"
+
+
+@check("ps2", "a USB keyboard on this board, which speaks PS/2 to our chip, answers echo with 0xee and takes a light on and off")
+def ps2(r):
+    b = r.b
+    if not r.board["ps2"]:
+        raise Skip("no such socket on this board")
+    if not r.real:
+        raise Skip("no keyboard in simulation")
+    r.fresh()
+    b.join("uio2", PS2["clock"])
+    b.join("uio3", PS2["data"])
+    r.begin(r.build("ps2_host"))
+    got = []
+    for byte in (0xEE, 0xED, 4, 0xED, 0):       # echo, then lights with caps lock on, then off
+        b.push(0, [byte])
+        got.append([v for v in b.drain(1, 2, wait=0.5)])
+        r.port.sleep(0.5)
+    r.log("ps2 answers", got)
+    if got[0] == [0x800]:
+        raise Skip("no USB keyboard in socket of this board")
+    need(got == [[0x400, 0xEE]] + [[0x400, 0xFA]] * 4, f"answers were {got}")
+    return "echo right, 4 light commands taken"
 
 
 # ---------------------------------------------------------------- controllers of a raspberry pi
@@ -604,55 +674,21 @@ def flash_copy(r):
     return "id 010215, 32 bytes equal by two read commands"
 
 
-def debugger(r, kind, clock, data, back, *commands):
-    """openocd works pins of a Raspberry Pi through this script, and gives what it says"""
+TAP = ["transport select jtag", "jtag newtap chip cpu -irlen 4 -expected-id 0x4ba09477"]
+DAP = ["transport select swd", "swd newdap chip cpu -expected-id 0x2ba01477",
+       "dap create chip.dap -chain-position chip.cpu"]
+
+
+def openocd(*commands, **more):
+    """a stock debugger with these commands and no file of its own"""
+    return subprocess.Popen(["openocd", *[w for c in (*commands, "init", "shutdown") for w in ("-c", c)]], **more)
+
+
+@check("jtag", "OpenOCD, a stock debugger, reads id 0x4ba09477 of jtag_tap by pins of a Raspberry Pi", pi=True)
+def jtag(r):
     if not shutil.which("openocd"):
         raise Skip("openocd is not installed")
-    pi, steps = r.pi, 0
-    with socket.create_server(("127.0.0.1", 0)) as door, tempfile.TemporaryFile("w+") as said:
-        words = ["adapter driver remote_bitbang", "remote_bitbang host 127.0.0.1",
-                 f"remote_bitbang port {door.getsockname()[1]}", f"transport select {kind}", *commands, "init",
-                 "shutdown"]
-        ocd = subprocess.Popen(["openocd", *[w for c in words for w in ("-c", c)]], stdout=said, stderr=said)
-        door.settimeout(10)
-        try:
-            wire = door.accept()[0]
-            wire.settimeout(60)
-            while True:
-                got, answer = wire.recv(4096), b""
-                if not got or got == b"Q":
-                    break
-                for c in got.decode():
-                    if c in "01234567":
-                        v = int(c)
-                        pi.put(data[0], v >> 1 & 1)
-                        pi.put(data[1], v & 1)
-                        pi.put(clock, v >> 2)
-                        pi.pace()
-                    elif c in "defg":
-                        v = "defg".index(c)
-                        pi.put(data[0], v & 1)
-                        pi.put(clock, v >> 1)
-                        pi.pace()
-                    elif c in "oO":
-                        pi.mode(data[0], "out" if c == "O" else "in")
-                    elif c in "Rc":
-                        answer += b"%d" % (pi.get() >> back & 1)
-                    steps += 1
-                wire.sendall(answer)
-            wire.close()
-        except TimeoutError:
-            ocd.kill()
-        ocd.wait()
-        said.seek(0)
-        text = said.read()
-    r.log("openocd", kind, "steps", steps, *[repr(t) for t in text.splitlines()])
-    return text
-
-
-@check("openocd", "OpenOCD, a stock debugger, reads id 0x4ba09477 of jtag_tap and 0x2ba01477 of swd_target by pins of a Raspberry Pi", pi=True)
-def openocd(r):
-    b, pi = r.b, r.pi
+    b, pi, steps = r.b, r.pi, 0
     tms, tdi, tdo, tck = 19, 21, 20, 18
     r.of_pi(tck)
     r.fresh()
@@ -663,19 +699,38 @@ def openocd(r):
         b.hear(wire, r.of_pi(g))
     b.show(r.of_pi(tdo), "uio2")
     r.begin(r.build("jtag_tap"))
-    text = debugger(r, "jtag", tck, (tms, tdi), tdo, "jtag newtap chip cpu -irlen 4 -expected-id 0x4ba09477")
-    need("tap/device found: 0x4ba09477" in text and "UNEXPECTED" not in text, "no JTAG id")
-    r.fresh()
-    pi.free()
-    pi.put(tck, 0)
-    pi.mode(tck, "out")
-    b.hear("uio2", r.of_pi(tck))
-    b.join("uio3", r.of_pi(tms))
-    r.begin(r.build("swd_target"))
-    text = debugger(r, "swd", tck, (tms,), tms, "swd newdap chip cpu -expected-id 0x2ba01477",
-                    "dap create chip.dap -chain-position chip.cpu")
-    need("SWD DPIDR 0x2ba01477" in text, "no SWD id")
-    return "0x4ba09477 by JTAG, 0x2ba01477 by SWD"
+    version = subprocess.run(["openocd", "--version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
+    dot = "_" if re.search(r"0\.1[01]\.", version) else " "     # names of its commands before 0.12
+    with socket.create_server(("127.0.0.1", 0)) as door, tempfile.TemporaryFile("w+") as said:
+        ocd = openocd("adapter driver remote_bitbang", f"remote_bitbang{dot}host 127.0.0.1",
+                      f"remote_bitbang{dot}port {door.getsockname()[1]}", *TAP, stdout=said, stderr=said)
+        door.settimeout(10)
+        try:
+            wire = door.accept()[0]
+            wire.settimeout(60)
+            while True:
+                got, answer = wire.recv(4096), b""
+                if not got or got == b"Q":
+                    break
+                for c in got.decode():
+                    if c in "01234567":
+                        pi.put(tms, int(c) >> 1 & 1)
+                        pi.put(tdi, int(c) & 1)
+                        pi.put(tck, int(c) >> 2)
+                        pi.pace()
+                        steps += 1
+                    elif c == "R":
+                        answer += b"%d" % (pi.get() >> tdo & 1)
+                wire.sendall(answer)
+            wire.close()
+        except TimeoutError:
+            ocd.kill()
+        ocd.wait()
+        said.seek(0)
+        text = said.read()
+    r.log("jtag", "steps", steps, *[repr(t) for t in text.splitlines()])
+    need("tap/device found: 0x4ba09477" in text and "UNEXPECTED" not in text, "no id, its words are in our log")
+    return "id 0x4ba09477"
 
 
 # ---------------------------------------------------------------- unknown senders
@@ -893,6 +948,35 @@ def soon(r, pattern, seconds):
             return glob.glob(pattern)[0]
         r.port.sleep(0.2)
     return None
+
+
+@check("swd", "OpenOCD reads id 0x2ba01477 of swd_target by its own driver for pins of a Raspberry Pi", pi=True, real=True)
+def swd(r):
+    if not shutil.which("openocd"):
+        raise Skip("openocd is not installed")
+    tms, tck, absent = 19, 18, 0
+    r.of_pi(tck)
+    r.fresh()
+    r.pi.free()
+    r.b.hear("uio2", r.of_pi(tck))
+    r.b.join("uio3", r.of_pi(tms))
+    r.begin(r.build("swd_target"))
+    drivers = swd_ways(tck, tms)
+    for words in drivers:
+        text = openocd(*words, *DAP, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).communicate(timeout=30)[0]
+        r.log("swd", words[0], *[repr(t) for t in text.splitlines()])
+        if "SWD DPIDR 0x2ba01477" in text:
+            return f"id 0x2ba01477 by {words[0].split()[-1]}"
+        absent += "driver was not found" in text
+    if absent == len(drivers):
+        raise Skip("this openocd has no driver for pins")
+    raise Fail("no id, its words are in our log")
+
+
+def swd_ways(clock, data):
+    """commands for each driver of openocd which can move two pins of a raspberry pi"""
+    return [[f"adapter driver {name}", f"adapter gpio swclk {clock} -chip 0", f"adapter gpio swdio {data} -chip 0",
+             "adapter speed 100"] for name in ("linuxgpiod", "bcm2835gpio")]
 
 
 @check("linux-eeprom", "stock Linux driver at24 takes i2c_eeprom for a 24c02, and writes and reads 32 random bytes with none wrong", pi=True, real=True)

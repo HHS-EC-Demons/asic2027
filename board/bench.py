@@ -135,7 +135,7 @@ def simulated(world, wires):
     first = max(pads["P_pmod"], pads["P_spare"])
     w = model.World(world, getattr(model, wires)(first))
     here = {"chicago": (2, 3), "adelaide": (4, 3)}.get(wires)
-    return model.Port(w), here and model.Pi(w, *here)
+    return model.Port(w), here and model.Pi(w, *here), model.Usb(w, first + 24) if wires == "desk" else None
 
 
 def connect(log, args, board):
@@ -150,7 +150,7 @@ def connect(log, args, board):
     if not path:
         raise line.Lost("no serial device found, plug a board in or name one with --port")
     log("serial device", path)
-    return line.Port(path), here
+    return line.Port(path), here, line.Usb()
 
 
 def table(rows):
@@ -207,14 +207,14 @@ def main():
     log("build", json.dumps(about), "seed", seed)
     rows, here = [], None
     try:
-        port, here = connect(log, args, board)
+        port, here, usb = connect(log, args, board)
         if here and here.real:
             log(here.name, "called", platform.node())
             here.enable()
         bauds = sorted({b["baud"] for b in checks.BOARDS.values()},
                        key=lambda v: v != checks.BOARDS[names.index(board) + 1]["baud"])
         bench = line.Bench(port).hello(bauds)
-        state = checks.Run(bench, here, random.Random(seed), log)
+        state = checks.Run(bench, here, usb, random.Random(seed), log)
         state.commit = os.environ.get("COMMIT") or about.get("commit")
         log("board", state.board["name"], "raspberry pi", here.name if here else "none")
         print(f"{kind}, {state.board['name']}, {here.name if here else 'no Raspberry Pi'}", flush=True)
