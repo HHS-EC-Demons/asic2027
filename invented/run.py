@@ -17,6 +17,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
@@ -52,56 +53,65 @@ def frames(prog, poly):
     return out + [[0xA0, 0, poly, 0], [0x60, 0]]
 
 
-def task(seed, i):
-    """text for bench.cpp, and what we know before it runs"""
-    p = draw.draw(seed, i)
-    text = draw.text(p)
+def bench(i, text, wrong):
+    """plays one protocol, `wrong` holds a copy with a planted mistake for each role"""
     out = [f"task {i} {i + 1}", "sheet 0", text.rstrip(), "."]
-    known = {"id": i, "text": text, "stopped": {}, "words": {}, "spoiled": {}}
+    known = {"id": i, "text": text, "stopped": {}, "words": {}}
     for k, role in enumerate(ROLES):
-        q, way = draw.spoil(p, role, draw.Dice(f"{seed}/{i}/{role}"))
-        known["spoiled"][role] = way
         try:
             _, prog, poly = describe.write(text, role)
         except Limit as e:
             known["stopped"][role] = str(e)
             continue
         known["words"][role] = len(prog.code)
-        out += [f"control {k}", draw.text(q).rstrip(), ".", f"program {k}"]
-        out += [" ".join(f"{x:x}" for x in f) for f in frames(prog, poly)] + ["."]
-    return "\n".join(out) + "\n", known
+        if role in wrong:
+            out += [f"control {k}", wrong[role].rstrip(), "."]
+        out += [f"program {k}"] + [" ".join(f"{x:x}" for x in f) for f in frames(prog, poly)] + ["."]
+    with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
+        f.write("\n".join(out) + "\n")
+        f.flush()
+        r = subprocess.run([os.path.join(HERE, "obj", "bench"), f.name, "0", "1"], stdout=subprocess.PIPE, text=True)
+    if r.returncode:
+        return {**known, **{role: f"bench ended with {r.returncode}" for role in known["words"]}}
+    return {**known, **json.loads(r.stdout)}
+
+
+def drawn(seed, i, fast):
+    """a protocol from its number to its result, or None if it is too slow for a fast try"""
+    p = draw.draw(seed, i)
+    if fast and p["rate"] < 400000:
+        return None
+    wrong = {role: draw.spoil(p, role, draw.Dice(f"{seed}/{i}/{role}")) for role in ROLES}
+    r = bench(i, draw.text(p), {role: draw.text(q) for role, (q, _) in wrong.items()})
+    return {**r, "spoiled": {role: way for role, (_, way) in wrong.items()}}
+
+
+def own(a):
+    try:
+        with open(a.sheet) as f:
+            r = bench(0, f.read(), {})
+    except (OSError, describe.Mistake) as e:
+        sys.exit(f"cannot play {a.sheet}, {e}")
+    for role in ROLES:
+        print(f"{role} {outcome(r, role)}" + (f", {r['words'][role]} program words" if role in r["words"] else ""))
 
 
 def play(a):
     seed = value(a.seed)
     part, parts = map(int, a.part.split("/"))
-    tasks, known = [], {}
-    for i in range(part - 1, a.count, parts):
-        t, k = task(seed, i)
-        if a.fast and int(k["text"].split("rate")[1].split()[0]) < 400000:
-            continue
-        tasks.append(t)
-        known[i] = k
-    with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
-        f.write("".join(tasks))
-        f.flush()
-        n = a.runs or os.cpu_count()
-        bench = os.path.join(HERE, "obj", "bench")
-        runs = [subprocess.Popen([bench, f.name, str(k), str(n)], stdout=subprocess.PIPE, text=True) for k in range(n)]
-        out = [r.communicate()[0] for r in runs]
-    for line in "".join(out).splitlines():
-        r = json.loads(line)
-        known[r["id"]].update(r)
-    bad = [r.returncode for r in runs if r.returncode]
+    known = []
+    with ThreadPoolExecutor(a.runs or os.cpu_count()) as pool:
+        for r in pool.map(lambda i: drawn(seed, i, a.fast), range(part - 1, a.count, parts)):
+            if not r:
+                continue
+            known.append(r)
+            if verdict(r) == "wrong":
+                tell(r)
+            else:
+                print(verdict(r), r["id"])
     with open(a.out, "w") as f:
-        for i in sorted(known):
-            f.write(json.dumps({**known[i], "seed": seed}) + "\n")
-    for i in sorted(known):
-        if verdict(known[i]) == "wrong":
-            tell(known[i])
+        f.writelines(json.dumps({**r, "seed": seed}) + "\n" for r in known)
     print(f"{len(known)} protocols of part {a.part} are in {a.out}")
-    if bad:
-        sys.exit(f"bench ended with {bad}, read its text above")
 
 
 def verdict(r):
