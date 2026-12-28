@@ -1,0 +1,27 @@
+"""one line per version and kind from files of made.py, python3 tune/sum.py files"""
+import csv, math, pathlib, sys
+
+files = {pathlib.Path(f).stem: list(csv.DictReader(open(f))) for f in sorted(sys.argv[1:])}
+kinds = list(dict.fromkeys(r["kind"] for rows in files.values() for r in rows))
+END = 99.0
+
+
+def cell(rows):
+    t = sorted(float(r["ms"]) if r["verdict"] == "right" else END for r in rows)
+    if not t:
+        return ""
+    none, wrong = (sum(r["verdict"] == v for r in rows) for v in ("undecided", "wrong"))
+    mean = math.exp(sum(math.log(max(v, .02)) for v in t) / len(t))
+    return f"{t[len(t) // 2]:5.2f} {t[len(t) * 9 // 10]:5.1f} {mean:5.2f} {none:2d}" + (f" W{wrong}" if wrong else "   ")
+
+
+print("middle time, time of 9 in 10, geometric mean in ms, cases without a name, W wrong names")
+print(f"{'':12s}", *(f"{k:>24s}" for k in ["all", *kinds]))
+for name, rows in files.items():
+    print(f"{name:12s}", *(f"{cell(c):>24s}" for c in [rows] + [[r for r in rows if r["kind"] == k] for k in kinds]))
+for name, rows in files.items():
+    for r in rows:
+        if r["verdict"] == "wrong":
+            print("wrong", name, *r.values(), sep=", ")
+for name, rows in files.items():
+    print(name, "without a name", *(f"{r['kind']} {r['seed']} {r['start'][:4]} {r['free'][:5]}" for r in rows if r["verdict"] == "undecided"), sep=", ")

@@ -1,0 +1,610 @@
+# names any of nine protocols on uio0 to uio3 in any wire order, then tells what was sent
+# queue 1 gets a name, then a word with wires, then all traffic since recording began
+#   1 uart    2 spi    3 i2c    4 usb    5 ethernet    6 jtag    7 swd    8 ps/2    9 can
+# wires are 20 to 23, bits 14 to 10 clock, 9 to 5 data, 4 to 0 select, tdo or place in RATES,
+# bit 15 for an inverted uart or an spi which samples on a fall
+# in traffic bit 15 marks a first word of each message, and with can bit 14 an id of 29 bits,
+# of which 11 are told
+# polynomial slot 1 must hold 0x4cd1, which is crc 15 for low bit first
+.equ T0 20
+.equ T1 21
+.equ T2 22
+.equ T3 23
+.equ W0 T0<<5|T0<<10
+.equ W1 T1<<5|T1<<10
+.equ W2 T2<<5|T2<<10
+.equ W3 T3<<5|T3<<10
+.equ WATCH 0x8000       # this copy ends a round which takes too long
+.equ RATES 0            # clocks per bit, nine for uart, then five more for can
+.word RATES 60 65 130 260 521 1042 1563 3125 6250 120 240 480 600 720
+.word RATES+14 750 40   # an eighth of a rest on ps/2 and usb
+.word RATES+16 1920 12500 25000 50000   # four rare rates of a uart
+.word RATES+T0 4 4 4 4  # until data of an spi rests
+# a round takes 13 words of a table, and one of these is a watch
+.equ ASKS 24
+.word ASKS WATCH|8
+.equ PAIRS 25           # clock data clock, so a shift by 5 swaps roles
+.word PAIRS+0 T0|T1<<5|T0<<10 T0|T2<<5|T0<<10 T0|T3<<5|T0<<10
+.word PAIRS+3 T1|T0<<5|T1<<10 T1|T2<<5|T1<<10 T1|T3<<5|T1<<10
+.word PAIRS+6 T2|T0<<5|T2<<10 T2|T1<<5|T2<<10 T2|T3<<5|T2<<10
+.word PAIRS+9 T3|T0<<5|T3<<10 T3|T1<<5|T3<<10 T3|T2<<5|T3<<10
+.word PAIRS+12 WATCH|7
+.equ LINES 38           # select data clock, then again with its other data wire
+.word LINES+0 T0|T1<<5|T2<<10 T0|T2<<5|T3<<10 T0|T3<<5|T1<<10 T1|T0<<5|T2<<10 T1|T2<<5|T3<<10
+.word LINES+5 T1|T3<<5|T0<<10 T2|T0<<5|T1<<10 T2|T1<<5|T3<<10 T2|T3<<5|T0<<10 T3|T0<<5|T1<<10
+.word LINES+10 T3|T1<<5|T2<<10 T3|T2<<5|T0<<10 WATCH|7 T0|T3<<5|T2<<10 T0|T1<<5|T3<<10
+.word LINES+15 T0|T2<<5|T1<<10 T1|T3<<5|T2<<10 T1|T0<<5|T3<<10 T1|T2<<5|T0<<10 T2|T3<<5|T1<<10
+.word LINES+20 T2|T0<<5|T3<<10 T2|T1<<5|T0<<10 T3|T2<<5|T1<<10 T3|T0<<5|T2<<10 T3|T1<<5|T0<<10
+.equ CANS 63            # rate and wire
+.word CANS+0 9|W0 9|W1 9|W2 9|W3 10|W0 10|W1 10|W2 10|W3
+.word CANS+8 0|W0 0|W1 0|W2 0|W3 WATCH|7 11|W0 11|W1 11|W2
+.word CANS+16 11|W3 12|W0 12|W1 12|W2 12|W3 13|W0 13|W1 13|W2
+.word CANS+24 13|W3
+.equ UARTS 88
+.word UARTS+0 0|W0 0|W1 0|W2 0|W3 1|W0 1|W1 1|W2 1|W3
+.word UARTS+8 2|W0 2|W1 2|W2 2|W3 WATCH|7 3|W0 3|W1 3|W2
+.word UARTS+16 3|W3 4|W0 4|W1 4|W2 4|W3 5|W0 5|W1 5|W2
+.word UARTS+24 5|W3
+.equ RARE 113            # 500000, 250000 and 31250 baud
+.word RARE+0 9|W0 9|W1 9|W2 9|W3 10|W0 10|W1 10|W2 10|W3
+.word RARE+8 16|W0 16|W1 16|W2 16|W3 WATCH|6
+.equ OTHERS 128         # two wires a pair leaves over
+.word OTHERS+0 T2|T3<<5 T1|T3<<5 T1|T2<<5 T2|T3<<5 T0|T3<<5 T0|T2<<5
+.word OTHERS+6 T1|T3<<5 T0|T3<<5 T0|T1<<5 T1|T2<<5 T0|T2<<5 T0|T1<<5
+.equ ROUND 140          # round now heard, 0 once a name is out
+.word ROUND FIRST
+.equ TICKS 141          # how long a round may take, twice as long in each pass
+.word TICKS 8
+.equ QUIET 142          # 0 if all wires were silent before our mark, else REST
+.word QUIET 6000
+.equ USBS 160           # rest data clock
+.word USBS+0 15|T1<<5|T0<<10 15|T2<<5|T0<<10 15|T3<<5|T0<<10 15|T0<<5|T1<<10
+.word USBS+4 15|T2<<5|T1<<10 15|T3<<5|T1<<10 15|T0<<5|T2<<10 15|T1<<5|T2<<10
+.word USBS+8 15|T3<<5|T2<<10 15|T0<<5|T3<<10 15|T1<<5|T3<<10 15|T2<<5|T3<<10
+.word USBS+12 WATCH|7
+.equ PS2S 172
+.word PS2S+1 14|T1<<5|T0<<10 14|T2<<5|T0<<10 14|T3<<5|T0<<10 14|T0<<5|T1<<10
+.word PS2S+5 14|T2<<5|T1<<10 14|T3<<5|T1<<10 14|T0<<5|T2<<10 14|T1<<5|T2<<10
+.word PS2S+9 14|T3<<5|T2<<10 14|T0<<5|T3<<10 14|T1<<5|T3<<10 14|T2<<5|T3<<10
+.equ ROUNDS 183         # where a round starts
+.word ROUNDS+2 debug i2c spi spi spi spi usb idle idle lost uart
+.word ROUNDS+13 uart ps2 uart uart uart uart uart uart uart uart
+.equ WHERE 204          # where its wires are
+.word WHERE+2 PAIRS PAIRS LINES LINES LINES+12 LINES+12 USBS CANS CANS+12 ASKS UARTS
+.word WHERE+13 UARTS PS2S UARTS+12 UARTS+12 SLOW SLOW RARE RARE SLOWER SLOWER
+.equ TAPE 0x2000
+.equ LSB 0x2008
+.equ FALL 0xa002
+.equ FLIP 0xa00b
+.equ FAST 0x4000         # played at 8 and not 32 clocks per clock
+.equ MODES 225          # its line coding, bit 15 for one turned around
+.word MODES+2 TAPE TAPE TAPE FALL TAPE FALL TAPE TAPE TAPE TAPE FAST|LSB
+.word MODES+13 FAST|FLIP LSB LSB FLIP LSB FLIP FAST|LSB FAST|FLIP LSB FLIP
+.equ SLOW 480
+.word SLOW+0 6|W0 6|W1 6|W2 6|W3 7|W0 7|W1 7|W2 7|W3
+.word SLOW+8 8|W0 8|W1 8|W2 8|W3 WATCH|8
+.equ SLOWER 493          # 4800, 2400 and 1200 baud
+.word SLOWER+0 17|W0 17|W1 17|W2 17|W3 18|W0 18|W1 18|W2 18|W3
+.word SLOWER+8 19|W0 19|W1 19|W2 19|W3 WATCH|19
+.equ FIRST 2            # rounds have numbers 2 to 22
+.equ SLOWEST 21         # from here on only once rounds are long
+.equ LAST 22
+.equ REST 6000          # so much silence at most goes on tape before a first edge
+
+        jmp first
+still:  st zero, [QUIET]        # all wires were silent for so long
+first:  mov z, 1
+        jmp mark
+hear:   mode                    # a mark is gone, so a new one is real time
+        mov z, 8               # so many edges may pass until a silence or an ethernet frame
+later:  mov x, REST
+        st x, [QUIET]
+mark:   mov h, still
+        mark uio0
+        rewind 1                # ethernet needs every clock
+        mode tape limit
+        mov q, REST
+        do 1 { now: }
+        fork 4
+        add x, T0
+        shl p, x, 5
+        st p, [my+1]
+        or pins, x, p
+        do 1 { edge: get }      # a first wire moves
+        cut
+        mov x, moved
+        jmp ether
+
+live:   mode tape limit
+        mark uio0
+        rewind 8                # catches up between frames
+        mov x, live
+        mov q, -1
+        do 1 { edge: get }
+        mark uio0
+        rewind 1
+ether:  mov h, x
+        mov p, 4                # from one bit into next, past an edge between bits
+        mov q, 3                # and an edge soon after
+        do 16 { p: isflip ; edge: get } # a preamble has no edges between bits
+        do 16 { p: isflip ; edge: get }
+        mov h, begun
+        do 16 stream { p: isflip ; edge: get }
+        sync
+begun:  mov h, x                # two ones in a row
+        mode lsb tape limit inv_in      # first half of a bit is its inverse
+        do 1 { edge: }
+        mov z, 7
+head:   do 16 { p: ; edge: get }
+        st io, [my+z+8]
+        dec z, head
+        ld x, [my+10]           # end of a sender and a type, which are equal
+        ld y, [my+9]            # if a steady clock came here
+        sub x, y
+        claim x != 0
+        mov h, live
+        mov y, 5
+        jal z, name
+        mov z, 7
+told:   ld x, [my+z+8]
+        push 1, x
+        dec z, told
+        mov q, 30
+skip:   do 16 { edge: }         # until this frame ends
+        jmp skip
+
+moved:  dec z, later
+        ld y, [ROUND]
+round:  guard off
+        mov h, hear
+        st y, [ROUND]
+        mov z, y
+        ld x, [z+MODES]
+        bge y, SLOWEST, play    # tape cuts long rests, so a slow byte is heard live
+        rewind 32
+        bclr x, 14, play
+        rewind 8                # samples of a fast uart lie closer than 32 clocks
+play:   mode tape
+        do 1 { now: }           # time counts from here
+        mov h, next
+        fork 13
+        st x, [my]
+        ld q, [z+MODES]
+        st q, [my+8]
+        mov mode, q
+        ld y, [z+ROUNDS]
+        ld z, [z+WHERE]
+        add z, x
+        ld x, [z]
+        shr pins, x, 5          # in is data, ck is clock
+        and z, x, 31
+        ld p, [z+RATES]
+        bset x, 15, watch
+        and q, 0x8000           # an inverted uart or an spi which samples on a fall
+        or x, q
+        st x, [my+1]
+        jr y
+watch:  ld z, [TICKS]
+tick:   do 1 { p: }
+        bset stat, 4, next      # no guess is left
+        dec z, tick
+        cut
+next:   ld y, [ROUND]
+        add y, 1
+        blt y, SLOWEST, round
+        ld x, [TICKS]
+        blt x, 256, longer
+        blt y, LAST+1, round
+longer: mov y, FIRST
+        shl x, 1
+        bset x, 10, round
+        st x, [TICKS]
+        jmp round
+
+again:  ld mode, [my+8]         # a reader starts from a first bit
+        mov h, z
+        rewind 8
+        jr z
+
+name:   cut                     # y is a name, told once
+        ld x, [ROUND]
+        beq x, 0, known
+        push 1, y
+        ld x, [my+1]
+        push 1, x
+        st zero, [ROUND]
+known:  jr z
+
+usb:    mov q, 20               # half a bit
+        ld x, [QUIET]
+        beq x, 0, apart
+        shl p, 3
+        do 1 { high: }          # eight bits of silence
+apart:  mode tape
+        mov p, 40
+low:    do 1 { fall: }
+        do 1 { q: get }
+        bclr io, 0, low         # both lines go low where a packet ends
+        mode lsb nrzi sync stuff=6 tape
+        do 15 { p: get ispair } # rest of a sync, then a pid
+        mov x, io
+        shr z, x, 7
+        and x, 127
+        claim x == 64
+        shr x, z, 4             # upper half inverts its lower half
+        xor x, z
+        and x, 15
+        claim x == 15
+        st z, [my+2]
+        mov y, 4
+        jal z, name
+        mov h, apart
+        ld x, [my+2]
+        or x, 0x8000
+bytes:  push 1, x
+        do 8 { p: get ispair }  # until both lines go low
+        mov x, io
+        jmp bytes
+
+debug:  mov y, 0
+        jmp ones
+three:  mov y, 3
+ones:   add y, 1                # swd and jtag both begin with ones
+        do 1 { rise: get }
+        bset io, 0, ones
+        blt y, 6, debug
+zeros:  do 1 { rise: get }      # then come zeros and a one
+        bclr io, 0, zeros
+        do 2 { rise: get }
+        mov x, io
+        beq x, 0, jtag
+        beq x, 2, zeros
+        beq x, 3, three
+        do 5 { rise: get }
+        bne io, 5, debug        # swd reads an id
+        blt y, 40, debug        # after 50 ones
+        mov x, 0x25
+        mov q, 1                # one good request is enough here
+        jmp asked
+
+lost:   ld y, [ROUND]
+        beq y, 0, reset
+        mov q, 4                # good requests in a row a running session needs
+reset:  do 1 { rise: get }      # a line reset or a switch word
+        bset io, 0, reset
+swd:    mode tape
+        do 1 { rise: get }
+        bclr io, 0, swd
+        do 7 { rise: get }      # rest of a request
+        mov x, io
+        and y, x, 3
+        bne y, 1, lost          # stop is low and park is high
+        par y, x, 0x7c
+        bne y, 0, lost
+asked:  do 4 { rise: get }
+        mov y, io
+        beq y, 12, ok           # a pull up holds one clock without an owner
+        bne y, 4, lost
+        bne q, 1, lost
+ok:     st x, [my+4]
+        mode lsb tape
+        bset x, 5, read
+        do 1 { rise: }          # turnaround before a write
+read:   do 16 { rise: get }
+        mov x, io
+        st x, [my+2]
+        do 16 { rise: get }
+        mov y, io
+        st y, [my+3]
+        xor x, y
+        par x, x, -1
+        do 1 { rise: get }
+        xor x, x, io
+        bne x, 0, lost
+        ld x, [my+4]
+        bclr x, 5, wrote
+        do 1 { rise: }          # turnaround after a read
+        bne x, 0x25, wrote
+        ld y, [my+2]
+        bclr y, 0, lost         # an id has a one here
+wrote:  dec q, swd
+        mov q, 1
+        mov y, 7
+        jal z, name
+        ld x, [my+4]
+        or x, 0x8000
+        push 1, x
+        jal z, both
+        jmp swd
+
+jtag:   ld y, [ROUND]           # select, capture, shift
+        beq y, 0, shift
+        ld z, [my]
+        fork 2                  # one of two wires left is tdo
+        ld y, [z+OTHERS]
+        beq x, 0, tdo
+        shr y, 5
+tdo:    and y, 31
+        ld x, [z+PAIRS]
+        and x, 0x7fe0
+        or x, y
+        st x, [my+1]
+shift:  mode lsb tape
+        ld x, [my+1]
+        shr y, x, 5
+        and z, y, 31
+        or guard, z, 96         # tms stays low
+        and x, 31
+        and y, 0x3e0
+        or pins, x, y
+        do 16 { rise: get ; fall: issame }
+        mov x, io
+        st x, [my+2]
+        claim x set 0           # an id begins with a one
+        and x, 255
+        claim x != 255          # and no maker has this number
+        do 14 { rise: get ; fall: issame }
+        mov y, io
+        guard off               # tms may rise as this clock falls
+        do 2 { rise: get }
+        shl z, io, 14
+        or y, z
+        st y, [my+3]
+        mov y, 6
+        jal z, name
+        mov h, scan
+        jal z, both
+scan:   guard off
+        ld x, [my+1]
+        shr pins, x, 5
+        mov y, 6
+        jmp ones
+both:   ld x, [my+2]
+        push 1, x
+        ld x, [my+3]
+        push 1, x
+        jr z
+
+idle:   ld y, [QUIET]
+        beq y, 0, starts        # a first frame needs no silence on tape
+can:    mode tape
+        shl p, 3
+        do 1 { high: }          # eight bits of silence
+        shr p, 3
+starts: do 1 { fall: }
+        shr z, p, 2
+        sub q, p, z             # sample at three quarters
+        mode tape stuff=5 same sync
+        do 1 { q: get is0 }
+        mov x, io               # 0, an empty crc
+        do 2 { p: get }
+        mov z, io
+        rev y, z, 8
+        crc y, 8, slot1
+        shl z, 9
+        st z, [my+2]
+        do 16 { p: get }
+        mov y, io               # 9 bits of id, remote, wide, reserved, length
+        st y, [my+3]
+part:   rev z, y, 16
+        crc z, 8, slot1
+        shr z, 8
+        crc z, 8, slot1
+        bclr y, 5, whose
+        mov z, 4                # an id of 29 bits has 20 bits more here
+four:   do 1 { p: get }
+        crc io, 1, slot1
+        dec z, four
+        do 16 { p: get }        # which end like those before
+        mov y, io
+        jmp part
+whose:  and z, y, 15
+        bclr y, 6, sized
+        mov z, 0                # a remote frame has no data
+sized:  st z, [my+0]
+        claim z < 9
+        beq z, 0, sum
+body:   do 8 { p: get }
+        mov y, io
+        st y, [my+z+7]
+        rev y, y, 8
+        crc y, 8, slot1
+        dec z, body
+sum:    do 15 { p: get }
+        rev y, io, 15
+        claim y != 0            # a steady wave passes as a frame of zeros
+        xor x, y
+        claim x == 0
+        mov y, 9
+        jal z, name
+        mov h, can
+        ld y, [my+3]
+        shr z, y, 7
+        ld x, [my+2]
+        or x, z                 # first 11 bits of an id
+        bclr y, 5, short
+        or x, 0x4000            # and 18 more came
+short:  or x, 0x8000
+        push 1, x
+        ld z, [my+0]
+        beq z, 0, can
+data:   ld x, [my+z+7]
+        push 1, x
+        dec z, data
+        jmp can
+
+ps2:    mov z, 2                # keys needed
+        ld p, [QUIET]           # 0 or 100 us, which is longer than half of a clock
+key:    do 1 { high: ; fall: is0 }
+        mov p, 3300             # 55 us, more than half of a clock
+        mov q, 3600             # no half of a clock lasts 60 us
+        mode lsb tape limit
+        mov y, t
+        do 1 { rise: }
+        do 10 { fall: get ; rise: issame }
+        mov x, io
+        claim x set 9
+        par x, x, 0x1ff
+        claim x == 1
+        sub x, t, y             # clock is slower than 20 khz
+        shr x, 8
+        claim x >= 117
+        ld mode, [my+8]
+        dec z, key
+        mov y, 8
+        jal z, name
+        jal z, again
+typed:  ld p, [QUIET]
+        do 1 { high: ; fall: is0 }
+        mov p, 3300
+        st p, [QUIET]
+        do 8 { fall: get }
+        push 1, io
+        do 2 { fall: }
+        jmp typed
+
+i2c:    mov y, 8                # seven answered bytes, or three at an end which counts as one
+        mov p, 6                # a start holds for 100 ns or more
+seek:   ld pins, [my+1]         # in is scl, ck is sda
+look:   do 1 { fall: get }
+        bclr io, 0, look
+        do 1 { p: get }
+        bclr io, 0, look        # sda fell while scl stayed high
+        ld x, [my+1]
+        shr pins, x, 5
+        do 1 { now: get is0 ; fall: issame }    # sda rests until scl falls
+        do 9 { rise: get ; fall: issame }
+        mov x, io
+        claim x >= 32           # no device has an address below 8
+        bset x, 0, seek         # nobody answered
+        ld z, [my+1]
+more:   fork 2                  # a message ends here or goes on for a byte
+        st z, [my+1]            # a new copy has a page of its own
+        beq x, 1, ends
+        do 9 { rise: get ; fall: issame }
+        mov x, io
+        bset x, 0, ends         # nobody answered, so a message has to end
+        beq x, 0, more          # a quiet wire proves nothing
+        dec y, more
+        jmp named
+ends:   mov x, TAPE
+        st x, [my+8]
+        do 1 { rise: }
+        mov pins, z
+        and z, 31
+        or guard, z, 64         # scl stays high
+        do 1 { edge: }          # while sda moves
+        guard off
+        sub y, 1
+        bge y, 6, seek
+named:  mov y, 3
+        jal z, name
+        jal z, again
+rest:   ld pins, [my+1]
+        do 1 { fall: is1 }
+        do 1 { p: is1 }         # sda may also change as scl falls
+once:   ld x, [my+1]
+        shr pins, x, 5
+        mov h, ended
+        mov z, 0x8000
+item:   do 9 { rise: get ; fall: issame }
+        or z, z, io
+        push 1, z
+        mov z, 0
+        jmp item
+ended:  mov h, rest
+        do 1 { now: get }       # sda moved while scl was high
+        bset io, 0, rest        # stop
+        jmp once                # start again
+
+spi:    mov y, 2                # good bytes needed, with a gap between
+bits:   do 7 { rise: get ; fall: issame }
+        mov x, io
+        do 1 { rise: }
+        guard off
+        beq x, 0, gap           # a quiet wire proves nothing
+        beq x, 127, gap
+        dec y, gap
+        mov y, 2
+        jal z, name
+        jal z, again
+words:  guard off
+        jal z, frame
+        mov z, 0x8000
+next8:  do 8 { rise: get }
+        or z, z, io
+        push 1, z
+        mov z, 0
+        jmp next8
+gap:    ld x, [my+1]
+        shr z, x, 10
+        and z, 31
+        shl q, x, 5
+        or pins, q, z           # in is clock, ck is select
+        mode tape
+        do 1 { rise: }
+        do 1 { now: get ; fall: issame }        # a clock rests between frames
+        jal z, open
+        bclr io, 0, bits        # a clock which rests low, or one whose first edge
+        bset x, 15, bits        # samples, may follow any change of data
+        do 1 { p: get ; fall: issame }  # and i2c begins with a fall of data here
+        jmp bits
+frame:  ld x, [my+1]
+        shl pins, x, 5          # ck is select
+        mode tape
+        do 1 { fall: }
+open:   shr pins, x, 5          # in is data, ck is clock
+        and q, x, 31
+        or guard, q, 96         # select stays low for a whole byte
+        ld mode, [my+8]
+        jr z
+
+uart:   shr q, p, 2             # samples at one and three quarters of each bit
+        shr p, 1
+        and y, p, 0x7000        # bits 4 to 0 count good bytes in a row, bits 8 to 5 wrong ones
+        st zero, [my+2]         # and bits above mark a rate too slow for our tape
+byte:   do 1 { fall: }
+        do 1 { q: is0 ; p: is0 }
+        do 16 { p: get }
+        mov x, io
+        do 2 { p: get }
+        bne io, 3, miss         # no stop bit
+        shr z, x, 1
+        xor z, x
+        and z, 0x5555
+        bne z, 0, miss          # a level changed inside a bit
+        shr z, x, 2
+        xor z, x
+        and z, 0x1555           # where a bit differs from its next
+        beq z, 0x1555, byte     # a clock may look like this byte
+        beq z, 0x55, byte       # or like these where it stops
+        beq z, 5, byte
+        shr x, z, 2
+        and x, z
+        beq x, 0, byte          # no bit stands alone, so a slower rate fits too
+        ld x, [my+2]
+        xor x, z
+        beq x, 0, byte          # a steady wave gives one byte again and again
+        st z, [my+2]
+        add y, 1
+        bset y, 4, proven
+        bclr y, 3, byte
+        blt p, 125, byte        # data of a fast bus passes for 8 bytes in a row at times
+proven: mov q, y
+        mov y, 1
+        jal z, name
+        mov h, text
+        bge q, 32, text         # in midst of traffic
+        jal z, again
+text:   do 1 { fall: ; p: is0 }
+        do 8 { p: ; p: get }
+        do 1 { p: ; p: is1 }
+        push 1, io
+        jmp text
+miss:   bge p, 300, wrong       # silence before our mark may be part of a slow byte
+        ld z, [QUIET]
+        claim z != 0            # a first edge begins a byte, so all bytes have to fit
+wrong:  or y, 31                # in mid traffic begin again at another edge
+        add y, 1
+        claim y clear 8
+        jmp byte

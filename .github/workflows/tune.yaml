@@ -1,0 +1,75 @@
+name: tune
+
+# plays equal made traffic to several versions of our naming program
+on:
+  push:
+    branches: [tune]
+    paths:
+      - tune/**
+      - .github/workflows/tune.yaml
+
+concurrency:
+  group: tune
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    outputs:
+      all: ${{ steps.list.outputs.all }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: kept
+        uses: actions/cache@v6
+        with:
+          path: signals/obj/play
+          key: tuneplay-${{ hashFiles('src/**', 'signals/play.cpp', 'signals/build.sh') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y python3-numpy
+          signals/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play
+          path: signals/obj/play
+      - id: list
+        run: echo "all=$(ls tune/*.s | xargs -n1 basename -s .s | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
+
+  play:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ${{ fromJSON(needs.build.outputs.all) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: play
+          path: signals/obj
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: |
+          chmod +x signals/obj/play
+          /usr/bin/python3 signals/made.py --program tune/${{ matrix.version }}.s --out ${{ matrix.version }}.csv $(cat tune/args) > log
+          tail -3 log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: made-${{ matrix.version }}
+          path: ${{ matrix.version }}.csv
+
+  table:
+    needs: play
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: made-*
+          merge-multiple: true
+          path: all
+      - run: python3 tune/sum.py all/*.csv
