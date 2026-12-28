@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // plays both ends of described protocols against our chip
 //   bench tasks.txt part parts, prints one line of json for each protocol
+//   bench search library.txt id, hides one protocol among all of a library
 #include <algorithm>
 #include <cstring>
 #include <fstream>
@@ -437,7 +438,33 @@ string play(const Task &t, const string &text, int role, long &clocks) {
   return why;
 }
 
+#include "search.h"
+
+// a protocol which our chip has to name out of a library
+int search(const char *path, int id) {
+  Library lib(path);
+  auto top = std::make_unique<Vchip>();
+  Sheet s(lib.sheets.at(id));
+  Search x(lib, id, s, top.get());
+  string why = x.run();
+  printf("{\"id\": %d, \"result\": \"%s\", \"name\": %d, \"programs\": %zu, \"clocks\": %ld, \"named\": %ld, \"frames\": %zu, \"words\": %zu}\n",
+         id, why.c_str(), x.name, x.tried, x.p.w.now, x.named, x.sent.size(), x.words.size());
+  if (getenv("TRACE")) {
+    for (auto &f : x.sent) {
+      printf("frame %.0f to %.0f", f.from, f.to);
+      for (auto v : f.words) printf(" %x", v);
+      printf("\n");
+    }
+    printf("words");
+    for (auto v : x.words) printf(" %x", v);
+    printf("\n");
+  }
+  top->final();
+  return 0;
+}
+
 int main(int n, char **a) {
+  if (n == 4 && !strcmp(a[1], "search")) return search(a[2], atoi(a[3]));
   if (n < 4) return fprintf(stderr, "write bench tasks.txt part parts\n"), 1;
   int part = atoi(a[2]), parts = atoi(a[3]);
   auto all = read(a[1]);
