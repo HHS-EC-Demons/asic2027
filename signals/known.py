@@ -483,7 +483,7 @@ def pjdl(case, levels, rate, at):
     # spikes of 0.25 us come between frames, so one more thread cleans this wire
     yield Play("programs/pjdl_rx.s", {"uio0": "data"}, want, read, frames=[[0xA0, 2, 0x97, 0]], more=("signals/clean.s",),
                edits=(("        bne z, ADDR, start\n", ""), ("        beq z, 0, start\n        mov q", "        jmp start\n        mov q"),
-                      ("wire in=ui0 ck=ui0", "wire in=uio0 ck=uio0"), ("guard uio0 low", "guard net0 low"),
+                      ("wire ck=ui0", "wire ck=uio0"), ("guard uio0 low", "guard net0 low"),
                       ("        wire in=uio0 ck=uio0 out=uio0\n", "        spawn clean\n        wire in=net0 ck=net0 out=uio0\n")))
 
 
