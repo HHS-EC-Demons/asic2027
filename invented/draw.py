@@ -266,3 +266,100 @@ def sane(d, p):
     else:
         p["gap"] = run + d.pick(2, 4, 8, 16, 32)
     return p
+
+
+# ---- text ----
+def items(fields):
+    return " ".join(f if f == "check" else f"{f[0]}:{f[1]}{f[2]}{f[3]}" for f in fields)
+
+
+def text(p):
+    out = [("wires", " ".join(p["wires"])), ("code", " ".join(map(str, [p["code"], *p["kind"]]))),
+           ("rate", f"{p['rate']} {p['error']}%"), ("rest", p["rest"]), ("order", p["order"])]
+    if p.get("lead"):
+        out.append(("lead", p["lead"] if isinstance(p["lead"], str) else " ".join(map(str, p["lead"]))))
+    for k in ("parity", "stuff", "select"):
+        if k in p:
+            out.append((k, p[k] if isinstance(p[k], str) else " ".join(map(str, p[k]))))
+    out.append(("send", items(p["send"])))
+    if p["reply"]:
+        a, b = p["after"]
+        out.append(("reply", f"after {a if a == b else f'{a}..{b}'} {items(p['reply'])}"))
+    if "check" in p:
+        c = p["check"]
+        t = f"{c['kind']} {c['bits']}"
+        t += f" poly {c['poly']:#x}" if "poly" in c else ""
+        t += "".join(f" {k} {c[k]:#x}" for k in ("init", "xor") if c[k])
+        out.append(("check", t + "".join(f" {k}" for k in ("refin", "refout", "negate") if c.get(k))))
+    out.append(("gap", str(p["gap"])))
+    return "".join(f"{k:<8}{v}\n" for k, v in out)
+
+
+# ---- one planted mistake ----
+def spoil(p, role, d):
+    """a copy with one wrong detail in what a model sends, returns its name too"""
+    q = copy.deepcopy(p)
+    side = "send" if role == "device" or not p["reply"] else "reply"
+    code = p["code"]
+    ways = ["order"]
+    if "check" in p[side]:
+        ways += ["check"] * 3
+    if any(f != "check" and f[3][:1] == "=" and f[3][1:].isdigit() for f in p[side]):
+        ways += ["constant"] * 2
+    if "parity" in p:
+        ways += ["parity"]
+    if code in ("uart", "plain", "flip"):
+        ways += ["rate"]
+    if code != "uart":
+        ways += ["code"] * 2
+    if len(p.get("lead", "")) > 1:
+        ways += ["lead"]
+    if "select" in p and role == "device":
+        ways += ["select"]
+    if p["reply"] and code != "clock":
+        ways += ["after"]
+    way = d.pick(*ways)
+    if way == "order":
+        q["order"] = "low" if p["order"] == "high" else "high"
+    elif way == "check":
+        k = d.pick("init", "xor", "poly") if "poly" in p["check"] else "xor"
+        q["check"][k] ^= 2 if k == "poly" else 1 << d.below(p["check"]["bits"])
+    elif way == "constant":
+        i = d.pick(*[i for i, f in enumerate(p[side]) if f != "check" and f[3][:1] == "=" and f[3][1:].isdigit()])
+        f = p[side][i]
+        q[side][i] = (*f[:3], f"={int(f[3][1:]) ^ 1 << d.below(f[1])}")
+    elif way == "parity":
+        q["parity"] = "odd" if p["parity"] == "even" else "even"
+    elif way == "rate":
+        q["rate"] = int(p["rate"] * d.pick(0.8, 1.25))
+    elif way == "code":
+        k = p["kind"]
+        swap = {"first": "second", "second": "first", "rise": "fall", "fall": "rise", 0: 1, 1: 0}
+        if code == "pulse":
+            q["kind"] = k[2:4] + k[:2] + k[4:]
+        elif code == "plain":
+            way, q["order"] = "order", "low" if p["order"] == "high" else "high"
+        else:
+            q["kind"] = [swap[k[0]]]
+    elif way == "lead":
+        if code == "pulse":
+            q["lead"] = [p["lead"][0] * 2, p["lead"][1]]
+        else:
+            q["lead"] = p["lead"][:-1] + ("0" if p["lead"][-1] == "1" else "1")
+    elif way == "select":
+        q["select"][0] = "low" if p["select"][0] == "high" else "high"
+    elif way == "after":
+        a, b = p["after"]
+        q["after"] = b + 4, b + 6
+    return q, way
+
+
+def main():
+    if len(sys.argv) != 4:
+        sys.exit("write draw.py seed first count")
+    for i in range(int(sys.argv[2]), int(sys.argv[2]) + int(sys.argv[3])):
+        print(f"# {i}\n{text(draw(sys.argv[1], i))}")
+
+
+if __name__ == "__main__":
+    main()
