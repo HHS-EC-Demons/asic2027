@@ -276,9 +276,12 @@ class Plain(Line):
 
     def still(self):
         s = self.s
+        before = s.lead[::-1]       # a level at end of a lead goes on, and stuffing counts from first bit after a lead
+        same = [b != int(s.kind) if self.flips else b == before[0] for b in before]
+        tail = (same + [False]).index(False) + self.flips
         if s.stuff and (s.stuff[1] == "equal" or self.flips):
-            return (s.stuff[0] + self.flips,) * 2
-        return 0, max(self.b.length(s.send), self.b.length(s.reply))
+            return (tail + s.stuff[0],) * 2
+        return 0, tail + max(self.b.length(s.send), self.b.length(s.reply))
 
     def room(self):
         run = self.still()[1]
