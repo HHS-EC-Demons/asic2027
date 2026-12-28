@@ -7,6 +7,7 @@
 #include <deque>
 #include <iostream>
 #include <map>
+#include <set>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -147,6 +148,7 @@ struct Flash {
     }
     int lost = 0, n = 0, bytes = 0;
     uint8_t in = 0, out = 0, cmd = 0;
+    std::set<uint8_t> heard;  // commands since somebody looked
     uint32_t addr = 0;
     bool give = false;
     uint8_t cell(uint32_t a) { return (a * 37 + (a >> 8) * 11 + 5) & 255; }
@@ -158,7 +160,7 @@ struct Flash {
     }
     void byte() {
         bytes++;
-        if (bytes == 1) cmd = in;
+        if (bytes == 1) cmd = in, heard.insert(in);
         else if (bytes < 5) addr = (addr << 8 | in) & 0xFFFFFF;
         if (cmd == 0x9F) out = bytes < 7 ? id[bytes - 1] : 0, give = true;
         else if (cmd == 0x05) out = 0, give = true;
@@ -651,6 +653,9 @@ int main(int argc, char** argv) {
             watch = false;
             out = "";
             for (auto& s : seen) out += std::to_string(s.first) + ":" + std::to_string(s.second) + " ";
+        } else if (cmd == "flash") {
+            out = hex(vector<uint8_t>(flash.heard.begin(), flash.heard.end()));
+            flash.heard.clear();
         } else if (cmd == "faults") {
             out = std::to_string(fights) + " " + std::to_string(longest) + " " + (where.empty() ? "-" : where) + " " +
                   std::to_string(pc.bad);

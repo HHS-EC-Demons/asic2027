@@ -586,7 +586,13 @@ def silent(r):
         for wire, pin in zip(order, [*pins, *r.four()]):
             b.join(f"uio{wire}", pin)
         r.begin(r.build("probe"))
+        if not r.real:
+            r.port.world.do("flash")
         got = search(r, 2, r.few(0, sum(1 << w for w in order[5:])))    # fewer orders in simulation
+        if not r.real:          # a wrong order of wires must never write a flash
+            heard = bytes.fromhex(r.port.world.do("flash").strip("-"))
+            r.log("silent", "commands which reached a model of this flash", heard.hex(" "))
+            need(set(heard) <= {0x9F, 0x00, 0xFF}, f"a flash heard {heard.hex(' ')}")
         r.log("silent", "clock, select, mosi and miso on wires", order[:4], "found", [[hex(v) for v in g] for g in got])
         need(len(got) == 1, f"{len(got)} parts found")
         kind, wires, low, maker = got[0]
