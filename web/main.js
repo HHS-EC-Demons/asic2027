@@ -1,61 +1,77 @@
-// a visitor types a message, it runs over four wires and our chip reads it back
-import { BAUDS } from "./devices.js";
-import { Film, layout } from "./film.js";
-import { plain } from "./font.js";
-import { pin } from "./form.js";
+// a visitor draws a number, it runs over four wires and our chip names it
+import { context } from "./context.js";
+import { Film, open } from "./film.js";
+import { front, link, pin } from "./form.js";
 import { post } from "./job.js";
+import * as loading from "./loading.js";
+import { SAMPLES, dots } from "./number.js";
+import { COLS, PEN, ROWS } from "./pad.js";
+import { over } from "./sheet.js";
 import { isTall, lens, shots } from "./shots.js";
 import { Story, sample } from "./story.js";
 import { Trace } from "./trace.js";
 
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const canvas = $("scene"), form = $("send"), field = form.elements.message, button = form.querySelector("button");
-const parts = [...document.querySelectorAll("section")];
+const canvas = $("scene"), form = $("send"), pad = $("pad"), [clear, send] = form.querySelectorAll("button");
+const nav = $("more"), links = [...nav.children];
+const parts = [...document.querySelectorAll("section")], last = parts.length - 1;
+// where our greeting lies on bare board without 3D, its middle from left to right, then from far to near
+const LINE = { wide: [0.4, 7.7, 8.9], tall: [-0.1, 4.5, 5.4] };
 
+// a browser that cannot draw our board, or only without a graphics card, gets a still and none of our 3D files
+const gl = context(canvas, true), layout = gl && open(), code = gl && import("./stage.js");
+for (const part of [layout, code]) part?.catch(() => {}); // whoever builds our scene hears about this
 let stage = null;
 let next = null; // newest story, maybe told before our scene was ready
 let reel = null; // and what our gates did during it
-let source = null; // text of identify.s
-let soon = 0; // timer until typed letters are sent
+let source = null; // text of number.s
+let drawing = null; // strokes in dots of our pad, bytes our chip gets, null for none, and n grows with each change
+let used = true; // an example or a drawing already sent, a next stroke starts over
+let line = null; // what a pen is at right now
+let before = []; // strokes and used as this pen came down
+let soon = 0; // timer until a drawing goes to our chip
 let newest = 0; // number of our newest run, older ones say nothing
-let reading = null; // its message until our chip has read it
+let reading = 0; // n of its drawing until our chip has read it
 let place = 0; // which scene is in the middle of our window
 let film = null; // and which one our film shows while it runs
 let sent = false; // a visitor pressed Send before our scene was ready
+let begun = false; // our page is open
+
+// ---- nothing moves or reacts until our page has all it needs ----
+loading.way({ "core.wasm": 1, "die.bin": 3, stage: 3, board: 3, chip: 3, shaders: 1, first: 3, answer: 2, close: 2 });
+history.scrollRestoration = "manual";
 
 const any = (list) => list[Math.floor(Math.random() * list.length)];
-const message = () => plain(field.value).trim();
 
 // a sender nobody has told our chip about
 function hide() {
   const [a, b, c, d] = [0, 1, 2, 3].map((v) => [Math.random(), v]).sort((p, q) => p[0] - q[0]).map((p) => p[1]);
   const kind = new URLSearchParams(location.search).get("device") ?? any(["uart", "i2c", "spi"]);
-  if (kind === "uart") return { kind, wire: a, baud: any(BAUDS.slice(1, 5)), inverted: any([true, false]) };
+  if (kind === "uart") return { kind, wire: a, baud: any([460800, 230400, 115200]), inverted: any([true, false]) };
   if (kind === "i2c") return { kind, scl: a, sda: b, khz: any([100, 400]) };
   return { kind, cs: a, sck: b, mosi: c, miso: d, mode: any([0, 1, 2, 3]) };
 }
 
-async function run(text) {
+async function run(mine) {
   clearTimeout(soon);
-  const typed = [...new TextEncoder().encode(text)];
-  const trace = new Trace(), mine = ++newest;
+  const trace = new Trace(), id = ++newest;
   let heard = false;
   next = null;
-  reading = text;
+  reading = mine.n;
   document.body.dataset.state = "busy";
   try {
     if (!source) {
-      const answer = await fetch("programs/identify.s");
+      const answer = await fetch("programs/number.s");
       if (!answer.ok) throw new Error();
       source = await answer.text();
     }
   } catch {
-    if (mine === newest) fail("Program did not load. Check your connection, then press Send again.");
+    if (id === newest) fail("Program did not load. Check your connection, then press Send again.");
   }
-  if (mine !== newest || !source) return;
-  post({ source, choice: hide(), bytes: typed }, (m) => {
-    if (mine !== newest) return;
+  if (id !== newest || !source) return;
+  post({ source, choice: hide(), dots: mine.bytes }, (m) => {
+    if (id !== newest) return;
     if (m.error) return fail(m.error);
     if (m.trace) {
       trace.add(m.trace);
@@ -65,27 +81,30 @@ async function run(text) {
       }
     }
     if (!m.result) return;
-    reading = null;
-    next = new Story({ trace, result: m.result, typed });
-    if (!next.found) return fail("Our chip could not read that. Type a longer message, then press Send.");
-    $("answer").textContent = `Our chip read ${next.text}`;
+    reading = 0;
+    next = new Story({ trace, result: m.result, drawing: mine });
+    if (!next.found) return fail("Our chip could not read that. Draw a number again, then press Send.");
+    $("answer").textContent = `Our chip read ${next.digit}`;
     document.body.dataset.state = "read";
     document.body.dataset.right = next.right;
-    reel = new Film(next, m.result);
+    if (gl) reel = new Film(next, m.result);
+    loading.tell("answer");
     stage?.show(next, reel);
   });
 }
 
 function fail(text) {
-  reading = null;
+  reading = 0;
   $("answer").textContent = text;
   document.body.dataset.state = "failed";
+  loading.tell("answer");
+  loading.tell("close");
   stage?.stop();
 }
 
 function turn() {
   document.body.classList.toggle("film", film !== null);
-  document.body.dataset.scene = film ?? place;
+  document.body.dataset.scene = film ?? (place === last ? "end" : place);
 }
 
 function told(scene) {
@@ -100,92 +119,186 @@ const middle = new IntersectionObserver((seen) => {
 }, { rootMargin: "-50% 0px" });
 for (const part of parts) middle.observe(part);
 
+// our 3D view draws nothing while all stands still, and any scroll of a few pixels wakes it
+const steps = new IntersectionObserver(() => stage?.stir(), { threshold: Array.from({ length: 251 }, (_, i) => i / 250) });
+for (const part of parts) steps.observe(part);
+
 const leave = () => stage?.film && stage.stop();
 
-// ---- our real form lies unseen over our 3D sender, or over a still of this until 3D is ready ----
-function lay(view) {
-  const size = [canvas.clientWidth, canvas.clientHeight];
-  pin(form, view, isTall(size[0] / size[1]), size);
+// ---- our real form lies unseen over our 3D sender and our real links over large keys ----
+const size = () => [canvas.clientWidth, canvas.clientHeight];
+function lay(view, end) {
+  (end ? link : pin)(end ? nav : form, view, isTall(size()[0] / size()[1]), size());
 }
-new ResizeObserver(() => {
-  const wide = canvas.clientWidth / canvas.clientHeight, view = shots(isTall(wide)).scroll[0];
-  if (!stage) lay({ ...view, fov: lens(view.fov, wide) });
-}).observe(canvas);
+function settle() {
+  const wide = size()[0] / size()[1], tall = isTall(wide), first = shots(tall).scroll[0], view = { ...first, fov: lens(first.fov, wide) };
+  if (stage) return;
+  lay(view);
+  if (!begun) return;
+  const title = document.querySelector("h1"), [mid, far, near] = LINE[tall ? "tall" : "wide"], half = (near - far) * title.offsetWidth / title.offsetHeight / 2;
+  title.style.transform = over([title.offsetWidth, title.offsetHeight], front(view, tall, size(), [mid - half, mid + half, far, near]));
+}
+new ResizeObserver(settle).observe(canvas);
 
-// what a visitor does there, our 3D sender shows all of this
+// what a visitor does there, our 3D view shows all of this
 const mouse = matchMedia("(hover: hover)");
-function desk() {
-  const [from, to] = [field.selectionStart, field.selectionEnd].map((i) => plain(field.value.slice(0, i)).length);
-  return { on: document.activeElement === field, text: plain(field.value), from, to, warm: button.matches(mouse.matches ? ":hover, :focus-visible" : ":focus-visible") };
-}
-const wake = () => stage && (stage.dirty = true);
-document.addEventListener("selectionchange", wake);
-for (const name of ["focus", "blur", "pointerenter", "pointerleave"]) for (const el of [field, button]) el.addEventListener(name, wake);
-button.addEventListener("pointerdown", () => stage?.press("send"));
+const wake = () => stage?.stir();
+const hot = (el) => el.matches(mouse.matches ? ":hover, :focus-visible" : ":focus-visible");
+let held = -1;
+const desk = () => ({ on: Boolean(line) || pad.matches(":focus-visible"), warm: [clear, send].map(hot), hot: links.findIndex(hot), held });
+for (const name of ["focus", "blur", "pointerenter", "pointerleave"]) for (const el of [pad, clear, send, ...links]) el.addEventListener(name, wake);
+for (const el of [clear, send]) el.addEventListener("pointerdown", () => stage?.press(el.textContent));
+links.forEach((el, i) => el.addEventListener("pointerdown", () => (held = i)));
+for (const name of ["pointerup", "pointercancel", "pagehide"]) addEventListener(name, () => (held = -1));
 
-// a click goes to a letter on our 3D screen, two clicks pick all
-field.addEventListener("click", (e) => {
-  if (!stage) return;
-  const at = stage.sender.screen.letter(e.offsetX / field.offsetWidth, e.offsetY / field.offsetHeight);
-  if (e.detail > 1) field.select();
-  else field.setSelectionRange(at, at);
-});
-field.addEventListener("focus", () => {
+// ---- a drawing ----
+function put(strokes) {
+  drawing = { strokes, bytes: dots(strokes), n: (drawing?.n ?? 0) + 1 };
+  if (document.body.classList.contains("flat")) paint();
+}
+
+// one of our own numbers in a relaxed hand
+const example = (digit) => put(SAMPLES[digit].map((stroke) => stroke.map(([x, y]) => [COLS / 2 + (x - 0.5) * 80, ROWS / 2 + (y - 0.5) * 80])));
+
+const long = (path) => path.reduce((sum, [x, y], i) => sum + (i && Math.hypot(x - path[i - 1][0], y - path[i - 1][1])), 0);
+
+// two tall groups of lines side by side are two digits
+function several(strokes) {
+  const reach = (paths, k) => [Math.min, Math.max].map((most) => most(...paths.flat().map((p) => p[k])));
+  const high = (paths) => reach(paths, 1).reduce((top, low) => low - top), all = high(strokes);
+  const groups = [];
+  for (const path of [...strokes].sort((a, b) => reach([a], 0)[0] - reach([b], 0)[0])) {
+    if (groups.length && reach([path], 0)[0] < reach(groups.at(-1), 0)[1] + all * 0.08) groups.at(-1).push(path);
+    else groups.push([path]);
+  }
+  return groups.filter((paths) => high(paths) > all * 0.65).length > 1;
+}
+
+const alone = () => fail("Our chip reads one digit at a time. Press Clear, then draw a number from 0 to 9.");
+
+// goes to our chip once a hand rests
+function changed(wait = 350) {
+  if (document.body.dataset.state === "failed") document.body.dataset.state = "busy";
+  stage?.ink(drawing);
+  newest++;
+  next = null;
+  clearTimeout(soon);
+  if (drawing.bytes) soon = setTimeout(several(drawing.strokes) ? alone : run, wait, drawing);
+}
+
+// a point of our window in dots of our pad, style.css says where this lies on its sheet
+function point({ clientX, clientY }) {
+  const [x, y] = form.at(clientX, clientY);
+  return [[x - pad.offsetLeft, pad.offsetWidth, COLS], [y - pad.offsetTop, pad.offsetHeight, ROWS]].map(([at, all, n]) => Math.min(n, Math.max(0, at / all * n)));
+}
+
+pad.addEventListener("pointerdown", (e) => {
+  if (line || e.button) return;
+  pad.setPointerCapture(e.pointerId);
   leave();
-  if (place) scrollTo(0, 0);
+  line = [point(e)];
+  before = [drawing.strokes, used];
+  put([...used ? [] : drawing.strokes, line]);
+  used = false;
+  changed();
 });
-field.setSelectionRange(field.value.length, field.value.length);
-
-// a key on our 3D sender works too
-function typed(letter) {
-  const { selectionStart: a, selectionEnd: b, value, maxLength } = field, back = letter === "\b";
-  if (back) field.setRangeText("", a === b ? Math.max(0, a - 1) : a, b, "end");
-  else if (value.length - (b - a) < maxLength) field.setRangeText(letter, a, b, "end");
-  field.dispatchEvent(new InputEvent("input", { data: letter }));
+pad.addEventListener("pointermove", (e) => {
+  if (!line) return;
+  const some = e.getCoalescedEvents?.() ?? [], from = line.length;
+  for (const p of (some.length ? some : [e]).map(point)) if (Math.hypot(p[0] - line.at(-1)[0], p[1] - line.at(-1)[1]) > 0.7) line.push(p);
+  if (line.length === from) return;
+  put(drawing.strokes);
+  changed();
+});
+for (const name of ["pointerup", "pointercancel"]) {
+  pad.addEventListener(name, () => {
+    if (!line) return;
+    if (long(line) < 3) { // a mere touch changes nothing
+      put(before[0]);
+      used = before[1];
+    }
+    line = null;
+    changed();
+  });
 }
+// whoever gets there by keyboard also gets its scene
+pad.addEventListener("focus", () => place && !line && scrollTo(0, 0));
+nav.addEventListener("focusin", () => place < last && scrollTo(0, document.documentElement.scrollHeight));
+
+clear.addEventListener("click", () => {
+  put([]);
+  used = true;
+  changed();
+});
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
-  const text = message();
-  field.setCustomValidity(text ? "" : "Type a few plain letters, then press Send.");
-  if (!form.reportValidity()) return;
-  field.value = text;
-  field.blur();
-  if (stage) stage.play(text);
+  if (!drawing.bytes) return fail("Draw a number first, then press Send.");
+  used = true;
+  if (several(drawing.strokes)) return alone();
+  if (stage) stage.play(drawing);
   else sent = true;
-  if (![next?.typed, reading].includes(text)) run(text);
+  if (![next?.drawing.n, reading].includes(drawing.n)) run(drawing);
 });
-field.addEventListener("input", (e) => {
-  field.setCustomValidity("");
-  form.className = "typed";
-  const text = message();
-  stage?.type(text, e.inputType?.startsWith("delete") ? "\b" : e.data);
-  clearTimeout(soon);
-  if (text) soon = setTimeout(run, 350, text);
+
+// a digit key draws a number too, so nobody needs a pointer
+pad.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const name = { Backspace: "Clear", Delete: "Clear", Enter: "Send" }[e.key];
+  if (/^\d$/.test(e.key)) {
+    leave();
+    example(e.key);
+    used = true;
+    changed(0);
+  } else if (name) {
+    stage?.press(name);
+    (name === "Send" ? send : clear).click();
+  }
 });
-addEventListener("keydown", (e) => {
-  if (e.key === "Escape") leave();
-  // letters typed anywhere go into our form, a space still scrolls
-  const letter = e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.metaKey && !e.altKey;
-  if (letter && document.activeElement === document.body && !(film ?? place)) field.focus({ preventScroll: true });
-});
+addEventListener("keydown", (e) => e.key === "Escape" && leave());
 addEventListener("wheel", leave, { passive: true });
 addEventListener("touchmove", (e) => Math.abs(e.touches[0].clientY - (leave.y ?? e.touches[0].clientY)) > 30 && leave(), { passive: true });
 addEventListener("touchstart", (e) => (leave.y = e.touches[0].clientY), { passive: true });
 
-run(message());
-// letters on our board need their font first
-await Promise.race([document.fonts.load("700 40px Saira"), new Promise((go) => setTimeout(go, 2500))]).catch(() => {});
+// without 3D our pad shows its own ink
+function paint() {
+  const c = pad.getContext("2d");
+  pad.width = pad.offsetWidth * 2;
+  pad.height = pad.offsetHeight * 2;
+  c.setTransform(pad.width / COLS, 0, 0, pad.height / ROWS, 0, 0);
+  Object.assign(c, { lineWidth: PEN * 2, lineCap: "round", lineJoin: "round", strokeStyle: getComputedStyle(pad).color });
+  for (const stroke of drawing.strokes) {
+    c.beginPath();
+    for (const [x, y] of [stroke[0], ...stroke]) c.lineTo(x, y);
+    c.stroke();
+  }
+}
+
+function begin() {
+  begun = true;
+  document.body.classList.toggle("flat", !stage);
+  settle();
+  if (stage) pad.width = 0; // our 3D pad shows this ink from now on
+  else paint();
+  stage?.open(drawing);
+  if (sent) stage?.play(drawing);
+}
+
+example(any([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]));
+run(drawing);
+loading.all.then(begin);
 try {
-  const { Stage } = await import("./stage.js"), made = new Stage(canvas, { calm, told, typed, desk, pin: lay });
-  made.text = message();
+  if (!gl) throw new Error("this browser has no WebGL");
+  // letters on our board need their font first
+  await Promise.race([document.fonts.load("700 40px Saira"), new Promise((go) => setTimeout(go, 2500))]).catch(() => {});
+  const { Stage } = await code, made = new Stage(canvas, { gl, calm, told, desk, links: links.map((a) => a.textContent), pin: lay, tell: loading.tell });
+  loading.tell("stage");
   await made.start(layout);
   stage = canvas.stage = made;
-  stage.text = message(); // maybe other letters by now
   document.body.classList.add("live");
+  if (next?.found) stage.show(next, reel);
 } catch (e) {
   console.warn(`3D view is off, ${e.message}`);
-  document.body.classList.add("flat");
+  loading.still();
 }
-if (next?.found) stage?.show(next, reel);
-if (sent) stage?.play(message());
+if (begun && stage) begin(); // our page was open before our 3D view was ready

@@ -6,7 +6,7 @@ A wire protocol emulator usually needs its user to name a protocol, a rate and a
 flowchart LR
   pads[19 wires] --> sync[2 flop sync]
   sync --> slots[14 thread slots, each with its own port]
-  sync --> tape[tape, 512 changes]
+  sync --> tape[tape, 512 words]
   tape --> slots
   slots -->|failed claims| family[family logic]
   family -->|remove or free| slots
@@ -75,7 +75,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | threads | 14, one shared pipeline |
 | program | 512 instructions of 32 bits |
 | data | 512 words of 16 bits, with 128 shared, 8 queues of 16, and 16 private per slot |
-| tape | 512 changes of four wires |
+| tape | 512 words, one for each change of four wires |
 | wires | 8 two way, 6 out, 5 in, 4 on chip |
 | clock | 60 MHz |
 
@@ -96,11 +96,12 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | Wrong copies never reach a pin, a queue or shared memory | `formal/core_props.svh`, proved for any length of run with 4 slots |
 | A wrong copy goes on the clock its claim fails | `formal/core_props.svh` |
 | An event fires on its clock or sets `late` | `formal/thread_props.svh` |
-| Proofs notice bugs | `formal/plant.py` plants 35 bugs, one at a time |
+| Proofs notice bugs | `formal/plant.py` plants 43 bugs, one at a time |
 | Tests notice bugs | `test/mutants.py` changes one symbol of RTL at a time |
 | Hardware matches docs/isa.md | `test/` |
 | Random programs match a separate model on every clock, also beside a busy host | `test/test_fuzz.py`, `test/test_loose.py` |
 | A host's words arrive beside 14 busy threads, whatever its last frame was | `test/test_host_random.py` |
 | Finished gates equal this source for any input from any state | `formal/equal.py` |
+| Each signal wire over a memory touches one of its pins and no other wire | `.github/stripes.py` |
 | Protocols work at their rates | `docs/protocols.md` names a test for each |
 | Outside decoders read each protocol as we do | `test/referee.py` |

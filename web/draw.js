@@ -29,6 +29,7 @@ export class Waves {
     const color = (name) => css.getPropertyValue(name).trim();
     this.color = Object.fromEntries(["silk", "dim", "band", "lane", "page", "accent", "on-accent"].map((k) => [k, color(`--${k}`)]));
     this.font = css.fontFamily;
+    this.wide = new Map(); // how wide each text is, asked only once
     this.w = canvas.clientWidth;
     this.h = canvas.clientHeight;
     this.scale = devicePixelRatio || 1;
@@ -44,6 +45,11 @@ export class Waves {
       this.frame = null;
       if (this.w > this.gutter + RIGHT) this.draw(); // hidden or too narrow to show any time
     });
+  }
+
+  long(text) {
+    if (!this.wide.has(text)) this.wide.set(text, this.ctx.measureText(text).width);
+    return this.wide.get(text);
   }
 
   // ---- places ----
@@ -160,7 +166,7 @@ export class Waves {
       }
       const left = Math.max(a, this.gutter) + 5;
       const room = Math.min(b, this.w - RIGHT) - left - 3;
-      const text = [`round ${i + 1} ${this.title(round)}`, `${i + 1}`].find((t) => ctx.measureText(t).width < room);
+      const text = [`round ${i + 1} ${this.title(round)}`, `${i + 1}`].find((t) => this.long(t) < room);
       ctx.fillStyle = color.dim;
       if (text) ctx.fillText(text, left, HEAD / 2);
     });
@@ -213,7 +219,7 @@ export class Waves {
     ctx.fillStyle = mine ? color["on-accent"] : color.silk;
     const name = this.name(life);
     const texts = mine && life.won ? [`${name}, alone since ${time(life.won - this.zero)}`, name] : [name];
-    const text = texts.find((t) => ctx.measureText(t).width < Math.min(b, this.w) - a - 16);
+    const text = texts.find((t) => this.long(t) < Math.min(b, this.w) - a - 16);
     if (text && h > 13) ctx.fillText(text, a + 5, y + h / 2 + 0.5);
   }
 
@@ -291,7 +297,7 @@ export class Waves {
       if (clock > this.to) break;
       const x = this.x(clock);
       const text = `${(i * step).toFixed(digits)} ms`;
-      const width = ctx.measureText(text).width;
+      const width = this.long(text);
       ctx.fillText(text, Math.min(x - (i ? width / 2 : 0), this.w - width), this.bottom + 13);
     }
   }

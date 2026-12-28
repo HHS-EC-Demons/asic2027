@@ -8,19 +8,23 @@ on:
       - formal/**
       - .github/workflows/formal.yaml
   workflow_dispatch:
+    inputs:
+      only:
+        description: prove, cover or plant, or none for all three
 
 concurrency:
-  group: formal-${{ github.ref }}
+  group: formal-${{ github.ref }}-${{ inputs.only }}
   cancel-in-progress: true
 
 jobs:
   prove:
+    if: inputs.only != 'plant'
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        task: [prove, cover]
+        task: ${{ fromJSON(inputs.only && format('["{0}"]', inputs.only) || '["prove", "cover"]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
@@ -35,6 +39,7 @@ jobs:
 
   # every planted bug must break a proof
   plant:
+    if: ${{ !inputs.only || inputs.only == 'plant' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     steps:

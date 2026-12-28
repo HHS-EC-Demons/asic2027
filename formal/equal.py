@@ -8,6 +8,7 @@ usage equal.py SOURCE GATES.v CELLS.lib
 
 import collections
 import functools
+import heapq
 import json
 import pathlib
 import random
@@ -18,7 +19,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent.parent / "web/layout"))
 
 import read  # noqa: E402
-from logic import Flop, Logic  # noqa: E402
+from logic import Flop, Logic, look  # noqa: E402
 
 TOP = "tt_um_hhs_asic2027"
 TRIES = 4096  # random states before a proof starts, so a wrong gate shows up with a name
@@ -223,6 +224,38 @@ def same(inputs, **sides):
     return "Networks are equivalent" in out
 
 
+def noticed(gate, inputs, right, opens, count=1000):
+    """turns one line in a table of one gate, many times, and counts how often a result differs from our source"""
+    order = gate.order()
+    level = gate.run(inputs, EVERY, *order, *gate.free) | {"0": 0, "1": EVERY, "x": 0}
+    rank, fed, ends = {net: i for i, net in enumerate(order)}, collections.defaultdict(set), collections.defaultdict(list)
+    for net in order:
+        for p in gate.made[net][0]:
+            fed[p].add(rank[net])
+    for name, (net, _) in gate.want.items():
+        ends[net].append(right.get(opens.get(name), EVERY))
+    roll, how = random.Random(4), collections.Counter()
+    for first in roll.choices([net for net in order if gate.made[net][0]], k=count):
+        pins, table = gate.made[first]
+        got = look([level[p] for p in pins], table ^ 1 << roll.randrange(1 << len(pins)), EVERY)
+        new = {} if got == level[first] else {first: got}
+        todo, done = list(fed[first] if new else []), set()
+        heapq.heapify(todo)
+        while todo:
+            if (n := heapq.heappop(todo)) in done:
+                continue
+            done.add(n)
+            pins, table = gate.made[order[n]]
+            got = look([new.get(p, level[p]) for p in pins], table, EVERY)
+            if got != level[order[n]]:
+                new[order[n]] = got
+                for m in fed[order[n]]:
+                    heapq.heappush(todo, m)
+        seen = any((got ^ level[net]) & sure for net, got in new.items() for sure in ends[net])
+        how["seen" if seen else "quiet" if new else "never met"] += 1
+    print(f"one wrong line in a table of one gate, {how['seen']} of {count} show on these states, {how['never met']} never meet their inputs, {how['quiet']} reach no result")
+
+
 def equal(gold, gate):
     """where our source leaves a level open, both sides must only agree once it is known"""
     one, other, inputs = {}, {}, shared(gold, gate)
@@ -298,6 +331,7 @@ def main(folder, path, lib):
     print(len(gold.want), "results on", TRIES, "random states,", len(wrong), "differ")
     if wrong:
         stop(f"{group(wrong)}, most often {max(wrong, key=wrong.get)}")
+    noticed(gate, inputs, a, opens)
     results = len(gold.want)
     if not equal(gold, gate):
         stop("no proof")

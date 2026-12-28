@@ -1,4 +1,4 @@
-// finds clocks on which our chip stores each bit of one letter, and all that switches around these
+// finds clocks on which our chip stores each bit of one byte, and all that switches around these
 import { NONE } from "./unpack.js";
 
 const BEFORE = 1, AFTER = 2; // clocks we show around a stored bit
@@ -12,7 +12,7 @@ export function handed(die, { about, wrote }) {
   return n;
 }
 
-// flip-flops that take each bit of a letter, a device without a second edge brings its last bit when a word is whole
+// flip-flops that take each bit of a byte, a device without a second edge brings its last bit when a word is whole
 export const homes = (die, { slot, first, single }) => Array.from({ length: 8 }, (_, b) => (single && !b ? die.whole : die.letters)[slot][first + b]);
 
 // a word starts right after one before was handed over, mark holds a state before that and how many were handed over by then
@@ -58,10 +58,12 @@ export async function bits(chip, die, { mark, word, slot, first, up, single }, r
       chip.run(Math.min(clock - BEFORE, chip.time[0] + 3000));
       await rest();
     }
-    const levels = value.slice(), ticks = [];
+    // our look ends with a last bit, a device without a second edge clears all others on this very clock
+    const levels = value.slice(), ticks = [], end = clock + (out.length < order.length - 1 ? AFTER : single ? -1 : 0);
     while (chip.time[0] <= clock + AFTER) {
+      const shown = chip.time[0] <= end;
       chip.run(chip.time[0] + 1);
-      ticks.push({ moved: chip.moved.slice(0, about[0]), open: chip.open.slice() });
+      if (shown) ticks.push({ moved: chip.moved.slice(0, about[0]), open: chip.open.slice() });
     }
     out.push({ bit, clock, value: value[letter[bit]], levels, ticks });
   }

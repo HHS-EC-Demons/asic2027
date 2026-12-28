@@ -88,7 +88,10 @@ const cell = (x, z) => {
 
 function block(x, z, w, d) {
   for (let a = x - w / 2; a <= x + w / 2; a += CELL) {
-    for (let b = z - d / 2; b <= z + d / 2; b += CELL) if (cell(a, b) >= 0) used[cell(a, b)] = 1;
+    for (let b = z - d / 2; b <= z + d / 2; b += CELL) {
+      const c = cell(a, b);
+      if (c >= 0) used[c] = 1;
+    }
   }
 }
 
@@ -101,7 +104,7 @@ function each(points, tell) {
   return true;
 }
 
-const free = (points) => each(points, (x, z) => cell(x, z) >= 0 && !used[cell(x, z)]);
+const free = (points) => each(points, (x, z) => used[cell(x, z)] === 0); // none outside our board
 const take = (points) => each(points, (x, z) => block(x, z, 0.2, 0.2));
 
 // same path moved sideways, corners stay at 45 degrees
@@ -147,8 +150,13 @@ function route() {
       const turn = rand() < 0.5 ? 1 : 7, next = (dir + turn) % 8;
       dir = [0, 1, 7].includes((next - base + 8) % 8) ? next : (dir + 8 - turn) % 8;
     }
-    const lines = Array.from({ length: n }, (_, k) => beside(points, (k - (n - 1) / 2) * pitch));
-    if (!lines.every(free)) continue;
+    const lines = [];
+    while (lines.length < n) { // most groups fail at their first line
+      const line = beside(points, (lines.length - (n - 1) / 2) * pitch);
+      if (!free(line)) break;
+      lines.push(line);
+    }
+    if (lines.length < n) continue;
     lines.forEach(take);
     for (const line of lines) {
       tracks.push(line);
@@ -301,7 +309,20 @@ function paint(c, net, region, scale, colors) {
   c.drawImage(shadows(net.screen, region), x, z, w, d);
 }
 
-function material(net, region, scale) {
+// what touches one region
+function cut(net, [x, z, w, d]) {
+  const near = (px, pz, a = 0.14, b = a) => px + a > x && px - a < x + w && pz + b > z && pz - b < z + d;
+  return {
+    ...net, vias: net.vias.filter(([px, pz]) => near(px, pz)), pads: net.pads.filter(([px, pz, pw, pd]) => near(px, pz, pw / 2 + 0.05, pd / 2 + 0.05)),
+    tracks: net.tracks.filter((track) => track.some(([px, pz], i) => {
+      const [qx, qz] = track[i - 1] ?? [px, pz];
+      return near((px + qx) / 2, (pz + qz) / 2, Math.abs(px - qx) / 2 + 0.1, Math.abs(pz - qz) / 2 + 0.1);
+    })),
+  };
+}
+
+function material(all, region, scale) {
+  const net = cut(all, region);
   const [map, body] = [true, false].map((colors) =>
     picture(Math.round(region[2] * scale), Math.round(region[3] * scale), (c) => paint(c, net, region, scale, colors), colors));
   return new THREE.MeshStandardMaterial({
@@ -333,6 +354,7 @@ export function* board(detail, tall) {
   body.rotation.x = -Math.PI / 2;
   body.position.y = -0.51;
   body.receiveShadow = face.receiveShadow = true;
+  [face.renderOrder, body.renderOrder] = [4, 5]; // under everything else, so dots that others hide cost nothing
   yield body;
   yield face;
   // sharper pictures lie where a camera comes close
@@ -341,6 +363,7 @@ export function* board(detail, tall) {
     near.rotation.x = -Math.PI / 2;
     near.position.set(x + w / 2, 0.002, z + d / 2);
     near.receiveShadow = true;
+    near.renderOrder = 3;
     yield near;
   }
 }

@@ -4,11 +4,9 @@ import { NONE } from "./unpack.js";
 const NETS = 65536, FLOP = 5, BLOCK = 108; // same as in gates.cpp
 const WORDS = NETS * 2, CLOCK = WORDS + 4 * 2048 + 16; // places in what our chip remembers
 
-// from is an address or bytes
-export async function gates(die, from = "gates.wasm") {
-  const got = typeof from === "string" ? await fetch(from) : new Response(from);
-  if (!got.ok) throw new Error("Chip gates did not load. Check your connection, then reload this page.");
-  const { instance } = await WebAssembly.instantiate(await got.arrayBuffer());
+// core holds gates.wasm
+export async function gates(die, core) {
+  const { instance } = await WebAssembly.instantiate(core);
   return new Gates(die, instance.exports);
 }
 

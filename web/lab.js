@@ -3,6 +3,7 @@ import { SLOTS, assemble } from "./asm.js";
 import { BAUDS } from "./devices.js";
 import { time, Waves } from "./draw.js";
 import { cancel, post } from "./job.js";
+import * as loading from "./loading.js";
 import { code, guess, long, reason, roles, ROUNDS, roundTitle, sameGuess, short } from "./names.js";
 import { openPrograms } from "./programs.js";
 import { MOST, truth } from "./run.js";
@@ -16,6 +17,7 @@ const make = (tag, props = {}, ...kids) => {
   return el;
 };
 const MS = 60000;
+const BEAT = 30; // least milliseconds from one picture to a next while our chip runs
 
 const form = $("device");
 const field = form.elements;
@@ -70,7 +72,10 @@ function message(kind) {
   if (!bytes.length) fault = "There is nothing to send. Type at least one letter, then press Run.";
   if (bytes.length > MOST[kind]) fault = `This message holds ${bytes.length} bytes. Cut it to ${MOST[kind]}, then press Run.`;
   field.message.setCustomValidity(fault);
-  if (fault) field.message.reportValidity();
+  if (fault) {
+    loading.open(); // nothing runs until a visitor mends this
+    field.message.reportValidity();
+  }
   return fault ? null : bytes;
 }
 
@@ -132,6 +137,7 @@ async function start() {
       if (!answer.ok) throw new Error();
       source = await answer.text();
       prog = assemble(source, "identify.s");
+      loading.tell("program");
     }
   } catch {
     fail("Program identify.s did not load. Check your connection, then press Run again.");
@@ -143,11 +149,14 @@ async function start() {
 
 function hear(m) {
   const { trace, words } = race;
+  loading.tell("chip");
   if (m.error) return fail(m.error);
   if (m.word !== undefined) words.push(m);
   if (m.trace) {
     trace.add(m.trace);
-    if (trace.mark === null) return;
+    const now = performance.now();
+    if (trace.mark === null || !m.result && now - race.drawn < BEAT) return;
+    race.drawn = now;
     waves.trace = trace;
     waves.zero = trace.mark;
     waves.head = trace.clock;
@@ -166,6 +175,7 @@ function fail(text) {
   $("verdict").textContent = "This run stopped.";
   $("detail").textContent = text;
   busy(false);
+  loading.open();
 }
 
 function finish(result) {
@@ -204,8 +214,8 @@ function showVerdict() {
   const mine = said(), first = trace.winner && guess(trace.winner.round.y, trace.winner.copy);
   let text, more = "";
   if (mine) {
-    text = long(mine);
-    if (!sameGuess(mine, first)) more = `${first.baud} baud fits too, and our chip keeps its slowest fit.`;
+    text = `Our chip found ${long(mine)}`;
+    if (!sameGuess(mine, first)) more = `${first.baud} baud fits too, and our chip keeps a slower one.`;
     if (!sameGuess(mine, truth(c))) more = `Your device was ${long(truth(c))}, so try a more varied message.`;
   } else if (result && !result.verdict) {
     text = "No guess fits";
@@ -353,7 +363,7 @@ function stopPlay() {
 function view(which) {
   for (const id of ["race", "programs"]) $(id).hidden = id !== which;
   for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", b.dataset.view === which);
-  if (which === "programs") openPrograms();
+  if (which === "programs") openPrograms().then(() => ["program", "chip"].forEach((part) => loading.tell(part)));
   else if (!race) start();
 }
 
@@ -391,5 +401,6 @@ for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => {
 };
 
 fill();
+loading.way({ "core.wasm": 3, program: 1, chip: 2 });
 fromLink();
 addEventListener("hashchange", fromLink);

@@ -8,7 +8,7 @@ import model
 # name, text in model.py and what replaces it
 PLANTS = {
     "edges sample in as they come": ("old if edge else inp", "inp"),
-    "high waits one clock more": ("b.due = now + r[P] ", "b.due = now + 1 + r[P] "),
+    "high waits one clock more": ("new = self.clock(th, c) - 1 + p", "new = self.clock(th, c) + p"),
     "limit one clock late": ("over = edge and m.limit and overdue", "over = edge and m.limit and now > due"),
     "issame ignores what is between edges": ("moved = edge and e.claim == ISSAME and old != th.last", "moved = False"),
     "late event moves time": ("at = due if (fires and not edge or over)", "at = due if over"),
@@ -19,7 +19,7 @@ PLANTS = {
     "low bit always last": ("(b.round if m.lsb else", "(b.round if False else"),
     "stuffed bit is not counted": ("not b.extra else 1\n", "not b.extra else 0\n"),
     "stuffing one bit late": ("bool(m.stuff and th.count >= m.stuff)", "bool(m.stuff and th.count > m.stuff)"),
-    "a failure forgets a count": ("th.blocked = None, True, False\n", "th.blocked, th.count = None, True, False, 0\n"),
+    "a failure forgets a count": ("th.run, th.failed = None, True\n", "th.run, th.failed, th.count = None, True, 0\n"),
     "idle forgets a count": ("th.word = None, False, None, None", "th.word, th.count = None, False, None, None, 0"),
     "stuffing without bits": (" >= m.stuff and b.counter is not None", " >= m.stuff"),
     "sync adds p": ("b.due, b.at = now + r[Q]", "b.due, b.at = now + r[P]"),

@@ -19,7 +19,7 @@ async def questions(dut):
     b = Bench(dut)
     await b.start()
     for name in test_model.ASKS:
-        rtl, _, bad, _ = await check(b, test_model.case(name))
+        rtl, _, bad, _ = await check(b, test_model.case(name), settle=False)
         assert not (bad or rtl.off), f"{name}, {(bad or rtl.off)[0]}"
 
 

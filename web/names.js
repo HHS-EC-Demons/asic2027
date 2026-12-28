@@ -18,50 +18,23 @@ export function guess(round, copy) {
   return baud ? { kind: "uart", wire: copy & 3, baud, inverted: round > 7 } : null;
 }
 
-// first bytes one guess makes out of our recording, up to where it failed
-export function decode(trace, g, heard = Infinity, most = 24) {
-  const out = [], from = trace.mark ?? 0, until = from + heard;
+// how 256 dots look when one guess reads them from a clock on, 16 in a row and high bit first
+export function view(trace, g, from) {
+  const out = new Uint8Array(32), put = (i, level) => (out[i >> 3] |= level << (7 - (i & 7)));
   if (!g) return out;
-  // toggles of some wires in order, each with levels after it
-  const edges = (wires) => wires.flatMap((w) => {
-    const { at, n } = trace.wires[w], list = [];
-    for (let i = trace.wires[w].before(from); i < n && at[i] <= until && list.length < most * 40; i++) list.push([at[i], w]);
-    return list;
-  }).sort((a, b) => a[0] - b[0]);
-  const level = (w, at) => trace.wires[w].level(at);
-  let v = 0, n = 0;
   if (g.kind === "uart") {
-    const bit = 6e7 / g.baud, flip = Number(g.inverted);
-    let free = from;
-    for (const [at] of edges([g.wire])) {
-      if (at < free || level(g.wire, at) ^ flip) continue;
-      free = at + bit * 9.4;
-      if (free > until || out.length === most) break;
-      for (v = 0, n = 0; n < 8; n++) v |= (level(g.wire, at + bit * (n + 1.35)) ^ flip) << n;
-      out.push(v);
-    }
-  } else if (g.kind === "i2c") {
-    for (const [at, w] of edges([g.scl, g.sda])) {
-      if (!level(g.scl, at)) continue;
-      if (w === g.sda) v = n = 0; // start or stop
-      else if (++n < 9) v = v << 1 | level(g.sda, at);
-      else {
-        out.push(v);
-        v = n = 0;
-      }
-      if (out.length === most) break;
-    }
-  } else {
-    for (const [at, w] of edges([g.cs, g.sck])) {
-      if (w === g.cs || level(g.cs, at)) v = n = 0;
-      else if (Boolean(level(g.sck, at)) === g.rise) {
-        v = v << 1 | level(g.data, at);
-        if (++n < 8) continue;
-        out.push(v);
-        v = n = 0;
-      }
-      if (out.length === most) break;
-    }
+    const wire = trace.wires[g.wire], bit = 6e7 / g.baud;
+    if (wire.before(from + bit * 256) === wire.before(from)) return out; // nothing to hear
+    for (let i = 0; i < 256; i++) put(i, wire.level(from + bit * (i + 0.5)) ^ Number(g.inverted));
+    return out;
+  }
+  const i2c = g.kind === "i2c", clock = trace.wires[i2c ? g.scl : g.sck], data = trace.wires[i2c ? g.sda : g.data], rise = Number(i2c || g.rise);
+  for (let k = clock.before(from), i = 0; k < clock.n && i < 256; k++) {
+    const at = clock.at[k];
+    if (clock.level(at) !== rise) continue;
+    const near = data.before(at + 3) !== data.before(at - 3); // a wire that moves right now reads as anything
+    put(i, near ? i * 7919 >> 5 & 1 : data.level(at));
+    i++;
   }
   return out;
 }

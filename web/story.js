@@ -1,46 +1,54 @@
 // turns one finished run into a short film, order and survivors are true and only time is stretched
-import { decode, guess } from "./names.js";
+import { guess, view } from "./names.js";
 import { spare } from "./trace.js";
 
-export const TYPE = 0.7; // seconds until every letter is typed
-export const LISTEN = 2; // and until a first round starts
+export const DRAWN = 1.2; // seconds until a hand has drawn a number
+export const SENT = DRAWN + 0.9; // until all of it is dots, then row after row leaves
+export const LISTEN = SENT + 3.8; // and until a first round starts
 const EARLY = 0.4; // gates start this long before a first round
 export const COLUMNS = 2048; // samples of each wire
-const LOSING = 2.25; // seconds shared by all rounds without a winner
-const MOST = 5; // of those are shown, since light that flashes over 3 times a second can hurt people
-const LAST = 1.5; // seconds of a round with a winner
+const LOSING = 3; // seconds shared by all rounds without a winner
+const BRIEF = 0.8; // most of these for one round
+const MOST = 5; // rounds of those are shown, since light that flashes over 3 times a second can hurt people
+const LAST = 2.4; // least seconds of a round with a winner
+const GUESSING = 3.8; // and of all rounds
+const RACE = 32; // round in which ten threads compare a drawing with one number each
+const NAMING = 3.2; // seconds of this race
 const ease = (x) => { const v = Math.min(1, Math.max(0, x)); return v * v * (3 - 2 * v); };
+export const part = (t, from, to) => Math.min(1, Math.max(0, (t - from) / (to - from)));
 
 export class Story {
-  constructor({ trace, result, typed }) {
+  constructor({ trace, result, drawing }) {
+    const { verdict, got, first, digit, named, at, began, ended } = result, kind = verdict?.kind;
+    this.drawing = drawing;
     this.wave = sample(trace);
-    this.typed = new TextDecoder().decode(new Uint8Array(typed));
-    const kind = result.verdict?.kind;
-    // which words of a winner hold letters, and where in a word their bits are
-    this.words = places(result, typed.length);
+    // which words of a winner hold our dots, and where in a word their bits are
+    this.words = drawing.bytes.length ? Array.from(drawing.bytes, (_, i) => first + i).filter((i) => i < got.length) : [];
     this.bits = { first: kind === "i2c" ? 1 : 0, up: kind === "uart", single: kind === "spi" };
-    this.bytes = this.words.map((i) => result.got[i] >> this.bits.first & 255);
-    this.text = new TextDecoder().decode(new Uint8Array(this.bytes));
-    this.found = Boolean(result.verdict);
-    this.right = this.found && this.text === this.typed;
-    this.keys = [[TYPE, result.began]]; // moments of this film with their chip clocks
+    this.bytes = this.words.map((i) => got[i] >> this.bits.first & 255);
+    this.digit = digit;
+    this.found = Boolean(verdict) && digit !== null && this.bytes.length === drawing.bytes.length;
+    this.right = this.found && this.bytes.every((byte, i) => byte === drawing.bytes[i]);
+    this.looks = looks(this.bytes);
+    this.keys = [[SENT, began]]; // moments of this film with their chip clocks
     this.play(trace);
-    this.typing = this.won + 0.9;
-    this.cut = this.typing - 0.1; // from our die to our screen
-    this.each = Math.min(0.05, 0.8 / Math.max(1, this.text.length));
-    this.done = this.typing + this.each * this.text.length;
-    this.end = this.done + 3;
+    Object.assign(this, { reads: this.won + 0.6, whole: this.won + 2.6 }); // our winner reads all dots once more
+    this.name = this.whole + 1.1;
+    this.compare(trace);
+    this.cut = this.named + 1.1; // from our die to our second screen
+    this.done = this.cut + 0.9; // its number is there
+    this.end = this.done + 6;
     this.first = LISTEN - EARLY;
-    const last = result.at[Math.min(result.at.length, result.got.length) - 1] ?? result.ended;
-    this.keys.push([this.won, trace.settled ?? last], [this.typing, result.at[0] ?? last], [this.done, last], [this.end, result.ended]);
-    this.keys.reduce((a, b) => (b[1] = Math.max(a[1], b[1]), b)); // time never runs back
+    const last = at[Math.min(at.length, got.length) - 1] ?? ended;
+    this.keys.push([this.won, trace.settled ?? last], [this.reads, at[first] ?? last], [this.whole, last], [this.done, named ?? last], [this.end, ended]);
+    this.keys.sort((a, b) => a[0] - b[0]).reduce((a, b) => (b[1] = Math.max(a[1], b[1]), b)); // time never runs back
   }
 
   // chip clock at one moment
   clock(t) {
     const { keys } = this, i = Math.min(keys.length - 2, Math.max(0, keys.findLastIndex((k) => k[0] <= t)));
     const [[a, p], [b, q]] = [keys[i], keys[i + 1]];
-    return Math.round(p + (q - p) * Math.min(1, Math.max(0, (t - a) / (b - a || 1))));
+    return Math.round(p + (q - p) * part(t, a, b === a ? a + 1 : b));
   }
 
   // chip clocks for a whole film
@@ -48,87 +56,87 @@ export class Story {
     return Uint32Array.from({ length: Math.ceil((this.end - this.first) * rate) }, (_, i) => this.clock(this.first + i / rate));
   }
 
+  // twelve guesses for each round, wrong ones drop out
   play(trace) {
-    const { rounds, lanes, winner } = trace;
-    const last = winner?.round ?? rounds.at(-1);
-    const shown = rounds.slice(0, rounds.indexOf(last) + 1);
+    const { lanes, winner } = trace, rounds = trace.rounds.filter((r) => r.y < RACE), last = winner?.round ?? rounds.at(-1);
+    const shown = rounds.slice(0, rounds.indexOf(last) + 1), from = busy(trace);
     shown.splice(2, Math.max(0, shown.length - 1 - MOST));
-    const brief = Math.min(0.6, LOSING / Math.max(1, shown.length - 1));
-    let from = LISTEN;
+    const brief = Math.min(BRIEF, LOSING / Math.max(1, shown.length - 1)), long = Math.max(LAST, GUESSING - brief * (shown.length - 1));
+    let start = LISTEN;
     this.rounds = shown.map((round) => {
-      const span = round === last ? LAST : brief;
+      const span = round === last ? long : brief;
       const lives = lanes.flat().filter((l) => l.round === round && !spare(l));
       const lost = lives.filter((l) => l !== winner && l.how !== "cut").sort((a, b) => a.end - b.end);
-      const ends = new Map(lives.map((l) => [l.slot, from + span]));
+      const ends = new Map(lives.map((l) => [l.slot, start + span]));
       // early ones fall fast, last ones hold on
-      this.keys.push([from, round.start]);
+      this.keys.push([start, round.start]);
       lost.forEach((l, i) => {
-        ends.set(l.slot, from + span * (0.28 + 0.6 * ((i + 1) / (lost.length + 1)) ** 1.4));
+        ends.set(l.slot, start + span * (0.36 + 0.56 * ((i + 1) / (lost.length + 1)) ** 1.3));
         this.keys.push([ends.get(l.slot), l.end]);
       });
       if (winner && round === last) ends.set(winner.slot, Infinity);
-      const reads = new Map(lives.map((l) => [l.slot, decode(trace, guess(round.y, l.copy), l.heard)]));
-      const out = { from, to: from + span, ends, reads };
-      from += span;
+      const views = new Map(lives.map((l) => [l.slot, l === winner ? this.bytes : view(trace, guess(round.y, l.copy), from)]));
+      const out = { from: start, full: start + span * 0.32, to: start + span, ends, views };
+      start += span;
       return out;
     });
-    this.won = from;
+    this.won = start;
     this.slot = winner?.slot ?? -1;
+  }
+
+  // ten numbers for our drawing, a worse match drops out sooner
+  compare({ rounds, lanes }) {
+    const round = rounds.find((r) => r.y === RACE), lives = lanes.flat().filter((l) => l.round === round && round).sort((a, b) => a.end - b.end);
+    this.named = this.name + NAMING;
+    if (round) this.keys.push([this.name, round.start]);
+    this.last = lives.at(-1)?.slot ?? -1; // slot of whoever names our drawing
+    this.race = new Map(lives.map((l, i) => {
+      const last = i === lives.length - 1, end = this.name + NAMING * (0.3 + 0.7 * (i + 1) / Math.max(1, lives.length - 1));
+      this.keys.push([last ? this.named + 0.1 : end, l.end]);
+      return [l.slot, { digit: l.copy, end: last ? Infinity : end }];
+    }));
   }
 
   round(t) {
     return this.rounds.findLast((r) => r.from <= t);
   }
 
+  // what our second screen shows, first our drawing and then its number
+  answer(t) {
+    return [this.bytes, Math.floor(32 * part(t, this.cut - 0.2, this.cut + 0.5)), t >= this.done ? this.digit : null];
+  }
+
   // light, spark and glory of one slot, each from 0 to 1
   slotAt(slot, t) {
-    const round = this.round(t);
-    const end = round?.ends.get(slot);
+    const race = t >= this.name, round = race ? null : this.round(t), end = race ? this.race.get(slot)?.end : round?.ends.get(slot);
     if (end === undefined) return [0, 0, 0];
-    const born = ease((t - round.from - slot * 0.003) / 0.05);
-    if (t < end) return [born, 0, slot === this.slot && t >= this.won ? ease((t - this.won) / 0.35) : 0];
-    return [0, Math.exp((end - t) * 14), 0];
+    const born = race ? slot === this.slot ? 1 : ease((t - this.name - slot * 0.03) / 0.15) : ease((t - round.from - slot * 0.003) / 0.05);
+    if (t >= end) return [0, Math.exp((end - t) * 7), 0];
+    return [born, 0, slot === this.slot && !race ? ease(part(t, this.won, this.won + 0.6)) - ease(part(t, this.name - 0.6, this.name)) : 0];
   }
 
-  // newest letters of one guess, a winner has room for more
+  // what a sign of one guess shows, a number or some rows of a drawing
   signAt(slot, t) {
-    const newest = (list, n, most) => list.slice(Math.max(0, n - most), n);
-    if (slot === this.slot && t >= this.won) {
-      const n = this.letters(t) || Math.min(this.text.length, 10);
-      return newest([...this.text].map((c) => c.charCodeAt(0)), n, 10);
-    }
-    const round = this.round(t), read = round?.reads.get(slot);
-    if (!read) return [];
-    const until = Math.min(round.ends.get(slot), round.to);
-    const n = Math.ceil(read.length * Math.min(1, (t - round.from) / (until - round.from) * 1.1));
-    return n ? newest(read, n, 5) : [63]; // a question mark while it has read nothing
-  }
-
-  // how many letters our chip has given back
-  letters(t) {
-    return Math.min(this.text.length, Math.floor(Math.max(0, t - this.typing) / this.each));
-  }
-
-  // how many letters are typed
-  keyed(t) {
-    return Math.max(0, Math.min(this.typed.length, Math.ceil(this.typed.length * t / TYPE)));
+    if (t >= this.name) return { digit: this.race.get(slot)?.digit };
+    if (slot === this.slot && t >= this.won) return { bytes: this.bytes, rows: t < this.won + 0.4 ? 16 : Math.floor(16 * part(t, this.reads, this.whole)) };
+    const round = this.round(t);
+    return { bytes: round?.views.get(slot), rows: round ? Math.ceil(16 * part(t, round.from, round.full)) : 0 };
   }
 }
 
-// where bytes a visitor typed are among words our chip gave back
-function places({ verdict, got }, n) {
-  const some = (from, most) => got.slice(from, from + most).map((_, i) => from + i);
-  if (!verdict) return [];
-  if (verdict.kind === "uart") return some(0, n);
-  if (verdict.kind === "i2c") return some(2, n);
-  const out = []; // pages of 8 bytes, each behind an enable, a command and an address
-  for (let at = 4; out.length < n && at < got.length; at += 2) {
-    at += 5;
-    const page = some(at, Math.min(8, n - out.length));
-    out.push(...page);
-    at += page.length;
-  }
-  return out;
+// bytes worth a close look, each has light and dark dots and all come from different rows
+function looks(bytes) {
+  const ones = (byte) => byte.toString(2).replaceAll("0", "").length;
+  const mixed = [...bytes.keys()].filter((i) => ones(bytes[i]) > 1 && ones(bytes[i]) < 7), step = Math.max(1, mixed.length / 6);
+  const some = Array.from({ length: Math.min(6, mixed.length) }, (_, k) => mixed[Math.floor((k + 0.5) * step)]);
+  return some.length ? some : [...bytes.keys()].slice(0, 6);
+}
+
+// clock from which wires carry our drawing, words before it take less than a third
+function busy(trace) {
+  const four = trace.wires.slice(0, 4), { at, n } = four.reduce((a, b) => (b.n > a.n ? b : a)), from = four.length ? trace.mark ?? 0 : 0;
+  const i = [...at.subarray(0, n)].findIndex((clock) => clock >= from);
+  return at[i + Math.round((n - i) * 0.28)] ?? from;
 }
 
 // levels of four wires, 4 columns for each shortest pulse

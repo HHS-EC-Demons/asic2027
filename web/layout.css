@@ -1,0 +1,38 @@
+html, body { height: 100%; overflow: hidden; overscroll-behavior: none; }
+/* a still of our chip for browsers without 3D, test/still.mjs draws both and view.js frames our chip alike */
+.flat::before { content: ""; position: fixed; inset: 0; background: url(chip-wide.webp) center / auto calc(1.8 * min(100dvh, 66.667vw)) no-repeat; }
+@media (max-aspect-ratio: 17/20) {
+  .flat::before { background-image: url(chip-tall.webp); background-size: auto calc(1.4 * min(100dvh, 192.308vw)); }
+}
+
+/* while all this loads our die stands where our real one comes, view.js has this camera, and --s is one micrometre */
+.loading #load {
+  --u: min(100dvh, 66.667vw); --s: calc(var(--u) / 1357.82); --w: 1724.16; --d: 710.64; --h: 70;
+  --n: 34; --m: 14; --pitch: 48; --gap: 32; --reach: 58; --ground: 330; --lamp: 800; --tail: 560; --lap: 2.4s; --right: 0.344; --near: 0.5; --left: 0.844;
+  top: 50%; transform: perspective(calc(var(--u) * 1.86603)) rotateX(50deg) rotateZ(-24deg) translate3d(calc(var(--s) * 60.35), calc(var(--s) * -118.21), calc(var(--s) * -70));
+}
+#load b { background: linear-gradient(var(--along, 90deg), #90582766, #7d425d66, #3a6d7f66, #549d8866, #9aa96366, #95842f66), #0c1210; }
+#load i:nth-of-type(odd)::after { animation-name: pass; }
+@keyframes go { 34.4% { transform: translate(var(--a), calc(var(--b) * -1)); } 50% { transform: translate(var(--a), var(--b)); } 84.4% { transform: translate(calc(var(--a) * -1), var(--b)); } }
+@keyframes pass { 41%, to { transform: translateX(var(--long)); } }
+@keyframes run { 23%, to { transform: translateX(var(--long)); } }
+@media (max-aspect-ratio: 17/20) {
+  /* a phone looks along our die */
+  .loading #load {
+    --u: min(100dvh, 192.308vw); --s: calc(var(--u) / 2255.44); --w: 710.64; --d: 1724.16; --n: 14; --m: 34; --gap: 22; --reach: 46; --right: 0.156; --left: 0.656; --along: 0deg;
+    transform: perspective(calc(var(--u) * 1.86603)) rotateX(42deg) rotateZ(12deg) translate3d(calc(var(--s) * 34.51), calc(var(--s) * -141.26), calc(var(--s) * -70));
+  }
+  #load i:nth-of-type(odd)::after { animation-name: run; }
+  #load i:nth-of-type(even)::after { animation-name: pass; }
+  @keyframes go { 15.6% { transform: translate(var(--a), calc(var(--b) * -1)); } 50% { transform: translate(var(--a), var(--b)); } 65.6% { transform: translate(calc(var(--a) * -1), var(--b)); } }
+}
+#map { position: fixed; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; outline: none; visibility: hidden; -webkit-user-select: none; user-select: none; }
+.live #map { visibility: visible; }
+#map.held { cursor: grabbing; }
+#map:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; border-radius: 0; }
+header { position: absolute; inset: 0 0 auto; z-index: 1; pointer-events: none; }
+header a { pointer-events: auto; }
+h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#zoom { position: fixed; right: var(--edge); bottom: max(var(--edge), env(safe-area-inset-bottom)); display: grid; gap: 8px; }
+#zoom button { width: 44px; height: 44px; padding: 0; font-size: 24px; line-height: 1; }
+#answer { position: fixed; left: var(--edge); bottom: var(--edge); max-width: min(420px, 100vw - 2 * var(--edge) - 60px); font-weight: 600; }

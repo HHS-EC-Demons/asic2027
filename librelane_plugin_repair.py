@@ -1,14 +1,15 @@
 """
-LibreLane plugin with two repair steps.
+LibreLane plugin with three repair steps.
 
 RepairDesign repairs slow edges without a buffer on every small net. The cell
 library limits each output to 8 loads, so a normal repair adds thousands of
 buffers, and wires to them fill Metal3. This step gives repair a copy of the
 library with a higher limit. Its limits on edges and load stay.
 
-RepairTiming gives hold repair a setup margin of its own. A register may have
-both a long and a short path, and with one margin for both repairs it gets no
-delay cell even where slow silicon has time left.
+RepairPlacedTiming and RepairTiming, before and after global routing, give hold
+repair a setup margin of its own. A register may have both a long and a short
+path, and with one margin for both repairs it gets no delay cell even where
+slow silicon has time left.
 """
 import os
 import re
@@ -44,21 +45,36 @@ class RepairDesign(OpenROAD.RepairDesignPostGPL):
         return super().run(state_in, **kwargs)
 
 
+def own_margin(step, path, theirs):
+    """a copy of a LibreLane script where hold repair has its own setup margin"""
+    text = open(path).read()
+    old = f"hold_args -setup_margin $::env({theirs})"
+    if text.count(old) != 1:
+        raise ValueError(f"no setup margin for hold repair in {path}")
+    path = os.path.join(step.step_dir, "repair_timing.tcl")
+    with open(path, "w") as f:
+        f.write(text.replace(old, "hold_args -setup_margin $::env(REPAIR_HOLD_SETUP_MARGIN)"))
+    return path
+
+
+MARGIN = Variable("REPAIR_HOLD_SETUP_MARGIN", Decimal, "Setup slack that hold repair leaves.", units="ns", default=Decimal("0.5"))
+
+
 @Step.factory.register()
 class RepairTiming(OpenROAD.ResizerTimingPostGRT):
     id = "Project.RepairTiming"
     name = "Repair Timing With a Setup Margin for Hold Repair"
-
-    config_vars = OpenROAD.ResizerTimingPostGRT.config_vars + [
-        Variable("REPAIR_HOLD_SETUP_MARGIN", Decimal, "Setup slack that hold repair leaves.", units="ns", default=Decimal("0.5")),
-    ]
+    config_vars = OpenROAD.ResizerTimingPostGRT.config_vars + [MARGIN]
 
     def get_script_path(self):
-        text = open(super().get_script_path()).read()
-        old = "hold_args -setup_margin $::env(GRT_RESIZER_SETUP_SLACK_MARGIN)"
-        if text.count(old) != 1:
-            raise ValueError("no setup margin for hold repair in this script")
-        path = os.path.join(self.step_dir, "repair_timing.tcl")
-        with open(path, "w") as f:
-            f.write(text.replace(old, "hold_args -setup_margin $::env(REPAIR_HOLD_SETUP_MARGIN)"))
-        return path
+        return own_margin(self, super().get_script_path(), "GRT_RESIZER_SETUP_SLACK_MARGIN")
+
+
+@Step.factory.register()
+class RepairPlacedTiming(OpenROAD.ResizerTimingPostCTS):
+    id = "Project.RepairPlacedTiming"
+    name = "Repair Timing Before Routing With a Setup Margin for Hold Repair"
+    config_vars = OpenROAD.ResizerTimingPostCTS.config_vars + [MARGIN]
+
+    def get_script_path(self):
+        return own_margin(self, super().get_script_path(), "PL_RESIZER_SETUP_SLACK_MARGIN")
