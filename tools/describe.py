@@ -691,6 +691,8 @@ def reply(m):
         m.ready(s.reply)
     a, b = s.after
     if s.code == "clock":
+        if a:
+            m.set("p", max(2, c.T // 4))
         for k in chunks(a):
             m.hear(f"do {k} {{ {c.shift}: }}", k * c.t)
         m.wire(ck=m.wired("uio", "clock"), out=c.talk_on)
