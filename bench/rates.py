@@ -9,7 +9,7 @@ import random
 import re
 
 import cocotb
-from cocotb.triggers import Timer
+from cocotb.triggers import RisingEdge, Timer
 
 import flash
 import i2c_bus
@@ -134,7 +134,8 @@ measure("uart on one clock", SAME + " in one format from tape", "Mbaud", [6, 5, 
     functools.partial(uart_receive, offs=(0, 0), name="bench/uart_fast_rx.s"))
 
 
-@measure("uart on one clock", "one chip talks to itself with no gap between 15 bytes", "Mbaud", [4, 3, 2, 1], lambda n: CLK / n, tries=5)
+@measure("uart on one clock", "one chip talks to itself with no gap between 15 bytes", "Mbaud", [4, 3, 2, 1],
+         lambda n: CLK / n, tries=5)
 async def uart_self(dut, n, rnd, ns):
     c = await fresh(dut)
     with open(os.path.join(ROOT, "bench", "uart_fast_rx.s")) as f:
@@ -479,6 +480,33 @@ for others in (0, 13):
         functools.partial(answer, text=ARMED))
     measure("answer", "picked by a branch after an edge" + beside, "ns", [others])(
         functools.partial(answer, text=CHOSEN))
+
+
+async def first_answer(dut, name, rnd, ns, send):
+    c, b, f, _ = await test_flash.setup(dut, name, 2)
+    took = []
+
+    async def watch(clocks):
+        await b.fall(flash.CS)
+        for _ in range(clocks):
+            await b.rise(flash.SCK)
+        at = now()
+        while not f.driven():
+            await RisingEdge(dut.clk)
+        took.append((now() - at) / 1000)
+
+    for _ in range(40):
+        await Timer(rnd.randrange(1, CLK_PS), "ps")
+        cocotb.start_soon(watch(8 * len(send)))
+        await f.frame([rnd.randrange(256) if v is None else v for v in send], 1)
+    assert len(took) == 40, "no answer"
+    return min(took), max(took)
+
+
+for name, how in (("flash_guess", "six guesses"), ("flash_plain", "one thread")):
+    for what, send in (("read status", [0x05]), ("read id", [0x9F]), ("a read address", [3, 0, 0, None])):
+        measure("first answer", f"from last bit of {what} to a flash reply by {how}", "ns", [name], tries=1)(
+            functools.partial(first_answer, send=send))
 
 
 AIMED = """
