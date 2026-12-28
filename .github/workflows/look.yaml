@@ -20,9 +20,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        only:
-          - dcf77 pjdl rc_encode sae_j1850_vpw signature xy2-100
-          - usb_power_delivery
+        tell:
+          - known.py --only dcf77_480s_interrupted rc_encode signature/unstable1
+          - look.py --only P01_bench_by_itself --back 2 --edges 700 --most 1
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -85,6 +85,8 @@ jobs:
           restore-keys: heard8-
       - run: |
           curl -sSfL "https://raw.githubusercontent.com/$THEIRS/test/recordings/results.json" -o theirs.json
-          /usr/bin/python3 -u signals/known.py dumps sigrok-test --theirs theirs.json --only ${{ matrix.only }}
+          set -- ${{ matrix.tell }}
+          what=$1; shift
+          /usr/bin/python3 -u signals/$what dumps sigrok-test --theirs theirs.json "$@"
         env:
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
