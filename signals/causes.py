@@ -12,6 +12,8 @@ import csv
 import os
 import pathlib
 
+import numpy
+
 import choose
 import facts
 import judge
@@ -82,9 +84,7 @@ def cause(row, case, root, after):
     if row["group"]:
         return LEFT_OUT.get(row["group"], row["group"]), ""
     if row["verdict"] == "wrong":
-        record = records.Record(pathlib.Path(root, case.path))
-        levels = record.window(list(case.wires.values()), replay.BEFORE, after)
-        return "a false name came first", "; ".join(f"{role} {facts.runs(levels, i, record.rate)}" for i, role in enumerate(case.wires))
+        return "a false name came first", first_levels(case, root, after)
     if row["row"] == "other protocols":
         return "a protocol outside our list", ""
     if row["row"] == "usb full speed":
@@ -114,9 +114,20 @@ def cause(row, case, root, after):
             f"{len(at)} of {need} and {need} within {least * 1e3:.3g} ms")
 
 
+def first_levels(case, root, after):
+    record = records.Record(pathlib.Path(root, case.path))
+    levels = record.window(list(case.wires.values()), replay.BEFORE, after)
+    at = numpy.flatnonzero(levels[1:] != levels[:-1])
+    return "; ".join([f"{len(at)} changes in {(at[-1] - at[0]) / record.rate * 1e3:.4g} ms"]
+                     + [f"{role} {facts.runs(levels, i, record.rate)}" for i, role in enumerate(case.wires)])
+
+
 def safe(job):
     try:
-        return cause(*job)
+        why, enough = cause(*job)
+        if why == "enough words but no name":
+            enough += "; " + first_levels(*job[1:])
+        return why, enough
     except Exception as e:
         return "enough words but no name", f"{type(e).__name__} {e}"[:80]
 
