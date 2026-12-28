@@ -47,7 +47,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - run: |
-          for path in "" lab.html chip/; do for way in mobile desktop; do
+          for path in "" about/ lab.html chip/; do for way in mobile desktop; do
             echo "== /$path $way"
             npx --yes lighthouse@latest "https://asic2027.netlify.app/$path" $([ $way = desktop ] && echo --preset=desktop) --quiet \
               --chrome-flags="--headless=new --no-sandbox" --output=json --output-path=out.json || continue
