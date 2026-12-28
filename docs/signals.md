@@ -32,6 +32,8 @@ No recording of 10 Mbit ethernet exists in this collection, so this name has mad
 | ps2 | 2 | 266 ms | 2 | 34 | 0 | 0 | 0 |
 | can | 4 | 86.2 ms | 1 | 1,607 | 566 | 0 | 0 |
 
+Our older [programs/identify.s](../programs/identify.s) names only uart, spi and i2c and has no check against other traffic. Of 250 recordings of these three 179 got a right name and 37 a wrong one, and 89 of 232 other recordings got a wrong name as well, so nine.s took over.
+
 ## Other traffic
 
 Each of these speaks another protocol, or breaks a rule which every name of ours needs, so no name is a good end and a wrong name is a bad one.
@@ -73,7 +75,7 @@ These were sampled too slowly for our rule, so no row above counts these, but we
 | select rises with a last clock edge | 2 | 2 spi | a look at a clock after select rose |
 | a rate of 12 Mbit/s | 6 | 6 usb full speed | a program for full speed only |
 | a false name came first | 3 | 2 spi, 1 other protocols | stricter checks in a round |
-| fewer than 3 frames or messages | 39 | 27 i2c, 12 spi | a lower need, but then false names come first more often |
+| too few frames or messages | 39 | 27 i2c, 12 spi | a lower need, but then false names come first more often |
 | too few bytes with a lone bit | 4 | 4 uart | a lower need, but then false names come first more often |
 | no id read after a reset | 7 | 7 jtag | a name without an id, but then other clocked traffic passes |
 | first 7 bits all equal | 1 | 1 spi | a look at more bits of a frame |
@@ -163,4 +165,4 @@ Each table comes from one of these files, which name every recording, wire order
 | file | holds | run |
 |---|---|---|
 | [nine_first.csv](signals/nine_first.csv) | first result of nine.s, never changed since | [52253277600](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253277600) |
-| [identify.csv](signals/identify.csv) | identify.s, which knows uart, spi and i2c | [52249460446](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52249460446) |
+| [identify.csv](signals/identify.csv) | identify.s, which names uart, spi and i2c | [52249460446](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52249460446) |
