@@ -144,6 +144,106 @@ export class Bench extends Room {
     if (this.one && this.alive) this.lay();
   }
 
+  // ---- what a visitor chose, inner is a part of our open chip ----
+  choose(thing, inner = null) {
+    this.stir();
+    if (thing === this.one && inner === this.inner) return;
+    if (thing !== this.one) {
+      this.settleDown();
+      Object.assign(this, { one: thing, zoom: 1, back: 6, hold: 0 });
+    }
+    this.inner = inner;
+    this.set = 1 - this.set;
+    for (const word of this.words[this.set]) word.show(false, Infinity);
+    this.lay();
+    this.point(null);
+    this.told(this.says());
+  }
+
+  leave() {
+    if (!this.one) return;
+    this.settleDown();
+    Object.assign(this, { one: null, inner: null, zoom: 1, hold: 0 });
+    this.stir();
+    this.told(null);
+  }
+
+  // one part of each kind after another, our chip comes first
+  onward() {
+    this.pick(KINDS[(KINDS.indexOf(this.one?.kind) + 1) % KINDS.length]);
+  }
+
+  // one of a kind from its middle, since most have some room there
+  pick(kind) {
+    if (INSIDE[kind]) return this.choose(this.main, this.blocks.find((block) => block.kind === kind) ?? { kind, n: 0 });
+    this.at = [2.6, 8.4];
+    this.choose(this.some(kind));
+  }
+
+  some(kind) {
+    const all = this.things.filter((thing) => thing.kind === kind);
+    return all[all.length >> 1];
+  }
+
+  // a key came to this kind in our list
+  mark(kind) {
+    this.point(kind ? { thing: INSIDE[kind] ? this.main : this.some(kind) } : null);
+  }
+
+  says() {
+    const { one, inner } = this, [name, text] = inner ? INSIDE[inner.kind] : THINGS[one.kind];
+    return { name: inner?.kind === "helper" ? `${name} ${inner.n + 1}` : name, text, chip: one === this.main };
+  }
+
+  // what was up goes home, and what made room comes back
+  settleDown() {
+    const { one, angle, lean, busy } = this;
+    if (one) {
+      one.last = { angle: Math.atan2(Math.sin(angle), Math.cos(angle)), lean };
+      this.move(one, "rise", 0);
+    }
+    Object.assign(this, { angle: 0, lean: 0, speed: TURN });
+    for (const thing of this.things) if (thing.low.goal) this.move(thing, "low", 0);
+    if (one) busy.add(one);
+  }
+
+  move(thing, how, goal) {
+    thing[how].goal = goal;
+    this.busy.add(thing);
+  }
+
+  // a chosen part floats above its place with words beside it, small parts below these words make room, and our camera sees all of it
+  lay() {
+    const { one, tall, things, main, canvas, words: { [this.set]: [name, line] } } = this, ways = WAYS[tall ? "tall" : "wide"], { name: title, text } = this.says(), bare = () => BARE;
+    const [x, z, w, d, high] = one.box ?? one.area ?? [...this.at, 1, 1, 0], [wide, deep] = tall ? [d, w] : [w, d];
+    const lifts = one.pieces.length > 0, size = Math.max(w, d, high), grow = lifts ? clamp(SIZE / size, 1, MOST) : 1, r = Math.hypot(w, d) * grow / 2;
+    const reach = (across, down) => (one.large ? across * Math.cos(SWAY) + down * Math.sin(SWAY) : Math.hypot(across, down)) * grow / 2; // half of what a turning part needs
+    const u = one === main ? 1.8 : clamp(size * grow / SIZE / 1.5, 1, 2);
+    name.write(title);
+    line.write(one === main && !tall ? text : wrap(text));
+    name.size(ways.name * u, ways.name * u * 0.1);
+    line.size(ways.line * u, ways.line * u * 0.1);
+    const long = Math.max(name.long, line.long), top = name.em * 0.78, step = line.em * 1.6, deepest = top + step + line.fall + line.em * 0.25;
+    // what floats covers more of our board behind it than in front of it, and it turns
+    const low = lifts ? 0.6 * u : 0, gap = 0.3 * u, flat = 1 / Math.tan(ways.part.up * RAD), room = {
+      side: Math.max(wide / 2, lifts ? reach(wide, deep) * 1.12 : 0) + gap, behind: Math.max(deep / 2, lifts ? reach(deep, wide) + (low + high * grow) * flat : 0) + gap, front: Math.max(deep / 2 + 0.1, lifts ? reach(deep, wide) - low * flat : 0) + gap / 2,
+    };
+    const [left, far] = one === main ? [-long / 2, 3.62] : beside(things, one, back(tall, x, z), room, [long, deepest], flat, tall);
+    const from = one === main ? this.spot(0, far + top, 0.5) : this.spot(left, far + top), below_ = one === main ? this.spot(0, far + top + step + line.fall, 0.5) : this.spot(left, far + top + step + line.fall);
+    name.lay(from, bare);
+    line.lay(below_, bare);
+    for (const thing of covers(things, one, [left, far, long, deepest], flat, tall)) if (!thing.large && thing !== one && thing.pieces.length) this.move(thing, "low", 1);
+    const lift = lifts ? high * grow / 2 + low : 0;
+    Object.assign(one, { seat: new THREE.Vector3(x, lift, z), middle: new THREE.Vector3(x, high / 2, z), grow });
+    if (lifts) this.move(one, "rise", 1);
+    const points = (one === main ? [[-3.45, -3.45], [3.45, -3.45], [-3.45, 3.45], [3.45, 3.45]] : lifts ? [[-r, 0], [r, 0], [0, -r], [0, r]] : [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]).flatMap(([p, q]) => [-1, 1].map((s) => [x + p, lift + s * high * grow / 2, z + q]));
+    for (const [p, q] of [[left, far], [left + long, far], [left, far + deepest], [left + long, far + deepest]]) {
+      const [px, pz] = turned(tall, p, q);
+      points.push([px, 0, pz]);
+    }
+    this.close = view(points, one === main ? ways.chip : ways.part, ways.near * u, [canvas.clientWidth, canvas.clientHeight], one === main ? 0.8 : 1.8, 0);
+  }
+
   // ---- pictures ----
   goal() {
     const { one, zoom, close, wide, flight } = this;
