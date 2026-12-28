@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 614" width="960" height="614" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
 <rect width="960" height="614" rx="14" fill="#071a11"/>
-<text x="24.0" y="34" font-size="16" fill="#e6f2ea" text-anchor="start">acorn, SIMULATION, no hardware 2026-12-28T16:51:51+00:00, chip at 60 MHz, commit 26846844</text>
+<text x="24.0" y="34" font-size="16" fill="#e6f2ea" text-anchor="start">acorn, SIMULATION, no hardware 2026-12-28T18:14:59+00:00, chip at 60 MHz, commit 356d6831</text>
 <text x="24.0" y="76" font-size="14" fill="#9dbcab" text-anchor="start">uart_tx at 921600 baud, by a recorder inside this FPGA, with bytes read from these levels</text>
 <path d="M150.0 90H164.9V112H187.3V90H194.8V112H202.2V90H302.7V112H310.2V90H317.6V112H325.1V90H340.0V112H355.0V90H362.4V112H369.9V90H440.5V112H470.4V90H477.8V112H485.3V90H492.8V112H507.7V90H578.3V112H593.2V90H600.7V112H608.2V90H630.6V112H638.0V90H716.1V112H723.6V90H746.0V112H753.4V90H760.9V112H768.4V90H853.9V112H861.4V90H868.8V112H876.3V90H883.8V112H906.1V90H913.6V112H921.1V90H936" fill="none" stroke="#e6f2ea" stroke-width="2" />
 <text x="24.0" y="106" font-size="14" fill="#e6f2ea" text-anchor="start">uo0</text>

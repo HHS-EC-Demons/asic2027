@@ -20,7 +20,7 @@ flowchart LR
 
 | Board | FPGA | Our clock | Highest clock in its timing report | LUTs used | Set bits read back, all with a known meaning | Free wires |
 |---|---|---|---|---|---|---|
-| Acorn CLE-215+ | xc7a200t | 60 MHz | 69.1 MHz | 17,853 of 134,600 | 901,019 | 2 and a serial line, all to a Raspberry Pi 5 |
+| Acorn CLE-215+ | xc7a200t | 60 MHz | 68.8 MHz | 17,898 of 134,600 | 912,779 | 2 and a serial line, all to a Raspberry Pi 5 |
 | Arty A7-35T | xc7a35t | 30 MHz | 43.6 MHz | 18,596 of 20,800 | 986,285 | 32, of which 24 go to a Raspberry Pi |
 | Basys 3 | xc7a35t | 30 MHz | 45.1 MHz | 18,275 of 20,800 | 955,806 | 32 |
 
@@ -28,7 +28,7 @@ Our chip is made for 60 MHz, but an Arty and a Basys 3 run at half of this clock
 
 All 136 pins in our pin lists match lists by [Digilent](https://github.com/Digilent/digilent-xdc) and [LiteX](https://github.com/litex-hub/litex-boards/blob/master/litex_boards/platforms/sqrl_acorn.py).
 
-[`placer.sh`](../board/placer.sh) builds our placer, nextpnr, with an [unmerged change](https://github.com/openXC7/nextpnr/pull/336) on top, which adds hold time to paths between two clock regions with a target of 0.7 ns, because [a report](https://github.com/openXC7/nextpnr/issues/346) describes bitstreams of an October version which met timing and still failed on a board. openXC7's measurements show 0.5 ns to a flip-flop and 0.67 ns to a memory as enough, so [`pick.py`](../board/pick.py) keeps one of four placements per board, first by fewest paths under these needs, then by 0.7 ns on every path, and then by clock. By nextpnr's count, least hold time left is 0.21 ns inside a region on all three boards, and between regions 0.74 ns on an Arty, 0.76 ns on a Basys 3 and 0.50 ns on an Acorn, whose placement was kept before our rule of 0.7 ns existed.
+[`placer.sh`](../board/placer.sh) builds our placer, nextpnr, with an [unmerged change](https://github.com/openXC7/nextpnr/pull/336) on top, which adds hold time to paths between two clock regions with a target of 0.7 ns, because [a report](https://github.com/openXC7/nextpnr/issues/346) describes bitstreams of an October version which met timing and still failed on a board. openXC7's measurements show 0.5 ns to a flip-flop and 0.67 ns to a memory as enough, so [`pick.py`](../board/pick.py) keeps one of four placements per board, first by fewest paths under these needs, then by 0.7 ns on every path, and then by clock. By nextpnr's count, least hold time left is 0.21 ns inside a region and 0.72 ns between regions over all three boards.
 
 ## Run on a public board
 
@@ -36,7 +36,7 @@ All 136 pins in our pin lists match lists by [Digilent](https://github.com/Digil
 
 | Step | What to do | Minutes |
 |---|---|---|
-| 1 | Get `bench_acorn` for Adelaide or `bench_arty` for Chicago from a green [board run](https://github.com/HHS-EC-Demons/asic2027/actions/workflows/board.yaml), which needs a GitHub login, and unzip this artifact | 1 |
+| 1 | Get `bench_acorn` for Adelaide from [run 52345069648](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52345069648) or `bench_arty` for Chicago from [run 52339548508](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52339548508), which needs a GitHub login, and unzip this artifact | 1 |
 | 2 | Open a board nobody else uses, press upload and choose `bench_acorn.pyz` or `bench_arty.pyz` | 1 |
 | 3 | Type one line from below in its terminal, and read a table at its end | 5 on an Acorn, 3 on an Arty |
 | 4 | Copy a raw log to your own computer with one more line, where port and password stand under Accessing directly on a board page | 1 |
@@ -64,7 +64,7 @@ Our script follows both load rules, and stops with a reason if a serial line of 
 
 ## Run on a desk
 
-A Basys 3 or an Arty needs only a USB cable, Python 3 and [openFPGALoader](https://github.com/trabucayre/openFPGALoader).
+A Basys 3 or an Arty needs only a USB cable, Python 3, [openFPGALoader](https://github.com/trabucayre/openFPGALoader) and `bench_basys3` or `bench_arty` from [run 52339548508](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52339548508).
 
 ```
 python3 bench_basys3.pyz
@@ -100,7 +100,7 @@ python3 bench_basys3.pyz --find
 
 ## Checks
 
-`--list` prints a fixed rule for each check, written before any run, and a failed check stays in its raw log. Results come from [run 52339548508](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52339548508) on circuits read back from all three bitstreams, first from an Acorn at 60 MHz and else from an Arty or a Basys 3 at 30 MHz, where flash, Ethernet part, Raspberry Pi and laptop are models.
+`--list` prints a fixed rule for each check, written before any run, and a failed check stays in its raw log. Results come from circuits read back from our bitstreams, first from an Acorn at 60 MHz in [run 52345069648](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52345069648) and else from an Arty or a Basys 3 at 30 MHz in [run 52339548508](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52339548508), where flash, Ethernet part, Raspberry Pi and laptop are models.
 
 | Check | What a pass means | Result on a read back circuit | Result on hardware, empty until a first run |
 |---|---|---|---|
