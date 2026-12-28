@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: Apache-2.0
+"""sorts recordings without a right name by cause, for programs/nine.s
+
+python3 signals/causes.py docs/signals/nine.csv dumps sigrok-test --out causes.csv
+python3 signals/causes.py --table causes.csv
+"""
+
+import argparse
+import collections
+import concurrent.futures
+import csv
+import os
+import pathlib
+
+import choose
+import judge
+import readers
+import records
+import replay
+
+HELP = {                            # what would give a name, for each cause
+    "a protocol outside our list": "nothing, since no name is right",
+    "a rate outside our list": "a longer list of rates",
+    "a word of 7 or 9 bits": "a round for each word length",
+    "no select wire goes low": "a round without a select wire",
+    "a rate of 12 Mbit/s": "a program for full speed only",
+    "a false name came first": "stricter checks in a round",
+    "too few words for a name": "a lower need, but then false names come first more often",
+    "a mark is gone after 511 changes": "a longer tape on a chip",
+    "enough words but no name": "a look at each one",
+    "sampled too slowly for our rule": "nothing, a poor recording",
+    "sigrok finds nothing or complains": "nothing, a poor recording",
+    "no sample rate": "nothing, a poor recording",
+    "made by software": "nothing, no real device",
+    "no edge": "nothing, an empty recording",
+    "more than four wires": "nothing, our tape hears four wires",
+}
+LEFT_OUT = {"slow": "sampled too slowly for our rule", "unread": "sigrok finds nothing or complains", "no rate": "no sample rate",
+            "made": "made by software", "quiet": "no edge", "more than four wires": "more than four wires"}
+NEEDS = {"uart": 8, "spi": 3, "i2c": 3, "usb": 1, "jtag": 1, "swd": 1, "ps2": 2, "can": 1}
+
+
+def alone(byte):
+    """true if a rate shows in a byte, as one bit differs from both beside it, but not every bit does"""
+    turns = [(byte >> i ^ byte >> i + 1) & 1 for i in range(7)]
+    return any(a and b for a, b in zip(turns, turns[1:])) and not all(turns)
+
+
+def useful(case, levels, rate, at):
+    """how many bytes, frames, messages, packets, ids or keys a recording holds which our program can count"""
+    if case.kind == "spi":
+        said = judge.sigrok(levels, rate, judge.called("spi", at, {k: v for k, v in case.options.items() if k in ("cpol", "cpha")}),
+                            "spi=mosi-transfer:miso-transfer")
+        firsts = [(c, int(text.split()[0], 16) >> 1) for c, text in said if text.split()]
+        return max(collections.Counter(c for c, v in firsts if v not in (0, 127)).values(), default=0)
+    sent, _ = judge.sent(case.kind, levels, rate, at, case.options)
+    if case.kind == "uart":
+        return max(sum(map(alone, words)) for words in sent.values())
+    if case.kind == "i2c":
+        words = sent["sda"] + [0x200]
+        return sum(a >> 9 == 1 and not a & 1 and b >> 9 == 0 for a, b in zip(words, words[1:]))
+    if case.kind == "usb":
+        return sum(isinstance(w, int) and w >> 15 for w in sent["any"])
+    if case.kind == "can":
+        return sum(isinstance(w, int) and w >> 15 for w in sent["any"])
+    return len(sent["any"]) // (1 if case.kind == "ps2" else 2)
+
+
+def cause(row, case, root, after):
+    """why a recording has no right name, and how much of what a name needs it holds"""
+    if row["group"]:
+        return LEFT_OUT.get(row["group"], row["group"]), ""
+    if row["verdict"] == "wrong":
+        return "a false name came first", ""
+    if row["row"] == "other protocols":
+        return "a protocol outside our list", ""
+    if row["row"] == "usb full speed":
+        return "a rate of 12 Mbit/s", ""
+    if row["row"] == "spi without a low select":
+        return "no select wire goes low", ""
+    if row["row"] == "uart at another rate or word length":
+        known = any(abs(r - case.bits()) < .03 * r for r in readers.Nine.rates["uart"])
+        return "a word of 7 or 9 bits" if known else "a rate outside our list", ""
+    record = records.Record(pathlib.Path(root, case.path))
+    levels = record.window(list(case.wires.values()), replay.BEFORE, after)
+    n = useful(case, levels, record.rate, {role: i for i, role in enumerate(case.wires)})
+    need = NEEDS[case.kind] * (2 if case.kind == "uart" and case.bits() > 300000 else 1)
+    if n < need:
+        return "too few words for a name", f"{n} of {need}"
+    return "a mark is gone after 511 changes" if row["lost"] == "1" else "enough words but no name", f"{n} of {need}"
+
+
+def safe(job):
+    try:
+        return cause(*job)
+    except Exception as e:
+        return "enough words but no name", f"{type(e).__name__} {e}"[:80]
+
+
+def table(rows):
+    order = [*readers.Nine.kinds, "uart at another rate or word length", "spi without a low select", "usb full speed", "other protocols"]
+    n = collections.Counter((r["cause"], r["row"]) for r in rows if r["cause"])
+    lines = []
+    for c, helps in HELP.items():
+        by = {k: v for (cause, k), v in n.items() if cause == c}
+        if by:
+            left = c in LEFT_OUT.values()
+            kinds = sorted(by, key=lambda k: (-by[k], k))
+            lines.append([c, sum(by.values()), "" if left else ", ".join(f"{by[k]} {k}" for k in kinds), helps])
+    replay.grid(["cause", "recordings", "traffic", "what would give a name"], lines)
+    false = collections.Counter((r["row"], r["answer"].split()[0]) for r in rows if r["cause"] == "a false name came first")
+    replay.grid(["traffic", "false name", "recordings"],
+                [[*k, v] for k, v in sorted(false.items(), key=lambda i: (order.index(i[0][0]) if i[0][0] in order else 99, -i[1]))])
+    for r in rows:
+        if r["cause"] == "enough words but no name":
+            print(r["path"], r["truth"], r["enough"], r["seconds"], sep=", ")
+
+
+def main():
+    p = argparse.ArgumentParser()
+    p.add_argument("files", nargs="+")
+    p.add_argument("--table", action="store_true")
+    p.add_argument("--after", type=float, default=2.0, help="seconds played after a first change")
+    p.add_argument("--out")
+    args = p.parse_args()
+    if args.table:
+        return table([r for f in args.files for r in csv.DictReader(open(f))])
+    rows = list(csv.DictReader(open(args.files[0])))
+    chosen = {(c.path, c.decoder): c for c in choose.cases(*args.files[1:3])}
+    todo = [(r, chosen[r["path"], r["decoder"]], args.files[1], args.after) for r in rows if r["verdict"] != "right"]
+    with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool:
+        for (r, *_), (why, enough) in zip(todo, pool.map(safe, todo)):
+            r["cause"], r["enough"] = why, enough
+    with open(args.out or os.devnull, "w", newline="") as f:
+        w = csv.DictWriter(f, [*rows[0], *(k for k in ("cause", "enough") if k not in rows[0])], restval="", lineterminator="\n")
+        w.writeheader()
+        w.writerows(rows)
+    for r in rows:
+        if r.get("cause"):
+            print("CAUSE", r["path"], r["decoder"], r["cause"], r["enough"], sep="\t")
+    table(rows)
+
+
+if __name__ == "__main__":
+    main()
