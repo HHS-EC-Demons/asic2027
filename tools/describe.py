@@ -322,3 +322,56 @@ class Maker:
             if check.bits < 16 and (check.kind != "crc" or check.negate):
                 self.op(f"and x, {check.mask}")
         self.lose("x")
+
+    # ---- a frame comes in ----
+    def count(self, f):
+        """z gets how often a field comes"""
+        name, add = f.times
+        c = next((g for g in self.s.send if g.name == name), None)
+        if name is None or c.value is not None:
+            self.op(f"mov z, {add + (c.value if c else 0)}")
+        else:
+            self.op(f"ld z, {self.halves(c)[0]}", *([f"add z, {add & 0xFFFF}"] if add else []))
+
+    def take(self, fields, run):
+        known = set()
+        for i, f in enumerate(fields):
+            if f.times:
+                self.answer(known)
+                also = self.beside(f, known)
+                self.count(f)
+                self.before(run)
+                if also:
+                    self.before(self.back)
+
+                def body():
+                    self.word(f)
+                    self.step(run, f)
+                    if also:
+                        self.make(also, f)
+                self.loop(f, body)
+            else:
+                self.word(f)
+                if not f.name:
+                    self.total(run)
+                    self.op("xor x, y", "claim x == 0")
+                elif f.value is None:
+                    if f.high < f.mask:
+                        self.op(f"claim y < {f.high + 1}")
+                    if f.low:
+                        self.op(f"claim y >= {f.low}")
+                    self.step(run, f)
+                else:
+                    self.right(f)
+                    self.step(run, f, constant=True)
+            if i == 0:
+                self.code.settled()
+            known.add(f.name)
+            self.answer(known)
+
+    def right(self, f):
+        """a constant has to be right"""
+        for half, place in enumerate(self.halves(f)):
+            if f.bits > 16:
+                self.op(f"ld y, {place}")
+            self.must("y", f.value >> 16 * half & 0xFFFF)
