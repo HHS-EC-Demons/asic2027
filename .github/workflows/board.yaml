@@ -19,7 +19,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        name: [arty, acorn]
+        include:
+          - {name: arty, options: BOARD=arty}
+          - {name: acorn, options: BOARD=acorn}
+          - {name: acorn60, options: BOARD=acorn DIV=20 NAME=acorn60}
+          - {name: basys3, options: BOARD=basys3}
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
@@ -36,13 +40,13 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq openocd > /dev/null
           openocd --version 2>&1 | head -1
       - name: build and simulate
-        run: make -C board -j 4 -k -O BOARD=${{ matrix.name }}
+        run: make -C board -j 4 -k -O ${{ matrix.options }}
       - name: size and speed
         if: always()
         working-directory: board/build/${{ matrix.name }}
         run: |
           cat cells.txt
-          grep -iE "warning|Max frequency|RAMB|SLICE" pnr.log | sort | uniq -c | sort -rn | head -40
+          grep -E "Warning|Max frequency|  *(SLICE|RAMB).*%" pnr.log | sort | uniq -c
           ls -l . && sha256sum board.bit
       - uses: actions/upload-artifact@v7
         if: always()

@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # builds our chip for one board, then runs bench.py on a simulation of this same netlist
 # make BOARD=arty, or acorn or basys3, needs yosys, verilator and tools of openxc7
+# make BOARD=acorn DIV=20 NAME=acorn60 runs our chip at 60 mhz
 
 BOARD ?= arty
+NAME ?= $(BOARD)
 ifeq ($(BOARD),acorn)
 PART := xc7a200tfbg484-3
 IN := 200
@@ -21,19 +23,23 @@ KHZ := $(shell expr $(IN) \* 1000 \* $(MUL) / $(DIV))
 COMMIT := $(shell git rev-parse HEAD | cut -c 1-8)
 DB ?= $(HOME)/openxc7/share/nextpnr/external/prjxray-db/artix7
 SRC := ram.v bench.v xc7.v $(BOARD).v $(filter-out ../src/sram_bb.v,$(wildcard ../src/*.v))
-B := build/$(BOARD)
+B := build/$(NAME)
+PACK := $(B)/bench_$(NAME).pyz
 
 # checks of one simulation each, so four of these run at once
 core := memory,clock,loop,edges,flash,phy,i2c,spi
 serial := serial,formats,rate,eeprom,flash-copy
 names := names
-digits := digits,listen,capture,openocd
-desk := loop,flash
-SIMS := $(if $(filter desk,$(WIRES)),core digits,core serial names digits)
+digits := digits,listen,capture,jtag
+desk := loop,flash,usb
+SIMS := $(if $(filter desk,$(WIRES)),core digits desk,core serial names digits)
 
-all: $(B)/bench_$(BOARD).pyz sims
-sims: $(SIMS:%=$(B)/%.txt) $(if $(filter arty,$(BOARD)),$(B)/desk.txt $(B)/host.txt)
-bit: $(B)/bench_$(BOARD).pyz
+# a table, and all of its raw log if a check failed
+show = s=$$?; cat $@; test $$s = 0 || cut -c 1-300 $(1); exit $$s
+
+all: $(PACK) sims
+sims: $(SIMS:%=$(B)/%.txt) $(if $(filter arty,$(NAME)),$(B)/desk.txt $(B)/host.txt)
+bit: $(PACK)
 
 $(B)/net.json: $(SRC)
 	mkdir -p $(B)
@@ -45,11 +51,13 @@ $(B)/net.fasm: $(B)/net.json $(BOARD).xdc
 	nextpnr-xilinx --device $(PART) -o xdc=$(BOARD).xdc -o fasm=$@ --json $< --report $(B)/report.json --seed $(SEED) \
 	  > $(B)/pnr.log 2>&1 || (tail -60 $(B)/pnr.log; exit 1)
 
+# each pull up of our pin list must arrive in a bitstream
 $(B)/board.bit: $(B)/net.fasm
+	test `grep -c "PULLTYPE.PULLUP" $<` = `grep -c "PULLTYPE PULLUP" $(BOARD).xdc`
 	fasm2frames --part $(PART) --db-root $(DB) $< > $(B)/net.frames
 	xc7frames2bit --part_file $(DB)/$(PART)/part.yaml --part_name $(PART) --frm_file $(B)/net.frames --output_file $@
 
-$(B)/bench_$(BOARD).pyz: $(B)/board.bit pack.py bench.py checks.py line.py pi.py
+$(PACK): $(B)/board.bit pack.py bench.py checks.py line.py pi.py
 	python3 -B pack.py $(BOARD) $< $(KHZ) $@
 
 # netlist from above, with its pads as plain ports
@@ -65,16 +73,16 @@ $(B)/world: $(B)/world.v sim/bram.v sim/world.cpp
 	  > $(B)/verilator.log 2>&1 || (tail -40 $(B)/verilator.log; exit 1)
 
 $(B)/%.txt: $(B)/world bench.py checks.py line.py sim/model.py
-	COMMIT=$(COMMIT) python3 -B bench.py --board $(BOARD) --model $(B)/world $(WIRES) --only $($*) --seed $(SEED) \
-	  --log $(B)/$*.log > $@ 2>&1; s=$$?; cat $@; exit $$s
+	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B bench.py --board $(BOARD) --model $(B)/world $(WIRES) --only $($*) \
+	  --seed $(SEED) --log $(B)/$*.log > $@ 2>&1; $(call show,$(B)/$*.log)
 
 # a board with no raspberry pi, tried with our one file build
-$(B)/desk.txt: $(B)/world $(B)/bench_$(BOARD).pyz sim/model.py
-	PYTHONPATH=sim python3 -B $(B)/bench_$(BOARD).pyz --model $(B)/world desk --only $(desk) --seed $(SEED) \
-	  --log $(B)/desk.log > $@ 2>&1; s=$$?; cat $@; exit $$s
+$(B)/desk.txt: $(B)/world $(PACK) sim/model.py
+	PYTHONPATH=sim KHZ=$(KHZ) python3 -B $(PACK) --model $(B)/world desk --only $(desk) --seed $(SEED) \
+	  --log $(B)/desk.log > $@ 2>&1; $(call show,$(B)/desk.log)
 
 # serial and raspberry pi code of our script against headers and a fake board of this linux computer
-$(B)/host.txt: $(B)/bench_$(BOARD).pyz sim/host.py
+$(B)/host.txt: $(PACK) sim/host.py
 	python3 -B sim/host.py $< > $@ 2>&1; s=$$?; cat $@; exit $$s
 
 clean:
