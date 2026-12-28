@@ -111,6 +111,76 @@ These were sampled too slowly for our rule, so no row above counts these, but we
 | avr_pdi/atxmega128a1/atxmega128a1-pdi-flash-write-blinky | avr_pdi | uart data0 1000000 turned | 74.9 ms | pdi sends frames of a uart beside a clock of 1 MHz, and these fit an inverted one too |
 | i2c/eeprom_24xx/onsemi_cat24c256/glasgow-firmware-flash_snippet | i2c | uart data3 1000000 turned | 4.12 ms | sampled too slowly for our rule, so data seems to move at odd times |
 
+## Programs for a known protocol
+
+Here a program for one protocol gets its wires and rate, and a recording is complete once our chip outputs every message a sigrok decoder reads from this recording.
+
+| protocol | devices | recordings | complete at first | complete now | messages by sigrok | missing | wrong | extra |
+|---|---|---|---|---|---|---|---|---|
+| [i2c](../signals/i2c_tap.s) | 30 | 141 | 129 | 135 | 288,930 | 284 | 0 | 0 |
+| [uart](../programs/uart_any_rx.s) | 22 | 122 | 121 | 121 | 34,391 | 5,277 | 2,260 | 2,118 |
+| [spi](../signals/spi_tap.s) | 27 | 50 | 33 | 44 | 871,956 | 211,109 | 12,796 | 3,662 |
+| [swd](../signals/swd_tap.s) | 3 | 28 | 27 | 27 | 119,738 | 51 | 1 | 1 |
+| [jtag](../signals/jtag_tap.s) | 4 | 18 | 15 | 15 | 4,912 | 699 | 47 | 0 |
+| [em4100 tag](../programs/em4100_read.s) | 4 | 16 | 0 | 14 | 192 | 2 | 0 | 3 |
+| [am230x sensor](../signals/dht_tap.s) | 7 | 15 | 15 | 15 | 130 | 0 | 0 | 5 |
+| [caliper](../programs/caliper_rx.s) | 1 | 14 | 14 | 14 | 194 | 0 | 0 | 0 |
+| [usb low speed](../signals/usb_tap.s) | 3 | 14 | 13 | 13 | 5,121 | 192 | 79 | 927 |
+| [1-wire](../signals/onewire_tap.s) | 5 | 12 | 11 | 11 | 31,208 | 193 | 3 | 251 |
+| [usb power delivery](../signals/pd_tap.s) | 4 | 9 | 8 | 8 | 479 | 2 | 0 | 0 |
+| [nec remote](../programs/nec_rx.s) | 2 | 8 | 8 | 8 | 112 | 0 | 0 | 0 |
+| [ws2812 leds](../programs/ws2812_rx.s) | 3 | 8 | 7 | 7 | 965,597 | 0 | 4 | 0 |
+| [can](../programs/can.s) | 2 | 7 | 6 | 6 | 2,989 | 714 | 7 | 0 |
+| [mdio](../signals/mdio_tap.s) | 3 | 6 | 6 | 6 | 384 | 0 | 0 | 0 |
+| [hdmi cec](../signals/cec_tap.s) | 1 | 5 | 5 | 5 | 450 | 0 | 0 | 0 |
+| [rc5 remote](../programs/rc5_rx.s) | 1 | 4 | 0 | 4 | 55 | 0 | 0 | 0 |
+| [rc6 remote](../signals/rc6_tap.s) | 2 | 3 | 2 | 3 | 74 | 0 | 0 | 0 |
+| [sirc remote](../programs/sirc_rx.s) | 1 | 2 | 2 | 2 | 6 | 0 | 0 | 0 |
+| [ps/2](../programs/ps2_host.s) | 1 | 2 | 2 | 2 | 34 | 0 | 0 | 0 |
+| [qi](../programs/qi_charger.s) | 2 | 2 | 2 | 2 | 136 | 0 | 0 | 0 |
+| [dsi](../programs/dsi_gear.s) | 1 | 1 | 1 | 1 | 39 | 0 | 0 | 0 |
+| [wiegand](../signals/wiegand_tap.s) | 1 | 1 | 0 | 1 | 2 | 0 | 0 | 0 |
+| all | 130 | 488 | 427 | 464 | 2,327,129 | 218,523 | 15,197 | 6,967 |
+
+Our programs output every message in 464 of 488 recordings of 130 devices, and 218,523 of 2,327,129 messages are missing and 15,197 are wrong. Another 37 recordings were not complete at first, because of faults in our own listeners, which we repaired after this first result. Left out are 35 made by software, 17 of can fd and faster usb, which no program of ours speaks, 5 in which sigrok finds nothing, 4 without a sample rate.
+
+| why words are missing or wrong | fault of | recordings |
+|---|---|---|
+| sampled too slowly for our rule | recording | 3 jtag, 3 spi, 1 can, 1 uart, 1 usb low speed |
+| a stop comes within a last clock, so a last byte is lost | program | 6 i2c |
+| no phase is known yet in a first tag | program | 2 em4100 tag |
+| cause not found yet | open | 1 ws2812 leds, 1 usb power delivery |
+| a command turns this bus to overdrive speed | program | 1 1-wire |
+| a clock of 25 MHz, while our chip reads spi up to 20 MHz | chip | 1 spi |
+| one byte in each word, and bytes come faster than a host reads words | program | 1 spi |
+| a clock of 50 MHz, while our chip reads spi up to 20 MHz | chip | 1 spi |
+| a host turns overrun detection on, so data follows a wait too | program | 1 swd |
+
+Chameleon [publishes](https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/docs/recordings.md) such a count for programs of a chip in simulation, and a table below holds only recordings both teams played. Chameleon plays 250 ms of a uart and shortens silences, and answers as a device on i2c and spi, while we play 2 to 6 s of each recording as it is and only listen. Two exceptions are dcf77, which both teams play 1,000 times faster, and remotes, where we add 10 ms of silence since some recordings start inside a first pulse.
+
+| their name | recordings of both | complete at first by ours | complete now by ours | complete by theirs |
+|---|---|---|---|---|
+| cec | 5 | 5 | 5 | 5 |
+| usb power delivery | 9 | 8 | 8 | 7 |
+| qi | 2 | 2 | 2 | 2 |
+| can | 7 | 6 | 6 | 6 |
+| dmx512 | 10 | 10 | 10 | 10 |
+| dsi | 1 | 1 | 1 | 1 |
+| em4100 | 16 | 0 | 14 | 16 |
+| wiegand | 1 | 0 | 1 | 1 |
+| ir nec | 8 | 8 | 8 | 8 |
+| ir rc5 | 4 | 0 | 4 | 4 |
+| ir rc6 | 3 | 2 | 3 | 3 |
+| ir sirc | 2 | 2 | 2 | 1 |
+| am230x | 13 | 13 | 13 | 13 |
+| uart | 81 | 81 | 81 | 78 |
+| usb ls | 9 | 9 | 9 | 5 |
+| caliper | 14 | 14 | 14 | 14 |
+| i2c target | 102 | 95 | 98 | 92 |
+| mdio | 3 | 3 | 3 | 3 |
+| spi target | 2 | 2 | 2 | 2 |
+| all | 292 | 261 | 284 | 271 |
+
 ## Which recordings
 
 We wrote this rule before a first run.
@@ -123,6 +193,7 @@ We wrote this rule before a first run.
 6. Play starts 2 ms before a first change and ends 2 s after this change, or where a recording ends.
 7. A seed puts wires on uio0 to uio3 in a random order, and free pads stay high.
 8. Recordings of other protocols on one to four wires are played as well, and no name is right for these.
+9. Programs for a known protocol play all recordings with an entry for this protocol, and recordings of Chameleon's list too, with wires and rates of [this list](https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/test/recordings/run.py).
 
 After our first results with [programs/identify.s](../programs/identify.s) we added one more step for all later runs, and wires now rest for 0.1 s after a recording ends, because some recordings end before a round of a program does.
 
@@ -134,7 +205,7 @@ After our first results with [programs/identify.s](../programs/identify.s) we ad
 | wrong | one of these is false, or a protocol outside our list got a name |
 | no name | no name came before a recording ended |
 
-A name is followed by all traffic since our tape began, and `diff` compares these words with words from a sigrok decoder, which reads same samples. A try without a name starts a new tape, so words sent before a last try count apart. Missing words were sent but not told, wrong words were told with another value, and extra words were told but never sent.
+A name is followed by all traffic since our tape began, and `diff` compares these words with words from a sigrok decoder, which reads same samples. A try without a name starts a new tape, so words sent before a last try count apart. Missing words were on a wire but not in our output, wrong words have another value, and extra words were never on a wire.
 
 ## Limits
 
@@ -156,8 +227,9 @@ signals/build.sh
 python3 signals/replay.py dumps sigrok-test --reader nine --rest 0.1 --out nine.csv
 python3 signals/causes.py nine.csv dumps sigrok-test --out causes.csv
 python3 signals/replay.py dumps sigrok-test --reader nine --rest 0.1 --damage lost --after 0.5 --out lost.csv
-python3 signals/known.py dumps sigrok-test --out known.csv
-python3 signals/made.py --out made.csv
+curl -sSfLO https://raw.githubusercontent.com/vignesh-nagarajan-vn/Chameleon-ASIC/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/test/recordings/results.json
+python3 signals/known.py dumps sigrok-test --theirs results.json --out known.csv
+python3 signals/made.py --long 1 --out made.csv
 ```
 
 Each table comes from one of these files, which name every recording, wire order, answer and count of words.
@@ -166,3 +238,5 @@ Each table comes from one of these files, which name every recording, wire order
 |---|---|---|
 | [nine_first.csv](signals/nine_first.csv) | first result of nine.s, of which no answer changes later | [52253277600](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253277600) |
 | [identify.csv](signals/identify.csv) | identify.s, which names uart, spi and i2c | [52249460446](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52249460446) |
+| [known_first.csv](signals/known_first.csv) | first result of programs for a known protocol, with a run for each row | |
+| [known.csv](signals/known.csv) | programs for a known protocol now | [52298077564](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52298077564) |
