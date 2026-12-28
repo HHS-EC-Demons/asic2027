@@ -348,13 +348,12 @@ class Model:
             v = 1               # an output only pin goes high
         self.later(c + PAD, "out", w, v)
 
-    def drive(self, th, shift, v, c, inv=0, od=0):
-        """out or ck of a thread, found by its place in pins"""
-        below = 1
+    def drive(self, th, shift, v, c, inv=0, od=0, below=1):
+        """out or ck of a thread, found by its place in pins, and a released one has a level below"""
         if v is None:
             below ^= inv
         else:
-            v ^= inv
+            v, below = v ^ inv, 1
             if od and v:
                 v = None
         th.pending[shift] = v, below
@@ -486,7 +485,7 @@ class Model:
             self.drive(th, OUT, v, c, m.inv_out, m.od)
         if e.ck or e.data and m.diff:
             v = [None if v is None else 1 - v, 0, 1, None][e.ck] if m.diff and e.data else [0, 0, 1, None][e.ck]
-            self.drive(th, CK, v, c, m.inv_ck, m.od)
+            self.drive(th, CK, v, c, m.inv_ck, m.od, int(not m.diff or not e.data or e.ck > 0))
         if counts and m.stuff:
             bit = out if b.puts else bit
             if m.same:
