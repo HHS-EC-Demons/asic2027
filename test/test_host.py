@@ -126,11 +126,11 @@ bad:    push 1, x
 
 @cocotb.test()
 async def tape_runs_over(dut):
-    """a listener 511 changes behind still has them all, and one more is too many"""
+    """a marked moment lasts 510 changes, and a listener 511 behind still has them all"""
     c = await chip(dut, "mode tape\n mark ui0\nhere: jmp here\n")
     for i in range(512):
-        if i == 511:
-            assert await c.tape() == {"head": 0, "ok": 1, "live": 0, "lost": 0}
+        if i > 509:
+            assert await c.tape() == {"head": i + 1 & 511, "ok": int(i == 510), "live": 0, "lost": 0}
         c.set_ui(0, i & 1)
         await c.cycles(4)
     assert await c.tape() == {"head": 1, "ok": 0, "live": 0, "lost": 1}
