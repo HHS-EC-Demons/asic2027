@@ -8,6 +8,22 @@ import subprocess
 import tempfile
 
 
+class Text(str):
+    """what a decoder says, and at which sample this began"""
+    at = 0
+
+
+class Word(int):
+    """a word as sent, and at which sample a decoder saw this"""
+    at = 0
+
+
+def word(text, value=None):
+    w = Word(int(text.split()[-1], 16) if value is None else value)
+    w.at = text.at
+    return w
+
+
 def sigrok(levels, rate, call, shown):
     """(class, text) of each thing a decoder says about levels of up to eight wires"""
     with tempfile.TemporaryDirectory() as tmp:
@@ -19,7 +35,11 @@ def sigrok(levels, rate, call, shown):
         if out.returncode:
             why = subprocess.run(said, capture_output=True, text=True).stderr
             raise RuntimeError(f"sigrok stopped at {call}, {why[-200:]}")
-    return re.findall(r'^\d+-\d+ \w+-1: ([\w-]+): "(.*?)"(?= "|$)', out.stdout, re.M)
+    said = []
+    for at, c, text in re.findall(r'^(\d+)-\d+ \w+-1: ([\w-]+): "(.*?)"(?= "|$)', out.stdout, re.M):
+        said.append((c, Text(text)))
+        said[-1][1].at = int(at)
+    return said
 
 
 def called(name, wires, options):
@@ -37,7 +57,7 @@ def uart(levels, rate, at, options):
         if bits + parity == 8 and parity:       # eight bits on a wire, whatever a parity bit is called
             raw = {k: v for k, v in keep.items() if k not in ("data_bits", "parity")}
             said = sigrok(levels, rate, called("uart", {"rx": wire}, {**raw, **flip}), "uart=rx-data")
-        sent[role] = [int(t, 16) for c, t in said if c == "rx-data"]
+        sent[role] = [word(t) for c, t in said if c == "rx-data"]
     return sent, bad
 
 
@@ -61,7 +81,7 @@ def i2c(levels, rate, at, options):
         if c in ("start", "repeat-start"):
             mark, byte = 0x200, None
         elif c in ("ack", "nack") and byte is not None:
-            out.append(mark | byte << 1 | (c == "nack"))
+            out.append(word(text, mark | byte << 1 | (c == "nack")))
             mark, byte = 0, None
         elif c.startswith(("address", "data")) and ":" in text:         # its read or write bit has a line of its own
             byte = int(text.split()[-1], 16)
@@ -133,7 +153,7 @@ def swd(levels, rate, at, options):
 
 def ps2(levels, rate, at, options):
     said = sigrok(levels, rate, called("ps2", at, options), "ps2=word:parity-err")
-    return {"any": [int(t.split()[-1], 16) for c, t in said if c == "word"]}, sum(c != "word" for c, _ in said)
+    return {"any": [word(t) for c, t in said if c == "word"]}, sum(c != "word" for c, _ in said)
 
 
 def sent(kind, levels, rate, at, options):
