@@ -2,8 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """draws protocols, writes a program for each role and plays both against bench.cpp
 
-usage run.py play seed count [--part 1/8] [--out part.json]
-      run.py table part*.json
+usage run.py try mine.txt
+      run.py play seed count [--part 1/8] [--out part.json]
+      run.py table part*.json [--csv results.csv]
+try plays a description of your own, docs/describe.md tells how to write one
 seed is a word, or round and a number for a public random value of drand
 """
 
@@ -217,6 +219,8 @@ def table(a):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="act", required=True)
+    mine = sub.add_parser("try")
+    mine.add_argument("sheet")
     one = sub.add_parser("play")
     one.add_argument("seed")
     one.add_argument("count", type=int)
@@ -228,7 +232,7 @@ def main():
     two.add_argument("parts", nargs="+")
     two.add_argument("--csv", help="also write a line for each protocol")
     a = p.parse_args()
-    play(a) if a.act == "play" else table(a)
+    {"try": own, "play": play, "table": table}[a.act](a)
 
 
 if __name__ == "__main__":
