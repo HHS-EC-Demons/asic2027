@@ -693,8 +693,10 @@ def reply(m):
     if s.code == "clock":
         if a:
             m.set("p", max(2, c.T // 4))
+        late = 1                    # a first of these edges comes after half a clock
         for k in chunks(a):
-            m.hear(f"do {k} {{ {c.shift}: }}", k * c.t)
+            m.hear(f"do {k} {{ {c.shift}: }}", c.soonest(2 * k - late))
+            late = 0
         m.wire(ck=m.wired("uio", "clock"), out=c.talk_on)
         m.mode(*c.tx())
         m.give(s.reply, due=c.soonest(2 if a else 1))
@@ -932,7 +934,7 @@ def timing(m, count):
                 share = 1 / now["speed"]
                 if kind == "hear" and not step[2]:      # each change takes time of its own
                     share += (3 if now["speed"] > 1 else 2) * dense
-                now["behind"] = max(0.0, clocks - step[1] * (1 - share))
+                now["behind"] = max(0.0, clocks - step[1] * (1 - s.error) * (1 - share))
             elif kind == "drive" or kind == "turn":
                 clocks = spent()
                 if step[1] is not None and clocks > step[1]:
