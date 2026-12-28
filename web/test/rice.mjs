@@ -64,7 +64,34 @@ export function rice(stage) {
     };
     return pearl;
   });
-  add(grain, pearls[0]);
+
+  // each grain falls until it lies on two others or on our table, always in one same way
+  let seed = 11;
+  const chance = () => (seed = seed * 16807 % 2147483647) / 2147483647, parts = [-0.92, -0.69, -0.46, -0.23, 0, 0.23, 0.46, 0.69, 0.92];
+  const fall = (x, z, turn, roll, level) => {
+    const spots = parts.map((u) => [x + Math.cos(turn) * long * u, z - Math.sin(turn) * long * u, thick(u)]);
+    // least height of each part of this grain over all that lies there
+    const over = spots.map(([px, pz, pr]) => heap.reduce((most, [qx, qy, qz, qr]) => {
+      const away = Math.hypot(px - qx, pz - qz) / (wide * (pr + qr));
+      return away < 1 ? Math.max(most, qy + high * (pr + qr) * Math.sqrt(1 - away * away)) : most;
+    }, high));
+    let y = level ? Math.max(...over) : over[4], tilt = 0;
+    if (!level) {
+      for (let i = 0; i < 4; i++) for (let j = 5; j < 9; j++) y = Math.max(y, (over[i] * parts[j] - over[j] * parts[i]) / (parts[j] - parts[i]));
+      const least = Math.max(...[5, 6, 7, 8].map((j) => (over[j] - y) / parts[j])), most = Math.min(...[0, 1, 2, 3].map((i) => (over[i] - y) / parts[i]));
+      tilt = Math.min(Math.max(0, least), most);
+    }
+    if (Math.abs(tilt) > long * 0.55) return; // so steep that it would slide
+    const mesh = add(grain, pearls[level ? 0 : heap.length % pearls.length]);
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(roll, turn, Math.atan2(tilt, long), "YZX");
+    heap.push(...spots.map(([px, pz, pr], i) => [px, y + tilt * parts[i], pz, pr]));
+    return y;
+  };
+  for (let i = 0; i < 260; i++) {
+    const far = 40 * Math.sqrt(chance()), way = chance() * Math.PI * 2;
+    fall(Math.cos(way) * far, Math.sin(way) * far, chance() * Math.PI * 2, (chance() - 0.5) * 0.9);
+  }
   scene.add(all);
   return () => {
     scene.remove(all);
