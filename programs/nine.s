@@ -1,9 +1,10 @@
 # names a protocol on uio0 to uio3 in any wire order, then tells what was sent
 # queue 1 gets a name, then a word with wires, then all traffic since recording began
-#   1 uart    2 spi    3 i2c    8 ps/2
+#   1 uart    2 spi    3 i2c    8 ps/2    9 can
 # wires are 20 to 23, bits 14 to 10 clock, 9 to 5 data, 4 to 0 select, tdo or place in RATES,
 # bit 15 for an inverted uart or an spi which samples on a fall
 # in traffic bit 15 marks a first word of each message
+# polynomial slot 1 must hold 0x4cd1, which is crc 15 for low bit first
 .equ T0 20
 .equ T1 21
 .equ T2 22
@@ -33,6 +34,12 @@
 .word LINES+18 T1|T2<<5|T0<<10 T2|T3<<5|T1<<10 T2|T0<<5|T3<<10
 .word LINES+21 T2|T1<<5|T0<<10 T3|T2<<5|T1<<10 T3|T0<<5|T2<<10
 .word LINES+24 T3|T1<<5|T0<<10 WATCH|7
+.equ CANS 63            # rate and wire
+.word CANS+0 9|W0 9|W1 9|W2 9|W3 10|W0 10|W1
+.word CANS+6 10|W2 10|W3 0|W0 0|W1 0|W2 0|W3
+.word CANS+12 WATCH|7 11|W0 11|W1 11|W2 11|W3 12|W0
+.word CANS+18 12|W1 12|W2 12|W3 13|W0 13|W1 13|W2
+.word CANS+24 13|W3 WATCH|7
 .equ UARTS 89
 .word UARTS+0 0|W0 0|W1 0|W2 0|W3 1|W0 1|W1 1|W2
 .word UARTS+7 1|W3 2|W0 2|W1 2|W2 2|W3 WATCH|7 3|W0
@@ -52,23 +59,23 @@
 .word PS2S+9 14|T0<<5|T3<<10 14|T1<<5|T3<<10 14|T2<<5|T3<<10
 .word PS2S+12 WATCH|7
 .equ ROUNDS 184         # where a round starts
-.word ROUNDS+2 uart uart i2c spi spi spi spi ps2 uart uart uart uart
+.word ROUNDS+2 uart uart idle idle i2c spi spi spi spi ps2 uart uart uart uart
 .equ WHERE 200          # where its wires are
-.word WHERE+2 UARTS UARTS PAIRS LINES LINES LINES+13 LINES+13 PS2S UARTS+13 UARTS+13 UARTS+26
-.word WHERE+13 UARTS+26
+.word WHERE+2 UARTS UARTS CANS CANS+13 PAIRS LINES LINES LINES+13 LINES+13 PS2S UARTS+13
+.word WHERE+13 UARTS+13 UARTS+26 UARTS+26
 .equ TAPE 0x2000
 .equ LSB 0x2008
 .equ FALL 0xa002
 .equ FLIP 0xa00b
 .equ FAST 0x4000         # played at 8 and not 32 clocks per clock
 .equ MODES 216          # its line coding, bit 15 for one turned around
-.word MODES+2 FAST|LSB FAST|FLIP TAPE TAPE FALL TAPE FALL LSB LSB FLIP LSB FLIP
+.word MODES+2 FAST|LSB FAST|FLIP TAPE TAPE TAPE TAPE FALL TAPE FALL LSB LSB FLIP LSB FLIP
 .equ LIMIT 0x100
 .equ PROOF 240          # a bit for each byte with a bit alone, but none a steady clock makes
 .word PROOF 0xaebe 0xaeff 0xffff 0xaefe 0xffff 0xffdf 0xffff 0x7f7f
 .word PROOF+8 0xafbe 0xaefb 0xffff 0x7fff 0xafae 0x77df 0x7fbe 0x065a
-.equ FIRST 2            # rounds have numbers 2 to 13
-.equ LAST 13
+.equ FIRST 2            # rounds have numbers 2 to 15
+.equ LAST 15
 .equ REST 6000          # so much silence at most goes on tape before a first edge
 
         mov y, FIRST
@@ -150,6 +157,65 @@ name:   cut                     # y is a name, told once
         push 1, x
         st zero, [ROUND]
 known:  jr z
+
+can:    mode tape
+        jmp rested
+idle:   ld y, [QUIET]
+        beq y, 0, starts        # a first frame needs no silence on tape
+rested: shl p, 3
+        do 1 { high: }          # eight bits of silence
+        shr p, 3
+starts: do 1 { fall: }
+        shr z, p, 2
+        sub q, p, z             # sample at three quarters
+        mode tape stuff=5 same sync
+        do 1 { q: get is0 }
+        mov x, io               # 0, an empty crc
+        do 2 { p: get }
+        mov z, io
+        rev y, z, 8
+        crc y, 8, slot1
+        shl z, 9
+        st z, [my+2]
+        do 16 { p: get }
+        mov y, io               # id, remote, extended, reserved, length
+        claim y clear 5
+        st y, [my+3]
+        rev z, y, 16
+        crc z, 8, slot1
+        shr z, 8
+        crc z, 8, slot1
+        and z, y, 15
+        bclr y, 6, sized
+        mov z, 0                # a remote frame has no data
+sized:  st z, [my+0]
+        claim z < 9
+        beq z, 0, sum
+body:   do 8 { p: get }
+        mov y, io
+        st y, [my+z+7]
+        rev y, y, 8
+        crc y, 8, slot1
+        dec z, body
+sum:    do 15 { p: get }
+        rev y, io, 15
+        xor x, y
+        claim x == 0
+        mov y, 9
+        jal z, name
+        mov h, can
+        ld y, [my+3]
+        shr z, y, 7
+        ld x, [my+2]
+        or x, z
+        or x, 0x8000
+        push 1, x
+        ld z, [my+0]
+        beq z, 0, can
+data:   ld x, [my+z+7]
+        push 1, x
+        dec z, data
+        jmp can
 
 ps2:    mov z, 2                # keys needed
         ld p, [QUIET]           # 0 or 100 us, which is longer than half of a clock
