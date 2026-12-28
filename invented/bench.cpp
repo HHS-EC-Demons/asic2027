@@ -174,6 +174,7 @@ struct Play {
       return;
     }
     if (!any) fail("no answer comes");
+    if (getenv("TRACE")) printf("answer after %.2f clocks, %.3f bits\n", at - end, (at - end) / l.bit);
     if (at < end + (s.soon - 0.25) * l.bit || at > last) fail("an answer comes after %.2f bits", (at - end) / l.bit);
     Reading r(e);
     compare(r, answer, "an answer");
