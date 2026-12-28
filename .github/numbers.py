@@ -23,4 +23,6 @@ for report in sorted(glob.glob(f"{run}/*stapostpnr*/*/checks.rpt")):
         past = [line for line in rows.splitlines() if "VIOLATED" in line]
         if past:
             print(f"\n{report.split('/')[-2]}, {len(past)} pins past {limit}")
+            if limit == "max slew":
+                print(f"{sum(float(line.split()[2]) > 2.5074 for line in past)} of these past 2.5074 ns, where tables of our cell library end")
             print("\n".join(past[:15]))
