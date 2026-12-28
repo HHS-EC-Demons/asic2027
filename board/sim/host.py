@@ -4,12 +4,15 @@
 usage host.py bench.pyz
 """
 
+import glob
 import os
 import re
+import struct
 import subprocess
 import sys
 import tempfile
 import threading
+import time
 import tty
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -20,6 +23,7 @@ import pi  # noqa: E402
 HEADERS = r"""
 #include <asm/ioctls.h>
 #include <asm/termbits.h>
+#include <linux/gpio.h>
 #include <linux/i2c.h>
 #include <linux/i2c-dev.h>
 #include <linux/spi/spidev.h>
@@ -33,6 +37,11 @@ int main(void) {
     SHOW(sizeof(struct spi_ioc_transfer)); SHOW(offsetof(struct spi_ioc_transfer, speed_hz));
     SHOW(offsetof(struct spi_ioc_transfer, bits_per_word));
     SHOW(sizeof(struct i2c_msg)); SHOW(offsetof(struct i2c_msg, buf)); SHOW(sizeof(struct i2c_rdwr_ioctl_data));
+    SHOW(GPIO_GET_CHIPINFO_IOCTL); SHOW(GPIO_V2_GET_LINE_IOCTL); SHOW(sizeof(struct gpio_v2_line_request));
+    SHOW(GPIO_V2_LINE_FLAG_INPUT | GPIO_V2_LINE_FLAG_EDGE_RISING | GPIO_V2_LINE_FLAG_EDGE_FALLING |
+         GPIO_V2_LINE_FLAG_BIAS_PULL_UP);
+    SHOW(offsetof(struct gpio_v2_line_request, num_lines)); SHOW(sizeof(struct gpio_v2_line_event));
+    SHOW(GPIO_V2_LINE_EVENT_RISING_EDGE);
     return 0;
 }
 """
@@ -48,7 +57,8 @@ def headers(where):
     got = [int(v) for v in subprocess.run([f"{where}/show"], capture_output=True, text=True, check=True).stdout.split()]
     want = [line.TIOCGSERIAL, line.TIOCSSERIAL, line.TCGETS2, line.TCSETS2, line.BOTHER, pi.SPI_MODE, pi.SPI_FRAME,
             pi.I2C_MOVE, 44, 36, 32, 20, 26, pi.ctypes.sizeof(pi.Message), pi.Message.buf.offset,
-            pi.ctypes.sizeof(pi.Messages)]
+            pi.ctypes.sizeof(pi.Messages), pi.CHIP_INFO, pi.GET_LINES, struct.calcsize(pi.LINES), pi.BOTH_EDGES,
+            struct.calcsize("=64I32sQI20s240s"), 48, 1]
     assert got == want, f"headers say {got}, our script has {want}"
     print(f"{len(want)} numbers equal those of linux headers")
 
@@ -107,6 +117,34 @@ def two_pins(where):
     got = [w.split(" ", 1)[1] for w in words(where)]
     assert got == ["set 4 ip pu", "set 3 ip pu", "set 4 op dh", "set 3 op dl", "lev 4", "lev 3"], got
     print("pins of a raspberry pi 5 are right")
+
+
+def edges(where):
+    """capture code of a raspberry pi 5 on a simulated gpio chip of this kernel"""
+    at = "/sys/kernel/config/gpio-sim/bench"
+
+    def root(text):
+        return subprocess.run(["/usr/bin/sudo", "sh", "-c", text]).returncode == 0
+    if not root(f"modprobe gpio-sim && mkdir -p {at}/bank/line3 && echo 28 > {at}/bank/num_lines && "
+                f"echo pinctrl-rp1 > {at}/bank/label && echo 1 > {at}/live && chmod a+rw /dev/gpiochip*"):
+        print("no gpio-sim in this kernel, so edges were not tried")
+        return
+    pull = glob.glob("/sys/devices/platform/gpio-sim.*/gpiochip*/sim_gpio3/pull")[0]
+    root(f"chmod a+rw {pull}")
+    p = pi.Pi5("Raspberry Pi 5 Model B Rev 1.0")
+    p.get = lambda: 8
+
+    def talk():
+        for way in ("pull-down", *("pull-up", "pull-down") * 5):
+            with open(pull, "w") as f:
+                f.write(way)
+            time.sleep(0.002)
+    seen = p.watch(talk)
+    assert [v for _, v in seen] == [8, *[0, 8] * 5, 0], seen
+    gaps = [b - a for (a, _), (b, _) in zip(seen[1:], seen[2:])]
+    assert all(0.0015 < g < 0.05 for g in gaps) and 0 <= seen[1][0] - seen[0][0] < 1, seen
+    root(f"echo 0 > {at}/live")
+    print("edges of a simulated gpio chip are right")
 
 
 def fake(fd, board, commit, seen):
@@ -169,6 +207,7 @@ def main():
             f.write("#!/bin/sh\nshift\nexec \"$@\"\n")
         os.chmod(f.name, 0o755)
         two_pins(where)
+        edges(where)
         assert all(len(v) == 2 for v in line.Usb().parts())
         for way in checks.swd_ways(18, 19):
             said = checks.openocd(*way, *checks.DAP, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
