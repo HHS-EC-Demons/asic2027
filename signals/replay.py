@@ -47,7 +47,7 @@ DAMAGE = {
 }
 CAUSES = ["a false name fits too", "over 511 changes had to wait", "shorter than 20 ms", "too few good words"]
 FIELDS = ("path decoder source group row damage truth pads answer verdict ms sent got missing wrong extra early "
-          "their_missing their_wrong their_extra lost seconds clocks").split()
+          "their_missing their_wrong their_extra lost seconds clocks said").split()
 
 
 def frames(reader, file):
@@ -233,6 +233,8 @@ def one(args, case):
     right = [t for t in truths(case, pads) if answer and same(t, answer)]
     out["verdict"] = "undecided" if not answer else "right" if right else "wrong"
     out["lost"], out["clocks"] = tape >> 11 & 1, clocks_run
+    if out["verdict"] == "wrong":
+        out["said"] = " ".join(f"{w:x}" for _, w in words[:10])     # why a false name came
     if answer:
         out["answer"] = told([answer])
         out["ms"] = round((words[1][0] - (clocks[1] if len(clocks) > 1 else 0)) / CLK * 1e3, 3)
