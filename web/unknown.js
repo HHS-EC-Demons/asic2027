@@ -179,7 +179,52 @@ function jtag(sim, choice, bytes, say) {
   };
 }
 
-export const DEVICES = { uart, spi, i2c, usb, ethernet, jtag };
+// a debugger wakes a chip, reads its id and picks a register
+function swd(sim, choice, bytes, say) {
+  const put = wires(sim, choice, { clk: 0, dio: 1 }), half = ns(250);
+  function* host(bits) {
+    for (const b of bits) {
+      put("dio", b);
+      yield half;
+      put("clk", 1);
+      yield half;
+      put("clk", 0);
+      yield ns(10);
+    }
+  }
+  function* target(bits) {
+    for (const b of bits) {
+      yield half;
+      put("clk", 1);
+      yield ns(15);
+      put("dio", b); // after a clock rose
+      yield half - ns(15);
+      put("clk", 0);
+      yield ns(10);
+    }
+  }
+  function* ask(read, at, v) {
+    const what = [0, read, ...low(at >> 2, 2)], body = low(v, 32), full = [...body, odd(body)];
+    const bits = [...what, odd(what), 0, 1];
+    say(FIRST | bits.reduce((v, b) => v << 1 | b, 0));
+    say(v & 0xffff);
+    say(v >>> 16);
+    yield* host([1, ...bits]);
+    put("dio", 1); // let go, and a pull up holds this wire
+    yield* target([1, 0, 0, ...(read ? full : []), 1, 1]);
+    if (!read) yield* host(full);
+    yield* host(Array(8).fill(0));
+  }
+  return function* () {
+    const ones = Array(56).fill(1);
+    yield* host([...ones, ...low(0xe79e, 16), ...ones, 0, 0, 0, 0]);
+    yield* ask(1, 0, choice.id);
+    yield* ask(0, 8, 0xf0);
+    put("dio", 1);
+  };
+}
+
+export const DEVICES = { uart, spi, i2c, usb, ethernet, jtag, swd };
 export const MOST = { uart: 40, spi: 48, i2c: 32, usb: 32 }; // letters of a message, others have none
 export const PAUSE = 0.3 * MS; // before a device says its message again
 
@@ -192,6 +237,7 @@ export function truth(c) {
     case "usb": return { kind: "usb", dm: c.dm, dp: c.dp };
     case "ethernet": return { kind: "ethernet", wire: c.rd };
     case "jtag": return { kind: "jtag", tck: c.tck, tms: c.tms, tdo: c.tdo };
+    case "swd": return { kind: "swd", clk: c.clk, dio: c.dio };
     default: return null;
   }
 }
