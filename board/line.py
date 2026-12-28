@@ -167,12 +167,12 @@ class Bench:
         self.show(pin, wire)
 
     def free(self):
-        """no board pin is driven and no chip input hears one"""
+        """no board pin is driven and no chip input hears one, only our host port stays"""
         for pin, what in list(self.shown.items()):
             if what != "off":
                 self.show(pin, "off")
-        for wire in list(WIRE)[:13]:
-            self.hear(wire, "high")
+        for i, wire in enumerate(WIRE):
+            self.hear(wire, "high" if i < 13 else "bridge")
 
     def levels(self):
         """a bit for each board pin"""
