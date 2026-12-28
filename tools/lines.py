@@ -243,3 +243,77 @@ class Plain(Line):
     def say_body(self):
         if self.s.stuff:
             self.b.mode(*self.tx(), *self.stuffing())
+
+
+class Halves(Line):
+    """a bit may flip in its middle"""
+
+    level = 0.5
+    ends = True
+
+    def setup(self):
+        super().setup()
+        self.ahead = self.T - self.T // 2       # from a middle to next bit
+        self.density = 2 / self.t
+
+    def room(self):
+        return self.t * (0.15 - 0.75 * self.s.error) - 0.5
+
+    def ready(self):
+        self.b.set("p", round(self.t * 0.75))
+        self.b.set("q", round(self.t / 2))
+
+    def delays(self):
+        self.b.set("p", self.ahead)
+        self.b.set("q", self.T // 2)
+
+
+class Manchester(Halves):
+    each = "p: ; edge: get"
+
+    def setup(self):
+        super().setup()
+        rise = self.s.kind == "rise"
+        self.out = "p: putn ; q: put" if rise else "p: put ; q: putn"
+        self.tail = self.t / 2
+        self.want = rise
+        # a first bit which starts at level rest shows no edge before its middle
+        if (self.s.lead[0] == 1) == (self.s.rest != rise):
+            self.late = self.t / 2
+
+    def lead(self, window):
+        b, bits = self.b, self.s.lead
+        b.mode(*self.rx("limit"))
+        b.set("q", round(self.t / 2))
+        if not self.late:
+            b.set("p", round(self.t / 4))
+            b.hear("do 1 { p: ; edge: get }", self.t / 2)
+            self.heard(1)
+            b.must("y", bits[0])
+        self.expect(bits[1:])
+
+
+class Biphase(Halves):
+    each = "edge: ; p: get"
+
+    def setup(self):
+        super().setup()
+        self.turned = self.s.kind == "0"
+        self.out = "p: dflip ; q: putn"
+        self.tail = self.t / 4
+        self.want = self.low
+
+    def nrz(self):
+        return ("nrzi",)
+
+    def tx(self):
+        return self.lsb, "nrzi"
+
+    def lead(self, window):
+        b, bits = self.b, self.s.lead
+        b.mode(*self.rx("nrzi", "limit"))
+        self.ready()
+        b.hear("do 1 { p: get }", self.t)
+        self.heard(1)
+        b.must("y", bits[0])
+        self.expect(bits[1:])
