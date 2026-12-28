@@ -20,6 +20,8 @@ import replay
 def edges(levels, rate, a, b, wires, most):
     """changes from sample a to b, first as levels of a program's wires with microseconds since a last change"""
     a, b = max(0, a), min(len(levels), b)
+    if a >= b:
+        return "outside of this recording"
     some = sum((levels[a:b] >> w & 1) << i for i, w in enumerate(wires))
     at = numpy.flatnonzero(some[1:] != some[:-1]) + 1
     gaps = numpy.diff(numpy.concatenate([[0], at]))
