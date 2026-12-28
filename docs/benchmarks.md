@@ -3,7 +3,7 @@
 Numbers of our chip come from simulation of our Verilog or from our layout and none comes from a board, while many numbers of other teams do. A higher number is better for rates, counts, shares and clock, and a lower number is better for times, steps, edges moved, cells and power.
 
 <!-- best -->
-Ours is ahead in 16 benchmarks, another design is ahead in 7, 5 are level and 3 are counted apart. Rates and times of ours come from [run 52262929703](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703).
+Ours is ahead in 15 benchmarks, another design is ahead in 8, 5 are level and 3 are counted apart. Rates and times of ours come from [run 52262929703](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703).
 
 | benchmark | ours | best of others | ahead |
 | --- | --- | --- | --- |
@@ -40,7 +40,7 @@ Ours is ahead in 16 benchmarks, another design is ahead in 7, 5 are level and 3 
 | hidden recordings | [195 of 320](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253277600), recordings of nine protocols with protocol, wires and rate hidden, first result, and 2 got a wrong name | none published |  |
 | recordings | not measured | 373 of 407, a program for a known protocol hears all words sigrok hears, [Chameleon][17] in simulation |  |
 | faults | [172 of 200](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52248781625), changes of one symbol drawn at random, of which 9 change nothing or build no chip | 3229 of 3474, 245 change nothing, [Lyrebird][12] in simulation | theirs |
-| clock | [63.1 MHz](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414), slow corner and 94.4 typical | 62.5 MHz, slow corner, [Tessera][16] in a layout | ours |
+| clock | [63.1 MHz](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414), slow corner and 94.4 typical | 65.3 MHz, slow corner and 106.1 typical, [Moirai][13] in a layout | theirs |
 | cells | [40096](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414), standard cells | 32312, standard cells, [Vernier 64][11] in a layout | theirs |
 | power | [8.89 mW](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52340811609), sends a uart at 50 MHz as Escapement does, since 37.8 mW in our layout report assume activity on every net and compare with no other design | 3.13 mW, sends a UART at 50 MHz, [Escapement][18] in a layout | theirs |
 
@@ -56,7 +56,7 @@ Ours is ahead in 16 benchmarks, another design is ahead in 7, 5 are level and 3 
 [10]: https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/README.md
 [11]: https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/README.md
 [12]: https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/README.md
-[13]: https://github.com/membaye/moiraitest/blob/fece1b4aa7003000f0ef1dfab7ce6f9f174692e1/README.md
+[13]: https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/README.md
 [14]: https://github.com/thomasgilbert481/tt_um_loom/blob/48c6a5d7ef1121d659829f6987852efcf1ac4fec/README.md
 [15]: https://github.com/MarcosAsh/protocol-emulator/blob/7cba4d36e0e73b7f309a75f43bc9c4984e66ebc3/README.md
 [16]: https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
@@ -85,6 +85,7 @@ Two teams measured different things in these benchmarks, so neither is ahead.
 | output step, input step | an edge of ours sits on a grid of one clock, while these designs delay an edge inside one clock with a row of gates |
 | programs | Loom counts more small programs |
 | faults | 19 of 191 real changes in [faults.csv](faults.csv) passed every quick test and proof, and 11 of these only change a level right after reset |
+| clock | we stopped once our layout met 60 MHz with 0.8 ns to spare, while Moirai compared more than 80 layouts for speed |
 | cells | 14 threads need more room than two engines |
 | power | a clock feeds all 14 threads at all times, so 8.85 of 8.89 mW flow with nothing to do |
 

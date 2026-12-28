@@ -5,7 +5,7 @@ uart send,Vernier 256,3 Mbaud,highest rate listed for both ends,simulation,,,,ht
 uart send,PRISM,3 Mbaud,echo with a USB serial adapter and no error,FPGA,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
 uart send,Tessera,3 Mbaud,highest of three rates tested,simulation,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
 uart send,Loom,1.5625 Mbaud,rate of its test,simulation,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/48c6a5d7ef1121d659829f6987852efcf1ac4fec/README.md
-uart send,Resolve Research,0.2304 Mbaud,highest rate on its bench,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/0e34ea3616ba05bf1cc3184dbd0ad0683b68a297/README.md
+uart send,Resolve Research,0.2304 Mbaud,highest rate on its bench,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/7fefd98ca721de4f5fc11e40336857a361481082/README.md
 uart send,Chameleon,7.5 Mbaud,fastest setting whose test passes,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/rates.md
 uart send,Cleo,4.5 Mbaud,its highest rate,simulation,,,,https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/README.md
 uart send,Four harts,3.125 Mbaud,18.4 million characters with none wrong,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/README.md
@@ -33,7 +33,7 @@ spi controller,Vernier 64,10 MHz,with a motion sensor,FPGA,,,,https://github.com
 spi controller,PRISM,15 MHz,739 frames with a flash chip and no error,FPGA,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
 spi controller,Tessera,3.75 MHz,all four modes,simulation,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
 spi controller,Loom,0.781 MHz,all four modes,simulation,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/48c6a5d7ef1121d659829f6987852efcf1ac4fec/README.md
-spi controller,Moirai,2.5 MHz,rate of its test,simulation,,,,https://github.com/membaye/moiraitest/blob/fece1b4aa7003000f0ef1dfab7ce6f9f174692e1/README.md
+spi controller,Moirai,2.5 MHz,rate of its test,simulation,,,,https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/README.md
 spi controller,Chameleon,5 MHz,fastest setting whose test passes,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/rates.md
 spi controller,Cleo,6.25 MHz,its highest rate,simulation,,,,https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/README.md
 spi controller,Four harts,25 MHz,its highest rate,simulation,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/README.md
@@ -48,7 +48,7 @@ spi target,Vernier 256,0.4 MHz,answers as a flash chip,simulation,,,,https://git
 spi target,PRISM,4 MHz,echo with a microcontroller and no error,FPGA,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
 spi target,Tessera,1.25 MHz,answers as a flash chip,simulation,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
 spi target,Loom,0.39 MHz,all four modes,simulation,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/48c6a5d7ef1121d659829f6987852efcf1ac4fec/README.md
-spi target,Moirai,1.9 MHz,rate of its test,simulation,,,,https://github.com/membaye/moiraitest/blob/fece1b4aa7003000f0ef1dfab7ce6f9f174692e1/README.md
+spi target,Moirai,1.9 MHz,rate of its test,simulation,,,,https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/README.md
 spi target,Chameleon,1.76 MHz,safe at every phase of its clock,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/rates.md
 spi target,Cleo,4 MHz,its highest rate,simulation,,,,https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/README.md
 spi target,Four harts,5.9 MHz,its highest rate,simulation,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/README.md
@@ -85,7 +85,7 @@ can,Vernier 256,0.5 Mbit/s,200 frames each way with a hard CAN controller,FPGA,,
 can,PRISM,0.5 Mbit/s,100 frames each way with a USB adapter,FPGA,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
 can,Tessera,0.5 Mbit/s,frames with checksum and answer,simulation,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
 can,Loom,0.5 Mbit/s,sender and receiver on two threads,simulation,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/48c6a5d7ef1121d659829f6987852efcf1ac4fec/README.md
-can,Moirai,0.5 Mbit/s,arbitration and retries,simulation,,,,https://github.com/membaye/moiraitest/blob/fece1b4aa7003000f0ef1dfab7ce6f9f174692e1/README.md
+can,Moirai,0.5 Mbit/s,arbitration and retries,simulation,,,,https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/README.md
 can,Chameleon,1 Mbit/s,fastest setting whose test passes,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/rates.md
 can,Cleo,1 Mbit/s,its highest rate,simulation,,,,https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/README.md
 can,Four harts,0.5 Mbit/s,35100 frames with none wrong,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/README.md
@@ -99,10 +99,10 @@ usb,Vernier 64,12 Mbit/s,host and device on two engines,FPGA,,,,https://github.c
 usb,Escapement,12 Mbit/s,typed 10 of 10 lines into a PC as a keyboard,FPGA,,,,https://github.com/parthDOOM/escapement/blob/2d7987a3d1c85ea2be36579b974bfd599c045d5f/fpga/tangprimer25k/README.md
 usb,Wirelingo,12 Mbit/s,a device at 48 MHz,simulation,,,,https://github.com/josusanmartin/wirelingo/blob/1979e4cb94c25347b3cf7331208c77603f3f3281/README.md
 usb,PRISM,12 Mbit/s,a computer found its device,FPGA,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
-usb,Resolve Research,1.5 Mbit/s,a PC found its keyboard,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/0e34ea3616ba05bf1cc3184dbd0ad0683b68a297/README.md
+usb,Resolve Research,1.5 Mbit/s,a PC found its keyboard,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/7fefd98ca721de4f5fc11e40336857a361481082/README.md
 usb,Tessera,1.5 Mbit/s,a Linux kernel found its mouse,simulation,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
 usb,Loom,1.5 Mbit/s,a mouse at 50 MHz,simulation,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/48c6a5d7ef1121d659829f6987852efcf1ac4fec/README.md
-usb,Moirai,12 Mbit/s,a host found its device,simulation,,,,https://github.com/membaye/moiraitest/blob/fece1b4aa7003000f0ef1dfab7ce6f9f174692e1/README.md
+usb,Moirai,12 Mbit/s,a host found its device,simulation,,,,https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/README.md
 usb,Chameleon,1.5 Mbit/s,packets,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/rates.md
 usb,Cleo,1.5 Mbit/s,a device at 48 MHz,simulation,,,,https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/README.md
 usb,Lyrebird,1.5 Mbit/s,a device with reports,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/docs/protocols.md
@@ -113,10 +113,10 @@ ethernet,asic2027,10 Mbit/s,hears frames of 60 to 508 bytes with 7 ns of jitter,
 ethernet,Vernier 256,10 Mbit/s,sends and receives,simulation,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/docs/protocols.md
 ethernet,Escapement,10 Mbit/s,sent 200 of 200 frames and received 69 of 69,FPGA,,,,https://github.com/parthDOOM/escapement/blob/2d7987a3d1c85ea2be36579b974bfd599c045d5f/fpga/tangprimer25k/README.md
 ethernet,PRISM,10 Mbit/s,frames on a switch and 41 of 41 received,FPGA,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
-ethernet,Resolve Research,10 Mbit/s,answered 47 of 48 requests of a PC,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/0e34ea3616ba05bf1cc3184dbd0ad0683b68a297/README.md
+ethernet,Resolve Research,10 Mbit/s,answered 47 of 48 requests of a PC,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/7fefd98ca721de4f5fc11e40336857a361481082/README.md
 ethernet,Tessera,10 Mbit/s,sent 200 of 200 frames and received 12000 of 12000,FPGA,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
 ethernet,Loom,10 Mbit/s,answers ARP and ping at 40 MHz,simulation,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/48c6a5d7ef1121d659829f6987852efcf1ac4fec/README.md
-ethernet,Moirai,10 Mbit/s,frames of 1518 bytes,simulation,,,,https://github.com/membaye/moiraitest/blob/fece1b4aa7003000f0ef1dfab7ce6f9f174692e1/README.md
+ethernet,Moirai,10 Mbit/s,frames of 1518 bytes,simulation,,,,https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/README.md
 ethernet,Cleo,10 Mbit/s,at 40 MHz,simulation,,,,https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/README.md
 ethernet,Four harts,10 Mbit/s,answered 1000 of 1000 pings of a PC,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/README.md
 ethernet,Lyrebird,10 Mbit/s,sends and receives frames of 1518 bytes,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/docs/protocols.md
@@ -172,10 +172,10 @@ reload,Wirelingo,100 ps,largest move of an edge of another core during a reload,
 reload,Lyrebird,0 clocks,no edge of a sound moved during five reloads,layout,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/README.md
 reload,Tessera,4 reloads,one engine while two others sent,FPGA,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
 reload time,asic2027,203 us,46 instructions come from a host at 7.5 Mbit/s and start,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
-reload time,Moirai,a few ms,one load over its host port,simulation,,,,https://github.com/membaye/moiraitest/blob/fece1b4aa7003000f0ef1dfab7ce6f9f174692e1/README.md
+reload time,Moirai,a few ms,one load over its host port,simulation,,,,https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/README.md
 programs at once,asic2027,14,threads on one shared pipeline,,,,,../src/top.v
-programs at once,Moirai,14,threads on one shared pipeline,,,,,https://github.com/membaye/moiraitest/blob/fece1b4aa7003000f0ef1dfab7ce6f9f174692e1/README.md
-programs at once,Resolve Research,5,lanes on one engine,,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/0e34ea3616ba05bf1cc3184dbd0ad0683b68a297/README.md
+programs at once,Moirai,14,threads on one shared pipeline,,,,,https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/README.md
+programs at once,Resolve Research,5,lanes on one engine,,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/7fefd98ca721de4f5fc11e40336857a361481082/README.md
 programs at once,Vernier 256,4,threads,,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/README.md
 programs at once,Escapement,4,threads,,,,,https://github.com/parthDOOM/escapement/blob/2d7987a3d1c85ea2be36579b974bfd599c045d5f/README.md
 programs at once,Loom,4,threads on one shared pipeline,,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/48c6a5d7ef1121d659829f6987852efcf1ac4fec/README.md
@@ -200,7 +200,7 @@ programs,Loom,345,programs,,,,,https://github.com/thomasgilbert481/tt_um_loom/bl
 programs,Cleo,112,programs for 130 pairs of protocol and role,,,,,https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/README.md
 programs,Four harts,183,program files,,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/docs/claims.md
 programs,Lyrebird,120,programs for 69 protocols,,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/README.md
-programs,Moirai,54,25 in assembly and 29 in SystemVerilog for 47 protocols,,,,,https://github.com/membaye/moiraitest/blob/fece1b4aa7003000f0ef1dfab7ce6f9f174692e1/docs/PROTOCOLS.md
+programs,Moirai,54,25 in assembly and 29 in SystemVerilog for 47 protocols,,,,,https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/docs/PROTOCOLS.md
 middle program,asic2027,46 instructions,median of all programs,,,,,../programs
 middle program,Vernier 256,55 instructions,median of all programs,,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/README.md
 middle program,Vernier 64,45 instructions,half of its programs for unfamiliar protocols hold no more,,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/docs/results.md
@@ -216,7 +216,7 @@ program memory,Escapement,1024 instructions,one memory of 32 bit words,,,,,https
 program memory,Wirelingo,768 instructions,three cores of 256,,,,,https://github.com/josusanmartin/wirelingo/blob/1979e4cb94c25347b3cf7331208c77603f3f3281/README.md
 program memory,Tessera,768 words,three engines of 256 for program and data,,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
 program memory,Loom,512 words,16 bits each for program and data,,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/48c6a5d7ef1121d659829f6987852efcf1ac4fec/README.md
-program memory,Moirai,512 instructions,shared by 14 threads,,,,,https://github.com/membaye/moiraitest/blob/fece1b4aa7003000f0ef1dfab7ce6f9f174692e1/README.md
+program memory,Moirai,512 instructions,shared by 14 threads,,,,,https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/README.md
 program memory,Chameleon,1024 words,shared by four engines,,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/writeup.md
 program memory,Cleo,512 words,shared by four engines,,,,,https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/README.md
 program memory,Four harts,2048 instructions,two cores of 1024,,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/README.md
@@ -242,8 +242,8 @@ last run,Four harts,31 of 31,14 known and 17 invented,simulation,,,,https://gith
 last run,Lyrebird,48 of 48,16 known and 32 invented,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/README.md
 last run,protocol-emulator,37 of 38,14 known with LIN in part and 24 invented,FPGA,,,,https://github.com/MarcosAsh/protocol-emulator/blob/7cba4d36e0e73b7f309a75f43bc9c4984e66ebc3/README.md
 naming,asic2027,840 of 864,"made traffic of nine protocols named by our chip alone, while 22 cases got no name and 2 a wrong one",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52339958698
-naming,Resolve Research,37 of 40,a PC names a signal from what its chip recorded,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/0e34ea3616ba05bf1cc3184dbd0ad0683b68a297/README.md
-naming,Resolve Research,40 of 40,second round after its listener was improved,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/0e34ea3616ba05bf1cc3184dbd0ad0683b68a297/README.md
+naming,Resolve Research,37 of 40,a PC names a signal from what its chip recorded,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/7fefd98ca721de4f5fc11e40336857a361481082/README.md
+naming,Resolve Research,40 of 40,second round after its listener was improved,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/7fefd98ca721de4f5fc11e40336857a361481082/README.md
 naming,Tessera,400 of 400,random line codes named by a PC,simulation,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
 naming,Chameleon,875 of 1000,random protocols a PC learned from recorded frames,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/learning/README.md
 hidden recordings,asic2027,195 of 320,"recordings of nine protocols with protocol, wires and rate hidden, first result, and 2 got a wrong name",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253277600
@@ -254,12 +254,12 @@ faults,asic2027,172 of 200,"changes of one symbol drawn at random, of which 9 ch
 faults,Vernier 256,1848 of 2190,42 did not compile and 300 have reasons,simulation,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/README.md
 faults,Vernier 64,1363 of 1379,13 change nothing and 3 are no valid Verilog,proof,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/README.md
 faults,Escapement,1059 of 1146,26 change nothing and 61 were left out,simulation,,,,https://github.com/parthDOOM/escapement/blob/2d7987a3d1c85ea2be36579b974bfd599c045d5f/docs/04-VERIFICATION.md
-faults,Moirai,26 of 40,"random changes against its model, of which 9 change nothing",simulation,,,,https://github.com/membaye/moiraitest/blob/fece1b4aa7003000f0ef1dfab7ce6f9f174692e1/README.md
+faults,Moirai,26 of 40,"random changes against its model, of which 9 change nothing",simulation,,,,https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/README.md
 faults,Loom,1191 of 1363,receiver only and 172 change nothing,simulation,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/48c6a5d7ef1121d659829f6987852efcf1ac4fec/README.md
 faults,Chameleon,682 of 687,527 of 527 around its engines and 155 of 160 inside,proof,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/writeup.md
 faults,Cleo,327 of 332,5 change nothing,proof,,,,https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/README.md
 faults,Lyrebird,3229 of 3474,245 change nothing,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/README.md
-faults,Resolve Research,234 of 241,planted by hand and 7 have reasons,simulation,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/0e34ea3616ba05bf1cc3184dbd0ad0683b68a297/docs/claims.json
+faults,Resolve Research,234 of 241,planted by hand and 7 have reasons,simulation,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/7fefd98ca721de4f5fc11e40336857a361481082/docs/claims.json
 clock,asic2027,63.1 MHz,slow corner and 94.4 typical,layout,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414
 clock,Vernier 256,60 MHz,slow corner,layout,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/README.md
 clock,Vernier 64,60 MHz,all corners,layout,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/README.md
@@ -267,10 +267,10 @@ clock,Escapement,61.8 MHz,slow corner and 97.8 typical,layout,,,,https://github.
 clock,Wirelingo,52.3 MHz,slow corner,layout,,,,https://github.com/josusanmartin/wirelingo/blob/1979e4cb94c25347b3cf7331208c77603f3f3281/README.md
 clock,PRISM,45 MHz,slow corner and 72 typical,layout,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
 clock,protocol-emulator,48 MHz,slow corner,layout,,,,https://github.com/MarcosAsh/protocol-emulator/blob/7cba4d36e0e73b7f309a75f43bc9c4984e66ebc3/README.md
-clock,Resolve Research,60 MHz,slow corner,layout,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/0e34ea3616ba05bf1cc3184dbd0ad0683b68a297/README.md
+clock,Resolve Research,60 MHz,slow corner,layout,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/7fefd98ca721de4f5fc11e40336857a361481082/README.md
 clock,Tessera,62.5 MHz,slow corner,layout,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
 clock,Loom,45 MHz,slow corner,layout,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/48c6a5d7ef1121d659829f6987852efcf1ac4fec/README.md
-clock,Moirai,62.2 MHz,slow corner and 100 typical,layout,,,,https://github.com/membaye/moiraitest/blob/fece1b4aa7003000f0ef1dfab7ce6f9f174692e1/README.md
+clock,Moirai,65.3 MHz,slow corner and 106.1 typical,layout,,,,https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/README.md
 clock,Chameleon,60 MHz,slow corner,layout,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/README.md
 clock,Cleo,50 MHz,slow corner,layout,,,,https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/README.md
 clock,Four harts,50 MHz,all corners,layout,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/README.md
@@ -285,7 +285,7 @@ cells,Escapement,42654,standard cells,layout,,,,https://github.com/parthDOOM/esc
 cells,Wirelingo,42981,standard cells,layout,,,,https://github.com/josusanmartin/wirelingo/blob/1979e4cb94c25347b3cf7331208c77603f3f3281/README.md
 cells,protocol-emulator,48649,standard cells,layout,,,,https://github.com/MarcosAsh/protocol-emulator/blob/7cba4d36e0e73b7f309a75f43bc9c4984e66ebc3/README.md
 cells,Loom,50136,standard cells,layout,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/48c6a5d7ef1121d659829f6987852efcf1ac4fec/README.md
-cells,Moirai,35687,standard cells,layout,,,,https://github.com/membaye/moiraitest/blob/fece1b4aa7003000f0ef1dfab7ce6f9f174692e1/README.md
+cells,Moirai,39865,standard cells,layout,,,,https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/README.md
 cells,Chameleon,39530,standard cells,layout,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/README.md
 cells,Cleo,33473,standard cells,layout,,,,https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/README.md
 power,asic2027,8.89 mW,"sends a uart at 50 MHz as Escapement does, since 37.8 mW in our layout report assume activity on every net and compare with no other design",layout,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52340811609
