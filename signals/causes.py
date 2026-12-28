@@ -80,7 +80,7 @@ def cause(row, case, root, after):
     if row["row"] == "spi without a low select":
         return "no select wire goes low", ""
     if row["row"] == "uart at another rate or word length":
-        known = any(abs(r - case.bits()) < .03 * r for r in readers.Nine.rates["uart"])
+        known = any(abs(r - case.bits()) < .03 * r for r in readers.Nine.rates["uart"] + readers.Nine.rare)
         return "a word of 7 or 9 bits" if known else "a rate outside our list", ""
     record = records.Record(pathlib.Path(root, case.path))
     levels = record.window(list(case.wires.values()), replay.BEFORE, after)

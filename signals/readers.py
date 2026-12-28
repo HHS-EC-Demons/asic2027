@@ -50,6 +50,8 @@ class Nine:
     frames = [[0xA0, 2, 0x4CD1, 0]]     # crc 15 of can
     rates = {"uart": [1000000, 921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600],
              "can": [500000, 250000, 125000, 100000, 83333]}
+    rare = [500000, 250000, 31250, 4800, 2400, 1200]            # of a uart, since version two
+    places = rates["uart"] + rates["can"] + [0, 0] + rare[2:]   # as an answer counts these
     kinds = ["uart", "spi", "i2c", "usb", "ethernet", "jtag", "swd", "ps2", "can"]
     # roles of clock, data and select, all as sigrok calls these
     roles = {"spi": ("clk", "data", "cs"), "i2c": (None, "sda", "scl"), "usb": ("dm", "dp", None), "uart": (None, "data", None),
@@ -68,8 +70,7 @@ class Nine:
         wires = {role: w - 20 for role, w in zip(Nine.roles[kind], fields) if role}
         if kind == "jtag":
             wires["tdi"] = 6 - sum(wires.values())
-        rates = Nine.rates["uart"] + Nine.rates["can"]
-        rate = rates[at & 31] if kind in ("uart", "can") else 0
+        rate = Nine.places[at & 31] if kind in ("uart", "can") else 0
         return Answer(kind, wires, rate, bool(at >> 15)), list(Nine.items(kind, traffic))
 
     @staticmethod
