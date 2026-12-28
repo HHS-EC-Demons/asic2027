@@ -414,3 +414,49 @@ class Circuit:
         reset = self.at(tile, key, "SR") if "SRUSEDMUX" in on else "1'b0"
         group = (*clock, enable, reset, "FFSYNC" in on)
         self.flops.setdefault(group, []).append((name, int(f"{half}.ZRST" not in on), d))
+
+    # ---- clocks
+    def clock(self, src):
+        """name of a clock at its root, through each buffer on its way"""
+        for _ in range(9):
+            need(isinstance(src, tuple), "a clock pin has", src)
+            tile, key, kind, pin = src
+            if pin in ("CLKOUT0", "CLKOUT1"):
+                return "clk" if pin == "CLKOUT0" else "clk50"
+            if kind.startswith("IOB33"):
+                return self.ports[tile, key]
+            if kind in ("BUFHCE", "BUFGCTRL"):
+                need(f"{kind}.{key}.IN_USE" in self.f.on.get(tile, ()), key, "is off")
+            need(kind in ("BUFHCE", "BUFGCTRL", "ILOGICE3"), "a clock comes from", *src)
+            src = self.pin(tile, key, {"BUFHCE": "I", "BUFGCTRL": "I0", "ILOGICE3": "D"}[kind])
+        raise Fault("a clock has no root")
+
+    def pll(self, tile, key, pin):
+        need(pin == "LOCKED", "logic uses pll pin", pin)
+        return "locked"
+
+    # ---- pads
+    def side(self, tile, key):
+        """what this half of a pad's tile is set to, a lower one has odd numbers and is called Y1"""
+        head = f"{key.split('_')[0]}_Y{int(self.db.site_of[tile, key][-1]) % 2}."
+        return {f[len(head):] for f in self.f.on.get(tile, ()) if f.startswith(head)}
+
+    def input(self, tile, key, pin):
+        need(pin == "O", "no input register is known", tile, key, pin)
+        on, d = self.side(tile, key), self.at(tile, key, "D")
+        need("IDELMUXE3.P1" in on, "an input goes through a delay at", tile, key)
+        return d if "ZINV_D" in on else self.assign(f"{tile}_{key}_O", other(d))
+
+    def output(self, tile, key, pin):
+        on = self.side(tile, key)
+        if pin == "OQ":
+            need({"OMUX.D1", "OQUSED"} <= on, tile, key, "gives no data", *on)
+            d, turn = self.at(tile, key, "D1"), "IS_D1_INVERTED" in on
+        else:
+            need(pin == "TQ" and "OSERDES.DATA_RATE_TQ.BUF" in on, tile, key, pin, "is unknown", *on)
+            d, turn = self.at(tile, key, "T1"), "ZINV_T1" not in on
+        return self.assign(f"{tile}_{key}_{pin}", other(d)) if turn else d
+
+    def pad(self, tile, key, pin):
+        need(pin == "I", "no pad pin", pin)
+        return f"pad_in[{self.pads[tile, key]}]"
