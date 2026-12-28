@@ -1,6 +1,11 @@
 // a drawing as strokes of a pen on a pad of COLS by ROWS dots, each stroke is a list of points and y goes down
+import { SAMPLES } from "./number.js";
+
 export const COLS = 128, ROWS = 96;
 export const PEN = 4.4; // half of what a stroke measures across
+
+// one of our own numbers in a relaxed hand
+export const written = (digit) => SAMPLES[digit].map((stroke) => stroke.map(([x, y]) => [COLS / 2 + (x - 0.5) * 80, ROWS / 2 + (y - 0.5) * 80]));
 
 const far = ([a, b], [c, d]) => Math.hypot(c - a, d - b);
 const long = (stroke) => stroke.reduce((sum, p, i) => sum + (i ? far(stroke[i - 1], p) : 0), 1); // a point counts too
