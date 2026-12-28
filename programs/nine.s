@@ -329,11 +329,11 @@ shift:  mode lsb tape
         claim x set 0           # an id begins with a one
         and x, 255
         claim x != 255          # and no maker has this number
-        do 15 { rise: get ; fall: issame }
+        do 14 { rise: get ; fall: issame }
         mov y, io
-        guard off
-        do 1 { rise: get }
-        shl z, io, 15
+        guard off               # tms may rise as this clock falls
+        do 2 { rise: get }
+        shl z, io, 14
         or y, z
         st y, [my+3]
         mov y, 6
