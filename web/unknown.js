@@ -42,6 +42,7 @@ function uart(sim, choice, bytes, say) {
 }
 
 // writes a message to a memory, then reads it back
+const PAGE = 8;
 function i2c(sim, choice, bytes, say) {
   const dev = new I2cController(sim, choice);
   new I2cMemory(sim, choice);
@@ -52,17 +53,25 @@ function i2c(sim, choice, bytes, say) {
       yield* dev.write(b);
     }
   }
+  // a memory takes one page of eight bytes at a time
+  const pages = Array.from({ length: Math.ceil(bytes.length / PAGE) }, (_, i) => [0x10 + i * PAGE, bytes.slice(i * PAGE, (i + 1) * PAGE)]);
   return function* () {
-    yield* write([0xa0], [0x10], ...bytes.map((b) => [b, letter(b)]));
-    yield* dev.stop();
-    yield* write([0xa0], [0x10]);
-    yield* write([0xa1]);
-    for (const [i, b] of bytes.entries()) {
-      const last = i === bytes.length - 1; // a controller says no to end a read
-      say(b << 1 | last, letter(b));
-      yield* dev.read(!last);
+    for (const [at, page] of pages) {
+      yield* write([0xa0], [at], ...page.map((b) => [b, letter(b)]));
+      yield* dev.stop();
+      yield PAUSE / 2;
     }
-    yield* dev.stop();
+    for (const [at, page] of pages) {
+      yield* write([0xa0], [at]);
+      yield* write([0xa1]);
+      for (const [i, b] of page.entries()) {
+        const last = i === page.length - 1; // a controller says no to end a read
+        say(b << 1 | last, letter(b));
+        yield* dev.read(!last);
+      }
+      yield* dev.stop();
+      if (at < pages.at(-1)[0]) yield PAUSE / 2;
+    }
   };
 }
 
