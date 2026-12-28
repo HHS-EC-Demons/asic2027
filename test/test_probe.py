@@ -9,7 +9,7 @@ from cocotb.triggers import First, Timer
 import i2c_bus
 import jtag
 import swd
-from board import Board
+from board import Board, now
 from chip import fresh
 
 DEBUG, FLASH, I2C = 1, 2, 3
@@ -165,3 +165,29 @@ async def nobody(dut, part):
     cocotb.start_soon(chatter())
     await search(c, part, 0xB0 if part == I2C else 0, STEP=20)
     assert await found(c) is None
+
+
+@cocotb.test()
+@cocotb.parametrize(seed=[1, 2])
+async def whole_board(dut, seed):
+    """8 test points of a board with a debug port, a flash and a sensor, and wires with a name are left alone"""
+    c, b = await setup(dut)
+    w = order(seed, 8)
+    swd.CLK, swd.DIO, i2c_bus.SCL, i2c_bus.SDA = w[:4]
+    cocotb.start_soon(Port(b).run())
+    cocotb.start_soon(i2c_bus.Memory(b, 0x68).run())
+    cocotb.start_soon(Flash(b, *w[4:], 0xC22018).run())
+    t = now()
+    await search(c, DEBUG)
+    assert await found(c) == (2, w[0] | w[1] << 4, SWD_ID)
+    assert await found(c) is None
+    known = 1 << w[0] | 1 << w[1]
+    await c.push(0, [FLASH | known << 8])
+    assert await found(c) == (3, w[4] | w[5] << 4 | w[6] << 8 | w[7] << 12, 0xC22018)
+    assert await found(c) is None
+    known = 0xFF ^ 1 << w[2] ^ 1 << w[3]
+    await c.push(0, [I2C | known << 8])
+    assert await found(c) == (4, w[2] | w[3] << 4, 0x68)
+    assert await found(c) is None
+    cocotb.log.info(f"three devices on 8 wires after {(now() - t) / 1e9:.1f} ms")
+    assert (await c.status())["late"] == 0
