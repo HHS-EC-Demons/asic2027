@@ -23,7 +23,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {name: arty, options: BOARD=arty LONG=1}
           - {name: acorn, options: BOARD=acorn}
+          - {name: basys3, options: BOARD=basys3}
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
