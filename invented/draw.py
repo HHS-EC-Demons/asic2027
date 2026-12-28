@@ -122,3 +122,63 @@ def attempt(d):
         p["stuff"] = [d.between(3, 7), "equal" if code == "plain" else "zeros" if p["kind"] == [1] else "ones"]
     if d.chance(35 if code == "uart" else 20):
         p["parity"] = d.pick("even", "odd")
+
+    # ---- what a frame holds ----
+    p["send"], p["reply"] = [], []
+    checked = d.chance(75)
+    if checked:
+        p["check"] = check(d, p, char)
+    head = []
+    if d.chance(50):
+        bits = field(d, 0, char, 3, 16)
+        head.append(("to", bits, "", f"={d.below(1 << bits)}"))
+    if d.chance(60):
+        head.append(("op", field(d, 0, char, 1, 8), "", ""))
+    if d.chance(20):
+        head.append(("seq", field(d, 0, char, 2, 12), "", ""))
+    size = d.weigh(count=55, fixed=30, none=15)
+    reads = two_way and d.chance(50)
+    if reads:
+        head.append(("reg", field(d, 0, char, 3, 16), "", ""))
+    if size == "count":
+        bits = field(d, 0, char, 3, 8)
+        low = d.pick(0, 1, 1, 1)
+        high = min((1 << bits) - 1, d.between(2, 16))
+        head.append(("count", bits, "", f"={low}..{max(high, low + 1)}"))
+    head = sorted(head, key=lambda f: d.below(1 << 20))
+    word = d.pick(8, 8, 8, 16, 16, 0, 0, 0, 0, 0) or d.between(3, 32)
+    if char:
+        word = char * d.between(1, 32 // char if char == 8 else 2)
+    plus = d.pick("", "", "", "+1") if size == "count" else ""
+    times = f"*count{plus}" if size == "count" else f"*{d.between(1, 8)}"
+    if not reads and size != "none" or not head:
+        if size == "none":
+            size, times = "fixed", f"*{d.between(1, 8)}"
+        head.append(("word", word, times, ""))
+        echo = d.chance(40)
+        if two_way and echo:
+            how = d.pick("word", f"word^{d.below(1 << min(word, 16))}", f"word+{d.below(1 << word)}" if word <= 16 else "word")
+            p["reply"].append(("word", word, times, "=" + how))
+    elif reads:
+        far = d.pick("", "", "+1")
+        p["reply"].append(("word", word, times if size != "none" else "", f"=memory[reg{far}]"))
+    p["send"] = head
+    if two_way:
+        extra = []
+        for name, bits, _, value in head:
+            if name in ("to", "op", "seq") and d.chance(50):
+                how = d.pick(name, name, f"{name}^{d.below(1 << bits)}", f"{name}+1")
+                extra.append((name, bits, "", "=" + how))
+        if d.chance(40):
+            bits = field(d, 0, char, 2, 8)
+            extra.append(("status", bits, "", f"={d.below(1 << bits)}"))
+        p["reply"] = extra + p["reply"]
+        if not p["reply"]:
+            bits = field(d, 0, char, 4, 8)
+            p["reply"] = [("status", bits, "", f"={d.below(1 << bits)}")]
+        p["after"] = turn(d, p)
+    if checked:
+        p["send"].append("check")
+        if two_way and d.chance(90):
+            p["reply"].append("check")
+    return sane(d, p)
