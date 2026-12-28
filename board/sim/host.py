@@ -161,7 +161,7 @@ def main():
         headers(where)
         registers(where)
         os.environ["PATH"] = f"{where}:{os.environ['PATH']}"
-        stub(where, "pinctrl", "test $1 = lev && echo 1")
+        stub(where, "pinctrl", "test $1 != lev || echo 1")
         stub(where, "fuser", "exit 1")
         stub(where, "gpiodetect", "echo 'gpiochip0 [pinctrl-rp1] (54 lines)'")
         stub(where, "openFPGALoader", "echo 'ir: 1 isc_done 1 isc_ena 0 init 1 done 1'")
