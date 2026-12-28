@@ -119,3 +119,85 @@ def names_in(expr):
         if isinstance(term, tuple):
             out |= names_in(term[1]) if term[0] == "memory" else {term[1]}
     return out
+
+
+class Sheet:
+    """a description, read and checked"""
+
+    def __init__(self, text):
+        said = {}
+        for no, line in enumerate(text.splitlines(), 1):
+            words = line.split("#", 1)[0].split()
+            if not words:
+                continue
+            if words[0] not in KEYS:
+                raise Mistake(f"line {no} starts with {words[0]}, use one of {' '.join(sorted(KEYS))}")
+            if words[0] in said:
+                raise Mistake(f"line {no} says {words[0]} twice")
+            if len(words) < 2:
+                raise Mistake(f"line {no} says nothing after {words[0]}")
+            said[words[0]] = words[1:]
+        for k in ("wires", "code", "rate", "send"):
+            if k not in said:
+                raise Mistake(f"a description needs a line {k}")
+        self.wires = said["wires"]
+        if len(set(self.wires)) != len(self.wires) or not set(self.wires) <= WIRES or "data" not in self.wires:
+            raise Mistake("wires take data, and select, clock or back if there are any")
+        self.code, *more = said["code"]
+        self.read_code(more)
+        if (self.code == "clock") != ("clock" in self.wires):
+            raise Mistake("a clock wire goes with code clock and with no other")
+        self.rate = number(said["rate"][0])
+        self.error = float(said["rate"][1].rstrip("%")) / 100 if len(said["rate"]) > 1 else 0.01
+        self.rest = said.get("rest", ["high"])[0] == "high"
+        self.low_first = said.get("order", ["high"])[0] == "low"
+        self.parity = {"even": 0, "odd": 1}[said["parity"][0]] if "parity" in said else None
+        self.stuff = None
+        if "stuff" in said:
+            self.stuff = number(said["stuff"][0]), said["stuff"][1] if len(said["stuff"]) > 1 else ""
+            if self.stuff[1] not in ("ones", "zeros", "equal") or self.stuff[0] < 2:
+                raise Mistake("stuff needs a run of 2 or more and ones, zeros or equal")
+        self.select = None
+        if ("select" in said) != ("select" in self.wires):
+            raise Mistake("a wire select and a line select go together")
+        if "select" in said:
+            w = said["select"] + ["1", "1"]
+            self.select = (w[0] == "high", number(w[1]), number(w[2]))
+        self.gap = number(said.get("gap", ["8"])[0])
+        self.check = Check(said["check"]) if "check" in said else None
+        self.lead = []
+        if "lead" in said:
+            words = said["lead"]
+            self.lead = [number(w) for w in words] if self.code == "pulse" else [int(b, 2) for b in "".join(words)]
+        self.check_lead()
+        self.send = self.fields(said["send"], None)
+        self.reply, self.after = [], (0, 0)
+        if "reply" in said:
+            words = said["reply"]
+            if words[0] == "after" and len(words) > 2:
+                a, _, b = words[1].partition("..")
+                self.after = number(a), number(b or a)
+                words = words[2:]
+            else:
+                raise Mistake("a reply starts with after and a time in bits, such as after 2..6")
+            self.reply = self.fields(words, {f.name: f for f in self.send if f.name})
+        if "back" in self.wires and not self.reply:
+            raise Mistake("a wire back needs a line reply")
+
+    def read_code(self, more):
+        self.kind = more[0] if more else ""
+        self.char, self.stop, self.pulse = 0, 1, None
+        if self.code in KINDS:
+            if self.kind not in KINDS[self.code]:
+                raise Mistake(f"code {self.code} needs {' or '.join(KINDS[self.code])}")
+        elif self.code == "uart":
+            self.char = number(self.kind)
+            if len(more) == 3 and more[1] == "stop":
+                self.stop = number(more[2])
+        elif self.code == "pulse":
+            self.pulse = [number(w) for w in more if w != "stop"]
+            self.stop = self.pulse.pop() if "stop" in more else 0
+            if len(self.pulse) != 4 or min(self.pulse) < 1:
+                raise Mistake("code pulse needs four numbers, mark and space of a 0, then of a 1")
+        elif self.code != "plain":
+            raise Mistake(f"code {self.code} is unknown")
