@@ -2000,6 +2000,22 @@ ask("pin beside a listener that polls", """
 poll:   do 1 { p: }
         jmp poll
 """, end=3000)
+ask("spawn beside a level on its way", """
+        wire in=tape0 ck=tape0 out=uo0
+        mark ui0
+        do 1 { now: d0 }
+        mov q, 250
+        do 1 { q: }
+        mode tape
+        rewind 1
+        do 1 { now: d1 }        # goes out once play is in real time
+        spawn other
+        do 1 { now: d0 }
+        rewind 128
+        do 1 { rise: }
+        halt
+other:  do 1 { rise: }          # and never from here
+""", {"ui0": [900]}, end=1500)
 for at in 2060, 2079, 2080, 2081, 2100:
     ask(f"rewind at {at}, beside a 512th change", """
         mark ui0
