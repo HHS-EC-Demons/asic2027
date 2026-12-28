@@ -4,8 +4,10 @@
 import fcntl
 import glob
 import os
+import re
 import select
 import struct
+import subprocess
 import sys
 import termios
 import time
@@ -250,3 +252,35 @@ class Bench:
 
     def status(self):
         return dict(zip(["alive", "alone", "late", "queues", "irq", "version", "tape"], self.fetch([0x80], 7)))
+
+
+class Usb:
+    """usb sockets of this computer, whose system finds a keyboard by itself"""
+
+    def finds(self, vendor, product, seconds):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if (vendor, product) in self.parts():
+                return True
+            time.sleep(0.2)
+        return False
+
+    def parts(self):
+        """vendor and product of all parts on its sockets"""
+        if sys.platform == "darwin":
+            text = subprocess.run(["ioreg", "-p", "IOUSB", "-l", "-w0"], stdout=subprocess.PIPE, text=True).stdout
+            seen = [[re.search(rf'"{k}" = (\d+)', part) for k in ("idVendor", "idProduct")]
+                    for part in text.split("+-o ")]
+            return {tuple(int(v[1]) for v in pair) for pair in seen if all(pair)}
+        out = set()
+        for d in glob.glob("/sys/bus/usb/devices/*/idVendor"):
+            try:
+                with open(d) as v, open(d.replace("idVendor", "idProduct")) as p:
+                    out.add((int(v.read(), 16), int(p.read(), 16)))
+            except OSError:         # part left while we looked
+                pass
+        return out
+
+    def turn(self, seconds):
+        """time for its system to notice keys"""
+        time.sleep(seconds)
