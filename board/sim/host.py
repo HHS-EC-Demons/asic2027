@@ -129,7 +129,7 @@ def main():
         with open(os.path.join(where, logs[0])) as f:
             text = f.read()
         print(text)
-        assert p.returncode == 0 and "1 passed" in p.stdout and "fake loader got -b arty" in text and seen.count(b"V") == 1
+        assert p.returncode == 0 and "1 passed" in p.stdout and "fake loader got -b" in text and seen.count(b"V") == 1
 
 
 if __name__ == "__main__":

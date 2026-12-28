@@ -11,14 +11,14 @@
 #include <string>
 #include <vector>
 
-#include "Varty.h"
+#include "Vboard.h"
 #include "pads.h"
 #include "verilated.h"
 
 using std::string;
 using std::vector;
 
-static Varty* top;
+static Vboard* top;
 static uint64_t now = 0;
 
 // ---- wires, a net holds pads of our fpga and drivers of all other parts
@@ -36,6 +36,7 @@ static string where;
 static void moved(int net, int level);
 
 static int level(int d) { return nets[net_of[d]].level; }
+static int at(int pad) { return pad < 0 ? -2 : net_of[pad]; }  // a board may lack a pad
 
 static void settle(int n) {
     Net& w = nets[n];
@@ -239,9 +240,9 @@ static void pin(int g) {
 }
 
 static void moved(int n, int v) {
-    if (n == net_of[P_flash_cs]) flash.select();
-    if (n == net_of[P_flash_clk]) flash.clock(v);
-    if (n == net_of[P_phy_mdc] && v) phy.clock();
+    if (n == at(P_flash_cs)) flash.select();
+    if (n == at(P_flash_clk)) flash.clock(v);
+    if (n == at(P_phy_mdc) && v) phy.clock();
     if (watch) {
         uint32_t g = gpio();
         if (seen.empty() || seen.back().second != g) seen.push_back({now, g});
@@ -288,16 +289,17 @@ static uint8_t spi_byte(uint8_t b, int half, int md) {
     }
     return in;
 }
+static int d_sda = D_GPIO + 2, d_scl = D_GPIO + 3;
 static void scl(int v, int half) {
-    drive(D_GPIO + 3, v ? NONE : 0);
-    for (int i = 0; v && !level(D_GPIO + 3) && i < 30000; i++) step();
+    drive(d_scl, v ? NONE : 0);
+    for (int i = 0; v && !level(d_scl) && i < 30000; i++) step();
     run(half);
 }
 static int i2c_bit(int v, int half) {
-    drive(D_GPIO + 2, v ? NONE : 0);
+    drive(d_sda, v ? NONE : 0);
     run(half / 2);
     scl(1, half);
-    int got = level(D_GPIO + 2);
+    int got = level(d_sda);
     scl(0, half - half / 2);
     return got;
 }
@@ -320,7 +322,7 @@ static vector<uint8_t> unhex(const string& s) {
 
 int main(int argc, char** argv) {
     Verilated::commandArgs(argc, argv);
-    top = new Varty;
+    top = new Vboard;
     for (int d = 0; d < DRIVERS; d++) {
         net_of[d] = -1;
         value[d] = NONE;
@@ -332,6 +334,7 @@ int main(int argc, char** argv) {
         nets[p].by = {p};
     }
     auto add = [](int d, int p) {
+        if (p < 0) return;
         net_of[d] = net_of[p];
         nets[net_of[p]].by.push_back(d);
     };
@@ -431,23 +434,25 @@ int main(int argc, char** argv) {
             out = hex(v);
         } else if (cmd == "i2c") {  // S start, P stop, two hex digits write, r read, n read last
             int half;
-            in >> half;
+            in >> d_sda >> d_scl >> half;
+            d_sda += D_GPIO;
+            d_scl += D_GPIO;
             string t;
             out = "";
             while (in >> t) {
                 if (t == "S") {
-                    drive(D_GPIO + 2, NONE);
+                    drive(d_sda, NONE);
                     run(half / 2);
                     scl(1, half);
-                    drive(D_GPIO + 2, 0);
+                    drive(d_sda, 0);
                     run(half);
                     scl(0, half / 2);
                     out += " S";
                 } else if (t == "P") {
-                    drive(D_GPIO + 2, 0);
+                    drive(d_sda, 0);
                     run(half / 2);
                     scl(1, half);
-                    drive(D_GPIO + 2, NONE);
+                    drive(d_sda, NONE);
                     run(2 * half);
                     out += " P";
                 } else if (t == "r" || t == "n") {

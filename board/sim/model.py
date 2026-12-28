@@ -11,8 +11,7 @@ KHZ = 30000
 class World:
     """one running simulation"""
 
-    def __init__(self, exe, pads, wires):
-        self.pads = pads
+    def __init__(self, exe, wires):
         self.sim = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
         for w in wires:
             self.do(*w)
@@ -44,6 +43,11 @@ def chicago(first, crossed=True):
         else:
             seen[g] = first + i
     return out + [("gpio", g, p) for g, p in seen.items()]
+
+
+def adelaide(first):
+    """two spare wires between an acorn and a raspberry pi 5 of another public bench"""
+    return [("gpio", 3, first), ("gpio", 4, first + 1)]
 
 
 def desk(first):
@@ -97,8 +101,8 @@ class Pi:
     real = False
     khz = 100
 
-    def __init__(self, world):
-        self.world = world
+    def __init__(self, world, sda, scl):
+        self.world, self.sda, self.scl = world, sda, scl
 
     def free(self):
         for g in range(2, 28):
@@ -126,7 +130,7 @@ class Pi:
             read = isinstance(p, int)
             ops += ["S", f"{addr << 1 | read:02x}"]
             ops += ["r"] * (p - 1) + ["n"] if read else [f"{b:02x}" for b in p]
-        got = self.world.do("i2c", round(KHZ / self.khz / 2), *ops, "P").split()
+        got = self.world.do("i2c", self.sda, self.scl, round(KHZ / self.khz / 2), *ops, "P").split()
         out, at = [], 0
         for p in parts:
             read = isinstance(p, int)

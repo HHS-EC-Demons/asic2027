@@ -8,7 +8,8 @@ import json
 import sys
 
 WIDE = 96       # ports pad_in, pad_out and pad_t always have this many bits
-SKIP = {"clk100", "phy_clk"}
+SKIP = {"clk100", "clk200_p", "clk200_n", "phy_clk"}
+USED = ["rx", "tx", "pmod", "spare", "flash_cs", "flash_mosi", "flash_miso", "phy_mdc", "phy_mdio", "phy_rst_n"]
 KEEP = {"RAM_MODE", "RAM_EXTENSION_A", "RAM_EXTENSION_B", "WRITE_MODE_A", "WRITE_MODE_B", "DOA_REG", "DOB_REG"}
 
 
@@ -41,7 +42,7 @@ def main():
     fresh = 1 + max(b for c in top["cells"].values() for bits in c["connections"].values()
                     for b in bits if isinstance(b, int))
     fresh = max(fresh, 1 + max(b for p in top["ports"].values() for b in p["bits"] if isinstance(b, int)))
-    into = list(range(fresh, fresh + WIDE))
+    into = list(range(fresh + 1, fresh + 1 + WIDE))
     out, off = ["0"] * WIDE, ["1"] * WIDE
     clocks = {}
     for cell, c in list(top["cells"].items()):
@@ -52,8 +53,8 @@ def main():
             pad = len(pads) - 1
             out[pad], off[pad] = w["USRCCLKO"], w["USRCCLKTS"]
         elif kind == "PLLE2_BASE":
-            clocks = {"clk": w["CLKOUT0"], "clk50": w["CLKOUT1"], "locked": w["LOCKED"]}
-        elif kind in ("IBUF", "OBUF", "OBUFT", "IOBUF"):
+            clocks = {"clk": w["CLKOUT0"], "clk50": w.get("CLKOUT1", fresh), "locked": w["LOCKED"]}
+        elif kind in ("IBUF", "IBUFDS", "OBUF", "OBUFT", "IOBUF"):
             if pad is not None:
                 if kind != "IBUF":
                     out[pad], off[pad] = w["I"], w.get("T", "0")
@@ -79,9 +80,9 @@ def main():
         json.dump({"creator": "pads.py", "modules": {name: top}}, f)
     with open(header, "w") as f:
         f.write(f"// written by pads.py\nstatic const int PADS = {len(pads)};\n")
-        for i, (port, bit) in enumerate(pads):
-            if bit == 0:
-                f.write(f"static const int P_{port} = {i};\n")
+        first = {port: i for i, (port, bit) in enumerate(pads) if bit == 0}
+        for port in [*USED, "flash_clk"]:
+            f.write(f"static const int P_{port} = {first.get(port, -1)};\n")
     print(f"{len(pads)} pads, {len(top['cells'])} cells left")
 
 
