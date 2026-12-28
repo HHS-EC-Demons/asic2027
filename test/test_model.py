@@ -2066,6 +2066,20 @@ other:  mov p, 100
         do 1 { p: }
         mark ui0                # which is low
 """, {"ui0": [400]})
+for speed, up in itertools.product((1, 8, 32), (49, 50, 51)):
+    ask(f"high for 50 clocks on tape at speed {speed}, {up} seen", f"""
+        wire in=tape0 ck=tape0
+        mov p, 1500
+        mark ui0
+        mode tape
+        do 1 {{ p: }}
+        rewind {speed}
+        mov p, 50
+        do 1 {{ fall: }}
+        do 1 {{ high: }}
+        mov x, 1
+        st x, [0]
+""", {"ui0": [200, 300, 300 + up]}, high=("ui0",), end=4000)
 ask("an edge right after a last event", """
         wire in=tape0 ck=tape0
         mode tape
@@ -2076,6 +2090,21 @@ ask("an edge right after a last event", """
         mov x, t
         st x, [0]
 """, {"ui0": [100, 161, 400]})
+for speed in 1, 2, 4, 8:
+    ask(f"samples between edges at speed {speed}", f"""
+        wire in=tape0 ck=tape0
+        mode tape
+        mov p, 1200
+        mark ui0
+        do 1 {{ p: }}
+        rewind {speed}
+        mov p, 30
+        mov y, 0
+loop:   do 1 {{ edge: ; p: get }}
+        add y, 1
+        st y, [0]
+        jmp loop
+""", {"ui0": [300 + 40 * i for i in range(20)]}, end=4000)
 ask("rewind beside another listener", """
         wire in=tape0 ck=tape0
         mode tape

@@ -15,7 +15,8 @@ module thread #(
     input wire [ 7:0] t_step,  // clocks of tape time passing on this clock
     input wire        t_moves, // tape takes a step on this clock
     input wire        t_back,  // or goes back to a marked moment
-    input wire [ 3:0] t_was,   // levels on tape just before its last step ended
+    input wire        t_wide,  // its last step took more than one clock
+    input wire [ 3:0] t_was,   // levels on tape just before that step ended
     input wire        act,     // may touch real wires
 
     // take over this slot, either clean or to be filled with a copy of another thread
@@ -147,6 +148,8 @@ module thread #(
   // counting stops at 65534, or up to 254 sooner in tape time, which moves in steps
   wire far = hit & (&ago[15:8]) & (m_tape | (&ago[7:1]));
   wire ck_edge = ck ^ ck_was;
+  // a step of play went past this event, which gets levels from before that step ended
+  wire passed = m_tape & t_wide & hit & (|ago[15:0]) & (is_time | (is_high & ck_was));
   reg fire0;
   always @* begin
     case (trig)
@@ -156,16 +159,16 @@ module thread #(
       T_RISE:  fire0 = ck & ~ck_was;
       T_FALL:  fire0 = ~ck & ck_was;
       T_EDGE:  fire0 = ck_edge;
-      T_HIGH:  fire0 = ck & hit;
+      T_HIGH:  fire0 = (ck & hit) | passed;
       default: fire0 = 1'b1;
     endcase
   end
   wire resync = m_sync & is_time & ck_edge & ~fire0;
-  wire hold_high = is_high & ~ck;
+  wire hold_high = is_high & ~ck & ~passed;
 
   // ---- sample and claims ----
   // edges read data from one clock earlier, before its sender can change
-  wire raw = is_edge ? in_was : in;
+  wire raw = (is_edge | passed) ? in_was : in;
   wire bit_in = m_nrzi ? ~(raw ^ ls) : raw;
   wire [3:0] idx = m_lsb ? (n + 4'd1 - rem[3:0]) : (rem[3:0] - 4'd1);
   wire dr_bit = dr[idx];
@@ -206,7 +209,7 @@ module thread #(
       3'd4: bad0 = bit_in ^ tx_bit;
       3'd5: bad0 = raw ^ ls;
       3'd6: bad0 = ~(raw ^ ls);
-      default: bad0 = ~(raw ^ ck);
+      default: bad0 = ~(raw ^ (passed ? ck_was : ck));
     endcase
   end
 
@@ -245,7 +248,8 @@ module thread #(
   wire clear = event_now & (far | (p_bad ? ~due : from_now));
   wire waits = next & ~(arm & far);  // after so long any event is overdue
   wire [15:0] wait_n = (p & {16{waits & use_p}}) | (q & {16{waits & use_q}});
-  wire [7:0] tick = (far & ~event_now) ? 8'd0 : m_tape ? t_step : 8'd1;
+  // a step of play ends at a change, so its last clock is where `high` begins to count
+  wire [7:0] tick = (far & ~event_now) ? 8'd0 : (m_tape & ~(re_p & ~p_bad)) ? t_step : 8'd1;
   wire [16:0] ago_n = (ago & {17{~clear}}) - {1'b0, wait_n} + {9'd0, tick} + {16'd0, fill & fill_lag & ~far};
 
   // ---- drive ----

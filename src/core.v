@@ -58,7 +58,7 @@ module core #(
   wire [15:0] tn;
   wire [7:0] t_step;
   wire [3:0] tl, t_was;
-  wire t_live, t_ok, t_moves;
+  wire t_live, t_ok, t_moves, t_wide;
   wire [23:0] pin = {tl, out_val[19:16] | ~out_oe[19:16], pad_in};
 
   // ---- thread slots ----
@@ -126,6 +126,7 @@ module core #(
           .t_step    (t_step),
           .t_moves   (t_moves),
           .t_back    (x_back),
+          .t_wide    (t_wide),
           .t_was     (t_was),
           .act       (act[g]),
           .load      (load[g]),
@@ -576,6 +577,7 @@ module core #(
       .moves  (t_moves),
       .tl     (tl),
       .tw     (t_was),
+      .wide   (t_wide),
       .live   (t_live),
       .ok     (t_ok),
       .lost   (s_tape[11]),

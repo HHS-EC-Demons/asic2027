@@ -26,6 +26,7 @@ module tape (
     output wire        moves,    // a step on this clock, maybe of no time
     output reg  [ 3:0] tl,    // levels seen by listeners, after a last step
     output reg  [ 3:0] tw,    // and just before that step ended
+    output reg         wide,  // it took more than one clock
     output reg         live,
     output wire        ok,    // marked moment is still on tape
     output reg         lost,  // a listener fell 511 changes behind
@@ -127,14 +128,14 @@ module tape (
       {ev, get} <= 2'b00;
       k <= 3'd3;
       tn <= 16'd0;
-      {tl, tw} <= 8'd0;
+      {tl, tw, wide} <= 9'd0;
       live <= 1'b1;
     end else if (back) begin
       rd <= mptr;
       off <= moff;
       {ev, get} <= 2'b00;
       k <= step;
-      {tl, tw} <= {mlv, mlw};
+      {tl, tw, wide} <= {mlv, mlw, 1'b0};
       live <= 1'b0;
     end else if (drop) begin
       rd <= wr;
@@ -143,7 +144,7 @@ module tape (
       live <= 1'b0;
     end else begin
       tn <= tn + {8'd0, tn_step};
-      if (moves) tw <= fresh & (live | catch_up) ? lv_n : tl;  // other wires are no edge
+      if (moves) {tw, wide} <= {fresh & (live | catch_up) ? lv_n : tl, |tn_step[7:1]};  // other wires are no edge
       get <= fetch;
       if (get) begin
         e  <= q;
