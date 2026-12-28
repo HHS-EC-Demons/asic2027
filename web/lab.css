@@ -41,6 +41,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .tick input { width: 20px; height: 20px; accent-color: var(--gold); }
 .wide { flex: 1 1 200px; }
 .buttons, .pair { display: flex; gap: 8px; }
+#device .buttons { margin-left: auto; } /* same place for each device */
 
 .bar { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .bar button { height: var(--tall); padding-block: 0; }
@@ -67,6 +68,7 @@ summary::marker { color: var(--gold); }
 #bytes { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 #bytes li { display: grid; justify-items: center; min-width: 34px; padding: 4px 5px; border-radius: 8px; background: var(--page); font: var(--mono); font-size: 12px; color: var(--dim); }
 #bytes span { font: 700 18px/1.2 var(--font); color: var(--silk); min-height: 1.2em; }
+#bytes li:not(:has(span)) { font-size: 16px; color: var(--silk); }
 #log { list-style: none; padding: 0; margin-top: 12px; max-height: 420px; overflow-y: auto; }
 #log button { display: grid; grid-template-columns: 82px minmax(0, 1fr) minmax(0, 1.4fr); gap: 0 12px; width: 100%; text-align: left; background: none; color: inherit; padding: 6px 8px; font-size: 15px; font-weight: 500; line-height: 1.35; }
 #log button:hover { background: var(--field); }
@@ -95,7 +97,7 @@ th, td { padding: 2px 18px 2px 0; white-space: nowrap; }
   textarea { height: 320px; }
 }
 @media (max-width: 700px) {
-  #verdict { min-height: 2.3em; } /* its longest text has two lines here */
+  #verdict { min-height: 3.45em; } /* its longest text has three lines here */
   .panel { padding: 12px; }
   .buttons { flex: 1 1 100%; }
   .buttons button { flex: 1; }
