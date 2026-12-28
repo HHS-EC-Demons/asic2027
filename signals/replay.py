@@ -17,6 +17,7 @@ import hashlib
 import os
 import pathlib
 import random
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -297,11 +298,13 @@ def table(rows):
         clean = [r for r in good if int(r["sent"] or 0) and not any(int(r[k]) for k in ("missing", "wrong", "extra"))]
         words = ["sent", "missing", "wrong", "extra"] + ["their_missing", "their_wrong", "their_extra"] * harm
         rest = [r for r in rs if r["verdict"] != "right"]
-        named.append(first + [n["right"], n["wrong"], n["undecided"], len(clean)]
+        ms = [float(r["ms"]) for r in good]
+        named.append(first + [n["right"], n["wrong"], n["undecided"], f"{statistics.median(ms):.3g} ms" if ms else "", len(clean)]
                      + [sum(int(r[k] or 0) for r in good) for k in words] + [sum(int(r["sent"] or 0) for r in rest)])
         why.append([damage] * harm + [name] + [sum(cause(r) == c for r in rest) for c in CAUSES])
     first = ["damage"] * harm + ["traffic", "devices", "recordings"]
-    grid(first + ["right", "wrong", "no name", "every word right", "words sent", "missing", "wrong words", "extra"]
+    grid(first + ["right", "wrong", "no name", "middle time to a right name", "every word right",
+                  "words sent", "missing", "wrong words", "extra"]
          + ["missing by sigrok", "wrong by sigrok", "extra by sigrok"] * harm + ["words without a right name"], named)
     if others:
         grid(first + ["no name", "a wrong name", "a right name"], others)
