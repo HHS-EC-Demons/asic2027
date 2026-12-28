@@ -1,6 +1,6 @@
 # Architecture
 
-A wire protocol emulator usually needs its user to name a protocol, a rate and a wire order first. This chip can start with none of those, because a thread splits into copies, each copy holds one guess, and hardware removes a copy on the same clock its guess proves false.
+To use a wire protocol emulator you usually have to name a protocol, a rate and a wire order first. Our chip can start with none of all three, because a thread splits into copies, each copy holds one guess, and hardware removes a copy on a clock which proves its guess false.
 
 ```mermaid
 flowchart LR
@@ -34,11 +34,11 @@ A claim can sit in a branch, in a received bit, in a start or stop bit, in bit s
 2. If all fail together, one stays, drops its pending pin changes and jumps to its handler
 3. A copy with no family left is alone, and only then may it change a pin, write shared memory, or use a queue
 
-Rule 3 lets a guess transmit early. A copy may drive its reply into pending state, and those levels reach pads on the clock its last rival fails, or never.
+Rule 3 lets a guess transmit early. A copy may drive a reply into pending state, and these levels reach pads on a clock where a last rival fails, or never.
 
 ## Gain from guessing
 
-An SPI flash must answer right after its command ends. `flash_guess` prepares six answers before that, while `flash_plain` starts work once its command is known.
+An SPI flash must answer right after a command ends. `flash_guess` prepares six answers before this moment, while `flash_plain` starts work once a command is known.
 
 | Command | One thread | Six guesses |
 |---|---|---|
@@ -49,7 +49,7 @@ An SPI flash must answer right after its command ends. `flash_guess` prepares si
 
 Each is a highest clock where 20 frames at random clock phases read back right in `test/test_flash.py`. A frame needs 250 ns from select to first clock, and miso is already driven during a dummy byte of 0B. Guessing needs 1.2 us between frames, and one thread needs 0.4 us.
 
-A receiver that starts with eight rates, `uart_guess`, needs this many bits of a line at an unknown rate before one copy is left. Each cell holds a median and a worst case of five messages, from `test/test_converge.py`.
+A receiver which starts with eight rates, `uart_guess`, needs this many bits of a line at an unknown rate before one copy is left. Each cell holds a median and a worst case of five messages, from `test/test_converge.py`.
 
 | Baud | Random bytes | English text |
 |---|---|---|
@@ -66,7 +66,7 @@ No byte is lost meanwhile, because every copy receives while its guess stands. S
 
 A guess made late has already missed its data. So a recorder stores each change of four wires with its duration, and `rewind` lets all listeners hear a marked moment again at up to 128 clocks per clock. Threads in tape mode count tape time, so their bit timing needs no change.
 
-Tape time stops while a listener computes and speeds up again until play reaches real time. A program can therefore test 124 guesses in 11 rounds, as `programs/identify.s` does, or 256 in 21 rounds, as `programs/nine.s` does, then decode from the first byte recorded.
+Tape time stops while a listener computes and speeds up again until play reaches real time. A program can therefore test 124 guesses in 11 rounds, as `programs/identify.s` does, or 256 in 23 rounds, as `programs/nine.s` does, then decode from a first recorded byte.
 
 ## Sizes
 
@@ -94,7 +94,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | Claim | Where |
 |---|---|
 | Wrong copies never reach a pin, a queue or shared memory | `formal/core_props.svh`, proved for any length of run with 4 slots |
-| A wrong copy goes on the clock its claim fails | `formal/core_props.svh` |
+| A wrong copy goes on a clock where its claim fails | `formal/core_props.svh` |
 | An event fires on its clock or sets `late` | `formal/thread_props.svh` |
 | Proofs notice bugs | `formal/plant.py` plants 51 bugs, one at a time |
 | Tests notice bugs | `test/mutants.py` changes one symbol of RTL at a time |
