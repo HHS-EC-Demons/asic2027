@@ -14,15 +14,17 @@ import { Lamps, parts } from "./parts.js";
 import { redraw } from "./picture.js";
 import { Sender } from "./sender.js";
 import { Signals } from "./signal.js";
-import { Signs } from "./signs.js";
-import { aside, between, clamp, ease, isTall, lens, mix, near, shots } from "./shots.js";
-import { DRAWN, LISTEN, SENT, part } from "./story.js";
+import { FLY, Signs } from "./signs.js";
+import { between, clamp, ease, isTall, lens, mix, near, shots } from "./shots.js";
+import { DRAWN, LANDS, SENT, part } from "./story.js";
 import { Words } from "./words.js";
 
 const FOLLOW = 12; // how fast our camera follows a scroll, nearly there after 5 / 12 seconds
 const BACK = 6; // and how fast our board turns back after a drag
 const NEAR = 0.85; // our lid comes off after this part of our way to our die, so its bright frame never sweeps by
 const LIFT = 0.35; // seconds our lid takes
+const RAISE = 0.4; // and our large screen until it stands on our die
+const CLEAR = 3.5; // a camera nearer than this dives past our large screen, so this sinks first
 const AWAKE = 12; // seconds our scenes repeat after a visitor's last move, then each runs on to its best moment and stays there
 const CALM = 2; // seconds until light has left our wires by then
 const PAUSE = 100; // milliseconds until our graphics card has drawn all it still had to
@@ -30,8 +32,9 @@ const QUICK = 11, EASY = 28; // least milliseconds from one picture to a next on
 // milliseconds of a first picture with few dots, a card at rest is up to three times slower than one at work, so these are rough
 const STRONG = 3, GOOD = 8, FAIR = 14, SLOW = 45;
 const DOTS = 6e6; // most dots of one picture, a very large screen gets fewer for each of its own
-const WAY = [0, 1, 2, 3, 4, 4, 5, 6, 7]; // which scene each stop of our page shows
-const NAMING = 5, ANSWER = 6, END = 7; // scenes with ten numbers for one drawing, with our chip's answer and with links to go on
+const WAY = [0, 1, 2, 3, 3, 4, 5, 6]; // which scene each stop of our page shows
+// scenes with a drawing that comes in, a close look at some of its dots, ten numbers for this drawing, our chip's answer and links to go on
+const ARRIVING = 2, CLOSE = 3, NAMING = 4, ANSWER = 5, END = 6;
 const [OUT, SEE] = [NAMING, ANSWER].map((scene) => WAY.indexOf(scene)); // stops where our camera has left our chip's inside, and where it sees an answer
 const STAY = 2.4; // seconds our film shows an answer
 
@@ -89,7 +92,7 @@ export class Stage {
   #dirty = false;
   // told hears which scene our film shows, desk says what a visitor does with our form and links, pin lays these over our 3D things and tell hears which part of us is ready
   constructor(canvas, { gl, calm, told, desk, links, pin, tell }) {
-    Object.assign(this, { canvas, calm, told, desk, links, pin, tell, story: null, drawing: null, waits: false, film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0 });
+    Object.assign(this, { canvas, calm, told, desk, links, pin, tell, story: null, drawing: null, waits: false, film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0, raised: 0 });
     this.shut = true; // one picture stands still until our whole page is loaded
     this.full = false; // and shapes of our closest look are the last part of it
     const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, context: gl }); // our lens holds all depth
@@ -404,7 +407,6 @@ export class Stage {
     this.picture = -1;
     this.signals.load(story.wave);
     this.close.aim(story, reel);
-    this.words.aim(this.homes[story.slot]);
     reel.news = () => this.prepare();
     this.stir();
   }
@@ -427,23 +429,20 @@ export class Stage {
   }
 
   goal() {
-    const { story, t, shots, tall } = this, winner = story?.found ? near(shots, this.homes[story.slot]) : shots.low, [first, wires, above] = shots.scroll;
+    const { story, t, shots, tall } = this, [first, wires, arrive, above] = shots.scroll;
     if (!this.film) {
       const { stops, scroll } = this, last = stops.length - 2;
       const i = clamp(stops.findLastIndex((y) => y <= scroll + 1), 0, last);
-      const all = [first, wires, above, winner, ...this.close.shots(tall) ?? [winner, winner], above, shots.screen, shots.end];
+      const all = [first, wires, arrive, ...this.close.shots(tall) ?? [arrive, arrive], above, shots.screen, shots.end];
       return between(all[i], all[i + 1], ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
     }
     // each shot holds still for a while, and a move to its next one takes about a second
     const keys = [[DRAWN, this.begin ?? first], [DRAWN + 0.7, shots.pad], [SENT + 0.3, shots.pad], [SENT + 1.7, wires]];
     if (story) {
-      const guess = story.rounds.at(-1).from, sign = this.signs.at[story.slot], last = this.signs.at[story.last];
-      keys.push([LISTEN - 1.2, wires], [LISTEN, above]);
-      // a winner stays in view, and a film with few rounds has no time for this shot
-      if (guess > LISTEN + 1) keys.push([guess, above], [guess + 1, sign ? aside(shots.low, sign, 0.6) : shots.low]);
-      if (sign) keys.push([story.won - 0.2, keys.at(-1)[1]], [story.reads, winner], [story.name - 0.8, winner], [story.name + 0.2, above]);
-      if (last) keys.push([story.named - 0.1, above], [story.named + 0.7, near(shots, last, 0)]);
-      if (sign) keys.push([story.cut, keys.at(-1)[1]], [story.cut, shots.screen]);
+      const last = this.signs.at[story.last];
+      keys.push([LANDS - 2, wires], [LANDS - 0.7, arrive], [story.name - 0.5, between(arrive, above, 0.2)], [story.name + 0.4, above]);
+      if (last) keys.push([story.named - 0.1, above], [story.named + 0.7, near(shots, last)]);
+      keys.push([story.cut, keys.at(-1)[1]], [story.cut, shots.screen]);
     }
     const i = keys.findLastIndex(([at]) => at <= t);
     if (i === keys.length - 1) return keys[i][1];
@@ -494,7 +493,7 @@ export class Stage {
       this.slots.value[i].set(light, spark, glory);
       this.soft.value[i].lerp(this.slots.value[i], soft);
       lamps.set(i, light, spark, glory);
-      if (light) signs.write(i, story.signAt(i, t));
+      if (light && t >= story.name) signs.write(i, story.race.get(i).digit);
     }
     const off = Number(this.pose.lid > NEAR), was = this.lid ?? off, lid = clamp(off, was - pace / LIFT, was + pace / LIFT);
     if (lid) {
@@ -506,20 +505,24 @@ export class Stage {
     // light walks over our board, then rushes into our chip, and an answer walks on to our second screen
     const quiet = story && !this.film ? clamp((story.end - t) / 0.2) : 1; // a loop ends in a short fade
     signals.shared.head.value = this.light += dt * this.flow * 32;
-    signals.in.front.value = 5.8 * part(t, SENT + 0.1, SENT + 1.4) + signals.in.far * part(t, SENT + 1.4, SENT + 2);
+    const run = (s) => 5.8 * part(s, 0, 1.3) + signals.in.far * part(s, 1.3, 1.9);
+    signals.in.front.value = run(t - SENT - 0.1);
+    signals.in.back.value = lid && t < story?.done ? run(t - story.whole + FLY + 1.4) : 0; // on our open chip light leaves its wires with our last dot
     signals.in.power.value = (story || this.heard) && t > SENT ? quiet : 0;
     signals.out.front.value = story?.found ? part(t, story.named + 0.1, story.cut) * signals.out.far : 0;
     signals.out.power.value = quiet;
     this.write(dt);
-    const scene = !this.film ? null : t < LISTEN - 0.8 || !story ? 1 : t < story.won ? 2 : t < story.name - 0.4 ? 3 : t < story.cut ? NAMING : ANSWER;
+    const scene = !this.film ? null : t < LANDS - 1.6 || !story ? 1 : t < story.name - 0.4 ? ARRIVING : t < story.cut ? NAMING : ANSWER;
     this.told(scene);
-    signs.open.value = ease((lid - 0.7) / 0.3) * clamp(1 - this.close.shared.show.value * 4); // our lid would cut through these
+    signs.open.value = t < story?.name ? 0 : ease((lid - 0.7) / 0.3) * clamp(1 - this.close.shared.show.value * 4); // our lid would cut through these
     // words lie on our lid while this is shut, on our die once this is far away, on real wires and on our board
     const which = scene ?? WAY[this.spot()];
     this.known ||= t >= story?.done; // a number stays on our second screen once our chip has told it
     screen.show(...story ? story.answer(this.known && which !== ANSWER ? story.end : t) : [null, 0, null]);
-    const free = which < 2 || which === END ? lid < 0.02 : which === 4 ? this.close.tile && this.close.deep < 0.1 : lid > 0.9;
+    const free = which < ARRIVING || which === END ? lid < 0.02 : which === CLOSE ? this.close.tile && this.close.deep < 0.1 : lid > 0.9;
     this.words.act(pace, free && !this.shut ? which : -1, camera, height);
+    this.raised = clamp(this.raised + (story && free && which === ARRIVING && this.far > CLEAR ? pace : -pace) / RAISE);
+    signs.fill(ease(this.raised), story, t);
     const front = !this.film && this.scroll > stops[SEE] + 1; // our last view is from our board's front in any window
     if (front !== this.front) {
       this.front = front;
@@ -565,8 +568,8 @@ export class Stage {
 
   // part of our story each scene repeats, from where to where, and a moment at which it stays once nobody moves anything
   span(scene) {
-    const { rounds, won, whole, name, named, done, end } = this.story, still = scene === 1 ? end - 0.4 : done + 1;
-    return [[0, end, still], [0, still, still], [LISTEN - 0.05, won + 1.6, rounds.at(-1).full + 0.05], [won, name - 0.2, whole + 0.5], [won, name - 0.2, whole + 0.5],
+    const { whole, name, named, done, end } = this.story, still = done + 1;
+    return [[0, end, still], [0, LANDS, LANDS], [LANDS - 0.6, whole + 1.4, LANDS + 2], [whole, name - 0.2, whole + 0.5],
       [name - 0.1, named + 1.6, named + 0.9], [0, still, still], [0, end, still]][scene];
   }
 
@@ -578,7 +581,7 @@ export class Stage {
       return;
     }
     if (!story) { // stays with our wires until an answer comes
-      this.t = Math.max(this.t, Math.min(this.heard && !this.waits ? LISTEN - 0.45 : film ? SENT : 0, this.t + dt));
+      this.t = Math.max(this.t, Math.min(this.heard && !this.waits ? LANDS - 2.1 : film ? SENT : 0, this.t + dt));
       return;
     }
     if (film) {
@@ -588,6 +591,7 @@ export class Stage {
       return;
     }
     const spot = this.spot(), scene = WAY[spot], [from, to, best] = this.span(scene), before = this.t;
+    if (scene === ARRIVING && !this.raised) this.t = from; // a drawing starts to come in once our chip is open
     if (scene === ANSWER && this.at !== spot) this.t = Math.min(this.t, story.named); // whoever comes here sees light arrive, then our drawing and its number
     this.at = spot;
     if (!scene && this.waits && before <= DRAWN) { // a visitor may go on with a drawing
