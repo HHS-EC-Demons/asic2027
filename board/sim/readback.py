@@ -460,3 +460,76 @@ class Circuit:
     def pad(self, tile, key, pin):
         need(pin == "I", "no pad pin", pin)
         return f"pad_in[{self.pads[tile, key]}]"
+
+    # ---- block memories, each half by itself
+    def memory(self, tile, half, name, bit):
+        """an output bit of one half"""
+        if (tile, half) not in self.halves:
+            self.halves.append((tile, half))
+            self.count["half memories"] += 1
+            self.text += [f"  wire [15:0] {tile}_{half}_doado, {tile}_{half}_dobdo;",
+                          f"  wire [1:0] {tile}_{half}_dopadop, {tile}_{half}_dopbdop;"]
+        self.used.add((tile, half, name, bit))
+        return f"{tile}_{half}_{name.lower()}[{bit}]"
+
+    def half(self, tile, half):
+        head, lu, base = f"RAMB18_Y{half}.", "LU"[half], f"{tile}_{half}"
+        on = {f[len(head):] for f in self.f.on.get(tile, ()) if f.startswith(head)}
+        whole = {f for f in self.f.on.get(tile, ()) if f.startswith("RAMB36.")}
+        need("IN_USE" in on, base, "is off")
+        need(not any(f.startswith(("INIT", "DOA_REG", "DOB_REG", "FIFO")) for f in on), base, "has", on)
+        need(not any("ECC" in f or "_LOWER" in f or f.endswith("_1") for f in whole), base, "has", whole)
+        need(sum(f.startswith("ZSRVAL") for f in on) == 36, base, "resets to other words than 0")
+
+        def wire(name):
+            return self.f.source(tile, f"BRAM_FIFO36_{name}")
+
+        def bit(name, i):
+            src = wire(f"{name}{lu}{i}")
+            return "1'b1" if src is None else self.net(src)
+
+        def bus(name, bits):
+            return "{" + ", ".join(bit(name, i) for i in reversed(bits)) + "}"
+
+        def one(name, pin=None):
+            src = wire(pin or name + lu)
+            need(src is not None, "nothing drives", name, "of", base)
+            return self.net(src) if f"ZINV_{name}" in on else other(self.net(src))
+
+        def width(what):
+            sdp = {"READ_WIDTH_A": "SDP_READ_WIDTH_36", "WRITE_WIDTH_B": "SDP_WRITE_WIDTH_36"}.get(what)
+            if sdp in on:
+                return 36
+            got = [int(f.rsplit("_", 1)[1]) for f in on if f.startswith(what)]
+            need(got in ([1], [4], [9], [18]), base, what, got)
+            return got[0] if got[0] > 1 else 0      # an unused port looks like one of width 1
+
+        def mode(port):
+            got = [f[13:] for f in on if f.startswith(f"WRITE_MODE_{port}_")]
+            return got[0] if got else "WRITE_FIRST"
+
+        clocks = []
+        for name in ("CLKARDCLK", "CLKBWRCLK"):
+            src = wire(name + lu)
+            text = "1'b0" if src in (None, 0, 1) else self.clock(src)
+            clocks.append(text if f"ZINV_{name}" in on or text == "1'b0" else other(text))
+        w = {k: width(k) for k in ("READ_WIDTH_A", "READ_WIDTH_B", "WRITE_WIDTH_A", "WRITE_WIDTH_B")}
+        for p in "AB":
+            need(0 in (w[f"READ_WIDTH_{p}"], w[f"WRITE_WIDTH_{p}"]) or w[f"READ_WIDTH_{p}"] == w[f"WRITE_WIDTH_{p}"],
+                 base, "has two widths on one port", w)
+        print("memory", base, w, mode("A"), mode("B"))
+        self.width[tile, half] = [w["READ_WIDTH_A"], w["READ_WIDTH_B"] or w["READ_WIDTH_A"] // 36 * 18]
+        for p, clock, enable, name in (("A", clocks[0], "ENARDEN", "WEA"), ("B", clocks[1], "ENBWREN", "WEBWE")):
+            write = [bit(name, i) for i in range(4)]
+            need(w[f"WRITE_WIDTH_{p}"] or "1'b0" in (clock, one(enable)) or write == ["1'b0"] * 4,
+                 base, "may write by its unused port", p, clock, one(enable), *write)
+        params = ", ".join([f".{k}({v})" for k, v in w.items()] +
+                           [f'.MODE_{p}("{mode(p)}")' for p in "AB"] + [f".HALF({half})"])
+        ports = dict(
+            clk_a=clocks[0], clk_b=clocks[1], en_a=one("ENARDEN"), en_b=one("ENBWREN"),
+            rst_a=one("RSTRAMARSTRAM", "RSTRAMARSTRAMLRST" if half == 0 else "RSTRAMARSTRAMU"), rst_b=one("RSTRAMB"),
+            a=bus("ADDRARDADDR", range(1, 15)), b=bus("ADDRBWRADDR", range(1, 15)), we_a=bus("WEA", range(4)),
+            we_b=bus("WEBWE", range(8)), di_a=bus("DIADI", range(16)), di_b=bus("DIBDI", range(16)),
+            dip_a=bus("DIPADIP", range(2)), dip_b=bus("DIPBDIP", range(2)), do_a=f"{base}_doado",
+            do_b=f"{base}_dobdo", dop_a=f"{base}_dopadop", dop_b=f"{base}_dopbdop")
+        self.late.append(f"  half #({params}) {base} ({', '.join(f'.{k}({v})' for k, v in ports.items())});")
