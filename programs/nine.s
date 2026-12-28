@@ -139,14 +139,12 @@ begun:  mov h, x                # two ones in a row
         do 1 { edge: }
         mov z, 7
 head:   do 16 { p: ; edge: get }
-        mov x, io
-        st x, [my+z+8]
+        st io, [my+z+8]
         dec z, head
         ld x, [my+10]           # end of a sender and a type, which are equal
         ld y, [my+9]            # if a steady clock came here
         sub x, y
         claim x != 0
-        st zero, [my+8]
         mov h, live
         mov y, 5
         jal z, name
@@ -155,6 +153,8 @@ told:   ld x, [my+z+8]
         push 1, x
         dec z, told
         mov q, 30
+        mark uio0
+        rewind 8                # rest of a frame needs no exact clocks
 skip:   do 16 { edge: }         # until this frame ends
         jmp skip
 
