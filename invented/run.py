@@ -92,3 +92,89 @@ def play(a):
     print(f"{len(known)} protocols of part {a.part} are in {a.out}")
     if bad:
         sys.exit(f"bench ended with {bad}, read its text above")
+
+
+def verdict(r):
+    """works, stopped or wrong"""
+    for role in ROLES:
+        if role in r["words"] and r.get(role, "nothing came back"):
+            return "wrong"
+    if r["stopped"]:
+        return "stopped"
+    return "works" if all(r[f"{role} control"] for role in ROLES) else "wrong"
+
+
+def features(text):
+    """what a description uses, for our table"""
+    said = {w[0]: w[1:] for w in (line.split() for line in text.splitlines()) if w}
+    rate = int(said["rate"][0])
+    yield "code " + said["code"][0]
+    yield "select " + said["select"][0] if "select" in said else "no select"
+    yield f"{len(said['wires'])} wires"
+    yield "both ways" + (", two data wires" if "back" in said["wires"] else ", one data wire") if "reply" in said else "one way"
+    yield "check " + (said["check"][0] if "check" in said else "none")
+    yield "parity" if "parity" in said else "no parity"
+    if "stuff" in said:
+        yield "stuffing after " + said["stuff"][0]
+    yield "rate " + next(name for top, name in ((1e4, "1 to 10 k"), (1e5, "10 to 100 k"), (1e6, "0.1 to 1 M"), (1e9, "above 1 M")) if rate < top)
+
+
+def table(a):
+    rows = []
+    for name in a.parts:
+        with open(name) as f:
+            rows += [json.loads(line) for line in f]
+    rows.sort(key=lambda r: r["id"])
+    count = collections.defaultdict(collections.Counter)
+    order = ["works", "stopped", "wrong"]
+    why = collections.Counter()
+    for r in rows:
+        v = verdict(r)
+        count["all"][v] += 1
+        for f in features(r["text"]):
+            count[f][v] += 1
+        if v == "stopped":
+            why[sorted(r["stopped"].values())[0].split(",")[0]] += 1
+    print(f"| | {' | '.join(order)} |\n|---|---|---|---|")
+    for f in ["all"] + sorted(set(count) - {"all"}):
+        print(f"| {f} | {' | '.join(str(count[f][v]) for v in order)} |")
+    noticed = sum(bool(r.get(f"{role} control")) for r in rows for role in r["words"])
+    print(f"\ncontrols noticed {noticed} of {sum(len(r['words']) for r in rows)}")
+    print(f"clocks {sum(r.get('clocks', 0) for r in rows)}")
+    print("\nstopped by")
+    for k, n in why.most_common():
+        print(f"{n:5} {k}")
+    for v in ("wrong", "stopped"):
+        for r in rows:
+            if verdict(r) != v:
+                continue
+            print(f"\n{v} {r['id']}")
+            for role in ROLES:
+                if role in r["stopped"]:
+                    print(f"  {role} stopped, {r['stopped'][role]}")
+                elif r.get(role, "nothing came back"):
+                    print(f"  {role} wrong, {r.get(role, 'nothing came back')}")
+                elif not r[f"{role} control"]:
+                    print(f"  {role} control with a wrong {r['spoiled'][role]} stayed unnoticed")
+            if v == "wrong":
+                print("  " + r["text"].rstrip().replace("\n", "\n  "))
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="act", required=True)
+    one = sub.add_parser("play")
+    one.add_argument("seed")
+    one.add_argument("count", type=int)
+    one.add_argument("--part", default="1/1")
+    one.add_argument("--out", default="part.json")
+    one.add_argument("--fast", action="store_true", help="fast protocols only")
+    one.add_argument("--runs", type=int, help="how many run side by side")
+    two = sub.add_parser("table")
+    two.add_argument("parts", nargs="+")
+    a = p.parse_args()
+    play(a) if a.act == "play" else table(a)
+
+
+if __name__ == "__main__":
+    main()
