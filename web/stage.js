@@ -511,6 +511,7 @@ export class Stage {
     signals.in.power.value = (story || this.heard) && t > SENT ? quiet : 0;
     signals.out.front.value = story?.found ? part(t, story.named + 0.1, story.cut) * signals.out.far : 0;
     signals.out.power.value = quiet;
+    signals.act();
     this.write(dt);
     const scene = !this.film ? null : t < LANDS - 1.6 || !story ? 1 : t < story.name - 0.4 ? ARRIVING : t < story.cut ? NAMING : ANSWER;
     this.told(scene);

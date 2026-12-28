@@ -16,7 +16,7 @@ export class Links {
     this.down = new Float32Array(names.length);
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.skin());
     this.mesh.castShadow = this.mesh.receiveShadow = true;
-    this.mesh.frustumCulled = this.mesh.visible = false;
+    this.mesh.visible = false;
     scene.add(this.mesh);
   }
 
@@ -56,6 +56,8 @@ export class Links {
         c.fillText(name, (i + 0.5) / names.length * across, high / 2 + 0.05 * dots);
       });
     });
+    shape.computeBoundingSphere();
+    shape.boundingSphere.radius += HIGH; // our shader moves these down
     this.mesh.geometry.dispose();
     this.mesh.material.map?.dispose();
     this.mesh.geometry = shape;

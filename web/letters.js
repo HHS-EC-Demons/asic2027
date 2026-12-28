@@ -51,7 +51,7 @@ export class Word {
   // a new line starts at each \n, text may come later, and flat says that ground below never bends
   constructor(group, text, { em, deep, flat }) {
     const thick = this.thick = { value: 0 }, last = this.last = { value: LAYERS - 1 };
-    Object.assign(this, { flat, em, deep, grow: 0, out: 0, mid: new THREE.Vector3() });
+    Object.assign(this, { flat, em, deep, grow: 0, out: 0, mid: new THREE.Vector3(), ball: new THREE.Sphere() });
     const material = this.material = new THREE.MeshStandardMaterial({
       color: "#eef4ec", roughness: 0.5, alphaTest: 1, alphaToCoverage: true, bumpScale: 2, side: THREE.DoubleSide,
     });
@@ -70,7 +70,7 @@ export class Word {
     this.shade.renderOrder = 1;
     this.mesh.renderOrder = -4; // nothing lies on a word
     for (const mesh of [this.shade, this.mesh]) {
-      mesh.frustumCulled = mesh.visible = false;
+      mesh.visible = false;
       group.add(mesh);
     }
     if (text) this.write(text);
@@ -93,6 +93,7 @@ export class Word {
       shape.setIndex(index);
       shape.setDrawRange(0, nx * ny * 6);
       shape.instanceCount = count;
+      shape.boundingSphere = this.ball;
       part.geometry.dispose();
       part.geometry = shape;
     }
@@ -110,16 +111,24 @@ export class Word {
   // one point of our last line lies at x and z, part tells which, from 0 at its left end to 1 at its right end,
   // turn is how far this line turns from left to right, ground tells how high things are
   lay({ x, z, turn = 0, part = 0 }, ground) {
-    const { nx, ny, wide, high, em, long, ys, shape: { attributes: { position: at, normal: up } } } = this;
+    const { nx, ny, wide, high, em, long, ys, ball, shape: { attributes: { position: at, normal: up } } } = this;
     const [c, s] = [Math.cos(turn), Math.sin(turn)], n = ny + 1, left = em * PAD + long * part, mid = (0.5 - part) * long;
     this.mid.set(x + mid * c, ground(x, z), z + mid * s);
+    let low = Infinity, top = -Infinity;
     for (let k = 0, i = 0; k <= nx; k++) {
       for (let j = 0; j <= ny; j++, i++) {
         const u = k / nx * wide - left, v = (j / ny - 1) * high + em * BASE;
         const px = x + u * c - v * s, pz = z + u * s + v * c;
-        at.setXYZ(i, px, ys[i] = ground(px, pz), pz);
+        const y = ys[i] = ground(px, pz);
+        at.setXYZ(i, px, y, pz);
+        low = Math.min(low, y);
+        top = Math.max(top, y);
       }
     }
+    // a ball around all letters, so nothing is drawn while these are out of view
+    const u = wide / 2 - left, v = em * BASE - high / 2;
+    ball.center.set(x + u * c - v * s, (low + top) / 2, z + u * s + v * c);
+    ball.radius = Math.hypot(wide, high, top - low) / 2 + this.deep;
     const [du, dv] = [wide / nx, high / ny];
     for (let k = 0, i = 0; k <= nx; k++) {
       for (let j = 0; j <= ny; j++, i++) {

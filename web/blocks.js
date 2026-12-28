@@ -9,6 +9,7 @@ export class Blocks {
     shape.setAttribute("spot", this.spots);
     shape.setAttribute("lit", this.lit);
     shape.instanceCount = 0;
+    shape.boundingSphere = new THREE.Sphere();
     this.grow = { value: 0 };
     this.mesh = new THREE.Mesh(shape, new THREE.ShaderMaterial({
       uniforms: { grow: this.grow },
@@ -20,19 +21,26 @@ export class Blocks {
         }`,
       fragmentShader: "varying vec3 vInk; void main() { gl_FragColor = vec4(vInk, 1.0); }",
     }));
-    this.mesh.frustumCulled = this.mesh.visible = false;
+    this.mesh.visible = false;
     this.mesh.renderOrder = -4;
     group.add(this.mesh);
   }
 
   // each block with its middle, its size, its light from 0 to 1 and how red this is
   write(blocks) {
-    blocks.forEach(({ x, y, z, size, lit, heat = 0 }, i) => {
+    const low = new THREE.Vector3(Infinity, Infinity, Infinity), high = low.clone().negate();
+    let most = 0;
+    blocks.forEach((block, i) => {
+      const { x, y, z, size, lit, heat = 0 } = block;
       this.spots.setXYZW(i, x, y, z, size);
       this.lit.setXY(i, lit, heat);
+      low.min(block);
+      high.max(block);
+      most = Math.max(most, size);
     });
     this.shape.instanceCount = blocks.length;
     if (!blocks.length) return;
+    new THREE.Box3(low, high).getBoundingSphere(this.shape.boundingSphere).radius += most;
     for (const list of [this.spots, this.lit]) {
       list.clearUpdateRanges();
       list.addUpdateRange(0, blocks.length * list.itemSize);
