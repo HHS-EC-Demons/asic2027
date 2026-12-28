@@ -6,6 +6,9 @@ on:
     branches: [signals]
     paths:
       - signals/**
+      - '!signals/made.py'
+      - '!signals/traffic.py'
+      - programs/nine.s
       - .github/workflows/signals.yaml
 
 env:
@@ -69,7 +72,8 @@ jobs:
           restore-keys: kept${{ matrix.part }}-
       - run: |
           chmod +x signals/obj/play
-          /usr/bin/python3 signals/replay.py dumps sigrok-test --part ${{ matrix.part }}/8 --out part${{ matrix.part }}.csv
+          /usr/bin/python3 signals/replay.py dumps sigrok-test --reader nine --rest 0.1 \
+            --part ${{ matrix.part }}/8 --out part${{ matrix.part }}.csv
         env:
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
       - uses: actions/cache/save@v6
@@ -84,7 +88,7 @@ jobs:
 
   table:
     needs: replay
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
