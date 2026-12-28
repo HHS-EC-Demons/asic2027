@@ -1,17 +1,20 @@
 # finds devices which say nothing until somebody talks to them, on uio0 to uio7 in any order
 # one thread drives an order of wires while copies listen on every other wire at once
-# queue 0 takes 1 for debug ports or 2 for a spi flash, plus wires to leave alone in bits 15 to 8
+# queue 0 takes 1 for debug ports, 2 for a spi flash or 3 for i2c, plus wires to leave alone in bits 15 to 8
 # queue 1 gives four words for each device, a kind, wires of 4 bits each, then an id, and 0 after a last order
 # 1 jtag, tck tms tdo tdi, 15 for no tdi, and its idcode, low half first
 # 2 swd, clock and data, and its idcode
 # 3 spi flash, clock select mosi miso, then type and size, then maker
-.equ HALF 30            # 1 MHz
+# 4 i2c, clock and data, then an address
+.equ HALF 30            # 1 MHz for debug ports and flash
+.equ STEP 50            # 400 kHz for i2c, where a bit takes three steps
 .equ READY 240          # clocks until every copy listens
 .equ WATCH 4096         # looks before we drive anything, 0.8 ms
 
 .equ SKIP 0             # shared words, wires to leave alone
 .equ LOOP 1             # where a next order starts
 .equ ORDER 2
+.equ PAIR 3             # two wires we drive, a bit for each
 .equ USED 4             # all wires no copy should hear
 .equ PINS 5
 .equ ID 6
@@ -37,6 +40,8 @@ look:   mov p, pins
         and x, 3
         mov y, debug
         beq x, 1, two
+        mov y, i2c
+        beq x, 3, two
         mov y, flash
         mov x, 511              # three wires, 3 bits each
         jmp begin
@@ -69,6 +74,7 @@ pair:   shr y, x, 3
         ld q, [SKIP]
         and z, p, q
         bne z, 0, next
+        st p, [PAIR]
         or p, q
         st p, [USED]
         shl y, 5
@@ -326,3 +332,44 @@ hears:  mov h, deaf
         claim y != 0
         sub y, 1
         jmp heard
+
+i2c:    mode od
+        and x, pins, 255
+        ld y, [PAIR]
+        and x, y
+        xor x, y
+        bne x, 0, next          # a bus rests high
+        st x, [OLD]
+        st x, [ID+1]
+        mov p, STEP
+        do 1 { now: dz cz }
+        mov x, 8
+address:
+        shl y, x, 1             # a write of nothing
+        rev y, y, 8
+        do 1 { now: ; p: d0 }   # start
+        do 1 { p: c0 }
+        mov z, 8
+bit:    mov io, y
+        do 1 { p: put ; p: cz }
+        do 1 { p: c0 }
+        shr y, 1
+        dec z, bit
+        do 1 { p: dz ; p: cz }
+        do 1 { p: get c0 }
+        do 1 { p: d0 ; p: cz }
+        do 1 { p: dz }          # stop
+        mov y, io
+        bset y, 0, silent
+        ld z, [OLD]
+        st x, [OLD]
+        xor z, x
+        bne z, 0, address
+        st x, [ID]
+        mov y, 0
+        mov x, 4
+        jal q, tell
+        ld x, [ID]
+silent: add x, 1
+        blt x, 120, address
+        jmp next

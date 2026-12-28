@@ -6,12 +6,13 @@ import random
 import cocotb
 from cocotb.triggers import First, Timer
 
+import i2c_bus
 import jtag
 import swd
 from board import Board
 from chip import fresh
 
-DEBUG, FLASH = 1, 2
+DEBUG, FLASH, I2C = 1, 2, 3
 JTAG_ID, SWD_ID = 0x4BA00477, 0x0BC11477
 
 
@@ -134,7 +135,23 @@ async def spi_flash(dut, seed):
 
 
 @cocotb.test()
-@cocotb.parametrize(part=[DEBUG, FLASH])
+async def i2c_devices(dut):
+    """two devices on one bus, with two of 8 wires left alone and 1 MHz to keep this short"""
+    c, b = await setup(dut)
+    scl, sda, *_, u, v = order(7, 8)
+    i2c_bus.SCL, i2c_bus.SDA = scl, sda
+    for addr in (0x50, 0x3C):
+        cocotb.start_soon(i2c_bus.Memory(b, addr).run())
+    leave = sum(1 << w for w in range(8) if w not in (scl, sda, u, v))
+    await search(c, I2C, leave, STEP=20)
+    assert await found(c) == (4, scl | sda << 4, 0x3C)
+    assert await found(c) == (4, scl | sda << 4, 0x50)
+    assert await found(c) is None
+    assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+@cocotb.parametrize(part=[DEBUG, FLASH, I2C])
 async def nobody(dut, part):
     """a wire tied low and another which chatters, and no device"""
     c, b = await setup(dut)
@@ -146,5 +163,5 @@ async def nobody(dut, part):
             b.drive(6, r.getrandbits(1))
             await Timer(r.randrange(200, 20000), "ns")
     cocotb.start_soon(chatter())
-    await search(c, part)
+    await search(c, part, 0xB0 if part == I2C else 0, STEP=20)
     assert await found(c) is None
