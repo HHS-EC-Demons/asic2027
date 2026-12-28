@@ -14,6 +14,7 @@ module thread #(
     input wire [23:0] pin,  // settled levels
     input wire [ 7:0] t_step,  // clocks of tape time passing on this clock
     input wire        t_moves, // tape takes a step on this clock
+    input wire        t_other, // a last step got to other wires
     input wire        t_back,  // or goes back to a marked moment
     input wire        t_wide,  // its last step took more than one clock
     input wire [ 3:0] t_was,   // levels on tape just before that step ended
@@ -136,7 +137,9 @@ module thread #(
   // and just before, where a change on tape lasts until a burst has looked at it, or through old settings
   wire [3:0] tape_was = seen ? pin[23:20] : t_was;
   wire in_was = (m_tape & ~swap & (pins[4:2] == 3'd5)) ? tape_was[pins[1:0]] ^ m_inv_in : ind;
-  wire ck_was = (m_tape & ~swap & (pins[9:7] == 3'd5)) ? tape_was[pins[6:5]] ^ m_inv_ck : ckd;
+  wire ck_tape = m_tape & ~swap & (pins[9:7] == 3'd5);
+  wire ck_was = ck_tape ? tape_was[pins[6:5]] ^ m_inv_ck : ckd;
+  wire ck_new = ck_tape & t_other & ~seen;  // play has reached other wires, which is no edge
 
   // ---- trigger ----
   wire has_b = |eb[11:9];
@@ -148,7 +151,7 @@ module thread #(
   wire hit = ~ago[16];
   // counting stops at 65534, or up to 254 sooner in tape time, which moves in steps
   wire far = hit & (&ago[15:8]) & (m_tape | (&ago[7:1]));
-  wire ck_edge = ck ^ ck_was;
+  wire ck_edge = (ck ^ ck_was) & ~ck_new;
   // a step of play went past this event, which gets levels from before that step ended
   wire passed = m_tape & t_wide & hit & (|ago[15:0]) & (is_time | (is_high & ck_was));
   reg fire0;
@@ -157,8 +160,8 @@ module thread #(
       T_NOW:   fire0 = 1'b1;
       T_P:     fire0 = hit;
       T_Q:     fire0 = hit;
-      T_RISE:  fire0 = ck & ~ck_was;
-      T_FALL:  fire0 = ~ck & ck_was;
+      T_RISE:  fire0 = ck & ~ck_was & ~ck_new;
+      T_FALL:  fire0 = ~ck & ck_was & ~ck_new;
       T_EDGE:  fire0 = ck_edge;
       T_HIGH:  fire0 = (ck & hit) | passed;
       default: fire0 = 1'b1;

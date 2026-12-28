@@ -2312,6 +2312,38 @@ more:   dec z, more
         mov x, t
         st x, [0]
 """, high=("ui2",))
+for more, again in {"": "", " and again": "mark uio0"}.items():
+    ask(f"other wires marked while tape rests{more}", f"""
+        mark ui0                # an earlier program did this
+        wire in=tape0 ck=tape0 out=uo0
+        mode tape
+        mov x, 20
+spin:   dec x, spin
+        mark uio0               # high, and ui0 is low
+        {again}
+        do 1 {{ edge: d0 }}
+        mov x, t
+        st x, [0]
+""", {"uio0": [500]})
+for p in range(171, 177):
+    ask(f"level {p} clocks after an edge, beside other wires", f"""
+        wire in=tape0 ck=tape0
+        mode tape
+        mark ui0
+        do 1 {{ rise: }}          # then ui0 stays high
+        spawn other
+        mov p, {p}
+        mov x, 90
+spin:   dec x, spin             # tape rests meanwhile
+        do 1 {{ p: get }}         # in fast play, near where other wires begin
+        mov x, io
+        st x, [0]
+        halt
+other:  mode
+        mov z, 50
+wait:   dec z, wait
+        mark uio0               # which is low
+""", {"ui0": [40]}, low=("uio0",))
 ask("a word on its way to a full queue", """
         spawn other
         mov x, 16
