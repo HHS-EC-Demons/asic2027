@@ -155,7 +155,8 @@ def one(job):
     words, _, _ = replay.play(args, replay.frames(reader, args.program), numpy.array(at, "u8"), end)
     answer, _ = reader.read([w for _, w in words])
     verdict = "undecided" if not answer else "right" if any(replay.same(t, answer) for t in truth) else "wrong"
-    return {"kind": truth[0].kind, "seed": seed, "start": "mid traffic" if late else "rest", "free": "noise" if noise else "still",
+    free = "none" if len(traffic.KINDS[kind]) == 4 else "noise" if noise else "still"
+    return {"kind": truth[0].kind, "seed": seed, "start": "mid traffic" if late else "rest", "free": free,
             "verdict": verdict, "ms": round(words[1][0] / replay.CLK * 1e3, 3) if answer else "",
             "truth": replay.told(truth), "answer": replay.told([answer]) if answer else "", "how": how}
 
@@ -210,8 +211,9 @@ def main():
         return table(sorted((r for f in args.table for r in csv.DictReader(open(f))),
                             key=lambda r: (r["start"] != "rest", r["free"] != "still", r["kind"], int(r["seed"]))), copy)
     part, parts = map(int, args.part.split("/"))
-    todo = [(args, kind, seed, late, noise) for late in (0, 1) for noise in (0, 1) for kind in traffic.KINDS
-            for seed in range(args.first, args.first + args.count)][part - 1::parts]
+    full = {kind: len(wires) == 4 for kind, wires in traffic.KINDS.items()}     # no free wire, so new seeds and no noise
+    todo = [(args, kind, seed + full[kind] * noise * args.count, late, noise) for late in (0, 1) for noise in (0, 1)
+            for kind in traffic.KINDS for seed in range(args.first, args.first + args.count)][part - 1::parts]
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool, open(args.out, "w", newline="") as f:
         rows = []
         for r in pool.map(one, todo):
