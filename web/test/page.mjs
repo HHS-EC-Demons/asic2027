@@ -148,7 +148,7 @@ const room = async () => {
     const { word: { em, long, fall, shape }, origin: [mx, my], layout: { width, height, blocks } } = close, at = shape.attributes.position;
     const points = Array.from({ length: at.count }, (_, i) => [mx + at.getX(i), my - at.getZ(i), at.getY(i)]);
     const x = Math.min(...points.map((p) => p[0])) + em * 0.15, y = Math.min(...points.map((p) => p[1])) + em * 0.35; // where our last line starts
-    if (x < 0 || x + long > width || y < em * 0.2 || y + fall + em * 0.75 > height) bad.push(`${slot} lies off our die`);
+    if (x < 0 || x + long > width || y < em * 0.2 || y + fall + em * 0.75 > height) bad.push(`${slot} lies off our die, ${[x, y, long, fall, close.seat.span].map(Math.round)}`);
     const inside = ([px, py], { x: bx, y: by, size: [w, h] }) => px > bx / 1000 + 1 && px < bx / 1000 + w - 1 && py > by / 1000 + 1 && py < by / 1000 + h - 1;
     if (points.some((p) => p[2] < 4 && blocks.some((block) => inside(p, block)))) bad.push(`${slot} lies under a memory`);
   }
