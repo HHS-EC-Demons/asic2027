@@ -8,9 +8,17 @@ const READING = 3; // seconds from there until all dots are in
 const EARLY = 1.2; // gates start this long before a first dot
 export const COLUMNS = 2048; // samples of each wire
 const RACE = 32; // round in which ten threads compare a drawing with one number each, and one more stays if none fits
-const NAMING = 3.2; // seconds of this race
+export const FLIGHT = 0.65, LANDED = 1.25; // seconds a copy of our drawing flies, and until ten of these lie on ten numbers
+const FIRST = 2, HOLD = 0.45; // then a first wrong number falls, and this long after a last one we know our answer
 const ease = (x) => { const v = Math.min(1, Math.max(0, x)); return v * v * (3 - 2 * v); };
 export const part = (t, from, to) => Math.min(1, Math.max(0, (t - from) / (to - from)));
+
+// moments at which n wrong numbers fall, slowly first so everybody sees why each is out, then faster, and a last one keeps us in suspense
+function falls(n, all) {
+  const out = [FIRST];
+  while (out.length < n) out.push(out.at(-1) + (out.length === n - 1 && !all ? 0.65 : Math.max(0.2, 0.5 * 0.84 ** (out.length - 1))));
+  return out;
+}
 
 export class Story {
   constructor({ trace, result, drawing }) {
@@ -31,10 +39,10 @@ export class Story {
     this.wire = verdict?.wire ?? verdict?.sda ?? verdict?.data;
     this.slot = trace.winner?.slot ?? -1;
     this.whole = LANDS + READING;
-    this.name = this.whole + 1.5;
+    this.name = this.whole + 0.9;
     this.keys = [[SENT, began]]; // moments of this film with their chip clocks
     this.compare(trace);
-    this.cut = this.named + 1.1; // from our die to our second screen
+    this.cut = this.named + 1.5; // from our die to our second screen
     this.done = this.cut + 0.9; // its number is there
     this.end = this.done + 6;
     this.first = LANDS - EARLY;
@@ -63,16 +71,12 @@ export class Story {
   // ten numbers for our drawing, a worse match drops out sooner, and a drawing which is no digit leaves none
   compare({ rounds, lanes }) {
     const round = rounds.find((r) => r.y === RACE), lives = lanes.flat().filter((l) => l.round === round && round).sort((a, b) => a.end - b.end);
-    const best = lives.at(-1), digits = lives.filter((l) => l.copy < NONE), wrong = digits.filter((l) => l !== best).length;
-    this.named = this.name + NAMING;
+    const best = lives.at(-1), digits = lives.filter((l) => l.copy < NONE), wrong = digits.filter((l) => l !== best), at = falls(wrong.length, best?.copy === NONE);
+    this.named = this.name + at.at(-1) + HOLD;
     if (round) this.keys.push([this.name, round.start], [this.named + 0.1, best.end]);
-    this.last = best?.copy < NONE ? best.slot : -1; // slot of whoever names our drawing
-    this.race = new Map(digits.map((l, i) => {
-      if (l === best) return [l.slot, { digit: l.copy, end: Infinity }];
-      const end = this.name + NAMING * (0.3 + 0.7 * (i + 1) / wrong);
-      this.keys.push([end, l.end]);
-      return [l.slot, { digit: l.copy, end }];
-    }));
+    this.race = new Map(digits.map((l) => [l.slot, { digit: l.copy, end: l === best ? Infinity : this.name + at[wrong.indexOf(l)] }]));
+    for (const l of wrong) this.keys.push([this.race.get(l.slot).end, l.end]);
+    this.slams = new Map([...this.race.values()].map(({ digit, end }) => [digit, end])); // when each number hits our floor
   }
 
   // what our second screen shows, first our drawing and then its number
