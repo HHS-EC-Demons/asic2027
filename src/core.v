@@ -369,7 +369,7 @@ module core #(
 
   wire f_ok;
   reg took;  // a host start took a slot one clock ago
-  wire hurt = t_rf & (is_ev | (x_io & ~x_iok) | io_wr | y_sync);
+  wire hurt = t_rf & (is_ev | y_fork | y_spawn | (x_io & ~x_iok) | io_wr | y_sync);
   wire b_port = t_run & (is_ev | y_fork | y_spawn | y_sync);
   wire b_in = x_io & ~x_iok;
   wire b_out = io_wr & ~x_io & ((t_hs == 2'd1) | ((t_hs == 2'd2) & t_run));

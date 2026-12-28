@@ -2026,6 +2026,21 @@ ask("flip after all guesses failed", """
         do 1 { p: is1 }
 gone:   do 1 { p: dflip }
 """)
+for what in "fork 2", "spawn here":
+    ask(f"{what[:5].strip()} after a failed stream", f"""
+        wire in=ui1
+        mov p, 30
+        mov h, gone
+        do 1 stream {{ p: is1 }}
+""" + 12 * "        mov y, 9\n" + f"""
+        {what}
+here:   sync
+        mov y, 1
+        st y, [my]
+        halt
+gone:   mov y, 2
+        st y, [my]
+""", mem=[(256, 1), (272, 1)])
 for at in 2060, 2079, 2080, 2081, 2100:
     ask(f"rewind at {at}, beside a 512th change", """
         mark ui0
