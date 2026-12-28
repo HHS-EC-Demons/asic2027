@@ -60,7 +60,7 @@ def best(some):
 
 
 def short(v, unit):
-    return f"{v:.1f}" if unit == "ns" else f"{v:.3g}" if v < 100 else f"{v:.0f}"
+    return f"{round(v, 1) + 0:.1f}" if unit == "ns" else f"{v:.3g}" if v < 100 else f"{v:.0f}"
 
 
 def ours(file, run):

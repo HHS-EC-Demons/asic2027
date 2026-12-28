@@ -27,7 +27,7 @@ Ours is ahead in 15 benchmarks, another design is ahead in 8, 4 are level and 2 
 | host link | 10 Mbit/s, random words written then read back | 199.9 Mbit/s, bursts of 4096 words on four wires, [Wirelingo][8] in simulation | theirs |
 | answer | 33.4 to 50.0 ns, armed before an edge comes | 70 to 90 ns, 3 to 4 clocks from an input edge to an output edge, [Cleo][7] in simulation | ours |
 | first answer | 83.7 to 99.6 ns, from last bit of read status to a flash reply by six guesses, [flash_guess.s](../programs/flash_guess.s), while one thread takes 384.0 to 399.9 ns | none published |  |
-| aimed answer | -0.0 to 16.6 ns, a change aimed ahead at an edge of a 1 MHz clock, how far off | 20 ns, a reply aimed ahead of a clock edge, [Four harts][2] on an FPGA | ours |
+| aimed answer | 0.0 to 16.6 ns, a change aimed ahead at an edge of a 1 MHz clock, how far off | 20 ns, a reply aimed ahead of a clock edge, [Four harts][2] on an FPGA | ours |
 | output step | 16.7 ns, least change of a pulse | 0.23 ns, typical corner of its layout, [Vernier 256][9] in a layout | theirs |
 | input step | 16.6 ns, spread of measured times of an edge | 0.4 ns, step of an edge time, [Vernier 64][10] in a layout | theirs |
 | reload | 0 edges, 20 reloads beside two waves and a uart, edges moved | 0 clocks, no edge of a sound moved during five reloads, [Lyrebird][11] in a layout | same |
