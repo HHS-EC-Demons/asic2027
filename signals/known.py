@@ -599,6 +599,18 @@ def pads(play, levels, rate, at):
     return numpy.column_stack([clocks, seen])
 
 
+def played(args, play, levels, rate, at):
+    """clocks a play took, and what its program told"""
+    text = "".join((replay.HERE.parent / f).read_text() for f in (play.program, *play.more))
+    for old, new in play.edits:
+        assert old in text, f"{play.program} has no {old}"
+        text = text.replace(old, new)
+    sent = replay.loaded(asm.assemble(text, play.program, play.defs), play.frames)
+    end = len(levels) / rate / play.speed + args.rest + play.dark
+    words, _, clocks = replay.play(args, sent, pads(play, levels, rate, at), int(end * CLK))
+    return clocks, play.read([w for _, w in words])
+
+
 def one(args, case):
     out = {"path": case.path, "decoder": case.decoder}
     record = records.Record(pathlib.Path(args.files[0], case.path))
@@ -614,15 +626,7 @@ def one(args, case):
     levels = record.window(list(case.wires.values()), replay.BEFORE, args.after * LONGER.get(case.decoder, 1 if case.decoder in choose.KINDS else 3))
     total, notes = collections.Counter(), []
     for play in LISTEN[case.decoder](case, levels, record.rate, at):
-        text = "".join((replay.HERE.parent / f).read_text() for f in (play.program, *play.more))
-        for old, new in play.edits:
-            assert old in text, f"{play.program} has no {old}"
-            text = text.replace(old, new)
-        sent = replay.loaded(asm.assemble(text, play.program, play.defs), play.frames)
-        waves = pads(play, levels, record.rate, at)
-        end = len(levels) / record.rate / play.speed + args.rest + play.dark
-        words, _, clocks = replay.play(args, sent, waves, int(end * CLK))
-        got = play.read([w for _, w in words])
+        clocks, got = played(args, play, levels, record.rate, at)
         total.update(messages=len(play.want), clocks=clocks, **judge.compare(play.want, got)._asdict())
         lost = [w for w in play.want if w not in got][:3]
         more = [w for w in got if w not in play.want][:3]
