@@ -1024,7 +1024,7 @@ class Model:
     def hear(self):
         """levels on tape0 to tape3 at this point of play"""
         t = self.tape
-        self.levels([v for at, v in t["changes"] if at <= t["at"]][-1])
+        self.levels(t["changes"][bisect.bisect_left(t["changes"], (t["at"] + 1,)) - 1][1])
 
     def levels(self, new):
         for i in range(4):
@@ -1033,7 +1033,8 @@ class Model:
 
     def play(self, c):
         t = self.tape
-        lv = self.lv >> t["first"] & 15
+        lv = (self.lv if self.timing.exact else self.was) >> t["first"] & 15    # tape is one clock late
+        self.active |= (self.lv ^ self.was) >> t["first"] & 15 > 0
         if lv != t["changes"][-1][1]:
             t["changes"].append((c, lv))
         for th in self.threads.values():
@@ -1043,15 +1044,29 @@ class Model:
         busy = max((x or 0 for x in all_say), default=0) or (None if None in all_say else 0)
         if self.timing.exact:
             return self.moves(t, c, busy)
+        if self.rewound:
+            return self.back(c)
         if busy:
             return
-        t["at"] = c if t["at"] == self.before else min(c, t["at"] + self.timing.step(t["speed"]))
+        lv, before = self.lv, t["at"]
+        if before == self.before:
+            t["at"] = c
+        else:                   # a step ends at a next change
+            i = bisect.bisect_left(t["changes"], (before + 1,))
+            t["at"] = min(c, before + self.timing.step(t["speed"]))
+            if i < len(t["changes"]):
+                at, gap = t["changes"][i][0], t["changes"][i][0] - t["changes"][i - 1][0]
+                lost = gap % 64 if gap > 2047 else 0    # of a silence
+                if t["at"] >= at - lost:
+                    t["at"] = at
+                    t["back"] -= at - max(before, at - lost) if lost else 0
         self.hear()
+        self.step = c, lv, before != self.before and t["at"] - before > 1
 
     def follow(self, c, off, levels, plays):
         """a replay is told how tape moves, and checks it against pins recorded here"""
         t, played = self.tape, self.heard[1]
-        self.heard = off, plays
+        self.heard, self.heard_at = (off, plays), c
         self.levels(levels)
         self.active = True
         if not t:
@@ -1063,7 +1078,8 @@ class Model:
         # a silence over 2047 clocks is rounded down to a multiple of 64
         lost = sum(64 for (k, _), end in zip(t["changes"], ends) if end - k > 2047)
         if played and not plays:
-            if not -4 <= c - at <= lost + 4:
+            behind = len(t["changes"]) - bisect.bisect_left(t["changes"], (at + 1,))
+            if not -4 <= c - at <= lost + 4 and behind < 511:       # that far behind play gives up
                 self.odd.append(f"tape is live at {c}, {c - at} clocks behind")
             t["lag"], at = -off, c
         low, high = at - t["speed"] - 2, at + lost + 2
@@ -1074,6 +1090,8 @@ class Model:
 
     def moves(self, t, c, busy):
         """tape has to stop for a busy listener, and may not rest or hurry otherwise"""
+        if self.heard[1] and self.heard_at < c:
+            return              # nobody told how it moves on a last clock
         before, t["at"] = t["at"], c + self.heard[0] + t["lag"]
         moved = t["at"] - before
         # each change takes a clock of tape memory, which play needs too
