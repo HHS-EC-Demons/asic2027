@@ -458,7 +458,7 @@ export class Stage {
       return between(all[i], all[i + 1], ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
     }
     // each shot holds still for a while, and a move to its next one takes about a second
-    const keys = [[DRAWN, this.begin ?? first], [DRAWN + 0.7, shots.pad], [SENT + 0.3, shots.pad], [SENT + 1.7, wires]];
+    const keys = [[DRAWN, this.begin ?? first], [DRAWN + 0.7, shots.pad], [SENT + 0.2, shots.pad], [SENT + 2.1, wires]];
     if (story) {
       keys.push([LANDS - 2, wires], [LANDS - 0.7, arrive], [story.name - 0.5, between(arrive, above, 0.2)], [story.name + 0.4, above]);
       keys.push([story.named, above], [story.named + 1, shots.both]);
