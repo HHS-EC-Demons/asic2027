@@ -21,7 +21,9 @@ jobs:
       fail-fast: false
       matrix:
         tell:
-          - known.py --only P01_bench_by_itself pjdl
+          - >-
+            look.py --program pick/next.s --back 3 --most 6 --edges 130 --only 8564je rding_temper wizmodbus ad5258_read_once_write_continuously_triangle
+            seqrndread mcp23017_counter_init_ab_write pan1321_JSDA_datatransfer_100 enc28j60-init-and-ping max7219_4x init_wait_fault uart_count_19200
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
