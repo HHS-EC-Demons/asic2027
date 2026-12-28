@@ -860,3 +860,104 @@ def hear_reply(m, off):
         m.op("mov y, 2", "push 1, y", "jmp over")
     m.label("broken", "a broken answer")
     m.op("mov y, 1", "push 1, y")
+
+
+# ---- time ----
+def timing(m, count):
+    """walks steps of two frames in a row, raises Limit where our program comes late"""
+    s, dense = m.s, m.code.density
+    now = {"behind": 0.0, "ops": 0, "queue": 0, "worst": 0.0, "speed": m.speed}
+
+    def spent():
+        clocks = now["behind"] + 5 + 3 * now["ops"]
+        now["ops"] = 0
+        return clocks
+
+    def walk(steps):
+        for step in steps:
+            kind = step[0]
+            if kind == "op":
+                now["ops"] += 1
+            elif kind == "loop":
+                for _ in range(s.words(step[1], count) - step[3]):
+                    if walk(step[2]):
+                        return True
+            elif kind == "speed":
+                now["speed"] = step[1]
+            elif kind == "push":
+                now["queue"] += 1
+                if now["queue"] > 16:
+                    now["behind"] += HOST
+            elif kind in ("hear", "rest"):
+                clocks = spent() if kind == "hear" else now["behind"]
+                now["worst"] = max(now["worst"], clocks)
+                share = 1 / now["speed"]
+                if kind == "hear" and not step[2]:      # each change takes time of its own
+                    share += (3 if now["speed"] > 1 else 2) * dense
+                now["behind"] = max(0.0, clocks - step[1] * (1 - share))
+            elif kind == "drive" or kind == "turn":
+                clocks = spent() + SPARE
+                if step[1] is not None and clocks > step[1]:
+                    what = "an answer may come" if kind == "turn" else "a next bit is due"
+                    raise Limit(f"too fast, {what} {step[1]:.0f} clocks after one before and our program needs {clocks:.0f}")
+                now["behind"] = 0.0
+            elif kind == "free":
+                now["behind"], now["ops"] = 0.0, 0
+            elif kind == "end":
+                return True
+        return False
+
+    for _ in range(2):
+        now["queue"] = 0
+        walk(m.path)
+    if now["worst"] * dense > TAPE:
+        raise Limit(f"too long, our program falls {now['worst']:.0f} clocks behind and our tape holds {TAPE} level changes")
+    return now["worst"]
+
+
+def write(text, role):
+    """returns a program for one role and polynomials for a host to load"""
+    s = Sheet(text)
+    if role not in ("controller", "device"):
+        raise Mistake(f"role {role} is unknown, use controller or device")
+    why = None
+    for boost in (False, True):
+        for turn in (0.5, 0.8, 1.0) if role == "device" and s.after[1] > s.after[0] else (0.5,):
+            m = Maker(s, role, turn, boost)
+            if boost and m.speed == 8:
+                break
+            try:
+                (controller if role == "controller" else device)(m)
+                for count in s.counts():
+                    timing(m, count)
+                prog = asm.assemble("\n".join(m.lines))
+            except Limit as e:
+                why = why or e
+            except asm.AsmError as e:
+                if "512" not in str(e):
+                    raise
+                raise Limit(f"too long, {e}") from None
+            else:
+                poly = flip(s.check.poly, s.check.bits) if s.check and s.check.kind == "crc" else 0
+                return "\n".join(m.lines) + "\n", prog, poly
+    raise why
+
+
+def main():
+    if len(sys.argv) < 3:
+        sys.exit("write describe.py sheet.txt controller|device [-o program.s]")
+    try:
+        with open(sys.argv[1]) as f:
+            text, prog, poly = write(f.read(), sys.argv[2])
+    except (Mistake, Limit) as e:
+        sys.exit(f"{sys.argv[1]} gives no program, {e}")
+    if "-o" in sys.argv:
+        with open(sys.argv[sys.argv.index("-o") + 1], "w") as f:
+            f.write(text)
+        print(f"{len(prog.code)} of 512 words, polynomial 0 is {poly:#x}")
+    else:
+        print(text, end="")
+
+
+if __name__ == "__main__":
+    main()
