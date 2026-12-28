@@ -60,7 +60,7 @@ class Race {
   faults(sum, digit) {
     const out = [], best = sum.indexOf(Math.max(...sum));
     if (digit !== best || this.answer !== best) out.push(`named ${digit}, last copy ${this.answer}, best sum ${best}`);
-    if (this.drops.length !== 10) out.push(`${this.drops.length} drops`);
+    if (this.drops.length !== 11) out.push(`${this.drops.length} drops`);
     if (this.drops.some((d, i) => i && sum[this.drops[i - 1]] > sum[d])) out.push(`drops ${this.drops} for sums ${sum}`);
     return out;
   }

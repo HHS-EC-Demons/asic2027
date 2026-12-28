@@ -1,4 +1,4 @@
-"""gets handwritten digits of four public sets, each as points and as lines between two of them
+"""gets handwritten digits of four public sets and drawings which are no digit, each as points and as lines between two of them
 
 MNIST, Yann LeCun, Corinna Cortes, Christopher Burges, CC BY-SA 3.0
     pictures, so lines follow middles of their strokes
@@ -6,6 +6,8 @@ Pen-Based Recognition of Handwritten Digits, E. Alpaydin, F. Alimoglu, UCI, CC B
 UJI Pen Characters 2, F. Prat, M. J. Castro, D. Llorens, A. Marzal, J. M. Vilar, UCI, CC BY 4.0
 HWRT database of handwritten symbols, Martin Thoma and Daniel Kirsch, ODbL 1.0
     drawn by visitors of two websites
+Quick, Draw! dataset, Google, CC BY 4.0
+    doodles of players
 """
 
 import csv
@@ -18,8 +20,10 @@ import re
 import subprocess
 import sys
 import tarfile
+import urllib.parse
 import urllib.request
 import zipfile
+from collections import Counter
 from multiprocessing import Pool
 
 import numpy as np
@@ -29,6 +33,20 @@ UCI = "https://archive.ics.uci.edu/static/public/"
 PEN = UCI + "81/pen+based+recognition+of+handwritten+digits.zip"
 UJI = UCI + "177/uji+pen+characters+version+2.zip"
 HWRT = "https://zenodo.org/api/records/50022/files/2015-01-28-data.tar/content"
+DOODLES = "https://storage.googleapis.com/quickdraw_dataset/full/simplified/"
+SOME = 200  # most drawings of one symbol
+# doodles to fit with, then others only to test with
+FIT = """squiggle zigzag star triangle square house cat fish flower tree sun car cloud eye hand airplane bird butterfly envelope
+ladder bicycle hurricane tornado snowflake mountain umbrella spider crown hexagon diamond grass ocean stairs leaf key face""".split() + ["smiley face"]
+TEST = "dog apple rabbit clock scissors windmill whale mushroom t-shirt bee table chair tent bowtie wheel skull octopus pizza campfire sailboat".split()
+
+
+def doodles(name, some=3000):
+    """first drawings of one kind, each of another player"""
+    url = f"{DOODLES}{urllib.parse.quote(name)}.ndjson"
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"Range": "bytes=0-2500000"}), timeout=600) as f:
+        lines = f.read().split(b"\n")[:-1][:some]
+    return [("doodle " + name, n, *strokes([list(zip(*path)) for path in json.loads(line)["drawing"]])) for n, line in enumerate(lines)]
 
 
 def get(url):
@@ -71,7 +89,7 @@ def mnist(part):
     with Pool() as pool:
         made = pool.map(middle, list(pictures), chunksize=500)
     # no names of writers there, neighbours often have one
-    return [(int(d), i // 100, *m) for i, (d, m) in enumerate(zip(labels, made))]
+    return [(str(d), i // 100, *m) for i, (d, m) in enumerate(zip(labels, made))]
 
 
 def pen(files, name):
@@ -83,7 +101,7 @@ def pen(files, name):
             if label is not None and paths:
                 out.append((label, len(out), *strokes(paths)))
             found = re.search(r'"(\d)"', line)
-            label, paths = int(found[1]) if found else None, []
+            label, paths = found[1] if found else None, []
         elif line.startswith(".PEN_DOWN"):
             paths.append([])
         elif re.match(r"\s*-?\d+\s+-?\d+\s*$", line) and paths:
@@ -101,8 +119,8 @@ def uji(files):
         if not parts or parts[0] == "//":
             continue
         if parts[0] == "WORD":
-            if label is not None and label.isdecimal() and label.isascii():
-                out.append((int(label), writer, *strokes(paths)))
+            if label is not None and paths:
+                out.append((label, writer, *strokes(paths)))
             label, writer, paths = parts[1], parts[2], []
         elif parts[0] == "POINTS":
             v = list(map(int, parts[parts.index("#") + 1:]))
@@ -123,23 +141,32 @@ def hwrt(data):
             f = io.TextIOWrapper(tar.extractfile(files[name]), "utf-8", newline="")
             return csv.DictReader(f, delimiter=";", quotechar="'")
 
-        ids = {r["symbol_id"]: int(r["latex"]) for r in rows("symbols.csv") if r["latex"] in list("0123456789")}
-        print(ids, flush=True)
+        ids = {r["symbol_id"]: r["latex"] for r in rows("symbols.csv")}
+        print(" ".join(sorted(ids.values())), flush=True)
+        seen = Counter()
         for name in ("train-data.csv", "test-data.csv"):
             for r in rows(name):
-                if r["symbol_id"] in ids:
-                    paths = [[(p["x"], p["y"]) for p in path] for path in json.loads(r["data"])]
-                    out.append((ids[r["symbol_id"]], int(r["user_id"]), *strokes([p for p in paths if p])))
+                label = ids[r["symbol_id"]]
+                seen[label] += 1
+                if label not in list("0123456789") and seen[label] > SOME:
+                    continue
+                paths = [[(p["x"], p["y"]) for p in path] for path in json.loads(r["data"])]
+                if any(paths):
+                    out.append((label, int(r["user_id"]), *strokes([p for p in paths if p])))
     return out
 
 
 def pack(sets):
     """one flat array for all, sizes tell where each digit starts"""
     all_ = [(n, *d) for n, digits in enumerate(sets.values()) for d in digits]
+    labels = list("0123456789")
+    labels += sorted({a[1] for a in all_} - set(labels))
+    place = {label: n for n, label in enumerate(labels)}
     return {
         "names": np.array(list(sets)),
+        "labels": np.array(labels),
         "set": np.array([a[0] for a in all_], np.uint8),
-        "digit": np.array([a[1] for a in all_], np.uint8),
+        "digit": np.array([place[a[1]] for a in all_], np.uint16),
         "writer": np.array([a[2] for a in all_], np.int32),
         "points": np.concatenate([a[3] for a in all_]),
         "lines": np.concatenate([a[4] for a in all_]),
@@ -159,10 +186,13 @@ def main(path):
         sets["uji"], writers = uji(files)
         print(writers)
     sets["web"] = hwrt(get(HWRT))
+    with Pool(8) as pool:
+        sets["doodles"] = sum(pool.map(doodles, FIT), [])
+        sets["new doodles"] = sum(pool.map(doodles, TEST), [])
     made = pack(sets)
     for n, name in enumerate(sets):
         mine = made["set"] == n
-        print(name, mine.sum(), "digits", np.bincount(made["digit"][mine], minlength=10), len(set(made["writer"][mine])), "writers",
+        print(name, mine.sum(), "drawings", np.bincount(made["digit"][mine], minlength=10)[:10], len(set(made["writer"][mine])), "writers",
               "points", np.percentile(made["point_n"][mine], [0, 5, 50, 95, 100]))
     np.savez(path, **made)
 

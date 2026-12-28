@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""digits drawn to unknown wires, chip must miss no byte and then name each digit"""
+"""digits and other drawings on unknown wires, chip must miss no byte, name each digit and say that others are none"""
 
 import cocotb
 from cocotb.triggers import Timer
@@ -23,13 +23,21 @@ DIGITS = [
     [0x0000, 0x07E0, 0x1FF0, 0x3838, 0x3018, 0x6038, 0x70F8, 0x3FF0, 0x1F30, 0x0060, 0x0060, 0x00C0, 0x01C0, 0x0180, 0x0300, 0x0200],
 ]
 
+# a scribble, a smile, a letter and two digits beside each other
+OTHERS = [
+    [0x0000, 0x4036, 0xD036, 0x786C, 0x6C6C, 0x36D8, 0x3BD8, 0x19B0, 0x0DF0, 0x0F60, 0x0770, 0x0658, 0x07CC, 0x07C0, 0x0180, 0x0180],
+    [0x07E0, 0x0FF0, 0x381C, 0x300C, 0x6666, 0x6666, 0x4662, 0xC003, 0x4C32, 0x6C36, 0x6FF6, 0x77EE, 0x381C, 0x1FF8, 0x07E0, 0x0000],
+    [0x0180, 0x0180, 0x03C0, 0x03C0, 0x03C0, 0x0660, 0x0660, 0x0C30, 0x0C30, 0x0FF0, 0x1818, 0x1818, 0x300C, 0x300C, 0x2004, 0x0000],
+    [0x0810, 0x1838, 0x387C, 0x78C6, 0x7986, 0x180C, 0x180C, 0x181C, 0x1038, 0x1030, 0x3060, 0x30C0, 0x31C0, 0x3380, 0x33FE, 0x21FC],
+]
 
-def drawn(digit):
-    return [b for row in DIGITS[digit] for b in (row >> 8, row & 255)]
+
+def drawn(rows):
+    return [b for row in rows for b in (row >> 8, row & 255)]
 
 
 async def named(c, digit):
-    """last word of queue 1 says which digit our chip saw"""
+    """last word of queue 1 says which digit our chip saw, or 10 for none"""
     assert await c.drain(1, 1, tries=4000) == [0x8000 | digit]
     assert (await c.tape())["lost"] == 0
     assert await c.pull(1) == [None]
@@ -42,11 +50,24 @@ async def names_uart(dut, case):
     c = await fresh(dut)
     c.set_uio(wire, 1 ^ flip)
     await c.run("number")
-    data = list(b"hi chip ") + drawn(digit)
+    data = list(b"hi chip ") + drawn(DIGITS[digit])
     cocotb.start_soon(uart.send(lambda v: c.set_uio(wire, v ^ flip), data, baud))
     assert await verdict(c) == ("uart", wire, baud, bool(flip))
     assert await c.drain(1, len(data), tries=4000) == data
     await named(c, digit)
+
+
+@cocotb.test()
+@cocotb.parametrize(other=range(len(OTHERS)))
+async def names_none(dut, other):
+    c = await fresh(dut)
+    c.set_uio(2, 1)
+    await c.run("number")
+    data = list(b"hi chip ") + drawn(OTHERS[other])
+    cocotb.start_soon(uart.send(lambda v: c.set_uio(2, v), data, 460800))
+    assert await verdict(c) == ("uart", 2, 460800, False)
+    assert await c.drain(1, len(data), tries=4000) == data
+    await named(c, 10)
 
 
 @cocotb.test()
@@ -59,7 +80,7 @@ async def names_i2c(dut, case):
     cocotb.start_soon(i2c.Memory(bus, 0x50).run())
     ctrl = i2c.Controller(bus, khz)
     await c.run("number")
-    data = [0xA0, 0x00] + drawn(digit)
+    data = [0xA0, 0x00] + drawn(DIGITS[digit])
 
     async def page():
         await ctrl.start()
@@ -81,7 +102,7 @@ async def names_spi(dut, case):
     c.set_uio(sck, mode >> 1)
     await c.run("number")
     hello = [(0x9F, 0xFF), (0, 0xEF), (0, 0x40), (0, 0x18)], [(0x06, 0xFF)], [(0x05, 0xFF), (0, 0)]
-    page = [(0x02, 0xFF)] + [(b, 0xFF) for b in [0, 0, 0] + drawn(digit)]
+    page = [(0x02, 0xFF)] + [(b, 0xFF) for b in [0, 0, 0] + drawn(DIGITS[digit])]
 
     async def talk():
         for f in hello:

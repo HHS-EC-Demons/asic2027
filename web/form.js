@@ -7,6 +7,10 @@ export const DOT = 5 / 128; // one dot of its pad in units
 const SIDE = 5.4, SHEET = 540; // a flat sheet over its top in units and in pixels, style.css puts parts of our form there
 const RISE = 0.05; // our pad lies on this top and keys stand a bit higher
 
+export const SCREEN = { x: 10.2, z: 0, w: 6.4, d: 2.9, low: 0.35, high: 1.15 }; // our second screen
+export const TURNED = { ...SCREEN, x: 8.45, w: 2.9, d: 6.4 }; // same screen, turned for a tall window
+export const GLASS = [6, 2.25]; // its glass in units, style.css has 100 pixels for each unit there
+
 // large keys along our board's front edge, four in a row or two by two, style.css has a grid of 100 pixels for each unit
 export const LINKS = {
   wide: { x: 0.38, z: 8.3, w: 2.4, d: 1.7, across: 4 },
@@ -20,12 +24,12 @@ export function places({ x, z, w, d, across }, n) {
   return Array.from({ length: n }, (_, i) => [x + (i % across - (across - 1) / 2) * (w + GAP), z + (Math.floor(i / across) - (down - 1) / 2) * (d + GAP)]);
 }
 
-// corners of a sheet over our sender, clockwise from its top left one
-function top(tall) {
-  const { x, z, d, low, high } = CAN, a = Math.atan((high - low) / d);
+// corners of a sheet of w by h over a thing which leans towards us, clockwise from its top left one
+function top({ x, z, d, low, high }, [w, h], rise, tall) {
+  const a = Math.atan((high - low) / d);
   return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([right, near]) => {
-    const u = right * SIDE / 2, v = near * SIDE / 2;
-    const up = (low + high) / 2 + RISE * Math.cos(a) - v * Math.sin(a), out = RISE * Math.sin(a) + v * Math.cos(a);
+    const u = right * w / 2, v = near * h / 2;
+    const up = (low + high) / 2 + rise * Math.cos(a) - v * Math.sin(a), out = rise * Math.sin(a) + v * Math.cos(a);
     return tall ? [x - out, up, z + u] : [x + u, up, z + out];
   });
 }
@@ -43,7 +47,12 @@ function lay(part, size, spots) {
 }
 
 export function pin(form, view, tall, size) {
-  lay(form, [SHEET, SHEET], top(tall).map(seen(view, size)));
+  lay(form, [SHEET, SHEET], top(CAN, [SIDE, SIDE], RISE, tall).map(seen(view, size)));
+}
+
+// without 3D our answer is text on a picture of our second screen
+export function print(text, view, tall, size) {
+  lay(text, GLASS.map((v) => v * 100), top({ ...SCREEN, x: (tall ? TURNED : SCREEN).x }, GLASS, 0, tall).map(seen(view, size)));
 }
 
 export function link(nav, view, tall, size) {

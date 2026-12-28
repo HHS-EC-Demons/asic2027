@@ -1,6 +1,7 @@
 // turns strokes of a pen into 16 by 16 dots, as our chip gets a drawn number
 
 export const SIZE = 16;
+export const NONE = 10; // our chip says this or more for a drawing which is no digit
 const LONG = 13.4; // dots from end to end of a path
 const PEN = 0.9; // radius of our round pen in dots
 const LEAN = 0.4; // most slant to take out, in dots to a side for each dot up

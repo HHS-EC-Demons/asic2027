@@ -2,6 +2,7 @@
 import { SLOTS, assemble } from "./asm.js";
 import { I2cController, I2cMemory, SpiController, SpiFlash, Uart } from "./devices.js";
 import { guess } from "./names.js";
+import { NONE } from "./number.js";
 import { ns, Sim } from "./sim.js";
 
 const PART = 15000; // most clocks between two looks at a trace
@@ -137,7 +138,7 @@ export const identify = (core, source, choice, bytes, tell, pause) =>
 export async function number(core, source, choice, dots, tell, pause) {
   const { first, talk } = DRAWN[choice.kind];
   const out = await hear(core, assemble(source, "number.s"), choice, dots, talk, (words) => words.at(-1) >> 15 === 1, tell, pause);
-  const digit = out.got.at(-1) >> 15 === 1 ? out.got.pop() & 15 : null;
+  const digit = out.got.at(-1) >> 15 === 1 ? Math.min(NONE, out.got.pop() & 15) : null;
   return { ...out, first, digit, named: digit === null ? null : out.at.pop() };
 }
 
