@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""plays made traffic of nine protocols into our Verilog and checks each name, from rest and in mid traffic beside noise
+"""plays made traffic of nine protocols into our Verilog and checks each name, from rest or mid traffic, on still or noisy free wires
 
-python3 signals/made.py --seeds 7000 7001 7002 --out made.csv
-python3 signals/made.py --seeds 7000 --ms 40 --reader nine --program programs/nine.s
+python3 signals/made.py --part 1/8 --out made1.csv
+python3 signals/made.py --table made*.csv --copy docs/signals/made_copy.csv
+python3 signals/made.py --count 1 --ms 40 --reader nine --program programs/nine.s
 """
 
 import argparse
@@ -11,6 +12,7 @@ import concurrent.futures
 import csv
 import os
 import random
+import statistics
 
 import numpy
 
@@ -146,44 +148,78 @@ def case(kind, seed, late, noise, ms=40):
 
 
 def one(job):
-    args, kind, seed, hard = job
-    at, end, truth, how = case(kind, seed, hard, hard, args.ms)
+    args, kind, seed, late, noise = job
+    at, end, truth, how = case(kind, seed, late, noise, args.ms)
     reader = readers.READERS[args.reader]
     words, _, _ = replay.play(args, reader, numpy.array(at, "u8"), end)
     answer, _ = reader.read([w for _, w in words])
     verdict = "undecided" if not answer else "right" if any(replay.same(t, answer) for t in truth) else "wrong"
-    return {"kind": truth[0].kind, "seed": seed, "start": "mid traffic with noise" if hard else "rest",
+    return {"kind": truth[0].kind, "seed": seed, "start": "mid traffic" if late else "rest", "free": "noise" if noise else "still",
             "verdict": verdict, "ms": round(words[1][0] / replay.CLK * 1e3, 3) if answer else "",
             "truth": replay.told(truth), "answer": replay.told([answer]) if answer else "", "how": how}
 
 
+def table(rows, copy):
+    """counts for each kind and start, then each case whose name differs from a list of our C copy"""
+    by = collections.defaultdict(list)
+    for r in rows:
+        by[r["start"], r["free"], r["kind"]].append(r)
+    lines = []
+    for (start, free, kind), rs in by.items():
+        n = collections.Counter(r["verdict"] for r in rs)
+        ms = [float(r["ms"]) for r in rs if r["verdict"] == "right"]
+        lines.append([kind, start, free, n["right"], n["undecided"], n["wrong"],
+                      *([f"{f(ms):.2f} ms" for f in (statistics.median, max)] if ms else ["", ""])])
+    n = collections.Counter(r["verdict"] for r in rows)
+    lines.append(["all", "", "", n["right"], n["undecided"], n["wrong"], "", ""])
+    replay.grid(["traffic", "starts from", "free wires", "right", "no name", "wrong", "middle time", "longest time"], lines)
+    if not copy:
+        return
+    key = "kind seed start free".split()
+    was = {tuple(str(r[k]) for k in key): r for r in copy}
+    apart = 0
+    for r in rows:
+        old = was.pop(tuple(str(r[k]) for k in key), None)
+        near = old and old["answer"] == r["answer"] and (not r["answer"] or abs(float(old["ms"]) - float(r["ms"])) < .01)
+        if not near:
+            apart += 1
+            print("differs", *(str(r[k]) for k in key), "| Verilog", r["answer"] or "no name", r["ms"], "| C copy",
+                  f"{old['answer'] or 'no name'} {old['ms']}" if old else "never ran")
+    print(f"{len(rows)} cases, {apart} differ between Verilog and our C copy, {len(was)} only ran on our C copy")
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--seeds", type=int, nargs="+", default=[7000, 7001, 7002])
+    p.add_argument("--first", type=int, default=7000, help="first seed")
+    p.add_argument("--count", type=int, default=24, help="seeds of each kind")
     p.add_argument("--ms", type=float, default=40, help="length of each wave")
+    p.add_argument("--part", default="1/1")
     p.add_argument("--reader", default="nine", choices=readers.READERS)
     p.add_argument("--program", help="another program file which answers in this reader's words")
     p.add_argument("--play", default=str(replay.HERE / "obj" / "play"))
     p.add_argument("--kept", default=str(replay.HERE / "obj" / "kept"), help="folder with output of earlier plays")
     p.add_argument("--out", default="made.csv")
+    p.add_argument("--table", nargs="+", help="files of all parts, to print one table")
+    p.add_argument("--copy", help="file with answers of our C copy to compare")
     args = p.parse_args()
-    todo = [(args, kind, seed, hard) for hard in (0, 1) for kind in traffic.KINDS for seed in args.seeds]
-    with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool:
-        rows = list(pool.map(one, todo))
-    with open(args.out, "w", newline="") as f:
-        w = csv.DictWriter(f, rows[0])
-        w.writeheader()
-        w.writerows(rows)
-    for r in rows:
-        print(*r.values(), sep=", ")
-    print("\n| traffic | start | right | wrong | undecided | first name | last name |", "|---" * 7 + "|", sep="\n")
-    by = collections.defaultdict(list)
-    for r in rows:
-        by[r["kind"], r["start"]].append(r)
-    for (kind, start), rs in by.items():
-        n = collections.Counter(r["verdict"] for r in rs)
-        ms = sorted(r["ms"] for r in rs if r["verdict"] == "right") or [""]
-        print(f"| {kind} | {start} | {n['right']} | {n['wrong']} | {n['undecided']} | {ms[0]} ms | {ms[-1]} ms |")
+    copy = list(csv.DictReader(open(args.copy))) if args.copy else []
+    if args.table:
+        return table(sorted((r for f in args.table for r in csv.DictReader(open(f))),
+                            key=lambda r: (r["start"] != "rest", r["free"] != "still", r["kind"], int(r["seed"]))), copy)
+    part, parts = map(int, args.part.split("/"))
+    todo = [(args, kind, seed, late, noise) for late in (0, 1) for noise in (0, 1) for kind in traffic.KINDS
+            for seed in range(args.first, args.first + args.count)][part - 1::parts]
+    with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool, open(args.out, "w", newline="") as f:
+        rows = []
+        for r in pool.map(one, todo):
+            rows.append(r)
+            if len(rows) == 1:
+                file = csv.DictWriter(f, r, lineterminator="\n")
+                file.writeheader()
+            file.writerow(r)
+            print(*r.values(), sep=", ", flush=True)
+    if parts == 1:
+        table(rows, copy)
 
 
 if __name__ == "__main__":
