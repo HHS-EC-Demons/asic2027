@@ -370,3 +370,84 @@ class Uart(Line):
             self.b.drive("do 1 { p: dz }", self.T)
             return 0
         return -self.T
+
+
+class Pulse(Line):
+    """a mark and a space for each bit, one of which tells it"""
+
+    ends = True
+
+    def setup(self):
+        s, t = self.s, self.t
+        m0, s0, m1, s1 = s.pulse
+        if m0 == m1 and s0 == s1:
+            raise Limit("a 0 and a 1 look alike")
+        self.first = "fall" if s.lead else None
+        self.level = min(m0, s0, m1, s1, s.stop or m0, *s.lead)
+        self.by_mark = m0 != m1
+        if not self.by_mark and not s.stop:
+            raise Limit("a last space has no end, so code pulse needs stop and a mark")
+        # a sample stands between both lengths, and before what follows a shorter one ends
+        a, c = sorted((m0, m1) if self.by_mark else (s0, s1))
+        after = (s0 if m0 < m1 else s1) if self.by_mark else min(m0, s.stop)
+        self.near = min(c - a, after) / 2
+        self.sample = delay((a + self.near) * t, "a wait for a sample")
+        longer = m1 > m0 if self.by_mark else s1 > s0
+        self.want = (self.low if self.by_mark else s.rest) != longer
+        self.each = "fall: ; p: get" if self.by_mark else "rise: ; p: get"
+        self.sends = [delay(k * t, "a pulse") for k in s.pulse]
+        self.whole(self.sends[0] + self.sends[1], (m0 + s0) * t)
+        self.whole(self.sends[2] + self.sends[3], (m1 + s1) * t)
+        most = max(m0 + s0, m1 + s1) if self.by_mark else max(s0, s1) + max(m0, s.stop)
+        most = max(most * (1 + s.error) * t - self.sample + self.level * t / 2, (s.stop + 0.5) * t)
+        self.pause = delay(most, "a pause between pulses")
+        self.density = 2 / (min(m0 + s0, m1 + s1) * t)
+        self.span = (m0 + s0 + m1 + s1) / 2 * t
+        self.tail = 0 if s.stop else self.span - self.sample
+        self.fuzzy = 0 if s.stop else abs(m0 + s0 - m1 - s1) / 2 * t
+        self.ahead = 0
+
+    def still(self):
+        s = self.s
+        return max(s.pulse[1], s.pulse[3], *s.lead[1:]), 0 if s.stop else max(s.pulse[1], s.pulse[3])
+
+    def room(self):
+        return (self.near - 0.2 * self.level) * self.t - self.sample * self.s.error - 0.5
+
+    def hold(self, units, level, last):
+        """a level of a lead lasts so many units, `last` is an edge which ends it"""
+        b, clocks = self.b, units * self.t
+        slack = min(0.25 * clocks, WINDOW / 2)
+        n = ceil((clocks - slack) / WINDOW)
+        b.set("p", round((clocks - slack) / n))
+        for k in chunks(n):
+            b.hear(f"do {k} {{ p: {level} }}", (clocks - slack) * k / n)
+        if last:
+            b.set("q", round(2 * slack))
+            b.hear(f"do 1 {{ {last}: }}", slack)
+
+    def lead(self, window):
+        b, bits = self.b, self.s.lead
+        b.mode(*self.rx("limit" if bits or window else ""))
+        self.window = max(window or 0, self.pause)
+        if bits:
+            rest = "is0" if self.want == self.s.rest else "is1"
+            self.hold(bits[0], "is1" if rest == "is0" else "is0", "rise")
+            self.hold(bits[1], rest, "")
+            # a first mark comes a quarter of this space later
+            self.window = delay(self.pause + min(0.5 * bits[1] * self.t, WINDOW), "a pause between pulses")
+
+    def settled(self):
+        self.b.mode(*self.rx("limit"))
+        self.window = self.pause
+
+    def hear(self, n):
+        self.b.set("p", self.sample)
+        self.b.set("q", self.window)
+        self.b.hear(f"do {n} {{ {self.each} }}", n * self.span)
+        self.heard(n)
+
+    def finish(self):
+        if self.s.stop:
+            self.b.hear("do 1 { fall: ; rise: }" if self.by_mark else "do 1 { rise: }", self.level * self.t)
+        super().finish()
