@@ -75,13 +75,13 @@ def save(module, folder):
                              env=dict(os.environ, PWD=str(TEST), COCOTB_TEST_MODULES=f"test_{module}"))
         if not os.path.exists(f"{tmp}/results.xml"):
             raise SystemExit(f"{module} gave no results, {ran.stderr[-300:]}")
-        rows, start, cases = changes(f"{tmp}/pads.vcd"), 0.0, {}
+        rows, cases = changes(f"{tmp}/pads.vcd"), {}
         for c in ElementTree.parse(f"{tmp}/results.xml").iter("testcase"):
-            if not c.get("sim_time_ns"):        # a skipped case
+            said = {p.get("name"): p.get("value") for p in c.iter("property")}
+            if "sim_time_stop" not in said:     # a skipped case
                 continue
-            end = start + float(c.get("sim_time_ns"))
+            start, end = float(said["sim_time_start"]), float(said["sim_time_stop"])
             cases[c.get("name")] = [[round(t - start, 1), v] for t, v in rows if start <= t < end]
-            start = end
     with gzip.open(pathlib.Path(folder, f"{module}.json.gz"), "wt") as f:
         json.dump(cases, f, separators=(",", ":"))
     return f"{module} has {len(cases)} cases"
