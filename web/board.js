@@ -1,14 +1,12 @@
 // green circuit board, routed by a small lattice walk and painted onto a few textures
 import * as THREE from "three";
 import { SLOTS } from "./asm.js";
-import { CAN } from "./form.js";
+import { CAN, SCREEN, TURNED } from "./form.js";
 import { pen } from "./pen.js";
 import { picture } from "./picture.js";
 
 export const W = 32, D = 20;
 export const PIN = 0.28; // distance between legs of our chip
-export const SCREEN = { x: 10.2, z: 0, w: 6.4, d: 2.9 };
-export const TURNED = { x: 8.45, z: 0, w: 2.9, d: 6.4 }; // same screen, turned for a tall window
 export const LED_Z = 6;
 const mid = (SLOTS - 1) / 2;
 export const ledX = (i) => (i - mid) * 0.62;

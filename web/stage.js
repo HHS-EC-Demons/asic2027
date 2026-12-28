@@ -2,12 +2,12 @@
 import * as THREE from "three";
 import { Answer } from "./answer.js";
 import { SLOTS } from "./asm.js";
-import { SCREEN, TURNED, board } from "./board.js";
+import { board } from "./board.js";
 import { Budget, measure } from "./budget.js";
 import { Chip } from "./chip.js";
 import { Close } from "./close.js";
 import { Die } from "./die.js";
-import { CAN } from "./form.js";
+import { CAN, GLASS, SCREEN, TURNED } from "./form.js";
 import { Lens } from "./lens.js";
 import { Links } from "./links.js";
 import { Lamps, parts } from "./parts.js";
@@ -207,7 +207,7 @@ export class Stage {
     await rest();
     this.sender = new Sender(scene);
     this.lamps = new Lamps(scene);
-    this.screen = new Answer(scene, { ...SCREEN, low: 0.35, high: 1.15, wide: SCREEN.w - 0.4 });
+    this.screen = new Answer(scene, { ...SCREEN, wide: GLASS[0] });
     this.keys = new Links(scene, this.links);
     await rest();
     await this.face();
