@@ -257,8 +257,8 @@ def table(rows):
             by[r["damage"], r["row"]].append(r)
     harm = any(damage != "none" for damage, _ in by)
     order = ["uart", "spi", "i2c", "usb", "ethernet", "jtag", "swd", "ps2", "can"]
-    heads = ["damage"] * harm + ["traffic", "devices", "recordings", "right", "wrong", "undecided", "words sent",
-                                 "missing", "wrong words", "extra"]
+    heads = ["damage"] * harm + ["traffic", "devices", "recordings", "right", "wrong", "undecided", "every word right",
+                                 "words sent", "missing", "wrong words", "extra"]
     heads += ["missing by sigrok", "wrong by sigrok", "extra by sigrok"] * harm
     print("| " + " | ".join(heads) + " |", "|---" * len(heads) + "|", sep="\n")
     for damage, name in sorted(by, key=lambda k: (list(DAMAGE).index(k[0]), k[1] not in order,
@@ -268,7 +268,8 @@ def table(rows):
         named = [r for r in rs if r["verdict"] == "right"]
         words = ["sent", "missing", "wrong", "extra"] + ["their_missing", "their_wrong", "their_extra"] * harm
         cells = [damage] * harm + [name, len({choose.folder(r["path"]) for r in rs}), len(rs)]
-        cells += [n["right"], n["wrong"], n["undecided"]] + [sum(int(r[k] or 0) for r in named) for k in words]
+        clean = [r for r in named if int(r["sent"] or 0) and not any(int(r[k]) for k in ("missing", "wrong", "extra"))]
+        cells += [n["right"], n["wrong"], n["undecided"], len(clean)] + [sum(int(r[k] or 0) for r in named) for k in words]
         print("| " + " | ".join(map(str, cells)) + " |")
     print("left out", dict(collections.Counter(r["group"] for r in rows if r["group"])))
 
