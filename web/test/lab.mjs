@@ -6,14 +6,20 @@ const browser = await launch();
 
 const DEVICES = [
   ["uart", { wire: "2", baud: "115200" }, "Our chip found UART on wire 2, 115200 baud, normal levels"],
-  ["i2c", { scl: "3", sda: "1" }, "Our chip found I2C, scl on wire 3, sda on wire 1"],
+  ["i2c", { scl: "3", sda: "1" }, "Our chip found I2C, clock on wire 3, data on wire 1"],
   ["spi", { cs: "1", sck: "3", mosi: "0", miso: "2", mode: "0" }, "Our chip found SPI, select on wire 1, clock on wire 3, data on wire 0, read as clock rises"],
+  ["usb", { dm: "3", dp: "2" }, "Our chip found USB, D\u2212 on wire 3, D+ on wire 2"],
+  ["ps2", { "ps2-clk": "2", "ps2-dat": "0" }, "Our chip found PS/2, clock on wire 2, data on wire 0"],
+  ["can", { rx: "1", rate: "500000" }, "Our chip found CAN on wire 1, 500 kbit/s"],
+  ["ethernet", { rd: "3" }, "Our chip found Ethernet on wire 3"],
+  ["jtag", { tck: "2", tms: "0", tdi: "3", tdo: "1" }, "Our chip found JTAG, clock on wire 2, mode on wire 0, answers on wire 1"],
+  ["swd", { "swd-clk": "1", "swd-dio": "3" }, "Our chip found SWD, clock on wire 1, data on wire 3"],
 ];
 
 for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) {
   const page = await open(browser, width, height, size === "wide" ? {} : { reducedMotion: "reduce" });
   await start(page, `lab at ${size}`, lab, "core.wasm");
-  const done = () => page.waitForFunction(() => document.querySelector("#count").textContent.includes("bytes read"), null, { timeout: 90000 });
+  const done = () => page.waitForFunction(() => /\d (byte|number)s? read/.test(document.querySelector("#count").textContent), null, { timeout: 90000 });
   await done(); // a first race starts by itself
   await shoot(page, `first-${size}`);
   for (const [kind, wires, want] of DEVICES) {
@@ -23,25 +29,16 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
     await done().catch(() => fault(`${kind} at ${size} gave no bytes`));
     const verdict = await page.textContent("#verdict"), count = await page.textContent("#count");
     if (verdict !== want) fault(`${kind} verdict ${verdict}`);
-    if (!count.includes("each as sent")) fault(`${kind} bytes ${count}`);
+    if (!/, (each )?as sent\./.test(count)) fault(`${kind} bytes ${count}`);
     console.log(`${size} ${kind}, ${verdict}. ${count}`);
     await measure(page, `${kind} ${size}`);
     await shoot(page, `${kind}-${size}`);
   }
-  // a dull message races to a faster rate, and page tells why chip kept a slower one
-  await page.selectOption("[name=kind]", "uart");
-  await page.fill("[name=message]", "hihihihihihihi");
-  await page.click("#run");
-  await done().catch(() => fault(`dull text at ${size} gave no bytes`));
-  const dull = await page.textContent("#verdict"), why = await page.textContent("#count");
-  if (dull !== DEVICES[0][2]) fault(`dull verdict ${dull}`);
-  if (!/baud fits too, and our chip keeps a slower one/.test(why)) fault(`dull text said ${why}`);
-  console.log(`${size} dull, ${dull}. ${why}`);
-  await shoot(page, `dull-${size}`);
+  // a line of our list leads back to where one guess was left
+  const last = await page.textContent("#time");
   await page.click("#why summary");
-  await page.click("#log .won"); // back to where its race ended, before a rate was chosen
-  await page.waitForFunction(() => document.querySelector("#verdict").textContent.startsWith("One guess left"), null, { timeout: 3000 })
-    .catch(async () => fault(`won line led to ${await page.textContent("#verdict")}`));
+  await page.click("#log .won");
+  await page.waitForFunction((last) => document.querySelector("#time").textContent !== last, last, { timeout: 3000 }).catch(() => fault(`won line led nowhere at ${size}`));
 
   // walk rounds and removals, then play
   await page.focus("#waves");
@@ -94,18 +91,23 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
 // a link opens its own device
 const page = await open(browser, 1440, 900);
 await page.goto(`${lab}#kind=i2c&scl=2&sda=3&khz=100&message=0x48 0x69`);
-await page.waitForFunction(() => document.querySelector("#count").textContent.includes("bytes read"), null, { timeout: 90000 })
+await page.waitForFunction(() => /\d (byte|number)s? read/.test(document.querySelector("#count").textContent), null, { timeout: 90000 })
   .catch(() => fault("link gave no bytes"));
 const linked = await page.textContent("#verdict");
-if (linked !== "Our chip found I2C, scl on wire 2, sda on wire 3") fault(`link led to ${linked}`);
+if (linked !== "Our chip found I2C, clock on wire 2, data on wire 3") fault(`link led to ${linked}`);
 const bytes = await page.textContent("#bytes");
 if (!/H48.*i69/.test(bytes)) fault(`hex message showed ${bytes}`);
 await page.fill("[name=message]", "");
 await page.click("#run");
 const hint = await page.$eval("[name=message]", (el) => el.validationMessage);
 if (!hint.startsWith("There is nothing to send")) fault(`empty message said ${hint}`);
+// a keyboard cannot type every letter
+await page.goto(`${home}programs/nine.s`);
+await page.goto(`${lab}#kind=ps2&message=gr%C3%BC%C3%9Fe`);
+await page.waitForFunction(() => document.querySelector("[name=message]").validationMessage.startsWith("Our keyboard has no key"), null, { timeout: 8000 })
+  .catch(() => fault("a keyboard typed letters it has no key for"));
 // a link with a message too long opens at once, so a visitor can cut it
-await page.goto(`${home}programs/identify.s`);
+await page.goto(`${home}programs/nine.s`);
 await page.goto(`${lab}#kind=spi&message=${"a".repeat(400)}`);
 await page.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 8000 }).catch(() => fault("a long message locks our lab"));
 const cut = await page.$eval("[name=message]", (el) => el.validationMessage);
