@@ -1,21 +1,128 @@
 # Signals of real devices
 
-These are real signals from real devices, recorded by other people with logic analyzers and played in simulation into pads of our Verilog. No board took part.
+Other people recorded these signals from real devices with logic analyzers, and we played each recording in simulation into pads of our Verilog, so no board took part. Our chip gets levels on uio0 to uio3 only, without a protocol, a wire order or a rate, and [programs/nine.s](../programs/nine.s) has to name one of nine protocols, each wire and a rate before a recording counts as right.
+
+## Nine protocols
+
+| traffic | devices | recordings | right | wrong | no name | hold enough | of these right |
+|---|---|---|---|---|---|---|---|
+| uart | 12 | 80 | 74 | 0 | 6 | 76 | 74 |
+| uart at five rates added later | 5 | 28 | 0 | 0 | 28 | not counted |  |
+| spi | 19 | 34 | 11 | 2 | 21 | 19 | 11 |
+| i2c | 29 | 136 | 87 | 0 | 49 | 131 | 87 |
+| usb | 3 | 11 | 11 | 0 | 0 | 11 | 11 |
+| jtag | 2 | 12 | 3 | 0 | 9 | 5 | 3 |
+| swd | 1 | 3 | 3 | 0 | 0 | 3 | 3 |
+| ps2 | 1 | 2 | 2 | 0 | 0 | 2 | 2 |
+| can | 2 | 14 | 4 | 0 | 10 | 6 | 4 |
+| all | 74 | 320 | 195 | 2 | 123 | 253 | 195 |
+
+These numbers belong to nine.s of commit 9415d6e, which was finished before nine.s had played any recording, and nobody changes this table later. Both last columns leave out recordings which hold less than [protocols.md](protocols.md#names-of-unknown-wires) lists for a name, such as one frame, one byte or a call which no device answers. A script of ours counts this with sigrok decoders, so this second count uses a rule of our own.
+
+No recording of 10 Mbit ethernet exists in this collection, so this name has made traffic only. [SigNet-10](https://data.mendeley.com/datasets/vcbmwf7s4w/1) and [a smaller set](https://data.mendeley.com/datasets/x8x39r6nmt/1) hold 20,337 real frames from an oscilloscope in 3.55 GB, but a bot check on this site stops programs, so a person has to fetch these files first.
+
+| traffic | right names | middle time to a name | every word right | words sent | missing | wrong words | extra |
+|---|---|---|---|---|---|---|---|
+| uart | 74 | 1.44 ms | 72 | 14,765 | 107 | 0 | 1 |
+| spi | 11 | 15.3 ms | 7 | 13,022 | 5,733 | 161 | 54 |
+| i2c | 87 | 29.4 ms | 49 | 220,717 | 19,413 | 185 | 0 |
+| usb | 11 | 7.05 ms | 10 | 3,243 | 1,174 | 0 | 0 |
+| jtag | 3 | 204 ms | 3 | 12 | 0 | 0 | 0 |
+| swd | 3 | 0.327 ms | 2 | 4,506 | 104 | 0 | 0 |
+| ps2 | 2 | 266 ms | 2 | 34 | 0 | 0 | 0 |
+| can | 4 | 86.2 ms | 1 | 1,607 | 566 | 0 | 0 |
+
+## Other traffic
+
+Each of these speaks another protocol, or breaks a rule which every name of ours needs, so no name is a good end and a wrong name is a bad one.
+
+| traffic | recordings | no name | a wrong name | a right name |
+|---|---|---|---|---|
+| other protocols | 147 | 146 | 1 | 0 |
+| spi without a low select | 2 | 2 | 0 | 0 |
+| uart at another rate or word length | 7 | 3 | 0 | 4 |
+| usb full speed | 6 | 6 | 0 | 0 |
+
+## Recordings below our sample rate
+
+These were sampled too slowly for our rule, so no row above counts these, but we played each one as well.
+
+| traffic | devices | recordings | right | wrong | no name |
+|---|---|---|---|---|---|
+| spi | 5 | 13 | 6 | 2 | 5 |
+| i2c | 3 | 5 | 1 | 2 | 2 |
+| usb | 1 | 4 | 3 | 0 | 1 |
+| jtag | 3 | 6 | 0 | 0 | 6 |
+| swd | 2 | 24 | 1 | 1 | 22 |
+| can | 1 | 1 | 0 | 0 | 1 |
+| spi without a low select | 1 | 1 | 0 | 0 | 1 |
+| uart at another rate or word length | 3 | 4 | 0 | 0 | 4 |
+| usb full speed | 1 | 1 | 0 | 0 | 1 |
+| all | 20 | 59 | 11 | 5 | 43 |
+
+## Why a right name is missing
+
+| cause | recordings | traffic | what would give a name |
+|---|---|---|---|
+| a protocol outside our list | 146 | 146 other protocols | nothing, since no name is right |
+| a rate outside our list | 28 | 28 uart at five rates added later | a longer list of rates |
+| a word of 7 or 9 bits | 3 | 3 uart at another rate or word length | a round for each word length |
+| a can fd frame | 8 | 8 can | a reader for this format |
+| a first can frame with an id of 29 bits | 2 | 2 can | a reader for long ids |
+| no select wire goes low | 2 | 2 spi without a low select | a round without a select wire |
+| select rises with a last clock edge | 2 | 2 spi | a look at a clock after select rose |
+| a rate of 12 Mbit/s | 6 | 6 usb full speed | a program for full speed only |
+| a false name came first | 3 | 2 spi, 1 other protocols | stricter checks in a round |
+| fewer than 3 frames or messages | 39 | 27 i2c, 12 spi | a lower need, but then false names come first more often |
+| too few bytes with a lone bit | 4 | 4 uart | a lower need, but then false names come first more often |
+| no id read after a reset | 7 | 7 jtag | a name without an id, but then other clocked traffic passes |
+| first 7 bits all equal | 1 | 1 spi | a look at more bits of a frame |
+| no device answers | 1 | 1 i2c | a name without an answer, but then other clocked traffic passes |
+| an address below 8 | 3 | 3 i2c | a name for a reserved address |
+| good ones over 511 changes apart | 19 | 16 i2c, 3 spi | a lower need, or a longer tape on a chip |
+| good ones over 100 ms apart | 1 | 1 spi | longer rounds |
+| over 511 changes before a right round | 8 | 2 uart, 2 i2c, 2 jtag, 2 spi | a longer tape on a chip, or more rounds side by side |
+| sampled too slowly for our rule | 59 |  | nothing, a poor recording |
+| sigrok finds nothing or complains | 8 |  | nothing, a poor recording |
+| no sample rate | 6 |  | nothing, a poor recording |
+| made by software | 35 |  | nothing, no real device |
+| no edge | 1 |  | nothing, an empty recording |
+| more than four wires | 10 |  | nothing, our tape hears four wires |
+
+| ids of a can recording | recordings | right | wrong | no name |
+|---|---|---|---|---|
+| 11 bits | 1 | 1 | 0 | 0 |
+| 29 bits | 1 | 0 | 0 | 1 |
+| 11 and 29 bits | 4 | 3 | 0 | 1 |
+| can fd | 8 | 0 | 0 | 8 |
+
+## Wrong names
+
+| recording | protocol | wrong name | after | cause |
+|---|---|---|---|---|
+| spi/adf4351/set-4000mhz | spi | can data1 500000 | 0.897 ms | a steady clock, 10.8 us low and 3.2 us high, reads as a can frame of zeros whose checksum is 0 too |
+| spi/mx25l1605d/mx25l1605d_write | spi | i2c sda1 scl3 | 26.4 ms | sampled too slowly for our rule, so data seems to move at odd times |
+| swd/stlink_openocd/wait_retry | swd | i2c sda3 scl2 | 4.81 ms | sampled too slowly for our rule, so data seems to move at odd times |
+| sdcard/spi_mode/xmore_512mb/xmore_512mb_read_3blocks_A | spi | uart data2 1000000 turned | 39 ms | a clock of 1 MHz gives bits of 1 us, and blocks read from a memory card hold 16 good bytes in a row for such a uart |
+| i2c/eeprom_24xx/onsemi_cat24c256/glasgow-firmware-flash | i2c | uart data1 1000000 turned | 3 ms | sampled too slowly for our rule, so data seems to move at odd times |
+| spi/spiflash/winbond_w25q80d/chip_erase_and_writes | spi | uart data1 921600 turned | 6.96 ms | sampled too slowly for our rule, so data seems to move at odd times |
+| avr_pdi/atxmega128a1/atxmega128a1-pdi-flash-write-blinky | avr_pdi | uart data0 1000000 turned | 74.9 ms | pdi sends frames of a uart beside a clock of 1 MHz, and these fit an inverted one too |
+| i2c/eeprom_24xx/onsemi_cat24c256/glasgow-firmware-flash_snippet | i2c | uart data3 1000000 turned | 4.12 ms | sampled too slowly for our rule, so data seems to move at odd times |
 
 ## Which recordings
 
 We wrote this rule before a first run.
 
 1. Recordings come from [sigrok-dumps](https://github.com/sigrokproject/sigrok-dumps) at commit 0ad1347, whose README puts all files in public domain unless noted otherwise.
-2. Protocol, wires and rate come from test lists of [sigrok-test](https://github.com/sigrokproject/sigrok-test) at commit fc52cda, so other people say what is true. A recording without an entry takes one from its own folder if both name their wires alike, and wire names of a recording are enough for i2c, jtag and swd, which need no rate.
+2. Protocol, wires and rate come from test lists of [sigrok-test](https://github.com/sigrokproject/sigrok-test) at commit fc52cda, so other people say what is true. A recording without an entry takes one from a neighbour in same folder if wire names of both are alike, and wire names of a recording are enough for i2c, jtag and swd, which need no rate.
 3. Recordings without a sample rate or without samples are left out, and so are recordings made by software.
 4. A sample rate is high enough with four samples a bit for uart, can and usb, and elsewhere if nine of ten clock pulses last two samples or more.
 5. A sigrok decoder reads at least one whole word in a recording and complains at most once in ten words.
-6. Play starts 2 ms before a first change and ends 2 s after it, or where a recording ends.
+6. Play starts 2 ms before a first change and ends 2 s after this change, or where a recording ends.
 7. A seed puts wires on uio0 to uio3 in a random order, and free pads stay high.
 8. Recordings of other protocols on one to four wires are played as well, and no name is right for these.
 
-Our chip gets levels only, without a protocol, a wire order or a rate.
+After our first results with [programs/identify.s](../programs/identify.s) we added one more step for all later runs, and wires now rest for 0.1 s after a recording ends, because some recordings end before a round of a program does.
 
 ## What counts
 
@@ -23,15 +130,37 @@ Our chip gets levels only, without a protocol, a wire order or a rate.
 |---|---|
 | right | protocol, all wires, rate and polarity are true |
 | wrong | one of these is false, or a protocol outside our list got a name |
-| undecided | no name came before a recording ended |
+| no name | no name came before a recording ended |
 
-A name is followed by all traffic since recording began, and `diff` compares these words with words from a sigrok decoder, which reads same samples. Missing words were sent but not told, wrong words were told with another value, and extra words were told but never sent.
+A name is followed by all traffic since our tape began, and `diff` compares these words with words from a sigrok decoder, which reads same samples. A try without a name starts a new tape, so words sent before a last try count apart. Missing words were sent but not told, wrong words were told with another value, and extra words were told but never sent.
 
-## Run
+## Limits
+
+What each name needs is a list in [protocols.md](protocols.md#names-of-unknown-wires), and these limits come on top.
+
+| limit | comes from |
+|---|---|
+| at most 511 changes fit between two looks at a wire, so a longer burst ends a try | chip |
+| an edge sits on a grid of 16.7 ns, so ethernet fits up to about 7 ns of jitter | chip |
+| usb and ethernet need both lines or a receiver, since pads hear levels of 3.3 V only | pads |
+| a first frame which no round can read comes back in each pass while our tape holds this frame, so a slow bus can stay without a name | program |
+
+## How to repeat a table
 
 ```
+git clone https://github.com/sigrokproject/sigrok-dumps dumps
+git clone https://github.com/sigrokproject/sigrok-test
 signals/build.sh
-python3 signals/replay.py dumps sigrok-test --reader identify
+python3 signals/replay.py dumps sigrok-test --reader nine --rest 0.1 --out nine.csv
+python3 signals/causes.py nine.csv dumps sigrok-test --out causes.csv
+python3 signals/replay.py dumps sigrok-test --reader nine --rest 0.1 --damage lost --after 0.5 --out lost.csv
+python3 signals/known.py dumps sigrok-test --out known.csv
+python3 signals/made.py --out made.csv
 ```
 
-`--program` takes another program file, and `signals/readers.py` holds one class for each way to answer.
+Each table comes from one of these files, which name every recording, wire order, answer and count of words.
+
+| file | holds | run |
+|---|---|---|
+| [nine_first.csv](signals/nine_first.csv) | first result of nine.s, never changed since | [52253277600](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253277600) |
+| [identify.csv](signals/identify.csv) | identify.s, which knows uart, spi and i2c | [52249460446](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52249460446) |
