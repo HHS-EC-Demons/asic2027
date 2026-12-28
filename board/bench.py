@@ -245,15 +245,17 @@ def main():
         print(f"{kind}, {state.board['name']}, {here.name if here else 'no Raspberry Pi'}", flush=True)
         if args.name:
             follow(log, state)
+        started = port.now()
         for entry in checks.CHECKS:
             if only and entry[0] not in (*only, "who", "wires"):
                 continue
-            begin = time.time()
+            begin = port.now()      # a simulated board has a clock of its own
             rows.append(one(log, state, entry, seed))
             name, result, text = rows[-1]
-            print(f"{name:13} {result:8} {text}, {time.time() - begin:.0f} s", flush=True)
+            print(f"{name:13} {result:8} {text}, {port.now() - begin:.1f} s", flush=True)
             if result == "failed":
                 bench.hello(bauds)      # stops this run if our bridge is gone
+        log("checks took", round(port.now() - started, 1), "s")
         if args.model:
             log("wires fought, longest clocks, where, bad serial bytes", port.world.do("faults"))
         state.fresh()
