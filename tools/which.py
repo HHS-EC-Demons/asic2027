@@ -33,7 +33,7 @@ COMMON = """
 .word PLACES {places}
 .word POLYS {values}
 again:  mark uio0
-        rewind 8
+search: rewind 8
         mode tape limit
         mov y, {windows}                # wires rest so many windows between frames
         mov h, calm
@@ -80,7 +80,8 @@ tick:   do 1 {{ p: }}
         dec z, tick
 none:   cut
         push 1, zero
-        jmp again
+        mov h, again                    # if tape lost a first edge
+        jmp search                      # a next pause comes after a first edge, so not much later
 found:  ld p, [my+15]                   # a frame is right
         bge p, 8, on
         dec p, later
