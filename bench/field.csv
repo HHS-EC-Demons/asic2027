@@ -83,7 +83,7 @@ ethernet,Tessera,10 Mbit/s,sent 200 of 200 frames and received 12000 of 12000,FP
 ethernet,Loom,10 Mbit/s,answers ARP and ping at 40 MHz,simulation,README.md,
 ethernet,Moirai,10 Mbit/s,frames of 1518 bytes,simulation,README.md,
 ethernet,Cleo,10 Mbit/s,at 40 MHz,simulation,README.md,
-ethernet,Four harts,10 Mbit/s,50 of 50 frames reached a PC with an older version,FPGA,README.md,
+ethernet,Four harts,10 Mbit/s,answered 1000 of 1000 pings of a PC,FPGA,README.md,"10 Mbit/s.{0,260}1,000 of 1,000 pings"
 ethernet,Lyrebird,10 Mbit/s,sends and receives frames of 1518 bytes,simulation,docs/protocols.md,
 jtag host,Vernier 64,5 MHz,random scans,simulation,docs/results.md,
 jtag host,PRISM,10 MHz,read a Zynq chip,FPGA,README.md,
@@ -115,7 +115,7 @@ programs,Escapement,107,programs for 62 protocols,,docs/31-PROTOCOLS.md,
 programs,Wirelingo,96,programs,,README.md,
 programs,PRISM,50,43 of these for 30 protocols and functions,,README.md,
 programs,protocol-emulator,72,programs with a proof of their timing,,README.md,
-programs,Loom,341,programs,,README.md,
+programs,Loom,345,programs,,README.md,345 programs
 programs,Cleo,112,programs for 130 pairs of protocol and role,,README.md,
 programs,Four harts,183,program files,,docs/claims.md,
 programs,Lyrebird,120,programs for 69 protocols,,README.md,

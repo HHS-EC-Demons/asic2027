@@ -33,7 +33,7 @@ Ours is ahead in 15 benchmarks, another design is ahead in 9, 4 are level and 2 
 | reload | 0 edges, 20 reloads beside two waves and a uart, edges moved | 0 clocks, no edge of a sound moved during five reloads, [Lyrebird][11] in a layout | same |
 | reload time | 203 us, 46 instructions come from a host at 7.5 Mbit/s and start | none published |  |
 | programs at once | [14](../src/top.v), threads on one shared pipeline | 16, threads on one shared pipeline, [Moirai][12] | theirs |
-| programs | [153](../programs), programs | 341, programs, [Loom][13] | theirs |
+| programs | [153](../programs), programs | 345, programs, [Loom][13] | theirs |
 | first run | [13 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52057428225), unfamiliar protocols before any test had run | 24 of 24, invented exchanges, [protocol-emulator][14] on an FPGA | counted apart |
 | last run | [33 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52068053287), unfamiliar protocols after repairs | 48 of 48, 16 known and 32 invented, [Lyrebird][11] in simulation | counted apart |
 | naming | not measured | 400 of 400, random line codes named by a PC, [Tessera][15] in simulation |  |
@@ -45,18 +45,18 @@ Ours is ahead in 15 benchmarks, another design is ahead in 9, 4 are level and 2 
 | power | [8.22 mW](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253765321), sends a uart at 50 MHz as Escapement does, since 48.5 mW in our layout report assume activity on every net and compare with no other design | 4.36 mW, sends a UART at 50 MHz, [Escapement][17] in a layout | theirs |
 
 [1]: https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/docs/rates.md
-[2]: https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
+[2]: https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/fc8ad82e5fe8eff260dbfc3a07b654f43e7de455/README.md
 [3]: https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
 [4]: https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/tools/chameleon/speed/table.md
 [5]: https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/docs/results.md
 [6]: https://github.com/parthDOOM/escapement/blob/e16189eda4dc987ab72d5406f293320d560e6330/README.md
-[7]: https://github.com/NotCleo/JS-PE/blob/68f2f6f4dc355b90a74e464c67f10f935d86c801/README.md
+[7]: https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/README.md
 [8]: https://github.com/josusanmartin/wirelingo/blob/1979e4cb94c25347b3cf7331208c77603f3f3281/docs/info.md
 [9]: https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/README.md
 [10]: https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/README.md
 [11]: https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/README.md
 [12]: https://github.com/membaye/moiraitest/blob/2c566a866dd92d2035681e923d59c70a3a215380/README.md
-[13]: https://github.com/thomasgilbert481/tt_um_loom/blob/0bfc4f57db540155502611481ad1000be21f28ee/README.md
+[13]: https://github.com/thomasgilbert481/tt_um_loom/blob/48c6a5d7ef1121d659829f6987852efcf1ac4fec/README.md
 [14]: https://github.com/MarcosAsh/protocol-emulator/blob/c78e5417ae3473abd44fbd64c5d9238e17cc6516/README.md
 [15]: https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
 [16]: https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/docs/recordings.md
@@ -112,4 +112,4 @@ python3 bench/table.py bench/rates.csv --into docs/benchmarks.md
 
 An outside model of each other end checks every bit, and a setting counts once all tries at this setting and at every slower one pass.
 
-[benchmarks.csv](benchmarks.csv) holds every number we found with a link to its source, among these all numbers of 14 other teams at one fixed commit each, known parts such as RP2040, our numbers with 10 ns more in each pad and a first setting which fails.
+[benchmarks.csv](benchmarks.csv) holds every number we found with a link to its source, among these all numbers of 14 other teams at one fixed commit each, read on December 28, 2026, known parts such as RP2040, our numbers with 10 ns more in each pad and a first setting which fails.
