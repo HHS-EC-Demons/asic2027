@@ -18,12 +18,12 @@ sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 
 import asm  # noqa: E402
 
-MORE = "uart send,uart receive,spi controller,spi target,quad spi,i2c controller,i2c target,can,usb,ethernet," \
+MORE = "uart send,uart receive,spi controller,spi target,dual spi,quad spi,i2c controller,i2c target,can,usb,ethernet," \
        "jtag host,jtag target,swd host,swd target,host link,programs,program memory,first run,last run,naming," \
        "recordings,faults,clock".split(",")
-LESS = "answer,output step,input step,reload,cells,power".split(",")
-ORDER = MORE[:15] + LESS[:4] + ["programs", "middle program", "largest program", "program memory"] + MORE[17:] + LESS[4:]
-SCALE = {"Mbaud": 1, "MHz": 1, "Mbit/s": 1, "ns": 1, "ps": 1e-3, "mW": 1}
+LESS = "answer,output step,input step,reload,middle program,largest program,cells,power".split(",")
+ORDER = MORE[:16] + LESS[:4] + ["programs", "middle program", "largest program", "program memory"] + MORE[18:] + LESS[6:]
+NEITHER = "middle program", "largest program", "program memory"          # no number here is better than another
 
 
 def rows(name):
@@ -31,16 +31,24 @@ def rows(name):
         return list(csv.DictReader(f))
 
 
-def value(number, benchmark):
-    """what to sort by, a share of parts, or last of two numbers"""
-    n = [float(v) for v in re.findall(r"\d+(?:\.\d+)?", number)]
-    if " of " in number:
-        return n[0] / n[1]
-    return n[-1] * SCALE.get(number.split()[-1], 1)
+def value(r):
+    """what to sort by, which is last of two numbers, a share of parts, or a share of faults which make a difference"""
+    n = [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?", r["number"])]
+    if r["benchmark"] == "recordings" and " of " not in r["number"]:
+        return 0, n[0]
+    if " of " in r["number"]:
+        excused = sum(int(v) for v in re.findall(r"\b(\d+) (?:change|have|did|were|are)\b", r["counted"])) if r["benchmark"] == "faults" else 0
+        return n[0] / max(1, n[1] - excused), n[1]
+    return n[-1] * (1e-3 if r["number"].endswith("ps") else 1), 0
 
 
-def short(v):
-    return f"{v:.3g}" if v < 100 else f"{v:.0f}"
+def best(some):
+    some = [r for r in some if re.search(r"\d", r["number"])]
+    return max(some, key=value) if some and some[0]["benchmark"] in MORE else min(some, key=value) if some else None
+
+
+def short(v, unit):
+    return f"{v:.1f}" if unit == "ns" else f"{v:.3g}" if v < 100 else f"{v:.0f}"
 
 
 def ours(file):
@@ -54,16 +62,15 @@ def ours(file):
         by = collections.defaultdict(list)
         for r in rs:
             by[r["setting"]].append(r)
-        timed = unit in ("ns", "edges")
-        best, stop = None, ""
-        for setting, some in sorted(by.items(), key=lambda s: float(s[1][0]["number"] or 0)):
-            if not all(r["passed"] == "1" for r in some):
-                stop = next(r["why"] for r in some if r["passed"] != "1")
+        got, stop = None, ""
+        for _, some in sorted(by.items(), key=lambda s: float(s[1][0]["number"] or 0)):
+            bad = [r for r in some if r["passed"] != "1"]
+            if bad:
+                stop = f"{short(float(bad[0]['number'] or 0), unit)} {unit}, {bad[0]['why']}"
                 break
-            low, most = min(float(r["number"]) for r in some), max(float(r["most"]) for r in some)
-            best = f"{short(low)} to {short(most)} {unit}" if timed and short(low) != short(most) else f"{short(low)} {unit}"
-        also = f" with {pads} ns more in each pad" if pads else ""
-        out.append({"benchmark": benchmark, "design": "asic2027", "number": best or "none", "counted": counted + also,
+            low, most = short(min(float(r["number"]) for r in some), unit), short(max(float(r["most"]) for r in some), unit)
+            got = f"{low} to {most} {unit}" if unit in ("ns", "edges") and low != most else f"{low} {unit}"
+        out.append({"benchmark": benchmark, "design": "asic2027", "number": got or "none", "counted": counted, "pads": pads,
                     "ran on": "simulation", "file": "", "why": stop})
     return out
 
@@ -82,35 +89,58 @@ def sizes():
         ("program memory", "512 instructions", "shared by 14 threads")]]
 
 
+def link(r, repos):
+    d = repos[r["design"]]
+    return f"https://github.com/{d['repository']}/blob/{d['commit']}/{r['file']}"
+
+
+def line(*cells):
+    print("| " + " | ".join(str(c) for c in cells) + " |")
+
+
 def main():
-    mine = ours(sys.argv[1]) + sizes() + rows("known.csv")
+    measured = ours(sys.argv[1])
+    mine = measured + sizes() + rows("known.csv")
     repos = {d["design"]: d for d in rows("designs.csv")}
     field = rows("field.csv")
     if "--all" in sys.argv:
+        line("benchmark", "design", "number", "counted as", "ran on")
+        line(*["---"] * 5)
         for r in sorted(field, key=lambda r: ORDER.index(r["benchmark"])):
-            d = repos[r["design"]]
-            link = f"https://github.com/{d['repository']}/blob/{d['commit']}/{r['file']}"
-            print(f"| {r['benchmark']} | {r['design']} | [{r['number']}]({link}) | {r['counted']} | {r['ran on']} |")
+            line(r["benchmark"], r["design"], f"[{r['number']}]({link(r, repos)})", r["counted"], r["ran on"])
         return
-    print("| benchmark | ours | counted as | best of others | design | counted as | ran on |")
-    print("|---|---|---|---|---|---|---|")
+    line("benchmark", "ours", "best of others", "design", "ahead")
+    line(*["---"] * 5)
     for b in ORDER:
-        theirs = [r for r in field if r["benchmark"] == b and re.search(r"\d", r["number"])]
-        if b in MORE + LESS:
-            theirs.sort(key=lambda r: value(r["number"], b), reverse=b in MORE)
-        top = theirs[0] if theirs else {"number": "none published", "design": "", "counted": "", "ran on": ""}
-        for i, r in enumerate(r for r in mine if r["benchmark"] == b):
-            right = [top[k] for k in ("number", "design", "counted", "ran on")] if not i else [""] * 4
-            print("| " + " | ".join([b if not i else "", r["number"], r["counted"], *right]) + " |")
+        us, top = best([r for r in mine if r["benchmark"] == b]), best([r for r in field if r["benchmark"] == b])
+        if not us or not top:
+            who = ""
+        elif b in NEITHER:
+            who = "neither"
+        else:
+            a, z = value(us)[0], value(top)[0]
+            who = "same" if a == z else "we" if (a > z) == (b in MORE) else "other"
+        line(b, f"{us['number']}, {us['counted']}" if us else "not measured",
+             f"[{top['number']}]({link(top, repos)}), {top['counted']}" if top else "none published", top["design"] if top else "", who)
+    print()
+    line("benchmark", "counted as", "ours", "with 10 ns more in each pad", "first setting which fails")
+    line(*["---"] * 5)
+    for r in sorted((r for r in measured if not r["pads"]), key=lambda r: ORDER.index(r["benchmark"])):
+        slow = [q["number"] for q in measured if q["pads"] and (q["benchmark"], q["counted"]) == (r["benchmark"], r["counted"])]
+        line(r["benchmark"], r["counted"], r["number"], *(slow or [""]), r["why"])
+    print()
+    line("benchmark", "part", "number", "counted as", "ran on")
+    line(*["---"] * 5)
+    for r in rows("parts.csv"):
+        line(r["benchmark"], r["design"], f"[{r['number']}]({r['link']})", r["counted"], r["ran on"])
     with open(os.path.join(HERE, "table.csv"), "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["benchmark", "design", "number", "counted", "ran on", "link"])
         for r in mine:
-            w.writerow([r["benchmark"], r["design"], r["number"], r["counted"], r["ran on"], r["file"]])
+            pads = f" with {r['pads']} ns more in each pad" if r.get("pads") else ""
+            w.writerow([r["benchmark"], r["design"], r["number"], r["counted"] + pads, r["ran on"], r["file"]])
         for r in field:
-            d = repos[r["design"]]
-            w.writerow([r["benchmark"], r["design"], r["number"], r["counted"], r["ran on"],
-                        f"https://github.com/{d['repository']}/blob/{d['commit']}/{r['file']}"])
+            w.writerow([r["benchmark"], r["design"], r["number"], r["counted"], r["ran on"], link(r, repos)])
         for r in rows("parts.csv"):
             w.writerow([r["benchmark"], r["design"], r["number"], r["counted"], r["ran on"], r["link"]])
 
