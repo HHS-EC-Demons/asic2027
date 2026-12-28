@@ -34,7 +34,12 @@ def rows(name):
 
 
 def value(r):
-    """what to sort by, which is last of two numbers, a share of parts, or a share of faults which make a difference"""
+    """what to sort by, a number first, then a count of parts, then a board before a layout and a layout before simulation"""
+    return *amount(r), ["simulation", "layout", "FPGA"].index(r["ran on"]) if r["ran on"] in ("layout", "FPGA") else 0
+
+
+def amount(r):
+    """last of two numbers, a share of parts, or a share of faults which make a difference"""
     n = [float(v) for v in re.findall(r"-?\d+(?:\.\d+)?", r["number"])]
     if r["benchmark"] == "recordings" and " of " not in r["number"]:
         return 0, n[0]
@@ -46,7 +51,9 @@ def value(r):
 
 def best(some):
     some = [r for r in some if re.search(r"\d", r["number"])]
-    return max(some, key=value) if some and some[0]["benchmark"] in MORE else min(some, key=value) if some else None
+    if some and some[0]["benchmark"] in LESS:
+        return min(some, key=lambda r: (value(r)[0], -value(r)[2]))
+    return max(some, key=value, default=None)
 
 
 def short(v, unit):
