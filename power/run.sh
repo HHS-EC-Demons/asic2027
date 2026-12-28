@@ -39,6 +39,6 @@ else
       -e CELLS="$libs/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib" \
       -e MEMORIES="$libs/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x32_c2_bm_bist_typ_1p20V_25C.lib $libs/sg13cmos5l_sram/lib/RM_IHPSG13_1P_512x16_c2_bm_bist_typ_1p20V_25C.lib" \
       ghcr.io/librelane/librelane:3.1.0 sta -no_splash -exit power/report.tcl | tee "$dir/report"
-    awk -v load="$name" '$1 == "Total" { printf "POWER %s %.2f mW\n", load, $5 * 1000; n++ } END { exit !n }' "$dir/report"
+    awk -v name="$name" '$1 == "Total" { printf "POWER %s %.2f mW\n", name, $5 * 1000; n++ } END { exit !n }' "$dir/report"
   done
 fi
