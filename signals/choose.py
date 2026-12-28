@@ -59,14 +59,14 @@ def by_names(path, names):
     return (kind, wires, {}) if wires else None
 
 
-def cases(dumps, tests):
-    """every recording whose wires are known"""
+def cases(dumps, tests, kinds=KINDS):
+    """every recording whose wires are known, for these decoders and one other for each recording without any of these"""
     have = {name: r for name, r in records.everything(dumps) if not isinstance(r, Exception)}
     said = {path: uses for path, uses in truth.listed(tests).items() if path in have}
     found = []
     for path, uses in said.items():
-        ours = [u for u in uses if u[0] in KINDS]
-        others = [u for u in uses if u[0] not in KINDS and u[0] not in TOOLS]
+        ours = [u for u in uses if u[0] in kinds]
+        others = [u for u in uses if u[0] not in kinds and u[0] not in TOOLS]
         found += [(path, u, "list") for u in ours or others[:1]]
     near = collections.defaultdict(list)
     for path in sorted(said):
@@ -74,7 +74,7 @@ def cases(dumps, tests):
     for path in have.keys() - said.keys():
         names, uses = have[path].names, []
         for other in near[folder(path)]:
-            uses = [u for u in said[other] if u[0] in KINDS and have[other].names == names
+            uses = [u for u in said[other] if u[0] in kinds and have[other].names == names
                     and not any(names.get(at, "").isdigit() for at in u[1].values())]
             if uses:
                 break
