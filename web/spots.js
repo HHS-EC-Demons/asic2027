@@ -4,8 +4,10 @@ import { RAD, lens, mix, seen, shot } from "./shots.js";
 
 const LETTERS = 27; // most of these in one line
 const RIM = 0.35; // words stay this far away from our board's edge
+export const HIDDEN = 40; // price of words behind or on a large part
 const LINED = { memory: 1, usb: 1, display: 1, touch: 1, power: 1, guard: 1, can: 1, coil: 1, crystal: 1, hole: 1, pins: 1 };
 const HEAD = 76, FOOT = 104, SIDE = 24; // pixels our header, our buttons and an empty rim take
+const SHARE = [0.145, 0.165]; // but header and buttons get no more than this share of a low window
 
 // lines of about equal length
 export function wrap(text) {
@@ -36,7 +38,7 @@ export const covers = (things, own, area, flat, tall) => hides(things, own, flat
 const steps = (n, by) => Array.from({ length: 2 * n + 1 }, (_, i) => (i - n) * by);
 
 // far left corner of an area for words beside a part, room is what this part hides to each side of its middle, behind and in front of it,
-// a wide window likes its sides best and a tall one its front, small parts make room, and words never cover a large one
+// a wide window likes its sides best and a tall one its front, small parts make room, and its price says if words have to cover a large one
 export function beside(things, own, [a, b], { side, behind, front }, [long, high], flat, tall) {
   const [far, near] = (tall ? [D, W] : [W, D]).map((v) => v / 2 - RIM), tries = [];
   for (const out of [0, 0.4, 0.8, 1.2]) {
@@ -50,7 +52,7 @@ export function beside(things, own, [a, b], { side, behind, front }, [long, high
     }
   }
   // an outline around a chip or a can stays on our board, so words there read badly
-  const cost = ({ kind, large, area }, part) => (large ? 40 : kind in LINED ? 1.5 + part : area ? 0.5 + part * 0.2 : 0.3 + part * 0.5);
+  const cost = ({ kind, large, area }, part) => (large ? HIDDEN : kind in LINED ? 1.5 + part : area ? 0.5 + part * 0.2 : 0.3 + part * 0.5);
   const all = hides(things, own, flat, tall);
   let best = null, least = Infinity;
   for (const [left, top, more] of tries.sort((p, q) => p[2] - q[2])) {
@@ -59,23 +61,23 @@ export function beside(things, own, [a, b], { side, behind, front }, [long, high
     let sum = more;
     for (const one of all) {
       const part = share(one, [left, top, long, high]);
-      if (part) sum += one.thing === own ? 40 : cost(one.thing, part);
+      if (part) sum += one.thing === own ? HIDDEN : cost(one.thing, part);
     }
-    if (sum < least) [best, least] = [[left, top], sum];
+    if (sum < least) [best, least] = [[left, top, sum], sum];
   }
-  return best ?? tries[0];
+  return best ?? [...tries[0].slice(0, 2), HIDDEN];
 }
 
 // stands as near as it can while all these points are in view, but no nearer than least
 export function view(points, { turn, up, fov }, least, [w, h], blur, lid) {
-  const open = lens(fov, w / h), side = Math.max(SIDE, w * 0.06), [s, c] = [Math.sin(turn * RAD), Math.cos(turn * RAD)];
+  const open = lens(fov, w / h), side = Math.max(SIDE, w * 0.06), [head, foot] = [HEAD, FOOT].map((v, i) => Math.min(v, h * SHARE[i])), [s, c] = [Math.sin(turn * RAD), Math.cos(turn * RAD)];
   let to = [0, 1, 2].map((k) => points.reduce((sum, p) => sum + p[k], 0) / points.length), far = least * 1.5, one;
   for (let i = 0; i < 14; i++) {
     one = shot(to, [far, turn, up], fov, blur, lid);
     const at = points.map(seen({ ...one, fov: open }, [w, h])), [x0, x1, y0, y1] = [0, 1].flatMap((k) => [Math.min, Math.max].map((most) => most(...at.map((p) => p[k]))));
-    const unit = h / 2 / Math.tan(open * RAD / 2) / far, dx = ((x0 + x1) / 2 - w / 2) / unit, dy = ((y0 + y1) / 2 - mix(HEAD, h - FOOT, 0.5)) / unit / Math.sin(up * RAD);
+    const unit = h / 2 / Math.tan(open * RAD / 2) / far, dx = ((x0 + x1) / 2 - w / 2) / unit, dy = ((y0 + y1) / 2 - mix(head, h - foot, 0.5)) / unit / Math.sin(up * RAD);
     to = [to[0] + c * dx + s * dy, to[1], to[2] - s * dx + c * dy];
-    far = Math.max(least, far * Math.max((x1 - x0) / (w - 2 * side), (y1 - y0) / (h - HEAD - FOOT)));
+    far = Math.max(least, far * Math.max((x1 - x0) / (w - 2 * side), (y1 - y0) / (h - head - foot)));
   }
   return one;
 }

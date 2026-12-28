@@ -11,7 +11,7 @@ import { carry } from "./parts.js";
 import { Ring } from "./ring.js";
 import { EASY, QUICK, Room, WASH } from "./room.js";
 import { RAD, between, clamp, lens, mix, shot } from "./shots.js";
-import { back, beside, covers, turned, view, wrap } from "./spots.js";
+import { HIDDEN, back, beside, covers, turned, view, wrap } from "./spots.js";
 import { COLUMNS } from "./story.js";
 import { INSIDE, KINDS, THINGS } from "./things.js";
 import { ROW, SITE } from "./unpack.js";
@@ -24,6 +24,7 @@ const WAYS = {
   wide: { part: { turn: -10, up: 42, fov: 30 }, chip: { turn: -10, up: 46, fov: 30 }, near: 8, name: 0.34, line: 0.145 },
   tall: { part: { turn: -96, up: 50, fov: 48 }, chip: { turn: -96, up: 54, fov: 48 }, near: 8.6, name: 0.44, line: 0.21 },
 };
+const LOW = 600, BIG = 1.5; // a window lower than this many pixels gets larger letters, but at most this much larger
 const SIZE = 1.9, MOST = 6; // a small part grows until it is this large, but no more than this many times
 const HOP = 0.16; // how far a part comes up below a pointer
 const TURN = 0.45, SWAY = 0.3; // a part up there turns this fast by itself, and one with a face only sways this far
@@ -225,14 +226,21 @@ export class Bench extends Room {
     const u = near ? 1.2 : one === main ? 1.8 : clamp(size * grow / SIZE / 1.5, 1, 2);
     name.write(title);
     line.write(one === main && !tall ? text : wrap(text));
-    name.size(ways.name * u, ways.name * u * 0.1);
-    line.size(ways.line * u, ways.line * u * 0.1);
-    const long = Math.max(name.long, line.long), top = name.em * 0.78, step = line.em * 1.6, deepest = top + step + line.fall + line.em * 0.25;
     // what floats covers more of our board behind it than in front of it, and it turns
     const low = lifts ? 0.6 * u : 0, gap = 0.3 * u, flat = 1 / Math.tan(ways.part.up * RAD), room = {
       side: Math.max(wide / 2, lifts ? reach(wide, deep) * 1.12 : 0) + gap, behind: Math.max(deep / 2, lifts ? reach(deep, wide) + (low + high * grow) * flat : 0) + gap, front: Math.max(deep / 2 + 0.1, lifts ? reach(deep, wide) - low * flat : 0) + gap / 2,
     };
-    const [left, far] = one === main ? [-long / 2, 3.62] : beside(things, one, back(tall, x, z), room, [long, deepest], flat, tall);
+    // letters get smaller again if words have no free place beside this part
+    let big = tall ? 1 : clamp(LOW / canvas.clientHeight, 1, BIG), long, top, step, deepest, left, far, price;
+    for (;; big = Math.max(1, big - 0.2)) {
+      name.size(ways.name * u * big, ways.name * u * big * 0.1);
+      line.size(ways.line * u * big, ways.line * u * big * 0.1);
+      long = Math.max(name.long, line.long);
+      [top, step] = [name.em * 0.78, line.em * 1.6];
+      deepest = top + step + line.fall + line.em * 0.25;
+      [left, far, price] = one === main ? [-long / 2, 3.62, 0] : beside(things, one, back(tall, x, z), room, [long, deepest], flat, tall);
+      if (big === 1 || price < HIDDEN) break;
+    }
     const from = one === main ? this.spot(0, far + top, 0.5) : this.spot(left, far + top), below_ = one === main ? this.spot(0, far + top + step + line.fall, 0.5) : this.spot(left, far + top + step + line.fall);
     name.lay(from, bare);
     line.lay(below_, bare);
@@ -245,7 +253,7 @@ export class Bench extends Room {
     Object.assign(one, { seat: new THREE.Vector3(x, lift, z), middle: new THREE.Vector3(x, high / 2, z), grow });
     if (lifts) this.move(one, "rise", 1);
     const [cx, cz] = near ? CORE : [3.45, 3.45], points = (one === main ? [[-cx, -cz], [cx, -cz], [-cx, cz], [cx, cz]] : lifts ? [[-r, 0], [r, 0], [0, -r], [0, r]] : [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]).flatMap(([p, q]) => [-1, 1].map((s) => [x + p, lift + s * high * grow / 2, z + q]));
-    const [from_, to_] = near ? [-ROOM, ROOM] : [left, left + long];
+    const [from_, to_] = near ? [-ROOM * big, ROOM * big] : [left, left + long];
     for (const [p, q] of [[from_, far], [to_, far], [from_, far + deepest], [to_, far + deepest]]) {
       const [px, pz] = turned(tall, p, q);
       points.push([px, 0, pz]);
