@@ -371,13 +371,23 @@ def leds(case, levels, rate, at):
     yield Play("programs/ws2812_rx.s", {"ui0": "din"}, want, lambda words: [w for w in words if w < 0x100])
 
 
+def crc8(data):
+    """crc of a j1850 message"""
+    c = 0xFF
+    for b in data:
+        c ^= b
+        for _ in range(8):
+            c = c << 1 & 0xFF ^ 0x1D * (c >> 7)
+    return c ^ 0xFF
+
+
 def j1850(case, levels, rate, at):
     want, now = [], []
     for c, text in heard(case, levels, rate, at, "byte:ifs"):
         if c == "byte":
             now.append(int(text, 16))
         else:                       # our program checks a last byte, which is a crc, and keeps this one
-            want += now[:-2] + [0x100 | now[-2]] if len(now) > 1 else []
+            want += now[:-2] + [0x100 | now[-2]] if len(now) > 1 and crc8(now[:-1]) == now[-1] else []
             now = []
     # a probe made each high pulse 32 us longer and left spikes, so two more threads clean this wire
     yield Play("programs/j1850.s", {"ui0": "data"}, want, list, frames=[[0xA0, 2, 0xB8, 0]], more=("signals/clean.s",),
