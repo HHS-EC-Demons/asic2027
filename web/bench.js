@@ -28,7 +28,8 @@ const SIZE = 1.9, MOST = 6; // a small part grows until it is this large, but no
 const HOP = 0.16; // how far a part comes up below a pointer
 const TURN = 0.45, SWAY = 0.3; // a part up there turns this fast by itself, and one with a face only sways this far
 const LIFT = 0.45; // seconds our lid takes
-const FOLLOW = 7; // how fast our camera follows, nearly there after 5 / 7 seconds
+const FOLLOW = 8.5; // how fast our camera follows, nearly there after 5 / 8.5 seconds
+const RISE = 0.1; // for each unit of board between two parts our camera rises by this part of its distance, so our board never rushes by
 const LAP = 2.6, TAIL = 0.3; // seconds light needs around our chip, and how much of its way it covers
 const AWAKE = 12, CALM = 1.5; // seconds until all stands still after a visitor's last move, and until our last picture
 const TAP = 8; // a hand that moved fewer dots than this meant one place
@@ -432,9 +433,11 @@ export class Bench extends Room {
 
   // ---- pictures ----
   goal() {
-    const { one, zoom, close, wide, flight } = this;
+    const { one, zoom, close, wide, flight, pose } = this;
     if (flight) return between(flight.from, flight.to, flight.t ** 2);
-    return !one ? wide : { ...close, from: close.from.map((v, i) => close.to[i] + (v - close.to[i]) * zoom) };
+    if (!one) return wide;
+    const left = this.calm || !pose ? 0 : Math.hypot(pose.to[0] - close.to[0], pose.to[2] - close.to[2]), far = zoom * (1 + Math.min(1, left * RISE));
+    return { ...close, from: close.from.map((v, i) => close.to[i] + (v - close.to[i]) * far) };
   }
 
   act(dt) {
