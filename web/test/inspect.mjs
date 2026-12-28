@@ -1,0 +1,161 @@
+// touches every kind of part on our board with a mouse, fingers and keys, then goes down into our chip and up again
+import { INSIDE, KINDS, THINGS } from "../things.js";
+import { end, fault, home, launch, measure, open, shoot, start } from "./site.mjs";
+
+const quiet = /GPU stall|GL Driver Message|KHR_parallel/;
+
+// runs in our page once nothing moves any more, tells what is chosen and how all words lie
+const look = async () => {
+  const { bench } = document.getElementById("scene"), { canvas: { clientWidth: w, clientHeight: h }, camera } = bench;
+  while (bench.next) await new Promise((go) => setTimeout(go, 50));
+  const { one, title, words, set, things, main, angle, zoom, turn, wide, over, lid } = bench;
+  const spot = (x, y, z) => { const p = bench.seat.clone().set(x, y, z).project(camera); return [(p.x + 1) / 2 * w, (1 - p.y) / 2 * h]; };
+  // a box around what floats, as it turns
+  const rim = [];
+  if (one?.pieces.length) for (const a of [-1, 1]) for (const b of [-1, 1]) for (const c of [-1, 1]) {
+    const [, , bw, bd, high] = one.box, [s, k] = [Math.sin(angle), Math.cos(angle)], [x, z] = [a * bw / 2, b * bd / 2];
+    rim.push(spot(one.seat.x + (x * k + z * s) * one.grow, one.seat.y + c * high / 2 * one.grow, one.seat.z + (z * k - x * s) * one.grow));
+  }
+  const inside = ([x, y]) => rim.some(([ax, ay], i) => rim.some(([bx, by], j) => j > i && rim.some(([cx, cy], l) => {
+    const side = (px, py, qx, qy) => (qx - px) * (y - py) - (qy - py) * (x - px), all = [side(ax, ay, bx, by), side(bx, by, cx, cy), side(cx, cy, ax, ay)];
+    return l > j && (all.every((v) => v > 0) || all.every((v) => v < 0));
+  })));
+  const read = (one ? words[set] : title).filter((word) => word.text.trim()).map((word) => {
+    const { count, array } = word.shape.attributes.position, all = Array.from({ length: count }, (_, i) => array.slice(i * 3, i * 3 + 3)), dots = all.map((p) => spot(...p));
+    const [x, y] = [0, 1].map((k) => [Math.min, Math.max].map((most) => most(...dots.map((dot) => dot[k]))));
+    const mix = (f, g) => [0, 1, 2].map((k) => (all[0][k] * (1 - f) + all.at(-2)[k] * f) * (1 - g) + (all[1][k] * (1 - f) + all.at(-1)[k] * f) * g), hidden = new Set();
+    for (const f of [0.08, 0.3, 0.5, 0.7, 0.92]) for (const g of [0.35, 0.65]) {
+      const at = spot(...mix(f, g)), got = bench.hit({ clientX: at[0], clientY: at[1], pointerType: "mouse" })?.thing;
+      if (inside(at)) hidden.add(one.kind);
+      if (got !== one && got?.pieces.length) hidden.add(got.kind);
+    }
+    return { text: word.text, shown: word.mesh.visible, x, y, off: all.some(([px, , pz]) => Math.abs(px) > 16 || Math.abs(pz) > 10), hidden: [...hidden] };
+  });
+  const spots = Object.fromEntries(things.filter((thing) => thing.box).map((thing) => [thing.kind, spot(thing.box[0], thing.box[4], thing.box[1])]));
+  return { at: document.body.dataset.at, said: document.getElementById("said").textContent, kind: one?.kind, read, spots, angle, zoom, turn, to: wide.to, over: over?.kind, lid, middle: main && spot(0, 0.65, 0), error: bench.renderer.getContext().getError() };
+};
+const says = ([name, text]) => `${name}. ${text}.`;
+
+async function visit(browser, name, width, height, phone) {
+  const page = await open(browser, width, height, { reducedMotion: "reduce", quiet, ...phone && { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } });
+  await start(page, name, `${home}chip/`, "die.bin");
+  const check = (good, text) => good || fault(`${name} ${text}`);
+  if (!(await page.evaluate(() => document.getElementById("scene").bench))) return fault(`${name} has no 3D`);
+  await measure(page, name);
+  // all words must be up, inside our window, on our board, and nothing may stand before one
+  const words = (now, what) => {
+    check(!now.error, `has a graphics error ${now.error} with ${what}`);
+    for (const { text, shown, x, y, off, hidden } of now.read) {
+      const word = `"${text.replace("\n", " ")}" of ${what}`;
+      check(shown, `does not show ${word}`);
+      check(x[0] >= 0 && x[1] <= width && y[0] >= 50 && y[1] <= height - (what === "board" ? 0 : 72), `cuts ${word}, ${[...x, ...y].map(Math.round)}`);
+      check(!off, `has ${word} beside our board`);
+      check(!hidden.length, `hides ${word} behind ${hidden}`);
+    }
+  };
+  const press = (at) => (phone ? page.touchscreen.tap(...at) : page.mouse.click(...at)), now = () => page.evaluate(look);
+  const first = await now();
+  check(first.at === "board" && !first.lid, `starts at ${first.at} with a lid at ${first.lid}`);
+  words(first, "board");
+  await shoot(page, `inspect-${name}-home`, false);
+
+  // our chip opens below a hand, then one button goes through a part of each kind
+  await press(first.middle);
+  for (const [i, kind] of KINDS.entries()) {
+    if (i) await page.click("#next");
+    const at = await now();
+    check(at.kind === kind && at.said === says(THINGS[kind]), `chose ${at.kind} with "${at.said}", not ${kind}`);
+    check(at.at === (i ? "part" : "chip"), `is at ${at.at} with ${kind}`);
+    words(at, kind);
+    if (["chip", "pad", "memory", "resistor", "inputs"].includes(kind)) await shoot(page, `inspect-${name}-${kind}`, false);
+  }
+  await page.click("#back");
+  check((await now()).at === "board", "does not go back to our board");
+  // keys go through our list, a part lights up as keys come to its name, and parts of our open chip are there too
+  for (const kind of phone ? ["die"] : Object.keys(INSIDE)) {
+    await page.focus(`[data-kind=${kind}]`);
+    if (kind === "legs") check((await now()).over === "chip", "marks nothing for keys");
+    await page.keyboard.press("Enter");
+    const at = await now(), said = says(INSIDE[kind]);
+    check(at.at === "chip" && at.said === (kind === "helper" ? said.replace(".", " 1.") : said), `says "${at.said}" for ${kind}`);
+    words(at, kind);
+  }
+  await page.keyboard.press("Escape");
+  check((await now()).at === "board", "stays at our chip after Escape");
+
+  if (phone) {
+    const hand = await page.context().newCDPSession(page), fingers = (type, all) => hand.send("Input.dispatchTouchEvent", { type, touchPoints: all.map(([x, y], id) => ({ x, y, id })) });
+    const [mx, my] = [width / 2, height / 2];
+    await fingers("touchStart", [[mx - 50, my], [mx + 50, my]]);
+    for (const far of [60, 80, 100]) await fingers("touchMove", [[mx - far, my], [mx + far, my]]);
+    await fingers("touchEnd", []);
+    check(Math.abs((await now()).zoom - 0.5) < 0.02, "does not come closer with two fingers");
+  } else {
+    // a part below a mouse comes up, a wheel comes closer to it and a pull turns our board
+    await page.mouse.move(...first.spots.memory);
+    const over = await now();
+    check(over.over === "memory", `marks ${over.over} below a mouse, not memory`);
+    await page.mouse.wheel(0, -500);
+    const near = await now();
+    check(near.zoom < 0.5 && near.to[0] < -1, `goes to ${near.to.map((v) => v.toFixed(1))} at ${near.zoom.toFixed(2)} with a wheel`);
+    await page.mouse.wheel(0, 2000);
+    await page.mouse.move(width * 0.5, height * 0.9);
+    await page.mouse.down();
+    await page.mouse.move(width * 0.7, height * 0.9, { steps: 4 });
+    await page.mouse.up();
+    const turned = await now();
+    check(Math.abs(turned.turn) > 0.3, `turned only ${turned.turn.toFixed(2)}`);
+    check(turned.at === "board", "takes a pull for a touch");
+    // and a floating part turns below a hand
+    await press(turned.spots.memory);
+    const up = await now(), [x, y] = [width * 0.5, height * 0.4];
+    check(up.kind === "memory", `chose ${up.kind} on a turned board, not memory`);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 120, y, { steps: 4 });
+    await page.mouse.up();
+    check(Math.abs((await now()).angle - up.angle) > 0.5, "does not turn a part below a hand");
+    await page.keyboard.press("Escape");
+  }
+
+  // down into our real layout and up again
+  await press((await now()).middle);
+  await page.click("#dive");
+  await page.waitForSelector("[data-at=map]", { state: "attached", timeout: 180000 }).catch(() => fault(`${name} does not go down into our chip`));
+  const deep = await page.evaluate(async () => {
+    const { view, silicon } = document.getElementById("map");
+    while (view.high !== view.aim.high || !silicon.lit.length) await new Promise((go) => setTimeout(go, 50));
+    return { high: view.high, net: silicon.lit.some((one) => one.on), error: silicon.gl.getError(), rest: document.getElementById("scene").bench.next };
+  });
+  check(deep.high < 250 && deep.net && !deep.error, `is ${deep.high.toFixed(0)} um high in our layout with light ${deep.net} and error ${deep.error}`);
+  check(!deep.rest, "still draws our board below our layout");
+  await shoot(page, `inspect-${name}-map`, false);
+  await page.click("#back");
+  await page.waitForSelector("[data-at=chip]", { state: "attached", timeout: 60000 }).catch(() => fault(`${name} does not come up from our layout`));
+  words(await now(), "chip after our layout");
+  await page.keyboard.press("Escape");
+  check((await now()).at === "board", "does not go home from our chip");
+  console.log(`${name} went through ${KINDS.length} kinds of parts`);
+  await page.close();
+}
+
+// with motion our lid leaves, a part comes up and both land again
+async function move(browser) {
+  const page = await open(browser, 640, 400, { quiet });
+  await page.goto(`${home}chip/`);
+  await page.waitForFunction(() => document.getElementById("scene").bench?.shut === false, null, { timeout: 180000 });
+  const until = (good, text) => page.waitForFunction(good, null, { timeout: 90000 }).catch(() => fault(`moving page ${text}`));
+  await page.evaluate(() => { document.getElementById("scene").bench.wet = 2.8; });
+  await until(() => document.getElementById("scene").bench.title[0].mesh.visible, "never says what to do");
+  await until(() => document.getElementById("scene").bench.things.some((thing) => thing.wave > 0.5), "has no ripple through its parts");
+  await page.evaluate(() => document.querySelector("#parts [data-kind=memory]").click());
+  await until(() => { const { bench } = document.getElementById("scene"); return bench.one?.rise.at === 1 && bench.words[bench.set][0].mesh.visible; }, "never lifts a part");
+  await page.evaluate(() => document.querySelector("#parts [data-kind=chip]").click());
+  await until(() => { const { bench } = document.getElementById("scene"); return bench.lid === 1 && bench.things.every((thing) => thing === bench.main || !thing.rise.at); }, "never opens our chip or never lands a part");
+  await page.close();
+}
+
+const browser = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
+await Promise.all([visit(browser, "wide", 1280, 760), visit(browser, "phone", 390, 844, true), move(browser)]);
+await browser.close();
+end("inspect page works");
