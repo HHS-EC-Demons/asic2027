@@ -116,6 +116,7 @@ module thread #(
   // ---- port state ----
   reg run, str, ph, first, sk, rf;
   reg ckd, ind;  // levels one clock ago
+  reg swap;      // `pins` or `mode` is new on this clock
   reg [ 3:0] n;
   reg [ 4:0] rem;
   reg [11:0] ea, eb;
@@ -132,10 +133,10 @@ module thread #(
   wire [31:0] pinx = {8'hff, pin};
   wire in = pinx[pins[4:0]] ^ m_inv_in;
   wire ck = pinx[pins[9:5]] ^ m_inv_ck;
-  // and just before, where a change on tape lasts until a burst has looked at it
+  // and just before, where a change on tape lasts until a burst has looked at it, or through old settings
   wire [3:0] tape_was = seen ? pin[23:20] : t_was;
-  wire in_was = (m_tape & (pins[4:2] == 3'd5)) ? tape_was[pins[1:0]] ^ m_inv_in : ind;
-  wire ck_was = (m_tape & (pins[9:7] == 3'd5)) ? tape_was[pins[6:5]] ^ m_inv_ck : ckd;
+  wire in_was = (m_tape & ~swap & (pins[4:2] == 3'd5)) ? tape_was[pins[1:0]] ^ m_inv_in : ind;
+  wire ck_was = (m_tape & ~swap & (pins[9:7] == 3'd5)) ? tape_was[pins[6:5]] ^ m_inv_ck : ckd;
 
   // ---- trigger ----
   wire has_b = |eb[11:9];
@@ -345,7 +346,7 @@ module thread #(
       guard <= 7'd0;
       ago <= 17'd0;
       hs <= H_EMPTY;
-      {ls, lb, dv, doe, cv, coe, dd, cd, wv, ckd, ind, seen} <= 12'd0;
+      {ls, lb, dv, doe, cv, coe, dd, cd, wv, ckd, ind, seen, swap} <= 13'd0;
       rc <= 3'd0;
     end else if (load) begin
       alive <= load_fresh;
@@ -368,6 +369,7 @@ module thread #(
     end else begin
       ckd <= ck;
       ind <= in;
+      swap <= wb_en & ((wb_dst == 4'd8) | (wb_dst == 4'd9));
       seen <= t_back ? run : ~t_moves & (seen | run);
       ago <= ago_n;
 

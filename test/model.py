@@ -401,7 +401,7 @@ class Model:
         """in and ck one clock ago, but a change on tape lasts until a burst has looked at it"""
         # so a new wire or mode beside a burst may look like an edge
         old = th.swap[1] if th.swap[0] == c else self.sees(th, self.was)
-        if not th.mode.tape:
+        if not th.mode.tape or th.swap[0] == c:
             return old
         tape = self.sees(th, self.lv if th.looked >= self.step[0] else self.step[1])
         return [t if th.r[PINS] >> shift + 2 & 7 == 5 else o for shift, t, o in zip((0, CK), tape, old)]

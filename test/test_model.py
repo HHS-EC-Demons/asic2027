@@ -2298,6 +2298,20 @@ for q in 99, 100, 95:
 bad:    mov x, 2
 out:    st x, [0]
 """, {"ui0": [100, 200]})
+for how, text in {"wires": "wire ck=tape2 out=uio0", "mode": "mode tape inv_ck"}.items():
+    ask(f"new {how} beside a stream on tape", f"""
+        mode tape
+        mark ui0
+        wire ck=tape1 out=uio0
+        do 1 stream {{ edge: dflip }}
+        mov z, 40
+spin:   dec z, spin
+        {text}                  # another level, so an edge
+        mov z, 40
+more:   dec z, more
+        mov x, t
+        st x, [0]
+""", high=("ui2",))
 ask("a word on its way to a full queue", """
         spawn other
         mov x, 16
