@@ -138,19 +138,39 @@ async function visit(browser, name, width, height, phone) {
   await page.close();
 }
 
-// with motion our lid leaves, a part comes up and both land again
+// with motion a ripple runs through all parts, a part comes up, our lid leaves and all of it lands again
 async function move(browser) {
-  const page = await open(browser, 640, 400, { quiet });
+  const page = await open(browser, 640, 400, { quiet }), check = (good, text) => good || fault(`moving page ${text}`);
   await page.goto(`${home}chip/`);
   await page.waitForFunction(() => document.getElementById("scene").bench?.shut === false, null, { timeout: 180000 });
-  const until = (good, text) => page.waitForFunction(good, null, { timeout: 90000 }).catch(() => fault(`moving page ${text}`));
-  await page.evaluate(() => { document.getElementById("scene").bench.wet = 2.8; });
-  await until(() => document.getElementById("scene").bench.title[0].mesh.visible, "never says what to do");
-  await until(() => document.getElementById("scene").bench.things.some((thing) => thing.wave > 0.5), "has no ripple through its parts");
-  await page.evaluate(() => document.querySelector("#parts [data-kind=memory]").click());
-  await until(() => { const { bench } = document.getElementById("scene"); return bench.one?.rise.at === 1 && bench.words[bench.set][0].mesh.visible; }, "never lifts a part");
-  await page.evaluate(() => document.querySelector("#parts [data-kind=chip]").click());
-  await until(() => { const { bench } = document.getElementById("scene"); return bench.lid === 1 && bench.things.every((thing) => thing === bench.main || !thing.rise.at); }, "never opens our chip or never lands a part");
+  const was = await page.evaluate(() => document.getElementById("scene").bench.clock);
+  await page.waitForFunction((was) => document.getElementById("scene").bench.clock > was, was, { timeout: 60000 }).catch(() => fault("moving page stands still"));
+  // from here time runs by hand, since a slow computer would need minutes for these seconds
+  const got = await page.evaluate(() => {
+    const { bench } = document.getElementById("scene"), run = (seconds, see = () => 0) => {
+      let most = 0;
+      for (let t = 0; t < seconds; t += 1 / 30) {
+        bench.look(1 / 30);
+        bench.act(1 / 30);
+        most = Math.max(most, see());
+      }
+      return most;
+    };
+    cancelAnimationFrame(bench.next);
+    bench.next = 1;
+    bench.wet = 3;
+    const title = run(1, () => Number(bench.title[0].mesh.visible)), wave = run(8, () => Math.max(...bench.things.map((thing) => thing.wave ?? 0)));
+    bench.pick("memory");
+    const [memory] = [bench.one], up = run(2, () => memory.rise.at), name = bench.words[bench.set][0].mesh.visible, shut = bench.lid;
+    bench.pick("chip");
+    run(2);
+    return { title, wave, up, name, shut, lid: bench.lid, left: memory.rise.at };
+  });
+  check(got.title, "never says what to do");
+  check(got.wave > 0.9, `has a ripple only ${got.wave} high`);
+  check(got.up > 0.99 && got.name, `lifts a part to ${got.up} with its name ${got.name}`);
+  check(!got.shut && got.lid === 1, `has its lid at ${got.shut}, then at ${got.lid} over an open chip`);
+  check(!got.left, `leaves a part at ${got.left}`);
   await page.close();
 }
 
