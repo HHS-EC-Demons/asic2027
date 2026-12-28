@@ -51,8 +51,9 @@
   reg f_real = 1'b0;
   always @(posedge clk) f_real <= rst_n & ~load & ~x_here & (f_real | ((w == W_SOLO) & wch[0] & act));
   always @* if (rst_n) begin
+    woke_says_so : assert (woke == f_real);
+    if (woke) woken_is_ready : assert (w == W_NONE);
     if (f_real) pin_keeps_real_time : assert (pin_ok);
-    if (woke) real_time_was_there : assert (f_real);
     if (alive & act & (dd | cd) & ~woke) older_levels_first : assert (~pin_ok);
   end
 
