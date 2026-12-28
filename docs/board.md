@@ -1,6 +1,6 @@
 # FPGA bench
 
-`board/` builds our unchanged chip with all 14 slots for three FPGA boards. One file per board holds a bitstream, our programs and a script, which loads this chip, runs up to 29 physical checks, saves a raw log and prints one table.
+`board/` builds our unchanged chip with all 14 slots for three FPGA boards. One file per board holds a bitstream, our programs and a script, which loads this chip, runs up to 30 physical checks, saves a raw log, draws recorded levels with decoded bytes and prints one table.
 
 No check has run on hardware yet. Every result on this page comes from a simulation, and line 1 of each raw log says HARDWARE or SIMULATION. Before a simulation starts, [`readback.py`](../board/sim/readback.py) turns each finished bitstream back into a circuit, bit by bit with [prjxray's database](https://github.com/openXC7/prjxray-db), so our checks run on exactly those bits a board gets.
 
@@ -16,13 +16,19 @@ flowchart LR
   wires <-->|GPIO| pc
 ```
 
-| Board | FPGA | Our clock | Highest clock in its timing report | LUTs used | Free wires |
-|---|---|---|---|---|---|
-| Acorn CLE-215+ | xc7a200t | 60 MHz | 69.0 MHz | 17,910 of 134,600 | 2 and a serial line, all to a Raspberry Pi 5 |
-| Arty A7-35T | xc7a35t | 30 MHz | 41.4 MHz | 18,424 of 20,800 | 32, of which 24 go to a Raspberry Pi |
-| Basys 3 | xc7a35t | 30 MHz | 41.4 MHz | 18,067 of 20,800 | 32 |
+![Recorded levels of four programs of our chip on an Acorn in simulation, with bytes decoded from these levels](bench.svg)
+
+| Board | FPGA | Our clock | Highest clock in its timing report | LUTs used | Set bits read back, all with a known meaning | Free wires |
+|---|---|---|---|---|---|---|
+| Acorn CLE-215+ | xc7a200t | 60 MHz | 69.1 MHz | 17,853 of 134,600 | 901,019 | 2 and a serial line, all to a Raspberry Pi 5 |
+| Arty A7-35T | xc7a35t | 30 MHz | 43.6 MHz | 18,596 of 20,800 | 986,285 | 32, of which 24 go to a Raspberry Pi |
+| Basys 3 | xc7a35t | 30 MHz | 45.1 MHz | 18,275 of 20,800 | 955,806 | 32 |
 
 Our chip is made for 60 MHz, but an Arty and a Basys 3 run at half of this clock, so programs with fixed times get halved constants there, and `played` sends each protocol at half speed.
+
+All 136 pins in our pin lists match lists by [Digilent](https://github.com/Digilent/digilent-xdc) and [LiteX](https://github.com/litex-hub/litex-boards/blob/master/litex_boards/platforms/sqrl_acorn.py).
+
+[`placer.sh`](../board/placer.sh) builds our placer, nextpnr, with an [unmerged change](https://github.com/openXC7/nextpnr/pull/336) on top, which adds hold time to paths between two clock regions with a target of 0.7 ns, because [a report](https://github.com/openXC7/nextpnr/issues/346) describes bitstreams which met timing and still failed on a board. [`pick.py`](../board/pick.py) keeps one of four placements per board, first by fewest paths between regions under 0.5 ns to a flip-flop or 0.67 ns to a memory, which openXC7's measurements show as enough, and then by clock. By nextpnr's count, least hold time left is 0.21 ns inside a region and 0.50 ns between regions over all three boards, and none of these paths is shorter.
 
 ## Run on a public board
 
@@ -54,7 +60,7 @@ Minutes are estimates, since an Acorn alone needs 90 s to take a bitstream.
 | Take an Acorn off its PCIe bus before a load, or its host restarts | [Acorn](https://docs.fpgas.online/en/latest/user/boards/acorn/load.html) |
 | A reset takes 1.5 to 3 minutes, ends every terminal of this board and deletes all files | [reset](https://docs.fpgas.online/en/latest/user/boards/reset.html) |
 
-Our script follows both load rules by itself, and stops with a reason if a serial line of an Acorn is busy.
+Our script follows both load rules, and stops with a reason if a serial line of an Acorn is busy.
 
 ## Run on a desk
 
@@ -82,9 +88,19 @@ To name an unknown device, join its ground to JA5 and up to four wires to JA1, J
 python3 bench_basys3.pyz --name
 ```
 
+This names all protocols of [`nine`](protocols.md) except USB and Ethernet, which need 60 MHz, and top speeds are half of those listed there.
+
+To find parts which never speak first, such as a debug port, a flash or an I2C sensor, join ground of a 3.3 V board to JA5 and up to eight of its other wires to JA1 to JA4 and JA7 to JA10, each through a resistor of 1 kΩ.
+
+```
+python3 bench_basys3.pyz --find
+```
+
+[`probe`](protocols.md) drives these wires in all orders, so take only a board which may break. In `silent` a model of a flash heard only commands 9F, 00 and FF during this search, and none of these writes.
+
 ## Checks
 
-`--list` prints a fixed rule for each check, written before any run, and a failed check stays in its raw log. Results come from [run 52265970352](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52265970352) on circuits read back from all three bitstreams, first from an Acorn at 60 MHz and else from an Arty or a Basys 3 at 30 MHz, where flash, Ethernet part, Raspberry Pi and laptop are models.
+`--list` prints a fixed rule for each check, written before any run, and a failed check stays in its raw log. Results come from [run 52339548508](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52339548508) on circuits read back from all three bitstreams, first from an Acorn at 60 MHz and else from an Arty or a Basys 3 at 30 MHz, where flash, Ethernet part, Raspberry Pi and laptop are models.
 
 | Check | What a pass means | Result on a read back circuit | Result on hardware, empty until a first run |
 |---|---|---|---|
@@ -99,16 +115,17 @@ python3 bench_basys3.pyz --name
 | `formats` | 7 and 8 data bits, both parities and 2 stop bits work with this serial chip | 5 formats, 0 bytes wrong | |
 | `rate` | `uart_guess` finds an unknown baud rate of a real sender | 8 of 8 rates right | |
 | `flash` | `spi_ctrl` reads id and data of a real flash | spansion, id 010219, 64 bytes read | |
+| `silent` | `probe` finds a real flash which never speaks first, on wires in random order, and names each wire | spansion flash 010219 found 1 of 1 times | |
 | `phy` | `mdio_ctrl` reads both ids of a real Ethernet part | address 1, id 2000 5c90 | |
 | `usb` | a laptop takes `usb_kbd` for a keyboard, and turns its light on and off | found, light went on and off | |
-| `ps2` | `ps2_host` talks with a real keyboard | not simulated | |
+| `ps2` | `ps2_host` talks with a real keyboard | echo right, 4 light commands taken | |
 | `i2c` | `i2c_regs` answers an I2C controller of a Raspberry Pi | 0 of 10 wrong at 100 kHz | |
 | `eeprom` | `i2c_eeprom` keeps an image which a Raspberry Pi writes in pages | 24 bytes equal, busy 5 times | |
 | `spi` | `spi_regs` answers an SPI controller of a Raspberry Pi | 0 of 8 frames wrong | |
 | `flash-copy` | `flash_guess` works as a flash of a Raspberry Pi | id 010215, 32 bytes equal by two read commands | |
 | `jtag` | OpenOCD, a stock debugger, finds `jtag_tap` | id 0x4ba09477 | |
 | `names` | `identify` names unknown senders with wires and rate | uart 8 of 8, spi 4 of 4, i2c 4 of 4 | |
-| `nine` | `nine` names real talk of a serial chip, a flash and a Raspberry Pi on wires in random order, and tells each word | serial 2 of 2, flash 2 of 2, Raspberry Pi 1 of 1 | |
+| `nine` | `nine` names real talk of a serial chip, a flash and a Raspberry Pi on wires in random order, and tells each word | serial 3 of 3, slow serial 1 of 1, flash 2 of 2, Raspberry Pi 1 of 1 | |
 | `played` | `nine` names all nine contest protocols, whose levels this FPGA plays on its own pins | 36 of 36 senders of 9 protocols | |
 | `listen` | `identify` names and reads talk between a Raspberry Pi and a real flash | flash id 012018, 16 bytes heard right | |
 | `digits` | `number` names drawn digits which arrive by serial line | 14 of 14 right | |
@@ -124,9 +141,9 @@ A simulation has only models of our own making on its other side, so a first run
 
 | Point | Checks |
 |---|---|
-| timing of a placed circuit at its real clock | all |
+| timing of a placed circuit at its real clock, above all hold times between clock regions | all |
 | pads, wires and cables | `wires`, `loop`, `usb` |
-| parts made by somebody else | `flash`, `phy`, `nine`, `listen`, `ps2` |
+| parts made by somebody else | `flash`, `silent`, `phy`, `nine`, `listen`, `ps2` |
 | clocks which drift against ours | `serial`, `rate`, `names`, `capture` |
 | controllers and Linux drivers of a Raspberry Pi, and a stock debugger | `i2c`, `eeprom`, `spi`, `flash-copy`, `jtag`, `swd`, `linux-eeprom`, `linux-1wire`, `linux-dht` |
 
