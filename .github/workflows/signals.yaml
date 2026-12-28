@@ -19,8 +19,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - run: signals/build.sh
       - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: signals/build.sh
       - name: how fast it runs
         run: |
           /usr/bin/python3 signals/replay.py --frames > frames
