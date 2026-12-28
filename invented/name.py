@@ -34,7 +34,7 @@ def library(seed, count):
             unknown[i] = text, str(e)
     for some in which.rounds(guesses):
         _, prog, poly = which.program(some)
-        out.append(f"program {which.patience(some)} " + " ".join(str(g.tag) for g in some))
+        out.append("program " + " ".join(str(x) for x in (*which.patience(some), *(g.tag for g in some))))
         out += [" ".join(f"{x:x}" for x in f) for f in frames(prog, *poly)] + ["."]
     sheets = {g.tag: (g.frames, g.text) for g in guesses}
     sheets |= {count + i: (0, draw.text(draw.draw(f"{seed}/others", i))) for i in range(count // 10)}

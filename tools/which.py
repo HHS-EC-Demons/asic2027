@@ -18,14 +18,15 @@ from sheet import Mistake, Sheet, flip
 
 SURE = 24               # bits which have to be right before a guess counts
 MOST = 4                # frames a guess may take for that
-TRIES = 3               # a first frame may be an answer or a broken one
+TRIES = 2               # a first frame may be broken
 HELD = 480              # changes of wires until a name, our tape holds 511 and time goes on
 GUESSES = 13            # one more copy keeps time
 OWN = 13                # words of memory for values of a guess
 
 COMMON = """
 # names one of {count} protocols on uio0 to uio3, then tells all words since a first edge
-# queue 1 gets a number from 1, or 0 if none of these fits, then words of each frame
+# queue 1 gets 0xffff if all wires rested as between two frames, then a number from 1 and words of each frame,
+# or 0 if none of these fits
 .equ TRIES 0
 .equ PLACES 1           # where a guess starts, frames it needs above bit 8, bit 15 if tape holds these
 .equ POLYS {polys}
@@ -51,6 +52,8 @@ start:  mark uio0                       # all wires rest
         jal z, look
         do 1 {{ edge: }}                  # a first wire moves
         cut
+        sub y, 1                        # y was 0
+        push 1, y
         rewind {speed}
         mode tape
         do 1 {{ now: }}
@@ -346,8 +349,9 @@ def program(guesses):
 
 
 def patience(guesses):
-    """clocks a host gives one program, wires may be far slower than all it knows"""
-    return round(1.5 * TRIES * max(g.lasts + 5 * g.rest[1] for g in guesses)) + 100000
+    """clocks a host gives one program until 0xffff, and from there until a name"""
+    return (round(1.2 * max(g.lasts / g.frames for g in guesses)) + 20000,
+            round(1.2 * TRIES * max(g.lasts + g.lasts / g.frames for g in guesses)) + 20000)
 
 
 ROOM = 512 - sum(line.startswith(" ") or re.match(r"\w+: +\w", line) is not None for line in COMMON.splitlines())
@@ -391,8 +395,9 @@ def main():
     if "-o" in sys.argv:
         with open(sys.argv[sys.argv.index("-o") + 1], "w") as f:
             f.write(text)
-        print(f"{len(prog.code)} of 512 words, polynomials {poly[0]:#x} and {poly[1]:#x}, "
-              f"stop after {patience(guesses)} clocks without a name")
+        first, last = patience(guesses)
+        print(f"{len(prog.code)} of 512 words, polynomials {poly[0]:#x} and {poly[1]:#x}\n"
+              f"stop {first} clocks after a start without 0xffff, or {last} clocks after 0xffff without a name")
     else:
         print(text, end="")
 
