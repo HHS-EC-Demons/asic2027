@@ -24,7 +24,7 @@ module thread #(
     input  wire         load_tape,
     output reg          fill,       // registers of a copy still arrive, two at a time
     input  wire         fill_lag,   // add a clock that passed on their way
-    output wire [170:0] ctx,
+    output wire [171:0] ctx,
 
     // pipeline side
     input  wire        x_here,    // instruction for this slot is in execute
@@ -101,9 +101,10 @@ module thread #(
   reg [16:0] ago;  // clocks since last event, below 0 until next one is due
   reg [ 1:0] hs;
   reg ls, lb, dv, doe, cv, coe, dd, cd;
+  reg wv;  // level `out` got last, while `dv` may still be pending
   reg [2:0] rc;
 
-  assign ctx = {y, z, p, q, hr, h, pins, mode, guard, ago, hs, ls, lb, dv, doe, cv, coe, dd, cd, rc, x};
+  assign ctx = {y, z, p, q, hr, h, pins, mode, guard, ago, wv, hs, ls, lb, dv, doe, cv, coe, dd, cd, rc, x};
 
   // ---- port state ----
   reg run, str, ph, first, sk, rf;
@@ -329,7 +330,7 @@ module thread #(
       guard <= 7'd0;
       ago <= 17'd0;
       hs <= H_EMPTY;
-      {ls, lb, dv, doe, cv, coe, dd, cd, ckd, ind} <= 10'd0;
+      {ls, lb, dv, doe, cv, coe, dd, cd, wv, ckd, ind} <= 11'd0;
       rc <= 3'd0;
     end else if (load) begin
       alive <= load_fresh;
@@ -346,7 +347,7 @@ module thread #(
       mode <= {load_tape, 13'd0};
       guard <= 7'd0;
       hs <= H_EMPTY;
-      {ls, lb, dv, doe, cv, coe, dd, cd} <= 8'd0;
+      {ls, lb, dv, doe, cv, coe, dd, cd, wv} <= 9'd0;
       rc <= 3'd0;
     end else begin
       ckd <= ck;
@@ -415,7 +416,8 @@ module thread #(
       end
       if (run & resync & ~p_bad) ph <= has_b;
 
-      {dv, doe, cv, coe} <= {dv_n, doe_n, cv_n, coe_n};
+      {dv, doe, cv, coe} <= {fell ? wv : dv_n, doe_n, cv_n, coe_n};
+      if (dw) wv <= dv_n;
       dd <= (dd | drv_d) & ~act & ~fell;
       cd <= (cd | drv_c) & ~act & ~fell;
       if (wb_en && wb_dst == 4'd9) rc <= 3'd0;
@@ -451,7 +453,7 @@ module thread #(
           4'd8: ago <= {wb_data[15], wb_y};
           4'd7: guard <= wb_data[15:9];
           4'd9: begin
-            {hs, ls, lb, dv, doe, cv, coe, dd, cd, rc} <= wb_y[12:0];
+            {wv, hs, ls, lb, dv, doe, cv, coe, dd, cd, rc} <= wb_y[13:0];
             alive <= 1'b1;
             fill  <= 1'b0;
           end

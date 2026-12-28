@@ -46,7 +46,7 @@ module core #(
     output wire [11:0] s_tape
 );
 
-  localparam CW = 171;
+  localparam CW = 172;
   genvar g;
   integer i, j;
 
@@ -279,7 +279,7 @@ module core #(
   wire [13:0] c_mode;
   wire [6:0] c_guard;
   wire [16:0] c_ago;
-  wire [12:0] c_state;
+  wire [13:0] c_state;
   assign {c_y, c_z, c_p, c_q, c_hr, c_h, c_pins, c_mode, c_guard, c_ago, c_state, c_x} = ctxs[d_tid*CW+:CW];
   wire [15:0] c_t = (taped[d_tid] ? tn : now) - c_ago[15:0];  // time of last event
   wire [1:0] d_hs = hs[d_tid*2+:2];
@@ -299,7 +299,7 @@ module core #(
       4'd5: d_a = c_hr;
       4'd6: d_a = d_copy ? c_ago[15:0] : c_t;
       4'd8: d_a = pad_in;
-      4'd11: d_a = d_copy ? {3'd0, c_state[12:5], c_state[4:3] & {2{~from_spawn}}, c_state[2:0]} : {12'd0, d_tid};
+      4'd11: d_a = d_copy ? {2'd0, c_state[13:5], c_state[4:3] & {2{~from_spawn}}, c_state[2:0]} : {12'd0, d_tid};
       4'd12: d_a = {11'd0, solo[d_tid], late[d_tid], run[d_tid], d_hs};
       4'd13: d_a = {7'd0, d_pc};
       4'd14: d_a = now;

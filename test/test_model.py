@@ -2016,6 +2016,16 @@ ask("spawn beside a level on its way", """
         halt
 other:  do 1 { rise: }          # and never from here
 """, {"ui0": [900]}, end=1500)
+ask("flip after all guesses failed", """
+        wire in=ui1 out=uo0
+        mov p, 40
+        mov h, gone
+        do 1 { p: d1 }
+        fork 2
+        do 1 { p: d0 }          # never goes out
+        do 1 { p: is1 }
+gone:   do 1 { p: dflip }
+""")
 for at in 2060, 2079, 2080, 2081, 2100:
     ask(f"rewind at {at}, beside a 512th change", """
         mark ui0
