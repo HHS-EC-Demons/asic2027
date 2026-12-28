@@ -43,7 +43,8 @@ PROGRAMS = {
 BAUDS = [921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600]
 RATES = {"uart_guess": 0, "identify": 36, "number": 36}     # data word of a table of bit rates
 NINE = [None, "uart", "spi", "i2c", "usb", "ethernet", "jtag", "swd", "ps2", "can"]        # names of nine.s
-NINE_BAUDS = [1000000, 921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600]       # at 60 mhz
+NINE_BAUDS = {0: 1000000, 1: 921600, 2: 460800, 3: 230400, 4: 115200, 5: 57600, 6: 38400, 7: 19200, 8: 9600,
+              9: 500000, 10: 250000, 16: 31250, 17: 4800, 18: 2400, 19: 1200}       # at 60 mhz, by place in its table
 
 # bridge pins every board has
 SERIAL_IN, SERIAL_OUT = 60, 61
@@ -931,9 +932,10 @@ def nine_said(got):
     return NINE[got[0]], (w >> 10 & 31) - 20, (w >> 5 & 31) - 20, w & 31, w >> 15
 
 
-@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 9 serial rates, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires")
+@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 15 serial rates, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires")
 def nine(r):
-    turns = [(nine_uart, i) for i in (range(9) if r.real else r.rnd.sample(range(5), 2))]
+    rates = NINE_BAUDS if r.real else [*r.rnd.sample(range(5), 2), r.rnd.choice([9, 10])]    # a slow one takes too long
+    turns = [(nine_uart, i) for i in rates]
     turns += [(nine_flash, i) for i in range(r.few(4, 2))]
     turns += [(nine_spi, i) for i in (range(4) if r.real else r.rnd.sample(range(4), 1)) if r.wired(8, 9, 10, 11)]
     right = {}
