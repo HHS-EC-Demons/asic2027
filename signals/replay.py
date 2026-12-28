@@ -3,6 +3,7 @@
 
 python3 signals/replay.py dumps sigrok-test --reader identify --part 1/8 --out part.csv
 python3 signals/replay.py --table part*.csv
+python3 signals/replay.py dumps sigrok-test --damage glitches --after 0.5 --out part.csv
 python3 signals/replay.py --frames           # what a host sends before play starts
 
 protocol, wire order and rate stay hidden, a chip only gets levels on uio0 to uio3
@@ -32,9 +33,16 @@ import readers  # noqa: E402
 import records  # noqa: E402
 
 CLK = 60e6
-BEFORE, AFTER = 2e-3, 2.0           # seconds played before and after a first change
-FIELDS = ("path decoder source group row truth pads answer verdict ms sent got missing wrong extra lost "
-          "seconds clocks").split()
+BEFORE = 2e-3                       # seconds played before a first change
+DAMAGE = {
+    "none": "as recorded",
+    "glitches": "a pulse of 1 to 3 clocks added for every 200 edges",
+    "lost": "a pulse left out for every 200 edges",
+    "drift": "time runs up to 2% slower, then up to 2% faster",
+    "jitter": "each edge up to 3 clocks early or late",
+}
+FIELDS = ("path decoder source group row damage truth pads answer verdict ms sent got missing wrong extra "
+          "their_missing their_wrong their_extra lost seconds clocks").split()
 
 
 def frames(reader, file):
@@ -117,18 +125,61 @@ def play(args, reader, changes, end):
     return [(int(p[0]), int(p[1], 16)) for p in pulled if p[0].isdigit()], int(status[6], 16), int(pulled[-1][1])
 
 
+def apart(clocks, seen, pads):
+    """times at which each pad changes"""
+    return {p: clocks[1:][(seen[1:] ^ seen[:-1]) >> p & 1 == 1].astype("i8") for p in pads}
+
+
+def together(first, times):
+    """changes of all pads, and two changes of one pad on one clock are none"""
+    odd = {p: numpy.unique(t, return_counts=True) for p, t in times.items()}
+    odd = {p: t[n % 2 == 1] for p, (t, n) in odd.items()}
+    at = numpy.unique(numpy.concatenate(list(odd.values())))
+    seen = numpy.full(len(at) + 1, first, "u8")
+    for p, t in odd.items():
+        seen[1:] ^= (numpy.searchsorted(t, at, "right") & 1).astype("u8") << p
+    return numpy.concatenate([[0], at]).astype("u8"), seen
+
+
+def harmed(damage, clocks, seen, pads, r):
+    """what a worse line would make of a recording"""
+    times = apart(clocks, seen, pads)
+    edges = [(p, i) for p, t in times.items() for i in range(len(t) - 1)]
+    some = r.sample(edges, max(1, len(edges) // 200)) if edges else []
+    if damage == "glitches":
+        for p, i in some:
+            at = r.randrange(times[p][i], times[p][i + 1])
+            times[p] = numpy.append(times[p], [at, at + r.randint(1, 3)])
+    elif damage == "lost":
+        for p in times:
+            gone = {i + k for q, i in some if q == p for k in (0, 1)}
+            if len(gone) % 2:           # two pulses in a row share an edge
+                gone.discard(max(gone))
+            times[p] = numpy.delete(times[p], sorted(gone))
+    elif damage == "drift":
+        whole = float(clocks[-1]) or 1.0
+        for p, t in times.items():
+            times[p] = (t + 0.02 * whole / (2 * numpy.pi) * (numpy.cos(2 * numpy.pi * t / whole) - 1)).astype("i8")
+    elif damage == "jitter":
+        shake = numpy.random.default_rng(r.getrandbits(32))
+        for p, t in times.items():
+            moved = numpy.maximum(t + shake.integers(-3, 4, len(t)), 1)
+            times[p] = numpy.maximum.accumulate(moved - numpy.arange(len(t))) + numpy.arange(len(t))
+    return together(seen[0], times)
+
+
 def one(args, case):
     record = records.Record(pathlib.Path(args.files[0], case.path))
     reader = readers.READERS[args.reader]
     r = random.Random(f"{args.seed} {case.path} {case.decoder}")
     pads = dict(zip(case.wires, r.sample(range(4), len(case.wires))))
     out = {"path": case.path, "decoder": case.decoder, "source": case.source, "row": row(case, reader),
-           "truth": told(truths(case, pads)), "pads": " ".join(f"{k}{v}" for k, v in pads.items())}
+           "damage": args.damage, "truth": told(truths(case, pads)), "pads": " ".join(f"{k}{v}" for k, v in pads.items())}
     if not record.rate or record.rate < 1000 or not record.samples:
         return {**out, "group": "no rate"}
     if choose.MADE.search(case.path):
         return {**out, "group": "made"}
-    levels = record.window(list(case.wires.values()), BEFORE, AFTER)
+    levels = record.window(list(case.wires.values()), BEFORE, args.after)
     if not len(levels) or (levels == levels[0]).all():
         return {**out, "group": "quiet"}
     at = {role: i for i, role in enumerate(case.wires)}
@@ -141,7 +192,15 @@ def one(args, case):
     seen = numpy.full(len(moved), 0xFF & ~sum(1 << p for p in pads.values()), "u8")     # a free pad has a pull up
     for i, pad in enumerate(pads.values()):
         seen |= (levels[moved].astype("u8") >> i & 1) << pad
-    words, tape, clocks_run = play(args, reader, numpy.column_stack([clocks, seen]), int(len(levels) * CLK / record.rate))
+    end = int(len(levels) * CLK / record.rate)
+    if args.damage != "none":
+        if out["group"] or not sent:
+            return {**out, "group": out["group"] or "other protocols"}
+        clocks, seen = harmed(args.damage, clocks, seen, pads.values(), r)
+        end = max(end, int(clocks[-1]) + 1)
+        whole = numpy.repeat(seen, numpy.diff(numpy.append(clocks, end)).astype("i8"))
+        theirs, _ = judge.sent(case.kind, whole, CLK, pads, case.options)
+    words, tape, clocks_run = play(args, reader, numpy.column_stack([clocks, seen]), end)
 
     answer, traffic = reader.read([w for _, w in words])
     right = [t for t in truths(case, pads) if answer and same(t, answer)]
@@ -152,8 +211,11 @@ def one(args, case):
         out["ms"] = round((words[1][0] - (clocks[1] if len(clocks) > 1 else 0)) / CLK * 1e3, 3)
     if case.kind in reader.kinds and sent:
         role = next((k for k, v in pads.items() if answer and right and v == answer.wires.get("data")), None)
-        want = sent.get(role) or sent.get("sda") or max(sent.values(), key=len)
+        role = role if sent.get(role) else max(sent, key=lambda k: len(sent[k]))
+        want = sent[role]
         out["sent"] = len(want)
+        if args.damage != "none":
+            out.update({f"their_{k}": v for k, v in judge.compare(want, theirs[role])._asdict().items()})
         if right:
             kept = judge.compare(want, traffic)
             out.update(got=len(traffic), **kept._asdict())
@@ -169,21 +231,26 @@ def safe(job):
 
 
 def table(rows):
-    """one line for each kind of traffic, then recordings left out of it"""
+    """one line for each kind of traffic and damage, then recordings left out"""
     by = collections.defaultdict(list)
     for r in rows:
         if not r["group"]:
-            by[r["row"]].append(r)
+            by[r["damage"], r["row"]].append(r)
+    harm = any(damage != "none" for damage, _ in by)
     order = ["uart", "spi", "i2c", "usb", "ethernet", "jtag", "swd", "ps2", "can"]
-    print("| traffic | devices | recordings | right | wrong | undecided | words sent | missing | wrong words | extra |")
-    print("|---|---|---|---|---|---|---|---|---|---|")
-    for name in sorted(by, key=lambda n: (n not in order, order.index(n) if n in order else 0, n)):
-        rs = by[name]
+    heads = ["damage"] * harm + ["traffic", "devices", "recordings", "right", "wrong", "undecided", "words sent",
+                                 "missing", "wrong words", "extra"]
+    heads += ["missing by sigrok", "wrong by sigrok", "extra by sigrok"] * harm
+    print("| " + " | ".join(heads) + " |", "|---" * len(heads) + "|", sep="\n")
+    for damage, name in sorted(by, key=lambda k: (list(DAMAGE).index(k[0]), k[1] not in order,
+                                                  order.index(k[1]) if k[1] in order else 0, k[1])):
+        rs = by[damage, name]
         n = collections.Counter(r["verdict"] for r in rs)
         named = [r for r in rs if r["verdict"] == "right"]
-        words = [sum(int(r[k] or 0) for r in named) for k in ("sent", "missing", "wrong", "extra")]
-        print(f"| {name} | {len({choose.folder(r['path']) for r in rs})} | {len(rs)} | {n['right']} | {n['wrong']} "
-              f"| {n['undecided']} | " + " | ".join(map(str, words)) + " |")
+        words = ["sent", "missing", "wrong", "extra"] + ["their_missing", "their_wrong", "their_extra"] * harm
+        cells = [damage] * harm + [name, len({choose.folder(r["path"]) for r in rs}), len(rs)]
+        cells += [n["right"], n["wrong"], n["undecided"]] + [sum(int(r[k] or 0) for r in named) for k in words]
+        print("| " + " | ".join(map(str, cells)) + " |")
     print("left out", dict(collections.Counter(r["group"] for r in rows if r["group"])))
 
 
@@ -196,6 +263,8 @@ def main():
     p.add_argument("--program", help="another program file which answers in this reader's words")
     p.add_argument("--play", default=str(HERE / "obj" / "play"))
     p.add_argument("--part", default="1/1")
+    p.add_argument("--damage", default="none", choices=DAMAGE)
+    p.add_argument("--after", type=float, default=2.0, help="seconds played after a first change")
     p.add_argument("--seed", default="1")
     p.add_argument("--only", default="", help="part of a path")
     p.add_argument("--out")
