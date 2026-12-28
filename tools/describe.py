@@ -7,6 +7,7 @@ docs/describe.md tells what each line of a description means
 """
 
 import sys
+from itertools import product
 from math import ceil
 
 import asm
@@ -26,13 +27,14 @@ class Run:
     def __init__(self, check, cell):
         self.check, self.cell = check, cell
         self.known = check.start() if check else 0
+        self.dirty = False              # x holds more than memory
 
 
 class Maker:
     """collects lines of a program, and `path`, its steps in time"""
 
-    def __init__(self, sheet, role, turn=0.5, boost=False):
-        self.s, self.role, self.turn, self.boost = sheet, role, turn, boost
+    def __init__(self, sheet, role, turn=0.5, boost=False, ahead=26):
+        self.s, self.role, self.turn, self.boost, self.ahead = sheet, role, turn, boost, ahead
         self.lines, self.path, self.have, self.labels = [], [], {}, 0
         self.cells, self.top, self.handler = {}, MEMORY.stop, None
         there = "back" if "back" in sheet.wires else "data"
@@ -44,6 +46,7 @@ class Maker:
         self.run = Run(sheet.check if any(not f.name for f in sheet.send) else None, "run")
         self.back = Run(sheet.check if any(not f.name for f in sheet.reply) else None, "back")
         self.pair = role == "device" and bool(self.run.check and self.back.check)
+        self.both = False               # a loop steps both checks
 
     # ---- lines ----
     def line(self, text, note=""):
@@ -211,7 +214,8 @@ class Maker:
             if par and n:
                 self.op(f"and y, {(1 << n) - 1}" if self.s.low_first else "shr y, 1")
             if len(cuts) == 1:
-                self.op(f"st y, {where[0]}")
+                if f.name and f.value is None:
+                    self.op(f"st y, {where[0]}")
             elif n:
                 self.gather(where, begun, at, n)
         if len(cuts) > 1 and f.bits <= 16:
@@ -233,24 +237,33 @@ class Maker:
 
     # ---- checks, x holds one ----
     def enter(self, run):
-        if run.known is not None:
-            self.op(f"mov x, {run.known}")
-            run.known = None
-        elif self.have.get("x") is not run:
-            self.op(f"ld x, [{self.cell(run.cell)}]")
+        if self.have.get("x") is run and run.known is None:
+            return
+        self.spill()
+        self.op(f"mov x, {run.known}" if run.known is not None else f"ld x, [{self.cell(run.cell)}]")
+        run.known = None
         self.have["x"] = run
 
+    def spill(self):
+        other = self.have.get("x")
+        if other and other.dirty:
+            self.op(f"st x, [{self.cell(other.cell)}]")
+            other.dirty = False
+
     def leave(self, run):
-        if self.pair:
+        """x goes to memory once another check needs x, or at once in a loop with both"""
+        run.dirty = self.pair and not self.both
+        if self.both:
             self.op(f"st x, [{self.cell(run.cell)}]")
 
     def before(self, run):
-        """a loop needs a check in x, not as a number we know"""
-        if run.check:
-            self.enter(run)
-            self.leave(run)
+        """a loop needs a check in x, or in memory if two take turns there"""
+        if not run.check or self.both and run.known is None and self.have.get("x") is not run:
+            return
+        self.enter(run)
+        self.leave(run)
 
-    def step(self, run, f, constant=False):
+    def step(self, run, f, constant=False, fresh=False):
         """a value enters a check, it stands in y, or in memory above 16 bits"""
         check, where = run.check, self.halves(f)
         if not check:
@@ -258,7 +271,7 @@ class Maker:
         if constant and run.known is not None:
             run.known = check.step(run.known, f.value, f.bits)
             return
-        if constant:
+        if constant and not fresh:
             for half, place in enumerate(where):
                 self.op(f"mov y, {f.value >> 16 * half & 0xFFFF}", *([f"st y, {place}"] if f.bits > 16 else []))
         self.enter(run)
@@ -270,8 +283,9 @@ class Maker:
                 self.crc(check, n)
         else:
             for at in range(0, f.bits, check.bits):
-                self.part(where, at, check.bits, f.bits)
-                self.op(("add" if check.kind == "sum" else "xor") + " x, q")
+                if at or f.bits > 16:
+                    self.part(where, at, check.bits, f.bits)
+                self.op(("add x, " if check.kind == "sum" else "xor x, ") + ("q" if at or f.bits > 16 else "y"))
         self.lose("q")
         self.leave(run)
 
@@ -315,6 +329,7 @@ class Maker:
         """x gets a check as a frame holds it"""
         check = run.check
         if run.known is not None:
+            self.spill()
             self.op(f"mov x, {check.end(run.known)}")
         else:
             self.enter(run)
@@ -327,6 +342,7 @@ class Maker:
             if check.bits < 16 and (check.kind != "crc" or check.negate):
                 self.op(f"and x, {check.mask}")
         self.lose("x")
+        run.dirty = False
 
     # ---- a frame comes in ----
     def count(self, f):
@@ -345,6 +361,7 @@ class Maker:
                 self.answer(known)
                 also = self.beside(f, known)
                 self.count(f)
+                self.both = bool(also) and self.pair
                 self.before(run)
                 if also:
                     self.before(self.back)
@@ -355,6 +372,7 @@ class Maker:
                     if also:
                         self.make(also, f)
                 self.loop(f, body)
+                self.both = False
             else:
                 self.word(f)
                 if not f.name:
@@ -368,7 +386,7 @@ class Maker:
                     self.step(run, f)
                 else:
                     self.right(f)
-                    self.step(run, f, constant=True)
+                    self.step(run, f, constant=True, fresh=True)
             if i == 0:
                 self.code.settled()
             known.add(f.name)
@@ -927,25 +945,26 @@ def write(text, role):
     if role not in ("controller", "device"):
         raise Mistake(f"role {role} is unknown, use controller or device")
     why = None
-    for boost in (False, True):
-        for turn in (0.5, 0.8, 1.0) if role == "device" and s.after[1] > s.after[0] else (0.5,):
-            m = Maker(s, role, turn, boost)
-            if boost and m.speed == 8:
-                break
-            try:
-                (controller if role == "controller" else device)(m)
-                for count in s.counts():
-                    timing(m, count)
-                prog = asm.assemble("\n".join(m.lines))
-            except Limit as e:
-                why = why or e
-            except asm.AsmError as e:
-                if "512" not in str(e):
-                    raise
-                raise Limit(f"too long, {e}") from None
-            else:
-                poly = flip(s.check.poly, s.check.bits) if s.check and s.check.kind == "crc" else 0
-                return "\n".join(m.lines) + "\n", prog, poly
+    device_only = role == "device" and s.reply
+    turns = (0.5, 0.8, 1.0) if device_only and s.after[1] > s.after[0] else (0.5,)
+    for boost, turn, ahead in product((False, True), turns, (26, 35, 44) if device_only else (26,)):
+        m = Maker(s, role, turn, boost, ahead)
+        if boost and m.speed == 8:
+            break
+        try:
+            (controller if role == "controller" else device)(m)
+            for count in s.counts():
+                timing(m, count)
+            prog = asm.assemble("\n".join(m.lines))
+        except Limit as e:
+            why = why or e
+        except asm.AsmError as e:
+            if "512" not in str(e):
+                raise
+            raise Limit(f"too long, {e}") from None
+        else:
+            poly = flip(s.check.poly, s.check.bits) if s.check and s.check.kind == "crc" else 0
+            return "\n".join(m.lines) + "\n", prog, poly
     raise why
 
 
