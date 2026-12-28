@@ -1,6 +1,6 @@
 name: look
 
-# what sigrok reads in each recording, without any play
+# what sigrok reads in each recording, and nothing is played
 on:
   push:
     branches: [signals]
