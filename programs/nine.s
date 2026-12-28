@@ -1,6 +1,6 @@
 # names a protocol on uio0 to uio3 in any wire order, then tells what was sent
 # queue 1 gets a name, then a word with wires, then all traffic since recording began
-#   1 uart    2 spi    3 i2c
+#   1 uart    2 spi    3 i2c    8 ps/2
 # wires are 20 to 23, bits 14 to 10 clock, 9 to 5 data, 4 to 0 select, tdo or place in RATES,
 # bit 15 for an inverted uart or an spi which samples on a fall
 # in traffic bit 15 marks a first word of each message
@@ -45,23 +45,30 @@
 .word TICKS 16
 .equ QUIET 142          # 0 if all wires were silent before our mark, else REST
 .word QUIET 6000
+.equ PS2S 173
+.word PS2S+0 14|T1<<5|T0<<10 14|T2<<5|T0<<10 14|T3<<5|T0<<10
+.word PS2S+3 14|T0<<5|T1<<10 14|T2<<5|T1<<10 14|T3<<5|T1<<10
+.word PS2S+6 14|T0<<5|T2<<10 14|T1<<5|T2<<10 14|T3<<5|T2<<10
+.word PS2S+9 14|T0<<5|T3<<10 14|T1<<5|T3<<10 14|T2<<5|T3<<10
+.word PS2S+12 WATCH|7
 .equ ROUNDS 184         # where a round starts
-.word ROUNDS+2 uart uart i2c spi spi spi spi uart uart uart uart
+.word ROUNDS+2 uart uart i2c spi spi spi spi ps2 uart uart uart uart
 .equ WHERE 200          # where its wires are
-.word WHERE+2 UARTS UARTS PAIRS LINES LINES LINES+13 LINES+13 UARTS+13 UARTS+13 UARTS+26 UARTS+26
+.word WHERE+2 UARTS UARTS PAIRS LINES LINES LINES+13 LINES+13 PS2S UARTS+13 UARTS+13 UARTS+26
+.word WHERE+13 UARTS+26
 .equ TAPE 0x2000
 .equ LSB 0x2008
 .equ FALL 0xa002
 .equ FLIP 0xa00b
 .equ FAST 0x4000         # played at 8 and not 32 clocks per clock
 .equ MODES 216          # its line coding, bit 15 for one turned around
-.word MODES+2 FAST|LSB FAST|FLIP TAPE TAPE FALL TAPE FALL LSB FLIP LSB FLIP
+.word MODES+2 FAST|LSB FAST|FLIP TAPE TAPE FALL TAPE FALL LSB LSB FLIP LSB FLIP
 .equ LIMIT 0x100
 .equ PROOF 240          # a bit for each byte with a bit alone, but none a steady clock makes
 .word PROOF 0xaebe 0xaeff 0xffff 0xaefe 0xffff 0xffdf 0xffff 0x7f7f
 .word PROOF+8 0xafbe 0xaefb 0xffff 0x7fff 0xafae 0x77df 0x7fbe 0x065a
-.equ FIRST 2            # rounds have numbers 2 to 12
-.equ LAST 12
+.equ FIRST 2            # rounds have numbers 2 to 13
+.equ LAST 13
 .equ REST 6000          # so much silence at most goes on tape before a first edge
 
         mov y, FIRST
@@ -143,6 +150,36 @@ name:   cut                     # y is a name, told once
         push 1, x
         st zero, [ROUND]
 known:  jr z
+
+ps2:    mov z, 2                # keys needed
+        ld p, [QUIET]           # 0 or 100 us, which is longer than half of a clock
+key:    do 1 { high: ; fall: is0 }
+        mov p, REST
+        mov q, 3600             # no half of a clock lasts 60 us
+        mode lsb tape limit
+        mov y, t
+        do 1 { rise: }
+        do 10 { fall: get ; rise: issame }
+        mov x, io
+        claim x set 9
+        par x, x, 0x1ff
+        claim x == 1
+        sub x, t, y             # clock is slower than 20 khz
+        shr x, 8
+        claim x >= 117
+        ld mode, [my+8]
+        dec z, key
+        mov y, 8
+        jal z, name
+        jal z, again
+typed:  ld p, [QUIET]
+        do 1 { high: ; fall: is0 }
+        mov p, REST
+        st p, [QUIET]
+        do 8 { fall: get }
+        push 1, io
+        do 2 { fall: }
+        jmp typed
 
 i2c:    mov y, 3                # messages needed
 seek:   ld pins, [my+1]         # in is scl, ck is sda
