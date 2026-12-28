@@ -124,7 +124,7 @@ middle program,Vernier 64,45 instructions,half of its programs for unfamiliar pr
 largest program,Vernier 256,293 instructions,a USB full speed mouse,,README.md,
 largest program,Vernier 64,177 instructions,for an unfamiliar protocol,,docs/results.md,
 largest program,Cleo,227 words,range is 4 to 227,,docs/limits.md,
-largest program,Four harts,833 instructions,room is 1024 in each core,,README.md,
+largest program,Four harts,886 instructions,room is 1024 in each core,,README.md,
 program memory,Vernier 256,512 instructions,shared by four threads,,README.md,
 program memory,Vernier 64,512 instructions,two engines of 256,,README.md,
 program memory,Escapement,1024 instructions,one memory of 32 bit words,,docs/00-WRITEUP.md,
