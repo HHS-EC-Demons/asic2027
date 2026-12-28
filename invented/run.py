@@ -18,7 +18,6 @@ import subprocess
 import sys
 import tempfile
 import time
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -40,12 +39,10 @@ def value(seed):
     due = FIRST + (no - 1) * EACH
     print(f"round {no} is due {time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(due))} UTC", flush=True)
     time.sleep(max(0, due + 5 - time.time()))
-    url = f"https://api.drand.sh/{CHAIN}/public/{no}"
-    ask = urllib.request.Request(url, headers={"User-Agent": "curl/8"})
-    with urllib.request.urlopen(ask, timeout=60) as r:
-        got = json.load(r)
-    print(json.dumps(got))
-    return got["randomness"]
+    got = subprocess.run(["curl", "-sSf", "--retry", "9", "--retry-all-errors", f"https://api.drand.sh/{CHAIN}/public/{no}"],
+                         stdout=subprocess.PIPE, text=True, check=True).stdout
+    print(got)
+    return json.loads(got)["randomness"]
 
 
 def frames(prog, poly):
