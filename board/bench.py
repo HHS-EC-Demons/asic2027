@@ -16,6 +16,7 @@ import time
 import traceback
 
 import checks
+import draw
 import line
 import pi
 
@@ -277,6 +278,12 @@ def main():
     total = ", ".join(f"{n} {k}" for k, n in count.items())
     log(total)
     print(f"\n{table([('check', 'result', 'measured'), *rows])}\n\n{total}, raw log is {os.path.abspath(log.path)}")
+    try:
+        picture = f"{os.path.splitext(log.path)[0]}.svg"
+        if draw.save(picture, [log.path]):
+            print(f"recorded levels are drawn in {os.path.abspath(picture)}")
+    except Exception:       # results stand without a picture
+        log(traceback.format_exc())
     if here and here.real:
         print("on a public bench, copy this log to your own computer, then press Reset on this board's page")
     return int(count["failed"] > 0 or not count["passed"])
