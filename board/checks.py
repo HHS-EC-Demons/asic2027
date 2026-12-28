@@ -487,3 +487,109 @@ def phy(r):
     good = [at for at, v in here.items() if v[0] == 0x2000 and (v[1] or 0) & 0xFFF0 in (0x5C90, 0x5CA0)]
     need(len(good) == 1, f"addresses {sorted(here)} answer")
     return f"address {good[0]}, id {here[good[0]][0]:04x} {here[good[0]][1]:04x}"
+
+
+# ---------------------------------------------------------------- controllers of a raspberry pi
+
+def join_i2c(r, scl="uio2", sda="uio3"):
+    r.pi.free()
+    r.b.join(scl, r.of_pi(3))
+    r.b.join(sda, r.of_pi(2))
+    r.pi.mode(2, "alt")
+    r.pi.mode(3, "alt")
+
+
+def join_spi(r, cs="uio0", mosi="uio1", miso="uio2", sck="uio3"):
+    r.pi.free()
+    pins = [r.of_pi(g) for g in (8, 10, 11)]
+    for g in (7, 8, 9, 10, 11):
+        r.pi.mode(g, "alt")
+    for wire, pin in zip((cs, mosi, sck), pins):
+        r.b.hear(wire, pin)
+    if miso:
+        r.b.show(r.of_pi(9), miso)
+
+
+@check("i2c", "Raspberry Pi's own I2C controller writes and reads 100 random registers of i2c_regs, none wrong", pi=True)
+def i2c(r):
+    r.fresh()
+    r.begin(r.build("i2c_regs"))
+    join_i2c(r)
+    held, wrong = {}, 0
+    nobody = r.pi.i2c(0x51, b"\0", 1)
+    need(nobody is None, "an answer came at address 0x51, where nobody lives")
+    for _ in range(r.few(100, 10)):
+        reg, v = r.rnd.randrange(16), r.rnd.randrange(256)
+        ok = r.pi.i2c(0x50, bytes([reg, v])) is not None
+        held[reg] = v
+        look = r.rnd.choice(sorted(held))
+        got = r.pi.i2c(0x50, bytes([look]), 1)
+        wrong += not ok or got != [bytes([held[look]])]
+        r.log("i2c write", reg, v, ok, "read", look, got and got[0].hex(), "held", held[look])
+    need(not wrong, f"{wrong} wrong")
+    return f"0 of {r.few(100, 10)} wrong at {r.pi.khz} kHz"
+
+
+@check("eeprom", "Raspberry Pi writes a random image into i2c_eeprom in pages of 8 bytes, and reads all of it back", pi=True)
+def eeprom(r):
+    r.fresh()
+    r.begin(r.build("i2c_eeprom", BUSY=max(1, round(5 * r.b.khz / 60000)) if r.real else 1))
+    join_i2c(r)
+    size = r.few(256, 24)
+    image, polls = r.bytes(size), 0
+    for at in range(0, size, 8):
+        for _ in range(100):
+            if r.pi.i2c(0x50, bytes([at]) + image[at:at + 8]) is not None:
+                break
+            polls += 1
+        else:
+            raise Fail(f"no answer for a page at {at}")
+    for _ in range(100):
+        got = r.pi.i2c(0x50, b"\0", size)
+        if got is not None:
+            break
+        polls += 1
+    r.log("eeprom sent", image.hex(), "got", got and got[0].hex(), "busy polls", polls)
+    need(got == [image], "image differs")
+    need(polls > 0, "never busy, so pages were not written as a real part does")
+    return f"{size} bytes equal, busy {polls} times"
+
+
+@check("spi", "Raspberry Pi's own SPI controller writes and reads random registers of spi_regs at 4 rates up to 1 MHz, none wrong", pi=True)
+def spi(r):
+    r.fresh()
+    r.begin(r.build("spi_regs"))
+    join_spi(r)
+    wrong = n = 0
+    for hz in (100000, 250000, 500000, 1000000):
+        for _ in range(r.few(25, 2)):
+            at, data = r.rnd.randrange(16), r.bytes(r.rnd.randrange(1, 9))
+            r.pi.spi(bytes([at]) + data, hz)
+            got = r.pi.spi(bytes([at | 0x80]) + bytes(len(data)), hz)[1:]
+            r.log("spi", hz, "register", at, "sent", data.hex(), "got", got.hex())
+            wrong += got != data
+            n += 1
+    need(not wrong, f"{wrong} of {n} frames wrong")
+    return f"0 of {n} frames wrong"
+
+
+@check("flash-copy", "Raspberry Pi reads id 010215 of flash_guess, writes 16 bytes and reads all back at 1 MHz, twice", pi=True)
+def flash_copy(r):
+    r.fresh()
+    r.begin(r.build("flash_guess"))
+    join_spi(r)
+    hz = 1000000
+    for turn in range(2):
+        ident = r.pi.spi(b"\x9f\0\0\0", hz)[1:]
+        at, data = r.rnd.randrange(16) * 16, r.bytes(16)
+        r.pi.spi(b"\x06", hz)
+        status = r.pi.spi(b"\x05\0", hz)[1]
+        r.pi.spi(bytes([2, 0, 0, at]) + data, hz)
+        r.port.sleep(r.few(0.005, 0.0001))
+        plain = r.pi.spi(bytes([3, 0, 0, at]) + bytes(16), hz)[4:]
+        fast = r.pi.spi(bytes([11, 0, 0, at, 0]) + bytes(16), hz)[5:]
+        r.log("flash-copy", turn, "id", ident.hex(), "status", status, "sent", data.hex(), plain.hex(), fast.hex())
+        need(ident == b"\x01\x02\x15", f"id {ident.hex()}")
+        need(status & 2, "write enable was lost")
+        need(plain == data and fast == data, "bytes differ")
+    return "id 010215, 32 bytes equal by two read commands"
