@@ -451,3 +451,78 @@ class Pulse(Line):
         if self.s.stop:
             self.b.hear("do 1 { fall: ; rise: }" if self.by_mark else "do 1 { rise: }", self.level * self.t)
         super().finish()
+
+    # ---- talking ----
+    def begin(self, clocks, drive=True):
+        self.b.wire(out=self.talk_on)
+        self.b.mode(self.lsb)
+        self.space = min(clocks, 30000)     # what p holds, or less
+        if clocks > self.space:
+            self.b.pause(clocks - self.space, self.rest if drive else "")
+        self.b.set("p", self.space)
+
+    def say_lead(self):
+        b = self.b
+        if not self.s.lead:
+            return
+        clocks = self.s.lead[0] * self.t
+        n = ceil(clocks / WINDOW)
+        b.set("q", round(clocks / n))
+        b.drive(f"do 1 {{ p: {self.mark} }}", self.space)
+        for k in chunks(n - 1):
+            b.drive(f"do {k} {{ q: }}", b.have["q"])
+        b.drive(f"do 1 {{ q: {self.rest} }}", b.have["q"])
+        clocks = self.s.lead[1] * self.t
+        n = ceil(clocks / WINDOW)
+        self.space = round(clocks / n)
+        b.set("p", self.space)
+        for k in chunks(n - 1):
+            b.drive(f"do {k} {{ p: }}", self.space)
+
+    def say(self, n, load):
+        """a loop over bits, y holds them and x counts"""
+        b = self.b
+        m0, s0, m1, s1 = self.sends
+        marks = m0 != m1
+        load("y")
+        if n > 1:
+            b.op(f"mov x, {n}")
+        if not marks:
+            b.set("q", m0)
+        top, one, on = b.name("bit"), b.name("one"), b.name("on")
+        do = f"do 1 {{ p: {self.mark} ; q: {self.rest} }}"
+        b.wait(1 + marks, self.space)
+        for _ in range(n - 1):
+            b.wait(5 + marks, min(s0, s1))
+        b.wait(2 + 2 * (n > 1), None)
+        b.lines += [f"{top}:"] if n > 1 else []
+        b.line(f"bset y, {0 if self.s.low_first else n - 1}, {one}")
+        for k, m, s in ((0, m0, s0), (1, m1, s1)):
+            b.lines += [f"{one}:"] if k else []
+            if marks:
+                b.line(f"mov q, {m}")
+            b.line(do)
+            b.line(f"mov p, {s}")
+            if not k:
+                b.line(f"jmp {on}")
+        b.lines.append(f"{on}:")
+        if n > 1:
+            b.line("shr y, 1" if self.s.low_first else "shl y, 1")
+            b.line(f"dec x, {top}")
+        b.lose("p", "x", "y", *(["q"] if marks else []))
+        self.space = min(s0, s1)
+
+    def end(self, release):
+        b = self.b
+        if self.s.stop:
+            b.set("q", round(self.s.stop * self.t))
+            b.drive(f"do 1 {{ p: {self.mark} ; q: {self.rest} }}", self.space)
+            if release:
+                b.set("p", max(11, self.T // 2))
+                b.drive("do 1 { p: dz }", b.have["p"])
+                return b.have["p"]
+            return 0
+        if release:
+            b.drive("do 1 { p: dz }", self.space)
+            return 0
+        return -max(self.sends[1], self.sends[3])
