@@ -6,6 +6,7 @@ import { assemble } from "../asm.js";
 import { sameGuess, short } from "../names.js";
 import { dots, SAMPLES } from "../number.js";
 import { number, truth } from "../run.js";
+import { Sim } from "../sim.js";
 import { sums } from "./plain.mjs";
 
 const SITE = join(import.meta.dirname, "../../site");
@@ -13,6 +14,7 @@ const { default: create } = await import(join(SITE, "core.js"));
 const core = await create();
 const source = readFileSync(join(SITE, "programs/number.s"), "utf8");
 const prog = assemble(source);
+const DOTS = 16; // as in number.s
 const quick = process.argv[2] === "quick";
 const [part, parts] = quick ? [0, 7] : (process.argv[2] ?? "0/1").split("/").map(Number);
 let bad = 0, runs = 0;
@@ -97,4 +99,29 @@ for (const [i, choice] of mixes.entries()) {
   await draw(choice, Uint8Array.from(ODD[(i / parts | 0) % ODD.length].flatMap((r) => [r >> 8, r & 255])), null);
 }
 console.log(`${runs} drawings sent over ${quick ? "some" : "all"} of ${mixes.length} wire mixes, part ${part} of ${parts}, ${bad} failed`);
+
+// many more drawings straight into memory
+const sim = new Sim(core);
+let done = false;
+function* host() {
+  yield* sim.load(prog);
+  for (let n = 0; n < (quick ? 60 : 400); n++) {
+    const drawing = n < ODD.length ? ODD[n] : n % 5 ? rows(dots(bent(n % 10))) : Array.from({ length: 16 }, () => random() * 65536 & random() * 65536);
+    const race = new Race();
+    yield* sim.frame(2, { addr: DOTS, words: drawing });
+    sim.take();
+    yield* sim.go(prog.labels.digit);
+    let word = null;
+    for (let i = 0; word === null && i < 100; i++) {
+      yield 1000;
+      word = yield* sim.pull(1);
+    }
+    race.add(sim.take().events);
+    check(`drawing ${drawing.map((r) => r.toString(16))}`, race.faults(sums(drawing, prog), word === null ? null : word & 15));
+  }
+  done = true;
+}
+sim.start(host());
+while (!done) sim.run(20000);
+console.log(`${runs} drawings named, ${bad} failed`);
 process.exit(bad ? 1 : 0);
