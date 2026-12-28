@@ -335,15 +335,15 @@ function encode(op, rest, names) {
 }
 
 // ---- whole program ----
-// code holds words, data maps address to word, lines gives line number and text of each word
+// code holds words, data maps address to word, lines gives line number and text of each word, names every constant
 function fresh(name, names) {
   if (has(REGS, name) || name === "my") stop(`name ${name} is reserved, pick another`);
   if (name in names) stop(`name ${name} is already defined`);
 }
 
 export function assemble(text, name = "input") {
-  const prog = { code: [], data: new Map(), labels: {}, lines: [] };
   const names = Object.create(null);
+  const prog = { code: [], data: new Map(), labels: {}, lines: [], names };
   const todo = [];
   const later = [];
   const at = (no, work) => {
