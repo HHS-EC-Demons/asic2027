@@ -19,6 +19,7 @@ from sheet import Mistake, Sheet, flip
 SURE = 24               # bits which have to be right before a guess counts
 MOST = 4                # frames a guess may take for that
 HELD = 480              # changes of wires until a name, our tape holds 511 and time goes on
+SILENCE = 131000        # clocks without a change which a replay shows
 GUESSES = 13            # one more copy keeps time
 OWN = 13                # words of memory for values of a guess
 
@@ -301,12 +302,15 @@ class Guess(Maker):
         lead = sum(s.lead) if s.pulse else len(s.lead)
         return lead + self.length(fields) * unit * (1.4 if s.stuff else 1) if fields else 0
 
-    def changes(self):
-        """how often its wires change until it has a name"""
-        s = self.s
+    def held(self):
+        """whether our tape holds all until a name, and no silence in a frame is too long for a replay"""
+        s, c = self.s, self.code
         each = {"clock": 3, "manchester": 2, "biphase": 2, "pulse": 2}.get(s.code, 1)
         both = sum(self.length(f) + len(s.lead) for f in (s.send, s.reply) if f)
-        return self.frames * each * (both + (s.after[0] if s.reply and s.code == "clock" else 0)) + 4
+        changes = self.frames * each * (both + (s.after[0] if s.reply and s.code == "clock" else 0)) + 4
+        level = c.longest() if s.code in ("plain", "flip") else s.char + 2 if s.char else max(*s.pulse, *s.lead) if s.pulse else 4
+        rest = (level + (s.after[1] if s.reply else 0)) * c.t * (1 + s.error)
+        return changes < HELD and rest < SILENCE
 
     @cached_property
     def lasts(self):
@@ -328,7 +332,7 @@ def common(guesses):
     windows = ceil(rest / LONGEST)
     last = max(g.lasts for g in guesses)
     slices = max(32, ceil(last / 20000))
-    places = [f"guess{g.tag}|{g.frames}<<9|{int(g.changes() < HELD)}<<15" for g in guesses] + ["keep"]
+    places = [f"guess{g.tag}|{g.frames}<<9|{int(g.held())}<<15" for g in guesses] + ["keep"]
     silence = min(LONGEST, round(60 * min(g.code.t for g in guesses)))
     return COMMON.format(silence=silence, count=n, copies=n + 1, windows=windows, window=max(2, round(rest / windows)),
                          speed=min(g.speed for g in guesses), slices=slices, slice=max(8, ceil(last / slices)),
