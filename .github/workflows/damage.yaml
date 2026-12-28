@@ -64,7 +64,7 @@ jobs:
           restore-keys: kept_${{ matrix.damage }}${{ matrix.part }}-
       - run: |
           chmod +x signals/obj/play
-          /usr/bin/python3 signals/replay.py dumps sigrok-test --damage ${{ matrix.damage }} --after 0.5 \
+          /usr/bin/python3 signals/replay.py dumps sigrok-test --reader nine --rest 0.1 --damage ${{ matrix.damage }} --after 0.5 \
             --part ${{ matrix.part }}/4 --out part_${{ matrix.damage }}${{ matrix.part }}.csv
         env:
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
@@ -80,7 +80,7 @@ jobs:
 
   table:
     needs: replay
-    if: always()
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
