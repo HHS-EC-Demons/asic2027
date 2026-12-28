@@ -285,3 +285,27 @@ async def meet(dut, kind, seed, late=False, busy=False):
 @cocotb.parametrize(kind=list(TALKS), seed=[1, 2])
 async def from_rest(dut, kind, seed):
     await meet(dut, kind, seed)
+
+
+@cocotb.test()
+async def frames_in_a_row(dut):
+    """ethernet frames with the shortest legal rest of 9.6 us between, each one is told"""
+    c = await fresh(dut)
+    await c.load(program("nine"))
+    await c.frame(10, addr=2, words=[0x4CD1, 0])
+    c.set_uio(2, 0)
+    await c.go(0)
+    line = eth.Talker(lambda v: c.set_uio(2, v), error=1e-4, jitter=3000)
+    r = random.Random(1)
+    frames = [[r.randrange(256) for _ in range(r.randrange(20, 90))] for _ in range(8)]
+
+    async def talk():
+        await Timer(150, "us")
+        for f in frames:
+            await line.send(eth.packet(f))
+            await Timer(9300, "ns")     # last 300 ns of a frame belong to this rest
+    cocotb.start_soon(talk())
+    n, wires = await c.drain(1, 2)
+    assert (NAMES[n], wires >> 5 & 31) == ("ethernet", 22)
+    told = await c.drain(1, 7 * len(frames))
+    assert told == [a | b << 8 for f in frames for a, b in zip(f[:14:2], f[1:14:2])]
