@@ -58,10 +58,10 @@ export class Plan {
     return make(this.starts[this.word(this.at("ROUNDS") + round)], word, this.word(this.at("MODES") + round) >> 15 === 1);
   }
 
-  // a jtag guess tries both wires left over
-  tdo({ guess: { clk, dat }, copy }, second) {
-    const two = this.word(this.at("OTHERS") + copy);
-    return { kind: "jtag", tck: clk, tms: dat, tdo: (second ? two >> 5 : two & 31) - 20 };
+  // a jtag guess tries both wires left over, lower one first
+  tdo({ guess: { clk, dat } }, second) {
+    const left = [0, 1, 2, 3].filter((wire) => wire !== clk && wire !== dat);
+    return { kind: "jtag", tck: clk, tms: dat, tdo: left[second ? 1 : 0] };
   }
 
   title(round) {
@@ -121,11 +121,11 @@ export function roles(g) {
 const WRONG = {
   ethernet: { "claim x != 0": "its sender and its type are alike" },
   usb: { "claim x == 64": "no packet begins like this", "claim x == 15": "both halves of a packet name must be opposites" },
-  jtag: { "claim x set 0": "an id begins with a one", "claim x != 255": "no maker has this number" },
+  jtag: { "claim x set 0": "an id begins with a one", "claim x != 255": "no maker has this number", "claim y != 0": "no id ends in zeros" },
   can: { "claim z < 9": "a frame has 8 bytes at most", "claim y != 0": "a steady wave looks like this", "claim x == 0": "its checksum is wrong" },
   ps2: { "claim x set 9": "a key ends with a one", "claim x == 1": "its parity is wrong", "claim x >= 117": "this clock is too fast" },
   i2c: { "claim x >= 32": "no device has an address below 8" },
-  uart: { "claim z != 0": "a first byte has to fit", "claim y clear 8": "8 bytes in a row did not fit" },
+  uart: { "claim z != 0": "a first byte has to fit", "claim x != 0": "a resting wire is no start bit", "claim y clear 8": "8 bytes in a row did not fit" },
 };
 
 export function reason(life, prog) {
