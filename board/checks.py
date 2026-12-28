@@ -385,3 +385,105 @@ def edges(r):
           sorted({b - a for a, b in zip(rise, rise[1:])}))
     need(len(rise) == 128 and set(high) == {half}, f"{len(rise)} clocks, high for {sorted(set(high))}")
     return f"{len(moves)} serial and {len(rise) + len(fall)} SPI edges, none off"
+
+
+# ---------------------------------------------------------------- serial chip of a board
+
+@check("serial", "serial chip of this board sends 200 random bytes at 6 rates from 9600 to 921600 baud, and gets each back")
+def serial(r):
+    for baud in (115200, 921600, 460800, 230400, 57600, 9600):
+        data = r.bytes(r.few(200, 24 if baud > 9600 else 6))
+        r.fresh()
+        r.b.hear("ui0", SERIAL_IN)
+        r.b.show(SERIAL_OUT, "uo0")
+        rx = r.build("uart_rx", BIT=r.bit(baud))
+        r.begin(rx, r.build("uart_tx", at=len(rx.code), swap=[("pull x, 0", "pull x, 1")], BIT=r.bit(baud)))
+        got = r.talk(data, baud, back=len(data))
+        r.log("serial", baud, "sent", data.hex(), "got", got.hex())
+        need(got == data, f"{sum(a != b for a, b in zip(data, got)) + len(data) - len(got)} bytes wrong at {baud} baud")
+    return "0 bytes wrong"
+
+
+@check("formats", "32 random bytes come back in each of 7E1, 7O1, 8E1, 8O1 and 8N2 at 115200 baud, with no parity error")
+def formats(r):
+    for bits, parity, stop in ((7, "E", 1), (7, "O", 1), (8, "E", 1), (8, "O", 1), (8, "N", 2)):
+        data = bytes(v & (1 << bits) - 1 for v in r.bytes(r.few(32, 12)))
+        form = {"BIT": r.bit(115200), "BITS": bits, "PAR": {"N": 1, "E": 6, "O": 7}[parity]}
+        r.fresh()
+        r.b.hear("ui0", SERIAL_IN)
+        r.b.show(SERIAL_OUT, "uo0")
+        rx = r.build("uart_any_rx", **form)
+        r.begin(rx, r.build("uart_any_tx", at=len(rx.code), swap=[("pull x, 0", "pull x, 1")], STOP=stop, **form))
+        got = r.talk(data, 115200, back=len(data), bits=bits, parity=parity, stop=stop)
+        r.log("formats", bits, parity, stop, "sent", data.hex(), "got", got.hex())
+        need(got == data, f"wrong in {bits}{parity}{stop}")
+    return "5 formats, 0 bytes wrong"
+
+
+@check("rate", "uart_guess finds each of 8 baud rates without being told, and loses no byte")
+def rate(r):
+    right = 0
+    for baud in r.rnd.sample(BAUDS, len(BAUDS)):
+        data = r.bytes(12)
+        r.fresh()
+        r.b.hear("ui0", SERIAL_IN)
+        r.begin(r.build("uart_guess"))
+        r.talk(data, baud)
+        got = r.b.drain(1, 13)
+        r.log("rate", baud, "sent", data.hex(), "got", got)
+        right += got == [r.bit(baud) >> 1, *data]
+    need(right == len(BAUDS), f"{right} of {len(BAUDS)} rates right")
+    return f"{right} of {len(BAUDS)} rates right"
+
+
+# ---------------------------------------------------------------- parts on a board
+
+@check("flash", "flash of this board gives one known maker and size 3 times, and 32 bytes read twice are equal")
+def flash(r):
+    b = r.b
+    r.fresh()
+    b.show(FLASH["cs"], "uio0")
+    b.show(FLASH["mosi"], "uio1")
+    b.show(FLASH["sck"], "uio3")
+    b.hear("uio2", FLASH["miso"])
+    b.show(FLASH["wp"], "high")
+    b.show(FLASH["hold"], "high")
+    r.begin(r.build("spi_ctrl", HALF=15))
+    r.spi(b"\0")                                # first clocks after a load never reach this flash
+    ids = [r.spi(b"\x9f\0\0\0\0\0")[1:] for _ in range(3)]
+    first, again = (r.spi(b"\x03\0\0\0" + bytes(32))[4:] for _ in range(2))
+    table = r.spi(b"\x5a\0\0\0\0" + bytes(8))[5:]
+    r.log("flash ids", [i.hex() for i in ids], "start", first.hex(), "again", again.hex(), "table", table.hex())
+    maker, size = ids[0][0], ids[0][2]
+    need(len(set(ids)) == 1 and maker in MAKERS and size in r.board["flash"], f"id {ids[0].hex()}")
+    need(first == again, "two reads differ")
+    return f"{MAKERS[maker]}, id {ids[0][:3].hex()}, {1 << size - 20} MB, table {table[:4]}"
+
+
+@check("phy", "one of 32 addresses answers 0x2000 and then 0x5C9x or 0x5CAx, both ids of a DP83848 ethernet part")
+def phy(r):
+    if not r.board["phy"]:
+        raise Skip("no ethernet part on this board")
+    b, here = r.b, {}
+    r.fresh()
+    b.show(PHY["reset"], "low")
+    r.port.sleep(r.few(0.01, 0.0001))
+    b.show(PHY["reset"], "high")
+    r.port.sleep(r.few(0.3, 0.0001))
+    b.show(PHY["mdc"], "uio2")
+    b.join("uio3", PHY["mdio"])
+    r.begin(r.build("mdio_ctrl", HALF=12))
+
+    def read(at, reg):
+        b.push(0, [0x6000 | at << 7 | reg << 2])
+        got = b.drain(1, 2)
+        return got[1] if len(got) == 2 and got[0] == 0 else None
+
+    for at in range(32):
+        one = read(at, 2)
+        if one is not None and one != 0xFFFF:
+            here[at] = [one] + [read(at, reg) for reg in (3, 0, 1, 16)]
+    r.log("phy", {at: [f"{v:04x}" if v is not None else None for v in regs] for at, regs in here.items()})
+    good = [at for at, v in here.items() if v[0] == 0x2000 and (v[1] or 0) & 0xFFF0 in (0x5C90, 0x5CA0)]
+    need(len(good) == 1, f"addresses {sorted(here)} answer")
+    return f"address {good[0]}, id {here[good[0]][0]:04x} {here[good[0]][1]:04x}"
