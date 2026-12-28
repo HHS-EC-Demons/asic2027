@@ -19,8 +19,8 @@ const parts = [...document.querySelectorAll("section")], last = parts.length - 1
 // where our greeting lies on bare board without 3D, its middle from left to right, then from far to near
 const LINE = { wide: [0.4, 7.7, 8.9], tall: [-0.1, 4.5, 5.4] };
 
-// a browser that cannot draw our board gets a still, and none of our 3D files
-const gl = context(canvas), layout = gl && open(), code = gl && import("./stage.js");
+// a browser that cannot draw our board, or only without a graphics card, gets a still and none of our 3D files
+const gl = context(canvas, true), layout = gl && open(), code = gl && import("./stage.js");
 for (const part of [layout, code]) part?.catch(() => {}); // whoever builds our scene hears about this
 let stage = null;
 let next = null; // newest story, maybe told before our scene was ready
