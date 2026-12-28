@@ -212,6 +212,7 @@ def one(args, case):
     for i, pad in enumerate(pads.values()):
         seen |= (levels[moved].astype("u8") >> i & 1) << pad
     end = int(len(levels) * CLK / record.rate)
+    rest = int(args.rest * CLK)
     if args.damage != "none":
         if out["group"] or not sent:
             return {**out, "group": out["group"] or "other protocols"}
@@ -219,7 +220,7 @@ def one(args, case):
         end = max(end, int(clocks[-1]) + 1)
         whole = numpy.repeat(seen, numpy.diff(numpy.append(clocks, end)).astype("i8"))
         theirs, _ = judge.sent(case.kind, whole, CLK, pads, case.options)
-    words, tape, clocks_run = play(args, reader, numpy.column_stack([clocks, seen]), end)
+    words, tape, clocks_run = play(args, reader, numpy.column_stack([clocks, seen]), end + rest)
 
     answer, traffic = reader.read([w for _, w in words])
     right = [t for t in truths(case, pads) if answer and same(t, answer)]
@@ -271,6 +272,15 @@ def table(rows):
         clean = [r for r in named if int(r["sent"] or 0) and not any(int(r[k]) for k in ("missing", "wrong", "extra"))]
         cells += [n["right"], n["wrong"], n["undecided"], len(clean)] + [sum(int(r[k] or 0) for r in named) for k in words]
         print("| " + " | ".join(map(str, cells)) + " |")
+    print()
+    causes = ["another name fits too", "over 511 changes had to wait", "a recording under 20 ms", "too few good words in a row"]
+    print("| " + " | ".join(["damage"] * harm + ["traffic", *causes]) + " |", "|---" * (len(causes) + 1 + harm) + "|", sep="\n")
+    for (damage, name), rs in sorted(by.items()):
+        if name in order:
+            n = collections.Counter(causes[0] if r["verdict"] == "wrong" else causes[1] if r["lost"] == "1" else
+                                    causes[2] if float(r["seconds"]) < .02 else causes[3] for r in rs if r["verdict"] != "right")
+            print("| " + " | ".join([damage] * harm + [name, *(str(n[c]) for c in causes)]) + " |")
+    print()
     print("left out", dict(collections.Counter(r["group"] for r in rows if r["group"])))
 
 
@@ -287,6 +297,7 @@ def main():
     p.add_argument("--part", default="1/1")
     p.add_argument("--damage", default="none", choices=DAMAGE)
     p.add_argument("--after", type=float, default=2.0, help="seconds played after a first change")
+    p.add_argument("--rest", type=float, default=0.0, help="seconds in which wires stay as a recording left these")
     p.add_argument("--seed", default="1")
     p.add_argument("--only", default="", help="part of a path")
     p.add_argument("--out")
