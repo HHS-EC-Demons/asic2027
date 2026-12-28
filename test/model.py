@@ -205,7 +205,7 @@ class Thread:
         self.holds = 0          # clocks since it began to stop tape time
         self.looked = -1        # last clock when a burst saw its wires
         self.woke = 0           # clock when real time came for a blocked pin
-        self.tries = 0          # how often in a row an instruction had to wait
+        self.tries = 0          # how often in a row an instruction had to wait for no known reason
         self.rest = None        # a burst that ended at idle
         self.went = -1          # clock when older pin changes went out
 
@@ -923,7 +923,7 @@ class Model:
         th.issued = True
         self.timing.meet(th, c)
         if self.timing.waited(th.slot, c):
-            th.tries += 1
+            th.tries = 0 if self.waits(th, w) else th.tries + 1
             if th.tries == (4 if w >> 26 == 0b110110 else 100):
                 self.odd.append(f"thread {th.slot} tries in vain at {c}")
             th.blocked, th.ready, th.held_up = True, self.timing.next(th.slot, c), c <= self.sent + 10
