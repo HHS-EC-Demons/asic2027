@@ -253,3 +253,164 @@ def memory_pin(f):
     if kind == "RAMBFIFO36E1" and re.fullmatch("DOP?[AB]DOP?", name):
         return tile, bit % 2, name, bit // 2
     return tile, int(kind == "RAMB18E1"), name, bit
+
+
+# ---------------------------------------------------------------- circuit
+
+def other(value):
+    """an inverted expression"""
+    return {"1'b0": "1'b1", "1'b1": "1'b0"}.get(value, f"~{value}")
+
+
+def table(bits, wide, inputs):
+    """a lookup table without its fixed and its useless inputs, as an expression"""
+    for i in reversed(range(wide)):
+        step = 1 << i
+        lo = sum((bits >> a & 1) << k for k, a in enumerate(a for a in range(1 << wide) if not a & step))
+        hi = sum((bits >> a & 1) << k for k, a in enumerate(a for a in range(1 << wide) if a & step))
+        if inputs[i] in ("1'b0", "1'b1") or lo == hi:
+            bits = hi if inputs[i] == "1'b1" else lo
+            inputs = inputs[:i] + inputs[i + 1:]
+            wide -= 1
+    if not wide:
+        return f"1'b{bits}"
+    if wide == 1 and bits == 2:
+        return inputs[0]
+    return f"{1 << wide}'h{bits:x} >> {{{', '.join(reversed(inputs))}}}"
+
+
+class Circuit:
+    """verilog of every cell which a pad, a memory or a flip-flop needs"""
+
+    def __init__(self, fabric, pads, ports):
+        self.f, self.db, self.pads, self.ports = fabric, fabric.db, pads, ports
+        self.text, self.late, self.flops, self.wires, self.made = [], [], {}, {}, {}
+        self.halves, self.todo, self.used, self.width, self.faults = [], [], set(), {}, []
+        self.count = dict.fromkeys(("tables", "carry bits", "flip-flops", "half memories"), 0)
+
+    def tried(self, work, *args):
+        """a result, or 0 and a noted fault, so one run shows every fault"""
+        try:
+            return work(*args)
+        except Fault as e:
+            self.faults.append(str(e))
+            return "1'b0"
+
+    # ---- names
+    def pin(self, tile, key, name):
+        """what drives an input pin of a site"""
+        return self.f.source(tile, self.db.kind(self.db.grid[tile]["type"])[1][key][name])
+
+    def net(self, src):
+        """an expression for a driver, and its cell if this is new"""
+        need(src is not None, "nothing drives a wire")
+        if isinstance(src, int):
+            return f"1'b{src}"
+        if src not in self.wires:
+            tile, key, kind, pin = src
+            if isinstance(key, int):
+                self.wires[src] = self.memory(*src)
+            else:
+                need(kind in MODELS, "no model for", *src)
+                self.wires[src] = self.tried(getattr(self, MODELS[kind]), tile, key, pin)
+        return self.wires[src]
+
+    def at(self, tile, key, name):
+        src = self.pin(tile, key, name)
+        need(src is not None, "nothing drives", tile, key, name)
+        return self.net(src)
+
+    def assign(self, name, value):
+        self.text.append(f"  wire {name} = {value};")
+        return name
+
+    # ---- slices
+    @functools.lru_cache(None)
+    def settings(self, tile, key):
+        head = f"{self.db.kind(self.db.grid[tile]['type'])[5][key]}_{key.split('_')[1][:2]}."
+        return {f[len(head):] for f in self.f.on.get(tile, ()) if f.startswith(head)}
+
+    def inside(self, tile, key, what):
+        """a wire inside a slice, such as O6A, O5B, F7A, F8, C0 to C4, X0 to X3, QA and Q5A"""
+        spot = tile, key, what
+        if spot not in self.made:
+            self.made[spot] = None
+            self.made[spot] = self.tried(self.new, tile, key, what)
+        need(self.made[spot], "a loop of logic at", *spot)
+        return self.made[spot]
+
+    def new(self, tile, key, what):
+        on = self.settings(tile, key)
+        name = f"{tile}_{key.split('_')[1][:2]}_{what}"
+        if what[:2] in ("O5", "O6"):
+            letter = what[2]
+            need(not on & {f"{letter}LUT.RAM", f"{letter}LUT.SRL"}, "a table used as memory", name)
+            head = f"{letter}LUT.INIT["
+            bits = sum(1 << int(f[len(head):-1]) for f in on if f.startswith(head))
+            wide = int(what[1])
+            self.count["tables"] += 1
+            return self.assign(name, table(bits & ((1 << (1 << wide)) - 1), wide,
+                                           [self.at(tile, key, f"{letter}{i}") for i in range(1, wide + 1)]))
+
+        def see(other):
+            return self.inside(tile, key, other)
+        if what in ("F7A", "F7B", "F8"):
+            a, b, sel = {"F7A": ("O6A", "O6B", "AX"), "F7B": ("O6C", "O6D", "CX"), "F8": ("F7A", "F7B", "BX")}[what]
+            return self.assign(name, f"{self.at(tile, key, sel)} ? {see(a)} : {see(b)}")
+        if what[0] in "CX":
+            i = int(what[1])
+            if what == "C0":
+                if "PRECYINIT.CIN" in on:
+                    return self.at(tile, key, "CIN")
+                return self.at(tile, key, "AX") if "PRECYINIT.AX" in on else f"1'b{int('PRECYINIT.C1' in on)}"
+            if what[0] == "X":
+                return self.assign(name, f"{see('O6' + FOUR[i])} ^ {see(f'C{i}')}")
+            self.count["carry bits"] += 1
+            letter = FOUR[i - 1]
+            other = see("O5" + letter) if f"CARRY4.{letter}CY0" in on else self.at(tile, key, letter + "X")
+            return self.assign(name, f"{see('O6' + letter)} ? {see(f'C{i - 1}')} : {other}")
+        if what[0] == "Q":
+            letter = what[-1]
+            half = f"{letter}5FF" if what[1] == "5" else f"{letter}FF"
+            self.count["flip-flops"] += 1
+            self.todo.append((tile, key, what, name, half))     # its inputs come later, since these may lead back here
+            self.text.append(f"  reg {name} = 1'b{int(f'{half}.ZINI' not in on)};")
+            return name
+        raise Fault("no wire", what)
+
+    def mux(self, tile, key, head, pick):
+        got = [f[len(head) + 1:] for f in self.settings(tile, key) if f.startswith(head + ".")]
+        need(len(got) == 1, tile, key, head, "is set to", got)
+        return self.choice(tile, key, got[0], pick)
+
+    def choice(self, tile, key, what, letter):
+        i = FOUR.index(letter)
+        if what == letter + "X":
+            return self.at(tile, key, what)
+        return self.inside(tile, key, {"O5": "O5" + letter, "O6": "O6" + letter, "XOR": f"X{i}", "CY": f"C{i + 1}",
+                                       "F7": "F7A" if i < 2 else "F7B", "F8": "F8", letter + "5Q": "Q5" + letter}[what])
+
+    def slice(self, tile, key, pin):
+        if pin in FOUR:
+            return self.inside(tile, key, "O6" + pin)
+        if pin == "COUT":
+            return self.inside(tile, key, "C4")
+        if pin[1:] == "MUX":
+            return self.mux(tile, key, f"{pin[0]}OUTMUX", pin[0])
+        need(pin[1:] == "Q", "no slice pin", pin)
+        return self.inside(tile, key, "Q" + pin[0])
+
+    def flop(self, tile, key, what, name, half):
+        on, letter = self.settings(tile, key), what[-1]
+        need("LATCH" not in on, "a latch at", name)
+        if what[1] == "5":
+            one, two = f"{letter}5FFMUX.IN_A" in on, f"{letter}5FFMUX.IN_B" in on
+            need(one != two, name, "has no input")
+            d = self.inside(tile, key, "O5" + letter) if one else self.at(tile, key, letter + "X")
+        else:
+            d = self.mux(tile, key, f"{letter}FFMUX", letter)
+        clock = self.clock(self.pin(tile, key, "CLK")), "neg" if "CLKINV" in on else "pos"
+        enable = self.at(tile, key, "CE") if "CEUSEDMUX" in on else "1'b1"
+        reset = self.at(tile, key, "SR") if "SRUSEDMUX" in on else "1'b0"
+        group = (*clock, enable, reset, "FFSYNC" in on)
+        self.flops.setdefault(group, []).append((name, int(f"{half}.ZRST" not in on), d))
