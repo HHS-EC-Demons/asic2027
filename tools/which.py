@@ -71,3 +71,57 @@ look:   fork 4                          # one copy looks at each wire
         or pins, x, p
         jr z
 keep:   mov z, {slices}                 # a copy which keeps time
+        mov p, {slice}
+tick:   do 1 {{ p: }}
+        mov y, stat
+        bset y, 4, none                 # every guess was false
+        dec z, tick
+none:   cut
+        ld p, [TRIES]
+        sub p, 1
+        st p, [TRIES]
+        bne p, 0, again
+        push 1, zero
+        halt
+found:  ld p, [my+15]                   # a frame is right
+        bge p, 8, on
+        dec p, later
+        cut                             # and that is enough
+        mov h, q
+        ld z, [my+13]
+        push 1, z
+        st q, [my+13]
+        mov p, 255                      # from now on this guess tells its words
+        st p, [my+15]
+        ld p, [z+PLACES-1]
+        bclr p, 15, on
+        guard off
+        rewind {speed}
+        jr p
+later:  st p, [my+15]
+on:     jr q
+next:   ld p, [my+15]                   # a guess with a name looks for a next frame
+        blt p, 8, go
+wait:   mark uio0                       # and marks anew from time to time, since silence takes time to play
+        rewind 2
+        mode tape limit
+        mov h, wait
+        mov q, {silence}
+        do 1 {{ now: ; edge: }}
+        rewind {speed}
+        ld h, [my+13]
+go:     jr z
+tell:   ld p, [my+15]                   # y goes to a host once a guess has a name
+        blt p, 8, still
+        push 1, y
+still:  jr q
+steps:  ld y, [my+14]                   # p bits enter a crc in x
+bit:    bclr x, 0, zeros
+        shr x, 1
+        xor x, y
+        dec p, bit
+        jr q
+zeros:  shr x, 1
+        dec p, bit
+        jr q
+"""
