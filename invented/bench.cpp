@@ -62,13 +62,27 @@ struct Play {
     }
     return v;
   }
-  // one bit goes wrong, but never in a count, since a frame then has another length
+  // words where one bit may go wrong, a count is none, since a frame then has another length
+  static vector<Word *> soft(vector<Word> &words) {
+    vector<Word *> out;
+    for (auto &w : words)
+      if (!w.counts) out.push_back(&w);
+    return out;
+  }
   void hurt(vector<Word> &words) {
-    vector<int> which;
-    for (size_t i = 0; i < words.size(); i++)
-      if (!words[i].counts) which.push_back(i);
-    Word &x = words[which[rnd.below(which.size())]];
+    auto which = soft(words);
+    Word &x = *which[rnd.below(which.size())];
     x.broken = rnd.below(x.bits);
+  }
+  // values of a frame, one which can go wrong needs a word for that
+  Values values(Kind kind, int turn, const vector<Item> &judged) {
+    for (int tries = 0;; tries++) {
+      Values v = draw(turn);
+      if (kind != BROKEN) return v;
+      auto words = words_of(s, judged, joined(v, answer_to(s, v, memory)));
+      if (!soft(words).empty()) return v;
+      if (tries == 1000) fail("no frame of this protocol can break");
+    }
   }
 
   // ---- what a model sends ----
@@ -109,7 +123,7 @@ struct Play {
 
   // ---- our chip is a device ----
   void ask(Kind kind, int turn) {
-    Values v = draw(turn);
+    Values v = values(kind, turn, s.send);
     if (kind == OTHER) {
       vector<const Item *> fixed;
       for (auto &f : s.send)
@@ -344,7 +358,7 @@ struct Play {
     ear = &e;
     vector<Values> all;
     for (size_t i = 0; i < kinds.size(); i++) {
-      all.push_back(draw(i));
+      all.push_back(values(kinds[i], i, s.reply));
       vector<uint16_t> words;
       host_words(s, s.send, all.back(), false, words);
       w.host.give.insert(w.host.give.end(), words.begin(), words.end());

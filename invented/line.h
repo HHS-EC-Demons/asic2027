@@ -33,7 +33,7 @@ struct Host {
   bool empty = false, on = false;
 
   static void bits(vector<int> &v, uint32_t x, int n) {
-    while (n--) v.push_back(x >> n & 1);
+    while (n--) v.push_back(n < 32 ? x >> n & 1 : 0);
   }
   void start(int t) {
     task = t, at = 0, phase = 0, on = true;
