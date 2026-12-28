@@ -112,9 +112,9 @@ def table(a):
     for k in ["all"] + sorted(set(count) - {"all"}):
         print(f"| {k} | {' | '.join(str(count[k][v]) for v in order)} |")
     print(f"\nof {len(others)} protocols which no program knows, {sum(r['result'] != 'none' for r in others)} got a name")
-    named = [r for r in ours if r.get("name", -1) == r["id"]]
+    named = sorted(r["named"] / 60e6 for r in ours if r.get("name", -1) == r["id"])
     if named:
-        print(f"programs loaded until a name, {sum(r['programs'] for r in named) / len(named):.1f} on average")
+        print(f"at 60 MHz half of all names came within {named[len(named) // 2]:.2f} s, and all within {named[-1]:.1f} s")
     print(f"clocks {sum(r.get('clocks', 0) for r in rows)}")
     for r in rows:
         if r["result"] not in ("all", "next", "no words", "no guess") and not (r["result"] == "none" and r.get("needs") == 0):
@@ -122,10 +122,11 @@ def table(a):
     if a.csv:
         with open(a.csv, "w", newline="") as f:
             out = csv.writer(f, lineterminator="\n")
-            out.writerow(["number", "result", "programs", "clocks", "frames"])
+            out.writerow(["number", "drawn", "result", "named as", "programs", "clocks until a name", "frames", "words", "why"])
             for r in rows:
-                out.writerow([r["id"], SAYS.get(r["result"], r["result"]) if r.get("needs") != 0 else
-                              "stranger, " + SAYS.get(r["result"], r["result"]), *(r.get(k, "") for k in ("programs", "clocks", "frames"))])
+                out.writerow([r["id"], "yes" if r.get("needs", 1) else "no", SAYS.get(r["result"], r["result"]),
+                              r["name"] if r.get("name", -1) >= 0 else "",
+                              *(r.get(k, "") for k in ("programs", "named", "frames", "words", "why"))])
 
 
 def main():
