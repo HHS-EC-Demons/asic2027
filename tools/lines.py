@@ -443,16 +443,14 @@ class Pulse(Line):
         a, c = sorted((m0, m1) if self.by_mark else (s0, s1))
         after = (s0 if m0 < m1 else s1) if self.by_mark else min(m0, s.stop)
         self.near = min(c - a, after) / 2
-        self.sample = delay((a + self.near) * t, "a wait for a sample")
+        self.sample = round((a + self.near) * t)
         longer = m1 > m0 if self.by_mark else s1 > s0
         self.want = (self.low if self.by_mark else s.rest) != longer
-        self.each = "fall: ; p: get" if self.by_mark else "rise: ; p: get"
-        self.sends = [delay(k * t, "a pulse") for k in s.pulse]
-        self.whole(self.sends[0] + self.sends[1], (m0 + s0) * t)
-        self.whole(self.sends[2] + self.sends[3], (m1 + s1) * t)
+        self.edge_on = "fall" if self.by_mark else "rise"
+        self.each = f"{self.edge_on}: ; p: get"
+        self.sends = [round(k * t) for k in s.pulse]
         most = max(m0 + s0, m1 + s1) if self.by_mark else max(s0, s1) + max(m0, s.stop)
-        most = max(most * (1 + s.error) * t - self.sample + self.level * t / 2, (s.stop + 0.5) * t)
-        self.pause = delay(most, "a pause between pulses")
+        self.pause = max(most * (1 + s.error) * t - self.sample + self.level * t / 2, (s.stop + 0.5) * t)
         self.density = 2 / (min(m0 + s0, m1 + s1) * t)
         self.span = (m0 + s0 + m1 + s1) / 2 * t
         self.tail = 0 if s.stop else self.span - self.sample
@@ -481,13 +479,13 @@ class Pulse(Line):
     def lead(self, window):
         b, bits = self.b, self.s.lead
         b.mode(*self.rx("limit" if bits or window else ""))
-        self.window = max(window or 0, self.pause)
+        self.window = max(window, self.pause) if window else None
         if bits:
             rest = "is0" if self.want == self.s.rest else "is1"
             self.hold(bits[0], "is1" if rest == "is0" else "is0", "rise")
             self.hold(bits[1], rest, "")
             # a first mark comes a quarter of this space later
-            self.window = delay(self.pause + min(0.5 * bits[1] * self.t, WINDOW), "a pause between pulses")
+            self.window = self.pause + 0.5 * bits[1] * self.t
 
     def settled(self):
         self.b.mode(*self.rx("limit"))
@@ -504,8 +502,15 @@ class Pulse(Line):
         self.heard(n)
 
     def finish(self):
-        if self.s.stop:
-            self.b.hear("do 1 { fall: ; rise: }" if self.by_mark else "do 1 { rise: }", self.level * self.t)
+        if self.s.stop and self.by_mark and self.window > LONGEST:
+            self.edge("fall", self.window, "", self.level * self.t)
+            super().finish()
+            self.b.hear("do 1 { rise: }", self.s.stop * self.t)
+        elif self.s.stop and self.by_mark:
+            self.b.set("q", ceil(self.window))
+            self.b.hear("do 1 { fall: ; rise: }", self.level * self.t)
+        elif self.s.stop:
+            self.edge("rise", self.window, "", self.level * self.t)
         super().finish()
 
     # ---- talking ----
@@ -539,26 +544,28 @@ class Pulse(Line):
         """a loop over bits, y holds them and x counts"""
         b = self.b
         m0, s0, m1, s1 = self.sends
-        marks = m0 != m1
+        marks = m0 != m1 or m0 > LONGEST
         load("y")
         if n > 1:
             b.op(f"mov x, {n}")
         if not marks:
             b.set("q", m0)
         top, one, on = b.name("bit"), b.name("one"), b.name("on")
-        do = f"do 1 {{ p: {self.mark} ; q: {self.rest} }}"
         b.wait(1 + marks, self.space)
         for _ in range(n - 1):
-            b.wait(5 + marks, min(s0, s1))
+            b.wait(5 + marks, min(s0, s1, LONGEST // 2))
         b.wait(2 + 2 * (n > 1), None)
         b.lines += [f"{top}:"] if n > 1 else []
         b.line(f"bset y, {0 if self.s.low_first else n - 1}, {one}")
+        left = []
         for k, m, s in ((0, m0, s0), (1, m1, s1)):
             b.lines += [f"{one}:"] if k else []
-            if marks:
-                b.line(f"mov q, {m}")
-            b.line(do)
-            b.line(f"mov p, {s}")
+            self.mark_out(m, marks)
+            parts = ceil(s / LONGEST)
+            left.append(round(s / parts))
+            b.line(f"mov p, {left[-1]}")
+            for c in chunks(parts - 1):
+                b.line(f"do {c} {{ p: }}")
             if not k:
                 b.line(f"jmp {on}")
         b.lines.append(f"{on}:")
@@ -566,13 +573,27 @@ class Pulse(Line):
             b.line("shr y, 1" if self.s.low_first else "shl y, 1")
             b.line(f"dec x, {top}")
         b.lose("p", "x", "y", *(["q"] if marks else []))
-        self.space = min(s0, s1)
+        self.space, self.left = min(left), max(left)
+
+    def mark_out(self, clocks, load=True):
+        """p clocks after last event a mark starts and lasts so long"""
+        b, parts = self.b, ceil(clocks / LONGEST)
+        if load:
+            b.line(f"mov q, {round(clocks / parts)}")
+        if parts == 1:
+            b.line(f"do 1 {{ p: {self.mark} ; q: {self.rest} }}")
+            return
+        b.line(f"do 1 {{ p: {self.mark} }}")
+        for c in chunks(parts - 1):
+            b.line(f"do {c} {{ q: }}")
+        b.line(f"do 1 {{ q: {self.rest} }}")
 
     def end(self, release):
         b = self.b
         if self.s.stop:
-            b.set("q", round(self.s.stop * self.t))
-            b.drive(f"do 1 {{ p: {self.mark} ; q: {self.rest} }}", self.space)
+            b.wait(1, self.space)
+            self.mark_out(round(self.s.stop * self.t))
+            b.lose("q")
             if release:
                 b.set("p", max(11, self.T // 2))
                 b.drive("do 1 { p: dz }", b.have["p"])
@@ -581,7 +602,7 @@ class Pulse(Line):
         if release:
             b.drive("do 1 { p: dz }", self.space)
             return 0
-        return -max(self.sends[1], self.sends[3])
+        return -self.left
 
 
 class Clocked(Line):
