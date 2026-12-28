@@ -6,3 +6,4 @@ first run,asic2027,13 of 33,unfamiliar protocols before any test had run,simulat
 last run,asic2027,33 of 33,unfamiliar protocols after repairs,simulation,run 52068053287
 programs at once,asic2027,14,threads on one shared pipeline,,src/top.v
 faults,asic2027,172 of 200,"changes of one symbol drawn at random, of which 3 change nothing or build no chip",simulation and proof,run 52248781625
+hidden recordings,asic2027,195 of 292,"recordings of nine protocols with protocol, wires and rate hidden, first result, and 2 got a wrong name",simulation,run 52253277600

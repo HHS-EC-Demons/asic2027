@@ -218,7 +218,7 @@ async def quad(dut, n, rnd, ns):
     await test_spi_kinds.quad.func(dut, n)
 
 
-@measure("quad spi", "same words, but each line sorts its bits before and after", "Mbit/s", [5, 4, 3, 2, 1],
+@measure("quad spi", "reads and writes a flash on four wires, at most 48 words a burst", "Mbit/s", [5, 4, 3, 2, 1],
          lambda n: 4 * CLK / (2 * n), tries=2, pads=(0, 10))
 async def quad_quick(dut, n, rnd, ns):
     c, b = await board(dut, ns)

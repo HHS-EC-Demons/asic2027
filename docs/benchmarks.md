@@ -13,7 +13,7 @@ Ours is ahead in 15 benchmarks, another design is ahead in 9, 4 are level and 2 
 | spi controller | 30 MHz, bytes both ways in four modes by two threads, [spi_fast.s](../bench/spi_fast.s) | 25 MHz, its highest rate, [Four harts][2] in simulation | ours |
 | spi target | 18 MHz, answers fast read of a flash, [flash_guess.s](../programs/flash_guess.s) | 5.9 MHz, its highest rate, [Four harts][2] in simulation | ours |
 | dual spi | 60 Mbit/s, reads a flash on two wires, [quad_ctrl.s](../programs/quad_ctrl.s) | none published |  |
-| quad spi | 120 Mbit/s, same words, but each line sorts its bits before and after, [quad_fast.s](../bench/quad_fast.s) | 60 Mbit/s, four wires at 15 MHz with a flash chip, [PRISM][3] on an FPGA | ours |
+| quad spi | 120 Mbit/s, reads and writes a flash on four wires, at most 48 words a burst, [quad_fast.s](../bench/quad_fast.s) | 60 Mbit/s, four wires at 15 MHz with a flash chip, [PRISM][3] on an FPGA | ours |
 | i2c controller | 2.14 MHz, a memory answers and no byte is wrong, [i2c_multi.s](../programs/i2c_multi.s) | 1.67 MHz, fastest setting whose test passes, [Chameleon][1] in simulation | ours |
 | i2c by its standard | 1 MHz, keeps every time of a standard for 1 MHz, [i2c_multi.s](../programs/i2c_multi.s) | 0.625 MHz, fastest which keeps every time of its standard, [Chameleon][4] in simulation | ours |
 | i2c target | 1.2 MHz, answers as a memory of 256 bytes, [i2c_eeprom.s](../programs/i2c_eeprom.s) | 0.833 MHz, safe at every phase of its clock, [Chameleon][1] in simulation | ours |
@@ -37,7 +37,8 @@ Ours is ahead in 15 benchmarks, another design is ahead in 9, 4 are level and 2 
 | first run | [13 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52057428225), unfamiliar protocols before any test had run | 24 of 24, invented exchanges, [protocol-emulator][14] on an FPGA | counted apart |
 | last run | [33 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52068053287), unfamiliar protocols after repairs | 48 of 48, 16 known and 32 invented, [Lyrebird][11] in simulation | counted apart |
 | naming | not measured | 400 of 400, random line codes named by a PC, [Tessera][15] in simulation |  |
-| recordings | not measured | 373 of 407, knows its protocol and hears all words sigrok hears, [Chameleon][16] in simulation |  |
+| hidden recordings | [195 of 292](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253277600), recordings of nine protocols with protocol, wires and rate hidden, first result, and 2 got a wrong name | none published |  |
+| recordings | not measured | 373 of 407, a program for a known protocol hears all words sigrok hears, [Chameleon][16] in simulation |  |
 | faults | [172 of 200](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52248781625), changes of one symbol drawn at random, of which 3 change nothing or build no chip | 3229 of 3474, 245 change nothing, [Lyrebird][11] in simulation | theirs |
 | clock | [61.8 MHz](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52062377432), slow corner and 93.1 typical | 62.5 MHz, slow corner, [Tessera][15] in a layout | theirs |
 | cells | [37581](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52062377432), standard cells | 32312, standard cells, [Vernier 64][10] in a layout | theirs |
