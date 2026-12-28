@@ -2,6 +2,7 @@
 
 import glob
 import json
+import os
 import re
 import sys
 
@@ -16,6 +17,13 @@ except FileNotFoundError:  # a trial ends right after its last timing report
 for name, value in sorted(metrics.items()):
     if wanted.search(name):
         print(f"{value:<24} {name}")
+
+sizes = [m.groups() for f in sorted(glob.glob(f"{run}/*yosys-synthesis*/**/*", recursive=True)) if os.path.isfile(f)
+         for m in re.finditer(r"Chip area for module [^\n]*: ([\d.]+)\s+of which used for sequential elements: ([\d.]+)",
+                              open(f, errors="ignore").read())]
+if sizes:
+    cells, flops = max((float(a), float(b)) for a, b in sizes)
+    print(f"{cells:<24} area of cells after synthesis, {flops} of it in registers")
 
 for report in sorted(glob.glob(f"{run}/*stapostpnr*/*/checks.rpt")):
     limits = open(report).read().split("-violators", 1)[-1].split("report_parasitic_annotation", 1)[0]
