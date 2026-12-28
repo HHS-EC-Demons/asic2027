@@ -16,6 +16,57 @@ SELECTS = "/proc/device-tree/soc/spi@7e204000/cs-gpios"
 SPI_MODE, SPI_FRAME, I2C_MOVE = 0x40016B01, 0x40206B00, 0x0707
 MODES = {"in": 0, "out": 1, "alt": 4}       # alt is alt0, which holds i2c1 and spi0
 
+# reads all pins as fast as this processor can, and keeps each change with its time
+WATCH = r"""
+#define _GNU_SOURCE
+#include <fcntl.h>
+#include <sched.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <sys/mman.h>
+#include <time.h>
+#define MOST 400000
+static uint64_t when[MOST];
+static uint32_t level[MOST];
+static uint64_t now(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1000000000ull + t.tv_nsec;
+}
+int main(int n, char **arg) {
+    int fd = open("/dev/gpiomem", O_RDWR | O_SYNC);
+    volatile uint32_t *reg = mmap(0, 4096, PROT_READ, MAP_SHARED, fd, 0);
+    if (n < 2 || fd < 0 || reg == MAP_FAILED) return 1;
+    cpu_set_t last;
+    CPU_ZERO(&last);
+    CPU_SET(3, &last);
+    sched_setaffinity(0, sizeof last, &last);
+    struct sched_param p = {.sched_priority = 50};
+    sched_setscheduler(0, SCHED_FIFO, &p);
+    mlockall(MCL_CURRENT | MCL_FUTURE);
+    for (int i = 0; i < MOST; i++) when[i] = level[i] = 0;
+    puts("ready");
+    fflush(stdout);
+    uint64_t t = now(), end = t + (uint64_t)(atof(arg[1]) * 1e9), worst = 0, before = t, reads = 0;
+    int k = 0;
+    when[0] = t;
+    level[0] = reg[13];
+    while (t < end && k < MOST - 1) {
+        uint32_t v = reg[13];
+        t = now();
+        if (t - before > worst) worst = t - before;
+        before = t;
+        reads++;
+        if (v != level[k]) k++, when[k] = t, level[k] = v;
+    }
+    printf("%llu %llu\n", (unsigned long long)worst, (unsigned long long)reads);
+    for (int i = 0; i <= k; i++) printf("%llu %u\n", (unsigned long long)when[i], level[i]);
+    return 0;
+}
+"""
+
+
 def sudo(*words):
     """a command as root, true if this worked"""
     return subprocess.run(["sudo", "-n", *words], stdout=subprocess.DEVNULL,
@@ -145,3 +196,23 @@ class Pi:
                 return None
             raise
         return [k.raw for p, k in zip(parts, keep) if isinstance(p, int)]
+
+    # ---- a logic analyser of its own
+    def watch(self, talk, seconds=0.8):
+        """every change of its pins while talk() runs, as seconds and a bit for each pin"""
+        if not self.eye:
+            where = tempfile.mkdtemp(prefix="watch")
+            with open(os.path.join(where, "watch.c"), "w") as f:
+                f.write(WATCH)
+            exe = os.path.join(where, "watch")
+            subprocess.run(["gcc", "-O2", "-o", exe, exe + ".c"], check=True)
+            self.eye = exe
+        p = subprocess.Popen(["sudo", "-n", self.eye, str(seconds)], stdout=subprocess.PIPE, text=True)
+        if p.stdout.readline().strip() != "ready":
+            raise OSError("no program could read pins, run this as a user with sudo")
+        talk()
+        worst, reads = p.stdout.readline().split()
+        self.sampled = f"{int(reads) / seconds / 1e6:.1f} million reads a second, longest pause {int(worst) / 1000:.1f} us"
+        out = [tuple(int(w) for w in s.split()) for s in p.stdout]
+        p.wait()
+        return [(t / 1e9, v) for t, v in out]
