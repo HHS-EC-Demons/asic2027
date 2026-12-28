@@ -27,7 +27,7 @@ const look = async () => {
     for (const f of [0.08, 0.3, 0.5, 0.7, 0.92]) for (const g of [0.35, 0.65]) {
       const at = spot(...mix(f, g)), got = bench.hit({ clientX: at[0], clientY: at[1], pointerType: "mouse" })?.thing;
       if (inside(at)) hidden.add(one.kind);
-      if (got !== one && got?.pieces.length) hidden.add(got.kind);
+      if (got && got !== one && (got === main || got.pieces.length)) hidden.add(got.kind);
     }
     return { text: word.text, shown: word.mesh.visible, x, y, off: all.some(([px, , pz]) => Math.abs(px) > 16 || Math.abs(pz) > 10), hidden: [...hidden] };
   });
@@ -43,12 +43,13 @@ async function visit(browser, name, width, height, phone) {
   if (!(await page.evaluate(() => document.getElementById("scene").bench))) return fault(`${name} has no 3D`);
   await measure(page, name);
   // all words must be up, inside our window, on our board, and nothing may stand before one
+  let [wide, high] = [width, height];
   const words = (now, what) => {
     check(!now.error, `has a graphics error ${now.error} with ${what}`);
     for (const { text, shown, x, y, off, hidden } of now.read) {
       const word = `"${text.replace("\n", " ")}" of ${what}`;
       check(shown, `does not show ${word}`);
-      check(x[0] >= 0 && x[1] <= width && y[0] >= 50 && y[1] <= height - (what === "board" ? 0 : 72), `cuts ${word}, ${[...x, ...y].map(Math.round)}`);
+      check(x[0] >= 0 && x[1] <= wide && y[0] >= 50 && y[1] <= high - (what === "board" ? 0 : Math.min(72, high * 0.15)), `cuts ${word}, ${[...x, ...y].map(Math.round)}`);
       check(!off, `has ${word} beside our board`);
       check(!hidden.length, `hides ${word} behind ${hidden}`);
     }
@@ -134,6 +135,18 @@ async function visit(browser, name, width, height, phone) {
   words(await now(), "chip after our layout");
   await page.keyboard.press("Escape");
   check((await now()).at === "board", "does not go home from our chip");
+  // a phone held sideways has room for all words too
+  if (phone) {
+    [wide, high] = [height, width];
+    await page.setViewportSize({ width: wide, height: high });
+    await page.waitForFunction(() => !document.getElementById("scene").bench.tall);
+    words(await now(), "board");
+    for (const kind of Object.keys(THINGS)) {
+      await page.evaluate((kind) => document.getElementById("scene").bench.pick(kind), kind);
+      words(await now(), kind);
+      if (kind === "inputs") await shoot(page, "inspect-sideways-inputs", false);
+    }
+  }
   console.log(`${name} went through ${KINDS.length} kinds of parts`);
   await page.close();
 }
