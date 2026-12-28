@@ -18,7 +18,7 @@ CLOCK = 1e12 / 60e6         # ps, a board with half this clock plays at half spe
 REST = 60                   # clocks before a first change
 SEEDS = 4
 MOST = 480                  # changes, since our chip keeps 511 until it has a name
-FRAMES = 2                  # of ethernet, whose words just fill a queue of our chip
+MORE = 4000                 # of ethernet, where a first frame alone has more, and a board holds 4096
 
 
 class Loop:
@@ -151,11 +151,11 @@ class Wires:
         return pull
 
 
-def played(idle, changes):
+def played(idle, changes, phase):
     """entries of clocks to hold and levels, each of these holds for at least 2 clocks"""
     starts, before = [(0, idle)], None
     for t, lv in changes:
-        due = REST + int((t - changes[0][0]) / CLOCK)
+        due = REST + int((t - changes[0][0]) / CLOCK + phase)
         if due == before:           # two wires moved within one clock
             starts[-1] = starts[-1][0], lv
         else:
@@ -171,6 +171,7 @@ def wave(nine, kind, seed):
     loop = Loop()
     c, r = Wires(), random.Random(f"{kind} {seed}")
     w, said, marks, about = r.sample(range(4), 4), [], [], []
+    most = MORE if kind == "ethernet" else MOST
 
     async def talk():
         dev = nine.TALKS[kind](c, r, w, said)
@@ -178,7 +179,7 @@ def wave(nine, kind, seed):
         await Timer(20, "us")
         about.append(c.uio & 15)
         c.changes = []
-        while len(marks) < FRAMES if kind == "ethernet" else len(c.changes) < MOST:
+        while len(c.changes) < most:
             await dev.__anext__()
             marks.append((len(c.changes), len(said)))
         about.append("done")
@@ -186,14 +187,14 @@ def wave(nine, kind, seed):
     loop.start(talk())
     loop.run(lambda: "done" in about)
     _, clock, data, last, turned, idle, _ = about
-    end, n = [m for m in marks if m[0] <= MOST or m == marks[0] or kind == "ethernet"][-1]
+    end, n = [m for m in marks if m[0] <= most or m == marks[0]][-1]
     changes, said = c.changes[:end], said[:n]
     if kind == "spi":               # nine.s tells words of one data wire
         words = {wire: [p[side] | nine.FIRST * (i == 0) for f in said for i, p in enumerate(f)]
                  for side, wire in enumerate(data)}
     else:
         words = {data: said}
-    text = "".join(f"{hold << 4 | lv:06x}" for hold, lv in played(idle, changes))
+    text = "".join(f"{hold << 4 | lv:06x}" for hold, lv in played(idle, changes, r.random()))
     return dict(kind=kind, seed=seed, clock=clock, last=last, turned=turned, idle=idle, words=words, play=text)
 
 
