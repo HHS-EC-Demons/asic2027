@@ -215,11 +215,12 @@ module thread #(
 
   wire bad = bad0 | bad_st;
   wire gone = guard[6] & (pinx[guard[4:0]] == guard[5]);
-  wire over = m_limit & is_edge & hit & ~fire0;
+  wire stale = m_limit & is_edge & hit & (|ago[15:0]);  // its deadline is over, so no edge counts
+  wire over = (m_limit & is_edge & hit & ~fire0) | stale;
   // same on an edge must hold all the way there
   wire moved = is_edge & (cur[2:0] == 3'd5) & (raw ^ ls);
   wire p_bad = run & (gone | over | moved | (fire0 & bad));
-  wire go = run & fire0 & ~bad & ~gone;
+  wire go = run & fire0 & ~bad & ~gone & ~stale;
   assign refute = alive & (p_bad | (x_here & x_bad));
   wire live_on = refute & ~die;
   wire fell = live_on & ~solo;  // last of a family where every guess was wrong

@@ -431,7 +431,7 @@ class Model:
             fires = fires and ck
         if edge:
             fires = ck != ck_old and (trig == EDGE or ck == (trig == RISE))
-        over = edge and m.limit and overdue and not fires
+        over = edge and m.limit and overdue and (now > due or not fires)
         at = due if (fires and not edge or over) and now - due < LONG else now
         gone = r[GUARD] & 64 and (self.lv >> (r[GUARD] & 31) & 1) == r[GUARD] >> 5 & 1
         moved = edge and e.claim == ISSAME and old != th.last

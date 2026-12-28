@@ -2264,6 +2264,40 @@ bad:    mov x, 2
         mov x, io               # that word is still there
         st x, [1]
 """, {"ui1": [70]})
+for at in 57, 58, 59:
+    ask(f"an edge at {at}, long after its limit", """
+        wire ck=ui1
+        mode limit
+        mov q, 20
+        mov h, bad
+        do 1 { now: }
+""" + 12 * "        add y, 1\n" + """
+        do 1 { rise: }
+        mov x, 1
+        jmp out
+bad:    mov x, 2
+out:    st x, [0]
+        mov x, t
+        st x, [1]
+""", {"ui1": [at]})
+for q in 99, 100, 95:
+    ask(f"an edge 100 clocks later on tape, limit {q}", f"""
+        wire ck=tape0
+        mark ui0
+        mode tape
+        mov p, 500
+        do 1 {{ p: }}
+        rewind 8
+        mov q, {q}
+        mov h, bad
+        do 1 {{ edge: }}
+        mode tape limit
+        do 1 {{ edge: }}
+        mov x, 1
+        jmp out
+bad:    mov x, 2
+out:    st x, [0]
+""", {"ui0": [100, 200]})
 ask("a word on its way to a full queue", """
         spawn other
         mov x, 16
