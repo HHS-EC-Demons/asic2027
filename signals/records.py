@@ -38,11 +38,11 @@ class Record:
         self.samples = sum(size[n] for n in self.parts) // self.unit
 
     def raw(self):
-        """samples of all wires, a piece at a time"""
+        """samples of all wires, a piece at a time, one row of bytes for each"""
         with zipfile.ZipFile(self.path) as z:
             for name in self.parts:
                 data = z.read(name)
-                yield numpy.frombuffer(data[:len(data) // self.unit * self.unit], f"<u{self.unit}")
+                yield numpy.frombuffer(data[:len(data) // self.unit * self.unit], "u1").reshape(-1, self.unit)
 
     def window(self, channels, before, after):
         """levels of some wires as bits 0 and up, from a moment before a first change, times in seconds"""
@@ -51,7 +51,7 @@ class Record:
         for raw in self.raw():
             now = numpy.zeros(len(raw), "u1")
             for i, at in enumerate(channels):
-                now |= ((raw >> at) & 1).astype("u1") << i
+                now |= (raw[:, at // 8] >> at % 8 & 1) << i
             if not moving:
                 now = numpy.concatenate([tail, now])
                 other = numpy.flatnonzero(now != now[0]) if len(now) else []
