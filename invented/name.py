@@ -63,3 +63,61 @@ def hide(a):
         for i in range(part - 1, a.count, parts):
             if i in unknown:
                 out.write(json.dumps({"id": i, "seed": seed, "result": "no guess", "why": unknown[i][1], "text": unknown[i][0]}) + "\n")
+
+
+SAYS = {"all": "words from a first frame on", "next": "words from a next frame on", "no words": "no words to tell",
+        "lost": "words lost", "none": "no name", "wrong": "wrong name", "no guess": "no guess"}
+
+
+def table(a):
+    rows = []
+    for name in a.parts:
+        with open(name) as f:
+            rows += [json.loads(line) for line in f]
+    rows.sort(key=lambda r: r["id"])
+    ours = [r for r in rows if r.get("needs") != 0]
+    others = [r for r in rows if r.get("needs") == 0]
+    count = collections.defaultdict(collections.Counter)
+    for r in ours:
+        code = next(line.split()[1] for line in r["text"].splitlines() if line.startswith("code"))
+        for k in ("all", code):
+            count[k][r["result"]] += 1
+    order = [*SAYS] + sorted({r["result"] for r in ours} - set(SAYS))
+    print(f"| | {' | '.join(SAYS.get(v, v) for v in order)} |\n|{'---|' * (len(order) + 1)}")
+    for k in ["all"] + sorted(set(count) - {"all"}):
+        print(f"| {k} | {' | '.join(str(count[k][v]) for v in order)} |")
+    print(f"\nof {len(others)} protocols which no program knows, {sum(r['result'] != 'none' for r in others)} got a name")
+    named = [r for r in ours if r.get("name", -1) == r["id"]]
+    if named:
+        print(f"programs loaded until a name, {sum(r['programs'] for r in named) / len(named):.1f} on average")
+    print(f"clocks {sum(r.get('clocks', 0) for r in rows)}")
+    for r in rows:
+        if r["result"] not in ("all", "next", "no words", "no guess") and not (r["result"] == "none" and r.get("needs") == 0):
+            print(f"\n{r['id']} {SAYS.get(r['result'], r['result'])}\n  " + r["text"].rstrip().replace("\n", "\n  "))
+    if a.csv:
+        with open(a.csv, "w", newline="") as f:
+            out = csv.writer(f, lineterminator="\n")
+            out.writerow(["number", "result", "programs", "clocks", "frames"])
+            for r in rows:
+                out.writerow([r["id"], SAYS.get(r["result"], r["result"]) if r.get("needs") != 0 else
+                              "stranger, " + SAYS.get(r["result"], r["result"]), *(r.get(k, "") for k in ("programs", "clocks", "frames"))])
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="act", required=True)
+    one = sub.add_parser("hide")
+    one.add_argument("seed")
+    one.add_argument("count", type=int)
+    one.add_argument("--part", default="1/1")
+    one.add_argument("--out", default="names.json")
+    one.add_argument("--runs", type=int, help="how many run side by side")
+    two = sub.add_parser("table")
+    two.add_argument("parts", nargs="+")
+    two.add_argument("--csv", help="also write a line for each protocol")
+    a = p.parse_args()
+    {"hide": hide, "table": table}[a.act](a)
+
+
+if __name__ == "__main__":
+    main()
