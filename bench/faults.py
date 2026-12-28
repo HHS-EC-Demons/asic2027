@@ -72,7 +72,7 @@ def main():
     elif stage == "list":
         w = csv.writer(sys.stdout, lineterminator="\n")
         w.writerow(["place", "change", "end"])
-        w.writerows([f"{s[0]}.v:{s[1]}", s[2], e] for s, e in end.items())
+        w.writerows([f"{s[0]}.v:{s[1]}", s[2], e if e.startswith(CAUGHT + OUT) else f"missed, {e}"] for s, e in end.items())
     else:
         ends = collections.Counter("caught" if e.startswith(CAUGHT) else e if e.startswith(OUT) else "missed"
                                    for e in end.values())
