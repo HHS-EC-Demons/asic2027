@@ -45,5 +45,8 @@ jobs:
       - name: checks
         run: |
           cd board && make BOARD=arty -o build/arty/net.json -o build/arty/board.bit -o build/arty/readback.v build/arty/readback
-          PYTHONPATH=sim KHZ=30000 python3 -B build/arty/bench_arty.pyz --model build/arty/readback chicago \
-            --only memory,clock,loop,edges,flash,phy,i2c,spi --seed 1 --log readback.log || (cut -c 1-300 readback.log; exit 1)
+          for g in memory,clock,loop,edges,flash,phy,i2c,spi serial,formats,rate,eeprom,flash-copy names,listen digits,capture; do
+            (PYTHONPATH=sim KHZ=30000 python3 -B build/bench_arty.pyz --model build/arty/readback chicago \
+              --only $g --seed 1 --log $g.log > $g.txt 2>&1 || touch bad) &
+          done
+          wait; cat *.txt; [ ! -e bad ] || (cut -c 1-300 *.log; exit 1)
