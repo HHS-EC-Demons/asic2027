@@ -315,3 +315,110 @@ struct Ear {
     if (unit() != v) fail("%s has a wrong level", what);
   }
 };
+
+// takes bits out of levels, one at a time
+struct Reading {
+  Ear &e;
+  const Sheet &s;
+  int before;           // level of a line before this bit
+  int run = 0, last = -1, room = 0, ones = 0;
+
+  explicit Reading(Ear &e) : e(e), s(e.l.s), before(e.l.s.rest) {}
+
+  int raw() {
+    int mark = !s.rest;
+    if (s.code == "plain") return e.unit();
+    if (s.code == "flip") {
+      int v = e.unit(), was = before;
+      before = v;
+      return (v != was) == (s.kind == "1");
+    }
+    if (s.code == "manchester") {
+      int a = e.unit(), b = e.unit();
+      if (a == b) fail("no level change in middle of a bit");
+      return a ^ (s.kind == "rise");
+    }
+    if (s.code == "biphase") {
+      int a = e.unit(), b = e.unit(), was = before;
+      if (a == was) fail("no level change at start of a bit");
+      before = b;
+      return (a != b) == (s.kind == "1");
+    }
+    // pulses
+    int m0 = s.pulse[0], s0 = s.pulse[1], m1 = s.pulse[2], s1 = s.pulse[3];
+    int m = std::min(m0, m1), n = std::min(s0, s1), b = -1;
+    for (int i = 0; i < m; i++) e.expect(mark, "a mark");
+    if (m0 != m1) {
+      b = (e.unit() == mark) == (m1 > m0);
+      int left = (b ? m1 : m0) - m - 1;
+      if ((b ? m1 : m0) > m) {
+        for (int i = 0; i < left; i++) e.expect(mark, "a mark");
+        n = b ? s1 : s0;
+      } else {
+        n = (b ? s1 : s0) - 1;
+      }
+      for (int i = 0; i < n; i++) e.expect(s.rest, "a space");
+      return b;
+    }
+    for (int i = 0; i < n; i++) e.expect(s.rest, "a space");
+    int next = e.unit();
+    if (next == mark) {
+      e.kept = mark;
+      return s1 < s0;
+    }
+    for (int i = n + 1; i < std::max(s0, s1); i++) e.expect(s.rest, "a space");
+    return s1 > s0;
+  }
+  void lead() {
+    if (s.code == "pulse") {
+      if (s.lead.empty()) return;
+      for (int i = 0; i < s.lead[0]; i++) e.expect(!s.rest, "a lead");
+      for (int i = 0; i < s.lead[1]; i++) e.expect(s.rest, "a lead");
+      return;
+    }
+    for (int b : s.lead)
+      if (raw() != b) fail("a lead has a wrong bit");
+  }
+  void extra() {        // after a run, also behind a last bit
+    if (!e.l.full(run, last)) return;
+    int b = raw();
+    if (b == last) fail("a stuffed bit is missing");
+    run = 1, last = b;
+  }
+  int bit() {
+    int b = raw();
+    run = b == last ? run + 1 : 1, last = b;
+    if (s.stuff) extra();
+    return b;
+  }
+  uint32_t word(int bits) {
+    uint32_t v = 0;
+    if (s.code == "uart") {
+      for (int at = 0; at < bits; at += s.chr) {
+        e.expect(!s.rest, "a start bit");
+        uint32_t c = 0;
+        int sum = 0;
+        for (int i = 0; i < s.chr; i++) {
+          uint32_t b = e.unit() == s.rest;
+          sum += b, c |= b << (s.low_first ? i : s.chr - 1 - i);
+        }
+        if (s.parity >= 0 && (sum + (e.unit() == s.rest) & 1) != s.parity) fail("a parity bit is wrong");
+        for (int i = 0; i < s.stops; i++) e.expect(s.rest, "a stop bit");
+        v |= c << (s.low_first ? at : bits - s.chr - at);
+      }
+      return v;
+    }
+    int sum = 0;
+    for (int i = 0; i < bits; i++) {
+      uint32_t b = bit();
+      sum += b, v |= b << (s.low_first ? i : bits - 1 - i);
+    }
+    if (s.parity >= 0 && (sum + bit() & 1) != s.parity) fail("a parity bit is wrong");
+    return v;
+  }
+  void close() {
+    if (s.code == "pulse" && s.stops)
+      for (int i = 0; i < s.stops; i++) e.expect(!s.rest, "a stop mark");
+    // a run which a last bit fills was looked at in bit
+  }
+};
