@@ -110,9 +110,9 @@ measure("uart send", "15 bytes with no gap in one format", "Mbaud", [4, 3, 2, 1]
     functools.partial(uart_send, name="bench/uart_fast.s"))
 
 
-async def uart_receive(dut, n, rnd, ns, offs):
+async def uart_receive(dut, n, rnd, ns, offs, name="programs/uart_any_rx.s"):
     c = await fresh(dut)
-    await c.run("uart_any_rx", BIT=n)
+    await load(c, name, BIT=n)
     for off in offs:
         data = [rnd.getrandbits(8) for _ in range(14)]
         await Timer(rnd.randrange(1, CLK_PS), "ps")
@@ -123,10 +123,15 @@ async def uart_receive(dut, n, rnd, ns, offs):
 
 
 BITS = [16, 12, 10, 9, 8, 7, 6, 5]
-measure("uart receive", "14 bytes with no gap from senders 3% off", "Mbaud", BITS, lambda n: CLK / n)(
+OFF, SAME = "14 bytes with no gap from senders 3% off", "14 bytes with no gap from a sender at same rate"
+measure("uart receive", OFF + " in any format", "Mbaud", BITS, lambda n: CLK / n)(
     functools.partial(uart_receive, offs=(0.03, -0.03)))
-measure("uart receive", "14 bytes with no gap from a sender at same rate", "Mbaud", BITS, lambda n: CLK / n)(
+measure("uart receive", SAME + " in any format", "Mbaud", BITS, lambda n: CLK / n)(
     functools.partial(uart_receive, offs=(0, 0)))
+measure("uart receive", OFF + " in one format from tape", "Mbaud", [6, 5, 4, 3, 2], lambda n: CLK / n, tries=5)(
+    functools.partial(uart_receive, offs=(0.03, -0.03), name="bench/uart_fast_rx.s"))
+measure("uart receive", SAME + " in one format from tape", "Mbaud", [6, 5, 4, 3, 2, 1], lambda n: CLK / n, tries=5)(
+    functools.partial(uart_receive, offs=(0, 0), name="bench/uart_fast_rx.s"))
 
 
 # ---- spi
@@ -451,6 +456,35 @@ for others in (0, 13):
         functools.partial(answer, text=ARMED))
     measure("answer", "picked by a branch after an edge" + beside, "ns", [others])(
         functools.partial(answer, text=CHOSEN))
+
+
+AIMED = """
+        wire in=uio0 ck=uio0 out=uo0
+        mov p, 58               # a clock of 1 MHz has 60, and a level takes 2 to 3 of these to arrive and leave
+        do 1 { now: d0 }
+        do 8 stream { rise: ; p: dflip }
+        pull x, 3               # stays here
+"""
+
+
+@measure("answer", "aimed ahead at an edge of a 1 MHz clock", "ns", [0])
+async def aimed(dut, s, rnd, ns):
+    c = await fresh(dut)
+    c.set_uio(0, 0)
+    await c.load(asm.assemble(AIMED, "aimed"))
+    await c.go(0)
+    line = Line(lambda: c.uo(0), dut.uo_out)
+    cocotb.start_soon(line.run())
+    await Timer(rnd.randrange(CLK_PS), "ps")
+    edges = []
+    for _ in range(150):
+        c.set_uio(0, 1)
+        edges.append(now())
+        await Timer(500, "ns")
+        c.set_uio(0, 0)
+        await Timer(500, "ns")
+    off = [min((t - e for t in line.times), key=abs) / 1000 for e in edges[2:-1]]
+    return min(off), max(off)
 
 
 @measure("output step", "least change of a pulse", "ns", [0], tries=1)
