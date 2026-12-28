@@ -11,7 +11,7 @@ import swd
 from board import Board
 from chip import fresh
 
-DEBUG = 1
+DEBUG, FLASH = 1, 2
 JTAG_ID, SWD_ID = 0x4BA00477, 0x0BC11477
 
 
@@ -41,6 +41,32 @@ class Port(swd.Target):
 
     async def heard(self):
         return await self.rise()
+
+
+class Flash:
+    """answers a read of its id, mode 0 or 3, and nothing else"""
+
+    def __init__(self, board, clk, cs, mosi, miso, ident):
+        self.b, self.clk, self.cs, self.mosi, self.miso, self.ident = board, clk, cs, mosi, miso, ident
+
+    async def run(self):
+        b = self.b
+        while True:
+            await b.fall(self.cs)
+            got, n = 0, 0
+            while not b.level[self.cs]:
+                await First(b.moved[self.clk].wait(), b.moved[self.cs].wait())
+                if b.level[self.cs]:
+                    break
+                if b.level[self.clk]:
+                    if n < 8:
+                        got = got << 1 | b.level[self.mosi]
+                    n += 1
+                elif n >= 8:
+                    await Timer(7, "ns")
+                    k = n - 8
+                    b.drive(self.miso, self.ident >> 23 - k & 1 if got == 0x9F and k < 24 else None, "flash")
+            b.drive(self.miso, None, "flash")
 
 
 async def setup(dut):
@@ -96,16 +122,29 @@ async def swd_port(dut, seed):
 
 
 @cocotb.test()
-async def nobody(dut):
+@cocotb.parametrize(seed=[5, 6])
+async def spi_flash(dut, seed):
+    c, b = await setup(dut)
+    clk, cs, mosi, miso = order(seed, 4)
+    cocotb.start_soon(Flash(b, clk, cs, mosi, miso, 0xEF4018).run())
+    await search(c, FLASH)
+    assert await found(c) == (3, clk | cs << 4 | mosi << 8 | miso << 12, 0xEF4018)
+    assert await found(c) is None
+    assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+@cocotb.parametrize(part=[DEBUG, FLASH])
+async def nobody(dut, part):
     """a wire tied low and another which chatters, and no device"""
     c, b = await setup(dut)
     b.drive(2, 0)
 
     async def chatter():
-        r = random.Random(1)
+        r = random.Random(part)
         while True:
             b.drive(6, r.getrandbits(1))
             await Timer(r.randrange(200, 20000), "ns")
     cocotb.start_soon(chatter())
-    await search(c, DEBUG)
+    await search(c, part)
     assert await found(c) is None

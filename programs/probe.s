@@ -1,9 +1,10 @@
 # finds devices which say nothing until somebody talks to them, on uio0 to uio7 in any order
 # one thread drives an order of wires while copies listen on every other wire at once
-# queue 0 takes 1, plus wires to leave alone in bits 15 to 8
+# queue 0 takes 1 for debug ports or 2 for a spi flash, plus wires to leave alone in bits 15 to 8
 # queue 1 gives four words for each device, a kind, wires of 4 bits each, then an id, and 0 after a last order
 # 1 jtag, tck tms tdo tdi, 15 for no tdi, and its idcode, low half first
 # 2 swd, clock and data, and its idcode
+# 3 spi flash, clock select mosi miso, then type and size, then maker
 .equ HALF 30            # 1 MHz
 .equ READY 240          # clocks until every copy listens
 .equ WATCH 4096         # looks before we drive anything, 0.8 ms
@@ -17,6 +18,7 @@
 .equ TDO 8
 .equ TDI 9              # 16 until an id came twice, then 15 until tdi is known
 .equ TRY 10
+.equ OLD 11             # a last answer, since an answer has to come twice
 .equ PART 12            # what to do with two wires
 
 start:  pull x, 0
@@ -32,11 +34,16 @@ look:   mov p, pins
         shr z, x, 8
         or y, z
         st y, [SKIP]
+        and x, 3
         mov y, debug
-        st y, [PART]
+        beq x, 1, two
+        mov y, flash
+        mov x, 511              # three wires, 3 bits each
+        jmp begin
+two:    st y, [PART]
         mov y, pair
         mov x, 63
-        st y, [LOOP]
+begin:  st y, [LOOP]
         st x, [ORDER]
         jr y
 
@@ -215,3 +222,107 @@ heard:  cut
         halt
 deaf:   push 2, zero
         halt
+
+# clock in bits 2 to 0, select in bits 5 to 3 and mosi above
+flash:  mode
+        and y, x, 7
+        shr z, x, 3
+        and z, 7
+        shr x, 6
+        st z, [TRY]
+        mov p, 1
+        shl p, y
+        mov q, 1
+        shl q, z
+        mov z, 1
+        shl z, x
+        add p, q
+        add p, z                # a wire used twice carries into another bit
+        or q, z
+        mov z, 1
+        shl z, y
+        or q, z
+        xor p, q
+        bne p, 0, next
+        ld p, [SKIP]
+        and z, p, q
+        bne z, 0, next
+        or p, q
+        st p, [USED]
+        shl y, 5
+        shl x, 10
+        or y, x
+        st y, [PINS]
+        st zero, [OLD]
+read:   ld x, [TRY]
+        shl x, 10
+        ld y, [PINS]
+        and y, 0x3e0
+        or pins, y, x
+        mov p, HALF
+        mov q, READY
+        do 1 { now: d1 c0 ; p: d0 }     # selects
+        sync
+        ld pins, [PINS]
+        spawn hears
+        do 1 { q: }
+        mov io, 0x9f
+        do 8 { p: put c0 ; p: c1 }
+        do 8 { p: d0 c0 ; p: c1 }
+        do 16 { p: d0 c0 ; p: c1 }
+        do 1 { p: dz c0 }
+        pull x, 2
+        st x, [TDO]
+        ld x, [TRY]
+        shl x, 10
+        ld y, [PINS]
+        and y, 0x3e0
+        sync
+        or pins, y, x
+        do 1 { now: d1 ; p: dz cz }
+        ld x, [TDO]
+        beq x, 0, next
+        ld y, [ID+1]
+        shl y, 8
+        ld z, [ID]
+        xor y, z
+        ld z, [OLD]
+        st y, [OLD]
+        xor y, z
+        bne y, 0, read
+        sub x, 1
+        shl y, x, 12
+        ld x, [PINS]
+        shr x, 10
+        shl x, 8
+        or y, x
+        ld x, [TRY]
+        shl x, 4
+        or y, x
+        sync
+        ld x, [PINS]
+        and x, 0x3e0
+        st x, [PINS]
+        mov x, 3
+        jal q, tell
+        jmp next
+
+hears:  mov h, deaf
+        fork 8
+        ld y, [USED]
+        shr y, y, x
+        claim y clear 0
+        mov pins, x
+        do 1 { q: }
+        do 8 { p: ; p: }
+        do 8 { p: ; p: get }
+        mov z, io
+        do 16 { p: ; p: get }
+        par y, z, 255
+        claim y != 0            # a maker has an odd count of ones
+        mov y, io
+        claim y != 0
+        add y, 1
+        claim y != 0
+        sub y, 1
+        jmp heard
