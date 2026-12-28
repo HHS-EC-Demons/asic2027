@@ -18,6 +18,7 @@ concurrency:
 env:
   EMSDK: 7.0.5
   PLAYWRIGHT: 1.66.1
+  PACK: 52075771257 # pack run which our page takes chip and layout from
 
 jobs:
   site:
@@ -53,7 +54,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh run download $(gh run list -w pack.yaml -b bus -s success -L 1 --json databaseId --jq '.[0].databaseId') -n die -D pack
+          gh run download $PACK -n die -D pack
           cp pack/die.bin pack/core.* pack/gates.wasm site/
       - name: draw stills, then try pages in chromium
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
