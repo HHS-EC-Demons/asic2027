@@ -2,6 +2,17 @@
 
 Every row runs in simulation against a separate model of its other side, at rates given here.
 
+## Names of unknown wires
+
+Each program gets four wires in any order and tells a name, which wire is which, a rate where a protocol has several, then traffic from its first message on.
+
+| Names | Program | Rates | Test |
+|---|---|---|---|
+| UART either way up, SPI in all four modes, I2C, low speed USB, 10BASE-T Ethernet, JTAG, SWD, PS/2 and CAN | `nine` | nine UART rates from 9,600 baud to 1 Mbaud, six CAN rates from 83.3 kbit/s to 1 Mbit/s, any clock for others | `test_nine`, `test_nine_late`, `test_nine_noise` |
+| UART, SPI and I2C | `identify` | eight UART rates from 9,600 to 921,600 baud | `test_identify` |
+
+`nine` needs 8 good bytes in a row before a UART gets a name, or 16 above 300 kbaud, because other traffic can look like a few good bytes. A dense line at 1 Mbaud fills our recorder in 1 ms, so its name comes and its first message can be lost.
+
 ## Serial
 
 | Protocol | Role | Program | Rate | Test |

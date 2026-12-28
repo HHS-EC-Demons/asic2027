@@ -66,7 +66,7 @@ No byte is lost meanwhile, because every copy receives while its guess stands. S
 
 A guess made late has already missed its data. So a recorder stores each change of four wires with its duration, and `rewind` lets all listeners hear a marked moment again at up to 128 clocks per clock. Threads in tape mode count tape time, so their bit timing needs no change.
 
-Tape time stops while a listener computes and speeds up again until play reaches real time. A program can therefore test 124 guesses in 11 rounds, as `programs/identify.s` does, then decode from the first byte recorded.
+Tape time stops while a listener computes and speeds up again until play reaches real time. A program can therefore test 124 guesses in 11 rounds, as `programs/identify.s` does, or 196 in 16 rounds, as `programs/nine.s` does, then decode from the first byte recorded.
 
 ## Sizes
 
@@ -96,7 +96,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | Wrong copies never reach a pin, a queue or shared memory | `formal/core_props.svh`, proved for any length of run with 4 slots |
 | A wrong copy goes on the clock its claim fails | `formal/core_props.svh` |
 | An event fires on its clock or sets `late` | `formal/thread_props.svh` |
-| Proofs notice bugs | `formal/plant.py` plants 43 bugs, one at a time |
+| Proofs notice bugs | `formal/plant.py` plants 51 bugs, one at a time |
 | Tests notice bugs | `test/mutants.py` changes one symbol of RTL at a time |
 | Hardware matches docs/isa.md | `test/` |
 | Random programs match a separate model on every clock, also beside a busy host | `test/test_fuzz.py`, `test/test_loose.py` |
