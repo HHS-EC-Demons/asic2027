@@ -42,11 +42,12 @@ export async function still() {
   picture.fetchPriority = "high";
   picture.src = getComputedStyle(document.body, "::before").backgroundImage.slice(5, -2);
   await Promise.race([picture.decode().catch(() => 0), new Promise((go) => setTimeout(go, LONGEST))]);
-  open();
+  setTimeout(open, Math.max(0, LEAST - performance.now() + start));
 }
 
 export function open() {
   clearTimeout(timer);
+  full = true; // whatever comes later changes nothing here
   page.classList.remove("loading");
   for (const part of others) part.inert = false;
   go();
