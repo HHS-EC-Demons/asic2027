@@ -126,7 +126,7 @@ function rest(group) {
   group.add(copies(soft(0.12, 1.3, 0.12, 0.03), GOLD, pins));
 }
 
-// lamps in front of our chip, one for each guess
+// lamps in front of our chip, one for each thread
 export class Lamps {
   constructor(group) {
     const at = Array.from({ length: SLOTS }, (_, i) => [ledX(i), 0.1, LED_Z]);
