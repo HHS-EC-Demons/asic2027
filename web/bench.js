@@ -461,6 +461,22 @@ export class Bench extends Room {
     legs.instanceColor.needsUpdate = true;
   }
 
+  // until a first touch a ripple runs from our chip through all parts now and then, so everybody sees each one is loose, tells how high it is at our chip
+  ripple(dt, on) {
+    if (this.lure === null || this.calm) return 0;
+    if (this.one || this.over) this.lure = null; // our visitor knows by now
+    else if (on) this.lure += dt * this.flow;
+    const t = this.lure === null ? -1 : (this.lure % LURE) - 0.5, wave = (far) => Math.max(0, Math.sin(Math.PI * clamp((t - far / RUN) / 0.45)));
+    for (const thing of this.things) {
+      if (!thing.pieces.length || !thing.box) continue;
+      const high = wave(Math.hypot(thing.box[0], thing.box[1]));
+      if (!high && !thing.wave) continue;
+      thing.wave = high;
+      this.busy.add(thing);
+    }
+    return wave(0);
+  }
+
   // moves one part to where it is by now
   stand(thing) {
     const { rise: { at: up }, low: { at: low }, hop: { at: hop }, wave = 0, box, pieces, seat, middle, grow } = thing;
