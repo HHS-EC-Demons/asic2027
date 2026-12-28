@@ -184,3 +184,62 @@ class Line:
             return max(2, self.T // 2)
         self.b.drive(f"do 1 {{ p: {self.rest} }}", self.ahead)
         return 0
+
+
+class Plain(Line):
+    """level of a line is a bit, or whether it flips is"""
+
+    each, out = "p: get", "p: put"
+
+    def setup(self):
+        super().setup()
+        self.flips = self.s.code == "flip"
+        self.turned = self.flips and self.s.kind == "1"
+        self.want = self.flips and self.low
+        self.ahead = self.T
+        self.tail = self.t / 2
+        self.density = 1 / self.t
+
+    def nrz(self):
+        return ("nrzi",) if self.flips else ()
+
+    def still(self):
+        s = self.s
+        if s.stuff and (s.stuff[1] == "equal" or self.flips):
+            return (s.stuff[0] + self.flips,) * 2
+        return 0, max(self.b.length(s.send), self.b.length(s.reply))
+
+    def room(self):
+        run = self.still()[1]
+        return self.drift(run - 0.5, run - 1)
+
+    def stuffing(self):
+        n, kind = self.s.stuff
+        if n > 7:
+            raise Limit(f"our chip stuffs after 1 to 7 bits, not after {n}")
+        if kind != "equal" and (kind == "zeros") != self.turned:
+            raise Limit(f"our program stuffs after ones, or after zeros in code flip 1, not after {kind} here")
+        return f"stuff={n}", "same" if kind == "equal" else ""
+
+    def ready(self):
+        self.b.set("p", self.T)
+        self.b.set("q", max(2, round(self.t / 2)))
+
+    def lead(self, window):
+        b = self.b
+        b.mode(*self.rx(*self.nrz(), "sync"))
+        self.ready()
+        b.hear("do 1 { q: get }", self.t)
+        b.op("mov y, io")
+        self.expect(self.s.lead[1:])
+
+    def body(self):
+        if self.s.stuff:
+            self.b.mode(*self.rx(*self.nrz(), "sync", *self.stuffing()))
+
+    def tx(self):
+        return self.lsb, *self.nrz()
+
+    def say_body(self):
+        if self.s.stuff:
+            self.b.mode(*self.tx(), *self.stuffing())
