@@ -25,6 +25,7 @@ struct Random {
 struct Host {
   enum { HALF = 4, SCK = 0x80, MOSI = 0x40, CS = 0x20 };
   std::deque<uint16_t> give;
+  std::deque<vector<uint16_t>> first;   // whole frames which go before all else
   vector<uint16_t> got;
   vector<int> tx;       // bits of one frame
   vector<int> rx;
@@ -40,6 +41,12 @@ struct Host {
     tx.clear(), rx.clear();
     if (t == 0) bits(tx, 0x80, 8), bits(tx, 0, 96);           // status, fourth word tells about queues
     if (t == 1) bits(tx, 0x51, 8), bits(tx, 0, 24);
+    if (t == 3) {
+      auto &f = first.front();
+      bits(tx, f[0], 8);
+      for (size_t i = 1; i < f.size(); i++) bits(tx, f[i], 16);
+      first.pop_front();
+    }
     if (t == 2) {
       bits(tx, 0x40, 8);
       for (int i = 0; i < 16 && !give.empty(); i++) bits(tx, give.front(), 16), give.pop_front();
@@ -59,7 +66,7 @@ struct Host {
   uint8_t step(int miso) {
     if (!on) {
       if (rest-- > 0) return CS;
-      start(empty && !give.empty() ? 2 : !give.empty() && task == 1 ? 0 : 1);
+      start(!first.empty() ? 3 : empty && !give.empty() ? 2 : !give.empty() && task == 1 ? 0 : 1);
     }
     uint8_t ui = tx[at] ? MOSI : 0;
     if (phase >= HALF) ui |= SCK;
@@ -71,7 +78,7 @@ struct Host {
           uint32_t v = word(rx.size() - 24);
           if (v >> 16 & 1) {
             got.push_back(v);
-            if (give.empty()) {
+            if (give.empty() && first.empty()) {
               bits(tx, 0, 24);      // another word may be there
               return ui;
             }
@@ -103,6 +110,7 @@ struct World {
     int wire, level, on;
   };
   std::deque<Plan> plan;        // in order of time
+  std::function<void()> each;   // after each clock
 
   World(Vchip *t, int n) : top(t), wires(n) {}
 
@@ -160,6 +168,7 @@ struct World {
     resolve();
     clock(0x1f | host.step(top->uo_out >> 7 & 1), levels());
     now++;
+    if (each) each();
   }
   void until(double t) {
     while (now < t) step();
