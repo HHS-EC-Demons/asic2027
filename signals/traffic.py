@@ -316,3 +316,49 @@ def swd(r, half=500, idcode=0x2BA01477, switch=1, more=4):
         said.append(q)
         ask(*q)
     return w, said
+
+
+def ps2(r, keys=(0x1C, 0xF0, 0x1C, 0x32, 0xF0, 0x32), period_us=80, gap_ms=(0.2, 0.9)):
+    w = Wires(clk=1, data=1)
+    p = period_us * 1000
+    w.wait(20000)
+    for k in keys:
+        odd = 1 - (bin(k).count("1") & 1)
+        for b in [0, *low(k, 8), odd, 1]:
+            w.put(data=b)
+            w.wait(p / 4)
+            w.put(clk=0)
+            w.wait(p / 2)
+            w.put(clk=1)
+            w.wait(p / 4)
+        w.wait(r.uniform(*gap_ms) * 1e6)
+    return w, list(keys)
+
+
+def can(r, kbit=500, frames=None, gap_bits=(3, 60)):
+    """one node hears another, so its answer bit is low"""
+    w = Wires(rx=1)
+    bit = 1e6 / kbit
+    frames = frames or [(r.randrange(0x7F0), 0, [r.randrange(256) for _ in range(r.randrange(0, 9))]) for _ in range(5)]
+    w.wait(20 * bit)
+    for ident, ext, data in frames:
+        if ext:
+            bits = [0] + high(ident >> 18, 11) + [1, 1] + high(ident & 0x3FFFF, 18) + [0, 0, 0]
+        else:
+            bits = [0] + high(ident, 11) + [0, 0, 0]
+        bits += high(len(data), 4) + [b for v in data for b in high(v, 8)]
+        bits += crc(bits, 0x4599, 0, 15)
+        out, run, last = [], 0, None
+        for b in bits:
+            out.append(b)
+            run = run + 1 if b == last else 1
+            last = b
+            if run == 5:
+                last = 1 - b
+                out.append(last)
+                run = 1
+        for b in out + [1, 0, 1] + [1] * 7:
+            w.put(rx=b)
+            w.wait(bit)
+        w.wait(bit * r.uniform(*gap_bits))
+    return w, frames
