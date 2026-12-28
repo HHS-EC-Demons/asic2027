@@ -61,3 +61,64 @@ def field(d, bits, char, few, many):
     if not char:
         return d.between(few, many)
     return char * d.between(1, max(1, min(many, 16) // char))
+
+
+def draw(seed, number):
+    """one protocol, drawn anew until it makes sense to anybody who builds it"""
+    for again in range(1000):
+        p = attempt(Dice(f"{seed}/{number}/{again}"))
+        if p:
+            return p
+    raise RuntimeError("no protocol in 1000 draws")
+
+
+def attempt(d):
+    code = d.weigh(clock=30, uart=15, plain=12, flip=8, manchester=12, biphase=8, pulse=15)
+    p = {"code": code, "rest": d.pick("high", "low"), "order": d.pick("low", "high"), "wires": ["data"]}
+    two_way = d.chance(75)
+    char = 0
+    if two_way and d.chance(60 if code == "clock" else 35):
+        p["wires"].append("back")
+    if code == "clock":
+        p["wires"].append("clock")
+    if d.chance(70 if code == "clock" else 15):
+        p["wires"].append("select")
+        p["select"] = [d.pick("low", "low", "low", "high"), d.between(1, 4), d.between(1, 4)]
+    p["wires"] = sorted(p["wires"], key=lambda w: d.below(1 << 20))
+
+    # ---- one bit ----
+    if code == "clock":
+        p["kind"] = [d.pick("first", "second")]
+        p["rate"] = rate(d, 1000, 4_000_000)
+    elif code == "uart":
+        char = int(d.weigh(**{"5": 5, "6": 5, "7": 15, "8": 60, "9": 15}))
+        p["kind"] = [char, "stop", d.pick(1, 1, 2)]
+        p["rate"] = d.pick(*BAUD) if d.chance(60) else rate(d, 1000, 4_000_000)
+        p["rest"] = "high" if d.chance(85) else "low"
+        p["order"] = "low" if d.chance(90) else "high"
+    elif code == "pulse":
+        a, b = d.between(1, 3), d.between(1, 4)
+        if d.chance(50):                # a mark tells a bit
+            c = a + d.between(1, 3)
+            total = c + d.between(1, 3)
+            e = total - a if d.chance(60) else b
+            f = total - c if d.chance(60) else b
+            shape = [a, e, c, f]
+            stop = d.pick(0, 0, a)
+        else:                           # a space tells a bit
+            shape = [a, b, a, b + d.between(1, 3)]
+            stop = d.between(1, 2)
+        if d.chance(30):
+            shape = shape[2:] + shape[:2]
+        p["kind"] = shape + (["stop", stop] if stop else [])
+        p["rate"] = rate(d, 1000, 4_000_000)
+        if two_way or d.chance(70):
+            p["lead"] = [d.between(4, 16), d.between(2, 8)]
+    else:
+        p["kind"] = {"plain": [], "flip": [d.pick(0, 1)], "manchester": [d.pick("rise", "fall")], "biphase": [d.pick(0, 1)]}[code]
+        p["rate"] = rate(d, 1000, 4_000_000)
+        p["lead"] = lead(d, p)
+    if code in ("plain", "flip") and d.chance(70):
+        p["stuff"] = [d.between(3, 7), "equal" if code == "plain" else "zeros" if p["kind"] == [1] else "ones"]
+    if d.chance(35 if code == "uart" else 20):
+        p["parity"] = d.pick("even", "odd")
