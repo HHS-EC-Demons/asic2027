@@ -185,9 +185,9 @@ def em4100(case, levels, rate, at):
     def read(words):
         found = [words[i:i + 4] for i in range(len(words) - 3)]
         return [f"{a:02X}{b:04X}{c:04X}" for a, b, c, end in found if end == 0x100 and a < 256]
-    edits = (("        mode\n", "        mode inv_in inv_ck\n"), ("mode inv_in limit", "mode limit"))
-    yield Play("programs/em4100_read.s", {"ui0": "data"}, want, read, {"BIT": 480 * int(case.options.get("datarate", 64))},
-               edits if case.options.get("polarity", "active-high") == "active-high" else ())       # a 1 is high then low
+    high = case.options.get("polarity", "active-high") == "active-high"     # a 1 is high then low
+    yield Play("signals/tag_tap.s", {"ui0": "data"}, want, read, {"BIT": 480 * int(case.options.get("datarate", 64))},
+               (("mode inv_in", "mode"),) if high else ())
 
 
 def caliper(case, levels, rate, at):
