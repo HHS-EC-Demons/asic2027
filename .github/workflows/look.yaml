@@ -42,5 +42,28 @@ jobs:
           run-id: 52253277600
           github-token: ${{ github.token }}
       - run: awk 'NR == 1 || FNR > 1' part*.csv > all.csv && wc -l all.csv
-      - run: /usr/bin/python3 signals/causes.py all.csv dumps sigrok-test --out causes.csv
+      - run: /usr/bin/python3 signals/causes.py all.csv dumps sigrok-test --first --out causes.csv
       - run: cat causes.csv
+
+  # a first answer counted at its own edge and not at a next clock
+  first:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r test/requirements.txt
+      - run: python3 bench/run.py --part 0/2 --jobs 2 --only "first answer" --out first0.csv && cat first0.csv
+      - run: python3 bench/run.py --part 1/2 --jobs 2 --only "first answer" --out first1.csv && cat first1.csv
+
+  # a pattern for one data sheet changed after our last rate run
+  sources:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: python3 bench/sources.py | grep "not shown\|AM335\|in their source"
