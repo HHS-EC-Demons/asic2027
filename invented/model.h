@@ -68,3 +68,100 @@ struct Sheet {
       while (in >> word) w.push_back(word);
       read(key, w);
     }
+  }
+
+  static uint32_t num(const string &t) { return std::stoul(t, nullptr, t.rfind("0b", 0) == 0 ? 2 : 0); }
+
+  void read(const string &key, const vector<string> &w) {
+    if (key == "wires") wires = w;
+    if (key == "rate") {
+      rate = std::stod(w[0]);
+      if (w.size() > 1) error = std::stod(w[1]) / 100;
+    }
+    if (key == "rest") rest = w[0] == "high";
+    if (key == "order") low_first = w[0] == "low";
+    if (key == "parity") parity = w[0] == "odd";
+    if (key == "gap") gap = num(w[0]);
+    if (key == "stuff") stuff = num(w[0]), stuffed = w[1];
+    if (key == "code") {
+      code = w[0];
+      if (code == "pulse") {
+        for (int i = 1; i < 5; i++) pulse.push_back(num(w[i]));
+        stops = w.size() > 6 ? num(w[6]) : 0;
+      } else if (code == "uart") {
+        chr = num(w[1]);
+        if (w.size() > 3) stops = num(w[3]);
+      } else if (w.size() > 1) {
+        kind = w[1];
+      }
+    }
+    if (key == "lead") {
+      if (code == "pulse")
+        for (auto &t : w) lead.push_back(num(t));
+      else
+        for (auto &t : w)
+          for (char c : t) lead.push_back(c - '0');
+    }
+    if (key == "select") {
+      select = w[0] == "high";
+      if (w.size() > 2) before = num(w[1]), behind = num(w[2]);
+    }
+    if (key == "check") {
+      sum.kind = w[0], sum.bits = num(w[1]);
+      for (size_t i = 2; i < w.size(); i++) {
+        if (w[i] == "poly") sum.poly = num(w[++i]);
+        else if (w[i] == "init") sum.init = num(w[++i]);
+        else if (w[i] == "xor") sum.exor = num(w[++i]);
+        else if (w[i] == "refin") sum.refin = true;
+        else if (w[i] == "refout") sum.refout = true;
+        else if (w[i] == "negate") sum.negate = true;
+      }
+    }
+    if (key == "send")
+      for (auto &t : w) send.push_back(item(t));
+    if (key == "reply") {
+      size_t dots = w[1].find("..");
+      soon = num(w[1].substr(0, dots));
+      late = dots == string::npos ? soon : num(w[1].substr(dots + 2));
+      for (size_t i = 2; i < w.size(); i++) {
+        reply.push_back(item(w[i]));
+        Item &f = reply.back();
+        if (f.check) continue;
+        f.answer = w[i].substr(w[i].find('=') + 1);
+        f.fixed = false;
+      }
+    }
+  }
+
+  // name:bits, name:bits=value, name:bits=low..high, name:bits*count+1 or check
+  Item item(const string &t) {
+    Item f;
+    if (t == "check") {
+      f.check = true;
+      f.bits = sum.bits;        // may still be 0 here, see width
+      return f;
+    }
+    size_t colon = t.find(':'), eq = t.find('=');
+    f.name = t.substr(0, colon);
+    string shape = t.substr(colon + 1, eq == string::npos ? eq : eq - colon - 1);
+    size_t star = shape.find('*');
+    f.bits = num(shape.substr(0, star));
+    f.high = f.mask();
+    if (star != string::npos) {
+      f.many = true;
+      string c = shape.substr(star + 1);
+      size_t sign = c.find_first_of("+-");
+      if (sign != string::npos) f.add = std::stoi(c.substr(sign)), c = c.substr(0, sign);
+      if (isdigit(c[0])) f.add = num(c);
+      else f.count = c;
+    }
+    if (eq != string::npos && isdigit(t[eq + 1])) {
+      string v = t.substr(eq + 1);
+      size_t dots = v.find("..");
+      if (dots != string::npos) f.low = num(v.substr(0, dots)), f.high = num(v.substr(dots + 2));
+      else if (v.find_first_not_of("0123456789abcdefxABCDEFX") == string::npos) f.fixed = true, f.value = num(v);
+    }
+    return f;
+  }
+  int width(const Item &f) const { return f.check ? sum.bits : f.bits; }
+};
