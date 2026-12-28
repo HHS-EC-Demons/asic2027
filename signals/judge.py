@@ -126,8 +126,8 @@ def can(levels, rate, at, options):
 
 
 def first_bits(sent):
-    """same words, but only 11 of 29 bits of a long id, since programs/nine.s tells no more"""
-    return {k: [0x8000 | int(w[8:]) >> 18 if str(w).startswith("long id ") else w for w in words] for k, words in sent.items()}
+    """same words, but of a long id only its first 11 bits with bit 14 on, since programs/nine.s tells no more"""
+    return {k: [0xC000 | int(w[8:]) >> 18 if str(w).startswith("long id ") else w for w in words] for k, words in sent.items()}
 
 
 def jtag(levels, rate, at, options):
