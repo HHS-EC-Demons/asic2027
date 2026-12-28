@@ -91,3 +91,4 @@ jobs:
           merge-multiple: true
       - run: sudo apt-get update && sudo apt-get install -y python3-numpy
       - run: /usr/bin/python3 signals/replay.py --table part*.csv
+      - run: awk 'FNR > 1 || NR == 1' part*.csv

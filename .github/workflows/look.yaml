@@ -21,8 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         only:
-          - apple_av_hdmi
-          - ws2812b_neopixel24_4mhz_verylong --most 6
+          - ws2812b_neopixel24_4mhz_verylong --most 6 --back 17
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7

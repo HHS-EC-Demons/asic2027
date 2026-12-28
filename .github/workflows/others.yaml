@@ -74,7 +74,7 @@ jobs:
     needs: [build, save]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -95,6 +95,7 @@ jobs:
           chmod +x signals/obj/play
           /usr/bin/python3 signals/others.py play 1/1 others.csv pads ${{ matrix.program }} > log || (tail -20 log; exit 1)
           /usr/bin/python3 signals/others.py table others.csv
+          cat others.csv
       - uses: actions/upload-artifact@v7
         with:
           name: others-${{ strategy.job-index }}

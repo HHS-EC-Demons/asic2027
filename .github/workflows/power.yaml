@@ -9,7 +9,7 @@ on:
       - .github/workflows/power.yaml
 
 env:
-  RUN: 52062377432
+  RUN: 52296436414
 
 jobs:
   power:

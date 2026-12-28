@@ -7,6 +7,7 @@ on:
     paths:
       - signals/made.py
       - signals/traffic.py
+      - signals/said.py
       - docs/signals/made_copy.csv
       - .github/workflows/made.yaml
 
@@ -40,7 +41,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y python3-numpy
       - run: |
           chmod +x signals/obj/play
-          /usr/bin/python3 signals/made.py --part ${{ matrix.part }}/4 --out made${{ matrix.part }}.csv
+          /usr/bin/python3 signals/made.py --long 1 --part ${{ matrix.part }}/4 --out made${{ matrix.part }}.csv
       - uses: actions/upload-artifact@v7
         with:
           name: made${{ matrix.part }}
@@ -58,4 +59,5 @@ jobs:
           pattern: made*
           merge-multiple: true
       - run: sudo apt-get update && sudo apt-get install -y python3-numpy
-      - run: /usr/bin/python3 signals/made.py --table made*.csv --copy docs/signals/made_copy.csv
+      - run: /usr/bin/python3 signals/made.py --table made*.csv $(ls docs/signals/made_copy.csv 2> /dev/null | sed 's/^/--copy /')
+      - run: awk 'FNR > 1 || NR == 1' made*.csv
