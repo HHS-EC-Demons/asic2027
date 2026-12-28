@@ -1,0 +1,52 @@
+name: power
+
+# power of a finished layout while its chip does nothing, sends a uart or runs 14 busy threads
+on:
+  push:
+    branches: [signals]
+    paths:
+      - power/**
+      - .github/workflows/power.yaml
+
+env:
+  RUN: 52062377432
+
+jobs:
+  power:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      actions: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: get layout
+        run: |
+          gh run download $RUN -n GDS_logs -D made
+          gh run download $RUN -n tt_submission -D made/tt_submission
+          sha=$(gh run view $RUN --json headSha --jq .headSha)
+          git fetch -q --depth 1 origin $sha
+          git checkout -q $sha -- src test/sram_model
+          find made -path "*final*" -name "*.v" -o -path "*final*" -name "*.sdc" -o -name "*.spef" -o -name pdk.json
+          pdk=$(find made -name pdk.json | head -1)
+          cat $pdk
+          echo "PDK_VERSION=$(jq -r .PDK_VERSION $pdk)" >> $GITHUB_ENV
+      - uses: TinyTapeout/ciel-action@v1
+        with:
+          pdk_name: ihp-sg13cmos5l
+          pdk_version: ${{ env.PDK_VERSION }}
+          pdk_root: /home/runner/pdk
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: |
+          pip install -q -r test/requirements.txt
+          wget -q https://github.com/TinyTapeout/iverilog/releases/download/v13.0/iverilog_13.0-1_amd64.deb
+          sudo apt-get update && sudo apt-get install -y ./iverilog_13.0-1_amd64.deb
+      - name: simulate gates
+        run: power/run.sh loads
+      - name: add up
+        run: power/run.sh report
