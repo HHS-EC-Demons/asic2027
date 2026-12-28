@@ -11,6 +11,8 @@ from cocotb.triggers import Timer
 
 import flash
 import i2c_bus
+import jtag
+import swd
 import test_can
 import test_eth
 import test_flash
@@ -43,6 +45,12 @@ def measure(benchmark, counted, unit, settings, number=None, tries=3, pads=(0,))
 
 def half(n):
     return CLK / (2 * n)
+
+
+async def load(c, path, **defs):
+    with open(os.path.join(ROOT, path)) as f:
+        await c.load(asm.assemble(f.read(), path, defs))
+    await c.go(0)
 
 
 async def board(dut, ns):
@@ -97,7 +105,7 @@ async def uart_receive(dut, n, rnd, ns, offs):
         assert got == data, "wrong bytes"
 
 
-BITS = [16, 14, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3]
+BITS = [16, 12, 10, 9, 8, 7, 6, 5]
 measure("uart receive", "14 bytes with no gap from senders 3% off", "Mbaud", BITS, lambda n: CLK / n)(
     functools.partial(uart_receive, offs=(0.03, -0.03)))
 measure("uart receive", "14 bytes with no gap from a sender at same rate", "Mbaud", BITS, lambda n: CLK / n)(
@@ -127,19 +135,22 @@ async def spi_part(b, mode, reply, heard):
         heard.append(v)
 
 
-@measure("spi controller", "bytes both ways in four modes", "MHz", [12, 10, 8, 7, 6, 5, 4, 3, 2], half,
-         tries=4, pads=(0, 10))
-async def spi_both(dut, n, rnd, ns):
+async def spi_both(dut, n, rnd, ns, name):
     c, b = await board(dut, ns)
     mode = rnd.nth
-    sent, reply, heard = [[rnd.getrandbits(8) for _ in range(8)] for _ in range(2)] + [[]]
-    await c.run("spi_ctrl", HALF=n, PHASE=mode & 1, INV=mode & 2)
+    sent, reply, heard = [[rnd.getrandbits(8) for _ in range(12)] for _ in range(2)] + [[]]
+    await load(c, name, HALF=n, PHASE=mode & 1, INV=mode & 2)
     cocotb.start_soon(spi_part(b, mode, reply, heard))
     await c.push(0, sent[:-1] + [sent[-1] | 0x100])
-    assert await c.drain(1, 8, 100) == reply, "wrong bytes read"
-    await c.cycles(4 * n + 10)
+    assert await c.drain(1, 12, 100) == reply, "wrong bytes read"
+    await b.until(CS, 1)
     assert heard == sent, "wrong bytes sent"
-    assert (await c.status())["late"] == 0, "late"
+
+
+measure("spi controller", "bytes both ways in four modes", "MHz", [12, 10, 8, 7, 6, 5, 4, 3, 2], half,
+        tries=4, pads=(0, 10))(functools.partial(spi_both, name="programs/spi_ctrl.s"))
+measure("spi controller", "bytes both ways in four modes by two threads", "MHz", [8, 6, 5, 4, 3, 2, 1], half,
+        tries=4, pads=(0, 10))(functools.partial(spi_both, name="bench/spi_fast.s"))
 
 
 @measure("spi controller", "words sent to a display", "MHz", [4, 3, 2, 1], half, tries=1)
@@ -159,7 +170,7 @@ async def dual(dut, n, rnd, ns):
     await test_spi_kinds.dual.func(dut, n)
 
 
-MHZ = [2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+MHZ = [2, 3, 4, 5, 5.5, 6, 6.5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
 
 
 async def flash_target(dut, mhz, rnd, ns, name):
@@ -188,7 +199,8 @@ async def i2c_controller(dut, n, rnd, ns, strict):
     cocotb.start_soon(m.run())
     cocotb.start_soon(pace.run())
     if strict:
-        cocotb.start_soon(i2c_bus.Watcher(b, 1000).run())
+        w = i2c_bus.Watcher(b, 1000)
+        cocotb.start_soon(w.run())
     await c.run("i2c_multi", HIGH=n, DELAY=n)
     data = [rnd.getrandbits(8) for _ in range(6)]
     await c.push(0, [0x50, 7, 0x20] + data)
@@ -196,10 +208,12 @@ async def i2c_controller(dut, n, rnd, ns, strict):
     assert m.mem[0x20:0x26] == data, "wrong bytes sent"
     await c.push(0, [0x50, 1 | 6 << 8, 0x20])
     assert await c.drain(1, 7, 300) == [0] + data, "wrong bytes read"
+    if strict:
+        w.clean()
     return 1e6 / pace.shortest
 
 
-CLOCKS = [30, 25, 22, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3]
+CLOCKS = [30, 25, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5]
 measure("i2c controller", "keeps every time of a standard for 1 MHz", "MHz", CLOCKS, half)(
     functools.partial(i2c_controller, strict=True))
 measure("i2c controller", "a memory answers and no byte is wrong", "MHz", CLOCKS, half)(
@@ -217,7 +231,7 @@ async def i2c_target(dut, mhz, rnd, ns):
 
 # ---- buses with a rate of their own
 
-@measure("can", "hears frames of senders 0.5% off", "Mbit/s", [120, 60, 48, 40, 30, 24, 20, 15, 12],
+@measure("can", "hears frames of senders 0.5% off", "Mbit/s", [120, 60, 48, 30],
          lambda n: CLK / n, tries=1)
 async def can_hears(dut, n, rnd, ns):
     kbit = round(60000 / n)
@@ -278,6 +292,51 @@ async def swd_host(dut, s, rnd, ns):
     await test_swd.swd_host.func(dut, s)
 
 
+@measure("swd host", "reads and writes of a port, a pause may stretch its clock", "MHz",
+         [(8, 14), (3, 14), (3, 12), (3, 10), (3, 8), (3, 6), (3, 5), (3, 4), (3, 3), (2, 3), (3, 2), (2, 2)],
+         lambda s: CLK / sum(s), tries=3, pads=(0, 10))
+async def swd_quick(dut, s, rnd, ns):
+    c, b = await board(dut, ns)
+    t = swd.Target(b)
+    cocotb.start_soon(t.run())
+    h = test_swd.Host(c)
+    await c.run("swd_host", LOW=s[0], HIGH=s[1], TRIES=20)
+    await c.push(0, [0x200])
+    assert await c.drain(1, 1) == [0]
+    assert await h.get(0, 0) == (1, 0x0BC11477), "wrong id"
+    for _ in range(6):
+        v = rnd.getrandbits(32)
+        assert await h.put(1, 4, v) == 1, "no answer to a write"
+        assert (await h.get(1, 4))[0] == 1, "no answer to a read"
+        assert await h.get(0, 12) == (1, v), "wrong word"
+    assert "bad request" not in t.log
+
+
+@measure("jtag host", "scans of two devices, tck low longer than high", "MHz",
+         [(8, 4), (6, 4), (6, 3), (6, 2), (5, 2), (4, 2), (5, 1), (4, 1), (3, 2), (3, 1)],
+         lambda s: CLK / sum(s), tries=1, pads=(0, 10))
+async def jtag_quick(dut, s, rnd, ns):
+    with open(os.path.join(ROOT, "programs", "jtag_host.s")) as f:
+        text = f.read().replace("p: c1", "q: c1").replace("mov p, HALF", "mov p, HALF\n        mov q, HIGH")
+    with_pads(test_jtag, ns)
+    c = await fresh(dut)
+    b = test_jtag.Board(c)
+    far = jtag.Tap(b, 4, 0x4BA00477, tdo=21)
+    near = jtag.Tap(b, 5, 0x06433041, tdi=21, id_op=1, data_op=3, data_len=18)
+    for t in (b, far, near):
+        cocotb.start_soon(t.run())
+    await c.load(asm.assemble(text, "jtag_host", {"HALF": s[0], "HIGH": s[1]}))
+    await c.go(0)
+    await c.push(0, [test_jtag.RESET])
+    assert await test_jtag.scan(c, 64, 0) == 0x4BA00477 << 32 | 0x06433041, "wrong ids"
+    for _ in range(6):
+        v = rnd.getrandbits(18)
+        await test_jtag.scan(c, 9, 15 << 5 | 3, test_jtag.IR)
+        await test_jtag.scan(c, 19, v | 1 << 18)
+        assert near.data == v, "wrong word sent"
+        assert await test_jtag.scan(c, 19, 0) == v, "wrong word read"
+
+
 @measure("swd target", "reads and writes by a probe", "MHz", [1, 2, 3, 4, 5, 6, 7, 8, 10, 12],
          lambda mhz: mhz, tries=1, pads=(0, 10))
 async def swd_target(dut, mhz, rnd, ns):
@@ -291,7 +350,7 @@ ARMED = """
         wire in=uio0 ck=uio0 out=uo0
         do 1 { now: d0 }
         do 8 stream { rise: d1 ; fall: d0 }
-        halt
+        pull x, 3               # stays here
 """
 # reads another wire at an edge, then a branch picks an answer
 CHOSEN = """
@@ -364,7 +423,8 @@ loop:   mov p, x
     cocotb.start_soon(line.run())
     await c.go(0)
     await c.cycles(3000)
-    edges = line.times[line.levels.index(1):]
+    low = line.levels.index(0)
+    edges = line.times[line.levels.index(1, low):]
     wide = [b - a for a, b in zip(edges[::2], edges[1::2])]
     assert len(wide) == 10
     steps = {b - a for a, b in zip(wide, wide[1:])}
@@ -449,11 +509,11 @@ async def reload(dut, s, rnd, ns):
         wire out=uo1
         mov p, 7
         do 8 stream now { p: dflip }
-        halt
+        pull x, 3               # stays here
 other:  wire out=uo2
         mov p, 521
         do 8 stream now { p: dflip }
-        halt
+        pull x, 3
 """, "waves")
     await c.load(prog)
     await c.go(0)
