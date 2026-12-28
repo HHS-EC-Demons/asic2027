@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """tries each program from slow to fast beside outside parts, and a failure is a result as well"""
 
+import collections
 import csv
 import functools
 import os
 import random
+import re
 
 import cocotb
 from cocotb.triggers import Timer
@@ -12,6 +14,7 @@ from cocotb.triggers import Timer
 import flash
 import i2c_bus
 import jtag
+import spi_kinds
 import swd
 import test_can
 import test_eth
@@ -61,36 +64,50 @@ async def board(dut, ns):
 
 
 class Pace:
-    """shortest time between two rises of a wire"""
+    """time between two rises of a clock wire, most common one and shortest one, as MHz"""
 
     def __init__(self, board, wire):
-        self.b, self.wire, self.shortest = board, wire, 10**12
+        self.b, self.wire, self.gaps = board, wire, collections.Counter()
+        cocotb.start_soon(self.run())
 
     async def run(self):
-        last = -10**12
+        last = None
         while True:
             await self.b.rise(self.wire)
-            self.shortest = min(self.shortest, now() - last)
+            if last is not None:
+                self.gaps[round(now() - last, -2)] += 1
             last = now()
+
+    def common(self):
+        return 1e6 / self.gaps.most_common(1)[0][0]
+
+    def top(self):
+        return 1e6 / min(self.gaps)
 
 
 # ---- uart
 
-@measure("uart send", "15 bytes with no gap read by receivers 2% off", "Mbaud",
-         [8, 7, 6, 5, 4, 3, 2, 1], lambda n: CLK / n)
-async def uart_send(dut, n, rnd, ns):
+async def uart_send(dut, n, rnd, ns, name):
     c = await fresh(dut)
-    await c.load(program("uart_any_tx", BIT=n))
+    with open(os.path.join(ROOT, name)) as f:
+        await c.load(asm.assemble(f.read(), name, {"BIT": n}))
     line = Line(lambda: c.uo(0), dut.uo_out)
     cocotb.start_soon(line.run())
     data = [rnd.getrandbits(8) for _ in range(15)]
     await c.push(0, data)
     await c.go(0)
-    await c.cycles(15 * 10 * n + 100)
+    await c.cycles(15 * 10 * n + 200)
     for off in (-0.02, 0, 0.02):
         got = uart.decode(line, 1e12 / (n * CLK_PS) * (1 + off))
         assert [f["data"] for f in got] == data, "wrong bytes"
         assert all(f["stop"] for f in got), "a stop bit is low"
+    assert all(b["at"] - a["at"] == 10 * n * CLK_PS for a, b in zip(got, got[1:])), "a gap between bytes"
+
+
+measure("uart send", "15 bytes with no gap in any format", "Mbaud", [8, 7, 6, 5, 4, 3, 2, 1], lambda n: CLK / n)(
+    functools.partial(uart_send, name="programs/uart_any_tx.s"))
+measure("uart send", "15 bytes with no gap in one format", "Mbaud", [4, 3, 2, 1], lambda n: CLK / n)(
+    functools.partial(uart_send, name="bench/uart_fast.s"))
 
 
 async def uart_receive(dut, n, rnd, ns, offs):
@@ -118,7 +135,7 @@ CS, MOSI, MISO, SCK = 0, 1, 2, 3
 
 
 async def spi_part(b, mode, reply, heard):
-    """sends reply bytes and keeps what comes in, data has to rest 5 ns before a clock edge"""
+    """answers 7 ns after a clock edge as slow flash chips do, and data for it has to rest 5 ns before one"""
     pol, late = mode >> 1, mode & 1
     await b.fall(CS)
     for out in reply:
@@ -126,6 +143,7 @@ async def spi_part(b, mode, reply, heard):
         for i in reversed(range(8)):
             if late:
                 await b.to(SCK, 1 - pol)
+            await Timer(7, "ns")
             b.drive(MISO, out >> i & 1, "part")
             await b.to(SCK, pol if late else 1 - pol)
             b.still(MOSI, 5)
@@ -140,11 +158,13 @@ async def spi_both(dut, n, rnd, ns, name):
     mode = rnd.nth
     sent, reply, heard = [[rnd.getrandbits(8) for _ in range(12)] for _ in range(2)] + [[]]
     await load(c, name, HALF=n, PHASE=mode & 1, INV=mode & 2)
+    pace = Pace(b, SCK)
     cocotb.start_soon(spi_part(b, mode, reply, heard))
     await c.push(0, sent[:-1] + [sent[-1] | 0x100])
     assert await c.drain(1, 12, 100) == reply, "wrong bytes read"
     await b.until(CS, 1)
     assert heard == sent, "wrong bytes sent"
+    return pace.common()
 
 
 measure("spi controller", "bytes both ways in four modes", "MHz", [12, 10, 8, 7, 6, 5, 4, 3, 2], half,
@@ -162,6 +182,31 @@ async def spi_one_way(dut, n, rnd, ns):
          lambda n: 4 * CLK / (4 * n), tries=1)
 async def quad(dut, n, rnd, ns):
     await test_spi_kinds.quad.func(dut, n)
+
+
+@measure("quad spi", "same words, but each line sorts its bits before and after", "Mbit/s", [5, 4, 3, 2, 1],
+         lambda n: 4 * CLK / (2 * n), tries=2, pads=(0, 10))
+async def quad_quick(dut, n, rnd, ns):
+    c, b = await board(dut, ns)
+    data = [rnd.getrandbits(8) for _ in range(256)]
+    f = spi_kinds.QuadFlash(b, CS, SCK, [1, 2, 4, 5], data)
+    cocotb.start_soon(f.run())
+    await load(c, "bench/quad_fast.s", HALF=n)
+    pace = Pace(b, SCK)
+    words = test_spi_kinds.words
+    await c.push(0, [0xEB, 2 | 8 << 8, 0x1234, 0x5600])
+    assert await c.drain(1, 8) == words(data[0x56:0x66]), "wrong words read"
+    await c.push(0, [0x16B, 2 | 1 << 8, 0x1234, 0x21])
+    assert await c.drain(1, 1) == words(data[0x21:0x23]), "wrong words after an address on one line"
+    new = [rnd.getrandbits(8) for _ in range(13)]
+    await c.push(0, [0x06, 0, 0x38, 8] + words([0, 0, 0xF8] + new))
+    data[0xF8:0xF8 + 8] = new[:8]
+    data[0:5] = new[8:]
+    await c.push(0, [0xEB, 2 | 47 << 8, 0, 0xF000])
+    assert await c.drain(1, 47, 3000) == words((data + data)[0xF0:0xF0 + 94]), "wrong words read back"
+    assert f.mem == data and f.writes == 1, "wrong bytes written"
+    assert not b.clashes, "two parts drive one wire"
+    return 4 * pace.common()
 
 
 @measure("dual spi", "reads a flash on two wires", "Mbit/s", [5, 4, 3, 2, 1],
@@ -197,7 +242,6 @@ async def i2c_controller(dut, n, rnd, ns, strict):
     m = i2c_bus.Memory(b, 0x50)
     pace = Pace(b, i2c_bus.SCL)
     cocotb.start_soon(m.run())
-    cocotb.start_soon(pace.run())
     if strict:
         w = i2c_bus.Watcher(b, 1000)
         cocotb.start_soon(w.run())
@@ -210,7 +254,7 @@ async def i2c_controller(dut, n, rnd, ns, strict):
     assert await c.drain(1, 7, 300) == [0] + data, "wrong bytes read"
     if strict:
         w.clean()
-    return 1e6 / pace.shortest
+    return pace.common()
 
 
 CLOCKS = [30, 25, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5]
@@ -292,17 +336,23 @@ async def swd_host(dut, s, rnd, ns):
     await test_swd.swd_host.func(dut, s)
 
 
-@measure("swd host", "reads and writes of a port, a pause may stretch its clock", "MHz",
-         [(8, 14), (3, 14), (3, 12), (3, 10), (3, 8), (3, 6), (3, 5), (3, 4), (3, 3), (2, 3), (3, 2), (2, 2)],
+PACES = [(8, 8), (6, 6), (5, 5), (4, 4), (4, 3), (3, 3), (3, 2), (2, 2), (2, 1), (1, 1)]
+
+
+@measure("swd host", "reads and writes of a port, each burst starts at once", "MHz", PACES,
          lambda s: CLK / sum(s), tries=3, pads=(0, 10))
 async def swd_quick(dut, s, rnd, ns):
     c, b = await board(dut, ns)
     t = swd.Target(b)
     cocotb.start_soon(t.run())
     h = test_swd.Host(c)
-    await c.run("swd_host", LOW=s[0], HIGH=s[1], TRIES=20)
+    with open(os.path.join(ROOT, "programs", "swd_host.s")) as f:
+        text = re.sub(r"do (\d+) \{ q:", r"do \1 now { q:", f.read())
+    await c.load(asm.assemble(text, "swd_host", {"LOW": s[0], "HIGH": s[1], "TRIES": 20}))
+    await c.go(0)
+    pace = Pace(b, swd.CLK)
     await c.push(0, [0x200])
-    assert await c.drain(1, 1) == [0]
+    assert await c.drain(1, 1) == [0], "no reset"
     assert await h.get(0, 0) == (1, 0x0BC11477), "wrong id"
     for _ in range(6):
         v = rnd.getrandbits(32)
@@ -310,14 +360,12 @@ async def swd_quick(dut, s, rnd, ns):
         assert (await h.get(1, 4))[0] == 1, "no answer to a read"
         assert await h.get(0, 12) == (1, v), "wrong word"
     assert "bad request" not in t.log
+    return pace.common()
 
 
-@measure("jtag host", "scans of two devices, tck low longer than high", "MHz",
-         [(8, 4), (6, 4), (6, 3), (6, 2), (5, 2), (4, 2), (5, 1), (4, 1), (3, 2), (3, 1)],
+@measure("jtag host", "scans of two devices, tdo read on a next fall", "MHz", PACES,
          lambda s: CLK / sum(s), tries=1, pads=(0, 10))
 async def jtag_quick(dut, s, rnd, ns):
-    with open(os.path.join(ROOT, "programs", "jtag_host.s")) as f:
-        text = f.read().replace("p: c1", "q: c1").replace("mov p, HALF", "mov p, HALF\n        mov q, HIGH")
     with_pads(test_jtag, ns)
     c = await fresh(dut)
     b = test_jtag.Board(c)
@@ -325,8 +373,8 @@ async def jtag_quick(dut, s, rnd, ns):
     near = jtag.Tap(b, 5, 0x06433041, tdi=21, id_op=1, data_op=3, data_len=18)
     for t in (b, far, near):
         cocotb.start_soon(t.run())
-    await c.load(asm.assemble(text, "jtag_host", {"HALF": s[0], "HIGH": s[1]}))
-    await c.go(0)
+    await load(c, "bench/jtag_fast.s", LOW=s[0], HIGH=s[1])
+    pace = Pace(b, jtag.TCK)
     await c.push(0, [test_jtag.RESET])
     assert await test_jtag.scan(c, 64, 0) == 0x4BA00477 << 32 | 0x06433041, "wrong ids"
     for _ in range(6):
@@ -335,6 +383,7 @@ async def jtag_quick(dut, s, rnd, ns):
         await test_jtag.scan(c, 19, v | 1 << 18)
         assert near.data == v, "wrong word sent"
         assert await test_jtag.scan(c, 19, 0) == v, "wrong word read"
+    return pace.common()
 
 
 @measure("swd target", "reads and writes by a probe", "MHz", [1, 2, 3, 4, 5, 6, 7, 8, 10, 12],
