@@ -68,3 +68,68 @@ class Maker:
         """a burst in real time, due so many clocks after a last event, or None for any time"""
         self.line(text, note)
         self.path.append(("drive", first))
+
+    def name(self, stem):
+        self.labels += 1
+        return f"{stem}{self.labels}"
+
+    def label(self, name, note=""):
+        self.lines.append(f"{name + ':':<40}# {note}" if note else f"{name}:")
+        self.have = {}
+
+    def set(self, reg, value, note=""):
+        if self.have.get(reg) != value:
+            self.op(f"mov {reg}, {value}", note=note)
+            self.have[reg] = value
+
+    def lose(self, *regs):
+        for r in regs:
+            self.have.pop(r, None)
+
+    def setting(self, name, text):
+        if self.have.get(name) != text:
+            self.op(f"{name} {text}".rstrip())
+            self.have[name] = text
+
+    def mode(self, *flags):
+        self.setting("mode", " ".join(f for f in flags if f))
+
+    def wire(self, **ends):
+        self.setting("wire", " ".join(f"{k}={v}" for k, v in ends.items() if v))
+
+    def wired(self, kind, role):
+        return f"{kind}{self.s.wires.index(role)}"
+
+    def must(self, reg, value):
+        """a claim, a false one goes on at h"""
+        if value < 8192:
+            self.op(f"claim {reg} == {value}")
+        else:
+            self.op(f"xor q, {reg}, {value}", "claim q == 0")
+            self.lose("q")
+
+    def loop(self, f, body, first=None):
+        """body for each word of a field, z counts down to 1, `first` stands for a first one"""
+        done = self.name("done") if self.s.words(f)[0] == 0 or first else ""
+        if self.s.words(f)[0] == 0:
+            self.op(f"beq z, 0, {done}")
+        if first:
+            first()
+            self.op(f"dec z, word{self.labels + 1}", f"jmp {done}")
+        lines, labels, keep, outer = len(self.lines), self.labels, dict(self.have), self.path
+        while True:
+            del self.lines[lines:]
+            self.labels, self.have, self.path = labels, dict(keep), []
+            top = self.name("word")
+            self.lines.append(f"{top}:")
+            body()
+            self.op(f"dec z, {top}")
+            lost = [k for k in keep if self.have.get(k) != keep[k]]
+            if not lost:
+                break
+            for k in lost:
+                del keep[k]
+        self.path = outer + [("loop", f, self.path, bool(first))]
+        if done:
+            self.have = {k: v for k, v in self.have.items() if keep.get(k) == v}
+            self.lines.append(f"{done}:")
