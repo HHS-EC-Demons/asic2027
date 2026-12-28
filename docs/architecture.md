@@ -47,7 +47,7 @@ An SPI flash must answer right after its command ends. `flash_guess` prepares si
 | 03, read | 4.02 MHz | 5.71 MHz |
 | 0B, fast read | 2.84 MHz | 18.31 MHz |
 
-Each is a highest clock where 20 frames at random clock phases read back right in `test/test_flash.py`. A frame needs 250 ns from select to first clock, and miso is already driven during a dummy byte of 0B. Guessing needs 1.4 us between frames, and one thread needs 0.4 us.
+Each is a highest clock where 20 frames at random clock phases read back right in `test/test_flash.py`. A frame needs 250 ns from select to first clock, and miso is already driven during a dummy byte of 0B. Guessing needs 1.2 us between frames, and one thread needs 0.4 us.
 
 A receiver that starts with eight rates, `uart_guess`, needs this many bits of a line at an unknown rate before one copy is left. Each cell holds a median and a worst case of five messages, from `test/test_converge.py`.
 
