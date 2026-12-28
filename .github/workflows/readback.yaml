@@ -1,0 +1,48 @@
+name: readback
+
+# turns bitstreams of an older board run back into circuits, a short try of sim/readback.py alone
+on:
+  push:
+    branches: [board]
+    paths:
+      - .github/workflows/readback.yaml
+      - board/sim/readback.py
+
+env:
+  DAY: 2026-12-27
+  SUM: 528be116e0409f1f5bd598a309bbae329959d6636381f6a293a097ab0e3b7a98
+  RUN: 52249893294
+  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  readback:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: ${{ env.DAY }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: get openxc7 and an older build
+        run: |
+          f=openxc7-toolchain-linux-x86-64-${DAY//-/}.tgz
+          curl -fsSLO https://github.com/openXC7/distribution/releases/download/$DAY/$f
+          echo "$SUM  $f" | sha256sum -c
+          mkdir -p ~/openxc7 && tar xzf $f -C ~/openxc7
+          echo ~/openxc7/bin >> $GITHUB_PATH
+          gh run download $RUN -n details_arty -D board/build
+          gh run download $RUN -n bench_arty -D board/build
+          cd board/build && python3 -m zipfile -e bench_arty.pyz arty && find . -type f | head -40
+      - name: circuit
+        run: |
+          cd board && s=0; time make BOARD=arty -o build/arty/net.json -o build/arty/board.bit build/arty/readback.v || s=1
+          cut -c 1-300 build/arty/readback.txt | head -300; exit $s
+      - name: checks
+        run: |
+          cd board && make BOARD=arty COMMIT=$(jq -r .commit build/arty/build.json) SIM=readback -j 4 -k -O \
+            -o build/arty/net.json -o build/arty/board.bit build/arty/core.txt
