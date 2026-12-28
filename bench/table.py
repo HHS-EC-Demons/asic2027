@@ -83,7 +83,7 @@ def ours(file, run):
             low, most = short(min(float(r["number"]) for r in some), unit), short(max(float(r["most"]) for r in some), unit)
             got = f"{low} to {most} {unit}" if unit in ("ns", "edges") and low != most else f"{low} {unit}"
         out.append({"benchmark": benchmark, "design": "asic2027", "number": got or "none", "counted": counted, "pads": pads,
-                    "ran on": "simulation", "file": f"run {run}" if run else "", "why": stop,
+                    "ran on": "simulation", "file": f"run {rs[0].get('run') or run}" if run else "", "why": stop,
                     "program": max((r.get("program") or "" for r in rs), key=len)})
     return out
 
@@ -137,7 +137,7 @@ def tables(file, run):
         us, top = best([r for r in mine if r["benchmark"] == b]), best([r for r in field if r["benchmark"] == b])
         if b in NEITHER or not (us or top):
             continue
-        number = us and (f"[{us['number']}]({link(us, repos)})" if us not in measured else us["number"])
+        number = us and (f"[{us['number']}]({link(us, repos)})" if us not in measured or us["file"] != f"run {run}" else us["number"])
         files = [f"[{os.path.basename(p)}](../{p})" for p in (us or {}).get("program", "").split()]
         lone = us and next((r["number"] for r in measured if r["counted"] == us["counted"].replace("six guesses", "one thread") and r is not us), "")
         ways = [f"while one thread takes {lone}"] if lone else []
