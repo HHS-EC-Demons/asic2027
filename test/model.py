@@ -409,7 +409,8 @@ class Model:
 
     def turned(self, th, c):
         """play has got to other wires since a burst looked, so another level on ck is no edge"""
-        return th.mode.tape and th.swap[0] != c and th.r[PINS] >> 7 & 7 == 5 and self.step[3] and th.looked < self.step[0]
+        on_tape = th.mode.tape and th.swap[0] != c and th.r[PINS] >> 7 & 7 == 5
+        return on_tape and self.step[3] and th.looked < self.step[0]
 
     def port(self, th, c):
         """run a burst for one clock, False is a failed claim"""
