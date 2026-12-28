@@ -98,7 +98,7 @@ later:  mov x, REST
 mark:   mov h, still
         st y, [ROUND]
         mark uio0
-        rewind 2                # only sets how fast play catches up
+        rewind 1                # ethernet needs every clock
         mode tape limit
         mov q, REST
         do 1 { now: }
@@ -113,9 +113,13 @@ mark:   mov h, still
         jmp ether
 
 live:   mode tape limit
+        mark uio0
+        rewind 8                # catches up between frames
         mov x, live
         mov q, -1
         do 1 { edge: get }
+        mark uio0
+        rewind 1
 ether:  mov h, x
         mov p, 4                # from one bit into next, past an edge between bits
         mov q, 3                # and an edge soon after
