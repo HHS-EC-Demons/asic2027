@@ -1,0 +1,117 @@
+# Benchmarks
+
+Numbers of our chip come from simulation of our Verilog or from our layout and none comes from a board, while many numbers of other teams do. A higher number is better for rates, counts, shares and clock, and a lower number is better for times, steps, edges moved, cells and power.
+
+<!-- best -->
+Ours is ahead in 15 benchmarks, another design is ahead in 8, 5 are level and 3 are counted apart. Rates and times of ours come from [run 52262929703](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703).
+
+| benchmark | ours | best of others | ahead |
+| --- | --- | --- | --- |
+| uart send | 30 Mbaud, 15 bytes with no gap in one format, [uart_fast.s](../bench/uart_fast.s) | 7.5 Mbaud, fastest setting whose test passes, [Chameleon][1] in simulation | ours |
+| uart receive | 12 Mbaud, 14 bytes with no gap from senders 3% off in one format from tape, [uart_fast_rx.s](../bench/uart_fast_rx.s) | 3.75 Mbaud, fastest setting whose test passes, [Chameleon][1] in simulation | ours |
+| uart on one clock | 30 Mbaud, one chip talks to itself with no gap between 15 bytes, [uart_fast_rx.s](../bench/uart_fast_rx.s), [uart_fast.s](../bench/uart_fast.s) | 30 Mbaud, one chip talks to itself on one clock, [Chameleon][1] in simulation | same |
+| spi controller | 30 MHz, bytes both ways in four modes by two threads, [spi_fast.s](../bench/spi_fast.s) | 25 MHz, its highest rate, [Four harts][2] in simulation | ours |
+| spi target | 18 MHz, answers fast read of a flash, [flash_guess.s](../programs/flash_guess.s) | 5.9 MHz, its highest rate, [Four harts][2] in simulation | ours |
+| dual spi | 60 Mbit/s, reads a flash on two wires, [quad_ctrl.s](../programs/quad_ctrl.s) | none published |  |
+| quad spi | 120 Mbit/s, reads and writes a flash on four wires, at most 48 words a burst, [quad_fast.s](../bench/quad_fast.s) | 60 Mbit/s, four wires at 15 MHz with a flash chip, [PRISM][3] on an FPGA | ours |
+| i2c controller | 2.14 MHz, a memory answers and no byte is wrong, [i2c_multi.s](../programs/i2c_multi.s) | 1.67 MHz, fastest setting whose test passes, [Chameleon][1] in simulation | ours |
+| i2c by its standard | 1 MHz, keeps every time of a standard for 1 MHz, [i2c_multi.s](../programs/i2c_multi.s) | 0.625 MHz, fastest which keeps every time of its standard, [Chameleon][4] in simulation | ours |
+| i2c target | 1.2 MHz, answers as a memory of 256 bytes, [i2c_eeprom.s](../programs/i2c_eeprom.s) | 0.833 MHz, safe at every phase of its clock, [Chameleon][1] in simulation | ours |
+| can | 1.25 Mbit/s, hears frames of senders 0.5% off, [can.s](../programs/can.s) | 1 Mbit/s, 2000 of 2000 frames right with a controller of an ESP32, [Escapement][5] on an FPGA | ours |
+| usb | 12 Mbit/s, a keyboard at full speed answers its host, [usb_fs_kbd.s](../programs/usb_fs_kbd.s) | 12 Mbit/s, host and device on two engines, [Vernier 64][6] on an FPGA | same |
+| ethernet | 10 Mbit/s, sends frames of 14 to 256 bytes, [eth.s](../programs/eth.s) | 10 Mbit/s, sent 200 of 200 frames and received 69 of 69, [Escapement][7] on an FPGA | same |
+| jtag host | 20 MHz, scans of two devices, tdo read on a next fall, [jtag_fast.s](../bench/jtag_fast.s) | 10 MHz, read a Zynq chip, [PRISM][3] on an FPGA | ours |
+| jtag target | 2.5 MHz, scans of a chain and a walk through all states, [jtag_tap_fast.s](../bench/jtag_tap_fast.s) | 1.7 MHz, a debug probe started 100 of 100 times, [Four harts][2] on an FPGA | ours |
+| swd host | 15 MHz, reads and writes of a port, each burst starts at once, [swd_fast.s](../bench/swd_fast.s) | 8.3 MHz, its highest rate, [Cleo][8] in simulation | ours |
+| swd target | 4 MHz, reads and writes by a probe, [swd_target.s](../programs/swd_target.s) | 1.2 MHz, its highest rate, [Four harts][2] in simulation | ours |
+| host link | 10 Mbit/s, random words written then read back | 199.9 Mbit/s, bursts of 4096 words on four wires, [Wirelingo][9] in simulation | theirs |
+| answer | 33.4 to 50.0 ns, armed before an edge comes | 70 to 90 ns, 3 to 4 clocks from an input edge to an output edge, [Cleo][8] in simulation | ours |
+| first answer | [67.1 to 82.9 ns](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52278362316), from last bit of read status to a flash reply by six guesses, [flash_guess.s](../programs/flash_guess.s), while one thread takes 367.4 to 383.3 ns | none published |  |
+| aimed answer | 0.0 to 16.6 ns, a change aimed ahead at an edge of a 1 MHz clock, how far off | 20 ns, a reply aimed ahead of a clock edge, [Four harts][2] on an FPGA | ours |
+| output step | 16.7 ns, least change of a pulse | 0.23 ns, typical corner of its layout, [Vernier 256][10] in a layout | theirs |
+| input step | 16.6 ns, spread of measured times of an edge | 0.4 ns, step of an edge time, [Vernier 64][11] in a layout | theirs |
+| reload | 0 edges, 20 reloads beside two waves and a uart, edges moved | 0 clocks, no edge of a sound moved during five reloads, [Lyrebird][12] in a layout | same |
+| reload time | 203 us, 46 instructions come from a host at 7.5 Mbit/s and start | none published |  |
+| programs at once | [14](../src/top.v), threads on one shared pipeline | 14, threads on one shared pipeline, [Moirai][13] | same |
+| programs | [155](../programs), programs | 345, programs, [Loom][14] | theirs |
+| first run | [13 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52057428225), unfamiliar protocols before any test had run | 24 of 24, invented exchanges, [protocol-emulator][15] on an FPGA | counted apart |
+| last run | [33 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52068053287), unfamiliar protocols after repairs | 48 of 48, 16 known and 32 invented, [Lyrebird][12] in simulation | counted apart |
+| naming | [840 of 864](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52339958698), made traffic of nine protocols named by our chip alone, while 22 cases got no name and 2 a wrong one | 400 of 400, random line codes named by a PC, [Tessera][16] in simulation | counted apart |
+| hidden recordings | [195 of 320](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253277600), recordings of nine protocols with protocol, wires and rate hidden, first result, and 2 got a wrong name | none published |  |
+| recordings | not measured | 373 of 407, a program for a known protocol hears all words sigrok hears, [Chameleon][17] in simulation |  |
+| faults | [172 of 200](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52248781625), changes of one symbol drawn at random, of which 9 change nothing or build no chip | 3229 of 3474, 245 change nothing, [Lyrebird][12] in simulation | theirs |
+| clock | [63.1 MHz](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414), slow corner and 94.4 typical | 65.3 MHz, slow corner and 106.1 typical, [Moirai][13] in a layout | theirs |
+| cells | [40096](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414), standard cells | 32312, standard cells, [Vernier 64][11] in a layout | theirs |
+| power | [8.89 mW](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52340811609), sends a uart at 50 MHz as Escapement does, since 37.8 mW in our layout report assume activity on every net and compare with no other design | 3.13 mW, sends a UART at 50 MHz, [Escapement][18] in a layout | theirs |
+
+[1]: https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/rates.md
+[2]: https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/README.md
+[3]: https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
+[4]: https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/tools/chameleon/speed/table.md
+[5]: https://github.com/parthDOOM/escapement/blob/2d7987a3d1c85ea2be36579b974bfd599c045d5f/fpga/esp32/README.md
+[6]: https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/docs/results.md
+[7]: https://github.com/parthDOOM/escapement/blob/2d7987a3d1c85ea2be36579b974bfd599c045d5f/fpga/tangprimer25k/README.md
+[8]: https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/README.md
+[9]: https://github.com/josusanmartin/wirelingo/blob/1979e4cb94c25347b3cf7331208c77603f3f3281/docs/info.md
+[10]: https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/README.md
+[11]: https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/README.md
+[12]: https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/README.md
+[13]: https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/README.md
+[14]: https://github.com/thomasgilbert481/tt_um_loom/blob/48c6a5d7ef1121d659829f6987852efcf1ac4fec/README.md
+[15]: https://github.com/MarcosAsh/protocol-emulator/blob/7cba4d36e0e73b7f309a75f43bc9c4984e66ebc3/README.md
+[16]: https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
+[17]: https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/recordings.md
+[18]: https://github.com/parthDOOM/escapement/blob/2d7987a3d1c85ea2be36579b974bfd599c045d5f/docs/15-POWER.md
+<!-- end best -->
+
+## Counted apart
+
+Two teams measured different things in these benchmarks, so neither is ahead.
+
+<!-- apart -->
+| benchmark | ours | best of others |
+| --- | --- | --- |
+| naming | our chip names a protocol, each wire and a rate alone, on wires in an unknown order | a PC finds a random line code and a rate in what a chip recorded after a hint with a first byte |
+| recordings | our chip gets no protocol, no wires and no rate, and a recording counts once all three have a true name | a program for a known protocol is loaded, and a recording counts once no message is lost |
+| first run | 33 protocols without a program of ours, counted before any test had run, and 20 had a mistake in a program or in a test of ours | 24 exchanges written with a simulator at hand, counted at a first run on a board |
+| last run | 33 protocols without a program of ours | 16 known protocols and 32 invented ones |
+<!-- end apart -->
+
+## Where we are behind
+
+| benchmark | why |
+|---|---|
+| host link | one wire each way at a sixth of our clock, and [isa.md](isa.md#host-port) allows an eighth, while Wirelingo moves four wires on each of its clocks |
+| output step, input step | an edge of ours sits on a grid of one clock, while these designs delay an edge inside one clock with a row of gates |
+| programs | Loom counts more small programs |
+| faults | 19 of 191 real changes in [faults.csv](faults.csv) passed every quick test and proof, and 11 of these only change a level right after reset |
+| clock | we stopped once our layout met 60 MHz with 0.8 ns to spare, while Moirai compared more than 80 layouts for speed |
+| cells | 14 threads need more room than two engines |
+| power | a clock feeds all 14 threads at all times, so 8.85 of 8.89 mW flow with nothing to do |
+
+## Power
+
+| load | clock | power |
+|---|---|---|
+| no thread runs | 50 MHz | 8.85 mW |
+| one thread sends a uart at 115200 baud | 50 MHz | 8.89 mW |
+| one thread sends a uart at 115200 baud | 60 MHz | 10.67 mW |
+| 14 threads compute with no pause | 60 MHz | 17.44 mW |
+| activity assumed on every net | 60 MHz | 37.8 mW |
+
+[Run 52340811609](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52340811609) simulates gates of our [layout 52296436414](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414) for 200 us of each load and adds up what every net does at a typical corner, but a last line comes from a layout report, whose tools assume how often a net changes.
+
+## How to repeat a number
+
+```
+pip install -r test/requirements.txt
+python3 bench/run.py --only "jtag target,swd host"
+python3 bench/run.py
+python3 bench/table.py bench/rates.csv --into docs/benchmarks.md
+```
+
+An outside model of each other end checks every bit, and a setting counts once all tries at this setting and at every slower one pass.
+
+`test_flash` in [run 52338996786](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52338996786) gives same first answer times as our table, 67 to 83 ns with six guesses and 367 to 383 ns with one thread.
+
+[benchmarks.csv](benchmarks.csv) holds every number we found with a link to its source, among these all numbers of 14 other teams at one fixed commit each, read on December 28, 2026, known parts such as RP2040, our numbers with 10 ns more in each pad and a first setting which fails.

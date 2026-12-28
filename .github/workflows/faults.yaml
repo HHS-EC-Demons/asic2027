@@ -1,0 +1,124 @@
+name: faults
+
+# how many of 200 random one symbol changes some test or proof catches
+on:
+  push:
+    branches: [signals]
+    paths:
+      - bench/faults.py
+      - .github/workflows/faults.yaml
+
+jobs:
+  alike:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - shell: bash     # so a crash is not hidden by tee
+        run: python3 bench/faults.py alike ${{ matrix.part }}/8 | tee alike_${{ matrix.part }}.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutants-alike-${{ matrix.part }}
+          path: alike_*.txt
+
+  hunt:
+    needs: alike
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mutants-alike-*
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r test/requirements.txt
+      - shell: bash
+        run: python3 bench/faults.py quick ${{ matrix.part }}/8 alike_*.txt | tee part_${{ matrix.part }}.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutants-quick-${{ matrix.part }}
+          path: part_*.txt
+
+  prove:
+    needs: hunt
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mutants-*
+          merge-multiple: true
+      - shell: bash
+        run: python3 bench/faults.py proof 0/1 alike_*.txt part_*.txt | tee proof_0.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutants-proof-0
+          path: proof_*.txt
+
+  again:
+    needs: prove
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mutants-*
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r test/requirements.txt
+      - shell: bash
+        run: python3 bench/faults.py slow ${{ matrix.part }}/6 alike_*.txt part_*.txt proof_*.txt | tee slow_${{ matrix.part }}.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutants-slow-${{ matrix.part }}
+          path: slow_*.txt
+
+  count:
+    needs: again
+    if: always()
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mutants-*
+          merge-multiple: true
+      - run: python3 bench/faults.py count 0/1 alike_*.txt part_*.txt proof_*.txt slow_*.txt

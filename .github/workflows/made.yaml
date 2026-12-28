@@ -1,0 +1,63 @@
+name: made
+
+# plays made traffic of nine protocols to our chip, then compares each name with one from our C copy of this chip
+on:
+  push:
+    branches: [signals]
+    paths:
+      - signals/made.py
+      - signals/traffic.py
+      - signals/said.py
+      - docs/signals/made_copy.csv
+      - .github/workflows/made.yaml
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: signals/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play
+          path: signals/obj/play
+
+  made:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: play
+          path: signals/obj
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: |
+          chmod +x signals/obj/play
+          /usr/bin/python3 signals/made.py --long 1 --part ${{ matrix.part }}/4 --out made${{ matrix.part }}.csv
+      - uses: actions/upload-artifact@v7
+        with:
+          name: made${{ matrix.part }}
+          path: made*.csv
+
+  table:
+    needs: made
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: made*
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: /usr/bin/python3 signals/made.py --table made*.csv $(ls docs/signals/made_copy.csv 2> /dev/null | sed 's/^/--copy /')
+      - run: awk 'FNR > 1 || NR == 1' made*.csv

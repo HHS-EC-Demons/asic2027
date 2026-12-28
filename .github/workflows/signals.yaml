@@ -1,0 +1,132 @@
+name: signals
+
+# plays recordings of real devices to our chip
+on:
+  push:
+    branches: [signals]
+    paths:
+      - signals/**
+      - '!signals/made.py'
+      - '!signals/traffic.py'
+      - '!signals/causes.py'
+      - '!signals/facts.py'
+      - '!signals/resets.py'
+      - '!signals/known.py'
+      - '!signals/totals.py'
+      - '!signals/look.py'
+      - '!signals/clean.s'
+      - '!signals/deep*.s'
+      - '!signals/*_tap.s'
+      - programs/nine.s
+      - .github/workflows/signals.yaml
+
+env:
+  DUMPS: 0ad13477abc959d37fc9a5acbd23901c371c9c76
+  TESTS: fc52cda196a4ee9fa536393dacd58eacde1f0754
+  DECODERS: 71f451443029322d57376214c330b518efd84f88
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: signals/build.sh
+      - name: how fast it runs
+        run: |
+          /usr/bin/python3 signals/replay.py --frames > frames
+          : > changes
+          time signals/obj/play frames changes 12000000 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play
+          path: signals/obj/play
+
+  replay:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-dumps
+          ref: ${{ env.DUMPS }}
+          path: dumps
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-test
+          ref: ${{ env.TESTS }}
+          path: sigrok-test
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libsigrokdecode
+          ref: ${{ env.DECODERS }}
+          path: decoders
+      - uses: actions/download-artifact@v8
+        with:
+          name: play
+          path: signals/obj
+      - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
+      # same chip, program and levels give same answers, so an earlier play counts again
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: kept${{ matrix.part }}-${{ github.run_id }}
+          restore-keys: kept${{ matrix.part }}-
+      - run: |
+          chmod +x signals/obj/play
+          /usr/bin/python3 signals/replay.py dumps sigrok-test --reader nine --rest 0.1 \
+            --part ${{ matrix.part }}/12 --out part${{ matrix.part }}.csv
+        env:
+          SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: signals/obj/kept
+          key: kept${{ matrix.part }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part${{ matrix.part }}
+          path: part*.csv
+
+  table:
+    needs: replay
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-dumps
+          ref: ${{ env.DUMPS }}
+          path: dumps
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-test
+          ref: ${{ env.TESTS }}
+          path: sigrok-test
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libsigrokdecode
+          ref: ${{ env.DECODERS }}
+          path: decoders
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part*
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
+      - run: /usr/bin/python3 signals/replay.py --table part*.csv
+      - name: why some have no right name
+        run: |
+          awk 'FNR > 1 || NR == 1' part*.csv > all.csv
+          /usr/bin/python3 signals/causes.py all.csv dumps sigrok-test --out nine.csv
+          cat nine.csv

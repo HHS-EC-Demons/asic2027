@@ -1,0 +1,201 @@
+place,change,end
+thread.v:248,| to &,mutant:questions
+top.v:113,| to &,mutant:questions
+core.v:370,"& to |, 2",mutant:questions
+thread.v:225,"& to |, 2",mutant:questions
+thread.v:148,"== to !=, 2",mutant:questions
+core.v:686,| to &,mutant:questions
+thread.v:491,1'b0 to 1'd1,mutant:questions
+host.v:159,no h_dmem_wr <= (cmd == C_WR);,test
+core.v:313,~ to nothing,mutant:questions
+core.v:632,no m_tid <= 4'd0;,"proof, ids_in_range"
+tape.v:168,no live <= 1'b1;,mutant:questions
+host.v:171,1'b0 to 1'd1,"missed, no proof after reset"
+thread.v:332,no fill <= 1'b0;,mutant:questions
+core.v:299,& to |,mutant:questions
+thread.v:327,== to !=,mutant:questions
+core.v:220,== to !=,mutant:questions
+core.v:554,1'b0 to 1'd1,alike after reset
+thread.v:326,| to &,mutant:questions
+thread.v:447,"~ to nothing, 2",mutant:questions
+thread.v:452,if to if not,mutant:questions
+alu.v:32,if to if not,mutant:questions
+core.v:582,"no {q_in, q_out, q_at} <= 5'd0;",alike after reset
+thread.v:223,"& to |, 3",mutant:questions
+core.v:642,no m_over <= (t_hs == 2'd2) & ~x_io;,mutant:questions
+core.v:690,if to if not,mutant:questions
+core.v:219,"& to |, 2",mutant:questions
+thread.v:460,no woke <= 1'b0;,mutant:questions
+thread.v:212,3'd3 to 3'd4,mutant:questions
+thread.v:422,no ph <= ~it_end;,mutant:questions
+host.v:106,"no {h_imem, h_dmem_rd, h_dmem_wr, h_push, h",mutant:questions
+tape.v:86,no mptr <= 9'd0;,"missed, no proof after reset"
+core.v:684,no h_rdata <= 16'd0;,alike after reset
+tape.v:120,"1'b0 to 1'd1, 2",mutant:questions
+thread.v:423,1'b0 to 1'd1,mutant:questions
+core.v:343,no x_v <= d_v & (d_host | ~die[d_tid]);,mutant:questions
+core.v:404,3'd6 to 3'd7,mutant:questions
+thread.v:383,4'd1 to 4'd2,mutant:questions
+thread.v:303,== to !=,mutant:questions
+host.v:81,3'd4 to 3'd5,mutant:questions
+tape.v:134,no e <= 16'd0;,"missed, no proof after reset"
+core.v:151,"& to |, 2",mutant:questions
+tape.v:104,~ to nothing,mutant:questions
+core.v:219,"== to !=, 2",mutant:questions
+thread.v:371,no rc <= 3'd0;,"missed, no proof after reset"
+core.v:298,4'd12 to 4'd13,mutant:questions
+core.v:368,& to |,mutant:questions
+core.v:282,4'd7 to 4'd8,mutant:questions
+thread.v:312,& to |,mutant:questions
+tape.v:126,"& to |, 2",mutant:questions
+host.v:158,== to !=,mutant:questions
+core.v:372,3'd6 to 3'd7,mutant:questions
+core.v:265,1'b0 to 1'd1,"proof, read_right"
+mem.v:32,1'b0 to 1'd1,"missed, no proof after reset"
+host.v:89,if to if not,mutant:questions
+host.v:155,if to if not,mutant:questions
+thread.v:477,if to if not,mutant:questions
+core.v:586,5'd1 to 5'd2,mutant:questions
+thread.v:257,"~ to nothing, 2",mutant:questions
+host.v:131,2'd1 to 2'd2,mutant:questions
+tape.v:116,"~ to nothing, 4",mutant:questions
+tape.v:138,"no {tl, tw, wide, other} <= 10'd0;",mutant:questions
+thread.v:341,no dr <= 16'd0;,"missed, no proof after reset"
+tape.v:123,~ to nothing,mutant:questions
+host.v:141,1'b0 to 1'd1,"missed, no proof after reset"
+thread.v:205,~ to nothing,mutant:questions
+core.v:55,if to if not,mutant:questions
+core.v:387,| to &,mutant:questions
+thread.v:426,if to if not,mutant:questions
+core.v:425,& to |,mutant:questions
+thread.v:237,"& to |, 2",mutant:questions
+thread.v:446,if to if not,mutant:questions
+host.v:120,no cnt <= cnt + 5'd1;,mutant:questions
+core.v:324,3'd1 to 3'd2,mutant:questions
+core.v:283,3'd2 to 3'd3,mutant:questions
+core.v:500,"& to |, 3",mutant:questions
+thread.v:233,| to &,mutant:questions
+host.v:117,no miso <= 1'b0;,"missed, no proof after reset"
+thread.v:325,5'd0 to 5'd1,mutant:questions
+thread.v:443,no ph <= has_b;,mutant:questions
+core.v:549,& to |,mutant:questions
+thread.v:221,& to |,mutant:questions
+thread.v:225,== to !=,mutant:questions
+host.v:168,5'd7 to 5'd8,mutant:questions
+core.v:677,"| to &, 3","missed, no proof after reset"
+core.v:585,no wp[q_n] <= wp[q_n] + 5'd1;,mutant:questions
+core.v:490,~ to nothing,test_fair
+host.v:101,no h_wdata <= 16'd0;,"missed, differs 40 clocks after reset, u_core.u_dmem.ram.A_DIN[15]"
+host.v:128,no h_dmem_wr <= 1'b0;,"missed, no proof after reset"
+core.v:401,"| to &, 7",mutant:questions
+core.v:337,5'd0 to 5'd1,"missed, no proof after reset"
+thread.v:213,^ to |,mutant:questions
+core.v:392,"| to &, 6",mutant:questions
+thread.v:384,no z <= wb_data;,mutant:questions
+thread.v:370,"& to |, 3","missed, no proof after reset"
+thread.v:176,^ to |,mutant:questions
+thread.v:252,& to |,mutant:questions
+thread.v:462,no pc <= h;,mutant:questions
+core.v:549,"| to &, 2",mutant:questions
+core.v:637,no m_v <= (x_ok & x_wr) | x_copy;,mutant:questions
+host.v:115,no ph   <= 2'd0;,mutant:questions
+core.v:404,| to &,mutant:questions
+core.v:692,no h_rdata <= dm_q;,mutant:questions
+thread.v:233,~ to nothing,mutant:questions
+core.v:457,1'b0 to 1'd1,mutant:questions
+thread.v:164,"& to |, 2",mutant:questions
+core.v:533,& to |,mutant:questions
+core.v:633,no m_dst <= 4'd0;,"missed, no proof after reset"
+thread.v:255,| to &,mutant:questions
+core.v:584,"no {q_in, q_out, q_at} <= {q_w, q_r, q_n};",mutant:questions
+thread.v:258,16'd0 to 16'd1,mutant:questions
+core.v:151,& to |,mutant:questions
+core.v:367,"== to !=, 3",mutant:questions
+thread.v:149,== to !=,mutant:questions
+thread.v:164,"~ to nothing, 2",mutant:questions
+thread.v:139,~ to nothing,"missed, no proof after reset"
+core.v:635,16'd0 to 16'd1,alike after reset
+core.v:118,== to !=,mutant:questions
+core.v:639,no m_mem <= is_ld | y_pull;,mutant:questions
+core.v:262,no d_v <= (s_go & ~die[s_tid]) | h_rgo | c_,mutant:questions
+core.v:408,~ to nothing,mutant:questions
+thread.v:451,"& to |, 3",mutant:questions
+core.v:401,"| to &, 5",mutant:questions
+core.v:283,== to !=,mutant:questions
+tape.v:81,1'b0 to 1'd1,mutant:questions
+core.v:390,& to |,mutant:questions
+core.v:370,& to |,mutant:questions
+thread.v:358,no pc <= load_pc;,mutant:questions
+tape.v:83,no lv <= 4'd0;,alike after reset
+tape.v:74,1'b0 to 1'd1,mutant:questions
+core.v:282,"== to !=, 2",mutant:questions
+core.v:369,"& to |, 3",mutant:questions
+thread.v:335,no late <= 1'b0;,mutant:questions
+tape.v:165,+ to -,mutant:questions
+core.v:387,"& to |, 2",mutant:questions
+thread.v:439,& to |,mutant:questions
+thread.v:400,no hs <= H_OUT;,mutant:questions
+core.v:580,32'hedb88320 to 32'd3988292385,mutant:questions
+thread.v:163,& to |,mutant:questions
+core.v:389,& to |,mutant:questions
+wires.v:53,& to |,mutant:questions
+host.v:151,if to if not,mutant:questions
+thread.v:428,no rem <= rem_n;,mutant:questions
+family.v:30,- to +,alike
+core.v:487,16'd0 to 16'd1,alike
+thread.v:289,& to |,mutant:questions
+thread.v:368,no hs <= H_EMPTY;,test
+core.v:244,| to &,mutant:questions
+host.v:101,16'd0 to 16'd1,"missed, differs 19 clocks after reset, u_core.u_dmem.ram.A_DIN[0]"
+core.v:690,no h_valid <= 1'b1;,test_tape
+thread.v:385,no p <= wb_data;,mutant:questions
+thread.v:236,| to &,mutant:questions
+thread.v:234,- to +,mutant:questions
+thread.v:472,~ to nothing,mutant:questions
+core.v:398,"| to &, 2",mutant:questions
+core.v:350,no x_a <= d_a;,mutant:questions
+thread.v:270,3'd3 to 3'd4,mutant:questions
+family.v:40,== to !=,mutant:questions
+core.v:365,== to !=,mutant:questions
+host.v:93,16'd0 to 16'd1,"missed, no proof after reset, 7 registers may differ"
+thread.v:263,"& to |, 2",mutant:questions
+thread.v:419,1'b0 to 1'd1,mutant:questions
+wires.v:73,& to |,mutant:questions
+core.v:580,32'h0000a001 to 32'd40962,mutant:questions
+thread.v:443,if to if not,mutant:questions
+core.v:236,"& to |, 2",mutant:questions
+thread.v:404,if to if not,mutant:questions
+core.v:515,& to |,mutant:questions
+core.v:427,& to |,mutant:questions
+core.v:319,16'd1 to 16'd2,mutant:questions
+tape.v:104,no mlw  <= fresh ? lv_n : ~heard ? lv : (lo,mutant:questions
+core.v:684,16'd0 to 16'd1,alike after reset
+core.v:421,1'b1 to 1'd0,mutant:questions
+tape.v:126,"& to |, 3",mutant:questions
+thread.v:164,~ to nothing,mutant:questions
+host.v:95,1'b0 to 1'd1,"missed, differs 0 clocks after reset, uo_out[7]"
+thread.v:348,14'd0 to 14'd1,"missed, no proof after reset, 28 registers may differ"
+core.v:370,"== to !=, 2",mutant:questions
+thread.v:269,~ to nothing,mutant:questions
+tape.v:95,no wr <= wr1;,mutant:questions
+thread.v:452,~ to nothing,mutant:questions
+tape.v:122,"no left <= $signed({10'd0, by}));",no build
+thread.v:320,"~ to nothing, 2",mutant:questions
+thread.v:286,~ to nothing,mutant:questions
+core.v:294,- to +,mutant:questions
+core.v:550,& to |,test
+thread.v:463,1'b0 to 1'd1,mutant:questions
+thread.v:425,no lb <= ubit;,mutant:questions
+core.v:236,"& to |, 4",mutant:questions
+core.v:531,1'b0 to 1'd1,mutant:questions
+thread.v:344,no woke <= 1'b0;,"proof, woke_says_so"
+core.v:585,5'd1 to 5'd2,mutant:questions
+core.v:284,4'd0 to 4'd1,mutant:questions
+alu.v:31,^ to |,mutant:questions
+thread.v:453,& to |,mutant:questions
+thread.v:441,no hs  <= H_EMPTY;,mutant:questions
+thread.v:342,no w <= W_NONE;,"proof, wakes_for_room"
+tape.v:102,no moff <= fresh ? 17'd0 : past ? off : dt;,mutant:questions
+thread.v:245,"== to !=, 2",mutant:questions
+thread.v:245,"| to &, 2",mutant:questions
+thread.v:376,| to &,mutant:questions
