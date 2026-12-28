@@ -242,6 +242,15 @@ def one(args, case):
     return out
 
 
+def seconds(args, case):
+    """how long a recording plays, so long ones can start first"""
+    try:
+        record = records.Record(pathlib.Path(args.files[0], case.path))
+        return min(record.samples / record.rate, args.after)
+    except Exception:
+        return 0
+
+
 def safe(job):
     try:
         return one(*job)
@@ -306,9 +315,9 @@ def main():
         return print(frames(readers.READERS[args.reader], args.program), end="")
     if args.table:
         return table([r for f in args.files for r in csv.DictReader(open(f))])
-    chosen = choose.cases(*args.files)
+    chosen = [c for c in choose.cases(*args.files) if args.only in c.path]
     part, parts = map(int, args.part.split("/"))
-    todo = [c for c in chosen if args.only in c.path][part - 1::parts]
+    todo = sorted(chosen, key=lambda c: -seconds(args, c))[part - 1::parts]
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool, open(args.out or os.devnull, "w") as f:
         file, log = csv.DictWriter(f, FIELDS, restval=""), csv.DictWriter(sys.stdout, FIELDS, restval="")
         file.writeheader()
