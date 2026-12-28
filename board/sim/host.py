@@ -218,7 +218,7 @@ def main():
         got = whole(pack, where, "arty", 1, commit)
         assert got == ["openFPGALoader -b arty FILE"], got
         got = whole(pack, where, "acorn", 3, commit)
-        assert got == ["fuser /dev/ttyAMA0", "gpiodetect ", "openFPGALoader --cable libgpiod --pins 10:9:11:8 FILE",
+        assert got == ["fuser /dev/ttyAMA0", "gpiodetect", "openFPGALoader --cable libgpiod --pins 10:9:11:8 FILE",
                        *[f"pinctrl set {g} ip pd" for g in (8, 9, 10, 11)]], got
     print("both loaders gave right commands")
 
