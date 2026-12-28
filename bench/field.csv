@@ -182,7 +182,7 @@ naming,Resolve Research,37 of 40,a PC names a signal from what its chip recorded
 naming,Resolve Research,40 of 40,second round after its listener was improved,FPGA,README.md,
 naming,Tessera,400 of 400,random line codes named by a PC,simulation,README.md,
 naming,Chameleon,875 of 1000,random protocols a PC learned from recorded frames,simulation,docs/learning/README.md,
-recordings,Chameleon,373 of 407,knows which protocol and hears all that sigrok hears,simulation,docs/recordings.md,
+recordings,Chameleon,373 of 407,knows its protocol and hears all words sigrok hears,simulation,docs/recordings.md,
 recordings,Lyrebird,31 recordings,knows which protocol,simulation,docs/verification/real-captures.md,
 recordings,Escapement,21 devices,recordings of real devices played into its programs,simulation,README.md,
 cells,Vernier 256,47558,standard cells,layout,README.md,

@@ -240,7 +240,7 @@ naming,Resolve Research,37 of 40,a PC names a signal from what its chip recorded
 naming,Resolve Research,40 of 40,second round after its listener was improved,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/d7af8940d117d7e0c6d1ad11bbe7a7b267109826/README.md
 naming,Tessera,400 of 400,random line codes named by a PC,simulation,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
 naming,Chameleon,875 of 1000,random protocols a PC learned from recorded frames,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/docs/learning/README.md
-recordings,Chameleon,373 of 407,knows which protocol and hears all that sigrok hears,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/docs/recordings.md
+recordings,Chameleon,373 of 407,knows its protocol and hears all words sigrok hears,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/docs/recordings.md
 recordings,Lyrebird,31 recordings,knows which protocol,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/docs/verification/real-captures.md
 recordings,Escapement,21 devices,recordings of real devices played into its programs,simulation,,,,https://github.com/parthDOOM/escapement/blob/e16189eda4dc987ab72d5406f293320d560e6330/README.md
 faults,Vernier 256,1848 of 2190,42 did not compile and 300 have reasons,simulation,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/README.md
