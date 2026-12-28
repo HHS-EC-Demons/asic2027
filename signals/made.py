@@ -21,6 +21,7 @@ import replay
 import traffic
 
 BAUD, KBIT = [1000000, 921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600], [1000, 500, 250, 125, 100, 83.333]
+GAPS = [(0, 0), (0, 2), (0, 30)]        # bits between bytes of a uart
 ROLES = {"uart": {"tx": "data"}, "spi": {"cs": "cs", "sck": "clk"}, "i2c": {"scl": "scl", "sda": "sda"},
          "usb": {"dm": "dm", "dp": "dp"}, "eth": {"rd": "data"}, "jtag": {k: k for k in ("tdo", "tms", "tck", "tdi")},
          "swd": {"clk": "swclk", "dio": "swdio"}, "ps2": {"clk": "clk", "data": "data"}, "can": {"rx": "data"}}
@@ -34,7 +35,7 @@ def settings(kind, r):
     """what stays alike in one wave"""
     how = {"rest": r.choice([3e4, 2e5, 1e6])}
     if kind == "uart":
-        how |= {"baud": r.choice(BAUD), "flip": r.randrange(2), "gap": r.choice([(0, 0), (0, 2), (0, 30)])}
+        how |= {"baud": r.choice(BAUD), "flip": r.randrange(2), "gap": r.choice(GAPS)}
     elif kind == "spi":
         how |= {"half": r.choice([100, 250, 500, 1000, 5000]), "mode": r.randrange(4), "together": r.randrange(2)}
         how["together"] &= 1 - how["mode"] % 2      # a last edge which moves no data
@@ -154,6 +155,8 @@ def one(job):
     args, kind, seed, late, noise = job
     if args.bauds:
         BAUD[:] = map(int, args.bauds.split(","))
+    if args.gap:
+        GAPS[:] = [(0, args.gap)]
     at, end, truth, how = case(kind, seed, late, noise, args.ms, args.long and seed % 2)
     reader = readers.READERS[args.reader]
     words, _, _ = replay.play(args, replay.frames(reader, args.program), numpy.array(at, "u8"), end)
@@ -206,6 +209,7 @@ def main():
     p.add_argument("--most", type=int, default=-1, help="words until a play stops")
     p.add_argument("--kinds", default="", help="a few kinds with commas")
     p.add_argument("--bauds", default="", help="other rates of a uart with commas")
+    p.add_argument("--gap", type=int, default=0, help="most bits between bytes of a uart")
     p.add_argument("--reader", default="nine", choices=readers.READERS)
     p.add_argument("--program", help="another program file which answers in this reader's words")
     p.add_argument("--play", default=str(replay.HERE / "obj" / "play"))

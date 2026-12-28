@@ -1,7 +1,9 @@
 """one line per version and kind from files of made.py, python3 tune/sum.py files"""
-import csv, math, pathlib, sys
+import csv, math, pathlib, re, sys
 
 files = {pathlib.Path(f).stem: list(csv.DictReader(open(f))) for f in sorted(sys.argv[1:])}
+for r in (r for rows in files.values() for r in rows if rows[0]["kind"] == rows[-1]["kind"]):
+    r["kind"] = re.search(r"'baud': (\d+)|$", r["how"])[1] or r["kind"]        # one line for each rate of a uart
 kinds = list(dict.fromkeys(r["kind"] for rows in files.values() for r in rows))
 END = 99.0
 
