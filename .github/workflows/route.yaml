@@ -3,7 +3,7 @@ name: route
 # tries layout settings up to timing of finished wires
 on:
   push:
-    branches: [bus]
+    branches: [slew]
     paths:
       - .github/workflows/route.yaml
 
@@ -15,12 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: both12, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.12, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12, "REPAIR_HOLD_SETUP_MARGIN": 0.8}' }
-          - { name: both12_d61, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.12, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12, "REPAIR_HOLD_SETUP_MARGIN": 0.8, "PL_TARGET_DENSITY_PCT": 61}' }
-          - { name: both12_d63, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.12, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12, "REPAIR_HOLD_SETUP_MARGIN": 0.8, "PL_TARGET_DENSITY_PCT": 63}' }
-          - { name: both10, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.1, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.1, "REPAIR_HOLD_SETUP_MARGIN": 0.8}' }
-          - { name: both14, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.14, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.14, "REPAIR_HOLD_SETUP_MARGIN": 0.8}' }
-          - { name: both12_m5, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.12, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12, "REPAIR_HOLD_SETUP_MARGIN": 0.5}' }
+          - { name: d61, density: 61 }
+          - { name: d63, density: 63 }
+          - { name: d60_slew, density: 60, repair: true }
+          - { name: d61_slew, density: 61, repair: true }
+          - { name: d63_slew, density: 63, repair: true }
+          - { name: d64_slew, density: 64, repair: true }
     env:
       PDK: ihp-sg13cmos5l
       # timing reports halfway cannot handle two silicon corners, so these steps are left out,
@@ -29,9 +29,14 @@ jobs:
         {"GRT_LAYER_ADJUSTMENTS": [1, 0.5, 0.2, 0.2, 1], "PL_ROUTABILITY_DRIVEN": 1, "CTS_APPLY_NDR": "none",
         "PNR_CORNERS": ["nom_slow_1p08V_125C", "nom_fast_1p32V_m40C"], "DRT_SAVE_DRC_REPORT_ITERS": 1,
         "FP_OBSTRUCTIONS": [[1679.5, 0, 1724.16, 198], [1679.5, 511, 1724.16, 710.64]],
+        "PL_RESIZER_HOLD_SLACK_MARGIN": 0.12, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12, "REPAIR_HOLD_SETUP_MARGIN": 0.8,
         "meta": {"substituting_steps": {"OpenROAD.STAMidPNR*": null,
         "OpenROAD.ResizerTimingPostCTS": "Project.RepairPlacedTiming",
         "OpenROAD.ResizerTimingPostGRT": "Project.RepairTiming"}}}
+      # repairs slow edges once more, now with routed lengths
+      REPAIR: >-
+        {"RUN_POST_GRT_DESIGN_REPAIR": 1,
+        "meta": {"substituting_steps": {"OpenROAD.RepairDesignPostGRT": "Project.RepairRoutedDesign"}}}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -48,11 +53,10 @@ jobs:
           pip install -r tt/requirements.txt librelane==3.1.0
           sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.STAPostPNR"|' tt/project.py
           grep -c "to OpenROAD.STAPostPNR" tt/project.py
-          jq --argjson base "$BASE" '. * $base * ${{ matrix.set }}' src/config.json > c.json && mv c.json src/config.json
-      - name: change thread count
-        if: matrix.threads
-        run: |
-          sed -i 's/SLOTS = 16/SLOTS = ${{ matrix.threads }}/' src/top.v
+          jq --argjson base "$BASE" '. * $base * {"PL_TARGET_DENSITY_PCT": ${{ matrix.density }}}' src/config.json > c.json && mv c.json src/config.json
+      - name: repair routed nets
+        if: matrix.repair
+        run: jq --argjson more "$REPAIR" '. * $more' src/config.json > c.json && mv c.json src/config.json
       - name: run
         run: |
           ./tt/tt_tool.py --create-user-config --pdk $PDK
