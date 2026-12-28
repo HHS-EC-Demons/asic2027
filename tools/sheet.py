@@ -272,35 +272,47 @@ class Sheet:
             m = re.fullmatch(r"([a-z]\w*):(\d+)(?:\*(\w+)([+-]\d+)?)?(?:=(\S+))?", item)
             if not m:
                 raise Mistake(f"cannot read {item}, write name:bits, name:bits=5 or name:bits*count")
-            f = Field(m[1], int(m[2]))
+            f = Field(m[1], int(m[2]) if len(m[2]) < 4 else 0)
             if not 1 <= f.bits <= 32:
-                raise Mistake(f"{f.name} has {f.bits} bits, use 1 to 32")
+                raise Mistake(f"{f.name} has {m[2]} bits, use 1 to 32")
+            if f.name in ("check", "memory") or any(f.name == g.name for g in out):
+                raise Mistake(f"name {f.name} is taken")
             if self.char and f.bits % self.char:
                 raise Mistake(f"{f.name} has {f.bits} bits, which is no whole number of characters")
             names = sent if sent is not None else {g.name: g for g in out if g.name}
             if m[3]:
-                if m[3].isdigit():
-                    f.times = (None, int(m[3]))
-                elif m[3] in names:
-                    f.times = (m[3], int(m[4] or 0))
+                if m[3][0].isdigit() and not m[4]:
+                    f.times = (None, number(m[3], 1, 999))
+                elif m[3] in names and names[m[3]].times is None:
+                    f.times = (m[3], number(m[4] or "0", -999, 999))
+                    if self.fewest(f, names[m[3]]) < 0:
+                        raise Mistake(f"{f.name} would come fewer than 0 times")
                 else:
-                    raise Mistake(f"{m[3]} has to come before {f.name}")
+                    raise Mistake(f"{m[3]} is no number and no field before {f.name}")
             if sent is not None:
                 if not m[5]:
                     raise Mistake(f"{f.name} of a reply needs = and what a device answers")
                 f.expr = terms(m[5], sent)
                 f.value = constant(f, sent)
             elif m[5] and ".." in m[5]:
-                a, b = m[5].split("..")
-                f.low, f.high = number(a), number(b)
+                a, b = m[5].split("..", 1)
+                f.low, f.high = number(a, 0, f.mask), number(b, 0, f.mask)
+                if f.low > f.high:
+                    raise Mistake(f"{m[5]} runs backwards")
             elif m[5]:
-                f.value = number(m[5]) & f.mask
+                f.value = number(m[5], 0, f.mask)
+            if sent is None and f.times and m[5]:
+                raise Mistake(f"{f.name} comes many times, so no value can follow")
             out.append(f)
         if sum(f.times is not None for f in out) > 1:
             raise Mistake("a frame can repeat one field only")
         if self.char and any(f.bits % self.char for f in out):
             raise Mistake(f"check has {self.check.bits} bits, which is no whole number of characters")
         return out
+
+    @staticmethod
+    def fewest(f, count):
+        return (count.low if count.value is None else count.value) + f.times[1]
 
     def words(self, f, count=None):
         """how often a field comes, for one count or as fewest and most"""
