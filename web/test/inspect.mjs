@@ -156,9 +156,10 @@ async function move(browser) {
   const page = await open(browser, 640, 400, { quiet }), check = (good, text) => good || fault(`moving page ${text}`);
   await page.goto(`${home}chip/`);
   await page.waitForFunction(() => document.getElementById("scene").bench?.shut === false, null, { timeout: 180000 });
-  const was = await page.evaluate(() => document.getElementById("scene").bench.clock);
-  await page.waitForFunction((was) => document.getElementById("scene").bench.clock > was, was, { timeout: 60000 }).catch(() => fault("moving page stands still"));
-  // from here time runs by hand, since a slow computer would need minutes for these seconds
+  // a slow computer like one of GitHub gets a calm page, any other one moves by itself
+  const [calm, was] = await page.evaluate(() => { const { bench } = document.getElementById("scene"); return [bench.calm, bench.clock]; });
+  if (!calm) await page.waitForFunction((was) => document.getElementById("scene").bench.clock > was, was, { timeout: 60000 }).catch(() => fault("moving page stands still"));
+  // from here time runs by hand, so all of this moves on a slow computer too
   const got = await page.evaluate(() => {
     const { bench } = document.getElementById("scene"), run = (seconds, see = () => 0) => {
       let most = 0;
@@ -172,6 +173,7 @@ async function move(browser) {
     cancelAnimationFrame(bench.next);
     bench.next = 1;
     bench.wet = 3;
+    bench.calm = false;
     const title = run(1, () => Number(bench.title[0].mesh.visible)), wave = run(8, () => Math.max(...bench.things.map((thing) => thing.wave ?? 0)));
     bench.pick("memory");
     const [memory] = [bench.one], up = run(2, () => memory.rise.at), name = bench.words[bench.set][0].mesh.visible, shut = bench.lid;
