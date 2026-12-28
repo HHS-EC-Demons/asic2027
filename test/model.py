@@ -193,7 +193,7 @@ class Thread:
         self.last = 0           # level at last get
         self.count = self.prior = 0     # bits counted for stuffing
         self.pending = {}       # levels that wait until it is alone, by OUT or CK
-        self.level = 0          # last level driven on out
+        self.level = self.wired = 0     # last level driven on out, and last one a wire got
         self.family = {self}
         self.ready = 0
         self.blocked = False
@@ -257,7 +257,7 @@ class Model:
         self.outside = 0xFFFF   # levels driven from outside, uio then ui
         self.wires = {w: 1 for w in range(8, 14)} | {w: None for w in (*range(8), *range(16, 20))}
         self.lv = self.was = 0xFFFFFFFF     # levels seen inside, now and one clock ago
-        self.drove, self.clash = {}, False      # last writer of each wire, two on one clock clash
+        self.drove = {}         # clock and writers of each wire's last change
         self.trace = {}         # pad changes, wire to list of clock and level, None is released
         self.tape = None
         self.heard = 0, False   # how far tape time is from real time in a replay, and if it plays
@@ -322,13 +322,14 @@ class Model:
         if w < 16 and self.pad(w) != before:
             self.later(c + SEE, "see", w, self.pad(w))
 
-    def wire(self, w, v, c, who):
+    def wire(self, w, v, c, who, below=1):
         """drive a wire low or high, or release it with None"""
         if w > 19:
             return              # tape wires have no output
-        at, other, old = self.drove.get(w, (None, None, None))
-        self.clash |= at == c and other != who and old != v     # no defined result
-        self.drove[w] = c, who, v
+        # several on one clock combine by or, though docs promise nothing, and a released one has a level too
+        at, by = self.drove.get(w, (c, {}))
+        self.drove[w] = c, by = c, {**(by if at == c else {}), who: (below if v is None else v, v is not None)}
+        v = max(x for x, _ in by.values()) if any(on for _, on in by.values()) else None
         if w >= 16:
             self.later(c + NET, "see", w, 1 if v is None else v)
         elif w >= 8 and v is None:
@@ -337,19 +338,32 @@ class Model:
 
     def drive(self, th, shift, v, c, inv=0, od=0):
         """out or ck of a thread, found by its place in pins"""
-        if v is not None:
+        below = 1
+        if v is None:
+            below ^= inv
+        else:
             v ^= inv
             if od and v:
                 v = None
-        th.pending[shift] = v
+        th.pending[shift] = v, below
         if self.lone(th) and self.live(th, c):
             self.apply(th, c)
 
     def apply(self, th, c):
         """pending levels go to wires of this moment"""
-        for shift, v in th.pending.items():
-            self.wire(th.r[PINS] >> shift & 31, v, c, (th.slot, shift))
+        for shift, (v, below) in th.pending.items():
+            self.wire(th.r[PINS] >> shift & 31, v, c, (th.slot, shift), below)
+        if OUT in th.pending:
+            th.wired = th.level
         th.pending = {}
+
+    def older(self, th, c):
+        """changes from before a thread was alone go out now, and a blocked pin may run from now on"""
+        if th.pending:
+            th.went = c
+            self.apply(th, c)
+        if th.blocked and not th.woke and self.code[th.pc & 511] >> 26 == 0b110110:
+            th.woke = c
 
     # ---- bursts ----
     def clock(self, th, c):
