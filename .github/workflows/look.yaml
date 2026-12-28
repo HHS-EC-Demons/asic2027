@@ -1,6 +1,6 @@
 name: look
 
-# why some recordings got no right name, by what each one holds in its first levels
+# why some recordings got no right name, by what each one holds
 on:
   push:
     branches: [signals]
