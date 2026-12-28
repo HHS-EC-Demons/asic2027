@@ -83,3 +83,99 @@ struct Host {
     return ui;
   }
 };
+
+struct Change {
+  double at;
+  int level;
+};
+
+struct World {
+  Vchip *top;
+  Host host;
+  long now = 0, end = 0;
+  int wires;
+  int idle[4] = {1, 1, 1, 1};   // level of a wire nobody drives
+  int pad[4], ours[4] = {};     // levels now, and whether our chip drives
+  int on[4] = {}, out[4] = {};  // what a model drives
+  vector<Change> log[4];
+  struct Plan {
+    double at;
+    int wire, level, on;
+  };
+  std::deque<Plan> plan;        // in order of time
+
+  World(Vchip *t, int n) : top(t), wires(n) {}
+
+  void clock(uint8_t ui, uint8_t uio) {
+    top->ui_in = ui, top->uio_in = uio;
+    top->clk = 1, top->eval();
+    top->clk = 0, top->eval();
+  }
+
+  void resolve() {
+    for (int i = 0; i < wires; i++) {
+      ours[i] = top->uio_oe >> i & 1;
+      if (ours[i] && on[i]) fail("two drivers on wire %d", i);
+      int v = ours[i] ? top->uio_out >> i & 1 : on[i] ? out[i] : idle[i];
+      if (v != pad[i]) log[i].push_back({double(now), v});
+      pad[i] = v;
+    }
+  }
+
+  void reset() {
+    top->ena = 1, top->rst_n = 0;
+    for (int i = 0; i < 4; i++) pad[i] = idle[i];
+    for (int i = 0; i < 10; i++) clock(0x1f | Host::CS, 0xff);
+    top->rst_n = 1;
+    for (int i = 0; i < 10; i++) clock(0x1f | Host::CS, 0xff);
+  }
+
+  uint8_t levels() const {
+    int v = 0xf0;
+    for (int i = 0; i < 4; i++) v |= pad[i] << i;
+    return v;
+  }
+
+  // frames of a host while a program is loaded
+  void load(const vector<vector<uint16_t>> &frames) {
+    for (auto &f : frames) {
+      vector<int> bits;
+      Host::bits(bits, f[0], 8);
+      for (size_t i = 1; i < f.size(); i++) Host::bits(bits, f[i], 16);
+      for (int b : bits) {
+        for (int i = 0; i < 4; i++) clock(0x1f | (b ? Host::MOSI : 0), levels());
+        for (int i = 0; i < 4; i++) clock(0x1f | (b ? Host::MOSI : 0) | Host::SCK, levels());
+      }
+      for (int i = 0; i < 8; i++) clock(0x1f | Host::CS, levels());
+    }
+  }
+
+  void step() {
+    if (now > end) fail("no end after %ld clocks", now);
+    while (!plan.empty() && plan.front().at <= now) {
+      auto p = plan.front();
+      plan.pop_front();
+      on[p.wire] = p.on, out[p.wire] = p.level;
+    }
+    resolve();
+    clock(0x1f | host.step(top->uo_out >> 7 & 1), levels());
+    now++;
+  }
+  void until(double t) {
+    while (now < t) step();
+  }
+  // next change of a wire after `from`, or nothing up to a time
+  bool change(int wire, size_t &from, double limit, Change &c) {
+    while (log[wire].size() <= from) {
+      if (now >= limit) return false;
+      step();
+    }
+    c = log[wire][from++];
+    return true;
+  }
+  void drive(double at, int wire, int level, int on = 1) {
+    auto p = plan.end();
+    while (p != plan.begin() && (p - 1)->at > at) p--;
+    plan.insert(p, {at, wire, level, on});
+  }
+};
