@@ -19,7 +19,7 @@ BUGS = [
     ("irq before alone", "core.v", "y_spawn | y_irq | y_solo", "y_spawn | y_solo"),
     ("store before alone", "core.v", "((is_st & ~own) | y_push", "(y_push"),
     ("private store elsewhere", "core.v", "{1'b1, x_tid, ea[3:0]}", "{1'b1, ea[7:0]}"),
-    ("fork lets tape run", "core.v", "{3{~(busy | took | h_stop)}}", "3'd7"),
+    ("fork lets tape run", "core.v", "{3{~(busy | took | h_stop | (h_start & f_ok) | f_after)}}", "3'd7"),
     ("host kept from memory", "core.v", " & ~h_waits;", ";"),
     ("last slot never gets a turn", "core.v", "(|after) ? after : want", "want"),
     ("copies take each turn", "core.v", "sending & (turn | ~s_any)", "sending"),
@@ -35,8 +35,11 @@ BUGS = [
     ("copy taken from a busy thread", "core.v", "t_run & (is_ev | y_fork | y_spawn", "t_run & (is_ev | y_spawn"),
     ("parent goes on too soon", "core.v", "~(sending & (from_tid == i[3:0]))", "1'b1"),
     ("fork with too few slots", "core.v", "~took & (spare", "(spare"),
-    ("fork beside a fork", "core.v", "(~f_ok | busy | h_stop)", "(~f_ok | h_stop)"),
-    ("fork beside a stop", "core.v", "(~f_ok | busy | h_stop)", "(~f_ok | busy)"),
+    ("fork beside a fork", "core.v", "(~f_ok | busy | h_stop | h_start", "(~f_ok | h_stop | h_start"),
+    ("fork beside a stop", "core.v", "(~f_ok | busy | h_stop | h_start", "(~f_ok | busy | h_start"),
+    ("fork before a start", "core.v", "h_stop | h_start | f_after)", "h_stop | f_after)"),
+    ("held up forks in any order", "core.v", "f_after = lead_v & (lead != x_tid)", "f_after = 1'b0"),
+    ("lowest fork always first", "core.v", "f_wait & (16'hfffe << from_tid)", "16'd0"),
     ("handler skipped", "thread.v", "else pc <= h;", "else pc <= pc;"),
     ("pin loses real time", "thread.v", "woke | (act & ~dd & ~cd)", "act & ~dd & ~cd"),
     ("pin before real time", "core.v", "y_pin & ~pin_ok[x_tid]", "y_pin & 1'b0"),
@@ -59,7 +62,7 @@ BUGS = [
 ]
 
 # these need more clocks than a search covers, so only induction gets there
-DEEP = {"timer wraps while idle", "stuffed bit still due"}
+DEEP = {"timer wraps while idle", "stuffed bit still due", "held up forks in any order", "lowest fork always first"}
 
 root = pathlib.Path(__file__).parent.parent
 

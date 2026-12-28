@@ -14,7 +14,7 @@
 
   // ---- slot numbers stay in range, needed when N is below 16 ----
   always @* if (rst_n) begin
-    ids_in_range : assert (d_tid < N && x_tid < N && m_tid < N && last_tid < N);
+    ids_in_range : assert (d_tid < N && x_tid < N && m_tid < N && last_tid < N && from_tid < N && lead < N);
     for (b = 0; b < N; b = b + 1) roots_in_range : assert (roots[b*4+:4] < N);
   end
 
@@ -90,11 +90,11 @@
     if (past & rst_n)
       if ($past(x_tape & x_insn[0] & ~t_ok & t_live & ~(|hold))) failed_rewind_stays : assert (t_live);
 
-  // ---- a listener whose fork is held up by other copies keeps tape where it is ----
+  // ---- a listener whose fork is held up by others keeps tape where it is ----
   reg held_up;
   reg [3:0] held_tid;
   always @(posedge clk) begin
-    held_up <= x_live & taped[x_tid] & ~hurt & ~b_port & ~b_solo & (y_fork | y_spawn) & busy;
+    held_up <= x_live & taped[x_tid] & ~hurt & ~b_port & ~b_solo & (y_fork | y_spawn) & (busy | f_after | (h_start & f_ok));
     held_tid <= x_tid;
   end
   always @* if (past & rst_n)
@@ -127,6 +127,24 @@
   wire lets = s_any & ~h_imem & ~h_reg & ~h_waits;
   always @(posedge clk) gave <= rst_n & lets & ~s_go;
   always @* if (past & rst_n & gave & lets) turns_go_on : assert (s_go);
+
+  // ---- a start goes before any fork, and a held up fork after at most N - 1 others ----
+  always @* if (rst_n & h_start) start_goes_first : assert (~do_fork & ~do_spawn & (h_took | busy | ~f_ok));
+  reg [2:0] passed[0:N-1];
+  always @(posedge clk)
+    for (b = 0; b < N; b = b + 1)
+      passed[b] <= (rst_n & held[b]) ? passed[b] + {2'd0, do_fork | do_spawn} : 3'd0;
+  always @* if (past & rst_n)
+    for (b = 0; b < N; b = b + 1)
+      if (held[b]) begin
+        held_fork_is_next : assert (passed[b] + ahead(from_tid, b[3:0]) <= N);
+        if (alive[b]) held_fork_is_ready : assert (elig[b]);
+      end
+
+  // ---- and copies leave on every other clock at least, so a fork ends soon ----
+  reg stood;
+  always @(posedge clk) stood <= rst_n & sending & ~c_go;
+  always @* if (past & rst_n & stood) copies_go_on : assert (c_go);
 
   // ---- 4. fork fills only free slots ----
   always @* if (rst_n) fork_takes_free : assert ((load & (alive | fill)) == 0);
