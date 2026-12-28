@@ -70,9 +70,9 @@ def matters(w, slots):
         live = some(b(t + "alive"), b(t + "fill"))
         # a parent's registers still travel to its copies after its end
         here = some(live, both(sending, among(core + "from_tid", 4, [g])), both(d_copy, among(core + "d_tid", 4, [g])))
-        for name in ("pins", "guard", "ls", "lb", "dv", "doe", "cv", "coe", "dd", "cd", "rc", *(f"mode[{i}]" for i in range(13))):
+        for name in ("pins", "guard", "ls", "lb", "dv", "wv", "doe", "cv", "coe", "dd", "cd", "rc", *(f"mode[{i}]" for i in range(13))):
             out[t + name] = here
-        for name in "rf", "w":
+        for name in "rf", "w", "woke", "seen":
             out[t + name] = live
         out[t + "wch"] = both(live, among(t + "w", 3, [4, 5, 6]))
         for name in "str", "ph", "first", "sk", "n", "rem", "ea", "eb", "dr", "ckd", "ind":
@@ -87,6 +87,7 @@ def matters(w, slots):
     for name in "x_io", "x_iok", "x_pc", "x_cx", "x_cy":
         out[core + name] = of_thread
     out[core + "m_mem"] = out[core + "m_dst"] = m_v
+    out[core + "m_over"] = both(m_v, off(m_copy))
     out[core + "m_tid"] = both(some(m_v, m_yv), off(m_copy))
     out[core + "m_res"] = some(both(m_v, off(m_mem)), m_host)
     out[core + "m_y"] = some(m_yv, m_copy)
@@ -100,14 +101,15 @@ def matters(w, slots):
     out[core + "steps[1]"] = some(m_time, lag[0], lag[1])
     out[core + "steps[2]"] = some(*lag)
     out[core + "from_tid"] = some(sending, d_time, x_time, m_time)
+    out[core + "from_spawn"] = some(sending, d_copy)
     out[core + "q_at"] = some(b(core + "q_in"), b(core + "q_out"))
-    out[core + "spare"] = out[core + "took"] = some(b("h_start"), of_thread)
+    out[core + "took"] = some(b("h_start"), of_thread)
     out["h_rdata"] = b("h_done")
     out["h_valid"] = some(b("h_done"), b(core + "h_mrd"), b(core + "h_trd"))
     # tape
     out[tape + "lv"] = b(tape + "on")
-    for name in "mptr", "moff", "mlv":
-        out[tape + name] = b(tape + "ok")
+    for name in "mptr", "moff", "mlv", "mlw":
+        out[tape + name] = b(tape + "marked")
     away = off(b(tape + "live"))
     for name in "rd", "off", "ev", "get":
         out[tape + name] = away
@@ -144,7 +146,7 @@ def usual(w, slots):
     for g in range(slots):
         t = f"{c}slot[{g}].t."
         alive, fill, run = b(t + "alive"), b(t + "fill"), b(t + "run")
-        out += [among(t + "root", 4, range(slots)), needs(run, alive), needs(fill, off(alive), among(t + "w", 3, [0])),
+        out += [among(t + "root", 4, range(slots)), needs(run, alive), needs(fill, off(alive), among(t + "w", 3, [0]), among(t + "hs", 2, [0, 1])),
                 needs(both(fill, b(c + "m_v"), among(c + "m_tid", 4, [g])), b(c + "m_copy"))]
         d_live = some(d_live, both(alive, among(c + "d_tid", 4, [g])))
     out.append(some(off(b(c + "d_v")), b(c + "d_host"), d_live))
@@ -212,10 +214,10 @@ class Rules:
             for i in range(4):
                 out[at(f"{name}[{i}]")] = sum((n >> i & 1) << k for k, n in enumerate(numbers))
         for g in range(self.slots):
-            alive, fill, run, *w = (at(f"{c}slot[{g}].t.{n}") for n in ("alive", "fill", "run", "w[0]", "w[1]", "w[2]"))
+            alive, fill, run, *none = (at(f"{c}slot[{g}].t.{n}") for n in ("alive", "fill", "run", "w[0]", "w[1]", "w[2]", "hs[1]"))
             out[fill] &= ~out[alive]
             out[run] &= out[alive]
-            for n in w:
+            for n in none:
                 out[n] &= ~out[fill]
         d_v, d_host, d_copy, x_v, x_host, x_copy, m_v, m_copy = (
             at(c + n) for n in ("d_v", "d_host", "d_copy", "x_v", "x_host", "x_copy", "m_v", "m_copy"))
