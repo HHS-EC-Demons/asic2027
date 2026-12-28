@@ -29,8 +29,8 @@
       word_is_taken : assert (dr == $past((hs == H_OUT) ? hr : 16'd0));
     // a burst that moves no bits ends after its rounds, even while a stuffed bit is due
     if ($past(go & it_end & (rem_n == 5'd0) & ~str & ~has_out & ~has_in)) wait_ends : assert (~run);
-    // an open drain wire is only ever pulled low
-    if ($past(m_od & drv_d & ~load)) data_only_pulls : assert (~(doe & dv));
+    // an open drain wire is only ever pulled low, and a dropped level never gets out
+    if ($past(m_od & drv_d & ~fell & ~load)) data_only_pulls : assert (~(doe & dv));
     if ($past(m_od & drv_c & ~load)) clock_only_pulls : assert (~(coe & cv));
     // nothing left over from an earlier owner of this slot
     if ($past(load)) starts_clean : assert (~run & ~rf & ~late & (w == W_NONE));
