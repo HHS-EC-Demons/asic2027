@@ -1,4 +1,6 @@
 // words for what programs/nine.s knows only as numbers, read from tables of that program
+import { code, reason as plainly } from "./names.js";
+
 const KINDS = [null, "uart", "spi", "i2c", "usb", "ethernet", "jtag", "swd", "ps2", "can"];
 const RATES = [1000000, 921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600, 500000, 250000, 125000, 100000, 83333, 0, 0,
   31250, 4800, 2400, 1200];
@@ -86,4 +88,64 @@ export function short(g) {
     case "debug": return `jtag or swd ck ${g.clk} d ${g.dat}`;
     default: return `${g.kind} ck ${g.clk} d ${g.dio ?? g.dat}`;
   }
+}
+
+export function long(g) {
+  switch (g.kind) {
+    case "uart": return `UART on wire ${g.wire}, ${g.baud} baud, ${g.inverted ? "inverted" : "normal"} levels`;
+    case "spi": return `SPI, select on wire ${g.cs}, clock on wire ${g.sck}, data on wire ${g.data}, read as clock ${g.rise ? "rises" : "falls"}`;
+    case "i2c": return `I2C, clock on wire ${g.scl}, data on wire ${g.sda}`;
+    case "usb": return `USB, D\u2212 on wire ${g.dm}, D+ on wire ${g.dp}`;
+    case "ethernet": return `Ethernet on wire ${g.wire}`;
+    case "jtag": return `JTAG, clock on wire ${g.tck}, mode on wire ${g.tms}, answers on wire ${g.tdo}`;
+    case "swd": return `SWD, clock on wire ${g.clk}, data on wire ${g.dio}`;
+    case "ps2": return `PS/2, clock on wire ${g.clk}, data on wire ${g.dat}`;
+    default: return `CAN on wire ${g.wire}, ${g.baud / 1000} kbit/s`;
+  }
+}
+
+// what each wire turned out to be
+export function roles(g) {
+  switch (g?.kind) {
+    case undefined: return {};
+    case "spi": return { [g.cs]: "select", [g.sck]: "clock", [g.data]: "data" };
+    case "i2c": return { [g.scl]: "scl", [g.sda]: "sda" };
+    case "usb": return { [g.dm]: "D\u2212", [g.dp]: "D+" };
+    case "jtag": return { [g.tck]: "tck", [g.tms]: "tms", [g.tdo]: "tdo" };
+    case "swd": case "ps2": return { [g.clk]: "clock", [g.dio ?? g.dat]: "data" };
+    default: return { [g.wire]: g.kind };
+  }
+}
+
+// ---- why a copy ended, for claims that are more than one level ----
+const WRONG = {
+  ethernet: { "claim x != 0": "its sender and its type are alike" },
+  usb: { "claim x == 64": "no packet begins like this", "claim x == 15": "both halves of a packet name must be opposites" },
+  jtag: { "claim x set 0": "an id begins with a one", "claim x != 255": "no maker has this number" },
+  can: { "claim z < 9": "a frame has 8 bytes at most", "claim y != 0": "a steady wave looks like this", "claim x == 0": "its checksum is wrong" },
+  ps2: { "claim x set 9": "a key ends with a one", "claim x == 1": "its parity is wrong", "claim x >= 117": "this clock is too fast" },
+  i2c: { "claim x >= 32": "no device has an address below 8" },
+  uart: { "claim z != 0": "a first byte has to fit", "claim y clear 8": "8 bytes in a row did not fit" },
+};
+
+export function reason(life, prog) {
+  const text = code(prog, life.pc)?.text ?? "";
+  return WRONG[life.guess.kind]?.[text] ?? plainly(life, prog);
+}
+
+// told words as a visitor reads each one, hex digits and a letter
+const hex = (v, n) => v.toString(16).toUpperCase().padStart(n, "0");
+export function cells(kind, words, letters = []) {
+  const out = [];
+  words.forEach((word, i) => {
+    const text = letters[i] ?? "", add = (v, n) => out.push([hex(v, n), text]);
+    if (kind === "i2c") add(word >> 1 & 255, 2);
+    else if (kind === "ethernet") add(word & 255, 2), add(word >> 8, 2);
+    else if (kind === "can" && word >= WATCH) add(word & 2047, 3);
+    else if (kind === "jtag" || kind === "swd" && i % 3) { // a number of 32 bits comes as two words, low half first
+      if (i % 3 === (kind === "jtag" ? 0 : 1)) add(word, 4);
+      else out.at(-1)[0] = hex(word, 4) + out.at(-1)[0];
+    } else add(word & 255, 2);
+  });
+  return out;
 }
