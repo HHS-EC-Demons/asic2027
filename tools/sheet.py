@@ -33,21 +33,19 @@ class Check:
 
     def __init__(self, words):
         self.kind = words[0]
-        self.bits = number(words[1] if len(words) > 1 else "")
+        if self.kind not in ("crc", "sum", "xor"):
+            raise Mistake(f"check {self.kind} is unknown, use crc, sum or xor")
+        self.bits = number(words[1] if len(words) > 1 else "", 3 if self.kind == "crc" else 1, 16)
         self.poly = self.init = self.xor = 0
         self.refin = self.refout = self.negate = False
         rest = iter(words[2:])
         for w in rest:
             if w in ("poly", "init", "xor"):
-                setattr(self, w, number(next(rest, "")))
+                setattr(self, w, number(next(rest, ""), 0, self.mask))
             elif w in ("refin", "refout", "negate"):
                 setattr(self, w, True)
             else:
                 raise Mistake(f"check does not know {w}, use poly, init, refin, refout, negate or xor")
-        if self.kind not in ("crc", "sum", "xor"):
-            raise Mistake(f"check {self.kind} is unknown, use crc, sum or xor")
-        if not (3 if self.kind == "crc" else 1) <= self.bits <= 16:
-            raise Mistake(f"check has {self.bits} bits, use 3 to 16 for a crc and 1 to 16 for others")
         if self.kind == "crc" and not self.poly & 1:
             raise Mistake("a crc needs a poly with its lowest bit set")
 
@@ -83,11 +81,21 @@ def flip(v, bits):
     return sum((v >> i & 1) << (bits - 1 - i) for i in range(bits))
 
 
-def number(text):
+def number(text, low=0, high=(1 << 32) - 1):
     try:
-        return int(text, 0)
+        v = int(text, 0)
     except ValueError:
         raise Mistake(f"{text or 'nothing'} is no number") from None
+    if not low <= v <= high:
+        raise Mistake(f"{text} does not fit, use {low} to {high}")
+    return v
+
+
+def percent(text):
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)%?", text)
+    if not m or float(m[1]) > 20:
+        raise Mistake(f"{text} is no clock error, use 0% to 20%")
+    return float(m[1])
 
 
 def terms(text, names):
