@@ -984,7 +984,7 @@ def main():
     try:
         with open(sys.argv[1]) as f:
             text, prog, poly = write(f.read(), sys.argv[2])
-    except (Mistake, Limit) as e:
+    except (OSError, Mistake, Limit) as e:
         sys.exit(f"{sys.argv[1]} gives no program, {e}")
     if "-o" in sys.argv:
         with open(sys.argv[sys.argv.index("-o") + 1], "w") as f:
