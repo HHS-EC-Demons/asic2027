@@ -9,6 +9,7 @@ seed is a word, or round and a number for a public random value of drand
 
 import argparse
 import collections
+import csv
 import json
 import os
 import subprocess
@@ -143,12 +144,38 @@ def features(text):
     yield "rate " + next(name for top, name in ((1e4, "1 to 10 k"), (1e5, "10 to 100 k"), (1e6, "0.1 to 1 M"), (1e9, "above 1 M")) if rate < top)
 
 
+def outcome(r, role):
+    """how one role of a protocol did, in a few words"""
+    if role in r["stopped"]:
+        return "stopped, " + r["stopped"][role]
+    why = r.get(role, "nothing came back")
+    return "wrong, " + why if why else "works"
+
+
+def sheet(rows, name):
+    """a line for each protocol, for people with a spreadsheet"""
+    with open(name, "w", newline="") as f:
+        out = csv.writer(f, lineterminator="\n")
+        out.writerow(["number", "code", "wires", "rate", "verdict", "clocks"]
+                     + [f"{role}{what}" for role in ROLES for what in ("", " words", " mistake", " noticed")])
+        for r in rows:
+            said = {w[0]: w[1:] for w in (line.split() for line in r["text"].splitlines()) if w}
+            line = [r["id"], " ".join(said["code"]), " ".join(said["wires"]), said["rate"][0], verdict(r), r.get("clocks", 0)]
+            for role in ROLES:
+                runs = role in r["words"]
+                line += [outcome(r, role), r["words"].get(role, ""), r["spoiled"][role] if runs else "",
+                         ("yes" if r.get(f"{role} control") else "no") if runs else ""]
+            out.writerow(line)
+
+
 def table(a):
     rows = []
     for name in a.parts:
         with open(name) as f:
             rows += [json.loads(line) for line in f]
     rows.sort(key=lambda r: r["id"])
+    if a.csv:
+        sheet(rows, a.csv)
     count = collections.defaultdict(collections.Counter)
     order = ["works", "stopped", "wrong"]
     why = collections.Counter()
@@ -191,6 +218,7 @@ def main():
     one.add_argument("--runs", type=int, help="how many run side by side")
     two = sub.add_parser("table")
     two.add_argument("parts", nargs="+")
+    two.add_argument("--csv", help="also write a line for each protocol")
     a = p.parse_args()
     play(a) if a.act == "play" else table(a)
 
