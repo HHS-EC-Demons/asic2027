@@ -491,7 +491,7 @@ class Pulse(Line):
         most = max(m0 + s0, m1 + s1) if self.by_mark else max(s0, s1) + max(m0, s.stop)
         self.pause = max(most * (1 + s.error) * t - self.sample + self.level * t / 2, (s.stop + 0.5) * t)
         self.density = 2 / (min(m0 + s0, m1 + s1) * t)
-        self.span = (m0 + s0 + m1 + s1) / 2 * t
+        self.span = min(m0 + s0, m1 + s1) * t       # every bit may be a short one
         self.uneven = not s.stop
         self.tail = self.ahead = 0
 
