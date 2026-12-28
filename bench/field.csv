@@ -1,196 +1,196 @@
-benchmark,design,number,counted,ran on,file
-uart send,Vernier 256,3 Mbaud,highest rate listed for both ends,simulation,docs/protocols.md
-uart send,PRISM,3 Mbaud,echo with a USB serial adapter and no error,FPGA,README.md
-uart send,Tessera,3 Mbaud,highest of three rates tested,simulation,README.md
-uart send,Loom,1.5625 Mbaud,rate of its test,simulation,README.md
-uart send,Resolve Research,0.2304 Mbaud,highest rate on its bench,FPGA,README.md
-uart send,Chameleon,7.5 Mbaud,fastest setting whose test passes,simulation,docs/rates.md
-uart send,Cleo,4.5 Mbaud,highest rate in simulation,simulation,README.md
-uart send,Four harts,3.125 Mbaud,18.4 million characters with none wrong,FPGA,README.md
-uart receive,Vernier 256,3 Mbaud,with senders 3% off,simulation,docs/protocols.md
-uart receive,PRISM,3 Mbaud,echo with a USB serial adapter and no error,FPGA,README.md
-uart receive,Loom,0.781 Mbaud,rate of its test,simulation,README.md
-uart receive,Chameleon,3.75 Mbaud,fastest setting whose test passes,simulation,docs/rates.md
-uart receive,Cleo,3.3 Mbaud,highest rate in simulation,simulation,README.md
-uart receive,Four harts,3.125 Mbaud,characters from a microcontroller,FPGA,README.md
-uart receive,Lyrebird,3 Mbaud,with senders 2.5% off,simulation,docs/protocols.md
-spi controller,Vernier 256,15 MHz,four modes,simulation,docs/protocols.md
-spi controller,Vernier 256,10 MHz,writes to an audio codec,FPGA,fpga/README.md
-spi controller,Vernier 64,10 MHz,with a motion sensor,FPGA,README.md
-spi controller,PRISM,15 MHz,739 frames with a flash chip and no error,FPGA,README.md
-spi controller,Tessera,3.75 MHz,all four modes,simulation,README.md
-spi controller,Loom,0.781 MHz,all four modes,simulation,README.md
-spi controller,Moirai,2.5 MHz,rate of its test,simulation,README.md
-spi controller,Chameleon,5 MHz,fastest setting whose test passes,simulation,docs/rates.md
-spi controller,Cleo,6.25 MHz,highest rate in simulation,simulation,README.md
-spi controller,Four harts,25 MHz,fastest in simulation,simulation,README.md
-spi controller,Lyrebird,10 MHz,fastest at a divider of 2,simulation,docs/protocols.md
-spi target,Vernier 256,0.4 MHz,answers as a flash chip,simulation,docs/protocols.md
-spi target,Escapement,0.416 MHz,proved bound for a flash read,proof,README.md
-spi target,PRISM,4 MHz,echo with a microcontroller and no error,FPGA,README.md
-spi target,Tessera,1.25 MHz,answers as a flash chip,simulation,README.md
-spi target,Loom,0.39 MHz,all four modes,simulation,README.md
-spi target,Moirai,1.9 MHz,rate of its test,simulation,README.md
-spi target,Chameleon,1.76 MHz,safe at every phase of its clock,simulation,docs/rates.md
-spi target,Cleo,4 MHz,highest rate in simulation,simulation,README.md
-spi target,Four harts,5.9 MHz,fastest in simulation,simulation,README.md
-spi target,Four harts,5.5 MHz,once a search has set when a reply changes,FPGA,README.md
-spi target,Lyrebird,5 MHz,fastest at a divider of 2,simulation,docs/protocols.md
-i2c controller,Vernier 256,0.4 MHz,with clock stretching,FPGA,docs/protocols.md
-i2c controller,PRISM,0.4 MHz,271 frames with a display and no error,FPGA,README.md
-i2c controller,Tessera,0.4 MHz,rate of its test,simulation,README.md
-i2c controller,Loom,0.3906 MHz,every time of its standard measured,simulation,README.md
-i2c controller,Chameleon,0.625 MHz,fastest which keeps every time of its standard,simulation,tools/chameleon/speed/table.md
-i2c controller,Chameleon,1.67 MHz,fastest setting whose test passes,simulation,docs/rates.md
-i2c controller,Cleo,0.83 MHz,highest rate in simulation,simulation,README.md
-i2c controller,Lyrebird,0.4 MHz,every time of its standard measured,simulation,docs/protocols.md
-i2c controller,Four harts,1 MHz,with clock stretching,simulation,README.md
-i2c target,Vernier 256,0.4 MHz,answers as a memory,simulation,docs/protocols.md
-i2c target,Tessera,0.4 MHz,answers as a memory of 256 bytes,simulation,README.md
-i2c target,Loom,0.4 MHz,answers as a memory of 256 bytes,simulation,README.md
-i2c target,Chameleon,0.833 MHz,safe at every phase of its clock,simulation,docs/rates.md
-i2c target,Cleo,0.4 MHz,highest rate in simulation,simulation,README.md
-i2c target,Lyrebird,0.4 MHz,rate of its test,simulation,docs/protocols.md
-i2c target,Four harts,0.417 MHz,messages from a microcontroller,FPGA,README.md
-can,Vernier 256,0.5 Mbit/s,200 frames each way with a hard CAN controller,FPGA,fpga/README.md
-can,PRISM,0.5 Mbit/s,100 frames each way with a USB adapter,FPGA,README.md
-can,Tessera,0.5 Mbit/s,frames with checksum and answer,simulation,README.md
-can,Loom,0.5 Mbit/s,sender and receiver on two threads,simulation,README.md
-can,Moirai,0.5 Mbit/s,arbitration and retries,simulation,README.md
-can,Chameleon,1 Mbit/s,fastest setting whose test passes,simulation,docs/rates.md
-can,Cleo,1 Mbit/s,highest rate in simulation,simulation,README.md
-can,Four harts,0.5 Mbit/s,35100 frames with none wrong,FPGA,README.md
-can,Lyrebird,0.5 Mbit/s,sender,simulation,docs/protocols.md
-usb,Vernier 256,12 Mbit/s,a mouse against a model of a port,simulation,docs/protocols.md
-usb,Vernier 64,12 Mbit/s,host and device on two engines,FPGA,docs/results.md
-usb,Escapement,12 Mbit/s,typed 6 of 6 lines into a PC as a keyboard,FPGA,README.md
-usb,Wirelingo,12 Mbit/s,a device at 48 MHz,simulation,README.md
-usb,PRISM,12 Mbit/s,a computer found its device,FPGA,README.md
-usb,Resolve Research,1.5 Mbit/s,a PC found its keyboard,FPGA,README.md
-usb,Tessera,1.5 Mbit/s,a Linux kernel found its mouse,simulation,README.md
-usb,Loom,1.5 Mbit/s,a mouse at 50 MHz,simulation,README.md
-usb,Moirai,1.5 Mbit/s,packets,simulation,README.md
-usb,Chameleon,1.5 Mbit/s,packets,simulation,docs/rates.md
-usb,Cleo,1.5 Mbit/s,a device at 48 MHz,simulation,README.md
-usb,Lyrebird,1.5 Mbit/s,a device with reports,simulation,docs/protocols.md
-usb,Four harts,12 Mbit/s,a PC read 6003 reports with none lost,FPGA,README.md
-ethernet,Vernier 256,10 Mbit/s,sends and receives,simulation,docs/protocols.md
-ethernet,Escapement,10 Mbit/s,sent 20 of 20 frames and received 25 of 25,FPGA,README.md
-ethernet,PRISM,10 Mbit/s,frames on a switch and 41 of 41 received,FPGA,README.md
-ethernet,Resolve Research,10 Mbit/s,answered 47 of 48 requests of a PC,FPGA,README.md
-ethernet,Tessera,10 Mbit/s,sent 200 of 200 frames and received 12000 of 12000,FPGA,README.md
-ethernet,Loom,10 Mbit/s,answers ARP and ping at 40 MHz,simulation,README.md
-ethernet,Moirai,10 Mbit/s,frames of 1518 bytes,simulation,README.md
-ethernet,Cleo,10 Mbit/s,at 40 MHz,simulation,README.md
-ethernet,Four harts,10 Mbit/s,50 of 50 frames reached a PC with an older version,FPGA,README.md
-ethernet,Lyrebird,10 Mbit/s,sends and receives frames of 1518 bytes,simulation,docs/protocols.md
-jtag host,Vernier 64,5 MHz,random scans,simulation,docs/results.md
-jtag host,PRISM,10 MHz,read a Zynq chip,FPGA,README.md
-jtag host,Loom,0.781 MHz,reset and identity,simulation,README.md
-jtag host,Chameleon,3.75 MHz,fastest setting whose test passes,simulation,docs/rates.md
-jtag host,Cleo,6.25 MHz,highest rate in simulation,simulation,README.md
-jtag host,Four harts,3.125 MHz,fastest in simulation,simulation,README.md
-jtag host,Lyrebird,3.75 MHz,rate of its scan loop,simulation,docs/protocols.md
-jtag target,Four harts,1.14 MHz,60056 scans by a debug probe with none wrong,FPGA,README.md
-swd host,Vernier 64,3 MHz,a read nobody answers,simulation,docs/results.md
-swd host,Loom,0.781 MHz,reads an identity,simulation,README.md
-swd host,Chameleon,3.75 MHz,fastest setting whose test passes,simulation,docs/rates.md
-swd host,Cleo,8.3 MHz,highest rate in simulation,simulation,README.md
-swd target,Four harts,1.2 MHz,fastest in simulation,simulation,README.md
-quad spi,Vernier 256,60 Mbit/s,four wires at 15 MHz,simulation,docs/protocols.md
-quad spi,PRISM,60 Mbit/s,four wires at 15 MHz with a flash chip,FPGA,README.md
-output step,Vernier 256,0.23 ns,typical corner of its layout,layout,README.md
-output step,Vernier 64,0.4 ns,step of its delay lines,layout,README.md
-output step,Four harts,1 ns,step of its delay lines,layout,README.md
-input step,Vernier 256,0.41 ns,step of an edge time,layout,README.md
-input step,Vernier 64,0.4 ns,step of an edge time,layout,README.md
-answer,Cleo,70 to 90 ns,3 to 4 clocks from an input edge to an output edge,simulation,README.md
-answer,Four harts,100 ns,a program which first sees an edge,FPGA,README.md
-answer,Four harts,20 ns,a reply aimed ahead of a clock edge,FPGA,README.md
-programs,Vernier 256,115,programs,,README.md
-programs,Vernier 64,89,programs,,README.md
-programs,Escapement,107,programs for 62 protocols,,docs/31-PROTOCOLS.md
-programs,Wirelingo,96,programs,,README.md
-programs,PRISM,50,43 of these for 30 protocols and functions,,README.md
-programs,protocol-emulator,72,programs with a proof of their timing,,README.md
-programs,Loom,330,programs,,README.md
-programs,Cleo,112,programs for 130 pairs of protocol and role,,README.md
-programs,Four harts,183,program files,,docs/claims.md
-programs,Lyrebird,120,programs for 69 protocols,,README.md
-middle program,Vernier 256,55 instructions,median of all programs,,README.md
-middle program,Vernier 64,45 instructions,half of its programs for unfamiliar protocols hold no more,,docs/results.md
-largest program,Vernier 256,293 instructions,a USB full speed mouse,,README.md
-largest program,Vernier 64,177 instructions,for an unfamiliar protocol,,docs/results.md
-largest program,Cleo,227 words,range is 4 to 227,,docs/limits.md
-largest program,Four harts,833 instructions,room is 1024 in each core,,README.md
-program memory,Vernier 256,512 instructions,shared by four threads,,README.md
-program memory,Vernier 64,512 instructions,two engines of 256,,README.md
-program memory,Escapement,1024 instructions,one memory of 32 bit words,,docs/00-WRITEUP.md
-program memory,Wirelingo,768 instructions,three cores of 256,,README.md
-program memory,Tessera,768 words,three engines of 256 for program and data,,README.md
-program memory,Loom,512 words,16 bits each for program and data,,README.md
-program memory,Moirai,512 instructions,shared by 16 threads,,README.md
-program memory,Chameleon,1024 words,shared by four engines,,README.md
-program memory,Cleo,512 words,shared by four engines,,README.md
-program memory,Four harts,2048 instructions,two cores of 1024,,README.md
-program memory,Lyrebird,512 instructions,two engines of 256,,README.md
-reload,Wirelingo,100 ps,largest move of an edge of another core during a reload,layout,README.md
-reload,Lyrebird,0 clocks,no edge of a sound moved during five reloads,layout,README.md
-reload,Tessera,4 reloads,one engine while two others sent,FPGA,README.md
-reload,Moirai,a few ms,one load over its host port,simulation,README.md
-host link,Wirelingo,199.9 Mbit/s,bursts of 4096 words on four wires,simulation,docs/info.md
-host link,Tessera,18.5 Mbit/s,four lanes from a microcontroller,simulation,README.md
-faults,Vernier 256,1848 of 2190,42 did not compile and 300 have reasons,simulation,README.md
-faults,Vernier 64,1363 of 1379,13 change nothing and 3 are no valid Verilog,proof,README.md
-faults,Escapement,948 of 1045,35 change nothing and 62 were left out,simulation,README.md
-faults,Moirai,33 of 40,random changes against its model,simulation,README.md
-faults,Loom,1191 of 1363,receiver only and 172 change nothing,simulation,README.md
-faults,Chameleon,682 of 687,527 of 527 around its engines and 155 of 160 inside,proof,README.md
-faults,Cleo,327 of 332,5 change nothing,proof,README.md
-faults,Lyrebird,3229 of 3474,245 change nothing,simulation,README.md
-faults,Resolve Research,234 of 241,planted by hand and 7 have reasons,simulation,docs/claims.json
-first run,Vernier 64,38 of 45,first run on its board and 6 of 7 misses were faults of a test,FPGA,docs/results.md
-first run,Lyrebird,15 of 16,known protocols with hidden tests,simulation,README.md
-first run,Lyrebird,23 of 32,invented protocols and all 9 misses were one fault of its bench,simulation,README.md
-first run,protocol-emulator,11 of 14,on one build of its board,FPGA,README.md
-first run,protocol-emulator,24 of 24,invented exchanges,FPGA,README.md
-first run,Four harts,11 of 12,invented protocols,simulation,docs/flexibility.md
-last run,Vernier 64,45 of 45,every pin protocol of sigrok it had no program for,FPGA,docs/results.md
-last run,Chameleon,37 of 37,a sealed list,simulation,docs/prereg.md
-last run,Chameleon,927 of 1000,random codes on one wire and a compiler refused 73,simulation,README.md
-last run,Tessera,8 of 8,drawn from 29 by a public number,simulation,README.md
-last run,Vernier 256,28 of 28,every protocol of one more list,simulation,docs/writeup.md
-last run,Escapement,24 of 24,8 drawn and 16 more though later checks found faults in some,simulation,README.md
-last run,Four harts,31 of 31,14 known and 17 invented,simulation,README.md
-last run,Lyrebird,48 of 48,16 known and 32 invented,simulation,README.md
-last run,protocol-emulator,37 of 38,14 known with LIN in part and 24 invented,FPGA,README.md
-naming,Resolve Research,37 of 40,a PC names a signal from what its chip recorded,FPGA,README.md
-naming,Resolve Research,40 of 40,second round after its listener was improved,FPGA,README.md
-naming,Tessera,400 of 400,random line codes named by a PC,simulation,README.md
-recordings,Escapement,21 devices,recordings of real devices played into its programs,simulation,README.md
-cells,Vernier 256,47558,standard cells,layout,README.md
-cells,Vernier 64,32312,standard cells,layout,README.md
-cells,Escapement,42080,standard cells,layout,README.md
-cells,Wirelingo,42981,standard cells,layout,README.md
-cells,protocol-emulator,48649,standard cells,layout,README.md
-cells,Loom,50136,standard cells,layout,README.md
-cells,Moirai,36411,standard cells,layout,README.md
-cells,Chameleon,39530,standard cells,layout,README.md
-cells,Cleo,33473,standard cells,layout,README.md
-clock,Vernier 256,60 MHz,slow corner,layout,README.md
-clock,Vernier 64,60 MHz,all corners,layout,README.md
-clock,Escapement,50 MHz,all corners,layout,README.md
-clock,Wirelingo,52.3 MHz,slow corner,layout,README.md
-clock,PRISM,45 MHz,slow corner and 72 typical,layout,README.md
-clock,protocol-emulator,48 MHz,slow corner,layout,README.md
-clock,Resolve Research,60 MHz,slow corner,layout,README.md
-clock,Tessera,62.5 MHz,slow corner,layout,README.md
-clock,Loom,45 MHz,slow corner,layout,README.md
-clock,Moirai,44.8 MHz,slow corner and 72.5 typical,layout,README.md
-clock,Chameleon,60 MHz,slow corner,layout,README.md
-clock,Cleo,50 MHz,slow corner,layout,README.md
-clock,Four harts,50 MHz,all corners,layout,README.md
-clock,Lyrebird,60 MHz,slow corner,layout,README.md
-power,Escapement,4.36 mW,sends a UART at 50 MHz,layout,docs/00-WRITEUP.md
-power,Cleo,8.76 to 11.32 mW,simulated activity at 50 MHz,layout,docs/limits.md
-power,Lyrebird,16 mW,at 60 MHz,layout,docs/writeup/lyrebird.md
+benchmark,design,number,counted,ran on,file,shown
+uart send,Vernier 256,3 Mbaud,highest rate listed for both ends,simulation,docs/protocols.md,
+uart send,PRISM,3 Mbaud,echo with a USB serial adapter and no error,FPGA,README.md,
+uart send,Tessera,3 Mbaud,highest of three rates tested,simulation,README.md,
+uart send,Loom,1.5625 Mbaud,rate of its test,simulation,README.md,
+uart send,Resolve Research,0.2304 Mbaud,highest rate on its bench,FPGA,README.md,
+uart send,Chameleon,7.5 Mbaud,fastest setting whose test passes,simulation,docs/rates.md,
+uart send,Cleo,4.5 Mbaud,highest rate in simulation,simulation,README.md,
+uart send,Four harts,3.125 Mbaud,18.4 million characters with none wrong,FPGA,README.md,
+uart receive,Vernier 256,3 Mbaud,with senders 3% off,simulation,docs/protocols.md,
+uart receive,PRISM,3 Mbaud,echo with a USB serial adapter and no error,FPGA,README.md,
+uart receive,Loom,0.781 Mbaud,rate of its test,simulation,README.md,
+uart receive,Chameleon,3.75 Mbaud,fastest setting whose test passes,simulation,docs/rates.md,
+uart receive,Cleo,3.3 Mbaud,highest rate in simulation,simulation,README.md,
+uart receive,Four harts,3.125 Mbaud,characters from a microcontroller,FPGA,README.md,
+uart receive,Lyrebird,3 Mbaud,with senders 2.5% off,simulation,docs/protocols.md,
+spi controller,Vernier 256,15 MHz,four modes,simulation,docs/protocols.md,
+spi controller,Vernier 256,10 MHz,writes to an audio codec,FPGA,fpga/README.md,
+spi controller,Vernier 64,10 MHz,with a motion sensor,FPGA,README.md,
+spi controller,PRISM,15 MHz,739 frames with a flash chip and no error,FPGA,README.md,
+spi controller,Tessera,3.75 MHz,all four modes,simulation,README.md,
+spi controller,Loom,0.781 MHz,all four modes,simulation,README.md,
+spi controller,Moirai,2.5 MHz,rate of its test,simulation,README.md,
+spi controller,Chameleon,5 MHz,fastest setting whose test passes,simulation,docs/rates.md,
+spi controller,Cleo,6.25 MHz,highest rate in simulation,simulation,README.md,
+spi controller,Four harts,25 MHz,fastest in simulation,simulation,README.md,
+spi controller,Lyrebird,10 MHz,fastest at a divider of 2,simulation,docs/protocols.md,
+spi target,Vernier 256,0.4 MHz,answers as a flash chip,simulation,docs/protocols.md,
+spi target,Escapement,0.416 MHz,proved bound for a flash read,proof,README.md,
+spi target,PRISM,4 MHz,echo with a microcontroller and no error,FPGA,README.md,
+spi target,Tessera,1.25 MHz,answers as a flash chip,simulation,README.md,
+spi target,Loom,0.39 MHz,all four modes,simulation,README.md,
+spi target,Moirai,1.9 MHz,rate of its test,simulation,README.md,
+spi target,Chameleon,1.76 MHz,safe at every phase of its clock,simulation,docs/rates.md,
+spi target,Cleo,4 MHz,highest rate in simulation,simulation,README.md,
+spi target,Four harts,5.9 MHz,fastest in simulation,simulation,README.md,
+spi target,Four harts,5.5 MHz,once a search has set when a reply changes,FPGA,README.md,
+spi target,Lyrebird,5 MHz,fastest at a divider of 2,simulation,docs/protocols.md,
+i2c controller,Vernier 256,0.4 MHz,with clock stretching,FPGA,docs/protocols.md,
+i2c controller,PRISM,0.4 MHz,271 frames with a display and no error,FPGA,README.md,
+i2c controller,Tessera,0.4 MHz,rate of its test,simulation,README.md,
+i2c controller,Loom,0.3906 MHz,every time of its standard measured,simulation,README.md,
+i2c controller,Chameleon,0.625 MHz,fastest which keeps every time of its standard,simulation,tools/chameleon/speed/table.md,
+i2c controller,Chameleon,1.67 MHz,fastest setting whose test passes,simulation,docs/rates.md,
+i2c controller,Cleo,0.83 MHz,highest rate in simulation,simulation,README.md,
+i2c controller,Lyrebird,0.4 MHz,every time of its standard measured,simulation,docs/protocols.md,
+i2c controller,Four harts,1 MHz,with clock stretching,simulation,README.md,
+i2c target,Vernier 256,0.4 MHz,answers as a memory,simulation,docs/protocols.md,
+i2c target,Tessera,0.4 MHz,answers as a memory of 256 bytes,simulation,README.md,
+i2c target,Loom,0.4 MHz,answers as a memory of 256 bytes,simulation,README.md,
+i2c target,Chameleon,0.833 MHz,safe at every phase of its clock,simulation,docs/rates.md,
+i2c target,Cleo,0.4 MHz,highest rate in simulation,simulation,README.md,
+i2c target,Lyrebird,0.4 MHz,rate of its test,simulation,docs/protocols.md,
+i2c target,Four harts,0.417 MHz,messages from a microcontroller,FPGA,README.md,
+can,Vernier 256,0.5 Mbit/s,200 frames each way with a hard CAN controller,FPGA,fpga/README.md,
+can,PRISM,0.5 Mbit/s,100 frames each way with a USB adapter,FPGA,README.md,
+can,Tessera,0.5 Mbit/s,frames with checksum and answer,simulation,README.md,
+can,Loom,0.5 Mbit/s,sender and receiver on two threads,simulation,README.md,
+can,Moirai,0.5 Mbit/s,arbitration and retries,simulation,README.md,
+can,Chameleon,1 Mbit/s,fastest setting whose test passes,simulation,docs/rates.md,
+can,Cleo,1 Mbit/s,highest rate in simulation,simulation,README.md,
+can,Four harts,0.5 Mbit/s,35100 frames with none wrong,FPGA,README.md,
+can,Lyrebird,0.5 Mbit/s,sender,simulation,docs/protocols.md,
+usb,Vernier 256,12 Mbit/s,a mouse against a model of a port,simulation,docs/protocols.md,
+usb,Vernier 64,12 Mbit/s,host and device on two engines,FPGA,docs/results.md,
+usb,Escapement,12 Mbit/s,typed 6 of 6 lines into a PC as a keyboard,FPGA,README.md,
+usb,Wirelingo,12 Mbit/s,a device at 48 MHz,simulation,README.md,
+usb,PRISM,12 Mbit/s,a computer found its device,FPGA,README.md,
+usb,Resolve Research,1.5 Mbit/s,a PC found its keyboard,FPGA,README.md,low-speed
+usb,Tessera,1.5 Mbit/s,a Linux kernel found its mouse,simulation,README.md,low speed
+usb,Loom,1.5 Mbit/s,a mouse at 50 MHz,simulation,README.md,
+usb,Moirai,1.5 Mbit/s,packets,simulation,README.md,low-speed
+usb,Chameleon,1.5 Mbit/s,packets,simulation,docs/rates.md,
+usb,Cleo,1.5 Mbit/s,a device at 48 MHz,simulation,README.md,
+usb,Lyrebird,1.5 Mbit/s,a device with reports,simulation,docs/protocols.md,
+usb,Four harts,12 Mbit/s,a PC read 6003 reports with none lost,FPGA,README.md,
+ethernet,Vernier 256,10 Mbit/s,sends and receives,simulation,docs/protocols.md,
+ethernet,Escapement,10 Mbit/s,sent 20 of 20 frames and received 25 of 25,FPGA,README.md,
+ethernet,PRISM,10 Mbit/s,frames on a switch and 41 of 41 received,FPGA,README.md,
+ethernet,Resolve Research,10 Mbit/s,answered 47 of 48 requests of a PC,FPGA,README.md,
+ethernet,Tessera,10 Mbit/s,sent 200 of 200 frames and received 12000 of 12000,FPGA,README.md,
+ethernet,Loom,10 Mbit/s,answers ARP and ping at 40 MHz,simulation,README.md,
+ethernet,Moirai,10 Mbit/s,frames of 1518 bytes,simulation,README.md,
+ethernet,Cleo,10 Mbit/s,at 40 MHz,simulation,README.md,
+ethernet,Four harts,10 Mbit/s,50 of 50 frames reached a PC with an older version,FPGA,README.md,
+ethernet,Lyrebird,10 Mbit/s,sends and receives frames of 1518 bytes,simulation,docs/protocols.md,
+jtag host,Vernier 64,5 MHz,random scans,simulation,docs/results.md,
+jtag host,PRISM,10 MHz,read a Zynq chip,FPGA,README.md,
+jtag host,Loom,0.781 MHz,reset and identity,simulation,README.md,
+jtag host,Chameleon,3.75 MHz,fastest setting whose test passes,simulation,docs/rates.md,
+jtag host,Cleo,6.25 MHz,highest rate in simulation,simulation,README.md,
+jtag host,Four harts,3.125 MHz,fastest in simulation,simulation,README.md,
+jtag host,Lyrebird,3.75 MHz,rate of its scan loop,simulation,docs/protocols.md,
+jtag target,Four harts,1.14 MHz,60056 scans by a debug probe with none wrong,FPGA,README.md,
+swd host,Vernier 64,3 MHz,a read nobody answers,simulation,docs/results.md,
+swd host,Loom,0.781 MHz,reads an identity,simulation,README.md,
+swd host,Chameleon,3.75 MHz,fastest setting whose test passes,simulation,docs/rates.md,
+swd host,Cleo,8.3 MHz,highest rate in simulation,simulation,README.md,
+swd target,Four harts,1.2 MHz,fastest in simulation,simulation,README.md,
+quad spi,Vernier 256,60 Mbit/s,four wires at 15 MHz,simulation,docs/protocols.md,"four wires, 15 MHz"
+quad spi,PRISM,60 Mbit/s,four wires at 15 MHz with a flash chip,FPGA,README.md,
+output step,Vernier 256,0.23 ns,typical corner of its layout,layout,README.md,
+output step,Vernier 64,0.4 ns,step of its delay lines,layout,README.md,
+output step,Four harts,1 ns,step of its delay lines,layout,README.md,
+input step,Vernier 256,0.41 ns,step of an edge time,layout,README.md,
+input step,Vernier 64,0.4 ns,step of an edge time,layout,README.md,
+answer,Cleo,70 to 90 ns,3 to 4 clocks from an input edge to an output edge,simulation,README.md,
+answer,Four harts,100 ns,a program which first sees an edge,FPGA,README.md,
+answer,Four harts,20 ns,a reply aimed ahead of a clock edge,FPGA,README.md,
+programs,Vernier 256,115,programs,,README.md,
+programs,Vernier 64,89,programs,,README.md,
+programs,Escapement,107,programs for 62 protocols,,docs/31-PROTOCOLS.md,
+programs,Wirelingo,96,programs,,README.md,
+programs,PRISM,50,43 of these for 30 protocols and functions,,README.md,
+programs,protocol-emulator,72,programs with a proof of their timing,,README.md,
+programs,Loom,330,programs,,README.md,
+programs,Cleo,112,programs for 130 pairs of protocol and role,,README.md,
+programs,Four harts,183,program files,,docs/claims.md,
+programs,Lyrebird,120,programs for 69 protocols,,README.md,
+middle program,Vernier 256,55 instructions,median of all programs,,README.md,
+middle program,Vernier 64,45 instructions,half of its programs for unfamiliar protocols hold no more,,docs/results.md,
+largest program,Vernier 256,293 instructions,a USB full speed mouse,,README.md,
+largest program,Vernier 64,177 instructions,for an unfamiliar protocol,,docs/results.md,
+largest program,Cleo,227 words,range is 4 to 227,,docs/limits.md,
+largest program,Four harts,833 instructions,room is 1024 in each core,,README.md,
+program memory,Vernier 256,512 instructions,shared by four threads,,README.md,
+program memory,Vernier 64,512 instructions,two engines of 256,,README.md,
+program memory,Escapement,1024 instructions,one memory of 32 bit words,,docs/00-WRITEUP.md,
+program memory,Wirelingo,768 instructions,three cores of 256,,README.md,three private 256.32 SRAM
+program memory,Tessera,768 words,three engines of 256 for program and data,,README.md,"3, each with 1 KB of its own memory \(256 words\)"
+program memory,Loom,512 words,16 bits each for program and data,,README.md,
+program memory,Moirai,512 instructions,shared by 16 threads,,README.md,
+program memory,Chameleon,1024 words,shared by four engines,,README.md,
+program memory,Cleo,512 words,shared by four engines,,README.md,
+program memory,Four harts,2048 instructions,two cores of 1024,,README.md,"each core holds 1,024 instructions"
+program memory,Lyrebird,512 instructions,two engines of 256,,README.md,
+reload,Wirelingo,100 ps,largest move of an edge of another core during a reload,layout,README.md,
+reload,Lyrebird,0 clocks,no edge of a sound moved during five reloads,layout,README.md,
+reload,Tessera,4 reloads,one engine while two others sent,FPGA,README.md,
+reload,Moirai,a few ms,one load over its host port,simulation,README.md,
+host link,Wirelingo,199.9 Mbit/s,bursts of 4096 words on four wires,simulation,docs/info.md,
+host link,Tessera,18.5 Mbit/s,four lanes from a microcontroller,simulation,README.md,
+faults,Vernier 256,1848 of 2190,42 did not compile and 300 have reasons,simulation,README.md,
+faults,Vernier 64,1363 of 1379,13 change nothing and 3 are no valid Verilog,proof,README.md,"1,379 faults planted in the RTL: 1,359 caught by a proof, 4 by simulation"
+faults,Escapement,948 of 1045,35 change nothing and 62 were left out,simulation,README.md,
+faults,Moirai,33 of 40,random changes against its model,simulation,README.md,
+faults,Loom,1191 of 1363,receiver only and 172 change nothing,simulation,README.md,
+faults,Chameleon,682 of 687,527 of 527 around its engines and 155 of 160 inside,proof,README.md,"527 of 527.{0,80}155 of 160"
+faults,Cleo,327 of 332,5 change nothing,proof,README.md,
+faults,Lyrebird,3229 of 3474,245 change nothing,simulation,README.md,
+faults,Resolve Research,234 of 241,planted by hand and 7 have reasons,simulation,docs/claims.json,
+first run,Vernier 64,38 of 45,first run on its board and 6 of 7 misses were faults of a test,FPGA,docs/results.md,
+first run,Lyrebird,15 of 16,known protocols with hidden tests,simulation,README.md,
+first run,Lyrebird,23 of 32,invented protocols and all 9 misses were one fault of its bench,simulation,README.md,
+first run,protocol-emulator,11 of 14,on one build of its board,FPGA,README.md,Eleven passed on the board the first time
+first run,protocol-emulator,24 of 24,invented exchanges,FPGA,README.md,
+first run,Four harts,11 of 12,invented protocols,simulation,docs/flexibility.md,
+last run,Vernier 64,45 of 45,every pin protocol of sigrok it had no program for,FPGA,docs/results.md,
+last run,Chameleon,37 of 37,a sealed list,simulation,docs/prereg.md,
+last run,Chameleon,927 of 1000,random codes on one wire and a compiler refused 73,simulation,README.md,
+last run,Tessera,8 of 8,drawn from 29 by a public number,simulation,README.md,
+last run,Vernier 256,28 of 28,every protocol of one more list,simulation,docs/writeup.md,"All five run in simulation, and so do the other 23"
+last run,Escapement,24 of 24,8 drawn and 16 more though later checks found faults in some,simulation,README.md,
+last run,Four harts,31 of 31,14 known and 17 invented,simulation,README.md,
+last run,Lyrebird,48 of 48,16 known and 32 invented,simulation,README.md,
+last run,protocol-emulator,37 of 38,14 known with LIN in part and 24 invented,FPGA,README.md,"13 passes and the LIN header.{0,900}All 24 passed"
+naming,Resolve Research,37 of 40,a PC names a signal from what its chip recorded,FPGA,README.md,
+naming,Resolve Research,40 of 40,second round after its listener was improved,FPGA,README.md,
+naming,Tessera,400 of 400,random line codes named by a PC,simulation,README.md,
+recordings,Escapement,21 devices,recordings of real devices played into its programs,simulation,README.md,
+cells,Vernier 256,47558,standard cells,layout,README.md,
+cells,Vernier 64,32312,standard cells,layout,README.md,
+cells,Escapement,42080,standard cells,layout,README.md,
+cells,Wirelingo,42981,standard cells,layout,README.md,
+cells,protocol-emulator,48649,standard cells,layout,README.md,
+cells,Loom,50136,standard cells,layout,README.md,
+cells,Moirai,36411,standard cells,layout,README.md,
+cells,Chameleon,39530,standard cells,layout,README.md,
+cells,Cleo,33473,standard cells,layout,README.md,
+clock,Vernier 256,60 MHz,slow corner,layout,README.md,
+clock,Vernier 64,60 MHz,all corners,layout,README.md,
+clock,Escapement,50 MHz,all corners,layout,README.md,
+clock,Wirelingo,52.3 MHz,slow corner,layout,README.md,
+clock,PRISM,45 MHz,slow corner and 72 typical,layout,README.md,
+clock,protocol-emulator,48 MHz,slow corner,layout,README.md,
+clock,Resolve Research,60 MHz,slow corner,layout,README.md,
+clock,Tessera,62.5 MHz,slow corner,layout,README.md,
+clock,Loom,45 MHz,slow corner,layout,README.md,
+clock,Moirai,44.8 MHz,slow corner and 72.5 typical,layout,README.md,
+clock,Chameleon,60 MHz,slow corner,layout,README.md,
+clock,Cleo,50 MHz,slow corner,layout,README.md,
+clock,Four harts,50 MHz,all corners,layout,README.md,
+clock,Lyrebird,60 MHz,slow corner,layout,README.md,
+power,Escapement,4.36 mW,sends a UART at 50 MHz,layout,docs/00-WRITEUP.md,
+power,Cleo,8.76 to 11.32 mW,simulated activity at 50 MHz,layout,docs/limits.md,
+power,Lyrebird,16 mW,at 60 MHz,layout,docs/writeup/lyrebird.md,
