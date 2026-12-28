@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -40,7 +40,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y python3-numpy
       - run: |
           chmod +x signals/obj/play
-          /usr/bin/python3 signals/made.py --part ${{ matrix.part }}/8 --out made${{ matrix.part }}.csv
+          /usr/bin/python3 signals/made.py --part ${{ matrix.part }}/4 --out made${{ matrix.part }}.csv
       - uses: actions/upload-artifact@v7
         with:
           name: made${{ matrix.part }}
