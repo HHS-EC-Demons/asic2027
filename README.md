@@ -34,4 +34,5 @@ cd test && make -B COCOTB_TEST_MODULES=test_nine             # name nine protoco
 cd test && make -B GATES=yes                                 # final gates, needs gate_level_netlist.v
 cd formal && sby -f core.sby prove                           # proofs, needs oss-cad-suite
 python3 formal/plant.py                                      # plant bugs, each must break a proof
+python3 tools/claims.py                                      # compare our numbers with logs of their runs
 ```
