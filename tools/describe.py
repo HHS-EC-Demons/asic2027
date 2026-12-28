@@ -1031,12 +1031,15 @@ def write(text, role):
     why = None
     device_only = role == "device" and s.reply
     turns = (0.5, 0.8, 1.0) if device_only and s.after[1] > s.after[0] else (0.5,)
-    for boost, turn, ahead in product((False, True), turns, (12, 20, 30) if device_only else (12,)):
-        m = Maker(s, role, turn, boost, ahead)
+    helps = (False, True) if device_only and any(f.times for f in s.reply) else (False,)
+    for helped, boost, turn, ahead in product(helps, (False, True), turns, (12, 20, 30) if device_only else (12,)):
+        m = Maker(s, role, turn, boost, ahead, helped)
         if boost and m.speed == 8:
-            break
+            continue
         try:
             (controller if role == "controller" else device)(m)
+            if helped and not m.side:
+                break
             for count in s.counts():
                 timing(m, count)
             prog = asm.assemble("\n".join(m.lines))
