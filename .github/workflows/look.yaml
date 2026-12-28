@@ -11,6 +11,8 @@ jobs:
   look:
     runs-on: ubuntu-26.04
     timeout-minutes: 60
+    env:
+      SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -29,6 +31,5 @@ jobs:
           ref: 71f451443029322d57376214c330b518efd84f88
           path: decoders
       - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
+      - run: /usr/bin/python3 signals/resets.py dumps sigrok-test
       - run: /usr/bin/python3 signals/replay.py dumps sigrok-test --look --out look.csv
-        env:
-          SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
