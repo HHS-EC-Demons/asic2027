@@ -48,23 +48,23 @@ def alone(byte):
 
 
 def useful(case, levels, rate, at):
-    """how many bytes, frames, messages, packets, ids or keys a recording holds which our program can count"""
+    """samples at which bytes, frames, messages, packets, ids or keys lie which our program can count"""
     if case.kind == "spi":
         said = judge.sigrok(levels, rate, judge.called("spi", at, {k: v for k, v in case.options.items() if k in ("cpol", "cpha")}),
                             "spi=mosi-transfer:miso-transfer")
-        firsts = [(c, int(text.split()[0], 16) >> 1) for c, text in said if text.split()]
-        return max(collections.Counter(c for c, v in firsts if v not in (0, 127)).values(), default=0)
+        firsts = [(c, text.at) for c, text in said if text.split() and int(text.split()[0], 16) >> 1 not in (0, 127)]
+        return max(([t for c, t in firsts if c == wire] for wire in {c for c, _ in firsts}), key=len, default=[])
     sent, _ = judge.sent(case.kind, levels, rate, at, case.options)
     if case.kind == "uart":
-        return max(sum(map(alone, words)) for words in sent.values())
+        return max(([w.at for w in words if alone(w)] for words in sent.values()), key=len)
     if case.kind == "i2c":
         words = sent["sda"] + [0x200]
-        return sum(a >> 9 == 1 and not a & 1 and b >> 9 == 0 for a, b in zip(words, words[1:]))
-    if case.kind == "usb":
-        return sum(isinstance(w, int) and w >> 15 for w in sent["any"])
-    if case.kind == "can":
-        return sum(isinstance(w, int) and w >> 15 for w in sent["any"])
-    return len(sent["any"]) // (1 if case.kind == "ps2" else 2)
+        return [a.at for a, b in zip(words, words[1:]) if a >> 9 == 1 and not a & 1 and b >> 9 == 0]
+    if case.kind == "ps2":
+        return [w.at for w in sent["any"]]
+    if case.kind in ("usb", "can"):
+        return [0 for w in sent["any"] if isinstance(w, int) and w >> 15]
+    return [0] * (len(sent["any"]) // 2)
 
 
 def cause(row, case, root, after):
@@ -84,13 +84,15 @@ def cause(row, case, root, after):
         return "a word of 7 or 9 bits" if known else "a rate outside our list", ""
     record = records.Record(pathlib.Path(root, case.path))
     levels = record.window(list(case.wires.values()), replay.BEFORE, after)
-    n = useful(case, levels, record.rate, {role: i for i, role in enumerate(case.wires)})
-    if case.kind == "can" and (n == 0 or "can_fd" in case.path):
+    at = useful(case, levels, record.rate, {role: i for i, role in enumerate(case.wires)})
+    if case.kind == "can" and (not at or "can_fd" in case.path):
         return "a long id or a can fd frame", ""
     need = NEEDS[case.kind] * (2 if case.kind == "uart" and case.bits() > 300000 else 1)
-    if n < need:
-        return "too few words for a name", f"{n} of {need}"
-    return "a mark is gone after 511 changes" if row["lost"] == "1" else "enough words but no name", f"{n} of {need}"
+    if len(at) < need:
+        return "too few words for a name", f"{len(at)} of {need}"
+    least = min(b - a for a, b in zip(at, at[need - 1:])) / record.rate
+    return ("a mark is gone after 511 changes" if row["lost"] == "1" else "enough words but no name",
+            f"{len(at)} of {need} and {need} within {least * 1e3:.3g} ms")
 
 
 def safe(job):
