@@ -36,7 +36,7 @@ def sigrok(levels, rate, call, shown):
             why = subprocess.run(said, capture_output=True, text=True).stderr
             raise RuntimeError(f"sigrok stopped at {call}, {why[-200:]}")
     said = []
-    for at, c, text in re.findall(r'^(\d+)-\d+ \w+-1: ([\w-]+): "(.*?)"(?= "|$)', out.stdout, re.M):
+    for at, c, text in re.findall(r'^(\d+)-\d+ [\w-]+-1: ([\w-]+): "(.*?)"(?= "|$)', out.stdout, re.M):
         said.append((c, Text(text)))
         said[-1][1].at = int(at)
     return said
