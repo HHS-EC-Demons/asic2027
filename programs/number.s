@@ -288,10 +288,11 @@ digit:  guard off
         jal p, home
         mov x, 0
         mov z, 16
-lower:  st x, [z+BELOW-1]
-        ld y, [z+DOTS-1]
+lower:  sub z, 1
+        st x, [z+BELOW]
+        ld y, [z+DOTS]
         or x, x, y
-        dec z, lower
+        bne z, 0, lower
         mov x, 0
 upper:  st x, [z+ABOVE]
         ld y, [z+DOTS]
