@@ -7,11 +7,12 @@ import cocotb
 from cocotb.triggers import First, Timer
 
 import jtag
+import swd
 from board import Board
 from chip import fresh
 
 DEBUG = 1
-JTAG_ID = 0x4BA00477
+JTAG_ID, SWD_ID = 0x4BA00477, 0x0BC11477
 
 
 class Tap(jtag.Tap):
@@ -33,6 +34,13 @@ class Tap(jtag.Tap):
                 b.drive(self.tdo, self.sh & 1 if on else None, "tap")
 
     clock = 1
+
+
+class Port(swd.Target):
+    """an swd port which bears wrong wires"""
+
+    async def heard(self):
+        return await self.rise()
 
 
 async def setup(dut):
@@ -70,6 +78,19 @@ async def jtag_port(dut, seed):
     cocotb.start_soon(tap.run())
     await search(c, DEBUG)
     assert await found(c) == (1, tck | tms << 4 | tdo << 8 | tdi << 12, JTAG_ID)
+    assert await found(c) is None
+    assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+@cocotb.parametrize(seed=[3, 4])
+async def swd_port(dut, seed):
+    c, b = await setup(dut)
+    clk, dio = order(seed, 2)
+    swd.CLK, swd.DIO = clk, dio
+    cocotb.start_soon(Port(b).run())
+    await search(c, DEBUG)
+    assert await found(c) == (2, clk | dio << 4, SWD_ID)
     assert await found(c) is None
     assert (await c.status())["late"] == 0
 

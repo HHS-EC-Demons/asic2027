@@ -3,6 +3,7 @@
 # queue 0 takes 1, plus wires to leave alone in bits 15 to 8
 # queue 1 gives four words for each device, a kind, wires of 4 bits each, then an id, and 0 after a last order
 # 1 jtag, tck tms tdo tdi, 15 for no tdi, and its idcode, low half first
+# 2 swd, clock and data, and its idcode
 .equ HALF 30            # 1 MHz
 .equ READY 240          # clocks until every copy listens
 .equ WATCH 4096         # looks before we drive anything, 0.8 ms
@@ -99,7 +100,7 @@ debug:  mode lsb
         do 16 { p: d0 c0 ; p: c1 }
         do 16 { p: d0 c0 ; p: c1 }
         pull x, 2               # wire of tdo plus 1, or 0
-        beq x, 0, none
+        beq x, 0, swd
 
         sub x, 1
         st x, [TDO]
@@ -148,7 +149,7 @@ tdi:    st x, [TRY]             # sends 16 bits into this wire and looks for the
 other:  sub x, 1
         blt x, 8, tdi
 jtag:   ld x, [TDI]
-        bset x, 4, none
+        bset x, 4, swd
         shl y, x, 12
         ld x, [TDO]
         shl x, 8
@@ -156,8 +157,39 @@ jtag:   ld x, [TDI]
         mov x, 1
         jal q, tell
 
-none:   do 1 { now: dz cz }
+swd:    sync
+        ld pins, [PINS]
+        do 1 { now: d1 }
+        jal z, ones
+        mov io, 0xe79e          # leaves jtag for swd
+        do 16 { p: put c0 ; p: c1 }
+        jal z, ones
+        mov io, 0xa500          # 8 zeros, then a request for an id
+        do 16 { p: put c0 ; p: c1 }
+        do 1 { p: dz c0 ; p: c1 }
+        do 3 { p: c0 ; p: c1 get }
+        mov x, io
+        bne x, 1, quiet
+        do 16 { p: c0 ; p: c1 get }
+        mov x, io
+        st x, [ID]
+        do 16 { p: c0 ; p: c1 get }
+        mov y, io
+        st y, [ID+1]
+        do 1 { p: c0 ; p: c1 get }
+        xor x, y
+        par x, x, 0xffff
+        xor x, x, io
+        bne x, 0, quiet
+        mov y, 0
+        mov x, 2
+        jal q, tell
+quiet:  do 1 { now: dz cz }
         jmp next
+ones:   mov y, 4
+more:   do 14 { p: d1 c0 ; p: c1 }
+        dec y, more
+        jr z
 
 # copies hear 32 bits after 16 clocks, and an id begins with a one
 hear:   mov h, deaf
