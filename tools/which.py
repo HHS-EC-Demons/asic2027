@@ -9,11 +9,12 @@ docs/describe.md tells what each line of a description means
 import re
 import sys
 from functools import cached_property
+from itertools import cycle, product
 from math import ceil
 
 import asm
 from describe import Maker
-from lines import LONGEST, Limit, Line, chunks
+from lines import LONGEST, Limit, Line, chunks, pack
 from sheet import Mistake, Sheet, flip
 
 SURE = 24               # bits which have to be right before a guess counts
@@ -143,6 +144,35 @@ def certain(s, fields):
     return alike, change
 
 
+def dull(s, frames, first, turn):
+    """a last word if these frames may come from a wire at rest or an even wave, else None"""
+    if s.stuff and not turn and s.stuff[1] in ("equal", ("zeros", "ones")[first]):
+        return None
+    seen, value = {}, None
+    for fields in frames:
+        wave, state = cycle((first, first ^ turn)), s.check.start() if s.check else 0
+        for f in fields:
+            name, add = f.times or (None, 1)
+            for _ in range(seen.get(name, 0) + add):
+                bits = []
+                for _ in range(f.bits // (s.char or f.bits)):
+                    start = [next(wave) for _ in range(1 if s.char else 0)]
+                    part = [next(wave) for _ in range(s.char or f.bits)]
+                    odd = [next(wave) for _ in range(0 if s.parity is None else 1)]
+                    stop = [next(wave) for _ in range(s.stop if s.char else 0)]
+                    if any(start) or not all(stop) or odd and sum(part + odd) % 2 != s.parity:
+                        return None
+                    bits += part
+                value = pack(bits, s.low_first)
+                wanted = s.check.end(state) if not f.name else f.value
+                if wanted not in (None, value) or not f.low <= value <= f.high:
+                    return None
+                seen[f.name] = value
+                if s.check:
+                    state = s.check.step(state, value, f.bits)
+    return value
+
+
 class Guess(Maker):
     """hears frames as a device does, and answers on that same wire, a claim which fails ends it"""
 
@@ -225,7 +255,15 @@ class Guess(Maker):
         self.take(s.send, self.run)
         if self.heard != s.send:
             self.answered()
+        frames = [s.send] if self.heard == s.send else [s.send, s.reply]
+        waves = {dull(s, frames, first, turn) for first, turn in product((0, 1), repeat=2)} - {None}
+        if waves and frames[-1][-1].name:
+            raise Limit("a wire at rest or an even wave looks like its frames")
+        other = self.name("other")
+        for v in sorted(waves):         # a frame with such a check in y counts for nothing
+            self.op(*([f"beq y, {v}, {other}"] if v < 8192 else [f"mov q, {v}", "xor q, y", f"beq q, 0, {other}"]))
         self.op("jal q, found")
+        self.lines += [f"{other}:"] * bool(waves)
         self.lose("p", "q")
         if s.select:
             self.op("guard off")
