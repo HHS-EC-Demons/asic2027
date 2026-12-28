@@ -299,12 +299,21 @@ def text(p):
 
 
 # ---- one planted mistake ----
+def twin(f):
+    """whether a constant field stays alike if its bits turn around"""
+    if f[3][:1] != "=" or not f[3][1:].isdigit():
+        return False
+    bits = f"{int(f[3][1:]):0{f[1]}b}"
+    return bits == bits[::-1]
+
+
 def spoil(p, role, d):
     """a copy with one wrong detail in what a model sends, returns its name too"""
     q = copy.deepcopy(p)
     side = "send" if role == "device" or not p["reply"] else "reply"
     code = p["code"]
-    ways = ["order"]
+    # a constant such as 1001 reads alike from both ends, and so does a single bit
+    ways = ["order"] if any(f != "check" and f[1] > 1 and not twin(f) for f in p[side]) else []
     if "check" in p[side]:
         ways += ["check"] * 3
     if any(f != "check" and f[3][:1] == "=" and f[3][1:].isdigit() for f in p[side]):
@@ -314,7 +323,7 @@ def spoil(p, role, d):
     if code in ("uart", "plain", "flip"):
         ways += ["rate"]
     # a bit which stands from before a first edge until after a second one suits both
-    if code != "uart" and not (role == "device" and p["kind"] == ["second"]):
+    if code not in ("uart", "plain") and not (role == "device" and p["kind"] == ["second"]):
         ways += ["code"] * 2
     if len(p.get("lead", "")) > 1:
         ways += ["lead"]
@@ -322,7 +331,7 @@ def spoil(p, role, d):
         ways += ["select"]
     if p["reply"] and code != "clock":
         ways += ["after"]
-    way = d.pick(*ways)
+    way = d.pick(*ways or ["order"])
     if way == "order":
         q["order"] = "low" if p["order"] == "high" else "high"
     elif way == "check":
@@ -341,8 +350,6 @@ def spoil(p, role, d):
         swap = {"first": "second", "second": "first", "rise": "fall", "fall": "rise", 0: 1, 1: 0}
         if code == "pulse":
             q["kind"] = k[2:4] + k[:2] + k[4:]
-        elif code == "plain":
-            way, q["order"] = "order", "low" if p["order"] == "high" else "high"
         else:
             q["kind"] = [swap[k[0]]]
     elif way == "lead":
