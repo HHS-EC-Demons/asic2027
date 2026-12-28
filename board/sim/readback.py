@@ -78,3 +78,83 @@ def frames(path, part):
                 i += 1
     need(len(out) == len(order), f"{len(out)} of {len(order)} frames")
     return out
+
+
+class Database:
+    def __init__(self, root, part):
+        self.root = root
+        with open(self.path(part, "part.json")) as f:
+            self.part = json.load(f)
+        with open(self.path(part, "package_pins.csv")) as f:
+            self.pins = {r["pin"]: r["site"] for r in csv.DictReader(f)}
+        fabric = re.match(r"xc7a\d+t", part)[0].replace("xc7a35t", "xc7a50t")
+        with open(self.path(fabric, "tilegrid.json")) as f:
+            self.grid = json.load(f)
+        with open(self.path(fabric, "tileconn.json")) as f:
+            joins = json.load(f)
+        self.at = {(t["grid_x"], t["grid_y"]): name for name, t in self.grid.items()}
+        self.site_of, self.name_of = {}, {}         # a site by its tile and place there, and back
+        for tile, t in self.grid.items():
+            spots = [(s, *re.fullmatch(r"(\w+)_X(\d+)Y(\d+)", s).groups()) for s in t["sites"]]
+            for s, prefix, x, y in spots:
+                x0, y0 = (min(int(o[i]) for o in spots if o[1] == prefix) for i in (2, 3))
+                key = f"{prefix}_X{int(x) - x0}Y{int(y) - y0}"
+                self.site_of[tile, key], self.name_of[s] = s, (tile, key)
+        self.joins = {}
+        for e in joins:
+            (dx, dy), (a, b) = e["grid_deltas"], e["tile_types"]
+            for wa, wb in e["wire_pairs"]:
+                self.joins.setdefault((a, wa), []).append((dx, dy, b, wb))
+                self.joins.setdefault((b, wb), []).append((-dx, -dy, a, wa))
+
+    def path(self, *names):
+        return os.path.join(self.root, *names)
+
+    def lines(self, name):
+        path = self.path(name)
+        if os.path.exists(path):
+            with open(path) as f:
+                yield from (t.split() for t in f if t.strip())
+
+    @functools.lru_cache(None)
+    def bits(self, kind, bus):
+        """features of a tile type by a bit each one has set, and those which only have cleared bits"""
+        out, zero = {}, []
+        name = f"segbits_{kind.lower()}{'.block_ram' if bus == 'BLOCK_RAM' else ''}.db"
+        for feature, *bits in self.lines(name):
+            spot = [(int(b.lstrip("!").split("_")[0]), int(b.split("_")[1])) for b in bits]
+            ones, low = ([s for s, b in zip(spot, bits) if (b[0] == "!") == no] for no in (False, True))
+            (out.setdefault(ones[0], []) if ones else zero).append((feature.split(".", 1)[1], ones, low))
+        return out, zero
+
+    @functools.lru_cache(None)
+    def kind(self, name):
+        """pips, sites, pins which drive a wire, fixed connections and types of sites of a tile type"""
+        with open(self.path(f"tile_type_{name}.json")) as f:
+            t = json.load(f)
+        pips = set()
+        for p in t["pips"].values():
+            pips.add((p["dst_wire"], p["src_wire"]))
+            if p["is_directional"] == "0":
+                pips.add((p["src_wire"], p["dst_wire"]))
+        sites, pins, types = {}, {}, {}
+        for s in t["sites"]:
+            key = f"{s['prefix']}_{s['name']}"
+            types[key] = s["type"]
+            sites[key] = {p: v if isinstance(v, str) else v["wire"] for p, v in s["site_pins"].items() if v}
+            for p, w in sites[key].items():
+                if self.site(s["type"])[p]["direction"] != "IN":
+                    pins.setdefault(w, []).append((key, s["type"], p))
+        always, default = {}, {}
+        for feature, what in self.lines(f"ppips_{name.lower()}.db"):
+            _, dst, src = feature.split(".")
+            if what == "always":
+                always.setdefault(dst, []).append(src)
+            elif what == "default":
+                default[dst] = src
+        return pips, sites, pins, always, default, types
+
+    @functools.lru_cache(None)
+    def site(self, name):
+        with open(self.path(f"site_type_{name}.json")) as f:
+            return json.load(f)["site_pins"]
