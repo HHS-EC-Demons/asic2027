@@ -43,4 +43,67 @@ class Identify:
         return Answer(f"round {rnd}", {}), traffic
 
 
-READERS = {"identify": Identify}
+class Nine:
+    """a program for all nine names, which tells a name, a word of wires, then traffic with bit 15 on first words"""
+
+    program = "programs/nine.s"
+    frames = [[0xA0, 2, 0x4CD1, 0]]     # crc 15 of can
+    rates = {"uart": [1000000, 921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600],
+             "can": [500000, 250000, 125000, 100000, 83333]}
+    kinds = ["uart", "spi", "i2c", "usb", "ethernet", "jtag", "swd", "ps2", "can"]
+    # roles of clock, data and select, all as sigrok calls these
+    roles = {"spi": ("clk", "data", "cs"), "i2c": (None, "sda", "scl"), "usb": ("dm", "dp", None), "uart": (None, "data", None),
+             "ethernet": (None, "data", None), "jtag": ("tck", "tms", "tdo"), "swd": ("swclk", "swdio", None),
+             "ps2": ("clk", "data", None), "can": (None, "data", None)}
+
+    @staticmethod
+    def read(words):
+        if len(words) < 2:
+            return None, []
+        number, at, *traffic = words
+        if not 1 <= number <= 9:
+            return Answer(f"name {number}", {}), traffic
+        kind = Nine.kinds[number - 1]
+        fields = [at >> 10 & 31, at >> 5 & 31, at & 31]
+        wires = {role: w - 20 for role, w in zip(Nine.roles[kind], fields) if role}
+        if kind == "jtag":
+            wires["tdi"] = 6 - sum(wires.values())
+        rates = Nine.rates["uart"] + Nine.rates["can"]
+        rate = rates[at & 31] if kind in ("uart", "can") else 0
+        return Answer(kind, wires, rate, bool(at >> 15)), list(Nine.items(kind, traffic))
+
+    @staticmethod
+    def items(kind, traffic):
+        """traffic in same words as judge.py"""
+        if kind == "spi":
+            return [w & 0xFF for w in traffic]
+        if kind == "i2c":
+            return [w >> 15 << 9 | w & 0x1FF for w in traffic]
+        if kind == "swd":               # without its requests
+            return [w for i, w in enumerate(traffic) if i % 3]
+        if kind == "usb":
+            return usb(traffic)
+        return traffic
+
+
+def usb(traffic):
+    """packets without checksums"""
+    packets, out = [], []
+    for w in traffic:
+        if w >> 15:
+            packets.append([])
+        if packets:
+            packets[-1].append(w)
+    for pid, *more in packets:
+        out.append(pid)
+        if pid & 3 == 1 and len(more) == 2:
+            v = more[0] | more[1] << 8
+            out += [f"frame {v & 2047}"] if pid & 255 == 0xA5 else [f"address {v & 127}", f"endpoint {v >> 7 & 15}"]
+        elif pid & 3 == 3:
+            out += more[:-2]
+        else:
+            out += more
+    return out
+
+
+READERS = {"identify": Identify, "nine": Nine}
