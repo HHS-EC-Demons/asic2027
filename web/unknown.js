@@ -129,7 +129,57 @@ function usb(sim, choice, bytes, say) {
   };
 }
 
-export const DEVICES = { uart, spi, i2c, usb };
+// a computer that asks who has address 10.0.0.2, 10 million bits a second
+function ethernet(sim, choice, bytes, say) {
+  const put = wires(sim, choice, { rd: 0 }), half = ns(50);
+  const from = [2, 0, 0, 0, 0, 1], all = Array(6).fill(255);
+  const frame = [...all, ...from, 8, 6, 0, 1, 8, 0, 6, 4, 0, 1, ...from, 10, 0, 0, 1, 0, 0, 0, 0, 0, 0, 10, 0, 0, 2];
+  while (frame.length < 60) frame.push(0);
+  const bits = bytewise(frame);
+  return function* () {
+    for (const [a, b] of chunks(frame.slice(0, 14), 2)) say(a | b << 8);
+    for (const b of [...Array(31).fill([1, 0]).flat(), 1, 1, ...bits, ...check(bits, 0x04c11db7, 0xffffffff, 32)]) {
+      put("rd", 1 - b);
+      yield half;
+      put("rd", b);
+      yield half;
+    }
+    put("rd", 1);
+    yield 6 * half;
+    put("rd", 0);
+  };
+}
+
+// a debugger resets a chip and reads its id, both sides move their wires as a clock falls
+function jtag(sim, choice, bytes, say) {
+  const put = wires(sim, choice, { tck: 0, tms: 1, tdi: 1, tdo: 1 }), half = ns(250);
+  let back = 1;
+  function* clock(mode, next = 1) {
+    put("tck", 0);
+    yield ns(12);
+    put("tdo", back);
+    yield ns(8);
+    put("tms", mode);
+    yield half;
+    put("tck", 1);
+    yield half;
+    back = next;
+  }
+  return function* () {
+    const id = low(choice.id, 32);
+    say(choice.id & 0xffff);
+    say(choice.id >>> 16);
+    for (const mode of [1, 1, 1, 1, 1, 1, 0, 1, 0]) yield* clock(mode);
+    yield* clock(0, id[0]);
+    for (let i = 1; i <= 32; i++) yield* clock(Number(i === 32), id[i]);
+    yield* clock(1);
+    yield* clock(0);
+    put("tck", 0);
+    put("tdo", 1);
+  };
+}
+
+export const DEVICES = { uart, spi, i2c, usb, ethernet, jtag };
 export const MOST = { uart: 40, spi: 48, i2c: 32, usb: 32 }; // letters of a message, others have none
 export const PAUSE = 0.3 * MS; // before a device says its message again
 
@@ -140,6 +190,8 @@ export function truth(c) {
     case "spi": return { kind: "spi", cs: c.cs, sck: c.sck, data: c.mosi, rise: c.mode === 0 || c.mode === 3 };
     case "i2c": return { kind: "i2c", scl: c.scl, sda: c.sda };
     case "usb": return { kind: "usb", dm: c.dm, dp: c.dp };
+    case "ethernet": return { kind: "ethernet", wire: c.rd };
+    case "jtag": return { kind: "jtag", tck: c.tck, tms: c.tms, tdo: c.tdo };
     default: return null;
   }
 }
