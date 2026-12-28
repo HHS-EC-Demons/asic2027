@@ -22,7 +22,7 @@ function driver({ cells, kinds }, net) {
   return { x: cells.site[low] * SITE, y: cells.row[low] * ROW, wide: kinds[cells.kind[low]].wide * SITE };
 }
 
-// eight flip-flops that hold a letter of one thread, and which of these is a one in most letters
+// eight flip-flops that hold a byte of one thread, and which of these is a one in most of our bytes
 export function seat(die, { slot, bits, bytes }) {
   const nets = homes(die, { slot, ...bits }), { start: { x, y } } = die;
   if (nets.some((net) => net === NONE)) return null;
@@ -34,18 +34,18 @@ export function seat(die, { slot, bits, bytes }) {
   return { nets, feet, mid, star, cells, ...cells[star], span: Math.max(46, 2 * Math.max(...far)) };
 }
 
-// a free place for a word that wants to start at x and y, on our die and in our tile, off all eight flip-flops and rather off memories,
-// it only moves up, away from a window's lower edge, but stays in front of a letter's sign, and aside tells how much a step sideways costs against that
-export function spot(die, { span, cells, mid }, [mx, my], reach, { long, em }, [x, y], aside) {
-  const low = em * 0.4, high = em, side = em * 0.2, step = span / 25, blocks = die.blocks.map(({ x: bx, y: by, size: [w, h] }) => [bx / 1000, by / 1000, w, h]);
+// a free place for lines of words, its last one wants to start at x and y, on our die and in our tile, off all eight flip-flops and rather off memories,
+// it only moves up, away from a window's lower edge, but stays in front of our drawing there, and aside tells how much a step sideways costs against that
+export function spot(die, { span, cells, mid }, [mx, my], reach, { long, em, fall }, [x, y], aside) {
+  const low = em * 0.4, high = em + fall, side = em * 0.2, step = span / 25, blocks = die.blocks.map(({ x: bx, y: by, size: [w, h] }) => [bx / 1000, by / 1000, w, h]);
   const over = (a, b, [ox, oy, w, h]) => Math.max(0, Math.min(a + long + side, ox + w) - Math.max(a - side, ox)) * Math.max(0, Math.min(b + high, oy + h) - Math.max(b - low, oy));
   let best = [x, y], least = Infinity;
   for (let j = 0; j <= 30; j++) {
     for (let i = -30; i <= 30; i++) {
       const a = x + i * step, b = y + j * step, away = Math.hypot(i * aside, j) / 25;
-      if (away >= least || a < side || b < low || a + long + side > die.width || b + em * 0.5 > mid[1]) continue;
+      if (away >= least || a < side || b < low || a + long + side > die.width || b + fall + em * 0.5 > mid[1]) continue;
       if (Math.hypot(Math.max(mx - a, a + long - mx), Math.max(my - b + low, b + high - my)) > reach) continue;
-      const cost = away + blocks.reduce((sum, block) => sum + over(a, b, block), 0) / (long * em) * 0.4
+      const cost = away + blocks.reduce((sum, block) => sum + over(a, b, block), 0) / (long * high) * 0.4
         + cells.reduce((sum, { x: cx, y: cy, wide }) => sum + over(a, b, [cx, cy, wide, ROW]) / (wide * ROW) * 2, 0);
       if (cost < least) [best, least] = [[a, b], cost];
     }

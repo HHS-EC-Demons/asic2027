@@ -1,5 +1,6 @@
 // one scene, one camera and one clock
 import * as THREE from "three";
+import { Answer } from "./answer.js";
 import { SLOTS } from "./asm.js";
 import { SCREEN, TURNED, board } from "./board.js";
 import { Budget, measure } from "./budget.js";
@@ -8,19 +9,18 @@ import { Close } from "./close.js";
 import { Die } from "./die.js";
 import { CAN } from "./form.js";
 import { Lens } from "./lens.js";
+import { Links } from "./links.js";
 import { Lamps, parts } from "./parts.js";
 import { redraw } from "./picture.js";
-import { Screen } from "./screen.js";
 import { Sender } from "./sender.js";
 import { Signals } from "./signal.js";
 import { Signs } from "./signs.js";
-import { aside, between, clamp, ease, isTall, lens, mix, near, shots, swift } from "./shots.js";
-import { LISTEN, TYPE } from "./story.js";
+import { aside, between, clamp, ease, isTall, lens, mix, near, shots } from "./shots.js";
+import { DRAWN, LISTEN, SENT, part } from "./story.js";
 import { Words } from "./words.js";
 
 const FOLLOW = 12; // how fast our camera follows a scroll, nearly there after 5 / 12 seconds
 const BACK = 6; // and how fast our board turns back after a drag
-const BLINK = 0.53; // seconds our caret is on, then off
 const NEAR = 0.85; // our lid comes off after this part of our way to our die, so its bright frame never sweeps by
 const LIFT = 0.35; // seconds our lid takes
 const AWAKE = 12; // seconds our scenes repeat after a visitor's last move, then each runs on to its best moment and stays there
@@ -30,8 +30,10 @@ const QUICK = 11, EASY = 28; // least milliseconds from one picture to a next on
 // milliseconds of a first picture with few dots, a card at rest is up to three times slower than one at work, so these are rough
 const STRONG = 3, GOOD = 8, FAIR = 14, SLOW = 45;
 const DOTS = 6e6; // most dots of one picture, a very large screen gets fewer for each of its own
-const WAY = [0, 1, 2, 3, 4, 4, 5, 0]; // which scene each stop of our page shows, our whole board starts and ends it
-const ANSWER = 6; // stop where our chip's answer comes
+const WAY = [0, 1, 2, 3, 4, 4, 5, 6, 7]; // which scene each stop of our page shows
+const NAMING = 5, ANSWER = 6, END = 7; // scenes with ten numbers for one drawing, with our chip's answer and with links to go on
+const [OUT, SEE] = [NAMING, ANSWER].map((scene) => WAY.indexOf(scene)); // stops where our camera has left our chip's inside, and where it sees an answer
+const STAY = 2.4; // seconds our film shows an answer
 
 // soft lamps around our table, seen only as reflections
 function sky(renderer) {
@@ -85,15 +87,12 @@ const rest = () => new Promise((go) => setTimeout(go));
 
 export class Stage {
   #dirty = false;
-  // told hears which scene our film shows, typed gets keys of our 3D sender, desk says what a visitor does in our form, pin lays this form over our sender and tell hears which part of us is ready
-  constructor(canvas, { calm, told, typed, desk, pin, tell }) {
-    Object.assign(this, { canvas, calm, told, typed, desk, pin, tell, story: null, text: "", film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0 });
+  // told hears which scene our film shows, desk says what a visitor does with our form and links, pin lays these over our 3D things and tell hears which part of us is ready
+  constructor(canvas, { gl, calm, told, desk, links, pin, tell }) {
+    Object.assign(this, { canvas, calm, told, desk, links, pin, tell, story: null, drawing: null, waits: false, film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0 });
     this.shut = true; // one picture stands still until our whole page is loaded
     this.full = false; // and shapes of our closest look are the last part of it
-    // our lens holds all depth, and an opaque canvas without any costs a weak chip a fifth less
-    const context = canvas.getContext("webgl2", { alpha: false, depth: false, stencil: false, antialias: false });
-    const renderer = new THREE.WebGLRenderer({ canvas, context });
-    this.renderer = renderer;
+    const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, context: gl }); // our lens holds all depth
     renderer.capabilities.getMaxAnisotropy(); // costs nothing now, and later up to 60 ms once a card is at work
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -148,7 +147,7 @@ export class Stage {
     this.tell("chip");
     await Promise.all(this.ready);
     this.tell("shaders");
-    this.warm();
+    await this.warm();
     await this.tune();
     this.frame = this.frame.bind(this);
     this.alive = true;
@@ -159,8 +158,8 @@ export class Stage {
   }
 
   // all is loaded, so our first scene starts
-  open(text) {
-    Object.assign(this, { shut: false, text, t: this.calm && this.story ? this.best(0) : 0 });
+  open(drawing) {
+    Object.assign(this, { shut: false, drawing, t: this.calm ? DRAWN : 0 });
     this.stir();
   }
 
@@ -205,7 +204,8 @@ export class Stage {
     await rest();
     this.sender = new Sender(scene);
     this.lamps = new Lamps(scene);
-    this.screen = new Screen(scene, { ...SCREEN, low: 0.35, high: 1.15, wide: SCREEN.w - 0.4 });
+    this.screen = new Answer(scene, { ...SCREEN, low: 0.35, high: 1.15, wide: SCREEN.w - 0.4 });
+    this.keys = new Links(scene, this.links);
     await rest();
     await this.face();
     this.ready = [this.lens.ready(), this.compile(scene), this.compile(shades(sun))];
@@ -252,13 +252,13 @@ export class Stage {
   }
 
   // each first use of a shader is slow, so all of these come before our first picture
-  warm() {
+  async warm() {
     const { renderer } = this;
     for (const program of renderer.info.programs) {
       program.getUniforms();
       program.getAttributes();
     }
-    this.die.photo.draw();
+    await this.die.photo.draw(true);
     this.unseen();
     renderer.shadowMap.needsUpdate = this.dirty = true;
   }
@@ -278,7 +278,8 @@ export class Stage {
     if (!this.screen) return; // still being built
     this.sender.screen.face(CAN, tall);
     this.screen.face(tall ? TURNED : SCREEN, tall);
-    for (const part of [this.chip, this.signs, this.words]) part?.face(tall);
+    for (const one of [this.keys, this.signs, this.words]) one?.face(tall);
+    this.front = undefined; // print on our lid turns as well
     if (this.ground?.tall !== tall) await this.paint(tall);
     renderer.shadowMap.needsUpdate = this.dirty = true;
   }
@@ -334,20 +335,10 @@ export class Stage {
   // sideways drags turn our board, a finger still scrolls up and down
   drag() {
     let from = null, down = null;
-    const area = document.documentElement, ray = new THREE.Raycaster(), at = new THREE.Vector2();
-    const key = (e) => {
-      if (!this.sender || this.film || e.target.closest("a, button, input")) return undefined;
-      ray.setFromCamera(at.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / this.canvas.clientHeight * 2), this.camera);
-      return this.sender.under(ray.ray);
-    };
+    const area = document.documentElement;
     area.addEventListener("pointerdown", (e) => {
-      if (this.shut || e.target.closest("a, button, input")) return;
+      if (this.shut || e.target.closest("a, button, #pad")) return;
       this.stir();
-      const letter = key(e);
-      if (letter) {
-        e.preventDefault();
-        return this.typed(letter);
-      }
       from = down = [e.clientX, e.clientY, e.timeStamp];
       this.held = true;
       this.spin = 0;
@@ -355,10 +346,7 @@ export class Stage {
     area.addEventListener("pointermove", (e) => {
       if (this.shut) return;
       if (!this.calm || from) this.stir();
-      if (!from) {
-        if (e.pointerType === "mouse") this.canvas.classList.toggle("key", Boolean(key(e)));
-        return;
-      }
+      if (!from) return;
       const turn = -(e.clientX - from[0]) * 0.006;
       this.turn += turn;
       this.spin = mix(this.spin, turn * 1000 / Math.max(4, e.timeStamp - from[2]), 0.5);
@@ -368,7 +356,7 @@ export class Stage {
     // a tap ends our film, but not a second one on Send
     area.addEventListener("pointerup", (e) => {
       const still = down && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8 && e.timeStamp - down[2] < 300;
-      if (still && this.film && this.t > TYPE + 0.8) this.stop();
+      if (still && this.film && this.t > DRAWN + 0.8) this.stop();
       down = null;
     });
     for (const name of ["pointerup", "pointercancel"]) {
@@ -382,22 +370,23 @@ export class Stage {
     }
   }
 
-  // letters a visitor typed, nothing is sent yet
-  type(text, letter) {
-    Object.assign(this, { text, story: null, reel: null, heard: false, t: TYPE });
-    this.close?.aim(null, null);
-    this.press(letter);
-  }
-
-  press(letter) {
-    if (letter) this.sender.press(letter);
+  // what a visitor drew, nothing is sent yet
+  ink(drawing) {
+    Object.assign(this, { drawing, waits: true, story: null, reel: null, heard: false, known: false, t: DRAWN });
+    this.close.aim(null, null);
     this.stir();
   }
 
-  // follows letters from our sender to our screen, a story may come a little later
-  play(text) {
-    if (this.story?.typed !== text) this.type(text);
-    if (!this.calm) Object.assign(this, { film: true, t: TYPE, begin: this.pose, hold: 0 }); // else an answer stays in view
+  press(name) {
+    this.sender.press(name);
+    this.stir();
+  }
+
+  // follows a drawing from our pad to our second screen, a story may come a little later
+  play(drawing) {
+    if (this.story?.drawing.n !== drawing.n) this.ink(drawing);
+    this.waits = this.known = false;
+    if (!this.calm) Object.assign(this, { film: true, t: DRAWN, begin: this.pose, hold: 0 }); // else an answer stays in view
     this.stir();
   }
 
@@ -409,16 +398,14 @@ export class Stage {
   }
 
   show(story, reel) {
-    if (this.text && this.text !== story.typed) return;
+    if (this.drawing && this.drawing.n !== story.drawing.n) return;
     this.story = story;
     this.reel = reel;
     this.picture = -1;
-    this.text = story.typed;
     this.signals.load(story.wave);
     this.close.aim(story, reel);
     this.words.aim(this.homes[story.slot]);
     reel.news = () => this.prepare();
-    if (this.calm) this.t = this.best(0);
     this.stir();
   }
 
@@ -440,25 +427,27 @@ export class Stage {
   }
 
   goal() {
-    const { story, t, shots, tall } = this, winner = story?.slot >= 0 ? near(shots, this.homes[story.slot]) : shots.low;
+    const { story, t, shots, tall } = this, winner = story?.found ? near(shots, this.homes[story.slot]) : shots.low, [first, wires, above] = shots.scroll;
     if (!this.film) {
       const { stops, scroll } = this, last = stops.length - 2;
       const i = clamp(stops.findLastIndex((y) => y <= scroll + 1), 0, last);
-      const all = [...shots.scroll, winner, ...this.close.shots(tall) ?? [winner, winner], shots.screen, shots.scroll[0]];
+      const all = [first, wires, above, winner, ...this.close.shots(tall) ?? [winner, winner], above, shots.screen, shots.end];
       return between(all[i], all[i + 1], ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
     }
-    // each shot holds still for a moment, and a move to its next one takes half a second or so
-    const [first, wires, above] = shots.scroll, keys = [[TYPE, this.begin ?? first], [TYPE + 0.7, wires]];
+    // each shot holds still for a while, and a move to its next one takes about a second
+    const keys = [[DRAWN, this.begin ?? first], [DRAWN + 0.7, shots.pad], [SENT + 0.3, shots.pad], [SENT + 1.7, wires]];
     if (story) {
-      const last = story.rounds.at(-1).from, sign = this.signs.at[story.slot];
-      keys.push([LISTEN - 0.4, wires], [LISTEN + 0.3, above]);
-      // letters of a winner stay in view, and a film with few rounds has no time for this shot
-      if (last > LISTEN + 1) keys.push([last, above], [last + 0.7, sign ? aside(shots.low, sign, 0.6) : shots.low]);
-      if (sign) keys.push([story.won - 0.4, keys.at(-1)[1]], [story.won + 0.1, winner], [story.cut, winner], [story.cut, shots.screen]);
+      const guess = story.rounds.at(-1).from, sign = this.signs.at[story.slot], last = this.signs.at[story.last];
+      keys.push([LISTEN - 1.2, wires], [LISTEN, above]);
+      // a winner stays in view, and a film with few rounds has no time for this shot
+      if (guess > LISTEN + 1) keys.push([guess, above], [guess + 1, sign ? aside(shots.low, sign, 0.6) : shots.low]);
+      if (sign) keys.push([story.won - 0.2, keys.at(-1)[1]], [story.reads, winner], [story.name - 0.8, winner], [story.name + 0.2, above]);
+      if (last) keys.push([story.named - 0.1, above], [story.named + 0.7, near(shots, last, 0)]);
+      if (sign) keys.push([story.cut, keys.at(-1)[1]], [story.cut, shots.screen]);
     }
     const i = keys.findLastIndex(([at]) => at <= t);
     if (i === keys.length - 1) return keys[i][1];
-    return between(keys[i][1], keys[i + 1][1], swift((t - keys[i][0]) / (keys[i + 1][0] - keys[i][0])));
+    return between(keys[i][1], keys[i + 1][1], ease((t - keys[i][0]) / (keys[i + 1][0] - keys[i][0])));
   }
 
   look(dt) {
@@ -487,7 +476,8 @@ export class Stage {
     camera.updateProjectionMatrix();
     this.far = far;
     this.steady = seat.set(px, py, pz).distanceTo(camera.position) < far * 1e-4 && Math.abs(open - camera.fov) < 0.01;
-    if (!this.film && (this.scroll < this.stops[1] || this.scroll > this.stops[ANSWER])) this.pin({ from: camera.position.toArray(), to, fov: camera.fov });
+    const { film, scroll, stops } = this, last = scroll > stops[SEE];
+    if (!film && (last || scroll < stops[1])) this.pin({ from: camera.position.toArray(), to, fov: camera.fov }, last);
   }
 
   // which stop a visitor is at
@@ -497,7 +487,7 @@ export class Stage {
   }
 
   act(dt) {
-    const { story, t, chip, die, signals, lamps, signs, screen, lens, camera } = this, pace = this.calm ? Infinity : dt, height = lens.main.height * this.part;
+    const { story, t, chip, die, signals, lamps, signs, screen, lens, camera, stops } = this, pace = this.calm ? Infinity : dt, height = lens.main.height * this.part;
     const soft = this.calm ? 1 : 1 - Math.exp(-dt * 6); // cells follow slowly, so quick rounds never flash
     for (let i = 0; i < SLOTS; i++) {
       const [light, spark, glory] = story ? story.slotAt(i, t) : [0, 0, 0];
@@ -511,23 +501,30 @@ export class Stage {
       this.gates();
       die.act(dt, height, camera);
     } else this.picture = -1; // nobody sees our gates below a shut lid
-    this.close.act(dt, { far: this.far / die.k, here: !this.film && this.scroll > this.stops[2], camera, height, tired: this.tired });
+    this.close.act(dt, { far: this.far / die.k, here: !this.film && this.scroll > stops[2] && this.scroll < stops[OUT], camera, height, tired: this.tired });
     chip.wires.act(pace, camera, this.far);
-    // light walks over our board, then rushes into our chip
+    // light walks over our board, then rushes into our chip, and an answer walks on to our second screen
     const quiet = story && !this.film ? clamp((story.end - t) / 0.2) : 1; // a loop ends in a short fade
-    signals.shared.head.value = this.light += dt * this.flow * 44;
-    signals.in.front.value = 5.8 * clamp((t - TYPE - 0.15) / 0.6) + signals.in.far * clamp((t - TYPE - 0.75) / 0.4);
-    signals.in.power.value = (story || this.heard) && t > TYPE ? quiet : 0;
-    signals.out.front.value = story?.found ? Math.max(0, t - story.won) / 0.9 * signals.out.far : 0;
+    signals.shared.head.value = this.light += dt * this.flow * 32;
+    signals.in.front.value = 5.8 * part(t, SENT + 0.1, SENT + 1.4) + signals.in.far * part(t, SENT + 1.4, SENT + 2);
+    signals.in.power.value = (story || this.heard) && t > SENT ? quiet : 0;
+    signals.out.front.value = story?.found ? part(t, story.named + 0.1, story.cut) * signals.out.far : 0;
     signals.out.power.value = quiet;
     this.write(dt);
-    screen.show(story?.text ?? "", { shown: story ? story.letters(t) : 0 });
-    const scene = !this.film ? null : t < LISTEN || !story ? 1 : t < story.won ? 2 : t < story.cut ? 3 : 5;
+    const scene = !this.film ? null : t < LISTEN - 0.8 || !story ? 1 : t < story.won ? 2 : t < story.name - 0.4 ? 3 : t < story.cut ? NAMING : ANSWER;
     this.told(scene);
     signs.open.value = ease((lid - 0.7) / 0.3) * clamp(1 - this.close.shared.show.value * 4); // our lid would cut through these
     // words lie on our lid while this is shut, on our die once this is far away, on real wires and on our board
-    const which = scene ?? WAY[this.spot()], free = which < 2 ? lid < 0.02 : which < 4 ? lid > 0.9 : which > 4 || this.close.tile && this.close.deep < 0.1;
+    const which = scene ?? WAY[this.spot()];
+    this.known ||= t >= story?.done; // a number stays on our second screen once our chip has told it
+    screen.show(...story ? story.answer(this.known && which !== ANSWER ? story.end : t) : [null, 0, null]);
+    const free = which < 2 || which === END ? lid < 0.02 : which === 4 ? this.close.tile && this.close.deep < 0.1 : lid > 0.9;
     this.words.act(pace, free && !this.shut ? which : -1, camera, height);
+    const front = !this.film && this.scroll > stops[SEE] + 1; // our last view is from our board's front in any window
+    if (front !== this.front) {
+      this.front = front;
+      chip.face(this.tall && !front);
+    }
     if (lid !== this.lid) {
       this.lid = lid;
       chip.open(lid);
@@ -535,19 +532,20 @@ export class Stage {
     }
   }
 
-  // our sender shows what a visitor types, or letters come one by one and keys go down with them
+  // our pad shows what a visitor draws, or a hand draws it once more, then ink turns into dots and these leave row after row
   write(dt) {
-    const { story, t, sender, clock, shut } = this, text = shut ? "" : this.text, desk = this.desk(), shown = story && !desk.on ? story.keyed(t) : text.length;
-    if (story && t < TYPE && shown !== this.shown) sender.press(text[shown - 1] ?? "");
-    this.shown = shown;
-    const { from, to } = desk, key = `${desk.text}|${from}|${to}|${desk.on}`;
-    if (key !== this.hand) Object.assign(this, { hand: key, moved: clock }); // a caret stays on while a hand is busy
-    const caret = !this.calm && !this.quiet && (clock - this.moved) % (2 * BLINK) > BLINK ? -1 : from;
-    if (desk.on) sender.screen.show(desk.text, from < to ? { from, to } : { caret });
-    else sender.screen.show(text, { shown, caret: !shut && (shown < text.length || !text) ? shown : -1 });
+    const { story, t, sender, keys, drawing, stops } = this, desk = this.desk(), mine = desk.on && !this.film;
+    if (drawing && !this.shut) {
+      const { bytes } = drawing, over = mine || !bytes || story && t > story.done;
+      sender.show(drawing, over ? {} : { drawn: t < DRAWN ? part(t, 0.15, DRAWN - 0.15) : 1, line: part(t, DRAWN + 0.1, SENT - 0.1), sent: part(t, SENT, SENT + 1.4) });
+    }
     sender.rim.emissiveIntensity = desk.on ? 1.6 : 0;
-    sender.warm.value = Number(desk.warm);
-    if (sender.act(dt)) this.dirty = true;
+    desk.warm.forEach((on, i) => (sender.warm.value[i] = Number(on || Boolean(i && this.waits && drawing?.bytes))));
+    // large keys come up as somebody gets to our page's end
+    const up = this.film ? 0 : clamp((this.scroll - stops[SEE]) / (stops[SEE + 1] - stops[SEE]) * 2 - 1);
+    if (up !== this.up) this.renderer.shadowMap.needsUpdate = true;
+    this.up = up;
+    if ([sender.act(dt), keys.act(dt, up, desk)].some(Boolean)) this.dirty = true;
   }
 
   // our die shows what our gates did since last picture
@@ -565,34 +563,41 @@ export class Stage {
     this.picture = f;
   }
 
-  // where a scene stays once nobody moves anything, each at its most telling moment
-  best(scene) {
-    const { story } = this;
-    return scene === 1 ? story.end - 0.4 : scene === 2 ? story.won + 1.2 : story.done + 1;
+  // part of our story each scene repeats, from where to where, and a moment at which it stays once nobody moves anything
+  span(scene) {
+    const { rounds, won, whole, name, named, done, end } = this.story, still = scene === 1 ? end - 0.4 : done + 1;
+    return [[0, end, still], [0, still, still], [LISTEN - 0.05, won + 1.6, rounds.at(-1).full + 0.05], [won, name - 0.2, whole + 0.5], [won, name - 0.2, whole + 0.5],
+      [name - 0.1, named + 1.6, named + 0.9], [0, still, still], [0, end, still]][scene];
   }
 
   // story time, each scene repeats its own part
   pass(dt) {
-    const { story } = this;
-    if (!story) {
-      if (this.heard) this.t = Math.min(LISTEN - 0.45, this.t + dt); // stays with our wires until an answer comes
+    const { story, film } = this;
+    if (this.calm) { // visitors who want no motion get that moment at once
+      if (story) this.t = this.waits && !WAY[this.spot()] ? DRAWN : this.span(WAY[this.spot()])[2];
       return;
     }
-    if (this.film) {
-      if (this.t < story.cut && this.t + dt >= story.cut) this.pose = null; // no flight, since both shots show one message
+    if (!story) { // stays with our wires until an answer comes
+      this.t = Math.max(this.t, Math.min(this.heard && !this.waits ? LISTEN - 0.45 : film ? SENT : 0, this.t + dt));
+      return;
+    }
+    if (film) {
+      if (this.t < story.cut && this.t + dt >= story.cut) this.pose = null; // no flight, since both shots show one drawing
       this.t += dt;
-      if (this.t > story.done + 1.4) this.film = false;
+      if (this.t > story.done + STAY) this.film = false;
       return;
     }
-    const spot = this.spot(), scene = Math.min(3, WAY[spot]);
-    if (spot === ANSWER && this.at !== ANSWER) this.t = Math.min(this.t, story.won + 0.4); // whoever comes here sees light arrive and each letter come
+    const spot = this.spot(), scene = WAY[spot], [from, to, best] = this.span(scene), before = this.t;
+    if (scene === ANSWER && this.at !== spot) this.t = Math.min(this.t, story.named); // whoever comes here sees light arrive, then our drawing and its number
     this.at = spot;
-    const hurry = scene === 3 ? this.t < story.won : scene === 0 && this.t > TYPE && this.t < story.typing;
-    const best = this.best(scene), before = this.t;
-    this.t += dt * (hurry ? Math.max(2, scene === 3 ? (story.won - this.t) * 4 : 0) : 1);
-    if ((scene === 1 || this.tired && before <= best) && this.t > best) this.t = best;
-    else if (scene === 2 && this.t > story.won + 1.2) this.t = LISTEN - 0.05;
-    else if (this.t > story.end) this.t = scene === 3 ? story.won + 0.4 : 0; // wrong guesses are gone by then
+    if (!scene && this.waits && before <= DRAWN) { // a visitor may go on with a drawing
+      this.t = Math.min(DRAWN, before + dt);
+      return;
+    }
+    const hurry = scene === ANSWER ? story.named : from;
+    this.t += dt * (this.t < hurry ? Math.max(2, (hurry - this.t) * 4) : 1);
+    if ((to === best || this.tired && before <= best) && this.t > best) this.t = best;
+    else if (this.t > to) this.t = from;
   }
 
   draw() {
@@ -616,7 +621,7 @@ export class Stage {
       if (this.idle > 0.2) this.rest();
       return;
     }
-    if (!this.calm) this.pass(dt);
+    this.pass(dt);
     const over = this.tired && t === this.t && this.close.over;
     this.quiet = over ? this.quiet + dt : 0;
     this.flow = this.calm ? 0 : mix(this.flow, Number(!over), 1 - Math.exp(-dt * 3)); // light slows down, then stands

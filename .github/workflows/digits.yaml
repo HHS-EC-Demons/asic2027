@@ -1,0 +1,40 @@
+name: digits
+# counts handwritten digits which programs/number.s names right, and fits its weights again on request
+on:
+  push:
+    paths:
+      - digits/**
+      - programs/number.s
+      - web/number.js
+      - .github/workflows/digits.yaml
+  workflow_dispatch:
+
+concurrency:
+  group: digits-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  count:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -q numpy numba scipy scikit-image && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+      - id: kept
+        uses: actions/cache@v6
+        with:
+          path: ~/digits
+          key: digits-${{ hashFiles('digits/data.py') }}
+      - name: get digits
+        if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/digits
+          python digits/data.py ~/digits/all.npz
+      - run: node digits/same.mjs | python digits/same.py
+      - run: python digits/measure.py ~/digits/all.npz
+      - name: fit again
+        if: github.event_name == 'workflow_dispatch'
+        run: python digits/fit.py ~/digits/all.npz

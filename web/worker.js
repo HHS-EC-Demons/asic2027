@@ -1,6 +1,6 @@
 // keeps a chip away from page drawing, one job at a time and a new job ends an old one
 import create from "./core.js";
-import { identify, play } from "./run.js";
+import { identify, number, play } from "./run.js";
 
 // file holds core.wasm
 const open = (file) => new Promise((go, stop) => {
@@ -16,7 +16,7 @@ let current = 0;
 
 onmessage = async ({ data }) => {
   if (data.files) return start(data.files);
-  const { id, choice, bytes, source } = data;
+  const { id, choice, bytes, dots, source } = data;
   current = id;
   if (data.stop) return;
   const tell = (m) => postMessage({ id, ...m }, m.trace ? [m.trace.wires.buffer, m.trace.events.buffer] : []);
@@ -27,7 +27,8 @@ onmessage = async ({ data }) => {
   try {
     const core = await ready;
     await pause();
-    tell({ result: choice ? await identify(core, source, choice, bytes, tell, pause) : await play(core, data, tell, pause) });
+    tell({ result: dots ? await number(core, source, choice, dots, tell, pause)
+      : choice ? await identify(core, source, choice, bytes, tell, pause) : await play(core, data, tell, pause) });
   } catch (e) {
     if (current === id) tell({ error: e.message, line: e.line });
   }

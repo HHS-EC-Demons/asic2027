@@ -36,13 +36,18 @@ export const launch = (...args) => chromium.launch({ args });
 
 export async function open(browser, width, height, { quiet = /^$/, ...options } = {}) {
   const page = await browser.newPage({ viewport: { width, height }, ...options });
+  // without a GPU a first picture may take longer than our page gives it
+  await page.addInitScript(() => {
+    const wait = window.setTimeout;
+    window.setTimeout = (go, ms, ...more) => wait(go, ms === 15000 ? 150000 : ms, ...more);
+  });
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && !quiet.test(m.text()) && fault(`console ${m.text()}`));
   page.on("pageerror", (e) => fault(`page ${e.message}`));
   page.on("requestfailed", (r) => fault(`request ${r.url()}`));
   return page;
 }
 
-// opens a page with one file held back, and until that file comes no wheel, click or key may change anything
+// opens a page with one file held back, until that file comes a light runs around our chip and no wheel, click or key may change anything
 export async function start(page, name, url, file) {
   const shut = () => page.evaluate(() => document.documentElement.classList.contains("loading"));
   const state = () => page.evaluate(() => [scrollY, document.activeElement.tagName, location.href, ...Array.from(document.querySelectorAll("input"), (el) => el.value)].join());
@@ -57,11 +62,13 @@ export async function start(page, name, url, file) {
   for (const key of ["PageDown", "x", "Tab", "Enter"]) await page.keyboard.press(key);
   const then = await state();
   if (!(await shut())) fault(`${name} opened without ${file}`);
+  if (!(await page.evaluate(() => document.querySelector("#load b").offsetWidth && document.getAnimations().some((a) => a.playState === "running")))) fault(`${name} shows no light while loading`);
   if (then !== first) fault(`${name} went from ${first} to ${then} while loading`);
   go();
   await page.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 180000 }).catch(() => fault(`${name} never opened`));
   const full = await page.getAttribute("#load", "aria-valuenow");
   if (full !== "100") fault(`${name} opened at ${full} percent`);
+  if (await page.evaluate(() => performance.getEntriesByType("resource").some((r) => r.name.includes(".webp")))) fault(`${name} loaded a still`);
 }
 
 // nothing may stick out sideways and no text may be smaller than 12 px

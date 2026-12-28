@@ -21,15 +21,15 @@ async function bundle(name) {
 
 async function page(from, to) {
   const text = read(from).replace(/<script type="importmap">.*\n(<link rel="modulepreload" href="three\/.*\n)+/, "");
-  const [links] = text.match(/(<link rel="stylesheet" href="[\w.]+">\n)+/), [tag, script] = text.match(/<script type="module" src="([\w.]+)"><\/script>\n/);
+  const [links] = text.match(/(<link rel="stylesheet" href="[\w.]+">\n)+/), [tag = "", script] = text.match(/<script type="module" src="([\w.]+)"><\/script>\n/) ?? [];
   const styles = [...links.matchAll(/href="([\w.]+)"/g)].map((m) => read(m[1])).join("\n");
-  const [{ code }, run] = await Promise.all([transform(styles, { loader: "css", minify: true }), bundle(script)]);
+  const [{ code }, run] = await Promise.all([transform(styles, { loader: "css", minify: true }), script && bundle(script)]);
   save(to, text.replace(tag, "").replace(links, () => `<style>${code.trim()}</style>\n`)
-    .replace("</body>", () => `<script type="module">${run.replaceAll("</script", "<\\/script")}</script>\n</body>`));
+    .replace("</body>", () => (run ? `<script type="module">${run.replaceAll("</script", "<\\/script")}</script>\n</body>` : "</body>")));
 }
 
-mkdirSync("site/chip", { recursive: true });
+for (const name of ["about", "chip"]) mkdirSync(`site/${name}`, { recursive: true });
 await Promise.all([
-  page("index.html", "index.html"), page("lab.html", "lab.html"), page("layout.html", "chip/index.html"),
+  page("index.html", "index.html"), page("lab.html", "lab.html"), page("layout.html", "chip/index.html"), page("about.html", "about/index.html"),
   ...["stage.js", "worker.js", "gateworker.js", "layoutworker.js"].map(async (name) => save(name, await bundle(name))),
 ]);

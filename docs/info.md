@@ -20,7 +20,7 @@ Set clk to 60 MHz and pulse rst_n low. Connect an SPI controller in mode 0, at m
 4. Send 0x40 and 0x0041 to queue a letter A
 5. Read UART output at 115200 baud, 8 data bits, no parity
 
-For an unknown device, load programs/identify.s, connect its wires to IO0 to IO3, then read queue 1 with 0x51.
+For an unknown device, load programs/identify.s, connect its wires to IO0 to IO3, then read queue 1 with 0x51. programs/number.s also names a digit drawn as 16 rows of 16 dots, and queue 1 then ends with 0x8000 plus this digit.
 
 ## External hardware
 

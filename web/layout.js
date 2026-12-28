@@ -1,9 +1,9 @@
 // our real layout as a map, from a whole chip down to single transistors, drawn only while something changes
 import { Budget, measure } from "./budget.js";
+import { context } from "./context.js";
 import { load } from "./load.js";
 import * as loading from "./loading.js";
 import { photo } from "./photo.js";
-import { THICK } from "./shaders.js";
 import { Silicon } from "./silicon.js";
 import { Touch } from "./touch.js";
 import { NONE } from "./unpack.js";
@@ -11,9 +11,7 @@ import { View } from "./view.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("map"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
-// a browser picks our graphics card, since a stronger one often has to hand each picture over to a weaker one,
-// and an opaque canvas without depth of its own costs a weak card less
-const gl = canvas.getContext("webgl2", { alpha: false, depth: false, stencil: false, antialias: false });
+const gl = context(canvas);
 const REST = 0.12; // seconds without a change until one sharp picture stays
 const RUN = 0.4, FIRST = 1; // seconds until light has gone through a whole net, and through a first one nobody touched
 const GONE = 0.12; // and until it is dark again
@@ -22,7 +20,6 @@ const STRONG = 2, FAIR = 8, POOR = 60;
 const LEAST = 4.5, TAP = 8; // a finger that moved less dots than this meant one place
 
 const DOTS = 8e6; // most dots of one picture, a very large screen gets fewer for each of its own
-const LONG = 1724, DEEP = 711; // micrometres of our chip, for a bar beside it before our layout is here
 
 // a picture of our whole chip has this many dots across, and a phone needs fewer
 const ACROSS = gl && Math.min(Math.min(screen.width, screen.height) < 600 ? 2048 : 4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
@@ -34,21 +31,12 @@ const fingers = new Map(); // where each finger or mouse button holds our chip
 
 function fail(text) {
   $("answer").textContent = text;
-  loading.open();
+  loading.still();
 }
 
-// ---- a bar on our gold plate, and nothing reacts until all is here ----
+// ---- nothing reacts until all is here ----
 loading.way({ "die.bin": 3, sorted: 3, shapes: 2, photo: 2, shaders: 2 });
-const slot = new ResizeObserver(() => {
-  const { clientWidth: w, clientHeight: h } = canvas, home = new View(LONG, DEEP, true);
-  home.size(w, h);
-  home.look();
-  const ends = home.tall ? [[-70, DEEP], [-70, 0], [-110, 0], [-110, DEEP]] : [[0, -70], [LONG, -70], [LONG, -105], [0, -105]];
-  loading.lay(ends.map(([x, y]) => home.cast(x, y, -THICK)).map(([px, py]) => [w / 2 + px, h / 2 - py]));
-});
-slot.observe(canvas);
 loading.all.then(() => {
-  slot.disconnect();
   begun = true;
   if (canvas.view) greet();
 });

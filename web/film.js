@@ -3,22 +3,23 @@ import { load } from "./load.js";
 
 export const RATE = 60; // pictures in one second of a story
 
-const worker = new Worker(new URL("gateworker.js", import.meta.url), { type: "module" });
-let film = null, films = 0, give, fail;
+let worker = null, film = null, films = 0;
 
-export const layout = new Promise((a, b) => ([give, fail] = [a, b]));
-layout.catch(() => {}); // whoever builds a scene hears about this
-worker.onmessage = ({ data }) => {
-  if (data.die) give(data.die);
-  else if (data.error) fail(new Error(data.error));
-  else if (data.id !== film?.id) return;
-  else if (data.tile) film.tile = data.tile;
-  else if (data.bits) film.close[data.letter] = data.bits;
-  else film.add(data);
-  film?.news?.();
-};
-worker.onerror = () => fail(new Error("Chip layout did not start. Reload this page, or try a newer browser."));
-load(worker, "die.bin", "gates.wasm");
+// starts our gates and gives our layout, only a page that can draw has a use for these
+export const open = () => new Promise((give, fail) => {
+  worker = new Worker(new URL("gateworker.js", import.meta.url), { type: "module" });
+  worker.onmessage = ({ data }) => {
+    if (data.die) give(data.die);
+    else if (data.error) fail(new Error(data.error));
+    else if (data.id !== film?.id) return;
+    else if (data.tile) film.tile = data.tile;
+    else if (data.bits) film.close[data.letter] = data.bits;
+    else film.add(data);
+    film?.news?.();
+  };
+  worker.onerror = () => fail(new Error("Chip layout did not start. Reload this page, or try a newer browser."));
+  load(worker, "die.bin", "gates.wasm");
+});
 
 export class Film {
   constructor(story, { pins, loaded, began }) {

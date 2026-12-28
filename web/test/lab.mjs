@@ -5,9 +5,9 @@ const lab = `${home}lab.html`;
 const browser = await launch();
 
 const DEVICES = [
-  ["uart", { wire: "2", baud: "115200" }, "UART on wire 2, 115200 baud, normal levels"],
-  ["i2c", { scl: "3", sda: "1" }, "I2C, scl on wire 3, sda on wire 1"],
-  ["spi", { cs: "1", sck: "3", mosi: "0", miso: "2", mode: "0" }, "SPI, select on wire 1, clock on wire 3, data on wire 0, read as clock rises"],
+  ["uart", { wire: "2", baud: "115200" }, "Our chip found UART on wire 2, 115200 baud, normal levels"],
+  ["i2c", { scl: "3", sda: "1" }, "Our chip found I2C, scl on wire 3, sda on wire 1"],
+  ["spi", { cs: "1", sck: "3", mosi: "0", miso: "2", mode: "0" }, "Our chip found SPI, select on wire 1, clock on wire 3, data on wire 0, read as clock rises"],
 ];
 
 for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) {
@@ -35,7 +35,7 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
   await done().catch(() => fault(`dull text at ${size} gave no bytes`));
   const dull = await page.textContent("#verdict"), why = await page.textContent("#count");
   if (dull !== DEVICES[0][2]) fault(`dull verdict ${dull}`);
-  if (!/baud fits too, and our chip keeps its slowest fit/.test(why)) fault(`dull text said ${why}`);
+  if (!/baud fits too, and our chip keeps a slower one/.test(why)) fault(`dull text said ${why}`);
   console.log(`${size} dull, ${dull}. ${why}`);
   await shoot(page, `dull-${size}`);
   await page.click("#why summary");
@@ -97,7 +97,7 @@ await page.goto(`${lab}#kind=i2c&scl=2&sda=3&khz=100&message=0x48 0x69`);
 await page.waitForFunction(() => document.querySelector("#count").textContent.includes("bytes read"), null, { timeout: 90000 })
   .catch(() => fault("link gave no bytes"));
 const linked = await page.textContent("#verdict");
-if (linked !== "I2C, scl on wire 2, sda on wire 3") fault(`link led to ${linked}`);
+if (linked !== "Our chip found I2C, scl on wire 2, sda on wire 3") fault(`link led to ${linked}`);
 const bytes = await page.textContent("#bytes");
 if (!/H48.*i69/.test(bytes)) fault(`hex message showed ${bytes}`);
 await page.fill("[name=message]", "");
