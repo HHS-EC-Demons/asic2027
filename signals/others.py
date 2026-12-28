@@ -72,9 +72,9 @@ def save(module, folder):
         plus = f"+pads={tmp}/pads.vcd"
         ran = subprocess.run(["make", "FST=", f"SIM_BUILD={tmp}/build", f"COCOTB_RESULTS_FILE={tmp}/results.xml",
                               f"COCOTB_PLUSARGS={plus}", f"PLUSARGS={plus}"], cwd=TEST, capture_output=True, text=True,
-                             env=dict(os.environ, COCOTB_TEST_MODULES=f"test_{module}"))
+                             env=dict(os.environ, PWD=str(TEST), COCOTB_TEST_MODULES=f"test_{module}"))
         if not os.path.exists(f"{tmp}/results.xml"):
-            return f"{module} gave no results, {ran.stderr[-300:]}"
+            raise SystemExit(f"{module} gave no results, {ran.stderr[-300:]}")
         rows, start, cases = changes(f"{tmp}/pads.vcd"), 0.0, {}
         for c in ElementTree.parse(f"{tmp}/results.xml").iter("testcase"):
             end = start + float(c.get("sim_time_ns"))
@@ -161,6 +161,8 @@ def main():
     out, folder, program = [*rest, None][:3]
     files = sorted(pathlib.Path(folder).glob("*.json.gz"))
     todo = [(f, name, rows, program) for f in files for name, rows in json.load(gzip.open(f)).items()][part - 1::parts]
+    if not todo:
+        raise SystemExit(f"{folder} holds no saved traffic, run save first")
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool, open(out, "w", newline="") as f:
         file = csv.DictWriter(f, FIELDS, restval="", lineterminator="\n")
         file.writeheader()
