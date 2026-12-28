@@ -68,20 +68,26 @@
 .word PS2S+9 14|T0<<5|T3<<10 14|T1<<5|T3<<10 14|T2<<5|T3<<10
 .word PS2S+12 WATCH|7
 .equ ROUNDS 184         # where a round starts
-.word ROUNDS+2 debug usb idle idle i2c spi spi spi spi uart uart ps2 uart uart uart uart
-.equ WHERE 200          # where its wires are
+.word ROUNDS+2 debug usb idle idle i2c spi spi spi spi uart uart ps2 uart uart uart uart lost
+.equ WHERE 201          # where its wires are
 .word WHERE+2 PAIRS USBS CANS CANS+13 PAIRS LINES LINES LINES+13 LINES+13 UARTS UARTS
-.word WHERE+13 PS2S UARTS+13 UARTS+13 UARTS+26 UARTS+26
+.word WHERE+13 PS2S UARTS+13 UARTS+13 UARTS+26 UARTS+26 ASKS
+.equ ASKS 237           # pairs again for a round which takes twice as long
+.word ASKS+0 T0|T1<<5|T0<<10 T0|T2<<5|T0<<10 T0|T3<<5|T0<<10
+.word ASKS+3 T1|T0<<5|T1<<10 T1|T2<<5|T1<<10 T1|T3<<5|T1<<10
+.word ASKS+6 T2|T0<<5|T2<<10 T2|T1<<5|T2<<10 T2|T3<<5|T2<<10
+.word ASKS+9 T3|T0<<5|T3<<10 T3|T1<<5|T3<<10 T3|T2<<5|T3<<10
+.word ASKS+12 WATCH|8
 .equ TAPE 0x2000
 .equ LSB 0x2008
 .equ FALL 0xa002
 .equ FLIP 0xa00b
 .equ FAST 0x4000         # played at 8 and not 32 clocks per clock
-.equ MODES 216          # its line coding, bit 15 for one turned around
-.word MODES+2 TAPE TAPE TAPE TAPE TAPE TAPE FALL TAPE FALL FAST|LSB FAST|FLIP LSB LSB FLIP LSB FLIP
+.equ MODES 218          # its line coding, bit 15 for one turned around
+.word MODES+2 TAPE TAPE TAPE TAPE TAPE TAPE FALL TAPE FALL FAST|LSB FAST|FLIP LSB LSB FLIP LSB FLIP TAPE
 .equ LIMIT 0x100
-.equ FIRST 2            # rounds have numbers 2 to 17
-.equ LAST 17
+.equ FIRST 2            # rounds have numbers 2 to 18
+.equ LAST 18
 .equ REST 6000          # so much silence at most goes on tape before a first edge
 
         mov y, FIRST
@@ -261,8 +267,12 @@ zeros:  do 1 { rise: get }      # then come zeros and a one
         bne x, 5, debug         # swd reads an id
         blt y, 40, debug        # after 50 ones
         mov x, 0x25
+        mov q, 1                # one good request is enough here
         jmp asked
 
+lost:   ld y, [ROUND]
+        beq y, 0, reset
+        mov q, 4                # good requests in a row a running session needs
 reset:  do 1 { rise: get }      # a line reset or a switch word
         mov x, io
         bset x, 0, reset
@@ -273,12 +283,15 @@ swd:    mode tape
         do 7 { rise: get }      # rest of a request
         mov x, io
         and y, x, 3
-        claim y == 1            # stop is low and park is high
-asked:  do 1 { rise: }
-        do 3 { rise: get }
+        bne y, 1, lost          # stop is low and park is high
+        par y, x, 0x7c
+        bne y, 0, lost
+asked:  do 4 { rise: get }
         mov y, io
-        claim y == 4            # ok
-        st x, [my+4]
+        beq y, 12, ok           # a pull up holds one clock without an owner
+        bne y, 4, lost
+        bne q, 1, lost
+ok:     st x, [my+4]
         mode lsb tape
         bset x, 5, read
         do 1 { rise: }          # turnaround before a write
@@ -292,13 +305,14 @@ read:   do 16 { rise: get }
         par x, x, -1
         do 1 { rise: get }
         xor x, x, io
-        claim x == 0
+        bne x, 0, lost
         ld x, [my+4]
         bclr x, 5, wrote
         do 1 { rise: }          # turnaround after a read
-wrote:  mov y, 7
+wrote:  dec q, swd
+        mov q, 1
+        mov y, 7
         jal z, name
-        mov h, reset
         ld x, [my+4]
         or x, 0x8000
         push 1, x
@@ -309,6 +323,7 @@ jtag:   ld y, [ROUND]           # select, capture, shift
         beq y, 0, shift
         ld z, [my]
         fork 2                  # one of two wires left is tdo
+        st zero, [my+8]         # a new copy has a page of its own
         ld y, [z+OTHERS]
         beq x, 0, tdo
         shr y, 5
@@ -415,7 +430,7 @@ data:   ld x, [my+z+7]
 ps2:    mov z, 2                # keys needed
         ld p, [QUIET]           # 0 or 100 us, which is longer than half of a clock
 key:    do 1 { high: ; fall: is0 }
-        mov p, REST
+        mov p, 3300             # 55 us, more than half of a clock
         mov q, 3600             # no half of a clock lasts 60 us
         mode lsb tape limit
         mov y, t
@@ -435,7 +450,7 @@ key:    do 1 { high: ; fall: is0 }
         jal z, again
 typed:  ld p, [QUIET]
         do 1 { high: ; fall: is0 }
-        mov p, REST
+        mov p, 3300
         st p, [QUIET]
         do 8 { fall: get }
         push 1, io
