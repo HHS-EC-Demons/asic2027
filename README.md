@@ -15,7 +15,7 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 | A proof on whether a wrong guess can reach a pin | never, for a run of any length with 4 slots |
 | Tiny Tapeout flow and precheck | pass at 60 MHz |
 
-Hide a signal from this chip in your browser at https://asic2027.netlify.app/lab.html, or read about [architecture](docs/architecture.md), [instructions](docs/isa.md) and [protocols](docs/protocols.md).
+Hide a signal from this chip in your browser at https://asic2027.netlify.app/lab.html, or read about [architecture](docs/architecture.md), [instructions](docs/isa.md), our [assembler](docs/assembler.md) and [protocols](docs/protocols.md).
 
 ## Install
 
