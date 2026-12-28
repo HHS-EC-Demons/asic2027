@@ -1,31 +1,9 @@
 # flexray listener at 10 mbit/s on ui0, drives nothing
-# queue 1 gives bytes of a frame, first bit lowest, 0x100 more if another one follows, or 0x200 if coding is broken
-.equ HEAD 0             # place of next byte in memory
-.equ RING 256           # a frame is faster than a host, so this memory holds 256 bytes
+# queue 2 gives bytes of a frame, first bit lowest, 0x100 more if another one follows, or 0x200 if coding is broken
 
-        mov z, RING
-        st z, [HEAD]
         spawn falls
-        spawn hear
-        spawn keep
-give:   ld y, [HEAD]
-        sub y, z
-        beq y, 0, give
-        ld x, [z]
-        push 1, x
-        add z, 1
-        or z, RING
-        and z, 511
-        jmp give
-
-keep:   mov z, RING
-one:    pull x, 2
-        st x, [z]
-        add z, 1
-        or z, RING
-        and z, 511
-        st z, [HEAD]
-        jmp one
+        spawn deep
+        jmp hear
 
 # net1 flips at each fall in a frame, since rises may come 40 ns off
 falls:  wire ck=ui0 out=net1

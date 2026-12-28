@@ -1,7 +1,8 @@
 # jtag listener, tck uio0, tms uio1, tdi uio2, tdo uio3, drives none of these
-# queue 1 gives a scan in pieces of up to 8 bits, three words each
+# queue 2 gives a scan in pieces of up to 8 bits, three words each
 # first 0x100 for an instruction scan plus 0x200 on a last piece plus a count of bits, then tdi, then tdo, first bit highest
 
+        spawn deep
         mark uio0
         rewind 4
         mode tape
@@ -53,9 +54,9 @@ over:   or p, 0x200
         jmp idle
 
 give:   or z, p
-        push 1, z
-        push 1, x
-        push 1, y
+        push 2, z
+        push 2, x
+        push 2, y
         mov x, 0
         mov y, 0
         mov z, 0
