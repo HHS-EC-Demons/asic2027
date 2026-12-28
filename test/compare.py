@@ -79,7 +79,7 @@ class Bench:
         await RisingEdge(self.dut.clk)
         await Timer(CLK_PS // 2, "ps")
         cocotb.start_soon(self.watch())
-        for signal in self.core.x_live, self.core.x_tid, self.core.h_stop:     # a stop may hold up a fork
+        for signal in self.core.x_live, self.core.x_tid, self.core.h_stop, self.core.h_start:   # both hold up a fork
             cocotb.start_soon(self.hear(signal))
         for signal in self.core.h_ack, self.core.h_took, self.core.h_irq_clr:
             cocotb.start_soon(self.serve(signal))
@@ -263,9 +263,11 @@ async def on_rtl(b, case, load=True):
     else:
         s.status = await c.status()
         s.regs = {t: await c.reg(t, 0, 5) for t in case.regs}
-    end = b.clock()
-    await c.cycles(100)
-    s.awake = {slot for k, (slot, _, _) in b.issued.items() if k >= end}
+    end, stays = b.clock(), 0xFFFF
+    for _ in range(100):
+        await c.cycles(1)
+        stays &= int(b.core.alive.value)
+    s.awake = {t for t in range(16) if not stays >> t & 1} | {t for k, (t, _, _) in b.issued.items() if k >= end}
     if not case.peek:
         s.queues = {q: [v for v in await c.pull(q, 16) if v is not None]
                     for q in range(8) if s.status["queues"] >> q & 1}
@@ -326,7 +328,7 @@ def on_model(case, rtl, timing, kind=Model):
     if timing.exact:
         s.stuck = [t for t, th in m.threads.items()
                    if th.ready == NEVER and t not in rtl.awake and not m.waits(th, m.code[th.pc & 511])]
-        s.path, s.odd, s.clash, s.answers = m.timing, m.odd[:3], m.clash, m.answers
+        s.path, s.odd, s.answers = m.timing, m.odd[:3], m.answers
         return s
     # a host reads slowly, so results that still change have no value
     m.run(zero + case.end + LATER)
@@ -405,7 +407,7 @@ def differences(rtl, models):
 
 
 async def check(b, case, load=True, cover=Model, settle=True):
-    """a replay with timing of rtl settles what depends on it, see rtl.off"""
+    """a replay with timing of rtl may settle what depends on it, see rtl.off"""
     rtl = await on_rtl(b, case, load)
     models, bad, count = judge(rtl, case)
     m, rtl.off, all_exact = replay(rtl, case, cover)

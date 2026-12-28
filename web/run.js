@@ -2,6 +2,7 @@
 import { SLOTS, assemble } from "./asm.js";
 import { I2cController, I2cMemory, SpiController, SpiFlash, Uart } from "./devices.js";
 import { guess } from "./names.js";
+import { NONE } from "./number.js";
 import { ns, Sim } from "./sim.js";
 
 const PART = 15000; // most clocks between two looks at a trace
@@ -54,6 +55,21 @@ function spi(sim, choice, bytes) {
 
 const UNKNOWN = { uart, i2c, spi };
 
+// same three for a drawing of 32 bytes, each says how many bytes come before its dots
+const DRAWN = {
+  uart: { first: 8, *talk(dev, dots) { yield* dev.send([...new TextEncoder().encode("hi chip "), ...dots]); } },
+  i2c: { first: 2, *talk(dev, dots) {
+    yield* dev.start();
+    for (const b of [0xa0, 0, ...dots]) yield* dev.write(b);
+    yield* dev.stop();
+  } },
+  spi: { first: 11, *talk(dev, dots) {
+    for (const bytes of [[0x9f, 0, 0, 0], [0x06], [0x05, 0]]) yield* dev.frame(bytes);
+    yield 0.6 * MS; // our recorder holds 511 changes, and a page has more, so a guess must win first
+    for (const bytes of [[0x02, 0, 0, 0, ...dots], [0x05, 0]]) yield* dev.frame(bytes);
+  } },
+};
+
 // what a right verdict looks like
 export function truth(c) {
   if (c.kind === "uart") return { kind: "uart", wire: c.wire, baud: c.baud, inverted: c.inverted };
@@ -75,10 +91,9 @@ async function drive(sim, left, tell, pause) {
   return { clocks: sim.clock - from, seconds: busy / 1000 };
 }
 
-// loads identify.s, plays one unknown device to it and reads queue 1 until every byte is back
-export async function identify(core, source, choice, bytes, tell, pause) {
+// loads a program that names devices, plays one to it and reads queue 1 until enough words are back
+async function hear(core, prog, choice, bytes, talking, enough, tell, pause) {
   const sim = new Sim(core);
-  const prog = assemble(source, "identify.s");
   const { dev, talk } = UNKNOWN[choice.kind](sim, choice, bytes);
   const words = [], at = []; // and a clock for each word
   let loaded = 0, began = 0;
@@ -86,7 +101,7 @@ export async function identify(core, source, choice, bytes, tell, pause) {
   let status = null;
 
   function* device() {
-    yield* talk();
+    yield* talking ? talking(dev, bytes) : talk();
     quiet = sim.clock;
   }
   function* host() {
@@ -95,8 +110,7 @@ export async function identify(core, source, choice, bytes, tell, pause) {
     yield* sim.go();
     began = sim.clock;
     sim.start(device());
-    const enough = () => words.length >= dev.sent.length + 2;
-    while (quiet === null || (!enough() && sim.clock - quiet < 25 * MS)) {
+    while (quiet === null || (!enough(words, dev.sent) && sim.clock - quiet < 25 * MS)) {
       const w = yield* sim.pull(1);
       if (w === null) yield 2000;
       else {
@@ -114,6 +128,18 @@ export async function identify(core, source, choice, bytes, tell, pause) {
   const [round, copy, ...got] = words;
   return { ...speed, verdict: words.length < 2 ? null : guess(round, copy), got, sent: dev.sent,
     late: status?.[2], lost: status?.[6] >> 11 & 1, loaded, began, ended: sim.clock, at: at.slice(2), pins: Uint32Array.from(sim.pins) };
+}
+
+// runs identify.s until every byte of a message is back
+export const identify = (core, source, choice, bytes, tell, pause) =>
+  hear(core, assemble(source, "identify.s"), choice, bytes, null, (words, sent) => words.length >= sent.length + 2, tell, pause);
+
+// runs number.s until it names a drawing, whose bytes start at first in got
+export async function number(core, source, choice, dots, tell, pause) {
+  const { first, talk } = DRAWN[choice.kind];
+  const out = await hear(core, assemble(source, "number.s"), choice, dots, talk, (words) => words.at(-1) >> 15 === 1, tell, pause);
+  const digit = out.got.at(-1) >> 15 === 1 ? Math.min(NONE, out.got.pop() & 15) : null;
+  return { ...out, first, digit, named: digit === null ? null : out.at.pop() };
 }
 
 // ---- any program ----

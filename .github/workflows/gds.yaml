@@ -49,14 +49,20 @@ jobs:
       - name: GL test
         uses: TinyTapeout/tt-gds-action/gl_test@ttihp27a
 
-  viewer:
+  stripes:
     needs: gds
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     permissions:
-      actions: write
+      actions: read
+      contents: read
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
-      - name: publish a page with this layout
-        run: gh workflow run web.yaml -R ${{ github.repository }} --ref main -f layout=${{ github.run_id }}
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: checkout repo
+        uses: actions/checkout@v7
+
+      - name: check metal over our memories
+        run: |
+          gh run download ${{ github.run_id }} -n tt_submission -D made
+          python3 -m venv v && v/bin/pip install -q klayout
+          v/bin/python .github/stripes.py $(find made -name "*.gds" | head -1)

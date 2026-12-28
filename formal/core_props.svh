@@ -14,7 +14,7 @@
 
   // ---- slot numbers stay in range, needed when N is below 16 ----
   always @* if (rst_n) begin
-    ids_in_range : assert (d_tid < N && x_tid < N && m_tid < N && last_tid < N);
+    ids_in_range : assert (d_tid < N && x_tid < N && m_tid < N && last_tid < N && from_tid < N && lead < N);
     for (b = 0; b < N; b = b + 1) roots_in_range : assert (roots[b*4+:4] < N);
   end
 
@@ -30,7 +30,7 @@
     one_solo = 1'b0;
     for (a = 0; a < N; a = a + 1)
       one_solo = one_solo | (alive[a] & act[a] & (dw[a] | cw[a]));
-    one_solo = one_solo | (x_ok & y_pin & alive[x_tid] & act[x_tid]);
+    one_solo = one_solo | (x_ok & y_pin & alive[x_tid] & solo[x_tid]);
   end
   wire [39:0] wp_is = {wp[7], wp[6], wp[5], wp[4], wp[3], wp[2], wp[1], wp[0]};
   wire [39:0] rp_is = {rp[7], rp[6], rp[5], rp[4], rp[3], rp[2], rp[1], rp[0]};
@@ -49,6 +49,7 @@
     if (x_mem & is_st & xa[8] & ~x_solo) own_page_only : assert (xa[7:4] == x_tid);
     if (x_mem & (is_ld | is_st) & own) no_sum_leaves_a_page : assert (xa[8:4] == {1'b1, x_tid});
     if (x_ok & y_tape) tape_only_by_lone : assert (x_solo);
+    if (x_ok & y_pin) pin_had_real_time : assert (pin_ok[x_tid]);
   end
 
   // ---- 2. a family never vanishes unless its last thread halts or a host stops it ----
@@ -89,11 +90,11 @@
     if (past & rst_n)
       if ($past(x_tape & x_insn[0] & ~t_ok & t_live & ~(|hold))) failed_rewind_stays : assert (t_live);
 
-  // ---- a listener whose fork is held up by other copies keeps tape where it is ----
+  // ---- a listener whose fork is held up by others keeps tape where it is ----
   reg held_up;
   reg [3:0] held_tid;
   always @(posedge clk) begin
-    held_up <= x_live & taped[x_tid] & ~hurt & ~b_port & ~b_solo & (y_fork | y_spawn) & busy;
+    held_up <= x_live & taped[x_tid] & ~hurt & ~b_port & ~b_solo & (y_fork | y_spawn) & (busy | f_after | (h_start & f_ok));
     held_tid <= x_tid;
   end
   always @* if (past & rst_n)
@@ -104,31 +105,74 @@
   always @(posedge clk) waited <= {waited[0] & past, h_waits & rst_n};
   always @* if (past & rst_n & waited[1]) host_gets_memory : assert (~x_mem);
 
+  // ---- a ready thread gets its turn after at most N - 1 others, as no turn goes past one ----
+  function [4:0] ahead(input [3:0] one, input [3:0] other);  // slots on from one, going round
+    ahead = {1'b0, other} - {1'b0, one} + ((other > one) ? 5'd0 : N[4:0]);
+  endfunction
+  always @* if (rst_n & s_go) begin
+    turn_for_ready : assert (want[s_tid]);
+    for (b = 0; b < N; b = b + 1)
+      if (want[b] & (s_tid != b[3:0])) none_passed_over : assert (ahead(last_tid, s_tid) < ahead(last_tid, b[3:0]));
+  end
+  always @(posedge clk)
+    if (past & rst_n) begin
+      if ($past(s_go)) turn_is_noted : assert (last_tid == $past(s_tid));
+      for (b = 0; b < N; b = b + 1)
+        if ($past(want[b] & ~(s_go & (s_tid == b[3:0])) & ~die[b] & ~(h_rgo & (h_slot == b[3:0]))))
+          ready_until_turn : assert (want[b]);
+    end
+
+  // ---- and turns come on every other clock at least, unless a host needs one ----
+  reg gave;
+  wire lets = s_any & ~h_imem & ~h_reg & ~h_waits;
+  always @(posedge clk) gave <= rst_n & lets & ~s_go;
+  always @* if (past & rst_n & gave & lets) turns_go_on : assert (s_go);
+
+  // ---- a start goes before any fork, and a held up fork after at most N - 1 others ----
+  always @* if (rst_n & h_start) start_goes_first : assert (~do_fork & ~do_spawn & (h_took | busy | ~f_ok));
+  reg [2:0] passed[0:N-1];
+  always @(posedge clk)
+    for (b = 0; b < N; b = b + 1)
+      passed[b] <= (rst_n & held[b]) ? passed[b] + {2'd0, do_fork | do_spawn} : 3'd0;
+  always @* if (past & rst_n)
+    for (b = 0; b < N; b = b + 1)
+      if (held[b]) begin
+        held_fork_is_next : assert (passed[b] + ahead(from_tid, b[3:0]) <= N);
+        if (alive[b]) held_fork_is_ready : assert (elig[b]);
+      end
+
+  // ---- and copies leave on every other clock at least, so a fork ends soon ----
+  reg stood;
+  always @(posedge clk) stood <= rst_n & sending & ~c_go;
+  always @* if (past & rst_n & stood) copies_go_on : assert (c_go);
+
   // ---- 4. fork fills only free slots ----
   always @* if (rst_n) fork_takes_free : assert ((load & (alive | fill)) == 0);
 
   // ---- a copy is exact, though its registers travel two at a time ----
   function [31:0] pair(input [CW-1:0] c, input integer r);
     case (r)
-      1: pair = {c[45:29], c[81:67]};                          // time and pins, sign between
-      2: pair = {c[170:139]};                                  // y and z
-      3: pair = {16'd0, c[138:123]};                           // p
-      4: pair = {16'd0, c[122:107]};                           // q
-      5: pair = {16'd0, c[106:91]};                            // hr
-      6: pair = {16'd0, c[52:46], c[90:82]};                   // guard and h
-      7: pair = {3'd0, c[28:21], 2'd0, c[18:16], 2'd0, c[66:53]};  // state without pending flags, mode
+      1: pair = {c[46:30], c[82:68]};                          // time and pins, sign between
+      2: pair = {c[171:140]};                                  // y and z
+      3: pair = {16'd0, c[139:124]};                           // p
+      4: pair = {16'd0, c[123:108]};                           // q
+      5: pair = {16'd0, c[107:92]};                            // hr
+      6: pair = {16'd0, c[53:47], c[91:83]};                   // guard and h
+      7: pair = {2'd0, c[29:21], 2'd0, c[18:16], 2'd0, c[67:54]};  // state without pending flags, mode
       default: pair = 32'd0;
     endcase
   endfunction
   function [31:0] put(input [31:0] v, input [1:0] flags);
     put = v | {11'd0, flags, 19'd0};
   endfunction
-  wire [CW-1:0] from_is = ctxs[from_tid*CW+:CW];
+  wire [CW-1:0] from_is0 = ctxs[from_tid*CW+:CW];
+  // a spawned thread takes a level still pending as one its wire got
+  wire [CW-1:0] from_is = {from_is0[CW-1:30], from_spawn ? from_is0[24] : from_is0[29], from_is0[28:0]};
   reg [CW-1:0] from_was;     // same one clock ago
-  reg [1:0] flags1, flags2;  // pending pin flags one and two clocks ago
+  reg [1:0] flags1, flags2;  // pending pin flags one and two clocks ago, a spawned thread gets none
   always @(posedge clk) begin
     from_was <= from_is;
-    {flags1, flags2} <= {from_is[20:19], flags1};
+    {flags1, flags2} <= {from_is[20:19] & {2{~from_spawn}}, flags1};
   end
 
   // which pair is where
@@ -160,6 +204,7 @@
     from_in_range : assert (from_tid < N);
     parent_is_whole : assert (~fill[from_tid]);
     parent_has_no_burst : assert (~run[from_tid]);
+    if (from_spawn & alive[from_tid]) parent_is_alone : assert (solo[from_tid]);
     if (d_v & ~d_host & d_tid == from_tid) parent_reads_late : assert ((x_copy & x_w == 7) | (m_copy & m_w == 7));
     if (x_v & ~x_host & x_tid == from_tid) parent_runs_late : assert (m_copy & m_w == 7);
     if ((m_v | m_yv) & ~m_copy & m_tid == from_tid) parent_writes_x : assert (~m_yv & m_dst == 0);
@@ -167,27 +212,28 @@
       if (fill[b]) begin
         copy_is_not_written : assert (~((m_v | m_yv) & ~m_copy & m_tid == b));
         copy_shares_time : assert (taped[b] == taped[from_tid]);
+        if (~from_spawn) copy_shares_root : assert (roots[b*4+:4] == roots[from_tid*4+:4]);
       end
   end
 
-  // each pair is right wherever it is
+  // each pair is right wherever it is, while some copy still needs it
   always @* if (rst_n) begin
-    if (x_copy && x_w != 1) pair_read : assert ({(x_w == 2 || x_w == 7) ? x_a : 16'd0, x_b} ==
+    if (|fill && x_copy && x_w != 1) pair_read : assert ({(x_w == 2 || x_w == 7) ? x_a : 16'd0, x_b} ==
                                                 put(pair(from_is, x_w), (x_w == 7) ? flags1 : 2'd0));
-    if (m_copy && m_w != 1) pair_moved : assert ({(m_w == 2 || m_w == 7) ? m_y : 16'd0, m_res} ==
+    if (|fill && m_copy && m_w != 1) pair_moved : assert ({(m_w == 2 || m_w == 7) ? m_y : 16'd0, m_res} ==
                                                  put(pair(from_is, m_w), (m_w == 7) ? flags2 : 2'd0));
-    if (x_copy && x_w == 1) pins_read : assert (x_b[14:0] == from_is[81:67]);
-    if (m_copy && m_w == 1) pins_moved : assert (m_res[14:0] == from_is[81:67]);
+    if (x_copy && x_w == 1) pins_read : assert (x_b[14:0] == from_is[82:68]);
+    if (m_copy && m_w == 1) pins_moved : assert (m_res[14:0] == from_is[82:68]);
     for (b = 0; b < N; b = b + 1)
       if (fill[b]) begin
-        if (landed >= 1) pins_landed : assert (ctxs[b*CW+67+:15] == from_is[81:67]);
+        if (landed >= 1) pins_landed : assert (ctxs[b*CW+68+:15] == from_is[82:68]);
         for (a = 2; a < 7; a = a + 1)
           if (landed >= a) pair_landed : assert (pair(ctxs[b*CW+:CW], a) == pair(from_is, a));
       end
   end
 
   // a count of clocks moves on while it travels, and clocks it missed are added after it lands
-  wire signed [18:0] from_ago = $signed(from_is[45:29]);
+  wire signed [18:0] from_ago = $signed(from_is[46:30]);
   wire signed [18:0] far_is = taped[from_tid] ? 19'sd65280 : 19'sd65534;
   wire far_from = (from_ago >= far_is);
   wire signed [18:0] step0 = $signed({18'd0, steps[0]});
@@ -198,7 +244,7 @@
   reg signed [18:0] due[0:N-1];
   always @*
     for (a = 0; a < N; a = a + 1) begin
-      due[a] = $signed(ctxs[a*CW+29+:17]);
+      due[a] = $signed(ctxs[a*CW+30+:17]);
       if (|lag) due[a] = due[a] + step2;
       if (|lag[1:0]) due[a] = due[a] + step1;
       if (lag[0]) due[a] = due[a] + step0;
@@ -219,7 +265,7 @@
     for (b = 0; b < N; b = b + 1)
       if ($past(m_copy & (m_w == 7) & fill[b] & ~die[b])) begin
         copy_starts : assert (alive[b] & ~fill[b]);
-        copy_has_pins : assert (ctxs[b*CW+67+:15] == from_was[81:67]);
+        copy_has_pins : assert (ctxs[b*CW+68+:15] == from_was[82:68]);
         for (a = 2; a < 8; a = a + 1)
           copy_is_exact : assert (pair(ctxs[b*CW+:CW], a) == pair(from_was, a));
       end

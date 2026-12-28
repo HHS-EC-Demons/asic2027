@@ -37,7 +37,8 @@ def case(name):
     prog = asm.assemble(START + text + "\n halt\n", name)
     for i in range(16):
         prog.data.setdefault(i, 0xEE00 + i)
-    return Case(prog, changes, **kw)
+    asks = [(*x, prog.labels.get(word, word)) for *x, word in kw.get("asks", ())]
+    return Case(prog, changes, **kw | {"asks": asks})
 
 ask("pad to pad", """
         wire ck=ui1 out=uo0
@@ -1889,9 +1890,509 @@ here:   dec q, here             # longer than a word
         dec z, loop
         idle
 """, {"ui0": [50, 90, 110, 170, 230, 250, 310, 370, 390, 410, 530, 550]}, end=3000)
+ask("a failed stream ends a blocked pull", """
+        wire in=ui1 ck=ui0 out=uo0
+        mov h, gone
+        guard ui2 high
+        do 8 stream { rise: get }
+        pull io, 0              # no word ever comes
+        do 1 { now: d1 }
+        halt
+gone:   guard off
+        mov p, 50
+        do 1 { p: d0 }
+        mov x, 7
+        st x, [0]
+""", {"ui2": [100]})
+ask("a pull goes on after a failed stream", """
+        spawn feed
+        wire in=ui1 ck=ui0 out=uo0
+        mov h, gone
+        guard ui2 high
+        do 8 stream { rise: get }
+        pull x, 0
+        st x, [0]
+        do 1 { now: d0 }        # only this one goes to its handler
+        halt
+gone:   mov x, 7
+        st x, [1]
+        halt
+feed:   mov p, 400
+        do 1 { p: }
+        mov y, 4660
+        push 0, y
+""", {"ui2": [100]})
+ask("delays of over 65536 clocks in all", """
+        wire out=uo0
+        mov p, 40000
+        do 1 stream { p: get }
+        idle
+        do 1 { p: d0 }          # looks overdue
+        mov x, t
+        st x, [0]
+        mov x, stat
+        st x, [1]
+""")
+ask("a new thread names no wire", """
+        wire out=uio0
+        do 1 { now: d0 }
+        halt
+new:    do 2 { now: d1 ; now: d0 }
+        wire out=uo1
+        do 1 { now: d0 }
+""", asks=[(300, "start", 0, 0, "new")])
+ask("pin of a lone listener", """
+        wire in=tape0 ck=tape0
+        mode tape
+        mark ui0
+        mov p, 30
+        do 1 { p: }
+        rewind 2
+        pin uo1, low            # once play is in real time
+        mov x, 7
+        st x, [0]
+        pin uo2, low
+        st x, [1]
+""", end=1500)
+ask("listeners meet at pin", """
+        spawn other
+        spawn other
+        spawn other
+        mov z, 0
+other:  mode tape
+        mark ui0
+        mov p, 30
+        do 1 { p: }
+        pin uo1, low
+        st p, [my]
+        halt
+""", end=1500)
+ask("two forks wait beside listeners", """
+        wire in=tape0 ck=tape0
+        mov h, gone
+        mode tape
+        mark ui0
+        mov p, 100
+        fork 13
+        blt x, 2, more
+        do 1 { p: is0 }         # false for all, and only then slots get free
+gone:   halt
+more:   mov y, x
+        fork 4                  # two of these have one free slot
+        bne x, 0, gone
+        st y, [my]
+        cut
+        mov x, 7
+        st x, [0]
+""", high=("ui0",), end=1500)
+ask("a host start beside forks that wait", """
+        spawn other
+        spawn other
+        spawn other
+other:  mov p, 100
+        do 1 { p: }
+        fork 12                 # four of these, and nobody gets enough slots
+        halt
+new:    mov x, 7
+        st x, [0]
+""", asks=[(300, "start", 0, 0, "new")])
+ask("pin beside a listener that polls", """
+        wire in=tape0 ck=tape0
+        mode tape
+        mark ui0
+        mov p, 10
+        spawn poll
+        mov p, 30
+        do 1 { p: }
+        pin uo0, low
+        mov x, 1
+        st x, [0]
+        halt
+poll:   do 1 { p: }
+        jmp poll
+""", end=3000)
+ask("spawn beside a level on its way", """
+        wire in=tape0 ck=tape0 out=uo0
+        mark ui0
+        do 1 { now: d0 }
+        mov q, 250
+        do 1 { q: }
+        mode tape
+        rewind 1
+        do 1 { now: d1 }        # goes out once play is in real time
+        spawn other
+        do 1 { now: d0 }
+        rewind 128
+        do 1 { rise: }
+        halt
+other:  do 1 { rise: }          # and never from here
+""", {"ui0": [900]}, end=1500)
+ask("flip after all guesses failed", """
+        wire in=ui1 out=uo0
+        mov p, 40
+        mov h, gone
+        do 1 { p: d1 }
+        fork 2
+        do 1 { p: d0 }          # never goes out
+        do 1 { p: is1 }
+gone:   do 1 { p: dflip }
+""")
+for what in "fork 2", "spawn here":
+    ask(f"{what[:5].strip()} after a failed stream", f"""
+        wire in=ui1
+        mov p, 30
+        mov h, gone
+        do 1 stream {{ p: is1 }}
+""" + 12 * "        mov y, 9\n" + f"""
+        {what}
+here:   sync
+        mov y, 1
+        st y, [my]
+        halt
+gone:   mov y, 2
+        st y, [my]
+""", mem=[(256, 1), (272, 1)])
+ask("a spawned thread flips from its parent's level", """
+        wire in=tape0 out=uo0
+        mark ui0
+        mov x, 40
+w:      dec x, w
+        mode tape
+        rewind 1
+        do 1 now { now: d1 }
+        spawn s
+        mode
+        halt
+s:      wire in=tape0 out=uo1
+        mov h, bad
+        do 1 now { now: }
+        mov p, 90
+        fork 2
+        do 1 { p: is1 }
+        halt
+bad:    do 1 now { now: dflip }
+        mode
+        sync
+        halt
+""", end=900)
+for at in 2060, 2079, 2080, 2081, 2100:
+    ask(f"rewind at {at}, beside a 512th change", """
+        mark ui0
+        wire ck=ui1
+        mov h, gone
+        do 1 { rise: }
+        rewind 8
+        mov x, 1
+        st x, [0]
+        halt
+gone:   mov x, 2
+        st x, [0]
+""", {"ui0": [40 + 4 * i for i in range(600)], "ui1": [at]}, end=3000)
+ask("a first mark is no edge", """
+        spawn other
+        wire in=tape0 ck=tape0  # shows uio0, which is high
+        mode tape
+        do 1 { edge: }
+        mov x, t
+        st x, [0]
+        halt
+other:  mov p, 100
+        do 1 { p: }
+        mark ui0                # which is low
+""", {"ui0": [400]})
+for speed, up in itertools.product((1, 8, 32), (49, 50, 51)):
+    ask(f"high for 50 clocks on tape at speed {speed}, {up} seen", f"""
+        wire in=tape0 ck=tape0
+        mov p, 1500
+        mark ui0
+        mode tape
+        do 1 {{ p: }}
+        rewind {speed}
+        mov p, 50
+        do 1 {{ fall: }}
+        do 1 {{ high: }}
+        mov x, 1
+        st x, [0]
+""", {"ui0": [200, 300, 300 + up]}, high=("ui0",), end=4000)
+ask("an edge right after a last event", """
+        wire in=tape0 ck=tape0
+        mode tape
+        mov p, 60
+        mark ui0
+        do 1 { rise: ; p: }
+        do 1 { edge: }
+        mov x, t
+        st x, [0]
+""", {"ui0": [100, 161, 400]})
+for speed in 1, 2, 4, 8:
+    ask(f"samples between edges at speed {speed}", f"""
+        wire in=tape0 ck=tape0
+        mode tape
+        mov p, 1200
+        mark ui0
+        do 1 {{ p: }}
+        rewind {speed}
+        mov p, 30
+        mov y, 0
+loop:   do 1 {{ edge: ; p: get }}
+        add y, 1
+        st y, [0]
+        jmp loop
+""", {"ui0": [300 + 40 * i for i in range(20)]}, end=4000)
+ask("rewind beside another listener", """
+        wire in=tape0 ck=tape0
+        mode tape
+        spawn other
+        mov p, 300
+        mark ui0
+        do 1 now { now: ; p: }
+        rewind 1
+        do 1 now { now: ; p: }
+        halt
+other:  mov p, 150
+        do 1 now { now: ; p: }
+        do 1 { fall: }          # there is only a rise
+        mov x, 1
+        st x, [0]
+""", {"ui0": [100]}, end=3000)
+ask("pin of a last copy on tape", """
+        mark ui0
+        wire in=tape0
+        mov p, 40
+        mov h, gone
+        mode tape
+        fork 2
+        do 1 stream { p: is1 }  # false for both, and only then a pin may run
+        pin uo1, low
+        mov y, 3
+        st y, [my]
+        sync
+        halt
+gone:   mov y, 2
+        st y, [my+1]
+""")
+ask("tape time beside words nobody reads", """
+        mark ui0
+        wire in=tape0
+        mode tape
+        do 1 stream { now: get }
+""" + 20 * "        add y, 1\n" + """
+        mov x, io               # a level from long ago
+        st x, [0]
+        idle
+""", {"ui0": [250]}, end=1500)
+for p in 11, 12, 13, 14:
+    ask(f"idle beside bits of {p} clocks", f"""
+        wire in=ui1 out=uo0
+        mode stuff=5 nrzi
+        mov p, {p}
+        do 1 {{ now: }}
+        mov io, 0xFF
+        do 8 stream {{ p: put get }}
+        xor y, y, 1
+        xor y, y, 1
+        xor y, y, 1
+        xor y, y, 1
+        idle                    # may meet a bit, which still counts
+        mov io, 0xFF
+        do 8 {{ p: put get }}
+        mov x, io
+        st x, [0]
+""", {"ui1": [15, 30]})
+for at in range(88, 92):
+    ask(f"mark as a stream ends after {at}", """
+        wire ck=tape1
+        mode tape
+        mark ui0
+        mov io, 0
+        do 1 stream { edge: put }       # ends at its first edge
+""" + 24 * "        add y, 1\n" + """
+        mark ui0
+        sync
+        wire ck=tape0
+        do 1 { edge: }
+        mov x, t
+        rewind 1
+        do 1 { edge: }          # same one again
+        mov y, t
+        st x, [0]
+        st y, [1]
+""", {"ui1": [at], "ui0": [at + 1, 300, 500]}, end=2500)
+for n in 510, 511, 512:
+    ask(f"other wires marked {n} changes behind", """
+        mode tape
+        mark ui0
+        mov h, bad
+        mov x, 800
+spin:   dec x, spin             # tape time stops here
+        mark uio0
+        rewind 8                # nothing has overwritten this mark
+        mov x, 1
+        st x, [0]
+        halt
+bad:    mov x, 2
+        st x, [0]
+""", {"ui0": [100 + 4 * i for i in range(n)]}, end=3500)
+ask("a late claim that fails", """
+        wire in=ui1
+        mov p, 20
+        mov h, bad
+        do 1 { now: }
+        do 1 { p: is0 }
+        mov y, stat             # on time so far
+""" + 12 * "        add z, 1\n" + """
+        do 1 { p: is1 }
+        halt
+bad:    mov x, stat             # sampled too late, so this claim proves little
+        st x, [0]
+        st y, [1]
+""")
+ask("dec of io after a stream failed", """
+        wire in=ui1
+        mov p, 20
+        mov h, bad
+        do 1 { now: }
+        do 2 stream { p: get is0 }      # one word, then ui1 is high
+        mov x, 40
+spin:   dec x, spin
+        dec io, on              # writes io, so it goes to its handler
+on:     mov x, 1
+        st x, [0]
+        halt
+bad:    mov x, 2
+        st x, [0]
+        mov x, io               # that word is still there
+        st x, [1]
+""", {"ui1": [70]})
+for at in 57, 58, 59:
+    ask(f"an edge at {at}, long after its limit", """
+        wire ck=ui1
+        mode limit
+        mov q, 20
+        mov h, bad
+        do 1 { now: }
+""" + 12 * "        add y, 1\n" + """
+        do 1 { rise: }
+        mov x, 1
+        jmp out
+bad:    mov x, 2
+out:    st x, [0]
+        mov x, t
+        st x, [1]
+""", {"ui1": [at]})
+for q in 99, 100, 95:
+    ask(f"an edge 100 clocks later on tape, limit {q}", f"""
+        wire ck=tape0
+        mark ui0
+        mode tape
+        mov p, 500
+        do 1 {{ p: }}
+        rewind 8
+        mov q, {q}
+        mov h, bad
+        do 1 {{ edge: }}
+        mode tape limit
+        do 1 {{ edge: }}
+        mov x, 1
+        jmp out
+bad:    mov x, 2
+out:    st x, [0]
+""", {"ui0": [100, 200]})
+for how, text in {"wires": "wire ck=tape2 out=uio0", "mode": "mode tape inv_ck"}.items():
+    ask(f"new {how} beside a stream on tape", f"""
+        mode tape
+        mark ui0
+        wire ck=tape1 out=uio0
+        do 1 stream {{ edge: dflip }}
+        mov z, 40
+spin:   dec z, spin
+        {text}                  # another level, so an edge
+        mov z, 40
+more:   dec z, more
+        mov x, t
+        st x, [0]
+""", high=("ui2",))
+for more, again in {"": "", " and again": "mark uio0"}.items():
+    ask(f"other wires marked while tape rests{more}", f"""
+        mark ui0                # an earlier program did this
+        wire in=tape0 ck=tape0 out=uo0
+        mode tape
+        mov x, 20
+spin:   dec x, spin
+        mark uio0               # high, and ui0 is low
+        {again}
+        do 1 {{ edge: d0 }}
+        mov x, t
+        st x, [0]
+""", {"uio0": [500]})
+for p in range(171, 177):
+    ask(f"level {p} clocks after an edge, beside other wires", f"""
+        wire in=tape0 ck=tape0
+        mode tape
+        mark ui0
+        do 1 {{ rise: }}          # then ui0 stays high
+        spawn other
+        mov p, {p}
+        mov x, 90
+spin:   dec x, spin             # tape rests meanwhile
+        do 1 {{ p: get }}         # in fast play, near where other wires begin
+        mov x, io
+        st x, [0]
+        halt
+other:  mode
+        mov z, 50
+wait:   dec z, wait
+        mark uio0               # which is low
+""", {"ui0": [40]}, low=("uio0",))
+ask("a word on its way to a full queue", """
+        spawn other
+        mov x, 16
+fill:   push 3, x
+        dec x, fill
+        mark ui0
+        wire in=tape0
+        mode tape
+        do 1 { now: }
+        mov p, 200
+        do 1 stream { p: get }
+        push 3, io              # tape time goes on until this word is there
+        mov x, 7
+        st x, [0]
+        halt
+other:  mov p, 1500
+        do 1 { p: }
+        pull x, 3
+        st x, [1]
+""", end=2500)
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
+    "pin on a first clock alone": """
+        wire in=ui1 out=uo0
+        mov p, 20
+        mov q, K
+        add q, 10
+        do 1 { now: d0 }
+        fork 2
+        beq x, 1, other
+        do 1 { p: d1 }          # older than pin, so gone by then
+""" + 12 * "        add y, 1\n" + """
+        pin uo0, low
+        halt
+other:  do 1 { q: ; p: is1 }
+        solo
+""",
+    "a write of io meets a word": """
+        wire in=ui1
+        mov p, K
+        do 1 stream { p: get }
+        mov io, 5
+        mov x, io
+        mov y, stat
+        st x, [0]
+        st y, [1]
+        idle
+""",
     "a listener forks beside other copies": """
         spawn other
         wire in=tape0 ck=tape0
@@ -1909,6 +2410,15 @@ RACES = {
 other:  mov p, 24
         do 1 { p: }
         fork 3
+""",
+    "delays add up to 65536 clocks": """
+        wire out=uo0
+        mov p, 32768
+        mov q, 32768
+        add q, q, K
+        do 1 stream { p: get }
+        idle
+        do 1 { q: d0 }
 """,
     "write meets delivery": """
         wire in=ui1 out=uo0
@@ -1970,25 +2480,25 @@ w{n}:   dec x, w{n}
 """ for n in (7, 13, 21, 32, 48, 65))}
 
 
-async def compare(dut, names, **kw):
+async def compare(dut, names):
     b = Bench(dut)
     await b.start()
     wrong = []
     for name in names:
         try:
-            rtl, _, bad, _ = await check(b, case(name), **kw)
+            rtl, _, bad, _ = await check(b, case(name), settle=False)
         except Exception as e:
             print(f"ASK {name} stopped, {e!r}")
             traceback.print_exc()
             wrong.append(name)
             continue
         print(f"ASK {name} {'differs' if bad or rtl.off else 'agrees'}")
-        if bad or rtl.off and kw.get("settle", True):
+        if bad or rtl.off:
             wrong.append(name)
             trace = {OUT[w]: [(k - rtl.zero, v) for k, v in t[:40]] for w, t in rtl.trace.items()}
             print(f"ASK    rtl {rtl.status} mem {[f'{v:x}' for v in rtl.mem.values()]}")
             print(f"ASK    rtl {trace} queues {rtl.queues}")
-            for x in bad or rtl.off:
+            for x in bad + rtl.off:
                 print(f"ASK    {x}")
     return wrong
 

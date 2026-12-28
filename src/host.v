@@ -145,7 +145,7 @@ module host (
               if (cmd == C_STAT) begin
                 so <= stat;
                 good <= 1'b1;
-                h_irq_clr <= (h_addr[2:0] == 3'd4);
+                h_irq_clr <= (h_addr[2:0] == 3'd4) & irq;  // one raised right now stays for a next read
               end
             end
             if (cnt == 5'd23) begin

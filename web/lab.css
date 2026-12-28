@@ -12,14 +12,16 @@
 @media (pointer: coarse) {
   :root { --tall: 44px; }
 }
+html { scrollbar-gutter: stable; } /* nothing moves aside once our page opens */
+.loading { overflow: hidden; }
+noscript { position: static; }
 
-nav button { background: none; color: inherit; font-size: 16px; line-height: 1.4; }
+nav button { background: none; color: inherit; font-size: inherit; line-height: 1.4; }
 nav button:hover { background: none; }
 nav button[aria-pressed="true"] { color: var(--gold); }
 
 main { padding: 8px var(--edge) 40px; }
-h1 { font-size: clamp(22px, 2.2vw, 32px); font-weight: 700; line-height: 1.15; letter-spacing: -0.015em; text-wrap: balance; }
-.unseen { position: absolute; clip-path: inset(50%); }
+h1, #verdict { font-size: clamp(22px, 2.2vw, 32px); font-weight: 700; line-height: 1.15; letter-spacing: -0.015em; text-wrap: balance; }
 .panel { background: var(--page); border-radius: 12px; padding: 14px; }
 
 /* ---- fields ---- */
@@ -27,7 +29,7 @@ form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
 select, input:not([type]), textarea {
   border: 0; border-radius: 8px; background: var(--field); color: var(--silk);
-  font: 600 16px/1.2 Saira, system-ui, sans-serif; padding: 0 12px; height: var(--tall); min-width: 0;
+  font: 600 16px/1.2 var(--font); padding: 0 12px; height: var(--tall); min-width: 0;
 }
 input:not([type]) { width: 100%; }
 form button { height: var(--tall); padding-block: 0; }
@@ -58,13 +60,13 @@ summary::marker { color: var(--gold); }
 /* ---- guess ---- */
 #race { display: grid; gap: 14px; }
 #count { min-height: 1.4em; margin-top: -10px; }
-#waves { height: clamp(460px, 62svh, 720px); }
+#waves { height: clamp(460px, 54svh, 720px); }
 #detail:empty { display: none; }
 #detail { margin-top: 12px; }
 #detail code { font: var(--mono); }
 #bytes { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 #bytes li { display: grid; justify-items: center; min-width: 34px; padding: 4px 5px; border-radius: 8px; background: var(--page); font: var(--mono); font-size: 12px; color: var(--dim); }
-#bytes span { font: 700 18px/1.2 Saira, system-ui, sans-serif; color: var(--silk); min-height: 1.2em; }
+#bytes span { font: 700 18px/1.2 var(--font); color: var(--silk); min-height: 1.2em; }
 #log { list-style: none; padding: 0; margin-top: 12px; max-height: 420px; overflow-y: auto; }
 #log button { display: grid; grid-template-columns: 82px minmax(0, 1fr) minmax(0, 1.4fr); gap: 0 12px; width: 100%; text-align: left; background: none; color: inherit; padding: 6px 8px; font-size: 15px; font-weight: 500; line-height: 1.35; }
 #log button:hover { background: var(--field); }
@@ -79,7 +81,7 @@ summary::marker { color: var(--gold); }
 #programs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
 #editor > label { flex: 1 1 110px; }
 #editor > .wide { flex: 1 1 60%; }
-textarea { flex: 1 0 100%; height: calc(100svh - 270px); min-height: 320px; padding: 12px; font: var(--mono); white-space: pre; overflow: auto; resize: vertical; tab-size: 8; }
+textarea { flex: 1 0 100%; height: calc(100svh - 340px); min-height: 320px; padding: 12px; font: var(--mono); white-space: pre; overflow: auto; resize: vertical; tab-size: 8; }
 #output { display: grid; gap: 14px; min-width: 0; }
 #pins { height: 440px; }
 #note.bad { color: var(--gold); }
@@ -93,6 +95,7 @@ th, td { padding: 2px 18px 2px 0; white-space: nowrap; }
   textarea { height: 320px; }
 }
 @media (max-width: 700px) {
+  #verdict { min-height: 2.3em; } /* its longest text has two lines here */
   .panel { padding: 12px; }
   .buttons { flex: 1 1 100%; }
   .buttons button { flex: 1; }

@@ -46,7 +46,7 @@ module core #(
     output wire [11:0] s_tape
 );
 
-  localparam CW = 171;
+  localparam CW = 172;
   genvar g;
   integer i, j;
 
@@ -57,12 +57,12 @@ module core #(
 
   wire [15:0] tn;
   wire [7:0] t_step;
-  wire [3:0] tl;
-  wire t_live, t_ok;
+  wire [3:0] tl, t_was;
+  wire t_live, t_ok, t_moves, t_wide, t_other;
   wire [23:0] pin = {tl, out_val[19:16] | ~out_oe[19:16], pad_in};
 
   // ---- thread slots ----
-  wire [N-1:0] alive, solo, refute, die, elig, run, rf, late, hold, taped;
+  wire [N-1:0] alive, solo, refute, die, elig, run, rf, late, seen, hold, taped, pin_ok;
   wire [N-1:0] act = solo & (~taped | {N{t_live}});
   wire [N*4-1:0] roots;
   wire [N*2-1:0] hs;
@@ -103,10 +103,15 @@ module core #(
   wire [15:0] dm_q;
   wire [15:0] wb = m_mem ? dm_q : m_res;
 
+  reg m_over;  // `io` held a word already as this one was on its way
   wire x_ev, x_idle, x_halt;
+  wire x_back;  // play goes back
 
   reg q_in, q_out;  // a word went in or out on last clock
   reg [2:0] q_at;
+  reg [4:0] spare;  // most copies a fork could make one clock ago, too high only after a slot was taken
+  reg freed;  // `spare` has just grown
+  wire [4:0] f_n;
 
   generate
     for (g = 0; g < N; g = g + 1) begin : slot
@@ -119,6 +124,11 @@ module core #(
           .rst_n     (rst_n),
           .pin       (pin),
           .t_step    (t_step),
+          .t_moves   (t_moves),
+          .t_other   (t_other),
+          .t_back    (x_back),
+          .t_wide    (t_wide),
+          .t_was     (t_was),
           .act       (act[g]),
           .load      (load[g]),
           .load_fresh(load_fresh),
@@ -126,6 +136,7 @@ module core #(
           .load_root (load_root),
           .load_pc   (load_pc),
           .load_tape (load_tape),
+          .load_seen (seen[x_tid]),
           .fill      (fill[g]),
           .fill_lag  (fill_lag),
           .ctx       (ctxs[g*CW+:CW]),
@@ -144,6 +155,7 @@ module core #(
           .wb_en     (m_v & mine),
           .wb_dst    (m_dst),
           .wb_data   (wb),
+          .wb_over   (m_over),
           .wb_yen    (m_yv & mine),
           .wb_y      (m_y),
           .die       (die[g]),
@@ -154,9 +166,12 @@ module core #(
           .q_in      (q_in),
           .q_out     (q_out),
           .q_at      (q_at),
+          .freed     (freed),
 `ifdef FORMAL
           .q_some    (s_some),
           .q_room    (s_room),
+          .spare     (spare),
+          .f_n       (f_n),
 `endif
           .elig      (elig[g]),
           .pc        (pcs[g*9+:9]),
@@ -164,8 +179,10 @@ module core #(
           .rf_o      (rf[g]),
           .hold      (hold[g]),
           .tape_o    (taped[g]),
+          .pin_ok    (pin_ok[g]),
           .hs_o      (hs[g*2+:2]),
           .late      (late[g]),
+          .seen      (seen[g]),
           .dw        (dw[g]),
           .dw_val    (dw_val[g]),
           .dw_oe     (dw_oe[g]),
@@ -187,6 +204,7 @@ module core #(
   reg busy;            // until last pair has arrived
   reg turn;            // last clock was not for a copy
   reg [3:0] from_tid;  // parent
+  reg from_spawn;      // which keeps its pending pin changes, as if a new thread saw these go out, while rivals share these
   wire sending = |cp;
   reg [8:0] d_pc;
   reg [15:0] want, after, from;
@@ -271,7 +289,7 @@ module core #(
   wire [13:0] c_mode;
   wire [6:0] c_guard;
   wire [16:0] c_ago;
-  wire [12:0] c_state;
+  wire [13:0] c_state;
   assign {c_y, c_z, c_p, c_q, c_hr, c_h, c_pins, c_mode, c_guard, c_ago, c_state, c_x} = ctxs[d_tid*CW+:CW];
   wire [15:0] c_t = (taped[d_tid] ? tn : now) - c_ago[15:0];  // time of last event
   wire [1:0] d_hs = hs[d_tid*2+:2];
@@ -291,7 +309,8 @@ module core #(
       4'd5: d_a = c_hr;
       4'd6: d_a = d_copy ? c_ago[15:0] : c_t;
       4'd8: d_a = pad_in;
-      4'd11: d_a = d_copy ? {3'd0, c_state} : {12'd0, d_tid};
+      4'd11: d_a = d_copy ? {2'd0, from_spawn ? c_state[8] : c_state[13], c_state[12:5],
+                            c_state[4:3] & {2{~from_spawn}}, c_state[2:0]} : {12'd0, d_tid};
       4'd12: d_a = {11'd0, solo[d_tid], late[d_tid], run[d_tid], d_hs};
       4'd13: d_a = {7'd0, d_pc};
       4'd14: d_a = now;
@@ -357,27 +376,32 @@ module core #(
   wire own = x_insn[9];  // private page, and no sum leaves it
   wire [8:0] ea = x_b[8:0] + x_insn[8:0];
   wire [2:0] qn = x_insn[2:0];
-  wire io_wr = ((is_alu & ~is_st) | y_pull | y_jal) & (x_insn[24:21] == 4'd5);
+  wire io_wr = (((is_alu & ~is_st) | y_pull | y_jal) & (x_insn[24:21] == 4'd5)) |
+               (is_dec & (x_insn[20:17] == 4'd5));
 
   wire f_ok;
   reg took;  // a host start took a slot one clock ago
-  wire hurt = t_rf & (is_ev | (x_io & ~x_iok) | io_wr | y_sync);
+  reg lead_v;
+  reg [3:0] lead;  // of all held up forks this one goes first
+  wire f_after = lead_v & (lead != x_tid);
+  wire hurt = t_rf & (is_ev | y_fork | y_spawn | (x_io & ~x_iok) | io_wr | y_sync);
   wire b_port = t_run & (is_ev | y_fork | y_spawn | y_sync);
   wire b_in = x_io & ~x_iok;
   wire b_out = io_wr & ~x_io & ((t_hs == 2'd1) | ((t_hs == 2'd2) & t_run));
   // anything a rival could see waits for a lone survivor
   wire b_solo = ~t_solo & ((is_st & ~own) | y_push | y_pull | y_pin | y_spawn | y_irq | y_solo |
                           y_tape);
-  wire b_past = y_pin & ~act[x_tid];
+  wire b_past = y_pin & ~pin_ok[x_tid];
   wire b_some = y_pull & ~s_some[qn];
   wire b_room = y_push & ~s_room[qn];
-  wire b_free = (y_fork | y_spawn) & (~f_ok | busy | h_stop);  // a stop would miss new copies
+  // a stop would miss new copies, and a start goes before any fork
+  wire b_free = (y_fork | y_spawn) & (~f_ok | busy | h_stop | h_start | f_after);
 
   assign x_toh  = x_live & hurt;
   assign x_wait = ~hurt & (b_port | b_in | b_out | b_solo | b_some | b_room | b_free | b_past);
-  // a fork held up by other copies tries again at once, so a listener stays busy and misses nothing
+  // a fork held up by others tries again at once, so a listener stays busy and misses nothing
   assign x_kind = b_port ? 3'd1 : b_in ? 3'd2 : b_out ? 3'd3 : (b_solo | b_past) ? 3'd4 :
-                  b_some ? 3'd5 : b_room ? 3'd6 : {3{~(busy | took | h_stop)}};
+                  b_some ? 3'd5 : b_room ? 3'd6 : {3{~(busy | took | h_stop | (h_start & f_ok) | f_after)}};
   assign x_ch   = (b_solo | b_past) ? {2'd0, b_past} : qn;
   assign x_ok   = x_live & ~hurt & ~x_wait;
   // some need no look at rivals, so these arrive sooner than x_ok
@@ -398,6 +422,7 @@ module core #(
     endcase
   end
   assign x_bad  = (x_read & is_claim & ~cond) | (x_tape & x_insn[0] & ~t_ok);
+  assign x_back = x_tape & x_insn[0] & t_ok;
   assign x_ev   = x_live & is_ev & ~t_rf & ~t_run;
   assign x_idle = x_read & y_idle;
   assign x_halt = x_read & y_halt;
@@ -432,6 +457,7 @@ module core #(
       busy <= 1'b0;
       turn <= 1'b0;
       from_tid <= 4'd0;
+      from_spawn <= 1'b0;
       steps <= 3'd0;
       lag <= 3'd0;
     end else begin
@@ -439,6 +465,7 @@ module core #(
         cp <= 3'd1;
         busy <= 1'b1;
         from_tid <= x_tid;
+        from_spawn <= do_spawn;
       end else begin
         cp <= cp + {2'd0, c_go};
         if (m_copy & (m_dst == 4'd9)) busy <= 1'b0;
@@ -449,12 +476,36 @@ module core #(
     end
   end
   assign fill_lag = steps[2] & (|lag);
-  wire h_go = h_start & ~(x_live & (y_fork | y_spawn));
+
+  // held up forks take turns, going round from last parent
+  reg [N-1:0] held, held_x;
+  reg [15:0] f_wait, f_next;
+  reg [3:0] f_lead;
+  always @* begin
+    held_x = {N{1'b0}};
+    held_x[x_tid] = x_live;
+    f_wait = 16'd0;
+    f_wait[N-1:0] = held;
+    f_next = f_wait & (16'hfffe << from_tid);
+    if (~|f_next) f_next = f_wait;
+    f_lead = 4'd0;
+    for (i = N - 1; i >= 0; i = i - 1) if (f_next[i]) f_lead = i[3:0];
+  end
+  always @(posedge clk or negedge rst_n)
+    if (!rst_n) begin
+      held <= {N{1'b0}};
+      lead_v <= 1'b0;
+      lead <= 4'd0;
+    end else begin
+      held <= alive & ((held & ~held_x) | (held_x & {N{x_wait & (x_kind == 3'd0)}}));
+      lead_v <= |held;
+      lead <= f_lead;
+    end
+
   wire [3:0] new_root;
   wire [N-1:0] f_sel;
-  wire [4:0] f_n = (x_live & y_fork) ? x_insn[4:0] : 5'd2;
+  assign f_n = (y_fork & ~h_start) ? x_insn[4:0] : 5'd2;
   wire [4:0] f_free;
-  reg [4:0] spare;  // most copies a fork could make one clock ago, too high only after a slot was taken
   family #(
       .N(N)
   ) u_family (
@@ -472,10 +523,10 @@ module core #(
       .f_sel   (f_sel),
       .f_idx   (f_idx)
   );
-  assign h_took = h_go & f_ok & ~busy;
+  assign h_took = h_start & f_ok & ~busy;
   always @(posedge clk or negedge rst_n)
-    if (!rst_n) {spare, took} <= 6'd0;
-    else {spare, took} <= {f_free + 5'd1, h_took};
+    if (!rst_n) {spare, took, freed} <= 7'd0;
+    else {spare, took, freed} <= {f_free + 5'd1, h_took, f_free >= spare};
   assign f_ok = ~took & (spare >= f_n);
   assign load = (do_fork | do_spawn | h_took) ? f_sel : {N{1'b0}};
   assign load_fresh = ~(do_fork | do_spawn);
@@ -549,12 +600,17 @@ module core #(
       .mark   (x_tape & ~x_insn[0]),
       .heard  (taped[x_tid]),
       .src    (x_insn[2:1]),
-      .back   (x_tape & x_insn[0] & t_ok),
+      .back   (x_back),
       .step   (x_insn[3:1]),
       .hold   (|hold),
+      .looked (seen[x_tid] | run[x_tid]),
       .tn     (tn),
       .tn_step(t_step),
+      .moves  (t_moves),
+      .other  (t_other),
       .tl     (tl),
+      .tw     (t_was),
+      .wide   (t_wide),
       .live   (t_live),
       .ok     (t_ok),
       .lost   (s_tape[11]),
@@ -572,7 +628,7 @@ module core #(
   wire x_wr = (is_alu & ~is_st) | is_dec | y_pull | y_jal | y_fork;
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      {m_v, m_yv, m_mem, m_host, m_copy} <= 5'd0;
+      {m_v, m_yv, m_mem, m_host, m_copy, m_over} <= 6'd0;
       m_tid <= 4'd0;
       m_dst <= 4'd0;
       m_res <= 16'd0;
@@ -583,6 +639,7 @@ module core #(
       m_mem <= is_ld | y_pull;
       m_host <= x_v & x_host & ~x_copy;
       m_copy <= x_copy;
+      m_over <= (t_hs == 2'd2) & ~x_io;
       if (x_v) begin
         m_tid <= x_tid;
         m_dst <= y_fork ? 4'd0 : is_dec ? x_insn[20:17] : x_insn[24:21];

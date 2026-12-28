@@ -52,7 +52,7 @@ class Writer(Model):
         at = th.pc & 511
         if self.code[at] is not None:
             return
-        self.root = at // self.part
+        self.root = min(at // self.part, len(self.left) - 1)    # a few words lie past last part
         self.at, self.th = at, th
         self.left[self.root] -= 1
         if self.left[self.root] < 0 or (at + 14) // self.part != self.root:
@@ -331,11 +331,11 @@ def case(seed, threads, world, only=None):
 
 
 async def differ(b, c):
-    """what a replay says, or None for a program without a defined result"""
+    """what a replay says"""
     rtl = await on_rtl(b, c)
     m, off, count = replay(rtl, c, cover.Cover)
     count = Counter(count) + Counter(f"host {x[1]}" for x in rtl.asked)
-    return None if m.clash else off, count
+    return off, count
 
 
 def sort(text):
@@ -422,7 +422,7 @@ async def one(b, seed):
 
 
 async def many(b, profiles, tally, seconds, first):
-    began, unclear = time.time(), 0
+    began = time.time()
     seeds = [int(x) for x in fuzz_run.ONE.split()] if fuzz_run.ONE else itertools.count(
         first + fuzz_run.PART, fuzz_run.CORES)
     for seed in seeds:
@@ -435,16 +435,12 @@ async def many(b, profiles, tally, seconds, first):
             print(f"FUZZ loose {seed} stopped")
             traceback.print_exc()
             off, count, threads = True, {}, 0
-        if off is None:
-            unclear += 1
-            continue
         tally.runs += 1
         tally.threads += threads
         tally.clocks += END
         tally.count.update(count)
         if off:
             tally.wrong.append(seed)
-    print(f"FUZZ {unclear} programs without a defined result")
     print("FUZZ requests served", {k: v for k, v in sorted(tally.count.items()) if k[:4] == "host"})
     print("FUZZ requests met", dict(b.near))
 

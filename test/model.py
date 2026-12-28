@@ -182,17 +182,19 @@ class Thread:
     def __init__(self, slot, pc):
         self.slot, self.pc = slot, pc
         self.r = [0] * 16
+        self.r[PINS] = 0x7FFF   # no wire yet
         self.mode = Mode(0)
         self.t = self.late = 0
         self.run = None
         self.failed = False     # a burst failed and h is still to be taken
         self.out = self.word = None     # waiting to go out, and delivered
         self.given = 0          # clock of last delivery
+        self.unread = 0         # clock since when a delivered word is there
         self.missed = 0, None   # clock when a word was lost, and that word
         self.last = 0           # level at last get
         self.count = self.prior = 0     # bits counted for stuffing
         self.pending = {}       # levels that wait until it is alone, by OUT or CK
-        self.level = 0          # last level driven on out
+        self.level = self.wired = 0     # last level driven on out, and last one a wire got
         self.family = {self}
         self.ready = 0
         self.blocked = False
@@ -201,6 +203,12 @@ class Thread:
         self.swap = 0, None     # clock of new wires or mode, and in and ck through old ones just before
         self.past = 0, None, None       # clock of a burst, and what t and stat gave as this clock began
         self.issued = False     # its registers have arrived
+        self.holds = 0          # clocks since it began to stop tape time
+        self.looked = -1        # last clock when a burst saw its wires
+        self.woke = 0           # clock when real time came for a blocked pin
+        self.tries = 0          # how often in a row an instruction had to wait for no known reason
+        self.rest = None        # a burst that ended at idle
+        self.went = -1          # clock when older pin changes went out
 
     @property
     def alone(self):
@@ -208,7 +216,8 @@ class Thread:
 
     def copy(self, slot):
         th = copy.copy(self)
-        th.slot, th.r, th.run, th.issued = slot, list(self.r), copy.copy(self.run), False
+        th.slot, th.r, th.run, th.issued, th.holds = slot, list(self.r), copy.copy(self.run), False, 0
+        th.blocked, th.woke, th.tries = False, 0, 0
         th.pending = dict(self.pending)
         return th
 
@@ -255,10 +264,16 @@ class Model:
         self.outside = 0xFFFF   # levels driven from outside, uio then ui
         self.wires = {w: 1 for w in range(8, 14)} | {w: None for w in (*range(8), *range(16, 20))}
         self.lv = self.was = 0xFFFFFFFF     # levels seen inside, now and one clock ago
-        self.drove, self.clash = {}, False      # last writer of each wire, two on one clock clash
+        self.drove = {}         # clock and writers of each wire's last change
         self.trace = {}         # pad changes, wire to list of clock and level, None is released
         self.tape = None
         self.heard = 0, False   # how far tape time is from real time in a replay, and if it plays
+        self.step = 0, self.lv, False, False    # clock after a last step of tape, levels before,
+                                # if it took over one clock, and if it got to other wires
+        self.told = 0, False    # tape time and whether it plays, one tick ago
+        self.rewound = None     # clock of a rewind, and levels just before its moment if nobody saw these change
+        self.fresh = None       # clock of a mark that picked other wires
+        self.moving = []        # bursts at a high that is still low, so their delay starts on each clock again
         self.odd = []           # tape moves in a replay which recorded pins do not allow
         self.refuted = set()    # copies whose claim instruction failed on this clock
         self.quits = set()      # copies whose burst failed on a clock of idle or halt
@@ -287,10 +302,11 @@ class Model:
 
     def arrive(self, c, what, w, v):
         if what == "register":
-            if w[1] == IO and w[0].given == c - 1:
-                w[0].late = 1       # another word came just now, so this one is lost
-            else:
-                self.put(*w, v)
+            th, n = w
+            if n == IO and (th.given == c - 1 or th.given == c - 2 and th.word is not None):
+                th.late = 1         # a word came on its way, so one of both is lost
+            if n != IO or th.given != c - 1:
+                self.put(th, n, v)
             self.active = True
             return
         if what == "see":
@@ -320,34 +336,47 @@ class Model:
         if w < 16 and self.pad(w) != before:
             self.later(c + SEE, "see", w, self.pad(w))
 
-    def wire(self, w, v, c, who):
+    def wire(self, w, v, c, who, below=1):
         """drive a wire low or high, or release it with None"""
         if w > 19:
             return              # tape wires have no output
-        at, other, old = self.drove.get(w, (None, None, None))
-        self.clash |= at == c and other != who and old != v     # no defined result
-        self.drove[w] = c, who, v
+        # several on one clock combine by or, though docs promise nothing, and a released one has a level too
+        at, by = self.drove.get(w, (c, {}))
+        self.drove[w] = c, by = c, {**(by if at == c else {}), who: (below if v is None else v, v is not None)}
+        v = max(x for x, _ in by.values()) if any(on for _, on in by.values()) else None
         if w >= 16:
             self.later(c + NET, "see", w, 1 if v is None else v)
         elif w >= 8 and v is None:
             v = 1               # an output only pin goes high
         self.later(c + PAD, "out", w, v)
 
-    def drive(self, th, shift, v, c, inv=0, od=0):
-        """out or ck of a thread, found by its place in pins"""
-        if v is not None:
-            v ^= inv
+    def drive(self, th, shift, v, c, inv=0, od=0, below=1):
+        """out or ck of a thread, found by its place in pins, and a released one has a level below"""
+        if v is None:
+            below ^= inv
+        else:
+            v, below = v ^ inv, 1
             if od and v:
                 v = None
-        th.pending[shift] = v
+        th.pending[shift] = v, below
         if self.lone(th) and self.live(th, c):
             self.apply(th, c)
 
     def apply(self, th, c):
         """pending levels go to wires of this moment"""
-        for shift, v in th.pending.items():
-            self.wire(th.r[PINS] >> shift & 31, v, c, (th.slot, shift))
+        for shift, (v, below) in th.pending.items():
+            self.wire(th.r[PINS] >> shift & 31, v, c, (th.slot, shift), below)
+        if OUT in th.pending:
+            th.wired = th.level
         th.pending = {}
+
+    def older(self, th, c):
+        """changes from before a thread was alone go out now, and a blocked pin may run from now on"""
+        if th.pending:
+            th.went = c
+            self.apply(th, c)
+        if th.blocked and not th.woke and self.code[th.pc & 511] >> 26 == 0b110110:
+            th.woke = c
 
     # ---- bursts ----
     def clock(self, th, c):
@@ -361,11 +390,27 @@ class Model:
         trig = AT_ONCE if b.first else b.events[b.at].trig
         edge = trig in (RISE, FALL, EDGE)
         b.due = th.t + (r[P] if trig in (ON_P, HIGH) else r[Q] if trig == ON_Q or edge and th.mode.limit else 0)
+        if b.due - self.clock(th, self.now) > (1 << 16) + 1:
+            b.due -= 1 << 17        # delays of 65536 clocks in all look overdue
 
     def sees(self, th, lv):
         """in and ck of a thread"""
         pins, m = th.r[PINS], th.mode
         return (lv >> (pins & 31) & 1) ^ m.inv_in, (lv >> (pins >> 5 & 31) & 1) ^ m.inv_ck
+
+    def saw(self, th, c):
+        """in and ck one clock ago, but a change on tape lasts until a burst has looked at it"""
+        # so a new wire or mode beside a burst may look like an edge
+        old = th.swap[1] if th.swap[0] == c else self.sees(th, self.was)
+        if not th.mode.tape or th.swap[0] == c:
+            return old
+        tape = self.sees(th, self.lv if th.looked >= self.step[0] else self.step[1])
+        return [t if th.r[PINS] >> shift + 2 & 7 == 5 else o for shift, t, o in zip((0, CK), tape, old)]
+
+    def turned(self, th, c):
+        """play has got to other wires since a burst looked, so another level on ck is no edge"""
+        on_tape = th.mode.tape and th.swap[0] != c and th.r[PINS] >> 7 & 7 == 5
+        return on_tape and self.step[3] and th.looked < self.step[0]
 
     def port(self, th, c):
         """run a burst for one clock, False is a failed claim"""
@@ -373,21 +418,27 @@ class Model:
         now = self.clock(th, c)
         th.past = c, b.due, self.stat(th)
         inp, ck = self.sees(th, self.lv)
-        # so a new wire or mode beside a burst may look like an edge
-        old, ck_old = th.swap[1] if th.swap[0] == c else self.sees(th, self.was)
+        old, ck_old = self.saw(th, c)
+        turned = self.turned(th, c)
+        th.looked = c
         e = b.events[b.at]
         trig = AT_ONCE if b.first else e.trig
         timed, edge = trig in (ON_P, ON_Q), trig in (RISE, FALL, EDGE)
+        # a step of play went past this event, which gets levels of its own time
+        passed = m.tape and self.step[2] and now > b.due and (timed or trig == HIGH and ck_old)
+        if passed:
+            inp, ck = old, ck_old
         if trig == HIGH and not ck:
             b.due = now + r[P]          # moves on until ck is high
+            self.moving.append((th, b, r[P]))
             self.active = True
         due = now if trig == AT_ONCE else b.due
         fires = overdue = now >= due
         if trig == HIGH:
             fires = fires and ck
         if edge:
-            fires = ck != ck_old and (trig == EDGE or ck == (trig == RISE))
-        over = edge and m.limit and overdue and not fires
+            fires = ck != ck_old and not turned and (trig == EDGE or ck == (trig == RISE))
+        over = edge and m.limit and overdue and (now > due or not fires)
         at = due if (fires and not edge or over) and now - due < LONG else now
         gone = r[GUARD] & 64 and (self.lv >> (r[GUARD] & 31) & 1) == r[GUARD] >> 5 & 1
         moved = edge and e.claim == ISSAME and old != th.last
@@ -395,19 +446,17 @@ class Model:
             th.t = at
             return False
         if not fires:
-            if timed and m.sync and ck != ck_old:
+            if timed and m.sync and ck != ck_old and not turned:
                 b.due, b.at = now + r[Q], len(b.events) - 1
                 self.active = True
             return True
         th.t = at
         b.first = 0
         self.active = True
-        # in is sampled one clock before an edge
-        if not self.fire(th, b, e, old if edge else inp, ck, c):
-            return False
         if timed and now > due and not m.tape:
-            th.late = 1
-        return True
+            th.late = 1                 # even if its claim fails
+        # in is sampled one clock before an edge
+        return self.fire(th, b, e, old if edge else inp, ck, c)
 
     def fire(self, th, b, e, inp, ck, c):
         m = th.mode
@@ -442,7 +491,7 @@ class Model:
             self.drive(th, OUT, v, c, m.inv_out, m.od)
         if e.ck or e.data and m.diff:
             v = [None if v is None else 1 - v, 0, 1, None][e.ck] if m.diff and e.data else [0, 0, 1, None][e.ck]
-            self.drive(th, CK, v, c, m.inv_ck, m.od)
+            self.drive(th, CK, v, c, m.inv_ck, m.od, int(not m.diff or not e.data or e.ck > 0))
         if counts and m.stuff:
             bit = out if b.puts else bit
             if m.same:
@@ -467,7 +516,9 @@ class Model:
         if b.round < b.n or due:
             return              # a last bit may still need a stuffed one
         if b.gets:
-            if th.word is not None:
+            if th.word is None:
+                th.unread = self.now
+            else:
                 th.late = 1             # nobody read last word
                 th.missed = self.now, th.word
             th.given = self.now
@@ -480,7 +531,7 @@ class Model:
 
     # ---- instructions ----
     def to_handler(self, th, still=False):
-        th.failed, th.pc = still, th.r[H] & 511
+        th.failed, th.pc, th.blocked = still, th.r[H] & 511, False
 
     def refute(self, th):
         """an instruction claims something false, and a stream which failed before still shows later"""
@@ -550,7 +601,7 @@ class Model:
         q = self.queues[w & 7]
         return (op in (3, 4, 5, 6, 7, 10, 13) and not th.alone or op == 4 and len(q) == 16
                 or op == 5 and not q or op in (1, 7, 12) and th.run is not None
-                or op == 6 and not self.live(th, self.now)
+                or op == 6 and (th.went == self.now or not th.woke and not self.live(th, self.now))
                 or op in (1, 7) and self.free((w & 31) - 1 if op == 1 else 1) is None)
 
     def io(self, w):
@@ -558,7 +609,8 @@ class Model:
         kind, op = w >> 30, w >> 26 & 15
         reads = w >> 17 & 15 == IO and (kind in (1, 2) or kind == 3 and op in (4, 8)) or (
             kind == 1 and not w >> 25 & 1 and w & 7 == IO)
-        return reads, w >> 21 & 15 == IO and (kind == 1 and op != 12 or kind == 3 and op in (5, 9))
+        counts = kind == 2 and w >> 26 & 15 == 6 and w >> 17 & 15 == IO        # dec
+        return reads, counts or w >> 21 & 15 == IO and (kind == 1 and op != 12 or kind == 3 and op in (5, 9))
 
     def waits_for_io(self, th, w):
         """no word to take, or no room for one"""
@@ -568,9 +620,9 @@ class Model:
         return writes and (th.out is not None or th.word is not None and th.run is not None)
 
     def misses(self, th, w):
-        """a failed stream shows at do, sync, a write of io, or a read with no word left"""
+        """a failed stream shows at do, sync, fork, spawn, a write of io, or a read with no word left"""
         reads, writes = self.io(w)
-        return w >> 30 == 0 or w >> 26 == 0b111100 or reads and th.word is None or writes
+        return w >> 30 == 0 or w >> 26 in (0b111100, 0b110001, 0b110111) or reads and th.word is None or writes
 
     def address(self, th, w):
         """a sum wraps in its private page, or in all of memory"""
@@ -649,16 +701,14 @@ class Model:
         elif op == 11:
             failed = bool(th.run and self.timing.exact and self.last_event(th, c))
             if th.run:
-                th.t = th.run.due       # with any delay that runs already
+                th.t, th.rest = th.run.due, th.run      # with any delay that runs already
             if failed:
                 self.quits.add(th)      # a rival still ends, a lone thread goes on
             th.run, th.failed, th.out, th.word = None, False, None, None
 
     def last_event(self, th, c):
-        """an event on a clock of idle or halt still drives wires, returns whether its claim failed"""
-        old = th.last, th.count, th.prior
+        """an event on a clock of idle or halt still acts, returns whether its claim failed"""
         failed = not self.port(th, c)
-        th.last, th.count, th.prior = old
         if failed:
             th.run = None
         return failed
@@ -694,7 +744,7 @@ class Model:
         return th
 
     def fork(self, th, n):
-        th.r[X] = 0
+        self.write(th, X, 0)
         for i, s in enumerate(self.free(n - 1), 1):
             new = th.copy(s)
             new.r[X], new.late, new.failed = i, 0, False
@@ -704,7 +754,7 @@ class Model:
     def spawn(self, th, pc):
         """a new thread starts with everything but late"""
         new = th.copy(self.free(1)[0])
-        new.r[X] = 1
+        new.r[X], new.pending, new.wired = 1, {}, new.level     # as if pending levels were out
         new.pc, new.late, new.failed, new.family = pc, 0, False, {new}
         self.add(new, self.now)
 
@@ -720,7 +770,10 @@ class Model:
     def lose(self, th, c):
         """a last copy goes to its handler, at once or when a stream next needs its burst"""
         stream = th.run.stream
-        th.run, th.failed, th.blocked = None, True, False
+        th.run, th.failed = None, True
+        w = self.code[th.pc & 511]
+        # a blocked pin stays so until a next clock finds this copy alone in real time
+        th.blocked = th.blocked and (w >> 26 == 0b110110 or self.waits(th, w)) and not self.misses(th, w)
         if not stream:
             self.to_handler(th)
             th.ready = self.timing.next(th.slot, c)
@@ -747,7 +800,7 @@ class Model:
                 for x in rivals:
                     self.end(x)
                 if rivals or not self.lone(th):
-                    th.pending = {}
+                    th.pending, th.level = {}, th.wired
                 if th in lost:
                     self.lose(th, c)
                 if th in self.refuted:
@@ -837,11 +890,22 @@ class Model:
             self.arrive(c, "register", w, v)
         if self.tape:
             self.play(c)
+        elif not self.timing.exact:     # before any mark tape shows uio0 to uio3 and never stops
+            self.active |= (self.lv ^ self.was) & 15 > 0
+            self.step = c, self.lv, False, False
+            self.levels(self.was & 15)
+        if self.timing.exact:
+            self.note(c)
+        for th, b, p in self.moving:
+            if b in (th.run, th.rest):  # this step ended at a change, so a delay starts on its last clock
+                new = self.clock(th, c) - 1 + p
+                th.t, b.due = new if th.run is not b else th.t, new
+        self.moving = []
         for th in self.threads.values():
             if th.lone != th.alone:
                 th.lone, th.turned = th.alone, c
             if th.alone and self.live(th, c):
-                self.apply(th, c)
+                self.older(th, c)
         looks, self.looks = self.looks, []
         for x in looks:
             self.look(c, *x)
@@ -867,6 +931,9 @@ class Model:
         th.issued = True
         self.timing.meet(th, c)
         if self.timing.waited(th.slot, c):
+            th.tries = 0 if self.waits(th, w) else th.tries + 1
+            if th.tries == (4 if w >> 26 == 0b110110 else 100):
+                self.odd.append(f"thread {th.slot} tries in vain at {c}")
             th.blocked, th.ready, th.held_up = True, self.timing.next(th.slot, c), c <= self.sent + 10
             return
         if th.failed and self.misses(th, w):
@@ -881,7 +948,8 @@ class Model:
             return
         else:
             [self.do, self.compute, self.branch, self.system][w >> 30](th, w, c)
-        th.blocked, th.ready, self.active = False, self.timing.next(th.slot, c), True
+        th.blocked, th.woke, th.tries = False, 0, 0
+        th.ready, self.active = self.timing.next(th.slot, c), True
 
     def run(self, end):
         while True:
@@ -905,41 +973,84 @@ class Model:
         if not n & 1:
             first = [0, 4, 8, 16][n >> 1 & 3]
             fresh, new = not t or t["first"] != first, (c, self.lv >> first & 15)
+            self.fresh = c if fresh else self.fresh
             if not t:
                 # clocks of a listener go on after a jump, back tells how far tape is behind these
                 t = self.tape = {"first": first, "changes": [new], "at": c, "back": 0, "speed": 8,
-                                 "lag": -self.heard[0], "held": 0, "still": 0}
+                                 "lag": -self.heard[0], "still": 0, "short": 0, "turn": c}
             elif fresh:         # play goes on through what it has of older wires
-                t["first"] = first
-                t["changes"].append(new)
-            t["mark"] = c if fresh or not th.mode.tape else t["at"]
-        elif not t or sum(at > t["mark"] for at, _ in t["changes"]) >= 511:
+                t["first"], t["turn"] = first, c
+                t["changes"] = [x for x in t["changes"] if x[0] < c] + [new]
+            # one that starts a recording remembers its next clock
+            t["mark"], t["cut"] = (c, int(fresh)) if fresh or not th.mode.tape else (t["at"], t["short"])
+            # a change this thread has not seen yet comes again after a rewind
+            new = not fresh and th.mode.tape and not th.run and th.looked < self.step[0] and not self.step[3]
+            t["was"] = self.step[1] if new else None
+        elif not t or bisect.bisect_left(t["changes"], (c,)) - bisect.bisect_left(t["changes"], (t["mark"] + 1,)) >= 511:
             return self.refute(th)
         else:
             t["back"] += t["at"] - t["mark"]
             t["at"], t["speed"] = t["mark"], 1 << (n >> 1 & 7)
-            t["lag"] = t["at"] - c - self.heard[0]
+            t["lag"], t["short"] = t["at"] - c - self.heard[0], t["cut"]
+            self.rewound = c, t["was"]
         if not self.timing.exact:
+            before = self.lv
             self.hear()
+            if t["turn"] == t["at"] == c:
+                self.step = c, before, False, True
         th.pc += 1
+
+    def back(self, c):
+        """a clock after a rewind its moment shows, and only a burst which runs already takes that for granted"""
+        (at, was), self.rewound = self.rewound, None
+        self.step = c, self.lv if was is None else was, False, False
+        for th in self.threads.values():
+            if th.looked == at:
+                th.looked = c
+
+    def note(self, c):
+        """how tape moved in a replay"""
+        (before, played), self.told = self.told, (c + self.heard[0], self.heard[1])
+        if self.rewound:
+            self.back(c)
+        elif self.told[0] != before or (self.lv ^ self.was) >> 20 & 15:
+            other = played and self.turns(before, self.told[0]) or self.fresh == c - 1 and not self.heard[1]
+            self.step = c, self.was, played and self.told[0] - before > 1, other
+
+    def turns(self, before, now):
+        """whether a step of play in a replay got to other wires, where long silences are shorter on tape"""
+        t = self.tape
+        if not t:
+            return False
+        before, now = (x + t["lag"] + t["short"] for x in (before, now))
+        i = bisect.bisect_left(t["changes"], (max(before, t["changes"][0][0] + 1),))
+        if i == len(t["changes"]):
+            return False
+        at, gap = t["changes"][i][0], t["changes"][i][0] - t["changes"][i - 1][0]
+        if now <= at - (gap % 64 if gap > 2047 else 0):
+            return False
+        t["short"] += at + 1 - now
+        return at == t["turn"]
 
     def holds_time(self, th):
         """a listener that computes between bursts, finds its queue full, or leaves a word of a
         stream unread stops tape time, and so does one which can only wait for io without a burst.
-        a fork without enough free slots may or may not, which gives none"""
+        a fork without enough free slots may or may not, which gives none, and a pin needs real time"""
         w = self.code[th.pc & 511]
         if th.mode.tape and th.blocked and not th.run and w >> 26 in (0b110001, 0b110111) and (
                 th.alone or w >> 26 == 0b110001):
             return th.held_up or None
-        full = th.blocked and w >> 26 == 0b110100 and len(self.queues[w & 7]) == 16
-        busy = th.run is None or th.run.stream and th.word is not None
-        rests = th.blocked and self.waits(th, w) and (th.run or not self.waits_for_io(th, w))
+        full = th.blocked and w >> 26 == 0b110100 and len(self.queues[w & 7]) == 16 and not self.waits_for_io(th, w)
+        runs = th.looked == self.now - 1 or th.run and th.run.start < self.now
+        busy = not runs or th.run and th.run.stream and th.word is not None and th.unread < self.now - 1
+        rests = th.blocked and (not th.woke or self.now < th.woke + 2 if w >> 26 == 0b110110 else
+                                self.waits(th, w) and (th.run or not self.waits_for_io(th, w)))
         return bool(th.mode.tape and (full or busy and not rests))
 
     def hear(self):
         """levels on tape0 to tape3 at this point of play"""
         t = self.tape
-        self.levels([v for at, v in t["changes"] if at <= t["at"]][-1])
+        self.levels(t["changes"][bisect.bisect_left(t["changes"], (t["at"] + 1,)) - 1][1])
 
     def levels(self, new):
         for i in range(4):
@@ -948,22 +1059,40 @@ class Model:
 
     def play(self, c):
         t = self.tape
-        lv = self.lv >> t["first"] & 15
+        lv = (self.lv if self.timing.exact else self.was) >> t["first"] & 15    # tape is one clock late
+        self.active |= (self.lv ^ self.was) >> t["first"] & 15 > 0
         if lv != t["changes"][-1][1]:
             t["changes"].append((c, lv))
-        all_say = {self.holds_time(th) for th in self.threads.values()}
-        busy = True if True in all_say else None if None in all_say else False
+        for th in self.threads.values():
+            holds = self.holds_time(th)
+            th.holds = (th.holds or 0) + 1 if holds else holds
+        all_say = [th.holds for th in self.threads.values()]
+        busy = max((x or 0 for x in all_say), default=0) or (None if None in all_say else 0)
         if self.timing.exact:
             return self.moves(t, c, busy)
+        if self.rewound:
+            return self.back(c)
         if busy:
             return
-        t["at"] = c if t["at"] == self.before else min(c, t["at"] + self.timing.step(t["speed"]))
+        lv, before, other = self.lv, t["at"], False
+        if before == self.before:
+            t["at"] = c
+        else:                   # a step ends at a next change
+            i = bisect.bisect_left(t["changes"], (before + 1,))
+            t["at"] = min(c, before + self.timing.step(t["speed"]))
+            if i < len(t["changes"]):
+                at, gap = t["changes"][i][0], t["changes"][i][0] - t["changes"][i - 1][0]
+                lost = gap % 64 if gap > 2047 else 0    # of a silence
+                if t["at"] >= at - lost:
+                    t["at"], other = at, at == t["turn"]
+                    t["back"] -= at - max(before, at - lost) if lost else 0
         self.hear()
+        self.step = c, lv, before != self.before and t["at"] - before > 1, other
 
     def follow(self, c, off, levels, plays):
         """a replay is told how tape moves, and checks it against pins recorded here"""
         t, played = self.tape, self.heard[1]
-        self.heard = off, plays
+        self.heard, self.heard_at = (off, plays), c
         self.levels(levels)
         self.active = True
         if not t:
@@ -975,9 +1104,10 @@ class Model:
         # a silence over 2047 clocks is rounded down to a multiple of 64
         lost = sum(64 for (k, _), end in zip(t["changes"], ends) if end - k > 2047)
         if played and not plays:
-            if not -4 <= c - at <= lost + 4:
+            behind = len(t["changes"]) - bisect.bisect_left(t["changes"], (at + 1,))
+            if not -4 <= c - at <= lost + 4 and behind < 511:       # that far behind play gives up
                 self.odd.append(f"tape is live at {c}, {c - at} clocks behind")
-            t["lag"], at = -off, c
+            t["lag"], t["short"], at = -off, 0, c
         low, high = at - t["speed"] - 2, at + lost + 2
         if c > t["changes"][0][0] + 4 and not any(
                 v == levels and k <= high and (end >= low or end == c)
@@ -986,11 +1116,13 @@ class Model:
 
     def moves(self, t, c, busy):
         """tape has to stop for a busy listener, and may not rest or hurry otherwise"""
+        if self.heard[1] and self.heard_at < c:
+            return              # nobody told how it moves on a last clock
         before, t["at"] = t["at"], c + self.heard[0] + t["lag"]
         moved = t["at"] - before
-        t["held"] = t["held"] + 1 if busy else 0
-        t["still"] = 0 if moved or busy is not False else t["still"] + 1
-        if t["held"] > 4 and moved:
+        # each change takes a clock of tape memory, which play needs too
+        t["still"] = 0 if moved or busy != 0 else t["still"] + (t["changes"][-1][0] != c)
+        if moved and busy and busy > 4:
             self.odd.append(f"tape moves by {moved} at {c} beside a busy listener")
         if t["still"] > 12:
             self.odd.append(f"tape rests at {c}")

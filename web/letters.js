@@ -3,17 +3,19 @@ import * as THREE from "three";
 import { picture } from "./picture.js";
 import { clamp } from "./shots.js";
 
-const EM = 128; // dots of one letter's size
+const EM = 96; // dots of one letter's size
 const PAD = 0.15, BASE = 0.35; // empty rim beside letters, and how far a line stands above its lowest edge
-const SOFT = 5; // how far an edge is blurred in our picture, a sharp edge comes back at any size
-const LAYERS = 18; // sheets that make up a body
+const LEAD = 1.12; // from one line to its next one
+const SOFT = EM * 0.04; // how far an edge is blurred in our picture, a sharp edge comes back at any size
+const DOWN = 18; // squares of our grid from top to bottom, one count for all words, so these share one list of corners
+const LAYERS = 18; // most sheets that make up a body
 const RISE = 0.14, SINK = 0.08; // seconds to come up and to go
 
 // corners of each square in a grid, column after column, so words of any length share one list
 // (a Mac stops for about 30 ms at each new list)
-let corners;
+const corners = [];
 function grid(nx, ny) {
-  if (!(corners?.count >= nx * ny * 6)) {
+  if (!(corners[ny]?.count >= nx * ny * 6)) {
     const list = [];
     for (let k = 0; k < 2 * nx; k++) {
       for (let j = 0; j < ny; j++) {
@@ -21,79 +23,96 @@ function grid(nx, ny) {
         list.push(a, a + 1, d, a + 1, d + 1, d);
       }
     }
-    corners = new THREE.Uint16BufferAttribute(list, 1);
+    corners[ny] = new THREE.Uint16BufferAttribute(list, 1);
   }
-  return corners;
+  return corners[ny];
 }
 
-// a word as one soft picture
-function soft(text) {
+// one or more lines as one soft picture
+function soft(lines) {
   const font = `700 ${EM}px Saira, sans-serif`, ruler = document.createElement("canvas").getContext("2d");
   ruler.font = font;
-  const long = ruler.measureText(text).width, w = Math.ceil(long + EM * PAD * 2), h = Math.ceil(EM * 1.3);
+  const long = Math.max(...lines.map((line) => ruler.measureText(line).width)), fall = LEAD * (lines.length - 1);
+  const w = Math.ceil(long + EM * PAD * 2), h = Math.ceil(EM * (1.3 + fall));
   const map = picture(w, h, (c) => {
     c.font = font;
     c.fillRect(0, 0, w, h);
     c.fillStyle = c.shadowColor = "#fff";
     c.shadowBlur = SOFT * 2;
     c.shadowOffsetX = w * 2;
-    c.fillText(text, EM * PAD - w * 2, h - EM * BASE);
+    for (const [i, line] of lines.entries()) c.fillText(line, EM * PAD - w * 2, h - EM * (BASE + fall - LEAD * i));
   }, false);
-  return { map, long: long / EM, wide: w / EM, high: h / EM };
+  return { map, fall, long: long / EM, wide: w / EM, high: h / EM };
 }
 
+const here = new THREE.Vector3();
+
 export class Word {
-  constructor(group, text, { em, deep }) {
-    const { map, ...one } = this.one = soft(text);
-    const thick = this.thick = { value: 0 };
-    Object.assign(this, { grow: 0, out: 0, nx: Math.ceil(one.wide * 14), ny: Math.ceil(one.high * 14) });
-    this.size(em, deep);
-    this.ys = new Float32Array((this.nx + 1) * (this.ny + 1));
-    const shape = this.shape = new THREE.InstancedBufferGeometry(), { nx, ny } = this;
-    for (const name of ["position", "normal"]) shape.setAttribute(name, new THREE.BufferAttribute(new Float32Array(this.ys.length * 3), 3));
-    shape.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(this.ys.length * 2).map((_, i) => i % 2 ? 1 - (i >> 1) % (ny + 1) / ny : Math.floor((i >> 1) / (ny + 1)) / nx), 2));
-    shape.setIndex(grid(nx, ny));
-    shape.setDrawRange(0, nx * ny * 6);
-    shape.instanceCount = LAYERS;
-    shape.setAttribute("layer", new THREE.InstancedBufferAttribute(new Float32Array(LAYERS).map((_, i) => 1 - i / (LAYERS - 1)), 1)); // from top to bottom, so hidden dots cost nothing
+  // a new line starts at each \n, text may come later, and flat says that ground below never bends
+  constructor(group, text, { em, deep, flat }) {
+    const thick = this.thick = { value: 0 }, last = this.last = { value: LAYERS - 1 };
+    Object.assign(this, { flat, em, deep, grow: 0, out: 0, mid: new THREE.Vector3() });
     const material = this.material = new THREE.MeshStandardMaterial({
-      color: "#eef4ec", roughness: 0.5, alphaMap: map, alphaTest: 1, alphaToCoverage: true, bumpMap: map, bumpScale: 2, side: THREE.DoubleSide,
+      color: "#eef4ec", roughness: 0.5, alphaTest: 1, alphaToCoverage: true, bumpScale: 2, side: THREE.DoubleSide,
     });
     material.onBeforeCompile = (s) => {
-      s.uniforms.thick = thick;
-      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float layer; uniform float thick; varying float vLayer;")
-        .replace("#include <begin_vertex>", "vLayer = layer;\nvec3 transformed = position + normal * layer * thick;");
+      Object.assign(s.uniforms, { thick, last });
+      // from top to bottom, so hidden dots cost nothing
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nuniform float thick, last; varying float vLayer;")
+        .replace("#include <begin_vertex>", "vLayer = 1.0 - float(gl_InstanceID) / last;\nvec3 transformed = position + normal * vLayer * thick;");
       s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLayer;")
         .replace("#include <map_fragment>", "diffuseColor.rgb *= mix(0.22, 1.0, step(0.99, vLayer));");
     };
-    this.mesh = new THREE.Mesh(shape, material);
+    this.mesh = new THREE.Mesh(undefined, material);
     this.mesh.receiveShadow = true;
     // where letters touch ground they keep light away
-    const flat = new THREE.InstancedBufferGeometry();
-    flat.instanceCount = 1;
-    for (const name of ["position", "normal", "uv", "layer"]) flat.setAttribute(name, shape.attributes[name]);
-    flat.setIndex(shape.index);
-    flat.setDrawRange(0, nx * ny * 6);
-    this.shade = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ color: "#010a05", alphaMap: map, transparent: true, depthWrite: false }));
+    this.shade = new THREE.Mesh(undefined, new THREE.MeshBasicMaterial({ color: "#010a05", transparent: true, depthWrite: false }));
     this.shade.renderOrder = 1;
+    this.mesh.renderOrder = -4; // nothing lies on a word
     for (const mesh of [this.shade, this.mesh]) {
       mesh.frustumCulled = mesh.visible = false;
       group.add(mesh);
     }
+    if (text) this.write(text);
   }
 
-  // em is how large letters are and deep is how thick
+  // other words, or other lines on a phone, its caller lays our new letters down
+  write(text) {
+    if (text === this.text) return;
+    const { material, mesh, shade, flat, em, deep, one: old } = this, { map, wide, high } = this.one = soft(text.split("\n"));
+    const ny = this.ny = flat ? 1 : DOWN, nx = this.nx = flat ? 1 : Math.ceil(wide / high * ny), n = (nx + 1) * (ny + 1), index = grid(nx, ny);
+    this.text = text;
+    this.ys = new Float32Array(n);
+    material.alphaMap = material.bumpMap = shade.material.alphaMap = map;
+    old?.map.dispose();
+    const [at, up] = [0, 1].map(() => new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    const uv = new THREE.BufferAttribute(new Float32Array(n * 2).map((_, i) => i % 2 ? 1 - (i >> 1) % (ny + 1) / ny : Math.floor((i >> 1) / (ny + 1)) / nx), 2);
+    for (const [part, count] of [[mesh, LAYERS], [shade, 1]]) {
+      const shape = new THREE.InstancedBufferGeometry();
+      for (const [name, list] of Object.entries({ position: at, normal: up, uv })) shape.setAttribute(name, list);
+      shape.setIndex(index);
+      shape.setDrawRange(0, nx * ny * 6);
+      shape.instanceCount = count;
+      part.geometry.dispose();
+      part.geometry = shape;
+    }
+    this.shape = mesh.geometry;
+    this.size(em, deep);
+  }
+
+  // em is how large letters are and deep is how thick, and fall is how far our last line lies below our first one
   size(em, deep) {
-    const { long, wide, high } = this.one;
-    Object.assign(this, { em, deep, long: long * em, wide: wide * em, high: high * em });
+    const { long, wide, high, fall } = this.one;
+    Object.assign(this, { em, deep, long: long * em, wide: wide * em, high: high * em, fall: fall * em });
     this.thick.value = deep * this.out;
   }
 
-  // one point of our line lies at x and z, part tells which, from 0 at its left end to 1 at its right end,
+  // one point of our last line lies at x and z, part tells which, from 0 at its left end to 1 at its right end,
   // turn is how far this line turns from left to right, ground tells how high things are
   lay({ x, z, turn = 0, part = 0 }, ground) {
     const { nx, ny, wide, high, em, long, ys, shape: { attributes: { position: at, normal: up } } } = this;
-    const [c, s] = [Math.cos(turn), Math.sin(turn)], n = ny + 1, left = em * PAD + long * part;
+    const [c, s] = [Math.cos(turn), Math.sin(turn)], n = ny + 1, left = em * PAD + long * part, mid = (0.5 - part) * long;
+    this.mid.set(x + mid * c, ground(x, z), z + mid * s);
     for (let k = 0, i = 0; k <= nx; k++) {
       for (let j = 0; j <= ny; j++, i++) {
         const u = k / nx * wide - left, v = (j / ny - 1) * high + em * BASE;
@@ -110,6 +129,14 @@ export class Word {
       }
     }
     at.needsUpdate = up.needsUpdate = true;
+  }
+
+  // no more sheets than our screen can show
+  fit(camera, height) {
+    const { mesh: { matrixWorld: world }, deep, shape, last } = this, far = here.copy(this.mid).applyMatrix4(world).distanceTo(camera.position);
+    const dots = deep * world.getMaxScaleOnAxis() * height / (2 * Math.tan(camera.fov * Math.PI / 360) * Math.max(far, 1e-4));
+    shape.instanceCount = clamp(Math.ceil(dots * 1.3) + 1, 2, LAYERS);
+    last.value = shape.instanceCount - 1;
   }
 
   // letters swell out of their ground, or sink back

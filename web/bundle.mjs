@@ -1,0 +1,35 @@
+// puts our pages into site/, each holds its styles and what it runs first, so all else loads side by side
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { gzipSync } from "node:zlib";
+
+const { build, transform } = createRequire(`${process.cwd()}/obj/`)("esbuild");
+const read = (name) => readFileSync(`web/${name}`, "utf8");
+const save = (name, text) => {
+  writeFileSync(`site/${name}`, text);
+  console.log(`${name} has ${gzipSync(text).length} bytes once zipped`);
+};
+
+// core.js comes from emscripten, pack.yaml may bring another one later, and stage.js holds three.js for a page that can draw
+async function bundle(name) {
+  const { outputFiles: [{ text }] } = await build({
+    entryPoints: [`web/${name}`], bundle: true, write: false, format: "esm", target: "es2022", minify: true,
+    external: ["./core.js", "./stage.js"], nodePaths: ["obj/node_modules"], logLevel: "warning",
+  });
+  return text.trim();
+}
+
+async function page(from, to) {
+  const text = read(from).replace(/<script type="importmap">.*\n(<link rel="modulepreload" href="three\/.*\n)+/, "");
+  const [links] = text.match(/(<link rel="stylesheet" href="[\w.]+">\n)+/), [tag = "", script] = text.match(/<script type="module" src="([\w.]+)"><\/script>\n/) ?? [];
+  const styles = [...links.matchAll(/href="([\w.]+)"/g)].map((m) => read(m[1])).join("\n");
+  const [{ code }, run] = await Promise.all([transform(styles, { loader: "css", minify: true }), script && bundle(script)]);
+  save(to, text.replace(tag, "").replace(links, () => `<style>${code.trim()}</style>\n`)
+    .replace("</body>", () => (run ? `<script type="module">${run.replaceAll("</script", "<\\/script")}</script>\n</body>` : "</body>")));
+}
+
+for (const name of ["about", "chip"]) mkdirSync(`site/${name}`, { recursive: true });
+await Promise.all([
+  page("index.html", "index.html"), page("lab.html", "lab.html"), page("layout.html", "chip/index.html"), page("about.html", "about/index.html"),
+  ...["stage.js", "worker.js", "gateworker.js", "layoutworker.js"].map(async (name) => save(name, await bundle(name))),
+]);

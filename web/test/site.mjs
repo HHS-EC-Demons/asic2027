@@ -2,20 +2,23 @@
 import { mkdirSync, readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { chromium } from "playwright";
 
 export const SITE = join(import.meta.dirname, "../../site");
-const SHOTS = join(import.meta.dirname, "../../shots");
+const SOURCE = join(import.meta.dirname, ".."), SHOTS = join(import.meta.dirname, "../../shots");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".woff2": "font/woff2", ".webp": "image/webp", ".jpg": "image/jpeg" };
 mkdirSync(SHOTS, { recursive: true });
 
-export const loads = { bytes: 0 }; // what visits download
+export const loads = { bytes: 0, files: 0 }; // what visits download
 const server = createServer((req, res) => {
-  const path = new URL(req.url, "http://x").pathname.replace(/\/$/, "/index.html");
+  const path = new URL(req.url, "http://x").pathname.replace(/\/$/, "/index.html"), own = path.startsWith("/source/"); // a test may load one of our own files alone
   try {
-    const body = readFileSync(join(SITE, path));
+    const plain = readFileSync(own ? join(SOURCE, path.slice(8)) : join(SITE, path)), zip = /html|js|css|wasm|json|\.s$/.test(extname(path));
+    const body = zip ? gzipSync(plain) : plain; // like our host
     loads.bytes += body.length;
-    res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "text/plain" }).end(body);
+    loads.files++;
+    res.writeHead(200, { "content-type": TYPES[extname(path)] ?? "text/plain", "cache-control": "max-age=600", ...zip && { "content-encoding": "gzip" } }).end(body);
   } catch {
     res.writeHead(404).end();
   }
@@ -31,12 +34,49 @@ export const fault = (text) => {
 
 export const launch = (...args) => chromium.launch({ args });
 
-export async function open(browser, width, height, { quiet = /^$/, ...options } = {}) {
+// no test computer has a graphics card, so our page gets told there is one, unless `card` is false
+export async function open(browser, width, height, { quiet = /^$/, card = true, ...options } = {}) {
   const page = await browser.newPage({ viewport: { width, height }, ...options });
+  if (card) await page.addInitScript(() => {
+    const get = HTMLCanvasElement.prototype.getContext, { getExtension } = WebGL2RenderingContext.prototype;
+    HTMLCanvasElement.prototype.getContext = function (kind, how) { return get.call(this, kind, how && { ...how, failIfMajorPerformanceCaveat: false }); };
+    WebGL2RenderingContext.prototype.getExtension = function (name) { return name === "WEBGL_debug_renderer_info" ? null : getExtension.call(this, name); };
+  });
+  // without a GPU a first picture may take longer than our page gives it
+  await page.addInitScript(() => {
+    const wait = window.setTimeout;
+    window.setTimeout = (go, ms, ...more) => wait(go, ms === 15000 ? 150000 : ms, ...more);
+  });
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && !quiet.test(m.text()) && fault(`console ${m.text()}`));
   page.on("pageerror", (e) => fault(`page ${e.message}`));
   page.on("requestfailed", (r) => fault(`request ${r.url()}`));
   return page;
+}
+
+// opens a page with one file held back, until that file comes our chip says so, a light runs around it and no wheel, click or key may change anything
+export async function start(page, name, url, file) {
+  const shut = () => page.evaluate(() => document.documentElement.classList.contains("loading"));
+  const state = () => page.evaluate(() => [scrollY, document.activeElement.tagName, location.href, ...Array.from(document.querySelectorAll("input"), (el) => el.value)].join());
+  let go;
+  const held = new Promise((done) => (go = done));
+  await page.route((at) => at.pathname.endsWith(file), (route) => held.then(() => route.continue()));
+  await page.goto(url, { waitUntil: "domcontentloaded" });
+  const first = await state();
+  await page.mouse.move(200, 300);
+  await page.mouse.wheel(0, 900);
+  await page.mouse.click(200, 300);
+  for (const key of ["PageDown", "x", "Tab", "Enter"]) await page.keyboard.press(key);
+  const then = await state();
+  if (!(await shut())) fault(`${name} opened without ${file}`);
+  if (!(await page.evaluate(() => document.querySelector("#load b").offsetWidth && document.getAnimations().some((a) => a.playState === "running")))) fault(`${name} shows no light while loading`);
+  const word = await page.innerText("#load");
+  if (word !== "Loading") fault(`${name} says "${word}" while loading`);
+  if (then !== first) fault(`${name} went from ${first} to ${then} while loading`);
+  go();
+  await page.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 180000 }).catch(() => fault(`${name} never opened`));
+  const full = await page.getAttribute("#load", "aria-valuenow");
+  if (full !== "100") fault(`${name} opened at ${full} percent`);
+  if (await page.evaluate(() => performance.getEntriesByType("resource").some((r) => r.name.includes(".webp")))) fault(`${name} loaded a still`);
 }
 
 // nothing may stick out sideways and no text may be smaller than 12 px

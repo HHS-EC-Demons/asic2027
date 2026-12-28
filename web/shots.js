@@ -2,8 +2,6 @@
 export const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 export const mix = (a, b, f) => a + (b - a) * f;
 export const ease = (x) => { const v = clamp(x); return v * v * v * (v * (v * 6 - 15) + 10); };
-// a cut between two shots of our film, quick in its middle and soft at both ends
-export const swift = (x) => { const v = clamp(x); return v < 0.5 ? 8 * v ** 4 : 1 - 8 * (1 - v) ** 4; };
 export const RAD = Math.PI / 180;
 
 // looks at one place from far away, turned around it and up in degrees, blur is how open a lens is and lid how far our lid is off
@@ -14,22 +12,28 @@ export function shot(to, [far, turn, up], fov, blur, lid) {
 
 const WIDE = {
   scroll: [
-    shot([-0.35, 0, 2.45], [25.3, -22, 35], 39, 1, 0),
-    shot([-5.2, 0.2, 0], [9.1, -39, 21], 30, 2.4, 0),
+    shot([-1.7, 0, 2.3], [23.6, -18, 35], 39, 1, 0),
+    shot([-4, 0.2, 0.3], [10.7, -34, 27], 30, 1.1, 0),
+    shot([-0.6, 0.7, 0], [5, -20, 27], 30, 0.7, 1),
     shot([-0.12, 0.4, 0.12], [4.3, -23, 36], 30, 0.7, 1),
   ],
+  pad: shot([-9.4, 1, 0.3], [10.5, -20, 46], 34, 0.7, 0),
   low: shot([-0.14, 0.42, -0.16], [2.7, -37, 27], 32, 1, 1),
-  screen: shot([10.2, 0.2, 0.1], [8.1, 0, 44], 34, 1, 1),
+  screen: shot([9.8, 0.2, 0.7], [10.4, -16, 40], 34, 0.8, 1),
+  end: shot([0.38, 0, 4.6], [14.2, -9, 39], 39, 0.8, 0),
 };
 // a tall window looks along our wires, so words run along z there
 const TALL = {
   scroll: [
     shot([-3.8, 0, 0.3], [23.5, -95, 42], 50, 0.8, 0),
     shot([-4.3, 0.2, 0.1], [10.5, -98, 46], 50, 2.2, 0),
+    shot([-1.1, 0.45, -0.05], [4.2, -104, 36], 48, 0.8, 1),
     shot([-0.05, 0.1, 0], [6.3, -104, 48], 48, 0.8, 1),
   ],
+  pad: shot([-9.6, 1, 0], [13.5, -98, 50], 50, 0.7, 0),
   low: shot([-0.3, 0.3, 0], [3.9, -108, 40], 44, 1, 1),
-  screen: shot([8.45, 0.2, 0], [15, -90, 50], 50, 0.8, 1),
+  screen: shot([8.7, 0.2, 0], [15, -98, 50], 50, 0.8, 1),
+  end: shot([0.6, 0, 3.4], [23.6, -3, 48], 50, 0.6, 0),
 };
 export const isTall = (aspect) => aspect < 0.85;
 export const shots = (tall) => (tall ? TALL : WIDE);
@@ -43,16 +47,10 @@ export function between(a, b, f) {
   return { from: to.map((v, i) => v + way[i] / long * far), to, fov: mix(a.fov, b.fov, f), blur: mix(a.blur, b.blur, f), lid: mix(a.lid, b.lid, f) };
 }
 
-// one guess and its sign, seen from nearer
+// one small screen, seen from nearer
 export function near({ low: { from, to, ...rest } }, { x, y, z }) {
-  const mid = [x, y + 0.24, z];
+  const mid = [x, y, z];
   return { ...rest, from: mid.map((v, i) => v + (from[i] - to[i]) * 0.72), to: mid };
-}
-
-// same shot moved sideways, part of its way toward one place
-export function aside({ from, to, ...rest }, { x, z }, part) {
-  const move = [(x - to[0]) * part, 0, (z - to[2]) * part];
-  return { ...rest, from: from.map((v, i) => v + move[i]), to: to.map((v, i) => v + move[i]) };
 }
 
 // how wide a lens opens up and down, a narrow window keeps its sides, so it sees more above and below
