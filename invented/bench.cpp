@@ -165,8 +165,8 @@ struct Play {
     compare(r, answer, "an answer");
     end = e.pos - l.unit;
     if (shared) {
-      w.until(end + l.bit);
-      if (w.ours[back]) fail("our chip still drives a shared wire one bit after its frame");
+      w.until(end + 0.75 * l.bit);
+      if (w.ours[back]) fail("our chip still drives a shared wire after its frame");
     }
   }
 
@@ -208,7 +208,7 @@ struct Play {
     }
     end = edge[2 * all - 1];
     if (m && kind == GOOD) {
-      w.until(end + 0.7 * T);
+      w.until(end + 0.75 * T);
       if (shared && w.ours[back]) fail("our chip still drives a shared wire after its frame");
     }
   }
@@ -241,7 +241,7 @@ struct Play {
       end = ear->pos - l.unit;
       if (!s.reply.empty()) {
         if (shared) {
-          w.until(end + std::min(1.0, s.soon - 0.25) * l.bit);
+          w.until(end + 0.75 * l.bit);
           if (w.ours[back]) fail("our chip still drives a shared wire after its frame");
         }
         if (kind != SILENT) {
