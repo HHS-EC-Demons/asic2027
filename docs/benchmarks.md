@@ -72,7 +72,7 @@ A higher number is better for rates, counts, shares and clock, and a lower numbe
 | 14 threads compute with no pause | 60 MHz | 16.36 mW |
 | activity assumed on every net | 60 MHz | 48.5 mW |
 
-[Run 52253765321](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253765321) simulates gates of our [layout 52062377432](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52062377432) for 200 us of each load and adds up what every net does at a typical corner, but a last line comes from a layout report, whose tools assume how often a net changes. Power of two designs is hard to compare for this reason, because a report like ours gives 48.5 mW where Escapement counts 4.36 mW for one uart at 50 MHz. Our line for one uart at 50 MHz is counted as Escapement counts, so this line stands in our first table.
+[Run 52253765321](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253765321) simulates gates of our [layout 52062377432](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52062377432) for 200 us of each load and adds up what every net does at a typical corner, but a last line comes from a layout report, whose tools assume how often a net changes.
 
 ## How ours is counted
 
