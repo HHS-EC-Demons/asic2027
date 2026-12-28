@@ -52,6 +52,32 @@ async def irq_until_read(dut):
     assert (await c.status())["irq"] == 0
 
 
+@cocotb.test()
+async def irq_beside_a_read(dut):
+    """an irq on any clock of a status read shows up in this read or in a next one"""
+    c = await fresh(dut)
+    await c.load(asm.assemble("""
+        wire ck=ui1
+again:  do 1 { rise: }
+        sync
+        irq
+        jmp again
+"""))
+    await c.go(0)
+
+    async def later(k):
+        await c.cycles(k)
+        c.set_ui(1, 1)
+
+    for k in range(790, 910):
+        c.set_ui(1, 0)
+        await c.cycles(20)
+        edge = cocotb.start_soon(later(k))
+        first = (await c.frame(8, read=5))[4]
+        await edge
+        assert first + (await c.frame(8, read=5))[4] == 1, k
+
+
 @cocotb.test(skip=GATES)
 async def fair_turns(dut):
     """all busy threads get equal turns, and one alone gets a turn every 3 clocks"""
