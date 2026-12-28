@@ -33,10 +33,17 @@ device works, 96 program words
 
 ## Name a protocol
 
-`tools/which.py` puts guesses for up to 13 descriptions into one program. Each guess listens on uio0 to uio3 and ends on a clock where a level, a time, a constant or a check is false, and one whose frames hold 24 right bits gives its number to queue 1. Then all words it hears follow there, or 0 comes if no guess fits.
+`tools/which.py` puts guesses for up to 13 descriptions into one program. Each guess listens on uio0 to uio3 and ends on a clock where a level, a time, a constant or a check is false, and one whose frames hold 24 right bits gives its number to queue 1. Then all words it hears follow there, or 0 comes if no guess fits. Before each try queue 1 gets 0xffff, once all wires rested as long as between two frames.
 
 ```
 python3 tools/which.py invented/probe.txt mine.txt -o names.s
+```
+
+Our model can hide each of these on four wires, and a host then reads a name from our Verilog.
+
+```
+python3 invented/name.py try invented/probe.txt mine.txt
+invented/probe.txt gets words from a next frame on, named after 3.5 ms
 ```
 
 ## Lines
