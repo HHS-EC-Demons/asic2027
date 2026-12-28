@@ -1,4 +1,5 @@
 // turns one finished run into a short film, order and survivors are true and only time is stretched
+import { NONE } from "./number.js";
 
 export const DRAWN = 1.2; // seconds until a hand has drawn a number
 export const SENT = DRAWN + 0.9; // until all of it is dots, then row after row leaves
@@ -6,7 +7,7 @@ export const LANDS = SENT + 4.8; // and until a first dot lands on our open chip
 const READING = 3; // seconds from there until all dots are in
 const EARLY = 1.2; // gates start this long before a first dot
 export const COLUMNS = 2048; // samples of each wire
-const RACE = 32; // round in which ten threads compare a drawing with one number each
+const RACE = 32; // round in which ten threads compare a drawing with one number each, and one more stays if none fits
 const NAMING = 3.2; // seconds of this race
 const ease = (x) => { const v = Math.min(1, Math.max(0, x)); return v * v * (3 - 2 * v); };
 export const part = (t, from, to) => Math.min(1, Math.max(0, (t - from) / (to - from)));
@@ -21,6 +22,7 @@ export class Story {
     this.bits = { first: kind === "i2c" ? 1 : 0, up: kind === "uart", single: kind === "spi" };
     this.bytes = this.words.map((i) => got[i] >> this.bits.first & 255);
     this.digit = digit;
+    this.none = digit === NONE;
     this.found = Boolean(verdict) && digit !== null && this.bytes.length === drawing.bytes.length;
     this.right = this.found && this.bytes.every((byte, i) => byte === drawing.bytes[i]);
     this.looks = looks(this.bytes);
@@ -58,16 +60,18 @@ export class Story {
     return LANDS + READING * k / Math.max(1, this.lit.length - 1);
   }
 
-  // ten numbers for our drawing, a worse match drops out sooner
+  // ten numbers for our drawing, a worse match drops out sooner, and a drawing which is no digit leaves none
   compare({ rounds, lanes }) {
     const round = rounds.find((r) => r.y === RACE), lives = lanes.flat().filter((l) => l.round === round && round).sort((a, b) => a.end - b.end);
+    const best = lives.at(-1), digits = lives.filter((l) => l.copy < NONE), wrong = digits.filter((l) => l !== best).length;
     this.named = this.name + NAMING;
-    if (round) this.keys.push([this.name, round.start]);
-    this.last = lives.at(-1)?.slot ?? -1; // slot of whoever names our drawing
-    this.race = new Map(lives.map((l, i) => {
-      const last = i === lives.length - 1, end = this.name + NAMING * (0.3 + 0.7 * (i + 1) / Math.max(1, lives.length - 1));
-      this.keys.push([last ? this.named + 0.1 : end, l.end]);
-      return [l.slot, { digit: l.copy, end: last ? Infinity : end }];
+    if (round) this.keys.push([this.name, round.start], [this.named + 0.1, best.end]);
+    this.last = best?.copy < NONE ? best.slot : -1; // slot of whoever names our drawing
+    this.race = new Map(digits.map((l, i) => {
+      if (l === best) return [l.slot, { digit: l.copy, end: Infinity }];
+      const end = this.name + NAMING * (0.3 + 0.7 * (i + 1) / wrong);
+      this.keys.push([end, l.end]);
+      return [l.slot, { digit: l.copy, end }];
     }));
   }
 

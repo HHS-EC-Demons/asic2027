@@ -18,6 +18,7 @@ const nav = $("more"), links = [...nav.children];
 const parts = [...document.querySelectorAll("section")], last = parts.length - 1;
 // where our greeting lies on bare board without 3D, its middle from left to right, then from far to near
 const LINE = { wide: [0.4, 7.7, 8.9], tall: [-0.1, 4.5, 5.4] };
+const NOT = "Not a single digit number. Press Clear, then draw a number from 0 to 9.";
 
 // a browser that cannot draw our board, or only without a graphics card, gets a still and none of our 3D files
 const gl = context(canvas, true), layout = gl && open(), code = gl && import("./stage.js");
@@ -84,7 +85,8 @@ async function run(mine) {
     reading = 0;
     next = new Story({ trace, result: m.result, drawing: mine });
     if (!next.found) return fail("Our chip could not read that. Draw a number again, then press Send.");
-    $("answer").textContent = `Our chip read ${next.digit}`;
+    if (!next.none && several(mine.strokes)) return fail(NOT); // a few pairs still look like one digit to our chip
+    $("answer").textContent = next.none ? NOT : `Our chip read ${next.digit}`;
     document.body.dataset.state = "read";
     document.body.dataset.right = next.right;
     if (gl) reel = new Film(next, m.result);
@@ -174,8 +176,6 @@ function several(strokes) {
   return groups.filter((paths) => high(paths) > all * 0.65).length > 1;
 }
 
-const alone = () => fail("Our chip reads one digit at a time. Press Clear, then draw a number from 0 to 9.");
-
 // goes to our chip once a hand rests
 function changed(wait = 350) {
   if (document.body.dataset.state === "failed") document.body.dataset.state = "busy";
@@ -183,7 +183,7 @@ function changed(wait = 350) {
   newest++;
   next = null;
   clearTimeout(soon);
-  if (drawing.bytes) soon = setTimeout(several(drawing.strokes) ? alone : run, wait, drawing);
+  if (drawing.bytes) soon = setTimeout(run, wait, drawing);
 }
 
 // a point of our window in dots of our pad, style.css says where this lies on its sheet
@@ -235,7 +235,6 @@ form.addEventListener("submit", (e) => {
   e.preventDefault();
   if (!drawing.bytes) return fail("Draw a number first, then press Send.");
   used = true;
-  if (several(drawing.strokes)) return alone();
   if (stage) stage.play(drawing);
   else sent = true;
   if (![next?.drawing.n, reading].includes(drawing.n)) run(drawing);
