@@ -2218,6 +2218,21 @@ for at in range(88, 92):
         st x, [0]
         st y, [1]
 """, {"ui1": [at], "ui0": [at + 1, 300, 500]}, end=2500)
+for n in 510, 511, 512:
+    ask(f"other wires marked {n} changes behind", """
+        mode tape
+        mark ui0
+        mov h, bad
+        mov x, 800
+spin:   dec x, spin             # tape time stops here
+        mark uio0
+        rewind 8                # nothing has overwritten this mark
+        mov x, 1
+        st x, [0]
+        halt
+bad:    mov x, 2
+        st x, [0]
+""", {"ui0": [100 + 4 * i for i in range(n)]}, end=3500)
 ask("a word on its way to a full queue", """
         spawn other
         mov x, 16
