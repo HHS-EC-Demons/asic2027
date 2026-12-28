@@ -3,14 +3,10 @@
 .equ TAPS 0x291
 
         wire in=uio1 ck=uio0
-shut:   do 1 { fall: ; now: get }
-        mov q, pins
-        mov y, io
-        bset q, 2, shut
 arm:    do 1 { fall: ; now: get }
         mov q, pins
         mov y, io
-        bclr q, 2, arm
+        bclr q, 2, arm          # a start which is high from a first clock on counts, as with sigrok
         mov x, 0
         jmp high
 
@@ -34,5 +30,9 @@ two:    do 1 { fall: ; now: get }
         or x, y
         jmp two
 over:   push 1, x
+        bclr q, 2, arm
+shut:   do 1 { fall: ; now: get }
+        mov q, pins
+        mov y, io
         bset q, 2, shut
         jmp arm
