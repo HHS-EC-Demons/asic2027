@@ -31,6 +31,7 @@ DRAWN = random.Random(2027).sample(mutants.every()[1:], 200)
 
 def tests(names, todo):
     mutants.TESTS[:] = names
+    mutants.LIMIT.update(dict.fromkeys(names, 7200))        # our longest test needs over half an hour on a slow runner
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         if not all(list(pool.map(mutants.healthy, names))):
             sys.exit("a test fails on rtl as it is, so fix that first")
