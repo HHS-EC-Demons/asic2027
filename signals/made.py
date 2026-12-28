@@ -58,14 +58,16 @@ def piece(kind, r, how):
     if kind == "uart":
         return traffic.uart(r, how["baud"], how["flip"], some(r, 1, 40), how["gap"])[0]
     if kind == "spi":
-        frames = [[(r.randrange(256), r.randrange(256)) for _ in range(r.randrange(1, 9))]
+        frames = [[(r.randrange(256), r.randrange(256)) for _ in range(r.randrange(1, 130 if how["long"] else 9))]
                   for _ in range(r.randrange(1, 7))]
         return traffic.spi(r, how["half"], how["mode"], frames, how["together"])[0]
     if kind == "i2c":
-        said = [[(r.choice(how["to"]), 0)] + [(b, 0) for b in some(r, 1, 6)] for _ in range(r.randrange(1, 4))]
+        said = [[(r.choice(how["to"]), 0)] + [(b, 0) for b in some(r, *((6, 65) if how["long"] else (1, 6)))] for _ in range(r.randrange(1, 4))]
         return traffic.i2c(r, how["khz"], said)[0]
     if kind == "can":
-        said = [(r.choice(how["ids"]), 0, some(r, 0, 9)) for _ in range(r.randrange(1, 4))]
+        wide = how["ids"][0] & 1        # half of all buses use ids of 29 bits
+        said = [(i * 0x42A5F & 0x1FFFFFFF if wide else i, wide, some(r, 0, 9))
+                for i in (r.choice(how["ids"]) for _ in range(r.randrange(1, 4)))]
         return traffic.can(r, how["kbit"], said)[0]
     if kind == "jtag":
         return traffic.jtag(r, half=how["half"], switch=how["switch"], scans=r.randrange(2, 5), rest=how["clock"],
@@ -82,10 +84,10 @@ def piece(kind, r, how):
     return traffic.eth(r, frames, jitter=how["jitter"])[0]
 
 
-def stream(kind, r, ms):
+def stream(kind, r, ms, long=0):
     """one long wave of many pieces with rests between, its wires, and what stays alike in it"""
     where = dict(zip(traffic.KINDS[kind], r.sample(range(4), 4)))
-    how = settings(kind, r)
+    how = settings(kind, r) | {"long": long}
     wave = traffic.Wires()
     wave.log, wave.t = [], r.uniform(1e5, 9e5)
     while wave.t < ms * 1e6:
@@ -133,10 +135,10 @@ def levels(wave, where, r, start, noise):
     return out, int((wave.t - start) * 0.06), beside
 
 
-def case(kind, seed, late, noise, ms=40):
+def case(kind, seed, late, noise, ms=40, long=0):
     """a wave, its end, and every answer which is right about it"""
     r = random.Random(f"{kind}{seed}flow")
-    wave, where, how = stream(kind, r, ms)
+    wave, where, how = stream(kind, r, ms, long)
     start = r.uniform(0, 5e6) + 9e5 if late else 0
     at, end, beside = levels(wave, where, r, start, noise)
     wires = {role: where[name] for name, role in ROLES[kind].items()}
@@ -150,7 +152,7 @@ def case(kind, seed, late, noise, ms=40):
 
 def one(job):
     args, kind, seed, late, noise = job
-    at, end, truth, how = case(kind, seed, late, noise, args.ms)
+    at, end, truth, how = case(kind, seed, late, noise, args.ms, args.long and seed % 2)
     reader = readers.READERS[args.reader]
     words, _, _ = replay.play(args, replay.frames(reader, args.program), numpy.array(at, "u8"), end)
     answer, _ = reader.read([w for _, w in words])
@@ -198,6 +200,9 @@ def main():
     p.add_argument("--count", type=int, default=24, help="seeds of each kind")
     p.add_argument("--ms", type=float, default=40, help="length of each wave")
     p.add_argument("--part", default="1/1")
+    p.add_argument("--long", type=int, default=0, help="1 for long messages in every second case")
+    p.add_argument("--most", type=int, default=-1, help="words until a play stops")
+    p.add_argument("--kinds", default="", help="a few kinds with commas")
     p.add_argument("--reader", default="nine", choices=readers.READERS)
     p.add_argument("--program", help="another program file which answers in this reader's words")
     p.add_argument("--play", default=str(replay.HERE / "obj" / "play"))
@@ -213,7 +218,8 @@ def main():
     part, parts = map(int, args.part.split("/"))
     full = {kind: len(wires) == 4 for kind, wires in traffic.KINDS.items()}     # no free wire, so new seeds and no noise
     todo = [(args, kind, seed + full[kind] * noise * args.count, late, noise) for late in (0, 1) for noise in (0, 1)
-            for kind in traffic.KINDS for seed in range(args.first, args.first + args.count)][part - 1::parts]
+            for kind in (args.kinds.split(",") if args.kinds else traffic.KINDS)
+            for seed in range(args.first, args.first + args.count)][part - 1::parts]
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool, open(args.out, "w", newline="") as f:
         rows = []
         for r in pool.map(one, todo):

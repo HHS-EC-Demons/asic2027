@@ -131,7 +131,7 @@ def played(args, sent, changes, end):
         with tempfile.TemporaryDirectory() as tmp:
             pathlib.Path(tmp, "frames").write_text(sent)
             pathlib.Path(tmp, "changes").write_bytes(levels)
-            out = subprocess.run([args.play, f"{tmp}/frames", f"{tmp}/changes", str(end), "1"],
+            out = subprocess.run([args.play, f"{tmp}/frames", f"{tmp}/changes", str(end), "1", str(getattr(args, "most", -1))],
                                  capture_output=True, text=True)
         if out.returncode:
             raise RuntimeError(f"play ended with {out.returncode}, {out.stderr[-200:]}")

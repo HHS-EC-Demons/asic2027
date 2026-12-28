@@ -82,7 +82,8 @@ void die(const char* what) {
 }  // namespace
 
 int main(int argc, char** argv) {
-  if (argc != 5) die("four arguments");
+  if (argc != 5 && argc != 6) die("four arguments");
+  int most = argc == 6 ? atoi(argv[5]) : -1;    // words until it stops
   std::ifstream frames(argv[1]), file(argv[2], std::ios::binary);
   if (!frames) die(argv[1]);
   if (!file) die(argv[2]);
@@ -120,6 +121,7 @@ int main(int argc, char** argv) {
     if (got >> 16) {
       if (got >> 16 != 1) return fprintf(stderr, "play read a bad flag %x\n", got), 1;
       printf("%llu %x\n", static_cast<unsigned long long>(now - started), got & 0xffff);
+      if (!--most) break;
       empty = 0;
     } else if (now - started > end) {
       empty++;
