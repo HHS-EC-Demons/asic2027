@@ -9,6 +9,7 @@ on:
       - '!signals/made.py'
       - '!signals/traffic.py'
       - '!signals/causes.py'
+      - '!signals/facts.py'
       - '!signals/resets.py'
       - '!signals/known.py'
       - '!signals/*_tap.s'

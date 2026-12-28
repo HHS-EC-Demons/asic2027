@@ -13,6 +13,7 @@ import os
 import pathlib
 
 import choose
+import facts
 import judge
 import readers
 import records
@@ -26,6 +27,15 @@ HELP = {                            # what would give a name, for each cause
     "no select wire goes low": "a round without a select wire",
     "a rate of 12 Mbit/s": "a program for full speed only",
     "a false name came first": "stricter checks in a round",
+    "fewer than 3 frames or messages": "a lower need, but then false names come first more often",
+    "first 7 bits all equal": "a look at more bits of a frame",
+    "data moves while its clock holds": "a reader which allows this",
+    "a frame under 8 clocks between good ones": "a reader which skips such a frame",
+    "no device answers": "a name without an answer, but then other clocked traffic passes",
+    "no byte after an address": "a name from addresses alone",
+    "sda moves inside a byte": "a reader which allows this",
+    "good ones over 100 ms apart": "longer rounds",
+    "clock over 10 MHz": "a faster reader",
     "too few words for a name": "a lower need, but then false names come first more often",
     "a mark is gone after 511 changes": "a longer tape on a chip",
     "enough words but no name": "a look at each one",
@@ -72,7 +82,9 @@ def cause(row, case, root, after):
     if row["group"]:
         return LEFT_OUT.get(row["group"], row["group"]), ""
     if row["verdict"] == "wrong":
-        return "a false name came first", ""
+        record = records.Record(pathlib.Path(root, case.path))
+        levels = record.window(list(case.wires.values()), replay.BEFORE, after)
+        return "a false name came first", "; ".join(f"{role} {facts.runs(levels, i, record.rate)}" for i, role in enumerate(case.wires))
     if row["row"] == "other protocols":
         return "a protocol outside our list", ""
     if row["row"] == "usb full speed":
@@ -84,7 +96,14 @@ def cause(row, case, root, after):
         return "a word of 7 or 9 bits" if known else "a rate outside our list", ""
     record = records.Record(pathlib.Path(root, case.path))
     levels = record.window(list(case.wires.values()), replay.BEFORE, after)
-    at = useful(case, levels, record.rate, {role: i for i, role in enumerate(case.wires)})
+    roles = {role: i for i, role in enumerate(case.wires)}
+    if case.kind in ("spi", "i2c"):
+        found = facts.i2c(levels, record.rate, roles) if case.kind == "i2c" else \
+            facts.spi(levels, record.rate, roles, case.options.get("cpol", "0") != case.options.get("cpha", "0"))
+        why = facts.why_i2c(found) if case.kind == "i2c" else facts.why_spi(found)
+        return (why or ("a mark is gone after 511 changes" if row["lost"] == "1" else "enough words but no name"),
+                ", ".join(f"{k} {v}" for k, v in found.items() if v or k in ("good", "falls", "frames", "messages")))
+    at = useful(case, levels, record.rate, roles)
     if case.kind == "can" and (not at or "can_fd" in case.path):
         return "a long id or a can fd frame", ""
     need = NEEDS[case.kind] * (2 if case.kind == "uart" and case.bits() > 300000 else 1)
