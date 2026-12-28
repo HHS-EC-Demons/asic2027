@@ -4,11 +4,13 @@ import { end, fault, home, launch, open } from "./site.mjs";
 const PLACES = [0, 0.4, 1, 1.5, 2, 2.6, 3, 3.3, 3.7, 4, 4.5, 5, 5.5, 6, 6.5, 7]; // stops of our page and between these
 
 async function compare(places) {
-  const THREE = await import("three"), { stage } = document.getElementById("scene"), { renderer, scene, canvas: { width, height } } = stage, { shadowMap } = renderer, gl = renderer.getContext();
+  const { stage } = document.getElementById("scene"), { renderer, scene, canvas: { width, height } } = stage, { shadowMap } = renderer, gl = renderer.getContext();
   cancelAnimationFrame(stage.next);
   stage.next = 1; // our page draws nothing by itself from here on
-  const everywhere = new THREE.Frustum(...Array.from({ length: 6 }, () => new THREE.Plane(new THREE.Vector3(), 0))), cut = scene.onBeforeRender, draw = renderer.render.bind(renderer), out = [];
-  let calls, triangles;
+  const cut = scene.onBeforeRender, draw = renderer.render.bind(renderer), out = [];
+  let calls, triangles, everywhere; // a view whose sides leave nothing out
+  scene.traverse((o) => o.shadow && (everywhere ??= o.shadow.getFrustum().clone()));
+  for (const plane of everywhere.planes) plane.setComponents(0, 0, 0, 0);
   renderer.render = (what, camera) => {
     draw(what, camera);
     if (what === scene) ({ calls, triangles } = renderer.info.render);
