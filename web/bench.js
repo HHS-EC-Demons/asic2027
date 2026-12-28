@@ -407,7 +407,8 @@ export class Bench extends Room {
   // what a visitor touched last on our die, in micrometres
   spotted() {
     const { die: { die, homes, k }, inner } = this, block = this.blocks[inner?.i];
-    if (block) return [block.x + block.w / 2, block.y + block.h / 2];
+    // a memory has no wires on it, so we land where wires begin beside it
+    if (block) return [block.x + block.w / 2, block.y + (block.y < die.height / 2 ? block.h + 12 : -12)];
     const home = inner?.kind === "helper" && homes[inner.n]?.[0];
     return home ? this.die.under(home) : [die.width / 2, die.height / 2];
   }
