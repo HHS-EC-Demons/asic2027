@@ -275,6 +275,8 @@ def main():
     total = ", ".join(f"{n} {k}" for k, n in count.items())
     log(total)
     print(f"\n{table([('check', 'result', 'measured'), *rows])}\n\n{total}, raw log is {os.path.abspath(log.path)}")
+    if here and here.real:
+        print("on a public bench, copy this log to your own computer, then press Reset on this board's page")
     return int(count["failed"] > 0 or not count["passed"])
 
 
