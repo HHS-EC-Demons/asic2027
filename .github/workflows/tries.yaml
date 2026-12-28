@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["4,36,0", "3,48,0", "3,40,2", "3,35,4", "2,56,0", "2,56,3", "0,56,3", "0,56,0", "net"]
+        part: ["two 2,56,11,3", "two 2,50,12,3", "two 2,56,11,4", "two 1,56,20,3", "two 3,36,11,4", "two 4,28,11,4", "two 2,56,14,3", "two 0,56,12,3", "two 0,56,32,3"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7

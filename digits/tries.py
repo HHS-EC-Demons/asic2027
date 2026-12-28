@@ -59,6 +59,45 @@ class Sums(torch.nn.Module):
         return torch.cat([digits, none.logsumexp(1, True)], 1)
 
 
+class Two(torch.nn.Module):
+    """counts go to some threads in between, each passes on a number from 0 to 15, then ten digits and none add these up"""
+
+    def __init__(self, x, hidden, bits, shift, last=4):
+        super().__init__()
+        n = x.shape[1]
+        self.a = torch.nn.Parameter(torch.randn(hidden, n) * 0.4)
+        self.b = torch.nn.Parameter(torch.rand(hidden) * 8)
+        self.c = torch.nn.Parameter(torch.randn(11, hidden) * 1.5)
+        self.d = torch.nn.Parameter(torch.zeros(11))
+        self.heat = torch.nn.Parameter(torch.tensor(0.0))
+        self.register_buffer("mean", x[:200000].float().mean(0))
+        self.top, self.last, self.part, self.on = (2 ** bits - 1) / 2 if bits else None, (2 ** last - 1) / 2 if last else None, 2.0 ** shift, False
+
+    def start(self):
+        self.on = True
+
+    def near(self, v, top):
+        if top is None:
+            return v
+        v = torch.clamp(v, -top, top)
+        return through(torch.clamp(torch.floor(v) + 0.5, -top, top), v) if self.on else v
+
+    def forward(self, x):
+        w = self.near(self.a, self.top)
+        b = self.b * self.part - w @ self.mean
+        if self.on:
+            b = through(torch.round(b), b)
+        h = torch.clamp((x @ w.T + b) / self.part, 0, 15.99)
+        if self.on:
+            h = through(torch.floor(h), h)
+        heat = 0.05 * torch.exp(self.heat)
+        return h @ self.near(self.c, self.last).T * heat + self.d
+
+    def split(self, x):
+        s = self(x)
+        return s[:, :10], s[:, 10:]
+
+
 class Net(torch.nn.Module):
     """far more than our chip could hold, shows how much these dots can tell at all"""
 
@@ -78,8 +117,8 @@ class Net(torch.nn.Module):
 
 def train(n, x, y, weight, epochs, batch, rate, start=None, decay=1e-4):
     y, weight = torch.from_numpy(y), torch.from_numpy(weight.astype(np.float32))
-    opt = torch.optim.AdamW([{"params": [p for k, p in n.named_parameters() if k == "w" or "go" in k], "weight_decay": decay},
-                             {"params": [p for k, p in n.named_parameters() if k != "w" and "go" not in k], "weight_decay": 0.0}], rate)
+    groups = [{"params": [p for k, p in n.named_parameters() if (k == "w" or "go" in k) == heavy], "weight_decay": decay * heavy} for heavy in (True, False)]
+    opt = torch.optim.AdamW([g for g in groups if g["params"]], rate)
     plan = torch.optim.lr_scheduler.OneCycleLR(opt, rate, total_steps=epochs * (len(y) // batch + 1), pct_start=0.1)
     for epoch in range(epochs):
         if epoch == start:
@@ -176,6 +215,17 @@ def main(path, part):
         train(n, lambda some: pictures(rows[some.numpy()]), y, weight, 5, 512, 3e-3)
         return tell("net", lambda r: n.split(pictures(r)))
     least = Least(x, y, weight)
+    if part.startswith("two"):
+        for plan in part.split()[1:]:
+            bits, count, hidden, shift = (int(v) for v in plan.split(","))
+            choose.ROWS = count
+            units = least.pick() if count < 56 else sorted(range(56), key=lambda u: (u % 4, u // 4))
+            small = torch.from_numpy(picked(x, units))
+            torch.manual_seed(1)
+            n = Two(small, hidden, bits, shift, 4 if bits else 0)
+            train(n, lambda some: small[some].float(), y, weight, 90, 2048, 1e-2, 30, 0.0)
+            tell(f"two layers, {bits or 'free'} bits {count} rows {hidden} between, shift {shift}", lambda r: n.split(torch.from_numpy(picked(zones(r), units).astype(np.float32))))
+        return None
     for plan in part.split():
         bits, count, more = (int(v) for v in plan.split(","))
         choose.ROWS = count
