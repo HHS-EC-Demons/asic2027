@@ -1,6 +1,6 @@
 # Protocols
 
-Every row runs in simulation against a separate model of its other side, at rates given here.
+Every row runs in simulation against a separate model of its other side, at rates given here. `tools/describe.py` turns about ten lines of text into a controller and a device, so many protocols missing here need no program by hand, see [describe.md](describe.md).
 
 ## Names of unknown wires
 
