@@ -244,6 +244,150 @@ export class Bench extends Room {
     this.close = view(points, one === main ? ways.chip : ways.part, ways.near * u, [canvas.clientWidth, canvas.clientHeight], one === main ? 0.8 : 1.8, 0);
   }
 
+  // ---- what lies below a pointer ----
+  hit({ clientX, clientY, pointerType }) {
+    const { canvas, camera, caster, one, main } = this, { clientWidth: w, clientHeight: h } = canvas;
+    caster.setFromCamera({ x: clientX / w * 2 - 1, y: 1 - clientY / h * 2 }, camera);
+    const { ray } = caster, { origin: o, direction: v } = ray, down = (y) => { const t = (y - o.y) / v.y; return [o.x + v.x * t, o.z + v.z * t]; };
+    if (one?.rise.at > 0.5 && ray.distanceToPoint(one.seat) < Math.hypot(...one.box.slice(2)) * one.grow / 2) return { thing: one };
+    if (one === main) {
+      const inner = this.within(down(TOP), down(0.2));
+      if (inner) return { thing: main, inner };
+    }
+    // first what a pointer really touches, then what a finger may have meant
+    const box = new THREE.Box3(), at = new THREE.Vector3(), [gx, gz] = down(0), unit = h / 2 / Math.tan(camera.fov * RAD / 2), rim = pointerType === "mouse" ? 3 : 22;
+    for (const wide of [0, rim]) {
+      let best = null, least = Infinity;
+      for (const thing of this.things) {
+        if (!thing.box || thing.low.goal) continue;
+        const [x, z, bw, bd, high] = thing.box, more = wide * o.distanceTo(at.set(x, 0, z)) / unit;
+        box.min.set(x - bw / 2 - more, 0, z - bd / 2 - more);
+        box.max.set(x + bw / 2 + more, high + 0.01, z + bd / 2 + more);
+        if (!ray.intersectBox(box, at)) continue;
+        const far = wide ? Math.hypot(gx - x, gz - z) : at.distanceTo(o);
+        if (far < least) [least, best] = [far, thing];
+      }
+      if (best) return { thing: best };
+    }
+    if (Math.abs(gx) > W / 2 || Math.abs(gz) > D / 2) return null;
+    const near = 0.12 + rim * o.distanceTo(at.set(gx, 0, gz)) / unit / 2, wire = this.things.find((thing) => thing.lines && Math.min(...thing.lines.map((line) => away([gx, gz], line))) < near);
+    return { thing: wire ?? this.things.at(-1), at: [gx, gz] };
+  }
+
+  // parts of our open chip, one place at its die's height and one a little lower
+  within([x, z], low) {
+    if (Math.abs(x) < DIE.w / 2 && Math.abs(z) < DIE.d / 2) {
+      const [ux, uy] = this.die.under({ x, z }), n = this.whose(ux, uy);
+      return this.blocks.find((b) => ux > b.x && ux < b.x + b.w && uy > b.y && uy < b.y + b.h) ?? (n === SHARED ? { kind: "die" } : { kind: "helper", n });
+    }
+    if (Math.abs(x) < 2.15 && Math.abs(z) < 1.25) return { kind: "bonds" };
+    const [near, far] = low.map(Math.abs).sort((p, q) => p - q);
+    return far > LEG[0] && far < LEG[1] && near < 2.3 ? { kind: "legs" } : null;
+  }
+
+  // which thread most cells around one place work for
+  whose(x, y) {
+    const { n, site, row, own } = this.cells, votes = new Float32Array(SHARED + 1);
+    for (let c = 0; c < n; c++) {
+      const far = ((site[c] * SITE - x) ** 2 + (row[c] * ROW - y) ** 2) / 900;
+      if (far < 1) votes[own[c]] += (1 - far) * (own[c] === SHARED ? 0.25 : 1);
+    }
+    return votes.indexOf(Math.max(...votes));
+  }
+
+  // ---- hands ----
+  drag() {
+    const { canvas } = this, hands = new Map();
+    let from = null, pinch = null;
+    const pair = () => { const [[ax, ay], [bx, by]] = [...hands.values()]; return { x: (ax + bx) / 2, y: (ay + by) / 2, far: Math.max(20, Math.hypot(ax - bx, ay - by)) }; };
+    canvas.addEventListener("pointerdown", (e) => {
+      if (this.shut || this.flight || hands.size > 1) return;
+      canvas.setPointerCapture(e.pointerId);
+      hands.set(e.pointerId, [e.clientX, e.clientY, e.timeStamp]);
+      from = hands.size === 1 ? [e.clientX, e.clientY] : null;
+      pinch = hands.size === 2 ? pair() : null;
+      Object.assign(this, { held: true, spin: 0, speed: 0 });
+      this.stir();
+    });
+    canvas.addEventListener("pointermove", (e) => {
+      const last = hands.get(e.pointerId);
+      if (this.shut || !last) return e.pointerType === "mouse" && !this.shut && !this.flight && this.hover(e);
+      if (from && Math.hypot(e.clientX - from[0], e.clientY - from[1]) < TAP) return;
+      from = null;
+      hands.set(e.pointerId, [e.clientX, e.clientY, e.timeStamp]);
+      if (pinch) {
+        const two = pair();
+        this.nearer(pinch.far / two.far, two.x, two.y);
+        pinch = two;
+      } else if (this.one?.pieces.length) {
+        const turn = (e.clientX - last[0]) * 0.011;
+        this.angle += turn;
+        this.speed = mix(this.speed, turn * 1000 / Math.max(4, e.timeStamp - last[2]), 0.5);
+        this.lean = clamp(this.lean + (e.clientY - last[1]) * 0.008, -0.9, 1.3);
+      } else this.swing(last, e, true);
+      this.stir();
+    });
+    for (const name of ["pointerup", "pointercancel"]) canvas.addEventListener(name, (e) => {
+      const last = hands.get(e.pointerId);
+      if (!hands.delete(e.pointerId)) return;
+      this.stir();
+      pinch = null;
+      if (hands.size) return;
+      this.held = false;
+      if (e.timeStamp - last[2] > 60) this.spin = this.speed = 0; // a hand that stopped first throws nothing
+      if (from && name === "pointerup") this.tap(e);
+    });
+    canvas.addEventListener("pointerleave", (e) => e.pointerType === "mouse" && !this.held && this.point(null));
+    canvas.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      if (!this.shut && !this.flight) this.nearer(Math.exp(e.deltaY * (e.deltaMode ? 30 : 1) * (e.ctrlKey ? 0.01 : 0.0016)), e.clientX, e.clientY);
+    }, { passive: false });
+  }
+
+  tap(e) {
+    const got = this.hit(e), { one, main } = this, twice = e.timeStamp - this.tapped < TWICE;
+    this.tapped = e.timeStamp;
+    if (twice && one === main && got?.inner) return this.deeper();
+    if (!got || one && got.thing.kind === "board") return this.leave();
+    if (got.thing === one && !got.inner) return;
+    this.at = got.at;
+    this.choose(got.thing, got.inner);
+  }
+
+  hover(e) {
+    const got = this.hit(e), on = got && got.thing.kind !== "board" && (got.thing !== this.one || got.inner);
+    this.canvas.style.cursor = on ? "pointer" : "";
+    this.point(got);
+  }
+
+  // a part below a pointer comes up a little
+  point(got) {
+    const over = got && got.thing !== this.one && got.thing.kind !== "board" ? got.thing : null, inside = got?.inner ?? null;
+    if (over === this.over && inside === this.inside) return;
+    if (over !== this.over) {
+      if (this.over) this.move(this.over, "hop", 0);
+      if (over) this.move(over, "hop", 1);
+    }
+    Object.assign(this, { over, inside });
+    this.stir();
+  }
+
+  // our camera goes nearer to what lies below these dots or further away, and past its end it goes home
+  nearer(by, px, py) {
+    this.stir();
+    if (this.one) {
+      this.zoom = clamp(this.zoom * by, NEAR, FAR + 0.01);
+      if (this.zoom > FAR) this.leave();
+      else if (this.zoom < DEEP && by < 1 && this.one === this.main) this.deeper();
+      return;
+    }
+    const { canvas, camera, caster, home, wide: { from, to } } = this;
+    caster.setFromCamera({ x: px / canvas.clientWidth * 2 - 1, y: 1 - py / canvas.clientHeight * 2 }, camera);
+    const { origin: o, direction: v } = caster.ray, t = Math.min(60, -o.y / Math.min(v.y, -1e-3)), was = this.zoom, zoom = this.zoom = clamp(was * by, NEAR, this.tall ? WHOLE : 1), f = zoom / was;
+    const mid = [o.x + v.x * t, 0, o.z + v.z * t].map((g, i) => g + (to[i] - g) * f), room = [W / 2, 0, D / 2].map((r) => r * Math.max(0, 1 - zoom)), next = mid.map((g, i) => clamp(g, home.to[i] - room[i], home.to[i] + room[i]));
+    this.wide = { ...home, to: next, from: next.map((g, i) => g + (home.from[i] - home.to[i]) * zoom) };
+  }
+
   // ---- pictures ----
   goal() {
     const { one, zoom, close, wide, flight } = this;
