@@ -184,27 +184,32 @@ def one(log, state, entry, seed):
 
 
 def follow(log, state, pins=(0, 1, 2, 3)):
-    """identify.s on four wires of any device, until ctrl c"""
-    b, log.name = state.b, "name"
+    """nine.s on four wires of any device, until ctrl c"""
+    b, port, log.name = state.b, state.port, "name"
+    prog = checks.nine_program(state)
     wires = " ".join(state.label(p) for p in pins)
     print(f"put wires of a device on {wires}, join both grounds, and stop with ctrl c")
     while True:
         state.fresh()
         for i, pin in enumerate(pins):
             b.hear(f"uio{i}", pin)
-        state.begin(state.build("identify"))
+        checks.start_nine(state, prog)
         got = []
         while len(got) < 2:
             got += b.drain(1, 2 - len(got), wait=1)
-        found = checks.verdict(*got)
-        log(checks.spoken(state, found, pins))
-        print(checks.spoken(state, found, pins), flush=True)
-        while True:
-            words = b.drain(1, 16, wait=2)
-            if not words:
-                break           # quiet for 2 s, so another device may come
-            log("words", words)
-            print(checks.heard(found, words), flush=True)
+        said = checks.nine_said(got)
+        text = checks.in_words(state, said, prog.data, pins)
+        log(text, got)
+        print(text, flush=True)
+        last = port.now()
+        while port.now() - last < 3:        # quiet for 3 s, so another device may come
+            words = b.pull(1)
+            if words:
+                last = port.now()
+                log("words", words)
+                print(checks.traffic(said[0], words), flush=True)
+            else:
+                port.sleep(port.gap)
 
 
 def main():

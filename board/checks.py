@@ -43,8 +43,9 @@ PROGRAMS = {
 BAUDS = [921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600]
 RATES = {"uart_guess": 0, "identify": 36, "number": 36}     # data word of a table of bit rates
 NINE = [None, "uart", "spi", "i2c", "usb", "ethernet", "jtag", "swd", "ps2", "can"]        # names of nine.s
-NINE_BAUDS = {0: 1000000, 1: 921600, 2: 460800, 3: 230400, 4: 115200, 5: 57600, 6: 38400, 7: 19200, 8: 9600,
-              9: 500000, 10: 250000, 16: 31250, 17: 4800, 18: 2400, 19: 1200}       # at 60 mhz, by place in its table
+NINE_RATES = [*range(11), 16, 17, 18, 19]       # places of uart rates in its table of clocks per bit
+USUAL = [600, 1200, 2400, 4800, 9600, 19200, 31250, 38400, 50000, 57600, 83333, 100000, 115200, 125000, 230400, 250000,
+         460800, 500000, 921600, 1000000]
 
 # bridge pins every board has
 SERIAL_IN, SERIAL_OUT = 60, 61
@@ -248,25 +249,6 @@ def verdict(rnd, guess):
         cs, i = guess // 3, guess % 3
         return "spi", cs, others(cs)[(i + 1) % 3], others(cs)[(i + (0 if rnd < 3 else 2)) % 3], rnd % 2
     return "uart", guess & 3, BAUDS[min(7, (rnd - 5) % 3 * 3 + (guess >> 2))], rnd >= 8
-
-
-def spoken(r, name, pins):
-    """a verdict in words, with labels of these pins for uio0 to uio3"""
-    at = [r.label(p) for p in pins]
-    if name[0] == "i2c":
-        return f"i2c, clock on {at[name[1]]}, data on {at[name[2]]}"
-    if name[0] == "spi":
-        return f"spi, select on {at[name[1]]}, clock on {at[name[2]]}, data on {at[name[3]]}, " \
-               f"read on a {'rise' if name[4] else 'fall'}"
-    return f"{'inverted ' * name[3]}uart at {name[2]} baud on {at[name[1]]}"
-
-
-def heard(name, words):
-    """bytes behind a verdict as text"""
-    if name[0] == "i2c":        # a byte and its answer, with bit 9 for a start before it
-        return " ".join(f"{'start ' * (w >> 9 & 1)}{w >> 1 & 255:02x}{' no' * (w & 1)}" for w in words)
-    data = bytes(w & 255 for w in words)
-    return f"{data.hex(' ')}  {''.join(chr(c) if 32 <= c < 127 else '.' for c in data)}"
 
 
 def told(r, n, what):
@@ -883,8 +865,29 @@ def names(r):
     return text
 
 
+# half times of nine.s for a keyboard, and rates which its table gets at 30 mhz
+KEYS = [("mov p, 3300", "mov p, 1650"), ("mov q, 3600", "mov q, 1800"), ("claim x >= 117", "claim x >= 58")]
+HALF = {5: 38400, 11: 100000, 13: 83333, 16: 31250}
+
+
+def nine_program(r):
+    """nine.s for devices at their real speed, whatever our clock is"""
+    if r.b.khz >= 60000:
+        return r.build("nine")
+    prog = r.build("nine", swap=KEYS)
+    prog.data.update({at: r.bit(rate) for at, rate in HALF.items()})
+    return prog
+
+
+def usual(r, clocks):
+    """rate of bits which take so many clocks, a usual one if this is within 1%"""
+    exact = r.b.khz * 1000 / clocks
+    near = min(USUAL, key=lambda v: abs(v - exact))
+    return near if abs(near - exact) < exact / 100 else round(exact)
+
+
 def nine_uart(r, place):
-    wire, baud, data = r.rnd.randrange(4), NINE_BAUDS[place] * r.b.khz // 60000, r.bytes(40)
+    wire, baud, data = r.rnd.randrange(4), usual(r, r.nine.data[place]), r.bytes(40)
     r.b.hear(f"uio{wire}", SERIAL_IN)
     yield f"serial at {baud} baud on uio{wire}"
     r.talk(data, baud)
@@ -893,7 +896,7 @@ def nine_uart(r, place):
 
 def nine_live(r, place):
     """a rate too slow for a replay, so a name comes late, and only bytes after a name are told"""
-    wire, baud = r.rnd.randrange(4), NINE_BAUDS[place] * r.b.khz // 60000
+    wire, baud = r.rnd.randrange(4), usual(r, r.nine.data[place])
     r.b.hear(f"uio{wire}", SERIAL_IN)
     yield f"slow serial at {baud} baud on uio{wire}"
     sent, got = b"", []
@@ -943,8 +946,8 @@ def marked(frames):
     return [v | 0x8000 * (i == 0) for f in frames for i, v in enumerate(f)]
 
 
-def start_nine(r):
-    r.load(r.build("nine"))
+def start_nine(r, prog):
+    r.load(prog)
     r.b.polynomial(1, 0x4CD1)
     r.b.start()
 
@@ -957,11 +960,44 @@ def nine_said(got):
     return NINE[got[0]], (w >> 10 & 31) - 20, (w >> 5 & 31) - 20, w & 31, w >> 15
 
 
+def in_words(r, said, table, pins):
+    """what nine.s said about a sender on these pins"""
+    kind, clock, data, last, turned = said
+    clock, data, third = [r.label(pins[i]) if 0 <= i < 4 else "" for i in (clock, data, last - 20)]
+    if kind in ("uart", "can"):
+        return f"{'inverted ' * turned}{kind} at {usual(r, table[last])} baud on {data}"
+    return {"spi": f"spi, select on {third}, clock on {clock}, data on {data}, read on a {'fall' if turned else 'rise'}",
+            "i2c": f"i2c, clock on {third}, data on {data}",
+            "jtag": f"jtag, tck on {clock}, tms on {data}, tdo on {third}",
+            "usb": f"usb, d+ on {data}, d- on {clock}",
+            "ethernet": f"ethernet on {data}"}.get(kind, f"{kind}, clock on {clock}, data on {data}")
+
+
+def traffic(kind, words):
+    """words behind a name as text, with a bar before each message"""
+    if kind in ("ethernet", "jtag", "swd"):     # words of 16 bits
+        return " ".join(f"{w:04x}" for w in words)
+    if kind == "uart":
+        return f"{bytes(words).hex(' ')}  {''.join(chr(w) if 32 <= w < 127 else '.' for w in words)}"
+    out = []
+    for w in words:
+        text = f"{w & 255:02x}"
+        if kind == "i2c":                       # a byte and its answer
+            text = f"{w >> 1 & 255:02x}{' no' * (w & 1)}"
+        elif kind == "can" and w >> 15:
+            text = f"{'long ' * (w >> 14 & 1)}id {w & 0x7FF:03x}"
+        out.append("| " * (w >> 15) + text)
+    return " ".join(out)
+
+
 @check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 12 serial rates, 3 slower ones where a text goes on until 40 bytes after a name are told, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires")
 def nine(r):
-    slow = [i for i, baud in NINE_BAUDS.items() if baud < 9600]
-    rates = NINE_BAUDS.keys() - slow if r.real else [*r.rnd.sample(range(5), 2), r.rnd.choice([9, 10])]
-    turns = [(nine_uart, i) for i in sorted(rates)]
+    r.nine = nine_program(r)
+    slow = [i for i in NINE_RATES if r.nine.data[i] > 6250]
+    rates = [i for i in NINE_RATES if i not in slow]
+    if not r.real:
+        rates = [*([5, 16] if r.b.khz < 60000 else r.rnd.sample(range(5), 2)), r.rnd.choice([9, 10])]
+    turns = [(nine_uart, i) for i in rates]
     turns += [(nine_live, i) for i in (slow if r.real else [4])]        # a slow rate takes too long in simulation
     turns += [(nine_flash, i) for i in range(r.few(4, 2))]
     turns += [(nine_spi, i) for i in (range(4) if r.real else r.rnd.sample(range(4), 1)) if r.wired(8, 9, 10, 11)]
@@ -970,7 +1006,7 @@ def nine(r):
         r.fresh()
         talk = kind(r, i)
         what = next(talk)
-        start_nine(r)
+        start_nine(r, r.nine)
         want, data, *got = next(talk)
         got = got[0] if got else r.b.drain(1, 2 + len(data), r.few(r.port.long, 5000 / r.b.khz))    # a rare rate comes last
         said = nine_said(got)
@@ -1005,7 +1041,7 @@ def played(r):
         for i, pin in enumerate(pins):
             b.show(pin, f"play{i}")
             b.hear(f"uio{i}", pin)
-        start_nine(r)
+        start_nine(r, r.build("nine"))
         b.play(w["entries"])
         # first frames of ethernet go by before a name, and its first 7 words are told of each
         frames = w["kind"] == "ethernet"
