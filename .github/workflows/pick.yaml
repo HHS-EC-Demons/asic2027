@@ -11,6 +11,7 @@ env:
   DUMPS: 0ad13477abc959d37fc9a5acbd23901c371c9c76
   TESTS: fc52cda196a4ee9fa536393dacd58eacde1f0754
   DECODERS: 71f451443029322d57376214c330b518efd84f88
+  THEIRS: vignesh-nagarajan-vn/Chameleon-ASIC/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf
 
 jobs:
   build:
@@ -41,30 +42,38 @@ jobs:
       max-parallel: 6
       matrix:
         task:
-          - made.py --program pick/next.s --part 1/4
-          - made.py --program pick/next.s --part 2/4
-          - made.py --program pick/next.s --part 3/4
-          - made.py --program pick/next.s --part 4/4
-          - replay.py dumps sigrok-test --program pick/next.s --only spi/ --part 1/2
-          - replay.py dumps sigrok-test --program pick/next.s --only spi/ --part 2/2
-          - others.py play 1/2 out.csv pads pick/next.s
-          - others.py play 2/2 out.csv pads pick/next.s
-          - replay.py dumps sigrok-test --program pick/next.s --only jtag/
+          - replay.py dumps sigrok-test --program pick/next.s --part 1/12
+          - replay.py dumps sigrok-test --program pick/next.s --part 2/12
+          - replay.py dumps sigrok-test --program pick/next.s --part 3/12
+          - replay.py dumps sigrok-test --program pick/next.s --part 4/12
+          - replay.py dumps sigrok-test --program pick/next.s --part 5/12
+          - replay.py dumps sigrok-test --program pick/next.s --part 6/12
+          - replay.py dumps sigrok-test --program pick/next.s --part 7/12
+          - replay.py dumps sigrok-test --program pick/next.s --part 8/12
+          - replay.py dumps sigrok-test --program pick/next.s --part 9/12
+          - replay.py dumps sigrok-test --program pick/next.s --part 10/12
+          - replay.py dumps sigrok-test --program pick/next.s --part 11/12
+          - replay.py dumps sigrok-test --program pick/next.s --part 12/12
+          - test_nine
+          - test_nine_noise
+          - test_nine_late
+          - others.py play 1/1 out.csv pads programs/nine.s
+          - known.py dumps sigrok-test --only pjdl P01_bench_by_itself
     steps:
       - uses: actions/checkout@v7
-      - if: startsWith(matrix.task, 'replay')
+      - if: startsWith(matrix.task, 'replay') || startsWith(matrix.task, 'known')
         uses: actions/checkout@v7
         with:
           repository: sigrokproject/sigrok-dumps
           ref: ${{ env.DUMPS }}
           path: dumps
-      - if: startsWith(matrix.task, 'replay')
+      - if: startsWith(matrix.task, 'replay') || startsWith(matrix.task, 'known')
         uses: actions/checkout@v7
         with:
           repository: sigrokproject/sigrok-test
           ref: ${{ env.TESTS }}
           path: sigrok-test
-      - if: startsWith(matrix.task, 'replay')
+      - if: startsWith(matrix.task, 'replay') || startsWith(matrix.task, 'known')
         uses: actions/checkout@v7
         with:
           repository: sigrokproject/libsigrokdecode
@@ -115,19 +124,56 @@ jobs:
         with:
           path: pads
           key: pads-8-${{ hashFiles('src/**', 'test/**', 'tools/**', 'signals/others.py', 'programs/**', '!programs/nine.s') }}
-      - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
-      - run: |
+      - if: startsWith(matrix.task, 'test')
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - if: startsWith(matrix.task, 'test')
+        run: |
+          sudo apt-get update && sudo apt-get install -y iverilog
+          pip install -r test/requirements.txt
+          cp pick/next.s programs/nine.s
+          cd test
+          make clean
+          make
+          python -m cocotb_tools.check_results results.xml
+        env:
+          COCOTB_TEST_MODULES: ${{ matrix.task }}
+      - if: "!startsWith(matrix.task, 'test')"
+        run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
+      - id: part
+        if: startsWith(matrix.task, 'replay')
+        run: |
+          set -- ${{ matrix.task }}
+          while [ $# -gt 1 ]; do [ $1 = --part ] && echo n=${2%/*} >> $GITHUB_OUTPUT; shift; done
+      - if: startsWith(matrix.task, 'replay')
+        uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: kept${{ steps.part.outputs.n }}-${{ github.run_id }}
+          restore-keys: kept${{ steps.part.outputs.n }}-
+      - if: "!startsWith(matrix.task, 'test')"
+        run: |
           chmod +x signals/obj/play
           set -- ${{ matrix.task }}
           what=$1; shift
           case $what in
             replay.py) set -- "$@" --reader nine --rest 0.1 --out out.csv ;;
             made.py) set -- "$@" --long 1 --out out.csv ;;
+            known.py)
+              curl -sSfL "https://raw.githubusercontent.com/$THEIRS/test/recordings/results.json" -o theirs.json
+              set -- "$@" --theirs theirs.json --out out.csv ;;
           esac
           /usr/bin/python3 -u signals/$what "$@" > log || (tail -20 log; exit 1)
           cat out.csv
         env:
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
+      # finished plays stay for a later run on all recordings
+      - if: always() && startsWith(matrix.task, 'replay')
+        uses: actions/cache/save@v6
+        with:
+          path: signals/obj/kept
+          key: kept${{ steps.part.outputs.n }}-${{ github.run_id }}
       - if: startsWith(matrix.task, 'replay')
         run: |
           /usr/bin/python3 signals/causes.py out.csv dumps sigrok-test --out why.csv
