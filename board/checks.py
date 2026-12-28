@@ -33,8 +33,8 @@ import asm  # noqa: E402
 # programs this script loads, each with its constants that hold a time, given for 60 mhz
 PROGRAMS = {
     "uart_tx": [], "uart_rx": [], "uart_any_tx": [], "uart_any_rx": [], "uart_guess": [],
-    "spi_ctrl": [], "spi_regs": [], "i2c_regs": [], "i2c_eeprom": [], "mdio_ctrl": [], "flash_guess": [],
-    "identify": [], "number": [], "jtag_tap": [], "swd_target": [],
+    "spi_ctrl": [], "spi_regs": [], "i2c_regs": [], "i2c_eeprom": [], "mdio_ctrl": [],
+    "flash_guess": [], "flash_plain": [], "identify": [], "number": [], "jtag_tap": [], "swd_target": [],
     "ds18b20": ["SAMPLE", "ANSWER", "LONG"],
     "dht22_sensor": ["START", "WAIT", "ANSWER", "LOW", "ZERO", "ONE"],
     "usb_kbd": ["BIT"], "ps2_host": ["HOLD"],
@@ -411,8 +411,8 @@ def edges(r):
     need(len(moves) == want and not odd, f"{len(moves)} of {want} serial edges came, {len(odd)} off")
     r.fresh()
     for i in (0, 1, 3):
-        b.hear(f"uio{i}", 24 + i)
-        b.show(24 + i, f"uio{i}")
+        b.hear(f"uio{i}", 28 + i)
+        b.show(28 + i, f"uio{i}")
     r.begin(r.build("spi_ctrl", HALF=half))
     b.record()
     r.spi(data)
@@ -424,6 +424,48 @@ def edges(r):
           sorted({b - a for a, b in zip(rise, rise[1:])}))
     need(len(rise) == 128 and set(high) == {half}, f"{len(rise)} clocks, high for {sorted(set(high))}")
     return f"{len(moves)} serial and {len(rise) + len(fall)} SPI edges, none off"
+
+
+def answers(seen):
+    """for each frame, clocks from edge that ends its first byte to a next change of our chip's answer"""
+    out, n, end, was = [], 0, None, seen[0][1]
+    for t, v in seen[1:]:
+        if was & 1 and not v & 1:       # select falls
+            n, end = 0, None
+            out.append(None)
+        elif out and not v & 1:
+            if end and out[-1] is None and (v ^ was) >> 2 & 1:
+                out[-1] = t - end
+            if v & ~was & 8:
+                n += 1
+                end = t if n == 8 else end
+        was = v
+    return out
+
+
+@check("reply", "flash_guess gives first answer bit to command 05 at most 7 clocks after a last clock edge, in half of flash_plain's time or less, and reads status, id and 4 bytes right at a twelfth of our clock")
+def reply(r):
+    b, wires, took = r.b, (28, 29, 30, 31), {}
+    at, data = r.rnd.randrange(128), bytes(v & 127 for v in r.bytes(4))
+    frames = [b"\x05\0", b"\x9f\0\0\0", bytes([11, 0, 0, at, 0, 0, 0, 0, 0])]
+    for name in ("flash_plain", "flash_guess"):
+        r.fresh()
+        for i, pin in enumerate(wires):
+            b.hear(f"uio{i}", pin)
+        cs, mosi, miso, sck = wires
+        b.show(miso, "uio2")
+        prog = r.build(name)
+        prog.data.update({256 + at + i: v for i, v in enumerate(data)})
+        r.begin(prog)
+        b.part(cs, mosi, sck, miso, [b"\0"])
+        b.record()
+        got = b.part(cs, mosi, sck, miso, frames)
+        took[name] = answers(b.recorded())[:2]
+        r.log("reply", name, "clocks", took[name], "gave", [g.hex() for g in got])
+    slow, fast = took["flash_plain"][0], took["flash_guess"][0]
+    need(slow and fast and fast <= 7 and 2 * fast <= slow, f"flash_guess took {fast} clocks, flash_plain {slow}")
+    need([got[0][1:], got[1][1:], got[2][5:]] == [b"\0", b"\x01\x02\x15", data], "flash_guess gave a wrong byte")
+    return f"{fast} clocks or {fast * 1e6 / b.khz:.0f} ns, flash_plain {slow} clocks or {slow * 1e6 / b.khz:.0f} ns"
 
 
 # ---------------------------------------------------------------- serial chip of a board

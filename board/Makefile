@@ -32,7 +32,7 @@ PACK := $(B)/bench_$(NAME).pyz
 SIM ?= world
 
 # checks of one simulation each, so four of these run at once
-core := memory,clock,loop,edges,flash,phy,i2c,spi
+core := memory,clock,loop,edges,reply,flash,phy,i2c,spi
 serial := serial,formats,rate,eeprom,flash-copy
 names := names
 digits := digits,listen,capture,jtag
