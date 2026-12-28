@@ -43,8 +43,11 @@ jobs:
         run: |
           . ~/emsdk/emsdk_env.sh
           web/build.sh
-      - name: race devices without a browser
-        run: node web/test/race.mjs
+      - name: race devices and name digits without a browser
+        run: |
+          node web/test/race.mjs & race=$!
+          node web/test/number.mjs quick
+          wait $race
       - name: take chip and layout of one version
         env:
           GH_TOKEN: ${{ github.token }}
