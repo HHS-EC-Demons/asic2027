@@ -19,7 +19,7 @@ WIDE = 96           # ports pad_in, pad_out and pad_t, same as in pads.py
 WORDS = 101         # of a frame
 FOUR = "ABCD"
 MODELS = {"SLICEL": "slice", "SLICEM": "slice", "ILOGICE3": "input", "OLOGICE3": "output", "PLLE2_ADV": "pll",
-          "IOB33": "pad", "IOB33S": "pad", "IOB33M": "pad"}
+          "IOB33": "pad", "IOB33S": "pad", "IOB33M": "pad", "BUFHCE": "buffer"}
 
 
 class Fault(Exception):
@@ -290,7 +290,7 @@ class Circuit:
     def __init__(self, fabric, pads, ports):
         self.f, self.db, self.pads, self.ports = fabric, fabric.db, pads, ports
         self.text, self.late, self.flops, self.wires, self.made = [], [], {}, {}, {}
-        self.halves, self.todo, self.used, self.width, self.faults = [], [], set(), {}, []
+        self.halves, self.todo, self.used, self.gives, self.faults = [], [], set(), {}, []
         self.count = dict.fromkeys(("tables", "carry bits", "flip-flops", "half memories"), 0)
 
     def tried(self, work, *args):
@@ -442,6 +442,11 @@ class Circuit:
         need(pin == "LOCKED", "logic uses pll pin", pin)
         return "locked"
 
+    def buffer(self, tile, key, pin):
+        """a clock buffer which passes data on"""
+        need(f"BUFHCE.{key}.IN_USE" in self.f.on.get(tile, ()), key, "is off")
+        return self.at(tile, key, "I")
+
     # ---- pads
     def side(self, tile, key):
         """what this half of a pad's tile is set to, a lower one has odd numbers and is called Y1"""
@@ -485,7 +490,7 @@ class Circuit:
         whole = {f for f in self.f.on.get(tile, ()) if f.startswith("RAMB36.")}
         need("IN_USE" in on, base, "is off")
         need(not any(f.startswith(("INIT", "DOA_REG", "DOB_REG", "FIFO")) for f in on), base, "has", on)
-        need(not any("ECC" in f or "_LOWER" in f or f.endswith("_1") for f in whole), base, "has", whole)
+        need(not any("ECC" in f or "_LOWER" in f for f in whole), base, "has", whole)
         need(sum(f.startswith("ZSRVAL") for f in on) == 36, base, "resets to other words than 0")
 
         def wire(name):
@@ -521,17 +526,27 @@ class Circuit:
             text = "1'b0" if src in (None, 0, 1) else self.clock(src)
             clocks.append(text if f"ZINV_{name}" in on or text == "1'b0" else other(text))
         w = {k: width(k) for k in ("READ_WIDTH_A", "READ_WIDTH_B", "WRITE_WIDTH_A", "WRITE_WIDTH_B")}
+        for port, other_port in (("READ_WIDTH_A", "READ_WIDTH_B"), ("WRITE_WIDTH_B", "WRITE_WIDTH_A")):
+            if w[port] == 36:           # one port has wires of both, which only shows as a width of 18 there
+                need(w[other_port] == 18, base, "has half a word", w)
+                w[other_port] = 0
+        odd = {k for k in w if f"RAMB36.BRAM36_{k}_1" in whole}
+        need(not odd or all(w[k] == 4 * (k in odd) for k in w), base, "has a ninth bit beside", w, whole)
         for p in "AB":
             need(0 in (w[f"READ_WIDTH_{p}"], w[f"WRITE_WIDTH_{p}"]) or w[f"READ_WIDTH_{p}"] == w[f"WRITE_WIDTH_{p}"],
                  base, "has two widths on one port", w)
-        print("memory", base, w, mode("A"), mode("B"))
-        self.width[tile, half] = [w["READ_WIDTH_A"], w["READ_WIDTH_B"] or w["READ_WIDTH_A"] // 36 * 18]
+        print("memory", base, w, mode("A"), mode("B"), "with a ninth bit in half 0" if odd else "")
+        for p, wide in (("A", w["READ_WIDTH_A"]), ("B", w["READ_WIDTH_B"] or w["READ_WIDTH_A"] // 36 * 18)):
+            self.gives[tile, half, f"DO{p}DO"] = 4 if wide == 4 else min(wide // 9 * 8, 16)
+            self.gives[tile, half, f"DOP{p}DOP"] = int(half == 0 and wide > 0) if odd else min(wide // 9, 2)
         for p, clock, enable, name in (("A", clocks[0], "ENARDEN", "WEA"), ("B", clocks[1], "ENBWREN", "WEBWE")):
             write = [bit(name, i) for i in range(4)]
-            need(w[f"WRITE_WIDTH_{p}"] or "1'b0" in (clock, one(enable)) or write == ["1'b0"] * 4,
-                 base, "may write by its unused port", p, clock, one(enable), *write)
+            need(w[f"WRITE_WIDTH_{p}"] or w["WRITE_WIDTH_B"] == 36 or "1'b0" in (clock, one(enable)) or
+                 write == ["1'b0"] * 4, base, "may write by its unused port", p, clock, one(enable), *write)
+            need(not odd or len(set(write)) == 1, base, "writes parts of 9 bits", *write)
         params = ", ".join([f".{k}({v})" for k, v in w.items()] +
-                           [f'.MODE_{p}("{mode(p)}")' for p in "AB"] + [f".HALF({half})"])
+                           [f'.MODE_{p}("{mode(p)}")' for p in "AB"] +
+                           [f".HALF({half})", f".ODD({int(bool(odd) and half == 0)})"])
         ports = dict(
             clk_a=clocks[0], clk_b=clocks[1], en_a=one("ENARDEN"), en_b=one("ENBWREN"),
             rst_a=one("RSTRAMARSTRAM", "RSTRAMARSTRAMLRST" if half == 0 else "RSTRAMARSTRAMU"), rst_b=one("RSTRAMB"),
@@ -554,9 +569,8 @@ class Circuit:
                 done.add(h)
                 self.tried(self.half, *h)
         for tile, half, name, bit in sorted(self.used):
-            wide = self.width.get((tile, half), (0, 0))[name.startswith(("DOB", "DOPB"))]
-            if bit >= (min(wide // 9, 2) if "P" in name else min(wide & ~3 if wide < 36 else 16, 16)):
-                self.faults.append(f"{name}{bit} of {tile} {half} is no part of its {wide} bits")
+            if bit >= self.gives.get((tile, half, name), 16):       # none are known where a fault came first
+                self.faults.append(f"{name}{bit} of {tile} {half} is no part of its words")
         lines = ["`default_nettype none", f"module {top} (", "  input wire clk, clk50, locked,",
                  f"  input wire [{WIDE - 1}:0] pad_in, output wire [{WIDE - 1}:0] pad_out, pad_t);", *self.text]
         for (clock, edge, enable, reset, sync), flops in self.flops.items():

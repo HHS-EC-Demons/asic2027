@@ -205,6 +205,7 @@ endmodule
 // one half of a block memory by its own pins, for a circuit which readback.py makes from a bitstream
 module half #(
     parameter HALF = 0,
+    parameter ODD = 0,  // both halves make words of 9 bits, and its lower half has all ninth bits here
     parameter READ_WIDTH_A = 0,  // 4, 9 or 18, or 36 for a word over both ports
     parameter READ_WIDTH_B = 0,
     parameter WRITE_WIDTH_A = 0,
@@ -232,18 +233,19 @@ module half #(
     output wire [ 1:0] dop_b
 );
   // ninth bits in a word, then groups of 4 bits in a word
-  localparam PRA = READ_WIDTH_A / 9, PRB = READ_WIDTH_B / 9, PWA = WRITE_WIDTH_A / 9, PWB = WRITE_WIDTH_B / 9;
+  localparam PRA = ODD ? READ_WIDTH_A != 0 : READ_WIDTH_A / 9, PRB = ODD ? READ_WIDTH_B != 0 : READ_WIDTH_B / 9;
+  localparam PWA = ODD ? WRITE_WIDTH_A != 0 : WRITE_WIDTH_A / 9, PWB = ODD ? WRITE_WIDTH_B != 0 : WRITE_WIDTH_B / 9;
   localparam RA = READ_WIDTH_A == 4 ? 1 : 2 * PRA, RB = READ_WIDTH_B == 4 ? 1 : 2 * PRB;
   localparam WA = WRITE_WIDTH_A == 4 ? 1 : 2 * PWA, WB = WRITE_WIDTH_B == 4 ? 1 : 2 * PWB;
   localparam TA = WRITE_WIDTH_A != 0 && MODE_A == "WRITE_FIRST", TB = WRITE_WIDTH_B != 0 && MODE_B == "WRITE_FIRST";
   reg [3:0] mem[0:4095];
-  reg par[0:2047];
+  reg par[0:4095];
   reg [31:0] qa, qb;
   reg [3:0] pa, pb;
   integer i;
   initial begin
     for (i = 0; i < 4096; i = i + 1) mem[i] = 4'd0;
-    for (i = 0; i < 2048; i = i + 1) par[i] = 1'b0;
+    for (i = 0; i < 4096; i = i + 1) par[i] = 1'b0;
     qa = 0;
     qb = 0;
     pa = 0;
@@ -254,8 +256,8 @@ module half #(
   function [11:0] nib(input [13:0] at, input integer n, input integer k);
     nib = at[13:2] & ~(n[11:0] - 12'd1) | k[11:0];
   endfunction
-  function [10:0] bit9(input [13:0] at, input integer n, input integer k);
-    bit9 = at[13:3] & ~(n[10:0] - 11'd1) | k[10:0];
+  function [11:0] bit9(input [13:0] at, input integer n, input integer k);
+    bit9 = ODD ? at[13:2] : {1'b0, at[13:3] & ~(n[10:0] - 11'd1) | k[10:0]};
   endfunction
   function on_a(input integer k);
     on_a = we_a[(a[3:2]&~(WA[1:0]-2'd1))|k[1:0]];
@@ -264,10 +266,10 @@ module half #(
     on_b = WB > 4 ? we_b[k[2:0]] : we_b[{1'b0, (b[3:2]&~(WB[1:0]-2'd1))|k[1:0]}];
   endfunction
   function ninth_a(input integer k);
-    ninth_a = we_a[{(a[3]&~(PWA[1]))|k[0], HALF[0]}];
+    ninth_a = ODD ? on_a(0) : we_a[{(a[3]&~(PWA[1]))|k[0], HALF[0]}];
   endfunction
   function ninth_b(input integer k);
-    ninth_b = PWB > 2 ? we_b[{k[1:0], HALF[0]}] : we_b[{1'b0, (b[3]&~(PWB[1]))|k[0], HALF[0]}];
+    ninth_b = ODD ? on_b(0) : PWB > 2 ? we_b[{k[1:0], HALF[0]}] : we_b[{1'b0, (b[3]&~(PWB[1]))|k[0], HALF[0]}];
   endfunction
   wire [31:0] da = {16'd0, di_a}, db = WRITE_WIDTH_B == 36 ? {di_b, di_a} : {16'd0, di_b};
   wire [3:0] xa = {2'd0, dip_a}, xb = WRITE_WIDTH_B == 36 ? {dip_b, dip_a} : {2'd0, dip_b};
