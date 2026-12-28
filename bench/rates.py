@@ -134,6 +134,29 @@ measure("uart receive", SAME + " in one format from tape", "Mbaud", [6, 5, 4, 3,
     functools.partial(uart_receive, offs=(0, 0), name="bench/uart_fast_rx.s"))
 
 
+@measure("uart on one clock", "one chip talks to itself with no gap between 15 bytes", "Mbaud", [4, 3, 2, 1], lambda n: CLK / n, tries=5)
+async def uart_self(dut, n, rnd, ns):
+    c = await fresh(dut)
+    with open(os.path.join(ROOT, "bench", "uart_fast_rx.s")) as f:
+        await c.load(asm.assemble(f.read(), "rx", {"BIT": n}))
+    with open(os.path.join(ROOT, "bench", "uart_fast.s")) as f:
+        prog = asm.assemble("halt\n" * 64 + f.read(), "tx", {"BIT": n})
+    prog.code = prog.code[64:]
+    await c.load(prog, 64)
+
+    async def wire():
+        while True:
+            c.set_ui(0, c.uo(0))
+            await dut.uo_out.value_change
+
+    await c.go(64)              # its line has to rest high before a receiver starts
+    cocotb.start_soon(wire())
+    await c.go(0)
+    data = [rnd.getrandbits(8) for _ in range(15)]
+    await c.push(0, data)
+    assert await c.drain(1, 15, 100) == data, "wrong bytes"
+
+
 # ---- spi
 
 CS, MOSI, MISO, SCK = 0, 1, 2, 3
@@ -263,7 +286,7 @@ async def i2c_controller(dut, n, rnd, ns, strict):
 
 
 CLOCKS = [30, 25, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5]
-measure("i2c controller", "keeps every time of a standard for 1 MHz", "MHz", CLOCKS, half)(
+measure("i2c by its standard", "keeps every time of a standard for 1 MHz", "MHz", CLOCKS, half)(
     functools.partial(i2c_controller, strict=True))
 measure("i2c controller", "a memory answers and no byte is wrong", "MHz", CLOCKS, half)(
     functools.partial(i2c_controller, strict=False))
@@ -467,7 +490,7 @@ AIMED = """
 """
 
 
-@measure("answer", "aimed ahead at an edge of a 1 MHz clock", "ns", [0])
+@measure("aimed answer", "a change aimed ahead at an edge of a 1 MHz clock, how far off", "ns", [0])
 async def aimed(dut, s, rnd, ns):
     c = await fresh(dut)
     c.set_uio(0, 0)
@@ -627,6 +650,22 @@ other:  wire out=uo2
         moved += sum(b - a != n * CLK_PS for a, b in zip(edges, edges[1:]))
     dut._log.info(f"RELOAD {sum(took) / len(took):.2f} us an instruction with its start")
     return moved
+
+
+@measure("reload time", "46 instructions come from a host at 7.5 Mbit/s and start", "us", [0], tries=1)
+async def reload_time(dut, s, rnd, ns):
+    c = await fresh(dut)
+    prog = asm.assemble("""
+        wire out=uo1
+        do 1 { now: d0 ; now: d1 }
+""" + "halt\n" * 45, "one")
+    prog.code = prog.code[:46]
+    line = Line(lambda: c.uo(1), dut.uo_out)
+    cocotb.start_soon(line.run())
+    begun = now()
+    await c.load(prog)
+    await c.go(0)
+    return (line.after(begun, 1) - begun) / 1e6
 
 
 # ---- one test for each setting
