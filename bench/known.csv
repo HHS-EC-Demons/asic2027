@@ -4,3 +4,4 @@ clock,asic2027,61.8 MHz,slow corner and 93.1 typical,layout,run 52062377432
 power,asic2027,48.5 mW,every net at an assumed activity at 60 MHz,layout,run 52062377432
 first run,asic2027,13 of 33,unfamiliar protocols before any test had run,simulation,run 52057428225
 last run,asic2027,33 of 33,unfamiliar protocols after repairs,simulation,run 52068053287
+programs at once,asic2027,14,threads on one shared pipeline,,src/top.v

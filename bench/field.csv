@@ -139,6 +139,18 @@ reload,Wirelingo,100 ps,largest move of an edge of another core during a reload,
 reload,Lyrebird,0 clocks,no edge of a sound moved during five reloads,layout,README.md,
 reload,Tessera,4 reloads,one engine while two others sent,FPGA,README.md,
 reload time,Moirai,a few ms,one load over its host port,simulation,README.md,
+programs at once,Moirai,16,threads on one shared pipeline,,README.md,Moirai's 16 threads share one issue slot
+programs at once,Resolve Research,5,lanes on one engine,,README.md,5 lanes on one scheduled engine
+programs at once,Vernier 256,4,threads,,README.md,Four threads run side by side
+programs at once,Escapement,4,threads,,README.md,One of four hardware threads
+programs at once,Loom,4,threads on one shared pipeline,,README.md,four-thread barrel pipeline
+programs at once,Chameleon,4,engines beside two lanes for line codes,,README.md,\*\*Four engines\*\* run
+programs at once,Cleo,4,engines,,README.md,Four engines run at the same time
+programs at once,Four harts,4,harts on two cores,,README.md,"Four small processors, called harts"
+programs at once,Tessera,3,engines,,README.md,shared by all three engines
+programs at once,Wirelingo,3,cores,,README.md,"three cores, private SRAM"
+programs at once,Vernier 64,2,engines,,README.md,Engines \| 2 \|
+programs at once,Lyrebird,2,engines,,README.md,starts both engines
 host link,Wirelingo,199.9 Mbit/s,bursts of 4096 words on four wires,simulation,docs/info.md,
 host link,Tessera,18.5 Mbit/s,four lanes from a microcontroller,simulation,README.md,
 faults,Vernier 256,1848 of 2190,42 did not compile and 300 have reasons,simulation,README.md,
