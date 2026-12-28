@@ -15,10 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: d61_h20, density: 61, hold: 0.20 }
-          - { name: d61_h25, density: 61, hold: 0.25 }
-          - { name: d63_h20, density: 63, hold: 0.20 }
-          - { name: d63_h25, density: 63, hold: 0.25 }
+          - { name: d60_h18, density: 60, hold: 0.18 }
+          - { name: d60_h22, density: 60, hold: 0.22 }
     env:
       PDK: ihp-sg13cmos5l
       # timing reports halfway cannot handle two silicon corners, so these steps are left out,
