@@ -1,0 +1,64 @@
+name: invented
+
+# plays protocols nobody planned, a change of invented/plan starts this
+on:
+  push:
+    branches: [invented]
+    paths:
+      - invented/plan
+      - .github/workflows/invented.yaml
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: invented/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench
+          path: invented/obj/bench
+
+  play:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: bench
+          path: invented/obj
+      - run: |
+          chmod +x invented/obj/bench
+          python3 -u invented/run.py play $(cat invented/plan) --part ${{ matrix.part }}/12 --out part${{ matrix.part }}.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part${{ matrix.part }}
+          path: part*.json
+
+  table:
+    needs: play
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part*
+          merge-multiple: true
+      - run: |
+          cat part*.json > results.json
+          python3 invented/run.py table results.json --csv results.csv > table.md
+          cat table.md results.csv
+          head -c 60000 table.md >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: results
+          path: results.*

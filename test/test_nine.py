@@ -285,3 +285,66 @@ async def meet(dut, kind, seed, late=False, busy=False):
 @cocotb.parametrize(kind=list(TALKS), seed=[1, 2])
 async def from_rest(dut, kind, seed):
     await meet(dut, kind, seed)
+
+
+@cocotb.test()
+async def frames_in_a_row(dut):
+    """ethernet frames with the shortest legal rest of 9.6 us between, each one is told"""
+    c = await fresh(dut)
+    await c.load(program("nine"))
+    await c.frame(10, addr=2, words=[0x4CD1, 0])
+    c.set_uio(2, 0)
+    await c.go(0)
+    line = eth.Talker(lambda v: c.set_uio(2, v), error=1e-4, jitter=3000)
+    r = random.Random(1)
+    frames = [[r.randrange(256) for _ in range(r.randrange(20, 90))] for _ in range(8)]
+
+    async def talk():
+        await Timer(150, "us")
+        for f in frames:
+            await line.send(eth.packet(f))
+            await Timer(9300, "ns")     # last 300 ns of a frame belong to this rest
+    cocotb.start_soon(talk())
+    n, wires = await c.drain(1, 2)
+    assert (NAMES[n], wires >> 5 & 31) == ("ethernet", 22)
+    told = await c.drain(1, 7 * len(frames))
+    assert told == [a | b << 8 for f in frames for a, b in zip(f[:14:2], f[1:14:2])]
+
+
+@cocotb.test()
+async def stops_in_a_last_clock(dut):
+    """an i2c controller which ends its reads while scl is still high, as some real ones do"""
+    c = await fresh(dut)
+    await c.load(program("nine"))
+    await c.frame(10, addr=2, words=[0x4CD1, 0])
+    bus = i2c.Bus(c, 3, 0)
+    mem = i2c.Memory(bus, 0x50)
+    ctrl = i2c.Controller(bus, 100)
+    cocotb.start_soon(bus.run())
+    cocotb.start_soon(mem.run())
+    await c.go(0)
+    said = []
+
+    async def talk():
+        for at in range(0, 160, 16):
+            await Timer(40, "us")
+            await ctrl.start()
+            assert await ctrl.write(0xA0) and await ctrl.write(at)
+            await ctrl.start()
+            assert await ctrl.write(0xA1)
+            said.extend([FIRST | 0xA0 << 1, at << 1, FIRST | 0xA1 << 1])
+            said.append(await ctrl.read(True) << 1)
+            v = 0
+            for _ in range(8):
+                v = v << 1 | await ctrl.clock(1)
+            said.append(v << 1)
+            bus.drive("ctrl", sda=0)
+            await ctrl.tick()
+            bus.drive("ctrl", scl=1)
+            await ctrl.tick()
+            bus.drive("ctrl", sda=1)
+            await ctrl.tick(6)
+    cocotb.start_soon(talk())
+    n, wires = await c.drain(1, 2)
+    assert (NAMES[n], wires >> 10 & 31, wires >> 5 & 31) == ("i2c", 23, 20)
+    assert await c.drain(1, 40, 4000) == said[:40]

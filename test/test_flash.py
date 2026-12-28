@@ -3,7 +3,7 @@
 import random
 
 import cocotb
-from cocotb.triggers import RisingEdge, Timer
+from cocotb.triggers import Timer
 
 import flash
 from board import Board, now
@@ -153,7 +153,7 @@ async def reply_times(dut, prog):
             await b.rise(flash.SCK)
         start = now()
         while not f.driven():
-            await RisingEdge(dut.clk)
+            await dut.uio_oe.value_change
         took.append((now() - start) / 1000)
 
     for name in ("9f", "05", "03"):
@@ -166,4 +166,4 @@ async def reply_times(dut, prog):
         assert len(took) == 20
         dut._log.info(f"REPLY {prog} {name} {min(took):.0f} to {max(took):.0f} ns")
         if prog == "flash_guess":
-            assert max(took) <= 125
+            assert max(took) <= 110

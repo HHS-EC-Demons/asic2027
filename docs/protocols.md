@@ -1,6 +1,6 @@
 # Protocols
 
-Every row runs in simulation against a separate model of its other side, at rates given here.
+Every row runs in simulation against a separate model of its other side, at rates given here. `tools/describe.py` turns about ten lines of text into a controller and a device, so many protocols missing here need no program by hand, see [describe.md](describe.md).
 
 ## Names of unknown wires
 
@@ -13,17 +13,48 @@ Each program gets four wires in any order and tells a name, which wire is which,
 
 Other traffic can look like a few good bits, so `nine` gives a name only after
 
-- 8 good bytes in a row for a UART, or 16 at 250,000 baud and faster, where each byte differs from its last one and has a bit that stands alone
-- 3 good frames for SPI
-- one whole I2C message with 2 answered bytes after its address, or two to three shorter ones
+- 8 good bytes in a row for a UART, or 16 at 250,000 baud and faster, where each byte differs from its last one and has a bit that stands alone, and no pause of 10 bits or more at a start bit's level
+- 2 frames for SPI whose first 7 bits are neither all 0 nor all 1
+- an end of an I2C message once ended messages and answered bytes add up to 3, or 8 answered bytes inside one long message, where bytes of 00 count for nothing
 - 4 good requests in a row for SWD, or one id read after a line reset
 - one id read after a tap reset for JTAG
 - 2 good keys for PS/2
 - one packet for USB, one frame with a right CRC other than 0 for CAN and one frame start for Ethernet
 
-So a line gets no name while one byte repeats, a UART with a parity bit gets none, and neither does SPI without a select wire, an I2C bus which only calls address 0 to 7, or JTAG without an id read. CAN may have ids of 11 or 29 bits, and of a long id `nine` tells its first 11 bits.
+So a line gets no name while one byte repeats, a UART with a parity bit gets none, and neither does SPI without a select wire, an I2C bus which only calls address 0 to 7, or JTAG without an id read or with an id whose upper half is 0. A TM1637 display starts, stops and answers like an I2C device, so some of its messages get this name. CAN may have ids of 11 or 29 bits, and of a long id `nine` tells its first 11 bits.
 
-A dense line at 1 Mbaud fills our recorder in 1 ms, so its name comes and its first message can be lost. Rounds get twice as long in each pass, and rare UART rates join later, so 31,250, 250,000 and 500,000 baud from a fourth pass on and 1,200, 2,400 and 4,800 baud from a fifth.
+Our host gets a name, then a word with wires, then every word from a first edge on.
+
+| Name | Number | Words after a name |
+|---|---|---|
+| UART | 1 | each byte |
+| SPI | 2 | each byte of one data wire, bit 15 marks a first byte of a frame |
+| I2C | 3 | 8 bits and an answer bit below, bit 15 marks a byte after a start |
+| USB | 4 | packet name with bit 15, then each byte and its checksum |
+| Ethernet | 5 | first 14 bytes of each frame in 7 words, low byte first |
+| JTAG | 6 | each id read after a tap reset, low half first |
+| SWD | 7 | request with bit 15, then 32 bits of data, low half first |
+| PS/2 | 8 | each key |
+| CAN | 9 | first 11 bits of an id with bit 15, and bit 14 for a long id, then each data byte |
+
+A host pulls 312,500 words a second at most, so SPI above 2.5 MHz and SWD above 4.8 MHz need rests in between. Ethernet frames may follow each other after 9.6 us, which is a shortest legal rest.
+
+A dense line at 1 Mbaud fills our recorder of 511 changes in 1 ms, so its name comes and its first message can be lost. A name around change 505 can cut a first message in two. Rounds get twice as long in each pass, and 1,200, 2,400 and 4,800 baud join from a sixth pass on. Our recorder cuts a rest after 2.2 ms, so `nine` hears these three rates live and tells no byte from before a name.
+
+## Names of silent devices
+
+A debug port, a flash or a sensor says nothing until somebody talks, so `probe` drives eight wires, one order after another, and `test_probe` hides each device below on wires in random order.
+
+| Finds | How | Rate |
+|---|---|---|
+| JTAG | sends each pair of wires a reset and reads an id, then sends a mark into each wire left and looks for this mark behind all ids of a chain | 1 MHz |
+| SWD | sends each pair a line reset and a request for an id | 1 MHz |
+| SPI flash | sends each order of three wires a read of an id | 1 MHz |
+| I2C | sends each pair a write of nothing to all 112 addresses | 400 kHz, tested at 1 MHz |
+
+While one thread drives, copies listen on all other wires at once. So 56 orders of TCK and TMS are enough to find a JTAG port among eight wires, where [JTAGulator](https://github.com/grandideastudio/jtagulator/blob/master/JTAGulator.spin) goes through all 336 orders of TCK, TMS and TDO.
+
+`probe` first looks for 0.8 ms and leaves alone each wire which somebody else moves. Each id or answer has to come twice or pass a parity check. A wrong order can still drive against an output, so put a resistor of 1 kohm into each wire. `probe` tells an id for each chip of a JTAG chain, but only if a last chip has one. An SWD port which starts dormant and a flash asleep stay unfound.
 
 ## Serial
 
@@ -71,6 +102,7 @@ A dense line at 1 Mbaud fills our recorder in 1 ms, so its name comes and its fi
 | NES and SNES pads | both | `pad_host`, `pad_dev` | console timing | `test_pads` |
 | PlayStation pads | both | `psx_host`, `psx_pad` | 250 and 500 kHz | `test_pads` |
 | 74HC595 and 74HC165 | controller | `shift_io` | 1 and 10 MHz | `test_pads` |
+| HX711 scale amplifier | controller | `hx711` | 500 kHz | `test_hx711` |
 | TM1637 | controller | `tm1637` | 500 kHz | `test_displays` |
 | HD44780 | controller | `lcd` | 4 wire bus | `test_displays` |
 
