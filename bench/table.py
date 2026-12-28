@@ -23,8 +23,8 @@ MORE = "uart send,uart receive,uart on one clock,spi controller,spi target,dual 
        "i2c target,can,usb,ethernet," \
        "jtag host,jtag target,swd host,swd target,host link,programs at once,programs,program memory,first run,last run,naming," \
        "recordings,faults,clock".split(",")
-LESS = "answer,aimed answer,output step,input step,reload,reload time,middle program,largest program,cells,power".split(",")
-ORDER = MORE[:18] + LESS[:6] + ["programs at once", "programs", "middle program", "largest program", "program memory"] + MORE[21:] + LESS[8:]
+LESS = "answer,first answer,aimed answer,output step,input step,reload,reload time,middle program,largest program,cells,power".split(",")
+ORDER = MORE[:18] + LESS[:7] + ["programs at once", "programs", "middle program", "largest program", "program memory"] + MORE[21:] + LESS[9:]
 NEITHER = "middle program", "largest program", "program memory"          # no number here is better than another
 
 
