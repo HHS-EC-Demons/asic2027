@@ -24,7 +24,7 @@ import uart
 from board import now
 from chip import CLK_PS, ROOT, asm, fresh, program
 from line import Line
-from pads import Pads
+from slow_pads import Pads
 
 CLK = 1e6 / CLK_PS          # MHz
 ALL = []
