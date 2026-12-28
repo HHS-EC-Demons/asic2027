@@ -1,6 +1,6 @@
 name: board
 
-# size and speed of our source on an fpga, for several slot counts
+# our unchanged chip source on a real fpga board
 on:
   push:
     branches: [board]
@@ -8,37 +8,60 @@ on:
       - .github/workflows/board.yaml
       - board/**
 
+env:
+  DAY: 2026-12-27
+  SUM: 528be116e0409f1f5bd598a309bbae329959d6636381f6a293a097ab0e3b7a98
+
 jobs:
-  fit:
+  build:
     runs-on: ubuntu-26.04
-    timeout-minutes: 150
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        slots: [2, 4, 8, 14]
+        include:
+          - {mul: 9, div: 30, seed: 1}
+          - {mul: 9, div: 30, seed: 2}
+          - {mul: 10, div: 25, seed: 1}
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
         with:
+          version: ${{ env.DAY }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: count cells
+      - name: get openxc7
         run: |
-          sed -i "s/SLOTS = 14/SLOTS = ${{ matrix.slots }}/" src/top.v
-          grep "SLOTS = " src/top.v
-          files="board/ram.v $(ls src/*.v | grep -v sram_bb | tr '\n' ' ')"
-          for way in "ecp5 synth_ecp5 -abc9" "gowin synth_gowin -family gw2a" "xc7 synth_xilinx -family xc7 -abc9" "cyclonev synth_intel_alm -family cyclonev"; do
-            set -- $way; name=$1; shift
-            (yosys -p "read_verilog $files; $* -top tt_um_hhs_asic2027; write_json $name.json; tee -o $name.txt stat" > $name.log 2>&1 || tail -5 $name.log) &
-          done
-          wait
-          for f in *.txt; do echo "== $f"; grep -E "LUT|ALM|ALUT|CCU|CARRY|DFF|FD|_FF|DP16|RAM|M10K|cells" $f; done
-      - name: place on ecp5
+          f=openxc7-toolchain-linux-x86-64-${DAY//-/}.tgz
+          curl -fsSLO https://github.com/openXC7/distribution/releases/download/$DAY/$f
+          echo "$SUM  $f" | sha256sum -c
+          mkdir -p ~/openxc7 && tar xzf $f -C ~/openxc7
+          echo ~/openxc7/bin >> $GITHUB_PATH
+      - name: synthesis
         run: |
-          nextpnr-ecp5 --85k --package CABGA381 --speed 6 --json ecp5.json --lpf-allow-unconstrained --freq 60 --timing-allow-fail --textcfg ecp5.cfg > ecp5_pnr.log 2>&1 || tail -20 ecp5_pnr.log
-          grep -E "Max frequency|TRELLIS_|DP16KD|ERROR" ecp5_pnr.log | tail -20
-          grep -A60 "Critical path report for clock" ecp5_pnr.log | tail -60
-      - name: place on gw2a
-        if: matrix.slots <= 4
+          src="board/ram.v board/bench.v board/xc7.v board/arty.v $(ls src/*.v | grep -v sram_bb | tr '\n' ' ')"
+          yosys -p "read_verilog $src; chparam -set MUL ${{ matrix.mul }} -set DIV ${{ matrix.div }} -set COMMIT 32'h${GITHUB_SHA:0:8} arty; synth_xilinx -flatten -abc9 -arch xc7 -top arty; write_json arty.json; write_verilog -noattr arty_net.v; tee -o cells.txt stat" > yosys.log 2>&1 || (tail -40 yosys.log; exit 1)
+          grep -iE "warning" yosys.log | sort | uniq -c | sort -rn | head -20
+          cat cells.txt
+      - name: place and route
         run: |
-          nextpnr-himbaechel --device GW2AR-LV18QN88C8/I7 --vopt family=GW2A-18C --json gowin.json --write gowin_pnr.json --freq 60 --timing-allow-fail > gowin_pnr.log 2>&1 || true
-          grep -E "Max frequency|LUT4|DFF|BSRAM|ALU|ERROR" gowin_pnr.log | tail -20
+          nextpnr-xilinx --device xc7a35tcsg324-1 -o xdc=board/arty.xdc -o fasm=arty.fasm --json arty.json --report report.json --seed ${{ matrix.seed }} --timing-allow-fail > pnr.log 2>&1 || (tail -60 pnr.log; exit 1)
+          grep -iE "warning|Max frequency|Derived|LUT|FF|RAMB|CARRY" pnr.log | sort | uniq -c | sort -rn | head -80
+          tail -30 pnr.log
+          python3 -c "import json; r=json.load(open('report.json')); print(json.dumps(r['fmax'],indent=1)); print(json.dumps(r['utilization'],indent=1))"
+      - name: bitstream
+        run: |
+          db=~/openxc7/share/nextpnr/external/prjxray-db/artix7
+          fasm2frames --part xc7a35tcsg324-1 --db-root $db arty.fasm > arty.frames
+          xc7frames2bit --part_file $db/xc7a35tcsg324-1/part.yaml --part_name xc7a35tcsg324-1 --frm_file arty.frames --output_file arty.bit
+          ls -l arty.bit && sha256sum arty.bit
+      - uses: actions/upload-artifact@v7
+        with:
+          name: arty_${{ matrix.mul }}_${{ matrix.div }}_${{ matrix.seed }}
+          path: |
+            arty.bit
+            arty.json
+            arty_net.v
+            arty.fasm
+            report.json
+            pnr.log
+            yosys.log
