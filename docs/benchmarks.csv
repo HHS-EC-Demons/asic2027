@@ -148,12 +148,12 @@ answer,asic2027,166.7 to 183.3 ns,picked by a branch after an edge,simulation,,,
 answer,asic2027,33.4 to 50.0 ns,armed before an edge comes beside 13 busy threads,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 answer,Cleo,70 to 90 ns,3 to 4 clocks from an input edge to an output edge,simulation,,,,https://github.com/NotCleo/JS-PE/blob/68f2f6f4dc355b90a74e464c67f10f935d86c801/README.md
 answer,Four harts,100 ns,a program which first sees an edge,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
-first answer,asic2027,83.7 to 99.6 ns,from last bit of read status to a flash reply by six guesses,simulation,programs/flash_guess.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
-first answer,asic2027,83.7 to 99.6 ns,from last bit of read id to a flash reply by six guesses,simulation,programs/flash_guess.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
-first answer,asic2027,100.4 to 116.4 ns,from last bit of a read address to a flash reply by six guesses,simulation,programs/flash_guess.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
-first answer,asic2027,384.0 to 399.9 ns,from last bit of read status to a flash reply by one thread,simulation,programs/flash_plain.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
-first answer,asic2027,334.0 to 349.9 ns,from last bit of read id to a flash reply by one thread,simulation,programs/flash_plain.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
-first answer,asic2027,233.5 to 248.3 ns,from last bit of a read address to a flash reply by one thread,simulation,programs/flash_plain.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+first answer,asic2027,67.1 to 82.9 ns,from last bit of read status to a flash reply by six guesses,simulation,programs/flash_guess.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52278362316
+first answer,asic2027,317.4 to 333.3 ns,from last bit of read id to a flash reply by one thread,simulation,programs/flash_plain.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52278362316
+first answer,asic2027,83.8 to 99.8 ns,from last bit of a read address to a flash reply by six guesses,simulation,programs/flash_guess.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52278362316
+first answer,asic2027,67.1 to 82.9 ns,from last bit of read id to a flash reply by six guesses,simulation,programs/flash_guess.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52278362316
+first answer,asic2027,216.8 to 231.6 ns,from last bit of a read address to a flash reply by one thread,simulation,programs/flash_plain.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52278362316
+first answer,asic2027,367.4 to 383.3 ns,from last bit of read status to a flash reply by one thread,simulation,programs/flash_plain.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52278362316
 aimed answer,asic2027,0.0 to 16.6 ns,"a change aimed ahead at an edge of a 1 MHz clock, how far off",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 aimed answer,Four harts,20 ns,a reply aimed ahead of a clock edge,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
 output step,asic2027,16.7 ns,least change of a pulse,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
