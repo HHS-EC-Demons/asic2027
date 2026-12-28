@@ -278,3 +278,110 @@ def memory(r):
         wrong += len(bad)
     need(not wrong, f"{wrong} words wrong")
     return "0 words wrong"
+
+
+# ---------------------------------------------------------------- wires
+
+@check("wires", "every known wire to a Raspberry Pi follows both of its ends, on a bare board one jumper is found")
+def wires(r):
+    b, pi, n = r.b, r.pi, r.board["pins"]
+    r.fresh()
+    if pi:
+        pi.free()
+    idle, idle_pi = b.levels(), pi.get() if pi else 0
+    stuck = [r.label(p) for p in range(n) if not idle >> p & 1]
+    r.log("low while nobody drives", stuck, "pi", hex(idle_pi))
+    for p in range(n):
+        b.show(p, "low")
+        low, low_pi = b.levels(), pi.get() if pi else 0
+        b.show(p, "high")
+        high_pi = pi.get() if pi else 0
+        b.show(p, "off")
+        with_p = [q for q in range(n) if q != p and idle >> q & 1 and not low >> q & 1]
+        r.links[p] = [g for g in range(2, 28) if pi and high_pi >> g & 1 and not low_pi >> g & 1]
+        r.pairs += [(p, q) for q in with_p if p < q]
+        if with_p or r.links[p]:
+            r.log("wire", r.label(p), "joins", [r.label(q) for q in with_p], "gpio", r.links[p])
+    r.links = {p: g for p, g in r.links.items() if g}
+    if not pi:
+        if not r.pairs:
+            raise Skip("no jumper wire between two pins, put one from JA1 to JB1")
+        return f"{len(r.pairs)} jumper wires, first joins {r.label(r.pairs[0][0])} and {r.label(r.pairs[0][1])}"
+    back = 0
+    for g in sorted({g for gs in r.links.values() for g in gs}):
+        pi.mode(g, "in")
+        pi.put(g, 0)
+        pi.mode(g, "out")
+        low = b.levels()
+        pi.mode(g, "in")
+        at = {p for p in range(n) if not low >> p & 1 and idle >> p & 1}
+        if at == {p for p in r.links if g in r.links[p]}:
+            back += 1
+        else:
+            r.log("gpio", g, "moves", [r.label(p) for p in at])
+    known = r.board["pi"]
+    moved = {r.label(p): r.links.get(p) for p in known if r.links.get(p) != [known[p]]}
+    r.log("other than its documents say", moved)
+    need(len(r.links) == len(known) and back == len(set(known.values())),
+         f"{len(r.links)} of {len(known)} pins and {back} of {len(set(known.values()))} GPIO follow")
+    swapped = f", {' and '.join(moved)} crossed" if moved else ""
+    return f"{len(r.links)} pins and {back} GPIO follow{swapped}"
+
+
+@check("loop", "uart_tx sends 48 random bytes over a wire to uart_rx at 115200, 460800 and 921600 baud, none wrong")
+def loop(r):
+    b = r.b
+    a, z = r.pairs[0] if r.pairs else (0, 0)
+    for baud in (115200, 460800, 921600):
+        data, got = r.bytes(r.few(48, 16)), []
+        r.fresh()
+        b.show(a, "uo0")
+        b.hear("ui0", z)
+        rx = r.build("uart_rx", BIT=r.bit(baud))
+        r.begin(rx, r.build("uart_tx", at=len(rx.code), BIT=r.bit(baud)))
+        for i in range(0, len(data), 16):
+            b.push(0, data[i:i + 16])
+            got += b.drain(1, len(data[i:i + 16]))
+        r.log("loop", baud, "sent", data.hex(), "got", bytes(v & 255 for v in got).hex())
+        need(bytes(got) == data, f"wrong at {baud} baud")
+    over = f"over a wire from {r.label(a)} to {r.label(z)}" if a != z else "over one pin of this board, no wire found"
+    return f"0 bytes wrong, {over}"
+
+
+@check("edges", "every edge of 16 bytes by uart_tx at 921600 baud and 16 bytes by spi_ctrl is on its exact clock, seen by a recorder on this fpga")
+def edges(r):
+    b, bit, half = r.b, r.bit(921600), 15
+    data = r.bytes(16)
+    r.fresh()
+    r.begin(r.build("uart_tx", BIT=bit))
+    b.record()
+    b.push(0, data[:8])
+    b.push(0, data[8:])
+    r.port.sleep(400 / 921600)
+    seen = [(t, v >> 13 & 1) for t, v in b.recorded()]
+    moves = [e for i, e in enumerate(seen) if i and e[1] != seen[i - 1][1]]
+    odd, at = [], None
+    for t, v in moves:
+        if at is None or t - at >= 10 * bit:        # a new byte begins
+            at = t
+        if (t - at) % bit:
+            odd.append(t - at)
+    lines = [[1, 0, *[d >> i & 1 for i in range(8)], 1] for d in data]
+    want = sum(a != z for bits in lines for a, z in zip(bits, bits[1:]))
+    r.log("edges uart", len(moves), "of", want, "off their clock", odd)
+    need(len(moves) == want and not odd, f"{len(moves)} of {want} serial edges came, {len(odd)} off")
+    r.fresh()
+    for i in (0, 1, 3):
+        b.hear(f"uio{i}", 24 + i)
+        b.show(24 + i, f"uio{i}")
+    r.begin(r.build("spi_ctrl", HALF=half))
+    b.record()
+    r.spi(data)
+    seen = b.recorded()
+    rise = [t for (_, u), (t, v) in zip(seen, seen[1:]) if not u >> 3 & 1 and v >> 3 & 1]
+    fall = [t for (_, u), (t, v) in zip(seen, seen[1:]) if u >> 3 & 1 and not v >> 3 & 1]
+    high = [f - e for e, f in zip(rise, fall)]
+    r.log("edges spi", len(rise), "rises", "clocks high", sorted(set(high)), "from rise to rise",
+          sorted({b - a for a, b in zip(rise, rise[1:])}))
+    need(len(rise) == 128 and set(high) == {half}, f"{len(rise)} clocks, high for {sorted(set(high))}")
+    return f"{len(moves)} serial and {len(rise) + len(fall)} SPI edges, none off"
