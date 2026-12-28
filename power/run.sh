@@ -14,7 +14,7 @@ one() {                         # load, MHz, ns before a dump
   cd "$root/test"
   LOAD=$1 MHZ=$2 FROM=$3 LONG=$LONG PYTHONPATH=$root/power GATES=yes PDK=ihp-sg13cmos5l PDK_ROOT=/home/runner/pdk \
     VERILOG_SOURCES="$root/power/dump.v" COMPILE_ARGS="-s dump" COCOTB_TEST_MODULES=loads \
-    make SIM_BUILD="$dir/build" COCOTB_RESULTS_FILE="$dir/results.xml" \
+    make FST= SIM_BUILD="$dir/build" COCOTB_RESULTS_FILE="$dir/results.xml" \
     PLUSARGS="+vcd=$dir/all.vcd +from=$3" > "$dir/log" 2>&1 || true
   python3 -m cocotb_tools.check_results "$dir/results.xml" || { tail -60 "$dir/log"; exit 1; }
   python3 "$root/power/cut.py" "$dir/all.vcd" $LONG > "$dir/cut.vcd"
