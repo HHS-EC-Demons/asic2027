@@ -80,6 +80,8 @@ def main():
         json.dump({"creator": "pads.py", "modules": {name: top}}, f)
     with open(header, "w") as f:
         f.write(f"// written by pads.py\nstatic const int PADS = {len(pads)};\n")
+        for i, (port, bit) in enumerate(pads):
+            f.write(f"// pad {i} {port}{f'[{bit}]' if pads.count((port, 1)) else ''}\n")
         first = {port: i for i, (port, bit) in enumerate(pads) if bit == 0}
         for port in [*USED, "flash_clk"]:
             f.write(f"static const int P_{port} = {first.get(port, -1)};\n")
