@@ -9,6 +9,7 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 | We tried | We saw |
 |---|---|
 | UART, SPI, I2C, USB, Ethernet, JTAG, SWD, PS/2 and CAN on four wires in any order, with name, wires and rate unknown | one program names all nine, `programs/nine.s` |
+| A silent debug port, flash and sensor on eight wires in random order | one program talks to all three and names each wire, `programs/probe.s` |
 | 33 protocols we had no program for, with our source frozen | 33 of 33 work, `docs/protocols.md` |
 | Low speed USB and 10BASE-T Ethernet on chip | a keyboard, a host and a node which answers ping |
 | An SPI flash with six answers prepared before a command ends | 11.49 MHz, against 2.84 MHz with one thread |
@@ -31,6 +32,7 @@ python3 tools/asm.py programs/uart_tx.s                      # assemble a progra
 cd test && make -B                                           # basic tests
 cd test && make -B COCOTB_TEST_MODULES=test_identify         # name unknown devices
 cd test && make -B COCOTB_TEST_MODULES=test_nine             # name nine protocols
+cd test && make -B COCOTB_TEST_MODULES=test_probe            # find silent devices
 cd test && make -B GATES=yes                                 # final gates, needs gate_level_netlist.v
 cd formal && sby -f core.sby prove                           # proofs, needs oss-cad-suite
 python3 formal/plant.py                                      # plant bugs, each must break a proof
