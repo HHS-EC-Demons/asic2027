@@ -34,5 +34,5 @@ export const INSIDE = {
   helper: ["Helper", "14 helpers work at once, and this is one"],
 };
 
-// one part of each kind, our chip first, our next button goes through all of these
-export const KINDS = Object.keys(THINGS);
+// one of each kind, our chip and all it holds first, our next button goes through all of these
+export const KINDS = ["chip", ...Object.keys(INSIDE), ...Object.keys(THINGS).slice(1)];

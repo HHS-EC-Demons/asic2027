@@ -4,7 +4,7 @@ import { load } from "./load.js";
 import * as loading from "./loading.js";
 import { dots } from "./number.js";
 import { written } from "./pad.js";
-import { INSIDE, THINGS } from "./things.js";
+import { INSIDE, KINDS, THINGS } from "./things.js";
 
 const LATER = 1200; // milliseconds after our chip is open until its layout gets ready, by then our camera stands still
 const $ = (id) => document.getElementById(id), where = document.body.dataset;
@@ -40,7 +40,8 @@ function ask(across) {
 
 // ---- every part once more as a real button, or as plain words below a picture ----
 function list() {
-  $("parts").replaceChildren(...[...Object.entries(THINGS), ...Object.entries(INSIDE)].map(([kind, [name, text]]) => {
+  $("parts").replaceChildren(...KINDS.map((kind) => {
+    const [name, text] = THINGS[kind] ?? INSIDE[kind];
     const line = document.createElement("li"), title = document.createElement(bench ? "button" : "b");
     title.textContent = name;
     if (bench) Object.assign(title, { type: "button" }).dataset.kind = kind;
