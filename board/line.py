@@ -10,11 +10,10 @@ import sys
 import termios
 import time
 
-BAUD = 3000000
 TIOCGSERIAL, TIOCSSERIAL = 0x541E, 0x541F           # linux
 TCGETS2, TCSETS2, BOTHER = 0x802C542A, 0x402C542B, 0x1000
 IOSSIOSPEED = 0x80085402                            # macos
-MAGIC = 0x2027
+MAGIC = b"\x20\x27\1"     # and version of our bridge
 
 # what a board pin may show and where a chip input may listen, numbers as in bench.v
 SHOW = {"off": 0, "low": 1, "high": 2, "serial": 3, "pin0": 4, "pin1": 5, "pin2": 6, "pin3": 7,
@@ -41,7 +40,7 @@ class Port:
         self.fd = os.open(path, os.O_RDWR | os.O_NOCTTY | os.O_NONBLOCK)
         if sys.platform == "linux":
             self.quick()
-        self.set(BAUD)
+        self.set(1000000)
         termios.tcflush(self.fd, termios.TCIOFLUSH)
 
     def quick(self):
@@ -137,18 +136,20 @@ class Bench:
         if got != data[:1]:
             raise Lost(f"command {data[:1]} gave {got}, press reset and start again")
 
-    def hello(self):
-        """who is there, whatever state our bridge was in"""
-        self.port.set(BAUD)
-        self.port.sleep(self.port.rest)
-        while self.port.read(4096, self.port.gap):
-            pass
-        got = self.ask(b"V", 12)
-        magic, version, board, khz, slots, pins, commit = struct.unpack(">HBBHBBI", got)
-        if magic != MAGIC or version != 1:
-            raise Lost(f"{got.hex()} is no answer of our bridge, load our bitstream first")
-        self.khz, self.slots, self.pins, self.board, self.commit = khz, slots, pins, board, f"{commit:08x}"
-        return self
+    def hello(self, bauds):
+        """who is there, whatever state our bridge was in, at one of these rates"""
+        for self.baud in bauds:
+            self.port.set(self.baud)
+            self.port.sleep(self.port.rest)
+            while self.port.read(4096, self.port.gap):
+                pass
+            self.port.write(b"V")
+            got = self.port.read(12, self.port.wait)
+            if len(got) == 12 and got[:3] == MAGIC:
+                _, self.board, self.khz, self.slots, self.pins, commit = struct.unpack(">3sBHBBI", got)
+                self.commit = f"{commit:08x}"
+                return self
+        raise Lost(f"no answer of our bridge, last bytes were {got.hex() or 'none'}, load our bitstream first")
 
     def show(self, pin, what):
         self.shown[pin] = what

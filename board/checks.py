@@ -19,7 +19,7 @@ def asset(name):
     if os.path.isfile(HERE):
         with zipfile.ZipFile(HERE) as z:
             return z.read(name)
-    for base in (HERE, os.path.join(HERE, "build"), os.path.join(HERE, "..")):
+    for base in (HERE, os.path.join(HERE, "..")):
         if os.path.exists(os.path.join(base, name)):
             with open(os.path.join(base, name), "rb") as f:
                 return f.read()
@@ -29,7 +29,6 @@ def asset(name):
 if not os.path.isfile(HERE):
     sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 import asm  # noqa: E402
-import line  # noqa: E402
 
 # programs this script loads, each with its constants that hold a time, given for 60 mhz
 PROGRAMS = {
@@ -47,10 +46,16 @@ SERIAL_IN, SERIAL_OUT = 60, 61
 FLASH = {"cs": 32, "mosi": 33, "sck": 34, "miso": 35, "wp": 36, "hold": 37}
 PHY = {"mdc": 38, "mdio": 39, "reset": 40}
 
-SOCKET = [1, 2, 3, 4, 7, 8, 9, 10]
 CHICAGO = dict(zip(range(24), [8, 10, 9, 11, 19, 21, 20, 18, 7, 10, 9, 11, 26, 13, 3, 2,
                                16, 14, 15, 17, 4, 12, 5, 6]))
-BOARDS = {1: {"name": "arty a7 35t", "load": "arty", "pins": 32, "flash": (0x18,), "phy": True, "pi": CHICAGO}}
+ADELAIDE = {0: 3, 1: 4}
+SOCKETS = [f"J{j}{n}" for j in "ABCD" for n in (1, 2, 3, 4, 7, 8, 9, 10)]
+# number of a board in its bitstream, serial rate, names of pins, last byte of a flash id, wires to a raspberry pi
+BOARDS = {
+    1: {"name": "arty", "baud": 3000000, "pins": SOCKETS, "flash": 0x18, "phy": True, "pi": CHICAGO},
+    2: {"name": "basys3", "baud": 3000000, "pins": SOCKETS, "flash": 0x16, "phy": False, "pi": {}},
+    3: {"name": "acorn", "baud": 1000000, "pins": ["J5", "H5"], "flash": 0x19, "phy": False, "pi": ADELAIDE},
+}
 MAKERS = {0x01: "spansion", 0x20: "micron", 0xC2: "macronix", 0xEF: "winbond", 0x9D: "issi"}
 
 # 16 rows of 16 dots, leftmost dot is a high bit, as in test/test_number.py
@@ -175,7 +180,7 @@ class Run:
             port.set(baud, **form)
             port.write(data)
             got = port.read(back, max(4 * port.gap, 40 / baud)) if back else b""
-            port.set(line.BAUD)
+            port.set(self.b.baud)
             return got
 
         size = 10 + (form.get("parity", "N") != "N") + form.get("stop", 1) - 1
@@ -199,8 +204,12 @@ class Run:
                 return pin
         raise Skip(f"no wire from GPIO{g} was found")
 
+    def wired(self, *gs):
+        """true if all these pins of a Raspberry Pi reach our fpga"""
+        return bool(self.pi) and all(any(g in found for found in self.links.values()) for g in gs)
+
     def label(self, pin):
-        return f"J{'ABCD'[pin // 8]}{SOCKET[pin % 8]}"
+        return self.board["pins"][pin]
 
 
 def others(a):
@@ -284,7 +293,7 @@ def memory(r):
 
 @check("wires", "every known wire to a Raspberry Pi follows both of its ends, on a bare board one jumper is found")
 def wires(r):
-    b, pi, n = r.b, r.pi, r.board["pins"]
+    b, pi, n = r.b, r.pi, len(r.board["pins"])
     r.fresh()
     if pi:
         pi.free()
@@ -305,7 +314,7 @@ def wires(r):
     r.links = {p: g for p, g in r.links.items() if g}
     if not pi:
         if not r.pairs:
-            raise Skip("no jumper wire between two pins, put one from JA1 to JB1")
+            raise Skip(f"no jumper wire between two pins of {r.board['pins'][0]} to {r.board['pins'][-1]}")
         return f"{len(r.pairs)} jumper wires, first joins {r.label(r.pairs[0][0])} and {r.label(r.pairs[0][1])}"
     back = 0
     for g in sorted({g for gs in r.links.values() for g in gs}):
@@ -455,7 +464,7 @@ def flash(r):
     table = r.spi(b"\x5a\0\0\0\0" + bytes(8))[5:]
     r.log("flash ids", [i.hex() for i in ids], "start", first.hex(), "again", again.hex(), "table", table.hex())
     maker, size = ids[0][0], ids[0][2]
-    need(len(set(ids)) == 1 and maker in MAKERS and size in r.board["flash"], f"id {ids[0].hex()}")
+    need(len(set(ids)) == 1 and maker in MAKERS and size == r.board["flash"], f"id {ids[0].hex()}")
     need(first == again, "two reads differ")
     return f"{MAKERS[maker]}, id {ids[0][:3].hex()}, {1 << size - 20} MB, table {table[:4]}"
 
@@ -493,10 +502,10 @@ def phy(r):
 
 def join_i2c(r, scl="uio2", sda="uio3"):
     r.pi.free()
-    r.b.join(scl, r.of_pi(3))
-    r.b.join(sda, r.of_pi(2))
-    r.pi.mode(2, "alt")
-    r.pi.mode(3, "alt")
+    r.b.join(scl, r.of_pi(r.pi.scl))
+    r.b.join(sda, r.of_pi(r.pi.sda))
+    r.pi.mode(r.pi.sda, "alt")
+    r.pi.mode(r.pi.scl, "alt")
 
 
 def join_spi(r, cs="uio0", mosi="uio1", miso="uio2", sck="uio3"):
@@ -645,6 +654,7 @@ def debugger(r, kind, clock, data, back, *commands):
 def openocd(r):
     b, pi = r.b, r.pi
     tms, tdi, tdo, tck = 19, 21, 20, 18
+    r.of_pi(tck)
     r.fresh()
     pi.free()
     for g, wire in ((tms, "uio0"), (tdi, "uio1"), (tck, "uio3")):
@@ -702,8 +712,8 @@ def name_i2c(r, turn):
         ("uio2", "uio4"), ("uio3", "uio5"), ("bset x, 3,", "bset x, 5,"), ("st x, [z]", "st x, [z+64]"),
         ("ld io, [z]", "ld io, [z+64]")])
     join_i2c(r, "uio4", "uio5")
-    r.b.hear(f"uio{scl}", r.of_pi(3))
-    r.b.hear(f"uio{sda}", r.of_pi(2))
+    r.b.hear(f"uio{scl}", r.of_pi(r.pi.scl))
+    r.b.hear(f"uio{sda}", r.of_pi(r.pi.sda))
     r.begin(regs, ident)
     reg, data = r.rnd.randrange(12), r.bytes(3)
     ok = r.pi.i2c(0x50, bytes([reg]) + data) is not None
@@ -715,9 +725,11 @@ def name_i2c(r, turn):
     return ("i2c", scl, sda), say, f"i2c, clock uio{scl} data uio{sda}"
 
 
-@check("names", "identify names protocol, wires and rate of each unknown sender and loses no byte, 8 serial, then 8 SPI and 8 I2C by a Raspberry Pi")
+@check("names", "identify names protocol, wires and rate of each unknown sender and loses no byte, 8 serial, then 8 SPI and 8 I2C where a Raspberry Pi has those wires")
 def names(r):
-    kinds = [name_uart] + ([name_spi, name_i2c] if r.pi and r.links else [])
+    kinds = [name_uart] + [name_spi] * r.wired(8, 9, 10, 11)
+    if r.pi and r.wired(r.pi.sda, r.pi.scl):
+        kinds.append(name_i2c)
     right = {}
     for turn in range(8):
         for kind in kinds:
@@ -885,7 +897,7 @@ def soon(r, pattern, seconds):
 
 @check("linux-eeprom", "stock Linux driver at24 takes i2c_eeprom for a 24c02, and writes and reads 32 random bytes with none wrong", pi=True, real=True)
 def linux_eeprom(r):
-    bus, data = "/sys/bus/i2c/devices/i2c-1", r.bytes(32)
+    bus, data = f"/sys/bus/i2c/devices/i2c-{r.pi.bus}", r.bytes(32)
     r.fresh()
     r.begin(r.build("i2c_eeprom", BUSY=2))
     join_i2c(r)
@@ -893,7 +905,7 @@ def linux_eeprom(r):
         raise Skip("this kernel has no at24")
     root(r, "sh", "-c", f"echo 24c02 0x50 > {bus}/new_device")
     try:
-        path = soon(r, "/sys/bus/i2c/devices/1-0050/eeprom", 3)
+        path = soon(r, f"/sys/bus/i2c/devices/{r.pi.bus}-0050/eeprom", 3)
         need(path, "at24 found no part")
         need(root(r, "dd", f"of={path}", "bs=32", "seek=2", input=data) is not None, "at24 could not write")
         got = root(r, "cat", path)
@@ -905,9 +917,11 @@ def linux_eeprom(r):
 
 @check("linux-1wire", "stock Linux driver w1_therm finds ds18b20 by its number and reads 21.5 degrees", pi=True, real=True)
 def linux_onewire(r):
-    g = 18
+    g = r.pi.one
+    r.of_pi(g)
     r.fresh()
     r.pi.free()
+    r.pi.release()
     r.b.polynomial(1, 0x8C)
     prog = r.build("ds18b20")
     prog.data.update({0: 0xE728, 1: 0xC5D6, 2: 0x00B4, 3: 0, 4: 0x0158})      # 28 and b4c5d6e7, 21.5 degrees
@@ -937,9 +951,11 @@ def linux_onewire(r):
 
 @check("linux-dht", "stock Linux driver dht11 reads 21.5 degrees and 45.3 percent from dht22_sensor within 10 tries, and never another value", pi=True, real=True)
 def linux_dht(r):
-    g = 18
+    g = r.pi.one
+    r.of_pi(g)
     r.fresh()
     r.pi.free()
+    r.pi.release()
     prog = r.build("dht22_sensor")
     prog.data.update({0: 453, 1: 215})
     r.b.join("uio0", r.of_pi(g))
