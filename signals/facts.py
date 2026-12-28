@@ -11,8 +11,9 @@ NOW = {"frames": 2, "in a byte": 8, "at an end": 3}
 CUT = 131071 / 60e6         # seconds of a rest which our tape keeps
 
 
-def longest(kind, baud=0):
+def longest(kind, baud=None):
     """ms of tape time in a longest round of our newest program, 512 ticks of its watch"""
+    baud = baud or 0
     ticks = 6250 if kind in ("jtag", "swd") or 9600 <= baud <= 38400 and baud != 31250 else 1563 if baud in (31250, 250000, 500000) else 3125
     return 512 * ticks / 60e3
 
