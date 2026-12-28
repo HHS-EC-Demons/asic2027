@@ -43,8 +43,9 @@ struct Search {
   Play p;
   size_t at = 0, seen = 0, sweep = 0, tried = 0;
   int name = -1;                // what our chip says
-  long begun = -1, named = 0, quiet = 0;
+  long begun = 0, named = 0, quiet = 0, dry = 0;
   bool over = false, rested = false;
+  enum { STOP, EMPTY, LOAD, LISTEN } step = STOP;
   vector<uint16_t> words;       // all that comes after a name
   struct Sent {
     double from, to;
@@ -62,7 +63,7 @@ struct Search {
     return at == lib.programs.size() || quiet > most;
   }
   // a host loads one program after another, all of them up to 3 times
-  void open(bool stop) {
+  void open() {
     if (useless()) {
       at = quiet = 0;
       if (++sweep == (needs ? 3 : 1)) {
@@ -70,11 +71,8 @@ struct Search {
         return;
       }
     }
-    auto &q = p.w.host.first;
-    if (stop) q.push_back({0x70, 0x3fff});
-    for (auto &f : lib.programs[at].frames) q.push_back(f);
-    begun = -1;
-    rested = false;
+    p.w.host.first.push_back({0x70, 0x3fff});
+    step = STOP;
     tried++;
   }
   void look() {
@@ -84,13 +82,18 @@ struct Search {
       for (; seen < h.got.size(); seen++) words.push_back(h.got[seen]);
       return;
     }
-    if (!h.first.empty()) {
-      seen = h.got.size();
-      return;
-    }
-    if (begun < 0) begun = p.w.now;
+    if (step != LISTEN) seen = h.got.size();
+    if (!h.first.empty()) return;
     auto &now = lib.programs[at];
-    if (seen < h.got.size()) {
+    if (step == STOP) {
+      dry = h.dry, step = EMPTY;
+    } else if (step == EMPTY) {
+      if (h.dry == dry) return;                 // words of a program before are still in queue 1
+      for (auto &f : now.frames) h.first.push_back(f);
+      step = LOAD;
+    } else if (step == LOAD) {
+      begun = p.w.now, rested = false, step = LISTEN;
+    } else if (seen < h.got.size()) {
       int k = h.got[seen++];
       if (k == 0xffff) {
         if (!rested) begun = p.w.now;
@@ -100,11 +103,11 @@ struct Search {
         name = now.names[k - 1];
         named = p.w.now;
       } else {
-        at++, open(false);
+        at++, open();
       }
     } else if (p.w.now - begun > (rested ? now.limit : now.first)) {
       if (!rested) quiet += now.first;
-      at++, open(true);
+      at++, open();
     }
   }
 
@@ -176,7 +179,7 @@ struct Search {
     w.reset();
     for (int i = 0; i < w.wires; i++) w.drive(w.now, i, w.idle[i]);
     w.each = [this] { look(); };
-    open(false);
+    open();
     p.end = w.now;
     int after = 0;
     for (int i = 0; !over && after < 4; i++) {

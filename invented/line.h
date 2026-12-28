@@ -30,6 +30,7 @@ struct Host {
   vector<int> tx;       // bits of one frame
   vector<int> rx;
   size_t at = 0;
+  long dry = 0;         // how often queue 1 was empty
   int phase = 0, rest = 0, task = 0;
   bool empty = false, on = false;
 
@@ -82,6 +83,8 @@ struct Host {
               bits(tx, 0, 24);      // another word may be there
               return ui;
             }
+          } else {
+            dry++;
           }
         }
         finish();
