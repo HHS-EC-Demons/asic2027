@@ -44,7 +44,13 @@ class Port:
         if sys.platform == "linux":
             self.quick()
         self.set(1000000)
-        termios.tcflush(self.fd, termios.TCIOFLUSH)
+        self.tell(termios.tcflush, termios.TCIOFLUSH)
+
+    def tell(self, f, *args):
+        try:
+            f(self.fd, *args)
+        except termios.error as e:
+            raise Lost(f"{self.path} gave {e.args[1]}, plug this board in again or name a serial device with --port")
 
     def quick(self):
         """1 ms instead of 16 ms before a short answer arrives"""
@@ -62,8 +68,8 @@ class Port:
         flags |= {"N": 0, "E": termios.PARENB, "O": termios.PARENB | termios.PARODD}[parity]
         flags |= termios.CSTOPB if stop == 2 else 0
         chars = [b"\0"] * termios.NCCS
-        termios.tcsetattr(self.fd, termios.TCSANOW,
-                          [0, 0, flags | termios.B9600, 0, termios.B9600, termios.B9600, chars])
+        self.tell(termios.tcsetattr, termios.TCSANOW,
+                  [0, 0, flags | termios.B9600, 0, termios.B9600, termios.B9600, chars])
         if sys.platform == "linux":
             now = list(struct.unpack("IIII20sII", fcntl.ioctl(self.fd, TCGETS2, bytes(44))))
             now[2] = now[2] & ~0x100F | BOTHER
@@ -73,7 +79,7 @@ class Port:
             fcntl.ioctl(self.fd, IOSSIOSPEED, struct.pack("Q", baud))
 
     def drain(self):
-        termios.tcdrain(self.fd)
+        self.tell(termios.tcdrain)
 
     def write(self, data):
         data = memoryview(bytes(data))
