@@ -77,3 +77,45 @@ class Check:
         if self.negate:
             state = -state
         return (state ^ self.xor) & self.mask
+
+
+def flip(v, bits):
+    return sum((v >> i & 1) << (bits - 1 - i) for i in range(bits))
+
+
+def number(text):
+    try:
+        return int(text, 0)
+    except ValueError:
+        raise Mistake(f"{text or 'nothing'} is no number") from None
+
+
+def terms(text, names):
+    """splits a sum such as status+1 or memory[place]^0x55"""
+    out = []
+    op = "+"
+    for t in re.findall(r"memory\[[^]]*\]|\w+|\S", text):
+        if t in "+-^":
+            op = t
+            continue
+        if t[0].isdigit():
+            term = number(t)
+        elif t.startswith("memory["):
+            term = ("memory", terms(t[7:-1], names))
+        elif t in names:
+            term = ("field", t)
+        else:
+            raise Mistake(f"{t} is no field of send")
+        out.append((op, term))
+    if not out:
+        raise Mistake("nothing stands after =")
+    return out
+
+
+def names_in(expr):
+    """fields an answer depends on"""
+    out = set()
+    for _, term in expr:
+        if isinstance(term, tuple):
+            out |= names_in(term[1]) if term[0] == "memory" else {term[1]}
+    return out
