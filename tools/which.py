@@ -144,3 +144,72 @@ def certain(s, fields):
         if s.parity is not None:
             change += times * (f.bits // s.char if s.char else 1)
     return alike, change
+
+
+class Guess(Maker):
+    """hears frames as a device does, and answers on that same wire, a claim which fails ends it"""
+
+    def __init__(self, text, tag, slot=None):
+        self.text, self.tag, self.slot = text, tag, slot
+        s = Sheet(text)
+        self.heard = s.send + (s.reply if s.reply and "back" not in s.wires else [])
+        sure = [certain(s, s.send)] + ([certain(s, s.reply)] if self.heard != s.send else [])
+        alike, change = sum(a for a, _ in sure), sum(c for _, c in sure)
+        self.frames = 1 if alike + change >= SURE else ceil((SURE - alike) / change) if change else MOST + 1
+        if self.frames > MOST:
+            raise Limit(f"a frame holds {alike + change} bits which have to be right, too few for a name")
+        super().__init__(s, "device")
+        if self.speed < 4:
+            raise Limit(f"too fast, a guess has to catch up at 4 clocks per clock, and this one stands {self.speed}")
+        self.pair = False
+        c = self.code
+        c.uneven = False
+        pause = getattr(c, "pause", 1.5 * c.t if s.code == "clock" and not s.select else 0)
+        if s.pulse and s.lead:
+            pause += 0.5 * s.lead[1] * c.t
+        self.slow = pause > LONGEST             # no delay lasts so long, so an edge which never comes ends no guess
+        if self.slow:
+            c.settled = lambda: None
+            if s.code == "clock":
+                c.hear = lambda n: Line.hear(c, n)
+        self.poly = flip(s.check.poly, s.check.bits) if s.check and s.check.kind == "crc" else 0
+        self.write()
+
+    def name(self, stem):
+        self.labels += 1
+        return f"{stem}_{self.tag}_{self.labels}"
+
+    def cell(self, name, words=1):
+        if name not in self.cells:
+            free = [k for k in range(OWN) if f"my+{k}" not in self.cells.values()]
+            if not free:
+                raise Limit(f"a guess has {OWN} words of its own, too few")
+            self.cells[name] = f"my+{free[0]}"
+        return self.cells[name]
+
+    def places(self, f, what, n):
+        return [f"[{self.cell((f, what, i))}]" for i in range(n)]
+
+    def count_ahead(self):
+        """a guess sends no answer"""
+
+    def word(self, f):
+        super().word(f)
+        if f.name and f.value is None:
+            for place in self.halves(f) if f.bits > 16 else [None]:
+                if place:
+                    self.op(f"ld y, {place}")
+                self.op("jal q, tell")
+            self.lose("p", "q")
+
+    def crc(self, check, n):
+        """n bits of y enter a crc in x, our chip steps two polynomials and a program all others"""
+        if self.slot is not None:
+            at = len(self.lines)
+            super().crc(check, n)
+            if self.slot:
+                self.lines[at:] = [re.sub(r"(crc \w, \d)", r"\1, slot1", line) for line in self.lines[at:]]
+            return
+        self.op(*(["xor x, y"] if check.refin else [f"rev q, y, {n}", "xor x, q"]))
+        self.op(f"mov p, {n}", "jal q, steps")
+        self.lose("p", "q", "y")
