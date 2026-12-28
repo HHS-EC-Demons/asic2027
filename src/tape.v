@@ -94,7 +94,7 @@ module tape (
         mptr <= fresh ? wr1 : past ? rd : wr;
         moff <= fresh ? 17'd0 : past ? off : dt;
         mlv  <= fresh ? lv_n : past ? tl : lv;
-        mlw  <= ~past ? lv : looked ? tl : tw;
+        mlw  <= fresh ? lv_n : ~past ? lv : looked ? tl : tw;
         marked <= ~(heard & loses);
       end else if (~ok) marked <= 1'b0;
       if (loses) lost <= 1'b1;
@@ -143,7 +143,7 @@ module tape (
       live <= 1'b0;
     end else begin
       tn <= tn + {8'd0, tn_step};
-      if (moves) tw <= tl;
+      if (moves) tw <= fresh & (live | catch_up) ? lv_n : tl;  // other wires are no edge
       get <= fetch;
       if (get) begin
         e  <= q;

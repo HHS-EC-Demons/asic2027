@@ -2054,6 +2054,18 @@ for at in 2060, 2079, 2080, 2081, 2100:
 gone:   mov x, 2
         st x, [0]
 """, {"ui0": [40 + 4 * i for i in range(600)], "ui1": [at]}, end=3000)
+ask("a first mark is no edge", """
+        spawn other
+        wire in=tape0 ck=tape0  # shows uio0, which is high
+        mode tape
+        do 1 { edge: }
+        mov x, t
+        st x, [0]
+        halt
+other:  mov p, 100
+        do 1 { p: }
+        mark ui0                # which is low
+""", {"ui0": [400]})
 ask("an edge right after a last event", """
         wire in=tape0 ck=tape0
         mode tape
