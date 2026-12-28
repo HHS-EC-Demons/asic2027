@@ -45,11 +45,11 @@ def value(seed):
     return json.loads(got)["randomness"]
 
 
-def frames(prog, poly):
+def frames(prog, *polys):
     """what a host sends to load and start a program"""
     code = [h for w in prog.code for h in (w & 0xFFFF, w >> 16)]
     out = [[0x10, 0, *code]] + [[0x20, a, v] for a, v in prog.data.items()]
-    return out + [[0xA0, 0, poly, 0], [0x60, 0]]
+    return out + [[0xA0, 0] + [h for p in polys for h in (p, 0)], [0x60, 0]]
 
 
 def bench(i, text, wrong):
