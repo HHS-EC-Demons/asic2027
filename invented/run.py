@@ -89,6 +89,9 @@ def play(a):
     with open(a.out, "w") as f:
         for i in sorted(known):
             f.write(json.dumps({**known[i], "seed": seed}) + "\n")
+    for i in sorted(known):
+        if verdict(known[i]) == "wrong":
+            tell(known[i])
     print(f"{len(known)} protocols of part {a.part} are in {a.out}")
     if bad:
         sys.exit(f"bench ended with {bad}, read its text above")
@@ -102,6 +105,21 @@ def verdict(r):
     if r["stopped"]:
         return "stopped"
     return "works" if all(r[f"{role} control"] for role in ROLES) else "wrong"
+
+
+def tell(r):
+    """what happened to one protocol"""
+    v = verdict(r)
+    print(f"\n{v} {r['id']}")
+    for role in ROLES:
+        if role in r["stopped"]:
+            print(f"  {role} stopped, {r['stopped'][role]}")
+        elif r.get(role, "nothing came back"):
+            print(f"  {role} wrong, {r.get(role, 'nothing came back')}")
+        elif not r[f"{role} control"]:
+            print(f"  {role} control with a wrong {r['spoiled'][role]} stayed unnoticed")
+    if v == "wrong":
+        print("  " + r["text"].rstrip().replace("\n", "\n  "))
 
 
 def features(text):
@@ -146,18 +164,8 @@ def table(a):
         print(f"{n:5} {k}")
     for v in ("wrong", "stopped"):
         for r in rows:
-            if verdict(r) != v:
-                continue
-            print(f"\n{v} {r['id']}")
-            for role in ROLES:
-                if role in r["stopped"]:
-                    print(f"  {role} stopped, {r['stopped'][role]}")
-                elif r.get(role, "nothing came back"):
-                    print(f"  {role} wrong, {r.get(role, 'nothing came back')}")
-                elif not r[f"{role} control"]:
-                    print(f"  {role} control with a wrong {r['spoiled'][role]} stayed unnoticed")
-            if v == "wrong":
-                print("  " + r["text"].rstrip().replace("\n", "\n  "))
+            if verdict(r) == v:
+                tell(r)
 
 
 def main():
