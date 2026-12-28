@@ -876,6 +876,9 @@ def names(r):
 
 def nine_uart(r, place):
     wire, data = r.rnd.randrange(4), r.bytes(40)
+    if NINE_BAUDS[place] < 4800:                # a replay keeps 131071 clocks of a rest, 2.6 bits at our slowest rate
+        calm = [v for v in range(256) if not {"000", "111"} & {f"1{v:08b}0"[i:i + 3] for i in range(8)}]
+        data = bytes(r.rnd.choice(calm) for _ in range(40))
     baud = NINE_BAUDS[place] * r.b.khz // 60000
     r.b.hear(f"uio{wire}", SERIAL_IN)
     yield f"serial at {baud} baud on uio{wire}"
@@ -934,7 +937,7 @@ def nine_said(got):
     return NINE[got[0]], (w >> 10 & 31) - 20, (w >> 5 & 31) - 20, w & 31, w >> 15
 
 
-@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 15 serial rates, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires")
+@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 15 serial rates of which 2 with no level over 2 bits long, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires")
 def nine(r):
     rates = NINE_BAUDS if r.real else [*r.rnd.sample(range(5), 2), r.rnd.choice([9, 10])]    # a slow one takes too long
     turns = [(nine_uart, i) for i in rates]
@@ -947,7 +950,7 @@ def nine(r):
         what = next(talk)
         start_nine(r)
         want, data = next(talk)
-        got = r.b.drain(1, 2 + len(data), wait=r.port.long)
+        got = r.b.drain(1, 2 + len(data), wait=r.few(r.port.long, 5000 / r.b.khz))      # a rare rate comes last
         said = nine_said(got)
         ok = said == want and got[2:] == data
         r.log("nine", what, "said", said, "right" if ok else "wrong", "sent", data, "got", got[2:])
