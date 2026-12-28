@@ -152,6 +152,8 @@ def case(kind, seed, late, noise, ms=40, long=0):
 
 def one(job):
     args, kind, seed, late, noise = job
+    if args.bauds:
+        BAUD[:] = map(int, args.bauds.split(","))
     at, end, truth, how = case(kind, seed, late, noise, args.ms, args.long and seed % 2)
     reader = readers.READERS[args.reader]
     words, _, _ = replay.play(args, replay.frames(reader, args.program), numpy.array(at, "u8"), end)
@@ -203,6 +205,7 @@ def main():
     p.add_argument("--long", type=int, default=0, help="1 for long messages in every second case")
     p.add_argument("--most", type=int, default=-1, help="words until a play stops")
     p.add_argument("--kinds", default="", help="a few kinds with commas")
+    p.add_argument("--bauds", default="", help="other rates of a uart with commas")
     p.add_argument("--reader", default="nine", choices=readers.READERS)
     p.add_argument("--program", help="another program file which answers in this reader's words")
     p.add_argument("--play", default=str(replay.HERE / "obj" / "play"))
