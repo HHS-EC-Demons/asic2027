@@ -224,8 +224,45 @@ function swd(sim, choice, bytes, say) {
   };
 }
 
-export const DEVICES = { uart, spi, i2c, usb, ethernet, jtag, swd };
-export const MOST = { uart: 40, spi: 48, i2c: 32, usb: 32 }; // letters of a message, others have none
+// keys of scan code set 2, a capital letter or a mark above a digit needs shift
+const PLAIN = "abcdefghijklmnopqrstuvwxyz0123456789 -=,./;'";
+const CODES = [0x1c, 0x32, 0x21, 0x23, 0x24, 0x2b, 0x34, 0x33, 0x43, 0x3b, 0x42, 0x4b, 0x3a, 0x31, 0x44, 0x4d, 0x15, 0x2d, 0x1b, 0x2c, 0x3c, 0x2a,
+  0x1d, 0x22, 0x35, 0x1a, 0x45, 0x16, 0x1e, 0x26, 0x25, 0x2e, 0x36, 0x3d, 0x3e, 0x46, 0x29, 0x4e, 0x55, 0x41, 0x49, 0x4a, 0x4c, 0x52];
+const SHIFTED = "ABCDEFGHIJKLMNOPQRSTUVWXYZ)!@#$%^&*( _+<>?:\"";
+const SHIFT = 0x12, UP = 0xf0;
+export const typed = (b) => PLAIN.includes(letter(b)) || SHIFTED.includes(letter(b));
+
+function ps2(sim, choice, bytes, say) {
+  const put = wires(sim, choice, { clk: 1, dat: 1 }), beat = 15 * US;
+  function* send(code, text) {
+    say(code, text);
+    const bits = low(code, 8);
+    for (const b of [0, ...bits, 1 - odd(bits), 1]) {
+      put("dat", b);
+      yield beat;
+      put("clk", 0);
+      yield 2 * beat;
+      put("clk", 1);
+      yield beat;
+    }
+    yield 150 * US;
+  }
+  return function* () {
+    for (const b of bytes) {
+      const i = PLAIN.indexOf(letter(b)), code = CODES[i < 0 ? SHIFTED.indexOf(letter(b)) : i];
+      if (i < 0) yield* send(SHIFT);
+      yield* send(code, letter(b));
+      yield* send(UP);
+      yield* send(code);
+      if (i >= 0) continue;
+      yield* send(UP);
+      yield* send(SHIFT);
+    }
+  };
+}
+
+export const DEVICES = { uart, spi, i2c, usb, ethernet, jtag, swd, ps2 };
+export const MOST = { uart: 40, spi: 48, i2c: 32, usb: 32, ps2: 16 }; // letters of a message, others have none
 export const PAUSE = 0.3 * MS; // before a device says its message again
 
 // what a right name looks like
@@ -238,6 +275,7 @@ export function truth(c) {
     case "ethernet": return { kind: "ethernet", wire: c.rd };
     case "jtag": return { kind: "jtag", tck: c.tck, tms: c.tms, tdo: c.tdo };
     case "swd": return { kind: "swd", clk: c.clk, dio: c.dio };
+    case "ps2": return { kind: "ps2", clk: c.clk, dat: c.dat };
     default: return null;
   }
 }
