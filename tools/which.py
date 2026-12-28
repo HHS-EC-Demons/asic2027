@@ -358,9 +358,12 @@ class Guess(Maker):
 
     @cached_property
     def late(self):
-        """clocks its wires may rest before an answer"""
-        s = self.s
-        return (s.after[1] + s.stop + 1) * (1 + s.error) * self.code.t if s.reply and s.code != "clock" else 0
+        """clocks its wires may rest before an answer, or between an edge of select and a frame"""
+        s, c = self.s, self.code
+        rests = [0, *(s.select[1:] if s.select else ())]
+        if s.reply and s.code != "clock":
+            rests.append(s.after[1] + max(s.stop, c.still()[1]))
+        return (max(rests) + 1) * (1 + s.error) * c.t
 
     def bits(self, fields):
         """units of a longest frame"""
@@ -417,7 +420,7 @@ def program(guesses):
 def patience(guesses):
     """tries a host gives one program, clocks until 0xffff, and clocks from there until a name
 
-    a try is in vain if a pause was one before an answer"""
+    a try is in vain if a pause was one within an exchange"""
     tries = 1 + 2 * any(g.late > min(g.rest[1] for g in guesses) for g in guesses)
     one = max(g.lasts / g.frames for g in guesses)
     return tries, round(1.2 * one) + 20000, round(1.2 * tries * (one + max(g.lasts for g in guesses))) + 20000
