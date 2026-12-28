@@ -165,3 +165,62 @@ struct Sheet {
   }
   int width(const Item &f) const { return f.check ? sum.bits : f.bits; }
 };
+
+typedef std::map<string, vector<uint32_t>> Values;
+
+// ---- what a frame holds ----
+struct Word {
+  uint32_t value;
+  int bits;
+  bool counts;          // tells how long a frame is
+  int broken = -1;      // a bit which goes wrong on its way
+};
+
+inline uint32_t mirror(uint32_t v, int bits) {
+  uint32_t r = 0;
+  for (int i = 0; i < bits; i++) r |= (v >> i & 1) << (bits - 1 - i);
+  return r;
+}
+
+// a check over words, one bit at a time and with its highest power on top
+inline uint32_t check_of(const Sheet &s, const vector<Word> &words) {
+  auto &c = s.sum;
+  uint32_t mask = (1u << c.bits) - 1, r = c.init;
+  for (auto &w : words) {
+    if (c.kind == "crc") {
+      for (int i = 0; i < w.bits; i++) {
+        uint32_t bit = w.value >> (c.refin ? i : w.bits - 1 - i) & 1;
+        bool top = (r >> (c.bits - 1) & 1) ^ bit;
+        r = r << 1 & mask;
+        if (top) r ^= c.poly;
+      }
+    } else {
+      for (int at = 0; at < w.bits; at += c.bits) {
+        uint32_t part = w.value >> at & mask;
+        r = c.kind == "sum" ? r + part & mask : r ^ part;
+      }
+    }
+  }
+  if (c.refout) r = mirror(r, c.bits);
+  if (c.negate) r = 0 - r;
+  return (r ^ c.exor) & mask;
+}
+
+inline int times(const Item &f, const Values &v) { return f.many ? (f.count.empty() ? 0 : v.at(f.count)[0]) + f.add : 1; }
+
+inline bool is_count(const Sheet &s, const string &name) {
+  for (auto *side : {&s.send, &s.reply})
+    for (auto &f : *side)
+      if (f.many && f.count == name) return true;
+  return false;
+}
+
+inline vector<Word> words_of(const Sheet &s, const vector<Item> &fields, const Values &v) {
+  vector<Word> out;
+  for (auto &f : fields) {
+    if (f.check) out.push_back({check_of(s, out), s.sum.bits, false});
+    else
+      for (uint32_t x : v.at(f.name)) out.push_back({x, f.bits, is_count(s, f.name) && !f.many});
+  }
+  return out;
+}
