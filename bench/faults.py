@@ -8,9 +8,11 @@ python3 bench/faults.py proof 0/1 FILE...    # proofs on what quick tests missed
 python3 bench/faults.py after 0/1 FILE...    # proves which of these make no difference after a reset
 python3 bench/faults.py slow 0/6 FILE...     # slow tests on what is left
 python3 bench/faults.py count 0/1 FILE...
+python3 bench/faults.py list 0/1 FILE...     # how each one ended, as docs/faults.csv holds
 """
 
 import collections
+import csv
 import os
 import pathlib
 import random
@@ -67,6 +69,10 @@ def main():
                 print(row, flush=True)
     elif stage == "slow":
         tests(mutants.SLOWER, left)
+    elif stage == "list":
+        w = csv.writer(sys.stdout, lineterminator="\n")
+        w.writerow(["place", "change", "end"])
+        w.writerows([f"{s[0]}.v:{s[1]}", s[2], e] for s, e in end.items())
     else:
         ends = collections.Counter("caught" if e.startswith(CAUGHT) else e if e.startswith(OUT) else "missed"
                                    for e in end.values())
