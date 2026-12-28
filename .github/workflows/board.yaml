@@ -22,7 +22,6 @@ jobs:
         include:
           - {name: arty, options: BOARD=arty LONG=1}
           - {name: acorn, options: BOARD=acorn}
-          - {name: acorn60, options: BOARD=acorn DIV=20 NAME=acorn60 TRY="1 2 3 4"}
           - {name: basys3, options: BOARD=basys3}
     steps:
       - uses: actions/checkout@v7

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # builds our chip for one board, reads its bitstream back, then runs bench.py on a simulation of this circuit
 # make BOARD=arty, or acorn or basys3, needs yosys, verilator and tools of openxc7
-# make BOARD=acorn DIV=20 NAME=acorn60 runs our chip at 60 mhz
+# make BOARD=acorn DIV=40 NAME=acorn30 runs our chip at 30 and not 60 mhz
 
 BOARD ?= arty
 NAME ?= $(BOARD)
@@ -9,7 +9,8 @@ ifeq ($(BOARD),acorn)
 PART := xc7a200tfbg484-3
 IN := 200
 MUL ?= 6
-DIV ?= 40
+DIV ?= 20
+TRY ?= 1 2 3 4
 WIRES := adelaide
 else
 PART := $(if $(filter basys3,$(BOARD)),xc7a35tcpg236-1,xc7a35tcsg324-1)
