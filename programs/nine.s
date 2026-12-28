@@ -46,7 +46,7 @@
 .word UARTS+24 5|W3
 .equ RARE 113            # 500000, 250000 and 31250 baud
 .word RARE+0 9|W0 9|W1 9|W2 9|W3 10|W0 10|W1 10|W2 10|W3
-.word RARE+8 16|W0 16|W1 16|W2 16|W3 WATCH|7
+.word RARE+8 16|W0 16|W1 16|W2 16|W3 WATCH|6
 .equ OTHERS 128         # two wires a pair leaves over
 .word OTHERS+0 T2|T3<<5 T1|T3<<5 T1|T2<<5 T2|T3<<5 T0|T3<<5 T0|T2<<5
 .word OTHERS+6 T1|T3<<5 T0|T3<<5 T0|T1<<5 T1|T2<<5 T0|T2<<5 T0|T1<<5
@@ -86,7 +86,8 @@
 .word SLOWER+8 19|W0 19|W1 19|W2 19|W3 WATCH|18
 .equ LIMIT 0x100
 .equ FIRST 2            # rounds have numbers 2 to 22
-.equ RARER 19           # from here on only from a third pass on
+.equ RARER 19           # from here on only once rounds are 8 times as long
+.equ SLOWEST 21         # and from here on 16 times
 .equ LAST 22
 .equ REST 6000          # so much silence at most goes on tape before a first edge
 
@@ -192,7 +193,9 @@ next:   ld y, [ROUND]
         add y, 1
         blt y, RARER, round
         ld x, [TICKS]
-        blt x, 64, longer
+        blt x, 128, longer
+        blt y, SLOWEST, round
+        blt x, 256, longer
         blt y, LAST+1, round
 longer: mov y, FIRST
         shl x, 1
@@ -226,8 +229,7 @@ apart:  mode tape
 low:    mov p, 20
         do 1 { fall: }
         do 1 { p: get }
-        mov x, io
-        bclr x, 0, low          # both lines go low where a packet ends
+        bclr io, 0, low         # both lines go low where a packet ends
         mov p, 40
         mov q, 20
         mode lsb nrzi sync stuff=6 tape
@@ -256,20 +258,17 @@ debug:  mov y, 0
 three:  mov y, 3
 ones:   add y, 1                # swd and jtag both begin with ones
         do 1 { rise: get }
-        mov x, io
-        bset x, 0, ones
+        bset io, 0, ones
         blt y, 6, debug
 zeros:  do 1 { rise: get }      # then come zeros and a one
-        mov x, io
-        bclr x, 0, zeros
+        bclr io, 0, zeros
         do 2 { rise: get }
         mov x, io
         beq x, 0, jtag
         beq x, 2, zeros
         beq x, 3, three
         do 5 { rise: get }
-        mov x, io
-        bne x, 5, debug         # swd reads an id
+        bne io, 5, debug        # swd reads an id
         blt y, 40, debug        # after 50 ones
         mov x, 0x25
         mov q, 1                # one good request is enough here
@@ -279,12 +278,10 @@ lost:   ld y, [ROUND]
         beq y, 0, reset
         mov q, 4                # good requests in a row a running session needs
 reset:  do 1 { rise: get }      # a line reset or a switch word
-        mov x, io
-        bset x, 0, reset
+        bset io, 0, reset
 swd:    mode tape
         do 1 { rise: get }
-        mov x, io
-        bclr x, 0, swd
+        bclr io, 0, swd
         do 7 { rise: get }      # rest of a request
         mov x, io
         and y, x, 3
@@ -417,6 +414,7 @@ body:   do 8 { p: get }
         dec z, body
 sum:    do 15 { p: get }
         rev y, io, 15
+        claim y != 0            # a steady wave passes as a frame of zeros
         xor x, y
         claim x == 0
         mov y, 9
@@ -469,11 +467,9 @@ i2c:    mov y, 2                # messages needed
         mov p, 6                # a start holds for 100 ns or more
 seek:   ld pins, [my+1]         # in is scl, ck is sda
 look:   do 1 { fall: get }
-        mov x, io
-        bclr x, 0, look
+        bclr io, 0, look
         do 1 { p: get }
-        mov x, io
-        bclr x, 0, look         # sda fell while scl stayed high
+        bclr io, 0, look        # sda fell while scl stayed high
         ld x, [my+1]
         shr pins, x, 5
         do 1 { now: get is0 ; fall: issame }    # sda rests until scl falls
@@ -501,6 +497,7 @@ ends:   mov x, TAPE
         jal z, again
 rest:   ld pins, [my+1]
         do 1 { fall: is1 }
+        do 1 { p: is1 }         # sda may also change as scl falls
 once:   ld x, [my+1]
         shr pins, x, 5
         mov h, ended
@@ -512,8 +509,7 @@ item:   do 9 { rise: get ; fall: issame }
         jmp item
 ended:  mov h, rest
         do 1 { now: get }       # sda moved while scl was high
-        mov z, io
-        bset z, 0, rest         # stop
+        bset io, 0, rest        # stop
         jmp once                # start again
 
 spi:    mov y, 3                # good frames needed
@@ -566,14 +562,14 @@ uart:   ld x, [my+8]
         shr q, p, 2             # samples at one and three quarters of each bit
         shr p, 1
         mov y, 0                # bits 4 to 0 count good bytes in a row, bits above wrong ones
+        st zero, [my+2]
         jmp start
 byte:   do 1 { fall: }
 start:  do 1 { q: is0 ; p: is0 }
         do 16 { p: get }
         mov x, io
         do 2 { p: get }
-        mov z, io
-        bne z, 3, miss          # no stop bit
+        bne io, 3, miss         # no stop bit
         shr z, x, 1
         xor z, x
         and z, 0x5555
@@ -587,6 +583,10 @@ start:  do 1 { q: is0 ; p: is0 }
         shr x, z, 2
         and x, z
         beq x, 0, byte          # no bit stands alone, so a slower rate fits too
+        ld x, [my+2]
+        xor x, z
+        beq x, 0, byte          # a steady wave gives one byte again and again
+        st z, [my+2]
         add y, 1
         bset y, 4, proven
         bclr y, 3, byte
