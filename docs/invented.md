@@ -47,14 +47,22 @@ All three wrong ones are faults of our compiler and none of our chip.
 | 62 and 394 | after a frame with a wrong bit our device plays a pause at normal speed, so its program stays behind and a next answer comes too late |
 | 684 | an answer may hold a check alone, and then our controller gives it 3 bits of time where 7 are allowed |
 
+## What this does not show
+
+This is Verilog in a simulator, so no gates, no noise and no real board had a part in this result. One program runs at a time with nothing else on our chip, and each plays 4 to 8 exchanges, so a rare fault may still hide. We wrote this generator, so 947 of 1,000 counts only for choices listed below. We also wrote both our compiler and this model, so a rule which both read in one wrong way would pass.
+
+Commits 5d0fdfa, 9ac0317 and 39538ed changed our compiler after this result, two of these because of protocols 62, 394 and 684, so 947 holds for commit cf1f5d8 and for no later one.
+
+After this result we also started [a second draw](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52323931295) from round 35223202 and [a draw for names](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52325998070) from round 35223432. We stopped both on December 28, 2026, 15:57 UTC without reading a result, so neither counts.
+
 ## Rules
 
-| Frozen part | First draw | Second draw | Names |
-|---|---|---|---|
-| Chip | `src` at commit 6501428 | same | same |
-| Assembler and compiler | `tools` at commit cf1f5d8 | `tools` at commit 8e4d7fb | `tools` at commit 432ed60 |
-| Generator, model and judge | `invented` at commit cf1f5d8 | `invented` at commit 8e4d7fb | `invented` at commit 432ed60 |
-| Round of [drand](https://drand.love) quicknet | 35220987, due December 28, 2026, 13:58:45 UTC | 35223202, due December 28, 2026, 15:49:30 UTC | 35223432, due December 28, 2026, 16:01:00 UTC |
+| Part | Frozen at |
+|---|---|
+| Chip | `src` at commit 6501428 |
+| Assembler and compiler | `tools` at commit cf1f5d8 |
+| Generator, model and judge | `invented` at commit cf1f5d8 |
+| Lottery | [drand](https://drand.love) quicknet, round 35220987, due December 28, 2026, 13:58:45 UTC |
 
 `invented/draw.py` turns this number into 1,000 descriptions of about ten lines, written as in [describe.md](describe.md). `tools/describe.py` turns each into two programs, one for a controller and one for a device, and nobody reads or edits a program. Verilator then runs our Verilog with each program against a model of its other side, which reads a description by itself and shares no code with our compiler.
 
@@ -77,7 +85,7 @@ Then each program plays once more against a model with one planted mistake, such
 | stopped | our compiler names a limit for one role or both, and a role with a program passes as above |
 | wrong | anything else |
 
-A run on GitHub is pushed before this round is out, and all 12 parts of this run sleep until then. We run this draw once and publish its first result, whatever comes out. Repairs after that count only in another draw from a later round, told as such. Our second draw came after repairs of all three wrong ones above, in commits 5d0fdfa, 9ac0317 and 39538ed, and follows these same rules.
+A run on GitHub is pushed before this round is out, and all 12 parts of this run sleep until then. We run this draw once and publish its first result, whatever comes out. Repairs after that count only in another draw from a later round, told as such.
 
 Before these rules we practiced twice on 1,000 protocols from seeds of our own.
 
@@ -90,19 +98,15 @@ All three wrong ones came from our compiler and are repaired. In one a level wen
 
 ## A name for each
 
-A third draw hides one protocol after another on four wires, and our chip has to name each. `tools/which.py` writes programs from all 1,000 descriptions, each program holds guesses for up to 13 protocols, and a host loads one program after another until our chip gives a number. A model of both sides talks all this time with random values and pauses, and with clock errors as above. Every fifth protocol of this draw hides, and so do 20 from another seed which no program knows.
+`tools/which.py` writes programs which name an unknown protocol, as told in [describe.md](describe.md). No draw has tested this, and we have only [practice](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52312470171) on a seed of our own with commit fb79fbd, which we stopped early.
 
-| Result | Meaning |
+| Protocols | What happened |
 |---|---|
-| words from a first frame on | right name, then all words since a first frame which our chip heard |
-| words from a next frame on | right name, then all words from a later frame on |
-| no words to tell | right name of a protocol which sends constants alone |
-| words lost | right name, but words are missing or wrong |
-| no name | no program gives a number, though a host loads all of these 3 times |
-| wrong name | a number of another protocol, or any number for one which no program knows |
-| no guess | `which.py` names a limit before a run, since frames hold too few bits which have to be right, or a replay cannot catch up, or a level within a frame lasts as long as a pause between two |
+| 34 | right name, 2 of these only in a second pass through all 144 programs |
+| 27 | no guess, since `which.py` names a limit |
+| 39 | not ended |
 
-We run this once as well and publish a first result. [Practice](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52312470171) stopped early to free machines, with 34 right names for 34 hidden protocols and no name for 4 others which no program knew.
+Of 10 more which no program knew 4 ended, and none of these got a name.
 
 ## What a draw holds
 
@@ -135,10 +139,9 @@ Acknowledge bits within a frame, several controllers, clock stretching, several 
 ## Run it
 
 ```
+git checkout dcf814d                              # as this draw ran
 sh invented/build.sh
 python3 invented/run.py play round35220987 1000 --out part.json
 python3 invented/run.py table part.json
-python3 invented/name.py hide round35223432 1000 --each 5 --out names.json
-python3 invented/name.py table names.json
 python3 invented/draw.py mine 0 5                 # prints 5 protocols from a seed of yours
 ```
