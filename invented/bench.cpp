@@ -353,3 +353,93 @@ struct Play {
     host(w.now + budget());
   }
 };
+
+struct Task {
+  int id = 0;
+  uint64_t seed = 0;
+  string sheet, control[2];
+  vector<vector<uint16_t>> program[2];
+};
+
+// name of a section, its lines, then a line with a dot
+vector<Task> read(const char *path) {
+  std::ifstream in(path);
+  vector<Task> all;
+  string line;
+  while (getline(in, line)) {
+    std::istringstream head(line);
+    string what;
+    int k = 0;
+    head >> what;
+    if (what == "task") {
+      all.emplace_back();
+      head >> all.back().id >> all.back().seed;
+      continue;
+    }
+    head >> k;
+    Task &t = all.back();
+    while (getline(in, line) && line != ".") {
+      if (what == "sheet") t.sheet += line + "\n";
+      if (what == "control") t.control[k] += line + "\n";
+      if (what == "program") {
+        std::istringstream words(line);
+        t.program[k].emplace_back();
+        for (unsigned x; words >> std::hex >> x;) t.program[k].back().push_back(x);
+      }
+    }
+  }
+  return all;
+}
+
+string play(const Task &t, const string &text, int role, long &clocks) {
+  auto top = std::make_unique<Vchip>();
+  Sheet s(text);
+  Play p(s, top.get(), t.seed * 2 + role);
+  p.w.end = 1l << 60;
+  p.w.reset();
+  p.w.load({[&] {
+    vector<uint16_t> f = {0x20, 0};
+    f.insert(f.end(), p.memory.begin(), p.memory.end());
+    return f;
+  }()});
+  p.w.load(t.program[role]);
+  string why;
+  try {
+    p.run(role);
+  } catch (Fail &f) {
+    why = f.why;
+  }
+  if (getenv("TRACE")) {
+    for (int i = 0; i < p.w.wires; i++) {
+      double last = 0;
+      for (auto &c : p.w.log[i]) printf("%s %.0f %d after %.2f bits\n", s.wires[i].c_str(), c.at, c.level, (c.at - last) / p.l.bit), last = c.at;
+    }
+    for (auto x : p.w.host.got) printf("got %04x\n", x);
+    for (auto x : p.expect) printf("expect %04x\n", x);
+  }
+  clocks = p.w.now;
+  top->final();
+  return why;
+}
+
+int main(int n, char **a) {
+  if (n < 4) return fprintf(stderr, "write bench tasks.txt part parts\n"), 1;
+  int part = atoi(a[2]), parts = atoi(a[3]);
+  auto all = read(a[1]);
+  for (size_t i = part; i < all.size(); i += parts) {
+    auto &t = all[i];
+    printf("{\"id\": %d", t.id);
+    long total = 0, clocks;
+    for (int role = 0; role < 2; role++) {
+      if (t.program[role].empty()) continue;
+      string why = play(t, t.sheet, role, clocks);
+      total += clocks;
+      string control = t.control[role].empty() ? "none" : play(t, t.control[role], role, clocks);
+      total += clocks;
+      const char *name = role ? "device" : "controller";
+      printf(", \"%s\": \"%s\", \"%s control\": \"%s\"", name, why.c_str(), name, control.c_str());
+    }
+    printf(", \"clocks\": %ld}\n", total);
+    fflush(stdout);
+  }
+}
