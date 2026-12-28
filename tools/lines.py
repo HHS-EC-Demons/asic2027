@@ -204,8 +204,14 @@ class Line:
         b = self.b
         b.wire(out=self.talk_on)
         b.mode(*self.tx())
-        b.pause(clocks - self.ahead, self.rest if drive else "")
+        b.pause(clocks - self.lead_in(), self.rest if drive else "")
         self.delays()
+        if self.lead_in() > self.ahead:
+            b.drive("do 1 { p: }", self.ahead)
+
+    def lead_in(self):
+        """clocks from an end of a pause to a first bit, delays and bits may need a step each"""
+        return self.ahead * (1 + (0 < self.ahead < 17))
 
     def delays(self):
         self.b.set("p", self.T)
@@ -383,7 +389,9 @@ class Uart(Line):
         self.tail = (self.s.stop - 0.5) * self.t
         self.density = 1 / self.t
         self.out = "p: putn" if self.low else "p: put"
-        self.pause = delay((self.s.stop + 1) * self.t, "a pause between characters")
+        self.pause = (self.s.stop + 1) * self.t
+        run = self.still()[1]
+        self.whole(run * self.T, run * self.t, self.t)
 
     def still(self):
         return (self.s.char + (self.s.parity is not None) + self.s.stop,) * 2
@@ -521,6 +529,8 @@ class Pulse(Line):
         if clocks > self.space:
             self.b.pause(clocks - self.space, self.rest if drive else "")
         self.b.set("p", self.space)
+        if self.s.lead:
+            self.b.set("q", round(self.s.lead[0] * self.t / ceil(self.s.lead[0] * self.t / WINDOW)))
 
     def say_lead(self):
         b = self.b

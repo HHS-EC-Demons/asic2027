@@ -673,7 +673,7 @@ def reply(m):
         m.play(8)
     # a level takes 3 clocks to reach us on tape, and ours takes 1 to reach a pad
     total = c.tail + (a + m.turn * (b - a)) * c.t - 4
-    ahead = c.ahead + 26
+    ahead = c.lead_in() + m.ahead
     left = total - ahead
     if left < 2:
         raise Limit(f"too fast, an answer is due {total:.0f} clocks after a last sample and our program needs {ahead + 2}")
@@ -715,10 +715,10 @@ def controller(m):
         high, lead, lag = s.select
         m.wire(out=m.wired("uio", "select"))
         m.drive(f"do 1 {{ now: {'d1' if high else 'd0'} }}", None)
-        c.begin(max(round(lead * c.t), c.ahead + 26))
+        c.begin(max(round(lead * c.t), c.lead_in() + 40))
     else:
         m.drive("do 1 { now: }", None)
-        c.begin(c.ahead + 26)
+        c.begin(c.lead_in() + 40)
     m.frame(s.send)
     off = c.end(m.shared)
     if s.reply:
