@@ -59,6 +59,9 @@ BUGS = [
     ("failed rewind moves play", "core.v", "x_back = x_tape & x_insn[0] & t_ok", "x_back = x_tape & x_insn[0]"),
     ("mode clears a stuffed bit", "thread.v", "4'd9) rc <= 3'd0;", "4'd9) {lb, rc} <= 4'd0;"),
     ("mode turns a stuffed bit", "thread.v", "(again ? lb : st_bit)", "(m_same & (lb ^ ~again))"),
+    ("edge after its deadline", "thread.v", "& ~bad & ~gone & ~stale;", "& ~bad & ~gone;"),
+    ("other wires make an edge", "thread.v", "ck_new = ck_tape & t_other & ~seen;", "ck_new = 1'b0;"),
+    ("settings make no edge", "thread.v", "swap <= wb_en &", "swap <= 1'b0 &"),
 ]
 
 # these need more clocks than a search covers, so only induction gets there
