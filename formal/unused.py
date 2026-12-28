@@ -75,7 +75,7 @@ def matters(w, slots):
         for name in "rf", "w", "woke", "seen":
             out[t + name] = live
         out[t + "wch"] = both(live, among(t + "w", 3, [4, 5, 6]))
-        for name in "ph", "first", "sk", "n", "rem", "ea", "eb", "dr", "ckd", "ind":
+        for name in "ph", "first", "sk", "n", "rem", "ea", "eb", "dr", "ckd", "ind", "swap":
             out[t + name] = b(t + "run")
         # a blocked pull goes on once if its stream has failed
         out[t + "str"] = some(b(t + "run"), both(live, b(t + "rf")))
@@ -102,7 +102,9 @@ def matters(w, slots):
     out[core + "steps[0]"] = some(x_time, m_time, lag[0])
     out[core + "steps[1]"] = some(m_time, lag[0], lag[1])
     out[core + "steps[2]"] = some(*lag)
-    out[core + "from_tid"] = some(sending, d_time, x_time, m_time)
+    # held up forks take turns, going round from last parent
+    out[core + "from_tid"] = some(sending, d_time, x_time, m_time, *(b(f"{core}held[{g}]") for g in range(slots)))
+    out[core + "lead"] = b(core + "lead_v")
     out[core + "from_spawn"] = some(sending, d_copy)
     out[core + "q_at"] = some(b(core + "q_in"), b(core + "q_out"))
     out[core + "took"] = some(b("h_start"), of_thread)
@@ -110,6 +112,7 @@ def matters(w, slots):
     out["h_valid"] = some(b("h_done"), b(core + "h_mrd"), b(core + "h_trd"))
     # tape
     out[tape + "lv"] = b(tape + "on")
+    out[tape + "first"] = b(tape + "turns")
     for name in "mptr", "moff", "mlv", "mlw":
         out[tape + name] = b(tape + "marked")
     away = off(b(tape + "live"))
