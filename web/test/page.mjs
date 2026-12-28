@@ -193,7 +193,7 @@ await three.close();
 
 // a computer without a graphics card gets no 3D, and still sends and reads drawings
 const plain = await launch("--disable-gpu", "--enable-unsafe-swiftshader");
-const page = await open(plain, 390, 844, { quiet: /WebGL|3D view is off/ });
+const page = await open(plain, 390, 844, { card: false, quiet: /WebGL|3D view is off|GPU stall|GL Driver Message/ });
 for (const [kind, digit] of [["uart", 0], ["i2c", 5], ["spi", 8]]) {
   await page.goto(`${home}?device=${kind}`);
   await page.waitForSelector("body.flat", { timeout: 60000 }).catch(() => fault("page without 3D has no plain look"));
