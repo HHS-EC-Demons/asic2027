@@ -754,3 +754,54 @@ def clocked(m):
     m.label("over", "our clock has stopped")
     m.op("pull y, 5", "jmp next")
     clock(m)
+
+
+def pulses(m):
+    """y gets how many clocks an exchange takes"""
+    s = m.s
+    fixed, each, count = s.after[0], 0, ""
+    for f in s.send + s.reply:
+        n = f.bits + (s.parity is not None)
+        name, add = f.times or (None, 1)
+        c = next((g for g in s.send if g.name == name), None)
+        fixed += n * (add + (c.value or 0 if c else 0))
+        if c and c.value is None:
+            each += n
+            count = m.halves(c)[0]
+    if each:
+        m.op(f"ld x, {count}")
+    m.op(f"mov y, {fixed & 0xFFFF}")
+    for k in range(each.bit_length()):
+        if each >> k & 1:
+            m.op(*([f"shl q, x, {k}", "add y, q"] if k else ["add y, x"]))
+    m.lose("x", "q")
+
+
+def clock(m):
+    """a thread of its own drives clock and select"""
+    s, c = m.s, m.code
+    if c.T < 14:
+        raise Limit(f"too fast, a clock lasts {c.T} clocks of our chip and our program needs 14")
+    first, second = ("c0", "c1") if s.rest else ("c1", "c0")
+    high, lead, lag = s.select or (False, 1, 1)
+    on, off = ("d1", "d0") if high else ("d0", "d1")
+    m.label("clock", "a thread of its own")
+    m.wire(ck=m.wired("uio", "clock"), out=m.wired("uio", "select") if s.select else "")
+    m.mode()
+    m.drive(f"do 1 {{ now: {off} {second} }}", None)
+    m.label("ticks")
+    m.op("pull y, 4", note="clocks of one exchange")
+    m.drive(f"do 1 {{ now: {on} }}", None)
+    m.pause(max(lead * c.t, 40))
+    m.set("p", c.T - c.T // 2)
+    m.set("q", c.T // 2)
+    m.op("mov io, zero")
+    m.drive(f"do 1 stream now {{ p: {first} {'putn' if high else 'put'} ; q: {second} }}", None, note="put keeps select")
+    m.lines.append("more:")
+    m.op("dec y, feed", "sync")
+    m.pause(max(lag * c.t, 20), off)
+    m.pause(s.gap * c.t)
+    m.op("push 5, zero", "jmp ticks")
+    m.lines.append("feed:")
+    m.op("mov io, zero", note="one word is one clock")
+    m.op("jmp more")
