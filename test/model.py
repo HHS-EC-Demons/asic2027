@@ -203,6 +203,11 @@ class Thread:
         self.past = 0, None, None       # clock of a burst, and what t and stat gave as this clock began
         self.issued = False     # its registers have arrived
         self.holds = 0          # clocks since it began to stop tape time
+        self.looked = -1        # last clock when a burst saw its wires
+        self.woke = 0           # clock when real time came for a blocked pin
+        self.tries = 0          # how often in a row an instruction had to wait
+        self.rest = None        # a burst that ended at idle
+        self.went = -1          # clock when older pin changes went out
 
     @property
     def alone(self):
@@ -211,6 +216,7 @@ class Thread:
     def copy(self, slot):
         th = copy.copy(self)
         th.slot, th.r, th.run, th.issued, th.holds = slot, list(self.r), copy.copy(self.run), False, 0
+        th.blocked, th.woke, th.tries = False, 0, 0
         th.pending = dict(self.pending)
         return th
 
@@ -498,7 +504,7 @@ class Model:
 
     # ---- instructions ----
     def to_handler(self, th, still=False):
-        th.failed, th.pc = still, th.r[H] & 511
+        th.failed, th.pc, th.blocked = still, th.r[H] & 511, False
 
     def refute(self, th):
         """an instruction claims something false, and a stream which failed before still shows later"""
@@ -568,7 +574,7 @@ class Model:
         q = self.queues[w & 7]
         return (op in (3, 4, 5, 6, 7, 10, 13) and not th.alone or op == 4 and len(q) == 16
                 or op == 5 and not q or op in (1, 7, 12) and th.run is not None
-                or op == 6 and not self.live(th, self.now)
+                or op == 6 and (th.went == self.now or not th.woke and not self.live(th, self.now))
                 or op in (1, 7) and self.free((w & 31) - 1 if op == 1 else 1) is None)
 
     def io(self, w):
@@ -861,7 +867,7 @@ class Model:
             if th.lone != th.alone:
                 th.lone, th.turned = th.alone, c
             if th.alone and self.live(th, c):
-                self.apply(th, c)
+                self.older(th, c)
         looks, self.looks = self.looks, []
         for x in looks:
             self.look(c, *x)
@@ -901,7 +907,8 @@ class Model:
             return
         else:
             [self.do, self.compute, self.branch, self.system][w >> 30](th, w, c)
-        th.blocked, th.ready, self.active = False, self.timing.next(th.slot, c), True
+        th.blocked, th.woke, th.tries = False, 0, 0
+        th.ready, self.active = self.timing.next(th.slot, c), True
 
     def run(self, end):
         while True:
@@ -952,8 +959,9 @@ class Model:
                 th.alone or w >> 26 == 0b110001):
             return th.held_up or None
         full = th.blocked and w >> 26 == 0b110100 and len(self.queues[w & 7]) == 16
-        busy = th.run is None or th.run.stream and th.word is not None
-        rests = th.blocked and (w >> 26 == 0b110110 or
+        runs = th.looked == self.now - 1 or th.run and th.run.start < self.now
+        busy = not runs or th.run and th.run.stream and th.word is not None and th.given < self.now - 1
+        rests = th.blocked and (not th.woke or self.now < th.woke + 2 if w >> 26 == 0b110110 else
                                 self.waits(th, w) and (th.run or not self.waits_for_io(th, w)))
         return bool(th.mode.tape and (full or busy and not rests))
 
