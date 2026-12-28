@@ -15,12 +15,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: d61, density: 61 }
-          - { name: d63, density: 63 }
-          - { name: d60_slew, density: 60, repair: true }
-          - { name: d61_slew, density: 61, repair: true }
-          - { name: d63_slew, density: 63, repair: true }
-          - { name: d64_slew, density: 64, repair: true }
+          - { name: d61_h20, density: 61, hold: 0.20 }
+          - { name: d61_h25, density: 61, hold: 0.25 }
+          - { name: d63_h20, density: 63, hold: 0.20 }
+          - { name: d63_h25, density: 63, hold: 0.25 }
     env:
       PDK: ihp-sg13cmos5l
       # timing reports halfway cannot handle two silicon corners, so these steps are left out,
@@ -54,9 +52,10 @@ jobs:
           sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.STAPostPNR"|' tt/project.py
           grep -c "to OpenROAD.STAPostPNR" tt/project.py
           jq --argjson base "$BASE" '. * $base * {"PL_TARGET_DENSITY_PCT": ${{ matrix.density }}}' src/config.json > c.json && mv c.json src/config.json
+      # finished wires cost up to 0.2 ns more hold time than a guess from global routing
       - name: repair routed nets
-        if: matrix.repair
-        run: jq --argjson more "$REPAIR" '. * $more' src/config.json > c.json && mv c.json src/config.json
+        run: |
+          jq --argjson more "$REPAIR" '. * $more * {"GRT_RESIZER_HOLD_SLACK_MARGIN": ${{ matrix.hold }}}' src/config.json > c.json && mv c.json src/config.json
       - name: run
         run: |
           ./tt/tt_tool.py --create-user-config --pdk $PDK
