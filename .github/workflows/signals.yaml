@@ -1,0 +1,30 @@
+name: signals
+
+# plays recordings of real devices to our chip
+on:
+  push:
+    branches: [signals]
+    paths:
+      - signals/**
+      - .github/workflows/signals.yaml
+
+concurrency:
+  group: signals-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DUMPS: 0ad13477abc959d37fc9a5acbd23901c371c9c76
+  TESTS: fc52cda196a4ee9fa536393dacd58eacde1f0754
+
+jobs:
+  list:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-dumps
+          ref: ${{ env.DUMPS }}
+          path: dumps
+      - run: python3 signals/records.py dumps
