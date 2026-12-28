@@ -37,7 +37,7 @@ Ours is ahead in 15 benchmarks, another design is ahead in 9, 4 are level and 2 
 | first run | [13 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52057428225), unfamiliar protocols before any test had run | 24 of 24, invented exchanges, [protocol-emulator][14] on an FPGA | counted apart |
 | last run | [33 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52068053287), unfamiliar protocols after repairs | 48 of 48, 16 known and 32 invented, [Lyrebird][11] in simulation | counted apart |
 | naming | not measured | 400 of 400, random line codes named by a PC, [Tessera][15] in simulation |  |
-| hidden recordings | [195 of 292](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253277600), recordings of nine protocols with protocol, wires and rate hidden, first result, and 2 got a wrong name | none published |  |
+| hidden recordings | [195 of 320](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253277600), recordings of nine protocols with protocol, wires and rate hidden, first result, and 2 got a wrong name | none published |  |
 | recordings | not measured | 373 of 407, a program for a known protocol hears all words sigrok hears, [Chameleon][16] in simulation |  |
 | faults | [172 of 200](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52248781625), changes of one symbol drawn at random, of which 3 change nothing or build no chip | 3229 of 3474, 245 change nothing, [Lyrebird][11] in simulation | theirs |
 | clock | [61.8 MHz](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52062377432), slow corner and 93.1 typical | 62.5 MHz, slow corner, [Tessera][15] in a layout | theirs |

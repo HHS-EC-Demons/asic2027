@@ -17,7 +17,7 @@ Other people recorded these signals from real devices with logic analyzers, and 
 | can | 2 | 14 | 4 | 0 | 10 | 6 | 4 |
 | all | 74 | 320 | 195 | 2 | 123 | 253 | 195 |
 
-These numbers belong to nine.s of commit 9415d6e, which was finished before nine.s had played any recording, and nobody changes this table later. Both last columns leave out recordings which hold less than [protocols.md](protocols.md#names-of-unknown-wires) lists for a name, such as one frame, one byte or a call which no device answers. A script of ours counts this with sigrok decoders, so this second count uses a rule of our own.
+These numbers belong to nine.s of commit 9415d6e, which was finished before nine.s had played any recording, and nobody changes this table later. 28 uarts run at a rate which nine.s had no round for at first, and these count here as well. Both last columns leave out recordings which hold less than [protocols.md](protocols.md#names-of-unknown-wires) lists for a name, such as one frame, one byte or a call which no device answers. A script of ours counts this with sigrok decoders, so this second count uses a rule of our own.
 
 No recording of 10 Mbit ethernet exists in this collection, so this name has made traffic only. [SigNet-10](https://data.mendeley.com/datasets/vcbmwf7s4w/1) and [a smaller set](https://data.mendeley.com/datasets/x8x39r6nmt/1) hold 20,337 real frames from an oscilloscope in 3.55 GB, but a bot check on this site stops programs, so a person has to fetch these files first.
 
