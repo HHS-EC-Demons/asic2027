@@ -242,6 +242,9 @@ def sane(d, p):
     longest = max(length(p, p["send"]), length(p, p["reply"]))
     if longest > 560 or longest < 8:
         return None
+    none = any(f[0] == "count" and f[3].startswith("=0") for f in p["send"] if f != "check")
+    if none and all(f != "check" and f[2] == "*count" for f in p["reply"]) and p["reply"]:
+        return None         # an answer without a single bit
     code = p["code"]
     if code == "uart":
         run = p["kind"][0] + ("parity" in p) + 1 + p["kind"][2]
