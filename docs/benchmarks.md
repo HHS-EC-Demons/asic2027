@@ -52,17 +52,15 @@ A higher number is better for rates, counts, shares and clock, and a lower numbe
 
 | benchmark | why |
 |---|---|
-| quad spi | |
-| jtag host | |
-| swd host | |
 | host link | one wire each way at a sixth of our clock, while Wirelingo moves four wires on each of its clocks |
 | output step, input step | an edge of ours sits on a grid of one clock, while these designs delay an edge inside one clock with a row of gates |
 | programs at once | Moirai has 16 threads, and 16 of ours found no room for wires on our tiles |
 | programs | Loom counts more small programs |
 | first run | 20 of 33 had a mistake in a program or in a test of ours, and all passed after 1 to 3 runs |
+| recordings | Chameleon knows which protocol a recording holds, while ours first has to find protocol, wires and rate |
 | clock | our layout aims at 60 MHz and has 0.5 ns left at its slowest corner |
 | cells | 14 threads need more room than two engines |
-| power | |
+| power | hard to compare, since ours assumes activity on every net at 60 MHz, while Escapement counts what its gates do as one uart is sent at 50 MHz |
 
 ## How ours is counted
 
