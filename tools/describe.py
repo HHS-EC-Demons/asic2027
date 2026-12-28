@@ -46,6 +46,7 @@ class Maker:
         self.back = Run(sheet.check if any(not f.name for f in sheet.reply) else None, "back")
         self.pair = role == "device" and bool(self.run.check and self.back.check)
         self.both = False               # a loop steps both checks
+        self.counted = False            # z holds a count for an answer
 
     # ---- lines ----
     def line(self, text, note=""):
@@ -372,12 +373,15 @@ class Maker:
                         self.make(also, f)
                 self.loop(f, body)
                 self.both = False
+            elif not f.name:                # all that can be done before a check comes is done by then
+                self.total(run)
+                self.count_ahead()
+                self.word(f)
+                self.op("xor x, y", "claim x == 0")
+                self.lose("x")
             else:
                 self.word(f)
-                if not f.name:
-                    self.total(run)
-                    self.op("xor x, y", "claim x == 0")
-                elif f.value is None:
+                if f.value is None:
                     if f.high < f.mask:
                         self.op(f"claim y < {f.high + 1}")
                     if f.low:
@@ -390,6 +394,12 @@ class Maker:
                 self.code.settled()
             known.add(f.name)
             self.answer(known)
+
+    def count_ahead(self):
+        """z for an answer, once nothing else needs z"""
+        if self.role == "device" and not self.todo:
+            self.ready(self.s.reply)
+            self.counted = True
 
     def right(self, f):
         """a constant has to be right"""
@@ -677,7 +687,8 @@ def device(m):
 def reply(m):
     """a device answers"""
     s, c = m.s, m.code
-    m.ready(s.reply)
+    if not m.counted:
+        m.ready(s.reply)
     a, b = s.after
     if s.code == "clock":
         for k in chunks(a):
