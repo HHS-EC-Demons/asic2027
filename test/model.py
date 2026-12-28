@@ -1017,7 +1017,7 @@ class Model:
         if th.mode.tape and th.blocked and not th.run and w >> 26 in (0b110001, 0b110111) and (
                 th.alone or w >> 26 == 0b110001):
             return th.held_up or None
-        full = th.blocked and w >> 26 == 0b110100 and len(self.queues[w & 7]) == 16
+        full = th.blocked and w >> 26 == 0b110100 and len(self.queues[w & 7]) == 16 and not self.waits_for_io(th, w)
         runs = th.looked == self.now - 1 or th.run and th.run.start < self.now
         busy = not runs or th.run and th.run.stream and th.word is not None and th.unread < self.now - 1
         rests = th.blocked and (not th.woke or self.now < th.woke + 2 if w >> 26 == 0b110110 else

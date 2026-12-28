@@ -2181,6 +2181,26 @@ ask("tape time beside words nobody reads", """
         st x, [0]
         idle
 """, {"ui0": [250]}, end=1500)
+ask("a word on its way to a full queue", """
+        spawn other
+        mov x, 16
+fill:   push 3, x
+        dec x, fill
+        mark ui0
+        wire in=tape0
+        mode tape
+        do 1 { now: }
+        mov p, 200
+        do 1 stream { p: get }
+        push 3, io              # tape time goes on until this word is there
+        mov x, 7
+        st x, [0]
+        halt
+other:  mov p, 1500
+        do 1 { p: }
+        pull x, 3
+        st x, [1]
+""", end=2500)
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
