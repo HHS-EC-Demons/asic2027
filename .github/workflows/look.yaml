@@ -21,7 +21,12 @@ jobs:
       fail-fast: false
       matrix:
         only:
-          - ws2812b_neopixel24_4mhz_verylong --most 6 --back 17
+          - dcf77_120s dcf77_480s_interrupted dcf77_480s_pon_interrupted --all --edges 1200
+          - dcf77_1800s --all --most 4
+          - pjon-pjdl-glitch-and-ack-and-failed pjon-pjdl-incomplete-frame-missing xy2-100_16Mhz xy2-100_4MHz --all --most 6
+          - maplin_l95ar_a_b_c_d_on P01_bench_by_itself --most 7
+          - signature/unstable1 --all --edges 60
+          - apple_av_hdmi --edges 1200
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
