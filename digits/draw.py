@@ -5,7 +5,7 @@ import math
 import numpy as np
 from numba import njit, prange
 
-from number import LEAN, WIDER, dots, flat
+from number import dots, flat
 from styles import LEANING, WAYS, ways
 
 
@@ -66,7 +66,7 @@ SHARE = [0.4, 0.4, 0.2]  # of first three in a mix
 
 
 @njit(cache=True, parallel=True)
-def draw(points, lines, point_at, line_at, paths, pick, turns, seed, strength, lean, most):
+def draw(points, lines, point_at, line_at, paths, pick, turns, seed, strength):
     """rows of dots for each picked digit"""
     out = np.zeros((len(pick), 16), np.uint16)
     for k in prange(len(pick)):
@@ -78,7 +78,7 @@ def draw(points, lines, point_at, line_at, paths, pick, turns, seed, strength, l
         if strength > 0:
             np.random.seed(seed * 1000003 + k)
             q, t = bend(q, t, paths[i], strength)
-        out[k] = dots(q, t, lean, most)
+        out[k] = dots(q, t)
     return out
 
 
@@ -96,8 +96,6 @@ def joined(d, name, digits):
 
 
 class Digits:
-    lean, most = LEAN, WIDER
-
     def __init__(self, path):
         d = dict(np.load(path))
         for name, text, seed in (("own", WAYS + LEANING, 1), ("own test", WAYS, 2), ("leaning test", LEANING, 2)):
@@ -115,7 +113,7 @@ class Digits:
     def rows(self, pick, seed=0, strength=0.0, turn=None):
         """turn is a place in TURNS, or none for a mix"""
         turns = np.random.default_rng(seed).choice(3, len(pick), p=SHARE) if turn is None else np.full(len(pick), turn)
-        return draw(self.points, self.lines, self.point_at, self.line_at, self.paths, np.asarray(pick, np.int64), turns, seed, float(strength), self.lean, self.most)
+        return draw(self.points, self.lines, self.point_at, self.line_at, self.paths, np.asarray(pick, np.int64), turns, seed, float(strength))
 
 
 # bent copies of each digit to fit with, and what each counts

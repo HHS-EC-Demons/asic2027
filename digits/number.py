@@ -30,7 +30,7 @@ def part(x):
 
 
 @njit(cache=True)
-def upright(points, lines, lean=LEAN, most=WIDER):
+def upright(points, lines):
     """takes slant out and makes a narrow drawing wider, since a pad may lie tilted, but leaves a single line as it is"""
     p = points.astype(np.float64)
     x0, y0 = p[0, 0], p[0, 1]
@@ -55,20 +55,20 @@ def upright(points, lines, lean=LEAN, most=WIDER):
     long_ = np.sqrt((xx - yy) * (xx - yy) + 4 * xy * xy)
     some = part(((xx + yy - long_) / (xx + yy + long_) - 0.003) / 0.027)
     w, h = p[:, 0].max() - p[:, 0].min(), p[:, 1].max() - p[:, 1].min()
-    slope = some * part(2 * h / w - 1 if w > 0 else 1.0) * min(lean, max(-lean, xy / yy))
+    slope = some * part(2 * h / w - 1 if w > 0 else 1.0) * min(LEAN, max(-LEAN, xy / yy))
     for n in range(len(p)):
         p[n, 0] -= slope * (p[n, 1] - y0)
     w = p[:, 0].max() - p[:, 0].min()
-    wider = 1 + some * (min(most, max(1.0, np.sqrt(h / w))) - 1) if w > 0 else 1.0
+    wider = 1 + some * (min(WIDER, max(1.0, np.sqrt(h / w))) - 1) if w > 0 else 1.0
     for n in range(len(p)):
         p[n, 0] *= wider
     return p
 
 
 @njit(cache=True)
-def dots(points, lines, lean=LEAN, most=WIDER):
+def dots(points, lines):
     """16 rows of 16 dots, leftmost dot is a high bit"""
-    p = upright(points, lines, lean, most)
+    p = upright(points, lines)
     left, top = p[:, 0].min(), p[:, 1].min()
     w, h = p[:, 0].max() - left, p[:, 1].max() - top
     size = max(w, h)
