@@ -526,3 +526,48 @@ class Pulse(Line):
             b.drive("do 1 { p: dz }", self.space)
             return 0
         return -max(self.sends[1], self.sends[3])
+
+
+class Clocked(Line):
+    """bits follow a clock wire, rest looks high on ck, so a first edge falls"""
+
+    first = None
+    level = 0.5
+    ends = True
+
+    def setup(self):
+        super().setup()
+        self.take, self.shift = ("fall", "rise") if self.s.kind == "first" else ("rise", "fall")
+        self.each, self.out = f"{self.take}: get", f"{self.shift}: put"
+        self.ahead = self.T
+        self.density = 3 / self.t
+        self.tail = 0
+        self.watch = self.b.wired("tape", "clock")
+
+    def room(self):
+        return 100
+
+    def lead(self, window):
+        self.b.mode(*self.rx())
+
+    def settled(self):
+        """a frame without a select ends once its clock stops"""
+        if not self.s.select:
+            self.b.mode(*self.rx("limit"))
+
+    def ready(self):
+        if not self.s.select:
+            self.b.set("q", delay(1.5 * self.t, "a pause between clocks"))
+
+    def tx(self):
+        return self.lsb, "inv_ck" if self.low else ""
+
+    def say(self, n, load, due=0):
+        """a first bit of a frame stands on its wire before a first edge if that edge takes it"""
+        load("io")
+        now = " now" if due is None and self.s.kind == "first" else ""
+        self.b.drive(f"do {n}{now} {{ {self.out} }}", self.T if due == 0 else due)
+
+
+KINDS = {"plain": Plain, "flip": Plain, "manchester": Manchester, "biphase": Biphase,
+         "uart": Uart, "pulse": Pulse, "clock": Clocked}
