@@ -18,7 +18,6 @@ from sheet import Mistake, Sheet, flip
 
 SURE = 24               # bits which have to be right before a guess counts
 MOST = 4                # frames a guess may take for that
-TRIES = 2               # a first frame may be broken
 HELD = 480              # changes of wires until a name, our tape holds 511 and time goes on
 GUESSES = 13            # one more copy keeps time
 OWN = 13                # words of memory for values of a guess
@@ -26,11 +25,9 @@ OWN = 13                # words of memory for values of a guess
 COMMON = """
 # names one of {count} protocols on uio0 to uio3, then tells all words since a first edge
 # queue 1 gets 0xffff if all wires rested as between two frames, then a number from 1 and words of each frame,
-# or 0 if none of these fits
-.equ TRIES 0
+# or 0 if none of these fits, and a next try follows
 .equ PLACES 1           # where a guess starts, frames it needs above bit 8, bit 15 if tape holds these
 .equ POLYS {polys}
-.word TRIES {tries}
 .word PLACES {places}
 .word POLYS {values}
 again:  mark uio0
@@ -80,12 +77,8 @@ tick:   do 1 {{ p: }}
         bset y, 4, none                 # every guess was false
         dec z, tick
 none:   cut
-        ld p, [TRIES]
-        sub p, 1
-        st p, [TRIES]
-        bne p, 0, again
         push 1, zero
-        halt
+        jmp again
 found:  ld p, [my+15]                   # a frame is right
         bge p, 8, on
         dec p, later
@@ -339,7 +332,7 @@ def common(guesses):
     silence = min(LONGEST, round(60 * min(g.code.t for g in guesses)))
     return COMMON.format(silence=silence, count=n, copies=n + 1, windows=windows, window=max(2, round(rest / windows)),
                          speed=min(g.speed for g in guesses), slices=slices, slice=max(8, ceil(last / slices)),
-                         tries=TRIES, polys=n + 2, places=" ".join(places), values=" ".join(str(g.poly) for g in guesses) + " 0")
+                         polys=n + 2, places=" ".join(places), values=" ".join(str(g.poly) for g in guesses) + " 0")
 
 
 def program(guesses):
@@ -353,7 +346,7 @@ def program(guesses):
 def patience(guesses):
     """clocks a host gives one program until 0xffff, and from there until a name"""
     return (round(1.2 * max(g.lasts / g.frames for g in guesses)) + 20000,
-            round(1.2 * TRIES * max(g.lasts + g.lasts / g.frames for g in guesses)) + 20000)
+            round(1.2 * max(g.lasts + g.lasts / g.frames for g in guesses)) + 20000)
 
 
 ROOM = 512 - sum(line.startswith(" ") or re.match(r"\w+: +\w", line) is not None for line in COMMON.splitlines())
