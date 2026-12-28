@@ -39,7 +39,7 @@ Ours is ahead in 15 benchmarks, another design is ahead in 9, 4 are level and 2 
 | naming | not measured | 400 of 400, random line codes named by a PC, [Tessera][15] in simulation |  |
 | hidden recordings | [195 of 320](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253277600), recordings of nine protocols with protocol, wires and rate hidden, first result, and 2 got a wrong name | none published |  |
 | recordings | not measured | 373 of 407, a program for a known protocol hears all words sigrok hears, [Chameleon][16] in simulation |  |
-| faults | [172 of 200](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52248781625), changes of one symbol drawn at random, of which 3 change nothing or build no chip | 3229 of 3474, 245 change nothing, [Lyrebird][11] in simulation | theirs |
+| faults | [172 of 200](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52248781625), changes of one symbol drawn at random, of which 9 change nothing or build no chip | 3229 of 3474, 245 change nothing, [Lyrebird][11] in simulation | theirs |
 | clock | [61.8 MHz](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52062377432), slow corner and 93.1 typical | 62.5 MHz, slow corner, [Tessera][15] in a layout | theirs |
 | cells | [37581](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52062377432), standard cells | 32312, standard cells, [Vernier 64][10] in a layout | theirs |
 | power | [8.22 mW](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253765321), sends a uart at 50 MHz as Escapement does, since 48.5 mW in our layout report assume activity on every net and compare with no other design | 4.36 mW, sends a UART at 50 MHz, [Escapement][17] in a layout | theirs |
@@ -84,7 +84,7 @@ Two teams measured different things in these benchmarks, so neither is ahead.
 | output step, input step | an edge of ours sits on a grid of one clock, while these designs delay an edge inside one clock with a row of gates |
 | programs at once | Moirai has 16 threads, and 16 of ours found no room for wires on our tiles |
 | programs | Loom counts more small programs |
-| faults | 25 of 197 real changes passed every quick test and proof, and 17 of these only change a level right after reset |
+| faults | 19 of 191 real changes in [faults.csv](faults.csv) passed every quick test and proof, and 11 of these only change a level right after reset |
 | clock | our layout aims at 60 MHz and has 0.5 ns left at its slowest corner |
 | cells | 14 threads need more room than two engines |
 | power | a clock feeds all 14 threads at all times, so 8.17 of 8.22 mW flow with nothing to do |
