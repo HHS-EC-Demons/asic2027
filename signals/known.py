@@ -454,11 +454,15 @@ def weather(case, levels, rate, at):
 def pjdl(case, levels, rate, at):
     want = [re.sub(" (WAIT|SHORT).*", "", text).replace("INIT ", "").replace("SYNC ", "")
             for _, text in heard(case, levels, rate, at, "frame-bytes")]
+    want = [text for text in want if re.fullmatch("[0-9a-f]{2}( [0-9a-f]{2})*", text)]     # some hold no byte
 
     def read(words):
         return "".join("," if w & 0x300 else f"{w:02x} " for w in words).replace(" ,", ",").strip(", ").split(",")
-    yield Play("programs/pjdl_rx.s", {"uio0": "data"}, want, read, frames=[[0xA0, 2, 0x97, 0]],
-               edits=(("        bne z, ADDR, start\n", ""), ("        beq z, 0, start\n        mov q", "        jmp start\n        mov q")))
+    # spikes of 0.25 us come between frames, so one more thread cleans this wire
+    yield Play("programs/pjdl_rx.s", {"uio0": "data"}, want, read, frames=[[0xA0, 2, 0x97, 0]], more=("signals/clean.s",),
+               edits=(("        bne z, ADDR, start\n", ""), ("        beq z, 0, start\n        mov q", "        jmp start\n        mov q"),
+                      ("wire in=ui0 ck=ui0", "wire in=uio0 ck=uio0"), ("guard uio0 low", "guard net0 low"),
+                      ("        wire in=uio0 ck=uio0 out=uio0\n", "        spawn clean\n        wire in=net0 ck=net0 out=uio0\n")))
 
 
 def remote(case, levels, rate, at):
