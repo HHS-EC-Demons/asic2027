@@ -28,7 +28,8 @@ from replay import CLK, asm
 
 CRC15 = [[0xA0, 2, 0x4CD1, 0]]
 LONGER = {"dcf77": 1000}            # times as many seconds of a recording as others get
-DEEP = "signals/deep.s"
+WORDS = "signals/deep.s", "signals/deep_words.s"
+BYTES = "signals/deep.s", "signals/deep_bytes.s"
 DARK = 10e-3                        # seconds a remote is quiet before a recording, as ours need 3 ms of dark before a message
 FIELDS = "path decoder program group slow messages missing wrong extra early seconds clocks sample_ns clock_mhz together note".split()
 
@@ -44,7 +45,7 @@ class Play:
     edits: tuple = ()
     frames: list = dataclasses.field(default_factory=list)
     dark: float = 0
-    more: str = ""                  # a file with more threads
+    more: tuple = ()                # files with more threads
     speed: int = 1
 
 
@@ -80,6 +81,13 @@ def i2c(case, levels, rate, at):
 
 
 def spi(case, levels, rate, at):
+    def read(words):
+        out, words = [], iter(words)
+        for n in words:
+            for left in range(n, 0, -2):
+                w = next(words, 0)
+                out += [w >> 8, w & 255] if left > 1 else [w]
+        return out
     o = case.options
     turned = o.get("cpol", "0") != o.get("cpha", "0")
     program, words = "signals/spi_tap.s", {"tape0 high": "tape0 low", "do 1 { fall: }": "do 1 { rise: }"}
@@ -87,7 +95,7 @@ def spi(case, levels, rate, at):
         program, words = "signals/spi_fast_tap.s", {"uio0 high": "uio0 low", "bset q, 0, high": "bclr q, 0, high"}
     edits = tuple(words.items()) if o.get("cs_polarity") == "active-high" else ()
     for role, want in judge.spi(levels, rate, at, o)[0].items():
-        yield Play(program, {"uio0": "cs" if "cs" in at else 0, "uio1": "clk", "uio2": role}, want, list, {"EDGE": 2 * turned}, edits, more=DEEP)
+        yield Play(program, {"uio0": "cs" if "cs" in at else 0, "uio1": "clk", "uio2": role}, want, read, {"EDGE": 2 * turned}, edits, more=BYTES)
 
 
 def can(case, levels, rate, at):
@@ -255,7 +263,12 @@ def dsi(case, levels, rate, at):
 
 
 def swd(case, levels, rate, at):
-    want = [text for _, text in heard(case, levels, rate, at, "ack:data")]
+    want = []
+    for c, text in heard(case, levels, rate, at, "ack:data"):
+        if c == "ack":
+            want.append(text)
+        elif want[-1:] == ["OK"]:       # data after a wait or a fault means nothing
+            want.append(text)
 
     def read(words):
         out, words = [], iter(words)
@@ -265,7 +278,7 @@ def swd(case, levels, rate, at):
                 low = next(words, 0)
                 out.append(f"0x{next(words, 0) << 16 | low:08x}")
         return out
-    yield Play("signals/swd_tap.s", {"uio0": "swclk", "uio1": "swdio"}, want, read, more=DEEP)
+    yield Play("signals/swd_tap.s", {"uio0": "swclk", "uio1": "swdio"}, want, read, more=WORDS)
 
 
 def jtag(case, levels, rate, at):
@@ -281,7 +294,7 @@ def jtag(case, levels, rate, at):
                 out.append(" ".join(["IR" if head & 0x100 else "DR"] + [b[::-1] for b in bits]))
                 bits = ["", ""]
         return out
-    yield Play("signals/jtag_tap.s", {"uio0": "tck", "uio1": "tms", "uio2": "tdi", "uio3": "tdo"}, want, read, more=DEEP)
+    yield Play("signals/jtag_tap.s", {"uio0": "tck", "uio1": "tms", "uio2": "tdi", "uio3": "tdo"}, want, read, more=WORDS)
 
 
 def am230x(case, levels, rate, at):
@@ -366,7 +379,7 @@ def j1850(case, levels, rate, at):
             want += now[:-2] + [0x100 | now[-2]] if len(now) > 1 else []
             now = []
     # a probe made each high pulse 32 us longer and left spikes, so two more threads clean this wire
-    yield Play("programs/j1850.s", {"ui0": "data"}, want, list, frames=[[0xA0, 2, 0xB8, 0]], more="signals/clean.s",
+    yield Play("programs/j1850.s", {"ui0": "data"}, want, list, frames=[[0xA0, 2, 0xB8, 0]], more=("signals/clean.s",),
                edits=(("        spawn send\n        wire in=ui0 ck=ui0\n", "        spawn clean\n        spawn shape\n        wire in=net1 ck=net1\n"),))
 
 
@@ -495,7 +508,7 @@ def flexray(case, levels, rate, at):
                     out.append(f"{part(5, 16)} {part(34, 40)} {data} {part(23, 34):X} {part(len(bits) - 24, len(bits)):X}")
                 bits = ""
         return out
-    yield Play("signals/flexray_tap.s", {"ui0": "channel"}, want, read, more=DEEP)
+    yield Play("signals/flexray_tap.s", {"ui0": "channel"}, want, read, more=WORDS)
 
 
 def i2s(case, levels, rate, at):
@@ -601,7 +614,7 @@ def one(args, case):
     levels = record.window(list(case.wires.values()), replay.BEFORE, args.after * LONGER.get(case.decoder, 1 if case.decoder in choose.KINDS else 3))
     total, notes = collections.Counter(), []
     for play in LISTEN[case.decoder](case, levels, record.rate, at):
-        text = "".join((replay.HERE.parent / f).read_text() for f in (play.program, play.more) if f)
+        text = "".join((replay.HERE.parent / f).read_text() for f in (play.program, *play.more))
         for old, new in play.edits:
             assert old in text, f"{play.program} has no {old}"
             text = text.replace(old, new)
