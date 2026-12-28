@@ -58,6 +58,7 @@ def main():
     p.add_argument("--rest", type=float, default=0.1)
     p.add_argument("--most", type=int, default=3)
     p.add_argument("--edges", type=int, default=90)
+    p.add_argument("--all", action="store_true", help="shows all messages of both too")
     p.add_argument("--back", type=int, default=1, help="messages shown before a missed one")
     args = p.parse_args()
     chosen = [c for c in choose.cases(*args.files, known.LISTEN) if c.decoder in known.LISTEN]
@@ -82,6 +83,8 @@ def main():
             _, got = known.played(args, play, levels, record.rate, at)
             clocks, words = [c for c, _ in spy.words[0]], [w for _, w in spy.words[0]]
             print("==", case.path, play.program, list(case.wires), len(play.want), "want", len(got), "got", len(words), "words")
+            if args.all:
+                print("sigrok", play.want, "ours", got, known.quality(case, levels, record.rate, at), sep="\n")
             ends, wires = told(play, words), [at[w] for w in play.pads.values() if not isinstance(w, int)]
 
             def sample(i):
@@ -89,7 +92,8 @@ def main():
                 return 0 if i < 0 else len(levels) if i >= len(ends) else int((clocks[ends[i]] / known.CLK - play.dark) * play.speed * record.rate)
             for op, a, b, c, d in differ(play.want, got)[:args.most]:
                 print(op, a, b, "sigrok", play.want[max(0, a - 1):b + 1][:8], "ours", got[max(0, c - 1):d + 1][:8])
-                print("  ", edges(levels, record.rate, sample(c - args.back), sample(d) + 20, wires, args.edges))
+                # a missed one can come before or after its equal neighbour
+                print("  ", edges(levels, record.rate, sample(c - args.back), sample(d + (c == d)) + 20, wires, args.edges))
         replay.play = real
 
 
