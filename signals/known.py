@@ -27,7 +27,8 @@ import replay
 from replay import CLK, asm
 
 CRC15 = [[0xA0, 2, 0x4CD1, 0]]
-FIELDS = "path decoder program group messages missing wrong extra early seconds clocks note".split()
+DARK = 10e-3                        # seconds a remote is quiet before a recording, as ours need 3 ms of dark before a message
+FIELDS = "path decoder program group slow messages missing wrong extra early seconds clocks sample_ns clock_mhz together note".split()
 
 
 @dataclasses.dataclass
@@ -40,6 +41,7 @@ class Play:
     defs: dict = dataclasses.field(default_factory=dict)
     edits: tuple = ()
     frames: list = dataclasses.field(default_factory=list)
+    dark: float = 0
 
 
 def number(text):
@@ -76,10 +78,11 @@ def i2c(case, levels, rate, at):
 def spi(case, levels, rate, at):
     o = case.options
     turned = o.get("cpol", "0") != o.get("cpha", "0")
-    edits = (("guard uio0 high", "guard uio0 low"),) if o.get("cs_polarity") == "active-high" else ()
+    edits = (("guard tape0 high", "guard tape0 low"), ("do 1 { fall: }", "do 1 { rise: }")) if o.get("cs_polarity") == "active-high" else ()
+    speed = 4 if quality(case, levels, rate, at).get("clock_mhz", 0) <= 5 else 2
     for role, want in judge.spi(levels, rate, at, o)[0].items():
         yield Play("signals/spi_tap.s", {"uio0": "cs" if "cs" in at else 0, "uio1": "clk", "uio2": role}, want, list,
-                   {"EDGE": 2 * turned}, edits)
+                   {"EDGE": 2 * turned, "SPEED": speed}, edits)
 
 
 def can(case, levels, rate, at):
@@ -124,7 +127,7 @@ def nec(case, levels, rate, at):
         for w in words:
             out.append("repeat" if w == 0x100 else f"{next(words, 0):x} {w:x}")
         return out
-    yield Play("programs/nec_rx.s", {"ui0": "ir"}, want, read)
+    yield Play("programs/nec_rx.s", {"ui0": "ir"}, want, read, dark=DARK)
 
 
 def rc5(case, levels, rate, at):
@@ -133,7 +136,7 @@ def rc5(case, levels, rate, at):
         now[c[:9]] = number(text)
         if c == "command":
             want.append(f"{now['togglebit']} {now['address']} {now['command']}")
-    yield Play("programs/rc5_rx.s", {"ui0": "ir"}, want, lambda words: [f"{w >> 11 & 1} {w >> 6 & 31} {w & 63}" for w in words])
+    yield Play("programs/rc5_rx.s", {"ui0": "ir"}, want, lambda words: [f"{w >> 11 & 1} {w >> 6 & 31} {w & 63}" for w in words], dark=DARK)
 
 
 def rc6(case, levels, rate, at):
@@ -142,8 +145,14 @@ def rc6(case, levels, rate, at):
         now[c] = int(text.split()[-1], 16)
         if c == "command":
             want.append("{field} {togglebit} {address:x} {command:x}".format(**now))
-    yield Play("programs/rc6_rx.s", {"ui0": "ir"}, want,
-               lambda words: [f"{a >> 1} {a & 1} {b >> 8:x} {b & 255:x}" for a, b in zip(words[::2], words[1::2])])
+
+    def read(words):
+        out, words = [], iter(words)
+        for head in words:
+            a, b = next(words, 0), next(words, 0) if head >> 1 == 6 else None
+            out.append(f"{head >> 1} {head & 1} " + (f"{a >> 8:x} {a & 255:x}" if b is None else f"{a:x} {b:x}"))
+        return out
+    yield Play("signals/rc6_tap.s", {"ui0": "ir"}, want, read, dark=DARK)
 
 
 def sirc(case, levels, rate, at):
@@ -162,7 +171,7 @@ def sirc(case, levels, rate, at):
             parts = [v & 127, v >> 7 & 31, v >> 12] if n == 20 else [v & 127, v >> 7]
             out.append(" ".join(f"{p:x}" for p in parts))
         return out
-    yield Play("programs/sirc_rx.s", {"ui0": "ir"}, want, read)
+    yield Play("programs/sirc_rx.s", {"ui0": "ir"}, want, read, dark=DARK)
 
 
 def em4100(case, levels, rate, at):
@@ -171,7 +180,9 @@ def em4100(case, levels, rate, at):
     def read(words):
         found = [words[i:i + 4] for i in range(len(words) - 3)]
         return [f"{a:02X}{b:04X}{c:04X}" for a, b, c, end in found if end == 0x100 and a < 256]
-    yield Play("programs/em4100_read.s", {"ui0": "data"}, want, read, {"BIT": 480 * int(case.options.get("datarate", 64))})
+    edits = (("        mode\n", "        mode inv_in inv_ck\n"), ("mode inv_in limit", "mode limit"))
+    yield Play("programs/em4100_read.s", {"ui0": "data"}, want, read, {"BIT": 480 * int(case.options.get("datarate", 64))},
+               edits if case.options.get("polarity", "active-high") == "active-high" else ())       # a 1 is high then low
 
 
 def caliper(case, levels, rate, at):
@@ -187,15 +198,18 @@ def caliper(case, levels, rate, at):
 
 
 def wiegand(case, levels, rate, at):
-    want = []
-    for _, text in heard(case, levels, rate, at, "state"):
-        m = re.match(r"(\d+) bits ([01]+)", text)
-        want += [f"{int(m[2][1:9], 2)} {int(m[2][9:25], 2)}" if m[1] == "26" else m[0]] if m else []
+    want = [m[0] for _, text in heard(case, levels, rate, at, "state") for m in [re.match(r"\d+ bits [01]+", text)] if m]
 
     def read(words):
-        words = iter(words)
-        return ["broken" if w >= 0x100 else f"{w} {next(words, 0)}" for w in words]
-    yield Play("programs/wiegand_rx.s", {"ui0": "d0", "ui1": "d1"}, want, read)
+        out, bits = [], ""
+        for w in words:
+            if w & 0x100:
+                out.append(f"{w & 0xFF} bits {bits}")
+                bits = ""
+            else:
+                bits += str(w & 1)
+        return out
+    yield Play("signals/wiegand_tap.s", {"ui0": "d0", "ui1": "d1"}, want, read)
 
 
 def miller(case, levels, rate, at):
@@ -244,6 +258,20 @@ LISTEN = {"uart": uart, "i2c": i2c, "spi": spi, "can": can, "usb_signalling": us
 THEIRS = {"usb_ls": "usb_signalling", "i2c_target": "i2c", "spi_target": "spi", "dmx512": "uart"}
 
 
+def quality(case, levels, rate, at):
+    """how finely a recording was sampled, its clock, and which share of data edges comes in a sample of a clock edge"""
+    out = {"sample_ns": round(1e9 / rate, 1)}
+    if case.decoder in choose.CLOCKS:
+        clock, moves = at[choose.CLOCKS[case.decoder]], levels[1:] ^ levels[:-1]
+        edges = numpy.flatnonzero(moves >> clock & 1)
+        data = moves & (0xFF & ~sum(1 << w for r, w in at.items() if w == clock or r == "cs")) != 0
+        if len(edges) > 20:
+            pulses = numpy.sort(numpy.diff(edges))
+            out["clock_mhz"] = round(rate / 2e6 / float(pulses[len(pulses) // 10]), 3)
+        out["together"] = round(float(data[edges].sum() / max(1, data.sum())), 3)
+    return out
+
+
 def pads(play, levels, rate, at):
     """clocks and levels of our pads as play.cpp reads these"""
     moved = numpy.concatenate([[0], numpy.flatnonzero(levels[1:] != levels[:-1]) + 1])
@@ -252,7 +280,9 @@ def pads(play, levels, rate, at):
         level = numpy.full(len(moved), wire) if isinstance(wire, int) else levels[moved].astype("i8") >> at[wire] & 1
         bit = int(pad[-1]) + (0 if pad.startswith("uio") else 8)
         seen = seen & ~(1 << bit) | (level if bit < 8 else 1 - level) << bit
-    return numpy.column_stack([(moved * (CLK / rate)).astype("u8"), seen])
+    clocks = (moved * (CLK / rate)).astype("u8")
+    clocks[1:] += int(play.dark * CLK)
+    return numpy.column_stack([clocks, seen])
 
 
 def one(args, case):
@@ -274,7 +304,8 @@ def one(args, case):
             assert old in text, f"{play.program} has no {old}"
             text = text.replace(old, new)
         sent = replay.loaded(asm.assemble(text, play.program, play.defs), play.frames)
-        words, _, clocks = replay.play(args, sent, pads(play, levels, record.rate, at), end + int(args.rest * CLK))
+        waves = pads(play, levels, record.rate, at)
+        words, _, clocks = replay.play(args, sent, waves, end + int((args.rest + play.dark) * CLK))
         got = play.read([w for _, w in words])
         total.update(messages=len(play.want), clocks=clocks, **judge.compare(play.want, got)._asdict())
         lost = [w for w in play.want if w not in got][:3]
@@ -282,8 +313,10 @@ def one(args, case):
         notes += [f"sigrok {lost} ours {more}".replace(",", " ")] if lost or more else []
         out["program"] = play.program
     total.setdefault("messages", 0)
-    return {**out, **total, "group": "" if total["messages"] else "sigrok finds nothing", "seconds": round(len(levels) / record.rate, 3),
-            "note": " | ".join(notes)}
+    if not total["messages"]:
+        out["group"] = "sigrok finds nothing"
+    return {**out, **total, **quality(case, levels, record.rate, at), "seconds": round(len(levels) / record.rate, 3),
+            "slow": "yes" if replay.group(case, record, levels, {"any": [0]}, 0) else "", "note": " | ".join(notes)}
 
 
 def safe(job):
@@ -304,10 +337,12 @@ def table(rows, theirs):
             by[r["decoder"], r["program"]].append(r)
     lines = []
     for (name, program), rs in sorted(by.items(), key=lambda i: (-len(i[1]), i[0])):
-        lines.append([name, program, len({choose.folder(r["path"]) for r in rs}), len(rs), sum(map(whole, rs))]
+        fine = [r for r in rs if not r["slow"]]
+        lines.append([name, program, len({choose.folder(r["path"]) for r in rs}), len(rs), sum(map(whole, rs)), len(fine), sum(map(whole, fine))]
                      + [sum(int(r[k] or 0) for r in rs) for k in ("messages", "missing", "wrong", "extra")])
     lines.append(["all", len({r["program"] for rs in by.values() for r in rs}), *(sum(n) for n in list(zip(*lines))[2:])])
-    replay.grid(["protocol", "program", "devices", "recordings", "all heard", "messages by sigrok", "missing", "wrong", "extra"], lines)
+    replay.grid(["protocol", "program", "devices", "recordings", "all heard", "sampled finely", "of these all heard",
+                 "messages by sigrok", "missing", "wrong", "extra"], lines)
     print("left out", dict(collections.Counter(r["group"] for r in rows if r["group"])))
     if theirs:
         ours, lines = {(r["decoder"], r["path"]): r for rs in by.values() for r in rs}, []
@@ -320,7 +355,7 @@ def table(rows, theirs):
     for rs in by.values():
         for r in rs:
             if not whole(r):
-                print("MISSED", r["path"], r["decoder"], *(r[k] for k in ("messages", "missing", "wrong", "extra", "seconds", "note")), sep="\t")
+                print("MISSED", r["path"], r["decoder"], *(r[k] for k in FIELDS[4:-1]), r["note"], sep="\t")
     for r in rows:
         if r["group"] == "failed":
             print("FAILED", r["path"], r["decoder"], r["note"], sep="\t")
