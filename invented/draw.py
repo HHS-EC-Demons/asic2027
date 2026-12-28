@@ -182,3 +182,87 @@ def attempt(d):
         if two_way and d.chance(90):
             p["reply"].append("check")
     return sane(d, p)
+
+
+def lead(d, p):
+    """bits before a frame, so a receiver finds a first bit and its place"""
+    code, kind = p["code"], p["kind"]
+    one = (p["rest"] == "low") if code == "plain" else kind[0] if code == "flip" else d.pick(0, 1)
+    long = d.pick(0, 0, 4, 8, 16, 24)
+    bits = [int(one) ^ (i & 1 if code in ("plain", "manchester") else 0) for i in range(long)] or [int(one)]
+    word = d.pick(0, 1, 2, 4, 7, 8, 16)
+    bits += [d.below(2) for _ in range(word)]
+    if len(bits) > 1 and long and not word:
+        bits[-1] ^= 1
+    return "".join(map(str, bits))
+
+
+def check(d, p, char):
+    kind = d.weigh(crc=60, sum=25, xor=15)
+    if kind == "crc":
+        sizes = [n for n in range(4, 17) if not char or n % char == 0]
+        bits = d.pick(*[n for n in sizes for _ in range(6 if n in (8, 16) else 1)])
+        known = POLYS.get(bits, ())
+        poly = d.pick(*known) if known and d.chance(60) else d.below(1 << bits) | 1
+        full = (1 << bits) - 1
+        low = (p["order"] == "low") != d.chance(10)
+        return {"kind": kind, "bits": bits, "poly": poly, "init": d.pick(0, full, full, d.below(full)),
+                "refin": low, "refout": low != d.chance(5), "xor": d.pick(0, 0, full, d.below(full))}
+    bits = d.pick(char, char * 2 if char <= 8 else char) if char else d.pick(4, 8, 8, 8, 16, 16)
+    full = (1 << bits) - 1
+    return {"kind": kind, "bits": bits, "init": d.pick(0, 0, d.below(full)), "xor": d.pick(0, 0, full),
+            "negate": kind == "sum" and d.chance(30)}
+
+
+def turn(d, p):
+    """bits until an answer, a clock makes that a whole number"""
+    if p["code"] == "clock":
+        return (d.pick(1, 1, 2, 4, 8, 16) if "back" not in p["wires"] else d.pick(0, 1, 2, 4, 8, 16),) * 2
+    a = d.pick(1, 2, 2, 3, 4, 6, 8, 12, 16)
+    return a, a + d.pick(2, 4, 4, 8, 8, 16, 32)
+
+
+def length(p, fields):
+    """most bits of one frame"""
+    par = "parity" in p
+    count = next((int(f[3].split("..")[1]) for f in p["send"] if f[0] == "count"), 0)
+    total = 0
+    for f in fields:
+        if f == "check":
+            total += p["check"]["bits"] + par
+            continue
+        times = f[2].lstrip("*")
+        n = 1 if not times else count + times.count("+1") if times.startswith("count") else int(times)
+        total += (f[1] + par) * n
+    return total
+
+
+def sane(d, p):
+    """what a designer sees to, a clock error a receiver can stand and a pause it can tell from a frame"""
+    longest = max(length(p, p["send"]), length(p, p["reply"]))
+    if longest > 560 or longest < 8:
+        return None
+    code = p["code"]
+    if code == "uart":
+        run = p["kind"][0] + ("parity" in p) + 1 + p["kind"][2]
+    elif code in ("plain", "flip"):
+        run = p["stuff"][0] + 1 if "stuff" in p else longest
+    elif code == "pulse":
+        run = max(p["kind"][:4]) + max(p.get("lead", [0]))
+    else:
+        run = 2
+    if code in ("plain", "flip") and "stuff" not in p and longest > 80:
+        return None
+    # two clocks, each off by this much, may move a sample by a quarter of a bit
+    most = 25 / 2 / (run + 0.5)
+    fits = [e for e in (0.1, 0.25, 0.5, 1, 1.5, 2, 3, 5) if e <= most and (code != "pulse" or e <= 3)]
+    if not fits:
+        return None
+    p["error"] = d.pick(*fits[-4:])
+    if code == "clock":
+        p["gap"] = d.pick(2, 4, 8, 16) if "select" in p else d.pick(4, 8, 16, 32)
+    elif "stuff" not in p and code in ("plain", "flip"):
+        p["gap"] = d.pick(16, 24, 32, 48)
+    else:
+        p["gap"] = run + d.pick(2, 4, 8, 16, 32)
+    return p
