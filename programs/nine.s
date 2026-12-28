@@ -1,6 +1,6 @@
-# names a protocol on uio0 to uio3 in any wire order, then tells what was sent
+# names any of nine protocols on uio0 to uio3 in any wire order, then tells what was sent
 # queue 1 gets a name, then a word with wires, then all traffic since recording began
-#   1 uart    2 spi    3 i2c    4 usb    6 jtag    7 swd    8 ps/2    9 can
+#   1 uart    2 spi    3 i2c    4 usb    5 ethernet    6 jtag    7 swd    8 ps/2    9 can
 # wires are 20 to 23, bits 14 to 10 clock, 9 to 5 data, 4 to 0 select, tdo or place in RATES,
 # bit 15 for an inverted uart or an spi which samples on a fall
 # in traffic bit 15 marks a first word of each message
@@ -88,10 +88,12 @@
 .equ REST 6000          # so much silence at most goes on tape before a first edge
 
         mov y, FIRST
+        mov z, 1
         jmp mark
 still:  st zero, [QUIET]        # all wires were silent for so long
         jmp mark
-hear:   mov x, REST
+hear:   mov z, 16               # a mark is gone, and so many first edges may begin ethernet
+later:  mov x, REST
         st x, [QUIET]
 mark:   mov h, still
         st y, [ROUND]
@@ -103,11 +105,47 @@ mark:   mov h, still
         fork 4
         add x, T0
         shl p, x, 5
+        st p, [my+1]
         or pins, x, p
-        do 1 { edge: }          # a first wire moves
+        do 1 { edge: get }      # a first wire moves
         cut
-        jmp round
+        mov x, moved
+        jmp ether
 
+live:   mode tape limit
+        mov x, live
+        mov q, -1
+        do 1 { edge: get }
+ether:  mov h, x
+        mov p, 4                # from one bit into next, past an edge between bits
+        mov q, 3                # and an edge soon after
+        do 16 { p: isflip ; edge: get } # a preamble has no edges between bits
+        do 16 { p: isflip ; edge: get }
+        mov h, begun
+        do 16 stream { p: isflip ; edge: get }
+        sync
+begun:  mov h, x                # two ones in a row
+        mode lsb tape limit inv_in      # first half of a bit is its inverse
+        do 1 { edge: }
+        do 16 { p: ; edge: get }
+        mov x, io
+        st x, [my+2]
+        st zero, [my+8]
+        mov h, live
+        mov y, 5
+        jal z, name
+        mov z, 7
+        ld x, [my+2]
+        jmp told
+head:   do 16 { p: ; edge: get }
+        mov x, io
+told:   push 1, x
+        dec z, head
+        mov q, 30
+skip:   do 16 { edge: }         # until this frame ends
+        jmp skip
+
+moved:  dec z, later
 round:  guard off
         mov h, hear
         st y, [ROUND]
