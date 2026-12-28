@@ -65,7 +65,7 @@ module xc7 #(
   bench #(
       .PINS  (PINS),
       .KHZ   (KHZ),
-      .BIT   (KHZ / 1000),
+      .BIT   (KHZ / 3000),  // 3000000 baud
       .BOARD (BOARD),
       .COMMIT(COMMIT)
   ) u_bench (
