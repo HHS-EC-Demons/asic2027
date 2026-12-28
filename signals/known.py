@@ -10,6 +10,7 @@ import collections
 import concurrent.futures
 import csv
 import dataclasses
+import datetime
 import json
 import os
 import pathlib
@@ -407,18 +408,29 @@ def dali(case, levels, rate, at):
     yield Play("signals/dali_tap.s", {"uio0": "dali"}, want, read)
 
 
+def exists(now):
+    """true if a clock shows this time and a calendar has this day"""
+    try:
+        when = datetime.datetime(2000 + now["year"], now["month"], now["day"], now["hour"], now["minute"])
+    except ValueError:
+        return False
+    return when.isoweekday() == now["day-of-week"]
+
+
 def dcf77(case, levels, rate, at):
-    """a minute takes 60 s, so this one plays 1000 times faster, and only minutes with three right parity bits count"""
+    """a minute takes 60 s, so this one plays 1000 times faster
+
+    sigrok goes on counting after a gap or a false pulse, so a minute only counts with right checks and a time which exists
+    """
     want, now = [], {}
-    for c, text in heard(case, levels, rate, at, "start-of-minute:minute:minute-parity:hour:hour-parity:day:month:year:date-parity"):
+    for c, text in heard(case, levels, rate, at, "start-of-minute:start-of-time:minute:minute-parity:hour:hour-parity:day:day-of-week:month:year:date-parity"):
         if c == "start-of-minute":
             now = {}
-        elif c.endswith("parity"):
-            now[c] = "OK" in text
-            if c == "date-parity" and len(now) == 8 and all(now[k] for k in now if k.endswith("parity")):
+        now[c] = "OK" in text if c.endswith("parity") else True if c.startswith("start") else number(text)
+        if c == "date-parity":
+            if len(now) == 11 and all(now[k] for k in now if k.endswith("parity")) and exists(now):
                 want.append("{hour:02}:{minute:02} {day}.{month}.{year}".format(**now))
-        else:
-            now[c] = number(text)
+            now = {}
 
     def read(words):
         out, words = [], iter(words)
@@ -428,7 +440,7 @@ def dcf77(case, levels, rate, at):
                 bcd = [(v >> 4) * 10 + (v & 15) for v in (hour, minute, day & 63, month & 31, month >> 5)]
                 out.append("{:02}:{:02} {}.{}.{}".format(*bcd))
         return out
-    yield Play("programs/dcf77_rx.s", {"ui0": "data"}, want, read, {"TICK": 60}, speed=1000)
+    yield Play("signals/dcf77_tap.s", {"ui0": "data"}, want, read, {"TICK": 60}, speed=1000)
 
 
 def weather(case, levels, rate, at):
