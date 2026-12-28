@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """hides drawn protocols on four wires one by one, and our chip has to name each
 
-usage name.py hide seed count [--part 1/8] [--out names.json]
+usage name.py try one.txt two.txt ...
+      name.py hide seed count [--part 1/8] [--out names.json]
       name.py table names*.json [--csv names.csv]
 tools/which.py writes programs, each knows a few protocols, and a host loads one after another
+try hides descriptions of your own, docs/describe.md tells how to write one
 """
 
 import argparse
@@ -17,17 +19,20 @@ import sys
 import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
-from run import HERE, Limit, draw, frames, value
+from run import HERE, Limit, describe, draw, frames, value
 import which
 
 
-def library(seed, count):
+SAYS = {"all": "words from a first frame on", "next": "words from a next frame on", "no words": "no words to tell",
+        "lost": "words lost", "none": "no name", "wrong": "wrong name", "no guess": "no guess"}
+
+
+def library(texts, others=()):
     """all programs and sheets as bench.cpp reads these, and who has no guess
 
-    a tenth more protocols come from another seed, no program knows these and no name fits"""
+    no program knows any of others"""
     guesses, unknown, out = [], {}, []
-    for i in range(count):
-        text = draw.text(draw.draw(seed, i))
+    for i, text in enumerate(texts):
         try:
             guesses.append(which.Guess(text, i))
         except Limit as e:
@@ -37,36 +42,56 @@ def library(seed, count):
         out.append("program " + " ".join(str(x) for x in (*which.patience(some), *(g.tag for g in some))))
         out += [" ".join(f"{x:x}" for x in f) for f in frames(prog, *poly)] + ["."]
     sheets = {g.tag: (g.frames, g.text) for g in guesses}
-    sheets |= {count + i: (0, draw.text(draw.draw(f"{seed}/others", i))) for i in range(count // 10)}
+    sheets |= {len(texts) + i: (0, text) for i, text in enumerate(others)}
     for i, (needs, text) in sheets.items():
         out += [f"sheet {i} {needs}", text.rstrip(), "."]
     return "\n".join(out) + "\n", sheets, unknown
 
 
+def search(name, i):
+    """hides protocol i of a library file"""
+    r = subprocess.run([os.path.join(HERE, "obj", "bench"), "search", name, str(i)], stdout=subprocess.PIPE, text=True)
+    return json.loads(r.stdout) if not r.returncode else {"id": i, "result": f"bench ended with {r.returncode}"}
+
+
+def own(a):
+    try:
+        texts = []
+        for name in a.sheets:
+            with open(name) as f:
+                texts.append(f.read())
+        text, sheets, unknown = library(texts)
+    except (OSError, describe.Mistake) as e:
+        sys.exit(f"cannot hide {name}, {e}")
+    for i, (_, why) in unknown.items():
+        print(f"{a.sheets[i]} has no guess, {why}")
+    with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
+        f.write(text)
+        f.flush()
+        for i in sheets:
+            r = search(f.name, i)
+            print(f"{a.sheets[i]} gets " + SAYS.get(r["result"], r["result"])
+                  + (f", named after {r['named'] / 60000:.1f} ms" if r.get("named") else ""))
+
+
 def hide(a):
     seed = value(a.seed)
-    text, sheets, unknown = library(seed, a.count)
+    text, sheets, unknown = library([draw.text(draw.draw(seed, i)) for i in range(a.count)],
+                                    [draw.text(draw.draw(f"{seed}/others", i)) for i in range(a.count // 10)])
     part, parts = map(int, a.part.split("/"))
     print(f"{a.count - len(unknown)} protocols of {a.count} in {text.count('program ')} programs", flush=True)
     with tempfile.NamedTemporaryFile("w", suffix=".txt") as f, open(a.out, "w") as out:
         f.write(text)
         f.flush()
 
-        def one(i):
-            r = subprocess.run([os.path.join(HERE, "obj", "bench"), "search", f.name, str(i)], stdout=subprocess.PIPE, text=True)
-            return json.loads(r.stdout) if not r.returncode else {"id": i, "result": f"bench ended with {r.returncode}"}
         with ThreadPoolExecutor(a.runs or os.cpu_count()) as pool:
-            for r in pool.map(one, sorted(sheets)[part - 1::parts]):
+            for r in pool.map(lambda i: search(f.name, i), sorted(sheets)[part - 1::parts]):
                 needs, sheet = sheets[r["id"]]
                 print(json.dumps(r), flush=True)
                 out.write(json.dumps({**r, "seed": seed, "needs": needs, "text": sheet}) + "\n")
         for i in range(part - 1, a.count, parts):
             if i in unknown:
                 out.write(json.dumps({"id": i, "seed": seed, "result": "no guess", "why": unknown[i][1], "text": unknown[i][0]}) + "\n")
-
-
-SAYS = {"all": "words from a first frame on", "next": "words from a next frame on", "no words": "no words to tell",
-        "lost": "words lost", "none": "no name", "wrong": "wrong name", "no guess": "no guess"}
 
 
 def table(a):
@@ -106,6 +131,8 @@ def table(a):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="act", required=True)
+    mine = sub.add_parser("try")
+    mine.add_argument("sheets", nargs="+")
     one = sub.add_parser("hide")
     one.add_argument("seed")
     one.add_argument("count", type=int)
@@ -116,7 +143,7 @@ def main():
     two.add_argument("parts", nargs="+")
     two.add_argument("--csv", help="also write a line for each protocol")
     a = p.parse_args()
-    {"hide": hide, "table": table}[a.act](a)
+    {"try": own, "hide": hide, "table": table}[a.act](a)
 
 
 if __name__ == "__main__":
