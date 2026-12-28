@@ -43,7 +43,9 @@ async function programs(gl, all) {
 
 export class Silicon {
   static async make(gl, data) {
-    return new Silicon(gl, data, await programs(gl, SHADERS));
+    const made = await programs(gl, SHADERS);
+    await new Promise((go) => setTimeout(go)); // a page above draws a picture in between
+    return new Silicon(gl, data, made);
   }
 
   constructor(gl, data, made) {
