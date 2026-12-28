@@ -12,9 +12,14 @@ def sigrok(levels, rate, call, shown):
     """(class, text) of each thing a decoder says about levels of up to eight wires"""
     with tempfile.TemporaryDirectory() as tmp:
         levels.tofile(f"{tmp}/x.bin")
-        out = subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.bin", "-I", f"binary:numchannels=8:samplerate={int(rate)}",
-                              "-P", call, "-A", shown, "--protocol-decoder-ann-class"], capture_output=True, text=True)
-    return re.findall(r"^\w+-1: ([\w-]+): (.*)$", out.stdout, re.M)
+        said = ["sigrok-cli", "-i", f"{tmp}/x.bin", "-I", f"binary:numchannels=8:samplerate={int(rate)}",
+                "-P", call, "-A", shown]
+        # version 0.7.2 only names a class at log level 4
+        out = subprocess.run(said + ["-l", "4"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        if out.returncode:
+            why = subprocess.run(said, capture_output=True, text=True).stderr
+            raise RuntimeError(f"sigrok stopped at {call}, {why[-200:]}")
+    return re.findall(r'^\d+-\d+ \w+-1: ([\w-]+): "(.*?)"(?= "|$)', out.stdout, re.M)
 
 
 def called(name, wires, options):
