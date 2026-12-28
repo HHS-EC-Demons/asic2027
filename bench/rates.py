@@ -8,7 +8,7 @@ import os
 import random
 
 import cocotb
-from cocotb.triggers import RisingEdge, Timer
+from cocotb.triggers import Timer
 
 import flash
 import i2c_bus
@@ -515,22 +515,23 @@ for others in (0, 13):
 
 async def first_answer(dut, name, rnd, ns, send):
     c, b, f, _ = await test_flash.setup(dut, name, 2)
-    took = []
+    line = Line(f.driven, dut.uio_oe)
+    cocotb.start_soon(line.run())
+    last, took = [], []
 
     async def watch(clocks):
         await b.fall(flash.CS)
         for _ in range(clocks):
             await b.rise(flash.SCK)
-        at = now()
-        while not f.driven():
-            await RisingEdge(dut.clk)
-        took.append((now() - at) / 1000)
+        last.append(now())
 
     for _ in range(40):
         await Timer(rnd.randrange(1, CLK_PS), "ps")
         cocotb.start_soon(watch(8 * len(send)))
         await f.frame([rnd.randrange(256) if v is None else v for v in send], 1)
-    assert len(took) == 40, "no answer"
+        moved = line.after(last[-1], 1)
+        assert moved, "no answer"
+        took.append((moved - last[-1]) / 1000)
     return min(took), max(took)
 
 
