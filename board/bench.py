@@ -135,8 +135,8 @@ def simulated(world, wires):
         pads = {t.split()[3]: int(t.split()[5][:-1]) for t in f if " P_" in t}
     first = max(pads["P_pmod"], pads["P_spare"])
     w = model.World(world, getattr(model, wires)(first))
-    here = {"chicago": (2, 3), "adelaide": (4, 3)}.get(wires)
-    return model.Port(w), here and model.Pi(w, *here), model.Usb(w, first + 24) if wires == "desk" else None
+    here = {"chicago": pi.Pi, "adelaide": pi.Pi5}.get(wires)
+    return model.Port(w), here and model.Pi(w, here), model.Usb(w, first + 24) if wires == "desk" else None
 
 
 def connect(log, args, board):

@@ -4,8 +4,10 @@
 import ctypes
 import errno
 import fcntl
+import glob
 import mmap
 import os
+import select
 import struct
 import subprocess
 import tempfile
@@ -15,6 +17,9 @@ MODEL = "/proc/device-tree/model"
 SELECTS = "/proc/device-tree/soc/spi@7e204000/cs-gpios"
 SPI_MODE, SPI_FRAME, I2C_MOVE = 0x40016B01, 0x40206B00, 0x0707
 MODES = {"in": 0, "out": 1, "alt": 4}       # alt is alt0, which holds i2c1 and spi0
+CHIP_INFO, GET_LINES = 0x8044B401, 0xC250B407       # of linux/gpio.h
+LINES = "=64I32sQI20s240sII20si"            # struct gpio_v2_line_request
+BOTH_EDGES = 1 << 2 | 1 << 4 | 1 << 5 | 1 << 8      # input, rise, fall, pull up
 
 # reads all pins as fast as this processor can, and keeps each change with its time
 WATCH = r"""
@@ -99,6 +104,7 @@ class Pi:
     khz = 100       # i2c rate its kernel uses unless told otherwise
     bus, sda, scl = 1, 2, 3
     one = 18        # pin for sensors on one wire
+    eyes = dict(tx=19, cs=21, mosi=20, sck=18, baud=115200, half=240)       # pins which watch our chip
 
     def __init__(self, name):
         self.name = name
@@ -226,10 +232,12 @@ class Pi:
         p.wait()
         return [(t / 1e9, v) for t, v in out]
 
+
 class Pi5(Pi):
     """a raspberry pi 5 whose pins move by its own tool pinctrl, slow but enough for two wires"""
 
     bus, sda, scl, one = 7, 4, 3, 4
+    eyes = dict(tx=4, cs=None, mosi=4, sck=3, baud=9600, half=3000)
 
     def __init__(self, name):
         self.name, self.files, self.latch, self.soft = name, {}, {}, False
@@ -269,3 +277,35 @@ class Pi5(Pi):
 
     def back(self):
         self.release()
+
+    def watch(self, talk):
+        """every change of both pins while talk() runs, with times from its kernel"""
+        self.release()
+        chips, info = sorted(glob.glob("/dev/gpiochip*")), bytearray(68)
+        self.open_up(chips)
+        for path in chips:
+            chip = os.open(path, os.O_RDWR)
+            fcntl.ioctl(chip, CHIP_INFO, info)
+            if b"pinctrl-rp1" in info[32:64]:
+                break
+            os.close(chip)
+        else:
+            raise OSError("no gpiochip has label pinctrl-rp1")
+        pins = [self.sda, self.scl]
+        ask = bytearray(struct.pack(LINES, *pins, *[0] * 62, b"bench", BOTH_EDGES, 0, b"", b"", 2, 1024, b"", 0))
+        fcntl.ioctl(chip, GET_LINES, ask)
+        lines = struct.unpack(LINES, ask)[-1]
+        now = self.get()
+        out = [(time.monotonic(), now)]
+        talk()
+        time.sleep(0.05)
+        while select.select([lines], [], [], 0)[0]:
+            raw = os.read(lines, 48 * 64)
+            for at in range(0, len(raw), 48):
+                t, kind, pin = struct.unpack_from("=QII", raw, at)
+                now = now | 1 << pin if kind == 1 else now & ~(1 << pin)
+                out.append((t / 1e9, now))
+        os.close(lines)
+        os.close(chip)
+        self.sampled = "edges by its kernel"
+        return out

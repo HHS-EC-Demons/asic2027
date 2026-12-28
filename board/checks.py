@@ -905,7 +905,7 @@ def read_uart(seen, g, baud):
 def read_spi(seen, cs, sck, mosi):
     out, bits, was = [], [], None
     for _, v in seen:
-        now = v >> cs & 1, v >> sck & 1
+        now = 0 if cs is None else v >> cs & 1, v >> sck & 1        # one frame needs no select wire
         if now[0]:
             bits = []
         elif was and was == (0, 0) and now[1]:
@@ -917,38 +917,41 @@ def read_spi(seen, cs, sck, mosi):
     return bytes(out)
 
 
-@check("capture", "Raspberry Pi samples wires of our chip and decodes 32 serial bytes at 115200 baud, bit time within 1%, and 16 SPI bytes", pi=True)
+@check("capture", "Raspberry Pi keeps each edge on wires of our chip, and this script decodes 32 serial bytes, with a bit time within 1%, and 16 SPI bytes", pi=True)
 def capture(r):
-    b, pi = r.b, r.pi
+    b, pi, eyes = r.b, r.pi, r.pi.eyes
+    tx, cs, mosi, sck = [eyes[k] for k in ("tx", "cs", "mosi", "sck")]
+    baud = eyes["baud"]
     r.fresh()
     pi.free()
-    tx, cs, mosi, sck = [r.of_pi(g) for g in (19, 21, 20, 18)]
-    b.show(tx, "uo0")
-    r.begin(r.build("uart_tx", BIT=r.bit(115200)))
+    b.show(r.of_pi(tx), "uo0")
+    r.begin(r.build("uart_tx", BIT=r.bit(baud)))
     data = r.bytes(r.few(32, 16))
 
     def send():
         for i in range(0, len(data), 16):
             b.push(0, data[i:i + 16])
-            r.port.sleep(200 / 115200)
+            r.port.sleep(200 / baud)
 
     seen = pi.watch(send)
-    got, bit = read_uart(seen, 19, 115200)
+    got, bit = read_uart(seen, tx, baud)
     r.log("capture", getattr(pi, "sampled", "simulated"), "changes", len(seen), "sent", data.hex(), "decoded", got.hex(),
           "bit us", bit * 1e6)
+    r.log("capture serial us and level", *[f"{(t - seen[0][0]) * 1e6:.1f} {v >> tx & 1}" for t, v in seen])
     need(got == data, "serial bytes differ")
-    need(0.99 < bit * 115200 < 1.01, f"a bit takes {bit * 1e6:.3f} us")
+    need(0.99 < bit * baud < 1.01, f"a bit takes {bit * 1e6:.3f} us")
     r.fresh()
-    b.show(cs, "uio0")
-    b.show(mosi, "uio1")
-    b.show(sck, "uio3")
-    r.begin(r.build("spi_ctrl", HALF=240))
+    for g, wire in ((cs, "uio0"), (mosi, "uio1"), (sck, "uio3")):
+        if g is not None:
+            b.show(r.of_pi(g), wire)
+    r.begin(r.build("spi_ctrl", HALF=eyes["half"]))
     frame = r.bytes(16)
     seen = pi.watch(lambda: r.spi(frame))
-    heard = read_spi(seen, 21, 18, 20)
+    heard = read_spi(seen, cs, sck, mosi)
     r.log("capture spi changes", len(seen), "sent", frame.hex(), "decoded", heard.hex())
+    r.log("capture spi us, clock and data", *[f"{(t - seen[0][0]) * 1e6:.1f} {v >> sck & 1}{v >> mosi & 1}" for t, v in seen])
     need(heard == frame, "SPI bytes differ")
-    return f"48 bytes decoded, a serial bit takes {bit * 1e6:.3f} us" if r.real else f"all decoded, bit {bit * 1e6:.3f} us"
+    return f"{len(got) + len(heard)} bytes decoded, a serial bit takes {bit * 1e6:.3f} us"
 
 
 # ---------------------------------------------------------------- drivers of a stock linux kernel, last since each takes pins

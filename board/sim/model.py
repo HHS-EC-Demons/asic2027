@@ -102,8 +102,8 @@ class Pi:
     real = False
     khz = 100
 
-    def __init__(self, world, sda, scl):
-        self.world, self.sda, self.scl = world, sda, scl
+    def __init__(self, world, like):
+        self.world, self.sda, self.scl, self.eyes = world, like.sda, like.scl, like.eyes
 
     def free(self):
         for g in range(2, 28):
