@@ -8,10 +8,22 @@ Each program gets four wires in any order and tells a name, which wire is which,
 
 | Names | Program | Rates | Test |
 |---|---|---|---|
-| UART either way up, SPI in all four modes, I2C, low speed USB, 10BASE-T Ethernet, JTAG, SWD, PS/2 and CAN | `nine` | nine UART rates from 9,600 baud to 1 Mbaud, six CAN rates from 83.3 kbit/s to 1 Mbit/s, any clock for others | `test_nine`, `test_nine_late`, `test_nine_noise` |
+| UART either way up, SPI in all four modes, I2C, low speed USB, 10BASE-T Ethernet, JTAG, SWD, PS/2 and CAN | `nine` | 15 UART rates from 1,200 baud to 1 Mbaud, six CAN rates from 83.3 kbit/s to 1 Mbit/s, SPI from 100 kHz to 5 MHz, I2C from 50 to 400 kHz, JTAG and SWD from 250 kHz to 10 MHz, PS/2 from 10.2 to 16.7 kHz | `test_nine`, `test_nine_late`, `test_nine_noise` |
 | UART, SPI and I2C | `identify` | eight UART rates from 9,600 to 921,600 baud | `test_identify` |
 
-`nine` needs 8 good bytes in a row before a UART gets a name, or 16 above 300 kbaud, because other traffic can look like a few good bytes. A dense line at 1 Mbaud fills our recorder in 1 ms, so its name comes and its first message can be lost.
+Other traffic can look like a few good bits, so `nine` gives a name only after
+
+- 8 good bytes in a row for a UART, or 16 at 250,000 baud and faster, where each byte differs from its last one and has a bit that stands alone
+- 3 good frames for SPI
+- one whole I2C message with 2 answered bytes after its address, or two to three shorter ones
+- 4 good requests in a row for SWD, or one id read after a line reset
+- one id read after a tap reset for JTAG
+- 2 good keys for PS/2
+- one packet for USB, one frame with a right CRC other than 0 for CAN and one frame start for Ethernet
+
+So a line gets no name while one byte repeats, a UART with a parity bit gets none, and neither does SPI without a select wire, an I2C bus which only calls address 0 to 7, or JTAG without an id read. CAN may have ids of 11 or 29 bits, and of a long id `nine` tells its first 11 bits.
+
+A dense line at 1 Mbaud fills our recorder in 1 ms, so its name comes and its first message can be lost. Rounds get twice as long in each pass, and rare UART rates join later, so 31,250, 250,000 and 500,000 baud from a fourth pass on and 1,200, 2,400 and 4,800 baud from a fifth.
 
 ## Serial
 
