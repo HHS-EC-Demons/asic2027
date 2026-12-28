@@ -64,7 +64,7 @@ Text after `#` is a note, and numbers are decimal, `0x` or `0b`.
 | `send` | fields a controller sends | needed |
 | `reply` | `after` and bits a device takes to answer, such as `2..6`, then fields | no answer |
 | `check` | how a check is made, see below | needed if a frame has one |
-| `gap` | bits of rest between two exchanges, with a select wire counted while that wire is off | 8 |
+| `gap` | bits of rest between two exchanges, counted while a select wire is off | 8 |
 
 ## Codes
 
@@ -76,7 +76,7 @@ Text after `#` is a note, and numbers are decimal, `0x` or `0b`.
 | `biphase 1` `0` | level flips at start of every bit, and in middle of a 1, or of a 0 |
 | `uart 8 stop 1` | characters of so many bits, one start bit opposite of rest, stop bits at rest, a 1 looks like rest |
 | `pulse 1 1 1 3 stop 1` | mark and space of a 0, then mark and space of a 1, in units, then a last mark if there is a stop |
-| `clock first` `second` | a receiver takes a bit at first edge of a clock, or at second, and a sender changes it at the other edge |
+| `clock first` `second` | a receiver takes a bit at first edge of a clock, or at second, and a sender changes a bit at another edge |
 
 A line goes back to `rest` at end of a frame. A mark is a level opposite of rest, a space is at rest. In `plain`, `flip`, `manchester` and `biphase` a lead is needed, and its first bit has to leave rest or flip. In `uart` and `clock` a lead is a constant field.
 
