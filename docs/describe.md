@@ -64,7 +64,7 @@ A line goes back to `rest` at end of a frame. A mark is a level opposite of rest
 | `op:4=9` | a constant, and a device stays silent if another value comes |
 | `count:4=1..8` | a value from 1 to 8 |
 | `word:12*5` | 5 words |
-| `word:12*count` `word:12*count+1` | as many words as an earlier field says, one field of a frame can repeat |
+| `word:12*count` `word:12*count+1` | as many words as an earlier field says, or one more, one field of a frame can repeat |
 | `check` | a check over all fields before it, without parity and stuffed bits |
 
 A field of a reply says what a device answers. `=op` copies a field, and `=op+1`, `=op-1` or `=op^5` change it, from left to right. `=memory[reg+1]` reads one of 64 shared words of 16 bits, data words 0 to 63 of our chip, and a place wraps at 64. A repeated field walks with a repeated field of a request, or on through memory, and above 16 bits each word of memory is a low half, then a high half.
@@ -76,6 +76,24 @@ A field of a reply says what a device answers. `=op` copies a field, and `=op+1`
 | `crc 8 poly 0x2F` | 3 to 16 bits, `init` is a first value, `refin` takes low bit of each field first, `refout` turns a result around, `xor` changes it at last |
 | `sum 8` | sum of all fields in pieces of 8 bits from low end, 1 to 16 bits, `init`, `negate` for a sum of zero, `xor` |
 | `xor 8` | same with xor |
+
+## Numbers
+
+| Number | From | To |
+|---|---|---|
+| bits of a field | 1 | 32 |
+| words of a repeated field | 0 | 999 |
+| bits of a lead | 1 | 64 |
+| bits of a `uart` character | 3 | 15 |
+| stop bits of a `uart` character | 1 | 4 |
+| units of a mark or space | 1 | 1,000 |
+| run before a stuffed bit | 2 | 16 |
+| bits a select leads or lags | 0 | 1,000 |
+| bits before an answer | 0 | 10,000 |
+| `gap` | 1 | 10,000 |
+| clock error | 0% | 20% |
+
+A line with a mistake is named with what may stand there. A rate has no limit here, since our compiler counts clocks and names a rate our chip cannot reach.
 
 ## Times
 
