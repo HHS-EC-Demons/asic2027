@@ -27,6 +27,7 @@ import replay
 from replay import CLK, asm
 
 CRC15 = [[0xA0, 2, 0x4CD1, 0]]
+CLOCKS = choose.CLOCKS | {"signature": "clk", "xy2-100": "clk"}
 LONGER = {"dcf77": 1000}            # times as many seconds of a recording as others get
 WORDS = "signals/deep.s", "signals/deep_words.s"
 BYTES = "signals/deep.s", "signals/deep_bytes.s"
@@ -575,8 +576,8 @@ def also(dumps, theirs, have):
 def quality(case, levels, rate, at):
     """how finely a recording was sampled, its clock, and which share of data edges comes in a sample of a clock edge"""
     out = {"sample_ns": round(1e9 / rate, 1)}
-    if case.decoder in choose.CLOCKS:
-        clock, moves = at[choose.CLOCKS[case.decoder]], levels[1:] ^ levels[:-1]
+    if case.decoder in CLOCKS:
+        clock, moves = at[CLOCKS[case.decoder]], levels[1:] ^ levels[:-1]
         edges = numpy.flatnonzero(moves >> clock & 1)
         data = moves & (0xFF & ~sum(1 << w for r, w in at.items() if w == clock or r == "cs")) != 0
         if len(edges) > 20:
