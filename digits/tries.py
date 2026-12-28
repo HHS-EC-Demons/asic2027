@@ -8,7 +8,7 @@ import torch
 from torch.nn.functional import cross_entropy
 
 import choose
-from chip import picked, zones
+from chip import ALL, kinds, njit, picked, prange, zones
 from choose import Least
 from draw import Digits, drawn, odd, sets
 from net import through
@@ -147,6 +147,61 @@ class Tiles(torch.nn.Module):
         return s[:, :10], s[:, 10:]
 
 
+@njit(cache=True, parallel=True)
+def fine(rows):
+    """whether a kind of dot is in each square of two by two dots, a byte for eight squares beside each other"""
+    out = np.zeros((len(rows), 14, 8), np.uint8)
+    for n in prange(len(rows)):
+        r = [int(v) for v in rows[n]] + [0, 0]
+        up, down = 0, [0] * 16
+        for i in range(14, -1, -1):
+            down[i] = down[i + 1] | r[i + 1]
+        for i in range(16):
+            dots = kinds(r, i, up, down[i])
+            for k in range(14):
+                x = int(dots[k]) & ALL
+                for c in range(8):
+                    if x >> 14 - 2 * c & 3:
+                        out[n, k, i >> 1] |= 128 >> c
+            up |= r[i]
+    return out
+
+
+class Stack(torch.nn.Module):
+    """layers are side,step,edge,out,bits,shift,most and a last one is only bits, first sees dots or fine kinds"""
+
+    def __init__(self, first, plan, deep, side):
+        super().__init__()
+        *layers, last = plan.split("/")
+        self.layers, self.w, self.b, self.bits, seen = [], torch.nn.ParameterList(), torch.nn.ParameterList(), 0, first.float().mean((0, 2, 3))
+        for layer in layers:
+            high, step, edge, out, bits, shift, most = (int(v) for v in layer.split(","))
+            w = torch.randn(out, deep, high, high) * 0.6
+            mean = (w.sum((2, 3)) * seen).sum(1)
+            self.w.append(torch.nn.Parameter(w))
+            self.b.append(torch.nn.Parameter(torch.rand(out) * most / 2 - mean / 2 ** shift))
+            self.layers.append((step, edge, (2 ** bits - 1) / 2 if bits else None, 2.0 ** shift, most))
+            self.bits += w.numel() * bits + 16 * out
+            side, deep, seen = (side + 2 * edge - high) // step + 1, out, torch.full((out,), most / 4)
+        n = deep * side * side
+        self.c, self.d = torch.nn.Parameter(torch.randn(11, n) * 0.7), torch.nn.Parameter(torch.zeros(11))
+        self.bits += n * 11 * int(last) + 16 * 11
+        self.heat, self.last, self.on = torch.nn.Parameter(torch.tensor(0.0)), (2 ** int(last) - 1) / 2 if int(last) else None, False
+
+    start, near = Tiles.start, Tiles.near
+
+    def forward(self, x):
+        for w, b, (step, edge, top, part, most) in zip(self.w, self.b, self.layers):
+            b = b * part
+            if self.on:
+                b = through(torch.round(b), b)
+            h = torch.clamp(torch.nn.functional.conv2d(x, self.near(w, top), b, step, edge) / part, 0, most + 0.99)
+            x = through(torch.floor(h), h) if self.on else h
+        return x.flatten(1) @ self.near(self.c, self.last).T * 0.05 * torch.exp(self.heat) + self.d
+
+    split = Tiles.split
+
+
 class Net(torch.nn.Module):
     """far more than our chip could hold, shows how much these dots can tell at all"""
 
@@ -263,6 +318,19 @@ def main(path, part):
         n = Net()
         train(n, lambda some: pictures(rows[some.numpy()]), y, weight, 5, 512, 3e-3)
         return tell("net", lambda r: n.split(pictures(r)))
+    if part.startswith("fine") or part.startswith("dots"):
+        kind, plan, epochs = part.split()
+        many = fine if kind == "fine" else lambda r: np.stack([r >> 8, r & 255], -1).astype(np.uint8)
+        mine = many(rows)
+
+        def grid(v):
+            v = np.unpackbits(v, -1).astype(np.float32)
+            return torch.from_numpy(v.reshape(len(v), 14, 8, 8) if kind == "fine" else v.reshape(len(v), 1, 16, 16))
+        torch.manual_seed(1)
+        n = Stack(grid(mine[-100000:]), plan, 14 if kind == "fine" else 1, 8 if kind == "fine" else 16)
+        print(plan, n.bits / 16, "words", round(time.time() - begin), "s", flush=True)
+        train(n, lambda some: grid(mine[some.numpy()]), y, weight, int(epochs), 1024, 6e-3, int(epochs) // 3, 0.0)
+        return tell(f"{kind} {plan} in {n.bits / 16:.0f} words", lambda r: n.split(grid(many(r))))
     least = Least(x, y, weight)
     if part.startswith("tiles"):
         for plan in part.split()[1:]:
