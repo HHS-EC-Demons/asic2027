@@ -178,15 +178,17 @@ def table(rows, copy):
         return
     key = "kind seed start free".split()
     was = {tuple(str(r[k]) for k in key): r for r in copy}
-    apart = 0
+    both = apart = 0
     for r in rows:
-        old = was.pop(tuple(str(r[k]) for k in key), None)
-        near = old and old["answer"] == r["answer"] and (not r["answer"] or abs(float(old["ms"]) - float(r["ms"])) < .01)
-        if not near:
+        old = was.get(tuple(str(r[k]) for k in key))
+        if not old:
+            continue
+        both += 1
+        if old["answer"] != r["answer"] or r["answer"] and abs(float(old["ms"]) - float(r["ms"])) > .01:
             apart += 1
-            print("differs", *(str(r[k]) for k in key), "| Verilog", r["answer"] or "no name", r["ms"], "| C copy",
-                  f"{old['answer'] or 'no name'} {old['ms']}" if old else "never ran")
-    print(f"{len(rows)} cases, {apart} differ between Verilog and our C copy, {len(was)} only ran on our C copy")
+            print("differs", *(str(r[k]) for k in key), "| Verilog", r["answer"] or "no name", r["ms"],
+                  "| C copy", old["answer"] or "no name", old["ms"])
+    print(f"{both} of {len(rows)} cases also ran on our C copy, and {apart} of these differ")
 
 
 def main():
