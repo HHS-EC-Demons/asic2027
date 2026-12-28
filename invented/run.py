@@ -116,12 +116,10 @@ def play(a):
 
 def verdict(r):
     """works, stopped or wrong"""
-    for role in ROLES:
-        if role in r["words"] and r.get(role, "nothing came back"):
+    for role in r["words"]:
+        if r.get(role, "nothing came back") or not r[f"{role} control"]:
             return "wrong"
-    if r["stopped"]:
-        return "stopped"
-    return "works" if all(r[f"{role} control"] for role in ROLES) else "wrong"
+    return "stopped" if r["stopped"] else "works"
 
 
 def tell(r):
