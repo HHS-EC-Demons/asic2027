@@ -8,6 +8,9 @@
   always @(posedge clk) if (f_past & rst_n) begin
     // a family where every guess failed keeps no pin change from any of them
     if ($past(fell)) wrong_guess_dropped : assert (~dd & ~cd);
+    // and its next flip starts from what `out` got last
+    if ($past(dw & ~load)) level_is_known : assert (wv == $past(dw_val));
+    if ($past(fell & ~load)) level_comes_back : assert (dv == $past(wv));
     // a failed claim always sends a survivor to its handler, now or at its next port use
     if ($past(live_on & ~load & ~(x_here & (x_halt | x_idle))))
       goes_to_handler : assert (rf | (pc == $past(h)));
@@ -44,10 +47,14 @@
     if (w != W_NONE) not_looked_yet : assert (str);
   end
 
-  // real time stays for a pin that woke in real time, until this pin runs
-  reg f_woke = 1'b0;
-  always @(posedge clk) f_woke <= rst_n & ~load & ~x_here & (f_woke | ((w == W_SOLO) & wch[0] & act));
-  always @* if (rst_n & f_woke) pin_keeps_real_time : assert (~hold);
+  // a pin that met real time runs at its next turn, wherever tape is by then
+  reg f_real = 1'b0;
+  always @(posedge clk) f_real <= rst_n & ~load & ~x_here & (f_real | ((w == W_SOLO) & wch[0] & act));
+  always @* if (rst_n) begin
+    if (f_real) pin_keeps_real_time : assert (pin_ok);
+    if (woke) real_time_was_there : assert (f_real);
+    if (alive & act & (dd | cd) & ~woke) older_levels_first : assert (~pin_ok);
+  end
 
   // a fork blocked for lack of slots looks again once there are enough
   reg [4:0] f_need;
