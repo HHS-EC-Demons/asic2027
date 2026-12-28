@@ -80,12 +80,11 @@ export class Words {
   }
 
   act(dt, which, camera, height) {
-    for (const [i, list] of this.all.entries()) {
-      for (const word of list) {
-        word.show(i === which, dt);
-        if (word.mesh.visible) word.fit(camera, height);
-      }
-    }
+    const next = this.all[which] ?? [], words = this.all.flat(), old = words.filter((word) => !next.includes(word));
+    for (const word of old) word.show(false, dt);
+    const free = !old.some((word) => word.mesh.visible); // so two sentences never cross
+    for (const word of next) word.show(free, dt);
+    for (const word of words) if (word.mesh.visible) word.fit(camera, height);
     let out = null;
     for (const [word, { place, roof, low }] of this.rides) {
       if (!word.mesh.visible) continue;
