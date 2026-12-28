@@ -4,6 +4,8 @@ import { SLOTS } from "./asm.js";
 import { CORNER, boxes } from "./box.js";
 import { done } from "./budget.js";
 import { between, soften, spread } from "./letters.js";
+import { Layer } from "./sight.js";
+import { STEP } from "./tile.js";
 import { BLOCK, ROW, SITE, X, Y } from "./unpack.js";
 
 export const WIDE = 3.4; // die on our board
@@ -12,6 +14,9 @@ const ACROSS = 2048; // texels in one line of a wire table
 const PER = 256; // nets in one line
 const CROWD = 600; // nets that switch at once until each gives half its light
 const FADE = 2.5; // how fast that light goes again
+const RUN = 6300 / FADE; // micrometres light comes along its wire meanwhile
+const HEIGHTS = [5, 14]; // and how high above our die
+const LIT = Float32Array.from({ length: 256 }, (_, v) => (7 - Math.log(Math.max(0.004, v / 255)) * RUN) / STEP); // how far it is at each brightness, in steps
 const DARK = 0.05; // and when nobody sees its rest
 const GOLD = "vec3(1.0, 0.58, 0.14)", EMBER = "vec3(1.0, 0.36, 0.04)";
 // a round place where a close look shows real shapes, 1 inside
@@ -225,8 +230,25 @@ function city(die, light) {
   return group;
 }
 
+// a box around all wires of each net, in steps of their ends, and how far its last wire is from where light starts
+function around({ nets, from, wire: { ends, about } }) {
+  const boxes = new Uint16Array(nets * 4), long = new Uint16Array(nets);
+  for (let net = 0; net < nets; net++) {
+    let x0 = 65535, y0 = 65535, x1 = 0, y1 = 0;
+    for (let i = from[net] * 4; i < from[net + 1] * 4; i += 4) {
+      x0 = Math.min(x0, ends[i], ends[i + 2]);
+      y0 = Math.min(y0, ends[i + 1], ends[i + 3]);
+      x1 = Math.max(x1, ends[i], ends[i + 2]);
+      y1 = Math.max(y1, ends[i + 1], ends[i + 3]);
+      long[net] = Math.max(long[net], about[i + 2]);
+    }
+    boxes.set([x0, y0, x1, y1], net * 4);
+  }
+  return { boxes, long };
+}
+
 // ---- light that runs along wires of nets that switched ----
-function trails(light, most) {
+function trails(die, light, most) {
   const shape = quads(0), list = new THREE.InstancedBufferAttribute(new Uint32Array(most), 1);
   list.setUsage(THREE.DynamicDrawUsage);
   shape.setAttribute("seg", list);
@@ -246,20 +268,21 @@ function trails(light, most) {
         vec2 um = mix(at.xy, at.zw, position.x + 0.5) + way * thick * position.x * 2.0 + vec2(-way.y, way.x) * thick * position.y * 2.0;
         vAt = vec2(position.y * 2.0, 0.0);
         vUm = um;
-        vFar = (float(of.z) + (position.x + 0.5) * reach / 0.11) * 0.11;
+        vFar = float(of.z) * ${STEP} + (position.x + 0.5) * reach;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(um, high, 1.0);
       }`,
     fragmentShader: `varying vec2 vAt, vUm; varying float vFar, vGlow; uniform float dim, gain; ${HOLE} ${LOW}
       void main() {
         float age = -log(max(vGlow, 0.004)); // 0 as a net switches, light needs time to get along its wire
-        float front = age * ${(6300 / FADE).toFixed(1)}, on = smoothstep(vFar - 6.0, vFar, front) * vGlow;
+        float front = age * ${RUN.toFixed(1)}, on = smoothstep(vFar - 6.0, vFar, front) * vGlow;
         float edge = 1.0 - vAt.x * vAt.x;
         gl_FragColor = vec4(mix(${EMBER}, ${GOLD}, on) * on * edge * 1.7 * gain * dim * (1.0 - inside(vUm)) * full(vUm), 1.0);
       }`,
   }));
-  mesh.frustumCulled = false;
+  const { width, height } = die, middle = new THREE.Vector3(width / 2, height / 2, 0);
+  shape.boundingSphere = new THREE.Sphere(middle, middle.length() + HEIGHTS[1]);
   mesh.renderOrder = 3;
-  return { mesh, list };
+  return { mesh, list, ...around(die), layer: new Layer() };
 }
 
 // ---- memories, one tile for each stored bit ----
@@ -405,7 +428,8 @@ export class Die {
     this.group.position.set(-WIDE / 2, TOP, this.deep / 2);
     this.group.rotation.x = -Math.PI / 2;
     this.group.scale.setScalar(this.k);
-    this.trails = trails(this.light, small ? 60000 : 160000);
+    this.trails = trails(die, this.light, small ? 60000 : 160000);
+    this.trails.mesh.see = (view) => this.see(view);
     this.memories = die.blocks.map((b) => memory(b, this.light));
     this.group.add(this.floor(), city(die, this.light), this.trails.mesh, ...this.memories.map((m) => m.mesh));
     this.homes = middles(die).map((m) => m && m.map(([x, y]) => this.at(x, y)));
@@ -452,7 +476,7 @@ export class Die {
   }
 
   act(dt, height, camera) {
-    const { glow, busy, dots, live, light, trails: { mesh, list }, die: { from } } = this;
+    const { glow, busy, dots, live, light } = this;
     light.pixel.value = 2 * Math.tan(camera.fov * Math.PI / 360) / height; // size of one pixel one step away
     this.group.worldToLocal(light.eye.value.copy(camera.position));
     for (const m of this.memories) m.act(dt);
@@ -469,13 +493,36 @@ export class Die {
     this.warm = most * 255 > 0.5;
     light.gain.value = 1 / (1 + fresh / CROWD); // many lights at once share our brightness, so a busy clock never flashes
     this.nets.needsUpdate = true;
-    let n = 0, kept = 0;
+    let kept = 0;
     for (let i = 0; i < this.lives; i++) if (glow[live[i]] >= DARK) live[kept++] = live[i];
     this.lives = kept;
-    // newest first, since a busy clock can bring more than fits
-    for (let i = kept - 1; i >= 0 && n < list.array.length; i--) {
-      for (let s = from[live[i]]; s < from[live[i] + 1] && n < list.array.length; s++) list.array[n++] = s;
+  }
+
+  // wires with light on them which our camera sees, newest first, since a busy clock can bring more than fits
+  see(view) {
+    const { dots, live, light, trails: { mesh, list, boxes, long, layer }, die: { from, wire: { ends, about } } } = this, { array } = list, most = array.length;
+    const { x, y, z } = light.hole.value, inner = Math.max(0, z - 12) ** 2, gone = (a, b) => (a * X - x) ** 2 + (b * Y - y) ** 2 < inner; // a close look hides these
+    layer.aim(view, this.group, ...HEIGHTS, X, Y);
+    let n = 0;
+    for (let i = this.lives - 1; i >= 0 && n < most; i--) {
+      const net = live[i], b = net * 4, left = boxes[b], low = boxes[b + 1], right = boxes[b + 2], high = boxes[b + 3];
+      if (inner && gone(left, low) && gone(right, high) && gone(left, high) && gone(right, low)) continue;
+      const sides = layer.box(left, low, right, high);
+      if (sides < 0) continue;
+      const lit = LIT[dots[b]], end = Math.min(from[net + 1], from[net] + most - n);
+      if (!sides && !inner && long[net] <= lit) {
+        for (let s = from[net]; s < end; s++) array[n++] = s;
+        continue;
+      }
+      for (let s = from[net], k = s * 4; s < end; s++, k += 4) {
+        if (about[k + 2] > lit) continue;
+        const x0 = ends[k], y0 = ends[k + 1], x1 = ends[k + 2], y1 = ends[k + 3];
+        if (sides && layer.box(Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1), sides) < 0) continue;
+        if (inner && gone(x0, y0) && gone(x1, y1)) continue;
+        array[n++] = s;
+      }
     }
+    mesh.visible = n > 0;
     mesh.geometry.instanceCount = n;
     list.clearUpdateRanges();
     list.addUpdateRange(0, n);
