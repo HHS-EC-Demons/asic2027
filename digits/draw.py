@@ -163,6 +163,21 @@ def drawn(d, picks):
     return np.concatenate(rows), np.concatenate(y), np.concatenate(weight)
 
 
+# bent copies of each drawing which is no digit, and what each kind counts beside all digits
+OTHERS = {"letters": (24, 0.2), "symbols": (2, 0.2), "doodles": (2, 0.2), "scribbles": (10, 0.15), "side": (8, 0.1), "words": (8, 0.15)}
+
+
+def others(d, picks, total):
+    """same three for drawings which are no digit"""
+    rows, weight = [], []
+    for name, pick in picks.items():
+        times, part = OTHERS[name]
+        rows += [d.rows(pick, 200 + k, 1.0 if k else 0.0) for k in range(times)]
+        weight.append(np.full(len(pick) * times, total * part / (len(pick) * times)))
+    weight = np.concatenate(weight)
+    return np.concatenate(rows), np.full(len(weight), 10), weight
+
+
 def odd(d):
     """places of drawings which are no digit, to fit with and to test with"""
     clear = np.array([not like(k) and k not in NEAR for k in d.labels])[d.digit]

@@ -88,7 +88,7 @@ PLACES += [[*range(404, 416), *range(420, 432), *range(436, 448)]]
 def words(m):
     """lines of data for programs/number.s, weights are 8 more there"""
     masks = [sum(1 << u // 4 for u in m["units"] if u % 4 == row) for row in range(4)]
-    w = m["weights"].reshape(10, -1, 4) + 8
+    w = m["weights"][:10].reshape(10, -1, 4) + 8
     w = w[..., 0] << 12 | w[..., 1] << 8 | w[..., 2] << 4 | w[..., 3]
     out = [f".word CHOSEN {' '.join(f'0x{v:04x}' for v in masks)}", f".word EXTRA {' '.join(str(v) for v in m['extra'] - m['extra'].min())}"]
     for d in range(10):
@@ -97,12 +97,12 @@ def words(m):
 
 
 def read(path):
-    """rows of zones and weights of programs/number.s"""
+    """rows of zones and weights of programs/number.s, a last sum without weights is for no digit"""
     lines = dict(re.findall(r"^\.word (CHOSEN|EXTRA|\d+) (.*)$", open(path).read(), re.M))
     held = {int(at) + i: int(v, 16) for at, line in lines.items() if at.isdecimal() for i, v in enumerate(line.split())}
     w = np.array([[held[at] for at in place] for place in PLACES])
     return {
         "units": [k * 4 + row for row, mask in enumerate(lines["CHOSEN"].split()) for k in range(14) if int(mask, 16) >> k & 1],
-        "weights": (w[..., None] >> np.array([12, 8, 4, 0]) & 15).reshape(10, -1) - 8,
+        "weights": np.concatenate([(w[..., None] >> np.array([12, 8, 4, 0]) & 15).reshape(10, -1) - 8, np.zeros((1, w.shape[1] * 4), int)]),
         "extra": np.array([int(v) for v in lines["EXTRA"].split()]),
     }
