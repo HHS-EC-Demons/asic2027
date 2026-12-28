@@ -38,9 +38,10 @@ form button[type] { left: 20px; width: 180px; }
 #more.two { grid: 150px 150px / 360px 360px; }
 #more a { color: transparent; border-radius: 7px; }
 
-/* our 3D screen says what our chip read, so words stand here only when something went wrong or without 3D */
-:is([data-state="failed"], .flat) #answer { position: fixed; left: var(--edge); bottom: clamp(24px, 6svh, 56px); width: auto; height: auto; max-width: min(420px, 100vw - 2 * var(--edge)); clip-path: none; font-weight: 600; text-shadow: 0 1px 10px rgb(2 14 8 / 0.9); }
-.flat #answer { font-size: 24px; }
+/* our 3D screen says what our chip read, so words stand here only when something went wrong */
+[data-state="failed"] #answer { position: fixed; left: var(--edge); bottom: clamp(24px, 6svh, 56px); width: auto; height: auto; max-width: min(420px, 100vw - 2 * var(--edge)); clip-path: none; font-weight: 600; text-shadow: 0 1px 10px rgb(2 14 8 / 0.9); }
+/* and without 3D all of these lie on a picture of this screen */
+.flat #answer { position: fixed; left: 0; top: 0; width: 600px; height: 225px; max-width: none; display: grid; place-content: center; transform-origin: 0 0; clip-path: none; color: var(--gold); font: 700 var(--em) / 1.05 var(--font); text-align: center; text-shadow: none; text-wrap: balance; }
 
 /* ---- while our film runs ---- */
 .film header { visibility: hidden; }
