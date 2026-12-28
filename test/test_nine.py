@@ -160,3 +160,34 @@ async def swd_talks(c, r, w, said):
         await probe.send(0, 8)
         await Timer(r.randrange(1, 300), "us")
         yield
+
+
+async def ps2_talks(c, r, w, said):
+    b = board(c, w)
+    dev = ps2.Device(b, r.choice([32, 38, 45]))
+    yield "ps2", w[ps2.CLK], w[ps2.DATA], None, 0
+    while True:
+        key = r.randrange(256)
+        assert await dev.send(key)
+        said.append(key)
+        await Timer(r.randrange(60, 1000), "us")
+        yield
+
+
+async def can_talks(c, r, w, said):
+    bus = can.Bus()
+    rate = r.choice([0, 9, 10, 11, 12, 13])
+    a, b = can.Node(bus, RATES[rate], 0.001), can.Node(bus, RATES[rate], -0.001)
+    bus.attach(lambda v: c.set_uio(w[0], v))
+    cocotb.start_soon(a.run())
+    cocotb.start_soon(b.run())
+    yield "can", None, w[0], rate, 0
+    while True:
+        frame = can.Frame(r.randrange(2048), [r.randrange(256) for _ in range(r.randrange(9))])
+        r.choice([a, b]).send(frame)
+        n = len(a.sent) + len(b.sent)
+        while len(a.sent) + len(b.sent) == n:
+            await Timer(5, "us")
+        said += [FIRST | frame.ident, *frame.data]
+        await Timer(r.randrange(1, 300), "us")
+        yield
