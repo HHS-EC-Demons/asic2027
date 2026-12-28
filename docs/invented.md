@@ -49,12 +49,12 @@ All three wrong ones are faults of our compiler and none of our chip.
 
 ## Rules
 
-| Part | Frozen at |
-|---|---|
-| Chip | `src` at commit 6501428 |
-| Assembler and compiler | `tools` at commit cf1f5d8 |
-| Generator, model and judge | `invented` at commit cf1f5d8 |
-| Lottery | [drand](https://drand.love) quicknet, round 35220987, due December 28, 2026, 13:58:45 UTC |
+| Frozen part | First draw | Second draw |
+|---|---|---|
+| Chip | `src` at commit 6501428 | same |
+| Assembler and compiler | `tools` at commit cf1f5d8 | `tools` at commit 8e4d7fb |
+| Generator, model and judge | `invented` at commit cf1f5d8 | `invented` at commit 8e4d7fb |
+| Round of [drand](https://drand.love) quicknet | 35220987, due December 28, 2026, 13:58:45 UTC | 35223202, due December 28, 2026, 15:49:30 UTC |
 
 `invented/draw.py` turns this number into 1,000 descriptions of about ten lines, written as in [describe.md](describe.md). `tools/describe.py` turns each into two programs, one for a controller and one for a device, and nobody reads or edits a program. Verilator then runs our Verilog with each program against a model of its other side, which reads a description by itself and shares no code with our compiler.
 
@@ -77,7 +77,7 @@ Then each program plays once more against a model with one planted mistake, such
 | stopped | our compiler names a limit for one role or both, and a role with a program passes as above |
 | wrong | anything else |
 
-A run on GitHub is pushed before this round is out, and all 12 parts of this run sleep until then. We run this draw once and publish its first result, whatever comes out. Repairs after that count only in another draw from a later round, told as such.
+A run on GitHub is pushed before this round is out, and all 12 parts of this run sleep until then. We run this draw once and publish its first result, whatever comes out. Repairs after that count only in another draw from a later round, told as such. Our second draw came after repairs of all three wrong ones above, in commits 5d0fdfa, 9ac0317 and 39538ed, and follows these same rules.
 
 Before these rules we practiced twice on 1,000 protocols from seeds of our own.
 
@@ -87,6 +87,22 @@ Before these rules we practiced twice on 1,000 protocols from seeds of our own.
 | [second run](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52273770503) | 944 | 53 | 3 |
 
 All three wrong ones came from our compiler and are repaired. In one a level went on from a lead into a first word, longer than our compiler had counted, and in two a controller let go of select half a bit early after an answer with two stop bits.
+
+## A name for each
+
+Our second draw also hides one protocol after another on four wires, and our chip has to name each. `tools/which.py` writes programs from all 1,000 descriptions, each program holds guesses for up to 13 protocols, and a host loads one program after another until our chip gives a number. A model of both sides talks all this time with random values and pauses, and with clock errors as above. Every fifth protocol of this draw hides, and so do 20 from another seed which no program knows.
+
+| Result | Meaning |
+|---|---|
+| words from a first frame on | right name, then all words since a first frame which our chip heard |
+| words from a next frame on | right name, then all words from a later frame on |
+| no words to tell | right name of a protocol which sends constants alone |
+| words lost | right name, but words are missing or wrong |
+| no name | no program gives a number, though a host loads all of these 3 times |
+| wrong name | a number of another protocol, or any number for one which no program knows |
+| no guess | `which.py` names a limit before a run, since frames hold too few bits which have to be right, or a replay cannot catch up, or a level within a frame lasts as long as a pause between two |
+
+We run this once as well, and publish its first result.
 
 ## What a draw holds
 
@@ -122,5 +138,7 @@ Acknowledge bits within a frame, several controllers, clock stretching, several 
 sh invented/build.sh
 python3 invented/run.py play round35220987 1000 --out part.json
 python3 invented/run.py table part.json
+python3 invented/name.py hide round35223202 1000 --each 5 --out names.json
+python3 invented/name.py table names.json
 python3 invented/draw.py mine 0 5                 # prints 5 protocols from a seed of yours
 ```
