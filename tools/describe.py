@@ -448,3 +448,101 @@ class Maker:
         for f in fields:
             if f.times:
                 self.count(f)
+
+    # ---- what a device answers ----
+    def needs(self, f):
+        if not f.name:
+            return set()
+        return names_in(f.expr) | ({f.times[0]} - {None} if f.times else set())
+
+    def answer(self, known):
+        """makes each field of a reply once all it depends on is there"""
+        while self.todo and self.needs(self.todo[0]) <= known:
+            f = self.todo.pop(0)
+            if not f.name:
+                self.total(self.back)
+                self.op("mov y, x")
+                self.build(f)
+            elif f.times:
+                for _, t in f.expr:
+                    if isinstance(t, tuple) and t[0] == "memory":
+                        self.value(t[1])
+                        self.op("and y, 63", f"st y, [{self.cell('place')}]")
+                self.count(f)
+                self.before(self.back)
+                self.loop(f, lambda: self.make(f))
+            elif f.value is not None:
+                self.step(self.back, f, constant=True)
+            else:
+                self.make(f)
+
+    def beside(self, f, known):
+        """a repeated field of a reply which can be made as each word of f comes in"""
+        if self.todo and self.todo[0].times == f.times:
+            g = self.todo[0]
+            reads = any(isinstance(t, tuple) and t[0] == "memory" for _, t in g.expr)
+            if self.needs(g) <= known | {f.name} and not reads:
+                return self.todo.pop(0)
+        return None
+
+    def make(self, f, now=None):
+        """one word of a reply, `now` is a request field whose word stands in y"""
+        if f.bits > 16:
+            where = self.halves(f)
+            if any(op != "^" for op, _ in f.expr[1:]):
+                raise Limit(f"our program adds numbers of up to 16 bits, and {f.name} has {f.bits}")
+            for half in range(2):
+                self.value(f.expr, None, half, f)
+                if half and f.bits < 32:
+                    self.op(f"and y, {(1 << f.bits - 16) - 1}")
+                self.op(f"st y, {where[half]}")
+        else:
+            self.value(f.expr, now, 0, f)
+            if f.bits < 16 and not self.exact(f):
+                self.op(f"and y, {f.mask}")
+        self.step(self.back, f)
+        self.build(f)
+
+    def exact(self, f):
+        """a copy has no bits above its field"""
+        if len(f.expr) > 1 or not isinstance(f.expr[0][1], tuple) or f.expr[0][1][0] == "memory":
+            return False
+        return next(g for g in self.s.send if g.name == f.expr[0][1][1]).bits <= f.bits
+
+    def value(self, expr, now=None, half=0, f=None):
+        """y gets 16 bits of a sum over fields of a request, numbers and memory"""
+        for i, (op, term) in enumerate(expr):
+            place, v = None, term
+            if isinstance(term, tuple) and term[0] == "memory":
+                if i:
+                    raise Limit("our program reads memory first and adds to that, not before")
+                self.recall(f, term, half)
+                continue
+            if isinstance(term, tuple):
+                g = next(g for g in self.s.send if g.name == term[1])
+                if g is now and i == 0 and g.bits <= 16:
+                    continue
+                v = g.value or 0
+                if g.value is None:
+                    where = self.halves(g)
+                    place, v = where[half] if half < len(where) else None, 0
+            v = v >> 16 * half & 0xFFFF
+            if i == 0:
+                self.op(f"ld y, {place}" if place else f"mov y, {v}")
+            elif place:
+                self.op(f"ld q, {place}", f"{ACTS[op]} y, q")
+                self.lose("q")
+            else:
+                self.op(f"{ACTS[op]} y, {v}")
+
+    def recall(self, f, term, half):
+        """y gets a word of memory, a repeated field walks through it"""
+        if f.times:
+            place, spare = f"[{self.cell('place')}]", f"[{self.cell('spare')}]"
+            self.op(f"st z, {spare}", f"ld z, {place}", "ld y, [z]", "add z, 1", "and z, 63",
+                    f"st z, {place}", f"ld z, {spare}")
+        elif half:
+            self.op("add z, 1", "and z, 63", "ld y, [z]")
+        else:
+            self.value(term[1])
+            self.op("and y, 63", "mov z, y", "ld y, [z]")
