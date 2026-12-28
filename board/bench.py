@@ -35,6 +35,7 @@ def options(names):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--only", help="names of checks to run, commas between")
     p.add_argument("--list", action="store_true", help="show all checks with their rules and stop")
+    p.add_argument("--name", action="store_true", help="name whatever a person puts on first four pins, and show its bytes")
     p.add_argument("--board", choices=names, help="needed only without a bitstream from pack.py")
     p.add_argument("--port", help="serial device of a board, found by itself if left out")
     p.add_argument("--bit", help="bitstream to load, else one which came with this file")
@@ -181,6 +182,30 @@ def one(log, state, entry, seed):
     return name, *got
 
 
+def follow(log, state, pins=(0, 1, 2, 3)):
+    """identify.s on four wires of any device, until ctrl c"""
+    b, log.name = state.b, "name"
+    wires = " ".join(state.label(p) for p in pins)
+    print(f"put wires of a device on {wires}, join both grounds, and stop with ctrl c")
+    while True:
+        state.fresh()
+        for i, pin in enumerate(pins):
+            b.hear(f"uio{i}", pin)
+        state.begin(state.build("identify"))
+        got = []
+        while len(got) < 2:
+            got += b.drain(1, 2 - len(got), wait=1)
+        found = checks.verdict(*got)
+        log(checks.spoken(state, found, pins))
+        print(checks.spoken(state, found, pins), flush=True)
+        while True:
+            words = b.drain(1, 16, wait=2)
+            if not words:
+                break           # quiet for 2 s, so another device may come
+            log("words", words)
+            print(checks.heard(found, words), flush=True)
+
+
 def main():
     names = [b["name"] for b in checks.BOARDS.values()]
     args, about = options(names), info()
@@ -218,6 +243,8 @@ def main():
         state.commit = os.environ.get("COMMIT") or about.get("commit")
         log("board", state.board["name"], "raspberry pi", here.name if here else "none")
         print(f"{kind}, {state.board['name']}, {here.name if here else 'no Raspberry Pi'}", flush=True)
+        if args.name:
+            follow(log, state)
         for entry in checks.CHECKS:
             if only and entry[0] not in (*only, "who", "wires"):
                 continue
@@ -231,6 +258,9 @@ def main():
             log("wires fought, longest clocks, where, bad serial bytes", port.world.do("faults"))
         state.fresh()
         port.close()
+    except KeyboardInterrupt:
+        print(f"\nstopped by ctrl c, raw log is {os.path.abspath(log.path)}")
+        return 0
     except (line.Lost, OSError) as e:
         log("stopped", traceback.format_exc())
         rows.append(("run", "failed", f"stopped, {e}"))

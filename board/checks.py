@@ -238,6 +238,25 @@ def verdict(rnd, guess):
     return "uart", guess & 3, BAUDS[min(7, (rnd - 5) % 3 * 3 + (guess >> 2))], rnd >= 8
 
 
+def spoken(r, name, pins):
+    """a verdict in words, with labels of these pins for uio0 to uio3"""
+    at = [r.label(p) for p in pins]
+    if name[0] == "i2c":
+        return f"i2c, clock on {at[name[1]]}, data on {at[name[2]]}"
+    if name[0] == "spi":
+        return f"spi, select on {at[name[1]]}, clock on {at[name[2]]}, data on {at[name[3]]}, " \
+               f"read on a {'rise' if name[4] else 'fall'}"
+    return f"{'inverted ' * name[3]}uart at {name[2]} baud on {at[name[1]]}"
+
+
+def heard(name, words):
+    """bytes behind a verdict as text"""
+    if name[0] == "i2c":        # a byte and its answer, with bit 9 for a start before it
+        return " ".join(f"{'start ' * (w >> 9 & 1)}{w >> 1 & 255:02x}{' no' * (w & 1)}" for w in words)
+    data = bytes(w & 255 for w in words)
+    return f"{data.hex(' ')}  {''.join(chr(c) if 32 <= c < 127 else '.' for c in data)}"
+
+
 def told(r, n, what):
     """verdict of identify.s and n words behind it"""
     got = r.b.drain(1, 2 + n, wait=r.port.long)
