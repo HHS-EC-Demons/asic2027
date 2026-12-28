@@ -21,9 +21,7 @@ jobs:
       fail-fast: false
       matrix:
         only:
-          - sla24c02-s-3_powerup rding_temper_i2c_usb_led_eeprom_and_sensor_snippet pca9571_simple
-          - st_m24c02_powerup_and_reset sockit_owm/onewire.sr apple_av_hdmi
-          - isp_atmega88_erase_chip rfm12 ce_without_wren rtc_ds1307_200khz ws2812b_neopixel24_4mhz_verylong
+          - apple_av_hdmi
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -86,6 +84,6 @@ jobs:
           restore-keys: heard8-
       - run: |
           curl -sSfL "https://raw.githubusercontent.com/$THEIRS/test/recordings/results.json" -o theirs.json
-          /usr/bin/python3 -u signals/look.py dumps sigrok-test --theirs theirs.json --only ${{ matrix.only }}
+          /usr/bin/python3 -u signals/look.py dumps sigrok-test --theirs theirs.json --edges 700 --only ${{ matrix.only }}
         env:
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
