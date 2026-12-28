@@ -28,6 +28,9 @@ SRC := ram.v bench.v xc7.v $(BOARD).v $(filter-out ../src/sram_bb.v,$(wildcard .
 B := build/$(NAME)
 PACK := $(B)/bench_$(NAME).pyz
 
+# circuit to simulate, readback comes from a finished bitstream and world from a netlist before placement
+SIM ?= world
+
 # checks of one simulation each, so four of these run at once
 core := memory,clock,loop,edges,flash,phy,i2c,spi
 serial := serial,formats,rate,eeprom,flash-copy
@@ -67,25 +70,31 @@ $(B)/board.bit: $(B)/net.fasm
 $(PACK): $(B)/board.bit pack.py bench.py checks.py line.py pi.py
 	python3 -B pack.py $(BOARD) $< $(KHZ) $@
 
-# netlist from above, with its pads as plain ports
-$(B)/world.v: $(B)/net.json sim/pads.py
-	python3 sim/pads.py $(BOARD) $< $(B)/sim.json $(B)/pads.h
+# a number for each pad
+$(B)/pads.h: $(B)/net.json sim/pads.py
+	python3 sim/pads.py $(BOARD) $< $(B)/sim.json $@
+
+$(B)/readback.v: $(B)/board.bit $(B)/pads.h sim/readback.py
+	python3 sim/readback.py $(DB) $(PART) $< $(BOARD).xdc $(B)/pads.h $@ > $(B)/readback.txt 2>&1; \
+	  s=$$?; tail -30 $(B)/readback.txt | cut -c 1-300; exit $$s
+
+$(B)/world.v: $(B)/pads.h
 	yosys -q -p "read_json $(B)/sim.json; read_verilog +/xilinx/cells_sim.v; blackbox RAMB18E1 RAMB36E1; \
 	  hierarchy -top $(BOARD); proc; flatten; splitnets; opt_clean -purge; write_verilog -noattr $@"
 
-$(B)/world: $(B)/world.v sim/bram.v sim/world.cpp
+$(B)/world $(B)/readback: $(B)/%: $(B)/%.v sim/bram.v sim/world.cpp
 	verilator --cc --exe --build -j 3 -O3 --x-assign fast --x-initial fast -Wno-fatal -Wno-lint -Wno-style \
-	  --output-split 20000 --top-module $(BOARD) --prefix Vboard -Mdir $(B)/obj -o ../world \
-	  -CFLAGS "-O2 -march=native -std=c++17 -I.." $(B)/world.v sim/bram.v $(CURDIR)/sim/world.cpp \
+	  --output-split 20000 --top-module $(BOARD) --prefix Vboard -Mdir $(B)/obj_$* -o ../$* \
+	  -CFLAGS "-O2 -march=native -std=c++17 -I.." $< sim/bram.v $(CURDIR)/sim/world.cpp \
 	  > $(B)/verilator.log 2>&1 || (tail -40 $(B)/verilator.log; exit 1)
 
-$(B)/%.txt: $(B)/world bench.py checks.py line.py sim/model.py
-	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B bench.py --board $(BOARD) --model $(B)/world $(WIRES) --only $($*) \
+$(B)/%.txt: $(B)/$(SIM) bench.py checks.py line.py sim/model.py
+	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B bench.py --board $(BOARD) --model $< $(WIRES) --only $($*) \
 	  --seed $(SEED) --log $(B)/$*.log > $@ 2>&1; $(call show,$(B)/$*.log)
 
 # a board with no raspberry pi, tried with our one file build
-$(B)/desk.txt: $(B)/world $(PACK) sim/model.py
-	PYTHONPATH=sim KHZ=$(KHZ) python3 -B $(PACK) --model $(B)/world desk --only $(desk) --seed $(SEED) \
+$(B)/desk.txt: $(B)/$(SIM) $(PACK) sim/model.py
+	PYTHONPATH=sim KHZ=$(KHZ) python3 -B $(PACK) --model $< desk --only $(desk) --seed $(SEED) \
 	  --log $(B)/desk.log > $@ 2>&1; $(call show,$(B)/desk.log)
 
 # serial and raspberry pi code of our script against headers and a fake board of this linux computer
