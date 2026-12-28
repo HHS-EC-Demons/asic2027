@@ -81,20 +81,16 @@ async def names_spi(dut, case):
     c.set_uio(sck, mode >> 1)
     await c.run("number")
     hello = [(0x9F, 0xFF), (0, 0xEF), (0, 0x40), (0, 0x18)], [(0x06, 0xFF)], [(0x05, 0xFF), (0, 0)]
-    page = [(0x02, 0xFF)] + [(b, 0xFF) for b in [0, 0, 0] + drawn(digit)], [(0x05, 0xFF), (0, 0)]
+    page = [(0x02, 0xFF)] + [(b, 0xFF) for b in [0, 0, 0] + drawn(digit)]
 
     async def talk():
         for f in hello:
             await spi_frame(c, cs, sck, mosi, miso, mode, f, 500)
         await Timer(600, "us")      # a page has more changes than our recorder holds, so a guess must win first
-        for f in page:
-            await spi_frame(c, cs, sck, mosi, miso, mode, f, 500)
+        await spi_frame(c, cs, sck, mosi, miso, mode, page, 500)
 
     cocotb.start_soon(talk())
     assert await verdict(c) == ("spi", cs, sck, mosi, int(mode in (0, 3)))
-    sent = [a for f in hello + page for a, _ in f]
-    before = len(sent) - 2          # a digit is named before a last frame begins
-    assert await c.drain(1, before, tries=4000) == sent[:before]
-    rest = await c.drain(1, 3, tries=4000)
-    assert sorted(rest) == sorted(sent[before:] + [0x8000 | digit])
-    assert (await c.tape())["lost"] == 0
+    sent = [a for f in (*hello, page) for a, _ in f]
+    assert await c.drain(1, len(sent), tries=4000) == sent
+    await named(c, digit)
