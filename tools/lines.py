@@ -269,7 +269,7 @@ class Plain(Line):
         self.ahead = self.T
         self.tail = self.t / 2
         self.density = 1 / self.t
-        run = max(self.still())
+        run = self.longest()
         self.whole(run * self.T, run * self.t, self.t)
 
     def nrz(self):
@@ -277,18 +277,22 @@ class Plain(Line):
 
     def still(self):
         s = self.s
-        level, levels = 0, []
+        if s.stuff and (s.stuff[1] == "equal" or self.flips):
+            return (s.stuff[0] + self.flips,) * 2
+        return 0, max(self.b.length(s.send), self.b.length(s.reply))
+
+    def longest(self):
+        """bits a level may last, and one at end of a lead goes on, since stuffing counts from a next bit"""
+        s, level, levels = self.s, 0, []
         for b in s.lead:
             level = level ^ (b == int(s.kind)) if self.flips else b
             levels.append(level)
         runs = [len(list(g)) for _, g in groupby(levels)]
-        if s.stuff and (s.stuff[1] == "equal" or self.flips):
-            most = runs[-1] + s.stuff[0]        # a level at end of a lead goes on, stuffing counts from a next bit
-            return max(most, *runs), most
-        return 0, runs[-1] + max(self.b.length(s.send), self.b.length(s.reply))
+        within, most = self.still()
+        return max(*runs, runs[-1] + (s.stuff[0] if within else most))
 
     def room(self):
-        run = max(self.still())
+        run = self.longest()
         return self.drift(run - 0.5, run - 1)
 
     def stuffing(self):
