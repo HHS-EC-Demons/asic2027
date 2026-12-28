@@ -125,7 +125,7 @@ Shared words 0 to 127 are free, 128 to 255 hold queues, 256 to 479 hold private 
 | `beq x, 5, a` `bne` `blt` `bge` | compare with a number below 8192 |
 | `bset x, 3, a` `bclr x, 3, a` | test a bit |
 | `dec x, a` | subtract 1, jump unless `x` was 1 |
-| `push 1, x` `pull x, 1` | one of 8 queues of 16 words, blocks on full or empty |
+| `push 1, x` `pull x, 1` | one of 8 queues of 16 words, blocks on full or empty, with no equal shares promised to threads on one queue |
 | `pin uo1, high` | drive a wire `low`, `high`, or `off` |
 | `irq` | raise irq pin for a host |
 | `sync` | wait until a burst ends |
