@@ -323,7 +323,8 @@ def spoil(p, role, d):
     if code in ("uart", "plain", "flip"):
         ways += ["rate"]
     # a bit which stands from before a first edge until after a second one suits both
-    if code not in ("uart", "plain") and not (role == "device" and p["kind"] == ["second"]):
+    suits = "second" if role == "device" else "first" if not p["reply"] else None
+    if code not in ("uart", "plain") and p["kind"] != [suits]:
         ways += ["code"] * 2
     if len(p.get("lead", "")) > 1:
         ways += ["lead"]
