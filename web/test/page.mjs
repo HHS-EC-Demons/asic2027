@@ -2,7 +2,7 @@
 import { SAMPLES } from "../number.js";
 import { end, fault, home, launch, loads, measure, open, shoot, start } from "./site.mjs";
 
-const NOT = "Not a single digit number. Press Clear, then draw a number from 0 to 9.";
+const NOT = "Not a single digit number. Press Clear to try again.";
 const SCRAWL = [[[0.1, 0.1], [0.45, 0.9], [0.9, 0.05]], [[0.25, 0.15], [0.75, 0.75]], [[0.7, 0.1], [0.3, 0.8]]];
 
 const read = (page) => page.waitForFunction(() => !["busy", undefined].includes(document.body.dataset.state), null, { timeout: 120000 });
@@ -67,6 +67,15 @@ async function scrawl(page, name, how) {
   const answer = await page.textContent("#answer");
   if (answer !== NOT) fault(`${name} said ${answer} for a scribble`);
   console.log(`${name}, ${answer} from a ${how}`);
+}
+
+// without 3D all lines lie on our second screen, away from our keys
+async function apart(page) {
+  const { text, ok } = await page.evaluate(() => {
+    const [a, b] = ["answer", "send"].map((id) => document.getElementById(id)), [at, keys] = [a, b].map((el) => el.getBoundingClientRect());
+    return { text: a.textContent, ok: at.width > 99 && at.left >= 0 && at.right <= innerWidth && at.top >= 0 && (at.bottom < keys.top || at.left > keys.right) };
+  });
+  if (!ok) fault(`"${text}" does not lie on our second screen`);
 }
 
 // gates of our layout must hold what a visitor sent, bit by bit
@@ -223,15 +232,17 @@ for (const [kind, digit] of [["uart", 0], ["i2c", 5], ["spi", 8]]) {
   await send(page, `plain ${kind}`, 6, "early", 6);
   await send(page, `plain ${kind}`, 2, "early", 9);
 }
+await apart(page);
 if (await page.evaluate(() => performance.getEntriesByType("resource").some((r) => /stage|die\.bin/.test(r.name)))) fault("plain front loads 3D files");
 await measure(page, "plain front");
 await shoot(page, "front-plain");
 await page.click("#send button");
 await page.click("#send button:last-child");
 const hint = await page.textContent("#answer");
-if (hint !== "Draw a number first, then press Send." || !(await page.evaluate(() => document.getElementById("answer").offsetWidth > 99))) fault(`empty pad said ${hint}`);
-
+if (hint !== "Draw a number first, then press Send.") fault(`empty pad said ${hint}`);
+await apart(page);
 await scrawl(page, "plain", "mouse");
+await apart(page);
 
 // two digits side by side are no single digit, and a mere touch changes nothing
 const pad = await page.locator("#pad").boundingBox(), pen = async (...path) => {
