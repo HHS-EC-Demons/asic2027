@@ -40,6 +40,13 @@ def told(play, words):
     return out
 
 
+def differ(want, got):
+    """places where two lists differ, by index if both are equally long, since a search in long lists takes hours"""
+    if len(want) == len(got):
+        return [("replace", i, i + 1, i, i + 1) for i, (a, b) in enumerate(zip(want, got)) if a != b]
+    return [o for o in difflib.SequenceMatcher(None, want, got, autojunk=False).get_opcodes() if o[0] != "equal"]
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("files", nargs=2)
@@ -51,6 +58,7 @@ def main():
     p.add_argument("--rest", type=float, default=0.1)
     p.add_argument("--most", type=int, default=3)
     p.add_argument("--edges", type=int, default=90)
+    p.add_argument("--back", type=int, default=1, help="messages shown before a missed one")
     args = p.parse_args()
     chosen = [c for c in choose.cases(*args.files, known.LISTEN) if c.decoder in known.LISTEN]
     theirs = json.loads(pathlib.Path(args.theirs).read_text()) if args.theirs else {}
@@ -79,9 +87,9 @@ def main():
             def sample(i):
                 """when our chip told message i"""
                 return 0 if i < 0 else len(levels) if i >= len(ends) else int((clocks[ends[i]] / known.CLK - play.dark) * play.speed * record.rate)
-            for op, a, b, c, d in [o for o in difflib.SequenceMatcher(None, play.want, got, autojunk=False).get_opcodes() if o[0] != "equal"][:args.most]:
+            for op, a, b, c, d in differ(play.want, got)[:args.most]:
                 print(op, a, b, "sigrok", play.want[max(0, a - 1):b + 1][:8], "ours", got[max(0, c - 1):d + 1][:8])
-                print("  ", edges(levels, record.rate, sample(c - 1), sample(d) + 20, wires, args.edges))
+                print("  ", edges(levels, record.rate, sample(c - args.back), sample(d) + 20, wires, args.edges))
         replay.play = real
 
 
