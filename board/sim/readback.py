@@ -533,3 +533,103 @@ class Circuit:
             dip_a=bus("DIPADIP", range(2)), dip_b=bus("DIPBDIP", range(2)), do_a=f"{base}_doado",
             do_b=f"{base}_dobdo", dop_a=f"{base}_dopadop", dop_b=f"{base}_dopbdop")
         self.late.append(f"  half #({params}) {base} ({', '.join(f'.{k}({v})' for k, v in ports.items())});")
+
+    # ---- everything
+    def build(self, top, outputs):
+        done = set()
+        out, off = ["1'b0"] * WIDE, ["1'b1"] * WIDE
+        for n, (o, t) in outputs.items():
+            out[n], off[n] = (self.tried(self.net, x) for x in (o, t))
+        while self.todo or len(done) < len(self.halves):
+            while self.todo:
+                self.tried(self.flop, *self.todo.pop())
+            for h in [h for h in self.halves if h not in done]:
+                done.add(h)
+                self.tried(self.half, *h)
+        for tile, half, name, bit in sorted(self.used):
+            wide = self.width.get((tile, half), (0, 0))[name.startswith(("DOB", "DOPB"))]
+            if bit >= (min(wide // 9, 2) if "P" in name else min(wide & ~3 if wide < 36 else 16, 16)):
+                self.faults.append(f"{name}{bit} of {tile} {half} is no part of its {wide} bits")
+        lines = ["`default_nettype none", f"module {top} (", "  input wire clk, clk50, locked,",
+                 f"  input wire [{WIDE - 1}:0] pad_in, output wire [{WIDE - 1}:0] pad_out, pad_t);", *self.text]
+        for (clock, edge, enable, reset, sync), flops in self.flops.items():
+            when = f"{edge}edge {clock}" + ("" if sync or reset == "1'b0" else f" or posedge {reset}")
+            lines.append(f"  always @({when})")
+            if reset != "1'b0":
+                lines += [f"    if ({reset}) begin", *[f"      {n} <= 1'b{r};" for n, r, _ in flops], "    end else"]
+            lines += [f"    if ({enable}) begin", *[f"      {n} <= {d};" for n, _, d in flops], "    end"]
+        lines += [*self.late, f"  assign pad_out = {{{', '.join(reversed(out))}}};",
+                  f"  assign pad_t = {{{', '.join(reversed(off))}}};", "endmodule", ""]
+        return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- pads and clock maker
+
+def pin_list(path):
+    """settings of each port of an xdc file, and ns of each clock"""
+    out, periods = {}, {}
+    with open(path) as f:
+        for line in f:
+            m = re.match(r"set_property -dict \{ (.*?) \} \[get_ports \{ (\S+) \}\]", line)
+            if m:
+                words = m[1].split()
+                out[m[2]] = dict(zip(words[::2], words[1::2]))
+            m = re.match(r"create_clock -period (\S+) \[get_ports \{ (\S+) \}\]", line)
+            if m:
+                periods[m[2]] = float(m[1])
+    return out, periods
+
+
+def divide(on, name):
+    """a counter of a pll"""
+    one, two = ("DIVCLK", "DIVCLK") if name == "DIVCLK" else ("CLKOUT1", "CLKOUT2")
+
+    def number(what):
+        head = f"PLLE2_ADV.{name}_{what}["
+        return sum(1 << int(f[len(head):-1]) for f in on if f.startswith(head))
+    if f"PLLE2_ADV.{name}_{two}_NO_COUNT" in on or f"PLLE2_ADV.{name}_{two}_NO_COUNT[0]" in on:
+        return 1
+    return (number(f"{one}_HIGH_TIME") or 64) + (number(f"{one}_LOW_TIME") or 64)
+
+
+def main():
+    root, part, bit, xdc, header, target = sys.argv[1:]
+    db = Database(root, part)
+    fabric = Fabric(db, frames(bit, db.part))
+    print(f"{sum(len(v) for v in fabric.pips.values())} switched wires, {fabric.strange} bits without a meaning")
+    with open(header) as f:
+        number = {name: int(n) for n, name in re.findall(r"// pad (\d+) (\S+)", f.read())}
+    ports, periods = pin_list(xdc)
+    at = {port: db.name_of[db.pins[want["PACKAGE_PIN"]]] for port, want in ports.items()}
+    circuit = Circuit(fabric, {at[p]: n for p, n in number.items() if p in at}, {v: k for k, v in at.items()})
+    outputs = {}
+    for port, want in ports.items():
+        got = circuit.side(*at[port])
+        print(f"pad {port} {want['PACKAGE_PIN']}", *at[port], *sorted(got))
+        pull = "PULLTYPE." + want.get("PULLTYPE", "NONE")
+        if port in number and pull not in got:
+            circuit.faults.append(f"{port} has no {pull}")
+        if port in number and not any("IN_ONLY" in f for f in got):
+            outputs[number[port]] = [circuit.pin(*at[port], p) for p in "OT"]
+    start = next(t for t, g in db.grid.items() if g["type"] == "CFG_CENTER_MID"), "STARTUP_X0Y0"
+    if "STARTUP.USRCCLKO_CONNECTED" not in fabric.on.get(start[0], ()):
+        circuit.faults.append("flash clock is not joined")
+    outputs[number["flash_clk"]] = [circuit.pin(*start, p) for p in ("USRCCLKO", "USRCCLKTS")]
+    for tile, on in fabric.on.items():
+        if "UPPER_T" in tile and any(f.startswith("PLLE2_ADV.") for f in on):
+            n = [divide(on, k) for k in ("CLKFBOUT", "DIVCLK", "CLKOUT0", "CLKOUT1")]
+            key = next(k for k in db.kind(db.grid[tile]["type"])[1] if k.startswith("PLLE2"))
+            port = circuit.tried(circuit.clock, circuit.pin(tile, key, "CLKIN1"))
+            print(f"clock is {round(1e6 / periods.get(port, 1e6) * n[0] / n[1] / n[2])} khz, from {port} by", *n, tile)
+    sys.setrecursionlimit(100000)       # a carry chain leads through many cells
+    text = circuit.build(os.path.basename(xdc).split(".")[0], outputs)
+    with open(target, "w") as f:
+        f.write(text)
+    print(", ".join(f"{n} {k}" for k, n in circuit.count.items()), "of our bitstream make this circuit")
+    for fault in dict.fromkeys(circuit.faults):
+        print("fault,", fault)
+    sys.exit(1 if circuit.faults else 0)
+
+
+if __name__ == "__main__":
+    main()
