@@ -1,7 +1,7 @@
 # finds which protocol runs on uio0 to uio3 as identify.s does, then names a digit drawn in 32 bytes
 #   round 0 i2c    1 to 4 spi, odd rounds sample on a rise    5 to 7 uart    8 to 10 inverted uart
-#   round 32 is a last race, where copy 0 to 9 stands for a digit
-# queue 1 gets round and guess, then everything sent since recording began, then 0x8000 and a digit
+#   round 32 is a last race, where copy 0 to 9 stands for a digit and copy 10 for a drawing which is none
+# queue 1 gets round and guess, then everything sent since recording began, then 0x8000 and a digit or 10
 # a drawing has 16 rows of 16 dots, and comes behind 8 bytes of uart, 2 of i2c or 4 of a spi frame
 # weights were fitted on four public sets of handwritten digits, digits/data.py has their names and licences
 .equ T0 20
@@ -34,7 +34,7 @@
 .equ CHOSEN 504         # kinds with weights, for each row of zones
 .word CHOSEN 0x1af8 0x2fff 0x2e7e 0x0961
 .equ EXTRA 468
-.word EXTRA 21 117 45 44 38 37 26 30 0 34
+.word EXTRA 21 117 45 44 38 37 26 30 0 34 40
 .equ PLACES 452         # 12 words before weights 12 to 35 of each digit, weights 0 to 11 are in page digit
 .word PLACES 36 60 84 108 148 172 196 220 468 408
 # weights plus 8, four in a word for zones from left to right
@@ -447,7 +447,7 @@ leave:  shr q, 1
 
         mov y, 33               # each copy adds up weights of one digit
         mov h, summed
-        fork 10
+        fork 11
         mov z, x
         ld y, [z+EXTRA]
         ld p, [z+PLACES]
@@ -456,6 +456,9 @@ leave:  shr q, 1
 four:   ld q, [z+COUNTS]
         beq q, 0, done4
         st z, [my+1]
+        mov x, 0x8888           # copy 10 has no weights, only 8 which all others add too
+        mov p, id
+        beq p, 10, times
         blt z, 12, near
         ld p, [my]
         add z, z, p
@@ -489,16 +492,16 @@ done4:  add z, 1
 summed: jal p, home
         mov p, 0x7fff
         mov z, 0
-least:  ld x, [z+258]           # sum of each digit
+least:  ld x, [z+258]           # sum of each copy
         sub q, x, p
         bclr q, 15, above
         mov p, x
 above:  add z, 16
-        blt z, 160, least
-        mov y, 32               # copy x stands for digit x
+        blt z, 176, least
+        mov y, 32               # copy x stands for digit x, or 10 for none
         mov h, sure
         do 1 { now: }
-        fork 10
+        fork 11
         ld x, [my+2]
         sub p, x, p
         shl p, 1
