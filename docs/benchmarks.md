@@ -3,33 +3,35 @@
 Numbers of our chip come from simulation of our Verilog or from our layout and none comes from a board, while many numbers of other teams do. A higher number is better for rates, counts, shares and clock, and a lower number is better for times, steps, edges moved, cells and power.
 
 <!-- best -->
-Ours is ahead in 9 benchmarks, another design is ahead in 12, 3 are level and 2 are counted apart. Rates and times of ours come from [run 52246498460](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460).
+Ours is ahead in 15 benchmarks, another design is ahead in 8, 4 are level and 2 are counted apart. Rates and times of ours come from [run 52262929703](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703).
 
 | benchmark | ours | best of others | ahead |
 | --- | --- | --- | --- |
-| uart send | 20 Mbaud, 15 bytes with no gap read by receivers 2% off | 7.5 Mbaud, fastest setting whose test passes, [Chameleon][1] in simulation | ours |
-| uart receive | 8.57 Mbaud, 14 bytes with no gap from a sender at same rate | 3.75 Mbaud, fastest setting whose test passes, [Chameleon][1] in simulation | ours |
-| uart on one clock | not measured | 30 Mbaud, one chip talks to itself on one clock, [Chameleon][1] in simulation |  |
-| spi controller | 30 MHz, bytes both ways in four modes by two threads | 25 MHz, its highest rate, [Four harts][2] in simulation | ours |
-| spi target | 18 MHz, answers fast read of a flash | 5.9 MHz, its highest rate, [Four harts][2] in simulation | ours |
-| dual spi | 60 Mbit/s, reads a flash on two wires | none published |  |
-| quad spi | 30 Mbit/s, reads and writes a flash on four wires | 60 Mbit/s, four wires at 15 MHz with a flash chip, [PRISM][3] on an FPGA | theirs |
-| i2c controller | 2.4 MHz, a memory answers and no byte is wrong | 1.67 MHz, fastest setting whose test passes, [Chameleon][1] in simulation | ours |
-| i2c by its standard | not measured | 0.625 MHz, fastest which keeps every time of its standard, [Chameleon][4] in simulation |  |
-| i2c target | 1.2 MHz, answers as a memory of 256 bytes | 0.833 MHz, safe at every phase of its clock, [Chameleon][1] in simulation | ours |
-| can | 1.25 Mbit/s, hears frames of senders 0.5% off | 1 Mbit/s, fastest setting whose test passes, [Chameleon][1] in simulation | ours |
-| usb | 12 Mbit/s, a keyboard at full speed answers its host | 12 Mbit/s, host and device on two engines, [Vernier 64][5] on an FPGA | same |
-| ethernet | 10 Mbit/s, sends frames of 14 to 256 bytes | 10 Mbit/s, sent 20 of 20 frames and received 25 of 25, [Escapement][6] on an FPGA | same |
-| jtag host | 6.67 MHz, scans of two devices, tck low longer than high | 10 MHz, read a Zynq chip, [PRISM][3] on an FPGA | theirs |
-| jtag target | 1.25 MHz, scans of a chain | 1.7 MHz, a debug probe started 100 of 100 times, [Four harts][2] on an FPGA | theirs |
-| swd host | 5.45 MHz, reads and writes of a port, a pause may stretch its clock | 8.3 MHz, its highest rate, [Cleo][7] in simulation | theirs |
-| swd target | 4 MHz, reads and writes by a probe | 1.2 MHz, its highest rate, [Four harts][2] in simulation | ours |
+| uart send | 30 Mbaud, 15 bytes with no gap in one format, [uart_fast.s](../bench/uart_fast.s) | 7.5 Mbaud, fastest setting whose test passes, [Chameleon][1] in simulation | ours |
+| uart receive | 12 Mbaud, 14 bytes with no gap from senders 3% off in one format from tape, [uart_fast_rx.s](../bench/uart_fast_rx.s) | 3.75 Mbaud, fastest setting whose test passes, [Chameleon][1] in simulation | ours |
+| uart on one clock | 30 Mbaud, one chip talks to itself with no gap between 15 bytes, [uart_fast_rx.s](../bench/uart_fast_rx.s), [uart_fast.s](../bench/uart_fast.s) | 30 Mbaud, one chip talks to itself on one clock, [Chameleon][1] in simulation | same |
+| spi controller | 30 MHz, bytes both ways in four modes by two threads, [spi_fast.s](../bench/spi_fast.s) | 25 MHz, its highest rate, [Four harts][2] in simulation | ours |
+| spi target | 18 MHz, answers fast read of a flash, [flash_guess.s](../programs/flash_guess.s) | 5.9 MHz, its highest rate, [Four harts][2] in simulation | ours |
+| dual spi | 60 Mbit/s, reads a flash on two wires, [quad_ctrl.s](../programs/quad_ctrl.s) | none published |  |
+| quad spi | 120 Mbit/s, same words, but each line sorts its bits before and after, [quad_fast.s](../bench/quad_fast.s) | 60 Mbit/s, four wires at 15 MHz with a flash chip, [PRISM][3] on an FPGA | ours |
+| i2c controller | 2.14 MHz, a memory answers and no byte is wrong, [i2c_multi.s](../programs/i2c_multi.s) | 1.67 MHz, fastest setting whose test passes, [Chameleon][1] in simulation | ours |
+| i2c by its standard | 1 MHz, keeps every time of a standard for 1 MHz, [i2c_multi.s](../programs/i2c_multi.s) | 0.625 MHz, fastest which keeps every time of its standard, [Chameleon][4] in simulation | ours |
+| i2c target | 1.2 MHz, answers as a memory of 256 bytes, [i2c_eeprom.s](../programs/i2c_eeprom.s) | 0.833 MHz, safe at every phase of its clock, [Chameleon][1] in simulation | ours |
+| can | 1.25 Mbit/s, hears frames of senders 0.5% off, [can.s](../programs/can.s) | 1 Mbit/s, fastest setting whose test passes, [Chameleon][1] in simulation | ours |
+| usb | 12 Mbit/s, a keyboard at full speed answers its host, [usb_fs_kbd.s](../programs/usb_fs_kbd.s) | 12 Mbit/s, host and device on two engines, [Vernier 64][5] on an FPGA | same |
+| ethernet | 10 Mbit/s, sends frames of 14 to 256 bytes, [eth.s](../programs/eth.s) | 10 Mbit/s, sent 20 of 20 frames and received 25 of 25, [Escapement][6] on an FPGA | same |
+| jtag host | 20 MHz, scans of two devices, tdo read on a next fall, [jtag_fast.s](../bench/jtag_fast.s) | 10 MHz, read a Zynq chip, [PRISM][3] on an FPGA | ours |
+| jtag target | 2.5 MHz, scans of a chain and a walk through all states, [jtag_tap_fast.s](../bench/jtag_tap_fast.s) | 1.7 MHz, a debug probe started 100 of 100 times, [Four harts][2] on an FPGA | ours |
+| swd host | 15 MHz, reads and writes of a port, each burst starts at once, [swd_fast.s](../bench/swd_fast.s) | 8.3 MHz, its highest rate, [Cleo][7] in simulation | ours |
+| swd target | 4 MHz, reads and writes by a probe, [swd_target.s](../programs/swd_target.s) | 1.2 MHz, its highest rate, [Four harts][2] in simulation | ours |
 | host link | 10 Mbit/s, random words written then read back | 199.9 Mbit/s, bursts of 4096 words on four wires, [Wirelingo][8] in simulation | theirs |
-| answer | 33.4 to 50.0 ns, armed before an edge comes beside 13 busy threads | 70 to 90 ns, 3 to 4 clocks from an input edge to an output edge, [Cleo][7] in simulation | ours |
-| aimed answer | not measured | 20 ns, a reply aimed ahead of a clock edge, [Four harts][2] on an FPGA |  |
+| answer | 33.4 to 50.0 ns, armed before an edge comes | 70 to 90 ns, 3 to 4 clocks from an input edge to an output edge, [Cleo][7] in simulation | ours |
+| first answer | 83.7 to 99.6 ns, from last bit of read status to a flash reply by six guesses, [flash_guess.s](../programs/flash_guess.s), while one thread takes 384.0 to 399.9 ns | none published |  |
+| aimed answer | -0.0 to 16.6 ns, a change aimed ahead at an edge of a 1 MHz clock, how far off | 20 ns, a reply aimed ahead of a clock edge, [Four harts][2] on an FPGA | ours |
 | output step | 16.7 ns, least change of a pulse | 0.23 ns, typical corner of its layout, [Vernier 256][9] in a layout | theirs |
 | input step | 16.6 ns, spread of measured times of an edge | 0.4 ns, step of an edge time, [Vernier 64][10] in a layout | theirs |
 | reload | 0 edges, 20 reloads beside two waves and a uart, edges moved | 0 clocks, no edge of a sound moved during five reloads, [Lyrebird][11] in a layout | same |
+| reload time | 203 us, 46 instructions come from a host at 7.5 Mbit/s and start | none published |  |
 | programs at once | [14](../src/top.v), threads on one shared pipeline | 16, threads on one shared pipeline, [Moirai][12] | theirs |
 | programs | [153](../programs), programs | 341, programs, [Loom][13] | theirs |
 | first run | [13 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52057428225), unfamiliar protocols before any test had run | 24 of 24, invented exchanges, [protocol-emulator][14] on an FPGA | counted apart |

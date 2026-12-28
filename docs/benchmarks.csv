@@ -1,5 +1,6 @@
 benchmark,design,number,counted as,ran on,program,with 10 ns more in each pad,first setting which fails,link
-uart send,asic2027,20 Mbaud,15 bytes with no gap read by receivers 2% off,simulation,,,"30 Mbaud, wrong bytes",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+uart send,asic2027,15 Mbaud,15 bytes with no gap in any format,simulation,programs/uart_any_tx.s,,"20 Mbaud, a gap between bytes",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+uart send,asic2027,30 Mbaud,15 bytes with no gap in one format,simulation,bench/uart_fast.s,,"60 Mbaud, wrong bytes",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 uart send,Vernier 256,3 Mbaud,highest rate listed for both ends,simulation,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/docs/protocols.md
 uart send,PRISM,3 Mbaud,echo with a USB serial adapter and no error,FPGA,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
 uart send,Tessera,3 Mbaud,highest of three rates tested,simulation,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
@@ -9,8 +10,8 @@ uart send,Chameleon,7.5 Mbaud,fastest setting whose test passes,simulation,,,,ht
 uart send,Cleo,4.5 Mbaud,its highest rate,simulation,,,,https://github.com/NotCleo/JS-PE/blob/68f2f6f4dc355b90a74e464c67f10f935d86c801/README.md
 uart send,Four harts,3.125 Mbaud,18.4 million characters with none wrong,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
 uart send,RP2040 PIO,15.6 Mbaud,8 clocks a bit at 125 MHz,maker,,,,https://raw.githubusercontent.com/raspberrypi/pico-examples/0d62f75bafc2c8120d3276c3343d1a9195e909e9/pio/uart_tx/uart_tx.pio
-uart receive,asic2027,7.5 Mbaud,14 bytes with no gap from senders 3% off,simulation,,,"8.57 Mbaud, wrong bytes",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
-uart receive,asic2027,8.57 Mbaud,14 bytes with no gap from a sender at same rate,simulation,,,"10 Mbaud, wrong bytes",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+uart receive,asic2027,12 Mbaud,14 bytes with no gap from senders 3% off in one format from tape,simulation,bench/uart_fast_rx.s,,"15 Mbaud, wrong bytes",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+uart receive,asic2027,7.5 Mbaud,14 bytes with no gap from senders 3% off in any format,simulation,programs/uart_any_rx.s,,"8.57 Mbaud, wrong bytes",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 uart receive,Vernier 256,3 Mbaud,with senders 3% off,simulation,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/docs/protocols.md
 uart receive,PRISM,3 Mbaud,echo with a USB serial adapter and no error,FPGA,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
 uart receive,Loom,0.781 Mbaud,rate of its test,simulation,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/0bfc4f57db540155502611481ad1000be21f28ee/README.md
@@ -19,10 +20,11 @@ uart receive,Cleo,3.3 Mbaud,its highest rate,simulation,,,,https://github.com/No
 uart receive,Four harts,3.125 Mbaud,characters from a microcontroller,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
 uart receive,Lyrebird,3 Mbaud,with senders 2.5% off,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/docs/protocols.md
 uart receive,RP2040 PIO,15.6 Mbaud,8 clocks a bit at 125 MHz,maker,,,,https://raw.githubusercontent.com/raspberrypi/pico-examples/0d62f75bafc2c8120d3276c3343d1a9195e909e9/pio/uart_rx/uart_rx.pio
+uart on one clock,asic2027,30 Mbaud,one chip talks to itself with no gap between 15 bytes,simulation,bench/uart_fast_rx.s bench/uart_fast.s,,"60 Mbaud, wrong bytes",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 uart on one clock,Chameleon,30 Mbaud,one chip talks to itself on one clock,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/docs/rates.md
-spi controller,asic2027,10 MHz,bytes both ways in four modes,simulation,,7.5 MHz,"15 MHz, wrong bytes read",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
-spi controller,asic2027,30 MHz,bytes both ways in four modes by two threads,simulation,,30 MHz,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
-spi controller,asic2027,30 MHz,words sent to a display,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+spi controller,asic2027,10 MHz,bytes both ways in four modes,simulation,programs/spi_ctrl.s,7.5 MHz,"15 MHz, wrong bytes read",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+spi controller,asic2027,30 MHz,bytes both ways in four modes by two threads,simulation,bench/spi_fast.s,30 MHz,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+spi controller,asic2027,30 MHz,words sent to a display,simulation,programs/spi_disp.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 spi controller,Vernier 256,15 MHz,four modes,simulation,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/docs/protocols.md
 spi controller,Vernier 256,10 MHz,writes to an audio codec,FPGA,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/fpga/README.md
 spi controller,Vernier 64,10 MHz,with a motion sensor,FPGA,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/README.md
@@ -37,9 +39,9 @@ spi controller,Lyrebird,10 MHz,fastest at a divider of 2,simulation,,,,https://g
 spi controller,RP2040 PIO,31.3 MHz,4 clocks a bit both ways at 125 MHz,maker,,,,https://raw.githubusercontent.com/raspberrypi/pico-examples/0d62f75bafc2c8120d3276c3343d1a9195e909e9/pio/spi/spi.pio
 spi controller,RP2040 PIO,62.5 MHz,sends only at 125 MHz,maker,,,,https://raw.githubusercontent.com/raspberrypi/pico-examples/0d62f75bafc2c8120d3276c3343d1a9195e909e9/pio/st7789_lcd/st7789_lcd.pio
 spi controller,FlexIO,30 MHz,a quarter of its clock of 120 MHz,application note,,,,https://www.nxp.com/docs/en/application-note/AN14527.pdf
-spi target,asic2027,11 MHz,answers read id of a flash,simulation,,9 MHz,"12 MHz, miso moved within 3 ns before a rising edge",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
-spi target,asic2027,6 MHz,answers read of a flash,simulation,,6 MHz,"6.5 MHz, miso is not driven",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
-spi target,asic2027,18 MHz,answers fast read of a flash,simulation,,13 MHz,"19 MHz, miso moved within 3 ns before a rising edge",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+spi target,asic2027,11 MHz,answers read id of a flash,simulation,programs/flash_guess.s,9 MHz,"12 MHz, miso moved within 3 ns before a rising edge",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+spi target,asic2027,6 MHz,answers read of a flash,simulation,programs/flash_guess.s,6 MHz,"6.5 MHz, miso is not driven",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+spi target,asic2027,18 MHz,answers fast read of a flash,simulation,programs/flash_guess.s,13 MHz,"19 MHz, miso moved within 3 ns before a rising edge",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 spi target,Vernier 256,0.4 MHz,answers as a flash chip,simulation,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/docs/protocols.md
 spi target,Escapement,0.416 MHz,proved bound for a flash read,proof,,,,https://github.com/parthDOOM/escapement/blob/e16189eda4dc987ab72d5406f293320d560e6330/README.md
 spi target,PRISM,4 MHz,echo with a microcontroller and no error,FPGA,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
@@ -52,22 +54,23 @@ spi target,Four harts,5.9 MHz,its highest rate,simulation,,,,https://github.com/
 spi target,Four harts,5.5 MHz,once a search has set when a reply changes,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
 spi target,Lyrebird,5 MHz,fastest at a divider of 2,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/docs/protocols.md
 spi target,RP2040 PIO,20.8 MHz,hears only and at a sixth of 125 MHz,maker,,,,https://raw.githubusercontent.com/raspberrypi/pico-examples/0d62f75bafc2c8120d3276c3343d1a9195e909e9/pio/clocked_input/clocked_input.pio
-dual spi,asic2027,60 Mbit/s,reads a flash on two wires,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
-quad spi,asic2027,30 Mbit/s,reads and writes a flash on four wires,simulation,,,"60 Mbit/s, an outside part saw a broken rule",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+dual spi,asic2027,60 Mbit/s,reads a flash on two wires,simulation,programs/quad_ctrl.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+quad spi,asic2027,30 Mbit/s,reads and writes a flash on four wires,simulation,programs/quad_ctrl.s,,"60 Mbit/s, an outside part saw a broken rule",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+quad spi,asic2027,120 Mbit/s,"same words, but each line sorts its bits before and after",simulation,bench/quad_fast.s,120 Mbit/s,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 quad spi,Vernier 256,60 Mbit/s,four wires at 15 MHz,simulation,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/docs/protocols.md
 quad spi,PRISM,60 Mbit/s,four wires at 15 MHz with a flash chip,FPGA,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
-i2c controller,asic2027,1 MHz,keeps every time of a standard for 1 MHz,simulation,,,"1.67 MHz, scl is too fast",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
-i2c controller,asic2027,2.4 MHz,a memory answers and no byte is wrong,simulation,,,"6 MHz, no answer",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+i2c controller,asic2027,2.14 MHz,a memory answers and no byte is wrong,simulation,programs/i2c_multi.s,,"6 MHz, no answer",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 i2c controller,Vernier 256,0.4 MHz,with clock stretching,FPGA,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/docs/protocols.md
 i2c controller,PRISM,0.4 MHz,271 frames with a display and no error,FPGA,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
 i2c controller,Tessera,0.4 MHz,rate of its test,simulation,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
 i2c controller,Chameleon,1.67 MHz,fastest setting whose test passes,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/docs/rates.md
 i2c controller,Cleo,0.83 MHz,its highest rate,simulation,,,,https://github.com/NotCleo/JS-PE/blob/68f2f6f4dc355b90a74e464c67f10f935d86c801/README.md
 i2c controller,Four harts,1 MHz,with clock stretching,simulation,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
+i2c by its standard,asic2027,1 MHz,keeps every time of a standard for 1 MHz,simulation,programs/i2c_multi.s,,"1.67 MHz, scl is too fast",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 i2c by its standard,Loom,0.3906 MHz,every time of its standard measured,simulation,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/0bfc4f57db540155502611481ad1000be21f28ee/README.md
 i2c by its standard,Chameleon,0.625 MHz,fastest which keeps every time of its standard,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/tools/chameleon/speed/table.md
 i2c by its standard,Lyrebird,0.4 MHz,every time of its standard measured,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/docs/protocols.md
-i2c target,asic2027,1.2 MHz,answers as a memory of 256 bytes,simulation,,,"1.4 MHz, an outside part saw a broken rule",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+i2c target,asic2027,1.2 MHz,answers as a memory of 256 bytes,simulation,programs/i2c_eeprom.s,,"1.4 MHz, an outside part saw a broken rule",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 i2c target,Vernier 256,0.4 MHz,answers as a memory,simulation,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/docs/protocols.md
 i2c target,Tessera,0.4 MHz,answers as a memory of 256 bytes,simulation,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
 i2c target,Loom,0.4 MHz,answers as a memory of 256 bytes,simulation,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/0bfc4f57db540155502611481ad1000be21f28ee/README.md
@@ -75,7 +78,7 @@ i2c target,Chameleon,0.833 MHz,safe at every phase of its clock,simulation,,,,ht
 i2c target,Cleo,0.4 MHz,its highest rate,simulation,,,,https://github.com/NotCleo/JS-PE/blob/68f2f6f4dc355b90a74e464c67f10f935d86c801/README.md
 i2c target,Lyrebird,0.4 MHz,rate of its test,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/docs/protocols.md
 i2c target,Four harts,0.417 MHz,messages from a microcontroller,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
-can,asic2027,1.25 Mbit/s,hears frames of senders 0.5% off,simulation,,,"2 Mbit/s, no answer",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+can,asic2027,1.25 Mbit/s,hears frames of senders 0.5% off,simulation,programs/can.s,,"2 Mbit/s, no answer",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 can,Vernier 256,0.5 Mbit/s,200 frames each way with a hard CAN controller,FPGA,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/fpga/README.md
 can,PRISM,0.5 Mbit/s,100 frames each way with a USB adapter,FPGA,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
 can,Tessera,0.5 Mbit/s,frames with checksum and answer,simulation,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
@@ -86,8 +89,8 @@ can,Cleo,1 Mbit/s,its highest rate,simulation,,,,https://github.com/NotCleo/JS-P
 can,Four harts,0.5 Mbit/s,35100 frames with none wrong,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
 can,Lyrebird,0.5 Mbit/s,sender,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/docs/protocols.md
 can,RP2040 PIO,1 Mbit/s,can2040 with help of a core,board,,,,https://raw.githubusercontent.com/KevinOConnor/can2040/2988d4f11d8bff93f5a3d317fcd5e384a6aa3481/README.md
-usb,asic2027,1.5 Mbit/s,a keyboard at low speed answers its host,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
-usb,asic2027,12 Mbit/s,a keyboard at full speed answers its host,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+usb,asic2027,1.5 Mbit/s,a keyboard at low speed answers its host,simulation,programs/usb_kbd.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+usb,asic2027,12 Mbit/s,a keyboard at full speed answers its host,simulation,programs/usb_fs_kbd.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 usb,Vernier 256,12 Mbit/s,a mouse against a model of a port,simulation,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/docs/protocols.md
 usb,Vernier 64,12 Mbit/s,host and device on two engines,FPGA,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/docs/results.md
 usb,Escapement,12 Mbit/s,typed 6 of 6 lines into a PC as a keyboard,FPGA,,,,https://github.com/parthDOOM/escapement/blob/e16189eda4dc987ab72d5406f293320d560e6330/README.md
@@ -102,8 +105,8 @@ usb,Cleo,1.5 Mbit/s,a device at 48 MHz,simulation,,,,https://github.com/NotCleo/
 usb,Lyrebird,1.5 Mbit/s,a device with reports,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/docs/protocols.md
 usb,Four harts,12 Mbit/s,a PC read 6003 reports with none lost,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
 usb,RP2040 PIO,12 Mbit/s,host and device with help of a core,board,,,,https://raw.githubusercontent.com/sekigon-gonnoc/Pico-PIO-USB/619cbf2d22bb07fe57a8c728c0a3d17b055db9d3/README.md
-ethernet,asic2027,10 Mbit/s,sends frames of 14 to 256 bytes,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
-ethernet,asic2027,10 Mbit/s,hears frames of 60 to 508 bytes with 7 ns of jitter,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+ethernet,asic2027,10 Mbit/s,sends frames of 14 to 256 bytes,simulation,programs/eth.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+ethernet,asic2027,10 Mbit/s,hears frames of 60 to 508 bytes with 7 ns of jitter,simulation,programs/eth.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 ethernet,Vernier 256,10 Mbit/s,sends and receives,simulation,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/docs/protocols.md
 ethernet,Escapement,10 Mbit/s,sent 20 of 20 frames and received 25 of 25,FPGA,,,,https://github.com/parthDOOM/escapement/blob/e16189eda4dc987ab72d5406f293320d560e6330/README.md
 ethernet,PRISM,10 Mbit/s,frames on a switch and 41 of 41 received,FPGA,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
@@ -115,8 +118,8 @@ ethernet,Cleo,10 Mbit/s,at 40 MHz,simulation,,,,https://github.com/NotCleo/JS-PE
 ethernet,Four harts,10 Mbit/s,50 of 50 frames reached a PC with an older version,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
 ethernet,Lyrebird,10 Mbit/s,sends and receives frames of 1518 bytes,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/docs/protocols.md
 ethernet,RP2040 PIO,10 Mbit/s,sends only,board,,,,https://raw.githubusercontent.com/kingyoPiyo/Pico-10BASE-T/a7f78cb5d0cadcb2906ba64bebf5fbc7b1799d47/README.md
-jtag host,asic2027,6.67 MHz,"scans of two devices, tck low longer than high",simulation,,none,"7.5 MHz, wrong ids",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
-jtag host,asic2027,3.75 MHz,scans of two devices,simulation,,3.75 MHz,"4.29 MHz, wrong answer",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+jtag host,asic2027,20 MHz,"scans of two devices, tdo read on a next fall",simulation,bench/jtag_fast.s,12 MHz,"30 MHz, an outside part saw a broken rule",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+jtag host,asic2027,3.75 MHz,scans of two devices,simulation,programs/jtag_host.s,3.75 MHz,"4.29 MHz, wrong answer",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 jtag host,Vernier 64,5 MHz,random scans,simulation,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/docs/results.md
 jtag host,PRISM,10 MHz,read a Zynq chip,FPGA,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
 jtag host,Loom,0.781 MHz,reset and identity,simulation,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/0bfc4f57db540155502611481ad1000be21f28ee/README.md
@@ -124,38 +127,47 @@ jtag host,Chameleon,3.75 MHz,fastest setting whose test passes,simulation,,,,htt
 jtag host,Cleo,6.25 MHz,its highest rate,simulation,,,,https://github.com/NotCleo/JS-PE/blob/68f2f6f4dc355b90a74e464c67f10f935d86c801/README.md
 jtag host,Four harts,3.125 MHz,its highest rate,simulation,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
 jtag host,Lyrebird,3.75 MHz,rate of its scan loop,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/docs/protocols.md
-jtag target,asic2027,1.25 MHz,scans of a chain,simulation,,1.25 MHz,"1.5 MHz, wrong answer",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+jtag target,asic2027,1.25 MHz,scans of a chain,simulation,programs/jtag_tap.s,1.25 MHz,"1.5 MHz, wrong answer",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+jtag target,asic2027,2.5 MHz,scans of a chain and a walk through all states,simulation,bench/jtag_tap_fast.s,2.5 MHz,"3 MHz, wrong tdo in shir",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 jtag target,Four harts,1.7 MHz,a debug probe started 100 of 100 times,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
 jtag target,Four harts,1.14 MHz,60056 scans by a debug probe with none wrong,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
-swd host,asic2027,5.45 MHz,"reads and writes of a port, a pause may stretch its clock",simulation,,5.45 MHz,"6.67 MHz, wrong word",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
-swd host,asic2027,3.53 MHz,reads and writes of a port,simulation,,3.53 MHz,"3.75 MHz, wrong answer",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+swd host,asic2027,3.53 MHz,reads and writes of a port,simulation,programs/swd_host.s,3.53 MHz,"3.75 MHz, wrong answer",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+swd host,asic2027,15 MHz,"reads and writes of a port, each burst starts at once",simulation,bench/swd_fast.s,12 MHz,"20 MHz, wrong id",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 swd host,Vernier 64,3 MHz,a read nobody answers,simulation,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/docs/results.md
 swd host,Loom,0.781 MHz,reads an identity,simulation,,,,https://github.com/thomasgilbert481/tt_um_loom/blob/0bfc4f57db540155502611481ad1000be21f28ee/README.md
 swd host,Chameleon,3.75 MHz,fastest setting whose test passes,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/docs/rates.md
 swd host,Cleo,8.3 MHz,its highest rate,simulation,,,,https://github.com/NotCleo/JS-PE/blob/68f2f6f4dc355b90a74e464c67f10f935d86c801/README.md
-swd target,asic2027,4 MHz,reads and writes by a probe,simulation,,4 MHz,"5 MHz, wrong answer",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+swd target,asic2027,4 MHz,reads and writes by a probe,simulation,programs/swd_target.s,4 MHz,"5 MHz, wrong answer",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 swd target,Four harts,1.2 MHz,its highest rate,simulation,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
-host link,asic2027,10 Mbit/s,random words written then read back,simulation,,,"12 Mbit/s, wrong words",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+host link,asic2027,10 Mbit/s,random words written then read back,simulation,,,"12 Mbit/s, wrong words",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 host link,Wirelingo,199.9 Mbit/s,bursts of 4096 words on four wires,simulation,,,,https://github.com/josusanmartin/wirelingo/blob/1979e4cb94c25347b3cf7331208c77603f3f3281/docs/info.md
 host link,Tessera,18.5 Mbit/s,four lanes from a microcontroller,simulation,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
-answer,asic2027,33.4 to 50.0 ns,armed before an edge comes beside 13 busy threads,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
-answer,asic2027,33.4 to 50.0 ns,armed before an edge comes,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
-answer,asic2027,350.0 to 566.4 ns,picked by a branch after an edge beside 13 busy threads,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
-answer,asic2027,166.7 to 183.3 ns,picked by a branch after an edge,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+answer,asic2027,33.4 to 50.0 ns,armed before an edge comes,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+answer,asic2027,350.0 to 566.4 ns,picked by a branch after an edge beside 13 busy threads,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+answer,asic2027,166.7 to 183.3 ns,picked by a branch after an edge,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+answer,asic2027,33.4 to 50.0 ns,armed before an edge comes beside 13 busy threads,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 answer,Cleo,70 to 90 ns,3 to 4 clocks from an input edge to an output edge,simulation,,,,https://github.com/NotCleo/JS-PE/blob/68f2f6f4dc355b90a74e464c67f10f935d86c801/README.md
 answer,Four harts,100 ns,a program which first sees an edge,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
+first answer,asic2027,83.7 to 99.6 ns,from last bit of read status to a flash reply by six guesses,simulation,programs/flash_guess.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+first answer,asic2027,83.7 to 99.6 ns,from last bit of read id to a flash reply by six guesses,simulation,programs/flash_guess.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+first answer,asic2027,100.4 to 116.4 ns,from last bit of a read address to a flash reply by six guesses,simulation,programs/flash_guess.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+first answer,asic2027,384.0 to 399.9 ns,from last bit of read status to a flash reply by one thread,simulation,programs/flash_plain.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+first answer,asic2027,334.0 to 349.9 ns,from last bit of read id to a flash reply by one thread,simulation,programs/flash_plain.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+first answer,asic2027,233.5 to 248.3 ns,from last bit of a read address to a flash reply by one thread,simulation,programs/flash_plain.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+aimed answer,asic2027,-0.0 to 16.6 ns,"a change aimed ahead at an edge of a 1 MHz clock, how far off",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 aimed answer,Four harts,20 ns,a reply aimed ahead of a clock edge,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
-output step,asic2027,16.7 ns,least change of a pulse,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+output step,asic2027,16.7 ns,least change of a pulse,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 output step,Vernier 256,0.23 ns,typical corner of its layout,layout,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/README.md
 output step,Vernier 64,0.4 ns,step of its delay lines,layout,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/README.md
 output step,Four harts,1 ns,step of its delay lines,layout,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/bd5d526ea1f721be21348275982ec994df6a02ed/README.md
-input step,asic2027,16.6 ns,spread of measured times of an edge,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+input step,asic2027,16.6 ns,spread of measured times of an edge,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 input step,Vernier 256,0.41 ns,step of an edge time,layout,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/README.md
 input step,Vernier 64,0.4 ns,step of an edge time,layout,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/README.md
-reload,asic2027,0 edges,"20 reloads beside two waves and a uart, edges moved",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52246498460
+reload,asic2027,0 edges,"20 reloads beside two waves and a uart, edges moved",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 reload,Wirelingo,100 ps,largest move of an edge of another core during a reload,layout,,,,https://github.com/josusanmartin/wirelingo/blob/1979e4cb94c25347b3cf7331208c77603f3f3281/README.md
 reload,Lyrebird,0 clocks,no edge of a sound moved during five reloads,layout,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/README.md
 reload,Tessera,4 reloads,one engine while two others sent,FPGA,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
+reload time,asic2027,203 us,46 instructions come from a host at 7.5 Mbit/s and start,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 reload time,Moirai,a few ms,one load over its host port,simulation,,,,https://github.com/membaye/moiraitest/blob/2c566a866dd92d2035681e923d59c70a3a215380/README.md
 programs at once,asic2027,14,threads on one shared pipeline,,,,,../src/top.v
 programs at once,Moirai,16,threads on one shared pipeline,,,,,https://github.com/membaye/moiraitest/blob/2c566a866dd92d2035681e923d59c70a3a215380/README.md
