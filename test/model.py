@@ -602,7 +602,8 @@ class Model:
         kind, op = w >> 30, w >> 26 & 15
         reads = w >> 17 & 15 == IO and (kind in (1, 2) or kind == 3 and op in (4, 8)) or (
             kind == 1 and not w >> 25 & 1 and w & 7 == IO)
-        return reads, w >> 21 & 15 == IO and (kind == 1 and op != 12 or kind == 3 and op in (5, 9))
+        counts = kind == 2 and w >> 26 & 15 == 6 and w >> 17 & 15 == IO        # dec
+        return reads, counts or w >> 21 & 15 == IO and (kind == 1 and op != 12 or kind == 3 and op in (5, 9))
 
     def waits_for_io(self, th, w):
         """no word to take, or no room for one"""

@@ -375,7 +375,8 @@ module core #(
   wire own = x_insn[9];  // private page, and no sum leaves it
   wire [8:0] ea = x_b[8:0] + x_insn[8:0];
   wire [2:0] qn = x_insn[2:0];
-  wire io_wr = ((is_alu & ~is_st) | y_pull | y_jal) & (x_insn[24:21] == 4'd5);
+  wire io_wr = (((is_alu & ~is_st) | y_pull | y_jal) & (x_insn[24:21] == 4'd5)) |
+               (is_dec & (x_insn[20:17] == 4'd5));
 
   wire f_ok;
   reg took;  // a host start took a slot one clock ago

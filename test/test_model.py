@@ -2247,6 +2247,23 @@ bad:    mov x, stat             # sampled too late, so this claim proves little
         st x, [0]
         st y, [1]
 """)
+ask("dec of io after a stream failed", """
+        wire in=ui1
+        mov p, 20
+        mov h, bad
+        do 1 { now: }
+        do 2 stream { p: get is0 }      # one word, then ui1 is high
+        mov x, 40
+spin:   dec x, spin
+        dec io, on              # writes io, so it goes to its handler
+on:     mov x, 1
+        st x, [0]
+        halt
+bad:    mov x, 2
+        st x, [0]
+        mov x, io               # that word is still there
+        st x, [1]
+""", {"ui1": [70]})
 ask("a word on its way to a full queue", """
         spawn other
         mov x, 16
