@@ -68,9 +68,9 @@
 .word PS2S+9 14|T0<<5|T3<<10 14|T1<<5|T3<<10 14|T2<<5|T3<<10
 .word PS2S+12 WATCH|7
 .equ ROUNDS 184         # where a round starts
-.word ROUNDS+2 debug usb uart uart idle idle i2c spi spi spi spi ps2 uart uart uart uart
+.word ROUNDS+2 debug usb idle idle i2c spi spi spi spi uart uart ps2 uart uart uart uart
 .equ WHERE 200          # where its wires are
-.word WHERE+2 PAIRS USBS UARTS UARTS CANS CANS+13 PAIRS LINES LINES LINES+13 LINES+13
+.word WHERE+2 PAIRS USBS CANS CANS+13 PAIRS LINES LINES LINES+13 LINES+13 UARTS UARTS
 .word WHERE+13 PS2S UARTS+13 UARTS+13 UARTS+26 UARTS+26
 .equ TAPE 0x2000
 .equ LSB 0x2008
@@ -78,7 +78,7 @@
 .equ FLIP 0xa00b
 .equ FAST 0x4000         # played at 8 and not 32 clocks per clock
 .equ MODES 216          # its line coding, bit 15 for one turned around
-.word MODES+2 TAPE TAPE FAST|LSB FAST|FLIP TAPE TAPE TAPE TAPE FALL TAPE FALL LSB LSB FLIP LSB FLIP
+.word MODES+2 TAPE TAPE TAPE TAPE TAPE TAPE FALL TAPE FALL FAST|LSB FAST|FLIP LSB LSB FLIP LSB FLIP
 .equ LIMIT 0x100
 .equ PROOF 240          # a bit for each byte with a bit alone, but none a steady clock makes
 .word PROOF 0xaebe 0xaeff 0xffff 0xaefe 0xffff 0xffdf 0xffff 0x7f7f
