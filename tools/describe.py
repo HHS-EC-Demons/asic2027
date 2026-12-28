@@ -33,7 +33,7 @@ class Run:
 class Maker:
     """collects lines of a program, and `path`, its steps in time"""
 
-    def __init__(self, sheet, role, turn=0.5, boost=False, ahead=26):
+    def __init__(self, sheet, role, turn=0.5, boost=False, ahead=12):
         self.s, self.role, self.turn, self.boost, self.ahead = sheet, role, turn, boost, ahead
         self.lines, self.path, self.have, self.labels = [], [], {}, 0
         self.cells, self.top, self.handler = {}, MEMORY.stop, None
@@ -689,8 +689,9 @@ def reply(m):
         return
     if m.boost:
         m.play(8)
-    # a level takes 3 clocks to reach us on tape, and ours takes 1 to reach a pad
-    total = c.tail + (a + m.turn * (b - a)) * c.t - 4
+    # a level takes 3 clocks to reach us on tape, ours takes 1 to reach a pad, and time stands
+    # still for 8 more while our program leaves its tape
+    total = c.tail + (a + m.turn * (b - a)) * c.t - 12
     ahead = c.lead_in() + m.ahead
     left = total - ahead
     if left < 2:
@@ -925,6 +926,10 @@ def timing(m, count):
                     what = "an answer may come" if kind == "turn" else "a next bit is due"
                     raise Limit(f"too fast, {what} {step[1]:.0f} clocks after one before and our program needs {clocks:.0f}")
                 now["behind"] = 0.0
+            elif kind == "leave":           # what our program is behind would shift all that follows
+                if now["behind"] > 1:
+                    raise Limit(f"too fast, our program is {now['behind']:.0f} clocks behind when an answer is due")
+                now["ops"] = 0
             elif kind == "free":
                 now["behind"], now["ops"] = 0.0, 0
             elif kind == "end":
@@ -947,7 +952,7 @@ def write(text, role):
     why = None
     device_only = role == "device" and s.reply
     turns = (0.5, 0.8, 1.0) if device_only and s.after[1] > s.after[0] else (0.5,)
-    for boost, turn, ahead in product((False, True), turns, (26, 35, 44) if device_only else (26,)):
+    for boost, turn, ahead in product((False, True), turns, (12, 20, 30) if device_only else (12,)):
         m = Maker(s, role, turn, boost, ahead)
         if boost and m.speed == 8:
             break

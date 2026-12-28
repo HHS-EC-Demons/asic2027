@@ -204,6 +204,7 @@ class Line:
         b = self.b
         b.wire(out=self.talk_on)
         b.mode(*self.tx())
+        b.path.append(("leave",))
         b.pause(clocks - self.lead_in(), self.rest if drive else "")
         self.delays()
         if self.lead_in() > self.ahead:
@@ -525,6 +526,7 @@ class Pulse(Line):
     def begin(self, clocks, drive=True):
         self.b.wire(out=self.talk_on)
         self.b.mode(self.lsb)
+        self.b.path.append(("leave",))
         self.space = min(clocks, 30000)     # what p holds, or less
         if clocks > self.space:
             self.b.pause(clocks - self.space, self.rest if drive else "")
