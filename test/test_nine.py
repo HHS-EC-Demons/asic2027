@@ -191,3 +191,94 @@ async def can_talks(c, r, w, said):
         said += [FIRST | frame.ident, *frame.data]
         await Timer(r.randrange(1, 300), "us")
         yield
+
+
+TALKS = dict(uart=uart_talks, spi=spi_talks, i2c=i2c_talks, usb=usb_talks, ethernet=ethernet_talks,
+             jtag=jtag_talks, swd=swd_talks, ps2=ps2_talks, can=can_talks)
+SPARE = dict(uart=[1, 2, 3], spi=[], i2c=[2, 3], usb=[2, 3], ethernet=[1, 2, 3], jtag=[], swd=[0, 1], ps2=[0, 1], can=[1, 2, 3])
+
+
+async def go_on(dev):
+    async for _ in dev:
+        pass
+
+
+async def noise(c, r, wire):
+    """a spare wire which holds one level, or changes now and then"""
+    step = r.choice([0, 0, 30000, 200000])
+    c.set_uio(wire, r.randrange(2))
+    while step:
+        await Timer(r.randrange(step // 3, step * 2), "ns")
+        c.set_uio(wire, 1 ^ c.uio >> wire & 1)
+
+
+def run_of(told, said, wrong=0):
+    """how many words were told wrong at first, and where all others begin in said"""
+    for skip in range(wrong + 1):
+        part = told[skip:]
+        for i in range(len(said) - len(part) + 1):
+            if said[i:i + len(part)] == part:
+                return skip, i
+    return None
+
+
+async def meet(dut, kind, seed, late=False, busy=False):
+    c = await fresh(dut)
+    await c.load(program("nine"))
+    await c.frame(10, addr=2, words=[0x4CD1, 0])
+    r = random.Random(f"{kind}{seed}")
+    w, said, changes = r.sample(range(4), 4), [], []
+    put = c.set_uio
+
+    def count(wire, v):
+        if c.uio >> wire & 1 != v:
+            changes.append(get_sim_time("us"))
+        put(wire, v)
+
+    c.set_uio = count
+    dev = TALKS[kind](c, r, w, said)
+    want = await anext(dev)
+    if busy:
+        for i in SPARE[kind]:
+            cocotb.start_soon(noise(c, r, w[i]))
+    if late:
+        cocotb.start_soon(go_on(dev))
+        await Timer(r.randrange(900, 5000), "us")
+        changes.clear()
+    await c.go(0)
+    began = get_sim_time("us")
+    if not late:
+        await Timer(r.randrange(150, 500), "us")
+        cocotb.start_soon(go_on(dev))
+    n, wires = await c.drain(1, 2, tries=20000)
+    took, seen = get_sim_time("us") - began, len(changes)
+    clk, data, last, turned = (wires >> 10 & 31) - 20, (wires >> 5 & 31) - 20, wires & 31, wires >> 15
+    name, w_clk, w_data, w_last, w_turned = want
+    dut._log.info(f"{NAMES[n]} after {took / 1000:.2f} ms and {seen} changes, wires {clk} {data} {last} {turned}")
+    assert NAMES[n] == name, f"named {NAMES[n]}, is {name}"
+    assert w_clk is None or clk == w_clk
+    assert data in w_data if isinstance(w_data, tuple) else data == w_data
+    assert w_last is None or last == w_last
+    assert turned == w_turned
+
+    told = await c.drain(1, 14, tries=20000)
+    for _ in range(100):        # a device lists a message once all of it is out
+        flat = said
+        if name == "spi":       # this program hears one data wire
+            side = w_data.index(data)
+            flat = [p[side] | FIRST * (i == 0) for f in said for i, p in enumerate(f)]
+        # a uart met in mid message may read a few bytes wrong until its line rests
+        at = run_of(told, flat, 8 if late and name == "uart" else 0)
+        if at:
+            break
+        await Timer(100, "us")
+    dut._log.info(f"tells traffic, words wrong and first word {at}")
+    assert at, f"told {told}, sent {flat[:40]}"
+    if not late and seen < 500:
+        assert at == (0, 0), "a first message is missing"
+
+
+@cocotb.test()
+@cocotb.parametrize(kind=list(TALKS), seed=[1, 2])
+async def from_rest(dut, kind, seed):
+    await meet(dut, kind, seed)
