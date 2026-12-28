@@ -22,6 +22,7 @@ HELP = {                            # what would give a name, for each cause
     "a protocol outside our list": "nothing, since no name is right",
     "a rate outside our list": "a longer list of rates",
     "a word of 7 or 9 bits": "a round for each word length",
+    "a long id or a can fd frame": "a round for each format of can",
     "no select wire goes low": "a round without a select wire",
     "a rate of 12 Mbit/s": "a program for full speed only",
     "a false name came first": "stricter checks in a round",
@@ -84,6 +85,8 @@ def cause(row, case, root, after):
     record = records.Record(pathlib.Path(root, case.path))
     levels = record.window(list(case.wires.values()), replay.BEFORE, after)
     n = useful(case, levels, record.rate, {role: i for i, role in enumerate(case.wires)})
+    if case.kind == "can" and (n == 0 or "can_fd" in case.path):
+        return "a long id or a can fd frame", ""
     need = NEEDS[case.kind] * (2 if case.kind == "uart" and case.bits() > 300000 else 1)
     if n < need:
         return "too few words for a name", f"{n} of {need}"
@@ -125,18 +128,18 @@ def main():
     args = p.parse_args()
     if args.table:
         return table([r for f in args.files for r in csv.DictReader(open(f))])
-    rows = list(csv.DictReader(open(args.files[0])))
+    rows = [r | {"cause": "", "enough": ""} for r in csv.DictReader(open(args.files[0]))]
     chosen = {(c.path, c.decoder): c for c in choose.cases(*args.files[1:3])}
     todo = [(r, chosen[r["path"], r["decoder"]], args.files[1], args.after) for r in rows if r["verdict"] != "right"]
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool:
         for (r, *_), (why, enough) in zip(todo, pool.map(safe, todo)):
             r["cause"], r["enough"] = why, enough
     with open(args.out or os.devnull, "w", newline="") as f:
-        w = csv.DictWriter(f, [*rows[0], *(k for k in ("cause", "enough") if k not in rows[0])], restval="", lineterminator="\n")
+        w = csv.DictWriter(f, rows[0], lineterminator="\n")
         w.writeheader()
         w.writerows(rows)
     for r in rows:
-        if r.get("cause"):
+        if r["cause"]:
             print("CAUSE", r["path"], r["decoder"], r["cause"], r["enough"], sep="\t")
     table(rows)
 
