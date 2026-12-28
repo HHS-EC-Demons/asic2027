@@ -61,11 +61,22 @@ jobs:
           name: play
           path: signals/obj
       - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
+      # same chip, program and levels give same answers, so an earlier play counts again
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: kept${{ matrix.part }}-${{ github.run_id }}
+          restore-keys: kept${{ matrix.part }}-
       - run: |
           chmod +x signals/obj/play
           /usr/bin/python3 signals/replay.py dumps sigrok-test --part ${{ matrix.part }}/8 --out part${{ matrix.part }}.csv
         env:
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: signals/obj/kept
+          key: kept${{ matrix.part }}-${{ github.run_id }}
       - uses: actions/upload-artifact@v7
         with:
           name: part${{ matrix.part }}

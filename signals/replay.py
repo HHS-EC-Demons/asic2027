@@ -13,6 +13,7 @@ import argparse
 import collections
 import concurrent.futures
 import csv
+import hashlib
 import os
 import pathlib
 import random
@@ -33,6 +34,8 @@ import readers  # noqa: E402
 import records  # noqa: E402
 
 CLK = 60e6
+CHIP = b"".join(p.read_bytes() for p in sorted([*HERE.parent.glob("src/*.v"), *HERE.parent.glob("test/sram_model/*.v"),
+                                                HERE / "play.cpp"]))
 BEFORE = 2e-3                       # seconds played before a first change
 DAMAGE = {
     "none": "as recorded",
@@ -112,15 +115,27 @@ def told(words):
                     + (" turned" if a.turned else "") for a in words)
 
 
+def played(args, reader, changes, end):
+    """what play prints, from a file if same chip, program and levels were played before"""
+    sent, levels = frames(reader, args.program), changes.astype("<u4").tobytes()
+    name = hashlib.sha256(CHIP)
+    name.update(sent.encode() + levels + str(end).encode())
+    kept = pathlib.Path(args.kept, name.hexdigest())
+    if not kept.exists():
+        with tempfile.TemporaryDirectory() as tmp:
+            pathlib.Path(tmp, "frames").write_text(sent)
+            pathlib.Path(tmp, "changes").write_bytes(levels)
+            out = subprocess.run([args.play, f"{tmp}/frames", f"{tmp}/changes", str(end), "1"],
+                                 capture_output=True, text=True)
+        if out.returncode:
+            raise RuntimeError(f"play ended with {out.returncode}, {out.stderr[-200:]}")
+        kept.parent.mkdir(parents=True, exist_ok=True)
+        kept.write_text(out.stdout)
+    return kept.read_text()
+
+
 def play(args, reader, changes, end):
-    with tempfile.TemporaryDirectory() as tmp:
-        pathlib.Path(tmp, "frames").write_text(frames(reader, args.program))
-        changes.astype("<u4").tofile(f"{tmp}/changes")
-        out = subprocess.run([args.play, f"{tmp}/frames", f"{tmp}/changes", str(end), "1"],
-                             capture_output=True, text=True)
-    if out.returncode:
-        raise RuntimeError(f"play ended with {out.returncode}, {out.stderr[-200:]}")
-    pulled = [line.split() for line in out.stdout.splitlines()]
+    pulled = [line.split() for line in played(args, reader, changes, end).splitlines()]
     status = next(p[1:] for p in pulled if p[0] == "status")
     return [(int(p[0]), int(p[1], 16)) for p in pulled if p[0].isdigit()], int(status[6], 16), int(pulled[-1][1])
 
@@ -169,6 +184,8 @@ def harmed(damage, clocks, seen, pads, r):
 
 
 def one(args, case):
+    if len(case.wires) > 4:
+        return {"path": case.path, "decoder": case.decoder, "group": "more than four wires"}
     record = records.Record(pathlib.Path(args.files[0], case.path))
     reader = readers.READERS[args.reader]
     r = random.Random(f"{args.seed} {case.path} {case.decoder}")
@@ -186,6 +203,8 @@ def one(args, case):
     sent, bad = judge.sent(case.kind, levels, record.rate, at, case.options) if case.decoder in choose.KINDS else ({}, 0)
     out["group"] = group(case, record, levels, sent, bad)
     out["seconds"] = round(len(levels) / record.rate, 3)
+    if args.look:
+        return {**out, "sent": " ".join(f"{k}{len(v)}" for k, v in sent.items()), "wrong": bad}
 
     moved = numpy.concatenate([[0], numpy.flatnonzero(levels[1:] != levels[:-1]) + 1])
     clocks = (moved * (CLK / record.rate) + r.random()).astype("u8")
@@ -259,9 +278,11 @@ def main():
     p.add_argument("files", nargs="*")
     p.add_argument("--table", action="store_true")
     p.add_argument("--frames", action="store_true")
+    p.add_argument("--look", action="store_true", help="only read with sigrok, play nothing")
     p.add_argument("--reader", default="identify", choices=readers.READERS)
     p.add_argument("--program", help="another program file which answers in this reader's words")
     p.add_argument("--play", default=str(HERE / "obj" / "play"))
+    p.add_argument("--kept", default=str(HERE / "obj" / "kept"), help="folder with output of earlier plays")
     p.add_argument("--part", default="1/1")
     p.add_argument("--damage", default="none", choices=DAMAGE)
     p.add_argument("--after", type=float, default=2.0, help="seconds played after a first change")
