@@ -14,6 +14,7 @@ from chip import fresh
 
 DEBUG, FLASH, I2C = 1, 2, 3
 JTAG_ID, SWD_ID = 0x4BA00477, 0x0BC11477
+CHAIN = [0x23727093, None, 0x06413041, JTAG_ID]
 
 
 class Tap(jtag.Tap):
@@ -105,6 +106,24 @@ async def jtag_port(dut, seed):
     cocotb.start_soon(tap.run())
     await search(c, DEBUG)
     assert await found(c) == (1, tck | tms << 4 | tdo << 8 | tdi << 12, JTAG_ID)
+    assert await found(c) is None
+    assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+@cocotb.parametrize(chips=[2, 4])
+async def jtag_chain(dut, chips):
+    """chips in a row from tdi to tdo, as in many microcontrollers, and one of four has no id"""
+    c, b = await setup(dut)
+    ids = CHAIN[-chips:]
+    tck, tms, tdo, tdi = order(chips, 4)
+    jtag.TCK, jtag.TMS = tck, tms
+    wires = [tdi, 29, 30, 31][:chips] + [tdo]
+    for ident, a, z in zip(ids, wires, wires[1:]):
+        cocotb.start_soon(Tap(b, 4, ident, tdi=a, tdo=z).run())
+    await search(c, DEBUG)
+    for ident in reversed(ids):
+        assert await found(c) == (1, tck | tms << 4 | tdo << 8 | tdi << 12, ident or 0)
     assert await found(c) is None
     assert (await c.status())["late"] == 0
 

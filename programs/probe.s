@@ -2,7 +2,8 @@
 # one thread drives an order of wires while copies listen on every other wire at once
 # queue 0 takes 1 for debug ports, 2 for a spi flash or 3 for i2c, plus wires to leave alone in bits 15 to 8
 # queue 1 gives four words for each device, a kind, wires of 4 bits each, then an id, and 0 after a last order
-# 1 jtag, tck tms tdo tdi, 15 for no tdi, and its idcode, low half first
+# 1 jtag, tck tms tdo tdi, 15 for no tdi, and its idcode, low half first, again for each chip of a chain
+#   from tdo on, with an id of 0 for a chip without one
 # 2 swd, clock and data, and its idcode
 # 3 spi flash, clock select mosi miso, then type and size, then maker
 # 4 i2c, clock and data, then an address
@@ -23,6 +24,9 @@
 .equ TRY 10
 .equ OLD 11             # a last answer, since an answer has to come twice
 .equ PART 12            # what to do with two wires
+.equ MORE 13            # where a list of further ids ends
+.equ IDS 16             # this list, two words for each chip
+.equ MARK 0x5aff        # no maker has 127, so no id begins like this
 
 start:  pull x, 0
         mov y, pins
@@ -124,9 +128,10 @@ debug:  mode lsb
         st z, [USED]
         mov y, 16
         st y, [TDI]
+        mov y, IDS
+        st y, [MORE]
         mov x, 7
-tdi:    st x, [TRY]             # sends 16 bits into this wire and looks for them behind an id
-        ld y, [USED]
+tdi:    ld y, [USED]            # sends a mark into this wire and looks for it behind all ids
         shr y, y, x
         bset y, 0, other
         ld pins, [PINS]
@@ -139,36 +144,65 @@ tdi:    st x, [TRY]             # sends 16 bits into this wire and looks for the
         shl z, x, 10
         sync
         or pins, y, z           # tms stays low
-        mov io, 0x5a3c
+        mov io, MARK
         do 16 { p: put c0 ; p: c1 get }
         mov y, io
         do 16 { p: c0 ; p: c1 get }
         mov z, io
-        do 16 { p: c0 ; p: c1 get }
         ld q, [ID]
         xor y, q
         ld q, [ID+1]
         xor z, q
         or y, z
-        mov z, io
-        do 1 { now: dz }
-        bne y, 0, other         # another id, as with a reset wire
+        bne y, 0, drop          # another id, as with a reset wire
         mov y, 15
         st y, [TDI]
-        xor z, 0x5a3c
-        bne z, 0, other
+        mov z, IDS
+chain:  do 1 now { p: c0 ; p: c1 get }
+        mov y, io
+        mov q, 0
+        beq y, 0, chip          # a chip without an id has one zero here
+        do 15 now { p: c0 ; p: c1 get }
+        shl y, io, 1
+        or y, 1
+        and q, y, 254
+        beq q, 254, end         # our mark, or ones of a quiet wire
+        do 16 now { p: c0 ; p: c1 get }
+        mov q, io
+chip:   st y, [z]
+        st q, [z+1]
+        add z, 2
+        blt z, IDS+14, chain
+        jmp drop
+end:    st z, [MORE]
+        xor y, MARK
+        bne y, 0, drop
         st x, [TDI]
-        jmp jtag
+        mov x, 0                # no other wire has to try
+drop:   do 1 { now: dz }
 other:  sub x, 1
         blt x, 8, tdi
-jtag:   ld x, [TDI]
-        bset x, 4, swd
+        ld x, [TDI]
+        bset x, 4, swd          # no id came twice
+        mov z, IDS
+each:   st z, [TRY]
         shl y, x, 12
         ld x, [TDO]
         shl x, 8
         or y, x
         mov x, 1
         jal q, tell
+        ld z, [TRY]
+        ld x, [MORE]
+        xor x, z
+        beq x, 0, swd
+        ld x, [z]
+        st x, [ID]
+        ld x, [z+1]
+        st x, [ID+1]
+        add z, 2
+        ld x, [TDI]
+        jmp each
 
 swd:    sync
         ld pins, [PINS]
