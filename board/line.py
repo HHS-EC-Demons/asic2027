@@ -20,8 +20,8 @@ MAGIC = b"\x20\x27\2"     # and version of our bridge
 # what a board pin may show and where a chip input may listen, numbers as in bench.v
 SHOW = {"off": 0, "low": 1, "high": 2, "serial": 3, "pin0": 4, "pin1": 5, "pin2": 6, "pin3": 7,
         **{f"uio{i}": 8 + i for i in range(8)}, **{f"uo{i}": 16 + i for i in range(8)}, "flash": 24,
-        "frame cs": 25, "frame mosi": 26, "frame sck": 27}
-HEAR = {"low": 64, "high": 65, "bridge": 66}
+        "frame cs": 25, "frame mosi": 26, "frame sck": 27, **{f"play{i}": 28 + i for i in range(4)}}
+HEAR = {"low": 64, "high": 65, "bridge": 66, **{f"play{i}": 68 + i for i in range(4)}}
 WIRE = {**{f"uio{i}": i for i in range(8)}, **{f"ui{i}": 8 + i for i in range(8)}, "frame miso": 16}
 
 
@@ -200,6 +200,13 @@ class Bench:
             t += since
             out.append((t, now))
         return out
+
+    def play(self, entries):
+        """levels of four wires, 3 bytes each as in bench.v, begin at once and last ones stay"""
+        self.port.write(b"P" + (len(entries) // 3).to_bytes(2, "big") + entries)
+        if self.port.read(1, self.port.wait + 10 * len(entries) / self.baud) != b"P":
+            raise Lost("our player took no entries, press reset and start again")
+        self.say(b"G")
 
     # ---- host port of our chip, as docs/isa.md has it
     def frame(self, data, wait=None):

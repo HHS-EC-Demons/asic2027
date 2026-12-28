@@ -16,6 +16,8 @@
 //   A           record chip wires from now on
 //   N           how many changes are recorded, 2 bytes
 //   D n n       first n changes, 4 bytes each, and stop recording
+//   P n n ...   n entries for a player, 3 bytes each, 4 levels in low bits and clocks these hold above, 2 at least
+//   G           play all entries once, last levels stay
 // a command with no other answer gives its own letter back once done
 module bench #(
     parameter PINS = 64,
@@ -120,17 +122,18 @@ module bench #(
 
   // ---- wires between our chip and a board
   // a pin shows 0 nothing, 1 low, 2 high, 3 serial in, 4 to 7 pin 0 to 3, 8 to 15 uio, 16 to 23 uo, 24 flash,
-  // or select, data and clock of a frame with 25 to 27
-  // an input hears pin 0 to 63, 64 low, 65 high, 66 our bridge
+  // select, data and clock of a frame with 25 to 27, 28 to 31 a wire of our player
+  // an input hears pin 0 to 63, 64 low, 65 high, 66 our bridge, 68 to 71 a wire of our player
   reg [5*PINS-1:0] show;
   reg [7*17-1:0] hear;
   wire [7:0] uo, uio, uio_oe;
   reg sck, mosi, cs_n;
+  reg [3:0] play;
   // our chip hears this serial line only while it is lent, never a command for this bridge
   localparam [64:0] OWN = 65'd1 << RX;
   wire [64:0] pins = {{(65 - PINS) {1'b1}}, pin_in} | (lent ? 65'd0 : OWN);
-  wire [31:0] src = {4'd0, sck, mosi, cs_n, pins[FLASH], uo, uio, pins[3:0], pins[RX], 1'b1, 1'b0, 1'b0};
-  wire [31:0] src_oe = {4'd0, 4'hf, 8'hff, uio_oe, 4'hf, 3'b111, 1'b0};
+  wire [31:0] src = {play, sck, mosi, cs_n, pins[FLASH], uo, uio, pins[3:0], pins[RX], 1'b1, 1'b0, 1'b0};
+  wire [31:0] src_oe = {4'hf, 4'hf, 8'hff, uio_oe, 4'hf, 3'b111, 1'b0};
   wire [16:0] bridge = {uo[7], sck, mosi, cs_n, 13'h1fff};
   wire [16:0] heard;
   genvar i;
@@ -141,7 +144,7 @@ module bench #(
     end
     for (i = 0; i < 17; i = i + 1) begin : g_wire
       wire [6:0] h = hear[7*i+:7];
-      assign heard[i] = !h[6] ? pins[{1'b0, h[5:0]}] : h[1] ? bridge[i] : h[0];
+      assign heard[i] = !h[6] ? pins[{1'b0, h[5:0]}] : h[2] ? play[h[1:0]] : h[1] ? bridge[i] : h[0];
     end
   endgenerate
 
@@ -172,9 +175,20 @@ module bench #(
     tape_q <= tape[tape_a];
   end
 
+  // ---- player
+  reg [23:0] reel[0:4095];
+  reg [23:0] reel_q, entry;
+  reg [12:0] reel_n, reel_a;
+  reg [19:0] hold;
+  reg put, rolling;
+  always @(posedge clk) begin
+    if (put) reel[reel_n[11:0]] <= entry;
+    reel_q <= reel[reel_a[11:0]];
+  end
+
   // ---- commands
   localparam IDLE = 4'd0, ARGS = 4'd1, REPLY = 4'd2, FRAME = 4'd3, LOW = 4'd4, HIGH = 4'd5, GAP = 4'd6,
-             LEND = 4'd7, DRAIN = 4'd8, READ = 4'd9, WORD = 4'd10;
+             LEND = 4'd7, DRAIN = 4'd8, READ = 4'd9, WORD = 4'd10, LOAD = 4'd11;
   reg [3:0] st;
   reg [7:0] op, arg;
   reg second;
@@ -200,6 +214,8 @@ module bench #(
       {on, first, tape_n, tape_a, since} <= 0;
       {now0, now1, last} <= 0;
       {lv0, lv1} <= 0;
+      {put, rolling, entry, reel_n, reel_a, hold} <= 0;
+      play <= 4'hf;
       show <= {5 * PINS{1'b0}};
       hear <= {{4{7'd66}}, {13{7'd65}}};
     end else begin
@@ -220,6 +236,19 @@ module bench #(
           last <= now1;
           first <= 1'b0;
           tape_n <= tape_n + 13'd1;
+        end
+      end
+
+      put <= 1'b0;
+      if (put) reel_n <= reel_n + 13'd1;
+      if (rolling) begin
+        hold <= hold - 20'd1;
+        if (hold == 20'd1) begin
+          if (reel_a == reel_n) rolling <= 1'b0;
+          else begin
+            {hold, play} <= reel_q;
+            reel_a <= reel_a + 13'd1;
+          end
         end
       end
 
@@ -260,7 +289,13 @@ module bench #(
               since <= 16'd0;
               st <= REPLY;
             end
-            "S", "W", "I", "T", "D": st <= ARGS;
+            "G": begin
+              reel_a <= 13'd0;
+              hold <= 20'd3;
+              rolling <= 1'b1;
+              st <= REPLY;
+            end
+            "S", "W", "I", "T", "D", "P": st <= ARGS;
             default: ;
           endcase
         end
@@ -280,6 +315,10 @@ module bench #(
                 st   <= FRAME;
               end
               "T": st <= DRAIN;
+              "P": begin
+                {rolling, reel_n, nth} <= 0;
+                st <= LOAD;
+              end
               default: begin
                 on <= 1'b0;
                 tape_a <= 12'd0;
@@ -361,6 +400,19 @@ module bench #(
             end
           end
         end
+
+        // entries of our player, high byte first
+        LOAD:
+        if (left == 16'd0) st <= REPLY;
+        else if (q_v) begin
+          q_v <= 1'b0;
+          entry <= {entry[15:0], q};
+          nth <= nth == 3'd2 ? 3'd0 : nth + 3'd1;
+          if (nth == 3'd2) begin
+            put  <= 1'b1;
+            left <= left - 16'd1;
+          end
+        end else if (&quiet) st <= IDLE;
 
         // recorded words, high byte first
         READ:
