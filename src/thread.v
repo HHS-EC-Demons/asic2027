@@ -397,7 +397,6 @@ module thread #(
         dr <= word;
         if (hs == H_OUT) hs <= H_EMPTY;
       end
-      if (x_here & x_idle) hs <= H_EMPTY;
 
       // port
       if (arm) begin
@@ -410,7 +409,7 @@ module thread #(
         eb <= x_insn[11:0];
         ph <= 1'b0;
         sk <= 1'b0;
-      end else if (p_bad | (x_here & x_idle)) begin
+      end else if (p_bad) begin
         run <= 1'b0;
       end else if (go) begin
         first <= 1'b0;
@@ -429,6 +428,11 @@ module thread #(
           if (has_in) hs <= H_IN;
           else if (hs == H_OUT) hs <= H_EMPTY;
         end
+      end
+      // an event on this clock still counts its bit
+      if (x_here & x_idle) begin
+        run <= 1'b0;
+        hs  <= H_EMPTY;
       end
       if (run & resync & ~p_bad) ph <= has_b;
 

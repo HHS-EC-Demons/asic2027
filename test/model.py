@@ -701,10 +701,8 @@ class Model:
             th.run, th.failed, th.out, th.word = None, False, None, None
 
     def last_event(self, th, c):
-        """an event on a clock of idle or halt still drives wires, returns whether its claim failed"""
-        old = th.last, th.count, th.prior
+        """an event on a clock of idle or halt still acts, returns whether its claim failed"""
         failed = not self.port(th, c)
-        th.last, th.count, th.prior = old
         if failed:
             th.run = None
         return failed

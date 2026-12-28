@@ -2181,6 +2181,24 @@ ask("tape time beside words nobody reads", """
         st x, [0]
         idle
 """, {"ui0": [250]}, end=1500)
+for p in 11, 12, 13, 14:
+    ask(f"idle beside bits of {p} clocks", f"""
+        wire in=ui1 out=uo0
+        mode stuff=5 nrzi
+        mov p, {p}
+        do 1 {{ now: }}
+        mov io, 0xFF
+        do 8 stream {{ p: put get }}
+        xor y, y, 1
+        xor y, y, 1
+        xor y, y, 1
+        xor y, y, 1
+        idle                    # may meet a bit, which still counts
+        mov io, 0xFF
+        do 8 {{ p: put get }}
+        mov x, io
+        st x, [0]
+""", {"ui1": [15, 30]})
 ask("a word on its way to a full queue", """
         spawn other
         mov x, 16
