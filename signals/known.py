@@ -249,9 +249,113 @@ def dsi(case, levels, rate, at):
     yield Play("programs/dsi_gear.s", {"ui0": "dsi"}, want, lambda words: [w & 0xFF for w in words])
 
 
+def swd(case, levels, rate, at):
+    want = [text for _, text in heard(case, levels, rate, at, "ack:data")]
+
+    def read(words):
+        out, words = [], iter(words)
+        for answer in words:
+            out.append({4: "OK", 2: "WAIT", 1: "FAULT", 7: "NOREPLY"}.get(answer, "ERROR"))
+            if answer == 4:
+                low = next(words, 0)
+                out.append(f"0x{next(words, 0) << 16 | low:08x}")
+        return out
+    yield Play("signals/swd_tap.s", {"uio0": "swclk", "uio1": "swdio"}, want, read)
+
+
+def jtag(case, levels, rate, at):
+    scans = [re.match(r"([DI]R) TD[IO]: ([01]*) ", text).groups() for _, text in heard(case, levels, rate, at, "bitstring-tdi:bitstring-tdo")]
+    want = [f"{kind} {tdi} {tdo}" for (kind, tdi), (_, tdo) in zip(scans[::2], scans[1::2])]
+
+    def read(words):
+        out, bits = [], ["", ""]
+        for head, *pair in zip(words[::3], words[1::3], words[2::3]):
+            for i, w in enumerate(pair):
+                bits[i] += format(w, f"0{head & 255}b") if head & 255 else ""
+            if head & 0x200:
+                out.append(" ".join(["IR" if head & 0x100 else "DR"] + [b[::-1] for b in bits]))
+                bits = ["", ""]
+        return out
+    yield Play("signals/jtag_tap.s", {"uio0": "tck", "uio1": "tms", "uio2": "tdi", "uio3": "tdo"}, want, read)
+
+
+def am230x(case, levels, rate, at):
+    want = [int(text.split()[-1], 16) for _, text in heard(case, levels, rate, at, "byte")]
+    yield Play("signals/dht_tap.s", {"uio0": "sda"}, want, list)
+
+
+def onewire(case, levels, rate, at):
+    want = [int(text[-1]) if c == "bit" else 2 if c == "reset" else 4 if "false" in text else 3
+            for c, text in heard(case, levels, rate, at, "bit:reset:presence")]
+    yield Play("signals/onewire_tap.s", {"uio0": "owr"}, want, list)
+
+
+def mdio(case, levels, rate, at):
+    want, now = [], {}
+    for _, text in heard(case, levels, rate, at, "frame"):
+        name, _, value = text.partition(": ")
+        now[name.split()[0]] = value or text
+        if name == "DATA":
+            want.append(" ".join([now["ST"][11:13], now["OP"], *(now[a] for a in ("PHYAD", "PRTAD", "REGAD", "DEVAD") if a in now), value]))
+            now = {}
+
+    def read(words):
+        out = []
+        for a, data in zip(words[::2], words[1::2]):
+            wide, op = not a >> 14, a >> 12 & 3
+            name = ("ADDR", "WRITE", "READINC", "READ")[op] if wide else "READ" if op >> 1 else "WRITE"
+            out.append(f"{45 if wide else 22} {name} {a >> 7 & 31:02d} {a >> 2 & 31:02d} {data:04X}")
+        return out
+    yield Play("signals/mdio_tap.s", {"uio0": "mdc", "uio1": "mdio"}, want, read)
+
+
+def cec(case, levels, rate, at):
+    want = []
+    for c, text in heard(case, levels, rate, at, "byte:eom-0:eom-1"):
+        if c == "byte":
+            want.append(int(text, 16))
+        elif text == "EOM=Y" and want:
+            want[-1] |= 0x100
+    yield Play("signals/cec_tap.s", {"uio0": "cec"}, want, list)
+
+
+def power(case, levels, rate, at):
+    def read(words):
+        out, text = [], []
+        for w in words + [0x100]:
+            if w & 0x100:
+                if len(text) > 1:
+                    head = text[0] | text[1] << 8
+                    more = [int.from_bytes(bytes(text[i:i + 4]), "little") for i in range(2, 6 + 4 * (head >> 12 & 7), 4)]
+                    out.append(" ".join([f"{head:04x}"] + [f"{v:08x}" for v in more]))
+                text = []
+            else:
+                text.append(w)
+        return out
+    for role, wire in at.items():
+        want = []
+        for c, text in judge.sigrok(levels, rate, judge.called("usb_power_delivery", {"cc1": wire}, {}), "usb_power_delivery=header:data:crc"):
+            if c == "header":
+                want.append(text[2:])
+            elif want:
+                want[-1] += " " + re.split("[]:]", text)[-1]
+        yield Play("signals/pd_tap.s", {"uio0": role}, want, read)
+
+
+def leds(case, levels, rate, at):
+    want, bits = [], ""
+    for c, text in heard(case, levels, rate, at, "bit:reset"):
+        bits = "" if c == "reset" else bits + text
+        if len(bits) == 8:
+            want.append(int(bits, 2))
+            bits = ""
+    yield Play("programs/ws2812_rx.s", {"ui0": "din"}, want, lambda words: [w for w in words if w < 0x100])
+
+
 LISTEN = {"uart": uart, "i2c": i2c, "spi": spi, "can": can, "usb_signalling": usb, "ps2": ps2, "ir_nec": nec, "ir_rc5": rc5,
           "ir_rc6": rc6, "ir_sirc": sirc, "em4100": em4100, "caliper": caliper, "wiegand": wiegand, "miller": miller,
-          "qi": qi, "dsi": dsi}
+          "qi": qi, "dsi": dsi, "swd": swd, "jtag": jtag, "am230x": am230x, "onewire_link": onewire, "mdio": mdio, "cec": cec,
+          "usb_power_delivery": power, "rgb_led_ws281x": leds}
 
 
 # names of Chameleon for decoders of sigrok
