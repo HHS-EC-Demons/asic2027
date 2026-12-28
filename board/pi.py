@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""pins and buses of a raspberry pi 2, 3 or 4, with python's standard library only"""
+"""pins and buses of a raspberry pi 2 to 5, with python's standard library only"""
 
 import ctypes
 import errno
@@ -78,8 +78,8 @@ def found():
     try:
         with open(MODEL) as f:
             name = f.read().strip("\0 \n")
-        if name.startswith("Raspberry Pi") and "Pi 5" not in name:
-            return Pi(name)
+        if name.startswith("Raspberry Pi"):
+            return (Pi5 if "Pi 5" in name else Pi)(name)
     except OSError:
         pass
     return None
@@ -97,6 +97,8 @@ class Messages(ctypes.Structure):
 class Pi:
     real = True
     khz = 100       # i2c rate its kernel uses unless told otherwise
+    bus, sda, scl = 1, 2, 3
+    one = 18        # pin for sensors on one wire
 
     def __init__(self, name):
         self.name = name
@@ -157,14 +159,21 @@ class Pi:
             sudo("dtparam", "spi=on")
         if not os.path.exists("/dev/i2c-1"):
             sudo("dtparam", "i2c_arm=on")
-            sudo("modprobe", "i2c-dev")
+        self.open_up(["/dev/spidev0.0", "/dev/spidev0.1", "/dev/i2c-1"])
+
+    def open_up(self, files):
+        """device files, once these are there, for a user who is not root"""
+        sudo("modprobe", "i2c-dev")
         end = time.monotonic() + 3
-        while time.monotonic() < end and not (os.path.exists("/dev/spidev0.0") and os.path.exists("/dev/i2c-1")):
+        while time.monotonic() < end and not all(os.path.exists(f) for f in files):
             time.sleep(0.1)
         time.sleep(0.2)
-        for f in ("/dev/spidev0.0", "/dev/spidev0.1", "/dev/i2c-1"):
+        for f in files:
             if os.path.exists(f) and not os.access(f, os.R_OK | os.W_OK):
                 sudo("chmod", "a+rw", f)
+
+    def release(self):
+        """leaves pin one to another driver"""
 
     def file(self, path):
         if path not in self.files:
@@ -190,7 +199,7 @@ class Pi:
         msgs = (Message * len(parts))(*[Message(addr, int(isinstance(p, int)), len(k), ctypes.addressof(k))
                                         for p, k in zip(parts, keep)])
         try:
-            fcntl.ioctl(self.file("/dev/i2c-1"), I2C_MOVE, Messages(msgs, len(parts)))
+            fcntl.ioctl(self.file(f"/dev/i2c-{self.bus}"), I2C_MOVE, Messages(msgs, len(parts)))
         except OSError as e:
             if e.errno in (errno.EREMOTEIO, errno.EIO, errno.ETIMEDOUT, errno.ENXIO):
                 return None
@@ -216,3 +225,47 @@ class Pi:
         out = [tuple(int(w) for w in s.split()) for s in p.stdout]
         p.wait()
         return [(t / 1e9, v) for t, v in out]
+
+class Pi5(Pi):
+    """a raspberry pi 5 whose pins move by its own tool pinctrl, slow but enough for two wires"""
+
+    bus, sda, scl, one = 7, 4, 3, 4
+
+    def __init__(self, name):
+        self.name, self.files, self.latch, self.soft = name, {}, {}, False
+
+    def tool(self, *words):
+        return subprocess.run(["pinctrl", *words], stdout=subprocess.PIPE, text=True, check=True).stdout.strip()
+
+    def mode(self, g, kind):
+        if g in (self.sda, self.scl) and kind != "alt":     # its kernel sets both by itself for i2c
+            self.tool("set", str(g), *(["op", "dh" if self.latch.get(g) else "dl"] if kind == "out" else ["ip", "pu"]))
+
+    def put(self, g, v):
+        self.latch[g] = v
+
+    def get(self):
+        out = 0
+        for g in (self.sda, self.scl):
+            out |= int(self.tool("lev", str(g)) == "1") << g
+        return out
+
+    def pull(self, g):
+        self.tool("set", str(g), "pu")
+
+    def free(self):
+        for g in (self.sda, self.scl):
+            self.mode(g, "in")
+
+    def enable(self):
+        self.soft = sudo("dtoverlay", "i2c-gpio", f"bus={self.bus}", f"i2c_gpio_sda={self.sda}",
+                         f"i2c_gpio_scl={self.scl}")
+        self.open_up([f"/dev/i2c-{self.bus}"])
+
+    def release(self):
+        if self.soft:
+            sudo("dtoverlay", "-r", "i2c-gpio")
+        self.soft = False
+
+    def back(self):
+        self.release()
