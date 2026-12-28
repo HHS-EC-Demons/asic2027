@@ -4,6 +4,7 @@
 
 struct Library {
   struct Program {
+    int tries = 0;              // how often no guess may fit
     long first = 0, limit = 0;  // clocks a host gives it until wires rested once, and from there
     vector<int> names;          // a protocol for each guess
     vector<vector<uint16_t>> frames;
@@ -21,7 +22,7 @@ struct Library {
       if (what == "program") {
         programs.emplace_back();
         auto &p = programs.back();
-        head >> p.first >> p.limit;
+        head >> p.tries >> p.first >> p.limit;
         for (int x; head >> x;) p.names.push_back(x);
         while (getline(in, line) && line != ".") {
           std::istringstream words(line);
@@ -43,6 +44,7 @@ struct Search {
   Play p;
   size_t at = 0, seen = 0, sweep = 0, tried = 0;
   int name = -1;                // what our chip says
+  int zeros = 0;                // tries in which no guess fits
   long begun = 0, named = 0, quiet = 0, dry = 0;
   bool over = false, rested = false;
   enum { STOP, EMPTY, LOAD, LISTEN } step = STOP;
@@ -92,7 +94,7 @@ struct Search {
       for (auto &f : now.frames) h.first.push_back(f);
       step = LOAD;
     } else if (step == LOAD) {
-      begun = p.w.now, rested = false, step = LISTEN;
+      begun = p.w.now, rested = false, zeros = 0, step = LISTEN;
     } else if (seen < h.got.size()) {
       int k = h.got[seen++];
       if (k == 0xffff) {
@@ -102,7 +104,7 @@ struct Search {
       } else if (k > 0 && k <= int(now.names.size())) {
         name = now.names[k - 1];
         named = p.w.now;
-      } else {
+      } else if (++zeros == now.tries) {
         at++, open();
       }
     } else if (p.w.now - begun > (rested ? now.limit : now.first)) {

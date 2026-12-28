@@ -333,6 +333,12 @@ class Guess(Maker):
         inside = 0 if s.select else self.code.still()[0] or s.gap / 2      # a frame with a select starts with an edge of its own
         return (inside + 0.2) * (1 + s.error) * t, 0.9 * s.gap * (1 - s.error) * t
 
+    @cached_property
+    def late(self):
+        """clocks its wires may rest before an answer"""
+        s = self.s
+        return (s.after[1] + s.stop + 1) * (1 + s.error) * self.code.t if s.reply and s.code != "clock" else 0
+
     def bits(self, fields):
         """units of a longest frame"""
         s = self.s
@@ -386,9 +392,12 @@ def program(guesses):
 
 
 def patience(guesses):
-    """clocks a host gives one program until 0xffff, and from there until a name"""
-    return (round(1.2 * max(g.lasts / g.frames for g in guesses)) + 20000,
-            round(1.2 * max(g.lasts + g.lasts / g.frames for g in guesses)) + 20000)
+    """tries a host gives one program, clocks until 0xffff, and clocks from there until a name
+
+    a first try is in vain if a pause was one before an answer, and then a next pause is right"""
+    tries = 1 + any(g.late > min(g.rest[1] for g in guesses) for g in guesses)
+    one = max(g.lasts / g.frames for g in guesses)
+    return tries, round(1.2 * one) + 20000, round(1.2 * tries * (one + max(g.lasts for g in guesses))) + 20000
 
 
 ROOM = 512 - sum(line.startswith(" ") or re.match(r"\w+: +\w", line) is not None for line in COMMON.splitlines())
@@ -400,7 +409,9 @@ def rounds(guesses):
     while left:
         now, room, later = [], ROOM, []
         for g in left:
-            if len(now) < GUESSES and g.size <= room and g.rest[0] <= left[0].rest[1] and g.speed == left[0].speed:
+            pause = left[0].rest[1]
+            if (len(now) < GUESSES and g.size <= room and g.rest[0] <= pause and g.speed == left[0].speed
+                    and (g.late > pause) == (left[0].late > pause)):
                 now.append(g)
                 room -= g.size
             else:
@@ -430,9 +441,9 @@ def main():
     if "-o" in sys.argv:
         with open(sys.argv[sys.argv.index("-o") + 1], "w") as f:
             f.write(text)
-        first, last = patience(guesses)
+        tries, first, last = patience(guesses)
         print(f"{len(prog.code)} of 512 words, polynomials {poly[0]:#x} and {poly[1]:#x}\n"
-              f"stop {first} clocks after a start without 0xffff, or {last} clocks after 0xffff without a name")
+              f"stop {first} clocks after a start without 0xffff, {last} clocks after a first 0xffff, or after {tries} times 0")
     else:
         print(text, end="")
 
