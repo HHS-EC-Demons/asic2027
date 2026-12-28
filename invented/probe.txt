@@ -1,0 +1,10 @@
+# a soil probe on one wire
+wires   data
+code    manchester rise
+rate    250000 1.5%
+rest    high
+lead    10101011
+send    to:8=0x51 count:4=1..8 word:12*count check
+reply   after 3..9 status:4=1 word:12*count=word+341 check
+check   crc 8 poly 0x2F init 0xFF
+gap     12

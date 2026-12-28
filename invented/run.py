@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""draws protocols, writes a program for each role and plays both against bench.cpp
+
+usage run.py try mine.txt
+      run.py play seed count [--part 1/8] [--out part.json]
+      run.py table part*.json [--csv results.csv]
+try plays a description of your own, docs/describe.md tells how to write one
+seed is a word, or round and a number for a public random value of drand
+"""
+
+import argparse
+import collections
+import csv
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
+import describe                     # noqa: E402
+import draw                         # noqa: E402
+from lines import Limit             # noqa: E402
+
+ROLES = "controller", "device"
+CHAIN = "52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971"    # quicknet of drand
+FIRST, EACH = 1692803367, 3         # when round 1 came out, and seconds between two rounds
+
+
+def value(seed):
+    """a seed in words, or what drand published in a round"""
+    if not seed.startswith("round"):
+        return seed
+    no = int(seed[5:])
+    due = FIRST + (no - 1) * EACH
+    print(f"round {no} is due {time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(due))} UTC", flush=True)
+    time.sleep(max(0, due + 5 - time.time()))
+    got = subprocess.run(["curl", "-sSf", "--retry", "9", "--retry-all-errors", f"https://api.drand.sh/{CHAIN}/public/{no}"],
+                         stdout=subprocess.PIPE, text=True, check=True).stdout
+    print(got)
+    return json.loads(got)["randomness"]
+
+
+def frames(prog, *polys):
+    """what a host sends to load and start a program"""
+    code = [h for w in prog.code for h in (w & 0xFFFF, w >> 16)]
+    out = [[0x10, 0, *code]] + [[0x20, a, v] for a, v in prog.data.items()]
+    return out + [[0xA0, 0] + [h for p in polys for h in (p, 0)], [0x60, 0]]
+
+
+def bench(i, text, wrong):
+    """plays one protocol, `wrong` holds a copy with a planted mistake for each role"""
+    out = [f"task {i} {i + 1}", "sheet 0", text.rstrip(), "."]
+    known = {"id": i, "text": text, "stopped": {}, "words": {}}
+    for k, role in enumerate(ROLES):
+        try:
+            _, prog, poly = describe.write(text, role)
+        except Limit as e:
+            known["stopped"][role] = str(e)
+            continue
+        known["words"][role] = len(prog.code)
+        if role in wrong:
+            out += [f"control {k}", wrong[role].rstrip(), "."]
+        out += [f"program {k}"] + [" ".join(f"{x:x}" for x in f) for f in frames(prog, poly)] + ["."]
+    with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
+        f.write("\n".join(out) + "\n")
+        f.flush()
+        r = subprocess.run([os.path.join(HERE, "obj", "bench"), f.name, "0", "1"], stdout=subprocess.PIPE, text=True)
+    if r.returncode:
+        return {**known, **{role: f"bench ended with {r.returncode}" for role in known["words"]}}
+    return {**known, **json.loads(r.stdout)}
+
+
+def drawn(seed, i, fast):
+    """a protocol from its number to its result, or None if it is too slow for a fast try"""
+    p = draw.draw(seed, i)
+    if fast and p["rate"] < 400000:
+        return None
+    wrong = {role: draw.spoil(p, role, draw.Dice(f"{seed}/{i}/{role}")) for role in ROLES}
+    r = bench(i, draw.text(p), {role: draw.text(q) for role, (q, _) in wrong.items()})
+    return {**r, "spoiled": {role: way for role, (_, way) in wrong.items()}}
+
+
+def own(a):
+    try:
+        with open(a.sheet) as f:
+            r = bench(0, f.read(), {})
+    except (OSError, describe.Mistake) as e:
+        sys.exit(f"cannot play {a.sheet}, {e}")
+    for role in ROLES:
+        print(f"{role} {outcome(r, role)}" + (f", {r['words'][role]} program words" if role in r["words"] else ""))
+
+
+def play(a):
+    seed = value(a.seed)
+    part, parts = map(int, a.part.split("/"))
+    known = []
+    todo = sorted(range(part - 1, a.count, parts), key=lambda i: draw.draw(seed, i)["rate"])    # slow ones take longest
+    with ThreadPoolExecutor(a.runs or os.cpu_count()) as pool:
+        for r in pool.map(lambda i: drawn(seed, i, a.fast), todo):
+            if not r:
+                continue
+            known.append(r)
+            if verdict(r) == "wrong":
+                tell(r)
+            else:
+                print(verdict(r), r["id"])
+    with open(a.out, "w") as f:
+        f.writelines(json.dumps({**r, "seed": seed}) + "\n" for r in known)
+    print(f"{len(known)} protocols of part {a.part} are in {a.out}")
+
+
+def verdict(r):
+    """works, stopped or wrong"""
+    for role in r["words"]:
+        if r.get(role, "nothing came back") or not r[f"{role} control"]:
+            return "wrong"
+    return "stopped" if r["stopped"] else "works"
+
+
+def tell(r):
+    """what happened to one protocol"""
+    v = verdict(r)
+    print(f"\n{v} {r['id']}")
+    for role in ROLES:
+        if role in r["stopped"]:
+            print(f"  {role} stopped, {r['stopped'][role]}")
+        elif r.get(role, "nothing came back"):
+            print(f"  {role} wrong, {r.get(role, 'nothing came back')}")
+        elif not r[f"{role} control"]:
+            print(f"  {role} control with a wrong {r['spoiled'][role]} stayed unnoticed")
+    if v == "wrong":
+        print("  " + r["text"].rstrip().replace("\n", "\n  "))
+
+
+def features(text):
+    """what a description uses, for our table"""
+    said = {w[0]: w[1:] for w in (line.split() for line in text.splitlines()) if w}
+    rate = int(said["rate"][0])
+    yield "code " + said["code"][0]
+    yield "select " + said["select"][0] if "select" in said else "no select"
+    yield f"{len(said['wires'])} wires"
+    yield "both ways" + (", two data wires" if "back" in said["wires"] else ", one data wire") if "reply" in said else "one way"
+    yield "check " + (said["check"][0] if "check" in said else "none")
+    yield "parity" if "parity" in said else "no parity"
+    if "stuff" in said:
+        yield "stuffing after " + said["stuff"][0]
+    yield "rate " + next(name for top, name in ((1e4, "1 to 10 k"), (1e5, "10 to 100 k"), (1e6, "0.1 to 1 M"), (1e9, "above 1 M")) if rate < top)
+
+
+def outcome(r, role):
+    """how one role of a protocol did, in a few words"""
+    if role in r["stopped"]:
+        return "stopped, " + r["stopped"][role]
+    why = r.get(role, "nothing came back")
+    return "wrong, " + why if why else "works"
+
+
+def sheet(rows, name):
+    """a line for each protocol, for people with a spreadsheet"""
+    with open(name, "w", newline="") as f:
+        out = csv.writer(f, lineterminator="\n")
+        out.writerow(["number", "code", "wires", "rate", "verdict", "clocks"]
+                     + [f"{role}{what}" for role in ROLES for what in ("", " words", " mistake", " noticed")])
+        for r in rows:
+            said = {w[0]: w[1:] for w in (line.split() for line in r["text"].splitlines()) if w}
+            line = [r["id"], " ".join(said["code"]), " ".join(said["wires"]), said["rate"][0], verdict(r), r.get("clocks", 0)]
+            for role in ROLES:
+                runs = role in r["words"]
+                line += [outcome(r, role), r["words"].get(role, ""), r["spoiled"][role] if runs else "",
+                         ("yes" if r.get(f"{role} control") else "no") if runs else ""]
+            out.writerow(line)
+
+
+def table(a):
+    rows = []
+    for name in a.parts:
+        with open(name) as f:
+            rows += [json.loads(line) for line in f]
+    rows.sort(key=lambda r: r["id"])
+    if a.csv:
+        sheet(rows, a.csv)
+    print(f"seed {' and '.join(sorted({r['seed'] for r in rows}))}\n")
+    count = collections.defaultdict(collections.Counter)
+    order = ["works", "stopped", "wrong"]
+    why = collections.Counter()
+    for r in rows:
+        v = verdict(r)
+        count["all"][v] += 1
+        for f in features(r["text"]):
+            count[f][v] += 1
+        if v == "stopped":
+            why[sorted(r["stopped"].values())[0].split(",")[0]] += 1
+    print(f"| | {' | '.join(order)} |\n|---|---|---|---|")
+    for f in ["all"] + sorted(set(count) - {"all"}):
+        print(f"| {f} | {' | '.join(str(count[f][v]) for v in order)} |")
+    for role in ROLES:
+        good = sum(role in r["words"] and not r.get(role, "nothing came back") for r in rows)
+        print(f"\n{role} works in {good}, stopped in {sum(role in r['stopped'] for r in rows)}, "
+              f"of {len(rows)}, largest program {max(r['words'].get(role, 0) for r in rows)} words", end="")
+    print()
+    noticed = sum(bool(r.get(f"{role} control")) for r in rows for role in r["words"])
+    print(f"\ncontrols noticed {noticed} of {sum(len(r['words']) for r in rows)}")
+    print(f"clocks {sum(r.get('clocks', 0) for r in rows)}")
+    print("\nstopped by")
+    for k, n in why.most_common():
+        print(f"{n:5} {k}")
+    for v in ("wrong", "stopped"):
+        for r in rows:
+            if verdict(r) == v:
+                tell(r)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="act", required=True)
+    mine = sub.add_parser("try")
+    mine.add_argument("sheet")
+    one = sub.add_parser("play")
+    one.add_argument("seed")
+    one.add_argument("count", type=int)
+    one.add_argument("--part", default="1/1")
+    one.add_argument("--out", default="part.json")
+    one.add_argument("--fast", action="store_true", help="fast protocols only")
+    one.add_argument("--runs", type=int, help="how many run side by side")
+    two = sub.add_parser("table")
+    two.add_argument("parts", nargs="+")
+    two.add_argument("--csv", help="also write a line for each protocol")
+    a = p.parse_args()
+    {"try": own, "play": play, "table": table}[a.act](a)
+
+
+if __name__ == "__main__":
+    main()

@@ -38,7 +38,7 @@ Rule 3 lets a guess transmit early. A copy may drive a reply into pending state,
 
 ## Gain from guessing
 
-An SPI flash must answer right after a command ends. `flash_guess` prepares six answers before this moment, while `flash_plain` starts work once a command is known.
+An SPI flash must answer right after a command ends. `flash_guess` guesses with six copies before this moment, where four hold an answer each and two only stay as rivals, so no early answer gets out. `flash_plain` starts work once a command is known.
 
 | Command | One thread | Six guesses |
 |---|---|---|
@@ -47,7 +47,7 @@ An SPI flash must answer right after a command ends. `flash_guess` prepares six 
 | 03, read | 4.02 MHz | 5.71 MHz |
 | 0B, fast read | 2.84 MHz | 18.31 MHz |
 
-Each is a highest clock where 20 frames at random clock phases read back right in `test/test_flash.py`. A frame needs 250 ns from select to first clock, and miso is already driven during a dummy byte of 0B. Guessing needs 1.2 us between frames, and one thread needs 0.4 us.
+Each is a highest clock where 20 frames at random clock phases read back right in `test/test_flash.py`. A frame needs 250 ns from select to first clock, and miso is already driven during a dummy byte of 0B. Helper threads answer 0B without a guess, since a dummy byte leaves time. Guessing needs 1.2 us between frames, and one thread needs 0.4 us.
 
 A receiver which starts with eight rates, `uart_guess`, needs this many bits of a line at an unknown rate before one copy is left. Each cell holds a median and a worst case of five messages, from `test/test_converge.py`.
 
@@ -93,7 +93,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 
 | Claim | Where |
 |---|---|
-| Wrong copies never reach a pin, a queue or shared memory | `formal/core_props.svh`, proved for any length of run with 4 slots |
+| A copy with rivals never reaches a pin, a queue or shared memory | `formal/core_props.svh`, proved for any length of run with 4 slots |
 | A wrong copy goes on a clock where its claim fails | `formal/core_props.svh` |
 | An event fires on its clock or sets `late` | `formal/thread_props.svh` |
 | Proofs notice bugs | `formal/plant.py` plants 51 bugs, one at a time |
