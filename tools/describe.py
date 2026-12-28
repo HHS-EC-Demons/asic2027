@@ -225,3 +225,100 @@ class Maker:
             self.op(f"st {reg}, {where[half]}")
             begun.add(half)
             self.lose("q")
+
+    # ---- checks, x holds one ----
+    def enter(self, run):
+        if run.known is not None:
+            self.op(f"mov x, {run.known}")
+            run.known = None
+        elif self.have.get("x") is not run:
+            self.op(f"ld x, [{self.cell(run.cell)}]")
+        self.have["x"] = run
+
+    def leave(self, run):
+        if self.pair:
+            self.op(f"st x, [{self.cell(run.cell)}]")
+
+    def before(self, run):
+        """a loop needs a check in x, not as a number we know"""
+        if run.check:
+            self.enter(run)
+            self.leave(run)
+
+    def step(self, run, f, constant=False):
+        """a value enters a check, it stands in y, or in memory above 16 bits"""
+        check, where = run.check, self.halves(f)
+        if not check:
+            return
+        if constant and run.known is not None:
+            run.known = check.step(run.known, f.value, f.bits)
+            return
+        if constant:
+            for half, place in enumerate(where):
+                self.op(f"mov y, {f.value >> 16 * half & 0xFFFF}", *([f"st y, {place}"] if f.bits > 16 else []))
+        self.enter(run)
+        if check.kind == "crc":
+            parts = [(where[0], min(16, f.bits))] + ([(where[1], f.bits - 16)] if f.bits > 16 else [])
+            for place, n in parts if check.refin else parts[::-1]:
+                if f.bits > 16:
+                    self.op(f"ld y, {place}")
+                self.crc(check, n)
+        else:
+            for at in range(0, f.bits, check.bits):
+                self.part(where, at, check.bits, f.bits)
+                self.op(("add" if check.kind == "sum" else "xor") + " x, q")
+        self.lose("q")
+        self.leave(run)
+
+    def part(self, where, at, n, bits):
+        """q gets n bits of a value from `at` on, others may stand above, y may change if it has over 16 bits"""
+        if bits <= 16:
+            self.op(f"shr q, y, {at}" if at else "mov q, y")
+            return
+        half, shift = divmod(at, 16)
+        self.op(f"ld q, {where[half]}", *([f"shr q, {shift}"] if shift else []))
+        if half == 0 and shift + n > 16:
+            self.op(f"ld y, {where[1]}", f"shl y, {16 - shift}", "or q, y")
+
+    def crc(self, check, n):
+        """n bits of y enter a crc in x, `crc` takes low bits first"""
+        r = "y"
+        if not check.refin:
+            self.op(f"rev q, y, {n}")
+            r = "q"
+        at = 0
+        while n - at >= 8:
+            if at:
+                self.op(f"shr q, {r}, 8")
+                r = "q"
+            self.op(f"crc {r}, 8")
+            at += 8
+        left = n - at
+        if left and at:
+            self.op(f"shr q, {r}, 8")
+            r = "q"
+        if left > 1 and check.bits + 8 - left <= 16:        # zeros first change nothing
+            self.op(f"shl x, {8 - left}", f"shl q, {r}, {8 - left}", "crc q, 8")
+            return
+        for i in range(left):
+            if i:
+                self.op(f"shr q, {r}, 1")
+                r = "q"
+            self.op(f"crc {r}, 1")
+
+    def total(self, run):
+        """x gets a check as a frame holds it"""
+        check = run.check
+        if run.known is not None:
+            self.op(f"mov x, {check.end(run.known)}")
+        else:
+            self.enter(run)
+            if check.kind == "crc" and not check.refout:
+                self.op(f"rev x, x, {check.bits}")
+            if check.negate:                # -x is ~x + 1
+                self.op("xor x, 0xffff", "add x, 1")
+            if check.xor:
+                self.op(f"xor x, {check.xor}")
+            if check.bits < 16 and (check.kind != "crc" or check.negate):
+                self.op(f"and x, {check.mask}")
+        self.lose("x")
