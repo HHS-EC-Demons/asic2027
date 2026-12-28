@@ -39,7 +39,8 @@ def spi(levels, rate, roles, turned):
             if new & cs:
                 if now:
                     frames.append((*now, at))
-                now, rest = None, new & clk
+                n["clock moves with select"] += old & clk != new & clk
+                now, rest = None, old & clk         # our program looks one clock before select rises
             else:
                 n["falls"] += 1
                 n["clock rests elsewhere"] += rest is not None and rest != old & clk
@@ -50,6 +51,7 @@ def spi(levels, rate, roles, turned):
                 edges.append(at)
                 for r in data:
                     now[2][r].append(old >> roles[r] & 1)
+                    n["data moves with its clock"] += (old ^ new) >> roles[r] & 1
             else:
                 for r in data:
                     if now[2][r] and len(now[2][r]) < 8 and now[2][r][-1] != old >> roles[r] & 1:
@@ -85,7 +87,8 @@ def i2c(levels, rate, roles):
     all_moves = moves(levels)
     for at, old, new in all_moves:
         moved = old ^ new
-        n["both in one sample"] += moved & scl and moved & sda and bool(old & scl)
+        if moved & scl and moved & sda:         # a sample is too long to show which one came first
+            n["sda moves as scl falls" if old & scl else "sda moves as scl rises"] += 1
         if moved & sda and old & new & scl:
             if now and len(now[1]) % 9 not in (0, 1):
                 n["sda moves in a byte"] += 1       # a clock is high as a stop or a start comes, so one bit more is fine
