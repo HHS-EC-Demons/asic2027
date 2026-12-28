@@ -927,8 +927,10 @@ def start_nine(r):
 
 def nine_said(got):
     """name, wires of clock and data, then a third wire or place of a rate, and bit 15"""
-    w = got[1] if len(got) > 1 else 0
-    return w and (NINE[got[0]], (w >> 10 & 31) - 20, (w >> 5 & 31) - 20, w & 31, w >> 15)
+    if len(got) < 2 or got[0] >= len(NINE):
+        return None
+    w = got[1]
+    return NINE[got[0]], (w >> 10 & 31) - 20, (w >> 5 & 31) - 20, w & 31, w >> 15
 
 
 @check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 9 serial rates, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires")
@@ -955,7 +957,7 @@ def nine(r):
     return text
 
 
-@check("played", "nine names all 9 protocols which this board plays on 4 pins, as test/test_nine.py sends these on random wires at random rates, and tells each word right")
+@check("played", "nine names each sender with its wires and rate and tells all words right, for all 9 protocols of test/test_nine.py which this board plays on 4 of its pins, over again if no name came")
 def played(r):
     b, waves = r.b, json.loads(asset("waves.json"))
     for w in waves:
@@ -978,12 +980,21 @@ def played(r):
             b.hear(f"uio{i}", pin)
         start_nine(r)
         b.play(w["entries"])
-        n = len(next(iter(w["words"].values())))
-        got = b.drain(1, 2 + n, wait=r.port.long)
+        # first frames of ethernet go by before a name, and its first 7 words are told of each
+        frames = w["kind"] == "ethernet"
+        n = 7 if frames else len(next(iter(w["words"].values())))
+        wait = w["clocks"] / (1000 * b.khz) + (10 * r.port.gap if frames else r.port.long)
+        got, plays = b.drain(1, 2 + n, wait), 1
+        while len(got) < 2 + n and plays < 30:
+            b.again()
+            got, plays = got + b.drain(1, 2 + n - len(got), wait), plays + 1
         said = nine_said(got)
-        ok = said and (said[0], said[4]) == (w["kind"], w["turned"]) and w["clock"] in (None, said[1]) and \
-            w["last"] in (None, said[3]) and got[2:] == w["words"].get(str(said[2]))
-        r.log("played", w["kind"], w["seed"], "said", said, "right" if ok else "wrong", "sent", w["words"], "got", got[2:])
+        sent = w["words"].get(str(said[2]), []) * plays if said else []
+        at = next((i for i in range(len(sent) - n + 1) if sent[i:i + n] == got[2:]), None)
+        ok = at is not None and (at == 0 or frames or plays > 1) and said[0] == w["kind"] and \
+            said[4] == w["turned"] and w["clock"] in (None, said[1]) and w["last"] in (None, said[3])
+        r.log("played", w["kind"], w["seed"], "said", said, "right" if ok else "wrong", "after", plays, "plays, word", at,
+              "sent", w["words"], "got", got[2:])
         good, n = right.get(w["kind"], (0, 0))
         right[w["kind"]] = good + bool(ok), n + 1
     text = ", ".join(f"{k} {good} of {n}" for k, (good, n) in sorted(right.items()))

@@ -206,6 +206,10 @@ class Bench:
         self.port.write(b"P" + (len(entries) // 3).to_bytes(2, "big") + entries)
         if self.port.read(1, self.port.wait + 10 * len(entries) / self.baud) != b"P":
             raise Lost("our player took no entries, press reset and start again")
+        self.again()
+
+    def again(self):
+        """our player goes through its entries once more"""
         self.say(b"G")
 
     # ---- host port of our chip, as docs/isa.md has it
