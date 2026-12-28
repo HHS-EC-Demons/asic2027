@@ -195,6 +195,8 @@ class Run:
             port.set(baud, **form)
             port.write(data)
             got = port.read(back, max(4 * port.gap, 40 / baud)) if back else b""
+            if not back:
+                port.sleep(size * len(data) / baud)     # a usb chip may still hold bytes its driver calls sent
             port.set(self.b.baud)
             return got
 
