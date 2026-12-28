@@ -440,7 +440,7 @@ def dcf77(case, levels, rate, at):
                 bcd = [(v >> 4) * 10 + (v & 15) for v in (hour, minute, day & 63, month & 31, month >> 5)]
                 out.append("{:02}:{:02} {}.{}.{}".format(*bcd))
         return out
-    yield Play("signals/dcf77_tap.s", {"ui0": "data"}, want, read, {"TICK": 60}, speed=1000)
+    yield Play("signals/dcf77_tap.s", {"ui0": "data"}, want, read, {"TICK": 30}, speed=1000)
 
 
 def weather(case, levels, rate, at):

@@ -3,8 +3,8 @@
 # seconds 0 to 15 in low bits first, then 16 to 19, minutes, hours
 # day plus 64 times weekday, month plus 32 times year, all in bcd
 # a real receiver also gives short pulses, so one below 40 ms counts as silence
-.equ TICK 60000         # 1 ms
-.equ SILENCE 6          # ms
+.equ TICK 30000         # 0.5 ms
+.equ SILENCE 6          # ticks
 .equ SECOND 7           # number of a next pulse, over 59 while no minute is known
 .equ UNKNOWN 100
 
@@ -16,9 +16,9 @@
 rest:   mov y, 0
 low:    do 1 { p: get }
         beq io, 1, high
-        beq y, 4000, low
+        beq y, 8000, low
         add y, 1
-        bne y, 1400, low
+        bne y, 2800, low
         ld z, [my+SECOND]       # only end of a minute is as long
         beq z, UNKNOWN, begin
         jmp minute
@@ -29,10 +29,10 @@ high:   st y, [my+SILENCE]
         mov y, 1
 held:   do 1 { p: get }
         beq io, 0, fell
-        beq y, 4000, held
+        beq y, 8000, held
         add y, 1
         jmp held
-fell:   bge y, 40, pulse
+fell:   bge y, 80, pulse
         ld z, [my+SILENCE]
         add y, z
         jmp low
@@ -41,7 +41,7 @@ pulse:  ld q, [my+SECOND]
         shr z, q, 4             # 16 pulses in each of four words, first one lowest
         ld x, [my+z]
         shr x, 1
-        blt y, 161, short
+        blt y, 322, short
         or x, 0x8000
 short:  st x, [my+z]
         add q, 1
@@ -95,5 +95,5 @@ minute: bne z, 59, bad
         jmp again
 bad:    mov x, 0x8000
         push 1, x
-again:  mov y, 1400
+again:  mov y, 2800
         jmp begin
