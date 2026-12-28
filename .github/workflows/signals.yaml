@@ -8,18 +8,15 @@ on:
       - signals/**
       - .github/workflows/signals.yaml
 
-concurrency:
-  group: signals-${{ github.ref }}
-  cancel-in-progress: true
-
 env:
   DUMPS: 0ad13477abc959d37fc9a5acbd23901c371c9c76
   TESTS: fc52cda196a4ee9fa536393dacd58eacde1f0754
+  DECODERS: 71f451443029322d57376214c330b518efd84f88
 
 jobs:
-  list:
+  survey:
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -27,4 +24,17 @@ jobs:
           repository: sigrokproject/sigrok-dumps
           ref: ${{ env.DUMPS }}
           path: dumps
-      - run: python3 signals/records.py dumps
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-test
+          ref: ${{ env.TESTS }}
+          path: sigrok-test
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libsigrokdecode
+          ref: ${{ env.DECODERS }}
+          path: decoders
+      - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
+      - run: /usr/bin/python3 signals/survey.py dumps sigrok-test
+        env:
+          SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders

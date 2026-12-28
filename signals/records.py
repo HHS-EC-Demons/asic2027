@@ -1,12 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""reads recordings of sigrok-dumps
-
-python3 signals/records.py dumps          # one line for each recording, with rate, length and wire names
-"""
+"""reads recordings of sigrok-dumps"""
 
 import pathlib
 import re
-import sys
 import zipfile
 
 UNITS = {"": 1, "k": 1e3, "m": 1e6, "g": 1e9}
@@ -44,7 +40,8 @@ class Record:
         return sum(self.zip.getinfo(n).file_size for n in self.parts()) // self.unit
 
     def data(self):
-        return b"".join(self.zip.read(n) for n in self.parts())
+        raw = b"".join(self.zip.read(n) for n in self.parts())
+        return raw[:len(raw) // self.unit * self.unit]
 
 
 def everything(root):
@@ -54,12 +51,3 @@ def everything(root):
             yield name, Record(path)
         except (zipfile.BadZipFile, KeyError) as e:
             yield name, e
-
-
-if __name__ == "__main__":
-    for name, r in everything(sys.argv[1]):
-        if isinstance(r, Exception):
-            print(f"{name}|unreadable|{type(r).__name__}")
-        else:
-            wires = " ".join(f"{k}={v.replace(' ', '_')}" for k, v in sorted(r.names.items()))
-            print(f"{name}|{r.rate and int(r.rate)}|{r.samples()}|{r.unit}|{wires}")
