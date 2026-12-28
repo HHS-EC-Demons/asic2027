@@ -668,6 +668,8 @@ def device(m):
     c.finish()
     if s.reply:
         reply(m)
+        m.op("mode tape")           # nothing is missed while values go to a host
+        m.have["mode"] = "tape"
     if not m.tell(s.send):
         m.op("push 1, zero")
     m.op("jmp hunt")
