@@ -22,6 +22,12 @@ print(f"{'':12s}", *(f"{k:>24s}" for k in ["all", *kinds]))
 for name, rows in files.items():
     print(f"{name:12s}", *(f"{cell(c):>24s}" for c in [rows] + [[r for r in rows if r["kind"] == k] for k in kinds]))
 for name, rows in files.items():
+    if any(r["text"] for r in rows):
+        print(name, "told every word", *(f"{k} {sum(r['text'] == 'whole' for r in rows if r['kind'] == k)} of {sum(r['verdict'] == 'right' for r in rows if r['kind'] == k)}" for k in kinds), sep=", ")
+        for r in rows:
+            if r["text"] in ("broken", "stopped"):
+                print(" ", r["text"], *(r[k] for k in ("kind", "seed", "start", "free", "ms", "how")))
+for name, rows in files.items():
     for r in rows:
         if r["verdict"] == "wrong":
             print("wrong", name, *r.values(), sep=", ")
