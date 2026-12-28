@@ -271,3 +271,85 @@ struct Play {
   Ear *ear = nullptr;
   size_t mark = 0, seen_select = 0, seen_clock = 0;
   double budget() const { return 4 * longest * l.bit + 200000; }
+
+  // nobody answers, and with a clock a controller then reads ones
+  void silent(const Values &v) {
+    if (s.code != "clock") {
+      expect.push_back(2);
+      return;
+    }
+    Values a = v;
+    vector<Word> seen;
+    bool good = true;
+    for (auto &f : s.reply) {
+      uint32_t ones = s.width(f) == 32 ? ~0u : (1u << s.width(f)) - 1, value;
+      if (f.check) good &= check_of(s, seen) == ones;
+      else if (constant(s, f, value)) good &= value == ones;
+      else a[f.name].assign(times(f, v), ones);
+      for (int i = 0; i < times(f, v); i++) seen.push_back({ones, s.width(f), false});
+      if (s.parity >= 0 && times(f, v)) good &= (s.width(f) + 1) % 2 == s.parity;
+    }
+    expect.push_back(good ? 0 : 1);
+    if (good) host_words(s, s.reply, a, true, expect);
+  }
+
+  void serve_clocked(Kind kind, int turn, double on, const vector<Word> &words, const vector<Word> &answer) {
+    vector<int> want = l.bits(words), out = l.bits(answer);
+    int n = want.size(), m = out.size(), all = n + (m ? s.soon + m : 0), ck = s.wire("clock");
+    double T = l.bit, H = T / 2, last = 0;
+    bool early = s.kind == "first";
+    for (int i = 0; i < 2 * all; i++) {
+      Change c;
+      if (!w.change(ck, seen_clock, w.now + budget(), c)) fail("clock %d of %d is missing", i / 2, all);
+      if (i == 0) {
+        if (on >= 0 && c.at < on + s.before * T - 0.25 * T) fail("a clock starts %.1f bits after select", (c.at - on) / T);
+        if (on < 0 && turn && c.at < end + s.gap * T - 0.25 * T) fail("a clock rests %.1f bits between frames", (c.at - end) / T);
+      } else if (fabs(c.at - last - H) > (0.1 + s.error) * H + 0.01) {
+        fail("half a clock lasts %.1f clocks and should last %.1f", c.at - last, H);
+      }
+      last = c.at;
+      int bit = i / 2;
+      if (i % 2 == !early && bit < n && taken(data, c.at) != want[bit]) fail("bit %d of a frame is wrong", bit);
+      if (kind == SILENT || !m) continue;
+      int next = (i + early) / 2 - n - s.soon;        // a bit which starts with this edge
+      if ((i + early) % 2 == 0 && next >= 0 && next < m) w.drive(c.at + 0.02 * T + 0.08 * T * rnd.part(), back, out[next]);
+      if (i % 2 == !early && bit == all - 1) w.drive(c.at + 0.25 * T, back, 1, 0);
+    }
+    end = last;
+    Change c;
+    size_t more = seen_clock;
+    if (s.gap > 2 && w.change(ck, more, last + (s.gap - 1) * T, c)) fail("a clock runs on after %d", all);
+  }
+
+  void run(bool device) {
+    vector<Kind> kinds = {GOOD, GOOD, GOOD, GOOD};
+    bool fixed = false;
+    for (auto &f : s.send) fixed |= f.fixed;
+    auto &judged = device ? s.send : s.reply;
+    bool checked = s.parity >= 0 && !judged.empty();
+    for (auto &f : judged) checked |= f.check;
+    if (checked) kinds.insert(kinds.end(), {BROKEN, GOOD});
+    if (device ? fixed : !s.reply.empty()) kinds.insert(kinds.end(), {device ? OTHER : SILENT, GOOD});
+    w.end = w.now + 400 + long(kinds.size() * 3 * budget());
+    if (device) {
+      end = w.now;
+      for (int i = 0; i < w.wires; i++)
+        if (i != back || s.reply.empty()) w.drive(w.now, i, w.idle[i]);
+      w.until(w.now + 2000 + 2 * s.gap * l.bit);
+      end = w.now - s.gap * l.bit;
+      for (size_t i = 0; i < kinds.size(); i++) scale = 1 + (i % 2 ? -1 : 1) * s.error, ask(kinds[i], i);
+      return;
+    }
+    Ear e(w, l, data);
+    ear = &e;
+    vector<Values> all;
+    for (size_t i = 0; i < kinds.size(); i++) {
+      all.push_back(draw(i));
+      vector<uint16_t> words;
+      host_words(s, s.send, all.back(), false, words);
+      w.host.give.insert(w.host.give.end(), words.begin(), words.end());
+    }
+    for (size_t i = 0; i < kinds.size(); i++) scale = 1 + (i % 2 ? -1 : 1) * s.error, serve(kinds[i], i, all[i]);
+    host(w.now + budget());
+  }
+};
