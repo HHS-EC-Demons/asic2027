@@ -71,7 +71,7 @@ def known(case, first):
     return bits == 8, any(abs(r - case.bits()) < .03 * r for r in rates)
 
 
-def counted(case, levels, rate, at):
+def counted(case, levels, rate, at, first):
     """most good bytes of a uart which come without a broken one between, or good ones of any other protocol, and its need"""
     if case.kind == "uart":
         most = 0
@@ -90,8 +90,8 @@ def counted(case, levels, rate, at):
         return len(words), 2
     if case.kind == "usb":
         return sum(isinstance(w, int) and w >> 15 for w in words), 1
-    if case.kind == "jtag":
-        return len(words) // 2, 1
+    if case.kind == "jtag":             # low half first, and today an id does not end in zeros
+        return sum(first or high != 0 for high in words[1::2]), 1
     said = [c for c, _ in judge.sigrok(levels, rate, judge.called("swd", at, {}), "swd=reset:data")]
     return len(words) // 2, 1 if "data" in said and "reset" in said[:said.index("data")] else 4
 
@@ -116,7 +116,7 @@ def holds(case, levels, rate, first):
         elif first and ids and isinstance(ids[0], str):
             why = "a first can frame with an id of 29 bits"
     else:
-        good, need = counted(case, levels, rate, at)
+        good, need = counted(case, levels, rate, at, first)
         found, enough = {"good": good, "needed": need}, good >= need
         why = "" if enough else TOO_FEW.get(case.kind, "")
     if not why:

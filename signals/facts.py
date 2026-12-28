@@ -7,7 +7,7 @@ import numpy
 
 # what a name needs at first and now, good frames of an spi, then messages of an i2c, or answered bytes and message ends together at an end or in a byte
 FIRST = {"frames": 3, "messages": 3}
-NOW = {"frames": 3, "at an end": 3}
+NOW = {"frames": 2, "in a byte": 8, "at an end": 3}
 
 
 def moves(levels):
