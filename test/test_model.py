@@ -1985,6 +1985,17 @@ more:   mov y, x
         mov x, 7
         st x, [0]
 """, high=("ui0",), end=1500)
+ask("a host start beside forks that wait", """
+        spawn other
+        spawn other
+        spawn other
+other:  mov p, 100
+        do 1 { p: }
+        fork 12                 # four of these, and nobody gets enough slots
+        halt
+new:    mov x, 7
+        st x, [0]
+""", asks=[(300, "start", 0, 0, "new")])
 ask("pin beside a listener that polls", """
         wire in=tape0 ck=tape0
         mode tape
@@ -2237,25 +2248,25 @@ w{n}:   dec x, w{n}
 """ for n in (7, 13, 21, 32, 48, 65))}
 
 
-async def compare(dut, names, **kw):
+async def compare(dut, names):
     b = Bench(dut)
     await b.start()
     wrong = []
     for name in names:
         try:
-            rtl, _, bad, _ = await check(b, case(name), **kw)
+            rtl, _, bad, _ = await check(b, case(name), settle=False)
         except Exception as e:
             print(f"ASK {name} stopped, {e!r}")
             traceback.print_exc()
             wrong.append(name)
             continue
         print(f"ASK {name} {'differs' if bad or rtl.off else 'agrees'}")
-        if bad or rtl.off and kw.get("settle", True):
+        if bad or rtl.off:
             wrong.append(name)
             trace = {OUT[w]: [(k - rtl.zero, v) for k, v in t[:40]] for w, t in rtl.trace.items()}
             print(f"ASK    rtl {rtl.status} mem {[f'{v:x}' for v in rtl.mem.values()]}")
             print(f"ASK    rtl {trace} queues {rtl.queues}")
-            for x in bad or rtl.off:
+            for x in bad + rtl.off:
                 print(f"ASK    {x}")
     return wrong
 

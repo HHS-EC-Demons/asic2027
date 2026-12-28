@@ -328,7 +328,7 @@ def on_model(case, rtl, timing, kind=Model):
     if timing.exact:
         s.stuck = [t for t, th in m.threads.items()
                    if th.ready == NEVER and t not in rtl.awake and not m.waits(th, m.code[th.pc & 511])]
-        s.path, s.odd, s.clash, s.answers = m.timing, m.odd[:3], m.clash, m.answers
+        s.path, s.odd, s.answers = m.timing, m.odd[:3], m.answers
         return s
     # a host reads slowly, so results that still change have no value
     m.run(zero + case.end + LATER)
@@ -407,7 +407,7 @@ def differences(rtl, models):
 
 
 async def check(b, case, load=True, cover=Model, settle=True):
-    """a replay with timing of rtl settles what depends on it, see rtl.off"""
+    """a replay with timing of rtl may settle what depends on it, see rtl.off"""
     rtl = await on_rtl(b, case, load)
     models, bad, count = judge(rtl, case)
     m, rtl.off, all_exact = replay(rtl, case, cover)
