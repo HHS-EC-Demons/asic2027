@@ -2,6 +2,7 @@
 """physical checks of our chip on a board, each with a rule fixed before any run"""
 
 import glob
+import json
 import os
 import re
 import shutil
@@ -19,7 +20,7 @@ def asset(name):
     if os.path.isfile(HERE):
         with zipfile.ZipFile(HERE) as z:
             return z.read(name)
-    for base in (HERE, os.path.join(HERE, "..")):
+    for base in (HERE, os.path.join(HERE, ".."), os.path.join(HERE, "build")):
         if os.path.exists(os.path.join(base, name)):
             with open(os.path.join(base, name), "rb") as f:
                 return f.read()
@@ -41,7 +42,7 @@ PROGRAMS = {
 }
 BAUDS = [921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600]
 RATES = {"uart_guess": 0, "identify": 36, "number": 36}     # data word of a table of bit rates
-NINE = [None, "uart", "spi", "i2c", "usb", "ethernet", "jtag", "swd", "ps/2", "can"]       # names of nine.s
+NINE = [None, "uart", "spi", "i2c", "usb", "ethernet", "jtag", "swd", "ps2", "can"]        # names of nine.s
 NINE_BAUDS = [1000000, 921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600]       # at 60 mhz
 
 # bridge pins every board has
@@ -223,6 +224,12 @@ class Run:
 
     def label(self, pin):
         return self.board["pins"][pin]
+
+    def four(self):
+        """pins which no cable of ours uses, an acorn has two real ones and two inside its fpga"""
+        if self.pi:
+            self.pi.free()
+        return (0, 1, 30, 31) if len(self.board["pins"]) < 32 else (28, 29, 30, 31)
 
 
 def others(a):
@@ -447,14 +454,14 @@ def answers(seen):
 
 @check("reply", "flash_guess gives first answer bit to command 05 at most 7 clocks after a last clock edge, in half of flash_plain's time or less, and reads status, id and 4 bytes right at a twelfth of our clock")
 def reply(r):
-    b, wires, took = r.b, (28, 29, 30, 31), {}
+    b, took = r.b, {}
+    sck, miso, mosi, cs = r.four()
     at, data = r.rnd.randrange(128), bytes(v & 127 for v in r.bytes(4))
     frames = [b"\x05\0", b"\x9f\0\0\0", bytes([11, 0, 0, at, 0, 0, 0, 0, 0])]
     for name in ("flash_plain", "flash_guess"):
         r.fresh()
-        for i, pin in enumerate(wires):
+        for i, pin in enumerate((cs, mosi, miso, sck)):
             b.hear(f"uio{i}", pin)
-        cs, mosi, miso, sck = wires
         b.show(miso, "uio2")
         prog = r.build(name)
         prog.data.update({256 + at + i: v for i, v in enumerate(data)})
@@ -912,6 +919,18 @@ def marked(frames):
     return [v | 0x8000 * (i == 0) for f in frames for i, v in enumerate(f)]
 
 
+def start_nine(r):
+    r.load(r.build("nine"))
+    r.b.polynomial(1, 0x4CD1)
+    r.b.start()
+
+
+def nine_said(got):
+    """name, wires of clock and data, then a third wire or place of a rate, and bit 15"""
+    w = got[1] if len(got) > 1 else 0
+    return w and (NINE[got[0]], (w >> 10 & 31) - 20, (w >> 5 & 31) - 20, w & 31, w >> 15)
+
+
 @check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 9 serial rates, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires")
 def nine(r):
     turns = [(nine_uart, i) for i in (range(9) if r.real else r.rnd.sample(range(5), 2))]
@@ -922,20 +941,52 @@ def nine(r):
         r.fresh()
         talk = kind(r, i)
         what = next(talk)
-        prog = r.build("nine")
-        r.load(prog)
-        r.b.polynomial(1, 0x4CD1)
-        r.b.start()
+        start_nine(r)
         want, data = next(talk)
         got = r.b.drain(1, 2 + len(data), wait=r.port.long)
-        w = got[1] if len(got) > 1 else 0
-        said = w and (NINE[got[0]], (w >> 10 & 31) - 20, (w >> 5 & 31) - 20, w & 31, w >> 15)
+        said = nine_said(got)
         ok = said == want and got[2:] == data
         r.log("nine", what, "said", said, "right" if ok else "wrong", "sent", data, "got", got[2:])
         name = {nine_uart: "serial", nine_flash: "flash", nine_spi: "Raspberry Pi"}[kind]
         good, n = right.get(name, (0, 0))
         right[name] = good + ok, n + 1
     text = ", ".join(f"{k} {good} of {n}" for k, (good, n) in right.items())
+    need(all(good == n for good, n in right.values()), text)
+    return text
+
+
+@check("played", "nine names all 9 protocols which this board plays on 4 pins, as test/test_nine.py sends these on random wires at random rates, and tells each word right")
+def played(r):
+    b, waves = r.b, json.loads(asset("waves.json"))
+    for w in waves:
+        w["entries"] = bytes.fromhex(w["play"])
+        w["clocks"] = sum(int.from_bytes(w["entries"][i:i + 3], "big") >> 4 for i in range(0, len(w["entries"]), 3))
+    if not r.real and not os.environ.get("LONG"):       # shortest of each kind, for about a minute of simulation
+        def cost(w):
+            return w["clocks"] + 10 * r.bit(b.baud) * len(w["entries"])
+        first, spent = {}, 0
+        for w in sorted(waves, key=cost):
+            if w["kind"] not in first and spent + cost(w) < 4000000:
+                first[w["kind"]], spent = w, spent + cost(w)
+        waves = list(first.values())
+    right, pins = {}, r.four()
+    for w in r.rnd.sample(waves, len(waves)):
+        r.fresh()
+        b.play(bytes([0, 0, 32 | w["idle"]]))
+        for i, pin in enumerate(pins):
+            b.show(pin, f"play{i}")
+            b.hear(f"uio{i}", pin)
+        start_nine(r)
+        b.play(w["entries"])
+        n = len(next(iter(w["words"].values())))
+        got = b.drain(1, 2 + n, wait=r.port.long)
+        said = nine_said(got)
+        ok = said and (said[0], said[4]) == (w["kind"], w["turned"]) and w["clock"] in (None, said[1]) and \
+            w["last"] in (None, said[3]) and got[2:] == w["words"].get(str(said[2]))
+        r.log("played", w["kind"], w["seed"], "said", said, "right" if ok else "wrong", "sent", w["words"], "got", got[2:])
+        good, n = right.get(w["kind"], (0, 0))
+        right[w["kind"]] = good + bool(ok), n + 1
+    text = ", ".join(f"{k} {good} of {n}" for k, (good, n) in sorted(right.items()))
     need(all(good == n for good, n in right.values()), text)
     return text
 

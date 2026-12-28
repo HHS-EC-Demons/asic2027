@@ -28,6 +28,9 @@ SRC := ram.v bench.v xc7.v $(BOARD).v $(filter-out ../src/sram_bb.v,$(wildcard .
 B := build/$(NAME)
 PACK := $(B)/bench_$(NAME).pyz
 
+# LONG=1 plays all senders and not just a few, which takes 6 minutes more
+LONG ?=
+
 # circuit to simulate, readback comes from a finished bitstream and world from a netlist before placement
 SIM ?= world
 
@@ -36,9 +39,10 @@ core := memory,clock,loop,edges,flash,phy,i2c,spi
 serial := serial,formats,rate,eeprom,flash-copy
 names := names
 nine := nine,reply
+played := played
 digits := digits,listen,capture,jtag
 desk := loop,flash,usb
-SIMS := $(if $(filter desk,$(WIRES)),core nine digits desk,core serial names nine digits)
+SIMS := $(if $(filter desk,$(WIRES)),core nine played digits desk,core serial names nine played digits)
 
 # a table, and all of its raw log if a check failed
 show = s=$$?; cat $@; test $$s = 0 || cut -c 1-300 $(1); exit $$s
@@ -68,7 +72,12 @@ $(B)/board.bit: $(B)/net.fasm
 	fasm2frames --part $(PART) --db-root $(DB) $< > $(B)/net.frames
 	xc7frames2bit --part_file $(DB)/$(PART)/part.yaml --part_name $(PART) --frm_file $(B)/net.frames --output_file $@
 
-$(PACK): $(B)/board.bit pack.py bench.py checks.py line.py pi.py
+# senders of our tests, as levels a board can play
+build/waves.json: sim/waves.py $(wildcard ../test/*.py)
+	mkdir -p build
+	python3 -B $< $@
+
+$(PACK): $(B)/board.bit build/waves.json pack.py bench.py checks.py line.py pi.py
 	python3 -B pack.py $(BOARD) $< $(KHZ) $@
 
 # a number for each pad
@@ -89,8 +98,8 @@ $(B)/world $(B)/readback: $(B)/%: $(B)/%.v sim/bram.v sim/world.cpp
 	  -CFLAGS "-O2 -march=native -std=c++17 -I.." $< sim/bram.v $(CURDIR)/sim/world.cpp \
 	  > $(B)/verilator.log 2>&1 || (tail -40 $(B)/verilator.log; exit 1)
 
-$(B)/%.txt: $(B)/$(SIM) bench.py checks.py line.py sim/model.py
-	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B bench.py --board $(BOARD) --model $< $(WIRES) --only $($*) \
+$(B)/%.txt: $(B)/$(SIM) build/waves.json bench.py checks.py line.py sim/model.py
+	COMMIT=$(COMMIT) KHZ=$(KHZ) LONG=$(LONG) python3 -B bench.py --board $(BOARD) --model $< $(WIRES) --only $($*) \
 	  --seed $(SEED) --log $(B)/$*.log > $@ 2>&1; $(call show,$(B)/$*.log)
 
 # a board with no raspberry pi, tried with our one file build
