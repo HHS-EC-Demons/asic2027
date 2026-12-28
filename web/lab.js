@@ -250,10 +250,10 @@ function showBytes() {
   if (said() && result) {
     const all = cells(kind, result.sent).length, what = kind === "jtag" || kind === "swd" ? "number" : "byte";
     text = `${heard.length} of ${all} ${what}${all > 1 ? "s" : ""} read${result.whole ? all > 1 ? ", each as sent" : ", as sent" : ""}. ${text}`;
-    // told words begin at our newest mark, so if nothing else came back this message left before our chip had a name
+    // told words begin at our newest mark, so if nothing else came back this message left before our chip found this device
     if (result.whole && result.got.length === result.sent.length) {
       const first = result.starts.find((clock) => clock > trace.marked);
-      if (first < trace.settled) text += `Our tape kept a first ${what} for ${time(trace.settled - first, 1)}, until our chip had a name.`;
+      if (first < trace.settled) text += `Our tape kept a first ${what} for ${time(trace.settled - first, 1)}, until our chip found this device.`;
     }
   }
   if ($("count").textContent !== text) $("count").textContent = text;
