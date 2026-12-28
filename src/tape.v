@@ -24,7 +24,7 @@ module tape (
     output wire [ 7:0] tn_step,  // clocks passing for listeners on this clock
     output reg  [ 3:0] tl,    // levels seen by listeners
     output reg         live,
-    output reg         ok,    // marked moment is still on tape
+    output wire        ok,    // marked moment is still on tape
     output reg         lost,  // a listener fell 511 changes behind
     output wire [ 8:0] head,
 
@@ -47,6 +47,7 @@ module tape (
   reg [8:0] wr, mptr;
   reg [16:0] moff;
   reg [3:0] mlv;
+  reg marked;
   assign head = wr;
 
   reg [3:0] lv_n;
@@ -65,6 +66,8 @@ module tape (
   wire [16:0] dt1 = (&dt) ? dt : dt + 17'd1;
   wire [11:0] dt_c = |dt1[16:11] ? {1'b1, dt1[16:6]} : {1'b0, dt1[10:0]};
   wire [8:0] wr1 = wr + 9'd1;
+  assign ok = marked & (wr1 != mptr);  // gone after 511 changes, so one more on this clock does no harm
+  wire loses = rec & ~live & (wr1 == rd);
 
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
@@ -76,7 +79,7 @@ module tape (
       mptr <= 9'd0;
       moff <= 17'd0;
       mlv <= 4'd0;
-      ok <= 1'b0;
+      marked <= 1'b0;
       lost <= 1'b0;
     end else begin
       lv <= lv_n;
@@ -88,9 +91,9 @@ module tape (
         mptr <= fresh ? wr1 : past ? rd : wr;
         moff <= fresh ? 17'd0 : past ? off : dt;
         mlv  <= fresh ? lv_n : past ? tl : lv;
-        ok   <= 1'b1;
-      end else if (rec & (wr1 == mptr)) ok <= 1'b0;
-      if (rec & ~live & (wr1 == rd)) lost <= 1'b1;
+        marked <= ~(heard & loses);
+      end else if (~ok) marked <= 1'b0;
+      if (loses) lost <= 1'b1;
     end
   end
 

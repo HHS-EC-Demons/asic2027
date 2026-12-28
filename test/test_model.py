@@ -1985,6 +1985,19 @@ more:   mov y, x
         mov x, 7
         st x, [0]
 """, high=("ui0",), end=1500)
+for at in 2060, 2079, 2080, 2081, 2100:
+    ask(f"rewind at {at}, beside a 512th change", """
+        mark ui0
+        wire ck=ui1
+        mov h, gone
+        do 1 { rise: }
+        rewind 8
+        mov x, 1
+        st x, [0]
+        halt
+gone:   mov x, 2
+        st x, [0]
+""", {"ui0": [40 + 4 * i for i in range(600)], "ui1": [at]}, end=3000)
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
