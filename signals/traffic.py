@@ -198,3 +198,121 @@ def eth(r, frames=None, pulses=0, gap_us=(20, 200), jitter=0):
         w.put(rd=0)
         w.wait(r.uniform(*gap_us) * 1000)
     return w, frames
+
+
+def jtag(r, half=500, idcode=0x4BA00477, reset=6, scans=3, fill=1, switch=0, rest=0, after=20):
+    """rest is where a clock rests, after is how long tms and tdi lag a fall in ns"""
+    w = Wires(tck=rest, tms=1, tdi=1, tdo=1)
+    high, held = [rest], [1]
+
+    def fall(**moves):
+        """a clock falls, then a host and a device each move their wires"""
+        if high[0]:
+            w.put(tck=0)
+        high[0] = 0
+        t = w.t
+        for d, move in sorted([(after, moves), (12, {"tdo": held[0]})], key=lambda x: x[0]):
+            w.wait(t + d - w.t)
+            w.put(**move)
+        w.wait(t + 20 - w.t)
+
+    def clock(tms, tdi=1, tdo=None):
+        fall(tms=tms, tdi=tdi)
+        w.wait(half)
+        w.put(tck=1)
+        w.wait(half)
+        high[0] = 1
+        held[0] = 1 if tdo is None else tdo
+
+    def scan(send, back, first):
+        """from idle through a scan and back to idle"""
+        for i, tms in enumerate(first):
+            clock(tms, tdo=back[0] if i == len(first) - 1 else None)
+        for i, b in enumerate(send):
+            last = i == len(send) - 1
+            clock(int(last), b, None if last else back[i + 1])
+        clock(1)
+        clock(0)
+    w.wait(3000)
+    if switch:
+        for b in [1] * 52 + low(0xE73C, 16):
+            clock(b)
+    for _ in range(reset):
+        clock(1)
+    clock(0)
+    said = []
+    for i in range(scans):
+        send = [fill] * 32
+        scan(send, low(idcode, 32), [1, 0, 0])
+        said.append(idcode)
+        ir = low(0b1010 if i % 2 else 0b1110, 4)
+        scan(ir, [1, 0, 0, 0], [1, 1, 0, 0])
+        if i % 2 == 0:              # back to its id register
+            for _ in range(5):
+                clock(1)
+            clock(0)
+        if not rest:
+            fall()
+        w.wait(r.uniform(1e3, 3e4))
+    return w, said
+
+
+def swd(r, half=500, idcode=0x2BA01477, switch=1, more=4):
+    w = Wires(clk=0, dio=1)
+
+    def host(b):
+        w.put(dio=b)
+        w.wait(half)
+        w.put(clk=1)
+        w.wait(half)
+        w.put(clk=0)
+        w.wait(10)
+
+    def target(b):
+        """a target changes its line after a rise"""
+        w.wait(half)
+        w.put(clk=1)
+        w.wait(15)
+        w.put(dio=b)
+        w.wait(half - 15)
+        w.put(clk=0)
+        w.wait(10)
+
+    def ask(ap, read, addr, word, ack=1):
+        a = low(addr >> 2, 2)
+        for b in [1, ap, read, *a, (ap + read + sum(a)) & 1, 0, 1]:
+            host(b)
+        w.put(dio=1)
+        bits = low(ack, 3)
+        if read:
+            bits += low(word, 32) + [bin(word).count("1") & 1]
+            for b in bits:
+                target(b)
+            target(1)       # line is let go, then a clock passes with no owner
+            target(1)
+        else:
+            for b in bits:
+                target(b)
+            target(1)
+            target(1)
+            for b in low(word, 32) + [bin(word).count("1") & 1]:
+                host(b)
+        for _ in range(r.randrange(0, 9)):
+            host(0)
+    w.wait(3000)
+    for b in [1] * r.randrange(50, 60):
+        host(b)
+    if switch:
+        for b in low(0xE79E, 16) + [1] * r.randrange(50, 60):
+            host(b)
+    for b in [0] * r.randrange(2, 12):
+        host(b)
+    said = [(0, 1, 0, idcode)]
+    ask(*said[0])
+    for i in range(more):
+        w.wait(r.uniform(0, 2e4))
+        q = [(0, 0, 0, 0x1E), (0, 0, 4, 0x50000000), (0, 1, 4, 0xF0000040), (1, 1, 0xC, 0),
+             (0, 1, 0xC, 0x24770011)][i % 5]
+        said.append(q)
+        ask(*q)
+    return w, said
