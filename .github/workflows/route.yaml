@@ -15,10 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: as_before, set: '{"REPAIR_HOLD_SETUP_MARGIN": 1.5}' }
-          - { name: late12, set: '{"GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12, "REPAIR_HOLD_SETUP_MARGIN": 0.5}' }
-          - { name: early15, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.15, "REPAIR_HOLD_SETUP_MARGIN": 0.8, "meta": {"substituting_steps": {"OpenROAD.ResizerTimingPostCTS": "Project.RepairPlacedTiming"}}}' }
-          - { name: both12, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.12, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12, "REPAIR_HOLD_SETUP_MARGIN": 0.8, "meta": {"substituting_steps": {"OpenROAD.ResizerTimingPostCTS": "Project.RepairPlacedTiming"}}}' }
+          - { name: both12, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.12, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12, "REPAIR_HOLD_SETUP_MARGIN": 0.8}' }
+          - { name: both12_d61, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.12, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12, "REPAIR_HOLD_SETUP_MARGIN": 0.8, "PL_TARGET_DENSITY_PCT": 61}' }
+          - { name: both12_d63, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.12, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12, "REPAIR_HOLD_SETUP_MARGIN": 0.8, "PL_TARGET_DENSITY_PCT": 63}' }
+          - { name: both10, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.1, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.1, "REPAIR_HOLD_SETUP_MARGIN": 0.8}' }
+          - { name: both14, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.14, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.14, "REPAIR_HOLD_SETUP_MARGIN": 0.8}' }
+          - { name: both12_m5, set: '{"PL_RESIZER_HOLD_SLACK_MARGIN": 0.12, "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.12, "REPAIR_HOLD_SETUP_MARGIN": 0.5}' }
     env:
       PDK: ihp-sg13cmos5l
       # timing reports halfway cannot handle two silicon corners, so these steps are left out,
@@ -28,6 +30,7 @@ jobs:
         "PNR_CORNERS": ["nom_slow_1p08V_125C", "nom_fast_1p32V_m40C"], "DRT_SAVE_DRC_REPORT_ITERS": 1,
         "FP_OBSTRUCTIONS": [[1679.5, 0, 1724.16, 198], [1679.5, 511, 1724.16, 710.64]],
         "meta": {"substituting_steps": {"OpenROAD.STAMidPNR*": null,
+        "OpenROAD.ResizerTimingPostCTS": "Project.RepairPlacedTiming",
         "OpenROAD.ResizerTimingPostGRT": "Project.RepairTiming"}}}
     steps:
       - uses: actions/checkout@v7
