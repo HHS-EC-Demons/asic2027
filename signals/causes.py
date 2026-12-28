@@ -41,10 +41,14 @@ HELP = {                            # what would give a name, for each cause
     "an address below 8": "a name for a reserved address",
     "no byte after an address": "a name from addresses alone",
     "sda moves inside a byte": "a reader which allows this",
+    "sda moves as scl rises": "a reader which allows this",
+    "a message under 9 clocks": "a reader which skips such a message",
+    "a repeated start hides a next message": "a reader which goes on from a repeated start",
     "clock over 10 MHz": "a faster reader",
     "good ones over 511 changes apart": "a lower need, or a longer tape on a chip",
-    "good ones over 100 ms apart": "longer rounds",
+    "good ones further apart than a round lasts": "longer rounds",
     "over 511 changes before a right round": "a longer tape on a chip, or more rounds side by side",
+    "rounds for a rate this slow come too seldom": "more rounds side by side",
     "enough words but no name": "a look at each one",
     "sampled too slowly for our rule": "nothing, a poor recording",
     "sigrok finds nothing or complains": "nothing, a poor recording",
@@ -58,10 +62,16 @@ LEFT_OUT = {"slow": "sampled too slowly for our rule", "unread": "sigrok finds n
 TOO_FEW = {"uart": "too few bytes with a lone bit", "jtag": "no id read after a reset"}
 
 
-def alone(byte):
-    """true if a rate shows in a byte, as one bit differs from both beside it, but not every bit does"""
-    turns = [(byte >> i ^ byte >> i + 1) & 1 for i in range(7)]
-    return any(a and b for a, b in zip(turns, turns[1:])) and not all(turns)
+def turns(byte):
+    """where a bit differs from its next one"""
+    return tuple((byte >> i ^ byte >> i + 1) & 1 for i in range(7))
+
+
+def alone(byte, first):
+    """true if a rate shows in a byte, as one bit differs from both beside it, but this byte does not look like a clock"""
+    n = turns(byte)
+    clocks = [(1,) * 7] if first else [(1,) * 7, (1, 1, 1, 1, 0, 0, 0), (1, 1, 0, 0, 0, 0, 0)]
+    return any(a and b for a, b in zip(n, n[1:])) and n not in clocks
 
 
 def known(case, first):
@@ -72,28 +82,35 @@ def known(case, first):
 
 
 def counted(case, levels, rate, at, first):
-    """most good bytes of a uart which come without a broken one between, or good ones of any other protocol, and its need"""
+    """most good bytes of a uart which come without a broken one between, or good ones of any other protocol, its need, and ms on tape"""
     if case.kind == "uart":
-        most = 0
+        most, need, span = 0, 16 if case.bits() >= 250000 else 8, []
+        moves = numpy.flatnonzero(levels[1:] != levels[:-1]) + 1
         for role, wire in at.items():
             options = {k: v for k, v in case.options.items() if k == "baudrate"}
             options |= {"rx": wire, "invert_rx": case.options.get(f"invert_{role}", "no"), "format": "hex"}
-            now, last = 0, None
+            now, last = [], None
             for c, text in judge.sigrok(levels, rate, judge.called("uart", {}, options), "uart=rx-data:rx-warning"):
-                byte = judge.word(text) if c == "rx-data" else None
-                good = isinstance(byte, int) and alone(byte) and byte != last
-                now, last = 0 if byte is None else now + good, byte if good else last
-                most = max(most, now)
-        return most, 16 if case.bits() >= 250000 else 8
+                if c != "rx-data":
+                    now, last = [], None
+                    continue
+                byte = judge.word(text)
+                shape = byte if first else turns(byte)
+                if alone(byte, first) and shape != last:
+                    now, last = [*now, (byte.at, byte.at + 10 * rate / case.bits())], shape
+                    most = max(most, len(now))
+                    if len(now) >= need:
+                        span.append(facts.taped(now[-need:], need, rate, moves))
+        return most, need, min(span, default="")
     words = judge.sent(case.kind, levels, rate, at, case.options)[0]["any"]
     if case.kind == "ps2":
-        return len(words), 2
+        return len(words), 2, ""
     if case.kind == "usb":
-        return sum(isinstance(w, int) and w >> 15 for w in words), 1
+        return sum(isinstance(w, int) and w >> 15 for w in words), 1, ""
     if case.kind == "jtag":             # low half first, and today an id does not end in zeros
-        return sum(first or high != 0 for high in words[1::2]), 1
+        return sum(first or high != 0 for high in words[1::2]), 1, ""
     said = [c for c, _ in judge.sigrok(levels, rate, judge.called("swd", at, {}), "swd=reset:data")]
-    return len(words) // 2, 1 if "data" in said and "reset" in said[:said.index("data")] else 4
+    return len(words) // 2, 1 if "data" in said and "reset" in said[:said.index("data")] else 4, ""
 
 
 def holds(case, levels, rate, first):
@@ -116,11 +133,14 @@ def holds(case, levels, rate, first):
         elif first and ids and isinstance(ids[0], str):
             why = "a first can frame with an id of 29 bits"
     else:
-        good, need = counted(case, levels, rate, at, first)
-        found, enough = {"good": good, "needed": need}, good >= need
+        good, need, ms = counted(case, levels, rate, at, first)
+        found, enough = {"good": good, "needed": need, "tape ms": "" if first else ms}, good >= need
         why = "" if enough else TOO_FEW.get(case.kind, "")
+    slow = case.kind == "uart" and case.bits() < 9000
     if not why:
-        why = facts.tape(found, int((levels[1:] != levels[:-1]).sum()))
+        why = facts.tape(found, int((levels[1:] != levels[:-1]).sum()), 0 if first or slow else facts.longest(case.kind, case.bits()))
+    if slow and enough and why in ("", "over 511 changes before a right round"):     # our program hears these rates live
+        why = "rounds for a rate this slow come too seldom"
     return enough, ", ".join(f"{k} {v}" for k, v in found.items() if v or k in ("good", "falls", "frames", "messages")), why
 
 
