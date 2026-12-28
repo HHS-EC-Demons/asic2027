@@ -30,7 +30,10 @@ function draw({ type, w = 1440, h = 960, to, eye: [far, turn, up], fov, blur, li
   renderer.shadowMap.needsUpdate = true;
   lens.render(scene, camera, { focus: far, open: blur, shine: 0.55 });
   if (grain) scene.remove(grain);
-  return stage.canvas.toDataURL(type, 0.76).split(",")[1];
+  const small = Object.assign(document.createElement("canvas"), { width: 800, height: 800 * h / w | 0 }), c = small.getContext("2d");
+  c.imageSmoothingQuality = "high";
+  c.drawImage(stage.canvas, 0, 0, small.width, small.height);
+  return [stage.canvas, small].map((view) => view.toDataURL(type, 0.76).split(",")[1]);
 
   // a grain of rice at true scale, 6 mm long beside our die of 1.724 mm, which is 3.4 units wide here
   function lay() {
@@ -65,9 +68,10 @@ await page.goto(`${home}?device=uart`);
 const ready = () => { const { stage } = document.getElementById("scene"); return stage?.shut === false && Boolean(stage.story); };
 await page.waitForFunction(ready, null, { timeout: 240000 }).catch(() => fault("no 3D view"));
 for (const [name, how] of Object.entries(PICTURES)) {
-  const file = Buffer.from(await page.evaluate(draw, { type: name.endsWith("webp") ? "image/webp" : "image/jpeg", ...how }), "base64");
-  writeFileSync(join(SITE, name), file);
-  console.log(`${name} has ${file.length} bytes`);
+  const webp = name.endsWith("webp"), files = (await page.evaluate(draw, { type: webp ? "image/webp" : "image/jpeg", ...how })).map((text) => Buffer.from(text, "base64"));
+  writeFileSync(join(SITE, name), files[0]);
+  if (webp) writeFileSync(join(SITE, name.replace(".", "-800.")), files[1]);
+  console.log(`${name} has ${files[0].length} bytes, 800 dots wide ${files[1].length}`);
 }
 await browser.close();
 end("pictures are drawn");

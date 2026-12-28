@@ -63,7 +63,7 @@ jobs:
           node web/test/still.mjs || bad=1
           node web/test/scenes.mjs || bad=1
           # each publishing has addresses of its own, so no cache mixes old files with new ones
-          perl -pi -e 's/\b(?:(?:stage|core|(?:gate|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/(?:identify|number)\.s|(?:chip-)?(?:wide|tall)\.webp|about-\w+\.webp)(?=[")])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
+          perl -pi -e 's/\b(?:(?:stage|core|(?:gate|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/(?:identify|number)\.s|(?:chip-)?(?:wide|tall)\.webp|about-[\w-]+\.webp)(?=[") ])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
           node web/test/page.mjs || bad=1
           node web/test/dots.mjs & dots=$!
           node web/test/lab.mjs || bad=1
