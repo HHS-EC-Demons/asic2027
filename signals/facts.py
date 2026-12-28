@@ -142,7 +142,7 @@ def why_spi(f, first=False):
         return "a frame under 8 clocks between good ones"
     if first and f["clock moves with select"] * 4 > f["frames"]:
         return "select rises with a last clock edge"
-    return "clock over 10 MHz" if f["mhz"] > 10 else "good ones over 100 ms apart" if f["ms"] > 100 else ""
+    return "clock over 10 MHz" if f["mhz"] > 10 else ""
 
 
 def why_i2c(f):
@@ -152,13 +152,16 @@ def why_i2c(f):
         if f["messages"] < 3:
             return "fewer than 3 frames or messages"
         return "no device answers" if f["no answer"] else "no byte after an address"
-    return "sda moves inside a byte" if f["sda moves in a byte"] else "good ones over 100 ms apart" if f["ms"] > 100 else ""
+    return "sda moves inside a byte" if f["sda moves in a byte"] else ""
 
 
-def crowded(levels, rate):
-    """changes in a first pass of 20 ms, since a tape which holds 511 is full before a right round comes"""
-    at = numpy.flatnonzero(levels[1:] != levels[:-1])
-    return int(numpy.searchsorted(at, at[0] + .02 * rate)) if len(at) else 0
+def tape(found, changes):
+    """why a recording which holds enough can still pass our tape, which keeps 511 changes"""
+    if found.get("changes", 0) > 511:
+        return "good ones over 511 changes apart"
+    if found.get("ms", 0) > 100:
+        return "good ones over 100 ms apart"
+    return "over 511 changes before a right round" if changes > 511 else ""
 
 
 def runs(levels, bit, rate, most=60):

@@ -28,7 +28,7 @@ HELP = {                            # what would give a name, for each cause
     "a can fd frame": "a reader for this format",
     "a first can frame with an id of 29 bits": "a reader for long ids",
     "no select wire goes low": "a round without a select wire",
-    "select rises with a last clock edge": "a look at a clock after its select rose",
+    "select rises with a last clock edge": "a look at a clock after select rose",
     "a rate of 12 Mbit/s": "a program for full speed only",
     "a false name came first": "stricter checks in a round",
     "fewer than 3 frames or messages": "a lower need, but then false names come first more often",
@@ -41,9 +41,10 @@ HELP = {                            # what would give a name, for each cause
     "an address below 8": "a name for a reserved address",
     "no byte after an address": "a name from addresses alone",
     "sda moves inside a byte": "a reader which allows this",
-    "good ones over 100 ms apart": "longer rounds",
     "clock over 10 MHz": "a faster reader",
-    "a burst fills our tape before its round": "a longer tape on a chip, or more rounds side by side",
+    "good ones over 511 changes apart": "a lower need, or a longer tape on a chip",
+    "good ones over 100 ms apart": "longer rounds",
+    "over 511 changes before a right round": "a longer tape on a chip, or more rounds side by side",
     "enough words but no name": "a look at each one",
     "sampled too slowly for our rule": "nothing, a poor recording",
     "sigrok finds nothing or complains": "nothing, a poor recording",
@@ -118,8 +119,8 @@ def holds(case, levels, rate, first):
         good, need = counted(case, levels, rate, at)
         found, enough = {"good": good, "needed": need}, good >= need
         why = "" if enough else TOO_FEW.get(case.kind, "")
-    if not why and facts.crowded(levels, rate) > 511:
-        why = "a burst fills our tape before its round"
+    if not why:
+        why = facts.tape(found, int((levels[1:] != levels[:-1]).sum()))
     return enough, ", ".join(f"{k} {v}" for k, v in found.items() if v or k in ("good", "falls", "frames", "messages")), why
 
 
