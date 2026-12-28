@@ -3,7 +3,8 @@
 #   1 uart    2 spi    3 i2c    4 usb    5 ethernet    6 jtag    7 swd    8 ps/2    9 can
 # wires are 20 to 23, bits 14 to 10 clock, 9 to 5 data, 4 to 0 select, tdo or place in RATES,
 # bit 15 for an inverted uart or an spi which samples on a fall
-# in traffic bit 15 marks a first word of each message
+# in traffic bit 15 marks a first word of each message, and with can bit 14 an id of 29 bits,
+# of which 11 are told
 # polynomial slot 1 must hold 0x4cd1, which is crc 15 for low bit first
 .equ T0 20
 .equ T1 21
@@ -203,8 +204,7 @@ longer: mov y, FIRST
         st x, [TICKS]
         jmp round
 
-again:  guard off               # a reader starts from a first bit
-        ld mode, [my+8]
+again:  ld mode, [my+8]         # a reader starts from a first bit
         mov h, z
         rewind 8
         jr z
@@ -221,17 +221,16 @@ name:   cut                     # y is a name, told once
         st zero, [ROUND]
 known:  jr z
 
-usb:    ld x, [QUIET]
+usb:    mov q, 20               # half a bit
+        ld x, [QUIET]
         beq x, 0, apart
         shl p, 3
         do 1 { high: }          # eight bits of silence
 apart:  mode tape
-low:    mov p, 20
-        do 1 { fall: }
-        do 1 { p: get }
-        bclr io, 0, low         # both lines go low where a packet ends
         mov p, 40
-        mov q, 20
+low:    do 1 { fall: }
+        do 1 { q: get }
+        bclr io, 0, low         # both lines go low where a packet ends
         mode lsb nrzi sync stuff=6 tape
         do 15 { p: get ispair } # rest of a sync, then a pid
         mov x, io
@@ -373,11 +372,10 @@ both:   ld x, [my+2]
         push 1, x
         jr z
 
-can:    mode tape
-        jmp rested
 idle:   ld y, [QUIET]
         beq y, 0, starts        # a first frame needs no silence on tape
-rested: shl p, 3
+can:    mode tape
+        shl p, 3
         do 1 { high: }          # eight bits of silence
         shr p, 3
 starts: do 1 { fall: }
@@ -393,14 +391,21 @@ starts: do 1 { fall: }
         shl z, 9
         st z, [my+2]
         do 16 { p: get }
-        mov y, io               # id, remote, extended, reserved, length
-        claim y clear 5
+        mov y, io               # 9 bits of id, remote, wide, reserved, length
         st y, [my+3]
-        rev z, y, 16
+part:   rev z, y, 16
         crc z, 8, slot1
         shr z, 8
         crc z, 8, slot1
-        and z, y, 15
+        bclr y, 5, whose
+        mov z, 4                # an id of 29 bits has 20 bits more here
+four:   do 1 { p: get }
+        crc io, 1, slot1
+        dec z, four
+        do 16 { p: get }        # which end like those before
+        mov y, io
+        jmp part
+whose:  and z, y, 15
         bclr y, 6, sized
         mov z, 0                # a remote frame has no data
 sized:  st z, [my+0]
@@ -423,8 +428,10 @@ sum:    do 15 { p: get }
         ld y, [my+3]
         shr z, y, 7
         ld x, [my+2]
-        or x, z
-        or x, 0x8000
+        or x, z                 # first 11 bits of an id
+        bclr y, 5, short
+        or x, 0x4000            # and 18 more came
+short:  or x, 0x8000
         push 1, x
         ld z, [my+0]
         beq z, 0, can
@@ -463,7 +470,7 @@ typed:  ld p, [QUIET]
         do 2 { fall: }
         jmp typed
 
-i2c:    mov y, 2                # messages needed
+i2c:    mov y, 3                # messages and answered bytes needed
         mov p, 6                # a start holds for 100 ns or more
 seek:   ld pins, [my+1]         # in is scl, ck is sda
 look:   do 1 { fall: get }
@@ -482,6 +489,9 @@ more:   fork 2                  # a message ends here or goes on for a byte
         st z, [my+1]            # a new copy has a page of its own
         beq x, 1, ends
         do 9 { rise: get ; fall: issame }
+        bset io, 0, more        # nobody answered
+        dec y, more
+        add y, 1
         jmp more
 ends:   mov x, TAPE
         st x, [my+8]
@@ -513,15 +523,8 @@ ended:  mov h, rest
         jmp once                # start again
 
 spi:    mov y, 3                # good frames needed
-        shl pins, x, 5          # ck is select
-        mode tape
-        do 1 { fall: }
-bits:   ld mode, [my+8]
-        ld x, [my+1]
-        shr pins, x, 5          # in is data, ck is clock
-        and z, x, 31
-        or guard, z, 96         # select stays low for a whole byte
-        do 7 { rise: get ; fall: issame }
+        jal z, frame
+bits:   do 7 { rise: get ; fall: issame }
         mov x, io
         do 1 { rise: }
         guard off
@@ -532,15 +535,8 @@ bits:   ld mode, [my+8]
         jal z, name
         jal z, again
 words:  guard off
-        ld x, [my+1]
-        mode tape
-        shl pins, x, 5
-        do 1 { fall: }
-        shr pins, x, 5
-        and z, x, 31
-        or guard, z, 96
+        jal z, frame
         mov z, 0x8000
-        ld mode, [my+8]
 next8:  do 8 { rise: get }
         or z, z, io
         push 1, z
@@ -548,11 +544,22 @@ next8:  do 8 { rise: get }
         jmp next8
 gap:    ld x, [my+1]
         shr z, x, 10
-        shl x, 5
-        or pins, x, z           # in is clock, ck is select
+        shl q, x, 5
+        or pins, q, z           # in is clock, ck is select
         mode tape
-        do 1 { rise: get ; fall: issame }       # which rests between frames
-        jmp bits
+        do 1 { rise: }
+        do 1 { now: get ; fall: issame }        # a clock rests between frames
+        mov z, bits
+        jmp open
+frame:  ld x, [my+1]
+        shl pins, x, 5          # ck is select
+        mode tape
+        do 1 { fall: }
+open:   shr pins, x, 5          # in is data, ck is clock
+        and q, x, 31
+        or guard, q, 96         # select stays low for a whole byte
+        ld mode, [my+8]
+        jr z
 
 uart:   ld x, [my+8]
         or mode, x, LIMIT
@@ -591,11 +598,17 @@ start:  do 1 { q: is0 ; p: is0 }
         bset y, 4, proven
         bclr y, 3, byte
         blt p, 125, byte        # data of a fast bus passes for 8 bytes in a row at times
-proven: mov z, text
-        blt y, 32, whole
-        mov h, text             # in midst of traffic
+proven: mov q, y
         mov y, 1
-        jmp name
+        jal z, name
+        mov h, text
+        bge q, 32, text         # in midst of traffic
+        jal z, again
+text:   do 1 { fall: ; p: is0 }
+        do 8 { p: ; p: get }
+        do 1 { p: ; p: is1 }
+        push 1, io
+        jmp text
 miss:   bge p, 300, wrong       # silence before our mark may be part of a slow byte
         ld z, [QUIET]
         claim z != 0            # a first edge begins a byte, so all bytes have to fit
@@ -603,11 +616,3 @@ wrong:  or y, 31                # in mid traffic begin again at another edge
         add y, 1
         claim y clear 8
         jmp byte
-whole:  mov y, 1
-        jal z, name
-        jal z, again
-text:   do 1 { fall: ; p: is0 }
-        do 8 { p: ; p: get }
-        do 1 { p: ; p: is1 }
-        push 1, io
-        jmp text
