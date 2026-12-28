@@ -664,8 +664,15 @@ def device(m):
     s, c = m.s, m.code
     m.todo = list(s.reply)
     m.play(m.speed)
-    m.broken("hunt")
-    m.label("hunt", "after a frame or a false claim")
+    if m.speed > 1 or not s.reply:
+        m.broken("hunt")
+    else:                           # at speed 1 a program which fell behind stays behind, but answers in time
+        m.broken("lost")
+        m.label("lost", "after a false claim no answer is due, so there is time to reach real time")
+        m.op("mark uio0", "rewind 8")
+        m.mode()
+        m.op(f"pin {m.wired('uio', 'data')}, off", *([] if m.boost else ["mark uio0", "rewind 1"]))
+    m.label("hunt", "after a frame")
     if m.boost:
         m.play(8)
     gap = s.gap * c.t * (1 - s.error) - 0.5 * c.t
