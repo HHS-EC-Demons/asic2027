@@ -145,3 +145,42 @@ class Line:
     def finish(self):
         """after a last bit, no edge moves a later event"""
         self.b.mode(*self.rx())
+
+    # ---- talking ----
+    def tx(self):
+        return (self.lsb,)
+
+    def begin(self, clocks, drive=True):
+        """first bit starts so many clocks after last event"""
+        b = self.b
+        b.wire(out=self.talk_on)
+        b.mode(*self.tx())
+        b.pause(clocks - self.ahead, self.rest if drive else "")
+        self.delays()
+
+    def delays(self):
+        self.b.set("p", self.T)
+        self.b.set("q", max(2, self.T // 2))
+
+    def say(self, n, load):
+        load("io")
+        self.b.drive(f"do {n} {{ {self.out} }}", self.ahead)
+
+    def say_lead(self):
+        bits = self.s.lead
+        for at in range(0, len(bits), 16):
+            part = bits[at:at + 16]
+            v = self.number(pack(part, self.s.low_first), len(part))
+            self.say(len(part), lambda reg, v=v: self.b.op(f"mov {reg}, {v}"))
+
+    def say_body(self):
+        """after a lead"""
+
+    def end(self, release):
+        """back to rest, returns clocks from end of a last bit to last event, below 0 if that comes first"""
+        self.delays()
+        if release:
+            self.b.drive(f"do 1 {{ p: {self.rest} ; q: dz }}", self.ahead)
+            return max(2, self.T // 2)
+        self.b.drive(f"do 1 {{ p: {self.rest} }}", self.ahead)
+        return 0
