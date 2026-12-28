@@ -602,3 +602,80 @@ class Maker:
         self.code.say_lead()
         self.code.say_body()
         self.give(fields)
+
+
+def device(m):
+    s, c = m.s, m.code
+    m.todo = list(s.reply)
+    m.play(m.speed)
+    m.op("mov h, hunt")
+    m.label("hunt", "after a frame or a false claim")
+    if m.boost:
+        m.play(8)
+    gap = s.gap * c.t * (1 - s.error) - 0.5 * c.t
+    if s.select:
+        chip, high = m.wired("tape", "select"), s.select[0]
+        m.op("guard off")
+        m.wire(ck=chip)
+        m.mode("inv_ck" if high else "", "tape")
+        m.set("p", 4)
+        m.hear("do 1 { high: ; fall: }", gap, quiet=True, note="select")
+        m.op(f"guard {chip} {'low' if high else 'high'}", note="a frame ends with its select")
+        left = s.select[1] * c.t
+        if s.code != "clock":
+            m.wire(**{"in": c.hear_on, "ck": c.hear_on})
+            m.mode(*c.rx(*c.nrz(), want=c.low))
+    else:
+        inside = c.still()[0] * (1 + s.error)       # a rest longer than any within a frame
+        least = (inside + s.gap) / 2 if 0 < inside < s.gap else 0.7 * s.gap
+        c.quiet(least)
+        left = gap - least * c.t
+    c.settle()
+    if m.boost:
+        m.play(m.speed)
+    if c.first:
+        m.hear(f"do 1 {{ {c.first}: }}", left, quiet=True)
+    else:
+        m.path.append(("rest", left))
+    if s.code == "clock":
+        m.wire(**{"in": c.hear_on, "ck": c.watch})
+    c.lead(None)
+    c.body()
+    m.take(s.send, m.run)
+    c.finish()
+    if s.reply:
+        reply(m)
+    if not m.tell(s.send):
+        m.op("push 1, zero")
+    m.op("jmp hunt")
+
+
+def reply(m):
+    """a device answers"""
+    s, c = m.s, m.code
+    m.ready(s.reply)
+    a, b = s.after
+    if s.code == "clock":
+        for k in chunks(a):
+            m.hear(f"do {k} {{ {c.shift}: }}", k * c.t)
+        m.wire(ck=m.wired("uio", "clock"), out=c.talk_on)
+        m.mode(*c.tx())
+        m.give(s.reply, due=c.T if a else c.T // 2)
+        m.set("p", max(2, c.T // 4))
+        m.drive(f"do 1 {{ {c.take}: ; p: dz }}", c.T // 2)
+        return
+    if m.boost:
+        m.play(8)
+    # a level takes 3 clocks to reach us on tape, and ours takes 1 to reach a pad
+    total = c.tail + (a + m.turn * (b - a)) * c.t - 4
+    ahead = c.ahead + 26
+    left = total - ahead
+    if left < 2:
+        raise Limit(f"too fast, an answer is due {total:.0f} clocks after a last sample and our program needs {ahead + 2}")
+    n = ceil(left / WINDOW)
+    m.set("p", round(left / n))
+    for k in chunks(n):
+        m.hear(f"do {k} {{ p: {c.rest} }}", left * k / n, quiet=True)
+    c.begin(ahead, drive=total - c.tail - c.ahead > c.t)
+    m.frame(s.reply)
+    c.end(True)
