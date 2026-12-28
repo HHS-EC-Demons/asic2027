@@ -123,7 +123,7 @@ class Line:
     def edge(self, kind, window, act, clocks):
         """an edge which has to come within a window, and one delay may be too short for that"""
         b = self.b
-        n = ceil(window / LONGEST) if window else 1
+        n = self.parts(window) if window else 1
         if window:
             b.set("q", ceil(window / n))
         if n > 1:
@@ -139,6 +139,18 @@ class Line:
         if n > 1:
             b.lines.append(f"{got}:")
             b.op(f"mov h, {b.handler}")
+
+    def due(self):
+        """clocks after a last event when a next edge should come"""
+        return ()
+
+    def parts(self, window):
+        """a window falls into delays, and no edge should come as one delay follows another"""
+        n = ceil(window / LONGEST)
+
+        def room(n):
+            return min((abs(k * window / n - at) for k in range(1, n) for at in self.due()), default=self.t)
+        return next((k for k in range(n, n + 8) if room(k) > 0.2 * self.t), n)
 
     def slowly(self, n, kind, window, sample, clocks):
         """y gets n bits one by one, its highest bit in use counts"""
@@ -402,6 +414,9 @@ class Uart(Line):
         n = self.s.char + (self.s.parity is not None)
         return self.drift(n + 1.5, n + 1)
 
+    def due(self):
+        return ((self.s.stop - 0.5) * self.t,)
+
     def lead(self, window):
         self.window = max(window, self.pause) if window else None
         self.b.mode(*self.rx("limit" if window else ""))
@@ -472,6 +487,10 @@ class Pulse(Line):
 
     def room(self):
         return (self.near - 0.2) * self.t - self.sample * self.s.error - 0.5
+
+    def due(self):
+        m0, s0, m1, s1 = self.s.pulse
+        return [n * self.t - self.sample for n in (m0 + s0, m1 + s1)] + [0.25 * n * self.t for n in self.s.lead[1:]]
 
     def hold(self, units, level, last):
         """a level of a lead lasts so many units, `last` is an edge which ends it"""
