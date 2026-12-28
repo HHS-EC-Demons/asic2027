@@ -95,7 +95,15 @@
 .equ LAST 24
 .equ REST 6000          # so much silence at most goes on tape before a first edge
 
-hear:   mode                    # no mark or an old one, so a new one is real time
+        jmp first
+still:  st zero, [QUIET]        # all wires were silent for so long
+first:  mov z, 1
+        ld x, [TICKS]
+        shr x, 1
+        or x, 8                 # and shorter rounds may name a sender again
+        st x, [TICKS]
+        jmp mark
+hear:   mode                    # a mark is gone, so a new one is real time
         ld x, [TICKS]
         shl z, x, 1             # so many edges may pass until a silence or an ethernet frame
 later:  mov x, REST
@@ -115,12 +123,6 @@ mark:   mov h, still
         cut
         mov x, moved
         jmp ether
-
-still:  st zero, [QUIET]        # all wires were silent for so long
-        mov z, 1
-        mov x, 8
-        st x, [TICKS]           # and short rounds may name a sender again
-        jmp mark
 
 live:   mode tape limit
         mark uio0
