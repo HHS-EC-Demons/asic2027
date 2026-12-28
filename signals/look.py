@@ -60,6 +60,8 @@ def main():
         if not any(o in case.path for o in args.only):
             continue
         record = records.Record(pathlib.Path(args.files[0], case.path))
+        if not record.rate:
+            continue
         at = {role: i for i, role in enumerate(case.wires)}
         levels = record.window(list(case.wires.values()), replay.BEFORE, args.after * known.LONGER.get(case.decoder, 1 if case.decoder in choose.KINDS else 3))
         real = replay.play
