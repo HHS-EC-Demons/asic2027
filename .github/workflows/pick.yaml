@@ -1,0 +1,118 @@
+name: pick
+
+# plays candidates for programs/nine.s, one task for each line of a list below
+on:
+  push:
+    branches: [signals]
+    paths:
+      - .github/workflows/pick.yaml
+
+env:
+  DUMPS: 0ad13477abc959d37fc9a5acbd23901c371c9c76
+  TESTS: fc52cda196a4ee9fa536393dacd58eacde1f0754
+  DECODERS: 71f451443029322d57376214c330b518efd84f88
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - id: kept
+        uses: actions/cache@v6
+        with:
+          path: signals/obj/play
+          key: tuneplay-${{ hashFiles('src/**', 'signals/play.cpp', 'signals/build.sh') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y python3-numpy
+          signals/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play
+          path: signals/obj/play
+
+  # 13 programs of our library need more than an hour
+  save:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - id: kept
+        uses: actions/cache@v6
+        with:
+          path: pads
+          key: pads-5-${{ hashFiles('src/**', 'test/**', 'tools/**', 'signals/others.py', 'programs/**', '!programs/nine.s') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          pip install -r test/requirements.txt
+          python3 signals/others.py save 5/8 pads
+
+  play:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        task:
+          - replay.py dumps sigrok-test --program pick/four.s --only jtag/
+          - replay.py dumps sigrok-test --program pick/three.s --only jtag/
+          - replay.py dumps sigrok-test --program pick/four.s --only adxl345
+          - replay.py dumps sigrok-test --program pick/four.s --only rfm12
+          - replay.py dumps sigrok-test --program pick/four.s --only cc1101
+          - made.py --program pick/same.s --part 1/3
+          - made.py --program pick/same.s --part 2/3
+          - made.py --program pick/same.s --part 3/3
+    steps:
+      - uses: actions/checkout@v7
+      - if: startsWith(matrix.task, 'replay')
+        uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-dumps
+          ref: ${{ env.DUMPS }}
+          path: dumps
+      - if: startsWith(matrix.task, 'replay')
+        uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-test
+          ref: ${{ env.TESTS }}
+          path: sigrok-test
+      - if: startsWith(matrix.task, 'replay')
+        uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libsigrokdecode
+          ref: ${{ env.DECODERS }}
+          path: decoders
+      - uses: actions/download-artifact@v8
+        with:
+          name: play
+          path: signals/obj
+      - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
+      - run: |
+          chmod +x signals/obj/play
+          set -- ${{ matrix.task }}
+          what=$1; shift
+          case $what in
+            replay.py) set -- "$@" --reader nine --rest 0.1 ;;
+            made.py) set -- "$@" --long 1 ;;
+          esac
+          /usr/bin/python3 -u signals/$what "$@" --out out.csv > log || (tail -20 log; exit 1)
+          cat out.csv
+        env:
+          SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
+      - if: startsWith(matrix.task, 'replay')
+        run: |
+          /usr/bin/python3 signals/causes.py out.csv dumps sigrok-test --out why.csv
+          cat why.csv
+        env:
+          SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
