@@ -32,7 +32,7 @@ HELP = {                            # what would give a name, for each cause
     "a rate of 12 Mbit/s": "a program for full speed only",
     "a false name came first": "stricter checks in a round",
     "fewer than 3 frames or messages": "a lower need, but then false names come first more often",
-    "too few bytes with a bit that stands alone": "a lower need, but then false names come first more often",
+    "too few bytes with a lone bit": "a lower need, but then false names come first more often",
     "no id read after a reset": "a name without an id, but then other clocked traffic passes",
     "first 7 bits all equal": "a look at more bits of a frame",
     "data moves while its clock holds": "a reader which allows this",
@@ -54,7 +54,7 @@ HELP = {                            # what would give a name, for each cause
 }
 LEFT_OUT = {"slow": "sampled too slowly for our rule", "unread": "sigrok finds nothing or complains", "no rate": "no sample rate",
             "made": "made by software", "quiet": "no edge", "more than four wires": "more than four wires"}
-TOO_FEW = {"uart": "too few bytes with a bit that stands alone", "jtag": "no id read after a reset"}
+TOO_FEW = {"uart": "too few bytes with a lone bit", "jtag": "no id read after a reset"}
 
 
 def alone(byte):

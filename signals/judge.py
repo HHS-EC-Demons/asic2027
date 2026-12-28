@@ -131,7 +131,7 @@ def first_bits(sent):
 
 
 def jtag(levels, rate, at, options):
-    """first 32 bits after each reset, which are an id if first of these is high, and every scan to show that it reads"""
+    """first 32 bits after each reset, which are an id if first of these is high, and every scan"""
     out, scans, fresh = [], [], False
     for c, text in sigrok(levels, rate, called("jtag", at, options), "jtag=test-logic-reset:bitstring-tdo"):
         if c == "test-logic-reset":

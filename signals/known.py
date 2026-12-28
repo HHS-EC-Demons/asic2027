@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""plays recordings to programs which know their protocol, wires and rate, and counts where ours hear all that sigrok hears
+"""plays recordings to programs which know their protocol, wires and rate, and counts where ours hear all words of sigrok
 
 python3 signals/known.py dumps sigrok-test --part 1/4 --out known1.csv
 python3 signals/known.py --table known*.csv --theirs results.json
