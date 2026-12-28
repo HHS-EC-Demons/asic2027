@@ -190,7 +190,7 @@ def table(rows, copy):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--first", type=int, default=7000, help="first seed")
+    p.add_argument("--first", type=int, default=8000, help="first seed")
     p.add_argument("--count", type=int, default=24, help="seeds of each kind")
     p.add_argument("--ms", type=float, default=40, help="length of each wave")
     p.add_argument("--part", default="1/1")
