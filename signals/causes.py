@@ -31,7 +31,7 @@ HELP = {                            # what would give a name, for each cause
     "select rises with a last clock edge": "a look at a clock after select rose",
     "a rate of 12 Mbit/s": "a program for full speed only",
     "a false name came first": "stricter checks in a round",
-    "fewer than 3 frames or messages": "a lower need, but then false names come first more often",
+    "too few frames or messages": "a lower need, but then false names come first more often",
     "too few bytes with a lone bit": "a lower need, but then false names come first more often",
     "no id read after a reset": "a name without an id, but then other clocked traffic passes",
     "first 7 bits all equal": "a look at more bits of a frame",
@@ -55,6 +55,7 @@ HELP = {                            # what would give a name, for each cause
 }
 LEFT_OUT = {"slow": "sampled too slowly for our rule", "unread": "sigrok finds nothing or complains", "no rate": "no sample rate",
             "made": "made by software", "quiet": "no edge", "more than four wires": "more than four wires"}
+OLDER = {"fewer than 3 frames or messages": "too few frames or messages"}       # words of our first version, whose need was 3
 TOO_FEW = {"uart": "too few bytes with a lone bit", "jtag": "no id read after a reset"}
 
 
@@ -99,14 +100,14 @@ def counted(case, levels, rate, at):
 def holds(case, levels, rate, first):
     """true if a recording holds what docs/protocols.md needs before a name, then what it holds, and a cause against a name"""
     at, why = {role: i for i, role in enumerate(case.wires)}, ""
+    need = facts.FIRST if first else facts.NOW
     if case.kind == "spi":
-        found = facts.spi(levels, rate, at, case.options.get("cpol", "0") != case.options.get("cpha", "0"))
-        enough, why = found["good in turn"] >= 3, facts.why_spi(found, first)
+        found = facts.spi(levels, rate, at, case.options.get("cpol", "0") != case.options.get("cpha", "0"), need)
+        enough, why = found["good in turn"] >= facts.NOW["frames"], facts.why_spi(found, need)
     elif case.kind == "i2c":
-        found = facts.i2c(levels, rate, at, first)
-        why = facts.why_i2c(found)
-        enough = found.pop("enough") if not first else facts.i2c(levels, rate, at)["enough"]
-        found.pop("enough", None)
+        found = facts.i2c(levels, rate, at, need)
+        enough, why = facts.i2c(levels, rate, at)["enough"], facts.why_i2c(found)
+        del found["enough"]
     elif case.kind == "can":
         ids = [w for w in judge.can(levels, rate, at, case.options)[0]["any"] if isinstance(w, str) or w >> 15]
         long = sum(isinstance(w, str) for w in ids)
@@ -157,6 +158,11 @@ def safe(job):
         return "", "enough words but no name", f"{type(e).__name__} {e}"[:80], ""
 
 
+def read(name):
+    with open(name, newline="") as f:
+        return [r | {"cause": OLDER.get(r["cause"], r["cause"])} for r in csv.DictReader(f)]
+
+
 def table(rows):
     order = [*readers.Nine.kinds, "uart at another rate or word length", "spi without a low select", "usb full speed", "other protocols"]
     n = collections.Counter((r["cause"], r["row"]) for r in rows if r["cause"])
@@ -185,7 +191,7 @@ def main():
     p.add_argument("--out")
     args = p.parse_args()
     if args.table:
-        return table([r for f in args.files for r in csv.DictReader(open(f))])
+        return table([r for f in args.files for r in read(f)])
     rows = [r | {"enough": "", "cause": "", "found": ""} for r in csv.DictReader(open(args.files[0]))]
     chosen = {(c.path, c.decoder): c for c in choose.cases(*args.files[1:3])}
     todo = [(r, chosen[r["path"], r["decoder"]], args.files[1], args.after, args.first) for r in rows]

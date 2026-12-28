@@ -5,6 +5,10 @@ import collections
 
 import numpy
 
+# what a name needs at first and now, good frames of an spi, then messages of an i2c, or answered bytes and message ends together at an end or in a byte
+FIRST = {"frames": 3, "messages": 3}
+NOW = {"frames": 3, "at an end": 3}
+
 
 def moves(levels):
     """samples at which some wire changes, with levels before and after"""
@@ -29,7 +33,7 @@ def fastest(edges, rate):
     return round(rate / float(max(1, gaps[len(gaps) // 10])) / 1e6, 3)
 
 
-def spi(levels, rate, roles, turned):
+def spi(levels, rate, roles, turned, need=NOW):
     cs, clk = 1 << roles["cs"], 1 << roles["clk"]
     data = [r for r in ("mosi", "miso") if r in roles]
     n, frames, now, edges, rest = collections.Counter(), [], None, [], None
@@ -67,7 +71,7 @@ def spi(levels, rate, roles, turned):
         good = [(f[0], f[4]) for f in whole if len(set(f[2][r][:7])) > 1 and r not in f[3]]
         out[r] = {"good": len(good), "bits equal": len(equal), "data moves": sum(r in f[3] for f in whole),
                   "good in turn": turn(["" if f[1] < 8 or r in f[3] else "equal" if f in equal else "good" for f in frames])}
-        out[r]["ms"], out[r]["changes"] = near(good, 3, rate, numpy.array([a for a, _, _ in all_moves]))
+        out[r]["ms"], out[r]["changes"] = near(good, need["frames"], rate, numpy.array([a for a, _, _ in all_moves]))
     best = max(out, key=lambda r: out[r]["good"])
     return collections.defaultdict(int, {**n, "wire": best, **out[best], "mhz": fastest(edges, rate), "sample ns": round(1e9 / rate, 1)})
 
@@ -81,7 +85,7 @@ def turn(frames):
     return most
 
 
-def i2c(levels, rate, roles, first=False):
+def i2c(levels, rate, roles, need=NOW):
     scl, sda = 1 << roles["scl"], 1 << roles["sda"]
     n, found, now, edges = collections.Counter(), [], None, []
     all_moves = moves(levels)
@@ -98,49 +102,56 @@ def i2c(levels, rate, roles, first=False):
         elif moved & scl and new & scl:
             edges.append(at)
             if now:
-                now[1].append(int(bool(new & sda)))
+                now[1].append((at, int(bool(new & sda))))
     n["messages"] = len(found)
-    good = []                                   # begin, end and answered bytes after an address
-    for begin, bits, end, how in found:
+    good, first = [], "messages" in need        # begin and end of a message, and when each answered byte after its address came
+    for begin, clocks, end, how in found + ([(*now, None, "cut")] if now else []):
+        bits = [b for _, b in clocks]
         if len(bits) < 9:
-            n["under 9 clocks"] += 1
+            n["under 9 clocks"] += end is not None
             continue
-        address, silent, more = int("".join(map(str, bits[:7])), 2), bits[8], [bits[i] for i in range(17, len(bits), 9)]
+        address, silent, more = int("".join(map(str, bits[:7])), 2), bits[8], range(17, len(bits), 9)
         n["no answer"] += silent
         n["address below 8"] += address < 8
         n["nothing after an address"] += not silent and not more
-        if not silent and (address and more if first else address >= 8):
-            good.append((begin, end, more.count(0)))
+        if not silent and (address and more and end if first else address >= 8):
+            good.append((begin, end, [clocks[i][0] for i in more if not bits[i] and any(bits[i - 8:i])]))
     at = numpy.array([a for a, _, _ in all_moves])
     out = {**n, "good": len(good)}
     if first:
-        out["enough"] = len(good) >= 3
-        out["ms"], out["changes"] = near([g[:2] for g in good], 3, rate, at)
-    else:                                       # answered bytes and message ends count together, and an end comes last
-        spans = []
-        for i in range(len(good)):
-            count = -1
-            for begin, end, more in good[i:]:
-                count += more + 1
-                if count >= 2:
-                    spans.append((good[i][0], end))
-                    break
-        out["enough"] = bool(spans)
-        out["ms"], out["changes"] = near(spans, 1, rate, at)
+        spans = [(a[0], b[1]) for a, b in zip(good, good[need["messages"] - 1:])]
+    else:
+        spans = [(good[i][0], e) for i in range(len(good)) for e in [named(good[i:], need)] if e]
+    out["enough"] = bool(spans)
+    out["ms"], out["changes"] = near(spans, 1, rate, at)
     return collections.defaultdict(int, {**out, "mhz": fastest(edges, rate), "sample ns": round(1e9 / rate, 1)})
 
 
-def why_spi(f, first=False):
+def named(messages, need):
+    """when answered bytes and message ends together are enough, which an end shows sooner than a byte"""
+    count = 0
+    for _, end, answered in messages:
+        for at in answered:
+            count += 1
+            if count >= need.get("in a byte", 1 << 30):
+                return at
+        count += 1
+        if count >= need["at an end"]:
+            return end
+    return None
+
+
+def why_spi(f, need=NOW):
     """first reason which is enough on its own"""
-    if f["frames"] < 3:
-        return "fewer than 3 frames or messages"
-    if f["good"] + f["data moves"] < 3:
+    if f["frames"] < need["frames"]:
+        return "too few frames or messages"
+    if f["good"] + f["data moves"] < need["frames"]:
         return "first 7 bits all equal"
-    if f["good"] < 3:
+    if f["good"] < need["frames"]:
         return "data moves while its clock holds"
-    if f["good in turn"] < 3:
+    if f["good in turn"] < need["frames"]:
         return "a frame under 8 clocks between good ones"
-    if first and f["clock moves with select"] * 4 > f["frames"]:
+    if need is FIRST and f["clock moves with select"] * 4 > f["frames"]:
         return "select rises with a last clock edge"
     return "clock over 10 MHz" if f["mhz"] > 10 else ""
 
@@ -150,7 +161,7 @@ def why_i2c(f):
         if f["address below 8"] * 2 > f["messages"]:
             return "an address below 8"
         if f["messages"] < 3:
-            return "fewer than 3 frames or messages"
+            return "too few frames or messages"
         return "no device answers" if f["no answer"] else "no byte after an address"
     return "sda moves inside a byte" if f["sda moves in a byte"] else ""
 
