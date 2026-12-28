@@ -213,3 +213,72 @@ class Guess(Maker):
         self.op(*(["xor x, y"] if check.refin else [f"rev q, y, {n}", "xor x, q"]))
         self.op(f"mov p, {n}", "jal q, steps")
         self.lose("p", "q", "y")
+
+    def write(self):
+        s, c, tag = self.s, self.code, self.tag
+        self.label(f"guess{tag}")
+        if s.select:
+            chip, high = self.wired("tape", "select"), s.select[0]
+            self.wire(ck=chip)
+            self.mode("inv_ck" if high else "", "tape")
+            self.op("do 1 { fall: }", f"guard {chip} {'low' if high else 'high'}")
+        self.start()
+        self.take(s.send, self.run)
+        if self.heard != s.send:
+            self.answered()
+        self.op("jal q, found")
+        self.lose("p", "q")
+        if s.select:
+            self.op("guard off")
+            self.wire(ck=chip)
+            self.mode("inv_ck" if high else "", "tape")
+            self.set("p", 2)
+            self.op("do 1 { high: }")
+        elif s.code == "clock":
+            self.mode("sync", "tape")
+            self.set("q", round(0.8 * c.t))
+            self.op("do 1 { q: }")
+        else:
+            self.close()
+        self.op("jal z, next", f"jmp guess{tag}")
+        self.lines = drop(self.lines)
+
+    def start(self):
+        """until a first field"""
+        s, c = self.s, self.code
+        self.wire(**{"in": c.hear_on, "ck": c.watch})
+        if s.code != "clock":
+            if c.nrz() or c.first:
+                self.mode(*c.rx(*c.nrz(), want=c.low))
+            c.settle()
+            if c.first:
+                self.op(f"do 1 {{ {c.first}: }}")
+        c.lead(None)
+        if self.slow and s.code != "clock":
+            c.window = None
+            self.mode(*c.rx())
+        c.body()
+
+    def close(self):
+        """until a line rests behind a frame"""
+        c, s = self.code, self.s
+        self.mode(*c.rx())
+        if s.pulse and s.stop:
+            self.op("do 1 { fall: ; rise: }" if c.by_mark else "do 1 { rise: }")
+        self.set("p", max(2, round(0.3 * c.level * c.t)))
+        self.op("do 1 { high: }")
+
+    def answered(self):
+        """an answer comes on this same wire"""
+        s, c = self.s, self.code
+        counts = {f.times[0] for f in s.reply if f.times}
+        self.cells = {k: v for k, v in self.cells.items() if k[0] in s.send and k[0].name in counts}
+        if s.code == "clock":
+            if s.after[0] and not s.select and not self.slow:
+                self.set("q", ceil(1.5 * c.t))
+            for k in chunks(s.after[0]):
+                self.op(f"do {k} {{ {c.take}: }}")
+        else:
+            self.close()
+            self.start()
+        self.take(s.reply, self.back)
