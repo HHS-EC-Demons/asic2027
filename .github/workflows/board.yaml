@@ -8,6 +8,9 @@ on:
       - .github/workflows/board.yaml
       - board/**
 
+permissions:
+  contents: read
+
 env:
   DAY: 2026-12-27
   SUM: 528be116e0409f1f5bd598a309bbae329959d6636381f6a293a097ab0e3b7a98
@@ -20,6 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - {name: acorn, options: BOARD=acorn}
           - {name: basys3, options: BOARD=basys3}
     steps:
       - uses: actions/checkout@v7
@@ -34,10 +38,24 @@ jobs:
           echo "$SUM  $f" | sha256sum -c
           mkdir -p ~/openxc7 && tar xzf $f -C ~/openxc7
           echo ~/openxc7/bin >> $GITHUB_PATH
-          sudo apt-get update -qq && sudo apt-get install -y -qq openocd > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openocd libeigen3-dev libboost-program-options-dev libboost-iostreams-dev > /dev/null
           # this kernel's simulated gpio chip, for sim/host.py
           test ${{ matrix.name }} != arty || sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" > /dev/null || true
           openocd --version 2>&1 | head -1
+      - uses: actions/cache/restore@v6
+        id: placer
+        with:
+          path: ~/openxc7/bin/nextpnr-xilinx
+          key: placer-${{ hashFiles('board/placer.sh') }}
+      - name: build placer
+        if: steps.placer.outputs.cache-hit != 'true'
+        run: board/placer.sh ~/openxc7
+      - uses: actions/cache/save@v6
+        if: steps.placer.outputs.cache-hit != 'true'
+        with:
+          path: ~/openxc7/bin/nextpnr-xilinx
+          key: placer-${{ hashFiles('board/placer.sh') }}
       - name: build and simulate
         run: make -C board -j 4 -k -O ${{ matrix.options }}
       - name: size and speed
@@ -45,7 +63,7 @@ jobs:
         working-directory: board/build/${{ matrix.name }}
         run: |
           cat cells.txt tries.txt
-          grep -E "Warning|Max frequency|  *(SLICE|RAMB).*%" pnr.log | sort | uniq -c
+          grep -E "Warning|Max frequency|  *(SLICE|RAMB).*%|clock-tree|Hold-fix" pnr.log | sort | uniq -c
           ls -l . && sha256sum board.bit
       - uses: actions/upload-artifact@v7
         if: always()
