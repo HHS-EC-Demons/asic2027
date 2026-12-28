@@ -53,7 +53,7 @@ export async function open(browser, width, height, { quiet = /^$/, card = true, 
   return page;
 }
 
-// opens a page with one file held back, until that file comes a light runs around our chip and no wheel, click or key may change anything
+// opens a page with one file held back, until that file comes our chip says so, a light runs around it and no wheel, click or key may change anything
 export async function start(page, name, url, file) {
   const shut = () => page.evaluate(() => document.documentElement.classList.contains("loading"));
   const state = () => page.evaluate(() => [scrollY, document.activeElement.tagName, location.href, ...Array.from(document.querySelectorAll("input"), (el) => el.value)].join());
@@ -69,6 +69,8 @@ export async function start(page, name, url, file) {
   const then = await state();
   if (!(await shut())) fault(`${name} opened without ${file}`);
   if (!(await page.evaluate(() => document.querySelector("#load b").offsetWidth && document.getAnimations().some((a) => a.playState === "running")))) fault(`${name} shows no light while loading`);
+  const word = await page.innerText("#load");
+  if (word !== "Loading") fault(`${name} says "${word}" while loading`);
   if (then !== first) fault(`${name} went from ${first} to ${then} while loading`);
   go();
   await page.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 180000 }).catch(() => fault(`${name} never opened`));

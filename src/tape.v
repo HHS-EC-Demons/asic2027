@@ -27,6 +27,7 @@ module tape (
     output reg  [ 3:0] tl,    // levels seen by listeners, after a last step
     output reg  [ 3:0] tw,    // and just before that step ended
     output reg         wide,  // it took more than one clock
+    output reg         other, // it got to other wires, which is no edge
     output reg         live,
     output wire        ok,    // marked moment is still on tape
     output reg         lost,  // a listener fell 511 changes behind
@@ -52,6 +53,8 @@ module tape (
   reg [16:0] moff;
   reg [3:0] mlv, mlw;
   reg marked;
+  reg [8:0] first;  // word where other wires begin
+  reg turns;        // nothing has overwritten it
   assign head = wr;
 
   reg [3:0] lv_n;
@@ -84,19 +87,22 @@ module tape (
       moff <= 17'd0;
       {mlv, mlw} <= 8'd0;
       marked <= 1'b0;
+      {turns, first} <= 10'd0;
       lost <= 1'b0;
     end else begin
       lv <= lv_n;
       dt <= rec ? 17'd0 : dt1;
       if (rec) wr <= wr1;
+      if (fresh) {turns, first} <= {1'b1, wr};
+      else if (rec & (wr == first)) turns <= 1'b0;
       if (mark) begin
         on   <= 1'b1;
         sel  <= src;
         mptr <= fresh ? wr1 : past ? rd : wr;
         moff <= fresh ? 17'd0 : past ? off : dt;
         mlv  <= fresh ? lv_n : past ? tl : lv;
-        mlw  <= fresh ? lv_n : ~past ? lv : looked ? tl : tw;
-        marked <= ~(heard & loses);
+        mlw  <= fresh ? lv_n : ~heard ? lv : (looked | other) ? tl : tw;
+        marked <= ~(heard & loses & ~fresh);
       end else if (~ok) marked <= 1'b0;
       if (loses) lost <= 1'b1;
     end
@@ -117,6 +123,7 @@ module tape (
   wire go = ~live & ~hold & (~more | ev);
   wire [7:0] add = left[17] ? 8'd0 : fin ? left[7:0] : by;
   wire catch_up = go & fin & ~more;
+  wire turn = (fresh & (live | catch_up)) | (go & fin & more & turns & (rd == first));
   assign moves = ~back & ~drop & (live | go);
   assign tn_step = (back | drop) ? 8'd0 : live ? 8'd1 : go ? add + {7'd0, catch_up} : 8'd0;
 
@@ -128,14 +135,14 @@ module tape (
       {ev, get} <= 2'b00;
       k <= 3'd3;
       tn <= 16'd0;
-      {tl, tw, wide} <= 9'd0;
+      {tl, tw, wide, other} <= 10'd0;
       live <= 1'b1;
     end else if (back) begin
       rd <= mptr;
       off <= moff;
       {ev, get} <= 2'b00;
       k <= step;
-      {tl, tw, wide} <= {mlv, mlw, 1'b0};
+      {tl, tw, wide, other} <= {mlv, mlw, 2'b00};
       live <= 1'b0;
     end else if (drop) begin
       rd <= wr;
@@ -144,7 +151,7 @@ module tape (
       live <= 1'b0;
     end else begin
       tn <= tn + {8'd0, tn_step};
-      if (moves) {tw, wide} <= {fresh & (live | catch_up) ? lv_n : tl, |tn_step[7:1]};  // other wires are no edge
+      if (moves) {tw, wide, other} <= {tl, |tn_step[7:1], turn};
       get <= fetch;
       if (get) begin
         e  <= q;

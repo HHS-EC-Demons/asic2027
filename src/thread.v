@@ -14,6 +14,7 @@ module thread #(
     input wire [23:0] pin,  // settled levels
     input wire [ 7:0] t_step,  // clocks of tape time passing on this clock
     input wire        t_moves, // tape takes a step on this clock
+    input wire        t_other, // a last step got to other wires
     input wire        t_back,  // or goes back to a marked moment
     input wire        t_wide,  // its last step took more than one clock
     input wire [ 3:0] t_was,   // levels on tape just before that step ended
@@ -116,6 +117,7 @@ module thread #(
   // ---- port state ----
   reg run, str, ph, first, sk, rf;
   reg ckd, ind;  // levels one clock ago
+  reg swap;      // `pins` or `mode` is new on this clock
   reg [ 3:0] n;
   reg [ 4:0] rem;
   reg [11:0] ea, eb;
@@ -132,10 +134,12 @@ module thread #(
   wire [31:0] pinx = {8'hff, pin};
   wire in = pinx[pins[4:0]] ^ m_inv_in;
   wire ck = pinx[pins[9:5]] ^ m_inv_ck;
-  // and just before, where a change on tape lasts until a burst has looked at it
+  // and just before, where a change on tape lasts until a burst has looked at it, or through old settings
   wire [3:0] tape_was = seen ? pin[23:20] : t_was;
-  wire in_was = (m_tape & (pins[4:2] == 3'd5)) ? tape_was[pins[1:0]] ^ m_inv_in : ind;
-  wire ck_was = (m_tape & (pins[9:7] == 3'd5)) ? tape_was[pins[6:5]] ^ m_inv_ck : ckd;
+  wire in_was = (m_tape & ~swap & (pins[4:2] == 3'd5)) ? tape_was[pins[1:0]] ^ m_inv_in : ind;
+  wire ck_tape = m_tape & ~swap & (pins[9:7] == 3'd5);
+  wire ck_was = ck_tape ? tape_was[pins[6:5]] ^ m_inv_ck : ckd;
+  wire ck_new = ck_tape & t_other & ~seen;  // play has reached other wires, which is no edge
 
   // ---- trigger ----
   wire has_b = |eb[11:9];
@@ -147,7 +151,7 @@ module thread #(
   wire hit = ~ago[16];
   // counting stops at 65534, or up to 254 sooner in tape time, which moves in steps
   wire far = hit & (&ago[15:8]) & (m_tape | (&ago[7:1]));
-  wire ck_edge = ck ^ ck_was;
+  wire ck_edge = (ck ^ ck_was) & ~ck_new;
   // a step of play went past this event, which gets levels from before that step ended
   wire passed = m_tape & t_wide & hit & (|ago[15:0]) & (is_time | (is_high & ck_was));
   reg fire0;
@@ -156,8 +160,8 @@ module thread #(
       T_NOW:   fire0 = 1'b1;
       T_P:     fire0 = hit;
       T_Q:     fire0 = hit;
-      T_RISE:  fire0 = ck & ~ck_was;
-      T_FALL:  fire0 = ~ck & ck_was;
+      T_RISE:  fire0 = ck & ~ck_was & ~ck_new;
+      T_FALL:  fire0 = ~ck & ck_was & ~ck_new;
       T_EDGE:  fire0 = ck_edge;
       T_HIGH:  fire0 = (ck & hit) | passed;
       default: fire0 = 1'b1;
@@ -215,11 +219,12 @@ module thread #(
 
   wire bad = bad0 | bad_st;
   wire gone = guard[6] & (pinx[guard[4:0]] == guard[5]);
-  wire over = m_limit & is_edge & hit & ~fire0;
+  wire stale = m_limit & is_edge & hit & (|ago[15:0]);  // its deadline is over, so no edge counts
+  wire over = (m_limit & is_edge & hit & ~fire0) | stale;
   // same on an edge must hold all the way there
   wire moved = is_edge & (cur[2:0] == 3'd5) & (raw ^ ls);
   wire p_bad = run & (gone | over | moved | (fire0 & bad));
-  wire go = run & fire0 & ~bad & ~gone;
+  wire go = run & fire0 & ~bad & ~gone & ~stale;
   assign refute = alive & (p_bad | (x_here & x_bad));
   wire live_on = refute & ~die;
   wire fell = live_on & ~solo;  // last of a family where every guess was wrong
@@ -344,7 +349,7 @@ module thread #(
       guard <= 7'd0;
       ago <= 17'd0;
       hs <= H_EMPTY;
-      {ls, lb, dv, doe, cv, coe, dd, cd, wv, ckd, ind, seen} <= 12'd0;
+      {ls, lb, dv, doe, cv, coe, dd, cd, wv, ckd, ind, seen, swap} <= 13'd0;
       rc <= 3'd0;
     end else if (load) begin
       alive <= load_fresh;
@@ -367,6 +372,7 @@ module thread #(
     end else begin
       ckd <= ck;
       ind <= in;
+      swap <= wb_en & ((wb_dst == 4'd8) | (wb_dst == 4'd9));
       seen <= t_back ? run : ~t_moves & (seen | run);
       ago <= ago_n;
 
@@ -397,7 +403,6 @@ module thread #(
         dr <= word;
         if (hs == H_OUT) hs <= H_EMPTY;
       end
-      if (x_here & x_idle) hs <= H_EMPTY;
 
       // port
       if (arm) begin
@@ -410,7 +415,7 @@ module thread #(
         eb <= x_insn[11:0];
         ph <= 1'b0;
         sk <= 1'b0;
-      end else if (p_bad | (x_here & x_idle)) begin
+      end else if (p_bad) begin
         run <= 1'b0;
       end else if (go) begin
         first <= 1'b0;
@@ -430,6 +435,11 @@ module thread #(
           else if (hs == H_OUT) hs <= H_EMPTY;
         end
       end
+      // an event on this clock still counts its bit
+      if (x_here & x_idle) begin
+        run <= 1'b0;
+        hs  <= H_EMPTY;
+      end
       if (run & resync & ~p_bad) ph <= has_b;
 
       {dv, doe, cv, coe} <= {fell ? wv : dv_n, doe_n, cv_n, coe_n};
@@ -438,7 +448,7 @@ module thread #(
       cd <= (cd | drv_c) & ~act & ~fell;
       if (wb_en && wb_dst == 4'd9) rc <= 3'd0;
 
-      if (go & is_time & ~m_tape & (|ago)) late <= 1'b1;
+      if (run & fire0 & ~gone & is_time & ~m_tape & (|ago)) late <= 1'b1;  // even if its claim fails
       if (deliver & (hs == H_IN) & ~x_take) late <= 1'b1;
       if (wb_en & (wb_dst == 4'd5) & (deliver | ((hs == H_IN) & ~wb_over))) late <= 1'b1;
 

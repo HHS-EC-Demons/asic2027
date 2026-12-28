@@ -52,7 +52,7 @@ class Writer(Model):
         at = th.pc & 511
         if self.code[at] is not None:
             return
-        self.root = at // self.part
+        self.root = min(at // self.part, len(self.left) - 1)    # a few words lie past last part
         self.at, self.th = at, th
         self.left[self.root] -= 1
         if self.left[self.root] < 0 or (at + 14) // self.part != self.root:

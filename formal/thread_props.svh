@@ -17,7 +17,7 @@
     // a removed copy is gone on next clock
     if ($past(die & ~load)) removed_at_once : assert (~alive & ~fill & ~run);
     // a timed event fires on its exact clock, or late is set and stays set
-    if ($past(go & is_time & ~m_tape & (|ago) & ~load)) late_is_told : assert (late);
+    if ($past(run & fire0 & ~gone & is_time & ~m_tape & (|ago) & ~load)) late_is_told : assert (late);
     if ($past(late & ~load)) late_is_kept : assert (late);
     if ($past(run & is_time & (ago == 17'd0) & ~bad & ~gone & ~load & ~die & ~(x_here & (x_idle | x_halt))))
       due_event_fires : assert ($past(go));
@@ -38,6 +38,16 @@
 
   always @* if (rst_n & fill)
     unfinished_is_idle : assert (~alive & ~run & (w == W_NONE) & ~f_ran & ~f_known);
+
+  // no edge counts once its deadline is over
+  always @* if (rst_n & run & m_limit & is_edge & ~ago[16] & (|ago[15:0])) limit_is_kept : assert (p_bad & ~go);
+  // play that gets to other wires makes no edge
+  wire f_tape = m_tape & (pins[9:7] == 3'd5);
+  always @* if (rst_n & run & is_edge & f_tape & t_other & ~seen & ~swap) other_wires_no_edge : assert (~fire0);
+  // new settings make an edge as on real wires, wherever levels come from
+  always @(posedge clk) if (f_past & rst_n)
+    if ($past(rst_n & wb_en & ((wb_dst == 4'd8) | (wb_dst == 4'd9)) & ~load))
+      settings_make_edges : assert (ck_edge == (ck ^ $past(ck)));
 
   // a pull blocked beside a stream runs again once this stream has failed
   reg f_looked = 1'b0;
