@@ -31,7 +31,7 @@ jobs:
           mkdir -p ~/digits
           python digits/data.py ~/digits/all.npz
 
-  fit:
+  count:
     needs: get
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -46,4 +46,39 @@ jobs:
           key: digits-${{ hashFiles('digits/data.py') }}
           fail-on-cache-miss: true
       - run: pip install -q numpy numba && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
-      - run: python digits/fit.py ~/digits/all.npz
+      - run: node digits/same.mjs | python digits/same.py
+      - run: python digits/measure.py ~/digits/all.npz
+
+  chip:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [digits, bus]
+        tests: [names_uart, names_i2c, names_spi]
+    env:
+      COCOTB_TEST_MODULES: test_number
+      COCOTB_TEST_FILTER: ${{ matrix.tests }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ matrix.source }}
+          submodules: recursive
+      - name: take our program and its test to this source
+        if: matrix.source != 'digits'
+        run: |
+          git fetch -q --depth 1 origin ${{ github.sha }}
+          git checkout FETCH_HEAD -- programs/number.s test/test_number.py
+          git log -1 --format=%H
+          git status --short
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: pip install -r test/requirements.txt
+      - run: |
+          cd test
+          make clean
+          make
+          python -m cocotb_tools.check_results results.xml
