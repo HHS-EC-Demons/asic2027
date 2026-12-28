@@ -1,6 +1,6 @@
 # names a protocol on uio0 to uio3 in any wire order, then tells what was sent
 # queue 1 gets a name, then a word with wires, then all traffic since recording began
-#   1 uart    2 spi    3 i2c    8 ps/2    9 can
+#   1 uart    2 spi    3 i2c    6 jtag    7 swd    8 ps/2    9 can
 # wires are 20 to 23, bits 14 to 10 clock, 9 to 5 data, 4 to 0 select, tdo or place in RATES,
 # bit 15 for an inverted uart or an spi which samples on a fall
 # in traffic bit 15 marks a first word of each message
@@ -47,6 +47,9 @@
 .word UARTS+21 5|W0 5|W1 5|W2 5|W3 WATCH|7 6|W0 6|W1
 .word UARTS+28 6|W2 6|W3 7|W0 7|W1 7|W2 7|W3 8|W0
 .word UARTS+35 8|W1 8|W2 8|W3 WATCH|8
+.equ OTHERS 128         # two wires a pair leaves over
+.word OTHERS+0 T2|T3<<5 T1|T3<<5 T1|T2<<5 T2|T3<<5 T0|T3<<5 T0|T2<<5
+.word OTHERS+6 T1|T3<<5 T0|T3<<5 T0|T1<<5 T1|T2<<5 T0|T2<<5 T0|T1<<5
 .equ ROUND 140          # round now heard, 0 once a name is out
 .equ TICKS 141          # how long a round may take, twice as long in each pass
 .word TICKS 16
@@ -59,23 +62,23 @@
 .word PS2S+9 14|T0<<5|T3<<10 14|T1<<5|T3<<10 14|T2<<5|T3<<10
 .word PS2S+12 WATCH|7
 .equ ROUNDS 184         # where a round starts
-.word ROUNDS+2 uart uart idle idle i2c spi spi spi spi ps2 uart uart uart uart
+.word ROUNDS+2 debug uart uart idle idle i2c spi spi spi spi ps2 uart uart uart uart
 .equ WHERE 200          # where its wires are
-.word WHERE+2 UARTS UARTS CANS CANS+13 PAIRS LINES LINES LINES+13 LINES+13 PS2S UARTS+13
-.word WHERE+13 UARTS+13 UARTS+26 UARTS+26
+.word WHERE+2 PAIRS UARTS UARTS CANS CANS+13 PAIRS LINES LINES LINES+13 LINES+13 PS2S
+.word WHERE+13 UARTS+13 UARTS+13 UARTS+26 UARTS+26
 .equ TAPE 0x2000
 .equ LSB 0x2008
 .equ FALL 0xa002
 .equ FLIP 0xa00b
 .equ FAST 0x4000         # played at 8 and not 32 clocks per clock
 .equ MODES 216          # its line coding, bit 15 for one turned around
-.word MODES+2 FAST|LSB FAST|FLIP TAPE TAPE TAPE TAPE FALL TAPE FALL LSB LSB FLIP LSB FLIP
+.word MODES+2 TAPE FAST|LSB FAST|FLIP TAPE TAPE TAPE TAPE FALL TAPE FALL LSB LSB FLIP LSB FLIP
 .equ LIMIT 0x100
 .equ PROOF 240          # a bit for each byte with a bit alone, but none a steady clock makes
 .word PROOF 0xaebe 0xaeff 0xffff 0xaefe 0xffff 0xffdf 0xffff 0x7f7f
 .word PROOF+8 0xafbe 0xaefb 0xffff 0x7fff 0xafae 0x77df 0x7fbe 0x065a
-.equ FIRST 2            # rounds have numbers 2 to 15
-.equ LAST 15
+.equ FIRST 2            # rounds have numbers 2 to 16
+.equ LAST 16
 .equ REST 6000          # so much silence at most goes on tape before a first edge
 
         mov y, FIRST
@@ -157,6 +160,119 @@ name:   cut                     # y is a name, told once
         push 1, x
         st zero, [ROUND]
 known:  jr z
+
+debug:  mov y, 0
+        jmp ones
+three:  mov y, 3
+ones:   add y, 1                # swd and jtag both begin with ones
+        do 1 { rise: get }
+        mov x, io
+        bset x, 0, ones
+        blt y, 6, debug
+zeros:  do 1 { rise: get }      # then come zeros and a one
+        mov x, io
+        bclr x, 0, zeros
+        do 2 { rise: get }
+        mov x, io
+        beq x, 0, jtag
+        beq x, 2, zeros
+        beq x, 3, three
+        do 5 { rise: get }
+        mov x, io
+        bne x, 5, debug         # swd reads an id
+        blt y, 40, debug        # after 50 ones
+        mov x, 0x25
+        jmp asked
+
+reset:  do 1 { rise: get }      # a line reset or a switch word
+        mov x, io
+        bset x, 0, reset
+swd:    mode tape
+        do 1 { rise: get }
+        mov x, io
+        bclr x, 0, swd
+        do 7 { rise: get }      # rest of a request
+        mov x, io
+        and y, x, 3
+        claim y == 1            # stop is low and park is high
+asked:  do 1 { rise: }
+        do 3 { rise: get }
+        mov y, io
+        claim y == 4            # ok
+        st x, [my+4]
+        mode lsb tape
+        bset x, 5, read
+        do 1 { rise: }          # turnaround before a write
+read:   do 16 { rise: get }
+        mov x, io
+        st x, [my+2]
+        do 16 { rise: get }
+        mov y, io
+        st y, [my+3]
+        xor x, y
+        par x, x, -1
+        do 1 { rise: get }
+        xor x, x, io
+        claim x == 0
+        ld x, [my+4]
+        bclr x, 5, wrote
+        do 1 { rise: }          # turnaround after a read
+wrote:  mov y, 7
+        jal z, name
+        mov h, reset
+        ld x, [my+4]
+        or x, 0x8000
+        push 1, x
+        jal z, both
+        jmp swd
+
+jtag:   ld y, [ROUND]           # select, capture, shift
+        beq y, 0, shift
+        ld z, [my]
+        fork 2                  # one of two wires left is tdo
+        ld y, [z+OTHERS]
+        beq x, 0, tdo
+        shr y, 5
+tdo:    and y, 31
+        ld x, [z+PAIRS]
+        and x, 0x7fe0
+        or x, y
+        st x, [my+1]
+shift:  mode lsb tape
+        ld x, [my+1]
+        shr y, x, 5
+        and z, y, 31
+        or guard, z, 96         # tms stays low
+        and x, 31
+        and y, 0x3e0
+        or pins, x, y
+        do 16 { rise: get ; fall: issame }
+        mov x, io
+        st x, [my+2]
+        claim x set 0           # an id begins with a one
+        and x, 255
+        claim x != 255          # and no maker has this number
+        do 15 { rise: get ; fall: issame }
+        mov y, io
+        guard off
+        do 1 { rise: get }
+        shl z, io, 15
+        or y, z
+        st y, [my+3]
+        mov y, 6
+        jal z, name
+        mov h, scan
+        jal z, both
+scan:   guard off
+        ld x, [my+1]
+        shr pins, x, 5
+        mov y, 6
+        jmp ones
+both:   ld x, [my+2]
+        push 1, x
+        ld x, [my+3]
+        push 1, x
+        jr z
 
 can:    mode tape
         jmp rested
