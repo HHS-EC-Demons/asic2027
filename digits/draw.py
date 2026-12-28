@@ -96,10 +96,14 @@ class Digits:
         for name, text, seed in (("own", WAYS + LEANING, 1), ("own test", WAYS, 2), ("leaning test", LEANING, 2)):
             self.add(name, [(digit, *flat(strokes)) for digit, strokes in ways(text, 10, seed)])
         fit, choose, test = sets(self)
+        uji = self.of("uji", False)
         for name, picks, n, seed in (("odd", [fit, choose], 6000, 1), ("odd test", [test], 1500, 2)):
             self.add(name, [(self.label("scribble"), *p) for p in own(n, n // 150, seed)])
-            digits = np.concatenate([v for p in picks for k, v in p.items() if k != "mnist"])
-            self.add(name.replace("odd", "side"), [(self.label("side"), *p) for p in side(self, digits, n, seed)])
+            digits = [v for p in picks for k, v in p.items() if k != "mnist"]
+            self.add(name.replace("odd", "side"), [(self.label("side"), *p) for p in side(self, digits, 4, n, seed)])
+            hands = [w for w in range(60) if (w < 40) == (seed == 1)]
+            letters = [uji[self.writer[uji] == w] for w in hands]
+            self.add(name.replace("odd", "words"), [(self.label("word"), *p) for p in side(self, letters, 6, n, seed)])
 
     def label(self, name):
         if name not in self.labels:
@@ -164,10 +168,14 @@ def odd(d):
     clear = np.array([not like(k) and k not in NEAR for k in d.labels])[d.digit]
     near = np.array([k in NEAR for k in d.labels])[d.digit]
     uji, web, doodles = (d.of(name, False) for name in ("uji", "web", "doodles"))
-    first, even, early = d.writer[uji] < 40, d.writer[web] % 2 == 0, d.writer[doodles] < 2000
+    many = np.bincount(d.writer[web])
+    print("symbols of busy writers", many[many > 1000], "others", many[many <= 1000].sum(), flush=True)
+    first, early = d.writer[uji] < 40, d.writer[doodles] < 2000
+    mine = (many[d.writer[web]] > 1000) | (d.writer[web] % 2 == 0)
     hasty = np.isin(d.digit[doodles], [d.label("doodle squiggle"), d.label("doodle zigzag")])
     return (
-        {"letters": uji[first & clear[uji]], "symbols": web[even & clear[web]], "doodles": doodles[early], "scribbles": d.of("odd", False), "side": d.of("side", False)},
-        {"letters": uji[~first & clear[uji]], "near letters": uji[~first & near[uji]], "symbols": web[~even & clear[web]], "squiggles": doodles[~early & hasty],
-         "new doodles": d.of("new doodles", False), "scribbles": d.of("odd test", False), "side": d.of("side test", False)},
+        {"letters": uji[first & clear[uji]], "symbols": web[mine & clear[web]], "doodles": doodles[early], "scribbles": d.of("odd", False),
+         "side": d.of("side", False), "words": d.of("words", False)},
+        {"letters": uji[~first & clear[uji]], "near letters": uji[~first & near[uji]], "symbols": web[~mine & clear[web]], "squiggles": doodles[~early & hasty],
+         "new doodles": d.of("new doodles", False), "scribbles": d.of("odd test", False), "side": d.of("side test", False), "words": d.of("words test", False)},
     )

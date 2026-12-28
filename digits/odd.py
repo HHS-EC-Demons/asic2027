@@ -41,6 +41,8 @@ SIGNS = """
 0 line .15 .95 .15 .45 .5 .08 .85 .45 .85 .95 .15 .95
 0 curve .02 .5 .2 .3 .4 .7 .6 .3 .8 .7 .98 .5
 0 line .1 .1 .45 .9 .9 .05 line .3 .2 .8 .8
+0 line .5 .5 .52 .52
+0 line .2 .3 .22 .32 line .8 .3 .82 .32 curve .1 .6 .5 1 .9 .6
 0 line .1 .1 .45 .9 .9 .05 line .25 .15 .75 .75 line .7 .1 .3 .8
 0 line .1 .9 .5 .05 .9 .9 line .28 .55 .72 .55
 0 ring .3 .5 .25 .3 -90 360 ring .7 .5 .25 .3 -90 360
@@ -100,13 +102,14 @@ def scribbles(n, seed):
     return out
 
 
-def side(d, pick, n, seed):
-    """two digits beside each other, rarely three, as one drawing"""
+def side(d, picks, most, n, seed):
+    """two or more digits or letters beside each other as one drawing, picks holds places of one writer each"""
     rnd = np.random.default_rng(seed)
     out = []
     for _ in range(n):
         points, lines, x, many = [], [], 0.0, 0
-        for _ in range(rnd.choice([2, 2, 2, 3])):
+        pick = picks[rnd.integers(len(picks))]
+        for _ in range(min(most, 2 + rnd.geometric(0.6) - 1)):
             i = rnd.choice(pick)
             p = d.points[d.point_at[i]:d.point_at[i + 1]].astype(np.float64)
             low, size = p.min(0), np.ptp(p, 0)
