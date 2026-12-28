@@ -9,7 +9,8 @@ import sys
 
 WIDE = 96       # ports pad_in, pad_out and pad_t always have this many bits
 SKIP = {"clk100", "clk200_p", "clk200_n", "phy_clk"}
-USED = ["rx", "tx", "pmod", "spare", "flash_cs", "flash_mosi", "flash_miso", "phy_mdc", "phy_mdio", "phy_rst_n"]
+USED = ["rx", "tx", "pmod", "spare", "flash_cs", "flash_mosi", "flash_miso", "phy_mdc", "phy_mdio", "phy_rst_n",
+        "ps2_clk", "ps2_data"]
 KEEP = {"RAM_MODE", "RAM_EXTENSION_A", "RAM_EXTENSION_B", "WRITE_MODE_A", "WRITE_MODE_B", "DOA_REG", "DOB_REG"}
 
 

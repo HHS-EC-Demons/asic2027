@@ -621,8 +621,6 @@ def ps2(r):
     b = r.b
     if not r.board["ps2"]:
         raise Skip("no such socket on this board")
-    if not r.real:
-        raise Skip("no keyboard in simulation")
     r.fresh()
     b.join("uio2", PS2["clock"])
     b.join("uio3", PS2["data"])
@@ -630,8 +628,8 @@ def ps2(r):
     got = []
     for byte in (0xEE, 0xED, 4, 0xED, 0):       # echo, then lights with caps lock on, then off
         b.push(0, [byte])
-        got.append([v for v in b.drain(1, 2, wait=0.5)])
-        r.port.sleep(0.5)
+        got.append(b.drain(1, 2, wait=r.port.long))
+        r.port.sleep(r.few(0.5, 0.001))         # long enough to see its light
     r.log("ps2 answers", got)
     if got[0] == [0x800]:
         raise Skip("no USB keyboard in socket of this board")

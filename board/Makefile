@@ -42,7 +42,7 @@ names := names
 nine := nine,reply
 played := played
 digits := digits,listen,capture,jtag
-desk := loop,flash,usb
+desk := loop,flash,usb,ps2
 SIMS := core serial names nine played digits $(filter desk,$(WIRES))
 
 # a table, and all of its raw log if a check failed

@@ -23,7 +23,7 @@ static uint64_t now = 0;
 
 // ---- wires, a net holds pads of our fpga and drivers of all other parts
 enum { NONE = 2 };
-enum { D_SERIAL = 96, D_MISO, D_MDIO, D_GPIO = 100, D_USB = 130, DRIVERS = 140 };
+enum { D_SERIAL = 96, D_MISO, D_MDIO, D_GPIO = 100, D_USB = 130, D_KEYS = 132, DRIVERS = 140 };
 struct Net {
     int level = 1;
     vector<int> pads, by;
@@ -230,6 +230,95 @@ struct Phy {
 };
 static Phy phy;
 
+// ---- a ps/2 keyboard, makes each clock pulse and answers each byte of its host
+struct Keyboard {
+    enum { REST, HELD, GIVE, GIVEN, LIFT, TAKE, TAKEN, READ, THANK, THANKED };
+    int us = 0, state = REST, n = 0;  // us is clocks of a microsecond, 0 on a board with no keyboard
+    uint64_t due = 0, since = 0;
+    uint32_t bits = 0;
+    bool lights = false;
+    std::deque<uint8_t> out;
+
+    static uint32_t odd(uint32_t v) { return __builtin_popcount(v) % 2 ^ 1; }
+    void clk(int v) { drive(D_KEYS, v ? NONE : 0); }
+    void data(int v) { drive(D_KEYS + 1, v ? NONE : 0); }
+    void next(int s, int t) { state = s, due = now + (uint64_t)(t * us); }
+    void rest(int s = REST) { state = s, since = now; }
+    void answer() {  // echo, and thanks for all other bytes
+        uint32_t v = bits & 255;
+        bool good = bits >> 8 == (2 | odd(v));
+        out.push_back(!good ? 0xFE : v == 0xEE && !lights ? 0xEE : 0xFA);
+        lights = good && v == 0xED && !lights;
+    }
+    void step() {
+        if (!us || now < due) return;
+        int c = level(D_KEYS), d = level(D_KEYS + 1);
+        switch (state) {
+        case REST:
+            if (!c) rest(HELD);
+            else if (!out.empty() && now - since > (uint64_t)(60 * us)) {
+                bits = out.front() << 1 | odd(out.front()) << 9 | 1 << 10;
+                n = 0;
+                state = GIVE;
+            }
+            break;
+        case HELD:  // a host asks to send with 100 us of low clock, then low data
+            if (!c) break;
+            if (d || now - since < (uint64_t)(100 * us)) rest();
+            else {
+                out.clear();
+                bits = n = 0;
+                next(TAKE, 40);
+            }
+            break;
+        case GIVE:
+            if (!c) {
+                data(1);
+                rest(HELD);
+                break;
+            }
+            data(bits >> n & 1);
+            next(GIVEN, 10);
+            break;
+        case GIVEN:
+            clk(0);
+            next(LIFT, 40);
+            break;
+        case LIFT:
+            clk(1);
+            if (++n < 11) next(GIVE, 30);
+            else {
+                out.pop_front();
+                rest();
+            }
+            break;
+        case TAKE:
+            clk(0);
+            next(TAKEN, 40);
+            break;
+        case TAKEN:
+            clk(1);
+            next(READ, 5);
+            break;
+        case READ:
+            bits |= (uint32_t)d << n;
+            if (++n == 10) data(0);
+            next(n < 10 ? TAKE : THANK, 35);
+            break;
+        case THANK:
+            clk(0);
+            next(THANKED, 40);
+            break;
+        case THANKED:
+            clk(1);
+            data(1);
+            answer();
+            rest();
+        }
+    }
+};
+static Keyboard keys;
+
 // ---- pins of a raspberry pi
 static char mode[28];
 static int latch[28];
@@ -262,6 +351,7 @@ static void moved(int n, int v) {
 static uint32_t old_out[3], old_t[3];
 static void step() {
     pc.step();
+    keys.step();
     top->clk = top->clk50 = 1;
     top->eval();
     top->clk = top->clk50 = 0;
@@ -405,6 +495,9 @@ int main(int argc, char** argv) {
     add(D_SERIAL, P_rx);
     add(D_MISO, P_flash_miso);
     add(D_MDIO, P_phy_mdio);
+    add(D_KEYS, P_ps2_clk);
+    add(D_KEYS + 1, P_ps2_data);
+    if (P_ps2_clk >= 0) keys.us = atoi(getenv("KHZ")) / 1000;
     for (int g = 0; g < 28; g++) mode[g] = 'i', latch[g] = 0;
     for (int w = 0; w < 3; w++) {
         top->pad_in[w] = ~0u;
