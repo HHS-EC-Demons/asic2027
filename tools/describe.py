@@ -375,3 +375,76 @@ class Maker:
             if f.bits > 16:
                 self.op(f"ld y, {place}")
             self.must("y", f.value >> 16 * half & 0xFFFF)
+
+    # ---- a frame goes out ----
+    def build(self, f):
+        """makes numbers to send from a value in y or in memory"""
+        cuts, where = self.pieces(f), self.halves(f)
+        out = []
+        for k, (at, n, par) in enumerate(cuts):
+            if n and not par and at % 16 == 0 and not self.code.turned:
+                if f.bits <= 16:
+                    self.op(f"st y, {where[0]}")
+                out.append(where[at // 16])
+                continue
+            self.piece(f, where, at, n, par)
+            place = self.places(f, "sent", len(cuts))[k]
+            self.op(f"st q, {place}")
+            self.lose("p", "q")
+            out.append(place)
+        self.sent[f] = out
+
+    def piece(self, f, where, at, n, par):
+        """q gets one number to send, p is spare"""
+        wide, low = f.bits > 16, self.s.low_first
+        if par and not self.s.char:
+            if wide:
+                self.op(f"ld y, {where[0]}", f"ld q, {where[1]}", "xor y, q", "par p, y, 0xffff")
+            else:
+                self.op(f"par p, y, {f.mask}")
+        if n:
+            self.part(where, at, n, f.bits)
+        if par:
+            if n and low and f.bits > n:
+                self.op(f"and q, {(1 << n) - 1}")
+            if self.s.char:
+                self.op(f"par p, q, {(1 << n) - 1}")
+            if self.s.parity:
+                self.op("xor p, 1")
+            if not n:
+                self.op("mov q, p")
+            elif low:
+                self.op(f"shl p, {n}", "or q, p")
+            else:
+                self.op("shl q, 1", "or q, p")
+        if self.code.turned:
+            self.op(f"xor q, {(1 << n + par) - 1}")
+
+    def give(self, fields, due=0):
+        """fields of a frame go out, `due` is a time for its first number if it has one of its own"""
+        def say(n, load, due):
+            self.code.say(n, load, *([due] if due != 0 else []))
+        for f in fields:
+            cuts = self.pieces(f)
+            if f.value is not None and not f.times:
+                for c in cuts:
+                    v = self.constant(f, c)
+                    say(c[1] + c[2], lambda reg, v=v: self.op(f"mov {reg}, {v}"), due)
+                    due = 0
+                continue
+
+            def body(due=0):
+                for c, place in zip(cuts, self.sent[f]):
+                    say(c[1] + c[2], lambda reg, place=place: self.op(f"ld {reg}, {place}"), due)
+                    due = 0
+            if f.times:
+                self.loop(f, body, (lambda: body(due)) if due != 0 else None)
+            else:
+                body(due)
+            due = 0
+
+    def ready(self, fields):
+        """z counts words of a frame before it starts, so nothing but its bits takes time"""
+        for f in fields:
+            if f.times:
+                self.count(f)
