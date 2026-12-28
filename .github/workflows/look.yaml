@@ -1,6 +1,6 @@
 name: look
 
-# shows wires around words a program missed
+# plays a few recordings again, or shows wires around words a program missed
 on:
   push:
     branches: [signals]
@@ -21,12 +21,8 @@ jobs:
       fail-fast: false
       matrix:
         only:
-          - dcf77_120s dcf77_480s_interrupted dcf77_480s_pon_interrupted --all --edges 1200
-          - dcf77_1800s --all --most 4
-          - pjon-pjdl-glitch-and-ack-and-failed pjon-pjdl-incomplete-frame-missing xy2-100_16Mhz xy2-100_4MHz --all --most 6
-          - maplin_l95ar_a_b_c_d_on P01_bench_by_itself --most 7
-          - signature/unstable1 --all --edges 60
-          - apple_av_hdmi --edges 1200
+          - dcf77 pjdl rc_encode sae_j1850_vpw signature xy2-100
+          - usb_power_delivery
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -89,6 +85,6 @@ jobs:
           restore-keys: heard8-
       - run: |
           curl -sSfL "https://raw.githubusercontent.com/$THEIRS/test/recordings/results.json" -o theirs.json
-          /usr/bin/python3 -u signals/look.py dumps sigrok-test --theirs theirs.json --edges 400 --only ${{ matrix.only }}
+          /usr/bin/python3 -u signals/known.py dumps sigrok-test --theirs theirs.json --only ${{ matrix.only }}
         env:
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
