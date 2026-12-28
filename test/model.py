@@ -295,10 +295,11 @@ class Model:
 
     def arrive(self, c, what, w, v):
         if what == "register":
-            if w[1] == IO and w[0].given == c - 1:
-                w[0].late = 1       # another word came just now, so this one is lost
-            else:
-                self.put(*w, v)
+            th, n = w
+            if n == IO and (th.given == c - 1 or th.given == c - 2 and th.word is not None):
+                th.late = 1         # a word came on its way, so one of both is lost
+            if n != IO or th.given != c - 1:
+                self.put(th, n, v)
             self.active = True
             return
         if what == "see":
@@ -592,9 +593,9 @@ class Model:
         return writes and (th.out is not None or th.word is not None and th.run is not None)
 
     def misses(self, th, w):
-        """a failed stream shows at do, sync, a write of io, or a read with no word left"""
+        """a failed stream shows at do, sync, fork, spawn, a write of io, or a read with no word left"""
         reads, writes = self.io(w)
-        return w >> 30 == 0 or w >> 26 == 0b111100 or reads and th.word is None or writes
+        return w >> 30 == 0 or w >> 26 in (0b111100, 0b110001, 0b110111) or reads and th.word is None or writes
 
     def address(self, th, w):
         """a sum wraps in its private page, or in all of memory"""
@@ -728,7 +729,7 @@ class Model:
     def spawn(self, th, pc):
         """a new thread starts with everything but late"""
         new = th.copy(self.free(1)[0])
-        new.r[X] = 1
+        new.r[X], new.pending = 1, {}
         new.pc, new.late, new.failed, new.family = pc, 0, False, {new}
         self.add(new, self.now)
 
@@ -773,7 +774,7 @@ class Model:
                 for x in rivals:
                     self.end(x)
                 if rivals or not self.lone(th):
-                    th.pending = {}
+                    th.pending, th.level = {}, th.wired
                 if th in lost:
                     self.lose(th, c)
                 if th in self.refuted:
