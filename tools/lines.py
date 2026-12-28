@@ -317,3 +317,56 @@ class Biphase(Halves):
         self.heard(1)
         b.must("y", bits[0])
         self.expect(bits[1:])
+
+
+class Uart(Line):
+    first = None
+    ends = True
+
+    def setup(self):
+        super().setup()
+        self.ahead = self.T
+        self.want = self.low
+        self.tail = (self.s.stop - 0.5) * self.t
+        self.density = 1 / self.t
+        self.out = "p: putn" if self.low else "p: put"
+        self.pause = delay((self.s.stop + 1) * self.t, "a pause between characters")
+
+    def still(self):
+        return (self.s.char + (self.s.parity is not None) + self.s.stop,) * 2
+
+    def room(self):
+        n = self.s.char + (self.s.parity is not None)
+        return self.drift(n + 1.5, n + 1)
+
+    def lead(self, window):
+        self.window = max(window or 0, self.pause)
+        self.b.mode(*self.rx("limit" if window else ""))
+
+    def settled(self):
+        self.b.mode(*self.rx("limit"))
+        self.window = self.pause
+
+    def hear(self, n):
+        b = self.b
+        b.set("p", self.T)
+        b.set("q", self.window)
+        b.hear("do 1 { fall: }", (self.s.stop - 0.5) * self.t)
+        b.set("q", max(2, round(self.t / 2)))
+        b.hear("do 1 { q: is0 }", self.t / 2)
+        b.hear(f"do {n} {{ p: get }}", n * self.t)
+        b.hear("do 1 { p: is1 }", self.t)
+        self.heard(n)
+
+    def say(self, n, load):
+        b = self.b
+        b.drive(f"do 1 {{ p: {self.mark} }}", self.T)
+        load("io")
+        b.drive(f"do {n} {{ {self.out} }}", self.T)
+        b.drive(f"do {self.s.stop} {{ p: {self.rest} }}", self.T)
+
+    def end(self, release):
+        if release:
+            self.b.drive("do 1 { p: dz }", self.T)
+            return 0
+        return -self.T
