@@ -60,7 +60,7 @@ A higher number is better for rates, counts, shares and clock, and a lower numbe
 | recordings | Chameleon knows which protocol a recording holds, while ours first has to find protocol, wires and rate |
 | clock | our layout aims at 60 MHz and has 0.5 ns left at its slowest corner |
 | cells | 14 threads need more room than two engines |
-| power | hard to compare, since ours assumes activity on every net at 60 MHz, while Escapement counts what its gates do as one uart is sent at 50 MHz |
+| power | a clock feeds all 14 threads at all times, so 8.17 of 8.22 mW flow with nothing to do. Power is hard to compare, since 48.5 mW in our layout report assumes activity on every net at 60 MHz while Escapement sends one uart at 50 MHz, so ours counts what gates of our layout do with one uart at 50 MHz too |
 
 ## How ours is counted
 
