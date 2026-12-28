@@ -182,3 +182,46 @@ class Maker:
             bit = (bin(v if self.s.char else f.value).count("1") + self.s.parity) & 1
             v = v | bit << n if self.s.low_first else v << 1 | bit
         return self.code.number(v, n + par)
+
+    # ---- one word of a field comes in ----
+    def word(self, f):
+        """leaves it in y if it has up to 16 bits, and in memory"""
+        cuts, where = self.pieces(f), self.halves(f)
+        odd = f"[{self.cell('odd')}]"
+        begun = set()
+        for k, (at, n, par) in enumerate(cuts):
+            last = k == len(cuts) - 1
+            self.code.hear(n + par)
+            if par and (self.s.char or len(cuts) == 1):
+                self.op("par q, y, 0xffff", f"claim q == {self.s.parity}")
+                self.lose("q")
+            elif self.s.parity is not None and not self.s.char:
+                if k:
+                    self.op(f"ld q, {odd}", "xor q, y")
+                    self.lose("q")
+                if last:
+                    self.op("par q, q, 0xffff", f"claim q == {self.s.parity}")
+                else:
+                    self.op(f"st {'q' if k else 'y'}, {odd}")
+            if par and n:
+                self.op(f"and y, {(1 << n) - 1}" if self.s.low_first else "shr y, 1")
+            if len(cuts) == 1:
+                self.op(f"st y, {where[0]}")
+            elif n:
+                self.gather(where, begun, at, n)
+        if len(cuts) > 1 and f.bits <= 16:
+            self.op(f"ld y, {where[0]}")
+
+    def gather(self, where, begun, at, n):
+        """n bits in y join a value in memory"""
+        for half in {at // 16, (at + n - 1) // 16}:
+            shift = at - 16 * half
+            reg = "q" if shift else "y"
+            if shift:
+                self.op(f"shl q, y, {shift}" if shift > 0 else f"shr q, y, {-shift}")
+            if half in begun:
+                self.op(f"ld p, {where[half]}", f"or {reg}, p")
+                self.lose("p")
+            self.op(f"st {reg}, {where[half]}")
+            begun.add(half)
+            self.lose("q")
