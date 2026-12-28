@@ -65,6 +65,7 @@ jobs:
           cat cells.txt tries.txt
           grep -E "Warning|Max frequency|  *(SLICE|RAMB).*%|clock-tree|Hold-fix" pnr.log | sort | uniq -c
           ls -l . && sha256sum board.bit
+          grep -hE "SIMULATION|\] board |clock khz| and levels? |bit us" core.log nine.log digits.log | cut -c 1-6000 || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
