@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""how many of 200 random one symbol changes of our rtl some test or proof catches
+
+python3 bench/faults.py alike 0/8            # proves which changes make no difference
+python3 bench/faults.py quick 0/8 FILE...    # quick tests on all others
+python3 bench/faults.py proof 0/1 FILE...    # proofs on what quick tests missed
+python3 bench/faults.py slow 0/6 FILE...     # slow tests on what all of these missed
+python3 bench/faults.py count 0/1 FILE...
+"""
+
+import collections
+import os
+import pathlib
+import random
+import re
+import sys
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "test"), str(ROOT / "formal")]
+
+import mutants  # noqa: E402
+
+DRAWN = random.Random(2027).sample(mutants.every()[1:], 200)
+
+
+def tests(names, todo):
+    mutants.TESTS[:] = names
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        if not all(list(pool.map(mutants.healthy, names))):
+            sys.exit("a test fails on rtl as it is, so fix that first")
+        for row in pool.map(mutants.hunt, todo):
+            print(row, flush=True)
+
+
+def main():
+    stage, part, *files = sys.argv[1:]
+    k, n = map(int, part.split("/"))
+    how = mutants.ends(files)
+    end = {s: how.get((f"{s[0]}.v:{s[1]}", s[2]), "") for s in DRAWN}
+    left = [s for s in DRAWN if end[s] == "missed"][k::n]
+    if stage == "alike":
+        import alike
+        with ProcessPoolExecutor(os.cpu_count(), initializer=alike.start) as pool:
+            for row in pool.map(alike.look, DRAWN[k::n]):
+                print(row, flush=True)
+    elif stage == "quick":
+        tests(list(mutants.TESTS), [s for s in DRAWN if end[s] != "alike"][k::n])
+    elif stage == "proof":
+        import breaks
+        proved = re.findall(r"^\.\./src/(\w+)\.v$", (ROOT / "formal" / "core.sby").read_text(), re.M)
+        if "\tmissed\t" not in breaks.look(mutants.every()[0]):
+            sys.exit("a proof fails on rtl as it is, so fix that first")
+        with ThreadPoolExecutor(os.cpu_count()) as pool:
+            for row in pool.map(breaks.look, [s for s in left if s[0] in proved]):
+                print(row, flush=True)
+    elif stage == "slow":
+        tests(mutants.SLOWER, left)
+    else:
+        ends = collections.Counter("caught" if e.startswith(("test", "mutant", "proof")) else e or "never ran"
+                                   for e in end.values())
+        print(dict(ends))
+        for s, e in end.items():
+            if not e.startswith(("test", "mutant", "proof")) and e != "alike":
+                print(f"{s[0]}.v:{s[1]}", s[2], e or "never ran", sep="\t")
+
+
+if __name__ == "__main__":
+    main()
