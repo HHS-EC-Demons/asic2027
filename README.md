@@ -16,6 +16,7 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 | An SPI flash with answers prepared before a command ends | 11.49 MHz, against 2.84 MHz with one thread |
 | A proof for a run of any length with 4 threads | a copy with rivals never reaches a pin |
 | Tiny Tapeout flow and precheck | pass at 60 MHz with 14 threads |
+| Circuits for three FPGA boards, read back from finished bitstreams and played in simulation | 26 of 30 checks pass, 4 need a real Raspberry Pi, and no board has run yet, `docs/board.md` |
 
 Hide a signal from this chip in your browser at https://asic2027.netlify.app/lab.html, or read about [architecture](docs/architecture.md), [instructions](docs/isa.md), our [assembler](docs/assembler.md) and [protocols](docs/protocols.md).
 
