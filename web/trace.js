@@ -41,7 +41,12 @@ class Toggles {
 }
 
 export class Trace {
-  constructor() {
+  // a plan says what each fork of nine.s is for
+  constructor(plan = null) {
+    this.plan = plan;
+    this.pairs = []; // copies of a fork whose parent comes last
+    this.marked = 0; // clock of our newest mark
+    this.era = 0; // goes up each time a run begins anew
     this.clock = 0; // how far this run got
     this.wires = null;
     this.last = 0;
@@ -75,22 +80,29 @@ export class Trace {
     const open = life && life.end === FOREVER ? life : null;
     switch (kind) {
       case KIND.FORKED: {
+        const how = this.plan?.forks[pc];
+        if (how === "twin" || how === "tdo") {
+          this.pairs.push({ slot, second: b > 0 });
+          if (!b) this.split(open, clock, how);
+          break;
+        }
         let round = this.rounds.at(-1);
         if (round?.start !== clock) {
           round = { n: this.rounds.length, y: a & 65535, start: clock, end: FOREVER };
+          if (this.plan) round.title = how === "edge" ? "ethernet" : this.plan.title(round.y);
           this.rounds.push(round);
         }
         this.close(open, clock, "forked");
-        this.lanes[slot].push({ slot, round, copy: b, start: clock, end: FOREVER, how: "" });
+        this.open(slot, round, b, clock, this.plan && (how === "edge" ? { kind: "ethernet", wire: b } : this.plan.guess(round.y, b)));
         break;
       }
       case KIND.STARTED:
-        this.lanes[slot].push({ slot, round: null, copy: 0, start: clock, end: FOREVER, how: "" });
+        this.open(slot, null, 0, clock);
         break;
       case KIND.REFUTED:
       case KIND.FELL:
         // a lone thread may fail as often as it likes once it has won
-        if (!open?.round || open === this.winner) break;
+        if (!open?.round || open === this.winner || this.plan?.steps(pc)) break;
         this.close(open, clock, "failed");
         Object.assign(open, { why, pc, pins: a & 65535, guard: a >>> 16, cur: b & 4095, q: b >>> 16, heard: tape - this.replay });
         this.ends.push(open);
@@ -103,7 +115,7 @@ export class Trace {
         this.close(open, clock, "stopped");
         break;
       case KIND.ALONE:
-        if (!open?.round) break;
+        if (!open?.round || this.plan && pc !== this.plan.won) break;
         this.settled = clock;
         if (open === this.winner) break; // a uart winner cuts again after trying slower rates
         this.winner = open;
@@ -111,12 +123,43 @@ export class Trace {
         open.round.end = clock;
         break;
       case KIND.MARKED:
+        if (this.plan && this.quiet(clock)) this.forget();
         this.mark ??= clock;
+        this.marked = clock;
         this.replay = tape;
         break;
       case KIND.REWOUND:
         this.replay = tape;
     }
+  }
+
+  open(slot, round, copy, clock, guess) {
+    this.lanes[slot].push({ slot, round, copy, guess, start: clock, end: FOREVER, how: "" });
+  }
+
+  // one guess goes on in two copies, and a jtag guess tries a wire in each
+  split(life, clock, how) {
+    const pairs = this.pairs.splice(0);
+    if (!life?.round) return;
+    if (how === "tdo") this.close(life, clock, "forked");
+    for (const { slot, second } of pairs) {
+      if (how === "tdo") this.open(slot, life.round, life.copy, clock, this.plan.tdo(life, second));
+      else if (second) this.open(slot, life.round, life.copy, clock, life.guess);
+    }
+  }
+
+  // nothing moved on our four wires since recording began
+  quiet(clock) {
+    return this.mark === null || !this.wires || this.wires.slice(BIT.uio, BIT.uio + 4).every((w) => w.before(clock) === w.before(this.mark));
+  }
+
+  // so nothing before counts
+  forget() {
+    this.era++;
+    this.mark = null;
+    this.rounds = [];
+    this.ends = [];
+    this.lanes = this.lanes.map(() => []);
   }
 
   close(life, clock, how) {
@@ -138,5 +181,5 @@ export class Trace {
   }
 }
 
-// copies without a guess end on their first claim
-export const spare = (life) => life.why === WHY.CLAIM && life.copy > 7 && (life.round.y === 7 || life.round.y === 10);
+// copies without a guess, in other programs these end on their first claim
+export const spare = (life) => life.guess === null || life.why === WHY.CLAIM && life.copy > 7 && (life.round.y === 7 || life.round.y === 10);

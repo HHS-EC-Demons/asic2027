@@ -51,7 +51,7 @@ export function roles(g) {
 
 // ---- why a copy ended ----
 export const WHY = { GUARD: 1, SILENCE: 2, MOVED: 3, LEVEL: 4, STUFFING: 5, CLAIM: 6 };
-const NEEDS = { 1: "read 1 where 0 must be", 2: "read 0 where 1 must be", 5: "changed inside a bit", 6: "did not change" };
+const NEEDS = { 1: "read 1 where 0 must be", 2: "read 0 where 1 must be", 5: "changed inside a bit", 6: "did not change", 7: "was no opposite of its partner" };
 
 function wire(n) {
   if (n < 8) return n < 4 ? `wire ${n}` : `uio${n}`;
