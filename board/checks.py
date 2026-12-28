@@ -35,7 +35,8 @@ import asm  # noqa: E402
 PROGRAMS = {
     "uart_tx": [], "uart_rx": [], "uart_any_tx": [], "uart_any_rx": [], "uart_guess": [],
     "spi_ctrl": [], "spi_regs": [], "i2c_regs": [], "i2c_eeprom": [], "mdio_ctrl": [],
-    "flash_guess": [], "flash_plain": [], "identify": [], "nine": [], "number": [], "jtag_tap": [], "swd_target": [],
+    "flash_guess": [], "flash_plain": [], "identify": [], "nine": [], "probe": [], "number": [],
+    "jtag_tap": [], "swd_target": [],
     "ds18b20": ["SAMPLE", "ANSWER", "LONG"],
     "dht22_sensor": ["START", "WAIT", "ANSWER", "LOW", "ZERO", "ONE"],
     "usb_kbd": ["BIT"], "ps2_host": ["HOLD"],
@@ -543,6 +544,57 @@ def flash(r):
     need(len(set(ids)) == 1 and maker in MAKERS and size in r.board["flash"], f"id {ids[0].hex()}")
     need(first == again, "two reads differ")
     return f"{MAKERS[maker]}, id {ids[0][:3].hex()}, 64 bytes read"
+
+
+def search(r, kind, leave=0, wait=1):
+    """parts which probe.s finds, 1 for debug ports, 2 for a flash, 3 for i2c, with a bit for each wire to leave alone"""
+    r.b.push(0, [kind | leave << 8])
+    out = []
+    while True:
+        got = r.b.drain(1, 1, wait)
+        if got == [0]:
+            return out
+        got += r.b.drain(1, 3)
+        need(len(got) == 4, f"probe stopped with {got}")
+        out.append(got)
+
+
+def part_in_words(r, got, pins):
+    """a part which probe.s found on these pins"""
+    kind, wires, low, high = got
+    at = [wires >> 4 * i & 15 for i in range(4)]
+    on = [r.label(pins[i]) if i < 8 else "no wire" for i in at]
+    if kind == 1:
+        return f"jtag port, tck on {on[0]}, tms on {on[1]}, tdo on {on[2]}, tdi on {on[3]}, id 0x{high:04x}{low:04x}"
+    if kind == 2:
+        return f"swd port, clock on {on[0]}, data on {on[1]}, id 0x{high:04x}{low:04x}"
+    if kind == 3:
+        return f"spi flash by {MAKERS.get(high, 'an unknown maker')}, clock on {on[0]}, select on {on[1]}, mosi on {on[2]}, " \
+               f"miso on {on[3]}, id {high:02x}{low:04x}"
+    return f"i2c part, clock on {on[0]}, data on {on[1]}, address 0x{low:02x}"
+
+
+@check("silent", "probe finds flash of this board, a part which never speaks first, on 4 of 8 wires in random order, and tells each wire, maker and size, 4 times and nothing else")
+def silent(r):
+    b, pins, turns, ids = r.b, [FLASH[k] for k in ("sck", "cs", "mosi", "miso")], r.few(4, 1), set()
+    for _ in range(turns):
+        r.fresh()
+        b.show(FLASH["wp"], "high")
+        b.show(FLASH["hold"], "high")
+        b.part(pins[1], pins[2], pins[0], pins[3], [b"\0"])     # first clocks after a load never reach this flash
+        order = r.rnd.sample(range(8), 8)
+        for wire, pin in zip(order, [*pins, *r.four()]):
+            b.join(f"uio{wire}", pin)
+        r.begin(r.build("probe"))
+        got = search(r, 2, r.few(0, sum(1 << w for w in order[5:])))    # fewer orders in simulation
+        r.log("silent", "clock, select, mosi and miso on wires", order[:4], "found", [[hex(v) for v in g] for g in got])
+        need(len(got) == 1, f"{len(got)} parts found")
+        kind, wires, low, maker = got[0]
+        need(kind == 3 and wires == sum(w << 4 * i for i, w in enumerate(order[:4])), f"wires {wires:04x} instead of {order[:4]}")
+        need(maker in MAKERS and low & 255 in r.board["flash"], f"id {maker:02x}{low:04x}")
+        ids.add((maker, low))
+    need(len(ids) == 1, "ids differ")
+    return f"{MAKERS[maker]} flash {maker:02x}{low:04x} found {turns} of {turns} times"
 
 
 @check("phy", "one of 32 addresses answers 0x2000 and then 0x5C9x or 0x5CAx, both ids of a DP83848 ethernet part")
