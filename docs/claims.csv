@@ -14,3 +14,8 @@ architecture.md,"| 115200 | 11.3, 22.6 | 22.6, 33.0 |",52231927343,\(test_conver
 architecture.md,"| 57600 | 11.2, 22.6 | 16.5, 22.6 |",52231927343,\(test_converge\),find,answer \w+ 57600 after \S+ \S+ (\S+) \S+ (\S+) bits,
 architecture.md,"| 38400 | 19.0, 27.1 | 10.2, 11.5 |",52231927343,\(test_converge\),find,answer \w+ 38400 after \S+ \S+ (\S+) \S+ (\S+) bits,
 architecture.md,plants 51 bugs,52227941328,plant,count,^caught ,
+benchmarks.md,| no thread runs | 50 MHz | 8.85 mW |,52340811609,power,find,^POWER idle50 ([\d.]+) mW,
+benchmarks.md,| one thread sends a uart at 115200 baud | 50 MHz | 8.89 mW |,52340811609,power,find,^POWER uart50 ([\d.]+) mW,
+benchmarks.md,| one thread sends a uart at 115200 baud | 60 MHz | 10.67 mW |,52340811609,power,find,^POWER uart60 ([\d.]+) mW,
+benchmarks.md,| 14 threads compute with no pause | 60 MHz | 17.44 mW |,52340811609,power,find,^POWER threads60 ([\d.]+) mW,
+benchmarks.md,"[40096](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414), standard cells",52296436414,^gds$,find,^(\d+)\s+design__instance__count__stdcell,
