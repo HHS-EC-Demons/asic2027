@@ -1,0 +1,30 @@
+name: tries
+on:
+  push:
+    branches: [digits]
+    paths: [digits/tries.py, .github/workflows/tries.yaml]
+
+concurrency:
+  group: tries-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  try:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install -q numpy numba scipy scikit-image && pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+      - id: kept
+        uses: actions/cache@v6
+        with:
+          path: ~/digits
+          key: digits-${{ hashFiles('digits/data.py') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/digits
+          python digits/data.py ~/digits/all.npz
+      - run: python -u digits/tries.py ~/digits/all.npz

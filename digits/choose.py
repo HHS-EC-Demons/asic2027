@@ -15,12 +15,12 @@ class Least:
     def __init__(self, x, y, weight):
         self.units = x.shape[1] * 4
         size = self.units * 4 + 1
-        self.gram, self.right = np.zeros((size, size)), np.zeros((size, 10))
+        self.gram, self.right = np.zeros((size, size)), np.zeros((size, 11))
         for at in range(0, len(x), 50000):
             some = slice(at, at + 50000)
             f, v = flat(x[some]), weight[some, None].astype(np.float32)
             self.gram += f.T @ (f * v)
-            self.right += f.T @ (np.eye(10, dtype=np.float32)[y[some]] * v)
+            self.right += f.T @ (np.eye(11, dtype=np.float32)[y[some]] * v)
 
     def good(self, units):
         """how much of all answers these rows explain"""
