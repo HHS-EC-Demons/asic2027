@@ -37,6 +37,7 @@ def options(names):
     p.add_argument("--only", help="names of checks to run, commas between")
     p.add_argument("--list", action="store_true", help="show all checks with their rules and stop")
     p.add_argument("--name", action="store_true", help="name whatever a person puts on first four pins, and show its bytes")
+    p.add_argument("--find", action="store_true", help="find silent parts a person puts on first eight pins, 3.3 V only")
     p.add_argument("--board", choices=names, help="needed only without a bitstream from pack.py")
     p.add_argument("--port", help="serial device of a board, found by itself if left out")
     p.add_argument("--bit", help="bitstream to load, else one which came with this file")
@@ -183,12 +184,37 @@ def one(log, state, entry, seed):
     return name, *got
 
 
+def sockets(state, pins):
+    """names of pins for wires of a person"""
+    if len(state.board["pins"]) < len(pins):
+        raise line.Lost(f"this board has {len(state.board['pins'])} free pins and {len(pins)} are needed, take another board")
+    return " ".join(state.label(p) for p in pins)
+
+
+def find(log, state, pins=range(8)):
+    """probe.s on eight wires of a board whose parts say nothing"""
+    b, log.name, known, n = state.b, "find", 0, 0
+    print(f"put up to 8 wires of a 3.3 V board on {sockets(state, pins)} and join both grounds")
+    state.fresh()
+    for i, pin in enumerate(pins):
+        b.join(f"uio{i}", pin)
+    state.begin(state.build("probe"))
+    for kind in (1, 2, 3):                  # wires of a part are left alone from then on
+        for got in checks.search(state, kind, known, wait=30):
+            text = checks.part_in_words(state, got, pins)
+            log(text, got)
+            print(text, flush=True)
+            for i in range(2 if got[0] in (2, 4) else 4):
+                known |= 1 << (got[1] >> 4 * i & 15) & 255
+            n += 1
+    print(f"{n} parts found, raw log is {os.path.abspath(log.path)}")
+
+
 def follow(log, state, pins=(0, 1, 2, 3)):
     """nine.s on four wires of any device, until ctrl c"""
     b, port, log.name = state.b, state.port, "name"
     prog = checks.nine_program(state)
-    wires = " ".join(state.label(p) for p in pins)
-    print(f"put wires of a device on {wires}, join both grounds, and stop with ctrl c")
+    print(f"put wires of a device on {sockets(state, pins)}, join both grounds, and stop with ctrl c")
     while True:
         state.fresh()
         for i, pin in enumerate(pins):
@@ -249,6 +275,10 @@ def main():
         state.commit = os.environ.get("COMMIT") or about.get("commit")
         log("board", state.board["name"], "raspberry pi", here.name if here else "none")
         print(f"{kind}, {state.board['name']}, {here.name if here else 'no Raspberry Pi'}", flush=True)
+        if args.find:
+            find(log, state)
+            state.fresh()
+            return 0
         if args.name:
             follow(log, state)
         started = port.now()
@@ -269,7 +299,7 @@ def main():
     except KeyboardInterrupt:
         print(f"\nstopped by ctrl c, raw log is {os.path.abspath(log.path)}")
         return 0
-    except (line.Lost, OSError) as e:
+    except (line.Lost, checks.Fail, OSError) as e:
         log("stopped", traceback.format_exc())
         rows.append(("run", "failed", f"stopped, {e}"))
     finally:
