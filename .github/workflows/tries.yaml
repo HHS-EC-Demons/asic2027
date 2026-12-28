@@ -12,6 +12,10 @@ jobs:
   try:
     runs-on: ubuntu-26.04
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["4,36,0", "3,48,0", "3,40,2", "3,35,4", "2,56,0", "2,56,3", "0,56,3", "0,56,0", "net"]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -27,4 +31,4 @@ jobs:
         run: |
           mkdir -p ~/digits
           python digits/data.py ~/digits/all.npz
-      - run: python -u digits/tries.py ~/digits/all.npz
+      - run: python -u digits/tries.py ~/digits/all.npz "${{ matrix.part }}"

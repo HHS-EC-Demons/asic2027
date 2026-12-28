@@ -1,4 +1,4 @@
-"""compares fits which also tell drawings that are no digit, tries.py digits.npz"""
+"""compares ways to store weights and to tell drawings that are no digit, tries.py digits.npz part"""
 
 import sys
 import time
@@ -7,51 +7,101 @@ import numpy as np
 import torch
 from torch.nn.functional import cross_entropy
 
-import net
+import choose
 from chip import picked, zones
 from choose import Least
 from draw import Digits, drawn, odd, sets
+from net import through
 
 SHARE = {"letters": 0.2, "symbols": 0.2, "doodles": 0.2, "scribbles": 0.15, "side": 0.1, "words": 0.15}
 COPIES = {"letters": 24, "symbols": 2, "doodles": 2, "scribbles": 10, "side": 8, "words": 8}
+torch.set_num_threads(4)
+begin = time.time()
 
 
-class Sums(net.Sums):
-    """ten digits, and one bare number for all others"""
+class Sums(torch.nn.Module):
+    """ten digits, some sums for no digit, and one bare number for no digit, weights are a step times one of 2 to a power of bits levels"""
 
-    def __init__(self, n):
-        super().__init__(n)
+    def __init__(self, n, more, bits):
+        super().__init__()
+        self.w = torch.nn.Parameter(torch.randn(10 + more, n) * 0.05)
+        self.extra = torch.nn.Parameter(torch.zeros(10 + more))
         self.bar = torch.nn.Parameter(torch.zeros(1))
+        self.step = torch.nn.Parameter(torch.tensor(0.05))
+        self.top, self.on = (2 ** bits - 1) / 2 if bits else None, False
+
+    def near(self, v):
+        """nearest level, all lie between two whole numbers"""
+        return torch.clamp(torch.floor(v) + 0.5, -self.top, self.top)
+
+    def start(self):
+        if self.top is None:
+            return
+        self.on = True
+        w = self.w.detach()
+        steps = [w.abs().max() * k / 80 / self.top for k in range(6, 121)]
+        self.step.data = min(steps, key=lambda s: ((self.near(w / s) * s - w) ** 2).sum())
+
+    def weights(self):
+        w = self.w
+        if self.on:
+            s = through(self.step, self.step * (w.numel() * self.top) ** -0.5).abs() + 1e-6
+            v = torch.clamp(w / s, -self.top, self.top)
+            w = through(self.near(v), v) * s
+        return w
+
+    def split(self, x):
+        s = x @ self.weights().T + self.extra
+        return s[:, :10], torch.cat([s[:, 10:], self.bar.expand(len(x), 1)], 1)
 
     def forward(self, x):
-        return torch.cat([super().forward(x), self.bar.expand(len(x), 1)], 1)
+        digits, none = self.split(x)
+        return torch.cat([digits, none.logsumexp(1, True)], 1)
 
 
-def fit(x, y, weight, epochs=30, batch=4096, seed=1, rate=8e-3, decay=1e-4, smooth=0.02):
-    torch.manual_seed(seed)
-    x, y, weight = torch.from_numpy(x.astype(np.float32)), torch.from_numpy(y), torch.from_numpy(weight.astype(np.float32))
-    n = Sums(x.shape[1])
-    opt = torch.optim.AdamW([{"params": [n.w], "weight_decay": decay}, {"params": [n.extra, n.step, n.bar], "weight_decay": 0.0}], rate)
-    plan = torch.optim.lr_scheduler.OneCycleLR(opt, rate, total_steps=epochs * (len(x) // batch + 1), pct_start=0.1)
+class Net(torch.nn.Module):
+    """far more than our chip could hold, shows how much these dots can tell at all"""
+
+    def __init__(self):
+        super().__init__()
+        c = torch.nn.Conv2d
+        self.go = torch.nn.Sequential(c(1, 24, 3, padding=1), torch.nn.ReLU(), c(24, 48, 3, 2, 1), torch.nn.ReLU(), c(48, 64, 3, 2, 1), torch.nn.ReLU(),
+                                      torch.nn.Flatten(), torch.nn.Linear(1024, 128), torch.nn.ReLU(), torch.nn.Linear(128, 11))
+
+    def forward(self, x):
+        return self.go(x)
+
+    def split(self, x):
+        s = self(x)
+        return s[:, :10], s[:, 10:]
+
+
+def train(n, x, y, weight, epochs, batch, rate, start=None, decay=1e-4):
+    y, weight = torch.from_numpy(y), torch.from_numpy(weight.astype(np.float32))
+    opt = torch.optim.AdamW([{"params": [p for k, p in n.named_parameters() if k == "w" or "go" in k], "weight_decay": decay},
+                             {"params": [p for k, p in n.named_parameters() if k != "w" and "go" not in k], "weight_decay": 0.0}], rate)
+    plan = torch.optim.lr_scheduler.OneCycleLR(opt, rate, total_steps=epochs * (len(y) // batch + 1), pct_start=0.1)
     for epoch in range(epochs):
-        if epoch == epochs // 4:
+        if epoch == start:
             n.start()
-        for some in torch.randperm(len(x)).split(batch):
-            loss = (cross_entropy(n(x[some]), y[some], reduction="none", label_smoothing=smooth) * weight[some]).mean()
+        for some in torch.randperm(len(y)).split(batch):
+            loss = (cross_entropy(n(x(some)), y[some], reduction="none") * weight[some]).mean()
             opt.zero_grad()
             loss.backward()
             opt.step()
             plan.step()
-    return n.whole() | {"bar": round(float(n.bar.detach() / n.step.detach().abs()))}
+    return n
 
 
-def main(path):
-    begin = time.time()
+def pictures(rows):
+    return torch.from_numpy((rows[..., None] >> np.arange(15, -1, -1) & 1).astype(np.float32)[:, None])
+
+
+def main(path, part):
     d = Digits(path)
-    fit_, choose, test = sets(d)
+    fit_, choose_, test = sets(d)
     odd_fit, odd_test = odd(d)
-    print({k: len(v) for k, v in (odd_fit | {k + " test": v for k, v in odd_test.items()}).items()}, flush=True)
-    everyone = {name: np.concatenate([p[name] for p in (fit_, choose) if name in p]) for name in fit_ | choose}
+    everyone = {name: np.concatenate([p[name] for p in (fit_, choose_) if name in p]) for name in fit_ | choose_}
     rows, y, weight = drawn(d, everyone)
     rows, y, weight = [rows], [y], [weight]
     total, own = weight[0].sum(), len(y[0])
@@ -72,56 +122,69 @@ def main(path):
             times = max(1, 3000 // len(pick))
             z = [(d.rows(pick, 99 + 10 * k + turn, s, turn), pick) for turn in (0, 1, 2) for s in strengths for k in range(times if s else 1)]
             r = np.concatenate([a for a, _ in z])
-            out[name] = zones(r), np.concatenate([p for _, p in z]), r
+            out[name] = r, np.concatenate([p for _, p in z])
         return out
 
     good, bent, bad = seen(test, (0.0,)), seen(test, (1.0,)), seen(odd_test, (0.0, 1.0))
-    print("test drawings ready", round(time.time() - begin), "s", flush=True)
 
-    def tell(name, m, units, more=False):
-        w, extra = m["weights"], m["extra"]
-        def sums(z):
-            return picked(z, units).astype(np.int32) @ w.T + extra
-        mine = sums(x[:own]).max(1)
-        for part in (0.005, 0.01, 0.015, 0.02, 0.03):
+    def tell(name, split):
+        def sums(r):
+            with torch.no_grad():
+                out = [split(some) for some in np.array_split(r, len(r) // 20000 + 1)]
+            s, none = (torch.cat([o[i] for o in out]).numpy() for i in (0, 1))
+            return s.argmax(1), s.max(1) - none.max(1)
+        first, mine = sums(rows[:own])
+        others, theirs = sums(rows[own:])
+        for part in (0.005, 0.01, 0.015, 0.02):
             at = np.argsort(mine)
-            bar = mine[at][np.searchsorted(np.cumsum(weight[:own][at]), part * total)]
-            line = []
-            for kind in (good, bent):
-                named = {k: (s := sums(z), s.max(1) >= bar, s.argmax(1) == d.digit[p]) for k, (z, p, _) in kind.items()}
-                line.append(" ".join(f"{k} {100 * (up & r).mean():.1f}-{100 * (~up).mean():.1f}-{100 * (up & ~r).mean():.1f}" for k, (_, up, r) in named.items()))
-            caught = {k: (sums(z).max(1) < bar, p, r) for k, (z, p, r) in bad.items()}
-            print(f"{name} bar {bar} fitted {m['bar']}, right-refused-wrong as written {line[0]}, bent {line[1]}, caught",
-                  " ".join(f"{k} {100 * c.mean():.0f}" for k, (c, _, _) in caught.items()), flush=True)
-            if more and part == 0.015:
-                for k, (c, p, r) in caught.items():
-                    names = np.array(d.labels)[d.digit[p]]
-                    rate = sorted(((~c[names == n]).mean(), n) for n in set(names))[::-1][:24]
-                    print("  missed most,", k, " ".join(f"{n} {100 * v:.0f}" for v, n in rate), flush=True)
-                    some = np.nonzero(~c)[0][:: max(1, (~c).sum() // 9)][:9]
-                    for i in range(16):
-                        print("  ".join(format(int(r[j][i]), "016b").replace("0", ".").replace("1", "#") for j in some))
-                for kind in (good, bent):
-                    r = {k: (z, p, rows_) for k, (z, p, rows_) in kind.items()}
-                    z, p, rows_ = (np.concatenate([r[k][i] for k in ("web", "uji", "pen")]) for i in range(3))
-                    low = sums(z).max(1) < bar
-                    print("  refused by digit", " ".join(f"{k} {100 * low[d.digit[p] == k].mean():.1f}" for k in range(10)))
-                    some = np.nonzero(low)[0][:: max(1, low.sum() // 9)][:9]
-                    print("  ", d.digit[p][some])
-                    for i in range(16):
-                        print("  ".join(format(int(rows_[j][i]), "016b").replace("0", ".").replace("1", "#") for j in some))
+            one = np.full(10, mine[at][np.searchsorted(np.cumsum(weight[:own][at]), part * total)])
+            # a bar for each digit, where one more digit lost buys equally many others at all ten
+            best = None
+            for price in 1.3 ** np.arange(-4, 30):
+                bars, lost = np.zeros(10), 0
+                for k in range(10):
+                    a, b = first == k, others == k
+                    value = np.concatenate([mine[a], theirs[b]])
+                    gain = np.concatenate([-weight[:own][a] * price, weight[own:][b]])
+                    order = np.argsort(value)
+                    run = np.concatenate([[0], np.cumsum(gain[order])])
+                    i = run.argmax()
+                    bars[k] = value[order][i] if i < len(order) else np.inf
+                    lost += weight[:own][a][mine[a] < bars[k]].sum()
+                if best is None or abs(lost / total - part) < best[0]:
+                    best = abs(lost / total - part), bars, lost / total
+            for kind, bar in (("one bar ", one), ("ten bars", best[1])):
+                line = []
+                for group in (good, bent):
+                    out = []
+                    for k, (r, p) in group.items():
+                        named, up = sums(r)
+                        up = up >= bar[named]
+                        right = named == d.digit[p]
+                        out.append(f"{k} {100 * (up & right).mean():.1f}-{100 * (~up).mean():.1f}-{100 * (up & ~right).mean():.1f}")
+                    line.append(" ".join(out))
+                caught = {}
+                for k, (r, p) in bad.items():
+                    named, up = sums(r)
+                    caught[k] = 100 * (up < bar[named]).mean()
+                mean = np.mean([v for k, v in caught.items() if k != "near letters"])
+                print(f"RESULT {name}, {kind} at {part}, caught {mean:.1f}, " + " ".join(f"{k} {v:.0f}" for k, v in caught.items()) + f", as written {line[0]}, bent {line[1]}", flush=True)
+        print(name, round(time.time() - begin), "s", flush=True)
 
-    units = Least(x, y, weight).pick()
-    small = picked(x, units)
-    tell("digits alone", fit(small[:own], y[:own], weight[:own]), units)
-    for share in (0.5, 1.0, 2.0):
-        w = np.where(y == 10, weight * share, weight)
-        tell(f"share {share}", fit(small, y, w), units, share == 1.0)
-        print(round(time.time() - begin), "s", flush=True)
-    for name, args in (("smooth 0", {"smooth": 0.0}), ("long", {"epochs": 90, "batch": 2048}), ("long smooth 0", {"epochs": 90, "batch": 2048, "smooth": 0.0})):
-        tell(name, fit(small, y, weight, **args), units)
-        print(round(time.time() - begin), "s", flush=True)
+    if part == "net":
+        n = Net()
+        train(n, lambda some: pictures(rows[some.numpy()]), y, weight, 5, 512, 3e-3)
+        return tell("net", lambda r: n.split(pictures(r)))
+    least = Least(x, y, weight)
+    for plan in part.split():
+        bits, count, more = (int(v) for v in plan.split(","))
+        choose.ROWS = count
+        units = least.pick() if count < 56 else sorted(range(56), key=lambda u: (u % 4, u // 4))
+        small = torch.from_numpy(picked(x, units))
+        torch.manual_seed(1)
+        n = train(Sums(small.shape[1], more, bits), lambda some: small[some].float(), y, weight, 90, 2048, 8e-3, 22)
+        tell(f"{bits or 'free'} bits {count} rows {more} more sums", lambda r: n.split(torch.from_numpy(picked(zones(r), units).astype(np.float32))))
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main(sys.argv[1], sys.argv[2])
