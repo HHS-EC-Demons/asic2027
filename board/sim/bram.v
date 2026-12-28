@@ -201,3 +201,104 @@ module RAMB36E1 #(
   assign {DOPADOP[3], DOADO[31:24], DOPADOP[2], DOADO[23:16], DOPADOP[1], DOADO[15:8], DOPADOP[0], DOADO[7:0]} = qa[35:0];
   assign {DOPBDOP[3], DOBDO[31:24], DOPBDOP[2], DOBDO[23:16], DOPBDOP[1], DOBDO[15:8], DOPBDOP[0], DOBDO[7:0]} = hi;
 endmodule
+
+// one half of a block memory by its own pins, for a circuit which readback.py makes from a bitstream
+module half #(
+    parameter HALF = 0,
+    parameter READ_WIDTH_A = 0,  // 4, 9 or 18, or 36 for a word over both ports
+    parameter READ_WIDTH_B = 0,
+    parameter WRITE_WIDTH_A = 0,
+    parameter WRITE_WIDTH_B = 0,
+    parameter MODE_A = "WRITE_FIRST",
+    parameter MODE_B = "WRITE_FIRST"
+) (
+    input  wire        clk_a,
+    input  wire        clk_b,
+    input  wire        en_a,
+    input  wire        en_b,
+    input  wire        rst_a,
+    input  wire        rst_b,
+    input  wire [13:0] a,
+    input  wire [13:0] b,
+    input  wire [ 3:0] we_a,  // one for each 4 bits
+    input  wire [ 7:0] we_b,
+    input  wire [15:0] di_a,
+    input  wire [15:0] di_b,
+    input  wire [ 1:0] dip_a,
+    input  wire [ 1:0] dip_b,
+    output wire [15:0] do_a,
+    output wire [15:0] do_b,
+    output wire [ 1:0] dop_a,
+    output wire [ 1:0] dop_b
+);
+  // ninth bits in a word, then groups of 4 bits in a word
+  localparam PRA = READ_WIDTH_A / 9, PRB = READ_WIDTH_B / 9, PWA = WRITE_WIDTH_A / 9, PWB = WRITE_WIDTH_B / 9;
+  localparam RA = READ_WIDTH_A == 4 ? 1 : 2 * PRA, RB = READ_WIDTH_B == 4 ? 1 : 2 * PRB;
+  localparam WA = WRITE_WIDTH_A == 4 ? 1 : 2 * PWA, WB = WRITE_WIDTH_B == 4 ? 1 : 2 * PWB;
+  localparam TA = WRITE_WIDTH_A != 0 && MODE_A == "WRITE_FIRST", TB = WRITE_WIDTH_B != 0 && MODE_B == "WRITE_FIRST";
+  reg [3:0] mem[0:4095];
+  reg par[0:2047];
+  reg [31:0] qa, qb;
+  reg [3:0] pa, pb;
+  integer i;
+  initial begin
+    for (i = 0; i < 4096; i = i + 1) mem[i] = 4'd0;
+    for (i = 0; i < 2048; i = i + 1) par[i] = 1'b0;
+    qa = 0;
+    qb = 0;
+    pa = 0;
+    pb = 0;
+  end
+
+  // place of group i of a word, and its write enable
+  function [11:0] nib(input [13:0] at, input integer n, input integer k);
+    nib = at[13:2] & ~(n[11:0] - 12'd1) | k[11:0];
+  endfunction
+  function [10:0] bit9(input [13:0] at, input integer n, input integer k);
+    bit9 = at[13:3] & ~(n[10:0] - 11'd1) | k[10:0];
+  endfunction
+  function on_a(input integer k);
+    on_a = we_a[(a[3:2]&~(WA[1:0]-2'd1))|k[1:0]];
+  endfunction
+  function on_b(input integer k);
+    on_b = WB > 4 ? we_b[k[2:0]] : we_b[{1'b0, (b[3:2]&~(WB[1:0]-2'd1))|k[1:0]}];
+  endfunction
+  function ninth_a(input integer k);
+    ninth_a = we_a[{(a[3]&~(PWA[1]))|k[0], HALF[0]}];
+  endfunction
+  function ninth_b(input integer k);
+    ninth_b = PWB > 2 ? we_b[{k[1:0], HALF[0]}] : we_b[{1'b0, (b[3]&~(PWB[1]))|k[0], HALF[0]}];
+  endfunction
+  wire [31:0] da = {16'd0, di_a}, db = WRITE_WIDTH_B == 36 ? {di_b, di_a} : {16'd0, di_b};
+  wire [3:0] xa = {2'd0, dip_a}, xb = WRITE_WIDTH_B == 36 ? {dip_b, dip_a} : {2'd0, dip_b};
+
+  always @(posedge clk_a)
+    if (en_a) begin
+      for (i = 0; i < WA; i = i + 1) if (on_a(i)) mem[nib(a, WA, i)] <= da[4*i+:4];
+      for (i = 0; i < PWA; i = i + 1) if (ninth_a(i)) par[bit9(a, PWA, i)] <= xa[i];
+      if (rst_a) begin
+        qa <= 0;
+        pa <= 0;
+      end else if (WA == 0 || we_a == 0 || MODE_A != "NO_CHANGE") begin
+        for (i = 0; i < RA; i = i + 1) qa[4*i+:4] <= TA && on_a(i) ? da[4*i+:4] : mem[nib(a, RA, i)];
+        for (i = 0; i < PRA; i = i + 1) pa[i] <= TA && ninth_a(i) ? xa[i] : par[bit9(a, PRA, i)];
+      end
+    end
+
+  always @(posedge clk_b)
+    if (en_b) begin
+      for (i = 0; i < WB; i = i + 1) if (on_b(i)) mem[nib(b, WB, i)] <= db[4*i+:4];
+      for (i = 0; i < PWB; i = i + 1) if (ninth_b(i)) par[bit9(b, PWB, i)] <= xb[i];
+      if (rst_b) begin
+        qb <= 0;
+        pb <= 0;
+      end else if (WB == 0 || we_b == 0 || MODE_B != "NO_CHANGE") begin
+        for (i = 0; i < RB; i = i + 1) qb[4*i+:4] <= TB && on_b(i) ? db[4*i+:4] : mem[nib(b, RB, i)];
+        for (i = 0; i < PRB; i = i + 1) pb[i] <= TB && ninth_b(i) ? xb[i] : par[bit9(b, PRB, i)];
+      end
+    end
+  assign do_a = qa[15:0];
+  assign dop_a = pa[1:0];
+  assign do_b = READ_WIDTH_A == 36 ? qa[31:16] : qb[15:0];
+  assign dop_b = READ_WIDTH_A == 36 ? pa[3:2] : pb[1:0];
+endmodule
