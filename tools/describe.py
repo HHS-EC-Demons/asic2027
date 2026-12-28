@@ -546,3 +546,59 @@ class Maker:
         else:
             self.value(term[1])
             self.op("and y, 63", "mov z, y", "ld y, [z]")
+
+    # ---- a host ----
+    def fetch(self):
+        """values of a frame come from a host"""
+        def one(f):
+            for place in self.halves(f):
+                self.op("pull y, 0", f"st y, {place}")
+            self.step(self.run, f)
+            self.build(f)
+        for f in self.s.send:
+            if not f.name:
+                self.total(self.run)
+                self.op("mov y, x")
+                self.build(f)
+            elif f.times:
+                self.count(f)
+                self.before(self.run)
+                self.loop(f, lambda: one(f))
+            elif f.value is None:
+                one(f)
+            else:
+                self.step(self.run, f, constant=True)
+
+    def tell(self, fields):
+        """values of a frame go to a host"""
+        def one(f):
+            for place in self.halves(f):
+                self.op(f"ld y, {place}", "push 1, y")
+                self.path.append(("push",))
+        free = [f for f in fields if f.name and (f.times or f.value is None)]
+        for f in free:
+            if f.times:
+                self.count(f)
+                self.loop(f, lambda: one(f))
+            else:
+                one(f)
+        return bool(free)
+
+    # ---- both roles ----
+    def pause(self, clocks, act=""):
+        """so many clocks of real time from last event"""
+        n = ceil(clocks / WINDOW)
+        self.set("p", max(2, round(clocks / n)))
+        for k in chunks(n - 1):
+            self.drive(f"do {k} {{ p: }}", self.have["p"])
+        self.drive(f"do 1 {{ p: {act} }}", self.have["p"])
+
+    def play(self, speed):
+        """clocks our chip plays per clock while it catches up"""
+        self.op("mark uio0", f"rewind {speed}")
+        self.path.append(("speed", speed))
+
+    def frame(self, fields):
+        self.code.say_lead()
+        self.code.say_body()
+        self.give(fields)
