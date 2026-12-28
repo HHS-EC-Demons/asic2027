@@ -45,7 +45,8 @@ module arty #(
       .BOARD (1),
       .COMMIT(COMMIT)
   ) u_xc7 (
-      .clk100 (clk100),
+      .clk_in (clk100),
+      .clk    (),
       .rx     (rx),
       .tx     (tx),
       .clk25  (phy_clk),

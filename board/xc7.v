@@ -5,15 +5,19 @@
 
 `default_nettype none
 
-// clocks, reset and flash clock pin for artix 7 boards with a 100 mhz clock
+// clocks, reset and flash clock pin for artix 7 boards
 module xc7 #(
     parameter PINS = 64,
+    parameter IN = 100,  // mhz of clk_in
+    parameter PERIOD = 10.0,  // and its ns
     parameter MUL = 9,
     parameter DIV = 30,
+    parameter BAUD = 3000000,
     parameter [7:0] BOARD = 1,
     parameter [31:0] COMMIT = 32'd0
 ) (
-    input  wire            clk100,
+    input  wire            clk_in,
+    output wire            clk,
     input  wire            rx,
     output wire            tx,
     output reg             clk25,
@@ -22,17 +26,17 @@ module xc7 #(
     output wire [PINS-1:0] pin_out,
     output wire [PINS-1:0] pin_oe
 );
-  localparam KHZ = 100000 * MUL / DIV;
+  localparam KHZ = IN * 1000 * MUL / DIV;
 
-  wire fb, c, c50, clk, clk50, locked;
+  wire fb, c, c50, clk50, locked;
   PLLE2_BASE #(
-      .CLKIN1_PERIOD (10.0),
+      .CLKIN1_PERIOD (PERIOD),
       .DIVCLK_DIVIDE (1),
       .CLKFBOUT_MULT (MUL),
       .CLKOUT0_DIVIDE(DIV),
-      .CLKOUT1_DIVIDE(2 * MUL)
+      .CLKOUT1_DIVIDE(IN * MUL / 50)
   ) pll (
-      .CLKIN1  (clk100),
+      .CLKIN1  (clk_in),
       .RST     (1'b0),
       .PWRDWN  (1'b0),
       .CLKFBIN (fb),
@@ -65,7 +69,7 @@ module xc7 #(
   bench #(
       .PINS  (PINS),
       .KHZ   (KHZ),
-      .BIT   (KHZ / 3000),  // 3000000 baud
+      .BIT   (KHZ * 1000 / BAUD),
       .BOARD (BOARD),
       .COMMIT(COMMIT)
   ) u_bench (
