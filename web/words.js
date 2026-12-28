@@ -15,6 +15,7 @@ const SAYS = {
   listening: [["Four wires carry\nyour drawing\nto our chip", 0.5], ["Four wires carry\nyour drawing\nto our chip", 0.5]],
   arriving: [["Your drawing arrives dot by dot", 0.115], ["Your drawing\narrives\ndot by dot", 0.11]],
   naming: [["Wrong numbers drop out until one is left", 0.09], ["Wrong numbers\ndrop out until\none is left", 0.13]],
+  none: [["No number fits, so all ten drop out", 0.09], ["No number fits,\nso all ten\ndrop out", 0.13]],
   answering: [["Your drawing and our chip's answer", 0.34], ["Your drawing and\nour chip's answer", 0.62]],
   ending: [["We designed this\nfor a Jane Street\ncontest, and about\nfour winners\nbecome real chips", 0.53], ["We designed this\nfor a Jane Street\ncontest, and about\nfour winners\nbecome real chips", 0.53]],
 };
@@ -25,8 +26,14 @@ export class Words {
     for (const [name, [[, em]]] of Object.entries(SAYS)) this[name] = new Word(scene, "", { em, deep: 0, flat: ["draw", "number", "what", "answering", "ending"].includes(name) });
     this.title = [this.draw, this.number, this.what];
     this.all = [this.title, [this.listening], [this.arriving], [last], [this.naming], [this.answering], [this.ending]];
+    this.every = [...this.all.flat(), this.none];
     this.sheet = drape([LID], [-7, -7, 14, 14], 0.05, 0.7);
     this.rides = new Map(); // words on our die, each with its place and a roof below
+  }
+
+  // what stands beside our falling numbers, a drawing which is no digit leaves none of these
+  left(none) {
+    this.all[4] = [none ? this.none : this.naming];
   }
 
   // a goes to a visitor's right and b comes nearer, a tall window sees our board from its left side
@@ -41,7 +48,7 @@ export class Words {
       this[name].write(text);
       this[name].size(em, em * 0.1);
     }
-    const { draw, number, what, listening, arriving, naming, answering, ending } = this;
+    const { draw, number, what, listening, arriving, naming, none, answering, ending } = this;
     // our greeting lies on bare board, on a phone our wires run between its two halves
     const [from, to, front] = tall ? [-1.02, 0.96, 5.12] : [-1.25, -0.93, 8.7];
     draw.lay(this.at(from, front, 1), () => BARE);
@@ -51,7 +58,7 @@ export class Words {
     listening.lay(tall ? this.at(0, 2.2, 0.5) : this.at(-2.25, 2.1), this.sheet);
     answering.lay(tall ? this.at(0, -11.9, 0.5) : this.at(10.2, 2.7, 0.5), () => BARE);
     this.ride(arriving, tall ? this.at(-0.6, 1.62) : this.at(-0.7, 0.62));
-    this.ride(naming, tall ? this.at(0, 1.62, 0.5) : this.at(-0.75, 0.62));
+    for (const word of [naming, none]) this.ride(word, tall ? this.at(0, 1.62, 0.5) : this.at(-0.75, 0.62));
   }
 
   // letters lie on towers and move with them
@@ -68,7 +75,7 @@ export class Words {
   }
 
   act(dt, which, camera, height) {
-    const next = this.all[which] ?? [], words = this.all.flat(), old = words.filter((word) => !next.includes(word));
+    const next = this.all[which] ?? [], words = this.every, old = words.filter((word) => !next.includes(word));
     for (const word of old) word.show(false, dt);
     const free = !old.some((word) => word.mesh.visible); // so two sentences never cross
     for (const word of next) word.show(free, dt);

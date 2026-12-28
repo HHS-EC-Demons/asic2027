@@ -407,6 +407,7 @@ export class Stage {
     this.picture = -1;
     this.signals.load(story.wave);
     this.close.aim(story, reel);
+    this.words.left(story.none);
     reel.news = () => this.prepare();
     this.stir();
   }
@@ -568,9 +569,9 @@ export class Stage {
 
   // part of our story each scene repeats, from where to where, and a moment at which it stays once nobody moves anything
   span(scene) {
-    const { whole, name, named, done, end } = this.story, still = done + 1;
+    const { whole, name, named, none, done, end } = this.story, still = done + 1;
     return [[0, end, still], [0, LANDS, LANDS], [LANDS - 0.6, whole + 1.4, LANDS + 2], [whole, name - 0.2, whole + 0.5],
-      [name - 0.1, named + 1.6, named + 0.9], [0, still, still], [0, end, still]][scene];
+      [name - 0.1, named + 1.6, named + (none ? -1.2 : 0.9)], [0, still, still], [0, end, still]][scene];
   }
 
   // story time, each scene repeats its own part
