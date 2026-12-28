@@ -32,12 +32,13 @@ PACK := $(B)/bench_$(NAME).pyz
 SIM ?= world
 
 # checks of one simulation each, so four of these run at once
-core := memory,clock,loop,edges,reply,flash,phy,i2c,spi
+core := memory,clock,loop,edges,flash,phy,i2c,spi
 serial := serial,formats,rate,eeprom,flash-copy
 names := names
+nine := nine,reply
 digits := digits,listen,capture,jtag
 desk := loop,flash,usb
-SIMS := $(if $(filter desk,$(WIRES)),core digits desk,core serial names digits)
+SIMS := $(if $(filter desk,$(WIRES)),core nine digits desk,core serial names nine digits)
 
 # a table, and all of its raw log if a check failed
 show = s=$$?; cat $@; test $$s = 0 || cut -c 1-300 $(1); exit $$s

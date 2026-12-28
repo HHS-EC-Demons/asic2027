@@ -34,13 +34,15 @@ import asm  # noqa: E402
 PROGRAMS = {
     "uart_tx": [], "uart_rx": [], "uart_any_tx": [], "uart_any_rx": [], "uart_guess": [],
     "spi_ctrl": [], "spi_regs": [], "i2c_regs": [], "i2c_eeprom": [], "mdio_ctrl": [],
-    "flash_guess": [], "flash_plain": [], "identify": [], "number": [], "jtag_tap": [], "swd_target": [],
+    "flash_guess": [], "flash_plain": [], "identify": [], "nine": [], "number": [], "jtag_tap": [], "swd_target": [],
     "ds18b20": ["SAMPLE", "ANSWER", "LONG"],
     "dht22_sensor": ["START", "WAIT", "ANSWER", "LOW", "ZERO", "ONE"],
     "usb_kbd": ["BIT"], "ps2_host": ["HOLD"],
 }
 BAUDS = [921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600]
 RATES = {"uart_guess": 0, "identify": 36, "number": 36}     # data word of a table of bit rates
+NINE = [None, "uart", "spi", "i2c", "usb", "ethernet", "jtag", "swd", "ps/2", "can"]       # names of nine.s
+NINE_BAUDS = [1000000, 921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600]       # at 60 mhz
 
 # bridge pins every board has
 SERIAL_IN, SERIAL_OUT = 60, 61
@@ -859,6 +861,80 @@ def names(r):
             r.log("names", what, "said", got, "right" if ok else "wrong", "sent", data, "got", words)
             good, n = right.get(want[0], (0, 0))
             right[want[0]] = good + ok, n + 1
+    text = ", ".join(f"{k} {good} of {n}" for k, (good, n) in right.items())
+    need(all(good == n for good, n in right.values()), text)
+    return text
+
+
+def nine_uart(r, place):
+    wire, data = r.rnd.randrange(4), r.bytes(40)
+    baud = NINE_BAUDS[place] * r.b.khz // 60000
+    r.b.hear(f"uio{wire}", SERIAL_IN)
+    yield f"serial at {baud} baud on uio{wire}"
+    r.talk(data, baud)
+    yield ("uart", wire, wire, place, 0), list(data)
+
+
+def nine_flash(r, _):
+    order = r.rnd.sample(range(4), 4)
+    for wire, part in zip(order, ("cs", "sck", "mosi", "miso")):
+        r.b.hear(f"uio{wire}", FLASH[part])
+    r.b.show(FLASH["wp"], "high")
+    r.b.show(FLASH["hold"], "high")
+    pins = [FLASH[k] for k in ("cs", "mosi", "sck", "miso")]
+    r.b.part(*pins, [b"\0"])                    # first clocks after a load never reach this flash
+    cs, sck, mosi, _ = order
+    yield f"flash of this board, select uio{cs} clock uio{sck} data uio{mosi}"
+    frames = [b"\x9f\0\0\0", b"\x05\0", bytes([3, 0, r.rnd.randrange(256), r.rnd.randrange(256), 0, 0]), b"\x9f\0\0\0"]
+    frames = r.rnd.sample(frames, 4)
+    got = r.b.part(*pins, frames)
+    r.log("nine", "flash gave", [g.hex() for g in got])
+    need(all(g[1] in MAKERS for f, g in zip(frames, got) if f[0] == 0x9F), "flash gave no known maker")
+    yield ("spi", sck, mosi, cs + 20, 0), marked(frames)
+
+
+def nine_spi(r, mode):
+    order = r.rnd.sample(range(4), 4)
+    hz = r.rnd.choice([100000, 250000, 500000, 1000000])
+    frames = [bytes([r.rnd.randrange(2, 254), *r.bytes(r.rnd.randrange(4))]) for _ in range(5)]
+    cs, sck, mosi, miso = order
+    join_spi(r, f"uio{cs}", f"uio{mosi}", None, f"uio{sck}")
+    r.b.hear(f"uio{miso}", r.of_pi(9))
+    r.pi.spi(b"\0", hz, mode)                   # leaves a clock at its level of this mode
+    yield f"Raspberry Pi, spi mode {mode} at {hz // 1000} kHz, select uio{cs} clock uio{sck} data uio{mosi}"
+    for f in frames:
+        r.pi.spi(f, hz, mode)
+    yield ("spi", sck, mosi, cs + 20, int(mode in (1, 2))), marked(frames)
+
+
+def marked(frames):
+    """bytes as nine.s tells these, first one of each frame has bit 15 set"""
+    return [v | 0x8000 * (i == 0) for f in frames for i, v in enumerate(f)]
+
+
+@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 9 serial rates, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires")
+def nine(r):
+    turns = [(nine_uart, i) for i in (range(9) if r.real else r.rnd.sample(range(5), 2))]
+    turns += [(nine_flash, i) for i in range(r.few(4, 2))]
+    turns += [(nine_spi, i) for i in (range(4) if r.real else r.rnd.sample(range(4), 1)) if r.wired(8, 9, 10, 11)]
+    right = {}
+    for kind, i in turns:
+        r.fresh()
+        talk = kind(r, i)
+        what = next(talk)
+        prog = r.build("nine")
+        r.load(prog)
+        r.b.polynomial(1, 0x4CD1)
+        r.b.start()
+        want, data = next(talk)
+        got = r.b.drain(1, 2 + len(data), wait=r.port.long)
+        w = got[1] if len(got) > 1 else 0
+        said = w and (NINE[got[0]], (w >> 10 & 31) - 20, (w >> 5 & 31) - 20, w & 31, w >> 15)
+        ok = said == want and got[2:] == data
+        r.log("nine", what, "said", said, "right" if ok else "wrong", "sent", data, "got", got[2:])
+        name = {nine_uart: "serial", nine_flash: "flash", nine_spi: "Raspberry Pi"}[kind]
+        good, n = right.get(name, (0, 0))
+        right[name] = good + ok, n + 1
     text = ", ".join(f"{k} {good} of {n}" for k, (good, n) in right.items())
     need(all(good == n for good, n in right.values()), text)
     return text
