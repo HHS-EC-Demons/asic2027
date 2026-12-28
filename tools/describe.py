@@ -805,3 +805,58 @@ def clock(m):
     m.lines.append("feed:")
     m.op("mov io, zero", note="one word is one clock")
     m.op("jmp more")
+
+
+def hear_reply(m, off):
+    """a controller gets an answer, `off` tells how far its last event stands behind a last bit"""
+    s, c = m.s, m.code
+    a, b = s.after
+    m.op("mode tape")
+    m.have["mode"] = "tape"
+    if s.code == "clock":
+        m.path.append(("turn", c.T))
+        m.op("mov h, broken")
+        m.wire(**{"in": c.hear_on, "ck": c.watch})
+        c.lead(None)
+        for k in chunks(max(a - 1, 0)):
+            m.hear(f"do {k} {{ {c.take}: }}", k * c.t)
+    else:
+        m.path.append(("turn", (a - 0.25) * c.t - off))
+        window = (b + 1) * c.t + c.late - off
+        n = ceil(window / WINDOW)
+        m.wire(**{"in": c.hear_on, "ck": c.hear_on})
+        m.mode(*c.rx(*c.nrz(), want=c.low))
+        c.settle()
+        if n > 1:
+            m.op(f"mov z, {n}", "mov h, again")
+        else:
+            m.op("mov h, none")
+        m.mode(*c.rx(*c.nrz(), "limit", want=c.low))
+        m.set("q", round(window / n))
+        m.lines.append("wait:")
+        if not c.first:             # looks once more from here, now for bits
+            m.op("mark uio0")
+        m.hear(f"do 1 {{ {c.first or 'fall'}: }}", (a + b) / 2 * c.t, quiet=True)
+        m.op("mov h, broken")
+        if not c.first:
+            m.op(f"rewind {m.speed}")
+            m.hear("do 1 { now: }", 1)
+        c.lead(min(round(window / n) + 1000, 65000))
+        c.body()
+    m.take(s.reply, m.back)
+    c.finish()
+    if s.select and c.tail > c.t:
+        m.hear("do 1 { p: }", c.tail)
+    m.op("push 1, zero", note="a good answer, its values follow")
+    m.path.append(("push",))
+    m.tell(s.reply)
+    m.op("jmp over")
+    m.path.append(("end",))
+    if s.code != "clock":
+        if n > 1:
+            m.label("again")
+            m.op("dec z, wait")
+        m.label("none", "no answer")
+        m.op("mov y, 2", "push 1, y", "jmp over")
+    m.label("broken", "a broken answer")
+    m.op("mov y, 1", "push 1, y")
