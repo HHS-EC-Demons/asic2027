@@ -17,13 +17,27 @@ import records
 import replay
 
 
-def edges(levels, rate, a, b, wires, most=90):
-    """changes from sample a to b, as microseconds since a last one with all levels after"""
+def edges(levels, rate, a, b, wires, most):
+    """changes from sample a to b, first as levels of a program's wires with microseconds since a last change"""
     a, b = max(0, a), min(len(levels), b)
-    at = a + numpy.flatnonzero(levels[a + 1:b] != levels[a:b - 1]) + 1
-    gaps = numpy.diff(numpy.concatenate([[a], at])) * 1e6 / rate
-    return f"{a / rate * 1e3:.4f} ms {levels[a] & (1 << wires) - 1:0{wires}b}, " + " ".join(
-        f"{g:.4g}:{levels[i] & (1 << wires) - 1:0{wires}b}" for g, i in list(zip(gaps, at))[:most]) + (f" and {len(at) - most} more" if len(at) > most else "")
+    some = sum((levels[a:b] >> w & 1) << i for i, w in enumerate(wires))
+    at = numpy.flatnonzero(some[1:] != some[:-1]) + 1
+    gaps = numpy.diff(numpy.concatenate([[0], at]))
+    more = f" and {len(at) - most} more" if len(at) > most else ""
+    if len(wires) == 1:
+        return f"{a / rate * 1e3:.4f} ms, level {some[0]}, samples of {1e6 / rate:.4g} us in each pulse " + " ".join(map(str, gaps[:most])) + more
+    return f"{a / rate * 1e3:.4f} ms {some[0]:0{len(wires)}b}, " + " ".join(f"{g * 1e6 / rate:.4g}:{some[i]:0{len(wires)}b}" for g, i in list(zip(gaps, at))[:most]) + more
+
+
+def told(play, words):
+    """which of our words completed each message"""
+    if len(words) > 6000:
+        n = max(1, len(play.read(words)))
+        return [min(len(words) - 1, (i + 1) * len(words) // n - 1) for i in range(n)]
+    out = []
+    for k in range(len(words)):
+        out += [k] * (len(play.read(words[:k + 1])) - len(out))
+    return out
 
 
 def main():
@@ -36,6 +50,7 @@ def main():
     p.add_argument("--after", type=float, default=2.0)
     p.add_argument("--rest", type=float, default=0.1)
     p.add_argument("--most", type=int, default=3)
+    p.add_argument("--edges", type=int, default=90)
     args = p.parse_args()
     chosen = [c for c in choose.cases(*args.files, known.LISTEN) if c.decoder in known.LISTEN]
     theirs = json.loads(pathlib.Path(args.theirs).read_text()) if args.theirs else {}
@@ -55,13 +70,16 @@ def main():
         replay.play = spy
         for play in known.LISTEN[case.decoder](case, levels, record.rate, at):
             _, got = known.played(args, play, levels, record.rate, at)
-            moments = [c for c, _ in spy.words[0]]
-            print("==", case.path, play.program, list(case.wires), len(play.want), "want", len(got), "got", len(moments), "words")
+            clocks, words = [c for c, _ in spy.words[0]], [w for _, w in spy.words[0]]
+            print("==", case.path, play.program, list(case.wires), len(play.want), "want", len(got), "got", len(words), "words")
+            ends, wires = told(play, words), [at[w] for w in play.pads.values() if not isinstance(w, int)]
+
+            def sample(i):
+                """when our chip told message i"""
+                return 0 if i < 0 else len(levels) if i >= len(ends) else int((clocks[ends[i]] / known.CLK - play.dark) * play.speed * record.rate)
             for op, a, b, c, d in [o for o in difflib.SequenceMatcher(None, play.want, got, autojunk=False).get_opcodes() if o[0] != "equal"][:args.most]:
-                share = len(moments) / max(1, len(got))         # words of a chip for each word told
-                near = [int((moments[min(len(moments) - 1, max(0, int(k * share)))] / known.CLK - play.dark) * play.speed * record.rate) for k in (c - 1, d + 1)]
                 print(op, a, b, "sigrok", play.want[max(0, a - 1):b + 1][:8], "ours", got[max(0, c - 1):d + 1][:8])
-                print("  ", edges(levels, record.rate, near[0] - int(record.rate * 2e-3 * (c < 1)), near[1] + 20, len(at)))
+                print("  ", edges(levels, record.rate, sample(c - 1), sample(d) + 20, wires, args.edges))
         replay.play = real
 
 
