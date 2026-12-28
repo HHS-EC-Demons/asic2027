@@ -63,29 +63,76 @@ def i2c(levels, rate, at, options):
     return {"sda": out}, sum(c == "warning" for c, _ in said)
 
 
-# what to run for protocols whose bytes are not compared yet, classes of whole things and of errors
-COUNTED = {
-    "usb": ("usb_packet", "sync-err crc5-err crc16-err packet-err packet-invalid", r"^packet-(?!err|invalid)"),
-    "can": ("can", "warning", "^id$"),
-    "jtag": ("jtag", "", "^bitstring-tdi$"),
-    "swd": ("swd", "", "^(read|write)$"),
-    "ps2": ("ps2", "parity-err", "^word$"),
-}
+PIDS = {"OUT": 0xE1, "IN": 0x69, "SOF": 0xA5, "SETUP": 0x2D, "DATA0": 0xC3, "DATA1": 0x4B, "DATA2": 0x87, "MDATA": 0x0F,
+        "ACK": 0xD2, "NAK": 0x5A, "STALL": 0x1E, "NYET": 0x96, "PRE": 0x3C, "SPLIT": 0x78, "PING": 0xB4}
 
 
-def count(kind, levels, rate, at, options):
-    shown, errors, whole = COUNTED[kind]
-    call = called("usb_signalling" if kind == "usb" else kind, at, options)
-    if kind == "usb":
-        call += ",usb_packet" + "".join(f":signalling={v}" for k, v in options.items() if k == "signalling" and v != "automatic")
-    said = sigrok(levels, rate, call, shown)
-    return {"any": [1 for c, _ in said if re.match(whole, c)]}, sum(c in errors.split() for c, _ in said)
+def usb(levels, rate, at, options):
+    """packets without checksums"""
+    call = called("usb_signalling", at, options) + ",usb_packet"
+    call += "".join(f":signalling={v}" for k, v in options.items() if k == "signalling" and v != "automatic")
+    said = sigrok(levels, rate, call, "usb_packet=pid:framenum:addr:ep:data:sync-err:crc5-err:crc16-err:packet-invalid")
+    out, bad = [], 0
+    for c, text in said:
+        last = text.split()[-1]
+        if c == "pid" and last in PIDS:
+            out.append(0x8000 | PIDS[last])
+        elif c == "data":
+            out.append(int(last, 16))
+        elif c in ("framenum", "addr", "ep"):
+            out.append({"framenum": "frame", "addr": "address", "ep": "endpoint"}[c] + f" {last}")
+        else:
+            bad += 1
+    return {"any": out}, bad
+
+
+def can(levels, rate, at, options):
+    """an id with bit 15 on, then data"""
+    said = sigrok(levels, rate, called("can", at, options), "can=id:full-id:data:warning")
+    out = []
+    for c, text in said:
+        if c == "id":
+            out.append(0x8000 | int(re.search(r"\d+", text)[0]))
+        elif c == "full-id":
+            out[-1:] = [f"long id {re.search(r'[0-9]+', text)[0]}"]
+        elif c == "data":
+            out.append(int(text.split()[-1], 16))
+    return {"any": out}, sum(c == "warning" for c, _ in said)
+
+
+def jtag(levels, rate, at, options):
+    """first 32 bits after each reset, which are an id if first of these is high"""
+    out, fresh = [], False
+    for c, text in sigrok(levels, rate, called("jtag", at, options), "jtag=test-logic-reset:bitstring-tdo"):
+        if c == "test-logic-reset":
+            fresh = True
+            continue
+        m = re.match(r"DR TDO: ([01]+)", text)
+        if m and fresh and len(m[1]) >= 32 and m[1][-1] == "1":
+            v = int(m[1], 2)
+            out += [v & 0xFFFF, v >> 16 & 0xFFFF]
+        fresh = False
+    return {"any": out}, 0
+
+
+def swd(levels, rate, at, options):
+    """data of reads and writes, low half first"""
+    out = []
+    for _, text in sigrok(levels, rate, called("swd", at, options), "swd=data"):
+        v = int(text, 16)
+        out += [v & 0xFFFF, v >> 16]
+    return {"any": out}, 0
+
+
+def ps2(levels, rate, at, options):
+    said = sigrok(levels, rate, called("ps2", at, options), "ps2=word:parity-err")
+    return {"any": [int(t.split()[-1], 16) for c, t in said if c == "word"]}, sum(c != "word" for c, _ in said)
 
 
 def sent(kind, levels, rate, at, options):
     """what each data wire carried, and how often a decoder complains"""
-    return {"uart": uart, "spi": spi, "i2c": i2c}[kind](levels, rate, at, options) if kind in ("uart", "spi", "i2c") \
-        else count(kind, levels, rate, at, options)
+    return {"uart": uart, "spi": spi, "i2c": i2c, "usb": usb, "can": can, "jtag": jtag, "swd": swd, "ps2": ps2}[kind](
+        levels, rate, at, options)
 
 
 Kept = collections.namedtuple("Kept", "missing wrong extra")
