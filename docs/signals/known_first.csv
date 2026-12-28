@@ -5,6 +5,18 @@ am230x/am2301/am2301_24mhz.sr,am230x,signals/dht_tap.s,,,5,0,0,0,0,1.898,1199506
 am230x/am2301/am2301_250khz.sr,am230x,signals/dht_tap.s,,,15,0,0,0,0,6.002,366203344,4000.0,,,,52298077564
 am230x/am2301/am2301_500khz.sr,am230x,signals/dht_tap.s,,,10,0,0,0,0,2.895,179757136,2000.0,,,,52298077564
 am230x/am2302/am2302_1mhz.sr,am230x,signals/dht_tap.s,,,5,0,0,0,0,0.079,10800400,1000.0,,,,52298077564
+am230x/am2302/tests/am2302_1mhz_200s.sr,am230x,signals/dht_tap.s,,,15,0,0,0,0,6.002,366203344,1000.0,,,,52315113146
+am230x/am2302/tests/am2302_1mhz_3samples.sr,am230x,signals/dht_tap.s,,,15,0,0,0,0,4.934,302095120,1000.0,,,,52315113146
+am230x/am2302/tests/am2302_1mhz_delay0us_50ms_low.sr,am230x,signals/dht_tap.s,sigrok finds nothing,,0,0,0,55,0,4.989,305423824,1000.0,,,sigrok [] ours [1  192  0],52315113146
+am230x/am2302/tests/am2302_1mhz_delay1s.sr,am230x,signals/dht_tap.s,,,25,0,0,0,0,6.002,366203344,1000.0,,,,52315113146
+am230x/am2302/tests/am2302_1mhz_delay2000us_1ms_low.sr,am230x,signals/dht_tap.s,,,15,0,0,0,0,4.264,261950608,1000.0,,,,52315113146
+am230x/am2302/tests/am2302_1mhz_delay2000us_200us_low.sr,am230x,signals/dht_tap.s,sigrok finds nothing,,0,0,0,0,0,6.002,366203344,1000.0,,,,52315113146
+am230x/am2302/tests/am2302_1mhz_delay2000us_20ms_low.sr,am230x,signals/dht_tap.s,,,10,0,0,0,0,3.098,191935696,1000.0,,,,52315113146
+am230x/am2302/tests/am2302_1mhz_delay2000us_300us_low.sr,am230x,signals/dht_tap.s,sigrok finds nothing,,0,0,0,0,0,6.002,366203344,1000.0,,,,52315113146
+am230x/am2302/tests/am2302_1mhz_delay2000us_500us_low.sr,am230x,signals/dht_tap.s,sigrok finds nothing,,0,0,0,0,0,4.42,271290448,1000.0,,,,52315113146
+am230x/am2302/tests/am2302_1mhz_delay2000us_50ms_low.sr,am230x,signals/dht_tap.s,,,10,0,0,0,0,3.422,211384144,1000.0,,,,52315113146
+am230x/am2302/tests/am2302_1mhz_delay250us.sr,am230x,signals/dht_tap.s,,,30,0,0,20,0,4.863,297890128,1000.0,,,sigrok [] ours [213  206  210],52315113146
+am230x/am2302/tests/am2302_1mhz_delay500us.sr,am230x,signals/dht_tap.s,,,40,0,0,0,0,6.002,366203344,1000.0,,,,52315113146
 am230x/am2303/am2303_1mhz.sr,am230x,signals/dht_tap.s,,,5,0,0,0,0,0.058,9554512,1000.0,,,,52298077564
 am230x/am2320/am2320_1mhz.sr,am230x,signals/dht_tap.s,,,5,0,0,0,0,0.059,9649360,1000.0,,,,52298077564
 am230x/am2321/am2321_1mhz.sr,am230x,signals/dht_tap.s,,,5,0,0,0,0,0.053,9249424,1000.0,,,,52298077564
@@ -14,6 +26,7 @@ am230x/dht11/dht11_1mhz.sr,am230x,signals/dht_tap.s,,,10,0,0,0,0,3.11,192668176,
 am230x/dht11/dht11_24mhz.sr,am230x,signals/dht_tap.s,,,5,0,0,0,0,1.577,100675792,41.7,,,,52298077564
 am230x/dht11/dht11_250khz.sr,am230x,signals/dht_tap.s,,,10,0,0,5,0,6.002,366203344,4000.0,,,sigrok [] ours [25  61],52298077564
 am230x/dht11/dht11_500khz.sr,am230x,signals/dht_tap.s,,,10,0,0,0,0,3.247,200909392,2000.0,,,,52298077564
+am230x/rht03/rht03_4mhz.sr,am230x,signals/dht_tap.s,,,5,0,0,0,0,0.047,8903440,250.0,,,,52315113146
 caliper/caliper-123.45mm.sr,caliper,programs/caliper_rx.s,,,14,0,0,0,0,1.0,66081552,,,,,52270243091
 caliper/caliper-1mm.sr,caliper,programs/caliper_rx.s,,,13,0,0,0,0,1.0,66081552,,,,,52270243091
 caliper/caliper0.0005in.sr,caliper,programs/caliper_rx.s,,,14,0,0,0,0,0.961,63765840,,,,,52270243091
@@ -42,12 +55,20 @@ can/microchip_mcp2515dm-bm/mcp2515dm-bm-125kbits_bus_load_50percent.sr,can,progr
 can/microchip_mcp2515dm-bm/mcp2515dm-bm-125kbits_bus_load_75percent.sr,can,programs/can.s,,,408,0,0,0,0,2.002,126281232,,,,,52270243091
 can/microchip_mcp2515dm-bm/mcp2515dm-bm-125kbits_extmsg_11223344_7bytes.sr,can,programs/can.s,,,32,0,0,0,0,2.002,126281232,,,,,52270243091
 can/microchip_mcp2515dm-bm/mcp2515dm-bm-125kbits_msg_222_5bytes.sr,can,programs/can.s,,,18,0,0,0,0,2.002,126281232,,,,,52270243091
+can/nmea2000/lowrance_ep_60r_garmin_gps_17x/nmea2000_fuel_flow_gps.sr,can,programs/can.s,,yes,1299,714,7,0,0,2.002,126281232,2000.0,,,sigrok ['long id 166199808'  'long id 167248136'  152] ours [],52315113146
 can/nmea2000/lowrance_ep_60r_garmin_gps_17x/nmea2000_fuel_flow_gps_snippet.sr,can,programs/can.s,,,1299,714,7,0,0,2.002,126281232,,,,sigrok ['long id 166199808'  'long id 167248136'  152] ours [],52270243091
 cec/tv_sony_amp_denon_switch_off_seq.sr,cec,signals/cec_tap.s,,,43,0,0,0,0,6.002,366205136,1000.0,,,,52298077564
 cec/tv_sony_amp_denon_switch_on_seq.sr,cec,signals/cec_tap.s,,,195,0,0,0,0,6.002,366205136,1000.0,,,,52298077564
 cec/tv_sony_amp_yamaha_arc_handshake.sr,cec,signals/cec_tap.s,,,35,0,0,0,0,6.002,366205136,1000.0,,,,52298077564
 cec/tv_sony_amp_yamaha_switch_off_seq.sr,cec,signals/cec_tap.s,,,12,0,0,0,0,6.002,366205136,1000.0,,,,52298077564
 cec/tv_sony_amp_yamaha_switch_on_seq.sr,cec,signals/cec_tap.s,,,165,0,0,0,0,6.002,366205136,1000.0,,,,52298077564
+dali/rako_rsrdali/rako_rsrdali_query_ballast.sr,dali,signals/dali_tap.s,,,18,0,0,0,0,0.389,29423504,10000.0,,,,52315113146
+dcf77/pollin_dcf1_module/dcf77_120s.sr,dcf77,programs/dcf77_rx.s,,,1,1,0,0,1,100.625,12136400,1000.0,,,sigrok ['23:49 9.1.24'] ours [],52315113146
+dcf77/pollin_dcf1_module/dcf77_1800s.sr,dcf77,programs/dcf77_rx.s,,,16,6,0,0,2,1799.53,114070736,1000.0,,,sigrok ['01:32 10.1.12'  '01:34 10.1.12'  '01:43 10.1.12'] ours [],52315113146
+dcf77/pollin_dcf1_module/dcf77_20s.sr,dcf77,programs/dcf77_rx.s,sigrok finds nothing,,0,0,0,0,0,19.911,7293584,1000.0,,,,52315113146
+dcf77/pollin_dcf1_module/dcf77_480s.sr,dcf77,programs/dcf77_rx.s,,,1,0,0,0,0,175.101,16605008,250.0,,,,52315113146
+dcf77/pollin_dcf1_module/dcf77_480s_interrupted.sr,dcf77,programs/dcf77_rx.s,,,2,2,0,0,2,479.377,34861520,1000.0,,,sigrok ['00:21 10.1.12'  '00:22 10.1.12'] ours [],52315113146
+dcf77/pollin_dcf1_module/dcf77_480s_pon_interrupted.sr,dcf77,programs/dcf77_rx.s,,,2,2,0,0,2,441.299,32576912,1000.0,,,sigrok ['10:42 24.2.22'  '33:35 21.2.24'] ours [],52315113146
 dsi/rako_wda-600/rako_wda-600_dsi.sr,dsi,programs/dsi_gear.s,,,39,0,0,0,0,1.0,66084368,,,,,52270243091
 rfid/em4100/rdm630/em4100_010784f221_card.sr,em4100,programs/em4100_read.s,,,16,16,0,0,16,0.557,39537488,,,,sigrok ['010784F221'  '010784F221'  '010784F221'] ours [],52270243091
 rfid/em4100/rdm630/em4100_01092ade55_keyfob.sr,em4100,programs/em4100_read.s,,,7,7,0,0,7,0.264,21924176,,,,sigrok ['01092ADE55'  '01092ADE55'  '01092ADE55'] ours [],52270243091
@@ -65,6 +86,10 @@ rfid/em4102/rdm630/em4102_24003dab13_card.sr,em4100,programs/em4100_read.s,,,10,
 rfid/em4102/rdm630/em4102_24003e8ad1_card.sr,em4100,programs/em4100_read.s,,,17,17,0,0,17,0.623,43469840,,,,sigrok ['24003E8AD1'  '24003E8AD1'  '24003E8AD1'] ours [],52270243091
 rfid/fk4100/rdm630/fk4100_29004e292a_card.sr,em4100,programs/em4100_read.s,,,12,12,0,0,12,0.426,31677392,,,,sigrok ['29004E292A'  '29004E292A'  '29004E292A'] ours [],52270243091
 rfid/fk4100/rdm630/fk4100_29004f72fb_card.sr,em4100,programs/em4100_read.s,,,11,11,0,0,11,0.426,31673552,,,,sigrok ['29004F72FB'  '29004F72FB'  '29004F72FB'] ours [],52270243091
+flexray/arbitrary_traffic/flexray_2s16_0d_one_cycle.sr,flexray,signals/flexray_tap.s,,,2,0,0,0,0,0.0,6102352,10.0,,,,52315113146
+flexray/arbitrary_traffic/flexray_2s16_1d2_one_cycle.sr,flexray,signals/flexray_tap.s,,,3,0,0,0,0,0.0,6108496,10.0,,,,52315113146
+flexray/arbitrary_traffic/flexray_ab_2s16_0d_one_cycle.sr,flexray,signals/flexray_tap.s,,,2,0,0,0,0,0.0,6102352,10.0,,,,52315113146
+flexray/arbitrary_traffic/flexray_coldstart_2s16_3d_multiple_cycles.sr,flexray,signals/flexray_tap.s,,,32,0,0,0,0,0.042,8616400,10.0,,,,52315113146
 i2c/a2_dummy_write/a2_dummy_write.sr,i2c,signals/i2c_tap.s,,,4777,0,0,0,0,2.002,126202832,,,,,52270243091
 i2c/crypto/microchip_atsha204a/atecc508a_snippet.sr,i2c,signals/i2c_tap.s,sigrok finds nothing,,0,0,0,0,0,1.802,114202832,,,,,52270243091
 i2c/crypto/microchip_atsha204a/atsha204a_snippet.sr,i2c,signals/i2c_tap.s,,,916,0,0,0,0,1.0,66082832,,,,,52270243091
@@ -209,6 +234,8 @@ i2c/wii_nunchuk/wii_nunchuk_orientation_horizontal_right.sr,i2c,signals/i2c_tap.
 i2c/wii_nunchuk/wii_nunchuk_orientation_vertical_bottom.sr,i2c,signals/i2c_tap.s,,,7,0,0,0,0,1.205,78356816,,,,,52270243091
 i2c/wii_nunchuk/wii_nunchuk_orientation_vertical_top.sr,i2c,signals/i2c_tap.s,,,7,0,0,0,0,1.217,79120208,,,,,52270243091
 i2c/wii_nunchuk/wii_nunchuk_set_reg.sr,i2c,signals/i2c_tap.s,,,2,0,0,0,0,1.113,72890000,,,,,52270243091
+i2s/2ch-32bit-8khz/2ch-32bit-8khz-no-samplerate.sr,i2s,,no rate,,,,,,,,,,,,,52315113146
+i2s/2ch-32bit-8khz/2ch-32bit-8khz.sr,i2s,signals/i2s_tap.s,,,16932,0,0,0,0,1.059,69600336,83.3,,,,52315113146
 ir/nec/extended/unknown_ceiling_light.sr,ir_nec,programs/nec_rx.s,,,11,0,0,0,0,3.999,246030608,,,,,52270243091
 ir/nec/hama_8in1/tv_matsui_0001/tv_matsui_0001_button_av_hold.sr,ir_nec,programs/nec_rx.s,,,7,0,0,0,0,1.813,114891344,,,,,52270243091
 ir/nec/hama_8in1/tv_matsui_0001/tv_matsui_0001_button_mute_hold_3x.sr,ir_nec,programs/nec_rx.s,,,14,0,0,0,0,3.009,186645008,,,,,52270243091
@@ -217,6 +244,8 @@ ir/nec/hama_8in1/tv_matsui_0001/tv_matsui_0001_button_power_hold_3x.sr,ir_nec,pr
 ir/nec/hama_8in1/tv_matsui_0001/tv_matsui_0001_buttons_1234567890_hold.sr,ir_nec,programs/nec_rx.s,,,34,0,0,0,0,6.002,366210512,,,,,52270243091
 ir/nec/hama_8in1/tv_matsui_0001/tv_matsui_0001_buttons_programupdown_hold.sr,ir_nec,programs/nec_rx.s,,,9,0,0,0,0,2.948,182942288,,,,,52270243091
 ir/nec/hama_8in1/tv_matsui_0001/tv_matsui_0001_buttons_volumeupdown_hold.sr,ir_nec,programs/nec_rx.s,,,14,0,0,0,0,2.446,152868368,,,,,52270243091
+ir/nec/joy-it_sbc-irc01/joy_it_sbc_irc01_all.sr,ir_nec,programs/nec_rx.s,,,21,0,0,0,0,6.002,366810512,1000.0,,,,52315113146
+ir/nec/joy-it_sbc-irc01/joy_it_sbc_irc01_enter_no_repeat.sr,ir_nec,programs/nec_rx.s,,,5,0,0,0,0,4.785,293768336,1000.0,,,,52315113146
 ir/rc-5/hama_8in1/vcr_philips_0082_button1_hold.sr,ir_rc5,programs/rc5_rx.s,,,17,1,0,0,0,1.886,119254544,,,,,52270243091
 ir/rc-5/hama_8in1/vcr_philips_0082_button1_hold_one_bogus_packet.sr,ir_rc5,programs/rc5_rx.s,,,4,1,0,0,0,0.806,54445712,,,,,52270243091
 ir/rc-5/hama_8in1/vcr_philips_0082_button2_hold.sr,ir_rc5,programs/rc5_rx.s,,,17,1,0,0,0,1.865,118011344,,,,,52270243091
@@ -263,10 +292,20 @@ onewire/owfs/ds18b20.sr,onewire_link,signals/onewire_tap.s,,,752,0,0,54,0,0.738,
 onewire/owfs/ds28ea00.sr,onewire_link,signals/onewire_tap.s,,,389,0,0,1,0,1.094,71715216,1000.0,,,,52298077564
 onewire/owfs/owdir.sr,onewire_link,signals/onewire_tap.s,,,404,0,0,0,0,0.06,9658704,1000.0,,,,52298077564
 onewire/sockit_owm/onewire.sr,onewire_link,signals/onewire_tap.s,,,2188,193,3,194,0,4.0,246085392,125.0,,,,52298077564
+ook/for_x_secs/oregon_12s.sr,ook,signals/ook_tap.s,,,1,0,0,0,0,6.002,366206928,40000.0,,,,52315113146
+ook/oregon/bthr968/oregon_bthr968.sr,ook,signals/ook_tap.s,,,1,0,0,0,0,0.246,20827728,40000.0,,,,52315113146
+ook/oregon/pcr800/oregon_pcr800.sr,ook,signals/ook_tap.s,,,1,0,0,0,0,0.12,13299024,40000.0,,,,52315113146
+ook/oregon/thgn800/oregon_thgn800.sr,ook,signals/ook_tap.s,,,1,0,0,0,0,0.106,12475728,40000.0,,,,52315113146
+ook/oregon/wgr800/oregon_wgr800.sr,ook,signals/ook_tap.s,,,1,0,0,0,0,0.116,13018128,40000.0,,,,52315113146
+pjon/pjdl/pjon-pjdl-glitch-and-ack-and-failed-ack.sr,pjdl,programs/pjdl_rx.s,,,6,1,0,0,0,0.094,11736928,250.0,,,,52315113146
+pjon/pjdl/pjon-pjdl-incomplete-frame-missing-ack-repetitive.sr,pjdl,programs/pjdl_rx.s,,,41,6,0,0,0,0.699,48058528,250.0,,,sigrok ['SYNC'  'SHORT'] ours [],52315113146
 ps2/keyboard/ps2_keyboard_asdfgh.sr,ps2,programs/ps2_host.s,,,16,0,0,0,0,2.002,126215120,,,,,52270243091
 ps2/keyboard/ps2_keyboard_asdfgh_no_inhibit.sr,ps2,programs/ps2_host.s,,,18,0,0,0,0,1.853,117246032,,,,,52270243091
 qi/gpmq8005a-nexus5/gpmq8005a-nexus5.sr,qi,programs/qi_charger.s,,,72,0,0,0,0,5.0,306091024,,,,,52270243091
 qi/noname-samsung5/noname-samsung5.sr,qi,programs/qi_charger.s,,,64,0,0,0,0,4.0,246091024,,,,,52270243091
+rc/pt2262/maplin_l95ar/maplin_l95ar_a_b_c_d_on.sr,rc_encode,signals/remote_tap.s,,,32,0,7,0,0,6.002,366208208,10000.0,,,sigrok ['0f0f0f111UUU'  '0U0UUf111UUU'  '0f0UUU111UUU'] ours ['0f0f0f1111ff'  '0f0f0f1111ff'  '0f0f0f1111ff'],52315113146
+rc/pt2262/maplin_l95ar/maplin_l95ar_single_a.sr,rc_encode,signals/remote_tap.s,,,1,0,0,0,0,0.039,8405456,10000.0,,,,52315113146
+rc/pt2262/maplin_l95ar/maplin_l95ar_three_a.sr,rc_encode,signals/remote_tap.s,,,3,0,0,0,0,0.12,13264784,10000.0,,,,52315113146
 led/ws2812b_neopixel24/ws2812b_neopixel24_24mhz.sr,rgb_led_ws281x,programs/ws2812_rx.s,,,61749,0,0,0,0,1.497,95896528,41.7,,,,52298077564
 led/ws2812b_neopixel24/ws2812b_neopixel24_4mhz_snippet.sr,rgb_led_ws281x,programs/ws2812_rx.s,,,432,0,0,0,0,0.01,6684112,250.0,,,,52298077564
 led/ws2812b_neopixel24/ws2812b_neopixel24_4mhz_verylong.sr,rgb_led_ws281x,programs/ws2812_rx.s,,,249624,0,4,0,0,6.002,366204112,250.0,,,,52298077564
@@ -275,6 +314,18 @@ led/ws2812b_neopixel24/ws2812b_neopixel24_6mhz_long.sr,rgb_led_ws281x,programs/w
 led/ws281x/ws281x_4ch_5mhz.sr,rgb_led_ws281x,programs/ws2812_rx.s,,,153868,0,0,0,0,2.007,126506512,200.0,,,,52298077564
 led/ws281x/ws281x_4ch_5mhz_snippet.sr,rgb_led_ws281x,programs/ws2812_rx.s,,,1530,0,0,0,0,0.019,7243984,200.0,,,,52298077564
 led/ws281x_rgbw/ws281x_RGBW_4MHz_snippet.sr,rgb_led_ws281x,programs/ws2812_rx.s,,,64,0,0,0,0,0.005,6384208,250.0,,,,52298077564
+sae-j1850/vpw/P01_bench_by_itself/P01_bench_by_itself.sr,sae_j1850_vpw,programs/j1850.s,,,14,0,1,139,0,2.621,163346416,62.5,,,sigrok [19] ours [27  0  138],52315113146
+misc/demo/all_high_8ch_short.sr,signature,,made by software,,,,,,,,,,,,,52315113146
+misc/demo/all_low_8ch_short.sr,signature,,made by software,,,,,,,,,,,,,52315113146
+misc/demo/incremental_8ch_long.sr,signature,,made by software,,,,,,,,,,,,,52315113146
+misc/demo/incremental_8ch_medium.sr,signature,,made by software,,,,,,,,,,,,,52315113146
+misc/demo/incremental_8ch_short_analog.sr,signature,,made by software,,,,,,,,,,,,,52315113146
+misc/demo/random_8ch_short.sr,signature,,made by software,,,,,,,,,,,,,52315113146
+signature/0003.sr,signature,signals/signature_tap.s,,,1,0,0,0,0,0.167,16087120,166.7,,,,52315113146
+signature/6F9A.sr,signature,signals/signature_tap.s,,,3,0,0,0,0,0.833,56087248,41.7,,,,52315113146
+signature/7791.sr,signature,signals/signature_tap.s,,,2,0,0,0,0,0.643,44671504,125.0,,,,52315113146
+signature/UUUU.sr,signature,signals/signature_tap.s,,,5,0,0,0,0,1.25,81087184,125.0,,,,52315113146
+signature/unstable1.sr,signature,signals/signature_tap.s,,,17,0,17,1,0,4.289,263438224,62.5,,,sigrok ['196U'  '145F'  'P4PH'] ours ['AH30'  '403H'  '5UH6'],52315113146
 avr_isp/atmega328p/isp_atmega328p_buspirate_scan.sr,spi,signals/spi_tap.s,,,32,0,0,0,0,0.117,26154784,,,,,52270243091
 avr_isp/atmega88/isp_atmega88_erase_chip.sr,spi,signals/spi_tap.s,,,224,0,2,0,0,1.779,225626656,,,,sigrok [254  254] ours [],52270243091
 avr_isp/atmega88/isp_atmega88_read_empty.sr,spi,signals/spi_tap.s,sigrok finds nothing,,0,0,0,0,0,2.002,252401056,,,,,52270243091
@@ -349,6 +400,8 @@ spi/wordwidths/16bit_spi.sr,spi,signals/spi_tap.s,,,4,2,2,0,2,0.0,12161440,,,,si
 spi/wordwidths/40bit_spi.sr,spi,signals/spi_tap.s,,,10,2,2,0,1,0.0,12161824,,,,sigrok [171] ours [86] | sigrok [21] ours [254],52270243091
 spi/wordwidths/9bit_spi.sr,spi,signals/spi_tap.s,,,10,0,0,0,0,0.0,6081488,,,,,52270243091
 spi/x2444m/x2444m.sr,spi,signals/spi_tap.s,,,202,0,0,0,0,0.021,14661280,,,,,52270243091
+stepper_motor/smoothieware/smoothieware_snippet.sr,stepper_motor,signals/step_tap.s,,,738,0,0,0,0,0.087,11324752,83.3,,,,52315113146
+stepper_motor/smoothieware/smoothieware_snippet_no_samplerate.sr,stepper_motor,,no rate,,,,,,,,,,,,,52315113146
 swd/ftdi_openocd/init.sr,swd,signals/swd_tap.s,,,107,0,0,0,0,0.062,9836624,250.0,1.0,0.757,,52298077564
 swd/ftdi_openocd/init_noreply.sr,swd,signals/swd_tap.s,,,3,0,0,0,0,0.062,9836624,250.0,1.0,0.857,,52298077564
 swd/ftdi_openocd/init_wait_fault.sr,swd,signals/swd_tap.s,,,4235,51,1,1,0,1.0,66086672,250.0,1.0,0.783,sigrok ['0x57757dd7'] ours ['NOREPLY'],52298077564
@@ -388,6 +441,13 @@ dmx512/dmx4all_mini_usb_dmx/500khz_all_255.sr,uart,programs/uart_any_rx.s,,,657,
 dmx512/dmx4all_mini_usb_dmx/500khz_all_85.sr,uart,programs/uart_any_rx.s,,,657,0,0,0,0,0.039,8417168,,,,,52270243091
 dmx512/dmx4all_mini_usb_dmx/6mhz_all_255.sr,uart,programs/uart_any_rx.s,,,657,0,0,0,0,0.039,8417360,,,,,52270243091
 dmx512/dmx4all_mini_usb_dmx/6mhz_all_85.sr,uart,programs/uart_any_rx.s,,,657,0,0,0,0,0.039,8417360,,,,,52270243091
+dmx512/ma_lighting/dot2_0-255.sr,uart,programs/uart_any_rx.s,,,15408,0,0,1,0,1.0,66092816,1000.0,,,sigrok [] ours [255],52315113146
+dmx512/ma_lighting/dot2_0.sr,uart,programs/uart_any_rx.s,,,15417,0,0,1,0,1.0,66092816,1000.0,,,,52315113146
+dmx512/nicolaudie/sunlitesuite2bc_0-255.sr,uart,programs/uart_any_rx.s,,,19859,0,0,0,0,1.0,66092816,1000.0,,,,52315113146
+dmx512/nicolaudie/sunlitesuite2bc_0.sr,uart,programs/uart_any_rx.s,,,19921,0,0,1,0,1.0,66092816,1000.0,,,,52315113146
+dmx512/sgm/regia_0.sr,uart,programs/uart_any_rx.s,,,7740,0,0,0,0,0.984,65119568,1000.0,,,,52315113146
+dmx512/u_dmx/u-dmx_0-255.sr,uart,programs/uart_any_rx.s,,,21337,0,0,1,0,1.0,66092816,1000.0,,,,52315113146
+dmx512/u_dmx/u-dmx_0.sr,uart,programs/uart_any_rx.s,,,21352,0,0,1,0,1.0,66092816,1000.0,,,,52315113146
 stepper_motor/grbl_cnc/grbl_cnc_1.sr,uart,programs/uart_any_rx.s,,,328,0,0,0,0,2.002,252425632,,,,,52270243091
 stepper_motor/grbl_cnc/grbl_cnc_2.sr,uart,programs/uart_any_rx.s,,,366,0,0,0,0,2.002,252425632,,,,,52270243091
 stepper_motor/grbl_cnc/grbl_cnc_3.sr,uart,programs/uart_any_rx.s,,,38,0,0,0,0,2.002,126212816,,,,,52270243091
@@ -415,6 +475,7 @@ uart/hello_world/8n1/hello_world_8n1_57600.sr,uart,programs/uart_any_rx.s,,,56,0
 uart/hello_world/8n1/hello_world_8n1_921600.sr,uart,programs/uart_any_rx.s,,,42,0,0,0,0,0.0,6120080,,,,,52270243091
 uart/hello_world/8n1/hello_world_8n1_9600.sr,uart,programs/uart_any_rx.s,,,56,0,0,0,0,0.058,9597392,,,,,52270243091
 uart/hello_world/8o1/hello_world_8o1_115200.sr,uart,programs/uart_any_rx.s,,,56,0,0,0,0,0.007,6519632,,,,,52270243091
+uart/kern_ew_6200-2nm/kern_ew_6200-2nm_0g.sr,uart,programs/uart_any_rx.s,,,14,0,0,0,0,0.141,14556944,1000.0,,,,52315113146
 uart/kern_ew_6200-2nm/kern_ew_6200-2nm_0pcs.sr,uart,programs/uart_any_rx.s,,,14,0,0,0,0,0.252,21224144,,,,,52270243091
 uart/kern_ew_6200-2nm/kern_ew_6200-2nm_0percent.sr,uart,programs/uart_any_rx.s,,,14,0,0,0,0,0.166,16069328,,,,,52270243091
 uart/kern_ew_6200-2nm/kern_ew_6200-2nm_127_2g_15byte_packet.sr,uart,programs/uart_any_rx.s,,,15,0,0,0,0,0.272,22394768,,,,,52270243091
@@ -456,6 +517,9 @@ uart/modbus_rtu/flowmeter/flowmeter_target_0liter_per_min.sr,uart,programs/uart_
 uart/modbus_rtu/flowmeter/flowmeter_target_15liter_per_min.sr,uart,programs/uart_any_rx.s,,,638,0,0,0,0,2.002,126212816,,,,,52270243091
 uart/modbus_rtu/flowmeter/flowmeter_target_20liter_per_min.sr,uart,programs/uart_any_rx.s,,,681,0,0,0,0,2.002,126212816,,,,,52270243091
 uart/modbus_rtu/wizmodbus/wizmodbus.sr,uart,programs/uart_any_rx.s,,,358,0,0,0,0,2.002,252425632,,,,,52270243091
+uart/panasonic_pan1321/panasonic_pan1321_error.sr,uart,programs/uart_any_rx.s,,,34,0,0,0,0,2.002,126212816,2000.0,,,,52315113146
+uart/panasonic_pan1321/panasonic_pan1321_init.sr,uart,programs/uart_any_rx.s,,,127,0,0,0,0,2.002,126212816,2000.0,,,,52315113146
+uart/panasonic_pan1321/panasonic_pan1321_init_triggered.sr,uart,programs/uart_any_rx.s,,,29,0,0,0,0,2.002,126212816,1000.0,,,,52315113146
 uart/panasonic_pan1321/sender_and_receiver/pan1321_JAAC_0.sr,uart,programs/uart_any_rx.s,,,15,0,0,0,0,1.741,221047456,,,,,52270243091
 uart/panasonic_pan1321/sender_and_receiver/pan1321_JAAC_1.sr,uart,programs/uart_any_rx.s,,,15,0,0,0,0,1.696,215666848,,,,,52270243091
 uart/panasonic_pan1321/sender_and_receiver/pan1321_JACR_0.sr,uart,programs/uart_any_rx.s,,,31,0,0,0,0,1.814,229925152,,,,,52270243091
@@ -514,6 +578,70 @@ uart/panasonic_pan1321/sender_and_receiver/pan1321_poweron_sender.sr,uart,progra
 uart/panasonic_pan1321/sender_and_receiver/pan1321_streamcancel.sr,uart,programs/uart_any_rx.s,,,7,0,0,0,0,2.002,252425632,,,,,52270243091
 uart/rxtx_overlapped/rxtx_overlapped.sr,uart,programs/uart_any_rx.s,,,17,0,0,0,0,0.001,12292768,,,,,52270243091
 uart/trekstor_ebr30_a/trekstor_ebr30_a_uart.sr,uart,programs/uart_any_rx.s,,,1079,0,0,0,0,2.002,126212816,,,,,52270243091
+uart/uni-t_ut-d04_cable/vc820_linux_100hz_nosw.sr,uart,programs/uart_any_rx.s,,,114,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_linux_100hz_sigrokcli.sr,uart,programs/uart_any_rx.s,,,126,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_linux_100ohm_nosw.sr,uart,programs/uart_any_rx.s,,,53,0,0,1,0,2.002,126212816,250.0,,,sigrok [] ours [252],52315113146
+uart/uni-t_ut-d04_cable/vc820_linux_100ohm_sigrokcli.sr,uart,programs/uart_any_rx.s,,,53,0,0,1,0,2.002,126212816,250.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut-d04_cable/vc820_linux_1mA_nosw.sr,uart,programs/uart_any_rx.s,,,70,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_linux_1mA_sigrokcli.sr,uart,programs/uart_any_rx.s,,,70,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_linux_5v_nosw.sr,uart,programs/uart_any_rx.s,,,80,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_linux_5v_sigrokcli.sr,uart,programs/uart_any_rx.s,,,84,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_linux_attach_to_usb.sr,uart,programs/uart_any_rx.s,sigrok finds nothing,,0,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_linux_attach_to_usb_with_dmm_pin9.sr,uart,programs/uart_any_rx.s,,,84,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_linux_remove_from_usb_pin9.sr,uart,programs/uart_any_rx.s,,,49,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_win_100hz_nosw.sr,uart,programs/uart_any_rx.s,,,121,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_win_100hz_sw.sr,uart,programs/uart_any_rx.s,,,126,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_win_100ohm_nosw.sr,uart,programs/uart_any_rx.s,,,53,0,0,1,0,2.002,126212816,250.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut-d04_cable/vc820_win_100ohm_sw.sr,uart,programs/uart_any_rx.s,,,53,0,0,1,0,2.002,126212816,250.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut-d04_cable/vc820_win_1mA_nosw.sr,uart,programs/uart_any_rx.s,,,70,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_win_1mA_sw.sr,uart,programs/uart_any_rx.s,,,70,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_win_5v_nosw.sr,uart,programs/uart_any_rx.s,,,84,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_win_5v_sw.sr,uart,programs/uart_any_rx.s,,,83,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_win_attach_to_usb.sr,uart,programs/uart_any_rx.s,sigrok finds nothing,,0,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_win_attach_to_usb_with_dmm_pin9.sr,uart,programs/uart_any_rx.s,,,84,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_win_remove_from_usb_pin9.sr,uart,programs/uart_any_rx.s,,,59,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_win_sw_disconnect_pin9.sr,uart,programs/uart_any_rx.s,,,84,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut-d04_cable/vc820_win_sw_start_pin9.sr,uart,programs/uart_any_rx.s,,,84,0,0,0,0,2.002,126212816,250.0,,,,52315113146
+uart/uni-t_ut61e/ut61e_capacitance_0_076nf_hold.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_capacitance_0_076nf_rel.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_capacitance_0_077nf.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_capacitance_0_44mf.sr,uart,programs/uart_any_rx.s,,,28,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_capacitance_10uf.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_capacitance_ol.sr,uart,programs/uart_any_rx.s,,,28,0,0,0,0,0.99,65464976,500.0,,,,52315113146
+uart/uni-t_ut61e/ut61e_continuity_false.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_continuity_true.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_current_a_ac_0_002a.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_current_a_dc_0_001a.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_current_ma_ac_1_005ma.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_current_ma_dc_1ma.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_current_ua_ac_581ua.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [255],52315113146
+uart/uni-t_ut61e/ut61e_current_ua_ac_frequency_100hz.sr,uart,programs/uart_any_rx.s,,,28,0,0,0,0,1.943,122690768,500.0,,,,52315113146
+uart/uni-t_ut61e/ut61e_current_ua_ac_percentage_50.sr,uart,programs/uart_any_rx.s,,,28,0,0,0,0,1.675,106564112,500.0,,,,52315113146
+uart/uni-t_ut61e/ut61e_current_ua_dc_578ua.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [255],52315113146
+uart/uni-t_ut61e/ut61e_diode_0_62v.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_diode_ol.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_frequency_100hz.sr,uart,programs/uart_any_rx.s,,,28,0,0,0,0,1.568,100194128,500.0,,,,52315113146
+uart/uni-t_ut61e/ut61e_percentage_50.sr,uart,programs/uart_any_rx.s,,,28,0,0,0,0,2.002,126212816,500.0,,,,52315113146
+uart/uni-t_ut61e/ut61e_percentage_ul.sr,uart,programs/uart_any_rx.s,,,28,0,0,0,0,2.002,126212816,500.0,,,,52315113146
+uart/uni-t_ut61e/ut61e_resistance_2_9ohm.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_resistance_70ohm.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_resistance_ol.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_voltage_ac_0_02v.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_voltage_ac_frequency_50hz.sr,uart,programs/uart_any_rx.s,,,28,0,0,0,0,1.776,112642640,500.0,,,,52315113146
+uart/uni-t_ut61e/ut61e_voltage_ac_percentage_35.sr,uart,programs/uart_any_rx.s,,,28,0,0,0,0,2.002,126212816,500.0,,,,52315113146
+uart/uni-t_ut61e/ut61e_voltage_dc_0_1v_pmax.sr,uart,programs/uart_any_rx.s,,,56,0,0,0,0,2.002,126212816,500.0,,,,52315113146
+uart/uni-t_ut61e/ut61e_voltage_dc_0v.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_voltage_dc_1_8v.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_voltage_dc_3_3v.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_voltage_dc_frequency_50hz.sr,uart,programs/uart_any_rx.s,,,28,0,0,0,0,1.865,117971600,500.0,,,,52315113146
+uart/uni-t_ut61e/ut61e_voltage_dc_minus0_11v_pmin.sr,uart,programs/uart_any_rx.s,,,56,0,0,0,0,2.002,126212816,500.0,,,,52315113146
+uart/uni-t_ut61e/ut61e_voltage_dc_percentage_36.sr,uart,programs/uart_any_rx.s,,,28,0,0,0,0,1.854,117329360,500.0,,,,52315113146
+uart/uni-t_ut61e/ut61e_voltage_mv_ac_81mv.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_voltage_mv_ac_frequency_0hz.sr,uart,programs/uart_any_rx.s,,,28,0,0,0,0,2.002,126212816,500.0,,,,52315113146
+uart/uni-t_ut61e/ut61e_voltage_mv_ac_percentage_ul.sr,uart,programs/uart_any_rx.s,,,28,0,0,0,0,2.002,126212816,500.0,,,,52315113146
+uart/uni-t_ut61e/ut61e_voltage_mv_dc_frequency_ol.sr,uart,programs/uart_any_rx.s,,,56,0,0,1,0,2.002,126212816,500.0,,,sigrok [] ours [0],52315113146
+uart/uni-t_ut61e/ut61e_voltage_mv_dc_percentage_ul.sr,uart,programs/uart_any_rx.s,,,28,0,0,0,0,1.547,98926736,500.0,,,,52315113146
+uart/v_and_a_va18b_cable/v_and_a_va18b_cable_ir_serial_usb.sr,uart,programs/uart_any_rx.s,,,84,0,0,0,0,2.002,126212816,62.5,,,,52315113146
 usb_power_delivery/macbook_2015/apple_av_hdmi.sr,usb_power_delivery,signals/pd_tap.s,,,84,2,0,0,0,0.829,111724960,416.7,,,sigrok ['364f ff008042 ff0105ac 00000000 2d1ed1c4'] ours [],52298077564
 usb_power_delivery/macbook_2015/apple_power_brick.sr,usb_power_delivery,signals/pd_tap.s,,,61,0,0,0,0,0.333,52128544,416.7,,,,52298077564
 usb_power_delivery/pixel_2015/hdmi_dongle.sr,usb_power_delivery,signals/pd_tap.s,,,54,0,0,0,0,2.044,257503648,416.7,,,,52298077564
@@ -548,3 +676,5 @@ usb/setup/usb_failed_setup_fullspeed.sr,usb_signalling,,no program of ours,,,,,,
 usb/setup/usb_reset_and_setup_lowspeed.sr,usb_signalling,signals/usb_tap.s,,,1266,0,0,0,0,0.691,47566480,,,,,52270243091
 usb/truncated_packets.sr,usb_signalling,,no program of ours,,,,,,,,,,,,,52270243091
 wiegand/36bit/wiegand-8a640910.sr,wiegand,programs/wiegand_rx.s,,,2,0,2,0,0,1.018,67171536,,,,sigrok ['34 bits 0010001010011001000000100100010000'  '34 bits 0010001010011001000000100100010000'] ours ['broken'  'broken'],52270243091
+xy2-100/xy2-100_16Mhz_Testfile.sr,xy2-100,signals/xy2_tap.s,,,5,1,0,0,0,0.0,6087440,62.5,,,,52315113146
+xy2-100/xy2-100_4MHz_Testfile.sr,xy2-100,signals/xy2_tap.s,,,24,1,0,0,0,0.0,6098576,250.0,,,,52315113146
