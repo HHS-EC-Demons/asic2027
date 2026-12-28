@@ -157,44 +157,52 @@ class Sheet:
         self.wires = said["wires"]
         if len(set(self.wires)) != len(self.wires) or not set(self.wires) <= WIRES or "data" not in self.wires:
             raise Mistake("wires take data, and select, clock or back if there are any")
-        self.code, *more = said["code"]
-        self.read_code(more)
+        with self.line("code") as w:
+            self.code = w[0]
+            self.read_code(w[1:])
         if (self.code == "clock") != ("clock" in self.wires):
             raise Mistake("a clock wire goes with code clock and with no other")
-        self.rate = number(said["rate"][0])
-        self.error = float(said["rate"][1].rstrip("%")) / 100 if len(said["rate"]) > 1 else 0.01
-        self.rest = said.get("rest", ["high"])[0] == "high"
-        self.low_first = said.get("order", ["high"])[0] == "low"
-        self.parity = {"even": 0, "odd": 1}[said["parity"][0]] if "parity" in said else None
-        self.stuff = None
+        self.error = 0.01
+        with self.line("rate") as w:
+            self.rate = number(w[0], 1)
+            if len(w) > 1:
+                self.error = percent(w[1]) / 100
+        self.rest = self.pick("rest", "high", "low") == "high"
+        self.low_first = self.pick("order", "high", "low") == "low"
+        self.parity = {"even": 0, "odd": 1}[self.pick("parity", "even", "odd")] if "parity" in said else None
+        self.stuff = self.select = self.check = None
         if "stuff" in said:
-            self.stuff = number(said["stuff"][0]), said["stuff"][1] if len(said["stuff"]) > 1 else ""
-            if self.stuff[1] not in ("ones", "zeros", "equal") or self.stuff[0] < 2:
-                raise Mistake("stuff needs a run of 2 or more and ones, zeros or equal")
-        self.select = None
+            with self.line("stuff") as w:
+                self.stuff = number(w[0], 2, 16), w[1] if len(w) > 1 else ""
+                if self.stuff[1] not in ("ones", "zeros", "equal"):
+                    raise Mistake("stuff needs a run of 2 to 16 and ones, zeros or equal")
         if ("select" in said) != ("select" in self.wires):
             raise Mistake("a wire select and a line select go together")
         if "select" in said:
-            w = said["select"] + ["1", "1"]
-            self.select = (w[0] == "high", number(w[1]), number(w[2]))
-        self.gap = number(said.get("gap", ["8"])[0])
-        self.check = Check(said["check"]) if "check" in said else None
-        self.lead = []
-        if "lead" in said:
-            words = said["lead"]
-            self.lead = [number(w) for w in words] if self.code == "pulse" else [int(b, 2) for b in "".join(words)]
-        self.check_lead()
-        self.send = self.fields(said["send"], None)
+            with self.line("select") as w:
+                if w[0] not in ("high", "low"):
+                    raise Mistake("select takes high or low first")
+                lead, lag = (w[1:] + ["1", "1"])[:2]
+                self.select = w[0] == "high", number(lead, 0, 1000), number(lag, 0, 1000)
+        with self.line("gap") as w:
+            self.gap = number(w[0], 1, 10000) if w else 8
+        if "check" in said:
+            with self.line("check") as w:
+                self.check = Check(w)
+        with self.line("lead") as w:
+            self.lead = self.read_lead(w or [])
         self.reply, self.after = [], (0, 0)
+        with self.line("send") as w:
+            self.send = self.fields(w, None)
         if "reply" in said:
-            words = said["reply"]
-            if words[0] == "after" and len(words) > 2:
-                a, _, b = words[1].partition("..")
-                self.after = number(a), number(b or a)
-                words = words[2:]
-            else:
-                raise Mistake("a reply starts with after and a time in bits, such as after 2..6")
-            self.reply = self.fields(words, {f.name: f for f in self.send if f.name})
+            with self.line("reply") as w:
+                if w[0] != "after" or len(w) < 3:
+                    raise Mistake("a reply starts with after and a time in bits, such as after 2..6")
+                a, _, b = w[1].partition("..")
+                self.after = number(a, 0, 10000), number(b or a, 0, 10000)
+                if self.after[0] > self.after[1]:
+                    raise Mistake(f"{w[1]} runs backwards")
+                self.reply = self.fields(w[2:], {f.name: f for f in self.send if f.name})
         if "back" in self.wires and not self.reply:
             raise Mistake("a wire back needs a line reply")
 
@@ -217,33 +225,40 @@ class Sheet:
         self.kind = more[0] if more else ""
         self.char, self.stop, self.pulse = 0, 1, None
         if self.code in KINDS:
-            if self.kind not in KINDS[self.code]:
+            if more not in [[k] for k in KINDS[self.code]]:
                 raise Mistake(f"code {self.code} needs {' or '.join(KINDS[self.code])}")
         elif self.code == "uart":
-            self.char = number(self.kind)
-            if len(more) == 3 and more[1] == "stop":
-                self.stop = number(more[2])
+            if len(more) != 1 and (len(more) != 3 or more[1] != "stop"):
+                raise Mistake("code uart needs bits of a character, then stop and a number if there are more than 1")
+            self.char = number(self.kind, 3, 15)
+            self.stop = number(more[2], 1, 4) if len(more) > 1 else 1
         elif self.code == "pulse":
-            self.pulse = [number(w) for w in more if w != "stop"]
-            self.stop = self.pulse.pop() if "stop" in more else 0
-            if len(self.pulse) != 4 or min(self.pulse) < 1:
-                raise Mistake("code pulse needs four numbers, mark and space of a 0, then of a 1")
-        elif self.code != "plain":
-            raise Mistake(f"code {self.code} is unknown")
+            if len(more) != 4 and (len(more) != 6 or more[4] != "stop"):
+                raise Mistake("code pulse needs mark and space of a 0, then of a 1, then stop and a last mark if it has one")
+            self.pulse = [number(w, 1, 1000) for w in more[:4]]
+            self.stop = number(more[5], 1, 1000) if len(more) > 4 else 0
+        elif self.code != "plain" or more:
+            raise Mistake(f"code {' '.join([self.code] + more)} is unknown")
 
-    def check_lead(self):
-        if self.code == "pulse":
-            if len(self.lead) not in (0, 2):
-                raise Mistake("a lead of code pulse is a mark and a space")
-        elif self.code in ("uart", "clock"):
-            if self.lead:
+    def read_lead(self, words):
+        """bits, or a mark and a space of code pulse"""
+        if self.code in ("pulse", "uart", "clock"):
+            if self.code != "pulse" and words:
                 raise Mistake(f"code {self.code} takes no lead, use a constant field")
-        elif not self.lead:
-            raise Mistake(f"code {self.code} needs a lead, so a receiver finds a first bit")
-        elif self.code == "plain" and self.lead[0] == self.rest:
+            if len(words) not in (0, 2):
+                raise Mistake("a lead of code pulse is a mark and a space")
+            return [number(w, 1, 1000) for w in words]
+        text = "".join(words)
+        if not text:
+            raise Mistake(f"code {self.code} needs a line lead, so a receiver finds a first bit")
+        if not re.fullmatch("[01]{1,64}", text):
+            raise Mistake("a lead takes 1 to 64 bits")
+        bits = [int(b) for b in text]
+        if self.code == "plain" and bits[0] == self.rest:
             raise Mistake("a lead has to leave level rest with its first bit")
-        elif self.code == "flip" and self.lead[0] != int(self.kind):
+        if self.code == "flip" and bits[0] != int(self.kind):
             raise Mistake("a lead has to flip its line with its first bit")
+        return bits
 
     def fields(self, items, sent):
         """fields of one frame, `sent` holds those of a request if this is its reply"""
