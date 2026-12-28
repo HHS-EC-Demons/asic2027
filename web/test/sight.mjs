@@ -51,6 +51,27 @@ async function compare(places) {
   return out;
 }
 
+// paint leaves our die once our page is loaded, covers more and more, and what stays is our own picture, but a slow computer like this one gets none, so here we ask for it
+async function wash(shares) {
+  const { stage } = document.getElementById("scene"), { renderer, canvas: { width, height } } = stage, gl = renderer.getContext();
+  Object.assign(stage, { scroll: 0, pose: null });
+  for (const act of ["pass", "look", "act"]) stage[act](0.1);
+  const picture = (wet) => {
+    stage.lens.render(stage.scene, stage.camera, { focus: stage.far, open: stage.pose.blur, shine: 0.55, wet });
+    const dots = new Uint8Array(width * height * 4);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, dots);
+    return dots;
+  };
+  const plain = picture(1), covered = shares.map((wet) => {
+    const dots = picture(wet);
+    let n = 0;
+    for (let i = 0; i < dots.length; i += 4) n += dots[i] + dots[i + 1] + dots[i + 2] > 70; // brighter than bare ground
+    return n / (width * height);
+  });
+  return { covered, same: picture(1).every((v, i) => v === plain[i]) };
+}
+
 const browser = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
 await Promise.all([[960, 600], [390, 844]].map(async ([width, height]) => {
   const page = await open(browser, width, height, { quiet: /GPU stall|GL Driver Message|KHR_parallel|404/ }), name = `${width} by ${height}`;
@@ -65,6 +86,9 @@ await Promise.all([[960, 600], [390, 844]].map(async ([width, height]) => {
     sum = sum.map((n, i) => n + [some, every][i][1]);
   }
   console.log(`${name} draws ${(sum[0] / sum[1] * 100).toFixed(1)} percent of all triangles`);
+  const { covered, same } = await page.evaluate(wash, [0, 0.06, 0.12, 0.2, 0.4, 1]);
+  console.log(`${name}, paint covers ${covered.map((v) => (v * 100).toFixed(0)).join(", ")} percent`);
+  if (covered[0] < 0.005 || covered[0] > 0.25 || [1, 2, 3].some((i) => covered[i] < covered[i - 1] * 1.1) || covered[4] < covered[5] * 0.8 || !same) fault(`${name} has no wash from our die to our whole board`);
 }));
 await browser.close();
 end("nothing out of view is drawn, and no picture misses anything");

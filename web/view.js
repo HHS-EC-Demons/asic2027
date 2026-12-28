@@ -44,6 +44,27 @@ export class View {
     return home;
   }
 
+  // a camera near this place, just so high that nothing but silicon is in our window
+  gate(px = this.x, py = this.y) {
+    const { width, height, w, h, home } = this, one = Object.assign(Object.create(View.prototype), this, { x: width / 2, y: height / 2, turn: home.turn, lean: 0 });
+    const ends = () => {
+      const spots = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => one.look().ground(a * w / 2, b * h / 2));
+      return [0, 1].map((k) => [Math.min, Math.max].map((most) => most(...spots.map((spot) => spot[k])) - (k ? one.y : one.x)));
+    };
+    let [near, far] = [LEAST, this.top];
+    for (let i = 0; i < 20; i++) {
+      one.high = (near + far) / 2;
+      const [[x0, x1], [y0, y1]] = ends();
+      if (Math.max(-x0, x1) < width / 2 && Math.max(-y0, y1) < height / 2) near = one.high;
+      else far = one.high;
+    }
+    one.high = near * 0.85;
+    const [[x0, x1], [y0, y1]] = ends();
+    one.x = clamp(px, -x0, width - x1);
+    one.y = clamp(py, -y0, height - y1);
+    return one.look();
+  }
+
   // works out our camera from what this view holds
   look() {
     const { x, y, w, h, high, turn, unit, base, top } = this, away = high / LENS;

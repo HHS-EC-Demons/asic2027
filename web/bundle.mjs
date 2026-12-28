@@ -10,11 +10,11 @@ const save = (name, text) => {
   console.log(`${name} has ${gzipSync(text).length} bytes once zipped`);
 };
 
-// core.js comes from emscripten, pack.yaml may bring another one later, and stage.js holds three.js for a page that can draw
+// core.js comes from emscripten, pack.yaml may bring another one later, stage.js holds three.js for a page that can draw, and map.js is for whoever opens our chip
 async function bundle(name) {
   const { outputFiles: [{ text }] } = await build({
     entryPoints: [`web/${name}`], bundle: true, write: false, format: "esm", target: "es2022", minify: true,
-    external: ["./core.js", "./stage.js"], nodePaths: ["obj/node_modules"], logLevel: "warning",
+    external: ["./core.js", "./stage.js", "./map.js"], nodePaths: ["obj/node_modules"], logLevel: "warning",
   });
   return text.trim();
 }
@@ -30,6 +30,6 @@ async function page(from, to) {
 
 for (const name of ["about", "chip"]) mkdirSync(`site/${name}`, { recursive: true });
 await Promise.all([
-  page("index.html", "index.html"), page("lab.html", "lab.html"), page("layout.html", "chip/index.html"), page("about.html", "about/index.html"),
-  ...["stage.js", "worker.js", "gateworker.js", "layoutworker.js"].map(async (name) => save(name, await bundle(name))),
+  page("index.html", "index.html"), page("lab.html", "lab.html"), page("inspect.html", "chip/index.html"), page("about.html", "about/index.html"),
+  ...["stage.js", "map.js", "worker.js", "gateworker.js", "layoutworker.js"].map(async (name) => save(name, await bundle(name))),
 ]);

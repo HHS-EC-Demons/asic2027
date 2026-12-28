@@ -1,7 +1,7 @@
-// looks at our layout with a mouse, fingers and keys, from a whole chip down to single cells
-import { end, fault, home, launch, measure, open, shoot, start } from "./site.mjs";
+// looks at our layout with a mouse, fingers and keys, from a whole chip down to single cells, opened from a page without a graphics card
+import { end, fault, home, launch, measure, open, shoot } from "./site.mjs";
 
-const NONE = 0xffff, calm = { reducedMotion: "reduce", quiet: /GPU stall|GL Driver Message|KHR_parallel/ };
+const NONE = 0xffff, calm = { reducedMotion: "reduce", card: false, quiet: /GPU stall|GL Driver Message|KHR_parallel|3D board is off/ };
 const close = (a, b, far) => Math.abs(a - b) <= far;
 
 // runs in our page, tells where our camera stands once nothing moves any more
@@ -40,9 +40,12 @@ const wire = ([x, y, reach, floor]) => {
 
 async function visit(browser, name, width, height, phone) {
   const page = await open(browser, width, height, { ...calm, ...phone && { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } });
-  await start(page, name, `${home}chip/`, "die.bin");
-  if (!(await page.evaluate(() => document.getElementById("map").view))) fault(`${name} has no 3D`);
+  await page.goto(`${home}chip/`);
+  await page.waitForSelector("html:not(.loading) .flat #dive", { timeout: 60000 });
   await measure(page, name);
+  await shoot(page, `layout-${name}-flat`);
+  await page.click("#dive");
+  await page.waitForSelector("[data-at=map]", { state: "attached", timeout: 180000 }).catch(() => fault(`${name} has no 3D`));
   const first = await page.evaluate(look), check = (good, text) => good || fault(`${name} ${text}`);
   check(close(first.high, first.top, 1), `starts ${first.high} um high, not ${first.top}`);
   check(first.net !== NONE, "shows no first net");
@@ -95,7 +98,7 @@ async function visit(browser, name, width, height, phone) {
     check(right.x > from.x, "stays where it is after an arrow key");
     await page.keyboard.press("Shift+ArrowLeft");
     check((await page.evaluate(look)).turn !== right.turn, "does not turn with keys");
-    await page.keyboard.press("Escape");
+    await page.keyboard.press("Home");
     check(close((await page.evaluate(look)).high, first.top, 1), "does not go home");
     await page.click("#zoom button");
     check(close((await page.evaluate(look)).high, first.top / 3, 1), "does not zoom by its button");
@@ -103,7 +106,7 @@ async function visit(browser, name, width, height, phone) {
   check((await page.evaluate(look)).error === 0, "has a graphics error");
 
   // a phone may take our graphics memory while a page rests
-  await page.keyboard.press("Escape");
+  await page.keyboard.press("Home");
   await page.evaluate(look);
   const before = await page.evaluate(light);
   await page.evaluate(async () => {
@@ -116,6 +119,8 @@ async function visit(browser, name, width, height, phone) {
   await page.evaluate(look);
   const after = await page.evaluate(light);
   check(close(before, after, 1), `came back with light ${after.toFixed(1)}, not ${before.toFixed(1)}`);
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("[data-at=board]", { state: "attached", timeout: 60000 }).catch(() => fault(`${name} does not go back to our page`));
   console.log(`${name}, ${first.top.toFixed(0)} um high at home`);
   await page.close();
 }
@@ -125,9 +130,10 @@ await Promise.all([visit(three, "wide", 1280, 760), visit(three, "phone", 390, 8
 await three.close();
 
 // a browser without 3D says so over our still
-const plain = await launch("--disable-gpu", "--disable-3d-apis"), page = await open(plain, 390, 844, { quiet: /WebGL/ });
+const plain = await launch("--disable-gpu", "--disable-3d-apis"), page = await open(plain, 390, 844, { quiet: /WebGL|3D board is off/ });
 await page.goto(`${home}chip/`);
-await page.waitForFunction(() => document.getElementById("answer").textContent.startsWith("This browser has no 3D"), null, { timeout: 30000 }).catch(() => fault("page without 3D says nothing"));
+await page.waitForFunction(() => document.getElementById("said").textContent.startsWith("This browser has no 3D") && document.querySelectorAll("#parts b").length > 20, null, { timeout: 30000 }).catch(() => fault("page without 3D says nothing"));
+if (await page.isVisible("#dive")) fault("page without 3D has a way into our chip");
 await measure(page, "plain layout");
 await shoot(page, "layout-plain", false);
 await plain.close();

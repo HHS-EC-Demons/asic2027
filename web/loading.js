@@ -31,6 +31,7 @@ export function tell(part, share = 1) {
   chip.style.setProperty("--done", done.toFixed(4));
   chip.ariaValueNow = Math.round(done * 100);
   full = done >= 1;
+  chip.classList.toggle("full", full);
   clearTimeout(timer);
   timer = full ? setTimeout(open, Math.max(FULL, LEAST - performance.now() + start)) : setTimeout(still, PATIENCE);
 }

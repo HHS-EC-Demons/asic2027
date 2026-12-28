@@ -4,8 +4,8 @@ import { Film, open } from "./film.js";
 import { front, link, pin, print } from "./form.js";
 import { post } from "./job.js";
 import * as loading from "./loading.js";
-import { SAMPLES, dots } from "./number.js";
-import { COLS, PEN, ROWS } from "./pad.js";
+import { dots } from "./number.js";
+import { COLS, PEN, ROWS, written } from "./pad.js";
 import { over } from "./sheet.js";
 import { isTall, lens, shots } from "./shots.js";
 import { Story, sample } from "./story.js";
@@ -167,8 +167,7 @@ function put(strokes) {
   if (document.body.classList.contains("flat")) paint();
 }
 
-// one of our own numbers in a relaxed hand
-const example = (digit) => put(SAMPLES[digit].map((stroke) => stroke.map(([x, y]) => [COLS / 2 + (x - 0.5) * 80, ROWS / 2 + (y - 0.5) * 80])));
+const example = (digit) => put(written(digit));
 
 const long = (path) => path.reduce((sum, [x, y], i) => sum + (i && Math.hypot(x - path[i - 1][0], y - path[i - 1][1])), 0);
 

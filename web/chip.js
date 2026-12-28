@@ -60,6 +60,8 @@ function tubes(paths, first) {
 class Wires {
   constructor(paths) {
     const full = this.full = Array.from({ length: Math.ceil(paths.length / 4) }, () => new THREE.Vector4(1, 1, 1, 1)), gold = GOLD.clone();
+    gold.emissive.set("#ffb43a");
+    gold.emissiveIntensity = 0;
     gold.onBeforeCompile = (s) => {
       s.uniforms.full = { value: full };
       s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
@@ -68,6 +70,7 @@ class Wires {
         int id = int(wire + 0.5);
         transformed -= normal * ${THIN} * (1.0 - dot(full[id >> 2], vec4(equal(ivec4(id & 3), ivec4(0, 1, 2, 3)))));`);
     };
+    this.gold = gold;
     this.points = paths.map((path) => path.getPoints(12));
     // from each side of our chip only wires in view are drawn, from a first one to a last one
     this.sides = [0, 16, 32, 48].map((i) => {
@@ -179,7 +182,9 @@ export class Chip {
     const [fingers, wires] = frame();
     this.wires = wires;
     this.inside.add(fingers, ...wires.sides, slab(die.light), die.group);
-    group.add(...shell(), this.inside, this.lid);
+    const [base, floor, legs] = shell();
+    this.legs = legs;
+    group.add(base, floor, legs, this.inside, this.lid);
   }
 
   // print on our lid reads well from our side, or from our left side for a tall window

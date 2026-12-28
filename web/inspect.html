@@ -5,32 +5,35 @@
 <script>document.documentElement.className = "loading"; onerror = () => (document.documentElement.className = "");</script>
 <base href="../">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Zoom into our tiny computer chip</title>
-<meta name="description" content="Zoom from our whole chip down to single wires and parts">
-<meta property="og:title" content="Zoom into our tiny computer chip">
-<meta property="og:description" content="Zoom from our whole chip down to single wires and parts">
+<title>Touch any part of our circuit board</title>
+<meta name="description" content="Touch any part of our circuit board to see what this part does, then open our chip and zoom into its real layout">
+<meta property="og:title" content="Touch any part of our circuit board">
+<meta property="og:description" content="Touch any part of our circuit board to see what this part does, then open our chip and zoom into its real layout">
 <meta property="og:image" content="https://asic2027.netlify.app/chip.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#04120b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' rx='1.5' fill='%231c7a45'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%23ffb43a'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="base.css">
-<link rel="stylesheet" href="layout.css">
-<script type="module" src="layout.js"></script>
+<link rel="stylesheet" href="inspect.css">
+<script type="module" src="inspect.js"></script>
 <script type="speculationrules">{ "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }</script>
 </head>
-<body>
-<div id="load" role="progressbar" aria-label="Loading" aria-valuenow="0"><b>Loading</b><i></i><i></i><i></i><i></i></div>
-<noscript>Turn on JavaScript to see our chip</noscript>
+<body data-at="board">
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="map" tabindex="0" aria-label="Our whole chip, where arrow keys move, plus and minus zoom, and Escape goes back"></canvas>
+<div id="load" role="progressbar" aria-label="Loading" aria-valuenow="0"><b>Loading</b><i></i><i></i><i></i><i></i><u><u><u></u></u></u></div>
+<noscript>Turn on JavaScript to see our board</noscript>
 <header>
   <a href="./">asic2027</a>
   <nav><a href="about/">About</a><a href="lab.html">Lab</a><a href="https://github.com/HHS-EC-Demons/asic2027">Code</a></nav>
 </header>
 <main>
-  <h1>This is our whole chip, so zoom in and touch any wire</h1>
-  <canvas id="map" tabindex="0" aria-label="Our whole chip, where arrow keys move, plus and minus zoom, and Escape goes back"></canvas>
+  <h1 id="title">Touch any part of our board</h1>
+  <p id="said" role="status"></p>
+  <ul id="parts"></ul>
+  <div id="ways"><button type="button" id="back">Back</button><button type="button" id="dive">Zoom in</button><button type="button" id="next">Next part</button></div>
   <div id="zoom"><button type="button" data-by="3" aria-label="Zoom in">+</button><button type="button" data-by="0.333" aria-label="Zoom out">&minus;</button></div>
-  <p id="answer" role="status"></p>
 </main>
 </body>
 </html>

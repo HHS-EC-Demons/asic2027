@@ -24,7 +24,8 @@ export class Sender {
     this.keys = this.keyboard();
     this.screen.top.add(rim, this.keys);
     // four pins where our wires start
-    group.add(new Copies(soft(0.42, 0.1, 0.16, 0.03), TIN, [-1.5, -0.5, 0.5, 1.5].map((k) => [CAN.x + CAN.w / 2 + 0.08, 0.06, k * 0.62])));
+    this.pins = new Copies(soft(0.42, 0.1, 0.16, 0.03), TIN, [-1.5, -0.5, 0.5, 1.5].map((k) => [CAN.x + CAN.w / 2 + 0.08, 0.06, k * 0.62]));
+    group.add(this.pins);
   }
 
   keyboard() {

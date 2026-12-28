@@ -3,6 +3,13 @@ import * as THREE from "three";
 import { sees } from "./sight.js";
 
 const spot = new THREE.Object3D();
+const home = ([x, y, z, turn = 0, sx = 1, sy = 1, sz = 1]) => {
+  spot.position.set(x, y, z);
+  spot.rotation.set(0, turn, 0);
+  spot.scale.set(sx, sy, sz);
+  spot.updateMatrix();
+  return spot.matrix;
+};
 
 export class Copies extends THREE.InstancedMesh {
   // each place is x, y, z, turn and size
@@ -10,17 +17,22 @@ export class Copies extends THREE.InstancedMesh {
     const n = places.length;
     super(shape, material, n);
     shape.computeBoundingSphere();
-    Object.assign(this, { all: n, seen: n, castShadow: true, receiveShadow: true });
-    this.balls = places.map(([x, y, z, turn = 0, sx = 1, sy = 1, sz = 1], i) => {
-      spot.position.set(x, y, z);
-      spot.rotation.set(0, turn, 0);
-      spot.scale.set(sx, sy, sz);
-      spot.updateMatrix();
-      this.setMatrixAt(i, spot.matrix);
+    Object.assign(this, { places, all: n, seen: n, castShadow: true, receiveShadow: true });
+    this.balls = places.map((place, i) => {
+      this.setMatrixAt(i, home(place));
       return shape.boundingSphere.clone().applyMatrix4(spot.matrix);
     });
     [this.holds, this.where] = [0, 1].map(() => Uint16Array.from(places.keys())); // which copy a place of our list holds, and where each copy is
     this.computeBoundingSphere();
+  }
+
+  // one copy moves this way from its home, or goes back there
+  put(i, way) {
+    home(this.places[i]);
+    if (way) spot.matrix.premultiply(way);
+    this.setMatrixAt(this.where[i], spot.matrix);
+    this.instanceMatrix.needsUpdate = true;
+    this.boundingSphere.union(this.balls[i].copy(this.geometry.boundingSphere).applyMatrix4(spot.matrix));
   }
 
   setColorAt(i, color) {
