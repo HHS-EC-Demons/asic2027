@@ -142,20 +142,21 @@ def sent(kind, levels, rate, at, options):
         levels, rate, at, options)
 
 
-Kept = collections.namedtuple("Kept", "missing wrong extra")
+Kept = collections.namedtuple("Kept", "missing wrong extra early")
 
 
 def compare(want, got):
-    """how many words are missing, wrong or extra, by diff"""
+    """how many words are missing, wrong or extra, by diff, and how many of all missing ones came before a first told word"""
     with tempfile.TemporaryDirectory() as tmp:
         for name, words in (("want", want), ("got", got)):
             pathlib.Path(tmp, name).write_text("".join(f"{w}\n" for w in words))
         out = subprocess.run(["diff", "--minimal", f"{tmp}/want", f"{tmp}/got"], capture_output=True, text=True).stdout
-    missing = wrong = extra = 0
+    missing = wrong = extra = early = 0
     for a, b, c, d, e in re.findall(r"^(\d+)(?:,(\d+))?([acd])(\d+)(?:,(\d+))?$", out, re.M):
         lost = int(b or a) - int(a) + 1 if c != "a" else 0
         more = int(e or d) - int(d) + 1 if c != "d" else 0
         wrong += min(lost, more)
         missing += max(0, lost - more)
+        early += max(0, lost - more) if a == "1" else 0
         extra += max(0, more - lost)
-    return Kept(missing, wrong, extra)
+    return Kept(missing, wrong, extra, early)
