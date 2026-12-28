@@ -6,7 +6,6 @@ import csv
 import functools
 import os
 import random
-import re
 
 import cocotb
 from cocotb.triggers import RisingEdge, Timer
@@ -33,6 +32,16 @@ from slow_pads import Pads
 
 CLK = 1e6 / CLK_PS          # MHz
 ALL = []
+USED = []                   # files of programs a test loads
+assemble = asm.assemble
+
+
+def noted(text, name="input", defs=None):
+    USED.extend(p for p in (name, f"programs/{name}.s") if os.path.isfile(os.path.join(ROOT, p)) and p not in USED)
+    return assemble(text, name, defs)
+
+
+asm.assemble = noted
 
 
 def measure(benchmark, counted, unit, settings, number=None, tries=3, pads=(0,)):
@@ -134,10 +143,10 @@ measure("uart receive", OFF + " in one format from tape", "Mbaud", [6, 5, 4, 3, 
          lambda n: CLK / n, tries=5)
 async def uart_self(dut, n, rnd, ns):
     c = await fresh(dut)
-    with open(os.path.join(ROOT, "bench", "uart_fast_rx.s")) as f:
-        await c.load(asm.assemble(f.read(), "rx", {"BIT": n}))
-    with open(os.path.join(ROOT, "bench", "uart_fast.s")) as f:
-        prog = asm.assemble("halt\n" * 64 + f.read(), "tx", {"BIT": n})
+    with open(os.path.join(ROOT, "bench/uart_fast_rx.s")) as f:
+        await c.load(asm.assemble(f.read(), "bench/uart_fast_rx.s", {"BIT": n}))
+    with open(os.path.join(ROOT, "bench/uart_fast.s")) as f:
+        prog = asm.assemble("halt\n" * 64 + f.read(), "bench/uart_fast.s", {"BIT": n})
     prog.code = prog.code[64:]
     await c.load(prog, 64)
 
@@ -400,10 +409,7 @@ async def swd_quick(dut, s, rnd, ns):
     t = swd.Target(b)
     cocotb.start_soon(t.run())
     h = test_swd.Host(c)
-    with open(os.path.join(ROOT, "programs", "swd_host.s")) as f:
-        text = re.sub(r"do (\d+) \{ q:", r"do \1 now { q:", f.read())
-    await c.load(asm.assemble(text, "swd_host", {"LOW": s[0], "HIGH": s[1], "TRIES": 20}))
-    await c.go(0)
+    await load(c, "bench/swd_fast.s", LOW=s[0], HIGH=s[1], TRIES=20)
     pace = Pace(b, swd.CLK)
     await c.push(0, [0x200])
     assert await c.drain(1, 1) == [0], "no reset"
@@ -728,7 +734,7 @@ ONLY = [v for v in os.environ.get("BENCH_ONLY", "").split(",") if v]
 MINE = [a for a in ALL if not ONLY or a[0] in ONLY][PART::PARTS]
 OUT = os.environ.get("BENCH_OUT", "rates.csv")
 with open(OUT, "w", newline="") as f:
-    csv.writer(f).writerow(["benchmark", "counted", "unit", "setting", "number", "most", "pads", "seed", "passed", "why"])
+    csv.writer(f).writerow("benchmark counted unit setting number most pads seed passed why program".split())
 
 
 @cocotb.test(timeout_time=60, timeout_unit="ms")
@@ -739,6 +745,7 @@ async def rate(dut, at):
     passed, why = 0, "an outside part saw a broken rule"
     rnd = random.Random(f"{benchmark} {setting} {seed}")
     rnd.nth = seed
+    USED.clear()
     try:
         got = await body(dut, setting, rnd, ns)
         if got is not None:
@@ -749,4 +756,4 @@ async def rate(dut, at):
         raise
     finally:
         with open(OUT, "a", newline="") as f:
-            csv.writer(f).writerow([benchmark, counted, unit, setting, low, top, ns, seed, passed, why])
+            csv.writer(f).writerow([benchmark, counted, unit, setting, low, top, ns, seed, passed, why, " ".join(USED)])
