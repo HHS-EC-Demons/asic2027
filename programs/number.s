@@ -3,6 +3,7 @@
 #   round 32 is a last race, where copy 0 to 9 stands for a digit
 # queue 1 gets round and guess, then everything sent since recording began, then 0x8000 and a digit
 # a drawing has 16 rows of 16 dots, and comes behind 8 bytes of uart, 2 of i2c or 4 of a spi frame
+# weights were fitted on four public sets of handwritten digits, digits/data.py has their names and licences
 .equ T0 20
 .equ T1 21
 .equ T2 22
