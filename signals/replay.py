@@ -44,6 +44,7 @@ DAMAGE = {
     "drift": "time runs up to 2% slower, then up to 2% faster",
     "jitter": "each edge up to 3 clocks early or late",
 }
+CAUSES = ["a false name fits too", "over 511 changes had to wait", "shorter than 20 ms", "too few good words"]
 FIELDS = ("path decoder source group row damage truth pads answer verdict ms sent got missing wrong extra "
           "their_missing their_wrong their_extra lost seconds clocks").split()
 
@@ -259,37 +260,52 @@ def safe(job):
                 "answer": traceback.format_exc()[-300:].replace("\n", " ")}
 
 
+def grid(heads, lines):
+    print("| " + " | ".join(heads) + " |", "|---" * len(heads) + "|", sep="\n")
+    for cells in lines:
+        print("| " + " | ".join(map(str, cells)) + " |")
+    print()
+
+
+def cause(r):
+    """why a recording has no right name"""
+    if r["verdict"] == "wrong":
+        return "a false name fits too"
+    if r["lost"] == "1":
+        return "over 511 changes had to wait"
+    return "shorter than 20 ms" if float(r["seconds"]) < .02 else "too few good words"
+
+
 def table(rows):
-    """one line for each kind of traffic and damage, then recordings left out"""
+    """one line for each kind of traffic and damage, first kinds with a name, then all others, then why some have no right name"""
     by = collections.defaultdict(list)
     for r in rows:
         if not r["group"]:
             by[r["damage"], r["row"]].append(r)
     harm = any(damage != "none" for damage, _ in by)
     order = ["uart", "spi", "i2c", "usb", "ethernet", "jtag", "swd", "ps2", "can"]
-    heads = ["damage"] * harm + ["traffic", "devices", "recordings", "right", "wrong", "undecided", "every word right",
-                                 "words sent", "missing", "wrong words", "extra"]
-    heads += ["missing by sigrok", "wrong by sigrok", "extra by sigrok"] * harm
-    print("| " + " | ".join(heads) + " |", "|---" * len(heads) + "|", sep="\n")
-    for damage, name in sorted(by, key=lambda k: (list(DAMAGE).index(k[0]), k[1] not in order,
-                                                  order.index(k[1]) if k[1] in order else 0, k[1])):
+    keys = sorted(by, key=lambda k: (list(DAMAGE).index(k[0]), order.index(k[1]) if k[1] in order else 9, k[1]))
+    named, others, why = [], [], []
+    for damage, name in keys:
         rs = by[damage, name]
         n = collections.Counter(r["verdict"] for r in rs)
-        named = [r for r in rs if r["verdict"] == "right"]
+        first = [damage] * harm + [name, len({choose.folder(r["path"]) for r in rs}), len(rs)]
+        if name not in order:
+            others.append(first + [n["undecided"], n["wrong"], n["right"]])
+            continue
+        good = [r for r in rs if r["verdict"] == "right"]
+        clean = [r for r in good if int(r["sent"] or 0) and not any(int(r[k]) for k in ("missing", "wrong", "extra"))]
         words = ["sent", "missing", "wrong", "extra"] + ["their_missing", "their_wrong", "their_extra"] * harm
-        cells = [damage] * harm + [name, len({choose.folder(r["path"]) for r in rs}), len(rs)]
-        clean = [r for r in named if int(r["sent"] or 0) and not any(int(r[k]) for k in ("missing", "wrong", "extra"))]
-        cells += [n["right"], n["wrong"], n["undecided"], len(clean)] + [sum(int(r[k] or 0) for r in named) for k in words]
-        print("| " + " | ".join(map(str, cells)) + " |")
-    print()
-    causes = ["another name fits too", "over 511 changes had to wait", "a recording under 20 ms", "too few good words in a row"]
-    print("| " + " | ".join(["damage"] * harm + ["traffic", *causes]) + " |", "|---" * (len(causes) + 1 + harm) + "|", sep="\n")
-    for (damage, name), rs in sorted(by.items()):
-        if name in order:
-            n = collections.Counter(causes[0] if r["verdict"] == "wrong" else causes[1] if r["lost"] == "1" else
-                                    causes[2] if float(r["seconds"]) < .02 else causes[3] for r in rs if r["verdict"] != "right")
-            print("| " + " | ".join([damage] * harm + [name, *(str(n[c]) for c in causes)]) + " |")
-    print()
+        rest = [r for r in rs if r["verdict"] != "right"]
+        named.append(first + [n["right"], n["wrong"], n["undecided"], len(clean)]
+                     + [sum(int(r[k] or 0) for r in good) for k in words] + [sum(int(r["sent"] or 0) for r in rest)])
+        why.append([damage] * harm + [name] + [sum(cause(r) == c for r in rest) for c in CAUSES])
+    first = ["damage"] * harm + ["traffic", "devices", "recordings"]
+    grid(first + ["right", "wrong", "no name", "every word right", "words sent", "missing", "wrong words", "extra"]
+         + ["missing by sigrok", "wrong by sigrok", "extra by sigrok"] * harm + ["words without a right name"], named)
+    if others:
+        grid(first + ["no name", "a wrong name", "a right name"], others)
+    grid(["damage"] * harm + ["traffic", *CAUSES], why)
     print("left out", dict(collections.Counter(r["group"] for r in rows if r["group"])))
 
 
