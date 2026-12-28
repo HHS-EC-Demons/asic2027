@@ -47,11 +47,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - run: |
-          for path in "" about/ lab.html chip/; do for way in mobile desktop; do
+          for path in "" "" "" about/ lab.html chip/; do for way in mobile desktop; do
             echo "== /$path $way"
             npx --yes lighthouse@latest "https://asic2027.netlify.app/$path" $([ $way = desktop ] && echo --preset=desktop) --quiet \
               --chrome-flags="--headless=new --no-sandbox" --output=json --output-path=out.json || continue
             jq -r '([.categories[] | "\(.id) \((.score // 0) * 100 | round)"] | join(", ")),
               ([.audits["first-contentful-paint", "largest-contentful-paint", "speed-index", "total-blocking-time", "cumulative-layout-shift", "interactive"] | select(. != null) | "\(.id) \(.displayValue)"] | join(", ")),
+              (.audits["long-tasks"].details.items[]? | "   long task \(.duration | round) ms at \(.startTime | round) in \(.url)"),
+              (.audits["bootup-time"].details.items[]? | "   scripts \(.scripting | round) of \(.total | round) ms in \(.url)"),
               (.audits[] | select(.score != null and .score < 0.9 and .scoreDisplayMode != "manual" and .scoreDisplayMode != "notApplicable") | "   \(.id) \(.score) \(.displayValue // "") \(.title)", (.details.items // [] | .[:6][] | "      " + (tostring | .[:700])))' out.json
           done; done
