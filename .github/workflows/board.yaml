@@ -1,13 +1,12 @@
 name: board
 
-# our unchanged chip source on a real fpga board, then bench.py on a simulation of that netlist
+# our unchanged chip source as a bitstream for each fpga board, then bench.py on a circuit read back from it
 on:
   push:
     branches: [board]
     paths:
       - .github/workflows/board.yaml
       - board/**
-      - '!board/sim/readback.py'
 
 env:
   DAY: 2026-12-27

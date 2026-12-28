@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-# builds our chip for one board, then runs bench.py on a simulation of this same netlist
+# builds our chip for one board, reads its bitstream back, then runs bench.py on a simulation of this circuit
 # make BOARD=arty, or acorn or basys3, needs yosys, verilator and tools of openxc7
 # make BOARD=acorn DIV=20 NAME=acorn60 runs our chip at 60 mhz
 
@@ -32,7 +32,7 @@ PACK := $(B)/bench_$(NAME).pyz
 LONG ?=
 
 # circuit to simulate, readback comes from a finished bitstream and world from a netlist before placement
-SIM ?= world
+SIM ?= readback
 
 # checks of one simulation each, so four of these run at once
 core := memory,clock,loop,edges,flash,phy,i2c,spi
@@ -86,7 +86,7 @@ $(B)/pads.h: $(B)/net.json sim/pads.py
 
 $(B)/readback.v: $(B)/board.bit $(B)/pads.h sim/readback.py
 	python3 sim/readback.py $(DB) $(PART) $< $(BOARD).xdc $(B)/pads.h $@ > $(B)/readback.txt 2>&1; \
-	  s=$$?; tail -30 $(B)/readback.txt | cut -c 1-300; exit $$s
+	  s=$$?; tail -30 $(B)/readback.txt | cut -c 1-300; grep -q "^clock is $(KHZ) khz" $(B)/readback.txt || s=1; exit $$s
 
 $(B)/world.v: $(B)/pads.h
 	yosys -q -p "read_json $(B)/sim.json; read_verilog +/xilinx/cells_sim.v; blackbox RAMB18E1 RAMB36E1; \

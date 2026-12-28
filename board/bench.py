@@ -43,7 +43,7 @@ def options(names):
     p.add_argument("--seed", type=int, help="number behind all random data, else from clock")
     p.add_argument("--log", help="name of raw log")
     p.add_argument("--model", nargs=2, metavar=("WORLD", "WIRES"),
-                   help="simulation of a netlist instead of a board, WIRES is chicago, adelaide or desk")
+                   help="simulation instead of a board, WIRES is chicago, adelaide or desk")
     return p.parse_args()
 
 
@@ -220,7 +220,7 @@ def main():
     board = args.board or about.get("board", "arty")
     now = datetime.datetime.now(datetime.timezone.utc)
     log = Log(args.log or f"bench_{board}_{now:%Y%m%d_%H%M%S}.log")
-    kind = "SIMULATION of a netlist, no hardware" if args.model else "HARDWARE"
+    kind = "SIMULATION, no hardware" if args.model else "HARDWARE"
     if "pts" in (args.port or ""):
         kind = "TEST of this script, no hardware"
     log(kind, now.isoformat(timespec="seconds"))
