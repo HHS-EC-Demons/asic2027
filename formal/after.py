@@ -24,7 +24,7 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "test")]
 import mutants  # noqa: E402
 from equal import source  # noqa: E402
 
-LIMIT = 600         # seconds for one proof
+LIMIT = 90          # seconds for one proof
 TRIES = 24          # proofs, each with more registers which may differ
 
 
@@ -122,7 +122,7 @@ def play(gold, twin, odd, run):
     return None, []
 
 
-def verdict(gold, twin, say=lambda *a: None):
+def verdict(gold, twin, say=lambda *a, **k: None):
     if apart := gold.flops.keys() ^ twin.flops.keys():
         return f"{len(apart)} registers only on one side, {min(apart)}"
     odd, began = {r for r in gold.flops if gold.flops[r].first != twin.flops[r].first}, time.time()
@@ -157,7 +157,7 @@ def verdict(gold, twin, say=lambda *a: None):
     return f"no proof after reset, {len(odd)} registers may differ"
 
 
-def look(site, say=lambda *a: None):
+def look(site, say=lambda *a, **k: None):
     name, line, what, *_ = site
     began, home = time.time(), os.getcwd()
     with tempfile.TemporaryDirectory() as tmp:

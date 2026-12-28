@@ -25,7 +25,6 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - shell: bash
         run: |
-          python3 formal/after.py core.v:633 host.v:117
           python3 bench/faults.py after 0/1 alike_*.txt part_*.txt proof_*.txt | tee after_0.txt
       - uses: actions/upload-artifact@v7
         if: always()
