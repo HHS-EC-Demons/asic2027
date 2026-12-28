@@ -219,3 +219,263 @@ struct Phy {
     int r = 0;
 };
 static Phy phy;
+
+// ---- pins of a raspberry pi
+static char mode[28];
+static int latch[28];
+static bool watch = false;
+static vector<std::pair<uint64_t, uint32_t>> seen;
+
+static uint32_t gpio() {
+    uint32_t v = 0;
+    for (int g = 0; g < 28; g++)
+        if (net_of[D_GPIO + g] < 0 || level(D_GPIO + g)) v |= 1u << g;
+    return v;
+}
+static void pin(int g) {
+    int v = mode[g] == 'o' ? latch[g] : NONE;
+    if (mode[g] == 'a') v = g == 7 || g == 8 ? 1 : g == 10 || g == 11 ? 0 : NONE;
+    drive(D_GPIO + g, v);
+}
+
+static void moved(int n, int v) {
+    if (n == net_of[P_flash_cs]) flash.select();
+    if (n == net_of[P_flash_clk]) flash.clock(v);
+    if (n == net_of[P_phy_mdc] && v) phy.clock();
+    if (watch) {
+        uint32_t g = gpio();
+        if (seen.empty() || seen.back().second != g) seen.push_back({now, g});
+    }
+}
+
+// ---- time
+static uint32_t old_out[3], old_t[3];
+static void step() {
+    pc.step();
+    top->clk = top->clk50 = 1;
+    top->eval();
+    top->clk = top->clk50 = 0;
+    top->eval();
+    now++;
+    for (int w = 0; w < 3; w++) {
+        uint32_t o = top->pad_out[w], t = top->pad_t[w];
+        uint32_t d = (o ^ old_out[w]) | (t ^ old_t[w]);
+        old_out[w] = o;
+        old_t[w] = t;
+        while (d) {
+            int b = __builtin_ctz(d);
+            d &= d - 1;
+            if (32 * w + b < PADS) drive(32 * w + b, t >> b & 1 ? NONE : (int)(o >> b & 1));
+        }
+    }
+}
+static void run(uint64_t n) {
+    while (n--) step();
+}
+
+// ---- buses of a raspberry pi, in half clocks
+static uint8_t spi_byte(uint8_t b, int half, int md) {
+    int cpol = md >> 1, cpha = md & 1;
+    uint8_t in = 0;
+    for (int i = 7; i >= 0; i--) {
+        if (cpha) drive(D_GPIO + 11, 1 - cpol);
+        drive(D_GPIO + 10, b >> i & 1);
+        run(half);
+        in = in << 1 | level(D_GPIO + 9);
+        drive(D_GPIO + 11, cpha ? cpol : 1 - cpol);
+        run(half);
+        if (!cpha) drive(D_GPIO + 11, cpol);
+    }
+    return in;
+}
+static void scl(int v, int half) {
+    drive(D_GPIO + 3, v ? NONE : 0);
+    for (int i = 0; v && !level(D_GPIO + 3) && i < 30000; i++) step();
+    run(half);
+}
+static int i2c_bit(int v, int half) {
+    drive(D_GPIO + 2, v ? NONE : 0);
+    run(half / 2);
+    scl(1, half);
+    int got = level(D_GPIO + 2);
+    scl(0, half - half / 2);
+    return got;
+}
+
+// ---- hex and commands
+static string hex(const vector<uint8_t>& v) {
+    static const char* d = "0123456789abcdef";
+    string s;
+    for (uint8_t b : v) {
+        s += d[b >> 4];
+        s += d[b & 15];
+    }
+    return s.empty() ? "-" : s;
+}
+static vector<uint8_t> unhex(const string& s) {
+    vector<uint8_t> v;
+    for (size_t i = 0; i + 1 < s.size(); i += 2) v.push_back(strtol(s.substr(i, 2).c_str(), nullptr, 16));
+    return v;
+}
+
+int main(int argc, char** argv) {
+    Verilated::commandArgs(argc, argv);
+    top = new Varty;
+    for (int d = 0; d < DRIVERS; d++) {
+        net_of[d] = -1;
+        value[d] = NONE;
+    }
+    for (int p = 0; p < PADS; p++) {
+        net_of[p] = p;
+        nets.push_back(Net());
+        nets[p].pads = {p};
+        nets[p].by = {p};
+    }
+    auto add = [](int d, int p) {
+        net_of[d] = net_of[p];
+        nets[net_of[p]].by.push_back(d);
+    };
+    add(D_SERIAL, P_rx);
+    add(D_MISO, P_flash_miso);
+    add(D_MDIO, P_phy_mdio);
+    for (int g = 0; g < 28; g++) mode[g] = 'i', latch[g] = 0;
+    for (int w = 0; w < 3; w++) {
+        top->pad_in[w] = ~0u;
+        old_out[w] = 0;
+        old_t[w] = ~0u;
+    }
+    top->locked = 0;
+
+    string line;
+    while (std::getline(std::cin, line)) {
+        std::istringstream in(line);
+        string cmd, out = "ok";
+        in >> cmd;
+        if (cmd == "join") {  // two pads on one wire
+            int a, b;
+            in >> a >> b;
+            int na = net_of[a], nb = net_of[b];
+            if (na != nb) {
+                for (int p : nets[nb].pads) nets[na].pads.push_back(p);
+                for (int d : nets[nb].by) nets[na].by.push_back(d), net_of[d] = na;
+                nets[nb] = Net();
+            }
+        } else if (cmd == "gpio") {
+            int g, p;
+            in >> g >> p;
+            add(D_GPIO + g, p);
+        } else if (cmd == "go") {
+            top->locked = 1;
+            run(4);
+            top->locked = 0;
+            run(20);
+            top->locked = 1;
+            run(200);
+        } else if (cmd == "tx") {
+            string h;
+            in >> h;
+            for (uint8_t b : unhex(h)) pc.out.push_back(b);
+        } else if (cmd == "rx") {
+            size_t n;
+            uint64_t wait, idle = 0;
+            in >> n >> wait;
+            size_t had = pc.in.size();
+            while (pc.in.size() < n && idle < wait) {
+                step();
+                idle = pc.in.size() != had || pc.left || !pc.out.empty() ? 0 : idle + 1;
+                had = pc.in.size();
+            }
+            vector<uint8_t> v;
+            while (v.size() < n && !pc.in.empty()) v.push_back(pc.in.front()), pc.in.pop_front();
+            out = hex(v);
+        } else if (cmd == "drain") {
+            while (pc.left || !pc.out.empty()) step();
+        } else if (cmd == "set") {
+            in >> pc.bit >> pc.bits >> pc.parity >> pc.stop;
+            pc.got = -1;
+        } else if (cmd == "run") {
+            uint64_t n;
+            in >> n;
+            run(n);
+        } else if (cmd == "time") {
+            out = std::to_string(now);
+        } else if (cmd == "mode") {
+            int g;
+            char m;
+            in >> g >> m;
+            mode[g] = m;
+            pin(g);
+            run(3);
+        } else if (cmd == "put") {
+            int g, v;
+            in >> g >> v;
+            latch[g] = v;
+            pin(g);
+            run(3);
+        } else if (cmd == "get") {
+            run(3);
+            out = std::to_string(gpio());
+        } else if (cmd == "spi") {
+            int ce, half, md;
+            string h;
+            in >> ce >> half >> md >> h;
+            drive(D_GPIO + 11, md >> 1);
+            run(half);
+            drive(D_GPIO + (ce ? 7 : 8), 0);
+            run(half);
+            vector<uint8_t> v;
+            for (uint8_t b : unhex(h)) v.push_back(spi_byte(b, half, md));
+            run(half);
+            drive(D_GPIO + (ce ? 7 : 8), 1);
+            run(4 * half);
+            out = hex(v);
+        } else if (cmd == "i2c") {  // S start, P stop, two hex digits write, r read, n read last
+            int half;
+            in >> half;
+            string t;
+            out = "";
+            while (in >> t) {
+                if (t == "S") {
+                    drive(D_GPIO + 2, NONE);
+                    run(half / 2);
+                    scl(1, half);
+                    drive(D_GPIO + 2, 0);
+                    run(half);
+                    scl(0, half / 2);
+                    out += " S";
+                } else if (t == "P") {
+                    drive(D_GPIO + 2, 0);
+                    run(half / 2);
+                    scl(1, half);
+                    drive(D_GPIO + 2, NONE);
+                    run(2 * half);
+                    out += " P";
+                } else if (t == "r" || t == "n") {
+                    int v = 0;
+                    for (int i = 0; i < 8; i++) v = v << 1 | i2c_bit(1, half);
+                    i2c_bit(t == "n", half);
+                    out += " " + hex({(uint8_t)v});
+                } else {
+                    int v = strtol(t.c_str(), nullptr, 16);
+                    for (int i = 7; i >= 0; i--) i2c_bit(v >> i & 1, half);
+                    out += i2c_bit(1, half) ? " n" : " a";
+                }
+            }
+        } else if (cmd == "watch") {
+            seen.clear();
+            watch = true;
+            seen.push_back({now, gpio()});
+        } else if (cmd == "seen") {
+            watch = false;
+            out = "";
+            for (auto& s : seen) out += std::to_string(s.first) + ":" + std::to_string(s.second) + " ";
+        } else if (cmd == "faults") {
+            out = std::to_string(fights) + " " + std::to_string(longest) + " " + (where.empty() ? "-" : where) + " " +
+                  std::to_string(pc.bad);
+        } else out = "unknown " + cmd;
+        std::cout << out << std::endl;
+    }
+    top->final();
+    delete top;
+    return 0;
+}
