@@ -95,15 +95,13 @@ def matters(w, slots):
     out[core + "m_y"] = some(m_yv, m_copy)
     out[core + "turn"] = sending
     # a copy's count gets back 3 clocks it missed, if time passed then
-    d_time = both(d_copy, among(core + "d_hreg", 3, [1]))
     x_time = both(x_copy, among(core + "x_insn", 4, [8], 21))
     m_time = both(m_copy, among(core + "m_dst", 4, [8]))
     lag = [b(f"{core}lag[{i}]") for i in range(3)]
     out[core + "steps[0]"] = some(x_time, m_time, lag[0])
     out[core + "steps[1]"] = some(m_time, lag[0], lag[1])
     out[core + "steps[2]"] = some(*lag)
-    # held up forks take turns, going round from last parent
-    out[core + "from_tid"] = some(sending, d_time, x_time, m_time, *(b(f"{core}held[{g}]") for g in range(slots)))
+    # held up forks take turns, going round from last parent, so from_tid always matters
     out[core + "lead"] = b(core + "lead_v")
     out[core + "from_spawn"] = some(sending, d_copy)
     out[core + "q_at"] = some(b(core + "q_in"), b(core + "q_out"))
