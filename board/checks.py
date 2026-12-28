@@ -862,3 +862,102 @@ def capture(r):
     r.log("capture spi changes", len(seen), "sent", frame.hex(), "decoded", heard.hex())
     need(heard == frame, "SPI bytes differ")
     return f"48 bytes decoded, a serial bit takes {bit * 1e6:.3f} us" if r.real else f"all decoded, bit {bit * 1e6:.3f} us"
+
+
+# ---------------------------------------------------------------- drivers of a stock linux kernel, last since each takes pins
+
+def root(r, *words, **more):
+    """a command as root, gives its output, or None if it failed"""
+    p = subprocess.run(["sudo", "-n", *words], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **more)
+    r.log("root", *words, "gave", p.returncode, p.stdout[:200])
+    return p.stdout if p.returncode == 0 else None
+
+
+def soon(r, pattern, seconds):
+    """a file, once it is there"""
+    end = r.port.now() + seconds
+    while r.port.now() < end:
+        if glob.glob(pattern):
+            return glob.glob(pattern)[0]
+        r.port.sleep(0.2)
+    return None
+
+
+@check("linux-eeprom", "stock Linux driver at24 takes i2c_eeprom for a 24c02, and writes and reads 32 random bytes with none wrong", pi=True, real=True)
+def linux_eeprom(r):
+    bus, data = "/sys/bus/i2c/devices/i2c-1", r.bytes(32)
+    r.fresh()
+    r.begin(r.build("i2c_eeprom", BUSY=2))
+    join_i2c(r)
+    if root(r, "modprobe", "at24") is None:
+        raise Skip("this kernel has no at24")
+    root(r, "sh", "-c", f"echo 24c02 0x50 > {bus}/new_device")
+    try:
+        path = soon(r, "/sys/bus/i2c/devices/1-0050/eeprom", 3)
+        need(path, "at24 found no part")
+        need(root(r, "dd", f"of={path}", "bs=32", "seek=2", input=data) is not None, "at24 could not write")
+        got = root(r, "cat", path)
+    finally:
+        root(r, "sh", "-c", f"echo 0x50 > {bus}/delete_device")
+    need(got and len(got) == 256 and got[64:96] == data, "bytes differ")
+    return "32 bytes equal"
+
+
+@check("linux-1wire", "stock Linux driver w1_therm finds ds18b20 by its number and reads 21.5 degrees", pi=True, real=True)
+def linux_onewire(r):
+    g = 18
+    r.fresh()
+    r.pi.free()
+    r.b.polynomial(1, 0x8C)
+    prog = r.build("ds18b20")
+    prog.data.update({0: 0xE728, 1: 0xC5D6, 2: 0x00B4, 3: 0, 4: 0x0158})      # 28 and b4c5d6e7, 21.5 degrees
+    rom = [v >> s & 255 for v in (prog.data[i] for i in range(4)) for s in (0, 8)]
+    crc = 0
+    for v in rom[:7]:
+        crc ^= v
+        for _ in range(8):
+            crc = crc >> 1 ^ (0x8C if crc & 1 else 0)
+    prog.data[3] = crc << 8 | rom[6]
+    r.b.join("uio0", r.of_pi(g))
+    r.begin(prog)
+    if root(r, "dtoverlay", "w1-gpio", f"gpiopin={g}") is None:
+        raise Skip("this system has no w1-gpio overlay")
+    try:
+        root(r, "modprobe", "w1-therm")
+        r.pi.pull(g)
+        path = soon(r, "/sys/bus/w1/devices/28-*/temperature", 25)
+        need(path, "w1_therm found no part")
+        got = [root(r, "cat", path) for _ in range(3)]
+    finally:
+        root(r, "dtoverlay", "-r", "w1-gpio")
+    need("0000b4c5d6e7" in path, f"number in {path}")
+    need([g and g.strip() for g in got] == [b"21500"] * 3, f"read {got}")
+    return f"{path.split('/')[5]}, 21.5 degrees 3 times"
+
+
+@check("linux-dht", "stock Linux driver dht11 reads 21.5 degrees and 45.3 percent from dht22_sensor within 10 tries, and never another value", pi=True, real=True)
+def linux_dht(r):
+    g = 18
+    r.fresh()
+    r.pi.free()
+    prog = r.build("dht22_sensor")
+    prog.data.update({0: 453, 1: 215})
+    r.b.join("uio0", r.of_pi(g))
+    r.begin(prog)
+    if root(r, "dtoverlay", "dht11", f"gpiopin={g}") is None:
+        raise Skip("this system has no dht11 overlay")
+    got = []
+    try:
+        r.pi.pull(g)
+        path = soon(r, "/sys/bus/iio/devices/iio:device*/in_temp_input", 3)
+        need(path, "no dht11 device")
+        for _ in range(10):
+            pair = [root(r, "cat", p) for p in (path, path.replace("temp", "humidityrelative"))]
+            if all(pair):
+                got.append(tuple(int(v) for v in pair))
+                break
+            r.port.sleep(2.1)
+    finally:
+        root(r, "dtoverlay", "-r", "dht11")
+    need(got == [(21500, 45300)], f"read {got}")
+    return "21.5 degrees, 45.3 percent"
