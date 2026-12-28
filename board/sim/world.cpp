@@ -140,8 +140,11 @@ static Serial pc;
 
 // ---- spi flash, first three clocks after a start never reach its pin
 struct Flash {
-    // s25fl256s of an acorn, else a part of 16 mbyte
-    uint8_t id[6] = {0x01, (uint8_t)(P_spare < 0 ? 0x20 : 0x02), (uint8_t)(P_spare < 0 ? 0x18 : 0x19), 0x4D, 0x01, 0x80};
+    uint8_t id[6] = {0x01, 0x02, 0x15, 0x4D, 0x01, 0x80};  // s25fl032p of a basys 3
+    Flash() {
+        if (P_phy_mdc >= 0) id[1] = 0x20, id[2] = 0x18;  // s25fl128s of an arty
+        if (P_spare >= 0) id[2] = 0x19;                  // s25fl256s of an acorn
+    }
     int lost = 0, n = 0, bytes = 0;
     uint8_t in = 0, out = 0, cmd = 0;
     uint32_t addr = 0;
