@@ -2,6 +2,51 @@
 
 A public lottery draws 1,000 wire protocols, and our chip has to play both sides of each. These rules were in our repo before this lottery number existed.
 
+## Result
+
+[Our only run](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52303448048) of this draw ended on December 28, 2026, 15:05 UTC. Of 1,000 protocols 947 work, 50 are stopped by a stated limit and 3 are wrong, and [round35220987.csv](../invented/round35220987.csv) has a line for each.
+
+| Code | Works | Stopped | Wrong |
+|---|---|---|---|
+| clocked | 291 | 23 | 0 |
+| async characters | 157 | 3 | 1 |
+| pulse width or distance | 139 | 5 | 0 |
+| Manchester | 109 | 6 | 2 |
+| plain levels | 94 | 4 | 0 |
+| biphase | 88 | 3 | 0 |
+| flips | 69 | 6 | 0 |
+| all | 947 | 50 | 3 |
+
+| Bits a second | Works | Stopped | Wrong |
+|---|---|---|---|
+| 1,000 to 9,999 | 259 | 0 | 0 |
+| 10,000 to 99,999 | 295 | 0 | 0 |
+| 100,000 to 999,999 | 268 | 2 | 1 |
+| 1 to 2 million | 70 | 7 | 0 |
+| 2 to 3 million | 30 | 10 | 2 |
+| 3 to 4 million | 25 | 31 | 0 |
+
+All 1,934 planted mistakes were noticed. A controller works in 981 protocols and a device in 950, half of all 1,934 programs take 94 words or fewer, and a longest one takes 338 of 512.
+
+All 50 stops are about timing, and in 34 of these one role still works.
+
+| Protocols | Limit |
+|---|---|
+| 28 | a next bit is due before our program has it ready |
+| 7 | our program is still behind when an answer is due |
+| 4 | a sample stands too close to a level change |
+| 4 | our program falls further behind with each frame |
+| 4 | a long level is counted in whole clocks and ends too far off |
+| 2 | both clocks drift too far apart in a long level |
+| 1 | an answer may come before our program listens |
+
+All three wrong ones are faults of our compiler and none of our chip.
+
+| Number | What was wrong |
+|---|---|
+| 62 and 394 | after a frame with a wrong bit our device plays a pause at normal speed, so its program stays behind and a next answer comes too late |
+| 684 | an answer may hold a check alone, and then our controller gives it 3 bits of time where 7 are allowed |
+
 ## Rules
 
 | Part | Frozen at |
