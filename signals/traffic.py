@@ -55,7 +55,8 @@ def uart(r, baud=115200, flip=0, data=None, gap=(0, 2)):
     return w, data
 
 
-def spi(r, half=500, mode=0, frames=None):
+def spi(r, half=500, mode=0, frames=None, together=False):
+    """together, select rises with a last clock edge, as on some real buses"""
     pol, pha = mode >> 1, mode & 1
     w = Wires(cs=1, mosi=1, sck=pol, miso=1)
     frames = frames or [[(r.randrange(256), r.randrange(256)) for _ in range(r.randrange(1, 5))] for _ in range(6)]
@@ -63,7 +64,7 @@ def spi(r, half=500, mode=0, frames=None):
     for f in frames:
         w.put(cs=0)
         w.wait(half)
-        for a, b in f:
+        for n, (a, b) in enumerate(f, 1):
             for i in reversed(range(8)):
                 if pha:
                     w.put(sck=1 - pol)
@@ -74,7 +75,7 @@ def spi(r, half=500, mode=0, frames=None):
                 w.put(sck=pol if pha else 1 - pol)
                 w.wait(half)
                 if not pha:
-                    w.put(sck=pol)
+                    w.put(sck=pol, **({"cs": 1} if together and n == len(f) and not i else {}))
         w.wait(half)
         w.put(cs=1)
         w.wait(half * 4)

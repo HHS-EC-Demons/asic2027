@@ -36,7 +36,8 @@ def settings(kind, r):
     if kind == "uart":
         how |= {"baud": r.choice(BAUD), "flip": r.randrange(2), "gap": r.choice([(0, 0), (0, 2), (0, 30)])}
     elif kind == "spi":
-        how |= {"half": r.choice([100, 250, 500, 1000, 5000]), "mode": r.randrange(4)}
+        how |= {"half": r.choice([100, 250, 500, 1000, 5000]), "mode": r.randrange(4), "together": r.randrange(2)}
+        how["together"] &= 1 - how["mode"] % 2      # a last edge which moves no data
     elif kind == "i2c":
         how |= {"khz": r.choice([50, 100, 400]), "to": r.sample([0xA0, 0x78, 0xD0, 0x91, 0x40, 0x3C], 2)}
     elif kind == "can":
@@ -59,7 +60,7 @@ def piece(kind, r, how):
     if kind == "spi":
         frames = [[(r.randrange(256), r.randrange(256)) for _ in range(r.randrange(1, 9))]
                   for _ in range(r.randrange(1, 7))]
-        return traffic.spi(r, how["half"], how["mode"], frames)[0]
+        return traffic.spi(r, how["half"], how["mode"], frames, how["together"])[0]
     if kind == "i2c":
         said = [[(r.choice(how["to"]), 0)] + [(b, 0) for b in some(r, 1, 6)] for _ in range(r.randrange(1, 4))]
         return traffic.i2c(r, how["khz"], said)[0]
