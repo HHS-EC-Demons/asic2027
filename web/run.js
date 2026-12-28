@@ -164,7 +164,7 @@ export async function hide(core, prog, choice, bytes, tell, pause) {
     letters.push(letter);
   });
   let whole = Infinity; // words of one message
-  let first = null, name = null, status = null, began = 0, back = 0;
+  let first = null, name = null, status = null, began = 0, back = 0, seed = 7;
 
   function* device() {
     yield 0.2 * MS; // wires rest before a first edge
@@ -172,7 +172,7 @@ export async function hide(core, prog, choice, bytes, tell, pause) {
       starts.push(sim.clock);
       yield* talk();
       if (whole === Infinity) whole = sent.length;
-      yield PAUSE;
+      yield PAUSE * (0.6 + (seed = seed * 48271 % 2147483647) / 2147483647); // no real device keeps in step with our rounds
     }
   }
   function* host() {
