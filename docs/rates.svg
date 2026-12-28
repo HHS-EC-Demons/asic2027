@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 428" width="960" height="428" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#e6f2ea" role="img">
+<title>Eight copies of one thread each try one rate on a message. Seven end on a clock where a wire proves their rate wrong, and 115200 baud is left with all three letters.</title>
+<style>
+.cover, .head { animation: go 11s linear infinite }
+@keyframes go { from { transform: translateX(0) } 72% { transform: translateX(836px) } to { transform: translateX(836px) } }
+.last { animation: last 11s step-end infinite }
+@keyframes last { from { fill: #e6f2ea } 37.86% { fill: #ffb43a } to { fill: #ffb43a } }
+@media (prefers-reduced-motion: reduce) { .cover { animation: none; transform: translateX(836px) } .head { display: none } .last { animation: none } }
+</style>
+<rect width="960" height="428" rx="14" fill="#071a11"/>
+<svg x="132" y="0" width="828" height="428" viewBox="132 0 828 428">
+<path d="M132 44H132V78H234V44H259.5V78H310.5V44H336V78H361.4V44H386.9V78H412.4V44H437.9V78H463.4V44H488.9V78H539.9V44H590.9V78H616.4V44H641.9V78H667.4V44H692.8V78H743.8V44H845.8V78H871.3V44H932" fill="none" stroke="#e6f2ea" stroke-width="2.5" stroke-linejoin="round"/>
+<text x="259.5" y="104" text-anchor="middle" font-size="16" fill="#9dbcab">H</text>
+<text x="514.4" y="104" text-anchor="middle" font-size="16" fill="#9dbcab">e</text>
+<text x="769.3" y="104" text-anchor="middle" font-size="16" fill="#9dbcab">y</text>
+<path d="M132 142H161" stroke="#4fc79a" stroke-opacity=".5" stroke-width="2"/>
+<path d="M132.4 137v10M135.9 137v10M140.6 137v10M145.3 137v10M150 137v10M154.7 137v10M159.4 137v10" stroke="#4fc79a" stroke-width="2" stroke-linecap="round"/>
+<path d="M155 136l12 12m0 -12l-12 12" stroke="#ff7d5c" stroke-width="3.2" stroke-linecap="round"/><text x="176" y="147" fill="#ff7d5c">no stop bit</text>
+<path d="M132 176H190.8" stroke="#4fc79a" stroke-opacity=".5" stroke-width="2"/>
+<path d="M132.8 171v10M136.7 171v10M143.1 171v10M149.4 171v10M155.8 171v10M162.1 171v10M168.5 171v10M174.9 171v10M181.2 171v10M187.6 171v10" stroke="#4fc79a" stroke-width="2" stroke-linecap="round"/>
+<path d="M184.8 170l12 12m0 -12l-12 12" stroke="#ff7d5c" stroke-width="3.2" stroke-linecap="round"/><text x="205.8" y="181" fill="#ff7d5c">no stop bit</text>
+<path d="M132 210H504.5" stroke="#4fc79a" stroke-opacity=".5" stroke-width="2"/>
+<path d="M133.6 205v10M138.3 205v10M147.8 205v10M154.1 205v10M160.5 205v10M166.8 205v10M173.2 205v10M179.6 205v10M185.9 205v10M192.3 205v10M198.7 205v10M205 205v10M211.4 205v10M217.8 205v10M224.1 205v10M230.5 205v10M236.8 205v10M243.2 205v10M249.6 205v10M261 205v10M265.7 205v10M275.2 205v10M281.6 205v10M287.9 205v10M294.3 205v10M300.7 205v10M307 205v10M313.4 205v10M319.8 205v10M326.1 205v10M332.5 205v10M338.8 205v10M345.2 205v10M351.6 205v10M357.9 205v10M364.3 205v10M370.7 205v10M377 205v10M388.5 205v10M393.2 205v10M402.7 205v10M409 205v10M415.4 205v10M421.8 205v10M428.1 205v10M434.5 205v10M440.8 205v10M447.2 205v10M453.6 205v10M459.9 205v10M466.3 205v10M472.7 205v10M479 205v10M485.4 205v10M491.7 205v10M498.1 205v10" stroke="#4fc79a" stroke-width="2" stroke-linecap="round"/>
+<path d="M498.5 204l12 12m0 -12l-12 12" stroke="#ff7d5c" stroke-width="3.2" stroke-linecap="round"/><text x="519.5" y="215" fill="#ff7d5c">no stop bit</text>
+<path d="M132 244H571.6" stroke="#4fc79a" stroke-opacity=".5" stroke-width="2"/>
+<path d="M135.2 239v10M141.5 239v10M147.9 239v10M163.8 239v10M176.5 239v10M189.3 239v10M202 239v10M214.7 239v10M227.4 239v10M240.2 239v10M252.9 239v10M265.6 239v10M278.3 239v10M291.1 239v10M303.8 239v10M316.5 239v10M329.2 239v10M342 239v10M354.7 239v10M367.4 239v10M390.1 239v10M396.4 239v10M402.8 239v10M418.7 239v10M431.4 239v10M444.2 239v10M456.9 239v10M469.6 239v10M482.3 239v10M495.1 239v10M507.8 239v10M520.5 239v10M533.2 239v10M546 239v10M558.7 239v10M571.4 239v10" stroke="#4fc79a" stroke-width="2" stroke-linecap="round"/>
+<path d="M571.6 244H932" stroke="#ffb43a" stroke-opacity=".5" stroke-width="2"/>
+<path d="M584.2 239v10M596.9 239v10M609.6 239v10M622.3 239v10M645 239v10M651.4 239v10M657.8 239v10M673.7 239v10M686.4 239v10M699.1 239v10M711.8 239v10M724.6 239v10M737.3 239v10M750 239v10M762.7 239v10M775.5 239v10M788.2 239v10M800.9 239v10M813.7 239v10M826.4 239v10M839.1 239v10M851.8 239v10M864.6 239v10M877.3 239v10" stroke="#ffb43a" stroke-width="2" stroke-linecap="round"/>
+<circle cx="367.4" cy="244" r="11" fill="#4fc79a"/><text x="367.4" y="249" text-anchor="middle" font-weight="700" fill="#071a11">H</text>
+<circle cx="622.3" cy="244" r="11" fill="#ffb43a"/><text x="622.3" y="249" text-anchor="middle" font-weight="700" fill="#071a11">e</text>
+<circle cx="877.3" cy="244" r="11" fill="#ffb43a"/><text x="877.3" y="249" text-anchor="middle" font-weight="700" fill="#071a11">y</text>
+<path d="M571.6 235v18" stroke="#ffb43a" stroke-width="3" stroke-linecap="round"/><text x="579.6" y="234" fill="#ffb43a">alone</text>
+<path d="M132 278H272.2" stroke="#4fc79a" stroke-opacity=".5" stroke-width="2"/>
+<path d="M138.4 273v10M144.7 273v10M151.1 273v10M157.5 273v10M163.8 273v10M170.2 273v10M195.7 273v10M221.2 273v10M246.7 273v10" stroke="#4fc79a" stroke-width="2" stroke-linecap="round"/>
+<path d="M266.2 272l12 12m0 -12l-12 12" stroke="#ff7d5c" stroke-width="3.2" stroke-linecap="round"/><text x="287.2" y="283" fill="#ff7d5c">level changed inside a bit</text>
+<path d="M132 312H571.5" stroke="#4fc79a" stroke-opacity=".5" stroke-width="2"/>
+<path d="M141.5 307v10M151.1 307v10M160.6 307v10M170.2 307v10M179.7 307v10M189.3 307v10M227.5 307v10M265.7 307v10M303.9 307v10M342.2 307v10M380.4 307v10M418.6 307v10M456.8 307v10M495.1 307v10M533.3 307v10" stroke="#4fc79a" stroke-width="2" stroke-linecap="round"/>
+<path d="M565.5 306l12 12m0 -12l-12 12" stroke="#ff7d5c" stroke-width="3.2" stroke-linecap="round"/><text x="586.5" y="317" fill="#ff7d5c">level changed inside a bit</text>
+<path d="M132 346H246.5" stroke="#4fc79a" stroke-opacity=".5" stroke-width="2"/>
+<path d="M151.1 341v10M170.2 341v10M189.3 341v10M208.4 341v10M227.4 341v10" stroke="#4fc79a" stroke-width="2" stroke-linecap="round"/>
+<path d="M240.5 340l12 12m0 -12l-12 12" stroke="#ff7d5c" stroke-width="3.2" stroke-linecap="round"/><text x="261.5" y="351" fill="#ff7d5c">start bit too short</text>
+<path d="M132 380H246.7" stroke="#4fc79a" stroke-opacity=".5" stroke-width="2"/>
+<path d="M170.2 375v10M208.5 375v10" stroke="#4fc79a" stroke-width="2" stroke-linecap="round"/>
+<path d="M240.7 374l12 12m0 -12l-12 12" stroke="#ff7d5c" stroke-width="3.2" stroke-linecap="round"/><text x="261.7" y="385" fill="#ff7d5c">start bit too short</text>
+<rect class="cover" x="132" y="0" width="832" height="428" fill="#071a11"/>
+<path class="head" d="M132 24V408" stroke="#9dbcab" stroke-width="1.5"/>
+</svg>
+<text x="114" y="66.0" text-anchor="end">wire</text>
+<text x="114" y="147" text-anchor="end" >921,600 baud</text>
+<text x="114" y="181" text-anchor="end" >460,800 baud</text>
+<text x="114" y="215" text-anchor="end" >230,400 baud</text>
+<text x="114" y="249" text-anchor="end" class="last" fill="#ffb43a">115,200 baud</text>
+<text x="114" y="283" text-anchor="end" >57,600 baud</text>
+<text x="114" y="317" text-anchor="end" >38,400 baud</text>
+<text x="114" y="351" text-anchor="end" >19,200 baud</text>
+<text x="114" y="385" text-anchor="end" >9,600 baud</text>
+</svg>
