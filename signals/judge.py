@@ -63,7 +63,7 @@ def i2c(levels, rate, at, options):
         elif c in ("ack", "nack") and byte is not None:
             out.append(mark | byte << 1 | (c == "nack"))
             mark, byte = 0, None
-        elif c.startswith(("address", "data")):
+        elif c.startswith(("address", "data")) and ":" in text:         # its read or write bit has a line of its own
             byte = int(text.split()[-1], 16)
     return {"sda": out}, sum(c == "warning" for c, _ in said)
 
@@ -106,18 +106,20 @@ def can(levels, rate, at, options):
 
 
 def jtag(levels, rate, at, options):
-    """first 32 bits after each reset, which are an id if first of these is high"""
-    out, fresh = [], False
+    """first 32 bits after each reset, which are an id if first of these is high, and every scan to show that it reads"""
+    out, scans, fresh = [], [], False
     for c, text in sigrok(levels, rate, called("jtag", at, options), "jtag=test-logic-reset:bitstring-tdo"):
         if c == "test-logic-reset":
             fresh = True
             continue
-        m = re.match(r"DR TDO: ([01]+)", text)
-        if m and fresh and len(m[1]) >= 32 and m[1][-1] == "1":
+        m = re.match(r"[DI]R TDO: ([01]+)", text)
+        if m:
+            scans.append(m[1])
+        if m and fresh and text[0] == "D" and len(m[1]) >= 32 and m[1][-1] == "1":
             v = int(m[1], 2)
             out += [v & 0xFFFF, v >> 16 & 0xFFFF]
         fresh = False
-    return {"any": out}, 0
+    return {"any": out, "scans": scans}, 0
 
 
 def swd(levels, rate, at, options):

@@ -230,7 +230,7 @@ def one(args, case):
         out["ms"] = round((words[1][0] - (clocks[1] if len(clocks) > 1 else 0)) / CLK * 1e3, 3)
     if case.kind in reader.kinds and sent:
         role = next((k for k, v in pads.items() if answer and right and v == answer.wires.get("data")), None)
-        role = role if sent.get(role) else max(sent, key=lambda k: len(sent[k]))
+        role = role if sent.get(role) else "any" if "any" in sent else max(sent, key=lambda k: len(sent[k]))
         want = sent[role]
         out["sent"] = len(want)
         if args.damage != "none":
