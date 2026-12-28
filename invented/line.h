@@ -264,3 +264,54 @@ struct Lines {
     return out;
   }
 };
+
+// a line as a receiver with a clock of its own sees it, each level has to last whole units
+struct Ear {
+  World &w;
+  const Lines &l;
+  int wire;
+  size_t from;          // changes looked at
+  double pos = 0;       // where a next unit starts
+  double since = 0;     // last change
+  int level, kept = -1;
+
+  Ear(World &w, const Lines &l, int wire) : w(w), l(l), wire(wire), from(w.log[wire].size()), level(l.s.rest) {}
+
+  // first change of a frame up to a time, returns when its first bit started
+  bool start(double limit, double &at) {
+    Change c;
+    if (!w.change(wire, from, limit, c)) return false;
+    pos = since = c.at;
+    kept = -1;
+    level = c.level;
+    // a first half at level rest hides a start
+    bool hidden = l.s.code == "manchester" && (l.s.lead[0] ^ (l.s.kind == "rise")) == l.s.rest;
+    at = hidden ? c.at - l.unit : c.at;
+    if (hidden) kept = l.s.rest;
+    from--;             // unit looks at this change again
+    return true;
+  }
+  int unit() {
+    if (kept >= 0) {
+      int v = kept;
+      kept = -1;
+      return v;
+    }
+    w.until(pos + l.unit / 2);
+    auto &log = w.log[wire];
+    int seen = 0;
+    for (; from < log.size(); from++) {
+      double off = log[from].at - pos;
+      double most = 0.1 * l.unit + l.s.error * (pos - since) + 0.01;
+      if (seen++) fail("two level changes within one unit");
+      if (fabs(off) > most) fail("a level change came %.1f clocks off, where %.1f is allowed", off, most);
+      pos = since = log[from].at;
+      level = log[from].level;
+    }
+    pos += l.unit;
+    return level;
+  }
+  void expect(int v, const char *what) {
+    if (unit() != v) fail("%s has a wrong level", what);
+  }
+};
