@@ -53,12 +53,17 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y python3-numpy
       - run: |
           chmod +x signals/obj/play
-          /usr/bin/python3 signals/made.py --program tune/${{ matrix.version }}.s --out ${{ matrix.version }}.csv $(cat tune/args) > log
-          tail -3 log
+          i=0
+          while read -r args; do
+            i=$((i + 1))
+            mkdir -p all/$i
+            /usr/bin/python3 signals/made.py --program tune/${{ matrix.version }}.s --out all/$i/${{ matrix.version }}.csv $args > log || (tail log; exit 1)
+            tail -3 log
+          done < tune/args
       - uses: actions/upload-artifact@v7
         with:
           name: made-${{ matrix.version }}
-          path: ${{ matrix.version }}.csv
+          path: all
 
   table:
     needs: play
@@ -72,4 +77,10 @@ jobs:
           pattern: made-*
           merge-multiple: true
           path: all
-      - run: python3 tune/sum.py all/*.csv
+      - run: |
+          i=0
+          while read -r args; do
+            i=$((i + 1))
+            echo "$args"
+            python3 tune/sum.py all/$i/*.csv
+          done < tune/args
