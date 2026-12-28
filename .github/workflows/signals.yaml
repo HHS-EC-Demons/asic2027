@@ -8,6 +8,10 @@ on:
       - signals/**
       - '!signals/made.py'
       - '!signals/traffic.py'
+      - '!signals/causes.py'
+      - '!signals/resets.py'
+      - '!signals/known.py'
+      - '!signals/*_tap.s'
       - programs/nine.s
       - .github/workflows/signals.yaml
 
