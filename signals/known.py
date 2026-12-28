@@ -28,6 +28,7 @@ from replay import CLK, asm
 
 CRC15 = [[0xA0, 2, 0x4CD1, 0]]
 LONGER = {"dcf77": 1000}            # times as many seconds of a recording as others get
+DEEP = "signals/deep.s"
 DARK = 10e-3                        # seconds a remote is quiet before a recording, as ours need 3 ms of dark before a message
 FIELDS = "path decoder program group slow messages missing wrong extra early seconds clocks sample_ns clock_mhz together note".split()
 
@@ -43,7 +44,7 @@ class Play:
     edits: tuple = ()
     frames: list = dataclasses.field(default_factory=list)
     dark: float = 0
-    more: str = ""                  # a file with one more thread
+    more: str = ""                  # a file with more threads
     speed: int = 1
 
 
@@ -81,11 +82,12 @@ def i2c(case, levels, rate, at):
 def spi(case, levels, rate, at):
     o = case.options
     turned = o.get("cpol", "0") != o.get("cpha", "0")
-    edits = (("guard tape0 high", "guard tape0 low"), ("do 1 { fall: }", "do 1 { rise: }")) if o.get("cs_polarity") == "active-high" else ()
-    speed = 4 if quality(case, levels, rate, at).get("clock_mhz", 0) <= 5 else 2
+    program, words = "signals/spi_tap.s", {"tape0 high": "tape0 low", "do 1 { fall: }": "do 1 { rise: }"}
+    if quality(case, levels, rate, at).get("clock_mhz", 0) > 5:         # too fast for our tape
+        program, words = "signals/spi_fast_tap.s", {"uio0 high": "uio0 low", "bset q, 0, high": "bclr q, 0, high"}
+    edits = tuple(words.items()) if o.get("cs_polarity") == "active-high" else ()
     for role, want in judge.spi(levels, rate, at, o)[0].items():
-        yield Play("signals/spi_tap.s", {"uio0": "cs" if "cs" in at else 0, "uio1": "clk", "uio2": role}, want, list,
-                   {"EDGE": 2 * turned, "SPEED": speed}, edits)
+        yield Play(program, {"uio0": "cs" if "cs" in at else 0, "uio1": "clk", "uio2": role}, want, list, {"EDGE": 2 * turned}, edits, more=DEEP)
 
 
 def can(case, levels, rate, at):
@@ -263,7 +265,7 @@ def swd(case, levels, rate, at):
                 low = next(words, 0)
                 out.append(f"0x{next(words, 0) << 16 | low:08x}")
         return out
-    yield Play("signals/swd_tap.s", {"uio0": "swclk", "uio1": "swdio"}, want, read)
+    yield Play("signals/swd_tap.s", {"uio0": "swclk", "uio1": "swdio"}, want, read, more=DEEP)
 
 
 def jtag(case, levels, rate, at):
@@ -279,7 +281,7 @@ def jtag(case, levels, rate, at):
                 out.append(" ".join(["IR" if head & 0x100 else "DR"] + [b[::-1] for b in bits]))
                 bits = ["", ""]
         return out
-    yield Play("signals/jtag_tap.s", {"uio0": "tck", "uio1": "tms", "uio2": "tdi", "uio3": "tdo"}, want, read)
+    yield Play("signals/jtag_tap.s", {"uio0": "tck", "uio1": "tms", "uio2": "tdi", "uio3": "tdo"}, want, read, more=DEEP)
 
 
 def am230x(case, levels, rate, at):
@@ -417,12 +419,8 @@ def weather(case, levels, rate, at):
 
     def digits(bits):
         """digits after a start, as versions 2.1 and 3 of oregon scientific send these"""
-        if "10011001" in bits[:40]:
-            bits = bits.split("10011001", 1)[1][1::2]       # each bit comes after its inverse
-        elif "0101" in bits[:28]:
-            bits = bits.split("0101", 1)[1]
-        else:
-            return ""
+        old, new = re.search("(?:^|01010101)10011001", bits), re.search("(?:^|11111111)0101", bits)
+        bits = bits[old.end() + 1::2] if old else bits[new.end():] if new else ""       # an old sensor sends each bit after its inverse
         return "".join(f"{int(bits[i:i + 4][::-1], 2):x}" for i in range(0, len(bits) - 3, 4))
 
     def read(words):
@@ -497,7 +495,7 @@ def flexray(case, levels, rate, at):
                     out.append(f"{part(5, 16)} {part(34, 40)} {data} {part(23, 34):X} {part(len(bits) - 24, len(bits)):X}")
                 bits = ""
         return out
-    yield Play("signals/flexray_tap.s", {"ui0": "channel"}, want, read)
+    yield Play("signals/flexray_tap.s", {"ui0": "channel"}, want, read, more=DEEP)
 
 
 def i2s(case, levels, rate, at):
