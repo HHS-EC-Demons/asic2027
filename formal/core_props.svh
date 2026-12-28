@@ -163,6 +163,7 @@
     from_in_range : assert (from_tid < N);
     parent_is_whole : assert (~fill[from_tid]);
     parent_has_no_burst : assert (~run[from_tid]);
+    if (from_spawn & alive[from_tid]) parent_is_alone : assert (solo[from_tid]);
     if (d_v & ~d_host & d_tid == from_tid) parent_reads_late : assert ((x_copy & x_w == 7) | (m_copy & m_w == 7));
     if (x_v & ~x_host & x_tid == from_tid) parent_runs_late : assert (m_copy & m_w == 7);
     if ((m_v | m_yv) & ~m_copy & m_tid == from_tid) parent_writes_x : assert (~m_yv & m_dst == 0);
@@ -170,14 +171,15 @@
       if (fill[b]) begin
         copy_is_not_written : assert (~((m_v | m_yv) & ~m_copy & m_tid == b));
         copy_shares_time : assert (taped[b] == taped[from_tid]);
+        if (~from_spawn) copy_shares_root : assert (roots[b*4+:4] == roots[from_tid*4+:4]);
       end
   end
 
-  // each pair is right wherever it is
+  // each pair is right wherever it is, while some copy still needs it
   always @* if (rst_n) begin
-    if (x_copy && x_w != 1) pair_read : assert ({(x_w == 2 || x_w == 7) ? x_a : 16'd0, x_b} ==
+    if (|fill && x_copy && x_w != 1) pair_read : assert ({(x_w == 2 || x_w == 7) ? x_a : 16'd0, x_b} ==
                                                 put(pair(from_is, x_w), (x_w == 7) ? flags1 : 2'd0));
-    if (m_copy && m_w != 1) pair_moved : assert ({(m_w == 2 || m_w == 7) ? m_y : 16'd0, m_res} ==
+    if (|fill && m_copy && m_w != 1) pair_moved : assert ({(m_w == 2 || m_w == 7) ? m_y : 16'd0, m_res} ==
                                                  put(pair(from_is, m_w), (m_w == 7) ? flags2 : 2'd0));
     if (x_copy && x_w == 1) pins_read : assert (x_b[14:0] == from_is[82:68]);
     if (m_copy && m_w == 1) pins_moved : assert (m_res[14:0] == from_is[82:68]);
