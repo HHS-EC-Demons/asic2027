@@ -6,6 +6,7 @@ import numpy as np
 from numba import njit, prange
 
 from number import dots, flat
+from odd import NEAR, like, own, side
 from styles import LEANING, WAYS, ways
 
 
@@ -82,33 +83,53 @@ def draw(points, lines, point_at, line_at, paths, pick, turns, seed, strength):
     return out
 
 
-def joined(d, name, digits):
-    """arrays of data.py with one more set, digits come with strokes"""
-    more = {k: [] for k in d}
-    for digit, strokes in digits:
-        points, lines = flat(strokes)
-        for k, v in {"set": len(d["names"]), "digit": digit, "writer": 0, "point_n": len(points), "line_n": len(lines)}.items():
-            more[k].append([v])
-        more["points"].append(points)
-        more["lines"].append(lines)
-    more["names"] = [[name]]
-    return {k: np.concatenate([v, np.concatenate(more[k]).astype(v.dtype if k != "names" else str)]) for k, v in d.items()}
-
-
 class Digits:
+    """drawings of data.py and own ones, digit is 10 or more for one that is no digit"""
+
     def __init__(self, path):
-        d = dict(np.load(path))
-        for name, text, seed in (("own", WAYS + LEANING, 1), ("own test", WAYS, 2), ("leaning test", LEANING, 2)):
-            d = joined(d, name, list(ways(text, 10, seed)))
-        self.names = list(d["names"])
-        self.set, self.digit, self.writer = d["set"], d["digit"].astype(np.int64), d["writer"]
+        d = np.load(path)
+        self.names, self.labels = list(d["names"]), list(d["labels"])
+        self.set, self.digit, self.writer = d["set"].astype(np.int64), d["digit"].astype(np.int64), d["writer"]
         self.points, self.lines = d["points"], d["lines"]
-        self.point_at = np.concatenate([[0], np.cumsum(d["point_n"])]).astype(np.int64)
-        self.line_at = np.concatenate([[0], np.cumsum(d["line_n"])]).astype(np.int64)
+        self.point_n, self.line_n = d["point_n"], d["line_n"]
+        self.place()
+        for name, text, seed in (("own", WAYS + LEANING, 1), ("own test", WAYS, 2), ("leaning test", LEANING, 2)):
+            self.add(name, [(digit, *flat(strokes)) for digit, strokes in ways(text, 10, seed)])
+        fit, choose, test = sets(self)
+        uji = self.of("uji", False)
+        for name, picks, n, seed in (("odd", [fit, choose], 6000, 1), ("odd test", [test], 1500, 2)):
+            self.add(name, [(self.label("scribble"), *p) for p in own(n, n // 150, seed)])
+            digits = [v for p in picks for k, v in p.items() if k != "mnist"]
+            self.add(name.replace("odd", "side"), [(self.label("side"), *p) for p in side(self, digits, 4, n, seed)])
+            hands = [w for w in range(60) if (w < 40) == (seed == 1)]
+            letters = [uji[self.writer[uji] == w] for w in hands]
+            self.add(name.replace("odd", "words"), [(self.label("word"), *p) for p in side(self, letters, 6, n, seed)])
+
+    def label(self, name):
+        if name not in self.labels:
+            self.labels.append(name)
+        return self.labels.index(name)
+
+    def add(self, name, drawings):
+        n = len(drawings)
+        self.names.append(name)
+        self.set = np.concatenate([self.set, np.full(n, len(self.names) - 1)])
+        self.digit = np.concatenate([self.digit, [d for d, _, _ in drawings]])
+        self.writer = np.concatenate([self.writer, np.zeros(n, self.writer.dtype)])
+        self.points = np.concatenate([self.points, *(p.astype(np.float32) for _, p, _ in drawings)])
+        self.lines = np.concatenate([self.lines, *(t.astype(np.int32) for _, _, t in drawings)])
+        self.point_n = np.concatenate([self.point_n, [len(p) for _, p, _ in drawings]])
+        self.line_n = np.concatenate([self.line_n, [len(t) for _, _, t in drawings]])
+        self.place()
+
+    def place(self):
+        self.point_at = np.concatenate([[0], np.cumsum(self.point_n)]).astype(np.int64)
+        self.line_at = np.concatenate([[0], np.cumsum(self.line_n)]).astype(np.int64)
         self.paths = np.array([not n.startswith("mnist") for n in self.names])[self.set]
 
-    def of(self, name):
-        return np.nonzero(self.set == self.names.index(name))[0]
+    def of(self, name, digits=True):
+        """places of all digits of one set, or of all others in there"""
+        return np.nonzero((self.set == self.names.index(name)) & ((self.digit < 10) == digits))[0]
 
     def rows(self, pick, seed=0, strength=0.0, turn=None):
         """turn is a place in TURNS, or none for a mix"""
@@ -140,3 +161,36 @@ def drawn(d, picks):
         y += [d.digit[pick]] * times
         weight.append(np.full(len(pick) * times, each))
     return np.concatenate(rows), np.concatenate(y), np.concatenate(weight)
+
+
+# bent copies of each drawing which is no digit, and what each kind counts beside all digits
+OTHERS = {"letters": (24, 0.2), "symbols": (2, 0.2), "doodles": (2, 0.2), "scribbles": (10, 0.15), "side": (8, 0.1), "words": (8, 0.15)}
+
+
+def others(d, picks, total):
+    """same three for drawings which are no digit"""
+    rows, weight = [], []
+    for name, pick in picks.items():
+        times, part = OTHERS[name]
+        rows += [d.rows(pick, 200 + k, 1.0 if k else 0.0) for k in range(times)]
+        weight.append(np.full(len(pick) * times, total * part / (len(pick) * times)))
+    weight = np.concatenate(weight)
+    return np.concatenate(rows), np.full(len(weight), 10), weight
+
+
+def odd(d):
+    """places of drawings which are no digit, to fit with and to test with"""
+    clear = np.array([not like(k) and k not in NEAR for k in d.labels])[d.digit]
+    near = np.array([k in NEAR for k in d.labels])[d.digit]
+    uji, web, doodles = (d.of(name, False) for name in ("uji", "web", "doodles"))
+    many = np.bincount(d.writer[web])
+    print("symbols of busy writers", many[many > 1000], "others", many[many <= 1000].sum(), flush=True)
+    first, early = d.writer[uji] < 40, d.writer[doodles] < 2000
+    mine = (many[d.writer[web]] > 1000) | (d.writer[web] % 2 == 0)
+    hasty = np.isin(d.digit[doodles], [d.label("doodle squiggle"), d.label("doodle zigzag")])
+    return (
+        {"letters": uji[first & clear[uji]], "symbols": web[mine & clear[web]], "doodles": doodles[early], "scribbles": d.of("odd", False),
+         "side": d.of("side", False), "words": d.of("words", False)},
+        {"letters": uji[~first & clear[uji]], "near letters": uji[~first & near[uji]], "symbols": web[~mine & clear[web]], "squiggles": doodles[~early & hasty],
+         "new doodles": d.of("new doodles", False), "scribbles": d.of("odd test", False), "side": d.of("side test", False), "words": d.of("words test", False)},
+    )

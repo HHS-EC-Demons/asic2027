@@ -33,20 +33,20 @@ function kinds(rows, i) {
   return ORDER.map((k) => out[k]);
 }
 
-// a sum for each digit, prog comes from assemble
+// a sum for each digit, and one a drawing has to reach to be a digit, prog comes from assemble
 export function sums(rows, prog) {
   const word = (at) => prog.data.get(at);
   const counts = ORDER.map(() => [0, 0, 0, 0]); // a word for zones beside each other, 4 bits each
   for (let i = 0; i < 16; i++) kinds(rows, i).forEach((v, k) => {
     for (let c = 0; c < 16; c++) counts[k][i >> 2] = counts[k][i >> 2] + (v >> 15 - c & 1) * (0x1000 >> (c >> 2) * 4) & ALL;
   });
-  return Array.from({ length: 10 }, (_, digit) => {
+  return Array.from({ length: 11 }, (_, digit) => {
     let sum = word(EXTRA + digit), n = 0;
     for (let level = 0; level < 4; level++) ORDER.forEach((_, k) => {
       if (!(word(CHOSEN + level) >> k & 1)) return;
       let at = n < 12 ? 260 + 16 * digit + n : word(PLACES + digit) + n;
       if (n >= 12 && at >= 432 && at < 480) at += 4;
-      for (let zone = 0; zone < 16; zone += 4) sum += (counts[k][level] >> zone & 15) * (word(at) >> zone & 15);
+      for (let zone = 0; zone < 16; zone += 4) sum += (counts[k][level] >> zone & 15) * (digit < 10 ? word(at) >> zone & 15 : 8);
       n++;
     });
     return sum & ALL;
