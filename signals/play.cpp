@@ -3,7 +3,8 @@
 //
 // play frames changes end queue
 //   frames   text, one host frame a line, hex words with command byte first, all sent before play starts
-//   changes  binary, a clock and levels of uio for each change, 8 bytes each
+//   changes  binary, a clock and levels for each change, 8 bytes each, uio0 to uio7 in bits 0 to 7,
+//            then ui0 to ui4 upside down, as an unused one rests high
 //   end      clock when levels stop, a host keeps pulling until 400 empty answers after it
 #include <cstdint>
 #include <cstdio>
@@ -33,9 +34,14 @@ int ui = 0x1f | CS;
 int pads = 0xff;
 bool playing;
 
+void apply(uint32_t levels) {
+  pads = levels & 0xff;
+  ui = (ui & ~0x1f) | (~levels >> 8 & 0x1f);
+}
+
 void tick() {
   if (playing)
-    while (next_change < changes.size() && changes[next_change].at <= now - started) pads = changes[next_change++].levels;
+    while (next_change < changes.size() && changes[next_change].at <= now - started) apply(changes[next_change++].levels);
   top->ui_in = ui;
   top->uio_in = pads & (top->uio_out | ~top->uio_oe);
   top->clk = 1;
@@ -88,7 +94,7 @@ int main(int argc, char** argv) {
   top = new Vchip;
   top->ena = 1;
   top->rst_n = 0;
-  if (changes.size() && changes[0].at == 0) pads = changes[0].levels;
+  if (changes.size() && changes[0].at == 0) apply(changes[0].levels);
   ticks(10);
   top->rst_n = 1;
   ticks(10);
