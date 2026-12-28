@@ -34,7 +34,7 @@ const look = async () => {
   const spots = Object.fromEntries(things.filter((thing) => thing.box).map((thing) => [thing.kind, spot(thing.box[0], thing.box[4], thing.box[1])]));
   return { at: document.body.dataset.at, said: document.getElementById("said").textContent, kind: one?.kind, read, spots, angle, zoom, turn, to: wide.to, over: over?.kind, lid, middle: main && spot(0, 0.65, 0), error: bench.renderer.getContext().getError() };
 };
-const says = ([name, text]) => `${name}. ${text}.`;
+const says = ([name, text], kind) => `${name}${kind === "helper" ? " 1" : ""}. ${text}.`;
 
 async function visit(browser, name, width, height, phone) {
   const page = await open(browser, width, height, { reducedMotion: "reduce", quiet, ...phone && { hasTouch: true, isMobile: true, deviceScaleFactor: 2 } });
@@ -59,26 +59,25 @@ async function visit(browser, name, width, height, phone) {
   words(first, "board");
   await shoot(page, `inspect-${name}-home`, false);
 
-  // our chip opens below a hand, then one button goes through a part of each kind
+  // our chip opens below a hand, then one button goes through all it holds and through a part of each other kind
   await press(first.middle);
   for (const [i, kind] of KINDS.entries()) {
     if (i) await page.click("#next");
-    const at = await now();
-    check(at.kind === kind && at.said === says(THINGS[kind]), `chose ${at.kind} with "${at.said}", not ${kind}`);
-    check(at.at === (i ? "part" : "chip"), `is at ${at.at} with ${kind}`);
+    const at = await now(), inner = INSIDE[kind];
+    check(at.kind === (inner ? "chip" : kind) && at.said === says(inner ?? THINGS[kind], kind), `chose ${at.kind} with "${at.said}", not ${kind}`);
+    check(at.at === (i && !inner ? "part" : "chip"), `is at ${at.at} with ${kind}`);
     words(at, kind);
-    if (["chip", "pad", "memory", "resistor", "inputs"].includes(kind)) await shoot(page, `inspect-${name}-${kind}`, false);
+    if (["chip", "tape", "helper", "pad", "memory", "resistor", "inputs"].includes(kind)) await shoot(page, `inspect-${name}-${kind}`, false);
   }
   await page.click("#back");
   check((await now()).at === "board", "does not go back to our board");
-  // keys go through our list, a part lights up as keys come to its name, and parts of our open chip are there too
-  for (const kind of phone ? ["die"] : Object.keys(INSIDE)) {
+  // keys go through our list, a part lights up as keys come to its name
+  for (const kind of ["usb", "legs"]) {
     await page.focus(`[data-kind=${kind}]`);
-    if (kind === "legs") check((await now()).over === "chip", "marks nothing for keys");
+    check((await now()).over === (INSIDE[kind] ? "chip" : kind), "marks nothing for keys");
     await page.keyboard.press("Enter");
-    const at = await now(), said = says(INSIDE[kind]);
-    check(at.at === "chip" && at.said === (kind === "helper" ? said.replace(".", " 1.") : said), `says "${at.said}" for ${kind}`);
-    words(at, kind);
+    const at = await now();
+    check(at.said === says(INSIDE[kind] ?? THINGS[kind], kind), `says "${at.said}" for ${kind}`);
   }
   await page.keyboard.press("Escape");
   check((await now()).at === "board", "stays at our chip after Escape");
