@@ -16,8 +16,21 @@ const DARK = 0.05; // and when nobody sees its rest
 const GOLD = "vec3(1.0, 0.58, 0.14)", EMBER = "vec3(1.0, 0.36, 0.04)";
 // a round place where a close look shows real shapes, 1 inside
 const HOLE = "uniform vec3 hole; float inside(vec2 um) { return clamp((hole.z - distance(um, hole.xy)) / 12.0, 0.0, 1.0); }";
-// towers under a sentence and in front of it stay low and dark, so its letters stand out, flat has a middle and half a size
-const LOW = "uniform vec4 flat_; uniform float low; float full(vec2 um) { vec2 d = abs(um - flat_.xy) - flat_.zw; return 1.0 - low * (1.0 - smoothstep(0.0, 30.0, max(d.x, d.y))); }";
+// towers under a sentence and under our numbers stay low and dark, so letters stand out, each of both places has a middle and half a size
+const LOW = `uniform vec4 flat_[2]; uniform vec2 low;
+  float quiet(vec2 um, vec4 place, float part) { vec2 d = abs(um - place.xy) - place.zw; return 1.0 - part * (1.0 - smoothstep(0.0, 30.0, max(d.x, d.y))); }
+  float full(vec2 um) { return min(quiet(um, flat_[0], low.x), quiet(um, flat_[1], low.y)); }`;
+export const HITS = 3; // most numbers which shake our city at once
+// a ring of towers jumps and runs away from where a number fell, a hit has a middle, its age in seconds and its power
+const SHAKE = `uniform vec4 hits[${HITS}];
+  float shake(vec2 um) {
+    float up = 0.0;
+    for (int i = 0; i < ${HITS}; i++) {
+      float d = distance(um, hits[i].xy), way = (d - 60.0 - hits[i].z * 900.0) / 34.0;
+      up += hits[i].w * exp(-way * way - hits[i].z * 4.5);
+    }
+    return up;
+  }`;
 
 // numbers a shader can look up
 function table(from, across, size, format, internal) {
@@ -170,7 +183,7 @@ function city(die, light) {
   material.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, light);
     s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
-      attribute uvec4 spot; attribute float seed; uniform vec3 slots[${SLOTS}], eye; uniform float rise, dim; ${NETS} ${HOLE} ${LOW} ${CORNER}
+      attribute uvec4 spot; attribute float seed; uniform vec3 slots[${SLOTS}], eye; uniform float rise, dim; ${NETS} ${HOLE} ${LOW} ${SHAKE} ${CORNER}
       varying vec4 vNet; varying vec3 vMe, vUm; varying vec2 vRoof;`)
       .replace("#include <beginnormal_vertex>", `
         float wide = float(spot.w & 255u);
@@ -180,7 +193,7 @@ function city(die, light) {
         uint own = spot.w >> 8;
         vNet = net(spot.z);
         vMe = own < ${SLOTS}u ? slots[own] : vec3(0.0);
-        float high = 1.6 + seed * 2.6 + rise * dim * full(mid) * (vNet.g * vNet.g * 60.0 + vNet.r * 7.0 + vMe.x * (2.0 + seed * seed * 13.0) + vMe.z * seed * 26.0);
+        float high = 1.6 + seed * 2.6 + rise * dim * full(mid) * (vNet.g * vNet.g * 60.0 + vNet.r * 7.0 + vMe.x * (2.0 + seed * seed * 13.0) + vMe.z * seed * 26.0) + shake(mid) * (0.4 + seed) * pow(full(mid), 4.0);
         float sunk = inside(mid);
         vec3 transformed = vec3((float(spot.x) + mix(0.12, wide - 0.12, part.x)) * ${SITE},
           (float(spot.y) + mix(0.06, 0.94, part.y)) * ${ROW}, part.z * high * (1.0 - sunk) - sunk);
@@ -341,7 +354,7 @@ const LOWEST = 5; // micrometres, about as high as a quiet city and our memories
 export class Roof {
   constructor(die, [x, z, w, d], step = 0.03) {
     const { die: { cells, kinds, own, seeds }, k, deep } = die, nx = Math.ceil(w / step) + 1, nz = Math.ceil(d / step) + 1;
-    Object.assign(this, { die, nx, nz, fall: 0.36 * step / k, high: new Float32Array(nx * nz).fill(LOWEST), soft: new Float32Array(nx * nz), under: [] });
+    Object.assign(this, { die, nx, nz, low: 0, fall: 0.36 * step / k, high: new Float32Array(nx * nz).fill(LOWEST), soft: new Float32Array(nx * nz), under: [] });
     for (let c = 0; c < cells.n; c++) {
       const kind = kinds[cells.kind[c]];
       const i = Math.round(((cells.site[c] + kind.wide / 2) * SITE * k - WIDE / 2 - x) / step), j = Math.round((deep / 2 - (cells.row[c] + 0.5) * ROW * k - z) / step);
@@ -352,11 +365,11 @@ export class Roof {
   }
 
   act(dt) {
-    const { die: { glow, busy, light: { slots, dim, low } }, soft, high, nx, nz, fall } = this;
+    const { die: { glow, busy, light: { slots, dim } }, soft, high, nx, nz, fall } = this;
     soft.fill(LOWEST);
     for (const [i, net, own, seed] of this.under) {
       const me = slots.value[own];
-      const tower = 1.6 + seed * 2.6 + dim.value * (1 - low.value) * (busy[net] ** 2 * 60 + glow[net] * 7 + (me ? me.x * (2 + seed * seed * 13) + me.z * seed * 26 : 0));
+      const tower = 1.6 + seed * 2.6 + dim.value * (1 - this.low) * (busy[net] ** 2 * 60 + glow[net] * 7 + (me ? me.x * (2 + seed * seed * 13) + me.z * seed * 26 : 0));
       if (tower > soft[i]) soft[i] = tower;
     }
     spread(soft, nx, nz, fall);
@@ -384,7 +397,8 @@ export class Die {
     this.photo = new Photo(renderer, die, tables, Math.min(small ? 2048 : 4096, renderer.capabilities.maxTextureSize));
     this.light = {
       ...tables, slots, nets: { value: this.nets }, size: { value: new THREE.Vector2(die.width, die.height) }, rise: { value: 1 },
-      pixel: { value: 0.001 }, eye: { value: new THREE.Vector3() }, k: { value: this.k }, hole: { value: new THREE.Vector3(0, 0, -99) }, flat_: { value: new THREE.Vector4() }, low: { value: 0 }, dim: { value: 1 }, gain: { value: 1 },
+      pixel: { value: 0.001 }, eye: { value: new THREE.Vector3() }, k: { value: this.k }, hole: { value: new THREE.Vector3(0, 0, -99) }, flat_: { value: [0, 1].map(() => new THREE.Vector4()) }, low: { value: new THREE.Vector2() },
+      hits: { value: Array.from({ length: HITS }, () => new THREE.Vector4(0, 0, 9, 0)) }, dim: { value: 1 }, gain: { value: 1 },
       photo: this.photo,
     };
     this.group = new THREE.Group();
@@ -402,10 +416,15 @@ export class Die {
     return new THREE.Vector3(x * this.k - WIDE / 2, TOP + high * this.k, this.deep / 2 - y * this.k);
   }
 
-  // our city stays low in one place on our board, from 0 not at all to 1 flat
-  hush([x, z, w, d], part) {
-    this.light.flat_.value.set(...[x + w / 2 + WIDE / 2, this.deep / 2 - z - d / 2, w / 2, d / 2].map((v) => v / this.k));
-    this.light.low.value = part;
+  // and a point in micrometres below a place on our board
+  under({ x, z }) {
+    return [(x + WIDE / 2) / this.k, (this.deep / 2 - z) / this.k];
+  }
+
+  // our city stays low in two places on our board, first below words and then below numbers, from 0 not at all to 1 flat
+  hush([x, z, w, d], part, which = 0) {
+    this.light.flat_.value[which].set(...this.under({ x: x + w / 2, z: z + d / 2 }), w / 2 / this.k, d / 2 / this.k);
+    this.light.low.value.setComponent(which, part);
   }
 
   floor() {
