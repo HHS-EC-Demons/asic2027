@@ -39,6 +39,8 @@ const DIVE = 0.6; // seconds from our open chip down to its die
 const LURE = 7, WAVE = 0.14, RUN = 24; // seconds from one ripple through all parts to a next one, how high it is, and units of board it runs in a second
 const BARE = 0.004; // our board itself, a hair higher so a shade never flickers on it
 const LEG = [2.5, 3.5]; // from our chip's middle legs lie between these two
+const CORE = [2.2, 1.3]; // half of what holds our die and its gold wires, our camera comes closer to see a part in there
+const ROOM = 2.3; // half of what its words may need, so our camera stays while one part follows another
 
 // a number that follows its goal like a spring without a bounce
 class Soft {
@@ -77,7 +79,7 @@ export class Bench extends Room {
   // told hears what is chosen, deeper that a visitor wants to see more of our die, drawing lies on our pad and number is what our chip read there
   constructor(canvas, { told, deeper, drawing, number, ...rest }) {
     super(canvas, rest);
-    Object.assign(this, { told, deeper, drawing, number, one: null, inner: null, over: null, inside: null, at: null, set: 0, busy: new Set(), angle: 0, lean: 0, speed: 0, zoom: 1, light: 0, flow: 1, lure: 0, flight: null, tapped: 0 });
+    Object.assign(this, { told, deeper, drawing, number, one: null, inner: null, over: null, inside: null, at: null, set: 0, busy: new Set(), angle: 0, lean: 0, speed: 0, zoom: 1, light: 0, flow: 1, run: 1, lure: 0, flight: null, tapped: 0 });
     this.follow = FOLLOW;
     this.back = 0;
     this.caster = new THREE.Raycaster();
@@ -106,6 +108,7 @@ export class Bench extends Room {
     sender.show(this.drawing);
     screen.show(this.drawing.bytes, Infinity, this.number);
     this.ring = new Ring(scene);
+    this.edge = new Ring(scene, TOP + 0.045, 0.3); // a finer one inside our chip
     const word = () => new Word(scene, "Our chip", { em: 1, deep: 0, flat: true }); // shaders get made for a word with letters
     this.words = [0, 1].map(() => [word(), word()]); // a name with its sentence, new ones wait until old ones are gone
     this.title = [word(), word()];
@@ -169,9 +172,9 @@ export class Bench extends Room {
     this.told(null);
   }
 
-  // one part of each kind after another, our chip comes first
+  // one part of each kind after another, our chip and all it holds come first
   onward() {
-    this.pick(KINDS[(KINDS.indexOf(this.one?.kind) + 1) % KINDS.length]);
+    this.pick(KINDS[(KINDS.indexOf(this.inner?.kind ?? this.one?.kind) + 1) % KINDS.length]);
   }
 
   // one of a kind from its middle, since most have some room there
@@ -215,11 +218,11 @@ export class Bench extends Room {
 
   // a chosen part floats above its place with words beside it, small parts below these words make room, and our camera sees all of it
   lay() {
-    const { one, tall, things, main, canvas, words: { [this.set]: [name, line] } } = this, ways = WAYS[tall ? "tall" : "wide"], { name: title, text } = this.says(), bare = () => BARE;
+    const { one, inner, tall, things, main, canvas, words: { [this.set]: [name, line] } } = this, near = inner && inner.kind !== "legs", ways = WAYS[tall ? "tall" : "wide"], { name: title, text } = this.says(), bare = () => BARE;
     const [x, z, w, d, high] = one.box ?? one.area ?? [...this.at, 1, 1, 0], [wide, deep] = tall ? [d, w] : [w, d];
     const lifts = one.pieces.length > 0, size = Math.max(w, d, high), grow = lifts ? clamp(SIZE / size, 1, MOST) : 1, r = Math.hypot(w, d) * grow / 2;
     const reach = (across, down) => (one.large ? across * Math.cos(SWAY) + down * Math.sin(SWAY) : Math.hypot(across, down)) * grow / 2; // half of what a turning part needs
-    const u = one === main ? 1.8 : clamp(size * grow / SIZE / 1.5, 1, 2);
+    const u = near ? 1.2 : one === main ? 1.8 : clamp(size * grow / SIZE / 1.5, 1, 2);
     name.write(title);
     line.write(one === main && !tall ? text : wrap(text));
     name.size(ways.name * u, ways.name * u * 0.1);
@@ -233,16 +236,21 @@ export class Bench extends Room {
     const from = one === main ? this.spot(0, far + top, 0.5) : this.spot(left, far + top), below_ = one === main ? this.spot(0, far + top + step + line.fall, 0.5) : this.spot(left, far + top + step + line.fall);
     name.lay(from, bare);
     line.lay(below_, bare);
-    for (const thing of covers(things, one, [left, far, long, deepest], flat, tall)) if (!thing.large && thing !== one && thing.pieces.length) this.move(thing, "low", 1);
+    const below = covers(things, one, [left, far, long, deepest], flat, tall);
+    for (const thing of things) {
+      const low_ = Number(below.includes(thing) && !thing.large && thing !== one && thing.pieces.length > 0);
+      if (thing.low.goal !== low_) this.move(thing, "low", low_);
+    }
     const lift = lifts ? high * grow / 2 + low : 0;
     Object.assign(one, { seat: new THREE.Vector3(x, lift, z), middle: new THREE.Vector3(x, high / 2, z), grow });
     if (lifts) this.move(one, "rise", 1);
-    const points = (one === main ? [[-3.45, -3.45], [3.45, -3.45], [-3.45, 3.45], [3.45, 3.45]] : lifts ? [[-r, 0], [r, 0], [0, -r], [0, r]] : [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]).flatMap(([p, q]) => [-1, 1].map((s) => [x + p, lift + s * high * grow / 2, z + q]));
-    for (const [p, q] of [[left, far], [left + long, far], [left, far + deepest], [left + long, far + deepest]]) {
+    const [cx, cz] = near ? CORE : [3.45, 3.45], points = (one === main ? [[-cx, -cz], [cx, -cz], [-cx, cz], [cx, cz]] : lifts ? [[-r, 0], [r, 0], [0, -r], [0, r]] : [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]).flatMap(([p, q]) => [-1, 1].map((s) => [x + p, lift + s * high * grow / 2, z + q]));
+    const [from_, to_] = near ? [-ROOM, ROOM] : [left, left + long];
+    for (const [p, q] of [[from_, far], [to_, far], [from_, far + deepest], [to_, far + deepest]]) {
       const [px, pz] = turned(tall, p, q);
       points.push([px, 0, pz]);
     }
-    this.close = view(points, one === main ? ways.chip : ways.part, ways.near * u, [canvas.clientWidth, canvas.clientHeight], one === main ? 0.8 : 1.8, 0);
+    this.close = view(points, one === main ? ways.chip : ways.part, ways.near * u, [canvas.clientWidth, canvas.clientHeight], near ? 0.5 : one === main ? 0.8 : 1.8, 0);
   }
 
   // ---- what lies below a pointer ----
@@ -441,7 +449,7 @@ export class Bench extends Room {
   }
 
   act(dt) {
-    const { one, inner, inside, main, over, chip, die, lens: { main: { height: dots } }, camera, busy, renderer, words, title, cap, set, signals, flight } = this;
+    const { one, inner, inside, main, over, edge, chip, die, lens: { main: { height: dots } }, camera, busy, renderer, words, title, cap, set, signals, flight } = this;
     const pace = this.calm ? Infinity : dt, f = this.calm ? 1 : 1 - Math.exp(-dt * 11), height = dots * this.part;
     this.light += dt * this.flow;
     // our lid stays off until paint has left our die, opens a crack below a pointer and goes away once our chip is chosen
@@ -450,7 +458,7 @@ export class Bench extends Room {
     this.cover(clamp(off, was - pace / LIFT, was + pace / LIFT));
     if (this.lid) die.act(dt, height, camera);
     chip.wires.act(pace, camera, this.far);
-    this.shine(dt, inner ?? inside);
+    this.shine(dt, inside ?? inner);
     if (one && !this.held && !this.calm) {
       if (one.large && Math.abs(this.angle) < SWAY * 1.2 && Math.abs(this.speed) <= TURN) this.angle = mix(this.angle, SWAY * Math.sin(this.light * 0.9), 1 - Math.exp(-dt * 3));
       else {
@@ -475,6 +483,7 @@ export class Bench extends Room {
     for (const word of [...words.flat(), ...title, cap]) if (word.mesh.visible) word.fit(camera, height);
     const marked = over ?? (one ? one !== main && one : start && main);
     this.ring.act(pace, marked && marked.box, marked === main ? 0.15 : 0.1);
+    edge.act(pace, this.around(inside ?? inner), 0.03);
     // on touched wires runs what our pad really sends
     for (const [side, kind, from, to] of [[signals.in, "inputs", 0, 5.8], [signals.out, "outputs", signals.out.far - 6, signals.out.far + 1.2]]) {
       const on = (over ?? one)?.kind === kind;
@@ -489,10 +498,21 @@ export class Bench extends Room {
   // what a pointer or a visitor has chosen in our open chip gets light
   shine(dt, lit) {
     const { one, over, chip, die, light } = this, kind = lit?.kind;
-    this.glow(dt, (i) => [kind === "helper" ? Number(lit.n === i) : one?.n === i ? 1 : (over ?? one)?.kind === "lines" ? Number(Math.floor(light * 6) % SLOTS === i) : 0, 0, 0]);
+    this.glow(dt, (i) => kind === "helper" && lit.n === i ? [2.4, 0, 0.6] : [one?.n === i ? 1 : (over ?? one)?.kind === "lines" ? Number(Math.floor(light * 6) % SLOTS === i) : 0, 0, 0]);
     if (lit?.i >= 0) die.memories[lit.i].look(Math.floor(light * 90) % 512);
+    // light which runs around our chip rests while a part in there has our attention
+    this.run = mix(this.run, Number(!lit), 1 - Math.exp(-dt * 10));
     this.legs(kind === "legs" ? 1 : 0);
     chip.wires.gold.emissiveIntensity = kind === "bonds" ? 1.2 : 0;
+  }
+
+  // where a part in our chip with a clear edge lies on our board
+  around(part) {
+    const { die, blocks } = this, block = blocks[part?.i];
+    if (part?.kind === "die") return [0, 0, DIE.w, DIE.d];
+    if (!block) return null;
+    const { x, z } = die.at(block.x + block.w / 2, block.y + block.h / 2);
+    return [x, z, block.w * die.k, block.h * die.k];
   }
 
   // light runs around our chip, first along its front from left to right
@@ -500,7 +520,7 @@ export class Bench extends Room {
     const { chip: { legs }, tint = this.tint = new THREE.Color() } = this, n = legs.all / 4;
     for (let i = 0; i < legs.all; i++) {
       const k = i >> 2, lap = [k, 3 * n - 1 - k, 2 * n - 1 - k, 3 * n + k][i & 3] / legs.all; // front, back, right and left
-      const light = all || (this.calm ? 0 : this.flow * Math.max(0, 1 - ((this.light / LAP - lap + 1) % 1) / TAIL) ** 2);
+      const light = all || (this.calm ? 0 : this.flow * this.run * Math.max(0, 1 - ((this.light / LAP - lap + 1) % 1) / TAIL) ** 2);
       legs.setColorAt(i, tint.setRGB(1 + light * 9, 1 + light * 4, 1 - light * 0.6));
     }
     legs.instanceColor.needsUpdate = true;

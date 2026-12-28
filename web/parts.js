@@ -149,7 +149,7 @@ export class Lamps {
   }
 
   set(i, light, spark, glory) {
-    const power = light * (1 + glory * 1.4);
+    const power = Math.min(1, light) * (1 + glory * 1.4);
     this.glass.setColorAt(i, this.tint.setRGB(0.05 + power * 4.6 + spark * 5, 0.04 + power * 2.3 + spark * 1.1, 0.03 + power * 0.45 + spark * 0.3));
     this.halo.setColorAt(i, this.tint.setRGB(power * 1.2 + spark, power * 0.62 + spark * 0.2, power * 0.12));
     this.glass.instanceColor.needsUpdate = this.halo.instanceColor.needsUpdate = true;
