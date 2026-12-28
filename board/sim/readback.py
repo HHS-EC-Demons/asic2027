@@ -263,21 +263,25 @@ def other(value):
     return {"1'b0": "1'b1", "1'b1": "1'b0"}.get(value, f"~{value}")
 
 
-def table(bits, wide, inputs):
-    """a lookup table without its fixed and its useless inputs, as an expression"""
-    for i in reversed(range(wide)):
-        step = 1 << i
-        lo = sum((bits >> a & 1) << k for k, a in enumerate(a for a in range(1 << wide) if not a & step))
-        hi = sum((bits >> a & 1) << k for k, a in enumerate(a for a in range(1 << wide) if a & step))
-        if inputs[i] in ("1'b0", "1'b1") or lo == hi:
-            bits = hi if inputs[i] == "1'b1" else lo
-            inputs = inputs[:i] + inputs[i + 1:]
-            wide -= 1
-    if not wide:
+def lean(bits, inputs):
+    """a lookup table without its fixed inputs, and then without those which change nothing"""
+    for fixed in (True, False):
+        for i in reversed(range(len(inputs))):
+            lo, hi = (sum((bits >> a & 1) << k for k, a in enumerate(a for a in range(1 << len(inputs)) if a >> i & 1 == v))
+                      for v in (0, 1))
+            if isinstance(inputs[i], int) if fixed else lo == hi:
+                bits = hi if fixed and inputs[i] else lo
+                inputs = inputs[:i] + inputs[i + 1:]
+    return bits, inputs
+
+
+def table(bits, inputs):
+    """a lookup table as an expression"""
+    if not inputs:
         return f"1'b{bits}"
-    if wide == 1 and bits == 2:
+    if len(inputs) == 1 and bits == 2:
         return inputs[0]
-    return f"{1 << wide}'h{bits:x} >> {{{', '.join(reversed(inputs))}}}"
+    return f"{1 << len(inputs)}'h{bits:x} >> {{{', '.join(reversed(inputs))}}}"
 
 
 class Circuit:
@@ -350,8 +354,10 @@ class Circuit:
             bits = sum(1 << int(f[len(head):-1]) for f in on if f.startswith(head))
             wide = int(what[1])
             self.count["tables"] += 1
-            return self.assign(name, table(bits & ((1 << (1 << wide)) - 1), wide,
-                                           [self.at(tile, key, f"{letter}{i}") for i in range(1, wide + 1)]))
+            # two tables share their inputs, so a wire may seem to lead back through one which has no use for it
+            bits, used = lean(bits & ((1 << (1 << wide)) - 1),
+                              [self.pin(tile, key, f"{letter}{i}") for i in range(1, wide + 1)])
+            return self.assign(name, table(bits, [self.net(src) for src in used]))
 
         def see(other):
             return self.inside(tile, key, other)
