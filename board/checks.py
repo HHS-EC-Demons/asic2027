@@ -666,3 +666,119 @@ def openocd(r):
                     "dap create chip.dap -chain-position chip.cpu")
     need("SWD DPIDR 0x2ba01477" in text, "no SWD id")
     return "0x4ba09477 by JTAG, 0x2ba01477 by SWD"
+
+
+# ---------------------------------------------------------------- unknown senders
+
+def name_uart(r, turn):
+    wire, baud = r.rnd.randrange(4), BAUDS[turn % 8]
+    data = r.bytes(r.few(20, 14))
+    r.b.hear(f"uio{wire}", SERIAL_IN)
+    r.begin(r.build("identify"))
+    r.talk(data, baud)
+    return ("uart", wire, baud, False), list(data), f"uart at {baud} baud on uio{wire}"
+
+
+def name_spi(r, turn):
+    order, mode = r.rnd.sample(range(4), 4), turn % 4
+    hz = r.rnd.choice([100000, 250000, 500000, 1000000])
+    frames = [bytes([r.rnd.randrange(2, 254), *r.bytes(r.rnd.randrange(4))]) for _ in range(5)]
+    cs, sck, mosi, miso = order
+    join_spi(r, f"uio{cs}", f"uio{mosi}", None, f"uio{sck}")
+    r.b.hear(f"uio{miso}", r.of_pi(9))
+    r.pi.spi(b"\0", hz, mode)                   # leaves a clock at its level of this mode
+    r.begin(r.build("identify"))
+    for f in frames:
+        r.pi.spi(f, hz, mode)
+    return ("spi", cs, sck, mosi, int(mode in (0, 3))), [v for f in frames for v in f], \
+        f"spi mode {mode} at {hz // 1000} kHz, select uio{cs} clock uio{sck} data uio{mosi}"
+
+
+def name_i2c(r, turn):
+    scl, sda = r.rnd.sample(range(4), 2)
+    ident = r.build("identify")
+    # i2c_regs answers from a free slot on two other wires, with its registers above tables of identify
+    regs = r.build("i2c_regs", at=len(ident.code), swap=[
+        ("uio2", "uio4"), ("uio3", "uio5"), ("bset x, 3,", "bset x, 5,"), ("st x, [z]", "st x, [z+64]"),
+        ("ld io, [z]", "ld io, [z+64]")])
+    join_i2c(r, "uio4", "uio5")
+    r.b.hear(f"uio{scl}", r.of_pi(3))
+    r.b.hear(f"uio{sda}", r.of_pi(2))
+    r.begin(regs, ident)
+    reg, data = r.rnd.randrange(12), r.bytes(3)
+    ok = r.pi.i2c(0x50, bytes([reg]) + data) is not None
+    got = r.pi.i2c(0x50, bytes([reg]), 3)
+    need(ok and got == [data], f"i2c_regs gave {got} for {data.hex()}")
+    say = [0x200 | 0xA0 << 1, reg << 1, *[v << 1 for v in data], 0x200 | 0xA0 << 1, reg << 1,
+           0x200 | 0xA1 << 1, *[v << 1 for v in data]]
+    say[-1] |= 1
+    return ("i2c", scl, sda), say, f"i2c, clock uio{scl} data uio{sda}"
+
+
+@check("names", "identify names protocol, wires and rate of each unknown sender and loses no byte, 8 serial, then 8 SPI and 8 I2C by a Raspberry Pi")
+def names(r):
+    kinds = [name_uart] + ([name_spi, name_i2c] if r.pi and r.links else [])
+    right = {}
+    for turn in range(8):
+        for kind in kinds:
+            if not r.real and turn >= 4 and kind is not name_uart:
+                continue
+            r.fresh()
+            want, data, what = kind(r, turn)
+            got, words = told(r, len(data), what)
+            ok = got == want and words == data
+            r.log("names", what, "said", got, "right" if ok else "wrong", "sent", data, "got", words)
+            good, n = right.get(want[0], (0, 0))
+            right[want[0]] = good + ok, n + 1
+    text = ", ".join(f"{k} {good} of {n}" for k, (good, n) in right.items())
+    need(all(good == n for good, n in right.values()), text)
+    return text
+
+
+@check("listen", "identify names SPI and its wires while a Raspberry Pi reads flash of this board, and hears each byte", pi=True)
+def listen(r):
+    b = r.b
+    r.fresh()
+    r.pi.free()
+    if [r.of_pi(g) for g in (8, 10, 9, 11)] != [0, 1, 2, 3]:
+        raise Skip("SPI of this Raspberry Pi is not on JA1 to JA4")
+    for g in (7, 8, 9, 10, 11):
+        r.pi.mode(g, "alt")
+    b.show(FLASH["cs"], "pin0")
+    b.show(FLASH["mosi"], "pin1")
+    b.show(FLASH["sck"], "pin3")
+    b.show(2, "flash")
+    order = r.rnd.sample(range(4), 4)
+    for wire, part in zip(order, ("cs", "sck", "mosi", "miso")):
+        b.hear(f"uio{wire}", FLASH[part])
+    hz = 500000
+    r.pi.spi(b"\0", hz)
+    r.begin(r.build("identify"))
+    frames = [b"\x9f\0\0\0", b"\x03\0\0\x10\0\0", b"\x05\0", b"\x9f\0\0\0"]
+    got = [r.pi.spi(f, hz) for f in frames]
+    name, words = told(r, sum(map(len, frames)), "a flash and a Raspberry Pi")
+    r.log("listen", "flash gave", [g.hex() for g in got], "said", name, "heard", words)
+    need(got[0][1] in MAKERS and got[0] == got[3], f"flash gave {got[0].hex()} to a Raspberry Pi")
+    cs, sck, mosi, _ = order
+    need(name == ("spi", cs, sck, mosi, 1), f"said {name}")
+    need(words == [v for f in frames for v in f], "a byte is wrong")
+    return f"flash id {got[0][1:].hex()}, {len(words)} bytes heard right"
+
+
+@check("digits", "number names 10 of 10 drawn digits, and calls 4 of 4 other drawings none, each sent as 40 serial bytes")
+def digits(r):
+    right = 0
+    for i in r.rnd.sample(range(14), 14):
+        wire, baud = r.rnd.randrange(4), r.rnd.choice([115200, 230400, 460800])
+        r.fresh()
+        r.b.hear(f"uio{wire}", SERIAL_IN)
+        r.begin(r.build("number"))
+        r.talk(b"hi chip " + DRAWINGS[i], baud)
+        got = r.b.drain(1, 43, wait=r.port.long)
+        said = got[42] & 15 if len(got) == 43 and got[42] >> 4 == 0x800 else None
+        ok = said == min(i, 10) and got[2:42] == list(b"hi chip " + DRAWINGS[i]) and \
+            verdict(*got[:2]) == ("uart", wire, baud, False)
+        r.log("digits", DRAWN[i], "at", baud, "on wire", wire, "said", said, "right" if ok else "wrong", got[:2])
+        right += ok
+    need(right == 14, f"{right} of 14 right")
+    return "14 of 14 right"
