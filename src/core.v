@@ -62,7 +62,7 @@ module core #(
   wire [23:0] pin = {tl, out_val[19:16] | ~out_oe[19:16], pad_in};
 
   // ---- thread slots ----
-  wire [N-1:0] alive, solo, refute, die, elig, run, rf, late, hold, taped;
+  wire [N-1:0] alive, solo, refute, die, elig, run, rf, late, hold, taped, pin_ok;
   wire [N-1:0] act = solo & (~taped | {N{t_live}});
   wire [N*4-1:0] roots;
   wire [N*2-1:0] hs;
@@ -170,6 +170,7 @@ module core #(
           .rf_o      (rf[g]),
           .hold      (hold[g]),
           .tape_o    (taped[g]),
+          .pin_ok    (pin_ok[g]),
           .hs_o      (hs[g*2+:2]),
           .late      (late[g]),
           .dw        (dw[g]),
@@ -374,7 +375,7 @@ module core #(
   // anything a rival could see waits for a lone survivor
   wire b_solo = ~t_solo & ((is_st & ~own) | y_push | y_pull | y_pin | y_spawn | y_irq | y_solo |
                           y_tape);
-  wire b_past = y_pin & ~act[x_tid];
+  wire b_past = y_pin & ~pin_ok[x_tid];
   wire b_some = y_pull & ~s_some[qn];
   wire b_room = y_push & ~s_room[qn];
   wire b_free = (y_fork | y_spawn) & (~f_ok | busy | h_stop);  // a stop would miss new copies

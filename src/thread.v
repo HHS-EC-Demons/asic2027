@@ -71,6 +71,7 @@ module thread #(
     output wire        rf_o,
     output wire        hold,     // busy between ports, so tape must stop
     output wire        tape_o,
+    output wire        pin_ok,   // a `pin` may run
     output wire [ 1:0] hs_o,
     output reg         late,
 
@@ -112,7 +113,7 @@ module thread #(
   reg [11:0] ea, eb;
   reg [15:0] dr;
   reg [2:0] w, wch;
-  reg woke;  // in real time for a `pin` that has not run yet
+  reg woke;  // real time came for a blocked `pin`, which has not run yet
 
   wire m_inv_in = mode[0], m_inv_ck = mode[1], m_inv_out = mode[2], m_lsb = mode[3];
   wire m_nrzi = mode[4], m_diff = mode[5], m_od = mode[6], m_sync = mode[7], m_limit = mode[8];
@@ -292,9 +293,11 @@ module thread #(
   assign run_o = run;
   assign rf_o = rf;
   assign tape_o = m_tape;
+  // older pin changes go out before a `pin`, which runs even if another listener has stopped tape since
+  assign pin_ok = woke | (act & ~dd & ~cd);
   // tape time runs only while a listener listens, or waits for others
   wire behind = str & (hs == H_IN) & (w == W_NONE);  // a stream has a word it cannot hand over
-  assign hold = (alive | fill) & m_tape & ~woke & ((~run & ~w[2]) | (w == W_ROOM) | behind);
+  assign hold = (alive | fill) & m_tape & ((~run & ~w[2]) | (w == W_ROOM) | behind);
   assign hs_o = hs;
 
   wire deliver = go & w_end & has_in;

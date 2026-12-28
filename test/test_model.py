@@ -1985,6 +1985,21 @@ more:   mov y, x
         mov x, 7
         st x, [0]
 """, high=("ui0",), end=1500)
+ask("pin beside a listener that polls", """
+        wire in=tape0 ck=tape0
+        mode tape
+        mark ui0
+        mov p, 10
+        spawn poll
+        mov p, 30
+        do 1 { p: }
+        pin uo0, low
+        mov x, 1
+        st x, [0]
+        halt
+poll:   do 1 { p: }
+        jmp poll
+""", end=3000)
 for at in 2060, 2079, 2080, 2081, 2100:
     ask(f"rewind at {at}, beside a 512th change", """
         mark ui0
@@ -2001,6 +2016,21 @@ gone:   mov x, 2
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {
+    "pin on a first clock alone": """
+        wire in=ui1 out=uo0
+        mov p, 20
+        mov q, K
+        add q, 10
+        do 1 { now: d0 }
+        fork 2
+        beq x, 1, other
+        do 1 { p: d1 }          # older than pin, so gone by then
+""" + 12 * "        add y, 1\n" + """
+        pin uo0, low
+        halt
+other:  do 1 { q: ; p: is1 }
+        solo
+""",
     "a listener forks beside other copies": """
         spawn other
         wire in=tape0 ck=tape0
