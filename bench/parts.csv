@@ -14,6 +14,6 @@ program memory,RP2040 PIO,64 instructions,two blocks of 32,data sheet,https://da
 clock,RP2040 PIO,133 MHz,both cores and PIO,data sheet,https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf,133 ?MHz
 program memory,RP2350 PIO,96 instructions,three blocks of 32,data sheet,https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf,INSTR_MEM31
 clock,RP2350 PIO,150 MHz,both cores and PIO,data sheet,https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf,150 ?MHz
-program memory,AM335x PRU,4096 instructions,two cores with 8 KB each,data sheet,https://www.ti.com/lit/ds/symlink/am3358.pdf,"8.?KB.{0,80}[Ii]nstruction"
+program memory,AM335x PRU,4096 instructions,two cores with 8 KB each,data sheet,https://www.ti.com/lit/ds/symlink/am3358.pdf,8.?KB of Ins
 clock,AM335x PRU,200 MHz,one instruction a clock,data sheet,https://www.ti.com/lit/ds/symlink/am3358.pdf,200.?MHz
 spi controller,FlexIO,30 MHz,a quarter of its clock of 120 MHz,application note,https://www.nxp.com/docs/en/application-note/AN14527.pdf,(divided by 4|/ ?4|quarter)
