@@ -3,8 +3,11 @@
 """reads a short description of a wire protocol, docs/describe.md tells what each line means"""
 
 import re
+from contextlib import contextmanager
 
-KEYS = {"wires", "code", "rate", "rest", "order", "lead", "parity", "stuff", "select", "send", "reply", "check", "gap"}
+# each line and most words it takes
+KEYS = {"wires": 4, "code": 7, "rate": 2, "rest": 1, "order": 1, "lead": 64, "parity": 1, "stuff": 2,
+        "select": 3, "send": 99, "reply": 99, "check": 12, "gap": 1}
 WIRES = {"select", "clock", "data", "back"}
 KINDS = {"clock": ("first", "second"), "flip": ("0", "1"), "manchester": ("rise", "fall"), "biphase": ("0", "1")}
 
@@ -133,7 +136,7 @@ class Sheet:
     """a description, read and checked"""
 
     def __init__(self, text):
-        said = {}
+        said, at = {}, {}
         for no, line in enumerate(text.splitlines(), 1):
             words = line.split("#", 1)[0].split()
             if not words:
@@ -144,10 +147,13 @@ class Sheet:
                 raise Mistake(f"line {no} says {words[0]} twice")
             if len(words) < 2:
                 raise Mistake(f"line {no} says nothing after {words[0]}")
-            said[words[0]] = words[1:]
+            if len(words) > KEYS[words[0]] + 1:
+                raise Mistake(f"line {no} says too much after {words[0]}")
+            said[words[0]], at[words[0]] = words[1:], no
         for k in ("wires", "code", "rate", "send"):
             if k not in said:
                 raise Mistake(f"a description needs a line {k}")
+        self.said, self.at = said, at
         self.wires = said["wires"]
         if len(set(self.wires)) != len(self.wires) or not set(self.wires) <= WIRES or "data" not in self.wires:
             raise Mistake("wires take data, and select, clock or back if there are any")
@@ -191,6 +197,21 @@ class Sheet:
             self.reply = self.fields(words, {f.name: f for f in self.send if f.name})
         if "back" in self.wires and not self.reply:
             raise Mistake("a wire back needs a line reply")
+
+    @contextmanager
+    def line(self, key):
+        """words of one line, a mistake in there tells its number"""
+        try:
+            yield self.said.get(key)
+        except Mistake as e:
+            raise Mistake(f"line {self.at[key]}, {e}" if key in self.at else str(e)) from None
+
+    def pick(self, key, *words):
+        """a line of one word, a first one if it is left out"""
+        with self.line(key) as w:
+            if w and w[0] not in words:
+                raise Mistake(f"{key} takes {' or '.join(words)}")
+            return w[0] if w else words[0]
 
     def read_code(self, more):
         self.kind = more[0] if more else ""
