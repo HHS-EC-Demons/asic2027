@@ -68,6 +68,7 @@
   always @* if (rst_n & run & sk) bit_is_repeated : assert (again & (lb == f_bit) & (tx_bit == f_bit));
 
   always @* if (rst_n) begin
+    if (rf) failed_port_rests : assert (~run);
     if (alive & run & ~str) waits_for_port : assert (w == W_PORT);
     // a blocked push or pull goes on as soon as its queue allows
     if ((w == W_SOME) & q_some[wch]) wakes_for_word : assert (wake);
