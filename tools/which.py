@@ -391,7 +391,8 @@ def main():
     if "-o" in sys.argv:
         with open(sys.argv[sys.argv.index("-o") + 1], "w") as f:
             f.write(text)
-        print(f"{len(prog.code)} of 512 words, polynomials {poly[0]:#x} and {poly[1]:#x}")
+        print(f"{len(prog.code)} of 512 words, polynomials {poly[0]:#x} and {poly[1]:#x}, "
+              f"stop after {patience(guesses)} clocks without a name")
     else:
         print(text, end="")
 
