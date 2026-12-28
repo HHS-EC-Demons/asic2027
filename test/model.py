@@ -748,7 +748,7 @@ class Model:
     def spawn(self, th, pc):
         """a new thread starts with everything but late"""
         new = th.copy(self.free(1)[0])
-        new.r[X], new.pending = 1, {}
+        new.r[X], new.pending, new.wired = 1, {}, new.level     # as if pending levels were out
         new.pc, new.late, new.failed, new.family = pc, 0, False, {new}
         self.add(new, self.now)
 

@@ -2052,6 +2052,29 @@ here:   sync
 gone:   mov y, 2
         st y, [my]
 """, mem=[(256, 1), (272, 1)])
+ask("a spawned thread flips from its parent's level", """
+        wire in=tape0 out=uo0
+        mark ui0
+        mov x, 40
+w:      dec x, w
+        mode tape
+        rewind 1
+        do 1 now { now: d1 }
+        spawn s
+        mode
+        halt
+s:      wire in=tape0 out=uo1
+        mov h, bad
+        do 1 now { now: }
+        mov p, 90
+        fork 2
+        do 1 { p: is1 }
+        halt
+bad:    do 1 now { now: dflip }
+        mode
+        sync
+        halt
+""", end=900)
 for at in 2060, 2079, 2080, 2081, 2100:
     ask(f"rewind at {at}, beside a 512th change", """
         mark ui0

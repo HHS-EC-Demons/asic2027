@@ -124,7 +124,9 @@
   function [31:0] put(input [31:0] v, input [1:0] flags);
     put = v | {11'd0, flags, 19'd0};
   endfunction
-  wire [CW-1:0] from_is = ctxs[from_tid*CW+:CW];
+  wire [CW-1:0] from_is0 = ctxs[from_tid*CW+:CW];
+  // a spawned thread takes a level still pending as one its wire got
+  wire [CW-1:0] from_is = {from_is0[CW-1:30], from_spawn ? from_is0[24] : from_is0[29], from_is0[28:0]};
   reg [CW-1:0] from_was;     // same one clock ago
   reg [1:0] flags1, flags2;  // pending pin flags one and two clocks ago, a spawned thread gets none
   always @(posedge clk) begin

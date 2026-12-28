@@ -203,7 +203,7 @@ module core #(
   reg busy;            // until last pair has arrived
   reg turn;            // last clock was not for a copy
   reg [3:0] from_tid;  // parent
-  reg from_spawn;      // which keeps its pending pin changes, while rivals share these
+  reg from_spawn;      // which keeps its pending pin changes, as if a new thread saw these go out, while rivals share these
   wire sending = |cp;
   reg [8:0] d_pc;
   reg [15:0] want, after, from;
@@ -308,7 +308,8 @@ module core #(
       4'd5: d_a = c_hr;
       4'd6: d_a = d_copy ? c_ago[15:0] : c_t;
       4'd8: d_a = pad_in;
-      4'd11: d_a = d_copy ? {2'd0, c_state[13:5], c_state[4:3] & {2{~from_spawn}}, c_state[2:0]} : {12'd0, d_tid};
+      4'd11: d_a = d_copy ? {2'd0, from_spawn ? c_state[8] : c_state[13], c_state[12:5],
+                            c_state[4:3] & {2{~from_spawn}}, c_state[2:0]} : {12'd0, d_tid};
       4'd12: d_a = {11'd0, solo[d_tid], late[d_tid], run[d_tid], d_hs};
       4'd13: d_a = {7'd0, d_pc};
       4'd14: d_a = now;
