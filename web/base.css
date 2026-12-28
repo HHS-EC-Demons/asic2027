@@ -5,6 +5,10 @@
   font-weight: 100 900;
   font-display: swap;
 }
+/* fonts most computers have, as wide as ours, so no line jumps once ours is here */
+@font-face { font-family: "wide Arial"; src: local("Arial"), local("Liberation Sans"); size-adjust: 103.4%; }
+@font-face { font-family: "wide Arial"; src: local("Arial Bold"), local("Liberation Sans Bold"); font-weight: 700; size-adjust: 95%; }
+@font-face { font-family: "wide Roboto"; src: local("Roboto"); size-adjust: 114.6%; }
 
 :root {
   color-scheme: dark;
@@ -15,7 +19,8 @@
   --edge: clamp(20px, 4vw, 56px);
   --out: cubic-bezier(0.23, 1, 0.32, 1);
   --quick: 0.1s; /* all that moves on a page moves this long, and nothing fades */
-  font: 500 16px/1.4 Saira, system-ui, sans-serif;
+  --font: Saira, "wide Arial", "wide Roboto", system-ui, sans-serif;
+  font: 500 16px/1.4 var(--font);
   background: var(--board);
   color: var(--silk);
 }
@@ -33,7 +38,7 @@ header :is(a, button) { padding: 11px 0; }
 
 button, .button {
   border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer;
-  background: var(--gold); color: var(--ink); font: 700 15px/1.2 Saira, system-ui, sans-serif;
+  background: var(--gold); color: var(--ink); font: 700 15px/1.2 var(--font);
   transition: transform var(--quick) var(--out);
 }
 @media (hover: hover) and (pointer: fine) {

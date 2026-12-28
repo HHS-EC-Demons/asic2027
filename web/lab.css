@@ -29,7 +29,7 @@ form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
 label { display: grid; gap: 4px; font-size: 14px; font-weight: 600; }
 select, input:not([type]), textarea {
   border: 0; border-radius: 8px; background: var(--field); color: var(--silk);
-  font: 600 16px/1.2 Saira, system-ui, sans-serif; padding: 0 12px; height: var(--tall); min-width: 0;
+  font: 600 16px/1.2 var(--font); padding: 0 12px; height: var(--tall); min-width: 0;
 }
 input:not([type]) { width: 100%; }
 form button { height: var(--tall); padding-block: 0; }
@@ -66,7 +66,7 @@ summary::marker { color: var(--gold); }
 #detail code { font: var(--mono); }
 #bytes { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 #bytes li { display: grid; justify-items: center; min-width: 34px; padding: 4px 5px; border-radius: 8px; background: var(--page); font: var(--mono); font-size: 12px; color: var(--dim); }
-#bytes span { font: 700 18px/1.2 Saira, system-ui, sans-serif; color: var(--silk); min-height: 1.2em; }
+#bytes span { font: 700 18px/1.2 var(--font); color: var(--silk); min-height: 1.2em; }
 #log { list-style: none; padding: 0; margin-top: 12px; max-height: 420px; overflow-y: auto; }
 #log button { display: grid; grid-template-columns: 82px minmax(0, 1fr) minmax(0, 1.4fr); gap: 0 12px; width: 100%; text-align: left; background: none; color: inherit; padding: 6px 8px; font-size: 15px; font-weight: 500; line-height: 1.35; }
 #log button:hover { background: var(--field); }
@@ -95,6 +95,7 @@ th, td { padding: 2px 18px 2px 0; white-space: nowrap; }
   textarea { height: 320px; }
 }
 @media (max-width: 700px) {
+  #verdict { min-height: 2.3em; } /* its longest text has two lines here */
   .panel { padding: 12px; }
   .buttons { flex: 1 1 100%; }
   .buttons button { flex: 1; }
