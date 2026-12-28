@@ -1,4 +1,5 @@
 # names any of nine protocols on uio0 to uio3 in any wire order, then tells what was sent
+# 256 guesses, 4 for ethernet at each first edge, then rounds of 12 which hear one recording
 # queue 1 gets a name, then a word with wires, then all traffic since recording began
 #   1 uart    2 spi    3 i2c    4 usb    5 ethernet    6 jtag    7 swd    8 ps/2    9 can
 # wires are 20 to 23, bits 14 to 10 clock, 9 to 5 data, 4 to 0 select, tdo or place in RATES,
@@ -343,8 +344,7 @@ tdo:    and y, 31
 shift:  mode lsb tape
         ld x, [my+1]
         shr y, x, 5
-        and z, y, 31
-        or guard, z, 96         # tms stays low
+        or guard, y, 96         # tms stays low
         and x, 31
         and y, 0x3e0
         or pins, x, y
@@ -360,6 +360,7 @@ shift:  mode lsb tape
         do 2 { rise: get }
         shl z, io, 14
         or y, z
+        claim y != 0            # nor does an id end in zeros
         st y, [my+3]
         mov y, 6
         jal z, name
@@ -474,7 +475,7 @@ typed:  ld p, [QUIET]
         do 2 { fall: }
         jmp typed
 
-i2c:    mov y, 8                # seven answered bytes, or three at an end which counts as one
+i2c:    mov y, 8                # eight answered bytes, or an end once bytes and ends add up to 3
 seek:   ld pins, [my+1]         # in is scl, ck is sda
 look:   do 1 { fall: get }
         bclr io, 0, look
@@ -515,8 +516,9 @@ rest:   ld pins, [my+1]
 once:   ld x, [my+1]
         shr pins, x, 5
         mov h, ended
-        mov z, 0x8000
-item:   do 9 { rise: get ; fall: issame }
+        do 1 { now: get }       # sda is low after a start
+        or z, io, 0x8000
+item:   do 9 { fall: issame ; rise: get }       # a word is whole before a stop within its last clock
         or z, z, io
         push 1, z
         mov z, 0
@@ -560,8 +562,7 @@ frame:  ld x, [my+1]
         mode tape
         do 1 { fall: }
 open:   shr pins, x, 5          # in is data, ck is clock
-        and q, x, 31
-        or guard, q, 96         # select stays low for a whole byte
+        or guard, x, 96         # select stays low for a whole byte
         ld mode, [my+8]
         jr z
 
@@ -615,7 +616,8 @@ text:   do 1 { fall: ; p: is0 }
 miss:   bge p, 300, wrong       # silence before our mark may be part of a slow byte
         ld z, [QUIET]
         claim z != 0            # a first edge begins a byte, so all bytes have to fit
-wrong:  or y, 31                # in mid traffic begin again at another edge
+wrong:  claim x != 0            # no stop bit after a byte of zeros, so this wire rests low
+        or y, 31                # in mid traffic begin again at another edge
         add y, 1
         claim y clear 8
         jmp byte
