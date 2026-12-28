@@ -1,6 +1,6 @@
 name: board
 
-# our unchanged chip source on a real fpga board
+# our unchanged chip source on a real fpga board, then bench.py on a simulation of that netlist
 on:
   push:
     branches: [board]
@@ -13,55 +13,44 @@ env:
   SUM: 528be116e0409f1f5bd598a309bbae329959d6636381f6a293a097ab0e3b7a98
 
 jobs:
-  build:
+  arty:
     runs-on: ubuntu-26.04
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - {mul: 9, div: 30, seed: 1}
-          - {mul: 9, div: 30, seed: 2}
-          - {mul: 10, div: 25, seed: 1}
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
         with:
           version: ${{ env.DAY }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: get openxc7
+      - name: get openxc7 and openocd
         run: |
           f=openxc7-toolchain-linux-x86-64-${DAY//-/}.tgz
           curl -fsSLO https://github.com/openXC7/distribution/releases/download/$DAY/$f
           echo "$SUM  $f" | sha256sum -c
           mkdir -p ~/openxc7 && tar xzf $f -C ~/openxc7
           echo ~/openxc7/bin >> $GITHUB_PATH
-      - name: synthesis
+          sudo apt-get update -qq && sudo apt-get install -y -qq openocd > /dev/null
+          openocd --version 2>&1 | head -1
+      - name: build and simulate
+        run: make -C board -j 4 -k -O
+      - name: size and speed
+        if: always()
         run: |
-          src="board/ram.v board/bench.v board/xc7.v board/arty.v $(ls src/*.v | grep -v sram_bb | tr '\n' ' ')"
-          yosys -p "read_verilog $src; chparam -set MUL ${{ matrix.mul }} -set DIV ${{ matrix.div }} -set COMMIT 32'h${GITHUB_SHA:0:8} arty; synth_xilinx -flatten -abc9 -arch xc7 -top arty; write_json arty.json; write_verilog -noattr arty_net.v; tee -o cells.txt stat" > yosys.log 2>&1 || (tail -40 yosys.log; exit 1)
-          grep -iE "warning" yosys.log | sort | uniq -c | sort -rn | head -20
-          cat cells.txt
-      - name: place and route
-        run: |
-          nextpnr-xilinx --device xc7a35tcsg324-1 -o xdc=board/arty.xdc -o fasm=arty.fasm --json arty.json --report report.json --seed ${{ matrix.seed }} --timing-allow-fail > pnr.log 2>&1 || (tail -60 pnr.log; exit 1)
-          grep -iE "warning|Max frequency|Derived|LUT|FF|RAMB|CARRY" pnr.log | sort | uniq -c | sort -rn | head -80
-          tail -30 pnr.log
-          python3 -c "import json; r=json.load(open('report.json')); print(json.dumps(r['fmax'],indent=1)); print(json.dumps(r['utilization'],indent=1))"
-      - name: bitstream
-        run: |
-          db=~/openxc7/share/nextpnr/external/prjxray-db/artix7
-          fasm2frames --part xc7a35tcsg324-1 --db-root $db arty.fasm > arty.frames
-          xc7frames2bit --part_file $db/xc7a35tcsg324-1/part.yaml --part_name xc7a35tcsg324-1 --frm_file arty.frames --output_file arty.bit
-          ls -l arty.bit && sha256sum arty.bit
+          cat board/build/cells.txt
+          grep -iE "warning|Max frequency|RAMB|SLICE" board/build/pnr.log | sort | uniq -c | sort -rn | head -40
+          ls -l board/build && sha256sum board/build/arty.bit
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          name: arty_${{ matrix.mul }}_${{ matrix.div }}_${{ matrix.seed }}
+          name: bench
+          path: board/build/bench.pyz
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: details
           path: |
-            arty.bit
-            arty.json
-            arty_net.v
-            arty.fasm
-            report.json
-            pnr.log
-            yosys.log
+            board/build/*.log
+            board/build/*.txt
+            board/build/report.json
+            board/build/arty.json
+            board/build/arty.fasm
