@@ -3,7 +3,7 @@
 Numbers of our chip come from simulation of our Verilog or from our layout and none comes from a board, while many numbers of other teams do. A higher number is better for rates, counts, shares and clock, and a lower number is better for times, steps, edges moved, cells and power.
 
 <!-- best -->
-Ours is ahead in 15 benchmarks, another design is ahead in 9, 4 are level and 2 are counted apart. Rates and times of ours come from [run 52262929703](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703).
+Ours is ahead in 16 benchmarks, another design is ahead in 8, 4 are level and 2 are counted apart. Rates and times of ours come from [run 52262929703](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703).
 
 | benchmark | ours | best of others | ahead |
 | --- | --- | --- | --- |
@@ -33,15 +33,15 @@ Ours is ahead in 15 benchmarks, another design is ahead in 9, 4 are level and 2 
 | reload | 0 edges, 20 reloads beside two waves and a uart, edges moved | 0 clocks, no edge of a sound moved during five reloads, [Lyrebird][11] in a layout | same |
 | reload time | 203 us, 46 instructions come from a host at 7.5 Mbit/s and start | none published |  |
 | programs at once | [14](../src/top.v), threads on one shared pipeline | 16, threads on one shared pipeline, [Moirai][12] | theirs |
-| programs | [153](../programs), programs | 345, programs, [Loom][13] | theirs |
+| programs | [155](../programs), programs | 345, programs, [Loom][13] | theirs |
 | first run | [13 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52057428225), unfamiliar protocols before any test had run | 24 of 24, invented exchanges, [protocol-emulator][14] on an FPGA | counted apart |
 | last run | [33 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52068053287), unfamiliar protocols after repairs | 48 of 48, 16 known and 32 invented, [Lyrebird][11] in simulation | counted apart |
 | naming | not measured | 400 of 400, random line codes named by a PC, [Tessera][15] in simulation |  |
 | hidden recordings | [195 of 320](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253277600), recordings of nine protocols with protocol, wires and rate hidden, first result, and 2 got a wrong name | none published |  |
 | recordings | not measured | 373 of 407, a program for a known protocol hears all words sigrok hears, [Chameleon][16] in simulation |  |
 | faults | [172 of 200](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52248781625), changes of one symbol drawn at random, of which 9 change nothing or build no chip | 3229 of 3474, 245 change nothing, [Lyrebird][11] in simulation | theirs |
-| clock | [61.8 MHz](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52062377432), slow corner and 93.1 typical | 62.5 MHz, slow corner, [Tessera][15] in a layout | theirs |
-| cells | [37581](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52062377432), standard cells | 32312, standard cells, [Vernier 64][10] in a layout | theirs |
+| clock | [63.1 MHz](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414), slow corner and 94.4 typical | 62.5 MHz, slow corner, [Tessera][15] in a layout | ours |
+| cells | [40096](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414), standard cells | 32312, standard cells, [Vernier 64][10] in a layout | theirs |
 | power | [8.22 mW](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253765321), sends a uart at 50 MHz as Escapement does, since 48.5 mW in our layout report assume activity on every net and compare with no other design | 4.36 mW, sends a UART at 50 MHz, [Escapement][17] in a layout | theirs |
 
 [1]: https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/docs/rates.md
@@ -80,12 +80,11 @@ Two teams measured different things in these benchmarks, so neither is ahead.
 
 | benchmark | why |
 |---|---|
-| host link | one wire each way at a sixth of our clock, while Wirelingo moves four wires on each of its clocks |
+| host link | one wire each way at a sixth of our clock, and [isa.md](isa.md#host-port) allows an eighth, while Wirelingo moves four wires on each of its clocks |
 | output step, input step | an edge of ours sits on a grid of one clock, while these designs delay an edge inside one clock with a row of gates |
 | programs at once | Moirai has 16 threads, and 16 of ours found no room for wires on our tiles |
 | programs | Loom counts more small programs |
 | faults | 19 of 191 real changes in [faults.csv](faults.csv) passed every quick test and proof, and 11 of these only change a level right after reset |
-| clock | our layout aims at 60 MHz and has 0.5 ns left at its slowest corner |
 | cells | 14 threads need more room than two engines |
 | power | a clock feeds all 14 threads at all times, so 8.17 of 8.22 mW flow with nothing to do |
 
@@ -111,5 +110,7 @@ python3 bench/table.py bench/rates.csv --into docs/benchmarks.md
 ```
 
 An outside model of each other end checks every bit, and a setting counts once all tries at this setting and at every slower one pass.
+
+`test_flash` in [run 52338996786](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52338996786) gives same first answer times as our table, 67 to 83 ns with six guesses and 367 to 383 ns with one thread.
 
 [benchmarks.csv](benchmarks.csv) holds every number we found with a link to its source, among these all numbers of 14 other teams at one fixed commit each, read on December 28, 2026, known parts such as RP2040, our numbers with 10 ns more in each pad and a first setting which fails.
