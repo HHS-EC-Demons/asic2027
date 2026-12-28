@@ -196,7 +196,9 @@ export class Room {
     sun.shadow.normalBias = 0.02;
     scene.add(sun);
     await rest();
-    scene.add(this.parts = parts());
+    const { group, all } = parts();
+    this.things = all;
+    scene.add(group);
     await rest();
     this.sender = new Sender(scene);
     this.lamps = new Lamps(scene);
@@ -363,11 +365,11 @@ export class Room {
   }
 
   // a hand moved from one place to another and turns our board as far, a fast one throws it
-  swing(from, e) {
+  swing(from, e, tilts = e.pointerType === "mouse") {
     const turn = -(e.clientX - from[0]) * 0.006;
     this.turn += turn;
     this.spin = mix(this.spin, turn * 1000 / Math.max(4, e.timeStamp - from[2]), 0.5);
-    if (e.pointerType === "mouse") this.tilt = clamp(this.tilt + (e.clientY - from[1]) * 0.003, -0.5, 0.35);
+    if (tilts) this.tilt = clamp(this.tilt + (e.clientY - from[1]) * 0.003, -0.5, 0.35);
   }
 
   // what each thread does lights its cells and its lamp, cells follow slowly, so quick rounds never flash

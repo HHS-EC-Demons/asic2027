@@ -22,9 +22,9 @@ export function random(seed) {
 
 // ---- parts, each with a centre and a size seen from above ----
 export const ICS = [
-  { x: -5.4, z: -6.2, w: 3.1, d: 1.6, pins: 10 }, { x: 5.9, z: -5.9, w: 2.5, d: 2.5, pins: 8, square: true },
-  { x: 11.9, z: 6, w: 3.1, d: 1.6, pins: 10 }, { x: -8.6, z: 6.1, w: 2.5, d: 2.5, pins: 8, square: true },
-  { x: 0.4, z: -6.6, w: 2, d: 1.4, pins: 5 }, { x: 13.4, z: -6.4, w: 1.6, d: 1.4, pins: 4 },
+  { kind: "memory", x: -5.4, z: -6.2, w: 3.1, d: 1.6, pins: 10 }, { kind: "usb", x: 5.9, z: -5.9, w: 2.5, d: 2.5, pins: 8, square: true },
+  { kind: "display", x: 11.9, z: 6, w: 3.1, d: 1.6, pins: 10 }, { kind: "touch", x: -8.6, z: 6.1, w: 2.5, d: 2.5, pins: 8, square: true },
+  { kind: "power", x: 0.4, z: -6.6, w: 2, d: 1.4, pins: 5 }, { kind: "guard", x: 13.4, z: -6.4, w: 1.6, d: 1.4, pins: 4 },
 ];
 export const TALL = [
   { x: -13.3, z: -7.2, r: 0.95 }, { x: -11, z: -7.3, r: 0.95 }, { x: -13.4, z: 6.4, r: 0.75 }, { x: 9.6, z: -7, r: 0.8 },
