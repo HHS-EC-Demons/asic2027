@@ -39,6 +39,16 @@
   always @* if (rst_n & fill)
     unfinished_is_idle : assert (~alive & ~run & (w == W_NONE) & ~f_ran & ~f_known);
 
+  // no edge counts once its deadline is over
+  always @* if (rst_n & run & m_limit & is_edge & ~ago[16] & (|ago[15:0])) limit_is_kept : assert (p_bad & ~go);
+  // play that gets to other wires makes no edge
+  wire f_tape = m_tape & (pins[9:7] == 3'd5);
+  always @* if (rst_n & run & is_edge & f_tape & t_other & ~seen & ~swap) other_wires_no_edge : assert (~fire0);
+  // new settings make an edge as on real wires, wherever levels come from
+  always @(posedge clk) if (f_past & rst_n)
+    if ($past(rst_n & wb_en & ((wb_dst == 4'd8) | (wb_dst == 4'd9)) & ~load))
+      settings_make_edges : assert (ck_edge == (ck ^ $past(ck)));
+
   // a pull blocked beside a stream runs again once this stream has failed
   reg f_looked = 1'b0;
   always @(posedge clk) f_looked <= rst_n & rf & (f_looked | x_here);
