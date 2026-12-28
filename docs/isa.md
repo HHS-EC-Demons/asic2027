@@ -51,7 +51,7 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 | `now` | at once |
 | `p` `q` | that many clocks after last event |
 | `rise` `fall` `edge` | on a change of `ck` |
-| `high` | once `ck` has stayed high for `p` clocks, counted from last event if it was high before |
+| `high` | once `ck` has stayed high for `p` clocks, counted from last event if it is high as this wait begins |
 
 | Action | Effect |
 |---|---|
@@ -67,11 +67,11 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 | `isflip` | claim `in` differs from its last `get` |
 | `ispair` | claim `in` and `ck` differ |
 
-`do 8 now { ... }` fires its first event at once whatever its trigger says. Edge triggers sample `in` one clock before their edge.
+`do 8 now { ... }` fires its first event at once whatever its trigger says. Edge triggers sample `in` one clock before their edge. No burst sees what `ck` did between two bursts, so a `now` just before a `high` starts a fresh count.
 
 A new `wire` or `mode` acts at once on a burst which still runs, so another level on `ck` counts as an edge.
 
-Delays count from when an event was due, so instruction time between bursts causes no drift. An event that is already overdue fires at once and sets `late`. A delay of 0 is always overdue, so its event fires one clock after last event. A thread counts 65534 clocks since its last event and no more, so after a longer gap a timed event fires at once and a next delay counts from one clock before. A thread started by a host counts from its start.
+Delays count from when an event was due, so instruction time between bursts causes no drift. An event that is already overdue fires at once and sets `late`, even if its claim fails, but an overdue `high` leaves it clear. A delay of 0 is always overdue, so its event fires one clock after last event. A thread counts 65534 clocks since its last event and no more, so after a longer gap a timed event fires at once and a next delay counts from one clock before. A thread started by a host counts from its start.
 
 Each round moves one bit, so a second `put` repeats it. After a `get`, a `put` or `ismatch` in that same round uses a bit just received, which relays a wire one event later. With no word waiting, `put` sends zeros. Two actions on one wire on one clock have no defined result, even from two threads.
 
@@ -90,7 +90,7 @@ When `get` and `put` share a burst, `io` returns received bits in low places, an
 | `nrzi` | 0 flips a line, 1 keeps it |
 | `diff` | `ck` drives inverse of `out` |
 | `od` | open drain, a wire is only pulled low |
-| `sync` | an edge on `ck` before a timed event skips to last event of its round, which fires `q` clocks after that edge |
+| `sync` | an edge on `ck` before a timed event skips to last event of its round, which fires `q` clocks after that edge if it is a timed one |
 | `limit` | an edge trigger fails `q` clocks after last event, unless its edge comes on that clock |
 | `stuff=6` | after 6 ones, insert or remove a 0 |
 | `same` | with `stuff=5`, count equal bits and insert their inverse |
@@ -153,15 +153,15 @@ Copies that are not alone keep pin changes pending, and block on `push`, `pull`,
 
 ## Tape
 
-`mark ui0` starts recording `ui0` to `ui3` and remembers this moment. It also takes `uio0`, `uio4` or `net0`. A change on any of four wires takes one of 512 words, and silence takes none. Silence above 2047 clocks is kept to 64 clocks, so play may be that much shorter. Before any `mark`, `tape0` to `tape3` follow `uio0` to `uio3` and tape time is real time. A later `mark` of those same wires only remembers a new moment, and a `mark` which starts a recording remembers its next clock and causes no edge. Play reaches other wires only after all it still has of older ones.
+`mark ui0` starts recording `ui0` to `ui3` and remembers this moment. It also takes `uio0`, `uio4` or `net0`. A change on any of four wires takes one of 512 words, and silence takes none. Silence above 2047 clocks is kept to 64 clocks, so play may be that much shorter. Before any `mark`, `tape0` to `tape3` follow `uio0` to `uio3` and tape time is real time. A later `mark` of those same wires only remembers a new moment, and a `mark` which starts a recording remembers its next clock and causes no edge. Play reaches other wires only after all it still has of older ones. If it has two such marks ahead, only a last one causes no edge.
 
 `rewind 8` returns to a marked moment and plays from there at 8 clocks per clock until play reaches real time. It takes powers of 2 up to 128. It fails without a marked moment or after 511 changes have overwritten one, and play then stays where it was. Time since a thread's last event goes on over a jump, so a program fires `now` first to count from there. A `rewind` moves tape time of every thread.
 
 Threads in `mode tape` count tape time and should listen on `tape0` to `tape3`. Tape time stops whenever such a thread runs no burst, holds an unread word of a stream, or blocks on a full queue, then plays at its last `rewind` speed, 8 at reset, until play reaches real time. Tape time goes on while a thread blocks at `solo`, at `pull`, or at a `fork` for lack of free slots, and stops counting 131071 clocks after a last change. So a program in `mode tape` sees each input edge however long it computes, and a guess made late sees exactly what an early guess saw. A mark set by such a thread is a moment in tape time. An overdue event leaves `late` clear in `mode tape`, a thread counts 65280 clocks since its last event, and `now` stays real time.
 
-Pin changes stay pending and `pin` blocks until play reaches real time, but queues work at once. Play that falls 511 changes behind loses input and sets a flag in host status. Each change and each step of play needs a clock of one memory, so play rests while recorded wires change on every clock.
+Pin changes stay pending and `pin` blocks until play reaches real time, but queues work at once. Play more than 511 changes behind loses input and sets a flag in host status. Each change and each step of play needs a clock of one memory, so play rests while recorded wires change on every clock.
 
-In fast play a step is as many clocks as play runs per clock. A timed event may fire up to one step late but gets levels of its own time, `now` may come up to one step late, and events and edges of one burst need at least one step between them, so keep speed below a quarter of a bit. After `rewind 1` play falls about 2 clocks further behind with each change.
+In fast play a step is as many clocks as play runs per clock. A timed event may fire up to one step late but gets levels of its own time, `now` may come up to one step late, and events and edges, also of two bursts in a row, need at least one step between them, so keep speed below a quarter of a bit. After `rewind 1` play falls about 2 clocks further behind with each change.
 
 ## Encoding
 
