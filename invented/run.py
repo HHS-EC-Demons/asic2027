@@ -156,6 +156,11 @@ def table(a):
     print(f"| | {' | '.join(order)} |\n|---|---|---|---|")
     for f in ["all"] + sorted(set(count) - {"all"}):
         print(f"| {f} | {' | '.join(str(count[f][v]) for v in order)} |")
+    for role in ROLES:
+        good = sum(role in r["words"] and not r.get(role, "nothing came back") for r in rows)
+        print(f"\n{role} works in {good}, stopped in {sum(role in r['stopped'] for r in rows)}, "
+              f"of {len(rows)}, largest program {max(r['words'].get(role, 0) for r in rows)} words", end="")
+    print()
     noticed = sum(bool(r.get(f"{role} control")) for r in rows for role in r["words"])
     print(f"\ncontrols noticed {noticed} of {sum(len(r['words']) for r in rows)}")
     print(f"clocks {sum(r.get('clocks', 0) for r in rows)}")
