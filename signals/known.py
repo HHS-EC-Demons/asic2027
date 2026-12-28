@@ -27,6 +27,7 @@ import replay
 from replay import CLK, asm
 
 CRC15 = [[0xA0, 2, 0x4CD1, 0]]
+LONGER = {"dcf77": 1000}            # times as many seconds of a recording as others get
 DARK = 10e-3                        # seconds a remote is quiet before a recording, as ours need 3 ms of dark before a message
 FIELDS = "path decoder program group slow messages missing wrong extra early seconds clocks sample_ns clock_mhz together note".split()
 
@@ -42,6 +43,8 @@ class Play:
     edits: tuple = ()
     frames: list = dataclasses.field(default_factory=list)
     dark: float = 0
+    more: str = ""                  # a file with one more thread
+    speed: int = 1
 
 
 def number(text):
@@ -352,14 +355,178 @@ def leds(case, levels, rate, at):
     yield Play("programs/ws2812_rx.s", {"ui0": "din"}, want, lambda words: [w for w in words if w < 0x100])
 
 
+def j1850(case, levels, rate, at):
+    want, now = [], []
+    for c, text in heard(case, levels, rate, at, "byte:ifs"):
+        if c == "byte":
+            now.append(int(text, 16))
+        else:                       # our program checks a last byte, which is a crc, and keeps this one
+            want += now[:-2] + [0x100 | now[-2]] if len(now) > 1 else []
+            now = []
+    # a probe made each high pulse 32 us longer and left spikes, so two more threads clean this wire
+    yield Play("programs/j1850.s", {"ui0": "data"}, want, list, frames=[[0xA0, 2, 0xB8, 0]], more="signals/clean.s",
+               edits=(("        spawn send\n        wire in=ui0 ck=ui0\n", "        spawn clean\n        spawn shape\n        wire in=net1 ck=net1\n"),))
+
+
+def dali(case, levels, rate, at):
+    want = []
+    for _, text in heard(case, levels, rate, at, "raw"):
+        if text.startswith("Start"):
+            want.append("")
+        else:
+            want[-1] += text[-2:]
+
+    def read(words):
+        return "".join(" " if w & 0x100 else f"{w:02X}" for w in words).split()
+    yield Play("signals/dali_tap.s", {"uio0": "dali"}, want, read)
+
+
+def dcf77(case, levels, rate, at):
+    """a minute takes 60 s, so this one plays 1000 times faster, and only minutes with three right parity bits count"""
+    want, now = [], {}
+    for c, text in heard(case, levels, rate, at, "start-of-minute:minute:minute-parity:hour:hour-parity:day:month:year:date-parity"):
+        if c == "start-of-minute":
+            now = {}
+        elif c.endswith("parity"):
+            now[c] = "OK" in text
+            if c == "date-parity" and len(now) == 8 and all(now[k] for k in now if k.endswith("parity")):
+                want.append("{hour:02}:{minute:02} {day}.{month}.{year}".format(**now))
+        else:
+            now[c] = number(text)
+
+    def read(words):
+        out, words = [], iter(words)
+        for w in words:
+            if w != 0x8000:
+                _, minute, hour, day, month = (next(words, 0) for _ in range(5))
+                bcd = [(v >> 4) * 10 + (v & 15) for v in (hour, minute, day & 63, month & 31, month >> 5)]
+                out.append("{:02}:{:02} {}.{}.{}".format(*bcd))
+        return out
+    yield Play("programs/dcf77_rx.s", {"ui0": "data"}, want, read, {"TICK": 60}, speed=1000)
+
+
+def weather(case, levels, rate, at):
+    call = judge.called("ook", at, case.options) + ",ook_oregon"
+    want = []
+    for _, text in judge.sigrok(levels, rate, call, "ook_oregon=field"):
+        m = re.fullmatch(r"(?:(\w+): )?([0-9a-f]+)", text)
+        if m and m[1] == "SensorID":
+            want.append("")
+        if m and want:
+            want[-1] += m[2]
+
+    def digits(bits):
+        """digits after a start, as versions 2.1 and 3 of oregon scientific send these"""
+        if "10011001" in bits[:40]:
+            bits = bits.split("10011001", 1)[1][1::2]       # each bit comes after its inverse
+        elif "0101" in bits[:28]:
+            bits = bits.split("0101", 1)[1]
+        else:
+            return ""
+        return "".join(f"{int(bits[i:i + 4][::-1], 2):x}" for i in range(0, len(bits) - 3, 4))
+
+    def read(words):
+        out, bits = [], ""
+        for w in words:
+            if w < 0x100:
+                bits += f"{w:08b}"
+                continue
+            n = w >> 8 & 15
+            said, bits = digits(bits + (f"{w & 255:0{n}b}" if n else "")), ""
+            near = [t for t in want if abs(len(t) - len(said)) < 2 and (t.startswith(said) or said.startswith(t))]
+            out += [near[0] if near else said] if len(said) > 8 else []     # either may hear one more digit in a last edge
+        return out
+    yield Play("signals/ook_tap.s", {"uio0": "data"}, want, read)
+
+
+def pjdl(case, levels, rate, at):
+    want = [re.sub(" (WAIT|SHORT).*", "", text).replace("INIT ", "").replace("SYNC ", "")
+            for _, text in heard(case, levels, rate, at, "frame-bytes")]
+
+    def read(words):
+        return "".join("," if w & 0x300 else f"{w:02x} " for w in words).replace(" ,", ",").strip(", ").split(",")
+    yield Play("programs/pjdl_rx.s", {"uio0": "data"}, want, read, frames=[[0xA0, 2, 0x97, 0]],
+               edits=(("        bne z, ADDR, start\n", ""), ("        beq z, 0, start\n        mov q", "        jmp start\n        mov q")))
+
+
+def remote(case, levels, rate, at):
+    want, bits = [], ""
+    for c, text in heard(case, levels, rate, at, "bit-0:bit-1:bit-f:bit-u:bit-sync"):
+        if text == "Sync":
+            want += [bits[-12:]] if len(bits) >= 12 else []
+            bits = ""
+        else:
+            bits += text
+
+    def read(words):
+        codes = [f"{a:08b}{b:016b}" for a, b in zip(words[::2], words[1::2])]
+        return ["".join({"00": "0", "11": "1", "01": "f"}.get(c[i:i + 2], "U") for i in range(0, 24, 2)) for c in codes]
+    yield Play("signals/remote_tap.s", {"uio0": "data"}, want, read)
+
+
+def stepper(case, levels, rate, at):
+    want = [int(text.split()[0]) for _, text in heard(case, levels, rate, at, "position", unit="steps")]
+    yield Play("signals/step_tap.s", {"uio0": "step", "uio1": "dir"}, want, lambda words: [w - (w >> 15 << 16) for w in words])
+
+
+def xy2(case, levels, rate, at):
+    want = [int(text) for _, text in heard(case, levels, rate, at, "position")]
+
+    def read(words):
+        frames = [a << 10 | b for a, b in zip(words[::2], words[1::2])]
+        return [(f >> 1 & 0xFFFF) - (f >> 16 & 1) * 0x10000 for f in frames if f >> 17 == 1]
+    yield Play("signals/xy2_tap.s", {"uio0": "clk", "uio1": "sync", "uio2": "data"}, want, read)
+
+
+def flexray(case, levels, rate, at):
+    want, now = [], {}
+    for c, text in heard(case, levels, rate, at, "id:header-crc:cycle:data-byte:frame-crc"):
+        now[c] = now.get(c, "") + text.split(": ")[1].split()[0].removeprefix("0x").upper()
+        if c == "frame-crc":
+            want.append(" ".join(now.get(k, "") for k in ("id", "cycle", "data-byte", "header-crc", "frame-crc")))
+            now = {}
+
+    def read(words):
+        out, bits = [], ""
+        for w in words:
+            bits += f"{w & 255:08b}"[::-1]
+            if not w & 0x100:
+                part = lambda a, b: int(bits[a:b] or "0", 2)
+                data = "".join(f"{part(i, i + 8):02X}" for i in range(40, len(bits) - 24, 8))
+                if len(bits) >= 64 and w < 0x200:
+                    out.append(f"{part(5, 16)} {part(34, 40)} {data} {part(23, 34):X} {part(len(bits) - 24, len(bits)):X}")
+                bits = ""
+        return out
+    yield Play("signals/flexray_tap.s", {"ui0": "channel"}, want, read)
+
+
+def i2s(case, levels, rate, at):
+    said = heard(case, levels, rate, at, "left:right:warnings")
+    want = [text[-8:] for c, text in said if c != "warnings"]
+    if any(c == "warnings" for c, _ in said[:3]):           # a recording starts inside a word
+        want = want[1:]
+    yield Play("signals/i2s_tap.s", {"uio0": "sck", "uio1": "ws", "uio2": "sd"}, want,
+               lambda words: [f"{a:04x}{b:04x}" for a, b in zip(words[::2], words[1::2])])
+
+
+def signature(case, levels, rate, at):
+    want = [text for _, text in heard(case, levels, rate, at, "signature")]
+
+    def read(words):
+        return ["".join("0123456789ACFHPU"[int(f"{w >> n & 15:04b}"[::-1], 2)] for n in (0, 4, 8, 12)) for w in words]
+    yield Play("signals/signature_tap.s", {"uio0": "clk", "uio1": "data", "uio2": "start", "uio3": "stop"}, want, read)
+
+
 LISTEN = {"uart": uart, "i2c": i2c, "spi": spi, "can": can, "usb_signalling": usb, "ps2": ps2, "ir_nec": nec, "ir_rc5": rc5,
           "ir_rc6": rc6, "ir_sirc": sirc, "em4100": em4100, "caliper": caliper, "wiegand": wiegand, "miller": miller,
           "qi": qi, "dsi": dsi, "swd": swd, "jtag": jtag, "am230x": am230x, "onewire_link": onewire, "mdio": mdio, "cec": cec,
-          "usb_power_delivery": power, "rgb_led_ws281x": leds}
+          "usb_power_delivery": power, "rgb_led_ws281x": leds, "sae_j1850_vpw": j1850, "dali": dali, "dcf77": dcf77, "ook": weather,
+          "pjdl": pjdl, "rc_encode": remote, "stepper_motor": stepper, "xy2-100": xy2, "flexray": flexray, "i2s": i2s,
+          "signature": signature}
 
 
 # names of Chameleon for decoders of sigrok
-THEIRS = {"usb_ls": "usb_signalling", "i2c_target": "i2c", "spi_target": "spi", "dmx512": "uart"}
+THEIRS = {"usb_ls": "usb_signalling", "i2c_target": "i2c", "spi_target": "spi", "dmx512": "uart", "ook_oregon": "ook", "xy2_100": "xy2-100"}
 
 
 def quality(case, levels, rate, at):
@@ -384,7 +551,7 @@ def pads(play, levels, rate, at):
         level = numpy.full(len(moved), wire) if isinstance(wire, int) else levels[moved].astype("i8") >> at[wire] & 1
         bit = int(pad[-1]) + (0 if pad.startswith("uio") else 8)
         seen = seen & ~(1 << bit) | (level if bit < 8 else 1 - level) << bit
-    clocks = (moved * (CLK / rate)).astype("u8")
+    clocks = (moved * (CLK / rate / play.speed)).astype("u8")
     clocks[1:] += int(play.dark * CLK)
     return numpy.column_stack([clocks, seen])
 
@@ -394,22 +561,22 @@ def one(args, case):
     record = records.Record(pathlib.Path(args.files[0], case.path))
     if not record.rate or record.rate < 1000 or not record.samples:
         return {**out, "group": "no rate"}
-    if choose.MADE.search(case.path):
+    if choose.MADE.search(case.path) or "misc/demo/" in case.path:
         return {**out, "group": "made by software"}
     if case.decoder == "can" and "can_fd" in case.path or case.kind == "usb" and case.bits() > 2e6:
         return {**out, "group": "no program of ours"}
     at = {role: i for i, role in enumerate(case.wires)}
-    levels = record.window(list(case.wires.values()), replay.BEFORE, args.after * (1 if case.decoder in choose.KINDS else 3))
-    end = int(len(levels) * CLK / record.rate)
+    levels = record.window(list(case.wires.values()), replay.BEFORE, args.after * LONGER.get(case.decoder, 1 if case.decoder in choose.KINDS else 3))
     total, notes = collections.Counter(), []
     for play in LISTEN[case.decoder](case, levels, record.rate, at):
-        text = (replay.HERE.parent / play.program).read_text()
+        text = "".join((replay.HERE.parent / f).read_text() for f in (play.program, play.more) if f)
         for old, new in play.edits:
             assert old in text, f"{play.program} has no {old}"
             text = text.replace(old, new)
         sent = replay.loaded(asm.assemble(text, play.program, play.defs), play.frames)
         waves = pads(play, levels, record.rate, at)
-        words, _, clocks = replay.play(args, sent, waves, end + int((args.rest + play.dark) * CLK))
+        end = len(levels) / record.rate / play.speed + args.rest + play.dark
+        words, _, clocks = replay.play(args, sent, waves, int(end * CLK))
         got = play.read([w for _, w in words])
         total.update(messages=len(play.want), clocks=clocks, **judge.compare(play.want, got)._asdict())
         lost = [w for w in play.want if w not in got][:3]
