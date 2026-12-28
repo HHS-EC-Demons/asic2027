@@ -148,7 +148,7 @@ class Database:
         always, default = {}, {}
         for feature, what in self.lines(f"ppips_{name.lower()}.db"):
             _, dst, src = feature.split(".")
-            if what == "always":
+            if what == "always" and dst not in pins:        # else this is a way through a site
                 always.setdefault(dst, []).append(src)
             elif what == "default":
                 default[dst] = src
@@ -167,12 +167,12 @@ class Fabric:
 
     def __init__(self, db, words):
         self.db, self.on, self.pips, self.nodes, self.names, self.known = db, {}, {}, {}, [], {}
-        strange = 0
+        seen, clear = {}, set()     # tile of each set bit, and set bits with a meaning, since tiles may overlap
         for tile, t in db.grid.items():
             for bus, b in t["bits"].items():
                 alias = b.get("alias")
                 kind, skip = (alias["type"], alias["start_offset"]) if alias else (t["type"], 0)
-                base, ones = int(b["baseaddr"], 16), set()
+                base, ones, first = int(b["baseaddr"], 16), set(), 32 * (b["offset"] - skip)
                 for f in range(b["frames"]):
                     frame = words[base + f]
                     for i in range(b["words"]):
@@ -183,18 +183,19 @@ class Fabric:
                             low = w & -w
                             ones.add((f, 32 * (i + skip) + low.bit_length() - 1))
                             w ^= low
-                (table, zero), left = db.bits(kind, bus), set(ones)
+                table, zero = db.bits(kind, bus)
                 got = self.on.setdefault(tile, set())
                 got.update(feature for feature, _, low in zero if ones.isdisjoint(low))
                 for one in ones:
+                    seen[base + one[0], first + one[1]] = tile
                     for feature, high, low in table.get(one, ()):
                         if ones.issuperset(high) and ones.isdisjoint(low):
                             got.add(feature)
-                            left.difference_update(high)
-                strange += len(left)
-                if left and strange < 200:
-                    print("no feature explains", tile, bus, sorted(left)[:8])
-        self.strange = strange
+                            clear.update((base + f, first + b) for f, b in high)
+        strange = sorted(seen.keys() - clear)
+        print(len(seen), "bits are set,", len(strange), "of these have no known meaning")
+        for frame, spot in strange[:40]:
+            print("unknown bit", hex(frame), spot, seen[frame, spot])
         for tile, got in self.on.items():
             pips = db.kind(db.grid[tile]["type"])[0]
             for feature in got:
@@ -539,7 +540,7 @@ class Circuit:
         done = set()
         out, off = ["1'b0"] * WIDE, ["1'b1"] * WIDE
         for n, (o, t) in outputs.items():
-            out[n], off[n] = (self.tried(self.net, x) for x in (o, t))
+            out[n], off[n] = (self.tried(self.at, *x) for x in (o, t))
         while self.todo or len(done) < len(self.halves):
             while self.todo:
                 self.tried(self.flop, *self.todo.pop())
@@ -596,7 +597,7 @@ def main():
     root, part, bit, xdc, header, target = sys.argv[1:]
     db = Database(root, part)
     fabric = Fabric(db, frames(bit, db.part))
-    print(f"{sum(len(v) for v in fabric.pips.values())} switched wires, {fabric.strange} bits without a meaning")
+    print(sum(len(v) for v in fabric.pips.values()), "switched wires")
     with open(header) as f:
         number = {name: int(n) for n, name in re.findall(r"// pad (\d+) (\S+)", f.read())}
     ports, periods = pin_list(xdc)
@@ -610,16 +611,16 @@ def main():
         if port in number and pull not in got:
             circuit.faults.append(f"{port} has no {pull}")
         if port in number and not any("IN_ONLY" in f for f in got):
-            outputs[number[port]] = [circuit.pin(*at[port], p) for p in "OT"]
+            outputs[number[port]] = [(*at[port], p) for p in "OT"]
     start = next(t for t, g in db.grid.items() if g["type"] == "CFG_CENTER_MID"), "STARTUP_X0Y0"
     if "STARTUP.USRCCLKO_CONNECTED" not in fabric.on.get(start[0], ()):
         circuit.faults.append("flash clock is not joined")
-    outputs[number["flash_clk"]] = [circuit.pin(*start, p) for p in ("USRCCLKO", "USRCCLKTS")]
+    outputs[number["flash_clk"]] = [(*start, p) for p in ("USRCCLKO", "USRCCLKTS")]
     for tile, on in fabric.on.items():
         if "UPPER_T" in tile and any(f.startswith("PLLE2_ADV.") for f in on):
             n = [divide(on, k) for k in ("CLKFBOUT", "DIVCLK", "CLKOUT0", "CLKOUT1")]
             key = next(k for k in db.kind(db.grid[tile]["type"])[1] if k.startswith("PLLE2"))
-            port = circuit.tried(circuit.clock, circuit.pin(tile, key, "CLKIN1"))
+            port = circuit.tried(lambda: circuit.clock(circuit.pin(tile, key, "CLKIN1")))
             print(f"clock is {round(1e6 / periods.get(port, 1e6) * n[0] / n[1] / n[2])} khz, from {port} by", *n, tile)
     sys.setrecursionlimit(100000)       # a carry chain leads through many cells
     text = circuit.build(os.path.basename(xdc).split(".")[0], outputs)
