@@ -81,7 +81,7 @@ def turn(frames):
     return most
 
 
-def i2c(levels, rate, roles):
+def i2c(levels, rate, roles, first=False):
     scl, sda = 1 << roles["scl"], 1 << roles["sda"]
     n, found, now, edges = collections.Counter(), [], None, []
     all_moves = moves(levels)
@@ -100,27 +100,37 @@ def i2c(levels, rate, roles):
             if now:
                 now[1].append(int(bool(new & sda)))
     n["messages"] = len(found)
-    good = {18: [], 33: []}
+    good = []                                   # begin, end and answered bytes after an address
     for begin, bits, end, how in found:
         if len(bits) < 9:
             n["under 9 clocks"] += 1
             continue
-        address, silent, more = int("".join(map(str, bits[:7])), 2), bits[8], len(bits) // 9 - 1
+        address, silent, more = int("".join(map(str, bits[:7])), 2), bits[8], [bits[i] for i in range(17, len(bits), 9)]
         n["no answer"] += silent
         n["address below 8"] += address < 8
         n["nothing after an address"] += not silent and not more
-        if not silent and address and more:
-            good[18].append((begin, end))
-        if not silent and address >= 8:
-            good[33].append((begin, end))
+        if not silent and (address and more if first else address >= 8):
+            good.append((begin, end, more.count(0)))
     at = numpy.array([a for a, _, _ in all_moves])
-    out = {**n, "good": len(good[18]), "good for 33": len(good[33])}
-    out["ms"], out["changes"] = near(good[18], 3, rate, at)
-    out["ms for 33"], out["changes for 33"] = near(good[33], 2, rate, at)
+    out = {**n, "good": len(good)}
+    if first:
+        out["enough"] = len(good) >= 3
+        out["ms"], out["changes"] = near([g[:2] for g in good], 3, rate, at)
+    else:                                       # answered bytes and message ends count together, and an end comes last
+        spans = []
+        for i in range(len(good)):
+            count = -1
+            for begin, end, more in good[i:]:
+                count += more + 1
+                if count >= 2:
+                    spans.append((good[i][0], end))
+                    break
+        out["enough"] = bool(spans)
+        out["ms"], out["changes"] = near(spans, 1, rate, at)
     return collections.defaultdict(int, {**out, "mhz": fastest(edges, rate), "sample ns": round(1e9 / rate, 1)})
 
 
-def why_spi(f):
+def why_spi(f, first=False):
     """first reason which is enough on its own"""
     if f["frames"] < 3:
         return "fewer than 3 frames or messages"
@@ -130,17 +140,25 @@ def why_spi(f):
         return "data moves while its clock holds"
     if f["good in turn"] < 3:
         return "a frame under 8 clocks between good ones"
+    if first and f["clock moves with select"] * 4 > f["frames"]:
+        return "select rises with a last clock edge"
     return "clock over 10 MHz" if f["mhz"] > 10 else "good ones over 100 ms apart" if f["ms"] > 100 else ""
 
 
 def why_i2c(f):
-    if f["messages"] < 3:
-        return "fewer than 3 frames or messages"
-    if f["messages"] - f["no answer"] - f["under 9 clocks"] < 3:
-        return "no device answers"
-    if f["good"] < 3:
-        return "no byte after an address"
+    if not f["enough"]:
+        if f["address below 8"] * 2 > f["messages"]:
+            return "an address below 8"
+        if f["messages"] < 3:
+            return "fewer than 3 frames or messages"
+        return "no device answers" if f["no answer"] else "no byte after an address"
     return "sda moves inside a byte" if f["sda moves in a byte"] else "good ones over 100 ms apart" if f["ms"] > 100 else ""
+
+
+def crowded(levels, rate):
+    """changes in a first pass of 20 ms, since a tape which holds 511 is full before a right round comes"""
+    at = numpy.flatnonzero(levels[1:] != levels[:-1])
+    return int(numpy.searchsorted(at, at[0] + .02 * rate)) if len(at) else 0
 
 
 def runs(levels, bit, rate, most=60):
