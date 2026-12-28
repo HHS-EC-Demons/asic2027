@@ -684,6 +684,12 @@ class Clocked(Line):
         self.tail = 0
         self.watch = self.b.wired("tape", "clock")
 
+    def soonest(self, halves):
+        """fewest clocks so many halves of a clock take, a clock of another side strays a tenth at both ends"""
+        if self.b.role == "controller":
+            return halves * self.T // 2
+        return (halves * (1 - self.s.error) - 0.2) * self.t / 2 - 1
+
     def room(self):
         return 100
 
@@ -711,7 +717,7 @@ class Clocked(Line):
         """a first bit of a frame stands on its wire before a first edge if that edge takes it"""
         load("io")
         now = " now" if due is None and self.s.kind == "first" else ""
-        self.b.drive(f"do {n}{now} {{ {self.out} }}", self.T if due == 0 else due)
+        self.b.drive(f"do {n}{now} {{ {self.out} }}", self.soonest(2) if due == 0 else due)
 
 
 KINDS = {"plain": Plain, "flip": Plain, "manchester": Manchester, "biphase": Biphase,

@@ -14,7 +14,6 @@ import asm
 from lines import KINDS, WINDOW, Limit, chunks
 from sheet import Mistake, Sheet, flip, names_in
 
-SPARE = 3                       # clocks a thread may lose to a host or another thread
 MEMORY = range(288, 512)        # words free for a program, pages of slots nobody uses
 TAPE = 480                      # changes our tape holds, less a few
 HOST = 260                      # clocks a host takes for a word once a queue is full
@@ -685,9 +684,9 @@ def reply(m):
             m.hear(f"do {k} {{ {c.shift}: }}", k * c.t)
         m.wire(ck=m.wired("uio", "clock"), out=c.talk_on)
         m.mode(*c.tx())
-        m.give(s.reply, due=c.T if a else c.T // 2)
+        m.give(s.reply, due=c.soonest(2 if a else 1))
         m.set("p", max(2, c.T // 4))
-        m.drive(f"do 1 {{ {c.take}: ; p: dz }}", c.T // 2)
+        m.drive(f"do 1 {{ {c.take}: ; p: dz }}", c.soonest(1))
         return
     if m.boost:
         m.play(8)
@@ -922,7 +921,7 @@ def timing(m, count):
                     share += (3 if now["speed"] > 1 else 2) * dense
                 now["behind"] = max(0.0, clocks - step[1] * (1 - share))
             elif kind == "drive" or kind == "turn":
-                clocks = spent() + SPARE
+                clocks = spent()
                 if step[1] is not None and clocks > step[1]:
                     what = "an answer may come" if kind == "turn" else "a next bit is due"
                     raise Limit(f"too fast, {what} {step[1]:.0f} clocks after one before and our program needs {clocks:.0f}")
