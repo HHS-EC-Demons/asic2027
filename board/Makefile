@@ -58,14 +58,21 @@ $(B)/net.json: $(SRC)
 	  synth_xilinx -flatten -abc9 -arch xc7 -top $(BOARD); write_json $@; tee -o $(B)/cells.txt stat" \
 	  > $(B)/yosys.log 2>&1 || (tail -40 $(B)/yosys.log; exit 1)
 
+# nextpnr does not count how far clocks of two regions drift apart, so a path between regions keeps 0.7 ns more hold time,
+# just over 0.66 ns, which is openxc7's largest measured need
+HOLD := -o clock-tree=force -o hold-fix -o hold-region-margin=0.7 -o hold-detour-max=1
+
 $(B)/net_%.fasm: $(B)/net.json $(BOARD).xdc
-	nextpnr-xilinx --device $(PART) -o xdc=$(BOARD).xdc -o fasm=$@ --json $< --seed $* > $(B)/pnr_$*.log 2>&1 \
-	  || (tail -60 $(B)/pnr_$*.log; exit 1)
+	nextpnr-xilinx --device $(PART) -o xdc=$(BOARD).xdc -o fasm=$@ --json $< --seed $* $(HOLD) \
+	  -o hold-dump=$(B)/hold_$*.tsv > $(B)/pnr_$*.log 2>&1 || (tail -60 $(B)/pnr_$*.log; exit 1)
 
 $(B)/net.fasm: $(TRY:%=$(B)/net_%.fasm)
 	for i in $(TRY); do sed -n "s/.*Max.*clk': *\([0-9.]*\) MHz.*/\1 $$i/p" $(B)/pnr_$$i.log | tail -1; done \
 	  | sort -rn | tee $(B)/tries.txt
-	i=`head -1 $(B)/tries.txt | cut -d ' ' -f 2`; cp $(B)/net_$$i.fasm $@; cp $(B)/pnr_$$i.log $(B)/pnr.log
+	i=`head -1 $(B)/tries.txt | cut -d ' ' -f 2`; cp $(B)/net_$$i.fasm $@; cp $(B)/pnr_$$i.log $(B)/pnr.log; \
+	  awk -F '\t' 'NR > 1 {n[$$9]++; if (n[$$9] == 1 || $$10 < w[$$9]) w[$$9] = $$10} \
+	    END {print n[0], "paths inside a clock region, least hold slack", w[0], "ps"; \
+	         print n[1], "paths between regions, least hold slack", w[1] + 700, "ps"}' $(B)/hold_$$i.tsv | tee -a $(B)/tries.txt
 
 # each pull up of our pin list must arrive in a bitstream
 $(B)/board.bit: $(B)/net.fasm
@@ -87,7 +94,7 @@ $(B)/pads.h: $(B)/net.json sim/pads.py
 
 $(B)/readback.v: $(B)/board.bit $(B)/pads.h sim/readback.py
 	python3 sim/readback.py $(DB) $(PART) $< $(BOARD).xdc $(B)/pads.h $@ > $(B)/readback.txt 2>&1; \
-	  s=$$?; (head -2; tail -30) < $(B)/readback.txt | cut -c 1-300; grep -q "^clock is $(KHZ) khz" $(B)/readback.txt || s=1; exit $$s
+	  s=$$?; (head -2 $(B)/readback.txt; tail -30 $(B)/readback.txt) | cut -c 1-300; grep -q "^clock is $(KHZ) khz" $(B)/readback.txt || s=1; exit $$s
 
 $(B)/world.v: $(B)/pads.h
 	yosys -q -p "read_json $(B)/sim.json; read_verilog +/xilinx/cells_sim.v; blackbox RAMB18E1 RAMB36E1; \
