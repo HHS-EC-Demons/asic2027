@@ -19,11 +19,12 @@ def main():
     p.add_argument("--only", default="", help="benchmarks with commas between")
     p.add_argument("--out", default=os.path.join(HERE, "rates.csv"))
     p.add_argument("--table", action="store_true", help="print a table at once from --out")
+    p.add_argument("--run", default="", help="number of a run on GitHub, for links")
     a = p.parse_args()
     if not a.table:
         rates(a)
     if a.part == "0/1":
-        sys.exit(subprocess.call([sys.executable, os.path.join(HERE, "table.py"), a.out]))
+        sys.exit(subprocess.call([sys.executable, os.path.join(HERE, "table.py"), a.out, "--run", a.run]))
 
 
 def rates(a):

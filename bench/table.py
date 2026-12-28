@@ -2,10 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """one table with each benchmark of our chip beside best numbers other designs publish
 
-python3 bench/table.py rates.csv           # our numbers beside best ones
-python3 bench/table.py rates.csv --all     # every number of every design with its link
+python3 bench/table.py rates.csv --run 123     # our numbers from that run beside best ones
+python3 bench/table.py rates.csv --all         # every number of every design with its link
 """
 
+import argparse
 import collections
 import csv
 import os
@@ -51,7 +52,7 @@ def short(v, unit):
     return f"{v:.1f}" if unit == "ns" else f"{v:.3g}" if v < 100 else f"{v:.0f}"
 
 
-def ours(file):
+def ours(file, run):
     """fastest setting which passes every try and has no failure below, or least and most of a time"""
     tries = collections.defaultdict(list)
     with open(file, newline="") as f:
@@ -71,7 +72,7 @@ def ours(file):
             low, most = short(min(float(r["number"]) for r in some), unit), short(max(float(r["most"]) for r in some), unit)
             got = f"{low} to {most} {unit}" if unit in ("ns", "edges") and low != most else f"{low} {unit}"
         out.append({"benchmark": benchmark, "design": "asic2027", "number": got or "none", "counted": counted, "pads": pads,
-                    "ran on": "simulation", "file": "", "why": stop})
+                    "ran on": "simulation", "file": f"run {run}" if run else "", "why": stop})
     return out
 
 
@@ -90,8 +91,18 @@ def sizes():
 
 
 def link(r, repos):
+    if r["file"].startswith("run "):
+        return f"https://github.com/HHS-EC-Demons/asic2027/actions/runs/{r['file'][4:]}"
+    if r["design"] not in repos:
+        return f"../{r['file']}" if r["file"] else ""
     d = repos[r["design"]]
     return f"https://github.com/{d['repository']}/blob/{d['commit']}/{r['file']}"
+
+
+def cell(r, repos):
+    """a number with a link to its source"""
+    at = link(r, repos)
+    return f"[{r['number']}]({at})" if at else r["number"]
 
 
 def line(*cells):
@@ -99,15 +110,20 @@ def line(*cells):
 
 
 def main():
-    measured = ours(sys.argv[1])
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("rates")
+    p.add_argument("--run", help="number of a run on GitHub which measured these rates")
+    p.add_argument("--all", action="store_true")
+    a = p.parse_args()
+    measured = ours(a.rates, a.run)
     mine = measured + sizes() + rows("known.csv")
     repos = {d["design"]: d for d in rows("designs.csv")}
     field = rows("field.csv")
-    if "--all" in sys.argv:
+    if a.all:
         line("benchmark", "design", "number", "counted as", "ran on")
         line(*["---"] * 5)
         for r in sorted(field, key=lambda r: ORDER.index(r["benchmark"])):
-            line(r["benchmark"], r["design"], f"[{r['number']}]({link(r, repos)})", r["counted"], r["ran on"])
+            line(r["benchmark"], r["design"], cell(r, repos), r["counted"], r["ran on"])
         return
     line("benchmark", "ours", "best of others", "design", "ahead")
     line(*["---"] * 5)
@@ -118,10 +134,10 @@ def main():
         elif b in NEITHER:
             who = "neither"
         else:
-            a, z = value(us)[0], value(top)[0]
-            who = "same" if a == z else "we" if (a > z) == (b in MORE) else "other"
-        line(b, f"{us['number']}, {us['counted']}" if us else "not measured",
-             f"[{top['number']}]({link(top, repos)}), {top['counted']}" if top else "none published", top["design"] if top else "", who)
+            we, they = value(us)[0], value(top)[0]
+            who = "same" if we == they else "ours" if (we > they) == (b in MORE) else "theirs"
+        line(b, f"{cell(us, repos)}, {us['counted']}" if us else "not measured",
+             f"{cell(top, repos)}, {top['counted']}" if top else "none published", top["design"] if top else "", who)
     print()
     line("benchmark", "counted as", "ours", "with 10 ns more in each pad", "first setting which fails")
     line(*["---"] * 5)
@@ -138,7 +154,7 @@ def main():
         w.writerow(["benchmark", "design", "number", "counted", "ran on", "link"])
         for r in mine:
             pads = f" with {r['pads']} ns more in each pad" if r.get("pads") else ""
-            w.writerow([r["benchmark"], r["design"], r["number"], r["counted"] + pads, r["ran on"], r["file"]])
+            w.writerow([r["benchmark"], r["design"], r["number"], r["counted"] + pads, r["ran on"], link(r, repos)])
         for r in field:
             w.writerow([r["benchmark"], r["design"], r["number"], r["counted"], r["ran on"], link(r, repos)])
         for r in rows("parts.csv"):

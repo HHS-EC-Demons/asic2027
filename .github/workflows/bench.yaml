@@ -48,7 +48,7 @@ jobs:
       - run: |
           head -n 1 rates0.csv > all.csv
           tail -q -n +2 rates[0-9].csv >> all.csv
-          python3 bench/run.py --table --out all.csv
+          python3 bench/run.py --table --out all.csv --run ${{ github.run_id }}
 
   # every number of others has to stand in its source
   sources:
