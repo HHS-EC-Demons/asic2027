@@ -724,7 +724,7 @@ def main():
     p.add_argument("--part", default="1/1")
     p.add_argument("--after", type=float, default=2.0, help="seconds played after a first change, or three times as many for slow protocols")
     p.add_argument("--rest", type=float, default=0.1, help="seconds in which wires stay as a recording left these")
-    p.add_argument("--only", default="", help="part of a path or a decoder")
+    p.add_argument("--only", nargs="+", default=[""], help="parts of a path or decoders")
     p.add_argument("--out")
     args = p.parse_args()
     if args.table:
@@ -736,7 +736,7 @@ def main():
         theirs = json.loads(pathlib.Path(args.theirs).read_text())
         args.shared = set(shared(theirs))
         chosen += also(args.files[0], theirs, {(c.decoder, c.path) for c in chosen})
-    chosen = [c for c in chosen if args.only in c.path or args.only == c.decoder]
+    chosen = [c for c in chosen if any(o in c.path or o == c.decoder for o in args.only)]
     part, parts = map(int, args.part.split("/"))
     todo = sorted(chosen, key=lambda c: -replay.seconds(args, c))[part - 1::parts]
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool, open(args.out or os.devnull, "w", newline="") as f:
