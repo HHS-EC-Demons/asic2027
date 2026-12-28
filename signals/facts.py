@@ -143,6 +143,8 @@ def named(messages, need):
 
 def why_spi(f, need=NOW):
     """first reason which is enough on its own"""
+    if f["never low"]:
+        return "no select wire goes low"
     if f["frames"] < need["frames"]:
         return "too few frames or messages"
     if f["good"] + f["data moves"] < need["frames"]:

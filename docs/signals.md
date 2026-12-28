@@ -71,11 +71,11 @@ These were sampled too slowly for our rule, so no row above counts these, but we
 | a word of 7 or 9 bits | 3 | 3 uart at another rate or word length | a round for each word length |
 | a can fd frame | 8 | 8 can | a reader for this format |
 | a first can frame with an id of 29 bits | 2 | 2 can | a reader for long ids |
-| no select wire goes low | 2 | 2 spi without a low select | a round without a select wire |
+| no select wire goes low | 5 | 3 spi, 2 spi without a low select | a round without a select wire |
 | select rises with a last clock edge | 2 | 2 spi | a look at a clock after select rose |
 | a rate of 12 Mbit/s | 6 | 6 usb full speed | a program for full speed only |
 | a false name came first | 3 | 2 spi, 1 other protocols | stricter checks in a round |
-| too few frames or messages | 39 | 27 i2c, 12 spi | a lower need, but then false names come first more often |
+| too few frames or messages | 36 | 27 i2c, 9 spi | a lower need, but then false names come first more often |
 | too few bytes with a lone bit | 4 | 4 uart | a lower need, but then false names come first more often |
 | no id read after a reset | 7 | 7 jtag | a name without an id, but then other clocked traffic passes |
 | first 7 bits all equal | 1 | 1 spi | a look at more bits of a frame |
@@ -164,5 +164,5 @@ Each table comes from one of these files, which name every recording, wire order
 
 | file | holds | run |
 |---|---|---|
-| [nine_first.csv](signals/nine_first.csv) | first result of nine.s, never changed since | [52253277600](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253277600) |
+| [nine_first.csv](signals/nine_first.csv) | first result of nine.s, of which no answer changes later | [52253277600](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253277600) |
 | [identify.csv](signals/identify.csv) | identify.s, which names uart, spi and i2c | [52249460446](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52249460446) |

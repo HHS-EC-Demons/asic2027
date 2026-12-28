@@ -55,7 +55,6 @@ HELP = {                            # what would give a name, for each cause
 }
 LEFT_OUT = {"slow": "sampled too slowly for our rule", "unread": "sigrok finds nothing or complains", "no rate": "no sample rate",
             "made": "made by software", "quiet": "no edge", "more than four wires": "more than four wires"}
-OLDER = {"fewer than 3 frames or messages": "too few frames or messages"}       # words of our first version, whose need was 3
 TOO_FEW = {"uart": "too few bytes with a lone bit", "jtag": "no id read after a reset"}
 
 
@@ -158,11 +157,6 @@ def safe(job):
         return "", "enough words but no name", f"{type(e).__name__} {e}"[:80], ""
 
 
-def read(name):
-    with open(name, newline="") as f:
-        return [r | {"cause": OLDER.get(r["cause"], r["cause"])} for r in csv.DictReader(f)]
-
-
 def table(rows):
     order = [*readers.Nine.kinds, "uart at another rate or word length", "spi without a low select", "usb full speed", "other protocols"]
     n = collections.Counter((r["cause"], r["row"]) for r in rows if r["cause"])
@@ -191,7 +185,7 @@ def main():
     p.add_argument("--out")
     args = p.parse_args()
     if args.table:
-        return table([r for f in args.files for r in read(f)])
+        return table([r for f in args.files for r in csv.DictReader(open(f))])
     rows = [r | {"enough": "", "cause": "", "found": ""} for r in csv.DictReader(open(args.files[0]))]
     chosen = {(c.path, c.decoder): c for c in choose.cases(*args.files[1:3])}
     todo = [(r, chosen[r["path"], r["decoder"]], args.files[1], args.after, args.first) for r in rows]
