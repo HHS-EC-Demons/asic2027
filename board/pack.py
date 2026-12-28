@@ -33,6 +33,7 @@ def main():
             z.write(os.path.join(HERE, "..", "tools", "asm.py"), "asm.py")
             for name in checks.PROGRAMS:
                 z.write(os.path.join(HERE, "..", "programs", f"{name}.s"), f"programs/{name}.s")
+            z.write(os.path.join(HERE, "build", "waves.json"), "waves.json")
             z.writestr("board.bit", data)
             z.writestr("build.json", json.dumps(build))
     os.chmod(out, 0o755)
