@@ -19,12 +19,13 @@ sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 
 import asm  # noqa: E402
 
-MORE = "uart send,uart receive,uart on one clock,spi controller,spi target,dual spi,quad spi,i2c controller,i2c by its standard," \
-       "i2c target,can,usb,ethernet," \
-       "jtag host,jtag target,swd host,swd target,host link,programs at once,programs,program memory,first run,last run,naming," \
-       "recordings,faults,clock".split(",")
-LESS = "answer,first answer,aimed answer,output step,input step,reload,reload time,middle program,largest program,cells,power".split(",")
-ORDER = MORE[:18] + LESS[:7] + ["programs at once", "programs", "middle program", "largest program", "program memory"] + MORE[21:] + LESS[9:]
+RATES = ("uart send,uart receive,uart on one clock,spi controller,spi target,dual spi,quad spi,i2c controller,i2c by its standard,"
+         "i2c target,can,usb,ethernet,jtag host,jtag target,swd host,swd target,host link").split(",")
+TIMES = "answer,first answer,aimed answer,output step,input step,reload,reload time".split(",")
+SIZES = "programs at once,programs,middle program,largest program,program memory".split(",")
+SHARES = "first run,last run,naming,recordings,faults,clock".split(",")
+LESS = TIMES + ["middle program", "largest program", "cells", "power"]              # a lower number is better
+ORDER = RATES + TIMES + SIZES + SHARES + ["cells", "power"]
 NEITHER = "middle program", "largest program", "program memory"          # no number here is better than another
 
 
@@ -44,7 +45,8 @@ def amount(r):
     if r["benchmark"] == "recordings" and " of " not in r["number"]:
         return 0, n[0]
     if " of " in r["number"]:
-        excused = sum(int(v) for v in re.findall(r"\b(\d+) (?:change|have|did|were|are)\b", r["counted"])) if r["benchmark"] == "faults" else 0
+        same = re.findall(r"\b(\d+) (?:change|have|did|were|are)\b", r["counted"]) if r["benchmark"] == "faults" else []
+        excused = sum(int(v) for v in same)
         return n[0] / max(1, n[1] - excused), n[1]
     return n[-1] * (1e-3 if r["number"].endswith("ps") else 1), 0
 
@@ -128,7 +130,7 @@ def ahead(b, us, top):
     if not us or not top or b in NEITHER or not re.search(r"\d", us["number"]):
         return ""
     we, they = value(us)[0], value(top)[0]
-    return "same" if we == they else "ours" if (we > they) == (b in MORE) else "theirs"
+    return "same" if we == they else "ours" if (we > they) == (b not in LESS) else "theirs"
 
 
 def tables(file, run):
