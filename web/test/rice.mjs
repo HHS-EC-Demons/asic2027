@@ -92,7 +92,21 @@ export function rice(stage) {
     const far = 40 * Math.sqrt(chance()), way = chance() * Math.PI * 2;
     fall(Math.cos(way) * far, Math.sin(way) * far, chance() * Math.PI * 2, (chance() - 0.5) * 0.9);
   }
+
+  // one last grain on top carries our chip, 0.28 mm thick, and all else moves to fit
+  const up = 0.266, low = up - 0.28 * mm, table = low - high - fall(0.5, 0, 0.16, 0, true);
+  for (const mesh of all.children) mesh.position.y += table;
+  const [w, d] = [1.73, deep / 2 + 0.03], box = [], face = (a, b, c, e) => box.push(...a, ...b, ...c, ...a, ...c, ...e);
+  const edge = [[-w, d], [w, d], [w, -d], [-w, -d]];
+  face(...edge.map(([x, z]) => [x, up, z]));
+  for (const [i, [x, z]] of edge.entries()) {
+    const [a, b] = edge[(i + 1) % 4];
+    face([x, low, z], [a, low, b], [a, up, b], [x, up, z]);
+  }
+  add(shape(box), new Material({ color: "#52636c", metalness: 0.6, roughness: 0.36 }));
+  add(shape([-200, table, 120, 200, table, 120, 200, table, -200, -200, table, 120, 200, table, -200, -200, table, -200]), new Material({ color: "#08301b", roughness: 0.7 }));
   scene.add(all);
+  set(48, 110, 3, 0, 34, 34); // our chip lies flat and well lit
   return () => {
     scene.remove(all);
     set(...was);
