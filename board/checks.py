@@ -1,0 +1,280 @@
+# SPDX-License-Identifier: Apache-2.0
+"""physical checks of our chip on a board, each with a rule fixed before any run"""
+
+import glob
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def asset(name):
+    """a file of this repo, or of our one file build"""
+    if os.path.isfile(HERE):
+        with zipfile.ZipFile(HERE) as z:
+            return z.read(name)
+    for base in (HERE, os.path.join(HERE, "build"), os.path.join(HERE, "..")):
+        if os.path.exists(os.path.join(base, name)):
+            with open(os.path.join(base, name), "rb") as f:
+                return f.read()
+    raise FileNotFoundError(f"{name} is missing, take a whole copy of this repo")
+
+
+if not os.path.isfile(HERE):
+    sys.path.insert(0, os.path.join(HERE, "..", "tools"))
+import asm  # noqa: E402
+import line  # noqa: E402
+
+# programs this script loads, each with its constants that hold a time, given for 60 mhz
+PROGRAMS = {
+    "uart_tx": [], "uart_rx": [], "uart_any_tx": [], "uart_any_rx": [], "uart_guess": [],
+    "spi_ctrl": [], "spi_regs": [], "i2c_regs": [], "i2c_eeprom": [], "mdio_ctrl": [], "flash_guess": [],
+    "identify": [], "number": [], "jtag_tap": [], "swd_target": [],
+    "ds18b20": ["SAMPLE", "ANSWER", "LONG"],
+    "dht22_sensor": ["START", "WAIT", "ANSWER", "LOW", "ZERO", "ONE"],
+}
+BAUDS = [921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600]
+RATES = {"uart_guess": 0, "identify": 36, "number": 36}     # data word of a table of bit rates
+
+# bridge pins every board has
+SERIAL_IN, SERIAL_OUT = 60, 61
+FLASH = {"cs": 32, "mosi": 33, "sck": 34, "miso": 35, "wp": 36, "hold": 37}
+PHY = {"mdc": 38, "mdio": 39, "reset": 40}
+
+SOCKET = [1, 2, 3, 4, 7, 8, 9, 10]
+CHICAGO = dict(zip(range(24), [8, 10, 9, 11, 19, 21, 20, 18, 7, 10, 9, 11, 26, 13, 3, 2,
+                               16, 14, 15, 17, 4, 12, 5, 6]))
+BOARDS = {1: {"name": "arty a7 35t", "load": "arty", "pins": 32, "flash": (0x18,), "phy": True, "pi": CHICAGO}}
+MAKERS = {0x01: "spansion", 0x20: "micron", 0xC2: "macronix", 0xEF: "winbond", 0x9D: "issi"}
+
+# 16 rows of 16 dots, leftmost dot is a high bit, as in test/test_number.py
+DIGITS = """
+0000 07E0 0FF0 1818 300C 300C 200C 6004 6004 2004 300C 300C 1818 1C38 0FF0 03C0
+0000 00C0 01C0 07C0 0EC0 08C0 00C0 00C0 0080 0180 0180 0180 0180 0180 0180 0180
+07C0 1FE0 1830 3010 3018 0010 0030 0070 00E0 01C0 0380 0700 0E00 1FFE 3FFC 0000
+0700 1FE0 7870 2030 0030 0070 07E0 07C0 03F0 0030 0018 0018 4038 78F0 3FE0 0600
+0040 00C0 0180 0300 0718 0E18 1C30 3830 3FFE 3FFC 00C0 00C0 0180 0180 0100 0000
+0000 07FC 0FF8 0C00 0C00 1800 1FE0 1FF0 0018 0018 0008 0018 0038 7870 3FE0 0700
+0018 0078 01E0 0380 0700 0E00 0C00 19E0 1FF8 3E1C 1C0C 180C 1C0C 0FF8 07F0 0000
+0000 0FF8 FFF8 0030 0030 0060 0060 00C0 00C0 0080 0180 0180 0100 0300 0300 0300
+0180 0FE0 1C78 1818 1818 1E38 0FF0 03E0 0F70 1C18 300C 300C 300C 1E38 0FF0 0000
+0000 07E0 1FF0 3838 3018 6038 70F8 3FF0 1F30 0060 0060 00C0 01C0 0180 0300 0200
+0000 4036 D036 786C 6C6C 36D8 3BD8 19B0 0DF0 0F60 0770 0658 07CC 07C0 0180 0180
+07E0 0FF0 381C 300C 6666 6666 4662 C003 4C32 6C36 6FF6 77EE 381C 1FF8 07E0 0000
+0180 0180 03C0 03C0 03C0 0660 0660 0C30 0C30 0FF0 1818 1818 300C 300C 2004 0000
+0810 1838 387C 78C6 7986 180C 180C 181C 1038 1030 3060 30C0 31C0 3380 33FE 21FC
+"""
+DRAWINGS = [bytes.fromhex(row) for row in DIGITS.strip().splitlines()]
+DRAWN = [*"0123456789", "scribble", "smile", "letter", "two digits"]
+
+
+class Fail(Exception):
+    """a rule was broken"""
+
+
+class Skip(Exception):
+    """a check has no part to work with on this board"""
+
+
+CHECKS = []
+
+
+def check(name, rule, pi=False, real=False):
+    def keep(f):
+        CHECKS.append((name, rule, pi, real, f))
+        return f
+    return keep
+
+
+def need(ok, text):
+    if not ok:
+        raise Fail(text)
+
+
+class Run:
+    """one board under test, with a Raspberry Pi beside it or none"""
+
+    def __init__(self, bench, pi, rnd, log):
+        self.b, self.pi, self.rnd, self.log = bench, pi, rnd, log
+        self.port = bench.port
+        self.real = self.port.gap > 0.01
+        self.board = BOARDS[bench.board]
+        self.held = {}          # program words our chip holds
+        self.links = {}         # fpga pin to pins of a pi
+        self.pairs = []         # two fpga pins on one wire
+
+    def few(self, real, model):
+        """a smaller number in simulation, which runs thousands of times slower"""
+        return real if self.real else model
+
+    def bytes(self, n):
+        return bytes(self.rnd.randrange(256) for _ in range(n))
+
+    def bit(self, baud):
+        return round(self.b.khz * 1000 / baud)
+
+    # ---- programs
+    def build(self, name, at=0, swap=(), **defs):
+        """a program for our clock, placed behind at other instructions"""
+        text = asset(f"programs/{name}.s").decode()
+        for old, new in swap:
+            need(old in text, f"{name} has no {old}, this script is older than its programs")
+            text = text.replace(old, new)
+        for const in PROGRAMS[name]:
+            defs[const] = round(int(re.search(rf"\.equ {const} (\d+)", text)[1]) * self.b.khz / 60000)
+        prog = asm.assemble("halt\n" * at + text, name, defs)
+        prog.code = prog.code[at:]
+        if name in RATES:
+            for i, baud in enumerate(BAUDS):
+                prog.data[RATES[name] + i] = self.bit(baud)
+        prog.at = at
+        return prog
+
+    def load(self, prog):
+        """program and data words, a simulated chip gets a program again only if another one was there"""
+        if self.real or [self.held.get(prog.at + i) for i in range(len(prog.code))] != prog.code:
+            self.held.update(enumerate(prog.code, prog.at))
+            halves = [h for w in prog.code for h in (w & 0xFFFF, w >> 16)]
+            self.b.send([0x10, prog.at * 2 >> 8, prog.at * 2 & 255], halves)
+        at = sorted(prog.data)
+        while at:
+            n = 1
+            while n < len(at) and at[n] == at[0] + n:
+                n += 1
+            self.b.write(at[0], [prog.data[a] for a in at[:n]])
+            at = at[n:]
+        return prog.at
+
+    def fresh(self):
+        """no wire driven by our chip, no thread runs"""
+        self.b.free()
+        self.b.reset()
+
+    def begin(self, *progs):
+        starts = [self.load(p) for p in progs]
+        for at in starts:
+            self.b.start(at)
+
+    def late(self):
+        """threads which met an event too late"""
+        return self.b.status()["late"]
+
+    # ---- other sides
+    def talk(self, data, baud, back=0, **form):
+        """serial chip of this board sends data to our chip, and gets back bytes from it"""
+        port = self.port
+
+        def go():
+            port.sleep(port.gap)
+            port.set(baud, **form)
+            port.write(data)
+            got = port.read(back, max(4 * port.gap, 40 / baud)) if back else b""
+            port.set(line.BAUD)
+            return got
+
+        size = 10 + (form.get("parity", "N") != "N") + form.get("stop", 1) - 1
+        return self.b.lend(4 * port.gap + 1.05 * size * (len(data) + (20 if back else 0)) / baud + (
+            4 * port.gap + 40 / baud if back else 0), go)
+
+    def spi(self, frame):
+        """one frame of spi_ctrl, gives bytes read"""
+        out, n = [], len(frame)
+        for i in range(0, n, 16):
+            part = frame[i:i + 16]
+            self.b.push(0, [v | (i + k == n - 1) << 8 for k, v in enumerate(part)])
+            out += self.b.drain(1, len(part))
+        need(len(out) == n, f"spi_ctrl gave {len(out)} of {n} bytes back")
+        return bytes(out)
+
+    def of_pi(self, g):
+        """fpga pin on wire g of a Raspberry Pi"""
+        for pin, gs in self.links.items():
+            if g in gs:
+                return pin
+        raise Skip(f"no wire from GPIO{g} was found")
+
+    def label(self, pin):
+        return f"J{'ABCD'[pin // 8]}{SOCKET[pin % 8]}"
+
+
+def others(a):
+    return [b for b in range(4) if b != a]
+
+
+def verdict(rnd, guess):
+    """what a round and a guess of identify.s stand for"""
+    if rnd == 0:
+        scl = guess // 3
+        return "i2c", scl, others(scl)[guess % 3]
+    if rnd < 5:
+        cs, i = guess // 3, guess % 3
+        return "spi", cs, others(cs)[(i + 1) % 3], others(cs)[(i + (0 if rnd < 3 else 2)) % 3], rnd % 2
+    return "uart", guess & 3, BAUDS[min(7, (rnd - 5) % 3 * 3 + (guess >> 2))], rnd >= 8
+
+
+def told(r, n, what):
+    """verdict of identify.s and n words behind it"""
+    got = r.b.drain(1, 2 + n, wait=r.port.long)
+    need(len(got) >= 2, f"no name for {what}")
+    return verdict(*got[:2]), got[2:]
+
+
+# ---------------------------------------------------------------- our chip alone
+
+@check("who", "bridge and chip answer 0x2027, with 14 slots and commit of this build")
+def who(r):
+    b = r.b
+    version = b.status()["version"]
+    r.log("clock khz", b.khz, "slots", b.slots, "commit", b.commit, "chip", hex(version or 0))
+    need(version == 0x2027 and b.slots == 14, f"chip says {version}, {b.slots} slots")
+    need(r.commit in (None, b.commit), f"board holds {b.commit}, this script belongs to {r.commit}")
+    return f"14 slots at {b.khz / 1000:g} MHz, commit {b.commit}"
+
+
+@check("clock", "1 s on our chip's clock takes 0.99 to 1.01 s here")
+def clock(r):
+    took = []
+    for part in (0.2, 1.2):
+        t = r.port.now()
+        r.b.lend(part * r.port.span)
+        took.append(r.port.now() - t)
+    ratio = (took[1] - took[0]) / r.port.span
+    r.log("lends took", took)
+    need(0.99 < ratio < 1.01, f"{ratio:.4f} s")
+    return f"{ratio:.4f} s"
+
+
+@check("memory", "512 data, 512 tape and 511 program words hold two sets of random words with no bit wrong")
+def memory(r):
+    b, wrong = r.b, 0
+    r.fresh()
+    for turn in range(r.few(2, 1)):
+        for name, at in (("data", 0), ("tape", 0x200)):
+            words = [r.rnd.randrange(65536) for _ in range(512)]
+            b.write(at, words)
+            got = b.read(at, 512)
+            bad = [i for i in range(512) if got[i] != words[i]]
+            r.log("memory", name, "turn", turn, "wrong words", bad)
+            wrong += len(bad)
+    for shift in (0, 1):        # each word holds a random number in one turn and sends it in another
+        words = [r.rnd.randrange(65536) for _ in range(255)]
+        text = "        push 1, zero\n" * shift
+        for w in words:
+            reg = r.rnd.choice("xyzpq")
+            text += f"        mov {reg}, {w}\n        push 1, {reg}\n"
+        prog = asm.assemble(text + "        halt\n", "words")
+        prog.at = 0
+        r.fresh()
+        r.begin(prog)
+        got = b.drain(1, 255 + shift)[shift:]
+        bad = [i for i in range(255) if i >= len(got) or got[i] != words[i]]
+        r.log("memory program turn", shift, "wrong words", bad)
+        wrong += len(bad)
+    need(not wrong, f"{wrong} words wrong")
+    return "0 words wrong"
