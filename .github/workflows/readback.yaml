@@ -44,5 +44,6 @@ jobs:
           cut -c 1-300 build/arty/readback.txt | head -300; exit $s
       - name: checks
         run: |
-          cd board && make BOARD=arty COMMIT=$(jq -r .commit build/arty/build.json) SIM=readback -j 4 -k -O \
-            -o build/arty/net.json -o build/arty/board.bit build/arty/core.txt
+          cd board && make BOARD=arty -o build/arty/net.json -o build/arty/board.bit -o build/arty/readback.v build/arty/readback
+          PYTHONPATH=sim KHZ=30000 python3 -B build/arty/bench_arty.pyz --model build/arty/readback chicago \
+            --only memory,clock,loop,edges,flash,phy,i2c,spi --seed 1 --log readback.log || (cut -c 1-300 readback.log; exit 1)

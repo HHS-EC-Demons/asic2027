@@ -243,7 +243,7 @@ class Fabric:
 
 def memory_pin(f):
     """a block memory has its pins twice, as one of 36 and as two of 18 kbit"""
-    if isinstance(f, int) or not f[1].startswith("RAMB"):
+    if isinstance(f, int) or isinstance(f[1], int) or not f[1].startswith("RAMB"):
         return f
     tile, key, kind, pin = f
     name, bit = re.fullmatch(r"(DO[AB]DO|DOP[AB]DOP|DO|DOP|\w+?)(\d*)", pin).groups()
@@ -293,8 +293,8 @@ class Circuit:
         """a result, or 0 and a noted fault, so one run shows every fault"""
         try:
             return work(*args)
-        except Fault as e:
-            self.faults.append(str(e))
+        except (Fault, KeyError, AttributeError, TypeError, ValueError) as e:
+            self.faults.append(str(e) if isinstance(e, Fault) else f"{type(e).__name__} {e} in {work.__name__} {args}")
             return "1'b0"
 
     # ---- names
