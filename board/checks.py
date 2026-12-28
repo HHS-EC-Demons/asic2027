@@ -399,6 +399,11 @@ def loop(r):
     return f"0 bytes wrong, {over}"
 
 
+def trace(seen):
+    """recorded changes for our raw log and draw.py, clocks since a first one and levels in hex"""
+    return " ".join(f"{t - seen[0][0]} {v:x}" for t, v in seen)
+
+
 @check("edges", "every edge of 16 bytes by uart_tx at 921600 baud and 16 bytes by spi_ctrl is on its exact clock, seen by a recorder on this fpga")
 def edges(r):
     b, bit, half = r.b, r.bit(921600), 15
@@ -419,6 +424,7 @@ def edges(r):
             odd.append(t - at)
     lines = [[1, 0, *[d >> i & 1 for i in range(8)], 1] for d in data]
     want = sum(a != z for bits in lines for a, z in zip(bits, bits[1:]))
+    r.log("edges serial clocks and level", trace(seen))
     r.log("edges uart", len(moves), "of", want, "off their clock", odd)
     need(len(moves) == want and not odd, f"{len(moves)} of {want} serial edges came, {len(odd)} off")
     r.fresh()
@@ -432,6 +438,7 @@ def edges(r):
     rise = [t for (_, u), (t, v) in zip(seen, seen[1:]) if not u >> 3 & 1 and v >> 3 & 1]
     fall = [t for (_, u), (t, v) in zip(seen, seen[1:]) if u >> 3 & 1 and not v >> 3 & 1]
     high = [f - e for e, f in zip(rise, fall)]
+    r.log("edges spi clocks and levels", trace([(t, v & 15) for t, v in seen]))
     r.log("edges spi", len(rise), "rises", "clocks high", sorted(set(high)), "from rise to rise",
           sorted({b - a for a, b in zip(rise, rise[1:])}))
     need(len(rise) == 128 and set(high) == {half}, f"{len(rise)} clocks, high for {sorted(set(high))}")
@@ -472,7 +479,9 @@ def reply(r):
         b.part(cs, mosi, sck, miso, [b"\0"])
         b.record()
         got = b.part(cs, mosi, sck, miso, frames)
-        took[name] = answers(b.recorded())[:2]
+        seen = b.recorded()
+        took[name] = answers(seen)[:2]
+        r.log("reply", name, "clocks and levels", trace([(t, v & 15) for t, v in seen]))
         r.log("reply", name, "clocks", took[name], "gave", [g.hex() for g in got])
     slow, fast = took["flash_plain"][0], took["flash_guess"][0]
     need(slow and fast and fast <= 7 and 2 * fast <= slow, f"flash_guess took {fast} clocks, flash_plain {slow}")
