@@ -5,7 +5,8 @@ import math
 import numpy as np
 from numba import njit, prange
 
-from number import LONG, PEN, dots
+from number import dots, flat
+from styles import LEANING, WAYS, ways
 
 
 @njit(cache=True)
@@ -58,27 +59,47 @@ def bend(p, lines, path, strength):
     return q, new[:m]
 
 
+# new x and y as sums of old ones, first drawn along our pad, then upright on a screen while our pad lies tilted in a page
+TURNS = np.array([[[1, 0], [0, 1]], [[0.669, -0.054], [0.155, 1]], [[0.922, -0.09], [0.068, 1]], [[1, -0.35], [0, 1]], [[1, 0.35], [0, 1]]])
+NAMES = ["along", "wide screen", "phone", "leaning right", "leaning left"]
+SHARE = [0.4, 0.4, 0.2]  # of first three in a mix
+
+
 @njit(cache=True, parallel=True)
-def draw(points, lines, point_at, line_at, paths, pick, seed, strength, long, pen, mid):
+def draw(points, lines, point_at, line_at, paths, pick, turns, seed, strength):
     """rows of dots for each picked digit"""
     out = np.zeros((len(pick), 16), np.uint16)
     for k in prange(len(pick)):
         i = pick[k]
-        p, s = points[point_at[i]:point_at[i + 1]], lines[line_at[i]:line_at[i + 1]]
+        q, t, m = points[point_at[i]:point_at[i + 1]].astype(np.float64), lines[line_at[i]:line_at[i + 1]], TURNS[turns[k]]
+        for n in range(len(q)):
+            x, y = q[n, 0], q[n, 1]
+            q[n, 0], q[n, 1] = m[0, 0] * x + m[0, 1] * y, m[1, 0] * x + m[1, 1] * y
         if strength > 0:
             np.random.seed(seed * 1000003 + k)
-            q, t = bend(p, s, paths[i], strength)
-            out[k] = dots(q, t, long, pen, mid)
-        else:
-            out[k] = dots(p, s, long, pen, mid)
+            q, t = bend(q, t, paths[i], strength)
+        out[k] = dots(q, t)
     return out
 
 
-class Digits:
-    long, pen, mid = LONG, PEN, 1.0
+def joined(d, name, digits):
+    """arrays of data.py with one more set, digits come with strokes"""
+    more = {k: [] for k in d}
+    for digit, strokes in digits:
+        points, lines = flat(strokes)
+        for k, v in {"set": len(d["names"]), "digit": digit, "writer": 0, "point_n": len(points), "line_n": len(lines)}.items():
+            more[k].append([v])
+        more["points"].append(points)
+        more["lines"].append(lines)
+    more["names"] = [[name]]
+    return {k: np.concatenate([v, np.concatenate(more[k]).astype(v.dtype if k != "names" else str)]) for k, v in d.items()}
 
+
+class Digits:
     def __init__(self, path):
-        d = np.load(path)
+        d = dict(np.load(path))
+        for name, text, seed in (("own", WAYS + LEANING, 1), ("own test", WAYS, 2), ("leaning test", LEANING, 2)):
+            d = joined(d, name, list(ways(text, 10, seed)))
         self.names = list(d["names"])
         self.set, self.digit, self.writer = d["set"], d["digit"].astype(np.int64), d["writer"]
         self.points, self.lines = d["points"], d["lines"]
@@ -89,28 +110,36 @@ class Digits:
     def of(self, name):
         return np.nonzero(self.set == self.names.index(name))[0]
 
-    def rows(self, pick, seed=0, strength=0.0):
-        return draw(self.points, self.lines, self.point_at, self.line_at, self.paths, np.asarray(pick, np.int64), seed, float(strength), self.long, self.pen, self.mid)
+    def rows(self, pick, seed=0, strength=0.0, turn=None):
+        """turn is a place in TURNS, or none for a mix"""
+        turns = np.random.default_rng(seed).choice(3, len(pick), p=SHARE) if turn is None else np.full(len(pick), turn)
+        return draw(self.points, self.lines, self.point_at, self.line_at, self.paths, np.asarray(pick, np.int64), turns, seed, float(strength))
 
 
-TIMES = (("mnist", 5, 1.0), ("pen", 30, 1.5), ("uji", 100, 1.5))
+# bent copies of each digit to fit with, and what each counts
+TIMES = {"mnist": (5, 1.0), "pen": (30, 1.5), "uji": (100, 1.5), "web": (60, 1.5), "own": (40, 1.5)}
 
 
 def sets(d):
-    """places of digits to fit with, and of others to choose with"""
-    uji, web, mnist, pen = d.of("uji"), d.of("web"), d.of("mnist"), d.of("pen")
-    fit = {"mnist": mnist[:50000], "pen": pen[:6000], "uji": uji[d.writer[uji] < 30]}
-    val = {"mnist": mnist[50000:], "pen": pen[6000:], "uji": uji[(d.writer[uji] >= 30) & (d.writer[uji] < 40)], "web": web[d.writer[web] % 2 == 0]}
-    return fit, val
+    """places of digits to fit with, to choose with, and to test with, writers of test digits are in no other part"""
+    mnist, pen, uji, web = (d.of(name) for name in ("mnist", "pen", "uji", "web"))
+    by_uji, by_web = d.writer[uji], d.writer[web]
+    return (
+        {"mnist": mnist[:50000], "pen": pen[:6000], "uji": uji[by_uji < 30], "own": d.of("own")},
+        {"mnist": mnist[50000:], "pen": pen[6000:], "uji": uji[(by_uji >= 30) & (by_uji < 40)], "web": web[by_web % 2 == 0]},
+        {"mnist": d.of("mnist test"), "pen": d.of("pen test"), "uji": uji[by_uji >= 40], "web": web[by_web % 2 == 1], "own": d.of("own test"), "leaning": d.of("leaning test")},
+    )
 
 
-def drawn(d, times=TIMES):
-    """rows of dots to fit with, digits and weights, then tests by name"""
-    fit, val = sets(d)
-    rows = np.concatenate([d.rows(fit[name], k + 1, 1.0 if k else 0.0) for name, n, _ in times for k in range(n)])
-    y = np.concatenate([d.digit[fit[name]] for name, n, _ in times for _ in range(n)])
-    w = np.concatenate([np.full(len(fit[name]) * n, weight) for name, n, weight in times])
-    return rows, y, w, {f"{n}{' bent' if s else ''}": (d.rows(p, 99, s), d.digit[p]) for n, p in val.items() for s in (0, 1)}
+def drawn(d, picks):
+    """rows of dots for bent copies, digits, and weights"""
+    rows, y, weight = [], [], []
+    for name, pick in picks.items():
+        times, each = TIMES[name]
+        rows += [d.rows(pick, k + 1, 1.0 if k else 0.0) for k in range(times)]
+        y += [d.digit[pick]] * times
+        weight.append(np.full(len(pick) * times, each))
+    return np.concatenate(rows), np.concatenate(y), np.concatenate(weight)
 
 
 def show(rows):

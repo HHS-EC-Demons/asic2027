@@ -1,8 +1,10 @@
-// turns a pen path into 16 by 16 dots, as our chip gets a drawn number
+// turns strokes of a pen into 16 by 16 dots, as our chip gets a drawn number
 
 export const SIZE = 16;
 const LONG = 13.4; // dots from end to end of a path
 const PEN = 0.9; // radius of our round pen in dots
+const LEAN = 0.4; // most slant to take out, in dots to a side for each dot up
+const WIDER = 1.5; // most a narrow drawing gets wider
 
 // squared distance from a point to a line between a and b
 function apart(x, y, [ax, ay], [bx, by]) {
@@ -12,21 +14,59 @@ function apart(x, y, [ax, ay], [bx, by]) {
   return u * u + v * v;
 }
 
+// where a drawing begins and how far it goes, along x for 0 and y for 1
+function reach(strokes, k) {
+  const all = strokes.flat().map((p) => p[k]), low = Math.min(...all);
+  return [low, Math.max(...all) - low];
+}
+
+// calls fn with length and both ends of every line
+function lines(strokes, fn) {
+  for (const stroke of strokes) for (let i = 1; i < stroke.length; i++) {
+    const [ax, ay] = stroke[i - 1], [bx, by] = stroke[i];
+    fn(Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay)), ax, ay, bx, by);
+  }
+}
+
+const part = (x) => Math.min(1, Math.max(0, x));
+
+// takes slant out and makes a narrow drawing wider, since a pad may lie tilted, but leaves a single line as it is
+function upright(drawing) {
+  const [x0, y0] = drawing.flat()[0], near = drawing.map((s) => s.map(([x, y]) => [x - x0, y - y0]));
+  let all = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, syy = 0;
+  lines(near, (far, ax, ay, bx, by) => {
+    all += far;
+    sx += far * (ax + bx) / 2;
+    sy += far * (ay + by) / 2;
+    sxx += far * (ax * ax + ax * bx + bx * bx) / 3;
+    sxy += far * (2 * ax * ay + 2 * bx * by + ax * by + bx * ay) / 6;
+    syy += far * (ay * ay + ay * by + by * by) / 3;
+  });
+  const mx = sx / all, my = sy / all, xx = sxx / all - mx * mx, xy = sxy / all - mx * my, yy = syy / all - my * my;
+  if (!(yy > 0)) return drawing;
+  // how far ink spreads off one straight line, 0 to 1, a plain 1 has less than 0.003
+  const long = Math.sqrt((xx - yy) * (xx - yy) + 4 * xy * xy);
+  const some = part(((xx + yy - long) / (xx + yy + long) - 0.003) / 0.027);
+  const wide = reach(drawing, 0)[1], h = reach(drawing, 1)[1];
+  const slope = some * part(wide > 0 ? 2 * h / wide - 1 : 1) * Math.min(LEAN, Math.max(-LEAN, xy / yy));
+  const strokes = drawing.map((s) => s.map(([x, y]) => [x - slope * (y - y0), y])), w = reach(strokes, 0)[1];
+  const wider = w > 0 ? 1 + some * (Math.min(WIDER, Math.max(1, Math.sqrt(h / w))) - 1) : 1;
+  return strokes.map((s) => s.map(([x, y]) => [x * wider, y]));
+}
+
 // strokes hold points of any unit with y down, 32 bytes come back, or null for an empty drawing
 // a row is two bytes from left to right, high bit first
-export function dots(strokes) {
-  const xs = strokes.flat().map((p) => p[0]), ys = strokes.flat().map((p) => p[1]);
-  if (!xs.length) return null;
-  const left = Math.min(...xs), top = Math.min(...ys), w = Math.max(...xs) - left, h = Math.max(...ys) - top;
+export function dots(drawing) {
+  if (!drawing.flat().length) return null;
+  const strokes = upright(drawing), [left, w] = reach(strokes, 0), [top, h] = reach(strokes, 1);
   const scale = LONG / (Math.max(w, h) || 1);
   // middle of all ink goes to our middle, as far as ink stays inside
   let all = 0, right = 0, down = 0;
-  for (const stroke of strokes) for (let i = 1; i < stroke.length; i++) {
-    const [ax, ay] = stroke[i - 1], [bx, by] = stroke[i], far = Math.sqrt((bx - ax) * (bx - ax) + (by - ay) * (by - ay));
+  lines(strokes, (far, ax, ay, bx, by) => {
     all += far;
     right += far * ((ax + bx) / 2 - left - w / 2);
     down += far * ((ay + by) / 2 - top - h / 2);
-  }
+  });
   const room = (side) => Math.max(0, SIZE / 2 - PEN - side * scale / 2);
   const shift = (sum, most) => (all > 0 ? Math.min(most, Math.max(-most, -sum / all * scale)) : 0);
   const ox = SIZE / 2 + shift(right, room(w)), oy = SIZE / 2 + shift(down, room(h));
