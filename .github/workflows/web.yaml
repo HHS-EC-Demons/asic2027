@@ -18,6 +18,7 @@ concurrency:
 env:
   EMSDK: 7.0.5
   PLAYWRIGHT: 1.66.1
+  PACK: 52075771257 # pack run which our page takes chip and layout from
 
 jobs:
   site:
@@ -54,7 +55,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh run download $(gh run list -w pack.yaml -b bus -s success -L 1 --json databaseId --jq '.[0].databaseId') -n die -D pack
+          gh run download $PACK -n die -D pack
           cp pack/die.bin pack/core.* pack/gates.wasm site/
       - name: draw stills, then try pages in chromium
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
@@ -66,6 +67,7 @@ jobs:
           # each publishing has addresses of its own, so no cache mixes old files with new ones
           perl -pi -e 's/\b(?:(?:stage|core|(?:gate|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/(?:identify|nine|number)\.s|(?:chip-)?(?:wide|tall)\.webp|about-[\w-]+\.webp)(?=[") ])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
           node web/test/page.mjs || bad=1
+          node web/test/sight.mjs || bad=1
           node web/test/dots.mjs & dots=$!
           node web/test/lab.mjs || bad=1
           node web/test/layout.mjs || bad=1

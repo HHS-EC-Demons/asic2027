@@ -5,7 +5,8 @@ import { CORNER, boxes } from "./box.js";
 import { Word, drape } from "./letters.js";
 import { clamp, shot } from "./shots.js";
 import { INSIDE, Switches, wiring } from "./switches.js";
-import { RING, STEP, VIA, seat, spot } from "./tile.js";
+import { Layer } from "./sight.js";
+import { SQUARES, STEP, VIA, seat, spot } from "./tile.js";
 import { BLOCK, NONE, ROW } from "./unpack.js";
 
 const PER = 256; // nets in one line of a table
@@ -31,7 +32,7 @@ const WAVE = `uniform highp sampler2D waves; uniform float now, slow;
 // values stay equal on one side of a box anyway, and `flat` ones make a Mac rewrite each list of corners
 const SHAPES = {
   vertexShader: `attribute vec4 box; attribute uvec4 what;
-    uniform vec2 floors[12]; uniform vec3 tints[12]; uniform vec2 skins[12]; uniform vec3 eye; uniform float cut, reach, power, soft, best; ${WAVE} ${CORNER}
+    uniform vec2 floors[12]; uniform vec3 tints[12]; uniform vec2 skins[12]; uniform vec3 eye; uniform float cut, reach, wide, power, soft, best; ${WAVE} ${CORNER}
     varying vec4 vWave; varying vec3 vTint, vSide, vSize; varying vec3 vSkin; varying vec3 vPlace, vUm; varying float vFar;
     void main() {
       int sort = int(what.x & 255u), way = int(what.x >> 8);
@@ -41,7 +42,7 @@ const SHAPES = {
       vec2 deep = floors[sort];
       vec3 part = corner((b.xy + b.zw) * 0.5, eye.xy, vSide);
       vec2 um = mix(b.xy, b.zw, part.xy);
-      float up = clamp((reach - length(um)) / ${EDGE.toFixed(1)}, 0.0, 1.0);
+      float up = clamp(min(reach - length(um), wide - length(max(max(b.xy, -b.zw), 0.0))) / ${EDGE.toFixed(1)}, 0.0, 1.0); // a far shape sinks as a whole, so none leans
       vUm = vec3(um, mix(deep.x, deep.y, part.z) * up - (1.0 - up) * 0.4);
       if (b.w <= b.y) vUm = vec3(0.0, 0.0, -99.0);
       vFar = float(what.z) * ${STEP} + (way == 1 ? um.x - box.x : way == 2 ? box.z - um.x : way == 3 ? um.y - box.y : way == 4 ? box.w - um.y : 0.0);
@@ -120,7 +121,6 @@ function marks(shared) {
         gl_FragColor = vec4(${GOLD} * a * show * (1.0 - soft), 1.0);
       }`,
   }));
-  mesh.frustumCulled = false;
   mesh.renderOrder = 6;
   return mesh;
 }
@@ -154,7 +154,6 @@ function strings(shared) {
         gl_FragColor = vec4(${GOLD} * core * (0.07 + on * one * 0.6 + pulse * 2.2) * show * (1.0 - vAt.y * vAt.y) * vStay, 1.0);
       }`,
   }));
-  mesh.frustumCulled = false;
   mesh.renderOrder = 7;
   return mesh;
 }
@@ -164,6 +163,8 @@ const BEAT = 0.16; // seconds for one clock here
 const SKIP = 0.08; // and to rush on to its next bit
 const REST = 1; // all eight dots stay this long
 const EYE = 0.4; // a wire shows its next change this many seconds later at best, faster ones would flicker
+const RUNS = SQUARES + 2; // draw calls for each hall, one for each row of squares and two for long wires
+const room = new THREE.Box3(), end = new THREE.Vector3();
 
 export class Close {
   constructor(die, layout, { small, calm }) {
@@ -172,20 +173,27 @@ export class Close {
     this.group.visible = false;
     const list = (n, make) => ({ value: Array.from({ length: n }, make) });
     this.shared = {
-      waves: { value: null }, now: { value: 0 }, slow: { value: 200 }, floors: list(12, () => new THREE.Vector2()), cut: { value: -999 }, reach: { value: 0 },
+      waves: { value: null }, now: { value: 0 }, slow: { value: 200 }, floors: list(12, () => new THREE.Vector2()), cut: { value: -999 },
       tints: { value: LOOKS.map((l) => new THREE.Vector3(...l)) }, skins: { value: LOOKS.map((l) => new THREE.Vector2(l[3], l[4])) },
       eye: { value: new THREE.Vector3() }, top: { value: 4 }, haze: { value: 0 }, power: { value: 0 }, soft: { value: 0 }, best: { value: 0 },
       places: list(8, () => new THREE.Vector4()),
-      tops: list(8, () => new THREE.Vector3()), feet: list(8, () => new THREE.Vector3()), kept: list(8, () => new THREE.Vector2(0, -1)), show: { value: 0 }, pixel: { value: 0.001 },
+      tops: list(8, () => new THREE.Vector3()), feet: list(8, () => new THREE.Vector3()), kept: list(8, () => new THREE.Vector2(0, -1)), show: { value: 0 }, pixel: { value: 0.001 }, reach: { value: 0 },
     };
-    const material = new THREE.ShaderMaterial({ ...SHAPES, uniforms: this.shared, side: THREE.DoubleSide });
-    this.halls = [0, 1, 2].map((i) => {
-      const mesh = new THREE.Mesh(boxes(), material);
-      mesh.frustumCulled = false;
-      mesh.renderOrder = -1 - i; // upper halls first
-      return mesh;
+    this.layer = new Layer();
+    this.wide = [0, 1, 2].map(() => ({ value: 0 })); // how far out shapes of each hall stand
+    this.halls = this.wide.map((wide, i) => {
+      const hall = new THREE.Group(), material = new THREE.ShaderMaterial({ ...SHAPES, uniforms: { ...this.shared, wide }, side: THREE.DoubleSide });
+      for (let k = 0; k < RUNS; k++) {
+        const mesh = new THREE.Mesh(boxes(), material);
+        mesh.geometry.boundingSphere = new THREE.Sphere();
+        mesh.renderOrder = k / 100 - i - 1; // upper halls first, then always in order of our list, so shapes at one height never flicker
+        hall.add(mesh);
+      }
+      hall.see = (view) => this.see(i, view);
+      return hall;
     });
-    this.group.add(...this.halls, marks(this.shared), strings(this.shared));
+    this.lights = [marks(this.shared), strings(this.shared)];
+    this.group.add(...this.halls, ...this.lights);
     this.sign = new Blocks(this.group, 256); // our drawing over eight flip-flops
     this.dot = new Blocks(this.group, 1); // a dot of its own, once we are down at one of these
     // a word lies on wires, in a world where y goes up
@@ -252,7 +260,7 @@ export class Close {
 
   // all shapes at once, for a picture nobody sees
   fill() {
-    if (this.tile) this.halls.forEach((mesh, i) => (mesh.geometry.instanceCount = this.tile.halls[i].counts.at(-1)));
+    if (this.tile) this.halls.forEach((_, i) => (this.start(i, 0, 0).instanceCount = this.tile.halls[i].what.length / 4));
   }
 
   build() {
@@ -273,12 +281,13 @@ export class Close {
       }
     }
     shared.best.value = star + 1;
-    tile.halls.forEach(({ box, what }, i) => {
-      const shape = this.halls[i].geometry, about = new THREE.InstancedBufferAttribute(what, 4);
-      about.gpuType = THREE.IntType;
-      shape.setAttribute("box", new THREE.InstancedBufferAttribute(box, 4));
-      shape.setAttribute("what", about);
+    // all parts of a hall share two lists, each starts at its own place there
+    this.starts = tile.halls.map(({ box, what, parts }) => {
+      const lists = [box, what].map((list) => new THREE.InstancedInterleavedBuffer(list, 4));
+      return parts.map(({ from }) => lists.map((list) => new THREE.InterleavedBufferAttribute(list, 4, from * 4)));
     });
+    for (const [, about] of this.starts.flat()) about.gpuType = THREE.IntType;
+    this.halls.forEach(({ children }, i) => children.forEach((_, k) => (this.start(i, k, 0).instanceCount = 0)));
     shared.power.value = tile.power;
     this.cells = tile.cells.map(({ kind, ...cell }) => ({ ...cell, cell: new Switches(this.kinds[kind]) }));
     this.readers = new Map(); // cells here that read each net
@@ -301,6 +310,8 @@ export class Close {
     this.beats = [...this.readers.keys()].filter((net) => beats.has(net)).map((net) => [net, beats.get(net)]);
     feet.forEach(([x, y], b) => shared.feet.value[b].set(x - origin[0], y - origin[1], 1.2));
     cells.forEach(({ x, y, wide }, b) => shared.places.value[b].set(x - origin[0], y - origin[1], wide, ROW));
+    const { mid, span } = this.seat, ball = new THREE.Sphere(new THREE.Vector3(mid[0] - origin[0], mid[1] - origin[1], span * 0.47), span); // around our drawing and all below
+    for (const { geometry } of this.lights) geometry.boundingSphere = ball;
     this.say();
     this.restart();
   }
@@ -457,11 +468,36 @@ export class Close {
     this.write();
     this.sign.show(shared.show.value * (1 - soft));
     this.dot.show(soft);
-    // what lies on silicon is hidden from afar
-    const wide = far * 1.7 + 14, seen = [Math.min(wide, Math.max(0, (190 - far) * 0.9)), wide, wide];
-    this.halls.forEach((mesh, i) => {
-      const { counts } = tile.halls[i];
-      mesh.geometry.instanceCount = seen[i] ? counts[Math.min(counts.length - 1, Math.ceil(seen[i] / RING))] : 0;
-    });
+    for (const mesh of this.lights) mesh.visible = shared.show.value > 0 && soft < 1;
+    // shapes far behind are hidden in haze, and what lies on silicon is hidden from afar
+    const wide = Math.min(shared.reach.value, far * 1.7 + 20);
+    [Math.min(wide, (200 - far) * 0.9), wide, wide].forEach((v, i) => (this.wide[i].value = v));
+  }
+
+  // one draw call of a hall begins at one part
+  start(i, call, part) {
+    const { geometry } = this.halls[i].children[call], [box, what] = this.starts[i][part];
+    return geometry.setAttribute("box", box).setAttribute("what", what);
+  }
+
+  // only parts in view are drawn, and parts next to each other in our list share one call
+  see(i, view) {
+    const { children } = this.halls[i], { parts } = this.tile.halls[i], wide = this.wide[i].value, { cut: { value: cut }, top: { value: top } } = this.shared;
+    const layer = this.layer.aim(view, this.group, -0.5, top);
+    let calls = 0, on = false, shape, first;
+    for (const [k, { from, n, around: [x0, y0, x1, y1] }] of parts.entries()) {
+      if (!n) continue;
+      const was = on;
+      on = Math.hypot(Math.max(x0, -x1, 0), Math.max(y0, -y1, 0)) < wide && y1 > cut && layer.box(x0, y0, x1, y1) >= 0;
+      if (!on) continue;
+      if (!was && calls < RUNS) { // else our last call goes on
+        shape = this.start(i, calls++, k);
+        first = from;
+        room.makeEmpty();
+      }
+      shape.instanceCount = from + n - first;
+      room.expandByPoint(end.set(x0, y0, -0.5)).expandByPoint(end.set(x1, y1, top)).getBoundingSphere(shape.boundingSphere);
+    }
+    children.forEach((mesh, k) => (mesh.visible = k < calls));
   }
 }

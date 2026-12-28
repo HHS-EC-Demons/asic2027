@@ -15,7 +15,8 @@ import { redraw } from "./picture.js";
 import { Sender } from "./sender.js";
 import { Signals } from "./signal.js";
 import { FLY, Signs } from "./signs.js";
-import { between, clamp, ease, isTall, lens, mix, near, shots } from "./shots.js";
+import { between, clamp, ease, isTall, lens, mix, shots } from "./shots.js";
+import { sight } from "./sight.js";
 import { DRAWN, LANDS, SENT, part } from "./story.js";
 import { Words } from "./words.js";
 
@@ -25,6 +26,7 @@ const NEAR = 0.85; // our lid comes off after this part of our way to our die, s
 const LIFT = 0.35; // seconds our lid takes
 const RAISE = 0.4; // and our large screen until it stands on our die
 const CLEAR = 3.5; // a camera nearer than this dives past our large screen, so this sinks first
+const GLIDE = 0.6; // and it takes this long to its place behind ten numbers
 const AWAKE = 12; // seconds our scenes repeat after a visitor's last move, then each runs on to its best moment and stays there
 const CALM = 2; // seconds until light has left our wires by then
 const PAUSE = 100; // milliseconds until our graphics card has drawn all it still had to
@@ -92,7 +94,7 @@ export class Stage {
   #dirty = false;
   // told hears which scene our film shows, desk says what a visitor does with our form and links, pin lays these over our 3D things and tell hears which part of us is ready
   constructor(canvas, { gl, calm, told, desk, links, pin, tell }) {
-    Object.assign(this, { canvas, calm, told, desk, links, pin, tell, story: null, drawing: null, waits: false, film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0, raised: 0 });
+    Object.assign(this, { canvas, calm, told, desk, links, pin, tell, story: null, drawing: null, waits: false, film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0, raised: 0, aside: 0 });
     this.shut = true; // one picture stands still until our whole page is loaded
     this.full = false; // and shapes of our closest look are the last part of it
     const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, context: gl }); // our lens holds all depth
@@ -147,6 +149,7 @@ export class Stage {
     await this.table();
     this.tell("board");
     await this.town(await layout);
+    this.watch();
     this.tell("chip");
     await Promise.all(this.ready);
     this.tell("shaders");
@@ -225,7 +228,7 @@ export class Stage {
     await rest();
     this.chip = new Chip(town, die);
     this.signals = new Signals(town, die);
-    this.signs = new Signs(town, slots, this.homes);
+    this.signs = new Signs(town, die);
     this.close = new Close(die, layout, { small: this.small, calm: this.calm });
     this.seat = new THREE.Vector3();
     await rest();
@@ -266,13 +269,30 @@ export class Stage {
     renderer.shadowMap.needsUpdate = this.dirty = true;
   }
 
-  // one picture nobody sees holds all shapes, also those our film shows later
+  // right before each picture our long lists are cut to what its camera sees, three.js leaves out whole meshes by itself
+  watch() {
+    const { scene } = this, lists = this.lists = [], shown = (o) => !o || o.visible && shown(o.parent);
+    scene.traverse((o) => o.see && lists.push(o));
+    scene.onBeforeRender = ({ shadowMap }, _, camera) => {
+      const view = sight(camera);
+      for (const list of lists) if (shown(list.parent)) list.see(view, shadowMap.needsUpdate);
+    };
+  }
+
+  // one picture nobody sees holds all shapes, also those out of view and those our film shows later
   unseen() {
-    const { scene, camera, lens } = this, off = [];
-    scene.traverse((o) => o.visible || off.push(o));
+    const { scene, camera, lens } = this, { onBeforeRender } = scene, off = [], cut = [];
+    scene.onBeforeRender = () => {};
+    scene.traverse((o) => {
+      if (!o.visible) off.push(o);
+      if (o.frustumCulled) cut.push(o);
+    });
     for (const o of off) o.visible = true;
+    for (const o of cut) o.frustumCulled = false;
     lens.render(scene, camera, { focus: 10, open: 0, shine: 0 });
     for (const o of off) o.visible = false;
+    for (const o of cut) o.frustumCulled = true;
+    scene.onBeforeRender = onBeforeRender;
   }
 
   // a wide window looks at our board from its front and a tall one from its left side, so all that carries letters turns
@@ -438,11 +458,10 @@ export class Stage {
       return between(all[i], all[i + 1], ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
     }
     // each shot holds still for a while, and a move to its next one takes about a second
-    const keys = [[DRAWN, this.begin ?? first], [DRAWN + 0.7, shots.pad], [SENT + 0.3, shots.pad], [SENT + 1.7, wires]];
+    const keys = [[DRAWN, this.begin ?? first], [DRAWN + 0.7, shots.pad], [SENT + 0.2, shots.pad], [SENT + 2.1, wires]];
     if (story) {
-      const last = this.signs.at[story.last];
       keys.push([LANDS - 2, wires], [LANDS - 0.7, arrive], [story.name - 0.5, between(arrive, above, 0.2)], [story.name + 0.4, above]);
-      if (last) keys.push([story.named - 0.1, above], [story.named + 0.7, near(shots, last)]);
+      keys.push([story.named, above], [story.named + 1, shots.both]);
       keys.push([story.cut, keys.at(-1)[1]], [story.cut, shots.screen]);
     }
     const i = keys.findLastIndex(([at]) => at <= t);
@@ -474,6 +493,7 @@ export class Stage {
     camera.near = Math.min(1, far * 0.06);
     camera.far = Math.max(70, far * 4);
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
     this.far = far;
     this.steady = seat.set(px, py, pz).distanceTo(camera.position) < far * 1e-4 && Math.abs(open - camera.fov) < 0.01;
     const { film, scroll, stops } = this, last = scroll > stops[SEE];
@@ -494,7 +514,6 @@ export class Stage {
       this.slots.value[i].set(light, spark, glory);
       this.soft.value[i].lerp(this.slots.value[i], soft);
       lamps.set(i, light, spark, glory);
-      if (light && t >= story.name) signs.write(i, story.race.get(i).digit);
     }
     const off = Number(this.pose.lid > NEAR), was = this.lid ?? off, lid = clamp(off, was - pace / LIFT, was + pace / LIFT);
     if (lid) {
@@ -512,18 +531,21 @@ export class Stage {
     signals.in.power.value = (story || this.heard) && t > SENT ? quiet : 0;
     signals.out.front.value = story?.found ? part(t, story.named + 0.1, story.cut) * signals.out.far : 0;
     signals.out.power.value = quiet;
+    signals.act();
     this.write(dt);
     const scene = !this.film ? null : t < LANDS - 1.6 || !story ? 1 : t < story.name - 0.4 ? ARRIVING : t < story.cut ? NAMING : ANSWER;
     this.told(scene);
-    signs.open.value = t < story?.name ? 0 : ease((lid - 0.7) / 0.3) * clamp(1 - this.close.shared.show.value * 4); // our lid would cut through these
+    const open = ease((lid - 0.7) / 0.3) * clamp(1 - this.close.shared.show.value * 4); // our lid would cut through ten numbers
     // words lie on our lid while this is shut, on our die once this is far away, on real wires and on our board
     const which = scene ?? WAY[this.spot()];
     this.known ||= t >= story?.done; // a number stays on our second screen once our chip has told it
     screen.show(...story ? story.answer(this.known && which !== ANSWER ? story.end : t) : [null, 0, null]);
     const free = which < ARRIVING || which === END ? lid < 0.02 : which === CLOSE ? this.close.tile && this.close.deep < 0.1 : lid > 0.9;
     this.words.act(pace, free && !this.shut ? which : -1, camera, height);
-    this.raised = clamp(this.raised + (story && free && which === ARRIVING && this.far > CLEAR ? pace : -pace) / RAISE);
-    signs.fill(ease(this.raised), story, t);
+    const out = story && free && [ARRIVING, NAMING].includes(which) && (this.film || this.far > CLEAR);
+    this.raised = clamp(this.raised + (out ? pace : -pace) / RAISE);
+    this.aside = clamp(this.aside + (which === NAMING ? pace : -pace) / GLIDE);
+    signs.act({ up: ease(this.raised), side: ease(this.aside), open }, story, t);
     const front = !this.film && this.scroll > stops[SEE] + 1; // our last view is from our board's front in any window
     if (front !== this.front) {
       this.front = front;
@@ -569,9 +591,9 @@ export class Stage {
 
   // part of our story each scene repeats, from where to where, and a moment at which it stays once nobody moves anything
   span(scene) {
-    const { whole, name, named, none, done, end } = this.story, still = done + 1;
+    const { whole, name, named, cut, done, end } = this.story, still = done + 1;
     return [[0, end, still], [0, LANDS, LANDS], [LANDS - 0.6, whole + 1.4, LANDS + 2], [whole, name - 0.2, whole + 0.5],
-      [name - 0.1, named + 1.6, named + (none ? -1.2 : 0.9)], [0, still, still], [0, end, still]][scene];
+      [name - 0.1, cut + 0.8, named + 0.9], [0, still, still], [0, end, still]][scene];
   }
 
   // story time, each scene repeats its own part

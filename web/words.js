@@ -58,7 +58,7 @@ export class Words {
     listening.lay(tall ? this.at(0, 2.2, 0.5) : this.at(-2.25, 2.1), this.sheet);
     answering.lay(tall ? this.at(0, -11.9, 0.5) : this.at(10.2, 2.7, 0.5), () => BARE);
     this.ride(arriving, tall ? this.at(-0.6, 1.62) : this.at(-0.7, 0.62));
-    for (const word of [naming, none]) this.ride(word, tall ? this.at(0, 1.62, 0.5) : this.at(-0.75, 0.62));
+    for (const word of [naming, none]) this.ride(word, tall ? this.at(0, 1.53, 0.5) : this.at(-0.75, 0.62));
   }
 
   // letters lie on towers and move with them
@@ -84,9 +84,10 @@ export class Words {
     for (const [word, { place, roof, low }] of this.rides) {
       if (!word.mesh.visible) continue;
       if (!(out?.out > word.out)) this.die.hush(low, (out = word).out * LOW);
+      roof.low = out === word ? out.out * LOW : 0;
       roof.act(dt);
       word.lay(place, roof.at);
     }
-    if (!out) this.die.light.low.value = 0;
+    if (!out) this.die.light.low.value.x = 0;
   }
 }

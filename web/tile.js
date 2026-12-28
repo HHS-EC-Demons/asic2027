@@ -3,8 +3,8 @@ import { homes } from "./bits.js";
 import { INSIDE, OUT, VDD, inputs, wiring } from "./switches.js";
 import { NONE, ROW, SITE, X, Y } from "./unpack.js";
 
-export const RING = 4; // shapes are sorted into rings this wide, so a near view draws only a few
-const HALL = [0, 0, 0, 1, 0, 0, 1, 1, 1, 2, 2, 2]; // and into three halls, what lies on silicon, two low metals and two high ones
+export const SQUARES = 16; // on each side of our tile, so a near view draws only those it sees, long wires come before these in rows and columns
+const HALL = [0, 0, 0, 1, 0, 0, 1, 1, 1, 2, 2, 2]; // and three halls, what lies on silicon, two low metals and two high ones
 export const STEP = 0.11; // micrometres for each step of a distance along a wire
 // sorts of shapes, first ones in one order with layout/pack.py, then what lies above a cell
 export const METAL = 3, VIA = 6;
@@ -55,11 +55,12 @@ export function spot(die, { span, cells, mid }, [mx, my], reach, { long, em, fal
 
 export function tile(die, [mx, my], reach) {
   const { cells, box, what, node, wire, via, nets } = die, wired = die.wired ??= wiring(die);
-  const halls = Array.from({ length: 3 }, () => Array.from({ length: Math.ceil(reach / RING) + 1 }, () => []));
+  const halls = Array.from({ length: 3 }, () => Array.from({ length: SQUARES * (SQUARES + 2) }, () => []));
+  const side = reach * 2 / SQUARES, along = (a, b) => clamp(Math.floor(((a + b) / 2 + reach) / side), 0, SQUARES - 1);
   const put = (x0, y0, x1, y1, sort, way, net, far) => {
-    const d = Math.hypot(Math.max(x0, -x1, 0), Math.max(y0, -y1, 0)); // from our middle to its nearest edge
-    if (d > reach) return;
-    halls[HALL[sort]][Math.floor(d / RING)].push([sort, x0, y0, x1, y1, sort | way << 8, net, far]);
+    if (Math.hypot(Math.max(x0, -x1, 0), Math.max(y0, -y1, 0)) > reach) return; // from our middle to its nearest edge
+    const column = along(x0, x1), row = along(y0, y1), part = x1 - x0 > side ? row : y1 - y0 > side ? SQUARES + column : SQUARES * (row + 2) + column;
+    halls[HALL[sort]][part].push([sort, x0, y0, x1, y1, sort | way << 8, net, far]);
   };
   const power = nets; // two nodes for power, then nodes inside cells
   let next = nets + 2;
@@ -134,15 +135,19 @@ export function tile(die, [mx, my], reach) {
 
   return {
     power, nodes: next, cells: near,
-    halls: halls.map((rings) => {
-      const all = rings.reduce((n, r) => n + r.length, 0), out = { counts: [], box: new Float32Array(all * 4), what: new Uint16Array(all * 4) };
+    // each part tells where its shapes start, how many these are and a box around all of them
+    halls: halls.map((parts) => {
+      const all = parts.reduce((n, part) => n + part.length, 0), out = { parts: [], box: new Float32Array(all * 4), what: new Uint16Array(all * 4) };
       let n = 0;
-      for (const ring of rings) {
-        for (const [, x0, y0, x1, y1, ...about] of ring.sort((a, b) => b[0] - a[0])) { // upper ones first, they hide lower ones
+      for (const part of parts) {
+        const around = [Infinity, Infinity, -Infinity, -Infinity], from = n;
+        for (const [, x0, y0, x1, y1, ...about] of part.sort((a, b) => b[0] - a[0])) { // upper ones first, they hide lower ones
           out.box.set([x0, y0, x1, y1], n * 4);
           out.what.set(about, n++ * 4);
+          [x0, y0].forEach((v, i) => (around[i] = Math.min(around[i], v)));
+          [x1, y1].forEach((v, i) => (around[i + 2] = Math.max(around[i + 2], v)));
         }
-        out.counts.push(n); // shapes up to each ring
+        out.parts.push({ from, n: part.length, around });
       }
       return out;
     }),

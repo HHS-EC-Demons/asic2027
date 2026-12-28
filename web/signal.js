@@ -120,15 +120,22 @@ export class Signals {
     const own = { front: { value: 0 }, back: { value: -10 }, power: { value: 1 } };
     const uniforms = { ...this.shared, ...own };
     const shapes = strips(paths);
-    for (const [i, fragmentShader] of [RIBBON, WALL].entries()) {
+    const meshes = [RIBBON, WALL].map((fragmentShader, i) => {
       const mesh = new THREE.Mesh(shapes[i], new THREE.ShaderMaterial({
         uniforms, vertexShader: VERTEX, fragmentShader, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
       }));
-      mesh.frustumCulled = false;
       mesh.renderOrder = 2 + i;
-      group.add(mesh);
+      return mesh;
+    });
+    group.add(...meshes);
+    return { ...own, meshes, far: Math.max(...paths.map((p) => p.far)) };
+  }
+
+  // wires without light need no picture
+  act() {
+    for (const { meshes, front, back, power, far } of [this.in, this.out]) {
+      for (const mesh of meshes) mesh.visible = power.value > 0 && front.value > 0 && back.value < far + 1.2;
     }
-    return { ...own, far: Math.max(...paths.map((p) => p.far)) };
   }
 
   load({ data, columns }) {
