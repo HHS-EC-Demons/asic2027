@@ -17,36 +17,36 @@
 .equ RATES 0            # clocks per bit, nine for uart, then five more for can
 .word RATES 60 65 130 260 521 1042 1563 3125 6250 120 240 480 600 720
 .word RATES+14 750 40   # an eighth of a rest on ps/2 and usb
+.word RATES+16 1920 12500 25000 50000   # four rare rates of a uart
 .word RATES+T0 0 0 0 0
-.equ PAIRS 24           # clock data clock, so a shift by 5 swaps roles
+# a round takes 13 words of a table, and one of these is a watch
+.equ ASKS 24
+.word ASKS WATCH|8
+.equ PAIRS 25           # clock data clock, so a shift by 5 swaps roles
 .word PAIRS+0 T0|T1<<5|T0<<10 T0|T2<<5|T0<<10 T0|T3<<5|T0<<10
 .word PAIRS+3 T1|T0<<5|T1<<10 T1|T2<<5|T1<<10 T1|T3<<5|T1<<10
 .word PAIRS+6 T2|T0<<5|T2<<10 T2|T1<<5|T2<<10 T2|T3<<5|T2<<10
 .word PAIRS+9 T3|T0<<5|T3<<10 T3|T1<<5|T3<<10 T3|T2<<5|T3<<10
 .word PAIRS+12 WATCH|7
-.equ LINES 37           # select data clock, then again with its other data wire
-.word LINES+0 T0|T1<<5|T2<<10 T0|T2<<5|T3<<10 T0|T3<<5|T1<<10
-.word LINES+3 T1|T0<<5|T2<<10 T1|T2<<5|T3<<10 T1|T3<<5|T0<<10
-.word LINES+6 T2|T0<<5|T1<<10 T2|T1<<5|T3<<10 T2|T3<<5|T0<<10
-.word LINES+9 T3|T0<<5|T1<<10 T3|T1<<5|T2<<10 T3|T2<<5|T0<<10
-.word LINES+12 WATCH|7 T0|T3<<5|T2<<10 T0|T1<<5|T3<<10
-.word LINES+15 T0|T2<<5|T1<<10 T1|T3<<5|T2<<10 T1|T0<<5|T3<<10
-.word LINES+18 T1|T2<<5|T0<<10 T2|T3<<5|T1<<10 T2|T0<<5|T3<<10
-.word LINES+21 T2|T1<<5|T0<<10 T3|T2<<5|T1<<10 T3|T0<<5|T2<<10
-.word LINES+24 T3|T1<<5|T0<<10 WATCH|7
+.equ LINES 38           # select data clock, then again with its other data wire
+.word LINES+0 T0|T1<<5|T2<<10 T0|T2<<5|T3<<10 T0|T3<<5|T1<<10 T1|T0<<5|T2<<10 T1|T2<<5|T3<<10
+.word LINES+5 T1|T3<<5|T0<<10 T2|T0<<5|T1<<10 T2|T1<<5|T3<<10 T2|T3<<5|T0<<10 T3|T0<<5|T1<<10
+.word LINES+10 T3|T1<<5|T2<<10 T3|T2<<5|T0<<10 WATCH|7 T0|T3<<5|T2<<10 T0|T1<<5|T3<<10
+.word LINES+15 T0|T2<<5|T1<<10 T1|T3<<5|T2<<10 T1|T0<<5|T3<<10 T1|T2<<5|T0<<10 T2|T3<<5|T1<<10
+.word LINES+20 T2|T0<<5|T3<<10 T2|T1<<5|T0<<10 T3|T2<<5|T1<<10 T3|T0<<5|T2<<10 T3|T1<<5|T0<<10
 .equ CANS 63            # rate and wire
-.word CANS+0 9|W0 9|W1 9|W2 9|W3 10|W0 10|W1
-.word CANS+6 10|W2 10|W3 0|W0 0|W1 0|W2 0|W3
-.word CANS+12 WATCH|7 11|W0 11|W1 11|W2 11|W3 12|W0
-.word CANS+18 12|W1 12|W2 12|W3 13|W0 13|W1 13|W2
-.word CANS+24 13|W3 WATCH|7
-.equ UARTS 89
-.word UARTS+0 0|W0 0|W1 0|W2 0|W3 1|W0 1|W1 1|W2
-.word UARTS+7 1|W3 2|W0 2|W1 2|W2 2|W3 WATCH|7 3|W0
-.word UARTS+14 3|W1 3|W2 3|W3 4|W0 4|W1 4|W2 4|W3
-.word UARTS+21 5|W0 5|W1 5|W2 5|W3 WATCH|7 6|W0 6|W1
-.word UARTS+28 6|W2 6|W3 7|W0 7|W1 7|W2 7|W3 8|W0
-.word UARTS+35 8|W1 8|W2 8|W3 WATCH|8
+.word CANS+0 9|W0 9|W1 9|W2 9|W3 10|W0 10|W1 10|W2 10|W3
+.word CANS+8 0|W0 0|W1 0|W2 0|W3 WATCH|7 11|W0 11|W1 11|W2
+.word CANS+16 11|W3 12|W0 12|W1 12|W2 12|W3 13|W0 13|W1 13|W2
+.word CANS+24 13|W3
+.equ UARTS 88
+.word UARTS+0 0|W0 0|W1 0|W2 0|W3 1|W0 1|W1 1|W2 1|W3
+.word UARTS+8 2|W0 2|W1 2|W2 2|W3 WATCH|7 3|W0 3|W1 3|W2
+.word UARTS+16 3|W3 4|W0 4|W1 4|W2 4|W3 5|W0 5|W1 5|W2
+.word UARTS+24 5|W3
+.equ RARE 113            # 500000, 250000 and 31250 baud
+.word RARE+0 9|W0 9|W1 9|W2 9|W3 10|W0 10|W1 10|W2 10|W3
+.word RARE+8 16|W0 16|W1 16|W2 16|W3 WATCH|7
 .equ OTHERS 128         # two wires a pair leaves over
 .word OTHERS+0 T2|T3<<5 T1|T3<<5 T1|T2<<5 T2|T3<<5 T0|T3<<5 T0|T2<<5
 .word OTHERS+6 T1|T3<<5 T0|T3<<5 T0|T1<<5 T1|T2<<5 T0|T2<<5 T0|T1<<5
@@ -56,38 +56,38 @@
 .equ QUIET 142          # 0 if all wires were silent before our mark, else REST
 .word QUIET 6000
 .equ USBS 160           # rest data clock
-.word USBS+0 15|T1<<5|T0<<10 15|T2<<5|T0<<10 15|T3<<5|T0<<10
-.word USBS+3 15|T0<<5|T1<<10 15|T2<<5|T1<<10 15|T3<<5|T1<<10
-.word USBS+6 15|T0<<5|T2<<10 15|T1<<5|T2<<10 15|T3<<5|T2<<10
-.word USBS+9 15|T0<<5|T3<<10 15|T1<<5|T3<<10 15|T2<<5|T3<<10
+.word USBS+0 15|T1<<5|T0<<10 15|T2<<5|T0<<10 15|T3<<5|T0<<10 15|T0<<5|T1<<10
+.word USBS+4 15|T2<<5|T1<<10 15|T3<<5|T1<<10 15|T0<<5|T2<<10 15|T1<<5|T2<<10
+.word USBS+8 15|T3<<5|T2<<10 15|T0<<5|T3<<10 15|T1<<5|T3<<10 15|T2<<5|T3<<10
 .word USBS+12 WATCH|7
-.equ PS2S 173
-.word PS2S+0 14|T1<<5|T0<<10 14|T2<<5|T0<<10 14|T3<<5|T0<<10
-.word PS2S+3 14|T0<<5|T1<<10 14|T2<<5|T1<<10 14|T3<<5|T1<<10
-.word PS2S+6 14|T0<<5|T2<<10 14|T1<<5|T2<<10 14|T3<<5|T2<<10
-.word PS2S+9 14|T0<<5|T3<<10 14|T1<<5|T3<<10 14|T2<<5|T3<<10
-.word PS2S+12 WATCH|7
-.equ ROUNDS 184         # where a round starts
-.word ROUNDS+2 debug usb idle idle i2c spi spi spi spi uart uart ps2 uart uart uart uart lost
-.equ WHERE 201          # where its wires are
-.word WHERE+2 PAIRS USBS CANS CANS+13 PAIRS LINES LINES LINES+13 LINES+13 UARTS UARTS
-.word WHERE+13 PS2S UARTS+13 UARTS+13 UARTS+26 UARTS+26 ASKS
-.equ ASKS 237           # pairs again for a round which takes twice as long
-.word ASKS+0 T0|T1<<5|T0<<10 T0|T2<<5|T0<<10 T0|T3<<5|T0<<10
-.word ASKS+3 T1|T0<<5|T1<<10 T1|T2<<5|T1<<10 T1|T3<<5|T1<<10
-.word ASKS+6 T2|T0<<5|T2<<10 T2|T1<<5|T2<<10 T2|T3<<5|T2<<10
-.word ASKS+9 T3|T0<<5|T3<<10 T3|T1<<5|T3<<10 T3|T2<<5|T3<<10
-.word ASKS+12 WATCH|8
+.equ PS2S 172
+.word PS2S+1 14|T1<<5|T0<<10 14|T2<<5|T0<<10 14|T3<<5|T0<<10 14|T0<<5|T1<<10
+.word PS2S+5 14|T2<<5|T1<<10 14|T3<<5|T1<<10 14|T0<<5|T2<<10 14|T1<<5|T2<<10
+.word PS2S+9 14|T3<<5|T2<<10 14|T0<<5|T3<<10 14|T1<<5|T3<<10 14|T2<<5|T3<<10
+.equ ROUNDS 183         # where a round starts
+.word ROUNDS+2 debug usb idle idle i2c spi spi spi spi uart uart
+.word ROUNDS+13 ps2 uart uart uart uart lost uart uart uart uart
+.equ WHERE 204          # where its wires are
+.word WHERE+2 PAIRS USBS CANS CANS+12 PAIRS LINES LINES LINES+12 LINES+12 UARTS UARTS
+.word WHERE+13 PS2S UARTS+12 UARTS+12 SLOW SLOW ASKS RARE RARE SLOWER SLOWER
 .equ TAPE 0x2000
 .equ LSB 0x2008
 .equ FALL 0xa002
 .equ FLIP 0xa00b
 .equ FAST 0x4000         # played at 8 and not 32 clocks per clock
-.equ MODES 218          # its line coding, bit 15 for one turned around
-.word MODES+2 TAPE TAPE TAPE TAPE TAPE TAPE FALL TAPE FALL FAST|LSB FAST|FLIP LSB LSB FLIP LSB FLIP TAPE
+.equ MODES 225          # its line coding, bit 15 for one turned around
+.word MODES+2 TAPE TAPE TAPE TAPE TAPE TAPE FALL TAPE FALL FAST|LSB FAST|FLIP
+.word MODES+13 LSB LSB FLIP LSB FLIP TAPE FAST|LSB FAST|FLIP LSB FLIP
+.equ SLOW 480
+.word SLOW+0 6|W0 6|W1 6|W2 6|W3 7|W0 7|W1 7|W2 7|W3
+.word SLOW+8 8|W0 8|W1 8|W2 8|W3 WATCH|8
+.equ SLOWER 493          # 4800, 2400 and 1200 baud
+.word SLOWER+0 17|W0 17|W1 17|W2 17|W3 18|W0 18|W1 18|W2 18|W3
+.word SLOWER+8 19|W0 19|W1 19|W2 19|W3 WATCH|18
 .equ LIMIT 0x100
-.equ FIRST 2            # rounds have numbers 2 to 18
-.equ LAST 18
+.equ FIRST 2            # rounds have numbers 2 to 22
+.equ RARER 19           # from here on only from a third pass on
+.equ LAST 22
 .equ REST 6000          # so much silence at most goes on tape before a first edge
 
         mov y, FIRST
@@ -161,7 +161,7 @@ round:  guard off
         mov h, hear
         st y, [ROUND]
         mov z, y
-        ld x, [z+MODES]
+        ld x, [z+MODES]         # y stays a round, since hear needs one
         rewind 32
         bclr x, 14, play
         rewind 8                # samples of a fast uart lie closer than 32 clocks
@@ -190,9 +190,11 @@ tick:   do 1 { p: }
         cut
 next:   ld y, [ROUND]
         add y, 1
-        blt y, LAST+1, round
-        mov y, FIRST
+        blt y, RARER, round
         ld x, [TICKS]
+        blt x, 64, longer
+        blt y, LAST+1, round
+longer: mov y, FIRST
         shl x, 1
         bset x, 10, round
         st x, [TICKS]
@@ -588,7 +590,7 @@ start:  do 1 { q: is0 ; p: is0 }
         add y, 1
         bset y, 4, proven
         bclr y, 3, byte
-        blt p, 100, byte        # data of a 1 mhz bus passes for 8 bytes in a row at times
+        blt p, 125, byte        # data of a fast bus passes for 8 bytes in a row at times
 proven: mov z, text
         blt y, 32, whole
         mov h, text             # in midst of traffic
