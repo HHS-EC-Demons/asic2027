@@ -1,0 +1,33 @@
+name: numbers
+
+# prints numbers of finished layouts, so tools/claims.py can compare our docs with these
+on:
+  push:
+    branches: [bus]
+    paths: [.github/workflows/numbers.yaml]
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  layout:
+    name: ${{ matrix.slots }} slots, run ${{ matrix.run }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {slots: 8, run: 52001540944}
+          - {slots: 12, run: 52044666905}
+          - {slots: 14, run: 52062377432}
+          - {slots: 14, run: 52296436414}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: gh run download ${{ matrix.run }} -n GDS_logs -D made
+      - run: python3 .github/numbers.py made/runs/wokwi

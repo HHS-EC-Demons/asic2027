@@ -4,7 +4,7 @@ Up to 14 threads share one processor. Each thread also has a port of its own, wh
 
 A thread can split into up to 14 copies, and each copy holds a different guess, such as a baud rate, a clock edge or which wire is which. Each received bit can carry a claim, and a false claim removes a copy on that same clock. Pin changes, queue words and shared memory writes of a copy take effect only once no rival is left, so a wrong guess leaves no trace outside its own slot.
 
-A recorder keeps last 511 changes of four wires. A guess made late replays them up to 128 clocks per clock, then goes on live, so nothing sent before a right guess is lost.
+A recorder keeps last 511 changes of four wires. A guess made late replays these up to 128 clocks per clock, then goes on live, so a first message is kept if its name comes within 511 changes.
 
 Programs load through an SPI port. docs/isa.md lists every instruction, and programs/ holds examples.
 
@@ -20,7 +20,14 @@ Set clk to 60 MHz and pulse rst_n low. Connect an SPI controller in mode 0, at m
 4. Send 0x40 and 0x0041 to queue a letter A
 5. Read UART output at 115200 baud, 8 data bits, no parity
 
-For an unknown device, load programs/identify.s, connect its wires to IO0 to IO3, then read queue 1 with 0x51. programs/number.s also names a digit drawn as 16 rows of 16 dots, and queue 1 then ends with 0x8000 plus this digit.
+For an unknown device, connect its wires to IO0 to IO3 in any order, then
+
+1. Run `python3 tools/asm.py programs/nine.s`, send each program word as above, and send each line with @ after 0x20 and its address
+2. Send 0xA0, address 0x0002, then 0x4CD1 and 0x0000, a checksum rule for CAN
+3. Send 0x60 and start address 0x0000
+4. Read queue 1 with 0x51, which gives a name, then a word with wires, then traffic
+
+docs/protocols.md lists nine names and what comes after each. programs/number.s also names a digit drawn as 16 rows of 16 dots, and queue 1 then ends with 0x8000 plus this digit.
 
 ## External hardware
 
