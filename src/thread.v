@@ -42,6 +42,7 @@ module thread #(
     input  wire        wb_en,
     input  wire [ 3:0] wb_dst,
     input  wire [15:0] wb_data,
+    input  wire        wb_over,   // over a word nobody read, which a program may do on purpose
     input  wire        wb_yen,
     input  wire [15:0] wb_y,
 
@@ -424,7 +425,7 @@ module thread #(
 
       if (go & is_time & ~m_tape & (|ago)) late <= 1'b1;
       if (deliver & (hs == H_IN) & ~x_take) late <= 1'b1;
-      if (deliver & wb_en & (wb_dst == 4'd5)) late <= 1'b1;
+      if (wb_en & (wb_dst == 4'd5) & (deliver | ((hs == H_IN) & ~wb_over))) late <= 1'b1;
 
       // flow
       if (x_here) begin

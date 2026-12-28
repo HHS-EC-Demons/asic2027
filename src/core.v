@@ -103,6 +103,7 @@ module core #(
   wire [15:0] dm_q;
   wire [15:0] wb = m_mem ? dm_q : m_res;
 
+  reg m_over;  // `io` held a word already as this one was on its way
   wire x_ev, x_idle, x_halt;
 
   reg q_in, q_out;  // a word went in or out on last clock
@@ -147,6 +148,7 @@ module core #(
           .wb_en     (m_v & mine),
           .wb_dst    (m_dst),
           .wb_data   (wb),
+          .wb_over   (m_over),
           .wb_yen    (m_yv & mine),
           .wb_y      (m_y),
           .die       (die[g]),
@@ -581,7 +583,7 @@ module core #(
   wire x_wr = (is_alu & ~is_st) | is_dec | y_pull | y_jal | y_fork;
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
-      {m_v, m_yv, m_mem, m_host, m_copy} <= 5'd0;
+      {m_v, m_yv, m_mem, m_host, m_copy, m_over} <= 6'd0;
       m_tid <= 4'd0;
       m_dst <= 4'd0;
       m_res <= 16'd0;
@@ -592,6 +594,7 @@ module core #(
       m_mem <= is_ld | y_pull;
       m_host <= x_v & x_host & ~x_copy;
       m_copy <= x_copy;
+      m_over <= (t_hs == 2'd2) & ~x_io;
       if (x_v) begin
         m_tid <= x_tid;
         m_dst <= y_fork ? 4'd0 : is_dec ? x_insn[20:17] : x_insn[24:21];

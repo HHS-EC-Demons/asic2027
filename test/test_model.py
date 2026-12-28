@@ -2072,6 +2072,17 @@ RACES = {
 other:  do 1 { q: ; p: is1 }
         solo
 """,
+    "a write of io meets a word": """
+        wire in=ui1
+        mov p, K
+        do 1 stream { p: get }
+        mov io, 5
+        mov x, io
+        mov y, stat
+        st x, [0]
+        st y, [1]
+        idle
+""",
     "a listener forks beside other copies": """
         spawn other
         wire in=tape0 ck=tape0
