@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """line codes of describe.py, how bits of each go out and come in on our chip"""
 
+from itertools import groupby
 from math import ceil
 
 CLK = 60_000_000
@@ -268,7 +269,7 @@ class Plain(Line):
         self.ahead = self.T
         self.tail = self.t / 2
         self.density = 1 / self.t
-        run = self.still()[1]
+        run = max(self.still())
         self.whole(run * self.T, run * self.t, self.t)
 
     def nrz(self):
@@ -276,15 +277,18 @@ class Plain(Line):
 
     def still(self):
         s = self.s
-        before = s.lead[::-1]       # a level at end of a lead goes on, and stuffing counts from first bit after a lead
-        same = [b != int(s.kind) if self.flips else b == before[0] for b in before]
-        tail = (same + [False]).index(False) + self.flips
+        level, levels = 0, []
+        for b in s.lead:
+            level = level ^ (b == int(s.kind)) if self.flips else b
+            levels.append(level)
+        runs = [len(list(g)) for _, g in groupby(levels)]
         if s.stuff and (s.stuff[1] == "equal" or self.flips):
-            return (tail + s.stuff[0],) * 2
-        return 0, tail + max(self.b.length(s.send), self.b.length(s.reply))
+            most = runs[-1] + s.stuff[0]        # a level at end of a lead goes on, stuffing counts from a next bit
+            return max(most, *runs), most
+        return 0, runs[-1] + max(self.b.length(s.send), self.b.length(s.reply))
 
     def room(self):
-        run = self.still()[1]
+        run = max(self.still())
         return self.drift(run - 0.5, run - 1)
 
     def stuffing(self):
