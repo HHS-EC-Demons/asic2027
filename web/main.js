@@ -19,6 +19,7 @@ const parts = [...document.querySelectorAll("section")], last = parts.length - 1
 // where our greeting lies on bare board without 3D, its middle from left to right, then from far to near
 const LINE = { wide: [0.4, 7.7, 8.9], tall: [-0.1, 4.5, 5.4] };
 const NOT = "Not a single digit number. Press Clear, then draw a number from 0 to 9.";
+const LEFT = { some: $("left").textContent, none: "No number fits, so all ten drop out" };
 
 // a browser that cannot draw our board, or only without a graphics card, gets a still and none of our 3D files
 const gl = context(canvas, true), layout = gl && open(), code = gl && import("./stage.js");
@@ -87,6 +88,7 @@ async function run(mine) {
     if (!next.found) return fail("Our chip could not read that. Draw a number again, then press Send.");
     if (!next.none && several(mine.strokes)) return fail(NOT); // a few pairs still look like one digit to our chip
     $("answer").textContent = next.none ? NOT : `Our chip read ${next.digit}`;
+    $("left").textContent = next.none ? LEFT.none : LEFT.some;
     document.body.dataset.state = "read";
     document.body.dataset.right = next.right;
     if (gl) reel = new Film(next, m.result);
