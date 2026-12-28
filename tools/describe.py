@@ -32,8 +32,10 @@ class Run:
 class Maker:
     """collects lines of a program, and `path`, its steps in time"""
 
-    def __init__(self, sheet, role, turn=0.5, boost=False, ahead=12):
+    def __init__(self, sheet, role, turn=0.5, boost=False, ahead=12, helped=False):
         self.s, self.role, self.turn, self.boost, self.ahead = sheet, role, turn, boost, ahead
+        self.helped = helped            # a second thread makes words of an answer
+        self.made, self.extra, self.side = set(), [], []
         self.lines, self.path, self.have, self.labels = [], [], {}, 0
         self.cells, self.top, self.handler = {}, MEMORY.stop, None
         there = "back" if "back" in sheet.wires else "data"
@@ -492,6 +494,9 @@ class Maker:
     def answer(self, known):
         """makes each field of a reply once all it depends on is there"""
         while self.todo and self.needs(self.todo[0]) <= known:
+            if self.helped and self.todo[0].times and all(self.needs(g) <= known for g in self.todo):
+                self.apart(known)
+                return
             f = self.todo.pop(0)
             if not f.name:
                 self.total(self.back)
@@ -509,6 +514,22 @@ class Maker:
                 self.step(self.back, f, constant=True)
             else:
                 self.make(f)
+
+    def apart(self, known):
+        """a second thread makes all that is left of an answer, while this one listens on"""
+        if self.have.get("x") is self.back:
+            self.spill()
+            self.lose("x")
+        self.op("spawn maker")
+        self.path.append(("spawn",))
+        keep = self.lines, self.path, self.have
+        self.lines, self.path, self.have, self.helped, self.made = [], [], {}, False, set(self.todo)
+        self.label("maker", "a second thread makes words of an answer")
+        self.op("mode")
+        self.answer(known)
+        self.op("halt")
+        self.extra, self.side = self.lines, self.path
+        self.lines, self.path, self.have = keep
 
     def beside(self, f, known):
         """a repeated field of a reply which can be made as each word of f comes in"""
@@ -684,6 +705,7 @@ def device(m):
     if not m.tell(s.send):
         m.op("push 1, zero")
     m.op("jmp hunt")
+    m.lines += m.extra
 
 
 def reply(m):
