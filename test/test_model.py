@@ -2171,6 +2171,16 @@ ask("pin of a last copy on tape", """
 gone:   mov y, 2
         st y, [my+1]
 """)
+ask("tape time beside words nobody reads", """
+        mark ui0
+        wire in=tape0
+        mode tape
+        do 1 stream { now: get }
+""" + 20 * "        add y, 1\n" + """
+        mov x, io               # a level from long ago
+        st x, [0]
+        idle
+""", {"ui0": [250]}, end=1500)
 
 # an instruction and an event on one clock, with K for a number that moves this clock
 RACES = {

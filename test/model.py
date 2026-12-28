@@ -189,6 +189,7 @@ class Thread:
         self.failed = False     # a burst failed and h is still to be taken
         self.out = self.word = None     # waiting to go out, and delivered
         self.given = 0          # clock of last delivery
+        self.unread = 0         # clock since when a delivered word is there
         self.missed = 0, None   # clock when a word was lost, and that word
         self.last = 0           # level at last get
         self.count = self.prior = 0     # bits counted for stuffing
@@ -510,7 +511,9 @@ class Model:
         if b.round < b.n or due:
             return              # a last bit may still need a stuffed one
         if b.gets:
-            if th.word is not None:
+            if th.word is None:
+                th.unread = self.now
+            else:
                 th.late = 1             # nobody read last word
                 th.missed = self.now, th.word
             th.given = self.now
@@ -1016,7 +1019,7 @@ class Model:
             return th.held_up or None
         full = th.blocked and w >> 26 == 0b110100 and len(self.queues[w & 7]) == 16
         runs = th.looked == self.now - 1 or th.run and th.run.start < self.now
-        busy = not runs or th.run and th.run.stream and th.word is not None and th.given < self.now - 1
+        busy = not runs or th.run and th.run.stream and th.word is not None and th.unread < self.now - 1
         rests = th.blocked and (not th.woke or self.now < th.woke + 2 if w >> 26 == 0b110110 else
                                 self.waits(th, w) and (th.run or not self.waits_for_io(th, w)))
         return bool(th.mode.tape and (full or busy and not rests))
