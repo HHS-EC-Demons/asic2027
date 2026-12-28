@@ -109,6 +109,14 @@ def register(number, name, bits, width=0, low=0):
     return [out[i] for i in range(max(out, default=-1) + 1)]
 
 
+def below(name):
+    """bits that lie below one register in `ctx` of src/thread.v"""
+    text = open("src/thread.v").read()
+    wide = {n: int(top or 0) + 1 for top, some in re.findall(r"^  reg +(?:\[ *(\d+):0\] *)?([\w, ]+);", text, re.M) for n in some.split(", ")}
+    kept = re.search(r"assign ctx = \{(.*?)\}", text)[1].split(", ")
+    return sum(wide[n] for n in kept[kept.index(name) + 1:])
+
+
 def drawn(kinds, sizes, logic, gds):
     """boxes of every kind of cell with layer and node of each, transistors last, and nodes on both sides of these"""
     polygons, box, what, node, side, counts, wrong = shapes.cells(gds), [], [], [], [], [], []
@@ -202,8 +210,8 @@ def main(made, lib, gds, out, *lefs):
     slot = [owner(of.get((c[2], "Q")), width) for c in placed if role(c[3]) == "flop"]
     print("delays in 10 ps", collections.Counter(d // 10 * 10 for d in delay).most_common(12))
     print("flip-flops per thread", sorted(collections.Counter(slot).items()))
-    # a letter on its way, how many bits are still missing, and a letter once whole, which sits above 91 other bits in src/thread.v
-    letters, missing, whole = register(number, "dr", 16), register(number, "rem", 5), register(number, "hr", 16, width, 91)
+    # a letter on its way, how many bits are still missing, and a letter once whole
+    letters, missing, whole = register(number, "dr", 16), register(number, "rem", 5), register(number, "hr", 16, width, below("hr"))
     print("bits found per thread", [[sum(n != NONE for n in some) for some in all_] for all_ in zip(letters, missing, whole)])
 
     pack = Stream()
