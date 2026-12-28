@@ -529,39 +529,48 @@ uart:   ld x, [my+8]
         mov q, -1
         do 1 { fall: }          # a silent wire ends its guess after 1.1 ms
         ld mode, [my+8]
-        shr z, p, 2             # samples at 5 and 10 sixteenths of a bit, so 3 bits in one show
-        shr y, p, 4
-        add z, y
-        sub q, p, z
-        mov p, z
-        mov y, 0                # bits 3 to 0 count good bytes in a row, bits above wrong stops
+        shr q, p, 2             # samples at one and three quarters of each bit
+        shr p, 1
+        mov y, 0                # bits 4 to 0 count good bytes in a row, bits above wrong ones
         jmp start
 byte:   do 1 { fall: }
-start:  do 1 { p: is0 ; p: is0 }
-        do 9 { q: get ; p: issame }
+start:  do 1 { q: is0 ; p: is0 }
+        do 16 { p: get }
         mov x, io
-        bset x, 8, stop
-        or y, 15                # this was no start, so begin again
+        do 2 { p: get }
+        mov z, io
+        bne z, 3, miss          # no stop bit
+        shr z, x, 1
+        xor z, x
+        and z, 0x5555
+        bne z, 0, miss          # a level changed inside a bit
+        shr z, x, 2
+        xor z, x
+        and z, 0x1555           # where a bit differs from its next
+        beq z, 0x1555, byte     # a clock may look like this byte
+        shr x, z, 2
+        and x, z
+        beq x, 0, byte          # no bit stands alone, so a slower rate fits too
         add y, 1
-        claim y clear 7
-        jmp byte
-stop:   shr z, x, 4
-        ld z, [z+PROOF-16]
-        shr z, x
-        bclr z, 0, byte         # a clock may look like this byte
-        add y, 1
+        bset y, 4, proven
         bclr y, 3, byte
-        mov z, text
-        beq y, 8, whole
+        blt p, 100, byte        # data of a 1 mhz bus passes for 8 bytes in a row at times
+proven: mov z, text
+        blt y, 32, whole
         mov h, text             # in midst of traffic
         mov y, 1
         jmp name
+miss:   ld z, [QUIET]
+        claim z != 0            # a first edge begins a byte, so all bytes have to fit
+        or y, 31                # in mid traffic begin again at another edge
+        add y, 1
+        claim y clear 8
+        jmp byte
 whole:  mov y, 1
         jal z, name
         jal z, again
 text:   do 1 { fall: ; p: is0 }
-        do 1 { p: is0 }
-        do 8 { q: get ; p: }
-        do 1 { q: is1 }
+        do 8 { p: ; p: get }
+        do 1 { p: ; p: is1 }
         push 1, io
         jmp text
