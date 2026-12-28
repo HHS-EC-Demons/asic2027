@@ -123,15 +123,11 @@ async def uart_receive(dut, n, rnd, ns, offs, name="programs/uart_any_rx.s"):
 
 
 BITS = [16, 12, 10, 9, 8, 7, 6, 5]
-OFF, SAME = "14 bytes with no gap from senders 3% off", "14 bytes with no gap from a sender at same rate"
+OFF = "14 bytes with no gap from senders 3% off"
 measure("uart receive", OFF + " in any format", "Mbaud", BITS, lambda n: CLK / n)(
     functools.partial(uart_receive, offs=(0.03, -0.03)))
-measure("uart on one clock", SAME + " in any format", "Mbaud", BITS, lambda n: CLK / n)(
-    functools.partial(uart_receive, offs=(0, 0)))
 measure("uart receive", OFF + " in one format from tape", "Mbaud", [6, 5, 4, 3, 2], lambda n: CLK / n, tries=5)(
     functools.partial(uart_receive, offs=(0.03, -0.03), name="bench/uart_fast_rx.s"))
-measure("uart on one clock", SAME + " in one format from tape", "Mbaud", [6, 5, 4, 3, 2, 1], lambda n: CLK / n, tries=5)(
-    functools.partial(uart_receive, offs=(0, 0), name="bench/uart_fast_rx.s"))
 
 
 @measure("uart on one clock", "one chip talks to itself with no gap between 15 bytes", "Mbaud", [4, 3, 2, 1],
