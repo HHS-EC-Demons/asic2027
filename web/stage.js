@@ -39,6 +39,8 @@ const WAY = [0, 1, 2, 3, 3, 4, 5, 6]; // which scene each stop of our page shows
 const ARRIVING = 2, CLOSE = 3, NAMING = 4, ANSWER = 5, END = 6;
 const [OUT, SEE] = [NAMING, ANSWER].map((scene) => WAY.indexOf(scene)); // stops where our camera has left our chip's inside, and where it sees an answer
 const STAY = 2.4; // seconds our film shows an answer
+const WASH = 3; // seconds paint runs from our die over our board, then our whole picture is there
+const DRY = 1.1, SEAT = 1.6; // our first drawing starts after this many of these, and our lid comes back after so many
 
 // soft lamps around our table, seen only as reflections
 function sky(renderer) {
@@ -94,7 +96,7 @@ export class Stage {
   #dirty = false;
   // told hears which scene our film shows, desk says what a visitor does with our form and links, pin lays these over our 3D things and tell hears which part of us is ready
   constructor(canvas, { gl, calm, told, desk, links, pin, tell }) {
-    Object.assign(this, { canvas, calm, told, desk, links, pin, tell, story: null, drawing: null, waits: false, film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0, raised: 0, aside: 0 });
+    Object.assign(this, { canvas, calm, told, desk, links, pin, tell, story: null, drawing: null, waits: false, film: false, t: 0, scroll: 0, turn: 0, tilt: 0, spin: 0, held: false, hold: 0, raised: 0, aside: 0, wet: calm ? WASH : 0 });
     this.shut = true; // one picture stands still until our whole page is loaded
     this.full = false; // and shapes of our closest look are the last part of it
     const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, context: gl }); // our lens holds all depth
@@ -180,7 +182,10 @@ export class Stage {
     else if (cost < GOOD) this.moving = { ...still, samples: 0 };
     else this.hurry = 0.75;
     if (cost > FAIR) moving.sharp *= clamp(Math.sqrt(FAIR / cost), 0.7, 1);
-    if (cost > SLOW) this.calm = this.close.calm = true; // pictures come only when a visitor moves something
+    if (cost > SLOW) { // pictures come only when a visitor moves something
+      this.calm = this.close.calm = true;
+      this.wet = WASH;
+    }
     if (cost > 3 * SLOW) { // no real graphics card at all
       this.most *= moving.sharp;
       this.still = this.moving = { sharp: 1, samples: 0 };
@@ -495,7 +500,7 @@ export class Stage {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     this.far = far;
-    this.steady = seat.set(px, py, pz).distanceTo(camera.position) < far * 1e-4 && Math.abs(open - camera.fov) < 0.01;
+    this.steady = this.wet >= WASH && seat.set(px, py, pz).distanceTo(camera.position) < far * 1e-4 && Math.abs(open - camera.fov) < 0.01;
     const { film, scroll, stops } = this, last = scroll > stops[SEE];
     if (!film && (last || scroll < stops[1])) this.pin({ from: camera.position.toArray(), to, fov: camera.fov }, last);
   }
@@ -515,7 +520,7 @@ export class Stage {
       this.soft.value[i].lerp(this.slots.value[i], soft);
       lamps.set(i, light, spark, glory);
     }
-    const off = Number(this.pose.lid > NEAR), was = this.lid ?? off, lid = clamp(off, was - pace / LIFT, was + pace / LIFT);
+    const off = Number(this.wet < SEAT || this.pose.lid > NEAR), was = this.lid ?? off, lid = clamp(off, was - pace / LIFT, was + pace / LIFT);
     if (lid) {
       this.gates();
       die.act(dt, height, camera);
@@ -628,7 +633,7 @@ export class Stage {
   }
 
   draw() {
-    this.lens.render(this.scene, this.camera, { focus: this.far, open: this.pose.blur, shine: 0.55 });
+    this.lens.render(this.scene, this.camera, { focus: this.far, open: this.pose.blur, shine: 0.55, wet: this.wet / WASH });
   }
 
   // one picture, and a next one only while something moves
@@ -648,7 +653,11 @@ export class Stage {
       if (this.idle > 0.2) this.rest();
       return;
     }
-    this.pass(dt);
+    if (this.wet < WASH) { // whoever starts with something gets a faster wash
+      this.wet += dt * (moved || this.held || this.waits || this.film ? 4 : 1);
+      this.idle = 0;
+    }
+    if (this.wet > DRY) this.pass(dt);
     const over = this.tired && t === this.t && this.close.over;
     this.quiet = over ? this.quiet + dt : 0;
     this.flow = this.calm ? 0 : mix(this.flow, Number(!over), 1 - Math.exp(-dt * 3)); // light slows down, then stands
