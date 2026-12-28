@@ -95,7 +95,7 @@ module tape (
         mptr <= fresh ? wr1 : past ? rd : wr;
         moff <= fresh ? 17'd0 : past ? off : dt;
         mlv  <= fresh ? lv_n : past ? tl : lv;
-        mlw  <= fresh ? lv_n : ~past ? lv : looked ? tl : tw;
+        mlw  <= fresh ? lv_n : ~heard ? lv : looked ? tl : tw;
         marked <= ~(heard & loses);
       end else if (~ok) marked <= 1'b0;
       if (loses) lost <= 1'b1;

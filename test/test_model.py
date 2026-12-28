@@ -2199,6 +2199,25 @@ for p in 11, 12, 13, 14:
         mov x, io
         st x, [0]
 """, {"ui1": [15, 30]})
+for at in range(88, 92):
+    ask(f"mark as a stream ends after {at}", """
+        wire ck=tape1
+        mode tape
+        mark ui0
+        mov io, 0
+        do 1 stream { edge: put }       # ends at its first edge
+""" + 24 * "        add y, 1\n" + """
+        mark ui0
+        sync
+        wire ck=tape0
+        do 1 { edge: }
+        mov x, t
+        rewind 1
+        do 1 { edge: }          # same one again
+        mov y, t
+        st x, [0]
+        st y, [1]
+""", {"ui1": [at], "ui0": [at + 1, 300, 500]}, end=2500)
 ask("a word on its way to a full queue", """
         spawn other
         mov x, 16

@@ -977,7 +977,7 @@ class Model:
                 t["changes"] = [x for x in t["changes"] if x[0] < c] + [new]
             t["mark"] = c if fresh or not th.mode.tape else t["at"]
             # a change this thread has not seen yet comes again after a rewind
-            new = not fresh and not self.live(th, c) and not th.run and th.looked < self.step[0]
+            new = not fresh and th.mode.tape and not th.run and th.looked < self.step[0]
             t["was"] = self.step[1] if new else None
         elif not t or bisect.bisect_left(t["changes"], (c,)) - bisect.bisect_left(t["changes"], (t["mark"] + 1,)) >= 511:
             return self.refute(th)
