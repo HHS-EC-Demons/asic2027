@@ -23,7 +23,7 @@ static uint64_t now = 0;
 
 // ---- wires, a net holds pads of our fpga and drivers of all other parts
 enum { NONE = 2 };
-enum { D_SERIAL = 96, D_MISO, D_MDIO, D_GPIO = 100, DRIVERS = 140 };
+enum { D_SERIAL = 96, D_MISO, D_MDIO, D_GPIO = 100, D_USB = 130, DRIVERS = 140 };
 struct Net {
     int level = 1;
     vector<int> pads, by;
@@ -37,6 +37,10 @@ static void moved(int net, int level);
 
 static int level(int d) { return nets[net_of[d]].level; }
 static int at(int pad) { return pad < 0 ? -2 : net_of[pad]; }  // a board may lack a pad
+
+// a usb cable pulls both wires low, and a resistor from pad pull lifts d-
+static int usb_plus = -2, usb_minus = -2, usb_pull = -1;
+static int rest(int n) { return n == at(usb_plus) ? 0 : n == at(usb_minus) ? value[usb_pull] == 1 : 1; }
 
 static void settle(int n) {
     Net& w = nets[n];
@@ -58,7 +62,7 @@ static void settle(int n) {
             }
         }
     }
-    int v = lo ? 0 : 1;
+    int v = lo ? 0 : hi ? 1 : rest(n);
     if (v == w.level) return;
     w.level = v;
     for (int p : w.pads)
@@ -71,6 +75,7 @@ static void drive(int d, int v) {
     if (value[d] == v) return;
     value[d] = v;
     if (net_of[d] >= 0) settle(net_of[d]);
+    if (d == usb_pull) settle(at(usb_minus));
 }
 
 // ---- usb serial part of a board, seen from its laptop
@@ -135,6 +140,8 @@ static Serial pc;
 
 // ---- spi flash, first three clocks after a start never reach its pin
 struct Flash {
+    // s25fl256s of an acorn, else a part of 16 mbyte
+    uint8_t id[6] = {0x01, (uint8_t)(P_spare < 0 ? 0x20 : 0x02), (uint8_t)(P_spare < 0 ? 0x18 : 0x19), 0x4D, 0x01, 0x80};
     int lost = 0, n = 0, bytes = 0;
     uint8_t in = 0, out = 0, cmd = 0;
     uint32_t addr = 0;
@@ -147,7 +154,6 @@ struct Flash {
         drive(D_MISO, NONE);
     }
     void byte() {
-        static const uint8_t id[6] = {0x01, 0x20, 0x18, 0x4D, 0x01, 0x80};
         bytes++;
         if (bytes == 1) cmd = in;
         else if (bytes < 5) addr = (addr << 8 | in) & 0xFFFFFF;
@@ -272,6 +278,61 @@ static void step() {
 }
 static void run(uint64_t n) {
     while (n--) step();
+}
+
+// ---- a computer at far end of a low speed usb cable, in packets
+enum { J, K, ZERO, OFF };
+static void usb_line(int s, int clocks) {
+    drive(D_USB, s == OFF ? NONE : s == K);
+    drive(D_USB + 1, s == OFF ? NONE : s == J);
+    run(clocks);
+}
+static int usb_state() { return level(D_USB) ? K : level(D_USB + 1) ? J : ZERO; }
+static void usb_say(const vector<uint8_t>& body, int bit) {
+    int at = J, ones = 0;
+    auto send = [&](int b) {
+        if (!b) at = at == J ? K : J;
+        usb_line(at, bit);
+    };
+    for (size_t i = 0; i < 8 * (body.size() + 1); i++) {
+        int b = i < 8 ? i == 7 : body[i / 8 - 1] >> i % 8 & 1;
+        send(b);
+        ones = b ? ones + 1 : 0;
+        if (ones == 6) send(ones = 0);
+    }
+    usb_line(ZERO, 2 * bit);
+    usb_line(J, bit);
+    usb_line(OFF, 0);
+}
+static vector<uint8_t> usb_hear(int bit) {  // nothing if no whole packet starts within 18 bits
+    vector<int> bits;
+    uint64_t begin = now;
+    while (usb_state() != K)
+        if (now - begin > (uint64_t)(18 * bit)) return {};
+        else step();
+    for (int s = K; s != ZERO;) {
+        uint64_t t = now;
+        while (usb_state() == s)
+            if (now - t > (uint64_t)(9 * bit)) return {};
+            else step();
+        s = usb_state();
+        int n = (int)((now - t + bit / 2) / bit);
+        for (int i = 0; i < n; i++) bits.push_back(i > 0);
+    }
+    while (usb_state() != J) step();
+    run(2 * bit);
+    vector<int> out;
+    int ones = 0;
+    for (int b : bits) {
+        if (ones < 6) out.push_back(b);
+        else if (b) return {};
+        ones = b ? ones + 1 : 0;
+    }
+    vector<uint8_t> v(out.size() / 8);
+    for (size_t i = 0; i < 8 * v.size(); i++) v[i / 8] |= out[i] << i % 8;
+    if (out.size() % 8 || v.size() < 2 || v[0] != 0x80) return {};
+    v.erase(v.begin());
+    return v;
 }
 
 // ---- buses of a raspberry pi, in half clocks
@@ -466,6 +527,26 @@ int main(int argc, char** argv) {
                     out += i2c_bit(1, half) ? " n" : " a";
                 }
             }
+        } else if (cmd == "usb") {  // pads of d+, d- and of a resistor to d-
+            in >> usb_plus >> usb_minus >> usb_pull;
+            add(D_USB, usb_plus);
+            add(D_USB + 1, usb_minus);
+            settle(at(usb_plus));
+            settle(at(usb_minus));
+        } else if (cmd == "line") {  // both usb wires low, or free with 3
+            int s, clocks;
+            in >> s >> clocks;
+            usb_line(s, clocks);
+            out = std::to_string(usb_state());
+        } else if (cmd == "say") {
+            int bit;
+            string h;
+            in >> bit >> h;
+            usb_say(unhex(h), bit);
+        } else if (cmd == "hear") {
+            int bit;
+            in >> bit;
+            out = hex(usb_hear(bit));
         } else if (cmd == "watch") {
             seen.clear();
             watch = true;

@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """serial line and raspberry pi in simulation, for a board which world.cpp makes from a netlist"""
 
+import os
 import subprocess
 
 import line
 
-KHZ = 30000
+KHZ = int(os.environ.get("KHZ", 30000))
 
 
 class World:
@@ -51,7 +52,7 @@ def adelaide(first):
 
 
 def desk(first):
-    """four jumper wires from socket JA to JB of a board with no raspberry pi"""
+    """four jumper wires from socket JA to JB of a board with no raspberry pi, its usb cable is made by Usb"""
     return [("join", first + i, first + 8 + i) for i in range(4)]
 
 
@@ -153,3 +154,92 @@ class Pi:
         talk()
         got = self.world.do("seen").split()
         return [(int(t) / (KHZ * 1000), int(v)) for t, v in (s.split(":") for s in got)]
+
+
+class Usb:
+    """a computer at far end of a usb cable, finds and uses a keyboard as a real one does"""
+
+    def __init__(self, world, plus):
+        self.world, self.bit, self.home, self.light, self.want = world, round(KHZ / 1500), 0, 0, 0xC3
+        world.do("usb", plus, plus + 1, plus + 2)
+
+    def packet(self, *body):
+        self.world.do("run", 3 * self.bit)
+        self.world.do("say", self.bit, bytes(body).hex())
+
+    def answer(self):
+        got = self.world.do("hear", self.bit)
+        return b"" if got == "-" else bytes.fromhex(got)
+
+    def token(self, pid, end):
+        v, crc = self.home | end << 7, 31
+        for i in range(11):
+            crc = crc >> 1 ^ (0x14 if (crc ^ v >> i) & 1 else 0)
+        v |= (crc ^ 31) << 11
+        self.packet(pid, v & 255, v >> 8)
+
+    def data(self, pid, body):
+        """gives handshake of a keyboard"""
+        crc = 0xFFFF
+        for b in body:
+            crc ^= b
+            for _ in range(8):
+                crc = crc >> 1 ^ (0xA001 if crc & 1 else 0)
+        crc ^= 0xFFFF
+        self.packet(pid, *body, crc & 255, crc >> 8)
+        return self.answer()
+
+    def fetch(self, end):
+        """data of one packet from a keyboard, or None if there is none"""
+        self.token(0x69, end)
+        got = self.answer()
+        if len(got) < 3:
+            return None
+        self.packet(0xD2)
+        return got[0], got[1:-2]
+
+    def request(self, *setup, n=0, out=None):
+        """a control transfer, gives n bytes or fewer"""
+        self.token(0x2D, 0)
+        ok, got = self.data(0xC3, setup) == b"\xd2", b""
+        if out is not None:
+            self.token(0xE1, 0)
+            ok &= self.data(0x4B, out) == b"\xd2"
+        while ok and n and len(got) < n:
+            part = self.fetch(0)
+            if part is None:
+                return None
+            got += part[1]
+            if len(part[1]) < 8:
+                break
+        if n:
+            self.token(0xE1, 0)
+            ok &= self.data(0x4B, b"") == b"\xd2"
+        else:
+            ok &= self.fetch(0) == (0x4B, b"")
+        return got if ok else None
+
+    def finds(self, vendor, product, seconds):
+        self.world.do("line", 2, 400)       # reset
+        self.world.do("line", 3, 400)
+        first = self.request(0x80, 6, 0, 1, 0, 0, 8, 0, n=8)
+        if first is None or self.request(0, 5, 7, 0, 0, 0, 0, 0) is None:
+            return False
+        self.home = 7
+        device = self.request(0x80, 6, 0, 1, 0, 0, 18, 0, n=18)
+        config = self.request(0x80, 6, 0, 2, 0, 0, 255, 0, n=255)
+        keys = self.request(0x81, 6, 0, 0x22, 0, 0, 63, 0, n=63)
+        ready = self.request(0, 9, 1, 0, 0, 0, 0, 0)
+        return ready is not None and [len(v or b"") for v in (device, config, keys)] == [18, 34, 63] and \
+            device[8:12] == bytes([vendor & 255, vendor >> 8, product & 255, product >> 8])
+
+    def turn(self, seconds):
+        """looks for keys 4 times, and moves a light after caps lock"""
+        for _ in range(4):
+            got = self.fetch(1)
+            if got and got[0] == self.want:
+                self.want ^= 0x88
+                if 0x39 in got[1][2:]:
+                    self.light ^= 2
+                    self.request(0x21, 9, 0, 2, 0, 0, 1, 0, out=bytes([self.light]))
+            self.world.do("run", 4000)
