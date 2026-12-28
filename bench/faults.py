@@ -5,7 +5,8 @@
 python3 bench/faults.py alike 0/8            # proves which changes make no difference
 python3 bench/faults.py quick 0/8 FILE...    # quick tests on all others
 python3 bench/faults.py proof 0/1 FILE...    # proofs on what quick tests missed
-python3 bench/faults.py slow 0/6 FILE...     # slow tests on what all of these missed
+python3 bench/faults.py after 0/1 FILE...    # proves which of these make no difference after a reset
+python3 bench/faults.py slow 0/6 FILE...     # slow tests on what is left
 python3 bench/faults.py count 0/1 FILE...
 """
 
@@ -17,6 +18,8 @@ import re
 import sys
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
+CAUGHT = "test", "mutant", "proof"
+OUT = "alike", "no build"           # these are no faults
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "test"), str(ROOT / "formal")]
 
@@ -40,14 +43,14 @@ def main():
     k, n = map(int, part.split("/"))
     how = mutants.ends(files)
     end = {s: how.get((f"{s[0]}.v:{s[1]}", s[2]), "") for s in DRAWN}
-    left = [s for s in DRAWN if end[s] == "missed"][k::n]
+    left = [s for s in DRAWN if not end[s].startswith(CAUGHT + OUT)][k::n]
     if stage == "alike":
         import alike
         with ProcessPoolExecutor(os.cpu_count(), initializer=alike.start) as pool:
             for row in pool.map(alike.look, DRAWN[k::n]):
                 print(row, flush=True)
     elif stage == "quick":
-        tests(list(mutants.TESTS), [s for s in DRAWN if end[s] != "alike"][k::n])
+        tests(list(mutants.TESTS), [s for s in DRAWN if not end[s].startswith("alike")][k::n])
     elif stage == "proof":
         import breaks
         proved = re.findall(r"^\.\./src/(\w+)\.v$", (ROOT / "formal" / "core.sby").read_text(), re.M)
@@ -56,14 +59,19 @@ def main():
         with ThreadPoolExecutor(os.cpu_count()) as pool:
             for row in pool.map(breaks.look, [s for s in left if s[0] in proved]):
                 print(row, flush=True)
+    elif stage == "after":
+        import after
+        with ProcessPoolExecutor(os.cpu_count()) as pool:
+            for row in pool.map(after.look, left):
+                print(row, flush=True)
     elif stage == "slow":
         tests(mutants.SLOWER, left)
     else:
-        ends = collections.Counter("caught" if e.startswith(("test", "mutant", "proof")) else e or "never ran"
+        ends = collections.Counter("caught" if e.startswith(CAUGHT) else e if e.startswith(OUT) else "missed"
                                    for e in end.values())
         print(dict(ends))
         for s, e in end.items():
-            if not e.startswith(("test", "mutant", "proof")) and e != "alike":
+            if not e.startswith(CAUGHT + OUT):
                 print(f"{s[0]}.v:{s[1]}", s[2], e or "never ran", sep="\t")
 
 
