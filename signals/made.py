@@ -18,6 +18,7 @@ import numpy
 
 import readers
 import replay
+import said
 import traffic
 
 BAUD, KBIT = [1000000, 921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600], [1000, 500, 250, 125, 100, 83.333]
@@ -25,6 +26,9 @@ GAPS = [(0, 0), (0, 2), (0, 30)]        # bits between bytes of a uart
 ROLES = {"uart": {"tx": "data"}, "spi": {"cs": "cs", "sck": "clk"}, "i2c": {"scl": "scl", "sda": "sda"},
          "usb": {"dm": "dm", "dp": "dp"}, "eth": {"rd": "data"}, "jtag": {k: k for k in ("tdo", "tms", "tck", "tdi")},
          "swd": {"clk": "swclk", "dio": "swdio"}, "ps2": {"clk": "clk", "data": "data"}, "can": {"rx": "data"}}
+
+
+LAG = 3             # ms a program may take for its last words
 
 
 def some(r, least, most):
@@ -55,49 +59,56 @@ def settings(kind, r):
     return how
 
 
+def spoken(kind, made):
+    return made[0], said.words(kind, made[1])
+
+
 def piece(kind, r, how):
+    """a wave, and words a program has to tell about it"""
     if kind == "uart":
-        return traffic.uart(r, how["baud"], how["flip"], some(r, 1, 40), how["gap"])[0]
+        return spoken(kind, traffic.uart(r, how["baud"], how["flip"], some(r, 1, 40), how["gap"]))
     if kind == "spi":
         frames = [[(r.randrange(256), r.randrange(256)) for _ in range(r.randrange(1, 130 if how["long"] else 9))]
                   for _ in range(r.randrange(1, 7))]
-        return traffic.spi(r, how["half"], how["mode"], frames, how["together"])[0]
+        return spoken(kind, (traffic.spi(r, how["half"], how["mode"], frames, how["together"])[0], frames))
     if kind == "i2c":
-        said = [[(r.choice(how["to"]), 0)] + [(b, 0) for b in some(r, *((6, 65) if how["long"] else (1, 6)))] for _ in range(r.randrange(1, 4))]
-        return traffic.i2c(r, how["khz"], said)[0]
+        sent = [[(r.choice(how["to"]), 0)] + [(b, 0) for b in some(r, *((6, 65) if how["long"] else (1, 6)))] for _ in range(r.randrange(1, 4))]
+        return spoken(kind, traffic.i2c(r, how["khz"], sent))
     if kind == "can":
         wide = how["ids"][0] & 1        # half of all buses use ids of 29 bits
-        said = [(i * 0x42A5F & 0x1FFFFFFF if wide else i, wide, some(r, 0, 9))
+        sent = [(i * 0x42A5F & 0x1FFFFFFF if wide else i, wide, some(r, 0, 9))
                 for i in (r.choice(how["ids"]) for _ in range(r.randrange(1, 4)))]
-        return traffic.can(r, how["kbit"], said)[0]
+        return spoken(kind, traffic.can(r, how["kbit"], sent))
     if kind == "jtag":
-        return traffic.jtag(r, half=how["half"], switch=how["switch"], scans=r.randrange(2, 5), rest=how["clock"],
-                            after=how["after"])[0]
+        ident = r.getrandbits(32) & ~0x80 | 1       # another device each time, so no lost id stays hidden
+        return spoken(kind, traffic.jtag(r, half=how["half"], idcode=ident, switch=how["switch"], scans=r.randrange(2, 5),
+                                         rest=how["clock"], after=how["after"]))
     if kind == "swd":
-        return traffic.swd(r, half=how["half"], switch=how["switch"], more=r.randrange(2, 20))[0]
+        return spoken(kind, traffic.swd(r, half=how["half"], switch=how["switch"], more=r.randrange(2, 20)))
     if kind == "ps2":
         keys = [r.choice([0x1C, 0x32, 0x21, 0xF0, 0x23, 0x5A]) for _ in range(r.randrange(1, 4))]
-        return traffic.ps2(r, keys=keys, period_us=how["period"], gap_ms=(0.2, 2))[0]
+        return spoken(kind, traffic.ps2(r, keys=keys, period_us=how["period"], gap_ms=(0.2, 2)))
     if kind == "usb":
-        return traffic.usb(r, rest=0, count=9)[0]
+        return spoken(kind, traffic.usb(r, rest=0, count=9))
     frames = [[0xFF] * 6 + [2, 0, 0, 0, 0, r.randrange(256)] + [8, 6] + [r.randrange(256) for _ in range(46)]
               for _ in range(r.randrange(1, 4))]
-    return traffic.eth(r, frames, jitter=how["jitter"])[0]
+    return spoken(kind, traffic.eth(r, frames, jitter=how["jitter"]))
 
 
 def stream(kind, r, ms, long=0):
-    """one long wave of many pieces with rests between, its wires, and what stays alike in it"""
+    """one long wave of many pieces with rests between, its wires, what stays alike, and words of each piece"""
     where = dict(zip(traffic.KINDS[kind], r.sample(range(4), 4)))
     how = settings(kind, r) | {"long": long}
     wave = traffic.Wires()
-    wave.log, wave.t = [], r.uniform(1e5, 9e5)
+    wave.log, wave.t, parts = [], r.uniform(1e5, 9e5), []
     while wave.t < ms * 1e6:
-        w = piece(kind, r, how)
+        w, words = piece(kind, r, how)
         if not wave.log:
             wave.log.append((0.0, w.log[0][1]))
         wave.log += [(wave.t + t, c) for t, c in w.log]
+        parts.append((wave.t + w.t, words))
         wave.t += w.t + how["rest"] * r.uniform(0.3, 1.7)
-    return wave, where, how
+    return wave, where, how, parts
 
 
 def spare(r, end):
@@ -137,9 +148,9 @@ def levels(wave, where, r, start, noise):
 
 
 def case(kind, seed, late, noise, ms=40, long=0):
-    """a wave, its end, and every answer which is right about it"""
+    """a wave, its end, every answer which is right about it, how it was made, and words of each piece with its end"""
     r = random.Random(f"{kind}{seed}flow")
-    wave, where, how = stream(kind, r, ms, long)
+    wave, where, how, parts = stream(kind, r, ms, long)
     start = r.uniform(0, 5e6) + 9e5 if late else 0
     at, end, beside = levels(wave, where, r, start, noise)
     wires = {role: where[name] for name, role in ROLES[kind].items()}
@@ -148,7 +159,21 @@ def case(kind, seed, late, noise, ms=40, long=0):
     turned = bool(how["flip"]) if kind == "uart" else kind == "spi" and how["mode"] in (1, 2)
     data = [{"data": where[k]} for k in ("mosi", "miso")] if kind == "spi" else [{}]
     shown = {k: v for k, v in how.items() if k not in ("to", "ids")}
-    return at, end, [readers.Answer(name, wires | d, rate, turned) for d in data], f"{shown} {' '.join(beside)}"
+    parts = [(int((t - start) * 0.06), words) for t, words in parts]
+    return at, end, [readers.Answer(name, wires | d, rate, turned) for d in data], f"{shown} {' '.join(beside)}", parts
+
+
+def heard(kind, parts, truth, answer, told, end):
+    """whether a play told each word sent since a first told one, how many came before, and how many odd words a uart told first"""
+    lists = [words[("mosi", "miso")[truth.index(next(t for t in truth if replay.same(t, answer)))]] if kind == "spi" else words
+             for _, words in parts]
+    sent = [w for words in lists for w in words]
+    due = sum(len(words) for (t, _), words in zip(parts, lists) if t < end - 60000 * LAG)
+    found = said.follow(told, sent, 8 if kind == "uart" else 0) if told else (0, 0)
+    if not found:
+        return "broken", "", ""
+    skip, at = found
+    return "whole" if at + len(told) - skip >= due else "stopped", at, skip
 
 
 def one(job):
@@ -157,15 +182,23 @@ def one(job):
         BAUD[:] = map(int, args.bauds.split(","))
     if args.gap:
         GAPS[:] = [(0, args.gap)]
-    at, end, truth, how = case(kind, seed, late, noise, args.ms, args.long and seed % 2)
+    at, end, truth, how, parts = case(kind, seed, late, noise, args.ms, args.long and seed % 2)
     reader = readers.READERS[args.reader]
     words, _, _ = replay.play(args, replay.frames(reader, args.program), numpy.array(at, "u8"), end)
     answer, _ = reader.read([w for _, w in words])
     verdict = "undecided" if not answer else "right" if any(replay.same(t, answer) for t in truth) else "wrong"
+    text = heard(kind, parts, truth, answer, [w for _, w in words[2:]], end) if verdict == "right" and args.most < 0 else ("", "", "")
     free = "none" if len(traffic.KINDS[kind]) == 4 else "noise" if noise else "still"
     return {"kind": truth[0].kind, "seed": seed, "start": "mid traffic" if late else "rest", "free": free,
             "verdict": verdict, "ms": round(words[1][0] / replay.CLK * 1e3, 3) if answer else "",
-            "truth": replay.told(truth), "answer": replay.told([answer]) if answer else "", "how": how}
+            "truth": replay.told(truth), "answer": replay.told([answer]) if answer else "",
+            "text": text[0], "since": text[1], "odd": text[2], "how": how}
+
+
+def texts(rows):
+    """how often a play told each word after its first, and how often this first one was first of all"""
+    whole = [r for r in rows if r["text"] == "whole"]
+    return len(whole), sum(r["start"] == "rest" and int(r["since"]) == 0 for r in whole)
 
 
 def table(rows, copy):
@@ -178,10 +211,14 @@ def table(rows, copy):
         n = collections.Counter(r["verdict"] for r in rs)
         ms = [float(r["ms"]) for r in rs if r["verdict"] == "right"]
         lines.append([kind, start, free, n["right"], n["undecided"], n["wrong"],
-                      *([f"{f(ms):.2f} ms" for f in (statistics.median, max)] if ms else ["", ""])])
+                      *([f"{f(ms):.2f} ms" for f in (statistics.median, max)] if ms else ["", ""]), *texts(rs)])
     n = collections.Counter(r["verdict"] for r in rows)
-    lines.append(["all", "", "", n["right"], n["undecided"], n["wrong"], "", ""])
-    replay.grid(["traffic", "starts from", "free wires", "right", "no name", "wrong", "middle time", "longest time"], lines)
+    lines.append(["all", "", "", n["right"], n["undecided"], n["wrong"], "", "", *texts(rows)])
+    replay.grid(["traffic", "starts from", "free wires", "right", "no name", "wrong", "middle time", "longest time",
+                 "every word", "since a first word"], lines)
+    for r in rows:
+        if r["text"] in ("broken", "stopped"):
+            print(r["text"], *(r[k] for k in ("kind", "seed", "start", "free", "ms", "how")))
     if not copy:
         return
     key = "kind seed start free".split()
