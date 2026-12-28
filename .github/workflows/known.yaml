@@ -62,31 +62,47 @@ jobs:
       - uses: actions/cache/restore@v6
         with:
           path: signals/obj/kept
-          key: known1-any
-          restore-keys: known1-
+          key: heard1-any
+          restore-keys: heard1-
       - uses: actions/cache/restore@v6
         with:
           path: signals/obj/kept
-          key: known2-any
-          restore-keys: known2-
+          key: heard2-any
+          restore-keys: heard2-
       - uses: actions/cache/restore@v6
         with:
           path: signals/obj/kept
-          key: known3-any
-          restore-keys: known3-
+          key: heard3-any
+          restore-keys: heard3-
       - uses: actions/cache/restore@v6
         with:
           path: signals/obj/kept
-          key: known4-any
-          restore-keys: known4-
+          key: heard4-any
+          restore-keys: heard4-
       - uses: actions/cache/restore@v6
         with:
           path: signals/obj/kept
-          key: heard${{ matrix.part }}-any
-          restore-keys: heard${{ matrix.part }}-
+          key: heard5-any
+          restore-keys: heard5-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard6-any
+          restore-keys: heard6-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard7-any
+          restore-keys: heard7-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard8-any
+          restore-keys: heard8-
       - run: |
           chmod +x signals/obj/play
-          /usr/bin/python3 signals/known.py dumps sigrok-test --part ${{ matrix.part }}/8 --out known${{ matrix.part }}.csv
+          curl -sSfL "https://raw.githubusercontent.com/$THEIRS/test/recordings/results.json" -o theirs.json
+          /usr/bin/python3 signals/known.py dumps sigrok-test --theirs theirs.json --part ${{ matrix.part }}/8 --out known${{ matrix.part }}.csv
         env:
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
       - uses: actions/cache/save@v6

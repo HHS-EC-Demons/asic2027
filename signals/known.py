@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """plays recordings to programs which know their protocol, wires and rate, and counts where ours hear all words of sigrok
 
-python3 signals/known.py dumps sigrok-test --part 1/4 --out known1.csv
+python3 signals/known.py dumps sigrok-test --theirs results.json --part 1/4 --out known1.csv
 python3 signals/known.py --table known*.csv --theirs results.json
 """
 
@@ -528,6 +528,38 @@ LISTEN = {"uart": uart, "i2c": i2c, "spi": spi, "can": can, "usb_signalling": us
 # names of Chameleon for decoders of sigrok
 THEIRS = {"usb_ls": "usb_signalling", "i2c_target": "i2c", "spi_target": "spi", "dmx512": "uart", "ook_oregon": "ook", "xy2_100": "xy2-100"}
 
+# wires and rates which Chameleon uses for recordings no test list of sigrok has, by a part of a path, and wires by names or a number
+IR = "IR", "IR Toy IRRX", "IRToy IRRX", "D0", 0
+ALSO = [("uart", part, {"rx": wire if isinstance(wire, tuple) else (wire,)}, {"baudrate": rate}) for part, wire, rate in [
+    ("gps/", "TX", 9600), ("amulet", "Pin 1", 115200), ("6200-2nm", 0, 1200), ("cyrustek", "RX", 2400), ("rockband", "RX", 31250),
+    ("falcosoft", "CH1", 31250), ("pan1321", 0, 115200), ("trekstor", "TX", 115200), ("ut-d04", "RX", 2400), ("ut61e", "SDO", 19200),
+    ("va18b", "RX", 2400), ("flowmeter", "RXTX", 9600), ("wizmodbus", "RX", 9600), ("dmx512", ("DMX+", "DMX"), 250000)]] + [
+    ("can", "nmea2000", {"can_rx": ("CAN_RX", 0)}, {"nominal_bitrate": 250000}), ("sae_j1850_vpw", "", {"data": ("D0",)}, {}),
+    ("dcf77", "", {"data": ("DATA",)}, {}), ("ir_nec", "", {"ir": IR}, {}), ("ir_rc5", "", {"ir": IR}, {}), ("ir_rc6", "", {"ir": IR}, {}),
+    ("ir_sirc", "", {"ir": IR}, {}), ("am230x", "dht11", {"sda": ("SDA", "RHT_IO")}, {"device": "dht11"}),
+    ("am230x", "", {"sda": ("SDA", "RHT_IO")}, {}), ("ook", "", {"data": ("D0",)}, {}),
+    ("pjdl", "", {"data": ("D0",)}, {"mode": 1}), ("caliper", "", {"clk": ("CLK",), "data": ("DATA",)}, {}),
+    ("signature", "", {"start": ("START",), "stop": ("STOP",), "clk": ("CLOCK",), "data": ("DATA",)}, {}),
+    ("xy2-100", "", {"clk": ("CLK",), "sync": ("SYNC",), "data": ("DATA",)}, {}), ("flexray", "", {"channel": ("A",)}, {}),
+    ("i2s", "", {"sck": ("CLOCK",), "ws": ("FRAME",), "sd": ("DATA",)}, {}), ("rc_encode", "", {"data": ("D0",)}, {})]
+
+
+def shared(theirs):
+    """recordings of Chameleon's list by decoder and path, and one which this list has twice counts once"""
+    return {(THEIRS.get(name, name), path): counts for name, found in theirs.items() for path, counts in found.items() if "#" not in path}
+
+
+def also(dumps, theirs, have):
+    """cases for recordings which only Chameleon's list has"""
+    for decoder, path in sorted(shared(theirs).keys() - have):
+        wires, options = next(((w, o) for name, part, w, o in ALSO if name == decoder and part in path), ({}, {}))
+        names = {v: k for k, v in reversed(records.Record(pathlib.Path(dumps, path)).names.items())}
+        at = {role: next((names.get(w, w) for w in wire if w in names or isinstance(w, int)), None) for role, wire in wires.items()}
+        if not at or None in at.values():
+            print("NO WIRES", decoder, path, at, names, file=sys.stderr)
+        else:
+            yield choose.Case(path, choose.KINDS.get(decoder, decoder), decoder, at, {k: str(v) for k, v in options.items()}, "their list")
+
 
 def quality(case, levels, rate, at):
     """how finely a recording was sampled, its clock, and which share of data edges comes in a sample of a clock edge"""
@@ -562,7 +594,9 @@ def one(args, case):
     if not record.rate or record.rate < 1000 or not record.samples:
         return {**out, "group": "no rate"}
     if choose.MADE.search(case.path) or "misc/demo/" in case.path:
-        return {**out, "group": "made by software"}
+        out["group"] = "made by software"
+        if (case.decoder, case.path) not in args.shared:
+            return out
     if case.decoder == "can" and "can_fd" in case.path or case.kind == "usb" and case.bits() > 2e6:
         return {**out, "group": "no program of ours"}
     at = {role: i for i, role in enumerate(case.wires)}
@@ -616,11 +650,15 @@ def table(rows, theirs):
                  "messages by sigrok", "missing", "wrong", "extra"], lines)
     print("left out", dict(collections.Counter(r["group"] for r in rows if r["group"])))
     if theirs:
-        ours, lines = {(r["decoder"], r["path"]): r for rs in by.values() for r in rs}, []
-        for name, found in theirs.items():
-            both = [(ours[THEIRS.get(name, name), path], n) for path, n in found.items() if (THEIRS.get(name, name), path) in ours and n[2]]
+        ours, lines = {(r["decoder"], r["path"]): r for r in rows if int(r["messages"] or 0)}, []
+        for name in theirs:
+            all_of = [(ours.get(k), n, k) for k, n in shared({name: theirs[name]}).items() if n[2]]
+            both = [(r, n) for r, n, _ in all_of if r]
             if both:
                 lines.append([name, len(both), sum(whole(r) for r, _ in both), sum(n[1] >= n[2] for _, n in both)])
+            for r, n, (decoder, path) in all_of:
+                if not r:
+                    print("NOT PLAYED", path, decoder, sep="\t")
         replay.grid(["their program", "recordings of both", "all heard by ours", "all heard by theirs"],
                     lines + [["all", *(sum(n) for n in list(zip(*lines))[1:])]])
     for rs in by.values():
@@ -648,7 +686,13 @@ def main():
     if args.table:
         theirs = json.loads(pathlib.Path(args.theirs).read_text()) if args.theirs else None
         return table([r for f in args.files for r in csv.DictReader(open(f))], theirs)
-    chosen = [c for c in choose.cases(*args.files, LISTEN) if c.decoder in LISTEN and (args.only in c.path or args.only == c.decoder)]
+    chosen = [c for c in choose.cases(*args.files, LISTEN) if c.decoder in LISTEN]
+    args.shared = set()
+    if args.theirs:
+        theirs = json.loads(pathlib.Path(args.theirs).read_text())
+        args.shared = set(shared(theirs))
+        chosen += also(args.files[0], theirs, {(c.decoder, c.path) for c in chosen})
+    chosen = [c for c in chosen if args.only in c.path or args.only == c.decoder]
     part, parts = map(int, args.part.split("/"))
     todo = sorted(chosen, key=lambda c: -replay.seconds(args, c))[part - 1::parts]
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool, open(args.out or os.devnull, "w", newline="") as f:
