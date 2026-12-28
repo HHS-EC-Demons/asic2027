@@ -126,11 +126,11 @@ BITS = [16, 12, 10, 9, 8, 7, 6, 5]
 OFF, SAME = "14 bytes with no gap from senders 3% off", "14 bytes with no gap from a sender at same rate"
 measure("uart receive", OFF + " in any format", "Mbaud", BITS, lambda n: CLK / n)(
     functools.partial(uart_receive, offs=(0.03, -0.03)))
-measure("uart receive", SAME + " in any format", "Mbaud", BITS, lambda n: CLK / n)(
+measure("uart on one clock", SAME + " in any format", "Mbaud", BITS, lambda n: CLK / n)(
     functools.partial(uart_receive, offs=(0, 0)))
 measure("uart receive", OFF + " in one format from tape", "Mbaud", [6, 5, 4, 3, 2], lambda n: CLK / n, tries=5)(
     functools.partial(uart_receive, offs=(0.03, -0.03), name="bench/uart_fast_rx.s"))
-measure("uart receive", SAME + " in one format from tape", "Mbaud", [6, 5, 4, 3, 2, 1], lambda n: CLK / n, tries=5)(
+measure("uart on one clock", SAME + " in one format from tape", "Mbaud", [6, 5, 4, 3, 2, 1], lambda n: CLK / n, tries=5)(
     functools.partial(uart_receive, offs=(0, 0), name="bench/uart_fast_rx.s"))
 
 

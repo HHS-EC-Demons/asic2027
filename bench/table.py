@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """one table with each benchmark of our chip beside best numbers other designs publish
 
-python3 bench/table.py rates.csv --run 123     # our numbers from that run beside best ones
-python3 bench/table.py rates.csv --all         # every number of every design with its link
+python3 bench/table.py rates.csv --run 123                             # prints our numbers beside best ones
+python3 bench/table.py rates.csv --run 123 --into docs/benchmarks.md    # puts these on a page
 """
 
 import argparse
@@ -68,7 +68,7 @@ def ours(file, run):
         for _, some in sorted(by.items(), key=lambda s: float(s[1][0]["number"] or 0)):
             bad = [r for r in some if r["passed"] != "1"]
             if bad:
-                stop = f"{short(float(bad[0]['number'] or 0), unit)} {unit}, {bad[0]['why']}"
+                stop = f"{short(float(bad[0]['number'] or 0), unit)} {unit}, {plain(bad[0]['why'])}"
                 break
             low, most = short(min(float(r["number"]) for r in some), unit), short(max(float(r["most"]) for r in some), unit)
             got = f"{low} to {most} {unit}" if unit in ("ns", "edges") and low != most else f"{low} {unit}"
@@ -106,60 +106,86 @@ def cell(r, repos):
     return f"[{r['number']}]({at})" if at else r["number"]
 
 
-def line(*cells):
-    print("| " + " | ".join(str(c) for c in cells) + " |")
+def plain(why):
+    """a reason in words, since a failed test may only show a line of Python"""
+    if why.startswith("queue"):
+        return "no answer"
+    return "wrong answer" if why.startswith("assert") else why
 
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("rates")
-    p.add_argument("--run", help="number of a run on GitHub which measured these rates")
-    p.add_argument("--all", action="store_true")
-    a = p.parse_args()
-    measured = ours(a.rates, a.run)
-    mine = measured + sizes() + rows("known.csv")
+def grid(head, body):
+    return ["| " + " | ".join(str(c) for c in r) + " |" for r in [head, ["---"] * len(head), *body]]
+
+
+def ahead(b, us, top):
+    if not us or not top or b in NEITHER or not re.search(r"\d", us["number"]):
+        return ""
+    we, they = value(us)[0], value(top)[0]
+    return "same" if we == they else "ours" if (we > they) == (b in MORE) else "theirs"
+
+
+def tables(file, run):
+    """each table by name, as lines of markdown"""
+    measured = ours(file, run)
+    mine, field, parts = measured + sizes() + rows("known.csv"), rows("field.csv"), rows("parts.csv")
     repos = {d["design"]: d for d in rows("designs.csv")}
-    field = rows("field.csv")
-    if a.all:
-        line("benchmark", "design", "number", "counted as", "ran on")
-        line(*["---"] * 5)
-        for r in sorted(field, key=lambda r: ORDER.index(r["benchmark"])):
-            line(r["benchmark"], r["design"], cell(r, repos), r["counted"], r["ran on"])
-        return
-    line("benchmark", "ours", "best of others", "design", "ahead")
-    line(*["---"] * 5)
+    lead, score = [], collections.Counter()
     for b in ORDER:
         us, top = best([r for r in mine if r["benchmark"] == b]), best([r for r in field if r["benchmark"] == b])
-        if not us or not top:
-            who = ""
-        elif b in NEITHER:
-            who = "neither"
-        else:
-            we, they = value(us)[0], value(top)[0]
-            who = "same" if we == they else "ours" if (we > they) == (b in MORE) else "theirs"
-        line(b, f"{cell(us, repos)}, {us['counted']}" if us else "not measured",
-             f"{cell(top, repos)}, {top['counted']}" if top else "none published", top["design"] if top else "", who)
-    print()
-    line("benchmark", "counted as", "ours", "with 10 ns more in each pad", "first setting which fails")
-    line(*["---"] * 5)
+        who = ahead(b, us, top)
+        score[who] += 1
+        lead.append([b, f"{cell(us, repos)}, {us['counted']}" if us else "not measured",
+                     f"{cell(top, repos)}, {top['counted']}" if top else "none published",
+                     top["design"] if top else "", top["ran on"] if top else "", who])
+    detail = []
     for r in sorted((r for r in measured if not r["pads"]), key=lambda r: ORDER.index(r["benchmark"])):
         slow = [q["number"] for q in measured if q["pads"] and (q["benchmark"], q["counted"]) == (r["benchmark"], r["counted"])]
-        line(r["benchmark"], r["counted"], r["number"], *(slow or [""]), r["why"])
-    print()
-    line("benchmark", "part", "number", "counted as", "ran on")
-    line(*["---"] * 5)
-    for r in rows("parts.csv"):
-        line(r["benchmark"], r["design"], f"[{r['number']}]({r['link']})", r["counted"], r["ran on"])
+        detail.append([r["benchmark"], r["counted"], r["number"], *(slow or [""]), r["why"]])
+    save(mine, field, parts, repos)
+    return {
+        "best": [f"Ours is ahead in {score['ours']} benchmarks, another design is ahead in {score['theirs']} and "
+                 f"{score['same']} are level.", "",
+                 *grid(["benchmark", "ours", "best of others", "design", "ran on", "ahead"], lead)],
+        "measured": grid(["benchmark", "counted as", "ours", "with 10 ns more in each pad", "first setting which fails"], detail),
+        "parts": grid(["benchmark", "part", "number", "counted as", "source"],
+                      [[r["benchmark"], r["design"], f"[{r['number']}]({r['link']})", r["counted"], r["ran on"]] for r in parts]),
+        "field": grid(["benchmark", "design", "number", "counted as", "ran on"],
+                      [[r["benchmark"], r["design"], cell(r, repos), r["counted"], r["ran on"]]
+                       for r in sorted(field, key=lambda r: ORDER.index(r["benchmark"]))])}
+
+
+def save(mine, field, parts, repos):
     with open(os.path.join(HERE, "table.csv"), "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["benchmark", "design", "number", "counted", "ran on", "link"])
         for r in mine:
             pads = f" with {r['pads']} ns more in each pad" if r.get("pads") else ""
             w.writerow([r["benchmark"], r["design"], r["number"], r["counted"] + pads, r["ran on"], link(r, repos)])
-        for r in field:
-            w.writerow([r["benchmark"], r["design"], r["number"], r["counted"], r["ran on"], link(r, repos)])
-        for r in rows("parts.csv"):
-            w.writerow([r["benchmark"], r["design"], r["number"], r["counted"], r["ran on"], r["link"]])
+        for r in field + parts:
+            w.writerow([r["benchmark"], r["design"], r["number"], r["counted"], r["ran on"], r.get("link") or link(r, repos)])
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("rates")
+    p.add_argument("--run", help="number of a run on GitHub which measured these rates")
+    p.add_argument("--into", help="a page whose tables get these numbers, each between its own two marks")
+    a = p.parse_args()
+    made = tables(a.rates, a.run)
+    if not a.into:
+        for name in ("best", "measured", "parts"):
+            print(*made[name], "", sep="\n")
+        return
+    with open(a.into) as f:
+        page = f.read()
+    for name, lines in made.items():
+        begin, end = f"<!-- {name} -->\n", f"<!-- end {name} -->"
+        if begin not in page or end not in page:
+            sys.exit(f"No place for {name} in {a.into}, add two lines {begin.strip()} and {end}")
+        head, rest = page.split(begin)
+        page = head + begin + "\n".join(lines) + "\n" + rest[rest.index(end):]
+    with open(a.into, "w") as f:
+        f.write(page)
 
 
 if __name__ == "__main__":
