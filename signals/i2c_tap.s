@@ -23,6 +23,12 @@ bit:    do 1 { rise: }
         jmp byte
 ended:  mov h, rest             # sda moved while scl was high
         do 1 { now: get }
-        mov z, io
-        bset z, 0, rest         # a stop
+        mov q, io
+        bne y, 1, moved
+        shl x, 1                # this came within a last clock, so a byte is whole
+        or x, z
+        or x, 1
+        sub x, q                # and sda had another level before
+        push 1, x
+moved:  bset q, 0, rest         # a stop
         jmp begun               # or a start again
