@@ -353,6 +353,35 @@ async def jtag_target(dut, mhz, rnd, ns):
     await test_jtag.jtag_target.func(dut, mhz)
 
 
+@measure("jtag target", "scans of a chain and a walk through all states", "MHz", [1, 1.5, 2, 2.5, 3, 3.5], lambda mhz: mhz,
+         pads=(0, 10))
+async def jtag_walk(dut, mhz, rnd, ns):
+    c, b = await board(dut, ns)
+    end = jtag.Tap(b, 5, 0x06433041, tdi=jtag.TDO, tdo=21, id_op=1)
+    twin = jtag.Tap(b, 4, 0x4BA09477, tdo=22)
+    j = jtag.Controller(b, mhz, tdo=21)
+    await c.frame(10, addr=0, words=[8, 0, 0, 0x8000])
+    await load(c, "bench/jtag_tap_fast.s")
+    for t in (end, twin):
+        cocotb.start_soon(t.run())
+    await j.reset()
+    assert await j.dr(0, 64) == 0x4BA09477 << 32 | 0x06433041, "wrong ids"
+    v = rnd.getrandbits(32)
+    await j.ir(8 << 5 | 31, 9)
+    await j.dr(v << 1, 33)
+    assert await c.read(0, 2) == [v & 0xFFFF, v >> 16], "wrong word"
+
+    def same():
+        shifts = twin.state in ("shdr", "shir")
+        assert int(dut.uio_oe.value) >> jtag.TDO & 1 == shifts, f"tdo is {'off' if shifts else 'on'} in {twin.state}"
+        assert b.level[jtag.TDO] == b.level[22], f"wrong tdo in {twin.state}"
+
+    j.watch = same
+    for _ in range(600):
+        hold = twin.state in ("shdr", "shir")       # these last longer than others
+        await j.clock(int(rnd.random() < (0.08 if hold else 0.4)), rnd.getrandbits(1))
+
+
 @measure("swd host", "reads and writes of a port", "MHz",
          [(8, 14), (5, 14), (3, 14), (3, 13), (3, 12), (3, 11), (3, 10), (3, 8), (3, 6), (3, 4)],
          lambda s: CLK / sum(s), tries=1, pads=(0, 10))
