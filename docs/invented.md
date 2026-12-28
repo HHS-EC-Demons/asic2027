@@ -4,7 +4,7 @@ A public lottery draws 1,000 wire protocols, and our chip has to play both sides
 
 ## Result
 
-[Our only run](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52303448048) of this draw ended on December 28, 2026, 15:05 UTC. Of 1,000 protocols 947 work, 50 are stopped by a stated limit and 3 are wrong, and [round35220987.csv](../invented/round35220987.csv) has a line for each.
+[Our only run](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52303448048) of this draw ended on December 28, 2026, 15:05 UTC. Of 1,000 protocols 947 work, 50 are stopped by a stated limit and 3 are wrong, and [round35220987.csv](round35220987.csv) has a line for each.
 
 | Code | Works | Stopped | Wrong |
 |---|---|---|---|
