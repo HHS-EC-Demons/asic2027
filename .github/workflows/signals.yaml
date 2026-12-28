@@ -14,9 +14,31 @@ env:
   DECODERS: 71f451443029322d57376214c330b518efd84f88
 
 jobs:
-  survey:
+  build:
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: signals/build.sh
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - name: how fast it runs
+        run: |
+          /usr/bin/python3 signals/replay.py --frames > frames
+          : > changes
+          time signals/obj/play frames changes 12000000 1
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play
+          path: signals/obj/play
+
+  replay:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -34,7 +56,31 @@ jobs:
           repository: sigrokproject/libsigrokdecode
           ref: ${{ env.DECODERS }}
           path: decoders
+      - uses: actions/download-artifact@v8
+        with:
+          name: play
+          path: signals/obj
       - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
-      - run: /usr/bin/python3 signals/survey.py dumps sigrok-test
+      - run: |
+          chmod +x signals/obj/play
+          /usr/bin/python3 signals/replay.py dumps sigrok-test --part ${{ matrix.part }}/8 --out part${{ matrix.part }}.csv
         env:
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part${{ matrix.part }}
+          path: part*.csv
+
+  table:
+    needs: replay
+    if: always()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part*
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: /usr/bin/python3 signals/replay.py --table part*.csv
