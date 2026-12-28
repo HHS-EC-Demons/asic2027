@@ -16,6 +16,7 @@ import { Sender } from "./sender.js";
 import { Signals } from "./signal.js";
 import { FLY, Signs } from "./signs.js";
 import { between, clamp, ease, isTall, lens, mix, shots } from "./shots.js";
+import { sight } from "./sight.js";
 import { DRAWN, LANDS, SENT, part } from "./story.js";
 import { Words } from "./words.js";
 
@@ -148,6 +149,7 @@ export class Stage {
     await this.table();
     this.tell("board");
     await this.town(await layout);
+    this.watch();
     this.tell("chip");
     await Promise.all(this.ready);
     this.tell("shaders");
@@ -267,13 +269,30 @@ export class Stage {
     renderer.shadowMap.needsUpdate = this.dirty = true;
   }
 
-  // one picture nobody sees holds all shapes, also those our film shows later
+  // right before each picture our long lists are cut to what its camera sees, three.js leaves out whole meshes by itself
+  watch() {
+    const { scene } = this, lists = this.lists = [], shown = (o) => !o || o.visible && shown(o.parent);
+    scene.traverse((o) => o.see && lists.push(o));
+    scene.onBeforeRender = ({ shadowMap }, _, camera) => {
+      const view = sight(camera);
+      for (const list of lists) if (shown(list.parent)) list.see(view, shadowMap.needsUpdate);
+    };
+  }
+
+  // one picture nobody sees holds all shapes, also those out of view and those our film shows later
   unseen() {
-    const { scene, camera, lens } = this, off = [];
-    scene.traverse((o) => o.visible || off.push(o));
+    const { scene, camera, lens } = this, { onBeforeRender } = scene, off = [], cut = [];
+    scene.onBeforeRender = () => {};
+    scene.traverse((o) => {
+      if (!o.visible) off.push(o);
+      if (o.frustumCulled) cut.push(o);
+    });
     for (const o of off) o.visible = true;
+    for (const o of cut) o.frustumCulled = false;
     lens.render(scene, camera, { focus: 10, open: 0, shine: 0 });
     for (const o of off) o.visible = false;
+    for (const o of cut) o.frustumCulled = true;
+    scene.onBeforeRender = onBeforeRender;
   }
 
   // a wide window looks at our board from its front and a tall one from its left side, so all that carries letters turns
@@ -474,6 +493,7 @@ export class Stage {
     camera.near = Math.min(1, far * 0.06);
     camera.far = Math.max(70, far * 4);
     camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
     this.far = far;
     this.steady = seat.set(px, py, pz).distanceTo(camera.position) < far * 1e-4 && Math.abs(open - camera.fov) < 0.01;
     const { film, scroll, stops } = this, last = scroll > stops[SEE];

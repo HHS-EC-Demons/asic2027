@@ -1,16 +1,19 @@
 // our chip, a package with a lid, gold wires and a die
 import * as THREE from "three";
 import { PIN } from "./board.js";
+import { Copies } from "./copies.js";
 import { TOP, WIDE } from "./die.js";
-import { EPOXY, GOLD, TIN, copies, leg } from "./parts.js";
+import { EPOXY, GOLD, TIN, leg } from "./parts.js";
 import { picture } from "./picture.js";
 import { clamp } from "./shots.js";
+import { sees } from "./sight.js";
 
 export const DIE = { w: WIDE, d: WIDE * 710.64 / 1724.16 }; // same size for every layout, 8 by 4 tiles
 const CAVITY = { w: 4.3, d: 2.5 };
 const BODY = 5, LID = 0.62, SHELF = 0.3;
 const THIN = 0.0085; // half of what a gold wire measures across
 const AWAY = 0.1; // seconds until a wire is out of sight
+const STEPS = 18, SIDES = 6, CORNERS = STEPS * SIDES * 6; // of each gold wire
 
 // where one leg meets gold inside, i counts along a side from -7.5 to 7.5
 export function finger(side, i) {
@@ -27,21 +30,21 @@ export const bond = ([ax, az], [bx, bz]) => new THREE.CubicBezierCurve3(
   new THREE.Vector3(ax * 0.3 + bx * 0.7, SHELF + 0.16, az * 0.3 + bz * 0.7), new THREE.Vector3(bx, TOP + 0.004, bz));
 
 // thin tubes in one shape, each path stays in a plane that stands upright, so one side of its tube always looks across
-function tubes(paths, steps = 18, sides = 6) {
+function tubes(paths, first) {
   const at = [], up = [], wire = [], index = [], p = new THREE.Vector3(), way = new THREE.Vector3(), side = new THREE.Vector3(), over = new THREE.Vector3(), out = new THREE.Vector3();
   for (const [i, path] of paths.entries()) {
     side.subVectors(path.v3, path.v0).setY(0).normalize().set(-side.z, 0, side.x);
-    for (let k = 0; k <= steps; k++) {
-      path.getPoint(k / steps, p);
-      path.getTangent(k / steps, way);
+    for (let k = 0; k <= STEPS; k++) {
+      path.getPoint(k / STEPS, p);
+      path.getTangent(k / STEPS, way);
       over.crossVectors(way, side);
-      for (let j = 0; j < sides; j++) {
-        const a = j / sides * Math.PI * 2, n = at.length / 3, m = j + 1 < sides ? n + 1 : n + 1 - sides;
+      for (let j = 0; j < SIDES; j++) {
+        const a = j / SIDES * Math.PI * 2, n = at.length / 3, m = j + 1 < SIDES ? n + 1 : n + 1 - SIDES;
         out.copy(side).multiplyScalar(Math.cos(a)).addScaledVector(over, Math.sin(a));
         at.push(p.x + out.x * THIN, p.y + out.y * THIN, p.z + out.z * THIN);
         up.push(out.x, out.y, out.z);
-        wire.push(i);
-        if (k < steps) index.push(n, m, n + sides, m, m + sides, n + sides);
+        wire.push(first + i);
+        if (k < STEPS) index.push(n, m, n + SIDES, m, m + SIDES, n + SIDES);
       }
     }
   }
@@ -66,12 +69,22 @@ class Wires {
         transformed -= normal * ${THIN} * (1.0 - dot(full[id >> 2], vec4(equal(ivec4(id & 3), ivec4(0, 1, 2, 3)))));`);
     };
     this.points = paths.map((path) => path.getPoints(12));
-    this.mesh = new THREE.Mesh(tubes(paths), gold);
+    // from each side of our chip only wires in view are drawn, from a first one to a last one
+    this.sides = [0, 16, 32, 48].map((i) => {
+      const mesh = new THREE.Mesh(tubes(paths.slice(i, i + 16), i), gold), { geometry } = mesh, balls = this.points.slice(i, i + 16).map((points) => new THREE.Sphere().setFromPoints(points));
+      for (const ball of balls) ball.radius += THIN * 2;
+      mesh.see = (view) => {
+        const on = balls.map(sees(view, mesh)), first = on.indexOf(true), last = on.lastIndexOf(true);
+        mesh.visible = first >= 0;
+        geometry.setDrawRange(first * CORNERS, (last - first + 1) * CORNERS);
+        geometry.boundingSphere = balls.slice(first, last + 1).reduce((all, ball) => all.union(ball), new THREE.Sphere().makeEmpty());
+      };
+      return mesh;
+    });
   }
 
   act(pace, camera, far) {
     const reach = far < 1.2 ? far * 1.25 : 0, eye = camera.position, p = new THREE.Vector3();
-    camera.updateMatrixWorld();
     const covers = (q) => {
       const away = q.distanceTo(eye);
       return away < 0.5 || away < reach && Math.max(Math.abs(p.copy(q).project(camera).x), Math.abs(p.y)) < 1.1;
@@ -123,7 +136,7 @@ function shell() {
     legs.push([i * PIN, 0.012, BODY / 2, -Math.PI / 2], [i * PIN, 0.012, -BODY / 2, Math.PI / 2]);
     legs.push([BODY / 2, 0.012, i * PIN, 0], [-BODY / 2, 0.012, i * PIN, Math.PI]);
   }
-  return [base, floor, copies(leg(0.12, 0.24, 0.92), TIN, legs)];
+  return [base, floor, new Copies(leg(0.12, 0.24, 0.92), TIN, legs)];
 }
 
 function cover() {
@@ -165,7 +178,7 @@ export class Chip {
     this.inside = new THREE.Group();
     const [fingers, wires] = frame();
     this.wires = wires;
-    this.inside.add(fingers, wires.mesh, slab(die.light), die.group);
+    this.inside.add(fingers, ...wires.sides, slab(die.light), die.group);
     group.add(...shell(), this.inside, this.lid);
   }
 
