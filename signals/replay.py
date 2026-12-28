@@ -46,16 +46,20 @@ DAMAGE = {
     "jitter": "each edge up to 3 clocks early or late",
 }
 CAUSES = ["a false name fits too", "over 511 changes had to wait", "shorter than 20 ms", "too few good words"]
-FIELDS = ("path decoder source group row damage truth pads answer verdict ms sent got missing wrong extra "
+FIELDS = ("path decoder source group row damage truth pads answer verdict ms sent got missing wrong extra early "
           "their_missing their_wrong their_extra lost seconds clocks").split()
 
 
 def frames(reader, file):
+    """host frames for a program of a reader"""
+    return loaded(asm.assemble(pathlib.Path(file or HERE.parent / reader.program).read_text()), reader.frames)
+
+
+def loaded(prog, more=()):
     """host frames which load and start a program, one a line with command byte first"""
-    prog = asm.assemble(pathlib.Path(file or HERE.parent / reader.program).read_text())
     code = [half for w in prog.code for half in (w & 0xFFFF, w >> 16)]
     out = [[1 << 4, 0, *code]] + [[2 << 4, at, word] for at, word in prog.data.items()]
-    return "".join(" ".join(f"{w:x}" for w in f) + "\n" for f in out + reader.frames + [[6 << 4, 0]])
+    return "".join(" ".join(f"{w:x}" for w in f) + "\n" for f in [*out, *more, [6 << 4, 0]])
 
 
 def group(case, record, levels, sent, bad):
@@ -117,9 +121,9 @@ def told(words):
                     + (" turned" if a.turned else "") for a in words)
 
 
-def played(args, reader, changes, end):
+def played(args, sent, changes, end):
     """what play prints, from a file if same chip, program and levels were played before"""
-    sent, levels = frames(reader, args.program), changes.astype("<u4").tobytes()
+    levels = changes.astype("<u4").tobytes()
     name = hashlib.sha256(CHIP)
     name.update(sent.encode() + levels + str(end).encode())
     kept = pathlib.Path(args.kept, name.hexdigest())
@@ -136,8 +140,9 @@ def played(args, reader, changes, end):
     return kept.read_text()
 
 
-def play(args, reader, changes, end):
-    pulled = [line.split() for line in played(args, reader, changes, end).splitlines()]
+def play(args, sent, changes, end):
+    """words with a clock each, state of our tape, and clocks in all"""
+    pulled = [line.split() for line in played(args, sent, changes, end).splitlines()]
     status = next(p[1:] for p in pulled if p[0] == "status")
     return [(int(p[0]), int(p[1], 16)) for p in pulled if p[0].isdigit()], int(status[6], 16), int(pulled[-1][1])
 
@@ -222,7 +227,7 @@ def one(args, case):
         end = max(end, int(clocks[-1]) + 1)
         whole = numpy.repeat(seen, numpy.diff(numpy.append(clocks, end)).astype("i8"))
         theirs, _ = judge.sent(case.kind, whole, CLK, pads, case.options)
-    words, tape, clocks_run = play(args, reader, numpy.column_stack([clocks, seen]), end + rest)
+    words, tape, clocks_run = play(args, frames(reader, args.program), numpy.column_stack([clocks, seen]), end + rest)
 
     answer, traffic = reader.read([w for _, w in words])
     right = [t for t in truths(case, pads) if answer and same(t, answer)]
@@ -237,7 +242,7 @@ def one(args, case):
         want = sent[role]
         out["sent"] = len(want)
         if args.damage != "none":
-            out.update({f"their_{k}": v for k, v in judge.compare(want, theirs[role])._asdict().items()})
+            out.update({f"their_{k}": v for k, v in judge.compare(want, theirs[role])._asdict().items() if k != "early"})
         if right:
             kept = judge.compare(want, traffic)
             out.update(got=len(traffic), **kept._asdict())
@@ -296,15 +301,15 @@ def table(rows):
             continue
         good = [r for r in rs if r["verdict"] == "right"]
         clean = [r for r in good if int(r["sent"] or 0) and not any(int(r[k]) for k in ("missing", "wrong", "extra"))]
-        words = ["sent", "missing", "wrong", "extra"] + ["their_missing", "their_wrong", "their_extra"] * harm
+        words = ["sent", "early", "missing", "wrong", "extra"] + ["their_missing", "their_wrong", "their_extra"] * harm
         rest = [r for r in rs if r["verdict"] != "right"]
         ms = [float(r["ms"]) for r in good]
         named.append(first + [n["right"], n["wrong"], n["undecided"], f"{statistics.median(ms):.3g} ms" if ms else "", len(clean)]
-                     + [sum(int(r[k] or 0) for r in good) for k in words] + [sum(int(r["sent"] or 0) for r in rest)])
+                     + [sum(int(r.get(k) or 0) for r in good) for k in words] + [sum(int(r["sent"] or 0) for r in rest)])
         why.append([damage] * harm + [name] + [sum(cause(r) == c for r in rest) for c in CAUSES])
     first = ["damage"] * harm + ["traffic", "devices", "recordings"]
     grid(first + ["right", "wrong", "no name", "middle time to a right name", "every word right",
-                  "words sent", "missing", "wrong words", "extra"]
+                  "words sent", "before our tape", "missing in all", "wrong words", "extra"]
          + ["missing by sigrok", "wrong by sigrok", "extra by sigrok"] * harm + ["words without a right name"], named)
     if others:
         grid(first + ["no name", "a wrong name", "a right name"], others)

@@ -151,7 +151,7 @@ def one(job):
     args, kind, seed, late, noise = job
     at, end, truth, how = case(kind, seed, late, noise, args.ms)
     reader = readers.READERS[args.reader]
-    words, _, _ = replay.play(args, reader, numpy.array(at, "u8"), end)
+    words, _, _ = replay.play(args, replay.frames(reader, args.program), numpy.array(at, "u8"), end)
     answer, _ = reader.read([w for _, w in words])
     verdict = "undecided" if not answer else "right" if any(replay.same(t, answer) for t in truth) else "wrong"
     return {"kind": truth[0].kind, "seed": seed, "start": "mid traffic" if late else "rest", "free": "noise" if noise else "still",
