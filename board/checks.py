@@ -593,3 +593,76 @@ def flash_copy(r):
         need(status & 2, "write enable was lost")
         need(plain == data and fast == data, "bytes differ")
     return "id 010215, 32 bytes equal by two read commands"
+
+
+def debugger(r, kind, clock, data, back, *commands):
+    """openocd works pins of a Raspberry Pi through this script, and gives what it says"""
+    if not shutil.which("openocd"):
+        raise Skip("openocd is not installed")
+    pi, steps = r.pi, 0
+    with socket.create_server(("127.0.0.1", 0)) as door, tempfile.TemporaryFile("w+") as said:
+        words = ["adapter driver remote_bitbang", "remote_bitbang host 127.0.0.1",
+                 f"remote_bitbang port {door.getsockname()[1]}", f"transport select {kind}", *commands, "init",
+                 "shutdown"]
+        ocd = subprocess.Popen(["openocd", *[w for c in words for w in ("-c", c)]], stdout=said, stderr=said)
+        door.settimeout(10)
+        try:
+            wire = door.accept()[0]
+            wire.settimeout(60)
+            while True:
+                got, answer = wire.recv(4096), b""
+                if not got or got == b"Q":
+                    break
+                for c in got.decode():
+                    if c in "01234567":
+                        v = int(c)
+                        pi.put(data[0], v >> 1 & 1)
+                        pi.put(data[1], v & 1)
+                        pi.put(clock, v >> 2)
+                        pi.pace()
+                    elif c in "defg":
+                        v = "defg".index(c)
+                        pi.put(data[0], v & 1)
+                        pi.put(clock, v >> 1)
+                        pi.pace()
+                    elif c in "oO":
+                        pi.mode(data[0], "out" if c == "O" else "in")
+                    elif c in "Rc":
+                        answer += b"%d" % (pi.get() >> back & 1)
+                    steps += 1
+                wire.sendall(answer)
+            wire.close()
+        except TimeoutError:
+            ocd.kill()
+        ocd.wait()
+        said.seek(0)
+        text = said.read()
+    r.log("openocd", kind, "steps", steps, *[repr(t) for t in text.splitlines()])
+    return text
+
+
+@check("openocd", "OpenOCD, a stock debugger, reads id 0x4ba09477 of jtag_tap and 0x2ba01477 of swd_target by pins of a Raspberry Pi", pi=True)
+def openocd(r):
+    b, pi = r.b, r.pi
+    tms, tdi, tdo, tck = 19, 21, 20, 18
+    r.fresh()
+    pi.free()
+    for g, wire in ((tms, "uio0"), (tdi, "uio1"), (tck, "uio3")):
+        pi.put(g, 0)
+        pi.mode(g, "out")
+        b.hear(wire, r.of_pi(g))
+    b.show(r.of_pi(tdo), "uio2")
+    r.begin(r.build("jtag_tap"))
+    text = debugger(r, "jtag", tck, (tms, tdi), tdo, "jtag newtap chip cpu -irlen 4 -expected-id 0x4ba09477")
+    need("tap/device found: 0x4ba09477" in text and "UNEXPECTED" not in text, "no JTAG id")
+    r.fresh()
+    pi.free()
+    pi.put(tck, 0)
+    pi.mode(tck, "out")
+    b.hear("uio2", r.of_pi(tck))
+    b.join("uio3", r.of_pi(tms))
+    r.begin(r.build("swd_target"))
+    text = debugger(r, "swd", tck, (tms,), tms, "swd newdap chip cpu -expected-id 0x2ba01477",
+                    "dap create chip.dap -chain-position chip.cpu")
+    need("SWD DPIDR 0x2ba01477" in text, "no SWD id")
+    return "0x4ba09477 by JTAG, 0x2ba01477 by SWD"
