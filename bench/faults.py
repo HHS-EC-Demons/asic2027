@@ -22,6 +22,7 @@ sys.path[:0] = [str(ROOT / "test"), str(ROOT / "formal")]
 
 import mutants  # noqa: E402
 
+os.environ["PWD"] = str(ROOT / "test")          # our Makefile finds files by it
 DRAWN = random.Random(2027).sample(mutants.every()[1:], 200)
 
 
