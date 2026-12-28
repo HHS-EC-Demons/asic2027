@@ -282,3 +282,90 @@ class Guess(Maker):
             self.close()
             self.start()
         self.take(s.reply, self.back)
+
+    @cached_property
+    def size(self):
+        """most words it takes"""
+        here = sum(line.startswith(" ") for line in self.lines)
+        return max(here, Guess(self.text, self.tag, 0).size) if self.poly and self.slot is None else here
+
+    @cached_property
+    def rest(self):
+        """clocks its wires rest, most within a frame and least between two"""
+        s, t = self.s, self.code.t
+        inside = 0 if s.select else self.code.still()[0] or s.gap / 2      # a frame with a select starts with an edge of its own
+        return (inside + 0.2) * (1 + s.error) * t, 0.9 * s.gap * (1 - s.error) * t
+
+    def bits(self, fields):
+        """units of a longest frame"""
+        s = self.s
+        unit = max(s.pulse[0] + s.pulse[1], s.pulse[2] + s.pulse[3]) if s.pulse else 1 + (1 + s.stop) / s.char if s.char else 1
+        lead = sum(s.lead) if s.pulse else len(s.lead)
+        return lead + self.length(fields) * unit * (1.4 if s.stuff else 1) if fields else 0
+
+    def changes(self):
+        """how often its wires change until it has a name"""
+        s = self.s
+        each = {"clock": 3, "manchester": 2, "biphase": 2, "pulse": 2}.get(s.code, 1)
+        both = sum(self.length(f) + len(s.lead) for f in (s.send, s.reply) if f)
+        return self.frames * each * (both + (s.after[0] if s.reply and s.code == "clock" else 0)) + 4
+
+    @cached_property
+    def lasts(self):
+        """clocks until this guess has its frames"""
+        s = self.s
+        bits = self.bits(s.send) + self.bits(s.reply) + (s.after[1] if s.reply else 0) + sum(s.select[1:] if s.select else [])
+        return self.frames * (bits + 4 * s.gap + 8) * self.code.t * (1 + s.error)
+
+
+def drop(lines):
+    """leaves out words which go to memory and are never read"""
+    read = {m[1] for line in lines if (m := re.match(r"\s*ld \w, \[(my\+\d+)\]", line))}
+    return [line for line in lines if not (m := re.match(r"\s*st \w, \[(my\+\d+)\]", line)) or m[1] in read]
+
+
+def common(guesses):
+    n = len(guesses)
+    rest = min(g.rest[1] for g in guesses)
+    windows = ceil(rest / LONGEST)
+    last = max(g.lasts for g in guesses)
+    slices = max(32, ceil(last / 20000))
+    places = [f"guess{g.tag}|{g.frames}<<9|{int(g.changes() < HELD)}<<15" for g in guesses] + ["keep"]
+    silence = min(LONGEST, round(60 * min(g.code.t for g in guesses)))
+    return COMMON.format(silence=silence, count=n, copies=n + 1, windows=windows, window=max(2, round(rest / windows)),
+                         speed=min(g.speed for g in guesses), slices=slices, slice=max(8, ceil(last / slices)),
+                         tries=TRIES, polys=n + 2, places=" ".join(places), values=" ".join(str(g.poly) for g in guesses) + " 0")
+
+
+def program(guesses):
+    """one program with a guess for each protocol, returns text, words and two polynomials"""
+    fast = sorted((g for g in guesses if g.poly), key=lambda g: -g.s.rate)[:2]
+    guesses = [Guess(g.text, g.tag, fast.index(g)) if g in fast else g for g in guesses]
+    text = common(guesses) + "\n".join(line for g in guesses for line in g.lines) + "\n"
+    return text, asm.assemble(text), [g.poly for g in fast] + [0] * (2 - len(fast))
+
+
+def patience(guesses):
+    """clocks a host gives one program, wires may be far slower than all it knows"""
+    return round(1.5 * TRIES * max(g.lasts + 5 * g.rest[1] for g in guesses)) + 100000
+
+
+ROOM = 512 - sum(line.startswith(" ") or re.match(r"\w+: +\w", line) is not None for line in COMMON.splitlines())
+
+
+def rounds(guesses):
+    """fills programs, one pause and one speed of play have to suit all guesses of a program"""
+    out, left = [], sorted(guesses, key=lambda g: g.rest[1])
+    while left:
+        now, room, later = [], ROOM, []
+        for g in left:
+            if len(now) < GUESSES and g.size <= room and g.rest[0] <= left[0].rest[1] and g.speed == left[0].speed:
+                now.append(g)
+                room -= g.size
+            else:
+                later.append(g)
+        if not now:
+            raise Limit(f"a guess takes {left[0].size} words, and {ROOM} are free")
+        out.append(now)
+        left = later
+    return out
