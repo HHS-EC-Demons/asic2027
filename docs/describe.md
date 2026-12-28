@@ -31,6 +31,14 @@ controller works, 103 program words
 device works, 96 program words
 ```
 
+## Name a protocol
+
+`tools/which.py` puts guesses for up to 13 descriptions into one program. Each guess listens on uio0 to uio3 and ends on a clock where a level, a time, a constant or a check is false, and one whose frames hold 24 right bits gives its number to queue 1. Then all words it hears follow there, or 0 comes if no guess fits.
+
+```
+python3 tools/which.py invented/probe.txt mine.txt -o names.s
+```
+
 ## Lines
 
 Text after `#` is a note, and numbers are decimal, `0x` or `0b`.
