@@ -69,3 +69,79 @@ class Line:
     def still(self):
         """bits a frame may stay at rest, within and at its end, 0 if nobody knows"""
         return 1, 1
+
+    # ---- hearing ----
+    def rx(self, *more, want=None):
+        """mode while hearing, a line at rest looks high on ck"""
+        want = self.want if want is None else want
+        return self.lsb, "inv_in" if want else "", "inv_ck" if self.low else "", *more, "tape"
+
+    def nrz(self):
+        return ()
+
+    def quiet(self, bits):
+        """line stays at rest so long, else this starts over at h"""
+        b, clocks = self.b, bits * self.t
+        b.wire(**{"in": self.watch, "ck": self.watch})
+        b.mode(*self.rx(*self.nrz(), want=self.low))
+        once = min(round(clocks), WINDOW)
+        b.set("p", once)
+        b.hear("do 1 { now: ; high: }", once, quiet=True)
+        left = clocks - once
+        if left > 1:
+            n = ceil(left / min(0.4 * self.level * self.t, WINDOW))
+            b.set("p", round(left / n))
+            for k in chunks(n):
+                b.hear(f"do {k} {{ p: is1 }}", left * k / n, quiet=True)
+
+    def settle(self):
+        """a differential code counts from level rest"""
+        if self.nrz():
+            self.b.hear("do 1 { now: get }", 1)
+            self.b.op("mov y, io")
+
+    def speed(self):
+        """clocks of a line our chip may play per clock while it catches up"""
+        room = self.room()
+        for s in (8, 4, 2, 1):
+            if s + 1 <= room:
+                return s
+        raise Limit(f"too fast, a sample stands {max(room, 0):.1f} clocks from a level change and our program needs 2")
+
+    def number(self, value, n):
+        """a constant as io holds it"""
+        return value ^ ((1 << n) - 1 if self.turned else 0)
+
+    def heard(self, n):
+        """moves n bits from io to y"""
+        self.b.op("mov y, io")
+        if self.turned:
+            self.b.op(f"xor y, {(1 << n) - 1}")
+
+    def ready(self):
+        """delays while bits come in"""
+
+    def hear(self, n):
+        self.ready()
+        self.b.hear(f"do {n} {{ {self.each} }}", n * self.t)
+        self.heard(n)
+
+    def expect(self, bits):
+        """bits of a lead, first one first"""
+        for at in range(0, len(bits), 16):
+            part = bits[at:at + 16]
+            self.hear(len(part))
+            self.b.must("y", pack(part, self.s.low_first))
+
+    def lead(self, window):
+        """what stands before a first field, `window` is None or most clocks until a first bit"""
+
+    def body(self):
+        """after a lead"""
+
+    def settled(self):
+        """after a first field"""
+
+    def finish(self):
+        """after a last bit, no edge moves a later event"""
+        self.b.mode(*self.rx())
