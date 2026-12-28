@@ -140,8 +140,3 @@ def drawn(d, picks):
         y += [d.digit[pick]] * times
         weight.append(np.full(len(pick) * times, each))
     return np.concatenate(rows), np.concatenate(y), np.concatenate(weight)
-
-
-def show(rows):
-    """digits beside each other as text"""
-    return "\n".join("  ".join(format(int(r[i]), "016b").replace("0", ".").replace("1", "#") for r in rows) for i in range(16))
