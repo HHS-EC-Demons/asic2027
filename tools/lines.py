@@ -34,7 +34,7 @@ class Line:
     first = "edge"          # event which starts a frame, or None if a first bit catches it
     level = 1               # shortest level in bits
     late = 0                # clocks from start of a frame to its first edge
-    fuzzy = 0               # clocks an end of frame may be off
+    uneven = False          # a last bit may be longer or shorter
     want = 0                # inv_in while bits come in
     turned = False          # io holds inverted bits, both ways
     ends = False            # a pause ends a broken frame
@@ -462,9 +462,8 @@ class Pulse(Line):
         self.pause = max(most * (1 + s.error) * t - self.sample + self.level * t / 2, (s.stop + 0.5) * t)
         self.density = 2 / (min(m0 + s0, m1 + s1) * t)
         self.span = (m0 + s0 + m1 + s1) / 2 * t
-        self.tail = 0 if s.stop else self.span - self.sample
-        self.fuzzy = 0 if s.stop else abs(m0 + s0 - m1 - s1) / 2 * t
-        self.ahead = 0
+        self.uneven = not s.stop
+        self.tail = self.ahead = 0
 
     def still(self):
         s = self.s
@@ -503,14 +502,45 @@ class Pulse(Line):
     def hear(self, n):
         if max(self.sample, self.window or 0) > LONGEST:
             self.slowly(n, self.edge_on, self.window, self.sample, self.span)
+            self.keep(n)
             return
         self.b.set("p", self.sample)
         if self.window:
             self.b.set("q", ceil(self.window))
         self.b.hear(f"do {n} {{ {self.each} }}", n * self.span)
         self.heard(n)
+        self.keep(n)
+
+    def keep(self, n):
+        """a last bit tells when a frame ends if no mark does"""
+        if self.uneven:
+            self.b.op(f"st y, [{self.b.cell('last')}]")
+            self.last = 0 if not self.s.low_first else n - 1
+
+    def rest_of(self):
+        """time goes on to end of a last bit"""
+        b, (m0, s0, m1, s1) = self.b, self.s.pulse
+        one, on = b.name("one"), b.name("on")
+        b.op(f"ld y, [{b.cell('last')}]", f"bset y, {self.last}, {one}")
+        path = b.path
+        for k, units in ((0, m0 + s0), (1, m1 + s1)):
+            b.path = []
+            b.lines += [f"{one}:"] if k else []
+            left = units * self.t - self.sample
+            n = ceil(left / LONGEST)
+            b.lose("p")
+            b.set("p", max(2, round(left / n)))
+            for c in chunks(n):
+                b.hear(f"do {c} {{ p: }}", left * c / n, quiet=True)
+            if not k:
+                b.op(f"jmp {on}")
+        b.lines.append(f"{on}:")
+        b.lose("p", "y")
+        b.path = path + b.path
 
     def finish(self):
+        if self.uneven:
+            self.rest_of()
         if self.s.stop and self.by_mark and self.window > LONGEST:
             self.edge("fall", self.window, "", self.level * self.t)
             super().finish()
