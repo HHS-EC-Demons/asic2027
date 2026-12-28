@@ -94,3 +94,69 @@ async def i2c_talks(c, r, w, said):
                  FIRST | 0xA1 << 1, v << 1, end << 1 | 1]
         await Timer(r.randrange(5, 200), "us")
         yield
+
+
+async def usb_talks(c, r, w, said):
+    line = usb.Cable(c, dp=w[0], dm=w[1], error=r.uniform(-0.01, 0.01))
+    cocotb.start_soon(line.run())
+    yield "usb", w[1], w[0], None, 0
+    while True:
+        await line.strobe()
+        await Timer(r.randrange(3, 60), "us")
+        body = [r.randrange(256) for _ in range(r.randrange(1, 9))]
+        for p in (usb.token(usb.IN, 5, 1), usb.data(usb.DATA0, body), [usb.pid(usb.ACK)]):
+            said += [FIRST | p[0], *p[1:]]
+            await line.say(p)
+            await Timer(3 * line.bit, "ps")
+        await Timer(r.randrange(100, 900), "us")
+        yield
+
+
+async def ethernet_talks(c, r, w, said):
+    c.set_uio(w[0], 0)
+    t = eth.Talker(lambda v: c.set_uio(w[0], v), error=r.uniform(-1e-4, 1e-4), jitter=3000, seed=r.random())
+    yield "ethernet", None, w[0], None, 0
+    while True:
+        await t.pulse()
+        await Timer(r.randrange(20, 200), "us")
+        body = [r.randrange(256) for _ in range(r.randrange(20, 90))]
+        said += [a | b << 8 for a, b in zip(body[:14:2], body[1:14:2])]
+        await t.send(eth.packet(body))
+        await Timer(r.randrange(20, 200), "us")
+        yield
+
+
+async def jtag_talks(c, r, w, said):
+    b = board(c, w)
+    part = r.getrandbits(32) & ~0xFFF | r.choice([0x477, 0x093, 0x041, 0x0DD])
+    dev = jtag.Tap(b, 4, part)
+    ctrl = jtag.Controller(b, r.choice([0.25, 1, 4]))
+    cocotb.start_soon(dev.run())
+    yield "jtag", w[jtag.TCK], w[jtag.TMS], w[jtag.TDO] + 20, 0
+    while True:
+        await ctrl.reset()
+        assert await ctrl.dr(0, 32) == part
+        said += [part & 0xFFFF, part >> 16]
+        await Timer(r.randrange(1, 300), "us")
+        yield
+
+
+async def swd_talks(c, r, w, said):
+    b = board(c, w)
+    dev = swd.Target(b)
+    probe = swd.Probe(b, r.choice([0.25, 1, 4]))
+    cocotb.start_soon(dev.run())
+    yield "swd", w[swd.CLK], w[swd.DIO], None, 0
+    first = True
+    while True:
+        if first:
+            await probe.switch()
+            assert await probe.get(0, 0) == (swd.OK, dev.idcode)
+            said += [FIRST | 0x25, dev.idcode & 0xFFFF, dev.idcode >> 16]
+            first = False
+        v = r.getrandbits(32) & ~0xFF
+        assert await probe.put(0, 8, v) == swd.OK
+        said += [FIRST | 0x0D, v & 0xFFFF, v >> 16]
+        await probe.send(0, 8)
+        await Timer(r.randrange(1, 300), "us")
+        yield
