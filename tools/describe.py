@@ -707,8 +707,6 @@ def reply(m):
 
 def controller(m):
     s, c = m.s, m.code
-    if s.reply:
-        m.play(m.speed)
     if s.code == "clock":
         clocked(m)
         return
@@ -835,17 +833,17 @@ def hear_reply(m, off):
     """a controller gets an answer, `off` tells how far its last event stands behind a last bit"""
     s, c = m.s, m.code
     a, b = s.after
-    m.op("mode tape")
+    m.op("mark uio0")               # play starts anew from here
+    m.path.append(("turn", c.T if s.code == "clock" else (a - 0.25) * c.t - off))
+    m.op(f"rewind {m.speed}", "mode tape")
     m.have["mode"] = "tape"
     if s.code == "clock":
-        m.path.append(("turn", c.T))
         m.broken("broken")
         m.wire(**{"in": c.hear_on, "ck": c.watch})
         c.lead(None)
         for k in chunks(max(a - 1, 0)):
             m.hear(f"do {k} {{ {c.take}: }}", k * c.t)
     else:
-        m.path.append(("turn", (a - 0.25) * c.t - off))
         window = (b + 1) * c.t + c.late - off
         n = ceil(window / WINDOW)
         m.wire(**{"in": c.hear_on, "ck": c.hear_on})
@@ -872,6 +870,7 @@ def hear_reply(m, off):
     c.finish()
     if s.select and c.tail > c.t:
         m.hear("do 1 { p: }", c.tail)
+    m.mode()                        # a slow host stops no time on tape
     m.op("push 1, zero", note="a good answer, its values follow")
     m.path.append(("push",))
     m.tell(s.reply)
