@@ -126,7 +126,8 @@ def edges(where):
     def root(text):
         return subprocess.run(["/usr/bin/sudo", "sh", "-c", text]).returncode == 0
     if not root(f"modprobe gpio-sim && mkdir -p {at}/bank/line3 && echo 28 > {at}/bank/num_lines && "
-                f"echo pinctrl-rp1 > {at}/bank/label && echo 1 > {at}/live && chmod a+rw /dev/gpiochip*"):
+                f"echo pinctrl-rp1 > {at}/bank/label && echo 1 > {at}/live && sleep 1 && udevadm settle && "
+                "chmod a+rw /dev/gpiochip*"):
         print("no gpio-sim in this kernel, so edges were not tried")
         return
     pull = glob.glob("/sys/devices/platform/gpio-sim.*/gpiochip*/sim_gpio3/pull")[0]
