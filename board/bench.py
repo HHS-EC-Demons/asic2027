@@ -9,7 +9,6 @@ import json
 import os
 import platform
 import random
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -32,17 +31,18 @@ class Log:
         print(f"{time.time() - self.start:9.3f} [{self.name}]", *words, file=self.file, flush=True)
 
 
-def options():
+def options(names):
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--only", help="names of checks to run, commas between")
     p.add_argument("--list", action="store_true", help="show all checks with their rules and stop")
+    p.add_argument("--board", choices=names, help="needed only without a bitstream from pack.py")
     p.add_argument("--port", help="serial device of a board, found by itself if left out")
     p.add_argument("--bit", help="bitstream to load, else one which came with this file")
     p.add_argument("--loaded", action="store_true", help="board holds our bitstream already")
     p.add_argument("--seed", type=int, help="number behind all random data, else from clock")
     p.add_argument("--log", help="name of raw log")
     p.add_argument("--model", nargs=2, metavar=("WORLD", "WIRES"),
-                   help="simulation of a netlist instead of a board, WIRES is chicago or desk")
+                   help="simulation of a netlist instead of a board, WIRES is chicago, adelaide or desk")
     return p.parse_args()
 
 
@@ -54,51 +54,99 @@ def info():
         return {}
 
 
-def load(log, path):
-    """bitstream into memory of an fpga, its flash stays as it was"""
-    about = info()
+# ---- bitstreams go into memory of an fpga, its flash stays as it was
+
+def run(log, *words):
+    """a command with its last lines in our log, gives its code and its text"""
+    try:
+        p = subprocess.run(words, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    except FileNotFoundError:
+        log("no command", words[0])
+        return 127, ""
+    text = p.stdout.decode(errors="replace").replace("\r", "\n")
+    log("command", *words, "gave", p.returncode, *[repr(t) for t in text.splitlines()[-6:]])
+    return p.returncode, text
+
+
+def load_digilent(log, board, path):
+    """arty and basys 3 over usb"""
+    code = run(log, "openFPGALoader", "-b", board, path)[0]
+    if code == 127:
+        raise line.Lost("openFPGALoader is missing, install it or load this board yourself and add --loaded")
+    return code == 0 or run(log, "sudo", "-n", "openFPGALoader", "-b", board, path)[0] == 0
+
+
+def load_acorn(log, _, path):
+    """an m.2 card beside a raspberry pi 5, in steps its public bench asks for"""
+    with open("/proc/cmdline") as f:
+        words = f.read().split()
+    if any(w.startswith(("console=ttyAMA0", "console=serial0")) for w in words):
+        raise line.Lost("kernel messages use serial line of this card, which could stop this computer, take another board")
+    if run(log, "fuser", "/dev/ttyAMA0")[0] == 0:
+        raise line.Lost("another visitor uses /dev/ttyAMA0, take another board")
+    card = "/sys/bus/pci/devices/0001:01:00.0"
+    if os.path.exists(card):
+        with open(f"{card}/vendor") as f:
+            vendor = f.read().strip()
+        if vendor not in ("0x1e24", "0x10ee"):
+            raise line.Lost(f"pcie address of this card belongs to {vendor}, take another board")
+        run(log, "sudo", "-n", "sh", "-c", f"echo 1 > {card}/remove")
+        if os.path.exists(card):
+            raise line.Lost("card is still on its pcie bus, press reset and start again")
+    chips = [t.split()[0] for t in run(log, "sudo", "-n", "gpiodetect")[1].splitlines() if "pinctrl-rp1" in t]
+    if chips and os.path.realpath("/dev/gpiochip0") != f"/dev/{chips[0]}":
+        run(log, "sudo", "-n", "ln", "-sfn", f"/dev/{chips[0]}", "/dev/gpiochip0")
+    code, text = run(log, "openFPGALoader", "--cable", "libgpiod", "--pins", "10:9:11:8", path)
+    for g in ("8", "9", "10", "11"):
+        run(log, "sudo", "-n", "pinctrl", "set", g, "ip", "pd")
+    return code == 0 and "done 1" in text
+
+
+LOADERS = {"arty": load_digilent, "basys3": load_digilent, "acorn": load_acorn}
+
+
+def load(log, board, path):
     if path:
         with open(path, "rb") as f:
             data = f.read()
     else:
-        data = checks.asset("arty.bit")
+        data = checks.asset("board.bit")
     digest = hashlib.sha256(data).hexdigest()
     log("bitstream", len(data), "bytes, sha256", digest)
-    log("build", json.dumps(about))
-    if not path and about.get("sha256") != digest:
+    if not path and info().get("sha256") != digest:
         raise line.Lost("bitstream is damaged, take a new copy of this file")
-    if not shutil.which("openFPGALoader"):
-        raise line.Lost("openFPGALoader is missing, install it or load arty.bit yourself and add --loaded")
     with tempfile.NamedTemporaryFile(suffix=".bit") as f:
         f.write(data)
         f.flush()
-        for first in ([], ["sudo", "-n"]):
-            p = subprocess.run([*first, "openFPGALoader", "-b", checks.BOARDS[1]["load"], f.name],
-                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-            text = p.stdout.decode(errors="replace").replace("\r", "\n")
-            log(*first, "openFPGALoader gave", p.returncode, *[repr(t) for t in text.splitlines()[-6:]])
-            if p.returncode == 0:
-                break
-        else:
+        begin = time.time()
+        if not LOADERS[board](log, board, f.name):
             raise line.Lost("openFPGALoader could not load this board, its last lines are in our log")
+    log("loaded in", round(time.time() - begin, 1), "s")
     time.sleep(1)
 
 
-def connect(log, args):
-    """a board or a simulation of one, and a Raspberry Pi if there is one"""
+# ---- a board or a simulation of one, and a raspberry pi if there is one
+
+def simulated(world, wires):
+    sys.path.insert(0, os.path.join(checks.HERE, "sim"))
+    import model
+    with open(os.path.join(os.path.dirname(world) or ".", "pads.h")) as f:
+        pads = {t.split()[3]: int(t.split()[5][:-1]) for t in f if " P_" in t}
+    first = max(pads["P_pmod"], pads["P_spare"])
+    w = model.World(world, getattr(model, wires)(first))
+    here = {"chicago": (2, 3), "adelaide": (4, 3)}.get(wires)
+    return model.Port(w), here and model.Pi(w, *here)
+
+
+def connect(log, args, board):
     if args.model:
-        sys.path.insert(0, os.path.join(checks.HERE, "sim"))
-        import model
-        with open(os.path.join(os.path.dirname(args.model[0]) or ".", "pads.h")) as f:
-            first = next(int(t.split()[-1][:-1]) for t in f if " P_pmod " in t)
-        world = model.World(args.model[0], getattr(model, args.model[1])(first))
-        return model.Port(world), model.Pi(world) if args.model[1] == "chicago" else None
+        return simulated(*args.model)
     here = pi.found()
     if here:
         here.free()         # no wire may be driven from two sides while a board loads
     if not args.loaded:
-        load(log, args.bit)
-    path = args.port or next(iter(line.ports()), None)
+        load(log, board, args.bit)
+    path = args.port or ("/dev/ttyAMA0" if board == "acorn" else next(iter(line.ports()), None))
     if not path:
         raise line.Lost("no serial device found, plug a board in or name one with --port")
     log("serial device", path)
@@ -110,8 +158,32 @@ def table(rows):
     return "\n".join("  ".join([r[0].ljust(wide[0]), r[1].ljust(wide[1]), r[2]]).rstrip() for r in rows)
 
 
+def one(log, state, entry, seed):
+    """result of one check, a skipped or failed one with its reason"""
+    name, rule, with_pi, real, check = entry
+    log.name = name
+    log("rule", rule)
+    try:
+        if with_pi and not state.pi:
+            raise checks.Skip("no Raspberry Pi")
+        if real and not state.real:
+            raise checks.Skip("needs a real Raspberry Pi")
+        state.rnd = random.Random(f"{seed} {name}")
+        got = "passed", check(state)
+    except checks.Skip as e:
+        got = "skipped", str(e)
+    except checks.Fail as e:
+        got = "failed", str(e)
+    except Exception as e:
+        log(traceback.format_exc())
+        got = "failed", f"{type(e).__name__}, {e}"
+    log("result", *got)
+    return name, *got
+
+
 def main():
-    args = options()
+    names = [b["name"] for b in checks.BOARDS.values()]
+    args, about = options(names), info()
     if args.list:
         print(table([("check", "needs", "rule")] + [
             (name, "Raspberry Pi" if with_pi else "", rule) for name, rule, with_pi, _, _ in checks.CHECKS]))
@@ -120,8 +192,9 @@ def main():
     unknown = [n for n in only or [] if n not in [c[0] for c in checks.CHECKS]]
     if unknown:
         sys.exit(f"no check has name {unknown[0]}, look at --list")
+    board = args.board or about.get("board", "arty")
     now = datetime.datetime.now(datetime.timezone.utc)
-    log = Log(args.log or f"bench_{now:%Y%m%d_%H%M%S}.log")
+    log = Log(args.log or f"bench_{board}_{now:%Y%m%d_%H%M%S}.log")
     kind = "SIMULATION of a netlist, no hardware" if args.model else "HARDWARE"
     if "pts" in (args.port or ""):
         kind = "TEST of this script, no hardware"
@@ -131,55 +204,40 @@ def main():
         code = checks.asset("__main__.py" if name == "bench.py" and os.path.isfile(checks.HERE) else name)
         log("script", name, "sha256", hashlib.sha256(code).hexdigest())
     seed = args.seed if args.seed is not None else int(time.time())
-    log("seed", seed)
+    log("build", json.dumps(about), "seed", seed)
     rows, here = [], None
     try:
-        port, here = connect(log, args)
+        port, here = connect(log, args, board)
         if here and here.real:
             log(here.name, "called", platform.node())
             here.enable()
-        bench = line.Bench(port).hello()
-        run = checks.Run(bench, here, random.Random(seed), log)
-        run.commit = os.environ.get("COMMIT") or info().get("commit")
-        log("board", run.board["name"], "raspberry pi", here.name if here else "none")
-        print(f"{kind}, {run.board['name']}, {here.name if here else 'no Raspberry Pi'}", flush=True)
-        for name, rule, with_pi, real, check in checks.CHECKS:
-            if only and name not in only and name not in ("who", "wires"):
+        bauds = sorted({b["baud"] for b in checks.BOARDS.values()},
+                       key=lambda v: v != checks.BOARDS[names.index(board) + 1]["baud"])
+        bench = line.Bench(port).hello(bauds)
+        state = checks.Run(bench, here, random.Random(seed), log)
+        state.commit = os.environ.get("COMMIT") or about.get("commit")
+        log("board", state.board["name"], "raspberry pi", here.name if here else "none")
+        print(f"{kind}, {state.board['name']}, {here.name if here else 'no Raspberry Pi'}", flush=True)
+        for entry in checks.CHECKS:
+            if only and entry[0] not in (*only, "who", "wires"):
                 continue
-            log.name = name
-            log("rule", rule)
             begin = time.time()
-            try:
-                if with_pi and not here:
-                    raise checks.Skip("no Raspberry Pi")
-                if real and args.model:
-                    raise checks.Skip("needs a real Raspberry Pi")
-                run.rnd = random.Random(f"{seed} {name}")
-                got = "passed", check(run)
-            except checks.Skip as e:
-                got = "skipped", str(e)
-            except checks.Fail as e:
-                got = "failed", str(e)
-            except Exception as e:
-                log(traceback.format_exc())
-                got = "failed", f"{type(e).__name__}, {e}"
-            log("result", *got)
-            rows.append((name, *got))
-            print(table([(name.ljust(12), got[0].ljust(7), f"{got[1]}, {time.time() - begin:.0f} s")]), flush=True)
-            if got[0] == "failed":
-                bench.hello()       # stops this run if our bridge is gone
+            rows.append(one(log, state, entry, seed))
+            name, result, text = rows[-1]
+            print(f"{name:13} {result:8} {text}, {time.time() - begin:.0f} s", flush=True)
+            if result == "failed":
+                bench.hello(bauds)      # stops this run if our bridge is gone
         if args.model:
             log("wires fought, longest clocks, where, bad serial bytes", port.world.do("faults"))
-        run.fresh()
+        state.fresh()
         port.close()
     except (line.Lost, OSError) as e:
         log("stopped", traceback.format_exc())
         rows.append(("run", "failed", f"stopped, {e}"))
     finally:
-        if here:
+        if here and here.real:
             here.free()
-            if here.real:
-                here.back()
+            here.back()
     count = {k: sum(r[1] == k for r in rows) for k in ("passed", "failed", "skipped")}
     log.name = "end"
     for row in [("check", "result", "measured"), *rows]:

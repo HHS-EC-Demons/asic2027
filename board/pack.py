@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """one file with script, programs and bitstream, so a board needs nothing else
 
-usage pack.py arty.bit khz out.pyz
+usage pack.py board bitstream khz out.pyz
 """
 
 import hashlib
@@ -17,12 +17,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def main():
-    bit, khz, out = sys.argv[1:]
+    board, bit, khz, out = sys.argv[1:]
     with open(bit, "rb") as f:
         data = f.read()
     commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=HERE, stdout=subprocess.PIPE, text=True,
                             check=True).stdout.strip()
-    build = {"board": "arty a7 35t", "commit": commit[:8], "khz": int(khz), "sha256": hashlib.sha256(data).hexdigest(),
+    build = {"board": board, "commit": commit[:8], "khz": int(khz), "sha256": hashlib.sha256(data).hexdigest(),
              "run": os.environ.get("GITHUB_RUN_ID")}
     with open(out, "wb") as f:
         f.write(b"#!/usr/bin/env python3\n")
@@ -33,10 +33,8 @@ def main():
             z.write(os.path.join(HERE, "..", "tools", "asm.py"), "asm.py")
             for name in checks.PROGRAMS:
                 z.write(os.path.join(HERE, "..", "programs", f"{name}.s"), f"programs/{name}.s")
-            z.writestr("arty.bit", data)
+            z.writestr("board.bit", data)
             z.writestr("build.json", json.dumps(build))
-    with open(os.path.join(os.path.dirname(out), "build.json"), "w") as f:
-        json.dump(build, f)
     os.chmod(out, 0o755)
     print(json.dumps(build), os.path.getsize(out), "bytes")
 
