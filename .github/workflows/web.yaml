@@ -18,7 +18,7 @@ concurrency:
 env:
   EMSDK: 7.0.5
   PLAYWRIGHT: 1.66.1
-  PACK: 52075771257 # pack run which our page takes chip and layout from
+  PACK: 52342790793 # pack run which our page takes chip and layout from
 
 jobs:
   site:
