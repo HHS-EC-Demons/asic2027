@@ -77,6 +77,8 @@ def save(module, folder):
             raise SystemExit(f"{module} gave no results, {ran.stderr[-300:]}")
         rows, start, cases = changes(f"{tmp}/pads.vcd"), 0.0, {}
         for c in ElementTree.parse(f"{tmp}/results.xml").iter("testcase"):
+            if not c.get("sim_time_ns"):        # a skipped case
+                continue
             end = start + float(c.get("sim_time_ns"))
             cases[c.get("name")] = [[round(t - start, 1), v] for t, v in rows if start <= t < end]
             start = end
