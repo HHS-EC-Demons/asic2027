@@ -35,13 +35,13 @@ LONG ?=
 SIM ?= readback
 
 # checks of one simulation each, so four of these run at once
-core := memory,clock,loop,edges,flash,phy,i2c,spi
+core := memory,clock,loop,edges,flash,silent,phy,i2c,spi
 serial := serial,formats,rate,eeprom,flash-copy
 names := names
 nine := nine,reply
 played := played
 digits := digits,listen,capture,jtag
-desk := loop,flash,usb,ps2
+desk := loop,flash,silent,usb,ps2
 SIMS := core serial names nine played digits $(filter desk,$(WIRES))
 
 # a table, and all of its raw log if a check failed
@@ -79,7 +79,7 @@ build/waves.json: sim/waves.py $(wildcard ../test/*.py)
 	mkdir -p build
 	python3 -B $< $@
 
-$(PACK): $(B)/board.bit build/waves.json pack.py bench.py checks.py line.py pi.py
+$(PACK): $(B)/board.bit build/waves.json pack.py bench.py checks.py draw.py line.py pi.py
 	python3 -B pack.py $(BOARD) $< $(KHZ) $@
 
 # a number for each pad
