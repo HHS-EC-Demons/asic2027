@@ -679,3 +679,78 @@ def reply(m):
     c.begin(ahead, drive=total - c.tail - c.ahead > c.t)
     m.frame(s.reply)
     c.end(True)
+
+
+def controller(m):
+    s, c = m.s, m.code
+    if s.reply:
+        m.play(m.speed)
+    if s.code == "clock":
+        clocked(m)
+        return
+    if s.select:
+        m.wire(out=m.wired("uio", "select"))
+        m.drive(f"do 1 {{ now: {'d0' if s.select[0] else 'd1'} }}", None)
+    m.wire(out=c.talk_on)
+    m.drive(f"do 1 {{ now: {c.rest} }}", None)
+    m.label("next", "a host gives values of one frame")
+    m.fetch()
+    if s.reply:
+        m.label("rest", "a line rests so long before a frame")
+        m.op("mov h, rest")
+        c.quiet(s.gap + c.still()[1] + 0.5)
+        m.path.append(("free",))
+    else:
+        m.mode()
+        m.path.append(("free",))
+        m.pause(s.gap * c.t + 30)
+    m.ready(s.send)
+    m.mode()
+    if s.select:
+        high, lead, lag = s.select
+        m.wire(out=m.wired("uio", "select"))
+        m.drive(f"do 1 {{ now: {'d1' if high else 'd0'} }}", None)
+        c.begin(max(round(lead * c.t), c.ahead + 26))
+    else:
+        m.drive("do 1 { now: }", None)
+        c.begin(c.ahead + 26)
+    m.frame(s.send)
+    off = c.end(m.shared)
+    if s.reply:
+        hear_reply(m, off)
+    else:
+        if off < 0:
+            m.pause(-off)
+        m.op("push 1, zero")
+    m.label("over")
+    if s.select:
+        m.mode()
+        m.wire(out=m.wired("uio", "select"))
+        m.pause((lag + 1) * c.t + 20, "d0" if high else "d1")
+    m.op("jmp next")
+
+
+def clocked(m):
+    """a controller which drives a clock, one thread for bits and one for clock and select"""
+    s, c = m.s, m.code
+    m.op("spawn clock")
+    m.label("next", "a host gives values of one frame")
+    m.fetch()
+    pulses(m)
+    m.wire(ck=m.wired("uio", "clock"), out=c.talk_on)
+    m.mode(*c.tx())
+    m.ready(s.send)
+    m.op("push 4, y", note="our clock starts")
+    m.path.append(("free",))
+    m.give(s.send, due=None)
+    if s.reply:
+        leave = "dz" if m.shared else c.rest
+        m.drive(f"do 1 {{ {c.shift}: {leave} ; {c.take}: }}" if s.after[0] else f"do 1 {{ {c.take}: }}",
+                c.T if s.after[0] else c.T // 2)
+        hear_reply(m, 0)
+    else:
+        m.drive(f"do 1 {{ {c.take}: }}", c.T // 2)
+        m.op("push 1, zero")
+    m.label("over", "our clock has stopped")
+    m.op("pull y, 5", "jmp next")
+    clock(m)
