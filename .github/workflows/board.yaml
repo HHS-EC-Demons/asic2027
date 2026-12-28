@@ -13,9 +13,13 @@ env:
   SUM: 528be116e0409f1f5bd598a309bbae329959d6636381f6a293a097ab0e3b7a98
 
 jobs:
-  arty:
+  board:
     runs-on: ubuntu-26.04
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        name: [arty, acorn]
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
@@ -32,25 +36,26 @@ jobs:
           sudo apt-get update -qq && sudo apt-get install -y -qq openocd > /dev/null
           openocd --version 2>&1 | head -1
       - name: build and simulate
-        run: make -C board -j 4 -k -O
+        run: make -C board -j 4 -k -O BOARD=${{ matrix.name }}
       - name: size and speed
         if: always()
+        working-directory: board/build/${{ matrix.name }}
         run: |
-          cat board/build/cells.txt
-          grep -iE "warning|Max frequency|RAMB|SLICE" board/build/pnr.log | sort | uniq -c | sort -rn | head -40
-          ls -l board/build && sha256sum board/build/arty.bit
+          cat cells.txt
+          grep -iE "warning|Max frequency|RAMB|SLICE" pnr.log | sort | uniq -c | sort -rn | head -40
+          ls -l . && sha256sum board.bit
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: bench
-          path: board/build/bench.pyz
+          name: bench_${{ matrix.name }}
+          path: board/build/${{ matrix.name }}/bench_${{ matrix.name }}.pyz
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: details
+          name: details_${{ matrix.name }}
           path: |
-            board/build/*.log
-            board/build/*.txt
-            board/build/report.json
-            board/build/arty.json
-            board/build/arty.fasm
+            board/build/*/*.log
+            board/build/*/*.txt
+            board/build/*/report.json
+            board/build/*/net.json
+            board/build/*/net.fasm
