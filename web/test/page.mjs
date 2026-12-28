@@ -2,6 +2,9 @@
 import { SAMPLES } from "../number.js";
 import { end, fault, home, launch, loads, measure, open, shoot, start } from "./site.mjs";
 
+const NOT = "Not a single digit number. Press Clear, then draw a number from 0 to 9.";
+const SCRAWL = [[[0.1, 0.1], [0.45, 0.9], [0.9, 0.05]], [[0.25, 0.15], [0.75, 0.75]], [[0.7, 0.1], [0.3, 0.8]]];
+
 const read = (page) => page.waitForFunction(() => !["busy", undefined].includes(document.body.dataset.state), null, { timeout: 120000 });
 
 // where a drawing lies in our window, since our pad is part of a sheet over our 3D world
@@ -13,13 +16,13 @@ const spots = (strokes) => {
   }));
 };
 
-// draws one of our own numbers, by mouse or by finger
-async function draw(page, digit, finger) {
+// draws some lines, by mouse or by finger
+async function draw(page, strokes, finger) {
   const touch = finger && await page.context().newCDPSession(page);
   const tell = (type, ...points) => touch.send("Input.dispatchTouchEvent", { type, touchPoints: points.map(([x, y]) => ({ x, y })) });
   const [move, down, up] = finger ? [(at) => tell("touchMove", at), (at) => tell("touchStart", at), () => tell("touchEnd")]
     : [(at) => page.mouse.move(...at), (at) => page.mouse.move(...at).then(() => page.mouse.down()), () => page.mouse.up()];
-  for (const [first, ...rest] of await page.evaluate(spots, SAMPLES[digit])) {
+  for (const [first, ...rest] of await page.evaluate(spots, strokes)) {
     await down(first);
     for (const at of rest) await move(at);
     await up();
@@ -47,12 +50,22 @@ async function send(page, name, digit, how, first) {
     await page.focus("#pad");
     for (const key of [String(digit), "Enter"]) await page.keyboard.press(key);
   } else {
-    await draw(page, digit, how === "finger");
+    await draw(page, SAMPLES[digit], how === "finger");
     await page.click("#send button:last-child");
   }
   await read(page).catch(() => fault(`${name} gave no answer`));
   const answer = await page.textContent("#answer");
   if (answer !== `Our chip read ${digit}` || await page.evaluate(() => document.body.dataset.right !== "true")) fault(`${name} said ${answer} for a ${digit}`);
+  console.log(`${name}, ${answer} from a ${how}`);
+}
+
+// a drawing which is no digit gets no number
+async function scrawl(page, name, how) {
+  await draw(page, SCRAWL, how === "finger");
+  await page.click("#send button:last-child");
+  await read(page).catch(() => fault(`${name} gave no answer to a scribble`));
+  const answer = await page.textContent("#answer");
+  if (answer !== NOT) fault(`${name} said ${answer} for a scribble`);
   console.log(`${name}, ${answer} from a ${how}`);
 }
 
@@ -181,6 +194,14 @@ await Promise.all([["wide", 1280, 760, "uart", 7, "mouse"], ["phone", 390, 844, 
   await page.focus("#more a");
   if (await page.evaluate(() => scrollY < innerHeight * 6)) fault(`${size} hides its links from a keyboard`);
   for (const bad of await page.evaluate(room)) fault(`${size} word of guess ${bad}`);
+  await visit(0);
+  await scrawl(page, `${size} ${kind}`, how);
+  const left = await page.evaluate(() => [document.getElementById("scene").stage.words.all[4][0].text.replaceAll("\n", " "), document.getElementById("left").textContent]);
+  if (left.some((text) => text !== "No number fits, so all ten drop out")) fault(`${size} says of a scribble ${left}`);
+  for (const i of [5, 6]) {
+    await visit(i);
+    await shoot(page, `front-${size}-none-${i}`, false);
+  }
   const before = await visit(0);
   await page.evaluate(forget);
   const light = [before, await visit(0)].map((a) => a.light.toFixed(1)), lid = await page.evaluate(late), { large } = await visit(2);
@@ -210,7 +231,9 @@ await page.click("#send button:last-child");
 const hint = await page.textContent("#answer");
 if (hint !== "Draw a number first, then press Send." || !(await page.evaluate(() => document.getElementById("answer").offsetWidth > 99))) fault(`empty pad said ${hint}`);
 
-// two digits side by side get a hint, and a mere touch changes nothing
+await scrawl(page, "plain", "mouse");
+
+// two digits side by side are no single digit, and a mere touch changes nothing
 const pad = await page.locator("#pad").boundingBox(), pen = async (...path) => {
   for (const [i, [x, y]] of path.entries()) {
     await page.mouse.move(pad.x + pad.width * x, pad.y + pad.height * y, { steps: 5 });
@@ -225,8 +248,7 @@ const one = await ink();
 await pen([0.8, 0.3]);
 if (await ink() !== one) fault("a touch leaves a dot");
 await pen([0.7, 0.2], [0.7, 0.8]);
-await page.waitForSelector('[data-state="failed"]', { timeout: 20000 }).catch(() => fault("two digits get no hint"));
-const two = await page.textContent("#answer");
-if (!two.startsWith("Our chip reads one digit at a time.")) fault(`two digits gave ${two}`);
+const said = (text) => document.getElementById("answer").textContent === text;
+await page.waitForFunction(said, NOT, { timeout: 20000 }).catch(async () => fault(`two digits gave ${await page.textContent("#answer")}`));
 await plain.close();
 end("front page works");
