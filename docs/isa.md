@@ -136,14 +136,16 @@ Shared words 0 to 127 are free, 128 to 255 hold queues, 256 to 479 hold private 
 
 | Instruction | Effect |
 |---|---|
-| `fork 8` | become 8 copies, `x` holds 0 to 7, `late` is clear, blocks until 7 slots are free and a burst ends |
-| `spawn a` | start an unrelated thread at `a` with `x` 1 and a copy of all else but `late` and pending pin changes |
+| `fork 8` | become 8 copies, `x` holds 0 to 7, `late` is clear in new ones, blocks until 7 slots are free and a burst ends |
+| `spawn a` | start an unrelated thread at `a` with `x` 1 and a copy of all else but `late` and pending pin changes, blocks until a slot is free and a burst ends |
 | `claim x == 5` | also `!=` `<` `>=` `set` `clear` |
 | `fail` | a claim nothing can meet |
 | `cut` | remove all rivals, unless a claim of its own burst fails on that clock |
 | `solo` | block until alone |
 
-A thread issues again 10 clocks after its `fork` or `spawn`, or up to 26 when other threads need every clock, and new threads issue 3 clocks after that.
+A thread issues again 10 clocks after its `fork` or `spawn`, and new threads issue 3 clocks after that. When other threads need every clock either may take up to 26. A private page belongs to a slot, so a new thread finds old words in its own.
+
+A start by a host goes before any `fork` or `spawn`. Of those which could go but for copies of another, one goes after at most 13 others, in slot order.
 
 If a copy fails while rivals remain, it ends. If every remaining copy fails on one clock, one in lowest slot goes on at `h` with none of its pending pin changes. A lone thread that fails also goes on at `h`. A `claim` that fails beside a stream does so while that stream runs on.
 
@@ -229,12 +231,12 @@ Host is an SPI controller in mode 0, high bit first, at most one eighth of clk, 
 | 0x9t | read registers of thread t | register | any |
 | 0xA0 | write polynomials | half word | slot 0 low, slot 0 high, slot 1 low, slot 1 high |
 
-A start takes a free slot. Its thread begins with `x` 0, no wires, `mode` 0, no guard and an empty `io`, while `y`, `z`, `p`, `q` and `h` keep what a last thread left in that slot. With none free a start stays pending until one is, and any command but a status read drops a pending start. Slots 14 and 15 do not exist, and reading registers of one returns those of slot 0.
+A start takes a free slot. Its thread begins with `x` 0, no wires, `mode` 0, no guard and an empty `io`, while `y`, `z`, `p`, `q` and `h` keep what a last thread left in that slot. With none free a start stays pending until one is, and any command but a status read or a next word of its frame drops a pending start. Slots 14 and 15 do not exist, and reading registers of one returns those of slot 0. A host reads `h`, `mode` and `guard` as 0.
 
-Queue status holds a bit for each queue with room in bits 15 to 8, and for each queue with a word in bits 7 to 0. A push to a full queue drops its word, and a frame that ends inside a pulled word loses this word. Reading word irq clears irq.
+Queue status holds a bit for each queue with room in bits 15 to 8, and for each queue with a word in bits 7 to 0. A push by a host to a full queue drops its word, and a frame that ends inside a pulled word loses this word. Reading word irq clears irq.
 
 Tape status holds bit 11 input lost, bit 10 play is live, bit 9 mark still valid, and next word number in bits 8 to 0.
 
 Data addresses 0x200 to 0x3FF reach tape. A tape word holds new levels in bits 15 to 12, and bits 10 to 0 count clocks since last change, times 64 when bit 11 is set.
 
-Each word read takes 24 clocks of sck. First 8 return zeros and a flag bit last, and 16 data bits follow. Flag and data are 0 when a queue was empty. Threads go first at data memory, but a host gets each of its words within 3 clocks. Tape has no such rule, so flag is 0 when its wires changed on every clock since a word of it began.
+Each word read takes 24 clocks of sck. First 8 return zeros and a flag bit last, and 16 data bits follow. Flag and data are 0 when a queue was empty. Threads go first at data memory, but a host gets each of its words within 3 clocks. Tape has no such rule, so flag is 0 and data means nothing when its wires changed on every clock since a word of it began, and a write there may get lost.
