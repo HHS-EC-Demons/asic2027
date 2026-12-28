@@ -217,9 +217,10 @@ again:  ld x, [my+8]            # a reader starts from a first bit
         rewind 8
         jr z
 
-name:   cut                     # y is a name, told once
-        ld x, [ROUND]
+name:   ld x, [ROUND]           # y is a name, told once
         beq x, 0, known
+        claim y < 10            # jtag adds 8 or more if an id was none
+        cut
         push 1, y
         ld x, [my+1]
         push 1, x
@@ -264,6 +265,13 @@ ones:   add y, 1                # swd and jtag both begin with ones
         do 1 { rise: get }
         bset io, 0, ones
         blt y, 6, debug
+        bclr y, 15, zeros
+        and y, 0xff8            # these came behind an id, and three or more leave no name
+        or y, 6
+        jal z, name
+        mov h, scan
+        mov z, 2
+        jal y, tell
 zeros:  do 1 { rise: get }      # then come zeros and a one
         bclr io, 0, zeros
         do 2 { rise: get }
@@ -359,11 +367,9 @@ shift:  mode lsb tape
         or z, q
         claim z != 0            # nor does an id end in zeros
         st z, [my+8]
-        mov y, 6
-        jal z, name
-        mov h, scan
-        mov z, 2
-        jal y, tell
+        mov y, 0x8004           # ones on tms tell if this was an id
+        dec x, scan
+        add y, 8                # no maker has number 0
 scan:   guard off
         ld x, [my+1]
         shr pins, x, 5
@@ -519,23 +525,20 @@ ended:  mov h, rest
         bset io, 0, rest        # stop
         jmp once                # start again
 
-spi:    mov y, 2                # good bytes needed, with a gap between
+spi:    mov y, 3                # frames needed, but two are fine if a first one is long
+        ld x, [QUIET]
+        bne x, 0, bits          # in mid traffic a first byte counts without a look at select
+        dec y, gap              # from rest two frames are enough
 bits:   do 7 { rise: get ; fall: issame }
         mov x, io
         do 1 { rise: }
-        guard off
         beq x, 0, gap           # a quiet wire proves nothing
         beq x, 127, gap
-        dec y, gap
-        mov y, 2
+        dec y, two
+enough: mov y, 2
         jal z, name
         jal z, again
-words:  guard off
-        ld x, [my+1]
-        shl pins, x, 5          # ck is select
-        mode tape
-        do 1 { fall: }
-        jal z, open
+words:  jal z, fell
         mov z, 0x8000
         mov y, eight
 eight:  do 8 { rise: get }
@@ -543,16 +546,23 @@ out:    or z, z, io
         push 1, z
         mov z, 0
         jr y
-gap:    ld x, [my+1]
-        shr z, x, 10
-        and z, 31
-        shl q, x, 5
-        or pins, q, z           # in is clock, ck is select
+two:    bne y, 1, gap
+        bge q, 8191, enough     # select stayed low for so long behind a first byte
+gap:    mov z, bits
+fell:   guard off               # goes on at z once a frame begins
+        ld x, [my+1]
+        shr q, x, 10
+        and q, 31
+        shl x, 5
+        or pins, x, q           # in is clock, ck is select
         mode tape
-        do 1 { rise: }
-        do 1 { now: get ; fall: issame }        # a clock rests between frames
-        mov z, bits
-open:   shr pins, x, 5          # in is data, ck is clock
+        mov p, 1
+        mov q, t
+        do 1 { high: get }
+        sub q, t, q
+        do 1 { fall: issame }   # a clock rests between frames
+        ld x, [my+1]
+        shr pins, x, 5          # in is data, ck is clock
         or guard, x, 96         # select stays low for a whole byte
         ld mode, [my+8]
         jr z

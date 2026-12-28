@@ -32,47 +32,24 @@ jobs:
           name: play
           path: signals/obj/play
 
-  # 13 programs of our library need more than an hour
-  save:
-    runs-on: ubuntu-26.04
-    timeout-minutes: 180
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          submodules: recursive
-      - id: kept
-        uses: actions/cache@v6
-        with:
-          path: pads
-          key: pads-5-${{ hashFiles('src/**', 'test/**', 'tools/**', 'signals/others.py', 'programs/**', '!programs/nine.s') }}
-      - if: steps.kept.outputs.cache-hit != 'true'
-        run: sudo apt-get update && sudo apt-get install -y iverilog
-      - if: steps.kept.outputs.cache-hit != 'true'
-        uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-      - if: steps.kept.outputs.cache-hit != 'true'
-        run: |
-          pip install -r test/requirements.txt
-          python3 signals/others.py save 5/8 pads
-
   play:
     needs: build
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: 6
       matrix:
         task:
-          - replay.py dumps sigrok-test --program pick/four.s --only jtag/
-          - replay.py dumps sigrok-test --program pick/three.s --only jtag/
-          - replay.py dumps sigrok-test --program pick/four.s --only adxl345
-          - replay.py dumps sigrok-test --program pick/four.s --only rfm12
-          - replay.py dumps sigrok-test --program pick/four.s --only cc1101
-          - made.py --program pick/same.s --part 1/3
-          - made.py --program pick/same.s --part 2/3
-          - made.py --program pick/same.s --part 3/3
+          - made.py --program pick/next.s --part 1/4
+          - made.py --program pick/next.s --part 2/4
+          - made.py --program pick/next.s --part 3/4
+          - made.py --program pick/next.s --part 4/4
+          - replay.py dumps sigrok-test --program pick/next.s --only spi/ --part 1/2
+          - replay.py dumps sigrok-test --program pick/next.s --only spi/ --part 2/2
+          - others.py play 1/2 out.csv pads pick/next.s
+          - others.py play 2/2 out.csv pads pick/next.s
+          - replay.py dumps sigrok-test --program pick/next.s --only jtag/
     steps:
       - uses: actions/checkout@v7
       - if: startsWith(matrix.task, 'replay')
@@ -97,16 +74,57 @@ jobs:
         with:
           name: play
           path: signals/obj
+      # wires of each test of our library, saved by others.yaml
+      - if: startsWith(matrix.task, 'others')
+        uses: actions/cache/restore@v6
+        with:
+          path: pads
+          key: pads-1-${{ hashFiles('src/**', 'test/**', 'tools/**', 'signals/others.py', 'programs/**', '!programs/nine.s') }}
+      - if: startsWith(matrix.task, 'others')
+        uses: actions/cache/restore@v6
+        with:
+          path: pads
+          key: pads-2-${{ hashFiles('src/**', 'test/**', 'tools/**', 'signals/others.py', 'programs/**', '!programs/nine.s') }}
+      - if: startsWith(matrix.task, 'others')
+        uses: actions/cache/restore@v6
+        with:
+          path: pads
+          key: pads-3-${{ hashFiles('src/**', 'test/**', 'tools/**', 'signals/others.py', 'programs/**', '!programs/nine.s') }}
+      - if: startsWith(matrix.task, 'others')
+        uses: actions/cache/restore@v6
+        with:
+          path: pads
+          key: pads-4-${{ hashFiles('src/**', 'test/**', 'tools/**', 'signals/others.py', 'programs/**', '!programs/nine.s') }}
+      - if: startsWith(matrix.task, 'others')
+        uses: actions/cache/restore@v6
+        with:
+          path: pads
+          key: pads-5-${{ hashFiles('src/**', 'test/**', 'tools/**', 'signals/others.py', 'programs/**', '!programs/nine.s') }}
+      - if: startsWith(matrix.task, 'others')
+        uses: actions/cache/restore@v6
+        with:
+          path: pads
+          key: pads-6-${{ hashFiles('src/**', 'test/**', 'tools/**', 'signals/others.py', 'programs/**', '!programs/nine.s') }}
+      - if: startsWith(matrix.task, 'others')
+        uses: actions/cache/restore@v6
+        with:
+          path: pads
+          key: pads-7-${{ hashFiles('src/**', 'test/**', 'tools/**', 'signals/others.py', 'programs/**', '!programs/nine.s') }}
+      - if: startsWith(matrix.task, 'others')
+        uses: actions/cache/restore@v6
+        with:
+          path: pads
+          key: pads-8-${{ hashFiles('src/**', 'test/**', 'tools/**', 'signals/others.py', 'programs/**', '!programs/nine.s') }}
       - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
       - run: |
           chmod +x signals/obj/play
           set -- ${{ matrix.task }}
           what=$1; shift
           case $what in
-            replay.py) set -- "$@" --reader nine --rest 0.1 ;;
-            made.py) set -- "$@" --long 1 ;;
+            replay.py) set -- "$@" --reader nine --rest 0.1 --out out.csv ;;
+            made.py) set -- "$@" --long 1 --out out.csv ;;
           esac
-          /usr/bin/python3 -u signals/$what "$@" --out out.csv > log || (tail -20 log; exit 1)
+          /usr/bin/python3 -u signals/$what "$@" > log || (tail -20 log; exit 1)
           cat out.csv
         env:
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
