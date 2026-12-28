@@ -937,9 +937,13 @@ def timing(m, count):
                 return True
         return False
 
-    for _ in range(2):
+    ends = []
+    for _ in range(4):
         now["queue"] = 0
         walk(m.path)
+        ends.append(now["behind"])
+    if ends[-1] > ends[-2] + 1:
+        raise Limit(f"too fast, our program falls {ends[-1] - ends[-2]:.0f} clocks further behind with each frame")
     if now["worst"] * dense > TAPE:
         raise Limit(f"too long, our program falls {now['worst']:.0f} clocks behind and our tape holds {TAPE} level changes")
     return now["worst"]
