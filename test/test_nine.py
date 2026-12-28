@@ -23,6 +23,7 @@ NAMES = [None, "uart", "spi", "i2c", "usb", "ethernet", "jtag", "swd", "ps2", "c
 RATES = [1000000, 921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600,
          500000, 250000, 125000, 100000, 83333]
 FIRST = 0x8000                  # marks a first word of each message
+LONG = 0x4000                   # and an id of 29 bits here
 
 
 class Pins:
@@ -177,18 +178,20 @@ async def ps2_talks(c, r, w, said):
 async def can_talks(c, r, w, said):
     bus = can.Bus()
     rate = r.choice([0, 9, 10, 11, 12, 13])
+    wide = r.random() < 0.5
     a, b = can.Node(bus, RATES[rate], 0.001), can.Node(bus, RATES[rate], -0.001)
     bus.attach(lambda v: c.set_uio(w[0], v))
     cocotb.start_soon(a.run())
     cocotb.start_soon(b.run())
     yield "can", None, w[0], rate, 0
     while True:
-        frame = can.Frame(r.randrange(2048), [r.randrange(256) for _ in range(r.randrange(9))])
+        data = [r.randrange(256) for _ in range(r.randrange(9))]
+        frame = can.Frame(r.randrange(1 << 29 if wide else 1 << 11), data, ext=wide)
         r.choice([a, b]).send(frame)
         n = len(a.sent) + len(b.sent)
         while len(a.sent) + len(b.sent) == n:
             await Timer(5, "us")
-        said += [FIRST | frame.ident, *frame.data]
+        said += [FIRST | (LONG | frame.ident >> 18 if wide else frame.ident), *data]    # first 11 bits of an id
         await Timer(r.randrange(1, 300), "us")
         yield
 

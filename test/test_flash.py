@@ -3,10 +3,10 @@
 import random
 
 import cocotb
-from cocotb.triggers import Timer
+from cocotb.triggers import RisingEdge, Timer
 
 import flash
-from board import Board
+from board import Board, now
 from chip import fresh
 
 ID = [0x01, 0x02, 0x15]
@@ -137,3 +137,33 @@ async def flash_limits(dut, prog):
     dut._log.info(f"LIMIT {prog} {best}")
     assert all(best[name] >= mhz for name, mhz in WANT[prog].items())
     assert best["gap ns"] <= 1400
+
+
+@cocotb.test()
+@cocotb.parametrize(prog=["flash_plain", "flash_guess"])
+async def reply_times(dut, prog):
+    """ns from a last command or address bit until miso carries a reply, at 20 clock phases"""
+    c, b, f, data = await setup(dut, prog, 2)
+    rnd = random.Random(2)
+    took = []
+
+    async def watch(clocks):
+        await b.fall(flash.CS)
+        for _ in range(clocks):
+            await b.rise(flash.SCK)
+        start = now()
+        while not f.driven():
+            await RisingEdge(dut.clk)
+        took.append((now() - start) / 1000)
+
+    for name in ("9f", "05", "03"):
+        took.clear()
+        for _ in range(20):
+            send = CASES[name] + ([rnd.randrange(256)] if name == "03" else [])
+            await Timer(rnd.randrange(16666) + 1, "ps")
+            cocotb.start_soon(watch(8 * len(send)))
+            await f.frame(send, 1)
+        assert len(took) == 20
+        dut._log.info(f"REPLY {prog} {name} {min(took):.0f} to {max(took):.0f} ns")
+        if prog == "flash_guess":
+            assert max(took) <= 125
