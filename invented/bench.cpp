@@ -212,3 +212,62 @@ struct Play {
       if (shared && w.ours[back]) fail("our chip still drives a shared wire after its frame");
     }
   }
+
+  // ---- our chip is a controller ----
+  void serve(Kind kind, int turn, const Values &v) {
+    Values a;
+    vector<Word> words = words_of(s, s.send, v), answer;
+    if (!s.reply.empty()) a = joined(v, answer_to(s, v, memory)), answer = words_of(s, s.reply, a);
+    if (kind == BROKEN) hurt(answer);
+    double on = -1, tol = 0.25 * l.bit;
+    int sel = s.wire("select");
+    Change c;
+    if (sel >= 0) {
+      if (!w.change(sel, seen_select, w.now + budget(), c)) fail("no frame comes");
+      on = c.at;
+      if (turn && on < end + s.gap * l.bit - tol) fail("select rests %.1f bits", (on - end) / l.bit);
+    }
+    if (s.code == "clock") {
+      serve_clocked(kind, turn, on, words, answer);
+    } else {
+      double at;
+      ear->from = std::max(ear->from, mark);
+      if (!ear->start(w.now + budget(), at)) fail("no frame comes");
+      if (on >= 0 && at < on + s.before * l.bit - tol) fail("a frame starts %.1f bits after select", (at - on) / l.bit);
+      if (on < 0 && turn && at < end + s.gap * l.bit - tol) fail("wires rest %.1f bits between frames", (at - end) / l.bit);
+      ear->level = s.rest;
+      Reading r(*ear);
+      compare(r, words, "a frame");
+      end = ear->pos - l.unit;
+      if (!s.reply.empty()) {
+        if (shared) {
+          w.until(end + std::min(1.0, s.soon - 0.25) * l.bit);
+          if (w.ours[back]) fail("our chip still drives a shared wire after its frame");
+        }
+        if (kind != SILENT) {
+          double wait = (s.soon + (s.late - s.soon) * rnd.part()) * l.bit;
+          end = talk(end + wait, back, answer, shared);
+          w.until(end + l.bit);
+        }
+      }
+      mark = w.log[data].size();
+    }
+    if (sel >= 0) {
+      if (!w.change(sel, seen_select, w.now + budget(), c)) fail("select stays on");
+      if (kind == GOOD && c.at < end + s.behind * l.bit - tol) fail("select ends %.1f bits after a frame", (c.at - end) / l.bit);
+      end = c.at;
+    }
+    if (s.reply.empty()) {
+      expect.push_back(0);
+    } else if (kind == GOOD) {
+      expect.push_back(0);
+      host_words(s, s.reply, a, true, expect);
+    } else if (kind == BROKEN) {
+      expect.push_back(1);
+    } else {
+      silent(v);
+    }
+  }
+  Ear *ear = nullptr;
+  size_t mark = 0, seen_select = 0, seen_clock = 0;
+  double budget() const { return 4 * longest * l.bit + 200000; }
