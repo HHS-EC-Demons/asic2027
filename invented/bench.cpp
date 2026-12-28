@@ -149,3 +149,66 @@ struct Play {
     for (auto &x : b) a[x.first] = x.second;
     return a;
   }
+
+  void hear_answer(Kind kind, const vector<Word> &answer) {
+    w.until(end + (shared ? 0.5 * l.bit + 1 : 0));
+    Ear e(w, l, back);
+    double at, last = end + (s.late + 0.25) * l.bit;
+    bool any = e.start(last + (s.code == "manchester" ? l.unit : 0), at);
+    if (kind != GOOD) {
+      if (any) fail("an answer comes to a frame which should get none");
+      return;
+    }
+    if (!any) fail("no answer comes");
+    if (at < end + (s.soon - 0.25) * l.bit || at > last) fail("an answer comes after %.2f bits", (at - end) / l.bit);
+    Reading r(e);
+    compare(r, answer, "an answer");
+    end = e.pos - l.unit;
+    if (shared) {
+      w.until(end + l.bit);
+      if (w.ours[back]) fail("our chip still drives a shared wire one bit after its frame");
+    }
+  }
+
+  // level of a wire around an edge which takes it
+  int taken(int wire, double at) {
+    w.until(at + 0.1 * l.bit + 1);
+    int v = w.pad[wire];
+    for (int i = w.log[wire].size(); i-- > 0;) {
+      auto &c = w.log[wire][i];
+      if (c.at > at - 0.1 * l.bit && c.at < at + 0.1 * l.bit) fail("a bit changes %.1f clocks from an edge which takes it", c.at - at);
+      if (c.at < at) break;
+      v = !c.level;
+    }
+    return v;
+  }
+
+  void ask_clocked(Kind kind, double at, const vector<Word> &words, const vector<Word> &answer) {
+    vector<int> out = l.bits(words), want = l.bits(answer);
+    int n = out.size(), m = want.size(), all = n + (m ? s.soon + m : 0), ck = s.wire("clock");
+    double T = l.bit * scale, H = T / 2;
+    if (s.select < 0) at += T;
+    bool early = s.kind == "first";
+    vector<double> edge(2 * all);
+    for (int i = 0; i < 2 * all; i++) edge[i] = at + i * H + 0.1 * H * rnd.stray();
+    auto shift = [&](int i) { return early ? (i ? edge[2 * i - 1] : at - H / 2) : edge[2 * i]; };
+    for (int i = 0; i < all; i++) {
+      if (i < n) w.drive(shift(i) + 0.1 * T * rnd.part(), data, out[i]);
+      if (i == n && shared) w.drive(shift(i) + 0.1 * T * rnd.part(), data, 1, 0);
+      w.drive(edge[2 * i], ck, !s.rest);
+      w.drive(edge[2 * i + 1], ck, s.rest);
+    }
+    for (int i = n; i < all; i++) {
+      int v = taken(back, edge[2 * i + !early]);
+      if (kind != GOOD) {
+        if (w.ours[back]) fail("an answer comes to a frame which should get none");
+      } else if (i >= n + s.soon && v != want[i - n - s.soon]) {
+        fail("bit %d of an answer is wrong", i - n - s.soon);
+      }
+    }
+    end = edge[2 * all - 1];
+    if (m && kind == GOOD) {
+      w.until(end + 0.7 * T);
+      if (shared && w.ours[back]) fail("our chip still drives a shared wire after its frame");
+    }
+  }
