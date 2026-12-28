@@ -282,7 +282,7 @@ cells,Loom,50136,standard cells,layout,,,,https://github.com/thomasgilbert481/tt
 cells,Moirai,36411,standard cells,layout,,,,https://github.com/membaye/moiraitest/blob/2c566a866dd92d2035681e923d59c70a3a215380/README.md
 cells,Chameleon,39530,standard cells,layout,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/README.md
 cells,Cleo,33473,standard cells,layout,,,,https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/README.md
-power,asic2027,8.22 mW,"sends a uart at 50 MHz as Escapement does, since 48.5 mW in our layout report assume activity on every net and compare with no other design",layout,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253765321
+power,asic2027,8.89 mW,"sends a uart at 50 MHz as Escapement does, since 37.8 mW in our layout report assume activity on every net and compare with no other design",layout,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52340811609
 power,Escapement,4.36 mW,sends a UART at 50 MHz,layout,,,,https://github.com/parthDOOM/escapement/blob/e16189eda4dc987ab72d5406f293320d560e6330/docs/00-WRITEUP.md
 power,Cleo,8.76 to 11.32 mW,simulated activity at 50 MHz,layout,,,,https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/docs/limits.md
 power,Lyrebird,16 mW,at 60 MHz,layout,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/docs/writeup/lyrebird.md

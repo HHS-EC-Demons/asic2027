@@ -42,7 +42,7 @@ Ours is ahead in 16 benchmarks, another design is ahead in 8, 4 are level and 2 
 | faults | [172 of 200](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52248781625), changes of one symbol drawn at random, of which 9 change nothing or build no chip | 3229 of 3474, 245 change nothing, [Lyrebird][11] in simulation | theirs |
 | clock | [63.1 MHz](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414), slow corner and 94.4 typical | 62.5 MHz, slow corner, [Tessera][15] in a layout | ours |
 | cells | [40096](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414), standard cells | 32312, standard cells, [Vernier 64][10] in a layout | theirs |
-| power | [8.22 mW](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253765321), sends a uart at 50 MHz as Escapement does, since 48.5 mW in our layout report assume activity on every net and compare with no other design | 4.36 mW, sends a UART at 50 MHz, [Escapement][17] in a layout | theirs |
+| power | [8.89 mW](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52340811609), sends a uart at 50 MHz as Escapement does, since 37.8 mW in our layout report assume activity on every net and compare with no other design | 4.36 mW, sends a UART at 50 MHz, [Escapement][17] in a layout | theirs |
 
 [1]: https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/docs/rates.md
 [2]: https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/README.md
@@ -86,19 +86,19 @@ Two teams measured different things in these benchmarks, so neither is ahead.
 | programs | Loom counts more small programs |
 | faults | 19 of 191 real changes in [faults.csv](faults.csv) passed every quick test and proof, and 11 of these only change a level right after reset |
 | cells | 14 threads need more room than two engines |
-| power | a clock feeds all 14 threads at all times, so 8.17 of 8.22 mW flow with nothing to do |
+| power | a clock feeds all 14 threads at all times, so 8.85 of 8.89 mW flow with nothing to do |
 
 ## Power
 
 | load | clock | power |
 |---|---|---|
-| no thread runs | 50 MHz | 8.17 mW |
-| one thread sends a uart at 115200 baud | 50 MHz | 8.22 mW |
-| one thread sends a uart at 115200 baud | 60 MHz | 9.86 mW |
-| 14 threads compute with no pause | 60 MHz | 16.36 mW |
-| activity assumed on every net | 60 MHz | 48.5 mW |
+| no thread runs | 50 MHz | 8.85 mW |
+| one thread sends a uart at 115200 baud | 50 MHz | 8.89 mW |
+| one thread sends a uart at 115200 baud | 60 MHz | 10.67 mW |
+| 14 threads compute with no pause | 60 MHz | 17.44 mW |
+| activity assumed on every net | 60 MHz | 37.8 mW |
 
-[Run 52253765321](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253765321) simulates gates of our [layout 52062377432](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52062377432) for 200 us of each load and adds up what every net does at a typical corner, but a last line comes from a layout report, whose tools assume how often a net changes.
+[Run 52340811609](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52340811609) simulates gates of our [layout 52296436414](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414) for 200 us of each load and adds up what every net does at a typical corner, but a last line comes from a layout report, whose tools assume how often a net changes.
 
 ## How to repeat a number
 
