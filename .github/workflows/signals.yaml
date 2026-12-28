@@ -12,6 +12,7 @@ on:
       - '!signals/facts.py'
       - '!signals/resets.py'
       - '!signals/known.py'
+      - '!signals/totals.py'
       - '!signals/look.py'
       - '!signals/clean.s'
       - '!signals/deep*.s'
