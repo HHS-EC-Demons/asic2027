@@ -133,3 +133,52 @@ class Maker:
         if done:
             self.have = {k: v for k, v in self.have.items() if keep.get(k) == v}
             self.lines.append(f"{done}:")
+
+    # ---- memory ----
+    def cell(self, name, words=1):
+        """address of a word, or of so many"""
+        if name not in self.cells:
+            self.top -= words
+            if self.top < MEMORY.start:
+                raise Limit("too long, words of one frame do not fit our memory")
+            self.cells[name] = self.top
+        return self.cells[name]
+
+    def places(self, f, what, n):
+        """where n words of a field live, one set for each time it comes"""
+        if not f.times:
+            return [f"[{self.cell((f, what, i))}]" for i in range(n)]
+        most = self.s.words(f)[1]
+        return [f"[z+{self.cell((f, what, i), most) - 1}]" for i in range(n)]
+
+    def halves(self, f):
+        return self.places(f, "value", 1 + (f.bits > 16))
+
+    # ---- a field as numbers of up to 16 bits ----
+    def pieces(self, f):
+        """shift, data bits and parity of each number in order of time, parity covers a field or a character"""
+        par, low = self.s.parity is not None, self.s.low_first
+        if self.s.char:
+            cuts = [(at, self.s.char, par) for at in range(0, f.bits, self.s.char)]
+            return cuts if low else cuts[::-1]
+        cuts = [(at, min(16, f.bits - at), False) for at in range(0, f.bits, 16)]
+        cuts = cuts if low else cuts[::-1]
+        if par and cuts[-1][1] < 16:
+            cuts[-1] = (*cuts[-1][:2], True)
+        elif par:
+            cuts.append((0, 0, True))
+        return cuts
+
+    def length(self, fields):
+        """most bits of a frame without its lead"""
+        par = self.s.parity is not None
+        return sum((f.bits + par) * (self.s.words(f)[1] if f.times else 1) for f in fields)
+
+    def constant(self, f, piece):
+        """a number of a constant field as io holds it"""
+        at, n, par = piece
+        v = f.value >> at & (1 << n) - 1
+        if par:
+            bit = (bin(v if self.s.char else f.value).count("1") + self.s.parity) & 1
+            v = v | bit << n if self.s.low_first else v << 1 | bit
+        return self.code.number(v, n + par)
