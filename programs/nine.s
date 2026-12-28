@@ -92,7 +92,8 @@
         jmp mark
 still:  st zero, [QUIET]        # all wires were silent for so long
         jmp mark
-hear:   mov z, 16               # a mark is gone, and so many first edges may begin ethernet
+hear:   mode                    # a mark is gone, so a new one is real time
+        mov z, 8                # and so many first edges may begin ethernet
 later:  mov x, REST
         st x, [QUIET]
 mark:   mov h, still
