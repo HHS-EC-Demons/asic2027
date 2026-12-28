@@ -18,27 +18,6 @@ export function guess(round, copy) {
   return baud ? { kind: "uart", wire: copy & 3, baud, inverted: round > 7 } : null;
 }
 
-// how 256 dots look when one guess reads them from a clock on, 16 in a row and high bit first
-export function view(trace, g, from) {
-  const out = new Uint8Array(32), put = (i, level) => (out[i >> 3] |= level << (7 - (i & 7)));
-  if (!g) return out;
-  if (g.kind === "uart") {
-    const wire = trace.wires[g.wire], bit = 6e7 / g.baud;
-    if (wire.before(from + bit * 256) === wire.before(from)) return out; // nothing to hear
-    for (let i = 0; i < 256; i++) put(i, wire.level(from + bit * (i + 0.5)) ^ Number(g.inverted));
-    return out;
-  }
-  const i2c = g.kind === "i2c", clock = trace.wires[i2c ? g.scl : g.sck], data = trace.wires[i2c ? g.sda : g.data], rise = Number(i2c || g.rise);
-  for (let k = clock.before(from), i = 0; k < clock.n && i < 256; k++) {
-    const at = clock.at[k];
-    if (clock.level(at) !== rise) continue;
-    const near = data.before(at + 3) !== data.before(at - 3); // a wire that moves right now reads as anything
-    put(i, near ? i * 7919 >> 5 & 1 : data.level(at));
-    i++;
-  }
-  return out;
-}
-
 export const sameGuess = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 export function short(g) {
