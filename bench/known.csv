@@ -5,3 +5,4 @@ power,asic2027,8.22 mW,"sends a uart at 50 MHz as Escapement does, since 48.5 mW
 first run,asic2027,13 of 33,unfamiliar protocols before any test had run,simulation,run 52057428225
 last run,asic2027,33 of 33,unfamiliar protocols after repairs,simulation,run 52068053287
 programs at once,asic2027,14,threads on one shared pipeline,,src/top.v
+faults,asic2027,172 of 200,"changes of one symbol drawn at random, of which 3 change nothing or build no chip",simulation and proof,run 52248781625
