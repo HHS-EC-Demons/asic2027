@@ -1,0 +1,100 @@
+name: others
+
+# traffic of all our protocol tests goes to our naming program, where only nine protocols should get a name
+on:
+  push:
+    branches: [tune, signals, bus]
+    paths:
+      - signals/others.py
+      - .github/workflows/others.yaml
+
+concurrency:
+  group: others-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    outputs:
+      all: ${{ steps.list.outputs.all }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: kept
+        uses: actions/cache@v6
+        with:
+          path: signals/obj/play
+          key: tuneplay-${{ hashFiles('src/**', 'signals/play.cpp', 'signals/build.sh') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y python3-numpy
+          signals/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play
+          path: signals/obj/play
+      - id: list
+        run: |
+          all=$(ls tune/*.s 2> /dev/null || echo programs/nine.s)
+          echo "all=$(printf '%s\n' $all | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
+
+  save:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - id: kept
+        uses: actions/cache@v6
+        with:
+          path: pads
+          key: pads-${{ matrix.part }}-${{ hashFiles('src/**', 'test/**', 'tools/**', 'signals/others.py', 'programs/**', '!programs/nine.s') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - if: steps.kept.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: |
+          pip install -r test/requirements.txt
+          python3 signals/others.py save ${{ matrix.part }}/8 pads
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pads-${{ matrix.part }}
+          path: pads
+
+  play:
+    needs: [build, save]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        program: ${{ fromJSON(needs.build.outputs.all) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: play
+          path: signals/obj
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: pads-*
+          merge-multiple: true
+          path: pads
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: |
+          chmod +x signals/obj/play
+          /usr/bin/python3 signals/others.py play 1/1 others.csv pads ${{ matrix.program }} > log || (tail -20 log; exit 1)
+          /usr/bin/python3 signals/others.py table others.csv
+      - uses: actions/upload-artifact@v7
+        with:
+          name: others-${{ strategy.job-index }}
+          path: others.csv
