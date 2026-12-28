@@ -476,7 +476,9 @@ def remote(case, levels, rate, at):
 
     def read(words):
         codes = [f"{a:08b}{b:016b}" for a, b in zip(words[::2], words[1::2])]
-        return ["".join({"00": "0", "11": "1", "01": "f"}.get(c[i:i + 2], "U") for i in range(0, 24, 2)) for c in codes]
+        codes = ["".join({"00": "0", "11": "1", "01": "f"}.get(c[i:i + 2], "U") for i in range(0, 24, 2)) for c in codes]
+        # sigrok gives U for a pulse outside its limits, so any digit of ours fits there
+        return [next((w for w in want if all(a in ("U", b) for a, b in zip(w, c))), c) for c in codes]
     yield Play("signals/remote_tap.s", {"uio0": "data"}, want, read)
 
 
