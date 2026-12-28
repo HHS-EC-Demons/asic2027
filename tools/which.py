@@ -177,6 +177,8 @@ class Guess(Maker):
                 c.hear = lambda n: Line.hear(c, n)
         self.poly = flip(s.check.poly, s.check.bits) if s.check and s.check.kind == "crc" else 0
         self.write()
+        if slot is None and self.size > ROOM:
+            raise Limit(f"a guess takes {self.size} words, and {ROOM} are free")
 
     def name(self, stem):
         self.labels += 1
@@ -368,8 +370,6 @@ def rounds(guesses):
                 room -= g.size
             else:
                 later.append(g)
-        if not now:
-            raise Limit(f"a guess takes {left[0].size} words, and {ROOM} are free")
         out.append(now)
         left = later
     return out
