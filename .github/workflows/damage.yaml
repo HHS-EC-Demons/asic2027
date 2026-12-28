@@ -1,6 +1,6 @@
 name: damage
 
-# plays recordings of real devices to our chip once more, each over a worse line
+# plays recordings of real devices to our chip once more, each over a line made worse on purpose
 on:
   push:
     branches: [signals]
