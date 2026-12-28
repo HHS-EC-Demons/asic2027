@@ -28,7 +28,8 @@ COMMON = """
 # names one of {count} protocols on uio0 to uio3, then tells all words since a first edge
 # queue 1 gets 0xffff if all wires rested as between two frames, then a number from 1 and words of each frame,
 # or 0 if none of these fits, and a next try follows
-.equ PLACES 1           # where a guess starts, frames it needs above bit 8, bit 15 if tape holds these
+.equ PLACES 1           # where a guess starts, 1 frame less than it needs from bit 9 on, wires which may move
+                        # first from bit 11 on, and bit 15 if tape holds all until a name
 .equ POLYS {polys}
 .word PLACES {places}
 .word POLYS {values}
@@ -56,18 +57,23 @@ start:  mark uio0                       # all wires rest
         rewind {speed}
         mode tape
         do 1 {{ now: }}
+        add y, x, 7
         fork {copies}
         add x, 1
         st x, [my+13]
         ld z, [my+13]
+        ld p, [z+PLACES-1]
+        shr q, p, y                     # another wire moves first in this protocol
+        and q, 1
+        claim q == 1
         ld y, [z+POLYS-1]
         st y, [my+14]
-        ld p, [z+PLACES-1]
         shr q, p, 9
-        and q, 7
+        and q, 3
+        add q, 1
         st q, [my+15]
         jr p
-look:   fork 4                          # one copy looks at each wire
+look:   fork 4                          # one copy looks at each wire, x says which
         add x, 20
         shl p, x, 5
         or pins, x, p
@@ -343,6 +349,13 @@ class Guess(Maker):
             inside = c.still()[0]
         return (inside + 0.2) * (1 + s.error) * c.t, 0.9 * s.gap * (1 - s.error) * c.t
 
+    @property
+    def movers(self):
+        """wires which may move first in a frame, a bit for each"""
+        s = self.s
+        first = ["select"] if s.select and s.select[1] else ["select", "clock", "data"]
+        return sum(1 << i for i, w in enumerate(s.wires) if w in first)
+
     @cached_property
     def late(self):
         """clocks its wires may rest before an answer"""
@@ -386,7 +399,7 @@ def common(guesses):
     windows = ceil(rest / LONGEST)
     last = max(g.lasts for g in guesses)
     slices = max(32, ceil(last / 20000))
-    places = [f"guess{g.tag}|{g.frames}<<9|{int(g.held())}<<15" for g in guesses] + ["keep"]
+    places = [f"guess{g.tag}|{g.frames - 1}<<9|{g.movers}<<11|{int(g.held())}<<15" for g in guesses] + ["keep|15<<11"]
     silence = min(LONGEST, round(60 * min(g.code.t for g in guesses)))
     return COMMON.format(silence=silence, count=n, copies=n + 1, windows=windows, window=max(2, round(rest / windows)),
                          speed=min(g.speed for g in guesses), slices=slices, slice=max(8, ceil(last / slices)),
@@ -404,8 +417,8 @@ def program(guesses):
 def patience(guesses):
     """tries a host gives one program, clocks until 0xffff, and clocks from there until a name
 
-    a first try is in vain if a pause was one before an answer, and then a next pause is right"""
-    tries = 1 + any(g.late > min(g.rest[1] for g in guesses) for g in guesses)
+    a try is in vain if a pause was one before an answer"""
+    tries = 1 + 2 * any(g.late > min(g.rest[1] for g in guesses) for g in guesses)
     one = max(g.lasts / g.frames for g in guesses)
     return tries, round(1.2 * one) + 20000, round(1.2 * tries * (one + max(g.lasts for g in guesses))) + 20000
 
