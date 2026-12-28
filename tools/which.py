@@ -125,3 +125,22 @@ zeros:  shr x, 1
         dec p, bit
         jr q
 """
+
+
+def certain(s, fields):
+    """bits of a frame which have to be right, those alike in each frame and those which change"""
+    lead = 0
+    if s.lead and s.code != "pulse":        # a regular start of a lead tells little
+        step = 1 if s.code in ("plain", "manchester") else 0
+        regular = next((i for i in range(1, len(s.lead)) if s.lead[i] != s.lead[i - 1] ^ step), len(s.lead))
+        lead = min(regular - 1, 2) + len(s.lead) - regular
+    alike, change = lead, 0
+    for f in fields:
+        times = s.words(f)[0] if f.times else 1
+        if not f.name:
+            change += f.bits
+        elif f.value is not None:
+            alike += f.bits
+        if s.parity is not None:
+            change += times * (f.bits // s.char if s.char else 1)
+    return alike, change
