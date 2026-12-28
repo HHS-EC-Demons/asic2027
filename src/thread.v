@@ -442,7 +442,7 @@ module thread #(
       cd <= (cd | drv_c) & ~act & ~fell;
       if (wb_en && wb_dst == 4'd9) rc <= 3'd0;
 
-      if (go & is_time & ~m_tape & (|ago)) late <= 1'b1;
+      if (run & fire0 & ~gone & is_time & ~m_tape & (|ago)) late <= 1'b1;  // even if its claim fails
       if (deliver & (hs == H_IN) & ~x_take) late <= 1'b1;
       if (wb_en & (wb_dst == 4'd5) & (deliver | ((hs == H_IN) & ~wb_over))) late <= 1'b1;
 

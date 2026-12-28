@@ -17,7 +17,7 @@
     // a removed copy is gone on next clock
     if ($past(die & ~load)) removed_at_once : assert (~alive & ~fill & ~run);
     // a timed event fires on its exact clock, or late is set and stays set
-    if ($past(go & is_time & ~m_tape & (|ago) & ~load)) late_is_told : assert (late);
+    if ($past(run & fire0 & ~gone & is_time & ~m_tape & (|ago) & ~load)) late_is_told : assert (late);
     if ($past(late & ~load)) late_is_kept : assert (late);
     if ($past(run & is_time & (ago == 17'd0) & ~bad & ~gone & ~load & ~die & ~(x_here & (x_idle | x_halt))))
       due_event_fires : assert ($past(go));

@@ -2233,6 +2233,20 @@ spin:   dec x, spin             # tape time stops here
 bad:    mov x, 2
         st x, [0]
 """, {"ui0": [100 + 4 * i for i in range(n)]}, end=3500)
+ask("a late claim that fails", """
+        wire in=ui1
+        mov p, 20
+        mov h, bad
+        do 1 { now: }
+        do 1 { p: is0 }
+        mov y, stat             # on time so far
+""" + 12 * "        add z, 1\n" + """
+        do 1 { p: is1 }
+        halt
+bad:    mov x, stat             # sampled too late, so this claim proves little
+        st x, [0]
+        st y, [1]
+""")
 ask("a word on its way to a full queue", """
         spawn other
         mov x, 16

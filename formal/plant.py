@@ -48,7 +48,7 @@ BUGS = [
     ("flip from a wrong guess", "thread.v", "fell ? wv : dv_n", "dv_n"),
     ("fork sleeps on", "core.v", "f_free >= spare}", "f_free > spare}"),
     ("pull blocks past a failure", "thread.v", " | (rf & str);", ";"),
-    ("late event hidden", "thread.v", "if (go & is_time & ~m_tape & (|ago)) late <= 1'b1;", ""),
+    ("late event hidden", "thread.v", "if (run & fire0 & ~gone & is_time & ~m_tape & (|ago)) late <= 1'b1;", ""),
     ("event one clock late", "thread.v", "wire hit = ~ago[16];", "wire hit = ~ago[16] & |ago;"),
     ("timer wraps while idle", "thread.v", "wire far = hit &", "wire far = 1'b0 &"),
     ("copy one clock behind", "core.v", "(|lag)", "(|lag[1:0])"),

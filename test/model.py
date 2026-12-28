@@ -446,12 +446,10 @@ class Model:
         th.t = at
         b.first = 0
         self.active = True
-        # in is sampled one clock before an edge
-        if not self.fire(th, b, e, old if edge else inp, ck, c):
-            return False
         if timed and now > due and not m.tape:
-            th.late = 1
-        return True
+            th.late = 1                 # even if its claim fails
+        # in is sampled one clock before an edge
+        return self.fire(th, b, e, old if edge else inp, ck, c)
 
     def fire(self, th, b, e, inp, ck, c):
         m = th.mode
