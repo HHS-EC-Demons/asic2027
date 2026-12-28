@@ -125,7 +125,9 @@ module bench #(
   reg [7*16-1:0] hear;
   wire [7:0] uo, uio, uio_oe;
   reg sck, mosi, cs_n;
-  wire [64:0] pins = {{(65 - PINS) {1'b1}}, pin_in};
+  // our chip hears this serial line only while it is lent, never a command for this bridge
+  localparam [64:0] OWN = 65'd1 << RX;
+  wire [64:0] pins = {{(65 - PINS) {1'b1}}, pin_in} | (lent ? 65'd0 : OWN);
   wire [31:0] src = {7'd0, pins[FLASH], uo, uio, pins[3:0], pins[RX], 1'b1, 1'b0, 1'b0};
   wire [31:0] src_oe = {7'd0, 1'b1, 8'hff, uio_oe, 4'hf, 3'b111, 1'b0};
   wire [15:0] bridge = {sck, mosi, cs_n, 13'h1fff};
