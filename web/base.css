@@ -48,7 +48,7 @@ button, .button {
 button:active, .button:active { transform: scale(0.97); }
 
 /* until a page is loaded nothing else is there, scrolls or reacts */
-.loading { overscroll-behavior: none; touch-action: none; cursor: progress; }
+.loading { overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; cursor: progress; }
 .loading body > :not(#load), .loading body::before { visibility: hidden; }
 .loading header > a { visibility: visible; }
 noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight: 600; }
@@ -58,7 +58,7 @@ noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight:
    light runs around its legs without an end, fast on its far side where nobody sees it, and is on each other side from this share of a lap on,
    and gold legs tell how much is here, loading.js sets --done */
 .loading #load {
-  --u: min(100lvh, 62.5vw); --s: calc(var(--u) * 0.0598287); --w: 5; --d: 5; --h: 0.62;
+  --u: min(100lvh, 62.5vw); --s: calc(var(--u) * 0.0598287); --w: 5; --d: 5; --h: 0.62; --em: 1.1;
   --n: 16; --m: 16; --pitch: 0.28; --gap: 0; --reach: 0.92; --ground: 5; --lamp: 7; --tail: 3; --lap: 1.25s; --right: 0.1; --near: 0.4; --left: 0.7;
   position: fixed; left: 50%; top: 50lvh; z-index: 3; display: block; transform-style: preserve-3d;
   transform: perspective(calc(var(--u) * 1.41196)) rotateX(55deg) rotateZ(-18deg) translate3d(calc(var(--s) * 1.7), calc(var(--s) * -2.3), 0);
@@ -82,9 +82,10 @@ noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight:
 }
 @keyframes go { 10% { transform: translate(var(--a), calc(var(--b) * -1)); } 40% { transform: translate(var(--a), var(--b)); } 70% { transform: translate(calc(var(--a) * -1), var(--b)); } }
 
-/* its top with two sides that a visitor sees */
+/* its top, where our word is printed, with two sides that a visitor sees */
 #load b, #load b::before, #load b::after { position: absolute; left: 0; top: 0; width: calc(var(--s) * var(--w)); height: calc(var(--s) * var(--h)); transform-origin: 0 0; background: #0c100e; }
-#load b { left: calc(var(--s) * var(--w) / -2); top: calc(var(--s) * var(--d) / -2); height: calc(var(--s) * var(--d)); transform-style: preserve-3d; transform: translateZ(calc(var(--s) * var(--h))); background: linear-gradient(115deg, #2a302d, #171c19); }
+#load b { left: calc(var(--s) * var(--w) / -2); top: calc(var(--s) * var(--d) / -2); height: calc(var(--s) * var(--d)); transform-style: preserve-3d; transform: translateZ(calc(var(--s) * var(--h))); background: linear-gradient(115deg, #2a302d, #171c19);
+  display: grid; place-content: center; font: 700 calc(var(--s) * var(--em))/1 var(--font); }
 #load b::before, #load b::after { content: ""; }
 #load b::before { top: 100%; transform: rotateX(-90deg); }
 #load b::after { width: calc(var(--s) * var(--d)); transform: rotateZ(90deg) rotateX(-90deg); background: #1a201d; }
