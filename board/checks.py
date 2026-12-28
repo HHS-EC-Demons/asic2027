@@ -875,15 +875,26 @@ def names(r):
 
 
 def nine_uart(r, place):
-    wire, data = r.rnd.randrange(4), r.bytes(40)
-    if NINE_BAUDS[place] < 4800:                # a replay keeps 131071 clocks of a rest, 2.6 bits at our slowest rate
-        calm = [v for v in range(256) if not {"000", "111"} & {f"1{v:08b}0"[i:i + 3] for i in range(8)}]
-        data = bytes(r.rnd.choice(calm) for _ in range(40))
-    baud = NINE_BAUDS[place] * r.b.khz // 60000
+    wire, baud, data = r.rnd.randrange(4), NINE_BAUDS[place] * r.b.khz // 60000, r.bytes(40)
     r.b.hear(f"uio{wire}", SERIAL_IN)
     yield f"serial at {baud} baud on uio{wire}"
     r.talk(data, baud)
     yield ("uart", wire, wire, place, 0), list(data)
+
+
+def nine_live(r, place):
+    """a rate too slow for a replay, so a name comes late, and only bytes after a name are told"""
+    wire, baud = r.rnd.randrange(4), NINE_BAUDS[place] * r.b.khz // 60000
+    r.b.hear(f"uio{wire}", SERIAL_IN)
+    yield f"slow serial at {baud} baud on uio{wire}"
+    sent, got = b"", []
+    while len(got) < 42 and len(sent) < 1400:
+        part = r.bytes(14)                      # a queue has room for a name, wires and 14 bytes
+        r.talk(part, baud)
+        sent += part
+        got += r.b.drain(1, 16, r.port.gap)
+    at = max(0, sent.find(bytes(v & 255 for v in got[2:42])))
+    yield ("uart", wire, wire, place, 0), list(sent[at:at + 40]), got[:42]
 
 
 def nine_flash(r, _):
@@ -937,10 +948,12 @@ def nine_said(got):
     return NINE[got[0]], (w >> 10 & 31) - 20, (w >> 5 & 31) - 20, w & 31, w >> 15
 
 
-@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 15 serial rates of which 2 with no level over 2 bits long, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires")
+@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 12 serial rates, 3 slower ones where a text goes on until 40 bytes after a name are told, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires")
 def nine(r):
-    rates = NINE_BAUDS if r.real else [*r.rnd.sample(range(5), 2), r.rnd.choice([9, 10])]    # a slow one takes too long
-    turns = [(nine_uart, i) for i in rates]
+    slow = [i for i, baud in NINE_BAUDS.items() if baud < 9600]
+    rates = NINE_BAUDS.keys() - slow if r.real else [*r.rnd.sample(range(5), 2), r.rnd.choice([9, 10])]
+    turns = [(nine_uart, i) for i in sorted(rates)]
+    turns += [(nine_live, i) for i in (slow if r.real else [4])]        # a slow rate takes too long in simulation
     turns += [(nine_flash, i) for i in range(r.few(4, 2))]
     turns += [(nine_spi, i) for i in (range(4) if r.real else r.rnd.sample(range(4), 1)) if r.wired(8, 9, 10, 11)]
     right = {}
@@ -949,12 +962,12 @@ def nine(r):
         talk = kind(r, i)
         what = next(talk)
         start_nine(r)
-        want, data = next(talk)
-        got = r.b.drain(1, 2 + len(data), wait=r.few(r.port.long, 5000 / r.b.khz))      # a rare rate comes last
+        want, data, *got = next(talk)
+        got = got[0] if got else r.b.drain(1, 2 + len(data), r.few(r.port.long, 5000 / r.b.khz))    # a rare rate comes last
         said = nine_said(got)
         ok = said == want and got[2:] == data
         r.log("nine", what, "said", said, "right" if ok else "wrong", "sent", data, "got", got[2:])
-        name = {nine_uart: "serial", nine_flash: "flash", nine_spi: "Raspberry Pi"}[kind]
+        name = {nine_uart: "serial", nine_live: "slow serial", nine_flash: "flash", nine_spi: "Raspberry Pi"}[kind]
         good, n = right.get(name, (0, 0))
         right[name] = good + ok, n + 1
     text = ", ".join(f"{k} {good} of {n}" for k, (good, n) in right.items())
