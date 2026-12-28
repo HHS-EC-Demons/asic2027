@@ -85,8 +85,52 @@ function spi(sim, choice, bytes, say) {
   };
 }
 
-export const DEVICES = { uart, spi, i2c };
-export const MOST = { uart: 40, spi: 48, i2c: 32 }; // letters of a message, others have none
+// a low speed keyboard, a host asks every 1 ms and gets up to 8 bytes
+function usb(sim, choice, bytes, say) {
+  const put = wires(sim, choice, { dp: 0, dm: 1 }), bit = ns(1e9 / 1.5e6);
+  const line = (rest) => (put("dp", 1 - rest), put("dm", rest));
+  let turn = 0;
+  function* end() {
+    put("dp", 0);
+    put("dm", 0);
+    yield 2 * bit;
+    line(1);
+    yield bit;
+  }
+  function* packet(name, body = [], text = "") {
+    const all = [name | (name ^ 15) << 4, ...body];
+    all.forEach((b, i) => say(b | (i ? 0 : FIRST), text[i - 1]));
+    let level = 1, ones = 0;
+    for (const b of [...low(0x80, 8), ...bytewise(all)]) {
+      level ^= 1 - b;
+      line(level);
+      yield bit;
+      ones = b ? ones + 1 : 0;
+      if (ones < 6) continue;
+      line(level ^= 1); // six ones in a row, so a change is stuffed in
+      yield bit;
+      ones = 0;
+    }
+    yield* end();
+  }
+  const pack = (bits) => chunks(bits, 8).map((part) => part.reduce((v, b, i) => v | b << i, 0));
+  return function* () {
+    for (const part of chunks(bytes, 8)) {
+      yield* end(); // a pulse each 1 ms keeps a slow device awake
+      yield 20 * US;
+      const to = [...low(5, 7), ...low(1, 4)], bits = bytewise(part); // address 5, endpoint 1
+      yield* packet(0x9, pack([...to, ...check(to, 0x05, 0x1f, 5)]));
+      yield 5 * bit;
+      yield* packet((turn ^= 1) ? 0x3 : 0xb, [...part, ...pack(check(bits, 0x8005, 0xffff, 16))], part.map(letter));
+      yield 4 * bit;
+      yield* packet(0x2);
+      yield 900 * US;
+    }
+  };
+}
+
+export const DEVICES = { uart, spi, i2c, usb };
+export const MOST = { uart: 40, spi: 48, i2c: 32, usb: 32 }; // letters of a message, others have none
 export const PAUSE = 0.3 * MS; // before a device says its message again
 
 // what a right name looks like
@@ -95,6 +139,7 @@ export function truth(c) {
     case "uart": return { kind: "uart", wire: c.wire, baud: c.baud, inverted: c.inverted };
     case "spi": return { kind: "spi", cs: c.cs, sck: c.sck, data: c.mosi, rise: c.mode === 0 || c.mode === 3 };
     case "i2c": return { kind: "i2c", scl: c.scl, sda: c.sda };
+    case "usb": return { kind: "usb", dm: c.dm, dp: c.dp };
     default: return null;
   }
 }
