@@ -75,8 +75,10 @@ def matters(w, slots):
         for name in "rf", "w", "woke", "seen":
             out[t + name] = live
         out[t + "wch"] = both(live, among(t + "w", 3, [4, 5, 6]))
-        for name in "str", "ph", "first", "sk", "n", "rem", "ea", "eb", "dr", "ckd", "ind":
+        for name in "ph", "first", "sk", "n", "rem", "ea", "eb", "dr", "ckd", "ind":
             out[t + name] = b(t + "run")
+        # a blocked pull goes on once if its stream has failed
+        out[t + "str"] = some(b(t + "run"), both(live, b(t + "rf")))
     of_thread = both(x_v, off(x_host))
     for name in "d_host", "d_tid":
         out[core + name] = d_v
@@ -307,9 +309,9 @@ def blame(rules, wrong, differs):
             if not smaller:
                 break
             left = smaller[0]
-        of = [min(rules.net.names[rules.net.flops[f].q], key=len) for f, c in rules.now.items() if c in left]
+        of = {re.sub(r"\[\d+\]$", "", min(rules.net.names[rules.net.flops[f].q], key=len)) for f, c in rules.now.items() if c in left}
         print("  ", min(rules.net.names[rules.net.flops[n[:-5]].q], key=len) if n.endswith(".next") else n,
-              "reads one of", *sorted(of)[:20], flush=True)
+              "reads one of", *sorted(of), flush=True)
 
 
 def proved(rules, twin, todo):
