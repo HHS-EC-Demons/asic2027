@@ -12,6 +12,7 @@ Ours is ahead in 9 benchmarks, another design is ahead in 12, 3 are level and 2 
 | uart on one clock | not measured | 30 Mbaud, one chip talks to itself on one clock, [Chameleon][1] in simulation |  |
 | spi controller | 30 MHz, bytes both ways in four modes by two threads | 25 MHz, its highest rate, [Four harts][2] in simulation | ours |
 | spi target | 18 MHz, answers fast read of a flash | 5.9 MHz, its highest rate, [Four harts][2] in simulation | ours |
+| dual spi | 60 Mbit/s, reads a flash on two wires | none published |  |
 | quad spi | 30 Mbit/s, reads and writes a flash on four wires | 60 Mbit/s, four wires at 15 MHz with a flash chip, [PRISM][3] on an FPGA | theirs |
 | i2c controller | 2.4 MHz, a memory answers and no byte is wrong | 1.67 MHz, fastest setting whose test passes, [Chameleon][1] in simulation | ours |
 | i2c by its standard | not measured | 0.625 MHz, fastest which keeps every time of its standard, [Chameleon][4] in simulation |  |
@@ -68,7 +69,7 @@ Two teams measured different things in these benchmarks, so neither is ahead.
 | --- | --- | --- |
 | naming | our chip names a protocol, each wire and a rate alone, on wires in an unknown order | a PC finds a random line code and a rate in what a chip recorded after a hint with a first byte |
 | recordings | our chip gets no protocol, no wires and no rate, and a recording counts once all three have a true name | a program for a known protocol is loaded, and a recording counts once no message is lost |
-| first run | 33 protocols without a program of ours, counted before any test had run | 24 exchanges written with a simulator at hand, counted at a first run on a board |
+| first run | 33 protocols without a program of ours, counted before any test had run, and 20 had a mistake in a program or in a test of ours | 24 exchanges written with a simulator at hand, counted at a first run on a board |
 | last run | 33 protocols without a program of ours | 16 known protocols and 32 invented ones |
 <!-- end apart -->
 
@@ -80,8 +81,6 @@ Two teams measured different things in these benchmarks, so neither is ahead.
 | output step, input step | an edge of ours sits on a grid of one clock, while these designs delay an edge inside one clock with a row of gates |
 | programs at once | Moirai has 16 threads, and 16 of ours found no room for wires on our tiles |
 | programs | Loom counts more small programs |
-| first run | 20 of 33 had a mistake in a program or in a test of ours, and all passed after 1 to 3 runs |
-| recordings | Chameleon knows which protocol a recording holds, while ours first has to find protocol, wires and rate |
 | clock | our layout aims at 60 MHz and has 0.5 ns left at its slowest corner |
 | cells | 14 threads need more room than two engines |
 | power | a clock feeds all 14 threads at all times, so 8.17 of 8.22 mW flow with nothing to do |

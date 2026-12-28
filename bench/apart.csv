@@ -1,5 +1,5 @@
 benchmark,ours,theirs
 naming,"our chip names a protocol, each wire and a rate alone, on wires in an unknown order",a PC finds a random line code and a rate in what a chip recorded after a hint with a first byte
 recordings,"our chip gets no protocol, no wires and no rate, and a recording counts once all three have a true name","a program for a known protocol is loaded, and a recording counts once no message is lost"
-first run,"33 protocols without a program of ours, counted before any test had run","24 exchanges written with a simulator at hand, counted at a first run on a board"
+first run,"33 protocols without a program of ours, counted before any test had run, and 20 had a mistake in a program or in a test of ours","24 exchanges written with a simulator at hand, counted at a first run on a board"
 last run,33 protocols without a program of ours,16 known protocols and 32 invented ones

@@ -135,17 +135,21 @@ def tables(file, run):
     lead, score, sources = [], collections.Counter(), []
     for b in ORDER:
         us, top = best([r for r in mine if r["benchmark"] == b]), best([r for r in field if r["benchmark"] == b])
-        if b in NEITHER or not top:
+        if b in NEITHER or not (us or top):
             continue
-        if link(top, repos) not in sources:
-            sources.append(link(top, repos))
         number = us and (f"[{us['number']}]({link(us, repos)})" if us not in measured else us["number"])
         files = [f"[{os.path.basename(p)}](../{p})" for p in (us or {}).get("program", "").split()]
-        where = {"FPGA": " on an FPGA", "layout": " in a layout", "simulation": " in simulation"}.get(top["ran on"], "")
-        who = "" if not us else "counted apart" if b in apart else ahead(b, us, top)
+        lone = us and next((r["number"] for r in measured if r["counted"] == us["counted"].replace("six guesses", "one thread") and r is not us), "")
+        ways = [f"while one thread takes {lone}"] if lone else []
+        who, other = "", "none published"
+        if top:
+            if link(top, repos) not in sources:
+                sources.append(link(top, repos))
+            where = {"FPGA": " on an FPGA", "layout": " in a layout", "simulation": " in simulation"}.get(top["ran on"], "")
+            other = f"{top['number']}, {top['counted']}, [{top['design']}][{sources.index(link(top, repos)) + 1}]{where}"
+            who = "" if not us else "counted apart" if b in apart else ahead(b, us, top)
         score[who] += 1
-        lead.append([b, ", ".join([number, us["counted"], *files]) if us else "not measured",
-                     f"{top['number']}, {top['counted']}, [{top['design']}][{sources.index(link(top, repos)) + 1}]{where}", who])
+        lead.append([b, ", ".join([number, us["counted"], *files, *ways]) if us else "not measured", other, who])
     count = (f"Ours is ahead in {score['ours']} benchmarks, another design is ahead in {score['theirs']}, {score['same']} are "
              f"level and {score['counted apart']} are counted apart."
              + f" Rates and times of ours come from [run {run}]({RUN}{run})." * bool(run))
