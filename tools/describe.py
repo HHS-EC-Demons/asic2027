@@ -413,6 +413,7 @@ class Maker:
         """makes numbers to send from a value in y or in memory"""
         cuts, where = self.pieces(f), self.halves(f)
         out = []
+        self.sent[f] = out
         for k, (at, n, par) in enumerate(cuts):
             if n and not par and at % 16 == 0 and not self.code.turned:
                 if f.bits <= 16:
@@ -424,7 +425,7 @@ class Maker:
             self.op(f"st q, {place}")
             self.lose("p", "q")
             out.append(place)
-        self.sent[f] = out
+        self.path.append(("made", f))
 
     def piece(self, f, where, at, n, par):
         """q gets one number to send, p is spare"""
@@ -466,6 +467,7 @@ class Maker:
                 continue
 
             def body(due=0):
+                self.path.append(("need", f))
                 for c, place in zip(cuts, self.sent[f]):
                     say(c[1] + c[2], lambda reg, place=place: self.op(f"ld {reg}, {place}"), due)
                     due = 0
