@@ -3,9 +3,10 @@
 """hides drawn protocols on four wires one by one, and our chip has to name each
 
 usage name.py try one.txt two.txt ...
-      name.py hide seed count [--part 1/8] [--out names.json]
+      name.py hide seed count [--each 4] [--part 1/8] [--out names.json]
       name.py table names*.json [--csv names.csv]
 tools/which.py writes programs, each knows a few protocols, and a host loads one after another
+each 4 hides every fourth protocol, while programs know all of these
 try hides descriptions of your own, docs/describe.md tells how to write one
 """
 
@@ -80,7 +81,8 @@ def hide(a):
                                     [draw.text(draw.draw(f"{seed}/others", i)) for i in range(a.count // 10)])
     part, parts = map(int, a.part.split("/"))
     print(f"{a.count - len(unknown)} protocols of {a.count} in {text.count('program ')} programs", flush=True)
-    todo = sorted(sorted(sheets)[part - 1::parts], key=lambda i: int(sheets[i][1].split("rate")[1].split()[0]))
+    todo = [i for i in sorted(sheets) if i % a.each == 0][part - 1::parts]
+    todo.sort(key=lambda i: int(sheets[i][1].split("rate")[1].split()[0]))      # slow ones take longest
     with tempfile.NamedTemporaryFile("w", suffix=".txt") as f, open(a.out, "w") as out:
         f.write(text)
         f.flush()
@@ -90,7 +92,7 @@ def hide(a):
                 needs, sheet = sheets[r["id"]]
                 print(json.dumps(r), flush=True)
                 out.write(json.dumps({**r, "seed": seed, "needs": needs, "text": sheet}) + "\n")
-        for i in range(part - 1, a.count, parts):
+        for i in range(a.each * (part - 1), a.count, a.each * parts):
             if i in unknown:
                 out.write(json.dumps({"id": i, "seed": seed, "result": "no guess", "why": unknown[i][1], "text": unknown[i][0]}) + "\n")
 
@@ -138,6 +140,7 @@ def main():
     one = sub.add_parser("hide")
     one.add_argument("seed")
     one.add_argument("count", type=int)
+    one.add_argument("--each", type=int, default=1, help="hide one of so many")
     one.add_argument("--part", default="1/1")
     one.add_argument("--out", default="names.json")
     one.add_argument("--runs", type=int, help="how many run side by side")
