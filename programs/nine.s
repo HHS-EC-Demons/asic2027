@@ -1,0 +1,170 @@
+# names a protocol on uio0 to uio3 in any wire order, then tells what was sent
+# queue 1 gets a name, then a word with wires, then all traffic since recording began
+#   1 uart
+# wires are 20 to 23, bits 14 to 10 clock, 9 to 5 data, 4 to 0 select, tdo or place in RATES,
+# bit 15 for an inverted uart
+# in traffic bit 15 marks a first word of each message
+.equ T0 20
+.equ T1 21
+.equ T2 22
+.equ T3 23
+.equ W0 T0<<5|T0<<10
+.equ W1 T1<<5|T1<<10
+.equ W2 T2<<5|T2<<10
+.equ W3 T3<<5|T3<<10
+.equ WATCH 0x8000       # this copy ends a round which takes too long
+.equ RATES 0            # clocks per bit, nine for uart, then five more for can
+.word RATES 60 65 130 260 521 1042 1563 3125 6250 120 240 480 600 720
+.word RATES+14 750 40   # an eighth of a rest on ps/2 and usb
+.word RATES+T0 0 0 0 0
+.equ UARTS 89
+.word UARTS+0 0|W0 0|W1 0|W2 0|W3 1|W0 1|W1 1|W2
+.word UARTS+7 1|W3 2|W0 2|W1 2|W2 2|W3 WATCH|7 3|W0
+.word UARTS+14 3|W1 3|W2 3|W3 4|W0 4|W1 4|W2 4|W3
+.word UARTS+21 5|W0 5|W1 5|W2 5|W3 WATCH|7 6|W0 6|W1
+.word UARTS+28 6|W2 6|W3 7|W0 7|W1 7|W2 7|W3 8|W0
+.word UARTS+35 8|W1 8|W2 8|W3 WATCH|8
+.equ ROUND 140          # round now heard, 0 once a name is out
+.equ TICKS 141          # how long a round may take, twice as long in each pass
+.word TICKS 16
+.equ QUIET 142          # 0 if all wires were silent before our mark, else REST
+.word QUIET 6000
+.equ ROUNDS 184         # where a round starts
+.word ROUNDS+2 uart uart uart uart uart uart
+.equ WHERE 200          # where its wires are
+.word WHERE+2 UARTS UARTS UARTS+13 UARTS+13 UARTS+26 UARTS+26
+.equ TAPE 0x2000
+.equ LSB 0x2008
+.equ FLIP 0xa00b
+.equ FAST 0x4000         # played at 8 and not 32 clocks per clock
+.equ MODES 216          # its line coding, bit 15 for one turned around
+.word MODES+2 FAST|LSB FAST|FLIP LSB FLIP LSB FLIP
+.equ LIMIT 0x100
+.equ PROOF 240          # a bit for each byte with a bit alone, but none a steady clock makes
+.word PROOF 0xaebe 0xaeff 0xffff 0xaefe 0xffff 0xffdf 0xffff 0x7f7f
+.word PROOF+8 0xafbe 0xaefb 0xffff 0x7fff 0xafae 0x77df 0x7fbe 0x065a
+.equ FIRST 2            # rounds have numbers 2 to 7
+.equ LAST 7
+.equ REST 6000          # so much silence at most goes on tape before a first edge
+
+        mov y, FIRST
+        jmp mark
+still:  st zero, [QUIET]        # all wires were silent for so long
+        jmp mark
+hear:   mov x, REST
+        st x, [QUIET]
+mark:   mov h, still
+        st y, [ROUND]
+        mark uio0
+        rewind 2                # only sets how fast play catches up
+        mode tape limit
+        mov q, REST
+        do 1 { now: }
+        fork 4
+        add x, T0
+        shl p, x, 5
+        or pins, x, p
+        do 1 { edge: }          # a first wire moves
+        cut
+        jmp round
+
+round:  guard off
+        mov h, hear
+        st y, [ROUND]
+        mov z, y
+        ld x, [z+MODES]
+        rewind 32
+        bclr x, 14, play
+        rewind 8                # samples of a fast uart lie closer than 32 clocks
+play:   mode tape
+        do 1 { now: }           # time counts from here
+        mov h, next
+        fork 13
+        st x, [my]
+        ld y, [z+MODES]
+        st y, [my+8]
+        mov mode, y
+        ld y, [z+ROUNDS]
+        ld z, [z+WHERE]
+        add z, x
+        ld x, [z]
+        st x, [my+1]
+        shr pins, x, 5          # in is data, ck is clock
+        and z, x, 31
+        ld p, [z+RATES]
+        bset x, 15, watch
+        jr y
+watch:  ld z, [TICKS]
+tick:   do 1 { p: }
+        bset stat, 4, next      # no guess is left
+        dec z, tick
+        cut
+next:   ld y, [ROUND]
+        add y, 1
+        blt y, LAST+1, round
+        mov y, FIRST
+        ld x, [TICKS]
+        shl x, 1
+        bset x, 10, round
+        st x, [TICKS]
+        jmp round
+
+again:  guard off               # a reader starts from a first bit
+        ld mode, [my+8]
+        mov h, z
+        rewind 8
+        jr z
+
+name:   cut                     # y is a name, told once
+        ld x, [ROUND]
+        beq x, 0, known
+        push 1, y
+        ld y, [my+8]
+        and y, 0x8000
+        ld x, [my+1]
+        or x, y
+        push 1, x
+        st zero, [ROUND]
+known:  jr z
+
+uart:   ld x, [my+8]
+        or mode, x, LIMIT
+        mov q, -1
+        do 1 { fall: }          # a silent wire ends its guess after 1.1 ms
+        ld mode, [my+8]
+        shr z, p, 2             # samples at 5 and 10 sixteenths of a bit, so 3 bits in one show
+        shr y, p, 4
+        add z, y
+        sub q, p, z
+        mov p, z
+        mov y, 0                # bits 3 to 0 count good bytes in a row, bits above wrong stops
+        jmp start
+byte:   do 1 { fall: }
+start:  do 1 { p: is0 ; p: is0 }
+        do 9 { q: get ; p: issame }
+        mov x, io
+        bset x, 8, stop
+        or y, 15                # this was no start, so begin again
+        add y, 1
+        claim y clear 7
+        jmp byte
+stop:   shr z, x, 4
+        ld z, [z+PROOF-16]
+        shr z, x
+        bclr z, 0, byte         # a clock may look like this byte
+        add y, 1
+        bclr y, 3, byte
+        mov z, text
+        beq y, 8, whole
+        mov h, text             # in midst of traffic
+        mov y, 1
+        jmp name
+whole:  mov y, 1
+        jal z, name
+        jal z, again
+text:   do 1 { fall: ; p: is0 }
+        do 1 { p: is0 }
+        do 8 { q: get ; p: }
+        do 1 { q: is1 }
+        push 1, io
+        jmp text
