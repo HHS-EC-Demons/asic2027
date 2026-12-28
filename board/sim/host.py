@@ -161,7 +161,7 @@ def fake(fd, board, commit, seen):
             c = get(1)
             seen.append(c)
             if c == b"V":
-                os.write(fd, bytes([0x20, 0x27, 1, board]) + bytes.fromhex("75300e40") + bytes.fromhex(commit))
+                os.write(fd, line.MAGIC + bytes([board]) + bytes.fromhex("75300e40") + bytes.fromhex(commit))
             elif c == b"L":
                 os.write(fd, b"\xff" * 8)
             elif c in b"WI":

@@ -15,13 +15,14 @@ import time
 TIOCGSERIAL, TIOCSSERIAL = 0x541E, 0x541F           # linux
 TCGETS2, TCSETS2, BOTHER = 0x802C542A, 0x402C542B, 0x1000
 IOSSIOSPEED = 0x80085402                            # macos
-MAGIC = b"\x20\x27\1"     # and version of our bridge
+MAGIC = b"\x20\x27\2"     # and version of our bridge
 
 # what a board pin may show and where a chip input may listen, numbers as in bench.v
 SHOW = {"off": 0, "low": 1, "high": 2, "serial": 3, "pin0": 4, "pin1": 5, "pin2": 6, "pin3": 7,
-        **{f"uio{i}": 8 + i for i in range(8)}, **{f"uo{i}": 16 + i for i in range(8)}, "flash": 24}
+        **{f"uio{i}": 8 + i for i in range(8)}, **{f"uo{i}": 16 + i for i in range(8)}, "flash": 24,
+        "frame cs": 25, "frame mosi": 26, "frame sck": 27}
 HEAR = {"low": 64, "high": 65, "bridge": 66}
-WIRE = {**{f"uio{i}": i for i in range(8)}, **{f"ui{i}": 8 + i for i in range(8)}}
+WIRE = {**{f"uio{i}": i for i in range(8)}, **{f"ui{i}": 8 + i for i in range(8)}, "frame miso": 16}
 
 
 class Lost(Exception):
@@ -213,6 +214,24 @@ class Bench:
         got = self.frame(bytes(head) + bytes(3 * n))[len(head):]
         return [int.from_bytes(got[i + 1:i + 3], "big") if got[i] & 1 else None
                 for i in range(0, 3 * n, 3)]
+
+    def part(self, cs, mosi, sck, miso, frames):
+        """frames for a part on these pins, none of which reaches our chip, gives what came back"""
+        for pin, what in ((cs, "high"), (mosi, "low"), (sck, "low")):
+            if self.shown.get(pin) != what:
+                self.show(pin, what)
+        self.hear("ui5", "high")
+        self.hear("frame miso", miso)
+        self.show(mosi, "frame mosi")
+        self.show(sck, "frame sck")
+        self.show(cs, "frame cs")
+        got = [self.frame(f) for f in frames]
+        self.show(cs, "high")
+        self.show(sck, "low")
+        self.show(mosi, "low")
+        self.hear("frame miso", "bridge")
+        self.hear("ui5", "bridge")
+        return got
 
     def reset(self):
         self.say(b"X")

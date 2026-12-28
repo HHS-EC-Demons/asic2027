@@ -7,9 +7,9 @@
 
 // our chip on an fpga, where a laptop steers all of it over one serial line
 //   V           who is there, 12 bytes
-//   S n n ...   one spi frame of n bytes for our chip, gives n bytes back
+//   S n n ...   one spi frame of n bytes for our chip, or for a part on board pins, gives n bytes back
 //   W pin src   what drives a board pin
-//   I wire src  what a chip input hears
+//   I wire src  what a chip input hears, and wire 16 is what this bridge reads in a frame
 //   L           levels of all board pins, 8 bytes
 //   X           reset our chip
 //   T n n       lend this serial line to our chip for n ms
@@ -119,26 +119,27 @@ module bench #(
   wire busy = tx_full || tx_put || tx_n != 4'd0;
 
   // ---- wires between our chip and a board
-  // a pin shows 0 nothing, 1 low, 2 high, 3 serial in, 4 to 7 pin 0 to 3, 8 to 15 uio, 16 to 23 uo, 24 flash
+  // a pin shows 0 nothing, 1 low, 2 high, 3 serial in, 4 to 7 pin 0 to 3, 8 to 15 uio, 16 to 23 uo, 24 flash,
+  // or select, data and clock of a frame with 25 to 27
   // an input hears pin 0 to 63, 64 low, 65 high, 66 our bridge
   reg [5*PINS-1:0] show;
-  reg [7*16-1:0] hear;
+  reg [7*17-1:0] hear;
   wire [7:0] uo, uio, uio_oe;
   reg sck, mosi, cs_n;
   // our chip hears this serial line only while it is lent, never a command for this bridge
   localparam [64:0] OWN = 65'd1 << RX;
   wire [64:0] pins = {{(65 - PINS) {1'b1}}, pin_in} | (lent ? 65'd0 : OWN);
-  wire [31:0] src = {7'd0, pins[FLASH], uo, uio, pins[3:0], pins[RX], 1'b1, 1'b0, 1'b0};
-  wire [31:0] src_oe = {7'd0, 1'b1, 8'hff, uio_oe, 4'hf, 3'b111, 1'b0};
-  wire [15:0] bridge = {sck, mosi, cs_n, 13'h1fff};
-  wire [15:0] heard;
+  wire [31:0] src = {4'd0, sck, mosi, cs_n, pins[FLASH], uo, uio, pins[3:0], pins[RX], 1'b1, 1'b0, 1'b0};
+  wire [31:0] src_oe = {4'd0, 4'hf, 8'hff, uio_oe, 4'hf, 3'b111, 1'b0};
+  wire [16:0] bridge = {uo[7], sck, mosi, cs_n, 13'h1fff};
+  wire [16:0] heard;
   genvar i;
   generate
     for (i = 0; i < PINS; i = i + 1) begin : g_pin
       assign pin_out[i] = src[show[5*i+:5]];
       assign pin_oe[i]  = src_oe[show[5*i+:5]];
     end
-    for (i = 0; i < 16; i = i + 1) begin : g_wire
+    for (i = 0; i < 17; i = i + 1) begin : g_wire
       wire [6:0] h = hear[7*i+:7];
       assign heard[i] = !h[6] ? pins[{1'b0, h[5:0]}] : h[1] ? bridge[i] : h[0];
     end
@@ -200,7 +201,7 @@ module bench #(
       {now0, now1, last} <= 0;
       {lv0, lv1} <= 0;
       show <= {5 * PINS{1'b0}};
-      hear <= {{3{7'd66}}, {13{7'd65}}};
+      hear <= {{4{7'd66}}, {13{7'd65}}};
     end else begin
       if (rx_v) wp <= wp + 11'd1;
       if (fetch) begin
@@ -235,7 +236,7 @@ module bench #(
           rep_n <= 4'd1;
           case (q)
             "V": begin
-              rep   <= {8'h20, 8'h27, 8'd1, BOARD, KHZ[15:0], SLOTS[7:0], PINS[7:0], COMMIT};
+              rep   <= {8'h20, 8'h27, 8'd2, BOARD, KHZ[15:0], SLOTS[7:0], PINS[7:0], COMMIT};
               rep_n <= 4'd12;
               st    <= REPLY;
             end
@@ -273,7 +274,7 @@ module bench #(
             st   <= REPLY;
             case (op)
               "W": if (arg < PINS) show[5*arg+:5] <= q[4:0];
-              "I": hear[7*arg[3:0]+:7] <= q[6:0];
+              "I": if (arg < 8'd17) hear[7*arg[4:0]+:7] <= q[6:0];
               "S": begin
                 cs_n <= 1'b0;
                 st   <= FRAME;
@@ -315,7 +316,7 @@ module bench #(
         if (t != 16'd0) t <= t - 16'd1;
         else begin
           sck <= 1'b1;
-          got <= uo[7];
+          got <= heard[16];
           t   <= HALF - 1;
           st  <= HIGH;
         end
@@ -336,6 +337,7 @@ module bench #(
         end
         GAP: begin
           if (t == 16'd16) cs_n <= 1'b1;
+          if (t == 16'd8) mosi <= 1'b0;
           t <= t - 16'd1;
           if (t == 16'd0) st <= IDLE;
         end
