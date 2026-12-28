@@ -196,6 +196,7 @@ class Fabric:
         print(len(seen), "bits are set,", len(strange), "of these have no known meaning")
         for frame, spot in strange[:40]:
             print("unknown bit", hex(frame), spot, seen[frame, spot])
+        self.strange = len(strange)
         for tile, got in self.on.items():
             pips = db.kind(db.grid[tile]["type"])[0]
             for feature in got:
@@ -623,6 +624,8 @@ def main():
     ports, periods = pin_list(xdc)
     at = {port: db.name_of[db.pins[want["PACKAGE_PIN"]]] for port, want in ports.items()}
     circuit = Circuit(fabric, {at[p]: n for p, n in number.items() if p in at}, {v: k for k, v in at.items()})
+    if fabric.strange:
+        circuit.faults.append(f"{fabric.strange} set bits have no known meaning")
     outputs = {}
     for port, want in ports.items():
         got = circuit.side(*at[port])

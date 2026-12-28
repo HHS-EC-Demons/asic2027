@@ -87,7 +87,7 @@ $(B)/pads.h: $(B)/net.json sim/pads.py
 
 $(B)/readback.v: $(B)/board.bit $(B)/pads.h sim/readback.py
 	python3 sim/readback.py $(DB) $(PART) $< $(BOARD).xdc $(B)/pads.h $@ > $(B)/readback.txt 2>&1; \
-	  s=$$?; tail -30 $(B)/readback.txt | cut -c 1-300; grep -q "^clock is $(KHZ) khz" $(B)/readback.txt || s=1; exit $$s
+	  s=$$?; (head -2; tail -30) < $(B)/readback.txt | cut -c 1-300; grep -q "^clock is $(KHZ) khz" $(B)/readback.txt || s=1; exit $$s
 
 $(B)/world.v: $(B)/pads.h
 	yosys -q -p "read_json $(B)/sim.json; read_verilog +/xilinx/cells_sim.v; blackbox RAMB18E1 RAMB36E1; \
