@@ -278,7 +278,8 @@ function begin() {
   begun = true;
   document.body.classList.toggle("flat", !stage);
   settle();
-  if (!stage) paint();
+  if (stage) pad.width = 0; // our 3D pad shows this ink from now on
+  else paint();
   stage?.open(drawing);
   if (sent) stage?.play(drawing);
 }
