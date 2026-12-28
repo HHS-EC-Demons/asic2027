@@ -183,6 +183,7 @@ def table(a):
     rows.sort(key=lambda r: r["id"])
     if a.csv:
         sheet(rows, a.csv)
+    print(f"seed {' and '.join(sorted({r['seed'] for r in rows}))}\n")
     count = collections.defaultdict(collections.Counter)
     order = ["works", "stopped", "wrong"]
     why = collections.Counter()
