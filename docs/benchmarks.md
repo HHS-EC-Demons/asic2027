@@ -60,7 +60,19 @@ A higher number is better for rates, counts, shares and clock, and a lower numbe
 | recordings | Chameleon knows which protocol a recording holds, while ours first has to find protocol, wires and rate |
 | clock | our layout aims at 60 MHz and has 0.5 ns left at its slowest corner |
 | cells | 14 threads need more room than two engines |
-| power | a clock feeds all 14 threads at all times, so 8.17 of 8.22 mW flow with nothing to do. Power is hard to compare, since 48.5 mW in our layout report assumes activity on every net at 60 MHz while Escapement sends one uart at 50 MHz, so ours counts what gates of our layout do with one uart at 50 MHz too |
+| power | a clock feeds all 14 threads at all times, so 8.17 of 8.22 mW flow with nothing to do |
+
+## Power
+
+| load | clock | power |
+|---|---|---|
+| no thread runs | 50 MHz | 8.17 mW |
+| one thread sends a uart at 115200 baud | 50 MHz | 8.22 mW |
+| one thread sends a uart at 115200 baud | 60 MHz | 9.86 mW |
+| 14 threads compute with no pause | 60 MHz | 16.36 mW |
+| activity assumed on every net | 60 MHz | 48.5 mW |
+
+[Run 52253765321](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253765321) simulates gates of our [layout 52062377432](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52062377432) for 200 us of each load and adds up what every net does at a typical corner, but a last line comes from a layout report, whose tools assume how often a net changes. Power of two designs is hard to compare for this reason, because a report like ours gives 48.5 mW where Escapement counts 4.36 mW for one uart at 50 MHz. Our line for one uart at 50 MHz is counted as Escapement counts, so this line stands in our first table.
 
 ## How ours is counted
 
