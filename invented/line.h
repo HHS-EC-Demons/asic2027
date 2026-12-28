@@ -179,3 +179,88 @@ struct World {
     plan.insert(p, {at, wire, level, on});
   }
 };
+
+// ---- frames as levels of a line ----
+struct Shape {          // a level and how many units it lasts
+  int level;
+  double units;
+};
+
+struct Lines {
+  const Sheet &s;
+  double bit, unit;     // clocks
+
+  explicit Lines(const Sheet &sheet) : s(sheet) {
+    bit = 60e6 / s.rate;
+    unit = s.code == "manchester" || s.code == "biphase" || s.code == "clock" ? bit / 2 : bit;
+  }
+  int active() const { return !s.rest; }
+
+  // bits of a frame in order of time, stuffed bits come later
+  vector<int> bits(const vector<Word> &words) const {
+    vector<int> out;
+    for (auto &w : words) {
+      int ones = 0;
+      for (int i = 0; i < w.bits; i++) {
+        int at = s.low_first ? i : w.bits - 1 - i, b = w.value >> at & 1;
+        out.push_back(b ^ (at == w.broken)), ones += b;
+      }
+      if (s.parity >= 0) out.push_back((ones + s.parity) & 1);
+    }
+    return out;
+  }
+  bool full(int run, int last) const {
+    return s.stuff && run == s.stuff && (s.stuffed == "equal" || last == (s.stuffed == "ones"));
+  }
+  vector<int> stuffed(const vector<int> &in) const {
+    if (!s.stuff) return in;
+    vector<int> out;
+    int run = 0, last = -1;
+    for (int b : in) {
+      run = b == last ? run + 1 : 1, last = b;
+      out.push_back(b);
+      if (full(run, last)) out.push_back(!b), run = 1, last = !b;
+    }
+    return out;
+  }
+
+  // levels of a frame, a code may depend on a level before
+  vector<Shape> levels(const vector<Word> &words) const {
+    vector<Shape> out;
+    int level = s.rest;
+    auto put = [&](int v, double n) { out.push_back({level = v, n}); };
+    if (s.code == "uart") {
+      for (auto &w : words)
+        for (int at = 0; at < w.bits; at += s.chr) {
+          int low = s.low_first ? at : w.bits - s.chr - at;
+          uint32_t c = w.value >> low & ((1u << s.chr) - 1);
+          put(!s.rest, 1);
+          int one = s.rest;     // a one looks like rest
+          for (int b : bits({{c, s.chr, false, w.broken - low}})) put(b ? one : !one, 1);
+          put(s.rest, s.stops);
+        }
+      return out;
+    }
+    vector<int> all = stuffed(bits(words));
+    if (s.code == "pulse") {
+      if (!s.lead.empty()) put(!s.rest, s.lead[0]), put(s.rest, s.lead[1]);
+      for (int b : all) put(!s.rest, s.pulse[2 * b]), put(s.rest, s.pulse[2 * b + 1]);
+      if (s.stops) put(!s.rest, s.stops);
+      return out;
+    }
+    all.insert(all.begin(), s.lead.begin(), s.lead.end());
+    for (int b : all) {
+      if (s.code == "plain") put(b, 1);
+      if (s.code == "flip") put(b == s.kind[0] - '0' ? !level : level, 1);
+      if (s.code == "manchester") {
+        int first = b ^ (s.kind == "rise");
+        put(first, 1), put(!first, 1);
+      }
+      if (s.code == "biphase") {
+        put(!level, 1);
+        put(b == s.kind[0] - '0' ? !level : level, 1);
+      }
+    }
+    return out;
+  }
+};
