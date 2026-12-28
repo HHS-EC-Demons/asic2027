@@ -135,20 +135,23 @@ ether:  mov h, x
 begun:  mov h, x                # two ones in a row
         mode lsb tape limit inv_in      # first half of a bit is its inverse
         do 1 { edge: }
-        do 16 { p: ; edge: get }
+        mov z, 7
+head:   do 16 { p: ; edge: get }
         mov x, io
-        st x, [my+2]
+        st x, [my+z+8]
+        dec z, head
+        ld x, [my+10]           # end of a sender and a type, which are equal
+        ld y, [my+9]            # if a steady clock came here
+        sub x, y
+        claim x != 0
         st zero, [my+8]
         mov h, live
         mov y, 5
         jal z, name
         mov z, 7
-        ld x, [my+2]
-        jmp told
-head:   do 16 { p: ; edge: get }
-        mov x, io
-told:   push 1, x
-        dec z, head
+told:   ld x, [my+z+8]
+        push 1, x
+        dec z, told
         mov q, 30
 skip:   do 16 { edge: }         # until this frame ends
         jmp skip
@@ -309,6 +312,9 @@ read:   do 16 { rise: get }
         ld x, [my+4]
         bclr x, 5, wrote
         do 1 { rise: }          # turnaround after a read
+        bne x, 0x25, wrote
+        ld y, [my+2]
+        bclr y, 0, lost         # an id has a one here
 wrote:  dec q, swd
         mov q, 1
         mov y, 7
@@ -457,22 +463,36 @@ typed:  ld p, [QUIET]
         do 2 { fall: }
         jmp typed
 
-i2c:    mov y, 3                # messages needed
+i2c:    mov y, 2                # messages needed
+        mov p, 6                # a start holds for 100 ns or more
 seek:   ld pins, [my+1]         # in is scl, ck is sda
 look:   do 1 { fall: get }
         mov x, io
         bclr x, 0, look
-        do 1 { now: get }
+        do 1 { p: get }
         mov x, io
         bclr x, 0, look         # sda fell while scl stayed high
         ld x, [my+1]
         shr pins, x, 5
-        do 1 { fall: is0 }
+        do 1 { now: get is0 ; fall: issame }    # sda rests until scl falls
         do 9 { rise: get ; fall: issame }
         mov x, io
-        claim x != 0            # a select line stays low, an address does not
+        claim x >= 32           # no device has an address below 8
         bset x, 0, seek         # nobody answered
+        ld z, [my+1]
+more:   fork 2                  # a message ends here or goes on for a byte
+        st z, [my+1]            # a new copy has a page of its own
+        beq x, 1, ends
         do 9 { rise: get ; fall: issame }
+        jmp more
+ends:   mov x, TAPE
+        st x, [my+8]
+        do 1 { rise: }
+        mov pins, z
+        and z, 31
+        or guard, z, 64         # scl stays high
+        do 1 { edge: }          # while sda moves
+        guard off
         dec y, seek
         mov y, 3
         jal z, name
@@ -523,11 +543,11 @@ words:  guard off
         or guard, z, 96
         mov z, 0x8000
         ld mode, [my+8]
-more:   do 8 { rise: get }
+next8:  do 8 { rise: get }
         or z, z, io
         push 1, z
         mov z, 0
-        jmp more
+        jmp next8
 gap:    ld x, [my+1]
         shr z, x, 10
         shl x, 5
@@ -560,6 +580,8 @@ start:  do 1 { q: is0 ; p: is0 }
         xor z, x
         and z, 0x1555           # where a bit differs from its next
         beq z, 0x1555, byte     # a clock may look like this byte
+        beq z, 0x55, byte       # or like these where it stops
+        beq z, 5, byte
         shr x, z, 2
         and x, z
         beq x, 0, byte          # no bit stands alone, so a slower rate fits too
