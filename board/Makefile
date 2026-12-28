@@ -43,7 +43,7 @@ nine := nine,reply
 played := played
 digits := digits,listen,capture,jtag
 desk := loop,flash,usb
-SIMS := $(if $(filter desk,$(WIRES)),core nine played digits desk,core serial names nine played digits)
+SIMS := core serial names nine played digits $(filter desk,$(WIRES))
 
 # a table, and all of its raw log if a check failed
 show = s=$$?; cat $@; test $$s = 0 || cut -c 1-300 $(1); exit $$s
