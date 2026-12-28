@@ -1,6 +1,7 @@
 // keeps a chip away from page drawing, one job at a time and a new job ends an old one
+import { assemble } from "./asm.js";
 import create from "./core.js";
-import { identify, number, play } from "./run.js";
+import { hide, number, play } from "./run.js";
 
 // file holds core.wasm
 const open = (file) => new Promise((go, stop) => {
@@ -28,7 +29,7 @@ onmessage = async ({ data }) => {
     const core = await ready;
     await pause();
     tell({ result: dots ? await number(core, source, choice, dots, tell, pause)
-      : choice ? await identify(core, source, choice, bytes, tell, pause) : await play(core, data, tell, pause) });
+      : choice ? await hide(core, assemble(source, "nine.s"), choice, bytes, tell, pause) : await play(core, data, tell, pause) });
   } catch (e) {
     if (current === id) tell({ error: e.message, line: e.line });
   }
