@@ -388,6 +388,48 @@ export class Bench extends Room {
     this.wide = { ...home, to: next, from: next.map((g, i) => g + (home.from[i] - home.to[i]) * zoom) };
   }
 
+  // ---- down to our real layout and up again, its own camera has a place where our die fills a whole window, and there one picture takes over from another ----
+  // where our camera stands if it sees what this view of our layout sees
+  meet({ eye, x, y, w, h, focal }) {
+    const { die } = this, plain = Math.tan(lens(30, w / h) * RAD / 2) / Math.tan(15 * RAD); // our lens opens this much more for a narrow window
+    return { from: die.at(...eye).toArray(), to: die.at(x, y).toArray(), fov: 2 / RAD * Math.atan(h / 2 / focal / plain), blur: 0, lid: 1 };
+  }
+
+  // what a visitor touched last on our die, in micrometres
+  spotted() {
+    const { die: { die, homes, k }, inner } = this, block = this.blocks[inner?.i];
+    if (block) return [block.x + block.w / 2, block.y + block.h / 2];
+    const home = inner?.kind === "helper" && homes[inner.n]?.[0];
+    return home ? this.die.under(home) : [die.width / 2, die.height / 2];
+  }
+
+  // comes back once we are there, with that place
+  dive() {
+    const { pose, camera, canvas: { clientWidth: w, clientHeight: h }, die: { die: { width, height } } } = this, view = new View(width, height, false), at = this.spotted();
+    view.size(w, h);
+    this.stir();
+    this.point(null);
+    return new Promise((done) => {
+      this.flight = { from: { ...pose, from: camera.position.toArray() }, to: this.meet(view.gate(...at)), t: 0, done: () => done(at) };
+      Object.assign(this, { turn: 0, tilt: 0, spin: 0, follow: 1e9 });
+    });
+  }
+
+  // nobody sees us now
+  sleep() {
+    this.shut = true;
+    clearTimeout(this.later);
+    cancelAnimationFrame(this.next);
+    this.next = 0;
+  }
+
+  // our camera comes up from where a visitor left our layout
+  up(view) {
+    if (view) this.pose = this.lead = this.meet(view);
+    Object.assign(this, { flight: null, follow: FOLLOW, zoom: 1, shut: false });
+    this.stir();
+  }
+
   // ---- pictures ----
   goal() {
     const { one, zoom, close, wide, flight } = this;

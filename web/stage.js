@@ -7,6 +7,8 @@ import { FLY, Signs } from "./signs.js";
 import { DRAWN, LANDS, SENT, part } from "./story.js";
 import { Words } from "./words.js";
 
+export { Bench } from "./bench.js"; // our inspect page, both share one file with three.js
+
 const NEAR = 0.85; // our lid comes off after this part of our way to our die, so its bright frame never sweeps by
 const LIFT = 0.35; // seconds our lid takes
 const RAISE = 0.4; // and our large screen until it stands on our die
