@@ -1,0 +1,31 @@
+name: small
+
+# a copy of our chip with few threads for the FPGA on Tiny Tapeout's demo board
+on:
+  push:
+    branches: [kit]
+    paths:
+      - .github/workflows/small.yaml
+      - demoboard/fpga/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  fit:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        threads: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: c32fff6af67e5c959a4ffdd608e95bfa8bf3b199
+          path: tt
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+      - run: demoboard/fpga/fit.sh ${{ matrix.threads }}
