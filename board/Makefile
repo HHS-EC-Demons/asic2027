@@ -27,6 +27,7 @@ DB ?= $(HOME)/openxc7/share/nextpnr/external/prjxray-db/artix7
 SRC := ram.v bench.v xc7.v $(BOARD).v $(filter-out ../src/sram_bb.v,$(wildcard ../src/*.v))
 B := build/$(NAME)
 PACK := $(B)/bench_$(NAME).pyz
+DRAWN := lottery.py lottery.csv ../signals/cases.py ../signals/readers.py ../signals/traffic.py
 
 # LONG=1 plays all senders and not just a few, a third of these in each of three simulations
 LONG ?=
@@ -41,18 +42,19 @@ serial := serial,formats,rate,eeprom,flash-copy
 names := names
 nine := nine,reply
 played := played
+lottery := lottery
 $(foreach p,$(PARTS),$(eval played_$(p) := played))
 digits := digits,listen,capture,jtag
 desk := loop,flash,silent,usb,ps2
 # longest first
 ACORN := $(filter acorn,$(NAME))
-SIMS := $(if $(LONG),$(PARTS:%=played_%),played) nine core serial names digits $(filter desk,$(WIRES))
+SIMS := $(if $(LONG),$(PARTS:%=played_%),played) $(ACORN:%=lottery) nine core serial names digits $(filter desk,$(WIRES))
 
 # a table, and all of its raw log if a check failed
 show = s=$$?; cat $@; test $$s = 0 || cut -c 1-300 $(1); exit $$s
 
 all: $(PACK) sims
-sims: $(if $(LONG),$(ACORN:%=$(B)/visit.txt)) $(SIMS:%=$(B)/%.txt) $(ACORN:%=$(B)/miss.txt) $(if $(filter arty,$(NAME)),$(B)/desk.txt $(B)/host.txt)
+sims: $(if $(LONG),$(ACORN:%=$(B)/visit.txt)) $(SIMS:%=$(B)/%.txt) $(ACORN:%=$(B)/miss.txt) $(ACORN:%=$(B)/odd.txt) $(if $(filter arty,$(NAME)),$(B)/desk.txt $(B)/host.txt)
 bit: $(PACK)
 
 $(B)/net.json: $(SRC)
@@ -83,7 +85,7 @@ build/waves.json: sim/waves.py $(wildcard ../test/*.py)
 	mkdir -p build
 	python3 -B $< $@
 
-$(PACK): $(B)/board.bit build/waves.json pack.py bench.py checks.py draw.py line.py look.py pi.py
+$(PACK): $(B)/board.bit build/waves.json pack.py bench.py checks.py draw.py line.py look.py pi.py $(DRAWN)
 	python3 -B pack.py $(BOARD) $< $(KHZ) $@
 
 # a number for each pad
@@ -104,7 +106,7 @@ $(B)/world $(B)/readback: $(B)/%: $(B)/%.v sim/bram.v sim/world.cpp
 	  -CFLAGS "-O2 -march=native -std=c++17 -I.." $< sim/bram.v $(CURDIR)/sim/world.cpp \
 	  > $(B)/verilator.log 2>&1 || (tail -40 $(B)/verilator.log; exit 1)
 
-$(B)/%.txt: $(B)/$(SIM) build/waves.json bench.py checks.py line.py look.py sim/model.py
+$(B)/%.txt: $(B)/$(SIM) build/waves.json bench.py checks.py line.py look.py sim/model.py $(DRAWN)
 	COMMIT=$(COMMIT) KHZ=$(KHZ) LONG=$(LONG) PART=$(patsubst played_%,%,$(filter played_%,$*)) \
 	  PARTS=$(words $(PARTS)) python3 -B bench.py --board $(BOARD) --model $< $(WIRES) --only $($*) \
 	  --seed $(SEED) --log $(B)/$*.log > $@ 2>&1; $(call show,$(B)/$*.log)
@@ -118,6 +120,11 @@ $(B)/visit.txt: $(B)/$(SIM) build/waves.json sim/visit.py bench.py checks.py lin
 $(B)/miss.txt: $(B)/$(SIM) sim/miss.py bench.py checks.py line.py look.py sim/model.py
 	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B sim/miss.py $(B)/miss.log --board $(BOARD) --model $< $(WIRES) \
 	  --seed $(SEED) > $@ 2>&1; $(call show,$(B)/miss.log)
+
+# levels of two hidden devices and one expected answer are changed, and lottery must report these three and no other
+$(B)/odd.txt: $(B)/$(SIM) sim/odd.py bench.py checks.py line.py look.py sim/model.py $(DRAWN)
+	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B sim/odd.py $(B)/odd.log --board $(BOARD) --model $< $(WIRES) \
+	  --seed $(SEED) > $@ 2>&1; $(call show,$(B)/odd.log)
 
 # a board with no raspberry pi, tried with our one file build
 $(B)/desk.txt: $(B)/$(SIM) $(PACK) sim/model.py
