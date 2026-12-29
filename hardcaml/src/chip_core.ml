@@ -396,9 +396,9 @@ module Make (Config : Config.S) = struct
     let writes_io =
       let is_io = Fn.flip Isa.Register.Of_signal.is Io in
       let writes_target =
-        (is_kind Compute &: ~:is_store) |: Util.any_of is_system [ Pull; Jump_and_link ]
+        is_kind Compute &: ~:is_store |: Util.any_of is_system [ Pull; Jump_and_link ]
       in
-      (writes_target &: is_io compute.target) |: (is_dec &: is_io compute.source)
+      writes_target &: is_io compute.target |: (is_dec &: is_io compute.source)
     in
     let needs_port = is_kind Burst |: Util.any_of is_system [ Fork; Spawn; Sync ] in
     let to_handler = self.port_failed &: (needs_port |: no_word |: writes_io) in
@@ -407,7 +407,8 @@ module Make (Config : Config.S) = struct
     (* anything a rival could see waits for a lone survivor *)
     let has_rivals =
       ~:alone
-      &: ((is_store &: ~:own_page)
+      &: (is_store
+          &: ~:own_page
           |: Util.any_of is_system [ Push; Pull; Pin; Spawn; Irq; Solo; Tape ])
     in
     let not_live = is_system Pin &: ~:(self.pin_ok) in
@@ -461,7 +462,7 @@ module Make (Config : Config.S) = struct
     let next_pc =
       mux2 (is_system Jump_register) (sel_bottom a ~width:9 +: target)
       @@ mux2
-           ((is_kind Branch &: ~:(branch.claim) &: holds) |: is_system Jump_and_link)
+           (is_kind Branch &: ~:(branch.claim) &: holds |: is_system Jump_and_link)
            target
            after
     in
@@ -486,8 +487,7 @@ module Make (Config : Config.S) = struct
     let started = host.start &: enough_free &: ~:(busy.value) in
     let fresh = ~:(forks |: spawns) in
     let copy_writes register =
-      m.copy.value
-      &: Isa.Register.Of_signal.(is (of_raw m.target.value) register)
+      m.copy.value &: Isa.Register.Of_signal.(is (of_raw m.target.value) register)
     in
     (* whether time passed on each of last 3 clocks *)
     let%hw_var steps = reg ~width:3 in
@@ -534,11 +534,9 @@ module Make (Config : Config.S) = struct
     (* data memory *)
     let pushes = runs_now &: is_system Push in
     let pulls = runs_now &: is_system Pull in
-    let uses_memory = (runs_now &: (is_load |: is_store)) |: pushes |: pulls in
-    let host_tape = (host.read |: host.write) &: msb host.address in
-    let host_memory =
-      (host.read |: host.write |: host.push |: host.pull) &: ~:host_tape
-    in
+    let uses_memory = runs_now &: (is_load |: is_store) |: pushes |: pulls in
+    let host_tape = host.read |: host.write &: msb host.address in
+    let host_memory = host.read |: host.write |: host.push |: host.pull &: ~:host_tape in
     let host_goes = host_memory &: ~:uses_memory in
     let host_queue = sel_bottom host.id ~width:3 in
     let host_pushes = host_goes &: host.push &: mux host_queue has_room in
@@ -556,17 +554,14 @@ module Make (Config : Config.S) = struct
       mux2 (Util.any_of is_system [ Push; Pull ]) queue_address
       @@ mux2 own_page (concat_msb [ vdd; tid; sel_bottom sum ~width:4 ]) sum
     in
-    let host_address =
-      mux2 (host.push |: host.pull) queue_address (lsbs host.address)
-    in
+    let host_address = mux2 (host.push |: host.pull) queue_address (lsbs host.address) in
     let dmem =
       Mem.Dmem.hierarchical
         ~build_mode
         scope
         { clk = clocking.clk
         ; enable = uses_memory |: host_goes
-        ; write =
-            mux2 uses_memory (is_store |: is_system Push) (host.write |: host_pushes)
+        ; write = mux2 uses_memory (is_store |: is_system Push) (host.write |: host_pushes)
         ; address = mux2 uses_memory thread_address host_address
         ; data = mux2 uses_memory a host.data
         }
@@ -597,7 +592,10 @@ module Make (Config : Config.S) = struct
         @@ elif host.clear_irq [ irq <-- gnd ] []
       ];
     (* tape *)
-    let pin = concat_msb [ tape.levels; wires.level.:[19, 16] |: ~:(wires.drive.:[19, 16]); pad_in ] in
+    let pin =
+      concat_msb
+        [ tape.levels; wires.level.:[19, 16] |: ~:(wires.drive.:[19, 16]); pad_in ]
+    in
     Tape.O.Of_signal.assign
       tape
       (Tape.hierarchical
@@ -624,14 +622,15 @@ module Make (Config : Config.S) = struct
       [ m.valid
         <-- (x.copy.value
              |: (runs_now
-                 &: ((is_kind Compute &: ~:is_store)
+                 &: (is_kind Compute
+                     &: ~:is_store
                      |: is_dec
                      |: Util.any_of is_system [ Pull; Jump_and_link; Fork ])))
       ; m.y_valid
-        <-- ((runs_now
-              &: is_kind Compute
-              &: Isa.Alu_op.Of_signal.is compute.op Crc
-              &: wide)
+        <-- (runs_now
+             &: is_kind Compute
+             &: Isa.Alu_op.Of_signal.is compute.op Crc
+             &: wide
              |: (x.copy.value &: (queue ==:. 2)))
       ; m.loads <-- (is_load |: is_system Pull)
       ; m.host <-- (x.valid.value &: x.host.value &: ~:(x.copy.value))
@@ -641,12 +640,12 @@ module Make (Config : Config.S) = struct
           x.valid.value
           [ m.tid <-- tid
           ; m.target
-            <-- (mux2 (is_system Fork) (zero 4)
-                 @@ Isa.Register.to_raw
-                      (Isa.Register.Of_signal.mux2 is_dec compute.source compute.target))
+            <-- mux2 (is_system Fork) (zero 4)
+                @@ Isa.Register.to_raw
+                     (Isa.Register.Of_signal.mux2 is_dec compute.source compute.target)
           ; m.result
-            <-- (mux2 (is_system Fork) (zero 16)
-                 @@ mux2 (is_system Jump_and_link) (uextend after ~width:16) alu.r)
+            <-- mux2 (is_system Fork) (zero 16)
+                @@ mux2 (is_system Jump_and_link) (uextend after ~width:16) alu.r
           ; m.y <-- mux2 x.copy.value a alu.ry
           ]
       ];
@@ -682,14 +681,12 @@ module Make (Config : Config.S) = struct
            ; rewind = rewinds &: tape.marked
            ; act = family.solo.:(slot) &: (~:(in_tape_time thread) |: tape.live)
            ; load =
-               { valid = (forks |: spawns |: started) &: family.chosen.:(slot)
+               { valid = forks |: spawns |: started &: family.chosen.:(slot)
                ; fresh
-               ; number =
-                   repeat ~:fresh ~count:4 &: List.nth_exn family.number slot
+               ; number = repeat ~:fresh ~count:4 &: List.nth_exn family.number slot
                ; root = mux2 forks self.root family.new_root
                ; pc =
-                   mux2 fresh (sel_bottom host.data ~width:9)
-                   @@ mux2 forks after target
+                   mux2 fresh (sel_bottom host.data ~width:9) @@ mux2 forks after target
                ; tape = ~:fresh &: in_tape_time self
                ; seen = self.seen
                }
@@ -698,18 +695,19 @@ module Make (Config : Config.S) = struct
                { valid = live &: ours tid
                ; blocks
                ; reason
-               ; detail =
-                   mux2 (has_rivals |: not_live) (uextend not_live ~width:3) queue
+               ; detail = mux2 (has_rivals |: not_live) (uextend not_live ~width:3) queue
                ; next_pc
                ; to_handler = live &: to_handler
-               ; starts =
-                   live &: is_kind Burst &: ~:(self.port_failed) &: ~:(self.run)
+               ; starts = live &: is_kind Burst &: ~:(self.port_failed) &: ~:(self.run)
                ; burst
                ; takes_io = runs_now &: reads_io
                ; idle = reads &: is_system Idle
                ; halt = reads &: is_system Halt
                ; claim_fails =
-                   (reads &: is_kind Branch &: branch.claim &: ~:holds)
+                   reads
+                   &: is_kind Branch
+                   &: branch.claim
+                   &: ~:holds
                    |: (rewinds &: ~:(tape.marked))
                }
            ; write_back =
@@ -745,12 +743,7 @@ module Make (Config : Config.S) = struct
     ; drive = wires.drive
     ; answer =
         { ack =
-            host.imem
-            |: host_goes
-            |: tape.ack
-            |: host.stop
-            |: register_goes
-            |: host.poly
+            host.imem |: host_goes |: tape.ack |: host.stop |: register_goes |: host.poly
         ; started
         ; done_ = done_.value
         ; valid = valid.value

@@ -1,5 +1,5 @@
-(** One shared pipeline for all threads, with one instruction in flight for each thread. It
-    picks a ready thread, reads its registers in stage [d], executes in stage [x] and
+(** One shared pipeline for all threads, with one instruction in flight for each thread.
+    It picks a ready thread, reads its registers in stage [d], executes in stage [x] and
     writes back in stage [m]. *)
 
 open! Core
@@ -25,8 +25,5 @@ module Make (_ : Config.S) : sig
     [@@deriving hardcaml]
   end
 
-  val hierarchical
-    :  build_mode:Build_mode.t
-    -> Scope.t
-    -> Interface.Create_fn(I)(O).t
+  val hierarchical : build_mode:Build_mode.t -> Scope.t -> Interface.Create_fn(I)(O).t
 end
