@@ -4,6 +4,7 @@ import { load } from "./load.js";
 import * as loading from "./loading.js";
 import { dots } from "./number.js";
 import { written } from "./pad.js";
+import { HOME, isTall } from "./shots.js";
 import { INSIDE, KINDS, THINGS } from "./things.js";
 
 const LATER = 1200; // milliseconds after our chip is open until its layout gets ready, by then our camera stands still
@@ -14,6 +15,8 @@ code?.catch(() => {}); // whoever builds our scene hears about this
 let bench = null, begun = false;
 
 loading.way(gl ? { "die.bin": 3, stage: 3, board: 3, chip: 3, shaders: 1, first: 3 } : { "die.bin": 1 });
+if (gl) loading.build(isTall(innerWidth / innerHeight) ? HOME.night : HOME.wide);
+else loading.flat();
 
 // ---- a worker unpacks our layout, first for our open chip and later for a close view ----
 const LOST = "Our chip did not load. Reload this page.";
