@@ -445,3 +445,86 @@ let create ~id scope (i : _ I.t) : _ O.t =
     mux2 (event.get &: moves_bit) with_bit shift.value
   in
   let next_word = mux2 (io_is Out) now.io (zero 16) in
+  (* blocked or ready *)
+  let blocked_on = Block.Of_signal.is (Block.Of_always.value blocked) in
+  let wakes =
+    let is_ours = i.queue.queue ==: detail.value in
+    Block.Of_signal.match_
+      (Block.Of_always.value blocked)
+      [ Nothing, gnd
+      ; Port, ~:(run.value) |: port_failed.value
+      ; Word, io_is In |: port_failed.value
+      ; Unsent, io_is Empty |: (io_is In &: ~:(run.value)) |: port_failed.value
+      ; Alone, mux2 (lsb detail.value) i.act i.solo
+        (* look once more after a failed stream *)
+      ; Queue_empty, (i.queue.pushed &: is_ours) |: (port_failed.value &: stream.value)
+      ; Queue_full, i.queue.pulled &: is_ours
+      ; Slot, i.freed
+      ]
+  in
+  (* tape time runs only while a listener listens, or waits for others *)
+  let hold =
+    let is_busy = ~:(run.value) &: Util.any_of blocked_on [ Nothing; Port; Word; Unsent ] in
+    let holds_word = stream.value &: io_is In &: blocked_on Nothing in
+    (alive.value |: fill.value)
+    &: mode.tape
+    &: (is_busy |: holds_word |: blocked_on Queue_full)
+  in
+  let clear variables = proc (List.map variables ~f:(fun v -> v <-- gnd)) in
+  let block_on reason =
+    Block.Of_always.assign blocked (Block.Of_signal.of_enum reason)
+  in
+  let set_io state =
+    Isa.Io_state.(Of_always.assign context.line.io_state (Of_signal.of_enum state))
+  in
+  let load =
+    [ alive <-- i.load.fresh
+    ; fill <-- ~:(i.load.fresh)
+    ; root <-- i.load.root
+    ; pc <-- i.load.pc
+    ; block_on Nothing
+    ; clear [ late; woke; run; stream; at_once; port_failed; on_b; stuffed ]
+    ; context.x <-- uextend i.load.number ~width:16
+    ; context.pins <-- ones 15
+    ; context.mode <-- i.load.tape @: zero 13
+    ; context.guard <--. 0
+    ; context.since <--. 0
+    ; Line.Of_always.assign context.line (Line.Of_signal.zero ())
+    ; seen
+      <-- (i.load.seen &: ~:(i.load.fresh) &: ~:(i.step.moves) &: ~:(i.rewind))
+    ]
+  in
+  let writes target =
+    write_back.valid &: Isa.Register.Of_signal.is write_back.target target
+  in
+  let word = write_back.data in
+  let write_registers =
+    [ when_ (execute.valid &: execute.takes_io) [ set_io Empty ]
+    ; when_
+        write_back.valid
+        [ Isa.Register.Of_always.match_
+            ~default:[]
+            write_back.target
+            [ X, [ context.x <-- word ]
+            ; Y, [ context.y <-- word ]
+            ; Z, [ context.z <-- word ]
+            ; P, [ context.p <-- word ]
+            ; Q, [ context.q <-- word ]
+            ; Io, [ context.io <-- word; set_io Out ]
+            ; H, [ context.h <-- sel_bottom word ~width:9 ]
+            ; Pins, [ context.pins <-- sel_bottom word ~width:15 ]
+            ; Mode, [ context.mode <-- sel_bottom word ~width:14 ]
+            ; Guard, [ context.guard <-- sel_bottom word ~width:7 ]
+            ]
+        ]
+    ; when_ write_back.y_valid [ context.y <-- write_back.y ]
+    ]
+  in
+  let start_burst =
+    let { Isa.Burst.first; second; rounds = count; stream = streams; at_once = no_wait; _ }
+      =
+      execute.burst
+    in
+    [ run <-- vdd
+    ; stream <-- streams
+    ; at_once <-- no_wait
