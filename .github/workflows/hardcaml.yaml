@@ -9,6 +9,9 @@ on:
       - formal/twin*.py
       - .github/workflows/hardcaml.yaml
   workflow_dispatch:
+    inputs:
+      layout:
+        description: number of a gds run, to prove its gates too
 
 concurrency:
   group: hardcaml-${{ github.ref }}
@@ -92,3 +95,30 @@ jobs:
         with:
           name: twin
       - run: python3 formal/twin_faults.py src 4.v 100
+
+  gates:
+    if: inputs.layout
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 340
+    permissions:
+      actions: read
+      contents: read
+    env:
+      RUN: ${{ inputs.layout }}
+      PDK: 597570eec556a473d1eedb22c055545d4522f442
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: twin
+      - name: get layout
+        run: |
+          gh run download $RUN -n GDS_logs -D made
+          curl -sSfL --retry 5 --retry-all-errors -O https://raw.githubusercontent.com/IHP-GmbH/ihp-sg13cmos5l/$PDK/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
+      - run: python3 formal/twin.py src 14.v made/runs/wokwi/final/pnl/*.v *.lib
