@@ -701,7 +701,7 @@ def judge(case, loud=False):
     lines = (out.stdout + out.stderr).splitlines()
     got = [next(filter(None, m.groups())) for m in (re.match(pattern, x) for x in lines) if m]
     ok = agree(got, want) and bool(ran) and ran[0].startswith("TESTS=") and ran[0].endswith(" FAIL=0")
-    head = f"{ran and ran[0]}, {len(raw) // 3} samples, {len(lines)} lines"
+    head = f"{ran and ran[0]}, {len(raw) // 3} samples, {len(lines)} lines, {sum(w is not ... for w in want)} words"
     if ok and not loud:
         return ok, name, [head]
     if loud or not got:
