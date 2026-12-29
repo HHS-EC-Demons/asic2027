@@ -267,6 +267,7 @@ module core #(
         d_tid <= from_tid;
       end else if (h_rgo) begin
         d_tid <= h_slot;
+        d_pc  <= pcs[h_slot*9+:9];
       end else if (s_go) begin
         d_tid <= s_tid;
         d_pc <= s_pc;

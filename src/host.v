@@ -92,7 +92,7 @@ module host (
       cmd <= 4'd0;
       sh <= 16'd0;
       so <= 16'd0;
-      miso <= 1'b1;
+      miso <= 1'b0;
       good <= 1'b0;
       {h_imem, h_dmem_rd, h_dmem_wr, h_push, h_pull, h_start, h_stop, h_reg, h_poly, h_irq_clr} <=
           10'd0;
@@ -125,6 +125,7 @@ module host (
             cmd <= sh_n[7:4];
             h_id <= sh_n[3:0];
             h_addr <= 10'd0;
+            h_dmem_wr <= 1'b0;  // a last word for tape found no free clock
             ph <= has_addr ? 2'd1 : 2'd2;
           end
           2'd1:
@@ -136,7 +137,7 @@ module host (
           default:
           if (rd) begin
             // 8 clocks to fetch, last of which carries a valid flag, then 16 data bits
-            if (cnt == 5'd1) begin
+            if (cnt == 5'd0) begin
               good <= 1'b0;
               h_dmem_rd <= (cmd == C_RD);
               h_pull <= (cmd == C_PULL);

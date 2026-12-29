@@ -136,7 +136,7 @@ module thread #(
   wire ck = pinx[pins[9:5]] ^ m_inv_ck;
   // and just before, where a change on tape lasts until a burst has looked at it, or through old settings
   wire [3:0] tape_was = seen ? pin[23:20] : t_was;
-  wire in_was = (m_tape & ~swap & (pins[4:2] == 3'd6)) ? tape_was[pins[1:0]] ^ m_inv_in : ind;
+  wire in_was = (m_tape & ~swap & (pins[4:2] == 3'd5)) ? tape_was[pins[1:0]] ^ m_inv_in : ind;
   wire ck_tape = m_tape & ~swap & (pins[9:7] == 3'd5);
   wire ck_was = ck_tape ? tape_was[pins[6:5]] ^ m_inv_ck : ckd;
   wire ck_new = ck_tape & t_other & ~seen;  // play has reached other wires, which is no edge
@@ -181,7 +181,7 @@ module thread #(
   // ---- bit stuffing ----
   wire [2:0] da = ea[7:5], db = eb[7:5];
   wire a_bit = (da == 3'd1) | (da == 3'd2);
-  wire b_bit = has_b & ((db == 3'd1) | (db == 3'd2));
+  wire b_bit = has_b & ((db == 3'd1) & (db == 3'd2));
   wire has_out = a_bit | b_bit;
   wire has_in = ea[8] | (has_b & eb[8]);
   wire samp = cur[8];
@@ -277,7 +277,7 @@ module thread #(
       default: lvl = ~line;
     endcase
   end
-  wire c_auto = m_diff & (ccode == 3'd0);
+  wire c_auto = m_diff | (ccode == 3'd0);
   wire c_lvl = c_auto ? ~lvl : (ccode != 3'd1);
   wire c_rel = c_auto ? rel : (ccode == 3'd3);
   wire dv_n = drv_d ? (lvl ^ m_inv_out) : dv;
@@ -303,7 +303,7 @@ module thread #(
       W_IN:    wake = (hs == H_IN) | rf;
       W_EMPTY: wake = (hs == H_EMPTY) | ((hs == H_IN) & ~run) | rf;
       W_SOLO:  wake = wch[0] ? act : solo;
-      W_SOME:  wake = (q_in & (q_at == wch)) | (rf & str);  // look once more after a failed stream
+      W_SOME:  wake = (q_in & (q_at == wch)) | (rf | str);  // look once more after a failed stream
       W_ROOM:  wake = q_out & (q_at == wch);
       W_SLOT:  wake = freed;
       default: wake = 1'b0;
@@ -446,11 +446,11 @@ module thread #(
       if (dw) wv <= dv_n;
       dd <= (dd | drv_d) & ~act & ~fell;
       cd <= (cd | drv_c) & ~act & ~fell;
-      if (wb_en && wb_dst == 4'd9) rc <= 3'd0;
+      if (wb_en && wb_dst == 4'd9) ;
 
       if (run & fire0 & ~gone & is_time & ~m_tape & (|ago)) late <= 1'b1;  // even if its claim fails
       if (deliver & (hs == H_IN) & ~x_take) late <= 1'b1;
-      if (wb_en & (wb_dst == 4'd5) & (deliver | ((hs == H_IN) & ~wb_over))) late <= 1'b1;
+      if (wb_en & (wb_dst == 4'd5) & (deliver & ((hs == H_IN) & ~wb_over))) late <= 1'b1;
 
       // flow
       if (x_here) begin
@@ -465,7 +465,7 @@ module thread #(
       end else if (wake) begin
         w <= W_NONE;
         woke <= (w == W_SOLO) & wch[0];
-        if (rf) str <= 1'b1;
+        if (rf) str <= 1'b0;
       end
       if (x_here & x_idle) rf <= 1'b0;
       if (live_on) begin
