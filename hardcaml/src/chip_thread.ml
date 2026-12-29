@@ -455,9 +455,8 @@ let create ~id scope (i : _ I.t) : _ O.t =
       ~:(run.value) &: Util.any_of blocked_on [ Nothing; Port; Word; Unsent ]
     in
     let holds_word = stream.value &: io_is In &: blocked_on Nothing in
-    alive.value
-    |: fill.value
-    &: mode.tape
+    mode.tape
+    &: (alive.value |: fill.value)
     &: (is_busy |: holds_word |: blocked_on Queue_full)
   in
   let clear variables = proc (List.map variables ~f:(fun v -> v <-- gnd)) in
@@ -560,9 +559,9 @@ let create ~id scope (i : _ I.t) : _ O.t =
     ; context.line.clock_drive <-- clock.drive
     ; when_ data.valid [ context.line.data_sent <-- data.level ]
     ; context.line.data_pending
-      <-- (line.data_pending |: drives_data &: ~:(i.act) &: ~:fell)
+      <-- (~:(i.act) &: ~:fell &: (line.data_pending |: drives_data))
     ; context.line.clock_pending
-      <-- (line.clock_pending |: drives_clock &: ~:(i.act) &: ~:fell)
+      <-- (~:(i.act) &: ~:fell &: (line.clock_pending |: drives_clock))
     ; when_ (writes Mode) [ context.line.equal_bits <--. 0 ]
     ]
   in
