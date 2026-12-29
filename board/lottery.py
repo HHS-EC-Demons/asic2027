@@ -11,8 +11,11 @@ import os
 import pickle
 import random
 import signal
+import struct
+import traceback
 
 import cases
+import line
 import readers
 
 MOST = 4096                     # entries our player holds
@@ -21,6 +24,9 @@ PULL, SLOT = 15119, 3 * 601     # clocks until a first word is out, and from eac
 MORE = 6000                     # a case goes on for so many clocks after its name in simulation
 TAIL = 78000                    # and words count for so many clocks after its last level
 AFRESH = [140, 141, 142]        # data words which nine.s changes
+PADS = {"real": (0, 1), "none": (1, 1), "early": (0, 0)}        # clocks of a rise and a fall through a real pin
+
+KEY, ANSWER = ["kind", "seed", "start", "free"], ["input", "verdict", "ms", "answer", "words", "told"]
 
 Case = collections.namedtuple("Case", "row right order entries clocks sum")
 
@@ -37,6 +43,15 @@ def turns(rows, rnd):
     lists = [rnd.sample(list(w.values()), len(w)) for w in waves.values()]
     n = min(map(len, lists))
     return [[w for some in lists for w in some[len(some) * i // n:len(some) * (i + 1) // n]] for i in range(n)]
+
+
+def short(rows, n):
+    """n devices of each protocol in turns, those which need fewest bytes of some which got a name soonest"""
+    out = []
+    for kind in dict.fromkeys(row["kind"] for row in rows):
+        soon = sorted((row for row in rows if row["kind"] == kind and row["ms"]), key=lambda row: float(row["ms"]))
+        out.append(sorted(([row] for row in soon[:8 * n]), key=lambda some: len(made(some)[0].entries))[:n])
+    return list(map(list, zip(*out)))
 
 
 def in_order(answer):
@@ -98,7 +113,10 @@ def prepared(waves, tasks=0):
             pipes.append(open(out, "rb"))
             children.append(child)
         for i in range(len(waves)):
-            yield pickle.load(pipes[i % tasks])
+            got = pickle.load(pipes[i % tasks])
+            if isinstance(got, str):
+                raise RuntimeError(got)
+            yield got
     finally:
         for child in children:
             os.kill(child, signal.SIGKILL)
@@ -108,7 +126,7 @@ def prepared(waves, tasks=0):
 
 
 def make(waves, into):
-    """a task of its own, which ends once nobody reads its pipe"""
+    """a task of its own, which ends once nobody reads its pipe, and tells why if a wave could not be made"""
     try:
         for s in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             signal.signal(s, signal.SIG_IGN)
@@ -117,7 +135,11 @@ def make(waves, into):
         os.nice(10)
         with open(into, "wb") as pipe:
             for some in waves:
-                pickle.dump(made(some), pipe)
+                try:
+                    got = made(some)
+                except Exception:
+                    got = traceback.format_exc()
+                pickle.dump(got, pipe)
                 pipe.flush()
     finally:
         os._exit(0)
@@ -143,7 +165,7 @@ def words_of(case):
 def command(case, pins, begin, back):
     """all bytes for one case, after which our bridge needs no more of this serial line until its end
 
-    back is how many recorded changes of a case before come first, so all bytes of this one arrive meanwhile
+    back is how many recorded changes of a case before come first, and all bytes of this one arrive meanwhile
     """
     n = 1 + 3 * words_of(case)
     wires = b"".join(bytes([ord("W"), pin, 28 + wire, ord("I"), wire, pin]) for wire, pin in zip(case.order, pins))
@@ -151,16 +173,20 @@ def command(case, pins, begin, back):
             + b"AGX" + begin + b"S" + n.to_bytes(2, "big") + b"\x51" + bytes(n - 1))
 
 
-def split(got, case, begin, back):
-    """count and first changes of a case before, then words of this one with a place for each, or none if bytes are lost"""
+def places(case, begin, back):
+    """where recorded changes end, where words begin and where all ends in what comes back"""
     changes = 11 + 4 * back
-    after = changes + 4 + len(begin) - 9
-    letters = got[:9] + got[changes:changes + 4]
-    if letters != b"WIWIWIWIPDAGX" or len(got) != after + 1 + 3 * words_of(case):
+    first = changes + 4 + len(begin) - 9 + 1
+    return changes, first, first + 3 * words_of(case)
+
+
+def split(got, case, begin, back):
+    """recorded changes of a case before, then words of this one with a place for each, or none if bytes are lost"""
+    changes, first, end = places(case, begin, back)
+    if got[:9] + got[changes:changes + 4] != b"WIWIWIWIPDAGX" or len(got) != end:
         return None
-    told = got[after + 1:]
-    return (int.from_bytes(got[9:11], "big"), got[11:changes],
-            [(i // 3, told[i + 1] << 8 | told[i + 2]) for i in range(0, len(told), 3) if told[i] & 1])
+    n = min(back, int.from_bytes(got[9:11], "big"))
+    return got[11:11 + 4 * n], [(i, got[at + 1] << 8 | got[at + 2]) for i, at in enumerate(range(first, end, 3)) if got[at] & 1]
 
 
 def answer(case, words):
@@ -171,3 +197,171 @@ def answer(case, words):
     return {"input": case.sum, "verdict": "right" if right else "wrong" if said else "no name", "ms": ms,
             "answer": readers.told([said]) if said else "", "words": str(len(words)),
             "told": summed(b"".join(w.to_bytes(2, "big") for _, w in words))}
+
+
+# ---- what our chip hears
+
+def sent(case, rise, fall, most):
+    """first changes of four levels at our chip, as clocks and levels
+
+    a rise and a fall need so many clocks through a real pin, and both need one through a wire inside
+    """
+    moves, clock, was = collections.defaultdict(int), 0, 15
+    for i in range(0, min(len(case.entries), 3 * most), 3):
+        entry = int.from_bytes(case.entries[i:i + 3], "big")
+        for place, wire in enumerate(case.order):
+            if (entry ^ was) >> wire & 1:
+                moves[clock + (1 if place > 1 else rise if entry >> wire & 1 else fall)] ^= 1 << wire
+        clock, was = clock + (entry >> 4), entry & 15
+    out, level = [], 15
+    for clock in sorted(moves):
+        level ^= moves[clock]
+        out.append((clock, level))
+    return out
+
+
+def heard(raw):
+    """same from our recorder on its own clock, behind silence before a case"""
+    out, clock, was = [], 0, None
+    for since, now in struct.iter_unpack(">HH", raw):
+        clock += since
+        if now & 15 != was:
+            was = now & 15
+            out.append((clock, was))
+    return out[next((i + 1 for i, (_, level) in enumerate(out) if level == 15), len(out)):]
+
+
+def delays(case, changes):
+    """first of three delays of both real pins which fits all changes our chip heard, as in simulation if this is real"""
+    got = apart(changes)
+    return next((name for name, late in PADS.items() if apart(sent(case, *late, len(got) + 6))[:len(got)] == got), "other")
+
+
+def apart(changes):
+    """clocks since a first change"""
+    return [(clock - changes[0][0], level) for clock, level in changes]
+
+
+# ---- many cases on one board
+
+class Play:
+    """plays case after case, while bytes of a next one are already on their way"""
+
+    AHEAD = 2                   # cases on their way behind one we read
+    ROOM = 1900                 # bytes which may lie in our bridge, whose memory for these has 2,048
+    TORN = 20                   # times this serial line may lose bytes
+    LAMPS = 4
+
+    def __init__(self, run, prog, most, lamp):
+        """most recorded changes come back of each case, and its name shows in binary on four lamps from this pin on"""
+        self.r, self.b, self.port, self.prog = run, run.b, run.b.port, prog
+        self.begin, self.most, self.lamp = starts(prog), most, lamp
+        self.last, self.odd, self.torn, self.count = None, [], 0, collections.Counter()
+        self.ready()
+
+    def ready(self):
+        """our program in our chip, our player on four wires, and nothing on its way"""
+        self.r.fresh()
+        self.r.held.clear()
+        self.r.load(self.prog)
+        self.pins, self.name, self.waits, self.flying = self.r.four(), 0, 0, collections.deque()
+        for pin in (*self.pins, *(self.lamp + i for i in range(self.LAMPS))):
+            self.b.shown[pin] = "a case"
+
+    def send(self, case):
+        """bytes behind a recording of a case before arrive while this one comes back, so none is late once our player begins"""
+        self.waits = max(0, self.waits - 27 - len(case.entries))        # what our bridge has not used by then
+        back = min(self.most, (self.ROOM - self.waits) // 4)
+        self.waits += 4 * back
+        lamps = b"".join(bytes([ord("W"), self.lamp + i, 1 + (self.name >> i & 1)]) for i in range(self.LAMPS))
+        self.port.write(lamps + command(case, self.pins, self.begin, back))
+        self.flying.append((case, back))
+        while len(self.flying) > self.AHEAD:
+            self.land()
+
+    def land(self):
+        """an answer of a case, whose letters also show that no byte of a case before got lost"""
+        case, back = self.flying[0]
+        end = self.LAMPS + places(case, self.begin, back)[2]
+        got = self.port.read(end, self.port.wait + 20 * len(case.entries) / self.b.baud)
+        parts = split(got[self.LAMPS:], case, self.begin, back)
+        if got[:self.LAMPS] != b"W" * self.LAMPS or not parts:
+            return self.mend(len(got), end)
+        self.flying.popleft()
+        self.tell(parts[0])
+        self.last = case, parts[1]
+        self.name = parts[1][0][1] & 15 if len(parts[1]) > 1 else 0
+
+    def mend(self, got, end):
+        """bytes got lost, so a last case and all on their way play again, and none of these has counted yet"""
+        self.torn += 1
+        again = [case for case, _ in ([self.last] if self.last else []) + list(self.flying)]
+        self.r.log("serial line lost bytes,", got, "of", end, "came, so", len(again), "devices play again")
+        if self.torn > self.TORN:
+            raise line.Lost(f"serial line lost bytes {self.torn} times")
+        self.last = None
+        self.b.hello([self.b.baud])
+        self.ready()
+        for case in again:
+            self.send(case)
+
+    def tell(self, raw):
+        """counts a last case and writes one line about it, now that we know what our chip heard"""
+        if not self.last:
+            return
+        (case, words), self.last = self.last, None
+        row, got = case.row, answer(case, words)
+        kind, same = row["kind"], all(got[k] == row[k] for k in ("answer", "words", "told"))
+        changes = heard(raw)
+        pads = delays(case, changes)
+        self.count["changes", pads] += len(changes)
+        self.count.update([(kind, "devices"), (kind, got["verdict"]), (kind, "equal" if same else "different"), ("pads", pads),
+                           ("time", "equal" if got["ms"] == row["ms"] else "other")])
+        self.r.log(*(row[k] for k in KEY), case.sum, got["verdict"], got["ms"] or "none", got["words"], got["told"],
+                   "equal" if same else "different", pads)
+        if not same:
+            self.odd.append(case)
+            self.r.log("different, simulation has", *(row[k] or "none" for k in ANSWER), "and words here", *(f"{i}:{w:x}" for i, w in words))
+        if pads == "other":
+            self.r.log("other levels", *(f"{t} {v:x}" for t, v in changes))
+
+    def end(self):
+        """last answers, then a few cases which differed play once more with all of their changes in our log"""
+        while self.last or self.flying:
+            while self.flying:
+                self.land()
+            raw = self.record(self.most)
+            if raw is None:
+                self.mend(0, 0)
+            else:
+                self.tell(raw)
+        for case in self.odd[:10]:
+            self.port.write(command(case, self.pins, self.begin, 1))
+            got = self.port.read(places(case, self.begin, 1)[2], self.port.wait + 20 * len(case.entries) / self.b.baud)
+            parts, raw = split(got, case, self.begin, 1), self.record(MOST)
+            if parts and raw is not None:
+                self.r.log("once more", *(case.row[k] for k in KEY), "words", *(f"{i}:{w:x}" for i, w in parts[1]),
+                           "levels", *(f"{t} {v:x}" for t, v in heard(raw)))
+
+    def record(self, most):
+        """changes our recorder saw since a last case began, or none if bytes got lost"""
+        self.port.write(b"ND" + most.to_bytes(2, "big") + b"L")
+        got = self.port.read(11 + 4 * most, self.port.wait + 40 * most / self.b.baud)
+        whole = len(got) == 11 + 4 * most and got[2 + 4 * most:3 + 4 * most] == b"D"
+        return got[2:2 + 4 * min(most, int.from_bytes(got[:2], "big"))] if whole else None
+
+    def total(self, column):
+        return sum(self.count[kind, column] for kind in readers.Nine.kinds)
+
+    def table(self):
+        """a row for each protocol and one for all"""
+        columns = ["devices", "right", "no name", "wrong", "equal", "different"]
+        kinds = [k for k in readers.Nine.kinds if self.count[k, "devices"]]
+        return [["protocol", *columns], *([k, *(f"{self.count[k, c]:,}" for c in columns)] for k in kinds),
+                ["all", *(f"{self.total(c):,}" for c in columns)]]
+
+
+def lines(table):
+    """a table as lines of text, names on their left and numbers on their right"""
+    wide = [max(map(len, column)) for column in zip(*table)]
+    return ["  ".join([row[0].ljust(wide[0]), *(v.rjust(w) for v, w in zip(row[1:], wide[1:]))]) for row in table]
