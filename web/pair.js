@@ -174,3 +174,70 @@ function* say(sim, fields, values) {
     yield* sim.push(0, all.slice(i, i + ROOM));
   }
 }
+
+// runs both programs, and tells what was said, heard and answered in each turn
+export async function converse(cores, { draw, text = drawn(draw), seed = 1, noise = [], most = TURNS }, tell, pause) {
+  if (draw) tell({ text });
+  const s = new Sheet(text), roll = dice(seed), least = longest(s) / WATCHED;
+  tell({ sheet: about(s) });
+  const sides = ["controller", "device"].map((role) => write(text, role));
+  tell({ programs: sides.map((side) => ({ text: side.text, size: side.prog.code.length })) });
+  if (least > 1) throw new Error(`One exchange takes ${Math.round(longest(s) / 6e4)} ms, too long to watch here. Take a rate of ${Math.ceil(s.rate * least / 1000) * 1000} or more, then press Run.`);
+  await pause?.();
+  const pair = new Pair(cores, s, s.error * (roll() < 0.5 ? 1 : -1), noise), [one, two] = pair.sims;
+  const memory = Array.from({ length: PLACES }, () => Math.floor(roll() * 65536));
+  const fixed = Object.fromEntries(s.send.filter((f) => f.value !== null).map((f) => [f.name, [f.value]]));
+  const heard = [], clocked = s.code === "clock", waits = open(s.send).length > 0; // for values from its host, or it talks on its own
+  let ready = false, from = null, over = false, n = 0, last = 0;
+
+  // where both frames of an exchange lie, a next one starts once a wire moves after a last one has ended
+  function where(frames, at) {
+    for (const [i, f] of frames.entries()) {
+      f.at = i && clocked ? frames[0].at + frames[0].long + s.after[0] * f.bit : pair.after(f.wire, Math.max(at, last)) - f.lag;
+      last = f.at + f.long + 3;
+    }
+    return frames;
+  }
+
+  function* asks() {
+    yield* load(one, sides[0]);
+    while (!ready) yield 200;
+    yield 2 * s.gap * ns(1e9) / s.rate; // wires rest before a first frame
+    yield* one.go();
+    for (from = pair.clock; n < most && pair.clock - from < ENOUGH; n++) {
+      const sent = request(s, roll, n), want = reply(s, sent, memory), got = {}, at = pair.clock, before = heard.length;
+      yield* say(one, s.send, sent);
+      const state = yield* pull(one); // 0 for a good answer, 1 for a broken one and 2 for none
+      if (state === 0) yield* hear(one, s.reply, sent, got);
+      for (let i = 0; i < 40 && heard.length === before; i++) yield 250; // our second chip may tell its host later
+      const [ask] = heard.splice(before), same = (a, b) => String(a) === String(b);
+      const answers = ask && s.reply.length ? [placed(s, s.reply, reply(s, ask, memory), clocked ? 0 : pair.slow)] : [];
+      const frames = where([placed(s, s.send, sent), ...answers], waits ? at : 0), room = s.gap * frames[0].bit / 2;
+      const turn = {
+        at: waits ? at : Math.round(frames[0].at - room), end: waits ? pair.clock : Math.round(last + room), state, frames,
+        said: spoken(s.send, sent), heard: ask && spoken(s.send, ask), answer: state === 0 ? spoken(s.reply, got) : null,
+      };
+      tell({ turn: { ...turn, right: state === 0 && same(turn.said, turn.heard) && same(turn.answer, spoken(s.reply, want)) } });
+    }
+    over = true;
+  }
+  function* answers() {
+    yield* load(two, sides[1], memory);
+    yield* two.go();
+    for (ready = true; ;) {
+      const got = { ...fixed };
+      if (open(s.send).length) yield* hear(two, s.send, got, got);
+      else yield* pull(two);
+      heard.push(got);
+    }
+  }
+
+  one.start(asks());
+  two.start(answers());
+  while (!over && pair.clock < LONGEST) {
+    pair.run(PART);
+    tell({ trace: { wires: Uint32Array.from(pair.trace.splice(0)) }, clock: pair.clock, from });
+    await pause?.();
+  }
+  return { from, clock: pair.clock, turns: n };
+}
