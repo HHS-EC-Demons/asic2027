@@ -39,6 +39,9 @@ const TALL = {
 export const isTall = (aspect) => aspect < 0.85;
 export const shots = (tall) => (tall ? TALL : WIDE);
 
+// how far away our camera stands
+export const away = ({ from, to }) => Math.hypot(...from.map((v, i) => v - to[i]));
+
 // on its way from one shot to another a distance shrinks or grows by even shares, so a dive never rushes
 export function between(a, b, f) {
   const ways = [a, b].map(({ from, to }) => from.map((v, i) => v - to[i])), [p, q] = ways.map((w) => Math.hypot(...w));
