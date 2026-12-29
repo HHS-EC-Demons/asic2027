@@ -77,6 +77,7 @@ class Board:
         self.port = Port(os.path.join(HERE, "..", "build", "fast", "fast"))
         self.b = line.Bench(self.port)
         self.b.board, self.b.khz, self.b.baud = 3, 60000, 1000000
+        self.b.hello = lambda bauds: self.b        # this line has one rate and loses nothing
         self.run = checks.Run(self.b, None, None, random.Random(1), log)
         prog = self.run.build("nine")
         self.run.load(prog)
