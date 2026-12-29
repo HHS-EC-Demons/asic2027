@@ -11,6 +11,7 @@ env:
   DUMPS: 0ad13477abc959d37fc9a5acbd23901c371c9c76
   TESTS: fc52cda196a4ee9fa536393dacd58eacde1f0754
   DECODERS: 71f451443029322d57376214c330b518efd84f88
+  PROGRAM: f22b015        # programs/nine.s of round two
 
 jobs:
   build:
@@ -31,12 +32,14 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: 4
       matrix:
         damage: [none, glitches, lost, drift, jitter]
         part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
       - uses: actions/checkout@v7
         with:
           repository: sigrokproject/sigrok-dumps
@@ -64,7 +67,8 @@ jobs:
           restore-keys: kept_${{ matrix.damage }}${{ matrix.part }}-
       - run: |
           chmod +x signals/obj/play
-          /usr/bin/python3 signals/replay.py dumps sigrok-test --reader nine --rest 0.1 --damage ${{ matrix.damage }} --after 0.5 \
+          git show $PROGRAM:programs/nine.s > played.s
+          /usr/bin/python3 signals/replay.py dumps sigrok-test --reader nine --program played.s --rest 0.1 --damage ${{ matrix.damage }} --after 0.5 \
             --part ${{ matrix.part }}/4 --out part_${{ matrix.damage }}${{ matrix.part }}.csv
         env:
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders

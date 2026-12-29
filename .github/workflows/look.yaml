@@ -15,15 +15,15 @@ env:
 
 jobs:
   look:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-26.04
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        tell:
-          - >-
-            look.py --program pick/next.s --back 3 --most 6 --edges 130 --only 8564je rding_temper wizmodbus ad5258_read_once_write_continuously_triangle
-            seqrndread mcp23017_counter_init_ab_write pan1321_JSDA_datatransfer_100 enc28j60-init-and-ping max7219_4x init_wait_fault uart_count_19200
+        include:
+          - name: gaps after a name
+            tell: look.py --program programs/nine.s --back 3 --most 6 --edges 130 --only init_wait_fault enc28j60-init-and-ping
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
@@ -86,8 +86,15 @@ jobs:
           restore-keys: heard8-
       - run: |
           curl -sSfL "https://raw.githubusercontent.com/$THEIRS/test/recordings/results.json" -o theirs.json
-          set -- ${{ matrix.tell }}
-          what=$1; shift
-          /usr/bin/python3 -u signals/$what dumps sigrok-test --theirs theirs.json "$@"
+          while read -r what more; do
+            [ "$what" ] || continue
+            case $what in
+              replay.py) set -- --reader nine --rest 0.1 ;;
+              *) set -- --theirs theirs.json ;;
+            esac
+            echo "RUN $what $more"
+            /usr/bin/python3 -u signals/$what dumps sigrok-test "$@" $more < /dev/null
+          done <<< "$TELL"
         env:
+          TELL: ${{ matrix.tell }}
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders

@@ -6,6 +6,7 @@ python3 signals/look.py dumps sigrok-test --only init_wait_fault --program progr
 """
 
 import argparse
+import collections
 import concurrent.futures
 import difflib
 import json
@@ -52,9 +53,15 @@ def differ(want, got):
     return [o for o in difflib.SequenceMatcher(None, want, got, autojunk=False).get_opcodes() if o[0] != "equal"]
 
 
-def named(job):
+def safe(job):
+    try:
+        return named(*job)
+    except Exception as e:
+        return f"== {job[1].path} {type(e).__name__} {e}"
+
+
+def named(args, case):
     """text about words a program for all nine names missed after a name, with wires around each gap"""
-    args, case = job
     kept, compare, play = {}, judge.compare, replay.play
 
     def spy(*a):
@@ -79,6 +86,7 @@ def named(job):
     for op, a, b, c, d in differ([f"{w}" for w in want], [f"{w}" for w in got])[:args.most]:
         ours = words[min(len(words) - 1, 2 + int(c / each))][0] / replay.CLK * 1e3
         say.append(f"{op} {a} {b} ours {c} {d} told at {ours:.4f} ms, sigrok {want[max(0, a - 3):b + 3][:12]} ours {got[max(0, c - 3):d + 3][:12]}")
+        say.append(f"   {b - a} words of sigrok, most often {collections.Counter(map(str, want[a:b])).most_common(4)}")
         begin, end = (getattr(want[i], "at", None) if i < len(want) else None for i in (a, max(a, b - 1)))
         if begin is not None:
             say.append(f"   {list(case.wires)} " + edges(levels, record.rate, begin - args.back * 40, (end or begin) + 40, range(len(case.wires)), args.edges))
@@ -104,7 +112,7 @@ def main():
         args.reader, args.seed, args.damage, args.look = "nine", "1", "none", False
         chosen = [c for c in choose.cases(*args.files) if c.decoder in choose.KINDS and any(o in c.path for o in args.only)]
         with concurrent.futures.ProcessPoolExecutor() as pool:
-            for text in pool.map(named, [(args, c) for c in chosen]):
+            for text in pool.map(safe, [(args, c) for c in chosen]):
                 print(text, flush=True)
         return
     chosen = [c for c in choose.cases(*args.files, known.LISTEN) if c.decoder in known.LISTEN]
