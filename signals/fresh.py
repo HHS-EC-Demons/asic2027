@@ -33,6 +33,7 @@ import replay  # noqa: E402
 import solve  # noqa: E402
 
 MOST = 200000           # changes a decoder has to read before it knows wires
+SURE = "by names", "by decoder", "another protocol"         # recordings which play, others hold a reason against it here
 FOUND = "options words complaints beside found group enough holds".split()
 
 
@@ -206,7 +207,10 @@ def main():
         return table([r for f in args.list for r in csv.DictReader(open(f))])
     pathlib.Path(args.files).mkdir(exist_ok=True)
     part, parts = map(int, args.part.split("/"))
-    lines = list(csv.DictReader(open(args.list[0])))[part - 1::parts]
+    lines = list(csv.DictReader(open(args.list[0])))
+    if args.what == "play":
+        lines = [line for line in lines if line["found"] in SURE]
+    lines = lines[part - 1::parts]
     more = {"look": ["rate", "samples", "data", "wires"], "solve": FOUND, "play": replay.FIELDS}[args.what]
     fields = list(dict.fromkeys([*lines[0], *more]))
     todo = [(line, args.files) for line in lines]
