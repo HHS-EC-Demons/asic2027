@@ -210,7 +210,7 @@ All 8,640 devices take 5.55 minutes on a serial line at 1 Mbaud, which is 1,558 
 | Programs | both programs of 623 protocols are written for 60 MHz, since these allow a clock to be 1% off or more. In 324 protocols, which allow 0.1%, 0.25% or 0.5%, a program on our second chip is written for 59.649 MHz |
 | Roles | our first chip is a controller in protocols with an even number, and our second chip in all others |
 | Wires | uio0 to uio3 of both chips, joined inside this FPGA, rest high or low as a protocol wants, and a sticky bit tells whether both chips ever drove one wire apart |
-| Exchanges | four for each protocol with random words from a printed seed, a first one with as few words as its description allows, a second one with as many, then two of any length |
+| Exchanges | four for each protocol with random words from a printed seed, a first one with as few words as its description allows, a second one with as many, then two of any length. In 15 protocols a request holds no word of a host and our controller never rests, so both chips start anew before each exchange |
 | End | after all 1,000 protocols, and 8 minutes or as many as `--minutes` gives have to be enough for these |
 
 | Count | Meaning |
@@ -224,7 +224,7 @@ This check passes only if each verdict, its levels and a sum of both programs ar
 
 Both programs come from one compiler, so both chips could agree on a same mistake, and only levels would show this. So `frames.py` also reads each exchange with two copies of a description, each with one wrong detail such as an order of bits, a rate or a check, and our log counts how many of these mistakes `frames.py` notices.
 
-Time left goes to damaged messages in protocols whose frames all have a check. Our bridge turns one data wire for as long as one bit at a random moment, and our log tells whether both chips noticed and whether a next exchange was right. A short check misses some mistakes, 1 of 8 with 3 bits, so a wrong word here is counted but fails nothing.
+Time left goes to damaged messages in protocols whose frames all have a check, except where a request holds no word of a host. Our bridge turns one data wire for as long as one bit at a random moment, and our log tells whether both chips noticed and whether a next exchange was right. A short check misses some mistakes, 1 of 8 with 3 bits, so a wrong word here is counted but fails nothing.
 
 This check has limits. Both chips sit in one FPGA, so no pad, no cable and no noise from outside takes part, and both clocks come from one part, so their ratio never drifts. Four exchanges for each protocol may hide a rare fault. We wrote a generator of these protocols, our compiler and `frames.py`, and both of these share a parser of descriptions, so a rule which all read in one wrong way would pass.
 
