@@ -161,12 +161,14 @@ def hunt(site):
 
 
 def ends(files):
-    """how each change ended, and what ran last counts"""
+    """how each change ended, and what ran last counts, but no missed test takes a proof back"""
     how = {}
     for row in (line for file in files for line in open(file)):
         if row.count("\t") == 3:
             place, what, end, _ = row.split("\t")
-            how[place.split()[1], what] = end
+            key = place.split()[1], what
+            if end != "missed" or how.get(key) != "alike":
+                how[key] = end
     return how
 
 
