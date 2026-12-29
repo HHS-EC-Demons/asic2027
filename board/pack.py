@@ -37,7 +37,7 @@ def fill(out, bit, waves, build):
             else:
                 z.writestr("lottery.csv", lottery.turned(checks.asset("lottery.csv")))
                 z.writestr("waves.json", waves)
-            z.writestr("board.bit", bit)
+            z.writestr("board.bit", bit, zipfile.ZIP_LZMA if build["board"] == "pair" else None)     # a third smaller, but slower
             z.writestr("build.json", json.dumps(build))
     os.chmod(out, 0o755)
     print(json.dumps(build), os.path.getsize(out), "bytes")
