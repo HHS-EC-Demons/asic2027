@@ -25,16 +25,22 @@
   end
 
   // ---- 1. a guess with rivals leaves no trace outside its own slot ----
-  reg one_solo;
-  always @* begin
-    one_solo = 1'b0;
-    for (a = 0; a < N; a = a + 1)
-      one_solo = one_solo | (alive[a] & act[a] & (dw[a] | cw[a]));
-    one_solo = one_solo | (x_ok & y_pin & alive[x_tid] & solo[x_tid]);
-  end
+  reg [N-1:0] lone;  // our own count of rivals, as a property on `solo` or `act` alone holds for a chip with a wrong one
+  always @*
+    for (a = 0; a < N; a = a + 1) begin
+      lone[a] = alive[a];
+      for (b = 0; b < N; b = b + 1)
+        if (a != b && (alive[b] | fill[b]) && roots[b*4+:4] == roots[a*4+:4]) lone[a] = 1'b0;
+    end
+  always @* if (rst_n)
+    for (a = 0; a < N; a = a + 1) begin
+      if (dw[a] | cw[a]) driver_is_alone : assert (lone[a] & (~taped[a] | t_live));
+      if (lone[a]) lone_is_told : assert (solo[a]);
+    end
+  wire one_solo = |(lone & (dw | cw)) | (x_ok & y_pin & lone[x_tid]);
   wire [39:0] wp_is = {wp[7], wp[6], wp[5], wp[4], wp[3], wp[2], wp[1], wp[0]};
   wire [39:0] rp_is = {rp[7], rp[6], rp[5], rp[4], rp[3], rp[2], rp[1], rp[0]};
-  wire x_solo = x_ok & alive[x_tid] & solo[x_tid];
+  wire x_solo = x_ok & lone[x_tid];
   always @(posedge clk) begin
     if (past & rst_n) begin
       if (out_val != $past(out_val) || out_oe != $past(out_oe)) pins_only_by_lone : assert ($past(one_solo));
@@ -65,7 +71,18 @@
   // ---- 3. a survivor is never removed by its own failed claim ----
   always @* if (rst_n)
     for (b = 0; b < N; b = b + 1)
-      if (solo[b] & ~h_stop) lone_never_dies : assert (~die[b]);
+      if (lone[b] & ~h_stop) lone_never_dies : assert (~die[b]);
+
+  // ---- a thread stays in its family, copies join that of their parent, and any other new thread has one of its own ----
+  always @(posedge clk) if (past & rst_n)
+    for (b = 0; b < N; b = b + 1)
+      if (alive[b] | fill[b]) begin
+        if (!$past(load[b])) family_is_kept : assert (roots[b*4+:4] == $past(roots[b*4+:4]));
+        if ($past(load[b] & do_fork)) copy_joins : assert (roots[b*4+:4] == $past(roots[x_tid*4+:4]));
+        if ($past(load[b] & ~do_fork))
+          for (a = 0; a < N; a = a + 1)
+            if (a != b && (alive[a] | fill[a])) newcomer_is_alone : assert (roots[a*4+:4] != roots[b*4+:4]);
+      end
 
   // ---- no copy is removed without a failed claim, a cut or a host ----
   always @* if (rst_n)
