@@ -10,6 +10,7 @@ import io
 import json
 import os
 import platform
+import queue
 import random
 import re
 import shutil
@@ -365,12 +366,24 @@ def fake(fd, board, commit, seen, khz=30000, lose=()):
 
     lose has numbers of bytes which get lost on their way back
     """
-    have, gone, lose = b"", 0, sorted(lose)
+    have, gone, lose, came = b"", 0, sorted(lose), queue.SimpleQueue()
+
+    def take():
+        """a serial line takes bytes whether our bridge still talks or not"""
+        try:
+            while more := os.read(fd, 65536):
+                came.put(more)
+        except OSError:
+            pass
+        came.put(b"")
 
     def get(n):
         nonlocal have
         while len(have) < n:
-            have += os.read(fd, 65536)
+            more = came.get()
+            if not more:
+                raise OSError("this script has gone")
+            have += more
         out, have = have[:n], have[n:]
         return out
 
@@ -383,6 +396,7 @@ def fake(fd, board, commit, seen, khz=30000, lose=()):
         while data:
             data = data[os.write(fd, data):]
 
+    threading.Thread(target=take, daemon=True).start()
     status = [0, 0, 0, 0xFF00, 0, 0x2027, 0]
     while True:
         try:
