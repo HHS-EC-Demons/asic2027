@@ -65,7 +65,7 @@ def main():
             tell(f"{name} {group}", len({r["case"].split()[0] for r in mine}), len(mine), sum(given), len(given) - sum(given), len(mine) - len(given))
     by = collections.defaultdict(list)
     for r in rows("damage.csv"):
-        if not r["group"] and r["row"] in KINDS:
+        if not r["group"] and (r["row"] in KINDS or (r["path"], r["decoder"]) in later):
             by[r["damage"]].append(r)
     for name, rs in by.items():
         tell(f"damage {name}", len(rs), *ends(rs))
