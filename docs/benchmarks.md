@@ -3,7 +3,7 @@
 Numbers of our chip come from simulation of our Verilog or from our layout and none comes from a board, while many numbers of other teams do. A higher number is better for rates, counts, shares and clock, and a lower number is better for times, steps, edges moved, cells and power.
 
 <!-- best -->
-Ours is ahead in 15 benchmarks, another design is ahead in 8, 5 are level and 3 are counted apart. Rates and times of ours come from [run 52262929703](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703).
+Ours is ahead in 15 benchmarks, another design is ahead in 8, 5 are level and 4 are counted apart. Rates and times of ours come from [run 52262929703](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703).
 
 | benchmark | ours | best of others | ahead |
 | --- | --- | --- | --- |
@@ -36,9 +36,9 @@ Ours is ahead in 15 benchmarks, another design is ahead in 8, 5 are level and 3 
 | programs | [155](../programs), programs | 345, programs, [Loom][14] | theirs |
 | first run | [13 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52057428225), unfamiliar protocols before any test had run | 24 of 24, invented exchanges, [protocol-emulator][15] on an FPGA | counted apart |
 | last run | [33 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52068053287), unfamiliar protocols after repairs | 48 of 48, 16 known and 32 invented, [Lyrebird][12] in simulation | counted apart |
-| naming | [840 of 864](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52339958698), made traffic of nine protocols named by our chip alone, while 22 cases got no name and 2 a wrong one | 400 of 400, random line codes named by a PC, [Tessera][16] in simulation | counted apart |
-| hidden recordings | [195 of 320](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253277600), recordings of nine protocols with protocol, wires and rate hidden, first result, and 2 got a wrong name | none published |  |
-| recordings | not measured | 373 of 407, a program for a known protocol hears all words sigrok hears, [Chameleon][17] in simulation |  |
+| naming | [850 of 864](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52426526116), made traffic of nine protocols which nobody had played before, named by our chip alone, while 14 got no name and 0 got a wrong one | 400 of 400, random line codes named by a PC, [Tessera][16] in simulation | counted apart |
+| hidden recordings | [212 of 320](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52426526169), recordings of real devices with protocol, wires and rate hidden, while 108 got no name and 0 got a wrong one, by a program tuned on these recordings, and a first round before this tuning gave 195 right and 2 wrong | none published |  |
+| recordings | [401 of 403](../docs/signals/known.csv), recordings both teams played, where a program for a known protocol hears all words sigrok hears, and Chameleon hears all in 372 of these | 373 of 407, a program for a known protocol hears all words sigrok hears, [Chameleon][17] in simulation | counted apart |
 | faults | [172 of 200](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52248781625), changes of one symbol drawn at random, of which 9 change nothing or build no chip | 3229 of 3474, 245 change nothing, [Lyrebird][12] in simulation | theirs |
 | clock | [63.1 MHz](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414), slow corner and 94.4 typical | 65.3 MHz, slow corner and 106.1 typical, [Moirai][13] in a layout | theirs |
 | cells | [40096](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414), standard cells | 32312, standard cells, [Vernier 64][11] in a layout | theirs |
@@ -72,7 +72,7 @@ Two teams measured different things in these benchmarks, so neither is ahead.
 | benchmark | ours | best of others |
 | --- | --- | --- |
 | naming | our chip names a protocol, each wire and a rate alone, on wires in an unknown order | a PC finds a random line code and a rate in what a chip recorded after a hint with a first byte |
-| recordings | our chip gets no protocol, no wires and no rate, and a recording counts once all three have a true name | a program for a known protocol is loaded, and a recording counts once no message is lost |
+| recordings | 2 to 6 s of each recording go into our chip unchanged, and our chip only listens | 250 ms of a uart and shortened silences go in, and a chip also answers as a device |
 | first run | 33 protocols without a program of ours, counted before any test had run, and 20 had a mistake in a program or in a test of ours | 24 exchanges written with a simulator at hand, counted at a first run on a board |
 | last run | 33 protocols without a program of ours | 16 known protocols and 32 invented ones |
 <!-- end apart -->
