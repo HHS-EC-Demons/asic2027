@@ -384,3 +384,126 @@ class Maker {
     if (!c || c.value !== null) this.op(`mov z, ${add + (c ? c.value : 0)}`);
     else this.op(`ld z, ${this.halves(c)[0]}`, ...(add ? [`add z, ${add & 0xffff}`] : []));
   }
+
+  take(fields, run) {
+    const known = new Set();
+    let begun = false;
+    for (const f of fields) {
+      if (f.times) {
+        this.answer(known);
+        const also = this.beside(f, known);
+        this.count(f);
+        this.both = Boolean(also) && this.pair;
+        this.before(run);
+        if (also) this.before(this.back);
+        this.loop(f, () => {
+          this.word(f);
+          this.step(run, f);
+          if (also) this.make(also, f);
+        });
+        this.both = false;
+      } else if (!f.name) { // all that can be done before a check comes is done by then
+        this.total(run);
+        this.countAhead();
+        this.word(f);
+        this.op("xor x, y", "claim x == 0");
+        this.lose("x");
+      } else {
+        this.word(f);
+        if (f.value === null) {
+          if (f.high < f.mask) this.op(`claim y < ${f.high + 1}`);
+          if (f.low) this.op(`claim y >= ${f.low}`);
+          this.step(run, f);
+        } else {
+          this.right(f);
+          this.step(run, f, { constant: true, fresh: true });
+        }
+      }
+      if (!begun && (!f.times || this.s.words(f)[0] > 0)) { // one which may come 0 times starts nothing
+        this.code.settled();
+        begun = true;
+      }
+      known.add(f.name);
+      this.answer(known);
+    }
+  }
+
+  // z for an answer, once nothing else needs z
+  countAhead() {
+    if (this.role !== "device" || this.todo.length) return;
+    this.ready(this.s.reply);
+    this.counted = true;
+  }
+
+  // a constant has to be right
+  right(f) {
+    this.halves(f).forEach((place, half) => {
+      if (f.bits > 16) this.op(`ld y, ${place}`);
+      this.must("y", cut(f.value, 16 * half, 16));
+    });
+  }
+
+  // ---- a frame goes out ----
+  // makes numbers to send from a value in y or in memory
+  build(f) {
+    const cuts = this.pieces(f), where = this.halves(f), out = [];
+    this.sent.set(f, out);
+    cuts.forEach(([at, n, par], k) => {
+      if (n && !par && at % 16 === 0 && !this.code.turned) {
+        if (f.bits <= 16) this.op(`st y, ${where[0]}`);
+        out.push(where[floor(at / 16)]);
+        return;
+      }
+      this.piece(f, where, at, n, par);
+      const place = this.places(f, "sent", cuts.length)[k];
+      this.op(`st q, ${place}`);
+      this.lose("p", "q");
+      out.push(place);
+    });
+    this.path.push({ kind: "made", field: f });
+  }
+
+  // q gets one number to send, p is spare
+  piece(f, where, at, n, par) {
+    const { char, parity, lowFirst } = this.s;
+    if (par && !char) {
+      if (f.bits > 16) this.op(`ld y, ${where[0]}`, `ld q, ${where[1]}`, "xor y, q", "par p, y, 0xffff");
+      else this.op(`par p, y, ${f.mask}`);
+    }
+    if (n) this.part(where, at, n, f.bits);
+    if (par) {
+      if (n && lowFirst && f.bits > n) this.op(`and q, ${ones(n)}`);
+      if (char) this.op(`par p, q, ${ones(n)}`);
+      if (parity) this.op("xor p, 1");
+      if (!n) this.op("mov q, p");
+      else if (lowFirst) this.op(`shl p, ${n}`, "or q, p");
+      else this.op("shl q, 1", "or q, p");
+    }
+    if (this.code.turned) this.op(`xor q, ${ones(n + par)}`);
+  }
+
+  // fields of a frame go out, due is a time for its first number if it has one of its own
+  give(fields, due = 0) {
+    for (const f of fields) {
+      const cuts = this.pieces(f);
+      if (f.value !== null && !f.times) {
+        for (const c of cuts) {
+          const v = this.constant(f, c);
+          this.code.say(c[1] + c[2], (reg) => this.op(`mov ${reg}, ${v}`), due);
+          due = 0;
+        }
+        continue;
+      }
+      const body = (at = 0) => {
+        this.path.push({ kind: "need", field: f });
+        cuts.forEach((c, k) => {
+          this.code.say(c[1] + c[2], (reg) => this.op(`ld ${reg}, ${this.sent.get(f)[k]}`), k ? 0 : at);
+        });
+      };
+      if (f.times) this.loop(f, () => body(), due !== 0 ? () => body(due) : null);
+      else body(due);
+      due = 0;
+    }
+  }
+
+  // z counts words of a frame before it starts, so nothing but its bits takes time
