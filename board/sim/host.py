@@ -8,6 +8,7 @@ import glob
 import json
 import os
 import re
+import shutil
 import signal
 import struct
 import subprocess
@@ -202,6 +203,112 @@ def one_bus(where):
     print("an i2c bus is closed before its overlay goes")
 
 
+def stamp(age):
+    return time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time() - age))
+
+
+def computer(where, programs, links=(), holds=(), overlays=(), files=(), typed=(), journal=(), pages=()):
+    """programs, ssh connections, open wires, overlays, changed files and logins as look.py finds these on a bench"""
+    proc = os.path.join(where, "proc")
+    for name in ("proc", "left", "dev"):
+        shutil.rmtree(os.path.join(where, name), ignore_errors=True)
+        os.mkdir(os.path.join(where, name))
+    with open(f"{proc}/uptime", "w") as f:
+        f.write("200000.00 700000.00\n")
+    for pid, (parent, name, said, age, *root) in programs.items():
+        os.mkdir(f"{proc}/{pid}")
+        start = round((200000 - age) * os.sysconf("SC_CLK_TCK"))
+        text = {"stat": f"{pid} ({name}) S {parent} " + "0 " * 17 + f"{start} 0 0\n", "cmdline": said.replace(" ", "\0") + "\0",
+                "cgroup": f"0::/{'system' if root else 'user'}.slice/x\n", "status": f"Name:\t{name}\nUid:\t{0 if root else 1000}\t0\n"}
+        if name in ("sshd", "tmux: client"):        # both write one title over all of their words
+            text["cmdline"] = said + "\0\0"
+        for k, v in text.items():
+            with open(f"{proc}/{pid}/{k}", "w") as f:
+                f.write(v)
+    ss = "".join(f"0 0 10.0.0.9:22 {who} users:((\"sshd\",pid={pid},fd=4),(\"sshd\",pid={pid - 1},fd=4))\n"
+                 f"\t cubic rto:204 lastsnd:9 lastrcv:{round(1000 * age)} lastack:9\n" for pid, who, age in links)
+    said = "".join(f"{time.time() - age:.6f} bench sshd[9]: {text} ssh2\n" for age, text in journal)
+    last = "".join(f"pi       {tty}        {address}        {stamp(begin)} {f'- {stamp(end)}  (00:02)' if end else '  still logged in'}\n"
+                   for tty, address, begin, end in pages)
+    for name, text in (("ss", ss), ("fuser", " ".join(map(str, holds))), ("journalctl", said), ("last", last)):
+        with open(os.path.join(where, name), "w") as f:
+            f.write(f"#!/bin/sh\ncat << 'END'\n{text}\nEND\n")
+        os.chmod(f.name, 0o755)
+    with open(os.path.join(where, "list"), "w") as f:
+        f.write("".join(f"{i}:  {text}\n" for i, text in enumerate(overlays)) or "No overlays loaded\n")
+    for name, age in [*[(f"left/{name}", age) for name, age in files], *[(f"dev/{name}", age) for name, age in typed]]:
+        os.makedirs(os.path.dirname(f"{where}/{name}"), exist_ok=True)
+        with open(f"{where}/{name}", "w"):
+            pass
+        os.utime(f"{where}/{name}", (time.time() - age, time.time()))
+
+
+def visitors(where):
+    """each way in which somebody else may be at work on a bench is found, and nothing of ours is taken for one"""
+    me = os.getpid()
+    alone = {1: (0, "systemd", "/sbin/init", 199999, "root"), 891: (1, "sshd", "sshd: /usr/sbin/sshd -D [listener] 0 of 10-100", 199000, "root"),
+             5676: (891, "sshd", "sshd: pi [priv]", 60, "root"), 5677: (5676, "sshd", "sshd: pi@pts/0", 60),
+             5678: (5677, "tmux: client", "tmux new-session -t default ; new-window", 60),
+             1142: (1, "tmux: server", "tmux new-session -t default", 190000), 1200: (1142, "bash", "bash -l", 190000),
+             1201: (1200, "tail", "tail -f /var/log/x", 190000), 5742: (1142, "bash", "bash -l", 60),
+             me: (5742, "python3", "python3 bench_acorn.pyz", 5), me + 1: (me, "sudo", "sudo -n ss", 0, "root")}
+    here = [(5677, "10.0.0.1:5000", 1)]
+    other = {**alone, 9396: (891, "sshd", "sshd: pi [priv]", 9000, "root"), 9397: (9396, "sshd", "sshd: pi@notty", 9000)}
+    away = [*here, (9397, "20.0.0.2:7000", 7200)]
+    script = {**other, 6165: (9397, "bash", "bash -s", 257), 6181: (6165, "bash", "bash all.sh", 254),
+              6266: (6181, "sudo", "sudo python3 try.py", 161, "root"), 6269: (6266, "python3", "python3 try.py", 160, "root")}
+    page = {**alone, 7001: (891, "sshd", "sshd: pi@pts/3", 9000), 7002: (7001, "tmux: client", "tmux new-session -t default", 9000)}
+    copy = {**alone, 7000: (891, "sshd", "sshd: pi [priv]", 5, "root"), 7001: (7000, "sshd", "sshd: pi@notty", 5),
+            7002: (7001, "sftp-server", "/usr/lib/openssh/sftp-server", 5)}
+    two = [*here, (7001, "10.0.0.1:5001", 0)]
+    mine = "i2c-gpio bus=7 i2c_gpio_sda=4 i2c_gpio_scl=3"
+    was = look.PROC, look.PLACES, look.NOTE, look.WIRES, look.DEV
+    look.PROC, look.PLACES, look.NOTE, look.WIRES = f"{where}/proc", (f"{where}/left",), f"{where}/note", ("/dev/null",)
+    look.DEV, os.environ["SSH_CONNECTION"] = f"{where}/dev", "10.0.0.1 5000 10.0.0.9 22"
+
+    def told(want, now, *seen, **more):
+        """want is what a first look tells, and now what one tells which counts only programs"""
+        computer(where, *seen, **more)
+        for past, right in ((True, want), (False, now)):
+            got = [short for short, _ in look.others([mine], past)]
+            assert got == right, (got, right)
+        cases.append(want)
+
+    cases = []
+    told([], [], alone, here)
+    told([], [], alone, here, overlays=[mine], files=[("bench_acorn.pyz", 0)])
+    told([], [], other, away)
+    told(["another ssh login was used 12 s ago"], [], other, [*here, (9397, "20.0.0.2:7000", 12)])
+    for n, (want, *seen) in enumerate([
+            ("3 programs have run in another ssh login for 4 minutes", script, away),
+            ("openFPGALoader has run in another ssh login for 9 s",
+             {**other, 7000: (9397, "openFPGALoader", "openFPGALoader x.bit", 9)}, away),
+            ("dtoverlay has run here for 2 s", {**alone, 7000: (1, "dtoverlay", "dtoverlay -r x", 2, "root")}, here),
+            ("a program has run in another window for 2 minutes", {**alone, 7000: (1200, "vim", "vim notes", 120)}, here),
+            ("a program has held a wire for 50 minutes", {**alone, 7000: (1, "python3", "python3 try.py", 3000)}, here, [7000]),
+            ("overlay i2c-gpio of somebody else is loaded", alone, here, (), [mine, "i2c-gpio bus=22"])]):
+        told([want], [want], *seen)
+    told([], [], {**alone, 700: (1, "gpiod", "/usr/sbin/gpiod", 199000, "root")}, here, [700])
+    told(["a file of somebody else changed 0 s ago"], [], alone, here, files=[("try.dtbo", 0)])
+    # a page which copies our file, and one which was left open
+    told([], [], copy, two)
+    told([], [], page, two, typed=[("pts/3", 7200)])
+    told(["another ssh login was used 5 minutes ago"], [], page, two, typed=[("pts/3", 300)])
+    # logins which have ended
+    told(["another ssh login was here 7 minutes ago"], [], alone, here, journal=[
+        (420, "Accepted password for pi from 20.0.0.2 port 7000"), (900, "Accepted password for pi from 10.0.0.1 port 4999"),
+        (5, "Failed password for root from 20.0.0.3 port 9")])
+    told(["another ssh login was here 4 minutes ago"], [], alone, here, pages=[
+        ("pts/0", "10.0.0.1", 60, 0), ("pts/3", "10.0.0.1", 420, 240), ("pts/4", "0.0.0.0", 200, 100)])
+    told([], [], alone, here, pages=[("pts/3", "10.0.0.1", 9000, 7200)])
+    with open(look.NOTE, "w") as f:             # terminals of our own
+        f.write(f"10.0.0.1 5001 10.0.0.9 22 {round(time.time() - 400)}\n")
+    told([], [], page, two)
+    told([], [], alone, here, pages=[("pts/3", "10.0.0.1", 420, 240)])
+    look.PROC, look.PLACES, look.NOTE, look.WIRES, look.DEV = was
+    print(f"{len(cases)} benches with and without visitors are told apart")
+
+
 def fake(fd, board, commit, seen):
     """enough of bench.v for a first check, its chip gives a status and nothing else"""
     def get(n):
@@ -261,6 +368,7 @@ def main():
         os.chmod(f.name, 0o755)
         stub(where, "dtoverlay", OVERLAY.replace("{0}", where))
         stub(where, "pinctrl", "test $1 != lev || echo 1")
+        visitors(where)
         words(where)
         one_bus(where)
         two_pins(where)
