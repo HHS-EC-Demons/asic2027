@@ -8,6 +8,12 @@ PORTS = [f"ui_in[{i}]" for i in range(8)] + [f"uo_out[{i}]" for i in range(8)] +
 WIRES = [f"uio[{i}]" for i in range(8)]
 
 
+def wires(names, known):
+    """a list of wires without our ports, since icebox_vlog lists these here too"""
+    left = [name for name in names.split(", ") if name.strip() not in known]
+    return f"wire {', '.join(left)};" if left else ""
+
+
 def main(back, cells, out):
     with open(back) as f:
         text = f.read()
@@ -20,6 +26,8 @@ def main(back, cells, out):
         three = rf"input \\uio[{i}] , output \\out[{i}] , output \\oe[{i}] "
         text, n = re.subn(rf"inout {re.escape(name)}", three, text)
         assert n == 1, f"{wire} is {n} times a port"
+    known = {name.strip() for name in names} | {f"\\{wire}" for wire in WIRES}
+    text = re.sub("^wire (.*);$", lambda m: wires(m[1], known), text, flags=re.M)
     ports = [f".{name}({port})" for name, port in zip(names, PORTS)]
     ports += [f".\\{name}[{i}] ({ours}[{i}])" for i in range(8)
               for name, ours in (("uio", "uio_in"), ("out", "uio_out"), ("oe", "uio_oe"))]
