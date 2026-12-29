@@ -1,4 +1,4 @@
-// written by web/read.py from bench_acorn_20261229_100639.log, line 1 of this raw log says HARDWARE
+// written by web/read.py from bench_acorn_20261229_140135.log, line 1 of this raw log says HARDWARE
 // 14 drawings as this board got these, 16 rows of 16 dots in hex, and what our chip there said, 10 for no digit and null for no answer
 const ALL = [
   ["000007E00FF01818300C300C200C600460042004300C300C18181C380FF003C0", 0, true],
