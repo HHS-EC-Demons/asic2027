@@ -153,3 +153,68 @@ let is_edge trigger =
 let puts (event : _ Isa.Event.t) =
   Util.any_of (Isa.Data_action.Of_signal.is event.data) [ Put; Put_inverse ]
 ;;
+
+let create ~id scope (i : _ I.t) : _ O.t =
+  let open Always in
+  let spec = Async_clocking.to_spec i.clocking in
+  let reg = Variable.reg spec in
+  let%hw_var alive = reg ~width:1 in
+  let%hw_var fill = reg ~width:1 in
+  let%hw_var root =
+    Variable.reg spec ~width:4 ~reset_to:(Bits.of_unsigned_int ~width:4 id)
+  in
+  let%hw_var pc = reg ~width:9 in
+  let%hw_var late = reg ~width:1 in
+  let%hw.Block.Of_always blocked = Block.Of_always.reg spec in
+  let%hw_var detail = reg ~width:3 in
+  let%hw_var woke = reg ~width:1 in
+  let%hw.Context.Of_always context =
+    let reset_to =
+      { (Context.map Context.port_widths ~f:Bits.zero) with pins = Bits.ones 15 }
+    in
+    Context.Of_always.reg spec ~reset_to
+  in
+  (* a burst *)
+  let%hw_var run = reg ~width:1 in
+  let%hw_var stream = reg ~width:1 in
+  let%hw_var at_once = reg ~width:1 in
+  let%hw_var port_failed = reg ~width:1 in
+  let%hw_var event_a = reg ~width:12 in
+  let%hw_var event_b = reg ~width:12 in
+  let%hw_var on_b = reg ~width:1 in
+  let%hw_var stuffed = reg ~width:1 in
+  let%hw_var rounds = reg ~width:4 in
+  let%hw_var left = reg ~width:5 in
+  let%hw_var shift = reg ~width:16 in
+  (* one clock ago *)
+  let%hw_var last_in = reg ~width:1 in
+  let%hw_var last_ck = reg ~width:1 in
+  let%hw_var rewired = reg ~width:1 in
+  let%hw_var seen = reg ~width:1 in
+  let { I.execute; write_back; _ } = i in
+  let now = Context.Of_always.value context in
+  let line = now.line in
+  let io_is = Isa.Io_state.Of_signal.is line.io_state in
+  let pins = Isa.Pins.Of_signal.unpack now.pins in
+  let mode = Isa.Mode.Of_signal.unpack now.mode in
+  let guard = Isa.Guard.Of_signal.unpack now.guard in
+  (* wires as this thread sees these *)
+  let level_of wire = mux wire (bits_lsb i.pin @ [ vdd ]) in
+  let data_in = level_of pins.data_in ^: mode.inv_in in
+  let ck = level_of pins.clock ^: mode.inv_ck in
+  let on_tape wire =
+    mode.tape &: ~:(rewired.value) &: (drop_bottom wire ~width:2 ==:. 5)
+  in
+  (* a change on tape lasts until a burst has looked at it, or through old settings *)
+  let level_before wire ~inverted ~last =
+    let tape = mux2 seen.value i.pin.:[23, 20] i.step.before in
+    let level = mux (sel_bottom wire ~width:2) (bits_lsb tape) in
+    mux2 (on_tape wire) (level ^: inverted) last
+  in
+  let data_before = level_before pins.data_in ~inverted:mode.inv_in ~last:last_in.value in
+  let ck_before = level_before pins.clock ~inverted:mode.inv_ck ~last:last_ck.value in
+  let ck_edge =
+    (* no edge is one which only comes from other wires of tape *)
+    let other_wires = on_tape pins.clock &: i.step.other &: ~:(seen.value) in
+    (ck <>: ck_before) &: ~:other_wires
+  in
