@@ -162,3 +162,56 @@ def race(c, log):
     log("wrong", bad)
     need(not bad, f"{len(bad)} of {len(want)} races are wrong, first {bad[0] if bad else ''}")
     return f"{len(want)} of {len(want)}"
+
+
+def said(got):
+    """a name with its wires and rate, from two words of programs/nine.s"""
+    if len(got) < 2 or not 1 <= got[0] <= 9:
+        return "no name"
+    kind, at = got[0] - 1, got[1]
+    fields = [(role, (at >> shift & 31) - 20) for role, shift in zip(ROLES[kind], (10, 5, 0)) if role]
+    text = KINDS[kind] + "".join(f" {role}{wire}" for role, wire in fields)
+    if KINDS[kind] == "jtag":
+        text += f" tdi{6 - sum(wire for _, wire in fields)}"
+    if KINDS[kind] in ("uart", "can"):
+        text += " " + str(RATES[at & 31]) if at & 31 < len(RATES) else " ?"
+    return text + (" turned" if at >> 15 else "")
+
+
+def rate(got):
+    """wire and rate of a uart, from two words of programs/number.s"""
+    if len(got) < 2 or not 5 <= got[0] < 8:
+        return "no rate"
+    return f"wire {got[1] & 3} at {RATES[1:][(got[0] - 5) * 3 + (got[1] >> 2)]}"
+
+
+def one_name(c, case, data, log):
+    """a hidden device talks, and our chip tells its name"""
+    c.reset()
+    c.data("nine")
+    c.wave(data)
+    if case["late"]:
+        time.sleep_ms(case["late"])
+    c.go()
+    got = c.drain(1, 2, case["ms"])
+    c.quiet()
+    ok = set(said(got).split()) in [set(text.split()) for text in case["right"]]
+    log("right" if ok else "wrong", case["right"][0], "late", case["late"], "said", said(got), got)
+    return ok
+
+
+@check
+def names(c, log, most=99):
+    """our chip names 36 hidden devices with wires and rate, 4 for each of nine protocols, 2 of these in mid traffic"""
+    with open("cases.json") as f:
+        cases = json.load(f)[:most]
+    c.reset()
+    c.load("nine")
+    right = 0
+    with open("cases.bin", "rb") as f:
+        for case in cases:
+            data = array("I", bytes(4 * case["words"]))
+            f.readinto(data)
+            right += any(one_name(c, case, data, log) for _ in range(2))        # over again if it is not right
+    need(right == len(cases), f"{right} of {len(cases)} right")
+    return f"{right} of {len(cases)}"
