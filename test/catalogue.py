@@ -4,7 +4,7 @@
 our chip plays both ends over its own pins in test_catalogue.py, and referee.py lets a decoder by other people
 read these pins, which has to say what stands behind each line here
 an spi line is "bytes sent / bytes answered", an i2c line is "w48 00 r48 19 80", all in hex, with t for a read
-whose read bit is missing
+whose read bit is missing, and a uart line starts with > from a host or < from a part, then hex or 'text'
 """
 
 from typing import NamedTuple
@@ -25,6 +25,14 @@ class I2c(NamedTuple):
     khz: int = 400
 
 
+class Uart(NamedTuple):
+    lines: list
+    baud: int
+    wires: str = "rx=uo0"       # a host talks on uo0 and a part on uo1
+    on: str = ""
+    said: str = "(.+)"
+
+
 def frame(text):
     """bytes sent and bytes answered, both of one length"""
     out, _, back = text.partition("/")
@@ -42,6 +50,12 @@ def message(text):
         else:
             parts[-1][2].append(int(word, 16))
     return parts
+
+
+def serial(text):
+    """who talks, and which bytes"""
+    rest = text[1:].strip()
+    return text[0], [*(rest[1:-1].encode() + b"\r\n" if rest[0] == "'" else bytes.fromhex(rest))]
 
 
 def block(size, places):
@@ -285,9 +299,9 @@ I2C = {
         ("w15 03 41", "SHM = 1: Set shake mode to 1"),
     ], said="(XOUT: .*|YOUT: .*|INT = .*|SHM = .*)"),
     # hand controller with a stick
+    # sigrok counts registers of a second read from 1, so one read has to do
     "nunchuk": I2c([
         ("w52 40 00", "Initialize Nunchuk"),
-        ("r52 80 7f 7a 82 b0 03", "Analog stick: 128/127, accelerometer: 488/520/704, Z: not pressed, C: not pressed"),
         ("r52 00 ff 7a 82 b0 e6", "Analog stick: 0/255, accelerometer: 489/522/707, Z: pressed, C: not pressed"),
     ], said="(Initialize Nunchuk|Analog stick: .*)", khz=100),
     # 8 more outputs
@@ -351,4 +365,68 @@ I2C = {
          "Manufacturing date: 2026-12-29"),
     ], said="((?:Module .*|Measured .*|Extended id|Connector|Transceiver .*|Serial .*|Maximum .*|Link length .SMF.|Vendor.*"
             "|Wavelength|Max power dissipation|Manufacturing date): .*)"),
+}
+
+UART = {
+    # trace of a processor, here with text on port 0, which its decoder tells once 16 other bytes have passed
+    "arm_itm": Uart([
+        ("> 00 00 00 00 00 80", "Unhandled sync: 00 00 00 00 00 80"),
+        ("> 01 48 01 65 01 6c 01 6c 01 6f",),
+        ("> c0 09", "Timestamp: 9 (exact)"),
+        ("> 17 50 01 00 08", "PC: 0x08000150"),
+        ("> 0e 0f 10 0e 0f 20 0e 00 30", "Enter: SysTick", "SysTick", "Exit: SysTick", "Resume: Thread"),
+        ("> 57 54 01 00 08 5e 00 20", "Watchpoint 1: PC 0x08000154", "Watchpoint 1: address 0x????2000"),
+        ("> 9f 2a 00 00 00 05 20 70", "Watchpoint 1: Write data 0x0000002a", "DWT events: Cyc", "Overflow"),
+        ("> 03 78 56 34 12 0a 34 12", '0: "Hello"', "0: 0x12345678", "1: 0x1234"),
+    ], baud=500000, said="(?!Unhandled sync: 00$)(.+)"),
+    # two such traces in frames of 16 bytes, an even byte with bit 0 set changes stream
+    "arm_tpiu": Uart([
+        ("> ff ff ff 7f",),
+        ("> 03 01 48 01 64 01 6c 01 6c 01 6e 0a 34 12 05 24", "0x01", "0x48", "0x01", "0x65", "0x01", "0x6c", "0x01",
+         "0x6c", "0x01", "0x6f", "0x0a", "0x34", "0x12", "Stream 1"),
+        ("> 10 22 03 33 0e 0f 10 0e 0e 20 16 50 00 00 08 73", "Stream 2", "0x0e", "0x0f", "0x10", "0x0e", "0x0f",
+         "0x20", "0x17", "0x50", "0x01", "0x00", "0x08"),
+    ], baud=500000),
+    # every step of a processor, here in thumb code from 0x08000150 on
+    "arm_etmv3": Uart([
+        ("> 00 00 00 00 00 80", "Synchronization"),
+        ("> 08 21 51 01 00 08", "I-Sync: Tracing enabled, PC 0x08000150, thumb state"),
+        ("> 8c", "PC 0x08000150", "PC 0x08000152", "PC 0x08000154", "3 instructions executed"),
+        ("> 75", "Branch to 0x08000174"),
+        ("> c8", "PC 0x08000174", "PC 0x08000176", "PC 0x08000178",
+         "2 instructions executed, 1 skipped due to condition codes"),
+        ("> 81 44 1e", "Branch to 0x08000200, exception SysTick"),
+        ("> 86", "PC 0x08000200", "PC 0x08000202", "Instruction 1 executed, instruction 2 skipped"),
+        ("> 76", "Exception exit"),
+        ("> fb 02", "Branch to 0x0800017a"),
+        ("> 0c", "Trigger event"),
+        ("> 84", "PC 0x0800017a", "1 instructions executed"),
+    ], baud=500000),
+    # display with its own processor, a host sets variables and this display repeats each
+    "amulet_ascii": Uart([
+        ("> d5 31 32 33 46", "Command: Set byte variable (SBV)", "Address: 0x12", "Value: 0x3F",
+         "Command: Set byte variable (SBV)"),
+        ("< e5 31 32 33 46", "Command: Set byte variable reply (SBVR)", "Address: 0x12", "Value: 0x3F",
+         "Command: Set byte variable reply (SBVR)"),
+        ("> d6 30 37 31 32 33 34", "Command: Set word variable (SWV)", "Address: 0x07", "Value: 0x1234",
+         "Command: Set word variable (SWV)"),
+        ("< e6 30 37 31 32 33 34", "Command: Set word variable reply (SWVR)", "Address: 0x07", "Value: 0x1234",
+         "Command: Set word variable reply (SWVR)"),
+        ("> d7 30 31 48 69 00", "Command: Set string variable (SSV)", "Address: 0x01", "Value: Hi",
+         "Command: Set string variable (SSV)"),
+        ("< f0", *["Command: Acknowledgment (ACK)"] * 2),
+    ], baud=115200, wires="rx=uo0:tx=uo1", said="(Command: .*|Address: .*|Value: .*)"),
+    # bluetooth module with commands as text
+    "pan1321": Uart([
+        ("< 'ROK'", "Device initialized correctly"),
+        ("> 'AT+JSEC=4,1,04,1111'", 'Host set the Bluetooth PIN to "1111"'),
+        ("< 'OK'", "Device acknowledged last command"),
+        ("> 'AT+JSLN=4,demo'", 'Host set the Bluetooth name to "demo"'),
+        ("< 'OK'", "Device acknowledged last command"),
+        ("> 'AT+JAAC=1'", "Auto-accept new connections"),
+        ("> 'AT+JSDA=4,ping'", "Sending 4 data bytes: 70 69 6e 67"),
+        ("< 'ERR=2'", "Device sent error code 2"),
+        ("> 'AT+JRES'", "Triggering a software reset"),
+    ], baud=115200, wires="tx=uo0:rx=uo1",
+        said="(Device .*|Host .*|Auto-accept new .*|Sending .*|Triggering .*)"),
 }
