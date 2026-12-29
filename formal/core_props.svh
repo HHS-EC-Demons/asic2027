@@ -99,10 +99,18 @@
             if (a != b && (alive[a] | fill[a])) newcomer_is_alone : assert (roots[a*4+:4] != roots[b*4+:4]);
       end
 
-  // ---- no copy is removed without a failed claim, a cut or a host ----
+  // ---- no copy is removed without a failed claim, a cut by a rival or a host who names it ----
   always @* if (rst_n)
     for (b = 0; b < N; b = b + 1)
-      if (die[b] & ~h_stop & ~(x_ok & y_cut)) no_false_kill : assert (refute[b]);
+      if (die[b]) no_false_kill : assert (refute[b] | (h_stop & h_wdata[b]) |
+                                          (x_ok & y_cut & (x_tid != b[3:0]) & (roots[b*4+:4] == roots[x_tid*4+:4])));
+
+  // ---- and a cut leaves no rival ----
+  reg [3:0] cutter;
+  always @(posedge clk) cutter <= x_tid;
+  always @(posedge clk)
+    if (past & rst_n)
+      if ($past(x_ok & y_cut & ~refute[x_tid] & ~h_stop)) cut_leaves_one : assert (lone[cutter]);
 
   // ---- of rivals that fail, all but one are removed at once ----
   always @* if (rst_n)
