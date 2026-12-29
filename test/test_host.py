@@ -42,6 +42,15 @@ there:  jmp there
         assert await c.reg(none, 0, 6) == await c.reg(0, 0, 6)
 
 
+@cocotb.test(skip=GATES)
+async def memory_delays(dut):
+    """all three memories get a delay setting of 1, as their maker wants, and their model would work with 0 too"""
+    await fresh(dut)
+    core = dut.user_project.u_core
+    for memory in core.u_imem, core.u_dmem, core.u_tape.u_mem:
+        assert memory.ram.A_DLY.value == 1
+
+
 @cocotb.test()
 async def irq_until_read(dut):
     c = await fresh(dut)
