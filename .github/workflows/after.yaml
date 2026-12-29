@@ -1,14 +1,27 @@
 name: after
 
-# which faults that no test caught make no difference after a reset
+# which changes on some lines of our source break a proof, and which make no difference in any run from a reset on
 on:
-  push:
-    branches: [signals]
-    paths:
-      - formal/after.py
-      - .github/workflows/after.yaml
+  workflow_dispatch:
+    inputs:
+      lines:
+        description: lines such as tape.v:84 thread.v:350
+        required: true
+
+env:
+  WHERE: ${{ inputs.lines }}
 
 jobs:
+  breaks:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python3 formal/breaks.py $WHERE
+
   after:
     runs-on: ubuntu-26.04
     timeout-minutes: 350
@@ -17,17 +30,4 @@ jobs:
       - uses: YosysHQ/setup-oss-cad-suite@v3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - uses: actions/download-artifact@v8
-        with:
-          pattern: mutants-*
-          merge-multiple: true
-          run-id: 52248781625
-          github-token: ${{ secrets.GITHUB_TOKEN }}
-      - shell: bash
-        run: |
-          python3 bench/faults.py after 0/1 alike_*.txt part_*.txt proof_*.txt | tee after_0.txt
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: mutants-reset
-          path: after_*.txt
+      - run: python3 formal/after.py $WHERE
