@@ -201,7 +201,7 @@ programs,Cleo,112,programs for 130 pairs of protocol and role,,,,,https://github
 programs,Four harts,183,program files,,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/docs/claims.md
 programs,Lyrebird,120,programs for 69 protocols,,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/README.md
 programs,Moirai,54,25 in assembly and 29 in SystemVerilog for 47 protocols,,,,,https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/docs/PROTOCOLS.md
-middle program,asic2027,46 instructions,median of all programs,,,,,../programs
+middle program,asic2027,48.5 instructions,median of all programs,,,,,../programs
 middle program,Vernier 256,55 instructions,median of all programs,,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/README.md
 middle program,Vernier 64,45 instructions,half of its programs for unfamiliar protocols hold no more,,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/docs/results.md
 largest program,asic2027,512 instructions,room is 512,,,,,../programs
