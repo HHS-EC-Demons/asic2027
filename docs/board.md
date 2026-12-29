@@ -40,7 +40,7 @@ All 136 pins in our pin lists match lists by [Digilent](https://github.com/Digil
 
 | Step | What to do | Minutes |
 |---|---|---|
-| 1 | Get `bench_acorn` for welland from [run 52525283846](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52525283846) or `bench_arty` for ps1 from [run 52480414499](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52480414499), which needs a GitHub login, and unzip this artifact | 1 |
+| 1 | Get `bench_acorn` for welland from [run 52587350059](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52587350059) or `bench_arty` for ps1 from [run 52480414499](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52480414499), which needs a GitHub login, and unzip this artifact | 1 |
 | 2 | Open a board nobody else uses, press upload and choose `bench_acorn.pyz` or `bench_arty.pyz` | 1 |
 | 3 | Type one line from below in its terminal, and read a table at its end | at most 13 on an Acorn, 3 on an Arty |
 | 4 | Copy a raw log to your own computer with one more line, where port and password stand under Accessing directly on a board page | 1 |
@@ -194,7 +194,7 @@ Our simulation played all 8,640 devices through our bridge, our player and both 
 
 Two of three wrong names belong to one SPI sender at 5 MHz, whose name is right with delays of our second Acorn, and our blind test got a third one wrong too, which is a UART. 1,178 devices have another answer with at least one of nine pairs of delays, so [lottery.csv](../board/lottery.csv) holds 12,131 answers.
 
-All 8,640 devices take 5.53 minutes on a serial line at 1 Mbaud, which is 1,562 a minute, and Python on four arm64 cores of [run 52571305823](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52571305823) made levels of 4,901 a minute. So 8 minutes should be enough for all of these on a Raspberry Pi 5, where we have not measured this yet. In [run 52571300536](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52571300536) bytes reach our simulated bridge one after another as on a real serial line, and all 576 answers were equal.
+All 8,640 devices take 5.55 minutes on a serial line at 1 Mbaud, which is 1,558 a minute, and Python on four arm64 cores of [run 52587350059](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52587350059) made levels of 4,939 a minute. So 8 minutes should be enough for all of these on a Raspberry Pi 5, where we have not measured this yet. In [run 52587345907](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52587345907) bytes reach our simulated bridge one after another as on a real serial line, and all 576 answers were equal.
 
 ## Runs on hardware
 
