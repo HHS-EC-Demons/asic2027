@@ -21,6 +21,7 @@ BUGS = [
     ("private store elsewhere", "core.v", "{1'b1, x_tid, ea[3:0]}", "{1'b1, ea[7:0]}"),
     ("fork lets tape run", "core.v", "{3{~(busy | took | h_stop | (h_start & f_ok) | f_after)}}", "3'd7"),
     ("host kept from memory", "core.v", " & ~h_waits;", ";"),
+    ("waiting host forgotten", "core.v", "h_waits <= h_data & x_mem;", "h_waits <= 1'b0;"),
     ("last slot never gets a turn", "core.v", "(|after) ? after : want", "want"),
     ("copies take each turn", "core.v", "sending & (turn | ~s_any)", "sending"),
     ("mark before alone", "core.v", "y_solo |\n                          y_tape)", "y_solo)"),
@@ -31,6 +32,7 @@ BUGS = [
     ("fork over a live slot", "family.v", "f_sel[t] = ~alive[t] & (cnt[t] < f_n);", "f_sel[t] = (cnt[t] < f_n);"),
     ("spawn takes an old level", "core.v", "from_spawn ? c_state[8] : c_state[13]", "c_state[13]"),
     ("copy misses a register", "thread.v", "4'd7: guard <= wb_data[15:9];", ""),
+    ("copy sees an old change again", "thread.v", "seen <= load_seen & ~load_fresh", "seen <= 1'b0 & ~load_fresh"),
     ("copy sends a wrong register", "core.v", "3'd3: d_b = c_p;", "3'd3: d_b = c_q;"),
     ("copy taken from a busy thread", "core.v", "t_run & (is_ev | y_fork | y_spawn", "t_run & (is_ev | y_spawn"),
     ("parent goes on too soon", "core.v", "~(sending & (from_tid == i[3:0]))", "1'b1"),
@@ -66,7 +68,8 @@ BUGS = [
 ]
 
 # these need more clocks than a search covers, so only induction gets there
-DEEP = {"timer wraps while idle", "stuffed bit still due", "held up forks in any order", "lowest fork always first"}
+DEEP = {"timer wraps while idle", "stuffed bit still due", "held up forks in any order", "lowest fork always first",
+        "copy sees an old change again"}
 
 root = pathlib.Path(__file__).parent.parent
 
