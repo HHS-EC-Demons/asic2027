@@ -108,7 +108,11 @@ def stub(where, name, text):
 
 
 def words(where):
-    with open(os.path.join(where, "words")) as f:
+    """commands which our tools got since we last read these"""
+    path = os.path.join(where, "words")
+    if not os.path.exists(path):
+        return []
+    with open(path) as f:
         got = f.read().splitlines()
     os.remove(path)
     return got
@@ -123,8 +127,8 @@ def two_pins(where):
     p.mode(4, "alt")
     p.mode(17, "out")
     assert p.get() == 1 << 3 | 1 << 4
-    got = [w.split(" ", 1)[1] for w in words(where)]
-    assert got == ["set 4 ip pu", "set 3 ip pu", "set 4 op dh", "set 3 op dl", "lev 4", "lev 3"], got
+    got = [w for w in words(where) if w != "dtoverlay -l"]
+    assert got == [f"pinctrl {w}" for w in ("set 4 ip pu", "set 3 ip pu", "set 4 op dh", "set 3 op dl", "lev 4", "lev 3")], got
     print("pins of a raspberry pi 5 are right")
 
 
