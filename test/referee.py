@@ -557,6 +557,9 @@ def cases():
     for name, p in catalogue.ONEWIRE.items():
         yield (name, "test_catalogue", f"onewire/part={name}", 2e6, f"onewire_link:owr=io0,onewire_network,{name}{p.on}",
                f"{name}-1: {p.said}", [w for line in p.lines for w in line[1:]])
+    for name, p in catalogue.JTAG.items():
+        yield (name, "test_catalogue", f"jtag/part={name}", 1e7, f"jtag:tms=io0:tdi=io1:tdo=io2:tck=io3,{name}{p.on}",
+               f"{name}-1: {p.said}", [w for line in p.lines for w in line[1:]])
 
 
 def agree(got, want):
