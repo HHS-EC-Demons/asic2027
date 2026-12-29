@@ -240,11 +240,17 @@ def sent(case, pins, most):
     return out
 
 
-def heard(raw, first):
-    """same from our recorder on its own clock, once all wires rest at first levels of a case"""
+def heard(raw, case):
+    """same from our recorder on its own clock, once all wires rest at first levels of a case
+
+    after its last word our wires move to pins of a next case, which our recorder also hears
+    """
+    first, end = rest(case), case.clocks + TAIL
     out, clock, was = [], 0, None
     for since, now in struct.iter_unpack(">HH", raw):
         clock += since
+        if clock > end:
+            break
         if now & 15 != was:
             was = now & 15
             out.append((clock, was))
@@ -386,7 +392,7 @@ class Play:
         row, got = case.row, answer(case, words)
         want = row["others"].get(self.late, row)
         kind, same = row["kind"], all(got[k] == want[k] for k in SAME)
-        changes = heard(raw, rest(case))
+        changes = heard(raw, case)
         pads = delays(case, changes, self.seen)
         self.seen = self.seen if pads == "other" else pads
         self.count["changes", pads] += len(changes)
@@ -422,13 +428,13 @@ class Play:
     def once_more(self, case):
         """a second play, with all levels in our log which our bridge heard and a last 512 changes on our chip's own tape"""
         parts = self.alone(case)
-        raw = self.record(MOST)
+        raw = self.record(self.r.few(MOST, 400))
         if not parts or raw is None:
             raise line.Lost("our serial line lost a byte")
         self.b.stop()
         words = self.b.read(0x200, self.r.few(512, 64))
         self.r.log("once more", *(case.row[k] for k in KEY), "words", *(f"{i}:{w:x}" for i, w in parts[1]),
-                   "levels", *(f"{t} {v:x}" for t, v in heard(raw, rest(case))))
+                   "levels", *(f"{t} {v:x}" for t, v in heard(raw, case)))
         self.r.log("tape of our chip, next word", self.b.status()["tape"] & 511, "words", *(f"{w or 0:04x}" for w in words))
 
     def record(self, most):

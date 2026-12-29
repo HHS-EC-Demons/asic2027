@@ -344,7 +344,7 @@ def whole(part, parts, pins):
             print(end, *[t[:400] for t in lines if re.search("differ|lost|once|took|pads|pins|changes", t)], sep="\n", flush=True)
             with open("check.log", "a") as f:
                 f.write("\n".join(lines) + "\n")
-            good &= not end.startswith("failed")
+            good &= not end.startswith("failed") and not any("lottery pads" in t and "other" in t for t in lines)
     return int(not good and pins != "chance")
 
 
@@ -374,7 +374,7 @@ def as_heard(case, heard, late, pins):
 def own(case, levels, late=0):
     """words of our chip, and what it heard, if exactly these levels come in, so pads and wires of a board play no part"""
     board.port.own = [(0, lottery.rest(case))] + [(t - late, v) for t, v in levels]
-    return board.play(case, own=True), lottery.heard(board.recorded(), lottery.rest(case))
+    return board.play(case, own=True), lottery.heard(board.recorded(), case)
 
 
 def brief():
@@ -384,7 +384,7 @@ def brief():
 
 def aligned(case, pins):
     """clocks from our player to our recorder, and those by which levels on pins 40 to 43 come sooner, for same words from both"""
-    levels, usual = lottery.sent(case, pins, 9999), (board.play(case, pins), lottery.heard(board.recorded(), lottery.rest(case)))
+    levels, usual = lottery.sent(case, pins, 9999), (board.play(case, pins), lottery.heard(board.recorded(), case))
     recorder, late = usual[1][0][0] - levels[0][0], own(case, levels)[1][0][0] - usual[1][0][0]
     for what, one, two in zip(("words", "levels"), usual, own(case, levels, late)):
         one, two = one[:4090], two[:4090]       # our recorder is full at 4096, and up to 4 of these are older than a case
