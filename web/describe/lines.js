@@ -521,3 +521,123 @@ class Uart extends Line {
 Object.assign(Uart.prototype, { first: null, ends: true });
 
 // a mark and a space for each bit, one of which tells it
+class Pulse extends Line {
+  setup() {
+    const { s, t } = this, [m0, s0, m1, s1] = s.pulse;
+    if (m0 === m1 && s0 === s1) stop("a 0 and a 1 look alike");
+    this.first = s.lead.length ? "fall" : null;
+    this.level = min(m0, s0, m1, s1, s.stop || m0, ...s.lead);
+    this.byMark = m0 !== m1;
+    if (!this.byMark && !s.stop) stop("a last space has no end, so code pulse needs stop and a mark");
+    // a sample stands between both lengths, and before what follows a shorter one ends
+    const [a, c] = (this.byMark ? [m0, m1] : [s0, s1]).sort((x, y) => x - y);
+    const after = this.byMark ? (m0 < m1 ? s0 : s1) : min(m0, s.stop);
+    this.near = min(c - a, after) / 2;
+    this.sample = round((a + this.near) * t);
+    const longer = this.byMark ? m1 > m0 : s1 > s0;
+    this.want = (this.byMark ? this.low : s.rest) !== longer;
+    this.edgeOn = this.byMark ? "fall" : "rise";
+    this.each = `${this.edgeOn}: ; p: get`;
+    this.sends = s.pulse.map((k) => round(k * t));
+    const most = this.byMark ? max(m0 + s0, m1 + s1) : max(s0, s1) + max(m0, s.stop);
+    this.pause = max(most * (1 + s.error) * t - this.sample + this.level * t / 2, (s.stop + 0.5) * t);
+    this.density = 2 / (min(m0 + s0, m1 + s1) * t);
+    this.span = min(m0 + s0, m1 + s1) * t; // every bit may be a short one
+    this.uneven = !s.stop;
+    this.tail = this.ahead = 0;
+  }
+
+  still() {
+    const { s } = this;
+    return [max(s.pulse[1], s.pulse[3], ...s.lead.slice(1)), s.stop ? 0 : max(s.pulse[1], s.pulse[3])];
+  }
+
+  room() {
+    return (this.near - 0.2) * this.t - this.sample * this.s.error - 0.5;
+  }
+
+  due() {
+    const [m0, s0, m1, s1] = this.s.pulse;
+    return [...[m0 + s0, m1 + s1].map((n) => n * this.t - this.sample), ...this.s.lead.slice(1).map((n) => 0.25 * n * this.t)];
+  }
+
+  // a level of a lead lasts so many units, last is an edge which ends it
+  hold(units, level, last) {
+    const { b } = this, clocks = units * this.t, slack = min(0.25 * clocks, WINDOW / 2), n = ceil((clocks - slack) / WINDOW);
+    b.set("p", round((clocks - slack) / n));
+    for (const k of chunks(n)) b.hear(`do ${k} { p: ${level} }`, (clocks - slack) * k / n);
+    if (!last) return;
+    b.set("q", round(2 * slack));
+    b.hear(`do 1 { ${last}: }`, slack);
+  }
+
+  lead(window) {
+    const bits = this.s.lead;
+    this.b.mode(...this.rx([bits.length || window ? "limit" : ""]));
+    this.window = window ? max(window, this.pause) : null;
+    if (!bits.length) return;
+    const rest = this.want === this.s.rest ? "is0" : "is1";
+    this.hold(bits[0], rest === "is0" ? "is1" : "is0", "rise");
+    this.hold(bits[1], rest, "");
+    // a first mark comes a quarter of this space later
+    this.window = this.pause + 0.5 * bits[1] * this.t;
+  }
+
+  settled() {
+    this.b.mode(...this.rx(["limit"]));
+    this.window = this.pause;
+  }
+
+  hear(n) {
+    if (max(this.sample, this.window || 0) > LONGEST) {
+      this.slowly(n, this.edgeOn, this.window, this.sample, this.span);
+      this.keep(n);
+      return;
+    }
+    this.b.set("p", this.sample);
+    if (this.window) this.b.set("q", ceil(this.window));
+    this.b.hear(`do ${n} { ${this.each} }`, n * this.span);
+    this.heard(n);
+    this.keep(n);
+  }
+
+  // a last bit tells when a frame ends if no mark does
+  keep(n) {
+    if (!this.uneven) return;
+    this.b.op(`st y, [${this.b.cell("last")}]`);
+    this.last = this.s.lowFirst ? n - 1 : 0;
+  }
+
+  // time goes on to end of a last bit
+  restOf() {
+    const { b } = this, [m0, s0, m1, s1] = this.s.pulse, one = b.name("one"), on = b.name("on");
+    b.op(`ld y, [${b.cell("last")}]`, `bset y, ${this.last}, ${one}`);
+    const { path } = b;
+    [m0 + s0, m1 + s1].forEach((units, k) => {
+      b.path = [];
+      if (k) b.lines.push(`${one}:`);
+      const left = units * this.t - this.sample, n = ceil(left / LONGEST);
+      b.lose("p");
+      b.set("p", max(2, round(left / n)));
+      for (const c of chunks(n)) b.hear(`do ${c} { p: }`, left * c / n, true);
+      if (!k) b.op(`jmp ${on}`);
+    });
+    b.lines.push(`${on}:`);
+    b.lose("p", "y");
+    b.path = [...path, ...b.path];
+  }
+
+  finish() {
+    if (this.uneven) this.restOf();
+    if (this.s.stop && this.byMark && this.window > LONGEST) {
+      this.edge("fall", this.window, "", this.level * this.t);
+      super.finish();
+      this.b.hear("do 1 { rise: }", this.s.stop * this.t);
+    } else if (this.s.stop && this.byMark) {
+      this.b.set("q", ceil(this.window));
+      this.b.hear("do 1 { fall: ; rise: }", this.level * this.t);
+    } else if (this.s.stop) this.edge("rise", this.window, "", this.level * this.t);
+    super.finish();
+  }
+
+  // ---- talking ----
