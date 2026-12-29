@@ -65,7 +65,7 @@ def some(baud):
 
 
 @cocotb.test(skip=GATES)
-@cocotb.parametrize((("prog", "baud"), [("uart_soon", b) for b in RATES] + [("uart_guess", b) for b in list(RATES)[:4]]))
+@cocotb.parametrize(prog=["uart_soon", "uart_guess"], baud=list(RATES))
 async def first_bytes(dut, prog, baud):
     """each first byte with 13 random ones behind"""
     c = await fresh(dut)
