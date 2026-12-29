@@ -72,7 +72,7 @@ jobs:
               import cases as maker
               import lottery
           with open("docs/signals/blind_lottery.csv") as f, open("board/lottery.csv") as g:
-              rows = list(zip(csv.DictReader(f), csv.DictReader(g)))
+              rows = list(zip(csv.DictReader(f), [r for r in csv.DictReader(g) if r["pins"] == "01/01"], strict=True))
           first = min(int(r["seed"]) for r, _ in rows)
           for r, now in rows[part::2]:
               assert all(r[k] == now[k] for k in ("kind", "seed", "start", "free"))
