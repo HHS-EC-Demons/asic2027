@@ -1,11 +1,14 @@
 [tasks]
-prove
-cover
-hunt
+prove slots4
+whole slots14
+cover slots4
+hunt slots4
 
 [options]
 prove: mode prove
 prove: depth 3
+whole: mode prove
+whole: depth 3
 cover: mode cover
 cover: depth 40
 hunt: mode bmc
@@ -16,7 +19,8 @@ smtbmc bitwuzla
 
 [script]
 read -formal -sv any_mem.sv core.v thread.v family.v alu.v wires.v tape.v mem.v
-hierarchy -top core -chparam N 4
+slots4: hierarchy -top core -chparam N 4
+slots14: hierarchy -top core -chparam N 14
 prep -top core
 
 [files]
