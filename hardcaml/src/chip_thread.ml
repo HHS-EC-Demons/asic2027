@@ -218,3 +218,76 @@ let create ~id scope (i : _ I.t) : _ O.t =
     let other_wires = on_tape pins.clock &: i.step.other &: ~:(seen.value) in
     (ck <>: ck_before) &: ~:other_wires
   in
+  (* trigger *)
+  let a = Isa.Event.Of_signal.unpack event_a.value in
+  let b = Isa.Event.Of_signal.unpack event_b.value in
+  let has_b = ~:(Isa.Trigger.Of_signal.is b.trigger Unset) in
+  let event = Isa.Event.Of_signal.mux2 on_b.value b a in
+  let trigger =
+    Isa.Trigger.Of_signal.(mux2 at_once.value (of_enum Now) event.trigger)
+  in
+  let on_edge = is_edge trigger in
+  let on_high = Isa.Trigger.Of_signal.is trigger High in
+  let on_time = Util.any_of (Isa.Trigger.Of_signal.is trigger) [ P; Q ] in
+  let is_due = ~:(msb now.since) in
+  let is_overdue = is_due &: any_bit_set now.since in
+  (* counting stops at 65534, or up to 254 sooner in tape time, which moves in steps *)
+  let is_far =
+    is_due
+    &: all_bits_set now.since.:[15, 8]
+    &: (mode.tape |: all_bits_set now.since.:[7, 1])
+  in
+  (* a step of play went past this event, which gets levels from before that step ended *)
+  let passed =
+    mode.tape &: i.step.wide &: is_overdue &: (on_time |: (on_high &: ck_before))
+  in
+  let fires =
+    Isa.Trigger.Of_signal.match_
+      trigger
+      [ Unset, vdd
+      ; Now, vdd
+      ; P, is_due
+      ; Q, is_due
+      ; Rise, ck_edge &: ck
+      ; Fall, ck_edge &: ~:ck
+      ; Edge, ck_edge
+      ; High, (ck &: is_due) |: passed
+      ]
+  in
+  (* edges read data from one clock earlier, before its sender can change *)
+  let level = mux2 (on_edge |: passed) data_before data_in in
+  let bit_in = mux2 mode.nrzi (level ==: line.last_get) level in
+  let line_out = line.data_level ^: mode.inv_out in
+  let index =
+    let left = lsbs left.value in
+    mux2 mode.lsb (rounds.value +:. 1 -: left) (left -:. 1)
+  in
+  (* bit stuffing *)
+  let sends = puts a |: (has_b &: puts b) in
+  let receives = a.get |: (has_b &: b.get) in
+  let uses_bit event = mux2 sends (puts event) event.Isa.Event.get in
+  (* a second event of a round goes on with a bit of its first one, stuffed or not *)
+  let again = on_b.value &: uses_bit a in
+  let takes_bit = uses_bit event &: ~:again in
+  let stuffs = any_bit_set mode.stuff in
+  let owes = stuffs &: (line.equal_bits ==: mode.stuff) in
+  let stuffed_bit = mode.same &: ~:(line.last_bit) in
+  let bit_out =
+    let bit = mux index (bits_lsb shift.value) in
+    mux2 again
+      (mux2 stuffed.value line.last_bit bit)
+      (mux2 (owes &: (sends |: receives)) stuffed_bit bit)
+  in
+  let bit = mux2 sends bit_out bit_in in
+  let equal_bits =
+    let one_more = line.equal_bits +:. 1 in
+    let goes_on = any_bit_set line.equal_bits &: (bit ==: line.last_bit) in
+    let counted =
+      mux2 mode.same (mux2 goes_on one_more (one 3)) (mux2 bit one_more (zero 3))
+    in
+    mux2 ~:takes_bit line.equal_bits
+    @@ mux2 ~:stuffs (zero 3)
+    @@ mux2 owes (uextend mode.same ~width:3) counted
+  in
+  let will_owe = stuffs &: (sends |: receives) &: (equal_bits ==: mode.stuff) in
+  let is_stuffed = mux2 takes_bit owes stuffed.value in
