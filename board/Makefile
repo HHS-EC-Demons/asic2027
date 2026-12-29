@@ -111,6 +111,9 @@ $(B)/%.txt: $(B)/$(SIM) build/waves.json bench.py checks.py line.py look.py sim/
 	  PARTS=$(words $(PARTS)) python3 -B bench.py --board $(BOARD) --model $< $(WIRES) --only $($*) \
 	  --seed $(SEED) --log $(B)/$*.log > $@ 2>&1; $(call show,$(B)/$*.log)
 
+# identify hears raw wires from our tape
+$(B)/names.txt: WIRES := $(WIRES:adelaide=quiet)
+
 # two faults of our first run on hardware come back on purpose, each beside its repair
 $(B)/visit.txt: $(B)/$(SIM) build/waves.json sim/visit.py bench.py checks.py line.py look.py sim/model.py
 	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B sim/visit.py $(B)/visit.log --board $(BOARD) --model $< $(WIRES) \

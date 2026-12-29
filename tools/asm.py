@@ -307,11 +307,29 @@ def fresh(name, names):
         raise AsmError(f"name {name} is already defined")
 
 
+def filters(cleans, names, at):
+    """one thread for each clean line, which copies a wire's level to a net some clocks after an edge"""
+    out = []
+    for i, (no, raw, net, wire, still) in enumerate(cleans):
+        fresh(f"_{net}", names)
+        names[f"_{net}"] = at + len(out)
+        lines = [f"wire in={wire} ck={wire} out={net}", f"mov p, {still}"]
+        if i + 1 < len(cleans):
+            lines += ["jmp _clean"]
+        else:
+            fresh("_clean", names)
+            names["_clean"] = at + len(out) + 2
+            lines += ["mode", "guard off", "do 1 stream now { edge: ; p: dcopy }", "sync"]
+        out += [(no, raw, *line.partition(" ")[::2]) for line in lines]
+    return out
+
+
 def assemble(text, name="input", defs=None):
     prog = Program()
     names = dict(defs or {})
     todo = []
     words = []
+    cleans = []
     for no, raw in enumerate(text.splitlines(), 1):
         line = raw.split("#", 1)[0].strip()
         try:
@@ -333,10 +351,19 @@ def assemble(text, name="input", defs=None):
             elif op == ".word":
                 at, _, vals = rest.strip().partition(" ")
                 words.append((no, raw, at, vals))
+            elif op == "clean":
+                a = split_args(rest)
+                if len(a) != 3 or not re.fullmatch("net[0-3] (uio?[0-7]|net[0-3])", " ".join(a[:2])) or a[2] in REGS:
+                    raise AsmError("write clean net0, uio2, 4 to keep pulses of up to 4 clocks out")
+                if a[0] in [c[2] for c in cleans]:
+                    raise AsmError(f"{a[0]} already holds another wire")
+                cleans.append((no, raw, *a))
+                todo.append((no, raw, "spawn", f"_{a[0]}"))
             else:
                 todo.append((no, raw, op, rest.strip()))
         except AsmError as e:
             raise AsmError(f"{name} line {no}, {e}") from None
+    todo += filters(cleans, names, len(todo))
     if len(todo) > 512:
         raise AsmError(f"{name} has {len(todo)} instructions, at most 512 fit")
     for no, raw, op, rest in todo:

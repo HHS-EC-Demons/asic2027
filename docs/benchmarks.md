@@ -1,6 +1,6 @@
 # Benchmarks
 
-Numbers of our chip come from simulation of our Verilog or from our layout and none comes from a board, while many numbers of other teams do. A higher number is better for rates, counts, shares and clock, and a lower number is better for times, steps, edges moved, cells and power.
+Numbers of our chip come from simulation of our Verilog or from our layout. A [real FPGA board](board.md) ran our chip but gave none of these numbers, while many numbers of other teams come from boards. A higher number is better for rates, counts, shares and clock, and a lower number is better for times, steps, edges moved, cells and power.
 
 <!-- best -->
 Ours is ahead in 15 benchmarks, another design is ahead in 8, 5 are level and 4 are counted apart. Rates and times of ours come from [run 52262929703](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703).

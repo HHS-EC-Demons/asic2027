@@ -1,19 +1,23 @@
 # SPDX-License-Identifier: Apache-2.0
-"""short pulses on pulled up wires, as a real board showed beside edges and at rest"""
+"""short pulses on pulled up wires, a real board showed 16 just before a rise and 5 at rest"""
 
 import random
 
 import cocotb
 from cocotb.triggers import Timer
 
+from chip import Chip
+
 
 class Spikes:
     """stands between wires and our chip, i2c wants pulses of up to 50 ns ignored
 
-    gap is a longest time in ns between such a pulse and an edge, a slow rise has long ones"""
+    gap is a longest time in ns between such a pulse and an edge, a slow rise has long ones,
+    and falls may bounce as well, which is worse than a real wire, since a transistor pulls it down"""
 
-    def __init__(self, chip, wires, seed, longest=50, gap=120):
+    def __init__(self, chip, wires, seed, longest=50, gap=120, falls=True):
         self.put, self.rnd, self.longest, self.gap = chip.set_uio, random.Random(seed), longest, gap
+        self.falls = falls
         self.level = {w: 1 for w in wires}
         self.busy = {w: False for w in wires}   # pulses side by side would last too long
         self.count = 0
@@ -31,7 +35,7 @@ class Spikes:
             if v == self.level[wire]:
                 return
             self.level[wire] = v
-            if not self.busy[wire] and self.rnd.random() < 0.25:
+            if (v or self.falls) and not self.busy[wire] and self.rnd.random() < 0.25:
                 cocotb.start_soon(self.bounce(wire, v))
                 return
         self.put(wire, v)
@@ -60,3 +64,14 @@ class Spikes:
                 self.put(wire, self.level[wire])
                 await Timer(self.gap, "ns")
                 self.busy[wire] = False
+
+
+def on(*wires, **how):
+    """puts such pulses on these wires of every chip a test starts from now on"""
+    start = Chip.__init__
+
+    def begin(self, dut):
+        start(self, dut)
+        Spikes(self, wires, 5, **how)
+
+    Chip.__init__ = begin

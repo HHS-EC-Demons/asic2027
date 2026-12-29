@@ -1,8 +1,10 @@
 # sda2506 memory, ce uio0, data uio1, clk uio3, 128 bytes at data words 0 to 127
 .equ PROG 10            # milliseconds ce must stay low for an erase or a write
+.equ STILL 12           # 200 ns, shorter pulses stay out
 
+        clean net0, uio1, STILL
         mode lsb od
-        wire in=uio1 ck=uio3 out=uio1
+        wire in=net0 ck=uio3 out=uio1
 start:  mov h, run              # ce falls after a control word
         guard uio0 low
         do 1 { now: dz }

@@ -4,6 +4,7 @@
 .equ STATE 65           # 1 while a write runs, 2 when it is over, 0 after next start bit
 .word EN 0 0
 
+        mov p, 0                # no wait after a rise of select
         wire ck=uio0 out=uio2
         spawn letgo
         spawn status

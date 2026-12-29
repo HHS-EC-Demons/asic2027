@@ -9,8 +9,10 @@
 .equ STOP 780           # 13 us more after each byte
 .equ LOOK 255           # 4.25 us, a shorter low is a 1
 .equ BREAK 600          # 10 us, a longer low starts or ends a request
+.equ STILL 12           # 200 ns, shorter pulses stay out
 
-        wire in=uio0 ck=uio0 out=uio0
+        clean net0, uio0, STILL
+        wire in=net0 ck=net0 out=uio0
         mode od lsb
         do 1 { now: dz }
 fresh:  mov x, 0xff             # checksum

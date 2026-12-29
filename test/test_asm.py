@@ -28,8 +28,27 @@ async def bad_counts(dut, count):
 
 
 @cocotb.test()
+async def clean_lines(dut):
+    assert code("clean net0, uio2, 4\nclean net1, uio3, N\nhalt", N=9) == code("""
+            spawn a
+            spawn b
+            halt
+    a:      wire in=uio2 ck=uio2 out=net0
+            mov p, 4
+            jmp both
+    b:      wire in=uio3 ck=uio3 out=net1
+            mov p, 9
+    both:   mode
+            guard off
+            do 1 stream now { edge: ; p: dcopy }
+            sync
+    """)
+
+
+@cocotb.test()
 async def reserved_names(dut):
-    for text in ("zero: halt", "my: halt", ".equ id 3", ".equ K 1\n.equ K 2", "K: halt\n.equ K 2"):
+    for text in ("zero: halt", "my: halt", ".equ id 3", ".equ K 1\n.equ K 2", "K: halt\n.equ K 2",
+                 "clean net0, uio2, 4\nclean net0, uio3, 4", "clean uo0, uio2, 4", "_net0: clean net0, uio2, 4"):
         try:
             code(text)
         except asm.AsmError:

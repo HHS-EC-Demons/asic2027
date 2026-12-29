@@ -10,8 +10,10 @@
 .equ LOOK 255           # 4.25 us, a wire still low then is a 0
 .equ SILENCE 2400       # 40 us without a bit ends an answer
 .equ PATIENCE 44000     # an answer has three times this to start, 2.2 ms
+.equ STILL 12           # 200 ns, shorter pulses stay out
 
-        wire in=uio0 ck=uio0 out=uio0
+        clean net0, uio0, STILL
+        wire in=net0 ck=net0 out=uio0
         mode od lsb
         do 1 { now: dz }
 loop:   pull z, 0
