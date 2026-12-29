@@ -731,3 +731,58 @@ class Pulse extends Line {
 Object.assign(Pulse.prototype, { ends: true });
 
 // bits follow a clock wire, rest looks high on ck, so a first edge falls
+class Clocked extends Line {
+  setup() {
+    [this.take, this.shift] = this.s.kind === "first" ? ["fall", "rise"] : ["rise", "fall"];
+    this.each = `${this.take}: get`;
+    this.out = `${this.shift}: put`;
+    this.ahead = this.T;
+    this.whole(this.T - half(this.T), this.t / 2, this.t / 2);
+    this.density = 3 / this.t;
+    this.tail = 0;
+    this.watch = this.b.wired("tape", "clock");
+  }
+
+  // fewest clocks so many halves of a clock take, a clock of another side strays a tenth at both ends
+  soonest(halves) {
+    if (this.b.role === "controller") return half(halves * this.T);
+    return (halves * (1 - this.s.error) - 0.2) * this.t / 2 - 1;
+  }
+
+  room() {
+    return 100;
+  }
+
+  lead() {
+    this.b.mode(...this.rx());
+  }
+
+  // a frame without a select ends once its clock stops
+  settled() {
+    if (!this.s.select) this.b.mode(...this.rx(["limit"]));
+  }
+
+  hear(n) {
+    const pause = this.s.select ? 0 : 1.5 * this.t;
+    if (pause > LONGEST) {
+      this.slowly(n, this.take, pause, 0, this.t);
+      return;
+    }
+    if (pause) this.b.set("q", ceil(pause));
+    super.hear(n);
+  }
+
+  tx() {
+    return [this.lsb, this.low ? "inv_ck" : ""];
+  }
+
+  // a first bit of a frame stands on its wire before a first edge if that edge takes it
+  say(n, load, due = 0) {
+    load("io");
+    const now = due === null && this.s.kind === "first" ? " now" : "";
+    this.b.drive(`do ${n}${now} { ${this.out} }`, due === 0 ? this.soonest(2) : due, { clocks: this.soonest(2 * n - 1) });
+  }
+}
+Object.assign(Clocked.prototype, { first: null, level: 0.5, ends: true });
+
+export const KINDS = { plain: Plain, flip: Plain, manchester: Manchester, biphase: Biphase, uart: Uart, pulse: Pulse, clock: Clocked };
