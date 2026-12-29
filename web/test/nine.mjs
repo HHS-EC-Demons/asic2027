@@ -1,12 +1,13 @@
 // hides devices of all nine kinds from a built site without a browser, every name, wire and word must be right
-// nine.mjs quick tries each kind twice, nine.mjs part/parts tries many wire orders and rates
+// nine.mjs quick tries each kind twice, nine.mjs part/parts tries many wire orders and rates, then recordings of real devices
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { assemble } from "../asm.js";
+import { meaning } from "../meaning.js";
 import { long, Plan, reason, sameGuess, short } from "../nine.js";
 import { hide } from "../run.js";
 import { spare, Trace } from "../trace.js";
-import { DEVICES, truth } from "../unknown.js";
+import { DEVICES, paced, truth } from "../unknown.js";
 
 const SITE = join(import.meta.dirname, "../../site");
 const { default: create } = await import(join(SITE, "core.js"));
@@ -55,32 +56,42 @@ function follows(kind, { got, sent }) {
   return false;
 }
 
-async function find(kind) {
-  const choice = { kind, ...PICK[kind](mixed()) }, text = kind === "ps2" ? "hi chip" : any(TEXTS);
+async function find(kind, record = null) {
+  const order = mixed(), text = kind === "ps2" ? "hi chip" : any(TEXTS);
+  const choice = record ? paced({ kind, ...Object.fromEntries(record.wires.map((name, i) => [name, order[i]])) }, record) : { kind, ...PICK[kind](order) };
   const trace = new Trace(plan), faults = [];
   let letters = [], at = 0;
   const r = await hide(core, prog, choice, [...new TextEncoder().encode(text)], (m) => {
     if (m.trace) trace.add(m.trace);
     if (m.name) at = m.clock - trace.mark;
+    if (m.name && record) choice.told = m.wire;
     if (m.letters) letters = m.letters;
-  });
+  }, undefined, record);
   const want = truth(choice);
   if (!r.name || !sameGuess(r.name, want)) faults.push(`name ${short(r.name)}`);
   if (!trace.winner) faults.push("no lane won");
   else if (r.name && !sameGuess(trace.winner.guess, r.name) && r.name.kind !== "swd") faults.push(`lane ${short(trace.winner.guess)} won`);
   if (!r.whole) faults.push(`message not back, got ${r.got} of ${r.sent}`);
   if (!follows(kind, r)) faults.push(`got ${r.got} of ${r.sent}`);
-  if (!["ethernet", "jtag", "swd"].includes(kind) && letters.join("") !== (kind === "i2c" ? text + text : text)) faults.push(`letters ${letters.join("")}`);
+  const said = record ? (record.letters.any ?? record.letters[choice.told]).join("") : kind === "i2c" ? text + text : text;
+  if (letters.join("") !== said && (record || !["ethernet", "jtag", "swd"].includes(kind))) faults.push(`letters ${letters.join("")}`);
+  if (record && !meaning(record.name, r.sent, letters)) faults.push("no meaning");
   for (const life of trace.ends) faults.push(...lane(life));
   runs++;
   bad += faults.length > 0;
   clocks += r.clocks;
   seconds += r.seconds;
-  const all = `${long(want)}, ${trace.ends.length} guesses ended in ${trace.rounds.length} rounds, name after ${(at / 60000).toFixed(2)} ms`;
+  const all = `${record ? `${record.name}, ` : ""}${long(want)}, ${trace.ends.length} guesses ended in ${trace.rounds.length} rounds, name after ${(at / 60000).toFixed(2)} ms`;
   console.log(faults.length ? `FAIL ${all}, ${[...new Set(faults)].slice(0, 6).join(", ")}` : `ok ${all}`);
 }
 
-for (const kind of only ?? Object.keys(DEVICES)) for (let i = 0; i < (quick ? 2 : 8); i++) await find(kind);
+const tries = quick ? 2 : 8;
+const wanted = (name) => !only || only.includes(name);
+for (const kind of Object.keys(DEVICES).filter(wanted)) for (let i = 0; i < tries; i++) await find(kind);
+for (const [, name, file] of readFileSync(join(SITE, "lab.html"), "utf8").matchAll(/value="?(\w+)"? data-of="?\w+"? data-file="?([\w/.]+)/g)) {
+  const record = { name, ...JSON.parse(readFileSync(join(SITE, file), "utf8")) };
+  if (wanted(name)) for (let i = 0; i < tries; i++) await find(record.kind, record);
+}
 console.log(`${clocks} clocks in ${seconds.toFixed(1)} s, ${Math.round(clocks / seconds)} clocks per second`);
 console.log(`${bad} of ${runs} runs failed`);
 process.exit(bad ? 1 : 0);

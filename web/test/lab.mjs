@@ -14,6 +14,16 @@ const DEVICES = [
   ["ethernet", { rd: "3" }, "Our chip found Ethernet on wire 3"],
   ["jtag", { tck: "2", tms: "0", tdi: "3", tdo: "1" }, "Our chip found JTAG, clock on wire 2, mode on wire 0, answers on wire 1"],
   ["swd", { "swd-clk": "1", "swd-dio": "3" }, "Our chip found SWD, clock on wire 1, data on wire 3"],
+  // recordings of real devices, each with what our page says about it
+  ["mouse", { dm: "3", dp: "2" }, "Our chip found USB, D\u2212 on wire 3, D+ on wire 2", "This mouse moved 16 steps left and 4 steps down."],
+  ["controller", { scl: "3", sda: "1" }, "Our chip found I2C, clock on wire 3, data on wire 1", "Somebody holds button C of this game controller."],
+  ["monitor", { scl: "0", sda: "2" }, "Our chip found I2C, clock on wire 0, data on wire 2", "This is a Samsung SyncMaster monitor from 2006."],
+  ["clock", { scl: "2", sda: "0" }, "Our chip found I2C, clock on wire 2, data on wire 0", "This clock says 14:05:53 on September 7, 2020, at 25 degrees Celsius."],
+  ["display", { cs: "3", sck: "2", mosi: "1", miso: "0" }, "Our chip found SPI, select on wire 3, clock on wire 2, data on wire 1, read as clock rises", "This display shows 10 23 14."],
+  ["radio", { cs: "0", sck: "1", mosi: "2", miso: "3" }, "Our chip found SPI, select on wire 0, clock on wire 1, data on wire 3, read as clock rises", 'This radio received "message #0".'],
+  ["bluetooth", { wire: "3" }, "Our chip found UART on wire 3, 115200 baud, normal levels", 'This Bluetooth module sends "helloworld".'],
+  ["canboard", { rx: "0" }, "Our chip found CAN on wire 0, 125 kbit/s", "This board sent 2 messages."],
+  ["debugger", { "swd-clk": "0", "swd-dio": "2" }, "Our chip found SWD, clock on wire 0, data on wire 2", "This debugger found an ARM Cortex-M0 chip."],
 ];
 
 for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) {
@@ -22,14 +32,14 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
   const done = () => page.waitForFunction(() => /\d (byte|number)s? read/.test(document.querySelector("#count").textContent), null, { timeout: 90000 });
   await done(); // a first race starts by itself
   await shoot(page, `first-${size}`);
-  for (const [kind, wires, want] of DEVICES) {
+  for (const [kind, wires, want, says = ""] of DEVICES) {
     await page.selectOption("[name=kind]", kind);
     for (const [name, value] of Object.entries(wires)) await page.selectOption(`[name=${name}]`, value);
     await page.click("#run");
     await done().catch(() => fault(`${kind} at ${size} gave no bytes`));
     const verdict = await page.textContent("#verdict"), count = await page.textContent("#count");
     if (verdict !== want) fault(`${kind} verdict ${verdict}`);
-    if (!/, (each )?as sent\./.test(count)) fault(`${kind} bytes ${count}`);
+    if (!/, (each )?as sent\./.test(count) || !count.startsWith(says)) fault(`${kind} bytes ${count}`);
     console.log(`${size} ${kind}, ${verdict}. ${count}`);
     await measure(page, `${kind} ${size}`);
     await shoot(page, `${kind}-${size}`);
@@ -97,6 +107,17 @@ const linked = await page.textContent("#verdict");
 if (linked !== "Our chip found I2C, clock on wire 2, data on wire 3") fault(`link led to ${linked}`);
 const bytes = await page.textContent("#bytes");
 if (!/H48.*i69/.test(bytes)) fault(`hex message showed ${bytes}`);
+// so does a link to a recorded one, and a file which comes broken is told and tried again
+let tries = 0;
+await page.route("**/recordings/*.json*", (route) => (tries++ ? route.continue() : route.fulfill({ body: "" })));
+await page.goto(`${home}programs/nine.s`);
+await page.goto(`${lab}#kind=clock&scl=1&sda=3`);
+await page.waitForFunction(() => document.querySelector("#detail").textContent.startsWith("A file did not load"), null, { timeout: 20000 })
+  .catch(() => fault("a broken recording was not told"));
+await page.click("#run");
+await page.waitForFunction(() => /^This clock says/.test(document.querySelector("#count").textContent), null, { timeout: 90000 })
+  .catch(() => fault("a broken recording did not come back"));
+await page.selectOption("[name=kind]", "i2c");
 await page.fill("[name=message]", "");
 await page.click("#run");
 const hint = await page.$eval("[name=message]", (el) => el.validationMessage);
