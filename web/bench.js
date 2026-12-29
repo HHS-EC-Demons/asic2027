@@ -30,6 +30,7 @@ const LIFT = 0.45; // seconds our lid takes
 const FOLLOW = 8.5; // how fast our camera follows, nearly there after 5 / 8.5 seconds
 const RISE = 0.1; // for each unit of board between two parts our camera rises by this part of its distance, so our board never rushes by
 const LAP = 2.6, TAIL = 0.3; // seconds light needs around our chip, and how much of its way it covers
+const ON = 1.3; // seconds after light left our die our second screen turns on, by then light is past it
 const AWAKE = 12, CALM = 1.5; // seconds until all stands still after a visitor's last move, and until our last picture
 const TAP = 8; // a hand that moved fewer dots than this meant one place
 const NEAR = 0.35, FAR = 1.12, WHOLE = 2.2; // how near a visitor can zoom, and how far, compared with each view, a phone shows all of our board only from so far away
@@ -105,7 +106,6 @@ export class Bench extends Room {
     things.push({ kind: "board", pieces: [] });
     for (const thing of things) Object.assign(thing, { rise: new Soft(), low: new Soft(), hop: new Soft() });
     sender.show(this.drawing);
-    screen.show(this.drawing.bytes, Infinity, this.number);
     this.ring = new Ring(scene);
     this.edge = new Ring(scene, TOP + 0.045, 0.3); // a finer one inside our chip
     const word = () => new Word(scene, "Our chip", { em: 1, deep: 0, flat: true }); // shaders get made for a word with letters
@@ -457,9 +457,10 @@ export class Bench extends Room {
   }
 
   act(dt) {
-    const { one, inner, inside, main, over, edge, chip, die, lens: { main: { height: dots } }, camera, busy, renderer, words, title, cap, set, signals, flight } = this;
+    const { one, inner, inside, main, over, edge, chip, die, lens: { main: { height: dots } }, camera, busy, renderer, words, title, cap, set, signals, flight, screen } = this;
     const pace = this.calm ? Infinity : dt, f = this.calm ? 1 : 1 - Math.exp(-dt * 11), height = dots * this.part;
     this.light += dt * this.flow;
+    screen.show(...this.spread < ON ? [null, 0, null] : [this.drawing.bytes, Infinity, this.number]);
     // our lid stays off until all of our board is lit, opens a crack below a pointer and goes away once our chip is chosen
     const wave = this.ripple(dt, !this.shut && this.spread >= SPREAD && !one && !over);
     const off = this.spread < SPREAD || one === main ? 1 : over === main ? 0.42 : wave * 0.3, was = this.lid ?? off;
