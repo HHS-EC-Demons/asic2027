@@ -31,7 +31,7 @@ benchmarks.md,| no thread runs | 50 MHz | 8.85 mW |,52340811609,power,find,^POWE
 benchmarks.md,| one thread sends a uart at 115200 baud | 50 MHz | 8.89 mW |,52340811609,power,find,^POWER uart50 ([\d.]+) mW,
 benchmarks.md,| one thread sends a uart at 115200 baud | 60 MHz | 10.67 mW |,52340811609,power,find,^POWER uart60 ([\d.]+) mW,
 benchmarks.md,| 14 threads compute with no pause | 60 MHz | 17.44 mW |,52340811609,power,find,^POWER threads60 ([\d.]+) mW,
-benchmarks.md,"[40096](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414), standard cells",52296436414,^gds$,find,^(\d+)\s+design__instance__count__stdcell,
+benchmarks.md,"[40096](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52412428710), standard cells",52412428710,^gds$,find,^(\d+)\s+design__instance__count__stdcell,
 signals.md,"| all | 74 | 320 | 195, 2, 123 | 208, 7, 105 | 212, 0, 108 | 272 | 195 | 208 | 212 |",52430059693,totals,find,^TOTAL first named (\d+) (\d+) (\d+) (\d+),
 signals.md,"| all | 74 | 320 | 195, 2, 123 | 208, 7, 105 | 212, 0, 108 | 272 | 195 | 208 | 212 |",52430059693,totals,find,^TOTAL first enough (\d+) (\d+),
 signals.md,"| all | 74 | 320 | 195, 2, 123 | 208, 7, 105 | 212, 0, 108 | 272 | 195 | 208 | 212 |",52430059693,totals,find,^TOTAL second named (\d+) (\d+) (\d+) (\d+),

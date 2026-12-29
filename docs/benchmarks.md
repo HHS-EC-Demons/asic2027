@@ -40,8 +40,8 @@ Ours is ahead in 15 benchmarks, another design is ahead in 8, 5 are level and 4 
 | hidden recordings | [212 of 320](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52426526169), recordings of real devices with protocol, wires and rate hidden, while 108 got no name and 0 got a wrong one, by a program tuned on these recordings, and a first round before this tuning gave 195 right and 2 wrong | none published |  |
 | recordings | [401 of 403](../docs/signals/known.csv), recordings both teams played, where a program for a known protocol hears all words sigrok hears, and Chameleon hears all in 372 of these | 373 of 407, a program for a known protocol hears all words sigrok hears, [Chameleon][17] in simulation | counted apart |
 | faults | [172 of 200](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52248781625), changes of one symbol drawn at random, of which 9 change nothing or build no chip | 3229 of 3474, 245 change nothing, [Lyrebird][12] in simulation | theirs |
-| clock | [63.1 MHz](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414), slow corner and 94.4 typical | 65.3 MHz, slow corner and 106.1 typical, [Moirai][13] in a layout | theirs |
-| cells | [40096](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52296436414), standard cells | 32312, standard cells, [Vernier 64][11] in a layout | theirs |
+| clock | [63.1 MHz](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52412428710), slow corner and 94.4 typical | 65.3 MHz, slow corner and 106.1 typical, [Moirai][13] in a layout | theirs |
+| cells | [40096](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52412428710), standard cells | 32312, standard cells, [Vernier 64][11] in a layout | theirs |
 | power | [8.89 mW](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52340811609), sends a uart at 50 MHz as Escapement does, since 37.8 mW in our layout report assume activity on every net and compare with no other design | 3.13 mW, sends a UART at 50 MHz, [Escapement][18] in a layout | theirs |
 
 [1]: https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/rates.md
