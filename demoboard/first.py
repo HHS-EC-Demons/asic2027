@@ -20,6 +20,7 @@ ROLES = [("", "data", ""), ("clk", "data", "cs"), ("", "sda", "scl"), ("dm", "dp
          ("tck", "tms", "tdo"), ("swclk", "swdio", ""), ("clk", "data", ""), ("", "data", "")]
 RATES = [1000000, 921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600,
          500000, 250000, 125000, 100000, 83333, 0, 0, 31250, 4800, 2400, 1200]
+FLAG, PART = 126, 36        # a word for threads of sums and talk, and instructions of one thread in sums
 CHECKS = []
 
 
@@ -211,6 +212,30 @@ def stops(c, log):
     log("wrong", bad)
     need(not bad, f"{len(bad)} answers are wrong, first {bad[0] if bad else ''}")
     return "12 of 12 stops"
+
+
+@check(1)
+def sums(c, log):
+    """all threads at once put 5 numbers each through 24 random steps, twice 3 times"""
+    wrong = total = 0
+    for name in ("sums0", "sums1"):
+        c.reset()
+        c.load(name)
+        for begin, end in c.programs[name]["sets"]:
+            c.write(FLAG, [0])
+            for i in range(c.slots):
+                c.write(256 + 16 * i, begin[5 * i:5 * i + 5])
+                c.go(PART * i)
+            c.write(FLAG, [1])                      # and all go on
+            time.sleep_us(400)
+            alive, got = c.status()[0], []
+            for i in range(c.slots):
+                got += c.read(256 + 16 * i, 5)
+            bad = differ(got, end)
+            log(name, "alive", alive, "wrong numbers", bad)
+            wrong, total = wrong + (len(bad) or int(alive > 0)), total + len(end)
+    need(not wrong, f"{wrong} of {total} numbers are wrong")
+    return f"{total} of {total} numbers"
 
 
 def serial(data, wire, clocks, ratio, turned=0):
