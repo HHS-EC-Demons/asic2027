@@ -194,7 +194,7 @@ function clocked() {
     }
     set onmessage(hear) {
       super.onmessage = (e) => {
-        if (e.data === "seen") window.seen = true;
+        if (e.data === "seen") window.seen = performance.now();
         if (/^(seen|rest)$/.test(e.data) && document.getElementById("load").ariaValueNow === "100") window.heard ??= () => hear(e);
         else hear(e);
       };
@@ -240,7 +240,7 @@ async function changes(pictures) {
 // our board leaves our page in grains and never in one cut, and our page can be used from its first grain on
 async function leaves(page, name) {
   const pictures = [await look(page)], flies = () => page.evaluate(() => Boolean(document.querySelector("#load canvas")));
-  for (let i = 0; i < 300 && !(await page.evaluate(() => window.heard || document.querySelector("#load.whole"))); i++) await page.evaluate(() => tick());
+  for (let i = 0; i < 300 && !(await page.evaluate(() => window.heard || window.left || document.querySelector("#load.whole"))); i++) await page.evaluate(() => tick());
   pictures.push(await look(page));
   await page.evaluate(() => window.heard?.());
   await page.waitForFunction(() => window.left, null, { timeout: 20000 }).catch(() => fault(`${name} opens without grains`));
@@ -266,8 +266,9 @@ async function leaves(page, name) {
   if (most > 25 || whole < 40) fault(`our board leaves ${name} in a cut`);
 }
 
-for (const [size, width, height] of [["wide", 800, 500], ["phone", 390, 844]]) {
-  const page = await open(browser, width, height);
+// a last file which comes long after our first grains lets our way play to its end, and one which comes right after opens our page at once
+for (const [size, width, height, wait] of [["wide", 800, 500, 900], ["phone", 390, 844, 900], ["phone", 390, 844, 100]]) {
+  const page = await open(browser, width, height), quick = wait < 300, name = `a ${quick ? "quick" : "first"} visit at ${size}`;
   await page.addInitScript(clocked);
   let go;
   const late = new Promise((done) => (go = done)), at = (share) => page.waitForFunction((share) => document.getElementById("load")?.ariaValueNow === share, share, { timeout: 60000 });
@@ -277,15 +278,19 @@ for (const [size, width, height] of [["wide", 800, 500], ["phone", 390, 844]]) {
   await page.waitForTimeout(500);
   const still = await page.evaluate(shown, await look(page));
   for (let i = 0; i < 300 && !(await page.evaluate(() => window.seen || document.querySelector("#load.whole"))); i++) await page.evaluate(() => tick());
-  if (!(await page.evaluate(() => window.seen))) fault(`a first visit at ${size} gets no grains`);
+  if (!(await page.evaluate(() => window.seen))) fault(`${name} gets no grains`);
   const moving = await page.evaluate(shown, await look(page));
   for (const [what, n] of Object.entries(still)) {
-    console.log(`${what} of a first visit at ${size} has ${n} dots, and ${moving[what]} as our grains start`);
-    if (n < 100 || moving[what] < n * 0.5) fault(`a first visit at ${size} loses its ${what} as our grains start`);
+    console.log(`${what} of ${name} has ${n} dots, and ${moving[what]} as our grains start`);
+    if (n < 100 || moving[what] < n * 0.5) fault(`${name} loses its ${what} as our grains start`);
   }
+  await page.evaluate((wait) => (performance.now = () => window.seen + wait), wait);
   go();
   await at("100");
-  await leaves(page, `a first visit at ${size}`);
+  const opens = await page.waitForFunction(() => window.left, null, { timeout: quick ? 20000 : 500 }).catch(() => null);
+  if (quick !== Boolean(opens)) fault(`${name} ${opens ? "opens before our grains lie" : "stays shut"}`);
+  await page.evaluate(() => delete performance.now);
+  await leaves(page, name);
   await page.close();
 }
 for (const [size, width, height] of [["wide", 800, 500], ["phone", 390, 844]]) {
