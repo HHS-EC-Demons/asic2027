@@ -5,7 +5,7 @@
 usage expect.py part parts out.csv
       expect.py table lottery.csv parts of all tasks
       expect.py check part parts, and with chance behind these each edge needs no clock or one through both real pads by chance
-      expect.py again bench.log, plays levels which a board heard, and compares words
+      expect.py again bench.log, plays levels which a board heard for each device whose answer differed, and compares words
 """
 
 import collections
@@ -200,27 +200,79 @@ def whole(part, parts, chance):
     return int(not good and not chance)
 
 
+def edges(levels):
+    """clocks and new levels of each wire"""
+    out, was = [[] for _ in range(4)], 15
+    for clock, level in levels:
+        for wire, some in enumerate(out):
+            if (level ^ was) >> wire & 1:
+                some.append((clock, level >> wire & 1))
+        was = level
+    return out
+
+
+def as_heard(case, heard, late):
+    """levels as a board heard these and behind its last one as sent, and whether it heard all
+
+    clocks of our player count from there on, and our recorder began so many clocks sooner
+    """
+    ours, theirs = edges(lottery.sent(case, *lottery.PADS["real"], 9999)), edges(heard)
+    near = {(wire, v, t + late + d) for wire, one in enumerate(ours) for t, v in one for d in (-1, 0, 1)}
+    assert 2 * sum((wire, v, t) in near for wire, two in enumerate(theirs) for t, v in two) > len(heard), "these are other levels"
+    moves, every = collections.defaultdict(int), True
+    for wire, (one, two) in enumerate(zip(ours, theirs)):
+        more = len(two) - sum(t + late <= heard[-1][0] for t, _ in one)     # 2 for each pulse which nobody sent
+        rest = one[len(two) - max(more, 0) // 2 * 2:]
+        every &= not rest
+        for clock, _ in [(t - late, v) for t, v in two] + rest:
+            moves[clock] ^= 1 << wire
+    out, level = [], 15
+    for clock in sorted(moves):
+        level ^= moves[clock]
+        out.append((clock, level))
+    return out, every
+
+
+def own(case, levels, late=0):
+    """words of our chip, and what it heard, if exactly these levels come in, so pads and wires of a board play no part"""
+    board.port.own = [(t - late, v) for t, v in levels]
+    return board.play(case, own=True), lottery.heard(board.recorded())
+
+
 def again(path):
-    """our chip gets levels just as a board heard these, clock for clock, so pads and wires of this board play no part any more"""
+    """each answer of a board which differed, once our chip in simulation hears same levels on same clocks as this board"""
     start()
     rows = {tuple(r[k] for k in KEY): r for r in lottery.rows(checks.asset("lottery.csv").decode())}
     with open(path) as f:
-        heard = re.findall(r"once more (\w+) (\d+) (rest|mid traffic) (\w+) words (.*?) ?levels (.*)$", f.read(), re.M)
-    equal = 0
-    for *key, words, levels in heard:
-        case = lottery.made([rows[tuple(key)]])[0]
-        words = [(int(i), int(w, 16)) for i, w in (t.split(":") for t in words.split())]
-        levels = [(int(t), int(v, 16)) for t, v in zip(*[iter(levels.split())] * 2)]
-        shift = 0
-        for _ in range(2):              # a first play shows how far both clocks are apart
-            board.port.own = [(t - levels[0][0] + lottery.FIRST + shift, v) for t, v in levels]
-            got = board.play(case, own=True)
-            seen = lottery.heard(board.recorded())
-            shift += levels[0][0] - seen[0][0]
-        assert seen == levels, key
-        equal += got == words
-        print(*key, "equal" if got == words else f"different, simulation of these levels gives {got}")
-    print(f"{equal} of {len(heard)} devices have equal words once our simulation gets levels of this board")
+        log = f.read()
+    begin, name = r"^(?: *[\d.]+ \[lottery\] )?", r"(\w+) (\d+) (rest|mid traffic) (\w+)"
+    found = {"first": re.findall(rf"{begin}{name} .* different \S+\n{begin}different, .* and words here ?(.*)(?:\n{begin}other levels (.*))?$",
+                                 log, re.M),
+             "second": re.findall(rf"{begin}once more {name} words (.*?) ?levels (.*)$", log, re.M)}
+    # levels as sent must give what our player gives, and first plays of both show clocks between player, recorder and pins
+    case = lottery.made([next(iter(rows.values()))])[0]
+    levels, usual = lottery.sent(case, *lottery.PADS["real"], 9999), (board.play(case), lottery.heard(board.recorded()))
+    recorder, late = usual[1][0][0] - levels[0][0], own(case, levels)[1][0][0] - usual[1][0][0]
+    assert own(case, levels, late) == usual, late
+    bad = 0
+    for what, some in found.items():
+        count = collections.Counter()
+        for *key, words, heard in some:
+            case = lottery.made([rows[tuple(key)]])[0]
+            words = [(int(i), int(w, 16)) for i, w in (t.split(":") for t in words.split())]
+            heard = [(int(t), int(v, 16)) for t, v in zip(*[iter(heard.split())] * 2)]
+            levels, every = as_heard(case, heard, recorder) if heard else (lottery.sent(case, *lottery.PADS["real"], 9999), False)
+            got, seen = own(case, levels, late)
+            assert seen == [(t + recorder, v) for t, v in levels[:len(seen)]], key
+            count["all", every] += 1
+            count["equal", every] += got == words
+            if got != words:
+                bad += every
+                print(what, *key, "still differs, with", "all levels of this board" if every else "its first levels", got)
+        for every in (True, False):
+            print(f"{what} plays, {count['equal', every]} of {count['all', every]} which differed have equal words in simulation with",
+                  "all levels" if every else "first levels", "as this board heard them")
+    return int(bad > 0)
 
 
 def look(n):
@@ -238,7 +290,7 @@ if __name__ == "__main__":
     elif sys.argv[1] == "check":
         sys.exit(whole(int(sys.argv[2]), int(sys.argv[3]), sys.argv[4:] == ["chance"]))
     elif sys.argv[1] == "again":
-        again(sys.argv[2])
+        sys.exit(again(sys.argv[2]))
     elif sys.argv[1] == "table":
         table(sys.argv[2], sys.argv[3:])
     else:
