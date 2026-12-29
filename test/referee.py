@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 WIRES = {f"{v}{i}": (v, i) for v in ("ui", "uo", "io") for i in range(8)}
-SPOILED, MOST = 5, 200          # how often each case is read again without one pulse, up to MOST until one is noticed
+SPOILED, MOST = 5, 200          # how often each case is read again with pulses lost, up to MOST until one is noticed
 
 
 def hexes(data):
@@ -343,9 +343,10 @@ def cases():
            [..., *(x for v, _ in test_xy2_100.points(15, 12)[1:8] for x in (
                "16 bit Position Frame", "OK", str(v - 65536 * (v >> 15)))), ...])
     # status moves 50 ns after a rising clk, where this decoder reads
+    status = f"Status 0x{(0x2A5 << 10 | 0x133) >> 1:X}"
     yield ("xy2-100 status", "test_xy2_100", "xy2_100_receiver/khz=1980", 1e8,
            "xy2-100:clk=ui0:sync=ui1:data=ui2:status=uo0", r"xy2-100-1: (Status 0x.*)",
-           [..., *[f"Status 0x{(0x2A5 << 10 | 0x133) >> 1:X}"] * 12, ...])
+           [..., *[status] * 13, ..., *[status] * 12])      # a frame of 17 bits between these costs one more
     r = random.Random(1)
     held = [r.getrandbits(8) for _ in range(128)]
     read = lambda a, v: [f"addr: {a:02X}", "CB: 00", f"read: {a:02X}", "read", f"{v:02X}"]
@@ -628,11 +629,23 @@ def cases():
 
 
 def agree(got, want):
-    if want[0] is ...:
-        return "\n".join(want[1:-1]) + "\n" in "\n".join(got) + "\n"
-    if want[-1] is ...:
-        return got[:len(want) - 1] == want[:-1]
-    return got == want
+    """... in our list lets a decoder say anything there"""
+    parts = [[]]
+    for w in want:
+        if w is ...:
+            parts.append([])
+        else:
+            parts[-1].append(w)
+    first, *middle, last = parts if len(parts) > 1 else (want, [])
+    at, end = len(first), len(got) - len(last)
+    if len(parts) == 1 or end < at or got[:at] != first or got[end:] != last:
+        return got == want
+    for part in middle:
+        at = next((i for i in range(at, end - len(part) + 1) if got[i:i + len(part)] == part), None)
+        if at is None:
+            return False
+        at += len(part)
+    return True
 
 
 def levels(file, rate):
@@ -674,16 +687,20 @@ def pick(raw, wires, rate):
     return b"".join(sum(b << i for i, b in enumerate(row)).to_bytes(n, "little") for row in zip(*cols))
 
 
-def without(data, wires, rnd):
-    """these samples again, but one wire misses one pulse"""
+def without(data, wires, rnd, lost):
+    """these samples again, but one wire misses this many pulses in a row"""
     n, pulses = (len(wires) + 7) // 8, []
     for i in range(len(wires)):
         lane = data[i // 8::n].translate(bytes(b >> i % 8 & 1 for b in range(256)))
-        pulses.append([(i, *m.span()) for m in re.finditer(rb"\x00+|\x01+", lane)][1:-1])
-    i, start, end = rnd.choice(rnd.choice([p for p in pulses if p]))
-    out = bytearray(data)
-    for at in range(start * n + i // 8, end * n, n):
-        out[at] ^= 1 << i % 8
+        pulses.append((i, lane, [m.span() for m in re.finditer(rb"\x00+|\x01+", lane)][1:-1]))
+    most = max(len(p) for _, _, p in pulses)
+    i, lane, spans = rnd.choice([p for p in pulses if len(p[2]) >= min(2 * lost - 1, most)])
+    at = rnd.randrange(max(1, len(spans) - 2 * lost + 2))
+    start, end = spans[at][0], spans[min(at + 2 * lost - 2, len(spans) - 1)][1]
+    out, held = bytearray(data), lane[start - 1]            # its level from before stays
+    for k in range(start, end):
+        b = k * n + i // 8
+        out[b] = out[b] & ~(1 << i % 8) | held << i % 8
     return bytes(out)
 
 
@@ -724,12 +741,14 @@ def judge(case, loud=False):
     got = words(lines)
     ok = agree(got, want) and bool(ran) and ran[0].startswith("TESTS=") and ran[0].endswith(" FAIL=0")
     noticed = tried = 0
+    lost = 1
     while ok and tried < (SPOILED if noticed else MOST):
-        noticed += not agree(words(read(without(data, wires, rnd), wires, told, decoders)), want)
+        lost = 1 << tried * 5 // MOST           # some decoders measure pauses, so one pulse less changes nothing
+        noticed += not agree(words(read(without(data, wires, rnd, lost), wires, told, decoders)), want)
         tried += 1
     ok = ok and noticed > 0                     # a case which never fails shows nothing
     head = f"{ran and ran[0]}, {len(raw) // 3} samples, {len(lines)} lines, {sum(w is not ... for w in want)} words, " \
-           f"{noticed} of {tried} missing pulses noticed"
+           f"{noticed} of {tried} losses noticed, {lost} pulses long at most"
     if ok and not loud:
         return ok, name, [head]
     if loud or not got:
