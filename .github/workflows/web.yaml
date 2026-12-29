@@ -19,6 +19,7 @@ env:
   EMSDK: 7.0.5
   PLAYWRIGHT: 1.66.1
   PACK: 52342790793 # pack run which our page takes chip and layout from
+  LAB: 52419363163 # lab run which our page takes recordings of real devices from
 
 jobs:
   site:
@@ -44,6 +45,11 @@ jobs:
         run: |
           . ~/emsdk/emsdk_env.sh
           web/build.sh
+      - name: take recordings of real devices
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh run download $LAB -n recordings -D site/recordings
       - name: race devices and name digits without a browser
         run: |
           node web/test/race.mjs & race=$!
@@ -65,7 +71,7 @@ jobs:
           node web/test/still.mjs || bad=1
           node web/test/scenes.mjs || bad=1
           # each publishing has addresses of its own, so no cache mixes old files with new ones
-          perl -pi -e 's/\b(?:(?:stage|core|map|(?:gate|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/(?:identify|nine|number)\.s|(?:chip-)?(?:wide|tall)\.webp|about-[\w-]+\.webp)(?=[") ])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
+          perl -pi -e 's/\b(?:(?:stage|core|map|(?:gate|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/(?:identify|nine|number)\.s|recordings\/\w+\.json|(?:chip-)?(?:wide|tall)\.webp|about-[\w-]+\.webp)(?=[") ])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
           node web/test/page.mjs || bad=1
           node web/test/sight.mjs || bad=1
           node web/test/dots.mjs & dots=$!
