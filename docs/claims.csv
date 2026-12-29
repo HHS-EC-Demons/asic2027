@@ -176,3 +176,8 @@ mistakes.md,8 of 14 drawings on a real board got no answer,bench/bench_acorn_202
 mistakes.md,8 of 14 drawings on a real board got no answer,bench/bench_acorn_20261229_053534.log,,count,\[digits\] digits .* said ,
 mistakes.md,"7 of 308 recordings got a right wire and a right rate for a UART, but upside down",52463446788,^table$,count,^WRONG \|.*\| uart \| wire.* turned \|,
 mistakes.md,"Our compiler got 3 of 1,000 protocols wrong",52303448048,^table$,find,^\| all \| \d+ \| \d+ \| (\d+) \|,
+../README.md,136 of 136 cases agree word by word,52618907139,^judge,count,"^REFEREE .* agrees, TESTS=\d+ PASS=\d+ FAIL=0,",
+catalogue.md,"136 of 136, [run",52618907139,^judge,count,"^REFEREE .* agrees, TESTS=\d+ PASS=\d+ FAIL=0,",
+catalogue.md,"words we compare | 4,859 |",52618907139,^judge,sum,"^REFEREE .* agrees, .* (\d+) words,",
+catalogue.md,while one pulse was enough in all other 134 cases,52618907139,^judge,count,"^REFEREE .* agrees, .* losses noticed, 1 pulses long at most",
+catalogue.md,nothing changed there until 8 pulses in a row were missing,52618907139,^judge,find,"^REFEREE (?:em4305|t55xx) agrees, .* losses noticed, (\d+) pulses long at most",
