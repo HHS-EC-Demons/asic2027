@@ -9,6 +9,8 @@ const FALL = 0.8; // seconds of a longest fall
 const RATE = 1.5; // our whole way takes no less than 1 / RATE seconds
 const LAND = 0.22; // but once all is here, whatever still hangs in our air lies after so many
 const LAST = 1.3; // and as many would go by without this hurry
+const LEAVE = 0.66; // seconds until our last grain is gone, once a page without 3D is open
+const FLY = 0.24; // each one flies for such a part of this
 const WIDE = { reach: 9, sway: 0.17, near: 0.07, many: 150000 }, TALL = { reach: 8, sway: 0.11, near: 0, many: 90000 }; // how far our light gets, how far our camera turns, in radians, and comes nearer, and how many grains there are
 const TILT = 0.045;
 const DEEP = 0.045; // depth of our solid word, as a part of its height
@@ -100,7 +102,33 @@ const DOT = `#version 300 es
   precision highp float;
   flat in vec3 tint;
   out vec4 ink;
-  void main() { ink = vec4(tint * (1.0 - smoothstep(0.35, 0.5, length(gl_PointCoord - 0.5))), 1.0); }`;
+  void main() { ink = vec4(tint, max(tint.r, tint.b)) * (1.0 - smoothstep(0.35, 0.5, length(gl_PointCoord - 0.5))); }`;
+// a page without 3D shows behind our board at last, light runs from our die to our farthest corner and takes all on its way along, grain by grain,
+// due is how much of our time is over when it comes to a dot, it starts fast and slows down
+const FRONT = `#version 300 es
+  precision highp float;
+  uniform vec4 die; uniform vec2 window_; uniform float gone;${CHANCE}
+  float due(vec2 p) { return ${(1 - FLY).toFixed(2)} * (1.0 - pow(1.0 - min(length((p - die.xy) * vec2(1.0, 1.5)) / die.z, 1.0), 0.55)); }`;
+const ALL = `#version 300 es
+  void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`;
+const HOLE = `${FRONT}
+  out vec4 ink;
+  void main() {
+    uvec2 cell = uvec2(gl_FragCoord.xy / die.w);
+    ink = vec4(step(gone, due(vec2(cell) * die.w) + chance(uvec3(cell, 1)).x * 0.08));
+  }`;
+const SPARK = `${FRONT}
+  flat out vec3 tint;
+  void main() {
+    vec3 any = chance(uvec3(gl_VertexID, 5, 9)), more = chance(uvec3(gl_VertexID, 3, 8));
+    vec2 home = any.xy * window_;
+    float age = clamp((gone - due(home) - more.x * 0.06) / ${FLY.toFixed(2)} / mix(1.0, 0.4, more.x), 0.0, 1.0), far = age * (2.0 - age) * die.w;
+    vec2 p = home + (normalize(home - die.xy) * 36.0 + vec2(0.0, 24.0)) * any.z * far;
+    tint = vec3(1.0, 0.74, 0.36) * mix(0.35, 1.0, more.y);
+    gl_Position = vec4(p / window_ * 2.0 - 1.0, 0.0, 1.0);
+    gl_PointSize = die.w * mix(0.9, 2.4, more.z * more.z) * (1.0 - age * age);
+    if (age <= 0.0 || age >= 1.0) gl_Position.x = 9.0;
+  }`;
 // our word is a stack of sheets, it stays at its place and turns with our board
 const STAND = `#version 300 es
   precision highp float;
@@ -130,8 +158,8 @@ function sides(from, to) {
 
 export class Grains {
   // view is a page's first camera, with a box where our picture lies and a foot where our word stands, both in parts of a window's height from its middle on
-  constructor(canvas, { sheet, word, view, tall }) {
-    Object.assign(this, { view, tall, time: 0, clock: 0, share: 0, here: 0, shine: 0, late: 0, over: 0, reached: new Float32Array(STEPS + 1).fill(1e3) });
+  constructor(canvas, { sheet, word, view, tall, leaves }) {
+    Object.assign(this, { view, tall, time: 0, clock: 0, share: 0, here: 0, shine: 0, late: 0, over: 0, gone: -Infinity, reached: new Float32Array(STEPS + 1).fill(1e3) });
     this.reached[0] = -9;
     this.knots = [sheet.width, sheet.height * 3 / 7].map((n) => Math.ceil(n / NET) + 1);
     const gl = this.gl = canvas.getContext("webgl2", { antialias: false });
@@ -145,6 +173,12 @@ export class Grains {
     this.front = [-first[6] / flat, 0, -first[8] / flat];
     this.shape = [word.width / word.height * high * k * far, tall_, tall_ * DEEP];
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    if (leaves) this.light();
+  }
+
+  // light which takes our board away at last
+  light() {
+    [this.hole, this.sparks] = [[ALL, HOLE], [SPARK, DOT]].map((texts) => this.program(texts));
   }
 
   // our graphics card compiles on its own, so only a first use may have to stop for this
@@ -193,6 +227,7 @@ export class Grains {
   step(dt) {
     const { reached, share } = this;
     this.clock += dt;
+    this.gone += dt / LEAVE;
     this.shine += (this.here - this.shine) * (1 - Math.exp(-3.5 * dt * (this.over ? LAST / LAND : 1))); // light follows as grains lie down
     if (share >= 1) {
       if (!this.over) for (let k = 1; k <= STEPS; k++) reached[k] = Math.min(reached[k], this.time + clamp((k / STEPS - this.here) / Math.max(0.03, 1 - this.here)) * 0.3);
@@ -211,6 +246,12 @@ export class Grains {
       if (left > 0) reached[k] = this.time + left * 4;
       else if (reached[k] > this.time) reached[k] = this.time;
     }
+  }
+
+  // our page is open and has no 3D of its own, so our board leaves, and gone goes from 0 to 1
+  leave() {
+    if (!this.hole) this.light();
+    this.gone = 0;
   }
 
   // all lies at its place, and our camera stands where a page's first one does
@@ -257,12 +298,23 @@ export class Grains {
       gl.drawArrays(gl.POINTS, 0, many);
     }
     const up = clamp(1 - over / 0.15);
-    if (!up) return;
     gl.blendEquation(gl.FUNC_ADD);
     gl.disable(gl.DEPTH_TEST);
-    gl.bindTexture(gl.TEXTURE_2D, this.word);
-    const sheets = 2 + Math.ceil(shape[2] * u * dots / k / this.far); // less than a dot from one to its next one
-    use(this.stand, { rest: this.rest, along: this.along, front: this.front, shape, up, sheets, size, turned: sides(eye(go / 3), to) }); // turns less, so it stays easy to read
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sheets);
+    if (up) {
+      gl.bindTexture(gl.TEXTURE_2D, this.word);
+      const sheets = 2 + Math.ceil(shape[2] * u * dots / k / this.far); // less than a dot from one to its next one
+      use(this.stand, { rest: this.rest, along: this.along, front: this.front, shape, up, sheets, size, turned: sides(eye(go / 3), to) }); // turns less, so it stays easy to read
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sheets);
+    }
+    if (this.gone < 0) return;
+    // our board gets holes from our die outwards, and gold rides on their edge
+    const s = all.turned, [x_, y_, z_] = [0, 3, 6].map((i) => -now[0] * s[i] - now[1] * s[i + 1] - now[2] * s[i + 2]), W = w * dots, H = h * dots, a = (1 + x_ * size[2] / z_) * W / 2, b = (1 + y_ * size[3] / z_) * H / 2;
+    const out = { die: [a, b, Math.hypot(Math.max(a, W - a), Math.max(b, H - b) * 1.5), dots], window_: [W, H], gone: this.gone };
+    gl.blendFunc(gl.ZERO, gl.SRC_ALPHA);
+    use(this.hole, out);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    use(this.sparks, out);
+    gl.drawArrays(gl.POINTS, 0, Math.min(w * h * 0.12, 3e5));
   }
 }
