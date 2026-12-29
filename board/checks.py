@@ -1130,7 +1130,8 @@ def in_order(w):
     third = [w["last"] - 20] if w["kind"] in ("spi", "i2c") else []
     return list(dict.fromkeys([*clock, *third, *data, *range(4)]))
 
-@check("played", "nine names each sender with its wires and rate and tells all words right, for all 9 protocols of test/test_nine.py which this board plays on 4 of its pins, over again if no name came")
+
+@check("played", "nine names each sender with its wires and rate and tells all words right, for all 9 protocols of test/test_nine.py which this board plays on 4 of its pins, over again if no name came, 30 times at most for ethernet and 8 for others", limit=300)
 def played(r):
     b, waves = r.b, json.loads(asset("waves.json"))
     for w in waves:
@@ -1144,21 +1145,24 @@ def played(r):
             if w["kind"] not in first and spent + cost(w) < 4000000:
                 first[w["kind"]], spent = w, spent + cost(w)
         waves = list(first.values())
-    right, pins = {}, r.four()
+    score = Score()
     for w in r.rnd.sample(waves, len(waves)):
         r.fresh()
         b.play(bytes([0, 0, 32 | w["idle"]]))
-        for i, pin in enumerate(pins):
+        order = in_order(w)
+        for i, pin in zip(order, r.four()):
             b.show(pin, f"play{i}")
             b.hear(f"uio{i}", pin)
         start_nine(r, r.build("nine"))
+        b.record()
         b.play(w["entries"])
         # first frames of ethernet go by before a name, and its first 7 words are told of each
         frames = w["kind"] == "ethernet"
         n = 7 if frames else len(next(iter(w["words"].values())))
-        wait = w["clocks"] / (1000 * b.khz) + (10 * r.port.gap if frames else r.port.long)
+        # its frames come in close order, since nine loses a short one after a long rest
+        wait = w["clocks"] / (1000 * b.khz) + (0.003 if frames else r.port.long)
         got, plays = b.drain(1, 2 + n, wait), 1
-        while len(got) < 2 + n and plays < 30:
+        while len(got) < 2 + n and plays < (30 if frames else 8):
             b.again()
             got, plays = got + b.drain(1, 2 + n - len(got), wait), plays + 1
         said = nine_said(got)
@@ -1166,13 +1170,13 @@ def played(r):
         at = next((i for i in range(len(sent) - n + 1) if sent[i:i + n] == got[2:]), None)
         ok = at is not None and (at == 0 or frames or plays > 1) and said[0] == w["kind"] and \
             said[4] == w["turned"] and w["clock"] in (None, said[1]) and w["last"] in (None, said[3])
-        r.log("played", w["kind"], w["seed"], "said", said, "right" if ok else "wrong", "after", plays, "plays, word", at,
-              "sent", w["words"], "got", got[2:])
-        good, n = right.get(w["kind"], (0, 0))
-        right[w["kind"]] = good + bool(ok), n + 1
-    text = ", ".join(f"{k} {good} of {n}" for k, (good, n) in sorted(right.items()))
-    need(all(good == n for good, n in right.values()), text)
-    return text
+        r.log("played", w["kind"], w["seed"], "in order", order, "said", said, "right" if ok else "wrong", "after", plays,
+              "plays, word", at, "sent", w["words"], "got", got[2:])
+        score.add(w["kind"], ok)
+        if not ok:
+            r.miss(got)
+    score.right = dict(sorted(score.right.items()))
+    return score.end()
 
 
 @check("listen", "identify names SPI and its wires while a Raspberry Pi reads flash of this board, and hears each byte", pi=True)
