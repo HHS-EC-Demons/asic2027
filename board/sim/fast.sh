@@ -26,5 +26,5 @@ compile() {
 
 # a first build counts which branches are taken, and a second one is laid out for these
 compile -fprofile-generate
-LOOK=1 python3 -B board/sim/expect.py look 2 > /dev/null
+python3 -B board/sim/expect.py look 3 > /dev/null
 compile -fprofile-use -Wno-missing-profile
