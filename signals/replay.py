@@ -226,7 +226,7 @@ def one(args, case):
             return {**out, "group": out["group"] or "other protocols"}
         clocks, seen = harmed(args.damage, clocks, seen, pads.values(), r)
         end = max(end, int(clocks[-1]) + 1)
-        whole = numpy.repeat(seen, numpy.diff(numpy.append(clocks, end)).astype("i8"))
+        whole = numpy.repeat(seen.astype("u1"), numpy.diff(numpy.append(clocks, end)).astype("i8"))     # a byte for each clock
         theirs = judge.first_bits(judge.sent(case.kind, whole, CLK, pads, case.options)[0])
     words, tape, clocks_run = play(args, frames(reader, args.program), numpy.column_stack([clocks, seen]), end + rest)
 
