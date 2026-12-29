@@ -7,7 +7,7 @@ const MS = 60000;
 
 export const time = (clocks, digits = 3) => `${(clocks / MS).toFixed(digits)} ms`;
 
-// rows hold { wire, label } for a wire, { slot } for a lane or { gap }
+// rows hold { wire, label } for a wire, { slot } for a lane, { gap } or { tall } for so many pixels of something else
 export class Waves {
   constructor(canvas, rows, { name = () => "", title = () => "", idle = "" } = {}) {
     Object.assign(this, { canvas, rows, name, title, idle });
@@ -63,11 +63,11 @@ export class Waves {
   }
 
   layout() {
-    const gaps = this.rows.filter((r) => r.gap).length;
-    const each = (this.h - AXIS - HEAD - gaps * GAP) / (this.rows.length - gaps);
+    const fixed = this.rows.map((r) => (r.gap ? GAP : r.tall)).filter(Boolean);
+    const each = (this.h - AXIS - HEAD - fixed.reduce((a, b) => a + b, 0)) / (this.rows.length - fixed.length);
     let y = HEAD;
     for (const row of this.rows) {
-      Object.assign(row, { y, h: row.gap ? GAP : each });
+      Object.assign(row, { y, h: row.gap ? GAP : row.tall ?? each });
       y += row.h;
     }
     this.bottom = y;
@@ -265,7 +265,7 @@ export class Waves {
   }
 
   label(row) {
-    if (row.gap) return;
+    if (row.gap || row.tall) return;
     const { ctx, color, trace } = this;
     const y = row.y + row.h / 2 + 0.5;
     ctx.fillStyle = color.silk;
