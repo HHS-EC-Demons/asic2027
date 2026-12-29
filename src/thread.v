@@ -153,7 +153,7 @@ module thread #(
   wire far = hit & (&ago[15:8]) & (m_tape | (&ago[7:1]));
   wire ck_edge = (ck ^ ck_was) & ~ck_new;
   // a step of play went past this event, which gets levels from before that step ended
-  wire passed = m_tape & t_wide & hit & (|ago[15:0]) & (is_time | (is_high & ck_was));
+  wire passed = m_tape & t_wide & hit & (|ago[15:0]) & (is_time | (is_high | ck_was));
   reg fire0;
   always @* begin
     case (trig)
@@ -181,7 +181,7 @@ module thread #(
   // ---- bit stuffing ----
   wire [2:0] da = ea[7:5], db = eb[7:5];
   wire a_bit = (da == 3'd1) | (da == 3'd2);
-  wire b_bit = has_b & ((db == 3'd1) & (db == 3'd2));
+  wire b_bit = has_b & ((db == 3'd1) | (db == 3'd2));
   wire has_out = a_bit | b_bit;
   wire has_in = ea[8] | (has_b & eb[8]);
   wire samp = cur[8];
@@ -277,7 +277,7 @@ module thread #(
       default: lvl = ~line;
     endcase
   end
-  wire c_auto = m_diff | (ccode == 3'd0);
+  wire c_auto = m_diff & (ccode == 3'd0);
   wire c_lvl = c_auto ? ~lvl : (ccode != 3'd1);
   wire c_rel = c_auto ? rel : (ccode == 3'd3);
   wire dv_n = drv_d ? (lvl ^ m_inv_out) : dv;
@@ -303,7 +303,7 @@ module thread #(
       W_IN:    wake = (hs == H_IN) | rf;
       W_EMPTY: wake = (hs == H_EMPTY) | ((hs == H_IN) & ~run) | rf;
       W_SOLO:  wake = wch[0] ? act : solo;
-      W_SOME:  wake = (q_in & (q_at == wch)) | (rf | str);  // look once more after a failed stream
+      W_SOME:  wake = (q_in & (q_at == wch)) | (rf & str);  // look once more after a failed stream
       W_ROOM:  wake = q_out & (q_at == wch);
       W_SLOT:  wake = freed;
       default: wake = 1'b0;
@@ -446,11 +446,11 @@ module thread #(
       if (dw) wv <= dv_n;
       dd <= (dd | drv_d) & ~act & ~fell;
       cd <= (cd | drv_c) & ~act & ~fell;
-      if (wb_en && wb_dst == 4'd9) ;
+      if (wb_en && wb_dst == 4'd9) rc <= 3'd0;
 
       if (run & fire0 & ~gone & is_time & ~m_tape & (|ago)) late <= 1'b1;  // even if its claim fails
       if (deliver & (hs == H_IN) & ~x_take) late <= 1'b1;
-      if (wb_en & (wb_dst == 4'd5) & (deliver & ((hs == H_IN) & ~wb_over))) late <= 1'b1;
+      if (wb_en & (wb_dst == 4'd5) & (deliver | ((hs == H_IN) & ~wb_over))) late <= 1'b1;
 
       // flow
       if (x_here) begin

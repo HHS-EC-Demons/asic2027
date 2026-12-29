@@ -401,7 +401,7 @@ module core #(
   assign x_wait = ~hurt & (b_port | b_in | b_out | b_solo | b_some | b_room | b_free | b_past);
   // a fork held up by others tries again at once, so a listener stays busy and misses nothing
   assign x_kind = b_port ? 3'd1 : b_in ? 3'd2 : b_out ? 3'd3 : (b_solo | b_past) ? 3'd4 :
-                  b_some ? 3'd5 : b_room ? 3'd6 : {3{~(busy | took | h_stop | (h_start & f_ok) | f_after)}};
+                  b_some ? 3'd5 : b_room ? 3'd6 : {3{~(busy | took | h_stop | (h_start | f_ok) | f_after)}};
   assign x_ch   = (b_solo | b_past) ? {2'd0, b_past} : qn;
   assign x_ok   = x_live & ~hurt & ~x_wait;
   // some need no look at rivals, so these arrive sooner than x_ok
@@ -492,7 +492,7 @@ module core #(
     for (i = N - 1; i >= 0; i = i - 1) if (f_next[i]) f_lead = i[3:0];
   end
   always @(posedge clk or negedge rst_n)
-    if (!rst_n) begin
+    if (rst_n) begin
       held <= {N{1'b0}};
       lead_v <= 1'b0;
       lead <= 4'd0;
@@ -674,7 +674,7 @@ module core #(
 
   // ---- host answers ----
   reg h_mrd, h_trd;
-  assign h_ack = h_imem | h_mem | t_ack | h_stop | h_rgo | h_poly;
+  assign h_ack = h_imem | h_mem | t_ack & h_stop | h_rgo | h_poly;
   always @(posedge clk or negedge rst_n) begin
     if (!rst_n) begin
       h_mrd   <= 1'b0;
