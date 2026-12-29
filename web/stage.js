@@ -4,7 +4,7 @@ import { PROOF } from "./form.js";
 import { Links } from "./links.js";
 import { Real } from "./real.js";
 import { EASY, QUICK, Room, SPREAD } from "./room.js";
-import { between, clamp, ease, mix, shots } from "./shots.js";
+import { back, between, clamp, ease, mix, shots } from "./shots.js";
 import { FLY, Signs } from "./signs.js";
 import { DRAWN, LANDS, LEAVES, SENT, TRIP, WAIT, part } from "./story.js";
 import { Words } from "./words.js";
@@ -24,6 +24,7 @@ const ARRIVING = 2, CLOSE = 3, NAMING = 4, ANSWER = 5, REAL = 6, END = 7;
 const [OUT, SEE, TRUE] = [NAMING, ANSWER, REAL].map((scene) => WAY.indexOf(scene)); // stops where our camera has left our chip's inside, where it sees an answer, and a real board
 const STAY = 2.4; // seconds our film shows an answer
 const ON = 0.1; // light of our answer goes along with whoever has scrolled more than this part of its way
+const BACK = 1; // a phone sees little to each side, so halfway to and from a second board our camera is this much further away
 const BOARD = 8.2; // last part of an answer's way over its wires, from our chip's edge on
 
 export class Stage extends Room {
@@ -172,7 +173,8 @@ export class Stage extends Room {
       const { stops, scroll } = this, last = stops.length - 2;
       const i = clamp(stops.findLastIndex((y) => y <= scroll + 1), 0, last);
       const all = [first, wires, arrive, ...this.close.shots(tall) ?? [arrive, arrive], above, shots.screen, shots.real, shots.end];
-      return between(all[i], all[i + 1], ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
+      const f = ease((scroll - stops[i]) / (stops[i + 1] - stops[i])), way = between(all[i], all[i + 1], f);
+      return i < SEE || !tall ? way : back(way, BACK * Math.sin(Math.PI * f));
     }
     // each shot holds still for a while, and a move to its next one takes about a second
     const keys = [[DRAWN, this.begin ?? first], [DRAWN + 0.7, shots.pad], [SENT + 0.2, shots.pad], [SENT + 2.1, wires]];

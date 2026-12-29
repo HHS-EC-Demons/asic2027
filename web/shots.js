@@ -56,6 +56,9 @@ export function between(a, b, f) {
   return { from: to.map((v, i) => v + way[i] / long * far), to, fov: mix(a.fov, b.fov, f), blur: mix(a.blur, b.blur, f), lid: mix(a.lid, b.lid, f) };
 }
 
+// a camera further away sees more, so between two boards it draws back and shows both
+export const back = (a, more) => ({ ...a, from: a.to.map((v, i) => v + (a.from[i] - v) * (1 + more)) });
+
 // how wide a lens opens up and down, a narrow window keeps its sides, so it sees more above and below
 export const lens = (fov, aspect) => 2 / RAD * Math.atan(Math.tan(fov * RAD / 2) * Math.max(1, (isTall(aspect) ? 0.46 : 1.6) / aspect));
 
