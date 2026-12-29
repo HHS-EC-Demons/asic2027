@@ -81,3 +81,46 @@ def memory(c, log):
         wrong, total = wrong + len(bad), total + len(want)
     need(not wrong, f"{wrong} of {total} words are wrong")
     return f"0 of {total} words wrong"
+
+
+@check
+def pins(c, log):
+    """each of 14 outputs goes low and high alone, and each of 13 inputs is read at both levels"""
+    c.reset()
+    c.load("pins")
+    c.go()
+    outs = [("uo" + str(i), c.uo[i]) for i in range(6)] + [("uio" + str(i), c.io[i]) for i in range(8)]
+
+    def look():
+        time.sleep_us(20)
+        return [pin() for _, pin in outs]
+    bad, high = [], [1] * len(outs)
+    low = [name for (name, _), level in zip(outs, look()) if not level]
+    if low:
+        bad.append(" ".join(low) + " low at rest")
+    for i, (name, pin) in enumerate(outs):
+        c.push(0, [0])
+        if look() != high[:i] + [0] + high[i + 1:]:
+            bad.append(name + " low")
+        if i > 5:                       # so only our chip can make it high
+            pin.init(machine.Pin.IN, machine.Pin.PULL_DOWN)
+        c.push(0, [0])
+        if look() != high:
+            bad.append(name + " high")
+        if i > 5:
+            pin.init(machine.Pin.IN, machine.Pin.PULL_UP)
+            c.push(0, [0])              # and lets go of it
+    wires = c.io + c.ui[:5]
+    for pin in c.io:
+        pin.init(machine.Pin.OUT)
+    for want in [1 << i for i in range(13)] + [0x1FFF ^ 1 << i for i in range(13)]:
+        for i, pin in enumerate(wires):
+            pin(want >> i & 1)
+        c.push(0, [0])
+        got = c.drain(1, 1, 10)
+        if not got or got[0] & 0x1FFF != want:
+            bad.append("inputs " + hex(want) + " read as " + str(got))
+    c.quiet()
+    log("wrong", bad)
+    need(not bad, f"{len(bad)} of {len(outs) * 2 + 27} looks are wrong, first {bad[0] if bad else ''}")
+    return f"{len(outs) * 2 + 27} of {len(outs) * 2 + 27} looks"
