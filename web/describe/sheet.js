@@ -245,3 +245,87 @@ export class Sheet {
   }
 
   // fields of one frame, sent holds those of a request if this is its reply
+  fields(items, sent) {
+    const out = [];
+    for (const item of items) {
+      if (item === "check") {
+        if (!this.check) stop("a frame has a check, so a line check must describe one");
+        out.push(new Field("", this.check.bits));
+        continue;
+      }
+      const m = /^([a-z][\p{L}\p{N}_]*):(\d+)(?:\*([\p{L}\p{N}_]+)([+-]\d+)?)?(?:=(\S+))?$/u.exec(item);
+      if (!m) stop(`cannot read ${item}, write name:bits, name:bits=5 or name:bits*count`);
+      const [, name, size, times, add, value] = m, bits = size.length < 4 ? Number(size) : 0;
+      if (bits < 1 || bits > 32) stop(`${name} has ${size} bits, use 1 to 32`);
+      const f = new Field(name, bits);
+      if (name === "check" || name === "memory" || out.some((g) => g.name === name)) stop(`name ${name} is taken`);
+      if (this.char && bits % this.char) stop(`${name} has ${bits} bits, which is no whole number of characters`);
+      const names = sent ?? new Map(out.filter((g) => g.name).map((g) => [g.name, g]));
+      if (times) {
+        if (/^\d/.test(times) && !add) f.times = [null, number(times, 1, 999)];
+        else if (names.has(times) && !names.get(times).times) {
+          f.times = [times, number(add ?? "0", -999, 999)];
+          if (fewest(f, names.get(times)) < 0) stop(`${name} would come fewer than 0 times`);
+        } else stop(`${times} is no number and no field before ${name}`);
+      }
+      if (sent) {
+        if (!value) stop(`${name} of a reply needs = and what a device answers`);
+        f.expr = terms(value, sent);
+        f.value = constant(f, sent);
+      } else if (value?.includes("..")) {
+        const [a, b] = parts(value, "..");
+        f.low = number(a, 0, f.mask);
+        f.high = number(b, 0, f.mask);
+        if (f.low > f.high) stop(`${value} runs backwards`);
+      } else if (value) f.value = number(value, 0, f.mask);
+      if (!sent && f.times && value) stop(`${name} comes many times, so no value can follow`);
+      out.push(f);
+    }
+    if (out.filter((f) => f.times).length > 1) stop("a frame can repeat one field only");
+    if (this.char && out.some((f) => f.bits % this.char)) stop(`check has ${this.check.bits} bits, which is no whole number of characters`);
+    return out;
+  }
+
+  // how often a field comes, for one count or as fewest and most
+  words(f, count = null) {
+    const [name, add] = f.times;
+    if (name === null) return count === null ? [add, add] : add;
+    if (count !== null) return count + add;
+    const c = this.send.find((g) => g.name === name);
+    return c.value !== null ? [c.value + add, c.value + add] : [c.low + add, c.high + add];
+  }
+
+  // every value a count field can have, or one 0 if there is no such field
+  counts() {
+    for (const f of [...this.send, ...this.reply]) {
+      if (!f.times?.[0]) continue;
+      const c = this.send.find((g) => g.name === f.times[0]);
+      return c.value !== null ? [c.value] : Array.from({ length: c.high - c.low + 1 }, (_, i) => c.low + i);
+    }
+    return [0];
+  }
+}
+
+// text before and after a first mark
+function parts(text, mark) {
+  const i = text.indexOf(mark);
+  return i < 0 ? [text, ""] : [text.slice(0, i), text.slice(i + mark.length)];
+}
+
+const fewest = (f, count) => (count.value ?? count.low) + f.times[1];
+
+// what a sum comes to modulo 2 ** 32, a field gives its value by its name
+export function sum(expr, value) {
+  let v = 0;
+  for (const { op, number, field, memory } of expr) {
+    const term = field !== undefined || memory ? value(field, memory) : number;
+    v = (op === "+" ? v + term : op === "-" ? v - term : v ^ term) >>> 0;
+  }
+  return v;
+}
+
+// value of a reply field which is one for every request
+function constant(f, sent) {
+  if (f.expr.some((t) => t.memory || t.field !== undefined && sent.get(t.field).value === null)) return null;
+  return sum(f.expr, (name) => sent.get(name).value) % 2 ** f.bits;
+}
