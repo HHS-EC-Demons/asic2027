@@ -4,37 +4,39 @@ Other people recorded these signals from real devices with logic analyzers, and 
 
 ## Nine protocols
 
-| traffic | devices | recordings | round one, 9415d6e | round two, f22b015 | hold enough | of these right in round one | of these right in round two |
-|---|---|---|---|---|---|---|---|
-| uart | 12 | 80 | 74, 0, 6 | 72, 0, 8 | 76 | 74 | 72 |
-| uart at five rates added later | 5 | 28 | 0, 0, 28 | 8, 0, 20 | 18 | 0 | 8 |
-| spi | 19 | 34 | 11, 2, 21 | 12, 3, 19 | 20 | 11 | 12 |
-| i2c | 29 | 136 | 87, 0, 49 | 93, 0, 43 | 131 | 87 | 93 |
-| usb | 3 | 11 | 11, 0, 0 | 11, 0, 0 | 11 | 11 | 11 |
-| jtag | 2 | 12 | 3, 0, 9 | 1, 4, 7 | 5 | 3 | 1 |
-| swd | 1 | 3 | 3, 0, 0 | 3, 0, 0 | 3 | 3 | 3 |
-| ps2 | 1 | 2 | 2, 0, 0 | 2, 0, 0 | 2 | 2 | 2 |
-| can | 2 | 14 | 4, 0, 10 | 6, 0, 8 | 6 | 4 | 6 |
-| all | 74 | 320 | 195, 2, 123 | 208, 7, 105 | 272 | 195 | 208 |
+| traffic | devices | recordings | round one, 9415d6e | round two, f22b015 | round three, adecd80 | hold enough | of these right in round one | of these right in round two | of these right in round three |
+|---|---|---|---|---|---|---|---|---|---|
+| uart | 12 | 80 | 74, 0, 6 | 72, 0, 8 | 72, 0, 8 | 76 | 74 | 72 | 72 |
+| uart at five rates added later | 5 | 28 | 0, 0, 28 | 8, 0, 20 | 8, 0, 20 | 18 | 0 | 8 | 8 |
+| spi | 19 | 34 | 11, 2, 21 | 12, 3, 19 | 15, 0, 19 | 20 | 11 | 12 | 15 |
+| i2c | 29 | 136 | 87, 0, 49 | 93, 0, 43 | 93, 0, 43 | 131 | 87 | 93 | 93 |
+| usb | 3 | 11 | 11, 0, 0 | 11, 0, 0 | 11, 0, 0 | 11 | 11 | 11 | 11 |
+| jtag | 2 | 12 | 3, 0, 9 | 1, 4, 7 | 2, 0, 10 | 5 | 3 | 1 | 2 |
+| swd | 1 | 3 | 3, 0, 0 | 3, 0, 0 | 3, 0, 0 | 3 | 3 | 3 | 3 |
+| ps2 | 1 | 2 | 2, 0, 0 | 2, 0, 0 | 2, 0, 0 | 2 | 2 | 2 | 2 |
+| can | 2 | 14 | 4, 0, 10 | 6, 0, 8 | 6, 0, 8 | 6 | 4 | 6 | 6 |
+| all | 74 | 320 | 195, 2, 123 | 208, 7, 105 | 212, 0, 108 | 272 | 195 | 208 | 212 |
 
-Each round counts right, wrong and no name. Round one played nine.s of commit 9415d6e, which was finished before nine.s had played any recording. Round two played commit f22b015, which we changed after we knew why names were missing in round one, so only round one is free of tuning. Nobody changes a finished round later.
+Each round counts right, wrong and no name. Round one played nine.s of commit 9415d6e, which was finished before nine.s had played any recording. Round two played commit f22b015, which we changed after we knew why names were missing in round one, so only round one is free of tuning. Round three played commit adecd80 and is tuned on these recordings, because 7 wrong names of round two led to this change. Of these 4 were jtag ids with maker number 0 or with three ones on tms right behind, and 3 were spi frames with a data wire as select, so nine.s now counts no such id and looks at select in one more frame. Rounds two and three are therefore no blind tests, and [a table of made traffic](#made-traffic) is one. Nobody changes a finished round later.
 
-28 uarts run at a rate which no version could name in round one, and these count here as well. Last columns leave out recordings which hold less than [protocols.md](protocols.md#names-of-unknown-wires) lists for a name, such as one frame, one byte or a call which no device answers. A script of ours counts this with sigrok decoders, so this second count uses a rule of our own.
+28 uarts run at a rate which no version could name in round one, and these count here as well. Last columns leave out recordings which hold too little for a name by our needs in rounds one and two, such as one frame, one byte or a call which no device answers. A script of ours counts this with sigrok decoders, so this second count uses a rule of our own. [protocols.md](protocols.md#names-of-unknown-wires) lists what a name needs now, which is more than before for spi and jtag.
 
 No recording of 10 Mbit ethernet exists in this collection, so this name has made traffic only. [SigNet-10](https://data.mendeley.com/datasets/vcbmwf7s4w/1) and [a smaller set](https://data.mendeley.com/datasets/x8x39r6nmt/1) hold 20,337 real frames from an oscilloscope in 3.55 GB, but a bot check on this site stops programs, so a person has to fetch these files first.
 
 | traffic | right names | middle time to a name | every word right | words sent | before our tape | missing later | wrong words | extra |
 |---|---|---|---|---|---|---|---|---|
-| uart | 72 | 1.71 ms | 69 | 14,663 | 185 | 144 | 0 | 1 |
+| uart | 72 | 1.72 ms | 69 | 14,663 | 329 | 0 | 0 | 1 |
 | uart at five rates added later | 8 | 116 ms | 1 | 757 | 109 | 0 | 0 | 0 |
-| spi | 12 | 2.54 ms | 7 | 19,869 | 2,098 | 4,521 | 161 | 54 |
-| i2c | 93 | 5.32 ms | 75 | 201,177 | 8,472 | 3,410 | 0 | 0 |
-| usb | 11 | 9.09 ms | 10 | 3,243 | 1,234 | 0 | 0 | 0 |
-| jtag | 1 | 1.49e+03 ms | 1 | 2 | 0 | 0 | 0 | 0 |
+| spi | 15 | 7.13 ms | 9 | 20,074 | 1,990 | 4,553 | 161 | 54 |
+| i2c | 93 | 5.32 ms | 75 | 201,177 | 11,963 | 0 | 0 | 0 |
+| usb | 11 | 9.1 ms | 10 | 3,243 | 1,234 | 0 | 0 | 0 |
+| jtag | 2 | 1,087 ms | 1 | 8 | 4 | 0 | 0 | 0 |
 | swd | 3 | 0.327 ms | 2 | 4,506 | 0 | 104 | 0 | 0 |
 | ps2 | 2 | 195 ms | 2 | 34 | 0 | 0 | 0 | 0 |
-| can | 6 | 1.39 ms | 6 | 1,690 | 0 | 0 | 0 | 0 |
-| all | 208 | 2.5 ms | 173 | 245,941 | 12,098 | 8,179 | 161 | 55 |
+| can | 6 | 1.4 ms | 6 | 1,690 | 0 | 0 | 0 | 0 |
+| all | 212 | 2.6 ms | 175 | 246,152 | 15,629 | 4,657 | 161 | 55 |
+
+4,553 of these missing words, 161 wrong and 54 extra ones come from one spi recording with a clock of 16.7 MHz, while nine.s reads spi up to 5 MHz. Another 104 are swd words which sigrok reads in a recording of wait and fault answers, and 102 of these are all ones. One extra byte comes from a uart whose last byte our 2 s cut in two.
 
 Our older [programs/identify.s](../programs/identify.s) names only uart, spi and i2c and has no check against other traffic. Of 250 recordings of these three 179 got a right name and 37 a wrong one, and 89 of 232 other recordings got a wrong name as well, so nine.s took over.
 
@@ -42,89 +44,94 @@ Our older [programs/identify.s](../programs/identify.s) names only uart, spi and
 
 Each of these speaks another protocol, or breaks a rule which every name of ours needs, so no name is a good end and a wrong name is a bad one. Cells count right, wrong and no name here too.
 
-| traffic | recordings | round one, 9415d6e | round two, f22b015 |
-|---|---|---|---|
-| other protocols | 147 | 0, 1, 146 | 0, 2, 145 |
-| spi without a low select | 2 | 0, 0, 2 | 0, 0, 2 |
-| uart at another rate or word length | 7 | 4, 0, 3 | 4, 0, 3 |
-| usb full speed | 6 | 0, 0, 6 | 0, 0, 6 |
+| traffic | recordings | round one, 9415d6e | round two, f22b015 | round three, adecd80 |
+|---|---|---|---|---|
+| other protocols | 147 | 0, 1, 146 | 0, 2, 145 | 0, 2, 145 |
+| spi without a low select | 2 | 0, 0, 2 | 0, 0, 2 | 0, 0, 2 |
+| uart at another rate or word length | 7 | 4, 0, 3 | 4, 0, 3 | 4, 0, 3 |
+| usb full speed | 6 | 0, 0, 6 | 0, 0, 6 | 0, 0, 6 |
 
 ## Recordings below our sample rate
 
 These were sampled too slowly for our rule, so no row above counts these, but we played each one as well.
 
-| traffic | devices | recordings | round one, 9415d6e | round two, f22b015 |
-|---|---|---|---|---|
-| spi | 5 | 13 | 6, 2, 5 | 8, 0, 5 |
-| i2c | 3 | 5 | 1, 2, 2 | 0, 1, 4 |
-| usb | 1 | 4 | 3, 0, 1 | 3, 0, 1 |
-| jtag | 3 | 6 | 0, 0, 6 | 0, 1, 5 |
-| swd | 2 | 24 | 1, 1, 22 | 7, 1, 16 |
-| can | 1 | 1 | 0, 0, 1 | 1, 0, 0 |
-| spi without a low select | 1 | 1 | 0, 0, 1 | 0, 0, 1 |
-| uart at another rate or word length | 3 | 4 | 0, 0, 4 | 0, 0, 4 |
-| usb full speed | 1 | 1 | 0, 0, 1 | 0, 0, 1 |
-| all | 20 | 59 | 11, 5, 43 | 19, 3, 37 |
+| traffic | devices | recordings | round one, 9415d6e | round two, f22b015 | round three, adecd80 |
+|---|---|---|---|---|---|
+| spi | 5 | 13 | 6, 2, 5 | 8, 0, 5 | 6, 0, 7 |
+| i2c | 3 | 5 | 1, 2, 2 | 0, 1, 4 | 0, 2, 3 |
+| usb | 1 | 4 | 3, 0, 1 | 3, 0, 1 | 3, 0, 1 |
+| jtag | 3 | 6 | 0, 0, 6 | 0, 1, 5 | 0, 0, 6 |
+| swd | 2 | 24 | 1, 1, 22 | 7, 1, 16 | 8, 1, 15 |
+| can | 1 | 1 | 0, 0, 1 | 1, 0, 0 | 1, 0, 0 |
+| spi without a low select | 1 | 1 | 0, 0, 1 | 0, 0, 1 | 0, 0, 1 |
+| uart at another rate or word length | 3 | 4 | 0, 0, 4 | 0, 0, 4 | 0, 0, 4 |
+| usb full speed | 1 | 1 | 0, 0, 1 | 0, 0, 1 | 0, 0, 1 |
+| all | 20 | 59 | 11, 5, 43 | 19, 3, 37 | 18, 3, 38 |
 
 ## Why a right name is missing
 
-| cause | round one, 9415d6e | round two, f22b015 | traffic | what would give a name |
-|---|---|---|---|---|
-| a protocol outside our list | 146 | 145 | 145 other protocols | nothing, since no name is right |
-| a rate outside our list | 28 | 0 |  | a longer list of rates |
-| a word of 7 or 9 bits | 3 | 3 | 3 uart at another rate or word length | a round for each word length |
-| a can fd frame | 8 | 8 | 8 can | a reader for this format |
-| a first can frame with an id of 29 bits | 2 | 0 |  | a reader for long ids |
-| no select wire goes low | 5 | 5 | 3 spi, 2 spi without a low select | a round without a select wire |
-| select rises with a last clock edge | 2 | 0 |  | a look at a clock after select rose |
-| a rate of 12 Mbit/s | 6 | 6 | 6 usb full speed | a program for full speed only |
-| a false name came first | 3 | 9 | 4 jtag, 3 spi, 2 other protocols | stricter checks in a round |
-| too few frames or messages | 36 | 16 | 8 i2c, 8 spi | a lower need, but then false names come first more often |
-| too few bytes with a lone bit | 4 | 14 | 10 uart at five rates added later, 4 uart | a lower need, but then false names come first more often |
-| no id read after a reset | 7 | 6 | 6 jtag | a name without an id, but then other clocked traffic passes |
-| first 7 bits all equal | 1 | 3 | 3 spi | a look at more bits of a frame |
-| no device answers | 1 | 0 |  | a name without an answer, but then other clocked traffic passes |
-| an address below 8 | 3 | 3 | 3 i2c | a name for a reserved address |
-| good ones over 511 changes apart | 19 | 2 | 2 spi | a lower need, or a longer tape on a chip |
-| over 511 changes before a right round | 8 | 35 | 28 i2c, 3 spi, 3 uart, 1 jtag | a longer tape on a chip, or more rounds side by side |
-| enough words but no name | 0 | 15 | 10 uart at five rates added later, 4 i2c, 1 uart | a look at each one |
-| sampled too slowly for our rule | 59 | 59 |  | nothing, a poor recording |
-| sigrok finds nothing or complains | 8 | 8 |  | nothing, a poor recording |
-| no sample rate | 6 | 6 |  | nothing, a poor recording |
-| made by software | 35 | 35 |  | nothing, no real device |
-| no edge | 1 | 1 |  | nothing, an empty recording |
-| more than four wires | 10 | 10 |  | nothing, our tape hears four wires |
+| cause | round one, 9415d6e | round two, f22b015 | round three, adecd80 | traffic | what would give a name |
+|---|---|---|---|---|---|
+| a protocol outside our list | 146 | 145 | 145 | 145 other protocols | nothing, since no name is right |
+| a rate outside our list | 28 | 0 | 0 |  | a longer list of rates |
+| a word of 7 or 9 bits | 3 | 3 | 3 | 3 uart at another rate or word length | a round for each word length |
+| a can fd frame | 8 | 8 | 8 | 8 can | a reader for this format |
+| a first can frame with an id of 29 bits | 2 | 0 | 0 |  | a reader for long ids |
+| no select wire goes low | 5 | 5 | 5 | 3 spi, 2 spi without a low select | a round without a select wire |
+| select rises with a last clock edge | 2 | 0 | 0 |  | a look at a clock after select rose |
+| a rate of 12 Mbit/s | 6 | 6 | 6 | 6 usb full speed | a program for full speed only |
+| a false name came first | 3 | 9 | 2 | 2 other protocols | stricter checks in a round |
+| too few frames or messages | 36 | 16 | 16 | 8 i2c, 8 spi | a lower need, but then false names come first more often |
+| too few bytes with a lone bit | 4 | 14 | 16 | 11 uart at five rates added later, 5 uart | a lower need, but then false names come first more often |
+| no id read after a reset | 7 | 6 | 7 | 7 jtag | a name without an id, but then other clocked traffic passes |
+| first 7 bits all equal | 1 | 3 | 3 | 3 spi | a look at more bits of a frame |
+| no device answers | 1 | 0 | 0 |  | a name without an answer, but then other clocked traffic passes |
+| an address below 8 | 3 | 3 | 3 | 3 i2c | a name for a reserved address |
+| a repeated start hides a next message | 0 | 0 | 4 | 4 i2c | a reader which goes on from a repeated start |
+| good ones over 511 changes apart | 19 | 2 | 2 | 2 spi | a lower need, or a longer tape on a chip |
+| good ones further apart than a round lasts | 0 | 0 | 5 | 4 uart at five rates added later, 1 i2c | longer rounds |
+| over 511 changes before a right round | 8 | 35 | 36 | 27 i2c, 3 spi, 3 uart, 3 jtag | a longer tape on a chip, or more rounds side by side |
+| rounds for a rate this slow come too seldom | 0 | 0 | 5 | 5 uart at five rates added later | more rounds side by side |
+| enough words but no name | 0 | 15 | 0 |  | a look at each one |
+| sampled too slowly for our rule | 59 | 59 | 59 |  | nothing, a poor recording |
+| sigrok finds nothing or complains | 8 | 8 | 8 |  | nothing, a poor recording |
+| no sample rate | 6 | 6 | 6 |  | nothing, a poor recording |
+| made by software | 35 | 35 | 35 |  | nothing, no real device |
+| no edge | 1 | 1 | 1 |  | nothing, an empty recording |
+| more than four wires | 10 | 10 | 10 |  | nothing, our tape hears four wires |
 
-| ids of a can recording | recordings | round one, 9415d6e | round two, f22b015 |
-|---|---|---|---|
-| 11 bits | 1 | 1, 0, 0 | 1, 0, 0 |
-| 29 bits | 1 | 0, 0, 1 | 1, 0, 0 |
-| 11 and 29 bits | 4 | 3, 0, 1 | 4, 0, 0 |
-| can fd | 8 | 0, 0, 8 | 0, 0, 8 |
+Our script knows three more causes since round two, so 15 recordings of round two with enough words but no name stand under other causes in round three, 5 under rounds for a rate this slow come too seldom, 4 under good ones further apart than a round lasts, 4 under a repeated start hides a next message, 2 under too few bytes with a lone bit.
+
+| ids of a can recording | recordings | round one, 9415d6e | round two, f22b015 | round three, adecd80 |
+|---|---|---|---|---|
+| 11 bits | 1 | 1, 0, 0 | 1, 0, 0 | 1, 0, 0 |
+| 29 bits | 1 | 0, 0, 1 | 1, 0, 0 | 1, 0, 0 |
+| 11 and 29 bits | 4 | 3, 0, 1 | 4, 0, 0 | 4, 0, 0 |
+| can fd | 8 | 0, 0, 8 | 0, 0, 8 | 0, 0, 8 |
 
 ## Wrong names
 
-| recording | protocol | round one | round two | cause |
-|---|---|---|---|---|
-| spi/adf4351/set-4000mhz | spi | can data1 500000 after 0.897 ms | no name | a steady clock, 10.8 us low and 3.2 us high, reads as a can frame of zeros whose checksum is 0 too |
-| spi/mx25l1605d/mx25l1605d_write | spi | i2c sda1 scl3 after 26.4 ms | right | sampled too slowly for our rule, so data seems to move at odd times |
-| swd/stlink_openocd/wait_retry | swd | i2c sda3 scl2 after 4.81 ms | right | sampled too slowly for our rule, so data seems to move at odd times |
-| sdcard/spi_mode/xmore_512mb/xmore_512mb_read_3blocks_A | spi | uart data2 1000000 turned after 39 ms | no name | a clock of 1 MHz gives bits of 1 us, and blocks read from a memory card hold 16 good bytes in a row for such a uart |
-| i2c/eeprom_24xx/onsemi_cat24c256/glasgow-firmware-flash | i2c | uart data1 1000000 turned after 3 ms | uart data1 1000000 turned after 11.5 ms | sampled too slowly for our rule, so data seems to move at odd times |
-| spi/spiflash/winbond_w25q80d/chip_erase_and_writes | spi | uart data1 921600 turned after 6.96 ms | right | sampled too slowly for our rule, so data seems to move at odd times |
-| avr_pdi/atxmega128a1/atxmega128a1-pdi-flash-write-blinky | avr_pdi | uart data0 1000000 turned after 74.9 ms | no name | pdi sends frames of a uart beside a clock of 1 MHz, and these fit an inverted one too |
-| i2c/eeprom_24xx/onsemi_cat24c256/glasgow-firmware-flash_snippet | i2c | uart data3 1000000 turned after 4.12 ms | no name | sampled too slowly for our rule, so data seems to move at odd times |
-| spi/adxl345/adxl345_registers | spi | right | spi clk3 data0 cs1 after 7.23 ms | a data wire is low through two whole frames and high between these, so this wire reads as a select |
-| spi/rfm12/rfm12 | spi | right | spi clk0 data3 cs2 after 629 ms | a data wire is low through two whole frames and high between these, so this wire reads as a select |
-| swd/stlinkv2_win_utility/stm32f429zit6_erase_bank2 | swd | no name | i2c sda2 scl0 after 1,034 ms | sampled too slowly for our rule, so data seems to move at odd times |
-| dsi/rako_wda-600/rako_wda-600_dsi | dsi | no name | uart data0 1200 turned after 414 ms | half a bit of dsi is 0.83 ms long, so these fit bits of a uart at 1200 baud |
-| jtag/olimex_stm32-h103/olimex_stm32-h103_cmd_stm32f1x_options_read_0_10s | jtag | no name | jtag tck1 tms0 tdo3 tdi2 after 1,321 ms | tdo rests high between scans, so tdo reads as tms, and a word which a debugger writes reads as an id |
-| display/st7735/st7735_unknown_command_snippet | st7735 | no name | spi clk0 data1 cs3 after 1,714 ms | these three wires do carry spi, but a fourth wire tells commands from data, so our rule counts any name as wrong |
-| jtag/olimex_stm32-h103/olimex_stm32-h103_flash_fancyblink | jtag | right | jtag tck0 tms1 tdo3 tdi2 after 305 ms | tdo rests high between scans, so tdo reads as tms, and a word which a debugger writes reads as an id |
-| spi/cc1101/cc1101-read-write | spi | right | spi clk3 data1 cs2 after 0.424 ms | a data wire is low through two whole frames and high between these, so this wire reads as a select |
-| jtag/olimex_stm32-h103/olimex_stm32-h103_init_10s | jtag | right | jtag tck1 tms2 tdo3 tdi0 after 217 ms | tdo rests high between scans, so tdo reads as tms, and a word which a debugger writes reads as an id |
-| jtag/glyn_tonga2/glyn_tonga2_reset | jtag | no name | spi clk2 data0 cs3 after 131 ms | sampled too slowly for our rule, so data seems to move at odd times |
-| jtag/olimex_stm32-h103/olimex_stm32-h103_init_reset_init_10s | jtag | right | jtag tck0 tms1 tdo3 tdi2 after 312 ms | tdo rests high between scans, so tdo reads as tms, and a word which a debugger writes reads as an id |
+| recording | protocol | round one | round two | round three | cause |
+|---|---|---|---|---|---|
+| spi/adf4351/set-4000mhz | spi | can data1 500000 after 0.897 ms | no name | no name | a steady clock, 10.8 us low and 3.2 us high, reads as a can frame of zeros whose checksum is 0 too |
+| spi/mx25l1605d/mx25l1605d_write | spi | i2c sda1 scl3 after 26.4 ms | right | right | sampled too slowly for our rule, so data seems to move at odd times |
+| swd/stlink_openocd/wait_retry | swd | i2c sda3 scl2 after 4.81 ms | right | right | sampled too slowly for our rule, so data seems to move at odd times |
+| sdcard/spi_mode/xmore_512mb/xmore_512mb_read_3blocks_A | spi | uart data2 1000000 turned after 39 ms | no name | no name | a clock of 1 MHz gives bits of 1 us, and blocks read from a memory card hold 16 good bytes in a row for such a uart |
+| i2c/eeprom_24xx/onsemi_cat24c256/glasgow-firmware-flash | i2c | uart data1 1000000 turned after 3 ms | uart data1 1000000 turned after 11.5 ms | uart data1 1000000 turned after 11.5 ms | sampled too slowly for our rule, so data seems to move at odd times |
+| spi/spiflash/winbond_w25q80d/chip_erase_and_writes | spi | uart data1 921600 turned after 6.96 ms | right | no name | sampled too slowly for our rule, so data seems to move at odd times |
+| avr_pdi/atxmega128a1/atxmega128a1-pdi-flash-write-blinky | avr_pdi | uart data0 1000000 turned after 74.9 ms | no name | no name | pdi sends frames of a uart beside a clock of 1 MHz, and these fit an inverted one too |
+| i2c/eeprom_24xx/onsemi_cat24c256/glasgow-firmware-flash_snippet | i2c | uart data3 1000000 turned after 4.12 ms | no name | uart data3 1000000 turned after 6.21 ms | sampled too slowly for our rule, so data seems to move at odd times |
+| spi/adxl345/adxl345_registers | spi | right | spi clk3 data0 cs1 after 7.23 ms | right | a data wire is low through two whole frames and high between these, so this wire reads as a select |
+| spi/rfm12/rfm12 | spi | right | spi clk0 data3 cs2 after 629 ms | right | a data wire is low through two whole frames and high between these, so this wire reads as a select |
+| swd/stlinkv2_win_utility/stm32f429zit6_erase_bank2 | swd | no name | i2c sda2 scl0 after 1,034 ms | i2c sda2 scl0 after 1,034 ms | sampled too slowly for our rule, so data seems to move at odd times |
+| dsi/rako_wda-600/rako_wda-600_dsi | dsi | no name | uart data0 1200 turned after 414 ms | uart data0 1200 turned after 414 ms | half a bit of dsi is 0.83 ms long, so these fit bits of a uart at 1200 baud |
+| jtag/olimex_stm32-h103/olimex_stm32-h103_cmd_stm32f1x_options_read_0_10s | jtag | no name | jtag tck1 tms0 tdo3 tdi2 after 1,321 ms | no name | tdo rests high between scans, so tdo reads as tms, and a word which a debugger writes reads as an id |
+| display/st7735/st7735_unknown_command_snippet | st7735 | no name | spi clk0 data1 cs3 after 1,714 ms | spi clk0 data1 cs3 after 1,714 ms | these three wires do carry spi, but a fourth wire tells commands from data, so our rule counts any name as wrong |
+| jtag/olimex_stm32-h103/olimex_stm32-h103_flash_fancyblink | jtag | right | jtag tck0 tms1 tdo3 tdi2 after 305 ms | right | tdo rests high between scans, so tdo reads as tms, and a word which a debugger writes reads as an id |
+| spi/cc1101/cc1101-read-write | spi | right | spi clk3 data1 cs2 after 0.424 ms | right | a data wire is low through two whole frames and high between these, so this wire reads as a select |
+| jtag/olimex_stm32-h103/olimex_stm32-h103_init_10s | jtag | right | jtag tck1 tms2 tdo3 tdi0 after 217 ms | no name | tdo rests high between scans, so tdo reads as tms, and a word which a debugger writes reads as an id |
+| jtag/glyn_tonga2/glyn_tonga2_reset | jtag | no name | spi clk2 data0 cs3 after 131 ms | no name | sampled too slowly for our rule, so data seems to move at odd times |
+| jtag/olimex_stm32-h103/olimex_stm32-h103_init_reset_init_10s | jtag | right | jtag tck0 tms1 tdo3 tdi2 after 312 ms | no name | tdo rests high between scans, so tdo reads as tms, and a word which a debugger writes reads as an id |
 
 ## Programs for a known protocol
 
@@ -164,23 +171,22 @@ Here a program for one protocol gets wires and a rate, and a recording is comple
 | [dali](../signals/dali_tap.s) | 1 | 1 | 1 | 1 | 18 | 0 | 0 | 0 |
 | [dsi](../programs/dsi_gear.s) | 1 | 1 | 1 | 1 | 39 | 0 | 0 | 0 |
 | [i2s](../signals/i2s_tap.s) | 1 | 1 | 1 | 1 | 16,932 | 0 | 0 | 0 |
-| [j1850 vpw](../programs/j1850.s) | 1 | 1 | 0 | 0 | 14 | 0 | 1 | 139 |
+| [j1850 vpw](../programs/j1850.s) | 1 | 1 | 0 | 1 | 14 | 0 | 0 | 144 |
 | [step motor](../signals/step_tap.s) | 1 | 1 | 1 | 1 | 738 | 0 | 0 | 0 |
 | [wiegand](../signals/wiegand_tap.s) | 1 | 1 | 0 | 1 | 2 | 0 | 0 | 0 |
-| all | 156 | 601 | 530 | 588 | 2,471,335 | 14,889 | 3,167 | 3,573 |
+| all | 156 | 601 | 530 | 589 | 2,471,335 | 14,889 | 3,166 | 3,578 |
 
-Our programs output every message in 588 of 601 recordings of 156 devices, and 14,889 of 2,471,335 messages are missing and 3,167 are wrong. Another 58 recordings were not complete at first, because of faults in our own listeners, which we repaired after this first result. Left out are 41 made by software, 17 of can fd and faster usb, which no program of ours speaks, 14 in which sigrok finds nothing, 6 without a sample rate.
+Our programs output every message in 589 of 601 recordings of 156 devices, and 14,889 of 2,471,335 messages are missing and 3,166 are wrong. Another 59 recordings were not complete at first, because of faults in our own listeners, which we repaired after this first result. Left out are 41 made by software, 17 of can fd and faster usb, which no program of ours speaks, 14 in which sigrok finds nothing, 6 without a sample rate.
 
 | why words are missing or wrong | fault of | recordings |
 |---|---|---|
 | sampled too slowly for our rule | recording | 3 jtag, 2 can, 1 spi, 1 uart, 1 usb low speed |
 | 4 of 249,624 bits differ, each a last one before a rest, and sigrok reads a 1 there although this pulse lasts 500 ns while every other 1 lasts 750 ns | sigrok | 1 ws2812 leds |
-| a first message after 110 ms of silence is missing, and we have not found why | program | 1 j1850 vpw |
 | one of 17 signatures differs, and 8 of 100 data changes come in same sample as a clock edge | recording | 1 hp signature |
-| a clock of 25 MHz, while our chip reads spi up to 20 MHz | chip | 1 spi |
-| a clock of 50 MHz, while our chip reads spi up to 20 MHz | chip | 1 spi |
+| clock pulses of 20 ns, while our chip reads spi up to 20 MHz with pulses of 25 ns | chip | 1 spi |
+| clock pulses of 10 ns, while our chip reads spi up to 20 MHz with pulses of 25 ns | chip | 1 spi |
 
-After a first result we also changed what counts for four protocols, since a sigrok decoder guesses after a gap or a false pulse. A dcf77 minute needs right parities and a time which exists, a j1850 message needs a right crc, a pjdl frame needs at least one byte, and a digit which sigrok writes as U in a pt2262 message matches any digit of ours.
+After a first result we also changed what counts for four protocols, since a sigrok decoder guesses after a gap or a false pulse. A dcf77 minute needs right parities and a time which exists, a j1850 message needs a right crc, a pjdl frame needs at least one byte, and a digit which sigrok writes as U in a pt2262 message matches any digit of ours. A sigrok decoder stops after three messages of our one j1850 recording, so 144 words which follow count as extra.
 
 Chameleon [publishes](https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/docs/recordings.md) such a count for programs of a chip in simulation, and a table below holds only recordings both teams played. Chameleon plays 250 ms of a uart and shortens silences, and answers as a device on i2c and spi, while we play 2 to 6 s of each recording unchanged and only listen. Two exceptions are dcf77, which both teams play 1,000 times faster, and remotes, where we add 10 ms of silence since some recordings start inside a first pulse.
 
@@ -190,7 +196,7 @@ Chameleon [publishes](https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blo
 | usb power delivery | 9 | 8 | 9 | 7 |
 | qi | 2 | 2 | 2 | 2 |
 | can | 8 | 6 | 6 | 6 |
-| sae j1850 vpw | 1 | 0 | 0 | 0 |
+| sae j1850 vpw | 1 | 0 | 1 | 0 |
 | dmx512 | 17 | 17 | 17 | 15 |
 | dali | 1 | 1 | 1 | 1 |
 | dsi | 1 | 1 | 1 | 1 |
@@ -216,39 +222,95 @@ Chameleon [publishes](https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blo
 | mdio | 3 | 3 | 3 | 3 |
 | spi target | 2 | 2 | 2 | 2 |
 | i2s | 1 | 1 | 1 | 1 |
-| all | 403 | 363 | 400 | 372 |
+| all | 403 | 363 | 401 | 372 |
+
+## Damaged signals
+
+We made these recordings worse on purpose and played each one once more with nine.s of round two, up to 0.5 s after a first change. 17 of 320 recordings hold too little within this time, so 303 are left. Each cell counts right, wrong and no name.
+
+| traffic | recordings | none | glitches | lost | drift | jitter |
+|---|---|---|---|---|---|---|
+| uart | 78 | 68, 0, 10 | 68, 0, 10 | 56, 0, 22 | 52, 1, 25 | 67, 0, 11 |
+| uart at five rates added later | 28 | 8, 0, 20 | 7, 0, 21 | 6, 0, 22 | 5, 0, 23 | 8, 0, 20 |
+| spi | 33 | 11, 2, 20 | 11, 2, 20 | 12, 1, 20 | 11, 2, 20 | 4, 0, 29 |
+| i2c | 125 | 84, 0, 41 | 52, 0, 73 | 53, 0, 72 | 86, 0, 39 | 46, 0, 79 |
+| usb | 11 | 10, 0, 1 | 10, 0, 1 | 10, 0, 1 | 10, 0, 1 | 10, 0, 1 |
+| jtag | 9 | 0, 3, 6 | 1, 2, 6 | 0, 3, 6 | 0, 3, 6 | 0, 1, 8 |
+| swd | 3 | 3, 0, 0 | 3, 0, 0 | 3, 0, 0 | 3, 0, 0 | 1, 0, 2 |
+| ps2 | 2 | 2, 0, 0 | 2, 0, 0 | 0, 0, 2 | 2, 0, 0 | 2, 0, 0 |
+| can | 14 | 6, 0, 8 | 6, 0, 8 | 3, 0, 11 | 6, 0, 8 | 6, 0, 8 |
+| all | 303 | 192, 5, 106 | 160, 4, 139 | 143, 4, 156 | 175, 6, 122 | 144, 1, 158 |
+
+Words below come from recordings with a right name, and a sigrok decoder read same damaged levels.
+
+| damage | what we change | right names | words sent | before our tape | missing later by our chip | wrong by our chip | extra by our chip | missing by sigrok | wrong by sigrok | extra by sigrok |
+|---|---|---|---|---|---|---|---|---|---|---|
+| none | as recorded | 192 | 59,228 | 1,958 | 104 | 0 | 0 | 0 | 0 | 0 |
+| glitches | a pulse of 1 to 3 clocks added for every 200 edges | 160 | 61,926 | 2,003 | 11,988 | 10,229 | 3,950 | 6,868 | 12,514 | 6,347 |
+| lost | a pulse left out for every 200 edges | 143 | 56,377 | 3,613 | 19,680 | 5,681 | 3,201 | 19,445 | 8,328 | 10,625 |
+| drift | time runs up to 2% slower, then up to 2% faster | 175 | 58,780 | 2,122 | 131 | 0 | 0 | 174 | 1 | 0 |
+| jitter | each edge up to 3 clocks early or late | 144 | 56,355 | 3,668 | 6,797 | 245 | 74 | 2,887 | 1,440 | 557 |
+
+Drift takes a name from 19 uarts and from nothing else. Jitter takes a name from 38 of 66 i2c recordings which change sda in same sample as scl falls, and from none of 18 others. On swd a target changes swdio in same sample as swclk rises, and nine.s reads swdio right there, so jitter costs 3,139 words in one recording, while sigrok reads a target as swclk falls and loses none. No part of nine.s filters a glitch.
 
 ## Made traffic
 
-A script of ours draws waves of 40 ms from seeds 9000 to 9047 with random rates, modes, gaps and wire orders. We chose between versions of nine.s on seeds 9200 to 9605, but older versions had played some cases from seed 9000 on too, so this table is no blind test. Our chip starts at rest or up to 5.9 ms into traffic, while wires nobody uses stand still or carry noise, but SPI and JTAG leave no wire free.
+A script of ours draws waves of 40 ms with random rates, modes, gaps and wire orders. Our chip starts at rest or up to 5.9 ms into traffic, while wires nobody uses stand still or carry noise, but spi and jtag leave no wire free.
+
+We finished commit adecd80 and pushed this commit first, and only then 864 new cases ran once, from seeds 10000 to 10023, and up to 10047 for spi and jtag, so a table below is a blind test because no version had played these before.
 
 | traffic | cases | right | no name | wrong | middle time from rest | middle time in mid traffic | longest time | every later word right | of these from a first word on |
 |---|---|---|---|---|---|---|---|---|---|
-| uart | 96 | 83 | 13 | 0 | 3.84 ms | 5.89 ms | 29 ms | 83 | 36 |
-| spi | 96 | 91 | 5 | 0 | 1.57 ms | 0.984 ms | 33.9 ms | 74 | 14 |
-| i2c | 96 | 93 | 3 | 0 | 2.06 ms | 3.96 ms | 45.6 ms | 92 | 33 |
-| usb | 96 | 96 | 0 | 0 | 1.17 ms | 0.872 ms | 3.01 ms | 96 | 48 |
-| ethernet | 96 | 96 | 0 | 0 | 0.603 ms | 0.532 ms | 21.6 ms | 95 | 32 |
-| jtag | 96 | 96 | 0 | 0 | 0.654 ms | 0.249 ms | 5.35 ms | 96 | 48 |
-| swd | 96 | 94 | 1 | 1 | 0.673 ms | 0.657 ms | 17.5 ms | 93 | 40 |
-| ps2 | 96 | 96 | 0 | 0 | 6.46 ms | 10.7 ms | 23.1 ms | 96 | 47 |
-| can | 96 | 95 | 0 | 1 | 2.18 ms | 2.8 ms | 12.2 ms | 95 | 47 |
-| all | 864 | 840 | 22 | 2 | 1.44 ms | 1.45 ms | 45.6 ms | 820 | 345 |
+| uart | 96 | 91 | 5 | 0 | 4.11 ms | 6.41 ms | 53.2 ms | 91 | 40 |
+| spi | 96 | 94 | 2 | 0 | 1.88 ms | 1.47 ms | 35.4 ms | 75 | 12 |
+| i2c | 96 | 93 | 3 | 0 | 2.08 ms | 3.87 ms | 37.5 ms | 93 | 32 |
+| usb | 96 | 96 | 0 | 0 | 0.879 ms | 0.822 ms | 2.85 ms | 96 | 48 |
+| ethernet | 96 | 96 | 0 | 0 | 0.675 ms | 0.336 ms | 16.3 ms | 96 | 31 |
+| jtag | 96 | 96 | 0 | 0 | 0.619 ms | 0.169 ms | 4.89 ms | 96 | 46 |
+| swd | 96 | 96 | 0 | 0 | 0.994 ms | 2.68 ms | 38.6 ms | 93 | 35 |
+| ps2 | 96 | 93 | 3 | 0 | 6.32 ms | 10.7 ms | 20.9 ms | 93 | 47 |
+| can | 96 | 95 | 1 | 0 | 2.27 ms | 2.73 ms | 28.8 ms | 95 | 46 |
+| all | 864 | 850 | 14 | 0 | 1.48 ms | 1.49 ms | 53.2 ms | 828 | 337 |
 
 | starts from | free wires | cases | right | no name | wrong |
 |---|---|---|---|---|---|
-| rest | still | 168 | 167 | 1 | 0 |
-| rest | noise | 168 | 159 | 8 | 1 |
-| rest | none | 96 | 94 | 2 | 0 |
-| mid traffic | still | 168 | 166 | 1 | 1 |
-| mid traffic | noise | 168 | 161 | 7 | 0 |
-| mid traffic | none | 96 | 93 | 3 | 0 |
+| rest | still | 168 | 168 | 0 | 0 |
+| rest | noise | 168 | 164 | 4 | 0 |
+| rest | none | 96 | 96 | 0 | 0 |
+| mid traffic | still | 168 | 166 | 2 | 0 |
+| mid traffic | noise | 168 | 162 | 6 | 0 |
+| mid traffic | none | 96 | 94 | 2 | 0 |
 
-820 of 840 right names came with every later word as sent, 19 with a word nobody sent there and 1 without some last words. All 16 cases of spi at 5 MHz with frames of up to 129 bytes are among these, because such a frame holds 625,000 bytes a second while a host reads at most 312,500 words a second from our chip, and all come out whole on our C copy once a host reads three times as fast. In four others one spi frame came 5 bits short, one ethernet frame had 7 wrong words, a swd bus at 10 MHz lost 5 requests right after a name and an i2c name came after a last message.
+828 of 850 right names came with every later word as sent and 22 with a word nobody sent there. All 16 cases of spi at 5 MHz with frames of up to 129 bytes are among these, because such a frame holds 625,000 bytes a second while a host reads at most 312,500 words a second from our chip. 2 more with shorter frames lose words here too, and 16 of these 18 are whole on our C copy with a host which reads 1,250,000 words a second. In 6 cases, 3 of spi at 5 MHz and 3 of swd at 10 MHz, a frame or message ran while our chip told a name, and this one came out wrong.
 
-Wrong names are spi for a swd bus beside two wires of noise and a rate of 100 kbit/s for a can bus at 125 kbit/s. Of 22 cases without a name 17 get one on our C copy once waves last 200 ms, and 5 others are uarts with random pauses of up to 30 bits between bytes, so 8 bytes in a row without a pause of 10 bits are rare there.
+All 14 cases without a name get a right one on our C copy once traffic goes on, after 43 to 386 ms. Of these 10 have noise on a free wire, which takes room on our tape, and each of these 10 waves got a right name where free wires stood still.
 
-We write nine.s with a faster copy of our chip in C, and all 864 cases ran on both, of which 9 gave another answer or time on our Verilog.
+Cases from seeds 9000 to 9023, and up to 9047 for spi and jtag, were played by older versions too, and we chose between versions on seeds 9200 to 9605, so this second table compares programs and is no blind test. We write nine.s with a faster copy of our chip in C, and 9 of 864 cases by f22b015 gave another answer or time there than on our Verilog.
+
+| traffic | cases | right, wrong, no name with f22b015 | right, wrong, no name with adecd80 | middle time with f22b015 | middle time with adecd80 |
+|---|---|---|---|---|---|
+| uart | 96 | 83, 0, 13 | 83, 0, 13 | 5.77 ms | 5.81 ms |
+| spi | 96 | 91, 0, 5 | 90, 0, 6 | 1.46 ms | 1.49 ms |
+| i2c | 96 | 93, 0, 3 | 91, 0, 5 | 2.29 ms | 2.24 ms |
+| usb | 96 | 96, 0, 0 | 96, 0, 0 | 0.977 ms | 0.986 ms |
+| ethernet | 96 | 96, 0, 0 | 96, 0, 0 | 0.581 ms | 0.581 ms |
+| jtag | 96 | 96, 0, 0 | 96, 0, 0 | 0.483 ms | 0.505 ms |
+| swd | 96 | 94, 1, 1 | 96, 0, 0 | 0.665 ms | 0.677 ms |
+| ps2 | 96 | 96, 0, 0 | 96, 0, 0 | 10.4 ms | 10.1 ms |
+| can | 96 | 95, 1, 0 | 95, 1, 0 | 2.39 ms | 2.4 ms |
+| all | 864 | 840, 2, 22 | 839, 1, 24 | 1.44 ms | 1.46 ms |
+
+## Traffic of our own tests
+
+Tests of our library hold traffic of every other protocol we have a program for, so wires of each test go to uio0 to uio3 in a random order, again and again for 40 ms, and only our nine protocols should get a name.
+
+| traffic of our tests | programs | cases | right, wrong, no name with f22b015 | programs | cases | right, wrong, no name with adecd80 |
+|---|---|---|---|---|---|---|
+| our nine protocols | 20 | 259 | 116, 0, 143 | 20 | 259 | 113, 0, 146 |
+| protocols made of uart or spi frames | 8 | 34 | 1, 0, 33 | 8 | 34 | 1, 0, 33 |
+| other protocols | 74 | 316 | 0, 7, 309 | 74 | 316 | 0, 2, 314 |
+
+Wrong names by commit f22b015 are jtag for audio audio_controller/shape=2, i2c for displays tm1637/step=100, i2c for displays tm1637/step=40, jtag for probe jtag_chain/chips=4, jtag for probe jtag_port/seed=1, spi for tlc5620 tlc5620_target/period=1000/late=1, uart for xy2_100 xy2_100_receiver/khz=1000. Wrong names by commit adecd80 are i2c for displays tm1637/step=100, i2c for displays tm1637/step=40. Commit adecd80 leaves 146 cases of our nine protocols without a name, and 100 of these test each word length from 5 to 9 bits with each parity at 3 Mbaud, while nine.s names uarts of 8 bits at up to 1 Mbaud only.
 
 ## Which recordings
 
@@ -286,6 +348,8 @@ What each name needs is a list in [protocols.md](protocols.md#names-of-unknown-w
 | an edge sits on a grid of 16.7 ns, so ethernet fits up to about 7 ns of jitter | chip |
 | usb and ethernet need both lines or a receiver, since pads hear levels of 3.3 V only | pads |
 | a first frame which no round can read comes back in each pass while our tape holds this frame, so a slow bus can stay without a name | program |
+| a frame or message which runs while our chip tells a name can come out wrong, as in 6 of 850 blind cases with a right name | program |
+| four programs of our library hear less than listeners in signals/ do, because rc6_rx.s reads codes of 16 bits and wiegand_rx.s cards of 26 bits only, dcf77_rx.s loses a minute with a false pulse below 40 ms, and em4100_read.s missed all 192 tags in our first result | program |
 
 ## How to repeat a table
 
@@ -307,7 +371,14 @@ Each table comes from one of these files, which name every recording, wire order
 |---|---|---|
 | [nine_first.csv](signals/nine_first.csv) | first round of nine.s, of which no answer changes later | [52253277600](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52253277600) |
 | [nine_second.csv](signals/nine_second.csv) | second round of nine.s, which nobody changes later either | [52339958731](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52339958731) |
+| [nine_third.csv](signals/nine_third.csv) | third round of nine.s | [52426526169](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52426526169) |
 | [identify.csv](signals/identify.csv) | identify.s, which names uart, spi and i2c | [52249460446](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52249460446) |
 | [known_first.csv](signals/known_first.csv) | first result of programs for a known protocol, with a run for each row | |
 | [known.csv](signals/known.csv) | programs for a known protocol now, with a run for each row | |
-| [made_copy.csv](signals/made_copy.csv) | same cases on our C copy | |
+| [damage.csv](signals/damage.csv) | damaged signals | [52422788980](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52422788980) |
+| [blind.csv](signals/blind.csv) | made traffic from seeds 10000 to 10047, played once after we had finished nine.s of round three | [52426526116](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52426526116) |
+| [made.csv](signals/made.csv) | made traffic from seeds 9000 to 9047 by nine.s of round two | [52339958698](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52339958698) |
+| [made_third.csv](signals/made_third.csv) | same cases by nine.s of round three | [52405404128](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52405404128) |
+| [made_copy.csv](signals/made_copy.csv) | same cases by nine.s of round two on our C copy | |
+| [others.csv](signals/others.csv) | traffic of our own tests by nine.s of round two | [52409451468](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52409451468) |
+| [others_third.csv](signals/others_third.csv) | traffic of our own tests by nine.s of round three | [52405404128](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52405404128) |
