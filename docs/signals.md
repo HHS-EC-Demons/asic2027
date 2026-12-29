@@ -285,6 +285,27 @@ We finished commit adecd80 and pushed this commit first, and only then 864 new c
 
 All 14 cases without a name get a right one on our C copy once traffic goes on, after 43 to 386 ms. Of these 10 have noise on a free wire, which takes room on our tape, and each of these 10 waves got a right name where free wires stood still.
 
+### Larger blind test
+
+No wrong name in 864 cases still allows a few in a thousand, so we play ten times as many. We pushed these rules before a lottery drew its number, and we publish a first result, whatever comes out.
+
+| Part | Fixed before |
+|---|---|
+| Chip | `src` at commit 6501428 |
+| Program | `programs/nine.s` at commit adecd80, which we do not change any more |
+| Generator and judge | `signals` at commit 070ce6d |
+| Lottery | [drand](https://drand.love) quicknet, round 35237512, due December 29, 2026, 03:45:00 UTC |
+| Seeds | first eight hex digits of `randomness` in this round are a first seed, and 239 next ones follow |
+| Cases | 8,640, which are 240 seeds for each of nine protocols, from rest and in mid traffic, with still and with noisy free wires |
+
+We count right, wrong and no name [as everywhere on this page](#what-counts), and each wave lasts 40 ms. Spi and jtag leave no wire free, so 240 more seeds stand in for noisy wires there. One command starts all of this.
+
+```
+gh workflow run blind.yaml -f first=round35237512 -f count=240
+```
+
+### Same cases with two versions
+
 Cases from seeds 9000 to 9023, and up to 9047 for spi and jtag, were played by older versions too, and we chose between versions on seeds 9200 to 9605, so this second table compares programs and is no blind test. We write nine.s with a faster copy of our chip in C, and 9 of 864 cases by f22b015 gave another answer or time there than on our Verilog.
 
 | traffic | cases | right, wrong, no name with f22b015 | right, wrong, no name with adecd80 | middle time with f22b015 | middle time with adecd80 |
