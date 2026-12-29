@@ -88,12 +88,12 @@ export class Trace {
         }
         let round = this.rounds.at(-1);
         if (round?.start !== clock) {
-          round = { n: this.rounds.length, y: a & 65535, start: clock, end: FOREVER };
-          if (this.plan) round.title = how === "edge" ? "ethernet" : this.plan.title(round.y);
+          round = { n: this.rounds.length, y: a & 65535, z: a >>> 16, start: clock, end: FOREVER };
+          if (this.plan) round.title = how === "edge" ? "ethernet" : this.plan.title(round.z);
           this.rounds.push(round);
         }
         this.close(open, clock, "forked");
-        this.open(slot, round, b, clock, this.plan && (how === "edge" ? { kind: "ethernet", wire: b } : this.plan.guess(round.y, b)));
+        this.open(slot, round, b, clock, this.plan && (how === "edge" ? { kind: "ethernet", wire: b } : this.plan.guess(round.z, b)));
         break;
       }
       case KIND.STARTED:

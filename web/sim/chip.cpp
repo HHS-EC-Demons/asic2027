@@ -82,14 +82,15 @@ static void look() {
   if (!(refute | die | load) && system < 0) return;
 
   const bool fork = system == 1;
+  const uint32_t both = *slots[me].y | *slots[me].z << 16;  // a program keeps its round in y or z
   for (int n = 0; n < SLOTS; n++) {
     const uint32_t bit = 1u << n;
     if (refute & bit) note_refuted(n, die & bit);
     else if (die & bit) note(system == 2 ? CUT : STOPPED, n, 0, CORE(x_pc), me, 0);
-    if (load & bit) note(fork ? FORKED : STARTED, n, 0, CORE(x_pc), *slots[me].y, fork ? CORE(f_idx) >> n * 4 & 15 : 0);
+    if (load & bit) note(fork ? FORKED : STARTED, n, 0, CORE(x_pc), both, fork ? CORE(f_idx) >> n * 4 & 15 : 0);
   }
   if (system == 0) note(STOPPED, me, 0, CORE(x_pc), me, 0);
-  if (fork) note(FORKED, me, 0, CORE(x_pc), *slots[me].y, 0);
+  if (fork) note(FORKED, me, 0, CORE(x_pc), both, 0);
   if (system == 2) note(ALONE, me, 0, CORE(x_pc), 0, 0);
   if (system == 13) note(insn & 1 ? REWOUND : MARKED, me, 0, CORE(x_pc), 1u << (insn >> 1 & 7), 0);
 }
