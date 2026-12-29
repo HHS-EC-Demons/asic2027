@@ -427,7 +427,7 @@ def beside_pi(where, pack, commit, act, *more):
 def ends(where, pack, commit):
     """wires and an overlay go back whatever ends our script, and nothing is touched while somebody else is at work"""
     alone, i2c = {1: (0, "systemd", "/sbin/init", 199999, "root")}, "i2c-gpio bus=7 i2c_gpio_sda=4 i2c_gpio_scl=3"
-    other = {**alone, 7000: (1, "openFPGALoader", "openFPGALoader x.bit", 9)}
+    other = {**alone, 7000: (1, "openFPGALoader", "/SECRET/openFPGALoader SECRET.bit --ip 20.0.0.2", 9)}
 
     def come(_):
         computer(where, other, overlays=[i2c])
@@ -446,8 +446,12 @@ def ends(where, pack, commit):
     got, text, did, _ = beside_pi(where, pack, commit, come, "--loaded")
     assert got == 1 and "stopped, openFPGALoader has run here" in text and "2 passed, 1 failed" in text and did[-3:] == BACK, text
     computer(where, other)
-    got, text, did, last = beside_pi(where, pack, commit, None)
-    assert got == 1 and "stopped, openFPGALoader has run here" in text and not did and not last, (text, did, last)
+    got, more, did, last = beside_pi(where, pack, commit, None)
+    assert got == 1 and "stopped, openFPGALoader has run here" in more and not did and not last, (more, did, last)
+    for name in glob.glob(f"{where}/bench_*.log"):
+        with open(name) as f:
+            more += f.read()
+    assert "look busy, openFPGALoader" in more and not re.search(r"SECRET|20\.0\.0", text + more), text + more
     print("wires go back after an end, 4 signals and a visitor, and no wire moves while somebody else is here")
 
 
