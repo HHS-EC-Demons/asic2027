@@ -114,3 +114,22 @@ class Chip:
 
     def go(self, pc=0):
         self.frame(6, words=pc.to_bytes(2, "big"))
+
+    # ---- waves for uio0 to uio3
+
+    def wave(self, words):
+        """each word holds four levels in its low bits, and above these twice its clocks less 3"""
+        self.player.init(play, out_base=self.io[0])
+        self.player.active(1)
+        self.dma.config(read=words, write=self.player, count=len(words),
+                        ctrl=self.dma.pack_ctrl(inc_write=False, treq_sel=8), trigger=True)
+
+    def playing(self):
+        return self.dma.active()
+
+    def quiet(self):
+        """all eight wires are free, with a pull up"""
+        self.dma.active(0)
+        self.player.active(0)
+        for pin in self.io:
+            pin.init(machine.Pin.IN, machine.Pin.PULL_UP)
