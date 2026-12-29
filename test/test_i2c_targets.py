@@ -32,6 +32,9 @@ async def eeprom(dut, khz, spikes=0):
             tries += 1
         return tries
 
+    # a stop right after an address starts no write, whatever our memory held before
+    assert await ctrl.send(0x50, [0xFD]) == 2
+    assert await ctrl.fetch(0x50, 2) == data[0xFD:0xFF]
     assert await read(0xFD, 5) == data[0xFD:] + data[:2]
     # reads go on from where last one ended
     assert await ctrl.fetch(0x50, 2) == data[2:4]
