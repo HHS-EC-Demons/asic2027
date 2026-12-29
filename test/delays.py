@@ -15,6 +15,7 @@ WIRE = re.compile(r"\(INTERCONNECT (\S+) (\S+) (.*)\)$")
 PATH = re.compile(r"\(IOPATH (\((?:pos|neg)edge \S+\)|\S+) (\S+) (.*)\)$")
 TIMES = re.compile(r"\(([-+.:\d]*)\)")
 MEMORY = "RM_IHPSG13"
+FILLER = re.compile(r"^\s*\w+_(?:fill|decap)\w* \S+ *\([^;]*\);\n", re.M)       # cells without a signal
 
 
 def plain(name):
@@ -76,6 +77,7 @@ def main():
     wires, cells, below = read(open(args.sdf), pick)
 
     gates = re.sub(r"^(\s*\w+ )(\\\S+)( +\()", lambda m: m[1] + plain(m[2]) + m[3], open(args.gates).read(), flags=re.M)
+    gates = FILLER.sub("", gates)
     top = re.search(r"^module (\w+)", gates, re.M)[1]
     there = {m[2]: m[1] for m in re.finditer(r"^\s*(\w+) (\w+) *\(", gates, re.M) if m[1] != "module"}
     lost = [w for w in wires if any(i and i not in there for i, _ in w)]
