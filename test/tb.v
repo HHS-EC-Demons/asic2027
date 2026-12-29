@@ -15,6 +15,11 @@ module tb ();
     #1;
   end
 
+`ifdef DELAYS
+  // each gate and wire takes as long as in our layout
+  initial $sdf_annotate("delays.sdf", user_project);
+`endif
+
   // Wire up the inputs and outputs:
   reg clk;
   reg rst_n;

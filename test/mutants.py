@@ -5,7 +5,7 @@
 python3 mutants.py list    # prints every change
 python3 mutants.py 3 80 quick alike.txt    # part 3 of 80, without changes that list says make no difference
 python3 mutants.py 3 80 slow quick.txt proof.txt    # slower tests, on changes these lists say were missed
-python3 mutants.py count alike.txt quick.txt proof.txt slow.txt    # how each change ended
+python3 mutants.py count alike.txt quick.txt proof.txt unused.txt slow.txt    # how each change ended
 """
 
 import collections
@@ -30,6 +30,7 @@ SLOWER = ["mutant:questions", "mutant:orders", "test_host", "test_host_random", 
           "test_fuzz_guess", "test_fuzz_idle", "test_fuzz", "test_pads", "test_idle", "test_isolation", "test_i2c_bus",
           "test_oracle"]
 LIMIT = {}          # seconds for each test, from a run on rtl as it is
+SAME = "alike", "unused", "no build"    # nobody can notice these, as formal/alike.py and formal/unused.py prove, or no chip comes out
 
 SWAP = {"&": "|", "|": "&", "^": "|", "==": "!=", "!=": "==", "+": "-", "-": "+", "<": "<=", ">": ">=",
         ">=": ">", "<=": "<", "<<": ">>", ">>": "<<", "&&": "||", "||": "&&", "~": "", "!": ""}
@@ -161,12 +162,16 @@ def hunt(site):
 
 
 def ends(files):
-    """how each change ended, and what ran last counts"""
+    """how each change ended, and what ran last counts, but a missed test takes no proof back and a stopped proof says nothing"""
     how = {}
     for row in (line for file in files for line in open(file)):
         if row.count("\t") == 3:
             place, what, end, _ = row.split("\t")
-            how[place.split()[1], what] = end
+            key = place.split()[1], what
+            if end.startswith("stopped"):
+                end = "missed"
+            if end != "missed" or how.get(key) not in SAME:
+                how[key] = end
     return how
 
 
@@ -179,13 +184,13 @@ def count(files):
         if end.startswith(("test", "mutant", "proof")):
             tests[end.partition(",")[0]] += 1
             end = "caught"
-        elif end not in ("alike", "missed", "no build"):
+        elif end not in (*SAME, "missed"):
             end = "never ran"
         total[name][end] += 1
         if end in ("missed", "never ran"):
             left.append(f"{end}\t{name}.v:{line}\t{what}")
     for name, n in [*total.items(), ("all", sum(total.values(), collections.Counter()))]:
-        print(f"{name:7} {n.total() - n['no build']:5} changes, {n['caught']:5} caught, {n['alike']:4} make no difference, {n['missed']:4} missed, {n['never ran']} never ran")
+        print(f"{name:7} {n.total() - n['no build']:5} changes, {n['caught']:5} caught, {n['alike']:4} make no difference, {n['unused']:4} only reach unused registers, {n['missed']:4} missed, {n['never ran']} never ran")
     print("\n".join(f"{n:5} {test}" for test, n in tests.most_common()), "\n".join(left), sep="\n\n")
     return not any(n["never ran"] for n in total.values()) and how.get(("thread.v:1", "no change")) == "alike"
 

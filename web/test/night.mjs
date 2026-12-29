@@ -1,8 +1,18 @@
-// our loading screen shows all of our lamps, and our board where our 3D has it, so nothing jumps once a page is here
+// our loading board shows all of our lamps and stands where our 3D one does, with grains and without, so nothing jumps once a page is here
 import { dusk, end, fault, home, launch, open } from "./site.mjs";
 
-// how far our loading screen is from our first 3D picture, once in place and once each a few dots aside, as mean steps of 255,
-// both pictures get small first, since our 3D has as many dots as a window and our loading screen has its own
+// our last picture of grains stands still until a test calls rest, since our page only then hears of it
+function hold() {
+  const Old = Worker;
+  window.Worker = class extends Old {
+    set onmessage(hear) {
+      super.onmessage = (e) => (e.data === "rest" ? (window.rest = () => hear(e)) : hear(e));
+    }
+  };
+}
+
+// how far a loading board is from our first 3D picture, once in place and once each a few dots aside, as mean steps of 255,
+// both pictures get small first, since our 3D has as many dots as a window and our loading board has its own
 async function apart({ seen, moves, small }) {
   const { stage, bench } = document.getElementById("scene"), room = stage ?? bench, { canvas } = room, [w, h] = [innerWidth, innerHeight].map((n) => Math.round(n / small));
   Object.assign(room, { pose: null, part: 1 });
@@ -35,22 +45,32 @@ function lost() {
 
 const browser = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
 await Promise.all([["", 1000, 900], ["", 390, 844], ["chip/", 1280, 800], ["chip/", 700, 900], ["chip/", 360, 800]].map(async ([path, width, height]) => {
-  const name = `${path || "front"} at ${width}x${height}`, page = await open(browser, width, height, { reducedMotion: "reduce", quiet: /GPU stall|GL Driver Message|KHR_parallel/ });
+  const name = `${path || "front"} at ${width}x${height}`, page = await open(browser, width, height, { quiet: /GPU stall|GL Driver Message|KHR_parallel/ });
+  const seen = async () => (await page.screenshot({ timeout: 60000 })).toString("base64"), boards = [];
+  await page.addInitScript(hold);
   await page.goto(home + path);
+  await page.waitForFunction(() => window.rest, null, { timeout: 240000 }).catch(() => fault(`no grains lie on ${name}`));
+  boards.push(["grains", await seen()]);
+  await page.evaluate(() => window.rest?.());
   await page.waitForFunction(() => { const { stage, bench } = document.getElementById("scene"); return (stage ?? bench)?.shut === false; }, null, { timeout: 240000 }).catch(() => fault(`no 3D view on ${name}`));
   await page.evaluate(() => {
+    const { stage, bench } = document.getElementById("scene"), room = stage ?? bench;
+    cancelAnimationFrame(room.next);
+    room.next = 1; // our page draws nothing by itself from here on
     document.body.classList.remove("live"); // our finished 3D picture is not behind it
     document.documentElement.classList.add("loading");
-    document.getElementById("load").classList.add("full");
+    document.getElementById("load").className = "whole full"; // as for a visitor without grains
   });
-  await page.waitForTimeout(300);
-  const seen = (await page.screenshot({ timeout: 60000 })).toString("base64");
+  await page.waitForTimeout(500);
+  boards.push(["still picture", await seen()]);
   await page.evaluate(dusk);
-  const [here, ...aside] = await page.evaluate(apart, { seen, small: 3, moves: [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] }), least = Math.min(...aside);
-  console.log(`${name} is ${here.toFixed(2)} steps from our first 3D picture, and ${least.toFixed(2)} three dots aside`);
-  if (here > 4 || here >= least) fault(`${name} jumps once our 3D is here`);
+  for (const [what, picture] of boards) {
+    const [here, ...aside] = await page.evaluate(apart, { seen: picture, small: 3, moves: [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] }), least = Math.min(...aside);
+    console.log(`${name}, ${what} ${here.toFixed(2)} steps from our first 3D picture, and ${least.toFixed(2)} three dots aside`);
+    if (here > 4 || here >= least) fault(`${name} jumps from its ${what} once our 3D is here`);
+  }
   const hidden = await page.evaluate(lost);
-  if (hidden) fault(`${hidden} lamps of our loading bar are outside of ${name}`);
+  if (hidden) fault(`${hidden} lamps of our loading board are outside of ${name}`);
 }));
 await browser.close();
-end("our loading screen and our first 3D picture match");
+end("our loading board and our first 3D picture match");

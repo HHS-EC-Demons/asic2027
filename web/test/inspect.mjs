@@ -172,7 +172,7 @@ async function move(browser) {
     };
     cancelAnimationFrame(bench.next);
     bench.next = 1;
-    bench.wet = 3;
+    bench.spread = 2; // our whole board is lit
     bench.calm = false;
     const title = run(1, () => Number(bench.title[0].mesh.visible)), wave = run(8, () => Math.max(...bench.things.map((thing) => thing.wave ?? 0)));
     bench.pick("memory");
@@ -189,6 +189,8 @@ async function move(browser) {
   await page.close();
 }
 
+// safari looks for "./stage.js" beside a page in a folder, where nothing lies, and all other browsers at its base
+if (/import\("\.\//.test(await (await fetch(`${home}chip/`)).text())) fault("inspect page names a script safari does not find");
 const browser = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
 await Promise.all([visit(browser, "wide", 1280, 760), visit(browser, "phone", 390, 844, true), move(browser)]);
 await browser.close();

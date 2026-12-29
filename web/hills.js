@@ -1,4 +1,4 @@
-// paper and water for our wash, four soft noises side by side which go on without a seam
+// four soft noises side by side which go on without a seam
 import * as THREE from "three";
 import { random } from "./board.js";
 import { mix } from "./shots.js";
@@ -6,7 +6,7 @@ import { mix } from "./shots.js";
 const SIZE = 128;
 const CELLS = [4, 5, 7, 24]; // hills of each noise from side to side, each has finer ones on top
 
-export function paper() {
+export function hills() {
   const dots = new Uint8Array(SIZE * SIZE * 4), rand = random(11), soft = (f) => f * f * (3 - 2 * f);
   for (const [k, first] of CELLS.entries()) {
     const sum = new Float32Array(SIZE * SIZE);

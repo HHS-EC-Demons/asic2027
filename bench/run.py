@@ -29,6 +29,7 @@ def main():
 
 def rates(a):
     part, parts = [int(v) for v in a.part.split("/")]
+    subprocess.check_call(["make", "models"], cwd=TEST, env=dict(os.environ, PWD=os.path.abspath(TEST)))
     running = []
     for j in range(a.jobs):
         out = f"{os.path.abspath(a.out)}.{j}"

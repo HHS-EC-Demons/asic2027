@@ -189,7 +189,7 @@ programs at once,Lyrebird,2,engines,,,,,https://github.com/xiuruichen/Jane-Stree
 programs at once,RP2040 PIO,8,two blocks of four state machines,data sheet,,,,https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf
 programs at once,RP2350 PIO,12,three blocks of four state machines,data sheet,,,,https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf
 programs at once,AM335x PRU,2,cores,data sheet,,,,https://www.ti.com/lit/ds/symlink/am3358.pdf
-programs,asic2027,155,programs,,,,,../programs
+programs,asic2027,156,programs,,,,,../programs
 programs,Vernier 256,115,programs,,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/README.md
 programs,Vernier 64,89,programs,,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/README.md
 programs,Escapement,107,programs for 61 protocols,,,,,https://github.com/parthDOOM/escapement/blob/2d7987a3d1c85ea2be36579b974bfd599c045d5f/docs/31-PROTOCOLS.md
@@ -246,7 +246,7 @@ naming,Resolve Research,37 of 40,a PC names a signal from what its chip recorded
 naming,Resolve Research,40 of 40,second round after its listener was improved,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/7fefd98ca721de4f5fc11e40336857a361481082/README.md
 naming,Tessera,400 of 400,random line codes named by a PC,simulation,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
 naming,Chameleon,875 of 1000,random protocols a PC learned from recorded frames,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/learning/README.md
-hidden recordings,asic2027,212 of 320,"recordings of real devices with protocol, wires and rate hidden, while 108 got no name and 0 got a wrong one, by a program tuned on these recordings, and a first round before this tuning gave 195 right and 2 wrong",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52426526169
+hidden recordings,asic2027,169 of 308,"recordings by 81 strangers with protocol, wires and rate hidden, played once after this program was final, while 131 got no name and 8 got a wrong one, and on 320 others it was tuned on 212 are right and 0 wrong",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52463446788
 recordings,asic2027,401 of 403,"recordings both teams played, where a program for a known protocol hears all words sigrok hears, and Chameleon hears all in 372 of these",simulation,,,,../docs/signals/known.csv
 recordings,Chameleon,373 of 407,a program for a known protocol hears all words sigrok hears,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/recordings.md
 recordings,Lyrebird,31 recordings,knows which protocol,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/docs/verification/real-captures.md

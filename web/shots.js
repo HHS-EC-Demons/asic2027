@@ -39,6 +39,12 @@ const TALL = {
 export const isTall = (aspect) => aspect < 0.85;
 export const shots = (tall) => (tall ? TALL : WIDE);
 
+// how far away our camera stands
+export const away = ({ from, to }) => Math.hypot(...from.map((v, i) => v - to[i]));
+
+// our page with a board to touch, night is for a tall window here too
+export const HOME = { wide: shot([0.5, 0, 1.3], [33.5, -13, 47], 39, 0.6, 0), tall: shot([-1, 0, 0], [30, -95, 46], 50, 0.6, 0), night: shot([-1, 0, 1.4], [31, -95, 46], 50, 0.6, 0) };
+
 // on its way from one shot to another a distance shrinks or grows by even shares, so a dive never rushes
 export function between(a, b, f) {
   const ways = [a, b].map(({ from, to }) => from.map((v, i) => v - to[i])), [p, q] = ways.map((w) => Math.hypot(...w));

@@ -3,16 +3,20 @@
 # then BUSY milliseconds pass without an answer
 .equ ADDR 0x50
 .equ BUSY 5
+.equ STILL 4              # clocks, two more threads keep pulses of up to 50 ns out
 .equ IMG 256
 .word 0 0 0 0 0 0 0 0 0
 
         mode od
+        mov p, STILL
+        spawn scl
+        spawn sda
         mov y, 0                # address of next byte
 quiet:  mov h, quiet
-        wire in=uio2 ck=uio3 out=uio3
+        wire in=net0 ck=net1 out=uio3
         do 1 { now: dz }
         do 1 { fall: is1 }      # start, sda falls while scl is high
-begin:  wire in=uio3 ck=uio2 out=uio3
+begin:  wire in=net1 ck=net0 out=uio3
         mov h, moved
         do 8 { rise: get ; fall: issame }
         mov x, io
@@ -48,23 +52,27 @@ write:  do 8 { rise: get ; fall: issame }
         or y, z
         jmp write
 read:   mov z, y
-        ld io, [z+IMG]
         mov h, quiet            # no ack ends a read
+more:   ld io, [z+IMG]
         do 8 now { fall: put ; rise: }
-        add y, 1
-        do 1 { fall: dz ; rise: is0 }
-        and y, 255
+        do 1 { fall: dz }
+        add z, 1
+        and z, 255
+        mov y, z
+        do 1 { rise: is0 }
         do 1 { fall: }
-        jmp read
-moved:  mov x, pins             # sda moved while scl was high
-        bset x, 3, quiet        # sda rose, so stop
+        jmp more
+moved:  do 1 { now: get }       # sda moved while scl was high
+        mov x, io
+        bset x, 0, quiet        # sda rose, so stop
         jmp begin               # sda fell, so start again
 
 close:  ld x, [8]
         beq x, 0, moved
         st zero, [8]
-        mov x, pins
-        bclr x, 3, begin        # a new start in place of a stop writes nothing
+        do 1 { now: get }
+        mov x, io
+        bclr x, 0, begin        # a new start in place of a stop writes nothing
         and p, y, 0xf8
         mov q, 8
 save:   sub z, q, 1
@@ -80,3 +88,9 @@ clean:  dec q, save
 wait:   do 1 { p: }
         dec q, wait
         jmp quiet
+
+scl:    wire in=uio2 ck=uio2 out=net0
+        jmp steady
+sda:    wire in=uio3 ck=uio3 out=net1
+steady: do 1 stream now { edge: ; p: dcopy }    # level a moment after each edge
+        sync

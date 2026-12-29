@@ -12,6 +12,7 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 | 1,000 protocols drawn by a public lottery | 947 work in both roles, 50 stop at a timing limit, 3 are wrong, `docs/invented.md` |
 | UART, SPI, I2C, USB, Ethernet, JTAG, SWD, PS/2 and CAN on four wires in any order, with name, wires and rate unknown | one program names 8,475 of 8,640 right, 164 get no name and 1 a wrong one, in cases a public lottery drew after this program was final, `docs/signals.md` |
 | 320 recordings of real devices, made by other people | 195 right, 2 wrong and 123 without a name at first, then 212, 0 and 108 after tuning on all 320, `docs/signals.md` |
+| 308 fresh recordings from 81 strangers, played once after this program was final | 169 right, 8 wrong and 131 without a name, `docs/signals.md` |
 | A silent debug port, flash and sensor on eight wires in random order | one program talks to all three and names each wire, `programs/probe.s` |
 | Low speed USB and 10BASE-T Ethernet on chip | a keyboard, a host and a node which answers ping |
 | An SPI flash with answers prepared before a command ends | 11.49 MHz, against 2.84 MHz with one thread |

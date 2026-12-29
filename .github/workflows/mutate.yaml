@@ -9,19 +9,21 @@ on:
   workflow_dispatch:
     inputs:
       from:
-        description: number of an earlier run whose first two stages count, or none to start over
+        description: number of an earlier run whose proofs and quick tests count, or none to start over
+      alike:
+        description: parts of first stage to run once more, such as [18]
 
 jobs:
   # changes which make no difference, proved from any state and for any input
   alike:
-    if: ${{ !inputs.from }}
+    if: ${{ !inputs.from || inputs.alike }}
     runs-on: ubuntu-26.04
     timeout-minutes: 330
     strategy:
       fail-fast: false
       max-parallel: 10     # so other runs get a turn
       matrix:
-        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
+        part: ${{ fromJSON(inputs.alike || '[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
@@ -72,7 +74,7 @@ jobs:
   # proofs, on what got past quick tests
   prove:
     needs: hunt
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !inputs.from }}
     runs-on: ubuntu-26.04
     timeout-minutes: 330
     strategy:
@@ -100,9 +102,47 @@ jobs:
           name: mutants-proof-${{ matrix.part }}
           path: proof_*.txt
 
-  # slower tests, on what got past these too
+  # proofs that only registers nobody reads get another level, on what got past these too
+  unused:
+    needs: [alike, prove]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mutants-{quick,proof}-*
+          merge-multiple: true
+          run-id: ${{ inputs.from || github.run_id }}
+          github-token: ${{ inputs.from && github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mutants-alike-*
+          merge-multiple: true
+      - shell: bash
+        run: |
+          grep -h ^ALIKE alike_*.txt > alike.txt || true      # none in this run
+          cat part_*.txt | grep ^MUTANT > quick.txt
+          cat proof_*.txt | grep ^MUTANT > proof.txt
+          python3 formal/unused.py ${{ matrix.part }} 5 alike.txt quick.txt proof.txt | tee all_${{ matrix.part }}.txt
+          grep -P "\t(unused|no build)\t" all_${{ matrix.part }}.txt > unused_${{ matrix.part }}.txt || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutants-unused-${{ matrix.part }}
+          path: unused_*.txt
+
+  # slower tests, on what is left
   again:
-    needs: prove
+    needs: [alike, prove, unused]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 350
@@ -117,13 +157,13 @@ jobs:
           submodules: recursive
       - uses: actions/download-artifact@v8
         with:
-          pattern: mutants-quick-*
+          pattern: mutants-{quick,proof}-*
           merge-multiple: true
           run-id: ${{ inputs.from || github.run_id }}
           github-token: ${{ inputs.from && github.token }}
       - uses: actions/download-artifact@v8
         with:
-          pattern: mutants-proof-*
+          pattern: mutants-{alike,unused}-*
           merge-multiple: true
       - run: sudo apt-get update && sudo apt-get install -y iverilog
       - uses: actions/setup-python@v7
@@ -134,7 +174,8 @@ jobs:
         run: |
           cat part_*.txt | grep ^MUTANT > quick.txt
           cat proof_*.txt | grep ^MUTANT > proof.txt
-          cd test && python3 mutants.py ${{ matrix.part }} 20 slow ../quick.txt ../proof.txt | tee ../slow_${{ matrix.part }}.txt
+          grep -hE "^(ALIKE|UNUSED)" alike_*.txt unused_*.txt > same.txt || true
+          cd test && python3 mutants.py ${{ matrix.part }} 20 slow ../same.txt ../quick.txt ../proof.txt | tee ../slow_${{ matrix.part }}.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -159,4 +200,4 @@ jobs:
           pattern: mutants-*
           merge-multiple: true
       - name: count changes by file and by test
-        run: python3 test/mutants.py count alike_*.txt part_*.txt proof_*.txt slow_*.txt
+        run: python3 test/mutants.py count alike_*.txt part_*.txt proof_*.txt unused_*.txt slow_*.txt
