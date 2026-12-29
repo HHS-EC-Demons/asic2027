@@ -338,6 +338,16 @@ async def frames_cut_short(dut):
 
 
 @cocotb.test()
+async def many_tape_words(dut):
+    """a host writes tape words in one frame and reads these back"""
+    c = await fresh(dut)
+    words = [i * 40503 & 0xFFFF for i in range(1, 25)]
+    for at in 0x200, 0x3E8:
+        await c.write(at, words)
+        assert await c.read(at, len(words)) == words
+
+
+@cocotb.test()
 async def tape_without_a_free_clock(dut):
     """while a wire changes on every clock a host reads a right word or none, and a word it writes goes in or nowhere"""
     c = await fresh(dut)
