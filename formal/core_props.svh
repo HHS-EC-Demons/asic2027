@@ -55,8 +55,15 @@
     if (x_mem & is_st & xa[8] & ~x_solo) own_page_only : assert (xa[7:4] == x_tid);
     if (x_mem & (is_ld | is_st) & own) no_sum_leaves_a_page : assert (xa[8:4] == {1'b1, x_tid});
     if (x_ok & y_tape) tape_only_by_lone : assert (x_solo);
+    if (x_ok & (y_pin | y_push | y_pull | y_irq | y_spawn)) shown_only_by_lone : assert (x_solo);
     if (x_ok & y_pin) pin_had_real_time : assert (pin_ok[x_tid]);
   end
+
+  // ---- a new thread meets nothing which an older one in its slot left on its way ----
+  always @(posedge clk) if (past & rst_n)
+    for (b = 0; b < N; b = b + 1)
+      if ($past(load[b])) newcomer_meets_nothing : assert (~(d_v & ~d_host & (d_tid == b[3:0])) &
+        ~(x_v & ~x_host & (x_tid == b[3:0])) & ~((m_v | m_yv) & ~m_copy & (m_tid == b[3:0])));
 
   // ---- 2. a family never vanishes unless its last thread halts or a host stops it ----
   (* anyconst *) reg [3:0] root;
