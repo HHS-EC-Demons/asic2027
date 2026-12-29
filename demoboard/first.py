@@ -238,6 +238,40 @@ def sums(c, log):
     return f"{total} of {total} numbers"
 
 
+@check(2)
+def talk(c, log):
+    """7 threads each send 4 words to one of 7 others over nets and free wires, 16 times in line codings of their own"""
+    c.reset()
+    c.load("talk")
+    codings, n = c.programs["talk"]["codings"], c.slots // 2
+    right = tried = 0
+    for turn in range(16):
+        nets, free, rows, sent = [16, 17, 18, 19], [some[0] for some in c.joined if some[0] < 8 and len(some) == 1], [], []
+        for kind, says, hears in codings[turn * n:turn * n + n]:
+            if len(nets) + len(free) < 2:
+                break
+            a = nets.pop() if kind == "pull up" or not free else free.pop()
+            b = a if kind != "two" else free.pop() if free else nets.pop()
+            clocks = 40 + random.getrandbits(6)     # at faster rates 14 busy threads come late for a first bit
+            sent.append(words(4))
+            two = [[31 | (31 if a == b else b) << 5 | a << 10, says, clocks, says & 32] + sent[-1],
+                   [0x8000 | b | a << 5 | 31 << 10, hears, clocks, hears & 1, 0, 0, 0, 0]]
+            rows += two[turn % 2] + two[1 - turn % 2]       # each thread talks and listens in turn
+        c.write(FLAG, [0])
+        c.write(0, rows)
+        for _ in range(2 * len(sent)):
+            c.go()
+        c.write(FLAG, [1])
+        c.write(FLAG, [3])
+        time.sleep_ms(1 + 15 // c.mhz)
+        alive, got = c.status()[0], [c.read(16 * i + 12 - 8 * (turn % 2), 4) for i in range(len(sent))]
+        log("alive", alive, "sent", sent, "heard", got, "rows", rows)
+        right += sum(a == b for a, b in zip(got, sent)) if not alive else 0
+        tried += len(sent)
+    need(right == tried, f"{right} of {tried} right")
+    return f"{right} of {tried}"
+
+
 def serial(data, wire, clocks, ratio, turned=0):
     """a wave with bytes of a uart, 8 bits and no parity, at so many clocks a bit, each one ratio clocks of an RP2350"""
     out, at, rest = array("I"), 6000.0, 15 if not turned else 15 ^ 1 << wire
