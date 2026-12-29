@@ -60,7 +60,7 @@ jobs:
       - run: python3 -B board/sim/host.py bench_pair.pyz
       - run: python3 -B board/sim/thousand.py pace
 
-  first:        # a simulation of this circuit, and two protocols on it
+  first:        # a simulation of this circuit, and our packed file plays two protocols on it, away from this repo
     needs: pack
     runs-on: ubuntu-26.04
     timeout-minutes: 60
@@ -81,8 +81,9 @@ jobs:
           name: simulation
           path: board/build/pair/simulation.tgz
       - run: |
-          commit=$(gh run view $BUILD --json headSha -q '.headSha[:8]')
-          time COMMIT=$commit KHZ=60000 python3 -B board/bench.py --board pair --model board/build/pair/readback adelaide \
+          gh run download $GITHUB_RUN_ID -n bench_pair -D away
+          cd away
+          time KHZ=60000 PYTHONPATH=../board/sim python3 -B bench_pair.pyz --model ../board/build/pair/readback quiet \
             --only pair --numbers 952,294 --seed 1 --log first.log || true
           cut -c 1-400 first.log
           test $(grep -c " works exchanges 4 .* levels right noticed 2 of 2" first.log) = 2
