@@ -255,7 +255,7 @@ function showVerdict() {
     text = "One guess left";
   } else {
     const round = trace.rounds.findLast((r) => r.start <= waves.head);
-    const left = trace.lanes.flat().filter((l) => l.round === round && !spare(l) && l.end > waves.head).length;
+    const left = new Set(trace.lanes.flat().filter((l) => l.round === round && !spare(l) && l.end > waves.head).map(name)).size; // copies of one guess count once
     text = round ? `${left} ${left === 1 ? "guess" : "guesses"} left` : "Recording four wires";
   }
   if ($("verdict").textContent !== text) $("verdict").textContent = text;

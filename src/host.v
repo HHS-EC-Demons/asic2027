@@ -92,7 +92,7 @@ module host (
       cmd <= 4'd0;
       sh <= 16'd0;
       so <= 16'd0;
-      miso <= 1'b0;
+      miso <= 1'b1;
       good <= 1'b0;
       {h_imem, h_dmem_rd, h_dmem_wr, h_push, h_pull, h_start, h_stop, h_reg, h_poly, h_irq_clr} <=
           10'd0;

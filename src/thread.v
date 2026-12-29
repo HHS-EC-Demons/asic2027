@@ -136,7 +136,7 @@ module thread #(
   wire ck = pinx[pins[9:5]] ^ m_inv_ck;
   // and just before, where a change on tape lasts until a burst has looked at it, or through old settings
   wire [3:0] tape_was = seen ? pin[23:20] : t_was;
-  wire in_was = (m_tape & ~swap & (pins[4:2] == 3'd5)) ? tape_was[pins[1:0]] ^ m_inv_in : ind;
+  wire in_was = (m_tape & ~swap & (pins[4:2] == 3'd6)) ? tape_was[pins[1:0]] ^ m_inv_in : ind;
   wire ck_tape = m_tape & ~swap & (pins[9:7] == 3'd5);
   wire ck_was = ck_tape ? tape_was[pins[6:5]] ^ m_inv_ck : ckd;
   wire ck_new = ck_tape & t_other & ~seen;  // play has reached other wires, which is no edge
@@ -348,6 +348,7 @@ module thread #(
       mode <= 14'd0;
       guard <= 7'd0;
       ago <= 17'd0;
+      hs <= H_EMPTY;
       {ls, lb, dv, doe, cv, coe, dd, cd, wv, ckd, ind, seen, swap} <= 13'd0;
       rc <= 3'd0;
     end else if (load) begin
@@ -464,7 +465,7 @@ module thread #(
       end else if (wake) begin
         w <= W_NONE;
         woke <= (w == W_SOLO) & wch[0];
-        if (rf) str <= 1'b0;
+        if (rf) str <= 1'b1;
       end
       if (x_here & x_idle) rf <= 1'b0;
       if (live_on) begin

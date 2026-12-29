@@ -235,7 +235,7 @@ module core #(
   reg h_waits;
   wire s_go = s_any & ~h_imem & ~h_reg & ~c_go & ~h_waits;
   wire h_rgo = h_reg & ~c_go;
-  wire [3:0] h_slot = ({1'b0, h_id} < N[4:0]) ? h_id : 4'd1;
+  wire [3:0] h_slot = ({1'b0, h_id} < N[4:0]) ? h_id : 4'd0;
   wire [8:0] s_pc = pcs[s_tid*9+:9];
 
   wire [31:0] im_q;
