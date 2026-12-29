@@ -153,7 +153,7 @@ class Run:
         self.held = {}          # program words our chip holds
         self.links = {}         # fpga pin to pins of a pi
         self.pairs = []         # two fpga pins on one wire
-        self.minutes = 8        # for lottery
+        self.minutes = 8        # for each lottery
         self.alone = lambda: None       # raises line.Lost once somebody else works here
 
     def few(self, real, model):
@@ -1530,15 +1530,29 @@ def linux_dht(r):
 
 # ---------------------------------------------------------------- our larger blind test
 
-@check("lottery", "nine gives equal names, wires, rates and words on this board and in simulation, for as many of 8,640 hidden devices as --minutes allows, with equal levels and as many devices of each protocol", limit=180)
+@check("lottery", "nine gives equal names, wires, rates and words on this board and in simulation, for as many of 8,640 hidden devices as --minutes allows, with as many of each protocol, and an answer may only differ if both real pins move at once, since then an edge may come a clock sooner or later", limit=180)
 def hidden(r):
+    play, said, whole = devices(r)
+    need(whole and play.total("different") == play.total("crowded"), said)
+    return said
+
+
+@check("lottery-inside", "nine gives equal names, wires, rates and words on this board and in simulation, for as many of 8,640 hidden devices as --minutes allows, with all four wires inside its FPGA", limit=180)
+def hidden_inside(r):
+    play, said, whole = devices(r, lottery.INSIDE)
+    need(whole and not play.total("different"), said)
+    return said
+
+
+def devices(r, pins=None):
+    """plays hidden devices on two real pins and two inside, or on these, and gives all counts, a text, and whether all went well"""
     if r.board["name"] != "acorn" or r.b.khz != 60000:
         raise Skip("needs our chip at 60 MHz behind a serial line at 1 Mbaud, as on an Acorn")
     if not r.minutes:
         raise Skip("--minutes is 0")
     rows = lottery.rows(asset("lottery.csv").decode())
     turns = lottery.turns(rows, r.rnd) if r.real else lottery.short(rows, 3 if os.environ.get("LONG") else 1)
-    play, begin, told, others, early = lottery.Play(r, r.build("nine"), r.few(475, 8), LAMPS), r.port.now(), 1, 0, ""
+    play, begin, told, others, early = lottery.Play(r, r.build("nine"), r.few(475, 8), LAMPS, pins), r.port.now(), 1, 0, ""
     cases = lottery.prepared([w for turn in turns for w in turn], (os.cpu_count() or 2) - 1 if r.real else 0)
     try:
         for turn in turns:
@@ -1571,6 +1585,7 @@ def hidden(r):
     print("\n".join(text), flush=True)
     n, equal = play.total("devices"), play.total("equal")
     said = f"{equal:,} of {n:,} answers equal, {play.total('right'):,} right, {play.total('no name'):,} without a name, " \
-        f"{play.total('wrong'):,} wrong, {n / minutes:,.0f} a minute, real pins {play.late}" + f" and {late} at an end" * (late != play.late)
-    need(n and equal == n and not others and not early, said + f", {others} not played since levels differ" * bool(others) + early)
-    return said
+        f"{play.total('wrong'):,} wrong, {n / minutes:,.0f} a minute, pins {play.late}" + f" and {late} at an end" * (late != play.late) \
+        + f", {play.total('crowded')} of {n - equal} different ones where both real pins move at once" * (n > equal and not pins) \
+        + f", {others} not played since levels differ" * bool(others) + early
+    return play, said, n and not others and not early
