@@ -445,7 +445,7 @@ loading.way({ "core.wasm": 3, program: 1, chip: 2 });
 // our loading board stands in 3D, though nothing else here does
 const gl = context(document.createElement("canvas"), true), { night, scroll: [first] } = shots(isTall(innerWidth / innerHeight));
 gl?.getExtension("WEBGL_lose_context")?.loseContext();
-if (gl) loading.build(night ?? first, 2.5);
+if (gl) loading.build(night ?? first);
 else loading.flat();
 fromLink();
 addEventListener("hashchange", fromLink);

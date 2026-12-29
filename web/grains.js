@@ -7,6 +7,8 @@ const STEPS = 32; // moments of our way we keep, so a grain falls for its own ti
 const FALL = 0.8; // seconds of a longest fall
 const CRISP = 0.25; // until a round grain fills its place without a gap
 const RATE = 1.5; // our whole way takes no less than 1 / RATE seconds
+const LAND = 0.22; // but once all is here, whatever still hangs in our air lies after so many
+const LAST = 1.3; // and as many would go by without this hurry
 const WIDE = { reach: 9, sway: 0.17, near: 0.07 }, TALL = { reach: 8, sway: 0.11, near: 0 }; // how far our picture shows our board, and how far our camera turns, in radians, and comes nearer, a tall window has less room for this
 const TILT = 0.045;
 const DEEP = 0.045; // depth of our solid word, as a part of its height
@@ -128,8 +130,8 @@ function sides(from, to) {
 
 export class Grains {
   // view is a page's first camera, with a box where our picture lies and a foot where our word stands, both in parts of a window's height from its middle on
-  constructor(canvas, { sheet, word, view, tall, hurry = 1 }) {
-    Object.assign(this, { view, tall, hurry, time: 0, share: 0, here: 0, reached: new Float32Array(STEPS + 1).fill(1e3), late: 0, end: 0, rested: false, done: false });
+  constructor(canvas, { sheet, word, view, tall }) {
+    Object.assign(this, { view, tall, time: 0, clock: 0, share: 0, here: 0, late: 0, over: 0, reached: new Float32Array(STEPS + 1).fill(1e3) });
     this.reached[0] = -9;
     const gl = this.gl = canvas.getContext("webgl2", { antialias: false });
     this.cloud = this.program(VERTEX, FRAGMENT);
@@ -202,32 +204,41 @@ export class Grains {
     this.size = [w, h, dots];
   }
 
-  // share is how much of our page is here, and what we show follows it, goes on a little while a file is late, and rests once all is here
+  // share is how much of our page is here, and what we show follows it, goes on a little while a file is late, and ends soon once all is here
   step(dt) {
-    const { reached } = this, full = this.share >= 1;
-    if (full) dt *= this.hurry; // nobody waits for longer than our end takes
+    const { reached, share } = this;
+    this.clock += dt;
+    if (share >= 1) {
+      if (!this.over) for (let k = 1; k <= STEPS; k++) reached[k] = Math.min(reached[k], this.time + clamp((k / STEPS - this.here) / Math.max(0.03, 1 - this.here)) * 0.3);
+      this.over += dt;
+      this.time += dt * LAST / LAND;
+      this.here = Math.min(1, this.here + dt / LAND);
+      return;
+    }
     this.time += dt;
-    this.late = this.last === this.share ? this.late + dt : 0;
-    this.last = this.share;
-    const goal = full ? 1 : Math.min(0.96, this.share + 0.05 * (1 - Math.exp(-this.late / 2)));
-    this.here = Math.max(this.here, Math.min(goal, this.here + Math.min(RATE, (goal - this.here) * 6 + (full ? 0.4 : 0.02)) * dt));
+    this.late = this.last === share ? this.late + dt : 0;
+    this.last = share;
+    const goal = Math.min(0.96, share + 0.05 * (1 - Math.exp(-this.late / 2)));
+    this.here = Math.max(this.here, Math.min(goal, this.here + Math.min(RATE, (goal - this.here) * 6 + 0.02) * dt));
     for (let k = 1; k <= STEPS; k++) {
       const left = k / STEPS - this.here;
       if (left > 0) reached[k] = this.time + left * 4;
       else if (reached[k] > this.time) reached[k] = this.time;
     }
-    if (full && this.here >= 1) this.end ||= this.time;
-    this.rested = this.end > 0 && this.time > this.end + FALL;
-    this.done = this.rested && this.time > this.end + FALL + CRISP;
+  }
+
+  // all lies at its place, and our camera stands where a page's first one does
+  get rested() {
+    return this.over >= LAND;
   }
 
   draw() {
-    const { gl, view: { from, to, fov, box }, tall, grid, count, time, here, size: [w, h, dots] } = this;
+    const { gl, view: { from, to, fov, box }, tall, grid, count, time, clock, here, over, size: [w, h, dots] } = this;
     // our camera sways around our chip, and rests where a page's first camera stands once all is here
-    const still = this.end ? 1 - ease((time - this.end) / (FALL * 0.9)) : 1, go = ease(time / 1.6) * still;
+    const still = 1 - ease(over / LAND), go = ease(clock / 1.6) * still;
     const { reach, sway, near } = tall ? TALL : WIDE, [x, y, z] = from.map((v, i) => v - to[i]), flat = Math.hypot(x, z);
     const eye = (go) => {
-      const a = Math.atan2(x, z) + go * Math.sin(time * 1.1) * sway, b = Math.atan2(y, flat) + go * Math.sin(time * 0.8 + 0.6) * TILT, far = Math.hypot(flat, y) * (1 - go * near);
+      const a = Math.atan2(x, z) + go * Math.sin(clock * 1.1) * sway, b = Math.atan2(y, flat) + go * Math.sin(clock * 0.8 + 0.6) * TILT, far = Math.hypot(flat, y) * (1 - go * near);
       return [to[0] + Math.sin(a) * Math.cos(b) * far, to[1] + Math.sin(b) * far, to[2] + Math.cos(a) * Math.cos(b) * far];
     };
     const u = Math.min(h, w / (tall ? 0.46 : 1.6)), wide = 1 / Math.tan(lens(fov, w / h) * RAD / 2), now = eye(go), turned = sides(now, to);
@@ -247,8 +258,8 @@ export class Grains {
     gl.enable(gl.DEPTH_TEST);
     gl.bindTexture(gl.TEXTURE_2D, this.sheet);
     // our next lamp blinks, and a light glides over our chip until all is here
-    const blink = this.end ? 0.6 : 0.3 + 0.3 * Math.sin(time * 8);
-    const all = { grid, box, eye: from, page: PAGE, first: sides(from, to), reached: this.reached, time, here, way: tall ? -1 : 1, reach, off_: go, lit: (here * 14 - 7 + blink) * 0.62, sweep: this.end ? 99 : (time % 2.6) / 2.6 * 22 - 9 };
+    const blink = over ? 0.6 : 0.3 + 0.3 * Math.sin(clock * 8);
+    const all = { grid, box, eye: from, page: PAGE, first: sides(from, to), reached: this.reached, time, here, way: tall ? -1 : 1, reach, off_: go, lit: (here * 14 - 7 + blink) * 0.62, sweep: over ? 99 : (clock % 2.6) / 2.6 * 22 - 9 };
     for (const part of [1, 0, 2]) { // what lies below edges, what lies in place, and all loose grains in front of these
       if (part === (go ? -1 : 1) || part === 2 && this.rested) continue;
       gl.depthMask(part < 2);
@@ -256,7 +267,7 @@ export class Grains {
       use(this.cloud, { ...all, part });
       gl.drawElements(gl.POINTS, count[part % 2], gl.UNSIGNED_INT, part % 2 * count[0] * 4);
     }
-    const up = clamp(this.end ? 1 - (time - this.end) / 0.18 : 1);
+    const up = clamp(1 - over / 0.15);
     if (!up) return;
     gl.blendEquation(gl.FUNC_ADD);
     gl.disable(gl.DEPTH_TEST);

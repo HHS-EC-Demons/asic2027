@@ -7,8 +7,8 @@ const LONGEST = 5000; // for which a picture may keep it closed
 const FULL = 220; // until a visitor has seen all lamps lit
 const LAMPS = 14;
 const LEAST = 500; // and from our start, since a board seen for less only flashes
-const HOLD = 250; // for which our finished board stands still, until light spreads over it
-const SLOW = 4000; // until our page opens if our thread gives no answer
+const HOLD = 180; // for which our finished board stands still, until light spreads over it
+const SLOW = 1100; // until our page opens if our thread gives no answer
 const THIN = 200; // for which our last picture of grains thins out over our 3D one, base.css has a little less
 
 const page = document.documentElement, board = document.getElementById("load"), start = performance.now();
@@ -62,8 +62,8 @@ export function flat() {
   if (full) next(open, Math.max(FULL, LEAST - performance.now() + start));
 }
 
-// builds our board from grains, seen by a page's first camera, its place and our word's come from base.css, and hurry is how much faster it ends once all is here
-export async function build({ from, to, fov }, hurry = 1.4) {
+// builds our board from grains, seen by a page's first camera, its place and our word's come from base.css
+export async function build({ from, to, fov }) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches || !HTMLCanvasElement.prototype.transferControlToOffscreen) return flat();
   try {
     const mine = thread = new Worker(new URL("grainworker.js", import.meta.url), { type: "module" }), word = board.querySelector("b"), night = new Image();
@@ -92,7 +92,7 @@ export async function build({ from, to, fov }, hurry = 1.4) {
     pen.fillText(word.textContent, room, room + (text.height + up - down) / 2);
     const place = { box: [(rect.left - w / 2) / u, (rect.top - h / 2) / u, rect.width / u, rect.height / u], foot: [((text.left + text.right - w) / 2) / u, (text.bottom + room - h / 2) / u], high: (text.height + room * 2) / u };
     const letters = await createImageBitmap(pen.canvas), screen = canvas.transferControlToOffscreen();
-    mine.postMessage({ canvas: screen, sheet, word: letters, view: { from, to, fov, ...place }, tall, hurry, size: size() }, [screen, sheet, letters]);
+    mine.postMessage({ canvas: screen, sheet, word: letters, view: { from, to, fov, ...place }, tall, size: size() }, [screen, sheet, letters]);
     addEventListener("resize", () => thread && (narrow() === tall ? mine.postMessage({ size: size() }) : flat())); // another window needs another picture
     tell();
   } catch {
