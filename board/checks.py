@@ -29,6 +29,7 @@ def asset(name):
 
 if not os.path.isfile(HERE):
     sys.path.insert(0, os.path.join(HERE, "..", "tools"))
+    sys.path.append(os.path.join(HERE, "..", "signals"))
 import asm  # noqa: E402
 import line  # noqa: E402
 import look  # noqa: E402
