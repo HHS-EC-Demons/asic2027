@@ -56,3 +56,61 @@ class Chip:
         self.quiet()
         for pin in self.ui[:5]:
             pin(1)
+        self.tt.reset_project(True)
+        time.sleep_ms(1)
+        self.tt.reset_project(False)
+        time.sleep_ms(1)
+
+    # ---- frames of its host port
+
+    def frame(self, cmd, arg=0, addr=None, words=b"", read=0):
+        """words are bytes, high half first, and each word read is None if it was not there"""
+        out = bytes([cmd << 4 | arg]) + (b"" if addr is None else addr.to_bytes(2, "big")) + words
+        back = bytearray(len(out) + 3 * read)
+        self.cs(0)
+        self.spi.write_readinto(out + bytes(3 * read), back)
+        self.cs(1)
+        return [back[i + 1] << 8 | back[i + 2] if back[i] & 1 else None for i in range(len(out), len(back), 3)]
+
+    def write(self, addr, words):
+        self.frame(2, addr=addr, words=b"".join(w.to_bytes(2, "big") for w in words))
+
+    def read(self, addr, n):
+        return self.frame(3, addr=addr, read=n)
+
+    def push(self, q, words):
+        self.frame(4, q, words=b"".join(w.to_bytes(2, "big") for w in words))
+
+    def pull(self, q, n=1):
+        return self.frame(5, q, read=n)
+
+    def drain(self, q, n, ms):
+        """n words of a queue, or fewer once so many ms are over"""
+        out, end = [], time.ticks_add(time.ticks_ms(), ms)
+        while len(out) < n:
+            out += [w for w in self.pull(q, min(16, n - len(out))) if w is not None]
+            if time.ticks_diff(end, time.ticks_ms()) < 0:
+                break
+        return out
+
+    def status(self):
+        """living threads, threads without rivals, late ones, queues, irq, version and tape"""
+        return self.frame(8, read=7)
+
+    def registers(self, thread, first, n):
+        return self.frame(9, thread, addr=first, read=n)
+
+    def load(self, name):
+        prog = self.programs[name]
+        self.frame(1, addr=0, words=binascii.unhexlify(prog["code"]))
+        self.data(name)
+
+    def data(self, name):
+        """data words of a program, and a checksum rule if it has one"""
+        for addr, words in self.programs[name]["data"]:
+            self.write(addr, words)
+        for words in self.programs[name].get("rules", ()):
+            self.frame(10, addr=words[0], words=b"".join(w.to_bytes(2, "big") for w in words[1:]))
+
+    def go(self, pc=0):
+        self.frame(6, words=pc.to_bytes(2, "big"))
