@@ -338,7 +338,9 @@ This round drew [786f2b54...](https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd0744
 
 Our only wrong name is an inverted uart at 57,600 baud, seed 2020551720, which our chip took for i2c after 6.94 ms. A free wire beside this uart changed by chance every 0.06 to 0.34 ms, and through one message with three answered bytes both wires moved as scl and sda do. More answered bytes before a name would avoid this and would also make every i2c name later, and `nine.s` stays as this test found our program.
 
-Slow lines hold few bytes in 40 ms, so 63 of 78 uarts without a name run at 9,600 or 19,200 baud, 24 of 38 such spi cases at 100 kHz and 15 of 24 such i2c cases at 50 kHz, and 99 of all 164 have noise on free wires. 136 right names came with a word nobody sent or with traffic which stopped, 120 of these on spi at 5 MHz and 9 on swd at 10 MHz, for reasons given above.
+Slow lines hold few bytes in 40 ms, so 63 of 78 uarts without a name run at 9,600 or 19,200 baud, 24 of 38 such spi cases at 100 kHz and 15 of 24 such i2c cases at 50 kHz, and 99 of all 164 have noise on free wires. In [run 52452516517](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52452516517) traffic of all 164 goes on, and 140 of these get a right name after 38 to 467 ms and none a wrong one, while 24 uarts at 9,600 or 19,200 baud still have no name after 800 ms, 19 of these beside noise.
+
+136 right names came with a word nobody sent or with traffic which stopped, 120 of these on spi at 5 MHz and 9 on swd at 10 MHz, for reasons given above.
 
 If more such cases follow, right names lie between 97.8 and 98.4 percent, missing names between 1.6 and 2.2 percent and wrong names below 0.07 percent, each with 95 percent confidence.
 

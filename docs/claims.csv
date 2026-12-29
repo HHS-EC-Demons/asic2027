@@ -58,6 +58,7 @@ signals.md,"14,889 of 2,471,335 messages are missing and 3,166 are wrong",524300
 signals.md,| all | 403 | 363 | 401 | 372 |,52430059693,totals,find,^\| all \| (403) \| (\d+) \| (\d+) \|$,
 signals.md,"| all | 8,640 | 8,475 | 164 | 1 | 1.39 ms | 1.40 ms | 47.9 ms | 8,339 | 3,433 |",52438548801,^table$,find,^\| all \|  \|  \| (\d+) \| (\d+) \| (\d+) \|  \|  \| (\d+) \| (\d+) \|,
 signals.md,"made by a script of ours | 8,640 | 8,475 | 164 | 1 |",52438548801,^table$,find,^\| all \|  \|  \| (\d+) \| (\d+) \| (\d+) \|,
+signals.md,"traffic of all 164 goes on, and 140 of these get a right name after 38 to 467 ms and none a wrong one, while 24 uarts at 9,600 or 19,200 baud still have no name",52452516517,^table$,find,^LATER all (\d+) (\d+) \d+ (\d+) from,
 signals.md,| all | 864 | 850 | 14 | 0 | 1.48 ms | 1.49 ms | 53.2 ms | 828 | 337 |,52426526116,^table$,find,^\| all \|  \|  \| (\d+) \| (\d+) \| (\d+) \|  \|  \| (\d+) \| (\d+) \|,
 signals.md,"| all | 864 | 840, 2, 22 | 839, 1, 24 | 1.44 ms | 1.46 ms |",52339958698,^table$,find,^\| all \|  \|  \| (\d+) \| (\d+) \| (\d+) \|,
 signals.md,"| all | 864 | 840, 2, 22 | 839, 1, 24 | 1.44 ms | 1.46 ms |",52430059693,totals,find,^TOTAL made_third (\d+) (\d+) (\d+) (\d+),
