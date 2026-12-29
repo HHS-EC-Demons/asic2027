@@ -52,7 +52,7 @@ module dmem (
       .A_REN      (~we),
       .A_ADDR     (addr),
       .A_DIN      (din),
-      .A_DLY      (1'b1),
+      .A_DLY      (1'b0),
       .A_DOUT     (dout),
       .A_BM       (16'hffff),
       .A_BIST_CLK (1'b0),
