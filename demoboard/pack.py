@@ -106,6 +106,19 @@ def sums(rnd, threads):
     return packed(text, "sums") | {"rules": [rules], "sets": [[sum(begin, []), sum(some[0], [])] for begin, some in zip(sets, ends)]}
 
 
+def coding(rnd, i):
+    """a line coding as mode words of a thread which talks and of one which listens
+
+    Of 7 pairs which talk at once, two leave a high level to a pull up and two send on two wires.
+    """
+    lsb, inv, nrzi, stuff, same = 8 * rnd.randrange(2), rnd.randrange(2), 16 * rnd.randrange(2), rnd.randrange(8), rnd.randrange(2)
+    same &= stuff > 1               # a rule which stuffs after each bit never ends if a stuffed one counts too
+    both, wires = lsb | nrzi | stuff << 9 | same << 12, ["pull up", "two", "one", "one", "two", "pull up", "one"][i % 7]
+    if wires == "two":              # second one has each level turned
+        return [wires, both | 32 | 6 * inv, both | 1 ^ inv]
+    return [wires, both | (64 if wires == "pull up" else 0) | 4 * inv, both | inv]
+
+
 def packed(text, name, **defs):
     prog = asm.assemble(text, name, defs)
     data = [[at, [prog.data[at]]] for at in sorted(prog.data)]
@@ -137,13 +150,14 @@ def hidden(kind, i):
 def basics(threads):
     """programs which need no more than so many threads"""
     rnd = random.Random(2027)
-    programs = {name: packed((HERE / f"{name}.s").read_text(), name) for name in ("slots", "pairs", "stop")}
+    programs = {name: packed((HERE / f"{name}.s").read_text(), name) for name in ("slots", "pairs", "stop", "talk")}
     programs["race"] = packed((HERE / "race.s").read_text(), "race", ALL=threads)
     programs["pins"] = packed(outputs(), "pins")
     for shift in (0, 1):
         text, said = numbers(rnd, shift)
         programs[f"words{shift}"] = packed(text, "words") | {"says": said}
         programs[f"sums{shift}"] = sums(rnd, threads)
+    programs["talk"]["codings"] = [coding(rnd, i) for i in range(16 * (threads // 2))]
     return programs
 
 
