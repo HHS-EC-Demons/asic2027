@@ -17,4 +17,5 @@ depends: [
   "hardcaml_waveterm" {= "v0.18~preview.133.03+642"}
   "ppx_hardcaml" {= "v0.18~preview.133.03+642"}
   "ppx_jane" {= "v0.18~preview.133.03+642"}
+  "ocamlformat" {with-dev-setup & = "0.29.0+ox"}
 ]

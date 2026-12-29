@@ -41,7 +41,7 @@ jobs:
             default: https://opam.ocaml.org
           opam-pin: false
           cache: false
-      - run: opam install ./hardcaml --deps-only
+      - run: opam install ./hardcaml --deps-only --with-dev-setup
       - if: always() && steps.ocaml.outcome == 'success' && steps.opam.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
         with:
@@ -51,6 +51,7 @@ jobs:
           key: opam-${{ hashFiles('hardcaml/asic2027.opam') }}
       - run: opam exec -- dune build --root hardcaml
       - run: opam exec -- dune test --root hardcaml
+      - run: opam exec -- dune build @fmt --root hardcaml
       - name: write verilog with as many slots
         run: |
           mkdir twin
