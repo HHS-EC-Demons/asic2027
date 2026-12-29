@@ -169,3 +169,54 @@ let operand_b ~copy ~(context : _ Thread.Context.t) instruction =
   @@ mux2 (uses_memory compute) (mux2 compute.adds_z context.z (zero 16))
   @@ mux2 (second_is_register compute) register compute.number
 ;;
+
+module Make (Config : Config.S) = struct
+  open Config
+  module Family = Family.Make (Config)
+  module Wires = Wires.Make (Config)
+
+  module I = struct
+    type 'a t =
+      { clocking : 'a Async_clocking.t
+      ; pad_in : 'a [@bits 16]
+      ; request : 'a Host.Request.t
+      }
+    [@@deriving hardcaml]
+  end
+
+  module O = struct
+    type 'a t =
+      { level : 'a [@bits 24]
+      ; drive : 'a [@bits 24]
+      ; answer : 'a Host.Answer.t
+      ; status : 'a Host.Status.t
+      }
+    [@@deriving hardcaml]
+  end
+
+  let create ~build_mode scope ({ clocking; pad_in; request = host } : _ I.t) : _ O.t =
+    let open Always in
+    let spec = Async_clocking.to_spec clocking in
+    let reg = Variable.reg spec in
+    let%hw.Decode.Of_always d = Decode.Of_always.reg spec in
+    let%hw.Execute.Of_always x = Execute.Of_always.reg spec in
+    let%hw.Memory.Of_always m = Memory.Of_always.reg spec in
+    let%hw_var now = reg ~width:16 in
+    let%hw_var irq = reg ~width:1 in
+    let%hw_var host_waits = reg ~width:1 in
+    let threads = List.init slots ~f:(fun _ -> Thread.O.Of_signal.wires ()) in
+    let of_slot tid f = mux tid (List.map threads ~f) in
+    let per_slot f = List.map threads ~f |> concat_lsb in
+    let in_tape_time (thread : _ Thread.O.t) =
+      (Isa.Mode.Of_signal.unpack thread.context.mode).tape
+    in
+    let family = Family.O.Of_signal.wires () in
+    let tape = Tape.O.Of_signal.wires () in
+    let wires = Wires.O.Of_signal.wires () in
+    (* copies on their way *)
+    let%hw_var pair = reg ~width:3 in
+    let%hw_var busy = reg ~width:1 in
+    let%hw_var turn = reg ~width:1 in
+    let%hw_var parent = reg ~width:4 in
+    let%hw_var spawned = reg ~width:1 in
+    let sending = any_bit_set pair.value in
