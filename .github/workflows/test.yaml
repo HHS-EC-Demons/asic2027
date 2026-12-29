@@ -92,6 +92,7 @@ jobs:
           make
           # make will return success even if the tests fail, so check results.xml for failed tests
           python -m cocotb_tools.check_results results.xml
+          grep -q "<testcase" results.xml || { echo "no test ran, look for its name in $COCOTB_TEST_MODULES.py"; exit 1; }
 
       - name: Test Summary
         uses: test-summary/action@v2.6
