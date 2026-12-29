@@ -375,6 +375,41 @@ class Play:
                    "fields", *(f"{name}={v[0]}" for name, v in sent.items()), "heard", *heard, "answer", *got)
         self.r.log("shown levels", *(f"{t} {v & 15:x}" for t, v in seen))
 
+    # ---- a wire turned for as long as one bit
+
+    def damaged(self, n):
+        """one exchange with a turned wire, gives what came of it, or nothing if a frame of this protocol has no check"""
+        s = Sheet(self.text(n))
+        if any(all(f.name for f in frame) for frame in (s.send, s.reply) if frame):
+            return None
+        try:
+            talk = self.talk(n)
+        except Limit:
+            return None
+        self.both.player(noise(2, 2))                   # first time all is right, and our player only marks a moment
+        talk.begin()
+        sent = talk.request(TURNS)
+        state, got, due, dues = talk.say(sent, b"AG")
+        seen = self.r.b.recorded(self.r.few(4096, 2000))
+        if (state, got, talk.two.drain(1, len(dues))) != (0, due, dues):
+            return "wrong before"
+        mark = next(t for t, v in seen if v >> 8 & 1)
+        wire = talk.rnd.choice([i for i, role in enumerate(s.wires) if role in ("data", "back")])
+        moves = [t - mark for (t, v), (_, was) in zip(seen[1:], seen) if t > mark and (v ^ was) >> wire & 1]
+        at, bit = talk.rnd.randint(moves[0], moves[-1]), max(2, round(KHZ[0] * 1000 / s.rate))
+        self.both.player(noise(2 + at, bit))
+        self.r.b.show(TURN[wire], "play0")
+        state, got, due, dues = talk.say(sent, b"AG")
+        heard = talk.two.drain(1, len(dues), seconds(s) / 4 + self.r.port.gap / 10) + talk.two.pull(1)
+        self.r.b.show(TURN[wire], "low")
+        bad = state == 0 and got != due or heard not in ([], dues)
+        what = "wrong word" if bad else "no harm" if state == 0 and heard else "noticed"
+        after = talk.turn(TURNS + 1)
+        self.r.log(n, "damaged,", s.wires[wire], "turned after", at, "of", moves[-1], "clocks for", bit, "controller says", state,
+                   "device heard", heard, "of", dues, "answer", got, "of", due, what, "and then", after or "right")
+        self.count.update({"damaged": 1, what: 1, "goes on": not after})
+        return what
+
     # ---- what came of all
 
     def total(self, column):
