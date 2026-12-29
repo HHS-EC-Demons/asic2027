@@ -35,6 +35,11 @@ def rows(text):
     return list(csv.DictReader(text.splitlines()))
 
 
+def turned(data):
+    """lottery.csv with a line for each column, which needs fewer bytes in our one file build, and back again"""
+    return b"\n".join(map(b",".join, zip(*(row.split(b",") for row in data.splitlines())))) + b"\n"
+
+
 def turns(rows, rnd):
     """waves in a random order with kinds in turns, each turn has as many cases of each kind"""
     waves = collections.defaultdict(lambda: collections.defaultdict(list))

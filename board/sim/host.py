@@ -6,6 +6,7 @@ usage host.py bench.pyz, and with pace behind this only how many hidden devices 
 
 import contextlib
 import glob
+import hashlib
 import io
 import json
 import os
@@ -538,6 +539,7 @@ def pace(pack, where, commit, minutes):
         log = f.read()
     last = re.search(r"lottery +failed +([\d,]+) of ([\d,]+) answers equal, 0 right, ([\d,]+) without a name, 0 wrong, (\S+) a minute", p.stdout)
     assert last and last[2] == last[3] and p.returncode == 1, (p.stdout[-2000:], p.stderr[-2000:], log[-2000:])
+    assert f"lottery.csv sha256 {hashlib.sha256(checks.asset('lottery.csv')).hexdigest()}" in log, log[:2000]
     rows = re.findall(r"\[lottery\] (\w+) (\d+) (rest|mid traffic) (\w+) \w+ no name none 0 e3b0c4 (equal|different) ", log)
     assert len(rows) == len(set(rows)) == int(last[2].replace(",", "")) and "lost bytes 2 times" in log, len(rows)
     assert sum(row[4] == "equal" for row in rows) == int(last[1].replace(",", "")) > 0, last[0]

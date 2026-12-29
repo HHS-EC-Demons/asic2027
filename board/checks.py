@@ -19,7 +19,7 @@ def asset(name):
     """a file of this repo, or of our one file build"""
     if os.path.isfile(HERE):
         with zipfile.ZipFile(HERE) as z:
-            return z.read(name)
+            return lottery.turned(z.read(name)) if name == "lottery.csv" else z.read(name)
     for base in (HERE, os.path.join(HERE, ".."), os.path.join(HERE, "build")):
         if os.path.exists(os.path.join(base, name)):
             with open(os.path.join(base, name), "rb") as f:
