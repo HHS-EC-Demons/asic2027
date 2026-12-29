@@ -142,32 +142,46 @@ python3 bench_basys3.pyz --find
 
 A check without its part is skipped. So `phy` needs an Arty, `ps2` a Basys 3, `usb` one of both, `i2c`, `eeprom`, `capture`, `linux-eeprom`, `linux-1wire` and `linux-dht` a Raspberry Pi on our wires, and `spi`, `flash-copy`, `jtag`, `listen` and `swd` an Arty at ps1.
 
-## First run on hardware
+## Runs on hardware
 
-This run used an Acorn CLE-215+ and a Raspberry Pi 5 at fpgas.online, a bitstream of [run 52345069648](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52345069648), and rules fixed before. A load took 93 s and all checks up to `capture` took 81 s. In `reply` a rise crossed pads of this Acorn one clock, 17 ns, faster than a fall, while both took equal time on wires inside this FPGA.
+Each run used another Acorn CLE-215+ beside a Raspberry Pi 5 at fpgas.online, a same bitstream of [run 52345069648](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52345069648), and rules fixed before.
 
-| Check | What went wrong | Cause | Repair |
-|---|---|---|---|
-| `names`, `digits` | no name, or a right name after a late first byte | `identify` and `number` went through all rates while a wire was still silent, so a sender which began later missed a round of its own rate | both programs start at a first edge |
-| `nine` | right name at 2,400 baud, but wrong bytes from before this name | a recording counts at most 131,071 clocks between two edges, only 5.2 bits at this rate | this check now counts 42 bytes which start after a name |
-| `played` | no name for 1 of 4 SPI senders | a rise crossed a pad one clock faster than a fall, so some data changed before its clock edge | clock and select pass real pads, and data stays inside this FPGA |
-| `played` | no name for 1 of 4 Ethernet senders | one play of 1 ms gives no name alone, and a next one came only 0.5 s later | plays follow each other after 3 ms |
-| `capture` | no end | Linux removes an I2C bus only once its files are closed, and our script held one open | our script closes this file first, and each command and each check has a time limit |
+| Run | Start, UTC | Passed | Failed | Hung | Never started | No part there | Raw log |
+|---|---|---|---|---|---|---|---|
+| 1 | December 29, 05:35 | 14 | 4 | 1 | 4 | 7 | [053534](bench/bench_acorn_20261229_053534.log) |
+| 2 | December 29, 10:06 | 18 | 5 | 0 | 0 | 8 | [100639](bench/bench_acorn_20261229_100639.log) |
 
-Three rules changed after this run. `nine` now counts 42 bytes sent after a name at its three slowest rates, where a recording counted before, `played` stops after 8 plays and for Ethernet after 30, and `pads` is new.
+No cause lies in `src`, which is unchanged since before our first run. Causes lie in our programs, in our script and in how a real wire differs from a simulated one.
+
+| Run | Check | What went wrong | Cause | Repair |
+|---|---|---|---|---|
+| 1 | `names`, `digits` | no name, or a right name after a late first byte | `identify` and `number` went through all rates while a wire was still silent, so a sender which began later missed a round of its own rate | both programs start at a first edge |
+| 1 | `nine` | right name at 2,400 baud, but wrong bytes from before this name | a recording counts at most 131,071 clocks between two edges, only 5.2 bits at this rate | this check now counts 42 bytes which start after a name |
+| 1 | `played` | no name for 1 of 4 SPI senders | a rise crossed a pad one clock faster than a fall, so some data changed before its clock edge | clock and select pass real pads, and data stays inside this FPGA |
+| 1 | `played` | no name for 1 of 4 Ethernet senders | one play of 1 ms gives no name alone, and a next one came only 0.5 s later | plays follow each other after 3 ms |
+| 1 | `capture` | no end | Linux removes an I2C bus only once its files are closed, and our script held one open | our script closes this file first, and each command and each check has a time limit |
+| 2 | `i2c`, `eeprom`, `linux-eeprom`, `linux-1wire` | 1 of 100 transfers without an answer, bytes shifted by one bit, or a command lost | only a resistor pulls these wires up, so a level moves slowly, and our pads saw pulses of 1 to 3 clocks beside edges | one more thread per wire copies a level only 67 ns after an edge, or 200 ns on 1-Wire, so shorter pulses stay out |
+| 2 | `capture` | serial bytes right, SPI bytes wrong | this Raspberry Pi noted some edges about 40 us late, and our clock changed every 50 us, so two edges ran together | our clock changes every 500 us |
+
+All repairs of our first run held in our second one, where `names` named 16 of 16 senders, `nine` 19 of 19, `played` 36 of 36 and `digits` 14 of 14. Its recordings of those four checks with slow wires hold 30 pulses of at most 50 ns among 12,056 changes. I2C's fast mode wants a part to ignore [pulses of up to 50 ns](https://www.ti.com/document-viewer/ja-jp/LMK3H0102/datasheet/GUID-XXXXXXXX-SF0T-XXXX-XXXX-000000286393), and our programs counted each one as an edge. With such pulses in a simulation our old programs miss too, but recordings of `i2c` and `eeprom` had ended before their misses, so only a next run can prove this cause.
+
+Three rules changed after our first run. `nine` counts 42 bytes sent after a name at its three slowest rates, where a recording counted before, `played` stops after 8 plays and for Ethernet after 30, and `pads` is new. After our second run `eeprom` reads its image back in two halves, `capture` uses this slower clock, and all four checks with slow wires count short pulses.
 
 Program `nine` did not change, so an SPI sender whose data moves one clock before its clock edge still gets no name, and bytes from before a name can still be wrong at these three rates.
 
-Our simulation had missed these faults, since senders began at once, pads had no delay and only an Arty played all 36 senders. With pads as on hardware, our old order of wires loses this same SPI sender in [run 52466395134](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52466395134), and a new order finds all 36 in [run 52482304053](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52482304053). There [`visit.py`](../board/sim/visit.py) also sends bytes of this first run at 2,400 baud again, and a recording gives same first 27 words as on hardware, while 42 of 42 bytes sent after a name are right. Two new tests fail with old programs in [run 52464895687](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52464895687) and pass with new ones in [run 52464946147](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52464946147).
+Our simulation had missed these faults, since senders began at once, pads had no delay, only an Arty played all 36 senders, and slow wires made no pulses. Each fault now has a test which fails without its repair.
 
-A second run has to answer these points.
+| Fault | Fails without its repair | Passes with it |
+|---|---|---|
+| a sender which begins late | [run 52464895687](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52464895687) | [run 52464946147](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52464946147) |
+| data before its clock edge | [run 52466395134](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52466395134) | [run 52482304053](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52482304053) |
+| bytes from before a name at 2,400 baud | [run 52482304053](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52482304053) | same run, by [`visit.py`](../board/sim/visit.py) |
+| short pulses on slow wires | [run 52503338252](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52503338252) | [run 52505979434](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52505979434) |
+
+A next run has to answer these points.
 
 | Point | Checks |
 |---|---|
-| a real bench with nobody else gives `look free` | `--look` |
-| both repaired programs name real senders after any silence | `names`, `digits` |
-| all 36 senders get a name through real pads | `pads`, `played` |
-| bytes sent after a name are right at 1,200, 2,400 and 4,800 baud | `nine` |
-| a Raspberry Pi decodes bytes of our chip without help of our recorder | `capture` |
-| Linux drivers take our chip for real parts | `linux-eeprom`, `linux-1wire`, `linux-dht` |
+| short pulses on slow wires have no effect any more | `i2c`, `eeprom`, `linux-eeprom`, `linux-1wire` |
+| a Raspberry Pi decodes SPI of our chip without help of our recorder | `capture` |
 | an Arty or a Basys 3 works as well, with an Ethernet part, a USB cable, a keyboard, SPI of a Raspberry Pi and OpenOCD | `phy`, `usb`, `ps2`, `spi`, `flash-copy`, `jtag`, `listen`, `swd` |
