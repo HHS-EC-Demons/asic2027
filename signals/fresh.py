@@ -173,7 +173,7 @@ def table(rows):
     by = collections.defaultdict(list)
     for r in rows:
         if not r["group"]:
-            by[r["row"] if r["row"] != "other protocols" else r["kind"]].append(r)
+            by[r["kind"]].append(r)             # so a uart whose rate no round knows counts as a uart
     order = readers.Nine.kinds
     keys = sorted(by, key=lambda k: (order.index(k) if k in order else 9, k))
     lines = []
