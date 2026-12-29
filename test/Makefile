@@ -67,5 +67,8 @@ $(PWD)/slowed.v: $(SLOWED)
 $(PWD)/timed.v: $(PWD)/layout.sdf $(GATE_LIST) $(SLOWED)
 	cd $(PWD) && python3 delays.py $^ $(if $(filter fast,$(CORNER)),--early)
 
+# cells and gates with delays, for several simulators which start side by side
+models: $(filter $(PWD)/%.v,$(VERILOG_SOURCES))
+
 clean::
 	rm -f $(PWD)/slowed.v $(PWD)/timed.v $(PWD)/delays.sdf
