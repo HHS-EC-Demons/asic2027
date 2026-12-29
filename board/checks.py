@@ -120,6 +120,23 @@ def need(ok, text):
         raise Fail(text)
 
 
+class Score:
+    """right answers of each kind, such as 15 of 16, so a check goes on after a miss"""
+
+    def __init__(self):
+        self.right = {}
+
+    def add(self, kind, ok):
+        good, n = self.right.get(kind, (0, 0))
+        self.right[kind] = good + bool(ok), n + 1
+
+    def end(self, text=None):
+        """fails if there was a miss"""
+        said = ", ".join(f"{k} {good} of {n}" for k, (good, n) in self.right.items())
+        need(all(good == n for good, n in self.right.values()), said)
+        return text or said
+
+
 class Run:
     """one board under test, with a Raspberry Pi beside it or none"""
 
@@ -369,7 +386,7 @@ def wires(r):
 
 @check("loop", "uart_tx sends 48 random bytes over a wire to uart_rx at 115200, 460800 and 921600 baud, none wrong")
 def loop(r):
-    b = r.b
+    b, score = r.b, Score()
     a, z = r.pairs[0] if r.pairs else (0, 0)
     for baud in (115200, 460800, 921600):
         data, got = r.bytes(r.few(48, 16)), []
@@ -382,9 +399,9 @@ def loop(r):
             b.push(0, data[i:i + 16])
             got += b.drain(1, len(data[i:i + 16]))
         r.log("loop", baud, "sent", data.hex(), "got", bytes(v & 255 for v in got).hex())
-        need(bytes(got) == data, f"wrong at {baud} baud")
+        score.add(f"{baud} baud", bytes(got) == data)
     over = f"over a wire from {r.label(a)} to {r.label(z)}" if a != z else "over one pin of this board, no wire found"
-    return f"0 bytes wrong, {over}"
+    return score.end(f"0 bytes wrong, {over}")
 
 
 def trace(seen):
@@ -481,6 +498,7 @@ def reply(r):
 
 @check("serial", "serial chip of this board sends 200 random bytes at 6 rates from 9600 to 921600 baud, and gets each back")
 def serial(r):
+    score = Score()
     for baud in (115200, 921600, 460800, 230400, 57600, 9600):
         data = r.bytes(r.few(200, 24 if baud > 9600 else 6))
         r.fresh()
@@ -490,12 +508,14 @@ def serial(r):
         r.begin(rx, r.build("uart_tx", at=len(rx.code), swap=[("pull x, 0", "pull x, 1")], BIT=r.bit(baud)))
         got = r.talk(data, baud, back=len(data))
         r.log("serial", baud, "sent", data.hex(), "got", got.hex())
-        need(got == data, f"{sum(a != b for a, b in zip(data, got)) + len(data) - len(got)} bytes wrong at {baud} baud")
-    return "0 bytes wrong"
+        wrong = sum(a != b for a, b in zip(data, got)) + len(data) - len(got)
+        score.add(f"{baud} baud", not wrong)
+    return score.end("0 bytes wrong")
 
 
 @check("formats", "32 random bytes come back in each of 7E1, 7O1, 8E1, 8O1 and 8N2 at 115200 baud, with no parity error")
 def formats(r):
+    score = Score()
     for bits, parity, stop in ((7, "E", 1), (7, "O", 1), (8, "E", 1), (8, "O", 1), (8, "N", 2)):
         data = bytes(v & (1 << bits) - 1 for v in r.bytes(r.few(32, 12)))
         form = {"BIT": r.bit(115200), "BITS": bits, "PAR": {"N": 1, "E": 6, "O": 7}[parity]}
@@ -506,8 +526,8 @@ def formats(r):
         r.begin(rx, r.build("uart_any_tx", at=len(rx.code), swap=[("pull x, 0", "pull x, 1")], STOP=stop, **form))
         got = r.talk(data, 115200, back=len(data), bits=bits, parity=parity, stop=stop)
         r.log("formats", bits, parity, stop, "sent", data.hex(), "got", got.hex())
-        need(got == data, f"wrong in {bits}{parity}{stop}")
-    return "5 formats, 0 bytes wrong"
+        score.add(f"{bits}{parity}{stop}", got == data)
+    return score.end("5 formats, 0 bytes wrong")
 
 
 @check("rate", "uart_guess finds each of 7 baud rates from 9600 to 460800, and 921600 too at a 60 MHz clock, and loses no byte")
@@ -582,8 +602,8 @@ def part_in_words(r, got, pins):
 
 @check("silent", "probe finds flash of this board, a part which never speaks first, on 4 of 8 wires in random order, and tells each wire, maker and size, 4 times and nothing else")
 def silent(r):
-    b, pins, turns, ids = r.b, [FLASH[k] for k in ("sck", "cs", "mosi", "miso")], r.few(4, 1), set()
-    for _ in range(turns):
+    b, pins, score, ids = r.b, [FLASH[k] for k in ("sck", "cs", "mosi", "miso")], Score(), set()
+    for _ in range(r.few(4, 1)):
         r.fresh()
         b.show(FLASH["wp"], "high")
         b.show(FLASH["hold"], "high")
@@ -600,13 +620,14 @@ def silent(r):
             r.log("silent", "commands which reached a model of this flash", heard.hex(" "))
             need(set(heard) <= {0x9F, 0x00, 0xFF}, f"a flash heard {heard.hex(' ')}")
         r.log("silent", "clock, select, mosi and miso on wires", order[:4], "found", [[hex(v) for v in g] for g in got])
-        need(len(got) == 1, f"{len(got)} parts found")
-        kind, wires, low, maker = got[0]
-        need(kind == 3 and wires == sum(w << 4 * i for i, w in enumerate(order[:4])), f"wires {wires:04x} instead of {order[:4]}")
-        need(maker in MAKERS and low & 255 in r.board["flash"], f"id {maker:02x}{low:04x}")
-        ids.add((maker, low))
+        want = 3, sum(w << 4 * i for i, w in enumerate(order[:4]))
+        ok = [tuple(g[:2]) for g in got] == [want] and got[0][3] in MAKERS and got[0][2] & 255 in r.board["flash"]
+        score.add("flash found", ok)
+        ids.update((maker, low) for _, _, low, maker in got)
+    text = score.end()
     need(len(ids) == 1, "ids differ")
-    return f"{MAKERS[maker]} flash {maker:02x}{low:04x} found {turns} of {turns} times"
+    maker, low = ids.pop()
+    return f"{MAKERS[maker]} {text} times, id {maker:02x}{low:04x}"
 
 
 @check("phy", "one of 32 addresses answers 0x2000 and then 0x5C9x or 0x5CAx, both ids of a DP83848 ethernet part")
