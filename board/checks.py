@@ -1063,7 +1063,7 @@ def nine_live(r, place):
         return data, r.b.drain(1, 16, r.port.gap)
 
     sent, got = b"", []
-    while len(got) < 2 and len(sent) < 700:
+    while len(got) < 2 and len(sent) < 2800:    # a round gets twice as long in each pass, and 713 bytes were needed once
         data, words = part()
         sent, got = sent + data, got + words
     got += r.b.drain(1, 64, r.few(1, 0.005))    # words of its recording, until none came for a while
@@ -1152,7 +1152,7 @@ def traffic(kind, words):
     return " ".join(out)
 
 
-@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 12 serial rates, 3 slower ones where 42 bytes sent after a name count, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires", limit=120)
+@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 12 serial rates, 3 slower ones where a name comes within 2,800 bytes and 42 bytes sent after a name count, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires", limit=300)
 def nine(r):
     r.nine = nine_program(r)
     slow = [i for i in NINE_RATES if r.nine.data[i] > 6250]
