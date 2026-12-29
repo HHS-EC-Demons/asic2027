@@ -83,3 +83,44 @@ const parts = [
   leaves.flatMap((net, i) => climb(net).path.flatMap((up) => [i, up])),
   gates.flat(),
   blocks.flat(),
+  pins,
+];
+writeFileSync(`${folder}/lists.bin`, Buffer.concat(parts.map((some) => Buffer.from(Uint32Array.from([some.length, ...some]).buffer))));
+
+// ---- what each kind of cell computes, as short C++
+function code(table, names) {
+  const known = new Map();
+  const go = (t, left) => {
+    const key = `${t} ${left}`, bits = 1 << left.length, every = (1n << BigInt(bits)) - 1n;
+    if (t === 0n) return "zero";
+    if (t === every) return "ones";
+    if (known.has(key)) return known.get(key);
+    let best = null;
+    for (let i = 0; i < left.length; i++) {
+      let low = 0n, high = 0n, a = 0n, b = 0n;
+      for (let m = 0n; m < BigInt(bits); m++) {
+        const bit = t >> m & 1n;
+        if (m >> BigInt(i) & 1n) high |= bit << b++;
+        else low |= bit << a++;
+      }
+      const rest = left.filter((_, j) => j !== i), half = (1n << BigInt(bits / 2)) - 1n, v = left[i];
+      const x = go(low, rest), y = go(high, rest);
+      const text = low === high ? x : low === 0n ? (high === half ? v : `(${v} & ${y})`) : low === half ? (high === 0n ? `~${v}` : `(~${v} | ${y})`)
+        : high === 0n ? `(~${v} & ${x})` : high === half ? `(${v} | ${x})` : (low ^ high) === half ? `(${v} ^ ${x})` : `((${v} & ${y}) | (~${v} & ${x}))`;
+      if (best === null || text.length < best.length) best = text;
+    }
+    known.set(key, best);
+    return best;
+  };
+  return go(table, names);
+}
+const letters = ["a", "b", "c", "d", "e", "f"];
+writeFileSync(`${folder}/kinds.h`, kinds.flatMap(({ name, role: r, ins, tables: [t] }, k) =>
+  r === "gate" || r === "tie" ? [`case ${k}: return ${code(t ?? 0n, letters.slice(0, ins))};  // ${name}\n`] : []).join(""));
+
+// ---- each net at both levels, but for nets which nothing reads
+const faults = [];
+for (let net = 0; net < nets; net++) if (used[net]) faults.push(`${net} 0\n${net} 1\n`);
+writeFileSync(`${folder}/faults.txt`, faults.join(""));
+console.log(`${real.length} gates up to ${Math.max(...real.map((c) => deep[c])) + 1} deep, ${flops.length} flip-flops on ${leaves.length} clock nets, `
+  + `${gates.length - 1} clock gates, ${clocks.size} nets of our clock, ${faults.length} of ${nets} nets have a reader`);
