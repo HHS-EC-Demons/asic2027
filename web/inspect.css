@@ -1,8 +1,8 @@
 /* our loading board as this page's first camera sees it, bench.js has both of these cameras */
-.loading #load { --night: url("night-chip-wide.webp"); --from: 0.3; --lamp: 0.0245; --chip: 14.5% 18% at 40.5% 41.5%; --row: 169deg, #0000 58.5%, #000 61% 67%, #0000 69.5%; }
+.loading #load { --night: url("night-chip-wide.webp"); --from: 0.3; --lamp: 0.0245; --chip: 20.5% 25.6% at 40.7% 42.2%; --row: 169deg, #0000 59.4%, #000 63% 64.6%, #0000 68.2%; }
 #load b { --x: 0.47; --y: 0.565; }
 @media (max-aspect-ratio: 17/20) {
-  .loading #load { --night: url("night-chip-tall.webp"); --from: 0.328; --lamp: 0.0275; --chip: 18% 18.5% at 39.6% 54%; --row: 75deg, #0000 58.5%, #000 61% 65.5%, #0000 68%; }
+  .loading #load { --night: url("night-chip-tall.webp"); --from: 0.328; --lamp: 0.0275; --chip: 24.9% 26% at 39.6% 54.9%; --row: 75deg, #0000 59.4%, #000 62.3% 63.8%, #0000 66.7%; }
   #load b { --x: 0.36; --y: 0.45; }
 }
 

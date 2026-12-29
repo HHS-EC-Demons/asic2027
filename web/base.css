@@ -60,11 +60,11 @@ noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight:
    an edge of light goes from lamp to lamp over both, and loading.js sets --lamps, how many of our 14 are on */
 .loading #load {
   --u: min(100lvh, 62.5vw); --night: url("night-wide.webp"); --way: 90deg; --across: 1; --down: 0; --from: 0.372; --lamp: 0.0333; --soft: 3.5%;
-  --chip: 19% 18% at 48% 34%; --row: 168deg, #0000 56%, #000 59% 65%, #0000 68%;
+  --chip: 27.4% 25.3% at 47.9% 35.8%; --row: 168deg, #0000 57%, #000 61% 63%, #0000 67%;
   position: fixed; left: calc(50% - var(--u) * 0.5); top: calc(50lvh - var(--u) * 0.3); width: calc(var(--u) * 1.15); height: calc(var(--u) * 0.66); z-index: 3; display: block;
 }
 @media (max-aspect-ratio: 17/20) {
-  .loading #load { --u: min(100lvh, 217.4vw); --night: url("night-tall.webp"); --way: 180deg; --across: 0; --down: 1; --from: 0.211; --lamp: 0.0256; --chip: 20% 19% at 38% 41%; --row: 72deg, #0000 61%, #000 63.5% 68%, #0000 70.5%; left: calc(50% - var(--u) * 0.36); width: calc(var(--u) * 0.78); height: calc(var(--u) * 0.53); }
+  .loading #load { --u: min(100lvh, 217.4vw); --night: url("night-tall.webp"); --way: 180deg; --across: 0; --down: 1; --from: 0.211; --lamp: 0.0256; --chip: 27.2% 24.5% at 38.3% 42%; --row: 72deg, #0000 62%, #000 65% 66.6%, #0000 69.6%; left: calc(50% - var(--u) * 0.36); width: calc(var(--u) * 0.78); height: calc(var(--u) * 0.53); }
 }
 /* its sides run out into our page */
 #load::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--board), #0000 9% 91%, var(--board)), linear-gradient(var(--board), #0000 9% 91%, var(--board)), var(--night) 0 0 / 100% 233.33%; }
@@ -76,7 +76,7 @@ noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight:
   #load:not(.whole)::before { opacity: 0.72; }
   #load:not(.whole)::before, #load:not(.whole) i::before {
     --a: calc(var(--from) * 100%); --b: calc((var(--from) + 14 * var(--lamp)) * 100%);
-    mask: radial-gradient(var(--chip), #000 75%, #0000), linear-gradient(var(--row)), linear-gradient(var(--way), #0000 calc(var(--a) - 6%), #000 calc(var(--a) - 3%) var(--b), #0000 calc(var(--b) + 3%));
+    mask: radial-gradient(var(--chip), #000 70%, #0000 98%), linear-gradient(var(--row)), linear-gradient(var(--way), #0000 calc(var(--a) - 6%), #000 calc(var(--a) - 3%) var(--b), #0000 calc(var(--b) + 3%));
     mask-composite: add, intersect;
   }
 }
