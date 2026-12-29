@@ -84,3 +84,72 @@ module Execute = struct
     }
   [@@deriving hardcaml]
 end
+
+module Write_back = struct
+  type 'a t =
+    { valid : 'a
+    ; target : 'a Isa.Register.t
+    ; data : 'a [@bits 16]
+    ; over : 'a
+    ; y_valid : 'a
+    ; y : 'a [@bits 16]
+    }
+  [@@deriving hardcaml]
+end
+
+module Queue_event = struct
+  type 'a t =
+    { pushed : 'a
+    ; pulled : 'a
+    ; queue : 'a [@bits 3]
+    }
+  [@@deriving hardcaml]
+end
+
+module I = struct
+  type 'a t =
+    { clocking : 'a Async_clocking.t
+    ; pin : 'a [@bits 24]
+    ; step : 'a Tape.Step.t
+    ; rewind : 'a
+    ; act : 'a
+    ; load : 'a Load.t
+    ; fill_lag : 'a
+    ; execute : 'a Execute.t
+    ; write_back : 'a Write_back.t
+    ; die : 'a
+    ; solo : 'a
+    ; queue : 'a Queue_event.t
+    ; freed : 'a
+    }
+  [@@deriving hardcaml]
+end
+
+module O = struct
+  type 'a t =
+    { alive : 'a
+    ; fill : 'a
+    ; root : 'a [@bits 4]
+    ; context : 'a Context.t
+    ; refute : 'a
+    ; ready : 'a
+    ; pc : 'a [@bits 9]
+    ; run : 'a
+    ; port_failed : 'a
+    ; hold : 'a
+    ; pin_ok : 'a
+    ; late : 'a
+    ; seen : 'a
+    ; data : 'a Wires.Write.t
+    ; clock : 'a Wires.Write.t
+    }
+  [@@deriving hardcaml]
+end
+
+let is_edge trigger =
+  Util.any_of (Isa.Trigger.Of_signal.is trigger) [ Rise; Fall; Edge ]
+;;
+
+let puts (event : _ Isa.Event.t) =
+  Util.any_of (Isa.Data_action.Of_signal.is event.data) [ Put; Put_inverse ]
+;;
