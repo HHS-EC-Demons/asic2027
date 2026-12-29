@@ -154,6 +154,10 @@ const LACKS = {
   "with a thread which breaks": (page) => page.route("**/grainworker.js*", (route) => route.fulfill({ contentType: "text/javascript", body: "throw new Error()" })),
   "without a loading picture": (page) => page.route("**/night-*", (route) => route.fulfill({ body: "" })),
   "with dots of a canvas hidden": (page) => page.addInitScript(() => (CanvasRenderingContext2D.prototype.getImageData = (x, y, w, h) => new ImageData(new Uint8ClampedArray(w * h * 4).fill(255), w, h))),
+  "with an empty picture in a thread": (page) => page.route("**/grainworker.js*", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: `const picture = createImageBitmap; self.createImageBitmap = () => picture(new ImageData(64, 64));${await answer.text()}` });
+  }),
 };
 for (const [what, lack] of Object.entries(LACKS)) {
   const page = await open(browser, 800, 600);
