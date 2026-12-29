@@ -23,6 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 BOARD = os.path.join(HERE, "..")
 sys.path.insert(0, BOARD)
 import checks  # noqa: E402
+import frames  # noqa: E402
 import pair  # noqa: E402
 
 CORES = os.cpu_count() or 4
@@ -68,8 +69,8 @@ def pace():
 
 
 def read(names):
-    """rows of both draws in raw logs, lines a person has to see, counts and seconds these took"""
-    rows, look, seen, took = {"": {}, "new ": {}}, [], collections.Counter(), collections.Counter()
+    """rows of both draws in raw logs, lines a person has to see, counts, seconds these took and what each draw came from"""
+    rows, look, seen, took, seeds = {"": {}, "new ": {}}, [], collections.Counter(), collections.Counter(), {}
     for name in names:
         with open(name) as f:
             for line in f:
@@ -85,22 +86,49 @@ def read(names):
                     rows[draw][int(n)] = pair.Row(n, code, verdict, levels, programs.replace("none", ""), why)
                     seen.update({draw + "noticed": int(noticed), draw + "planted": int(planted), draw + "apart": int(apart)})
                     if "wrong" in (verdict, levels) or apart == "1" or noticed != planted:
-                        look.append(line.strip()[:600])
+                        look.append(line.strip())
                 elif m := re.match(r"these protocols took ([\d.]+) s", words):
                     took[draw] += float(m[1])
+                elif m := re.match(r"protocols drawn from (\w+)", words):
+                    seeds[draw] = m[1]
                 elif " damaged, " in words:
                     seen.update({draw + "damaged": 1, draw + "wrong words": " wrong word and then " in words,
                                  draw + "and then right": words.endswith("and then right")})
                     if " wrong word and then " in words or not words.endswith("and then right"):
-                        look.append(line.strip()[:600])
+                        look.append(line.strip())
                 elif " stayed unnoticed, " in words or " wrong before any damage, " in words or "Error" in words:
-                    look.append(line.strip()[:600])
-    return rows, look, seen, took
+                    look.append(line.strip())
+    return rows, look, seen, took, seeds
+
+
+def named(fields, said, sent=None):
+    """words a host got as fields of a frame, or nothing if these make no frame"""
+    said, out = list(said), {}
+    for f in fields:
+        if f.name:
+            wide, n = f.bits > 16, pair.times(f, out if sent is None else sent)
+            told = f.times or f.value is None
+            if told and len(said) < n * (1 + wide):
+                return {}
+            out[f.name] = [said.pop(0) | (said.pop(0) << 16 if wide else 0) if told else f.value for _ in range(n)]
+    return {} if said else out
+
+
+def missed(text, line):
+    """a check of wrong words beside that of right ones, since a check which is equal for both can not notice a mistake"""
+    s = pair.Sheet(text)
+    heard, dues, got, due = ([int(w) for w in some.split(", ") if w] for some in re.findall(r"\[([\d, ]*)\]", line)[-4:])
+    what, fields, was, now = ("request", s.send, dues, heard) if heard != dues else ("answer", s.reply, due, got)
+    sent = None if what == "request" else named(s.send, dues)
+    sums = [[v for (v, _), f in zip(frames.words(s, fields, some), [f for f in fields for _ in some.get(f.name, [0])]) if not f.name]
+            for some in (named(fields, was, sent), named(fields, now, sent)) if some]
+    same = len(sums) == 2 and sums[0] == sums[1]
+    return f"{what}, {s.check.kind} of {s.check.bits} bits, " + ("equal for right and wrong words" if same else f"not equal, {sums}")
 
 
 def table(path, names):
     """a row for each protocol, and all which differ from rows we had"""
-    both, look, seen, took = read(names)
+    both, look, seen, took, seeds = read(names)
     draw = "new " if both["new "] else ""
     rows, was = both[draw], {} if draw else pair.rows(checks.asset("pair.csv").decode())
     with open(path, "w", newline="") as f:
@@ -109,7 +137,11 @@ def table(path, names):
         out.writerows(rows[n] for n in sorted(rows))
     count = collections.Counter((r.code, r.verdict, r.levels) for r in rows.values())
     print(f"{len(rows):,} protocols", *(f"{code} {verdict}, levels {levels}, {n}" for (code, verdict, levels), n in sorted(count.items())), sep="\n")
-    print(*look, sep="\n")
+    text = pair.protocols(checks.asset("invented/draw.py"), seeds[draw])[0]
+    for line in look:
+        print(line[:600])
+        if " wrong word and then " in line:
+            print("   ", missed(text(int(re.search(r"\] (?:new )?(\d+) ", line)[1])), line))
     print(dict(seen), f"and {took[draw] / 60:.2f} minutes on clocks of a board, without time a computer beside it needs")
     other = [n for n in rows if n in was and was[n] != rows[n]]
     print(len(was), "verdicts we had,", len(other), "other ones now", *other[:40])
