@@ -94,7 +94,7 @@ module tape (
       dt <= rec ? 17'd0 : dt1;
       if (rec) wr <= wr1;
       if (fresh) {turns, first} <= {1'b1, wr};
-      else if (rec & (wr == first)) turns <= 1'b0;
+      // turns stays high
       if (mark) begin
         on   <= 1'b1;
         sel  <= src;

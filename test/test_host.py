@@ -36,6 +36,8 @@ here:   jmp here
         assert await c.reg(tid, 0, 6) == [0x1234 + tid, 0x2345, 0x3456, 0x4567, 0x5678, 0x6789]
         assert await c.reg(tid, 11) == [tid]
         assert await c.reg(tid, 13) == [7]
+    for none in range(asm.SLOTS, 16):           # a slot which does not exist reads as slot 0
+        assert await c.reg(none, 0, 6) == await c.reg(0, 0, 6)
 
 
 @cocotb.test()
@@ -172,6 +174,7 @@ PROGRAMS = {
         fork SLOTS
         mov io, 0x6666
         do 16 stream { p: put }
+        mov io, 0x7777          # waits, since a first word is still going out
 here:   jmp here
 """,
     # one leaves levels, a word and a guard behind, and one checks for these
@@ -234,7 +237,7 @@ loop:   dec z, loop
 @cocotb.test()
 async def reset_in_mid_program(dut):
     """a reset clears all a host can read, whatever ran before"""
-    c = await fresh(dut)
+    c = await fresh(dut, worn=False)
     for again in range(2):
         assert await c.frame(8, read=7) == [0, 0, 0, 0xFF00, 0, 0x2027, 0x400]
         for tid in range(asm.SLOTS):
@@ -246,6 +249,7 @@ async def reset_in_mid_program(dut):
             await c.cycles(20)
         alive, solo, late, queues, irq, _, tape = await c.frame(8, read=7)
         assert (alive, solo, queues, irq) == ((1 << asm.SLOTS) - 1, 0, 0xFF08, 1) and late & 1 and tape & 0x200
+        assert (await c.reg(0, 5))[0] == 0x7777 and (await c.reg(0, 12))[0] & 3 == 1
         dut.rst_n.value = 0
         await c.cycles(3)
         dut.rst_n.value = 1

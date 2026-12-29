@@ -49,6 +49,13 @@
     if ($past(rst_n & wb_en & ((wb_dst == 4'd8) | (wb_dst == 4'd9)) & ~load))
       settings_make_edges : assert (ck_edge == (ck ^ $past(ck)));
 
+  // a blocked thread keeps what it waits for, and a failure leads to its handler
+  always @(posedge clk) if (f_past & rst_n & alive) begin
+    if ($past(x_here & x_wait)) block_is_noted : assert ((w == $past(x_kind)) & (wch == $past(x_ch)));
+    if ($past(alive & ~x_here & ~wake)) block_is_kept : assert ((w == $past(w)) & (wch == $past(wch)));
+    if ($past(x_here & x_toh)) handler_runs : assert (pc == $past(h));
+  end
+
   // a pull blocked beside a stream runs again once this stream has failed
   reg f_looked = 1'b0;
   always @(posedge clk) f_looked <= rst_n & rf & (f_looked | x_here);

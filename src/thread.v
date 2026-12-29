@@ -227,7 +227,7 @@ module thread #(
   wire go = run & fire0 & ~bad & ~gone & ~stale;
   assign refute = alive & (p_bad | (x_here & x_bad));
   wire live_on = refute & ~die;
-  wire fell = 1'b0;  // last of a family where every guess was wrong
+  wire fell = live_on & ~solo;  // last of a family where every guess was wrong
 
   // ---- next position ----
   wire it_end = ph | ~has_b;
@@ -348,7 +348,6 @@ module thread #(
       mode <= 14'd0;
       guard <= 7'd0;
       ago <= 17'd0;
-      hs <= H_EMPTY;
       {ls, lb, dv, doe, cv, coe, dd, cd, wv, ckd, ind, seen, swap} <= 13'd0;
       rc <= 3'd0;
     end else if (load) begin
