@@ -234,7 +234,7 @@ loop:   dec z, loop
 @cocotb.test()
 async def reset_in_mid_program(dut):
     """a reset clears all a host can read, whatever ran before"""
-    c = await fresh(dut)
+    c = await fresh(dut, worn=False)
     for again in range(2):
         assert await c.frame(8, read=7) == [0, 0, 0, 0xFF00, 0, 0x2027, 0x400]
         for tid in range(asm.SLOTS):
