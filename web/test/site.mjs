@@ -61,6 +61,16 @@ export async function start(page, name, url, file) {
   let go;
   const held = new Promise((done) => (go = done));
   await page.route((at) => at.pathname.endsWith(file), (route) => held.then(() => route.continue()));
+  // our thread tells when its grains are on our page, so one which gets no picture shows none
+  await page.addInitScript(() => {
+    const Old = Worker;
+    window.Worker = class extends Old {
+      constructor(...how) {
+        super(...how);
+        this.addEventListener("message", ({ data }) => (window.seen ||= data === "seen"));
+      }
+    };
+  });
   await page.goto(url, { waitUntil: "domcontentloaded" });
   const first = await state();
   await page.mouse.move(200, 300);
@@ -72,7 +82,7 @@ export async function start(page, name, url, file) {
   if (!(await page.evaluate(() => document.querySelector("#load b").offsetWidth && document.getAnimations().some((a) => a.playState === "running")))) fault(`${name} shows no light while loading`);
   const word = await page.innerText("#load");
   if (word !== "Loading") fault(`${name} says "${word}" while loading`);
-  const calm = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches), grains = await page.waitForSelector("#load canvas", { timeout: calm ? 500 : 60000 }).catch(() => null);
+  const calm = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches), grains = await page.waitForFunction((calm) => document.querySelector("#load canvas") && (calm || window.seen), calm, { timeout: calm ? 500 : 60000 }).catch(() => null);
   if (calm === Boolean(grains)) fault(`${name} ${calm ? "moves grains for a calm visitor" : "has no grains"} while loading`);
   if (then !== first) fault(`${name} went from ${first} to ${then} while loading`);
   go();
