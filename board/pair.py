@@ -258,7 +258,8 @@ class Talk:
         due, dues = told(self.s.reply, reply(self.s, sent, self.memory)), told(self.s.send, sent)
         parts = [dues[i:i + ROOM] for i in range(0, len(dues), ROOM)]
         for i, part in enumerate(parts):
-            while i and not self.one.took():
+            start = self.port.now()
+            while i and not self.one.took() and self.port.now() - start < self.wait:
                 self.port.sleep(self.port.gap / 10)
             last = i == len(parts) - 1
             self.one.frame([0x40] + [b for w in part for b in w.to_bytes(2, "big")], before=before if last else b"")
