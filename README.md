@@ -10,7 +10,8 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 |---|---|
 | 33 protocols we had no program for, with our source frozen | 33 of 33 work, `docs/protocols.md` |
 | 1,000 protocols drawn by a public lottery | 947 work in both roles, 50 stop at a timing limit, 3 are wrong, `docs/invented.md` |
-| UART, SPI, I2C, USB, Ethernet, JTAG, SWD, PS/2 and CAN on four wires in any order, with name, wires and rate unknown | one program names all nine, `programs/nine.s` |
+| UART, SPI, I2C, USB, Ethernet, JTAG, SWD, PS/2 and CAN on four wires in any order, with name, wires and rate unknown | one program names 850 of 864 right, 14 get no name and 0 a wrong one, in cases drawn after this program was final, `docs/signals.md` |
+| 320 recordings of real devices, made by other people | 195 right, 2 wrong and 123 without a name at first, then 212, 0 and 108 after tuning on all 320, `docs/signals.md` |
 | A silent debug port, flash and sensor on eight wires in random order | one program talks to all three and names each wire, `programs/probe.s` |
 | Low speed USB and 10BASE-T Ethernet on chip | a keyboard, a host and a node which answers ping |
 | An SPI flash with answers prepared before a command ends | 11.49 MHz, against 2.84 MHz with one thread |
@@ -18,7 +19,7 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 | Tiny Tapeout flow and precheck | pass at 60 MHz with 14 threads |
 | Circuits for three FPGA boards, read back from finished bitstreams and played in simulation | 26 of 30 checks pass, 4 need a real Raspberry Pi, and no board has run yet, `docs/board.md` |
 
-Hide a signal from this chip in your browser at https://asic2027.netlify.app/lab.html, or read about [architecture](docs/architecture.md), [instructions](docs/isa.md), our [assembler](docs/assembler.md) and [protocols](docs/protocols.md).
+Hide a signal from this chip in your browser at https://asic2027.netlify.app/lab.html, or read about [architecture](docs/architecture.md), [instructions](docs/isa.md), our [assembler](docs/assembler.md), [protocols](docs/protocols.md) and [benchmarks](docs/benchmarks.md) beside other designs.
 
 ## Install
 
