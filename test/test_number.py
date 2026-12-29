@@ -58,6 +58,19 @@ async def names_uart(dut, case):
 
 
 @cocotb.test()
+async def names_late(dut):
+    """a sender may stay silent for longer than all rounds take"""
+    c = await fresh(dut)
+    await c.run("number")
+    await Timer(6, "ms")
+    data = list(b"hi chip ") + drawn(DIGITS[7])
+    cocotb.start_soon(uart.send(lambda v: c.set_uio(2, v), data, 460800))
+    assert await verdict(c) == ("uart", 2, 460800, False)
+    assert await c.drain(1, len(data), tries=4000) == data
+    await named(c, 7)
+
+
+@cocotb.test()
 @cocotb.parametrize(other=range(len(OTHERS)))
 async def names_none(dut, other):
     c = await fresh(dut)
