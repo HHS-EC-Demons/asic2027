@@ -164,6 +164,7 @@ ask("diff out", """
         do 4 { p: put }
         do 1 { p: d0 ; p: dz }
         do 1 { p: dflip ; p: c0 }
+        do 1 { p: d0 c0 ; p: d1 c1 }
 """)
 ask("stuffed ones out", """
         wire out=uo0
