@@ -1612,6 +1612,7 @@ def mates(r):
                 early = f", time was over after {play.total('drawn'):,} of {len(numbers):,}, add --minutes {2 * r.minutes:g}"
                 break
             play.play(n)
+        r.log("these protocols took", round(r.port.now() - begin, 2), "s")
         play.again()
         play.show(pair.SHOWN)
         for n in r.rnd.sample(numbers, len(numbers)):
