@@ -152,7 +152,7 @@ def load_acorn(log, _, path):
         words = f.read().split()
     if any(w.startswith(("console=ttyAMA0", "console=serial0")) for w in words):
         raise line.Lost("kernel messages use serial line of this card, which could stop this computer, take another board")
-    if run(log, "fuser", "/dev/ttyAMA0")[0] == 0:
+    if run(log, "fuser", "-s", "/dev/ttyAMA0")[0] == 0:
         raise line.Lost("another visitor uses /dev/ttyAMA0, take another board")
     card = "/sys/bus/pci/devices/0001:01:00.0"
     if os.path.exists(card):
