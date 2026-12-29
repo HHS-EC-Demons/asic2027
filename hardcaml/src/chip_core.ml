@@ -596,3 +596,73 @@ module Make (Config : Config.S) = struct
       ; if_ (runs_now &: is_system Irq) [ irq <-- vdd ]
         @@ elif host.clear_irq [ irq <-- gnd ] []
       ];
+    (* tape *)
+    let pin = concat_msb [ tape.levels; wires.level.:[19, 16] |: ~:(wires.drive.:[19, 16]); pad_in ] in
+    Tape.O.Of_signal.assign
+      tape
+      (Tape.hierarchical
+         ~build_mode
+         scope
+         { clocking
+         ; pin = sel_bottom pin ~width:20
+         ; mark = on_tape &: ~:(lsb system.address)
+         ; heard = in_tape_time self
+         ; group = system.address.:[2, 1]
+         ; back = rewinds &: tape.marked
+         ; speed = system.address.:[3, 1]
+         ; hold = any_bit_set (per_slot (fun thread -> thread.hold))
+         ; looked = self.seen |: self.run
+         ; host =
+             { request = host_tape
+             ; write = host.write
+             ; address = lsbs host.address
+             ; data = host.data
+             }
+         });
+    (* write back *)
+    compile
+      [ m.valid
+        <-- (x.copy.value
+             |: (runs_now
+                 &: ((is_kind Compute &: ~:is_store)
+                     |: is_dec
+                     |: Util.any_of is_system [ Pull; Jump_and_link; Fork ])))
+      ; m.y_valid
+        <-- ((runs_now
+              &: is_kind Compute
+              &: Isa.Alu_op.Of_signal.is compute.op Crc
+              &: wide)
+             |: (x.copy.value &: (queue ==:. 2)))
+      ; m.loads <-- (is_load |: is_system Pull)
+      ; m.host <-- (x.valid.value &: x.host.value &: ~:(x.copy.value))
+      ; m.copy <-- x.copy.value
+      ; m.over <-- (io_is In &: ~:reads_io)
+      ; when_
+          x.valid.value
+          [ m.tid <-- tid
+          ; m.target
+            <-- (mux2 (is_system Fork) (zero 4)
+                 @@ Isa.Register.to_raw
+                      (Isa.Register.Of_signal.mux2 is_dec compute.source compute.target))
+          ; m.result
+            <-- (mux2 (is_system Fork) (zero 16)
+                 @@ mux2 (is_system Jump_and_link) (uextend after ~width:16) alu.r)
+          ; m.y <-- mux2 x.copy.value a alu.ry
+          ]
+      ];
+    (* host answers *)
+    let%hw_var memory_read = reg ~width:1 in
+    let%hw_var tape_read = reg ~width:1 in
+    let%hw_var done_ = reg ~width:1 in
+    let%hw_var valid = reg ~width:1 in
+    let%hw_var data = reg ~width:16 in
+    compile
+      [ memory_read <-- (host_goes &: (host.read |: host.pull))
+      ; tape_read <-- (tape.ack &: host.read)
+      ; done_ <-- (memory_read.value |: tape_read.value |: m.host.value)
+      ; when_ host_goes [ valid <-- (~:(host.pull) |: mux host_queue has_words) ]
+      ; when_ (tape.ack |: m.host.value) [ valid <-- vdd ]
+      ; when_ memory_read.value [ data <-- dmem.q ]
+      ; when_ tape_read.value [ data <-- tape.q ]
+      ; when_ m.host.value [ data <-- m.result.value ]
+      ];
