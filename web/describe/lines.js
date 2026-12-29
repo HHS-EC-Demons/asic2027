@@ -46,3 +46,157 @@ const pack = (bits, lowFirst) => bits.reduce((v, b, i) => v + (b << (lowFirst ? 
 const times = (list, n) => Array.from({ length: n }, () => list).flat();
 
 // a line code, b collects lines of a program
+class Line {
+  constructor(b, s, hear, talk) {
+    Object.assign(this, { b, s, hearOn: hear, talkOn: talk });
+    this.t = CLK / s.rate;
+    this.T = delay(this.t, "a bit");
+    this.low = !s.rest;
+    [this.rest, this.mark] = this.low ? ["d0", "d1"] : ["d1", "d0"];
+    this.lsb = s.lowFirst ? "lsb" : "";
+    this.watch = hear; // shows whether a line rests
+    this.setup();
+  }
+
+  // times of a code
+  setup() {}
+
+  // our chip counts whole clocks, a receiver stands a tenth of a unit and its clock error
+  whole(ours, wanted, unit) {
+    const off = Math.abs(ours - wanted), most = 0.1 * unit + this.s.error * wanted;
+    if (off > most) {
+      stop(`too fast, a level of ${fixed(wanted, 2)} clocks lasts ${ours} on our chip, `
+        + `which counts whole ones, and may be off by ${fixed(most, 2)}`);
+    }
+  }
+
+  // how far a sample moves in bits without a level change
+  drift(bits, whole) {
+    const off = bits * this.t * this.s.error + whole * Math.abs(this.T - this.t);
+    if (off > 0.3 * this.t) {
+      stop(`a clock error of ${fixed(this.s.error * 100, 2)} percent moves a sample `
+        + `${fixed(off / this.t, 2)} bits in ${fixed(bits + 0.5)} bits without a level change`);
+    }
+    return 0.3 * this.t - off;
+  }
+
+  // bits a frame may stay at rest, within and at its end, 0 if nobody knows
+  still() {
+    return [1, 1];
+  }
+
+  // ---- hearing ----
+  // mode while hearing, a line at rest looks high on ck
+  rx(more = [], want = this.want) {
+    return [this.lsb, want ? "inv_in" : "", this.low ? "inv_ck" : "", ...more, "tape"];
+  }
+
+  nrz() {
+    return [];
+  }
+
+  // line stays at rest so long, else this starts over at h, live looks at pads and not at tape
+  quiet(bits, live = false) {
+    const { b } = this, clocks = bits * this.t, watch = live ? this.watch.replace("tape", "uio") : this.watch;
+    b.wire({ in: watch, ck: watch });
+    b.mode(...this.rx(this.nrz(), this.low).filter((m) => m !== "tape" || !live));
+    const once = min(round(clocks), WINDOW);
+    b.set("p", once);
+    b.hear("do 1 { now: ; high: }", once, true);
+    const left = clocks - once;
+    if (left <= 1) return;
+    const n = ceil(left / min(0.4 * this.level * this.t, WINDOW));
+    b.set("p", round(left / n));
+    for (const k of chunks(n)) b.hear(`do ${k} { p: is1 }`, left * k / n, true);
+  }
+
+  // a differential code counts from level rest
+  settle() {
+    if (!this.nrz().length) return;
+    this.b.hear("do 1 { now: get }", 1);
+    this.b.op("mov y, io");
+  }
+
+  // clocks of a line our chip may play per clock while it catches up
+  speed() {
+    const room = this.room();
+    for (const s of [8, 4, 2, 1]) if (s + 1 <= room) return s;
+    return stop(`too fast, a sample stands ${fixed(max(room, 0), 1)} clocks from a level change and our program needs 2`);
+  }
+
+  // a constant as io holds it
+  number(value, n) {
+    return value ^ (this.turned ? (1 << n) - 1 : 0);
+  }
+
+  // moves n bits from io to y
+  heard(n) {
+    this.b.op("mov y, io");
+    if (this.turned) this.b.op(`xor y, ${(1 << n) - 1}`);
+  }
+
+  // an edge which has to come within a window, and one delay may be too short for that
+  edge(kind, window, act, clocks) {
+    const { b } = this, n = window ? this.parts(window) : 1;
+    if (window) b.set("q", ceil(window / n));
+    const got = n > 1 ? b.name("got") : "";
+    for (let i = 1; i < n; i++) {
+      const more = b.name("more");
+      b.op(`mov h, ${more}`);
+      b.hear(`do 1 { ${kind}: ${act}}`, 1);
+      b.op(`jmp ${got}`);
+      b.lines.push(`${more}:`);
+    }
+    if (n > 1) b.op(`mov h, ${b.handler}`);
+    b.hear(`do 1 { ${kind}: ${act}}`, clocks);
+    if (n > 1) {
+      b.lines.push(`${got}:`);
+      b.op(`mov h, ${b.handler}`);
+    }
+  }
+
+  // clocks after a last event when a next edge should come
+  due() {
+    return [];
+  }
+
+  // a window falls into delays, and no edge should come as one delay follows another
+  parts(window) {
+    const n = ceil(window / LONGEST);
+    const room = (n) => {
+      const all = [];
+      for (let k = 1; k < n; k++) for (const at of this.due()) all.push(Math.abs(k * window / n - at));
+      return all.length ? min(...all) : this.t;
+    };
+    for (let k = n; k < n + 8; k++) if (room(k) > 0.2 * this.t) return k;
+    return n;
+  }
+
+  // y gets n bits one by one, its highest bit in use counts
+  slowly(n, kind, window, sample, clocks) {
+    const { b } = this;
+    const one = () => {
+      this.edge(kind, window, sample ? "" : "get ", clocks);
+      if (sample) {
+        const k = ceil(sample / LONGEST);
+        b.set("p", round(sample / k));
+        for (const c of chunks(k - 1)) b.hear(`do ${c} { p: }`, 1);
+        b.hear("do 1 { p: get }", 1);
+      }
+      b.op("shl y, 1", "or y, io");
+    };
+    b.op("mov y, 1");
+    const top = b.name("bit"), outer = b.path;
+    b.path = [];
+    b.lose("p", "q");
+    b.lines.push(`${top}:`);
+    one();
+    b.op(`bclr y, ${min(n, 15)}, ${top}`);
+    b.path = [...outer, ...times(b.path, min(n, 15))];
+    if (n === 16) one();
+    else b.op(`and y, ${(1 << n) - 1}`);
+    if (this.s.lowFirst) b.op(`rev y, y, ${n}`);
+  }
+
+  // delays while bits come in
+  ready() {}
