@@ -21,6 +21,7 @@ export const QUICK = 11, EASY = 28; // least milliseconds from one picture to a 
 const STRONG = 3, GOOD = 8, FAIR = 14, SLOW = 45;
 const DOTS = 6e6; // most dots of one picture, a very large screen gets fewer for each of its own
 export const WASH = 3; // seconds paint runs from our die over our board, then our whole picture is there
+const REACH = 0.4; // and seconds until this paint gets to our row of lamps
 
 // soft lamps around our table, seen only as reflections
 function sky(renderer) {
@@ -77,6 +78,7 @@ export class Room {
   #dirty = false;
   follow = 12; // how fast our camera follows its goal, nearly there after 5 / 12 seconds
   back = 6; // and how fast our board turns back after a drag
+  power = 1; // light of our lamps before paint comes, test/still.mjs draws a picture without any
 
   // tell hears which part of us is ready
   constructor(canvas, { gl, calm, tell }) {
@@ -372,11 +374,12 @@ export class Room {
     if (tilts) this.tilt = clamp(this.tilt + (e.clientY - from[1]) * 0.003, -0.5, 0.35);
   }
 
-  // what each thread does lights its cells and its lamp, cells follow slowly, so quick rounds never flash
+  // what each thread does lights its cells and its lamp, cells follow slowly, so quick rounds never flash,
+  // and all of these are lit once our page is loaded, as base.css shows until then
   glow(dt, thread) {
-    const soft = this.calm ? 1 : 1 - Math.exp(-dt * 6);
+    const soft = this.calm || !this.alive ? 1 : 1 - Math.exp(-dt * 6), first = this.wet < WASH ? this.power * clamp((REACH + 0.2 - this.wet) / 0.3) : 0;
     for (let i = 0; i < SLOTS; i++) {
-      const [light, spark, glory] = thread(i);
+      const [light, spark, glory] = first ? [first, 0, first * 0.2] : thread(i);
       this.slots.value[i].set(light, spark, glory);
       this.soft.value[i].lerp(this.slots.value[i], soft);
       this.lamps.set(i, light, spark, glory);
@@ -392,7 +395,7 @@ export class Room {
   }
 
   draw() {
-    this.lens.render(this.scene, this.camera, { focus: this.far, open: this.pose.blur, shine: 0.55, wet: this.wet / WASH });
+    this.lens.render(this.scene, this.camera, { focus: this.far, open: this.pose.blur, shine: 0.55, wet: this.wet / WASH, power: this.power });
   }
 
   // seconds since our last picture, none if a next one comes too early or nobody looks
