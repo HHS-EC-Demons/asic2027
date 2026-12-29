@@ -35,3 +35,31 @@ Five programs play any part whose answers come from a host, [spi_device.s](../pr
 - A case plays typical traffic of a part and not all of its commands.
 - Ten cases run faster than their protocol, `dcf77` 5,000 times, and sigrok gets a matching sample rate.
 - Four decoders say no words of their own here, but hand bits to a next one.
+
+## Faults of decoders
+
+We found these while our own traffic looked right, and our cases go around each one.
+
+| Decoder | Fault |
+|---|---|
+| `rfm12` | stops at a frequency and at a sync pattern, since it reads a third byte of two and a name nobody set, and prints 0 dB as 0B |
+| `jtag_ejtag` | tells what a control scan held only when a next scan ends, so our host reads this register twice each time |
+| `amulet_ascii` | stops at each read command, since a name in it was never set |
+| `lm75` | takes each byte for register 0, and reads temperatures below zero as large ones |
+| `mxc6225xu` | stops at registers 4 and above |
+| `mlx90614` | wants a second start with a write bit, where this part gets a read bit |
+
+## All decoders
+
+| Decoder | Reads | Test | Cases | Words |
+|---|---|---|---|---|
+| `ac97` | Audio Codec '97 | [ac97](../test/test_ac97.py) | 1 | 41 |
+| `ad5626` | Analog Devices AD5626 | [catalogue](../test/test_catalogue.py) | 1 | 3 |
+| `ad79x0` | Analog Devices AD79x0 | [catalogue](../test/test_catalogue.py) | 1 | 13 |
+| `ade77xx` | Analog Devices ADE77xx | [catalogue](../test/test_catalogue.py) | 1 | 5 |
+| `adf435x` | Analog Devices ADF4350/1 | [catalogue](../test/test_catalogue.py) | 1 | 17 |
+| `adns5020` | Avago ADNS-5020 | [catalogue](../test/test_catalogue.py) | 1 | 9 |
+| `adxl345` | Analog Devices ADXL345 | [catalogue](../test/test_catalogue.py) | 1 | 22 |
+| `am230x` | Aosong AM230x/DHTxx/RHTxx | [dht](../test/test_dht.py) | 1 | 16 |
+| `amulet_ascii` | Amulet LCD ASCII | [catalogue](../test/test_catalogue.py) | 1 | 22 |
+| `arm_etmv3` | ARM Embedded Trace Macroblock v3 | [catalogue](../test/test_catalogue.py) | 1 | 20 |
