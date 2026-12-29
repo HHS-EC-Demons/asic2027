@@ -241,7 +241,7 @@ Simulation has already played these 1,000 protocols, so with `--draw` this check
 |---|---|
 | Lottery | [drand](https://drand.love) quicknet, [round 35269012](https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/35269012), due December 30, 2026, 06:00:00 UTC |
 | Protocols | all 1,000 which [`draw.py`](../invented/draw.py) makes from randomness of this round, in order from 0 to 999 |
-| Frozen | one packed file holds chip, compiler, generator and script, and its sha256 gets into this table before this round is out |
+| Frozen | `bench_pair.pyz` of [run 52636578269](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52636578269) holds chip, compiler, generator and script of commit [9662a17](https://github.com/HHS-EC-Demons/asic2027/commit/9662a172eaae8a2e87159759b6b108c920c7e77d), 799,721 bytes with sha256 `db7206711e19b44d9d99cd6d3e05195d9195a0b9f56ed9bfb69db3761edc9af1`, and nothing in this file changes before a visit |
 | Simulation | neither simulation nor compiler gets this number before a real board plays, and afterwards simulation plays all 1,000 too |
 | Order | our old 1,000 come first, then this draw, then damaged messages, and if a visit is too short it loses damaged messages and then highest numbers |
 | Tries | a first run on hardware in which a protocol of this draw plays is our only one, and we publish its log whatever comes out |
