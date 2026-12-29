@@ -399,6 +399,9 @@ def blame(rules, wrong, differs):
             continue
         seen.add(kind)
         every = left = sorted(set(rules.now.values()))
+        if differs([n], every):
+            print("  ", n, "differs by a level both chips may hold apart", flush=True)
+            continue
         while len(left) > 1:
             half = left[:len(left) // 2], left[len(left) // 2:]
             smaller = [h for h in half if differs([n], set(every) - set(h))]
@@ -433,6 +436,20 @@ def always(rules):
         return same(names(gold), always=([("s.", gold)], {"ends": [(f"s.{ends}", 0)]}), true=([], {"ends": []}))
     finally:
         gold.want = kept
+
+
+def narrow(rules):
+    """registers which only ever hold one level in random states our rules allow, so a rule may ask for too much"""
+    roll, some, seen = random.Random(2), 0, {f"{flop}.now": 0 for flop in rules.net.flops} | {name: 0 for name in rules.own.values()}
+    for _ in range(4):
+        inputs = rules.tries(roll)
+        fine = rules.net.run(inputs, EVERY, rules.true)[rules.true]
+        some += fine.bit_count()
+        for name in seen:
+            seen[name] |= bool(inputs[name] & fine) | bool(~inputs[name] & fine) << 1
+    print(some, "of", 4 * TRIES, "random states follow our rules", flush=True)
+    up = {f"{flop}.now" for flop in (*rules.up, rules.home[BEGUN])}
+    return [name for name, levels in seen.items() if levels != 3 and name not in up]
 
 
 def early(rules, twin):
@@ -552,6 +569,8 @@ def main(part=0, parts=1):
     if not always(rules):
         sys.exit("FAIL a rule may stop to hold")
     print("PROVED rules on states hold from reset on", flush=True)
+    if few := narrow(rules):
+        sys.exit(f"FAIL {len(few)} registers hold one level only wherever our rules hold, {group(few)}")
     twin, rules.tell = ready(mutants.SRC), True
     todo = sorted(n for n in twin.want if not n.endswith(".reset"))
     todo = todo[len(todo) * part // parts:len(todo) * (part + 1) // parts]
