@@ -5,6 +5,7 @@ on:
   push:
     branches: [board]
     paths: [.github/workflows/repack.yaml]
+  workflow_dispatch:
 
 permissions:
   contents: read
