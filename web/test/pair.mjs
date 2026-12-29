@@ -68,6 +68,9 @@ if (part === "flip") for (const code of rest) await flip(code);
 else {
   const [first = 0, seconds = 60] = rest.map(Number);
   for (const code of Object.keys(CODES)) await talk(`our example in code ${code}`, { text: change(EXAMPLE, "code", code) });
+  // a second host reads 40 words for a while after a short answer
+  const long = EXAMPLE.replace(/^send .*$/m, "send    word:12*40").replace(/^reply .*$/m, "reply   after 3..9 status:4=1").replace(/^check .*\n/m, "");
+  await talk("a long request", { text: long });
   for (let i = first; performance.now() < seconds * 1000; i++) await talk(`language ${i}`, { draw: `test ${i}`, seed: i });
   console.log(`${count.languages} languages with ${count.messages} messages and ${count.levels} level changes, ${count.limits} beyond our chip`);
 }
