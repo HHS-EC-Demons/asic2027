@@ -382,9 +382,10 @@ def whole(pack, where, board, number, commit):
                        capture_output=True, text=True, timeout=60)
     print(p.stdout, p.stderr)
     logs = [n for n in os.listdir(where) if re.fullmatch(rf"bench_{board}_\d{{8}}_\d{{6}}\.log", n)]
-    with open(os.path.join(where, logs[0])) as f:
+    with open(os.path.join(where, max(logs))) as f:
         print(f.read())
-    assert p.returncode == 0 and "1 passed" in p.stdout and seen.count(b"V") == 1
+    # one hello at its start, and one before wires go back
+    assert p.returncode == 0 and "1 passed" in p.stdout and seen.count(b"V") == 2 and seen[-1] == b"X", (p.returncode, seen[-9:])
     return [re.sub(r"/\S+\.bit", "FILE", w) for w in words(where)]
 
 
