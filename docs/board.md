@@ -1,6 +1,6 @@
 # FPGA bench
 
-`board/` builds our unchanged chip with all 14 slots for three FPGA boards. One file per board holds a bitstream, our programs and a script, which loads this chip, runs up to 31 physical checks, saves a raw log, draws recorded levels with decoded bytes and prints one table. Four lamps on each board show every name and digit in binary, with 1 to 9 for `uart`, `spi`, `i2c`, `usb`, `ethernet`, `jtag`, `swd`, `ps2` and `can`, or 0 for no name, and with 10 for a drawing which is no digit and 15 for no answer.
+`board/` builds our unchanged chip with all 14 slots for three FPGA boards. One file per board holds a bitstream, our programs and a script, which loads this chip, runs up to 32 physical checks, saves a raw log, draws recorded levels with decoded bytes and prints one table. Four lamps on each board show every name and digit in binary, with 1 to 9 for `uart`, `spi`, `i2c`, `usb`, `ethernet`, `jtag`, `swd`, `ps2` and `can`, or 0 for no name, and with 10 for a drawing which is no digit and 15 for no answer.
 
 Our chip first ran on hardware on December 29, 2026, at 60 MHz on a public Acorn, where 14 of 30 checks passed, 4 failed, 1 hung, 4 never started and 7 had no part there, as our [raw log](bench/bench_acorn_20261229_053534.log) shows. [Causes and repairs](#first-run-on-hardware) of all misses are known, but only a second run can prove these repairs on hardware. Other results on this page come from simulation, and line 1 of each raw log says HARDWARE or SIMULATION. Before a simulation starts, [`readback.py`](../board/sim/readback.py) turns each finished bitstream back into a circuit, bit by bit with [prjxray's database](https://github.com/openXC7/prjxray-db), so our checks run on exactly those bits a board gets.
 
@@ -135,8 +135,34 @@ python3 bench_basys3.pyz --find
 | `linux-eeprom` | Linux driver `at24` takes `i2c_eeprom` for a 24c02 and writes 32 bytes | not simulated | never started |
 | `linux-1wire` | Linux driver `w1_therm` reads 21.5 degrees from `ds18b20` | not simulated | never started |
 | `linux-dht` | Linux driver `dht11` reads 21.5 degrees from `dht22_sensor` | not simulated | never started |
+| `lottery` | `nine` gives same answers as in simulation for [thousands of hidden devices](#hidden-devices-on-a-real-fpga) | 27 of 27 answers equal | newer than this run |
 
 A check without its part is skipped. So `phy` needs an Arty, `ps2` a Basys 3, `usb` one of both, `i2c`, `eeprom`, `capture`, `linux-eeprom`, `linux-1wire` and `linux-dht` a Raspberry Pi on our wires, and `spi`, `flash-copy`, `jtag`, `listen` and `swd` an Arty in Chicago.
+
+## Hidden devices on a real FPGA
+
+`lottery` plays devices of our [larger blind test](signals.md#larger-blind-test) into our chip on a real FPGA, and compares each answer with a simulation of equal levels and equal delays. We fixed these rules before any run of this check on hardware.
+
+| Part | Fixed before |
+|---|---|
+| Devices | 8,640 rows of [blind_lottery.csv](signals/blind_lottery.csv), drawn by a public lottery after `programs/nine.s` was final |
+| Order | turns of 36 devices, four of each protocol, shuffled by seed of a run |
+| End | after 8 minutes, or as many as `--minutes` says, and always at an end of a turn |
+| Levels | a computer beside this board makes levels of each device from its seed, and a device whose levels have another hash than in our simulation is not played and fails this check |
+| Pins | two wires of each device pass both real pins of an Acorn and two stay inside its FPGA, as in `played`. Clock and select go first, then data, then free wires, but `ethernet` data stays inside, since half a bit lasts 3 clocks there and a fall comes 1 clock late |
+| Delays | a fall took one clock longer than a rise through a real pin of our first Acorn, but only through one of two pins of our second one. So this check first plays 100 falls and 100 rises on all four wires, and our chip's own tape tells how many clocks later each pin gives a rise and a fall. Our simulation played all devices with nine such pairs of delays, and answers count against those of this board |
+| Length | levels end 0.1 ms after a name came in simulation, or after 4,096 changes without a name, since our player holds no more |
+| Start | our chip gets a reset before each device, and `nine.s` starts 5 µs before its first level |
+
+| Count | Meaning |
+|---|---|
+| right | protocol, each wire and polarity are as sent, and a rate is within 3% |
+| wrong | any other name |
+| no name | none came until 1.3 ms after last levels, also where our player was full too soon for a name |
+| equal | name, wires, rate, count of words and a hash of all words are as in simulation with delays of this board |
+| different | any other answer, and our log then keeps all of its words |
+
+This check passes only if all answers are equal. A device plays again without a count if our serial line loses bytes of an answer, and our log counts how often. First ten devices with a different answer play once more at an end, so our log also has all levels on our bridge and a last 512 changes on our chip's own tape, but only first answers count. `expect.py again` then plays exactly these levels in simulation, which shows whether late edges alone explain a difference.
 
 ## First run on hardware
 
@@ -163,6 +189,7 @@ A second run has to answer these points.
 | a real bench with nobody else gives `look free` | `--look` |
 | both repaired programs name real senders after any silence | `names`, `digits` |
 | all 36 senders get a name through real pads | `pads`, `played` |
+| thousands of hidden devices get equal answers on hardware and in simulation | `lottery` |
 | bytes sent after a name are right at 1,200, 2,400 and 4,800 baud | `nine` |
 | a Raspberry Pi decodes bytes of our chip without help of our recorder | `capture` |
 | Linux drivers take our chip for real parts | `linux-eeprom`, `linux-1wire`, `linux-dht` |
