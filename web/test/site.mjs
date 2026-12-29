@@ -42,10 +42,10 @@ export async function open(browser, width, height, { quiet = /^$/, card = true, 
     HTMLCanvasElement.prototype.getContext = function (kind, how) { return get.call(this, kind, how && { ...how, failIfMajorPerformanceCaveat: false }); };
     WebGL2RenderingContext.prototype.getExtension = function (name) { return name === "WEBGL_debug_renderer_info" ? null : getExtension.call(this, name); };
   });
-  // without a GPU a first picture may take longer than our page gives it, and so may our grains, loading.js has both of these numbers
+  // without a GPU a first picture may take longer than our page gives it, and so may our grains, loading.js has all of these numbers
   await page.addInitScript(() => {
     const wait = window.setTimeout;
-    window.setTimeout = (go, ms, ...more) => wait(go, { 1100: 110000, 15000: 150000 }[ms] ?? ms, ...more);
+    window.setTimeout = (go, ms, ...more) => wait(go, { 600: 60000, 1100: 110000, 1500: 150000, 15000: 150000 }[ms] ?? ms, ...more);
   });
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && !quiet.test(m.text()) && fault(`console ${m.text()}`));
   page.on("pageerror", (e) => fault(`page ${e.message}`));

@@ -15,6 +15,7 @@
 html { scrollbar-gutter: stable; } /* nothing moves aside once our page opens */
 .loading { overflow: hidden; }
 header { position: relative; }
+header > a { position: relative; z-index: 2; } /* our name stays above our loading board, while all else shows as this leaves */
 noscript { position: static; }
 
 nav button { background: none; color: inherit; font-size: inherit; line-height: 1.4; }
