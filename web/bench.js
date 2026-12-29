@@ -9,7 +9,7 @@ import { Word } from "./letters.js";
 import { SHARED } from "./owner.js";
 import { carry } from "./parts.js";
 import { Ring } from "./ring.js";
-import { EASY, QUICK, Room, WASH } from "./room.js";
+import { EASY, QUICK, Room, SPREAD } from "./room.js";
 import { RAD, between, clamp, lens, mix, shot } from "./shots.js";
 import { HIDDEN, back, beside, covers, turned, view, wrap } from "./spots.js";
 import { COLUMNS } from "./story.js";
@@ -464,8 +464,8 @@ export class Bench extends Room {
     const pace = this.calm ? Infinity : dt, f = this.calm ? 1 : 1 - Math.exp(-dt * 11), height = dots * this.part;
     this.light += dt * this.flow;
     // our lid stays off until paint has left our die, opens a crack below a pointer and goes away once our chip is chosen
-    const wave = this.ripple(dt, !this.shut && this.wet >= WASH && !one && !over);
-    const off = this.wet < WASH * 0.55 || one === main ? 1 : over === main ? 0.42 : wave * 0.3, was = this.lid ?? off;
+    const wave = this.ripple(dt, !this.shut && this.spread >= SPREAD && !one && !over);
+    const off = this.spread < SPREAD * 0.55 || one === main ? 1 : over === main ? 0.42 : wave * 0.3, was = this.lid ?? off;
     this.cover(clamp(off, was - pace / LIFT, was + pace / LIFT));
     if (this.lid) die.act(dt, height, camera);
     chip.wires.act(pace, camera, this.far);
@@ -486,7 +486,7 @@ export class Bench extends Room {
       if (!more && thing !== one) busy.delete(thing);
     }
     // new words come once old ones are gone, so two sentences never cross
-    const start = !this.shut && this.wet >= WASH, now = one ? words[set] : title, old = [...words.flat(), ...title].filter((word) => !now.includes(word));
+    const start = !this.shut && this.spread >= SPREAD, now = one ? words[set] : title, old = [...words.flat(), ...title].filter((word) => !now.includes(word));
     for (const word of old) word.show(false, pace);
     const free = start && !flight && !old.some((word) => word.mesh.visible);
     for (const word of now) word.show(free, pace);
@@ -576,8 +576,8 @@ export class Bench extends Room {
       if (this.idle > 0.4) this.rest();
       return;
     }
-    if (this.wet < WASH) {
-      this.wet += dt * (this.held || this.one ? 4 : 1);
+    if (this.spread < SPREAD) {
+      this.spread += dt * (this.held || this.one ? 4 : 1);
       this.idle = 0;
     }
     if (this.flight) {

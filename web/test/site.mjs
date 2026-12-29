@@ -86,7 +86,7 @@ export function dusk() {
     Object.assign(stage, { waits: false, scroll: 0, story: null, reel: null, heard: false, t: 0 });
     stage.sender.show({ strokes: [], n: 0 });
   }
-  Object.assign(stage ?? bench, { shut: true, wet: 0 });
+  Object.assign(stage ?? bench, { shut: true, spread: 0 });
 }
 
 // nothing may stick out sideways and no text may be smaller than 12 px

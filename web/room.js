@@ -20,7 +20,7 @@ export const QUICK = 11, EASY = 28; // least milliseconds from one picture to a 
 // milliseconds of a first picture with few dots, a card at rest is up to three times slower than one at work, so these are rough
 const STRONG = 3, GOOD = 8, FAIR = 14, SLOW = 45;
 const DOTS = 6e6; // most dots of one picture, a very large screen gets fewer for each of its own
-export const WASH = 3; // seconds paint runs from our die over our board, then our whole picture is there
+export const SPREAD = 3; // seconds paint runs from our die over our board, then our whole picture is there
 const REACH = 0.4; // and seconds until this paint gets to our row of lamps
 const GLIDE = 1.6; // seconds from our loading picture to what a page shows first, if its camera starts elsewhere
 
@@ -83,7 +83,7 @@ export class Room {
 
   // tell hears which part of us is ready
   constructor(canvas, { gl, calm, tell }) {
-    Object.assign(this, { canvas, calm, tell, turn: 0, tilt: 0, spin: 0, held: false, hold: 0, wet: calm ? WASH : 0 });
+    Object.assign(this, { canvas, calm, tell, turn: 0, tilt: 0, spin: 0, held: false, hold: 0, spread: calm ? SPREAD : 0 });
     this.shut = true; // one picture stands still until our whole page is loaded
     const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, context: gl }); // our lens holds all depth
     renderer.capabilities.getMaxAnisotropy(); // costs nothing now, and later up to 60 ms once a card is at work
@@ -172,7 +172,7 @@ export class Room {
     if (cost > FAIR) moving.sharp *= clamp(Math.sqrt(FAIR / cost), 0.7, 1);
     if (cost > SLOW) { // pictures come only when a visitor moves something
       this.calm = true;
-      this.wet = WASH;
+      this.spread = SPREAD;
     }
     if (cost > 3 * SLOW) { // no real graphics card at all
       this.most *= moving.sharp;
@@ -340,7 +340,7 @@ export class Room {
 
   look(dt) {
     // one step after another makes a spring without a bounce, it starts as softly as it lands
-    const { night, wet } = this, aim = this.goal(), goal = night && wet < GLIDE ? between(night, aim, ease(wet / GLIDE)) : aim;
+    const { night, spread } = this, aim = this.goal(), goal = night && spread < GLIDE ? between(night, aim, ease(spread / GLIDE)) : aim;
     const f = this.calm || !this.pose ? 1 : 1 - Math.exp(-dt * this.follow);
     this.lead = f < 1 ? between(this.lead, goal, f) : goal;
     this.pose = f < 1 ? between(this.pose, this.lead, f) : goal;
@@ -365,7 +365,7 @@ export class Room {
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     this.far = far;
-    this.steady = this.wet >= WASH && seat.set(px, py, pz).distanceTo(camera.position) < far * 1e-4 && Math.abs(open - camera.fov) < 0.01;
+    this.steady = this.spread >= SPREAD && seat.set(px, py, pz).distanceTo(camera.position) < far * 1e-4 && Math.abs(open - camera.fov) < 0.01;
   }
 
   // a hand moved from one place to another and turns our board as far, a fast one throws it
@@ -379,7 +379,7 @@ export class Room {
   // what each thread does lights its cells and its lamp, cells follow slowly, so quick rounds never flash,
   // and all of these are lit once our page is loaded, as base.css shows until then
   glow(dt, thread) {
-    const soft = this.calm || !this.alive ? 1 : 1 - Math.exp(-dt * 6), first = this.wet < WASH ? this.power * clamp((REACH + 0.2 - this.wet) / 0.3) : 0;
+    const soft = this.calm || !this.alive ? 1 : 1 - Math.exp(-dt * 6), first = this.spread < SPREAD ? this.power * clamp((REACH + 0.2 - this.spread) / 0.3) : 0;
     for (let i = 0; i < SLOTS; i++) {
       const [light, spark, glory] = first ? [first, 0, first * 0.2] : thread(i);
       this.slots.value[i].set(light, spark, glory);
@@ -397,7 +397,7 @@ export class Room {
   }
 
   draw() {
-    this.lens.render(this.scene, this.camera, { focus: this.far, open: this.pose.blur, shine: 0.55, spread: this.wet / WASH, power: this.power });
+    this.lens.render(this.scene, this.camera, { focus: this.far, open: this.pose.blur, shine: 0.55, spread: this.spread / SPREAD, power: this.power });
   }
 
   // seconds since our last picture, none if a next one comes too early or nobody looks
