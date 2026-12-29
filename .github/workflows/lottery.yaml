@@ -10,8 +10,10 @@ on:
   workflow_dispatch:
     inputs:
       what:
-        description: base for new answers to all devices, pins for those which other delays of real pins change, every for both, align for clocks of our start
+        description: base for new answers to all devices, pins for those which other delays of real pins change, every for both, align for clocks of our start, why for causes of other names
         default: every
+      parts:
+        description: for why, number of a run which made pins
 
 concurrency:
   group: lottery-${{ github.ref }}-${{ github.event_name }}
@@ -120,8 +122,33 @@ jobs:
           python3 -B board/sim/expect.py align
           python3 -B board/sim/expect.py fits 3
 
+  why:          # names which no edge explains, once more in our blind test's own player while its host reads at other clocks
+    if: github.event_name == 'workflow_dispatch' && inputs.what == 'why'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get install -y -qq python3-numpy > /dev/null
+      - run: gh run download ${{ inputs.parts }} -D parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: python3 -B board/sim/expect.py table lottery.csv parts/*/*.csv && sha256sum lottery.csv
+      - run: |
+          sed -i 's/^  started = now;/&\n  if (getenv("LATER")) ticks(atoi(getenv("LATER")));/' signals/play.cpp
+          grep -A 1 "started = now;" signals/play.cpp
+          signals/build.sh
+          /usr/bin/python3 -B -c '
+          import sys
+          sys.path[:0] = ["signals", "tools"]
+          import readers, replay
+          open("frames", "w").write(replay.frames(readers.READERS["nine"], None))'
+      - run: python3 -B board/sim/expect.py why signals/obj/play frames parts/*/*.csv
+
   play:
-    if: github.event_name == 'workflow_dispatch' && inputs.what != 'align'
+    if: github.event_name == 'workflow_dispatch' && inputs.what != 'align' && inputs.what != 'why'
     runs-on: ubuntu-26.04
     timeout-minutes: 240
     strategy:
