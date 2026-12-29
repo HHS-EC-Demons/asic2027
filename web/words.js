@@ -1,6 +1,8 @@
 // what our page says, each sentence lies where its scene happens and only one is out
 import { Roof } from "./die.js";
+import { PROOF } from "./form.js";
 import { Word, drape } from "./letters.js";
+import { READ, RIGHT } from "./read.js";
 
 const LID = [0, 0, 5, 5, 0.63]; // our chip as one box
 const GENTLE = 0.45; // small letters need softer hills, or single towers stick out of these
@@ -17,15 +19,17 @@ const SAYS = {
   naming: [["Wrong numbers drop out until one is left", 0.09], ["Wrong numbers\ndrop out until\none is left", 0.13]],
   none: [["No number fits, so all ten drop out", 0.09], ["No number fits,\nso all ten\ndrop out", 0.13]],
   answering: [["Your drawing and our chip's answer", 0.34], ["Your drawing and\nour chip's answer", 0.62]],
+  acting: [["FPGA", 0.9], ["FPGA", 0.9]],
+  reading: [[`A real board acted as our chip\nand read ${RIGHT} of ${READ.length} drawings`, 0.58], [`A real board\nacted as our chip and\nread ${RIGHT} of ${READ.length} drawings`, 0.62]],
   ending: [["We designed this\nfor a Jane Street\ncontest, and about\nfour winners\nbecome real chips", 0.53], ["We designed this\nfor a Jane Street\ncontest, and about\nfour winners\nbecome real chips", 0.53]],
 };
 
 export class Words {
   constructor(scene, die, last) {
     this.die = die;
-    for (const [name, [[, em]]] of Object.entries(SAYS)) this[name] = new Word(scene, "", { em, deep: 0, flat: ["draw", "number", "what", "answering", "ending"].includes(name) });
+    for (const [name, [[, em]]] of Object.entries(SAYS)) this[name] = new Word(scene, "", { em, deep: 0, flat: !["listening", "arriving", "naming", "none"].includes(name) });
     this.title = [this.draw, this.number, this.what];
-    this.all = [this.title, [this.listening], [this.arriving], [last], [this.naming], [this.answering], [this.ending]];
+    this.all = [this.title, [this.listening], [this.arriving], [last], [this.naming], [this.answering], [this.acting, this.reading], [this.ending]];
     this.every = [...this.all.flat(), this.none];
     this.sheet = drape([LID], [-7, -7, 14, 14], 0.05, 0.7);
     this.rides = new Map(); // words on our die, each with its place and a roof below
@@ -48,7 +52,7 @@ export class Words {
       this[name].write(text);
       this[name].size(em, em * 0.1);
     }
-    const { draw, number, what, listening, arriving, naming, none, answering, ending } = this;
+    const { draw, number, what, listening, arriving, naming, none, answering, acting, reading, ending } = this, { x } = PROOF;
     // our greeting lies on bare board, on a phone our wires run between its two halves
     const [from, to, front] = tall ? [-1.02, 0.96, 5.12] : [-1.25, -0.93, 8.7];
     draw.lay(this.at(from, front, 1), () => BARE);
@@ -57,6 +61,8 @@ export class Words {
     ending.lay({ x: -2.25, z: 2 }, () => LID[4]); // our last view looks from our board's front in any window
     listening.lay(tall ? this.at(0, 2.2, 0.5) : this.at(-2.25, 2.1), this.sheet);
     answering.lay(tall ? this.at(0, -11.9, 0.5) : this.at(10.2, 2.7, 0.5), () => BARE);
+    acting.lay(tall ? { x: x + 1.6, z: 1.9, part: 0.5 } : { x: x - 4.9, z: -0.5, part: 0.5 }, () => 0.5);
+    reading.lay(tall ? { x: x - 3.6, z: 5.85 } : { x: x - 6.7, z: 3.3 }, () => 0.004);
     this.ride(arriving, tall ? this.at(-0.6, 1.62) : this.at(-0.7, 0.62));
     for (const word of [naming, none]) this.ride(word, tall ? this.at(0, 1.53, 0.5) : this.at(-0.75, 0.62));
   }
