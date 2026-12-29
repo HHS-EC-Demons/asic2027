@@ -21,7 +21,7 @@ export const QUICK = 11, EASY = 28; // least milliseconds from one picture to a 
 const STRONG = 3, GOOD = 8, FAIR = 14, SLOW = 45;
 const DOTS = 6e6; // most dots of one picture, a very large screen gets fewer for each of its own
 export const SPREAD = 2; // seconds light spreads from our die over our board, then our whole picture is there
-const REACH = 0.7; // and seconds until this light gets to our row of lamps
+const PAST = 0.95; // seconds until this light is past our row of lamps, then each lamp goes out by itself, one after another
 const GLIDE = 0.8; // seconds from our loading picture to what a page shows first, if its camera starts elsewhere
 
 // soft lamps around our table, seen only as reflections
@@ -377,10 +377,11 @@ export class Room {
   }
 
   // what each thread does lights its cells and its lamp, cells follow slowly, so quick rounds never flash,
-  // and all of these are lit once our page is loaded, as base.css shows until then
+  // and all of these are lit once our page is loaded, as our loading board shows until then
   glow(dt, thread) {
-    const soft = this.calm || !this.alive ? 1 : 1 - Math.exp(-dt * 6), first = this.spread < SPREAD ? this.power * clamp((REACH + 0.2 - this.spread) / 0.3) : 0;
+    const { spread, power, tall } = this, soft = this.calm || !this.alive ? 1 : 1 - Math.exp(-dt * 6);
     for (let i = 0; i < SLOTS; i++) {
+      const first = spread < SPREAD ? power * clamp(1 - (spread - PAST - (tall ? SLOTS - 1 - i : i) * 0.012) / 0.14) ** 2 : 0;
       const [light, spark, glory] = first ? [first, 0, first * 0.2] : thread(i);
       this.slots.value[i].set(light, spark, glory);
       this.soft.value[i].lerp(this.slots.value[i], soft);
