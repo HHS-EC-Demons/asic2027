@@ -30,6 +30,7 @@
     <a href="about/">About</a>
     <button type="button" data-view="race" aria-pressed="true">Guess</button>
     <button type="button" data-view="programs" aria-pressed="false">Program</button>
+    <button type="button" data-view="invent" aria-pressed="false">Invent</button>
     <a href="https://github.com/HHS-EC-Demons/asic2027">Code</a>
   </nav>
 </header>
@@ -172,6 +173,43 @@
       <div class="scroll"><table id="queues"></table></div>
       <div class="scroll"><table id="threads"></table></div>
     </details>
+  </section>
+</main>
+
+<main id="invent" hidden>
+  <h1>Make up a language, press Run, and two of our chips talk in your language</h1>
+  <form id="talk-form" class="panel">
+    <label>Each bit <select name="code"></select></label>
+    <label>Bits a second <select name="rate"></select></label>
+    <label>Check <select name="check"></select></label>
+    <div class="buttons">
+      <button type="button" id="talk-draw" class="quiet">Random</button>
+      <button type="submit" id="talk-run">Run</button>
+    </div>
+  </form>
+  <section id="talk-out">
+    <p id="talk-says" role="status">Our chips are loading</p>
+    <p id="talk-more"></p>
+    <div class="panel">
+      <canvas id="talk-lines" tabindex="0" role="img"
+        aria-label="Each wire between both chips over time. Arrow keys move time, page keys change message, plus and minus zoom."></canvas>
+      <div class="bar" id="talk-controls">
+        <button type="button" id="talk-play" disabled>Play</button>
+        <input type="range" id="talk-head" min="0" max="1000" value="0" aria-label="Time" disabled>
+        <output id="talk-time">0.000 ms</output>
+        <span class="pair"><button type="button" class="quiet" data-by="2" disabled aria-label="Zoom out">−</button><button type="button" class="quiet" data-by="0.5" disabled aria-label="Zoom in">+</button></span>
+      </div>
+      <div class="bar"><button type="button" class="quiet" id="talk-flip" disabled>Flip a bit</button><p id="talk-hint">Damage this wire where your cursor stands, and see who notices</p></div>
+    </div>
+    <ol id="talk-turns" aria-label="Messages"></ol>
+    <details class="panel" id="talk-programs">
+      <summary>Both programs</summary>
+      <div></div>
+    </details>
+  </section>
+  <section id="talk-text" class="panel">
+    <label>Your language <textarea name="sheet" form="talk-form" spellcheck="false" rows="12"></textarea></label>
+    <div class="bar"><button type="submit" form="talk-form">Run</button><a href="https://github.com/HHS-EC-Demons/asic2027/blob/main/docs/describe.md">All lines you can write</a></div>
   </section>
 </main>
 </body>
