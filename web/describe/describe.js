@@ -655,3 +655,98 @@ class Maker {
   }
 
   // values of a frame go to a host
+  tell(fields) {
+    const one = (f) => {
+      for (const place of this.halves(f)) {
+        this.op(`ld y, ${place}`, "push 1, y");
+        this.path.push({ kind: "push" });
+      }
+    };
+    const free = fields.filter((f) => f.name && (f.times || f.value === null));
+    for (const f of free) {
+      if (f.times) {
+        this.count(f);
+        this.loop(f, () => one(f));
+      } else one(f);
+    }
+    return free.length > 0;
+  }
+
+  // ---- both roles ----
+  // so many clocks of real time from last event
+  pause(clocks, act = "") {
+    const n = ceil(clocks / WINDOW);
+    this.set("p", max(2, round(clocks / n)));
+    for (const k of chunks(n - 1)) this.drive(`do ${k} { p: }`, this.have.p);
+    this.drive(`do 1 { p: ${act} }`, this.have.p);
+  }
+
+  // clocks our chip plays per clock while it catches up
+  play(speed) {
+    this.op("mark uio0", `rewind ${speed}`);
+    this.path.push({ kind: "speed", speed });
+  }
+
+  frame(fields) {
+    this.code.sayLead();
+    this.code.sayBody();
+    this.give(fields);
+  }
+}
+
+function device(m) {
+  const { s, code: c } = m;
+  m.todo = [...s.reply];
+  m.play(m.speed);
+  if (m.speed > 1 || !s.reply.length) m.broken("hunt");
+  else { // at speed 1 a program which fell behind stays behind, but answers in time
+    m.broken("lost");
+    m.label("lost", "after a false claim no answer is due, so there is time to reach real time");
+    m.op("mark uio0", "rewind 8");
+    m.mode();
+    m.op(`pin ${m.wired("uio", "data")}, off`, ...(m.boost ? [] : ["mark uio0", "rewind 1"]));
+  }
+  m.label("hunt", "after a frame");
+  if (m.boost) m.play(8);
+  const gap = s.gap * c.t * (1 - s.error) - 0.5 * c.t;
+  let left;
+  if (s.select) {
+    const chip = m.wired("tape", "select"), [high] = s.select;
+    m.op("guard off");
+    m.wire({ ck: chip });
+    m.mode(high ? "inv_ck" : "", "tape");
+    m.set("p", 4);
+    m.hear("do 1 { high: ; fall: }", gap, true, "select");
+    m.noted(`guard ${chip} ${high ? "low" : "high"}`, "a frame ends with its select");
+    left = s.select[1] * c.t;
+    if (s.code !== "clock") {
+      m.wire({ in: c.hearOn, ck: c.hearOn });
+      m.mode(...c.rx(c.nrz(), c.low));
+    }
+  } else {
+    const inside = c.still()[0] * (1 + s.error); // a rest longer than any within a frame
+    const least = inside > 0 && inside < s.gap ? (inside + s.gap) / 2 : 0.7 * s.gap;
+    c.quiet(least);
+    left = gap - least * c.t;
+  }
+  c.settle();
+  if (m.boost) m.play(m.speed);
+  if (c.first) m.hear(`do 1 { ${c.first}: }`, left, true);
+  else m.path.push({ kind: "rest", clocks: left });
+  if (s.code === "clock") m.wire({ in: c.hearOn, ck: c.watch });
+  c.lead(null);
+  c.body();
+  m.take(s.send, m.run);
+  m.path.push({ kind: "asked" });
+  c.finish();
+  if (s.reply.length) {
+    reply(m);
+    m.op("mode tape"); // nothing is missed while values go to a host
+    m.have.mode = "tape";
+  }
+  if (!m.tell(s.send)) m.op("push 1, zero");
+  m.op("jmp hunt");
+  m.lines.push(...m.extra);
+}
+
+// a device answers
