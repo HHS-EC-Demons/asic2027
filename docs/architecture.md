@@ -128,6 +128,8 @@ A simulator may leave out a delay in silence, so `test/test_delays.py` adds up d
 
 Host access, a UART and all flash limits passed at all three corners. At our slow one 66 more tests passed, 41 of `test_spi`, `test_i2c`, `test_jtag`, `test_swd`, `test_ps2` and `test_can` in run 52455244598, 17 of `test_usb` and `test_mil1553` in run 52463186176, and 8 of `test_eth` in run 52468194078. A USB host accepts our keyboard there, and an Ethernet peer gets its ping back.
 
+All 15 UART and SPI rates of `bench/run.py` stay as on our source there, run 52477251367. Any UART format goes out at 15 Mbaud and comes in at 7.5 Mbaud, and SPI runs at 30 MHz as a controller and answers fast reads at 18 MHz.
+
 ```
 gh workflow run test.yaml -f sets=test_spi -f layout=52412428710 -f corner=slow
 ```
