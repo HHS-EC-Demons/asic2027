@@ -189,6 +189,8 @@ async function move(browser) {
   await page.close();
 }
 
+// safari looks for "./stage.js" beside a page in a folder, where nothing lies, and all other browsers at its base
+if (/import\("\.\//.test(await (await fetch(`${home}chip/`)).text())) fault("inspect page names a script safari does not find");
 const browser = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
 await Promise.all([visit(browser, "wide", 1280, 760), visit(browser, "phone", 390, 844, true), move(browser)]);
 await browser.close();
