@@ -209,9 +209,9 @@ export class Grains {
     return at;
   }
 
-  // from holds bare dots, and if none of these is lit our page keeps its still picture
+  // from holds bare dots, and if none of these is lit our page keeps its still picture, a quarter of our way down both of ours have some
   picture(from) {
-    if (!from.data.some((v, i) => v && i % 4 < 3)) throw new Error("a picture is empty");
+    if (!from.data.subarray(from.data.length >> 4 << 2).some((v, i) => v && i % 4 < 3)) throw new Error("a picture is empty");
     const { gl } = this, map = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, map);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);
