@@ -2,7 +2,7 @@
 // and looks at how light spreads over our board once a page is loaded
 import { end, fault, home, launch, open, start } from "./site.mjs";
 
-const PLACES = [0, 0.4, 1, 1.5, 2, 2.6, 3, 3.3, 3.7, 4, 4.5, 5, 5.5, 6, 6.5, 7]; // stops of our page and between these
+const PLACES = [0, 0.4, 1, 1.5, 2, 2.6, 3, 3.3, 3.7, 4, 4.5, 5, 5.5, 6, 6.3, 6.6, 7, 7.5, 8]; // stops of our page and between these
 
 async function compare(places) {
   const { stage } = document.getElementById("scene"), { renderer, scene, canvas: { width, height } } = stage, { shadowMap } = renderer, gl = renderer.getContext();

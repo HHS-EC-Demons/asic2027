@@ -161,8 +161,8 @@ const room = async () => {
   return { bad, views };
 };
 
-// each large key at our end is a real link that fits in our window, with nothing over it
-const keys = () => [...document.querySelectorAll("#more a")].map((a) => {
+// each large key is a real link that fits in our window, with nothing over it
+const keys = (nav) => [...document.querySelectorAll(`${nav} a`)].map((a) => {
   const { left, right, top, bottom, width, height } = a.getBoundingClientRect(), hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
   return left < 0 || top < 0 || right > innerWidth || bottom > innerHeight ? "cut off" : Math.min(width, height) < 44 ? "too small" : hit !== a ? "covered" : "";
 });
@@ -196,13 +196,18 @@ await Promise.all([["wide", 1280, 760, "uart", 7, "mouse"], ["phone", 390, 844, 
   for (const i of stops.keys()) {
     seen.push(await visit(i));
     await shoot(page, `front-${size}-${i}`, false);
+    const nav = { 7: "#proof", 8: "#more" }[i], wrong = nav ? await page.evaluate(keys, nav) : [];
+    if (nav && !wrong.length || wrong.some(Boolean)) fault(`${size} links of ${nav} are ${wrong}`);
   }
-  for (const [i, wrong] of (await page.evaluate(keys)).entries()) if (wrong) fault(`${size} link ${i} is ${wrong}`);
+  const words = await page.evaluate(() => [document.getElementById("scene").stage.words.reading.text.replaceAll("\n", " "), document.querySelector("section:has(#proof) h2").textContent]);
+  if (words[0] !== words[1]) fault(`${size} shows and reads two texts, ${words}`);
   // a keyboard gets to our pad from any scene, and to our links
   await send(page, `${size} from its end`, 3, "key");
   if (await page.evaluate(() => scrollY)) fault(`${size} hides its pad from a keyboard`);
-  await page.focus("#more a");
-  if (await page.evaluate(() => scrollY < innerHeight * 6)) fault(`${size} hides its links from a keyboard`);
+  for (const [nav, at] of [["#proof", 7], ["#more", 8]]) {
+    await page.focus(`${nav} a`);
+    if (await page.evaluate((top) => Math.abs(scrollY - top) > 2, stops[at])) fault(`${size} hides links of ${nav} from a keyboard`);
+  }
   const { bad, views } = await page.evaluate(room);
   for (const one of bad) fault(`${size} word of guess ${one}`);
   for (const [slot, view, corners] of views) {
