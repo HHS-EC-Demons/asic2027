@@ -19,3 +19,4 @@ test/pins.csv
 __pycache__/
 board/build
 invented/obj/
+demoboard/build
