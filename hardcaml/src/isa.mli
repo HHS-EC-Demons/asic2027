@@ -168,3 +168,67 @@ module System_op : sig
 
   include Enum.S_enum with module Cases := Cases
 end
+
+(** One of two events a burst repeats, which waits for its trigger and then acts. *)
+module Event : sig
+  type 'a t =
+    { claim : 'a Claim.t
+    ; clock : 'a Clock_action.t
+    ; data : 'a Data_action.t
+    ; get : 'a
+    ; trigger : 'a Trigger.t
+    }
+  [@@deriving hardcaml]
+end
+
+module Burst : sig
+  type 'a t =
+    { second : 'a Event.t
+    ; first : 'a Event.t
+    ; rounds : 'a (** minus 1 *)
+    ; stream : 'a
+    ; at_once : 'a (** first event has no wait *)
+    ; kind : 'a Kind.t
+    }
+  [@@deriving hardcaml]
+end
+
+module Compute : sig
+  type 'a t =
+    { number : 'a (** or a second source in its low 3 bits *)
+    ; adds_z : 'a
+    ; source : 'a Register.t
+    ; target : 'a Register.t
+    ; immediate : 'a (** second source is [number] *)
+    ; op : 'a Alu_op.t
+    ; kind : 'a Kind.t
+    }
+  [@@deriving hardcaml]
+end
+
+(** A claim is a branch which ends its thread instead of a jump. *)
+module Branch : sig
+  type 'a t =
+    { address : 'a
+    ; number_low : 'a
+    ; source : 'a Register.t
+    ; number_high : 'a
+    ; condition : 'a Condition.t
+    ; claim : 'a
+    ; kind : 'a Kind.t
+    }
+  [@@deriving hardcaml]
+end
+
+module System : sig
+  type 'a t =
+    { address : 'a (** or a count, a queue, or a pin with its code *)
+    ; unused_low : 'a
+    ; source : 'a Register.t
+    ; target : 'a Register.t
+    ; unused_high : 'a
+    ; op : 'a System_op.t
+    ; kind : 'a Kind.t
+    }
+  [@@deriving hardcaml]
+end
