@@ -79,7 +79,7 @@ export async function start(page, name, url, file) {
   if (await page.evaluate(() => performance.getEntriesByType("resource").some((r) => /\/(chip-)?(wide|tall)\.webp/.test(r.name)))) fault(`${name} loaded a still`);
 }
 
-// puts our 3D to its first moment, all lamps are on and no paint is there yet
+// puts our 3D to its first moment, all lamps are on and no light spreads yet
 export function dusk() {
   const { stage, bench } = document.getElementById("scene");
   if (stage) {

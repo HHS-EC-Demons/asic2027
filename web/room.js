@@ -20,9 +20,9 @@ export const QUICK = 11, EASY = 28; // least milliseconds from one picture to a 
 // milliseconds of a first picture with few dots, a card at rest is up to three times slower than one at work, so these are rough
 const STRONG = 3, GOOD = 8, FAIR = 14, SLOW = 45;
 const DOTS = 6e6; // most dots of one picture, a very large screen gets fewer for each of its own
-export const SPREAD = 3; // seconds paint runs from our die over our board, then our whole picture is there
-const REACH = 0.4; // and seconds until this paint gets to our row of lamps
-const GLIDE = 1.6; // seconds from our loading picture to what a page shows first, if its camera starts elsewhere
+export const SPREAD = 2; // seconds light spreads from our die over our board, then our whole picture is there
+const REACH = 0.7; // and seconds until this light gets to our row of lamps
+const GLIDE = 0.8; // seconds from our loading picture to what a page shows first, if its camera starts elsewhere
 
 // soft lamps around our table, seen only as reflections
 function sky(renderer) {
@@ -79,7 +79,7 @@ export class Room {
   #dirty = false;
   follow = 12; // how fast our camera follows its goal, nearly there after 5 / 12 seconds
   back = 6; // and how fast our board turns back after a drag
-  power = 1; // light of our lamps before paint comes, test/still.mjs draws a picture without any
+  power = 1; // light of our lamps before all is lit, test/still.mjs draws a picture without any
 
   // tell hears which part of us is ready
   constructor(canvas, { gl, calm, tell }) {
@@ -340,7 +340,7 @@ export class Room {
 
   look(dt) {
     // one step after another makes a spring without a bounce, it starts as softly as it lands
-    const { night, spread } = this, aim = this.goal(), goal = night && spread < GLIDE ? between(night, aim, ease(spread / GLIDE)) : aim;
+    const { night, spread } = this, aim = this.goal(), left = SPREAD - spread, goal = night && left > 0 ? between(aim, night, ease(left / GLIDE)) : aim;
     const f = this.calm || !this.pose ? 1 : 1 - Math.exp(-dt * this.follow);
     this.lead = f < 1 ? between(this.lead, goal, f) : goal;
     this.pose = f < 1 ? between(this.pose, this.lead, f) : goal;
