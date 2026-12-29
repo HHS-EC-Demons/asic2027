@@ -15,13 +15,14 @@
 .equ W1 T1<<5|T1<<10
 .equ W2 T2<<5|T2<<10
 .equ W3 T3<<5|T3<<10
-.equ WATCH 0            # a copy which ends its round, while each guess has bit 14 set by a clock wire
+.equ TICKS 115          # how long a round lasts, twice as long in each pass
+.equ WATCH TICKS<<5     # a copy which ends its round, and where its ticks are, while a guess has bit 14 set
 .equ TURN 1<<15         # a uart turned around
 .equ RATES 0            # clocks per bit, nine for uart, five more for can, then two for a watch
 .word RATES 60 65 130 260 521 1042 1563 3125 6250 120 240 480 600 720 5000 15625
 .word RATES+16 1920 12500 25000 50000   # four rare rates of a uart, and a watch also uses two
 .word RATES+T0 4 4 4 4  # scl is high 67 ns after a start of i2c, but low there in an spi of 5 mhz
-# a round takes 13 words of a table, and one of these is a watch, which counts TICKS in its rate
+# a round takes 13 words of a table, and one of these is a watch
 .equ ASKS 24
 .word ASKS WATCH|7
 .equ PAIRS 25           # clock data clock
@@ -30,39 +31,37 @@
 .word PAIRS+6 T2|T0<<5|T2<<10 T2|T1<<5|T2<<10 T2|T3<<5|T2<<10
 .word PAIRS+9 T3|T0<<5|T3<<10 T3|T1<<5|T3<<10 T3|T2<<5|T3<<10
 .word PAIRS+12 WATCH|8
-.equ LINES 38           # select data clock, then again with its other data wire
+.equ LINES 39           # select data clock, then again with its other data wire
 .word LINES+0 T0|T1<<5|T2<<10 T0|T2<<5|T3<<10 T0|T3<<5|T1<<10 T1|T3<<5|T2<<10 T1|T0<<5|T3<<10
 .word LINES+5 T1|T3<<5|T0<<10 T2|T0<<5|T1<<10 T2|T1<<5|T3<<10 T2|T1<<5|T0<<10 T3|T2<<5|T1<<10
 .word LINES+10 T3|T0<<5|T2<<10 T3|T2<<5|T0<<10 WATCH|7 T0|T3<<5|T2<<10 T0|T1<<5|T3<<10
 .word LINES+15 T0|T2<<5|T1<<10 T1|T0<<5|T2<<10 T1|T2<<5|T3<<10 T1|T2<<5|T0<<10 T2|T3<<5|T1<<10
 .word LINES+20 T2|T0<<5|T3<<10 T2|T3<<5|T0<<10 T3|T0<<5|T1<<10 T3|T1<<5|T2<<10 T3|T1<<5|T0<<10
-.equ CANS 63            # rate and wire
+.equ CANS 64            # rate and wire
 .word CANS+0 9|W0 9|W1 9|W2 9|W3 10|W0 10|W1 10|W2 10|W3
 .word CANS+8 0|W0 0|W1 0|W2 0|W3 WATCH|7 11|W0 11|W1 11|W2
 .word CANS+16 11|W3 12|W0 12|W1 12|W2 12|W3 13|W0 13|W1 13|W2
 .word CANS+24 13|W3
-.equ UARTS 88
+.equ UARTS 89
 .word UARTS+0 0|W0 0|W1 0|W2 0|W3 1|W0 1|W1 1|W2 1|W3
 .word UARTS+8 2|W0 2|W1 2|W2 2|W3 WATCH|7 3|W0 3|W1 3|W2
 .word UARTS+16 3|W3 4|W0 4|W1 4|W2 4|W3 5|W0 5|W1 5|W2
 .word UARTS+24 5|W3 WATCH|8
-.equ KEYS 114           # as in PAIRS, but its watch at TAPS-1 is shorter
+.word TICKS 4
+.equ ROUND 116          # round now heard, 0 once a name is out
+.word ROUND LAST
+.equ QUIET 117          # 0 if all wires were silent before our mark, else REST
+.word QUIET REST
+.equ KEYS 118           # as in PAIRS, but its watch is shorter
 .word KEYS+0 T0|T1<<5|T0<<10 T0|T2<<5|T0<<10 T0|T3<<5|T0<<10 T1|T0<<5|T1<<10 T1|T2<<5|T1<<10 T1|T3<<5|T1<<10
-.word KEYS+6 T2|T0<<5|T2<<10 T2|T1<<5|T2<<10 T2|T3<<5|T2<<10 T3|T0<<5|T3<<10 T3|T1<<5|T3<<10 T3|T2<<5|T3<<10
-.equ RARE 160           # 500000, 250000 and 31250 baud
-.word RARE+0 9|W0 9|W1 9|W2 9|W3 10|W0 10|W1 10|W2 10|W3
-.word RARE+8 16|W0 16|W1 16|W2 16|W3 WATCH|6
-.equ TAPS 127           # tdo tms tck, those which LINES has behind its watch
-.word TAPS-1 WATCH|14
+.word KEYS+6 T2|T0<<5|T2<<10 T2|T1<<5|T2<<10 T2|T3<<5|T2<<10 T3|T0<<5|T3<<10 T3|T1<<5|T3<<10 T3|T2<<5|T3<<10 WATCH|14
+.equ TAPS 131           # tdo tms tck, those which LINES has behind its watch
 .word TAPS+0 T0|T3<<5|T2<<10 T0|T1<<5|T3<<10 T0|T2<<5|T1<<10 T1|T0<<5|T2<<10 T1|T2<<5|T3<<10
 .word TAPS+5 T1|T2<<5|T0<<10 T2|T3<<5|T1<<10 T2|T0<<5|T3<<10 T2|T3<<5|T0<<10 T3|T0<<5|T1<<10
 .word TAPS+10 T3|T1<<5|T2<<10 T3|T1<<5|T0<<10 WATCH|6
-.equ ROUND 140          # round now heard, 0 once a name is out
-.word ROUND LAST
-.equ TICKS 141          # how long a round lasts, twice as long in each pass
-.word TICKS 4
-.equ QUIET 142          # 0 if all wires were silent before our mark, else REST
-.word QUIET REST
+.equ RARE 160           # 500000, 250000 and 31250 baud
+.word RARE+0 9|W0 9|W1 9|W2 9|W3 10|W0 10|W1 10|W2 10|W3
+.word RARE+8 16|W0 16|W1 16|W2 16|W3 WATCH|6
 .equ STARTS 185         # where a round starts, by its name
 .word STARTS debug uart spi i2c usb
 .word STARTS+7 lost ps2 idle
@@ -193,7 +192,8 @@ play:   mov mode, q
         or x, q
         st x, [my+1]
         jr y
-watch:  ld z, [TICKS]
+watch:  shr z, x, 5
+        ld z, [z]
 tick:   do 1 { p: }
         bset stat, 4, next      # no guess is left
         dec z, tick
@@ -458,8 +458,8 @@ look:   do 1 { fall: get }
         bclr io, 0, look
         do 1 { p: get }
         bclr io, 0, look        # sda fell while scl stayed high
-begins: ld x, [my+1]
-        shr pins, x, 5
+begins: ld z, [my+1]
+        shr pins, z, 5
         do 1 { now: get }
         bset io, 0, seek        # a message ended here, so look for a next one
         do 1 { fall: issame }   # sda rests until scl falls
@@ -467,7 +467,6 @@ begins: ld x, [my+1]
         mov x, io
         claim x >= 32           # no device has an address below 8
         bset x, 0, seek         # nobody answered
-        ld z, [my+1]
 more:   fork 2                  # a message ends here or goes on for a byte
         st z, [my+1]            # a new copy has a page of its own
         beq x, 1, ends
