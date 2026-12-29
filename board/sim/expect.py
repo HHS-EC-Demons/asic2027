@@ -6,6 +6,7 @@ usage expect.py part parts out.csv
       expect.py pins part parts out.csv, only answers which change with other delays of both real pins, beside those of lottery.csv
       expect.py base part parts out.csv, first answers with usual delays of both real pins only
       expect.py align, tells how long our chip hears silence before our levels begin
+      expect.py fits n, whether levels which this simulation makes itself give same words as those of our player
       expect.py table lottery.csv parts of all tasks
       expect.py check part parts, then delays of both real pins if not 01/01, or chance for a delay by chance of each edge
       expect.py again bench.log, plays levels which a board heard for each device whose answer differed, and compares words
@@ -314,7 +315,9 @@ def aligned(case, pins):
     """clocks from our player to our recorder, and those by which levels on pins 40 to 43 come sooner, for same words from both"""
     levels, usual = lottery.sent(case, pins, 9999), (board.play(case, pins), lottery.heard(board.recorded(), lottery.rest(case)))
     recorder, late = usual[1][0][0] - levels[0][0], own(case, levels)[1][0][0] - usual[1][0][0]
-    assert own(case, levels, late) == usual, late
+    for what, one, two in zip(("words", "levels"), usual, own(case, levels, late)):
+        at = next((i for i, (a, b) in enumerate(zip(one, two)) if a != b), min(len(one), len(two)))
+        assert one == two, (*(case.row[k] for k in KEY), pins, late, what, len(one), len(two), "from", at, one[max(0, at - 2):at + 4], two[max(0, at - 2):at + 4])
     return recorder, late
 
 
@@ -362,6 +365,23 @@ def align():
     print("tape", *(f"{w or 0:x}" for w in board.b.read(0x200, 12)))
 
 
+def fits(n):
+    """levels on pins 40 to 43 against our player, for n devices of each protocol"""
+    start()
+    rows, bad = lottery.rows(checks.asset("lottery.csv").decode()), 0
+    for kind in dict.fromkeys(r["kind"] for r in rows):
+        mine = sorted((r for r in rows if r["kind"] == kind), key=lambda r: r["answer"] == before()[key(r)]["answer"])
+        for row in mine[:n] + mine[-n:]:
+            case = lottery.made([row])[0]
+            for pins in ("01/01", "11/11"):
+                try:
+                    print(*key(row), pins, aligned(case, pins), len(case.entries) // 3, flush=True)
+                except AssertionError as e:
+                    bad += 1
+                    print("apart", *e.args[0], flush=True)
+    return int(bad > 0)
+
+
 def look(n):
     """some cases with a few of their clocks, to set those of lottery.py"""
     start()
@@ -377,6 +397,8 @@ if __name__ == "__main__":
         look(int(more[0]))
     elif what == "align":
         align()
+    elif what == "fits":
+        sys.exit(fits(int(more[0])))
     elif what == "check":
         sys.exit(whole(int(more[0]), int(more[1]), more[2] if more[2:] else lottery.PINS[0]))
     elif what == "again":
