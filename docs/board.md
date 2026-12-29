@@ -25,7 +25,7 @@ flowchart LR
 | Board | FPGA | Our clock | Highest clock in its timing report | LUTs used | Set bits read back, all with a known meaning | Free wires |
 |---|---|---|---|---|---|---|
 | Acorn CLE-215+ | xc7a200t | 60 MHz | 68.8 MHz | 17,898 of 134,600 | 912,779 | 2 and a serial line, all to a Raspberry Pi 5 |
-| Acorn CLE-215+ with [two of our chips](#two-of-our-chips-in-one-fpga) | xc7a200t | 60 and 59.649 MHz | 60.2 and 61.8 MHz | 32,378 of 134,600 | 1,664,732 | a serial line, wires between both chips stay inside |
+| Acorn CLE-215+ with [two of our chips](#two-of-our-chips-in-one-fpga) | xc7a200t | 60 and 59.649 MHz | 60.15 and 61.83 MHz | 32,378 of 134,600 | 1,664,732 | a serial line, wires between both chips stay inside |
 | Arty A7-35T | xc7a35t | 30 MHz | 42.8 MHz | 18,650 of 20,800 | 990,603 | 32, of which 24 go to a Raspberry Pi |
 | Basys 3 | xc7a35t | 30 MHz | 42.3 MHz | 18,455 of 20,800 | 964,755 | 32 |
 
@@ -221,7 +221,7 @@ All 8,640 devices take 5.55 minutes on a serial line at 1 Mbaud, which is 1,558 
 | stopped | our compiler names a limit in place of a program |
 | wrong | anything else |
 
-This check passes only if each verdict, its levels and a sum of both programs are as foretold in [`pair.csv`](../board/pair.csv), if no wire was driven apart, and if our second chip counts 170 clocks for each 171 of our first one, within 3 clocks of 17 million. A first complete run on hardware counts, and all misses get published. A protocol plays again without a count if our serial line loses bytes, and more than 20 times fail this check. At most ten protocols with wrong words or levels play once more at an end, but only first verdicts count.
+This check passes only if each verdict, its levels and a sum of both programs are as foretold in [`pair.csv`](../board/pair.csv), if no wire was driven apart, if an exchange right before each damaged message went well too, and if our second chip counts 170 clocks for each 171 of our first one, within 3 clocks of 17 million. A first complete run on hardware counts, and all misses get published. A protocol plays again without a count if our serial line loses bytes, and more than 20 times fail this check. At most ten protocols with wrong words or levels play once more at an end, but only first verdicts count.
 
 `pair.csv` holds what our compiler says before any play, so 947 protocols with both programs have to work with right levels, and 53 have to stop at a limit named there. A simulation of all 1,000 on Verilog source was still at work when we froze our file, so a visit compares with `pair.csv` alone, and [`thousand.py`](../board/sim/thousand.py) compares each verdict of a board with this simulation later.
 
@@ -231,7 +231,7 @@ Both programs come from one compiler, so both chips could agree on a same mistak
 
 Time left goes to damaged messages in protocols whose frames all have a check, except where a request holds no word of a host. Our bridge turns one data wire for as long as one bit at a random moment, and our log tells whether both chips noticed and whether a next exchange was right. A short check misses some mistakes, 1 of 16 with 4 bits, so a wrong word here is counted but fails nothing.
 
-This check has limits. Both chips sit in one FPGA, so no pad, no cable and no noise from outside takes part, and both clocks come from one part, so their ratio never drifts. Four exchanges for each protocol may hide a rare fault. We wrote a generator of these protocols, our compiler and `frames.py`, and both of these share a parser of descriptions, so a rule which all read in one wrong way would pass.
+This check has limits. Both chips sit in one FPGA, so no pad, no cable and no noise from outside takes part, and both clocks come from one part, so their ratio never drifts. Edges which pass two real pins of an Acorn at one clock come up to one clock early or late, but our four wires never reach a pin, so `pair` neither measures nor needs delays of pins. Four exchanges for each protocol may hide a rare fault. We wrote a generator of these protocols, our compiler and `frames.py`, and both of these share a parser of descriptions, so a rule which all read in one wrong way would pass.
 
 ## A blind draw for two of our chips
 
@@ -253,7 +253,7 @@ Simulation has already played these 1,000 protocols, so with `--draw` this check
 | wrong | anything else, also an error of our own script |
 | not reached | our run ended before this protocol had a verdict |
 
-These four counts make 1,000, only first verdicts count, and levels have a count of their own as above. Our old 1,000 and this draw each have a table, and no number adds one to another. `pair` passes only if our old 1,000 end as foretold, and if this draw has no wrong protocol, no wrong levels, no wire driven apart and none which was not reached.
+These four counts make 1,000, only first verdicts count, and levels have a count of their own as above. Our old 1,000 and this draw each have a table, and no number adds one to another. `pair` passes only if our old 1,000 end as foretold, and if this draw has no wrong protocol, no wrong levels, no wire driven apart, no wrong exchange before a damaged message and none which was not reached.
 
 Afterwards simulation plays this draw from the same file, and we publish each protocol whose verdict, levels or programs differ between hardware and simulation, with a reason where we find one.
 
