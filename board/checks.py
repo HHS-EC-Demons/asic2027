@@ -1595,6 +1595,7 @@ def mates(r):
     plays = [pair.Play(r, both, source, pair.SEED, pair.rows(asset("pair.csv").decode()))]
     if r.draw:
         plays.append(pair.Play(r, both, source, r.draw))
+        print("new draw from", r.draw, flush=True)          # a wrong digit makes another draw, so a person can compare these now
         if not r.real and os.environ.get("NEW"):
             del plays[0]        # after a board has played a new draw, a simulation plays this one alone
 
