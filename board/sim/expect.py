@@ -11,6 +11,7 @@ usage expect.py part parts out.csv
       expect.py why play frames parts of all tasks, plays names which no edge explains as in our blind test, but its host reads as here
       expect.py check part parts, then delays of both real pins if not 01/01, or chance for a delay by chance of each edge, or inside
       expect.py again bench.log, plays levels which a board heard for each device whose answer differed, and compares words
+      expect.py beside bench.log, counts devices whose two real pins ever move at once, and how late each edge came beside one of its neighbour
       expect.py crowd bench.log, looks for other delays of edges which come on one clock through both real pins, until an answer is as on a board
 """
 
@@ -430,6 +431,50 @@ def again(path):
     return int(bad > 0)
 
 
+def besides(task):
+    """for devices of one wave whether both real pins ever move at once, and clocks of each edge there if our log has its levels"""
+    some, said = task
+    crowd, late = collections.Counter(), collections.Counter()
+    for case in lottery.made([row for row in some if key(row) in said]):
+        *told, heard = said[key(case.row)]
+        same = told == [case.row[k] for k in ("verdict", "words", "told")]
+        crowd["both at once" if lottery.crowded(case) else "never at once", "equal" if same else "different"] += 1
+        first, heard = lottery.rest(case), [(int(t), int(v, 16)) for t, v in zip(*[iter(heard.split())] * 2)]
+        ours, theirs = lottery.edges(lottery.sent(case, "11/11", 9999), first), lottery.edges(heard, first)
+        begin = next((theirs[w][0][0] - ours[w][0][0] for w in case.order[2:] if len(theirs[w]) > 1), None)
+        for place, wire in enumerate(case.order[:2]) if begin is not None else ():
+            other = dict(ours[case.order[1 - place]])
+            for (clock, level), (came, now) in zip(ours[wire], theirs[wire]):
+                if level != now or abs(came - begin - clock) > 2:
+                    break           # a pulse too short for a real pin
+                near = {None: "alone", level: "with an equal one"}.get(other.get(clock), "against another one")
+                late[place, "rise" if level else "fall", near, came - begin - clock + 1] += 1
+    return crowd, late
+
+
+def beside(path):
+    """tables of all this for one log"""
+    waves, crowd, late = collections.defaultdict(list), collections.Counter(), collections.Counter()
+    for row in lottery.rows(checks.asset("lottery.csv").decode()):
+        waves[row["kind"], row["seed"]].append(row)
+    with open(path) as f:
+        said = {}
+        for line in f:
+            if m := re.search(SAID, line):
+                *now, a, b, c = m.groups()
+                said[tuple(now)] = a, b, c, ""
+            elif "[lottery] other levels " in line or " levels here " in line:
+                said[tuple(now)] = *said[tuple(now)][:3], line.split(" levels ")[-1].removeprefix("here ")
+    with multiprocessing.Pool(os.cpu_count()) as pool:
+        for one, two in pool.imap_unordered(besides, [(some, {key(r): said[key(r)] for r in some if key(r) in said}) for some in waves.values()]):
+            crowd += one
+            late += two
+    for what in ("never at once", "both at once"):
+        print(f"both real pins {what}, {crowd[what, 'equal']:,} answers equal with delays of a lone edge and {crowd[what, 'different']} different")
+    for place, edge, near in sorted({k[:3] for k in late}):
+        print(f"pin {place} {edge} {near},", ", ".join(f"{late[place, edge, near, d]:,} times {d} clocks" for d in range(-1, 4) if late[place, edge, near, d]))
+
+
 SAID = r"\[lottery\] (\w+) (\d+) (rest|mid traffic) (\w+) \w{6} (right|no name|wrong) \S+ (\d+) (\w{6}) (?:equal|different) "
 ASIDE = 600                     # plays of one device with other delays
 
@@ -516,6 +561,8 @@ if __name__ == "__main__":
         sys.exit(whole(int(more[0]), int(more[1]), more[2] if more[2:] else lottery.PINS[0]))
     elif what == "again":
         sys.exit(again(more[0]))
+    elif what == "beside":
+        beside(more[0])
     elif what == "crowd":
         sys.exit(crowd(more[0]))
     elif what == "table":
