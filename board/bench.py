@@ -48,7 +48,7 @@ def options(names):
     p.add_argument("--loaded", action="store_true", help="board holds our bitstream already")
     p.add_argument("--seed", type=int, help="number behind all random data, else from clock")
     p.add_argument("--minutes", type=float, default=8, help="how long lottery and pair may play, 8 if left out")
-    p.add_argument("--numbers", help="protocols for pair, commas between, all 1,000 if left out")
+    p.add_argument("--numbers", help="protocols for pair, commas between, or 1/4 for a first of four parts, all if left out")
     p.add_argument("--log", help="name of raw log")
     p.add_argument("--model", nargs=2, metavar=("WORLD", "WIRES"),
                    help="simulation instead of a board, WIRES is chicago, adelaide, quiet or desk")
@@ -59,7 +59,7 @@ def info():
     """build.json beside our bitstream"""
     try:
         return json.loads(checks.asset("build.json"))
-    except FileNotFoundError:
+    except (FileNotFoundError, checks.Skip):
         return {}
 
 
@@ -339,8 +339,11 @@ def main():
     log(kind, now.isoformat(timespec="seconds"))
     log("python", platform.python_version(), platform.system(), platform.release(), platform.machine())
     for name in ("bench.py", "checks.py", "line.py", "look.py", "pi.py", "lottery.py", "lottery.csv", "pair.py", "pair.csv"):
-        code = checks.asset("__main__.py" if name == "bench.py" and os.path.isfile(checks.HERE) else name)
-        log("script", name, "sha256", hashlib.sha256(code).hexdigest())
+        try:
+            code = checks.asset("__main__.py" if name == "bench.py" and os.path.isfile(checks.HERE) else name)
+            log("script", name, "sha256", hashlib.sha256(code).hexdigest())
+        except checks.Skip as e:
+            log("script", e)
     seed = args.seed if args.seed is not None else int(time.time())
     log("build", json.dumps(about), "seed", seed)
     rows, tidy, code = [], [], None
@@ -367,7 +370,7 @@ def main():
         state = checks.Run(bench, helper, usb, random.Random(seed), log)
         tidy = [lambda: bench.hello(bauds), bench.forget, port.close, *tidy]
         state.commit = os.environ.get("COMMIT") or about.get("commit")
-        state.numbers = args.numbers and [int(n) for n in args.numbers.split(",")]
+        state.numbers = args.numbers
         state.minutes, state.alone = args.minutes, lambda: alone(log, args, here, past=False)
         log("board", state.board["name"], "raspberry pi", helper.name if helper else "none")
         print(f"{kind}, {state.board['name']}, {helper.name if helper else 'no Raspberry Pi'}", flush=True)

@@ -19,6 +19,8 @@ def asset(name):
     """a file of this repo, or of our one file build"""
     if os.path.isfile(HERE):
         with zipfile.ZipFile(HERE) as z:
+            if name not in z.namelist():
+                raise Skip(f"{name} is not in this file")
             return lottery.turned(z.read(name)) if name == "lottery.csv" else z.read(name)
     for base in (HERE, os.path.join(HERE, ".."), os.path.join(HERE, "build")):
         if os.path.exists(os.path.join(base, name)):
@@ -156,7 +158,7 @@ class Run:
         self.links = {}         # fpga pin to pins of a pi
         self.pairs = []         # two fpga pins on one wire
         self.minutes = 8        # for lottery and pair
-        self.numbers = None     # of protocols for pair, all if none
+        self.numbers = ""       # of protocols for pair, all if empty
         self.alone = lambda: None       # raises line.Lost once somebody else works here
 
     def few(self, real, model):
@@ -1589,7 +1591,7 @@ def mates(r):
         raise Skip("--minutes is 0")
     text, known = pair.protocols(asset("invented/draw.py")), pair.rows(asset("pair.csv").decode())
     begin, told, early, play = r.port.now(), 1, "", pair.Play(r, text, known)
-    numbers = r.numbers or (range(1000) if r.real else play.short())
+    numbers = play.chosen(r.numbers)
 
     def spent():
         """minutes until now, and once a minute a line for whoever reads along"""
@@ -1620,7 +1622,7 @@ def mates(r):
         early = f", ended early, {e}"
     finally:
         r.log("pair took", round((r.port.now() - begin) / 60, 2), "minutes, serial line lost bytes", play.torn, "times")
-        for row in play.report():
+        for row in [*lottery.lines(play.table()), *play.report()]:
             r.log(row)
             print(row, flush=True)
     n, count = play.total("drawn"), play.count
