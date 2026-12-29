@@ -24,6 +24,13 @@ class Wires:
         self.t += ns
 
 
+class Length(Wires):
+    """a wave without its levels, for which only its length counts"""
+
+    def put(self, **levels):
+        pass
+
+
 def crc(bits, poly, start, width):
     """high bit first, over bits in order of time"""
     c = start
