@@ -1,7 +1,7 @@
 // our front page, a drawing runs over four wires into our chip, which names it
 import { Close } from "./close.js";
 import { Links } from "./links.js";
-import { EASY, QUICK, Room, WASH } from "./room.js";
+import { EASY, QUICK, Room, SPREAD } from "./room.js";
 import { between, clamp, ease, mix, shots } from "./shots.js";
 import { FLY, Signs } from "./signs.js";
 import { DRAWN, LANDS, LEAVES, SENT, TRIP, WAIT, part } from "./story.js";
@@ -23,7 +23,6 @@ const [OUT, SEE] = [NAMING, ANSWER].map((scene) => WAY.indexOf(scene)); // stops
 const STAY = 2.4; // seconds our film shows an answer
 const ON = 0.1; // light of our answer goes along with whoever has scrolled more than this part of its way
 const BOARD = 8.2; // last part of an answer's way over its wires, from our chip's edge on
-const DRY = 1.1, SEAT = 1.6; // our first drawing starts after so many seconds of our wash, and our lid comes back after so many
 
 export class Stage extends Room {
   // told hears which scene our film shows, desk says what a visitor does with our form and links, and pin lays these over our 3D things
@@ -198,7 +197,7 @@ export class Stage extends Room {
   act(dt) {
     const { story, t, chip, die, signals, signs, screen, lens, camera, stops } = this, pace = this.calm ? Infinity : dt, height = lens.main.height * this.part;
     this.glow(dt, (i) => (story ? story.slotAt(i, t) : [0, 0, 0]));
-    const off = Number(this.wet < SEAT || this.pose.lid > NEAR), was = this.lid ?? off, lid = clamp(off, was - pace / LIFT, was + pace / LIFT);
+    const off = Number(this.spread < SPREAD || this.pose.lid > NEAR), was = this.lid ?? off, lid = clamp(off, was - pace / LIFT, was + pace / LIFT);
     if (lid) {
       this.gates();
       die.act(dt, height, camera);
@@ -330,11 +329,10 @@ export class Stage extends Room {
       if (this.idle > 0.2) this.rest();
       return;
     }
-    if (this.wet < WASH) { // whoever starts with something gets a faster wash
-      this.wet += dt * (moved || this.held || this.waits || this.film ? 4 : 1);
+    if (this.spread < SPREAD) { // light spreads faster for whoever starts with something
+      this.spread += dt * (moved || this.held || this.waits || this.film ? 4 : 1);
       this.idle = 0;
-    }
-    if (this.wet > DRY) this.pass(dt);
+    } else this.pass(dt);
     const over = this.tired && t === this.t && this.close.over;
     this.quiet = over ? this.quiet + dt : 0;
     this.flow = this.calm ? 0 : mix(this.flow, Number(!over), 1 - Math.exp(-dt * 3)); // light slows down, then stands

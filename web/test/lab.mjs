@@ -134,5 +134,29 @@ await page.waitForFunction(() => !document.documentElement.classList.contains("l
 const cut = await page.$eval("[name=message]", (el) => el.validationMessage);
 if (!cut.startsWith("This message holds 400 bytes")) fault(`long message said ${cut}`);
 
+// whatever a browser lacks for our grains, a still picture stands in while a file is late, and then our lab opens and works
+const LACKS = {
+  "without a canvas for threads": (page) => page.addInitScript(() => delete HTMLCanvasElement.prototype.transferControlToOffscreen),
+  "without 3D in a thread": (page) => page.route("**/grainworker.js*", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: `OffscreenCanvas.prototype.getContext = () => null;${await answer.text()}` });
+  }),
+  "with a thread which breaks": (page) => page.route("**/grainworker.js*", (route) => route.fulfill({ contentType: "text/javascript", body: "throw new Error()" })),
+  "without a loading picture": (page) => page.route("**/night-*", (route) => route.fulfill({ body: "" })),
+};
+for (const [what, lack] of Object.entries(LACKS)) {
+  const page = await open(browser, 800, 600);
+  let go;
+  const late = new Promise((done) => (go = done));
+  await page.route("**/core.wasm*", (route) => late.then(() => route.continue()));
+  await lack(page);
+  await page.goto(lab, { waitUntil: "commit" });
+  await page.waitForSelector("#load.whole", { timeout: 60000 }).catch(() => fault(`no still picture ${what}`));
+  go();
+  await page.waitForFunction(() => /\d (byte|number)s? read/.test(document.querySelector("#count").textContent), null, { timeout: 90000 }).catch(() => fault(`lab reads nothing ${what}`));
+  if (await page.evaluate(() => document.documentElement.classList.contains("loading") || document.querySelector("#load canvas, [inert]"))) fault(`lab stays shut ${what}`);
+  await page.close();
+}
+
 await browser.close();
 end("lab works at both sizes");

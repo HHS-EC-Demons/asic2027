@@ -50,25 +50,41 @@ button:active, .button:active { transform: scale(0.97); }
 /* until a page is loaded nothing else is there, scrolls or reacts */
 .loading { overscroll-behavior: none; touch-action: none; -webkit-user-select: none; user-select: none; cursor: progress; }
 .loading body > :not(#load), .loading body::before { visibility: hidden; }
+.loading header { z-index: 4; }
 .loading header > a { visibility: visible; }
 noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight: 600; }
 #load { display: none; }
 
 /* our board at night until all is here, test/still.mjs draws it as each page's first camera sees it, so our 3D one comes at this very place,
-   its upper half has no lamp on and its lower half shows only what light changes, an edge of light goes from lamp to lamp over these,
-   and loading.js sets --lamps, how many of our 14 are on */
+   its first strip has no lamp on, its second shows only what light changes, and its last tells grains.js how high each dot lies,
+   an edge of light goes from lamp to lamp over both, and loading.js sets --lamps, how many of our 14 are on */
 .loading #load {
   --u: min(100lvh, 62.5vw); --night: url("night-wide.webp"); --way: 90deg; --across: 1; --down: 0; --from: 0.372; --lamp: 0.0333; --soft: 3.5%;
+  --chip: 27.4% 25.3% at 47.9% 35.8%; --row: 168deg, #0000 57%, #000 61% 63%, #0000 67%;
   position: fixed; left: calc(50% - var(--u) * 0.5); top: calc(50lvh - var(--u) * 0.3); width: calc(var(--u) * 1.15); height: calc(var(--u) * 0.66); z-index: 3; display: block;
 }
 @media (max-aspect-ratio: 17/20) {
-  .loading #load { --u: min(100lvh, 217.4vw); --night: url("night-tall.webp"); --way: 180deg; --across: 0; --down: 1; --from: 0.211; --lamp: 0.0256; left: calc(50% - var(--u) * 0.36); width: calc(var(--u) * 0.78); height: calc(var(--u) * 0.53); }
+  .loading #load { --u: min(100lvh, 217.4vw); --night: url("night-tall.webp"); --way: 180deg; --across: 0; --down: 1; --from: 0.211; --lamp: 0.0256; --chip: 27.2% 24.5% at 38.3% 42%; --row: 72deg, #0000 62%, #000 65% 66.6%, #0000 69.6%; left: calc(50% - var(--u) * 0.36); width: calc(var(--u) * 0.78); height: calc(var(--u) * 0.53); }
 }
 /* its sides run out into our page */
-#load::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--board), #0000 9% 91%, var(--board)), linear-gradient(var(--board), #0000 9% 91%, var(--board)), var(--night) 0 0 / 100% 200%; }
+#load::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--board), #0000 9% 91%, var(--board)), linear-gradient(var(--board), #0000 9% 91%, var(--board)), var(--night) 0 0 / 100% 233.33%; }
 #load i, #load i::before { --side: 1; position: absolute; inset: 0; will-change: transform; --go: calc((var(--from) + var(--lamp) * var(--lamps, 0) - 1) * 100%); transform: translate(calc(var(--go) * var(--across) * var(--side)), calc(var(--go) * var(--down) * var(--side))); transition: transform 0.3s var(--out); }
 #load i { overflow: hidden; -webkit-mask: linear-gradient(var(--way), #000 calc(100% - var(--soft)), #0000); mask: linear-gradient(var(--way), #000 calc(100% - var(--soft)), #0000); }
-#load i::before { --side: -1; content: ""; background: var(--night) 0 100% / 100% 200%; }
+#load i::before { --side: -1; content: ""; background: var(--night) 0 75% / 100% 233.33%; }
+/* grains.js draws over all of this, so until its first picture only our chip and our lamps show, a page without grains shows our whole board */
+@media (prefers-reduced-motion: no-preference) {
+  #load:not(.whole)::before { opacity: 0.72; }
+  #load:not(.whole)::before, #load:not(.whole) i::before {
+    --a: calc(var(--from) * 100%); --b: calc((var(--from) + 14 * var(--lamp)) * 100%);
+    mask: radial-gradient(var(--chip), #000 70%, #0000 98%), linear-gradient(var(--row)), linear-gradient(var(--way), #0000 calc(var(--a) - 6%), #000 calc(var(--a) - 3%) var(--b), #0000 calc(var(--b) + 3%));
+    mask-composite: add, intersect;
+  }
+}
+#load canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100lvh; transition: opacity 0.16s linear; }
+/* our last grains thin out over our 3D board, which looks nearly alike */
+#load.last { display: block; position: fixed; z-index: 1; pointer-events: none; }
+#load.last > :not(canvas) { display: none; }
+#load.last canvas { opacity: 0; }
 /* our next lamp blinks until another file is here */
 #load:not(.full) i, #load:not(.full) i::before { animation: blink 0.5s ease-in-out infinite alternate; }
 @keyframes blink { to { translate: calc(var(--lamp) * 100% * var(--across) * var(--side)) calc(var(--lamp) * 100% * var(--down) * var(--side)); } }
