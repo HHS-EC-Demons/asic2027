@@ -26,27 +26,17 @@ jobs:
       - run: gh run download $BUILD -n bench_acorn
       - run: |
           python3 - <<'END'
-          import json, os, subprocess, zipfile
+          import json, os, subprocess, sys, zipfile
+          sys.path.insert(0, "board")
+          import pack
           with zipfile.ZipFile("bench_acorn.pyz") as z:
-              files = {n: z.read(n) for n in z.namelist()}
-          about = json.loads(files["build.json"])
+              bit, waves, about = [z.read(n) for n in ("board.bit", "waves.json", "build.json")]
+          about = json.loads(about)
           same = ["git", "diff", "--quiet", about["commit"], "HEAD", "--", "src", "board/*.v", "board/acorn.xdc"]
           assert subprocess.run(same).returncode == 0, "source of our chip has changed since this bitstream"
-          ours = {"__main__.py": "board/bench.py", "asm.py": "tools/asm.py", "waves.json": ""}
-          for name in files:
-              path = ours.get(name, f"board/{name}" if name.endswith(".py") else name if name.startswith("programs/") else "")
-              if path and open(path, "rb").read() != files[name]:
-                  files[name] = open(path, "rb").read()
-                  print("new", name)
           about["programs"] = os.environ["GITHUB_SHA"][:8]
           about["repacked"] = os.environ["GITHUB_RUN_ID"]
-          files["build.json"] = json.dumps(about).encode()
-          with open("bench_acorn.pyz", "wb") as f:
-              f.write(b"#!/usr/bin/env python3\n")
-              with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
-                  for name, data in files.items():
-                      z.writestr(name, data)
-          print(about)
+          pack.fill("bench_acorn.pyz", bit, waves, about)
           END
           python3 bench_acorn.pyz --list | tail -3
           sha256sum bench_acorn.pyz
@@ -80,8 +70,10 @@ jobs:
           mkdir -p board/build/acorn
           cp $(find details -name net.json) $(find details -name net.fasm) board/build/acorn/
           python3 -c "import zipfile; zipfile.ZipFile('bench_acorn.pyz').extract('board.bit', 'board/build/acorn')"
+          cp bench_acorn.pyz board/build/acorn/
           commit=$(unzip -p bench_acorn.pyz build.json 2>/dev/null | jq -r .commit)
-          make -C board -j 4 -k -O BOARD=acorn LONG=1 COMMIT=$commit -o build/acorn/net.json -o build/acorn/net.fasm -o build/acorn/board.bit sims
+          make -C board -j 4 -k -O BOARD=acorn LONG=1 COMMIT=$commit -o build/acorn/net.json -o build/acorn/net.fasm \
+            -o build/acorn/board.bit -o build/acorn/bench_acorn.pyz sims build/acorn/host.txt
       - uses: actions/upload-artifact@v7
         if: always()
         with:
