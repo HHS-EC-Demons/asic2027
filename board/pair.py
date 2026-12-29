@@ -15,7 +15,6 @@ import types
 import asm
 import describe
 import line
-import lottery
 from lines import Limit
 from sheet import Sheet
 
@@ -337,6 +336,13 @@ class Play:
         if verdict == "wrong":
             self.wrong.append(n)
 
+    def chosen(self, words):
+        """numbers such as 3,17 or a part such as 1/4 of all, where a simulation has a few in place of all"""
+        if words and "/" not in words:
+            return [int(n) for n in words.split(",")]
+        part, parts = map(int, (words or "1/1").split("/"))
+        return list(range(1000) if self.r.real else self.short())[part - 1::parts]
+
     def again(self):
         """wrong protocols once more with same words, ten at most"""
         for n in self.wrong[:10]:
@@ -361,18 +367,25 @@ class Play:
         return sorted(out + stops[:1])
 
     def show(self, n):
-        """levels of one exchange in our log, from which draw.py makes a figure"""
+        """one exchange of a protocol with a clock in our log, from which draw.py makes a figure"""
         def once():
             talk = self.talk(n)
             talk.begin()
             sent = talk.request(TURNS)
-            state, got, _, _ = talk.say(sent)
-            seen = self.r.b.recorded(self.r.few(1000, 200))
-            return talk.s, sent, state, got, talk.two.drain(1, len(told(talk.s.send, sent)) or 1), seen
+            state, got, due, dues = talk.say(sent)
+            seen = self.r.b.recorded(self.r.few(1000, 300))
+            return talk, sent, seen, (state, got, talk.two.drain(1, len(dues))) == (0, due, dues)
 
-        s, sent, state, got, heard, seen = self.safe(once)
-        self.r.log("shown", n, "wires", *s.wires, "bit", round(KHZ[0] * 1000 / s.rate, 3), "controller on chip", 1 + n % 2, "says", state,
-                   "fields", *(f"{name}={v[0]}" for name, v in sent.items()), "heard", *heard, "answer", *got)
+        talk, sent, seen, right = self.safe(once)
+        s, at, parts = talk.s, 0, []
+        for frame, values in ((s.send, sent), (s.reply, reply(s, sent, talk.memory))):
+            for f in frame:
+                bits = f.bits + (s.parity is not None)
+                parts += [at, at + bits, f"{f.name}={values[f.name][0]}" if f.name else "check"]
+                at += bits
+            at += s.after[0]
+        self.r.log("shown protocol", n, "right" if right else "wrong", "clocks for a bit", round(KHZ[0] * 1000 / s.rate, 3), "wires", *s.wires)
+        self.r.log("shown parts", *parts)
         self.r.log("shown levels", *(f"{t} {v & 15:x}" for t, v in seen))
 
     # ---- a wire turned for as long as one bit
@@ -416,10 +429,9 @@ class Play:
         return sum(self.count[code, column] for code in CODES)
 
     def report(self):
-        """a table, then all protocols which stopped or went wrong, then what came of damaged messages"""
+        """all protocols which stopped or went wrong, then what came of damaged messages"""
         n, count = self.count["damaged"], self.count
-        return [*lottery.lines(self.table()),
-                *(f"{len(some)} stopped, {why}, {' '.join(map(str, some))}" for why, some in self.limits.items()),
+        return [*(f"{len(some)} stopped, {why}, {' '.join(map(str, some))}" for why, some in self.limits.items()),
                 *([f"wrong {' '.join(map(str, self.wrong))}"] if self.wrong else []),
                 *([f"of {n:,} damaged messages {count['noticed']:,} were noticed, {count['no harm']:,} did no harm and "
                    f"{count['wrong word']:,} gave a wrong word, and {count['goes on']:,} times a next exchange was right"] if n else [])]
