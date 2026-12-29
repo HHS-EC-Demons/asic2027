@@ -641,3 +641,93 @@ class Pulse extends Line {
   }
 
   // ---- talking ----
+  begin(clocks, drive = true) {
+    const { b, s: { lead } } = this;
+    b.wire({ out: this.talkOn });
+    b.mode(this.lsb);
+    b.path.push({ kind: "leave" });
+    this.space = min(clocks, 30000); // what p holds, or less
+    if (clocks > this.space) b.pause(clocks - this.space, drive ? this.rest : "");
+    b.set("p", this.space);
+    if (lead.length) b.set("q", round(lead[0] * this.t / ceil(lead[0] * this.t / WINDOW)));
+  }
+
+  sayLead() {
+    const { b, s: { lead } } = this;
+    if (!lead.length) return;
+    let clocks = lead[0] * this.t, n = ceil(clocks / WINDOW);
+    b.set("q", round(clocks / n));
+    b.drive(`do 1 { p: ${this.mark} }`, this.space);
+    for (const k of chunks(n - 1)) b.drive(`do ${k} { q: }`, b.have.q);
+    b.drive(`do 1 { q: ${this.rest} }`, b.have.q);
+    clocks = lead[1] * this.t;
+    n = ceil(clocks / WINDOW);
+    this.space = round(clocks / n);
+    b.set("p", this.space);
+    for (const k of chunks(n - 1)) b.drive(`do ${k} { p: }`, this.space);
+  }
+
+  // a loop over bits, y holds them and x counts
+  say(n, load) {
+    const { b, s: { lowFirst } } = this, [m0, s0, m1, s1] = this.sends, marks = Number(m0 !== m1 || m0 > LONGEST);
+    load("y");
+    if (n > 1) b.op(`mov x, ${n}`);
+    if (!marks) b.set("q", m0);
+    const top = b.name("bit"), one = b.name("one"), on = b.name("on");
+    b.wait(1 + marks, this.space);
+    for (let i = 1; i < n; i++) b.wait(5 + marks, min(s0, s1, half(LONGEST)));
+    b.wait(n > 1 ? 4 : 2, null);
+    if (n > 1) b.lines.push(`${top}:`);
+    b.line(`bset y, ${lowFirst ? 0 : n - 1}, ${one}`);
+    const left = [];
+    [[m0, s0], [m1, s1]].forEach(([m, s], k) => {
+      if (k) b.lines.push(`${one}:`);
+      this.markOut(m, marks);
+      const parts = ceil(s / LONGEST);
+      left.push(round(s / parts));
+      b.line(`mov p, ${left.at(-1)}`);
+      for (const c of chunks(parts - 1)) b.line(`do ${c} { p: }`);
+      if (!k) b.line(`jmp ${on}`);
+    });
+    b.lines.push(`${on}:`);
+    if (n > 1) {
+      b.line(lowFirst ? "shr y, 1" : "shl y, 1");
+      b.line(`dec x, ${top}`);
+    }
+    b.lose("p", "x", "y", ...(marks ? ["q"] : []));
+    this.space = min(...left);
+    this.left = max(...left);
+  }
+
+  // p clocks after last event a mark starts and lasts so long
+  markOut(clocks, load = true) {
+    const { b } = this, parts = ceil(clocks / LONGEST);
+    if (load) b.line(`mov q, ${round(clocks / parts)}`);
+    if (parts === 1) {
+      b.line(`do 1 { p: ${this.mark} ; q: ${this.rest} }`);
+      return;
+    }
+    b.line(`do 1 { p: ${this.mark} }`);
+    for (const c of chunks(parts - 1)) b.line(`do ${c} { q: }`);
+    b.line(`do 1 { q: ${this.rest} }`);
+  }
+
+  end(release) {
+    const { b, s } = this;
+    if (s.stop) {
+      b.wait(1, this.space);
+      this.markOut(round(s.stop * this.t));
+      b.lose("q");
+      if (!release) return 0;
+      b.set("p", max(11, half(this.T)));
+      b.drive("do 1 { p: dz }", b.have.p);
+      return b.have.p;
+    }
+    if (!release) return -this.left;
+    b.drive("do 1 { p: dz }", this.space);
+    return 0;
+  }
+}
+Object.assign(Pulse.prototype, { ends: true });
+
+// bits follow a clock wire, rest looks high on ck, so a first edge falls
