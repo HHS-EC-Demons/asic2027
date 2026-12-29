@@ -186,7 +186,7 @@ def load(log, board, path, ask):
     log("bitstream", len(data), "bytes, sha256", digest)
     if not path and info().get("sha256") != digest:
         raise line.Lost("bitstream is damaged, take a new copy of this file")
-    with tempfile.NamedTemporaryFile(suffix=".bit") as f:
+    with tempfile.NamedTemporaryFile(prefix="bench", suffix=".bit") as f:
         f.write(data)
         f.flush()
         ask()
