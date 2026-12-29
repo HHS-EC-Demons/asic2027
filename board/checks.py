@@ -977,10 +977,10 @@ def name_spi(r, turn):
 def name_i2c(r, turn):
     scl, sda = r.rnd.sample(range(4), 2)
     ident = r.build("identify")
-    # i2c_regs answers from a free slot on two other wires, with its registers above tables of identify
+    # i2c_regs answers on two other wires from one free slot, so without its filters, its registers above tables of identify
     regs = r.build("i2c_regs", at=len(ident.code), swap=[
-        ("uio2", "uio4"), ("uio3", "uio5"), ("bset x, 3,", "bset x, 5,"), ("st x, [z]", "st x, [z+64]"),
-        ("ld io, [z]", "ld io, [z+64]")])
+        ("clean net0, uio2, STILL", ""), ("clean net1, uio3, STILL", ""), ("net0", "uio4"), ("net1", "uio5"),
+        ("uio3", "uio5"), ("st x, [z]", "st x, [z+64]"), ("ld io, [z]", "ld io, [z+64]")])
     join_i2c(r, "uio4", "uio5")
     r.b.hear(f"uio{scl}", r.of_pi(r.pi.scl))
     r.b.hear(f"uio{sda}", r.of_pi(r.pi.sda))
