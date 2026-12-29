@@ -77,6 +77,8 @@ def sums(gates, wires, cells):
             return wires.get(((None, "clk"), to), (0, 0))[edge]
         kind, inst, out = source[net]
         ways = {a: t for a, t in paths[inst, out].items() if a not in ("RESET_B", "SET_B", "GATE")}
+        if len(ways) != 1:
+            raise ValueError(f"{kind} {inst} has {len(ways)} ways to {out}, {' '.join(ways)}")
         (a, t), = ways.items()
         before = 0 if a == "CLK" else edge ^ ("inv" in kind)
         return back(sinks[inst, a], (inst, a), before) + t[edge] + wires.get(((inst, out), to), (0, 0))[edge]
@@ -84,8 +86,8 @@ def sums(gates, wires, cells):
     for port in [f"{bus}[{i}]" for bus in ("uo_out", "uio_out", "uio_oe") for i in range(8)]:
         try:
             yield port, back(port, (None, port), 0), back(port, (None, port), 1)
-        except (KeyError, ValueError, TypeError):       # more than buffers on its way
-            continue
+        except (KeyError, ValueError, TypeError) as e:      # more than buffers on its way
+            print(f"no sum for {port}, {type(e).__name__} {e}")
 
 
 def text(times):
