@@ -24,10 +24,20 @@
 .word RATES 65 130 260 521 1042 1563 3125 6250
 .equ PINS 44
 .word PINS T0|T0<<5 T1|T1<<5 T2|T2<<5 T3|T3<<5
+.equ REST 6000          # so much silence at most goes on tape before a first edge
 
-        mode tape
-        mov y, 0
-fresh:  mark uio0
+fresh:  mode tape limit
+        mark uio0
+        mov h, fresh            # all wires were silent, so mark a new moment
+        mov q, REST
+        do 1 { now: }
+        fork 4
+        mov z, x
+        ld pins, [z+PINS]
+        do 1 { edge: }          # a first wire moves
+        cut
+        mov y, -1
+        jmp next
 round:  guard off
         do 1 { now: }           # time counts from here
         mov h, next
@@ -134,7 +144,7 @@ slow:   st x, [my+1]
         jmp byte
 faster: idle                    # drops a byte whose stop bit was wrong
         ld x, [my+1]
-        beq x, 0, none
+        beq x, 0, fresh
         sub x, 1
         jmp slow
 pace:   ld p, [z+RATES]         # samples at 5 and 10 sixteenths of a bit, so 3 bits in one show
@@ -215,9 +225,7 @@ moved:  do 1 { now: get }       # sda moved while scl was high
         jmp again               # start again
 
 next:   add y, 1
-        beq y, 11, none
+        beq y, 11, fresh        # no guess fits, so record afresh
         mov h, fresh
         rewind 8
         jmp round
-none:   mov y, 0                # no guess fits, record afresh
-        jmp fresh
