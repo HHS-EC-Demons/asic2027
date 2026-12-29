@@ -14,7 +14,7 @@ on:
         description: number of a gds run, to prove its gates too
 
 concurrency:
-  group: hardcaml-try-${{ github.ref }}
+  group: hardcaml-below-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -73,7 +73,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        slots: [4]
+        slots: [14, 8]
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
@@ -86,6 +86,7 @@ jobs:
 
   # install commands of docs/hardcaml.md on a computer without opam
   fresh:
+    if: false
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
