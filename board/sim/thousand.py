@@ -35,7 +35,7 @@ def bench(numbers, seed, name):
 
 def shares(n):
     """numbers in n shares which take about as long as each other"""
-    text, took, out = pair.protocols(checks.asset("invented/draw.py")), [0.0] * n, [[] for _ in range(n)]
+    text, took, out = pair.protocols(checks.asset("invented/draw.py"))[0], [0.0] * n, [[] for _ in range(n)]
     for seconds, i in sorted(((pair.TURNS * pair.seconds(pair.Sheet(text(i))) / 2 + 0.015, i) for i in range(1000)), reverse=True):
         k = took.index(min(took))
         out[k].append(i)
@@ -54,7 +54,7 @@ def play(part, parts, seed):
 
 def pace():
     """time for both programs of each protocol on this computer"""
-    text, begin, stopped = pair.protocols(checks.asset("invented/draw.py")), time.time(), 0
+    text, begin, stopped = pair.protocols(checks.asset("invented/draw.py"))[0], time.time(), 0
     nobody = types.SimpleNamespace(port=types.SimpleNamespace(gap=0.05), sides=(None, None))
     for i in range(1000):
         try:
@@ -70,21 +70,22 @@ def table(path, names):
     for name in names:
         with open(name) as f:
             for line in f:
-                m = re.match(r" *[\d.]+ \[pair\] (\d+) (\w+) (works|wrong|stopped) exchanges (\d+) words (\d+) driven apart (\d) programs (\w+)", line)
+                m = re.match(r" *[\d.]+ \[pair\] (\d+) (\w+) (works|wrong|stopped) exchanges \d+ words \d+ driven apart (\d) "
+                             r"levels (\w+) noticed (\d) of (\d) programs (\w+)", line)
                 if m:
-                    n, code, verdict, _, _, apart, programs = m.groups()
+                    n, code, verdict, apart, levels, noticed, planted, programs = m.groups()
                     why = line.split(" because ", 1)[1].strip() if verdict == pair.STOPPED else ""
-                    rows[int(n)] = pair.Row(n, code, verdict, programs.replace("none", ""), why)
-                    if verdict == "wrong" or apart == "1":
+                    rows[int(n)] = pair.Row(n, code, verdict, levels, programs.replace("none", ""), why)
+                    if "wrong" in (verdict, levels) or apart == "1" or noticed != planted:
                         tail.append(line.strip()[:600])
-                elif " damaged, " in line and ("wrong word" in line or not line.strip().endswith("right")):
+                elif " stayed unnoticed, " in line or " damaged, " in line and ("wrong word" in line or not line.strip().endswith("right")):
                     tail.append(line.strip()[:600])
     with open(path, "w", newline="") as f:
         out = csv.writer(f, lineterminator="\n")
         out.writerow(pair.Row._fields)
         out.writerows(rows[n] for n in sorted(rows))
-    count = collections.Counter((r.code, r.verdict) for r in rows.values())
-    print(len(rows), "protocols", *(f"{code} {verdict} {n}" for (code, verdict), n in sorted(count.items())), sep="\n")
+    count = collections.Counter((r.code, r.verdict, r.levels) for r in rows.values())
+    print(len(rows), "protocols", *(f"{code} {verdict}, levels {levels}, {n}" for (code, verdict, levels), n in sorted(count.items())), sep="\n")
     print(*tail, sep="\n")
     other = [n for n in rows if n in was and was[n] != rows[n]]
     print(len(was), "verdicts we had,", len(other), "other ones now", *other[:40])

@@ -9,7 +9,7 @@ on:
       - board/pair/mate.v
       - board/pair/plain.v
       - board/pair.py
-      - board/pair.csv
+      - board/frames.py
       - board/sim/thousand.py
   workflow_dispatch:
     inputs:
