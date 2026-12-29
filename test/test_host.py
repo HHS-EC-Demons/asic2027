@@ -28,14 +28,16 @@ async def registers(dut):
         mov io, 0x6789
         add x, id, x
 here:   jmp here
+there:  jmp there
 """)
     await c.go(0)
     await c.go(0)
+    await c.go(8)
+    assert [(await c.reg(tid, 13))[0] for tid in range(4)] == [7, 7, 7, 8]
     for tid in range(3):
         assert await c.pull(5) == [None]
         assert await c.reg(tid, 0, 6) == [0x1234 + tid, 0x2345, 0x3456, 0x4567, 0x5678, 0x6789]
         assert await c.reg(tid, 11) == [tid]
-        assert await c.reg(tid, 13) == [7]
     for none in range(asm.SLOTS, 16):           # a slot which does not exist reads as slot 0
         assert await c.reg(none, 0, 6) == await c.reg(0, 0, 6)
 
@@ -241,7 +243,7 @@ async def reset_in_mid_program(dut):
     for again in range(2):
         assert await c.frame(8, read=7) == [0, 0, 0, 0xFF00, 0, 0x2027, 0x400]
         for tid in range(asm.SLOTS):
-            assert await c.reg(tid, 0, 6) + await c.reg(tid, 11, 3) == [0] * 6 + [tid, 16, 0], tid
+            assert await c.reg(tid, 0, 7) + await c.reg(tid, 11, 3) == [0] * 7 + [tid, 16, 0], tid
         await c.load(asm.assemble(text("mess")))
         await c.go(0)
         for _ in range(3):
@@ -250,9 +252,10 @@ async def reset_in_mid_program(dut):
         alive, solo, late, queues, irq, _, tape = await c.frame(8, read=7)
         assert (alive, solo, queues, irq) == ((1 << asm.SLOTS) - 1, 0, 0xFF08, 1) and late & 1 and tape & 0x200
         assert (await c.reg(0, 5))[0] == 0x7777 and (await c.reg(0, 12))[0] & 3 == 1
+        assert all(await c.reg(0, 6) + await c.reg(0, 13))
         dut.rst_n.value = 0
         await c.cycles(3)
-        assert (int(dut.uo_out.value), int(dut.uio_oe.value)) == (0, 0)     # no pin drives high meanwhile
+        assert (int(dut.uo_out.value), int(dut.uio_oe.value)) == (0x3F, 0)  # miso and irq low, others at rest
         dut.rst_n.value = 1
         await c.cycles(10)
 
@@ -314,16 +317,52 @@ async def blocked_threads(dut):
 
 @cocotb.test()
 async def frames_cut_short(dut):
-    """a host may end a frame anywhere, and half a word changes nothing"""
+    """a host may end a frame anywhere, half a word changes nothing, and a pulled word is gone once it began"""
     c = await fresh(dut)
-    await c.write(5, [0x1234])
-    for n in 1, 7, 8, 9, 23, 24, 25, 39, 40:
+
+    async def cut(frame, n):
         c.set_ui(5, 0)
         await c.cycles(4)
-        await c.bits(0x200005FFFF >> 40 - n, n)
+        await c.bits(frame >> 40 - n, n)
         c.set_ui(5, 1)
         await c.cycles(8)
+
+    await c.write(5, [0x1234])
+    for n in 1, 7, 8, 9, 23, 24, 25, 39, 40:
+        await cut(0x200005FFFF, n)
         assert await c.read(5) == [0x1234 if n < 40 else 0xFFFF], n
+    await c.push(0, [1, 2, 3])
+    for n, word in (8, 1), (9, 3):
+        await cut(0x5000000000, n)
+        assert await c.pull(0) == [word], n
+
+
+@cocotb.test()
+async def tape_without_a_free_clock(dut):
+    """while a wire changes on every clock a host reads a right word or none, and a word it writes goes in or nowhere"""
+    c = await fresh(dut)
+    await c.load(asm.assemble("mark ui0\n halt\n"))
+    await c.go(0)
+    await c.write(0, [0x1234])
+
+    async def shake(n):
+        for _ in range(n):
+            c.set_ui(0, ~c.ui & 1)
+            await c.cycles(1)
+
+    await shake(1024)       # from now on each address always gets one level, one clock after its last change
+    want = await c.read(0x205, 3)
+    for n in range(196, 260, 4):                        # a word begins after 200 clocks and has 44 to find a free one
+        shaking = cocotb.start_soon(shake(n))
+        assert await c.read(0x205, 3) == [want[0] if n <= 244 else None] + want[1:], n
+        await shaking
+    for n, word in (190, 0xBEEF), (2000, want[0]):      # ends before a next command, or after it
+        shaking = cocotb.start_soon(shake(n))
+        await c.write(0x205, [0xBEEF])
+        await c.status()
+        await shaking
+        assert await c.read(0x205) == [word]
+        assert await c.read(0) == [0x1234]
 
 
 @cocotb.test()
