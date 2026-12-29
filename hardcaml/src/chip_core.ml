@@ -78,8 +78,7 @@ module Queues = struct
       List.mapi counts ~f:(fun index count ->
         Always.(when_ (valid &: (queue ==:. index)) [ incr count ]))
     in
-    Always.proc
-      (advance_each t.pushed ~valid:pushed @ advance_each t.pulled ~valid:pulled)
+    Always.proc (advance_each t.pushed ~valid:pushed @ advance_each t.pulled ~valid:pulled)
   ;;
 end
 
@@ -193,8 +192,7 @@ let operand_a
     mux2 mode.tape tape_now now -: lsbs context.since
   in
   let line_of_copy =
-    (* a new thread starts as if it saw pending pin changes go out, but rivals share
-       these *)
+    (* a new thread starts as if it saw pending pin changes go out, but rivals share these *)
     let line = context.line in
     { line with
       data_sent = mux2 spawned line.data_level line.data_sent
@@ -582,7 +580,9 @@ module Make (Config : Config.S) = struct
     let pulls = runs_now &: is_system Pull in
     let uses_memory = runs_now &: (is_load |: is_store) |: pushes |: pulls in
     let host_tape = msb host.address &: (host.read |: host.write) in
-    let host_memory = ~:host_tape &: (host.read |: host.write |: host.push |: host.pull) in
+    let host_memory =
+      ~:host_tape &: (host.read |: host.write |: host.push |: host.pull)
+    in
     let host_goes = host_memory &: ~:uses_memory in
     let host_queue = sel_bottom host.id ~width:3 in
     let host_pushes = host_goes &: host.push &: mux host_queue has_room in

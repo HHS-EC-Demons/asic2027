@@ -51,10 +51,10 @@ let%expect_test "a copy with rivals moves no pin until it is alone" =
     ~from:(answer, Bits.vdd)
     ~clocks:15
     (fun sim ->
-       Board.wait_for sim answer;
-       Cyclesim.cycle sim ~n:4;
-       (Cyclesim.inputs sim).ui0 := Bits.gnd;
-       Cyclesim.cycle sim ~n:20);
+      Board.wait_for sim answer;
+      Cyclesim.cycle sim ~n:4;
+      (Cyclesim.inputs sim).ui0 := Bits.gnd;
+      Cyclesim.cycle sim ~n:20);
   [%expect {| |}]
 ;;
 
@@ -70,19 +70,19 @@ let%expect_test "a program sends a byte" =
     ~clocks:(12 * clocks_per_bit)
     ~clocks_per_character:130
     (fun sim ->
-       let uo0 () = !((Cyclesim.outputs sim).uo0) in
-       Board.push sim ~queue:0 (Char.to_int 'J');
-       while Bits.to_bool (uo0 ()) do
-         Cyclesim.cycle sim
-       done;
-       (* to half way into each bit *)
-       Cyclesim.cycle sim ~n:(clocks_per_bit / 2);
-       let byte = ref (Bits.zero 8) in
-       for _ = 1 to 8 do
-         Cyclesim.cycle sim ~n:clocks_per_bit;
-         byte := Bits.(uo0 () @: msbs !byte)
-       done;
-       Cyclesim.cycle sim ~n:(4 * clocks_per_bit);
-       print_s [%message "uo0 sent" ~_:(Bits.to_char !byte : char)]);
+      let uo0 () = !((Cyclesim.outputs sim).uo0) in
+      Board.push sim ~queue:0 (Char.to_int 'J');
+      while Bits.to_bool (uo0 ()) do
+        Cyclesim.cycle sim
+      done;
+      (* to half way into each bit *)
+      Cyclesim.cycle sim ~n:(clocks_per_bit / 2);
+      let byte = ref (Bits.zero 8) in
+      for _ = 1 to 8 do
+        Cyclesim.cycle sim ~n:clocks_per_bit;
+        byte := Bits.(uo0 () @: msbs !byte)
+      done;
+      Cyclesim.cycle sim ~n:(4 * clocks_per_bit);
+      print_s [%message "uo0 sent" ~_:(Bits.to_char !byte : char)]);
   [%expect {| |}]
 ;;
