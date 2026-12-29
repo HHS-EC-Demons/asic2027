@@ -76,51 +76,67 @@ BUGS = [
     ("settings make no edge", "thread.v", "swap <= wb_en &", "swap <= 1'b0 &"),
 ]
 
+# faults of one slot which no copy with 4 slots has, so all 14 have to be there
+LAST = [
+    ("rivals in slot 13 reach pins", "core.v", "act = solo & (~taped", "act = (solo | 16'h2000) & (~taped"),
+    ("last copy in slot 13 dies", "family.v", "(others | lower)", "(others | lower | (t == 13))"),
+    ("cut spares slot 13", "family.v", "(cut_id != t[3:0]) &", "(cut_id != t[3:0]) & (t != 13) &"),
+    ("fork over a live slot 13", "family.v", "f_sel[t] = ~alive[t] &", "f_sel[t] = (~alive[t] | (t == 13)) &"),
+    ("stop spares slot 13", "core.v", "h_stop ? h_wdata[N-1:0]", "h_stop ? h_wdata[N-1:0] & 16'hdfff"),
+    ("slot 13 never gets a turn", "core.v", "want[i] = elig[i] &", "want[i] = elig[i] & (i != 13) &"),
+    ("held up fork of slot 13 forgotten", "core.v", "held <= alive & (", "held <= alive & 16'hdfff & ("),
+]
+
 # these need more clocks than a search covers, so only induction gets there
 DEEP = {"timer wraps while idle", "stuffed bit still due", "held up forks in any order", "lowest fork always first",
         "copy sees an old change again"}
 
 root = pathlib.Path(__file__).parent.parent
+OLD = shutil.ignore_patterns("core_prove", "core_small", "core_cover", "core_hunt")
+
+
+def run(task, file=None, old="", new=""):
+    """one task of core.sby on a private copy, with one text replaced"""
+    with tempfile.TemporaryDirectory() as tmp:
+        for part in ("src", "formal"):
+            shutil.copytree(root / part, f"{tmp}/{part}", ignore=OLD)
+        if file:
+            path = pathlib.Path(tmp, "src", file)
+            path.write_text(path.read_text().replace(old, new, 1))
+        out = subprocess.run(["sby", "-f", "core.sby", task], cwd=f"{tmp}/formal", capture_output=True, text=True).stdout
+    seen = {line.split("ssert failed in ")[1] for line in out.splitlines() if "ssert failed in " in line}
+    return out, " | ".join(sorted(seen))[:160] or out[-300:]
 
 
 def hunt(bug):
-    """search a private copy with one bug in it"""
+    """search a copy with one bug in it"""
     name, file, old, new = bug
-    task, sign = ("prove", "Temporal induction failed") if name in DEEP else ("hunt", "DONE (FAIL")
-    with tempfile.TemporaryDirectory() as tmp:
-        for part in ("src", "formal"):
-            shutil.copytree(root / part, f"{tmp}/{part}", ignore=shutil.ignore_patterns("core_hunt"))
-        path = pathlib.Path(tmp, "src", file)
-        good = path.read_text()
-        if old not in good:
-            return False, name, f"no longer matches {file}, update this list"
-        path.write_text(good.replace(old, new, 1))
-        out = subprocess.run(["sby", "-f", "core.sby", task], cwd=f"{tmp}/formal", capture_output=True,
-                             text=True).stdout
-    seen = {line.split("ssert failed in ")[1] for line in out.splitlines() if "ssert failed in " in line}
-    return sign in out, name, " | ".join(sorted(seen))[:160] or out[-300:]
+    if old not in (root / "src" / file).read_text():
+        return False, name, f"no longer matches {file}, update this list"
+    if bug in LAST:
+        out, why = run("small", file, old, new)
+        if "DONE (PASS" not in out:
+            return False, name, f"4 slots should pass, {why}"
+    out, why = run("prove" if bug in LAST else "small" if name in DEEP else "hunt", file, old, new)
+    return "DONE (FAIL" in out or "Temporal induction failed" in out, name, why
 
 
-def control():
-    """search without a bug, which has to find nothing"""
-    with tempfile.TemporaryDirectory() as tmp:
-        for part in ("src", "formal"):
-            shutil.copytree(root / part, f"{tmp}/{part}", ignore=shutil.ignore_patterns("core_hunt"))
-        out = subprocess.run(["sby", "-f", "core.sby", "hunt"], cwd=f"{tmp}/formal", capture_output=True,
-                             text=True).stdout
-    seen = {line.split("ssert failed in ")[1] for line in out.splitlines() if "ssert failed in " in line}
-    return "DONE (PASS" in out, " | ".join(sorted(seen)) or out[-300:]
+def each(pool, bugs):
+    """print what happened to each bug, returns how many no proof noticed"""
+    missed = 0
+    for caught, name, why in pool.map(hunt, bugs):
+        missed += not caught
+        print(f"{'caught' if caught else 'missed':7} {name:34} {why}", flush=True)
+    return missed
 
 
+with ThreadPoolExecutor(2) as pool:                 # 14 slots need more memory
+    missed = each(pool, LAST)
 with ThreadPoolExecutor(os.cpu_count()) as pool:
-    results = []
-    clean = pool.submit(control)
-    for ok, name, why in pool.map(hunt, BUGS):
-        results.append(ok)
-        print(f"{'caught' if ok else 'missed':7} {name:28} {why}", flush=True)
-    ok, why = clean.result()
-    print("clean" if ok else "wrong", "  no bug planted", "" if ok else why)
-missed = results.count(False)
-if not ok:
-    sys.exit("a search without a bug did not pass, so rows above prove nothing")
+    clean = pool.submit(run, "hunt")
+    missed += each(pool, BUGS)
+    out, why = clean.result()
+if "DONE (PASS" not in out:
+    sys.exit(f"a search without a bug did not pass, so rows above prove nothing, {why}")
+print("clean     no bug planted")
 sys.exit(f"{missed} planted bugs were missed" if missed else 0)
