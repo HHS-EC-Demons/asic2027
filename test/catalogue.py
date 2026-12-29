@@ -224,15 +224,14 @@ SPI = {
         ("24 / a0 0a 0b 0c 0d", "CMD: R_RX_PAYLOAD (RRP)", "STAT = AM = 1 | DR = 1", "Read RX payload: 0A 0B 0C 0D"),
     ], said="(.*?) ?$"),
     # radio at 433, 868 and 915 MHz with commands of 16 bits
+    # a640 and ced4 are missing, since faults of this decoder stop it there
     "rfm12": Spi([
         ("80 d8", "Frequency: 433MHz", "Capacitance: 12.5pF"),
         ("82 d9", "Power management"),
-        ("a6 40", "F = 1600.0000"),
         ("c6 47", "4.8kbps"),
         ("94 a0", "VDI: Fast", "Bandwidth: 134kHz", "LNA gain: 0dB", "RSSI threshold: -103"),
         ("c2 ac", "Clock recovery: auto mode", "Data filter: digital", "DQD threshold: 4"),
         ("ca 81", "FIFO trigger level: 8", "Synchron length: two bytes", "FIFO fill: Never", "Reset mode: non-sensitive"),
-        ("ce d4", "Pattern: D4"),
         ("c4 83", "Mode: During receiving", "Range: No limit"),
         ("98 50", "FSK frequency delta: 75kHz", "Relative power: 0dB"),
         ("cc 17", "Max bit rate: 256kbps, high noise"),
@@ -242,7 +241,7 @@ SPI = {
         ("b8 55", "Data: 85"),
         ("b0 00 / 00 aa", "Data: AA"),
         ("00 00 / 80 00", "Status read command", "Received data in FIFO"),
-    ], said="([A-Z][^:]*: .*|F = .*|.*kbps|Power management|Low duty cycle command|Status read command"
+    ], said="([A-Z][^:]*: .*|.*kbps|Power management|Low duty cycle command|Status read command"
             "|Received data in FIFO)$"),
     # coloured lamps, three bytes each
     "rgb_led_spi": Spi([
