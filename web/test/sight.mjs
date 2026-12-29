@@ -1,5 +1,6 @@
-// draws our page twice at many places, once with only what our camera sees and once with everything, and both pictures have to match dot by dot
-import { end, fault, home, launch, open } from "./site.mjs";
+// draws our page twice at many places, once with only what our camera sees and once with everything, and both pictures have to match dot by dot,
+// and looks at how light spreads over our board once a page is loaded
+import { end, fault, home, launch, open, start } from "./site.mjs";
 
 const PLACES = [0, 0.4, 1, 1.5, 2, 2.6, 3, 3.3, 3.7, 4, 4.5, 5, 5.5, 6, 6.5, 7]; // stops of our page and between these
 
@@ -81,10 +82,47 @@ async function spread(shares) {
   return { found, differ, same: picture(1).every((v, i) => v === done[i]) };
 }
 
+// notes what comes when, so our light has to come after all of our files, after a last grain of our loading board lies and after our page is open
+function note() {
+  const seen = window.seen = {}, now = (what) => (seen[what] ??= performance.now()), Old = Worker;
+  window.Worker = class extends Old {
+    constructor(...how) {
+      super(...how);
+      this.addEventListener("message", ({ data }) => data === "rest" && now("rest"));
+    }
+  };
+  new MutationObserver(() => {
+    const { stage } = document.getElementById("scene") ?? {};
+    if (document.getElementById("load")?.ariaValueNow === "100") now("full");
+    if (seen.full && !document.documentElement.classList.contains("loading")) now("open");
+    if (!stage || seen.ready) return;
+    now("ready");
+    seen.calm = stage.calm;
+    Object.assign(stage, { calm: false, spread: 0 });
+    const { lens } = stage, { render } = lens;
+    lens.render = function (scene, camera, how) {
+      if (how.spread > 0 && how.spread < 1) now("light");
+      return render.call(this, scene, camera, how);
+    };
+  }).observe(document, { subtree: true, attributeFilter: ["class", "aria-valuenow"] });
+}
+
+// and when a last file was here, from then on our page is as calm as before
+function told() {
+  const { stage } = document.getElementById("scene"), { rest, full, open, light, calm } = window.seen, files = performance.getEntriesByType("resource").filter((file) => file.startTime < light);
+  Object.assign(stage, { calm, spread: 2 });
+  return [["files", Math.max(...files.map((file) => file.responseEnd))], ["100 percent", full], ["rest", rest], ["open", open], ["light", light]];
+}
+
 const browser = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
 await Promise.all([[960, 600], [390, 844]].map(async ([width, height]) => {
   const page = await open(browser, width, height, { quiet: /GPU stall|GL Driver Message|KHR_parallel|404/ }), name = `${width} by ${height}`;
-  await page.goto(home);
+  await page.addInitScript(note);
+  await start(page, name, home, "die.bin");
+  await page.waitForFunction(() => window.seen.light, null, { timeout: 60000 }).catch(() => fault(`${name} gets no light from our die`));
+  const times = await page.evaluate(told);
+  console.log(`${name}, ${times.map(([what, ms]) => `${what} at ${Math.round(ms)}`).join(", ")} ms`);
+  if (!times.every(([, ms], i) => ms >= (times[i - 1]?.[1] ?? 0))) fault(`${name} has light before all files are here and all grains lie`);
   await page.waitForFunction(() => document.getElementById("scene").stage?.full && document.body.dataset.state === "read", null, { timeout: 240000 }).catch(() => fault(`${name} has no 3D view`));
   let sum = [0, 0];
   for (const { place, always, most, full, light, some, every } of await page.evaluate(compare, PLACES)) {
@@ -101,4 +139,4 @@ await Promise.all([[960, 600], [390, 844]].map(async ([width, height]) => {
   if (found.some(({ odd }) => odd)) fault(`${name} shows colours our board does not have there`);
 }));
 await browser.close();
-end("nothing out of view is drawn, no picture misses anything, and light comes only in gold");
+end("nothing out of view is drawn, no picture misses anything, and light comes last and only in gold");
