@@ -207,6 +207,7 @@ All 8,640 devices take 5.55 minutes on a serial line at 1 Mbaud, which is 1,558 
 | Protocols | all 1,000 of drand's round 35220987 |
 | Blind | no more, since three misses of this draw led to repairs of our compiler, so [947 of 1,000](invented.md#result) stays our count for protocols nobody had seen, and this check counts what two chips do on hardware |
 | Clocks | 60 MHz for our first chip and 59.649 MHz for our second one, made by two clock generators from one 200 MHz part, so 171 clocks of our first chip last as long as 170 of our second one |
+| Bitstream | placement 1 of [run 52598891388](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52598891388) at 60.15 and 61.83 MHz, since no other of 24 placements there and in [run 52620346339](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52620346339) met both clocks |
 | Programs | both programs of 623 protocols are written for 60 MHz, since these allow a clock to be 1% off or more. In 324 protocols, which allow 0.1%, 0.25% or 0.5%, a program on our second chip is written for 59.649 MHz |
 | Roles | our first chip is a controller in protocols with an even number, and our second chip in all others |
 | Wires | uio0 to uio3 of both chips, joined inside this FPGA, rest high or low as a protocol wants, and a sticky bit tells whether both chips ever drove one wire apart |
@@ -220,7 +221,11 @@ All 8,640 devices take 5.55 minutes on a serial line at 1 Mbaud, which is 1,558 
 | stopped | our compiler names a limit in place of a program |
 | wrong | anything else |
 
-This check passes only if each verdict, its levels and a sum of both programs are as in our simulation, where a same script played all 1,000 protocols on Verilog source, if no wire was driven apart, and if our second chip counts 170 clocks for each 171 of our first one, within 3 clocks of 17 million. A first complete run on hardware counts, and all misses get published. A protocol plays again without a count if our serial line loses bytes, and more than 20 times fail this check. At most ten protocols with wrong words or levels play once more at an end, but only first verdicts count.
+This check passes only if each verdict, its levels and a sum of both programs are as foretold in [`pair.csv`](../board/pair.csv), if no wire was driven apart, and if our second chip counts 170 clocks for each 171 of our first one, within 3 clocks of 17 million. A first complete run on hardware counts, and all misses get published. A protocol plays again without a count if our serial line loses bytes, and more than 20 times fail this check. At most ten protocols with wrong words or levels play once more at an end, but only first verdicts count.
+
+`pair.csv` holds what our compiler says before any play, so 947 protocols with both programs have to work with right levels, and 53 have to stop at a limit named there. A simulation of all 1,000 on Verilog source was still at work when we froze our file, so a visit compares with `pair.csv` alone, and [`thousand.py`](../board/sim/thousand.py) compares each verdict of a board with this simulation later.
+
+One fault of our compiler is known and stays in this file. A controller counts pauses before an answer by its own clock, so a device on another clock may answer too early or too late, which we found on December 29, 2026, before we froze our file, and repaired in commits [94d8719](https://github.com/HHS-EC-Demons/asic2027/commit/94d8719f146889ab988eec4233eb1b48d6e9b51c) and [8cc94f3](https://github.com/HHS-EC-Demons/asic2027/commit/8cc94f3379c1a588316c04cd4d997cd8fe91d778). With our two clocks this needs a shortest pause above 42 bits or a longest one above 170, while our generator draws at most 16 and 48, so this fault can not change a verdict here.
 
 Both programs come from one compiler, so both chips could agree on a same mistake, and only levels would show this. So `frames.py` also reads each exchange with two copies of a description, each with one wrong detail such as an order of bits, a rate or a check, and our log counts how many of these mistakes `frames.py` notices.
 
@@ -248,7 +253,7 @@ Simulation has already played these 1,000 protocols, so with `--draw` this check
 | wrong | anything else, also an error of our own script |
 | not reached | our run ended before this protocol had a verdict |
 
-These four counts make 1,000, only first verdicts count, and levels have a count of their own as above. Our old 1,000 and this draw each have a table, and no number adds one to another. `pair` passes only if our old 1,000 end as in simulation, and if this draw has no wrong protocol, no wrong levels, no wire driven apart and none which was not reached.
+These four counts make 1,000, only first verdicts count, and levels have a count of their own as above. Our old 1,000 and this draw each have a table, and no number adds one to another. `pair` passes only if our old 1,000 end as foretold, and if this draw has no wrong protocol, no wrong levels, no wire driven apart and none which was not reached.
 
 Afterwards simulation plays this draw from the same file, and we publish each protocol whose verdict, levels or programs differ between hardware and simulation, with a reason where we find one.
 
