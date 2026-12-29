@@ -66,6 +66,21 @@ A receiver for an unknown rate starts with eight rates and keeps one. `test/test
 
 No byte is lost meanwhile, because every copy receives while its guess stands. Some short byte patterns with pauses fit two rates, and then two copies stay until a later byte tells.
 
+## What each rule is worth
+
+`bench/rules.py` takes one rule at a time out of our source, by a change of one line. Then `nine` names all 864 hidden devices of [an earlier blind test](signals.md#made-traffic) again, and `test/test_rules.py` sends `flash_guess` 160 commands which it knows and 40 which it does not know, at 2 MHz.
+
+| Our chip without | Devices with a right name | Devices without a name | Known commands answered right | Unknown commands left alone |
+|---|---|---|---|---|
+| nothing | 850 | 14 | 160 | 40 |
+| rule 1, so no false claim ends a copy | 311 | 553 | 40 | 40 |
+| rule 2, so no copy stays if all fail | 0 | 864 | 2 | 40 |
+| a part of rule 2, so a last copy keeps its pending pin change | 850 | 14 | 120 | 17 |
+| rule 3 for pins | 850 | 14 | 0 | 0 |
+| rule 3 for queues and shared memory | 850 | 14 | 160 | 40 |
+
+No chip gave a wrong name. Without rule 1 a copy with a name still ends all others by `cut`, so 311 devices get one. A listener drives no pin, so only our flash shows a worth of rule 3. `nine` ends all rivals before it writes a name and `flash_guess` writes nothing, so our last row shows no difference, and this part of rule 3 only guards against mistakes in other programs.
+
 ## Tape
 
 A guess made late has already missed its data. So a recorder stores each change of four wires with its duration, and `rewind` lets all listeners hear a marked moment again at up to 128 clocks per clock. Threads in tape mode count tape time, so their bit timing needs no change.
