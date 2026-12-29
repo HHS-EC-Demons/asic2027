@@ -27,7 +27,12 @@ SOURCE = {      # one place of our Verilog, before and after
     "tape bit": ("tape.v", ".din (rec ? {lv_n, dt_c} : h_wdata),",
                  ".din ((rec ? {lv_n, dt_c} : h_wdata) | 16'h0040),", "memory"),
     "slot 9 stays": ("core.v", ".refute  (refute),", ".refute  (refute & ~14'h0200),", "race"),
-    "tape level": ("tape.v", "tl <= e[15:12];", "tl <= e[15:12] ^ 4'b0001;", "names"),
+    "a stop of slot 13": ("core.v", ".stop    (h_stop ? h_wdata[N-1:0] : {N{1'b0}}),",
+                          ".stop    (h_stop ? h_wdata[N-1:0] & 14'h1fff : {N{1'b0}}),", "stops"),
+    "a carry": ("alu.v", "4'd1: r = a + b;", "4'd1: r = {a[15:8] + b[15:8], a[7:0] + b[7:0]};", "sums"),
+    "a level sent": ("thread.v", "3'd1: lvl = m_nrzi ? (line ^ ~tx_bit) : tx_bit;",
+                     "3'd1: lvl = m_nrzi ? (line ^ tx_bit) : tx_bit;", "talk"),
+    "tape level": ("tape.v", "tl <= e[15:12];", "tl <= e[15:12] ^ 4'b0001;", "pairs"),
 }
 
 
