@@ -1,6 +1,8 @@
 name: thousand
 
 # two of our chips from our source speak all 1,000 drawn protocols with each other, by the same script as on a board
+# board/later.txt, pushed only after a board has played a later draw, holds randomness of its round and a path of this board's
+# raw log, and then these 1,000 play here with same words, and each verdict gets compared
 on:
   push:
     branches: [mates]
@@ -11,11 +13,8 @@ on:
       - board/pair.py
       - board/frames.py
       - board/sim/thousand.py
+      - board/later.txt
   workflow_dispatch:
-    inputs:
-      seed:
-        description: number behind all words
-        default: "1"
 
 concurrency:
   group: thousand-${{ github.ref }}
@@ -56,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7]
+        part: [1, 2, 3]         # each with four processes
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -68,7 +67,11 @@ jobs:
           path: board/build/plain
       - run: |
           chmod +x board/build/plain/plain
-          time python3 -B board/sim/thousand.py ${{ matrix.part }} 7 ${{ inputs.seed || 1 }}
+          if [ -f board/later.txt ]; then
+            read draw log < board/later.txt
+            seed=$(grep -o -m 1 "seed [0-9]*$" $log | cut -d " " -f 2)
+          fi
+          time python3 -B board/sim/thousand.py ${{ matrix.part }} 3 ${seed:-1} $draw
       - uses: actions/upload-artifact@v7
         if: always()
         with:
@@ -90,4 +93,10 @@ jobs:
           pattern: logs*
       - run: python3 -B board/sim/thousand.py table pair.csv logs*/*.log
       - run: cat pair.csv
+        if: always()
+      - run: |
+          if [ -f board/later.txt ]; then
+            read draw log < board/later.txt
+            python3 -B board/sim/thousand.py compare $log logs*/*.log
+          fi
         if: always()
