@@ -68,6 +68,7 @@ jobs:
           perl -pi -e 's/\b(?:(?:stage|core|map|(?:gate|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/(?:identify|nine|number)\.s|(?:chip-)?(?:wide|tall)\.webp|about-[\w-]+\.webp)(?=[") ])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
           node web/test/page.mjs || bad=1
           node web/test/sight.mjs || bad=1
+          node web/test/night.mjs || bad=1
           node web/test/dots.mjs & dots=$!
           node web/test/lab.mjs || bad=1
           node web/test/inspect.mjs || bad=1
