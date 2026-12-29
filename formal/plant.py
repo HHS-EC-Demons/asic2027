@@ -40,6 +40,7 @@ BUGS = [
     ("fork before a start", "core.v", "h_stop | h_start | f_after)", "h_stop | f_after)"),
     ("held up forks in any order", "core.v", "f_after = lead_v & (lead != x_tid)", "f_after = 1'b0"),
     ("lowest fork always first", "core.v", "f_wait & (16'hfffe << from_tid)", "16'd0"),
+    ("held up fork forgotten", "core.v", "(held & ~held_x) | (held_x", "(held & ~held_x) & (held_x"),
     ("handler skipped", "thread.v", "else pc <= h;", "else pc <= pc;"),
     ("pin loses real time", "thread.v", "woke | (act & ~dd & ~cd)", "act & ~dd & ~cd"),
     ("pin before real time", "core.v", "y_pin & ~pin_ok[x_tid]", "y_pin & 1'b0"),
