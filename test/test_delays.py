@@ -63,7 +63,7 @@ async def pins_after_a_clock(dut, odd):
     for _, line in lines.values():
         cocotb.start_soon(line.run())
     await c.cycles(1500)
-    want, took, off = layout(), {}, []
+    want, took, off, lost = layout(), {}, [], []
     for pin, (i, line) in lines.items():
         times = line.times[1:]
         assert len(times) > 40, f"{pin} moved {len(times)} times"
@@ -72,14 +72,19 @@ async def pins_after_a_clock(dut, odd):
         for t, level in zip(times, line.levels[1:]):
             ns = (t - edge) % CLK_PS / 1000
             took.setdefault(pin.split("[")[0], []).append(ns)
-            if want:
-                off.append(abs(ns - want[pin, level]))
+            if (pin, level) in want:
+                off.append((abs(ns - want[pin, level]), pin))
+            elif want and pin not in lost:
+                lost.append(pin)
     for bus, ns in took.items():
         dut._log.info(f"PINS {bus} {min(ns):.3f} to {max(ns):.3f} ns")
         assert max(ns) < CLK_PS / 2000, "a pin moves after half a clock"
     if want:
-        dut._log.info(f"SUMS {len(lines)} pins, {len(off)} edges at most {max(off):.3f} ns from delays of our layout added up")
-        assert max(off) < 0.05, "a delay of our layout got lost"
+        most, pin = max(off)
+        dut._log.info(f"SUMS {len(lines) - len(lost)} pins, {len(off)} edges at most {most:.3f} ns from delays of our layout added up, "
+                      f"worst {pin}, no sum for {' '.join(lost) or 'none'}")
+        assert most < 0.05, "a delay of our layout got lost"
+        assert not lost, "a pin has no sum"
 
 
 @cocotb.test()
