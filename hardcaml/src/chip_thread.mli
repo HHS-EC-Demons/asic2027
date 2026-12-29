@@ -25,7 +25,7 @@ end
 module Line : sig
   type 'a t =
     { equal_bits : 'a (** in a row, for bit stuffing *)
-    ; clock_pending : 'a (** a change no pad has seen yet *)
+    ; clock_pending : 'a (** a change which reached no pad yet *)
     ; data_pending : 'a
     ; clock_drive : 'a
     ; clock_level : 'a
@@ -67,7 +67,7 @@ module Load : sig
     ; root : 'a
     ; pc : 'a
     ; tape : 'a (** a parent counts tape time *)
-    ; seen : 'a (** and has looked at tape since its last step *)
+    ; seen : 'a (** and had a burst since a last step of tape *)
     }
   [@@deriving hardcaml]
 end
@@ -76,11 +76,11 @@ end
 module Execute : sig
   type 'a t =
     { valid : 'a
-    ; blocks : 'a (** keep [pc] and try again later *)
+    ; blocks : 'a (** keep [pc] and run again later *)
     ; reason : 'a Block.t
-    ; detail : 'a (** which queue, or for [Alone] whether this waits for live play *)
+    ; detail : 'a (** which queue, or for [Alone] a need for live play too *)
     ; next_pc : 'a
-    ; to_handler : 'a (** a port failed before, and this instruction tells *)
+    ; to_handler : 'a (** a port failed before, so go on at [h] *)
     ; starts : 'a (** a burst *)
     ; burst : 'a Isa.Burst.t
     ; takes_io : 'a
@@ -146,7 +146,7 @@ module O : sig
     ; hold : 'a (** busy between bursts, so tape must stop *)
     ; pin_ok : 'a (** a [pin] instruction may run *)
     ; late : 'a
-    ; seen : 'a (** a burst has looked at tape since its last step *)
+    ; seen : 'a (** had a burst since a last step of tape *)
     ; data : 'a Wires.Write.t
     ; clock : 'a Wires.Write.t
     }

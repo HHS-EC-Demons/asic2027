@@ -196,14 +196,14 @@ let create ~id scope (i : _ I.t) : _ O.t =
   let pins = Isa.Pins.Of_signal.unpack now.pins in
   let mode = Isa.Mode.Of_signal.unpack now.mode in
   let guard = Isa.Guard.Of_signal.unpack now.guard in
-  (* wires as this thread sees these *)
+  (* levels for this thread, real or from tape *)
   let level_of wire = mux wire (bits_lsb i.pin @ [ vdd ]) in
   let data_in = level_of pins.data_in ^: mode.inv_in in
   let ck = level_of pins.clock ^: mode.inv_ck in
   let on_tape wire =
     mode.tape &: ~:(rewired.value) &: (drop_bottom wire ~width:2 ==:. 5)
   in
-  (* a change on tape lasts until a burst has looked at it, or through old settings *)
+  (* a change on tape stays new until a burst has run, except right after new settings *)
   let level_before wire ~inverted ~last =
     let tape = mux2 seen.value i.pin.:[23, 20] i.step.before in
     let level = mux (sel_bottom wire ~width:2) (bits_lsb tape) in
@@ -233,7 +233,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
     &: all_bits_set now.since.:[15, 8]
     &: (mode.tape |: all_bits_set now.since.:[7, 1])
   in
-  (* a step of play went past this event, which gets levels from before that step ended *)
+  (* a step of play went past this event, so levels from before this step count *)
   let passed =
     mode.tape &: i.step.wide &: is_overdue &: (on_time |: (on_high &: ck_before))
   in
@@ -311,7 +311,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
   (* a deadline is over, so no edge counts *)
   let stale = limited &: is_overdue in
   let misses = limited &: is_due &: ~:fires |: stale in
-  (* same on an edge must hold all the way there *)
+  (* for a claim of same on an edge no level may change before this edge *)
   let moved =
     on_edge &: Isa.Claim.Of_signal.is event.claim Is_same &: (level <>: line.last_get)
   in
@@ -360,7 +360,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
     let from_now =
       run.value &: (edge_moves_event |: high_starts_again |: ~:(on_time |: on_high))
     in
-    (* a failed claim leaves time where it was due *)
+    (* after a failed claim time counts from its due clock *)
     let was_due = misses |: (fires &: (on_time |: on_high)) in
     let clears = event_now &: (is_far |: mux2 port_fails ~:was_due from_now) in
     (* a step of play ends at a change, so its last clock is where high begins to count *)
@@ -445,13 +445,13 @@ let create ~id scope (i : _ I.t) : _ O.t =
       ; Word, io_is In |: port_failed.value
       ; Unsent, io_is Empty |: (io_is In &: ~:(run.value)) |: port_failed.value
       ; Alone, mux2 (lsb detail.value) i.act i.solo
-        (* look once more after a failed stream *)
+        (* run again after a failed stream *)
       ; Queue_empty, i.queue.pushed &: is_ours |: (port_failed.value &: stream.value)
       ; Queue_full, i.queue.pulled &: is_ours
       ; Slot, i.freed
       ]
   in
-  (* tape time runs only while a listener listens, or waits for others *)
+  (* tape stops while a listener is busy between bursts, or blocked on a full queue *)
   let hold =
     let is_busy =
       ~:(run.value) &: Util.any_of blocked_on [ Nothing; Port; Word; Unsent ]
@@ -612,7 +612,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
         ]
     ]
   in
-  (* what else a copy gets beside some registers, and it starts with its last pair *)
+  (* a copy also gets these beside its registers, and starts with its last pair *)
   let fill_rest =
     when_
       fill.value
