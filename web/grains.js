@@ -9,7 +9,7 @@ const CRISP = 0.25; // until a round grain fills its place without a gap
 const RATE = 1.5; // our whole way takes no less than 1 / RATE seconds
 const WIDE = { reach: 9, sway: 0.17, near: 0.07 }, TALL = { reach: 8, sway: 0.11, near: 0 }; // how far our picture shows our board, and how far our camera turns, in radians, and comes nearer, a tall window has less room for this
 const TILT = 0.045;
-const SHEETS = 12; // of our solid word
+const DEEP = 0.045; // depth of our solid word, as a part of its height
 const PAGE = [0.0157, 0.0706, 0.0431]; // how dark our page is
 
 const LENS = `uniform vec3 now; uniform mat3 turned; uniform vec4 size;
@@ -102,25 +102,21 @@ const FRAGMENT = `#version 300 es
 // our word is a stack of sheets, it stays at its place and turns with our board
 const STAND = `#version 300 es
   precision highp float;
-  uniform vec3 rest, along, front, shape; uniform float up; uniform mat3 turned; uniform vec4 size;
+  uniform vec3 rest, along, front, shape; uniform float up, sheets; uniform mat3 turned; uniform vec4 size;
   out vec2 at; flat out float deep;
   void main() {
     vec2 c = vec2(gl_VertexID & 1, gl_VertexID >> 1);
-    deep = float(gl_InstanceID) / ${SHEETS - 1}.0;
+    deep = float(gl_InstanceID) / (sheets - 1.0);
     at = vec2(c.x, 1.0 - c.y);
     vec3 d = rest + (along * (c.x - 0.5) * shape.x + vec3(0.0, c.y * shape.y * up, 0.0) - front * (1.0 - deep) * shape.z) * turned;
     gl_Position = vec4(d.xy * size.zw, 0.0, d.z);
   }`;
 const LETTER = `#version 300 es
   precision highp float;
-  uniform sampler2D word;
+  uniform sampler2D sheet;
   in vec2 at; flat in float deep;
   out vec4 ink;
-  void main() {
-    float a = texture(word, at).a;
-    if (deep < 0.99) a = smoothstep(0.5, 0.95, a);
-    ink = vec4(deep > 0.99 ? vec3(0.933, 0.957, 0.925) : vec3(0.27, 0.32, 0.28), 1.0) * a;
-  }`;
+  void main() { ink = vec4(deep > 0.99 ? vec3(0.933, 0.957, 0.925) : mix(vec3(0.04, 0.15, 0.09), vec3(0.12, 0.33, 0.21), deep), 1.0) * texture(sheet, at).a; }`;
 
 const unit = (v) => { const l = Math.hypot(...v); return v.map((n) => n / l); };
 const cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
@@ -141,12 +137,12 @@ export class Grains {
     this.sheet = this.picture(sheet);
     this.word = this.picture(word);
     // our word stands upright and looks at our first camera, there as large as our page writes it
-    const { from, to, fov, foot: [x, y], high } = view, first = sides(from, to), k = 2 * Math.tan(fov * RAD / 2), at = [0, 1, 2].map((i) => first[i] * x * k - first[3 + i] * y * k + first[6 + i]), far = from[1] / -at[1];
-    const flat = Math.hypot(first[6], first[8]), tall_ = high * k * far / flat;
+    const { from, to, fov, foot: [x, y], high } = view, first = sides(from, to), k = this.k = 2 * Math.tan(fov * RAD / 2), at = [0, 1, 2].map((i) => first[i] * x * k - first[3 + i] * y * k + first[6 + i]), far = this.far = from[1] / -at[1];
+    const flat = Math.hypot(first[6], first[8]), tall_ = high * k * far / (flat - (high - y) * k * first[7]);
     this.rest = [x * k * far, -y * k * far, far];
     this.along = first.slice(0, 3);
     this.front = [-first[6] / flat, 0, -first[8] / flat];
-    this.shape = [word.width / word.height * high * k * far, tall_, tall_ * 0.09];
+    this.shape = [word.width / word.height * high * k * far, tall_, tall_ * DEEP];
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.sort(sheet);
@@ -265,7 +261,8 @@ export class Grains {
     gl.blendEquation(gl.FUNC_ADD);
     gl.disable(gl.DEPTH_TEST);
     gl.bindTexture(gl.TEXTURE_2D, this.word);
-    use(this.stand, { rest: this.rest, along: this.along, front: this.front, shape: this.shape, up, turned: sides(eye(go / 3), to) }); // turns less, so it stays easy to read
-    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, SHEETS);
+    const sheets = 2 + Math.ceil(this.shape[2] * u * dots / this.k / this.far); // less than a dot from one to its next one
+    use(this.stand, { rest: this.rest, along: this.along, front: this.front, shape: this.shape, up, sheets, turned: sides(eye(go / 3), to) }); // turns less, so it stays easy to read
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, sheets);
   }
 }
