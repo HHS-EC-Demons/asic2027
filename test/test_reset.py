@@ -3,8 +3,7 @@
 
 import cocotb
 
-import asm
-from chip import fresh
+from chip import asm, fresh
 
 
 async def again(c):
