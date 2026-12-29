@@ -25,6 +25,9 @@ PULL, SLOT = 15119, 3 * 601     # clocks until a first word is out, and from eac
 MORE = 6000                     # a case goes on for so many clocks after its name in simulation
 TAIL = 78000                    # and words count for so many clocks after its last level
 AFRESH = [140, 141, 142]        # data words which nine.s changes
+INSIDE = 28, 29, 30, 31         # pins which end inside an fpga with few real ones
+# new levels of both real pins, so each pin falls and rises alone, with its neighbour and against it
+STEPS = [(0, 1), (0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1), (1, 0), (0, 1), (1, 1)]
 # clocks of a rise and of a fall through our first real pin, then through our second one, where a wire inside needs one clock
 # our first acorn had 01/01 and our second one 00/01
 PINS = [f"{a}/{b}" for a in ("01", "00", "11") for b in ("01", "00", "11")]
@@ -223,15 +226,29 @@ def answer(case, words):
 
 # ---- what our chip hears
 
-def sent(case, pins, most):
-    """first changes of four levels at our chip with these delays of both real pins, as clocks and levels"""
+def crowded(case):
+    """clocks at which both real pins move at once"""
+    pair, out, clock, was = sum(1 << wire for wire in case.order[:2]), [], 0, rest(case)
+    for i in range(0, len(case.entries), 3):
+        entry = int.from_bytes(case.entries[i:i + 3], "big")
+        if (entry ^ was) & pair == pair:
+            out.append(clock)
+        clock, was = clock + (entry >> 4), entry & 15
+    return out
+
+
+def sent(case, pins, most, other=()):
+    """first changes of four levels at our chip with these delays of both real pins, as clocks and levels
+
+    edges in other, each a clock and a place in our order, come one clock later if they need none, or sooner if they need one
+    """
     late = [(int(fall), int(rise)) for rise, fall in pins.split("/")] + [(1, 1)] * 2
     moves, clock, was = collections.defaultdict(int), 0, rest(case)
     for i in range(0, min(len(case.entries), 3 * most), 3):
         entry = int.from_bytes(case.entries[i:i + 3], "big")
         for place, wire in enumerate(case.order):
             if (entry ^ was) >> wire & 1:
-                moves[clock + late[place][entry >> wire & 1]] ^= 1 << wire
+                moves[clock + (late[place][entry >> wire & 1] ^ ((clock, place) in other))] ^= 1 << wire
         clock, was = clock + (entry >> 4), entry & 15
     out, level = [], rest(case)
     for clock in sorted(moves):
@@ -279,6 +296,11 @@ def edges(levels, was=15):
     return out
 
 
+def steps(n):
+    """levels which show delays of first two pins, while both others move each time"""
+    return [a | b << 1 | 12 * (i % 2) for i, (a, b) in enumerate(STEPS * n)]
+
+
 def taped(words):
     """changes which our chip itself kept on its tape, each word has new levels and clocks since a last change"""
     out, clock = [], 0
@@ -298,9 +320,9 @@ class Play:
     TORN = 20                   # times this serial line may lose bytes
     LAMPS = 4
 
-    def __init__(self, run, prog, most, lamp):
+    def __init__(self, run, prog, most, lamp, pins=None):
         """most recorded changes come back of each case, and its name shows in binary on four lamps from this pin on"""
-        self.r, self.b, self.port, self.prog = run, run.b, run.b.port, prog
+        self.r, self.b, self.port, self.prog, self.wires = run, run.b, run.b.port, prog, pins
         self.begin, self.most, self.lamp = starts(prog), most, lamp
         self.last, self.odd, self.torn, self.count = None, [], 0, collections.Counter()
         self.late = self.seen = self.safe(self.ready, self.measure)
@@ -313,7 +335,7 @@ class Play:
         self.r.fresh()
         self.r.held.clear()
         self.r.load(self.prog)
-        self.pins, self.name, self.waits, self.flying = self.r.four(), 0, 0, collections.deque()
+        self.pins, self.name, self.waits, self.flying = self.wires or self.r.four(), 0, 0, collections.deque()
         for pin in (*self.pins, *(self.lamp + i for i in range(self.LAMPS))):
             self.b.shown[pin] = "a case"
 
@@ -329,23 +351,28 @@ class Play:
                 steps = self.awake, self.ready, steps[-1]
 
     def measure(self):
-        """delays of both real pins as our chip itself hears these, from its own tape
+        """delays of first two pins as our chip itself hears these, from its own tape, for edges alone and beside one of a neighbour
 
         flip flops of our bridge lie elsewhere in this fpga, so its recording may be a clock apart from this one
         """
-        n, count = self.r.few(80, 8), collections.Counter()     # a tape has 512 words, and each edge needs three at most
-        holds = [(FIRST, 15)] + [(40, 0), (40, 15)] * n
-        case = Case(None, None, [0, 1, 2, 3], b"".join((hold << 4 | level).to_bytes(3, "big") for hold, level in holds), FIRST + 80 * n, "")
-        self.alone(case)
+        levels = steps(self.r.few(16, 2))       # a tape has 512 words, and each step needs three at most
+        holds = [(FIRST, 15)] + [(40, level) for level in levels]
+        self.alone(Case(None, None, [0, 1, 2, 3], b"".join((hold << 4 | level).to_bytes(3, "big") for hold, level in holds), FIRST + 40 * len(levels), ""))
         self.b.stop()
         sides = edges(taped(w or 0 for w in self.b.read(0x200, self.b.status()["tape"] & 511)))
-        if [len(some) for some in sides] != [2 * n] * 4 or sides[2] != sides[3]:
-            raise line.Lost(f"our chip heard {[len(some) for some in sides]} of {2 * n} changes, press reset and start again")
+        moves = [[(i, now >> pin & 1, (now ^ was) >> (pin ^ 1) & 1) for i, (was, now) in enumerate(zip([15, *levels], levels)) if (now ^ was) >> pin & 1]
+                 for pin in range(4)]
+        if [[level for _, level in some] for some in sides] != [[level for _, level, _ in some] for some in moves] or sides[2] != sides[3]:
+            raise line.Lost(f"our chip heard {[len(some) for some in sides]} of {[len(some) for some in moves]} changes, press reset and start again")
+        count = collections.Counter()
         for pin in (0, 1):
-            count.update((pin, level, clock - inside + 1) for (clock, level), (inside, _) in zip(sides[pin], sides[2]))
-        late = "/".join("".join(str(max((-1, 0, 1, 2), key=lambda d: count[pin, level, d])) for level in (1, 0)) for pin in (0, 1))
-        self.r.log("real pins", late, "clocks for a rise and a fall as our chip hears both,",
-                   *(f"pin {pin} {'rise' if level else 'fall'} {clocks} {times} times" for (pin, level, clocks), times in sorted(count.items())))
+            for (clock, level), (i, _, both) in zip(sides[pin], moves[pin]):
+                near = ("with" if levels[i] >> (pin ^ 1) & 1 == level else "against") if both else "alone"
+                count[pin, level, near, clock - sides[2][i][0] + 1] += 1
+        late = "/".join("".join(str(max((-1, 0, 1, 2), key=lambda d: count[pin, level, "alone", d])) for level in (1, 0)) for pin in (0, 1))
+        self.r.log("real pins" if not self.wires else "pins inside", late, "clocks for a lone rise and a lone fall as our chip hears both,",
+                   *(f"pin {pin} {'rise' if level else 'fall'} {near} {clocks} {times} times,"
+                     for (pin, level, near, clocks), times in sorted(count.items())))
         return late
 
     def send(self, case):
@@ -402,9 +429,10 @@ class Play:
                    "equal" if same else "different", pads)
         if not same:
             self.odd.append(case)
+            both = len(crowded(case))
+            self.count[kind, "crowded"] += both > 0
             self.r.log("different, simulation has", *(want[k] or "none" for k in ANSWER), "and words here", *(f"{i}:{w:x}" for i, w in words))
-        if pads == "other":
-            self.r.log("other levels", *(f"{t} {v:x}" for t, v in changes))
+            self.r.log("both first pins move at once on", both, "clocks, levels here", *(f"{t} {v:x}" for t, v in changes))
 
     def end(self):
         """last answers, then a few cases which differed play once more with all of their changes in our log"""
@@ -449,7 +477,7 @@ class Play:
 
     def table(self):
         """a row for each protocol and one for all"""
-        columns = ["devices", "right", "no name", "wrong", "equal", "different"]
+        columns = ["devices", "right", "no name", "wrong", "equal", "different", "crowded"]
         kinds = [k for k in readers.Nine.kinds if self.count[k, "devices"]]
         return [["protocol", *columns], *([k, *(f"{self.count[k, c]:,}" for c in columns)] for k in kinds),
                 ["all", *(f"{self.total(c):,}" for c in columns)]]
