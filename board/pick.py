@@ -16,7 +16,8 @@ for seed in seeds:
         print(f"placement {seed} failed, see pnr_{seed}.log")
         continue
     with open(f"{folder}/pnr_{seed}.log") as f:
-        mhz = float(re.findall(r"Max frequency for clock +'\S*clk': +([\d.]+) MHz", f.read())[-1])
+        last = dict(re.findall(r"Max frequency for clock +'(\S*clkb?)': +([\d.]+) MHz", f.read()))     # of one or two clocks
+    mhz = min(map(float, last.values()))
     inside, least, short = 99999, dict.fromkeys(NEED, 99999), 0
     with open(f"{folder}/hold_{seed}.tsv") as f:
         next(f)
