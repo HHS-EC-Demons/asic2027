@@ -32,7 +32,7 @@ SRC := ram.v bench.v xc7.v $(TOP) $(filter-out ../src/sram_bb.v,$(wildcard ../sr
 B := build/$(NAME)
 PACK := $(B)/bench_$(NAME).pyz
 DRAWN := lottery.py lottery.csv ../signals/cases.py ../signals/readers.py ../signals/traffic.py \
-  pair.py pair.csv ../invented/draw.py ../tools/describe.py ../tools/lines.py ../tools/sheet.py
+  pair.py frames.py pair.csv ../invented/draw.py ../tools/describe.py ../tools/lines.py ../tools/sheet.py
 
 # LONG=1 plays all senders and not just a few, a third of these in each of three simulations
 LONG ?=
