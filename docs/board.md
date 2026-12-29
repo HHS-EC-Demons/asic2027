@@ -25,6 +25,7 @@ flowchart LR
 | Board | FPGA | Our clock | Highest clock in its timing report | LUTs used | Set bits read back, all with a known meaning | Free wires |
 |---|---|---|---|---|---|---|
 | Acorn CLE-215+ | xc7a200t | 60 MHz | 68.8 MHz | 17,898 of 134,600 | 912,779 | 2 and a serial line, all to a Raspberry Pi 5 |
+| Acorn CLE-215+ with [two of our chips](#two-of-our-chips-in-one-fpga) | xc7a200t | 60 and 59.649 MHz | 60.2 and 61.8 MHz | 32,378 of 134,600 | 1,664,732 | a serial line, wires between both chips stay inside |
 | Arty A7-35T | xc7a35t | 30 MHz | 42.8 MHz | 18,650 of 20,800 | 990,603 | 32, of which 24 go to a Raspberry Pi |
 | Basys 3 | xc7a35t | 30 MHz | 42.3 MHz | 18,455 of 20,800 | 964,755 | 32 |
 
@@ -140,6 +141,7 @@ python3 bench_basys3.pyz --find
 | `linux-1wire` | Linux driver `w1_therm` reads 21.5 degrees from `ds18b20` | not simulated | 28-0000b4c5d6e7, 21.5 degrees 3 times, 7 pulses of at most 50 ns had no effect |
 | `linux-dht` | Linux driver `dht11` reads 21.5 degrees from `dht22_sensor` | not simulated | 21.5 degrees, 45.3 percent |
 | `lottery` | `nine` gives same answers as in simulation for [thousands of hidden devices](#hidden-devices-on-a-real-fpga) | 27 of 27 answers equal | newer than this run |
+| `pair` | two of our chips inside one FPGA speak [1,000 protocols of a lottery](#two-of-our-chips-in-one-fpga) with each other | needs another bitstream | newer than this run |
 
 A check without its part is skipped. So `phy` needs an Arty, `ps2` a Basys 3, `usb` one of both, `i2c`, `eeprom`, `capture`, `linux-eeprom`, `linux-1wire` and `linux-dht` a Raspberry Pi on our wires, and `spi`, `flash-copy`, `jtag`, `listen` and `swd` an Arty at ps1.
 
@@ -196,6 +198,36 @@ Two of three wrong names belong to one SPI sender at 5 MHz, whose name is right 
 
 All 8,640 devices take 5.55 minutes on a serial line at 1 Mbaud, which is 1,558 a minute, and Python on four arm64 cores of [run 52587350059](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52587350059) made levels of 4,939 a minute. So 8 minutes should be enough for all of these on a Raspberry Pi 5, where we have not measured this yet. In [run 52587345907](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52587345907) bytes reach our simulated bridge one after another as on a real serial line, and all 576 answers were equal.
 
+## Two of our chips in one FPGA
+
+`pair` needs a second bitstream for an Acorn, which holds two of our chips inside one FPGA, and wires between both stay inside. A public lottery drew [1,000 wire protocols](invented.md), [`describe.py`](../tools/describe.py) writes two programs for each, and then one chip is a controller while our other chip is a device. So both roles run at once and at full speed, answers are part of an exchange, and each chip hears a sender with another clock. Nothing is learned here, since both programs come from a known description. We fixed these rules before any run of this check on hardware.
+
+| Part | Fixed before |
+|---|---|
+| Protocols | all 1,000 of drand's round 35220987 |
+| Blind | no more, since three misses of this draw led to repairs of our compiler, so [947 of 1,000](invented.md#result) stays our count for protocols nobody had seen, and this check counts what two chips do on hardware |
+| Clocks | 60 MHz for our first chip and 59.649 MHz for our second one, made by two clock generators from one 200 MHz part, so 171 clocks of our first chip last as long as 170 of our second one |
+| Programs | both programs of 623 protocols are written for 60 MHz, since these allow a clock to be 1% off or more. In 324 protocols, which allow 0.1%, 0.25% or 0.5%, a program on our second chip is written for 59.649 MHz |
+| Roles | our first chip is a controller in protocols with an even number, and our second chip in all others |
+| Wires | uio0 to uio3 of both chips, joined inside this FPGA, rest high or low as a protocol wants, and a sticky bit tells whether both chips ever drove one wire apart |
+| Exchanges | four for each protocol with random words from a printed seed, a first one with as few words as its description allows, a second one with as many, then two of any length |
+| End | after all 1,000 protocols, and 8 minutes or as many as `--minutes` gives have to be enough for these |
+
+| Count | Meaning |
+|---|---|
+| works | in all four exchanges a host beside our device reads each word of a request, a host beside our controller reads 0 and each word of an answer, and no other word comes |
+| levels right | [`frames.py`](../board/frames.py), which has rules of [describe.md](describe.md) and nothing of our compiler, finds each level change of all four exchanges in its place, within limits of describe.md and one more clock for our recorder |
+| stopped | our compiler names a limit in place of a program |
+| wrong | anything else |
+
+This check passes only if each verdict, its levels and a sum of both programs are as in our simulation, where a same script played all 1,000 protocols on Verilog source, and if no wire was driven apart. A first complete run on hardware counts, and all misses get published. A protocol plays again without a count if our serial line loses bytes, and more than 20 times fail this check. At most ten protocols with wrong words or levels play once more at an end, but only first verdicts count.
+
+Both programs come from one compiler, so both chips could agree on a same mistake, and only levels would show this. So `frames.py` also reads each exchange with two copies of a description, each with one wrong detail such as an order of bits, a rate or a check, and our log counts how many of these mistakes `frames.py` notices.
+
+Time left goes to damaged messages in protocols whose frames all have a check. Our bridge turns one data wire for as long as one bit at a random moment, and our log tells whether both chips noticed and whether a next exchange was right. A short check misses some mistakes, 1 of 8 with 3 bits, so a wrong word here is counted but fails nothing.
+
+This check has limits. Both chips sit in one FPGA, so no pad, no cable and no noise from outside takes part, and both clocks come from one part, so their ratio never drifts. Four exchanges for each protocol may hide a rare fault. We wrote a generator of these protocols, our compiler and `frames.py`, so a rule which all three read in one wrong way would pass.
+
 ## Runs on hardware
 
 Run 1 used one Acorn CLE-215+ beside a Raspberry Pi 5 at fpgas.online, and runs 2 and 3 used another one. All had a same bitstream of [run 52345069648](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52345069648) and rules fixed before.
@@ -242,4 +274,5 @@ A next run has to answer these points.
 |---|---|
 | a serial line without pauses is not read upside down | `nine` |
 | thousands of hidden devices get equal answers on hardware and in simulation | `lottery` |
+| two of our chips speak drawn protocols with each other | `pair` |
 | an Arty or a Basys 3 works as well, with an Ethernet part, a USB cable, a keyboard, SPI of a Raspberry Pi and OpenOCD | `phy`, `usb`, `ps2`, `spi`, `flash-copy`, `jtag`, `listen`, `swd` |
