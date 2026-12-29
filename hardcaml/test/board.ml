@@ -4,7 +4,7 @@ open! Hardcaml_waveterm
 open! Asic2027
 
 module Chip = Top.Make (struct
-    let slots = 2
+    let slots = 4
   end)
 
 module I = struct

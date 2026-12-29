@@ -1,4 +1,4 @@
-(** Our chip with two thread slots, and only pads our tests use. *)
+(** Our chip with four thread slots, and only pads our tests use. *)
 
 open! Core
 open! Hardcaml
