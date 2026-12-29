@@ -14,6 +14,7 @@ import types
 
 import asm
 import describe
+import frames
 import line
 from lines import Limit
 from sheet import Sheet
@@ -78,12 +79,16 @@ def told(fields, values):
     return [h for f, v in all_ for h in ((v & 0xFFFF, v >> 16) if f.bits > 16 else (v,))]
 
 
+def widest(s):
+    """units of a longest bit, with its part of all which stands around a character"""
+    a, b, c, d = s.pulse if s.pulse else (1, 0, 0, 0)
+    return (s.char + 2 + s.stop) / s.char if s.char else max(a + b, c + d)
+
+
 def seconds(s):
     """no exchange takes longer, even with as many bits as a code may stuff in"""
-    a, b, c, d = s.pulse if s.pulse else (1, 0, 0, 0)
-    bit = (s.char + 2 + s.stop) / s.char if s.char else max(a + b, c + d)
     bits = sum((f.bits + 1) * (s.words(f)[1] if f.times else 1) for f in s.send + s.reply)
-    return (2 * bits * bit + 200 + 2 * s.gap + 2 * s.after[1]) / s.rate
+    return (2 * bits * widest(s) + 200 + 2 * s.gap + 2 * s.after[1]) / s.rate
 
 
 # ---- both chips behind one bridge
@@ -209,6 +214,8 @@ class Talk:
         self.one, self.two = both.sides[turned], both.sides[not turned]
         self.memory = [rnd.randrange(1 << 16) for _ in range(PLACES)]
         self.wait = 2 * seconds(s) + 10 * self.port.gap
+        self.ends = (2 * widest(s) + (s.select[2] if s.select else 0)) / s.rate     # last level changes of an exchange came by then
+        self.sent = None
 
     def begin(self):
         s = self.s
@@ -240,7 +247,8 @@ class Talk:
 
     def turn(self, n):
         """a right exchange, or what went wrong"""
-        state, got, due, dues = self.say(self.request(n))
+        self.sent = self.request(n)
+        state, got, due, dues = self.say(self.sent)
         heard = self.two.drain(1, len(dues))
         if state:
             return f"our controller says {STATES.get(state, state)}, our device heard {heard} of {dues}"
@@ -251,20 +259,32 @@ class Talk:
             return f"asked {dues}, heard {heard}, answer {got} in place of {due}, words left {more}"
         return ""
 
+    def read(self, seen, sheet=None):
+        """what is wrong with levels of our last exchange, by a reader apart from our compiler"""
+        s = sheet or self.s
+        return frames.wrong(s, self.sent, reply(s, self.sent, self.memory), seen, KHZ[0])
+
 
 # ---- all of them
 
 STATES = {1: "broken answer", 2: "no answer"}
 CODES = {"clock": "clocked", "uart": "async characters", "pulse": "pulse width or distance", "manchester": "Manchester",
          "plain": "plain levels", "biphase": "biphase", "flip": "flips"}       # as in docs/invented.md
-Row = collections.namedtuple("Row", "number code verdict programs limit")     # of pair.csv
+Row = collections.namedtuple("Row", "number code verdict levels programs limit")      # of pair.csv
+Once = collections.namedtuple("Once", "verdict why exchanges words apart levels planted noticed programs", defaults=(0, 0, 0, "none", 0, 0, ""))
 
 
 def protocols(source):
-    """gives a function which draws protocol n, from words of invented/draw.py, since draw.py here makes pictures"""
+    """two functions from words of invented/draw.py, since draw.py here makes pictures, one gives a description of protocol n and
+    one a copy with a mistake in what our controller, or our device, has to hear, and a kind of this mistake"""
     draw = types.ModuleType("protocols")
     exec(compile(source, "invented/draw.py", "exec"), draw.__dict__)
-    return lambda n: draw.text(draw.draw(SEED, n))
+
+    def spoiled(n, role):
+        other, kind = draw.spoil(draw.draw(SEED, n), role, draw.Dice(f"{SEED}/{n}/{role}"))
+        return draw.text(other), kind
+
+    return lambda n: draw.text(draw.draw(SEED, n)), spoiled
 
 
 def rows(text):
@@ -281,10 +301,11 @@ class Play:
 
     TORN = 20                   # times this serial line may lose bytes
 
-    def __init__(self, run, text, known):
-        """text(n) is protocol n, known are its verdicts in simulation"""
-        self.r, self.text, self.known, self.base = run, text, known, run.rnd.randrange(1 << 32)
-        self.torn, self.wrong, self.count, self.limits = 0, [], collections.Counter(), collections.defaultdict(list)
+    def __init__(self, run, source, known):
+        """known are verdicts in simulation"""
+        self.r, self.known, self.base = run, known, run.rnd.randrange(1 << 32)
+        self.text, self.spoiled = protocols(source)
+        self.torn, self.wrong, self.off, self.count, self.limits = 0, [], [], collections.Counter(), collections.defaultdict(list)
         run.held.clear()
         self.both = Both(run.b)
 
@@ -305,36 +326,53 @@ class Play:
         return Talk(self.both, self.text(n), random.Random(f"{self.base} {n}"), n % 2)
 
     def once(self, n):
-        """a verdict for protocol n, its reason, exchanges, words, 1 if wires were driven apart, and a sum of both programs"""
+        """protocol n from a reset to a verdict"""
         try:
             talk = self.talk(n)
         except Limit as e:
-            return STOPPED, str(e), 0, 0, 0, ""
+            return Once(STOPPED, str(e))
+        copies = [(kind, role, Sheet(text)) for role in ("controller", "device") for text, kind in [self.spoiled(n, role)]]
+        off, fair = "", copies
         talk.begin()
-        why = ""
         for turn in range(TURNS):
             why = talk.turn(turn)
             if why:
-                why = f"in exchange {turn + 1}, {why}"
-                self.r.log(n, "levels", *(f"{t} {v & 15:x}" for t, v in self.r.b.recorded(self.r.few(500, 100))))
+                self.levels(n, self.r.b.recorded(self.r.few(500, 100)))
                 for name, side in (("controller", talk.one), ("device", talk.two)):
                     self.r.log(n, name, {k: hex(v or 0) for k, v in side.status().items()}, "words left", side.pull(1))
-                break
-        return "wrong" if why else "works", why, turn + (not why), talk.words, self.both.fought(), summed(talk.programs)
+                return Once("wrong", f"in exchange {turn + 1}, {why}", turn, talk.words, self.both.fought(), programs=summed(talk.programs))
+            self.r.port.sleep(talk.ends)                # so each recording has one whole exchange
+            seen = self.r.b.recorded()
+            why = "" if off else talk.read(seen)
+            if why:
+                off = f"in exchange {turn + 1}, {why}"
+                self.levels(n, seen)
+            fair = [c for c in fair if not talk.read(seen, c[2])]
+        if fair:
+            self.r.log(n, "a mistake stayed unnoticed,", *(f"{kind} for our {role}" for kind, role, _ in fair))
+        return Once("works", off, TURNS, talk.words, self.both.fought(), "wrong" if off else "right", len(copies),
+                    len(copies) - len(fair), summed(talk.programs))
+
+    def levels(self, n, seen):
+        self.r.log(n, "levels", *(f"{t} {v & 15:x}" for t, v in seen))
 
     def play(self, n):
-        verdict, why, turns, words, apart, programs = self.safe(lambda: self.once(n))
+        a = self.safe(lambda: self.once(n))
         code, known = Sheet(self.text(n)).code, self.known.get(n)
-        self.count.update({(code, "drawn"): 1, (code, verdict): 1, (code, "exchanges"): turns, (code, "words"): words, "apart": apart})
-        same = known and (known.verdict, known.programs) == (verdict, programs)
+        self.count.update({(code, "drawn"): 1, (code, a.verdict): 1, (code, "exchanges"): a.exchanges, (code, "words"): a.words,
+                           (code, "levels"): a.levels == "right", "apart": a.apart, "planted": a.planted, "noticed mistakes": a.noticed})
+        same = known and (known.verdict, known.levels, known.programs) == (a.verdict, a.levels, a.programs)
         self.count["same"] += bool(same)
-        self.r.log(n, code, verdict, "exchanges", turns, "words", words, "driven apart", apart, "programs", programs or "none",
-                   "as in simulation" if same else f"but in simulation {known.verdict} {known.programs or 'none'}" if known else "not in simulation",
-                   *(["because", why] if why else []))
-        if verdict == STOPPED:
-            self.limits[re.sub(r"\d+(\.\d+)?", "N", why)].append(n)
-        if verdict == "wrong":
+        self.r.log(n, code, a.verdict, "exchanges", a.exchanges, "words", a.words, "driven apart", a.apart, "levels", a.levels,
+                   "noticed", a.noticed, "of", a.planted, "programs", a.programs or "none",
+                   "as in simulation" if same else f"but in simulation {known.verdict} {known.levels} {known.programs or 'none'}"
+                   if known else "not in simulation", *(["because", a.why] if a.why else []))
+        if a.verdict == STOPPED:
+            self.limits[re.sub(r"\d+(\.\d+)?", "N", a.why)].append(n)
+        if a.verdict == "wrong":
             self.wrong.append(n)
+        if a.levels == "wrong":
+            self.off.append(n)
 
     def chosen(self, words):
         """numbers such as 3,17 or a part such as 1/4 of all, where a simulation has a few in place of all"""
@@ -344,9 +382,10 @@ class Play:
         return list(range(1000) if self.r.real else self.short())[part - 1::parts]
 
     def again(self):
-        """wrong protocols once more with same words, ten at most"""
-        for n in self.wrong[:10]:
-            self.r.log(n, "once more", *self.safe(lambda: self.once(n))[:3])
+        """protocols with wrong words or levels once more with same words, ten at most"""
+        for n in (self.wrong + self.off)[:10]:
+            a = self.safe(lambda: self.once(n))
+            self.r.log(n, "once more", a.verdict, "exchanges", a.exchanges, "levels", a.levels, a.why)
 
     def short(self):
         """for a simulation a fast protocol of each code, with and without answers and a second program, and a stopped one"""
@@ -432,12 +471,14 @@ class Play:
         """all protocols which stopped or went wrong, then what came of damaged messages"""
         n, count = self.count["damaged"], self.count
         return [*(f"{len(some)} stopped, {why}, {' '.join(map(str, some))}" for why, some in self.limits.items()),
-                *([f"wrong {' '.join(map(str, self.wrong))}"] if self.wrong else []),
+                *(f"{what} {' '.join(map(str, some))}" for what, some in (("wrong", self.wrong), ("wrong levels", self.off)) if some),
+                f"a reader apart from our compiler finds levels of {self.total('levels'):,} protocols right in all exchanges, and "
+                f"notices {count['noticed mistakes']:,} of {count['planted']:,} mistakes we planted into copies of their descriptions",
                 *([f"of {n:,} damaged messages {count['noticed']:,} were noticed, {count['no harm']:,} did no harm and "
                    f"{count['wrong word']:,} gave a wrong word, and {count['goes on']:,} times a next exchange was right"] if n else [])]
 
     def table(self):
         """a row for each code and one for all"""
-        columns = ["drawn", "works", "wrong", STOPPED, "exchanges", "words"]
-        return [["code", *columns], *([name, *(f"{self.count[code, c]:,}" for c in columns)] for code, name in CODES.items()),
+        columns = ["drawn", "works", "wrong", STOPPED, "exchanges", "words", "levels"]
+        return [["code", *columns[:-1], "levels right"], *([name, *(f"{self.count[code, c]:,}" for c in columns)] for code, name in CODES.items()),
                 ["all", *(f"{self.total(c):,}" for c in columns)]]

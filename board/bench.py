@@ -338,7 +338,7 @@ def main():
         kind = "TEST of this script, no hardware"
     log(kind, now.isoformat(timespec="seconds"))
     log("python", platform.python_version(), platform.system(), platform.release(), platform.machine())
-    for name in ("bench.py", "checks.py", "line.py", "look.py", "pi.py", "lottery.py", "lottery.csv", "pair.py", "pair.csv"):
+    for name in ("bench.py", "checks.py", "line.py", "look.py", "pi.py", "lottery.py", "lottery.csv", "pair.py", "frames.py", "pair.csv"):
         try:
             code = checks.asset("__main__.py" if name == "bench.py" and os.path.isfile(checks.HERE) else name)
             log("script", name, "sha256", hashlib.sha256(code).hexdigest())

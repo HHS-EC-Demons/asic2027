@@ -1583,14 +1583,13 @@ def hidden(r):
 
 # ---------------------------------------------------------------- two of our chips
 
-@check("pair", "two of our chips inside one FPGA, each on a clock of its own, speak 1,000 protocols drawn by a public lottery, one asks and one answers, and each protocol works in 4 of 4 exchanges with all words right on both sides, or is stopped by our compiler, as in simulation, and no wire is driven apart", limit=180)
+@check("pair", "two of our chips inside one FPGA, each on a clock of its own, speak 1,000 protocols drawn by a public lottery, one asks and one answers, each protocol works in 4 of 4 exchanges with all words right on both sides and all levels as its description has these, or is stopped by our compiler, as in simulation, and no wire is driven apart", limit=180)
 def mates(r):
     if r.board["name"] != "pair":
         raise Skip("needs two of our chips, and this board holds one")
     if not r.minutes:
         raise Skip("--minutes is 0")
-    text, known = pair.protocols(asset("invented/draw.py")), pair.rows(asset("pair.csv").decode())
-    begin, told, early, play = r.port.now(), 1, "", pair.Play(r, text, known)
+    begin, told, early, play = r.port.now(), 1, "", pair.Play(r, asset("invented/draw.py"), pair.rows(asset("pair.csv").decode()))
     numbers = play.chosen(r.numbers)
 
     def spent():
@@ -1628,7 +1627,8 @@ def mates(r):
             print(row, flush=True)
     n, count = play.total("drawn"), play.count
     said = f"{play.total('works'):,} of {n:,} protocols work, {play.total('wrong'):,} wrong, {play.total('stopped'):,} stopped by our compiler, " \
-        f"{count['same']:,} as in simulation, {count['apart']} with a wire driven apart, clocks {r.b.khz / 1000:g} and {mhz:.3f} MHz, " \
+        f"{count['same']:,} as in simulation, {play.total('levels'):,} with right levels, {count['apart']} with a wire driven apart, " \
+        f"clocks {r.b.khz / 1000:g} and {mhz:.3f} MHz, " \
         f"{count['damaged']:,} damaged messages, {count['wrong word']:,} with a wrong word"
     r.b.free()
     need(count["same"] == n and not count["apart"] and not early, said + early)
