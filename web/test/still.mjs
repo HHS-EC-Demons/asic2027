@@ -84,7 +84,7 @@ const browser = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftsh
 const board = { url: `${home}?device=uart`, ready: () => document.getElementById("scene").stage?.shut === false && document.body.dataset.state === "read" };
 const chip = { url: `${home}chip/`, ready: () => document.getElementById("scene").bench?.shut === false };
 const webp = { type: "image/webp", quality: 0.72 }, jpeg = { type: "image/jpeg", quality: 0.86 };
-const wide = { x: -0.5, y: -0.3, w: 1.15, h: 0.66, wide: 1440, high: 900, dots: 1.5, top: 2, ...webp, quality: 0.58 }, tall = { x: -0.36, y: -0.3, w: 0.78, h: 0.53, wide: 800, high: 1000, dots: 1.5, top: 2, ...webp, quality: 0.64 }; // base.css has these numbers too
+const wide = { x: -0.5, y: -0.3, w: 1.15, h: 0.66, wide: 1440, high: 900, dots: 1.5, top: 2, ...webp, quality: 0.64 }, tall = { x: -0.36, y: -0.3, w: 0.78, h: 0.53, wide: 800, high: 1000, dots: 1.5, top: 2, ...webp, quality: 0.64 }; // base.css has these numbers too
 await Promise.all([
   [board, 1280, 800, [["share.jpg", { w: 1200, h: 630, over: 1, lit: true, ...jpeg }], ["wide.webp", { w: 1120, h: 860, over: 1.9, ...webp }], ["night-wide.webp", wide]]],
   [board, 390, 844, [["tall.webp", { w: 680, h: 920, over: 1.15, ...webp }], ["night-tall.webp", tall]]],
