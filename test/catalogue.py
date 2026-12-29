@@ -96,3 +96,51 @@ SPI = {
          "Load program memory page High: [0x000]: 0x94", "Write program memory page: 0x00",
          "Read program memory Low: [0x000]: 0x0c", "Read program memory High: [0x000]: 0x94"),
     ]),
+    # radio below 1 GHz
+    "cc1101": Spi([
+        ("30", "Strobe SRES", "Status = 00; STATE is IDLE, 0 bytes free in TX FIFO"),
+        ("02 06", "Status = 00; STATE is IDLE, 0 bytes free in TX FIFO", "Write: IOCFG0 (02) = 06"),
+        ("4d 10 a7 62", "Status = 00; STATE is IDLE, 0 bytes free in TX FIFO", "Burst write: FREQ2 (0D) = 10 A7 62"),
+        ("8d / 0f 10", "Status = 0F; STATE is IDLE, 15 bytes free in TX FIFO", "Read: FREQ2 (0D) = 10"),
+        ("cd / 0f 10 a7 62", "Status = 0F; STATE is IDLE, 15 bytes available in RX FIFO",
+         "Burst read: FREQ2 (0D) = 10 A7 62"),
+        ("f1 / 0f 14", "Status = 0F; STATE is IDLE, 15 bytes available in RX FIFO", "Status read: VERSION (31) = 14"),
+        ("7f 03 aa bb cc / 0f 0f 0f 0f 0f", "Status = 0F; STATE is IDLE, 15 bytes free in TX FIFO",
+         "Burst write: FIFO (3F) = 03 AA BB CC"),
+        ("35 / 0f", "Strobe STX", "Status = 0F; STATE is IDLE, 15 bytes free in TX FIFO"),
+        ("36 / 2f", "Strobe SIDLE", "Status = 2F; STATE is TX, 15 bytes free in TX FIFO"),
+    ]),
+    # ethernet controller, its registers lie in four banks
+    "enc28j60": Spi([
+        ("ff", "System Reset Command"),
+        ("1d / 00 01", "Read Control Register", "Reg ESTAT", "Data 0x01"),
+        ("40 00", "Write Control Register", "Reg ERDPTL", "Data 0x00"),
+        ("9f 02", "Bit Field Set", "Reg ECON1", "Data 0b00000010"),
+        ("bf 01", "Bit Field Clear", "Reg ECON1", "Data 0b00000001"),
+        ("00 / 00 00 0d", "Read Control Register", "Reg MACON1", "Dummy Byte", "Data 0x0D"),
+        ("7a 0e 45 00", "Write Buffer Memory: Length 3", "Data 0x0E", "Data 0x45", "Data 0x00"),
+        ("3a / 00 11 22 33", "Read Buffer Memory: Length 3", "Data 0x11", "Data 0x22", "Data 0x33"),
+    ]),
+    # 20 bit converter with two inputs
+    "ltc242x": Spi([
+        ("/ 28 00 00", "2.500002V"),
+        ("/ 64 00 00", "1.250001V"),
+    ], on=":vref=5.0"),
+    # driver of 8 digits
+    "max72xx": Spi([
+        ("0f 00", "Display test: off"),
+        ("0c 01", "Shutdown: off"),
+        ("0b 07", "Scan limit: 8"),
+        ("0a 08", "Intensity: 8"),
+        ("09 ff", "Decode: 0b11111111"),
+        ("01 03", "Digit 1: 03"),
+        ("08 8f", "Digit 8: 8F"),
+    ]),
+    # radio of 802.15.4, short and long addresses
+    "mrf24j40": Spi([
+        ("55 07", "SOFTRST: 0x7"),
+        ("2f 98", "PACON1: 0x98"),
+        ("66 / 00 6d", "GPIO: 0x6d"),
+        ("c0 10 03", "RFCON0: 0x3"),
+        ("c0 00 / 00 00 5a", "RFCON0: 0x5a"),
+    ]),
