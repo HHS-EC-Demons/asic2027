@@ -192,7 +192,7 @@ let operand_a
     mux2 mode.tape tape_now now -: lsbs context.since
   in
   let line_of_copy =
-    (* a new thread starts as if it saw pending pin changes go out, but rivals share these *)
+    (* a new thread starts with pending pin changes marked as sent, but rivals share these *)
     let line = context.line in
     { line with
       data_sent = mux2 spawned line.data_level line.data_sent
@@ -320,7 +320,7 @@ module Make (Config : Config.S) = struct
     (* a copy takes clocks no thread can use, or every other one *)
     let copy_goes = sending &: (turn.value |: no_bits_set ready) in
     let register_goes = host.register &: ~:copy_goes in
-    (* threads go first at data memory, but a host which had to stand back gets it soon *)
+    (* threads go first at data memory, but pause once for a host which was held up *)
     let thread_goes =
       any_bit_set ready
       &: ~:(host.imem)
@@ -448,7 +448,7 @@ module Make (Config : Config.S) = struct
     let%hw to_handler = self.port_failed &: (needs_port |: no_word |: writes_io) in
     let runs = needs_port &: self.run in
     let unsent = writes_io &: ~:reads_io &: (io_is Out |: (io_is In &: self.run)) in
-    (* anything a rival could see waits for a lone survivor *)
+    (* effects outside of a thread are held back until no rival is left *)
     let has_rivals =
       ~:alone
       &: (is_store
@@ -475,7 +475,7 @@ module Make (Config : Config.S) = struct
           |: no_slot)
     in
     let reason =
-      (* a fork held up by others tries again at once, so a listener stays busy and misses
+      (* a fork held up by others runs again at once, so a listener stays busy and misses
          nothing *)
       let soon =
         busy.value
@@ -496,7 +496,7 @@ module Make (Config : Config.S) = struct
         ~default:(mux2 soon (of_enum Nothing) (of_enum Slot))
     in
     let%hw runs_now = live &: ~:to_handler &: ~:blocks in
-    (* some need no look at rivals, so these arrive sooner *)
+    (* few checks hold these up, so a shorter path is enough *)
     let reads = live &: ~:no_word in
     let on_tape = reads &: is_system Tape &: alone in
     let rewinds = on_tape &: lsb system.address in
@@ -804,7 +804,7 @@ module Make (Config : Config.S) = struct
 
   let hierarchical ~build_mode scope =
     let module Scoped = Hierarchy.In_scope (I) (O) in
-    (* a path out of one module and into another one looks like a loop here, and a flat
+    (* a path out of one module and into another one counts as a loop here, and a flat
        build finds any real one *)
     let config = { Circuit.Config.default with detect_combinational_loops = false } in
     Scoped.hierarchical ~config ~scope ~name:"core" (create ~build_mode)
