@@ -215,3 +215,80 @@ def names(c, log, most=99):
             right += any(one_name(c, case, data, log) for _ in range(2))        # over again if it is not right
     need(right == len(cases), f"{right} of {len(cases)} right")
     return f"{right} of {len(cases)}"
+
+
+def serial(data, wire, clocks):
+    """a wave with bytes of a uart, 8 bits and no parity, at so many clocks a bit"""
+    out, last, at = array("I"), 0, 6000.0
+    level, begin = 1, 0
+    for byte in data:
+        for i in range(10):
+            bit = 0 if not i else 1 if i == 9 else byte >> i - 1 & 1
+            if bit != level:
+                now = round(at)
+                out.append((15 if level else 15 ^ 1 << wire) | 2 * (now - begin) - 3 << 4)
+                level, begin = bit, now
+            at += clocks
+    out.append(15 | 2 * round(at + 6000 - begin) - 3 << 4)
+    return out
+
+
+@check
+def digits(c, log):
+    """our chip reads 10 drawn digits and calls 4 other drawings none, at an unknown rate on any of 4 wires"""
+    right, shown = 0, c.programs["number"]["shown"]
+    c.reset()
+    c.load("number")
+    for i, (name, dots) in enumerate(shown):
+        wire, baud = random.getrandbits(2), [38400, 57600, 115200][random.getrandbits(8) % 3]
+        c.reset()
+        c.data("number")
+        c.go()
+        c.wave(serial(b"hi chip " + bytes(int(dots[k:k + 2], 16) for k in range(0, 64, 2)), wire, c.mhz * 1e6 / baud))
+        got = c.drain(1, 43, 60)
+        c.quiet()
+        told = got[42] & 15 if len(got) == 43 and got[42] >> 4 == 0x800 else None
+        log(name, "on wire", wire, "at", baud, "said", told, "on", rate(got), "words", len(got))
+        right += told == min(i, 10) and rate(got) == f"wire {wire} at {baud}"
+    need(right == len(shown), f"{right} of {len(shown)} right")
+    return f"{right} of {len(shown)}"
+
+
+def sweep(top=75, step=3):
+    """highest clock at which four checks pass, an RP2350 needs twice as much and is made for 150 MHz"""
+    c, good = Chip(), 0
+    for mhz in range(60, top + 1, step):
+        c.clock(mhz)
+        try:
+            for f in (port, memory, slots, race):
+                f(c, lambda *_: None)
+            names(c, lambda *_: None, 9)
+        except Fail as e:
+            print(mhz, "MHz failed,", f.__name__, e)
+            break
+        print(mhz, "MHz passed")
+        good = mhz
+    c.clock(60)
+    return good
+
+
+def main(only=None, stop=False):
+    c, passed, failed = Chip(), 0, 0
+    with open("first.log", "w") as f:
+        def log(*what):
+            print(*what, file=f)
+        for one in CHECKS:
+            if only and one.__name__ != only:
+                continue
+            log("check", one.__name__)
+            try:
+                text, state = one(c, log), "passed"
+            except Fail as e:
+                text, state = str(e), "failed"
+            passed, failed = passed + (state == "passed"), failed + (state == "failed")
+            log(state, text)
+            print(f"{one.__name__:9}{state}  {text}")
+            if failed and stop:
+                break
+    print(passed, "passed,", failed, "failed, all answers are in first.log")
+    return not failed
