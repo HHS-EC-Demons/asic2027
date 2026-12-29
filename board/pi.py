@@ -13,6 +13,8 @@ import subprocess
 import tempfile
 import time
 
+import look
+
 MODEL = "/proc/device-tree/model"
 SELECTS = "/proc/device-tree/soc/spi@7e204000/cs-gpios"
 SPI_MODE, SPI_FRAME, I2C_MOVE = 0x40016B01, 0x40206B00, 0x0707
@@ -74,8 +76,7 @@ int main(int n, char **arg) {
 
 def sudo(*words):
     """a command as root, true if this worked"""
-    return subprocess.run(["sudo", "-n", *words], stdout=subprocess.DEVNULL,
-                          stderr=subprocess.DEVNULL).returncode == 0
+    return look.tool(words, root=True)[0] == 0
 
 
 def found():
@@ -178,6 +179,11 @@ class Pi:
             if os.path.exists(f) and not os.access(f, os.R_OK | os.W_OK):
                 sudo("chmod", "a+rw", f)
 
+    def close(self):
+        """device files, since linux removes no bus while one is open"""
+        while self.files:
+            os.close(self.files.popitem()[1])
+
     def release(self):
         """leaves pin one to another driver"""
 
@@ -216,11 +222,13 @@ class Pi:
     def watch(self, talk, seconds=0.8):
         """every change of its pins while talk() runs, as seconds and a bit for each pin"""
         if not self.eye:
-            where = tempfile.mkdtemp(prefix="watch")
+            where = tempfile.mkdtemp(prefix="bench")
             with open(os.path.join(where, "watch.c"), "w") as f:
                 f.write(WATCH)
             exe = os.path.join(where, "watch")
-            subprocess.run(["gcc", "-O2", "-o", exe, exe + ".c"], check=True)
+            code, text = look.tool(["gcc", "-O2", "-o", exe, exe + ".c"], 60)
+            if code != 0:
+                raise OSError(f"gcc gave {text.decode(errors='replace')[-200:]}")
             self.eye = exe
         p = subprocess.Popen(["sudo", "-n", self.eye, str(seconds)], stdout=subprocess.PIPE, text=True)
         if p.stdout.readline().strip() != "ready":
@@ -243,7 +251,10 @@ class Pi5(Pi):
         self.name, self.files, self.latch, self.soft = name, {}, {}, False
 
     def tool(self, *words):
-        return subprocess.run(["pinctrl", *words], stdout=subprocess.PIPE, text=True, check=True).stdout.strip()
+        code, text = look.tool(["pinctrl", *words], 5)
+        if code != 0:
+            raise OSError(f"pinctrl {' '.join(words)} gave {code}, {text.decode(errors='replace')[-200:]}")
+        return text.decode().strip()
 
     def mode(self, g, kind):
         if g in (self.sda, self.scl) and kind != "alt":     # its kernel sets both by itself for i2c
