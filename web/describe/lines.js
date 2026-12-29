@@ -294,3 +294,87 @@ Object.assign(Line.prototype, {
 });
 
 // level of a line is a bit, or whether it flips is
+class Plain extends Line {
+  setup() {
+    this.flips = this.s.code === "flip";
+    this.turned = this.flips && this.s.kind === "1";
+    this.want = this.flips && this.low;
+    this.ahead = this.T;
+    this.tail = this.t / 2;
+    this.density = 1 / this.t;
+    const run = this.longest();
+    this.whole(run * this.T, run * this.t, this.t);
+  }
+
+  nrz() {
+    return this.flips ? ["nrzi"] : [];
+  }
+
+  still() {
+    const { s } = this;
+    if (s.stuff && (s.stuff[1] === "equal" || this.flips)) return twice(s.stuff[0] + this.flips);
+    return [0, max(this.b.length(s.send), this.b.length(s.reply))];
+  }
+
+  // bits each level of a lead lasts
+  runs() {
+    const out = [];
+    let level = 0, last = null;
+    for (const b of this.s.lead) {
+      level = this.flips ? level ^ (b === Number(this.s.kind)) : b;
+      if (level === last) out[out.length - 1] += 1;
+      else out.push(1);
+      last = level;
+    }
+    return out;
+  }
+
+  // bits a level may last, and one at end of a lead goes on, since stuffing counts from a next bit
+  longest() {
+    const runs = this.runs(), [within, most] = this.still();
+    return max(...runs, runs.at(-1) + (within ? this.s.stuff[0] : most));
+  }
+
+  room() {
+    const run = this.longest();
+    return this.drift(run - 0.5, run - 1);
+  }
+
+  stuffing() {
+    const [n, kind] = this.s.stuff;
+    if (n > 7) stop(`our chip stuffs after 1 to 7 bits, not after ${n}`);
+    if (kind !== "equal" && (kind === "zeros") !== this.turned) {
+      stop(`our program stuffs after ones, or after zeros in code flip 1, not after ${kind} here`);
+    }
+    return [`stuff=${n}`, kind === "equal" ? "same" : ""];
+  }
+
+  ready() {
+    this.b.set("p", this.T);
+    this.b.set("q", max(2, round(this.t / 2)));
+  }
+
+  lead() {
+    const { b } = this;
+    b.mode(...this.rx([...this.nrz(), "sync"]));
+    this.ready();
+    b.hear("do 1 { q: get }", this.t);
+    b.op("mov y, io");
+    this.expect(this.s.lead.slice(1));
+  }
+
+  body() {
+    if (this.s.stuff) this.b.mode(...this.rx([...this.nrz(), "sync", ...this.stuffing()]));
+  }
+
+  tx() {
+    return [this.lsb, ...this.nrz()];
+  }
+
+  sayBody() {
+    if (this.s.stuff) this.b.mode(...this.tx(), ...this.stuffing());
+  }
+}
+Object.assign(Plain.prototype, { each: "p: get", out: "p: put" });
+
+// a bit may flip in its middle
