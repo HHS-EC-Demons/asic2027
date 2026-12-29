@@ -106,3 +106,65 @@ module Claim : sig
 
   include Enum.S_enum with module Cases := Cases
 end
+
+module Alu_op : sig
+  module Cases : sig
+    type t =
+      | Move
+      | Add
+      | Sub
+      | And
+      | Or
+      | Xor
+      | Shift_left
+      | Shift_right
+      | Reverse
+      | Parity
+      | Crc
+      | Load
+      | Store
+    [@@deriving sexp_of, compare ~localize, enumerate]
+  end
+
+  include Enum.S_enum with module Cases := Cases
+end
+
+module Condition : sig
+  module Cases : sig
+    type t =
+      | Equal
+      | Not_equal
+      | Below
+      | Not_below
+      | Bit_set
+      | Bit_clear
+      | Dec
+      | Always
+    [@@deriving sexp_of, compare ~localize, enumerate]
+  end
+
+  include Enum.S_enum with module Cases := Cases
+end
+
+module System_op : sig
+  module Cases : sig
+    type t =
+      | Halt
+      | Fork
+      | Cut
+      | Solo
+      | Push
+      | Pull
+      | Pin
+      | Spawn
+      | Jump_register
+      | Jump_and_link
+      | Irq
+      | Idle
+      | Sync
+      | Tape
+    [@@deriving sexp_of, compare ~localize, enumerate]
+  end
+
+  include Enum.S_enum with module Cases := Cases
+end
