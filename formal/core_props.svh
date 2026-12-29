@@ -128,6 +128,16 @@
   always @(posedge clk) gave <= rst_n & lets & ~s_go;
   always @* if (past & rst_n & gave & lets) turns_go_on : assert (s_go);
 
+  // ---- a fork held up by others stays on our chip's list until this thread runs again ----
+  reg [N-1:0] waits;  // a list of our own, as a property on `held` alone holds for a chip which forgets
+  always @(posedge clk)
+    for (b = 0; b < N; b = b + 1)
+      waits[b] <= rst_n & alive[b] & ((x_live & (x_tid == b[3:0])) ? (y_fork | y_spawn) & ~hurt & ~b_port & ~b_in & ~b_solo &
+                                      (busy | took | h_stop | (h_start & f_ok) | f_after) : waits[b]);
+  always @* if (past & rst_n)
+    for (b = 0; b < N; b = b + 1)
+      if (waits[b] & alive[b]) no_fork_forgotten : assert (held[b]);
+
   // ---- a start goes before any fork, and a held up fork after at most N - 1 others ----
   always @* if (rst_n & h_start) start_goes_first : assert (~do_fork & ~do_spawn & (h_took | busy | ~f_ok));
   reg [2:0] passed[0:N-1];
