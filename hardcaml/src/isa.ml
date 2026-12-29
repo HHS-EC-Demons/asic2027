@@ -124,3 +124,43 @@ module Alu_op = struct
 
   include Enum.Make_binary (Cases)
 end
+
+module Condition = struct
+  module Cases = struct
+    type t =
+      | Equal
+      | Not_equal
+      | Below
+      | Not_below
+      | Bit_set
+      | Bit_clear
+      | Dec
+      | Always
+    [@@deriving sexp_of, compare ~localize, enumerate]
+  end
+
+  include Enum.Make_binary (Cases)
+end
+
+module System_op = struct
+  module Cases = struct
+    type t =
+      | Halt
+      | Fork
+      | Cut
+      | Solo
+      | Push
+      | Pull
+      | Pin
+      | Spawn
+      | Jump_register
+      | Jump_and_link
+      | Irq
+      | Idle
+      | Sync
+      | Tape
+    [@@deriving sexp_of, compare ~localize, enumerate]
+  end
+
+  include Enum.Make_binary (Cases)
+end
