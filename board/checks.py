@@ -188,12 +188,16 @@ class Run:
         return self.b.status()["late"]
 
     # ---- other sides
-    def talk(self, data, baud, back=0, **form):
-        """serial chip of this board sends data to our chip, and gets back bytes from it"""
+    def silence(self):
+        """seconds until an unknown sender begins, at times longer than all rounds of a program take"""
+        return self.rnd.uniform(0, 0.05) if self.real else self.rnd.choice([0, 0, self.rnd.uniform(0.005, 0.016)])
+
+    def talk(self, data, baud, back=0, after=0, **form):
+        """serial chip of this board sends data to our chip after so many seconds, and gets back bytes from it"""
         port = self.port
 
         def go():
-            port.sleep(port.gap)
+            port.sleep(port.gap + after)
             port.set(baud, **form)
             port.write(data)
             got = port.read(back, max(4 * port.gap, 40 / baud)) if back else b""
@@ -203,7 +207,7 @@ class Run:
             return got
 
         size = 10 + (form.get("parity", "N") != "N") + form.get("stop", 1) - 1
-        return self.b.lend(4 * port.gap + 1.05 * size * (len(data) + (20 if back else 0)) / baud + (
+        return self.b.lend(after + 4 * port.gap + 1.05 * size * (len(data) + (20 if back else 0)) / baud + (
             4 * port.gap + 40 / baud if back else 0), go)
 
     def spi(self, frame):
@@ -862,7 +866,7 @@ def name_uart(r, turn):
     data = r.bytes(r.few(20, 14))
     r.b.hear(f"uio{wire}", SERIAL_IN)
     r.begin(r.build("identify"))
-    r.talk(data, baud)
+    r.talk(data, baud, after=r.silence())
     return ("uart", wire, baud, False), list(data), f"uart at {baud} baud on uio{wire}"
 
 
@@ -949,7 +953,7 @@ def nine_uart(r, place):
     wire, baud, data = r.rnd.randrange(4), usual(r, r.nine.data[place]), r.bytes(40)
     r.b.hear(f"uio{wire}", SERIAL_IN)
     yield f"serial at {baud} baud on uio{wire}"
-    r.talk(data, baud)
+    r.talk(data, baud, after=r.silence())
     yield ("uart", wire, wire, place, 0), list(data)
 
 
@@ -1162,7 +1166,7 @@ def digits(r):
         r.fresh()
         r.b.hear(f"uio{wire}", SERIAL_IN)
         r.begin(r.build("number"))
-        r.talk(b"hi chip " + DRAWINGS[i], baud)
+        r.talk(b"hi chip " + DRAWINGS[i], baud, after=r.silence())
         got = r.b.drain(1, 43, wait=r.port.long)
         said = got[42] & 15 if len(got) == 43 and got[42] >> 4 == 0x800 else None
         ok = said == min(i, 10) and got[2:42] == list(b"hi chip " + DRAWINGS[i]) and \
