@@ -51,25 +51,34 @@ async function compare(places) {
   return out;
 }
 
-// paint leaves our die once our page is loaded, covers more and more of our first picture, and what stays is our own one, but a slow computer like this one gets no paint, so here we ask for it
-async function wash(shares) {
-  const { stage } = document.getElementById("scene"), { renderer, canvas: { width, height } } = stage, gl = renderer.getContext();
+// light spreads from our die over our whole board, and until then each dot shows what our dark or our finished board has there, or lies between both,
+// only grains and their light may lie over it, and these are gold, a slow computer like this one gets none of this, so here we ask for it
+async function spread(shares) {
+  const { stage } = document.getElementById("scene"), { renderer, canvas: { width, height } } = stage, gl = renderer.getContext(), GOLD = [1, 0.74, 0.36], NEAR = 2; // steps of 255
   Object.assign(stage, { scroll: 0, pose: null });
   for (const act of ["pass", "look", "act"]) stage[act](0.1);
-  const picture = (wet) => {
-    stage.lens.render(stage.scene, stage.camera, { focus: stage.far, open: stage.pose.blur, shine: 0.55, wet });
+  const picture = (spread) => {
+    stage.lens.render(stage.scene, stage.camera, { focus: stage.far, open: stage.pose.blur, shine: 0.55, spread });
     const dots = new Uint8Array(width * height * 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, dots);
     return dots;
   };
-  const plain = picture(1), first = picture(0), covered = shares.map((wet) => {
-    const dots = picture(wet);
-    let n = 0;
-    for (let i = 0; i < dots.length; i += 4) n += Math.abs(dots[i] - first[i]) + Math.abs(dots[i + 1] - first[i + 1]) + Math.abs(dots[i + 2] - first[i + 2]) > 40;
-    return n / (width * height);
+  const done = picture(1), dark = picture(0), found = shares.map((share) => {
+    const dots = picture(share), all = { share, lit: 0, gold: 0, odd: 0 };
+    for (let i = 0; i < dots.length; i += 4) {
+      const here = [0, 1, 2].map((k) => [dots[i + k], Math.min(dark[i + k], done[i + k]) - NEAR, Math.max(dark[i + k], done[i + k]) + NEAR]), [[red, least, most]] = here;
+      if (here.every(([v, , top], k) => v <= top && Math.abs(v - done[i + k]) < Math.abs(v - dark[i + k]) + 1)) all.lit += here.some(([, low, top]) => top - low > 40);
+      if (here.every(([v, low, top]) => v >= low && v <= top)) continue;
+      all.gold++;
+      const full = red > 252 ? 306 : red; // our brightest grains have more red than a screen shows
+      all.odd += here.some(([v, low, top], k) => v < low || v > Math.max(top + GOLD[k] * (full - least), GOLD[k] * full + NEAR) || red > most && v < Math.min(GOLD[k] * red, low + GOLD[k] * (red - most)) - NEAR);
+    }
+    return all;
   });
-  return { covered, same: picture(1).every((v, i) => v === plain[i]) };
+  let differ = 0;
+  for (let i = 0; i < dark.length; i += 4) differ += [0, 1, 2].some((k) => Math.abs(dark[i + k] - done[i + k]) > 40 - 2 * NEAR);
+  return { found, differ, same: picture(1).every((v, i) => v === done[i]) };
 }
 
 const browser = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
@@ -86,9 +95,10 @@ await Promise.all([[960, 600], [390, 844]].map(async ([width, height]) => {
     sum = sum.map((n, i) => n + [some, every][i][1]);
   }
   console.log(`${name} draws ${(sum[0] / sum[1] * 100).toFixed(1)} percent of all triangles`);
-  const { covered, same } = await page.evaluate(wash, [0.01, 0.06, 0.12, 0.2, 0.4, 1]);
-  console.log(`${name}, paint covers ${covered.map((v) => (v * 100).toFixed(1)).join(", ")} percent`);
-  if (covered[0] > 0.01 || covered[1] < 0.005 || [2, 3, 4].some((i) => covered[i] < covered[i - 1] * 1.1) || covered[4] < covered[5] * 0.8 || !same) fault(`${name} has no wash from our die to our whole board`);
+  const { found, differ, same } = await page.evaluate(spread, [0.03, 0.15, 0.3, 0.45, 0.6, 0.8, 0.95]), lit = found.map((one) => one.lit / differ);
+  console.log(`${name}, ${found.map(({ share, gold, odd }, i) => `at ${share} ${(lit[i] * 100).toFixed(1)} percent lit, ${gold} dots with gold over them and ${odd} of another colour`).join(", ")}`);
+  if (lit[0] > 0.02 || lit.some((v, i) => i && v < Math.min(lit[i - 1] * 1.02, 0.99)) || lit.at(-1) < 0.97 || !same) fault(`${name} has no light spreading from our die over our whole board`);
+  if (found.some(({ odd }) => odd)) fault(`${name} shows colours our board does not have there`);
 }));
 await browser.close();
-end("nothing out of view is drawn, and no picture misses anything");
+end("nothing out of view is drawn, no picture misses anything, and light comes only in gold");
