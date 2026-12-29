@@ -40,8 +40,8 @@ PROGRAMS = {
     "flash_guess": [], "flash_plain": [], "identify": [], "nine": [], "probe": [], "number": [],
     "jtag_tap": [], "swd_target": [],
     "ds18b20": ["SAMPLE", "ANSWER", "LONG", "STILL"],
-    "dht22_sensor": ["START", "WAIT", "ANSWER", "LOW", "ZERO", "ONE"],
-    "usb_kbd": ["BIT"], "ps2_host": ["HOLD"],
+    "dht22_sensor": ["START", "WAIT", "ANSWER", "LOW", "ZERO", "ONE", "STILL"],
+    "usb_kbd": ["BIT"], "ps2_host": ["HOLD", "STILL"],
 }
 BAUDS = [921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600]
 RATES = {"uart_guess": 0, "identify": 36, "number": 36}     # data word of a table of bit rates
