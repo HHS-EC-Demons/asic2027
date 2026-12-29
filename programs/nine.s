@@ -15,14 +15,13 @@
 .equ W1 T1<<5|T1<<10
 .equ W2 T2<<5|T2<<10
 .equ W3 T3<<5|T3<<10
-.equ TICKS 115          # how long a round lasts, twice as long in each pass
-.equ WATCH TICKS<<5     # a copy which ends its round, and where its ticks are, while a guess has bit 14 set
+.equ WATCH 3680          # a copy which ends its round, while each guess has bit 14 set by a clock wire
 .equ TURN 1<<15         # a uart turned around
 .equ RATES 0            # clocks per bit, nine for uart, five more for can, then two for a watch
 .word RATES 60 65 130 260 521 1042 1563 3125 6250 120 240 480 600 720 5000 15625
 .word RATES+16 1920 12500 25000 50000   # four rare rates of a uart, and a watch also uses two
 .word RATES+T0 4 4 4 4  # scl is high 67 ns after a start of i2c, but low there in an spi of 5 mhz
-# a round takes 13 words of a table, and one of these is a watch
+# a round takes 13 words of a table, and one of these is a watch, which counts TICKS in its rate
 .equ ASKS 24
 .word ASKS WATCH|24     # which also gives a rate of 3704 clocks
 .equ PAIRS 25           # clock data clock
@@ -48,6 +47,7 @@
 .word UARTS+8 2|W0 2|W1 2|W2 2|W3 WATCH|7 3|W0 3|W1 3|W2
 .word UARTS+16 3|W3 4|W0 4|W1 4|W2 4|W3 5|W0 5|W1 5|W2
 .word UARTS+24 5|W3 WATCH|8
+.equ TICKS 115          # how long a round lasts, twice as long in each pass
 .word TICKS 8
 .equ ROUND 116          # round now heard, 0 once a name is out
 .word ROUND LAST
@@ -193,8 +193,7 @@ play:   mov mode, q
         or x, q
         st x, [my+1]
         jr y
-watch:  shr z, x, 5
-        ld z, [z]
+watch:  ld z, [TICKS]
 tick:   do 1 { p: }
         bset stat, 4, next      # no guess is left
         dec z, tick
@@ -342,10 +341,11 @@ jtag:   mode lsb tape           # select, capture, shift
         do 16 { rise: get ; fall: issame }
         mov x, io
         st x, [my+9]
+        bset stat, 4, upper     # a name is out, so tell each id
         rev x, x, 8
         claim x >= 129          # an id begins with a one, and no maker has number 0
         claim x != 255          # or 127
-        do 14 { rise: get ; fall: issame }
+upper:  do 14 { rise: get ; fall: issame }
         mov z, io
         guard off               # tms may rise as this clock falls
         do 2 { rise: get }
