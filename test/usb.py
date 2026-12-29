@@ -8,6 +8,7 @@ from cocotb.triggers import Event, First, Timer
 from cocotb.utils import get_sim_time
 
 from bits import crc, to_bits, to_bytes
+from chip import SETTLE
 
 OUT, IN, SOF, SETUP = 0x1, 0x9, 0x5, 0xD
 DATA0, DATA1 = 0x3, 0xB
@@ -90,7 +91,7 @@ class Cable:
         self.settle()
         while True:
             await First(d.uio_oe.value_change, d.uio_out.value_change, d.uo_out.value_change)
-            await Timer(1, "ps")        # let all bits settle
+            await Timer(SETTLE, "ps")   # let all bits settle
             self.settle()
 
     def drive(self, name):
