@@ -12,7 +12,7 @@ on:
     inputs:
       seeds:
         description: placements to try
-        default: 1 2 3 4 5 6 7 8
+        default: 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
 
 concurrency:
   group: mates-${{ github.ref }}
@@ -28,7 +28,7 @@ env:
 jobs:
   bitstream:
     runs-on: ubuntu-26.04
-    timeout-minutes: 150
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
@@ -58,7 +58,7 @@ jobs:
           path: ~/openxc7/bin/nextpnr-xilinx
           key: placer-${{ hashFiles('board/placer.sh') }}
       - name: build and read back
-        run: make -C board -j 4 -k -O BOARD=pair TRY="${{ inputs.seeds || '1 2 3 4 5 6 7 8' }}" build/pair/readback.v
+        run: make -C board -j 4 -k -O BOARD=pair TRY="${{ inputs.seeds || '9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24' }}" build/pair/readback.v
       - name: size and speed
         if: always()
         working-directory: board/build/pair
