@@ -1,7 +1,8 @@
-# one secret number and 14 guesses, each guess but one is false, and what is left tells its own number
+# one secret number and a guess of each thread, each guess but one is false, and what is left tells its own number
+.equ ALL 14
 next:   mov h, none
         pull y, 0
-        fork 14
+        fork ALL
         xor z, x, y
         claim z == 0
         push 1, x
