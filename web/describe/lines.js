@@ -456,3 +456,68 @@ class Biphase extends Halves {
   }
 }
 Object.assign(Biphase.prototype, { each: "edge: ; p: get" });
+
+class Uart extends Line {
+  setup() {
+    const { s, t } = this;
+    this.ahead = this.T;
+    this.want = this.low;
+    this.tail = (s.stop - 0.5) * t;
+    this.density = 1 / t;
+    this.out = this.low ? "p: putn" : "p: put";
+    this.pause = (s.stop + 1) * t;
+    const run = this.still()[1];
+    this.whole(run * this.T, run * t, t);
+  }
+
+  still() {
+    return twice(this.s.char + (this.s.parity !== null) + this.s.stop);
+  }
+
+  room() {
+    const n = this.s.char + (this.s.parity !== null);
+    return this.drift(n + 1.5, n + 1);
+  }
+
+  due() {
+    return [(this.s.stop - 0.5) * this.t];
+  }
+
+  lead(window) {
+    this.window = window ? max(window, this.pause) : null;
+    this.b.mode(...this.rx([window ? "limit" : ""]));
+  }
+
+  settled() {
+    this.b.mode(...this.rx(["limit"]));
+    this.window = this.pause;
+  }
+
+  hear(n) {
+    const { b, t } = this;
+    b.set("p", this.T);
+    this.edge("fall", this.window, "", (this.s.stop - 0.5) * t);
+    b.set("q", max(2, round(t / 2)));
+    b.hear("do 1 { q: is0 }", t / 2);
+    b.hear(`do ${n} { p: get }`, n * t);
+    b.hear("do 1 { p: is1 }", t);
+    this.heard(n);
+  }
+
+  say(n, load) {
+    const { b } = this;
+    b.drive(`do 1 { p: ${this.mark} }`, this.T);
+    load("io");
+    b.drive(`do ${n} { ${this.out} }`, this.T, { clocks: n * this.t });
+    b.drive(`do ${this.s.stop} { p: ${this.rest} }`, this.T);
+  }
+
+  end(release) {
+    if (!release) return -this.T;
+    this.b.drive("do 1 { p: dz }", this.T);
+    return 0;
+  }
+}
+Object.assign(Uart.prototype, { first: null, ends: true });
+
+// a mark and a space for each bit, one of which tells it
