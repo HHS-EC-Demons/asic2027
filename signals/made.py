@@ -4,6 +4,7 @@
 python3 signals/made.py --part 1/8 --out made1.csv
 python3 signals/made.py --table made*.csv --copy docs/signals/made_copy.csv
 python3 signals/made.py --count 1 --ms 40 --reader nine --program programs/nine.s
+python3 signals/made.py --kinds text,pairs       # a uart whose bytes may also fit upside down
 """
 
 import argparse
@@ -26,20 +27,40 @@ GAPS = [(0, 0), (0, 2), (0, 30)]        # bits between bytes of a uart
 ROLES = {"uart": {"tx": "data"}, "spi": {"cs": "cs", "sck": "clk"}, "i2c": {"scl": "scl", "sda": "sda"},
          "usb": {"dm": "dm", "dp": "dp"}, "eth": {"rd": "data"}, "jtag": {k: k for k in ("tdo", "tms", "tck", "tdi")},
          "swd": {"clk": "swclk", "dio": "swdio"}, "ps2": {"clk": "clk", "data": "data"}, "can": {"rx": "data"}}
-
-
+MORE, BYTES = ("text", "pairs"), 1500       # kinds of uart traffic only --kinds plays, and how much of these at least
+LINES = ["{a:.2f},{b},{c}\n", "temp {a:.1f} C, load {b} percent, up {c} s\r\n", "[{c:08d}] sensor {b} is ready\r\n",
+         '{{"id":{b},"level":{a:.2f}}}\n', "{c:08X} {b:02X} {b:04x}\r\n", "AT+CSQ\r\r\n+CSQ: {b},0\r\n\r\nOK\r\n"]
 LAG = 3             # ms a program may take for its last words
+
+
+def plain(kind):
+    """which of our nine protocols a kind of traffic is"""
+    return "uart" if kind in MORE else kind
 
 
 def some(r, least, most):
     return [r.randrange(256) for _ in range(r.randrange(least, most))]
 
 
+def letters(kind, r, how, n):
+    """lines of text, or bytes whose bits at and at + 1 stay 0 and 1, where bit -1 is a start bit and bit 8 a stop bit"""
+    if kind == "text":
+        out = ""
+        while len(out) < n:
+            out += how["line"].format(a=r.uniform(-50, 50), b=r.randrange(100), c=r.getrandbits(24))
+        return list(out[:n].encode())
+    return [(v << 1 & ~(1 << how["at"] + 1) | 1 << how["at"] + 2) >> 1 & 255 for v in some(r, n, n + 1)]
+
+
 def settings(kind, r):
     """what stays alike in one wave"""
     how = {"rest": r.choice([3e4, 2e5, 1e6])}
-    if kind == "uart":
+    if plain(kind) == "uart":
         how |= {"baud": r.choice(BAUD), "flip": r.randrange(2), "gap": r.choice(GAPS)}
+    if kind in MORE:
+        how |= {"burst": r.choice([30, 300, 0]), "at": r.randrange(-1, 8), "line": r.choice(LINES)}
+        if not how["burst"]:
+            how |= {"rest": 0, "gap": r.choice(GAPS[:2])}
     elif kind == "spi":
         how |= {"half": r.choice([100, 250, 500, 1000, 5000]), "mode": r.randrange(4), "together": r.randrange(2)}
         how["together"] &= 1 - how["mode"] % 2      # a last edge which moves no data
@@ -65,6 +86,8 @@ def spoken(kind, made):
 
 def piece(kind, r, how):
     """a wave, and words a program has to tell about it"""
+    if kind in MORE:
+        return spoken("uart", traffic.uart(r, how["baud"], how["flip"], letters(kind, r, how, how["burst"] or BYTES), how["gap"]))
     if kind == "uart":
         return spoken(kind, traffic.uart(r, how["baud"], how["flip"], some(r, 1, 40), how["gap"]))
     if kind == "spi":
@@ -97,8 +120,10 @@ def piece(kind, r, how):
 
 def stream(kind, r, ms, long=0):
     """one long wave of many pieces with rests between, its wires, what stays alike, and words of each piece"""
-    where = dict(zip(traffic.KINDS[kind], r.sample(range(4), 4)))
+    where = dict(zip(traffic.KINDS[plain(kind)], r.sample(range(4), 4)))
     how = settings(kind, r) | {"long": long}
+    if kind in MORE:
+        ms = max(ms, BYTES * 1e4 / how["baud"])
     wave = traffic.Wires()
     wave.log, wave.t, parts = [], r.uniform(1e5, 9e5), []
     while wave.t < ms * 1e6:
@@ -153,6 +178,7 @@ def case(kind, seed, late, noise, ms=40, long=0):
     wave, where, how, parts = stream(kind, r, ms, long)
     start = r.uniform(0, 5e6) + 9e5 if late else 0
     at, end, beside = levels(wave, where, r, start, noise)
+    kind = plain(kind)
     wires = {role: where[name] for name, role in ROLES[kind].items()}
     name = {"eth": "ethernet"}.get(kind, kind)
     rate = how["baud"] if kind == "uart" else round(how["kbit"] * 1000) if kind == "can" else 0
@@ -187,9 +213,10 @@ def one(job):
     words, _, _ = replay.play(args, replay.frames(reader, args.program), numpy.array(at, "u8"), end)
     answer, _ = reader.read([w for _, w in words])
     verdict = "undecided" if not answer else "right" if any(replay.same(t, answer) for t in truth) else "wrong"
-    text = heard(kind, parts, truth, answer, [w for _, w in words[2:]], end) if verdict == "right" and args.most < 0 else ("", "", "")
-    free = "none" if len(traffic.KINDS[kind]) == 4 else "noise" if noise else "still"
-    return {"kind": truth[0].kind, "seed": seed, "start": "mid traffic" if late else "rest", "free": free,
+    text = heard(plain(kind), parts, truth, answer, [w for _, w in words[2:]], end) if verdict == "right" and args.most < 0 else ("", "", "")
+    free = "none" if len(traffic.KINDS[plain(kind)]) == 4 else "noise" if noise else "still"
+    named = kind + " without rests" * ("'burst': 0" in how) if kind in MORE else truth[0].kind
+    return {"kind": named, "seed": seed, "start": "mid traffic" if late else "rest", "free": free,
             "verdict": verdict, "ms": round(words[1][0] / replay.CLK * 1e3, 3) if answer else "",
             "truth": replay.told(truth), "answer": replay.told([answer]) if answer else "",
             "text": text[0], "since": text[1], "odd": text[2], "how": how}
@@ -261,7 +288,7 @@ def main():
                             key=lambda r: (r["start"] != "rest", r["free"] != "still", r["kind"], int(r["seed"]))), copy)
     part, parts = map(int, args.part.split("/"))
     full = {kind: len(wires) == 4 for kind, wires in traffic.KINDS.items()}     # no free wire, so new seeds and no noise
-    todo = [(args, kind, seed + full[kind] * noise * args.count, late, noise) for late in (0, 1) for noise in (0, 1)
+    todo = [(args, kind, seed + full[plain(kind)] * noise * args.count, late, noise) for late in (0, 1) for noise in (0, 1)
             for kind in (args.kinds.split(",") if args.kinds else traffic.KINDS)
             for seed in range(args.first, args.first + args.count)][part - 1::parts]
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool, open(args.out, "w", newline="") as f:
