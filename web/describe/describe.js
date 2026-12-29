@@ -910,7 +910,7 @@ function hearReply(m, off) {
   const { s, code: c } = m, [a, b] = s.after, clocks = s.code === "clock";
   let n = 1;
   m.op("mark uio0"); // play starts anew from here
-  m.path.push({ kind: "turn", first: clocks ? c.T : (a / (1 + s.error) - 0.25) * c.t - off });
+  m.path.push({ kind: "turn", first: clocks ? c.T : (a * (1 - s.error) - 0.25) * c.t - off });
   m.op(`rewind ${m.speed}`, "mode tape");
   m.have.mode = "tape";
   if (clocks) {
