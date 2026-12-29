@@ -20,7 +20,7 @@
 .equ RATES 0            # clocks per bit, nine for uart, five more for can, then two for a watch
 .word RATES 60 65 130 260 521 1042 1563 3125 6250 120 240 480 600 720 5000 15625
 .word RATES+16 1920 12500 25000 50000   # four rare rates of a uart, and a watch also uses two
-.word RATES+T0 6 6 6 6  # a start of i2c holds for 100 ns or more
+.word RATES+T0 4 4 4 4  # scl is high 67 ns after a start of i2c, but low there in an spi of 5 mhz
 # a round takes 13 words of a table, and one of these is a watch, which counts TICKS in its rate
 .equ ASKS 24
 .word ASKS WATCH|7
