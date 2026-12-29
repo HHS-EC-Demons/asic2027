@@ -363,6 +363,9 @@ python3 signals/replay.py dumps sigrok-test --reader nine --rest 0.1 --damage lo
 curl -sSfLO https://raw.githubusercontent.com/vignesh-nagarajan-vn/Chameleon-ASIC/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf/test/recordings/results.json
 python3 signals/known.py dumps sigrok-test --theirs results.json --out known.csv
 python3 signals/made.py --long 1 --out made.csv
+python3 signals/made.py --long 1 --first 10000 --out blind.csv
+python3 signals/others.py save 1/1 pads
+python3 signals/others.py play 1/1 others.csv pads
 ```
 
 Each table comes from one of these files, which name every recording, wire order, answer and count of words.
