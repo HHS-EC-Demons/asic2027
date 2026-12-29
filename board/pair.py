@@ -29,7 +29,7 @@ STEP = 17000                        # clocks between two edges while we compare 
 STOPPED = "stopped"                 # our compiler names a limit in place of a program
 SHOWN = 294                         # a short protocol for a figure
 PLACES = 64                         # words of memory an answer can read
-ROOM = 15                           # words a queue takes at once
+ROOM = 16                           # words a queue holds
 OURS = asm.AsmError, Mistake, ArithmeticError, AssertionError, AttributeError, LookupError, StopIteration, TypeError, ValueError
 
 # pins of this bitstream, all end inside, see pair/mate.v
@@ -127,9 +127,9 @@ class Side(line.Bench):
             self.write(at, [v])
         self.polynomial(0, poly)
 
-    def room(self):
-        """our program took all words of queue 0"""
-        return self.status()["queues"] >> 8 & 1
+    def took(self):
+        """our program has all words we gave to queue 0"""
+        return not self.status()["queues"] & 1
 
 
 class Both:
@@ -255,7 +255,7 @@ class Talk:
         due, dues = told(self.s.reply, reply(self.s, sent, self.memory)), told(self.s.send, sent)
         parts = [dues[i:i + ROOM] for i in range(0, len(dues), ROOM)] or [[0]]
         for i, part in enumerate(parts):
-            while i and not self.one.room():
+            while i and not self.one.took():
                 self.port.sleep(self.port.gap / 10)
             last = i == len(parts) - 1
             self.one.frame([0x40] + [b for w in part for b in w.to_bytes(2, "big")], before=before if last else b"")
