@@ -26,18 +26,28 @@ import replay
 CLK = replay.CLK
 BEFORE, REST = 0.2e-3, 6e-3         # seconds in which wires rest before a first change and after a last one
 PAUSE = 60e-6                       # a cut lies in a pause at least this long
-# name on our page, recording, most seconds of it, and wires if a recording has more than our page shows
+# name on our page, recording, most seconds of it, seconds to skip, and wires if a recording has more than our page shows
 CUTS = [
     ("mouse", "usb/hid/mouse/logitech_rx250/logitech_rx250_wiggle.sr", 14e-3),
+    ("keys0", "usb/hid/keyboard_mouse_combo/riitek_rt-mwk01/rt-mwk01_snippet.sr", 12e-3, 0e-3),
+    ("keys10", "usb/hid/keyboard_mouse_combo/riitek_rt-mwk01/rt-mwk01_snippet.sr", 12e-3, 10e-3),
+    ("keys20", "usb/hid/keyboard_mouse_combo/riitek_rt-mwk01/rt-mwk01_snippet.sr", 12e-3, 20e-3),
+    ("keys28", "usb/hid/keyboard_mouse_combo/riitek_rt-mwk01/rt-mwk01_snippet.sr", 12e-3, 28e-3),
     ("monitor", "i2c/edid/samsung_syncmaster203b.sr", 16e-3),
     ("controller", "i2c/wii_nunchuk/wii_nunchuk_data_button_c.sr", 12e-3),
-    ("bluetooth", "uart/panasonic_pan1321/sender_and_receiver/pan1321_JSDS_JPCR.sr", 12e-3, ["tx"]),
-    ("radio", "spi/nrf24l01/nrf24l01-communication-tx.sr", 8e-3),
+    ("bluetooth", "uart/panasonic_pan1321/sender_and_receiver/pan1321_JSDA_helloworld.sr", 12e-3, 0, ["tx"]),
+    ("radio", "spi/nrf24l01/nrf24l01-communication-tx.sr", 5e-3, 15e-3),
     ("clock", "i2c/rtc_dallas_ds3231/ds3231_ex1.sr", 8e-3),
     ("canboard", "can/microchip_mcp2515dm-bm/mcp2515dm-bm-125kbits_bus_load_100percent.sr", 12e-3),
     ("debugger", "swd/ftdi_openocd/init_write_0xabbabeeb.sr", 6e-3),
     ("motion", "spi/adxl345/adxl345_axis.sr", 16e-3),
-    ("display", "spi/max7219/max7219.sr", 16e-3),
+    ("later", "i2c/rtc_dallas_ds3231/ds3231_ex2.sr", 8e-3),
+    ("display", "spi/max7219/max7219.sr", 8e-3, 1.0),
+    ("temper0", "i2c/rding_temper/rding_temper_i2c_eeprom_and_sensor.sr", 12e-3, 0.1),
+    ("temper1", "i2c/rding_temper/rding_temper_i2c_eeprom_and_sensor.sr", 12e-3, 0.8),
+    ("temper2", "i2c/rding_temper/rding_temper_i2c_usb_led_sensor_5s.sr", 12e-3, 0.5),
+    ("temper3", "i2c/rding_temper/rding_temper_i2c_usb_led_eeprom_and_sensor_5s.sr", 12e-3, 0.1),
+    ("temper4", "i2c/rding_temper/rding_temper_i2c_usb_led_eeprom_and_sensor_5s.sr", 12e-3, 1.0),
     ("light", "i2c/rohm_bh1750/bh1750_hresolutionmode.sr", 8e-3),
 ]
 # what our page calls each wire
@@ -49,8 +59,12 @@ def changes(levels):
     return numpy.flatnonzero(levels[1:] != levels[:-1]) + 1
 
 
-def cut(levels, rate):
-    """ends in a last pause, so no message ends half way"""
+def cut(levels, rate, skip):
+    """begins after a pause and ends in one, so no message is cut in two"""
+    if skip:
+        moved = changes(levels)
+        rested = moved[1:][numpy.diff(moved) >= 2 * BEFORE * rate]
+        levels = levels[rested[rested >= skip * rate][0] - int(BEFORE * rate):]
     moved = changes(levels)
     long = numpy.flatnonzero(numpy.diff(numpy.append(moved, len(levels))) >= PAUSE * rate)
     return levels[:moved[long[-1]] + int(PAUSE * rate)] if len(long) else levels
@@ -60,7 +74,7 @@ def letters(kind, words):
     """a letter for each word inside a text of at least five letters"""
     def one(w):
         byte = w >> 1 & 0xFF if kind == "i2c" else w & 0xFF
-        return chr(byte) if kind in ("uart", "i2c") and w < 0x8000 and 32 <= byte < 127 else "\n"
+        return chr(byte) if kind in ("uart", "i2c", "spi") and w < 0x8000 and 32 <= byte < 127 else "\n"
 
     def text(m):
         return m[0] if len(m[0]) > 4 and re.search("[A-Za-z]{3}", m[0]) else "\n" * len(m[0])
@@ -89,10 +103,10 @@ def ordered(job):
     return role if case.kind == "spi" else "any", tuple(words[2:]), told[1][0], told[-1][0], fault
 
 
-def page(pool, dumps, case, most):
+def page(pool, dumps, case, most, skip):
     """a recording as our page reads it, or none if our chip gets anything wrong"""
     record = records.Record(pathlib.Path(dumps, case.path))
-    levels = cut(record.window(list(case.wires.values()), BEFORE, most), record.rate)
+    levels = cut(record.window(list(case.wires.values()), BEFORE, skip + most), record.rate, skip)
     at = {role: i for i, role in enumerate(case.wires)}
     sent = judge.first_bits(judge.sent(case.kind, levels, record.rate, at, case.options)[0])
     orders = list(itertools.permutations(range(4), len(case.wires)))
@@ -122,13 +136,13 @@ def main():
     for c in choose.cases(dumps, tests):
         cases.setdefault(c.path, c)
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool:
-        for name, path, most, *only in CUTS:
+        for name, path, most, *more in CUTS:
             print(name, path, flush=True)
-            case = cases[path]
-            if only:
-                case.wires = {role: case.wires[role] for role in only[0]}
+            case, skip = cases[path], more[0] if more else 0
+            if more[1:]:
+                case.wires = {role: case.wires[role] for role in more[1]}
             try:
-                made = page(pool, dumps, case, most)
+                made = page(pool, dumps, case, most, skip)
             except Exception:
                 made = print("   ", traceback.format_exc()[-300:].replace("\n", " "))
             if made:
