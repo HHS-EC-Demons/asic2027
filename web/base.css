@@ -55,8 +55,8 @@ noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight:
 #load { display: none; }
 
 /* our board at night until all is here, test/still.mjs draws it as each page's first camera sees it, so our 3D one comes at this very place,
-   its upper half has no lamp on and its lower half shows only what light changes, an edge of light goes from lamp to lamp over these,
-   and loading.js sets --lamps, how many of our 14 are on */
+   its first strip has no lamp on, its second shows only what light changes, and its last tells how high each dot lies,
+   an edge of light goes from lamp to lamp over both, and loading.js sets --lamps, how many of our 14 are on */
 .loading #load {
   --u: min(100lvh, 62.5vw); --night: url("night-wide.webp"); --way: 90deg; --across: 1; --down: 0; --from: 0.372; --lamp: 0.0333; --soft: 3.5%;
   position: fixed; left: calc(50% - var(--u) * 0.5); top: calc(50lvh - var(--u) * 0.3); width: calc(var(--u) * 1.15); height: calc(var(--u) * 0.66); z-index: 3; display: block;
@@ -65,10 +65,10 @@ noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight:
   .loading #load { --u: min(100lvh, 217.4vw); --night: url("night-tall.webp"); --way: 180deg; --across: 0; --down: 1; --from: 0.211; --lamp: 0.0256; left: calc(50% - var(--u) * 0.36); width: calc(var(--u) * 0.78); height: calc(var(--u) * 0.53); }
 }
 /* its sides run out into our page */
-#load::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--board), #0000 9% 91%, var(--board)), linear-gradient(var(--board), #0000 9% 91%, var(--board)), var(--night) 0 0 / 100% 200%; }
+#load::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--board), #0000 9% 91%, var(--board)), linear-gradient(var(--board), #0000 9% 91%, var(--board)), var(--night) 0 0 / 100% 233.33%; }
 #load i, #load i::before { --side: 1; position: absolute; inset: 0; will-change: transform; --go: calc((var(--from) + var(--lamp) * var(--lamps, 0) - 1) * 100%); transform: translate(calc(var(--go) * var(--across) * var(--side)), calc(var(--go) * var(--down) * var(--side))); transition: transform 0.3s var(--out); }
 #load i { overflow: hidden; -webkit-mask: linear-gradient(var(--way), #000 calc(100% - var(--soft)), #0000); mask: linear-gradient(var(--way), #000 calc(100% - var(--soft)), #0000); }
-#load i::before { --side: -1; content: ""; background: var(--night) 0 100% / 100% 200%; }
+#load i::before { --side: -1; content: ""; background: var(--night) 0 75% / 100% 233.33%; }
 /* our next lamp blinks until another file is here */
 #load:not(.full) i, #load:not(.full) i::before { animation: blink 0.5s ease-in-out infinite alternate; }
 @keyframes blink { to { translate: calc(var(--lamp) * 100% * var(--across) * var(--side)) calc(var(--lamp) * 100% * var(--down) * var(--side)); } }
