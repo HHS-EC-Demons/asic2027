@@ -49,9 +49,10 @@
 .equ RARE 113            # 500000, 250000 and 31250 baud
 .word RARE+0 9|W0 9|W1 9|W2 9|W3 10|W0 10|W1 10|W2 10|W3
 .word RARE+8 16|W0 16|W1 16|W2 16|W3 WATCH|6
-.equ OTHERS 128         # two wires a pair leaves over
-.word OTHERS+0 T2|T3<<5 T1|T3<<5 T1|T2<<5 T2|T3<<5 T0|T3<<5 T0|T2<<5
-.word OTHERS+6 T1|T3<<5 T0|T3<<5 T0|T1<<5 T1|T2<<5 T0|T2<<5 T0|T1<<5
+.equ OTHERS 128         # two wires a pair leaves over, each against this clock
+.word OTHERS+0 (T2|T3<<5)^(T0|T0<<5) (T1|T3<<5)^(T0|T0<<5) (T1|T2<<5)^(T0|T0<<5) (T2|T3<<5)^(T1|T1<<5)
+.word OTHERS+4 (T0|T3<<5)^(T1|T1<<5) (T0|T2<<5)^(T1|T1<<5) (T1|T3<<5)^(T2|T2<<5) (T0|T3<<5)^(T2|T2<<5)
+.word OTHERS+8 (T0|T1<<5)^(T2|T2<<5) (T1|T2<<5)^(T3|T3<<5) (T0|T2<<5)^(T3|T3<<5) (T0|T1<<5)^(T3|T3<<5)
 .equ ROUND 140          # round now heard, 0 once a name is out
 .word ROUND FIRST
 .equ TICKS 141          # how long a round may take, twice as long in each pass
@@ -146,19 +147,17 @@ begun:  mov h, x                # two ones in a row
         do 1 { edge: }
         mov z, 7
 head:   do 16 { p: ; edge: get }
-        st io, [my+z+8]
+        st io, [my+z+7]
         dec z, head
-        ld x, [my+10]           # end of a sender and a type, which are equal
-        ld y, [my+9]            # if a steady clock came here
+        ld x, [my+9]            # end of a sender and a type, which are equal
+        ld y, [my+8]            # if a steady clock came here
         sub x, y
         claim x != 0
         mov h, live
         mov y, 5
         jal z, name
         mov z, 7
-told:   ld x, [my+z+8]
-        push 1, x
-        dec z, told
+        jal y, tell
         mov q, 30
         mark uio0
         rewind 8                # rest of a frame needs no exact clocks
@@ -218,9 +217,10 @@ again:  ld x, [my+8]            # a reader starts from a first bit
         rewind 8
         jr z
 
-name:   cut                     # y is a name, told once
-        ld x, [ROUND]
+name:   ld x, [ROUND]           # y is a name, told once
         beq x, 0, known
+        claim y < 10            # jtag adds 8 or more if an id was none
+        cut
         push 1, y
         ld x, [my+1]
         push 1, x
@@ -265,6 +265,13 @@ ones:   add y, 1                # swd and jtag both begin with ones
         do 1 { rise: get }
         bset io, 0, ones
         blt y, 6, debug
+        bclr y, 15, zeros
+        and y, 0xff8            # these came behind an id, and three or more leave no name
+        or y, 6
+        jal z, name
+        mov h, scan
+        mov z, 2
+        jal y, tell
 zeros:  do 1 { rise: get }      # then come zeros and a one
         bclr io, 0, zeros
         do 2 { rise: get }
@@ -304,10 +311,10 @@ ok:     st x, [my+4]
         do 1 { rise: }          # turnaround before a write
 read:   do 16 { rise: get }
         mov x, io
-        st x, [my+2]
+        st x, [my+9]
         do 16 { rise: get }
         mov y, io
-        st y, [my+3]
+        st y, [my+8]
         xor x, y
         par x, x, -1
         do 1 { rise: get }
@@ -317,17 +324,16 @@ read:   do 16 { rise: get }
         bclr x, 5, wrote
         do 1 { rise: }          # turnaround after a read
         bne x, 0x25, wrote
-        ld y, [my+2]
+        ld y, [my+9]
         bclr y, 0, lost         # an id has a one here
 wrote:  dec q, swd
         mov q, 1
         mov y, 7
         jal z, name
         ld x, [my+4]
-        or x, 0x8000
-        push 1, x
-        jal z, both
-        jmp swd
+        mov z, 2
+        mov y, swd
+        jmp flag
 
 jtag:   ld y, [ROUND]           # select, capture, shift
         beq y, 0, shift
@@ -338,8 +344,7 @@ jtag:   ld y, [ROUND]           # select, capture, shift
         shr y, 5
 tdo:    and y, 31
         ld x, [z]
-        and x, 0x7fe0
-        or x, y
+        xor x, y
         st x, [my+1]
 shift:  mode lsb tape
         ld x, [my+1]
@@ -347,35 +352,28 @@ shift:  mode lsb tape
         or guard, y, 96         # tms stays low
         and x, 31
         and y, 0x3e0
-        or pins, x, y
+        or pins, x, y           # y is above 5 for a next look at ones
         do 16 { rise: get ; fall: issame }
         mov x, io
-        st x, [my+2]
+        st x, [my+9]
         claim x set 0           # an id begins with a one
         and x, 255
         claim x != 255          # and no maker has this number
         do 14 { rise: get ; fall: issame }
-        mov y, io
+        mov z, io
         guard off               # tms may rise as this clock falls
         do 2 { rise: get }
-        shl z, io, 14
-        or y, z
-        claim y != 0            # nor does an id end in zeros
-        st y, [my+3]
-        mov y, 6
-        jal z, name
-        mov h, scan
-        jal z, both
+        shl q, io, 14
+        or z, q
+        claim z != 0            # nor does an id end in zeros
+        st z, [my+8]
+        mov y, 0x8004           # ones on tms tell if this was an id
+        dec x, scan
+        add y, 8                # no maker has number 0
 scan:   guard off
         ld x, [my+1]
         shr pins, x, 5
-        mov y, 6
         jmp ones
-both:   ld x, [my+2]
-        push 1, x
-        ld x, [my+3]
-        push 1, x
-        jr z
 
 idle:   ld y, [QUIET]
         beq y, 0, starts        # a first frame needs no silence on tape
@@ -436,14 +434,15 @@ sum:    do 15 { p: get }
         or x, z                 # first 11 bits of an id
         bclr y, 5, short
         or x, 0x4000            # and 18 more came
-short:  or x, 0x8000
+short:  ld z, [my+0]
+        mov y, can
+flag:   or x, 0x8000            # a first word of a message, then z more
         push 1, x
-        ld z, [my+0]
-        beq z, 0, can
-data:   ld x, [my+z+7]
+        beq z, 0, back
+tell:   ld x, [my+z+7]
         push 1, x
-        dec z, data
-        jmp can
+        dec z, tell
+back:   jr y
 
 ps2:    mov z, 2                # keys needed
         ld p, [QUIET]           # 0 or 100 us, which is longer than half of a clock
@@ -519,49 +518,51 @@ once:   ld x, [my+1]
         do 1 { now: get }       # sda is low after a start
         or z, io, 0x8000
 item:   do 9 { fall: issame ; rise: get }       # a word is whole before a stop within its last clock
-        or z, z, io
-        push 1, z
-        mov z, 0
+        jal y, out
         jmp item
 ended:  mov h, rest
         do 1 { now: get }       # sda moved while scl was high
         bset io, 0, rest        # stop
         jmp once                # start again
 
-spi:    mov y, 2                # good bytes needed, with a gap between
+spi:    mov y, 3                # frames needed, but two are fine if a first one is long
+        ld x, [QUIET]
+        bne x, 0, bits          # in mid traffic a first byte counts without a look at select
+        dec y, gap              # from rest two frames are enough
 bits:   do 7 { rise: get ; fall: issame }
         mov x, io
         do 1 { rise: }
-        guard off
         beq x, 0, gap           # a quiet wire proves nothing
         beq x, 127, gap
-        dec y, gap
-        mov y, 2
+        dec y, two
+enough: mov y, 2
         jal z, name
         jal z, again
-words:  guard off
-        jal z, frame
+words:  jal z, fell
         mov z, 0x8000
-next8:  do 8 { rise: get }
-        or z, z, io
+        mov y, eight
+eight:  do 8 { rise: get }
+out:    or z, z, io
         push 1, z
         mov z, 0
-        jmp next8
-gap:    ld x, [my+1]
-        shr z, x, 10
-        and z, 31
-        shl q, x, 5
-        or pins, q, z           # in is clock, ck is select
+        jr y
+two:    bne y, 1, gap
+        bge q, 8191, enough     # select stayed low for so long behind a first byte
+gap:    mov z, bits
+fell:   guard off               # goes on at z once a frame begins
+        ld x, [my+1]
+        shr q, x, 10
+        and q, 31
+        shl x, 5
+        or pins, x, q           # in is clock, ck is select
         mode tape
-        do 1 { rise: }
-        do 1 { now: get ; fall: issame }        # a clock rests between frames
-        mov z, bits
-        jmp open
-frame:  ld x, [my+1]
-        shl pins, x, 5          # ck is select
-        mode tape
-        do 1 { fall: }
-open:   shr pins, x, 5          # in is data, ck is clock
+        mov p, 1
+        mov q, t
+        do 1 { high: get }
+        sub q, t, q
+        do 1 { fall: issame }   # a clock rests between frames
+        ld x, [my+1]
+        shr pins, x, 5          # in is data, ck is clock
         or guard, x, 96         # select stays low for a whole byte
         ld mode, [my+8]
         jr z
