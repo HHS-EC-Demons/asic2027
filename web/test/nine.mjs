@@ -70,7 +70,7 @@ async function find(kind, record = null) {
   const want = truth(choice);
   if (!r.name || !sameGuess(r.name, want)) faults.push(`name ${short(r.name)}`);
   if (!trace.winner) faults.push("no lane won");
-  else if (r.name && !sameGuess(trace.winner.guess, r.name) && r.name.kind !== "swd") faults.push(`lane ${short(trace.winner.guess)} won`);
+  else if (r.name && !sameGuess(trace.winner.guess, r.name) && trace.winner.guess.kind !== "debug") faults.push(`lane ${short(trace.winner.guess)} won`);
   if (!r.whole) faults.push(`message not back, got ${r.got} of ${r.sent}`);
   if (!follows(kind, r)) faults.push(`got ${r.got} of ${r.sent}`);
   const said = record ? (record.letters.any ?? record.letters[choice.told]).join("") : kind === "i2c" ? text + text : text;

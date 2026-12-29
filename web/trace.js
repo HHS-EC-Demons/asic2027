@@ -81,7 +81,7 @@ export class Trace {
     switch (kind) {
       case KIND.FORKED: {
         const how = this.plan?.forks[pc];
-        if (how === "twin" || how === "tdo") {
+        if (how === "twin" || how === "turned") {
           this.pairs.push({ slot, second: b > 0 });
           if (!b) this.split(open, clock, how);
           break;
@@ -137,15 +137,12 @@ export class Trace {
     this.lanes[slot].push({ slot, round, copy, guess, start: clock, end: FOREVER, how: "" });
   }
 
-  // one guess goes on in two copies, and a jtag guess tries a wire in each
+  // one guess goes on in two copies, and a uart also tries its wire upside down
   split(life, clock, how) {
     const pairs = this.pairs.splice(0);
     if (!life?.round) return;
-    if (how === "tdo") this.close(life, clock, "forked");
-    for (const { slot, second } of pairs) {
-      if (how === "tdo") this.open(slot, life.round, life.copy, clock, this.plan.tdo(life, second));
-      else if (second) this.open(slot, life.round, life.copy, clock, life.guess);
-    }
+    const guess = how === "turned" ? { ...life.guess, inverted: !life.guess.inverted } : life.guess;
+    for (const { slot, second } of pairs) if (second) this.open(slot, life.round, life.copy, clock, guess);
   }
 
   // nothing moved on our four wires since recording began

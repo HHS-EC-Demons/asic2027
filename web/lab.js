@@ -25,7 +25,7 @@ const BEAT = 30; // least milliseconds from one picture to a next while our chip
 
 const form = $("device");
 const field = form.elements;
-const name = (life) => life.guess ? short(life.guess) : "";
+const name = (life) => life.guess ? short(life === race?.trace.winner && said() || life.guess) : "";
 const wires = (first, label) => [0, 1, 2, 3].map((i) => ({ wire: first + i, label: `${label} ${i}` }));
 const rows = [...wires(BIT.uio, "wire"), { gap: true }, ...wires(BIT.tape, "tape"), { gap: true },
   ...Array.from({ length: SLOTS }, (_, slot) => ({ slot }))];
