@@ -1,0 +1,49 @@
+name: lab
+
+# cuts recordings of real devices for our page, run it again after a change of nine.s and put its run id into web.yaml
+on:
+  push:
+    branches: [real]
+    paths:
+      - signals/lab.py
+      - programs/nine.s
+      - .github/workflows/lab.yaml
+  workflow_dispatch:
+
+env:
+  DUMPS: 0ad13477abc959d37fc9a5acbd23901c371c9c76
+  TESTS: fc52cda196a4ee9fa536393dacd58eacde1f0754
+  DECODERS: 71f451443029322d57376214c330b518efd84f88
+
+jobs:
+  cut:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-dumps
+          ref: ${{ env.DUMPS }}
+          path: dumps
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-test
+          ref: ${{ env.TESTS }}
+          path: sigrok-test
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libsigrokdecode
+          ref: ${{ env.DECODERS }}
+          path: decoders
+      - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
+      - run: signals/build.sh
+      - name: cut recordings
+        env:
+          SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
+        run: /usr/bin/python3 signals/lab.py dumps sigrok-test recordings
+      - uses: actions/upload-artifact@v7
+        with:
+          name: recordings
+          path: recordings
+          retention-days: 90
