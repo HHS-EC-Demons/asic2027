@@ -297,8 +297,8 @@ ook/oregon/bthr968/oregon_bthr968.sr,ook,signals/ook_tap.s,,,1,0,0,0,0,0.246,208
 ook/oregon/pcr800/oregon_pcr800.sr,ook,signals/ook_tap.s,,,1,0,0,0,0,0.12,13299024,40000.0,,,,52315113146
 ook/oregon/thgn800/oregon_thgn800.sr,ook,signals/ook_tap.s,,,1,0,0,0,0,0.106,12475728,40000.0,,,,52315113146
 ook/oregon/wgr800/oregon_wgr800.sr,ook,signals/ook_tap.s,,,1,0,0,0,0,0.116,13018128,40000.0,,,,52315113146
-pjon/pjdl/pjon-pjdl-glitch-and-ack-and-failed-ack.sr,pjdl,programs/pjdl_rx.s,,,6,0,0,0,0,0.094,11741536,250.0,,,,52347105022
-pjon/pjdl/pjon-pjdl-incomplete-frame-missing-ack-repetitive.sr,pjdl,programs/pjdl_rx.s,,,39,0,0,0,0,0.699,48063136,250.0,,,,52347105022
+pjon/pjdl/pjon-pjdl-glitch-and-ack-and-failed-ack.sr,pjdl,programs/pjdl_rx.s,,,6,0,0,0,0,0.094,11741024,250.0,,,,52409451468
+pjon/pjdl/pjon-pjdl-incomplete-frame-missing-ack-repetitive.sr,pjdl,programs/pjdl_rx.s,,,39,0,0,0,0,0.699,48062624,250.0,,,,52409451468
 ps2/keyboard/ps2_keyboard_asdfgh.sr,ps2,programs/ps2_host.s,,,16,0,0,0,0,2.002,126215120,41.7,0.012,0.0,,52315113146
 ps2/keyboard/ps2_keyboard_asdfgh_no_inhibit.sr,ps2,programs/ps2_host.s,,,18,0,0,0,0,1.853,117246032,41.7,0.012,0.0,,52315113146
 qi/gpmq8005a-nexus5/gpmq8005a-nexus5.sr,qi,programs/qi_charger.s,,,72,0,0,0,0,5.0,306091024,1000.0,,,,52315113146
@@ -314,7 +314,7 @@ led/ws2812b_neopixel24/ws2812b_neopixel24_6mhz_long.sr,rgb_led_ws281x,programs/w
 led/ws281x/ws281x_4ch_5mhz.sr,rgb_led_ws281x,programs/ws2812_rx.s,,,153868,0,0,0,0,2.007,126506512,200.0,,,,52315113146
 led/ws281x/ws281x_4ch_5mhz_snippet.sr,rgb_led_ws281x,programs/ws2812_rx.s,,,1530,0,0,0,0,0.019,7243984,200.0,,,,52315113146
 led/ws281x_rgbw/ws281x_RGBW_4MHz_snippet.sr,rgb_led_ws281x,programs/ws2812_rx.s,,,64,0,0,0,0,0.005,6384208,250.0,,,,52315113146
-sae-j1850/vpw/P01_bench_by_itself/P01_bench_by_itself.sr,sae_j1850_vpw,programs/j1850.s,,,14,0,1,139,0,2.621,163346416,62.5,,,sigrok [19] ours [27  0  138],52347105022
+sae-j1850/vpw/P01_bench_by_itself/P01_bench_by_itself.sr,sae_j1850_vpw,programs/j1850.s,,,14,0,0,144,0,2.621,163345904,62.5,,,sigrok [] ours [27  0  138],52409451468
 misc/demo/all_high_8ch_short.sr,signature,,made by software,,,,,,,,,,,,,52347105022
 misc/demo/all_low_8ch_short.sr,signature,,made by software,,,,,,,,,,,,,52347105022
 misc/demo/incremental_8ch_long.sr,signature,,made by software,,,,,,,,,,,,,52347105022
