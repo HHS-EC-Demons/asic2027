@@ -197,6 +197,7 @@ class Both:
         rec = self.b.recorded(2 * edges + 1)
         falls = [t for (t, v), (_, was) in zip(rec[1:], rec) if was & ~v & 1]
         if len(falls) < 2:
+            self.log("our second chip has", {k: hex(v or 0) for k, v in two.status().items()}, "and all pins", hex(self.b.levels()))
             raise line.Lost("our second chip moved no wire, press reset and start again")
         return falls[-1] - falls[0], 2 * STEP * (len(falls) - 1)
 
