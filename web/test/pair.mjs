@@ -71,6 +71,8 @@ else {
   // a second host reads 40 words for a while after a short answer
   const long = EXAMPLE.replace(/^send .*$/m, "send    word:12*40").replace(/^reply .*$/m, "reply   after 3..9 status:4=1").replace(/^check .*\n/m, "");
   await talk("a long request", { text: long });
+  // this device takes 35 bits by its own clock, which is 5 percent slow
+  await talk("an answer at its last moment", { draw: "test 53", seed: 53 });
   for (let i = first; performance.now() < seconds * 1000; i++) await talk(`language ${i}`, { draw: `test ${i}`, seed: i });
   console.log(`${count.languages} languages with ${count.messages} messages and ${count.levels} level changes, ${count.limits} beyond our chip`);
 }
