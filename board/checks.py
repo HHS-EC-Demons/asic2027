@@ -1559,6 +1559,7 @@ def hidden(r):
         cases.close()
     play.end()
     minutes = (r.port.now() - begin) / 60
+    late = play.safe(play.measure)
     text = lottery.lines(play.table())
     r.log("lottery took", round(minutes, 2), "minutes, serial line lost bytes", play.torn, "times")
     for what in ("pads", "changes", "time"):
@@ -1568,6 +1569,6 @@ def hidden(r):
     print("\n".join(text), flush=True)
     n, equal = play.total("devices"), play.total("equal")
     said = f"{equal:,} of {n:,} answers equal, {play.total('right'):,} right, {play.total('no name'):,} without a name, " \
-        f"{play.total('wrong'):,} wrong, {n / minutes:,.0f} a minute"
+        f"{play.total('wrong'):,} wrong, {n / minutes:,.0f} a minute, real pins {play.late}" + f" and {late} at an end" * (late != play.late)
     need(n and equal == n and not others, said + f", {others} not played since levels differ" * bool(others))
     return said

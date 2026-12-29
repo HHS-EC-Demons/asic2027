@@ -2,6 +2,7 @@
 """cases of our larger blind test for a board, each made from its seed alone, and what a board said about each
 
 lottery.csv has a row for each case, with a short sum of all that goes to a board, answers of our simulation, and a sum of these
+behind it are rows of this case only for delays of both real pins which change its answer
 """
 
 import collections
@@ -24,15 +25,26 @@ PULL, SLOT = 15119, 3 * 601     # clocks until a first word is out, and from eac
 MORE = 6000                     # a case goes on for so many clocks after its name in simulation
 TAIL = 78000                    # and words count for so many clocks after its last level
 AFRESH = [140, 141, 142]        # data words which nine.s changes
-PADS = {"real": (0, 1), "none": (1, 1), "early": (0, 0)}        # clocks of a rise and a fall through a real pin
+# clocks of a rise and of a fall through our first real pin, then through our second one, where a wire inside needs one clock
+# a fall takes longer than a rise on both of our acorns, and only its last clock differs from pin to pin
+PINS = [f"{a}/{b}" for a in ("01", "00", "11") for b in ("01", "00", "11")]
 
 KEY, ANSWER = ["kind", "seed", "start", "free"], ["input", "verdict", "ms", "answer", "words", "told"]
+SAME = ["answer", "words", "told"]      # what counts as an equal answer, a time of a name is one of a few slots
 
 Case = collections.namedtuple("Case", "row right order entries clocks sum")
 
 
 def rows(text):
-    return list(csv.DictReader(text.splitlines()))
+    """a row for each case, whose others hold answers which differ with other delays of both real pins"""
+    out = []
+    for row in csv.DictReader(text.splitlines()):
+        pins = row.pop("pins", PINS[0])
+        if pins == PINS[0]:
+            out.append(row | {"others": {}})
+        else:
+            out[-1]["others"][pins] = row
+    return out
 
 
 def turned(data):
@@ -206,17 +218,15 @@ def answer(case, words):
 
 # ---- what our chip hears
 
-def sent(case, rise, fall, most):
-    """first changes of four levels at our chip, as clocks and levels
-
-    a rise and a fall need so many clocks through a real pin, and both need one through a wire inside
-    """
+def sent(case, pins, most):
+    """first changes of four levels at our chip with these delays of both real pins, as clocks and levels"""
+    late = [(int(fall), int(rise)) for rise, fall in pins.split("/")] + [(1, 1)] * 2
     moves, clock, was = collections.defaultdict(int), 0, 15
     for i in range(0, min(len(case.entries), 3 * most), 3):
         entry = int.from_bytes(case.entries[i:i + 3], "big")
         for place, wire in enumerate(case.order):
             if (entry ^ was) >> wire & 1:
-                moves[clock + (1 if place > 1 else rise if entry >> wire & 1 else fall)] ^= 1 << wire
+                moves[clock + late[place][entry >> wire & 1]] ^= 1 << wire
         clock, was = clock + (entry >> 4), entry & 15
     out, level = [], 15
     for clock in sorted(moves):
@@ -236,15 +246,35 @@ def heard(raw):
     return out[next((i + 1 for i, (_, level) in enumerate(out) if level == 15), len(out)):]
 
 
-def delays(case, changes):
-    """first of three delays of both real pins which fits all changes our chip heard, as in simulation if this is real"""
+def delays(case, changes, likely):
+    """delays of both real pins which fit all changes our bridge recorded, likely ones first"""
     got = apart(changes)
-    return next((name for name, late in PADS.items() if apart(sent(case, *late, len(got) + 6))[:len(got)] == got), "other")
+    return next((pins for pins in (likely, *PINS) if apart(sent(case, pins, len(got) + 6))[:len(got)] == got), "other")
 
 
 def apart(changes):
     """clocks since a first change"""
     return [(clock - changes[0][0], level) for clock, level in changes]
+
+
+def edges(levels):
+    """clocks and new levels of each wire"""
+    out, was = [[] for _ in range(4)], 15
+    for clock, level in levels:
+        for wire, some in enumerate(out):
+            if (level ^ was) >> wire & 1:
+                some.append((clock, level >> wire & 1))
+        was = level
+    return out
+
+
+def taped(words):
+    """changes which our chip itself kept on its tape, each word has new levels and clocks since a last change"""
+    out, clock = [], 0
+    for w in words:
+        clock += (w & 0x7FF) * (64 if w & 0x800 else 1)
+        out.append((clock, w >> 12))
+    return out
 
 
 # ---- many cases on one board
@@ -262,7 +292,11 @@ class Play:
         self.r, self.b, self.port, self.prog = run, run.b, run.b.port, prog
         self.begin, self.most, self.lamp = starts(prog), most, lamp
         self.last, self.odd, self.torn, self.count = None, [], 0, collections.Counter()
+        self.late = self.seen = self.safe(self.start)
+
+    def start(self):
         self.ready()
+        return self.measure()
 
     def ready(self):
         """our program in our chip, our player on four wires, and nothing on its way"""
@@ -272,6 +306,38 @@ class Play:
         self.pins, self.name, self.waits, self.flying = self.r.four(), 0, 0, collections.deque()
         for pin in (*self.pins, *(self.lamp + i for i in range(self.LAMPS))):
             self.b.shown[pin] = "a case"
+
+    def safe(self, talk, *more):
+        """what talk() gives, which starts again if this serial line loses a byte"""
+        for left in (2, 1, 0):
+            try:
+                return talk(*more)
+            except line.Lost as e:
+                self.r.log("once again,", e)
+                if not left:
+                    raise
+                self.b.hello([self.b.baud])
+                self.ready()
+
+    def measure(self):
+        """delays of both real pins as our chip itself hears these, from its own tape
+
+        flip flops of our bridge lie elsewhere in this fpga, so its recording may be a clock apart from this one
+        """
+        n, count = self.r.few(100, 8), collections.Counter()
+        holds = [(FIRST, 15)] + [(40, 0), (40, 15)] * n
+        case = Case(None, None, [0, 1, 2, 3], b"".join((hold << 4 | level).to_bytes(3, "big") for hold, level in holds), FIRST + 80 * n, "")
+        self.b.ask(command(case, self.pins, self.begin, 1), places(case, self.begin, 1)[2])
+        self.b.stop()
+        sides = edges(taped(w or 0 for w in self.b.read(0x200, self.b.status()["tape"] & 511)))
+        if [len(some) for some in sides] != [2 * n] * 4 or sides[2] != sides[3]:
+            raise line.Lost(f"our chip heard {[len(some) for some in sides]} of {2 * n} changes, press reset and start again")
+        for pin in (0, 1):
+            count.update((pin, level, clock - inside + 1) for (clock, level), (inside, _) in zip(sides[pin], sides[2]))
+        late = "/".join("".join(str(max((-1, 0, 1, 2), key=lambda d: count[pin, level, d])) for level in (1, 0)) for pin in (0, 1))
+        self.r.log("real pins", late, "clocks for a rise and a fall as our chip hears both,",
+                   *(f"pin {pin} {'rise' if level else 'fall'} {clocks} {times} times" for (pin, level, clocks), times in sorted(count.items())))
+        return late
 
     def send(self, case):
         """bytes behind a recording of a case before arrive while this one comes back, so none is late once our player begins"""
@@ -316,17 +382,19 @@ class Play:
             return
         (case, words), self.last = self.last, None
         row, got = case.row, answer(case, words)
-        kind, same = row["kind"], all(got[k] == row[k] for k in ("answer", "words", "told"))
+        want = row["others"].get(self.late, row)
+        kind, same = row["kind"], all(got[k] == want[k] for k in SAME)
         changes = heard(raw)
-        pads = delays(case, changes)
+        pads = delays(case, changes, self.seen)
+        self.seen = self.seen if pads == "other" else pads
         self.count["changes", pads] += len(changes)
         self.count.update([(kind, "devices"), (kind, got["verdict"]), (kind, "equal" if same else "different"), ("pads", pads),
-                           ("time", "equal" if got["ms"] == row["ms"] else "other")])
+                           ("time", "equal" if got["ms"] == want["ms"] else "other")])
         self.r.log(*(row[k] for k in KEY), case.sum, got["verdict"], got["ms"] or "none", got["words"], got["told"],
                    "equal" if same else "different", pads)
         if not same:
             self.odd.append(case)
-            self.r.log("different, simulation has", *(row[k] or "none" for k in ANSWER), "and words here", *(f"{i}:{w:x}" for i, w in words))
+            self.r.log("different, simulation has", *(want[k] or "none" for k in ANSWER), "and words here", *(f"{i}:{w:x}" for i, w in words))
         if pads == "other":
             self.r.log("other levels", *(f"{t} {v:x}" for t, v in changes))
 
@@ -341,12 +409,21 @@ class Play:
             else:
                 self.tell(raw)
         for case in self.odd[:10]:
-            self.port.write(command(case, self.pins, self.begin, 1))
-            got = self.port.read(places(case, self.begin, 1)[2], self.port.wait + 20 * len(case.entries) / self.b.baud)
-            parts, raw = split(got, case, self.begin, 1), self.record(MOST)
-            if parts and raw is not None:
-                self.r.log("once more", *(case.row[k] for k in KEY), "words", *(f"{i}:{w:x}" for i, w in parts[1]),
-                           "levels", *(f"{t} {v:x}" for t, v in heard(raw)))
+            self.safe(self.once_more, case)
+
+    def once_more(self, case):
+        """a second play, with all levels in our log which our bridge heard and a last 512 changes on our chip's own tape"""
+        end = places(case, self.begin, 1)[2]
+        parts = split(self.b.ask(command(case, self.pins, self.begin, 1), end, self.port.wait + 20 * len(case.entries) / self.b.baud),
+                      case, self.begin, 1)
+        raw = self.record(MOST)
+        if not parts or raw is None:
+            raise line.Lost("our serial line lost a byte")
+        self.b.stop()
+        words = self.b.read(0x200, self.r.few(512, 64))
+        self.r.log("once more", *(case.row[k] for k in KEY), "words", *(f"{i}:{w:x}" for i, w in parts[1]),
+                   "levels", *(f"{t} {v:x}" for t, v in heard(raw)))
+        self.r.log("tape of our chip, next word", self.b.status()["tape"] & 511, "words", *(f"{w or 0:04x}" for w in words))
 
     def record(self, most):
         """changes our recorder saw since a last case began, or none if bytes got lost"""
