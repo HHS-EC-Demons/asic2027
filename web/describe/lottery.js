@@ -204,3 +204,87 @@ function frames(d, p, char, twoWay) {
   }
   return sane(d, p);
 }
+
+function answer(d, p, char) {
+  const extra = [];
+  for (const [name, bits] of p.send) {
+    if (["to", "op", "seq"].includes(name) && d.chance(50)) {
+      extra.push([name, bits, "", `=${d.pick(name, name, `${name}^${d.below(2 ** bits)}`, `${name}+1`)}`]);
+    }
+  }
+  const status = (few) => {
+    const bits = d.field(char, few, 8);
+    return ["status", bits, "", `=${d.below(2 ** bits)}`];
+  };
+  if (d.chance(40)) extra.push(status(2));
+  p.reply = [...extra, ...p.reply];
+  if (!p.reply.length) p.reply.push(status(4));
+  // bits until an answer, a clock makes that a whole number
+  if (p.code === "clock") {
+    const a = p.wires.includes("back") ? d.pick(0, 1, 2, 4, 8, 16) : d.pick(1, 1, 2, 4, 8, 16);
+    p.after = [a, a];
+  } else {
+    const a = d.pick(1, 2, 2, 3, 4, 6, 8, 12, 16);
+    p.after = [a, a + d.pick(2, 4, 4, 8, 8, 16, 32)];
+  }
+}
+
+function check(d, { order }, char) {
+  const kind = d.weigh({ crc: 60, sum: 25, xor: 15 });
+  if (kind === "crc") {
+    const sizes = range(4, 17).filter((n) => !char || n % char === 0), bits = d.pick(...sizes.flatMap((n) => Array(n === 8 || n === 16 ? 6 : 1).fill(n)));
+    const known = POLYS[bits], poly = known && d.chance(60) ? d.pick(...known) : d.below(2 ** bits) | 1, full = 2 ** bits - 1;
+    const low = (order === "low") !== d.chance(10);
+    return { kind, bits, poly, init: d.pick(0, full, full, d.below(full)), refin: low, refout: low !== d.chance(5), xor: d.pick(0, 0, full, d.below(full)) };
+  }
+  const bits = char ? d.pick(char, char <= 8 ? char * 2 : char) : d.pick(4, 8, 8, 8, 16, 16), full = 2 ** bits - 1;
+  return { kind, bits, init: d.pick(0, 0, d.below(full)), xor: d.pick(0, 0, full), negate: kind === "sum" && d.chance(30) };
+}
+
+// most bits of one frame
+function long(p, fields) {
+  const par = p.parity ? 1 : 0, count = Number(p.send.find((f) => f[0] === "count")?.[3].split("..")[1] ?? 0);
+  return fields.reduce((sum, f) => {
+    if (f === "check") return sum + p.check.bits + par;
+    const [, bits, times] = f;
+    return sum + (bits + par) * (!times ? 1 : times.startsWith("*count") ? count + (times.endsWith("+1") ? 1 : 0) : Number(times.slice(1)));
+  }, 0);
+}
+
+// what a designer sees to, a clock error a receiver can stand and a pause it can tell from a frame
+function sane(d, p) {
+  const { code, stuff, reply } = p, longest = max(long(p, p.send), long(p, reply));
+  if (longest > 560 || longest < 8) return null;
+  const none = p.send.some((f) => f[0] === "count" && f[3].startsWith("=0"));
+  if (none && reply.length && reply.every((f) => f !== "check" && f[2] === "*count")) return null; // an answer without a single bit
+  const flat = code === "plain" || code === "flip";
+  let run = 2;
+  if (code === "uart") run = p.kind[0] + (p.parity ? 1 : 0) + 1 + p.kind[2];
+  else if (flat) run = stuff ? stuff[0] + 1 : longest;
+  else if (code === "pulse") run = max(...p.kind.slice(0, 4)) + max(...(p.lead ?? [0]));
+  if (flat && !stuff && longest > 80) return null;
+  // two clocks, each off by this much, may move a sample by a quarter of a bit
+  const most = 25 / 2 / (run + 0.5), fits = [0.1, 0.25, 0.5, 1, 1.5, 2, 3, 5].filter((e) => e <= most && (code !== "pulse" || e <= 3));
+  if (!fits.length) return null;
+  p.error = d.pick(...fits.slice(-4));
+  if (code === "clock") p.gap = p.select ? d.pick(2, 4, 8, 16) : d.pick(4, 8, 16, 32);
+  else if (flat && !stuff) p.gap = d.pick(16, 24, 32, 48);
+  else p.gap = run + d.pick(2, 4, 8, 16, 32);
+  return p;
+}
+
+// ---- text ----
+export function text(p) {
+  const items = (fields) => fields.map((f) => (f === "check" ? f : `${f[0]}:${f.slice(1).join("")}`)).join(" ");
+  const out = [["wires", p.wires.join(" ")], ["code", [p.code, ...p.kind].join(" ")], ["rate", `${p.rate} ${p.error}%`], ["rest", p.rest], ["order", p.order]];
+  if (p.lead) out.push(["lead", typeof p.lead === "string" ? p.lead : p.lead.join(" ")]);
+  for (const k of ["parity", "stuff", "select"]) if (p[k]) out.push([k, [p[k]].flat().join(" ")]);
+  out.push(["send", items(p.send)]);
+  if (p.reply.length) out.push(["reply", `after ${[...new Set(p.after)].join("..")} ${items(p.reply)}`]);
+  if (p.check) {
+    const { kind, bits, poly, ...c } = p.check, hex = (k, v) => ` ${k} 0x${v.toString(16)}`;
+    out.push(["check", `${kind} ${bits}${poly === undefined ? "" : hex("poly", poly)}${["init", "xor"].map((k) => (c[k] ? hex(k, c[k]) : "")).join("")}${["refin", "refout", "negate"].map((k) => (c[k] ? ` ${k}` : "")).join("")}`]);
+  }
+  out.push(["gap", p.gap]);
+  return out.map(([k, v]) => `${k.padEnd(8)}${v}\n`).join("");
+}
