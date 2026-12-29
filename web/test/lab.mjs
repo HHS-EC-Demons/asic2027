@@ -39,7 +39,7 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
     await done().catch(() => fault(`${kind} at ${size} gave no bytes`));
     const verdict = await page.textContent("#verdict"), count = await page.textContent("#count");
     if (verdict !== want) fault(`${kind} verdict ${verdict}`);
-    if (!/, (each )?as sent\./.test(count) || !count.startsWith(says)) fault(`${kind} bytes ${count}`);
+    if (!/, (each )?as sent\./.test(count) || /\.[A-Z]/.test(count) || !count.startsWith(says)) fault(`${kind} bytes ${count}`);
     console.log(`${size} ${kind}, ${verdict}. ${count}`);
     await measure(page, `${kind} ${size}`);
     await shoot(page, `${kind}-${size}`);
