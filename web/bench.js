@@ -19,6 +19,7 @@ import { View } from "./view.js";
 
 // our whole board, inspect.css puts our loading board at its place in both
 const HOME = { wide: shot([0.5, 0, 1.3], [33.5, -13, 47], 39, 0.6, 0), tall: shot([-1, 0, 0], [30, -95, 46], 50, 0.6, 0) };
+const NIGHT = shot([-1, 0, 1.4], [31, -95, 46], 50, 0.6, 0); // while our page loads a phone shows all of our lamps
 // how our camera looks at one part and at our open chip, how near it comes, and how large letters of a name and of its sentence are for a part of SIZE
 const WAYS = {
   wide: { part: { turn: -10, up: 42, fov: 30 }, chip: { turn: -10, up: 46, fov: 30 }, near: 8, name: 0.34, line: 0.145 },
@@ -146,6 +147,7 @@ export class Bench extends Room {
 
   plan() {
     this.home = this.wide = HOME[this.tall ? "tall" : "wide"];
+    this.night = this.tall ? NIGHT : null;
     if (this.one && this.alive) this.lay();
   }
 

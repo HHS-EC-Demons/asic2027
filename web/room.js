@@ -11,7 +11,7 @@ import { Lens } from "./lens.js";
 import { Lamps, parts } from "./parts.js";
 import { redraw } from "./picture.js";
 import { Sender } from "./sender.js";
-import { between, clamp, isTall, lens, mix } from "./shots.js";
+import { between, clamp, ease, isTall, lens, mix } from "./shots.js";
 import { sight } from "./sight.js";
 import { Signals } from "./signal.js";
 
@@ -22,6 +22,7 @@ const STRONG = 3, GOOD = 8, FAIR = 14, SLOW = 45;
 const DOTS = 6e6; // most dots of one picture, a very large screen gets fewer for each of its own
 export const WASH = 3; // seconds paint runs from our die over our board, then our whole picture is there
 const REACH = 0.4; // and seconds until this paint gets to our row of lamps
+const GLIDE = 1.6; // seconds from our loading picture to what a page shows first, if its camera starts elsewhere
 
 // soft lamps around our table, seen only as reflections
 function sky(renderer) {
@@ -102,7 +103,7 @@ export class Room {
     this.lens = new Lens(renderer);
     this.camera = new THREE.PerspectiveCamera(30, 1, 0.1, 120);
     this.seat = new THREE.Vector3();
-    this.pose = null;
+    this.pose = this.night = null;
   }
 
   // a page has all its own fields by now
@@ -339,7 +340,8 @@ export class Room {
 
   look(dt) {
     // one step after another makes a spring without a bounce, it starts as softly as it lands
-    const goal = this.goal(), f = this.calm || !this.pose ? 1 : 1 - Math.exp(-dt * this.follow);
+    const { night, wet } = this, aim = this.goal(), goal = night && wet < GLIDE ? between(night, aim, ease(wet / GLIDE)) : aim;
+    const f = this.calm || !this.pose ? 1 : 1 - Math.exp(-dt * this.follow);
     this.lead = f < 1 ? between(this.lead, goal, f) : goal;
     this.pose = f < 1 ? between(this.pose, this.lead, f) : goal;
     const { from, to, fov } = this.pose;
