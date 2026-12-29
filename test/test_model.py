@@ -2140,6 +2140,21 @@ loop:   do 1 {{ edge: ; p: get }}
         st y, [0]
         jmp loop
 """, {"ui0": [300 + 40 * i for i in range(20)]}, end=4000)
+for speed in 2, 8:
+    ask(f"levels right after an event at speed {speed}", f"""
+        wire in=tape0
+        mode tape
+        mov p, 1500
+        mark ui0
+        do 1 {{ p: }}
+        rewind {speed}
+        mov p, 17
+        mov z, 30
+loop:   do 1 {{ p: }}
+        do 1 now {{ now: get }}     # sees changes of this very moment
+        st io, [z]
+        dec z, loop
+""", {"ui0": list(itertools.accumulate([40] + [1, 2, 3, 7, 12, 20, 2, 12, 5] * 7))}, end=5000, mem=[(1, 30)])
 ask("rewind beside another listener", """
         wire in=tape0 ck=tape0
         mode tape
