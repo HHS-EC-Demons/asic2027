@@ -24,14 +24,17 @@
 .word RATES+T0 4 4 4 4  # scl is high 67 ns after a start of i2c, but low there in an spi of 5 mhz
 # a round takes 13 words of a table, and one of these is a watch
 .equ ASKS 24
-.word ASKS WATCH|7
+.word ASKS WATCH|7      # which also gives a rate of 3687 clocks
 .equ PAIRS 25           # clock data clock
 .word PAIRS+0 T0|T1<<5|T0<<10 T0|T2<<5|T0<<10 T0|T3<<5|T0<<10
 .word PAIRS+3 T1|T0<<5|T1<<10 T1|T2<<5|T1<<10 T1|T3<<5|T1<<10
 .word PAIRS+6 T2|T0<<5|T2<<10 T2|T1<<5|T2<<10 T2|T3<<5|T2<<10
 .word PAIRS+9 T3|T0<<5|T3<<10 T3|T1<<5|T3<<10 T3|T2<<5|T3<<10
 .word PAIRS+12 WATCH|8
-.equ LINES 39           # select data clock, then again with its other data wire
+.equ LONG 173           # ticks of a second look for an id, 0.94 ms in every pass, since 250 khz takes 0.8 ms
+.word LONG 9
+.equ LINES 39           # select data clock or tdo tms tck, then again with its other data wire
+.word LINES-1 LONG<<5|8
 .word LINES+0 T0|T1<<5|T2<<10 T0|T2<<5|T3<<10 T0|T3<<5|T1<<10 T1|T3<<5|T2<<10 T1|T0<<5|T3<<10
 .word LINES+5 T1|T3<<5|T0<<10 T2|T0<<5|T1<<10 T2|T1<<5|T3<<10 T2|T1<<5|T0<<10 T3|T2<<5|T1<<10
 .word LINES+10 T3|T0<<5|T2<<10 T3|T2<<5|T0<<10 WATCH|7 T0|T3<<5|T2<<10 T0|T1<<5|T3<<10
@@ -55,10 +58,10 @@
 .equ KEYS 118           # as in PAIRS, but its watch is shorter
 .word KEYS+0 T0|T1<<5|T0<<10 T0|T2<<5|T0<<10 T0|T3<<5|T0<<10 T1|T0<<5|T1<<10 T1|T2<<5|T1<<10 T1|T3<<5|T1<<10
 .word KEYS+6 T2|T0<<5|T2<<10 T2|T1<<5|T2<<10 T2|T3<<5|T2<<10 T3|T0<<5|T3<<10 T3|T1<<5|T3<<10 T3|T2<<5|T3<<10 WATCH|14
-.equ TAPS 131           # tdo tms tck, those which LINES has behind its watch
+.equ TAPS 131           # as LINES behind its watch, but 0.49 ms at first, since an id at 500 khz takes 0.36 ms
 .word TAPS+0 T0|T3<<5|T2<<10 T0|T1<<5|T3<<10 T0|T2<<5|T1<<10 T1|T0<<5|T2<<10 T1|T2<<5|T3<<10
 .word TAPS+5 T1|T2<<5|T0<<10 T2|T3<<5|T1<<10 T2|T0<<5|T3<<10 T2|T3<<5|T0<<10 T3|T0<<5|T1<<10
-.word TAPS+10 T3|T1<<5|T2<<10 T3|T1<<5|T0<<10 WATCH|6
+.word TAPS+10 T3|T1<<5|T2<<10 T3|T1<<5|T0<<10 WATCH|24
 .equ RARE 160           # 500000, 250000 and 31250 baud
 .word RARE+0 9|W0 9|W1 9|W2 9|W3 10|W0 10|W1 10|W2 10|W3
 .word RARE+8 16|W0 16|W1 16|W2 16|W3 WATCH|6
@@ -79,8 +82,8 @@
 .equ WHERE 194          # where wires of a round are, and a name in bits 15 to 12, last round first
 .word WHERE+1 SLOWER|UART|FROM512 SLOWER|UART|FROM512 UARTS+13|UART UARTS+13|UART PAIRS|I2C|FROM16 PAIRS|SWD
 .word WHERE+7 BOTH|UART|FROM64 SLOW|UART|FROM32 KEYS|PS2|FROM16 KEYS|I2C|FROM64 RARE|UART|FROM16
-.word WHERE+12 RARE|UART|FROM16 UARTS|UART UARTS|UART CANS+12|CAN|FROM16 CANS|CAN ASKS|USB LINES+12|SPI
-.word WHERE+19 LINES+12|SPI LINES|SPI LINES|SPI ASKS|I2C LINES TAPS
+.word WHERE+12 RARE|UART|FROM16 LINES-1 UARTS|UART UARTS|UART CANS+12|CAN|FROM16 CANS|CAN ASKS|USB
+.word WHERE+19 LINES+12|SPI LINES+12|SPI LINES|SPI LINES|SPI ASKS|I2C TAPS
 .equ TAPE 0x2000
 .equ LSB 0x2008
 .equ FALL 0xa002
@@ -88,7 +91,7 @@
 .equ FAST 0x4000         # played at 8 and not 32 clocks per clock
 .equ MODES 218          # line coding of a round, bit 15 for one turned around
 .word MODES+1 FLIP LSB LIMIT|FLIP LIMIT|LSB TAPE TAPE LIMIT|LSB LIMIT|LSB LSB TAPE LIMIT|FAST|FLIP
-.word MODES+12 LIMIT|FAST|LSB LIMIT|FAST|FLIP LIMIT|FAST|LSB TAPE TAPE TAPE FALL TAPE FALL TAPE TAPE TAPE TAPE
+.word MODES+12 LIMIT|FAST|LSB TAPE LIMIT|FAST|FLIP LIMIT|FAST|LSB TAPE TAPE TAPE FALL TAPE FALL TAPE TAPE TAPE
 .equ SLOW 480           # 38400 and 19200 baud
 .word SLOW+0 6|W0 6|W1 6|W2 6|W3 TURN|6|W0 TURN|6|W1 TURN|6|W2 TURN|6|W3
 .word SLOW+8 7|W0 7|W1 7|W2 7|W3 WATCH|14
