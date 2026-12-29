@@ -1,8 +1,9 @@
 name: thousand
 
 # two of our chips from our source speak all 1,000 drawn protocols with each other, by the same script as on a board
-# board/later.txt, pushed only after a board has played a later draw, holds randomness of its round and a path of this board's
-# raw log, and then these 1,000 play here with same words, and each verdict gets compared
+# board/later.txt holds a seed of another draw, whose 1,000 protocols then play in place of our old ones. This is a seed of our
+# own for practice, or randomness of a later round, pushed only after a board has played this draw, and behind this a path of
+# its raw log, so same words play here and each verdict gets compared
 on:
   push:
     branches: [mates]
@@ -69,7 +70,7 @@ jobs:
           chmod +x board/build/plain/plain
           if [ -f board/later.txt ]; then
             read draw log < board/later.txt
-            seed=$(grep -o -m 1 "seed [0-9]*$" $log | cut -d " " -f 2)
+            [ -z "$log" ] || seed=$(grep -o -m 1 "seed [0-9]*$" $log | cut -d " " -f 2)
           fi
           time python3 -B board/sim/thousand.py ${{ matrix.part }} 3 ${seed:-1} $draw
       - uses: actions/upload-artifact@v7
@@ -97,6 +98,6 @@ jobs:
       - run: |
           if [ -f board/later.txt ]; then
             read draw log < board/later.txt
-            python3 -B board/sim/thousand.py compare $log logs*/*.log
+            [ -z "$log" ] || python3 -B board/sim/thousand.py compare $log logs*/*.log
           fi
         if: always()
