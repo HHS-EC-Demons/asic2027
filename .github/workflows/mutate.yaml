@@ -2,10 +2,6 @@ name: mutate
 
 # changes one symbol of rtl at a time, some test has to fail each time
 on:
-  push:
-    branches: [dev]
-    paths:
-      - .github/workflows/mutate.yaml
   workflow_dispatch:
     inputs:
       from:
@@ -144,9 +140,49 @@ jobs:
           name: mutants-unused-${{ matrix.part }}
           path: unused_*.txt
 
+  # proofs that no run from a reset on shows a difference, on what is left
+  reset:
+    needs: [alike, prove, unused]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 330
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.most || '10') }}     # so other runs get a turn
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mutants-{quick,proof}-*
+          merge-multiple: true
+          run-id: ${{ inputs.from || github.run_id }}
+          github-token: ${{ inputs.from && github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mutants-{alike,unused}-*
+          merge-multiple: true
+          run-id: ${{ inputs.proved || github.run_id }}
+          github-token: ${{ inputs.proved && github.token }}
+      - shell: bash
+        run: |
+          cat part_*.txt | grep ^MUTANT > quick.txt
+          cat proof_*.txt | grep ^MUTANT > proof.txt
+          grep -hE "^(ALIKE|UNUSED)" alike_*.txt unused_*.txt > same.txt || true
+          python3 formal/after.py ${{ matrix.part }} 10 same.txt quick.txt proof.txt | tee after_${{ matrix.part }}.txt
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mutants-reset-${{ matrix.part }}
+          path: after_*.txt
+
   # slower tests, on what is left
   again:
-    needs: [alike, prove, unused]
+    needs: [alike, prove, unused, reset]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 350
@@ -171,6 +207,10 @@ jobs:
           merge-multiple: true
           run-id: ${{ inputs.proved || github.run_id }}
           github-token: ${{ inputs.proved && github.token }}
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: mutants-reset-*
+          merge-multiple: true
       - run: sudo apt-get update && sudo apt-get install -y iverilog
       - uses: actions/setup-python@v7
         with:
@@ -180,7 +220,7 @@ jobs:
         run: |
           cat part_*.txt | grep ^MUTANT > quick.txt
           cat proof_*.txt | grep ^MUTANT > proof.txt
-          grep -hE "^(ALIKE|UNUSED)" alike_*.txt unused_*.txt > same.txt || true
+          grep -hE "^(ALIKE|UNUSED|AFTER)" alike_*.txt unused_*.txt after_*.txt > same.txt || true
           cd test && python3 mutants.py ${{ matrix.part }} 20 slow ../same.txt ../quick.txt ../proof.txt | tee ../slow_${{ matrix.part }}.txt
       - uses: actions/upload-artifact@v7
         if: always()
@@ -213,4 +253,4 @@ jobs:
           pattern: mutants-*
           merge-multiple: true
       - name: count changes by file and by test
-        run: python3 test/mutants.py count alike_*.txt part_*.txt proof_*.txt unused_*.txt slow_*.txt
+        run: python3 test/mutants.py count alike_*.txt part_*.txt proof_*.txt unused_*.txt after_*.txt slow_*.txt
