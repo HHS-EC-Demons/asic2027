@@ -1,0 +1,65 @@
+name: hardcaml
+
+# builds our chip in Hardcaml and proves that both sources are one chip
+on:
+  push:
+    paths:
+      - hardcaml/**
+      - src/**
+      - formal/twin.py
+      - .github/workflows/hardcaml.yaml
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -q && sudo apt-get install -qy autoconf libgmp-dev zlib1g-dev
+      - id: opam
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.opam
+            _opam
+          key: opam-${{ hashFiles('hardcaml/asic2027.opam') }}
+          restore-keys: opam-
+      - id: ocaml
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: ocaml-variants.5.4.0+ox
+          opam-repositories: |
+            ox: git+https://github.com/oxcaml/opam-repository.git#5ff118a6d20fc726ca45ec51f8b2d72428c096dd
+            default: https://opam.ocaml.org
+          opam-pin: false
+          cache: false
+      - run: opam install ./hardcaml --deps-only
+      - if: always() && steps.ocaml.outcome == 'success' && steps.opam.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.opam
+            _opam
+          key: opam-${{ hashFiles('hardcaml/asic2027.opam') }}
+      - run: opam exec -- dune build --root hardcaml
+      - run: opam exec -- dune test --root hardcaml
+      - run: opam exec -- dune exec --root hardcaml bin/generate.exe > twin.v
+      - uses: actions/upload-artifact@v7
+        with:
+          name: twin
+          path: twin.v
+
+  prove:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: twin
+      - run: python3 formal/twin.py src twin.v alu
