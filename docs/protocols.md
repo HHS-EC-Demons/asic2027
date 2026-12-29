@@ -8,18 +8,19 @@ Each program gets four wires in any order and tells a name, which wire is which,
 
 | Names | Program | Rates | Test |
 |---|---|---|---|
-| UART either way up, SPI in all four modes, I2C, low speed USB, 10BASE-T Ethernet, JTAG, SWD, PS/2 and CAN | `nine` | 15 UART rates from 1,200 baud to 1 Mbaud, six CAN rates from 83.3 kbit/s to 1 Mbit/s, SPI from 100 kHz to 5 MHz, I2C from 50 to 400 kHz, JTAG and SWD from 250 kHz to 10 MHz, PS/2 from 10.2 to 16.7 kHz | `test_nine`, `test_nine_late`, `test_nine_noise` |
+| UART either way up, SPI in all four modes, I2C, low speed USB, 10BASE-T Ethernet, JTAG, SWD, PS/2 and CAN | `nine` | 15 UART rates from 1,200 baud to 1 Mbaud, six CAN rates from 83.3 kbit/s to 1 Mbit/s, SPI from 100 kHz to 5 MHz, I2C from 50 to 400 kHz, JTAG and SWD from 250 kHz to 10 MHz, PS/2 from 10.2 to 16.7 kHz | `test_nine`, `test_nine_late`, `test_nine_noise`, `test_nine_text` |
 | UART, SPI and I2C | `identify` | eight UART rates from 9,600 to 921,600 baud | `test_identify` |
 
 Other traffic can look like a few good bits, so `nine` gives a name only after
 
-- 8 good bytes in a row for a UART, or 16 at 250,000 baud and faster, where each byte differs from its last one and has a bit that stands alone, and no pause of 10 bits or more at a start bit's level
+- 8 good bytes in a row for a UART, or 16 at 250,000 baud and faster, where each byte differs from its last one and has a bit that stands alone
+- one proof more that a UART is not read upside down, which is 102 us of silence before a first byte at 115,200 baud and faster, a rest of 24 bits at its own level within 204 bytes, or an even byte and five failed readings upside down, where 128 bytes in a row which only make sense as text upside down count as failed too
 - 2 frames for SPI from rest, or 3 in mid traffic, where 2 are enough if select stays low for 137 us behind a first byte, and first 7 bits of each frame are neither all 0 nor all 1
-- an end of an I2C message once ended messages and answered bytes add up to 3, or 8 answered bytes inside one long message, where bytes of 00 count for nothing
+- an end of an I2C message once ended messages and answered bytes add up to 3, or 8 answered bytes, where bytes of 00 count for nothing
 - 4 good requests in a row for SWD, or one id read after a line reset
-- one id read after a tap reset for JTAG, whose maker has a number other than 0, and at most two ones on TMS right behind this id
+- one id read after a tap reset for JTAG, whose maker has a number from 1 to 126, and at most two ones on TMS right behind this id
 - 2 good keys for PS/2
-- one packet for USB, one frame with a right CRC other than 0 for CAN and one frame start for Ethernet
+- one packet for USB, one frame with a right CRC and a one behind for CAN and one frame start for Ethernet
 
 So a line gets no name while one byte repeats, a UART with a parity bit gets none, and neither does SPI without a select wire, an I2C bus which only calls address 0 to 7, or JTAG without an id read or with an id whose upper half or maker number is 0. A TM1637 display starts, stops and answers like an I2C device, so some of its messages get this name. CAN may have ids of 11 or 29 bits, and of a long id `nine` tells its first 11 bits.
 
@@ -39,7 +40,7 @@ Our host gets a name, then a word with wires, then every word from a first edge 
 
 A host pulls 312,500 words a second at most, so SPI above 2.5 MHz and SWD above 4.8 MHz need rests in between. Ethernet frames may follow each other after 9.6 us, which is a shortest legal rest.
 
-A dense line at 1 Mbaud fills our recorder of 511 changes in 1 ms, so its name comes and its first message can be lost. A name around change 505 can cut a first message in two. Rounds get twice as long in each pass, and 1,200, 2,400 and 4,800 baud join from a sixth pass on. Our recorder cuts a rest after 2.2 ms, so `nine` hears these three rates live and tells no byte from before a name.
+A dense line at 1 Mbaud fills our recorder of 511 changes in 1 ms, so its name comes and its first message can be lost. A name around change 505 can cut a first message in two. Rounds get twice as long in each pass, and a slow rate joins once rounds are long enough for a few bytes, so 1,200, 2,400 and 4,800 baud join in a seventh pass from rest and in an eighth in mid traffic. Our recorder cuts a rest after 2.2 ms, so `nine` hears these three rates live and tells no byte from before a name.
 
 ## Names of silent devices
 
