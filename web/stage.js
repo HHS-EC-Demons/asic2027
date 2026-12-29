@@ -1,8 +1,10 @@
 // our front page, a drawing runs over four wires into our chip, which names it
 import { Close } from "./close.js";
+import { PROOF } from "./form.js";
 import { Links } from "./links.js";
+import { Real } from "./real.js";
 import { EASY, QUICK, Room, SPREAD } from "./room.js";
-import { between, clamp, ease, mix, shots } from "./shots.js";
+import { back, between, clamp, ease, mix, shots } from "./shots.js";
 import { FLY, Signs } from "./signs.js";
 import { DRAWN, LANDS, LEAVES, SENT, TRIP, WAIT, part } from "./story.js";
 import { Words } from "./words.js";
@@ -16,12 +18,14 @@ const CLEAR = 3.5; // a camera nearer than this dives past our large screen, so 
 const GLIDE = 0.6; // and it takes this long to its place behind ten numbers
 const AWAKE = 12; // seconds our scenes repeat after a visitor's last move, then each runs on to its best moment and stays there
 const CALM = 2; // seconds until light has left our wires by then
-const WAY = [0, 1, 2, 3, 3, 4, 5, 6]; // which scene each stop of our page shows
-// scenes with a drawing that comes in, a close look at some of its dots, ten numbers for this drawing, our chip's answer and links to go on
-const ARRIVING = 2, CLOSE = 3, NAMING = 4, ANSWER = 5, END = 6;
-const [OUT, SEE] = [NAMING, ANSWER].map((scene) => WAY.indexOf(scene)); // stops where our camera has left our chip's inside, and where it sees an answer
+const WAY = [0, 1, 2, 3, 3, 4, 5, 6, 7]; // which scene each stop of our page shows
+// scenes with a drawing that comes in, a close look at some of its dots, ten numbers for this drawing, our chip's answer, a real board and links to go on
+const ARRIVING = 2, CLOSE = 3, NAMING = 4, ANSWER = 5, REAL = 6, END = 7;
+const [OUT, SEE, TRUE] = [NAMING, ANSWER, REAL].map((scene) => WAY.indexOf(scene)); // stops where our camera has left our chip's inside, where it sees an answer, and a real board
 const STAY = 2.4; // seconds our film shows an answer
 const ON = 0.1; // light of our answer goes along with whoever has scrolled more than this part of its way
+const RUNS = 0.45, EDGE = 0.25; // seconds light of a next drawing runs over our wires before its first dot leaves these, and until it is at our chip's edge
+const BACK = 1; // a phone sees little to each side, so halfway to and from a second board our camera is this much further away
 const BOARD = 8.2; // last part of an answer's way over its wires, from our chip's edge on
 
 export class Stage extends Room {
@@ -47,7 +51,9 @@ export class Stage extends Room {
   }
 
   dress(scene) {
-    this.keys = new Links(scene, this.links);
+    this.keys = new Links(scene, this.links.slice(0, -1));
+    this.proof = new Links(scene, this.links.slice(-1), PROOF);
+    this.real = new Real(scene, this.small);
   }
 
   async fill(town, layout) {
@@ -59,7 +65,7 @@ export class Stage extends Room {
   }
 
   turned(tall) {
-    for (const one of [this.keys, this.signs, this.words]) one?.face(tall);
+    for (const one of [this.keys, this.proof, this.real, this.signs, this.words]) one?.face(tall);
     this.front = undefined; // print on our lid turns as well
   }
 
@@ -167,8 +173,9 @@ export class Stage extends Room {
     if (!this.film) {
       const { stops, scroll } = this, last = stops.length - 2;
       const i = clamp(stops.findLastIndex((y) => y <= scroll + 1), 0, last);
-      const all = [first, wires, arrive, ...this.close.shots(tall) ?? [arrive, arrive], above, shots.screen, shots.end];
-      return between(all[i], all[i + 1], ease((scroll - stops[i]) / (stops[i + 1] - stops[i])));
+      const all = [first, wires, arrive, ...this.close.shots(tall) ?? [arrive, arrive], above, shots.screen, shots.real, shots.end];
+      const f = ease((scroll - stops[i]) / (stops[i + 1] - stops[i])), way = between(all[i], all[i + 1], f);
+      return i < SEE || !tall ? way : back(way, BACK * Math.sin(Math.PI * f));
     }
     // each shot holds still for a while, and a move to its next one takes about a second
     const keys = [[DRAWN, this.begin ?? first], [DRAWN + 0.7, shots.pad], [SENT + 0.2, shots.pad], [SENT + 2.1, wires]];
@@ -184,8 +191,8 @@ export class Stage extends Room {
 
   look(dt) {
     super.look(dt);
-    const { camera, pose: { to }, film, scroll, stops } = this, last = scroll > stops[SEE];
-    if (!film && (last || scroll < stops[1])) this.pin({ from: camera.position.toArray(), to, fov: camera.fov }, last);
+    const { camera, pose: { to }, film } = this, scene = WAY[this.spot()];
+    if (!film && (scene < 2 || scene > ANSWER)) this.pin({ from: camera.position.toArray(), to, fov: camera.fov }, scene);
   }
 
   // which stop a visitor is at
@@ -208,7 +215,8 @@ export class Stage extends Room {
     const quiet = story && !this.film ? clamp((story.end - t) / 0.2) : 1; // a loop ends in a short fade
     signals.shared.head.value = this.light += dt * this.flow * 32;
     const run = (s) => 5.8 * part(s, 0, 1.3) + signals.in.far * part(s, 1.3, 1.9);
-    signals.in.front.value = run(t - SENT - 0.1);
+    const [again] = story && !this.film && WAY[this.spot()] === ARRIVING ? this.span(ARRIVING) : [-Infinity]; // light runs in anew for each round
+    signals.in.front.value = run(Math.min(t - SENT - 0.1, 0.55 + (t - again) * 3));
     signals.in.back.value = lid && t < story?.done ? run(t - story.whole + FLY + 1.4) : 0; // on our open chip light leaves its wires with our last dot
     signals.in.power.value = (story || this.heard) && t > SENT ? quiet : 0;
     signals.out.front.value = story?.found ? (signals.out.far - BOARD) * part(t, story.leave, story.leave + 0.65) + (BOARD + 1.2) * part(t, story.leave + 0.65, story.land - 0.15) : 0;
@@ -222,14 +230,16 @@ export class Stage extends Room {
     const which = scene ?? WAY[this.spot()];
     this.known ||= t >= story?.done; // a number stays on our second screen once our chip has told it
     screen.show(...story ? story.answer(this.known && which !== NAMING && which !== ANSWER ? story.end : t) : [null, 0, null]);
-    const free = which < ARRIVING || which === END ? lid < 0.02 : which === CLOSE ? this.close.tile && this.close.deep < 0.1 : lid > 0.9;
+    const free = which < ARRIVING || which === END ? lid < 0.02 : which === CLOSE ? this.close.tile && this.close.deep < 0.1 : which === REAL || lid > 0.9;
     this.words.act(pace, free && !this.shut ? which : -1, camera, height);
     const { leave, done } = story ?? {}, goes = t > leave && t < done && this.flies;
     const out = story && free && (which === ANSWER ? t < leave + LEAVES + 0.3 : [ARRIVING, NAMING].includes(which)) && (this.film || this.far > CLEAR);
     this.raised = clamp(this.raised + (out ? pace : -pace) / RAISE);
     this.aside = clamp(this.aside + ([NAMING, ANSWER].includes(which) ? pace : -pace) / GLIDE);
-    signs.act({ up: ease(this.raised), side: ease(this.aside), open, goes }, story, t);
-    const front = !this.film && this.scroll > stops[SEE] + 1; // our last view is from our board's front in any window
+    signs.act({ up: ease(this.raised), side: ease(this.aside), open, goes, ends: story && !this.film && which === ARRIVING ? this.span(which)[1] : Infinity }, story, t);
+    // no window shows our second board while our camera is inside our chip, so it comes and goes there
+    this.real.act(pace, which === REAL && !this.shut, which >= NAMING || this.real.group.visible && camera.position.x > 8, this.calm);
+    const front = !this.film && this.scroll > stops[TRUE] + 1; // our last view is from our board's front in any window
     if (front !== this.front) {
       this.front = front;
       chip.face(this.tall && !front);
@@ -239,18 +249,19 @@ export class Stage extends Room {
 
   // our pad shows what a visitor draws, or a hand draws it once more, then ink turns into dots and these leave row after row
   write(dt) {
-    const { story, t, sender, keys, drawing, stops } = this, desk = this.desk(), mine = desk.on && !this.film;
+    const { story, t, sender, keys, proof, drawing, stops, film, scroll } = this, desk = this.desk(), mine = desk.on && !film;
     if (drawing && !this.shut) {
       const { bytes } = drawing, over = mine || !bytes || story && t > story.done;
       sender.show(drawing, over ? {} : { drawn: t < DRAWN ? part(t, 0.15, DRAWN - 0.15) : 1, line: part(t, DRAWN + 0.1, SENT - 0.1), sent: part(t, SENT, SENT + 1.4) });
     }
     sender.rim.emissiveIntensity = desk.on ? 1.6 : 0;
     desk.warm.forEach((on, i) => (sender.warm.value[i] = Number(on || Boolean(i && this.waits && drawing?.bytes))));
-    // large keys come up as somebody gets to our page's end
-    const up = this.film ? 0 : clamp((this.scroll - stops[SEE]) / (stops[SEE + 1] - stops[SEE]) * 2 - 1);
+    // large keys come up as somebody gets to our second board, and to our page's end
+    const [more, up] = [SEE, TRUE].map((i) => (film ? 0 : clamp((scroll - stops[i]) / (stops[i + 1] - stops[i]) * 2 - 1)));
     if (up !== this.up) this.renderer.shadowMap.needsUpdate = true;
     this.up = up;
-    if ([sender.act(dt), keys.act(dt, up, desk)].some(Boolean)) this.dirty = true;
+    const { hot, held } = desk, n = keys.names.length;
+    if ([sender.act(dt), keys.act(dt, up, desk), proof.act(dt, more, { hot: hot - n, held: held - n })].some(Boolean)) this.dirty = true;
   }
 
   // our die shows what our gates did since last picture
@@ -271,8 +282,8 @@ export class Stage extends Room {
   // part of our story each scene repeats, from where to where, and a moment at which it stays once nobody moves anything
   span(scene) {
     const { whole, name, named, leave, done, end } = this.story, still = done + 1;
-    return [[0, end, still], [0, LANDS, LANDS], [LANDS - 0.6, whole + 1.4, LANDS + 2], [whole, name - 0.2, whole + 0.5],
-      [name - 0.1, leave + 1.2, named + 0.9], [0, still, still], [0, end, still]][scene];
+    return [[0, end, still], [0, LANDS, LANDS], [LANDS - FLY - RUNS, whole + 1.4, LANDS + 2], [whole, name - 0.2, whole + 0.5],
+      [name - 0.1, leave + 1.2, named + 0.9], [0, still, still], [0, still, still], [0, end, still]][scene];
   }
 
   // story time, each scene repeats its own part
@@ -303,7 +314,7 @@ export class Stage extends Room {
       else this.t = Math.max(leave, before - dt * 2);
       return;
     }
-    if (scene === ARRIVING && !this.raised) this.t = from; // a drawing starts to come in once our chip is open
+    if (scene === ARRIVING && !this.raised) this.t = from + EDGE; // a drawing starts to come in once our chip is open, light of its wires is there already
     if (scene === ANSWER && this.at > spot && this.known) this.t = best; // whoever comes back up finds our answer still there
     this.at = spot;
     if (!scene && this.waits && before <= DRAWN) { // a visitor may go on with a drawing

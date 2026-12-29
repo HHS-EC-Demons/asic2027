@@ -20,6 +20,7 @@ const WIDE = {
   pad: shot([-9.4, 1, 0.3], [10.5, -20, 46], 34, 0.7, 0),
   both: shot([0, 0.62, -0.1], [3.9, -14, 26], 30, 0.7, 1),
   screen: shot([9.8, 0.2, 0.7], [10.4, -16, 40], 34, 0.8, 1),
+  real: shot([28.9, 0, 0.2], [20.6, -10, 46], 34, 0.6, 0),
   end: shot([0.38, 0, 4.6], [14.2, -9, 39], 39, 0.8, 0),
 };
 // a tall window looks along our wires, so words run along z there
@@ -33,6 +34,7 @@ const TALL = {
   pad: shot([-9.6, 1, 0], [13.5, -98, 50], 50, 0.7, 0),
   both: shot([-0.45, 0.42, 0.02], [4.7, -97, 40], 48, 0.8, 1),
   screen: shot([8.7, 0.2, 0], [15, -98, 50], 50, 0.8, 1),
+  real: shot([29, 0, 0.3], [20, -4, 54], 50, 0.6, 0),
   end: shot([0.6, 0, 3.4], [23.6, -3, 48], 50, 0.6, 0),
   night: shot([-3.8, 0, 1.3], [26.3, -95, 42], 50, 0.8, 0), // while our page loads a phone shows all of our lamps
 };
@@ -53,6 +55,9 @@ export function between(a, b, f) {
   const to = b.to.map((v, i) => v + (a.to[i] - v) * left);
   return { from: to.map((v, i) => v + way[i] / long * far), to, fov: mix(a.fov, b.fov, f), blur: mix(a.blur, b.blur, f), lid: mix(a.lid, b.lid, f) };
 }
+
+// a camera further away sees more, so between two boards it draws back and shows both
+export const back = (a, more) => ({ ...a, from: a.to.map((v, i) => v + (a.from[i] - v) * (1 + more)) });
 
 // how wide a lens opens up and down, a narrow window keeps its sides, so it sees more above and below
 export const lens = (fov, aspect) => 2 / RAD * Math.atan(Math.tan(fov * RAD / 2) * Math.max(1, (isTall(aspect) ? 0.46 : 1.6) / aspect));
