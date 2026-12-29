@@ -168,7 +168,7 @@ def edges(where):
 
 def limits():
     """a command and a check which hang become one failed line each, and a next check runs"""
-    begin, log, state = time.time(), types.SimpleNamespace(name=""), types.SimpleNamespace(pi=None, real=True)
+    begin, log, state = time.time(), types.SimpleNamespace(name=""), types.SimpleNamespace(pi=None, real=True, minutes=0.01)
     assert look.tool(["sleep", "60"], 0.3) == (None, b"no end within 0.3 s")
     log = type("Log", (), {"name": "", "__call__": lambda *words: None})()
     signal.signal(signal.SIGALRM, bench.late)
@@ -176,6 +176,8 @@ def limits():
     assert row == ("hangs", "failed", "no end within its time limit"), row
     row = bench.one(log, state, ("next", "ends", False, False, 0.3, lambda r: "fine"), 1)
     assert row == ("next", "passed", "fine") and time.time() - begin < 5, row
+    row = bench.one(log, state, ("lottery", "may take its minutes too", False, False, 0.1, lambda r: time.sleep(0.4) or "fine"), 1)
+    assert row == ("lottery", "passed", "fine"), row
     print("a hanging command and a hanging check end in time")
 
 
