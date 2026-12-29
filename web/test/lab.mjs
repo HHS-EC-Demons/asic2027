@@ -122,17 +122,27 @@ await page.fill("[name=message]", "");
 await page.click("#run");
 const hint = await page.$eval("[name=message]", (el) => el.validationMessage);
 if (!hint.startsWith("There is nothing to send")) fault(`empty message said ${hint}`);
+// once our page is open, its thread of grains ends
+async function alone(page, what) {
+  const grains = () => page.workers().some((thread) => /grain/.test(thread.url()));
+  await page.waitForTimeout(500); // a thread only shows here after its script came
+  for (let i = 0; i < 100 && grains(); i++) await page.waitForTimeout(100);
+  if (grains()) fault(`a thread of grains stays ${what}`);
+}
+
 // a keyboard cannot type every letter
 await page.goto(`${home}programs/nine.s`);
 await page.goto(`${lab}#kind=ps2&message=gr%C3%BC%C3%9Fe`);
 await page.waitForFunction(() => document.querySelector("[name=message]").validationMessage.startsWith("Our keyboard has no key"), null, { timeout: 8000 })
   .catch(() => fault("a keyboard typed letters it has no key for"));
+await alone(page, "with a wrong letter");
 // a link with a message too long opens at once, so a visitor can cut it
 await page.goto(`${home}programs/nine.s`);
 await page.goto(`${lab}#kind=spi&message=${"a".repeat(400)}`);
 await page.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 8000 }).catch(() => fault("a long message locks our lab"));
 const cut = await page.$eval("[name=message]", (el) => el.validationMessage);
 if (!cut.startsWith("This message holds 400 bytes")) fault(`long message said ${cut}`);
+await alone(page, "with a long message");
 
 // whatever a browser lacks for our grains, a still picture stands in while a file is late, and then our lab opens and works
 const LACKS = {
@@ -155,6 +165,7 @@ for (const [what, lack] of Object.entries(LACKS)) {
   go();
   await page.waitForFunction(() => /\d (byte|number)s? read/.test(document.querySelector("#count").textContent), null, { timeout: 90000 }).catch(() => fault(`lab reads nothing ${what}`));
   if (await page.evaluate(() => document.documentElement.classList.contains("loading") || document.querySelector("#load canvas, [inert]"))) fault(`lab stays shut ${what}`);
+  await alone(page, what);
   await page.close();
 }
 
