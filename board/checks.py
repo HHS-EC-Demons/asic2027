@@ -207,7 +207,8 @@ class Run:
         """all we can know about a wrong answer goes into our raw log"""
         b = self.b
         self.log("miss, words", got, "and", b.drain(1, 64), "status", {k: hex(v or 0) for k, v in b.status().items()})
-        self.log("miss, data words from 128", b.read(128, 16), "tape", *[f"{w or 0:04x}" for w in b.read(0x200, self.few(512, 32))])
+        self.log("miss, data words from 128", b.read(128, 16))
+        self.log("miss, tape", *[f"{w or 0:04x}" for w in b.read(0x200, self.few(512, 32))])
         self.log("miss, clocks and levels", trace(b.recorded(self.few(4096, 64))))
 
     # ---- other sides

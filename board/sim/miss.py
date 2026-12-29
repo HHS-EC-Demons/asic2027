@@ -31,6 +31,6 @@ rows = dict(re.findall(r"\[(\w+)\] result (.*)", log))
 right = [tuple(map(int, v)) for v in re.findall(r"(\d+) of (\d+)", rows["nine"])]
 assert code == 1 and rows["nine"].startswith("failed") and sum(n - good for good, n in right) == 1, rows
 assert sum(n for _, n in right) == len(turns) > 4 and rows["reply"].startswith("passed"), rows
-kept = [re.search(rf"\[nine\] miss, {what} (.*)", log)[1].split() for what in ("words", "data words from 128", "clocks and levels")]
-assert "'version':" in kept[0] and all(len(v) > 20 for v in kept), kept
+kept = [re.search(rf"\[nine\] miss, {what} (.*)", log)[1].split() for what in ("words", "data words from 128", "tape", "clocks and levels")]
+assert "'version':" in kept[0] and all(len(v) > 15 for v in kept), kept
 print("one miss was counted, later parts ran, and words, status and levels are in our raw log")
