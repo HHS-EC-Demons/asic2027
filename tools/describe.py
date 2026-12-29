@@ -884,7 +884,7 @@ def hear_reply(m, off):
     s, c = m.s, m.code
     a, b = s.after
     m.op("mark uio0")               # play starts anew from here
-    m.path.append(("turn", c.T if s.code == "clock" else (a - 0.25) * c.t - off))
+    m.path.append(("turn", c.T if s.code == "clock" else (a * (1 - s.error) - 0.25) * c.t - off))
     m.op(f"rewind {m.speed}", "mode tape")
     m.have["mode"] = "tape"
     if s.code == "clock":
@@ -894,7 +894,7 @@ def hear_reply(m, off):
         for k in chunks(max(a - 1, 0)):
             m.hear(f"do {k} {{ {c.take}: }}", k * c.t)
     else:
-        window = (b + 1) * c.t + c.late - off
+        window = (b / (1 - s.error) + 1) * c.t + c.late - off       # a device counts b bits by its own clock
         n = ceil(window / WINDOW)
         m.wire(**{"in": c.hear_on, "ck": c.hear_on})
         m.mode(*c.rx(*c.nrz(), want=c.low))

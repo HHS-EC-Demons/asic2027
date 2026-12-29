@@ -3,3 +3,4 @@ naming,"our chip names a protocol, each wire and a rate alone, on wires in an un
 recordings,"2 to 6 s of each recording go into our chip unchanged, and our chip only listens","250 ms of a uart and shortened silences go in, and a chip also answers as a device"
 first run,"33 protocols without a program of ours, counted before any test had run, and 20 had a mistake in a program or in a test of ours","24 exchanges written with a simulator at hand, counted at a first run on a board"
 last run,33 protocols without a program of ours,16 known protocols and 32 invented ones
+decoders,"every protocol decoder of one version of this library, while 33 of these protocols got a program after our source was frozen","a list of 82 protocols, each drawn, programmed and read after its chip was final"

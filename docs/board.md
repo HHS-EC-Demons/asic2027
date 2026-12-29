@@ -6,7 +6,7 @@ Our chip ran on hardware three times on December 29, 2026, at 60 MHz on public A
 
 ![14 drawings as a real board got these over a serial wire in our third run, each above a camera picture of four lamps and an answer of our chip, all 14 right](bench/digits_20261229_140135.svg)
 
-Our chip on a real board named these 14 drawings. Our script showed each answer on four lamps, and a public camera of [fpgas.online](https://welland.fpgas.online/fpgas/) filmed these lamps. All 85 numbers in its pictures equal our [raw log](bench/bench_acorn_20261229_140135.log).
+Our chip on a real board named these 14 drawings. Our script showed each answer on four lamps, and a public camera of [fpgas.online](https://welland.fpgas.online/fpgas/) filmed these lamps. All 85 numbers in its pictures equal our [raw log](bench/bench_acorn_20261229_140135.log), and [a table](bench/lamps_20261229_140135.csv) holds how bright each lamp was in each picture.
 
 ```mermaid
 flowchart LR

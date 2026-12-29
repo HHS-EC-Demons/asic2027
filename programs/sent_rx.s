@@ -11,6 +11,7 @@
 .equ HIGH 4             # nibbles so far
 .equ LOW 5
 
+        st zero, [my+LAST]
         spawn times
 find:   jal p, width
 sync:   shr y, x, 3             # sync is 56 ticks, longest nibble 27

@@ -7,7 +7,7 @@ const MS = 60000;
 
 export const time = (clocks, digits = 3) => `${(clocks / MS).toFixed(digits)} ms`;
 
-// rows hold { wire, label } for a wire, { slot } for a lane or { gap }
+// rows hold { wire, label } for a wire, { slot } for a lane, { gap } or { tall } for so many pixels of something else
 export class Waves {
   constructor(canvas, rows, { name = () => "", title = () => "", idle = "" } = {}) {
     Object.assign(this, { canvas, rows, name, title, idle });
@@ -63,11 +63,11 @@ export class Waves {
   }
 
   layout() {
-    const gaps = this.rows.filter((r) => r.gap).length;
-    const each = (this.h - AXIS - HEAD - gaps * GAP) / (this.rows.length - gaps);
+    const fixed = this.rows.map((r) => (r.gap ? GAP : r.tall)).filter(Boolean);
+    const each = (this.h - AXIS - HEAD - fixed.reduce((a, b) => a + b, 0)) / (this.rows.length - fixed.length);
     let y = HEAD;
     for (const row of this.rows) {
-      Object.assign(row, { y, h: row.gap ? GAP : each });
+      Object.assign(row, { y, h: row.gap ? GAP : row.tall ?? each });
       y += row.h;
     }
     this.bottom = y;
@@ -147,7 +147,12 @@ export class Waves {
     for (const row of this.rows) if (row.wire !== undefined) this.wave(row, trace.wires[row.wire]);
     for (const row of lanes) for (const life of trace.lanes[row.slot]) this.life(row, life);
     for (const row of lanes) for (const life of trace.lanes[row.slot]) this.mark(row, life);
-    // what comes after a cursor stays faint
+    this.dim();
+  }
+
+  // what comes after a cursor stays faint
+  dim() {
+    const { ctx, color } = this;
     ctx.globalAlpha = 0.62;
     ctx.fillStyle = color.page;
     const x = Math.max(this.gutter, this.x(this.head));
@@ -172,18 +177,18 @@ export class Waves {
     });
   }
 
-  wave({ y, h }, wire) {
+  wave({ y, h }, wire, ink = this.color.accent, from = this.from, to = this.to) {
     const { ctx } = this;
     const high = Math.round(y + h * 0.2) + 0.5, low = Math.round(y + h * 0.8) + 0.5;
-    const end = Math.min(this.to, this.trace.clock);
+    const end = Math.min(to, this.to, this.trace.clock);
     const pixel = (this.to - this.from) / (this.w - this.gutter - RIGHT);
-    let i = wire.before(this.from);
+    let i = wire.before(Math.max(from, this.from) - 1);
     let level = wire.first ^ (i & 1);
     const place = () => (level ? high : low);
-    ctx.strokeStyle = ctx.fillStyle = this.color.accent;
+    ctx.strokeStyle = ctx.fillStyle = ink;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(this.gutter, place());
+    ctx.moveTo(Math.max(this.gutter, this.x(from)), place());
     while (i < wire.n && wire.at[i] <= end) {
       const x = this.x(wire.at[i]);
       ctx.lineTo(x, place());
@@ -260,7 +265,7 @@ export class Waves {
   }
 
   label(row) {
-    if (row.gap) return;
+    if (row.gap || row.tall) return;
     const { ctx, color, trace } = this;
     const y = row.y + row.h / 2 + 0.5;
     ctx.fillStyle = color.silk;

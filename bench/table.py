@@ -23,7 +23,7 @@ RATES = ("uart send,uart receive,uart on one clock,spi controller,spi target,dua
          "i2c target,can,usb,ethernet,jtag host,jtag target,swd host,swd target,host link").split(",")
 TIMES = "answer,first answer,aimed answer,output step,input step,reload,reload time".split(",")
 SIZES = "programs at once,programs,middle program,largest program,program memory".split(",")
-SHARES = "first run,last run,naming,hidden recordings,recordings,faults,clock".split(",")
+SHARES = "first run,last run,decoders,naming,hidden recordings,recordings,faults,clock".split(",")
 LESS = TIMES + ["middle program", "largest program", "cells", "power"]              # a lower number is better
 ORDER = RATES + TIMES + SIZES + SHARES + ["cells", "power"]
 RUN = "https://github.com/HHS-EC-Demons/asic2027/actions/runs/"

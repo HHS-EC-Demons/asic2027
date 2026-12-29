@@ -25,16 +25,22 @@
   end
 
   // ---- 1. a guess with rivals leaves no trace outside its own slot ----
-  reg one_solo;
-  always @* begin
-    one_solo = 1'b0;
-    for (a = 0; a < N; a = a + 1)
-      one_solo = one_solo | (alive[a] & act[a] & (dw[a] | cw[a]));
-    one_solo = one_solo | (x_ok & y_pin & alive[x_tid] & solo[x_tid]);
-  end
+  reg [N-1:0] lone;  // our own count of rivals, as a property on `solo` or `act` alone holds for a chip with a wrong one
+  always @*
+    for (a = 0; a < N; a = a + 1) begin
+      lone[a] = alive[a];
+      for (b = 0; b < N; b = b + 1)
+        if (a != b && (alive[b] | fill[b]) && roots[b*4+:4] == roots[a*4+:4]) lone[a] = 1'b0;
+    end
+  always @* if (rst_n)
+    for (a = 0; a < N; a = a + 1) begin
+      if (dw[a] | cw[a]) driver_is_alone : assert (lone[a] & (~taped[a] | t_live));
+      if (lone[a]) lone_is_told : assert (solo[a]);
+    end
+  wire one_solo = |(lone & (dw | cw)) | (x_ok & y_pin & lone[x_tid]);
   wire [39:0] wp_is = {wp[7], wp[6], wp[5], wp[4], wp[3], wp[2], wp[1], wp[0]};
   wire [39:0] rp_is = {rp[7], rp[6], rp[5], rp[4], rp[3], rp[2], rp[1], rp[0]};
-  wire x_solo = x_ok & alive[x_tid] & solo[x_tid];
+  wire x_solo = x_ok & lone[x_tid];
   always @(posedge clk) begin
     if (past & rst_n) begin
       if (out_val != $past(out_val) || out_oe != $past(out_oe)) pins_only_by_lone : assert ($past(one_solo));
@@ -49,8 +55,15 @@
     if (x_mem & is_st & xa[8] & ~x_solo) own_page_only : assert (xa[7:4] == x_tid);
     if (x_mem & (is_ld | is_st) & own) no_sum_leaves_a_page : assert (xa[8:4] == {1'b1, x_tid});
     if (x_ok & y_tape) tape_only_by_lone : assert (x_solo);
+    if (x_ok & (y_pin | y_push | y_pull | y_irq | y_spawn)) shown_only_by_lone : assert (x_solo);
     if (x_ok & y_pin) pin_had_real_time : assert (pin_ok[x_tid]);
   end
+
+  // ---- a new thread meets nothing which an older one in its slot left on its way ----
+  always @(posedge clk) if (past & rst_n)
+    for (b = 0; b < N; b = b + 1)
+      if ($past(load[b])) newcomer_meets_nothing : assert (~(d_v & ~d_host & (d_tid == b[3:0])) &
+        ~(x_v & ~x_host & (x_tid == b[3:0])) & ~((m_v | m_yv) & ~m_copy & (m_tid == b[3:0])));
 
   // ---- 2. a family never vanishes unless its last thread halts or a host stops it ----
   (* anyconst *) reg [3:0] root;
@@ -65,12 +78,39 @@
   // ---- 3. a survivor is never removed by its own failed claim ----
   always @* if (rst_n)
     for (b = 0; b < N; b = b + 1)
-      if (solo[b] & ~h_stop) lone_never_dies : assert (~die[b]);
+      if (lone[b] & ~h_stop) lone_never_dies : assert (~die[b]);
 
-  // ---- no copy is removed without a failed claim, a cut or a host ----
+  // ---- a last guess which fails too keeps no pin change, and flips next from a level its wire really had ----
+  always @(posedge clk) if (past & rst_n)
+    for (b = 0; b < N; b = b + 1)
+      if (alive[b] && $past(refute[b] & ~lone[b])) begin
+        last_guess_dropped : assert (ctxs[b*CW+19+:2] == 2'b00);
+        real_level_back : assert (ctxs[b*CW+24] == $past(ctxs[b*CW+29]));
+      end
+
+  // ---- a thread stays in its family, copies join that of their parent, and any other new thread has one of its own ----
+  always @(posedge clk) if (past & rst_n)
+    for (b = 0; b < N; b = b + 1)
+      if (alive[b] | fill[b]) begin
+        if (!$past(load[b])) family_is_kept : assert (roots[b*4+:4] == $past(roots[b*4+:4]));
+        if ($past(load[b] & do_fork)) copy_joins : assert (roots[b*4+:4] == $past(roots[x_tid*4+:4]));
+        if ($past(load[b] & ~do_fork))
+          for (a = 0; a < N; a = a + 1)
+            if (a != b && (alive[a] | fill[a])) newcomer_is_alone : assert (roots[a*4+:4] != roots[b*4+:4]);
+      end
+
+  // ---- no copy is removed without a failed claim, a cut by a rival or a host who names it ----
   always @* if (rst_n)
     for (b = 0; b < N; b = b + 1)
-      if (die[b] & ~h_stop & ~(x_ok & y_cut)) no_false_kill : assert (refute[b]);
+      if (die[b]) no_false_kill : assert (refute[b] | (h_stop & h_wdata[b]) |
+                                          (x_ok & y_cut & (x_tid != b[3:0]) & (roots[b*4+:4] == roots[x_tid*4+:4])));
+
+  // ---- and a cut leaves no rival ----
+  reg [3:0] cutter;
+  always @(posedge clk) cutter <= x_tid;
+  always @(posedge clk)
+    if (past & rst_n)
+      if ($past(x_ok & y_cut & ~refute[x_tid] & ~h_stop)) cut_leaves_one : assert (lone[cutter]);
 
   // ---- of rivals that fail, all but one are removed at once ----
   always @* if (rst_n)
@@ -84,6 +124,9 @@
     if (past & rst_n)
       for (b = 0; b < N; b = b + 1)
         if ($past(h_stop & ~h_start & h_wdata[b])) stop_misses_none : assert (~alive[b] & ~fill[b]);
+
+  // ---- a failed claim meets its handler at a next port use ----
+  always @* if (rst_n & x_live & rf[x_tid] & (is_ev | y_fork | y_spawn | y_sync)) failure_is_told : assert (x_toh);
 
   // ---- a rewind which fails leaves play where it was ----
   always @(posedge clk)
@@ -101,8 +144,12 @@
     if (held_up & alive[held_tid]) copies_stop_tape : assert (hold[held_tid]);
 
   // ---- a host gets data memory within 3 clocks ----
+  reg host_waits;  // our own, as a property on `h_waits` alone holds for a chip which forgets a host
   reg [1:0] waited;
-  always @(posedge clk) waited <= {waited[0] & past, h_waits & rst_n};
+  always @(posedge clk) begin
+    host_waits <= rst_n & h_data & x_mem;
+    waited <= {waited[0] & past, host_waits & rst_n};
+  end
   always @* if (past & rst_n & waited[1]) host_gets_memory : assert (~x_mem);
 
   // ---- a ready thread gets its turn after at most N - 1 others, as no turn goes past one ----
@@ -124,9 +171,19 @@
 
   // ---- and turns come on every other clock at least, unless a host needs one ----
   reg gave;
-  wire lets = s_any & ~h_imem & ~h_reg & ~h_waits;
+  wire lets = s_any & ~h_imem & ~h_reg & ~host_waits;
   always @(posedge clk) gave <= rst_n & lets & ~s_go;
   always @* if (past & rst_n & gave & lets) turns_go_on : assert (s_go);
+
+  // ---- a fork held up by others stays on our chip's list until this thread runs again ----
+  reg [N-1:0] waits;  // a list of our own, as a property on `held` alone holds for a chip which forgets
+  always @(posedge clk)
+    for (b = 0; b < N; b = b + 1)
+      waits[b] <= rst_n & alive[b] & ((x_live & (x_tid == b[3:0])) ? (y_fork | y_spawn) & ~hurt & ~b_port & ~b_in & ~b_solo &
+                                      (busy | took | h_stop | (h_start & f_ok) | f_after) : waits[b]);
+  always @* if (past & rst_n)
+    for (b = 0; b < N; b = b + 1)
+      if (waits[b] & alive[b]) no_fork_forgotten : assert (held[b]);
 
   // ---- a start goes before any fork, and a held up fork after at most N - 1 others ----
   always @* if (rst_n & h_start) start_goes_first : assert (~do_fork & ~do_spawn & (h_took | busy | ~f_ok));
@@ -146,8 +203,22 @@
   always @(posedge clk) stood <= rst_n & sending & ~c_go;
   always @* if (past & rst_n & stood) copies_go_on : assert (c_go);
 
-  // ---- 4. fork fills only free slots ----
+  // ---- 4. fork fills only free slots, makes each of its copies and numbers these from 1 up ----
   always @* if (rst_n) fork_takes_free : assert ((load & (alive | fill)) == 0);
+  reg [4:0] made;
+  always @* begin
+    made = 5'd1;
+    for (b = 0; b < N; b = b + 1) made = made + {4'd0, load[b]};
+  end
+  always @* if (rst_n & (do_fork | do_spawn | h_took) & (f_n > 5'd1)) begin
+    all_copies_made : assert (made == f_n);
+    for (b = 0; b < N; b = b + 1)
+      if (load[b]) begin
+        number_in_range : assert (f_idx[b*4+:4] != 4'd0 & {1'b0, f_idx[b*4+:4]} < f_n);
+        for (a = 0; a < b; a = a + 1)
+          if (load[a]) numbers_differ : assert (f_idx[a*4+:4] != f_idx[b*4+:4]);
+      end
+  end
 
   // ---- a copy is exact, though its registers travel two at a time ----
   function [31:0] pair(input [CW-1:0] c, input integer r);
@@ -212,6 +283,7 @@
       if (fill[b]) begin
         copy_is_not_written : assert (~((m_v | m_yv) & ~m_copy & m_tid == b));
         copy_shares_time : assert (taped[b] == taped[from_tid]);
+        copy_saw_as_much : assert (seen[b] == seen[from_tid]);
         if (~from_spawn) copy_shares_root : assert (roots[b*4+:4] == roots[from_tid*4+:4]);
       end
   end

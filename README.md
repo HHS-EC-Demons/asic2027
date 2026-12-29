@@ -9,6 +9,7 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 | We tried | We saw |
 |---|---|
 | 33 protocols we had no program for, with our source frozen | 33 of 33 work, `docs/protocols.md` |
+| All 123 protocol decoders in sigrok's public library, reading pins of our chip | 136 of 136 cases agree word by word, `docs/catalogue.md` |
 | UART, SPI, I2C, USB, Ethernet, JTAG, SWD, PS/2 and CAN on four wires in any order, with name, wires and rate unknown | one program names 8,475 of 8,640 right, 164 get no name and 1 a wrong one, in cases a public lottery drew after this program was final, `docs/signals.md` |
 | Our chip inside a real FPGA at 60 MHz, on a public board | 22 of 23 checks pass, 14 of 14 drawings and 36 of 36 played senders of nine protocols get a right name, and Linux drivers take our chip for an EEPROM and two thermometers, `docs/board.md` |
 | 1,000 protocols drawn by a public lottery | 947 work in both roles, 50 stop at a timing limit, 3 are wrong, `docs/invented.md` |
@@ -18,9 +19,10 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 | Low speed USB and 10BASE-T Ethernet on chip | a keyboard, a host and a node which answers ping |
 | An SPI flash with answers prepared before a command ends | 11.49 MHz, against 2.84 MHz with one thread |
 | A proof for a run of any length with 4 threads | a copy with rivals never reaches a pin |
+| Our chip written a second time, in Hardcaml | proven equal to our Verilog and to our finished gates, for any input and from any state, `docs/hardcaml.md` |
 | Tiny Tapeout flow and precheck | pass at 60 MHz with 14 threads |
 
-Hide a signal from this chip in your browser at https://asic2027.netlify.app/lab.html, or read about [architecture](docs/architecture.md), [instructions](docs/isa.md), our [assembler](docs/assembler.md), [protocols](docs/protocols.md) and [benchmarks](docs/benchmarks.md) beside other designs.
+Hide a signal from this chip in your browser at https://asic2027.netlify.app/lab.html, make up a language for two of these chips at https://asic2027.netlify.app/lab.html#view=invent, or read about [architecture](docs/architecture.md), [instructions](docs/isa.md), our [assembler](docs/assembler.md), [protocols](docs/protocols.md), [benchmarks](docs/benchmarks.md) beside other designs and [mistakes](docs/mistakes.md) with what found each.
 
 ## Install
 
