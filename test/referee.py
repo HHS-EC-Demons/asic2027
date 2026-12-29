@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 WIRES = {f"{v}{i}": (v, i) for v in ("ui", "uo", "io") for i in range(8)}
+SPOILED = 5                                     # how often each case gets read again without one pulse
 
 
 def hexes(data):
@@ -673,6 +674,32 @@ def pick(raw, wires, rate):
     return b"".join(sum(b << i for i, b in enumerate(row)).to_bytes(n, "little") for row in zip(*cols))
 
 
+def without(data, wires, rnd):
+    """these samples again, but one wire misses one pulse"""
+    n, pulses = (len(wires) + 7) // 8, []
+    for i in range(len(wires)):
+        lane = data[i // 8::n].translate(bytes(b >> i % 8 & 1 for b in range(256)))
+        pulses.append([(i, *m.span()) for m in re.finditer(rb"\x00+|\x01+", lane)][1:-1])
+    i, start, end = rnd.choice(rnd.choice([p for p in pulses if p]))
+    out = bytearray(data)
+    for at in range(start * n + i // 8, end * n, n):
+        out[at] ^= 1 << i % 8
+    return bytes(out)
+
+
+def read(data, wires, rate, decoders):
+    """all these decoders say about samples"""
+    kind = f"binary:numchannels={len(wires)}:samplerate={int(rate)}"
+    ask = dict(capture_output=True, text=True, timeout=600)
+    with tempfile.TemporaryDirectory() as tmp:
+        pathlib.Path(tmp, "x.bin").write_bytes(data)
+        out = subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.bin", "-I", kind, "-P", decoders], **ask)
+        if "no attribute 'samplerate'" in out.stdout + out.stderr:      # only a session file tells a rate early
+            subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.bin", "-I", kind, "-o", f"{tmp}/x.sr"])
+            out = subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.sr", "-P", decoders], **ask)
+    return (out.stdout + out.stderr).splitlines()
+
+
 def judge(case, loud=False):
     name, module, which, rate, decoders, pattern, want = case
     rate, told = rate if isinstance(rate, tuple) else (rate, rate)
@@ -689,19 +716,18 @@ def judge(case, loud=False):
         wires = list(dict.fromkeys(re.findall(r"=((?:ui|uo|io|light)\d)\b", decoders)))
         for i, w in enumerate(wires):
             decoders = re.sub(rf"={w}\b", f"={i}", decoders)
-        pathlib.Path(tmp, "x.bin").write_bytes(pick(raw, wires, rate))
-        out = subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.bin", "-I",
-                              f"binary:numchannels={len(wires)}:samplerate={int(told)}", "-P", decoders],
-                             capture_output=True, text=True)
-        if "no attribute 'samplerate'" in out.stdout + out.stderr:      # only a session file tells a rate early
-            subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.bin", "-I",
-                            f"binary:numchannels={len(wires)}:samplerate={int(told)}", "-o", f"{tmp}/x.sr"])
-            out = subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.sr", "-P", decoders],
-                                 capture_output=True, text=True)
-    lines = (out.stdout + out.stderr).splitlines()
-    got = [next(filter(None, m.groups())) for m in (re.match(pattern, x) for x in lines) if m]
+    data, rnd = pick(raw, wires, rate), random.Random(name)
+
+    def words(said):
+        return [next(filter(None, m.groups())) for m in (re.match(pattern, x) for x in said) if m]
+    lines = read(data, wires, told, decoders)
+    got = words(lines)
     ok = agree(got, want) and bool(ran) and ran[0].startswith("TESTS=") and ran[0].endswith(" FAIL=0")
-    head = f"{ran and ran[0]}, {len(raw) // 3} samples, {len(lines)} lines, {sum(w is not ... for w in want)} words"
+    noticed = sum(not agree(words(read(without(data, wires, rnd), wires, told, decoders)), want)
+                  for _ in range(SPOILED)) if ok else 0
+    ok = ok and noticed > 0                     # a case which never fails shows nothing
+    head = f"{ran and ran[0]}, {len(raw) // 3} samples, {len(lines)} lines, {sum(w is not ... for w in want)} words, " \
+           f"{noticed} of {SPOILED} missing pulses noticed"
     if ok and not loud:
         return ok, name, [head]
     if loud or not got:
