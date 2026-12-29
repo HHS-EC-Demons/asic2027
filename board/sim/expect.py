@@ -8,6 +8,7 @@ usage expect.py part parts out.csv
       expect.py align, tells how long our chip hears silence before our levels begin
       expect.py fits n, whether levels which this simulation makes itself give same words as those of our player
       expect.py table lottery.csv parts of all tasks
+      expect.py why play frames parts of all tasks, plays names which no edge explains as in our blind test, while a host reads later
       expect.py check part parts, then delays of both real pins if not 01/01, or chance for a delay by chance of each edge
       expect.py again bench.log, plays levels which a board heard for each device whose answer differed, and compares words
 """
@@ -23,6 +24,7 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
@@ -160,17 +162,35 @@ def others(some):
     return out
 
 
+def after(case, row):
+    """whether a name came only after an end of these levels"""
+    return bool(row["ms"]) and float(row["ms"]) * 60000 > case.clocks - lottery.FIRST
+
+
 def is_cut(case, was):
-    """whether a name of our blind test came only after an end of these levels"""
-    return not case.row["answer"] and bool(was["ms"]) and float(was["ms"]) * 60000 > case.clocks - lottery.FIRST
+    """whether this end alone may change a name of our blind test"""
+    return after(case, case.row) or not case.row["answer"] and after(case, was)
+
+
+def cause(case, was, others):
+    """why a name is another one than in our blind test, if a play without late falls or with levels as sent agrees until its levels end"""
+    def agrees(row):
+        return row["answer"] == was["answer"] or not row["answer"] and after(case, was)
+    if is_cut(case, was):
+        return "cut"
+    return "late falls" if agrees(others.get("11/11", case.row)) else "close edges" if agrees(others.get("exact", case.row)) else "other"
+
+
+def as_sent(case):
+    """levels of our blind test, and clocks of all"""
+    kind, seed = case.row["kind"], int(case.row["seed"])
+    return lottery.cases.case({"ethernet": "eth"}.get(kind, kind), seed, case.row["start"] != "rest", case.row["free"] == "noise", 40, seed % 2)[:2]
 
 
 def exact(case):
     """an answer to levels as sent, where our player moves no close edges apart and no fall is late"""
-    kind, seed = case.row["kind"], int(case.row["seed"])
-    at, *_ = lottery.cases.case({"ethernet": "eth"}.get(kind, kind), seed, case.row["start"] != "rest", case.row["free"] == "noise", 40, seed % 2)
     levels, was = [], lottery.rest(case)
-    for clock, level in at:
+    for clock, level in as_sent(case)[0]:
         if clock < case.clocks - lottery.FIRST and level & 15 != was:
             was = level & 15
             levels.append((clock + lottery.FIRST + 1, was))
@@ -217,6 +237,7 @@ def table(out, files):
     new = new or {key(r): r for r in lottery.rows(checks.asset("lottery.csv").decode())}
     assert len(new) == len(old) == 8640 and new.keys() == old.keys(), len(new)
     kinds, unnamed = [*dict.fromkeys(k[0] for k in old), None], {k: lottery.made([r])[0] for k, r in new.items() if not r["answer"]}
+    apart = {k: (c := unnamed.get(k) or lottery.made([r])[0], cause(c, old[k], more[k])) for k, r in new.items() if r["answer"] != old[k]["answer"]}
     print("kind, cases, right, no name, wrong, of no name cut at 4096 entries, before right, no name, wrong")
     for kind in kinds:
         mine = [k for k in old if kind in (None, k[0])]
@@ -225,20 +246,16 @@ def table(out, files):
         cut = sum(k in unnamed and len(unnamed[k].entries) == 3 * lottery.MOST for k in mine)
         print(kind or "all", len(mine), *(now[v] for v in ("right", "no name", "wrong")), cut, *(was[v] for v in ("right", "no name", "wrong")))
     print("\ncases with another name than before, and why")
-    why = collections.Counter()
-    for k in old:
-        r, o = new[k], old[k]
-        if r["answer"] != o["answer"]:
-            cause = "cut" if k in unnamed and is_cut(unnamed[k], o) else "late falls" if more[k].get("11/11", r)["answer"] == o["answer"] \
-                else "close edges" if more[k].get("exact", r)["answer"] == o["answer"] else "other"
-            why[k[0], cause] += 1
-            if cause != "cut":
-                print(cause, *k, "now", r["verdict"], r["ms"], r["answer"], "before", o["verdict"], o["ms"], o["answer"])
+    for k, (case, why) in apart.items():
+        if why != "cut":
+            print(why, *k, *(f"{w} {q['ms']} {q['answer'] or 'no name'}," for w, q in (("now", new[k]), ("before", old[k]))),
+                  *(f"{p} {q['ms']} {q['answer'] or 'no name'}," for p, q in more[k].items() if p in ("11/11", "exact")),
+                  f"levels end at {(case.clocks - lottery.FIRST) / 60000:.3f}")
     for kind in kinds:
         print(kind or "all", {c: n for c in ("cut", "late falls", "close edges", "other")
-                              if (n := sum(v for (w, x), v in why.items() if x == c and kind in (None, w)))})
-    apart = sorted(float(r["ms"]) - float(old[k]["ms"]) for k, r in new.items() if r["answer"] and r["answer"] == old[k]["answer"])
-    print("ms of a name against before", [round(apart[int(q * (len(apart) - 1))], 3) for q in (0, .01, .1, .5, .9, .99, 1)])
+                              if (n := sum(why == c and kind in (None, k[0]) for k, (_, why) in apart.items()))})
+    sooner = sorted(float(r["ms"]) - float(old[k]["ms"]) for k, r in new.items() if r["answer"] and r["answer"] == old[k]["answer"])
+    print("ms of a name against before", [round(sooner[int(q * (len(sooner) - 1))], 3) for q in (0, .01, .1, .5, .9, .99, 1)])
     print("\nkind, then cases whose words change with real pins", *lottery.PINS[1:], "and cases whose name changes with any")
     for kind in kinds:
         mine = [(new[k], more[k]) for k in old if kind in (None, k[0])]
@@ -256,6 +273,48 @@ def table(out, files):
         for k in old:
             file.writerow(new[k] | {"pins": lottery.PINS[0]})
             file.writerows(more[k][p] for p in lottery.PINS if p in more[k])
+
+
+LATER = range(0, 192, 12)       # clocks by which a host reads later, which takes 192 for each read
+
+
+def blind(task):
+    """a name in ms for levels of a case as our blind test plays these, or while its host begins to read so many clocks later"""
+    exe, frames, row, later = task
+    at, end = as_sent(lottery.made([row])[0])
+    with tempfile.NamedTemporaryFile() as f:
+        f.write(b"".join(struct.pack("<2I", *change) for change in at))
+        f.flush()
+        out = subprocess.run([exe, frames, f.name, str(end), "1"], env={"LATER": str(later)}, capture_output=True, text=True, check=True).stdout
+    words = [(int(t), int(w, 16)) for t, w in (row.split() for row in out.splitlines() if row[0].isdigit())]
+    answer, _ = lottery.readers.READERS["nine"].read([w for _, w in words])
+    return (f"{words[1][0] / 60000:.3f}", lottery.readers.told([answer])) if answer else ("", "")
+
+
+def why(exe, frames, files):
+    """each case whose other name no edge explains, in our blind test's own player with its own levels, but with another clock of a host's reads"""
+    others, bad = collections.defaultdict(dict), 0
+    for name in files:
+        for r in csv.DictReader(open(name)):
+            others[key(r)][r["pins"]] = r
+    with multiprocessing.Pool(os.cpu_count()) as pool:
+        for row in lottery.rows(checks.asset("lottery.csv").decode()):
+            was = before()[key(row)]
+            if row["answer"] == was["answer"]:
+                continue
+            case = lottery.made([row])[0]
+            if cause(case, was, others[key(row)]) != "other":
+                continue
+            names = pool.map(blind, [(exe, frames, row, later) for later in LATER])
+            assert names[0] == (was["ms"] and f"{float(was['ms']):.3f}", was["answer"]), (names[0], was)
+            end = (case.clocks - lottery.FIRST) / 60000
+            same = [int(later) for later, (ms, answer) in zip(LATER, names) if not (ms and float(ms) < end)]
+            bad += not same and not row["answer"]
+            print("why", *key(row), "before", was["ms"], was["answer"], "| here", row["ms"], row["answer"] or "no name", "with exact levels",
+                  *(others[key(row)].get("exact", {}).get(k, "") or "-" for k in ("ms", "answer")), f"| levels end at {end:.3f}",
+                  "| no name until then in our blind test too if its host reads later by", same, "|",
+                  *(f"{later} {ms or '-'} {answer or 'no name'}," for later, (ms, answer) in zip(LATER, names)), flush=True)
+    return int(bad > 0)
 
 
 def check(share):
@@ -323,7 +382,8 @@ def aligned(case, pins):
     for what, one, two in zip(("words", "levels"), usual, own(case, levels, late)):
         one, two = one[:4090], two[:4090]       # our recorder is full at 4096, and up to 4 of these are older than a case
         at = next((i for i, (a, b) in enumerate(zip(one, two)) if a != b), min(len(one), len(two)))
-        assert one == two, (*(case.row[k] for k in KEY), pins, late, what, len(one), len(two), "from", at, one[max(0, at - 2):at + 4], two[max(0, at - 2):at + 4])
+        near = slice(max(0, at - 2), at + 4)
+        assert one == two, (*(case.row[k] for k in KEY), pins, late, what, len(one), len(two), "from", at, one[near], two[near])
     return recorder, late
 
 
@@ -411,6 +471,8 @@ if __name__ == "__main__":
         sys.exit(again(more[0]))
     elif what == "table":
         table(more[0], more[1:])
+    elif what == "why":
+        sys.exit(why(more[0], more[1], more[2:]))
     elif what == "pins":
         play(others, lottery.rows(checks.asset("lottery.csv").decode()), int(more[0]), int(more[1]), more[2])
     elif what == "base":
