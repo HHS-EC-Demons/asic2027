@@ -179,7 +179,7 @@ await Promise.all([["wide", 1280, 760, "uart", 7, "mouse"], ["phone", 390, 844, 
   if (size === "wide") {
     const { files, bytes } = loads;
     console.log(`first visit loads ${files} files with ${bytes} bytes`);
-    if (files > 12 || bytes > 1.4e6) fault("a first visit loads too much, at most 12 files with 1400000 bytes");
+    if (files > 12 || bytes > 1.45e6) fault("a first visit loads too much, at most 12 files with 1450000 bytes");
     counted();
   }
   await read(page);

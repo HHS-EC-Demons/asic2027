@@ -17,7 +17,7 @@ import { INSIDE, KINDS, THINGS } from "./things.js";
 import { ROW, SITE } from "./unpack.js";
 import { View } from "./view.js";
 
-// our whole board, inspect.css puts our loading chip at its place in both
+// our whole board, inspect.css puts our loading board at its place in both
 const HOME = { wide: shot([0.5, 0, 1.3], [33.5, -13, 47], 39, 0.6, 0), tall: shot([-1, 0, 0], [30, -95, 46], 50, 0.6, 0) };
 // how our camera looks at one part and at our open chip, how near it comes, and how large letters of a name and of its sentence are for a part of SIZE
 const WAYS = {

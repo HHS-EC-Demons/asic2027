@@ -54,89 +54,34 @@ button:active, .button:active { transform: scale(0.97); }
 noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight: 600; }
 #load { display: none; }
 
-/* our chip without its lid, seen by our first camera in shots.js, so our 3D one comes at this place, --s is one unit of our board there,
-   paint fills its die and seeps out below it as more of our page is here, then our 3D one pours this over our whole board,
-   light runs around its legs without an end, fast on its far side where nobody sees it, and is on each other side from this share of a lap on,
-   and gold legs tell how much is here too, loading.js sets --done */
+/* our board at night until all is here, test/still.mjs draws it as each page's first camera sees it, so our 3D one comes at this very place,
+   its upper half has no lamp on and its lower half shows only what light changes, an edge of light goes from lamp to lamp over these,
+   and loading.js sets --lamps, how many of our 14 are on */
 .loading #load {
-  --u: min(100lvh, 62.5vw); --s: calc(var(--u) * 0.0598287); --w: 5; --d: 5; --h: 0.3;
-  --n: 16; --m: 16; --pitch: 0.28; --gap: 0; --reach: 0.92; --tail: 3; --lap: 1.25s; --right: 0.1; --near: 0.4; --left: 0.7;
-  --em: 1.3; --mid: -2.7; --line: 8.1; --round: 0deg;
-  position: fixed; left: 50%; top: 50lvh; z-index: 3; display: block; transform-style: preserve-3d;
-  transform: perspective(calc(var(--u) * 1.41196)) rotateX(55deg) rotateZ(-18deg) translate3d(calc(var(--s) * 1.7), calc(var(--s) * -2.3), 0);
-  /* drawn by lens.js at its first moment and seen from above, 12.4 units wide, our die is in its middle */
-  --paint: url("data:image/webp;base64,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");
+  --u: min(100lvh, 62.5vw); --night: url("night-wide.webp"); --way: 90deg; --across: 1; --down: 0; --from: 0.372; --lamp: 0.0333; --soft: 3.5%;
+  position: fixed; left: calc(50% - var(--u) * 0.5); top: calc(50lvh - var(--u) * 0.3); width: calc(var(--u) * 1.15); height: calc(var(--u) * 0.66); z-index: 3; display: block;
 }
 @media (max-aspect-ratio: 17/20) {
-  .loading #load {
-    --u: min(100lvh, 217.4vw); --s: calc(var(--u) * 0.0456277); --em: 1.15; --mid: 0; --line: 7.4; --round: -90deg;
-    transform: perspective(calc(var(--u) * 1.07225)) rotateX(48deg) rotateZ(-5deg) translate3d(calc(var(--s) * -0.3), calc(var(--s) * -3.8), 0);
-  }
+  .loading #load { --u: min(100lvh, 217.4vw); --night: url("night-tall.webp"); --way: 180deg; --across: 0; --down: 1; --from: 0.182; --lamp: 0.0279; left: calc(50% - var(--u) * 0.36); width: calc(var(--u) * 0.78); height: calc(var(--u) * 0.53); }
 }
+/* its sides run out into our page */
+#load::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--board), #0000 9% 91%, var(--board)), linear-gradient(var(--board), #0000 9% 91%, var(--board)), var(--night) 0 0 / 100% 200%; }
+#load i, #load i::before { --side: 1; position: absolute; inset: 0; will-change: transform; --go: calc((var(--from) + var(--lamp) * var(--lamps, 0) - 1) * 100%); transform: translate(calc(var(--go) * var(--across) * var(--side)), calc(var(--go) * var(--down) * var(--side))); transition: transform 0.3s var(--out); }
+#load i { overflow: hidden; -webkit-mask: linear-gradient(var(--way), #000 calc(100% - var(--soft)), #0000); mask: linear-gradient(var(--way), #000 calc(100% - var(--soft)), #0000); }
+#load i::before { --side: -1; content: ""; background: var(--night) 0 100% / 100% 200%; }
+/* our next lamp blinks until another file is here */
+#load:not(.full) i, #load:not(.full) i::before { animation: blink 0.5s ease-in-out infinite alternate; }
+@keyframes blink { to { translate: calc(var(--lamp) * 100% * var(--across) * var(--side)) calc(var(--lamp) * 100% * var(--down) * var(--side)); } }
+#load.full i, #load.full i::before { --go: var(--soft); }
 
-#load::before {
-  content: ""; position: absolute; left: calc(var(--s) * -6.2); top: calc(var(--s) * -6.2); width: calc(var(--s) * 12.4); height: calc(var(--s) * 12.4); will-change: transform;
-  background: var(--paint) 0 0 / 100% 100%; transform: rotateZ(var(--round)) scale(calc(0.6 + 0.4 * var(--done, 0))); transition: transform 0.8s var(--out);
-}
-
-/* our word lies in front of it like all words on our board, and sinks once all is here */
-#load b { position: absolute; left: calc(var(--s) * var(--mid)); bottom: calc(var(--s) * var(--line) * -1); color: var(--silk); font: 700 calc(var(--s) * var(--em))/0.76 var(--font); letter-spacing: 0.01em; white-space: nowrap;
-  text-shadow: 0 0.03em #a9b8ad, 0 0.06em #6f8176; transform-origin: 50% 100%; transform: translateX(-50%); transition: transform 0.12s var(--out); }
+/* our word stands below our board and sinks once all is here */
+#load b { --x: 0.545; --y: 0.55; position: absolute; left: calc(var(--u) * var(--x)); top: calc(var(--u) * var(--y)); font: 600 calc(var(--u) * 0.036)/1 var(--font); letter-spacing: 0.02em; white-space: nowrap; transform-origin: 50% 100%; transform: translateX(-50%); transition: transform 0.12s var(--out); }
+@media (max-aspect-ratio: 17/20) { #load b { --x: 0.36; --y: 0.38; } }
 #load.full b { transform: translateX(-50%) scaleY(0); }
 
-/* its body with two sides that a visitor sees */
-#load u, #load > u::before, #load > u::after { content: ""; position: absolute; left: 0; top: 0; width: calc(var(--s) * var(--w)); height: calc(var(--s) * var(--h)); transform-origin: 0 0; background: #0d1210; text-decoration: none; }
-#load > u { left: calc(var(--s) * var(--w) / -2); top: calc(var(--s) * var(--d) / -2); height: calc(var(--s) * var(--d)); transform-style: preserve-3d; transform: translateZ(calc(var(--s) * var(--h))); background: #1c211e; }
-#load > u::before { top: 100%; transform: rotateX(-90deg); }
-#load > u::after { width: calc(var(--s) * var(--d)); transform: rotateZ(90deg) rotateX(-90deg); background: #161b19; }
-
-/* its open face with gold fingers around a gold floor, all of this turns for a tall window */
-#load u u {
-  height: 100%; transform-origin: 50% 50%; transform: rotateZ(var(--round)); --bar: #7a5418;
-  background:
-    linear-gradient(165deg, #4a320e, #8a6120) 50% 50% / 86% 50% no-repeat,
-    repeating-linear-gradient(90deg, #0000 0 1.7%, var(--bar) 0 3.9%, #0000 0 5.6%) 50% 0 / 89.6% 23.5% no-repeat, repeating-linear-gradient(90deg, #0000 0 1.7%, var(--bar) 0 3.9%, #0000 0 5.6%) 50% 100% / 89.6% 23.5% no-repeat,
-    repeating-linear-gradient(#0000 0 2.2%, var(--bar) 0 4%, #0000 0 6.25%) 0 50% / 5.5% 60% no-repeat, repeating-linear-gradient(#0000 0 2.2%, var(--bar) 0 4%, #0000 0 6.25%) 100% 50% / 5.5% 60% no-repeat;
-}
-/* gold wires stand around its die like rays */
-#load u u::before { content: ""; position: absolute; inset: 25% 7%; background: repeating-conic-gradient(from 1deg, #ffc05a 0 0.9deg, #0000 0 5.625deg); }
-/* its die with three memories, and paint runs over it from left to right */
-#load u u u {
-  inset: 36% 16%; width: auto; height: auto; transform: none; overflow: hidden;
-  background: linear-gradient(#0d2a33 0 0) 3% 96% / 23% 25% no-repeat, linear-gradient(#0d2a33 0 0) 97% 96% / 14% 25% no-repeat, linear-gradient(#0d2a33 0 0) 97% 4% / 14% 25% no-repeat, linear-gradient(#1f4a55, #14343f);
-}
-#load u u u::before {
-  inset: 0 -30% 0 0; background: var(--paint) calc(var(--s) * -4.5) calc(var(--s) * -5.5) / calc(var(--s) * 12.4) calc(var(--s) * 12.4); will-change: transform;
-  -webkit-mask: linear-gradient(90deg, #000 77%, #0000); mask: linear-gradient(90deg, #000 77%, #0000);
-  transform: translateX(calc((var(--done, 0) - 1) * 100%)); transition: transform 0.4s var(--out);
-}
-
-/* legs on its far, right, near and left side, far ones are hidden, so gold starts on its right side and ends on its left one */
-#load i {
-  --turn: 0deg; --at: 0; --legs: var(--n); --half: calc(var(--d) / 2); --all: calc(var(--n) + 2 * var(--m)); --from: 0.9; --long: calc(var(--s) * var(--pitch) * var(--legs));
-  position: absolute; left: calc(var(--long) / -2); bottom: 0; width: var(--long); height: calc(var(--s) * var(--reach)); overflow: hidden; background: #2a5e42;
-  transform-origin: 50% 100%; transform: rotateZ(var(--turn)) translate3d(0, calc(var(--s) * -1 * (var(--half) + var(--gap))), calc(var(--s) * var(--h) * 0.15));
-  -webkit-mask: linear-gradient(90deg, #0000 28%, #000 0 72%, #0000 0) 0 0 / calc(100% / var(--legs)) 100%;
-  mask: linear-gradient(90deg, #0000 28%, #000 0 72%, #0000 0) 0 0 / calc(100% / var(--legs)) 100%;
-}
-#load i:nth-of-type(even) { --legs: var(--m); --half: calc(var(--w) / 2); }
-#load i:nth-of-type(2) { --turn: 90deg; --at: var(--right); --from: 0; }
-#load i:nth-of-type(3) { --turn: 180deg; --at: var(--near); --from: calc(var(--m) / var(--all)); }
-#load i:nth-of-type(4) { --turn: 270deg; --at: var(--left); --from: calc((var(--m) + var(--n)) / var(--all)); }
-#load i::before, #load i::after { content: ""; position: absolute; inset: 0; will-change: transform; }
-#load i::before { background: var(--gold); transform-origin: 0 50%; transform: scaleX(clamp(0, (var(--done, 0) - var(--from)) * var(--all) / var(--legs), 1)); transition: transform 0.25s var(--out); }
-#load i::after {
-  right: auto; width: calc(var(--s) * var(--tail)); background: linear-gradient(90deg, #ffb43a00, #ffb43a 60%, #fff3d6);
-  transform: translateX(-100%); animation: run var(--lap) linear infinite; animation-delay: calc(var(--lap) * (var(--at) - 1));
-}
-/* light passes one side in this share of a whole lap, which is its way there and its own length by all of its way */
-#load i:first-of-type::after { animation-name: pass; }
-@keyframes pass { 14%, to { transform: translateX(var(--long)); } }
-@keyframes run { 41%, to { transform: translateX(var(--long)); } }
-
-/* no light runs for calm visitors, only our paint breathes while gold legs come */
-@keyframes breathe { from { opacity: 0.55; } }
+/* no light moves for calm visitors, all of it only breathes */
+@keyframes breathe { from { opacity: 0.6; } }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
-  #load::before { animation: breathe 1.6s ease-in-out infinite alternate !important; }
+  #load:not(.full) i { animation: breathe 1.6s ease-in-out infinite alternate !important; }
 }

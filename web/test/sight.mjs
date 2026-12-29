@@ -51,7 +51,7 @@ async function compare(places) {
   return out;
 }
 
-// paint leaves our die once our page is loaded, covers more and more, and what stays is our own picture, but a slow computer like this one gets none, so here we ask for it
+// paint leaves our die once our page is loaded, covers more and more of our first picture, and what stays is our own one, but a slow computer like this one gets no paint, so here we ask for it
 async function wash(shares) {
   const { stage } = document.getElementById("scene"), { renderer, canvas: { width, height } } = stage, gl = renderer.getContext();
   Object.assign(stage, { scroll: 0, pose: null });
@@ -63,10 +63,10 @@ async function wash(shares) {
     gl.readPixels(0, 0, width, height, gl.RGBA, gl.UNSIGNED_BYTE, dots);
     return dots;
   };
-  const plain = picture(1), covered = shares.map((wet) => {
+  const plain = picture(1), first = picture(0), covered = shares.map((wet) => {
     const dots = picture(wet);
     let n = 0;
-    for (let i = 0; i < dots.length; i += 4) n += dots[i] + dots[i + 1] + dots[i + 2] > 70; // brighter than bare ground
+    for (let i = 0; i < dots.length; i += 4) n += Math.abs(dots[i] - first[i]) + Math.abs(dots[i + 1] - first[i + 1]) + Math.abs(dots[i + 2] - first[i + 2]) > 40;
     return n / (width * height);
   });
   return { covered, same: picture(1).every((v, i) => v === plain[i]) };
@@ -86,9 +86,9 @@ await Promise.all([[960, 600], [390, 844]].map(async ([width, height]) => {
     sum = sum.map((n, i) => n + [some, every][i][1]);
   }
   console.log(`${name} draws ${(sum[0] / sum[1] * 100).toFixed(1)} percent of all triangles`);
-  const { covered, same } = await page.evaluate(wash, [0, 0.06, 0.12, 0.2, 0.4, 1]);
-  console.log(`${name}, paint covers ${covered.map((v) => (v * 100).toFixed(0)).join(", ")} percent`);
-  if (covered[0] < 0.005 || covered[0] > 0.25 || [1, 2, 3].some((i) => covered[i] < covered[i - 1] * 1.1) || covered[4] < covered[5] * 0.8 || !same) fault(`${name} has no wash from our die to our whole board`);
+  const { covered, same } = await page.evaluate(wash, [0.01, 0.06, 0.12, 0.2, 0.4, 1]);
+  console.log(`${name}, paint covers ${covered.map((v) => (v * 100).toFixed(1)).join(", ")} percent`);
+  if (covered[0] > 0.01 || covered[1] < 0.005 || [2, 3, 4].some((i) => covered[i] < covered[i - 1] * 1.1) || covered[4] < covered[5] * 0.8 || !same) fault(`${name} has no wash from our die to our whole board`);
 }));
 await browser.close();
 end("nothing out of view is drawn, and no picture misses anything");

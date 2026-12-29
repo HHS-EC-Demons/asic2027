@@ -4,7 +4,7 @@ import { paper } from "./paper.js";
 import { clamp, mix } from "./shots.js";
 
 const LEVELS = 5;
-const START = 3.4; // paint around our die while our page loads, in units of our board, base.css shows a picture of it
+const START = -0.8; // paint begins below our die, so none of it shows while our page loads
 const LIGHT = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat }; // small dots, bright colours
 const WHOLE = new THREE.Vector4(1, 1, 1, 1);
 const VERTEX = "out vec2 at; void main() { at = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -29,7 +29,7 @@ const FINAL = `in vec2 at; out vec4 ink;
   const float START = ${START.toFixed(1)};
   uniform sampler2D sharp, depth, glow, l0, l1, l2, l3;
   uniform vec2 size; uniform vec4 part; uniform float near, far, focus, open, shine, edges;
-  uniform sampler2D noise; uniform mat4 back; uniform vec3 eye, wash;
+  uniform sampler2D noise; uniform mat4 back; uniform vec3 eye, wash; uniform float power;
   // a dot with its weight, so a bright one never wins over its dark neighbours
   vec4 tame(vec2 p) {
     vec3 c = texture(sharp, clamp(p, 0.5 / size, part.zw)).rgb;
@@ -87,7 +87,7 @@ const FINAL = `in vec2 at; out vec4 ink;
     vec2 one = q / 1.5, spot = floor(one);
     vec4 any = texelFetch(noise, ivec2(spot * vec2(37.0, 53.0)) & 127, 0);
     float size_ = 0.03 + 0.22 * any.a * any.a * any.a, away = length(one - spot - 0.3 - any.xy * 0.4) - size_;
-    return any.z > 0.45 && ahead > -reach * any.x - 0.2 ? smoothstep(0.02, -0.02, away) * (0.55 + 0.6 * smoothstep(-0.09, 0.0, away)) : 0.0;
+    return any.z > 0.45 && ahead > -reach * any.x - 0.2 ? (1.0 - smoothstep(-0.02, 0.02, away)) * (0.55 + 0.6 * smoothstep(-0.09, 0.0, away)) : 0.0;
   }
   void main() {
     vec2 own = min(at * part.xy, part.zw);
@@ -96,7 +96,7 @@ const FINAL = `in vec2 at; out vec4 ink;
     float blur = clamp(abs(z - focus) / z * open - 0.12, 0.0, 1.0) * 4.0;
     // our picture comes in three layers of paint, a pale one, one without details and a sharp one
     bool wet = wash.z < 40.0;
-    vec2 q; vec3 p_, in_; float away, bare, air;
+    vec2 q; vec3 p_, in_; float away, bare, air, night;
     if (wet) {
       p_ = place(d);
       q = p_.xz + p_.y * vec2(0.35, 0.2); // so paint on a wall is more than stripes
@@ -105,7 +105,10 @@ const FINAL = `in vec2 at; out vec4 ink;
       vec2 side = abs(p_.xz); // our chip itself is there from our start
       bare = p_.y < 0.02 || max(side.x, side.y) > 3.46 || min(side.x, side.y) > 2.56 ? 1.0 : 0.0;
       air = d < 0.99999 ? 1.0 : 1.0 - smoothstep(0.0, 2.5, length(max(side - vec2(16.0, 10.0), 0.0))); // little paint falls beside our board
-      blur = max(blur, bare * (in_.z > 0.0 ? 2.0 - in_.z : 2.0 + clamp(1.0 - in_.y * 0.25, 0.0, 1.0) * 2.0));
+      blur = max(blur, bare * smoothstep(0.0, 0.3, in_.x) * (in_.z > 0.0 ? 2.0 - in_.z : 2.0 + clamp(1.0 - in_.y * 0.25, 0.0, 1.0) * 2.0));
+      // until paint comes a spot of light lies on our chip, and our row of lamps lights a strip of its own
+      vec2 row = vec2(max(side.x - 4.1, 0.0), p_.z - 6.0);
+      night = air * max(pow(1.0 - smoothstep(0.1, 1.0, length(p_.xz - vec2(0.0, 1.5)) / 9.5), 1.3), mix(0.6, 1.0, power) * exp(-dot(row, row) * 2.2));
     }
     vec3 c = edges > 0.5 && blur < 1.0 ? smoothed(own) : texture(sharp, own).rgb;
     if (blur > 0.0) {
@@ -129,11 +132,12 @@ const FINAL = `in vec2 at; out vec4 ink;
       float dense = 0.2 + 0.44 * pool.b + 0.45 * rim.x + 0.16 * tide + (tooth.a - 0.5) * 0.14;
       // legs of our chip are gold while our page loads
       float light = dot(c, vec3(0.3, 0.6, 0.1));
-      if (bare < 0.5 && max(abs(p_.x), abs(p_.z)) > 2.52) c = mix(c, vec3(1.0, 0.68, 0.22) * (0.35 + light * 0.9), young);
-      // a place without paint is as dark as our page while it loads, then as air around our board
-      vec3 none = mix(c, mix(shown(vec3(0.00121, 0.00605, 0.00335)), vec3(0.0157, 0.0706, 0.0431), young), bare);
+      if (bare < 0.5 && max(abs(p_.x), abs(p_.z)) > 2.52) c = mix(c, vec3(1.0, 0.68, 0.22) * (0.35 + light * 0.9), young * power);
+      // beyond this light all is as dark as our page while it loads, then as air around our board
+      vec3 dark = mix(shown(vec3(0.00121, 0.00605, 0.00335)), vec3(0.0157, 0.0706, 0.0431), young), none = mix(c, mix(dark, c, night), bare);
+      dark = mix(c, dark, bare);
       float new_ = wash.x - START, over = bare > 0.5 ? 1.0 : 0.4 * smoothstep(0.0, 0.8, new_ * 2.0 - away + (pool.b - 0.5) * 1.5); // paint has to get over our chip first
-      vec3 pale = mix(none, none * (1.0 - dense * 0.5) + pigment * (dense + source * 0.5), air * max(over, source));
+      vec3 pale = mix(none, dark * (1.0 - dense * 0.5) + pigment * (dense + source * 0.5), air * max(over, source));
       vec3 full = max(mix(vec3(light), c, 1.3), 0.0) * (0.92 + (tooth.a - 0.5) * 0.3) + pigment * (0.05 + 0.10 * pool.b + 0.42 * rim.y) * air * bare;
       none = mix(none, pigment, drops(p_.xz, in_.x, min(4.0, new_ * 2.0)) * bare * air * 0.75);
       c = mix(mix(mix(none, pale, on.x), full, on.y), c + pigment * 0.3 * rim.z * air * bare, on.z);
@@ -156,7 +160,7 @@ export class Lens {
     this.final = pass(FINAL, {
       sharp: null, depth: null, glow: null, l0: null, l1: null, l2: null, l3: null,
       size: new THREE.Vector2(), part: this.part, near: 0.1, far: 100, focus: 10, open: 1, shine: 0.5, edges: 0,
-      noise: paper(), back: new THREE.Matrix4(), eye: new THREE.Vector3(), wash: new THREE.Vector3(),
+      noise: paper(), back: new THREE.Matrix4(), eye: new THREE.Vector3(), wash: new THREE.Vector3(), power: 1,
     });
     const shape = new THREE.BufferGeometry();
     shape.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -213,8 +217,8 @@ export class Lens {
     this.renderer.render(this.sheet, this.eye);
   }
 
-  // wet tells how far paint has run over our picture, from 0 to 1, where all of it is there
-  render(scene, camera, { focus, open, shine, wet = 1 }) {
+  // wet tells how far paint has run over our picture, from 0 to 1, where all of it is there, and power how much light is on before
+  render(scene, camera, { focus, open, shine, wet = 1, power = 1 }) {
     const { renderer, down, up, half, glow, final } = this;
     renderer.setRenderTarget(this.main);
     renderer.render(scene, camera);
@@ -233,12 +237,12 @@ export class Lens {
       glow.uniforms.texel.value.set(1 / wide.width, 1 / wide.height);
       this.pass(glow, up[i]);
     }
-    const set = { near: camera.near, far: camera.far, focus, open, shine };
+    const set = { near: camera.near, far: camera.far, focus, open, shine, power };
     for (const [k, v] of Object.entries(set)) final.uniforms[k].value = v;
-    const { back, eye, wash } = final.uniforms, run = (from, late, pace) => mix(from, 24, 1 - (1 - clamp((wet - late) * pace)) ** 1.5);
+    const { back, eye, wash } = final.uniforms, run = (from, late, pace, by = 1.5) => mix(from, 24, 1 - (1 - clamp((wet - late) * pace)) ** by);
     back.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
     eye.value.copy(camera.position);
-    if (wet < 1) wash.value.set(run(START, 0, 1.25), run(-0.8, 0.05, 1.14), run(-3, 0.12, 1.136));
+    if (wet < 1) wash.value.set(run(START, 0, 1.25, 1.8), run(START, 0.05, 1.14), run(-3, 0.12, 1.136));
     else wash.value.setScalar(100);
     this.pass(final, null);
   }

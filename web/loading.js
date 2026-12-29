@@ -1,11 +1,12 @@
-// our chip stands in for a page until all of it is here, base.css draws it, and until then nothing else can be used
+// our board stands in for a page until all of it is here, base.css shows it, and until then nothing else can be used
 const PATIENCE = 15000; // milliseconds without any news until our page opens anyway, over a picture if it has one
 const LONGEST = 5000; // for which a picture may keep it closed
-const FULL = 150; // until a visitor has seen all legs lit
-const LEAST = 500; // and from our start, since a chip seen for less only flashes
+const FULL = 220; // until a visitor has seen all lamps lit
+const LAMPS = 14;
+const LEAST = 500; // and from our start, since a board seen for less only flashes
 
-const page = document.documentElement, chip = document.getElementById("load"), start = performance.now();
-const others = [...document.body.children].filter((part) => part !== chip);
+const page = document.documentElement, board = document.getElementById("load"), start = performance.now();
+const others = [...document.body.children].filter((part) => part !== board);
 let lengths = {}, shares = {}, timer = 0, full = false, go;
 
 export const all = new Promise((done) => (go = done));
@@ -28,10 +29,10 @@ export function tell(part, share = 1) {
   if (part) shares[part] = Math.max(shares[part] ?? 0, share);
   const names = Object.keys(lengths), sum = (of) => names.reduce((s, name) => s + lengths[name] * of(name), 0);
   const done = sum((name) => shares[name] ?? 0) / (sum(() => 1) || 1);
-  chip.style.setProperty("--done", done.toFixed(4));
-  chip.ariaValueNow = Math.round(done * 100);
+  board.style.setProperty("--lamps", Math.floor(done * LAMPS));
+  board.ariaValueNow = Math.round(done * 100);
   full = done >= 1;
-  chip.classList.toggle("full", full);
+  board.classList.toggle("full", full);
   clearTimeout(timer);
   timer = full ? setTimeout(open, Math.max(FULL, LEAST - performance.now() + start)) : setTimeout(still, PATIENCE);
 }
