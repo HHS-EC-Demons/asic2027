@@ -189,7 +189,7 @@ programs at once,Lyrebird,2,engines,,,,,https://github.com/xiuruichen/Jane-Stree
 programs at once,RP2040 PIO,8,two blocks of four state machines,data sheet,,,,https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf
 programs at once,RP2350 PIO,12,three blocks of four state machines,data sheet,,,,https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf
 programs at once,AM335x PRU,2,cores,data sheet,,,,https://www.ti.com/lit/ds/symlink/am3358.pdf
-programs,asic2027,156,programs,,,,,../programs
+programs,asic2027,165,programs,,,,,../programs
 programs,Vernier 256,115,programs,,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/README.md
 programs,Vernier 64,89,programs,,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/README.md
 programs,Escapement,107,programs for 61 protocols,,,,,https://github.com/parthDOOM/escapement/blob/2d7987a3d1c85ea2be36579b974bfd599c045d5f/docs/31-PROTOCOLS.md
@@ -201,7 +201,7 @@ programs,Cleo,112,programs for 130 pairs of protocol and role,,,,,https://github
 programs,Four harts,183,program files,,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/docs/claims.md
 programs,Lyrebird,120,programs for 69 protocols,,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/README.md
 programs,Moirai,54,25 in assembly and 29 in SystemVerilog for 47 protocols,,,,,https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/docs/PROTOCOLS.md
-middle program,asic2027,48.5 instructions,median of all programs,,,,,../programs
+middle program,asic2027,47 instructions,median of all programs,,,,,../programs
 middle program,Vernier 256,55 instructions,median of all programs,,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/README.md
 middle program,Vernier 64,45 instructions,half of its programs for unfamiliar protocols hold no more,,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/docs/results.md
 largest program,asic2027,512 instructions,room is 512,,,,,../programs
@@ -241,6 +241,9 @@ last run,Escapement,24 of 24,8 drawn from a sealed list and 16 more in a second 
 last run,Four harts,31 of 31,14 known and 17 invented,simulation,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/README.md
 last run,Lyrebird,48 of 48,16 known and 32 invented,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/README.md
 last run,protocol-emulator,37 of 38,14 known with LIN in part and 24 invented,FPGA,,,,https://github.com/MarcosAsh/protocol-emulator/blob/7cba4d36e0e73b7f309a75f43bc9c4984e66ebc3/README.md
+decoders,asic2027,123 of 123,"protocol decoders of sigrok's library, each reads pins of our chip and says what our tests expect",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52618907139
+decoders,Fermata,82 of 82,"protocols of sigrok's library in an order drawn by a public number after its chip was final, each also while a debugger halts it",simulation,,,,https://github.com/estirner/fermata/blob/67b98795d9cc18f1a04cd7f6ee03481fec8c79e3/flex/RESULTS.md
+decoders,Vernier 64,45 of 45,every pin protocol of sigrok it had no program for,FPGA,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/docs/results.md
 naming,asic2027,8475 of 8640,"made traffic of nine protocols drawn by a public lottery after our program was final, named by our chip alone, while 164 got no name and 1 got a wrong one",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52438548801
 naming,Resolve Research,37 of 40,a PC names a signal from what its chip recorded,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/7fefd98ca721de4f5fc11e40336857a361481082/README.md
 naming,Resolve Research,40 of 40,second round after its listener was improved,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/7fefd98ca721de4f5fc11e40336857a361481082/README.md

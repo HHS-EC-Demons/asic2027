@@ -183,6 +183,8 @@ last run,Escapement,24 of 24,8 drawn from a sealed list and 16 more in a second 
 last run,Four harts,31 of 31,14 known and 17 invented,simulation,README.md,
 last run,Lyrebird,48 of 48,16 known and 32 invented,simulation,README.md,
 last run,protocol-emulator,37 of 38,14 known with LIN in part and 24 invented,FPGA,README.md,"13 passes and the LIN header.{0,900}All 24 passed"
+decoders,Fermata,82 of 82,"protocols of sigrok's library in an order drawn by a public number after its chip was final, each also while a debugger halts it",simulation,flex/RESULTS.md,
+decoders,Vernier 64,45 of 45,every pin protocol of sigrok it had no program for,FPGA,docs/results.md,
 naming,Resolve Research,37 of 40,a PC names a signal from what its chip recorded,FPGA,README.md,
 naming,Resolve Research,40 of 40,second round after its listener was improved,FPGA,README.md,
 naming,Tessera,400 of 400,random line codes named by a PC,simulation,README.md,
