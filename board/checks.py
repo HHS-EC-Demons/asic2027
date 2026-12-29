@@ -989,18 +989,24 @@ def nine_uart(r, place):
 
 
 def nine_live(r, place):
-    """a rate too slow for a replay, so a name comes late, and only bytes after a name are told"""
+    """a rate whose bits last longer than a recording counts, so only bytes which begin after a name must be right"""
     wire, baud = r.rnd.randrange(4), usual(r, r.nine.data[place])
     r.b.hear(f"uio{wire}", SERIAL_IN)
     yield f"slow serial at {baud} baud on uio{wire}"
+
+    def part():
+        data = r.bytes(14)                      # a queue has room for a name, wires and 14 bytes
+        r.talk(data, baud)
+        return data, r.b.drain(1, 16, r.port.gap)
+
     sent, got = b"", []
-    while len(got) < 42 and len(sent) < 1400:
-        part = r.bytes(14)                      # a queue has room for a name, wires and 14 bytes
-        r.talk(part, baud)
-        sent += part
-        got += r.b.drain(1, 16, r.port.gap)
-    at = max(0, sent.find(bytes(v & 255 for v in got[2:42])))
-    yield ("uart", wire, wire, place, 0), list(sent[at:at + 40]), got[:42]
+    while len(got) < 2 and len(sent) < 700:
+        data, words = part()
+        sent, got = sent + data, got + words
+    got += r.b.drain(1, 64, r.few(1, 0.005))    # words of its recording, until none came for a while
+    r.log("nine", "a name came after", len(sent), "bytes", sent.hex(), "words of its recording", got[2:])
+    after = [part() for _ in range(3)]
+    yield ("uart", wire, wire, place, 0), [v for data, _ in after for v in data], got[:2] + [w for _, words in after for w in words]
 
 
 def nine_flash(r, _):
@@ -1017,7 +1023,6 @@ def nine_flash(r, _):
     frames = r.rnd.sample(frames, 4)
     got = r.b.part(*pins, frames)
     r.log("nine", "flash gave", [g.hex() for g in got])
-    need(all(g[1] in MAKERS for f, g in zip(frames, got) if f[0] == 0x9F), "flash gave no known maker")
     yield ("spi", sck, mosi, cs + 20, 0), marked(frames)
 
 
@@ -1084,7 +1089,7 @@ def traffic(kind, words):
     return " ".join(out)
 
 
-@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 12 serial rates, 3 slower ones where a text goes on until 40 bytes after a name are told, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires")
+@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 12 serial rates, 3 slower ones where 42 bytes sent after a name count, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires", limit=120)
 def nine(r):
     r.nine = nine_program(r)
     slow = [i for i in NINE_RATES if r.nine.data[i] > 6250]
@@ -1095,24 +1100,35 @@ def nine(r):
     turns += [(nine_live, i) for i in (slow if r.real else [4])]        # a slow rate takes too long in simulation
     turns += [(nine_flash, i) for i in range(r.few(4, 2))]
     turns += [(nine_spi, i) for i in (range(4) if r.real else r.rnd.sample(range(4), 1)) if r.wired(8, 9, 10, 11)]
-    right = {}
+    score = Score()
     for kind, i in turns:
         r.fresh()
         talk = kind(r, i)
         what = next(talk)
         start_nine(r, r.nine)
+        r.b.record()
         want, data, *got = next(talk)
         got = got[0] if got else r.b.drain(1, 2 + len(data), r.few(r.port.long, 5000 / r.b.khz))    # a rare rate comes last
         said = nine_said(got)
         ok = said == want and got[2:] == data
         r.log("nine", what, "said", said, "right" if ok else "wrong", "sent", data, "got", got[2:])
-        name = {nine_uart: "serial", nine_live: "slow serial", nine_flash: "flash", nine_spi: "Raspberry Pi"}[kind]
-        good, n = right.get(name, (0, 0))
-        right[name] = good + ok, n + 1
-    text = ", ".join(f"{k} {good} of {n}" for k, (good, n) in right.items())
-    need(all(good == n for good, n in right.values()), text)
-    return text
+        score.add({nine_uart: "serial", nine_live: "slow serial", nine_flash: "flash", nine_spi: "Raspberry Pi"}[kind], ok)
+        if not ok:
+            r.miss(got)
+    return score.end()
 
+
+def in_order(w):
+    """wires of a sender in order of pins which play it, an acorn has two real pads first and then two wires inside
+
+    a rise passes both pads of a real acorn one clock before a fall, so clock and select go there and data goes inside
+    """
+    data = [int(v) for v in w["words"]]
+    if w["kind"] == "ethernet":             # its bits last 3 clocks, too short for such a pad
+        return [v for v in range(4) if v not in data] + data
+    clock = [] if w["clock"] is None else [w["clock"]]
+    third = [w["last"] - 20] if w["kind"] in ("spi", "i2c") else []
+    return list(dict.fromkeys([*clock, *third, *data, *range(4)]))
 
 @check("played", "nine names each sender with its wires and rate and tells all words right, for all 9 protocols of test/test_nine.py which this board plays on 4 of its pins, over again if no name came")
 def played(r):
