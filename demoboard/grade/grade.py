@@ -16,7 +16,7 @@ import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-CHECKS = ["port", "memory", "pins", "slots", "race", "names", "digits"]     # as our script runs these
+CHECKS = re.findall(r"^@check\(\d+\)\ndef (\w+)", (pathlib.Path(__file__).parent.parent / "first.py").read_text(), re.M)
 SIDE = 255                                                                  # copies beside a healthy one
 
 
