@@ -5,6 +5,7 @@
 python3 mutants.py list    # prints every change
 python3 mutants.py 3 80 quick alike.txt    # part 3 of 80, without changes that list says make no difference
 python3 mutants.py 3 80 slow quick.txt proof.txt    # slower tests, on changes these lists say were missed
+python3 mutants.py tape.v:84 host.v:94 test_reset    # these tests, on all changes in these lines
 python3 mutants.py count alike.txt quick.txt proof.txt unused.txt slow.txt    # how each change ended
 """
 
@@ -25,7 +26,7 @@ SRC = HERE.parent / "src"
 FILES = "thread core family alu wires host tape mem top".split()
 # quickest first, then slower ones on what gets past these, and a change that gets past all counts as missed
 TESTS = ["mutant:questions", "test", "mutant:programs", "test_stuff", "test_take", "test_spi", "test_jtag",
-         "test_stream", "test_tape", "test_fair"]
+         "test_stream", "test_tape", "test_fair", "test_reset"]
 SLOWER = ["mutant:questions", "mutant:orders", "test_host", "test_host_random", "test_crc", "test_fuzz_guess", "test_fuzz_idle",
           "test_fuzz", "test_pads", "test_idle", "test_isolation", "test_i2c_bus", "test_oracle"]
 LIMIT = {}          # seconds for each test, from a run on rtl as it is
@@ -203,12 +204,17 @@ if __name__ == "__main__":
         for s in todo:
             print(f"{s[0]}.v:{s[1]} {s[2]}")
         sys.exit()
-    part, parts, how = int(sys.argv[1]), int(sys.argv[2]), ends(sys.argv[4:])
-    if sys.argv[3] == "slow":
-        TESTS[:] = SLOWER
-        todo = [s for s in todo if how.get((f"{s[0]}.v:{s[1]}", s[2])) == "missed"]
+    if lines := {w for w in sys.argv[1:] if ".v:" in w}:
+        part, parts = 0, 1
+        TESTS[:] = [w for w in sys.argv[1:] if w not in lines]
+        todo = [s for s in todo[1:] if f"{s[0]}.v:{s[1]}" in lines]
     else:
-        todo = [s for s in todo if how.get((f"{s[0]}.v:{s[1]}", s[2])) != "alike"]
+        part, parts, how = int(sys.argv[1]), int(sys.argv[2]), ends(sys.argv[4:])
+        if sys.argv[3] == "slow":
+            TESTS[:] = SLOWER
+            todo = [s for s in todo if how.get((f"{s[0]}.v:{s[1]}", s[2])) == "missed"]
+        else:
+            todo = [s for s in todo if how.get((f"{s[0]}.v:{s[1]}", s[2])) != "alike"]
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         if not all(list(pool.map(healthy, TESTS))):
             sys.exit("a test fails on rtl as it is, so fix that first")
