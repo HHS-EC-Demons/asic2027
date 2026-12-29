@@ -6,13 +6,16 @@ import cocotb
 from cocotb.triggers import Timer
 
 import i2c_bus
-from i2c_bus import setup
+from i2c_bus import SCL, SDA, setup
+from spikes import Spikes
 
 
 @cocotb.test()
-@cocotb.parametrize(khz=[100, 400, 1000])
-async def eeprom(dut, khz):
+@cocotb.parametrize(khz=[100, 400, 1000], spikes=[0, 1])
+async def eeprom(dut, khz, spikes):
     c, b, w = await setup(dut, khz, target=True)
+    if spikes:
+        Spikes(c, (SCL, SDA), khz, gap=max(17, 12000 // khz))
     rnd = random.Random(khz)
     data = [rnd.getrandbits(8) for _ in range(256)]
     await c.write(256, data)
@@ -53,9 +56,11 @@ async def eeprom(dut, khz):
 
 
 @cocotb.test()
-@cocotb.parametrize(khz=[100, 400, 1000])
-async def twelve_ports(dut, khz):
+@cocotb.parametrize(khz=[100, 400, 1000], spikes=[0, 1])
+async def twelve_ports(dut, khz, spikes):
     c, b, w = await setup(dut, khz, target=True)
+    if spikes:
+        Spikes(c, (SCL, SDA), khz, gap=max(17, 12000 // khz))
     ctrl = i2c_bus.Controller(b, khz)
     await c.run("i2c_ports")
     rnd = random.Random(khz)
