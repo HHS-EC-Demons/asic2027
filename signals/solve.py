@@ -134,7 +134,17 @@ def rivals(kind, one, two):
     return abs(how[rate] / so[rate] - 1) > .05 or flip[0] != flip[1]
 
 
-def doubt(kind, options, words, bad, beside):
+def odd(levels, rate, wires, options):
+    """what levels of a line without a clock say against a rate, since each lasts whole bits"""
+    bits = numpy.diff(edges(levels, *wires.values())) / rate * (options.get("baudrate") or options.get("nominal_bitrate"))
+    if numpy.mean(bits < .6) > .05:                 # some lines change to a higher rate
+        return "levels shorter than a bit"
+    if numpy.mean(bits < 1.4) < .05:                # one word reads as two or three at a higher rate
+        return "no level of one bit"
+    return ""
+
+
+def doubt(kind, options, words, bad, beside, against):
     """why nobody can trust a best try, or nothing"""
     score = words - 20 * bad
     if score <= 0:
@@ -144,11 +154,11 @@ def doubt(kind, options, words, bad, beside):
     rate = options.get("baudrate") or options.get("nominal_bitrate")
     if rate and rate not in RATES[kind]:            # seven bits read as eight at a lower rate
         return "a rate nobody uses"
-    return ""
+    return against
 
 
 def solve(kind, levels, rate, at):
-    """best of all tries as wires, options, words, complaints and score of a next best try with another name
+    """best of all tries as wires, options, words, complaints, score of a next best try with another name and what levels say
 
     a word counts one and a complaint costs twenty, since a wrong rate gives many words and many complaints"""
     found = []
@@ -162,13 +172,14 @@ def solve(kind, levels, rate, at):
         return None
     _, wires, options, words, bad = found[0]
     others = [f[0] for f in found if rivals(kind, f[1:3], (wires, options))]
+    against = odd(levels, rate, wires, options) if kind in ("uart", "can") else ""
     if kind == "uart":
         wires, options = both(levels, rate, wires, options, at)
     if kind == "spi":
         turned = {**options, "cpha": 1 - options["cpha"]}
         if judge.sent(kind, levels, rate, wires, turned) == judge.sent(kind, levels, rate, wires, options):
             options = {**options, "edges": "both"}
-    return wires, options, words, bad, max(others, default=0)
+    return wires, options, words, bad, max(others, default=0), against
 
 
 def both(levels, rate, wires, options, at):

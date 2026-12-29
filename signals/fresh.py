@@ -131,8 +131,8 @@ def find(job):
         got = solve.solve(line["kind"], less, rate, {"any": moving} if free else roles)
         if not got:
             return {**line, "found": "no decoder reads this"}
-        wires, options, many, bad, beside = got
-        why = solve.doubt(line["kind"], options, many, bad, beside)
+        wires, options, many, bad, beside, _ = got
+        why = solve.doubt(line["kind"], *got[1:])
         line = {**line, "options": words(options), "words": many, "complaints": bad, "beside": beside,
                 "found": why or ("by decoder" if free else "by names")}
         if why:
