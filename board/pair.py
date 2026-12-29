@@ -192,3 +192,62 @@ def noise(first, clocks):
 def scaled(text, khz):
     """this description for a chip on another clock, as our compiler counts clocks of 60 mhz"""
     return re.sub(r"(?m)^(rate\s+)(\d+)", lambda m: f"{m[1]}{round(int(m[2]) * KHZ[0] / khz)}", text)
+
+
+# ---- one conversation
+
+class Talk:
+    """a protocol with a program on each chip, where a controller asks and a device answers"""
+
+    def __init__(self, both, text, rnd, turned):
+        """raises Limit where our compiler stops, a controller is on our second chip if turned"""
+        self.both, self.port, self.rnd, self.words = both, both.port, rnd, 0
+        s = self.s = Sheet(text)
+        # a protocol which bears how far both clocks are apart has both programs for 60 mhz
+        clocks = KHZ if 1 - KHZ[1] / KHZ[0] > s.error else KHZ[:1] * 2
+        self.programs = [describe.write(scaled(text, clocks[side]), role)[1:]
+                         for side, role in ((turned, "controller"), (not turned, "device"))]
+        self.one, self.two = both.sides[turned], both.sides[not turned]
+        self.memory = [rnd.randrange(1 << 16) for _ in range(PLACES)]
+        self.wait = 2 * seconds(s) + 10 * self.port.gap
+
+    def begin(self):
+        s = self.s
+        rest = {"select": bool(s.select) and not s.select[0], "clock": s.rest, "data": s.rest, "back": s.rest}
+        self.both.fresh([rest[w] for w in s.wires] + [True] * (4 - len(s.wires)))
+        self.two.write(0, self.memory)
+        self.one.load(*self.programs[0])
+        self.two.load(*self.programs[1])
+        self.two.start()
+        self.port.sleep(2 * s.gap / s.rate)         # wires rest before a first frame
+        self.one.start()
+
+    def request(self, n):
+        return request(self.s, self.rnd, n)
+
+    def say(self, sent, before=b"A"):
+        """one exchange behind these commands, gives 0, 1 or 2 of our controller, words it got, and both sides as they should be"""
+        due, dues = told(self.s.reply, reply(self.s, sent, self.memory)), told(self.s.send, sent)
+        parts = [dues[i:i + ROOM] for i in range(0, len(dues), ROOM)] or [[0]]
+        for i, part in enumerate(parts):
+            while i and not self.one.room():
+                self.port.sleep(self.port.gap / 10)
+            last = i == len(parts) - 1
+            self.one.frame([0x40] + [b for w in part for b in w.to_bytes(2, "big")], before=before if last else b"")
+        state = (self.one.drain(1, 1, self.wait) or [None])[0]
+        got = self.one.drain(1, len(due)) if state == 0 else []
+        self.words += len(due) + len(dues)
+        return state, got, due, dues or [0]
+
+    def turn(self, n):
+        """a right exchange, or what went wrong"""
+        state, got, due, dues = self.say(self.request(n))
+        heard = self.two.drain(1, len(dues))
+        if state:
+            return f"our controller says {STATES.get(state, state)}, our device heard {heard} of {dues}"
+        if state is None:
+            return f"our controller says nothing, our device heard {heard} of {dues}"
+        more = self.one.pull(1, 1) + self.two.pull(1, 1)
+        if (heard, got, more) != (dues, due, []):
+            return f"asked {dues}, heard {heard}, answer {got} in place of {due}, words left {more}"
+        return ""
