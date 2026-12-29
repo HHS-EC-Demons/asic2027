@@ -158,7 +158,7 @@ def slots(c, log):
             c.push(0, some)
         alive = c.status()[0]
         bad = [i for i in range(c.slots) if c.registers(i, 0, 5) != sets[i]]
-        log("turn", turn, "alive", hex(alive), "wrong slots", bad)
+        log("turn", turn, "alive", alive, "wrong slots", bad)
         wrong += len(bad) + (alive != (1 << c.slots) - 1)
     need(not wrong, f"{wrong} slots are wrong")
     return f"{c.slots} of {c.slots} slots, twice"
