@@ -60,16 +60,21 @@ const screen = (name, wide = phone ? 300 : 640) => {
   print(name, png, wide);
 };
 // what Safari's graphics drew into our canvas, read back dot by dot, since a virtual Mac shows no canvas on its screen
-const drawn = async (name) => {
-  const { w, h, text } = await run(() => {
-    const s = document.getElementById("scene")?.stage, gl = s ? s.renderer.getContext() : document.getElementById("map").silicon.gl, [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight], dots = new Uint8Array(w * h * 4);
-    if (s) s.lens.render(s.scene, s.camera, { focus: s.far, open: s.pose.blur, shine: 0.55 });
+const drawn = async (name, { wet = null, map = false } = {}) => {
+  const { w, h, text } = await run((wet, map) => {
+    const scene = document.getElementById("scene"), s = map ? null : scene?.stage ?? scene?.bench, gl = s ? s.renderer.getContext() : document.getElementById("map").silicon.gl, [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight], dots = new Uint8Array(w * h * 4);
+    if (s && wet !== null) { // a moment of our wash
+      Object.assign(s, { wet, shut: true, pose: null, part: 1, waits: false, story: null, reel: null, heard: false, t: 0 });
+      s.look(0);
+      s.act(0);
+    }
+    if (s) s.draw();
     else document.getElementById("map").keep();
     gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, dots);
     let text = "";
     for (let i = 0; i < dots.length; i += 32768) text += String.fromCharCode(...dots.subarray(i, i + 32768));
     return { w, h, text: btoa(text) };
-  });
+  }, wet, map);
   const dots = Buffer.from(text, "base64"), row = Math.ceil(w * 3 / 4) * 4, bmp = Buffer.alloc(54 + row * h);
   bmp.write("BM", 0);
   for (const [at, v] of [[2, bmp.length], [10, 54], [14, 40], [18, w], [22, h]]) bmp.writeUInt32LE(v, at);
@@ -78,6 +83,20 @@ const drawn = async (name) => {
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) for (let c = 0; c < 3; c++) bmp[54 + y * row + x * 3 + c] = dots[(y * w + x) * 4 + 2 - c];
   writeFileSync(`${kind}-${name}.bmp`, bmp);
   print(name, `${kind}-${name}.bmp`, 640);
+};
+// our loading screen once more, with some lamps lit and with all, and twice while one blinks
+const loader = async (name) => {
+  for (const [i, lamps] of [0, 5, 5, 14].entries()) {
+    await run((lamps) => {
+      const load = document.getElementById("load");
+      document.body.classList.remove("live");
+      document.documentElement.classList.add("loading");
+      load.classList.toggle("full", lamps === 14);
+      load.style.setProperty("--lamps", lamps);
+    }, lamps);
+    await wait(700 + i * 130);
+    screen(`loader-${name}-${i}`, phone ? 300 : 1100);
+  }
 };
 const until = async (what, f, seconds = 120) => {
   for (let i = 0; i < seconds; i++) { if (await run(f).catch(() => null)) return say(what); await wait(1000); }
@@ -111,17 +130,30 @@ try {
     await drawn(`stop${i}`);
   }
   screen("front-end");
+  await run(() => scrollTo(0, 0));
+  await wait(1500);
+  for (const wet of [0, 0.3, 0.6, 1.2]) await drawn(`wash${wet * 10}`, { wet });
+  await loader("front");
   await lines("trace");
   await go("chip/");
   await wait(500);
-  screen("layout-start");
-  await until("layout page is open", () => Boolean(globalThis.trace?.length) && !document.documentElement.classList.contains("loading"), 90);
+  screen("board-start");
+  await until("inspect page is open", () => Boolean(globalThis.trace?.length) && !document.documentElement.classList.contains("loading"), 90);
+  await wait(4000);
+  await drawn("board");
+  await run(() => [...document.querySelectorAll("#parts button")].find((one) => /our chip/i.test(one.textContent)).click());
+  await until("our chip is open", () => document.body.dataset.at === "chip", 20);
   await wait(1500);
-  await drawn("layout");
+  await drawn("board-chip");
+  await run(() => document.getElementById("dive").click());
+  await until("our map is here", () => document.body.dataset.at === "map" && Boolean(document.getElementById("map").silicon?.lit.length), 90);
+  await wait(1500);
+  await drawn("map", { map: true });
   for (let i = 0; i < 3; i++) { await run(() => document.querySelector("#zoom button").click()); await wait(700); }
-  say(await run(() => { const { view, cost, moving } = document.getElementById("map"); return { high: view.high, cost, moving, said: document.getElementById("answer").textContent }; }));
-  await drawn("layout-near");
-  screen("layout-end");
+  say(await run(() => { const { view, cost, moving } = document.getElementById("map"); return { high: view.high, cost, moving, said: document.getElementById("said").textContent }; }));
+  await drawn("map-near", { map: true });
+  screen("map-end");
+  await loader("board");
   await lines("trace");
   await go("lab.html");
   await wait(300);
