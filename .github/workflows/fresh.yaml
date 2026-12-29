@@ -6,6 +6,7 @@ on:
     branches: [fresh]
     paths:
       - docs/signals/fresh_*.csv
+      - signals/solve.py
       - .github/workflows/fresh.yaml
 
 env:
