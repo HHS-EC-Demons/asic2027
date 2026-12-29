@@ -144,3 +144,79 @@ SPI = {
         ("c0 10 03", "RFCON0: 0x3"),
         ("c0 00 / 00 00 5a", "RFCON0: 0x5a"),
     ]),
+    # radio at 2.4 GHz
+    "nrf24l01": Spi([
+        ("20 0b / 0e", 'Reg STATUS = "0E"', 'Cmd W_REGISTER: CONFIG = "0B"'),
+        ("25 4c / 0e", 'Reg STATUS = "0E"', 'Cmd W_REGISTER: RF_CH = "4C"'),
+        ("30 e7 c2 b1 a0 15 / 0e", 'Reg STATUS = "0E"', 'Cmd W_REGISTER: TX_ADDR = "15A0B1C2E7"'),
+        ("a0 48 65 6c 6c 6f / 0e", "Cmd W_TX_PAYLOAD", 'Reg STATUS = "0E"', 'TX payload = "Hello"'),
+        ("07 / 2e 2e", 'Cmd R_REGISTER "STATUS"', 'Reg STATUS = "2E"', 'Reg STATUS = "2E"'),
+        ("61 / 40 57 6f 72 6c 64", "Cmd R_RX_PAYLOAD", 'Reg STATUS = "40"', 'RX payload = "World"'),
+        ("e1 / 0e", "Cmd FLUSH_TX", 'Reg STATUS = "0E"'),
+        ("e2 / 0e", "Cmd FLUSH_RX", 'Reg STATUS = "0E"'),
+        ("ff / 0e", "Cmd NOP", 'Reg STATUS = "0E"'),
+    ]),
+    # radio at 433, 868 and 915 MHz
+    "nrf905": Spi([
+        ("00 6c 0c 44 / 20", "CMD: W_CONFIG (WC)", "STAT = AM = 0 | DR = 1", "CFG_REG[0x0] -> CH_NO = 108",
+         "CFG_REG[0x1] -> AUTO_RETRAN = 0 (No retransmission) | RX_RED_PWR = 0 (Normal operation) | PA_PWR = 3 (+10 dBm)"
+         " | HFREQ_PLL = 0 (433 MHz) | CH_NO_8 = 0",
+         "CFG_REG[0x2] -> TX_AFW (TX addr width) = 4 | RX_AFW (RX addr width) = 4"),
+        ("14 / 20 04 e7", "CMD: R_CONFIG (RC)", "STAT = AM = 0 | DR = 1", "CFG_REG[0x4] -> TX_PW (TX payload width) = 4",
+         "CFG_REG[0x5] -> RX_ADDR_0 = 231"),
+        ("22 e7 c2 b1 a0 / 20", "CMD: W_TX_ADDRESS (WTA)", "STAT = AM = 0 | DR = 1", "Write TX addr: E7 C2 B1 A0"),
+        ("20 01 02 03 04 / 20", "CMD: W_TX_PAYLOAD (WTP)", "STAT = AM = 0 | DR = 1", "Write TX payload.: 01 02 03 04"),
+        ("24 / a0 0a 0b 0c 0d", "CMD: R_RX_PAYLOAD (RRP)", "STAT = AM = 1 | DR = 1", "Read RX payload: 0A 0B 0C 0D"),
+    ], said="(.*?) ?$"),
+    # radio at 433, 868 and 915 MHz with commands of 16 bits
+    "rfm12": Spi([
+        ("80 d8", "Frequency: 433MHz", "Capacitance: 12.5pF"),
+        ("82 d9", "Power management"),
+        ("a6 40", "F = 1600.0000"),
+        ("c6 47", "4.8kbps"),
+        ("94 a0", "VDI: Fast", "Bandwidth: 134kHz", "LNA gain: 0dB", "RSSI threshold: -103"),
+        ("c2 ac", "Clock recovery: auto mode", "Data filter: digital", "DQD threshold: 4"),
+        ("ca 81", "FIFO trigger level: 8", "Synchron length: two bytes", "FIFO fill: Never", "Reset mode: non-sensitive"),
+        ("ce d4", "Pattern: D4"),
+        ("c4 83", "Mode: During receiving", "Range: No limit"),
+        ("98 50", "FSK frequency delta: 75kHz", "Relative power: 0dB"),
+        ("cc 17", "Max bit rate: 256kbps, high noise"),
+        ("e1 0a", "Time:   21.10"),
+        ("c8 0e", "Low duty cycle command"),
+        ("c0 40", "Clock output: 1.66MHz", "Low battery voltage: 2.25V"),
+        ("b8 55", "Data: 85"),
+        ("b0 00 / 00 aa", "Data: AA"),
+        ("00 00 / 80 00", "Status read command", "Received data in FIFO"),
+    ], said="([A-Z][^:]*: .*|F = .*|.*kbps|Power management|Low duty cycle command|Status read command"
+            "|Received data in FIFO)$"),
+    # coloured lamps, three bytes each
+    "rgb_led_spi": Spi([
+        ("ff 80 00 00 ff 10 01 02 03", "#ff8000", "#00ff10", "#010203"),
+    ]),
+    # link of a disk controller, both sides send at once
+    "ssi32": Spi([
+        ("01 00 04 5a de ad be ef / 02 01 02 a5 12 34", "> CTRL:0x01, LUN:0x00, SIZE:0x04, CRC:0x5a, DATA:0xdeadbeef",
+         "< CTRL:0x02, LUN:0x01, SIZE:0x02, CRC:0xa5, DATA:0x1234"),
+        ("81 00 00 00 / 82", "> ACK:0x81", "< ACK:0x82"),
+    ], on=":msgsize=8"),
+    # reader of contactless cards
+    "st25r39xx_spi": Spi([
+        ("c1", "Cmd SET_DEFAULT"),
+        ("02 c8", "Write: OPCTRL (02) = C8"),
+        ("42 / 00 c8", "Read: OPCTRL (02) = C8"),
+        ("fb 0b 40", "WriteB: P2PRXCONF (0B) = 40"),
+        ("80 26", "FIFOW: 26"),
+        ("c6", "Cmd TXREQA"),
+        ("9f / 00 44 00", "FIFOR: 44 00"),
+    ], mode=1),
+    # 16 words of memory
+    "x2444m": Spi([
+        ("84", "WREN"),
+        ("ab 12 34", "WRITE: 0x5 => 0x1234"),
+        ("ae / 00 12 34", "READ: 0x5 => 0x1234"),
+        ("81", "STO"),
+        ("85", "RCL"),
+        ("80", "WRDS"),
+        ("82", "SLEEP"),
+    ], turned=True),
+}
