@@ -57,7 +57,7 @@ jobs:
         with:
           name: bench_pair
           path: bench_pair.pyz
-      - run: python3 -B board/sim/thousand.py pace
+      - run: python3 -B board/sim/thousand.py foretell foretold.csv
 
   first:        # a simulation of this circuit, and our packed file plays a few protocols on it, away from this repo
     needs: pack
