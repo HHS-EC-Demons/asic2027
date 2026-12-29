@@ -65,7 +65,7 @@ async def text(dut, flip, late):
 async def two_bits(dut, at, flip, late):
     """no wrong name comes in 300 bytes without a pause, then a right one"""
     r = random.Random(f"{at}{flip}{late}")
-    pause = 100 if at < 0 and late else 300         # only a rest tells which level is which if all bytes are odd
+    pause = 100 if late and at < 7 else 300         # in mid traffic only a rest tells its level, unless this is text
     await listen(dut, (fixed(r, at) for _ in itertools.count()), flip, late, pause)
 
 
