@@ -36,9 +36,10 @@ const SHOWN = `
     c = film(c * 1.25 * (1.0 - dot(off, off) * 0.55));
     return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
   }`;
-// once our page is loaded light streams out of our die and lights our board grain by grain
-const FLIGHT = 4; // units our front runs on before a first grain is lit
+// once our page is loaded our board gets lit by grains of light, they stream out of our die, lie down and light what is below them
+const FLIGHT = 4; // units our front runs on while one grain is in the air
 const WAY = [-FLIGHT - 1, 22]; // from where our front starts, when no grain has left yet, to where all of our board is lit
+const GRAIN = 2.6; // pixels of our window from one flying grain to its next one
 const SPREAD = `
   const float FLIGHT = ${FLIGHT.toFixed(1)};
   uniform sampler2D noise, depth; uniform mat4 back; uniform vec3 eye; uniform float front, cell; uniform vec2 size; uniform vec4 part;
@@ -128,9 +129,39 @@ const FINAL = `in vec2 at; out vec4 ink;
     float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     ink = vec4(c + (grain - 0.5) / 255.0, 1.0);
   }`;
+// grains in the air, each one comes from our die's side, lifts on its way and turns from gold to what our board shows where it lies down
+const FLY = `uniform sampler2D soft; uniform mat4 see; uniform float across, step_;
+  flat out vec4 light; flat out float deep;
+  ${SPREAD}${SHOWN}
+  void main() {
+    uvec2 mine = uvec2(gl_VertexID % int(across), gl_VertexID / int(across));
+    vec3 any = chance(uvec3(mine, 7)), more = chance(uvec3(mine, 91));
+    vec2 mid = (vec2(mine) + any.xy) * step_ / size;
+    float d = texture(depth, min(mid * part.xy, part.zw)).r * 2.0 - 1.0;
+    vec3 home = place(mid, d);
+    vec2 when = due(home);
+    float early = more.x < 0.04 ? min(when.x * 0.4, 3.0) : 0.0; // a few run ahead
+    float fall = 1.0 + (front - when.x - any.z * when.y + early) / FLIGHT, left = pow(1.0 - clamp(fall, 0.0, 1.0), 2.0), swirl = left * 0.2;
+    vec3 p = home;
+    p.xz = mat2(cos(swirl), sin(swirl), -sin(swirl), cos(swirl)) * (p.xz - p.xz / (length(p.xz) + 0.3) * (0.8 + 3.0 * more.y) * left);
+    p.y += (0.25 + 1.6 * more.z * more.z) * sin((1.0 - left) * 3.1416);
+    vec4 at = see * vec4(p, 1.0), from = see * vec4(home, 1.0);
+    vec3 own = shown(texture(soft, mid * part.xy).rgb, mid - 0.5);
+    light = vec4(mix(vec3(1.0, 0.74, 0.36) * (0.4 + 0.8 * any.z), own, smoothstep(0.55, 1.0, fall)), smoothstep(0.0, 0.25, fall));
+    deep = at.z / at.w * 0.5 + 0.5;
+    gl_Position = d < 0.99999 && fall > 0.0 && fall < 1.05 && more.y < 0.6 ? at : vec4(2.0, 2.0, 2.0, 1.0);
+    gl_PointSize = max(1.0, step_ * mix(0.4, 1.1, any.x) * from.w / at.w);
+  }`;
+const FLYING = `precision highp float; flat in vec4 light; flat in float deep; out vec4 ink;
+  uniform sampler2D depth; uniform vec2 size; uniform vec4 part;
+  void main() {
+    float cover = light.a * (1.0 - smoothstep(0.3, 0.5, length(gl_PointCoord - 0.5)));
+    if (cover < 0.02 || texture(depth, min(gl_FragCoord.xy / size * part.xy, part.zw)).r < deep - 2e-4) discard;
+    ink = vec4(light.rgb * cover, cover);
+  }`;
 
 const values = (all) => Object.fromEntries(Object.entries(all).map(([k, value]) => [k, { value }]));
-const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false });
+const pass = (fragmentShader, uniforms, more) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false, ...more });
 
 export class Lens {
   constructor(renderer) {
@@ -140,10 +171,12 @@ export class Lens {
     this.glow = pass(GLOW, values({ from: null, wide: null, texel: new THREE.Vector2(), keep: 0.9 }));
     const both = values({ noise: hills(), depth: null, back: new THREE.Matrix4(), eye: new THREE.Vector3(), front: 0, cell: 3, size: new THREE.Vector2(), part: this.part });
     this.final = pass(FINAL, { ...both, ...values({ sharp: null, glow: null, l0: null, l1: null, l2: null, l3: null, near: 0.1, far: 100, focus: 10, open: 1, shine: 0.5, edges: 0, power: 1 }) });
+    this.fly = pass(FLYING, { ...both, ...values({ soft: null, see: new THREE.Matrix4(), across: 1, step_: 1 }) }, { vertexShader: FLY, transparent: true, premultipliedAlpha: true });
     const shape = new THREE.BufferGeometry();
     shape.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     this.sheet = new THREE.Mesh(shape, this.half);
-    this.sheet.frustumCulled = false;
+    this.grains = new THREE.Points(new THREE.BufferGeometry(), this.fly);
+    this.sheet.frustumCulled = this.grains.frustumCulled = false;
     this.eye = new THREE.Camera();
     this.renew();
   }
@@ -154,6 +187,7 @@ export class Lens {
     const main = this.main = new THREE.WebGLRenderTarget(1, 1, { ...LIGHT, depthTexture: new THREE.DepthTexture(1, 1) }), [down, up] = [this.down, this.up] = [make(LEVELS), make(LEVELS - 1)];
     const maps = { sharp: main.texture, depth: main.depthTexture, glow: up[0].texture, l0: down[0].texture, l1: down[1].texture, l2: down[2].texture, l3: down[3].texture };
     for (const [name, map] of Object.entries(maps)) this.final.uniforms[name].value = map;
+    this.fly.uniforms.soft.value = maps.l0;
   }
 
   // samples for each dot, and without these our last pass smooths edges
@@ -168,7 +202,11 @@ export class Lens {
     this.down.forEach((t, i) => t.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
     this.up.forEach((t, i) => t.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
     size.value.set(w, h);
-    cell.value = Math.max(1, Math.round(this.renderer.getPixelRatio() * 1.2));
+    const dots = this.renderer.getPixelRatio(), { across, step_ } = this.fly.uniforms;
+    cell.value = Math.max(1, Math.round(dots * 1.2));
+    step_.value = dots * GRAIN;
+    across.value = Math.ceil(w / step_.value);
+    this.grains.geometry.setDrawRange(0, across.value * Math.ceil(h / step_.value));
     this.use(part);
   }
 
@@ -179,16 +217,16 @@ export class Lens {
     this.part.set(x / w, y / h, (x - 0.5) / w, (y - 0.5) / h);
   }
 
-  // makes our three shaders side by side
+  // makes our four shaders side by side
   ready() {
-    const { renderer, sheet, eye, half, glow, final, up: [soft] } = this;
+    const { renderer, sheet, grains, eye, half, glow, final, up: [soft] } = this;
     const all = [[half, soft], [glow, soft], [final, null]].map(([material, target]) => {
       sheet.material = material;
       renderer.setRenderTarget(target);
       return renderer.compileAsync(sheet, eye);
     });
     renderer.setRenderTarget(null);
-    return Promise.all(all);
+    return Promise.all([...all, renderer.compileAsync(grains, eye)]);
   }
 
   pass(material, target) {
@@ -199,7 +237,7 @@ export class Lens {
 
   // spread tells how far light has come from our die, from 0 to 1, where all of our board is lit, and power how much light is on before
   render(scene, camera, { focus, open, shine, spread = 1, power = 1 }) {
-    const { renderer, down, up, half, glow, final } = this;
+    const { renderer, down, up, half, glow, final, fly } = this;
     renderer.setRenderTarget(this.main);
     renderer.render(scene, camera);
     let from = this.main;
@@ -222,5 +260,10 @@ export class Lens {
     final.uniforms.back.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
     final.uniforms.eye.value.copy(camera.position);
     this.pass(final, null);
+    if (spread <= 0 || spread >= 1) return;
+    fly.uniforms.see.value.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    renderer.autoClear = false;
+    renderer.render(this.grains, this.eye);
+    renderer.autoClear = true;
   }
 }
