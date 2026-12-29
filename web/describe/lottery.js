@@ -92,3 +92,115 @@ class Dice {
 
 // ---- one protocol ----
 // drawn anew until it makes sense to anybody who builds it
+export function draw(seed, number) {
+  for (let again = 0; again < 1000; again++) {
+    const p = attempt(new Dice(`${seed}/${number}/${again}`));
+    if (p) return p;
+  }
+  throw new Error("no protocol in 1000 draws");
+}
+
+function attempt(d) {
+  const code = d.weigh({ clock: 30, uart: 15, plain: 12, flip: 8, manchester: 12, biphase: 8, pulse: 15 });
+  const p = { code, rest: d.pick("high", "low"), order: d.pick("low", "high"), wires: ["data"] }, twoWay = d.chance(75);
+  let char = 0;
+  if (twoWay && d.chance(code === "clock" ? 60 : 35)) p.wires.push("back");
+  if (code === "clock") p.wires.push("clock");
+  if (d.chance(code === "clock" ? 70 : 15)) {
+    p.wires.push("select");
+    p.select = [d.pick("low", "low", "low", "high"), d.between(1, 4), d.between(1, 4)];
+  }
+  p.wires = d.mix(p.wires);
+
+  // ---- one bit ----
+  if (code === "clock") {
+    p.kind = [d.pick("first", "second")];
+    p.rate = d.rate(...RATES);
+  } else if (code === "uart") {
+    char = Number(d.weigh({ 5: 5, 6: 5, 7: 15, 8: 60, 9: 15 }));
+    p.kind = [char, "stop", d.pick(1, 1, 2)];
+    p.rate = d.chance(60) ? d.pick(...BAUD) : d.rate(...RATES);
+    p.rest = d.chance(85) ? "high" : "low";
+    p.order = d.chance(90) ? "low" : "high";
+  } else if (code === "pulse") pulses(d, p, twoWay);
+  else {
+    const kinds = { plain: [], flip: [d.pick(0, 1)], manchester: [d.pick("rise", "fall")], biphase: [d.pick(0, 1)] };
+    p.kind = kinds[code];
+    p.rate = d.rate(...RATES);
+    p.lead = lead(d, p);
+  }
+  if (["plain", "flip"].includes(code) && d.chance(70)) {
+    p.stuff = [d.between(3, 7), code === "plain" ? "equal" : p.kind[0] === 1 ? "zeros" : "ones"];
+  }
+  if (d.chance(code === "uart" ? 35 : 20)) p.parity = d.pick("even", "odd");
+  return frames(d, p, char, twoWay);
+}
+
+function pulses(d, p, twoWay) {
+  const a = d.between(1, 3), b = d.between(1, 4);
+  let shape, stop;
+  if (d.chance(50)) { // a mark tells a bit
+    const c = a + d.between(1, 3), total = c + d.between(1, 3);
+    const e = d.chance(60) ? total - a : b, f = d.chance(60) ? total - c : b;
+    shape = [a, e, c, f];
+    stop = d.pick(0, 0, a);
+  } else { // a space tells a bit
+    shape = [a, b, a, b + d.between(1, 3)];
+    stop = d.between(1, 2);
+  }
+  if (d.chance(30)) shape = [...shape.slice(2), ...shape.slice(0, 2)];
+  p.kind = [...shape, ...(stop ? ["stop", stop] : [])];
+  p.rate = d.rate(...RATES);
+  if (twoWay || d.chance(70)) p.lead = [d.between(4, 16), d.between(2, 8)];
+}
+
+// bits before a frame, so a receiver finds a first bit and its place
+function lead(d, { code, kind, rest }) {
+  const one = code === "plain" ? Number(rest === "low") : code === "flip" ? kind[0] : d.pick(0, 1);
+  const long = d.pick(0, 0, 4, 8, 16, 24), turns = ["plain", "manchester"].includes(code);
+  const bits = long ? range(0, long).map((i) => one ^ (turns ? i & 1 : 0)) : [one], word = d.pick(0, 1, 2, 4, 7, 8, 16);
+  for (let i = 0; i < word; i++) bits.push(d.below(2));
+  if (bits.length > 1 && long && !word) bits[bits.length - 1] ^= 1;
+  return bits.join("");
+}
+
+// ---- what a frame holds, fields as name, bits, times and value ----
+function frames(d, p, char, twoWay) {
+  p.reply = [];
+  const checked = d.chance(75);
+  if (checked) p.check = check(d, p, char);
+  let head = [];
+  if (d.chance(50)) {
+    const bits = d.field(char, 3, 16);
+    head.push(["to", bits, "", `=${d.below(2 ** bits)}`]);
+  }
+  if (d.chance(60)) head.push(["op", d.field(char, 1, 8), "", ""]);
+  if (d.chance(20)) head.push(["seq", d.field(char, 2, 12), "", ""]);
+  let size = d.weigh({ count: 55, fixed: 30, none: 15 });
+  const reads = twoWay && d.chance(50);
+  if (reads) head.push(["reg", d.field(char, 3, 16), "", ""]);
+  if (size === "count") {
+    const bits = d.field(char, 3, 8), low = d.pick(0, 1, 1, 1), high = min(2 ** bits - 1, d.between(2, 16));
+    head.push(["count", bits, "", `=${low}..${max(high, low + 1)}`]);
+  }
+  head = d.mix(head);
+  let word = d.pick(8, 8, 8, 16, 16, 0, 0, 0, 0, 0) || d.between(3, 32);
+  if (char) word = char * d.between(1, char === 8 ? 4 : 2);
+  const plus = size === "count" ? d.pick("", "", "", "+1") : "";
+  let times = size === "count" ? `*count${plus}` : `*${d.between(1, 8)}`;
+  if ((!reads && size !== "none") || !head.length) {
+    if (size === "none") [size, times] = ["fixed", `*${d.between(1, 8)}`];
+    head.push(["word", word, times, ""]);
+    const echo = d.chance(40);
+    if (twoWay && echo) {
+      p.reply.push(["word", word, times, `=${d.pick("word", `word^${d.below(2 ** min(word, 16))}`, word <= 16 ? `word+${d.below(2 ** word)}` : "word")}`]);
+    }
+  } else if (reads) p.reply.push(["word", word, size !== "none" ? times : "", `=memory[reg${d.pick("", "", "+1")}]`]);
+  p.send = head;
+  if (twoWay) answer(d, p, char);
+  if (checked) {
+    p.send.push("check");
+    if (twoWay && d.chance(90)) p.reply.push("check");
+  }
+  return sane(d, p);
+}
