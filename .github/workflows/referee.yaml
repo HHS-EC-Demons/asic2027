@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
-      - run: sudo apt-get update && sudo apt-get install -y iverilog sigrok-cli
+      - run: sudo apt-get update && sudo apt-get install -y iverilog sigrok-cli libglib2.0-dev autoconf automake libtool pkg-config
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
@@ -34,6 +34,11 @@ jobs:
           repository: sigrokproject/libsigrokdecode
           ref: 71f451443029322d57376214c330b518efd84f88
           path: decoders
+      # some decoders need a newer library than a distribution has
+      - working-directory: decoders
+        run: |
+          ./autogen.sh && ./configure --prefix="$HOME/srd" && make -j4 install
+          echo "LD_LIBRARY_PATH=$HOME/srd/lib:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
       - run: cd test && IFS=, && python3 referee.py ${CASES:-$PART}
         env:
           CASES: ${{ inputs.cases }}
