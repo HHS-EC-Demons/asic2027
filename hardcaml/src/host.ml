@@ -64,3 +64,62 @@ module O = struct
     }
   [@@deriving hardcaml]
 end
+
+module Command = struct
+  module Cases = struct
+    type t =
+      | Nothing
+      | Write_program
+      | Write_data
+      | Read_data
+      | Push
+      | Pull
+      | Start
+      | Stop
+      | Read_status
+      | Read_registers
+      | Write_polynomials
+    [@@deriving sexp_of, compare ~localize, enumerate]
+  end
+
+  include Enum.Make_binary (Cases)
+
+  let has_address command =
+    Util.any_of
+      (Of_signal.is command)
+      [ Write_program; Write_data; Read_data; Read_registers; Write_polynomials ]
+  ;;
+
+  let is_read command =
+    Util.any_of
+      (Of_signal.is command)
+      [ Read_data; Pull; Read_status; Read_registers ]
+  ;;
+end
+
+module Phase = struct
+  module Cases = struct
+    type t =
+      | Command
+      | Address
+      | Data
+    [@@deriving sexp_of, compare ~localize, enumerate]
+  end
+
+  include Enum.Make_binary (Cases)
+end
+
+let status_word ({ alive; solo; late; words; room; tape; irq } : _ Status.t) ~address =
+  let version = of_hex ~width:16 "2027" in
+  mux
+    address.:[2, 0]
+    [ alive
+    ; solo
+    ; late
+    ; room @: words
+    ; uextend irq ~width:16
+    ; version
+    ; uextend tape ~width:16
+    ; version
+    ]
+;;
