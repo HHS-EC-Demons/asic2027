@@ -211,7 +211,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
   in
   let data_before = level_before pins.data_in ~inverted:mode.inv_in ~last:last_in.value in
   let ck_before = level_before pins.clock ~inverted:mode.inv_ck ~last:last_ck.value in
-  let ck_edge =
+  let%hw ck_edge =
     (* no edge is one which only comes from other wires of tape *)
     let other_wires = on_tape pins.clock &: i.step.other &: ~:(seen.value) in
     ck <>: ck_before &: ~:other_wires
@@ -237,7 +237,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
   let passed =
     mode.tape &: i.step.wide &: is_overdue &: (on_time |: (on_high &: ck_before))
   in
-  let fires =
+  let%hw fires =
     Isa.Trigger.Of_signal.match_
       trigger
       [ Unset, vdd
@@ -289,7 +289,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
   let will_owe = stuffs &: (sends |: receives) &: (equal_bits ==: mode.stuff) in
   let is_stuffed = mux2 takes_bit owes stuffed.value in
   (* claims *)
-  let claim_fails =
+  let%hw claim_fails =
     let wrong_stuffing = ~:sends &: takes_bit &: owes &: (bit_in <>: stuffed_bit) in
     let claim =
       Isa.Claim.Of_signal.match_
@@ -315,8 +315,10 @@ let create ~id scope (i : _ I.t) : _ O.t =
   let moved =
     on_edge &: Isa.Claim.Of_signal.is event.claim Is_same &: (level <>: line.last_get)
   in
-  let port_fails = run.value &: (guarded |: misses |: moved |: (fires &: claim_fails)) in
-  let goes = run.value &: fires &: ~:claim_fails &: ~:guarded &: ~:stale in
+  let%hw port_fails =
+    run.value &: (guarded |: misses |: moved |: (fires &: claim_fails))
+  in
+  let%hw goes = run.value &: fires &: ~:claim_fails &: ~:guarded &: ~:stale in
   let instruction_fails = execute.valid &: execute.claim_fails in
   let refute = alive.value &: (port_fails |: instruction_fails) in
   let stays = refute &: ~:(i.die) in
@@ -326,7 +328,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
   let round_ends = on_b.value |: ~:has_b in
   let moves_bit = ~:is_stuffed &: any_bit_set left.value in
   let left_after = left.value -: uextend moves_bit ~width:5 in
-  let word_ends = round_ends &: no_bits_set left_after &: ~:will_owe in
+  let%hw word_ends = round_ends &: no_bits_set left_after &: ~:will_owe in
   let ends = word_ends &: ~:(stream.value &: (~:sends |: io_is Out)) in
   let starts = execute.valid &: execute.starts in
   (* count from last event, or up to a next one while running *)
@@ -565,7 +567,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
     ; when_ (writes Mode) [ context.line.equal_bits <--. 0 ]
     ]
   in
-  let is_late =
+  let%hw is_late =
     let fires_late =
       (* even if its claim fails *)
       run.value &: fires &: ~:guarded &: on_time &: ~:(mode.tape) &: any_bit_set now.since

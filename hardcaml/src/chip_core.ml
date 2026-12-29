@@ -69,7 +69,8 @@ module Queues = struct
 
   let address t ~queue ~push =
     let place counts = mux queue (List.map counts ~f:Always.Variable.value) in
-    concat_msb [ of_string "01"; queue; lsbs (mux2 push (place t.pushed) (place t.pulled)) ]
+    concat_msb
+      [ of_string "01"; queue; lsbs (mux2 push (place t.pushed) (place t.pulled)) ]
   ;;
 
   let advance t ({ pushed; pulled; queue } : _ Thread.Queue_event.t) =
@@ -307,7 +308,7 @@ module Make (Config : Config.S) = struct
     let sending = any_bit_set pair.value in
     (* pick a thread, round robin *)
     let%hw_var last_tid = reg ~width:4 in
-    let ready =
+    let%hw ready =
       List.mapi threads ~f:(fun slot thread ->
         let is_in valid tid = valid &: (tid.Variable.value ==:. slot) in
         thread.ready
@@ -316,7 +317,7 @@ module Make (Config : Config.S) = struct
         &: ~:(is_in sending parent))
       |> concat_lsb
     in
-    let next_tid = round_robin ready ~last:last_tid.value ~default:(ones 4) in
+    let%hw next_tid = round_robin ready ~last:last_tid.value ~default:(ones 4) in
     let next_pc = of_slot next_tid (fun thread -> thread.pc) in
     (* a copy takes clocks no thread can use, or every other one *)
     let copy_goes = sending &: (turn.value |: no_bits_set ready) in
@@ -436,7 +437,7 @@ module Make (Config : Config.S) = struct
     let%hw_var lead_valid = reg ~width:1 in
     let after_others = lead_valid.value &: (lead.value <>: tid) in
     (* blocked or not *)
-    let live = x.valid.value &: ~:(x.host.value) &: self.alive in
+    let%hw live = x.valid.value &: ~:(x.host.value) &: self.alive in
     let no_word = reads_io &: ~:has_word in
     let writes_io =
       let is_io = Fn.flip Isa.Register.Of_signal.is Io in
@@ -446,7 +447,7 @@ module Make (Config : Config.S) = struct
       writes_target &: is_io compute.target |: (is_dec &: is_io compute.source)
     in
     let needs_port = is_kind Burst |: Util.any_of is_system [ Fork; Spawn; Sync ] in
-    let to_handler = self.port_failed &: (needs_port |: no_word |: writes_io) in
+    let%hw to_handler = self.port_failed &: (needs_port |: no_word |: writes_io) in
     let runs = needs_port &: self.run in
     let unsent = writes_io &: ~:reads_io &: (io_is Out |: (io_is In &: self.run)) in
     (* anything a rival could see waits for a lone survivor *)
@@ -464,7 +465,7 @@ module Make (Config : Config.S) = struct
       Util.any_of is_system [ Fork; Spawn ]
       &: (~:enough_free |: busy.value |: host.stop |: host.start |: after_others)
     in
-    let blocks =
+    let%hw blocks =
       ~:to_handler
       &: (runs
           |: no_word
@@ -496,7 +497,7 @@ module Make (Config : Config.S) = struct
         ]
         ~default:(mux2 soon (of_enum Nothing) (of_enum Slot))
     in
-    let runs_now = live &: ~:to_handler &: ~:blocks in
+    let%hw runs_now = live &: ~:to_handler &: ~:blocks in
     (* some need no look at rivals, so these arrive sooner *)
     let reads = live &: ~:no_word in
     let on_tape = reads &: is_system Tape &: alone in
