@@ -14,7 +14,7 @@ on:
         description: number of a gds run, to prove its gates too
 
 concurrency:
-  group: hardcaml-below-${{ github.ref }}
+  group: hardcaml-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -51,9 +51,7 @@ jobs:
           key: opam-${{ hashFiles('hardcaml/asic2027.opam') }}
       - run: opam exec -- dune build --root hardcaml
       - run: opam exec -- dune test --root hardcaml
-        continue-on-error: true
       - run: opam exec -- dune build @fmt --root hardcaml
-        continue-on-error: true
       - name: write verilog with as many slots
         run: |
           mkdir twin
@@ -73,7 +71,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        slots: [14, 8]
+        slots: [14, 4, 8, 16]
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
@@ -84,27 +82,8 @@ jobs:
           name: twin
       - run: python3 formal/twin.py src ${{ matrix.slots }}.v
 
-  # install commands of docs/hardcaml.md on a computer without opam
-  fresh:
-    if: false
-    runs-on: ubuntu-24.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v7
-      - run: sudo apt-get update -q && sudo apt-get install -qy autoconf libgmp-dev zlib1g-dev
-      - run: |
-          sudo curl -fsSL -o /usr/local/bin/opam https://github.com/ocaml/opam/releases/download/2.6.1/opam-2.6.1-x86_64-linux
-          sudo chmod +x /usr/local/bin/opam
-          opam --version && opam init -y --bare --disable-sandboxing
-      - run: opam switch create . -y --no-install --packages=ocaml-variants.5.4.0+ox --repos=ox=git+https://github.com/oxcaml/opam-repository.git#5ff118a6d20fc726ca45ec51f8b2d72428c096dd,default
-      - run: opam install -y ./hardcaml --deps-only
-      - run: opam exec -- dune test --root hardcaml
-        continue-on-error: true
-      - run: opam exec -- dune exec --root hardcaml bin/generate.exe > twin.v && wc twin.v
-
   # an operator or constant changed in each module, and a proof has to notice
   faults:
-    if: false
     needs: build
     runs-on: ubuntu-26.04
     timeout-minutes: 120
@@ -119,7 +98,6 @@ jobs:
       - run: python3 formal/twin_faults.py src 4.v 100
 
   gates:
-    if: false
     needs: build
     runs-on: ubuntu-26.04
     timeout-minutes: 340
