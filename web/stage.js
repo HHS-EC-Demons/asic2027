@@ -65,6 +65,7 @@ export class Stage extends Room {
   // our shots stand at even steps on our way down, one window each
   plan(w, h) {
     this.shots = shots(this.tall);
+    this.night = this.shots.night ?? null;
     const way = document.querySelector("section").offsetHeight * WAY.length - h;
     this.stops = WAY.map((_, i) => way * i / (WAY.length - 1));
   }

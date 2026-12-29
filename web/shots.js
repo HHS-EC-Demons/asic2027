@@ -34,6 +34,7 @@ const TALL = {
   both: shot([-0.45, 0.42, 0.02], [4.7, -97, 40], 48, 0.8, 1),
   screen: shot([8.7, 0.2, 0], [15, -98, 50], 50, 0.8, 1),
   end: shot([0.6, 0, 3.4], [23.6, -3, 48], 50, 0.6, 0),
+  night: shot([-3.8, 0, 1.3], [26.3, -95, 42], 50, 0.8, 0), // while our page loads a phone shows all of our lamps
 };
 export const isTall = (aspect) => aspect < 0.85;
 export const shots = (tall) => (tall ? TALL : WIDE);
