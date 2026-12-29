@@ -52,9 +52,15 @@ def differ(want, got):
     return [o for o in difflib.SequenceMatcher(None, want, got, autojunk=False).get_opcodes() if o[0] != "equal"]
 
 
-def named(job):
+def safe(job):
+    try:
+        return named(*job)
+    except Exception as e:
+        return f"== {job[1].path} {type(e).__name__} {e}"
+
+
+def named(args, case):
     """text about words a program for all nine names missed after a name, with wires around each gap"""
-    args, case = job
     kept, compare, play = {}, judge.compare, replay.play
 
     def spy(*a):
@@ -104,7 +110,7 @@ def main():
         args.reader, args.seed, args.damage, args.look = "nine", "1", "none", False
         chosen = [c for c in choose.cases(*args.files) if c.decoder in choose.KINDS and any(o in c.path for o in args.only)]
         with concurrent.futures.ProcessPoolExecutor() as pool:
-            for text in pool.map(named, [(args, c) for c in chosen]):
+            for text in pool.map(safe, [(args, c) for c in chosen]):
                 print(text, flush=True)
         return
     chosen = [c for c in choose.cases(*args.files, known.LISTEN) if c.decoder in known.LISTEN]
