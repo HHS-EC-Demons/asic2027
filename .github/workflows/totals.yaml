@@ -8,6 +8,7 @@ on:
       - docs/signals/**
       - signals/totals.py
       - .github/workflows/totals.yaml
+  workflow_dispatch:
 
 env:
   THEIRS: vignesh-nagarajan-vn/Chameleon-ASIC/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf

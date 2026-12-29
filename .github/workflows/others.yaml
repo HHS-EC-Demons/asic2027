@@ -8,6 +8,7 @@ on:
       - signals/others.py
       - tune/*.s
       - .github/workflows/others.yaml
+  workflow_dispatch:
 
 concurrency:
   group: others-${{ github.ref }}

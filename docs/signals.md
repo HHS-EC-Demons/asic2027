@@ -371,6 +371,8 @@ python3 signals/lab.py dumps sigrok-test recordings
 
 A last line cuts nine recordings to 14 ms or less for [our page](https://asic2027.netlify.app/lab.html), where a browser plays these to our chip. We chose nine which our chip reads right in every wire order, so our page shows good cases only, and tables above count all of them.
 
+To hide devices nobody has played before, fork this repo, start workflow `blind` by hand under Actions and give a first seed of your own.
+
 Each table comes from one of these files, which name every recording, wire order, answer and count of words.
 
 | file | holds | run |

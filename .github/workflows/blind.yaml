@@ -6,6 +6,14 @@ on:
     branches: [signals]
     paths:
       - .github/workflows/blind.yaml
+  workflow_dispatch:
+    inputs:
+      first:
+        description: a first seed, each other number gives 864 cases nobody has played before
+        default: '10000'
+
+env:
+  FIRST: ${{ inputs.first || '10000' }}
 
 jobs:
   build:
@@ -38,7 +46,7 @@ jobs:
       - run: |
           chmod +x signals/obj/play
           sha256sum programs/nine.s
-          /usr/bin/python3 signals/made.py --long 1 --first 10000 --count 24 --part ${{ matrix.part }}/4 --out blind${{ matrix.part }}.csv
+          /usr/bin/python3 signals/made.py --long 1 --first "$FIRST" --count 24 --part ${{ matrix.part }}/4 --out blind${{ matrix.part }}.csv
       - uses: actions/upload-artifact@v7
         with:
           name: blind${{ matrix.part }}

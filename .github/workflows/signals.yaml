@@ -19,6 +19,7 @@ on:
       - '!signals/*_tap.s'
       - programs/nine.s
       - .github/workflows/signals.yaml
+  workflow_dispatch:
 
 env:
   DUMPS: 0ad13477abc959d37fc9a5acbd23901c371c9c76
