@@ -542,12 +542,13 @@ def pace(pack, where, commit, minutes):
     assert f"lottery.csv sha256 {hashlib.sha256(checks.asset('lottery.csv')).hexdigest()}" in log, log[:2000]
     rows = re.findall(r"\[lottery\] (\w+) (\d+) (rest|mid traffic) (\w+) \w+ no name none 0 e3b0c4 (equal|different) ", log)
     assert len(rows) == len(set(rows)) == int(last[2].replace(",", "")) and "lost bytes 2 times" in log, len(rows)
+    assert "not played" not in log, "this computer makes other levels than our simulation"
     assert sum(row[4] == "equal" for row in rows) == int(last[1].replace(",", "")) > 0, last[0]
     waves = [w for turn in lottery.turns(lottery.rows(checks.asset("lottery.csv").decode()), random.Random(1))[:4] for w in turn]
     begin, n = time.process_time(), sum(len(lottery.made(some)) for some in waves)
     took = (time.process_time() - begin) / n
-    print(f"our script alone plays {last[4]} hidden devices a minute with {os.cpu_count()} cores of {platform.machine()}, "
-          f"one core makes levels of one in {1000 * took:.1f} ms, and some play again after lost bytes")
+    print(f"python {platform.python_version()} on {os.cpu_count()} cores of {platform.machine()} made equal levels for {last[2]} hidden devices, "
+          f"{last[4]} a minute with a line which takes no time, one core makes levels of one in {1000 * took:.1f} ms")
 
 
 def main():
@@ -556,7 +557,7 @@ def main():
         commit = json.loads(z.read("build.json"))["commit"]
     if sys.argv[2:] == ["pace"]:
         with tempfile.TemporaryDirectory() as where:
-            return pace(pack, where, commit, 1)
+            return pace(pack, where, commit, 6)
     with tempfile.TemporaryDirectory() as where:
         headers(where)
         registers(where)
