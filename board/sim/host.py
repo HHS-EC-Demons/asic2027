@@ -364,10 +364,10 @@ def visitors(where):
     print(f"{len(cases)} benches with and without visitors are told apart")
 
 
-def fake(fd, board, commit, seen, khz=30000, lose=()):
+def fake(fd, board, commit, seen, khz=30000, lose=(), sizes=None):
     """enough of bench.v for a first check, its chip gives a status and nothing else
 
-    lose has numbers of bytes which get lost on their way back
+    lose has numbers of bytes which get lost on their way back, and sizes gets how many came at once
     """
     have, gone, lose, came = b"", 0, sorted(lose), queue.SimpleQueue()
 
@@ -376,6 +376,8 @@ def fake(fd, board, commit, seen, khz=30000, lose=()):
         try:
             while more := os.read(fd, 65536):
                 came.put(more)
+                if sizes is not None:
+                    sizes.append(len(more))
         except OSError:
             pass
         came.put(b"")
@@ -534,8 +536,8 @@ def pace(pack, where, commit, minutes):
     """
     ours, theirs = os.openpty()
     tty.setraw(theirs)
-    lose = [100000, 100001, 300000]
-    threading.Thread(target=fake, args=(ours, 3, commit, [], 60000, lose), daemon=True).start()
+    lose, sizes = [100000, 100001, 300000], []
+    threading.Thread(target=fake, args=(ours, 3, commit, [], 60000, lose, sizes), daemon=True).start()
     p = subprocess.run([sys.executable, pack, "--board", "acorn", "--port", os.ttyname(theirs), "--only", "lottery", "--loaded",
                         "--share", "--minutes", str(minutes), "--log", f"{where}/pace.log"], cwd=where, capture_output=True, text=True,
                        timeout=60 * minutes + 120)
@@ -553,6 +555,8 @@ def pace(pack, where, commit, minutes):
     took = (time.process_time() - begin) / n
     print(f"python {platform.python_version()} on {os.cpu_count()} cores of {platform.machine()} made equal levels for {last[2]} hidden devices, "
           f"{last[4]} a minute with a line which takes no time, one core makes levels of one in {1000 * took:.1f} ms")
+    print(f"a serial line at 1 Mbaud takes {sum(sizes) / 6e6:.2f} minutes for all {sum(sizes):,} bytes to our bridge, "
+          f"{len(rows) / sum(sizes) * 6e6:,.0f} devices a minute, and answers come back meanwhile")
 
 
 def main():
