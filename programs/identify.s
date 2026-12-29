@@ -30,13 +30,13 @@ fresh:  mode tape limit
         mark uio0
         mov h, fresh            # all wires were silent, so mark a new moment
         mov q, REST
+        mov y, -1               # no round yet
         do 1 { now: }
         fork 4
         mov z, x
         ld pins, [z+PINS]
         do 1 { edge: }          # a first wire moves
         cut
-        mov y, -1
         jmp next
 round:  guard off
         do 1 { now: }           # time counts from here
