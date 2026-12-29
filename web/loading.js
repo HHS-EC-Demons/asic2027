@@ -1,13 +1,20 @@
-// our board stands in for a page until all of it is here, base.css shows it, and until then nothing else can be used
+// our board stands in for a page until all of it is here, and until then nothing else can be used, base.css has a picture of it,
+// and with a graphics card it stands in depth and gets built from grains of light, which grains.js draws in a thread of its own
+import { isTall } from "./shots.js";
+
 const PATIENCE = 15000; // milliseconds without any news until our page opens anyway, over a picture if it has one
 const LONGEST = 5000; // for which a picture may keep it closed
 const FULL = 220; // until a visitor has seen all lamps lit
 const LAMPS = 14;
 const LEAST = 500; // and from our start, since a board seen for less only flashes
+const HOLD = 250; // for which our finished board stands still, until light spreads over it
+const SLOW = 4000; // until our page opens if our thread gives no answer
+const THIN = 200; // for which our last picture of grains thins out over our 3D one, base.css has a little less
 
 const page = document.documentElement, board = document.getElementById("load"), start = performance.now();
 const others = [...document.body.children].filter((part) => part !== board);
 let lengths = {}, shares = {}, timer = 0, full = false, go;
+let thread = null, moves = false; // builds our board from grains, and whether a visitor sees this
 
 export const all = new Promise((done) => (go = done));
 
@@ -16,6 +23,12 @@ page.classList.add("loading");
 window.onerror = null;
 for (const part of others) part.inert = true;
 tell();
+
+// one thing comes next, and a newer one takes its place
+function next(what, ms) {
+  clearTimeout(timer);
+  timer = setTimeout(what, ms);
+}
 
 // names each part of our way and how long it takes, compared with others
 export function way(parts) {
@@ -33,8 +46,58 @@ export function tell(part, share = 1) {
   board.ariaValueNow = Math.round(done * 100);
   full = done >= 1;
   board.classList.toggle("full", full);
-  clearTimeout(timer);
-  timer = full ? setTimeout(open, Math.max(FULL, LEAST - performance.now() + start)) : setTimeout(still, PATIENCE);
+  thread?.postMessage({ share: done });
+  if (!full) next(still, PATIENCE);
+  else if (moves) next(open, SLOW);
+  else flat();
+}
+
+// no grains here, so our picture shows all of our board
+export function flat() {
+  thread?.terminate();
+  thread = null;
+  moves = false;
+  board.classList.add("whole");
+  board.querySelector("canvas")?.remove();
+  if (full) next(open, Math.max(FULL, LEAST - performance.now() + start));
+}
+
+// builds our board from grains, seen by a page's first camera, its place and our word's come from base.css, and hurry is how much faster it ends once all is here
+export async function build({ from, to, fov }, hurry = 1.4) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !HTMLCanvasElement.prototype.transferControlToOffscreen) return flat();
+  try {
+    const mine = thread = new Worker(new URL("grainworker.js", import.meta.url), { type: "module" }), word = board.querySelector("b"), night = new Image();
+    mine.onerror = (fault) => {
+      fault.preventDefault(); // our picture stands in, so this is no news for a visitor
+      if (thread === mine) flat();
+    };
+    mine.onmessage = ({ data }) => {
+      if (thread !== mine) return;
+      if (data === "seen") moves = true;
+      else next(open, document.body.classList.contains("live") ? HOLD : 0);
+    };
+    night.src = getComputedStyle(board, "::before").backgroundImage.match(/url\("([^"]+)/)[1];
+    await Promise.all([night.decode(), document.fonts.load("600 40px Saira").catch(() => 0)]);
+    const sheet = await createImageBitmap(night, { premultiplyAlpha: "premultiply" });
+    if (full || thread !== mine) return flat();
+    const canvas = document.createElement("canvas"), size = () => [innerWidth, canvas.clientHeight, Math.min(2, devicePixelRatio)];
+    board.append(canvas);
+    const narrow = () => isTall(innerWidth / innerHeight), [w, h, dots] = size(), tall = narrow(), u = Math.min(h, w / (tall ? 0.46 : 1.6)), rect = board.getBoundingClientRect(), text = word.getBoundingClientRect();
+    // our word as a picture, with room for whatever sticks out of its line
+    const pen = document.createElement("canvas").getContext("2d"), room = text.height * 0.25, sharp = dots * 2, style = getComputedStyle(word);
+    [pen.canvas.width, pen.canvas.height] = [text.width, text.height].map((n) => Math.ceil((n + room * 2) * sharp));
+    pen.scale(sharp, sharp);
+    Object.assign(pen, { font: style.font, letterSpacing: style.letterSpacing, fillStyle: "#fff" });
+    const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = pen.measureText(word.textContent);
+    pen.fillText(word.textContent, room, room + (text.height + up - down) / 2);
+    const place = { box: [(rect.left - w / 2) / u, (rect.top - h / 2) / u, rect.width / u, rect.height / u], foot: [((text.left + text.right - w) / 2) / u, (text.bottom + room - h / 2) / u], high: (text.height + room * 2) / u };
+    const letters = await createImageBitmap(pen.canvas), screen = canvas.transferControlToOffscreen();
+    mine.postMessage({ canvas: screen, sheet, word: letters, view: { from, to, fov, ...place }, tall, hurry, size: size() }, [screen, sheet, letters]);
+    addEventListener("resize", () => thread && (narrow() === tall ? mine.postMessage({ size: size() }) : flat())); // another window needs another picture
+    tell();
+  } catch {
+    flat();
+  }
 }
 
 // a page without 3D opens over a picture, and no other page gets one
@@ -51,6 +114,15 @@ export function open() {
   clearTimeout(timer);
   full = true; // whatever comes later changes nothing here
   page.classList.remove("loading");
+  const rid = () => {
+    thread?.postMessage({ end: true });
+    thread = null;
+    board.classList.remove("last");
+    board.querySelector("canvas")?.remove();
+  };
+  board.classList.toggle("last", moves && document.body.classList.contains("live"));
+  if (board.classList.contains("last")) setTimeout(rid, THIN);
+  else rid();
   for (const part of others) part.inert = false;
   go();
 }
