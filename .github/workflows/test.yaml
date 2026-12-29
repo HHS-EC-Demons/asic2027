@@ -15,11 +15,13 @@ on:
         description: run of gds.yaml whose finished gates take tests, or none for source
       corner:
         description: slow, typ or fast for delays of this layout, or none for gates without delays
+      only:
+        description: part of a name each case has to hold, or none for all cases
       seed:
         description: random programs to run again, or none
 
 concurrency:
-  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.corner }}-${{ inputs.seed }}
+  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.corner }}-${{ inputs.only }}-${{ inputs.seed }}
   cancel-in-progress: true
 
 jobs:
@@ -52,6 +54,7 @@ jobs:
       contents: read
     env:
       COCOTB_TEST_MODULES: ${{ matrix.set }}
+      COCOTB_TEST_FILTER: ${{ inputs.only }}
       FUZZ_SEED: ${{ inputs.seed }}
       TASK: ${{ strategy.job-index }}
     steps:
