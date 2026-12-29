@@ -12,7 +12,10 @@ def tell(*what):
 
 def ask(*what):
     tell(*what)
-    _to.flush()
+    try:
+        _to.flush()
+    except OSError:                 # MicroPython has written all already and then fails to sync a pipe
+        pass
     return _back.readline().strip()
 
 
