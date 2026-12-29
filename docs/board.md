@@ -167,7 +167,7 @@ All repairs of our first run held in our second one, where `names` named 16 of 1
 
 ![A pulse of 17 ns on a real I2C wire, 83 ns before this wire rose for good, from our raw log, and a net behind `clean`, computed, which rises once](bench/pulse_20261229_100639.svg)
 
-Three rules changed after our first run. `nine` counts 42 bytes sent after a name at its three slowest rates, where a recording counted before, `played` stops after 8 plays and for Ethernet after 30, and `pads` is new. After our second run `eeprom` reads its image back in two halves, `capture` uses this slower clock, and all four checks with slow wires count short pulses.
+Three rules changed after our first run. `nine` counts 42 bytes sent after a name at its three slowest rates, where a recording counted before, `played` stops after 8 plays and for Ethernet after 30, and `pads` is new. After our second run `eeprom` reads its image back in two halves, `capture` uses this slower clock, and all four checks with slow wires count short pulses. Our tape records raw wires, so no filter of ours can sit before `identify`, and a short pulse may cost a word in `names`. Its simulated wires have no such pulses.
 
 Program `nine` did not change, so an SPI sender whose data moves one clock before its clock edge still gets no name, and bytes from before a name can still be wrong at these three rates.
 
