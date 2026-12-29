@@ -418,7 +418,8 @@ def main():
     except Exception:       # results stand without a picture
         log(traceback.format_exc())
     if here:
-        print("on a public bench, copy this log to your own computer, and press Reset on this board's page only if --look finds nobody")
+        print("on a public bench, copy this log to your own computer, "
+              "and press Reset on this board's page only if --look finds nobody")
     return int(count["failed"] > 0 or not count["passed"])
 
 

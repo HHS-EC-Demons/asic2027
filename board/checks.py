@@ -1029,7 +1029,7 @@ def nine_live(r, place):
     got += r.b.drain(1, 64, r.few(1, 0.005))    # words of its recording, until none came for a while
     r.log("nine", "a name came after", len(sent), "bytes", sent.hex(), "words of its recording", got[2:])
     after = [part() for _ in range(3)]
-    yield ("uart", wire, wire, place, 0), [v for data, _ in after for v in data], got[:2] + [w for _, words in after for w in words]
+    yield ("uart", wire, wire, place, 0), [v for data, _ in after for v in data], got[:2] + sum((words for _, words in after), [])
 
 
 def nine_flash(r, _):
