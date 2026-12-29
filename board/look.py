@@ -1,7 +1,28 @@
+#!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""runs a command of this computer, and ends one which hangs"""
+"""tells if somebody else works on this computer, since all visitors of a public bench share one login
 
+usage look.py, its last line is "look free" or "look busy"
+"""
+
+import glob
+import os
+import pwd
+import re
 import subprocess
+import sys
+import time
+
+NEAR = 1800                         # seconds in which somebody who left may come back
+AGAIN = 10                          # seconds until a second look, since a short command ends meanwhile
+NOTE = "/tmp/bench_ours"            # for each terminal of our own a line with its SSH_CONNECTION and seconds since 1970
+OURS = "bench"                      # all files we leave have names which begin so
+PROC, DEV = "/proc", "/dev"
+WIRES = ("/dev/ttyAMA*", "/dev/gpiochip*", "/dev/i2c-*", "/dev/spidev*")
+TOOLS = {"openFPGALoader", "openocd", "dtoverlay", "dtparam", "flashrom"}
+SHELLS = {"bash", "sh", "dash", "zsh"}
+VIEWERS = {"sshd", "sshd-session", "login", "tmux: client", "tmux: server", "less", "more", "cat", "tail", "sleep", "top", "man"}
+COPIERS = {"sftp-server", "scp"}
 
 
 def tool(words, limit=20, root=False, data=None, **more):
@@ -34,3 +55,157 @@ def stop(p):
         p.wait(2)
     except subprocess.TimeoutExpired:
         pass
+
+
+class Process:
+    def __init__(self, pid, up):
+        with open(f"{PROC}/{pid}/stat") as f:
+            text = f.read()
+        with open(f"{PROC}/{pid}/cmdline") as f:
+            self.words = [w for w in f.read().split("\0") if w]
+        with open(f"{PROC}/{pid}/cgroup") as f, open(f"{PROC}/{pid}/status") as s:
+            user = int(re.search(r"^Uid:\s+(\d+)", s.read(), re.M)[1])
+            self.person = "user.slice" in f.read() or user >= 1000
+        first, last = text.index("("), text.rindex(")")
+        rest = text[last + 2:].split()
+        self.pid, self.name, self.parent = pid, text[first + 1:last], int(rest[1])
+        self.age = max(0, up - int(rest[19]) / os.sysconf("SC_CLK_TCK"))
+        try:
+            user = pwd.getpwuid(user).pw_name
+        except KeyError:
+            pass
+        tty, begin = int(rest[4]), time.localtime(time.time() - self.age)
+        self.text = " ".join([str(pid), str(user), f"pts/{tty & 255}" if tty >> 8 == 136 else "no tty",
+                              time.strftime("since %H:%M:%S", begin), *self.words])
+
+    def calm(self):
+        """a login, a viewer or a shell which runs no script"""
+        return self.name in VIEWERS or self.name in SHELLS and all(w.startswith("-") for w in self.words[1:])
+
+
+def uptime():
+    with open(f"{PROC}/uptime") as f:
+        return float(f.read().split()[0])
+
+
+def everyone():
+    """all programs by number, without those of linux itself"""
+    out, up = {}, uptime()
+    for name in os.listdir(PROC):
+        if name.isdigit():
+            try:
+                p = Process(int(name), up)
+            except (OSError, ValueError, TypeError):    # ended while we looked
+                continue
+            if p.words:
+                out[p.pid] = p
+    return out
+
+
+def peer(address, port):
+    return f"{re.sub(r'^::ffff:|%.*', '', address.strip('[]'))}:{port}"
+
+
+def links():
+    """for each process of an ssh connection, its peer and seconds since this peer sent something"""
+    out = {}
+    text = tool(["ss", "-Htnpi", "state", "established"], 5, root=True, stderr=subprocess.DEVNULL)[1]
+    for part in re.split(r"\n(?=\S)", text.decode(errors="replace")):
+        ends = re.findall(r"(\S+):(\d+)", part.split("users:")[0])
+        heard = re.search(r"\blastrcv:(\d+)", part)
+        if len(ends) > 1 and "sshd" in part:
+            for pid in re.findall(r"pid=(\d+)", part):
+                out[int(pid)] = peer(*ends[1]), int(heard[1]) / 1000 if heard else 0
+    return out
+
+
+def ours():
+    """peers of terminals which belong to this visit, and when a note was made of each"""
+    lines = [os.environ.get("SSH_CONNECTION", "")]
+    try:
+        with open(NOTE) as f:
+            lines += f
+    except OSError:
+        pass
+    lines = [line.split() for line in lines]
+    return {peer(*w[:2]) for w in lines if len(w) > 3}, [int(w[4]) for w in lines if len(w) == 5]
+
+
+def idle(tty, heard):
+    """seconds since somebody typed in a terminal, or since a login without one sent something"""
+    try:
+        return max(0, time.time() - os.stat(f"{DEV}/{tty}").st_atime)
+    except (OSError, ValueError):
+        return heard or 0
+
+
+def span(seconds):
+    return f"{round(seconds)} s" if seconds < 90 else f"{round(seconds / 60)} minutes"
+
+
+def others(overlay=(), past=True):
+    """what somebody else does here, as pairs of a short text and all details, nothing if we are alone
+
+    overlay has words of our own ones, and without past only programs count which run now, and no idle login
+    """
+    everybody, found, told, (peers, notes), me = everyone(), [], set(), ours(), os.getpid()
+
+    def above(pid):
+        while pid in everybody:
+            yield pid
+            pid = everybody[pid].parent
+
+    up = set(above(me))
+    family = up | {pid for pid in everybody if me in above(pid)}
+
+    def add(did, programs, where):
+        """one line for all programs of one place, whose names stay in its details"""
+        programs = sorted((p for p in programs if p.pid not in family and p.pid not in told), key=lambda p: -p.age)
+        if programs:
+            told.update(p.pid for p in programs)
+            n = len(programs)
+            what = ", ".join(sorted({p.name for p in programs} & TOOLS)) or ("a program" if n == 1 else f"{n} programs")
+            found.append((f"{what} {'has' if n == 1 else 'have'} {did} {where} for {span(programs[0].age)}",
+                          "\n".join(f"  {p.text}" for p in programs)))
+
+    # logins over ssh, each with all programs below
+    heard = links()
+    homes = {p.rsplit(":", 1)[0] for p in peers}
+    for p in list(everybody.values()):
+        title = re.fullmatch(r"sshd(?:-session)?: ([^\s@\[]+)(?:@(\S+))?", p.words[0].strip())
+        if not title or p.pid in up:
+            continue
+        who, silent = heard.get(p.pid) or heard.get(p.parent) or (None, None)
+        below = [q for q in everybody.values() if p.pid in above(q.pid) and q is not p]
+        if who in peers or who and who.rsplit(":", 1)[0] in homes and title[2] in (None, "notty") and \
+                all(q.name in COPIERS for q in below):      # a page which copies our file has a login of its own
+            continue
+        busy, silent = [q for q in below if not q.calm()], idle(title[2] or "notty", silent)
+        add("run", busy, "in another ssh login")
+        if past and not busy and silent < NEAR:
+            found.append((f"another ssh login was used {span(silent)} ago", f"  {p.text} from {who}"))
+    # other windows of a terminal which visitors share
+    servers = {p.pid for p in everybody.values() if p.name == "tmux: server"}
+    add("run", [q for q in everybody.values() if servers & set(above(q.pid)) and not q.calm()], "in another window")
+    add("run", [q for q in everybody.values() if q.name in TOOLS], "here")
+    files = [f for pattern in WIRES for f in glob.glob(pattern)]
+    if files:
+        text = tool(["fuser", *files], 5, root=True, stderr=subprocess.DEVNULL)[1]
+        held = [everybody[int(n)] for n in re.findall(rb"\d+", text) if int(n) in everybody]
+        add("held", [q for q in held if q.person], "a wire")
+    for number, words in overlays():
+        if words not in overlay:
+            found.append((f"overlay {words.split()[0]} of somebody else is loaded", f"  {number} {words}"))
+    return found
+
+
+def main():
+    found = others()
+    for short, details in found:
+        print(f"{short}\n{details}")
+    print("look", "busy" if found else "free")
+    return int(bool(found))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
