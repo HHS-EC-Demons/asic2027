@@ -57,16 +57,17 @@ async def starts(dut):
 
 
 @cocotb.test()
-async def quiet_waits(dut):
-    """a thread which waits for a queue takes no turns from others, also once its stream has failed"""
+@cocotb.parametrize(event=["rise: get", "p: get is0"])
+async def quiet_waits(dut, event):
+    """a thread which waits for a queue takes no turns from others, beside its own stream and once this has failed"""
     c = Chip(dut)
     await c.start()
-    prog = asm.assemble("""
+    prog = asm.assemble(f"""
 loop:   add  y, 1
         jmp  loop
-waits:  wire in=ui0
+waits:  wire in=ui0 ck=ui0
         mov  p, 50
-        do 1 stream { p: get is0 }      # fails, as ui0 is high
+        do 1 stream {{ {event} }}         # ui0 is high, so is0 fails, and never rises
         pull x, 1                       # no word ever comes
         halt
 """)
