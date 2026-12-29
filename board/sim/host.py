@@ -174,12 +174,12 @@ def limits():
     print("a hanging command and a hanging check end in time")
 
 
-# linux removes an i2c bus only once no program holds its file open
+# linux removes an i2c bus only once no program holds its file open, and a raspberry pi 5 has another name for w1-gpio
 OVERLAY = """
 case $1 in
 -l) cat {0}/list 2> /dev/null || echo "No overlays loaded";;
 -r) while ls -l /proc/[0-9]*/fd 2> /dev/null | grep -q {0}/bus; do sleep 0.1; done; rm {0}/list;;
-*) (echo "Overlays (in load order):"; echo "0:  $1  $2 $3 $4") > {0}/list;;
+*) (echo "Overlays (in load order):"; echo "0:  $1  $2 $3 $4" | sed "s/w1-gpio/&-pi5/") > {0}/list;;
 esac"""
 
 
@@ -200,8 +200,9 @@ def one_bus(where):
         p.release()
         assert time.time() - begin < 5 and not look.overlays() and not p.files
         assert p.overlay("w1-gpio gpiopin=4")[0] == 0 and pi.Pi5("Raspberry Pi 5").words == ["dht11 gpiopin=4", p.i2c_words]
+        p.remove("w1-gpio gpiopin=4")
+        assert not look.overlays(), "a next check would find pin 4 in use"
         p.back()
-        assert not look.overlays()
     finally:
         os.open = was
     got = [w for w in words(where) if w != "dtoverlay -l"]
