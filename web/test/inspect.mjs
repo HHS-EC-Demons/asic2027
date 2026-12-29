@@ -172,7 +172,7 @@ async function move(browser) {
     };
     cancelAnimationFrame(bench.next);
     bench.next = 1;
-    bench.wet = 3;
+    bench.spread = 2; // our whole board is lit
     bench.calm = false;
     const title = run(1, () => Number(bench.title[0].mesh.visible)), wave = run(8, () => Math.max(...bench.things.map((thing) => thing.wave ?? 0)));
     bench.pick("memory");
