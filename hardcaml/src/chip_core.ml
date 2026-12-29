@@ -404,3 +404,50 @@ module Make (Config : Config.S) = struct
     let to_handler = self.port_failed &: (needs_port |: no_word |: writes_io) in
     let runs = needs_port &: self.run in
     let unsent = writes_io &: ~:reads_io &: (io_is Out |: (io_is In &: self.run)) in
+    (* anything a rival could see waits for a lone survivor *)
+    let has_rivals =
+      ~:alone
+      &: ((is_store &: ~:own_page)
+          |: Util.any_of is_system [ Push; Pull; Pin; Spawn; Irq; Solo; Tape ])
+    in
+    let not_live = is_system Pin &: ~:(self.pin_ok) in
+    let queue_empty = is_system Pull &: ~:(mux queue has_words) in
+    let queue_full = is_system Push &: ~:(mux queue has_room) in
+    let no_slot =
+      (* a stop would miss new copies, and a start goes before any fork *)
+      Util.any_of is_system [ Fork; Spawn ]
+      &: (~:enough_free |: busy.value |: host.stop |: host.start |: after_others)
+    in
+    let blocks =
+      ~:to_handler
+      &: (runs
+          |: no_word
+          |: unsent
+          |: has_rivals
+          |: not_live
+          |: queue_empty
+          |: queue_full
+          |: no_slot)
+    in
+    let reason =
+      (* a fork held up by others tries again at once, so a listener stays busy and misses
+         nothing *)
+      let soon =
+        busy.value
+        |: took.value
+        |: host.stop
+        |: (host.start &: enough_free)
+        |: after_others
+      in
+      let open Thread.Block.Of_signal in
+      priority_select_with_default
+        [ { valid = runs; value = of_enum Port }
+        ; { valid = no_word; value = of_enum Word }
+        ; { valid = unsent; value = of_enum Unsent }
+        ; { valid = has_rivals |: not_live; value = of_enum Alone }
+        ; { valid = queue_empty; value = of_enum Queue_empty }
+        ; { valid = queue_full; value = of_enum Queue_full }
+        ]
+        ~default:(mux2 soon (of_enum Nothing) (of_enum Slot))
+    in
+    let runs_now = live &: ~:to_handler &: ~:blocks in
