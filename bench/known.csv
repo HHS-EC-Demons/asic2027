@@ -6,6 +6,6 @@ first run,asic2027,13 of 33,unfamiliar protocols before any test had run,simulat
 last run,asic2027,33 of 33,unfamiliar protocols after repairs,simulation,run 52068053287
 programs at once,asic2027,14,threads on one shared pipeline,,src/top.v
 faults,asic2027,172 of 200,"changes of one symbol drawn at random, of which 9 change nothing or build no chip",simulation and proof,run 52248781625
-hidden recordings,asic2027,212 of 320,"recordings of real devices with protocol, wires and rate hidden, while 108 got no name and 0 got a wrong one, by a program tuned on these recordings, and a first round before this tuning gave 195 right and 2 wrong",simulation,run 52426526169
+hidden recordings,asic2027,169 of 308,"recordings by 81 strangers with protocol, wires and rate hidden, played once after this program was final, while 131 got no name and 8 got a wrong one, and on 320 others it was tuned on 212 are right and 0 wrong",simulation,run 52463446788
 recordings,asic2027,401 of 403,"recordings both teams played, where a program for a known protocol hears all words sigrok hears, and Chameleon hears all in 372 of these",simulation,docs/signals/known.csv
 naming,asic2027,8475 of 8640,"made traffic of nine protocols drawn by a public lottery after our program was final, named by our chip alone, while 164 got no name and 1 got a wrong one",simulation,run 52438548801
