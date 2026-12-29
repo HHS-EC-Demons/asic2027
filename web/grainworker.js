@@ -18,17 +18,23 @@ function frame(now) {
   else next(frame);
 }
 
-// our night picture as bare dots, since safari may lose any other kind on its way to webgl, and our page has just loaded this file, so it comes from a cache
-async function read(night) {
-  const file = await createImageBitmap(await (await fetch(night, { cache: "force-cache" })).blob()), pen = new OffscreenCanvas(file.width, file.height).getContext("2d", { willReadFrequently: true });
-  pen.drawImage(file, 0, 0);
-  return pen.getImageData(0, 0, file.width, file.height);
+// our night picture as bare dots, since safari may lose any other kind on its way to webgl
+async function read(file) {
+  const picture = await createImageBitmap(file), pen = new OffscreenCanvas(picture.width, picture.height).getContext("2d", { willReadFrequently: true });
+  pen.drawImage(picture, 0, 0);
+  return pen.getImageData(0, 0, picture.width, picture.height);
 }
 
-// one word from our page after another, since a picture takes a while
+// one word from our page after another, since a file takes a while
 async function hear({ night, canvas, size, share, leave, ...how }) {
-  if (night) sheet = await read(night);
-  if (canvas) grains = new Grains(canvas, { sheet, ...how });
+  if (night) {
+    sheet = read(await (await fetch(night, { cache: "force-cache" })).blob()); // our page has just loaded this file, so it comes from a cache
+    sheet.catch(() => 0); // our canvas needs it below and hears of a fault there
+  }
+  if (canvas) {
+    grains = new Grains(canvas, how); // our graphics card compiles while our picture gets read
+    grains.lay(await sheet);
+  }
   if (!grains) return;
   if (size) grains.resize(...size);
   if (size && grains.rested) grains.draw();
