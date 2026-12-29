@@ -363,7 +363,7 @@ def main():
         if args.loaded:
             bench.forget()
         state = checks.Run(bench, helper, usb, random.Random(seed), log)
-        tidy = [lambda: bench.hello(bauds), state.fresh, port.close, *tidy]
+        tidy = [lambda: bench.hello(bauds), bench.forget, port.close, *tidy]
         state.commit = os.environ.get("COMMIT") or about.get("commit")
         log("board", state.board["name"], "raspberry pi", helper.name if helper else "none")
         print(f"{kind}, {state.board['name']}, {helper.name if helper else 'no Raspberry Pi'}", flush=True)
