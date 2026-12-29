@@ -137,3 +137,26 @@ async def uart(dut, part):
             await c.push(0 if who == ">" else 2, data[i:i + 16])
             assert await c.drain(3 if who == ">" else 1, len(data[i:i + 16])) == data[i:i + 16], line[0]
     assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+@cocotb.parametrize(part=[cocotb.Param(k, k) for k in catalogue.ONEWIRE])
+async def onewire(dut, part):
+    c = await fresh(dut)
+    cocotb.start_soon(wires(c, (0, 1)))
+    await together(c, ("part", text("onewire_device"), {}), ("ctrl", text("onewire_ctrl"), {}))
+    for line in catalogue.ONEWIRE[part].lines:
+        slots = catalogue.slots(line[0])
+        await c.push(0, [0x100])
+        for i in range(0, len(slots), ROOM):
+            cut = slots[i:i + ROOM]
+            script = [v if mine else 0x100 for v, mine in cut]
+            script[-1] |= 0x200 * (i + ROOM >= len(slots))
+            await c.push(2, script)
+            await c.push(0, [0xFF if mine else v for v, mine in cut])
+            if i == 0:
+                assert await c.drain(1, 1, 4000) == [1], "no part answers a reset"
+            assert await c.drain(1, len(cut), 4000) == [v for v, _ in cut], line[0]
+            heard = [v for v, mine in cut if not mine]
+            assert await c.drain(3, len(heard)) == heard, line[0]
+    assert (await c.status())["late"] == 0
