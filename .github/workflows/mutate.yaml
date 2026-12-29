@@ -12,11 +12,13 @@ on:
         description: number of an earlier run whose proofs and quick tests count, or none to start over
       alike:
         description: parts of first stage to run once more, such as [18]
+      proved:
+        description: number of a run whose proofs of equal and unused changes count too
 
 jobs:
   # changes which make no difference, proved from any state and for any input
   alike:
-    if: ${{ !inputs.from || inputs.alike }}
+    if: ${{ !inputs.proved && (!inputs.from || inputs.alike) }}
     runs-on: ubuntu-26.04
     timeout-minutes: 330
     strategy:
@@ -105,7 +107,7 @@ jobs:
   # proofs that only registers nobody reads get another level, on what got past these too
   unused:
     needs: [alike, prove]
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && !inputs.proved }}
     runs-on: ubuntu-26.04
     timeout-minutes: 330
     strategy:
@@ -165,6 +167,8 @@ jobs:
         with:
           pattern: mutants-{alike,unused}-*
           merge-multiple: true
+          run-id: ${{ inputs.proved || github.run_id }}
+          github-token: ${{ inputs.proved && github.token }}
       - run: sudo apt-get update && sudo apt-get install -y iverilog
       - uses: actions/setup-python@v7
         with:
@@ -194,6 +198,13 @@ jobs:
           pattern: mutants-*
           merge-multiple: true
           run-id: ${{ inputs.from }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v8
+        if: inputs.proved
+        with:
+          pattern: mutants-{alike,unused}-*
+          merge-multiple: true
+          run-id: ${{ inputs.proved }}
           github-token: ${{ github.token }}
       - uses: actions/download-artifact@v8
         with:
