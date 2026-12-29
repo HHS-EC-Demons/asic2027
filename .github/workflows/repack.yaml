@@ -81,7 +81,7 @@ jobs:
           cp $(find details -name net.json) $(find details -name net.fasm) board/build/acorn/
           python3 -c "import zipfile; zipfile.ZipFile('bench_acorn.pyz').extract('board.bit', 'board/build/acorn')"
           commit=$(unzip -p bench_acorn.pyz build.json 2>/dev/null | jq -r .commit)
-          make -C board -j 4 -k -O BOARD=acorn COMMIT=$commit -o build/acorn/net.json -o build/acorn/net.fasm -o build/acorn/board.bit sims
+          make -C board -j 4 -k -O BOARD=acorn LONG=1 COMMIT=$commit -o build/acorn/net.json -o build/acorn/net.fasm -o build/acorn/board.bit sims
       - uses: actions/upload-artifact@v7
         if: always()
         with:
