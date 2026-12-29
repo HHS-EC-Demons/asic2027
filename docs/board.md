@@ -42,7 +42,7 @@ All 136 pins in our pin lists match lists by [Digilent](https://github.com/Digil
 |---|---|---|
 | 1 | Get `bench_acorn` for welland from [run 52482304053](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52482304053) or `bench_arty` for ps1 from [run 52480414499](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52480414499), which needs a GitHub login, and unzip this artifact | 1 |
 | 2 | Open a board nobody else uses, press upload and choose `bench_acorn.pyz` or `bench_arty.pyz` | 1 |
-| 3 | Type one line from below in its terminal, and read a table at its end | 5 on an Acorn, 3 on an Arty |
+| 3 | Type one line from below in its terminal, and read a table at its end | at most 13 on an Acorn, 3 on an Arty |
 | 4 | Copy a raw log to your own computer with one more line, where port and password stand under Accessing directly on a board page | 1 |
 | 5 | Type `python3 bench_acorn.pyz --look`, and press reset only after `look free`, which cuts power and brings a board back as before | 0 |
 
@@ -154,7 +154,7 @@ A check without its part is skipped. So `phy` needs an Arty, `ps2` a Basys 3, `u
 | End | after 8 minutes, or as many as `--minutes` says, and always at an end of a turn |
 | Levels | a computer beside this board makes levels of each device from its seed, and a device whose levels have another hash than in our simulation is not played and fails this check |
 | Pins | two wires of each device pass both real pins of an Acorn and two stay inside its FPGA, as in `played`. Clock and select go first, then data, then free wires, but `ethernet` data stays inside, since half a bit lasts 3 clocks there and a fall comes 1 clock late |
-| Delays | a fall took one clock longer than a rise through a real pin of our first Acorn, but only through one of two pins of our second one. So this check first plays 80 falls and 80 rises on all four wires, and our chip's own tape tells how many clocks later each pin gives a rise and a fall. Our simulation played all devices with nine such pairs of delays, and answers count against those of this board |
+| Delays | a fall took one clock longer than a rise through a real pin of our first Acorn, but only through one of two pins of our second one. So this check first plays 80 falls and 80 rises on all four wires, and our chip's own tape tells how many clocks later each pin gives a rise and a fall. Our simulation played all devices with nine such pairs of delays, and answers count against those of this board, or of our first Acorn if a board has other delays |
 | Length | levels end 0.1 ms after a name came in simulation, or after 4,096 changes without a name, since our player holds no more |
 | Start | our chip gets a reset before each device while all wires rest at first levels, and `nine.s` starts 194 clocks or 3.2 us before these change, as in our blind test |
 
@@ -167,6 +167,32 @@ A check without its part is skipped. So `phy` needs an Arty, `ps2` a Basys 3, `u
 | different | any other answer, and our log then keeps all of its words |
 
 This check passes only if all answers are equal. A device plays again without a count if our serial line loses bytes of an answer, our log counts how often, and more than 20 times fail this check. First ten devices with a different answer play once more at an end, so our log also has all levels on our bridge and a last 512 changes on our chip's own tape, but only first answers count. `expect.py again` then plays exactly these levels in simulation, which shows whether late edges alone explain a difference.
+
+Our simulation played all 8,640 devices through our bridge, our player and both real pins before any board did. With delays of our first Acorn 7,712 of these get a right name, with those of our second one 7,754, and in our blind test 8,475, where levels reach our chip directly and last 40 ms. This table has delays of our first Acorn, from [run 52513405774](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52513405774).
+
+| Protocol | Devices | Right | No name | Wrong | Right in our blind test |
+|---|---|---|---|---|---|
+| UART | 960 | 879 | 80 | 1 | 881 |
+| SPI | 960 | 543 | 415 | 2 | 922 |
+| I2C | 960 | 851 | 109 | 0 | 936 |
+| USB | 960 | 960 | 0 | 0 | 960 |
+| Ethernet | 960 | 864 | 96 | 0 | 960 |
+| JTAG | 960 | 958 | 2 | 0 | 960 |
+| SWD | 960 | 756 | 204 | 0 | 955 |
+| PS/2 | 960 | 941 | 19 | 0 | 941 |
+| CAN | 960 | 960 | 0 | 0 | 960 |
+| all | 8,640 | 7,712 | 925 | 3 | 8,475 |
+
+789 of these names differ from those of our blind test, and [run 52553743266](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52553743266) tells a cause for each.
+
+| Cause | Devices |
+|---|---|
+| our player is full after 4,096 changes, so levels end before a name of our blind test came | 660 |
+| a rise passes a real pin one clock sooner than a fall | 120 |
+| our bridge reads one word of our chip every 1,803 clocks and our blind test one every 192, while a read can hold each thread for one clock | 7 |
+| two changes are closer than 2 clocks, and our player moves these apart | 2 |
+
+Two of three wrong names belong to one SPI sender at 5 MHz, whose name is right with delays of our second Acorn, and our blind test got a third one wrong too, which is a UART. 1,178 devices have another answer with at least one of nine pairs of delays, so [lottery.csv](../board/lottery.csv) holds 12,131 answers.
 
 ## Runs on hardware
 
