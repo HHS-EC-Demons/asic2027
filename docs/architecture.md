@@ -49,16 +49,20 @@ An SPI flash must answer right after a command ends. `flash_guess` guesses with 
 
 Each is a highest clock where 20 frames at random clock phases read back right in `test/test_flash.py`. A frame needs 250 ns from select to first clock, and miso is already driven during a dummy byte of 0B. Helper threads answer 0B without a guess, since a dummy byte leaves time. Guessing needs 1.2 us between frames, and one thread needs 0.4 us.
 
-A receiver which starts with eight rates, `uart_guess`, needs this many bits of a line at an unknown rate before one copy is left. Each cell holds a median and a worst case of five messages, from `test/test_converge.py`.
+A receiver for an unknown rate starts with eight rates and keeps one. `test/test_soon.py` sends it messages which begin with each of 256 bytes and go on with 13 random ones, fewer messages at slow rates, and counts bits from a first fall until one copy is left. For comparison, a best possible listener sees all edges at once and ends a rate as soon as no byte can fit, where each edge may lie a quarter of a bit off as in our programs. Each cell holds a median, nine in ten and a worst case.
 
-| Baud | Random bytes | English text |
-|---|---|---|
-| 921600 | 19.0, 36.0 | 24.1, 36.0 |
-| 460800 | 19.0, 30.0 | 30.0, 42.0 |
-| 230400 | 10.6, 22.6 | 22.6, 33.0 |
-| 115200 | 11.3, 22.6 | 22.6, 33.0 |
-| 57600 | 11.2, 22.6 | 16.5, 22.6 |
-| 38400 | 19.0, 27.1 | 10.2, 11.5 |
+| Baud | Messages | Best possible listener | `uart_guess` | `uart_soon` |
+|---|---|---|---|---|
+| 921600 | 256 | 2.0, 7.0, 17.0 | 24.0, 48.0, 60.0 | 2.3, 9.5, 38.0 |
+| 460800 | 256 | 10.5, 24.5, 51.5 | 14.6, 30.0, 114.0 | 10.6, 24.6, 54.0 |
+| 230400 | 128 | 12.3, 24.6, 44.6 | 14.6, 28.5, 57.0 | 14.6, 24.6, 44.6 |
+| 115200 | 128 | 12.3, 24.6, 44.6 | 14.6, 27.3, 57.0 | 14.6, 24.6, 44.6 |
+| 57600 | 32 | 10.3, 24.6, 38.6 | 16.5, 28.5, 38.6 | 16.5, 28.5, 38.6 |
+| 38400 | 32 | 6.0, 11.0, 20.0 | 11.0, 20.2, 35.0 | 11.0, 19.0, 35.0 |
+| 19200 | 16 | 6.0, 11.0, 17.0 | 6.5, 11.5, 17.5 | 6.5, 11.5, 17.5 |
+| 9600 | 8 | 4.6, 4.6, 4.6 | 4.6, 4.6, 4.6 | 4.6, 4.6, 4.6 |
+
+`uart_soon` ends a wrong guess on a first rise inside its start bit, by a guard. A spike there ends a right guess too, so `uart_guess` suits a noisy line better. With letters of English text `uart_guess` needs a median of 10.2 to 30.0 bits and at most 42.0, from five messages at each of six rates in `test/test_converge.py`.
 
 No byte is lost meanwhile, because every copy receives while its guess stands. Some short byte patterns with pauses fit two rates, and then two copies stay until a later byte tells.
 
