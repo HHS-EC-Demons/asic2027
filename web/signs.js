@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { Blocks } from "./blocks.js";
 import { finger } from "./chip.js";
 import { HITS, TOP } from "./die.js";
-import { digit } from "./digits.js";
+import { INK, digit } from "./digits.js";
 import { NONE } from "./number.js";
 import { clamp, ease, mix } from "./shots.js";
 import { FLIGHT, LANDED, part } from "./story.js";
@@ -149,7 +149,7 @@ export class Signs {
     const at = (i) => [i % SIDE, i >> 4], mine = lit.map(at);
     for (let k = 0; k < NONE; k++) {
       this.put(k, drawing.n, (dots) => {
-        const number = digit(k, SIDE, SIDE, 13), ink = [...number.keys()].filter((i) => number[i] > 127), its = ink.map(at);
+        const number = digit(k, SIDE, SIDE, INK), ink = [...number.keys()].filter((i) => number[i] > 127), its = ink.map(at);
         for (let i = 0; i < SIDE * SIDE; i++) dots.set([number[i], 0], i * 2);
         for (const i of ink) dots[i * 2 + 1] = far(at(i), mine) > NEAR ? MISSED : COVERED;
         for (const i of lit) if (far(at(i), its) > BESIDE) dots[i * 2 + 1] = OFF;

@@ -1,6 +1,7 @@
 // clean digits and words as small pictures of dots, for our signs and our answer
 import { pen } from "./pen.js";
 
+export const INK = 13; // height of a number on 16 large dots, on our signs
 const made = new Map();
 
 // one digit as high as given, in the middle of its picture, 0 to 255 from its top left dot on, words begin at their left and stand on one line
