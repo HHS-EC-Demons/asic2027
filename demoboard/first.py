@@ -183,6 +183,36 @@ def race(c, log):
     return f"{len(want)} of {len(want)}"
 
 
+@check(1)
+def stops(c, log):
+    """a host stops some of 14 endless threads, and each one started in a free slot calls its host on uo6"""
+    c.reset()
+    c.load("stop")
+    for _ in range(c.slots):
+        c.go()
+    every = alive = (1 << c.slots) - 1
+    bad = []
+    for turn in range(12):
+        some = random.getrandbits(c.slots) if turn else 0
+        c.stop(some)
+        alive &= every ^ some
+        seen = c.status()
+        if seen[:2] != [alive, alive] or seen[4] or c.uo[6]():
+            bad.append((turn, "stop", some, seen))
+        for _ in range(2 if alive != every else 0):
+            c.go(1)
+            alive |= alive + 1 & every              # lowest slot which is free
+            called = c.uo[6]()
+            seen = c.status()                       # which ends this call
+            if not called or c.uo[6]() or seen[:2] != [alive, alive] or not seen[4]:
+                bad.append((turn, "call", called, seen))
+            if alive == every:
+                break
+    log("wrong", bad)
+    need(not bad, f"{len(bad)} answers are wrong, first {bad[0] if bad else ''}")
+    return "12 of 12 stops"
+
+
 def serial(data, wire, clocks, ratio, turned=0):
     """a wave with bytes of a uart, 8 bits and no parity, at so many clocks a bit, each one ratio clocks of an RP2350"""
     out, at, rest = array("I"), 6000.0, 15 if not turned else 15 ^ 1 << wire
