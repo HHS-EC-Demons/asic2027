@@ -29,7 +29,7 @@ architecture.md,"| 9600 | 8 | 4.6, 4.6, 4.6 | 4.6, 4.6, 4.6 | 4.6, 4.6, 4.6 |",5
 architecture.md,"| 9600 | 8 | 4.6, 4.6, 4.6 | 4.6, 4.6, 4.6 | 4.6, 4.6, 4.6 |",52493696537,\(test_soon\),find,SOON uart_guess 9600 messages (\d+) best ([\d.]+) ([\d.]+) ([\d.]+) ours ([\d.]+) ([\d.]+) ([\d.]+) ,
 architecture.md,a median of 10.2 to 30.0 bits and at most 42.0,52231927343,\(test_converge\),find,answer text (?:38400|460800) after \S+ \S+ (\S+) \S+ \S+ bits,
 architecture.md,a median of 10.2 to 30.0 bits and at most 42.0,52231927343,\(test_converge\),find,answer text 460800 after \S+ \S+ \S+ \S+ (\S+) bits,
-architecture.md,plants 51 bugs,52227941328,plant,count,^caught ,
+architecture.md,plants 63 bugs,52522125253,plant,count,^caught ,
 invented.md,| all | 947 | 50 | 3 |,52303448048,^table$,find,^\| all \| (\d+) \| (\d+) \| (\d+) \|,
 protocols.md,get their names within 27.0 ms,52338996786,\(test_probe\),find,three devices on 8 wires after ([\d.]+) ms,
 ../README.md,14 of 14 drawings and 36 of 36 played senders,bench/bench_acorn_20261229_100639.log,,count,\[digits\] digits .* said \S+ right,
