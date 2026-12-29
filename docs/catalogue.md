@@ -123,3 +123,56 @@ We found these while our own traffic looked right, and our cases go around each 
 | `mrf24j40` | Microchip MRF24J40 | [catalogue](../test/test_catalogue.py) | 1 | 5 |
 | `mxc6225xu` | MEMSIC MXC6225XU | [catalogue](../test/test_catalogue.py) | 1 | 4 |
 | `nes_gamepad` | Nintendo Entertainment System gamepad | [pads](../test/test_pads.py) | 1 | 4 |
+| `nrf24l01` | Nordic Semiconductor nRF24L01(+) | [catalogue](../test/test_catalogue.py) | 1 | 21 |
+| `nrf905` | Nordic Semiconductor nRF905 | [catalogue](../test/test_catalogue.py) | 1 | 18 |
+| `nunchuk` | Nintendo Wii Nunchuk | [catalogue](../test/test_catalogue.py) | 1 | 2 |
+| `onewire_link` | 1-Wire serial communication bus (link layer) | below 1-wire, ds2408 | 4 | |
+| `onewire_network` | 1-Wire serial communication bus (network layer) | [onewire](../test/test_onewire.py) | 1 | 15 |
+| `ook` | On-off keying | below ook, ook_vis | 2 | |
+| `ook_oregon` | Oregon Scientific | [ook](../test/test_ook.py) | 1 | 14 |
+| `ook_vis` | On-off keying visualisation | [ook](../test/test_ook.py) | 1 | 86 |
+| `pan1321` | Panasonic PAN1321 | [catalogue](../test/test_catalogue.py) | 1 | 9 |
+| `parallel` | Parallel sync bus | [parallel](../test/test_parallel.py) | 1 | 304 |
+| `pca9571` | NXP PCA9571 | [catalogue](../test/test_catalogue.py) | 1 | 3 |
+| `pjdl` | Padded Jittering Data Link | [pjdl](../test/test_pjdl.py), [pjdl_rx](../test/test_pjdl_rx.py) | 2 | 8 |
+| `pjon` | PJON | [pjdl](../test/test_pjdl.py), [pjdl_rx](../test/test_pjdl_rx.py) | 2 | 8 |
+| `ps2` | PS/2 | [ps2](../test/test_ps2.py) | 1 | 4 |
+| `pwm` | Pulse-width modulation | [catalogue](../test/test_catalogue.py) | 1 | 6 |
+| `qi` | Qi charger protocol | [qi](../test/test_qi.py) | 2 | 12 |
+| `rc_encode` | Remote control encoder | [rc_encode](../test/test_rc_encode.py) | 2 | 14 |
+| `rfm12` | HopeRF RFM12 | [catalogue](../test/test_catalogue.py) | 1 | 28 |
+| `rgb_led_spi` | RGB LED string decoder (SPI) | [catalogue](../test/test_catalogue.py) | 1 | 3 |
+| `rgb_led_ws281x` | RGB LED string decoder (WS281x) | [ws2812](../test/test_ws2812.py) | 1 | 123 |
+| `rtc8564` | Epson RTC-8564 JE/NB | [catalogue](../test/test_catalogue.py) | 1 | 2 |
+| `sae_j1850_vpw` | SAE J1850 VPW. | [j1850](../test/test_j1850.py) | 2 | 76 |
+| `sbus_futaba` | Futaba SBUS (Serial bus) | [sbus](../test/test_sbus.py) | 1 | 24 |
+| `sda2506` | Siemens SDA 2506-5 | [sda2506](../test/test_sda2506.py) | 1 | 64 |
+| `sdcard_sd` | Secure Digital card (SD mode) | [sdmode](../test/test_sdmode.py) | 1 | 103 |
+| `sdcard_spi` | Secure Digital card (SPI mode) | [sdcard](../test/test_sdcard.py) | 1 | 11 |
+| `sdq` | Texas Instruments SDQ | [sdq](../test/test_sdq.py) | 2 | 98 |
+| `seven_segment` | 7-segment display | [catalogue](../test/test_catalogue.py) | 1 | 12 |
+| `sipi` | NXP SIPI interface | [lfast](../test/test_lfast.py) | 1 | 199 |
+| `sle44xx` | SLE44xx memory card | [sle44xx](../test/test_sle44xx.py) | 1 | 31 |
+| `spdif` | Sony/Philips Digital Interface Format | [spdif](../test/test_spdif.py) | 1 | 400 |
+| `spi` | Serial Peripheral Interface | [spi](../test/test_spi.py) | 4 | 40 |
+| `spiflash` | SPI flash/EEPROM chips | [flash](../test/test_flash.py) | 1 | 10 |
+| `ssi32` | Synchronous Serial Interface (32bit) | [catalogue](../test/test_catalogue.py) | 1 | 4 |
+| `st25r39xx_spi` | STMicroelectronics ST25R39xx | [catalogue](../test/test_catalogue.py) | 1 | 7 |
+| `st7735` | Sitronix ST7735 | [catalogue](../test/test_catalogue.py) | 1 | 72 |
+| `stepper_motor` | Stepper motor position / speed | [motion](../test/test_motion.py) | 1 | 293 |
+| `swd` | Serial Wire Debug | [swd](../test/test_swd.py) | 1 | 92 |
+| `swim` | STM8 SWIM bus | [swim](../test/test_swim.py) | 1 | 266 |
+| `t55xx` | RFID T55xx | [t55xx](../test/test_t55xx.py) | 1 | 13 |
+| `tca6408a` | Texas Instruments TCA6408A | [catalogue](../test/test_catalogue.py) | 1 | 8 |
+| `tdm_audio` | Time division multiplex audio | [audio](../test/test_audio.py) | 1 | 60 |
+| `tlc5620` | Texas Instruments TLC5620 | [tlc5620](../test/test_tlc5620.py) | 1 | 58 |
+| `uart` | Universal Asynchronous Receiver/Transmitter | [midi](../test/test_midi.py), [uart](../test/test_uart.py) | 2 | 41 |
+| `usb_packet` | Universal Serial Bus (LS/FS) packet | [usb](../test/test_usb.py), [usb_fs](../test/test_usb_fs.py) | 2 | 185 |
+| `usb_power_delivery` | USB Power Delivery | [usb_pd](../test/test_usb_pd.py) | 1 | 29 |
+| `usb_request` | Universal Serial Bus (LS/FS) transaction/request | [usb](../test/test_usb.py) | 1 | 15 |
+| `usb_signalling` | Universal Serial Bus (LS/FS) signalling | below usb full speed, usb low speed | 3 | |
+| `wiegand` | Wiegand interface | [wiegand](../test/test_wiegand.py) | 1 | 2 |
+| `x2444m` | Xicor X2444M/P | [catalogue](../test/test_catalogue.py) | 1 | 7 |
+| `xfp` | 10 Gigabit Small Form Factor Pluggable Module (XFP) | [catalogue](../test/test_catalogue.py) | 1 | 19 |
+| `xy2-100` | XY2-100(E) and XY-200(E) galvanometer protocol | [xy2_100](../test/test_xy2_100.py) | 2 | 46 |
+| `z80` | Zilog Z80 CPU | [z80](../test/test_z80.py) | 1 | 27 |
