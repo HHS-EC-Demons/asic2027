@@ -40,6 +40,8 @@ def options(names):
     p.add_argument("--list", action="store_true", help="show all checks with their rules and stop")
     p.add_argument("--name", action="store_true", help="name whatever a person puts on first four pins, and show its bytes")
     p.add_argument("--find", action="store_true", help="find silent parts a person puts on first eight pins, 3.3 V only")
+    p.add_argument("--look", action="store_true", help="tell if somebody else works on this computer and stop")
+    p.add_argument("--share", action="store_true", help="run although others work on this Raspberry Pi, if all logins are yours")
     p.add_argument("--board", choices=names, help="needed only without a bitstream from pack.py")
     p.add_argument("--port", help="serial device of a board, found by itself if left out")
     p.add_argument("--bit", help="bitstream to load, else one which came with this file")
@@ -73,6 +75,22 @@ def end(number, _):
 
 def late(*_):
     raise checks.Fail("no end within its time limit")
+
+
+# ---- a public bench has many visitors, and all share one login
+
+def alone(log, args, here, past=True):
+    """ends this run if somebody else works on this raspberry pi, or did so a short while ago"""
+    if args.share or not here:
+        return
+    found = look.others(here.words, past)
+    if found and not past:              # a short command in another window ends meanwhile
+        time.sleep(look.AGAIN)
+        found = look.others(here.words, past)
+    log("look", "busy," if found else "free", *[short for short, _ in found])
+    if found:
+        print("\n".join(f"{short}\n{details}" for short, details in found), flush=True)
+        raise line.Lost(f"{found[0][0]}, start again once nobody else works here, or add --share if all logins are yours")
 
 
 class Guard:
@@ -157,8 +175,8 @@ def load_acorn(log, _, path):
 LOADERS = {"arty": load_digilent, "basys3": load_digilent, "acorn": load_acorn}
 
 
-def load(log, board, path):
-    """our bitstream into this board"""
+def load(log, board, path, ask):
+    """our bitstream into this board, once ask() found nobody else"""
     if path:
         with open(path, "rb") as f:
             data = f.read()
@@ -171,6 +189,7 @@ def load(log, board, path):
     with tempfile.NamedTemporaryFile(suffix=".bit") as f:
         f.write(data)
         f.flush()
+        ask()
         begin = time.time()
         if not LOADERS[board](log, board, f.name):
             raise line.Lost("openFPGALoader could not load this board, its last lines are in our log")
@@ -196,7 +215,8 @@ def connect(log, args, board, here):
     if here:
         here.free()         # no wire may be driven from two sides while a board loads
     if not args.loaded:
-        load(log, board, args.bit)
+        load(log, board, args.bit, lambda: alone(log, args, here))
+        alone(log, args, here, past=False)
     path = args.port or ("/dev/ttyAMA0" if board == "acorn" else next(iter(line.ports()), None))
     if not path:
         raise line.Lost("no serial device found, plug a board in or name one with --port")
@@ -302,6 +322,8 @@ def main():
         print(table([("check", "needs", "rule")] + [
             (name, "Raspberry Pi" if with_pi else "", rule) for name, rule, with_pi, *_ in checks.CHECKS]))
         return 0
+    if args.look:
+        return look.main()
     only = args.only and [n.strip() for n in args.only.split(",")]
     unknown = [n for n in only or [] if n not in [c[0] for c in checks.CHECKS]]
     if unknown:
@@ -327,6 +349,7 @@ def main():
     signal.signal(signal.SIGALRM, late)
     here = None if args.model else pi.found()
     try:
+        alone(log, args, here)
         if args.model:
             port, helper, usb = simulated(*args.model)
         else:
@@ -352,6 +375,7 @@ def main():
         for entry in checks.CHECKS:
             if args.find or only and entry[0] not in (*only, "who", "wires"):
                 continue
+            alone(log, args, here, past=False)
             begin = port.now()      # a simulated board has a clock of its own
             rows.append(one(log, state, entry, seed))
             name, result, text = rows[-1]
@@ -394,7 +418,7 @@ def main():
     except Exception:       # results stand without a picture
         log(traceback.format_exc())
     if here:
-        print("on a public bench, copy this log to your own computer, then press Reset on this board's page")
+        print("on a public bench, copy this log to your own computer, and press Reset on this board's page only if --look finds nobody")
     return int(count["failed"] > 0 or not count["passed"])
 
 
