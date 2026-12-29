@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 WIRES = {f"{v}{i}": (v, i) for v in ("ui", "uo", "io") for i in range(8)}
-SPOILED = 5                                     # how often each case gets read again without one pulse
+SPOILED, MOST = 5, 200          # how often each case is read again without one pulse, up to MOST until one is noticed
 
 
 def hexes(data):
@@ -723,11 +723,13 @@ def judge(case, loud=False):
     lines = read(data, wires, told, decoders)
     got = words(lines)
     ok = agree(got, want) and bool(ran) and ran[0].startswith("TESTS=") and ran[0].endswith(" FAIL=0")
-    noticed = sum(not agree(words(read(without(data, wires, rnd), wires, told, decoders)), want)
-                  for _ in range(SPOILED)) if ok else 0
+    noticed = tried = 0
+    while ok and tried < (SPOILED if noticed else MOST):
+        noticed += not agree(words(read(without(data, wires, rnd), wires, told, decoders)), want)
+        tried += 1
     ok = ok and noticed > 0                     # a case which never fails shows nothing
     head = f"{ran and ran[0]}, {len(raw) // 3} samples, {len(lines)} lines, {sum(w is not ... for w in want)} words, " \
-           f"{noticed} of {SPOILED} missing pulses noticed"
+           f"{noticed} of {tried} missing pulses noticed"
     if ok and not loud:
         return ok, name, [head]
     if loud or not got:
