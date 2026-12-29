@@ -86,7 +86,7 @@ const STEPS = `{ const line = new BroadcastChannel("steps"), t0 = performance.no
   });
 }
 `;
-const nights = {}; // how often our page and our thread load our night pictures
+const nights = {}; // how often our page and our thread load our night pictures and our thread's script
 createServer(async (q, r) => {
   const at = new URL(q.url, "http://x");
   const got = await fetch(LIVE + at.pathname + at.search).catch(() => null);
@@ -95,7 +95,7 @@ createServer(async (q, r) => {
   const type = got.headers.get("content-type") ?? "text/plain";
   if (type.startsWith("text/html")) body = Buffer.from(String(body).replace("<head>", () => "<head>" + HOOK));
   if (at.pathname === "/grainworker.js") body = Buffer.concat([Buffer.from(STEPS), body]);
-  if (at.pathname.includes("night")) (nights[at.pathname] ??= []).push(q.headers["sec-fetch-dest"] ?? q.headers.accept);
+  if (/night|grainworker/.test(at.pathname)) (nights[at.pathname] ??= []).push(q.headers["sec-fetch-dest"] ?? q.headers.accept);
   r.writeHead(got.status, { "content-type": type, "content-length": body.length, "cache-control": "max-age=600" }).end(body);
 }).listen(8128, "127.0.0.1");
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -170,7 +170,7 @@ const drawn = async (name, { spread = null, after = null, map = false } = {}) =>
 };
 // six moments of our loading screen as a thread drew it, first and last ones too
 const loads = async (name) => {
-  say("night pictures so far", nights);
+  say("loads so far", nights);
   const all = await run(() => globalThis.loads?.splice(0) ?? []), pick = [...new Set([0, 0.2, 0.4, 0.6, 0.8, 1].map((f) => Math.round(f * (all.length - 1))))];
   say("loading screen", name, all.length, "looks", all.length ? [all[0][0], all.at(-1)[0]] : "FAIL none");
   if (all.length) for (const [i, k] of pick.entries()) {
