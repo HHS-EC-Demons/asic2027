@@ -90,3 +90,15 @@ here:   jmp here
         if order == [1, 0]:
             later.append(k)
     assert later == [189, 190]  # a start on this clock holds up both
+
+
+@cocotb.test()
+async def time_in_an_unused_slot(dut):
+    """a slot nobody has used counts real time from our reset on, and stops at 65534 clocks like any other"""
+    c = await fresh(dut)
+    for clocks in 10, 66000:
+        await again(c)
+        await c.cycles(clocks)
+        t, now, later = [(await c.reg(asm.SLOTS - 1, n))[0] for n in (6, 14, 14)]
+        # t was read as long before now as later was after
+        assert t == (0 if clocks < 65534 else 2 * now - later - 65534 & 0xFFFF)
