@@ -17,6 +17,28 @@ const HOOK = `<script>{
     const bar = document.getElementById("load"), now = [document.documentElement.className, document.body?.className, bar?.getAttribute("aria-valuenow"), bar?.style.transform ? "laid" : ""].join(" ");
     if (now !== last) say(last = now);
   }).observe(document, { subtree: true, attributes: true, childList: true });
+  // what a thread of its own says, and what it draws while our page loads, read back from its canvas
+  const Old = Worker;
+  globalThis.Worker = class extends Old {
+    constructor(url, how) {
+      super(url, how);
+      if (!String(url).includes("grain")) return;
+      say("grains start");
+      this.addEventListener("message", ({ data }) => say("grains", data));
+      this.addEventListener("error", (e) => say("FAIL grains", e.message));
+    }
+  };
+  const all = globalThis.loads = [];
+  const look = setInterval(() => {
+    const from = document.querySelector("#load canvas");
+    if (!from || all.length > 90) return all.length > 90 && clearInterval(look);
+    try {
+      const to = document.createElement("canvas"), wide = innerWidth < 600 ? 300 : 640;
+      [to.width, to.height] = [wide, Math.round(wide * from.clientHeight / from.clientWidth)];
+      to.getContext("2d").drawImage(from, 0, 0, to.width, to.height);
+      all.push([Math.round(performance.now()), to.toDataURL("image/jpeg", 0.7)]);
+    } catch (e) { say("FAIL no look at our grains", e.message); clearInterval(look); }
+  }, 120);
 }</script>`;
 createServer(async (q, r) => {
   const at = new URL(q.url, "http://x");
@@ -68,13 +90,18 @@ const screen = (name, wide = phone ? 300 : 640) => {
   print(name, png, wide);
 };
 // what Safari's graphics drew into our canvas, read back dot by dot, since a virtual Mac shows no canvas on its screen
-const drawn = async (name, { wet = null, map = false } = {}) => {
-  const { w, h, text } = await run((wet, map) => {
+const drawn = async (name, { spread = null, after = null, map = false } = {}) => {
+  const { w, h, text } = await run((spread, after, map) => {
     const scene = document.getElementById("scene"), s = map ? null : scene?.stage ?? scene?.bench, gl = s ? s.renderer.getContext() : document.getElementById("map").silicon.gl, [w, h] = [gl.drawingBufferWidth, gl.drawingBufferHeight], dots = new Uint8Array(w * h * 4);
-    if (s && wet !== null) { // a moment of our wash
-      Object.assign(s, { wet, shut: true, pose: null, part: 1, waits: false, story: null, reel: null, heard: false, t: 0 });
+    if (s && spread !== null) { // a moment of our dispersion
+      Object.assign(s, { spread, pose: null });
       s.look(0);
-      s.act(0);
+      for (let k = 0; k < 6; k++) s.act(0.1);
+    }
+    if (s && after !== null) { // and one of our film, so many seconds after a last number has left our chip
+      cancelAnimationFrame(s.next);
+      Object.assign(s, { next: 1, spread: 9 }); // no picture by its own clock, and all of our board is lit
+      while (s.t < s.story.leave + after) for (const what of ["pass", "look", "act"]) s[what](1 / 60);
     }
     if (s) s.draw();
     else document.getElementById("map").keep();
@@ -82,7 +109,7 @@ const drawn = async (name, { wet = null, map = false } = {}) => {
     let text = "";
     for (let i = 0; i < dots.length; i += 32768) text += String.fromCharCode(...dots.subarray(i, i + 32768));
     return { w, h, text: btoa(text) };
-  }, wet, map);
+  }, spread, after, map);
   const dots = Buffer.from(text, "base64"), row = Math.ceil(w * 3 / 4) * 4, bmp = Buffer.alloc(54 + row * h);
   bmp.write("BM", 0);
   for (const [at, v] of [[2, bmp.length], [10, 54], [14, 40], [18, w], [22, h]]) bmp.writeUInt32LE(v, at);
@@ -92,18 +119,13 @@ const drawn = async (name, { wet = null, map = false } = {}) => {
   writeFileSync(`${kind}-${name}.bmp`, bmp);
   print(name, `${kind}-${name}.bmp`, 640);
 };
-// our loading screen once more, with some lamps lit and with all, and twice while one blinks
-const loader = async (name) => {
-  for (const [i, lamps] of [0, 5, 5, 14].entries()) {
-    await run((lamps) => {
-      const load = document.getElementById("load");
-      document.body.classList.remove("live");
-      document.documentElement.classList.add("loading");
-      load.classList.toggle("full", lamps === 14);
-      load.style.setProperty("--lamps", lamps);
-    }, lamps);
-    await wait(700 + i * 130);
-    screen(`loader-${name}-${i}`, phone ? 300 : 1100);
+// six moments of our loading screen as a thread drew it, first and last ones too
+const loads = async (name) => {
+  const all = await run(() => globalThis.loads?.splice(0) ?? []), pick = [...new Set([0, 0.2, 0.4, 0.6, 0.8, 1].map((f) => Math.round(f * (all.length - 1))))];
+  say("loading screen", name, all.length, "looks", all.length ? [all[0][0], all.at(-1)[0]] : "FAIL none");
+  if (all.length) for (const [i, k] of pick.entries()) {
+    const text = all[k][1].split(",")[1];
+    for (let j = 0; j < text.length; j += 4000) console.log(`PICTURE ${kind}-load-${name}-${i} ${text.slice(j, j + 4000)}`);
   }
 };
 const until = async (what, f, seconds = 120) => {
@@ -126,6 +148,7 @@ try {
     screen(`front-${round}-start`);
     await until(`front page is open, ${round}`, () => Boolean(globalThis.trace?.length) && !document.documentElement.classList.contains("loading"), 90);
     await lines("trace");
+    await loads(`front-${round}`);
   }
   say(await run(() => {
     const s = document.getElementById("scene").stage;
@@ -140,13 +163,19 @@ try {
   screen("front-end");
   await run(() => scrollTo(0, 0));
   await wait(1500);
-  for (const wet of [0, 0.3, 0.6, 1.2]) await drawn(`wash${wet * 10}`, { wet });
-  await loader("front");
+  for (const spread of [0, 0.3, 0.7, 1.2]) await drawn(`spread${spread * 10}`, { spread });
+  await lines("trace");
+  await go("?device=uart&round=film");
+  await until("front page is open for its film", () => document.getElementById("scene")?.stage?.shut === false && document.body.dataset.state === "read", 90);
+  await run(() => document.querySelectorAll("#send button")[1].click());
+  await until("our film runs", () => { const s = document.getElementById("scene").stage; return Boolean(s.film && s.story); }, 30);
+  for (const after of [-0.1, 0.4, 0.8, 1.2, 2.1]) await drawn(`film${Math.round(after * 10)}`, { after });
   await lines("trace");
   await go("chip/");
   await wait(500);
   screen("board-start");
   await until("inspect page is open", () => Boolean(globalThis.trace?.length) && !document.documentElement.classList.contains("loading"), 90);
+  await loads("board");
   await wait(4000);
   await drawn("board");
   await run(() => [...document.querySelectorAll("#parts button")].find((one) => /our chip/i.test(one.textContent)).click());
@@ -161,7 +190,6 @@ try {
   say(await run(() => { const { view, cost, moving } = document.getElementById("map"); return { high: view.high, cost, moving, said: document.getElementById("said").textContent }; }));
   await drawn("map-near", { map: true });
   screen("map-end");
-  await loader("board");
   await lines("trace");
   await go("lab.html");
   await wait(300);
@@ -169,6 +197,7 @@ try {
   await until("lab has read all bytes", () => document.querySelector("#count").textContent.includes("bytes read"), 90);
   say(await run(() => [document.querySelector("#verdict").textContent, document.querySelector("#count").textContent]));
   await lines("trace");
+  await loads("lab");
   screen("lab-end");
 } catch (e) { say("FAIL", e.message); }
 await call("DELETE", base).catch(() => {});
