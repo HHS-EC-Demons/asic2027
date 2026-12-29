@@ -187,10 +187,10 @@
 
   // ---- a start goes before any fork, and a held up fork after at most N - 1 others ----
   always @* if (rst_n & h_start) start_goes_first : assert (~do_fork & ~do_spawn & (h_took | busy | ~f_ok));
-  reg [2:0] passed[0:N-1];
+  reg [4:0] passed[0:N-1];
   always @(posedge clk)
     for (b = 0; b < N; b = b + 1)
-      passed[b] <= (rst_n & held[b]) ? passed[b] + {2'd0, do_fork | do_spawn} : 3'd0;
+      passed[b] <= (rst_n & held[b]) ? passed[b] + {4'd0, do_fork | do_spawn} : 5'd0;
   always @* if (past & rst_n)
     for (b = 0; b < N; b = b + 1)
       if (held[b]) begin
