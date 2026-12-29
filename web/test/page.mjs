@@ -168,20 +168,18 @@ const keys = () => [...document.querySelectorAll("#more a")].map((a) => {
 });
 
 // a software GPU is slow, so pictures come from still frames
-const three = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
-let counted; // a first visit runs alone, so its files can be counted
-const alone = new Promise((done) => (counted = done));
+const three = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"), quiet = /GPU stall|GL Driver Message|KHR_parallel_shader_compile/;
+// a first visit runs alone, so its files can be counted, and with motion, since our grains take one file more
+const first = await open(three, 1280, 760, { quiet });
+await start(first, "first visit", `${home}?device=uart`, "core.wasm");
+const { files, bytes } = loads;
+console.log(`first visit loads ${files} files with ${bytes} bytes`);
+if (files > 13 || bytes > 1.45e6) fault("a first visit loads too much, at most 13 files with 1450000 bytes");
+await first.close();
 await Promise.all([["wide", 1280, 760, "uart", 7, "mouse"], ["phone", 390, 844, "spi", 4, "finger"]].map(async ([size, width, height, kind, digit, how]) => {
-  const page = await open(three, width, height, { reducedMotion: "reduce", hasTouch: how === "finger", quiet: /GPU stall|GL Driver Message|KHR_parallel_shader_compile/ });
-  if (size === "phone") await alone;
+  const page = await open(three, width, height, { reducedMotion: "reduce", hasTouch: how === "finger", quiet });
   await start(page, size, `${home}?device=${kind}`, "core.wasm");
   if (!(await page.evaluate(() => document.getElementById("scene").stage?.story))) fault(`${size} has no 3D view`);
-  if (size === "wide") {
-    const { files, bytes } = loads;
-    console.log(`first visit loads ${files} files with ${bytes} bytes`);
-    if (files > 13 || bytes > 1.45e6) fault("a first visit loads too much, at most 13 files with 1450000 bytes");
-    counted();
-  }
   await read(page);
   await measure(page, `front ${size}`);
   await send(page, `${size} ${kind}`, digit, how);
