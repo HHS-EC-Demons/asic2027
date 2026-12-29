@@ -56,7 +56,7 @@ Text after `#` is a note, and numbers are decimal, `0x` or `0b`.
 |---|---|---|
 | `wires` | roles of uio0, uio1 and so on, from `data`, `back`, `clock` and `select` | needed |
 | `code` | how one bit looks, see below | needed |
-| `rate` | bits a second, or units a second in `pulse`, then how far each clock may be off | 1% off |
+| `rate` | bits a second, or units a second in `pulse`, then how far a clock on another side may be off | 1% off |
 | `rest` | level between frames, `high` or `low` | `high` |
 | `order` | which bit of a field goes first, `high` or `low` | `high` |
 | `lead` | bits before a frame in order of time, or a mark and a space in units for `pulse` | none |
@@ -64,7 +64,7 @@ Text after `#` is a note, and numbers are decimal, `0x` or `0b`.
 | `stuff` | after a run of so many `ones`, `zeros` or `equal` bits comes one opposite bit, also behind a run which ends a frame, counted from first bit after a lead | none |
 | `select` | active level, then bits it leads and lags a frame, such as `low 2 1` | none, 1 and 1 |
 | `send` | fields a controller sends | needed |
-| `reply` | `after` and bits a device takes to answer, such as `2..6`, then fields | no answer |
+| `reply` | `after` and bits a device takes to answer by a clock of this device, such as `2..6`, then fields | no answer |
 | `check` | how a check is made, see below | needed if a frame has one |
 | `gap` | bits of rest between two exchanges, counted while a select wire is off | 8 |
 
@@ -123,7 +123,7 @@ A line with a mistake is named with what may stand there. A rate has no limit he
 
 ## Times
 
-Each clock may be off by a stated percentage, and each level change may stray a tenth of a bit, a tenth of half a bit in `manchester`, `biphase` and `clock`, or a tenth of a unit in `pulse`. A receiver counts from each level change. Our chip counts whole clocks of 16.7 ns, and what this takes away counts as stray.
+A clock on another side may be off by a stated percentage, and each level change may stray a tenth of a bit, a tenth of half a bit in `manchester`, `biphase` and `clock`, or a tenth of a unit in `pulse`. A receiver counts from each level change. Our chip counts whole clocks of 16.7 ns, and what this takes away counts as stray.
 
 On a shared wire a sender lets go within three quarters of a bit after its frame, or of a unit in `pulse`. In `clock` a device answers after an exact number of clocks, and a controller gives a clock during all of this.
 
