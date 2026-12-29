@@ -22,8 +22,10 @@ def fill(out, bit, waves, build):
         f.write(b"#!/usr/bin/env python3\n")
         with zipfile.ZipFile(f, "w", zipfile.ZIP_DEFLATED) as z:
             z.write(os.path.join(HERE, "bench.py"), "__main__.py")
-            for name in ("checks.py", "draw.py", "line.py", "look.py", "pi.py"):
+            for name in ("checks.py", "draw.py", "line.py", "look.py", "pi.py", "lottery.py", "lottery.csv"):
                 z.write(os.path.join(HERE, name), name)
+            for name in ("cases.py", "readers.py", "traffic.py"):
+                z.write(os.path.join(HERE, "..", "signals", name), name)
             z.write(os.path.join(HERE, "..", "tools", "asm.py"), "asm.py")
             for name in checks.PROGRAMS:
                 z.write(os.path.join(HERE, "..", "programs", f"{name}.s"), f"programs/{name}.s")
