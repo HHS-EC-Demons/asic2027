@@ -183,3 +183,18 @@ Chip does bit stuffing, checksums, line coding and clock recovery itself.
 | MCS-48 program memory bus | cpu side and memory of 1 Kbyte | `mcs48_cpu`, `mcs48_mem` | 2.5 us for each byte, as at 6 MHz | `test_mcs48` |
 | cJTAG, OScan1 | host and front of a tap | `cjtag_host`, `cjtag_tap` | 0.5 to 3 MHz | `test_cjtag` |
 | SD card, 1 and 4 data wires | host | `sdmode_host` | 0.4, 5 and 10 MHz | `test_sdmode` |
+
+## Written for sigrok's catalogue
+
+In these rows our chip plays both ends, and a decoder of sigrok reads their wires, see [catalogue.md](catalogue.md). A host gives five general parts their answers, so one program plays many chips.
+
+| Protocol | Role | Program | Rate | Test |
+|---|---|---|---|---|
+| SPI, modes 0 to 3 | any part | `spi_device` | 1 MHz | `test_catalogue` |
+| SPI over 3 wires | any part | `spi3_device` | 0.5 MHz | `test_catalogue` |
+| I2C | any part | `i2c_device` | 100 and 400 kHz | `test_catalogue` |
+| 1-Wire | any part | `onewire_device` | standard | `test_catalogue` |
+| JTAG | any registers | `jtag_device` | 0.5 MHz | `test_catalogue` |
+| SPI with a wire for data or command | both | `spi_dc`, `display` | 3.75 MHz | `test_catalogue` |
+| Rotary encoder | send | `encoder` | an edge each 10 us | `test_catalogue` |
+| 7 segment display with 4 digits | send | `led_digits` | 250 pictures a second | `test_catalogue` |
