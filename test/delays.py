@@ -5,7 +5,8 @@ python3 delays.py layout.sdf gate_level_netlist.v cells.v memories.v            
 python3 delays.py layout.sdf gate_level_netlist.v cells.v memories.v --early    # early ones
 
 writes delays.sdf for $sdf_annotate, timed.v with cells, memories and gates, whose names match this file,
-and pins.csv with all delays from our clock to each output pin added up, so a test can see that none gets lost
+and pins.csv with all delays from our clock to each output pin added up, so a test can see that none gets lost,
+where a pin behind a gate with two inputs has two sums
 """
 
 import argparse
@@ -16,6 +17,7 @@ WIRE = re.compile(r"\(INTERCONNECT (\S+) (\S+) (.*)\)$")
 PATH = re.compile(r"\(IOPATH (\((?:pos|neg)edge \S+\)|\S+) (\S+) (.*)\)$")
 TIMES = re.compile(r"\(([-+.:\d]*)\)")
 MEMORY = "RM_IHPSG13"
+SIMPLE = re.compile(r"_(buf|dly|inv|nand|nor|and|or|lgcp|s?df)[^_]*_\d+$")
 FILLER = re.compile(r"^\s*\w+_(?:fill|decap)\w* \S+ *\([^;]*\);\n", re.M)       # cells without a signal
 
 
@@ -60,7 +62,7 @@ def read(lines, pick):
 
 
 def sums(gates, wires, cells):
-    """ns from a rising clock edge to a rise and a fall of each output pin whose register drives nothing but buffers"""
+    """each output pin with ns from a rising clock edge to its rise and to its fall, by each way from a register"""
     source, sinks, paths = {}, {}, {}
     for (inst, _), ps in cells.items():
         for (a, b), t in ps.items():
@@ -72,21 +74,24 @@ def sums(gates, wires, cells):
             sinks[inst, port] = net.strip()
 
     def back(net, to, edge):
-        """time at which one end of a net gets an edge, 0 for a rise and 1 for a fall"""
+        """times at which one end of a net gets an edge, 0 for a rise and 1 for a fall"""
         if net == "clk":
-            return wires.get(((None, "clk"), to), (0, 0))[edge]
+            return [wires.get(((None, "clk"), to), (0, 0))[edge]]
         kind, inst, out = source[net]
-        ways = {a: t for a, t in paths[inst, out].items() if a not in ("RESET_B", "SET_B", "GATE")}
-        if len(ways) != 1:
-            raise ValueError(f"{kind} {inst} has {len(ways)} ways to {out}, {' '.join(ways)}")
-        (a, t), = ways.items()
-        before = 0 if a == "CLK" else edge ^ ("inv" in kind)
-        return back(sinks[inst, a], (inst, a), before) + t[edge] + wires.get(((inst, out), to), (0, 0))[edge]
+        cell = SIMPLE.search(kind)
+        if not cell:
+            raise ValueError(f"{kind} stands before it")
+        turns, found = cell[1] in ("inv", "nand", "nor"), []
+        for a, t in paths[inst, out].items():
+            if a not in ("RESET_B", "SET_B", "GATE"):
+                before = back(sinks[inst, a], (inst, a), 0 if a == "CLK" else edge ^ turns)
+                found += [b + t[edge] + wires.get(((inst, out), to), (0, 0))[edge] for b in before]
+        return found
 
     for port in [f"{bus}[{i}]" for bus in ("uo_out", "uio_out", "uio_oe") for i in range(8)]:
         try:
             yield port, back(port, (None, port), 0), back(port, (None, port), 1)
-        except (KeyError, ValueError, TypeError) as e:      # more than buffers on its way
+        except (KeyError, ValueError, TypeError) as e:
             print(f"no sum for {port}, {type(e).__name__} {e}")
 
 
@@ -138,7 +143,7 @@ def main():
 
     with open("pins.csv", "w") as f:
         for port, rise, fall in sums(gates, wires, cells):
-            print(f"{port},{rise:.3f},{fall:.3f}", file=f)
+            print(port, *(" ".join(f"{t:.3f}" for t in ts) for ts in (rise, fall)), sep=",", file=f)
 
     paths = [t for ps in cells.values() for ts in ps.values() for t in ts if t is not None]
     print(f"DELAYS {'early' if args.early else 'late'}, {len(there)} gates, {len(cells)} with {len(paths)} delays of {min(paths):.3f} to {max(paths):.3f} ns, "
