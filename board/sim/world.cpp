@@ -405,12 +405,23 @@ static void moved(int n, int v) {
 
 // ---- time
 static uint32_t old_out[3], old_t[3];
+#ifdef SECOND  // edges of a second clock, and of ours meanwhile
+static const int EDGES[2] = {SECOND};
+static int due = 0;
+#endif
 static void step() {
     pc.step();
     keys.step();
     top->clk = top->clk50 = 1;
+#ifdef SECOND
+    top->clkb = 0;
+#endif
     top->eval();
     top->clk = top->clk50 = 0;
+#ifdef SECOND
+    due += EDGES[0];
+    if (due >= EDGES[1]) due -= EDGES[1], top->clkb = 1;
+#endif
     top->eval();
     now++;
     for (int p : falls) feel(p, level(p));
