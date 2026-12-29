@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """two of our chips inside one fpga speak drawn protocols with each other, each on a clock of its own
 
-tools/describe.py writes two programs from each description, one asks and one answers, and a host on each side compares
+tools/describe.py writes two programs from each description, for a controller and a device, and a host on each side compares
 all words, web/pair.js holds a same conversation in a browser
 """
 
@@ -221,7 +221,7 @@ def scaled(text, khz):
 # ---- one conversation
 
 class Talk:
-    """a protocol with a program on each chip, where a controller asks and a device answers"""
+    """a protocol with a program on each chip, one of a controller and one of a device"""
 
     def __init__(self, both, text, rnd, turned):
         """raises Limit where our compiler stops, a controller is on our second chip if turned"""
@@ -286,7 +286,7 @@ class Talk:
             return f"our controller says nothing, our device heard {heard} of {dues}"
         more = [] if self.free else self.one.pull(1, 1) + self.two.pull(1, 1)
         if (heard, got, more) != (dues, due, []):
-            return f"asked {dues}, heard {heard}, answer {got} in place of {due}, words left {more}"
+            return f"sent {dues}, heard {heard}, answer {got} in place of {due}, words left {more}"
         return ""
 
     def levels(self):

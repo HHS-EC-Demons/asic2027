@@ -1584,7 +1584,7 @@ def hidden(r):
 
 # ---------------------------------------------------------------- two of our chips
 
-@check("pair", "two of our chips inside one FPGA, each on a clock of its own, speak 1,000 protocols drawn by a public lottery, one asks and one answers, each protocol works in 4 of 4 exchanges with all words right on both sides and all levels as its description has these, or is stopped by our compiler, as foretold in pair.csv, and no wire is driven apart, then with --draw 1,000 more of a later round, which no simulation has played, and none of these is wrong", limit=180)
+@check("pair", "two of our chips inside one FPGA, each on a clock of its own, speak 1,000 protocols drawn by a public lottery, one as a controller and one as a device, each protocol works in 4 of 4 exchanges with all words right on both sides and all levels as its description has these, or is stopped by our compiler, as foretold in pair.csv, and no wire is driven apart, then with --draw 1,000 more of a later round, which no simulation has played, and none of these is wrong", limit=180)
 def mates(r):
     if r.board["name"] != "pair":
         raise Skip("needs two of our chips, and this board holds one")

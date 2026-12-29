@@ -153,7 +153,7 @@ def draw(text):
         ck = names.index("clock")
         first = next(t for (t, v), (_, was) in zip(seen[1:], seen) if (v ^ was) >> ck & 1)
         frames = [(first + int(a) * bit, first + int(b) * bit, v) for a, b, v in zip(parts[::3], parts[1::3], parts[2::3])]
-        p.panel(f"protocol {about[0]} of a public lottery, our first chip asks and our second one answers, by a recorder inside this FPGA",
+        p.panel(f"protocol {about[0]} of a public lottery, request of our first chip, answer of our second one, by a recorder inside this FPGA",
                 first - bit, frames[-1][1] + bit)
         for i, wire in enumerate(names):
             p.wire(wire, seen, i)
