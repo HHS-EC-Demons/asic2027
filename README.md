@@ -18,6 +18,7 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 | Low speed USB and 10BASE-T Ethernet on chip | a keyboard, a host and a node which answers ping |
 | An SPI flash with answers prepared before a command ends | 11.49 MHz, against 2.84 MHz with one thread |
 | A proof for a run of any length with 4 threads | a copy with rivals never reaches a pin |
+| Our chip written a second time, in Hardcaml | proven equal to our Verilog and to our finished gates, for any input and from any state, `docs/hardcaml.md` |
 | Tiny Tapeout flow and precheck | pass at 60 MHz with 14 threads |
 
 Hide a signal from this chip in your browser at https://asic2027.netlify.app/lab.html, make up a language for two of these chips at https://asic2027.netlify.app/lab.html#view=invent, or read about [architecture](docs/architecture.md), [instructions](docs/isa.md), our [assembler](docs/assembler.md), [protocols](docs/protocols.md), [benchmarks](docs/benchmarks.md) beside other designs and [mistakes](docs/mistakes.md) with what found each.
