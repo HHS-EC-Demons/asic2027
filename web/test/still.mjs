@@ -1,7 +1,7 @@
-// draws stills of both our boards from their own 3D scenes, two of each for browsers without 3D and one for shared links
+// draws stills of both our boards from their own 3D scenes, two of each for browsers without 3D, two for our loading screen and one for shared links
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { SITE, end, fault, home, launch, open } from "./site.mjs";
+import { SITE, dusk, end, fault, home, launch, open } from "./site.mjs";
 
 // one picture, over is how much more than a visitor sees fits in there, a lit one shows an answer or words, others stay empty for ink of their own page
 function draw({ w, h, over, lit, type, quality }) {
@@ -25,22 +25,59 @@ function draw({ w, h, over, lit, type, quality }) {
   return room.canvas.toDataURL(type, quality).split(",")[1];
 }
 
+// our board before paint comes, its upper half shows no lamp on and its lower half only what light changes, base.css lays both
+// over each other while a page loads, x, y, w and h are parts of a window's height from its middle on
+function night({ x, y, w, h, wide, high, dots, type, quality }) {
+  const { stage, bench } = document.getElementById("scene"), room = stage ?? bench, { renderer, lens, camera, canvas } = room;
+  renderer.setPixelRatio(dots);
+  renderer.setSize(wide, high, false);
+  lens.resize(canvas.width, canvas.height);
+  Object.assign(room, { pose: null, part: 1 });
+  camera.aspect = wide / high;
+  room.look(0);
+  const one = high * dots, size = [Math.round(w * one), Math.round(h * one)], sheet = (high) => {
+    const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    [pen.canvas.width, pen.canvas.height] = [size[0], high];
+    return pen;
+  };
+  const [off, on] = [0, 1].map((power) => {
+    const pen = sheet(size[1]);
+    room.power = power;
+    room.act(0);
+    room.draw();
+    pen.drawImage(canvas, Math.round(canvas.width / 2 + x * one), Math.round(canvas.height / 2 + y * one), ...size, 0, 0, ...size);
+    return pen.getImageData(0, 0, ...size);
+  });
+  const spots = sheet(size[1]), wider = sheet(size[1]), both = sheet(size[1] * 2), mark = spots.createImageData(...size);
+  for (let i = 0; i < mark.data.length; i += 4) mark.data[i + 3] = [0, 1, 2].some((k) => Math.abs(on.data[i + k] - off.data[i + k]) > 5) ? 255 : 0;
+  spots.putImageData(mark, 0, 0);
+  wider.filter = `blur(${one / 150}px)`;
+  wider.drawImage(spots.canvas, 0, 0);
+  const near = wider.getImageData(0, 0, ...size).data;
+  for (let i = 3; i < near.length; i += 4) on.data[i] = near[i] > 40 ? 255 : 0;
+  both.putImageData(off, 0, 0);
+  both.putImageData(on, 0, size[1]);
+  return both.canvas.toDataURL(type, quality).split(",")[1];
+}
+
 const browser = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
 const board = { url: `${home}?device=uart`, ready: () => document.getElementById("scene").stage?.shut === false && document.body.dataset.state === "read" };
 const chip = { url: `${home}chip/`, ready: () => document.getElementById("scene").bench?.shut === false };
 const webp = { type: "image/webp", quality: 0.72 }, jpeg = { type: "image/jpeg", quality: 0.86 };
+const wide = { x: -0.5, y: -0.3, w: 1.15, h: 0.66, wide: 1440, high: 900, dots: 1.5, ...webp }, tall = { x: -0.36, y: -0.3, w: 0.78, h: 0.53, wide: 800, high: 1000, dots: 1.5, ...webp }; // base.css has these numbers too
 await Promise.all([
-  [board, 1280, 800, [["share.jpg", { w: 1200, h: 630, over: 1, lit: true, ...jpeg }], ["wide.webp", { w: 1120, h: 860, over: 1.9, ...webp }]]],
-  [board, 390, 844, [["tall.webp", { w: 680, h: 920, over: 1.15, ...webp }]]],
-  [chip, 1280, 800, [["chip.jpg", { w: 1200, h: 630, over: 1, lit: true, ...jpeg }], ["chip-wide.webp", { w: 1600, h: 840, over: 1.2, ...webp }]]],
-  [chip, 390, 844, [["chip-tall.webp", { w: 766, h: 1152, over: 1.3, ...webp }]]],
+  [board, 1280, 800, [["share.jpg", { w: 1200, h: 630, over: 1, lit: true, ...jpeg }], ["wide.webp", { w: 1120, h: 860, over: 1.9, ...webp }], ["night-wide.webp", wide]]],
+  [board, 390, 844, [["tall.webp", { w: 680, h: 920, over: 1.15, ...webp }], ["night-tall.webp", tall]]],
+  [chip, 1280, 800, [["chip.jpg", { w: 1200, h: 630, over: 1, lit: true, ...jpeg }], ["chip-wide.webp", { w: 1600, h: 840, over: 1.2, ...webp }], ["night-chip-wide.webp", wide]]],
+  [chip, 390, 844, [["chip-tall.webp", { w: 766, h: 1152, over: 1.3, ...webp }], ["night-chip-tall.webp", tall]]],
 ].map(async ([{ url, ready }, width, height, stills]) => {
   const page = await open(browser, width, height, { reducedMotion: "reduce", quiet: /GPU stall|GL Driver Message|KHR_parallel/ });
   await page.route("**/*.webp", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg"/>' })); // a slow page opens over a still, which comes only now
   await page.goto(url);
   await page.waitForFunction(ready, null, { timeout: 240000 }).catch(() => fault(`no 3D view at ${url}`));
   for (const [name, how] of stills) {
-    const file = Buffer.from(await page.evaluate(draw, how), "base64");
+    if (how.dots) await page.evaluate(dusk);
+    const file = Buffer.from(await page.evaluate(how.dots ? night : draw, how), "base64");
     writeFileSync(join(SITE, name), file);
     console.log(`${name} has ${file.length} bytes`);
   }

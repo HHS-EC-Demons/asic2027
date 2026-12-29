@@ -76,7 +76,17 @@ export async function start(page, name, url, file) {
   await page.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 180000 }).catch(() => fault(`${name} never opened`));
   const full = await page.getAttribute("#load", "aria-valuenow");
   if (full !== "100") fault(`${name} opened at ${full} percent`);
-  if (await page.evaluate(() => performance.getEntriesByType("resource").some((r) => r.name.includes(".webp")))) fault(`${name} loaded a still`);
+  if (await page.evaluate(() => performance.getEntriesByType("resource").some((r) => /\/(chip-)?(wide|tall)\.webp/.test(r.name)))) fault(`${name} loaded a still`);
+}
+
+// puts our 3D to its first moment, all lamps are on and no paint is there yet
+export function dusk() {
+  const { stage, bench } = document.getElementById("scene");
+  if (stage) {
+    Object.assign(stage, { waits: false, scroll: 0, story: null, reel: null, heard: false, t: 0 });
+    stage.sender.show({ strokes: [], n: 0 });
+  }
+  Object.assign(stage ?? bench, { shut: true, wet: 0 });
 }
 
 // nothing may stick out sideways and no text may be smaller than 12 px
