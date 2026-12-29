@@ -224,3 +224,32 @@ async def fibre(dut):
         await c.push(0, [4 << 7 | 1 << 2 | 2, addr, 3 << 12 | 4 << 7 | 1 << 2 | 2])
         assert await c.drain(1, 3) == [0, 0, value], hex(addr)
     assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+async def knob(dut):
+    """a knob turns and a counter follows"""
+    c = await fresh(dut)
+
+    async def crossed():
+        while True:
+            c.set_ui(0, c.uo(0))
+            c.set_ui(1, c.uo(1))
+            await c.dut.uo_out.value_change
+            await Timer(1, "ps")
+    cocotb.start_soon(crossed())
+    await c.write(0, [0, 0])
+    await together(c, ("knob", text("encoder"), dict(EDGE=600)))
+    await c.cycles(50)
+    prog = asm.assemble("halt\n" * 64 + text("quadrature"), "quadrature")
+    prog.code = prog.code[64:]
+    await c.load(prog, 64)
+    await c.go(64)
+    at = 0
+    for n in catalogue.KNOB:
+        at += n
+        await c.push(0, [n & 0xFFFF])
+        assert await c.drain(1, 1) == [0]
+        await c.cycles(100)
+        assert await c.read(0, 2) == [at & 0xFFFF, 0]
+    assert (await c.status())["late"] == 0

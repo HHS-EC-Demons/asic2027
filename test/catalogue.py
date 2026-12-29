@@ -600,3 +600,19 @@ FIBRE = [
     (0xA010, 0x6000, "CFP Module VR 1: CFP Module level control and DDM register"),
     (0xA0A0, 0x8421, "MLG VR 1: MLG Management Interface register"),
 ]
+
+KNOB = [5, -3, 12, -20, 1, 6]           # edges of a rotary encoder, one turn of a hand after another
+DIGITS = [1, 2, 0x13, 10], "1 2 3. A"   # words for four digits, and what these show
+SERVO = [650, 1510, 2350]               # us, one frame of 3 ms after another
+
+
+def knob(moves):
+    """what a reader of two gray coded wires says at each edge, an old place of four, an old step and an old count"""
+    said, place, step, count = [], 0, None, 0
+    for way in (d for m in moves for d in [1 if m > 0 else -1] * abs(m)):
+        said.append(str(place))
+        if step not in (None, way):
+            said.append(f"{step:+d}")
+        said.append(str(count))
+        place, step, count = (place + way) % 4, way, count + way
+    return said
