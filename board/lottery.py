@@ -330,7 +330,7 @@ class Play:
         n, count = self.r.few(80, 8), collections.Counter()     # a tape has 512 words, and each edge needs three at most
         holds = [(FIRST, 15)] + [(40, 0), (40, 15)] * n
         case = Case(None, None, [0, 1, 2, 3], b"".join((hold << 4 | level).to_bytes(3, "big") for hold, level in holds), FIRST + 80 * n, "")
-        self.b.ask(command(case, self.pins, self.begin, 1), places(case, self.begin, 1)[2])
+        self.alone(case)
         self.b.stop()
         sides = edges(taped(w or 0 for w in self.b.read(0x200, self.b.status()["tape"] & 511)))
         if [len(some) for some in sides] != [2 * n] * 4 or sides[2] != sides[3]:
@@ -413,11 +413,15 @@ class Play:
         for case in self.odd[:10]:
             self.safe(lambda: self.once_more(case))
 
+    def alone(self, case):
+        """one case with nothing else on its way, behind as many recorded changes as others, so our chip starts in time"""
+        end = places(case, self.begin, self.most)[2]
+        return split(self.b.ask(command(case, self.pins, self.begin, self.most), end, self.port.wait + 20 * len(case.entries) / self.b.baud),
+                     case, self.begin, self.most)
+
     def once_more(self, case):
         """a second play, with all levels in our log which our bridge heard and a last 512 changes on our chip's own tape"""
-        end = places(case, self.begin, 1)[2]
-        parts = split(self.b.ask(command(case, self.pins, self.begin, 1), end, self.port.wait + 20 * len(case.entries) / self.b.baud),
-                      case, self.begin, 1)
+        parts = self.alone(case)
         raw = self.record(MOST)
         if not parts or raw is None:
             raise line.Lost("our serial line lost a byte")
