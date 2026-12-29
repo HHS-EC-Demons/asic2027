@@ -224,7 +224,7 @@ This check passes only if each verdict, its levels and a sum of both programs ar
 
 Both programs come from one compiler, so both chips could agree on a same mistake, and only levels would show this. So `frames.py` also reads each exchange with two copies of a description, each with one wrong detail such as an order of bits, a rate or a check, and our log counts how many of these mistakes `frames.py` notices.
 
-Time left goes to damaged messages in protocols whose frames all have a check, except where a request holds no word of a host. Our bridge turns one data wire for as long as one bit at a random moment, and our log tells whether both chips noticed and whether a next exchange was right. A short check misses some mistakes, 1 of 8 with 3 bits, so a wrong word here is counted but fails nothing.
+Time left goes to damaged messages in protocols whose frames all have a check, except where a request holds no word of a host. Our bridge turns one data wire for as long as one bit at a random moment, and our log tells whether both chips noticed and whether a next exchange was right. A short check misses some mistakes, 1 of 16 with 4 bits, so a wrong word here is counted but fails nothing.
 
 This check has limits. Both chips sit in one FPGA, so no pad, no cable and no noise from outside takes part, and both clocks come from one part, so their ratio never drifts. Four exchanges for each protocol may hide a rare fault. We wrote a generator of these protocols, our compiler and `frames.py`, and both of these share a parser of descriptions, so a rule which all read in one wrong way would pass.
 
