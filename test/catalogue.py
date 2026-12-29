@@ -220,3 +220,74 @@ SPI = {
         ("82", "SLEEP"),
     ], turned=True),
 }
+
+I2C = {
+    # thermometer, its decoder only knows reads of its first register
+    "lm75": I2c([
+        ("r48 19 80", "Temperature: 25.5 °C", "Temperature: 298.6 K"),
+        ("r48 00 80", "Temperature: 0.5 °C", "Temperature: 273.6 K"),
+        ("r48 7d 00", "Temperature: 125.0 °C", "Temperature: 398.1 K"),
+    ]),
+    # clock
+    "ds1307": I2c([
+        ("w68 00 56 34 12 05 31 12 26 10", "Written date/time: Thursday, 31.12.2026 12:34:56"),
+        ("w68 00 r68 56 34 12 05 31 12 26 10", "Read date/time: Thursday, 31.12.2026 12:34:56"),
+    ], said="(.* date/time: .*)", khz=100),
+    # clock
+    "rtc8564": I2c([
+        ("w51 02 56 34 12 31 04 12 26", "Write date/time: 31.12.26 12:34:56"),
+        ("w51 02 r51 56 34 12 31 04 12 26", "Read date/time: 31.12.26 12:34:56"),
+    ], said="(.* date/time: .*)"),
+    # 16 more pins
+    "mcp230xx": I2c([
+        ("w20 00 f0 0f", "Write IODIRA: F0", "Write IODIRB: 0F"),
+        ("w20 12 55 aa", "Write GPIOA: 55", "Write GPIOB: AA"),
+        ("w20 12 r20 a5 5a", "Read GPIOA: A5", "Read GPIOB: 5A"),
+    ]),
+    # infrared thermometer, asked as its maker's own board does, which reads without a read bit
+    "mlx90614": I2c([
+        ("w00 07 t00 f7 3a bb", "Temperature: 28.75 °C", "Temperature: 301.90 K"),
+        ("w00 06 t00 6b 39 b9", "Temperature: 20.83 °C", "Temperature: 293.98 K"),
+    ], khz=100),
+    # accelerometer
+    "mxc6225xu": I2c([
+        ("w15 00 r15 10 f0", "XOUT: 16", "YOUT: 240"),
+        ("w15 02 r15 80", "INT = 1: Orientation changed or shake event occurred"),
+        ("w15 03 41", "SHM = 1: Set shake mode to 1"),
+    ], said="(XOUT: .*|YOUT: .*|INT = .*|SHM = .*)"),
+    # hand controller with a stick
+    "nunchuk": I2c([
+        ("w52 40 00", "Initialize Nunchuk"),
+        ("r52 80 7f 7a 82 b0 03", "Analog stick: 128/127, accelerometer: 488/520/704, Z: not pressed, C: not pressed"),
+        ("r52 00 ff 7a 82 b0 e6", "Analog stick: 0/255, accelerometer: 489/522/707, Z: pressed, C: not pressed"),
+    ], said="(Initialize Nunchuk|Analog stick: .*)", khz=100),
+    # 8 more outputs
+    "pca9571": I2c([
+        ("w25 a5", "Outputs set: A5"),
+        ("r25 a5", "Outputs read: A5"),
+        ("w25 0f", "Outputs set: 0F"),
+    ]),
+    # 8 more pins
+    "tca6408a": I2c([
+        ("w20 03 0f", "Configuration register", "Configuration: 0F"),
+        ("w20 01 50", "Output port", "Outputs set: 50"),
+        ("w20 02 00", "Polarity inversion register", "Polarity inverted: 00"),
+        ("w20 00 r20 3a", "Input port", "State of inputs: 3A"),
+    ]),
+    # two 16 bit converters
+    "ltc26x7": I2c([
+        ("w10 30 80 00", "CA2=GND CA1=GND CA0=GND", "Write and Power Up DAC", "DAC A", "2.048031V"),
+        ("w10 31 40 00", "CA2=GND CA1=GND CA0=GND", "Write and Power Up DAC", "DAC B", "1.024016V"),
+        ("w10 3f ff ff", "CA2=GND CA1=GND CA0=GND", "Write and Power Up DAC", "All DACs", "4.096000V", "4.096000V"),
+    ], on=":chip=ltc2607:vref=4.096"),
+    # copy protection of video links, version 1.4
+    "hdcp": I2c([
+        ("w3a 40 r3a 80", "1.4 Bcaps"),
+        ("w3a 18 01 23 45 67 89 ab cd ef", "1.4 An - Session random number"),
+        ("w3a 10 0f 0f 0f 0f 0f", "1.4 Aksv - Transmitter KSV"),
+        ("w3a 00 r3a f0 f0 f0 f0 f0", "1.4 Bksv - Receiver KSV"),
+        ("w3a 08 r3a 5a a5", "1.4 Ri' - Link Verification"),
+        ("w3a 41 r3a 00 10", "1.4 Bstatus, 0 devices, depth 0, hdmi mode True"),
+        ("w3a 50 r3a 04", "HDCP2"),
+    ], khz=100),
+}
