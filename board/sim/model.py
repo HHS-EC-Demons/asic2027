@@ -90,6 +90,10 @@ class Port:
     def sleep(self, seconds):
         self.world.do("run", round(seconds * KHZ * 1000))
 
+    def lamps(self):
+        """number which four lamps of this board show in binary"""
+        return int(self.world.do("lamps"))
+
     def close(self):
         self.world.sim.stdin.close()
         self.world.sim.wait()

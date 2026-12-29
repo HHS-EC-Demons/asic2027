@@ -673,6 +673,10 @@ int main(int argc, char** argv) {
         } else if (cmd == "flash") {
             out = hex(vector<uint8_t>(flash.heard.begin(), flash.heard.end()));
             flash.heard.clear();
+        } else if (cmd == "lamps") {
+            int v = 0;
+            for (int i = 0; i < 4; i++) v |= level(P_led + i) << i;
+            out = std::to_string(v);
         } else if (cmd == "faults") {
             out = std::to_string(fights) + " " + std::to_string(longest) + " " + (where.empty() ? "-" : where) + " " +
                   std::to_string(pc.bad);
