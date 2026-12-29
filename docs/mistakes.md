@@ -23,3 +23,11 @@ Our tests had passed with every mistake in our first two tables, so a second col
 | 8 of 14 drawings on a real board got no answer | senders in our simulation began at once | [a Raspberry Pi](board.md#runs-on-hardware) which began later | [our program starts at a first edge](https://github.com/HHS-EC-Demons/asic2027/commit/24ffe2d) |
 | 1 of 100 I2C transfers on a real board got no answer | edges in our simulation are steep | [a wire](board.md#runs-on-hardware) which only a resistor pulls up | [`clean`](https://github.com/HHS-EC-Demons/asic2027/commit/4f5b6ea) starts a thread which copies a wire only 4 clocks after an edge |
 | 7 of 308 recordings got a right wire and a right rate for a UART, but upside down | our generator sent random bytes, while text without pauses fits both ways | [recordings by 81 strangers](signals.md) | open |
+
+## In our checks
+
+| What went wrong | What found this | What we changed |
+|---|---|---|
+| Our main proof also passed for a chip where a copy with rivals drives pins, because this proof took rivals from a signal of our chip | breaking our chip on purpose, in [run 52519905503](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52519905503) | [our proofs count rivals on their own](https://github.com/HHS-EC-Demons/asic2027/commit/f9f1d2d), and [`plant.py`](../formal/plant.py) plants this bug |
+| [Two](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52453952076) [runs](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52453955151) said success although no test had run, because a filter matched none | a log without a result | [a run without a test fails](https://github.com/HHS-EC-Demons/asic2027/commit/e32cebf) |
+| A note of ours said 40,000 random runs where our logs held 4,672 | adding up our logs | [`claims.py`](../tools/claims.py) compares numbers in our docs with logs of our runs |
