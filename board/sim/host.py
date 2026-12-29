@@ -249,8 +249,9 @@ def visitors(where):
     alone = {1: (0, "systemd", "/sbin/init", 199999, "root"), 891: (1, "sshd", "sshd: /usr/sbin/sshd -D [listener] 0 of 10-100", 199000, "root"),
              5676: (891, "sshd", "sshd: pi [priv]", 60, "root"), 5677: (5676, "sshd", "sshd: pi@pts/0", 60),
              5678: (5677, "tmux: client", "tmux new-session -t default ; new-window", 60),
-             1142: (1, "tmux: server", "tmux new-session -t default", 190000), 1200: (1142, "bash", "bash -l", 190000),
-             1201: (1200, "tail", "tail -f /var/log/x", 190000), 5742: (1142, "bash", "bash -l", 60),
+             1142: (1, "tmux: server", "tmux new-session -t default", 190000),
+             1200: (1142, "sh", "sh -c cat help; tail -f /dev/null", 189999), 1201: (1200, "tail", "tail -f /dev/null", 189999),
+             1300: (1142, "bash", "bash -l", 9000), 5742: (1142, "bash", "bash -l", 60),
              me: (5742, "python3", "python3 bench_acorn.pyz", 5), me + 1: (me, "sudo", "sudo -n ss", 0, "root")}
     here = [(5677, "10.0.0.1:5000", 1)]
     other = {**alone, 9396: (891, "sshd", "sshd: pi [priv]", 9000, "root"), 9397: (9396, "sshd", "sshd: pi@notty", 9000)}
@@ -278,13 +279,14 @@ def visitors(where):
     told([], [], alone, here)
     told([], [], alone, here, overlays=[mine], files=[("bench_acorn.pyz", 0)])
     told([], [], other, away)
-    told(["another ssh login was used 12 s ago"], [], other, [*here, (9397, "20.0.0.2:7000", 12)])
+    for who in ("20.0.0.2:7000", "10.0.0.1:7000"):
+        told(["another ssh login was used 12 s ago"], [], other, [*here, (9397, who, 12)])
     for n, (want, *seen) in enumerate([
             ("3 programs have run in another ssh login for 4 minutes", script, away),
             ("openFPGALoader has run in another ssh login for 9 s",
              {**other, 7000: (9397, "openFPGALoader", "openFPGALoader x.bit", 9)}, away),
             ("dtoverlay has run here for 2 s", {**alone, 7000: (1, "dtoverlay", "dtoverlay -r x", 2, "root")}, here),
-            ("a program has run in another window for 2 minutes", {**alone, 7000: (1200, "vim", "vim notes", 120)}, here),
+            ("a program has run in another window for 2 minutes", {**alone, 7000: (1300, "vim", "vim notes", 120)}, here),
             ("a program has held a wire for 50 minutes", {**alone, 7000: (1, "python3", "python3 try.py", 3000)}, here, [7000]),
             ("overlay i2c-gpio of somebody else is loaded", alone, here, (), [mine, "i2c-gpio bus=22"])]):
         told([want], [want], *seen)

@@ -23,7 +23,8 @@ PLACES = ("/tmp", "/var/tmp", "~")
 WIRES = ("/dev/ttyAMA*", "/dev/gpiochip*", "/dev/i2c-*", "/dev/spidev*")
 TOOLS = {"openFPGALoader", "openocd", "dtoverlay", "dtparam", "flashrom"}
 SHELLS = {"bash", "sh", "dash", "zsh"}
-VIEWERS = {"sshd", "sshd-session", "login", "tmux: client", "tmux: server", "less", "more", "cat", "tail", "sleep", "top", "man"}
+VIEWERS = {"sshd", "sshd-session", "login", "tmux", "tmux: client", "tmux: server", "less", "more", "cat", "tail", "sleep", "top",
+           "man"}
 COPIERS = {"sftp-server", "scp"}
 
 
@@ -230,16 +231,17 @@ def others(overlay=(), past=True):
             continue
         who, silent = heard.get(p.pid) or heard.get(p.parent) or (None, None)
         below = [q for q in everybody.values() if p.pid in above(q.pid) and q is not p]
-        if who in peers or who and who.rsplit(":", 1)[0] in homes and title[2] in (None, "notty") and \
-                all(q.name in COPIERS for q in below):      # a page which copies our file has a login of its own
+        copies = title[2] in (None, "notty") and below and all(q.name in COPIERS for q in below)
+        if who in peers or who and who.rsplit(":", 1)[0] in homes and copies:   # a page has one more login for our file
             continue
         busy, silent = [q for q in below if not q.calm()], idle(title[2] or "notty", silent)
         add("run", busy, "in another ssh login")
         if past and not busy and silent < NEAR:
             found.append((f"another ssh login was used {span(silent)} ago", f"  {p.text} from {who}"))
-    # other windows of a terminal which visitors share
-    servers = {p.pid for p in everybody.values() if p.name == "tmux: server"}
-    add("run", [q for q in everybody.values() if servers & set(above(q.pid)) and not q.calm()], "in another window")
+    # other windows of a terminal which visitors share, whose first one shows a help text since this computer started
+    for server in [p for p in everybody.values() if p.name == "tmux: server" or p.name == "tmux" and p.parent == 1]:
+        add("run", [q for q in everybody.values() if server.pid in above(q.pid) and not q.calm() and q.age < server.age - 10],
+            "in another window")
     add("run", [q for q in everybody.values() if q.name in TOOLS], "here")
     files = [f for pattern in WIRES for f in glob.glob(pattern)]
     if files:
