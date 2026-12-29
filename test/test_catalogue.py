@@ -160,3 +160,19 @@ async def onewire(dut, part):
             heard = [v for v, mine in cut if not mine]
             assert await c.drain(3, len(heard)) == heard, line[0]
     assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+@cocotb.parametrize(part=[cocotb.Param(k, k) for k in catalogue.JTAG])
+async def jtag(dut, part):
+    c = await fresh(dut)
+    cocotb.start_soon(wires(c))
+    await together(c, ("part", text("jtag_device"), {}), ("host", text("jtag_host"), dict(HALF=60)))
+    await c.push(0, [0x8000])
+    for line in catalogue.JTAG[part].lines:
+        ir, n, out, back = catalogue.scan(line[0])
+        await c.push(2, back + [0] * (n % 16 == 0))
+        await c.push(0, [n | 0x4000 * ir, *out])
+        assert await c.drain(1, len(back)) == back, line[0]
+        assert await c.drain(3, len(out)) == out, line[0]
+    assert (await c.status())["late"] == 0
