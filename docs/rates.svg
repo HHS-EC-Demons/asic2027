@@ -2,10 +2,10 @@
 <title>Eight copies of one thread each try one rate on a message. Seven end on a clock where a wire proves their rate wrong, and 115200 baud is left with all three letters.</title>
 <style>
 .cover, .head { animation: go 11s linear infinite }
-@keyframes go { from { transform: translateX(0) } 72% { transform: translateX(836px) } to { transform: translateX(836px) } }
+@keyframes go { from { transform: translateX(-836px) } 72% { transform: none } to { transform: none } }
 .last { animation: last 11s step-end infinite }
 @keyframes last { from { fill: #e6f2ea } 37.86% { fill: #ffb43a } to { fill: #ffb43a } }
-@media (prefers-reduced-motion: reduce) { .cover { animation: none; transform: translateX(836px) } .head { display: none } .last { animation: none } }
+@media (prefers-reduced-motion: reduce) { .cover, .head { animation: none } .last { animation: none } }
 </style>
 <rect width="960" height="428" rx="14" fill="#071a11"/>
 <svg x="132" y="0" width="828" height="428" viewBox="132 0 828 428">
@@ -42,8 +42,8 @@
 <path d="M132 380H246.7" stroke="#4fc79a" stroke-opacity=".5" stroke-width="2"/>
 <path d="M170.2 375v10M208.5 375v10" stroke="#4fc79a" stroke-width="2" stroke-linecap="round"/>
 <path d="M240.7 374l12 12m0 -12l-12 12" stroke="#ff7d5c" stroke-width="3.2" stroke-linecap="round"/><text x="261.7" y="385" fill="#ff7d5c">start bit too short</text>
-<rect class="cover" x="132" y="0" width="832" height="428" fill="#071a11"/>
-<path class="head" d="M132 24V408" stroke="#9dbcab" stroke-width="1.5"/>
+<rect class="cover" x="968" y="0" width="832" height="428" fill="#071a11" fill-opacity=".8"/>
+<path class="head" d="M968 24V408" stroke="#9dbcab" stroke-width="1.5"/>
 </svg>
 <text x="114" y="66.0" text-anchor="end">wire</text>
 <text x="114" y="147" text-anchor="end" >921,600 baud</text>
