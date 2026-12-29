@@ -43,6 +43,14 @@ static int at(int pad) { return pad < 0 ? -2 : net_of[pad]; }  // a board may la
 static int usb_plus = -2, usb_minus = -2, usb_pull = -1;
 static int rest(int n) { return n == at(usb_plus) ? 0 : n == at(usb_minus) ? value[usb_pull] == 1 : 1; }
 
+static void feel(int p, int v) {
+    if (v) top->pad_in[p / 32] |= 1u << p % 32;
+    else top->pad_in[p / 32] &= ~(1u << p % 32);
+}
+
+// on a real acorn a fall takes one clock more than a rise through both of its spare pads
+static vector<int> falls;
+
 static void settle(int n) {
     Net& w = nets[n];
     bool lo = false, hi = false;
@@ -67,8 +75,8 @@ static void settle(int n) {
     if (v == w.level) return;
     w.level = v;
     for (int p : w.pads)
-        if (v) top->pad_in[p / 32] |= 1u << p % 32;
-        else top->pad_in[p / 32] &= ~(1u << p % 32);
+        if (!v && P_spare >= 0 && (p == P_spare || p == P_spare + 1)) falls.push_back(p);
+        else feel(p, v);
     moved(n, v);
 }
 
@@ -77,6 +85,13 @@ static void drive(int d, int v) {
     value[d] = v;
     if (net_of[d] >= 0) settle(net_of[d]);
     if (d == usb_pull) settle(at(usb_minus));
+}
+
+// clocks of a serial chip and of ours meet at any phase
+static double chance() {
+    static uint32_t s = 1;
+    s = s * 1664525u + 1013904223u;
+    return (s >> 8) / 16777216.0;
 }
 
 // ---- usb serial part of a board, seen from its laptop
@@ -104,7 +119,7 @@ struct Serial {
             if (parity != 'N') word |= (uint32_t)(odd(v) ^ (parity == 'O')) << n++;
             for (int i = 0; i < stop; i++) word |= 1u << n++;
             left = n;
-            if (next < (double)now - 4) next = (double)now;  // bytes in a row have no gap
+            if (next < (double)now - 4) next = (double)now - chance();  // bytes in a row have no gap
             drive(D_SERIAL, 0);
             next += bit;
         } else if (left && (double)now >= next) {
@@ -359,6 +374,8 @@ static void step() {
     top->clk = top->clk50 = 0;
     top->eval();
     now++;
+    for (int p : falls) feel(p, level(p));
+    falls.clear();
     for (int w = 0; w < 3; w++) {
         uint32_t o = top->pad_out[w], t = top->pad_t[w];
         uint32_t d = (o ^ old_out[w]) | (t ^ old_t[w]);
