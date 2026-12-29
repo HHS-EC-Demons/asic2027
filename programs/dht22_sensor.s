@@ -6,8 +6,10 @@
 .equ LOW 3000           # 50 us before each bit
 .equ ZERO 1620          # 27 us high
 .equ ONE 4200           # 70 us high
+.equ STILL 12           # 200 ns, shorter pulses stay out
 
-        wire in=uio0 ck=uio0 out=uio0
+        clean net0, uio0, STILL
+        wire in=net0 ck=net0 out=uio0
         mode od inv_ck          # ck is high while wire is low
 loop:   mov p, START
         do 1 { high: ; fall: }
