@@ -217,6 +217,8 @@ def computer(where, programs, links=(), holds=(), overlays=(), files=(), typed=(
         os.mkdir(os.path.join(where, name))
     with open(f"{proc}/uptime", "w") as f:
         f.write("200000.00 700000.00\n")
+    with open(f"{proc}/cmdline", "w") as f:
+        f.write("console=tty1 rootwait\n")
     for pid, (parent, name, said, age, *root) in programs.items():
         os.mkdir(f"{proc}/{pid}")
         start = round((200000 - age) * os.sysconf("SC_CLK_TCK"))
@@ -234,7 +236,7 @@ def computer(where, programs, links=(), holds=(), overlays=(), files=(), typed=(
                    for tty, address, begin, end in pages)
     for name, text in (("ss", ss), ("fuser", " ".join(map(str, holds))), ("journalctl", said), ("last", last)):
         with open(os.path.join(where, name), "w") as f:
-            f.write(f"#!/bin/sh\ncat << 'END'\n{text}\nEND\n")
+            f.write(f"#!/bin/sh\ncat << 'END'\n{text}\nEND\n" + f"exit {int(name == 'fuser' and not holds)}\n")
         os.chmod(f.name, 0o755)
     with open(os.path.join(where, "list"), "w") as f:
         f.write("".join(f"{i}:  {text}\n" for i, text in enumerate(overlays)) or "No overlays loaded\n")
@@ -410,7 +412,8 @@ def beside_pi(where, pack, commit, act, *more):
     seen = []
     threading.Thread(target=fake, args=(ours, 3, commit, seen), daemon=True).start()
     p = subprocess.Popen([sys.executable, "-u", "-c", DRIVER, where, pack, "--port", os.ttyname(theirs), "--only", "clock", *more],
-                         cwd=where, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+                         cwd=where, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                         env={**os.environ, "TMPDIR": f"{where}/left"})     # where a look searches for new files
     text = ""
     for row in p.stdout:
         text += row
@@ -439,8 +442,10 @@ def ends(where, pack, commit):
                            (lambda p: p.kill(), -signal.SIGKILL, "who")):
         computer(where, alone)
         os.remove(f"{where}/list")
-        got, text, did, last = beside_pi(where, pack, commit, act, "--loaded")
+        load = code != -signal.SIGKILL and end.endswith("failed")       # one run loads its board, others find this one loaded
+        got, text, did, last = beside_pi(where, pack, commit, act, *["--loaded"] * (not load))
         assert got == code and end in text and did[-3:] == BACK and last == [b"X"], (got, text, did, last)
+        assert any(w.startswith("openFPGALoader") for w in did) == load, did
         assert not os.path.exists(f"{where}/list"), "our overlay is still loaded"
     computer(where, alone)
     got, text, did, _ = beside_pi(where, pack, commit, come, "--loaded")
@@ -473,10 +478,10 @@ def main():
         words(where)
         one_bus(where)
         two_pins(where)
-        ends(where, pack, commit)
-        stub(where, "fuser", "exit 1")
         stub(where, "gpiodetect", "echo 'gpiochip0 [pinctrl-rp1] (54 lines)'")
         stub(where, "openFPGALoader", "echo 'ir: 1 isc_done 1 isc_ena 0 init 1 done 1'")
+        ends(where, pack, commit)
+        stub(where, "fuser", "exit 1")
         edges(where)
         words(where)
         assert all(len(v) == 2 for v in line.Usb().parts())

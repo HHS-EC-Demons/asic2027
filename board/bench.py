@@ -148,7 +148,7 @@ def load_digilent(log, board, path):
 
 def load_acorn(log, _, path):
     """an m.2 card beside a raspberry pi 5, in steps its public bench asks for"""
-    with open("/proc/cmdline") as f:
+    with open(f"{look.PROC}/cmdline") as f:
         words = f.read().split()
     if any(w.startswith(("console=ttyAMA0", "console=serial0")) for w in words):
         raise line.Lost("kernel messages use serial line of this card, which could stop this computer, take another board")
