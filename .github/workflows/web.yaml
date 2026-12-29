@@ -63,24 +63,18 @@ jobs:
         run: |
           gh run download $PACK -n die -D pack
           cp pack/die.bin pack/core.* pack/gates.wasm site/
-      - name: draw stills, then try pages in chromium
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ env.PLAYWRIGHT }}-${{ runner.os }}
+      - name: draw stills and pictures
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          npm install --no-save --no-package-lock --silent playwright@$PLAYWRIGHT
-          npx playwright install --with-deps chromium > /dev/null
+          web/test/browser.sh
           node web/test/still.mjs || bad=1
           node web/test/scenes.mjs || bad=1
           # each publishing has addresses of its own, so no cache mixes old files with new ones
           perl -pi -e 's/\b(?:(?:stage|core|map|(?:gate|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/(?:identify|nine|number)\.s|recordings\/\w+\.json|(?:chip-)?(?:wide|tall)\.webp|about-[\w-]+\.webp)(?=[") ])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
-          node web/test/page.mjs || bad=1
-          node web/test/sight.mjs || bad=1
-          node web/test/night.mjs || bad=1
-          node web/test/dots.mjs & dots=$!
-          node web/test/lab.mjs || bad=1
-          node web/test/inspect.mjs || bad=1
-          node web/test/layout.mjs || bad=1
-          node web/test/about.mjs || bad=1
-          wait $dots || bad=1
           exit ${bad:-0}
       - uses: actions/upload-artifact@v7
         if: always()
@@ -90,11 +84,44 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: shots
+          name: shots-site
+          path: shots/*.png
+
+  # three machines, since each page draws its 3D without a graphics card here
+  pages:
+    needs: site
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [page sight, lab dots, night inspect layout about]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: site
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ env.PLAYWRIGHT }}-${{ runner.os }}
+      - name: try pages in chromium
+        run: |
+          web/test/browser.sh
+          for test in ${{ matrix.tests }}; do node web/test/$test.mjs || bad=1; done
+          exit ${bad:-0}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots-${{ strategy.job-index }}
           path: shots/*.png
 
   publish:
-    needs: site
+    needs: [site, pages]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     permissions:
