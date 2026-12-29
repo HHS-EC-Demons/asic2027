@@ -36,11 +36,11 @@ module Make (Config : Config.S) = struct
   let rec running_sums = function
     | [] | [ _ ] as done_ -> done_
     | counts ->
-      let low, high =
+      let #(low, high) =
         List.split_n counts (Int.floor_pow2 (List.length counts - 1))
-        |> Tuple2.map ~f:running_sums
       in
-      low @ List.map high ~f:(( +: ) (List.last_exn low))
+      let low = running_sums low in
+      low @ List.map (running_sums high) ~f:(( +: ) (List.last_exn low))
   ;;
 
   let create
