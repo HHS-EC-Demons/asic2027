@@ -37,7 +37,7 @@ export class Plan {
     this.at = (name) => Number(names[name]);
     this.word = (at) => data.get(at) ?? 0;
     this.starts = Object.fromEntries(Object.entries(labels).map(([name, pc]) => [pc, STARTS[name]]));
-    this.won = labels.name; // a winner cuts all others here
+    this.won = lines.findIndex(([, text], pc) => pc >= labels.name && /^[^#]*\bcut\b/.test(text)); // a winner cuts all others here
     this.begun = labels.begun;
     this.forks = {};
     lines.forEach(([, text], pc) => {
@@ -121,7 +121,7 @@ export function roles(g) {
 const WRONG = {
   ethernet: { "claim x != 0": "its sender and its type are alike" },
   usb: { "claim x == 64": "no packet begins like this", "claim x == 15": "both halves of a packet name must be opposites" },
-  jtag: { "claim x set 0": "an id begins with a one", "claim x != 255": "no maker has this number", "claim y != 0": "no id ends in zeros" },
+  jtag: { "claim x set 0": "an id begins with a one", "claim x != 255": "no maker has this number", "claim z != 0": "no id ends in zeros", "claim y < 10": "too many ones on its mode wire came behind an id" },
   can: { "claim z < 9": "a frame has 8 bytes at most", "claim y != 0": "a steady wave looks like this", "claim x == 0": "its checksum is wrong" },
   ps2: { "claim x set 9": "a key ends with a one", "claim x == 1": "its parity is wrong", "claim x >= 117": "this clock is too fast" },
   i2c: { "claim x >= 32": "no device has an address below 8" },
