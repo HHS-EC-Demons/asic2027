@@ -608,3 +608,79 @@ let create ~id scope (i : _ I.t) : _ O.t =
         ; when_ execute.idle [ port_failed <-- gnd ]
         ]
       @@ elif
+           wakes
+           [ block_on Nothing
+           ; woke <-- (blocked_on Alone &: lsb detail.value)
+           ; when_ port_failed.value [ stream <-- gnd ]
+           ]
+           []
+    ; when_
+        stays
+        [ if_
+            (port_fails &: stream.value &: ~:instruction_fails)
+            [ port_failed <-- ~:(execute.valid &: execute.idle) ]
+            [ pc <-- now.h ]
+        ]
+    ]
+  in
+  (* what else a copy gets beside some registers, and it starts with its last pair *)
+  let fill_rest =
+    when_
+      fill.value
+      [ when_ (writes Pins) [ context.since <-- msb word @: write_back.y ]
+      ; when_ (writes H) [ context.guard <-- sel_top word ~width:7 ]
+      ; when_
+          (writes Mode)
+          [ sel_bottom write_back.y ~width:14
+            |> Line.Of_signal.unpack
+            |> Line.Of_always.assign context.line
+          ; alive <-- vdd
+          ; fill <-- gnd
+          ]
+      ]
+  in
+  compile
+    [ if_ i.load.valid load
+      @@ List.concat
+           [ [ last_in <-- data_in
+             ; last_ck <-- ck
+             ; rewired <-- (writes Pins |: writes Mode)
+             ; seen <-- mux2 i.rewind run.value (~:(i.step.moves) &: (seen.value |: run.value))
+             ; context.since <-- since
+             ]
+           ; write_registers
+           ; run_burst
+           ; flow
+           ; [ fill_rest
+             ; when_ (i.die |: (execute.valid &: execute.halt)) [ clear [ alive; fill; run ] ]
+             ]
+           ]
+    ];
+  { alive = alive.value
+  ; fill = fill.value
+  ; root = root.value
+  ; context = now
+  ; refute
+  ; ready = alive.value &: blocked_on Nothing
+  ; pc = pc.value
+  ; run = run.value
+  ; port_failed = port_failed.value
+  ; hold
+    (* older pin changes go out before a pin instruction, which runs even if another
+       listener has stopped tape since *)
+  ; pin_ok = woke.value |: (i.act &: ~:(line.data_pending) &: ~:(line.clock_pending))
+  ; late = late.value
+  ; seen = seen.value
+  ; data
+  ; clock
+  }
+;;
+
+let hierarchical ~id scope =
+  let module Scoped = Hierarchy.In_scope (I) (O) in
+  Scoped.hierarchical
+    ~scope
+    ~instance:[%string "slot_%{id#Int}"]
+    ~name:"thread"
+    (create ~id)
+;;
