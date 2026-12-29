@@ -61,6 +61,12 @@ def usb_control(addr, setup, answer=None, out=None):
     return said + ["OUT" + to] + usb_data(1, [])
 
 
+def usb_request(setup, data=()):
+    """one control transfer as a whole"""
+    a, b = ("".join(f" {v:02X}" for v in x) for x in (setup, data))
+    return [f"SETUP {'in' if setup[0] & 0x80 else 'out'}: [{a} ][{b} ] : ACK"]
+
+
 def usb_reports(reports):
     """an idle poll, then each report and one more idle poll"""
     poll = ["IN ADDR 9 EP 1"]
@@ -256,6 +262,16 @@ def cases():
            + usb_control(9, [0x80, 8, 0, 0, 0, 0, 1, 0], [1]) + usb_control(9, [0x80, 0, 0, 0, 0, 0, 2, 0], [0, 0])
            + usb_control(9, [0x21, 10, 0, 0, 0, 0, 0, 0])
            + usb_control(9, [0x81, 6, 0, 0x22, 0, 0, 63, 0], keys) + light)
+    ask = usb_request
+    yield ("usb_request", "test_usb", "keyboard_enumerates/error=0.0", 3e7,
+           "usb_signalling:dp=io0:dm=io1:signalling=low-speed,usb_packet,usb_request", "usb_request-1: (.+)",
+           ask([0x80, 6, 0, 1, 0, 0, 8, 0], device[:8]) + ask([0, 5, 9, 0, 0, 0, 0, 0])
+           + ask([0x80, 6, 0, 1, 0, 0, 18, 0], device) + ask([0x80, 6, 0, 2, 0, 0, 9, 0], config[:9])
+           + ask([0x80, 6, 0, 2, 0, 0, 255, 0], config) + ask([0x80, 8, 0, 0, 0, 0, 1, 0], [0])
+           + ask([0, 9, 1, 0, 0, 0, 0, 0]) + ask([0x80, 8, 0, 0, 0, 0, 1, 0], [1])
+           + ask([0x80, 0, 0, 0, 0, 0, 2, 0], [0, 0]) + ask([0x21, 10, 0, 0, 0, 0, 0, 0])
+           + ask([0x81, 6, 0, 0x22, 0, 0, 63, 0], keys) + ask([0x21, 9, 0, 2, 0, 0, 1, 0], [2])
+           + ["BULK in: [" + "".join(f" {v:02X}" for v in r) + " ] : ACK" for r in reports])
     yield ("usb full speed", "test_usb_fs", "keyboard_enumerates/error=0.0025/jitter=9000.*", 1.2e8,
            "usb_signalling:dp=io0:dm=io1:signalling=full-speed,usb_packet", r"usb_packet-1: ([A-Z0-9]+ .*)",
            begin + [f"SOF {3 << 7 | 0x55}"] + usb_control(9, [0x80, 6, 0, 1, 0, 0, 18, 0], device)
@@ -270,6 +286,12 @@ def cases():
     played = [r.getrandbits(16) for _ in range(64)]
     yield ("i2s", "test_audio", "audio_controller/shape=0", 2e7, "i2s:sck=io0:ws=io1:sd=io2", r"i2s-1: (\w+ channel: .*)",
            [f"{('Left', 'Right')[i % 2]} channel: {v:08x}" for i, v in enumerate(played)] + [...])
+    # ws rises in the middle of a frame, where this decoder counts from one again
+    r = random.Random(128 + 1250)
+    played = [r.getrandbits(16) for _ in range(64)]
+    yield ("tdm", "test_audio", "audio_controller/shape=3", 5e7,
+           "tdm_audio:clock=io0:frame=io1:data=io2:bps=16:channels=8", r"tdm_audio-1: (Channel \d: .*)",
+           [f"Channel {i % 8 + 1}: {v:04x}" for i, v in enumerate(played[4:])] + [...])
     yield ("dht22", "test_dht", "sensor", 1e6, "am230x:sda=io0:device=am230x",
            r"am230x-1: (Byte: .*|Humidity: .*|Temperature: .*|Checksum: .*)",
            [x for a, b, rh, t in ((652, 351, "65.2", "35.1"), (0xFF, 0x8065, "25.5", "-10.1")) for y in [
@@ -508,6 +530,13 @@ def cases():
 
     head, good = usb_pd.header, usb_pd.GOOD
     # first line of each pair comes from an outside source, apart from a request
+    want = []
+    for digits in test_ook.SENT:
+        total = sum(digits)
+        told = [f"{v:x}" for v in (*digits, total & 15, total >> 4)]
+        want += ["f"] * 6 + ["a", *told, "Preamble", "Sync", *told]
+    yield ("ook_vis", "test_ook", "both_ways", (1e6, 1e5), "ook:data=uo0,ook_vis:displayas=Nibble - Hex rev",
+           "ook_vis-1: (.+)", want)
     yield ("usb pd", "test_usb_pd", "sink/rate=270", 1e7, "usb_power_delivery:cc1=io0",
            r"usb_power_delivery-1: (H:\w+|\(r.*|\[\d\]\w+|CRC:\w+|Bad.*|No .*|Trunc.*)$",
            [*on_cc("SRC[0]: SOURCE CAP", head(1, 0, 4, 1, 1), *test_usb_pd.CAPS),
