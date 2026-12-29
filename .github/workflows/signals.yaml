@@ -7,6 +7,7 @@ on:
     paths:
       - signals/**
       - '!signals/made.py'
+      - '!signals/cases.py'
       - '!signals/traffic.py'
       - '!signals/causes.py'
       - '!signals/facts.py'
