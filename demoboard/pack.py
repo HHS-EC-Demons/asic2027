@@ -15,15 +15,17 @@ from array import array
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent
-sys.path += [str(ROOT / folder) for folder in ("tools", "signals", "board")]
+sys.path += [str(ROOT / folder) for folder in ("tools", "signals", "board", "test")]
 
 import asm  # noqa: E402
 import cases  # noqa: E402
 import checks  # noqa: E402
+import model  # noqa: E402
 import readers  # noqa: E402
 
 KINDS = ["uart", "spi", "i2c", "usb", "eth", "jtag", "swd", "ps2", "can"]
 MOST, LONGEST = 6000, 30        # changes and ms of one hidden device
+PART, FLAG = 36, 126            # instructions of one thread in a program which computes, and a word all look at
 OTHER = {("uart", 1): 742, ("uart", 2): 750, ("eth", 3): 740, ("swd", 3): 740}  # these get a name in so short a time
 
 
@@ -49,6 +51,59 @@ def numbers(rnd, shift):
         reg = rnd.choice("xyzpq")
         text += f"        mov {reg}, {said[-1]}\n        push 1, {reg}\n"
     return text + "        halt\n", said
+
+
+def computes(rnd, at):
+    """lines of a thread which waits for a word, puts 5 numbers of its page through random steps and saves these there"""
+    regs, end = "xyzpq", at + PART - 6
+    text = [f"ld x, [{FLAG}]", f"bclr x, 0, {at}", f"mov h, {end}"] + [f"ld {r}, [my+{i}]" for i, r in enumerate(regs)]
+    while len(text) < PART - 6:
+        to, a, b, c = rnd.sample(regs, 4)
+        if rnd.random() < 0.3:
+            b = a if rnd.random() < 0.5 else to
+        two = ["add", "sub", "and", "or", "xor", "shl", "shr", "par"]
+        n, bit, far = rnd.randrange(65536), rnd.randrange(16), min(at + len(text) + rnd.randint(2, 4), end)
+        text += rnd.choice([
+            [f"{rnd.choice(two)} {to}, {a}, {b}"], [f"{rnd.choice(two)} {to}, {a}, {b}"], [f"{rnd.choice(two)} {to}, {a}, {b}"],
+            [f"{rnd.choice(two[:5])} {to}, {a}, {n}"], [f"{rnd.choice(two[5:7])} {to}, {a}, {bit}"],
+            [f"rev {to}, {a}, {bit + 1}"],
+            [f"crc {a}, {rnd.choice([1, 8])}, slot{n % 2}" + rnd.choice(["", ", wide"])],
+            [f"st {a}, [my+{n % 5}]", f"ld {to}, [my+{n // 5 % 5}]"], [f"and z, {a}, 3", f"ld {to}, [my+z]"],
+            [f"and {a}, {b}, 3", f"{rnd.choice(['beq', 'bne', 'blt', 'bge'])} {a}, {n % 4}, {far}"],
+            [f"{rnd.choice(['blt', 'bge'])} {a}, {n % 8192}, {far}"], [f"{rnd.choice(['bset', 'bclr'])} {a}, {bit}, {far}"],
+            [f"mov h, {far}", f"claim {a} {rnd.choice(['set', 'clear'])} {bit}"], [f"jal {to}, {far}"],
+            [f"mov {to}, {rnd.choice(['id', 'pc', 'zero', 'stat', a])}"],
+            [f"and {to}, {a}, 3", f"or {to}, 1", f"xor {b}, {c}, {n}", f"add {c}, {b}", f"dec {to}, {at + len(text) + 2}"],
+        ])
+    return text[:PART - 6] + [f"st {r}, [my+{i}]" for i, r in enumerate(regs)] + ["halt"]
+
+
+def left_by(code, begin, most, polys):
+    """5 numbers which each thread leaves in its page by our software model, or none if it never ends"""
+    rnd = random.Random(most)
+    words = {i: rnd.randrange(65536) for i in range(512)} | {FLAG: 1}       # nobody may count on any of these
+    words |= {256 + 16 * i + k: v for i, some in enumerate(begin) for k, v in enumerate(some)}
+    chip = model.Model(code, words, polys, model.Timing(3, most, most))
+    for i in range(len(begin)):
+        chip.start(PART * i)
+    chip.run(4000)
+    return [None if i in chip.threads else chip.mem[256 + 16 * i:261 + 16 * i] for i in range(len(begin))]
+
+
+def sums(rnd, threads):
+    """a program of random steps for each thread, and 3 sets of numbers before and after"""
+    polys = [rnd.getrandbits(32), rnd.getrandbits(32)]
+    sets = [[[rnd.randrange(65536) for _ in range(5)] for _ in range(threads)] for _ in range(3)]
+    texts, odd = [[]] * threads, range(threads)
+    while odd:
+        for i in odd:
+            texts[i] = computes(rnd, PART * i)
+        text = "\n".join(line for some in texts for line in some)
+        code = asm.assemble(text, "sums", {}).code
+        ends = [[left_by(code, begin, most, polys) for most in (3, 9, 20)] for begin in sets]
+        odd = [i for i in range(threads) if any(one[i] is None or one[i] != some[0][i] for some in ends for one in some)]
+    rules = [0] + [half for poly in polys for half in (poly & 0xFFFF, poly >> 16)]
+    return packed(text, "sums") | {"rules": [rules], "sets": [[sum(begin, []), sum(some[0], [])] for begin, some in zip(sets, ends)]}
 
 
 def packed(text, name, **defs):
@@ -82,12 +137,13 @@ def hidden(kind, i):
 def basics(threads):
     """programs which need no more than so many threads"""
     rnd = random.Random(2027)
-    programs = {name: packed((HERE / f"{name}.s").read_text(), name) for name in ("slots", "pairs")}
+    programs = {name: packed((HERE / f"{name}.s").read_text(), name) for name in ("slots", "pairs", "stop")}
     programs["race"] = packed((HERE / "race.s").read_text(), "race", ALL=threads)
     programs["pins"] = packed(outputs(), "pins")
     for shift in (0, 1):
         text, said = numbers(rnd, shift)
         programs[f"words{shift}"] = packed(text, "words") | {"says": said}
+        programs[f"sums{shift}"] = sums(rnd, threads)
     return programs
 
 
