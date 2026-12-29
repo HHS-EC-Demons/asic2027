@@ -7,6 +7,8 @@ on:
     branches: [lottery]
     paths:
       - .github/workflows/lottery.yaml
+      - board/lottery.csv
+      - board/lottery.py
   workflow_dispatch:
     inputs:
       what:
