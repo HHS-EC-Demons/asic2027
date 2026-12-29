@@ -159,7 +159,7 @@ function sides(from, to) {
 export class Grains {
   // view is a page's first camera, with a box where our picture lies and a foot where our word stands, both in parts of a window's height from its middle on
   constructor(canvas, { sheet, word, view, tall, leaves }) {
-    Object.assign(this, { view, tall, time: 0, clock: 0, share: 0, here: 0, shine: 0, late: 0, over: 0, gone: -Infinity, reached: new Float32Array(STEPS + 1).fill(1e3) });
+    Object.assign(this, { view, tall, bare: 0, time: 0, clock: 0, share: 0, here: 0, shine: 0, late: 0, over: 0, gone: -Infinity, reached: new Float32Array(STEPS + 1).fill(1e3) });
     this.reached[0] = -9;
     this.knots = [sheet.width, sheet.height * 3 / 7].map((n) => Math.ceil(n / NET) + 1);
     const gl = this.gl = canvas.getContext("webgl2", { antialias: false });
@@ -226,6 +226,7 @@ export class Grains {
   // share is how much of our page is here, and what we show follows it, goes on a little while a file is late, and ends soon once all is here
   step(dt) {
     const { reached, share } = this;
+    if (!this.clock) [this.here, this.bare, this.over] = share < 1 ? [share, 0, 0] : [1, 1, LAND]; // as many lamps are lit on our page until now, and with all files here no grain has to fall
     this.clock += dt;
     this.gone += dt / LEAVE;
     this.shine += (this.here - this.shine) * (1 - Math.exp(-3.5 * dt * (this.over ? LAST / LAND : 1))); // light follows as grains lie down
@@ -260,7 +261,7 @@ export class Grains {
   }
 
   draw() {
-    const { gl, view: { from, to, fov, box }, tall, knots, time, clock, here, over, k, shape, size: [w, h, dots] } = this, { reach, sway, near, many } = tall ? TALL : WIDE;
+    const { gl, view: { from, to, fov, box }, tall, bare, knots, time, clock, here, over, k, shape, size: [w, h, dots] } = this, { reach, sway, near, many } = tall ? TALL : WIDE;
     // our camera sways around our chip, less and less as more is here
     const still = 1 - ease(over / LAND), go = ease(clock / 1.6) * still * mix(1, 0.4, ease(here * 2 - 0.9));
     const [x, y, z] = from.map((v, i) => v - to[i]), flat = Math.hypot(x, z);
@@ -287,7 +288,7 @@ export class Grains {
     gl.bindTexture(gl.TEXTURE_2D, this.sheet);
     // our next lamp blinks, and a light glides over our chip until all is here
     const blink = over ? 0.6 : 0.3 + 0.3 * Math.sin(clock * 8);
-    const all = { box, size, eye: from, now, page: PAGE, first: sides(from, to), turned: sides(now, to), reached: this.reached, time, here, shine: over < LAND ? this.shine : 1, lit: (here * 14 - 7 + blink) * 0.62, way: tall ? -1 : 1, reach };
+    const all = { box, size, eye: from, now, page: PAGE, first: sides(from, to), turned: sides(now, to), reached: this.reached, time, here, shine: bare ? 0 : over < LAND ? this.shine : 1, lit: (here * 14 - 7 + blink) * 0.62, way: tall ? -1 : 1, reach };
     use(this.net, { ...all, knots, sweep: (clock % 2.6) / 2.6 * 22 - 9, glide: still });
     gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, knots[0] * 2, knots[1] - 1);
     gl.enable(gl.BLEND);
@@ -297,7 +298,7 @@ export class Grains {
       use(this.cloud, all);
       gl.drawArrays(gl.POINTS, 0, many);
     }
-    const up = clamp(1 - over / 0.15);
+    const up = bare || clamp(1 - over / 0.15);
     gl.blendEquation(gl.FUNC_ADD);
     gl.disable(gl.DEPTH_TEST);
     if (up) {

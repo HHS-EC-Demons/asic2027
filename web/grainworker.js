@@ -7,13 +7,14 @@ let grains = null, last = 0, seen = 0;
 
 function frame(now) {
   if (!grains) return;
+  last ||= now - 16;
   if (now - last < QUICK) return next(frame);
   grains.step(Math.min(grains.gone >= 0 ? 0.1 : grains.share < 1 ? 0.05 : 0.2, (now - last) / 1000)); // whatever stops us for a while makes no jump, and our end comes in time
   last = now;
   grains.draw();
   if (++seen === 2) postMessage("seen");
   if (grains.gone > 1) postMessage("gone");
-  else if (grains.rested && grains.gone < 0) postMessage("rest");
+  else if (grains.rested && seen > 1 && grains.gone < 0) postMessage("rest");
   else next(frame);
 }
 

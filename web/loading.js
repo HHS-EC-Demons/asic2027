@@ -13,7 +13,7 @@ const THIN = 200; // for which our last picture of grains thins out over our 3D 
 
 const page = document.documentElement, board = document.getElementById("load"), start = performance.now();
 const others = [...document.body.children].filter((part) => part !== board);
-let lengths = {}, shares = {}, timer = 0, full = false, go;
+let lengths = {}, shares = {}, done = 0, timer = 0, full = false, go;
 let thread = null, moves = false; // builds our board from grains, and whether a visitor sees this
 
 export const all = new Promise((done) => (go = done));
@@ -41,7 +41,7 @@ export function tell(part, share = 1) {
   if (full) return;
   if (part) shares[part] = Math.max(shares[part] ?? 0, share);
   const names = Object.keys(lengths), sum = (of) => names.reduce((s, name) => s + lengths[name] * of(name), 0);
-  const done = sum((name) => shares[name] ?? 0) / (sum(() => 1) || 1);
+  done = sum((name) => shares[name] ?? 0) / (sum(() => 1) || 1);
   board.style.setProperty("--lamps", Math.floor(done * LAMPS));
   board.ariaValueNow = Math.round(done * 100);
   full = done >= 1;
@@ -95,9 +95,8 @@ export async function build({ from, to, fov }) {
     pen.fillText(word.textContent, room, room + (text.height + up - down) / 2);
     const place = { box: [(rect.left - w / 2) / u, (rect.top - h / 2) / u, rect.width / u, rect.height / u], foot: [((text.left + text.right - w) / 2) / u, (text.bottom + room - h / 2) / u], high: (text.height + room * 2) / u };
     const letters = await createImageBitmap(pen.canvas), screen = canvas.transferControlToOffscreen();
-    mine.postMessage({ canvas: screen, sheet, word: letters, view: { from, to, fov, ...place }, tall, size: size() }, [screen, sheet, letters]);
+    mine.postMessage({ canvas: screen, sheet, word: letters, view: { from, to, fov, ...place }, tall, size: size(), share: done }, [screen, sheet, letters]);
     addEventListener("resize", () => thread && (narrow() === tall ? mine.postMessage({ size: size() }) : flat())); // another window needs another picture
-    tell();
   } catch {
     if (thread === mine) flat();
   }
