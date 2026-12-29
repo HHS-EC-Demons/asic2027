@@ -183,6 +183,45 @@ def race(c, log):
     return f"{len(want)} of {len(want)}"
 
 
+def serial(data, wire, clocks, ratio, turned=0):
+    """a wave with bytes of a uart, 8 bits and no parity, at so many clocks a bit, each one ratio clocks of an RP2350"""
+    out, at, rest = array("I"), 6000.0, 15 if not turned else 15 ^ 1 << wire
+    level, begin = 1, 0
+    for byte in data:
+        for i in range(10):
+            bit = 0 if not i else 1 if i == 9 else byte >> i - 1 & 1
+            if bit != level:
+                now = round(at)
+                out.append((rest if level else rest ^ 1 << wire) | ratio * (now - begin) - 3 << 4)
+                level, begin = bit, now
+            at += clocks
+    out.append(rest | ratio * round(at + 6000 - begin) - 3 << 4)
+    return out
+
+
+@check(2)
+def pairs(c, log):
+    """our chip finds 8 of 32 rates and polarities of a uart by two guesses at a time, and tells each byte"""
+    c.reset()
+    c.load("pairs")
+    rates, right = c.programs["pairs"]["data"][0][1], 0
+    for _ in range(8):
+        n, sent = random.getrandbits(5), bytes(random.getrandbits(8) for _ in range(24))
+        clocks = rates[n & 15]
+        c.reset()
+        c.data("pairs")
+        c.wave(serial(sent, 0, clocks, c.ratio, n >> 4), 4)         # a wire which starts to rest before our chip looks
+        c.go()
+        # a wrong guess ends 10 bits after a last change at its latest, so all 32 need 160000 clocks at most
+        got = c.drain(1, 25, (200000 + 240 * clocks) // (c.mhz * 1000))
+        c.quiet()
+        ok = got == [n] + list(sent)
+        log("right" if ok else "wrong", clocks, "clocks a bit", ["upright", "inverted"][n >> 4], [] if ok else got)
+        right += ok
+    need(right == 8, f"{right} of 8 right")
+    return "8 of 8"
+
+
 def said(got):
     """a name with its wires and rate, from two words of programs/nine.s"""
     if len(got) < 2 or not 1 <= got[0] <= 9:
@@ -236,44 +275,6 @@ def names(c, log, first=0, end=99):
             right += any(one_name(c, case, data, log) for _ in range(2))        # over again if it is not right
     need(right == len(cases), f"{right} of {len(cases)} right")
     return f"{right} of {len(cases)}"
-
-
-def serial(data, wire, clocks, ratio, turned=0):
-    """a wave with bytes of a uart, 8 bits and no parity, at so many clocks a bit, each one ratio clocks of an RP2350"""
-    out, at, rest = array("I"), 6000.0, 15 if not turned else 15 ^ 1 << wire
-    level, begin = 1, 0
-    for byte in data:
-        for i in range(10):
-            bit = 0 if not i else 1 if i == 9 else byte >> i - 1 & 1
-            if bit != level:
-                now = round(at)
-                out.append((rest if level else rest ^ 1 << wire) | ratio * (now - begin) - 3 << 4)
-                level, begin = bit, now
-            at += clocks
-    out.append(rest | ratio * round(at + 6000 - begin) - 3 << 4)
-    return out
-
-
-@check(2)
-def pairs(c, log):
-    """our chip finds 8 of 32 rates and polarities of a uart by two guesses at a time, and tells each byte"""
-    c.reset()
-    c.load("pairs")
-    rates, right = c.programs["pairs"]["data"][0][1], 0
-    for _ in range(8):
-        n, sent = random.getrandbits(5), bytes(random.getrandbits(8) for _ in range(24))
-        clocks = rates[n & 15]
-        c.reset()
-        c.data("pairs")
-        c.wave(serial(sent, 0, clocks, c.ratio, n >> 4), 4)         # a wire which starts to rest before our chip looks
-        c.go()
-        got = c.drain(1, 25, 3 + (12000 + 240 * clocks) // (c.mhz * 1000))
-        c.quiet()
-        ok = got == [n] + list(sent)
-        log("right" if ok else "wrong", clocks, "clocks a bit", ["upright", "inverted"][n >> 4], [] if ok else got)
-        right += ok
-    need(right == 8, f"{right} of 8 right")
-    return "8 of 8"
 
 
 @check(14)
