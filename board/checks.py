@@ -1538,7 +1538,7 @@ def hidden(r):
         raise Skip("--minutes is 0")
     rows = lottery.rows(asset("lottery.csv").decode())
     turns = lottery.turns(rows, r.rnd) if r.real else lottery.short(rows, 3 if os.environ.get("LONG") else 1)
-    play, begin, told, others = lottery.Play(r, r.build("nine"), r.few(475, 8), LAMPS), r.port.now(), 1, 0
+    play, begin, told, others, early = lottery.Play(r, r.build("nine"), r.few(475, 8), LAMPS), r.port.now(), 1, 0, ""
     cases = lottery.prepared([w for turn in turns for w in turn], (os.cpu_count() or 2) - 1 if r.real else 0)
     try:
         for turn in turns:
@@ -1555,13 +1555,13 @@ def hidden(r):
                 else:           # never plays levels which our simulation has not seen
                     others += 1
                     r.log(*(case.row[k] for k in lottery.KEY), case.sum, "not played, our simulation had levels", case.row["input"])
+        play.end()
+        minutes = (r.port.now() - begin) / 60
+        late = play.safe(play.measure)
     except line.Lost as e:
-        r.log("ends early,", e)
+        minutes, late, early = (r.port.now() - begin) / 60, play.late, f", ended early, {e}"
     finally:
         cases.close()
-    play.end()
-    minutes = (r.port.now() - begin) / 60
-    late = play.safe(play.measure)
     text = lottery.lines(play.table())
     r.log("lottery took", round(minutes, 2), "minutes, serial line lost bytes", play.torn, "times")
     for what in ("pads", "changes", "time"):
@@ -1572,5 +1572,5 @@ def hidden(r):
     n, equal = play.total("devices"), play.total("equal")
     said = f"{equal:,} of {n:,} answers equal, {play.total('right'):,} right, {play.total('no name'):,} without a name, " \
         f"{play.total('wrong'):,} wrong, {n / minutes:,.0f} a minute, real pins {play.late}" + f" and {late} at an end" * (late != play.late)
-    need(n and equal == n and not others, said + f", {others} not played since levels differ" * bool(others))
+    need(n and equal == n and not others and not early, said + f", {others} not played since levels differ" * bool(others) + early)
     return said

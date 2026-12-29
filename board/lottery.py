@@ -26,7 +26,7 @@ MORE = 6000                     # a case goes on for so many clocks after its na
 TAIL = 78000                    # and words count for so many clocks after its last level
 AFRESH = [140, 141, 142]        # data words which nine.s changes
 # clocks of a rise and of a fall through our first real pin, then through our second one, where a wire inside needs one clock
-# a fall takes longer than a rise on both of our acorns, and only its last clock differs from pin to pin
+# our first acorn had 01/01 and our second one 00/01
 PINS = [f"{a}/{b}" for a in ("01", "00", "11") for b in ("01", "00", "11")]
 
 KEY, ANSWER = ["kind", "seed", "start", "free"], ["input", "verdict", "ms", "answer", "words", "told"]
@@ -292,11 +292,10 @@ class Play:
         self.r, self.b, self.port, self.prog = run, run.b, run.b.port, prog
         self.begin, self.most, self.lamp = starts(prog), most, lamp
         self.last, self.odd, self.torn, self.count = None, [], 0, collections.Counter()
-        self.late = self.seen = self.safe(self.start)
+        self.late = self.seen = self.safe(self.ready, self.measure)
 
-    def start(self):
-        self.ready()
-        return self.measure()
+    def awake(self):
+        self.b.hello([self.b.baud])
 
     def ready(self):
         """our program in our chip, our player on four wires, and nothing on its way"""
@@ -307,24 +306,23 @@ class Play:
         for pin in (*self.pins, *(self.lamp + i for i in range(self.LAMPS))):
             self.b.shown[pin] = "a case"
 
-    def safe(self, talk, *more):
-        """what talk() gives, which starts again if this serial line loses a byte"""
+    def safe(self, *steps):
+        """what a last step gives, and if this serial line loses a byte all starts again, at most twice"""
         for left in (2, 1, 0):
             try:
-                return talk(*more)
+                return [step() for step in steps][-1]
             except line.Lost as e:
                 self.r.log("once again,", e)
                 if not left:
                     raise
-                self.b.hello([self.b.baud])
-                self.ready()
+                steps = self.awake, self.ready, steps[-1]
 
     def measure(self):
         """delays of both real pins as our chip itself hears these, from its own tape
 
         flip flops of our bridge lie elsewhere in this fpga, so its recording may be a clock apart from this one
         """
-        n, count = self.r.few(100, 8), collections.Counter()
+        n, count = self.r.few(80, 8), collections.Counter()     # a tape has 512 words, and each edge needs three at most
         holds = [(FIRST, 15)] + [(40, 0), (40, 15)] * n
         case = Case(None, None, [0, 1, 2, 3], b"".join((hold << 4 | level).to_bytes(3, "big") for hold, level in holds), FIRST + 80 * n, "")
         self.b.ask(command(case, self.pins, self.begin, 1), places(case, self.begin, 1)[2])
@@ -371,8 +369,7 @@ class Play:
         if self.torn > self.TORN:
             raise line.Lost(f"serial line lost bytes {self.torn} times")
         self.last = None
-        self.b.hello([self.b.baud])
-        self.ready()
+        self.safe(self.awake, self.ready)
         for case in again:
             self.send(case)
 
@@ -409,7 +406,7 @@ class Play:
             else:
                 self.tell(raw)
         for case in self.odd[:10]:
-            self.safe(self.once_more, case)
+            self.safe(lambda: self.once_more(case))
 
     def once_more(self, case):
         """a second play, with all levels in our log which our bridge heard and a last 512 changes on our chip's own tape"""
