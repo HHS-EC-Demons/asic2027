@@ -147,8 +147,9 @@ export class Grains {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
+  // our graphics card compiles on its own, so only a first use may have to stop for this
   program(texts) {
-    const { gl } = this, program = gl.createProgram(), at = {};
+    const { gl } = this, program = gl.createProgram();
     for (const [i, text] of texts.entries()) {
       const shader = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
       gl.shaderSource(shader, text);
@@ -156,12 +157,17 @@ export class Grains {
       gl.attachShader(program, shader);
     }
     gl.linkProgram(program);
+    return { program };
+  }
+
+  places(one) {
+    const { gl } = this, { program } = one, at = one.at = {};
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(program).map((s) => gl.getShaderInfoLog(s)).join() + gl.getProgramInfoLog(program));
     for (let i = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) {
       const { name } = gl.getActiveUniform(program, i);
       at[name.replace("[0]", "")] = gl.getUniformLocation(program, name);
     }
-    return { program, at };
+    return at;
   }
 
   picture(from) {
@@ -222,8 +228,9 @@ export class Grains {
       return [to[0] + Math.sin(a) * Math.cos(b) * far, to[1] + Math.sin(b) * far, to[2] + Math.cos(a) * Math.cos(b) * far];
     };
     const u = Math.min(h, w / (tall ? 0.46 : 1.6)), wide = 1 / Math.tan(lens(fov, w / h) * RAD / 2), now = eye(go), size = [k, box[2] * u * dots / (knots[0] - 1) / 2, wide * h / w, wide];
-    const use = ({ program, at }, all) => {
-      gl.useProgram(program);
+    const use = (one, all) => {
+      const at = one.at ?? this.places(one);
+      gl.useProgram(one.program);
       for (const [name, value] of Object.entries(all)) {
         if (typeof value === "number") gl.uniform1f(at[name], value);
         else if (value.length === 9) gl.uniformMatrix3fv(at[name], false, value);
