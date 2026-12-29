@@ -169,9 +169,10 @@ const keys = (nav) => [...document.querySelectorAll(`${nav} a`)].map((a) => {
 
 // a software GPU is slow, so pictures come from still frames
 const three = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"), quiet = /GPU stall|GL Driver Message|KHR_parallel_shader_compile/;
-// a first visit runs alone, so its files can be counted, and with motion, since our grains take one file more
+// a first visit runs alone, so its files can be counted, and with motion, since our grains take one file more, but no file is held back, as this turns a browser's cache off
 const first = await open(three, 1280, 760, { quiet });
-await start(first, "first visit", `${home}?device=uart`, "core.wasm");
+await first.goto(`${home}?device=uart`, { waitUntil: "domcontentloaded" });
+await first.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 180000 }).catch(() => fault("first visit never opened"));
 const { files, bytes } = loads;
 console.log(`first visit loads ${files} files with ${bytes} bytes`);
 if (files > 13 || bytes > 1.45e6) fault("a first visit loads too much, at most 13 files with 1450000 bytes");
