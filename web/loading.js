@@ -83,7 +83,7 @@ export async function build({ from, to, fov }) {
     await Promise.all([night.decode(), document.fonts.load("600 40px Saira").catch(() => 0)]);
     const sheet = await createImageBitmap(night, { premultiplyAlpha: "premultiply" });
     if (thread !== mine) return; // all else was quicker
-    const canvas = document.createElement("canvas"), size = () => [innerWidth, canvas.clientHeight, Math.min(2, devicePixelRatio)];
+    const canvas = document.createElement("canvas"), size = () => [canvas.clientWidth, canvas.clientHeight, Math.min(2, devicePixelRatio)];
     board.append(canvas);
     const narrow = () => isTall(innerWidth / innerHeight), [w, h, dots] = size(), tall = narrow(), u = Math.min(h, w / (tall ? 0.46 : 1.6)), rect = board.getBoundingClientRect(), text = word.getBoundingClientRect();
     // our word as a picture, with room for whatever sticks out of its line
