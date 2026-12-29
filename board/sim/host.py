@@ -2,6 +2,7 @@
 """runs our one file build against a fake bridge on a pseudo terminal, and compares its numbers with linux headers
 
 usage host.py bench.pyz, and with pace behind this only how many hidden devices a minute our script alone plays here
+a file for two of our chips has same code, so only its load gets tried
 """
 
 import contextlib
@@ -110,6 +111,14 @@ def stub(where, name, text):
     with open(path, "w") as f:
         f.write(f"#!/bin/sh\necho {name} \"$@\" >> {where}/words\n{text}\n")
     os.chmod(path, 0o755)
+
+
+def sudo(where):
+    """our tools go before those of this computer, and sudo only runs a command"""
+    os.environ["PATH"] = f"{where}:{os.environ['PATH']}"
+    with open(os.path.join(where, "sudo"), "w") as f:
+        f.write("#!/bin/sh\nshift\nexec \"$@\"\n")
+    os.chmod(f.name, 0o755)
 
 
 def words(where):
@@ -559,21 +568,35 @@ def pace(pack, where, commit, minutes):
           f"{len(rows) / sum(sizes) * 6e6:,.0f} devices a minute, and answers come back meanwhile")
 
 
+def acorn(pack, where, board, number, commit):
+    """an acorn gets its bitstream over four wires of a raspberry pi 5, which go back afterwards"""
+    got = whole(pack, where, board, number, commit)
+    assert got == ["fuser -s /dev/ttyAMA0", "gpiodetect", "openFPGALoader --cable libgpiod --pins 10:9:11:8 FILE",
+                   *[f"pinctrl set {g} ip pd" for g in (8, 9, 10, 11)]], got
+
+
 def main():
     pack = os.path.abspath(sys.argv[1])
     with zipfile.ZipFile(pack) as z:
-        commit = json.loads(z.read("build.json"))["commit"]
+        about = json.loads(z.read("build.json"))
+    commit = about["commit"]
     if sys.argv[2:] == ["pace"]:
         with tempfile.TemporaryDirectory() as where:
             return pace(pack, where, commit, 6)
+    if about["board"] == "pair":
+        with tempfile.TemporaryDirectory() as where:
+            sudo(where)
+            stub(where, "fuser", "exit 1")
+            stub(where, "pinctrl", "test $1 != lev || echo 1")
+            stub(where, "gpiodetect", "echo 'gpiochip0 [pinctrl-rp1] (54 lines)'")
+            stub(where, "openFPGALoader", "echo 'ir: 1 isc_done 1 isc_ena 0 init 1 done 1'")
+            acorn(pack, where, "pair", 4, commit)
+        return print("our loader gave right commands")
     with tempfile.TemporaryDirectory() as where:
         headers(where)
         registers(where)
         limits()
-        os.environ["PATH"] = f"{where}:{os.environ['PATH']}"
-        with open(os.path.join(where, "sudo"), "w") as f:
-            f.write("#!/bin/sh\nshift\nexec \"$@\"\n")
-        os.chmod(f.name, 0o755)
+        sudo(where)
         stub(where, "dtoverlay", OVERLAY.replace("{0}", where))
         stub(where, "pinctrl", "test $1 != lev || echo 1")
         visitors(where)
@@ -594,9 +617,7 @@ def main():
             print(way[0], *[t for t in text.splitlines() if "Error" in t or "not found" in t], sep=", ")
         got = whole(pack, where, "arty", 1, commit)
         assert got == ["openFPGALoader -b arty FILE"], got
-        got = whole(pack, where, "acorn", 3, commit)
-        assert got == ["fuser -s /dev/ttyAMA0", "gpiodetect", "openFPGALoader --cable libgpiod --pins 10:9:11:8 FILE",
-                       *[f"pinctrl set {g} ip pd" for g in (8, 9, 10, 11)]], got
+        acorn(pack, where, "acorn", 3, commit)
     print("both loaders gave right commands")
 
 

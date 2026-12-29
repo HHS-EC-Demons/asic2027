@@ -57,6 +57,7 @@ jobs:
         with:
           name: bench_pair
           path: bench_pair.pyz
+      - run: python3 -B board/sim/host.py bench_pair.pyz
       - run: python3 -B board/sim/thousand.py pace
 
   first:        # a simulation of this circuit, and two protocols on it
