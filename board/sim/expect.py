@@ -261,6 +261,10 @@ def table(out, files):
         mine = [(new[k], more[k]) for k in old if kind in (None, k[0])]
         print(kind or "all", *(sum(p in m for _, m in mine) for p in lottery.PINS[1:]),
               sum(any(p in m and m[p]["answer"] != r["answer"] for p in lottery.PINS[1:]) for r, m in mine))
+    print("\nreal pins, then right, no name, wrong")
+    for pins in lottery.PINS:
+        now = collections.Counter(more[k].get(pins, r)["verdict"] for k, r in new.items())
+        print("pins", pins, *(now[v] for v in ("right", "no name", "wrong")))
     for k in old:
         for pins, r in more[k].items():
             if pins != "exact" and r["answer"] != new[k]["answer"]:
