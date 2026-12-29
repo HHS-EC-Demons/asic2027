@@ -216,17 +216,17 @@ All 8,640 devices take 5.55 minutes on a serial line at 1 Mbaud, which is 1,558 
 | Count | Meaning |
 |---|---|
 | works | in all four exchanges a host beside our device reads each word of a request, a host beside our controller reads 0 and each word of an answer, and no other word comes |
-| levels right | [`frames.py`](../board/frames.py), which has rules of [describe.md](describe.md) and nothing of our compiler, finds each level change of all four exchanges in its place, within limits of describe.md and one more clock for our recorder |
+| levels right | [`frames.py`](../board/frames.py), a port of our model in [invented](invented.md) written from [describe.md](describe.md), finds each level change of all four exchanges in its place, within limits of describe.md and one more clock for our recorder |
 | stopped | our compiler names a limit in place of a program |
 | wrong | anything else |
 
-This check passes only if each verdict, its levels and a sum of both programs are as in our simulation, where a same script played all 1,000 protocols on Verilog source, and if no wire was driven apart. A first complete run on hardware counts, and all misses get published. A protocol plays again without a count if our serial line loses bytes, and more than 20 times fail this check. At most ten protocols with wrong words or levels play once more at an end, but only first verdicts count.
+This check passes only if each verdict, its levels and a sum of both programs are as in our simulation, where a same script played all 1,000 protocols on Verilog source, and if no wire was driven apart. A first complete run on hardware counts, and all misses get published. A protocol plays again without a count if our serial line loses bytes, and more than 20 times fail this check. At most ten protocols with wrong words or levels play once more at an end, but only first verdicts count. With `--draw` and a public number of another round, this check plays 1,000 other protocols which no simulation has played before, and then passes only if none has wrong words or levels.
 
 Both programs come from one compiler, so both chips could agree on a same mistake, and only levels would show this. So `frames.py` also reads each exchange with two copies of a description, each with one wrong detail such as an order of bits, a rate or a check, and our log counts how many of these mistakes `frames.py` notices.
 
 Time left goes to damaged messages in protocols whose frames all have a check. Our bridge turns one data wire for as long as one bit at a random moment, and our log tells whether both chips noticed and whether a next exchange was right. A short check misses some mistakes, 1 of 8 with 3 bits, so a wrong word here is counted but fails nothing.
 
-This check has limits. Both chips sit in one FPGA, so no pad, no cable and no noise from outside takes part, and both clocks come from one part, so their ratio never drifts. Four exchanges for each protocol may hide a rare fault. We wrote a generator of these protocols, our compiler and `frames.py`, so a rule which all three read in one wrong way would pass.
+This check has limits. Both chips sit in one FPGA, so no pad, no cable and no noise from outside takes part, and both clocks come from one part, so their ratio never drifts. Four exchanges for each protocol may hide a rare fault. We wrote a generator of these protocols, our compiler and `frames.py`, and both of these share a parser of descriptions, so a rule which all read in one wrong way would pass.
 
 ## Runs on hardware
 
