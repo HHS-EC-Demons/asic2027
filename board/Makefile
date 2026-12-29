@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # builds our chip for one board, reads its bitstream back, then runs bench.py on a simulation of this circuit
-# make BOARD=arty, or acorn or basys3, needs yosys, verilator and tools of openxc7
+# make BOARD=arty, or acorn, basys3 or pair, needs yosys, verilator and tools of openxc7
+# pair is an acorn with two of our chips, each on a clock of its own
 # make BOARD=acorn DIV=40 NAME=acorn30 runs our chip at 30 and not 60 mhz
 
 BOARD ?= arty
 NAME ?= $(BOARD)
-ifeq ($(BOARD),acorn)
+ifneq ($(filter acorn pair,$(BOARD)),)
 PART := xc7a200tfbg484-3
 IN := 200
 MUL ?= 6
@@ -24,7 +25,10 @@ TRY ?= 1 2 3 4
 KHZ := $(shell expr $(IN) \* 1000 \* $(MUL) / $(DIV))
 COMMIT := $(shell git rev-parse HEAD | cut -c 1-8)
 DB ?= $(HOME)/openxc7/share/nextpnr/external/prjxray-db/artix7
-SRC := ram.v bench.v xc7.v $(BOARD).v $(filter-out ../src/sram_bb.v,$(wildcard ../src/*.v))
+TOP := $(if $(filter pair,$(BOARD)),pair/mate.v pair/pair.v,$(BOARD).v)
+XDC := $(if $(filter pair,$(BOARD)),acorn,$(BOARD)).xdc
+CLOCKS := $(KHZ) $(if $(filter pair,$(BOARD)),59649)
+SRC := ram.v bench.v xc7.v $(TOP) $(filter-out ../src/sram_bb.v,$(wildcard ../src/*.v))
 B := build/$(NAME)
 PACK := $(B)/bench_$(NAME).pyz
 DRAWN := lottery.py lottery.csv ../signals/cases.py ../signals/readers.py ../signals/traffic.py
@@ -67,8 +71,8 @@ $(B)/net.json: $(SRC)
 # just over 0.67 ns, which is openxc7's largest measured need
 HOLD := -o clock-tree=force -o hold-fix -o hold-region-margin=0.7 -o hold-detour-max=1
 
-$(B)/net_%.fasm: $(B)/net.json $(BOARD).xdc
-	nextpnr-xilinx --device $(PART) -o xdc=$(BOARD).xdc -o fasm=$@ --json $< --seed $* $(HOLD) \
+$(B)/net_%.fasm: $(B)/net.json $(XDC)
+	nextpnr-xilinx --device $(PART) -o xdc=$(XDC) -o fasm=$@ --json $< --seed $* $(HOLD) \
 	  -o hold-dump=$(B)/hold_$*.tsv > $(B)/pnr_$*.log 2>&1 || { tail -40 $(B)/pnr_$*.log; rm -f $@; }
 
 $(B)/net.fasm: $(TRY:%=$(B)/net_%.fasm) pick.py
@@ -76,7 +80,7 @@ $(B)/net.fasm: $(TRY:%=$(B)/net_%.fasm) pick.py
 
 # each pull up of our pin list must arrive in a bitstream
 $(B)/board.bit: $(B)/net.fasm
-	test `grep -c "PULLTYPE.PULLUP" $<` = `grep -c "PULLTYPE PULLUP" $(BOARD).xdc`
+	test `grep -c "PULLTYPE.PULLUP" $<` = `grep -c "PULLTYPE PULLUP" $(XDC)`
 	fasm2frames --part $(PART) --db-root $(DB) $< > $(B)/net.frames
 	xc7frames2bit --part_file $(DB)/$(PART)/part.yaml --part_name $(PART) --frm_file $(B)/net.frames --output_file $@
 
@@ -93,8 +97,9 @@ $(B)/pads.h: $(B)/net.json sim/pads.py
 	python3 sim/pads.py $(BOARD) $< $(B)/sim.json $@
 
 $(B)/readback.v: $(B)/board.bit $(B)/pads.h sim/readback.py
-	python3 sim/readback.py $(DB) $(PART) $< $(BOARD).xdc $(B)/pads.h $@ > $(B)/readback.txt 2>&1; \
-	  s=$$?; (head -2 $(B)/readback.txt; tail -30 $(B)/readback.txt) | cut -c 1-300; grep -q "^clock is $(KHZ) khz" $(B)/readback.txt || s=1; exit $$s
+	python3 sim/readback.py $(DB) $(PART) $< $(XDC) $(B)/pads.h $@ $(BOARD) > $(B)/readback.txt 2>&1; \
+	  s=$$?; (head -2 $(B)/readback.txt; tail -30 $(B)/readback.txt) | cut -c 1-300; \
+	  for k in $(CLOCKS); do grep -q "^clock is $$k khz" $(B)/readback.txt || s=1; done; exit $$s
 
 $(B)/world.v: $(B)/pads.h
 	yosys -q -p "read_json $(B)/sim.json; read_verilog +/xilinx/cells_sim.v; blackbox RAMB18E1 RAMB36E1; \
