@@ -1,9 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0
 
+import itertools
+import random
+
 import cocotb
+from cocotb.utils import get_sim_time
 
 import uart
-from chip import asm, fresh
+from chip import CLK_PS, GATES, asm, fresh
+from compare import Bench, Case, on_rtl, replay
 
 
 def lasted(word):
@@ -168,7 +173,110 @@ here:   do 1 { edge: }
     assert tape["live"] == 1 and tape["lost"] == lost
     if not lost:
         assert (heard, at) == (behind, sum(gaps[:-1]))
-    for _ in range(3):
+    seen = []
+    for n in 200, 300, 5, 300:      # last one comes while our listener is still busy
         c.set_ui(0, ~c.ui & 1)
-        await c.cycles(200)
-    assert await c.read(20) == [heard + 3] and (await c.tape())["lost"] == lost
+        at = int(get_sim_time("ps")) // CLK_PS
+        await c.cycles(n)
+        if n > 5:
+            heard += 1 + (len(seen) == 2)
+            got, clocks = await c.read(20, 2)
+            assert got == heard
+            seen.append(at - clocks & 0xFFFF)
+    assert len(set(seen)) == 1 and (await c.tape())["lost"] == lost, seen
+
+
+@cocotb.test()
+async def past_a_first_mark(dut):
+    """our tape goes round after 512 changes, and one written over our first mark plays as an edge like all others"""
+    c = await fresh(dut)
+    await c.load(asm.assemble("""
+        wire ck=tape0
+        mode tape
+        mark ui0
+        mov z, 505
+far:    do 1 { edge: }
+        dec z, far
+        mark ui0
+        mov z, 14
+near:   do 1 { edge: }
+        dec z, near
+        rewind 8
+        do 1 { now: }
+        mov z, 14
+again:  do 1 { edge: }
+        mov x, t
+        push 1, x
+        dec z, again
+        halt
+"""))
+    await c.go(0)
+    gaps = [50 + i * 11 % 37 for i in range(505 + 14)]
+    for n in gaps:
+        c.set_ui(0, ~c.ui & 1)
+        await c.cycles(n)
+    times = await c.drain(1, 14)
+    assert [(b - a) & 0xFFFF for a, b in zip(times, times[1:])] == gaps[505:-1]
+
+
+@cocotb.test()
+async def data_from_before_an_edge(dut):
+    """data which moves together with its clock counts as it was before, also one clock after an event, in real time and in play"""
+    c = await fresh(dut)
+    await c.load(asm.assemble("""
+        wire in=tape1 ck=tape0
+        mode tape
+        mark ui0
+        mov z, 60
+once:   do 1 { edge: get }
+        st io, [z+64]
+        dec z, once
+        rewind 8
+        mov z, 60
+again:  do 1 { edge: get }
+        st io, [z+128]
+        dec z, again
+        halt
+"""))
+    await c.go(0)
+    r = random.Random(1)
+    sent = [r.getrandbits(1) for _ in range(61)]
+    c.set_ui(1, sent[0])
+    await c.cycles(50)
+    for bit in sent[1:]:
+        c.set_ui(0, ~c.ui & 1)
+        c.set_ui(1, bit)
+        await c.cycles(r.choice([1, 2, 9, 60]))
+    await c.cycles(3000)
+    assert (await c.status())["alive"] == 0
+    for at in 64, 128:
+        assert (await c.read(at + 1, 60))[::-1] == sent[:-1]
+
+
+@cocotb.test(skip=GATES)
+@cocotb.parametrize(speed=[2, 8])
+async def levels_in_play(dut, speed):
+    """a burst right behind another sees changes of this very moment, as a model with our chip's own steps says"""
+    b = Bench(dut)
+    await b.start()
+    prog = asm.assemble(f"""
+        wire in=tape0
+        mode tape
+        mov p, 1500
+        mark ui0
+        do 1 {{ p: }}
+        rewind {speed}
+        mov p, 17
+        mov z, 30
+loop:   do 1 {{ p: }}
+        do 1 now {{ now: get }}
+        st io, [z]
+        dec z, loop
+        halt
+""")
+    edges = itertools.accumulate([40] + [1, 2, 3, 7, 12, 20, 2, 12, 5] * 7)
+    case = Case(prog, [(k, 8, i + 1 & 1) for i, k in enumerate(edges)], end=5000, mem=[(1, 30)])
+    rtl = await on_rtl(b, case)
+    assert 8 < sum(rtl.mem.values()) < 22
+    off = replay(rtl, case)[1]
+    assert not off, off[:3]

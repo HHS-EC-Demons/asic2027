@@ -39,7 +39,7 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
     await done().catch(() => fault(`${kind} at ${size} gave no bytes`));
     const verdict = await page.textContent("#verdict"), count = await page.textContent("#count");
     if (verdict !== want) fault(`${kind} verdict ${verdict}`);
-    if (!/, (each )?as sent\./.test(count) || !count.startsWith(says)) fault(`${kind} bytes ${count}`);
+    if (!/, (each )?as sent\./.test(count) || /\.[A-Z]/.test(count) || !count.startsWith(says)) fault(`${kind} bytes ${count}`);
     console.log(`${size} ${kind}, ${verdict}. ${count}`);
     await measure(page, `${kind} ${size}`);
     await shoot(page, `${kind}-${size}`);
@@ -153,6 +153,11 @@ const LACKS = {
   }),
   "with a thread which breaks": (page) => page.route("**/grainworker.js*", (route) => route.fulfill({ contentType: "text/javascript", body: "throw new Error()" })),
   "without a loading picture": (page) => page.route("**/night-*", (route) => route.fulfill({ body: "" })),
+  "with dots of a canvas hidden": (page) => page.addInitScript(() => (CanvasRenderingContext2D.prototype.getImageData = (x, y, w, h) => new ImageData(new Uint8ClampedArray(w * h * 4).fill(255), w, h))),
+  "with an empty picture in a thread": (page) => page.route("**/grainworker.js*", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: `const picture = createImageBitmap; self.createImageBitmap = () => picture(new ImageData(64, 64));${await answer.text()}` });
+  }),
 };
 for (const [what, lack] of Object.entries(LACKS)) {
   const page = await open(browser, 800, 600);
@@ -189,7 +194,7 @@ function clocked() {
     }
     set onmessage(hear) {
       super.onmessage = (e) => {
-        if (e.data === "seen") window.seen = true;
+        if (e.data === "seen") window.seen = performance.now();
         if (/^(seen|rest)$/.test(e.data) && document.getElementById("load").ariaValueNow === "100") window.heard ??= () => hear(e);
         else hear(e);
       };
@@ -211,8 +216,16 @@ function clocked() {
 
 const look = async (page) => (await page.screenshot({ timeout: 60000 })).toString("base64");
 
-// how many dots are as bright as our lamps
-const bright = async (one) => (await dots(one)).reduce((n, v, i, all) => n + (i % 4 === 0 && Math.min(v, all[i + 1], all[i + 2]) > 150), 0);
+// how many dots below our header show a lamp, our word or our board
+async function shown(one) {
+  const all = await dots(one), { left, right, top, bottom } = document.querySelector("#load b").getBoundingClientRect(), sum = { lamps: 0, word: 0, board: 0 };
+  for (let i = Math.round(innerHeight / 8) * innerWidth * 4; i < all.length; i += 4) {
+    const x = i / 4 % innerWidth, y = i / 4 / innerWidth, white = Math.min(all[i], all[i + 1], all[i + 2]) > 120;
+    if (white) sum[x > left - 9 && x < right + 9 && y > top - 9 && y < bottom + 9 ? "word" : "lamps"]++;
+    else if (all[i + 1] > 40) sum.board++;
+  }
+  return sum;
+}
 
 // which share of all dots changes from each picture to its next one, and from our first to our last
 async function changes(pictures) {
@@ -227,7 +240,7 @@ async function changes(pictures) {
 // our board leaves our page in grains and never in one cut, and our page can be used from its first grain on
 async function leaves(page, name) {
   const pictures = [await look(page)], flies = () => page.evaluate(() => Boolean(document.querySelector("#load canvas")));
-  for (let i = 0; i < 300 && !(await page.evaluate(() => window.heard)); i++) await page.evaluate(() => tick());
+  for (let i = 0; i < 300 && !(await page.evaluate(() => window.heard || window.left || document.querySelector("#load.whole"))); i++) await page.evaluate(() => tick());
   pictures.push(await look(page));
   await page.evaluate(() => window.heard?.());
   await page.waitForFunction(() => window.left, null, { timeout: 20000 }).catch(() => fault(`${name} opens without grains`));
@@ -253,8 +266,9 @@ async function leaves(page, name) {
   if (most > 25 || whole < 40) fault(`our board leaves ${name} in a cut`);
 }
 
-for (const [size, width, height] of [["wide", 800, 500], ["phone", 390, 844]]) {
-  const page = await open(browser, width, height);
+// a last file which comes long after our first grains lets our way play to its end, and one which comes right after opens our page at once
+for (const [size, width, height, wait] of [["wide", 800, 500, 900], ["phone", 390, 844, 900], ["phone", 390, 844, 100]]) {
+  const page = await open(browser, width, height), quick = wait < 300, name = `a ${quick ? "quick" : "first"} visit at ${size}`;
   await page.addInitScript(clocked);
   let go;
   const late = new Promise((done) => (go = done)), at = (share) => page.waitForFunction((share) => document.getElementById("load")?.ariaValueNow === share, share, { timeout: 60000 });
@@ -262,13 +276,21 @@ for (const [size, width, height] of [["wide", 800, 500], ["phone", 390, 844]]) {
   await page.goto(lab, { waitUntil: "commit" });
   await at("50");
   await page.waitForTimeout(500);
-  const still = await page.evaluate(bright, await look(page));
-  for (let i = 0; i < 300 && !(await page.evaluate(() => window.seen)); i++) await page.evaluate(() => tick());
-  const moving = await page.evaluate(bright, await look(page));
-  if (still < 100 || moving < still * 0.7) fault(`lamps of a first visit at ${size} have ${still} bright dots, and ${moving} as our grains start`);
+  const still = await page.evaluate(shown, await look(page));
+  for (let i = 0; i < 300 && !(await page.evaluate(() => window.seen || document.querySelector("#load.whole"))); i++) await page.evaluate(() => tick());
+  if (!(await page.evaluate(() => window.seen))) fault(`${name} gets no grains`);
+  const moving = await page.evaluate(shown, await look(page));
+  for (const [what, n] of Object.entries(still)) {
+    console.log(`${what} of ${name} has ${n} dots, and ${moving[what]} as our grains start`);
+    if (n < 100 || moving[what] < n * 0.5) fault(`${name} loses its ${what} as our grains start`);
+  }
+  await page.evaluate((wait) => (performance.now = () => window.seen + wait), wait);
   go();
   await at("100");
-  await leaves(page, `a first visit at ${size}`);
+  const opens = await page.waitForFunction(() => window.left, null, { timeout: quick ? 20000 : 500 }).catch(() => null);
+  if (quick !== Boolean(opens)) fault(`${name} ${opens ? "opens before our grains lie" : "stays shut"}`);
+  await page.evaluate(() => delete performance.now);
+  await leaves(page, name);
   await page.close();
 }
 for (const [size, width, height] of [["wide", 800, 500], ["phone", 390, 844]]) {

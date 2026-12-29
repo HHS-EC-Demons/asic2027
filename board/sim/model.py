@@ -54,6 +54,11 @@ def adelaide(first):
     return [("gpio", 3, first), ("gpio", 4, first + 1), ("spikes", 64)]
 
 
+def quiet(first):
+    """same two wires without a short pulse, since our tape records raw wires and no filter of ours sits before it"""
+    return adelaide(first)[:2]
+
+
 def desk(first):
     """four jumper wires from socket JA to JB of a board with no raspberry pi, its usb cable is made by Usb"""
     return [("join", first + i, first + 8 + i) for i in range(4)]
@@ -110,7 +115,8 @@ class Pi:
     khz = 100
 
     def __init__(self, world, like):
-        self.world, self.sda, self.scl, self.eyes = world, like.sda, like.scl, like.eyes
+        self.world, self.sda, self.scl = world, like.sda, like.scl
+        self.eyes = dict(like.eyes, half=min(like.eyes["half"], 3000))      # no edge comes late here
 
     def free(self):
         for g in range(2, 28):

@@ -2,11 +2,17 @@
 import { dusk, end, fault, home, launch, open } from "./site.mjs";
 
 // our last picture of grains stands still until a test calls rest, since our page only then hears of it
+// a computer without a graphics card draws grains slowly, so our page has more patience here
 function hold() {
-  const Old = Worker;
+  const Old = Worker, later = setTimeout;
+  window.setTimeout = (go, ms, ...more) => later(go, ms >= 1000 ? ms * 100 : ms, ...more);
   window.Worker = class extends Old {
     set onmessage(hear) {
-      super.onmessage = (e) => (e.data === "rest" ? (window.rest = () => hear(e)) : hear(e));
+      super.onmessage = (e) => {
+        window.seen ||= e.data === "seen";
+        if (e.data === "rest") window.rest = () => hear(e);
+        else hear(e);
+      };
     }
   };
 }
@@ -48,7 +54,11 @@ await Promise.all([["", 1000, 900], ["", 390, 844], ["chip/", 1280, 800], ["chip
   const name = `${path || "front"} at ${width}x${height}`, page = await open(browser, width, height, { quiet: /GPU stall|GL Driver Message|KHR_parallel/ });
   const seen = async () => (await page.screenshot({ timeout: 60000 })).toString("base64"), boards = [];
   await page.addInitScript(hold);
-  await page.goto(home + path);
+  await page.route(/die\.bin/, async (route) => { // with all files here before a first grain our page rightly shows none
+    await page.waitForFunction(() => window.seen, null, { timeout: 240000 }).catch(() => fault(`no grains came for ${name}`));
+    await route.continue();
+  });
+  await page.goto(home + path, { waitUntil: "commit" });
   await page.waitForFunction(() => window.rest, null, { timeout: 240000 }).catch(() => fault(`no grains lie on ${name}`));
   boards.push(["grains", await seen()]);
   await page.evaluate(() => window.rest?.());
