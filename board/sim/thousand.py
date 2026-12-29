@@ -3,15 +3,19 @@
 
 usage thousand.py PART PARTS SEED plays one share with a process for each core and leaves its logs in logs
 usage thousand.py look plays one protocol, so a compiler learns which branches count
+usage thousand.py pace writes all programs and tells how long this computer needed
 usage thousand.py table pair.csv log ... writes verdicts of all logs, and compares these with verdicts we had before
 """
 
 import collections
 import csv
 import os
+import random
 import re
 import subprocess
 import sys
+import time
+import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BOARD = os.path.join(HERE, "..")
@@ -48,6 +52,18 @@ def play(part, parts, seed):
     return max(run.returncode for run in runs)
 
 
+def pace():
+    """time for both programs of each protocol on this computer"""
+    text, begin, stopped = pair.protocols(checks.asset("invented/draw.py")), time.time(), 0
+    nobody = types.SimpleNamespace(port=types.SimpleNamespace(gap=0.05), sides=(None, None))
+    for i in range(1000):
+        try:
+            pair.Talk(nobody, text(i), random.Random(i), i % 2)
+        except pair.Limit:
+            stopped += 1
+    print(f"{time.time() - begin:.1f} s for 1,000 protocols, {stopped} stopped")
+
+
 def table(path, names):
     """a row for each protocol, and all which differ from rows we had"""
     was, rows, tail = pair.rows(checks.asset("pair.csv").decode()), {}, []
@@ -81,6 +97,8 @@ def main():
         run = bench([952, 294], 1, f"{BOARD}/build/plain/look.log")
         print(run.communicate()[0])
         return run.returncode not in (0, 1)
+    if what == "pace":
+        return pace()
     return table(more[0], more[1:]) if what == "table" else play(int(what), *map(int, more))
 
 
