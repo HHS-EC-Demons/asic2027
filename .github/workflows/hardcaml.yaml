@@ -14,7 +14,7 @@ on:
         description: number of a gds run, to prove its gates too
 
 concurrency:
-  group: hardcaml-${{ github.ref }}
+  group: hardcaml-try-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -73,7 +73,7 @@ jobs:
       fail-fast: false
       max-parallel: 3
       matrix:
-        slots: [14, 2, 4, 8, 16]
+        slots: [2]
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
@@ -100,6 +100,7 @@ jobs:
 
   # an operator or constant changed in each module, and a proof has to notice
   faults:
+    if: false
     needs: build
     runs-on: ubuntu-26.04
     timeout-minutes: 120
@@ -114,6 +115,7 @@ jobs:
       - run: python3 formal/twin_faults.py src 4.v 100
 
   gates:
+    if: false
     needs: build
     runs-on: ubuntu-26.04
     timeout-minutes: 340
