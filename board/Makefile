@@ -45,13 +45,14 @@ $(foreach p,$(PARTS),$(eval played_$(p) := played))
 digits := digits,listen,capture,jtag
 desk := loop,flash,silent,usb,ps2
 # longest first
+ACORN := $(filter acorn,$(NAME))
 SIMS := $(if $(LONG),$(PARTS:%=played_%),played) nine core serial names digits $(filter desk,$(WIRES))
 
 # a table, and all of its raw log if a check failed
 show = s=$$?; cat $@; test $$s = 0 || cut -c 1-300 $(1); exit $$s
 
 all: $(PACK) sims
-sims: $(SIMS:%=$(B)/%.txt) $(if $(filter arty,$(NAME)),$(B)/desk.txt $(B)/host.txt) $(if $(filter acorn,$(NAME)),$(B)/miss.txt)
+sims: $(if $(LONG),$(ACORN:%=$(B)/visit.txt)) $(SIMS:%=$(B)/%.txt) $(ACORN:%=$(B)/miss.txt) $(if $(filter arty,$(NAME)),$(B)/desk.txt $(B)/host.txt)
 bit: $(PACK)
 
 $(B)/net.json: $(SRC)
@@ -107,6 +108,11 @@ $(B)/%.txt: $(B)/$(SIM) build/waves.json bench.py checks.py line.py look.py sim/
 	COMMIT=$(COMMIT) KHZ=$(KHZ) LONG=$(LONG) PART=$(patsubst played_%,%,$(filter played_%,$*)) \
 	  PARTS=$(words $(PARTS)) python3 -B bench.py --board $(BOARD) --model $< $(WIRES) --only $($*) \
 	  --seed $(SEED) --log $(B)/$*.log > $@ 2>&1; $(call show,$(B)/$*.log)
+
+# two faults of our first run on hardware come back on purpose, each beside its repair
+$(B)/visit.txt: $(B)/$(SIM) build/waves.json sim/visit.py bench.py checks.py line.py look.py sim/model.py
+	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B sim/visit.py $(B)/visit.log --board $(BOARD) --model $< $(WIRES) \
+	  --seed $(SEED) > $@ 2>&1; $(call show,$(B)/visit.log)
 
 # one name is hidden from our script, which must count this miss and go on
 $(B)/miss.txt: $(B)/$(SIM) sim/miss.py bench.py checks.py line.py look.py sim/model.py
