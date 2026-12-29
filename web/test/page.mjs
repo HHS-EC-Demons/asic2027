@@ -1,5 +1,6 @@
 // sends drawings through our front page, with 3D and without
 import { SAMPLES } from "../number.js";
+import { lens, seen as places } from "../shots.js";
 import { end, fault, home, launch, loads, measure, open, shoot, start } from "./site.mjs";
 
 const NOT = "Not a single digit number. Press Clear to try again.";
@@ -135,9 +136,10 @@ const late = () => {
   return stage.lid;
 };
 
-// any guess may win, so words of our close look need room beside flip-flops of each, on our die and on top of memories
+// any guess may win, so words of our close look need room beside flip-flops of each, on our die and on top of memories,
+// and views tell from where our camera looks at which corners of these words
 const room = async () => {
-  const { stage } = document.getElementById("scene"), { close, story, reel, homes, lens } = stage, bad = [];
+  const { stage } = document.getElementById("scene"), { close, story, reel, homes, lens, die, tall } = stage, bad = [], views = [];
   lens.render = () => {}; // nobody looks, so nothing is drawn
   for (const slot of homes.keys()) {
     close.aim(Object.create(story, { slot: { value: slot } }), reel);
@@ -151,11 +153,12 @@ const room = async () => {
     if (x < 0 || x + long > width || y < em * 0.2 || y + fall + em * 0.75 > height) bad.push(`${slot} lies off our die, ${[x, y, long, fall, close.seat.span].map(Math.round)}`);
     const inside = ([px, py], { x: bx, y: by, size: [w, h] }) => px > bx / 1000 + 1 && px < bx / 1000 + w - 1 && py > by / 1000 + 1 && py < by / 1000 + h - 1;
     if (points.some((p) => p[2] < 4 && blocks.some((block) => inside(p, block)))) bad.push(`${slot} lies under a memory`);
+    views.push([slot, close.shots(tall)[0], [x, x + long].flatMap((u) => [y - em * 0.25, y + fall + em * 0.75].map((v) => die.at(u, v, 5).toArray()))]);
   }
   delete lens.render;
   close.aim(story, reel);
   stage.dirty = true;
-  return bad;
+  return { bad, views };
 };
 
 // each large key at our end is a real link that fits in our window, with nothing over it
@@ -202,7 +205,12 @@ await Promise.all([["wide", 1280, 760, "uart", 7, "mouse"], ["phone", 390, 844, 
   if (await page.evaluate(() => scrollY)) fault(`${size} hides its pad from a keyboard`);
   await page.focus("#more a");
   if (await page.evaluate(() => scrollY < innerHeight * 6)) fault(`${size} hides its links from a keyboard`);
-  for (const bad of await page.evaluate(room)) fault(`${size} word of guess ${bad}`);
+  const { bad, views } = await page.evaluate(room);
+  for (const one of bad) fault(`${size} word of guess ${one}`);
+  for (const [slot, view, corners] of views) {
+    const all = corners.map(places({ ...view, fov: lens(view.fov, width / height) }, [width, height]));
+    if (all.some(([x, y]) => Math.min(x, y, width - x, height - y) < 8)) fault(`${size} cuts words of guess ${slot}, corners at ${all.map((at) => at.map(Math.round))}`);
+  }
   await visit(0);
   await scrawl(page, `${size} ${kind}`, how);
   const left = await page.evaluate(() => [document.getElementById("scene").stage.words.all[4][0].text.replaceAll("\n", " "), document.getElementById("left").textContent]);

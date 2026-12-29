@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { Blocks } from "./blocks.js";
 import { CORNER, boxes } from "./box.js";
 import { Word, drape } from "./letters.js";
-import { clamp, shot } from "./shots.js";
+import { clamp, isTall, lens, seen, shot } from "./shots.js";
 import { INSIDE, Switches, wiring } from "./switches.js";
 import { Layer } from "./sight.js";
 import { SQUARES, STEP, VIA, seat, spot } from "./tile.js";
@@ -11,6 +11,7 @@ import { BLOCK, NONE, ROW } from "./unpack.js";
 
 const PER = 256; // nets in one line of a table
 const EDGE = 12; // micrometres on which our city sinks and these shapes rise
+const RIM = 0.03; // words stay this far inside our window, in parts of its height
 const GOLD = "vec3(1.0, 0.56, 0.13)", EMBER = "vec3(1.0, 0.3, 0.05)";
 const FOUR = [[0.93, 0.4], [1.88, 0.45], [2.88, 0.45], [3.88, 0.45]]; // low end and thickness of each metal, in micrometres
 // how each sort of shape looks, colour, then how rough and how metallic
@@ -167,8 +168,8 @@ const RUNS = SQUARES + 2; // draw calls for each hall, one for each row of squar
 const room = new THREE.Box3(), end = new THREE.Vector3();
 
 export class Close {
-  constructor(die, layout, { small, calm }) {
-    Object.assign(this, { die, layout, calm, most: small ? 62 : 96, kinds: wiring(layout), now: 0, t: 0, turn: 0, seat: null, tile: null, reel: null });
+  constructor(die, layout, { small, calm, camera }) {
+    Object.assign(this, { die, layout, calm, camera, most: small ? 62 : 96, kinds: wiring(layout), now: 0, t: 0, turn: 0, seat: null, tile: null, reel: null });
     this.group = new THREE.Group();
     this.group.visible = false;
     const list = (n, make) => ({ value: Array.from({ length: n }, make) });
@@ -234,12 +235,22 @@ export class Close {
     ];
   }
 
-  // our word lies in front of a letter's flip-flops, or as near as it fits, and bends over all below
+  // our word lies in front of a letter's flip-flops, or as near as it fits in our window, and bends over all below
   say() {
-    const { word, tall, most, layout, origin, seat, tile: { halls } } = this, { mid, span } = seat, em = span * (tall ? 0.068 : 0.06), all = floors(1);
-    this.said = tall;
-    word.size(em, em * 0.12);
-    const { fall } = word, place = spot(layout, seat, origin, most, word, [mid[0] - (tall ? word.long / 2 : span * 0.5), mid[1] - span * (tall ? 0.56 : 0.43) - fall], tall ? 3 : 1);
+    const { word, most, layout, die, origin, seat, tile: { halls }, camera: { aspect } } = this, { mid, span } = seat, tall = isTall(aspect), all = floors(1);
+    const [view] = this.shots(tall), at = seen({ ...view, fov: lens(view.fov, aspect) }, [aspect, 1]);
+    const inside = (x, y) => at(die.at(x, y).toArray()).every((v, i) => v > RIM && v < [aspect, 1][i] - RIM);
+    this.said = aspect;
+    let place, wish;
+    for (const part of [1, 0.9, 0.8, 0.7]) { // letters shrink only where no place fits
+      const em = span * (tall ? 0.068 : 0.06) * part;
+      word.size(em, em * 0.12);
+      wish = [mid[0] - (tall ? word.long / 2 : span * 0.5), mid[1] - span * (tall ? 0.56 : 0.43) - word.fall];
+      place = spot(layout, seat, origin, most, word, wish, tall ? 3 : 1, inside);
+      if (place) break;
+    }
+    place ??= wish;
+    const { em, fall } = word;
     const x = place[0] - origin[0], z = origin[1] - place[1];
     const boxes = layout.blocks.map(({ x: bx, y: by, size: [w, h] }) => [bx / 1000 + w / 2 - origin[0], origin[1] - by / 1000 - h / 2, w, h, BLOCK]);
     const [left, right, low, high] = [x - em, x + word.long + em, -z - em, em * 1.4 + fall - z];
@@ -448,7 +459,7 @@ export class Close {
     this.die.light.dim.value = 1;
     if (!this.group.visible) return void hole.value.set(0, 0, -99);
     if (!this.tile) this.build();
-    else if (this.said !== this.tall) this.say(); // a phone was turned
+    else if (Math.abs(this.said - camera.aspect) > 0.01) this.say(); // a phone was turned
     const { origin, tile } = this, { mid, span } = seat;
     shared.now.value = this.now += dt;
     shared.reach.value = (this.most + EDGE) * grow;
