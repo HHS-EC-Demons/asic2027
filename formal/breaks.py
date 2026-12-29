@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""finds which changes of rtl break a proof, among those a list says were missed
+"""finds which changes of rtl break a proof, among those a list says were missed, or on lines you name
 
-python3 breaks.py 3 10 quick.txt    # looks at part 3 of 10
+python3 breaks.py 3 10 quick.txt            # looks at part 3 of 10
+python3 breaks.py core.v:404 thread.v:370   # looks at every change in these lines
 """
 
 import os
@@ -34,10 +35,13 @@ def look(site):
 
 
 if __name__ == "__main__":
-    part, parts, how = int(sys.argv[1]), int(sys.argv[2]), mutants.ends(sys.argv[3:])
     first, *todo = mutants.every()
-    proved = re.findall(r"^\.\./src/(\w+)\.v$", (HERE / "core.sby").read_text(), re.M)
-    todo = [s for s in todo if s[0] in proved and how.get((f"{s[0]}.v:{s[1]}", s[2])) == "missed"]
+    if ":" in sys.argv[1]:
+        part, parts, todo = 0, 1, [s for s in todo if f"{s[0]}.v:{s[1]}" in sys.argv[1:]]
+    else:
+        part, parts, how = int(sys.argv[1]), int(sys.argv[2]), mutants.ends(sys.argv[3:])
+        proved = re.findall(r"^\.\./src/(\w+)\.v$", (HERE / "core.sby").read_text(), re.M)
+        todo = [s for s in todo if s[0] in proved and how.get((f"{s[0]}.v:{s[1]}", s[2])) == "missed"]
     if "\tmissed\t" not in look(first):
         sys.exit("a proof fails on rtl as it is, so fix that first")
     with ThreadPoolExecutor(os.cpu_count()) as pool:
