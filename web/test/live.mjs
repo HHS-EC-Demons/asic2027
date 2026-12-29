@@ -41,6 +41,7 @@ const HOOK = `<script>{
       this.addEventListener("error", (e) => say("FAIL grains", e.message));
     }
   };
+  new BroadcastChannel("steps").onmessage = ({ data }) => say("thread", data);
   const all = globalThis.loads = [];
   const look = setInterval(() => {
     const from = document.querySelector("#load canvas");
@@ -53,6 +54,25 @@ const HOOK = `<script>{
     } catch (e) { say("FAIL no look at our grains", e.message); clearInterval(look); }
   }, 120);
 }</script>`;
+// tells our page what our thread does until its first picture
+const STEPS = `{ const line = new BroadcastChannel("steps"), t0 = performance.now(), say = (...a) => line.postMessage([Math.round(performance.now() - t0), ...a].join(" "));
+  const lit = ({ data }) => { let n = 0; for (let i = 0; i < data.length; i += 4) n += data[i] + data[i + 1] + data[i + 2] > 0; return n; };
+  for (const [what, name] of [[self, "fetch"], [self, "createImageBitmap"], [OffscreenCanvas.prototype, "getContext"], [self.OffscreenCanvasRenderingContext2D?.prototype, "getImageData"], [self.WebGL2RenderingContext?.prototype, "texImage2D"]]) {
+    const old = what?.[name];
+    if (!old) { say("has no", name); continue; }
+    what[name] = function (...a) {
+      const told = (got) => say(name, name === "fetch" ? got.status + " " + got.type : name === "getContext" ? a[0] + " " + Boolean(got) : got?.data ? got.width + " by " + got.height + " with " + lit(got) + " lit dots" : got?.width ?? "", name === "texImage2D" ? "fault " + this.getError() : "");
+      try {
+        const got = old.apply(this, a);
+        if (got?.then) got.then(told, (e) => say("FAIL", name, e.name, e.message));
+        else told(got);
+        return got;
+      } catch (e) { say("FAIL", name, e.name, e.message); throw e; }
+    };
+  }
+}
+`;
+const nights = {}; // how often our page and our thread load our night pictures
 createServer(async (q, r) => {
   const at = new URL(q.url, "http://x");
   const got = await fetch(LIVE + at.pathname + at.search).catch(() => null);
@@ -60,6 +80,8 @@ createServer(async (q, r) => {
   let body = Buffer.from(await got.arrayBuffer());
   const type = got.headers.get("content-type") ?? "text/plain";
   if (type.startsWith("text/html")) body = Buffer.from(String(body).replace("<head>", () => "<head>" + HOOK));
+  if (at.pathname === "/grainworker.js") body = Buffer.concat([Buffer.from(STEPS), body]);
+  if (at.pathname.includes("night")) (nights[at.pathname] ??= []).push(q.headers["sec-fetch-dest"] ?? q.headers.accept);
   r.writeHead(got.status, { "content-type": type, "content-length": body.length, "cache-control": "max-age=600" }).end(body);
 }).listen(8128, "127.0.0.1");
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -134,6 +156,7 @@ const drawn = async (name, { spread = null, after = null, map = false } = {}) =>
 };
 // six moments of our loading screen as a thread drew it, first and last ones too
 const loads = async (name) => {
+  say("night pictures so far", nights);
   const all = await run(() => globalThis.loads?.splice(0) ?? []), pick = [...new Set([0, 0.2, 0.4, 0.6, 0.8, 1].map((f) => Math.round(f * (all.length - 1))))];
   say("loading screen", name, all.length, "looks", all.length ? [all[0][0], all.at(-1)[0]] : "FAIL none");
   if (all.length) for (const [i, k] of pick.entries()) {
