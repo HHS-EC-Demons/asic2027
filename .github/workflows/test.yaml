@@ -65,42 +65,15 @@ jobs:
 
       - name: Get gates
         if: inputs.layout
-        env:
-          GH_TOKEN: ${{ github.token }}
-          LAYOUT: ${{ inputs.layout }}
-        run: |
-          gh run download $LAYOUT -n tt_submission -D made
-          cp made/tt_submission/*.v test/gate_level_netlist.v
-          jq -r '"GATES=yes\nPDK=\(.PDK)\nPDK_VERSION=\(.PDK_VERSION)\nPDK_ROOT=/home/runner/pdk"' made/tt_submission/pdk.json >> $GITHUB_ENV
-
-      - name: Get delays
-        if: inputs.corner
-        env:
-          GH_TOKEN: ${{ github.token }}
-          LAYOUT: ${{ inputs.layout }}
-          CORNER: ${{ inputs.corner }}
-        run: |
-          logs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$LAYOUT/artifacts" --jq '.artifacts[] | select(.name == "GDS_logs").id')
-          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$logs/zip" > logs.zip
-          unzip -p logs.zip "*final/sdf/nom_${CORNER}_*.sdf" > test/layout.sdf
-          rm logs.zip
-          head -40 test/layout.sdf
-          echo "CORNER=$CORNER" >> $GITHUB_ENV
-
-      - name: Get cells
-        if: inputs.layout
-        uses: TinyTapeout/ciel-action@v1
+        uses: ./.github/actions/gates
         with:
-          pdk_name: ${{ env.PDK }}
-          pdk_version: ${{ env.PDK_VERSION }}
-          pdk_root: ${{ env.PDK_ROOT }}
+          layout: ${{ inputs.layout }}
+          corner: ${{ inputs.corner }}
 
       - name: Install iverilog
+        if: ${{ !inputs.layout }}
         shell: bash
-        run: |
-          # cells of a layout need a newer one, same as in Tiny Tapeout's own gate test
-          [ "$GATES" != yes ] || wget -q https://github.com/TinyTapeout/iverilog/releases/download/v13.0/iverilog_13.0-1_amd64.deb
-          sudo apt-get update && sudo apt-get install -y $(ls ./iverilog*.deb 2> /dev/null || echo iverilog)
+        run: sudo apt-get update && sudo apt-get install -y iverilog
 
       # Set Python up and install cocotb
       - name: Setup python

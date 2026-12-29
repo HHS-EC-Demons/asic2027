@@ -1,0 +1,49 @@
+name: gates
+description: gets finished gates of a layout, cells and a simulator for these, and delays of one corner
+inputs:
+  layout:
+    description: run of gds.yaml which made this layout
+    required: true
+  corner:
+    description: slow, typ or fast, or none for gates without delays
+
+runs:
+  using: composite
+  steps:
+    - name: Get gates
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        LAYOUT: ${{ inputs.layout }}
+      run: |
+        gh run download $LAYOUT -n tt_submission -D made
+        cp made/tt_submission/*.v test/gate_level_netlist.v
+        jq -r '"GATES=yes\nPDK=\(.PDK)\nPDK_VERSION=\(.PDK_VERSION)\nPDK_ROOT=/home/runner/pdk"' made/tt_submission/pdk.json >> $GITHUB_ENV
+
+    - name: Get delays
+      if: inputs.corner
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+        LAYOUT: ${{ inputs.layout }}
+        CORNER: ${{ inputs.corner }}
+      run: |
+        logs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$LAYOUT/artifacts" --jq '.artifacts[] | select(.name == "GDS_logs").id')
+        gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$logs/zip" > logs.zip
+        unzip -p logs.zip "*final/sdf/nom_${CORNER}_*.sdf" > test/layout.sdf
+        rm logs.zip
+        echo "CORNER=$CORNER" >> $GITHUB_ENV
+
+    - name: Get cells
+      uses: TinyTapeout/ciel-action@v1
+      with:
+        pdk_name: ${{ env.PDK }}
+        pdk_version: ${{ env.PDK_VERSION }}
+        pdk_root: ${{ env.PDK_ROOT }}
+
+    # cells of a layout need a newer simulator, same as in Tiny Tapeout's own gate test
+    - name: Install iverilog 13
+      shell: bash
+      run: |
+        wget -q https://github.com/TinyTapeout/iverilog/releases/download/v13.0/iverilog_13.0-1_amd64.deb
+        sudo apt-get update && sudo apt-get install -y ./iverilog_13.0-1_amd64.deb
