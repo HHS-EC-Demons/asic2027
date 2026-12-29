@@ -169,3 +169,96 @@ let create ~build_mode scope (i : _ I.t) : _ O.t =
       mux2 starts start @@ mux2 (i.heard &: ~:(live.value)) heard real)
   in
   let ack = i.host.request &: ~:record &: ~:fetch in
+  let memory =
+    let change = Change.create ~clocks:clocks_now ~levels:levels_now in
+    Mem.Dmem.hierarchical
+      ~build_mode
+      ~instance:"mem"
+      scope
+      { clk = i.clocking.clk
+      ; enable = record |: fetch |: ack
+      ; write = record |: (ack &: i.host.write)
+      ; address = mux2 record head.value (mux2 fetch play.word.value i.host.address)
+      ; data = mux2 record (Change.Of_signal.pack change) i.host.data
+      }
+  in
+  compile
+    [ last_levels <-- levels_now
+    ; clocks <-- mux2 record (zero 17) clocks_now
+    ; when_ record [ head <-- next_head ]
+    ; if_ starts [ first <-- head.value; turns <-- vdd ]
+      @@ elif (record &: (head.value ==: first.value)) [ turns <-- gnd ]
+      @@ []
+    ; if_
+        i.mark
+        [ on <-- vdd
+        ; recorded <-- i.group
+        ; Moment.Of_always.assign mark marked_moment
+        ; has_mark <-- ~:(i.heard &: loses &: ~:starts)
+        ]
+        [ when_ ~:on_tape [ has_mark <-- gnd ] ]
+    ; when_ loses [ lost <-- vdd ]
+    ];
+  let clear variables = proc (List.map variables ~f:(fun v -> v <-- gnd)) in
+  compile
+    [ if_
+        i.back
+        [ Moment.Of_always.(assign play (value mark))
+        ; pace <-- i.speed
+        ; clear [ fetched; ready; wide; other; live ]
+        ]
+      @@ elif
+           stops
+           [ play.word <-- head.value
+           ; play.clocks <-- clocks.value
+           ; clear [ fetched; ready; live ]
+           ]
+           [ now <-- now.value +: uextend clocks_passed ~width:16
+           ; when_
+               moves
+               [ play.before <-- play.levels.value
+               ; wide <-- any_bit_set (drop_bottom clocks_passed ~width:1)
+               ; other <-- turns_to_other_wires
+               ]
+           ; fetched <-- fetch
+           ; when_ fetched.value [ next_change <-- memory.q; ready <-- vdd ]
+           ; when_
+               plays
+               [ play.clocks <-- play.clocks.value +: uextend step ~width:17
+               ; when_
+                   ends
+                   [ play.clocks <--. 0
+                   ; if_
+                       behind
+                       [ incr play.word
+                       ; play.levels <-- next.levels
+                       ; ready <-- gnd
+                       ]
+                       [ live <-- vdd ]
+                   ]
+               ]
+           ; when_ (live.value |: catches_up) [ play.levels <-- levels_now ]
+           ]
+    ];
+  { now = now.value
+  ; levels = play.levels.value
+  ; step =
+      { clocks = clocks_passed
+      ; moves
+      ; before = play.before.value
+      ; wide = wide.value
+      ; other = other.value
+      }
+  ; live = live.value
+  ; marked = on_tape
+  ; lost = lost.value
+  ; head = head.value
+  ; ack
+  ; q = memory.q
+  }
+;;
+
+let hierarchical ~build_mode scope =
+  let module Scoped = Hierarchy.In_scope (I) (O) in
+  Scoped.hierarchical ~scope ~name:"tape" (create ~build_mode)
+;;
