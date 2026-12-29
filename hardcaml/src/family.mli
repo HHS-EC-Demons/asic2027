@@ -1,6 +1,6 @@
-(** Threads with one root are rival copies of one program. Family logic looks at all of
-    their failed claims at once and picks who goes. It also finds free slots for new
-    copies. *)
+(** Threads with one root are rival copies of one program. From all failed
+    claims of a clock this module computes which copies end, and finds free slots for new
+    ones. *)
 
 open! Core
 open! Hardcaml

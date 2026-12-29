@@ -1,4 +1,4 @@
-(** Our chip with pads as Tiny Tapeout names them. *)
+(** Our chip, with pads named as on Tiny Tapeout. *)
 
 open! Core
 open! Hardcaml

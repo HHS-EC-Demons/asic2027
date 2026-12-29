@@ -1,4 +1,4 @@
-(** Fields of our instructions as docs/isa.md lists them. Each kind of instruction is a
+(** Fields of our instructions, as in docs/isa.md. Each kind of instruction is a
     record of 32 bits with its lowest field first, so [unpack] decodes a word and [pack]
     makes one. *)
 
@@ -169,7 +169,7 @@ module System_op : sig
   include Enum.S_enum with module Cases := Cases
 end
 
-(** One of two events a burst repeats, which waits for its trigger and then acts. *)
+(** One of two events a burst repeats, a trigger and what happens then. *)
 module Event : sig
   type 'a t =
     { claim : 'a Claim.t
@@ -187,7 +187,7 @@ module Burst : sig
     ; first : 'a Event.t
     ; rounds : 'a (** minus 1 *)
     ; stream : 'a
-    ; at_once : 'a (** first event has no wait *)
+    ; at_once : 'a (** first event happens now *)
     ; kind : 'a Kind.t
     }
   [@@deriving hardcaml]
@@ -237,8 +237,8 @@ module Io_state : sig
   module Cases : sig
     type t =
       | Empty
-      | Out (** a word waits to be sent *)
-      | In (** a word came and nobody read it *)
+      | Out (** a word to send *)
+      | In (** a word came and is not read yet *)
     [@@deriving sexp_of, compare ~localize, enumerate]
   end
 
@@ -262,10 +262,10 @@ module Mode : sig
     ; inv_ck : 'a
     ; inv_out : 'a
     ; lsb : 'a (** low bit first *)
-    ; nrzi : 'a (** 0 flips a line, 1 keeps it *)
+    ; nrzi : 'a (** 0 flips a line, 1 does not *)
     ; diff : 'a (** clock wire drives inverse of data *)
     ; od : 'a (** open drain, a wire is only pulled low *)
-    ; sync : 'a (** an edge before a timed event moves that event *)
+    ; sync : 'a (** an edge before a timed event moves this event *)
     ; limit : 'a (** an edge has to come within [q] clocks *)
     ; stuff : 'a (** insert a bit after so many equal ones *)
     ; same : 'a (** count equal bits, not only ones *)
@@ -274,7 +274,7 @@ module Mode : sig
   [@@deriving hardcaml]
 end
 
-(** Register [guard], a wire which ends a burst once it reaches a level. *)
+(** Register [guard], a wire which ends a burst at one level. *)
 module Guard : sig
   type 'a t =
     { wire : 'a

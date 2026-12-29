@@ -1,6 +1,6 @@
-(** Records four wires and shows them to listeners, live or from an earlier moment.
+(** Records four wires and plays all changes to listeners, live or from an earlier moment.
 
-    Time stands still while a listener is busy, then runs faster until it is live again.
+    Time stands still while a listener is busy, then runs faster until play is live again.
     Each change takes one word, which holds 4 new levels and how long old levels lasted. *)
 
 open! Core
@@ -34,12 +34,12 @@ module I : sig
     { clocking : 'a Async_clocking.t
     ; pin : 'a (** settled levels of wires 0 to 19 *)
     ; mark : 'a (** remember this moment *)
-    ; heard : 'a (** as listeners see it, not in real time *)
+    ; heard : 'a (** in tape time, not in real time *)
     ; group : 'a (** which four wires to record from now on *)
     ; back : 'a (** play again from there *)
     ; speed : 'a (** log2 of clocks passed per clock while behind *)
     ; hold : 'a (** a listener is still busy, so time stands still *)
-    ; looked : 'a (** a burst of whoever marks has seen this moment *)
+    ; looked : 'a (** a thread which marks had a burst at this moment *)
     ; host : 'a Access.t
     }
   [@@deriving hardcaml]
@@ -47,7 +47,7 @@ end
 
 module O : sig
   type 'a t =
-    { now : 'a (** time as listeners see it *)
+    { now : 'a (** time for listeners *)
     ; levels : 'a (** after a last step *)
     ; step : 'a Step.t
     ; live : 'a

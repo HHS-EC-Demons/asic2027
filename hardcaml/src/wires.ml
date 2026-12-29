@@ -37,7 +37,7 @@ module Make (Config : Config.S) = struct
   let create scope ({ clocking; data; clock; pin } : _ I.t) : _ O.t =
     let spec = Async_clocking.to_spec clocking in
     let existing = List.init count ~f:(fun wire -> of_bool (exists wire)) |> concat_lsb in
-    (* wires some write names while [f] holds for that write *)
+    (* wires named by any write for which [f] holds *)
     let named_by f =
       List.concat [ data; clock; [ pin ] ]
       |> List.map ~f:(fun (write : _ Write.t) ->
