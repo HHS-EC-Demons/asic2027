@@ -1191,21 +1191,23 @@ def listen(r):
 
 @check("digits", "number names 10 of 10 drawn digits, and calls 4 of 4 other drawings none, each sent as 40 serial bytes")
 def digits(r):
-    right = 0
+    score = Score()
     for i in r.rnd.sample(range(14), 14):
         wire, baud = r.rnd.randrange(4), r.rnd.choice([115200, 230400, 460800])
         r.fresh()
         r.b.hear(f"uio{wire}", SERIAL_IN)
         r.begin(r.build("number"))
+        r.b.record()
         r.talk(b"hi chip " + DRAWINGS[i], baud, after=r.silence())
         got = r.b.drain(1, 43, wait=r.port.long)
         said = got[42] & 15 if len(got) == 43 and got[42] >> 4 == 0x800 else None
         ok = said == min(i, 10) and got[2:42] == list(b"hi chip " + DRAWINGS[i]) and \
             verdict(*got[:2]) == ("uart", wire, baud, False)
         r.log("digits", DRAWN[i], "at", baud, "on wire", wire, "said", said, "right" if ok else "wrong", got[:2])
-        right += ok
-    need(right == 14, f"{right} of 14 right")
-    return "14 of 14 right"
+        score.add("drawings", ok)
+        if not ok:
+            r.miss(got)
+    return score.end()
 
 
 # ---------------------------------------------------------------- an eye outside our fpga
