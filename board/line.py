@@ -180,6 +180,12 @@ class Bench:
         for i, wire in enumerate(WIRE):
             self.hear(wire, "high" if i < 13 else "bridge")
 
+    def forget(self):
+        """same for a board which an older run may have left in any state"""
+        self.shown = dict.fromkeys(range(64), "unknown")
+        self.free()
+        self.reset()
+
     def levels(self):
         """a bit for each board pin"""
         return int.from_bytes(self.ask(b"L", 8), "big")
