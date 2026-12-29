@@ -172,3 +172,36 @@ here:   do 1 { edge: }
         c.set_ui(0, ~c.ui & 1)
         await c.cycles(200)
     assert await c.read(20) == [heard + 3] and (await c.tape())["lost"] == lost
+
+
+@cocotb.test()
+async def past_a_first_mark(dut):
+    """our tape goes round after 512 changes, and one written over our first mark plays as an edge like all others"""
+    c = await fresh(dut)
+    await c.load(asm.assemble("""
+        wire ck=tape0
+        mode tape
+        mark ui0
+        mov z, 505
+far:    do 1 { edge: }
+        dec z, far
+        mark ui0
+        mov z, 14
+near:   do 1 { edge: }
+        dec z, near
+        rewind 8
+        do 1 { now: }
+        mov z, 14
+again:  do 1 { edge: }
+        mov x, t
+        push 1, x
+        dec z, again
+        halt
+"""))
+    await c.go(0)
+    gaps = [50 + i * 11 % 37 for i in range(505 + 14)]
+    for n in gaps:
+        c.set_ui(0, ~c.ui & 1)
+        await c.cycles(n)
+    times = await c.drain(1, 14)
+    assert [(b - a) & 0xFFFF for a, b in zip(times, times[1:])] == gaps[505:-1]
