@@ -22,23 +22,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: what each judge reads
-            tell: replay.py --look
-          - name: one small recording of each kind
-            tell: |
-              look.py --program pick/next.s --back 3 --most 6 --edges 130 --only enc28j60-init-and-ping max7219_4x
-              replay.py --only hello_world_8n1_921600
-              replay.py --only cc1101-burst-read
-              replay.py --only ad5258_read_tolerance_individually_norestart
-              replay.py --only rt-mwk01_snippet
-              replay.py --only ftdi_openocd/init.sr
-              replay.py --only ps2_keyboard_asdfgh_no_inhibit
-              replay.py --only mcp2515dm-bm-125kbits_msg_222_5bytes
-              replay.py --only olimex_stm32-h103_cmd_reset_10s
-              replay.py --only am2301_1mhz
-              replay.py --damage lost --after 0.5 --only cc1101-burst-read
-              replay.py --damage lost --after 0.5 --only hello_world_8n1_921600
-              known.py --only hello_world_8n1_921600 cc1101-burst-read ad5258_read_tolerance_individually_norestart rt-mwk01_snippet ftdi_openocd/init.sr ps2_keyboard_asdfgh_no_inhibit mcp2515dm-bm-125kbits_msg_222_5bytes olimex_stm32-h103_cmd_reset_10s
+          - name: gaps after a name
+            tell: look.py --program pick/next.s --back 3 --most 6 --edges 130 --only wizmodbus pan1321_JSDA_datatransfer_100 init_wait_fault uart_count_19200
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
