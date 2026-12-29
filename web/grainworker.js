@@ -19,6 +19,10 @@ function frame(now) {
 }
 
 onmessage = ({ data: { canvas, size, share, leave, end, ...how } }) => {
+  if (end) {
+    grains?.gl.getExtension("WEBGL_lose_context")?.loseContext(); // gives its memory back
+    return close();
+  }
   if (canvas) grains = new Grains(canvas, how);
   if (!grains) return;
   if (size) grains.resize(...size);
@@ -29,7 +33,4 @@ onmessage = ({ data: { canvas, size, share, leave, end, ...how } }) => {
     grains.leave();
     last = 0; // our clock stood still
   }
-  if (!end) return;
-  grains.gl.getExtension("WEBGL_lose_context")?.loseContext(); // gives its memory back
-  close();
 };
