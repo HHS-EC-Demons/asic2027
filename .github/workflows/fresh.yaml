@@ -8,6 +8,7 @@ on:
       - docs/signals/fresh_*.csv
       - signals/solve.py
       - .github/workflows/fresh.yaml
+  workflow_dispatch:
 
 env:
   DECODERS: 71f451443029322d57376214c330b518efd84f88
@@ -98,6 +99,7 @@ jobs:
     timeout-minutes: 240
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
