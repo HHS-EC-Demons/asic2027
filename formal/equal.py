@@ -213,8 +213,8 @@ def write(path, inputs, parts, results):
         print(".end", file=f)
 
 
-def same(inputs, **sides):
-    """hands two netlists to abc, true once it has a proof that no input tells them apart"""
+def same(inputs, found=None, **sides):
+    """hands two netlists to abc, true once it has a proof that no input tells them apart, else found gets one that does"""
     for name, (parts, results) in sides.items():
         write(f"{name}.blif", inputs, parts, results)
     script = "; ".join(f"read_blif {name}.blif; strash; print_stats; write_aiger {name}.aig" for name in sides)
@@ -223,6 +223,8 @@ def same(inputs, **sides):
     print(out)
     if at := re.search(r"zero-based number (\d+)", out):
         print("differs in", list(results)[int(at[1])])
+        if found is not None and (bits := re.search(r"INPUT: a = \d+'h([0-9A-F]+)", out)):
+            found |= {name: int(bits[1], 16) >> i & 1 for i, name in enumerate(inputs)}
     return "Networks are equivalent" in out
 
 
