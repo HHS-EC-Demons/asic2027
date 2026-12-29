@@ -266,3 +266,121 @@ class Maker {
   }
 
   // ---- checks, x holds one ----
+  enter(run) {
+    if (this.have.x === run && run.known === null) return;
+    this.spill();
+    this.op(run.known !== null ? `mov x, ${run.known}` : `ld x, [${this.cell(run.cell)}]`);
+    run.known = null;
+    this.have.x = run;
+  }
+
+  spill() {
+    const other = this.have.x;
+    if (!other?.dirty) return;
+    this.op(`st x, [${this.cell(other.cell)}]`);
+    other.dirty = false;
+  }
+
+  // x goes to memory once another check needs x, or at once in a loop with both
+  leave(run) {
+    run.dirty = this.pair && !this.both;
+    if (this.both) this.op(`st x, [${this.cell(run.cell)}]`);
+  }
+
+  // a loop needs a check in x, or in memory if two take turns there
+  before(run) {
+    if (!run.check || (this.both && run.known === null && this.have.x !== run)) return;
+    this.enter(run);
+    this.leave(run);
+  }
+
+  // a value enters a check, it stands in y, or in memory above 16 bits
+  step(run, f, { constant = false, fresh = false } = {}) {
+    const { check } = run, where = this.halves(f), wide = f.bits > 16;
+    if (!check) return;
+    if (constant && run.known !== null) {
+      run.known = check.step(run.known, f.value, f.bits);
+      return;
+    }
+    if (constant && !fresh) {
+      where.forEach((place, half) => this.op(`mov y, ${cut(f.value, 16 * half, 16)}`, ...(wide ? [`st y, ${place}`] : [])));
+    }
+    this.enter(run);
+    if (check.kind === "crc") {
+      const parts = [[where[0], min(16, f.bits)], ...(wide ? [[where[1], f.bits - 16]] : [])];
+      for (const [place, n] of check.refin ? parts : parts.reverse()) {
+        if (wide) this.op(`ld y, ${place}`);
+        this.crc(check, n);
+      }
+    } else {
+      for (let at = 0; at < f.bits; at += check.bits) {
+        if (at || wide) this.part(where, at, check.bits, f.bits);
+        this.op(`${check.kind === "sum" ? "add" : "xor"} x, ${at || wide ? "q" : "y"}`);
+      }
+    }
+    this.lose("q");
+    this.leave(run);
+  }
+
+  // q gets n bits of a value from at on, others may stand above, y may change if it has over 16 bits
+  part(where, at, n, bits) {
+    if (bits <= 16) {
+      this.op(at ? `shr q, y, ${at}` : "mov q, y");
+      return;
+    }
+    const half = floor(at / 16), shift = at % 16;
+    this.op(`ld q, ${where[half]}`, ...(shift ? [`shr q, ${shift}`] : []));
+    if (half === 0 && shift + n > 16) this.op(`ld y, ${where[1]}`, `shl y, ${16 - shift}`, "or q, y");
+  }
+
+  // n bits of y enter a crc in x, crc takes low bits first
+  crc(check, n) {
+    let r = "y", at = 0;
+    const down = (by) => {
+      this.op(`shr q, ${r}, ${by}`);
+      r = "q";
+    };
+    if (!check.refin) {
+      this.op(`rev q, y, ${n}`);
+      r = "q";
+    }
+    for (; n - at >= 8; at += 8) {
+      if (at) down(8);
+      this.op(`crc ${r}, 8`);
+    }
+    const left = n - at;
+    if (left && at) down(8);
+    if (left > 1 && check.bits + 8 - left <= 16) { // zeros first change nothing
+      this.op(`shl x, ${8 - left}`, `shl q, ${r}, ${8 - left}`, "crc q, 8");
+      return;
+    }
+    for (let i = 0; i < left; i++) {
+      if (i) down(1);
+      this.op(`crc ${r}, 1`);
+    }
+  }
+
+  // x gets a check as a frame holds it
+  total(run) {
+    const { check } = run;
+    if (run.known !== null) {
+      this.spill();
+      this.op(`mov x, ${check.end(run.known)}`);
+    } else {
+      this.enter(run);
+      if (check.kind === "crc" && !check.refout) this.op(`rev x, x, ${check.bits}`);
+      if (check.negate) this.op("xor x, 0xffff", "add x, 1"); // -x is ~x + 1
+      if (check.xor) this.op(`xor x, ${check.xor}`);
+      if (check.bits < 16 && (check.kind !== "crc" || check.negate)) this.op(`and x, ${check.mask}`);
+    }
+    this.lose("x");
+    run.dirty = false;
+  }
+
+  // ---- a frame comes in ----
+  // z gets how often a field comes
+  count(f) {
+    const [name, add] = f.times, c = this.field(name);
+    if (!c || c.value !== null) this.op(`mov z, ${add + (c ? c.value : 0)}`);
+    else this.op(`ld z, ${this.halves(c)[0]}`, ...(add ? [`add z, ${add & 0xffff}`] : []));
+  }
