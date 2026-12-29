@@ -334,3 +334,52 @@ let create ~id scope (i : _ I.t) : _ O.t =
   let word_ends = round_ends &: no_bits_set left_after &: ~:will_owe in
   let ends = word_ends &: ~:(stream.value &: (~:sends |: io_is Out)) in
   let starts = execute.valid &: execute.starts in
+  (* count from last event, or up to a next one while running *)
+  let edge_moves_event =
+    run.value &: mode.sync &: on_time &: ck_edge &: ~:fires
+  in
+  let high_starts_again = run.value &: on_high &: ~:ck &: ~:passed in
+  let next =
+    starts
+    |: (~:port_fails &: ((goes &: ~:ends) |: edge_moves_event |: high_starts_again))
+  in
+  let event_now = next |: port_fails |: goes in
+  let delay =
+    let next_trigger =
+      Isa.Trigger.Of_signal.(
+        mux2
+          starts
+          (mux2 execute.burst.at_once (of_enum Now) execute.burst.first.trigger)
+          (mux2 round_ends a.trigger b.trigger))
+    in
+    let after = Isa.Trigger.Of_signal.is next_trigger in
+    let p =
+      high_starts_again |: (~:edge_moves_event &: Util.any_of after [ P; High ])
+    in
+    let q =
+      edge_moves_event
+      |: (~:high_starts_again &: (after Q |: (mode.limit &: is_edge next_trigger)))
+    in
+    (* after so long any event is overdue *)
+    let waits = next &: ~:(starts &: is_far) in
+    mux2 (waits &: p) now.p (zero 16) |: mux2 (waits &: q) now.q (zero 16)
+  in
+  let since =
+    let from_now =
+      run.value &: (edge_moves_event |: high_starts_again |: ~:(on_time |: on_high))
+    in
+    (* a failed claim leaves time where it was due *)
+    let was_due = misses |: (fires &: (on_time |: on_high)) in
+    let clears = event_now &: (is_far |: mux2 port_fails ~:was_due from_now) in
+    (* a step of play ends at a change, so its last clock is where high begins to count *)
+    let in_tape_time = mode.tape &: ~:(high_starts_again &: ~:port_fails) in
+    let clocks =
+      mux2 (is_far &: ~:event_now) (zero 8)
+      @@ mux2 in_tape_time i.step.clocks (one 8)
+    in
+    let lag = fill.value &: i.fill_lag &: ~:is_far in
+    mux2 clears (zero 17) now.since
+    -: ue delay
+    +: uextend clocks ~width:17
+    +: uextend lag ~width:17
+  in
