@@ -359,6 +359,20 @@ Cases from seeds 9000 to 9023, and up to 9047 for spi and jtag, were played by o
 | can | 96 | 95, 1, 0 | 95, 1, 0 | 2.39 ms | 2.4 ms |
 | all | 864 | 840, 2, 22 | 839, 1, 24 | 1.44 ms | 1.46 ms |
 
+## Fresh recordings
+
+`nine.s` is tuned on recordings of sigrok-dumps, so we also look for recordings which nobody here has played. We push this rule and each list before a first play, and chip and program stay at commits 6501428 and adecd80.
+
+1. We searched GitHub for files ending in .sr on December 29, 2026, and left out each file which sigrok-dumps holds. [fresh_files.csv](signals/fresh_files.csv) lists 2,445 others in 267 repositories.
+2. Only an owner of a recording says which protocol it holds, by names of wires, by a file name or by a text beside this file, and [fresh_kinds.csv](signals/fresh_kinds.csv) names this source in each line. 691 files whose owners name no protocol we could use are left out.
+3. Files made by software, equal data, repositories of other entries in this contest, and recordings in which over four wires move are left out as well. At most ten recordings of one repository count for a protocol, in order of blob ids, so nobody picks.
+4. Wires and rate come from names of wires, or else from a sigrok decoder for this protocol. A script tries every order of wires which move and every rate which fits pulses of a wire, counts one for each word and takes off twenty for each complaint, and keeps a best try.
+5. A recording is left out if a decoder complains more than once in ten words, or if another order, rate or polarity scores half as much or more, since then nobody can say what is true.
+6. Protocols built on uart bytes, such as modbus, lin or midi, count as uart. Spi without a select, and all other protocols, stand apart, and no name is right for these.
+7. Rules 3 to 8 of [our first recordings](#which-recordings) hold here too.
+8. Before a first play a script counts with sigrok decoders which recordings hold enough for a name by our [list of needs](protocols.md#names-of-unknown-wires), and our table shows both counts.
+9. Each recording plays once, and we publish what comes out.
+
 ## Traffic of our own tests
 
 Tests of our library hold traffic of every other protocol we have a program for, so wires of each test go to uio0 to uio3 in a random order, again and again for 40 ms, and only our nine protocols should get a name.
