@@ -3,7 +3,7 @@ name: repack
 # puts programs of this commit into an earlier bench file, then tries these on a circuit read back from its bitstream
 on:
   push:
-    branches: [board]
+    branches: [board, lottery]
     paths: [.github/workflows/repack.yaml]
   workflow_dispatch:
 
@@ -40,7 +40,7 @@ jobs:
           with zipfile.ZipFile("bench_acorn.pyz") as z:
               bit, waves, about = [z.read(n) for n in ("board.bit", "waves.json", "build.json")]
           about = json.loads(about)
-          same = ["git", "diff", "--quiet", about["commit"], "HEAD", "--", "src", "board/*.v", "board/acorn.xdc"]
+          same = ["git", "diff", "--quiet", about["commit"], "HEAD", "--", "src", ":(glob)board/*.v", "board/acorn.xdc"]
           assert subprocess.run(same).returncode == 0, "source of our chip has changed since this bitstream"
           about["programs"] = os.environ["GITHUB_SHA"][:8]
           about["repacked"] = os.environ["GITHUB_RUN_ID"]
@@ -60,6 +60,18 @@ jobs:
         with:
           name: bench_acorn
           path: bench_acorn.pyz
+
+  pace:         # of our script on a processor like that of a raspberry pi
+    needs: pack
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: gh run download $GITHUB_RUN_ID -n bench_acorn
+      - run: python3 -B board/sim/host.py bench_acorn.pyz pace
 
   try:
     needs: pack

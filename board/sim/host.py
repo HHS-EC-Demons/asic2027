@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """runs our one file build against a fake bridge on a pseudo terminal, and compares its numbers with linux headers
 
-usage host.py bench.pyz
+usage host.py bench.pyz, and with pace behind this only how many hidden devices a minute our script alone plays here
 """
 
 import contextlib
@@ -9,6 +9,8 @@ import glob
 import io
 import json
 import os
+import platform
+import random
 import re
 import shutil
 import signal
@@ -27,6 +29,7 @@ import bench  # noqa: E402
 import checks  # noqa: E402
 import line  # noqa: E402
 import look  # noqa: E402
+import lottery  # noqa: E402
 import pi  # noqa: E402
 
 HEADERS = r"""
@@ -357,39 +360,57 @@ def visitors(where):
     print(f"{len(cases)} benches with and without visitors are told apart")
 
 
-def fake(fd, board, commit, seen):
-    """enough of bench.v for a first check, its chip gives a status and nothing else"""
+def fake(fd, board, commit, seen, khz=30000, lose=()):
+    """enough of bench.v for a first check, its chip gives a status and nothing else
+
+    lose has numbers of bytes which get lost on their way back
+    """
+    have, gone, lose = b"", 0, sorted(lose)
+
     def get(n):
-        out = b""
-        while len(out) < n:
-            out += os.read(fd, n - len(out))
+        nonlocal have
+        while len(have) < n:
+            have += os.read(fd, 65536)
+        out, have = have[:n], have[n:]
         return out
+
+    def give(data):
+        nonlocal gone
+        gone += len(data)
+        while lose and lose[0] < gone:
+            at = len(data) - (gone - lose.pop(0))
+            data = data[:at] + data[at + 1:]
+        while data:
+            data = data[os.write(fd, data):]
+
     status = [0, 0, 0, 0xFF00, 0, 0x2027, 0]
     while True:
         try:
             c = get(1)
             seen.append(c)
             if c == b"V":
-                os.write(fd, line.MAGIC + bytes([board]) + bytes.fromhex("75300e40") + bytes.fromhex(commit))
+                give(line.MAGIC + bytes([board]) + khz.to_bytes(2, "big") + b"\x0e\x40" + bytes.fromhex(commit))
             elif c == b"L":
-                os.write(fd, b"\xff" * 8)
+                give(b"\xff" * 8)
             elif c in b"WI":
                 get(2)
-                os.write(fd, c)
-            elif c in b"XA":
-                os.write(fd, c)
+                give(c)
+            elif c in b"XAG":
+                give(c)
+            elif c == b"P":
+                get(3 * int.from_bytes(get(2), "big"))
+                give(c)
             elif c == b"N":                 # its recorder saw nothing
-                os.write(fd, b"\0\0")
+                give(b"\0\0")
             elif c == b"D":
-                get(2)
-                os.write(fd, c)
+                give(bytes(4 * int.from_bytes(get(2), "big")) + c)
             elif c == b"T":
                 time.sleep(int.from_bytes(get(2), "big") / 1000)
-                os.write(fd, c)
+                give(c)
             elif c == b"S":
                 frame = get(int.from_bytes(get(2), "big"))
                 words = b"".join(b"\1" + w.to_bytes(2, "big") for w in status)
-                os.write(fd, ((b"\0" + words) if frame[0] == 0x80 else b"").ljust(len(frame), b"\0")[:len(frame)])
+                give(((b"\0" + words) if frame[0] == 0x80 else b"").ljust(len(frame), b"\0")[:len(frame)])
         except OSError:
             return
 
@@ -487,10 +508,39 @@ def ends(where, pack, commit):
     print("wires go back after an end, 4 signals and a visitor, and no wire moves while somebody else is here")
 
 
+def pace(pack, where, commit, minutes):
+    """how fast our script alone plays hidden devices, on a line which takes no time and loses three bytes
+
+    this made up chip never says a word, so only devices without a name have equal answers
+    """
+    ours, theirs = os.openpty()
+    tty.setraw(theirs)
+    lose = [100000, 100001, 300000]
+    threading.Thread(target=fake, args=(ours, 3, commit, [], 60000, lose), daemon=True).start()
+    p = subprocess.run([sys.executable, pack, "--board", "acorn", "--port", os.ttyname(theirs), "--only", "lottery", "--loaded",
+                        "--share", "--minutes", str(minutes), "--log", f"{where}/pace.log"], cwd=where, capture_output=True, text=True,
+                       timeout=60 * minutes + 120)
+    with open(f"{where}/pace.log") as f:
+        log = f.read()
+    last = re.search(r"lottery +failed +([\d,]+) of ([\d,]+) answers equal, 0 right, ([\d,]+) without a name, 0 wrong, (\S+) a minute", p.stdout)
+    assert last and last[2] == last[3] and p.returncode == 1, (p.stdout[-2000:], p.stderr[-2000:], log[-2000:])
+    rows = re.findall(r"\[lottery\] (\w+) (\d+) (rest|mid traffic) (\w+) \w+ no name none 0 e3b0c4 (equal|different) ", log)
+    assert len(rows) == len(set(rows)) == int(last[2].replace(",", "")) and "lost bytes 2 times" in log, len(rows)
+    assert sum(row[4] == "equal" for row in rows) == int(last[1].replace(",", "")) > 0, last[0]
+    waves = [w for turn in lottery.turns(lottery.rows(checks.asset("lottery.csv").decode()), random.Random(1))[:4] for w in turn]
+    begin, n = time.process_time(), sum(len(lottery.made(some)) for some in waves)
+    took = (time.process_time() - begin) / n
+    print(f"our script alone plays {last[4]} hidden devices a minute with {os.cpu_count()} cores of {platform.machine()}, "
+          f"one core makes levels of one in {1000 * took:.1f} ms, and some play again after lost bytes")
+
+
 def main():
     pack = os.path.abspath(sys.argv[1])
     with zipfile.ZipFile(pack) as z:
         commit = json.loads(z.read("build.json"))["commit"]
+    if sys.argv[2:] == ["pace"]:
+        with tempfile.TemporaryDirectory() as where:
+            return pace(pack, where, commit, 1)
     with tempfile.TemporaryDirectory() as where:
         headers(where)
         registers(where)
@@ -508,6 +558,7 @@ def main():
         stub(where, "gpiodetect", "echo 'gpiochip0 [pinctrl-rp1] (54 lines)'")
         stub(where, "openFPGALoader", "echo 'ir: 1 isc_done 1 isc_ena 0 init 1 done 1'")
         ends(where, pack, commit)
+        pace(pack, where, commit, 0.2)
         stub(where, "fuser", "exit 1")
         edges(where)
         words(where)
