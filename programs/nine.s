@@ -595,7 +595,7 @@ text:   do 1 { fall: ; p: is0 }
         mov x, io
         bset stat, 4, print
         bclr x, 0, clean        # text has a low top bit, so this one is high
-        bge x, 0xf0, clean      # and characters 0 to 7 are no text
+        bge x, 0xef, clean      # and characters 0 to 8 are no text
         dec z, text
         fail
 print:  push 1, x
