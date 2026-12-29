@@ -46,12 +46,13 @@ def one(job):
     args, row = job
     kind, seed = {"ethernet": "eth"}.get(row["kind"], row["kind"]), int(row["seed"])
     late, noise = row["start"] != "rest", row["free"] == "noise"
-    first, _, truth, *_ = made.case(kind, seed, late, noise, FIRST, seed % 2)
+    first, stop, truth, *_ = made.case(kind, seed, late, noise, FIRST, seed % 2)
+    first = [e for e in first if e[0] < stop]          # noise ends a little later than traffic
     out = {k: row[k] for k in ("kind", "seed", "start", "free")}
     reader = readers.READERS["nine"]
     for ms in MS:
         at, end = longer(kind, seed, late, noise, ms)
-        assert at[:len(first) - 1] == first[:-1], f"{out} did not start as before"
+        assert at[:len(first)] == first, f"{out} did not start as before"
         words, _, _ = replay.play(args, replay.frames(reader, None), numpy.array(at, "u8"), end)
         answer, _ = reader.read([w for _, w in words])
         if answer:

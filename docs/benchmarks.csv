@@ -241,7 +241,7 @@ last run,Escapement,24 of 24,8 drawn from a sealed list and 16 more in a second 
 last run,Four harts,31 of 31,14 known and 17 invented,simulation,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/README.md
 last run,Lyrebird,48 of 48,16 known and 32 invented,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/README.md
 last run,protocol-emulator,37 of 38,14 known with LIN in part and 24 invented,FPGA,,,,https://github.com/MarcosAsh/protocol-emulator/blob/7cba4d36e0e73b7f309a75f43bc9c4984e66ebc3/README.md
-naming,asic2027,850 of 864,"made traffic of nine protocols which nobody had played before, named by our chip alone, while 14 got no name and 0 got a wrong one",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52426526116
+naming,asic2027,8475 of 8640,"made traffic of nine protocols drawn by a public lottery after our program was final, named by our chip alone, while 164 got no name and 1 got a wrong one",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52438548801
 naming,Resolve Research,37 of 40,a PC names a signal from what its chip recorded,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/7fefd98ca721de4f5fc11e40336857a361481082/README.md
 naming,Resolve Research,40 of 40,second round after its listener was improved,FPGA,,,,https://github.com/mrnathanhumphrey-droid/protocol-emulator-asic/blob/7fefd98ca721de4f5fc11e40336857a361481082/README.md
 naming,Tessera,400 of 400,random line codes named by a PC,simulation,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
