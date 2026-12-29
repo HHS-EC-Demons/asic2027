@@ -23,7 +23,7 @@ jobs:
       matrix:
         include:
           - name: gaps after a name
-            tell: look.py --program pick/next.s --back 3 --most 6 --edges 130 --only init_wait_fault enc28j60-init-and-ping
+            tell: look.py --program programs/nine.s --back 3 --most 6 --edges 130 --only init_wait_fault enc28j60-init-and-ping
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
