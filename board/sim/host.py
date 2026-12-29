@@ -5,8 +5,10 @@ usage host.py bench.pyz
 """
 
 import glob
+import json
 import os
 import re
+import signal
 import struct
 import subprocess
 import sys
@@ -14,10 +16,14 @@ import tempfile
 import threading
 import time
 import tty
+import types
+import zipfile
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import bench  # noqa: E402
 import checks  # noqa: E402
 import line  # noqa: E402
+import look  # noqa: E402
 import pi  # noqa: E402
 
 HEADERS = r"""
@@ -148,6 +154,54 @@ def edges(where):
     print("edges of a simulated gpio chip are right")
 
 
+def limits():
+    """a command and a check which hang become one failed line each, and a next check runs"""
+    begin, log, state = time.time(), types.SimpleNamespace(name=""), types.SimpleNamespace(pi=None, real=True)
+    assert look.tool(["sleep", "60"], 0.3) == (None, b"no end within 0.3 s")
+    log = type("Log", (), {"name": "", "__call__": lambda *words: None})()
+    signal.signal(signal.SIGALRM, bench.late)
+    row = bench.one(log, state, ("hangs", "never ends", False, False, 0.3, lambda r: look.tool(["sleep", "60"])), 1)
+    assert row == ("hangs", "failed", "no end within its time limit"), row
+    row = bench.one(log, state, ("next", "ends", False, False, 0.3, lambda r: "fine"), 1)
+    assert row == ("next", "passed", "fine") and time.time() - begin < 5, row
+    print("a hanging command and a hanging check end in time")
+
+
+# linux removes an i2c bus only once no program holds its file open
+OVERLAY = """
+case $1 in
+-l) cat {0}/list 2> /dev/null || echo "No overlays loaded";;
+-r) while ls -l /proc/[0-9]*/fd 2> /dev/null | grep -q {0}/bus; do sleep 0.1; done; rm {0}/list;;
+*) (echo "Overlays (in load order):"; echo "0:  $1  $2 $3 $4") > {0}/list;;
+esac"""
+
+
+def one_bus(where):
+    """an overlay goes although our script has used its bus, and one of another person stays"""
+    with open(os.path.join(where, "bus"), "w"):
+        pass
+    was, os.open = os.open, lambda p, flags, *more, **most: was(f"{where}/bus" if p == "/dev/i2c-7" else p, flags, *more, **most)
+    try:
+        p = pi.Pi5("Raspberry Pi 5 Model B Rev 1.0")
+        p.enable()
+        p.file("/dev/i2c-7")
+        assert look.overlays() == [(0, p.i2c_words)] and p.i2c_words in p.words, look.overlays()
+        if os.path.exists("/proc/self/fd"):         # as on a real computer, this hangs while our script holds its bus open
+            assert look.tool(["dtoverlay", "-r", "0"], 1)[0] is None
+            words(where)
+        begin = time.time()
+        p.release()
+        assert time.time() - begin < 5 and not look.overlays() and not p.files
+        assert p.overlay("w1-gpio gpiopin=4")[0] == 0 and pi.Pi5("Raspberry Pi 5").words == ["dht11 gpiopin=4", p.i2c_words]
+        p.back()
+        assert not look.overlays()
+    finally:
+        os.open = was
+    got = [w for w in words(where) if w != "dtoverlay -l"]
+    assert got[-5:] == ["dtoverlay -r 0", "dtoverlay w1-gpio gpiopin=4", "pinctrl set 4 ip pu", "pinctrl set 3 ip pu"], got
+    print("an i2c bus is closed before its overlay goes")
+
+
 def fake(fd, board, commit, seen):
     """enough of bench.v for a first check, its chip gives a status and nothing else"""
     def get(n):
@@ -167,7 +221,7 @@ def fake(fd, board, commit, seen):
             elif c in b"WI":
                 get(2)
                 os.write(fd, c)
-            elif c == b"X":
+            elif c in b"XA":
                 os.write(fd, c)
             elif c == b"S":
                 frame = get(int.from_bytes(get(2), "big"))
@@ -195,20 +249,26 @@ def whole(pack, where, board, number, commit):
 
 def main():
     pack = os.path.abspath(sys.argv[1])
-    commit = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout[:8]
+    with zipfile.ZipFile(pack) as z:
+        commit = json.loads(z.read("build.json"))["commit"]
     with tempfile.TemporaryDirectory() as where:
         headers(where)
         registers(where)
+        limits()
         os.environ["PATH"] = f"{where}:{os.environ['PATH']}"
-        stub(where, "pinctrl", "test $1 != lev || echo 1")
-        stub(where, "fuser", "exit 1")
-        stub(where, "gpiodetect", "echo 'gpiochip0 [pinctrl-rp1] (54 lines)'")
-        stub(where, "openFPGALoader", "echo 'ir: 1 isc_done 1 isc_ena 0 init 1 done 1'")
         with open(os.path.join(where, "sudo"), "w") as f:
             f.write("#!/bin/sh\nshift\nexec \"$@\"\n")
         os.chmod(f.name, 0o755)
+        stub(where, "dtoverlay", OVERLAY.replace("{0}", where))
+        stub(where, "pinctrl", "test $1 != lev || echo 1")
+        words(where)
+        one_bus(where)
         two_pins(where)
+        stub(where, "fuser", "exit 1")
+        stub(where, "gpiodetect", "echo 'gpiochip0 [pinctrl-rp1] (54 lines)'")
+        stub(where, "openFPGALoader", "echo 'ir: 1 isc_done 1 isc_ena 0 init 1 done 1'")
         edges(where)
+        words(where)
         assert all(len(v) == 2 for v in line.Usb().parts())
         for way in checks.swd_ways(18, 19):
             text = look.tool(checks.openocd(*way, *checks.DAP), 30)[1].decode()
