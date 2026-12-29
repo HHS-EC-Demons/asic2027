@@ -9,6 +9,8 @@ Other people recorded these signals from real devices with logic analyzers, and 
 | [recordings of real devices](#nine-protocols), before any tuning | 320 | 195 | 123 | 2 |
 | these recordings again, after we tuned our program on all 320 | 320 | 212 | 108 | 0 |
 | [recordings of other protocols](#other-traffic), where no name is right | 147 | | 145 | 2 |
+| [recordings of 81 strangers](#fresh-recordings), played once after our program was final | 308 | 169 | 131 | 8 |
+| [other traffic of 52 strangers](#fresh-recordings), where no name is right | 240 | | 236 | 4 |
 
 ## Nine protocols
 
@@ -374,6 +376,27 @@ Cases from seeds 9000 to 9023, and up to 9047 for spi and jtag, were played by o
 9. [fresh_truth.csv](signals/fresh_truth.csv) holds wires and rate of each case, or a reason against this case. Of 411 cases in our nine protocols 326 from 84 repositories pass rule 5. 72 give a decoder too few clean words, 10 fit two tries, 2 have no level of one bit and 1 has a rate nobody uses. 18 lie below our sample rate, so our main table holds 308 from 81 repositories, and 260 of these hold enough for a name. 240 more cases from 52 repositories hold other traffic.
 10. Each recording plays once, and we publish what comes out.
 
+[One run](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52463446788) played all of these, and [fresh_played.csv](signals/fresh_played.csv) holds each answer.
+
+| traffic | repositories | recordings | right | wrong | no name | hold enough | of these right |
+|---|---|---|---|---|---|---|---|
+| uart | 40 | 157 | 81 | 7 | 69 | 132 | 80 |
+| spi | 22 | 52 | 28 | 1 | 23 | 45 | 28 |
+| i2c | 32 | 85 | 53 | 0 | 32 | 71 | 53 |
+| jtag | 1 | 6 | 2 | 0 | 4 | 4 | 2 |
+| usb | 1 | 3 | 3 | 0 | 0 | 3 | 3 |
+| can | 3 | 3 | 2 | 0 | 1 | 3 | 2 |
+| swd | 1 | 2 | 0 | 0 | 2 | 2 | 0 |
+| all of our nine | 81 | 308 | 169 | 8 | 131 | 260 | 168 |
+| below our sample rate | 7 | 18 | 12 | 2 | 4 | 16 | 12 |
+| other traffic | 52 | 240 | | 4 | 236 | | |
+
+So 55 percent of these recordings got a right name, while 66 percent of those we had tuned on did. 60 of 81 repositories have a right name and 5 a wrong one. A middle right name came after 7.43 ms, and 122 of 169 came with every later word right.
+
+All 8 wrong names say uart turned around. Our chip had a right wire and a right rate in 7 of these and read a uart upside down, and in one it took data of an spi for a uart. A uart which never pauses also reads as one turned around once two bits beside each other stay 0 and 1 in every byte, as in plain text, whose top bit is 0 before each stop bit. Our own waves have random bytes, so no blind test of ours had shown this. In other traffic an Infineon swi line passed as a uart 3 times and a floppy disk once.
+
+Of 131 without a name 47 hold too little, 13 run at a rate or with a word length nine.s does not try, 45 change over 511 times before a right round comes, 8 send such long spi frames that two of these do not fit on our tape, and for 7 slow uarts a right round comes too seldom. 11 are left with other reasons, such as an spi clock of 33 MHz.
+
 ## Traffic of our own tests
 
 Tests of our library hold traffic of every other protocol we have a program for, so wires of each test go to uio0 to uio3 in a random order, again and again for 40 ms, and only our nine protocols should get a name.
@@ -465,3 +488,4 @@ Each table comes from one of these files, which name every recording, wire order
 | [made_copy.csv](signals/made_copy.csv) | same cases by nine.s of round two on our C copy | |
 | [others.csv](signals/others.csv) | traffic of our own tests by nine.s of round two | [52409451468](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52409451468) |
 | [others_third.csv](signals/others_third.csv) | traffic of our own tests by nine.s of round three | [52405404128](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52405404128) |
+| [fresh_played.csv](signals/fresh_played.csv) | recordings by strangers, played once by nine.s of round three | [52463446788](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52463446788) |
