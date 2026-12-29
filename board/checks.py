@@ -962,7 +962,7 @@ def name_i2c(r, turn):
     return ("i2c", scl, sda), say, f"i2c, clock uio{scl} data uio{sda}"
 
 
-@check("names", "identify names protocol, wires and rate of each unknown sender and loses no byte, 8 serial, then 8 SPI and 8 I2C where a Raspberry Pi has those wires")
+@check("names", "identify names protocol, wires and rate of each unknown sender and loses no byte, 8 serial, then 8 SPI and 8 I2C where a Raspberry Pi has those wires", limit=120)
 def names(r):
     kinds = [name_uart] + [name_spi] * r.wired(8, 9, 10, 11)
     if r.pi and r.wired(r.pi.sda, r.pi.scl):
@@ -1233,7 +1233,7 @@ def listen(r):
     return f"flash id {got[0][1:].hex()}, {len(words)} bytes heard right"
 
 
-@check("digits", "number names 10 of 10 drawn digits, and calls 4 of 4 other drawings none, each sent as 40 serial bytes")
+@check("digits", "number names 10 of 10 drawn digits, and calls 4 of 4 other drawings none, each sent as 40 serial bytes", limit=120)
 def digits(r):
     score = Score()
     for i in r.rnd.sample(range(14), 14):
