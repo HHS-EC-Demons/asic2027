@@ -159,7 +159,7 @@ class Run:
         self.pairs = []         # two fpga pins on one wire
         self.minutes = 8        # for lottery and pair
         self.numbers = ""       # of protocols for pair, all if empty
-        self.draw = ""          # another public random value behind these
+        self.draw = ""          # randomness of a later round, for a draw no simulation has played
         self.alone = lambda: None       # raises line.Lost once somebody else works here
 
     def few(self, real, model):
@@ -1584,58 +1584,66 @@ def hidden(r):
 
 # ---------------------------------------------------------------- two of our chips
 
-@check("pair", "two of our chips inside one FPGA, each on a clock of its own, speak 1,000 protocols drawn by a public lottery, one asks and one answers, each protocol works in 4 of 4 exchanges with all words right on both sides and all levels as its description has these, or is stopped by our compiler, as in simulation, and no wire is driven apart", limit=180)
+@check("pair", "two of our chips inside one FPGA, each on a clock of its own, speak 1,000 protocols drawn by a public lottery, one asks and one answers, each protocol works in 4 of 4 exchanges with all words right on both sides and all levels as its description has these, or is stopped by our compiler, as in simulation, and no wire is driven apart, then with --draw 1,000 more of a later round, which no simulation has played, and none of these is wrong", limit=180)
 def mates(r):
     if r.board["name"] != "pair":
         raise Skip("needs two of our chips, and this board holds one")
     if not r.minutes:
         raise Skip("--minutes is 0")
-    known, seed = ({}, r.draw) if r.draw else (pair.rows(asset("pair.csv").decode()), pair.SEED)
-    begin, told, early, play = r.port.now(), 1, "", pair.Play(r, asset("invented/draw.py"), known, seed)
-    numbers = play.chosen(r.numbers)
-    r.log("protocols drawn from", seed)
+    r.held.clear()
+    both, source, begin, told, early = pair.Both(r.b, r.log), asset("invented/draw.py"), r.port.now(), 1, ""
+    plays = [pair.Play(r, both, source, pair.SEED, pair.rows(asset("pair.csv").decode()))]
+    if r.draw:
+        plays.append(pair.Play(r, both, source, r.draw))
+        if not r.real and os.environ.get("NEW"):
+            del plays[0]        # after a board has played a new draw, a simulation plays this one alone
 
-    def spent():
-        """minutes until now, and once a minute a line for whoever reads along"""
+    def played():
+        return ", ".join(f"{p.name} {p.total('drawn'):,} of {len(p.numbers):,} played, {p.total('works'):,} work, "
+                         f"{p.count['damaged']:,} damaged messages" for p in plays)
+
+    def over():
+        """true once --minutes are over, and once a minute a line for whoever reads along"""
         nonlocal told
         minutes = (r.port.now() - begin) / 60
         if r.real and minutes > told:
             told += 1
-            print(f"pair, {play.total('works'):,} of {play.total('drawn'):,} protocols work, {play.count['damaged']:,} damaged messages", flush=True)
+            r.log("until now", played())
+            print("pair,", played(), flush=True)
             r.alone()
-        return minutes
+        return r.real and minutes > r.minutes
 
-    first, second = play.safe(lambda: play.both.clocks(r.few(500, 4)))
+    first, second = both.safe(lambda: both.clocks(r.few(500, 4)))
     mhz = r.b.khz / 1000 * second / first
     r.log("our second chip counts", second, "clocks while our first one counts", first, "which makes", mhz, "MHz")
     try:
-        for n in numbers:
-            if r.real and spent() > r.minutes:
-                early = f", time was over after {play.total('drawn'):,} of {len(numbers):,}, add --minutes {2 * r.minutes:g}"
+        for play in plays:
+            start = r.port.now()
+            for n in play.numbers:
+                if over():
+                    early = f", time was over, add --minutes {2 * r.minutes:g}"
+                    break
+                play.play(n)
+            play.log("these protocols took", round(r.port.now() - start, 2), "s")
+            play.again()
+            if play.old:
+                play.show(pair.SHOWN)
+        rest = [(play, n) for play in plays for n in play.numbers]
+        for play, n in r.rnd.sample(rest, len(rest)):
+            if early or over():
                 break
-            play.play(n)
-        r.log("these protocols took", round(r.port.now() - begin, 2), "s")
-        play.again()
-        if not r.draw:
-            play.show(pair.SHOWN)
-        for n in r.rnd.sample(numbers, len(numbers)):
-            if early or r.real and spent() > r.minutes:
-                break
-            play.safe(lambda: play.damaged(n))
+            play.harm(n)
     except line.Lost as e:
         early = f", ended early, {e}"
     finally:
-        r.log("pair took", round((r.port.now() - begin) / 60, 2), "minutes, serial line lost bytes", play.torn, "times")
-        for row in [*lottery.lines(play.table()), *play.report()]:
-            r.log(row)
-            print(row, flush=True)
-    n, count = play.total("drawn"), play.count
-    said = f"{play.total('works'):,} of {n:,} protocols work, {play.total('wrong'):,} wrong, {play.total('stopped'):,} stopped by our compiler, " \
-        f"{'none' if r.draw else format(count['same'], ',')} as in simulation, {play.total('levels'):,} with right levels, " \
-        f"{count['apart']} with a wire driven apart, " \
-        f"clocks {r.b.khz / 1000:g} and {mhz:.3f} MHz, " \
-        f"{count['damaged']:,} damaged messages, {count['wrong word']:,} with a wrong word"
+        r.log("pair took", round((r.port.now() - begin) / 60, 2), "minutes, serial line lost bytes", both.torn, "times,", played())
+        rows = [[*lottery.lines(play.table()), *play.report()] for play in plays]
+        for play, some in zip(plays, rows):
+            for row in some:
+                play.log(row)
+        for play, some in zip(plays, rows):         # a terminal may be gone, so our log comes first
+            print(play.name, *some, sep="\n", flush=True)
     r.b.free()
-    right = not play.wrong and not play.off if r.draw else count["same"] == n
-    need(right and not count["apart"] and not early, said + early)
+    said = ", ".join([*(p.said() if p.old else f"{p.name}, {p.said()}" for p in plays), f"clocks {r.b.khz / 1000:g} and {mhz:.3f} MHz"])
+    need(all(p.right() for p in plays) and not early, said + early)
     return said

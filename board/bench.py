@@ -9,6 +9,7 @@ import json
 import os
 import platform
 import random
+import re
 import shutil
 import signal
 import sys
@@ -20,6 +21,7 @@ import checks
 import draw
 import line
 import look
+import pair
 import pi
 
 
@@ -32,6 +34,12 @@ class Log:
 
     def __call__(self, *words):
         print(f"{time.time() - self.start:9.3f} [{self.name}]", *words, file=self.file, flush=True)
+
+
+def drawn(text):
+    if not re.fullmatch("[0-9a-f]{64}", text) or text == pair.SEED:
+        raise argparse.ArgumentTypeError("write all 64 hex digits of randomness, as drand shows for a later round than ours")
+    return text
 
 
 def options(names):
@@ -49,7 +57,7 @@ def options(names):
     p.add_argument("--seed", type=int, help="number behind all random data, else from clock")
     p.add_argument("--minutes", type=float, default=8, help="how long lottery and pair may play, 8 if left out")
     p.add_argument("--numbers", help="protocols for pair, commas between, or 1/4 for a first of four parts, all if left out")
-    p.add_argument("--draw", help="another public random value of drand, for 1,000 protocols in pair which no simulation has played")
+    p.add_argument("--draw", type=drawn, help="randomness of a later drand round, for 1,000 more protocols in pair which no simulation has played")
     p.add_argument("--log", help="name of raw log")
     p.add_argument("--model", nargs=2, metavar=("WORLD", "WIRES"),
                    help="simulation instead of a board, WIRES is chicago, adelaide, quiet or desk")
@@ -339,6 +347,9 @@ def main():
         kind = "TEST of this script, no hardware"
     log(kind, now.isoformat(timespec="seconds"))
     log("python", platform.python_version(), platform.system(), platform.release(), platform.machine())
+    if os.path.isfile(checks.HERE):
+        with open(checks.HERE, "rb") as f:
+            log("file", os.path.basename(checks.HERE), "sha256", hashlib.sha256(f.read()).hexdigest())
     for name in ("bench.py", "checks.py", "line.py", "look.py", "pi.py", "lottery.py", "lottery.csv", "pair.py", "frames.py", "pair.csv"):
         try:
             code = checks.asset("__main__.py" if name == "bench.py" and os.path.isfile(checks.HERE) else name)
