@@ -117,7 +117,8 @@ export function open() {
   full = true; // whatever comes later changes nothing here
   page.classList.remove("loading");
   const rid = () => {
-    thread?.postMessage({ end: true });
+    if (moves) thread?.postMessage({ end: true });
+    else thread?.terminate(); // it has no picture yet
     thread = null;
     board.classList.remove("last");
     board.querySelector("canvas")?.remove();
