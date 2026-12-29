@@ -26,6 +26,7 @@ def main(back, cells, out):
     with open(cells) as f:                      # one memory cell, as yosys models it
         ram = re.search(r"^module SB_RAM40_4K\b.*?^endmodule", f.read(), re.S | re.M)[0]
     ram = re.sub(r"^\s*specify\b.*?^\s*endspecify", "", ram, flags=re.S | re.M)
+    ram = re.sub(r" `ICE40_DEFAULT_ASSIGNMENT_(0|1|V\(.*?\))", "", ram)        # icebox_vlog joins each pin
     join = ",\n      "
     with open(out, "w") as f:
         f.write(f"""`timescale 1ns / 1ps
