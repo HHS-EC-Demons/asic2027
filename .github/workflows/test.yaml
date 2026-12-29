@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       sets:
-        description: names of tests to run, also a name twice for random ones, or none for all
+        description: names of tests to run, also a name twice for random ones, none for all, or all but names with a minus before
       layout:
         description: run of gds.yaml whose finished gates take tests, or none for source
       corner:
@@ -39,7 +39,10 @@ jobs:
           LAYOUT: ${{ inputs.layout }}
         run: |
           cd test
+          LESS=$(printf '%s\n' $SETS | sed -n 's/^-//p')
+          SETS=$(printf '%s\n' $SETS | sed '/^-/d')
           [ -n "$SETS" ] || SETS=$(ls test*.py | sed 's/.py$//')
+          for less in $LESS; do SETS=$(printf '%s\n' $SETS | grep -vx "$less"); done
           # random programs need names inside our chip, which a layout has lost
           [ -z "$LAYOUT" ] || SETS=$(for s in $SETS; do grep -qE "import (fuzz|loose)" $s.py || echo $s; done)
           echo "sets=$(printf '%s\n' $SETS | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
