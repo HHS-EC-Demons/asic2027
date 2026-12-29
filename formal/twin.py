@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""proves that our chip in Hardcaml computes what our Verilog says, for any input and from any state
+"""proves our chip in Hardcaml computes what our Verilog says, for any input and from any state
 
 registers of both sides pair up by name and leave reset with one level, so equal next levels and equal
 outputs hold for any length of run
