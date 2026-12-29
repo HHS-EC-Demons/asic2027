@@ -244,9 +244,9 @@ class Rules:
         for name in (*(f"u_core.last_tid[{i}]" for i in range(4)), "u_core.x_insn[26]"):
             flop = self.home[name]
             self.own[flop] = f"twin.{flop}.now"
-            net.last += 1
-            net.free[net.last] = self.own[flop], 0
-            agree.append(now.some(now.off(self.now[flop]), net.add([net.flops[flop].q, net.last], 0b1001)))
+            its = net.last = net.last + 1
+            net.free[its] = self.own[flop], 0
+            agree.append(now.some(now.off(self.now[flop]), net.add([net.flops[flop].q, its], 0b1001)))
         self.true = now.both(self.usual, counted(now, slots), *agree)
         for name in net.outs:
             ram, _, pin = name.partition(".A_")
