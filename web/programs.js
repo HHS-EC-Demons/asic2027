@@ -23,6 +23,7 @@ const NEEDS = {
   "uart_guess.s": ["uart", ""],
   "uart_late.s": ["uart", ""],
   "uart_rx.s": ["uart", ""],
+  "uart_soon.s": ["uart", ""],
   "uart_tx.s": ["none", '"hello"'],
 };
 
