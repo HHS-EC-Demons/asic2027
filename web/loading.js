@@ -94,8 +94,8 @@ export async function build({ from, to, fov }, alone = false) {
     const canvas = document.createElement("canvas"), size = () => [canvas.clientWidth, canvas.clientHeight, Math.min(2, devicePixelRatio)];
     board.append(canvas);
     const narrow = () => isTall(innerWidth / innerHeight), [w, h, dots] = size(), tall = narrow(), u = Math.min(h, w / (tall ? 0.46 : 1.6)), rect = board.getBoundingClientRect(), text = word.getBoundingClientRect();
-    // our word as a picture, with room for whatever sticks out of its line
-    const pen = document.createElement("canvas").getContext("2d"), room = text.height * 0.25, sharp = dots * 2, style = getComputedStyle(word);
+    // our word as a picture, with room for whatever sticks out of its line, drawn in memory, since safari without a graphics card makes no picture of any other canvas
+    const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true }), room = text.height * 0.25, sharp = dots * 2, style = getComputedStyle(word);
     [pen.canvas.width, pen.canvas.height] = [text.width, text.height].map((n) => Math.ceil((n + room * 2) * sharp));
     pen.scale(sharp, sharp);
     Object.assign(pen, { font: style.font, letterSpacing: style.letterSpacing, fillStyle: "#fff" });
