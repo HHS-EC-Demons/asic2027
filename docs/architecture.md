@@ -92,6 +92,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | Two events in a burst | covers clock plus data, Manchester halves and bit center plus edge |
 | Edges sample one clock earlier | data may change on its own clock edge |
 | Three small memories | tape, program and data each need a port every clock |
+| No filter on our inputs | a filter would delay every answer, so a program adds one with `clean`, and only for a wire whose edges are slow |
 
 ## Checks
 
