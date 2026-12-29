@@ -1,14 +1,12 @@
 [tasks]
-prove slots4
-whole slots14
+prove slots14 always
+small slots4 always
 cover slots4
 hunt slots4
 
 [options]
-prove: mode prove
-prove: depth 3
-whole: mode prove
-whole: depth 3
+always: mode prove
+always: depth 3
 cover: mode cover
 cover: depth 40
 hunt: mode bmc
