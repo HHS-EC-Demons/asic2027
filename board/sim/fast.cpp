@@ -7,8 +7,11 @@
 // then come all bytes to send, and those not taken by our bridge until an answer is whole stay for a next task
 // last are two numbers for each change, a clock since our player began and four levels from then on
 // each answer is a number of bytes, a clock at which our player began, these bytes, and a clock for each of these
+// with LINE in its environment bytes reach our bridge one after another in 600 clocks each, as at 1 mbaud,
+// and all ends if one finds 2,000 others which wait there
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 #include "Vfast.h"
@@ -38,6 +41,8 @@ int main(int argc, char** argv) {
     top = new Vfast;
     top->own = 15;
     restart();
+    const bool line = getenv("LINE");
+    uint64_t due = 0;  // clock at which a byte on this line is through, or 0 while none is on its way
     uint32_t task[6], sent = 0, chance = 1;
     std::vector<uint8_t> in, out;
     std::vector<uint32_t> at;
@@ -63,7 +68,15 @@ int main(int argc, char** argv) {
         uint64_t end = 0, last = now;
         while (out.size() < want && now - last < 50000000) {
             top->in_v = sent < in.size() && top->ready;
-            if (top->in_v) top->in = in[sent++];
+            if (line && sent < in.size()) {
+                if (!due) due = now + 600;
+                if (now >= due && !top->ready) return fputs("our bridge has no room for a byte\n", stderr), 1;
+                top->in_v = now >= due;
+            }
+            if (top->in_v) {
+                top->in = in[sent++];
+                due = sent < in.size() ? now + 600 : 0;
+            }
             if (task[4] & 16) {
                 chance ^= chance << 13, chance ^= chance >> 17, chance ^= chance << 5;
                 top->late_rise = chance >> 7 & 3;
@@ -90,6 +103,7 @@ int main(int argc, char** argv) {
         if (size < want) {
             restart();
             sent = in.size();
+            due = 0;
         }
         fwrite(&size, 4, 1, stdout);
         fwrite(&went, 4, 1, stdout);
