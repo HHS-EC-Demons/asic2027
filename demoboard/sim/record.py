@@ -48,7 +48,7 @@ class Chip(chip.Chip):
 
 def tapes(c):
     """name of each tape and what runs for it"""
-    for one in first.CHECKS:
+    for one, _ in first.CHECKS:
         if one.__name__ not in ("names", "digits"):
             yield one.__name__, one
     with open("cases.json") as f:
