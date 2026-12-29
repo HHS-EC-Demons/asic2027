@@ -157,18 +157,19 @@ def usual(w, slots):
     b, both, some, off, among = w.bit, w.both, w.some, w.off, w.among
     c = "u_core."
     needs = lambda a, *more: some(off(a), both(*more))  # noqa: E731
+    x_copy, x_read = b(c + "x_copy"), both(b(c + "x_v"), b(c + "x_host"), off(b(c + "x_copy")))
     d_live = "0"
     out = [b("rst_s[0]"), b("rst_s[1]"),
-           needs(b(c + "d_copy"), b(c + "d_v"), b(c + "d_host")), needs(b(c + "x_copy"), b(c + "x_v"), b(c + "x_host")),
-           needs(b(c + "m_copy"), b(c + "m_v")), needs(b(c + "m_yv"), b(c + "m_v")),
-           # a read for a host or a copy goes down as a mov or an or
-           needs(both(b(c + "x_v"), b(c + "x_host")), among(c + "x_insn", 6, [0b010000, 0b010100], 26))]
+           needs(b(c + "d_copy"), b(c + "d_v"), b(c + "d_host")), needs(x_copy, b(c + "x_v"), b(c + "x_host")),
+           needs(b(c + "m_copy"), b(c + "m_v"), off(b(c + "m_mem"))), needs(b(c + "m_yv"), b(c + "m_v")),
+           # a copy goes down as a mov, and a read for a host as an or with 0
+           needs(x_copy, among(c + "x_insn", 6, [0b010000], 26)), needs(x_read, among(c + "x_insn", 6, [0b010100], 26))]
     for name in "last_tid", "d_tid", "x_tid", "m_tid", "from_tid":
         out.append(among(c + name, 4, range(slots)))
-    out.append(needs(both(b(c + "x_v"), b(c + "x_host"), off(b(c + "x_copy"))), *(off(b(f"{c}x_b[{i}]")) for i in range(16))))
+    out.append(needs(x_read, *(off(b(f"{c}x_b[{i}]")) for i in range(16))))
     for pair, dst in (1, 8), (7, 9):
         ends = among(c + "x_insn", 3, [pair]), among(c + "x_insn", 4, [dst], 21)
-        out.append(needs(both(b(c + "x_v"), b(c + "x_copy")), some(both(*ends), off(some(*ends)))))
+        out.append(needs(x_copy, some(both(*ends), off(some(*ends)))))
     out.append(some(b(c + "u_tape.on"), both(b(c + "u_tape.live"), off(b(c + "u_tape.marked")))))
     out += before(w, slots)
     for g in range(slots):
@@ -297,10 +298,10 @@ class Rules:
         out[x_v] |= out[x_copy]
         out[x_host] |= out[x_copy]
         out[m_v] |= out[m_copy] | out[at(c + "m_yv")]
-        for i, level in enumerate((0, 0, None, 0, 1, 0)):
+        out[at(c + "m_mem")] &= ~out[m_copy]
+        for i, level in enumerate((0, 0, ~out[x_copy], 0, EVERY, 0)):
             bit = at(f"{c}x_insn[{26 + i}]")
-            if level is not None:
-                out[bit] = out[bit] & ~out[x_host] | out[x_host] * level
+            out[bit] = out[bit] & ~out[x_host] | out[x_host] & level
         for i in range(16):
             out[at(f"{c}x_b[{i}]")] &= ~out[x_host] | out[x_copy]
         pair = [out[at(f"{c}x_insn[{i}]")] for i in range(3)]
