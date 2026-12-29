@@ -20,7 +20,7 @@ import line
 import readers
 
 MOST = 4096                     # entries our player holds
-FIRST = 13000                   # clocks of silence while our chip starts, then a case begins
+FIRST = 12921                   # clocks of silence, in which our chip starts 194 clocks before a case, as in our blind test
 PULL, SLOT = 15119, 3 * 601     # clocks until a first word is out, and from each to a next one
 MORE = 6000                     # a case goes on for so many clocks after its name in simulation
 TAIL = 78000                    # and words count for so many clocks after its last level
