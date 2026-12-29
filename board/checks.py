@@ -226,6 +226,8 @@ class Run:
         """a number in binary on four lamps, long enough for a camera above a public board, then all are dark"""
         self.log("lamps", n)
         for bits, seconds in ((n, 0.7), (0, 0.15)):
+            if self.board["name"] == "acorn":   # its lamps light at a low level, and its last one is right on a camera there
+                bits = sum((~bits >> 3 - i & 1) << i for i in range(4))
             for i in range(4):
                 self.b.say(bytes([ord("W"), LAMPS + i, line.SHOW["high" if bits >> i & 1 else "low"]]))
             if self.real:
