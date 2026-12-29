@@ -4,7 +4,8 @@
 python3 delays.py layout.sdf gate_level_netlist.v cells.v memories.v            # late delays
 python3 delays.py layout.sdf gate_level_netlist.v cells.v memories.v --early    # early ones
 
-writes delays.sdf for $sdf_annotate, and timed.v with cells, memories and gates, whose names match this file
+writes delays.sdf for $sdf_annotate, timed.v with cells, memories and gates, whose names match this file,
+and pins.csv with all delays from our clock to each output pin added up, so a test can see that none gets lost
 """
 
 import argparse
@@ -58,6 +59,35 @@ def read(lines, pick):
     return wires, cells, below
 
 
+def sums(gates, wires, cells):
+    """ns from a rising clock edge to a rise and a fall of each output pin whose register drives nothing but buffers"""
+    source, sinks, paths = {}, {}, {}
+    for (inst, _), ps in cells.items():
+        for (a, b), t in ps.items():
+            paths.setdefault((inst, b), {})[a.strip("()").split()[-1]] = t
+    for kind, inst, pins in re.findall(r"^\s*(\w+) (\w+) *\(([^;]*)\);", gates, re.M):
+        for port, net in re.findall(r"\.(\w+) *\(([^()]*)\)", pins):
+            if (inst, port) in paths:
+                source[net.strip()] = kind, inst, port
+            sinks[inst, port] = net.strip()
+
+    def back(net, to, edge):
+        """time at which one end of a net gets an edge, 0 for a rise and 1 for a fall"""
+        if net == "clk":
+            return wires.get(((None, "clk"), to), (0, 0))[edge]
+        kind, inst, out = source[net]
+        ways = {a: t for a, t in paths[inst, out].items() if a not in ("RESET_B", "SET_B", "GATE")}
+        (a, t), = ways.items()
+        before = 0 if a == "CLK" else edge ^ ("inv" in kind)
+        return back(sinks[inst, a], (inst, a), before) + t[edge] + wires.get(((inst, out), to), (0, 0))[edge]
+
+    for port in [f"{bus}[{i}]" for bus in ("uo_out", "uio_out", "uio_oe") for i in range(8)]:
+        try:
+            yield port, back(port, (None, port), 0), back(port, (None, port), 1)
+        except (KeyError, ValueError, TypeError):       # more than buffers on its way
+            continue
+
+
 def text(times):
     return " ".join("()" if t is None else f"({t:.3f})" for t in times)
 
@@ -103,6 +133,10 @@ def main():
             model = open(file).read().replace("1ns/10ps", "1ns/1ps")
             f.write(re.sub(r"assign +A_DOUT *= *dr_r", f"assign #{pick(memory, default=0):.3f} A_DOUT = dr_r", model) + "\n")
         f.write("`undef SYNTHESIS\n`timescale 1ns/1ps\n" + gates)
+
+    with open("pins.csv", "w") as f:
+        for port, rise, fall in sums(gates, wires, cells):
+            print(f"{port},{rise:.3f},{fall:.3f}", file=f)
 
     paths = [t for ps in cells.values() for ts in ps.values() for t in ts if t is not None]
     print(f"DELAYS {'early' if args.early else 'late'}, {len(there)} gates, {len(cells)} with {len(paths)} delays of {min(paths):.3f} to {max(paths):.3f} ns, "

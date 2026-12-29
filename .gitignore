@@ -15,6 +15,7 @@ test/slowed.v
 test/timed.v
 test/layout.sdf
 test/delays.sdf
+test/pins.csv
 __pycache__/
 board/build
 invented/obj/
