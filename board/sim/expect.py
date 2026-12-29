@@ -4,6 +4,8 @@
 
 usage expect.py part parts out.csv
       expect.py pins part parts out.csv, only answers which change with other delays of both real pins, beside those of lottery.csv
+      expect.py base part parts out.csv, first answers with usual delays of both real pins only
+      expect.py align, tells how long our chip hears silence before our levels begin
       expect.py table lottery.csv parts of all tasks
       expect.py check part parts, then delays of both real pins if not 01/01, or chance for a delay by chance of each edge
       expect.py again bench.log, plays levels which a board heard for each device whose answer differed, and compares words
@@ -11,6 +13,7 @@ usage expect.py part parts out.csv
 
 import collections
 import csv
+import math
 import multiprocessing
 import os
 import random
@@ -21,6 +24,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
+import cases  # noqa: E402
 import checks  # noqa: E402
 import line  # noqa: E402
 import lottery  # noqa: E402
@@ -100,16 +104,25 @@ class Board:
 
 
 def first(some):
-    """rows of one wave, first played until a name comes, then exactly as on a board, then once more with spoilt memory"""
-    whole = lottery.made([row | {"ms": ""} for row in some])
-    some = [row | {"ms": lottery.answer(case, board.play(case, stop=2 * lottery.SLOT))["ms"]} for row, case in zip(some, whole)]
+    """rows of one wave, levels end soon after a name, and one in eight plays once more with spoilt memory"""
     out = []
-    for row, case in zip(some, lottery.made(some)):
-        got = lottery.answer(case, board.play(case))
-        board.spoil(random.Random(f"{row}"))
-        spoilt = lottery.answer(case, board.play(case, back=9))
-        assert got["ms"] == row["ms"], (row, got)
-        out.append({k: row[k] for k in KEY} | {"pins": lottery.PINS[0], "spoilt": int(spoilt != got)} | got)
+    for row in some:
+        ms = ""
+        if row["ms"]:           # most names come in same slot as in our blind test, and else a whole play tells when
+            slot = math.ceil((float(row["ms"]) * 60000 - 192 + lottery.FIRST - lottery.PULL) / lottery.SLOT) + 1
+            ms = f"{(lottery.PULL + slot * lottery.SLOT - lottery.FIRST) / 60000:.3f}"
+        for _ in range(4):
+            case = lottery.made([row | {"ms": ms}])[0]
+            got = lottery.answer(case, board.play(case))
+            if got["ms"] == ms:
+                break
+            ms = "" if ms else got["ms"]
+        assert got["ms"] == ms, (row, got)
+        spoilt = ""
+        if int(row["seed"]) % 8 == 0:
+            board.spoil(random.Random(f"{row}"))
+            spoilt = int(lottery.answer(case, board.play(case, back=9)) != got)
+        out.append({k: row[k] for k in KEY} | {"pins": lottery.PINS[0], "spoilt": spoilt} | got)
     return out
 
 
@@ -159,6 +172,19 @@ def key(row):
     return tuple(row[k] for k in KEY)
 
 
+def close(row):
+    """whether changes less than 2 clocks apart lie before an end of a case, which our player moves apart"""
+    at, *_ = cases.case({"ethernet": "eth"}.get(row["kind"], row["kind"]), int(row["seed"]), row["start"] != "rest",
+                        row["free"] == "noise", 40, int(row["seed"]) % 2)
+    end, last = lottery.made([row])[0].clocks - lottery.FIRST, (-9, at[0][1] & 15)
+    for clock, level in at:
+        if clock < end and level & 15 != last[1]:
+            if clock - last[0] < 2:
+                return True
+            last = clock, level & 15
+    return False
+
+
 def table(out, files):
     """our file for a board, tables of what changed against our first result, and of what other delays of real pins change"""
     old, new, more = {key(r): r for r in lottery.rows(open(CASES).read())}, {}, collections.defaultdict(dict)
@@ -182,16 +208,19 @@ def table(out, files):
         was = collections.Counter(old[k]["verdict"].replace("undecided", "no name") for k in mine)
         cut = sum(short.get(k, 1e9) < 1e9 for k in mine)
         print(kind or "all", len(mine), *(now[v] for v in ("right", "no name", "wrong")), cut, *(was[v] for v in ("right", "no name", "wrong")))
-    print("\ncases with another verdict or name than before")
+    print("\ncases with another name than before, and why")
     why = collections.Counter()
     for k in old:
         r, o = new[k], old[k]
         if r["answer"] != o["answer"]:
-            late = not r["answer"] and bool(o["ms"]) and float(o["ms"]) * 60000 > short[k]
-            why[k[0], "cut at 4096 entries before a name came" if late else "other"] += 1
-            if not late:
-                print("other", *k, "now", r["verdict"], r["ms"], r["answer"], "before", o["verdict"], o["ms"], o["answer"])
-    print(dict(why))
+            cause = "cut" if not r["answer"] and o["ms"] and float(o["ms"]) * 60000 > short[k] else \
+                "late falls" if more[k].get("11/11", r)["answer"] == o["answer"] else "close edges" if close(r) else "other"
+            why[k[0], cause] += 1
+            if cause != "cut":
+                print(cause, *k, "now", r["verdict"], r["ms"], r["answer"], "before", o["verdict"], o["ms"], o["answer"])
+    for kind in kinds:
+        print(kind or "all", {c: n for c in ("cut", "late falls", "close edges", "other")
+                              if (n := sum(v for (w, x), v in why.items() if x == c and kind in (None, w)))})
     apart = sorted(float(r["ms"]) - float(old[k]["ms"]) for k, r in new.items() if r["answer"] and r["answer"] == old[k]["answer"])
     print("ms of a name against before", [round(apart[int(q * (len(apart) - 1))], 3) for q in (0, .01, .1, .5, .9, .99, 1)])
     print("\nkind, then cases whose words change with real pins", *lottery.PINS[1:], "and cases whose name changes with any")
@@ -241,7 +270,8 @@ def as_heard(case, heard, late, pins):
 
     clocks of our player count from there on, and our recorder began so many clocks sooner
     """
-    ours, theirs = lottery.edges(lottery.sent(case, pins, 9999)), lottery.edges(heard)
+    first = lottery.rest(case)
+    ours, theirs = lottery.edges(lottery.sent(case, pins, 9999), first), lottery.edges(heard, first)
     near = {(wire, v, t + late + d) for wire, one in enumerate(ours) for t, v in one for d in (-1, 0, 1)}
     assert 2 * sum((wire, v, t) in near for wire, two in enumerate(theirs) for t, v in two) > len(heard), "these are other levels"
     moves, every = collections.defaultdict(int), True
@@ -251,7 +281,7 @@ def as_heard(case, heard, late, pins):
         every &= not rest
         for clock, _ in [(t - late, v) for t, v in two] + rest:
             moves[clock] ^= 1 << wire
-    out, level = [], 15
+    out, level = [], first
     for clock in sorted(moves):
         level ^= moves[clock]
         out.append((clock, level))
@@ -260,8 +290,8 @@ def as_heard(case, heard, late, pins):
 
 def own(case, levels, late=0):
     """words of our chip, and what it heard, if exactly these levels come in, so pads and wires of a board play no part"""
-    board.port.own = [(t - late, v) for t, v in levels]
-    return board.play(case, own=True), lottery.heard(board.recorded())
+    board.port.own = [(0, lottery.rest(case))] + [(t - late, v) for t, v in levels]
+    return board.play(case, own=True), lottery.heard(board.recorded(), lottery.rest(case))
 
 
 def again(path):
@@ -278,7 +308,7 @@ def again(path):
              "second": re.findall(rf"{begin}once more {name} words (.*?) ?levels (.*)$", log, re.M)}
     # levels as sent must give what our player gives, and first plays of both show clocks between player, recorder and pins
     case = lottery.made([next(iter(rows.values()))])[0]
-    levels, usual = lottery.sent(case, pins, 9999), (board.play(case, pins), lottery.heard(board.recorded()))
+    levels, usual = lottery.sent(case, pins, 9999), (board.play(case, pins), lottery.heard(board.recorded(), lottery.rest(case)))
     recorder, late = usual[1][0][0] - levels[0][0], own(case, levels)[1][0][0] - usual[1][0][0]
     assert own(case, levels, late) == usual, late
     bad = 0
@@ -302,6 +332,16 @@ def again(path):
     return int(bad > 0)
 
 
+def align():
+    """words on our chip's tape until a first change 100 clocks after our levels begin"""
+    start()
+    holds = [(lottery.FIRST + 100, 15)] + [(100, 15 * (i % 2)) for i in range(8)]
+    case = lottery.Case({}, None, [0, 1, 2, 3], b"".join((hold << 4 | level).to_bytes(3, "big") for hold, level in holds), lottery.FIRST + 900, "")
+    board.play(case, "11/11")
+    board.b.stop()
+    print("tape", *(f"{w or 0:x}" for w in board.b.read(0x200, 12)))
+
+
 def look(n):
     """some cases with a few of their clocks, to set those of lottery.py"""
     start()
@@ -315,6 +355,8 @@ if __name__ == "__main__":
     what, *more = sys.argv[1:]
     if what == "look":
         look(int(more[0]))
+    elif what == "align":
+        align()
     elif what == "check":
         sys.exit(whole(int(more[0]), int(more[1]), more[2] if more[2:] else lottery.PINS[0]))
     elif what == "again":
@@ -323,5 +365,7 @@ if __name__ == "__main__":
         table(more[0], more[1:])
     elif what == "pins":
         play(others, lottery.rows(checks.asset("lottery.csv").decode()), int(more[0]), int(more[1]), more[2])
+    elif what == "base":
+        play(first, lottery.rows(open(CASES).read()), int(more[0]), int(more[1]), more[2])
     else:
         play(every, lottery.rows(open(CASES).read()), int(what), int(more[0]), more[1])
