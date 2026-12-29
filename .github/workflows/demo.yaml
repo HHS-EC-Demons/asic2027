@@ -1,0 +1,81 @@
+name: demo
+
+on:
+  push:
+    branches:
+      - demo
+    paths:
+      - web/demo/**
+      - .github/workflows/demo.yaml
+  workflow_dispatch:
+    inputs:
+      site:
+        description: page run to film
+
+env:
+  PLAYWRIGHT: 1.66.1
+  SITE: ${{ inputs.site || '52508960698' }} # page run which this film shows
+  PARTS: 8
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  # no machine here has a graphics card, so each draws one part of our film
+  film:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: gh run download $SITE -n site -D site
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ env.PLAYWRIGHT }}-${{ runner.os }}
+      - name: get ffmpeg and chromium
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -qy ffmpeg > /dev/null
+          web/test/browser.sh
+      - run: node web/demo/film.mjs part ${{ matrix.part }} $PARTS part_${{ matrix.part }}.mp4
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part_${{ matrix.part }}
+          path: part_${{ matrix.part }}.mp4
+          retention-days: 7
+
+  join:
+    needs: film
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part_*
+          merge-multiple: true
+      - name: join all parts
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -qy ffmpeg > /dev/null
+          for i in $(seq 0 $((PARTS - 1))); do echo "file part_$i.mp4"; done > parts.txt
+          how="-preset slow -pix_fmt yuv420p -colorspace bt709 -color_primaries bt709 -color_trc bt709 -movflags +faststart -an"
+          ffmpeg -y -loglevel error -f concat -i parts.txt -c:v libx264 -crf 21 $how demo.mp4
+          ffmpeg -y -loglevel error -i demo.mp4 -vf scale=1280:-2:flags=lanczos -c:v libx264 -crf 24 $how demo-small.mp4
+          ffmpeg -y -loglevel error -ss 27 -i demo.mp4 -frames:v 1 -q:v 3 demo.jpg
+          ls -l demo*
+          ffprobe -v error -count_frames -select_streams v -show_entries stream=width,height,avg_frame_rate,nb_read_frames,duration -of default=nw=1 demo.mp4
+          ffmpeg -y -loglevel error -i demo-small.mp4 -vf "fps=1/2,scale=320:-2,tile=5x4" -frames:v 1 -q:v 5 sheet.jpg
+          echo "PICTURE sheet.jpg $(base64 -w0 sheet.jpg)"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: demo
+          path: demo*
+          retention-days: 90
