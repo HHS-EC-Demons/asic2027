@@ -27,6 +27,7 @@
 .word RATES 65 130 260 521 1042 1563 3125 6250
 .equ PINS 44
 .word PINS T0|T0<<5 T1|T1<<5 T2|T2<<5 T3|T3<<5
+.equ REST 6000          # so much silence at most goes on tape before a first edge
 .equ BELOW 0            # ink below each row, tables above are free once a drawing comes
 .equ DOTS 16            # 16 rows
 .equ ABOVE 32
@@ -69,9 +70,18 @@
 .word 420 0x1711 0x41af 0x118a 0x9f56 0x1111 0xff94 0x1111 0xf2af 0xa764 0xb13b 0x146a 0xaf81
 .word 436 0x116a 0x1147 0x1112 0xfc11 0xc811 0x11ff 0x76aa 0xb611 0xfc61 0x9adc 0x6696 0x1cca
 
-        mode tape
-        mov y, 0
-fresh:  mark uio0
+fresh:  mode tape limit
+        mark uio0
+        mov h, fresh            # all wires were silent, so mark a new moment
+        mov q, REST
+        mov y, -1               # no round yet
+        do 1 { now: }
+        fork 4
+        mov z, x
+        ld pins, [z+PINS]
+        do 1 { edge: }          # a first wire moves
+        cut
+        jmp next
 round:  guard off
         do 1 { now: }           # time counts from here
         mov h, next
@@ -178,7 +188,7 @@ slow:   st x, [my+1]
         jmp byte
 faster: idle                    # drops a byte whose stop bit was wrong
         ld x, [my+1]
-        beq x, 0, none
+        beq x, 0, fresh
         sub x, 1
         jmp slow
 pace:   ld p, [z+RATES]         # samples at 5 and 10 sixteenths of a bit, so 3 bits in one show
@@ -519,9 +529,7 @@ home:   mov x, id               # goes on in slot 0, so copy x of a fork gets sl
 there:  jr p
 
 next:   add y, 1
-        beq y, 11, none
+        beq y, 11, fresh        # no guess fits, so record afresh
         mov h, fresh
         rewind 8
         jmp round
-none:   mov y, 0                # no guess fits, record afresh
-        jmp fresh

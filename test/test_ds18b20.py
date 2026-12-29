@@ -5,12 +5,15 @@ import cocotb
 import onewire
 from chip import fresh
 from pulse import Line
+from spikes import Spikes
 
 ROM = onewire.rom(0x28, 0x0000B4C5D6E7)
 
 
-async def setup(dut, temp=0x0191, **k):
+async def setup(dut, temp=0x0191, spikes=0, **k):
     c = await fresh(dut)
+    if spikes:
+        Spikes(c, (0,), spikes)
     await c.frame(0xA, addr=2, words=[0x8C, 0])     # dallas crc
     line = Line(c)
     await c.run("ds18b20")
@@ -19,8 +22,9 @@ async def setup(dut, temp=0x0191, **k):
 
 
 @cocotb.test()
-async def shortest_slots(dut):
-    c, line, m = await setup(dut, one=1, zero=60, slot=61)
+@cocotb.parametrize(spikes=[0, 1])
+async def shortest_slots(dut, spikes):
+    c, line, m = await setup(dut, spikes=spikes, one=1, zero=60, slot=61)
     assert await m.reset()
     await m.write([0x33])
     assert await m.read(8) == ROM
@@ -40,8 +44,9 @@ async def shortest_slots(dut):
 
 
 @cocotb.test()
-async def longest_slots(dut):
-    c, line, m = await setup(dut, one=14, zero=120, slot=121)
+@cocotb.parametrize(spikes=[0, 2])
+async def longest_slots(dut, spikes):
+    c, line, m = await setup(dut, spikes=spikes, one=14, zero=120, slot=121)
     await convert(c, m)
     assert await m.read(2) == [0x91, 0x01]
 
