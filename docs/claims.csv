@@ -172,3 +172,7 @@ architecture.md,Any UART format goes out at 15 Mbaud and comes in at 7.5 Mbaud,5
 architecture.md,Any UART format goes out at 15 Mbaud and comes in at 7.5 Mbaud,52477251367,^rates,find,"uart receive,14 bytes with no gap from senders 3% off in any format,Mbaud,8,[\d.]+,(\d\.\d)\d+,0,\d,1,",
 architecture.md,SPI runs at 30 MHz as a controller and answers fast reads at 18 MHz,52477251367,^table$,find,^\| spi controller \| (\d+) MHz,
 architecture.md,SPI runs at 30 MHz as a controller and answers fast reads at 18 MHz,52477251367,^table$,find,^\| spi target \| (\d+) MHz,
+mistakes.md,8 of 14 drawings on a real board got no answer,bench/bench_acorn_20261229_053534.log,,count,\[digits\] digits .* said None,
+mistakes.md,8 of 14 drawings on a real board got no answer,bench/bench_acorn_20261229_053534.log,,count,\[digits\] digits .* said ,
+mistakes.md,"7 of 308 recordings got a right wire and a right rate for a UART, but upside down",52463446788,^table$,count,^WRONG \|.*\| uart \| wire.* turned \|,
+mistakes.md,"Our compiler got 3 of 1,000 protocols wrong",52303448048,^table$,find,^\| all \| \d+ \| \d+ \| (\d+) \|,
