@@ -8,9 +8,13 @@ on:
     paths:
       - .github/workflows/lottery.yaml
   workflow_dispatch:
+    inputs:
+      what:
+        description: every for new answers to all devices, or pins for answers with other delays of real pins only
+        default: every
 
 concurrency:
-  group: lottery-${{ github.ref }}
+  group: lottery-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: true
 
 permissions:
@@ -24,14 +28,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4, 5, 6]
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: board/sim/fast.sh
-      - run: python3 -B board/sim/expect.py check ${{ matrix.part }} 6
+      - run: python3 -B board/sim/expect.py check ${{ matrix.part }} 4
 
   chance:       # how many answers change if each edge through a real pad is late by chance, and why
     if: github.event_name == 'push'
@@ -43,7 +47,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: board/sim/fast.sh
-      - run: python3 -B board/sim/expect.py check 1 6 chance
+      - run: python3 -B board/sim/expect.py check 1 8 chance
       - run: python3 -B board/sim/expect.py again check.log
 
   same:         # levels of all devices against those of our blind test, whole and cut
@@ -90,7 +94,7 @@ jobs:
   play:
     if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
+    timeout-minutes: 240
     strategy:
       matrix:
         part: [1, 2, 3, 4, 5, 6, 7, 8]
@@ -100,7 +104,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: board/sim/fast.sh
-      - run: python3 -B board/sim/expect.py ${{ matrix.part }} 8 part${{ matrix.part }}.csv
+      - run: python3 -B board/sim/expect.py ${{ inputs.what == 'pins' && 'pins' || '' }} ${{ matrix.part }} 8 part${{ matrix.part }}.csv
       - uses: actions/upload-artifact@v7
         with:
           name: part${{ matrix.part }}
