@@ -24,6 +24,7 @@ const ARRIVING = 2, CLOSE = 3, NAMING = 4, ANSWER = 5, REAL = 6, END = 7;
 const [OUT, SEE, TRUE] = [NAMING, ANSWER, REAL].map((scene) => WAY.indexOf(scene)); // stops where our camera has left our chip's inside, where it sees an answer, and a real board
 const STAY = 2.4; // seconds our film shows an answer
 const ON = 0.1; // light of our answer goes along with whoever has scrolled more than this part of its way
+const RUNS = 0.45, EDGE = 0.25; // seconds light of a next drawing runs over our wires before its first dot leaves these, and until it is at our chip's edge
 const BACK = 1; // a phone sees little to each side, so halfway to and from a second board our camera is this much further away
 const BOARD = 8.2; // last part of an answer's way over its wires, from our chip's edge on
 
@@ -214,7 +215,8 @@ export class Stage extends Room {
     const quiet = story && !this.film ? clamp((story.end - t) / 0.2) : 1; // a loop ends in a short fade
     signals.shared.head.value = this.light += dt * this.flow * 32;
     const run = (s) => 5.8 * part(s, 0, 1.3) + signals.in.far * part(s, 1.3, 1.9);
-    signals.in.front.value = run(t - SENT - 0.1);
+    const [again] = story && !this.film && WAY[this.spot()] === ARRIVING ? this.span(ARRIVING) : [-Infinity]; // light runs in anew for each round
+    signals.in.front.value = run(Math.min(t - SENT - 0.1, 0.55 + (t - again) * 3));
     signals.in.back.value = lid && t < story?.done ? run(t - story.whole + FLY + 1.4) : 0; // on our open chip light leaves its wires with our last dot
     signals.in.power.value = (story || this.heard) && t > SENT ? quiet : 0;
     signals.out.front.value = story?.found ? (signals.out.far - BOARD) * part(t, story.leave, story.leave + 0.65) + (BOARD + 1.2) * part(t, story.leave + 0.65, story.land - 0.15) : 0;
@@ -234,7 +236,7 @@ export class Stage extends Room {
     const out = story && free && (which === ANSWER ? t < leave + LEAVES + 0.3 : [ARRIVING, NAMING].includes(which)) && (this.film || this.far > CLEAR);
     this.raised = clamp(this.raised + (out ? pace : -pace) / RAISE);
     this.aside = clamp(this.aside + ([NAMING, ANSWER].includes(which) ? pace : -pace) / GLIDE);
-    signs.act({ up: ease(this.raised), side: ease(this.aside), open, goes }, story, t);
+    signs.act({ up: ease(this.raised), side: ease(this.aside), open, goes, ends: story && !this.film && which === ARRIVING ? this.span(which)[1] : Infinity }, story, t);
     // no window shows our second board while our camera is inside our chip, so it comes and goes there
     this.real.act(pace, which === REAL && !this.shut, which >= NAMING || this.real.group.visible && camera.position.x > 8, this.calm);
     const front = !this.film && this.scroll > stops[TRUE] + 1; // our last view is from our board's front in any window
@@ -280,7 +282,7 @@ export class Stage extends Room {
   // part of our story each scene repeats, from where to where, and a moment at which it stays once nobody moves anything
   span(scene) {
     const { whole, name, named, leave, done, end } = this.story, still = done + 1;
-    return [[0, end, still], [0, LANDS, LANDS], [LANDS - 0.6, whole + 1.4, LANDS + 2], [whole, name - 0.2, whole + 0.5],
+    return [[0, end, still], [0, LANDS, LANDS], [LANDS - FLY - RUNS, whole + 1.4, LANDS + 2], [whole, name - 0.2, whole + 0.5],
       [name - 0.1, leave + 1.2, named + 0.9], [0, still, still], [0, still, still], [0, end, still]][scene];
   }
 
@@ -312,7 +314,7 @@ export class Stage extends Room {
       else this.t = Math.max(leave, before - dt * 2);
       return;
     }
-    if (scene === ARRIVING && !this.raised) this.t = from; // a drawing starts to come in once our chip is open
+    if (scene === ARRIVING && !this.raised) this.t = from + EDGE; // a drawing starts to come in once our chip is open, light of its wires is there already
     if (scene === ANSWER && this.at > spot && this.known) this.t = best; // whoever comes back up finds our answer still there
     this.at = spot;
     if (!scene && this.waits && before <= DRAWN) { // a visitor may go on with a drawing
