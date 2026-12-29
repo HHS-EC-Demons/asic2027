@@ -98,3 +98,78 @@ const FRAGMENT = `#version 300 es
     own = own * gain / (1.0 + (gain - 1.0) * most) + light.rgb; // and a bright one stays as bright
     ink = vec4(part > 1.5 ? own * kind.z : mix(page, own, kind.z), 1.0) * cover; // neighbours overlap, so a faint one is dark and never clear
   }`;
+const unit = (v) => { const l = Math.hypot(...v); return v.map((n) => n / l); };
+const cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
+// a camera's own sides, right, up and forward, column after column
+function sides(from, to) {
+  const way = unit(to.map((v, i) => v - from[i])), side = unit([-way[2], 0, way[0]]);
+  return [...side, ...cross(side, way), ...way];
+}
+
+export class Grains {
+  // view is a page's first camera, with a box where our picture lies, in parts of a window's height from its middle on
+  constructor(canvas, { sheet, view, tall, hurry = 1 }) {
+    Object.assign(this, { view, tall, hurry, time: 0, share: 0, here: 0, reached: new Float32Array(STEPS + 1).fill(1e3), late: 0, end: 0, rested: false, done: false });
+    this.reached[0] = -9;
+    const gl = this.gl = canvas.getContext("webgl2", { antialias: false });
+    this.cloud = this.program(VERTEX, FRAGMENT);
+    this.sheet = this.picture(sheet);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    this.sort(sheet);
+  }
+
+  // most of our picture is bare dark, so only grains with something on them get drawn, and first come those at an edge
+  sort(sheet) {
+    const { gl } = this, { width, height } = sheet, [cols, rows] = this.grid = [Math.floor(width / 3), height / 7], pen = new OffscreenCanvas(width, height).getContext("2d");
+    pen.drawImage(sheet, 0, 0);
+    const { data } = pen.getImageData(0, 0, width, height), at = (x, y, part = 0) => data[(y * width + x) * 4 + part], edge = [], some = [];
+    const high = (i, j) => (at(clamp(i, 0, cols - 1), clamp(j, 0, rows - 1) + 6 * rows) / 255) ** 2 * HIGH;
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) {
+      const x = 3 * i + 1, y = 3 * j + 1;
+      if (at(x, y + 3 * rows, 3) < 4 && PAGE.every((v, part) => Math.abs(at(x, y, part) - v * 255) < 3)) continue;
+      const here = high(i, j), step = Math.max(Math.abs(high(i - 2, j) - here), Math.abs(high(i + 2, j) - here), Math.abs(high(i, j - 2) - here), Math.abs(high(i, j + 2) - here));
+      some.push(j * cols + i);
+      if (step > 0.05 && step < 1) edge.push(j * cols + i);
+    }
+    this.count = [some.length, edge.length];
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array([...some, ...edge]), gl.STATIC_DRAW);
+  }
+
+  program(...texts) {
+    const { gl } = this, program = gl.createProgram(), at = {};
+    for (const [i, text] of texts.entries()) {
+      const shader = gl.createShader(i ? gl.FRAGMENT_SHADER : gl.VERTEX_SHADER);
+      gl.shaderSource(shader, text);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getAttachedShaders(program).map((s) => gl.getShaderInfoLog(s)).join() + gl.getProgramInfoLog(program));
+    for (let i = gl.getProgramParameter(program, gl.ACTIVE_UNIFORMS) - 1; i >= 0; i--) {
+      const { name } = gl.getActiveUniform(program, i);
+      at[name.replace("[0]", "")] = gl.getUniformLocation(program, name);
+    }
+    return { program, at };
+  }
+
+  picture(from) {
+    const { gl } = this, map = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, map);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return map;
+  }
+
+  resize(w, h, dots) {
+    const { gl } = this, { canvas } = gl;
+    canvas.width = Math.round(w * dots);
+    canvas.height = Math.round(h * dots);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    this.size = [w, h, dots];
+  }
+}
