@@ -3,14 +3,18 @@
 
 python3 signals/fresh.py look list.csv --out names.csv      # names and rates in each file, plays nothing
 python3 signals/fresh.py solve kinds.csv --out truth.csv    # wires and rate by sigrok decoders, plays nothing
+python3 signals/fresh.py play truth.csv --out part.csv      # plays each file to our chip
+python3 signals/fresh.py table part*.csv
 """
 
 import argparse
+import collections
 import concurrent.futures
 import csv
 import hashlib
 import os
 import pathlib
+import statistics
 import sys
 import time
 import urllib.parse
@@ -23,6 +27,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import causes  # noqa: E402
 import choose  # noqa: E402
 import judge  # noqa: E402
+import readers  # noqa: E402
 import records  # noqa: E402
 import replay  # noqa: E402
 import solve  # noqa: E402
@@ -145,24 +150,69 @@ def case(line):
     return choose.Case(place(line), line["kind"], decoder, pairs(line["wires"]), options, line["found"])
 
 
+def play(job):
+    line, args = job
+    try:
+        fetch(line, args.files[0])
+        said = case(line)
+        out = {**line, **replay.one(args, said), "path": line["path"]}
+        if said.kind == "uart":
+            out["row"] = "uart" if all(causes.known(said, False)) else "uart at another rate or word length"
+        return out
+    except Exception as e:
+        return {**line, "group": "failed", "answer": f"{type(e).__name__} {e}"[:200]}
+
+
+def table(rows):
+    """a line for each protocol, then each wrong name"""
+    by = collections.defaultdict(list)
+    for r in rows:
+        if not r["group"]:
+            by[r["row"] if r["row"] != "other protocols" else r["kind"]].append(r)
+    order = readers.Nine.kinds
+    keys = sorted(by, key=lambda k: (order.index(k) if k in order else 9, k))
+    lines = []
+    for name, some in [*((k, by[k]) for k in keys), ("all nine", [r for k in order for r in by[k]]),
+                       ("all others", [r for k in keys if k not in order for r in by[k]])]:
+        n = collections.Counter(r["verdict"] for r in some)
+        full = [r for r in some if r["enough"] == "yes"]
+        good = [r for r in some if r["verdict"] == "right"]
+        whole = [r for r in good if int(r["sent"] or 0) and not any(int(r[k] or 0) for k in ("missing", "wrong", "extra"))]
+        lines.append(["FRESH", name, len({r["repository"] for r in some}), len(some), n["right"], n["wrong"], n["undecided"], len(full),
+                      sum(r["verdict"] == "right" for r in full), sum(r["verdict"] == "wrong" for r in full),
+                      f"{statistics.median(float(r['ms']) for r in good):.3g} ms" if good else "", len(whole)])
+    replay.grid(["", "traffic", "repositories", "recordings", "right", "wrong", "no name", "hold enough", "of these right", "of these wrong",
+                 "middle time", "every word right"], lines)
+    for r in rows:
+        if r["verdict"] == "wrong" and not r["group"]:
+            print("WRONG", r["repository"], r["path"], r["kind"], r["wires"], r["options"], r["pads"], r["answer"], r["ms"], r["said"], sep=" | ")
+    print("left out", dict(collections.Counter(r["group"] for r in rows if r["group"])))
+
+
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("what", choices=["look", "solve"])
-    p.add_argument("list")
+    p.add_argument("what", choices=["look", "solve", "play", "table"])
+    p.add_argument("list", nargs="+")
     p.add_argument("--files", default="files")
     p.add_argument("--part", default="1/1")
-    p.add_argument("--out", required=True)
+    p.add_argument("--out", default=os.devnull)
     args = p.parse_args()
+    if args.what == "table":
+        return table([r for f in args.list for r in csv.DictReader(open(f))])
     pathlib.Path(args.files).mkdir(exist_ok=True)
     part, parts = map(int, args.part.split("/"))
-    lines = list(csv.DictReader(open(args.list)))[part - 1::parts]
-    more = {"look": ["rate", "samples", "data", "wires"], "solve": FOUND}[args.what]
+    lines = list(csv.DictReader(open(args.list[0])))[part - 1::parts]
+    more = {"look": ["rate", "samples", "data", "wires"], "solve": FOUND, "play": replay.FIELDS}[args.what]
     fields = list(dict.fromkeys([*lines[0], *more]))
     todo = [(line, args.files) for line in lines]
+    if args.what == "play":
+        how = argparse.Namespace(files=[args.files], reader="nine", program=None, seed="1", damage="none", after=2.0, rest=0.1, look=False,
+                                 play=str(replay.HERE / "obj" / "play"), kept=str(replay.HERE / "obj" / "kept"))
+        todo = [(line, how) for line in lines]
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool, open(args.out, "w") as f:
         file = csv.DictWriter(f, fields, restval="", lineterminator="\n", extrasaction="ignore")
         file.writeheader()
-        for out in pool.map({"look": look, "solve": find}[args.what], todo):
+        for out in pool.map({"look": look, "solve": find, "play": play}[args.what], todo):
             file.writerow(out)
             f.flush()
 
