@@ -63,7 +63,7 @@ module core #(
 
   // ---- thread slots ----
   wire [N-1:0] alive, solo, refute, die, elig, run, rf, late, seen, hold, taped, pin_ok;
-  wire [N-1:0] act = solo & (~taped | {N{t_live}});
+  wire [N-1:0] act = ~taped | {N{t_live}};
   wire [N*4-1:0] roots;
   wire [N*2-1:0] hs;
   wire [N*9-1:0] pcs;
