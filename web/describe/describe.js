@@ -878,3 +878,108 @@ function pulses(m) {
 }
 
 // a thread of its own drives clock and select
+function clock(m) {
+  const { s, code: c } = m;
+  if (c.T < 14) stop(`too fast, a clock lasts ${c.T} clocks of our chip and our program needs 14`);
+  const [first, second] = s.rest ? ["c0", "c1"] : ["c1", "c0"], [high, lead, lag] = s.select ?? [false, 1, 1];
+  const [on, off] = high ? ["d1", "d0"] : ["d0", "d1"];
+  m.label("clock", "a thread of its own");
+  m.wire({ ck: m.wired("uio", "clock"), out: s.select ? m.wired("uio", "select") : "" });
+  m.mode();
+  m.drive(`do 1 { now: ${off} ${second} }`, null);
+  m.label("ticks");
+  m.noted("pull y, 4", "clocks of one exchange");
+  m.drive(`do 1 { now: ${on} }`, null);
+  m.pause(max(lead * c.t, 40));
+  m.set("p", c.T - floor(c.T / 2));
+  m.set("q", floor(c.T / 2));
+  m.op("mov io, zero");
+  m.drive(`do 1 stream now { p: ${first} ${high ? "putn" : "put"} ; q: ${second} }`, null, { note: "put keeps select" });
+  m.lines.push("more:");
+  m.op("dec y, feed", "sync");
+  m.pause(max(lag * c.t, 20), off);
+  m.pause(s.gap * c.t);
+  m.op("push 5, zero", "jmp ticks");
+  m.lines.push("feed:");
+  m.noted("mov io, zero", "one word is one clock");
+  m.op("jmp more");
+}
+
+// a controller gets an answer, off tells how far its last event stands behind a last bit
+function hearReply(m, off) {
+  const { s, code: c } = m, [a, b] = s.after, clocks = s.code === "clock";
+  let n = 1;
+  m.op("mark uio0"); // play starts anew from here
+  m.path.push({ kind: "turn", first: clocks ? c.T : (a - 0.25) * c.t - off });
+  m.op(`rewind ${m.speed}`, "mode tape");
+  m.have.mode = "tape";
+  if (clocks) {
+    m.broken("broken");
+    m.wire({ in: c.hearOn, ck: c.watch });
+    c.lead(null);
+    for (const k of chunks(max(a - 1, 0))) m.hear(`do ${k} { ${c.take}: }`, k * c.t);
+  } else {
+    const window = (b + 1) * c.t + c.late - off;
+    n = ceil(window / WINDOW);
+    m.wire({ in: c.hearOn, ck: c.hearOn });
+    m.mode(...c.rx(c.nrz(), c.low));
+    c.settle();
+    if (n > 1) {
+      m.op(`mov z, ${n}`);
+      m.broken("again");
+    } else m.broken("none");
+    m.mode(...c.rx([...c.nrz(), "limit"], c.low));
+    m.set("q", round(window / n));
+    m.lines.push("wait:");
+    if (!c.first) m.op("mark uio0"); // looks once more from here, now for bits
+    m.hear(`do 1 { ${c.first ?? "fall"}: }`, (a + b) / 2 * c.t, true);
+    m.broken("broken");
+    if (!c.first) {
+      m.op(`rewind ${m.speed}`);
+      m.hear("do 1 { now: }", 1);
+    }
+    c.lead(min(round(window / n) + 1000, 65000));
+    c.body();
+  }
+  m.take(s.reply, m.back);
+  c.finish();
+  if (s.select && c.tail > c.t) { // a frame ends well after its last sample
+    const parts = ceil(c.tail / WINDOW);
+    m.set("p", round(c.tail / parts));
+    m.hear(`do ${parts} { p: }`, c.tail);
+  }
+  m.mode(); // a slow host stops no time on tape
+  m.noted("push 1, zero", "a good answer, its values follow");
+  m.path.push({ kind: "push" });
+  m.tell(s.reply);
+  m.op("jmp over");
+  m.path.push({ kind: "end" });
+  if (!clocks) {
+    if (n > 1) {
+      m.label("again");
+      m.op("dec z, wait");
+    }
+    m.label("none", "no answer");
+    m.op("mov y, 2", "push 1, y", "jmp over");
+  }
+  m.label("broken", "a broken answer");
+  m.op("mov y, 1", "push 1, y");
+}
+
+// ---- time ----
+// when a second thread has made each word of an answer, in clocks since its start, and how long all takes
+function making(m, count) {
+  const made = new Map();
+  let took = 0;
+  const walk = (steps) => {
+    for (const step of steps) {
+      if (step.kind === "op") took += 3;
+      else if (step.kind === "made") made.set(step.field, [...(made.get(step.field) ?? []), took]);
+      else if (step.kind === "loop") for (let i = m.s.words(step.field, count) - step.first; i > 0; i--) walk(step.steps);
+    }
+  };
+  walk(m.side);
+  return { made, took };
+}
+
+// walks steps of two frames in a row, stops where our program comes late
