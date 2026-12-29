@@ -132,6 +132,12 @@ def cases():
            r"uart-1: ([0-9A-F]{2})$", hexes(test_uart.sample(8, 14)))
     yield ("midi", "test_midi", "sends_song", 1e6, "uart:rx=uo0:baudrate=31250,midi",
            r"uart-1: ([0-9A-F]{2})$", hexes(song))
+    yield ("midi notes", "test_midi", "sends_song", 1e6, "uart:rx=uo0:baudrate=31250,midi",
+           "midi-1: (Channel \\d+: (?:note|pitch).*)", [
+               "Channel 1: note on (note = 60 'C4', velocity = 100)",
+               "Channel 1: note off (note = 62 'D4', velocity = 0)",
+               "Channel 1: note on (note = 0 'C-1', velocity = 101)",
+               "Channel 1: pitch bend change 0x01 0x7f (16257)"])
     first, second = test_sbus.sticks(9), test_sbus.sticks(10)
     yield ("sbus", "test_sbus", "sends_frames", 2e6,
            "uart:rx=uo0:baudrate=100000:parity=even:stop_bits=2:invert_rx=yes,sbus_futaba",
