@@ -44,6 +44,21 @@ def message(text):
     return parts
 
 
+def block(size, places):
+    """memory of a part in hex, 0 where nothing else is said"""
+    b = bytearray(size)
+    for at, v in places.items():
+        v = v if isinstance(v, bytes) else bytes.fromhex(v)
+        b[at:at + len(v)] = v
+    return b
+
+
+def summed(b, first, last):
+    """fills in a sum of bytes, as plugs in a rack have"""
+    b[last] = sum(b[first:last]) & 255
+    return b
+
+
 SPI = {
     # 12 bit converter with outputs of 1 mV a step
     "ad5626": Spi([
@@ -221,6 +236,20 @@ SPI = {
     ], turned=True),
 }
 
+MONITOR = block(128, {
+    0: "00 ff ff ff ff ff ff 00", 8: "63 3a 34 12 01 00 00 00 34 24 01 03",
+    20: "80 30 1b 78 0a", 25: "ee 91 a3 54 4c 99 26 0f 50 54", 35: "21 08 00", 38: "01 " * 16,
+    54: "02 3a 80 18 71 38 2d 40 58 2c 45 00 e0 0e 11 00 00 1e",
+    72: b"\0\0\0\xfc\0MADE UP FHD\n ", 90: b"\0\0\0\xff\0TEST0001\n    ", 108: b"\0\0\0\xfd\0;=BD\x0f\0\n      ",
+})
+MONITOR[127] = -sum(MONITOR) & 255
+
+PLUG = summed(summed(block(224, {
+    0: "06", 96: "28 80 00 00 00 00 15 b3 0b b8", 127: "01", 128: "06 90 07 40", 139: "80 63 6b 0a", 147: "40",
+    148: b"MADE UP OPTICS  ", 164: "f8", 168: b"XFP-10G-LR-TEST A1", 186: "66 58 0f a0 46", 192: "7d 96 af 00",
+    196: b"TEST0001        261229  ", 220: "08 60",
+}), 128, 191), 192, 223)
+
 I2C = {
     # thermometer, its decoder only knows reads of its first register
     "lm75": I2c([
@@ -290,4 +319,36 @@ I2C = {
         ("w3a 41 r3a 00 10", "1.4 Bstatus, 0 devices, depth 0, hdmi mode True"),
         ("w3a 50 r3a 04", "HDCP2"),
     ], khz=100),
+    # key chip, its answers carry a crc
+    "atsha204a": I2c([
+        ("w64 03 07 02 00 00 00 1e 2d", "Word addr: COMMAND", "Count: 7", "Opcode: Read", "Zone: CONFIG, Length: 4 bytes",
+         "Address: 00 00", "CRC: 1E 2D"),
+        ("r64 07 01 23 6b 1f 70 d4", "Count: 7", "Data: 01 23 6b 1f", "CRC: 70 D4"),
+        ("w64 03 07 1b 01 00 00 27 47", "Word addr: COMMAND", "Count: 7", "Opcode: Random", "Mode: 01", "Zero: 00 00",
+         "CRC: 27 47"),
+        ("r64 04 0f 23 42", "Count: 4", "Data: 0f", "CRC: 23 42", "Status: Execution error"),
+    ]),
+    # what a monitor tells about itself, here a made up one
+    "edid": I2c([
+        ("w50 00 r50 " + MONITOR.hex(" "), "Offset: 0", "Header pattern", "XYZ", "Product 0x1234", "Serial 1",
+         "Manufactured week 52, 2026", "Version 1", "Revision 3", "Physical size: 48x27cm", "Gamma: 2.20",
+         "Display type: RGB color", "Chromacity red: X 0.640, Y 0.330",
+         "Supported established modes: 640x480@60Hz, 800x600@60Hz, 1024x768@60Hz", "Pixel clock: 148.50 MHz",
+         "Horizontal active: 1920, blanking: 280", "Vertical active: 1080, blanking: 45", "Physical size: 480x270mm",
+         "MADE UP FHD", "TEST0001", "Maximum pixel clock: 150MHz", "Extensions present: 0",
+         f"Checksum: {MONITOR[127]} (OK)"),
+    ], said="(Offset: .*|Header pattern|XYZ|Product .*|Serial \\d+|Manufactured .*|Version .*|Revision .*|Physical size: .*"
+            "|Gamma: .*|Display type: .*|Chromacity red: .*|Supported established .*|Pixel clock: .*|.* active: .*"
+            "|MADE UP .*|TEST.*|Maximum pixel .*|Extensions .*|Checksum: .*)$", khz=100),
+    # plug for a 10 Gbit/s fibre, here a made up one
+    "xfp": I2c([
+        ("w50 00 r50 " + PLUG.hex(" "), "Module identifier: XFP", "Module temperature: 40.5 C",
+         "Measured TX output power: 0.56 mW", "Measured RX input power: 0.30 mW", "Module identifier: XFP",
+         "Extended id: Power level 3 module, CDR", "Connector: LC", "Transceiver compliance: 10GBASE-LR",
+         "Serial encoding support: 64B/66B", "Maximum bit rate: 10.700 GB/s", "Link length (SMF): 10 km",
+         "Vendor: MADE UP OPTICS", "Vendor part number: XFP-10G-LR-TEST", "Vendor revision: A1", "Wavelength: 1310 nm",
+         "Maximum case temperature: 70 C", "Max power dissipation: 2.500 W", "Vendor serial number: TEST0001",
+         "Manufacturing date: 2026-12-29"),
+    ], said="((?:Module .*|Measured .*|Extended id|Connector|Transceiver .*|Serial .*|Maximum .*|Link length .SMF.|Vendor.*"
+            "|Wavelength|Max power dissipation|Manufacturing date): .*)"),
 }
