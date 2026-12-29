@@ -17,9 +17,10 @@ import time
 
 NEAR = 1800                         # seconds in which somebody who left may come back
 AGAIN = 10                          # seconds until a second look, since a short command ends meanwhile
+SOON = 120                          # seconds after a start in which a computer still sets itself up
 NOTE = "/tmp/bench_ours"            # for each terminal of our own a line with its SSH_CONNECTION and seconds since 1970
 OURS = "bench"                      # all files we leave have names which begin so
-PROC, DEV = "/proc", "/dev"
+PROC, DEV, OVERLAYS = "/proc", "/dev", "/sys/kernel/config/device-tree/overlays"
 PLACES = ("/tmp", "/var/tmp", "~")
 WIRES = ("/dev/ttyAMA*", "/dev/gpiochip*", "/dev/i2c-*", "/dev/spidev*")
 TOOLS = {"openFPGALoader", "openocd", "dtoverlay", "dtparam", "flashrom"}
@@ -171,9 +172,19 @@ def overlays():
     return [(int(n), " ".join(words.split())) for n, words in re.findall(r"^(\d+):\s+(.*)$", text, re.M)]
 
 
+def early(number):
+    """true if this overlay came with a start of this computer, as one for a camera of a public bench does"""
+    for place in glob.glob(f"{OVERLAYS}/{number}_*"):
+        try:
+            return os.stat(place).st_mtime < time.time() - uptime() + SOON
+        except OSError:             # gone meanwhile
+            pass
+    return False
+
+
 def recent():
     """time of a newest file of somebody else, and one of our places which holds it"""
-    best, begin, boot = None, time.monotonic(), time.time() - uptime() + 120
+    best, begin, boot = None, time.monotonic(), time.time() - uptime() + SOON
     for place in map(os.path.expanduser, PLACES):
         for at, dirs, files in os.walk(place):
             top = at == place
@@ -248,7 +259,7 @@ def others(overlay=(), past=True):
         text = tool(["fuser", *files], 5, root=True, stderr=subprocess.DEVNULL)[1]
         held = [everybody[int(n)] for n in re.findall(rb"\d+", text) if int(n) in everybody]
         add("held", [q for q in held if q.person], "a wire")
-    if any(words not in overlay for _, words in overlays()):
+    if any(words not in overlay and not early(n) for n, words in overlays()):
         found.append(("an overlay of somebody else is loaded", []))
     left = gone(peers, notes) if past and not found else []
     if left:

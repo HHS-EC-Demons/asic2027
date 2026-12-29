@@ -214,10 +214,13 @@ def stamp(age):
     return time.strftime("%Y-%m-%dT%H:%M:%S+00:00", time.gmtime(time.time() - age))
 
 
-def computer(where, programs, links=(), holds=(), overlays=(), files=(), typed=(), journal=(), pages=()):
-    """programs, ssh connections, open wires, overlays, changed files and logins as look.py finds these on a bench"""
+def computer(where, programs, links=(), holds=(), overlays=(), files=(), typed=(), journal=(), pages=(), came=()):
+    """programs, ssh connections, open wires, overlays, changed files and logins as look.py finds these on a bench
+
+    came has seconds from a start of this computer to each overlay, which else came just now
+    """
     proc = os.path.join(where, "proc")
-    for name in ("proc", "left", "dev"):
+    for name in ("proc", "left", "dev", "overlays"):
         shutil.rmtree(os.path.join(where, name), ignore_errors=True)
         os.mkdir(os.path.join(where, name))
     with open(f"{proc}/uptime", "w") as f:
@@ -245,6 +248,10 @@ def computer(where, programs, links=(), holds=(), overlays=(), files=(), typed=(
         os.chmod(f.name, 0o755)
     with open(os.path.join(where, "list"), "w") as f:
         f.write("".join(f"{i}:  {text}\n" for i, text in enumerate(overlays)) or "No overlays loaded\n")
+    for i, text in enumerate(overlays):
+        os.mkdir(f"{where}/overlays/{i}_{text.split()[0]}")
+        if i < len(came):
+            os.utime(f"{where}/overlays/{i}_{text.split()[0]}", (time.time() - 200000 + came[i],) * 2)
     for name, age in [*[(f"left/{name}", age) for name, age in files], *[(f"dev/{name}", age) for name, age in typed]]:
         os.makedirs(os.path.dirname(f"{where}/{name}"), exist_ok=True)
         with open(f"{where}/{name}", "w"):
@@ -277,9 +284,10 @@ def visitors(where):
             7002: (7001, "sftp-server", "/usr/lib/openssh/sftp-server", 5)}
     two = [*here, (7001, "10.0.0.1:5001", 0)]
     mine = "i2c-gpio bus=7 i2c_gpio_sda=4 i2c_gpio_scl=3"
-    was = look.PROC, look.PLACES, look.NOTE, look.WIRES, look.DEV
+    was = look.PROC, look.PLACES, look.NOTE, look.WIRES, look.DEV, look.OVERLAYS
     look.PROC, look.PLACES, look.NOTE, look.WIRES = f"{where}/proc", (f"{where}/left",), f"{where}/note", ("/dev/null",)
     look.DEV, os.environ["SSH_CONNECTION"] = f"{where}/dev", "10.0.0.1 5000 10.0.0.9 22"
+    look.OVERLAYS = f"{where}/overlays"
 
     def told(want, now, *seen, **more):
         """want is what a first look tells, and now what one tells which counts only programs"""
@@ -301,6 +309,9 @@ def visitors(where):
     told([], [], other, away)
     for who in ("20.0.0.2:7000", "10.0.0.1:7000"):
         told(["another ssh login was used 12 s ago"], [], other, [*here, (9397, who, 12)])
+    told([], [], alone, here, overlays=["fpgas-cam-lens", mine], came=[20])
+    late = ["an overlay of somebody else is loaded"]
+    told(late, late, alone, here, overlays=["SECRET", mine], came=[600])
     for n, (want, *seen) in enumerate([
             ("3 programs have run in another ssh login for 4 minutes", script, away),
             ("openFPGALoader has run in another ssh login for 9 s",
@@ -332,7 +343,7 @@ def visitors(where):
         f.write(f"10.0.0.1 5001 10.0.0.9 22 {round(time.time() - 400)}\n")
     told([], [], page, two)
     told([], [], alone, here, pages=[("pts/3", "10.0.0.1", 420, 240)])
-    look.PROC, look.PLACES, look.NOTE, look.WIRES, look.DEV = was
+    look.PROC, look.PLACES, look.NOTE, look.WIRES, look.DEV, look.OVERLAYS = was
     print(f"{len(cases)} benches with and without visitors are told apart")
 
 
