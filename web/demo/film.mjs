@@ -14,10 +14,12 @@ function direct({ rate }) {
   const draw = stage.draw.bind(stage), ease = (x) => { const v = Math.min(1, Math.max(0, x)); return v * v * v * (v * (v * 6 - 15) + 10); };
   cancelAnimationFrame(stage.next);
   stage.next = -1; // nothing wakes our page
-  Object.assign(stage, { calm: false, weak: false, shut: false, spread: 0, t: 0, scroll: 0, waits: false, film: false, moving: stage.still, pose: null });
+  Object.assign(stage, { calm: false, weak: false, shut: false, spread: 0, t: 0, scroll: 0, waits: true, film: false, moving: stage.still, pose: null });
   stage.close.calm = false;
   stage.budget.next = () => 1; // all dots in each picture
   stage.fit(stage.still);
+  stage.look(0);
+  stage.act(9); // lid and words are where they belong before any light spreads
   const SEND = 4.3, GO = 1.9; // seconds until Send goes down, and our camera takes to a next board
   let s = 0, over = null; // where our film is, and when our answer has been read
   const step = () => {
@@ -59,6 +61,7 @@ const live = () => document.getElementById("scene").stage?.shut === false;
 await page.waitForFunction(live, null, { timeout: 240000 }).catch(() => fault("no 3D view"));
 await page.locator("#pad").focus();
 await page.keyboard.press(DIGIT);
+await page.locator("#pad").blur(); // so a hand draws this number in our film
 const ready = () => { const { story, reel, drawing } = document.getElementById("scene").stage; return story?.drawing.n === drawing.n && reel?.n > (story.whole - story.first) * 60; };
 await page.waitForFunction(ready, null, { timeout: 240000 }).catch(() => fault("our chip gave no answer"));
 const long = await page.evaluate(direct, { rate: RATE }), all = Math.round(long * RATE);
