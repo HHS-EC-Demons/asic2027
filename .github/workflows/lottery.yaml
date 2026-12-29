@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       what:
-        description: every for new answers to all devices, or pins for answers with other delays of real pins only
+        description: base for new answers to all devices, pins for those which other delays of real pins change, every for both, align for clocks of our start
         default: every
 
 concurrency:
@@ -91,8 +91,35 @@ jobs:
           wc -l old?.txt new?.txt
           cmp old0.txt new0.txt && cmp old1.txt new1.txt && echo all levels are equal && tail -2 new1.txt
 
+  align:        # clocks of silence which our chip hears before levels begin, here and in our blind test
+    if: github.event_name == 'workflow_dispatch' && inputs.what == 'align'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get install -y -qq python3-numpy > /dev/null
+      - run: |
+          python3 - <<'END'
+          p = "signals/play.cpp"
+          s = open(p).read()
+          at = s.index('  printf("\\nclocks')
+          tape = 'select(false); select(true); bits(0x30, 8); bits(0x200, 16); printf("\\ntape"); for (int i = 0; i < 12; i++) printf(" %x", bits(0, 24) & 0xffff);\n'
+          open(p, "w").write(s[:at] + tape + s[at:])
+          END
+          signals/build.sh && board/sim/fast.sh
+          /usr/bin/python3 -B - <<'END'
+          import struct, subprocess, sys
+          sys.path[:0] = ["signals", "tools"]
+          import readers, replay
+          open("frames", "w").write(replay.frames(readers.READERS["nine"], None))
+          levels = [(0, 255)] + [(100 + 100 * i, 255 * (i % 2)) for i in range(8)]
+          open("changes", "wb").write(b"".join(struct.pack("<2I", *c) for c in levels))
+          print(subprocess.run(["signals/obj/play", "frames", "changes", "900", "1"], capture_output=True, text=True, check=True).stdout)
+          END
+          python3 -B board/sim/expect.py align
+
   play:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.what != 'align'
     runs-on: ubuntu-26.04
     timeout-minutes: 240
     strategy:
@@ -104,7 +131,7 @@ jobs:
         with:
           python-version: "3.13"
       - run: board/sim/fast.sh
-      - run: python3 -B board/sim/expect.py ${{ inputs.what == 'pins' && 'pins' || '' }} ${{ matrix.part }} 8 part${{ matrix.part }}.csv
+      - run: python3 -B board/sim/expect.py ${{ inputs.what != 'every' && inputs.what || '' }} ${{ matrix.part }} 8 part${{ matrix.part }}.csv
       - uses: actions/upload-artifact@v7
         with:
           name: part${{ matrix.part }}
