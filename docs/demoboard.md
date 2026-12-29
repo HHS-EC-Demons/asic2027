@@ -1,0 +1,27 @@
+# Day one with a finished chip
+
+Winners of this contest get their chip on a demo board, beside an RP2350 which runs MicroPython with Tiny Tapeout's library. This page holds what we do on a first day. Nothing has to be wired, since this RP2350 loads our programs, plays devices on uio0 to uio3 and compares each answer.
+
+```
+python3 demoboard/pack.py                             # makes five files, needs numpy
+mpremote cp demoboard/build/* :                       # 640 kB onto this board
+mpremote exec "import first; first.main()"            # all checks
+mpremote exec "import first; first.main('names')"     # one of these
+mpremote exec "import first; first.sweep(75)"         # raises our clock until a check fails
+```
+
+| Check | What our chip does | What has to come back |
+|---|---|---|
+| `port` | tells its status 100 times | our version, no thread at work and eight empty queues |
+| `memory` | keeps random words, then each bit turned | all 2,559 words of data, tape and programs |
+| `pins` | drives each of 14 outputs low and high alone, and reads 13 inputs at both levels | 55 looks |
+| `slots` | keeps five numbers in each of 14 threads | all 70 numbers, twice |
+| `race` | makes 14 guesses about a secret number, 19 times | a right guess alone, or none if all are false |
+| `stops` | runs 14 endless threads, while a host stops some and starts others, 12 times | a call on uo6 from each new thread, and which slots are still at work |
+| `sums` | puts 5 numbers through random steps in each of 14 threads at once, 6 times | all 420 numbers, as our software model has them |
+| `talk` | sends 4 words from 7 threads to 7 others, 16 times in random line codings | all 448 words |
+| `pairs` | finds which of 32 UARTs talks, two guesses at a time, 8 times | each number and 192 bytes |
+| `names` | names 36 hidden devices of nine protocols | each name with its wires, its rate and its bytes |
+| `digits` | names 14 drawings sent over an unknown wire | 14 digits |
+
+Before a first check this script lets each wire keep a level for a moment, so a switch which was left on gets named with its pin.
