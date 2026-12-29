@@ -172,4 +172,60 @@ export class Grains {
     gl.viewport(0, 0, canvas.width, canvas.height);
     this.size = [w, h, dots];
   }
+
+  // share is how much of our page is here, and what we show follows it, goes on a little while a file is late, and rests once all is here
+  step(dt) {
+    const { reached } = this, full = this.share >= 1;
+    if (full) dt *= this.hurry; // nobody waits for longer than our end takes
+    this.time += dt;
+    this.late = this.last === this.share ? this.late + dt : 0;
+    this.last = this.share;
+    const goal = full ? 1 : Math.min(0.96, this.share + 0.05 * (1 - Math.exp(-this.late / 2)));
+    this.here = Math.max(this.here, Math.min(goal, this.here + Math.min(RATE, (goal - this.here) * 6 + (full ? 0.4 : 0.02)) * dt));
+    for (let k = 1; k <= STEPS; k++) {
+      const left = k / STEPS - this.here;
+      if (left > 0) reached[k] = this.time + left * 4;
+      else if (reached[k] > this.time) reached[k] = this.time;
+    }
+    if (full && this.here >= 1) this.end ||= this.time;
+    this.rested = this.end > 0 && this.time > this.end + FALL;
+    this.done = this.rested && this.time > this.end + FALL + CRISP;
+  }
+
+  draw() {
+    const { gl, view: { from, to, fov, box }, tall, grid, count, time, here, size: [w, h, dots] } = this;
+    // our camera sways around our chip, and rests where a page's first camera stands once all is here
+    const still = this.end ? 1 - ease((time - this.end) / (FALL * 0.9)) : 1, go = ease(time / 1.6) * still;
+    const { reach, sway, near } = tall ? TALL : WIDE, [x, y, z] = from.map((v, i) => v - to[i]), flat = Math.hypot(x, z);
+    const eye = (go) => {
+      const a = Math.atan2(x, z) + go * Math.sin(time * 1.1) * sway, b = Math.atan2(y, flat) + go * Math.sin(time * 0.8 + 0.6) * TILT, far = Math.hypot(flat, y) * (1 - go * near);
+      return [to[0] + Math.sin(a) * Math.cos(b) * far, to[1] + Math.sin(b) * far, to[2] + Math.cos(a) * Math.cos(b) * far];
+    };
+    const u = Math.min(h, w / (tall ? 0.46 : 1.6)), wide = 1 / Math.tan(lens(fov, w / h) * RAD / 2), now = eye(go), turned = sides(now, to);
+    const size = [2 * Math.tan(fov * RAD / 2), box[2] / grid[0] * u * dots, wide * h / w, wide];
+    const use = ({ program, at }, all) => {
+      gl.useProgram(program);
+      for (const [name, value] of Object.entries({ now, turned, size, ...all })) {
+        if (typeof value === "number") gl.uniform1f(at[name], value);
+        else if (value.length === 9) gl.uniformMatrix3fv(at[name], false, value);
+        else if (value === grid) gl.uniform2i(at[name], ...value);
+        else gl[`uniform${value.length > 4 ? 1 : value.length}fv`](at[name], value);
+      }
+    };
+    gl.depthMask(true);
+    gl.clearColor(...PAGE, 1); // so none of our still picture below shows through
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.bindTexture(gl.TEXTURE_2D, this.sheet);
+    // our next lamp blinks, and a light glides over our chip until all is here
+    const blink = this.end ? 0.6 : 0.3 + 0.3 * Math.sin(time * 8);
+    const all = { grid, box, eye: from, page: PAGE, first: sides(from, to), reached: this.reached, time, here, way: tall ? -1 : 1, reach, off_: go, lit: (here * 14 - 7 + blink) * 0.62, sweep: this.end ? 99 : (time % 2.6) / 2.6 * 22 - 9 };
+    for (const part of [1, 0, 2]) { // what lies below edges, what lies in place, and all loose grains in front of these
+      if (part === (go ? -1 : 1) || part === 2 && this.rested) continue;
+      gl.depthMask(part < 2);
+      gl.blendEquation(part < 2 ? gl.FUNC_ADD : gl.MAX); // a loose grain only brings light, so none looks like a dark speck
+      use(this.cloud, { ...all, part });
+      gl.drawElements(gl.POINTS, count[part % 2], gl.UNSIGNED_INT, part % 2 * count[0] * 4);
+    }
+  }
 }
