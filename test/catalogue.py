@@ -5,7 +5,8 @@ our chip plays both ends over its own pins in test_catalogue.py, and referee.py 
 read these pins, which has to say what stands behind each line here
 an spi line is "bytes sent / bytes answered", an i2c line is "w48 00 r48 19 80", all in hex, with t for a read
 whose read bit is missing, a uart line starts with > from a host or < from a part, then hex or 'text', and a
-1-wire line is what follows a reset, from a controller up to < and then from a part
+1-wire line is what follows a reset, from a controller up to < and then from a part, and a jtag line is a scan of
+an instruction or of data, its bits, what goes in and what comes out
 """
 
 from typing import NamedTuple
@@ -40,6 +41,12 @@ class Onewire(NamedTuple):
     said: str = "(.+)"
 
 
+class Jtag(NamedTuple):
+    lines: list
+    on: str = ""
+    said: str = "(.+)"
+
+
 def frame(text):
     """bytes sent and bytes answered, both of one length"""
     out, _, back = text.partition("/")
@@ -63,6 +70,12 @@ def slots(text):
     """bytes after a reset, each with whether a part sends it"""
     out, _, back = text.partition("<")
     return [(v, False) for v in bytes.fromhex(out)] + [(v, True) for v in bytes.fromhex(back)]
+
+
+def scan(text):
+    """instruction or not, bits, and both values in words of 16 bits"""
+    kind, n, out, _, back = text.split()
+    return kind == "ir", int(n), *([int(v, 16) >> i & 0xFFFF for i in range(0, int(n), 16)] for v in (out, back))
 
 
 def serial(text):
@@ -483,4 +496,58 @@ ONEWIRE = {
          "ROM: 0x240000009abcef42", "Function command: 0xbe 'Read scratchpad'",
          *[f"Scratchpad data: 0x{v}" for v in "91 01 4b 46 7f ff 0c 10 70".split()]),
     ]),
+}
+
+JTAG = {
+    # debug port of a mips processor, which here fetches one instruction from a host and stores one word there
+    "jtag_ejtag": Jtag([
+        ("ir 5 01 / 01", "IDCODE: Select Device Identification (ID) register (0x01)"),
+        ("dr 32 0 / 04307053", "DEVICE_ID"),
+        ("ir 5 03 / 01", "IMPCODE: Select Implementation register (0x03)"),
+        ("dr 32 0 / 60414000", "IMPLEMENTATION"),
+        ("ir 5 0a / 01", "CONTROL: Select EJTAG Control register (0x0A)"),
+        ("dr 32 0004c000 / 4004c008", "CONTROL", "Don't finish processor access", "Read processor access",
+         "Pending processor access"),
+        ("ir 5 08 / 01", "ADDRESS: Select Address register (0x08)"),
+        ("dr 32 0 / ff200200", "ADDRESS"),
+        ("ir 5 09 / 01", "DATA: Select Data register (0x09)"),
+        ("dr 32 3c02ff20 / 0", "DATA"),
+        ("ir 5 0a / 01", "CONTROL: Select EJTAG Control register (0x0A)"),
+        ("dr 32 0000c000 / 4004c008", "CONTROL", "Finish processor access", "Read processor access",
+         "Pending processor access", "PrAcc: Load/Fetch, A: 0xFF200200, D: 0x3C02FF20"),
+        ("ir 5 08 / 01", "ADDRESS: Select Address register (0x08)"),
+        ("dr 32 0 / ff200000", "ADDRESS"),
+        ("ir 5 09 / 01", "DATA: Select Data register (0x09)"),
+        ("dr 32 0 / deadbeef", "DATA"),
+        ("ir 5 0a / 01", "CONTROL: Select EJTAG Control register (0x0A)"),
+        ("dr 32 0000c000 / 400cc008", "CONTROL", "Finish processor access", "Write processor access",
+         "Pending processor access", "PrAcc: Store, A: 0xFF200000, D: 0xDEADBEEF"),
+        ("ir 5 0e / 01", "FASTDATA: Select the Data and Fastdata registers (0x0E)"),
+        ("dr 33 2468acf0 / 1", "0x12345678", "0x00000000", "FASTDATA"),
+    ], said="([A-Z]+: Select.*|[A-Z_]+$|PrAcc: .*|0x[0-9A-F]{8}$|.* processor access$)"),
+    # two devices behind each other, 5 bits for a boundary scan and 4 for a cortex m3
+    "jtag_stm32": Jtag([
+        ("ir 9 1fe / 011", "IR: IDCODE"),
+        ("dr 33 0 / 3ba00477", "IDCODE: 0x3ba00477 (ARM Ltd.: JTAG-DP/JTAG-DP)"),
+        ("ir 9 1fa / 011", "IR: DPACC"),
+        ("dr 36 280000002 / 2", "New transaction: DATA: 0x50000000, A: DP CTRL/STAT, RnW: Write request",
+         "Previous transaction result: DATA: 0x0, ACK: OK/FAULT"),
+        ("ir 9 1fa / 011", "IR: DPACC"),
+        ("dr 36 3 / 2", "New transaction: DATA: 0x0, A: DP CTRL/STAT, RnW: Read request",
+         "Previous transaction result: DATA: 0x0, ACK: OK/FAULT"),
+        ("ir 9 1fa / 011", "IR: DPACC"),
+        ("dr 36 7 / 780000002", "New transaction: DATA: 0x0, A: DP RDBUFF, RnW: Read request",
+         "Previous transaction result: DATA: 0xf0000000, ACK: OK/FAULT"),
+        ("ir 9 1fb / 011", "IR: APACC"),
+        ("dr 36 700210002 / 2", "New transaction: DATA: 0xe0042000, A: 01, RnW: Write request",
+         "Previous transaction result: DATA: 0x0, ACK: OK/FAULT"),
+        ("ir 9 1fb / 011", "IR: APACC"),
+        ("dr 36 7 / 2", "New transaction: DATA: 0x0, A: 11, RnW: Read request",
+         "Previous transaction result: DATA: 0x0, ACK: OK/FAULT"),
+        ("ir 9 1fa / 011", "IR: DPACC"),
+        ("dr 36 7 / 1001b2082", "New transaction: DATA: 0x0, A: DP RDBUFF, RnW: Read request",
+         "Previous transaction result: DATA: 0x20036410, ACK: OK/FAULT"),
+        ("ir 9 1ff / 011", "IR: BYPASS"),
+        ("dr 2 1 / 0", "BYPASS: 01"),
+    ], said="(IR: .*|IDCODE: .*|BYPASS: .*|New transaction: .*|Previous transaction .*)"),
 }
