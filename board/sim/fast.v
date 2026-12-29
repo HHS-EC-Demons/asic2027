@@ -16,8 +16,8 @@ module fast (
     output wire [7:0] out,
     output wire       out_v,
     output wire       plays,
-    input  wire       late_rise,  // clocks a level needs through both real pads
-    input  wire       late_fall,
+    input  wire [1:0] late_rise,  // clocks a rise and a fall need through each of both real pads
+    input  wire [1:0] late_fall,
     input  wire [3:0] own         // levels of pins 40 to 43, which no player reaches
 );
   wire [63:0] show, oe;
@@ -28,7 +28,7 @@ module fast (
     was   <= now;
     inner <= show[31:2] | ~oe[31:2];
   end
-  wire [1:0] pads = late_rise ? late_fall ? was : now & was : late_fall ? now | was : now;
+  wire [1:0] pads = now & was | now & ~was & ~late_rise | ~now & was & late_fall;
 
   bench #(
       .PINS (64),

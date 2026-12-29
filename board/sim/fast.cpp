@@ -2,8 +2,8 @@
 // a board without its slow serial line, for thousands of cases, steered over stdin
 //
 // each task is six numbers of 32 bits, bytes to send, bytes to get back, where its words begin among these or 0,
-// clocks to go on once two words came or 0 for no such end, clocks a rise and a fall need through both real pads in
-// bits 0 and 1, or bit 2 if each edge there needs none or one by chance, and changes of pins 40 to 43
+// clocks to go on once two words came or 0 for no such end, clocks a rise needs through both real pads in bits 0 and 1
+// and a fall in bits 2 and 3, or bit 4 if each edge there needs none or one by chance, and changes of pins 40 to 43
 // then come all bytes to send, and those not taken by our bridge until an answer is whole stay for a next task
 // last are two numbers for each change, a clock since our player began and four levels from then on
 // each answer is a number of bytes, a clock at which our player began, these bytes, and a clock for each of these
@@ -53,8 +53,8 @@ int main(int argc, char** argv) {
         if (fread(own.data(), 4, own.size(), stdin) != own.size()) return 1;
         size_t next = 0;
         if (!own.empty()) top->own = 15;
-        top->late_rise = task[4] & 1;
-        top->late_fall = task[4] >> 1 & 1;
+        top->late_rise = task[4] & 3;
+        top->late_fall = task[4] >> 2 & 3;
         out.clear();
         at.clear();
         uint32_t came = 0, went = 0;
@@ -64,10 +64,10 @@ int main(int argc, char** argv) {
         while (out.size() < want && now - last < 50000000) {
             top->in_v = sent < in.size() && top->ready;
             if (top->in_v) top->in = in[sent++];
-            if (task[4] & 4) {
+            if (task[4] & 16) {
                 chance ^= chance << 13, chance ^= chance >> 17, chance ^= chance << 5;
-                top->late_rise = chance >> 7 & 1;
-                top->late_fall = chance >> 9 & 1;
+                top->late_rise = chance >> 7 & 3;
+                top->late_fall = chance >> 9 & 3;
             }
             if (went && next < own.size() && now - begin - went >= own[next]) {
                 top->own = own[next + 1];
