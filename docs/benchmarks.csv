@@ -189,7 +189,7 @@ programs at once,Lyrebird,2,engines,,,,,https://github.com/xiuruichen/Jane-Stree
 programs at once,RP2040 PIO,8,two blocks of four state machines,data sheet,,,,https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf
 programs at once,RP2350 PIO,12,three blocks of four state machines,data sheet,,,,https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf
 programs at once,AM335x PRU,2,cores,data sheet,,,,https://www.ti.com/lit/ds/symlink/am3358.pdf
-programs,asic2027,155,programs,,,,,../programs
+programs,asic2027,156,programs,,,,,../programs
 programs,Vernier 256,115,programs,,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/README.md
 programs,Vernier 64,89,programs,,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/README.md
 programs,Escapement,107,programs for 61 protocols,,,,,https://github.com/parthDOOM/escapement/blob/2d7987a3d1c85ea2be36579b974bfd599c045d5f/docs/31-PROTOCOLS.md

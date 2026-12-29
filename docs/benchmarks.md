@@ -33,7 +33,7 @@ Ours is ahead in 15 benchmarks, another design is ahead in 8, 5 are level and 4 
 | reload | 0 edges, 20 reloads beside two waves and a uart, edges moved | 0 clocks, no edge of a sound moved during five reloads, [Lyrebird][12] in a layout | same |
 | reload time | 203 us, 46 instructions come from a host at 7.5 Mbit/s and start | none published |  |
 | programs at once | [14](../src/top.v), threads on one shared pipeline | 14, threads on one shared pipeline, [Moirai][13] | same |
-| programs | [155](../programs), programs | 345, programs, [Loom][14] | theirs |
+| programs | [156](../programs), programs | 345, programs, [Loom][14] | theirs |
 | first run | [13 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52057428225), unfamiliar protocols before any test had run | 24 of 24, invented exchanges, [protocol-emulator][15] on an FPGA | counted apart |
 | last run | [33 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52068053287), unfamiliar protocols after repairs | 48 of 48, 16 known and 32 invented, [Lyrebird][12] in simulation | counted apart |
 | naming | [8475 of 8640](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52438548801), made traffic of nine protocols drawn by a public lottery after our program was final, named by our chip alone, while 164 got no name and 1 got a wrong one | 400 of 400, random line codes named by a PC, [Tessera][16] in simulation | counted apart |
