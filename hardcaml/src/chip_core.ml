@@ -531,3 +531,68 @@ module Make (Config : Config.S) = struct
          ; stop = repeat host.stop ~count:slots &: sel_bottom host.data ~width:slots
          ; copies
          });
+    (* data memory *)
+    let pushes = runs_now &: is_system Push in
+    let pulls = runs_now &: is_system Pull in
+    let uses_memory = (runs_now &: (is_load |: is_store)) |: pushes |: pulls in
+    let host_tape = (host.read |: host.write) &: msb host.address in
+    let host_memory =
+      (host.read |: host.write |: host.push |: host.pull) &: ~:host_tape
+    in
+    let host_goes = host_memory &: ~:uses_memory in
+    let host_queue = sel_bottom host.id ~width:3 in
+    let host_pushes = host_goes &: host.push &: mux host_queue has_room in
+    let host_pulls = host_goes &: host.pull &: mux host_queue has_words in
+    let push = pushes |: host_pushes in
+    let pull = pulls |: host_pulls in
+    let queue_now = mux2 uses_memory queue host_queue in
+    let queue_address =
+      let place pointers = mux queue_now (List.map pointers ~f:Variable.value) in
+      let place = mux2 push (place pushed) (place pulled) in
+      concat_msb [ of_string "01"; queue_now; lsbs place ]
+    in
+    let thread_address =
+      let sum = sel_bottom b ~width:9 +: sel_bottom compute.number ~width:9 in
+      mux2 (Util.any_of is_system [ Push; Pull ]) queue_address
+      @@ mux2 own_page (concat_msb [ vdd; tid; sel_bottom sum ~width:4 ]) sum
+    in
+    let host_address =
+      mux2 (host.push |: host.pull) queue_address (lsbs host.address)
+    in
+    let dmem =
+      Mem.Dmem.hierarchical
+        ~build_mode
+        scope
+        { clk = clocking.clk
+        ; enable = uses_memory |: host_goes
+        ; write =
+            mux2 uses_memory (is_store |: is_system Push) (host.write |: host_pushes)
+        ; address = mux2 uses_memory thread_address host_address
+        ; data = mux2 uses_memory a host.data
+        }
+    in
+    let%hw.Thread.Queue_event.Of_always queue_event =
+      Thread.Queue_event.Of_always.reg spec
+    in
+    let advance pointers ~valid =
+      List.mapi pointers ~f:(fun queue pointer ->
+        when_ (valid &: (queue_now ==:. queue)) [ incr pointer ])
+      |> proc
+    in
+    compile
+      [ now <-- now.value +:. 1
+      ; host_waits <-- (host_memory &: uses_memory)
+      ; Thread.Queue_event.Of_always.assign
+          queue_event
+          { pushed = push; pulled = pull; queue = queue_now }
+      ; advance pushed ~valid:push
+      ; advance pulled ~valid:pull
+      ; polys
+        <-- (split_lsb polys.value ~part_width:16
+             |> List.mapi ~f:(fun half old ->
+               let is_ours = sel_bottom host.address ~width:2 ==:. half in
+               mux2 (host.poly &: is_ours) host.data old)
+             |> concat_lsb)
+      ; if_ (runs_now &: is_system Irq) [ irq <-- vdd ]
+        @@ elif host.clear_irq [ irq <-- gnd ] []
+      ];
