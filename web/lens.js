@@ -67,6 +67,7 @@ const SPREAD = `
 const FINAL = `in vec2 at; out vec4 ink;
   uniform sampler2D sharp, glow, l0, l1, l2, l3;
   uniform float near, far, focus, open, shine, edges, power;
+  const vec3 PAGE = vec3(0.0157, 0.0706, 0.0431);
   ${SPREAD}${SHOWN}
   // a dot with its weight, so a bright one never wins over its dark neighbours
   vec4 tame(vec2 p) {
@@ -97,14 +98,14 @@ const FINAL = `in vec2 at; out vec4 ink;
     return (texture(map, s).rgb * a.x + texture(map, vec2(t.x, s.y)).rgb * b.x) * a.y
       + (texture(map, vec2(s.x, t.y)).rgb * a.x + texture(map, t).rgb * b.x) * b.y;
   }
-  // our board while our page loads, a spot of light lies on our chip, our row of lamps lights a strip of its own, legs are gold, and all else is as dark as our page
+  // our board while our page loads, a spot of light lies on our chip and ends before our screens, our row of lamps lights a strip of its own, legs are gold, and all else is as dark as our page
   vec3 night(vec3 c, float d) {
     vec3 p = place(at, d);
     vec2 side = abs(p.xz), row = vec2(max(side.x - 4.1, 0.0), p.z - 6.0);
     float most = max(side.x, side.y), bare = p.y < 0.02 || most > 3.46 || min(side.x, side.y) > 2.56 ? 1.0 : 0.0; // our chip itself is lit
-    float spot = max(pow(1.0 - smoothstep(0.1, 1.0, length(p.xz - vec2(0.0, 1.5)) / 9.5), 1.3), mix(0.6, 1.0, power) * exp(-dot(row, row) * 2.2));
+    float spot = max(pow(1.0 - smoothstep(0.28, 1.0, length((p.xz - vec2(1.2, 1.5)) / vec2(8.2, 10.5))), 1.2), mix(0.6, 1.0, power) * exp(-dot(row, row) * 1.6));
     if (bare < 0.5 && most > 2.52) c = vec3(1.0, 0.68, 0.22) * (0.35 + dot(c, vec3(0.3, 0.6, 0.1)) * 0.9);
-    return mix(c, mix(vec3(0.0157, 0.0706, 0.0431), c, d < 0.99999 ? spot : 0.0), bare);
+    return mix(c, mix(PAGE, max(c, PAGE), spot), bare);
   }
   void main() {
     vec2 own = min(at * part.xy, part.zw);
