@@ -45,7 +45,7 @@ jobs:
           echo PHONE=$id >> $GITHUB_ENV
           time xcrun simctl boot $id
           time xcrun simctl bootstatus $id -b | tail -2
-          time xcrun simctl openurl $id https://example.com
+          time xcrun simctl openurl $id https://example.com || sleep 60
           sleep 30
       - run: git fetch -q --depth 1 origin dev && git checkout -q FETCH_HEAD -- $(git ls-tree --name-only FETCH_HEAD web/ | grep -E '\.(js|html|css)$') programs
       - if: inputs.site

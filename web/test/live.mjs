@@ -17,6 +17,19 @@ const HOOK = `<script>{
     const bar = document.getElementById("load"), now = [document.documentElement.className, document.body?.className, bar?.getAttribute("aria-valuenow"), bar?.style.transform ? "laid" : ""].join(" ");
     if (now !== last) say(last = now);
   }).observe(document, { subtree: true, attributes: true, childList: true });
+  // each step until our thread has all it needs
+  for (const [what, name] of [[globalThis, "createImageBitmap"], [HTMLCanvasElement.prototype, "transferControlToOffscreen"], [HTMLImageElement.prototype, "decode"], [Worker.prototype, "postMessage"], [Worker.prototype, "terminate"]]) {
+    const old = what[name];
+    what[name] = function (...a) {
+      try {
+        const got = old.apply(this, a);
+        if (got?.then) got.then(() => say("did", name), (e) => say("FAIL", name, e.name, e.message));
+        else if (name !== "postMessage" || a[1]) say("did", name);
+        return got;
+      } catch (e) { say("FAIL", name, e.name, e.message); throw e; }
+    };
+  }
+  addEventListener("DOMContentLoaded", () => say("night", getComputedStyle(document.getElementById("load"), "::before").backgroundImage.slice(-90)));
   // what a thread of its own says, and what it draws while our page loads, read back from its canvas
   const Old = Worker;
   globalThis.Worker = class extends Old {
