@@ -226,3 +226,51 @@ module System = struct
     }
   [@@deriving hardcaml]
 end
+
+module Io_state = struct
+  module Cases = struct
+    type t =
+      | Empty
+      | Out
+      | In
+    [@@deriving sexp_of, compare ~localize, enumerate]
+  end
+
+  include Enum.Make_binary (Cases)
+end
+
+module Pins = struct
+  type 'a t =
+    { data_in : 'a [@bits 5]
+    ; clock : 'a [@bits 5]
+    ; data_out : 'a [@bits 5]
+    }
+  [@@deriving hardcaml]
+end
+
+module Mode = struct
+  type 'a t =
+    { inv_in : 'a
+    ; inv_ck : 'a
+    ; inv_out : 'a
+    ; lsb : 'a
+    ; nrzi : 'a
+    ; diff : 'a
+    ; od : 'a
+    ; sync : 'a
+    ; limit : 'a
+    ; stuff : 'a [@bits 3]
+    ; same : 'a
+    ; tape : 'a
+    }
+  [@@deriving hardcaml]
+end
+
+module Guard = struct
+  type 'a t =
+    { wire : 'a [@bits 5]
+    ; level : 'a
+    ; on : 'a
+    }
+  [@@deriving hardcaml]
+end
