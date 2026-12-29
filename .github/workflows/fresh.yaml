@@ -1,0 +1,27 @@
+name: fresh
+
+# reads names of wires in recordings of other people, which stay in this runner
+on:
+  push:
+    branches: [fresh]
+    paths:
+      - docs/signals/fresh_files.csv
+      - .github/workflows/fresh.yaml
+
+jobs:
+  look:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: /usr/bin/python3 signals/fresh.py look docs/signals/fresh_files.csv --part ${{ matrix.part }}/4 --out names.csv
+      - run: sed 's/^/NAMES /' names.csv
+      - uses: actions/upload-artifact@v7
+        with:
+          name: names-${{ matrix.part }}
+          path: names.csv
