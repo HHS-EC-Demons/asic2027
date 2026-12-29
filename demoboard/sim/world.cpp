@@ -120,3 +120,85 @@ static bool pad(int n) {
 static void inputs() {
   int ui = 0, uio = 0;
   for (int i = 0; i < 8; i++) ui |= pad(UI + i) << i, uio |= pad(UIO + i) << i;
+  chip->ui_in = ui;
+  chip->uio_in = uio;
+  chip->rst_n = pad(RST);
+}
+
+static void tick() {
+  inputs();
+  if (selected == OURS) {
+    chip->clk = 1;
+    chip->eval();
+    chip->clk = 0;
+    chip->eval();
+  }
+  now++;
+}
+
+static void run(uint64_t clocks) {
+  us += clocks / (ratio ? mhz : 60);
+  if (!ratio) return;
+  while (clocks--) {
+    for (int i = 0; i < ratio; i++) pio.cycle();
+    tick();
+  }
+}
+
+static void power_up() {                      // a chip which got its supply back holds anything
+  delete chip;
+  Verilated::randReset(2);
+  Verilated::randSeed(++starts);
+  chip = new Vchip;
+  chip->ena = 1;
+  chip->clk = 0;
+  inputs();
+  chip->eval();
+}
+
+static void changed() {                       // after pins of an RP2350 moved
+  const bool next = pad(SELECT_NEXT), rst = pad(RST), clk = !ratio && rp_drives(CLK) && rp_level(CLK);
+  if (!pad(SELECT_RST)) place = 0;
+  else if (next && !next_was) place++;
+  next_was = next;
+  const int want = pad(ENABLE) && !dead ? place : -1;
+  if (want != selected) {
+    selected = want;
+    if (selected == OURS) power_up();
+  }
+  if (rst_was && !rst) rom_at = 0;
+  if (clk && !clk_was) {
+    if (selected == ROM) rom_at++;
+    tick();
+  }
+  rst_was = rst;
+  clk_was = clk;
+}
+
+static uint32_t crc32(const uint8_t* at, int n) {
+  uint32_t c = ~0u;
+  while (n--) {
+    c ^= *at++;
+    for (int i = 0; i < 8; i++) c = c >> 1 ^ (c & 1 ? 0xEDB88320u : 0);
+  }
+  return ~c;
+}
+
+static void fault(const std::string& what) {
+  const int n = atoi(what.c_str() + what.find(':') + 1);
+  if (what.rfind("low", 0) == 0) stuck_pin = n, stuck_level = 0;
+  else if (what.rfind("high", 0) == 0) stuck_pin = n, stuck_level = 1;
+  else if (what.rfind("loose", 0) == 0) loose_pin = n;
+  else if (what.rfind("switch", 0) == 0) switches = 1u << n;
+  else if (what.rfind("slow", 0) == 0) limit_mhz = n;
+  else if (what.rfind("dead", 0) == 0) dead = true;
+  else fprintf(stderr, "no fault %s, use low, high, loose, switch, slow or dead\n", what.c_str()), exit(1);
+}
+
+int main(int argc, char** argv) {
+  for (int i = 1; i < argc; i++) fault(argv[i]);
+  rom[0] = rom[1] = 0x78;
+  strcpy(reinterpret_cast<char*>(rom) + 32, "shuttle=ttstand\nrepo=none\ncommit=none\n");
+  const uint32_t sum = crc32(rom, 252);
+  for (int i = 0; i < 4; i++) rom[252 + i] = sum >> 8 * i;
+  chip = new Vchip;
