@@ -98,6 +98,7 @@ jobs:
       - run: python3 formal/twin_faults.py src 4.v 100
 
   gates:
+    if: inputs.layout
     needs: build
     runs-on: ubuntu-26.04
     timeout-minutes: 340
@@ -105,7 +106,7 @@ jobs:
       actions: read
       contents: read
     env:
-      RUN: ${{ inputs.layout || '52412428710' }}
+      RUN: ${{ inputs.layout }}
       PDK: 597570eec556a473d1eedb22c055545d4522f442
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
