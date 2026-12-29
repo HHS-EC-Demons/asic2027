@@ -73,6 +73,14 @@
     for (b = 0; b < N; b = b + 1)
       if (lone[b] & ~h_stop) lone_never_dies : assert (~die[b]);
 
+  // ---- a last guess which fails too keeps no pin change, and flips next from a level its wire really had ----
+  always @(posedge clk) if (past & rst_n)
+    for (b = 0; b < N; b = b + 1)
+      if (alive[b] && $past(refute[b] & ~lone[b])) begin
+        last_guess_dropped : assert (ctxs[b*CW+19+:2] == 2'b00);
+        real_level_back : assert (ctxs[b*CW+24] == $past(ctxs[b*CW+29]));
+      end
+
   // ---- a thread stays in its family, copies join that of their parent, and any other new thread has one of its own ----
   always @(posedge clk) if (past & rst_n)
     for (b = 0; b < N; b = b + 1)
@@ -101,6 +109,9 @@
     if (past & rst_n)
       for (b = 0; b < N; b = b + 1)
         if ($past(h_stop & ~h_start & h_wdata[b])) stop_misses_none : assert (~alive[b] & ~fill[b]);
+
+  // ---- a failed claim meets its handler at a next port use ----
+  always @* if (rst_n & x_live & rf[x_tid] & (is_ev | y_fork | y_spawn | y_sync)) failure_is_told : assert (x_toh);
 
   // ---- a rewind which fails leaves play where it was ----
   always @(posedge clk)
@@ -177,8 +188,22 @@
   always @(posedge clk) stood <= rst_n & sending & ~c_go;
   always @* if (past & rst_n & stood) copies_go_on : assert (c_go);
 
-  // ---- 4. fork fills only free slots ----
+  // ---- 4. fork fills only free slots, makes each of its copies and numbers these from 1 up ----
   always @* if (rst_n) fork_takes_free : assert ((load & (alive | fill)) == 0);
+  reg [4:0] made;
+  always @* begin
+    made = 5'd1;
+    for (b = 0; b < N; b = b + 1) made = made + {4'd0, load[b]};
+  end
+  always @* if (rst_n & (do_fork | do_spawn | h_took) & (f_n > 5'd1)) begin
+    all_copies_made : assert (made == f_n);
+    for (b = 0; b < N; b = b + 1)
+      if (load[b]) begin
+        number_in_range : assert (f_idx[b*4+:4] != 4'd0 & {1'b0, f_idx[b*4+:4]} < f_n);
+        for (a = 0; a < b; a = a + 1)
+          if (load[a]) numbers_differ : assert (f_idx[a*4+:4] != f_idx[b*4+:4]);
+      end
+  end
 
   // ---- a copy is exact, though its registers travel two at a time ----
   function [31:0] pair(input [CW-1:0] c, input integer r);
