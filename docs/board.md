@@ -220,7 +220,7 @@ All 8,640 devices take 5.55 minutes on a serial line at 1 Mbaud, which is 1,558 
 | stopped | our compiler names a limit in place of a program |
 | wrong | anything else |
 
-This check passes only if each verdict, its levels and a sum of both programs are as in our simulation, where a same script played all 1,000 protocols on Verilog source, and if no wire was driven apart. A first complete run on hardware counts, and all misses get published. A protocol plays again without a count if our serial line loses bytes, and more than 20 times fail this check. At most ten protocols with wrong words or levels play once more at an end, but only first verdicts count.
+This check passes only if each verdict, its levels and a sum of both programs are as in our simulation, where a same script played all 1,000 protocols on Verilog source, if no wire was driven apart, and if our second chip counts 170 clocks for each 171 of our first one, within 3 clocks of 17 million. A first complete run on hardware counts, and all misses get published. A protocol plays again without a count if our serial line loses bytes, and more than 20 times fail this check. At most ten protocols with wrong words or levels play once more at an end, but only first verdicts count.
 
 Both programs come from one compiler, so both chips could agree on a same mistake, and only levels would show this. So `frames.py` also reads each exchange with two copies of a description, each with one wrong detail such as an order of bits, a rate or a check, and our log counts how many of these mistakes `frames.py` notices.
 

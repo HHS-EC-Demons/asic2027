@@ -1615,7 +1615,7 @@ def mates(r):
         return r.real and minutes > r.minutes
 
     first, second = both.safe(lambda: both.clocks(r.few(500, 4)))
-    mhz = r.b.khz / 1000 * second / first
+    mhz, off = r.b.khz / 1000 * second / first, abs(second - first * pair.KHZ[1] / pair.KHZ[0])     # this one in clocks
     r.log("our second chip counts", second, "clocks while our first one counts", first, "which makes", mhz, "MHz")
     try:
         for play in plays:
@@ -1646,5 +1646,6 @@ def mates(r):
             print(play.name, *some, sep="\n", flush=True)
     r.b.free()
     said = ", ".join([*(p.said() if p.old else f"{p.name}, {p.said()}" for p in plays), f"clocks {r.b.khz / 1000:g} and {mhz:.3f} MHz"])
-    need(all(p.right() for p in plays) and not early, said + early)
+    wrong = f", second clock is off, {pair.KHZ[1] / 1000:.3f} MHz are right" if off > 3 else ""
+    need(all(p.right() for p in plays) and not early and not wrong, said + wrong + early)
     return said
