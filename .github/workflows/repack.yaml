@@ -78,6 +78,7 @@ jobs:
       - run: |
           gh run download $BUILD -n details_acorn -D details
           gh run download $GITHUB_RUN_ID -n bench_acorn
+          sha256sum bench_acorn.pyz
           mkdir -p board/build/acorn
           cp $(find details -name net.json) $(find details -name net.fasm) board/build/acorn/
           python3 -c "import zipfile; zipfile.ZipFile('bench_acorn.pyz').extract('board.bit', 'board/build/acorn')"
