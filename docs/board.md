@@ -234,7 +234,7 @@ Simulation has already played these 1,000 protocols, so with `--draw` this check
 
 | Part | Rule |
 |---|---|
-| Lottery | [drand](https://drand.love) quicknet, round 35269012, due December 30, 2026, 06:00:00 UTC |
+| Lottery | [drand](https://drand.love) quicknet, [round 35269012](https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/35269012), due December 30, 2026, 06:00:00 UTC |
 | Protocols | all 1,000 which [`draw.py`](../invented/draw.py) makes from randomness of this round, in order from 0 to 999 |
 | Frozen | one packed file holds chip, compiler, generator and script, and its sha256 gets into this table before this round is out |
 | Simulation | neither simulation nor compiler gets this number before a real board plays, and afterwards simulation plays all 1,000 too |
