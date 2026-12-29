@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """plays all 1,000 protocols of check pair on two chips from our source, with same script and same serial timing as a board
 
-usage thousand.py PART PARTS SEED [DRAW] plays one share with a process for each core and leaves its logs in logs, DRAW is
-randomness of a later round, whose protocols then play in place of our old ones, and only after a board has played these
+usage thousand.py PART PARTS SEED [DRAW [MOST]] plays one share with a process for each core and leaves its logs in logs, DRAW
+is randomness of a later round, whose protocols then play in place of our old ones, and only after a board has played these, or
+a seed of our own for practice, and MOST plays only so many of these, all with short exchanges
 usage thousand.py look plays one protocol, so a compiler learns which branches count
 usage thousand.py foretell pair.csv writes what our compiler says of each protocol before any play, and how long this took
 usage thousand.py table played.csv log ... writes verdicts of all logs, and compares these with what our compiler foretold
@@ -28,30 +29,31 @@ CORES = os.cpu_count() or 4
 
 
 def bench(numbers, seed, name, draw=None):
-    """bench.py on some protocols"""
-    return subprocess.Popen([sys.executable, "-B", f"{BOARD}/bench.py", "--board", "pair", "--model", f"{BOARD}/build/plain/plain", "quiet",
-                             "--only", "pair", "--numbers", ",".join(map(str, numbers)), "--seed", str(seed), "--log", name,
-                             *(["--draw", draw] if draw else [])],
+    """bench.py, or a packed file whose path is in FILE, on some protocols"""
+    file = os.environ.get("FILE")
+    return subprocess.Popen([sys.executable, "-B", *([file] if file else [f"{BOARD}/bench.py", "--board", "pair"]),
+                             "--model", f"{BOARD}/build/plain/plain", "quiet", "--only", "pair", "--numbers", ",".join(map(str, numbers)),
+                             "--seed", str(seed), "--log", name, *(["--draw", draw] if draw else [])],
                             env=os.environ | {"KHZ": "60000", "NEW": "1"}, stdout=subprocess.PIPE, text=True)
 
 
-def shares(n, draw):
-    """numbers in n shares which take about as long as each other"""
+def shares(n, draw, most=None):
+    """numbers in n shares which take about as long as each other, most are how many play, fast ones first"""
     text, took, out = pair.protocols(checks.asset("invented/draw.py"), draw)[0], [0.0] * n, [[] for _ in range(n)]
-    for seconds, i in sorted(((pair.TURNS * pair.seconds(pair.Sheet(text(i))) / 2 + 0.015, i) for i in range(pair.DRAWN)), reverse=True):
+    for seconds, i in reversed(sorted((pair.TURNS * pair.seconds(pair.Sheet(text(i))) / 2 + 0.015, i) for i in range(pair.DRAWN))[:most]):
         k = took.index(min(took))
         out[k].append(i)
         took[k] += seconds
     return [sorted(some) for some in out]
 
 
-def play(part, parts, seed, draw=None):
+def play(part, parts, seed, draw=None, most=None):
     os.makedirs("logs", exist_ok=True)
-    mine = shares(int(parts) * CORES, draw or pair.SEED)[(part - 1) * CORES:part * CORES]
+    mine = shares(int(parts) * CORES, draw or pair.SEED, most and int(most))[(part - 1) * CORES:part * CORES]
     runs = [bench(some, seed, f"logs/part{part}_{k}.log", draw) for k, some in enumerate(mine)]
-    for run in runs:
-        print("\n".join(run.communicate()[0].splitlines()[-24:]), flush=True)
-    return max(run.returncode for run in runs)
+    said = [run.communicate()[0] for run in runs]
+    print(*("\n".join(some.splitlines()[-24:]) for some in said), sep="\n")
+    return int(not all(re.search(r"(?m)^pair +passed", some) for some in said))     # who may fail, our source here holds no commit
 
 
 def write(path, rows):
