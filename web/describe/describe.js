@@ -983,3 +983,117 @@ function making(m, count) {
 }
 
 // walks steps of two frames in a row, stops where our program comes late
+function timing(m, count) {
+  const { s, code: { density } } = m, { made, took } = making(m, count), used = new Map();
+  let behind = 0, ops = 0, queue = 0, worst = 0, { speed } = m, line = 0, start = 0, spawned = 0;
+  const spent = () => {
+    const clocks = behind + 5 + 3 * ops;
+    ops = 0;
+    return clocks;
+  };
+  const acts = {
+    op() {
+      ops += 1;
+    },
+    loop({ field, steps, first }) {
+      for (let i = s.words(field, count) - first; i > 0; i--) if (walk(steps)) return true;
+      return false;
+    },
+    speed(step) {
+      speed = step.speed;
+    },
+    push() {
+      queue += 1;
+      if (queue > 16) behind += HOST;
+    },
+    spawn() { // a thread rests for 10 clocks, and a new one starts after up to 26
+      spawned = line + behind + 5 + 3 * ops + 26;
+      ops += 3;
+    },
+    asked() {
+      if (took > line - start) stop(`too fast, an answer takes ${took} clocks to make and a next request may come sooner`);
+    },
+    need({ field }) {
+      const at = used.get(field) ?? 0, words = made.get(field) ?? [];
+      if (words.length <= at) return;
+      const due = spawned + words[at];
+      used.set(field, at + 1);
+      if (due > line) stop(`too fast, a word of an answer is due ${fixed(due - line)} clocks before it is made`);
+    },
+    rest({ clocks }) {
+      line += clocks * (1 - s.error);
+      worst = max(worst, behind);
+      behind = max(0, behind - clocks * (1 - s.error) * (1 - 1 / speed));
+    },
+    hear({ clocks, quiet }) {
+      line += clocks * (1 - s.error);
+      const late = spent();
+      worst = max(worst, late);
+      let share = 1 / speed;
+      if (!quiet) share += (speed > 1 ? 3 : 2) * density; // each change takes time of its own
+      behind = max(0, late - clocks * (1 - s.error) * (1 - share));
+    },
+    drive({ first, clocks }) {
+      acts.turn({ first }, "a next bit is due");
+      line += clocks;
+    },
+    turn({ first }, what = "an answer may come") {
+      const clocks = spent();
+      if (first !== null && clocks > first) {
+        stop(`too fast, ${what} ${fixed(first)} clocks after one before and our program needs ${fixed(clocks)}`);
+      }
+      behind = 0;
+    },
+    leave() { // what our program is behind would shift all that follows
+      if (behind > 1) stop(`too fast, our program is ${fixed(behind)} clocks behind when an answer is due`);
+      ops = 0;
+    },
+    free() {
+      behind = ops = 0;
+    },
+    end: () => true,
+  };
+  const walk = (steps) => steps.some((step) => acts[step.kind]?.(step));
+
+  const ends = [];
+  for (let i = 0; i < 4; i++) {
+    queue = 0;
+    start = line;
+    for (const f of m.made) used.set(f, 0);
+    walk(m.path);
+    ends.push(behind);
+  }
+  const more = ends[3] - ends[2];
+  if (ends[3] > ends[2] + 1) stop(`too fast, our program falls ${fixed(more)} clocks further behind with each frame`);
+  if (worst * density > TAPE) {
+    stop(`too long, our program falls ${fixed(worst)} clocks behind and our tape holds ${TAPE} level changes`);
+  }
+}
+
+// a program for one role, and a polynomial for a host to load
+export function write(text, role) {
+  const s = new Sheet(text);
+  if (role !== "controller" && role !== "device") throw new Mistake(`role ${role} is unknown, use controller or device`);
+  const answers = role === "device" && s.reply.length > 0;
+  const turns = answers && s.after[1] > s.after[0] ? [0.5, 0.8, 1] : [0.5];
+  const helps = answers && s.reply.some((f) => f.times) ? [false, true] : [false];
+  const ways = helps.flatMap((helped) => [false, true].flatMap((boost) => turns.flatMap((turn) => (
+    (answers ? [12, 20, 30] : [12]).map((ahead) => ({ helped, boost, turn, ahead }))))));
+  let why = null;
+  for (const way of ways) {
+    const m = new Maker(s, role, way);
+    if (way.boost && m.speed === 8) continue;
+    try {
+      (role === "controller" ? controller : device)(m);
+      if (way.helped && !m.side.length) break;
+      for (const count of s.counts()) timing(m, count);
+      const all = m.lines.join("\n"), poly = s.check?.kind === "crc" ? flip(s.check.poly, s.check.bits) : 0;
+      return { text: `${all}\n`, prog: assemble(all), poly };
+    } catch (e) {
+      if (e instanceof AsmError && e.message.includes("512")) stop(`too long, ${e.message}`);
+      if (!(e instanceof Limit)) throw e;
+      why ??= e;
+    }
+  }
+  throw why;
+}
