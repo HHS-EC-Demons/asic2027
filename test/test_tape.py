@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 
+import random
+
 import cocotb
 
 import uart
@@ -205,3 +207,37 @@ again:  do 1 { edge: }
         await c.cycles(n)
     times = await c.drain(1, 14)
     assert [(b - a) & 0xFFFF for a, b in zip(times, times[1:])] == gaps[505:-1]
+
+
+@cocotb.test()
+async def data_from_before_an_edge(dut):
+    """data which moves together with its clock counts as it was before, also one clock after an event, in real time and in play"""
+    c = await fresh(dut)
+    await c.load(asm.assemble("""
+        wire in=tape1 ck=tape0
+        mode tape
+        mark ui0
+        mov z, 60
+once:   do 1 { edge: get }
+        st io, [z+64]
+        dec z, once
+        rewind 8
+        mov z, 60
+again:  do 1 { edge: get }
+        st io, [z+128]
+        dec z, again
+        halt
+"""))
+    await c.go(0)
+    r = random.Random(1)
+    sent = [r.getrandbits(1) for _ in range(61)]
+    c.set_ui(1, sent[0])
+    await c.cycles(50)
+    for bit in sent[1:]:
+        c.set_ui(0, ~c.ui & 1)
+        c.set_ui(1, bit)
+        await c.cycles(r.choice([1, 2, 9, 60]))
+    await c.cycles(3000)
+    assert (await c.status())["alive"] == 0
+    for at in 64, 128:
+        assert (await c.read(at + 1, 60))[::-1] == sent[:-1]
