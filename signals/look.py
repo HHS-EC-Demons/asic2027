@@ -3,6 +3,7 @@
 
 python3 signals/look.py dumps sigrok-test --only sla24c02-s-3_powerup
 python3 signals/look.py dumps sigrok-test --only init_wait_fault --program programs/nine.s
+python3 signals/look.py dumps sigrok-test --only ad5258_read_once --start      # first edges of a recording
 """
 
 import argparse
@@ -107,7 +108,15 @@ def main():
     p.add_argument("--all", action="store_true", help="shows all messages of both too")
     p.add_argument("--back", type=int, default=1, help="messages shown before a missed one")
     p.add_argument("--program", help="a program for all nine names, whose missing words after a name are of interest")
+    p.add_argument("--start", action="store_true", help="shows how a recording begins")
     args = p.parse_args()
+    if args.start:
+        for case in choose.cases(*args.files):
+            if case.decoder in choose.KINDS and any(o in case.path for o in args.only):
+                record = records.Record(pathlib.Path(args.files[0], case.path))
+                levels = record.window(list(case.wires.values()), replay.BEFORE, args.after)
+                print("==", case.path, list(case.wires), edges(levels, record.rate, 0, len(levels), range(len(case.wires)), args.edges))
+        return
     if args.program:
         args.reader, args.seed, args.damage, args.look = "nine", "1", "none", False
         chosen = [c for c in choose.cases(*args.files) if c.decoder in choose.KINDS and any(o in c.path for o in args.only)]

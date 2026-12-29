@@ -6,6 +6,10 @@ on:
     branches: [signals]
     paths:
       - .github/workflows/look.yaml
+  workflow_dispatch:
+    inputs:
+      tell:
+        description: a script of signals and its options
 
 env:
   DUMPS: 0ad13477abc959d37fc9a5acbd23901c371c9c76
@@ -96,5 +100,5 @@ jobs:
             /usr/bin/python3 -u signals/$what dumps sigrok-test "$@" $more < /dev/null
           done <<< "$TELL"
         env:
-          TELL: ${{ matrix.tell }}
+          TELL: ${{ inputs.tell || matrix.tell }}
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
