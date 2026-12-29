@@ -586,3 +586,17 @@ SCREEN = [
     ("28", "DISPOFF: Display off"),
     ("00", None),
 ]
+
+# fibre module, registers of its mdio side, what each one holds, and what a decoder calls it
+FIBRE = [
+    (0x8000, 0x000E, "CFP NVR 1: Basic ID register", "Module identifier: CFP"),
+    (0x8081, 0x0041, "CFP NVR 2: Extended ID register"),
+    (0x8102, 0x0028, "CFP NVR 3: Network lane specific register"),
+    (0x8183, 0x00C4, "CFP NVR 4"),
+    (0x8404, 0x0055, "Vendor NVR 1: Vendor data register"),
+    (0x8485, 0x00AA, "Vendor NVR 2: Vendor data register"),
+    (0x8806, 0x0017, "User NVR 1: User data register"),
+    (0x8887, 0x0099, "User NVR 2: User data register"),
+    (0xA010, 0x6000, "CFP Module VR 1: CFP Module level control and DDM register"),
+    (0xA0A0, 0x8421, "MLG VR 1: MLG Management Interface register"),
+]

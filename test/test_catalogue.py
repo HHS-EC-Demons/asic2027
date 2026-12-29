@@ -209,3 +209,18 @@ async def screen(dut):
             assert await c.drain(3, len(words[i:i + ROOM])) == words[i:i + ROOM], line[0]
         assert await c.drain(1, 1) == [0]
     assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+async def fibre(dut):
+    """registers of clause 45, an address and then a read"""
+    c = await fresh(dut)
+    cocotb.start_soon(wires(c, (2, 4), (3, 5)))
+    part = text("mdio_phy").replace("uio3", "uio5").replace("uio2", "uio4")
+    await together(c, ("part", part, dict(PHY=4, DEV=1)), ("ctrl", text("mdio_ctrl"), {}))
+    for addr, value, *_ in catalogue.FIBRE:
+        await c.write(32 + addr % 64, [value])
+    for addr, value, *_ in catalogue.FIBRE:
+        await c.push(0, [4 << 7 | 1 << 2 | 2, addr, 3 << 12 | 4 << 7 | 1 << 2 | 2])
+        assert await c.drain(1, 3) == [0, 0, value], hex(addr)
+    assert (await c.status())["late"] == 0
