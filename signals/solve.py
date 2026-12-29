@@ -17,7 +17,7 @@ import judge
 import records
 
 RATES = {
-    "uart": [300, 600, 1200, 2400, 4800, 9600, 10400, 14400, 19200, 28800, 31250, 38400, 57600, 74880, 100000, 115200, 125000, 128000,
+    "uart": [300, 600, 1200, 2400, 4800, 7812, 9600, 10400, 14400, 19200, 28800, 31250, 38400, 57600, 74880, 100000, 115200, 125000, 128000,
              230400, 250000, 256000, 460800, 500000, 576000, 921600, 1000000, 1500000, 2000000, 3000000],
     "can": [10000, 20000, 33333, 50000, 83333, 95238, 100000, 125000, 250000, 500000, 800000, 1000000],
     "usb": [1500000, 12000000],
@@ -120,15 +120,31 @@ def tries(kind, levels, rate, at):
             yield dict(zip(roles, wires)), options
 
 
-def named(kind, wires, options):
-    """what a name holds, so two tries with one name are no rivals"""
-    if kind == "uart":
-        return options["baudrate"], next(v for k, v in options.items() if k.startswith("invert_"))
-    if kind == "can":
-        return options["nominal_bitrate"]
+def rivals(kind, one, two):
+    """false if two tries give one name, where a rate may differ by 5 percent"""
+    (at, how), (to, so) = one, two
     if kind == "spi":
-        return wires["clk"], wires["cs"]
-    return tuple(wires.values())
+        return (at["clk"], at["cs"]) != (to["clk"], to["cs"])
+    if kind not in ("uart", "can"):
+        return at != to
+    if at != to:                        # another wire of a line without a clock says nothing about this one
+        return False
+    rate = "baudrate" if kind == "uart" else "nominal_bitrate"
+    flip = [next((v for k, v in o.items() if k.startswith("invert_")), "") for o in (how, so)]
+    return abs(how[rate] / so[rate] - 1) > .05 or flip[0] != flip[1]
+
+
+def doubt(kind, options, words, bad, beside):
+    """why nobody can trust a best try, or nothing"""
+    score = words - 20 * bad
+    if score <= 0:
+        return "too many complaints"
+    if 2 * beside >= score:
+        return "two tries fit"
+    rate = options.get("baudrate") or options.get("nominal_bitrate")
+    if rate and rate not in RATES[kind]:            # seven bits read as eight at a lower rate
+        return "a rate nobody uses"
+    return ""
 
 
 def solve(kind, levels, rate, at):
@@ -145,8 +161,7 @@ def solve(kind, levels, rate, at):
     if not found:
         return None
     _, wires, options, words, bad = found[0]
-    lone = kind in ("uart", "can")              # another wire of a line without a clock is no rival
-    others = [f[0] for f in found if named(kind, *f[1:3]) != named(kind, wires, options) and (not lone or f[1] == wires)]
+    others = [f[0] for f in found if rivals(kind, f[1:3], (wires, options))]
     if kind == "uart":
         wires, options = both(levels, rate, wires, options, at)
     if kind == "spi":
@@ -208,7 +223,7 @@ def main():
     cases = [c for c in choose.cases(*args.files) if c.decoder in choose.KINDS][part - 1::parts]
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool:
         for case, how, got in pool.map(known, [(args.files[0], c) for c in cases]):
-            print("KNOWN", how, case.kind, case.path, case.wires, case.options, got and got[:5], sep=" | ")
+            print("KNOWN", how, got and doubt(case.kind, *got[1:]) or "", case.kind, case.path, case.wires, case.options, got, sep=" | ")
 
 
 if __name__ == "__main__":
