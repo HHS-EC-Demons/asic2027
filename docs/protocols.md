@@ -39,7 +39,7 @@ Our host gets a name, then a word with wires, then every word from a first edge 
 
 A host pulls 312,500 words a second at most, so SPI above 2.5 MHz and SWD above 4.8 MHz need rests in between. Ethernet frames may follow each other after 9.6 us, which is a shortest legal rest.
 
-A dense line at 1 Mbaud fills our recorder of 511 changes in 1 ms, so its name comes and its first message can be lost. A name around change 505 can cut a first message in two. Rounds get twice as long in each pass, and 1,200, 2,400 and 4,800 baud join from a sixth pass on. Our recorder cuts a rest after 2.2 ms, so `nine` hears these three rates live and tells no byte from before a name.
+A dense line at 1 Mbaud fills our recorder of 511 changes in 1 ms, so its name comes and its first message can be lost. A name around change 505 can cut a first message in two. Rounds get twice as long in each pass, and 1,200, 2,400 and 4,800 baud join from a sixth pass on. Our recorder cuts a rest after 2.2 ms, so at these three rates bytes from before a name can be wrong, while bytes sent after a name are right.
 
 ## Names of silent devices
 
