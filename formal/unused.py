@@ -8,6 +8,7 @@ agree wherever levels matter. if all outputs agree, and both states agree again 
 nobody can ever tell these chips apart
 """
 
+import collections
 import contextlib
 import functools
 import io
@@ -349,30 +350,46 @@ def unsettled(rules, twin, todo):
     twin.want = {n: twin.want[n] for n in todo}
     twin.doubt(doubts)
     gold.want = {n: gold.want[n] for n in todo}
+    roll, found = random.Random(1), {}
     try:
-        return tried(rules, twin, todo) or ([] if proved(rules, twin, todo) else ["no proof"])
+        if wrong := tried(rules, twin, todo, [rules.tries(roll) for _ in range(4)]):
+            return wrong
+        if proved(rules, twin, todo, found):
+            return []
+        return found and tried(rules, twin, todo, [found, dict(zip(found, reversed(found.values())))], 1) or ["no proof"]
     finally:
         gold.want, (twin.want, twin.free) = kept, had
 
 
-def tried(rules, twin, todo):
-    """results which differ on random levels"""
-    roll = random.Random(1)
-    for _ in range(4):
-        inputs = rules.tries(roll)
-        a = rules.net.run(inputs, EVERY, *rules.conditions()) | {"0": 0, "1": EVERY}
+def tried(rules, twin, todo, states, every=EVERY):
+    """results which differ in some of these states"""
+    for inputs in states:
+        a = rules.net.run(inputs, every, *rules.conditions()) | {"0": 0, "1": every}
 
         def differs(names, held=()):
             """wrong ones of these results, while all levels with these conditions matter"""
-            b = twin.run(inputs | {f"s.{n}": EVERY if n in held else v for n, v in a.items()}, EVERY, *set(twin.sure.values())) | {"0": 0}
-            clear = {n: b[twin.sure[far]] if far in twin.sure else EVERY for n in names for far in [twin.want[n][0]]}
+            b = twin.run(inputs | {f"s.{n}": every if n in held else v for n, v in a.items()}, every, *set(twin.sure.values())) | {"0": 0}
+            clear = {n: b[twin.sure[far]] if far in twin.sure else every for n in names for far in [twin.want[n][0]]}
             return [n for n in names if (a[n] ^ b[n] | ~clear[n]) & a[rules.true] & a[rules.after.get(n, "1")]]
 
         if wrong := differs(todo):
             if rules.tell:
                 blame(rules, wrong, differs)
+                if every == 1:
+                    show(rules, inputs)
             return wrong
     return []
+
+
+def show(rules, inputs):
+    """registers of one state which are not 0, a line for each part of our chip"""
+    parts = collections.defaultdict(lambda: collections.defaultdict(int))
+    for flop, at in rules.net.flops.items():
+        name = min(rules.net.names[at.q], key=lambda n: ("slot[" not in n, len(n)))
+        part, reg, i = re.fullmatch(r"(.*?\.)?([^.]*?)(?:\[(\d+)\])?", name).groups()
+        parts[part or "top"][reg] |= inputs[f"{flop}.now"] << int(i or 0)
+    for part, regs in parts.items():
+        print("  ", part, *(f"{reg}={v:x}" for reg, v in regs.items() if v), flush=True)
 
 
 def blame(rules, wrong, differs):
@@ -394,7 +411,7 @@ def blame(rules, wrong, differs):
               "reads one of", *sorted(of), flush=True)
 
 
-def proved(rules, twin, todo):
+def proved(rules, twin, todo, found):
     gold, one, other = rules.net, {}, {}
     for n in todo:
         (net, low), (far, turned), when = gold.want[n], twin.want[n], rules.when(n)
@@ -403,7 +420,7 @@ def proved(rules, twin, todo):
             one[f"sure.{n}"], other[f"sure.{n}"] = when, [(f"g.{twin.sure[far]}", 0), *when]
     gold.want = gold.want | {f"when {n}": (n, 0) for n in rules.conditions()}
     twin.want = twin.want | {f"sure {n}": (n, 0) for n in twin.sure.values()}
-    return same(names(gold, twin), source=([("s.", gold)], one), twin=([("g.", twin), ("s.", gold)], other))
+    return same(names(gold, twin), found, source=([("s.", gold)], one), twin=([("g.", twin), ("s.", gold)], other))
 
 
 def always(rules):
