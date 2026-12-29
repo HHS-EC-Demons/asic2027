@@ -1,0 +1,20 @@
+opam-version: "2.0"
+synopsis: "Our protocol chip in Hardcaml"
+maintainer: "HHS-EC-Demons"
+authors: "HHS-EC-Demons"
+license: "Apache-2.0"
+homepage: "https://github.com/HHS-EC-Demons/asic2027"
+bug-reports: "https://github.com/HHS-EC-Demons/asic2027/issues"
+dev-repo: "git+https://github.com/HHS-EC-Demons/asic2027.git"
+build: [["dune" "build" "-p" name "-j" jobs]]
+depends: [
+  "oxcaml-compiler" {= "5.4.0-ox9"}
+  "dune" {>= "3.17.0"}
+  "core" {= "v0.18~preview.133.03+642"}
+  "core_unix" {= "v0.18~preview.133.03+642"}
+  "hardcaml" {= "v0.18~preview.133.03+642"}
+  "hardcaml_test_harness" {= "v0.18~preview.133.03+642"}
+  "hardcaml_waveterm" {= "v0.18~preview.133.03+642"}
+  "ppx_hardcaml" {= "v0.18~preview.133.03+642"}
+  "ppx_jane" {= "v0.18~preview.133.03+642"}
+]
