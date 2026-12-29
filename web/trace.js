@@ -8,7 +8,7 @@ const BITS = 28;
 const KIND = { FORKED: 1, STARTED: 2, REFUTED: 3, FELL: 4, CUT: 5, STOPPED: 6, ALONE: 7, MARKED: 8, REWOUND: 9 };
 
 // clocks on which one wire toggled
-class Toggles {
+export class Toggles {
   constructor(level) {
     this.first = level;
     this.at = new Uint32Array(64);
