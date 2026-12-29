@@ -13,11 +13,13 @@ on:
         description: names of tests to run, also a name twice for random ones, or none for all
       layout:
         description: run of gds.yaml whose finished gates take tests, or none for source
+      corner:
+        description: slow, typ or fast for delays of this layout, or none for gates without delays
       seed:
         description: random programs to run again, or none
 
 concurrency:
-  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.seed }}
+  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.corner }}-${{ inputs.seed }}
   cancel-in-progress: true
 
 jobs:
@@ -67,6 +69,20 @@ jobs:
           gh run download $LAYOUT -n tt_submission -D made
           cp made/tt_submission/*.v test/gate_level_netlist.v
           jq -r '"GATES=yes\nPDK=\(.PDK)\nPDK_VERSION=\(.PDK_VERSION)\nPDK_ROOT=/home/runner/pdk"' made/tt_submission/pdk.json >> $GITHUB_ENV
+
+      - name: Get delays
+        if: inputs.corner
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LAYOUT: ${{ inputs.layout }}
+          CORNER: ${{ inputs.corner }}
+        run: |
+          logs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$LAYOUT/artifacts" --jq '.artifacts[] | select(.name == "GDS_logs").id')
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$logs/zip" > logs.zip
+          unzip -p logs.zip "*final/sdf/nom_${CORNER}_*.sdf" > test/layout.sdf
+          rm logs.zip
+          head -40 test/layout.sdf
+          echo "CORNER=$CORNER" >> $GITHUB_ENV
 
       - name: Get cells
         if: inputs.layout

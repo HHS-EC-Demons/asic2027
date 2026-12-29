@@ -12,6 +12,9 @@ test/__pycache__/
 test/results.xml
 test/gate_level_netlist.v
 test/slowed.v
+test/timed.v
+test/layout.sdf
+test/delays.sdf
 __pycache__/
 board/build
 invented/obj/

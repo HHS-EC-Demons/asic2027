@@ -32,10 +32,17 @@ VERILOG_SOURCES += $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_io/verilog/$(PDK_CELL_PREF
 VERILOG_SOURCES += $(wildcard $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_stdcell/verilog/$(PDK_CELL_PREFIX)_udp.v)
 # flops and memories answer 100 ps after their clock, so clock gates cause no races
 SLOWED = $(PDK_LIBS_REF)/$(PDK_CELL_PREFIX)_stdcell/verilog/$(PDK_CELL_PREFIX)_stdcell.v $(wildcard $(PWD)/sram_model/*.v)
-VERILOG_SOURCES += $(PWD)/slowed.v
-
 # this gets copied in by the GDS action workflow
-VERILOG_SOURCES += $(PWD)/gate_level_netlist.v
+GATE_LIST = $(PWD)/gate_level_netlist.v
+
+ifdef CORNER
+# delays of layout.sdf in place of 100 ps
+SIM_BUILD				= sim_build/$(CORNER)
+COMPILE_ARGS    += -DDELAYS -gspecify -ginterconnect
+VERILOG_SOURCES += $(PWD)/timed.v
+else
+VERILOG_SOURCES += $(PWD)/slowed.v $(GATE_LIST)
+endif
 
 endif
 
@@ -57,5 +64,8 @@ $(PWD)/slowed.v: $(SLOWED)
 	  -e 's/(buf|not) \((raw_Q|int_fwire_IQN), int_fwire_IQ\)/\1 #0.1 (\2, int_fwire_IQ)/' \
 	  -e 's/assign A_DOUT *= *dr_r/assign #0.1 A_DOUT = dr_r/' > $@
 
+$(PWD)/timed.v: $(PWD)/layout.sdf $(GATE_LIST) $(SLOWED)
+	cd $(PWD) && python3 delays.py $^ $(if $(filter fast,$(CORNER)),--early)
+
 clean::
-	rm -f $(PWD)/slowed.v
+	rm -f $(PWD)/slowed.v $(PWD)/timed.v $(PWD)/delays.sdf
