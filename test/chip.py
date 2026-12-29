@@ -2,6 +2,7 @@
 """host side of the chip for cocotb tests"""
 
 import os
+import random
 import sys
 
 import cocotb
@@ -14,6 +15,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import asm  # noqa: E402
 
 GATES = os.environ.get("GATES") == "yes"    # a finished layout has no names inside
+SETTLE = 1000 if os.environ.get("CORNER") else 1    # ps, two pins move up to 0.6 ns apart once gates have delays
 CLK_PS = 16666
 MHZ = 60
 
@@ -60,6 +62,15 @@ class Chip:
         self.dut.rst_n.value = 1
         await ClockCycles(self.dut.clk, 10)
 
+    def worn(self):
+        """random bits in data memory, and in registers which a start leaves alone, as on a real chip in use"""
+        core, r = self.dut.user_project.u_core, random.Random(1)
+        for word in core.u_dmem.ram.i_SRAM_1P_behavioral_bm_bist.memory:
+            word.value = r.getrandbits(16)
+        for i in range(asm.SLOTS):
+            for name, bits in {"y": 16, "z": 16, "p": 16, "q": 16, "h": 9}.items():
+                getattr(core.slot[i].t, name).value = r.getrandbits(bits)
+
     async def cycles(self, n):
         await ClockCycles(self.dut.clk, n)
 
@@ -88,7 +99,7 @@ class Chip:
             ok = await self.bits(0, 8)
             assert ok < 2, "a bit is set before a word starts"
             v = await self.bits(0, 16)
-            assert ok or not v or (addr or 0) & 0x200, "a word without a flag has to be 0"
+            assert ok or not v, "a word without a flag has to be 0"
             out.append(v if ok else None)
         await self.cycles(self.half)
         self.set_ui(5, 1)
@@ -152,9 +163,12 @@ class Chip:
         raise AssertionError(f"queue {q} gave {len(out)} of {n} words, {out}")
 
 
-async def fresh(dut):
+async def fresh(dut, worn=True):
     c = Chip(dut)
     await c.start()
+    if worn and not GATES:      # gates have no names inside, and unknown bits in their memory
+        c.worn()
+        await c.cycles(1)
     return c
 
 

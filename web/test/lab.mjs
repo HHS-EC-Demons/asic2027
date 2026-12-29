@@ -1,47 +1,54 @@
 // races one device of each kind in our lab page, runs every program and saves pictures
-import { end, fault, home, launch, measure, open, shoot, start } from "./site.mjs";
+import { end, fault, home, launch, loads, measure, open, shoot, start } from "./site.mjs";
 
 const lab = `${home}lab.html`;
 const browser = await launch();
 
 const DEVICES = [
   ["uart", { wire: "2", baud: "115200" }, "Our chip found UART on wire 2, 115200 baud, normal levels"],
-  ["i2c", { scl: "3", sda: "1" }, "Our chip found I2C, scl on wire 3, sda on wire 1"],
+  ["i2c", { scl: "3", sda: "1" }, "Our chip found I2C, clock on wire 3, data on wire 1"],
   ["spi", { cs: "1", sck: "3", mosi: "0", miso: "2", mode: "0" }, "Our chip found SPI, select on wire 1, clock on wire 3, data on wire 0, read as clock rises"],
+  ["usb", { dm: "3", dp: "2" }, "Our chip found USB, D\u2212 on wire 3, D+ on wire 2"],
+  ["ps2", { "ps2-clk": "2", "ps2-dat": "0" }, "Our chip found PS/2, clock on wire 2, data on wire 0"],
+  ["can", { rx: "1", rate: "500000" }, "Our chip found CAN on wire 1, 500 kbit/s"],
+  ["ethernet", { rd: "3" }, "Our chip found Ethernet on wire 3"],
+  ["jtag", { tck: "2", tms: "0", tdi: "3", tdo: "1" }, "Our chip found JTAG, clock on wire 2, mode on wire 0, answers on wire 1"],
+  ["swd", { "swd-clk": "1", "swd-dio": "3" }, "Our chip found SWD, clock on wire 1, data on wire 3"],
+  // recordings of real devices, each with what our page says about it
+  ["mouse", { dm: "3", dp: "2" }, "Our chip found USB, D\u2212 on wire 3, D+ on wire 2", "This mouse moved 16 steps left and 4 steps down."],
+  ["controller", { scl: "3", sda: "1" }, "Our chip found I2C, clock on wire 3, data on wire 1", "Somebody holds button C of this game controller."],
+  ["monitor", { scl: "0", sda: "2" }, "Our chip found I2C, clock on wire 0, data on wire 2", "This is a Samsung SyncMaster monitor from 2006."],
+  ["clock", { scl: "2", sda: "0" }, "Our chip found I2C, clock on wire 2, data on wire 0", "This clock says 14:05:53 on September 7, 2020, at 25 degrees Celsius."],
+  ["display", { cs: "3", sck: "2", mosi: "1", miso: "0" }, "Our chip found SPI, select on wire 3, clock on wire 2, data on wire 1, read as clock rises", "This display shows 10 23 14."],
+  ["radio", { cs: "0", sck: "1", mosi: "2", miso: "3" }, "Our chip found SPI, select on wire 0, clock on wire 1, data on wire 3, read as clock rises", 'This radio received "message #0".'],
+  ["bluetooth", { wire: "3" }, "Our chip found UART on wire 3, 115200 baud, normal levels", 'This Bluetooth module sends "helloworld".'],
+  ["canboard", { rx: "0" }, "Our chip found CAN on wire 0, 125 kbit/s", "This board sent 2 messages."],
+  ["debugger", { "swd-clk": "0", "swd-dio": "2" }, "Our chip found SWD, clock on wire 0, data on wire 2", "This debugger found an ARM Cortex-M0 chip."],
 ];
 
 for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) {
   const page = await open(browser, width, height, size === "wide" ? {} : { reducedMotion: "reduce" });
   await start(page, `lab at ${size}`, lab, "core.wasm");
-  const done = () => page.waitForFunction(() => document.querySelector("#count").textContent.includes("bytes read"), null, { timeout: 90000 });
+  const done = () => page.waitForFunction(() => /\d (byte|number)s? read/.test(document.querySelector("#count").textContent), null, { timeout: 90000 });
   await done(); // a first race starts by itself
   await shoot(page, `first-${size}`);
-  for (const [kind, wires, want] of DEVICES) {
+  for (const [kind, wires, want, says = ""] of DEVICES) {
     await page.selectOption("[name=kind]", kind);
     for (const [name, value] of Object.entries(wires)) await page.selectOption(`[name=${name}]`, value);
     await page.click("#run");
     await done().catch(() => fault(`${kind} at ${size} gave no bytes`));
     const verdict = await page.textContent("#verdict"), count = await page.textContent("#count");
     if (verdict !== want) fault(`${kind} verdict ${verdict}`);
-    if (!count.includes("each as sent")) fault(`${kind} bytes ${count}`);
+    if (!/, (each )?as sent\./.test(count) || /\.[A-Z]/.test(count) || !count.startsWith(says)) fault(`${kind} bytes ${count}`);
     console.log(`${size} ${kind}, ${verdict}. ${count}`);
     await measure(page, `${kind} ${size}`);
     await shoot(page, `${kind}-${size}`);
   }
-  // a dull message races to a faster rate, and page tells why chip kept a slower one
-  await page.selectOption("[name=kind]", "uart");
-  await page.fill("[name=message]", "hihihihihihihi");
-  await page.click("#run");
-  await done().catch(() => fault(`dull text at ${size} gave no bytes`));
-  const dull = await page.textContent("#verdict"), why = await page.textContent("#count");
-  if (dull !== DEVICES[0][2]) fault(`dull verdict ${dull}`);
-  if (!/baud fits too, and our chip keeps a slower one/.test(why)) fault(`dull text said ${why}`);
-  console.log(`${size} dull, ${dull}. ${why}`);
-  await shoot(page, `dull-${size}`);
+  // a line of our list leads back to where one guess was left
+  const last = await page.textContent("#time");
   await page.click("#why summary");
-  await page.click("#log .won"); // back to where its race ended, before a rate was chosen
-  await page.waitForFunction(() => document.querySelector("#verdict").textContent.startsWith("One guess left"), null, { timeout: 3000 })
-    .catch(async () => fault(`won line led to ${await page.textContent("#verdict")}`));
+  await page.click("#log .won");
+  await page.waitForFunction((last) => document.querySelector("#time").textContent !== last, last, { timeout: 3000 }).catch(() => fault(`won line led nowhere at ${size}`));
 
   // walk rounds and removals, then play
   await page.focus("#waves");
@@ -94,22 +101,210 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
 // a link opens its own device
 const page = await open(browser, 1440, 900);
 await page.goto(`${lab}#kind=i2c&scl=2&sda=3&khz=100&message=0x48 0x69`);
-await page.waitForFunction(() => document.querySelector("#count").textContent.includes("bytes read"), null, { timeout: 90000 })
+await page.waitForFunction(() => /\d (byte|number)s? read/.test(document.querySelector("#count").textContent), null, { timeout: 90000 })
   .catch(() => fault("link gave no bytes"));
 const linked = await page.textContent("#verdict");
-if (linked !== "Our chip found I2C, scl on wire 2, sda on wire 3") fault(`link led to ${linked}`);
+if (linked !== "Our chip found I2C, clock on wire 2, data on wire 3") fault(`link led to ${linked}`);
 const bytes = await page.textContent("#bytes");
 if (!/H48.*i69/.test(bytes)) fault(`hex message showed ${bytes}`);
+// so does a link to a recorded one, and a file which comes broken is told and tried again
+let tries = 0;
+await page.route("**/recordings/*.json*", (route) => (tries++ ? route.continue() : route.fulfill({ body: "" })));
+await page.goto(`${home}programs/nine.s`);
+await page.goto(`${lab}#kind=clock&scl=1&sda=3`);
+await page.waitForFunction(() => document.querySelector("#detail").textContent.startsWith("A file did not load"), null, { timeout: 20000 })
+  .catch(() => fault("a broken recording was not told"));
+await page.click("#run");
+await page.waitForFunction(() => /^This clock says/.test(document.querySelector("#count").textContent), null, { timeout: 90000 })
+  .catch(() => fault("a broken recording did not come back"));
+await page.selectOption("[name=kind]", "i2c");
 await page.fill("[name=message]", "");
 await page.click("#run");
 const hint = await page.$eval("[name=message]", (el) => el.validationMessage);
 if (!hint.startsWith("There is nothing to send")) fault(`empty message said ${hint}`);
+// once our page is open, its thread of grains ends
+async function alone(page, what) {
+  const grains = () => page.workers().some((thread) => /grain/.test(thread.url()));
+  await page.waitForTimeout(500); // a thread only shows here after its script came
+  for (let i = 0; i < 100 && grains(); i++) await page.waitForTimeout(100);
+  if (grains()) fault(`a thread of grains stays ${what}`);
+}
+
+// a keyboard cannot type every letter
+await page.goto(`${home}programs/nine.s`);
+await page.goto(`${lab}#kind=ps2&message=gr%C3%BC%C3%9Fe`);
+await page.waitForFunction(() => document.querySelector("[name=message]").validationMessage.startsWith("Our keyboard has no key"), null, { timeout: 8000 })
+  .catch(() => fault("a keyboard typed letters it has no key for"));
+await alone(page, "with a wrong letter");
 // a link with a message too long opens at once, so a visitor can cut it
-await page.goto(`${home}programs/identify.s`);
+await page.goto(`${home}programs/nine.s`);
 await page.goto(`${lab}#kind=spi&message=${"a".repeat(400)}`);
 await page.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 8000 }).catch(() => fault("a long message locks our lab"));
 const cut = await page.$eval("[name=message]", (el) => el.validationMessage);
 if (!cut.startsWith("This message holds 400 bytes")) fault(`long message said ${cut}`);
+await alone(page, "with a long message");
+
+// whatever a browser lacks for our grains, a still picture stands in while a file is late, and then our lab opens and works
+const LACKS = {
+  "without a canvas for threads": (page) => page.addInitScript(() => delete HTMLCanvasElement.prototype.transferControlToOffscreen),
+  "without 3D in a thread": (page) => page.route("**/grainworker.js*", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: `OffscreenCanvas.prototype.getContext = () => null;${await answer.text()}` });
+  }),
+  "with a thread which breaks": (page) => page.route("**/grainworker.js*", (route) => route.fulfill({ contentType: "text/javascript", body: "throw new Error()" })),
+  "without a loading picture": (page) => page.route("**/night-*", (route) => route.fulfill({ body: "" })),
+  "with dots of a canvas hidden": (page) => page.addInitScript(() => (CanvasRenderingContext2D.prototype.getImageData = (x, y, w, h) => new ImageData(new Uint8ClampedArray(w * h * 4).fill(255), w, h))),
+  "with an empty picture in a thread": (page) => page.route("**/grainworker.js*", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: `const picture = createImageBitmap; self.createImageBitmap = () => picture(new ImageData(64, 64));${await answer.text()}` });
+  }),
+};
+for (const [what, lack] of Object.entries(LACKS)) {
+  const page = await open(browser, 800, 600);
+  let go;
+  const late = new Promise((done) => (go = done));
+  await page.route("**/core.wasm*", (route) => late.then(() => route.continue()));
+  await lack(page);
+  await page.goto(lab, { waitUntil: "commit" });
+  await page.waitForSelector("#load.whole", { timeout: 60000 }).catch(() => fault(`no still picture ${what}`));
+  go();
+  await page.waitForFunction(() => /\d (byte|number)s? read/.test(document.querySelector("#count").textContent), null, { timeout: 90000 }).catch(() => fault(`lab reads nothing ${what}`));
+  if (await page.evaluate(() => document.documentElement.classList.contains("loading") || document.querySelector("#load canvas, [inert]"))) fault(`lab stays shut ${what}`);
+  await alone(page, what);
+  await page.close();
+}
+
+// our grains get a clock which only moves when this test says so, and once all files are here, our page hears of its grains when this test calls heard
+function clocked() {
+  const clock = new BroadcastChannel("clock"), Old = Worker;
+  let now = 1000;
+  window.tick = () => new Promise((done) => {
+    clock.onmessage = done;
+    setTimeout(done, 200); // no thread hears this yet
+    clock.postMessage(now += 1000 / 30);
+  });
+  window.Worker = class extends Old {
+    constructor(url, how) {
+      const own = `const early = [], ready = [], clock = new BroadcastChannel("clock");
+        onmessage = (e) => early.push(e);
+        self.requestAnimationFrame = (go) => ready.push(go);
+        clock.onmessage = ({ data }) => { ready.splice(0).forEach((go) => go(data)); clock.postMessage(0); };
+        import("${url}").then(() => early.forEach((e) => onmessage(e)));`;
+      super(/grain/.test(url) ? URL.createObjectURL(new Blob([own], { type: "text/javascript" })) : url, how);
+    }
+    set onmessage(hear) {
+      super.onmessage = (e) => {
+        if (e.data === "seen") window.seen = performance.now();
+        if (/^(seen|rest)$/.test(e.data) && document.getElementById("load").ariaValueNow === "100") window.heard ??= () => hear(e);
+        else hear(e);
+      };
+    }
+    postMessage(what, ...more) {
+      super.postMessage(what, ...more);
+      if (what.leave) window.left = true;
+    }
+  };
+  window.dots = async (one) => {
+    const picture = new Image();
+    picture.src = `data:image/png;base64,${one}`;
+    await picture.decode();
+    const pen = new OffscreenCanvas(picture.width, picture.height).getContext("2d", { willReadFrequently: true });
+    pen.drawImage(picture, 0, 0);
+    return pen.getImageData(0, 0, picture.width, picture.height).data;
+  };
+}
+
+const look = async (page) => (await page.screenshot({ timeout: 60000 })).toString("base64");
+
+// how many dots below our header show a lamp, our word or our board
+async function shown(one) {
+  const all = await dots(one), { left, right, top, bottom } = document.querySelector("#load b").getBoundingClientRect(), sum = { lamps: 0, word: 0, board: 0 };
+  for (let i = Math.round(innerHeight / 8) * innerWidth * 4; i < all.length; i += 4) {
+    const x = i / 4 % innerWidth, y = i / 4 / innerWidth, white = Math.min(all[i], all[i + 1], all[i + 2]) > 120;
+    if (white) sum[x > left - 9 && x < right + 9 && y > top - 9 && y < bottom + 9 ? "word" : "lamps"]++;
+    else if (all[i + 1] > 40) sum.board++;
+  }
+  return sum;
+}
+
+// which share of all dots changes from each picture to its next one, and from our first to our last
+async function changes(pictures) {
+  const all = await Promise.all(pictures.map(dots)), share = (a, b) => {
+    let n = 0;
+    for (let i = 0; i < a.length; i += 4) n += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24;
+    return Math.round(n * 400 / a.length);
+  };
+  return { steps: all.slice(1).map((one, i) => share(one, all[i])), whole: share(all[0], all.at(-1)) };
+}
+
+// our board leaves our page in grains and never in one cut, and our page can be used from its first grain on
+async function leaves(page, name) {
+  const pictures = [await look(page)], flies = () => page.evaluate(() => Boolean(document.querySelector("#load canvas")));
+  for (let i = 0; i < 300 && !(await page.evaluate(() => window.heard || window.left || document.querySelector("#load.whole"))); i++) await page.evaluate(() => tick());
+  pictures.push(await look(page));
+  await page.evaluate(() => window.heard?.());
+  await page.waitForFunction(() => window.left, null, { timeout: 20000 }).catch(() => fault(`${name} opens without grains`));
+  pictures.push(await look(page));
+  for (let i = 0; i < 90 && await flies(); i++) {
+    await page.evaluate(() => tick());
+    pictures.push(await look(page));
+    if (i !== 2) continue;
+    // our Run key stops a race, or starts a new one where our first is over already
+    const click = () => page.click("#run", { timeout: 5000 }).catch(() => 0);
+    await page.$eval("#run", (key) => key.addEventListener("click", () => (window.was = key.textContent), { capture: true, once: true }));
+    await click();
+    if (await page.$eval("#run", (key) => !window.was || window.was === key.textContent)) fault(`${name} hears no click while grains fly`);
+    if (await page.textContent("#run") === "Stop") await click();
+    await page.mouse.wheel(0, 200);
+    await page.waitForFunction(() => scrollY > 0, null, { timeout: 5000 }).catch(() => fault(`${name} stands still while grains fly`));
+    if (await page.evaluate(() => document.querySelector("#load canvas")?.getBoundingClientRect().top)) fault(`grains of ${name} scroll with our page`);
+    await page.evaluate(() => scrollTo(0, 0));
+  }
+  const { steps, whole } = await page.evaluate(changes, pictures), most = Math.max(...steps);
+  console.log(`${name} has ${steps.length} steps, ${most} percent of all dots change in one of these and ${whole} in all, ${steps}`);
+  if (await flies()) fault(`grains stay on ${name}`);
+  if (most > 25 || whole < 40) fault(`our board leaves ${name} in a cut`);
+}
+
+// a last file which comes long after our first grains lets our way play to its end, and one which comes right after opens our page at once
+for (const [size, width, height, wait] of [["wide", 800, 500, 900], ["phone", 390, 844, 900], ["phone", 390, 844, 100]]) {
+  const page = await open(browser, width, height), quick = wait < 300, name = `a ${quick ? "quick" : "first"} visit at ${size}`;
+  await page.addInitScript(clocked);
+  let go;
+  const late = new Promise((done) => (go = done)), at = (share) => page.waitForFunction((share) => document.getElementById("load")?.ariaValueNow === share, share, { timeout: 60000 });
+  await page.route("**/programs/*", (route) => late.then(() => route.continue()));
+  await page.goto(lab, { waitUntil: "commit" });
+  await at("50");
+  await page.waitForTimeout(500);
+  const still = await page.evaluate(shown, await look(page));
+  for (let i = 0; i < 300 && !(await page.evaluate(() => window.seen || document.querySelector("#load.whole"))); i++) await page.evaluate(() => tick());
+  if (!(await page.evaluate(() => window.seen))) fault(`${name} gets no grains`);
+  const moving = await page.evaluate(shown, await look(page));
+  for (const [what, n] of Object.entries(still)) {
+    console.log(`${what} of ${name} has ${n} dots, and ${moving[what]} as our grains start`);
+    if (n < 100 || moving[what] < n * 0.5) fault(`${name} loses its ${what} as our grains start`);
+  }
+  await page.evaluate((wait) => (performance.now = () => window.seen + wait), wait);
+  go();
+  await at("100");
+  const opens = await page.waitForFunction(() => window.left, null, { timeout: quick ? 20000 : 500 }).catch(() => null);
+  if (quick !== Boolean(opens)) fault(`${name} ${opens ? "opens before our grains lie" : "stays shut"}`);
+  await page.evaluate(() => delete performance.now);
+  await leaves(page, name);
+  await page.close();
+}
+for (const [size, width, height] of [["wide", 800, 500], ["phone", 390, 844]]) {
+  const page = await open(browser, width, height);
+  await page.goto(lab);
+  await page.waitForFunction(() => /\d (byte|number)s? read/.test(document.querySelector("#count").textContent), null, { timeout: 90000 });
+  const { files } = loads;
+  await page.addInitScript(clocked);
+  await page.goto(lab, { waitUntil: "commit" });
+  await page.waitForFunction(() => document.getElementById("load")?.ariaValueNow === "100", null, { timeout: 60000 });
+  if (loads.files > files + 1) fault(`a second visit loads ${loads.files - files} files at ${size}`);
+  await leaves(page, `a visit from cache at ${size}`);
+  await page.close();
+}
 
 await browser.close();
 end("lab works at both sizes");

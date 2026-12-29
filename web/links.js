@@ -9,14 +9,14 @@ import { clamp } from "./shots.js";
 const LATE = 0.35; // a next key comes up this much later
 
 export class Links {
-  constructor(scene, names) {
-    this.names = names;
+  constructor(scene, names, all = LINKS) {
+    Object.assign(this, { names, all });
     this.move = { value: new Float32Array(names.length).fill(1) }; // how far down each key is, 1 hides it in our board
     this.warm = { value: new Float32Array(names.length) }; // more light while a pointer is there
     this.down = new Float32Array(names.length);
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.skin());
     this.mesh.castShadow = this.mesh.receiveShadow = true;
-    this.mesh.frustumCulled = this.mesh.visible = false;
+    this.mesh.visible = false;
     scene.add(this.mesh);
   }
 
@@ -37,7 +37,7 @@ export class Links {
 
   // four in a row, or two by two in a tall window
   face(tall) {
-    const how = LINKS[tall ? "tall" : "wide"], { w, d } = how, { names } = this, wide = (w + GAP) * names.length;
+    const how = this.all[tall ? "tall" : "wide"], { w, d } = how, { names } = this, wide = (w + GAP) * names.length;
     const shape = mergeGeometries(places(how, names.length).map(([x, z], i) => {
       const one = soft(w, HIGH, d, 0.07, 3), { position: at, uv } = one.attributes, n = at.count;
       for (let k = 0; k < n; k++) uv.setXY(k, (i + 0.5) / names.length + at.getX(k) / wide, 0.5 - at.getZ(k) / d);
@@ -56,6 +56,8 @@ export class Links {
         c.fillText(name, (i + 0.5) / names.length * across, high / 2 + 0.05 * dots);
       });
     });
+    shape.computeBoundingSphere();
+    shape.boundingSphere.radius += HIGH; // our shader moves these down
     this.mesh.geometry.dispose();
     this.mesh.material.map?.dispose();
     this.mesh.geometry = shape;

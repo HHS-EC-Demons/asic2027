@@ -5,7 +5,7 @@ import os
 import re
 
 import cocotb
-from cocotb.triggers import First, Timer
+from cocotb.triggers import Event, First, Timer
 from cocotb.utils import get_sim_time
 
 from chip import ROOT, asm
@@ -94,6 +94,7 @@ class Line:
         self.low = set()
         self.level = 1
         self.due = None
+        self.moved = Event()
         cocotb.start_soon(self.run())
 
     def pull(self, who, on=True):
@@ -121,6 +122,8 @@ class Line:
         if v != self.level:
             self.level = v
             self.c.set_uio(self.bit, v)
+            self.moved.set()
+            self.moved.clear()
 
     async def run(self):
         d = self.c.dut
@@ -133,11 +136,10 @@ class Line:
         """time when this wire reaches v, or None after limit"""
         end = None if limit is None else now() + limit
         while self.level != v:
-            change = self.c.dut.uio_in.value_change
             if end is None:
-                await change
+                await self.moved.wait()
             elif now() >= end:
                 return None
             else:
-                await First(change, Timer(max(1, round((end - now()) * 1e6)), "ps"))
+                await First(self.moved.wait(), Timer(max(1, round((end - now()) * 1e6)), "ps"))
         return now()

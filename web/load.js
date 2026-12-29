@@ -1,15 +1,17 @@
 import { tell } from "./loading.js";
 
+const USUAL = 1e5; // bytes, for a packed file nobody tells how long it is, so what comes counts less and less
+
 // one file, and our bar shows how much of it is here
 async function whole(name) {
   const got = await fetch(new URL(name, import.meta.url), { priority: "low" });
   if (!got.ok) throw new Error(got.status);
-  const parts = [], long = Number(got.headers.get("content-length")) || Infinity, reader = got.body.getReader();
+  const parts = [], long = got.headers.get("content-encoding") ? 0 : Number(got.headers.get("content-length")), reader = got.body.getReader();
   let n = 0;
   for (let { done, value } = await reader.read(); !done; { done, value } = await reader.read()) {
     parts.push(value);
     n += value.length;
-    tell(name, Math.min(1, n / long));
+    tell(name, long ? Math.min(1, n / long) : n / (n + USUAL));
   }
   const file = new Uint8Array(n);
   parts.reduce((at, part) => (file.set(part, at), at + part.length), 0);

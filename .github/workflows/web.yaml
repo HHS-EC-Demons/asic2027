@@ -18,6 +18,9 @@ concurrency:
 env:
   EMSDK: 7.0.5
   PLAYWRIGHT: 1.66.1
+  PACK: 52342790793 # pack run which our page takes chip and layout from
+  LAB: 52431107655 # lab run which our page takes recordings of real devices from
+  FILM: 52612814835 # demo run which filmed our page
 
 jobs:
   site:
@@ -31,8 +34,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: compare assemblers
-        run: node web/test/asm.mjs
+      - name: compare assemblers and compilers
+        run: node web/test/asm.mjs && node web/test/describe.mjs
+      - name: compare our board run with its raw log
+        run: |
+          python3 web/read.py "docs/bench/$(sed -n '1s/.* from \(.*\), line.*/\1/p' web/read.js)"
+          git diff --exit-code web
       - name: get emscripten
         run: |
           git clone -q --depth 1 -b $EMSDK https://github.com/emscripten-core/emsdk ~/emsdk
@@ -43,33 +50,36 @@ jobs:
         run: |
           . ~/emsdk/emsdk_env.sh
           web/build.sh
+      - name: take recordings of real devices
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh run download $LAB -n recordings -D site/recordings
       - name: race devices and name digits without a browser
         run: |
           node web/test/race.mjs & race=$!
+          node web/test/nine.mjs quick & nine=$!
           node web/test/number.mjs quick
-          wait $race
+          wait $race && wait $nine
       - name: take chip and layout of one version
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          gh run download $(gh run list -w pack.yaml -b bus -s success -L 1 --json databaseId --jq '.[0].databaseId') -n die -D pack
+          gh run download $PACK -n die -D pack
           cp pack/die.bin pack/core.* pack/gates.wasm site/
-      - name: draw stills, then try pages in chromium
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ env.PLAYWRIGHT }}-${{ runner.os }}
+      - name: draw stills and pictures
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
         run: |
-          npm install --no-save --no-package-lock --silent playwright@$PLAYWRIGHT
-          npx playwright install --with-deps chromium > /dev/null
+          web/test/browser.sh
           node web/test/still.mjs || bad=1
           node web/test/scenes.mjs || bad=1
           # each publishing has addresses of its own, so no cache mixes old files with new ones
-          perl -pi -e 's/\b(?:(?:stage|core|(?:gate|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/(?:identify|number)\.s|(?:chip-)?(?:wide|tall)\.webp|about-[\w-]+\.webp)(?=[") ])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
-          node web/test/page.mjs || bad=1
-          node web/test/dots.mjs & dots=$!
-          node web/test/lab.mjs || bad=1
-          node web/test/layout.mjs || bad=1
-          node web/test/about.mjs || bad=1
-          wait $dots || bad=1
+          perl -pi -e 's/\b(?:(?:stage|core|map|pair|(?:gate|grain|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/(?:identify|nine|number)\.s|recordings\/\w+\.json|(?:chip-)?(?:wide|tall)\.webp|about-[\w-]+\.webp)(?=[") ])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
           exit ${bad:-0}
       - uses: actions/upload-artifact@v7
         if: always()
@@ -79,11 +89,65 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: shots
+          name: shots-site
           path: shots/*.png
 
-  publish:
+  # three machines, since each page draws its 3D without a graphics card here
+  pages:
     needs: site
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [page sight, lab dots, night inspect layout about invent]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: site
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ env.PLAYWRIGHT }}-${{ runner.os }}
+      - name: try pages in chromium
+        run: |
+          web/test/browser.sh
+          for test in ${{ matrix.tests }}; do node web/test/$test.mjs || bad=1; done
+          exit ${bad:-0}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: shots-${{ strategy.job-index }}
+          path: shots/*.png
+
+  talk:
+    needs: site
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: site
+      - name: let two chips speak made up languages, and flip each bit of a message
+        run: |
+          node web/test/pair.mjs talk 0 200 & a=$!
+          node web/test/pair.mjs talk 1000 200 & b=$!
+          node web/test/pair.mjs flip plain flip manchester biphase & c=$!
+          node web/test/pair.mjs flip pulse uart clock
+          wait $a && wait $b && wait $c
+
+  publish:
+    needs: [site, pages, talk]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     permissions:
@@ -97,6 +161,11 @@ jobs:
         with:
           name: site
           path: site
+      - name: take our film
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh run download $FILM -n demo -D site/film
       - uses: actions/upload-pages-artifact@v5
         with:
           path: site

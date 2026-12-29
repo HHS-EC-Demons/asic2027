@@ -1,0 +1,102 @@
+name: rules
+
+# takes one rule of guessing at a time out of our chip, then counts what still works
+on:
+  push:
+    branches: [rules]
+    paths:
+      - .github/workflows/rules.yaml
+      - bench/rules.py
+      - test/test_rules.py
+  workflow_dispatch:
+
+concurrency:
+  group: rules-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flash:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        rule: [none, end, stay, drop, pins, shared]
+    env:
+      RULE: ${{ matrix.rule }}
+      COCOTB_TEST_MODULES: test_rules
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 bench/rules.py take $RULE && git diff src | cat
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r test/requirements.txt
+      - run: |
+          cd test
+          make 2>&1 | tee run.log
+          python -m cocotb_tools.check_results results.xml
+          grep -o "[0-9]* of [0-9]* known.*" run.log | tee ../flash_$RULE.txt | grep alone
+      - uses: actions/upload-artifact@v7
+        with:
+          name: flash_${{ matrix.rule }}
+          path: flash_*.txt
+
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        rule: [none, end, stay, drop, pins, shared]
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 bench/rules.py take ${{ matrix.rule }} && git diff src | cat
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: signals/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play_${{ matrix.rule }}
+          path: signals/obj/play
+
+  names:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        rule: [none, end, stay, drop, pins, shared]
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: play_${{ matrix.rule }}
+          path: signals/obj
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: |
+          chmod +x signals/obj/play
+          /usr/bin/python3 bench/rules.py names ${{ matrix.part }}/2 names_${{ matrix.rule }}_${{ matrix.part }}.csv
+      - uses: actions/upload-artifact@v7
+        with:
+          name: names_${{ matrix.rule }}_${{ matrix.part }}
+          path: names_*.csv
+
+  table:
+    needs: [flash, names]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: '[nf]*'
+          path: got
+          merge-multiple: true
+      - run: python3 bench/rules.py table got | tee table.md
+      - run: cat table.md >> $GITHUB_STEP_SUMMARY

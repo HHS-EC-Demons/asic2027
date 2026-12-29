@@ -13,6 +13,9 @@
 <meta name="theme-color" content="#04120b">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' rx='1.5' fill='%231c7a45'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%23ffb43a'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="night-wide.webp" as="image" media="not all and (max-aspect-ratio: 17/20)" fetchpriority="high">
+<link rel="preload" href="night-tall.webp" as="image" media="(max-aspect-ratio: 17/20)" fetchpriority="high">
+<link rel="modulepreload" href="grainworker.js">
 <link rel="stylesheet" href="base.css">
 <link rel="stylesheet" href="lab.css">
 <link rel="modulepreload" href="core.js">
@@ -20,13 +23,14 @@
 <script type="speculationrules">{ "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }</script>
 </head>
 <body>
-<div id="load" role="progressbar" aria-label="Loading" aria-valuenow="0"><b>Loading</b><i></i><i></i><i></i><i></i></div>
+<div id="load" role="progressbar" aria-label="Loading" aria-valuenow="0"><b>Loading</b><i></i></div>
 <header>
   <a href="./">asic2027</a>
   <nav>
     <a href="about/">About</a>
     <button type="button" data-view="race" aria-pressed="true">Guess</button>
     <button type="button" data-view="programs" aria-pressed="false">Program</button>
+    <button type="button" data-view="invent" aria-pressed="false">Invent</button>
     <a href="https://github.com/HHS-EC-Demons/asic2027">Code</a>
   </nav>
 </header>
@@ -37,9 +41,28 @@
   <form id="device" class="panel">
     <label>Device
       <select name="kind">
-        <option value="uart">UART</option>
-        <option value="i2c">I2C memory</option>
-        <option value="spi">SPI flash</option>
+        <optgroup label="Recorded from real devices">
+          <option value="mouse" data-of="usb" data-file="recordings/mouse.json">Mouse</option>
+          <option value="controller" data-of="i2c" data-file="recordings/controller.json">Game controller</option>
+          <option value="monitor" data-of="i2c" data-file="recordings/monitor.json">Monitor</option>
+          <option value="clock" data-of="i2c" data-file="recordings/clock.json">Clock</option>
+          <option value="display" data-of="spi" data-file="recordings/display.json">Number display</option>
+          <option value="radio" data-of="spi" data-file="recordings/radio.json">Radio</option>
+          <option value="bluetooth" data-of="uart" data-file="recordings/bluetooth.json">Bluetooth module</option>
+          <option value="canboard" data-of="can" data-file="recordings/canboard.json">CAN board</option>
+          <option value="debugger" data-of="swd" data-file="recordings/debugger.json">Debugger</option>
+        </optgroup>
+        <optgroup label="Simulated here">
+          <option value="uart">UART</option>
+          <option value="i2c">I2C memory</option>
+          <option value="spi">SPI flash</option>
+          <option value="usb">USB keyboard</option>
+          <option value="ps2">PS/2 keyboard</option>
+          <option value="can">CAN bus</option>
+          <option value="ethernet">Ethernet</option>
+          <option value="jtag">JTAG debugger</option>
+          <option value="swd">SWD debugger</option>
+        </optgroup>
       </select>
     </label>
     <div class="group" data-kind="uart">
@@ -61,11 +84,44 @@
       <label>Data in <select name="miso" data-wires="3"></select></label>
       <label>Mode <select name="mode"><option>0</option><option>1</option><option>2</option><option>3</option></select></label>
     </div>
+    <div class="group" data-kind="usb" hidden>
+      <label>D− wire <select name="dm" data-wires="0"></select></label>
+      <label>D+ wire <select name="dp" data-wires="1"></select></label>
+    </div>
+    <div class="group" data-kind="ps2" hidden>
+      <label>Clock wire <select name="ps2-clk" data-wires="0"></select></label>
+      <label>Data wire <select name="ps2-dat" data-wires="1"></select></label>
+    </div>
+    <div class="group" data-kind="can" hidden>
+      <label>Wire <select name="rx" data-wires="2"></select></label>
+      <label>Speed
+        <select name="rate">
+          <option value="1000000">1000 kbit/s</option><option value="500000" selected>500 kbit/s</option><option value="250000">250 kbit/s</option>
+          <option value="125000">125 kbit/s</option><option value="100000">100 kbit/s</option><option value="83333">83.3 kbit/s</option>
+        </select>
+      </label>
+    </div>
+    <div class="group" data-kind="ethernet" hidden>
+      <label>Wire <select name="rd" data-wires="2"></select></label>
+    </div>
+    <div class="group" data-kind="jtag" hidden>
+      <label>Clock <select name="tck" data-wires="0"></select></label>
+      <label>Mode <select name="tms" data-wires="1"></select></label>
+      <label>Data in <select name="tdi" data-wires="2"></select></label>
+      <label>Data out <select name="tdo" data-wires="3"></select></label>
+      <label>Chip id <select name="jtag-id"><option value="0x4ba00477">4BA00477</option><option value="0x0362d093">0362D093</option></select></label>
+    </div>
+    <div class="group" data-kind="swd" hidden>
+      <label>Clock wire <select name="swd-clk" data-wires="0"></select></label>
+      <label>Data wire <select name="swd-dio" data-wires="1"></select></label>
+      <label>Chip id <select name="swd-id"><option value="0x2ba01477">2BA01477</option><option value="0x0bc12477">0BC12477</option></select></label>
+    </div>
     <label class="wide">Message <input name="message" value="hello, chip!" autocomplete="off" spellcheck="false"></label>
     <div class="buttons">
       <button type="button" id="random" class="quiet">Random</button>
       <button type="submit" id="run">Run</button>
     </div>
+    <p id="origin" hidden>A real device sent this, and <a href="https://github.com/HHS-EC-Demons/asic2027/blob/main/docs/signals.md">here is how our chip did on all 601 recordings</a></p>
   </form>
 
   <p id="verdict" role="status">Chip is loading</p>
@@ -117,6 +173,43 @@
       <div class="scroll"><table id="queues"></table></div>
       <div class="scroll"><table id="threads"></table></div>
     </details>
+  </section>
+</main>
+
+<main id="invent" hidden>
+  <h1>Make up a language, press Run, and two of our chips talk in your language</h1>
+  <form id="talk-form" class="panel">
+    <label>Each bit <select name="code"></select></label>
+    <label>Bits a second <select name="rate"></select></label>
+    <label>Check <select name="check"></select></label>
+    <div class="buttons">
+      <button type="button" id="talk-draw" class="quiet">Random</button>
+      <button type="submit" id="talk-run">Run</button>
+    </div>
+  </form>
+  <section id="talk-out">
+    <p id="talk-says" role="status">Our chips are loading</p>
+    <p id="talk-more"></p>
+    <div class="panel">
+      <canvas id="talk-lines" tabindex="0" role="img"
+        aria-label="Each wire between both chips over time. Arrow keys move time, page keys change message, plus and minus zoom."></canvas>
+      <div class="bar" id="talk-controls">
+        <button type="button" id="talk-play" disabled>Play</button>
+        <input type="range" id="talk-head" min="0" max="1000" value="0" aria-label="Time" disabled>
+        <output id="talk-time">0.000 ms</output>
+        <span class="pair"><button type="button" class="quiet" data-by="2" disabled aria-label="Zoom out">−</button><button type="button" class="quiet" data-by="0.5" disabled aria-label="Zoom in">+</button></span>
+      </div>
+      <div class="bar"><button type="button" class="quiet" id="talk-flip" disabled>Flip a bit</button><p id="talk-hint">Damage this wire where your cursor stands, and see who notices</p></div>
+    </div>
+    <ol id="talk-turns" aria-label="Messages"></ol>
+    <details class="panel" id="talk-programs">
+      <summary>Both programs</summary>
+      <div></div>
+    </details>
+  </section>
+  <section id="talk-text" class="panel">
+    <label>Your language <textarea name="sheet" form="talk-form" spellcheck="false" rows="12"></textarea></label>
+    <div class="bar"><button type="submit" form="talk-form">Run</button><a href="https://github.com/HHS-EC-Demons/asic2027/blob/main/docs/describe.md">All lines you can write</a></div>
   </section>
 </main>
 </body>

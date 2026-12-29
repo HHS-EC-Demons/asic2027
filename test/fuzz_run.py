@@ -5,6 +5,7 @@ FUZZ_SEED="bursts 12 3" make COCOTB_TEST_MODULES=test_fuzz    # one image and on
 """
 
 import os
+import pathlib
 import pickle
 import subprocess
 import time
@@ -19,6 +20,7 @@ TURNS = 6           # sets of input waves for each image
 CORES = os.cpu_count() or 1
 PART = int(os.environ.get("FUZZ_PART", 0))
 ONE = os.environ.get("FUZZ_SEED")
+HOME = pathlib.Path(os.environ.get("COCOTB_RESULTS_FILE", "results.xml")).parent      # so two runs keep their files apart
 # long runs start elsewhere each time, also beside each other
 FRESH = (int(os.environ.get("GITHUB_RUN_NUMBER", 0)) * 20 + int(os.environ.get("TASK", 0))) * 10000
 
@@ -95,10 +97,11 @@ async def many(b, profiles, tally, seconds, first):
 def helpers():
     """same simulation once more for every other core, each with its own seeds"""
     env = {k: v for k, v in os.environ.items() if not k.startswith(("MAKE", "MFLAGS", "COCOTB_RESULTS"))}
+    chip = [f"{k}={env[k]}" for k in ("SRC_DIR", "SIM_BUILD") if k in env]      # our Makefile would take rtl as it is
     for i in range(1, CORES):
-        log = open(f"fuzz_{i}.log", "w+")
-        yield i, log, subprocess.Popen(["make", f"COCOTB_RESULTS_FILE=results_{i}.xml"], stdout=log, stderr=log,
-                                       env=env | {"FUZZ_PART": str(i)})
+        log = open(HOME / f"fuzz_{i}.log", "w+")
+        yield i, log, subprocess.Popen(["make", *chip, f"COCOTB_RESULTS_FILE={HOME / f'results_{i}.xml'}"],
+                                       stdout=log, stderr=log, env=env | {"FUZZ_PART": str(i)})
 
 
 async def run(dut, *profiles, seconds=240, first=0, many=many):
@@ -109,13 +112,13 @@ async def run(dut, *profiles, seconds=240, first=0, many=many):
     await many(b, profiles, tally, seconds, first)
     hits = cover.Cover.hits
     if PART:
-        with open(f"fuzz_{PART}.pickle", "wb") as f:
+        with open(HOME / f"fuzz_{PART}.pickle", "wb") as f:
             pickle.dump((tally, hits), f)
     for i, log, p in team:
         p.wait()
         log.seek(0)
         print("".join(x for x in log if x.startswith("FUZZ") or "Error" in x))
-        with open(f"fuzz_{i}.pickle", "rb") as f:
+        with open(HOME / f"fuzz_{i}.pickle", "rb") as f:
             theirs, more = pickle.load(f)
         tally.add(theirs)
         for k in hits:

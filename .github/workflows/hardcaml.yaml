@@ -1,0 +1,125 @@
+name: hardcaml
+
+# builds our chip in Hardcaml and proves both sources are one chip
+on:
+  push:
+    paths:
+      - hardcaml/**
+      - src/**
+      - formal/twin*.py
+      - .github/workflows/hardcaml.yaml
+  workflow_dispatch:
+    inputs:
+      layout:
+        description: number of a gds run, to prove its gates too
+
+concurrency:
+  group: hardcaml-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update -q && sudo apt-get install -qy autoconf libgmp-dev zlib1g-dev
+      - id: opam
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.opam
+            _opam
+          key: opam-${{ hashFiles('hardcaml/asic2027.opam') }}
+          restore-keys: opam-
+      - id: ocaml
+        uses: ocaml/setup-ocaml@v3
+        with:
+          ocaml-compiler: ocaml-variants.5.4.0+ox
+          opam-repositories: |
+            ox: git+https://github.com/oxcaml/opam-repository.git#5ff118a6d20fc726ca45ec51f8b2d72428c096dd
+            default: https://opam.ocaml.org
+          opam-pin: false
+          cache: false
+      - run: opam install ./hardcaml --deps-only --with-dev-setup
+      - if: always() && steps.ocaml.outcome == 'success' && steps.opam.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ~/.opam
+            _opam
+          key: opam-${{ hashFiles('hardcaml/asic2027.opam') }}
+      - run: opam exec -- dune build --root hardcaml
+      - run: opam exec -- dune test --root hardcaml
+      - run: opam exec -- dune build @fmt --root hardcaml
+      - name: write verilog with as many slots
+        run: |
+          mkdir twin
+          for slots in 4 8 14 16; do
+            opam exec -- dune exec --root hardcaml bin/generate.exe -- -slots $slots > twin/$slots.v
+          done
+      - uses: actions/upload-artifact@v7
+        with:
+          name: twin
+          path: twin
+
+  prove:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        slots: [14, 4, 8, 16]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: twin
+      - run: python3 formal/twin.py src ${{ matrix.slots }}.v
+
+  # an operator or constant changed in each module, and a proof has to notice
+  faults:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: twin
+      - run: python3 formal/twin_faults.py src 4.v 100
+
+  gates:
+    if: inputs.layout
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 340
+    permissions:
+      actions: read
+      contents: read
+    env:
+      RUN: ${{ inputs.layout }}
+      PDK: 597570eec556a473d1eedb22c055545d4522f442
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/download-artifact@v8
+        with:
+          name: twin
+      - name: get layout
+        run: |
+          gh run download $RUN -n GDS_logs -D made
+          curl -sSfL --retry 5 --retry-all-errors -O https://raw.githubusercontent.com/IHP-GmbH/ihp-sg13cmos5l/$PDK/libs.ref/sg13cmos5l_stdcell/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib
+      - run: python3 formal/twin.py src 14.v made/runs/wokwi/final/pnl/*.v *.lib

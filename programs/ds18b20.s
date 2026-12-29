@@ -8,10 +8,12 @@
 .equ SAMPLE 1800        # 30 us, when a bit is read and how long a 0 is held
 .equ ANSWER 7200        # 120 us of presence
 .equ LONG 18000         # 300 us low can only be a reset
+.equ STILL 12           # 200 ns, shorter pulses stay out
 
         pin net0, low
+        clean net1, uio0, STILL
         spawn watch
-        wire in=uio0 ck=uio0 out=uio0
+        wire in=net1 ck=net1 out=uio0
         mode od lsb
         mov h, reset
         guard net0 high         # any wait below ends once a reset begins
@@ -95,7 +97,7 @@ more:   do 8 { fall: ; p: get }
         bne z, PAD+5, more
         jmp idle
 
-watch:  wire ck=uio0 out=net0
+watch:  wire ck=net1 out=net0
         mode inv_ck
         mov p, LONG
 long:   do 1 { high: d1 ; fall: d0 }

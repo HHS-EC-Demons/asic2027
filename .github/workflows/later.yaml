@@ -1,0 +1,62 @@
+name: later
+
+# lets traffic of made cases without a name go on for longer
+on:
+  workflow_dispatch:
+    inputs:
+      file:
+        description: a csv file of docs/signals with a verdict for each case
+        default: blind.csv
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: signals/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play
+          path: signals/obj/play
+
+  later:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: play
+          path: signals/obj
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: |
+          chmod +x signals/obj/play
+          /usr/bin/python3 signals/later.py "docs/signals/$FILE" --part ${{ matrix.part }}/8 --out later${{ matrix.part }}.csv
+        env:
+          FILE: ${{ inputs.file }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: later${{ matrix.part }}
+          path: later*.csv
+
+  table:
+    needs: later
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: later*
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: /usr/bin/python3 signals/later.py --table later*.csv
+      - run: awk 'FNR > 1 || NR == 1' later*.csv

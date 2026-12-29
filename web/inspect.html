@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>document.documentElement.className = "loading"; onerror = () => (document.documentElement.className = "");</script>
+<base href="../">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Touch any part of our circuit board</title>
+<meta name="description" content="Touch any part of our circuit board to see what this part does, then open our chip and zoom into its real layout">
+<meta property="og:title" content="Touch any part of our circuit board">
+<meta property="og:description" content="Touch any part of our circuit board to see what this part does, then open our chip and zoom into its real layout">
+<meta property="og:image" content="https://asic2027.netlify.app/chip.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#04120b">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' rx='1.5' fill='%231c7a45'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%23ffb43a'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="night-chip-wide.webp" as="image" media="not all and (max-aspect-ratio: 17/20)" fetchpriority="high">
+<link rel="preload" href="night-chip-tall.webp" as="image" media="(max-aspect-ratio: 17/20)" fetchpriority="high">
+<link rel="modulepreload" href="grainworker.js">
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="inspect.css">
+<script type="module" src="inspect.js"></script>
+<script type="speculationrules">{ "prefetch": [{ "where": { "href_matches": "/*" }, "eagerness": "moderate" }] }</script>
+</head>
+<body data-at="board">
+<canvas id="scene" aria-hidden="true"></canvas>
+<canvas id="map" tabindex="0" aria-label="Our whole chip, where arrow keys move, plus and minus zoom, and Escape goes back"></canvas>
+<div id="load" role="progressbar" aria-label="Loading" aria-valuenow="0"><b>Loading</b><i></i></div>
+<noscript>Turn on JavaScript to see our board</noscript>
+<header>
+  <a href="./">asic2027</a>
+  <nav><a href="about/">About</a><a href="lab.html">Lab</a><a href="https://github.com/HHS-EC-Demons/asic2027">Code</a></nav>
+</header>
+<main>
+  <h1 id="title">Touch any part of our board</h1>
+  <p id="said" role="status"></p>
+  <ul id="parts"></ul>
+  <div id="ways"><button type="button" id="back">Back</button><button type="button" id="dive">Zoom in</button><button type="button" id="next">Next part</button></div>
+  <div id="zoom"><button type="button" data-by="3" aria-label="Zoom in">+</button><button type="button" data-by="0.333" aria-label="Zoom out">&minus;</button></div>
+</main>
+</body>
+</html>

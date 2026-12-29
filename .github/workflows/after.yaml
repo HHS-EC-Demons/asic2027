@@ -1,0 +1,52 @@
+name: after
+
+# how each change on some lines of our source ends, by three kinds of proof and by some tests
+on:
+  workflow_dispatch:
+    inputs:
+      lines:
+        description: lines such as tape.v:84 thread.v:350
+        required: true
+      tests:
+        description: tests such as test_tape mutant:questions
+        default: test_reset test_tape test_host
+      kinds:
+        description: some of breaks, unused, after and tests
+        default: '["breaks", "unused", "after"]'
+
+env:
+  WHERE: ${{ inputs.lines }}
+  TESTS: ${{ inputs.tests }}
+
+jobs:
+  proof:
+    if: contains(inputs.kinds, 'breaks') || contains(inputs.kinds, 'unused') || contains(inputs.kinds, 'after')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: ${{ fromJSON(inputs.kinds) }}
+        exclude:
+          - kind: tests
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python3 formal/${{ matrix.kind }}.py $WHERE
+
+  tests:
+    if: contains(inputs.kinds, 'tests')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r test/requirements.txt
+      - run: cd test && python3 mutants.py $WHERE $TESTS

@@ -1,0 +1,602 @@
+path,decoder,source,group,row,damage,truth,pads,answer,verdict,ms,sent,got,missing,wrong,extra,their_missing,their_wrong,their_extra,lost,seconds,clocks
+ac97/realtek_alc655/asus_a8ne_fm_s_ac97_powerup_snippet2.sr,ac97,list,,other protocols,none,,clk2 out1 in3 sync0,,undecided,,,,,,,,,,1,0.0,164880
+am230x/am2301/am2301_1mhz.sr,am230x,list,,other protocols,none,,sda3,uart data3 115200 turned,wrong,22.609,,,,,,,,,0,2.002,120262992
+am230x/am2302/am2302_1mhz.sr,am230x,list,,other protocols,none,,sda1,,undecided,,,,,,,,,,0,0.079,4860048
+am230x/am2303/am2303_1mhz.sr,am230x,list,,other protocols,none,,sda2,,undecided,,,,,,,,,,0,0.058,3614160
+am230x/am2320/am2320_1mhz.sr,am230x,list,,other protocols,none,,sda2,,undecided,,,,,,,,,,0,0.059,3709008
+am230x/am2321/am2321_1mhz.sr,am230x,list,,other protocols,none,,sda0,,undecided,,,,,,,,,,0,0.053,3309072
+am230x/am2322/am2322_1mhz.sr,am230x,list,,other protocols,none,,sda2,,undecided,,,,,,,,,,0,0.066,4106640
+am230x/dht11/dht11_1mhz.sr,am230x,list,,other protocols,none,,sda3,,undecided,,,,,,,,,,0,2.002,120262992
+arm_trace/stm32f105/trace_example.sr,uart,list,slow,uart at another rate or word length,none,uart data3 8000000,rx3,uart data3 115200,wrong,13.148,7856,,,,,,,,0,0.05,3145680
+avr_isp/atmega328p/isp_atmega328p_buspirate_scan.sr,spi,list,,spi without a low select,none,,clk0 mosi1 miso3,,undecided,,16,,,,,,,,0,0.117,7139856
+avr_isp/atmega88/isp_atmega88_erase_chip.sr,spi,list,,spi,none,spi cs0 clk1 data3/spi cs0 clk1 data2,cs0 clk1 mosi3 miso2,uart data1 460800 turned,wrong,88.843,112,,,,,,,,0,1.779,106875792
+avr_isp/atmega88/isp_atmega88_read_empty.sr,spi,neighbour,unread,spi,none,spi cs0 clk1 data3/spi cs0 clk1 data2,cs0 clk1 mosi3 miso2,,undecided,,0,,,,,,,,0,2.002,120262992
+avr_isp/atmega88/isp_atmega88_read_lfuse.sr,spi,list,,spi,none,spi cs1 clk0 data3/spi cs1 clk0 data2,cs1 clk0 mosi3 miso2,uart data0 460800 turned,wrong,96.744,108,,,,,,,,0,1.589,95462544
+avr_isp/atmega88/isp_atmega88_scan.sr,spi,list,,spi,none,spi cs0 clk2 data3/spi cs0 clk2 data1,cs0 clk2 mosi3 miso1,uart data2 460800 turned,wrong,81.099,104,,,,,,,,0,1.444,86784144
+avr_pdi/atxmega128a1/atxmega128a1-pdi-flash-verify-blinky.sr,avr_pdi,list,,other protocols,none,,reset3 data1,,undecided,,,,,,,,,,1,0.059,3660432
+avr_pdi/atxmega128a1/atxmega128a1-pdi-flash-write-blinky.sr,avr_pdi,list,,other protocols,none,,reset2 data0,,undecided,,,,,,,,,,1,0.111,6781200
+avr_pdi/atxmega128a1/atxmega128a1-pdi-identify.sr,avr_pdi,list,,other protocols,none,,reset0 data3,,undecided,,,,,,,,,,1,0.084,5193168
+caliper/caliper-123.45mm.sr,caliper,list,,other protocols,none,,clk3 data0,uart data3 57600,wrong,672.136,,,,,,,,,0,1.0,60142992
+caliper/caliper0.55mm.sr,caliper,list,,other protocols,none,,clk3 data0,uart data0 115200 turned,wrong,369.412,,,,,,,,,0,0.941,56576784
+caliper/caliper0.5in.sr,caliper,list,,other protocols,none,,clk2 data1,uart data1 115200 turned,wrong,10.014,,,,,,,,,0,0.955,57433872
+caliper/caliper100mm.sr,caliper,list,,other protocols,none,,clk1 data3,,undecided,,,,,,,,,,0,0.972,58486224
+can/can_fd/arbitrary_traffic/can_fd_ext_brs_64.sr,can,list,,can,none,can data1 1000000,can_rx1,,undecided,,,,,,,,,,0,0.001,172944
+can/can_fd/arbitrary_traffic/can_fd_ext_brs_8.sr,can,list,,can,none,can data3 1000000,can_rx3,,undecided,,,,,,,,,,0,0.0,155088
+can/can_fd/arbitrary_traffic/can_fd_ext_without_brs_64.sr,can,list,,can,none,can data2 1000000,can_rx2,,undecided,,,,,,,,,,0,0.001,203088
+can/can_fd/arbitrary_traffic/can_fd_ext_without_brs_8.sr,can,list,,can,none,can data1 1000000,can_rx1,,undecided,,,,,,,,,,0,0.0,155088
+can/can_fd/arbitrary_traffic/can_fd_std_brs_64.sr,can,list,,can,none,can data3 1000000,can_rx3,,undecided,,,,,,,,,,0,0.001,172944
+can/can_fd/arbitrary_traffic/can_fd_std_brs_8.sr,can,list,,can,none,can data1 1000000,can_rx1,,undecided,,,,,,,,,,0,0.0,148944
+can/can_fd/arbitrary_traffic/can_fd_std_without_brs_64.sr,can,list,,can,none,can data1 1000000,can_rx1,,undecided,,,,,,,,,,0,0.001,203088
+can/can_fd/arbitrary_traffic/can_fd_std_without_brs_8.sr,can,list,,can,none,can data1 1000000,can_rx1,,undecided,,,,,,,,,,0,0.0,155088
+can/microchip_mcp2515dm-bm/mcp2515dm-bm-125kbits_bus_load_100percent.sr,can,list,,can,none,can data1 125000,can_rx1,,undecided,,,,,,,,,,0,2.002,120262992
+can/microchip_mcp2515dm-bm/mcp2515dm-bm-125kbits_bus_load_25percent.sr,can,list,,can,none,can data1 125000,can_rx1,,undecided,,,,,,,,,,0,2.002,120262992
+can/microchip_mcp2515dm-bm/mcp2515dm-bm-125kbits_bus_load_50percent.sr,can,list,,can,none,can data1 125000,can_rx1,,undecided,,,,,,,,,,0,2.002,120262992
+can/microchip_mcp2515dm-bm/mcp2515dm-bm-125kbits_bus_load_75percent.sr,can,list,,can,none,can data2 125000,can_rx2,,undecided,,,,,,,,,,0,2.002,120262992
+can/microchip_mcp2515dm-bm/mcp2515dm-bm-125kbits_extmsg_11223344_7bytes.sr,can,list,,can,none,can data0 125000,can_rx0,,undecided,,,,,,,,,,0,2.002,120262992
+can/microchip_mcp2515dm-bm/mcp2515dm-bm-125kbits_msg_222_5bytes.sr,can,list,,can,none,can data2 125000,can_rx2,,undecided,,,,,,,,,,0,2.002,120262992
+can/nmea2000/lowrance_ep_60r_garmin_gps_17x/nmea2000_fuel_flow_gps_snippet.sr,can,list,slow,can,none,can data2 250000,can_rx2,,undecided,,,,,,,,,,1,2.002,120262992
+cec/tv_sony_amp_denon_switch_off_seq.sr,cec,list,,other protocols,none,,cec1,,undecided,,,,,,,,,,0,2.002,120262992
+cec/tv_sony_amp_denon_switch_on_seq.sr,cec,list,,other protocols,none,,cec1,,undecided,,,,,,,,,,0,2.002,120262992
+cec/tv_sony_amp_yamaha_arc_handshake.sr,cec,list,,other protocols,none,,cec2,,undecided,,,,,,,,,,0,2.002,120262992
+cec/tv_sony_amp_yamaha_switch_off_seq.sr,cec,list,,other protocols,none,,cec0,,undecided,,,,,,,,,,0,2.002,120262992
+cec/tv_sony_amp_yamaha_switch_on_seq.sr,cec,list,,other protocols,none,,cec2,,undecided,,,,,,,,,,0,2.002,120262992
+dac/ad5626/ad5626_write_dac.sr,spi,list,no rate,spi,none,spi cs2 clk1 data3,clk1 mosi3 cs2,,,,,,,,,,,,,,
+dac/ti_tlc5620/ti_tlc5620_full_range.sr,tlc5620,list,,other protocols,none,,data0 clk2 load3 ldac1,uart data2 460800 turned,wrong,12.302,,,,,,,,,0,2.002,120262992
+dac/ti_tlc5620/ti_tlc5620_low_mid_high.sr,tlc5620,list,,other protocols,none,,data2 clk3 load0 ldac1,uart data3 460800 turned,wrong,13.934,,,,,,,,,0,2.002,120262992
+dac/ti_tlc5620/ti_tlc5620_one_change.sr,tlc5620,list,,other protocols,none,,data1 clk2 load0 ldac3,uart data2 460800 turned,wrong,3.492,,,,,,,,,0,2.002,120262992
+dac/ti_tlc5620/ti_tlc5620_running.sr,tlc5620,list,,other protocols,none,,data3 clk0 load1 ldac2,uart data0 460800 turned,wrong,3.901,,,,,,,,,0,2.002,120262992
+dali/rako_rsrdali/rako_rsrdali_query_ballast.sr,dali,list,,other protocols,none,,dali1,uart data1 19200,wrong,25.396,,,,,,,,,0,0.389,23483664
+dcf77/pollin_dcf1_module/dcf77_120s.sr,dcf77,list,,other protocols,none,,data0,,undecided,,,,,,,,,,0,2.002,120262992
+dcf77/pollin_dcf1_module/dcf77_20s.sr,dcf77,list,,other protocols,none,,data0,,undecided,,,,,,,,,,0,2.002,120262992
+dcf77/pollin_dcf1_module/dcf77_480s.sr,dcf77,list,,other protocols,none,,data1,,undecided,,,,,,,,,,0,2.002,120262992
+display/st7735/st7735_snippet.sr,st7735,list,,other protocols,none,,cs2 dc0 mosi3 clk1,spi cs0 clk1 data3,wrong,650.313,,,,,,,,,0,0.762,45856272
+display/st7735/st7735_unknown_command_snippet.sr,st7735,list,,other protocols,none,,cs3 dc2 mosi1 clk0,,undecided,,,,,,,,,,0,1.883,113107920
+dmx512/dmx4all_mini_usb_dmx/12mhz_all_255.sr,uart,list,,uart at another rate or word length,none,uart data1 250000,rx1,uart data1 230400,wrong,1.887,657,,,,,,,,0,0.039,2467536
+dmx512/dmx4all_mini_usb_dmx/12mhz_all_85.sr,uart,list,,uart at another rate or word length,none,uart data1 250000,rx1,uart data1 230400 turned,wrong,2.317,679,,,,,,,,0,0.04,2547408
+dmx512/dmx4all_mini_usb_dmx/1mhz_all_255.sr,uart,list,,uart at another rate or word length,none,uart data3 250000,rx3,uart data3 230400,wrong,1.883,657,,,,,,,,0,0.039,2467344
+dmx512/dmx4all_mini_usb_dmx/1mhz_all_85.sr,uart,list,,uart at another rate or word length,none,uart data0 250000,rx0,uart data0 230400 turned,wrong,2.328,656,,,,,,,,0,0.039,2467344
+dmx512/dmx4all_mini_usb_dmx/3mhz_all_255.sr,uart,list,,uart at another rate or word length,none,uart data1 250000,rx1,uart data1 230400 turned,wrong,2.307,657,,,,,,,,0,0.039,2467536
+dmx512/dmx4all_mini_usb_dmx/3mhz_all_85.sr,uart,list,,uart at another rate or word length,none,uart data1 250000,rx1,uart data1 230400 turned,wrong,2.307,657,,,,,,,,0,0.039,2467536
+dmx512/dmx4all_mini_usb_dmx/500khz_all_255.sr,uart,list,slow,uart at another rate or word length,none,uart data0 250000,rx0,uart data0 230400,wrong,1.896,657,,,,,,,,0,0.039,2467344
+dmx512/dmx4all_mini_usb_dmx/500khz_all_85.sr,uart,list,slow,uart at another rate or word length,none,uart data2 250000,rx2,uart data2 230400,wrong,3.475,657,,,,,,,,0,0.039,2467344
+dmx512/dmx4all_mini_usb_dmx/6mhz_all_255.sr,uart,list,,uart at another rate or word length,none,uart data1 250000,rx1,uart data1 230400 turned,wrong,2.307,657,,,,,,,,0,0.039,2467536
+dmx512/dmx4all_mini_usb_dmx/6mhz_all_85.sr,uart,list,,uart at another rate or word length,none,uart data1 250000,rx1,uart data1 230400 turned,wrong,2.322,657,,,,,,,,0,0.039,2467536
+dsi/rako_wda-600/rako_wda-600_dsi.sr,dsi,list,,other protocols,none,,dsi0,uart data0 9600 turned,wrong,36.756,,,,,,,,,0,1.0,60142992
+flexray/arbitrary_traffic/flexray_2s16_0d_one_cycle.sr,flexray,list,,other protocols,none,,channel1,,undecided,,,,,,,,,,0,0.0,148944
+flexray/arbitrary_traffic/flexray_2s16_1d2_one_cycle.sr,flexray,list,,other protocols,none,,channel1,,undecided,,,,,,,,,,0,0.0,155088
+flexray/arbitrary_traffic/flexray_ab_2s16_0d_one_cycle.sr,flexray,list,,other protocols,none,,channel0,,undecided,,,,,,,,,,0,0.0,148944
+flexray/arbitrary_traffic/flexray_coldstart_2s16_3d_multiple_cycles.sr,flexray,list,,other protocols,none,,channel0,,undecided,,,,,,,,,,1,0.042,2662992
+gpib/serial/cbm1571/cbm_1571_read_status.sr,ieee488,list,,other protocols,none,,dio11 clk3 atn2 srq0,uart data3 57600 turned,wrong,34.52,,,,,,,,,0,1.755,105432528
+i2c/a2_dummy_write/a2_dummy_write.sr,i2c,names,,i2c,none,i2c scl3 sda1,scl3 sda1,i2c scl3 sda1,right,0.386,4777,4777,0,0,0,,,,0,2.002,120262992
+i2c/crypto/microchip_atsha204a/atecc508a_snippet.sr,i2c,list,unread,i2c,none,i2c sda0 scl1,sda0 scl1,,undecided,,0,,,,,,,,0,1.802,108262992
+i2c/crypto/microchip_atsha204a/atsha204a_snippet.sr,i2c,list,,i2c,none,i2c sda2 scl0,sda2 scl0,i2c scl0 sda2,right,4.293,916,909,7,0,0,,,,0,1.0,60142992
+i2c/edid/acer_al711_on_dp_dm_hdmi_vga.sr,i2c,list,,i2c,none,i2c scl3 sda2,scl3 sda2,i2c scl3 sda2,right,4.329,286,285,1,0,0,,,,0,0.083,5147664
+i2c/edid/samsung_le46b620r3p.sr,i2c,list,,i2c,none,i2c scl0 sda1,scl0 sda1,i2c scl0 sda1,right,3.683,133,133,0,0,0,,,,0,0.16,9742992
+i2c/edid/samsung_syncmaster203b.sr,i2c,neighbour,,i2c,none,i2c scl0 sda3,scl0 sda3,i2c scl0 sda3,right,0.332,134,134,0,0,0,,,,0,0.013,947088
+i2c/edid/samsung_syncmaster245b.sr,i2c,list,,i2c,none,i2c scl0 sda1,scl0 sda1,i2c scl0 sda1,right,3.664,133,133,0,0,0,,,,0,0.112,6876432
+i2c/eeprom_24xx/atmel_at24c128/lcsoft-mini-board-fx2-init.sr,i2c,list,,i2c,none,i2c scl0 sda1,scl0 sda1,uart data0 921600,wrong,44.727,6,,,,,,,,0,0.125,7643088
+i2c/eeprom_24xx/atmel_at24c16c/dreamsourcelab_dslogic_powerup.sr,i2c,names,,i2c,none,i2c scl3 sda1,scl3 sda1,uart data3 921600 turned,wrong,16.27,13,,,,,,,,0,0.018,1246224
+i2c/eeprom_24xx/attiny13_i2c/braintechnology_usb_lps_powerup.sr,i2c,names,,i2c,none,i2c scl0 sda1,scl0 sda1,uart data0 460800,wrong,7.952,13,,,,,,,,0,0.01,757584
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_bytewrite128_6ms_delay.sr,i2c,names,,i2c,none,i2c scl1 sda3,scl1 sda3,i2c scl1 sda3,right,0.638,384,384,0,0,0,,,,0,1.647,98979216
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_bytewrite128_6ms_delay_trigger_sda_low.sr,i2c,names,,i2c,none,i2c scl0 sda1,scl0 sda1,,undecided,,381,,,,,,,,0,1.25,75142992
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_bytewrite16_6ms_delay.sr,i2c,names,,i2c,none,i2c scl3 sda2,scl3 sda2,i2c scl3 sda2,right,0.638,48,48,0,0,0,,,,0,0.544,32758032
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_bytewrite256_6ms_delay.sr,i2c,names,,i2c,none,i2c scl3 sda0,scl3 sda0,i2c scl3 sda0,right,0.638,768,768,0,0,0,,,,0,2.002,120262992
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_bytewrite256_6ms_delay_trigger_sda_low.sr,i2c,names,,i2c,none,i2c scl0 sda1,scl0 sda1,,undecided,,765,,,,,,,,0,2.002,120262992
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_bytewrite5_6ms_delay.sr,i2c,names,,i2c,none,i2c scl3 sda0,scl3 sda0,i2c scl3 sda0,right,0.638,15,15,0,0,0,,,,0,0.457,27590928
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_bytewrite5_6ms_delay_trigger_sda_low.sr,i2c,names,,i2c,none,i2c scl2 sda1,scl2 sda1,,undecided,,12,,,,,,,,0,0.125,7643088
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_bytewrite8_6ms_delay.sr,i2c,names,,i2c,none,i2c scl3 sda0,scl3 sda0,i2c scl3 sda0,right,0.638,24,24,0,0,0,,,,0,0.327,19734864
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_bytewrite8_6ms_delay_trigger_sda_low.sr,i2c,names,,i2c,none,i2c scl1 sda0,scl1 sda0,,undecided,,21,,,,,,,,0,0.125,7643088
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_bytewrite9_6ms_delay.sr,i2c,names,,i2c,none,i2c scl2 sda0,scl2 sda0,i2c scl2 sda0,right,0.638,27,27,0,0,0,,,,0,0.943,56704272
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_bytewrite9_6ms_delay_trigger_sda_low.sr,i2c,names,,i2c,none,i2c scl1 sda0,scl1 sda0,,undecided,,24,,,,,,,,0,0.125,7643088
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_seqrndread128_bytewrite128_seqrndread128_1ms_delay.sr,i2c,names,,i2c,none,i2c scl2 sda0,scl2 sda0,i2c scl2 sda0,right,29.451,454,317,137,0,0,,,,1,0.91,54723024
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_seqrndread128_bytewrite128_seqrndread128_2ms_delay.sr,i2c,names,,i2c,none,i2c scl3 sda0,scl3 sda0,i2c scl3 sda0,right,29.518,518,383,135,0,0,,,,1,0.62,37314384
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_seqrndread128_bytewrite128_seqrndread128_3ms_delay.sr,i2c,names,,i2c,none,i2c scl1 sda0,scl1 sda0,uart data0 460800,wrong,4.292,518,,,,,,,,1,0.58,34924368
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_seqrndread128_bytewrite128_seqrndread128_4ms_delay.sr,i2c,names,,i2c,none,i2c scl1 sda0,scl1 sda0,uart data0 460800,wrong,4.27,646,,,,,,,,1,0.886,53316048
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_seqrndread128_bytewrite128_seqrndread128_5ms_delay.sr,i2c,names,,i2c,none,i2c scl2 sda1,scl2 sda1,i2c scl2 sda1,right,28.116,646,512,134,0,0,,,,1,1.204,72355536
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_seqrndread128_bytewrite128_seqrndread128_6ms_delay.sr,i2c,names,,i2c,none,i2c scl3 sda2,scl3 sda2,,undecided,,646,,,,,,,,1,1.143,68720592
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_seqrndread16_pagewrite16_seqrndread16.sr,i2c,names,,i2c,none,i2c scl2 sda0,scl2 sda0,i2c scl2 sda0,right,0.638,56,56,0,0,0,,,,0,0.459,27688272
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_seqrndread17_bytewrite17_seqrndread17_6ms_delay.sr,i2c,names,,i2c,none,i2c scl3 sda0,scl3 sda0,i2c scl3 sda0,right,0.638,91,91,0,0,0,,,,0,0.288,17403600
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_seqrndread17_pagewrite17_seqrndread17.sr,i2c,names,,i2c,none,i2c scl3 sda2,scl3 sda2,i2c scl3 sda2,right,0.638,59,59,0,0,0,,,,0,0.182,11038608
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_seqrndread256.sr,i2c,names,,i2c,none,i2c scl2 sda0,scl2 sda0,,undecided,,259,,,,,,,,1,0.242,14644176
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_seqrndread256_trigger_sda_low.sr,i2c,names,,i2c,none,i2c scl1 sda3,scl1 sda3,i2c scl1 sda3,right,0.105,257,257,0,0,0,,,,0,0.125,7643088
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_seqrndread32_pagewrite16crosspageboundary_seqrndread32.sr,i2c,names,,i2c,none,i2c scl0 sda2,scl0 sda2,,undecided,,88,,,,,,,,1,0.944,56753232
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_seqrndread48_pagewrite48crosspageboundary_seqrndread48.sr,i2c,names,,i2c,none,i2c scl3 sda1,scl3 sda1,,undecided,,152,,,,,,,,1,0.125,7642512
+i2c/eeprom_24xx/microchip_24aa025uid/24aa025uid_seqrndread8_pagewrite8_seqrndread8.sr,i2c,names,,i2c,none,i2c scl3 sda1,scl3 sda1,i2c scl3 sda1,right,0.638,32,32,0,0,0,,,,0,0.85,51166608
+i2c/eeprom_24xx/microchip_24lc02b/hantek_6022be_powerup.sr,i2c,names,,i2c,none,i2c scl3 sda1,scl3 sda1,uart data3 460800,wrong,74.484,13,,,,,,,,0,0.089,5458896
+i2c/eeprom_24xx/microchip_24lc02b/hantek_6022bl_powerup_la.sr,i2c,names,,i2c,none,i2c scl2 sda0,scl2 sda0,uart data2 460800,wrong,65.979,13,,,,,,,,0,0.074,4580304
+i2c/eeprom_24xx/microchip_24lc02b/hantek_6022bl_powerup_scope.sr,i2c,names,,i2c,none,i2c scl2 sda0,scl2 sda0,uart data2 460800,wrong,65.851,13,,,,,,,,0,0.071,4395024
+i2c/eeprom_24xx/microchip_24lc02b/instrustar_isds205x_powerup_la.sr,i2c,names,,i2c,none,i2c scl3 sda2,scl3 sda2,i2c scl3 sda2,right,1.895,13,9,4,0,0,,,,0,0.003,347472
+i2c/eeprom_24xx/microchip_24lc64/amfpga-cpld-board-fx2-init.sr,i2c,list,,i2c,none,i2c scl3 sda1,scl3 sda1,uart data3 921600,wrong,55.425,8,,,,,,,,0,0.125,7643088
+i2c/eeprom_24xx/microchip_24lc64/instrustar_isds205x_powerup_scope.sr,i2c,names,,i2c,none,i2c scl3 sda0,scl3 sda0,i2c scl3 sda0,right,2.232,8181,8178,3,0,0,,,,0,0.931,55988112
+i2c/eeprom_24xx/microchip_24lc64/instrustar_isds250a_powerup.sr,i2c,names,,i2c,none,i2c scl2 sda3,scl2 sda3,i2c scl2 sda3,right,2.187,6431,6430,1,0,0,,,,0,0.733,44093520
+i2c/eeprom_24xx/microchip_24lc64/rocktech_bm102_powerup.sr,i2c,names,,i2c,none,i2c scl2 sda1,scl2 sda1,uart data2 921600 turned,wrong,67.3,4144,,,,,,,,0,0.592,35689680
+i2c/eeprom_24xx/microchip_24lc64/sainsmart_dds120_powerup.sr,i2c,names,,i2c,none,i2c scl2 sda3,scl2 sda3,uart data2 460800,wrong,66.235,4116,,,,,,,,0,0.55,33147408
+i2c/eeprom_24xx/microchip_24lc64/sainsmart_dds120_powerup_scl_analog.sr,i2c,names,,i2c,none,i2c scl3 sda1,scl3 sda1,uart data3 921600 turned,wrong,71.233,4116,,,,,,,,0,0.641,38577168
+i2c/eeprom_24xx/microchip_24lc64/sainsmart_dds120_powerup_sda_analog.sr,i2c,names,,i2c,none,i2c scl0 sda1,scl0 sda1,uart data0 921600 turned,wrong,70.516,4116,,,,,,,,0,0.625,37645200
+i2c/eeprom_24xx/microchip_24lc64/sainsmart_dds140_powerup.sr,i2c,names,,i2c,none,i2c scl2 sda1,scl2 sda1,uart data2 921600 turned,wrong,75.985,4610,,,,,,,,0,0.593,35747280
+i2c/eeprom_24xx/onsemi_cat24c256/glasgow-firmware-flash.sr,i2c,neighbour,slow,i2c,none,i2c scl1 sda3,scl1 sda3,uart data3 230400,wrong,11.55,43326,,,,,,,,0,1.982,119062992
+i2c/eeprom_24xx/onsemi_cat24c256/glasgow-firmware-flash_snippet.sr,i2c,list,slow,i2c,none,i2c scl3 sda0,scl3 sda0,uart data0 230400,wrong,6.029,522,,,,,,,,0,0.023,1535376
+i2c/eeprom_24xx/siemens_sla24c02-s-3/sla24c02-s-3_powerup.sr,i2c,list,,i2c,none,i2c scl0 sda1,scl0 sda1,i2c scl0 sda1,right,437.912,55,3,52,0,0,,,,0,2.002,120262992
+i2c/eeprom_24xx/st_m24c02/st_m24c02_powerup_and_reset.sr,i2c,list,,i2c,none,i2c scl3 sda0,scl3 sda0,,undecided,,55,,,,,,,,0,2.002,120262992
+i2c/eeprom_24xx/xicor_x24c02/x24c02_dual.sr,i2c,list,,i2c,none,i2c scl0 sda2,scl0 sda2,i2c scl0 sda2,right,13.564,332,332,0,0,0,,,,0,2.002,120262992
+i2c/gigabyte_6vle-vxl_i2c/gigabyte_6vle_vxl_i2c.sr,i2c,list,,i2c,none,i2c scl1 sda2,scl1 sda2,i2c scl1 sda2,right,1.124,58,58,0,0,0,,,,0,2.002,120262992
+i2c/hdcp/unknown_device/hdcp.sr,i2c,list,,i2c,none,i2c scl2 sda3,scl2 sda3,i2c scl2 sda3,right,0.66,267,267,0,0,0,,,,0,2.002,120262992
+i2c/ltc2607/ltc2607_write_dac.sr,i2c,list,no rate,i2c,none,i2c scl0 sda2,scl0 sda2,,,,,,,,,,,,,,
+i2c/melexis_mlx90614/melexis_mlx90614_3600s_24deg.sr,i2c,list,,i2c,none,i2c scl2 sda0,scl2 sda0,uart data2 460800 turned,wrong,6.177,66,,,,,,,,0,2.002,120262992
+i2c/melexis_mlx90614/melexis_mlx90614_5s_24deg.sr,i2c,list,,i2c,none,i2c scl2 sda3,scl2 sda3,uart data2 460800 turned,wrong,6.424,66,,,,,,,,0,2.002,120262992
+i2c/melexis_mlx90614/melexis_mlx90614_60s_26deg_34deg.sr,i2c,list,,i2c,none,i2c scl3 sda0,scl3 sda0,,undecided,,42,,,,,,,,0,2.002,120262992
+i2c/microchip_mcp23017/mcp23017_counter_a_write.sr,i2c,names,,i2c,none,i2c scl0 sda2,scl0 sda2,i2c scl0 sda2,right,0.657,290,290,0,0,0,,,,0,0.992,59663376
+i2c/microchip_mcp23017/mcp23017_counter_init_ab_write.sr,i2c,names,,i2c,none,i2c scl1 sda2,scl1 sda2,i2c scl1 sda2,right,0.657,388,388,0,0,0,,,,0,0.992,59663376
+i2c/microchip_mcp23017/mcp23017_counter_init_ab_write_read.sr,i2c,names,,i2c,none,i2c scl1 sda2,scl1 sda2,i2c scl1 sda2,right,0.657,779,779,0,0,0,,,,0,0.992,59663376
+i2c/network-transceivers/xfp.sr,i2c,list,,i2c,none,i2c scl1 sda3,scl1 sda3,i2c scl1 sda3,right,0.519,1022,1022,0,0,0,,,,0,0.994,59791440
+i2c/nxp_pca9571/pca9571_sequence.sr,i2c,list,slow,i2c,none,i2c sda0 scl2,sda0 scl2,,undecided,,128,,,,,,,,0,0.005,442320
+i2c/nxp_pca9571/pca9571_simple.sr,i2c,list,,i2c,none,i2c sda3 scl2,sda3 scl2,,undecided,,2,,,,,,,,0,0.0,147600
+i2c/nxp_pca9571/pca9571_warning.sr,i2c,list,slow,i2c,none,i2c sda0 scl3,sda0 scl3,,undecided,,4,,,,,,,,0,0.0,151440
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_32_write_255_read_255.sr,i2c,names,,i2c,none,i2c scl3 sda2,scl3 sda2,i2c scl3 sda2,right,0.077,11,11,0,0,0,,,,0,0.003,311952
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_32_write_63_read_63.sr,i2c,names,,i2c,none,i2c scl0 sda2,scl0 sda2,i2c scl0 sda2,right,0.077,11,11,0,0,0,,,,0,0.003,342864
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_32_write_63_read_63_directly_restart.sr,i2c,names,,i2c,none,i2c scl2 sda1,scl2 sda1,i2c scl2 sda1,right,0.076,9,9,0,0,0,,,,0,0.007,533904
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_32_write_63_read_63_directly_stopstart.sr,i2c,names,,i2c,none,i2c scl3 sda0,scl3 sda0,i2c scl3 sda0,right,0.077,9,9,0,0,0,,,,0,0.006,530448
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_32_write_64_read_64.sr,i2c,names,,i2c,none,i2c scl3 sda1,scl3 sda1,i2c scl3 sda1,right,0.075,11,11,0,0,0,,,,0,0.003,329232
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_eeprom_100bytes_norestart.sr,i2c,names,,i2c,none,i2c scl1 sda0,scl1 sda0,i2c scl1 sda0,right,0.076,103,103,0,0,0,,,,0,0.004,357456
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_eeprom_32_write_eeprom_63_readback_nack_then_ack.sr,i2c,names,,i2c,none,i2c scl1 sda0,scl1 sda0,i2c scl1 sda0,right,0.641,45,45,0,0,0,,,,0,0.026,1721616
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_eeprom_32_write_rdac_63_store_rdac_to_eeprom_readback_nack_then_ack.sr,i2c,names,,i2c,none,i2c scl0 sda2,scl0 sda2,i2c scl0 sda2,right,0.076,49,49,0,0,0,,,,0,0.028,1829136
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_once_bug_norestart.sr,i2c,names,,i2c,none,i2c scl1 sda2,scl1 sda2,i2c scl1 sda2,right,0.075,4,4,0,0,0,,,,0,0.0,156432
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_once_bug_stop.sr,i2c,names,,i2c,none,i2c scl1 sda2,scl1 sda2,i2c scl1 sda2,right,0.077,4,4,0,0,0,,,,0,0.0,157968
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_once_bug_stop_and_norestart.sr,i2c,names,,i2c,none,i2c scl2 sda0,scl2 sda0,i2c scl2 sda0,right,0.075,4,4,0,0,0,,,,0,0.0,154320
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_once_correct.sr,i2c,names,,i2c,none,i2c scl1 sda3,scl1 sda3,i2c scl1 sda3,right,0.077,4,4,0,0,0,,,,0,0.0,157584
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_once_correct_restart_100bytes.sr,i2c,names,,i2c,none,i2c scl3 sda0,scl3 sda0,i2c scl3 sda0,right,0.077,103,103,0,0,0,,,,0,0.004,363408
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_once_write_continuously_rectangle.sr,i2c,names,,i2c,none,i2c scl1 sda2,scl1 sda2,i2c scl1 sda2,right,1366.721,1531,1531,0,0,0,,,,0,2.002,120262992
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_once_write_continuously_sawtooth.sr,i2c,names,,i2c,none,i2c scl2 sda1,scl2 sda1,i2c scl2 sda1,right,1282.76,1912,1884,28,0,0,,,,0,2.002,120262992
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_once_write_continuously_triangle.sr,i2c,names,,i2c,none,i2c scl3 sda0,scl3 sda0,i2c scl3 sda0,right,1282.875,1912,1884,28,0,0,,,,0,2.002,120262992
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_once_write_continuously_triangle_0to255.sr,i2c,names,,i2c,none,i2c scl2 sda1,scl2 sda1,i2c scl2 sda1,right,1374.44,1549,1521,28,0,0,,,,0,2.002,120262992
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_rdac_and_eeprom.sr,i2c,names,,i2c,none,i2c scl2 sda0,scl2 sda0,i2c scl2 sda0,right,0.077,8,8,0,0,0,,,,0,0.002,252432
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_rdac_and_eeprom_write_rdac_63_store_eeprom_to_rdac_read_rdac.sr,i2c,names,,i2c,none,i2c scl1 sda3,scl1 sda3,i2c scl1 sda3,right,0.641,19,19,0,0,0,,,,0,0.021,1382736
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_tolerance_consecutively_norestart.sr,i2c,names,,i2c,none,i2c scl1 sda0,scl1 sda0,i2c scl1 sda0,right,0.075,5,5,0,0,0,,,,0,0.0,156240
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_tolerance_consecutively_restart.sr,i2c,names,,i2c,none,i2c scl0 sda3,scl0 sda3,i2c scl0 sda3,right,0.076,5,5,0,0,0,,,,0,0.0,157776
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_tolerance_consecutively_restart_100bytes.sr,i2c,names,,i2c,none,i2c scl3 sda1,scl3 sda1,i2c scl3 sda1,right,0.077,103,103,0,0,0,,,,0,0.004,359568
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_tolerance_individually_norestart.sr,i2c,names,,i2c,none,i2c scl0 sda1,scl0 sda1,i2c scl0 sda1,right,0.077,8,8,0,0,0,,,,0,0.0,166608
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_tolerance_individually_restart.sr,i2c,names,,i2c,none,i2c scl3 sda1,scl3 sda1,i2c scl3 sda1,right,0.075,8,8,0,0,0,,,,0,0.001,195792
+i2c/potentiometer/analog_devices_ad5258/ad5258_read_tolerance_individually_restart_100bytes.sr,i2c,names,,i2c,none,i2c scl1 sda2,scl1 sda2,i2c scl1 sda2,right,0.077,206,206,0,0,0,,,,0,0.007,585168
+i2c/potentiometer/analog_devices_ad5258/ad5258_write_63_read_100bytes_norestart.sr,i2c,names,,i2c,none,i2c scl3 sda0,scl3 sda0,i2c scl3 sda0,right,0.075,106,106,0,0,0,,,,0,0.005,464016
+i2c/potentiometer/analog_devices_ad5258/ad5258_write_63_read_100bytes_restart.sr,i2c,names,,i2c,none,i2c scl3 sda2,scl3 sda2,i2c scl3 sda2,right,0.076,106,106,0,0,0,,,,0,0.005,452304
+i2c/potentiometer/analog_devices_ad5258/ad5258_write_eeprom_63_readback_nack.sr,i2c,names,,i2c,none,i2c scl0 sda3,scl0 sda3,i2c scl0 sda3,right,0.076,5,5,0,0,0,,,,0,0.002,236496
+i2c/rding_temper/rding_temper_i2c_eeprom_and_sensor.sr,i2c,list,,i2c,none,i2c sda1 scl2,sda1 scl2,i2c scl2 sda1,right,0.651,511,418,93,0,0,,,,0,2.002,120262992
+i2c/rding_temper/rding_temper_i2c_usb_led_eeprom_and_sensor_5s.sr,i2c,list,,i2c,none,i2c sda1 scl3,sda1 scl3,i2c scl3 sda1,right,0.651,511,418,93,0,0,,,,0,2.002,120262992
+i2c/rding_temper/rding_temper_i2c_usb_led_eeprom_and_sensor_snippet.sr,i2c,neighbour,,i2c,none,i2c sda3 scl2,sda3 scl2,i2c scl2 sda3,right,0.651,96,64,32,0,0,,,,0,0.083,5138448
+i2c/rding_temper/rding_temper_i2c_usb_led_sensor_5s.sr,i2c,list,,i2c,none,i2c sda3 scl1,sda3 scl1,i2c scl1 sda3,right,0.651,192,128,64,0,0,,,,0,2.002,120262992
+i2c/rohm_bh1750/bh1750_h2resolutionmode.sr,i2c,list,,i2c,none,i2c scl0 sda2,scl0 sda2,i2c scl0 sda2,right,0.657,19,19,0,0,0,,,,0,0.992,59662992
+i2c/rohm_bh1750/bh1750_hresolutionmode.sr,i2c,list,,i2c,none,i2c scl1 sda3,scl1 sda3,i2c scl1 sda3,right,0.657,13,13,0,0,0,,,,0,0.2,12142992
+i2c/rtc_dallas_ds1307/rtc_ds1307_200khz.sr,i2c,list,slow,i2c,none,i2c scl2 sda0,scl2 sda0,i2c scl2 sda0,right,1.452,70,68,4,7,2,,,,0,0.123,7515792
+i2c/rtc_dallas_ds1307/rtc_ds1307_200khz_no_samplerate.sr,i2c,list,no rate,i2c,none,i2c scl2 sda3,scl2 sda3,,,,,,,,,,,,,,
+i2c/rtc_dallas_ds1307/rtc_ds1307_500khz_sqw32khz_mode12h_pm.sr,i2c,list,,i2c,none,i2c scl0 sda3,scl0 sda3,i2c scl0 sda3,right,0.202,11,11,0,0,0,,,,0,0.002,262992
+i2c/rtc_dallas_ds3231/ds3231_ex1.sr,i2c,names,,i2c,none,i2c scl2 sda3,scl2 sda3,i2c scl2 sda3,right,0.098,58,58,0,0,0,,,,0,0.003,292944
+i2c/rtc_dallas_ds3231/ds3231_ex2.sr,i2c,names,,i2c,none,i2c scl0 sda3,scl0 sda3,i2c scl0 sda3,right,0.085,21,21,0,0,0,,,,0,0.003,292944
+i2c/rtc_epson_8564je/8564je_alarm_min1_int_pin.sr,i2c,names,,i2c,none,i2c scl1 sda3,scl1 sda3,uart data1 921600,wrong,1033.915,6182,,,,,,,,0,2.002,120263376
+i2c/rtc_epson_8564je/8564je_continous_reg_read_100.sr,i2c,names,,i2c,none,i2c scl0 sda3,scl0 sda3,i2c scl0 sda3,right,0.657,211,211,0,0,0,,,,0,0.634,38188176
+i2c/rtc_epson_8564je/8564je_continous_reg_read_100_onei2cread.sr,i2c,names,,i2c,none,i2c scl1 sda2,scl1 sda2,i2c scl1 sda2,right,0.657,112,112,0,0,0,,,,0,0.664,39971280
+i2c/rtc_epson_8564je/8564je_continous_reg_write_100_ff_onei2cread_lots_reads.sr,i2c,names,,i2c,none,i2c scl1 sda3,scl1 sda3,uart data1 921600,wrong,1033.918,1571,,,,,,,,0,2.002,120262992
+i2c/rtc_epson_8564je/8564je_continous_reg_write_100_ff_onei2cread_lots_reads_2.sr,i2c,names,,i2c,none,i2c scl2 sda3,scl2 sda3,uart data2 921600,wrong,1033.915,1571,,,,,,,,0,2.002,120262992
+i2c/rtc_epson_8564je/8564je_continous_reg_write_100_onei2cread.sr,i2c,names,,i2c,none,i2c scl3 sda1,scl3 sda1,i2c scl3 sda1,right,0.66,131,131,0,0,0,,,,0,0.757,45547152
+i2c/rtc_epson_8564je/8564je_continous_reg_write_100_onei2cread_lots_reads.sr,i2c,names,,i2c,none,i2c scl3 sda0,scl3 sda0,i2c scl3 sda0,right,0.657,3285,3285,0,0,0,,,,0,2.002,120262992
+i2c/rtc_epson_8564je/8564je_nacks.sr,i2c,names,,i2c,none,i2c scl2 sda1,scl2 sda1,uart data2 921600,wrong,33.278,18870,,,,,,,,0,2.002,120263184
+i2c/rtc_epson_8564je/8564je_set_once_read_multiple.sr,i2c,names,,i2c,none,i2c scl1 sda3,scl1 sda3,uart data1 921600,wrong,33.284,18973,,,,,,,,0,2.002,120263184
+i2c/rtc_epson_8564je/8564je_set_once_read_multiple2.sr,i2c,names,,i2c,none,i2c scl3 sda0,scl3 sda0,uart data3 921600,wrong,33.288,9649,,,,,,,,0,2.002,120262992
+i2c/rtc_epson_8564je/8564je_timer_1min.sr,i2c,names,,i2c,none,i2c scl0 sda2,scl0 sda2,i2c scl0 sda2,right,0.657,16176,16176,0,0,0,,,,0,2.002,120262992
+i2c/rtc_epson_8564je/8564je_timer_1sec.sr,i2c,names,,i2c,none,i2c scl1 sda0,scl1 sda0,i2c scl1 sda0,right,0.657,19006,19006,0,0,0,,,,0,1.945,116827920
+i2c/rtc_epson_8564je/8564je_timer_4096hz.sr,i2c,names,,i2c,none,i2c scl1 sda2,scl1 sda2,uart data1 921600,wrong,1033.915,9384,,,,,,,,0,2.002,120263184
+i2c/rtc_epson_8564je/8564je_timer_4096hz_2.sr,i2c,names,,i2c,none,i2c scl1 sda3,scl1 sda3,i2c scl1 sda3,right,0.657,18342,18342,0,0,0,,,,0,1.877,112781328
+i2c/rtc_epson_8564je/8564je_timer_4096hz_3.sr,i2c,names,,i2c,none,i2c scl0 sda1,scl0 sda1,uart data0 921600,wrong,1033.915,9384,,,,,,,,0,2.002,120263568
+i2c/rtc_epson_8564je/8564je_timer_4096hz_3_try_int_pin.sr,i2c,names,,i2c,none,i2c scl0 sda3,scl0 sda3,i2c scl0 sda3,right,0.657,19572,19572,0,0,0,,,,0,2.002,120262992
+i2c/rtc_epson_8564je/8564je_timer_4096hz_4_tie_tf_int_pin_works.sr,i2c,names,,i2c,none,i2c scl0 sda2,scl0 sda2,uart data0 921600,wrong,1033.915,9385,,,,,,,,0,2.002,120263184
+i2c/rtc_epson_8564je/8564je_timer_64hz.sr,i2c,names,,i2c,none,i2c scl0 sda2,scl0 sda2,i2c scl0 sda2,right,0.66,16295,16295,0,0,0,,,,0,1.67,100329552
+i2c/rtc_epson_8564je/rtc_epson_8564je_snippet.sr,i2c,list,,i2c,none,i2c scl1 sda2,scl1 sda2,i2c scl1 sda2,right,2.507,4064,4071,0,0,7,,,,0,1.049,63057552
+i2c/sensirion_sht2x/i2c-sht21-100khz-read-serial-hold.sr,i2c,names,,i2c,none,i2c scl1 sda3,scl1 sda3,i2c scl1 sda3,right,0.654,44,44,0,0,0,,,,0,0.123,7536912
+i2c/sensirion_sht2x/sensirion_sht21_humidity35.sr,i2c,list,,i2c,none,i2c scl2 sda3,scl2 sda3,i2c scl2 sda3,right,0.683,8,8,0,0,0,,,,0,2.002,120262992
+i2c/sensirion_sht3x/sensirion_sht31_25rh_28rh.sr,i2c,list,,i2c,none,i2c scl0 sda2,scl0 sda2,i2c scl0 sda2,right,0.641,23,23,0,0,0,,,,0,2.002,120262992
+i2c/ti_tca6408a/tca6408a.sr,i2c,list,,i2c,none,i2c scl3 sda2,scl3 sda2,i2c scl3 sda2,right,0.68,15,15,0,0,0,,,,0,2.002,120262992
+i2c/trekstor_ebr30_a/trekstor_ebr30_a_i2c_0x15.sr,i2c,list,,i2c,none,i2c scl0 sda3,scl0 sda3,i2c scl0 sda3,right,0.641,270,270,0,0,0,,,,0,2.002,120262992
+i2c/trekstor_ebr30_a/trekstor_ebr30_a_i2c_120s.sr,i2c,list,,i2c,none,i2c scl3 sda2,scl3 sda2,i2c scl3 sda2,right,0.641,246,246,0,0,0,,,,0,2.002,120262992
+i2c/trekstor_ebr30_a/trekstor_ebr30_a_i2c_30s.sr,i2c,list,,i2c,none,i2c scl2 sda0,scl2 sda0,i2c scl2 sda0,right,0.641,246,246,0,0,0,,,,0,2.002,120262992
+i2c/wii_nunchuk/wii_nunchuk_data_bottom.sr,i2c,neighbour,,i2c,none,i2c scl2 sda0,scl2 sda0,i2c scl2 sda0,right,0.712,7,7,0,0,0,,,,0,1.144,68807760
+i2c/wii_nunchuk/wii_nunchuk_data_button_c.sr,i2c,list,,i2c,none,i2c scl1 sda3,scl1 sda3,i2c scl1 sda3,right,0.715,7,7,0,0,0,,,,0,1.453,87299664
+i2c/wii_nunchuk/wii_nunchuk_data_button_z.sr,i2c,neighbour,,i2c,none,i2c scl3 sda2,scl3 sda2,i2c scl3 sda2,right,0.712,7,7,0,0,0,,,,0,1.305,78465168
+i2c/wii_nunchuk/wii_nunchuk_data_idle.sr,i2c,neighbour,,i2c,none,i2c scl1 sda0,scl1 sda0,i2c scl1 sda0,right,0.712,7,7,0,0,0,,,,0,1.229,73906128
+i2c/wii_nunchuk/wii_nunchuk_data_left.sr,i2c,neighbour,,i2c,none,i2c scl3 sda1,scl3 sda1,i2c scl3 sda1,right,0.712,7,7,0,0,0,,,,0,1.394,83787408
+i2c/wii_nunchuk/wii_nunchuk_data_right.sr,i2c,neighbour,,i2c,none,i2c scl1 sda0,scl1 sda0,i2c scl1 sda0,right,0.712,7,7,0,0,0,,,,0,1.429,85862352
+i2c/wii_nunchuk/wii_nunchuk_data_top.sr,i2c,neighbour,,i2c,none,i2c scl1 sda0,scl1 sda0,i2c scl1 sda0,right,0.712,7,7,0,0,0,,,,0,1.383,83096784
+i2c/wii_nunchuk/wii_nunchuk_init.sr,i2c,list,,i2c,none,i2c scl0 sda3,scl0 sda3,i2c scl0 sda3,right,0.708,3,3,0,0,0,,,,0,1.356,81514512
+i2c/wii_nunchuk/wii_nunchuk_init_reg_3xdata.sr,i2c,neighbour,,i2c,none,i2c scl0 sda2,scl0 sda2,i2c scl0 sda2,right,0.708,3,3,0,0,0,,,,0,2.002,120262992
+i2c/wii_nunchuk/wii_nunchuk_orientation_horizontal_left.sr,i2c,neighbour,,i2c,none,i2c scl2 sda3,scl2 sda3,i2c scl2 sda3,right,0.712,7,7,0,0,0,,,,0,1.128,67848720
+i2c/wii_nunchuk/wii_nunchuk_orientation_horizontal_right.sr,i2c,neighbour,,i2c,none,i2c scl2 sda0,scl2 sda0,i2c scl2 sda0,right,0.715,7,7,0,0,0,,,,0,1.521,91406160
+i2c/wii_nunchuk/wii_nunchuk_orientation_vertical_bottom.sr,i2c,neighbour,,i2c,none,i2c scl2 sda3,scl2 sda3,i2c scl2 sda3,right,0.712,7,7,0,0,0,,,,0,1.205,72416976
+i2c/wii_nunchuk/wii_nunchuk_orientation_vertical_top.sr,i2c,neighbour,,i2c,none,i2c scl3 sda0,scl3 sda0,i2c scl3 sda0,right,0.715,7,7,0,0,0,,,,0,1.217,73180368
+i2c/wii_nunchuk/wii_nunchuk_set_reg.sr,i2c,neighbour,,i2c,none,i2c scl2 sda0,scl2 sda0,i2c scl2 sda0,right,0.708,2,2,0,0,0,,,,0,1.113,66950160
+i2s/2ch-32bit-8khz/2ch-32bit-8khz-no-samplerate.sr,i2s,list,no rate,other protocols,none,,sck0 ws2 sd1,,,,,,,,,,,,,,
+i2s/2ch-32bit-8khz/2ch-32bit-8khz.sr,i2s,list,,other protocols,none,,sck1 ws2 sd3,spi cs2 clk1 data3,wrong,9.051,,,,,,,,,0,1.059,63661968
+ir/nec/extended/unknown_ceiling_light.sr,ir_irmp,list,,other protocols,none,,ir1,,undecided,,,,,,,,,,0,2.002,120262416
+ir/nec/hama_8in1/tv_matsui_0001/tv_matsui_0001_button_av_hold.sr,ir_irmp,list,,other protocols,none,,ir3,,undecided,,,,,,,,,,0,1.813,108943824
+ir/other/bose/ir_bose_button1_hold.sr,ir_irmp,list,,other protocols,none,,ir0,,undecided,,,,,,,,,,0,1.852,111262416
+ir/other/bose/ir_bose_button1_press.sr,ir_irmp,list,,other protocols,none,,ir3,,undecided,,,,,,,,,,0,1.837,110381136
+ir/other/nec_ru-m111/ir_nec_ru-m111_button1_hold.sr,ir_irmp,list,,other protocols,none,,ir3,,undecided,,,,,,,,,,0,1.56,93761424
+ir/other/nec_ru-m111/ir_nec_ru-m111_button1_press.sr,ir_irmp,list,,other protocols,none,,ir0,,undecided,,,,,,,,,,0,1.738,104403216
+ir/rc-5/hama_8in1/vcr_philips_0082_button1_hold.sr,ir_irmp,list,,other protocols,none,,ir1,,undecided,,,,,,,,,,0,1.886,113313936
+ir/rc-5/hama_8in1/vcr_philips_0082_button1_hold_one_bogus_packet.sr,ir_irmp,list,,other protocols,none,,ir3,,undecided,,,,,,,,,,0,0.806,48505104
+ir/rc-5/hama_8in1/vcr_philips_0082_button2_hold.sr,ir_irmp,list,,other protocols,none,,ir1,,undecided,,,,,,,,,,0,1.865,112070736
+ir/rc-5/hama_8in1/vcr_philips_0082_button_standby_hold.sr,ir_irmp,list,,other protocols,none,,ir0,,undecided,,,,,,,,,,0,1.91,114769680
+ir/rc-6/kathrein/kathrein_rc674_numbers.sr,ir_irmp,list,,other protocols,none,,ir1,uart data1 19200 turned,wrong,36.785,,,,,,,,,0,2.002,120262992
+ir/rc-6/philips/philips_rc2143604_numbers.sr,ir_irmp,list,,other protocols,none,,ir1,uart data1 19200,wrong,17.176,,,,,,,,,0,2.002,120262992
+ir/rc-6/philips/philips_unknown_numbers.sr,ir_irmp,list,,other protocols,none,,ir1,uart data1 19200,wrong,935.454,,,,,,,,,0,2.002,120262992
+ir/sirc/sirc-1.sr,ir_irmp,list,,other protocols,none,,ir2,uart data2 9600 turned,wrong,14.987,,,,,,,,,0,0.867,52178064
+ir/sirc/sirc-2.sr,ir_irmp,list,,other protocols,none,,ir3,uart data3 9600 turned,wrong,11.281,,,,,,,,,0,0.1,6120528
+jtag/cjtag/cjtag_n305_sba_snippet.sr,cjtag,list,,other protocols,none,,tckc1 tmsc0,,undecided,,,,,,,,,,1,2.002,120262992
+jtag/cjtag/cjtag_n307_sba_test_snippet.sr,cjtag,list,,other protocols,none,,tckc2 tmsc1,,undecided,,,,,,,,,,1,2.002,120262992
+jtag/ejtag/example/ejtag_sigrok.sr,jtag,list,slow,jtag,none,jtag tdi2 tdo1 tck3 tms0,tdi2 tdo1 tck3 tms0,,undecided,,,,,,,,,,1,0.0,145488
+jtag/glyn_tonga2/glyn_tonga2_idle.sr,jtag,list,,jtag,none,jtag tdi3 tdo2 tck0 tms1,tdi3 tdo2 tck0 tms1,,undecided,,,,,,,,,,0,2.002,120262992
+jtag/glyn_tonga2/glyn_tonga2_init.sr,jtag,neighbour,,jtag,none,jtag tdi3 tdo2 tck0 tms1,tdi3 tdo2 tck0 tms1,spi cs3 clk0 data2,wrong,958.5,,,,,,,,,0,2.002,120262992
+jtag/glyn_tonga2/glyn_tonga2_irscan_drscan.sr,jtag,list,,jtag,none,jtag tdi3 tdo1 tck0 tms2,tdi3 tdo1 tck0 tms2,,undecided,,,,,,,,,,0,2.002,120262992
+jtag/glyn_tonga2/glyn_tonga2_reset.sr,jtag,neighbour,slow,jtag,none,jtag tdi3 tdo0 tck2 tms1,tdi3 tdo0 tck2 tms1,i2c scl2 sda3,wrong,151.508,,,,,,,,,1,2.002,120262992
+jtag/keil_mcb2140/keil_mcb2140_idle.sr,jtag,list,slow,jtag,none,jtag tdi2 tdo3 tck1 tms0,tdi2 tdo3 tck1 tms0,,undecided,,,,,,,,,,0,2.002,120262992
+jtag/keil_mcb2140/keil_mcb2140_init.sr,jtag,neighbour,slow,jtag,none,jtag tdi0 tdo1 tck3 tms2,tdi0 tdo1 tck3 tms2,spi cs0 clk3 data2,wrong,211.643,,,,,,,,,0,2.002,120262992
+jtag/keil_mcb2140/keil_mcb2140_irscan_drscan.sr,jtag,list,slow,jtag,none,jtag tdi0 tdo2 tck1 tms3,tdi0 tdo2 tck1 tms3,,undecided,,,,,,,,,,0,1.813,108948240
+jtag/keil_mcb2140/keil_mcb2140_reset.sr,jtag,neighbour,slow,jtag,none,jtag tdi0 tdo2 tck1 tms3,tdi0 tdo2 tck1 tms3,,undecided,,,,,,,,,,0,2.002,120262992
+jtag/olimex_stm32-h103/olimex_stm32-h103_cmd_reg_10s.sr,jtag,neighbour,,jtag,none,jtag tdi0 tdo2 tck1 tms3,tdi0 tdo2 tck1 tms3,uart data3 921600 turned,wrong,3.355,,,,,,,,,0,2.002,120262992
+jtag/olimex_stm32-h103/olimex_stm32-h103_cmd_reset_10s.sr,jtag,neighbour,,jtag,none,jtag tdi1 tdo3 tck0 tms2,tdi1 tdo3 tck0 tms2,uart data2 921600 turned,wrong,3.368,,,,,,,,,0,2.002,120262992
+jtag/olimex_stm32-h103/olimex_stm32-h103_cmd_stm32f1x_mdw_10s.sr,jtag,neighbour,,jtag,none,jtag tdi0 tdo2 tck3 tms1,tdi0 tdo2 tck3 tms1,uart data1 921600 turned,wrong,3.355,,,,,,,,,0,2.002,120262992
+jtag/olimex_stm32-h103/olimex_stm32-h103_cmd_stm32f1x_options_read_0_10s.sr,jtag,neighbour,,jtag,none,jtag tdi3 tdo0 tck1 tms2,tdi3 tdo0 tck1 tms2,uart data2 921600 turned,wrong,3.355,,,,,,,,,0,2.002,120262992
+jtag/olimex_stm32-h103/olimex_stm32-h103_flash_fancyblink.sr,jtag,neighbour,,jtag,none,jtag tdi3 tdo1 tck0 tms2,tdi3 tdo1 tck0 tms2,uart data2 921600 turned,wrong,223.937,,,,,,,,,1,1.51,90750096
+jtag/olimex_stm32-h103/olimex_stm32-h103_idle.sr,jtag,list,,jtag,none,jtag tdi3 tdo0 tck2 tms1,tdi3 tdo0 tck2 tms1,uart data1 921600 turned,wrong,3.355,,,,,,,,,0,2.002,120262992
+jtag/olimex_stm32-h103/olimex_stm32-h103_init_10s.sr,jtag,neighbour,,jtag,none,jtag tdi3 tdo2 tck1 tms0,tdi3 tdo2 tck1 tms0,uart data0 921600 turned,wrong,225.08,,,,,,,,,1,2.002,120262992
+jtag/olimex_stm32-h103/olimex_stm32-h103_init_reset_init_10s.sr,jtag,neighbour,,jtag,none,jtag tdi3 tdo1 tck0 tms2,tdi3 tdo1 tck0 tms2,uart data2 921600 turned,wrong,219.489,,,,,,,,,1,2.002,120262992
+jtag/olimex_stm32-h103/olimex_stm32-h103_irscan_drscan.sr,jtag,list,,jtag,none,jtag tdi2 tdo1 tck0 tms3,tdi2 tdo1 tck0 tms3,,undecided,,,,,,,,,,0,2.002,120262992
+led/ws2801/ws2801_2ch_5mhz.sr,spi,list,slow,spi without a low select,none,,clk3 mosi2,,undecided,,12852,,,,,,,,1,2.002,120262992
+led/ws2812b_neopixel24/ws2812b_neopixel24_4mhz_snippet.sr,rgb_led_ws281x,list,,other protocols,none,,din1,,undecided,,,,,,,,,,1,0.01,742992
+led/ws281x/ws281x_4ch_5mhz_snippet.sr,rgb_led_ws281x,list,,other protocols,none,,din2,,undecided,,,,,,,,,,1,0.019,1302864
+led/ws281x_rgbw/ws281x_RGBW_4MHz_snippet.sr,rgb_led_ws281x,list,,other protocols,none,,din1,,undecided,,,,,,,,,,0,0.005,443088
+maple_bus/bus_enumeration.sr,maple_bus,list,,other protocols,none,,sdcka0 sdckb1,,undecided,,,,,,,,,,1,0.01,771792
+mdio/dp83848cvv/clause22_dp83848cvv.sr,mdio,list,,other protocols,none,,mdc1 mdio3,,undecided,,,,,,,,,,0,2.002,120262992
+mdio/lan8720a/lan8720a_read_all_plugged.sr,mdio,list,,other protocols,none,,mdc3 mdio0,,undecided,,,,,,,,,,0,0.002,267984
+mdio/lan8720a/lan8720a_read_all_unplugged.sr,mdio,list,,other protocols,none,,mdc3 mdio2,,undecided,,,,,,,,,,0,0.004,392976
+mdio/lan8720a/lan8720a_read_write_read.sr,mdio,list,,other protocols,none,,mdc1 mdio0,,undecided,,,,,,,,,,0,0.0,155472
+mdio/misc/clause45_pluggable_transceiver.sr,mdio,list,,other protocols,none,,mdc3 mdio2,,undecided,,,,,,,,,,1,0.998,60006672
+mdio/misc/clause45_read_no_address.sr,mdio,list,,other protocols,none,,mdc2 mdio1,,undecided,,,,,,,,,,0,0.001,186192
+microwire/st_m93c66/st_m93c66.sr,microwire,list,,other protocols,none,,cs1 sk0 si2 so3,,undecided,,,,,,,,,,0,0.013,892944
+miller/mfrc522/mfrc522-1gs.sr,miller,list,,other protocols,none,,data0,,undecided,,,,,,,,,,0,0.001,176592
+nonstandard_eeproms/siemens_sda2506/blaupunkt-enter-wrong-code.sr,sda2506,list,,other protocols,none,,clk2 d1 ce3,,undecided,,,,,,,,,,0,0.064,3992784
+nonstandard_eeproms/siemens_sda2506/blaupunkt-enter-wrong-code2.sr,sda2506,list,,other protocols,none,,clk1 d2 ce3,,undecided,,,,,,,,,,0,0.065,4047888
+nonstandard_eeproms/siemens_sda2506/blaupunkt-start-after-wrongcode2.sr,sda2506,list,,other protocols,none,,clk2 d0 ce1,,undecided,,,,,,,,,,0,0.523,31550544
+nonstandard_eeproms/siemens_sda2506/blaupunkt-start-locked.sr,sda2506,list,,other protocols,none,,clk0 d3 ce2,,undecided,,,,,,,,,,0,0.526,31714704
+nonstandard_eeproms/siemens_sda2506/blaupunkt-start-unknown.sr,sda2506,list,,other protocols,none,,clk0 d1 ce2,,undecided,,,,,,,,,,0,0.518,31225296
+nonstandard_eeproms/siemens_sda2506/blaupunkt-start-wrongcode.sr,sda2506,list,,other protocols,none,,clk3 d1 ce2,,undecided,,,,,,,,,,0,0.546,32877072
+onewire/ds18b20/2xds18b20.sr,onewire_link,list,,other protocols,none,,owr0,,undecided,,,,,,,,,,0,1.902,114262992
+onewire/ds2432/ds2432.sr,onewire_link,list,,other protocols,none,,owr0,uart data0 230400,wrong,11.411,,,,,,,,,0,1.0,60142992
+onewire/ibutton/ds1985/ds1985_bitmap_of_used_pages_for_file_structure.sr,onewire_link,list,,other protocols,none,,owr2,uart data2 115200,wrong,86.891,,,,,,,,,0,2.002,120262992
+onewire/ibutton/ds1985/ds1985_main_memory.sr,onewire_link,list,,other protocols,none,,owr3,uart data3 230400,wrong,84.888,,,,,,,,,0,2.002,120263184
+onewire/ibutton/ds1985/ds1985_page_redirection_bytes.sr,onewire_link,list,,other protocols,none,,owr1,uart data1 115200,wrong,86.852,,,,,,,,,0,2.002,120262992
+onewire/ibutton/ds1985/ds1985_polling.sr,onewire_link,list,,other protocols,none,,owr2,uart data2 230400,wrong,365.358,,,,,,,,,0,2.002,120262992
+onewire/ibutton/ds1985/ds1985_write_protect_pages.sr,onewire_link,list,,other protocols,none,,owr0,uart data0 115200,wrong,87.051,,,,,,,,,0,2.002,120262992
+onewire/ibutton/ds1985/ds1985_write_protect_redirection.sr,onewire_link,list,,other protocols,none,,owr3,uart data3 115200,wrong,86.04,,,,,,,,,0,2.002,120262992
+onewire/owfs/ds18b20.sr,onewire_link,list,,other protocols,none,,owr3,uart data3 230400,wrong,71.828,,,,,,,,,0,0.738,44408400
+onewire/owfs/ds28ea00.sr,onewire_link,list,,other protocols,none,,owr0,,undecided,,,,,,,,,,0,1.094,65772816
+onewire/owfs/owdir.sr,onewire_link,list,,other protocols,none,,owr1,,undecided,,,,,,,,,,0,0.06,3716304
+onewire/sockit_owm/onewire.sr,onewire_link,list,,other protocols,none,,owr2,uart data2 38400,wrong,27.745,,,,,,,,,0,2.002,120262992
+ook/for_x_secs/oregon_12s.sr,ook,list,,other protocols,none,,data2,,undecided,,,,,,,,,,0,2.002,120260688
+ook/oregon/bthr968/oregon_bthr968.sr,ook,list,,other protocols,none,,data1,,undecided,,,,,,,,,,0,0.246,14883792
+ook/oregon/pcr800/oregon_pcr800.sr,ook,list,,other protocols,none,,data0,uart data0 19200 turned,wrong,13.259,,,,,,,,,0,0.12,7355088
+ook/oregon/wgr800/oregon_wgr800.sr,ook,list,,other protocols,none,,data1,,undecided,,,,,,,,,,0,0.116,7074192
+pjon/pjdl/pjon-pjdl-glitch-and-ack-and-failed-ack.sr,pjdl,list,,other protocols,none,,data3,uart data3 460800,wrong,31.729,,,,,,,,,0,0.094,5784336
+ps2/keyboard/ps2_keyboard_asdfgh.sr,ps2,list,,ps2,none,ps2 clk2 data1,clk2 data1,uart data2 115200,wrong,2.772,,,,,,,,,0,2.002,120262992
+ps2/keyboard/ps2_keyboard_asdfgh_no_inhibit.sr,ps2,list,,ps2,none,ps2 clk0 data2,clk0 data2,uart data0 115200,wrong,2.811,,,,,,,,,0,1.853,111293904
+qi/gpmq8005a-nexus5/gpmq8005a-nexus5.sr,qi,list,,other protocols,none,,qi2,uart data2 19200 turned,wrong,39.738,,,,,,,,,0,2.002,120262992
+qi/noname-samsung5/noname-samsung5.sr,qi,list,,other protocols,none,,qi0,uart data0 9600 turned,wrong,514.0,,,,,,,,,0,2.002,120262800
+rc/pt2262/maplin_l95ar/maplin_l95ar_a_b_c_d_on.sr,rc_encode,list,,other protocols,none,,data1,uart data1 9600 turned,wrong,11.163,,,,,,,,,0,2.002,120262416
+rc/pt2262/maplin_l95ar/maplin_l95ar_single_a.sr,rc_encode,list,,other protocols,none,,data3,uart data3 9600 turned,wrong,11.163,,,,,,,,,0,0.039,2460240
+rc/pt2262/maplin_l95ar/maplin_l95ar_three_a.sr,rc_encode,list,,other protocols,none,,data0,uart data0 9600 turned,wrong,11.163,,,,,,,,,0,0.12,7319568
+rfid/em4100/rdm630/em4100_010784f221_card.sr,em4100,list,,other protocols,none,,data1,uart data1 38400 turned,wrong,104.091,,,,,,,,,0,0.557,33589200
+rfid/em4100/rdm630/em4100_01092ade55_keyfob.sr,em4100,list,,other protocols,none,,data1,uart data1 19200,wrong,40.696,,,,,,,,,0,0.264,15975888
+rfid/em4100/rdm630/em4100_041815e864_glass.sr,em4100,list,,other protocols,none,,data3,uart data3 19200,wrong,131.596,,,,,,,,,0,0.297,17939472
+rfid/em4100/rdm630/em4100_19004f03d7_card.sr,em4100,list,,other protocols,none,,data2,uart data2 19200,wrong,101.648,,,,,,,,,0,0.557,33591120
+rfid/em4100/rdm630/em4100_19004f246f_card.sr,em4100,list,,other protocols,none,,data3,uart data3 19200 turned,wrong,12.953,,,,,,,,,0,0.492,29654736
+rfid/em4100/rdm630/em4100_29000c2c34_glass.sr,em4100,list,,other protocols,none,,data1,uart data1 19200,wrong,54.328,,,,,,,,,0,0.263,15895440
+rfid/em4100/rdm630/em4100_3b0033aaf2_keyfob.sr,em4100,list,,other protocols,none,,data1,uart data1 19200,wrong,16.221,,,,,,,,,0,0.459,27697488
+rfid/em4100/rdm630/em4100_3b00344ce7_keyfob.sr,em4100,list,,other protocols,none,,data2,uart data2 38400 turned,wrong,16.486,,,,,,,,,0,0.23,13934160
+rfid/em4100/rdm630/em4100_3b0035c693_keyfob.sr,em4100,list,,other protocols,none,,data2,uart data2 19200,wrong,16.223,,,,,,,,,0,0.328,19832208
+rfid/em4100/rdm630/em4100_8400043916_keyfob.sr,em4100,list,,other protocols,none,,data3,uart data3 19200 turned,wrong,54.15,,,,,,,,,0,0.099,6061392
+rfid/em4100/rfid_copier/em4100_0200f5ed8d.sr,em4100,list,,other protocols,none,,data2,uart data2 38400 turned,wrong,189.975,,,,,,,,,1,1.802,108277392
+rfid/em4102/rdm630/em4102_1f0044de9c_card.sr,em4100,list,,other protocols,none,,data1,uart data1 38400 turned,wrong,15.176,,,,,,,,,0,0.459,27696528
+rfid/em4102/rdm630/em4102_24003dab13_card.sr,em4100,list,,other protocols,none,,data1,uart data1 19200,wrong,52.522,,,,,,,,,0,0.328,19810512
+rfid/em4102/rdm630/em4102_24003e8ad1_card.sr,em4100,list,,other protocols,none,,data0,uart data0 19200 turned,wrong,91.354,,,,,,,,,0,0.623,37521552
+rfid/fk4100/rdm630/fk4100_29004e292a_card.sr,em4100,list,,other protocols,none,,data1,uart data1 19200 turned,wrong,94.938,,,,,,,,,0,0.426,25729104
+rfid/fk4100/rdm630/fk4100_29004f72fb_card.sr,em4100,list,,other protocols,none,,data2,uart data2 19200 turned,wrong,12.026,,,,,,,,,0,0.426,25725264
+rfid/t55xx/em4305_write.sr,em4305,list,,other protocols,none,,data2,uart data2 38400 turned,wrong,12.996,,,,,,,,,0,2.002,120262992
+rfid/t55xx/t5557_write.sr,em4305,list,,other protocols,none,,data0,uart data0 38400,wrong,1376.625,,,,,,,,,0,2.002,120262992
+sdcard/sd_mode/card_reader/unknown_card/cmd13_r1.sr,sdcard_sd,list,,other protocols,none,,cmd1 clk3,,undecided,,,,,,,,,,0,0.001,191568
+sdcard/sd_mode/card_reader/unknown_card/cmd13_r1_2.sr,sdcard_sd,list,,other protocols,none,,cmd2 clk0,,undecided,,,,,,,,,,0,0.0,143376
+sdcard/sd_mode/card_reader/unknown_card/cmd2_r2.sr,sdcard_sd,list,,other protocols,none,,cmd2 clk1,,undecided,,,,,,,,,,0,0.001,211152
+sdcard/sd_mode/card_reader/unknown_card/cmd3_r6.sr,sdcard_sd,list,,other protocols,none,,cmd1 clk2,,undecided,,,,,,,,,,0,0.001,196752
+sdcard/sd_mode/card_reader/unknown_card/cmd55_r1_acmd41_r3.sr,sdcard_sd,list,,other protocols,none,,cmd1 clk0,,undecided,,,,,,,,,,0,0.002,277008
+sdcard/sd_mode/card_reader/unknown_card/cmd55_r1_acmd51_r1.sr,sdcard_sd,list,,other protocols,none,,cmd0 clk1,,undecided,,,,,,,,,,0,0.001,223440
+sdcard/sd_mode/card_reader/unknown_card/cmd6_r1.sr,sdcard_sd,list,,other protocols,none,,cmd2 clk1,,undecided,,,,,,,,,,0,0.001,182736
+sdcard/sd_mode/card_reader/unknown_card/cmd6_r1_2.sr,sdcard_sd,list,,other protocols,none,,cmd1 clk0,,undecided,,,,,,,,,,0,0.001,182928
+sdcard/sd_mode/card_reader/unknown_card/cmd7_r6.sr,sdcard_sd,list,,other protocols,none,,cmd2 clk3,,undecided,,,,,,,,,,0,0.001,182160
+sdcard/sd_mode/card_reader/unknown_card/cmd9_r2.sr,sdcard_sd,list,,other protocols,none,,cmd3 clk0,,undecided,,,,,,,,,,0,0.001,217488
+sdcard/sd_mode/imx6_quad/working_snippet.sr,sdcard_sd,list,,other protocols,none,,clk2 cmd1,,undecided,,,,,,,,,,0,0.004,389904
+sdcard/sd_mode/rcar-h2/cmd23_cmd18.sr,sdcard_sd,list,,other protocols,none,,cmd2 clk3,,undecided,,,,,,,,,,1,0.0,147408
+sdcard/spi_mode/cmds/cmd17.sr,spi,list,,spi,none,spi cs3 clk2 data1/spi cs3 clk2 data0,cs3 mosi1 clk2 miso0,,undecided,,562,,,,,,,,0,0.005,422928
+sdcard/spi_mode/write_single_block/data_transfer_complete_real.sr,spi,list,,spi,none,spi cs2 clk0 data3/spi cs2 clk0 data1,cs2 mosi3 clk0 miso1,,undecided,,25738,,,,,,,,0,0.208,12647184
+sdcard/spi_mode/write_single_block/data_transfer_complete_simulated.sr,spi,list,made,spi,none,spi cs0 clk1 data3/spi cs0 clk1 data2,cs0 mosi3 clk1 miso2,,,,,,,,,,,,,,
+sdcard/spi_mode/write_single_block/data_transfer_start_snippet.sr,spi,list,,spi,none,spi cs0 clk2 data1/spi cs0 clk2 data3,cs0 mosi1 clk2 miso3,uart data2 115200 turned,wrong,5.797,19,,,,,,,,0,0.005,526224
+sdcard/spi_mode/xmore_512mb/xmore_512mb_get_csd.sr,spi,list,,spi,none,spi cs1 clk0 data2/spi cs1 clk0 data3,cs1 mosi2 clk0 miso3,,undecided,,125,,,,,,,,1,2.002,120262992
+sdcard/spi_mode/xmore_512mb/xmore_512mb_read_3blocks_A.sr,spi,neighbour,,spi,none,spi cs1 clk3 data0/spi cs1 clk3 data2,cs1 mosi0 clk3 miso2,,undecided,,1699,,,,,,,,1,2.002,120262992
+sdq/iphone_se_snippet.sr,sdq,list,,other protocols,none,,sdq3,,undecided,,,,,,,,,,0,0.009,682896
+spdif/2ch-16bit-48khz/2ch-16bit-48khz.sr,spdif,list,,other protocols,none,,data2,,undecided,,,,,,,,,,0,0.0,172560
+spdif/more/spdif_16mhz_44khz.sr,spdif,list,,other protocols,none,,data0,,undecided,,,,,,,,,,0,0.006,517968
+spdif/more/spdif_16mhz_44khz_3.sr,spdif,list,,other protocols,none,,data2,,undecided,,,,,,,,,,0,0.001,192528
+spdif/more/spdif_24mhz_44khz_1.sr,spdif,list,,other protocols,none,,data3,,undecided,,,,,,,,,,1,0.003,312720
+spi/ad7920/ad7920_fast_read.sr,spi,list,no rate,spi,none,spi cs2 clk1 data0,clk1 miso0 cs2,,,,,,,,,,,,,,
+spi/adf4351/set-4000mhz.sr,spi,list,,spi,none,spi cs0 clk1 data3,cs0 mosi3 clk1,uart data1 921600 turned,wrong,3.63,24,,,,,,,,0,0.402,24289680
+spi/adns5020/adns5020-cy7c63813_init.sr,spi,list,,spi,none,spi cs1 clk3 data2,clk3 mosi2 cs1,spi cs1 clk3 data2,right,430.539,5726,5612,114,0,0,,,,0,0.993,59701968
+spi/adxl345/adxl345_axis.sr,spi,list,,spi,none,spi cs1 clk3 data2/spi cs1 clk3 data0,clk3 mosi2 miso0 cs1,,undecided,,77,,,,,,,,0,0.056,3483216
+spi/adxl345/adxl345_registers.sr,spi,list,,spi,none,spi cs2 clk3 data0/spi cs2 clk3 data1,clk3 mosi0 miso1 cs2,,undecided,,114,,,,,,,,0,0.299,18093072
+spi/cc1101/cc1101-burst-read.sr,spi,list,,spi,none,spi cs0 clk1 data2/spi cs0 clk1 data3,mosi2 miso3 clk1 cs0,i2c scl1 sda3,wrong,0.043,19,,,,,,,,0,0.0,148944
+spi/cc1101/cc1101-burst-write.sr,spi,list,,spi,none,spi cs0 clk1 data2/spi cs0 clk1 data3,mosi2 miso3 clk1 cs0,i2c scl1 sda2,wrong,0.033,40,,,,,,,,0,0.0,156624
+spi/cc1101/cc1101-command-strobe.sr,spi,list,,spi,none,spi cs1 clk0 data3/spi cs1 clk0 data2,mosi3 miso2 clk0 cs1,spi cs1 clk0 data3,right,1.14,5,5,0,0,0,,,,0,0.0,212496
+spi/cc1101/cc1101-read-write.sr,spi,list,,spi,none,spi cs0 clk3 data2/spi cs0 clk3 data1,mosi2 miso1 clk3 cs0,spi cs0 clk3 data2,right,1.24,25,25,0,0,0,,,,0,0.0,222672
+spi/enc28j60/enc28j60-init-and-ping.sr,spi,list,,spi,none,spi cs3 clk0 data1/spi cs3 clk0 data2,cs3 miso2 clk0 mosi1,i2c scl0 sda1,wrong,915.944,5776,,,,,,,,1,0.921,55399632
+spi/ltc2422/ltc2422_read_adc.sr,spi,list,,spi,none,spi cs1 clk2 data3,clk2 miso3 cs1,uart data2 921600 turned,wrong,3.784,42,,,,,,,,0,1.227,73773264
+spi/max7219/max7219.sr,spi,list,,spi,none,spi cs0 clk2 data1/spi cs0 clk2 data3,miso3 cs0 mosi1 clk2,uart data2 57600 turned,wrong,6.459,46,,,,,,,,0,2.002,120262992
+spi/max7219/max7219_4x_cascaded_chips.sr,spi,list,,spi,none,spi cs0 clk2 data1/spi cs0 clk2 data3,miso3 cs0 mosi1 clk2,uart data2 921600 turned,wrong,111.594,152,,,,,,,,0,1.642,98659728
+spi/mrf24j40/ecg/mrf24j40ma_many_txfails.sr,spi,list,,spi,none,spi cs2 clk0 data3/spi cs2 clk0 data1,cs2 clk0 mosi3 miso1,spi cs2 clk0 data3,right,5.246,494,452,42,0,0,,,,1,2.002,120262992
+spi/mrf24j40/ecg/mrf24j40ma_no_txfails.sr,spi,list,,spi,none,spi cs1 clk0 data2/spi cs1 clk0 data3,cs1 clk0 mosi2 miso3,spi cs1 clk0 data2,right,11.704,568,434,134,0,0,,,,1,2.002,120262992
+spi/mrf24j40/sensormote/mrf24j40-reset-wakeup.sr,spi,list,slow,spi,none,spi cs2 clk1 data3/spi cs2 clk1 data0,cs2 clk1 mosi3 miso0,,undecided,,68,,,,,,,,0,0.01,742992
+spi/mrf24j40/sensormote/mrf24j40-wake-tx-ack.sr,spi,list,slow,spi,none,spi cs3 clk0 data1/spi cs3 clk0 data2,cs3 clk0 mosi1 miso2,spi cs3 clk0 data1,right,3.022,133,103,30,0,0,,,,1,0.014,975888
+spi/mx25l1605d/mx25l1605d_erase.sr,spi,list,slow,spi,none,spi cs2 clk1 data0/spi cs2 clk1 data3,cs2 miso3 clk1 mosi0,spi cs2 clk1 data0,right,32.277,19338,5895,13443,0,0,,,,1,0.336,20275728
+spi/mx25l1605d/mx25l1605d_probe.sr,spi,list,slow,spi,none,spi cs3 clk2 data0/spi cs3 clk2 data1,cs3 miso1 clk2 mosi0,,undecided,,628,,,,,,,,0,0.33,19919952
+spi/mx25l1605d/mx25l1605d_read.sr,spi,list,slow,spi,none,spi cs0 clk2 data1/spi cs0 clk2 data3,cs0 miso3 clk2 mosi1,,undecided,,43680,,,,,,,,1,0.336,20275728
+spi/mx25l1605d/mx25l1605d_write.sr,spi,list,slow,spi,none,spi cs2 clk3 data1/spi cs2 clk3 data0,cs2 miso0 clk3 mosi1,,undecided,,22428,,,,,,,,1,0.336,20275728
+spi/nes_gamepad/nes_gamepad_generated/a.sr,spi,list,made,spi,none,spi cs0 clk3 data1 turned,cs0 clk3 miso1,,,,,,,,,,,,,,
+spi/nes_gamepad/nes_gamepad_generated/a_b.sr,spi,list,made,spi,none,spi cs2 clk1 data0 turned,cs2 clk1 miso0,,,,,,,,,,,,,,
+spi/nes_gamepad/nes_gamepad_generated/b.sr,spi,list,made,spi,none,spi cs2 clk0 data3 turned,cs2 clk0 miso3,,,,,,,,,,,,,,
+spi/nes_gamepad/nes_gamepad_generated/b_select_west.sr,spi,list,made,spi,none,spi cs2 clk1 data3 turned,cs2 clk1 miso3,,,,,,,,,,,,,,
+spi/nes_gamepad/nes_gamepad_generated/east.sr,spi,list,made,spi,none,spi cs0 clk1 data3 turned,cs0 clk1 miso3,,,,,,,,,,,,,,
+spi/nes_gamepad/nes_gamepad_generated/no_button.sr,spi,list,made,spi,none,spi cs0 clk3 data2 turned,cs0 clk3 miso2,,,,,,,,,,,,,,
+spi/nes_gamepad/nes_gamepad_generated/north.sr,spi,list,made,spi,none,spi cs0 clk1 data3 turned,cs0 clk1 miso3,,,,,,,,,,,,,,
+spi/nes_gamepad/nes_gamepad_generated/select.sr,spi,list,made,spi,none,spi cs0 clk2 data1 turned,cs0 clk2 miso1,,,,,,,,,,,,,,
+spi/nes_gamepad/nes_gamepad_generated/south.sr,spi,list,made,spi,none,spi cs2 clk3 data0 turned,cs2 clk3 miso0,,,,,,,,,,,,,,
+spi/nes_gamepad/nes_gamepad_generated/start.sr,spi,list,made,spi,none,spi cs2 clk1 data0 turned,cs2 clk1 miso0,,,,,,,,,,,,,,
+spi/nes_gamepad/nes_gamepad_generated/unconnected.sr,spi,list,made,spi,none,spi cs2 clk0 data3 turned,cs2 clk0 miso3,,,,,,,,,,,,,,
+spi/nes_gamepad/nes_gamepad_generated/west.sr,spi,list,made,spi,none,spi cs1 clk3 data0 turned,cs1 clk3 miso0,,,,,,,,,,,,,,
+spi/nrf24l01/nrf24l01-communication-rx.sr,spi,list,slow,spi,none,spi cs1 clk0 data3/spi cs1 clk0 data2,cs1 clk0 mosi3 miso2,spi cs1 clk0 data3,right,33.821,132,98,34,0,0,,,,0,0.138,8428368
+spi/nrf24l01/nrf24l01-communication-tx.sr,spi,list,slow,spi,none,spi cs2 clk1 data3/spi cs2 clk1 data0,cs2 clk1 mosi3 miso0,spi cs2 clk1 data0,right,1.316,211,211,0,0,0,,,,0,0.131,8018640
+spi/nrf24l01/nrf24l01-test-activate.sr,spi,list,made,spi,none,spi cs1 clk3 data2/spi cs1 clk3 data0,cs1 clk3 mosi2 miso0,,,,,,,,,,,,,,
+spi/nrf24l01/nrf24l01-test-excess-bytes.sr,spi,list,made,spi,none,spi cs2 clk1 data3/spi cs2 clk1 data0,cs2 clk1 mosi3 miso0,,,,,,,,,,,,,,
+spi/nrf24l01/nrf24l01-test-incomplete-cmd.sr,spi,list,made,spi,none,spi cs0 clk2 data1/spi cs0 clk2 data3,cs0 clk2 mosi1 miso3,,,,,,,,,,,,,,
+spi/nrf24l01/nrf24l01-test-misc.sr,spi,list,made,spi,none,spi cs1 clk0 data2/spi cs1 clk0 data3,cs1 clk0 mosi2 miso3,,,,,,,,,,,,,,
+spi/nrf24l01/nrf24l01-test-missing-bytes.sr,spi,list,made,spi,none,spi cs2 clk0 data1/spi cs2 clk0 data3,cs2 clk0 mosi1 miso3,,,,,,,,,,,,,,
+spi/nrf24l01/nrf24l01-test-no-command.sr,spi,list,made,spi,none,spi cs2 clk3 data1/spi cs2 clk3 data0,cs2 clk3 mosi1 miso0,,,,,,,,,,,,,,
+spi/nrf24l01/nrf24l01-test-unknown-command.sr,spi,list,made,spi,none,spi cs3 clk0 data2/spi cs3 clk0 data1,cs3 clk0 mosi2 miso1,,,,,,,,,,,,,,
+spi/nrf24l01/nrf24l01-test-unknown-register.sr,spi,list,made,spi,none,spi cs2 clk3 data0/spi cs2 clk3 data1,cs2 clk3 mosi0 miso1,,,,,,,,,,,,,,
+spi/nrf905/nrf905operation.sr,spi,list,,spi,none,spi cs1 clk3 data2/spi cs1 clk3 data0,clk3 mosi2 miso0 cs1,,undecided,,49,,,,,,,,0,2.002,120262992
+spi/rfm12/rfm12.sr,spi,list,,spi,none,spi cs1 clk0 data2/spi cs1 clk0 data3,clk0 miso3 mosi2 cs1,spi cs3 clk0 data2,wrong,134.369,66,,,,,,,,0,2.002,120262992
+spi/spi-count-lsb.sr,spi,list,,spi,none,spi cs0 clk1 data2,cs0 clk1 mosi2,,undecided,,256,,,,,,,,0,0.024,1568016
+spi/spi-count-msb.sr,spi,list,,spi,none,spi cs3 clk1 data0,cs3 clk1 mosi0,,undecided,,256,,,,,,,,0,0.024,1568016
+spi/spi_atmega32/spi_atmega32_00.sr,spi,list,,spi,none,spi cs1 clk3 data2,cs1 mosi2 clk3,spi cs1 clk3 data2,right,13.288,6354,6314,40,0,0,,,,0,2.0,120142992
+spi/spiflash/adesto_at45db161e/adesto_at45db161e_basic.sr,spi,list,,spi,none,spi cs0 clk1 data2/spi cs0 clk1 data3,clk1 mosi2 cs0 miso3,,undecided,,1278,,,,,,,,0,0.801,48207120
+spi/spiflash/winbond_w25q80d/ce_without_wren.sr,spi,list,slow,spi,none,spi cs0 clk3 data2/spi cs0 clk3 data1,cs0 clk3 mosi2 miso1,,undecided,,3,,,,,,,,0,0.0,143568
+spi/spiflash/winbond_w25q80d/chip_erase_and_writes.sr,spi,neighbour,slow,spi,none,spi cs1 clk2 data3/spi cs1 clk2 data0,cs1 clk2 mosi3 miso0,,undecided,,297343,,,,,,,,1,0.859,51699408
+spi/spiflash/winbond_w25q80d/chip_erase_and_writes_end.sr,spi,list,slow,spi,none,spi cs1 clk2 data3/spi cs1 clk2 data0,cs1 clk2 mosi3 miso0,,undecided,,317,,,,,,,,0,0.001,198864
+spi/spiflash/winbond_w25q80d/chip_erase_and_writes_start.sr,spi,list,slow,spi,none,spi cs2 clk1 data0/spi cs2 clk1 data3,cs2 clk1 mosi0 miso3,,undecided,,16,,,,,,,,0,0.0,147792
+spi/spiflash_dualio/dualioreads.sr,spi,list,slow,spi,none,spi cs3 clk1 data2/spi cs3 clk1 data0,cs3 miso0 clk1 mosi2,,undecided,,950,,,,,,,,1,0.004,398736
+spi/ssi32/ssi32_bananapi_loop_test.sr,spi,list,,spi,none,spi cs0 clk3 data2/spi cs0 clk3 data1,clk3 miso1 mosi2 cs0,,undecided,,516,,,,,,,,0,0.005,437904
+spi/ssi32/ssi32_watchdog.sr,spi,list,,spi,none,spi cs1 clk0 data3/spi cs1 clk0 data2,clk0 miso2 mosi3 cs1,,undecided,,136,,,,,,,,0,0.01,746448
+spi/wordwidths/152bit_spi.sr,spi,list,,spi,none,spi cs1 clk2 data0/spi cs1 clk2 data3,cs1 clk2 miso3 mosi0,,undecided,,19,,,,,,,,0,0.0,144144
+spi/wordwidths/16bit_spi.sr,spi,list,,spi,none,spi cs1 clk2 data3/spi cs1 clk2 data0,cs1 clk2 miso0 mosi3,,undecided,,2,,,,,,,,0,0.0,143184
+spi/wordwidths/40bit_spi.sr,spi,list,,spi,none,spi cs3 clk0 data1/spi cs3 clk0 data2,cs3 clk0 miso2 mosi1,,undecided,,5,,,,,,,,0,0.0,143376
+spi/wordwidths/9bit_spi.sr,spi,list,,spi,none,spi cs3 clk1 data0,cs3 clk1 mosi0,,undecided,,10,,,,,,,,0,0.0,143952
+spi/x2444m/x2444m.sr,spi,list,,spi without a low select,none,,clk0 mosi3 miso1 cs2,,undecided,,101,,,,,,,,0,0.021,1393104
+stepper_motor/grbl_cnc/grbl_cnc_1.sr,uart,list,,uart,none,uart data1 115200/uart data0 115200,rx1 tx0,uart data1 115200,right,3.035,324,324,0,0,0,,,,0,2.002,120262992
+stepper_motor/grbl_cnc/grbl_cnc_2.sr,uart,list,,uart,none,uart data0 115200/uart data2 115200,rx0 tx2,uart data0 115200,right,3.022,327,327,0,0,0,,,,0,2.002,120262992
+stepper_motor/grbl_cnc/grbl_cnc_3.sr,uart,list,,uart,none,uart data3 115200,tx3,,undecided,,38,,,,,,,,0,2.002,120262992
+stepper_motor/smoothieware/smoothieware_snippet.sr,stepper_motor,list,,other protocols,none,,step0 dir1,uart data0 230400 turned,wrong,5.877,,,,,,,,,0,0.087,5386704
+stepper_motor/smoothieware/smoothieware_snippet_no_samplerate.sr,stepper_motor,list,no rate,other protocols,none,,step1 dir3,,,,,,,,,,,,,,
+swd/ftdi_openocd/init.sr,swd,neighbour,,swd,none,swd swclk1 swdio2,swclk1 swdio2,,undecided,,,,,,,,,,0,0.062,3892944
+swd/ftdi_openocd/init_noreply.sr,swd,list,unread,swd,none,swd swclk1 swdio3,swclk1 swdio3,,undecided,,,,,,,,,,0,0.062,3892944
+swd/ftdi_openocd/init_wait_fault.sr,swd,list,,swd,none,swd swclk0 swdio3,swclk0 swdio3,,undecided,,,,,,,,,,1,1.0,60142992
+swd/ftdi_openocd/init_write_0xabbabeeb.sr,swd,list,,swd,none,swd swclk3 swdio1,swclk3 swdio1,,undecided,,,,,,,,,,0,0.062,3892944
+swd/stlink_openocd/init.sr,swd,neighbour,slow,swd,none,swd swclk3 swdio1,swclk3 swdio1,,undecided,,,,,,,,,,0,0.008,622992
+swd/stlink_openocd/init_write_0xabbabeeb.sr,swd,list,slow,swd,none,swd swclk0 swdio2,swclk0 swdio2,,undecided,,,,,,,,,,0,0.125,7643088
+swd/stlink_openocd/wait_retry.sr,swd,list,slow,swd,none,swd swclk2 swdio3,swclk2 swdio3,i2c scl2 sda3,wrong,0.03,,,,,,,,,0,0.062,3892944
+swd/stlinkv2_win_utility/stm32f429zit6_blank_check_is_blank.sr,swd,names,slow,swd,none,swd swclk3 swdio0,swclk3 swdio0,i2c scl3 sda0,wrong,985.281,,,,,,,,,1,2.002,120262992
+swd/stlinkv2_win_utility/stm32f429zit6_blank_check_is_not_blank.sr,swd,names,slow,swd,none,swd swclk1 swdio2,swclk1 swdio2,i2c scl1 sda2,wrong,1484.097,,,,,,,,,1,2.002,120262992
+swd/stlinkv2_win_utility/stm32f429zit6_chip_erase.sr,swd,names,slow,swd,none,swd swclk3 swdio1,swclk3 swdio1,i2c scl3 sda1,wrong,0.638,,,,,,,,,0,2.002,120262992
+swd/stlinkv2_win_utility/stm32f429zit6_connect.sr,swd,names,slow,swd,none,swd swclk1 swdio2,swclk1 swdio2,i2c scl1 sda2,wrong,216.411,,,,,,,,,1,2.002,120262992
+swd/stlinkv2_win_utility/stm32f429zit6_connected.sr,swd,names,slow,swd,none,swd swclk2 swdio1,swclk2 swdio1,,undecided,,,,,,,,,,0,0.125,7640400
+swd/stlinkv2_win_utility/stm32f429zit6_connected_long.sr,swd,names,slow,swd,none,swd swclk2 swdio1,swclk2 swdio1,,undecided,,,,,,,,,,0,2.002,120262992
+swd/stlinkv2_win_utility/stm32f429zit6_core_core_reset.sr,swd,names,slow,swd,none,swd swclk0 swdio3,swclk0 swdio3,,undecided,,,,,,,,,,1,0.419,25272336
+swd/stlinkv2_win_utility/stm32f429zit6_core_halt.sr,swd,names,slow,swd,none,swd swclk3 swdio2,swclk3 swdio2,,undecided,,,,,,,,,,1,0.291,17623632
+swd/stlinkv2_win_utility/stm32f429zit6_core_read_core_regs.sr,swd,names,slow,swd,none,swd swclk3 swdio1,swclk3 swdio1,,undecided,,,,,,,,,,1,0.275,16621008
+swd/stlinkv2_win_utility/stm32f429zit6_core_read_core_regs2.sr,swd,names,slow,swd,none,swd swclk3 swdio0,swclk3 swdio0,,undecided,,,,,,,,,,1,0.382,23034768
+swd/stlinkv2_win_utility/stm32f429zit6_core_run.sr,swd,names,slow,swd,none,swd swclk0 swdio2,swclk0 swdio2,,undecided,,,,,,,,,,1,0.424,25558032
+swd/stlinkv2_win_utility/stm32f429zit6_core_step.sr,swd,names,slow,swd,none,swd swclk0 swdio3,swclk0 swdio3,,undecided,,,,,,,,,,1,0.305,18458256
+swd/stlinkv2_win_utility/stm32f429zit6_core_system_reset.sr,swd,names,slow,swd,none,swd swclk2 swdio0,swclk2 swdio0,i2c scl2 sda0,wrong,0.648,,,,,,,,,0,0.282,17053392
+swd/stlinkv2_win_utility/stm32f429zit6_disconnect.sr,swd,names,slow,swd,none,swd swclk0 swdio3,swclk0 swdio3,i2c scl0 sda3,wrong,0.638,,,,,,,,,0,2.002,120262992
+swd/stlinkv2_win_utility/stm32f429zit6_erase_bank1.sr,swd,names,slow,swd,none,swd swclk1 swdio0,swclk1 swdio0,i2c scl1 sda0,wrong,268.142,,,,,,,,,0,2.002,120262992
+swd/stlinkv2_win_utility/stm32f429zit6_erase_bank2.sr,swd,names,slow,swd,none,swd swclk0 swdio2,swclk0 swdio2,i2c scl0 sda2,wrong,886.846,,,,,,,,,0,2.002,120262992
+swd/stlinkv2_win_utility/stm32f429zit6_erase_sectors_get_info.sr,swd,names,slow,swd,none,swd swclk1 swdio3,swclk1 swdio3,i2c scl1 sda3,wrong,0.638,,,,,,,,,0,2.002,120262992
+swd/stlinkv2_win_utility/stm32f429zit6_get_option_bytes.sr,swd,names,slow,swd,none,swd swclk2 swdio0,swclk2 swdio0,i2c scl2 sda0,wrong,394.462,,,,,,,,,0,2.002,120262992
+swd/stlinkv2_win_utility/stm32f429zit6_printf_via_swviewer.sr,swd,names,slow,swd,none,swd swclk2 swdio1,swclk2 swdio1,,undecided,,,,,,,,,,0,0.379,22886928
+swd/stlinkv2_win_utility/stm32f429zit6_program_file_verify_after_programming_reset_afterwards.sr,swd,names,slow,swd,none,swd swclk3 swdio1,swclk3 swdio1,i2c scl3 sda1,wrong,75.304,,,,,,,,,1,2.002,120262992
+swd/stlinkv2_win_utility/stm32f429zit6_program_file_verify_while_programming_reset_afterwards.sr,swd,names,slow,swd,none,swd swclk2 swdio3,swclk2 swdio3,i2c scl2 sda3,wrong,50.152,,,,,,,,,0,2.002,120262992
+swim/flash_prog/sample1.sr,swim,list,,other protocols,none,,swim1,,undecided,,,,,,,,,,1,1.678,100806288
+swim/tests/sample1.sr,swim,list,,other protocols,none,,swim2,,undecided,,,,,,,,,,1,0.105,6434448
+swim/tests/sample2.sr,swim,list,,other protocols,none,,swim3,,undecided,,,,,,,,,,1,0.105,6434448
+swim/tests/sample3.sr,swim,list,,other protocols,none,,swim3,,undecided,,,,,,,,,,1,0.105,6434448
+swim/tests/sample4.sr,swim,list,,other protocols,none,,swim0,,undecided,,,,,,,,,,1,0.105,6434448
+tdm_audio/tdm-4ch-16bit-cap1.sr,tdm_audio,list,,other protocols,none,,clock3 frame0 data2,,undecided,,,,,,,,,,0,0.0,155088
+tdm_audio/tdm-8ch-16bit-cap1.sr,tdm_audio,list,,other protocols,none,,clock1 frame3 data0,,undecided,,,,,,,,,,1,0.0,166992
+uart/amulet_lcd/bootup.sr,uart,list,,uart,none,uart data1 115200/uart data3 115200,tx1 rx3,uart data3 115200,right,616.225,93,88,5,0,0,,,,0,2.002,120262992
+uart/amulet_lcd/menu_changes.sr,uart,list,,uart,none,uart data2 115200/uart data1 115200,tx2 rx1,uart data1 115200,right,192.26,30,29,1,0,0,,,,0,2.002,120262992
+uart/counter/uart_count_19200_5n1.sr,uart,list,,uart at another rate or word length,none,uart data0 19200,tx0,uart data0 19200,right,7.534,68,68,0,68,0,,,,0,0.06,3720144
+uart/counter/uart_count_19200_6n1.sr,uart,list,,uart at another rate or word length,none,uart data3 19200,tx3,uart data3 19200,right,7.953,73,73,0,73,0,,,,0,0.068,4220112
+uart/counter/uart_count_19200_7n1.sr,uart,list,,uart at another rate or word length,none,uart data2 19200,tx2,uart data2 19200,right,8.368,141,141,0,141,0,,,,0,0.139,8461392
+uart/counter/uart_count_19200_8n1.sr,uart,list,,uart,none,uart data1 19200,tx1,uart data1 19200,right,8.89,365,364,1,0,0,,,,0,0.378,22830864
+uart/counter/uart_count_19200_9n1.sr,uart,list,,uart at another rate or word length,none,uart data3 19200,tx3,uart data3 19200,right,8.092,545,267,278,12,0,,,,0,0.594,35754192
+uart/cyrustek_es51978/es51978.sr,uart,list,,uart at another rate or word length,none,uart data3 2400,rx3,uart data3 9600,wrong,771.928,66,,,,,,,,0,2.002,120262416
+uart/gps/mtk3339/mtk3339_8n1_9600.sr,uart,list,,uart,none,uart data0 9600,tx0,uart data0 9600,right,14.497,753,746,7,22,0,,,,0,2.002,120262800
+uart/hello_world/7e1/hello_world_7e1_115200.sr,uart,list,,uart,none,uart data3 115200,tx3,uart data3 115200,right,2.263,56,56,0,0,0,,,,0,0.007,554640
+uart/hello_world/7o1/hello_world_7o1_115200.sr,uart,list,,uart,none,uart data0 115200,tx0,uart data0 115200,right,2.293,56,56,0,0,0,,,,0,0.007,559248
+uart/hello_world/8e1/hello_world_8e1_115200.sr,uart,list,,uart at another rate or word length,none,uart data1 115200,tx1,,undecided,,56,,,,,,,,0,0.007,574992
+uart/hello_world/8n1/hello_world_8n1_115200.sr,uart,list,,uart,none,uart data0 115200,tx0,uart data0 115200,right,2.063,42,42,0,0,0,,,,0,0.004,362064
+uart/hello_world/8n1/hello_world_8n1_1200.sr,uart,list,,uart at another rate or word length,none,uart data2 1200,tx2,,undecided,,56,,,,,,,,0,0.467,28170384
+uart/hello_world/8n1/hello_world_8n1_19200.sr,uart,list,,uart,none,uart data1 19200,tx1,uart data1 19200,right,4.703,56,56,0,0,0,,,,0,0.029,1894416
+uart/hello_world/8n1/hello_world_8n1_230400.sr,uart,list,,uart,none,uart data3 230400,tx3,uart data3 230400,right,1.831,56,56,0,0,0,,,,0,0.002,289104
+uart/hello_world/8n1/hello_world_8n1_2400.sr,uart,list,,uart at another rate or word length,none,uart data0 2400,tx0,,undecided,,56,,,,,,,,0,0.233,14150352
+uart/hello_world/8n1/hello_world_8n1_38400.sr,uart,list,,uart,none,uart data1 38400,tx1,uart data1 38400,right,2.411,56,56,0,0,0,,,,0,0.015,1019088
+uart/hello_world/8n1/hello_world_8n1_460800.sr,uart,list,,uart,none,uart data2 460800,tx2,uart data2 460800,right,1.824,56,56,0,0,0,,,,0,0.001,263760
+uart/hello_world/8n1/hello_world_8n1_4800.sr,uart,list,,uart at another rate or word length,none,uart data2 4800,tx2,uart data2 38400 turned,wrong,33.652,56,,,,,,,,0,0.117,7151376
+uart/hello_world/8n1/hello_world_8n1_57600.sr,uart,list,,uart,none,uart data0 57600,tx0,uart data0 57600,right,2.279,56,56,0,0,0,,,,0,0.01,727248
+uart/hello_world/8n1/hello_world_8n1_921600.sr,uart,list,,uart,none,uart data0 921600,tx0,,undecided,,42,,,,,,,,0,0.0,170256
+uart/hello_world/8n1/hello_world_8n1_9600.sr,uart,list,,uart,none,uart data2 9600,tx2,uart data2 9600,right,9.32,56,56,0,0,0,,,,0,0.058,3647568
+uart/hello_world/8o1/hello_world_8o1_115200.sr,uart,list,,uart at another rate or word length,none,uart data2 115200,tx2,,undecided,,56,,,,,,,,0,0.007,569808
+uart/kern_ew_6200-2nm/kern_ew_6200-2nm_0pcs.sr,uart,neighbour,,uart at another rate or word length,none,uart data2 1200,rx2,,undecided,,14,,,,,,,,0,0.252,15274320
+uart/kern_ew_6200-2nm/kern_ew_6200-2nm_0percent.sr,uart,neighbour,,uart at another rate or word length,none,uart data3 1200,rx3,,undecided,,14,,,,,,,,0,0.166,10119504
+uart/kern_ew_6200-2nm/kern_ew_6200-2nm_127_2g_15byte_packet.sr,uart,neighbour,,uart at another rate or word length,none,uart data1 1200,rx1,,undecided,,15,,,,,,,,0,0.272,16444944
+uart/kern_ew_6200-2nm/kern_ew_6200-2nm_2014_8ct_15byte_packet_unstable_9600_8o2.sr,uart,neighbour,unread,uart at another rate or word length,none,uart data2 1200,rx2,,undecided,,3,,,,,,,,0,0.444,26767632
+uart/kern_ew_6200-2nm/kern_ew_6200-2nm_26_9g_stable.sr,uart,neighbour,,uart at another rate or word length,none,uart data1 1200,rx1,,undecided,,14,,,,,,,,0,0.163,9919248
+uart/kern_ew_6200-2nm/kern_ew_6200-2nm_26_9g_unstable.sr,uart,neighbour,,uart at another rate or word length,none,uart data0 1200,rx0,,undecided,,14,,,,,,,,0,0.189,11505744
+uart/kern_ew_6200-2nm/kern_ew_6200-2nm_402_95g_15byte_packet_unstable_9600_8o2.sr,uart,neighbour,unread,uart at another rate or word length,none,uart data3 1200,rx3,,undecided,,2,,,,,,,,0,0.448,27027600
+uart/kern_ew_6200-2nm/kern_ew_6200-2nm_635_8ct.sr,uart,neighbour,,uart at another rate or word length,none,uart data3 1200,rx3,,undecided,,14,,,,,,,,0,0.16,9768528
+uart/kern_ew_6200-2nm/kern_ew_6200-2nm_636ct_15byte_packet.sr,uart,neighbour,,uart at another rate or word length,none,uart data1 1200,rx1,,undecided,,15,,,,,,,,0,0.38,22933968
+uart/kern_ew_6200-2nm/kern_ew_6200-2nm_minus_0_04g.sr,uart,neighbour,,uart at another rate or word length,none,uart data0 1200,rx0,,undecided,,14,,,,,,,,0,0.262,15843792
+uart/kern_ew_6200-2nm/kern_ew_6200-2nm_tare.sr,uart,list,,uart at another rate or word length,none,uart data2 1200,rx2,,undecided,,57,,,,,,,,0,2.002,120262992
+uart/kern_ew_6200-2nm/kern_ew_6200-2nm_various_values_and_overflow.sr,uart,neighbour,,uart at another rate or word length,none,uart data2 1200,rx2,,undecided,,56,,,,,,,,0,2.002,120262992
+uart/lin/lin_generated/burst.sr,uart,list,made,uart,none,uart data1 19200,rx1,,,,,,,,,,,,,,
+uart/lin/lin_generated/malformed.sr,uart,list,made,uart,none,uart data3 19200,rx3,,,,,,,,,,,,,,
+uart/lin/lin_generated/malformed2.sr,uart,list,made,uart,none,uart data1 19200,rx1,,,,,,,,,,,,,,
+uart/lin/lin_generated/single_frame.sr,uart,list,made,uart,none,uart data0 19200,rx0,,,,,,,,,,,,,,
+uart/lin/lin_generated/stress.sr,uart,list,made,uart,none,uart data0 19200,rx0,,,,,,,,,,,,,,
+uart/maxim_max3232e/max3232e_hello_world_57600_8n1.sr,uart,list,,uart,none,uart data3 57600 turned/uart data0 57600,rx3 tx0,uart data0 57600,right,4.827,65,65,0,0,0,,,,0,0.05,3142992
+uart/midi/artifically_generated/channel_modes.sr,uart,list,made,uart at another rate or word length,none,uart data1 31250,rx1,,,,,,,,,,,,,,
+uart/midi/artifically_generated/controller_misc.sr,uart,list,made,uart at another rate or word length,none,uart data0 31250,rx0,,,,,,,,,,,,,,
+uart/midi/artifically_generated/garbage_and_truncations.sr,uart,list,made,uart at another rate or word length,none,uart data2 31250,rx2,,,,,,,,,,,,,,
+uart/midi/artifically_generated/polyphonic_pressure.sr,uart,list,made,uart at another rate or word length,none,uart data1 31250,rx1,,,,,,,,,,,,,,
+uart/midi/artifically_generated/realtime_interrupts_note_on.sr,uart,list,made,uart at another rate or word length,none,uart data3 31250,rx3,,,,,,,,,,,,,,
+uart/midi/artifically_generated/realtime_messages.sr,uart,list,made,uart at another rate or word length,none,uart data3 31250,rx3,,,,,,,,,,,,,,
+uart/midi/artifically_generated/running_status.sr,uart,list,made,uart at another rate or word length,none,uart data0 31250,rx0,,,,,,,,,,,,,,
+uart/midi/artifically_generated/sysex_vendor_specific.sr,uart,list,made,uart at another rate or word length,none,uart data1 31250,rx1,,,,,,,,,,,,,,
+uart/midi/artifically_generated/system_common.sr,uart,list,made,uart at another rate or word length,none,uart data2 31250,rx2,,,,,,,,,,,,,,
+uart/midi/falcosoft_midi_player_3/initializes_for_dogos2_full.mid.sr,uart,list,slow,uart at another rate or word length,none,uart data0 31250,rx0,,undecided,,361,,,,,,,,0,0.134,8203344
+uart/midi/rockband_wireless_keyboard_wii/midi_idle.sr,uart,list,,uart at another rate or word length,none,uart data2 31250,rx2,,undecided,,13,,,,,,,,0,2.002,120262992
+uart/midi/rockband_wireless_keyboard_wii/midi_key1.sr,uart,list,,uart at another rate or word length,none,uart data2 31250,rx2,,undecided,,40,,,,,,,,0,1.944,116803344
+uart/midi/rockband_wireless_keyboard_wii/midi_key2.sr,uart,list,,uart at another rate or word length,none,uart data2 31250,rx2,,undecided,,40,,,,,,,,0,1.998,120051984
+uart/midi/rockband_wireless_keyboard_wii/midi_key3.sr,uart,list,,uart at another rate or word length,none,uart data2 31250,rx2,,undecided,,37,,,,,,,,0,1.875,112669008
+uart/midi/rockband_wireless_keyboard_wii/midi_key4.sr,uart,list,,uart at another rate or word length,none,uart data1 31250,rx1,,undecided,,34,,,,,,,,0,1.971,118385424
+uart/midi/rockband_wireless_keyboard_wii/midi_multiple_keys.sr,uart,list,,uart at another rate or word length,none,uart data0 31250,rx0,,undecided,,480,,,,,,,,0,2.002,120262992
+uart/modbus_rtu/brainchild_io_16do/brainchild-io-16do.sr,uart,list,,uart at another rate or word length,none,uart data1 19200 turned/uart data3 19200 turned,rx1 tx3,uart data3 19200,wrong,118.507,127,,,,,,,,0,0.271,16395408
+uart/modbus_rtu/flowmeter/flowmeter_graph_tool.sr,uart,list,,uart,none,uart data3 9600,rx3,uart data3 9600,right,10.398,153,153,0,0,0,,,,0,0.622,37474512
+uart/modbus_rtu/flowmeter/flowmeter_target0_val0.sr,uart,neighbour,,uart,none,uart data1 9600,rx1,uart data1 9600,right,10.398,750,750,0,0,0,,,,0,2.002,120262992
+uart/modbus_rtu/flowmeter/flowmeter_target_0liter_per_min.sr,uart,list,,uart,none,uart data3 9600,rx3,uart data3 9600,right,10.392,641,641,0,0,0,,,,0,2.002,120262992
+uart/modbus_rtu/flowmeter/flowmeter_target_15liter_per_min.sr,uart,list,,uart,none,uart data0 9600,rx0,uart data0 9600,right,10.392,638,638,0,0,0,,,,0,2.002,120262992
+uart/modbus_rtu/flowmeter/flowmeter_target_20liter_per_min.sr,uart,list,,uart,none,uart data1 9600,rx1,uart data1 9600,right,10.398,681,681,0,0,0,,,,0,2.002,120262992
+uart/modbus_rtu/wizmodbus/wizmodbus.sr,uart,list,,uart,none,uart data1 9600/uart data3 9600,rx1 tx3,uart data1 9600,right,9.406,176,176,0,0,0,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JAAC_0.sr,uart,neighbour,,uart,none,uart data1 115200/uart data3 115200,tx1 rx3,uart data1 115200,right,2.705,11,11,0,0,0,,,,0,1.741,104573904
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JAAC_1.sr,uart,neighbour,,uart,none,uart data0 115200/uart data3 115200,tx0 rx3,uart data0 115200,right,2.705,11,11,0,0,0,,,,0,1.696,101883600
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JACR_0.sr,uart,neighbour,,uart,none,uart data3 115200/uart data0 115200,tx3 rx0,uart data3 115200,right,2.705,11,11,0,0,0,,,,0,1.814,109012752
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JACR_0_noconn_err2.sr,uart,neighbour,,uart,none,uart data0 115200/uart data3 115200,tx0 rx3,uart data0 115200,right,2.705,11,11,0,0,0,,,,0,1.696,101906448
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JACR_1_noconn_err2.sr,uart,neighbour,,uart,none,uart data1 115200/uart data3 115200,tx1 rx3,uart data1 115200,right,2.705,11,11,0,0,0,,,,0,1.827,109743504
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JCCR_JPCR.sr,uart,neighbour,,uart,none,uart data0 115200/uart data3 115200,tx0 rx3,uart data0 115200,right,2.705,25,25,0,0,0,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JCCR_JPCR_again_err2.sr,uart,neighbour,,uart,none,uart data2 115200/uart data3 115200,tx2 rx3,uart data2 115200,right,2.705,25,25,0,0,0,,,,0,1.809,108710160
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JDDS_8devmax_found_2_devs_timeout.sr,uart,neighbour,,uart,none,uart data0 115200/uart data1 115200,tx0 rx1,uart data0 115200,right,2.705,11,11,0,0,0,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JDDS_found_0_dev.sr,uart,neighbour,,uart,none,uart data0 115200/uart data1 115200,tx0 rx1,uart data0 115200,right,2.705,11,11,0,0,0,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JDDS_found_1_dev.sr,uart,neighbour,,uart,none,uart data1 115200/uart data0 115200,tx1 rx0,uart data1 115200,right,2.705,11,11,0,0,0,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JDDS_found_1_dev_timeout.sr,uart,neighbour,,uart,none,uart data3 115200/uart data1 115200,tx3 rx1,uart data3 115200,right,2.705,11,11,0,0,0,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JDIS_0.sr,uart,neighbour,,uart,none,uart data1 115200/uart data3 115200,tx1 rx3,uart data1 115200,right,2.705,11,11,0,0,0,,,,0,1.575,94665936
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JDIS_1.sr,uart,neighbour,,uart,none,uart data0 115200/uart data1 115200,tx0 rx1,uart data0 115200,right,2.705,11,11,0,0,0,,,,0,1.587,95365968
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JDIS_2.sr,uart,neighbour,,uart,none,uart data1 115200/uart data0 115200,tx1 rx0,uart data1 115200,right,2.705,11,11,0,0,0,,,,0,1.599,96074256
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JDIS_3.sr,uart,neighbour,,uart,none,uart data1 115200/uart data2 115200,tx1 rx2,uart data1 115200,right,2.705,11,11,0,0,0,,,,0,1.546,92881488
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JGPA.sr,uart,neighbour,,uart,none,uart data2 115200/uart data1 115200,tx2 rx1,uart data2 115200,right,2.705,29,29,0,0,0,,,,0,1.809,108703632
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JGPC.sr,uart,neighbour,,uart,none,uart data3 115200/uart data2 115200,tx3 rx2,uart data3 115200,right,2.705,34,34,0,0,0,,,,0,1.772,106439568
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JPCR.sr,uart,neighbour,,uart,none,uart data1 115200/uart data3 115200,tx1 rx3,uart data1 115200,right,2.705,17,17,0,0,0,,,,0,1.046,62888208
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JPRO_1_0.sr,uart,neighbour,,uart,none,uart data3 115200/uart data0 115200,tx3 rx0,uart data3 115200,right,2.705,22,22,0,0,0,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JRBD.sr,uart,neighbour,,uart,none,uart data3 115200/uart data1 115200,tx3 rx1,uart data3 115200,right,2.705,9,9,0,0,0,,,,0,1.671,100387920
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JRES.sr,uart,list,,uart,none,uart data1 115200/uart data0 115200,tx1 rx0,uart data1 115200,right,2.705,9,9,0,0,0,,,,0,1.656,99528528
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JRLS.sr,uart,neighbour,,uart,none,uart data0 115200/uart data1 115200,tx0 rx1,uart data0 115200,right,2.705,39,39,0,0,0,,,,0,1.679,100876176
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JRLS_again_err2.sr,uart,neighbour,,uart,none,uart data0 115200/uart data1 115200,tx0 rx1,uart data0 115200,right,2.705,39,39,0,0,0,,,,0,1.696,101886864
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JRRI.sr,uart,neighbour,,uart,none,uart data1 115200/uart data0 115200,tx1 rx0,uart data1 115200,right,2.705,9,9,0,0,0,,,,0,1.705,102426000
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JRSD_err1.sr,uart,neighbour,,uart,none,uart data3 115200/uart data0 115200,tx3 rx0,uart data3 115200,right,2.705,9,9,0,0,0,,,,0,1.816,109102992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JRTD.sr,uart,neighbour,,uart,none,uart data0 115200/uart data1 115200,tx0 rx1,uart data0 115200,right,2.705,22,22,0,0,0,,,,0,1.767,106187664
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JRTD_allzero.sr,uart,neighbour,,uart,none,uart data3 115200/uart data0 115200,tx3 rx0,uart data3 115200,right,2.705,22,22,0,0,0,,,,0,1.834,110199888
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSBR_unsupported.sr,uart,neighbour,,uart,none,uart data3 115200/uart data0 115200,tx3 rx0,uart data3 115200,right,2.705,17,17,0,0,0,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSCR.sr,uart,neighbour,,uart,none,uart data0 115200/uart data3 115200,tx0 rx3,uart data0 115200,right,2.705,9,9,0,0,0,,,,0,1.747,104970768
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSCR_hello_streamcancel.sr,uart,neighbour,,uart,none,uart data2 115200/uart data0 115200,tx2 rx0,uart data2 115200,right,2.705,11,11,0,0,0,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSCR_hello_streamcancel_noconn_reset.sr,uart,neighbour,,uart,none,uart data2 115200/uart data0 115200,tx2 rx0,,undecided,,5,,,,,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSDA_data.sr,uart,neighbour,,uart,none,uart data1 115200/uart data0 115200,tx1 rx0,uart data1 115200,right,2.705,18,18,0,0,0,,,,0,1.783,107111376
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSDA_datatransfer_100.sr,uart,neighbour,,uart,none,uart data1 115200/uart data2 115200,tx1 rx2,uart data2 115200,right,14.868,8743,8644,100,0,1,,,,0,2.002,120267024
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSDA_helloworld.sr,uart,list,,uart,none,uart data0 115200/uart data2 115200,tx0 rx2,uart data0 115200,right,2.705,24,24,0,0,0,,,,0,1.765,106028304
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSDA_helloworld_noconn_err2.sr,uart,neighbour,,uart,none,uart data1 115200/uart data0 115200,tx1 rx0,uart data1 115200,right,2.705,24,24,0,0,0,,,,0,1.765,106054800
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSDR.sr,uart,neighbour,,uart,none,uart data1 115200/uart data3 115200,tx1 rx3,uart data1 115200,right,2.705,9,9,0,0,0,,,,0,1.752,105255312
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSDR_again_err2.sr,uart,neighbour,,uart,none,uart data1 115200/uart data2 115200,tx1 rx2,uart data1 115200,right,2.705,9,9,0,0,0,,,,0,1.727,103779024
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSDS.sr,uart,neighbour,,uart,none,uart data1 115200/uart data2 115200,tx1 rx2,uart data1 115200,right,2.705,27,27,0,0,0,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSDS_JPCR.sr,uart,neighbour,,uart,none,uart data2 115200/uart data3 115200,tx2 rx3,uart data2 115200,right,2.705,27,27,0,0,0,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSDS_otherdev.sr,uart,neighbour,,uart,none,uart data3 115200/uart data0 115200,tx3 rx0,uart data3 115200,right,2.705,27,27,0,0,0,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSEC_mode1_inform_varpin.sr,uart,neighbour,,uart,none,uart data0 115200/uart data2 115200,tx0 rx2,uart data0 115200,right,2.705,35,35,0,0,0,,,,0,1.636,98326608
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSEC_mode1_inform_varpin_again_err2.sr,uart,neighbour,,uart,none,uart data2 115200/uart data0 115200,tx2 rx0,uart data2 115200,right,2.705,35,35,0,0,0,,,,0,1.626,97724496
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSEC_mode1_noinform_fixedpin.sr,uart,neighbour,,uart,none,uart data3 115200/uart data2 115200,tx3 rx2,uart data3 115200,right,2.705,35,35,0,0,0,,,,0,1.594,95758032
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSEC_mode1_noinform_varpin.sr,uart,neighbour,,uart,none,uart data2 115200/uart data0 115200,tx2 rx0,uart data2 115200,right,2.705,35,35,0,0,0,,,,0,1.656,99530256
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSEC_mode3_inform_fixedpin.sr,uart,neighbour,,uart,none,uart data2 115200/uart data3 115200,tx2 rx3,uart data2 115200,right,2.705,35,35,0,0,0,,,,0,1.499,90093456
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSEC_mode3_inform_varpin.sr,uart,neighbour,,uart,none,uart data2 115200/uart data0 115200,tx2 rx0,uart data2 115200,right,2.705,35,35,0,0,0,,,,0,1.534,92210640
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSEC_mode3_noinform_fixedpin.sr,uart,neighbour,,uart,none,uart data1 115200/uart data0 115200,tx1 rx0,uart data1 115200,right,2.705,35,35,0,0,0,,,,0,1.587,95333520
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSLN_A.sr,uart,neighbour,,uart,none,uart data0 115200/uart data3 115200,tx0 rx3,uart data0 115200,right,2.705,14,14,0,0,0,,,,0,1.794,107812752
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSLN_example_dev.sr,uart,neighbour,,uart,none,uart data1 115200/uart data0 115200,tx1 rx0,uart data1 115200,right,2.705,24,24,0,0,0,,,,0,1.798,108007440
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSLN_maxlen.sr,uart,neighbour,,uart,none,uart data1 115200/uart data3 115200,tx1 rx3,uart data1 115200,right,2.705,31,31,0,0,0,,,,0,1.613,96951888
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSNF_conn.sr,uart,neighbour,,uart,none,uart data3 115200/uart data0 115200,tx3 rx0,uart data3 115200,right,2.705,31,31,0,0,0,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSNF_conn_JRRI_data.sr,uart,neighbour,,uart,none,uart data0 115200/uart data3 115200,tx0 rx3,uart data0 115200,right,2.705,31,31,0,0,0,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_JSNF_noconn_err2.sr,uart,neighbour,,uart,none,uart data2 115200/uart data1 115200,tx2 rx1,uart data2 115200,right,2.705,31,31,0,0,0,,,,0,0.496,29908368
+uart/panasonic_pan1321/sender_and_receiver/pan1321_attach_receiver_to_usb.sr,uart,neighbour,,uart,none,uart data1 115200/uart data2 115200,tx1 rx2,,undecided,,5,,,,,,,,0,2.002,120262992
+uart/panasonic_pan1321/sender_and_receiver/pan1321_poweron_sender.sr,uart,neighbour,quiet,uart,none,uart data1 115200/uart data2 115200,tx1 rx2,,,,,,,,,,,,,,
+uart/panasonic_pan1321/sender_and_receiver/pan1321_streamcancel.sr,uart,neighbour,,uart,none,uart data3 115200/uart data0 115200,tx3 rx0,,undecided,,4,,,,,,,,0,2.002,120262992
+uart/rxtx_overlapped/rxtx_overlapped.sr,uart,list,,uart,none,uart data0 115200/uart data3 115200,rx0 tx3,,undecided,,10,,,,,,,,0,0.001,196560
+uart/trekstor_ebr30_a/trekstor_ebr30_a_uart.sr,uart,list,unread,uart,none,uart data3 115200,rx3,uart data3 115200,right,38.277,1079,1066,13,0,0,,,,0,2.002,120262992
+usb/cdc/silabs_cp2102/cp2102_setup_with_outdata_nak.sr,usb_signalling,list,,usb full speed,none,,dp2 dm3,,undecided,,,,,,,,,,0,0.004,409680
+usb/hid/dmm/voltcraft_vc820/voltcraft_vc820_usb_err.sr,usb_signalling,list,unread,usb full speed,none,,dp3 dm2,,undecided,,,,,,,,,,1,0.084,5176272
+usb/hid/dmm/voltcraft_vc820/voltcraft_vc820_usb_ok.sr,usb_signalling,list,,usb full speed,none,,dp3 dm1,uart data1 460800 turned,wrong,79.148,,,,,,,,,1,0.084,5176272
+usb/hid/keyboard_mouse_combo/logitech_mk220/mk220_snippet.sr,usb_signalling,list,slow,usb full speed,none,,dp3 dm0,,undecided,,,,,,,,,,0,0.001,193104
+usb/hid/keyboard_mouse_combo/riitek_rt-mwk01/rt-mwk01_snippet.sr,usb_signalling,list,,usb,none,usb dp1 dm2,dp1 dm2,,undecided,,,,,,,,,,1,0.042,2643024
+usb/hid/mouse/logitech_rx250/logitech_rx250_idle_100mhz.sr,usb_signalling,neighbour,,usb,none,usb dp1 dm0,dp1 dm0,uart data0 921600,wrong,10.507,,,,,,,,,0,0.084,5176272
+usb/hid/mouse/logitech_rx250/logitech_rx250_idle_12_5mhz.sr,usb_signalling,neighbour,,usb,none,usb dp2 dm0,dp2 dm0,uart data0 921600,wrong,24.009,,,,,,,,,0,0.671,40408272
+usb/hid/mouse/logitech_rx250/logitech_rx250_idle_1_515151mhz.sr,usb_signalling,neighbour,slow,usb,none,usb dp0 dm2,dp0 dm2,uart data2 921600,wrong,46.956,,,,,,,,,0,2.002,120262992
+usb/hid/mouse/logitech_rx250/logitech_rx250_idle_25mhz.sr,usb_signalling,neighbour,,usb,none,usb dp3 dm2,dp3 dm2,uart data2 921600,wrong,35.76,,,,,,,,,0,0.336,20275728
+usb/hid/mouse/logitech_rx250/logitech_rx250_idle_3_125mhz.sr,usb_signalling,neighbour,slow,usb,none,usb dp0 dm1,dp0 dm1,uart data1 921600,wrong,16.781,,,,,,,,,0,2.002,120262992
+usb/hid/mouse/logitech_rx250/logitech_rx250_idle_500khz.sr,usb_signalling,neighbour,slow,usb,none,usb dp3 dm2,dp3 dm2,uart data2 921600,wrong,32.428,,,,,,,,,0,2.002,120262992
+usb/hid/mouse/logitech_rx250/logitech_rx250_idle_50mhz.sr,usb_signalling,neighbour,,usb,none,usb dp1 dm3,dp1 dm3,uart data3 921600,wrong,11.971,,,,,,,,,0,0.168,10209360
+usb/hid/mouse/logitech_rx250/logitech_rx250_idle_5mhz.sr,usb_signalling,neighbour,slow,usb,none,usb dp3 dm2,dp3 dm2,uart data2 921600,wrong,11.04,,,,,,,,,0,1.678,100806288
+usb/hid/mouse/logitech_rx250/logitech_rx250_leftandrightclick_50mhz.sr,usb_signalling,neighbour,,usb,none,usb dp3 dm2,dp3 dm2,uart data2 921600,wrong,14.287,,,,,,,,,0,0.168,10209360
+usb/hid/mouse/logitech_rx250/logitech_rx250_leftandrightpressed_50mhz.sr,usb_signalling,neighbour,,usb,none,usb dp2 dm3,dp2 dm3,uart data3 921600,wrong,12.308,,,,,,,,,0,0.168,10209360
+usb/hid/mouse/logitech_rx250/logitech_rx250_leftclick.sr,usb_signalling,list,,usb,none,usb dp0 dm3,dp0 dm3,uart data3 921600,wrong,24.456,,,,,,,,,0,0.084,5176272
+usb/hid/mouse/logitech_rx250/logitech_rx250_rightclick.sr,usb_signalling,neighbour,,usb,none,usb dp3 dm2,dp3 dm2,uart data2 921600,wrong,15.407,,,,,,,,,0,0.084,5176272
+usb/hid/mouse/logitech_rx250/logitech_rx250_wiggle.sr,usb_signalling,neighbour,,usb,none,usb dp1 dm3,dp1 dm3,uart data3 921600,wrong,11.65,,,,,,,,,0,0.084,5176272
+usb/hid/mouse/olimex_stm32-h103_usb_hid/olimex_stm32-h103_usb_hid.sr,usb_signalling,list,,usb full speed,none,,dp1 dm2,,undecided,,,,,,,,,,1,0.084,5176272
+usb/hid/serial/cp2110_serial_over_hid_ut612.sr,usb_signalling,list,,usb full speed,none,,dp1 dm0,uart data0 460800 turned,wrong,284.024,,,,,,,,,1,2.002,120262992
+usb/hid/serial/cp2110_serial_over_hid_ut612_snippet.sr,usb_signalling,list,,usb full speed,none,,dp0 dm1,,undecided,,,,,,,,,,1,0.301,18175632
+usb/setup/usb_failed_setup_fullspeed.sr,usb_signalling,list,,usb full speed,none,,dp2 dm3,,undecided,,,,,,,,,,0,0.004,387600
+usb/setup/usb_reset_and_setup_lowspeed.sr,usb_signalling,list,,usb,none,usb dp1 dm2,dp1 dm2,uart data2 921600,wrong,242.526,,,,,,,,,0,0.691,41625360
+usb/truncated_packets.sr,usb_signalling,list,unread,usb full speed,none,,dp0 dm3,,undecided,,,,,,,,,,0,0.0,145488
+usb_power_delivery/macbook_2015/apple_av_hdmi.sr,usb_power_delivery,list,,other protocols,none,,cc12 cc20,,undecided,,,,,,,,,,1,0.829,49906512
+usb_power_delivery/macbook_2015/apple_power_brick.sr,usb_power_delivery,list,,other protocols,none,,cc13 cc21,,undecided,,,,,,,,,,1,0.333,20108304
+usb_power_delivery/pixel_2015/hdmi_dongle.sr,usb_power_delivery,list,,other protocols,none,,cc13 cc21,,undecided,,,,,,,,,,1,2.002,120262992
+usb_power_delivery/pixel_2015/power_supply_20V.sr,usb_power_delivery,list,,other protocols,none,,cc12 cc21,,undecided,,,,,,,,,,0,2.002,120262992
+usb_power_delivery/thinkpad_yoga_370/thinkpad_yoga_370-anker_powerbank-both_orientations.sr,usb_power_delivery,list,,other protocols,none,,cc13 cc20,,undecided,,,,,,,,,,1,2.002,120262992
+usb_power_delivery/thinkpad_yoga_370/thinkpad_yoga_370-aukey_45w.sr,usb_power_delivery,list,,other protocols,none,,cc13 cc21,,undecided,,,,,,,,,,1,0.239,14484816
+usb_power_delivery/thinkpad_yoga_370/thinkpad_yoga_370-passtrough_dongle-anker_powerbank.sr,usb_power_delivery,list,,other protocols,none,,cc12 cc21,uart data1 921600,wrong,457.064,,,,,,,,,1,2.002,120262992
+usb_power_delivery/zy12pds_sink_module/zy12pds_sink_module-65w_noname_supply.sr,usb_power_delivery,list,,other protocols,none,,cc12 cc23,,undecided,,,,,,,,,,1,0.414,24994512
+usb_power_delivery/zy12pds_sink_module/zy12pds_sink_module-anker_powerbank.sr,usb_power_delivery,list,,other protocols,none,,cc11 cc22,uart data1 921600,wrong,4.98,,,,,,,,,0,2.002,120262992
+wiegand/36bit/wiegand-8a640910.sr,wiegand,list,,other protocols,none,,d01 d12,,undecided,,,,,,,,,,0,1.018,61222992
+aud/audgen-01.sr,aud,,more than four wires,,,,,,,,,,,,,,,,,,
+gpib/hp1631d/gpib_hp1631d.sr,ieee488,,more than four wires,,,,,,,,,,,,,,,,,,
+gpib/hp33120a/hp33120a-idn.sr,ieee488,,more than four wires,,,,,,,,,,,,,,,,,,
+gpib/hp53131a/hp53131a-idn-read.sr,ieee488,,more than four wires,,,,,,,,,,,,,,,,,,
+gpib/hp53131a/hp53131a-ton.sr,ieee488,,more than four wires,,,,,,,,,,,,,,,,,,
+gpib/keithley2015/keithley2015-idn.sr,ieee488,,more than four wires,,,,,,,,,,,,,,,,,,
+lpc/vultureprog/lpc_vultureprog_snippet.sr,lpc,,more than four wires,,,,,,,,,,,,,,,,,,
+mcs48/hp3478a/i8039_sample.sr,mcs48,,more than four wires,,,,,,,,,,,,,,,,,,
+z80/kc85/kc85-20mhz.sr,z80,,more than four wires,,,,,,,,,,,,,,,,,,
+z80/kc85/kc85-cpuclk.sr,z80,,more than four wires,,,,,,,,,,,,,,,,,,

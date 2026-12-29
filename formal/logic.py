@@ -115,9 +115,9 @@ class Logic:
                     stack += [(n, False) for n in self.made[net][0]]
         return out
 
-    def doubt(self):
+    def doubt(self, sure=()):
         """finds nets which may read a level nobody set, and adds logic telling when each is known"""
-        self.sure = {"x": "0"}
+        self.sure = {"x": "0"} | dict(sure)
         for net in self.order():
             pins, table = self.made[net]
             odd = tuple(i for i, p in enumerate(pins) if p in self.sure)

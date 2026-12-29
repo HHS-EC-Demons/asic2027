@@ -1,0 +1,99 @@
+name: damage
+
+# plays recordings of real devices to our chip once more, each over a line made worse on purpose
+on:
+  push:
+    branches: [signals]
+    paths:
+      - .github/workflows/damage.yaml
+  workflow_dispatch:
+
+env:
+  DUMPS: 0ad13477abc959d37fc9a5acbd23901c371c9c76
+  TESTS: fc52cda196a4ee9fa536393dacd58eacde1f0754
+  DECODERS: 71f451443029322d57376214c330b518efd84f88
+  PROGRAM: f22b015        # programs/nine.s of round two
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: signals/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play
+          path: signals/obj/play
+
+  replay:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        damage: [none, glitches, lost, drift, jitter]
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-dumps
+          ref: ${{ env.DUMPS }}
+          path: dumps
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-test
+          ref: ${{ env.TESTS }}
+          path: sigrok-test
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libsigrokdecode
+          ref: ${{ env.DECODERS }}
+          path: decoders
+      - uses: actions/download-artifact@v8
+        with:
+          name: play
+          path: signals/obj
+      - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: kept_${{ matrix.damage }}${{ matrix.part }}-${{ github.run_id }}
+          restore-keys: kept_${{ matrix.damage }}${{ matrix.part }}-
+      - run: |
+          chmod +x signals/obj/play
+          git show $PROGRAM:programs/nine.s > played.s
+          /usr/bin/python3 signals/replay.py dumps sigrok-test --reader nine --program played.s --rest 0.1 --damage ${{ matrix.damage }} --after 0.5 \
+            --part ${{ matrix.part }}/4 --out part_${{ matrix.damage }}${{ matrix.part }}.csv
+        env:
+          SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: signals/obj/kept
+          key: kept_${{ matrix.damage }}${{ matrix.part }}-${{ github.run_id }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part_${{ matrix.damage }}${{ matrix.part }}
+          path: part*.csv
+
+  table:
+    needs: replay
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part*
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: /usr/bin/python3 signals/replay.py --table part*.csv
+      - run: awk 'FNR > 1 || NR == 1' part*.csv

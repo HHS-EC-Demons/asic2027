@@ -1,0 +1,135 @@
+name: known
+
+# plays recordings to programs which know their protocol, wires and rate
+on:
+  push:
+    branches: [signals]
+    paths:
+      - signals/known.py
+      - signals/*_tap.s
+      - .github/workflows/known.yaml
+  workflow_dispatch:
+
+env:
+  DUMPS: 0ad13477abc959d37fc9a5acbd23901c371c9c76
+  TESTS: fc52cda196a4ee9fa536393dacd58eacde1f0754
+  DECODERS: 71f451443029322d57376214c330b518efd84f88
+  THEIRS: vignesh-nagarajan-vn/Chameleon-ASIC/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: signals/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play
+          path: signals/obj/play
+
+  known:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-dumps
+          ref: ${{ env.DUMPS }}
+          path: dumps
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-test
+          ref: ${{ env.TESTS }}
+          path: sigrok-test
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libsigrokdecode
+          ref: ${{ env.DECODERS }}
+          path: decoders
+      - uses: actions/download-artifact@v8
+        with:
+          name: play
+          path: signals/obj
+      - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
+      # plays of earlier runs, whichever part made these
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard1-any
+          restore-keys: heard1-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard2-any
+          restore-keys: heard2-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard3-any
+          restore-keys: heard3-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard4-any
+          restore-keys: heard4-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard5-any
+          restore-keys: heard5-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard6-any
+          restore-keys: heard6-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard7-any
+          restore-keys: heard7-
+      - uses: actions/cache/restore@v6
+        with:
+          path: signals/obj/kept
+          key: heard8-any
+          restore-keys: heard8-
+      - run: |
+          chmod +x signals/obj/play
+          curl -sSfL "https://raw.githubusercontent.com/$THEIRS/test/recordings/results.json" -o theirs.json
+          /usr/bin/python3 signals/known.py dumps sigrok-test --theirs theirs.json --part ${{ matrix.part }}/8 --out known${{ matrix.part }}.csv
+        env:
+          SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
+      - uses: actions/cache/save@v6
+        if: always()
+        with:
+          path: signals/obj/kept
+          key: heard${{ matrix.part }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: known${{ matrix.part }}
+          path: known*.csv
+
+  table:
+    needs: known
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: known*
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      # counts which Chameleon publishes for its own programs on these recordings
+      - run: curl -sSfL "https://raw.githubusercontent.com/$THEIRS/test/recordings/results.json" -o theirs.json
+      - run: /usr/bin/python3 signals/known.py --table known*.csv --theirs theirs.json
+      - run: awk 'FNR > 1 || NR == 1' known*.csv

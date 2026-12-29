@@ -42,24 +42,36 @@ export async function open(browser, width, height, { quiet = /^$/, card = true, 
     HTMLCanvasElement.prototype.getContext = function (kind, how) { return get.call(this, kind, how && { ...how, failIfMajorPerformanceCaveat: false }); };
     WebGL2RenderingContext.prototype.getExtension = function (name) { return name === "WEBGL_debug_renderer_info" ? null : getExtension.call(this, name); };
   });
-  // without a GPU a first picture may take longer than our page gives it
+  // without a GPU a first picture may take longer than our page gives it, and so may our grains, loading.js has all of these numbers
   await page.addInitScript(() => {
     const wait = window.setTimeout;
-    window.setTimeout = (go, ms, ...more) => wait(go, ms === 15000 ? 150000 : ms, ...more);
+    window.setTimeout = (go, ms, ...more) => wait(go, { 600: 60000, 1100: 110000, 1500: 150000, 15000: 150000 }[ms] ?? ms, ...more);
   });
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && !quiet.test(m.text()) && fault(`console ${m.text()}`));
   page.on("pageerror", (e) => fault(`page ${e.message}`));
-  page.on("requestfailed", (r) => fault(`request ${r.url()}`));
+  // a page which opens early ends its thread of grains, and so this thread may drop its picture halfway
+  page.on("requestfailed", (r) => (r.failure().errorText === "net::ERR_ABORTED" && r.resourceType() === "fetch" && /\/night-/.test(r.url())) || fault(`request ${r.url()}`));
   return page;
 }
 
-// opens a page with one file held back, until that file comes our chip says so, a light runs around it and no wheel, click or key may change anything
+// opens a page with one file held back, until that file comes our loading board says so, it moves and gets grains, but only for visitors who want motion,
+// and no wheel, click or key may change anything
 export async function start(page, name, url, file) {
   const shut = () => page.evaluate(() => document.documentElement.classList.contains("loading"));
   const state = () => page.evaluate(() => [scrollY, document.activeElement.tagName, location.href, ...Array.from(document.querySelectorAll("input"), (el) => el.value)].join());
   let go;
   const held = new Promise((done) => (go = done));
   await page.route((at) => at.pathname.endsWith(file), (route) => held.then(() => route.continue()));
+  // our thread tells when its grains are on our page, so one which gets no picture shows none
+  await page.addInitScript(() => {
+    const Old = Worker;
+    window.Worker = class extends Old {
+      constructor(...how) {
+        super(...how);
+        this.addEventListener("message", ({ data }) => (window.seen ||= data === "seen"));
+      }
+    };
+  });
   await page.goto(url, { waitUntil: "domcontentloaded" });
   const first = await state();
   await page.mouse.move(200, 300);
@@ -71,12 +83,24 @@ export async function start(page, name, url, file) {
   if (!(await page.evaluate(() => document.querySelector("#load b").offsetWidth && document.getAnimations().some((a) => a.playState === "running")))) fault(`${name} shows no light while loading`);
   const word = await page.innerText("#load");
   if (word !== "Loading") fault(`${name} says "${word}" while loading`);
+  const calm = await page.evaluate(() => matchMedia("(prefers-reduced-motion: reduce)").matches), grains = await page.waitForFunction((calm) => document.querySelector("#load canvas") && (calm || window.seen), calm, { timeout: calm ? 500 : 60000 }).catch(() => null);
+  if (calm === Boolean(grains)) fault(`${name} ${calm ? "moves grains for a calm visitor" : "has no grains"} while loading`);
   if (then !== first) fault(`${name} went from ${first} to ${then} while loading`);
   go();
   await page.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 180000 }).catch(() => fault(`${name} never opened`));
   const full = await page.getAttribute("#load", "aria-valuenow");
   if (full !== "100") fault(`${name} opened at ${full} percent`);
-  if (await page.evaluate(() => performance.getEntriesByType("resource").some((r) => r.name.includes(".webp")))) fault(`${name} loaded a still`);
+  if (await page.evaluate(() => performance.getEntriesByType("resource").some((r) => /\/(chip-)?(wide|tall)\.webp/.test(r.name)))) fault(`${name} loaded a still`);
+}
+
+// puts our 3D to its first moment, all lamps are on and no light spreads yet
+export function dusk() {
+  const { stage, bench } = document.getElementById("scene");
+  if (stage) {
+    Object.assign(stage, { waits: false, scroll: 0, story: null, reel: null, heard: false, t: 0 });
+    stage.sender.show({ strokes: [], n: 0 });
+  }
+  Object.assign(stage ?? bench, { shut: true, spread: 0 });
 }
 
 // nothing may stick out sideways and no text may be smaller than 12 px

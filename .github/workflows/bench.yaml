@@ -1,0 +1,73 @@
+name: bench
+
+# finds highest rates of our chip
+on:
+  push:
+    branches: [signals]
+    paths:
+      - bench/**
+      - '!bench/faults.py'
+      - .github/workflows/bench.yaml
+  workflow_dispatch:
+    inputs:
+      layout:
+        description: run of gds.yaml whose finished gates take these tests, or none for source
+      corner:
+        description: slow, typ or fast for delays of this layout, or none for gates without delays
+      only:
+        description: benchmarks with commas between, or none for all
+
+jobs:
+  rates:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+      - if: inputs.layout
+        uses: ./.github/actions/gates
+        with:
+          layout: ${{ inputs.layout }}
+          corner: ${{ inputs.corner }}
+      - if: ${{ !inputs.layout }}
+        run: sudo apt-get update && sudo apt-get install -y iverilog
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r test/requirements.txt
+      - run: python3 bench/run.py --only "${{ inputs.only }}" --part ${{ matrix.part }}/8 --out rates${{ matrix.part }}.csv
+      - name: how it went
+        if: always()
+        run: |
+          cat rates*.csv || true
+          grep -h RELOAD rates*.log || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: rates${{ matrix.part }}
+          path: rates${{ matrix.part }}.csv
+
+  table:
+    needs: rates
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: rates*
+          merge-multiple: true
+      - run: |
+          head -n 1 rates0.csv > all.csv
+          tail -q -n +2 rates[0-9].csv >> all.csv
+          python3 bench/run.py --table --out all.csv --run ${{ github.run_id }}
+
+  # every number of others has to stand in its source
+  sources:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: python3 bench/sources.py

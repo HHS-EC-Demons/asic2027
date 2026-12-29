@@ -3,8 +3,10 @@
 # queue 1 gives reply bytes, then 0x100, or 0x200 if a pad stops early
 .equ US 60
 .equ LIMIT 6000         # 100 us of silence from a pad
+.equ STILL 12           # 200 ns, shorter pulses stay out
 
-        wire in=uio0 ck=uio0 out=uio0
+        clean net0, uio0, STILL
+        wire in=net0 ck=net0 out=uio0
         mov h, lost
 loop:   mode od
         pull x, 0

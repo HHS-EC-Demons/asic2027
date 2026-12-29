@@ -14,7 +14,7 @@ on:
         description: number of a gds run
 
 env:
-  RUN: ${{ inputs.layout || '52062377432' }}
+  RUN: ${{ inputs.layout || '52296436414' }}
   PDK: 597570eec556a473d1eedb22c055545d4522f442
 
 jobs:

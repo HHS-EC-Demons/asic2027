@@ -10,6 +10,10 @@ const OPEN = [[1e6, 1e7], [24, 34], [12.5, 18], [6.5, 9.5]]; // each floor goes 
 const BLOCK = 3.6; // height of a memory, power wires run over it
 const SHAPES = [3, 1, 4, 5, 0, 2]; // sorts of shapes in a cell from upper ones to small ones, metal, gates, channels, silicon and contacts
 
+// four sides of a view, then whether a box is at least partly between these, x, y and z go from our camera to its middle, then half of what it measures each way
+const sides = ({ right, up, ahead, focal, w, h }) => [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [0, 1, 2].map((i) => right[i] * focal * a + up[i] * focal * b + ahead[i] * (a ? w / 2 : h / 2)));
+const sees = (all, x, y, z, a, b, c) => all.every((n) => n[0] * x + n[1] * y + n[2] * z + Math.abs(n[0]) * a + Math.abs(n[1]) * b + Math.abs(n[2]) * c > 0);
+
 // compiles all shaders side by side, so our page stays free
 async function programs(gl, all) {
   const made = Object.entries(all).map(([name, { vertex, fragment }]) => {
@@ -39,7 +43,9 @@ async function programs(gl, all) {
 
 export class Silicon {
   static async make(gl, data) {
-    return new Silicon(gl, data, await programs(gl, SHADERS));
+    const made = await programs(gl, SHADERS);
+    await new Promise((go) => setTimeout(go)); // a page above draws a picture in between
+    return new Silicon(gl, data, made);
   }
 
   constructor(gl, data, made) {
@@ -55,14 +61,21 @@ export class Silicon {
     this.list = this.buffer(list, gl.ELEMENT_ARRAY_BUFFER);
     this.wires = this.buffer(data.wires.ends);
     this.vias = this.buffer(data.vias.at);
-    // power stripes of each width, cut into short pieces like all wires, so near ones rise alone
-    const cut = [];
+    // power stripes of each width, cut into a piece for each tile like all wires, so near ones rise alone
+    const cut = [], { nx, ny } = data;
     this.stripes = [...new Set(data.stripes.map(([, wide]) => wide))].map((wide) => {
-      const from = cut.length / 4;
-      for (const [, , x, low, high] of data.stripes.filter(([, one]) => one === wide)) {
-        for (let y = low / 1000; y < high / 1000; y += TILE) cut.push(x / 1000, y, x / 1000, Math.min(high / 1000, y + TILE));
+      const first = new Uint32Array(nx * ny + 1), pieces = [];
+      first[0] = cut.length / 4;
+      for (const [x, low, high] of data.stripes.filter(([, one]) => one === wide).map(([, , ...ends]) => ends.map((v) => v / 1000))) {
+        for (let row = Math.floor(low / TILE); row * TILE < high; row++) {
+          const tile = row * nx + Math.min(nx - 1, Math.floor(x / TILE));
+          pieces.push([tile, x, Math.max(low, row * TILE), x, Math.min(high, (row + 1) * TILE)]);
+          first[tile + 1]++;
+        }
       }
-      return { wide: wide / 2000, from, n: cut.length / 4 - from };
+      for (const [, ...ends] of pieces.sort((a, b) => a[0] - b[0])) cut.push(...ends);
+      for (let tile = 0; tile < nx * ny; tile++) first[tile + 1] += first[tile];
+      return { wide: wide / 2000, first };
     });
     this.cut = this.buffer(new Float32Array(cut));
     this.near = gl.createBuffer(); // cells of a close view
@@ -117,17 +130,15 @@ export class Silicon {
     this.photo = photo;
   }
 
-  // tiles in sight that are close enough for more detail, row by row as runs of neighbours
-  runs(view, least) {
-    const { data: { nx, ny } } = this, { eye, right, up, ahead, focal, w, h } = view, out = [];
-    const sides = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([a, b]) => [0, 1, 2].map((i) => right[i] * focal * a + up[i] * focal * b + ahead[i] * (a ? w / 2 : h / 2)));
-    const half = TILE / 2 + 0.2, tall = TOP / 2, far = view.fine / least;
+  // tiles in sight that are close enough for more detail, row by row as runs of neighbours, what lies in a tile may stick out by a rim and be lifted
+  runs(view, least, rim = 0.2, lift = 0) {
+    const { data: { nx, ny } } = this, { eye } = view, all = sides(view), out = [];
+    const half = TILE / 2 + rim, tall = (TOP + lift) / 2, far = view.fine / least;
     for (let y = 0; y < ny; y++) {
       let from = -1;
       for (let x = 0; x <= nx; x++) {
         const c = [(x + 0.5) * TILE - eye[0], (y + 0.5) * TILE - eye[1], tall - eye[2]];
-        const seen = x < nx && Math.hypot(...c.map((v, i) => Math.max(0, Math.abs(v) - (i < 2 ? half : tall)))) < far
-          && sides.every((n) => n[0] * c[0] + n[1] * c[1] + n[2] * c[2] + (Math.abs(n[0]) + Math.abs(n[1])) * half + Math.abs(n[2]) * tall > 0);
+        const seen = x < nx && Math.hypot(...c.map((v, i) => Math.max(0, Math.abs(v) - (i < 2 ? half : tall)))) < far && sees(all, ...c, half, half, tall);
         if (seen && from < 0) from = x;
         if (!seen && from >= 0) {
           out.push([y * nx + from, y * nx + x]);
@@ -136,6 +147,20 @@ export class Silicon {
       }
     }
     return out;
+  }
+
+  // boxes of these tiles, first tells where each tile begins in a list
+  boxes(runs, first, of, [many, kind, bytes], corners = 18) {
+    const { gl } = this;
+    let all = 0;
+    for (const [a, b] of runs) {
+      const from = first[of + a], n = first[of + b] - from;
+      if (!n) continue;
+      gl.vertexAttribPointer(1, many, kind, false, bytes, from * bytes);
+      gl.drawElementsInstanced(gl.TRIANGLES, corners, gl.UNSIGNED_SHORT, 0, n);
+      all += n;
+    }
+    return all;
   }
 
   // values each shader takes
@@ -229,12 +254,13 @@ export class Silicon {
     this.near_ = 0;
 
     // ---- wires and vias, upper floors first ----
-    const close = this.runs(view, rise.wires[0]);
-    if (close.length) {
+    const tiles = (least, there, rim) => this.runs(view, least, rim, view.eye[2] * 0.25 * (1 - there) ** 2); // a floor on its way out comes towards us
+    const ends = [4, gl.UNSIGNED_SHORT, 8], pieces = [4, gl.FLOAT, 16], spots = [2, gl.UNSIGNED_SHORT, 4];
+    if (this.runs(view, rise.wires[0]).length) {
       gl.enableVertexAttribArray(1);
       const at = this.use(near > 9 ? "wire" : "farWire", view);
       gl.uniform2f(at.rise, ...rise.wires);
-      const sides = rise.now > rise.wires[1] * 1.2 ? 18 : 6;
+      const corners = rise.now > rise.wires[1] * 1.2 ? 18 : 6;
       for (let floor = 4; floor > 0; floor--) {
         const [low, thick] = FLOORS[floor - 1], there = rise.there[floor - 1];
         if (!there) continue;
@@ -245,41 +271,28 @@ export class Silicon {
         if (floor === 4) {
           gl.bindBuffer(gl.ARRAY_BUFFER, this.cut);
           gl.uniform2f(at.unit, 1, 1);
-          for (const { wide, from, n } of this.stripes) {
+          for (const { wide, first } of this.stripes) {
             gl.uniform1f(at.wide, wide);
-            gl.vertexAttribPointer(1, 4, gl.FLOAT, false, 16, from * 16);
-            gl.drawElementsInstanced(gl.TRIANGLES, 18, gl.UNSIGNED_SHORT, 0, n);
+            this.boxes(tiles(rise.wires[0], there, wide), first, 0, pieces);
           }
         }
         gl.uniform2f(at.unit, X, Y);
         gl.uniform1f(at.wide, floor === 1 ? 0.08 : 0.1);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.wires);
-        for (const [a, b] of close) {
-          const [from, to] = [a, b].map((t) => data.wires.first[(4 - floor) * all + t]);
-          if (from === to) continue;
-          gl.vertexAttribPointer(1, 4, gl.UNSIGNED_SHORT, false, 8, from * 8);
-          gl.drawElementsInstanced(gl.TRIANGLES, sides, gl.UNSIGNED_SHORT, 0, to - from);
-          this.near_ += to - from;
-        }
+        this.near_ += this.boxes(tiles(rise.wires[0], there), data.wires.first, (4 - floor) * all, ends, corners);
       }
-      const small = this.runs(view, rise.vias[0]);
-      if (small.length) {
+      if (this.runs(view, rise.vias[0]).length) {
         gl.uniform2f(at.rise, ...rise.vias);
         gl.uniform1f(at.hole, 1);
         gl.uniform1f(at.wide, 0.095);
         gl.bindBuffer(gl.ARRAY_BUFFER, this.vias);
         for (let floor = 3; floor > 0; floor--) {
-          if (!rise.there[floor]) continue;
-          gl.uniform1f(at.there, rise.there[floor]);
+          const there = rise.there[floor];
+          if (!there) continue;
+          gl.uniform1f(at.there, there);
           const low = FLOORS[floor - 1][0] + FLOORS[floor - 1][1];
           gl.uniform2f(at.deep, low, FLOORS[floor][0] - low);
-          for (const [a, b] of small) {
-            const [from, to] = [a, b].map((t) => data.vias.first[(3 - floor) * all + t]);
-            if (from === to) continue;
-            gl.vertexAttribPointer(1, 2, gl.UNSIGNED_SHORT, false, 4, from * 4);
-            gl.drawElementsInstanced(gl.TRIANGLES, 18, gl.UNSIGNED_SHORT, 0, to - from);
-            this.near_ += to - from;
-          }
+          this.near_ += this.boxes(tiles(rise.vias[0], there), data.vias.first, (3 - floor) * all, spots);
         }
       }
     }
@@ -287,9 +300,10 @@ export class Silicon {
 
     // ---- memories, then our die and its plate ----
     gl.disableVertexAttribArray(1);
-    const at = this.use("memory", view);
+    const at = this.use("memory", view), around = sides(view), [ex, ey, ez] = view.eye;
     gl.uniform2f(at.deep, 0, BLOCK);
     for (const { x, y, size: [wide, high], turn, pins } of data.blocks) {
+      if (!sees(around, x / 1000 + wide / 2 - ex, y / 1000 + high / 2 - ey, BLOCK / 2 - ez, wide / 2, high / 2, BLOCK / 2)) continue;
       gl.uniform4f(at.box, x / 1000, y / 1000, x / 1000 + wide, y / 1000 + high);
       gl.uniform2f(at.grid, pins.A_DOUT.length * 4, (1 << pins.A_ADDR.length) / 4);
       gl.uniform1f(at.over, turn.endsWith("S") ? 1 : 0);

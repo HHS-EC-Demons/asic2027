@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: Apache-2.0
+"""prints each total of docs/signals.md from csv files behind this page, so tools/claims.py can compare both
+
+python3 signals/totals.py docs/signals
+"""
+
+import collections
+import csv
+import pathlib
+import sys
+
+KINDS = "uart spi i2c usb jtag swd ps2 can".split()
+LATER = "a rate outside our list"       # cause of a missing name in round one for rates which nine.s learned later
+
+
+def rows(name):
+    file = pathlib.Path(sys.argv[1], name)
+    return list(csv.DictReader(open(file))) if file.exists() else []
+
+
+def ends(rs):
+    n = collections.Counter(r["verdict"] for r in rs)
+    return n["right"], n["wrong"], n["undecided"]
+
+
+def tell(name, *numbers):
+    print("TOTAL", name, *numbers)
+
+
+def main():
+    first = rows("nine_first.csv")
+    later = {(r["path"], r["decoder"]) for r in first if r["cause"] == LATER}
+    full = {(r["path"], r["decoder"]) for name in ("first", "second") for r in rows(f"nine_{name}.csv") if r["enough"] == "yes"}
+    for name in ("first", "second", "third"):
+        rs = rows(f"nine_{name}.csv")
+        if not rs:
+            continue
+        ours = [r for r in rs if not r["group"] and (r["row"] in KINDS or (r["path"], r["decoder"]) in later)]
+        held = [r for r in ours if (r["path"], r["decoder"]) in full]
+        rest = [r for r in rs if not r["group"] and r["row"] == "other protocols"]
+        slow = [r for r in rs if r["group"] == "slow"]
+        good = [r for r in ours if r["verdict"] == "right"]
+        whole = sum(int(r["sent"] or 0) > 0 and not any(int(r[c] or 0) for c in ("missing", "wrong", "extra")) for r in good)
+        tell(f"{name} named", len(ours), *ends(ours))
+        tell(f"{name} enough", len(held), ends(held)[0])
+        tell(f"{name} whole", len(good), whole)
+        tell(f"{name} other", len(rest), *ends(rest))
+        tell(f"{name} slow", len(slow), *ends(slow))
+    was = {(r["decoder"], r["path"]): r for r in rows("known_first.csv")}
+    rs = [r for r in rows("known.csv") if not r["group"]]
+    fine = [r for r in rs if not int(r["missing"] or 0) and not int(r["wrong"] or 0)]
+    old = [was[k] for r in rs if (k := (r["decoder"], r["path"])) in was]
+    tell("known now", len(rs), len(fine))
+    tell("known at first", len(rs), sum(not r["group"] and not int(r["missing"] or 0) and not int(r["wrong"] or 0) for r in old))
+    tell("known messages", *(sum(int(r[k] or 0) for r in rs) for k in ("missing", "messages", "wrong")))
+    for name in ("made", "made_third", "blind", "blind_lottery"):
+        rs = rows(name + ".csv")
+        if rs:
+            tell(name, len(rs), *ends(rs))
+            tell(f"{name} whole", *(sum(r["text"] == t for r in rs) for t in ("whole", "broken", "stopped")))
+    for name in ("others", "others_third"):
+        for group in dict.fromkeys(r["group"] for r in rows(name + ".csv") if r["group"] != "no traffic"):
+            mine = [r for r in rows(name + ".csv") if r["group"] == group]
+            given = [r["answer"].split()[0] == r["want"] for r in mine if r["answer"]]
+            tell(f"{name} {group}", len({r["case"].split()[0] for r in mine}), len(mine), sum(given), len(given) - sum(given), len(mine) - len(given))
+    by = collections.defaultdict(list)
+    for r in rows("damage.csv"):
+        if not r["group"] and (r["row"] in KINDS or (r["path"], r["decoder"]) in later):
+            by[r["damage"]].append(r)
+    for name, rs in by.items():
+        tell(f"damage {name}", len(rs), *ends(rs))
+
+
+if __name__ == "__main__":
+    main()

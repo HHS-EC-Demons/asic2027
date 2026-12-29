@@ -72,6 +72,7 @@ async def exact_under_load(dut, others, seed):
         assert at <= 512
     data = [rng.randrange(256) for _ in range(BYTES)]
     await c.write(0, data)
+    await c.write(256, [rng.getrandbits(16) for _ in range(16 * asm.SLOTS)])    # gates start with unknown bits
     await c.load(asm.assemble(VICTIM))
     for s in starts:
         await c.go(s)

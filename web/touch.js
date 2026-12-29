@@ -6,6 +6,7 @@ import { NONE, ROW, SITE, X, Y } from "./unpack.js";
 export const FLOORS = [[0.93, 0.4], [1.88, 0.45], [2.88, 0.45], [3.88, 0.45]]; // low end and thickness of each metal floor, in micrometres
 const HALF = [0.08, 0.1, 0.1, 0.1]; // half as wide as wires of each floor
 const WIRES = 5, CELLS = 7.5; // dots of a micrometre from which a pointer finds single wires, and shapes of cells
+const EXACT = 2.5, CLOSE = 14; // dots between a pointer and a wire
 
 export class Touch {
   constructor(data) {
@@ -30,14 +31,20 @@ export class Touch {
 
   // net under a pointer, there tells which floors still stand, or none
   net(view, px, py, there) {
-    const near = view.unit / view.high, { data } = this;
+    const near = view.unit / view.high;
     if (near < WIRES) return this.far(view.ground(px, py, 0), 9 / near);
-    for (let floor = 4; floor > 0; floor--) {
-      if (there[floor - 1] < 0.5) continue;
-      const [low, thick] = FLOORS[floor - 1], at = view.ground(px, py, low + thick), got = this.wire(floor, at, HALF[floor - 1] + 2.5 / near);
-      if (got !== NONE) return got;
-    }
-    return near < CELLS ? NONE : this.cell(view, px, py);
+    const wire = (reach) => {
+      for (let floor = 4; floor > 0; floor--) {
+        if (there[floor - 1] < 0.5) continue;
+        const [low, thick] = FLOORS[floor - 1], got = this.wire(floor, view.ground(px, py, low + thick), HALF[floor - 1] + reach / near);
+        if (got !== NONE) return got;
+      }
+      return NONE;
+    };
+    // a wire right there, else a cell, else a wire close by
+    let net = wire(EXACT);
+    if (net === NONE && near >= CELLS) net = this.cell(view, px, py);
+    return net === NONE ? wire(CLOSE) : net;
   }
 
   tiles([x, y], reach, use) {

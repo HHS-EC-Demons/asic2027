@@ -1,5 +1,6 @@
 // sends drawings through our front page, with 3D and without
 import { SAMPLES } from "../number.js";
+import { lens, seen as places } from "../shots.js";
 import { end, fault, home, launch, loads, measure, open, shoot, start } from "./site.mjs";
 
 const NOT = "Not a single digit number. Press Clear to try again.";
@@ -135,9 +136,10 @@ const late = () => {
   return stage.lid;
 };
 
-// any guess may win, so words of our close look need room beside flip-flops of each, on our die and on top of memories
+// any guess may win, so words of our close look need room beside flip-flops of each, on our die and on top of memories,
+// and views tell from where our camera looks at which corners of these words
 const room = async () => {
-  const { stage } = document.getElementById("scene"), { close, story, reel, homes, lens } = stage, bad = [];
+  const { stage } = document.getElementById("scene"), { close, story, reel, homes, lens, die, tall } = stage, bad = [], views = [];
   lens.render = () => {}; // nobody looks, so nothing is drawn
   for (const slot of homes.keys()) {
     close.aim(Object.create(story, { slot: { value: slot } }), reel);
@@ -148,37 +150,37 @@ const room = async () => {
     const { word: { em, long, fall, shape }, origin: [mx, my], layout: { width, height, blocks } } = close, at = shape.attributes.position;
     const points = Array.from({ length: at.count }, (_, i) => [mx + at.getX(i), my - at.getZ(i), at.getY(i)]);
     const x = Math.min(...points.map((p) => p[0])) + em * 0.15, y = Math.min(...points.map((p) => p[1])) + em * 0.35; // where our last line starts
-    if (x < 0 || x + long > width || y < em * 0.2 || y + fall + em * 0.75 > height) bad.push(`${slot} lies off our die`);
+    if (x < 0 || x + long > width || y < em * 0.2 || y + fall + em * 0.75 > height) bad.push(`${slot} lies off our die, ${[x, y, long, fall, close.seat.span].map(Math.round)}`);
     const inside = ([px, py], { x: bx, y: by, size: [w, h] }) => px > bx / 1000 + 1 && px < bx / 1000 + w - 1 && py > by / 1000 + 1 && py < by / 1000 + h - 1;
     if (points.some((p) => p[2] < 4 && blocks.some((block) => inside(p, block)))) bad.push(`${slot} lies under a memory`);
+    views.push([slot, close.shots(tall)[0], [x, x + long].flatMap((u) => [y - em * 0.25, y + fall + em * 0.75].map((v) => die.at(u, v, 5).toArray()))]);
   }
   delete lens.render;
   close.aim(story, reel);
   stage.dirty = true;
-  return bad;
+  return { bad, views };
 };
 
-// each large key at our end is a real link that fits in our window, with nothing over it
-const keys = () => [...document.querySelectorAll("#more a")].map((a) => {
+// each large key is a real link that fits in our window, with nothing over it
+const keys = (nav) => [...document.querySelectorAll(`${nav} a`)].map((a) => {
   const { left, right, top, bottom, width, height } = a.getBoundingClientRect(), hit = document.elementFromPoint((left + right) / 2, (top + bottom) / 2);
   return left < 0 || top < 0 || right > innerWidth || bottom > innerHeight ? "cut off" : Math.min(width, height) < 44 ? "too small" : hit !== a ? "covered" : "";
 });
 
 // a software GPU is slow, so pictures come from still frames
-const three = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
-let counted; // a first visit runs alone, so its files can be counted
-const alone = new Promise((done) => (counted = done));
+const three = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"), quiet = /GPU stall|GL Driver Message|KHR_parallel_shader_compile/;
+// a first visit runs alone, so its files can be counted, and with motion, since our grains take one file more, but no file is held back, as this turns a browser's cache off
+const first = await open(three, 1280, 760, { quiet });
+await first.goto(`${home}?device=uart`, { waitUntil: "domcontentloaded" });
+await first.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 180000 }).catch(() => fault("first visit never opened"));
+const { files, bytes } = loads;
+console.log(`first visit loads ${files} files with ${bytes} bytes`);
+if (files > 13 || bytes > 1.45e6) fault("a first visit loads too much, at most 13 files with 1450000 bytes");
+await first.close();
 await Promise.all([["wide", 1280, 760, "uart", 7, "mouse"], ["phone", 390, 844, "spi", 4, "finger"]].map(async ([size, width, height, kind, digit, how]) => {
-  const page = await open(three, width, height, { reducedMotion: "reduce", hasTouch: how === "finger", quiet: /GPU stall|GL Driver Message|KHR_parallel_shader_compile/ });
-  if (size === "phone") await alone;
+  const page = await open(three, width, height, { reducedMotion: "reduce", hasTouch: how === "finger", quiet });
   await start(page, size, `${home}?device=${kind}`, "core.wasm");
   if (!(await page.evaluate(() => document.getElementById("scene").stage?.story))) fault(`${size} has no 3D view`);
-  if (size === "wide") {
-    const { files, bytes } = loads;
-    console.log(`first visit loads ${files} files with ${bytes} bytes`);
-    if (files > 12 || bytes > 1.4e6) fault("a first visit loads too much, at most 12 files with 1400000 bytes");
-    counted();
-  }
   await read(page);
   await measure(page, `front ${size}`);
   await send(page, `${size} ${kind}`, digit, how);
@@ -195,14 +197,24 @@ await Promise.all([["wide", 1280, 760, "uart", 7, "mouse"], ["phone", 390, 844, 
   for (const i of stops.keys()) {
     seen.push(await visit(i));
     await shoot(page, `front-${size}-${i}`, false);
+    const nav = { 7: "#proof", 8: "#more" }[i], wrong = nav ? await page.evaluate(keys, nav) : [];
+    if (nav && !wrong.length || wrong.some(Boolean)) fault(`${size} links of ${nav} are ${wrong}`);
   }
-  for (const [i, wrong] of (await page.evaluate(keys)).entries()) if (wrong) fault(`${size} link ${i} is ${wrong}`);
+  const words = await page.evaluate(() => [document.getElementById("scene").stage.words.reading.text.replaceAll("\n", " "), document.querySelector("section:has(#proof) h2").textContent]);
+  if (words[0] !== words[1]) fault(`${size} shows and reads two texts, ${words}`);
   // a keyboard gets to our pad from any scene, and to our links
   await send(page, `${size} from its end`, 3, "key");
   if (await page.evaluate(() => scrollY)) fault(`${size} hides its pad from a keyboard`);
-  await page.focus("#more a");
-  if (await page.evaluate(() => scrollY < innerHeight * 6)) fault(`${size} hides its links from a keyboard`);
-  for (const bad of await page.evaluate(room)) fault(`${size} word of guess ${bad}`);
+  for (const [nav, at] of [["#proof", 7], ["#more", 8]]) {
+    await page.focus(`${nav} a`);
+    if (await page.evaluate((top) => Math.abs(scrollY - top) > 2, stops[at])) fault(`${size} hides links of ${nav} from a keyboard`);
+  }
+  const { bad, views } = await page.evaluate(room);
+  for (const one of bad) fault(`${size} word of guess ${one}`);
+  for (const [slot, view, corners] of views) {
+    const all = corners.map(places({ ...view, fov: lens(view.fov, width / height) }, [width, height]));
+    if (all.some(([x, y]) => Math.min(x, y, width - x, height - y) < 8)) fault(`${size} cuts words of guess ${slot}, corners at ${all.map((at) => at.map(Math.round))}`);
+  }
   await visit(0);
   await scrawl(page, `${size} ${kind}`, how);
   const left = await page.evaluate(() => [document.getElementById("scene").stage.words.all[4][0].text.replaceAll("\n", " "), document.getElementById("left").textContent]);

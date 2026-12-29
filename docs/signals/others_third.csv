@@ -1,0 +1,611 @@
+case,group,want,answer,ms,wires
+ac97 controller/high=36/delay=1,other protocols,,,,ui0 on 2 ui1 on 1 uo0 on 3 uo1 on 0
+ac97 controller/high=45/delay=15,other protocols,,,,ui0 on 3 ui1 on 1 uo0 on 0 uo1 on 2
+arinc429 hears/kbit=100/error=-0.01/jitter=0,other protocols,,,,ui1 on 0 ui0 on 1
+arinc429 hears/kbit=100/error=-0.01/jitter=0.02,other protocols,,,,ui1 on 1 ui0 on 2
+arinc429 hears/kbit=100/error=0.01/jitter=0,other protocols,,,,ui1 on 1 ui0 on 3
+arinc429 hears/kbit=100/error=0.01/jitter=0.02,other protocols,,,,ui1 on 3 ui0 on 2
+arinc429 hears/kbit=12.5/error=-0.01/jitter=0.02,other protocols,,,,ui1 on 1 ui0 on 3
+arinc429 hears/kbit=12.5/error=0.01/jitter=0.02,other protocols,,,,ui1 on 2 ui0 on 3
+arinc429 sends/kbit=100,other protocols,,,,uo1 on 2 uo0 on 0 ui0 on 1 ui1 on 3
+arinc429 sends/kbit=12.5,other protocols,,,,uo0 on 2 uo1 on 3 ui0 on 0 ui1 on 1
+aud aud_probe/period=100000,other protocols,,,,ui0 on 2 uio0 on 3 uio1 on 1 uio3 on 0
+aud aud_probe/period=400000,other protocols,,,,ui0 on 0 uio0 on 2 uio1 on 3 uio3 on 1
+aud aud_probe/period=50000,other protocols,,,,ui0 on 2 uio1 on 0 uio0 on 3 uio3 on 1
+aud aud_trace/high=1,other protocols,,,,uo0 on 1 uo2 on 0 uo5 on 3 uo3 on 2
+aud aud_trace/high=3,other protocols,,,,uo0 on 3 uo5 on 1 uo2 on 0 uo3 on 2
+audio audio_24_bit,other protocols,,,,uio0 on 3 uio3 on 0 uio2 on 1 uio1 on 2
+audio audio_controller/shape=0,other protocols,,,,uio0 on 3 uio2 on 1 uio3 on 2 uio1 on 0
+audio audio_controller/shape=1,other protocols,,,,uio0 on 0 uio2 on 3 uio3 on 2 uio1 on 1
+audio audio_controller/shape=2,other protocols,,,,uio0 on 3 uio2 on 1 uio3 on 2 uio1 on 0
+audio audio_controller/shape=3,other protocols,,,,uio0 on 3 uio2 on 0 uio3 on 1 uio1 on 2
+audio audio_target/shape=0,other protocols,,,,uio0 on 1 uio3 on 0 uio2 on 3 uio1 on 2
+audio audio_target/shape=1,other protocols,,,,uio0 on 1 uio3 on 2 uio2 on 0 uio1 on 3
+audio audio_target/shape=2,other protocols,,,,uio0 on 2 uio2 on 0 uio3 on 3 uio1 on 1
+audio audio_target/shape=3,other protocols,,,,uio0 on 3 uio3 on 0 uio2 on 1 uio1 on 2
+audio audio_target/shape=4,other protocols,,,,uio0 on 1 uio3 on 0 uio2 on 2 uio1 on 3
+avr_pdi pdi_host/half=30,other protocols,,,,uo0 on 2 uio0 on 3
+avr_pdi pdi_host/half=6,other protocols,,,,uo0 on 2 uio0 on 3
+avr_pdi pdi_host_errors,other protocols,,,,uo0 on 3 uio0 on 2
+avr_pdi pdi_target/period=1000000,other protocols,,,,ui0 on 0 uio0 on 1
+avr_pdi pdi_target/period=200000,other protocols,,,,ui0 on 2 uio0 on 0
+avr_pdi pdi_target_errors,other protocols,,,,ui0 on 1 uio0 on 2
+avr_pdi pdi_target_slow,other protocols,,,,ui0 on 2 uio0 on 0
+caliper both_roles,other protocols,,,,uo0 on 2 ui0 on 1 ui1 on 3 uo1 on 0
+caliper broken_packets,other protocols,,,,ui0 on 2 ui1 on 3
+can drops_after_32_tries,our nine protocols,can,can 1000000,0.55,ui0 on 0 uo0 on 3
+can flags_errors/kbit=1000,our nine protocols,can,can 1000000,22.91,ui0 on 3 uo0 on 2
+can flags_errors/kbit=125,our nine protocols,can,can 125000,12.95,ui0 on 1 uo0 on 0
+can hears/kbit=1000/error=-0.01,our nine protocols,can,can 1000000,5.92,ui0 on 1 uo0 on 0
+can hears/kbit=1000/error=0.01,our nine protocols,can,can 1000000,6.55,ui0 on 1 uo0 on 3
+can hears/kbit=125/error=-0.01,our nine protocols,can,,,ui0 on 0 uo0 on 3
+can hears/kbit=125/error=0.01,our nine protocols,can,,,ui0 on 2 uo0 on 3
+can hears/kbit=250/error=-0.01,our nine protocols,can,can 250000,8.99,ui0 on 2 uo0 on 1
+can hears/kbit=250/error=0.01,our nine protocols,can,can 250000,8.24,ui0 on 2 uo0 on 1
+can hears/kbit=500/error=-0.01,our nine protocols,can,can 500000,19.82,ui0 on 0 uo0 on 2
+can hears/kbit=500/error=0.01,our nine protocols,can,can 500000,4.77,ui0 on 0 uo0 on 3
+can nobody_acks,our nine protocols,can,can 1000000,0.62,ui0 on 1 uo0 on 0
+can_arbitration arbitration/pair=0/chip_wins=0/kbit=1000,our nine protocols,can,can 1000000,6.59,ui0 on 3 uo0 on 2
+can_arbitration arbitration/pair=0/chip_wins=0/kbit=250,our nine protocols,can,can 250000,6.33,ui0 on 2 uo0 on 3
+can_arbitration arbitration/pair=0/chip_wins=1/kbit=1000,our nine protocols,can,can 1000000,11.1,ui0 on 0 uo0 on 1
+can_arbitration arbitration/pair=0/chip_wins=1/kbit=250,our nine protocols,can,can 250000,4.99,ui0 on 1 uo0 on 3
+can_arbitration arbitration/pair=1/chip_wins=0/kbit=1000,our nine protocols,can,can 1000000,0.56,ui0 on 0 uo0 on 3
+can_arbitration arbitration/pair=1/chip_wins=0/kbit=250,our nine protocols,can,can 250000,7.0,ui0 on 2 uo0 on 0
+can_arbitration arbitration/pair=1/chip_wins=1/kbit=1000,our nine protocols,can,can 1000000,2.66,ui0 on 3 uo0 on 0
+can_arbitration arbitration/pair=1/chip_wins=1/kbit=250,our nine protocols,can,can 250000,15.88,ui0 on 3 uo0 on 1
+can_arbitration arbitration/pair=2/chip_wins=0/kbit=1000,our nine protocols,can,can 1000000,4.79,ui0 on 0 uo0 on 3
+can_arbitration arbitration/pair=2/chip_wins=0/kbit=250,our nine protocols,can,can 250000,1.48,ui0 on 3 uo0 on 2
+can_arbitration arbitration/pair=2/chip_wins=1/kbit=1000,our nine protocols,can,can 1000000,4.93,ui0 on 1 uo0 on 0
+can_arbitration arbitration/pair=2/chip_wins=1/kbit=250,our nine protocols,can,can 250000,9.79,ui0 on 3 uo0 on 0
+can_arbitration arbitration/pair=3/chip_wins=0/kbit=1000,our nine protocols,can,can 1000000,3.24,ui0 on 3 uo0 on 1
+can_arbitration arbitration/pair=3/chip_wins=0/kbit=250,our nine protocols,can,can 250000,4.77,ui0 on 3 uo0 on 1
+can_arbitration arbitration/pair=3/chip_wins=1/kbit=1000,our nine protocols,can,can 1000000,8.05,ui0 on 2 uo0 on 1
+can_arbitration arbitration/pair=3/chip_wins=1/kbit=250,our nine protocols,can,can 250000,5.07,ui0 on 0 uo0 on 2
+can_rate finds_rate/kbit=100,our nine protocols,can,,,ui0 on 3 uo0 on 0
+can_rate finds_rate/kbit=1000,our nine protocols,can,can 1000000,0.57,ui0 on 3 uo0 on 2
+can_rate finds_rate/kbit=125,our nine protocols,can,can 125000,29.48,ui0 on 3 uo0 on 1
+can_rate finds_rate/kbit=250,our nine protocols,can,can 250000,5.6,ui0 on 3 uo0 on 2
+can_rate finds_rate/kbit=50,our nine protocols,can,,,ui0 on 1 uo0 on 2
+can_rate finds_rate/kbit=500,our nine protocols,can,can 500000,4.92,ui0 on 2 uo0 on 3
+can_rate finds_rate/kbit=800,our nine protocols,can,,,ui0 on 0 uo0 on 2
+can_rate finds_rate/kbit=83.333,our nine protocols,can,,,ui0 on 0 uo0 on 1
+can_rate finds_rate_on_a_busy_bus/kbit=1000,our nine protocols,can,,,ui0 on 2 uo0 on 3
+can_rate finds_rate_on_a_busy_bus/kbit=125,our nine protocols,can,,,ui0 on 0 uo0 on 3
+can_rate_noise finds_rate_after_noise/kbit=100,our nine protocols,can,can 100000,23.51,ui0 on 1 uo0 on 0
+can_rate_noise finds_rate_after_noise/kbit=1000,our nine protocols,can,can 1000000,5.64,ui0 on 1 uo0 on 2
+can_rate_noise finds_rate_after_noise/kbit=125,our nine protocols,can,can 125000,32.33,ui0 on 1 uo0 on 0
+can_rate_noise finds_rate_after_noise/kbit=250,our nine protocols,can,can 250000,8.51,ui0 on 2 uo0 on 0
+can_rate_noise finds_rate_after_noise/kbit=50,our nine protocols,can,,,ui0 on 2 uo0 on 0
+can_rate_noise finds_rate_after_noise/kbit=500,our nine protocols,can,can 500000,7.96,ui0 on 3 uo0 on 1
+can_rate_noise finds_rate_after_noise/kbit=800,our nine protocols,can,,,ui0 on 1 uo0 on 2
+can_rate_noise finds_rate_after_noise/kbit=83.333,our nine protocols,can,can 83333,15.94,ui0 on 3 uo0 on 2
+can_send sends/kbit=1000/error=-0.01,our nine protocols,can,can 1000000,0.56,ui0 on 1 uo0 on 3
+can_send sends/kbit=1000/error=0.01,our nine protocols,can,can 1000000,0.63,ui0 on 1 uo0 on 0
+can_send sends/kbit=125/error=-0.01,our nine protocols,can,can 125000,1.5,ui0 on 2 uo0 on 1
+can_send sends/kbit=125/error=0.01,our nine protocols,can,can 125000,3.03,ui0 on 2 uo0 on 1
+can_send sends/kbit=250/error=-0.01,our nine protocols,can,can 250000,1.48,ui0 on 3 uo0 on 0
+can_send sends/kbit=250/error=0.01,our nine protocols,can,can 250000,1.49,ui0 on 1 uo0 on 2
+can_send sends/kbit=500/error=-0.01,our nine protocols,can,can 500000,0.57,ui0 on 2 uo0 on 3
+can_send sends/kbit=500/error=0.01,our nine protocols,can,can 500000,0.57,ui0 on 1 uo0 on 0
+cec both_roles,other protocols,,,,uio0 on 0 uio1 on 2
+cec_refusals refusals,other protocols,,,,uio1 on 1 uio0 on 2
+cjtag cjtag_host/half=10,other protocols,,,,uo0 on 0 uio0 on 2
+cjtag cjtag_host/half=60,other protocols,,,,uo0 on 3 uio0 on 1
+cjtag cjtag_tap/mhz=1,other protocols,,,,ui0 on 1 uo0 on 2 uio0 on 0 ui1 on 3
+cjtag cjtag_tap/mhz=3,other protocols,,,,ui0 on 3 uo0 on 0 uio0 on 1 ui1 on 2
+dali_ctrl asks_a_gear,other protocols,,,,ui0 on 3 uo0 on 1
+dali_gear obeys_and_answers,other protocols,,,,ui0 on 0 uo0 on 1
+dali_others ignores_others,other protocols,,,,ui0 on 0
+dcf77 both_ways,other protocols,,,,ui3 on 0 ui0 on 3 ui1 on 2 ui2 on 1
+dcf77 real_ticks,other protocols,,,,uo0 on 3
+dht reader,other protocols,,,,uio0 on 1
+dht sensor,other protocols,,,,uio0 on 2
+displays lcd,other protocols,,,,uio0 on 0 uio4 on 3 uio5 on 2 uio6 on 1
+displays tm1637/step=100,other protocols,,i2c,2.4,uio0 on 2 uio1 on 3
+displays tm1637/step=40,other protocols,,i2c,21.31,uio0 on 2 uio1 on 0
+dmx receiver_errors,protocols made of uart or spi frames,uart,,,ui0 on 2
+dmx receiver_full_universe,protocols made of uart or spi frames,uart,,,ui0 on 0
+dmx receiver_limits/bit_us=3.92,protocols made of uart or spi frames,uart,,,ui0 on 1
+dmx receiver_limits/bit_us=4.0,protocols made of uart or spi frames,uart,,,ui0 on 3
+dmx receiver_limits/bit_us=4.08,protocols made of uart or spi frames,uart,,,ui0 on 1
+dmx sender,protocols made of uart or spi frames,uart,,,uo0 on 1
+ds18b20 longest_slots,other protocols,,,,uio0 on 0
+ds18b20 shortest_slots,other protocols,,,,uio0 on 0
+ds18b20_search found_by_search,other protocols,,,,uio0 on 3
+dsi all_levels,other protocols,,,,ui0 on 1 uo0 on 0
+dsi real_rate,other protocols,,,,ui0 on 0 uo0 on 1
+em4100 errors,other protocols,,,,ui0 on 2
+em4100 numbers,other protocols,,,,ui0 on 1 uo0 on 3
+em4100 real_rate,other protocols,,,,ui0 on 0 ui3 on 3 ui2 on 1 ui1 on 2
+em4305 reader,other protocols,,,,uo0 on 1 ui0 on 2
+em4305 real_rate,other protocols,,,,ui1 on 1 uo0 on 0 uo1 on 3 ui0 on 2
+em4305_tag card_words,other protocols,,,,ui0 on 2 uo0 on 3
+em4305_tag refusals,other protocols,,,,ui0 on 1 uo0 on 3
+eth answers_arp_and_ping,our nine protocols,ethernet,ethernet,1.97,ui0 on 2 uo0 on 3 uo1 on 0
+eth both_ways_at_once,our nine protocols,ethernet,ethernet,15.41,ui0 on 2 uo0 on 3 uo1 on 1
+eth hears/error=-0.0001/jitter=0,our nine protocols,ethernet,ethernet,6.84,ui0 on 1
+eth hears/error=-0.0001/jitter=7000,our nine protocols,ethernet,ethernet,3.82,ui0 on 3
+eth hears/error=0.0001/jitter=0,our nine protocols,ethernet,ethernet,3.82,ui0 on 1
+eth hears/error=0.0001/jitter=7000,our nine protocols,ethernet,ethernet,1.83,ui0 on 2
+eth link_pulses,our nine protocols,ethernet,,,uo0 on 2 ui0 on 1 uo1 on 3
+eth sends,our nine protocols,ethernet,ethernet,7.01,uo0 on 0 uo1 on 3 ui0 on 1
+flash flash_commands/prog=0/mode=0,our nine protocols,spi,spi,2.15,uio3 on 1 uio1 on 2 uio2 on 0 uio0 on 3
+flash flash_commands/prog=0/mode=3,our nine protocols,spi,spi,0.53,uio3 on 3 uio1 on 0 uio2 on 2 uio0 on 1
+flash flash_commands/prog=1/mode=0,our nine protocols,spi,spi,10.02,uio3 on 2 uio1 on 1 uio2 on 0 uio0 on 3
+flash flash_commands/prog=1/mode=3,our nine protocols,spi,spi,4.65,uio3 on 2 uio1 on 1 uio2 on 0 uio0 on 3
+flash flash_limits/prog=0,our nine protocols,spi,spi,0.52,uio3 on 1 uio1 on 0 uio2 on 3 uio0 on 2
+flash flash_limits/prog=1,our nine protocols,spi,spi,14.8,uio3 on 1 uio1 on 2 uio2 on 3 uio0 on 0
+flash reply_times/prog=0,our nine protocols,spi,spi,4.32,uio3 on 0 uio1 on 3 uio2 on 1 uio0 on 2
+flash reply_times/prog=1,our nine protocols,spi,spi,38.12,uio3 on 2 uio1 on 3 uio2 on 0 uio0 on 1
+flexray follows/rate=0.9985/skew=-30,other protocols,,,,ui0 on 0 uo0 on 2 uo1 on 1
+flexray follows/rate=1.0015/skew=43,other protocols,,,,ui0 on 2 uo0 on 0 uo1 on 3
+flexray follows/rate=1/skew=0,other protocols,,,,ui0 on 0 uo0 on 3 uo1 on 1
+flexray refuses,other protocols,,,,ui0 on 3 uo0 on 2 uo1 on 0
+flexray sizes,other protocols,,,,ui0 on 2
+hdlc hears/kind=0/rate=1000000.0,other protocols,,,,ui1 on 3 ui0 on 2
+hdlc hears/kind=0/rate=256000.0,other protocols,,,,ui1 on 3 ui0 on 1
+hdlc hears/kind=1/rate=1000000.0,other protocols,,,,ui1 on 1 ui0 on 2
+hdlc hears/kind=1/rate=256000.0,other protocols,,,,ui1 on 3 ui0 on 1
+hdlc hears/kind=2/rate=1000000.0,other protocols,,,,ui0 on 3
+hdlc hears/kind=2/rate=256000.0,other protocols,,,,ui0 on 0
+hdlc sends/nrzi=0/rate=1000000.0,other protocols,,,,uo1 on 1 uo0 on 3
+hdlc sends/nrzi=0/rate=64000.0,other protocols,,,,uo1 on 0 uo0 on 3
+hdlc sends/nrzi=1/rate=1000000.0,other protocols,,,,uo1 on 3 uo0 on 1
+hdlc sends/nrzi=1/rate=64000.0,other protocols,,,,uo1 on 0 uo0 on 2
+hdlc talks_to_itself,other protocols,,,,uo1 on 2 ui0 on 1 uo0 on 0
+hx711 weights,other protocols,,,,uo0 on 2 ui0 on 0
+i2c i2c_controller/khz=100/stretch=0,our nine protocols,i2c,i2c,0.92,uio2 on 0 uio3 on 3
+i2c i2c_controller/khz=100/stretch=7000,our nine protocols,i2c,i2c,3.01,uio2 on 3 uio3 on 1
+i2c i2c_controller/khz=400/stretch=0,our nine protocols,i2c,,,uio2 on 3 uio3 on 1
+i2c i2c_controller/khz=400/stretch=7000,our nine protocols,i2c,i2c,2.93,uio2 on 0 uio3 on 1
+i2c i2c_target/khz=100,our nine protocols,i2c,i2c,4.9,uio2 on 0 uio3 on 3
+i2c i2c_target/khz=400,our nine protocols,i2c,i2c,2.36,uio2 on 0 uio3 on 3
+i2c_bus packet_error_check/khz=100,our nine protocols,i2c,i2c,2.83,uio2 on 2 uio3 on 3
+i2c_bus packet_error_check/khz=400,our nine protocols,i2c,i2c,5.46,uio2 on 2 uio3 on 0
+i2c_bus ten_bit_address/khz=100,our nine protocols,i2c,i2c,1.04,uio2 on 1 uio3 on 2
+i2c_bus ten_bit_address/khz=1000,our nine protocols,i2c,i2c,6.91,uio2 on 0 uio3 on 3
+i2c_bus ten_bit_address/khz=400,our nine protocols,i2c,i2c,14.66,uio2 on 1 uio3 on 3
+i2c_bus two_controllers/khz=100,our nine protocols,i2c,i2c,1.05,uio2 on 0 uio3 on 2
+i2c_bus two_controllers/khz=1000,our nine protocols,i2c,i2c,6.02,uio2 on 1 uio3 on 0
+i2c_bus two_controllers/khz=400,our nine protocols,i2c,i2c,4.62,uio2 on 1 uio3 on 3
+i2c_targets eeprom/khz=100,our nine protocols,i2c,i2c,3.87,uio2 on 2 uio3 on 1
+i2c_targets eeprom/khz=1000,our nine protocols,i2c,,,uio2 on 0 uio3 on 2
+i2c_targets eeprom/khz=400,our nine protocols,i2c,,,uio2 on 2 uio3 on 1
+i2c_targets twelve_ports/khz=100,our nine protocols,i2c,i2c,1.02,uio2 on 1 uio3 on 3
+i2c_targets twelve_ports/khz=1000,our nine protocols,i2c,i2c,10.41,uio2 on 0 uio3 on 3
+i2c_targets twelve_ports/khz=400,our nine protocols,i2c,i2c,5.13,uio2 on 3 uio3 on 1
+iec controller/n=1,other protocols,,,,uio1 on 3 uio2 on 1 uio0 on 0
+iec controller/n=3,other protocols,,,,uio1 on 0 uio2 on 3 uio0 on 2
+iec_drive drive/n=1,other protocols,,,,uio1 on 0 uio2 on 2 uio0 on 1
+iec_drive drive/n=3,other protocols,,,,uio1 on 0 uio2 on 2 uio0 on 1
+iec_drive interrupted,other protocols,,,,uio1 on 0 uio2 on 2 uio0 on 1
+irda hears_light/baud=115200/short=0/off=-0.02,other protocols,,,,ui0 on 2 uo0 on 0
+irda hears_light/baud=115200/short=0/off=0.02,other protocols,,,,ui0 on 2 uo0 on 1
+irda hears_light/baud=115200/short=1/off=-0.02,other protocols,,,,ui0 on 1 uo0 on 3
+irda hears_light/baud=115200/short=1/off=0.02,other protocols,,,,ui0 on 1 uo0 on 2
+irda hears_light/baud=9600/short=0/off=-0.02,other protocols,,,,ui0 on 0 uo0 on 1
+irda hears_light/baud=9600/short=0/off=0.02,other protocols,,,,ui0 on 1 uo0 on 3
+irda hears_light/baud=9600/short=1/off=-0.02,other protocols,,,,ui0 on 3 uo0 on 1
+irda hears_light/baud=9600/short=1/off=0.02,other protocols,,,,ui0 on 3 uo0 on 1
+irda ignores_flicker,other protocols,,,,ui0 on 3 uo0 on 1
+irda sends_light/baud=115200,other protocols,,,,uo0 on 2
+irda sends_light/baud=9600,other protocols,,,,uo0 on 3
+iso7816 card/shape=0,other protocols,,,,ui0 on 1 uio0 on 2
+iso7816 card/shape=1,other protocols,,,,ui0 on 0 uio0 on 3
+iso7816 card/shape=2,other protocols,,,,ui0 on 3 uio0 on 1
+iso7816 gives_up,other protocols,,,,uo0 on 0 uio0 on 3 uo1 on 2
+iso7816 reader/shape=0,other protocols,,,,uo0 on 2 uio0 on 3 uo1 on 1
+iso7816 reader/shape=1,other protocols,,,,uo0 on 3 uio0 on 2 uo1 on 0
+iso7816 reader/shape=2,other protocols,,,,uo0 on 1 uio0 on 2 uo1 on 3
+j1850 broken_frames,other protocols,,,,ui0 on 0 uo0 on 3
+j1850 shares_a_bus,other protocols,,,,ui0 on 3 uo0 on 0
+j1850 takes_turns/speed=1,other protocols,,,,ui0 on 1 uo0 on 3
+j1850 takes_turns/speed=4,other protocols,,,,ui0 on 1 uo0 on 2
+joybus console/answers=0/unit=0.94/delay=2,other protocols,,,,uio0 on 1
+joybus console/answers=1/unit=1.06/delay=50,other protocols,,,,uio0 on 3
+joybus pad/kind=cube/unit=1.0,other protocols,,,,uio0 on 0
+joybus pad/kind=n64/unit=0.94,other protocols,,,,uio0 on 1
+joybus pad/kind=n64/unit=1.06,other protocols,,,,uio0 on 2
+jtag jtag_host/half=60,our nine protocols,jtag,jtag,0.09,uio3 on 1 uio2 on 3 uio1 on 2 uio0 on 0
+jtag jtag_host/half=8,our nine protocols,jtag,jtag,0.03,uio3 on 0 uio2 on 3 uio1 on 2 uio0 on 1
+jtag jtag_target/mhz=1,our nine protocols,jtag,jtag,0.05,uio3 on 2 uio2 on 1 uio1 on 3 uio0 on 0
+jtag jtag_target/mhz=1.25,our nine protocols,jtag,jtag,0.04,uio3 on 0 uio2 on 2 uio1 on 1 uio0 on 3
+jtag jtag_target_walk,our nine protocols,jtag,,,uio3 on 1 uio1 on 0 uio2 on 3 uio0 on 2
+lfast both_ways,other protocols,,,,ui0 on 2 uo0 on 3 uo1 on 1
+lfast hears/off=-0.0005,other protocols,,,,ui0 on 0 uo0 on 3
+lfast hears/off=0.0005,other protocols,,,,ui0 on 1 uo0 on 2
+lfast sends,other protocols,,,,uo0 on 2 uo1 on 3 ui0 on 1
+lin bad_answers,protocols made of uart or spi frames,uart,,,ui0 on 2 uo0 on 0
+lin header_shape,protocols made of uart or spi frames,uart,,,ui0 on 1 uo0 on 3
+lin hears_answers/off=-0.02,protocols made of uart or spi frames,uart,,,ui0 on 1 uo0 on 3
+lin hears_answers/off=0.02,protocols made of uart or spi frames,uart,,,ui0 on 2 uo0 on 3
+lin sends_data,protocols made of uart or spi frames,uart,,,ui0 on 0 uo0 on 1
+lin_resp answers_at_any_rate/baud=19200,protocols made of uart or spi frames,uart,,,ui0 on 0 uo0 on 2
+lin_resp answers_at_any_rate/baud=20099.999999999996,protocols made of uart or spi frames,uart,,,ui0 on 1 uo0 on 0
+lin_resp ignores_others,protocols made of uart or spi frames,uart,,,ui0 on 3 uo0 on 1
+lin_resp lets_go_after_a_clash,protocols made of uart or spi frames,uart,,,ui0 on 0 uo0 on 2
+lin_resp takes_data,protocols made of uart or spi frames,uart,,,ui0 on 1
+lin_slow answers_slowly/baud=10417,protocols made of uart or spi frames,uart,,,ui0 on 0 uo0 on 3
+lin_slow answers_slowly/baud=2400,protocols made of uart or spi frames,uart,,,ui0 on 3 uo0 on 0
+lpc failures,other protocols,,,,uo0 on 1 uio3 on 3 uio1 on 0 uio0 on 2
+lpc reads,other protocols,,,,uo0 on 2 uio1 on 1 uio0 on 0 uio2 on 3
+lpc writes,other protocols,,,,uo0 on 2 uio0 on 3 uio1 on 0 uio3 on 1
+manch finds_and_hears/rate=1000000.0/error=-0.1/kind=0,other protocols,,,,ui0 on 0
+manch finds_and_hears/rate=1000000.0/error=-0.1/kind=1,other protocols,,,,ui0 on 2
+manch finds_and_hears/rate=1000000.0/error=-0.1/kind=2,other protocols,,,,ui0 on 2
+manch finds_and_hears/rate=1000000.0/error=0.1/kind=0,other protocols,,,,ui0 on 0
+manch finds_and_hears/rate=1000000.0/error=0.1/kind=1,other protocols,,,,ui0 on 0
+manch finds_and_hears/rate=1000000.0/error=0.1/kind=2,other protocols,,,,ui0 on 2
+manch finds_and_hears/rate=250000.0/error=-0.1/kind=0,other protocols,,,,ui0 on 3
+manch finds_and_hears/rate=250000.0/error=-0.1/kind=1,other protocols,,,,ui0 on 1
+manch finds_and_hears/rate=250000.0/error=-0.1/kind=2,other protocols,,,,ui0 on 2
+manch finds_and_hears/rate=250000.0/error=0.1/kind=0,other protocols,,,,ui0 on 1
+manch finds_and_hears/rate=250000.0/error=0.1/kind=1,other protocols,,,,ui0 on 1
+manch finds_and_hears/rate=250000.0/error=0.1/kind=2,other protocols,,,,ui0 on 3
+manch finds_and_hears/rate=50000.0/error=-0.1/kind=0,other protocols,,,,ui0 on 1
+manch finds_and_hears/rate=50000.0/error=-0.1/kind=1,other protocols,,,,ui0 on 1
+manch finds_and_hears/rate=50000.0/error=-0.1/kind=2,other protocols,,,,ui0 on 0
+manch finds_and_hears/rate=50000.0/error=0.1/kind=0,other protocols,,,,ui0 on 3
+manch finds_and_hears/rate=50000.0/error=0.1/kind=1,other protocols,,,,ui0 on 2
+manch finds_and_hears/rate=50000.0/error=0.1/kind=2,other protocols,,,,ui0 on 3
+manch sends/half=30/kind=0,other protocols,,,,uo0 on 2 ui0 on 1
+manch sends/half=30/kind=1,other protocols,,,,uo0 on 3 ui0 on 0
+manch sends/half=30/kind=2,other protocols,,,,uo0 on 3 ui0 on 0
+manch sends/half=6/kind=0,other protocols,,,,uo0 on 0 ui0 on 1
+manch sends/half=6/kind=1,other protocols,,,,uo0 on 2 ui0 on 3
+manch sends/half=6/kind=2,other protocols,,,,uo0 on 2 ui0 on 1
+manch sends/half=600/kind=0,other protocols,,,,uo0 on 3 ui0 on 2
+manch sends/half=600/kind=1,other protocols,,,,uo0 on 1 ui0 on 0
+manch sends/half=600/kind=2,other protocols,,,,uo0 on 3 ui0 on 0
+manch sends/half=77/kind=0,other protocols,,,,uo0 on 0 ui0 on 1
+manch sends/half=77/kind=1,other protocols,,,,uo0 on 1 ui0 on 2
+manch sends/half=77/kind=2,other protocols,,,,uo0 on 0 ui0 on 1
+maple console/step=125/gap=0,other protocols,,,,uio1 on 0 uio0 on 3
+maple console/step=250/gap=130000,other protocols,,,,uio1 on 2 uio0 on 3
+maple device/step=125,other protocols,,,,uio1 on 0 uio0 on 2
+maple device/step=160,other protocols,,,,uio1 on 3 uio0 on 0
+mcs48 mcs48_cpu,other protocols,,,,uio0 on 0 uio6 on 3 uio3 on 2 uio4 on 1
+mcs48 mcs48_cpu_alone,other protocols,,,,uo0 on 2 uio0 on 3 uio3 on 0 uio4 on 1
+mcs48 mcs48_mem/mhz=2,other protocols,,,,uio5 on 2 uio0 on 0 uio6 on 1 uio2 on 3
+mcs48 mcs48_mem/mhz=6.3,other protocols,,,,uio5 on 3 uio0 on 1 uio2 on 2 uio6 on 0
+mdio mdio_controller/half=12,other protocols,,,,uio2 on 3 uio3 on 2
+mdio mdio_controller/half=30,other protocols,,,,uio2 on 1 uio3 on 3
+mdio mdio_target/mhz=1,other protocols,,,,uio2 on 3 uio3 on 2
+mdio mdio_target/mhz=2.5,other protocols,,,,uio2 on 2 uio3 on 1
+meter frequency_and_duty,other protocols,,,,ui0 on 1
+microwire microwire_controller/half=15,other protocols,,,,uio3 on 2 uio1 on 0 uio2 on 3 uio0 on 1
+microwire microwire_controller/half=30,other protocols,,,,uio3 on 2 uio1 on 0 uio2 on 3 uio0 on 1
+microwire microwire_target/khz=1000,other protocols,,,,uio3 on 3 uio1 on 0 uio2 on 1 uio0 on 2
+microwire microwire_target/khz=2000,other protocols,,,,uio3 on 1 uio1 on 0 uio2 on 2 uio0 on 3
+microwire microwire_target/khz=500,other protocols,,,,uio3 on 2 uio2 on 1 uio1 on 3 uio0 on 0
+midi hears_odd_bytes,our nine protocols,uart,,,ui0 on 0
+midi hears_song/off=-0.01,our nine protocols,uart,uart 31250,29.58,ui0 on 1
+midi hears_song/off=0.01,our nine protocols,uart,uart 31250,29.65,ui0 on 2
+midi sends_song,our nine protocols,uart,uart 31250,29.62,uo0 on 1
+mil1553 control/rate=-0.001/jitter=0/delay=12000000.0,other protocols,,,,ui0 on 0 ui1 on 3 uo0 on 1 uo1 on 2
+mil1553 control/rate=-0.001/jitter=0/delay=4000000.0,other protocols,,,,ui0 on 0 ui1 on 2 uo0 on 3 uo1 on 1
+mil1553 control/rate=-0.001/jitter=75000/delay=12000000.0,other protocols,,,,ui0 on 1 ui1 on 0 uo0 on 2 uo1 on 3
+mil1553 control/rate=-0.001/jitter=75000/delay=4000000.0,other protocols,,,,ui0 on 0 ui1 on 1 uo0 on 3 uo1 on 2
+mil1553 control/rate=0.001/jitter=0/delay=12000000.0,other protocols,,,,ui0 on 1 ui1 on 0 uo0 on 2 uo1 on 3
+mil1553 control/rate=0.001/jitter=0/delay=4000000.0,other protocols,,,,ui0 on 2 ui1 on 0 uo0 on 1 uo1 on 3
+mil1553 control/rate=0.001/jitter=75000/delay=12000000.0,other protocols,,,,ui0 on 1 ui1 on 0 uo0 on 3 uo1 on 2
+mil1553 control/rate=0.001/jitter=75000/delay=4000000.0,other protocols,,,,ui0 on 3 ui1 on 0 uo0 on 1 uo1 on 2
+mil1553 terminal/rate=-0.001/jitter=0,other protocols,,,,ui0 on 1 ui1 on 2 uo0 on 3 uo1 on 0
+mil1553 terminal/rate=-0.001/jitter=75000,other protocols,,,,ui0 on 1 ui1 on 3 uo0 on 2 uo1 on 0
+mil1553 terminal/rate=0.001/jitter=0,other protocols,,,,ui0 on 2 ui1 on 3 uo0 on 1 uo1 on 0
+mil1553 terminal/rate=0.001/jitter=75000,other protocols,,,,ui0 on 3 ui1 on 1 uo0 on 0 uo1 on 2
+mil1553 terminal_keeps_up,other protocols,,,,ui0 on 2 ui1 on 3 uo0 on 0 uo1 on 1
+miller both_ways/plain=0,other protocols,,,,ui0 on 3 ui1 on 0 uo0 on 1
+miller both_ways/plain=1,other protocols,,,,ui0 on 2 ui1 on 1 uo0 on 0
+miller errors/plain=0,other protocols,,,,ui0 on 2
+miller errors/plain=1,other protocols,,,,ui0 on 1
+modbus exceptions,protocols made of uart or spi frames,uart,,,ui0 on 3 uo0 on 0 uo1 on 1
+modbus keeps_quiet,protocols made of uart or spi frames,uart,,,ui0 on 2 uo0 on 3 uo1 on 0
+modbus reads_and_writes,protocols made of uart or spi frames,uart,,,ui0 on 1 uo0 on 2 uo1 on 0
+modbus_slow reads_at_19200/off=-0.02,protocols made of uart or spi frames,uart,,,ui0 on 0 uo0 on 1 uo1 on 2
+modbus_slow reads_at_19200/off=0.02,protocols made of uart or spi frames,uart,,,ui0 on 2 uo0 on 3 uo1 on 1
+modbus_slow whole_register_file,protocols made of uart or spi frames,uart,,,ui0 on 3 uo0 on 1 uo1 on 0
+morse both_ways,other protocols,,,,uo0 on 3 ui1 on 0 ui0 on 2
+morse odd_signals,other protocols,,,,ui0 on 2 ui1 on 3
+morse real_ticks,other protocols,,,,uo0 on 0 ui0 on 3 ui1 on 1
+motion encoder,other protocols,,,,ui0 on 3 ui1 on 1
+motion stepper,other protocols,,,,uo0 on 2 uo1 on 1
+nec receivers,other protocols,,,,ui0 on 0 ui1 on 1 ui2 on 2 ui3 on 3
+nec_tx senders,other protocols,,,,uo0 on 2 uo1 on 0 uo2 on 1
+onewire model_crc,no traffic,,,,
+onewire nobody_there,other protocols,,,,uio0 on 1
+onewire read_temperature,other protocols,,,,uio0 on 0
+onewire search_overdrive,other protocols,,,,uio0 on 0
+onewire_search search_slow,other protocols,,,,uio0 on 1
+ook both_ways,other protocols,,,,ui0 on 0 uo0 on 3
+ook errors,other protocols,,,,ui0 on 0
+ook real_speed,other protocols,,,,uo0 on 2 ui0 on 3
+parallel parallel_receiver/period=100000,other protocols,,,,uio2 on 2 uio7 on 3 uio0 on 1 uio1 on 0
+parallel parallel_receiver/period=1000000,other protocols,,,,uio1 on 2 uio7 on 1 uio6 on 3 uio5 on 0
+parallel parallel_receiver/period=66700,other protocols,,,,uio3 on 2 uio6 on 0 uio5 on 3 uio7 on 1
+parallel parallel_sender/half=2,other protocols,,,,uo0 on 1 uio4 on 0 uio0 on 3 uio1 on 2
+parallel parallel_sender/half=4,other protocols,,,,uo0 on 2 uio4 on 1 uio2 on 3 uio6 on 0
+pjdl sends/mode=1,other protocols,,,,uio0 on 3
+pjdl sends/mode=2,other protocols,,,,uio0 on 3
+pjdl sends/mode=3,other protocols,,,,uio0 on 3
+pjdl sends/mode=4,other protocols,,,,uio0 on 3
+pjdl_rx answers/mode=1/rate=0.98/stretch=-3,other protocols,,,,uio0 on 3
+pjdl_rx answers/mode=1/rate=1.02/stretch=10,other protocols,,,,uio0 on 0
+pjdl_rx answers/mode=2/rate=1/stretch=0,other protocols,,,,uio0 on 3
+pjdl_rx answers/mode=3/rate=1/stretch=0,other protocols,,,,uio0 on 3
+pjdl_rx stays_silent,other protocols,,,,uio0 on 3
+probe i2c_devices,other protocols,,,,uio5 on 3 uio1 on 1 uio7 on 2 uio6 on 0
+probe jtag_chain/chips=2,other protocols,,,,uio0 on 1 uio6 on 3 uio7 on 0 uio2 on 2
+probe jtag_chain/chips=4,other protocols,,,,uio3 on 1 uio0 on 0 uio7 on 3 uio2 on 2
+probe jtag_port/seed=1,other protocols,,,,uio2 on 1 uio0 on 3 uio7 on 2 uio4 on 0
+probe jtag_port/seed=2,other protocols,,,,uio0 on 0 uio6 on 1 uio7 on 2 uio2 on 3
+probe nobody/part=1,other protocols,,,,uio2 on 0 uio0 on 3 uio1 on 1 uio3 on 2
+probe nobody/part=2,other protocols,,,,uio2 on 1 uio0 on 2 uio1 on 3 uio3 on 0
+probe nobody/part=3,other protocols,,,,uio0 on 1 uio1 on 2 uio3 on 0 uio6 on 3
+probe spi_flash/seed=5,other protocols,,,,uio4 on 3 uio7 on 0 uio2 on 1 uio5 on 2
+probe spi_flash/seed=6,other protocols,,,,uio1 on 1 uio0 on 3 uio2 on 2 uio3 on 0
+probe swd_port/seed=3,other protocols,,,,uio3 on 2 uio4 on 0 uio0 on 3 uio1 on 1
+probe swd_port/seed=4,other protocols,,,,uio3 on 0 uio2 on 3 uio0 on 1 uio1 on 2
+probe whole_board/seed=1,other protocols,,,,uio0 on 2 uio7 on 0 uio5 on 3 uio3 on 1
+probe whole_board/seed=2,other protocols,,,,uio6 on 1 uio2 on 2 uio1 on 0 uio5 on 3
+ps2 ps2_device,our nine protocols,ps2,ps2,5.69,uio2 on 2 uio3 on 0
+ps2 ps2_host,our nine protocols,ps2,ps2,3.18,uio2 on 2 uio3 on 3
+ps2 ps2_host_cuts_in,our nine protocols,ps2,,,uio2 on 2 uio3 on 0
+ps2 ps2_host_slow,our nine protocols,ps2,ps2,10.79,uio2 on 3 uio3 on 0
+qi all_lengths,other protocols,,,,ui0 on 1 uo0 on 0
+qi errors,other protocols,,,,ui0 on 2
+qi real_rate,other protocols,,,,uo0 on 2 ui0 on 0
+rc5 rc5,other protocols,,,,uo0 on 2 ui0 on 0 ui1 on 1
+rc6 rc6,other protocols,,,,uo0 on 2 ui1 on 1 ui0 on 0
+rc_encode both_ways,other protocols,,,,uo0 on 2 ui1 on 3 ui0 on 1
+rc_encode real_speed,other protocols,,,,uo0 on 1 ui0 on 0 ui1 on 3
+rc_encode refusals,other protocols,,,,ui0 on 3 ui1 on 1
+rs485 bad_stop_bit,protocols made of uart or spi frames,uart,,,ui0 on 0 uo1 on 3
+rs485 request_and_reply/baud=1000000,protocols made of uart or spi frames,uart,,,ui0 on 0 uo0 on 2 uo1 on 1
+rs485 request_and_reply/baud=115200,protocols made of uart or spi frames,uart,uart 115200,10.07,ui0 on 3 uo0 on 1 uo1 on 0
+rs485 request_and_reply/baud=3000000,protocols made of uart or spi frames,uart,,,ui0 on 2 uo0 on 1 uo1 on 3
+rs485 request_and_reply/baud=6000000,protocols made of uart or spi frames,uart,,,ui0 on 1 uo0 on 0 uo1 on 2
+rs485 waits_for_a_busy_bus,protocols made of uart or spi frames,uart,,,ui0 on 0 uo0 on 2 uo1 on 1
+sbus drops_bad_frames,other protocols,,,,ui0 on 1
+sbus hears_frames/off=-0.02,other protocols,,,,ui0 on 0
+sbus hears_frames/off=0.02,other protocols,,,,ui0 on 2
+sbus sends_frames,other protocols,,,,uo0 on 2
+sda2506 sda2506_controller/prog=1,other protocols,,,,uio3 on 2 uio1 on 1 uio0 on 0
+sda2506 sda2506_controller/prog=20,other protocols,,,,uio3 on 0 uio1 on 3 uio0 on 1
+sda2506 sda2506_target/high=10000,other protocols,,,,uio3 on 1 uio1 on 2 uio0 on 3
+sda2506 sda2506_target/high=2500,other protocols,,,,uio3 on 0 uio1 on 2 uio0 on 3
+sdcard large_card/half=3,protocols made of uart or spi frames,spi,,,uio3 on 2 uio2 on 1 uio1 on 0 uio0 on 3
+sdcard large_card/half=8,protocols made of uart or spi frames,spi,,,uio3 on 2 uio2 on 0 uio1 on 1 uio0 on 3
+sdcard no_card,protocols made of uart or spi frames,spi,,,uio3 on 0 uio1 on 2 uio0 on 1
+sdcard small_card,protocols made of uart or spi frames,spi,,,uio3 on 3 uio2 on 1 uio1 on 0 uio0 on 2
+sdmode sdmode_host/half=3,other protocols,,,,uio5 on 0 uio0 on 1 uio1 on 3 uio2 on 2
+sdmode sdmode_host/half=6,other protocols,,,,uio5 on 2 uio0 on 3 uio4 on 1
+sdmode sdmode_host_alone,other protocols,,,,uio5 on 0 uio4 on 3
+sdmode sdmode_host_errors,other protocols,,,,uio5 on 1 uio0 on 2 uio3 on 3 uio2 on 0
+sdq accessory,other protocols,,,,uio0 on 1
+sdq host,other protocols,,,,uio0 on 3
+sent chip_to_chip,other protocols,,,,ui0 on 2 uo0 on 0
+sent receiver/tick=10/off=1.0,other protocols,,,,ui0 on 1
+sent receiver/tick=3/off=0.8,other protocols,,,,ui0 on 0
+sent receiver/tick=3/off=1.2,other protocols,,,,ui0 on 2
+sent sender/tick=10,other protocols,,,,uo0 on 3
+sent sender/tick=3,other protocols,,,,uo0 on 3
+servo ppm,other protocols,,,,ui0 on 2 uo0 on 3
+servo servos/frame=20000,other protocols,,,,uio0 on 3 uio1 on 1 uio2 on 2 uio3 on 0
+servo servos/frame=3000,other protocols,,,,uio0 on 3 uio1 on 0 uio2 on 2 uio3 on 1
+sirc both_ways,other protocols,,,,uo0 on 3 uo1 on 2 ui0 on 1 ui1 on 0
+sle44xx sle44xx_card,other protocols,,,,ui1 on 1 uio0 on 2 ui0 on 0
+sle44xx sle44xx_card_slow,other protocols,,,,ui1 on 1 uio0 on 0 ui0 on 3
+sle44xx sle44xx_no_card,other protocols,,,,uo1 on 0 uio0 on 1 uo0 on 3
+sle44xx sle44xx_reader,other protocols,,,,uo1 on 0 uio0 on 1 uo0 on 3
+spdif fills_gaps_with_silence,other protocols,,,,uo0 on 2
+spdif hears/rate=47900/jitter=25000/flip=0,other protocols,,,,ui0 on 3
+spdif hears/rate=48000/jitter=0/flip=0,other protocols,,,,ui0 on 1
+spdif hears/rate=48000/jitter=25000/flip=1,other protocols,,,,ui0 on 0
+spdif hears/rate=48100/jitter=25000/flip=1,other protocols,,,,ui0 on 3
+spdif hears_again_after_noise,other protocols,,,,ui0 on 0
+spdif sends,other protocols,,,,uo0 on 0
+spi spi_controller/mode=0/half=30,our nine protocols,spi,,,uio3 on 1 uio2 on 0 uio1 on 2 uio0 on 3
+spi spi_controller/mode=0/half=6,our nine protocols,spi,,,uio3 on 1 uio2 on 2 uio1 on 0 uio0 on 3
+spi spi_controller/mode=1/half=30,our nine protocols,spi,,,uio3 on 3 uio2 on 0 uio1 on 2 uio0 on 1
+spi spi_controller/mode=1/half=6,our nine protocols,spi,,,uio3 on 1 uio2 on 0 uio1 on 2 uio0 on 3
+spi spi_controller/mode=2/half=30,our nine protocols,spi,spi,1.21,uio3 on 3 uio2 on 1 uio1 on 0 uio0 on 2
+spi spi_controller/mode=2/half=6,our nine protocols,spi,spi,0.46,uio3 on 1 uio2 on 3 uio1 on 0 uio0 on 2
+spi spi_controller/mode=3/half=30,our nine protocols,spi,spi,2.3,uio3 on 2 uio2 on 1 uio1 on 0 uio0 on 3
+spi spi_controller/mode=3/half=6,our nine protocols,spi,spi,0.48,uio3 on 0 uio2 on 1 uio1 on 3 uio0 on 2
+spi spi_target/half_ns=200,our nine protocols,spi,,,uio3 on 0 uio2 on 3 uio1 on 1 uio0 on 2
+spi spi_target/half_ns=500,our nine protocols,spi,spi,11.66,uio3 on 2 uio2 on 0 uio1 on 1 uio0 on 3
+spi_kinds daisy_chain/mhz=1,our nine protocols,spi,spi,0.55,uio3 on 1 uio1 on 3 uio2 on 2 uio0 on 0
+spi_kinds daisy_chain/mhz=5,our nine protocols,spi,spi,35.82,uio3 on 0 uio1 on 1 uio2 on 2 uio0 on 3
+spi_kinds display/half=10,our nine protocols,spi,spi,23.66,uio3 on 1 uio1 on 3 uio0 on 0
+spi_kinds display/half=2,our nine protocols,spi,spi,0.51,uio3 on 2 uio1 on 1 uio0 on 0
+spi_kinds dual/step=2,our nine protocols,spi,spi,11.0,uio3 on 1 uio1 on 0 uio2 on 2 uio0 on 3
+spi_kinds dual/step=6,our nine protocols,spi,spi,0.76,uio3 on 1 uio1 on 3 uio2 on 2 uio0 on 0
+spi_kinds low_bit_first/mode=0,our nine protocols,spi,,,uio3 on 1 uio2 on 3 uio1 on 0 uio0 on 2
+spi_kinds low_bit_first/mode=1,our nine protocols,spi,,,uio3 on 1 uio2 on 3 uio1 on 0 uio0 on 2
+spi_kinds low_bit_first/mode=2,our nine protocols,spi,spi,0.38,uio3 on 1 uio2 on 2 uio1 on 3 uio0 on 0
+spi_kinds low_bit_first/mode=3,our nine protocols,spi,spi,0.36,uio3 on 3 uio2 on 1 uio1 on 2 uio0 on 0
+spi_kinds quad/step=2,our nine protocols,spi,,,uio3 on 3 uio1 on 0 uio4 on 1 uio2 on 2
+spi_kinds quad/step=5,our nine protocols,spi,,,uio3 on 2 uio1 on 1 uio2 on 0 uio5 on 3
+spi_kinds three_wire/half=30,our nine protocols,spi,spi,1.25,uio3 on 0 uio1 on 1 uio0 on 3
+spi_kinds three_wire/half=8,our nine protocols,spi,spi,0.51,uio3 on 0 uio1 on 1 uio0 on 3
+swd swd_host/clocks=0,our nine protocols,swd,swd,2.55,uio2 on 3 uio3 on 1
+swd swd_host/clocks=1,our nine protocols,swd,swd,0.23,uio2 on 0 uio3 on 2
+swd swd_target/mhz=1,our nine protocols,swd,swd,0.19,uio2 on 1 uio3 on 2
+swd swd_target/mhz=4,our nine protocols,swd,swd,0.11,uio2 on 1 uio3 on 2
+swim swim_host/rate=0.95,other protocols,,,,uio0 on 0 uo0 on 2
+swim swim_host/rate=1.05,other protocols,,,,uio0 on 3 uo0 on 0
+swim swim_host_alone,other protocols,,,,uio0 on 1
+swim swim_host_refused,other protocols,,,,uio0 on 2
+swim swim_port/rate=0.95,other protocols,,,,uio0 on 1
+swim swim_port/rate=1.05,other protocols,,,,uio0 on 1
+swim swim_port_asleep,other protocols,,,,uio0 on 3
+swim swim_port_wake,other protocols,,,,uio0 on 1
+t55xx blocks,other protocols,,,,ui0 on 3 uo0 on 1
+t55xx real_rate,other protocols,,,,ui0 on 3 uo0 on 1 uo1 on 0
+t55xx refusals,other protocols,,,,ui0 on 2 uo0 on 3
+tlc5620 tlc5620_controller/half=30,other protocols,,,,uo0 on 2 uo1 on 3 uo2 on 1 uo3 on 0
+tlc5620 tlc5620_controller/half=60,other protocols,,,,uo0 on 1 uo1 on 0 uo2 on 3 uo3 on 2
+tlc5620 tlc5620_target/period=1000/late=0,other protocols,,,,ui1 on 0 ui0 on 3 ui2 on 2 ui3 on 1
+tlc5620 tlc5620_target/period=1000/late=1,other protocols,,,,ui1 on 0 ui0 on 2 ui2 on 1 ui3 on 3
+tlc5620 tlc5620_target/period=1700/late=0,other protocols,,,,ui1 on 3 ui0 on 0 ui2 on 1 ui3 on 2
+tlc5620 tlc5620_target/period=1700/late=1,other protocols,,,,ui1 on 0 ui0 on 3 ui2 on 2 ui3 on 1
+uart rx_errors/parity=even,our nine protocols,uart,,,ui0 on 0
+uart rx_errors/parity=none,our nine protocols,uart,,,ui0 on 0
+uart rx_format/bits=5/parity=even/off=-0.03,our nine protocols,uart,,,ui0 on 3
+uart rx_format/bits=5/parity=even/off=0.03,our nine protocols,uart,,,ui0 on 2
+uart rx_format/bits=5/parity=mark/off=-0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=5/parity=mark/off=0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=5/parity=none/off=-0.03,our nine protocols,uart,,,ui0 on 3
+uart rx_format/bits=5/parity=none/off=0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=5/parity=odd/off=-0.03,our nine protocols,uart,,,ui0 on 3
+uart rx_format/bits=5/parity=odd/off=0.03,our nine protocols,uart,,,ui0 on 2
+uart rx_format/bits=5/parity=space/off=-0.03,our nine protocols,uart,,,ui0 on 3
+uart rx_format/bits=5/parity=space/off=0.03,our nine protocols,uart,,,ui0 on 3
+uart rx_format/bits=6/parity=even/off=-0.03,our nine protocols,uart,,,ui0 on 3
+uart rx_format/bits=6/parity=even/off=0.03,our nine protocols,uart,,,ui0 on 2
+uart rx_format/bits=6/parity=mark/off=-0.03,our nine protocols,uart,,,ui0 on 0
+uart rx_format/bits=6/parity=mark/off=0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=6/parity=none/off=-0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=6/parity=none/off=0.03,our nine protocols,uart,,,ui0 on 2
+uart rx_format/bits=6/parity=odd/off=-0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=6/parity=odd/off=0.03,our nine protocols,uart,,,ui0 on 2
+uart rx_format/bits=6/parity=space/off=-0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=6/parity=space/off=0.03,our nine protocols,uart,,,ui0 on 3
+uart rx_format/bits=7/parity=even/off=-0.03,our nine protocols,uart,,,ui0 on 0
+uart rx_format/bits=7/parity=even/off=0.03,our nine protocols,uart,,,ui0 on 2
+uart rx_format/bits=7/parity=mark/off=-0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=7/parity=mark/off=0.03,our nine protocols,uart,,,ui0 on 0
+uart rx_format/bits=7/parity=none/off=-0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=7/parity=none/off=0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=7/parity=odd/off=-0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=7/parity=odd/off=0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=7/parity=space/off=-0.03,our nine protocols,uart,,,ui0 on 0
+uart rx_format/bits=7/parity=space/off=0.03,our nine protocols,uart,,,ui0 on 0
+uart rx_format/bits=8/parity=even/off=-0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=8/parity=even/off=0.03,our nine protocols,uart,,,ui0 on 3
+uart rx_format/bits=8/parity=mark/off=-0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=8/parity=mark/off=0.03,our nine protocols,uart,,,ui0 on 0
+uart rx_format/bits=8/parity=none/off=-0.03,our nine protocols,uart,,,ui0 on 3
+uart rx_format/bits=8/parity=none/off=0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=8/parity=odd/off=-0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=8/parity=odd/off=0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=8/parity=space/off=-0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=8/parity=space/off=0.03,our nine protocols,uart,,,ui0 on 0
+uart rx_format/bits=9/parity=even/off=-0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=9/parity=even/off=0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=9/parity=mark/off=-0.03,our nine protocols,uart,,,ui0 on 3
+uart rx_format/bits=9/parity=mark/off=0.03,our nine protocols,uart,,,ui0 on 3
+uart rx_format/bits=9/parity=none/off=-0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=9/parity=none/off=0.03,our nine protocols,uart,,,ui0 on 2
+uart rx_format/bits=9/parity=odd/off=-0.03,our nine protocols,uart,,,ui0 on 0
+uart rx_format/bits=9/parity=odd/off=0.03,our nine protocols,uart,,,ui0 on 0
+uart rx_format/bits=9/parity=space/off=-0.03,our nine protocols,uart,,,ui0 on 1
+uart rx_format/bits=9/parity=space/off=0.03,our nine protocols,uart,,,ui0 on 3
+uart rx_overrun_is_seen,our nine protocols,uart,,,ui0 on 0
+uart rx_rate/baud=115200,our nine protocols,uart,uart 115200,3.22,ui0 on 3
+uart rx_rate/baud=4000000,our nine protocols,uart,,,ui0 on 1
+uart rx_rate/baud=5000000,our nine protocols,uart,,,ui0 on 2
+uart rx_rate/baud=6000000,our nine protocols,uart,,,ui0 on 1
+uart rx_rate/baud=7500000,our nine protocols,uart,,,ui0 on 0
+uart rx_rate/baud=921600,our nine protocols,uart,,,ui0 on 2
+uart rx_rate/baud=9600,our nine protocols,uart,,,ui0 on 1
+uart tx_break,our nine protocols,uart,,,uo0 on 1
+uart tx_format/bits=5/parity=even/stop=1,our nine protocols,uart,,,uo0 on 3
+uart tx_format/bits=5/parity=even/stop=2,our nine protocols,uart,,,uo0 on 3
+uart tx_format/bits=5/parity=mark/stop=1,our nine protocols,uart,,,uo0 on 0
+uart tx_format/bits=5/parity=mark/stop=2,our nine protocols,uart,,,uo0 on 0
+uart tx_format/bits=5/parity=none/stop=1,our nine protocols,uart,,,uo0 on 3
+uart tx_format/bits=5/parity=none/stop=2,our nine protocols,uart,,,uo0 on 2
+uart tx_format/bits=5/parity=odd/stop=1,our nine protocols,uart,,,uo0 on 0
+uart tx_format/bits=5/parity=odd/stop=2,our nine protocols,uart,,,uo0 on 1
+uart tx_format/bits=5/parity=space/stop=1,our nine protocols,uart,,,uo0 on 3
+uart tx_format/bits=5/parity=space/stop=2,our nine protocols,uart,,,uo0 on 3
+uart tx_format/bits=6/parity=even/stop=1,our nine protocols,uart,,,uo0 on 0
+uart tx_format/bits=6/parity=even/stop=2,our nine protocols,uart,,,uo0 on 1
+uart tx_format/bits=6/parity=mark/stop=1,our nine protocols,uart,,,uo0 on 3
+uart tx_format/bits=6/parity=mark/stop=2,our nine protocols,uart,,,uo0 on 3
+uart tx_format/bits=6/parity=none/stop=1,our nine protocols,uart,,,uo0 on 2
+uart tx_format/bits=6/parity=none/stop=2,our nine protocols,uart,,,uo0 on 0
+uart tx_format/bits=6/parity=odd/stop=1,our nine protocols,uart,,,uo0 on 1
+uart tx_format/bits=6/parity=odd/stop=2,our nine protocols,uart,,,uo0 on 1
+uart tx_format/bits=6/parity=space/stop=1,our nine protocols,uart,,,uo0 on 3
+uart tx_format/bits=6/parity=space/stop=2,our nine protocols,uart,,,uo0 on 1
+uart tx_format/bits=7/parity=even/stop=1,our nine protocols,uart,,,uo0 on 2
+uart tx_format/bits=7/parity=even/stop=2,our nine protocols,uart,,,uo0 on 0
+uart tx_format/bits=7/parity=mark/stop=1,our nine protocols,uart,,,uo0 on 3
+uart tx_format/bits=7/parity=mark/stop=2,our nine protocols,uart,,,uo0 on 3
+uart tx_format/bits=7/parity=none/stop=1,our nine protocols,uart,,,uo0 on 0
+uart tx_format/bits=7/parity=none/stop=2,our nine protocols,uart,,,uo0 on 3
+uart tx_format/bits=7/parity=odd/stop=1,our nine protocols,uart,,,uo0 on 3
+uart tx_format/bits=7/parity=odd/stop=2,our nine protocols,uart,,,uo0 on 3
+uart tx_format/bits=7/parity=space/stop=1,our nine protocols,uart,,,uo0 on 1
+uart tx_format/bits=7/parity=space/stop=2,our nine protocols,uart,,,uo0 on 2
+uart tx_format/bits=8/parity=even/stop=1,our nine protocols,uart,,,uo0 on 0
+uart tx_format/bits=8/parity=even/stop=2,our nine protocols,uart,,,uo0 on 2
+uart tx_format/bits=8/parity=mark/stop=1,our nine protocols,uart,,,uo0 on 2
+uart tx_format/bits=8/parity=mark/stop=2,our nine protocols,uart,,,uo0 on 0
+uart tx_format/bits=8/parity=none/stop=1,our nine protocols,uart,,,uo0 on 3
+uart tx_format/bits=8/parity=none/stop=2,our nine protocols,uart,,,uo0 on 1
+uart tx_format/bits=8/parity=odd/stop=1,our nine protocols,uart,,,uo0 on 2
+uart tx_format/bits=8/parity=odd/stop=2,our nine protocols,uart,,,uo0 on 0
+uart tx_format/bits=8/parity=space/stop=1,our nine protocols,uart,,,uo0 on 1
+uart tx_format/bits=8/parity=space/stop=2,our nine protocols,uart,,,uo0 on 0
+uart tx_format/bits=9/parity=even/stop=1,our nine protocols,uart,,,uo0 on 1
+uart tx_format/bits=9/parity=even/stop=2,our nine protocols,uart,,,uo0 on 0
+uart tx_format/bits=9/parity=mark/stop=1,our nine protocols,uart,,,uo0 on 0
+uart tx_format/bits=9/parity=mark/stop=2,our nine protocols,uart,,,uo0 on 1
+uart tx_format/bits=9/parity=none/stop=1,our nine protocols,uart,,,uo0 on 0
+uart tx_format/bits=9/parity=none/stop=2,our nine protocols,uart,,,uo0 on 2
+uart tx_format/bits=9/parity=odd/stop=1,our nine protocols,uart,,,uo0 on 0
+uart tx_format/bits=9/parity=odd/stop=2,our nine protocols,uart,,,uo0 on 2
+uart tx_format/bits=9/parity=space/stop=1,our nine protocols,uart,,,uo0 on 2
+uart tx_format/bits=9/parity=space/stop=2,our nine protocols,uart,,,uo0 on 3
+uart tx_rate/baud=10000000,our nine protocols,uart,,,uo0 on 1
+uart tx_rate/baud=115200,our nine protocols,uart,,,uo0 on 0
+uart tx_rate/baud=12000000,our nine protocols,uart,,,uo0 on 2
+uart tx_rate/baud=15000000,our nine protocols,uart,,,uo0 on 1
+uart tx_rate/baud=6000000,our nine protocols,uart,,,uo0 on 2
+uart tx_rate/baud=921600,our nine protocols,uart,uart 921600,3.6,uo0 on 3
+uart tx_rate/baud=9600,our nine protocols,uart,,,uo0 on 0
+uart tx_word_at_any_time,our nine protocols,uart,,,uo0 on 0
+uart_slow rx_300,our nine protocols,uart,,,ui0 on 2
+uart_slow tx_300,our nine protocols,uart,,,uo0 on 3
+usb keyboard_enumerates/error=-0.015,our nine protocols,usb,usb,10.62,uio1 on 3 uio0 on 1
+usb keyboard_enumerates/error=0.0,our nine protocols,usb,,,uio1 on 3 uio0 on 2
+usb keyboard_enumerates/error=0.015,our nine protocols,usb,usb,14.6,uio1 on 2 uio0 on 0
+usb keyboard_survives_errors,our nine protocols,usb,usb,0.61,uio1 on 2 uio0 on 3
+usb_fs keyboard_enumerates/error=-0.0025/jitter=2000/skew=14000,other protocols,,,,uio0 on 3 uio1 on 1
+usb_fs keyboard_enumerates/error=-0.0025/jitter=9000/skew=0,other protocols,,,,uio0 on 0 uio1 on 1
+usb_fs keyboard_enumerates/error=0.0025/jitter=2000/skew=14000,other protocols,,,,uio0 on 1 uio1 on 0
+usb_fs keyboard_enumerates/error=0.0025/jitter=9000/skew=0,other protocols,,,,uio0 on 3 uio1 on 0
+usb_fs keyboard_survives_errors,other protocols,,,,uio0 on 1 uio1 on 3
+usb_host sets_up_a_mouse_in_real_time,our nine protocols,usb,usb,16.62,uio1 on 2 uio0 on 1
+usb_host survives_a_bad_mouse/error=-0.015,our nine protocols,usb,usb,11.8,uio1 on 0 uio0 on 3
+usb_host survives_a_bad_mouse/error=0.015,our nine protocols,usb,usb,6.35,uio1 on 0 uio0 on 2
+usb_pd refuses,other protocols,,,,uio0 on 3
+usb_pd sink/rate=270,other protocols,,,,uio0 on 3
+usb_pd sink/rate=330,other protocols,,,,uio0 on 2
+usb_pd source,other protocols,,,,uio0 on 0
+usb_sniff flags_broken_packets,other protocols,,,,uio0 on 1 uio1 on 0
+usb_sniff hears_all_packets/error=-0.0025/jitter=2000/skew=14000,other protocols,,,,uio0 on 3 uio1 on 0
+usb_sniff hears_all_packets/error=-0.0025/jitter=9000/skew=0,other protocols,,,,uio0 on 3 uio1 on 1
+usb_sniff hears_all_packets/error=0.0025/jitter=2000/skew=14000,other protocols,,,,uio0 on 2 uio1 on 3
+usb_sniff hears_all_packets/error=0.0025/jitter=9000/skew=0,other protocols,,,,uio0 on 0 uio1 on 3
+wiegand both_roles,other protocols,,,,uo1 on 0 uo0 on 3 ui1 on 2 ui0 on 1
+wiegand errors,other protocols,,,,ui0 on 3 ui1 on 0
+ws2812 one_led,other protocols,,,,ui0 on 2 uo1 on 0
+ws2812 receive/high=-0.15/low=-0.15,other protocols,,,,ui0 on 1
+ws2812 receive/high=-0.15/low=0.15,other protocols,,,,ui0 on 3
+ws2812 receive/high=0.15/low=0.15,other protocols,,,,ui0 on 0
+ws2812 receive/high=0/low=0,other protocols,,,,ui0 on 3
+ws2812 strip/kind=sk6812/size=4/high=18,other protocols,,,,uo0 on 0 ui0 on 2
+ws2812 strip/kind=ws2812b/size=3/high=24,other protocols,,,,uo0 on 0 ui0 on 3
+xy2_100 xy2_100_receiver/khz=1000,other protocols,,,,ui0 on 0 uo0 on 3 ui3 on 1 ui2 on 2
+xy2_100 xy2_100_receiver/khz=1980,other protocols,,,,ui0 on 3 uo0 on 1 ui2 on 0 ui3 on 2
+xy2_100 xy2_100_receiver/khz=2020,other protocols,,,,ui0 on 1 uo0 on 0 ui3 on 3 ui2 on 2
+xy2_100 xy2_100_sender/half=15,other protocols,,,,uio0 on 1 uio2 on 0 uio3 on 3 uio1 on 2
+xy2_100 xy2_100_sender/half=30,other protocols,,,,uio0 on 3 uio2 on 1 uio3 on 2 uio1 on 0
+z80 interrupts,other protocols,,,,uio5 on 3 uio2 on 2 uio3 on 0 ui1 on 1
+z80 port/kind=z80,other protocols,,,,uio5 on 2 ui1 on 0 uio2 on 3 uio3 on 1
+z80 port/kind=z80a,other protocols,,,,uio5 on 0 ui1 on 1 uio2 on 3 uio3 on 2

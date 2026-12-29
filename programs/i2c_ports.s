@@ -3,10 +3,13 @@
 # one copy per address waits before an address begins, and wrong ones end by themselves
 .equ BASE 0x20
 .equ PORTS 12
+.equ STILL 4              # clocks, so pulses of up to 50 ns stay out
 .word 0 0 0 0 0 0 0 0 0 0 0 0 0
 
         mode od
-        wire in=uio3 ck=uio2 out=uio3
+        clean net0, uio2, STILL
+        clean net1, uio3, STILL
+        wire in=net1 ck=net0 out=uio3
 moved:  mov h, other            # after a start or a stop
         fork PORTS
         add io, x, BASE

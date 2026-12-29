@@ -18,7 +18,7 @@ STATES = {
 
 
 class Tap:
-    """one device in a chain, any opcode without a register is bypass"""
+    """one device in a chain, any opcode without a register is bypass, as is a reset without an idcode"""
 
     def __init__(self, board, ir_len, idcode, tdi=TDI, tdo=TDO, id_op=2, data_op=8, data_len=32):
         self.b, self.ir_len, self.idcode = board, ir_len, idcode
@@ -33,7 +33,7 @@ class Tap:
     def step(self, tms, tdi):
         s = self.state
         if s == "capdr":
-            if self.ir == self.id_op:
+            if self.ir == self.id_op and self.idcode is not None:
                 self.sh, self.len = self.idcode, 32
             elif self.ir == self.data_op:
                 self.sh, self.len = self.data, self.data_len

@@ -16,8 +16,10 @@
 .equ ZERO 10            # same for this pass
 .equ PLACE 11
 .equ CMD 12
+.equ STILL 4            # 67 ns, shorter pulses stay out
 
-        wire in=uio0 ck=uio0 out=uio0
+        clean net0, uio0, STILL
+        wire in=net0 ck=net0 out=uio0
         mode od lsb
         do 1 { now: dz }
         mov z, TIMES

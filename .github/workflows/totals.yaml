@@ -1,0 +1,26 @@
+name: totals
+
+# prints totals of docs/signals.md from csv files, so tools/claims.py can compare both
+on:
+  push:
+    branches: [signals, bus]
+    paths:
+      - docs/signals/**
+      - signals/totals.py
+      - .github/workflows/totals.yaml
+  workflow_dispatch:
+
+env:
+  THEIRS: vignesh-nagarajan-vn/Chameleon-ASIC/a20d1d2931cbd54cdab3b4ef4365dbd291ae78cf
+
+jobs:
+  totals:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: python3 signals/totals.py docs/signals
+      - run: |
+          curl -sSfL "https://raw.githubusercontent.com/$THEIRS/test/recordings/results.json" -o theirs.json
+          /usr/bin/python3 signals/known.py --table docs/signals/known.csv --theirs theirs.json

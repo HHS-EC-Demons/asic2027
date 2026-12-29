@@ -1,9 +1,10 @@
-// names of our three memories and one sentence before our chip, solid letters that lie there and turn with a visitor
+// names of our three memories, one sentence before our chip and one over its wires, solid letters that lie there and turn with a visitor
 import { pen } from "./pen.js";
 import { LETTER, THICK } from "./shaders.js";
 
 const NAMES = { imem: "Program", dmem: "Data", tape: "Tape" };
 const SAID = ["This is our whole chip,", "so zoom in and", "touch any wire"];
+const TIP = ["Touch any wire", "to see where it goes"];
 const AWAY = 46, LARGE = 60, SPACE = 0.27; // from our chip to its sentence, most of its size, and between two words in ems
 const EM = 96, SOFT = 5; // dots of one letter's size, and how far an edge is blurred so a sharp one comes back at any size
 const HIGH = 1.3; // height of one line in ems
@@ -15,7 +16,7 @@ const QUARTER = Math.PI / 2;
 export class Marks {
   constructor(gl, blocks) {
     const names = blocks.map(({ name, x, y, size: [w, h] }) => ({ text: Object.entries(NAMES).find(([part]) => name.includes(part))[1], x: x / 1000, y: y / 1000, w, h }));
-    const said = SAID.map((text) => ({ text })), list = [...names, ...said];
+    const [said, tips] = [SAID, TIP].map((all) => all.map((text) => ({ text }))), list = [...names, ...said, ...tips];
     const font = `700 ${EM}px Saira, sans-serif`, canvas = document.createElement("canvas"), c = pen(canvas), row = Math.ceil(EM * HIGH);
     c.font = font;
     for (const one of list) one.long = c.measureText(one.text).width / EM;
@@ -38,28 +39,33 @@ export class Marks {
     gl.generateMipmap(gl.TEXTURE_2D);
     for (const [name, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, name, value);
     canvas.width = canvas.height = 0;
-    Object.assign(this, { gl, names, said, most: Math.max(...said.map((one) => one.long)), grow: 0, quarter: null });
+    // a tip lies where a visitor came down to our wires, until one of these is touched
+    Object.assign(this, { gl, names, said, tips, most: Math.max(...said.map((one) => one.long)), grow: 0, quarter: null, tip: null, last: null, peak: 0 });
   }
 
   // letters come up out of a memory or sink back, tells whether these still move
   act(dt, view) {
     const quarter = Math.round(view.turn / QUARTER), near = view.unit / view.high, show = near * LEAST < TALL * 1.15;
     this.quarter ??= quarter;
-    const on = show && quarter === this.quarter, old = this.grow;
-    this.grow = view.calm ? Number(on) : Math.min(1, Math.max(0, old + (on ? dt / RISE : -dt / SINK)));
+    const { tip, grow, peak } = this, on = show && quarter === this.quarter, over = Boolean(tip) && view.high < tip.high * 2 && view.high > tip.high / 2;
+    const next = (old, up) => (view.calm ? Number(up) : Math.min(1, Math.max(0, old + (up ? dt / RISE : -dt / SINK))));
+    this.grow = next(grow, on);
+    this.peak = next(peak, over);
+    this.last = tip ?? this.last;
     if (!this.grow || view.calm) this.quarter = quarter;
-    return this.grow !== old || show && this.grow < 1;
+    return this.grow !== grow || this.peak !== peak || show && this.grow < 1;
   }
 
   draw(view, use) {
-    const { gl, names, said, most, grow, quarter } = this;
-    if (!grow) return;
-    const at = use(), out = 1 - (1 - grow) ** 3, near = view.unit / view.high, [s, c] = [Math.sin(quarter * QUARTER), Math.cos(quarter * QUARTER)].map(Math.round);
+    const { gl, names, said, tips, most, grow, peak, last, quarter } = this;
+    if (!grow && !peak) return;
+    const at = use(), near = view.unit / view.high, [s, c] = [Math.sin(quarter * QUARTER), Math.cos(quarter * QUARTER)].map(Math.round);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.map);
     gl.uniform1i(at.photo, 0);
-    gl.uniform1f(at.out_, out);
     gl.uniform4f(at.ways, c, -s, s, c);
+    let out;
+    const rise = (part) => gl.uniform1f(at.out_, out = 1 - (1 - part) ** 3);
     // letters begin a to a visitor's right and b away from that visitor, both from a middle
     const lay = ({ wide, box }, x, y, deep, em, a, b) => {
       gl.uniform4f(at.from, x + c * a + s * b, y - s * a + c * b, wide, HIGH);
@@ -69,6 +75,13 @@ export class Marks {
       gl.uniform1f(at.thick, em * 0.13 * out);
       gl.drawElementsInstanced(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0, LETTER.sheets);
     };
+    if (peak) {
+      const { x, y, high, turn } = last, long = Math.max(...tips.map((one) => one.long)), em = Math.min(high * 0.045, high * view.w / view.unit * 0.72 / long);
+      rise(peak);
+      tips.forEach((one, i) => lay(one, x - Math.sin(turn) * high * 0.26, y - Math.cos(turn) * high * 0.26, DEEP, em, long * em / -2, -em * i * HIGH));
+    }
+    if (!grow) return;
+    rise(grow);
     // a name stands on that side of a memory which is nearest
     for (const one of names) {
       const { x, y, w, h, long } = one, [side, tall] = c ? [w, h] : [h, w], rim = 12, em = Math.min(MOST, Math.max(LEAST, TALL / near), (side - rim * 2) / long);

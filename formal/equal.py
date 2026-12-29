@@ -41,7 +41,7 @@ def yosys(name, script):
     return json.load(open(f"{name}.json"))["modules"][TOP]
 
 
-def source(folder):
+def source(folder, loose=False):
     files = " ".join(sorted(str(p) for p in pathlib.Path(folder).glob("*.v")))
     net = Logic(yosys("source", f"read_verilog -sv {files}; hierarchy -check -top {TOP}; proc; flatten -noscopeinfo; "
                       "memory; opt_expr; opt_clean; techmap; opt_expr; opt_clean"))
@@ -55,6 +55,9 @@ def source(folder):
                 stop(f"{name} has another clock")
             q = pins["Q"][0]
             net.flops[(net.names[q] or [f"net{q}"])[0]] = Flop(q, None, pins["D"][0], pins["R"][0], int(kind[-2]))
+        elif kind == "$_DFF_P_" and loose:      # no reset, so nobody knows its first level
+            q = pins["Q"][0]
+            net.flops[(net.names[q] or [f"net{q}"])[0]] = Flop(q, None, pins["D"][0], "1", None)
         elif kind.startswith("RM_IHPSG13"):
             net.memory(name, pins)
         else:
@@ -210,14 +213,18 @@ def write(path, inputs, parts, results):
         print(".end", file=f)
 
 
-def same(inputs, **sides):
-    """hands two netlists to abc, true once it has a proof that no input tells them apart"""
+def same(inputs, found=None, **sides):
+    """hands two netlists to abc, true once it has a proof that no input tells them apart, else found gets one that does"""
     for name, (parts, results) in sides.items():
         write(f"{name}.blif", inputs, parts, results)
     script = "; ".join(f"read_blif {name}.blif; strash; print_stats; write_aiger {name}.aig" for name in sides)
     files = " ".join(f"{name}.aig" for name in sides)
     out = subprocess.run(["yosys-abc", "-c", f"{script}; &cec -v {files}"], capture_output=True, text=True).stdout
     print(out)
+    if at := re.search(r"zero-based number (\d+)", out):
+        print("differs in", list(results)[int(at[1])])
+        if found is not None and (bits := re.search(r"INPUT: a = \d+'h([0-9A-F]+)", out)):
+            found |= {name: int(bits[1], 16) >> i & 1 for i, name in enumerate(inputs)}
     return "Networks are equivalent" in out
 
 

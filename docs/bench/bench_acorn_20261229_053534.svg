@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 504" width="960" height="504" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+<rect width="960" height="504" rx="14" fill="#071a11"/>
+<text x="24.0" y="34" font-size="16" fill="#e6f2ea" text-anchor="start">acorn, HARDWARE 2026-12-29T05:35:34+00:00, chip at 60 MHz, commit 356d6831</text>
+<text x="24.0" y="76" font-size="14" fill="#9dbcab" text-anchor="start">uart_tx at 921600 baud, by a recorder inside this FPGA, with bytes read from these levels</text>
+<path d="M150.0 90H164.9V112H179.9V90H187.3V112H202.2V90H224.6V112H232.1V90H302.7V112H317.6V90H325.1V112H332.6V90H355.0V112H369.9V90H440.5V112H448.0V90H462.9V112H470.4V90H500.2V112H507.7V90H578.3V112H593.2V90H600.7V112H608.2V90H630.6V112H645.5V90H716.1V112H723.6V90H731.0V112H738.5V90H760.9V112H768.4V90H775.8V112H783.3V90H853.9V112H876.3V90H883.8V112H898.7V90H906.1V112H921.1V90H936" fill="none" stroke="#e6f2ea" stroke-width="2" />
+<text x="24.0" y="106" font-size="14" fill="#e6f2ea" text-anchor="start">uo0</text>
+<path d="M166.9 120H237.6" fill="none" stroke="#ffb43a" stroke-width="2" />
+<text x="202.2" y="137" font-size="14" fill="#ffb43a" text-anchor="middle">72</text>
+<path d="M304.7 120H375.4" fill="none" stroke="#ffb43a" stroke-width="2" />
+<text x="340.0" y="137" font-size="14" fill="#ffb43a" text-anchor="middle">3a</text>
+<path d="M442.5 120H513.2" fill="none" stroke="#ffb43a" stroke-width="2" />
+<text x="477.8" y="137" font-size="14" fill="#ffb43a" text-anchor="middle">7b</text>
+<path d="M580.3 120H650.9" fill="none" stroke="#ffb43a" stroke-width="2" />
+<text x="615.6" y="137" font-size="14" fill="#ffb43a" text-anchor="middle">3a</text>
+<path d="M718.1 120H788.7" fill="none" stroke="#ffb43a" stroke-width="2" />
+<text x="753.4" y="137" font-size="14" fill="#ffb43a" text-anchor="middle">5d</text>
+<path d="M855.9 120H926.5" fill="none" stroke="#ffb43a" stroke-width="2" />
+<text x="891.2" y="137" font-size="14" fill="#ffb43a" text-anchor="middle">24</text>
+<text x="24.0" y="186" font-size="14" fill="#9dbcab" text-anchor="start">spi_ctrl, by same recorder</text>
+<path d="M150.0 200H154.2V222H936" fill="none" stroke="#e6f2ea" stroke-width="2" />
+<text x="24.0" y="216" font-size="14" fill="#e6f2ea" text-anchor="start">uio0 select</text>
+<path d="M150.0 258H159.2V236H161.6V258H163.9V236H166.2V258H168.5V236H170.8V258H173.1V236H175.4V258H177.7V236H180.0V258H182.4V236H184.7V258H187.0V236H189.3V258H191.6V236H193.9V258H344.2V236H346.5V258H348.8V236H351.1V258H353.4V236H355.7V258H358.0V236H360.3V258H362.6V236H365.0V258H367.3V236H369.6V258H371.9V236H374.2V258H376.5V236H378.8V258H529.1V236H531.4V258H533.7V236H536.0V258H538.3V236H540.6V258H542.9V236H545.2V258H547.5V236H549.9V258H552.2V236H554.5V258H556.8V236H559.1V258H561.4V236H563.7V258H714.1V236H716.4V258H718.7V236H721.0V258H723.4V236H725.7V258H728.0V236H730.3V258H732.6V236H734.9V258H737.2V236H739.5V258H741.8V236H744.2V258H746.5V236H748.8V258H899.0V236H901.3V258H903.6V236H906.0V258H908.3V236H910.6V258H912.9V236H915.2V258H917.5V236H919.8V258H922.1V236H924.4V258H926.8V236H929.1V258H931.4V236H933.7V258H936" fill="none" stroke="#e6f2ea" stroke-width="2" />
+<text x="24.0" y="252" font-size="14" fill="#e6f2ea" text-anchor="start">uio3 clock</text>
+<path d="M150.0 294H161.6V272H175.4V294H184.7V272H189.3V294H351.1V272H365.0V294H369.6V272H374.2V294H531.4V272H549.9V294H554.5V272H711.8V294H721.0V272H734.9V294H739.5V272H744.2V294H901.3V272H906.0V294H910.6V272H924.4V294H929.1V272H936" fill="none" stroke="#e6f2ea" stroke-width="2" />
+<text x="24.0" y="288" font-size="14" fill="#e6f2ea" text-anchor="start">uio1 data</text>
+<path d="M161.2 302H189.6" fill="none" stroke="#ffb43a" stroke-width="2" />
+<text x="175.4" y="319" font-size="14" fill="#ffb43a" text-anchor="middle">72</text>
+<path d="M346.2 302H374.5" fill="none" stroke="#ffb43a" stroke-width="2" />
+<text x="360.3" y="319" font-size="14" fill="#ffb43a" text-anchor="middle">3a</text>
+<path d="M531.1 302H559.4" fill="none" stroke="#ffb43a" stroke-width="2" />
+<text x="545.2" y="319" font-size="14" fill="#ffb43a" text-anchor="middle">7b</text>
+<path d="M716.1 302H744.5" fill="none" stroke="#ffb43a" stroke-width="2" />
+<text x="730.3" y="319" font-size="14" fill="#ffb43a" text-anchor="middle">3a</text>
+<path d="M901.0 302H929.4" fill="none" stroke="#ffb43a" stroke-width="2" />
+<text x="915.2" y="319" font-size="14" fill="#ffb43a" text-anchor="middle">5d</text>
+<text x="24.0" y="368" font-size="14" fill="#9dbcab" text-anchor="start">answer to flash command 05, after its last clock edge</text>
+<path d="M150.0 404H176.2V382H267.9V404H333.4V382H425.1V404H490.6V382H582.3V404H936" fill="none" stroke="#e6f2ea" stroke-width="2" />
+<text x="24.0" y="398" font-size="14" fill="#e6f2ea" text-anchor="start">clock</text>
+<path d="M150.0 418H569.2V440H936" fill="none" stroke="#4fc79a" stroke-width="2" />
+<text x="24.0" y="434" font-size="14" fill="#e6f2ea" text-anchor="start">flash_guess</text>
+<text x="577.2" y="434" font-size="14" fill="#ffb43a" text-anchor="start">6 clocks, 100 ns</text>
+<path d="M150.0 454H805.0V476H936" fill="none" stroke="#e6f2ea" stroke-width="2" />
+<text x="24.0" y="470" font-size="14" fill="#e6f2ea" text-anchor="start">flash_plain</text>
+<text x="813.0" y="470" font-size="14" fill="#ffb43a" text-anchor="start">24 clocks, 400 ns</text>
+<path d="M490.6 376V490" fill="none" stroke="#ffb43a" stroke-width="2" stroke-dasharray="3 4"/>
+</svg>

@@ -1,0 +1,81 @@
+name: blind
+
+# plays made traffic nobody has played before to a frozen programs/nine.s, once
+on:
+  push:
+    branches: [signals]
+    paths:
+      - .github/workflows/blind.yaml
+  workflow_dispatch:
+    inputs:
+      first:
+        description: a first seed, or round and a number for a round of a public lottery
+        default: '10000'
+      count:
+        description: seeds for each kind of traffic, where 24 give 864 cases
+        default: '24'
+
+env:
+  FIRST: ${{ inputs.first || '10000' }}
+  COUNT: ${{ inputs.count || '24' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    outputs:
+      first: ${{ steps.seed.outputs.first }}
+      parts: ${{ steps.seed.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: signals/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play
+          path: signals/obj/play
+      - id: seed     # a lottery round may still be to come
+        run: |
+          python3 signals/seed.py "$FIRST" | tee /dev/stderr | grep ^first= >> "$GITHUB_OUTPUT"
+          echo "parts=[$(seq $((COUNT / 6)) | paste -sd, -)]" | tee -a "$GITHUB_OUTPUT"
+
+  blind:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.build.outputs.parts) }}
+    env:
+      FIRST: ${{ needs.build.outputs.first }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: play
+          path: signals/obj
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: |
+          chmod +x signals/obj/play
+          sha256sum programs/nine.s
+          /usr/bin/python3 signals/made.py --long 1 --first "$FIRST" --count "$COUNT" --part ${{ matrix.part }}/$((COUNT / 6)) --out blind${{ matrix.part }}.csv
+      - uses: actions/upload-artifact@v7
+        with:
+          name: blind${{ matrix.part }}
+          path: blind*.csv
+
+  table:
+    needs: blind
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: blind*
+          merge-multiple: true
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: /usr/bin/python3 signals/made.py --table blind*.csv
+      - run: awk 'FNR > 1 || NR == 1' blind*.csv

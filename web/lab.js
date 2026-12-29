@@ -1,14 +1,19 @@
 // view one, a visitor hides a device on four wires and chip names it
 import { SLOTS, assemble } from "./asm.js";
+import { context } from "./context.js";
 import { BAUDS } from "./devices.js";
 import { time, Waves } from "./draw.js";
 import { cancel, post } from "./job.js";
+import { openInvent } from "./invent.js";
 import * as loading from "./loading.js";
-import { code, guess, long, reason, roles, ROUNDS, roundTitle, sameGuess, short } from "./names.js";
+import { code } from "./names.js";
+import { meaning } from "./meaning.js";
+import { cells, long, Plan, reason, roles, sameGuess, short } from "./nine.js";
 import { openPrograms } from "./programs.js";
-import { MOST, truth } from "./run.js";
+import { isTall, shots } from "./shots.js";
 import { steer } from "./steer.js";
 import { BIT, spare, Trace } from "./trace.js";
+import { MOST, paced, truth, typed } from "./unknown.js";
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => {
@@ -21,14 +26,16 @@ const BEAT = 30; // least milliseconds from one picture to a next while our chip
 
 const form = $("device");
 const field = form.elements;
-const name = (life) => short(guess(life.round.y, life.copy));
+const name = (life) => life.guess ? short(life.guess) : "";
 const wires = (first, label) => [0, 1, 2, 3].map((i) => ({ wire: first + i, label: `${label} ${i}` }));
 const rows = [...wires(BIT.uio, "wire"), { gap: true }, ...wires(BIT.tape, "tape"), { gap: true },
   ...Array.from({ length: SLOTS }, (_, slot) => ({ slot }))];
-const waves = new Waves($("waves"), rows, { name, title: (round) => roundTitle(round.y) });
+const waves = new Waves($("waves"), rows, { name, title: (round) => round.title });
 
-let source = null; // text of identify.s
+let source = null; // text of nine.s
 let prog = null;
+let plan = null; // what each copy of nine.s stands for
+let turn = 0; // counts runs, so files of a stopped one start nothing
 let race = null; // what this run showed so far
 let seat = null; // round in view, or null for a whole run
 let playing = null;
@@ -39,12 +46,23 @@ function fill() {
     select.append(...[0, 1, 2, 3].map((i) => make("option", { textContent: i })));
     select.value = select.dataset.wires;
   }
-  field.baud.append(...BAUDS.map((b) => make("option", { textContent: b })));
+  field.baud.append(...[1000000, ...BAUDS].map((b) => make("option", { textContent: b })));
   field.baud.value = 115200;
 }
 
+// a recording says of which kind its device is and which file holds this
+const recorded = () => field.kind.selectedOptions[0].dataset;
+const kind = () => recorded().of ?? field.kind.value;
+
 function showKind() {
-  for (const group of form.querySelectorAll(".group")) group.hidden = group.dataset.kind !== field.kind.value;
+  const { of } = recorded();
+  for (const group of form.querySelectorAll(".group")) {
+    group.hidden = group.dataset.kind !== kind();
+    // a real device has a speed of its own, so only its wires can change places
+    for (const label of group.children) label.hidden = !!of && !label.querySelector("[data-wires]");
+  }
+  field.message.parentElement.hidden = !!of || !MOST[kind()];
+  $("origin").hidden = !of;
 }
 
 // two signals never share a wire, so a taken wire swaps
@@ -55,22 +73,24 @@ function swap(changed) {
   changed.dataset.wires = changed.value;
 }
 
+const settings = () => [...form.querySelectorAll(".group:not([hidden]) label:not([hidden]) [name]")];
+
+// a setting drops what sets its name apart from a like one of another device
 function choice() {
-  const n = (key) => Number(field[key].value);
-  const kind = field.kind.value;
-  if (kind === "uart") return { kind, wire: n("wire"), baud: n("baud"), inverted: field.inverted.checked };
-  if (kind === "i2c") return { kind, scl: n("scl"), sda: n("sda"), khz: n("khz") };
-  return { kind, cs: n("cs"), sck: n("sck"), mosi: n("mosi"), miso: n("miso"), mode: n("mode") };
+  const all = settings().map((el) => [el.name.split("-").at(-1), el.type === "checkbox" ? el.checked : Number(el.value)]);
+  return { kind: kind(), ...Object.fromEntries(all) };
 }
 
 // bytes of a message, typed as text or as 0x48 0x69, or null once a visitor has been told what to fix
 function message(kind) {
+  if (recorded().of || !MOST[kind]) return [];
   const text = field.message.value, parts = text.trim().split(/[\s,]+/);
   const hex = parts.every((p) => /^0x[\da-f]{1,2}$/i.test(p));
   const bytes = hex ? parts.map(Number) : [...new TextEncoder().encode(text)];
   let fault = "";
   if (!bytes.length) fault = "There is nothing to send. Type at least one letter, then press Run.";
   if (bytes.length > MOST[kind]) fault = `This message holds ${bytes.length} bytes. Cut it to ${MOST[kind]}, then press Run.`;
+  if (kind === "ps2" && !bytes.every(typed)) fault = "Our keyboard has no key for one of these letters. Use letters, digits and common marks, then press Run.";
   field.message.setCustomValidity(fault);
   if (fault) {
     loading.open(); // nothing runs until a visitor mends this
@@ -82,21 +102,21 @@ function message(kind) {
 function randomize() {
   const any = (list) => list[Math.floor(Math.random() * list.length)];
   const mixed = [0, 1, 2, 3].map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
-  field.kind.value = any(["uart", "i2c", "spi"]);
-  field.baud.value = any(BAUDS);
-  field.inverted.checked = any([true, false]);
-  field.khz.value = any([100, 400]);
-  field.mode.value = any([0, 1, 2, 3]);
-  field.wire.value = mixed[0];
-  [field.cs, field.sck, field.mosi, field.miso].forEach((s, i) => (s.value = s.dataset.wires = mixed[i]));
-  [field.scl, field.sda].forEach((s, i) => (s.value = s.dataset.wires = mixed[i]));
+  field.kind.value = any(field.kind.options).value;
   showKind();
+  let wire = 0;
+  for (const el of settings()) {
+    if (el.type === "checkbox") el.checked = any([true, false]);
+    else if (el.dataset.wires) el.value = el.dataset.wires = mixed[wire++];
+    else el.value = any(el.options).value;
+  }
 }
 
 // ---- a link holds a whole choice ----
-function toLink(c) {
-  const all = new URLSearchParams({ ...c, message: field.message.value });
-  history.replaceState(null, "", `#${all}`);
+function toLink() {
+  const all = settings().map((el) => [el.name, el.type === "checkbox" ? el.checked : el.value]);
+  if (!field.message.parentElement.hidden) all.push(["message", field.message.value]);
+  history.replaceState(null, "", `#${new URLSearchParams([["kind", field.kind.value], ...all])}`);
 }
 
 function fromLink() {
@@ -111,47 +131,60 @@ function fromLink() {
   }
   showKind();
   if (all.get("view") === "programs") return view("programs");
+  if (all.get("view") === "invent") return view("invent", all);
   race = null;
   view("race");
 }
 
 // ---- one run ----
+async function get(path) {
+  const answer = await fetch(path);
+  if (!answer.ok) throw new Error();
+  return answer;
+}
+
+async function load() {
+  source = await (await get("programs/nine.s")).text();
+  prog = assemble(source, "nine.s");
+  plan = new Plan(prog);
+}
+
 async function start() {
-  const c = choice();
+  const my = ++turn, { file } = recorded(), device = field.kind.value;
+  let c = choice(), record = null;
   const bytes = message(c.kind);
   if (!bytes) {
     if (!race) $("verdict").textContent = "Fix your message, then press Run";
     return;
   }
   stopPlay();
-  race = { choice: c, typed: bytes.length, trace: new Trace(), words: [], result: null, listed: 0, rounds: 0, rows: [] };
-  seat = null;
+  race = seat = null;
   for (const id of ["log", "bytes", "count"]) $(id).replaceChildren();
   waves.clear();
   busy(true);
   $("verdict").textContent = "Recording four wires";
   $("detail").textContent = "";
   try {
-    if (!source) {
-      const answer = await fetch("programs/identify.s");
-      if (!answer.ok) throw new Error();
-      source = await answer.text();
-      prog = assemble(source, "identify.s");
-      loading.tell("program");
-    }
+    [record] = await Promise.all([file && get(file).then((answer) => answer.json()), source ?? load()]);
   } catch {
-    fail("Program identify.s did not load. Check your connection, then press Run again.");
+    if (my === turn) fail("A file did not load. Check your connection, then press Run again.");
     return;
   }
-  const mine = race;
-  post({ source, choice: c, bytes }, (m) => mine === race && hear(m));
+  if (my !== turn) return;
+  loading.tell("program");
+  if (record) c = paced(c, record);
+  // told holds how many words were back at which clock
+  const mine = race = { choice: c, device, record, trace: new Trace(plan), name: null, told: [], result: null, era: 0, listed: 0, rounds: 0, rows: [] };
+  post({ source, choice: c, bytes, record }, (m) => mine === race && hear(m));
 }
 
 function hear(m) {
-  const { trace, words } = race;
+  const { trace } = race;
   loading.tell("chip");
   if (m.error) return fail(m.error);
-  if (m.word !== undefined) words.push(m);
+  if (m.name) race.name = m.name;
+  if (m.name && race.record) race.choice.told = m.wire;
+  if (m.words) race.told.push(m);
   if (m.trace) {
     trace.add(m.trace);
     const now = performance.now();
@@ -193,6 +226,7 @@ function refresh() {
     if (!race) return;
     const { trace } = race;
     waves.roles = roles(said());
+    waves.queue(); // a picture before this one may lack these
     showVerdict();
     showBytes();
     showLog();
@@ -205,26 +239,25 @@ const won = () => race.trace.winner && waves.head >= race.trace.winner.won;
 
 // what chip reported, once time cursor is past it
 function said() {
-  const [round, copy] = race.words, { settled } = race.trace;
-  return copy && settled !== null && waves.head >= settled ? guess(round.word, copy.word) : null;
+  const { settled } = race.trace;
+  return settled !== null && waves.head >= settled ? race.name : null;
 }
 
 function showVerdict() {
-  const { trace, choice: c, result } = race;
-  const mine = said(), first = trace.winner && guess(trace.winner.round.y, trace.winner.copy);
+  const { trace, choice: c, result, record } = race;
+  const mine = said(), typed = !record && MOST[c.kind];
   let text, more = "";
   if (mine) {
     text = `Our chip found ${long(mine)}`;
-    if (!sameGuess(mine, first)) more = `${first.baud} baud fits too, and our chip keeps a slower one.`;
-    if (!sameGuess(mine, truth(c))) more = `Your device was ${long(truth(c))}, so try a more varied message.`;
-  } else if (result && !result.verdict) {
+    if (!sameGuess(mine, truth(c))) more = `Your device was ${long(truth(c))}${typed ? ", so try a more varied message" : ""}.`;
+  } else if (result && !result.name) {
     text = "No guess fits";
-    more = "Type a longer message, then press Run.";
+    more = typed ? "Type a longer message, then press Run." : "Press Run to try again.";
   } else if (won()) {
     text = "One guess left";
   } else {
     const round = trace.rounds.findLast((r) => r.start <= waves.head);
-    const left = trace.lanes.flat().filter((l) => l.round === round && !spare(l) && l.end > waves.head).length;
+    const left = new Set(trace.lanes.flat().filter((l) => l.round === round && !spare(l) && l.end > waves.head).map(name)).size; // copies of one guess count once
     text = round ? `${left} ${left === 1 ? "guess" : "guesses"} left` : "Recording four wires";
   }
   if ($("verdict").textContent !== text) $("verdict").textContent = text;
@@ -232,33 +265,41 @@ function showVerdict() {
 }
 
 function showBytes() {
-  const { words, result, choice: { kind } } = race;
-  const heard = words.slice(2).filter((w) => w.clock <= waves.head);
-  const list = $("bytes");
+  const { told, trace, result, choice: { kind } } = race;
+  const { words, letters } = said() && told.findLast((m) => m.clock <= waves.head) || { words: [], letters: [] };
+  const heard = cells(kind, words, letters), list = $("bytes");
   if (list.childElementCount !== heard.length || !heard.length) {
-    list.replaceChildren(...heard.map(({ word }) => {
-      const b = kind === "i2c" ? word >> 1 & 255 : word & 255;
-      const char = b > 32 && b < 127 ? String.fromCharCode(b) : "\u00a0";
-      return make("li", {}, make("span", { textContent: char }), b.toString(16).toUpperCase().padStart(2, "0"));
-    }));
+    const some = heard.some(([, letter]) => letter); // room for letters only if a device sends any
+    list.replaceChildren(...heard.map(([hex, letter]) => make("li", {}, ...(some ? [make("span", { textContent: letter.trim() || "\u00a0" })] : []), hex)));
   }
   let text = race.more;
   if (said() && result) {
-    const same = result.sent.every((w, i) => w === result.got[i]);
-    text = `${heard.length} of ${result.sent.length} bytes read, ${same ? "each as sent" : "some differ"}. ${text}`;
+    const all = cells(kind, result.sent).length, what = kind === "jtag" || kind === "swd" ? "number" : "byte";
+    text = `${heard.length} of ${all} ${what}${all > 1 ? "s" : ""} read${result.whole ? all > 1 ? ", each as sent" : ", as sent" : ""}. ${text}`;
+    if (race.record && heard.length === all) text = `${meaning(race.device, words, letters)} ${text}`.trim();
+    // told words begin at our newest mark, so if nothing else came back this message left before our chip found this device
+    if (result.whole && result.got.length === result.sent.length) {
+      const first = result.starts.find((clock) => clock > trace.marked);
+      if (first < trace.settled) text = `${text.trim()} Our tape kept a first ${what} for ${time(trace.settled - first, 2)}, until our chip found this device.`;
+    }
   }
   if ($("count").textContent !== text) $("count").textContent = text;
 }
 
 // ---- removed guesses ----
 function showLog() {
-  const { trace, rows: list } = race;
+  const { trace } = race;
+  if (race.era !== trace.era) { // silence so far, so a run begins anew
+    Object.assign(race, { era: trace.era, listed: 0, rounds: 0, rows: [] });
+    $("log").replaceChildren();
+  }
+  const { rows: list } = race;
   for (; race.listed < trace.ends.length; race.listed++) {
     const life = trace.ends[race.listed];
     if (spare(life)) continue;
     if (life.round.n >= race.rounds) {
       race.rounds = life.round.n + 1;
-      $("log").append(make("li", { className: "round", textContent: `Round ${life.round.n + 1} ${roundTitle(life.round.y)}` }));
+      $("log").append(make("li", { className: "round", textContent: `Round ${life.round.n + 1} ${life.round.title}` }));
     }
     const button = make("button", { type: "button", onclick: () => pick(life) },
       make("span", { textContent: time(life.end - waves.zero) }), make("span", { textContent: name(life) }),
@@ -320,8 +361,8 @@ function whole() {
 }
 
 function page(by) {
+  if (!race?.trace.rounds.length) return;
   const { rounds, clock, settled } = race.trace;
-  if (!rounds.length) return;
   stopPlay();
   seat = seat === null ? (by > 0 ? 0 : rounds.length - 1) : Math.min(rounds.length - 1, Math.max(0, seat + by));
   const { start: from, end } = rounds[seat];
@@ -360,30 +401,32 @@ function stopPlay() {
 }
 
 // ---- wiring ----
-function view(which) {
-  for (const id of ["race", "programs"]) $(id).hidden = id !== which;
+function view(which, link) {
+  for (const id of ["race", "programs", "invent"]) $(id).hidden = id !== which;
   for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", b.dataset.view === which);
-  if (which === "programs") openPrograms().then(() => ["program", "chip"].forEach((part) => loading.tell(part)));
+  if (which === "invent") openInvent(link);
+  else if (which === "programs") openPrograms().then(() => ["program", "chip"].forEach((part) => loading.tell(part)));
   else if (!race) start();
 }
 
 form.addEventListener("submit", (e) => {
   e.preventDefault();
   if ($("run").textContent === "Run") {
-    toLink(choice());
+    toLink();
     return start();
   }
+  turn++;
   cancel();
   fail("You stopped it. Press Run to start again.");
 });
 form.addEventListener("input", (e) => {
   field.message.setCustomValidity("");
-  if (e.target.dataset.wires && e.target !== field.wire) swap(e.target);
+  if (e.target.dataset.wires) swap(e.target);
   if (e.target === field.kind) showKind();
 });
 $("random").onclick = () => {
   randomize();
-  toLink(choice());
+  toLink();
   start();
 };
 $("play").onclick = play;
@@ -395,12 +438,17 @@ $("head").oninput = () => {
 };
 steer(waves, { moved: (clock) => (stopPlay(), move(clock)), picked: pick, page });
 for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => {
-  if (b.dataset.view === "programs") history.replaceState(null, "", "#view=programs");
-  else toLink(choice());
+  if (b.dataset.view === "race") toLink();
+  else history.replaceState(null, "", `#view=${b.dataset.view}`);
   view(b.dataset.view);
 };
 
 fill();
 loading.way({ "core.wasm": 3, program: 1, chip: 2 });
+// our loading board stands in 3D, though nothing else here does
+const gl = context(document.createElement("canvas"), true), { night, scroll: [first] } = shots(isTall(innerWidth / innerHeight));
+gl?.getExtension("WEBGL_lose_context")?.loseContext();
+if (gl) loading.build(night ?? first, true);
+else loading.flat();
 fromLink();
 addEventListener("hashchange", fromLink);
