@@ -291,3 +291,46 @@ let create ~id scope (i : _ I.t) : _ O.t =
   in
   let will_owe = stuffs &: (sends |: receives) &: (equal_bits ==: mode.stuff) in
   let is_stuffed = mux2 takes_bit owes stuffed.value in
+  (* claims *)
+  let claim_fails =
+    let wrong_stuffing = ~:sends &: takes_bit &: owes &: (bit_in <>: stuffed_bit) in
+    let claim =
+      Isa.Claim.Of_signal.match_
+        event.claim
+        [ Nothing, gnd
+        ; Is_low, level
+        ; Is_high, ~:level
+        ; Is_out, level <>: line_out
+        ; Is_match, bit_in <>: bit_out
+        ; Is_same, level <>: line.last_get
+        ; Is_flip, level ==: line.last_get
+        ; Is_pair, level ==: mux2 passed ck_before ck
+        ]
+    in
+    claim |: wrong_stuffing
+  in
+  let guarded = guard.on &: (level_of guard.wire ==: guard.level) in
+  let limited = mode.limit &: on_edge in
+  (* a deadline is over, so no edge counts *)
+  let stale = limited &: is_overdue in
+  let misses = (limited &: is_due &: ~:fires) |: stale in
+  (* same on an edge must hold all the way there *)
+  let moved =
+    on_edge
+    &: Isa.Claim.Of_signal.is event.claim Is_same
+    &: (level <>: line.last_get)
+  in
+  let port_fails = run.value &: (guarded |: misses |: moved |: (fires &: claim_fails)) in
+  let goes = run.value &: fires &: ~:claim_fails &: ~:guarded &: ~:stale in
+  let instruction_fails = execute.valid &: execute.claim_fails in
+  let refute = alive.value &: (port_fails |: instruction_fails) in
+  let stays = refute &: ~:(i.die) in
+  (* last of a family where every guess was wrong *)
+  let fell = stays &: ~:(i.solo) in
+  (* next position *)
+  let round_ends = on_b.value |: ~:has_b in
+  let moves_bit = ~:is_stuffed &: any_bit_set left.value in
+  let left_after = left.value -: uextend moves_bit ~width:5 in
+  let word_ends = round_ends &: no_bits_set left_after &: ~:will_owe in
+  let ends = word_ends &: ~:(stream.value &: (~:sends |: io_is Out)) in
+  let starts = execute.valid &: execute.starts in
