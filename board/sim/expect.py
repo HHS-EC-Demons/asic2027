@@ -24,7 +24,6 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, ".."))
-import cases  # noqa: E402
 import checks  # noqa: E402
 import line  # noqa: E402
 import lottery  # noqa: E402
@@ -174,8 +173,8 @@ def key(row):
 
 def close(row):
     """whether changes less than 2 clocks apart lie before an end of a case, which our player moves apart"""
-    at, *_ = cases.case({"ethernet": "eth"}.get(row["kind"], row["kind"]), int(row["seed"]), row["start"] != "rest",
-                        row["free"] == "noise", 40, int(row["seed"]) % 2)
+    at, *_ = lottery.cases.case({"ethernet": "eth"}.get(row["kind"], row["kind"]), int(row["seed"]), row["start"] != "rest",
+                                row["free"] == "noise", 40, int(row["seed"]) % 2)
     end, last = lottery.made([row])[0].clocks - lottery.FIRST, (-9, at[0][1] & 15)
     for clock, level in at:
         if clock < end and level & 15 != last[1]:
