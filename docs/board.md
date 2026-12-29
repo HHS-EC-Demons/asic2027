@@ -2,7 +2,11 @@
 
 `board/` builds our unchanged chip with all 14 slots for three FPGA boards. One file per board holds a bitstream, our programs and a script, which loads this chip, runs up to 31 physical checks, saves a raw log, draws recorded levels with decoded bytes and prints one table. Four lamps on each board show every name and digit in binary, highest bit left on an Acorn, with 1 to 9 for `uart`, `spi`, `i2c`, `usb`, `ethernet`, `jtag`, `swd`, `ps2` and `can`, or 0 for no name, and with 10 for a drawing which is no digit and 15 for no answer.
 
-Our chip first ran on hardware on December 29, 2026, at 60 MHz on a public Acorn, where 14 of 30 checks passed, 4 failed, 1 hung, 4 never started and 7 had no part there, as our [raw log](bench/bench_acorn_20261229_053534.log) shows. [Causes and repairs](#first-run-on-hardware) of all misses are known, but only a second run can prove these repairs on hardware. Other results on this page come from simulation, and line 1 of each raw log says HARDWARE or SIMULATION. Before a simulation starts, [`readback.py`](../board/sim/readback.py) turns each finished bitstream back into a circuit, bit by bit with [prjxray's database](https://github.com/openXC7/prjxray-db), so our checks run on exactly those bits a board gets.
+Our chip ran on hardware twice on December 29, 2026, at 60 MHz on public Acorn boards. Our second run passed 18 of 23 checks, and 8 more had no part there. [Causes and repairs](#runs-on-hardware) of all misses are known. Line 1 of each raw log says HARDWARE or SIMULATION. Before a simulation starts, [`readback.py`](../board/sim/readback.py) turns each finished bitstream back into a circuit, bit by bit with [prjxray's database](https://github.com/openXC7/prjxray-db), so our checks run on exactly those bits a board gets.
+
+![14 drawings as our second board got these over a serial wire, each above a camera picture of four lamps and an answer of our chip, all 14 right](bench/digits_20261229_100639.svg)
+
+Our chip on a real board named these 14 drawings. Our script showed each answer on four lamps, and a public camera of [fpgas.online](https://welland.fpgas.online/fpgas/) filmed these lamps. All 85 numbers in its pictures equal our [raw log](bench/bench_acorn_20261229_100639.log). In this run dark lamps counted, as 1, 2, 4 and 8 from left to right, and since then lit lamps count and our highest bit is left.
 
 ```mermaid
 flowchart LR
@@ -16,7 +20,7 @@ flowchart LR
   wires <-->|GPIO| pc
 ```
 
-![Levels of four programs of our chip on a real Acorn on December 29, 2026, with bytes decoded from these levels](bench/bench_acorn_20261229_053534.svg)
+![Levels of our chip on a real Acorn in our second run, three times by a recorder inside this FPGA and once by a Raspberry Pi, with bytes decoded from these levels](bench/bench_acorn_20261229_100639.svg)
 
 | Board | FPGA | Our clock | Highest clock in its timing report | LUTs used | Set bits read back, all with a known meaning | Free wires |
 |---|---|---|---|---|---|---|
@@ -32,11 +36,11 @@ All 136 pins in our pin lists match lists by [Digilent](https://github.com/Digil
 
 ## Run on a public board
 
-[fpgas.online](https://docs.fpgas.online/en/latest/) lends boards for free, with no account and no booking. [Adelaide](https://welland.fpgas.online/fpgas/) lists five Acorn cards. [Chicago](https://ps1.fpgas.online/fpgas/) lists Arty boards, but no camera of a live Arty was found there on December 28, 2026.
+[fpgas.online](https://docs.fpgas.online/en/latest/) lends boards for free, with no account and no booking. Its site [welland](https://welland.fpgas.online/fpgas/) lists five Acorn cards, and [ps1](https://ps1.fpgas.online/fpgas/) lists Arty boards.
 
 | Step | What to do | Minutes |
 |---|---|---|
-| 1 | Get `bench_acorn` for Adelaide from [run 52482304053](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52482304053) or `bench_arty` for Chicago from [run 52480414499](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52480414499), which needs a GitHub login, and unzip this artifact | 1 |
+| 1 | Get `bench_acorn` for welland from [run 52482304053](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52482304053) or `bench_arty` for ps1 from [run 52480414499](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52480414499), which needs a GitHub login, and unzip this artifact | 1 |
 | 2 | Open a board nobody else uses, press upload and choose `bench_acorn.pyz` or `bench_arty.pyz` | 1 |
 | 3 | Type one line from below in its terminal, and read a table at its end | 5 on an Acorn, 3 on an Arty |
 | 4 | Copy a raw log to your own computer with one more line, where port and password stand under Accessing directly on a board page | 1 |
@@ -102,41 +106,41 @@ python3 bench_basys3.pyz --find
 
 `--list` prints a fixed rule for each check, and a failed check stays in its raw log. Simulated results come from circuits read back from our bitstreams, first from an Acorn at 60 MHz in [run 52482304053](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52482304053), whose bitstream equals our one on hardware, and else from an Arty or a Basys 3 at 30 MHz in [run 52480414499](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52480414499), where flash, Ethernet part, Raspberry Pi and laptop are models.
 
-| Check | What a pass means | Result on a read back circuit | Result on an Acorn on December 29, 2026 |
+| Check | What a pass means | Result on a read back circuit | Result of our second run on an Acorn |
 |---|---|---|---|
-| `who` | our bitstream runs, with 14 slots and a commit of its own source | 14 slots | 14 slots |
-| `clock` | our clock generator makes its rate within 1% | 1.0000 s | 1.0001 s |
+| `who` | our bitstream runs, with 14 slots and a commit of its own source | 14 slots | 14 slots at 60 MHz, commit 356d6831 |
+| `clock` | our clock generator makes its rate within 1% | 1.0000 s | 1.0000 s |
 | `memory` | all 1,535 words of our memories keep random bits | 0 words wrong | 0 words wrong |
 | `wires` | each wire ends where its bench says | 24 pins and 21 GPIO follow, JC1 and JC2 crossed | 2 pins and 2 GPIO follow |
-| `loop` | `uart_tx` and `uart_rx` talk over a real wire | 0 bytes wrong, over a wire from JA1 to JB1 | 0 bytes wrong, over one pin |
-| `edges` | edges of `uart_tx` and `spi_ctrl` leave on their exact clocks, by a recorder inside this FPGA | 92 serial and 256 SPI edges, none off | 104 serial and 256 SPI edges, none off |
-| `pads` | a pin of this FPGA delays rises and falls by at most 1 clock against each other | rises 1 clock apart, falls 0 clocks apart | newer than this run |
+| `loop` | `uart_tx` and `uart_rx` talk over a real wire | 0 bytes wrong, over a wire from JA1 to JB1 | 0 bytes wrong, over one pin of this board, no wire found |
+| `edges` | edges of `uart_tx` and `spi_ctrl` leave on their exact clocks, by a recorder inside this FPGA | 92 serial and 256 SPI edges, none off | 80 serial and 256 SPI edges, none off |
+| `pads` | a pin of this FPGA delays rises and falls by at most 1 clock against each other | rises 1 clock apart, falls 0 clocks apart | rises 1 clock apart, falls 1 clock apart |
 | `reply` | `flash_guess` answers a status command in 6 clocks at 60 MHz, where `flash_plain` takes 24 | 6 clocks or 100 ns, flash_plain 24 clocks or 400 ns | 6 clocks or 100 ns, flash_plain 24 clocks or 400 ns |
 | `serial` | a serial chip with a clock of its own swaps bytes with our chip at 6 rates up to 921,600 baud | 0 bytes wrong | 0 bytes wrong |
 | `formats` | 7 and 8 data bits, both parities and 2 stop bits work with this serial chip | 5 formats, 0 bytes wrong | 5 formats, 0 bytes wrong |
 | `rate` | `uart_guess` finds an unknown baud rate of a real sender | 8 of 8 rates right | 8 of 8 rates right |
 | `flash` | `spi_ctrl` reads id and data of a real flash | spansion, id 010219, 64 bytes read | spansion, id 010219, 64 bytes read |
-| `silent` | `probe` finds a real flash which never speaks first, on wires in random order, and names each wire | spansion flash found 1 of 1 times, id 010219 | spansion flash 010219 found 4 of 4 times |
+| `silent` | `probe` finds a real flash which never speaks first, on wires in random order, and names each wire | spansion flash found 1 of 1 times, id 010219 | spansion flash found 4 of 4 times, id 010219 |
 | `phy` | `mdio_ctrl` reads both ids of a real Ethernet part | address 1, id 2000 5c90 | no such part |
 | `usb` | a laptop takes `usb_kbd` for a keyboard, and turns its light on and off | found, light went on and off | no such part |
 | `ps2` | `ps2_host` talks with a real keyboard | echo right, 4 light commands taken | no such part |
-| `i2c` | `i2c_regs` answers an I2C controller of a Raspberry Pi | 0 of 10 wrong at 100 kHz | 0 of 100 wrong at 100 kHz |
-| `eeprom` | `i2c_eeprom` keeps an image which a Raspberry Pi writes in pages | 24 bytes equal, busy 5 times | 256 bytes equal, busy 191 times |
+| `i2c` | `i2c_regs` answers an I2C controller of a Raspberry Pi | 0 of 10 wrong at 100 kHz | failed, 1 wrong |
+| `eeprom` | `i2c_eeprom` keeps an image which a Raspberry Pi writes in pages | 24 bytes equal, busy 5 times | failed, image differs |
 | `spi` | `spi_regs` answers an SPI controller of a Raspberry Pi | 0 of 8 frames wrong | no such wires |
 | `flash-copy` | `flash_guess` works as a flash of a Raspberry Pi | id 010215, 32 bytes equal by two read commands | no such wires |
 | `jtag` | OpenOCD, a stock debugger, finds `jtag_tap` | id 0x4ba09477 | no such wires |
-| `names` | `identify` names unknown senders with wires and rate | uart 8 of 8, spi 4 of 4, i2c 4 of 4 | failed, no name for its first sender |
-| `nine` | `nine` names real talk of a serial chip, a flash and a Raspberry Pi on wires in random order, and tells each word | serial 3 of 3, slow serial 1 of 1, flash 2 of 2, Raspberry Pi 1 of 1 | failed, serial 12 of 12, slow serial 2 of 3, flash 4 of 4 |
-| `played` | `nine` names all nine contest protocols, whose levels this FPGA plays on its own pins | 36 of 36 senders of 9 protocols | failed, 34 of 36 senders |
+| `names` | `identify` names unknown senders with wires and rate | uart 8 of 8, spi 4 of 4, i2c 4 of 4 | uart 8 of 8, i2c 8 of 8 |
+| `nine` | `nine` names real talk of a serial chip, a flash and a Raspberry Pi on wires in random order, and tells each word | serial 3 of 3, slow serial 1 of 1, flash 2 of 2, Raspberry Pi 1 of 1 | serial 12 of 12, slow serial 3 of 3, flash 4 of 4 |
+| `played` | `nine` names all nine contest protocols, whose levels this FPGA plays on its own pins | 36 of 36 senders of 9 protocols | can 4 of 4, ethernet 4 of 4, i2c 4 of 4, jtag 4 of 4, ps2 4 of 4, spi 4 of 4, swd 4 of 4, uart 4 of 4, usb 4 of 4 |
 | `listen` | `identify` names and reads talk between a Raspberry Pi and a real flash | flash id 012018, 16 bytes heard right | no such wires |
-| `digits` | `number` names drawn digits which arrive by serial line | 14 of 14 right | failed, 6 of 14 right |
-| `capture` | a Raspberry Pi decodes bytes of our chip from edges on a wire | 32 bytes decoded, a serial bit takes 104.167 us | hung |
-| `swd` | OpenOCD finds `swd_target` | not simulated | never started |
-| `linux-eeprom` | Linux driver `at24` takes `i2c_eeprom` for a 24c02 and writes 32 bytes | not simulated | never started |
-| `linux-1wire` | Linux driver `w1_therm` reads 21.5 degrees from `ds18b20` | not simulated | never started |
-| `linux-dht` | Linux driver `dht11` reads 21.5 degrees from `dht22_sensor` | not simulated | never started |
+| `digits` | `number` names drawn digits which arrive by serial line | 14 of 14 right | drawings 14 of 14 |
+| `capture` | a Raspberry Pi decodes bytes of our chip from edges on a wire | 32 bytes decoded, a serial bit takes 104.167 us | failed, SPI bytes differ |
+| `swd` | OpenOCD finds `swd_target` | not simulated | no such wires |
+| `linux-eeprom` | Linux driver `at24` takes `i2c_eeprom` for a 24c02 and writes 32 bytes | not simulated | failed, bytes differ |
+| `linux-1wire` | Linux driver `w1_therm` reads 21.5 degrees from `ds18b20` | not simulated | failed, read [b'85000\n', b'21500\n', b'21500\n'] |
+| `linux-dht` | Linux driver `dht11` reads 21.5 degrees from `dht22_sensor` | not simulated | 21.5 degrees, 45.3 percent |
 
-A check without its part is skipped. So `phy` needs an Arty, `ps2` a Basys 3, `usb` one of both, `i2c`, `eeprom`, `capture`, `linux-eeprom`, `linux-1wire` and `linux-dht` a Raspberry Pi on our wires, and `spi`, `flash-copy`, `jtag`, `listen` and `swd` an Arty in Chicago.
+A check without its part is skipped. So `phy` needs an Arty, `ps2` a Basys 3, `usb` one of both, `i2c`, `eeprom`, `capture`, `linux-eeprom`, `linux-1wire` and `linux-dht` a Raspberry Pi on our wires, and `spi`, `flash-copy`, `jtag`, `listen` and `swd` an Arty at ps1.
 
 ## First run on hardware
 
