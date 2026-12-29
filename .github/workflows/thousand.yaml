@@ -92,8 +92,8 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           pattern: logs*
-      - run: python3 -B board/sim/thousand.py table pair.csv logs*/*.log
-      - run: cat pair.csv
+      - run: python3 -B board/sim/thousand.py table played.csv logs*/*.log
+      - run: cat played.csv
         if: always()
       - run: |
           if [ -f board/later.txt ]; then

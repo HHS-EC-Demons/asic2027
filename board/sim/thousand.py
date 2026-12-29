@@ -4,20 +4,18 @@
 usage thousand.py PART PARTS SEED [DRAW] plays one share with a process for each core and leaves its logs in logs, DRAW is
 randomness of a later round, whose protocols then play in place of our old ones, and only after a board has played these
 usage thousand.py look plays one protocol, so a compiler learns which branches count
-usage thousand.py pace writes all programs and tells how long this computer needed
-usage thousand.py table pair.csv log ... writes verdicts of all logs, and compares these with verdicts we had before
+usage thousand.py foretell pair.csv writes what our compiler says of each protocol before any play, and how long this took
+usage thousand.py table played.csv log ... writes verdicts of all logs, and compares these with what our compiler foretold
 usage thousand.py compare board.log log ... compares each verdict of a board with that of our simulation
 """
 
 import collections
 import csv
 import os
-import random
 import re
 import subprocess
 import sys
 import time
-import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BOARD = os.path.join(HERE, "..")
@@ -56,16 +54,22 @@ def play(part, parts, seed, draw=None):
     return max(run.returncode for run in runs)
 
 
-def pace():
-    """time for both programs of each protocol on this computer"""
-    text, begin, stopped = pair.protocols(checks.asset("invented/draw.py"), pair.SEED)[0], time.time(), 0
-    nobody = types.SimpleNamespace(port=types.SimpleNamespace(gap=0.05), sides=(None, None))
-    for i in range(pair.DRAWN):
-        try:
-            pair.Talk(nobody, text(i), random.Random(i), i % 2)
-        except pair.Limit:
-            stopped += 1
-    print(f"{time.time() - begin:.1f} s for 1,000 protocols, {stopped} stopped")
+def write(path, rows):
+    with open(path, "w", newline="") as f:
+        out = csv.writer(f, lineterminator="\n")
+        out.writerow(pair.Row._fields)
+        out.writerows(rows)
+
+
+def foretell(path):
+    """a row for each protocol from our compiler alone, and time this computer needs for both programs of each"""
+    text, begin = pair.protocols(checks.asset("invented/draw.py"), pair.SEED)[0], time.time()
+    rows = [pair.foretold(n, text(n)) for n in range(pair.DRAWN)]
+    took, was = time.time() - begin, pair.rows(checks.asset("pair.csv").decode())
+    write(path, rows)
+    count, same = collections.Counter(r.verdict for r in rows), sum(was.get(int(r.number)) == r for r in rows)
+    print(f"{took:.1f} s for 1,000 protocols, {count['works']} have both programs and {count[pair.STOPPED]} stop, {same:,} rows are as in pair.csv")
+    return int(same != len(rows))
 
 
 def read(names):
@@ -131,20 +135,17 @@ def table(path, names):
     both, look, seen, took, seeds = read(names)
     draw = "new " if both["new "] else ""
     rows, was = both[draw], {} if draw else pair.rows(checks.asset("pair.csv").decode())
-    with open(path, "w", newline="") as f:
-        out = csv.writer(f, lineterminator="\n")
-        out.writerow(pair.Row._fields)
-        out.writerows(rows[n] for n in sorted(rows))
+    write(path, [rows[n] for n in sorted(rows)])
     count = collections.Counter((r.code, r.verdict, r.levels) for r in rows.values())
     print(f"{len(rows):,} protocols", *(f"{code} {verdict}, levels {levels}, {n}" for (code, verdict, levels), n in sorted(count.items())), sep="\n")
-    text = pair.protocols(checks.asset("invented/draw.py"), seeds[draw])[0]
+    text = pair.protocols(checks.asset("invented/draw.py"), seeds.get(draw, pair.SEED))[0]
     for line in look:
         print(line[:600])
         if " wrong word and then " in line:
             print("   ", missed(text(int(re.search(r"\] (?:new )?(\d+) ", line)[1])), line))
     print(dict(seen), f"and {took[draw] / 60:.2f} minutes on clocks of a board, without time a computer beside it needs")
     other = [n for n in rows if n in was and was[n] != rows[n]]
-    print(len(was), "verdicts we had,", len(other), "other ones now", *other[:40])
+    print(len(was), "rows foretold by our compiler,", len(other), "other ones now", *other[:40])
     return int(len(rows) != pair.DRAWN or bool(was and other))
 
 
@@ -168,8 +169,8 @@ def main():
         run = bench([952, 294], 1, f"{BOARD}/build/plain/look.log")
         print(run.communicate()[0])
         return run.returncode not in (0, 1)
-    if what == "pace":
-        return pace()
+    if what == "foretell":
+        return foretell(more[0])
     if what in ("table", "compare"):
         return (table if what == "table" else compare)(more[0], more[1:])
     return play(int(what), *more)
