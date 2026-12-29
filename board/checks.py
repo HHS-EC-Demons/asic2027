@@ -454,6 +454,29 @@ def edges(r):
     return f"{len(moves)} serial and {len(rise) + len(fall)} SPI edges, none off"
 
 
+@check("pads", "levels which leave this fpga on one clock for four of its pins come back within 1 clock of each other, 16 rises and 16 falls")
+def pads(r):
+    b, pins, apart = r.b, r.four(), {}
+    r.fresh()
+    b.play(bytes([0, 0, 32]))
+    for i, pin in enumerate(pins):
+        b.show(pin, f"play{i}")
+        b.hear(f"uio{i}", pin)
+    b.record()
+    b.play(b"".join((40 << 4 | level).to_bytes(3, "big") for level in [15, 0] * 16))
+    r.port.sleep(r.few(0.01, 0.0001))
+    seen = b.recorded()
+    r.log("pads clocks and levels", trace([(t, v & 15) for t, v in seen]))
+    for up, name in ((1, "rises"), (0, "falls")):
+        at = [[t for (_, u), (t, v) in zip(seen, seen[1:]) if (u ^ v) >> i & 1 and v >> i & 1 == up] for i in range(4)]
+        need([len(a) for a in at] == [16] * 4, f"{[len(a) for a in at]} {name} came of 16")
+        late = [[t - min(ts) for t in ts] for ts in zip(*at)]       # clocks of each wire after a first one
+        r.log("pads", name, "clocks of each wire after a first one", late)
+        apart[name] = max(map(max, late))
+    need(max(apart.values()) <= 1, f"{apart} clocks apart")
+    return ", ".join(f"{name} {n} clock{'s' * (n != 1)} apart" for name, n in apart.items())
+
+
 def answers(seen):
     """for each frame, clocks from edge that ends its first byte to a next change of our chip's answer"""
     out, n, end, was = [], 0, None, seen[0][1]
