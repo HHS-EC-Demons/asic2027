@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0
 
+import itertools
 import random
 
 import cocotb
 
 import uart
-from chip import asm, fresh
+from chip import GATES, asm, fresh
+from compare import Bench, Case, on_rtl, replay
 
 
 def lasted(word):
@@ -241,3 +243,32 @@ again:  do 1 { edge: get }
     assert (await c.status())["alive"] == 0
     for at in 64, 128:
         assert (await c.read(at + 1, 60))[::-1] == sent[:-1]
+
+
+@cocotb.test(skip=GATES)
+@cocotb.parametrize(speed=[2, 8])
+async def levels_in_play(dut, speed):
+    """a burst right behind another sees changes of this very moment, as a model with our chip's own steps says"""
+    b = Bench(dut)
+    await b.start()
+    prog = asm.assemble(f"""
+        wire in=tape0
+        mode tape
+        mov p, 1500
+        mark ui0
+        do 1 {{ p: }}
+        rewind {speed}
+        mov p, 17
+        mov z, 30
+loop:   do 1 {{ p: }}
+        do 1 now {{ now: get }}
+        st io, [z]
+        dec z, loop
+        halt
+""")
+    edges = itertools.accumulate([40] + [1, 2, 3, 7, 12, 20, 2, 12, 5] * 7)
+    case = Case(prog, [(k, 8, i + 1 & 1) for i, k in enumerate(edges)], end=5000, mem=[(1, 30)])
+    rtl = await on_rtl(b, case)
+    assert 8 < sum(rtl.mem.values()) < 22
+    off = replay(rtl, case)[1]
+    assert not off, off[:3]
