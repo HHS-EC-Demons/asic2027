@@ -38,11 +38,11 @@ def bit(bus, i):
 
 
 def layout():
-    """ns from a clock edge to a fall and a rise of each pin, added up from delays of our layout"""
+    """ns from a clock edge to a rise and a fall of each pin by one way or two, added up from delays of our layout"""
     if not os.environ.get("CORNER"):
         return {}
-    lines = [line.split(",") for line in pathlib.Path(__file__).with_name("pins.csv").read_text().split()]
-    return {(pin, level): float(t) for pin, rise, fall in lines for level, t in ((1, rise), (0, fall))}
+    lines = [line.split(",") for line in pathlib.Path(__file__).with_name("pins.csv").read_text().splitlines()]
+    return {(pin, level): [float(t) for t in ts.split()] for pin, rise, fall in lines for level, ts in ((1, rise), (0, fall))}
 
 
 @cocotb.test()
@@ -73,7 +73,7 @@ async def pins_after_a_clock(dut, odd):
             ns = (t - edge) % CLK_PS / 1000
             took.setdefault(pin.split("[")[0], []).append(ns)
             if (pin, level) in want:
-                off.append((abs(ns - want[pin, level]), pin))
+                off.append((min(abs(ns - t) for t in want[pin, level]), pin))
             elif want and pin not in lost:
                 lost.append(pin)
     for bus, ns in took.items():
@@ -83,7 +83,7 @@ async def pins_after_a_clock(dut, odd):
         most, pin = max(off)
         dut._log.info(f"SUMS {len(lines) - len(lost)} pins, {len(off)} edges at most {most:.3f} ns from delays of our layout added up, "
                       f"worst {pin}, no sum for {' '.join(lost) or 'none'}")
-        assert most < 0.05, "a delay of our layout got lost"
+        assert most < 0.005, "a delay of our layout got lost"
         assert not lost, "a pin has no sum"
 
 
