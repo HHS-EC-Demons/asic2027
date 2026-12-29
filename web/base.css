@@ -80,11 +80,11 @@ noscript { position: fixed; left: var(--edge); bottom: var(--edge); font-weight:
     mask-composite: add, intersect;
   }
 }
-#load canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100lvh; transition: opacity 0.16s linear; }
-/* our last grains thin out over our 3D board, which looks nearly alike */
+#load canvas { position: fixed; left: 0; top: 0; width: 100%; height: 100lvh; cursor: inherit; transition: opacity 0.16s linear; }
+/* our last grains thin out over our 3D board, which looks nearly alike, and from a page without 3D our board leaves in grains */
 #load.last { display: block; position: fixed; z-index: 1; pointer-events: none; }
 #load.last > :not(canvas) { display: none; }
-#load.last canvas { opacity: 0; }
+.live #load.last canvas { opacity: 0; }
 /* our next lamp blinks until another file is here */
 #load:not(.full) i, #load:not(.full) i::before { animation: blink 0.5s ease-in-out infinite alternate; }
 @keyframes blink { to { translate: calc(var(--lamp) * 100% * var(--across) * var(--side)) calc(var(--lamp) * 100% * var(--down) * var(--side)); } }

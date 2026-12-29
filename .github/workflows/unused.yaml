@@ -1,0 +1,29 @@
+name: unused
+
+# proves when levels in registers do not matter
+on:
+  push:
+    branches: [unused]
+    paths:
+      - .github/workflows/unused.yaml
+      - formal/unused.py
+  workflow_dispatch:
+
+concurrency:
+  group: unused-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prove:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python3 formal/unused.py ${{ matrix.part }} 8

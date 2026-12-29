@@ -7,6 +7,8 @@ import cocotb
 from cocotb.triggers import Timer
 from cocotb.utils import get_sim_time
 
+from chip import SETTLE
+
 HALF = 500_000
 
 
@@ -47,7 +49,7 @@ class Bus:
         while True:
             await self.chip.dut.uo_out.value_change
             now = get_sim_time("ps")
-            await Timer(1, "ps")
+            await Timer(SETTLE, "ps")
             v = self.chip.uo(0) - self.chip.uo(1)
             if v != self.theirs:
                 self.theirs = v

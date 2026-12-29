@@ -49,16 +49,20 @@ An SPI flash must answer right after a command ends. `flash_guess` guesses with 
 
 Each is a highest clock where 20 frames at random clock phases read back right in `test/test_flash.py`. A frame needs 250 ns from select to first clock, and miso is already driven during a dummy byte of 0B. Helper threads answer 0B without a guess, since a dummy byte leaves time. Guessing needs 1.2 us between frames, and one thread needs 0.4 us.
 
-A receiver which starts with eight rates, `uart_guess`, needs this many bits of a line at an unknown rate before one copy is left. Each cell holds a median and a worst case of five messages, from `test/test_converge.py`.
+A receiver for an unknown rate starts with eight rates and keeps one. `test/test_soon.py` sends it messages which begin with each of 256 bytes and go on with 13 random ones, fewer messages at slow rates, and counts bits from a first fall until one copy is left. For comparison, a best possible listener sees all edges at once and ends a rate as soon as no byte can fit, where each edge may lie a quarter of a bit off as in our programs. Each cell holds a median, nine in ten and a worst case.
 
-| Baud | Random bytes | English text |
-|---|---|---|
-| 921600 | 19.0, 36.0 | 24.1, 36.0 |
-| 460800 | 19.0, 30.0 | 30.0, 42.0 |
-| 230400 | 10.6, 22.6 | 22.6, 33.0 |
-| 115200 | 11.3, 22.6 | 22.6, 33.0 |
-| 57600 | 11.2, 22.6 | 16.5, 22.6 |
-| 38400 | 19.0, 27.1 | 10.2, 11.5 |
+| Baud | Messages | Best possible listener | `uart_guess` | `uart_soon` |
+|---|---|---|---|---|
+| 921600 | 256 | 2.0, 7.0, 17.0 | 24.0, 48.0, 60.0 | 2.3, 9.5, 38.0 |
+| 460800 | 256 | 10.5, 24.5, 51.5 | 14.6, 30.0, 114.0 | 10.6, 24.6, 54.0 |
+| 230400 | 128 | 12.3, 24.6, 44.6 | 14.6, 28.5, 57.0 | 14.6, 24.6, 44.6 |
+| 115200 | 128 | 12.3, 24.6, 44.6 | 14.6, 27.3, 57.0 | 14.6, 24.6, 44.6 |
+| 57600 | 32 | 10.3, 24.6, 38.6 | 16.5, 28.5, 38.6 | 16.5, 28.5, 38.6 |
+| 38400 | 32 | 6.0, 11.0, 20.0 | 11.0, 20.2, 35.0 | 11.0, 19.0, 35.0 |
+| 19200 | 16 | 6.0, 11.0, 17.0 | 6.5, 11.5, 17.5 | 6.5, 11.5, 17.5 |
+| 9600 | 8 | 4.6, 4.6, 4.6 | 4.6, 4.6, 4.6 | 4.6, 4.6, 4.6 |
+
+`uart_soon` ends a wrong guess on a first rise inside its start bit, by a guard. A spike there ends a right guess too, so `uart_guess` suits a noisy line better. With letters of English text `uart_guess` needs a median of 10.2 to 30.0 bits and at most 42.0, from five messages at each of six rates in `test/test_converge.py`.
 
 No byte is lost meanwhile, because every copy receives while its guess stands. Some short byte patterns with pauses fit two rates, and then two copies stay until a later byte tells.
 
@@ -102,6 +106,34 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | Random programs match a separate model on every clock, also beside a busy host | `test/test_fuzz.py`, `test/test_loose.py` |
 | A host's words arrive beside 14 busy threads, whatever its last frame was | `test/test_host_random.py` |
 | Finished gates equal this source for any input from any state | `formal/equal.py` |
+| Finished gates keep their answers with delays of our layout | `test/test_delays.py`, and other tests with `CORNER` set |
 | Each signal wire over a memory touches one of its pins and no other wire | `.github/stripes.py` |
 | Protocols work at their rates | `docs/protocols.md` names a test for each |
 | Outside decoders read each protocol as we do | `test/referee.py` |
+
+## Gates with delays
+
+Our layout tool writes down how long each gate and each wire takes, for slow, typical and fast silicon. `test/delays.py` puts these delays into our finished gates, and tests then run on gates which answer as late as real ones would.
+
+A simulator may leave out a delay in silence, so `test/test_delays.py` adds up delays from our clock to each output pin and compares them with times measured on 14 pins. All 1,840 edges agree at each corner.
+
+| Finished gates of run 52412428710 | slow, 1.08 V, 125 C | typical, 1.20 V, 25 C | fast, 1.32 V, -40 C |
+|---|---|---|---|
+| Clock edge to a new level on a pin | 2.5 to 3.7 ns | 1.6 to 2.3 ns | 1.0 to 1.5 ns |
+| Edge on a pin to an answer on a pin | 34.1 to 50.8 ns | 33.8 to 50.5 ns | 34.1 to 49.9 ns |
+| `flash_plain`, 9F, 05, 03, 0B | 2.84, 2.52, 4.02, 2.84 MHz | same | same |
+| `flash_guess`, 9F and 05 | 10.84 MHz | same | 11.49 MHz |
+| `flash_guess`, 03 and 0B | 5.71 and 18.31 MHz | same | same |
+| Longest delay of one gate | 6.5 ns | 3.9 ns | 2.4 ns |
+
+Host access, a UART and all flash limits passed at all three corners. At our slow one 66 more tests passed, 41 of `test_spi`, `test_i2c`, `test_jtag`, `test_swd`, `test_ps2` and `test_can` in run 52455244598, 17 of `test_usb` and `test_mil1553` in run 52463186176, and 8 of `test_eth` in run 52468194078. A USB host accepts our keyboard there, and an Ethernet peer gets its ping back.
+
+All 15 UART and SPI rates of `bench/run.py` stay as on our source there, run 52477251367. Any UART format goes out at 15 Mbaud and comes in at 7.5 Mbaud, and SPI runs at 30 MHz as a controller and answers fast reads at 18 MHz.
+
+```
+gh workflow run test.yaml -f sets=test_spi -f layout=52412428710 -f corner=slow
+```
+
+Two commands of `flash_guess` lose one step of our clock with slow and typical delays, since miso then moves within 3 ns before a rising edge, and no other limit changes.
+
+What this does not show is setup and hold, which Icarus does not check and timing analysis of our layout does. A gate with several delays between two pins keeps its longest one, or its shortest one for fast silicon, and delays of pads and of Tiny Tapeout's own wires around our tile are not inside.
