@@ -66,7 +66,7 @@ def pace():
 
 def table(path, names):
     """a row for each protocol, and all which differ from rows we had"""
-    was, rows, tail = pair.rows(checks.asset("pair.csv").decode()), {}, []
+    was, rows, tail, took, seen = pair.rows(checks.asset("pair.csv").decode()), {}, [], 0.0, collections.Counter()
     for name in names:
         with open(name) as f:
             for line in f:
@@ -76,9 +76,14 @@ def table(path, names):
                     n, code, verdict, apart, levels, noticed, planted, programs = m.groups()
                     why = line.split(" because ", 1)[1].strip() if verdict == pair.STOPPED else ""
                     rows[int(n)] = pair.Row(n, code, verdict, levels, programs.replace("none", ""), why)
+                    seen.update(noticed=int(noticed), planted=int(planted), apart=int(apart))
                     if "wrong" in (verdict, levels) or apart == "1" or noticed != planted:
                         tail.append(line.strip()[:600])
-                elif " stayed unnoticed, " in line or " damaged, " in line and ("wrong word" in line or not line.strip().endswith("right")):
+                elif m := re.search(r"these protocols took ([\d.]+) s", line):
+                    took += float(m[1])
+                elif " damaged, " in line:
+                    seen.update({"damaged": 1, "wrong words": "wrong word" in line, "and then right": line.strip().endswith("and then right")})
+                if " stayed unnoticed, " in line or " damaged, " in line and ("wrong word" in line or not line.strip().endswith("right")):
                     tail.append(line.strip()[:600])
     with open(path, "w", newline="") as f:
         out = csv.writer(f, lineterminator="\n")
@@ -87,6 +92,7 @@ def table(path, names):
     count = collections.Counter((r.code, r.verdict, r.levels) for r in rows.values())
     print(len(rows), "protocols", *(f"{code} {verdict}, levels {levels}, {n}" for (code, verdict, levels), n in sorted(count.items())), sep="\n")
     print(*tail, sep="\n")
+    print(dict(seen), f"and {took / 60:.2f} minutes on clocks of a board, without time a computer beside it needs")
     other = [n for n in rows if n in was and was[n] != rows[n]]
     print(len(was), "verdicts we had,", len(other), "other ones now", *other[:40])
     return int(len(rows) != 1000 or bool(was and other))
