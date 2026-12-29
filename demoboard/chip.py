@@ -175,6 +175,10 @@ class Chip:
     def go(self, pc=0):
         self.frame(6, words=pc.to_bytes(2, "big"))
 
+    def stop(self, threads):
+        """one bit for each"""
+        self.frame(7, words=threads.to_bytes(2, "big"))
+
     # ---- waves for uio0 to uio3, or for one wire
 
     def wave(self, words, wire=None):
