@@ -71,7 +71,8 @@ An error names a line, such as `programs/hx711.s line 12, unknown action gte`.
 ## Traps
 
 - After a wait, begin a burst with `now`, or first events are overdue and fire at once
-- A wire which only a resistor pulls up rises slowly, and a pad then sees short pulses beside its edges, so give such a wire a `clean` line and listen on its net, 4 clocks for I2C and 12 for 1-Wire
+- A wire which only a resistor pulls up rises slowly, and a pad then sees short pulses beside its edges, so give such a wire a `clean` line and listen on its net, 4 clocks for I2C and 12 for 1-Wire. 18 of our programs do so, and test files with a name in `_spikes` repeat their tests with such pulses. Both `swim` programs have no time to spare at high speed, and `i2c_ctrl`, `i2c_multi` and `iec` watch a wire in a burst that also drives this wire, so all of these listen to raw wires
+- After power on data words hold random bits, and a start leaves old values in `y`, `z`, `p`, `q` and `h`, so set each one before its first use. Tests of our source start with random bits in all of these
 - Read `io` before a next word arrives, since `io` holds one word
 - A `fork` copies registers and settings but no private page
 - If every guess fails, a last copy goes on at `h` with old values in each register, so a handler should load what it needs from memory
