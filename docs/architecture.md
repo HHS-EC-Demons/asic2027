@@ -118,11 +118,11 @@ A simulator may leave out a delay in silence, so `test/test_delays.py` adds up d
 | Clock edge to a new level on a pin | 2.5 to 3.7 ns | 1.6 to 2.3 ns | 1.0 to 1.5 ns |
 | Edge on a pin to an answer on a pin | 34.1 to 50.8 ns | 33.8 to 50.5 ns | 34.1 to 49.9 ns |
 | `flash_plain`, 9F, 05, 03, 0B | 2.84, 2.52, 4.02, 2.84 MHz | same | same |
-| `flash_guess`, 9F and 05 | 10.84 MHz | 10.84 MHz | 11.49 MHz |
+| `flash_guess`, 9F and 05 | 10.84 MHz | same | 11.49 MHz |
 | `flash_guess`, 03 and 0B | 5.71 and 18.31 MHz | same | same |
 | Longest delay of one gate | 6.5 ns | 3.9 ns | 2.4 ns |
 
-Host access, a UART and all flash limits passed at all three corners. At our slow one 66 more tests passed, `test_spi`, `test_i2c`, `test_jtag`, `test_swd`, `test_ps2`, `test_can`, `test_usb`, `test_eth` and `test_mil1553`, where a USB host accepts our keyboard and an Ethernet peer gets its ping back. Runs 52455244598, 52463186176 and 52468194078 hold these.
+Host access, a UART and all flash limits passed at all three corners. At our slow one 66 more tests passed, 41 of `test_spi`, `test_i2c`, `test_jtag`, `test_swd`, `test_ps2` and `test_can` in run 52455244598, 17 of `test_usb` and `test_mil1553` in run 52463186176, and 8 of `test_eth` in run 52468194078. A USB host accepts our keyboard there, and an Ethernet peer gets its ping back.
 
 ```
 gh workflow run test.yaml -f sets=test_spi -f layout=52412428710 -f corner=slow
