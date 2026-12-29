@@ -7,6 +7,10 @@ on:
     paths: [.github/workflows/repack.yaml]
   workflow_dispatch:
 
+concurrency:
+  group: repack-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   actions: read
