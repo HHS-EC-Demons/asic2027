@@ -40,6 +40,8 @@ PARTS := $(if $(LONG),0 1 2)
 
 # circuit to simulate, readback comes from a finished bitstream and world from a netlist before placement
 SIM ?= readback
+# processor which runs this simulation
+CPU ?= native
 
 # checks of one simulation each, so four of these run at once
 core := memory,clock,loop,edges,pads,flash,silent,phy,i2c,spi
@@ -114,7 +116,7 @@ $(B)/world.v: $(B)/pads.h
 $(B)/world $(B)/readback: $(B)/%: $(B)/%.v sim/bram.v sim/world.cpp
 	verilator --cc --exe --build -j 3 -O3 --x-assign fast --x-initial fast -Wno-fatal -Wno-lint -Wno-style \
 	  --output-split 20000 --top-module $(BOARD) --prefix Vboard -Mdir $(B)/obj_$* -o ../$* \
-	  -CFLAGS "-O2 -march=native -std=c++17 -I.." $< sim/bram.v $(CURDIR)/sim/world.cpp \
+	  -CFLAGS "-O2 -march=$(CPU) -std=c++17 -I.." $< sim/bram.v $(CURDIR)/sim/world.cpp \
 	  > $(B)/verilator.log 2>&1 || (tail -40 $(B)/verilator.log; exit 1)
 
 $(B)/%.txt: $(B)/$(SIM) build/waves.json bench.py checks.py line.py look.py sim/model.py $(DRAWN)
@@ -140,7 +142,7 @@ $(B)/odd.txt: $(B)/$(SIM) sim/odd.py bench.py checks.py line.py look.py sim/mode
 	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B sim/odd.py $(B)/odd.log --board $(BOARD) --model $< $(WIRES) \
 	  --seed $(SEED) > $@ 2>&1; $(call show,$(B)/odd.log)
 
-# seven faults, each in a protocol of its own, and pair must report these and no other
+# eight faults, each in a protocol of its own, and pair must report these and no other
 $(B)/wrong.txt: $(B)/$(SIM) sim/wrong.py bench.py checks.py line.py look.py sim/model.py $(DRAWN)
 	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B sim/wrong.py $(B)/wrong.log --board $(BOARD) --model $< $(WIRES) \
 	  --seed $(SEED) > $@ 2>&1; $(call show,$(B)/wrong.log)
