@@ -80,6 +80,7 @@ export class Trace {
     const open = life && life.end === FOREVER ? life : null;
     switch (kind) {
       case KIND.FORKED: {
+        if (!this.plan && (a & 65535) === 65535) break; // copies which wait for a first edge have no guess yet
         const how = this.plan?.forks[pc];
         if (how === "twin" || how === "tdo") {
           this.pairs.push({ slot, second: b > 0 });

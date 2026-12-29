@@ -27,6 +27,7 @@ enum { NONE = 2 };
 enum { D_SERIAL = 96, D_MISO, D_MDIO, D_GPIO = 100, D_USB = 130, D_KEYS = 132, DRIVERS = 140 };
 struct Net {
     int level = 1;
+    bool slow = true;  // only a resistor made it high
     vector<int> pads, by;
     uint64_t fight = 0;
 };
@@ -42,6 +43,39 @@ static int at(int pad) { return pad < 0 ? -2 : net_of[pad]; }  // a board may la
 // a usb cable pulls both wires low, and a resistor from pad pull lifts d-
 static int usb_plus = -2, usb_minus = -2, usb_pull = -1;
 static int rest(int n) { return n == at(usb_plus) ? 0 : n == at(usb_minus) ? value[usb_pull] == 1 : 1; }
+
+static void feel(int p, int v) {
+    if (v) top->pad_in[p / 32] |= 1u << p % 32;
+    else top->pad_in[p / 32] &= ~(1u << p % 32);
+}
+
+// on a real acorn a fall takes one clock more than a rise through both of its spare pads
+static vector<int> falls;
+static bool spare(int p) { return P_spare >= 0 && (p == P_spare || p == P_spare + 1); }
+
+// a wire which only a resistor pulls up moves slowly, so a real acorn also saw pulses of 1 to 3 clocks up to 7 clocks
+// beside such an edge, and now and then at rest
+struct Move {
+    uint64_t t;
+    int pad, level;
+};
+static std::deque<Move> moves;
+static uint32_t every = 0;  // one edge in so many has such a pulse
+static uint32_t luck(uint32_t n) {
+    static uint32_t s = 7;
+    s = s * 1664525u + 1013904223u;
+    return (s >> 8) % n;
+}
+static void still(int p) {
+    for (size_t i = moves.size(); i--;)
+        if (moves[i].pad == p) moves.erase(moves.begin() + i);
+}
+static void pulse(int p, int v, int from) {  // level v, but another one for a moment
+    int length = 1 + luck(3), gap = 1 + luck(7);
+    if (from) moves.push_back({now + from, p, v});
+    moves.push_back({now + from + gap, p, 1 - v});
+    moves.push_back({now + from + gap + length, p, v});
+}
 
 static void settle(int n) {
     Net& w = nets[n];
@@ -64,11 +98,23 @@ static void settle(int n) {
         }
     }
     int v = lo ? 0 : hi ? 1 : rest(n);
+    if (v) w.slow = !hi;
     if (v == w.level) return;
     w.level = v;
-    for (int p : w.pads)
-        if (v) top->pad_in[p / 32] |= 1u << p % 32;
-        else top->pad_in[p / 32] &= ~(1u << p % 32);
+    for (int p : w.pads) {
+        if (spare(p)) still(p);
+        if (spare(p) && every && w.slow && !luck(every)) {
+            if (luck(2)) {
+                pulse(p, v, 1);
+            } else {  // a moment of its new level comes first
+                int length = 1 + luck(3), gap = 1 + luck(7);
+                moves.push_back({now + 1, p, v});
+                moves.push_back({now + 1 + length, p, 1 - v});
+                moves.push_back({now + 1 + length + gap, p, v});
+            }
+        } else if (!v && spare(p)) falls.push_back(p);
+        else feel(p, v);
+    }
     moved(n, v);
 }
 
@@ -77,6 +123,13 @@ static void drive(int d, int v) {
     value[d] = v;
     if (net_of[d] >= 0) settle(net_of[d]);
     if (d == usb_pull) settle(at(usb_minus));
+}
+
+// clocks of a serial chip and of ours meet at any phase
+static double chance() {
+    static uint32_t s = 1;
+    s = s * 1664525u + 1013904223u;
+    return (s >> 8) / 16777216.0;
 }
 
 // ---- usb serial part of a board, seen from its laptop
@@ -104,7 +157,7 @@ struct Serial {
             if (parity != 'N') word |= (uint32_t)(odd(v) ^ (parity == 'O')) << n++;
             for (int i = 0; i < stop; i++) word |= 1u << n++;
             left = n;
-            if (next < (double)now - 4) next = (double)now;  // bytes in a row have no gap
+            if (next < (double)now - 4) next = (double)now - chance();  // bytes in a row have no gap
             drive(D_SERIAL, 0);
             next += bit;
         } else if (left && (double)now >= next) {
@@ -359,6 +412,17 @@ static void step() {
     top->clk = top->clk50 = 0;
     top->eval();
     now++;
+    for (int p : falls) feel(p, level(p));
+    falls.clear();
+    for (size_t i = 0; i < moves.size();)
+        if (moves[i].t <= now) {
+            feel(moves[i].pad, moves[i].level);
+            moves.erase(moves.begin() + i);
+        } else i++;
+    if (every && moves.empty() && !luck(every * 300)) {
+        int p = P_spare + luck(2);
+        if (level(p) && nets[net_of[p]].slow) pulse(p, 1, 0);
+    }
     for (int w = 0; w < 3; w++) {
         uint32_t o = top->pad_out[w], t = top->pad_t[w];
         uint32_t d = (o ^ old_out[w]) | (t ^ old_t[w]);
@@ -526,6 +590,8 @@ int main(int argc, char** argv) {
             int g, p;
             in >> g >> p;
             add(D_GPIO + g, p);
+        } else if (cmd == "spikes") {
+            in >> every;
         } else if (cmd == "go") {
             top->locked = 1;
             run(4);
@@ -656,6 +722,10 @@ int main(int argc, char** argv) {
         } else if (cmd == "flash") {
             out = hex(vector<uint8_t>(flash.heard.begin(), flash.heard.end()));
             flash.heard.clear();
+        } else if (cmd == "lamps") {
+            int v = 0;
+            for (int i = 0; i < 4; i++) v |= level(P_led + i) << i;
+            out = std::to_string(v);
         } else if (cmd == "faults") {
             out = std::to_string(fights) + " " + std::to_string(longest) + " " + (where.empty() ? "-" : where) + " " +
                   std::to_string(pc.bad);

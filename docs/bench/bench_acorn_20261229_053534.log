@@ -1,0 +1,291 @@
+    0.000 [start] HARDWARE 2026-12-29T05:35:34+00:00
+    0.000 [start] python 3.11.2 Linux 6.12.119+rpt-rpi-v8 aarch64
+    0.001 [start] script bench.py sha256 8071d094b03e7a4a5038a047457a331c80c13438f9abe63ce3a2b6f94cca6f8d
+    0.001 [start] script checks.py sha256 9f29fd1c51b91a1de329f7eb4e3ab2446ef67c6cea4e8deca8d433b4dd6a194d
+    0.002 [start] script line.py sha256 26d8292d03e590e1a1c16d7cb8c12e5db96f7b7ab43cc19fbc0dbf9c5c21bc7d
+    0.002 [start] script pi.py sha256 51ceb91e6fab05ac5f89b517f0732bf218e658d7284587f87e5a656463122280
+    0.002 [start] build {"board": "acorn", "commit": "356d6831", "khz": 60000, "sha256": "f76b9d9d642fa49bc15600db183af33f7274efe1a844fc7447c526099a0112db", "run": "52345069648", "programs": "08f44125", "repacked": "52456758420"} seed 1798522534
+    0.059 [start] bitstream 9730766 bytes, sha256 f76b9d9d642fa49bc15600db183af33f7274efe1a844fc7447c526099a0112db
+    0.075 [start] command fuser /dev/ttyAMA0 gave 1
+    0.138 [start] command sudo -n gpiodetect gave 0 'gpiochip15 [pinctrl-rp1] (54 lines)' 'gpiochip11 [gpio-brcmstb@107d517c00] (15 lines)' 'gpiochip12 [gpio-brcmstb@107d517c20] (6 lines)' 'gpiochip13 [gpio-brcmstb@107d508500] (32 lines)' 'gpiochip14 [gpio-brcmstb@107d508520] (4 lines)' 'gpiochip15 [pinctrl-rp1] (54 lines)'
+   92.601 [start] command openFPGALoader --cable libgpiod --pins 10:9:11:8 /tmp/tmpw92s0qt3.bit gave 0 '' 'Load SRAM: [==================================================] 100.00%' '' 'Done' 'Shift IR 35' 'ir: 1 isc_done 1 isc_ena 0 init 1 done 1'
+   92.658 [start] command sudo -n pinctrl set 8 ip pd gave 0
+   92.713 [start] command sudo -n pinctrl set 9 ip pd gave 0
+   92.770 [start] command sudo -n pinctrl set 10 ip pd gave 0
+   92.824 [start] command sudo -n pinctrl set 11 ip pd gave 0
+   92.825 [start] loaded in 92.8 s
+   93.826 [start] serial device /dev/ttyAMA0
+   93.827 [start] Raspberry Pi 5 Model B Rev 1.1 called pi-sw2-p41
+   94.436 [start] board acorn raspberry pi Raspberry Pi 5 Model B Rev 1.1
+   94.436 [who] rule bridge and chip answer 0x2027, with 14 slots and commit of this build
+   94.436 [who] clock khz 60000 slots 14 commit 356d6831 chip 0x2027
+   94.436 [who] result passed 14 slots at 60 MHz, commit 356d6831
+   94.436 [clock] rule 1 s on our chip's clock takes 0.99 to 1.01 s here
+   95.837 [clock] lends took [0.20016711100470275, 1.2002221300208475]
+   95.837 [clock] result passed 1.0001 s
+   95.837 [memory] rule 512 data, 512 tape and 511 program words hold two sets of random words with no bit wrong
+   95.865 [memory] memory data turn 0 wrong words []
+   95.892 [memory] memory tape turn 0 wrong words []
+   95.918 [memory] memory data turn 1 wrong words []
+   95.945 [memory] memory tape turn 1 wrong words []
+   95.984 [memory] memory program turn 0 wrong words []
+   96.022 [memory] memory program turn 1 wrong words []
+   96.022 [memory] result passed 0 words wrong
+   96.022 [wires] rule every known wire to a Raspberry Pi follows both of its ends, on a bare board one jumper is found
+   96.048 [wires] low while nobody drives [] pi 0x18
+   96.072 [wires] wire J5 joins [] gpio [3]
+   96.099 [wires] wire H5 joins [] gpio [4]
+   96.138 [wires] other than its documents say {}
+   96.138 [wires] result passed 2 pins and 2 GPIO follow
+   96.138 [loop] rule uart_tx sends 48 random bytes over a wire to uart_rx at 115200, 460800 and 921600 baud, none wrong
+   96.148 [loop] loop 115200 sent 0be124e58cc1f007cce0d1d69d7069396268886a447adcbdab56f3f0d9e79e249c7256a86d57e4282699298811633759 got 0be124e58cc1f007cce0d1d69d7069396268886a447adcbdab56f3f0d9e79e249c7256a86d57e4282699298811633759
+   96.156 [loop] loop 460800 sent 18696db79ef0d30675518d196e05aa03bf33876e260e1a72bcbf71e7d2986b4f9c3db3482eb78fe6db3ce22c3906766d got 18696db79ef0d30675518d196e05aa03bf33876e260e1a72bcbf71e7d2986b4f9c3db3482eb78fe6db3ce22c3906766d
+   96.163 [loop] loop 921600 sent 075b29fc661f2846e07ceee49af90ac1629520e6f0d0b3033e9b128b9cde5c9df286d18ff5f53267ff584900b723133a got 075b29fc661f2846e07ceee49af90ac1629520e6f0d0b3033e9b128b9cde5c9df286d18ff5f53267ff584900b723133a
+   96.163 [loop] result passed 0 bytes wrong, over one pin of this board, no wire found
+   96.163 [edges] rule every edge of 16 bytes by uart_tx at 921600 baud and 16 bytes by spi_ctrl is on its exact clock, seen by a recorder on this fpga
+   96.172 [edges] edges serial clocks and level 0 1 7938 0 8068 1 8133 0 8263 1 8458 0 8523 1 9138 0 9268 1 9333 0 9398 1 9593 0 9723 1 10338 0 10403 1 10533 0 10598 1 10858 0 10923 1 11538 0 11668 1 11733 0 11798 1 11993 0 12123 1 12738 0 12803 1 12868 0 12933 1 13128 0 13193 1 13258 0 13323 1 13938 0 14133 1 14198 0 14328 1 14393 0 14523 1 15138 0 15203 1 15268 0 15398 1 15463 0 15723 1 16338 0 16403 1 16468 0 16533 1 16598 0 16793 1 16858 0 16923 1 23515 0 23645 1 23840 0 23905 1 24035 0 24100 1 24716 0 24846 1 24911 0 24976 1 25041 0 25236 1 25916 0 25981 1 26176 0 26501 1 27116 0 27181 1 27246 0 27311 1 27441 0 27571 1 27636 0 27701 1 28316 0 28446 1 28576 0 28641 1 28706 0 28771 1 29516 0 29581 1 29646 0 29711 1 29906 0 29971 1 30036 0 30101 1 30716 0 30846 1 30911 0 30976 1 31041 0 31106 1 31916 0 31981 1 32111 0 32176 1 32241 0 32306 1 32371 0 32501 1
+   96.172 [edges] edges uart 104 of 104 off their clock []
+   96.189 [edges] edges spi clocks and levels 0 5 8629 4 8662 c 8677 6 8692 e 8707 6 8722 e 8737 6 8752 e 8767 4 8782 c 8797 4 8812 c 8827 6 8842 e 8857 4 8872 c 8887 4 9862 c 9877 4 9892 c 9907 6 9922 e 9937 6 9952 e 9967 6 9982 e 9997 4 10012 c 10027 6 10042 e 10057 4 10072 c 10087 4 11062 c 11077 6 11092 e 11107 6 11122 e 11137 6 11152 e 11167 6 11182 e 11197 4 11212 c 11227 6 11242 e 11257 6 11272 e 11287 6 12248 4 12263 c 12278 4 12293 c 12308 6 12323 e 12338 6 12353 e 12368 6 12383 e 12398 4 12413 c 12428 6 12443 e 12458 4 12473 c 12488 4 13463 c 13478 6 13493 e 13508 4 13523 c 13538 6 13553 e 13568 6 13583 e 13598 6 13613 e 13628 4 13643 c 13658 6 13673 e 13688 6 14648 4 14663 c 14678 4 14693 c 14708 6 14723 e 14738 4 14753 c 14768 4 14783 c 14798 6 14813 e 14828 4 14843 c 14858 4 14873 c 14888 4 15863 c 15878 4 15893 c 15908 4 15923 c 15938 4 15953 c 15968 6 15983 e 15998 4 16013 c 16028 4 16043 c 16058 6 16073 e 16088 6 17048 4 17063 c 17078 6 17093 e 17108 4 17123 c 17138 4 17153 c 17168 4 17183 c 17198 6 17213 e 17228 4 17243 c 17258 6 17273 e 17288 6 18248 4 18263 c 18278 6 18293 e 18308 6 18323 e 18338 4 18353 c 18368 6 18383 e 18398 6 18413 e 18428 6 18443 e 18458 4 18473 c 18488 4 19448 6 19463 e 19478 4 19493 c 19508 4 19523 c 19538 4 19553 c 19568 6 19583 e 19598 4 19613 c 19628 6 19643 e 19658 4 19673 c 19688 4 20663 c 20678 4 20693 c 20708 4 20723 c 20738 4 20753 c 20768 4 20783 c 20798 6 20813 e 20828 6 20843 e 20858 6 20873 e 20888 6 21848 4 21863 c 21878 6 21893 e 21908 4 21923 c 21938 4 21953 c 21968 6 21983 e 21998 6 22013 e 22028 4 22043 c 22058 6 22073 e 22088 6 23063 e 23078 6 23093 e 23108 4 23123 c 23138 6 23153 e 23168 4 23183 c 23198 6 23213 e 23228 6 23243 e 23258 4 23273 c 23288 4 24263 c 24278 6 24293 e 24308 4 24323 c 24338 6 24353 e 24368 6 24383 e 24398 6 24413 e 24428 4 24443 c 24458 6 24473 e 24488 6 25463 e 25478 6 25493 e 25508 6 25523 e 25538 4 25553 c 25568 6 25583 e 25598 4 25613 c 25628 6 25643 e 25658 4 25673 c 25688 4 26663 c 26678 4 26693 c 26708 6 26723 e 26738 4 26753 c 26768 6 26783 e 26798 4 26813 c 26828 6 26843 e 26858 6 26873 e 26888 6 26904 7
+   96.189 [edges] edges spi 128 rises clocks high [15] from rise to rise [30, 990, 991]
+   96.189 [edges] result passed 104 serial and 256 SPI edges, none off
+   96.189 [reply] rule flash_guess gives first answer bit to command 05 at most 7 clocks after a last clock edge, in half of flash_plain's time or less, and reads status, id and 4 bytes right at a twelfth of our clock
+   96.227 [reply] reply flash_plain clocks and levels 0 5 34699 4 35305 c 35312 4 35317 c 35324 4 35329 c 35336 4 35341 c 35348 4 35353 c 35360 6 35365 e 35372 4 35377 c 35384 6 35389 e 35396 4 35413 0 35905 8 35912 0 35917 8 35924 0 35929 8 35936 0 35941 8 35948 0 35953 8 35960 0 35965 8 35972 0 35977 8 35984 0 35989 8 35996 0 36013 1 36036 5 41854 4 42454 6 42459 e 42466 4 42471 c 42478 4 42483 c 42490 6 42495 e 42502 6 42507 e 42514 6 42519 e 42526 6 42531 e 42538 6 42543 e 42550 4 42564 0 43059 8 43066 0 43071 8 43078 0 43083 8 43090 0 43095 8 43102 0 43107 8 43114 0 43119 8 43126 0 43131 8 43134 c 43138 4 43143 c 43147 8 43150 0 43659 8 43666 0 43671 8 43678 0 43683 8 43690 0 43695 8 43702 0 43707 8 43714 0 43719 8 43722 c 43726 4 43731 c 43735 8 43738 0 43743 8 43750 0 44259 8 44266 0 44271 8 44278 0 44283 8 44286 c 44290 4 44295 c 44299 8 44302 0 44307 8 44310 c 44314 4 44319 c 44323 8 44326 0 44331 8 44334 c 44338 4 44343 c 44347 8 44350 0 44367 1 44390 5 50442 4 51047 c 51054 4 51059 c 51066 4 51071 c 51078 4 51083 c 51090 6 51095 e 51102 4 51107 c 51114 6 51119 e 51126 6 51131 e 51138 4 51647 c 51654 4 51659 c 51666 4 51671 c 51678 4 51683 c 51690 4 51695 c 51702 4 51707 c 51714 4 51719 c 51726 4 51731 c 51738 4 52247 c 52254 4 52259 c 52266 4 52271 c 52278 4 52283 c 52290 4 52295 c 52302 4 52307 c 52314 4 52319 c 52326 4 52331 c 52338 4 52847 c 52854 6 52859 e 52866 4 52871 c 52878 6 52883 e 52890 4 52895 c 52902 4 52907 c 52914 4 52919 c 52926 6 52931 e 52938 4 53447 c 53454 4 53459 c 53466 4 53471 c 53478 4 53483 c 53490 4 53495 c 53502 4 53507 c 53514 4 53519 c 53526 4 53531 c 53538 4 53546 0 54047 8 54054 0 54059 8 54066 0 54071 8 54078 0 54083 8 54090 0 54095 8 54102 0 54107 8 54114 0 54119 8 54126 0 54131 8 54138 0 54647 8 54650 c 54654 4 54659 c 54663 8 54666 0 54671 8 54678 0 54683 8 54686 c 54690 4 54695 c 54699 8 54702 0 54707 8 54714 0 54719 8 54722 c 54726 4 54731 c 54735 8 54738 0 55247 8 55254 0 55259 8 55266 0 55271 8 55274 c 55278 4 55283 c 55287 8 55290 0 55295 8 55302 0 55307 8 55314 0 55319 8 55322 c 55326 4 55331 c 55335 8 55338 0 55847 8 55850 c 55854 4 55859 c 55863 8 55866 0 55871 8 55878 0 55883 8 55886 c 55890 4 55895 c 55902 4 55907 c 55914 4 55919 c 55926 4 55931 c 55938 4 55955 5
+   96.227 [reply] reply flash_plain clocks [24, 21] gave ['ff00', 'ff010215', 'ffffffffff0049114f']
+   96.256 [reply] reply flash_guess clocks and levels 0 5 34505 4 35110 c 35117 4 35122 c 35129 4 35134 c 35141 4 35146 c 35153 4 35158 c 35165 6 35170 e 35177 4 35182 c 35189 6 35194 e 35200 a 35201 0 35710 8 35717 0 35722 8 35729 0 35734 8 35741 0 35746 8 35753 0 35758 8 35765 0 35770 8 35777 0 35782 8 35789 0 35794 8 35801 0 35818 1 35841 5 41660 4 42260 6 42265 e 42272 4 42277 c 42284 4 42289 c 42296 6 42301 e 42308 6 42313 e 42320 6 42325 e 42332 6 42337 e 42344 6 42349 e 42355 a 42356 0 42865 8 42872 0 42877 8 42884 0 42889 8 42896 0 42901 8 42908 0 42913 8 42920 0 42925 8 42932 0 42937 8 42941 c 42944 4 42949 c 42954 8 42956 0 43465 8 43472 0 43477 8 43484 0 43489 8 43496 0 43501 8 43508 0 43513 8 43520 0 43525 8 43529 c 43532 4 43537 c 43542 8 43544 0 43549 8 43556 0 44065 8 44072 0 44077 8 44084 0 44089 8 44093 c 44096 4 44101 c 44106 8 44108 0 44113 8 44117 c 44120 4 44125 c 44130 8 44132 0 44137 8 44141 c 44144 4 44149 c 44154 8 44156 0 44173 1 44196 5 50241 4 50846 c 50853 4 50858 c 50865 4 50870 c 50877 4 50882 c 50889 6 50894 e 50901 4 50906 c 50913 6 50918 e 50925 6 50930 e 50937 4 51446 c 51453 4 51458 c 51465 4 51470 c 51477 4 51482 c 51489 4 51494 c 51501 4 51506 c 51513 4 51518 c 51525 4 51530 c 51537 4 52046 c 52053 4 52058 c 52065 4 52070 c 52077 4 52082 c 52089 4 52094 c 52101 4 52106 c 52113 4 52118 c 52125 4 52130 c 52137 4 52646 c 52653 6 52658 e 52665 4 52670 c 52677 6 52682 e 52689 4 52694 c 52701 4 52706 c 52713 4 52718 c 52725 6 52730 e 52737 4 53246 c 53250 8 53253 0 53258 8 53265 0 53270 8 53277 0 53282 8 53289 0 53294 8 53301 0 53306 8 53313 0 53318 8 53325 0 53330 8 53337 0 53846 8 53853 0 53858 8 53865 0 53870 8 53877 0 53882 8 53889 0 53894 8 53901 0 53906 8 53913 0 53918 8 53925 0 53930 8 53937 0 54446 8 54449 c 54453 4 54458 c 54462 8 54465 0 54470 8 54477 0 54482 8 54485 c 54489 4 54494 c 54498 8 54501 0 54506 8 54513 0 54518 8 54521 c 54525 4 54530 c 54534 8 54537 0 55046 8 55053 0 55058 8 55065 0 55070 8 55073 c 55077 4 55082 c 55086 8 55089 0 55094 8 55101 0 55106 8 55113 0 55118 8 55121 c 55125 4 55130 c 55134 8 55137 0 55646 8 55649 c 55653 4 55658 c 55662 8 55665 0 55670 8 55677 0 55682 8 55685 c 55689 4 55694 c 55701 4 55706 c 55713 4 55718 c 55725 4 55730 c 55737 4 55754 5
+   96.256 [reply] reply flash_guess clocks [6, 6] gave ['ff00', 'ff010215', 'ffffffff800049114f']
+   96.256 [reply] result passed 6 clocks or 100 ns, flash_plain 24 clocks or 400 ns
+   96.256 [serial] rule serial chip of this board sends 200 random bytes at 6 rates from 9600 to 921600 baud, and gets each back
+   96.681 [serial] serial 115200 sent c700c49459aa56839abc41cbcc75033f525e157e0ed19900e3e7dc7fa32b62809c41f32f688b4e6630e7fb4ce3872f4ef25e082138f0e5649c009845894e69d3ed59b4827ebba980fb7bbbd8bc63785e1336e61225efd8fec8676a1b9a7affc8cc7ece99513e9f6e2fe988d3bd34d49dd670c98c12fa361b4df6d3f87f293b8ec16f79d1e860389083f532597c7c84aadfc52ba928f86afa70559d3616c30bbabec4dacd9fb05f160e93259f019e60c22c0b3b4b72ebb9bf4b7feee1bc33a38a9b2664a0e94b63b3 got c700c49459aa56839abc41cbcc75033f525e157e0ed19900e3e7dc7fa32b62809c41f32f688b4e6630e7fb4ce3872f4ef25e082138f0e5649c009845894e69d3ed59b4827ebba980fb7bbbd8bc63785e1336e61225efd8fec8676a1b9a7affc8cc7ece99513e9f6e2fe988d3bd34d49dd670c98c12fa361b4df6d3f87f293b8ec16f79d1e860389083f532597c7c84aadfc52ba928f86afa70559d3616c30bbabec4dacd9fb05f160e93259f019e60c22c0b3b4b72ebb9bf4b7feee1bc33a38a9b2664a0e94b63b3
+   97.089 [serial] serial 921600 sent e42709a63c56622e84695509d5f1a5b6c8996139d976b72549dc91d76b6516f1975e695ef82818379d5012c9ec1adf8c6d30edbedaca462ebaf35cc8754b2c0552bf280df97e4516bf1e439b127e4034b983e4d8ea45e93ea357e7b7935cc61f02ae50027872aa68eed64befe6b2178a0775f78f345be577fa6ec2796b00d8d5aaeac45fc5aae6840f61c76fcd9579ca591068b53401d229c686f1611eba356f7f5a196888eefefd0d77e6708fdfa906d182173412180db42eb341438f33eef245f82fe34cd6ad3a got e42709a63c56622e84695509d5f1a5b6c8996139d976b72549dc91d76b6516f1975e695ef82818379d5012c9ec1adf8c6d30edbedaca462ebaf35cc8754b2c0552bf280df97e4516bf1e439b127e4034b983e4d8ea45e93ea357e7b7935cc61f02ae50027872aa68eed64befe6b2178a0775f78f345be577fa6ec2796b00d8d5aaeac45fc5aae6840f61c76fcd9579ca591068b53401d229c686f1611eba356f7f5a196888eefefd0d77e6708fdfa906d182173412180db42eb341438f33eef245f82fe34cd6ad3a
+   97.499 [serial] serial 460800 sent d5899c19f41aecc02bacdb2941a73b85eee19addb0456143e35c945e827d82ec62e83a096e5e5feae56ba1de0a91f4190257bbe504560a44f646021cd193fa48f132d9cf141601f7ec91ab866396e81156d715abd42a115647cb3db4b26c1c74d6628e08f5ed151d17348d9afbb621f110f37feb238161be3224087a2f0ee2340856cd2a07e18e9219ddc2e155f47aee1415d61e62218e37f52372a6d67043bdba35b13f688fbc46cd29fd052ff9a608350e300aea567ab5a014b0979763df0653527a7ae3019b2f got d5899c19f41aecc02bacdb2941a73b85eee19addb0456143e35c945e827d82ec62e83a096e5e5feae56ba1de0a91f4190257bbe504560a44f646021cd193fa48f132d9cf141601f7ec91ab866396e81156d715abd42a115647cb3db4b26c1c74d6628e08f5ed151d17348d9afbb621f110f37feb238161be3224087a2f0ee2340856cd2a07e18e9219ddc2e155f47aee1415d61e62218e37f52372a6d67043bdba35b13f688fbc46cd29fd052ff9a608350e300aea567ab5a014b0979763df0653527a7ae3019b2f
+   97.914 [serial] serial 230400 sent 8c5a67e17e6d072eb344c86bd354ae7d7526ed4eaab919c5d96e19664093407b1ce04ccb9a6862c05d7e54d936d8a899ecbefbbc1d02a0a71e032f1bcd3946ca9e2095ff072e16b959ab5d83a3e09bec0acec74e61678aab2bd0af1a8dea73b3e771b3597c6ac5741b07a64882f67d3e492832cdbea525a39884f8a1776d079e2e6bfccf45854bf21edf5f01808f9308fa28254e2ac0e7b407dee7c704917b3685e456155ee9c34331de8b124f762c6f7ad0cc4256a1b8c2314a2a0a730d22ec9e82eeaef85b6224 got 8c5a67e17e6d072eb344c86bd354ae7d7526ed4eaab919c5d96e19664093407b1ce04ccb9a6862c05d7e54d936d8a899ecbefbbc1d02a0a71e032f1bcd3946ca9e2095ff072e16b959ab5d83a3e09bec0acec74e61678aab2bd0af1a8dea73b3e771b3597c6ac5741b07a64882f67d3e492832cdbea525a39884f8a1776d079e2e6bfccf45854bf21edf5f01808f9308fa28254e2ac0e7b407dee7c704917b3685e456155ee9c34331de8b124f762c6f7ad0cc4256a1b8c2314a2a0a730d22ec9e82eeaef85b6224
+   98.359 [serial] serial 57600 sent a135e269cf52bf4e931c8c2a1a8d53a6c562d3dea789553e8cfd9ba36b1e321629aec0e971f5da6f65e62ecb973f620fcf6c5eba5be5efebddf2c5ad4792742c156d688f7b32bd1885be2c52aadd45aa96d744cbc3720b8f374d66d956d11d7ffdca048660a4c0a32d99ec355092a1ed3d556d9d367b167558bd8d2b280a4fb025bb2857761c802562635a58efcefc7d32c8929e69c97cedcec82a99772141ae37946ad7cfd55823fcf4efb23b02c8bd928bd6c7e87d88462a4765f93466fde272962019f119f5e3 got a135e269cf52bf4e931c8c2a1a8d53a6c562d3dea789553e8cfd9ba36b1e321629aec0e971f5da6f65e62ecb973f620fcf6c5eba5be5efebddf2c5ad4792742c156d688f7b32bd1885be2c52aadd45aa96d744cbc3720b8f374d66d956d11d7ffdca048660a4c0a32d99ec355092a1ed3d556d9d367b167558bd8d2b280a4fb025bb2857761c802562635a58efcefc7d32c8929e69c97cedcec82a99772141ae37946ad7cfd55823fcf4efb23b02c8bd928bd6c7e87d88462a4765f93466fde272962019f119f5e3
+   99.009 [serial] serial 9600 sent a9311587bab83cfe4124fbb99dd17f2a89900ab1e0608f8470a28d81a7fa72171eed57011c804f1b489cffd7de5c48457738ecad96f9888e1ec6245e4f9330d95dc4995fb0b8723233363395a749cf05902237f53f1e5945e50f6663f439a21f0ae36b3b11df27b4587c37fe160a735096c85fc5c8a4af794f2df9fc1d97b39cbc2921a9e0ea8246614228a48ba3e73f00ba1f74a1fdd2014eb387cc73f49de57bcbf8f93cd8ce782eb071051c48f9ef9ab5f4c9cfbf4f2eba525f2fe5b6736ef0b67e508f9e41cc got a9311587bab83cfe4124fbb99dd17f2a89900ab1e0608f8470a28d81a7fa72171eed57011c804f1b489cffd7de5c48457738ecad96f9888e1ec6245e4f9330d95dc4995fb0b8723233363395a749cf05902237f53f1e5945e50f6663f439a21f0ae36b3b11df27b4587c37fe160a735096c85fc5c8a4af794f2df9fc1d97b39cbc2921a9e0ea8246614228a48ba3e73f00ba1f74a1fdd2014eb387cc73f49de57bcbf8f93cd8ce782eb071051c48f9ef9ab5f4c9cfbf4f2eba525f2fe5b6736ef0b67e508f9e41cc
+   99.009 [serial] result passed 0 bytes wrong
+   99.009 [formats] rule 32 random bytes come back in each of 7E1, 7O1, 8E1, 8O1 and 8N2 at 115200 baud, with no parity error
+   99.425 [formats] formats 7 E 1 sent 22092c046f240760573f24094b2b7866632b1a726a1811477048434352403c3d got 22092c046f240760573f24094b2b7866632b1a726a1811477048434352403c3d
+   99.840 [formats] formats 7 O 1 sent 45596a6a2c581a115562163457355275087127102d0801157125531b73293743 got 45596a6a2c581a115562163457355275087127102d0801157125531b73293743
+  100.256 [formats] formats 8 E 1 sent 52dda975b3a0156a28c2b00024538de2fa04c67ad33abe923fbafda7fea2632c got 52dda975b3a0156a28c2b00024538de2fa04c67ad33abe923fbafda7fea2632c
+  100.673 [formats] formats 8 O 1 sent 75d9ad8001ba7de58734262376998a77855e2abe4160075b8d358f36676f4931 got 75d9ad8001ba7de58734262376998a77855e2abe4160075b8d358f36676f4931
+  101.092 [formats] formats 8 N 2 sent 0976fa07b74c17d0ab00ca12d01316e8f218d6dae0e244b23a1de6d98f565f7a got 0976fa07b74c17d0ab00ca12d01316e8f218d6dae0e244b23a1de6d98f565f7a
+  101.092 [formats] result passed 5 formats, 0 bytes wrong
+  101.093 [rate] rule uart_guess finds each of 7 baud rates from 9600 to 460800, and 921600 too at a 60 MHz clock, and loses no byte
+  101.305 [rate] rate 57600 sent df416b2138093ae191881d09 got [521, 223, 65, 107, 33, 56, 9, 58, 225, 145, 136, 29, 9]
+  101.519 [rate] rate 19200 sent 8b46b0f1d61d0b6d723465d6 got [1562, 139, 70, 176, 241, 214, 29, 11, 109, 114, 52, 101, 214]
+  101.727 [rate] rate 230400 sent 5aab02830699bdcbacd3081b got [130, 90, 171, 2, 131, 6, 153, 189, 203, 172, 211, 8, 27]
+  101.940 [rate] rate 921600 sent ccdf7d562276b418320149b7 got [32, 204, 223, 125, 86, 34, 118, 180, 24, 50, 1, 73, 183]
+  102.149 [rate] rate 38400 sent 2b6158b06eb8f426e838071f got [781, 43, 97, 88, 176, 110, 184, 244, 38, 232, 56, 7, 31]
+  102.356 [rate] rate 460800 sent 652505b2120b32501c3449e0 got [65, 101, 37, 5, 178, 18, 11, 50, 80, 28, 52, 73, 224]
+  102.575 [rate] rate 9600 sent 618b5e719914b077d942df1f got [3125, 97, 139, 94, 113, 153, 20, 176, 119, 217, 66, 223, 31]
+  102.783 [rate] rate 115200 sent 6c1d7bc9e3ff89e0bac8910e got [260, 108, 29, 123, 201, 227, 255, 137, 224, 186, 200, 145, 14]
+  102.783 [rate] result passed 8 of 8 rates right
+  102.783 [flash] rule flash of this board gives one known maker and size 3 times, and 32 bytes read twice are equal
+  102.796 [flash] flash ids ['0102194d01', '0102194d01', '0102194d01'] start ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff again ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff table ffffffffffffffff
+  102.796 [flash] result passed spansion, id 010219, 64 bytes read
+  102.796 [silent] rule probe finds flash of this board, a part which never speaks first, on 4 of 8 wires in random order, and tells each wire, maker and size, 4 times and nothing else
+  102.856 [silent] silent clock, select, mosi and miso on wires [6, 0, 3, 7] found [['0x3', '0x7306', '0x219', '0x1']]
+  102.925 [silent] silent clock, select, mosi and miso on wires [3, 4, 0, 5] found [['0x3', '0x5043', '0x219', '0x1']]
+  102.980 [silent] silent clock, select, mosi and miso on wires [1, 6, 3, 7] found [['0x3', '0x7361', '0x219', '0x1']]
+  103.039 [silent] silent clock, select, mosi and miso on wires [0, 6, 3, 1] found [['0x3', '0x1360', '0x219', '0x1']]
+  103.039 [silent] result passed spansion flash 010219 found 4 of 4 times
+  103.039 [phy] rule one of 32 addresses answers 0x2000 and then 0x5C9x or 0x5CAx, both ids of a DP83848 ethernet part
+  103.039 [phy] result skipped no ethernet part on this board
+  103.039 [usb] rule this computer finds our chip as USB keyboard 1209:0001, and turns its Caps Lock light on and off after 2 key presses
+  103.039 [usb] result skipped no socket for a USB cable
+  103.039 [ps2] rule a USB keyboard on this board, which speaks PS/2 to our chip, answers echo with 0xee and takes a light on and off
+  103.039 [ps2] result skipped no such socket on this board
+  103.039 [i2c] rule Raspberry Pi's own I2C controller writes and reads 100 random registers of i2c_regs, none wrong
+  103.063 [i2c] i2c write 2 218 True read 2 da held 218
+  103.064 [i2c] i2c write 6 113 True read 6 71 held 113
+  103.065 [i2c] i2c write 14 110 True read 6 71 held 113
+  103.066 [i2c] i2c write 1 204 True read 1 cc held 204
+  103.068 [i2c] i2c write 11 68 True read 2 da held 218
+  103.069 [i2c] i2c write 1 30 True read 6 71 held 113
+  103.070 [i2c] i2c write 14 166 True read 14 a6 held 166
+  103.072 [i2c] i2c write 8 89 True read 14 a6 held 166
+  103.073 [i2c] i2c write 14 181 True read 2 da held 218
+  103.074 [i2c] i2c write 13 41 True read 1 1e held 30
+  103.075 [i2c] i2c write 13 174 True read 14 b5 held 181
+  103.077 [i2c] i2c write 3 90 True read 11 44 held 68
+  103.078 [i2c] i2c write 11 80 True read 14 b5 held 181
+  103.079 [i2c] i2c write 13 34 True read 6 71 held 113
+  103.081 [i2c] i2c write 10 154 True read 13 22 held 34
+  103.082 [i2c] i2c write 2 254 True read 6 71 held 113
+  103.083 [i2c] i2c write 10 183 True read 6 71 held 113
+  103.084 [i2c] i2c write 1 190 True read 2 fe held 254
+  103.086 [i2c] i2c write 7 21 True read 1 be held 190
+  103.087 [i2c] i2c write 8 17 True read 10 b7 held 183
+  103.088 [i2c] i2c write 10 46 True read 2 fe held 254
+  103.090 [i2c] i2c write 4 49 True read 11 50 held 80
+  103.091 [i2c] i2c write 0 38 True read 13 22 held 34
+  103.092 [i2c] i2c write 13 132 True read 4 31 held 49
+  103.093 [i2c] i2c write 6 223 True read 11 50 held 80
+  103.095 [i2c] i2c write 14 119 True read 14 77 held 119
+  103.096 [i2c] i2c write 15 174 True read 13 84 held 132
+  103.097 [i2c] i2c write 13 97 True read 8 11 held 17
+  103.098 [i2c] i2c write 2 38 True read 10 2e held 46
+  103.100 [i2c] i2c write 2 193 True read 6 df held 223
+  103.101 [i2c] i2c write 15 76 True read 3 5a held 90
+  103.102 [i2c] i2c write 6 114 True read 4 31 held 49
+  103.104 [i2c] i2c write 1 81 True read 4 31 held 49
+  103.105 [i2c] i2c write 14 37 True read 15 4c held 76
+  103.106 [i2c] i2c write 4 222 True read 10 2e held 46
+  103.107 [i2c] i2c write 7 62 True read 7 3e held 62
+  103.109 [i2c] i2c write 0 143 True read 0 8f held 143
+  103.110 [i2c] i2c write 15 159 True read 4 de held 222
+  103.111 [i2c] i2c write 7 103 True read 3 5a held 90
+  103.113 [i2c] i2c write 9 142 True read 2 c1 held 193
+  103.114 [i2c] i2c write 4 212 True read 7 67 held 103
+  103.115 [i2c] i2c write 6 81 True read 1 51 held 81
+  103.116 [i2c] i2c write 13 226 True read 11 50 held 80
+  103.118 [i2c] i2c write 5 150 True read 7 67 held 103
+  103.119 [i2c] i2c write 1 7 True read 2 c1 held 193
+  103.120 [i2c] i2c write 14 4 True read 9 8e held 142
+  103.121 [i2c] i2c write 10 68 True read 6 51 held 81
+  103.123 [i2c] i2c write 13 43 True read 14 04 held 4
+  103.124 [i2c] i2c write 12 255 True read 5 96 held 150
+  103.125 [i2c] i2c write 13 181 True read 12 ff held 255
+  103.127 [i2c] i2c write 7 162 True read 13 b5 held 181
+  103.128 [i2c] i2c write 5 81 True read 4 d4 held 212
+  103.129 [i2c] i2c write 13 16 True read 2 c1 held 193
+  103.130 [i2c] i2c write 5 41 True read 3 5a held 90
+  103.132 [i2c] i2c write 14 128 True read 15 9f held 159
+  103.133 [i2c] i2c write 9 228 True read 13 10 held 16
+  103.134 [i2c] i2c write 14 199 True read 0 8f held 143
+  103.136 [i2c] i2c write 15 180 True read 8 11 held 17
+  103.137 [i2c] i2c write 8 220 True read 11 50 held 80
+  103.138 [i2c] i2c write 11 33 True read 7 a2 held 162
+  103.139 [i2c] i2c write 4 87 True read 4 57 held 87
+  103.141 [i2c] i2c write 10 35 True read 6 51 held 81
+  103.142 [i2c] i2c write 6 74 True read 9 e4 held 228
+  103.143 [i2c] i2c write 7 52 True read 9 e4 held 228
+  103.144 [i2c] i2c write 8 122 True read 3 5a held 90
+  103.146 [i2c] i2c write 7 136 True read 7 88 held 136
+  103.147 [i2c] i2c write 11 202 True read 15 b4 held 180
+  103.148 [i2c] i2c write 11 255 True read 2 c1 held 193
+  103.150 [i2c] i2c write 1 135 True read 0 8f held 143
+  103.151 [i2c] i2c write 8 143 True read 4 57 held 87
+  103.152 [i2c] i2c write 13 189 True read 9 e4 held 228
+  103.153 [i2c] i2c write 14 154 True read 15 b4 held 180
+  103.155 [i2c] i2c write 12 135 True read 12 87 held 135
+  103.156 [i2c] i2c write 5 228 True read 1 87 held 135
+  103.157 [i2c] i2c write 3 207 True read 7 88 held 136
+  103.158 [i2c] i2c write 13 113 True read 10 23 held 35
+  103.159 [i2c] i2c write 12 46 True read 10 23 held 35
+  103.161 [i2c] i2c write 2 66 True read 1 87 held 135
+  103.162 [i2c] i2c write 8 47 True read 9 e4 held 228
+  103.163 [i2c] i2c write 12 110 True read 0 8f held 143
+  103.164 [i2c] i2c write 4 12 True read 11 ff held 255
+  103.166 [i2c] i2c write 10 225 True read 5 e4 held 228
+  103.167 [i2c] i2c write 5 36 True read 12 6e held 110
+  103.168 [i2c] i2c write 10 86 True read 15 b4 held 180
+  103.170 [i2c] i2c write 5 45 True read 11 ff held 255
+  103.171 [i2c] i2c write 4 24 True read 7 88 held 136
+  103.172 [i2c] i2c write 13 1 True read 6 4a held 74
+  103.173 [i2c] i2c write 1 201 True read 14 9a held 154
+  103.174 [i2c] i2c write 8 18 True read 2 42 held 66
+  103.176 [i2c] i2c write 15 146 True read 11 ff held 255
+  103.177 [i2c] i2c write 12 28 True read 5 2d held 45
+  103.178 [i2c] i2c write 10 207 True read 9 e4 held 228
+  103.179 [i2c] i2c write 7 199 True read 10 cf held 207
+  103.181 [i2c] i2c write 15 185 True read 2 42 held 66
+  103.182 [i2c] i2c write 8 55 True read 14 9a held 154
+  103.183 [i2c] i2c write 4 154 True read 9 e4 held 228
+  103.186 [i2c] i2c write 11 190 True read 9 e4 held 228
+  103.187 [i2c] i2c write 11 55 True read 11 37 held 55
+  103.190 [i2c] i2c write 11 71 True read 15 b9 held 185
+  103.192 [i2c] i2c write 11 35 True read 13 01 held 1
+  103.192 [i2c] result passed 0 of 100 wrong at 100 kHz
+  103.192 [eeprom] rule Raspberry Pi writes a random image into i2c_eeprom in pages of 8 bytes, and reads all of it back
+  103.466 [eeprom] eeprom sent 3888a5c708ced328d86c48dedeaf9502e150bb557868e7b2bd354c2ec90a35b8050dbc9f61c774e8eca5c0d4b27f7a44004fdd767e66129d6368f12e7accf6226e9cd33833eeb91571bb1127f863ea8826ddf56ee1ec67ccf9d0f4025320fe7831e77691f310caa07b202b83db1177ce9c831cddff75510c1331c651a7b256ac9f0a2316ba41a5b9a163f533cfab7776b6443445dcbec9d7cd7e987b49bfb62aa3c3509a2f5bab571f035cb56ebcefcb55763974311f560385a9bee5d0d9d711e35805e7306e63d91e3f00a5b615f7b670f6445fb621eda36785178be002575c201bc7b89714587e29689678a9ca187b01a72513634ccc066d342a0c53f355c8 got 3888a5c708ced328d86c48dedeaf9502e150bb557868e7b2bd354c2ec90a35b8050dbc9f61c774e8eca5c0d4b27f7a44004fdd767e66129d6368f12e7accf6226e9cd33833eeb91571bb1127f863ea8826ddf56ee1ec67ccf9d0f4025320fe7831e77691f310caa07b202b83db1177ce9c831cddff75510c1331c651a7b256ac9f0a2316ba41a5b9a163f533cfab7776b6443445dcbec9d7cd7e987b49bfb62aa3c3509a2f5bab571f035cb56ebcefcb55763974311f560385a9bee5d0d9d711e35805e7306e63d91e3f00a5b615f7b670f6445fb621eda36785178be002575c201bc7b89714587e29689678a9ca187b01a72513634ccc066d342a0c53f355c8 busy polls 191
+  103.466 [eeprom] result passed 256 bytes equal, busy 191 times
+  103.466 [spi] rule Raspberry Pi's own SPI controller writes and reads random registers of spi_regs at 4 rates up to 1 MHz, none wrong
+  103.483 [spi] result skipped no wire from GPIO8 was found
+  103.483 [flash-copy] rule Raspberry Pi reads id 010215 of flash_guess, writes 16 bytes and reads all back at 1 MHz, twice
+  103.513 [flash-copy] result skipped no wire from GPIO8 was found
+  103.513 [jtag] rule OpenOCD, a stock debugger, reads id 0x4ba09477 of jtag_tap by pins of a Raspberry Pi
+  103.516 [jtag] result skipped no wire from GPIO18 was found
+  103.516 [names] rule identify names protocol, wires and rate of each unknown sender and loses no byte, 8 serial, then 8 SPI and 8 I2C where a Raspberry Pi has those wires
+  104.731 [names] result failed no name for uart at 921600 baud on uio3
+  104.981 [nine] rule nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 12 serial rates, 3 slower ones where a text goes on until 40 bytes after a name are told, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires
+  105.223 [nine] nine serial at 1000000 baud on uio2 said ('uart', 2, 2, 0, 0) right sent [254, 231, 10, 149, 110, 156, 226, 96, 239, 30, 174, 28, 206, 5, 169, 221, 103, 92, 189, 194, 67, 33, 221, 71, 184, 97, 25, 92, 49, 65, 42, 14, 98, 165, 81, 164, 177, 21, 87, 163] got [254, 231, 10, 149, 110, 156, 226, 96, 239, 30, 174, 28, 206, 5, 169, 221, 103, 92, 189, 194, 67, 33, 221, 71, 184, 97, 25, 92, 49, 65, 42, 14, 98, 165, 81, 164, 177, 21, 87, 163]
+  105.454 [nine] nine serial at 921600 baud on uio3 said ('uart', 3, 3, 1, 0) right sent [119, 120, 74, 27, 39, 205, 153, 25, 194, 154, 205, 248, 41, 151, 163, 208, 203, 147, 251, 42, 57, 183, 28, 60, 244, 22, 166, 48, 134, 163, 78, 128, 28, 251, 194, 180, 20, 237, 176, 236] got [119, 120, 74, 27, 39, 205, 153, 25, 194, 154, 205, 248, 41, 151, 163, 208, 203, 147, 251, 42, 57, 183, 28, 60, 244, 22, 166, 48, 134, 163, 78, 128, 28, 251, 194, 180, 20, 237, 176, 236]
+  105.686 [nine] nine serial at 460800 baud on uio3 said ('uart', 3, 3, 2, 0) right sent [23, 142, 44, 44, 197, 86, 180, 157, 229, 237, 78, 141, 99, 163, 71, 219, 223, 21, 127, 198, 204, 135, 161, 165, 52, 192, 105, 19, 158, 124, 199, 25, 205, 149, 65, 68, 248, 172, 244, 134] got [23, 142, 44, 44, 197, 86, 180, 157, 229, 237, 78, 141, 99, 163, 71, 219, 223, 21, 127, 198, 204, 135, 161, 165, 52, 192, 105, 19, 158, 124, 199, 25, 205, 149, 65, 68, 248, 172, 244, 134]
+  105.919 [nine] nine serial at 230400 baud on uio3 said ('uart', 3, 3, 3, 0) right sent [28, 197, 23, 135, 79, 217, 51, 52, 176, 174, 235, 110, 56, 57, 243, 95, 33, 187, 33, 173, 22, 111, 122, 118, 134, 18, 119, 95, 126, 0, 20, 220, 82, 99, 90, 160, 124, 151, 28, 127] got [28, 197, 23, 135, 79, 217, 51, 52, 176, 174, 235, 110, 56, 57, 243, 95, 33, 187, 33, 173, 22, 111, 122, 118, 134, 18, 119, 95, 126, 0, 20, 220, 82, 99, 90, 160, 124, 151, 28, 127]
+  106.155 [nine] nine serial at 115200 baud on uio1 said ('uart', 1, 1, 4, 0) right sent [28, 20, 97, 0, 31, 91, 93, 106, 163, 182, 147, 14, 67, 89, 223, 0, 76, 40, 179, 185, 227, 254, 37, 92, 131, 128, 82, 57, 153, 129, 165, 35, 145, 16, 104, 185, 235, 213, 236, 129] got [28, 20, 97, 0, 31, 91, 93, 106, 163, 182, 147, 14, 67, 89, 223, 0, 76, 40, 179, 185, 227, 254, 37, 92, 131, 128, 82, 57, 153, 129, 165, 35, 145, 16, 104, 185, 235, 213, 236, 129]
+  106.393 [nine] nine serial at 57600 baud on uio1 said ('uart', 1, 1, 5, 0) right sent [250, 117, 73, 181, 238, 216, 109, 145, 211, 181, 112, 32, 199, 35, 187, 85, 198, 162, 140, 24, 34, 32, 30, 42, 250, 245, 228, 178, 241, 90, 31, 91, 29, 59, 116, 251, 127, 237, 253, 134] got [250, 117, 73, 181, 238, 216, 109, 145, 211, 181, 112, 32, 199, 35, 187, 85, 198, 162, 140, 24, 34, 32, 30, 42, 250, 245, 228, 178, 241, 90, 31, 91, 29, 59, 116, 251, 127, 237, 253, 134]
+  106.635 [nine] nine serial at 38400 baud on uio0 said ('uart', 0, 0, 6, 0) right sent [216, 87, 46, 189, 81, 2, 86, 210, 174, 226, 176, 1, 148, 16, 190, 104, 210, 119, 182, 228, 64, 147, 193, 66, 151, 8, 156, 121, 217, 218, 125, 87, 36, 130, 171, 14, 234, 63, 87, 185] got [216, 87, 46, 189, 81, 2, 86, 210, 174, 226, 176, 1, 148, 16, 190, 104, 210, 119, 182, 228, 64, 147, 193, 66, 151, 8, 156, 121, 217, 218, 125, 87, 36, 130, 171, 14, 234, 63, 87, 185]
+  106.888 [nine] nine serial at 19200 baud on uio0 said ('uart', 0, 0, 7, 0) right sent [103, 49, 60, 132, 195, 221, 139, 247, 189, 19, 60, 110, 237, 163, 4, 163, 143, 63, 48, 25, 30, 12, 18, 137, 197, 241, 186, 247, 78, 114, 255, 218, 67, 245, 3, 80, 49, 89, 206, 243] got [103, 49, 60, 132, 195, 221, 139, 247, 189, 19, 60, 110, 237, 163, 4, 163, 143, 63, 48, 25, 30, 12, 18, 137, 197, 241, 186, 247, 78, 114, 255, 218, 67, 245, 3, 80, 49, 89, 206, 243]
+  107.165 [nine] nine serial at 9600 baud on uio3 said ('uart', 3, 3, 8, 0) right sent [132, 135, 4, 254, 82, 163, 123, 74, 47, 106, 79, 254, 126, 53, 224, 243, 173, 156, 14, 194, 45, 241, 55, 239, 44, 231, 104, 159, 44, 50, 72, 206, 34, 156, 193, 169, 167, 163, 229, 6] got [132, 135, 4, 254, 82, 163, 123, 74, 47, 106, 79, 254, 126, 53, 224, 243, 173, 156, 14, 194, 45, 241, 55, 239, 44, 231, 104, 159, 44, 50, 72, 206, 34, 156, 193, 169, 167, 163, 229, 6]
+  107.398 [nine] nine serial at 500000 baud on uio0 said ('uart', 0, 0, 9, 0) right sent [74, 77, 128, 215, 15, 53, 142, 41, 21, 151, 52, 38, 194, 241, 88, 51, 16, 191, 162, 142, 70, 38, 61, 116, 63, 172, 33, 233, 177, 52, 235, 213, 253, 224, 58, 84, 66, 195, 52, 137] got [74, 77, 128, 215, 15, 53, 142, 41, 21, 151, 52, 38, 194, 241, 88, 51, 16, 191, 162, 142, 70, 38, 61, 116, 63, 172, 33, 233, 177, 52, 235, 213, 253, 224, 58, 84, 66, 195, 52, 137]
+  107.631 [nine] nine serial at 250000 baud on uio0 said ('uart', 0, 0, 10, 0) right sent [62, 146, 12, 49, 215, 166, 182, 164, 136, 170, 41, 69, 253, 139, 229, 253, 11, 159, 111, 255, 200, 190, 136, 96, 172, 56, 41, 124, 173, 238, 114, 65, 69, 58, 89, 76, 65, 237, 39, 76] got [62, 146, 12, 49, 215, 166, 182, 164, 136, 170, 41, 69, 253, 139, 229, 253, 11, 159, 111, 255, 200, 190, 136, 96, 172, 56, 41, 124, 173, 238, 114, 65, 69, 58, 89, 76, 65, 237, 39, 76]
+  107.875 [nine] nine serial at 31250 baud on uio3 said ('uart', 3, 3, 16, 0) right sent [138, 237, 52, 173, 255, 53, 104, 6, 204, 171, 26, 221, 122, 234, 202, 17, 49, 9, 37, 216, 225, 245, 183, 35, 26, 61, 247, 74, 240, 100, 107, 88, 59, 125, 60, 174, 230, 42, 197, 35] got [138, 237, 52, 173, 255, 53, 104, 6, 204, 171, 26, 221, 122, 234, 202, 17, 49, 9, 37, 216, 225, 245, 183, 35, 26, 61, 247, 74, 240, 100, 107, 88, 59, 125, 60, 174, 230, 42, 197, 35]
+  109.033 [nine] nine slow serial at 4800 baud on uio3 said ('uart', 3, 3, 17, 0) right sent [248, 5, 15, 107, 73, 209, 136, 87, 156, 156, 161, 98, 0, 74, 242, 234, 198, 209, 0, 57, 61, 141, 22, 14, 175, 51, 131, 177, 249, 188, 169, 39, 243, 40, 10, 136, 19, 145, 103, 253] got [248, 5, 15, 107, 73, 209, 136, 87, 156, 156, 161, 98, 0, 74, 242, 234, 198, 209, 0, 57, 61, 141, 22, 14, 175, 51, 131, 177, 249, 188, 169, 39, 243, 40, 10, 136, 19, 145, 103, 253]
+  110.625 [nine] nine slow serial at 2400 baud on uio0 said ('uart', 0, 0, 18, 0) wrong sent [31, 146, 145, 209, 222, 208, 121, 143, 35, 8, 135, 21, 97, 178, 59, 44, 69, 37, 255, 236, 210, 29, 229, 59, 0, 2, 84, 65, 112, 22, 170, 203, 19, 119, 190, 23, 65, 137, 75, 81] got [31, 215, 59, 84, 65, 112, 22, 170, 203, 19, 119, 190, 23, 65, 137, 75, 81, 142, 44, 9, 186, 37, 193, 47, 147, 102, 13, 128, 125, 64, 237, 81, 125, 204, 140, 7, 126, 48, 186, 73]
+  112.150 [nine] nine slow serial at 1200 baud on uio2 said ('uart', 2, 2, 19, 0) right sent [148, 252, 235, 168, 171, 13, 241, 115, 118, 58, 118, 211, 92, 177, 12, 242, 69, 223, 102, 121, 54, 190, 87, 10, 221, 33, 245, 132, 240, 218, 205, 54, 242, 97, 78, 206, 74, 219, 78, 58] got [148, 252, 235, 168, 171, 13, 241, 115, 118, 58, 118, 211, 92, 177, 12, 242, 69, 223, 102, 121, 54, 190, 87, 10, 221, 33, 245, 132, 240, 218, 205, 54, 242, 97, 78, 206, 74, 219, 78, 58]
+  112.184 [nine] nine flash gave ['ffffffff0000', 'ff00', 'ff010219', 'ff010219']
+  112.185 [nine] nine flash of this board, select uio1 clock uio3 data uio2 said ('spi', 3, 2, 21, 0) right sent [32771, 0, 75, 49, 0, 0, 32773, 0, 32927, 0, 0, 0, 32927, 0, 0, 0] got [32771, 0, 75, 49, 0, 0, 32773, 0, 32927, 0, 0, 0, 32927, 0, 0, 0]
+  112.218 [nine] nine flash gave ['ff010219', 'ff00', 'ffffffff0000', 'ff010219']
+  112.219 [nine] nine flash of this board, select uio3 clock uio1 data uio2 said ('spi', 1, 2, 23, 0) right sent [32927, 0, 0, 0, 32773, 0, 32771, 0, 248, 219, 0, 0, 32927, 0, 0, 0] got [32927, 0, 0, 0, 32773, 0, 32771, 0, 248, 219, 0, 0, 32927, 0, 0, 0]
+  112.253 [nine] nine flash gave ['ff010219', 'ff00', 'ffffffff0000', 'ff010219']
+  112.254 [nine] nine flash of this board, select uio3 clock uio2 data uio0 said ('spi', 2, 0, 23, 0) right sent [32927, 0, 0, 0, 32773, 0, 32771, 0, 112, 10, 0, 0, 32927, 0, 0, 0] got [32927, 0, 0, 0, 32773, 0, 32771, 0, 112, 10, 0, 0, 32927, 0, 0, 0]
+  112.287 [nine] nine flash gave ['ffffffff0000', 'ff010219', 'ff00', 'ff010219']
+  112.288 [nine] nine flash of this board, select uio0 clock uio1 data uio3 said ('spi', 1, 3, 20, 0) right sent [32771, 0, 221, 101, 0, 0, 32927, 0, 0, 0, 32773, 0, 32927, 0, 0, 0] got [32771, 0, 221, 101, 0, 0, 32927, 0, 0, 0, 32773, 0, 32927, 0, 0, 0]
+  112.288 [nine] result failed serial 12 of 12, slow serial 2 of 3, flash 4 of 4
+  112.538 [played] rule nine names each sender with its wires and rate and tells all words right, for all 9 protocols of test/test_nine.py which this board plays on 4 of its pins, over again if no name came
+  142.669 [played] played spi 2 said None wrong after 30 plays, word None sent {'0': [32876, 33008, 23, 32813, 32793, 150, 132, 32791, 60, 234, 32967, 203, 157, 32905, 32773, 169, 189, 198], '1': [32786, 32793, 165, 32835, 32826, 175, 157, 33007, 233, 107, 32930, 28, 91, 32902, 32822, 82, 106, 250]} got []
+  157.858 [played] played ethernet 3 said None wrong after 30 plays, word None sent {'2': [23780, 47477, 12849, 27737, 43121, 49656, 25085, 13048, 30474, 48590, 52242, 50803, 32894, 60493, 55238, 20399, 155, 37445, 17126, 778, 6855, 13229, 36154, 26617, 64487, 37483, 57782, 65245]} got []
+  157.917 [played] played i2c 2 said ('i2c', 3, 0, 23, 0) right after 1 plays, word 0 sent {'0': [33088, 146, 82, 33088, 146, 33090, 82, 19, 33088, 212, 364, 33088, 212, 33090, 364, 481]} got [33088, 146, 82, 33088, 146, 33090, 82, 19, 33088, 212, 364, 33088, 212, 33090, 364, 481]
+  157.976 [played] played i2c 3 said ('i2c', 3, 2, 23, 0) right after 1 plays, word 0 sent {'2': [33088, 424, 56, 33088, 424, 33090, 56, 429, 33088, 78, 408, 33088, 78, 33090, 408, 55]} got [33088, 424, 56, 33088, 424, 33090, 56, 429, 33088, 78, 408, 33088, 78, 33090, 408, 55]
+  158.134 [played] played ethernet 1 said ('ethernet', -20, 3, 0, 0) right after 1 plays, word 14 sent {'3': [11221, 45617, 55907, 39345, 53082, 63294, 50333, 19443, 47961, 36920, 10341, 47774, 36025, 31107, 17884, 2059, 46533, 16560, 54740, 64855, 56443, 19453, 43428, 42057, 37404, 23281, 12669, 360]} got [17884, 2059, 46533, 16560, 54740, 64855, 56443]
+  159.198 [played] played spi 3 said ('spi', 1, 2, 23, 0) right after 2 plays, word 4 sent {'0': [32968, 199, 54, 131, 33016, 239, 32836, 31, 32991, 35, 32793, 72, 33023, 71, 95, 32968, 100, 252, 225, 32922], '2': [32872, 149, 127, 255, 32868, 242, 33023, 99, 32958, 22, 32983, 26, 32809, 27, 111, 32973, 151, 149, 174, 32798]} got [32868, 242, 33023, 99, 32958, 22, 32983, 26, 32809, 27, 111, 32973, 151, 149, 174, 32798, 32872, 149, 127, 255]
+  159.257 [played] played swd 3 said ('swd', 1, 0, 21, 0) right after 1 plays, word 0 sent {'0': [32805, 5239, 3009, 32781, 45568, 104]} got [32805, 5239, 3009, 32781, 45568, 104]
+  159.319 [played] played can 1 said ('can', 0, 0, 0, 0) right after 1 plays, word 0 sent {'0': [50771, 105, 19, 33, 117, 120, 114, 111, 8, 50670, 157, 144, 200, 241, 197, 197, 141, 110, 50606, 69, 137, 4, 225, 150, 17, 219, 51163, 196, 244, 11, 79, 161, 185, 97, 197, 50668, 68, 49905, 28, 109, 117, 47, 252, 57, 50025, 49972, 194, 50350, 215, 36, 68, 190, 247, 66, 143]} got [50771, 105, 19, 33, 117, 120, 114, 111, 8, 50670, 157, 144, 200, 241, 197, 197, 141, 110, 50606, 69, 137, 4, 225, 150, 17, 219, 51163, 196, 244, 11, 79, 161, 185, 97, 197, 50668, 68, 49905, 28, 109, 117, 47, 252, 57, 50025, 49972, 194, 50350, 215, 36, 68, 190, 247, 66, 143]
+  159.397 [played] played ps2 0 said ('ps2', 2, 0, 14, 0) right after 1 plays, word 0 sent {'0': [132, 244, 99, 117, 94, 1, 185, 237, 43, 218, 9, 170, 188, 134, 103, 106]} got [132, 244, 99, 117, 94, 1, 185, 237, 43, 218, 9, 170, 188, 134, 103, 106]
+  159.484 [played] played ps2 1 said ('ps2', 2, 1, 14, 0) right after 1 plays, word 0 sent {'1': [31, 74, 93, 236, 181, 2, 103, 226, 186, 203, 228, 124, 157, 136, 170, 35, 78]} got [31, 74, 93, 236, 181, 2, 103, 226, 186, 203, 228, 124, 157, 136, 170, 35, 78]
+  159.645 [played] played ethernet 0 said ('ethernet', -20, 0, 0, 0) right after 1 plays, word 7 sent {'0': [6660, 23077, 4177, 3830, 35642, 49400, 4863, 32863, 25740, 42744, 25374, 27490, 9030, 64130, 22181, 46512, 53467, 65308, 50014, 32051, 15038, 27578, 35043, 41306, 13930, 56151, 46567, 15605]} got [32863, 25740, 42744, 25374, 27490, 9030, 64130]
+  159.705 [played] played swd 0 said ('swd', 2, 1, 22, 0) right after 1 plays, word 0 sent {'1': [32805, 5239, 3009, 32781, 44800, 7404]} got [32805, 5239, 3009, 32781, 44800, 7404]
+  159.790 [played] played uart 2 said ('uart', 0, 0, 6, 1) right after 1 plays, word 0 sent {'0': [33, 0, 119, 181, 63, 28, 145, 81, 179, 220, 72, 28, 249, 20, 212, 120, 209, 209, 236, 187, 195, 110, 164, 84, 78, 214, 215, 213, 138, 252, 205, 21, 180, 223, 159, 46, 206, 236, 158, 212, 247, 166, 255, 108, 201, 151, 92, 204, 20, 35, 70, 26, 218, 24, 60, 107, 224, 77, 255, 89, 22, 181, 164, 28, 212, 68, 49, 93, 243, 175, 159, 140, 68, 24, 69, 15, 124, 82, 200, 50, 230, 164]} got [33, 0, 119, 181, 63, 28, 145, 81, 179, 220, 72, 28, 249, 20, 212, 120, 209, 209, 236, 187, 195, 110, 164, 84, 78, 214, 215, 213, 138, 252, 205, 21, 180, 223, 159, 46, 206, 236, 158, 212, 247, 166, 255, 108, 201, 151, 92, 204, 20, 35, 70, 26, 218, 24, 60, 107, 224, 77, 255, 89, 22, 181, 164, 28, 212, 68, 49, 93, 243, 175, 159, 140, 68, 24, 69, 15, 124, 82, 200, 50, 230, 164]
+  159.862 [played] played uart 0 said ('uart', 2, 2, 4, 0) right after 1 plays, word 0 sent {'2': [94, 225, 240, 207, 249, 54, 120, 200, 235, 189, 97, 218, 188, 180, 154, 232, 53, 55, 148, 206, 69, 133, 49, 87, 38, 51, 134, 196, 159, 241, 205, 201, 243, 6, 71, 111, 62, 67, 107, 3, 87, 72, 246, 159, 24, 68, 113, 241, 201, 157, 231, 119, 239, 140, 60, 251, 158, 219, 167, 228, 126, 173, 238, 58, 112, 45, 56, 149, 38, 9, 175, 154, 81, 35, 72, 194, 235, 10, 40, 162, 159, 175, 198, 75]} got [94, 225, 240, 207, 249, 54, 120, 200, 235, 189, 97, 218, 188, 180, 154, 232, 53, 55, 148, 206, 69, 133, 49, 87, 38, 51, 134, 196, 159, 241, 205, 201, 243, 6, 71, 111, 62, 67, 107, 3, 87, 72, 246, 159, 24, 68, 113, 241, 201, 157, 231, 119, 239, 140, 60, 251, 158, 219, 167, 228, 126, 173, 238, 58, 112, 45, 56, 149, 38, 9, 175, 154, 81, 35, 72, 194, 235, 10, 40, 162, 159, 175, 198, 75]
+  159.923 [played] played swd 1 said ('swd', 3, 2, 23, 0) right after 1 plays, word 0 sent {'2': [32805, 5239, 3009, 32781, 6400, 55188]} got [32805, 5239, 3009, 32781, 6400, 55188]
+  159.977 [played] played usb 2 said ('usb', 3, 2, 15, 0) right after 1 plays, word 0 sent {'2': [32873, 133, 96, 32963, 64, 183, 225, 238, 22, 25, 156, 157, 32978, 32873, 133, 96, 32963, 25, 129, 117, 32978, 32873, 133, 96, 32963, 116, 160, 252, 140, 71, 88, 172, 117, 53, 74, 32978]} got [32873, 133, 96, 32963, 64, 183, 225, 238, 22, 25, 156, 157, 32978, 32873, 133, 96, 32963, 25, 129, 117, 32978, 32873, 133, 96, 32963, 116, 160, 252, 140, 71, 88, 172, 117, 53, 74, 32978]
+  160.033 [played] played jtag 1 said ('jtag', 1, 2, 23, 0) right after 1 plays, word 0 sent {'2': [61661, 7056, 61661, 7056, 61661, 7056, 61661, 7056]} got [61661, 7056, 61661, 7056, 61661, 7056, 61661, 7056]
+  160.114 [played] played ps2 2 said ('ps2', 2, 3, 14, 0) right after 1 plays, word 0 sent {'3': [134, 248, 57, 56, 81, 116, 217, 57, 129, 178, 173, 10, 207, 100, 126, 1, 214]} got [134, 248, 57, 56, 81, 116, 217, 57, 129, 178, 173, 10, 207, 100, 126, 1, 214]
+  160.166 [played] played usb 0 said ('usb', 0, 2, 15, 0) right after 1 plays, word 0 sent {'2': [32873, 133, 96, 32963, 229, 129, 52, 32978, 32873, 133, 96, 32963, 252, 129, 127, 47, 32978, 32873, 133, 96, 32963, 161, 129, 7, 32978]} got [32873, 133, 96, 32963, 229, 129, 52, 32978, 32873, 133, 96, 32963, 252, 129, 127, 47, 32978, 32873, 133, 96, 32963, 161, 129, 7, 32978]
+  160.226 [played] played swd 2 said ('swd', 1, 0, 21, 0) right after 1 plays, word 0 sent {'0': [32805, 5239, 3009, 32781, 53760, 17093]} got [32805, 5239, 3009, 32781, 53760, 17093]
+  160.284 [played] played jtag 0 said ('jtag', 0, 1, 22, 0) right after 1 plays, word 0 sent {'1': [12353, 42561, 12353, 42561, 12353, 42561, 12353, 42561]} got [12353, 42561, 12353, 42561, 12353, 42561, 12353, 42561]
+  160.336 [played] played usb 3 said ('usb', 3, 2, 15, 0) right after 1 plays, word 0 sent {'2': [32873, 133, 96, 32963, 7, 214, 228, 97, 213, 32978, 32873, 133, 96, 32963, 131, 1, 30, 32978, 32873, 133, 96, 32963, 144, 64, 211, 32978]} got [32873, 133, 96, 32963, 7, 214, 228, 97, 213, 32978, 32873, 133, 96, 32963, 131, 1, 30, 32978, 32873, 133, 96, 32963, 144, 64, 211, 32978]
+  160.502 [played] played ethernet 2 said ('ethernet', -20, 1, 0, 0) right after 1 plays, word 7 sent {'1': [20, 12189, 18653, 62191, 15891, 1180, 3591, 19180, 26794, 6804, 10691, 43204, 33591, 25617, 30977, 40006, 63246, 10902, 57436, 10889, 65008, 37250, 23592, 30018, 24543, 16180, 572, 50598]} got [19180, 26794, 6804, 10691, 43204, 33591, 25617]
+  160.583 [played] played ps2 3 said ('ps2', 3, 0, 14, 0) right after 1 plays, word 0 sent {'0': [76, 1, 27, 140, 2, 192, 74, 103, 66, 40, 118, 101, 5, 231, 16, 100, 239]} got [76, 1, 27, 140, 2, 192, 74, 103, 66, 40, 118, 101, 5, 231, 16, 100, 239]
+  160.643 [played] played jtag 3 said ('jtag', 3, 0, 22, 0) right after 1 plays, word 0 sent {'0': [12353, 35565, 12353, 35565, 12353, 35565, 12353, 35565]} got [12353, 35565, 12353, 35565, 12353, 35565, 12353, 35565]
+  160.697 [played] played i2c 0 said ('i2c', 1, 3, 21, 0) right after 1 plays, word 0 sent {'3': [33088, 216, 252, 33088, 216, 33090, 252, 509, 33088, 458, 290, 33088, 458, 33090, 290, 155]} got [33088, 216, 252, 33088, 216, 33090, 252, 509, 33088, 458, 290, 33088, 458, 33090, 290, 155]
+  160.762 [played] played can 2 said ('can', 0, 0, 12, 0) right after 1 plays, word 0 sent {'0': [50730, 33, 124, 71, 49364, 78, 134, 91, 54, 38, 223, 50296, 50827, 242, 218, 237, 27, 64, 201, 224, 49234, 0, 197, 50483, 214, 72, 61, 50427, 60, 207, 160, 4, 49890, 48, 177, 65, 161, 176, 188, 155, 109, 50696, 215, 50679, 214, 17, 152, 240]} got [50730, 33, 124, 71, 49364, 78, 134, 91, 54, 38, 223, 50296, 50827, 242, 218, 237, 27, 64, 201, 224, 49234, 0, 197, 50483, 214, 72, 61, 50427, 60, 207, 160, 4, 49890, 48, 177, 65, 161, 176, 188, 155, 109, 50696, 215, 50679, 214, 17, 152, 240]
+  160.830 [played] played can 0 said ('can', 1, 1, 13, 0) right after 1 plays, word 0 sent {'1': [49215, 51151, 50923, 221, 161, 11, 50027, 50605, 170, 167, 14, 66, 88, 49656, 56, 72, 132, 112, 9, 50050, 127, 236, 89, 164, 21, 132, 203, 218, 50766, 150, 49873, 187, 8, 111, 211, 50994, 144, 138, 126, 50885, 150, 231]} got [49215, 51151, 50923, 221, 161, 11, 50027, 50605, 170, 167, 14, 66, 88, 49656, 56, 72, 132, 112, 9, 50050, 127, 236, 89, 164, 21, 132, 203, 218, 50766, 150, 49873, 187, 8, 111, 211, 50994, 144, 138, 126, 50885, 150, 231]
+  160.887 [played] played can 3 said ('can', 3, 3, 0, 0) right after 1 plays, word 0 sent {'3': [49229, 129, 68, 196, 209, 121, 252, 136, 5, 49586, 193, 34, 31, 15, 27, 42, 50263, 233, 34, 40, 75, 155, 28, 49959, 139, 81, 104, 32, 53, 159, 149, 50603, 4, 50386, 63, 147, 196, 35, 181, 85, 103, 50092, 49170, 50335, 171, 112, 133]} got [49229, 129, 68, 196, 209, 121, 252, 136, 5, 49586, 193, 34, 31, 15, 27, 42, 50263, 233, 34, 40, 75, 155, 28, 49959, 139, 81, 104, 32, 53, 159, 149, 50603, 4, 50386, 63, 147, 196, 35, 181, 85, 103, 50092, 49170, 50335, 171, 112, 133]
+  160.940 [played] played jtag 2 said ('jtag', 2, 0, 21, 0) right after 1 plays, word 0 sent {'0': [16531, 12819, 16531, 12819, 16531, 12819, 16531, 12819]} got [16531, 12819, 16531, 12819, 16531, 12819, 16531, 12819]
+  161.992 [played] played spi 1 said ('spi', 3, 2, 21, 0) right after 2 plays, word 3 sent {'2': [32888, 217, 214, 32918, 154, 57, 185, 32927, 32918, 32988, 32948, 21, 32815, 171, 138, 32934, 239, 167], '0': [32884, 136, 91, 32796, 145, 109, 215, 32799, 33003, 32889, 33002, 204, 32820, 99, 136, 32887, 152, 175]} got [32918, 154, 57, 185, 32927, 32918, 32988, 32948, 21, 32815, 171, 138, 32934, 239, 167, 32888, 217, 214]
+  163.045 [played] played spi 0 said ('spi', 0, 2, 23, 0) right after 2 plays, word 2 sent {'1': [33021, 59, 32898, 141, 33012, 32816, 32966, 75, 32819, 58, 114, 32966, 47, 253, 21, 32775, 63, 32933, 112], '2': [32872, 37, 32770, 43, 32966, 32779, 32879, 150, 32970, 114, 120, 32870, 79, 119, 176, 32827, 222, 32770, 26]} got [32770, 43, 32966, 32779, 32879, 150, 32970, 114, 120, 32870, 79, 119, 176, 32827, 222, 32770, 26, 32872, 37]
+  163.107 [played] played uart 1 said ('uart', 0, 0, 1, 1) right after 1 plays, word 0 sent {'0': [73, 149, 238, 186, 34, 218, 42, 100, 54, 193, 108, 228, 45, 237, 238, 143, 177, 12, 53, 184, 91, 106, 55, 164, 61, 134, 8, 38, 71, 41, 121, 86, 93, 140, 67, 91, 82, 115, 117, 99, 157, 110, 115, 246, 50, 91, 45, 206, 225, 226, 172, 133, 225, 178, 91, 245, 37, 208, 185, 185, 192, 114, 199, 173, 180, 133, 190, 246, 217, 195, 7, 252, 105, 192, 179, 153, 135, 215]} got [73, 149, 238, 186, 34, 218, 42, 100, 54, 193, 108, 228, 45, 237, 238, 143, 177, 12, 53, 184, 91, 106, 55, 164, 61, 134, 8, 38, 71, 41, 121, 86, 93, 140, 67, 91, 82, 115, 117, 99, 157, 110, 115, 246, 50, 91, 45, 206, 225, 226, 172, 133, 225, 178, 91, 245, 37, 208, 185, 185, 192, 114, 199, 173, 180, 133, 190, 246, 217, 195, 7, 252, 105, 192, 179, 153, 135, 215]
+  163.163 [played] played i2c 1 said ('i2c', 2, 1, 22, 0) right after 1 plays, word 0 sent {'1': [33088, 168, 422, 33088, 168, 33090, 422, 173, 33088, 210, 0, 33088, 210, 33090, 0, 467]} got [33088, 168, 422, 33088, 168, 33090, 422, 173, 33088, 210, 0, 33088, 210, 33090, 0, 467]
+  163.212 [played] played usb 1 said ('usb', 0, 1, 15, 0) right after 1 plays, word 0 sent {'1': [32873, 133, 96, 32963, 182, 70, 138, 218, 31, 201, 175, 248, 32978, 32873, 133, 96, 32963, 219, 175, 58, 93, 186, 7, 214, 32978, 32873, 133, 96, 32963, 130, 156, 158, 198, 191, 32978]} got [32873, 133, 96, 32963, 182, 70, 138, 218, 31, 201, 175, 248, 32978, 32873, 133, 96, 32963, 219, 175, 58, 93, 186, 7, 214, 32978, 32873, 133, 96, 32963, 130, 156, 158, 198, 191, 32978]
+  163.276 [played] played uart 3 said ('uart', 2, 2, 4, 0) right after 1 plays, word 0 sent {'2': [210, 50, 29, 85, 4, 24, 219, 56, 22, 39, 41, 64, 242, 178, 30, 195, 31, 17, 199, 33, 73, 171, 47, 178, 48, 231, 116, 142, 78, 26, 31, 149, 121, 108, 10, 51, 78, 80, 223, 228, 56, 117, 48, 199, 239, 155, 5, 135, 134, 19, 48, 250, 127, 243, 215, 29, 52, 149, 46, 72, 113, 175, 233, 98, 82, 55, 191, 146, 22, 0, 30, 227, 84, 52, 69, 181, 250, 179, 109, 234, 81, 193]} got [210, 50, 29, 85, 4, 24, 219, 56, 22, 39, 41, 64, 242, 178, 30, 195, 31, 17, 199, 33, 73, 171, 47, 178, 48, 231, 116, 142, 78, 26, 31, 149, 121, 108, 10, 51, 78, 80, 223, 228, 56, 117, 48, 199, 239, 155, 5, 135, 134, 19, 48, 250, 127, 243, 215, 29, 52, 149, 46, 72, 113, 175, 233, 98, 82, 55, 191, 146, 22, 0, 30, 227, 84, 52, 69, 181, 250, 179, 109, 234, 81, 193]
+  163.277 [played] result failed can 4 of 4, ethernet 3 of 4, i2c 4 of 4, jtag 4 of 4, ps2 4 of 4, spi 3 of 4, swd 4 of 4, uart 4 of 4, usb 4 of 4
+  163.527 [listen] rule identify names SPI and its wires while a Raspberry Pi reads flash of this board, and hears each byte
+  163.541 [listen] result skipped no wire from GPIO8 was found
+  163.542 [digits] rule number names 10 of 10 drawn digits, and calls 4 of 4 other drawings none, each sent as 40 serial bytes
+  163.785 [digits] digits smile at 230400 on wire 0 said 10 right [5, 8]
+  164.028 [digits] digits two digits at 460800 on wire 3 said 10 right [5, 7]
+  165.272 [digits] digits 1 at 230400 on wire 2 said None wrong [5, 10]
+  166.515 [digits] digits 8 at 230400 on wire 3 said None wrong [8, 11]
+  167.761 [digits] digits 0 at 460800 on wire 3 said None wrong [8, 7]
+  168.012 [digits] digits scribble at 115200 on wire 0 said 10 right [6, 0]
+  169.258 [digits] digits 6 at 460800 on wire 1 said None wrong []
+  169.505 [digits] digits 5 at 460800 on wire 3 said 5 right [5, 7]
+  169.755 [digits] digits 7 at 230400 on wire 2 said 7 right [5, 10]
+  171.004 [digits] digits letter at 230400 on wire 1 said None wrong [5, 9]
+  172.253 [digits] digits 4 at 115200 on wire 0 said None wrong [9, 0]
+  172.503 [digits] digits 2 at 115200 on wire 3 said 2 right [6, 3]
+  173.751 [digits] digits 3 at 230400 on wire 2 said None wrong [5, 10]
+  175.001 [digits] digits 9 at 115200 on wire 3 said None wrong [6, 3]
+  175.001 [digits] result failed 6 of 14 right
+  175.252 [capture] rule Raspberry Pi keeps each edge on wires of our chip, and this script decodes 32 serial bytes, with a bit time within 1%, and 16 SPI bytes

@@ -1,0 +1,104 @@
+name: repack
+
+# puts programs of this commit into an earlier bench file, then tries these on a circuit read back from its bitstream
+on:
+  push:
+    branches: [board]
+    paths:          # all that is no part of a bitstream
+      - .github/workflows/repack.yaml
+      - programs/**
+      - board/*.py
+      - board/sim/**
+  workflow_dispatch:
+
+concurrency:
+  group: repack-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  BUILD: 52345069648
+  DAY: 2026-12-27
+  SUM: 528be116e0409f1f5bd598a309bbae329959d6636381f6a293a097ab0e3b7a98
+
+jobs:
+  pack:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"        # as on a public bench
+      - run: gh run download $BUILD -n bench_acorn
+      - run: |
+          python3 - <<'END'
+          import json, os, subprocess, sys, zipfile
+          sys.path.insert(0, "board")
+          import pack
+          with zipfile.ZipFile("bench_acorn.pyz") as z:
+              bit, waves, about = [z.read(n) for n in ("board.bit", "waves.json", "build.json")]
+          about = json.loads(about)
+          same = ["git", "diff", "--quiet", about["commit"], "HEAD", "--", "src", "board/*.v", "board/acorn.xdc"]
+          assert subprocess.run(same).returncode == 0, "source of our chip has changed since this bitstream"
+          about["programs"] = os.environ["GITHUB_SHA"][:8]
+          about["repacked"] = os.environ["GITHUB_RUN_ID"]
+          pack.fill("bench_acorn.pyz", bit, waves, about)
+          END
+          python3 bench_acorn.pyz --list | tail -3
+          sha256sum bench_acorn.pyz
+          python3 -c "import hashlib, zipfile; z = zipfile.ZipFile('bench_acorn.pyz')
+          for name in sorted(z.namelist()): print(hashlib.sha256(z.read(name)).hexdigest(), name)"
+      - name: try this file with made up pins, visitors and signals
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openocd > /dev/null
+          sudo apt-get install -y -qq "linux-modules-extra-$(uname -r)" > /dev/null || true
+          python3 -B board/sim/host.py bench_acorn.pyz
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench_acorn
+          path: bench_acorn.pyz
+
+  try:
+    needs: pack
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: ${{ env.DAY }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: get openxc7 and openocd
+        run: |
+          f=openxc7-toolchain-linux-x86-64-${DAY//-/}.tgz
+          curl -fsSLO https://github.com/openXC7/distribution/releases/download/$DAY/$f
+          echo "$SUM  $f" | sha256sum -c
+          mkdir -p ~/openxc7 && tar xzf $f -C ~/openxc7
+          echo ~/openxc7/bin >> $GITHUB_PATH
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq openocd > /dev/null
+      - run: |
+          gh run download $BUILD -n details_acorn -D details
+          gh run download $GITHUB_RUN_ID -n bench_acorn
+          sha256sum bench_acorn.pyz
+          mkdir -p board/build/acorn
+          cp $(find details -name net.json) $(find details -name net.fasm) board/build/acorn/
+          python3 -c "import zipfile; zipfile.ZipFile('bench_acorn.pyz').extract('board.bit', 'board/build/acorn')"
+          cp bench_acorn.pyz board/build/acorn/
+          commit=$(unzip -p bench_acorn.pyz build.json 2>/dev/null | jq -r .commit)
+          make -C board -j 4 -k -O BOARD=acorn LONG=1 COMMIT=$commit -o build/acorn/net.json -o build/acorn/net.fasm \
+            -o build/acorn/board.bit -o build/acorn/bench_acorn.pyz sims
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tried_acorn
+          path: |
+            board/build/acorn/*.log
+            board/build/acorn/*.txt

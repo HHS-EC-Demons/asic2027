@@ -35,6 +35,10 @@ jobs:
           node-version: 24
       - name: compare assemblers
         run: node web/test/asm.mjs
+      - name: compare our board run with its raw log
+        run: |
+          python3 web/read.py "docs/bench/$(sed -n '1s/.* from \(.*\), line.*/\1/p' web/read.js)"
+          git diff --exit-code web
       - name: get emscripten
         run: |
           git clone -q --depth 1 -b $EMSDK https://github.com/emscripten-core/emsdk ~/emsdk

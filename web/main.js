@@ -1,7 +1,7 @@
 // a visitor draws a number, it runs over four wires and our chip names it
 import { context } from "./context.js";
 import { Film, open } from "./film.js";
-import { front, link, pin, print } from "./form.js";
+import { PROOF, front, link, pin, print } from "./form.js";
 import { post } from "./job.js";
 import * as loading from "./loading.js";
 import { dots } from "./number.js";
@@ -14,7 +14,7 @@ import { Trace } from "./trace.js";
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const canvas = $("scene"), form = $("send"), pad = $("pad"), [clear, send] = form.querySelectorAll("button");
-const nav = $("more"), links = [...nav.children];
+const nav = $("more"), proof = $("proof"), links = [...nav.children, ...proof.children];
 const parts = [...document.querySelectorAll("section")], last = parts.length - 1;
 // where our greeting lies on bare board without 3D, its middle from left to right, then from far to near
 const LINE = { wide: [0.4, 7.7, 8.9], tall: [-0.1, 4.5, 5.4] };
@@ -139,8 +139,10 @@ const leave = () => stage?.film && stage.stop();
 
 // ---- our real form lies unseen over our 3D sender and our real links over large keys ----
 const size = () => [canvas.clientWidth, canvas.clientHeight];
-function lay(view, end) {
-  (end ? link : pin)(end ? nav : form, view, isTall(size()[0] / size()[1]), size());
+function lay(view, scene = 0) {
+  const at = [view, isTall(size()[0] / size()[1]), size()];
+  if (scene < 2) pin(form, ...at);
+  else scene > 6 ? link(nav, ...at) : link(proof, ...at, PROOF);
 }
 function settle() {
   const wide = size()[0] / size()[1], tall = isTall(wide), first = shots(tall).scroll[0], view = { ...first, fov: lens(first.fov, wide) };
@@ -234,6 +236,7 @@ for (const name of ["pointerup", "pointercancel"]) {
 // whoever gets there by keyboard also gets its scene
 pad.addEventListener("focus", () => place && !line && scrollTo(0, 0));
 nav.addEventListener("focusin", () => place < last && scrollTo(0, document.documentElement.scrollHeight));
+proof.addEventListener("focusin", () => place !== last - 1 && scrollTo(0, stage?.stops.at(-2)));
 
 clear.addEventListener("click", () => {
   put([]);

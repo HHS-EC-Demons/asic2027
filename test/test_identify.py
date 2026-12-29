@@ -45,6 +45,21 @@ async def finds_uart(dut, case):
     assert (await c.tape())["lost"] == 0
 
 
+@cocotb.test()
+@cocotb.parametrize(case=[(12, 3, 921600), (14, 0, 115200)])
+async def finds_late(dut, case):
+    """a sender may stay silent for longer than all rounds take, and still loses no byte"""
+    rest, wire, baud = case
+    c = await fresh(dut)
+    await c.run("identify")
+    await Timer(rest, "ms")
+    data = [(i * 73 + 41) & 255 for i in range(20)]
+    await uart.send(lambda v: c.set_uio(wire, v), data, baud)
+    assert await verdict(c) == ("uart", wire, baud, False)
+    assert await c.drain(1, len(data)) == data
+    assert (await c.tape())["lost"] == 0
+
+
 DULL = [b"hihihihihihihi", b"aaaaaaaaaaaaaa", b"00000000000000", b"AT\r\nAT\r\nAT\r\n", b"U" * 32]
 
 
