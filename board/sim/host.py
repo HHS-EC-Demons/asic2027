@@ -398,7 +398,7 @@ def fake(fd, board, commit, seen, khz=30000, lose=()):
             data = data[os.write(fd, data):]
 
     threading.Thread(target=take, daemon=True).start()
-    tape = [0xFFFF, *[0x0028, 0xF028] * 100]        # as if all of four wires went down and up at once
+    tape = [0xFFFF, *[0x0028, 0xF028] * 80]        # as if all of four wires went down and up at once
     status = [0, 0, 0, 0xFF00, 0, 0x2027, len(tape)]
     while True:
         try:
