@@ -85,3 +85,110 @@ def seconds(s):
     bit = (s.char + 2 + s.stop) / s.char if s.char else max(a + b, c + d)
     bits = sum((f.bits + 1) * (s.words(f)[1] if f.times else 1) for f in s.send + s.reply)
     return (2 * bits * bit + 200 + 2 * s.gap + 2 * s.after[1]) / s.rate
+
+
+# ---- both chips behind one bridge
+
+def show(pin, what):
+    return bytes([ord("W"), pin, line.SHOW[what]])
+
+
+class Side(line.Bench):
+    """host port of one chip"""
+
+    def __init__(self, both, second):
+        super().__init__(both.port)
+        self.both = both
+        self.way = bytes([ord("I"), line.WIRE["ui5"], line.HEAR["high" if second else "bridge"]]) + \
+            show(SELECT, "frame cs" if second else "high") + \
+            bytes([ord("I"), line.WIRE["frame miso"], BACK if second else line.HEAR["bridge"]])
+
+    def frame(self, data, wait=None, before=b""):
+        """a frame for this chip, right behind some commands of one letter"""
+        way = b"" if self.both.at is self else self.way
+        self.both.at, n = None, len(way) // 3 + len(before)
+        got = self.ask(way + before + b"S" + len(data).to_bytes(2, "big") + bytes(data), n + len(data), wait)
+        if got[:n] != way[::3] + before:
+            raise line.Lost(f"our bridge answered {got[:n]}, press reset and start again")
+        self.both.at = self
+        return got[n:]
+
+    def load(self, prog, poly):
+        self.send([0x10, 0, 0], [h for w in prog.code for h in (w & 0xFFFF, w >> 16)])
+        for at, v in prog.data.items():
+            self.write(at, [v])
+        self.polynomial(0, poly)
+
+    def room(self):
+        """our program took all words of queue 0"""
+        return self.status()["queues"] >> 8 & 1
+
+
+class Both:
+    """our bridge, both chips, and four wires which join these inside our fpga"""
+
+    def __init__(self, bench):
+        self.b, self.port, self.at = bench, bench.port, None
+        self.sides = Side(self, False), Side(self, True)
+        self.ready()
+
+    def ready(self):
+        self.at = None
+        self.b.free()
+        for i, pin in enumerate(JOINED):
+            self.b.join(f"uio{i}", pin)
+        for pin in TURN:
+            self.b.show(pin, "low")
+        self.b.show(DATA, "frame mosi")
+        self.b.show(CLOCK, "frame sck")
+        for pin in (*REST, SELECT, AWAKE, FOUGHT):
+            self.b.show(pin, "high")
+        self.b.play(noise(2, 2))
+        self.b.hear("ui0", "play0")         # so our recorder tells when our player turns a wire
+
+    def fresh(self, levels=(1, 1, 1, 1)):
+        """both chips begin anew, each joined wire rests at its level, and our recorder starts"""
+        self.at = None
+        said = [show(AWAKE, "low"), b"X", *(show(pin, "high" if v else "low") for pin, v in zip(REST, levels)),
+                show(FOUGHT, "high"), show(AWAKE, "high"), show(FOUGHT, "low"), b"A"]
+        if self.b.ask(b"".join(said), len(said)) != bytes(c[0] for c in said):
+            raise line.Lost("our bridge lost a command, press reset and start again")
+
+    def fought(self):
+        """1 if both chips drove one wire apart since they began"""
+        return self.b.levels() >> FOUGHT & 1
+
+    def player(self, entries):
+        """gives our player these entries and starts none"""
+        n = len(entries) // 3
+        if self.b.ask(b"P" + n.to_bytes(2, "big") + entries, 1) != b"P":
+            raise line.Lost("our player took no entries, press reset and start again")
+
+    def clocks(self, edges):
+        """clocks of our first chip while our second one counts as many of its own, by falls it makes on a joined wire"""
+        self.fresh()
+        two = self.sides[1]
+        two.load(asm.assemble(f"wire out=uio0\nmov p, {STEP}\nmov q, {STEP}\nloop: do 1 {{ p: d0 ; q: d1 }}\njmp loop"), 0)
+        two.start()
+        self.port.sleep(2 * STEP * (edges + 1) / KHZ[1] / 1000)
+        rec = self.b.recorded(2 * edges + 1)
+        falls = [t for (t, v), (_, was) in zip(rec[1:], rec) if was & ~v & 1]
+        if len(falls) < 2:
+            raise line.Lost("our second chip moved no wire, press reset and start again")
+        return falls[-1] - falls[0], 2 * STEP * (len(falls) - 1)
+
+
+def noise(first, clocks):
+    """entries for our player, wire 0 is high for so many clocks after so many others"""
+    out = []
+    for n, level in ((first, 0), (clocks, 1), (2, 0)):
+        while n:
+            part = n if n < 1 << 20 else min(n - 2, (1 << 20) - 1)      # an entry lasts 2 clocks at least
+            out.append((part << 4 | level).to_bytes(3, "big"))
+            n -= part
+    return b"".join(out)
+
+
+def scaled(text, khz):
+    """this description for a chip on another clock, as our compiler counts clocks of 60 mhz"""
+    return re.sub(r"(?m)^(rate\s+)(\d+)", lambda m: f"{m[1]}{round(int(m[2]) * KHZ[0] / khz)}", text)
