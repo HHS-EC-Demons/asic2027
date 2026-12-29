@@ -107,7 +107,7 @@ export async function build({ from, to, fov }, alone = false) {
     pen.fillText(word.textContent, room, room + (text.height + up - down) / 2);
     const place = { box: [(rect.left - w / 2) / u, (rect.top - h / 2) / u, rect.width / u, rect.height / u], foot: [((text.left + text.right - w) / 2) / u, (text.bottom + room - h / 2) / u], high: (text.height + room * 2) / u };
     const letters = pen.getImageData(0, 0, pen.canvas.width, pen.canvas.height);
-    if (letters.data[3]) return flat(); // our word leaves its corner free, but some browsers hide what a canvas holds and give any dots
+    if (letters.data.slice(0, 40).some((v) => v > 9)) return flat(); // our word leaves its corner free, but some browsers hide what a canvas holds and give any dots
     const screen = canvas.transferControlToOffscreen();
     mine.postMessage({ canvas: screen, word: letters, view: { from, to, fov, ...place }, tall, leaves, size: size(), share: done }, [screen]);
     addEventListener("resize", () => thread && (narrow() === tall ? mine.postMessage({ size: size() }) : flat())); // another window needs another picture
