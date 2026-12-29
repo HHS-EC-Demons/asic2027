@@ -1,0 +1,39 @@
+name: whole
+
+# our main proof again for all 14 slots, by several solvers
+on:
+  push:
+    branches: [whole]
+    paths:
+      - .github/workflows/whole.yaml
+      - formal/core.sby
+      - formal/core_props.svh
+
+concurrency:
+  group: whole-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    name: prove (${{ matrix.slots }}, ${{ matrix.solver }})
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { slots: 14, solver: bitwuzla }
+          - { slots: 14, solver: yices }
+          - { slots: 8, solver: bitwuzla }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          cd formal
+          sed -i 's/-chparam N 14/-chparam N ${{ matrix.slots }}/; s/^smtbmc bitwuzla/smtbmc ${{ matrix.solver }}/' core.sby
+          time sby -f core.sby whole
