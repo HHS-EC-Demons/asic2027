@@ -79,7 +79,7 @@ build/waves.json: sim/waves.py $(wildcard ../test/*.py)
 	mkdir -p build
 	python3 -B $< $@
 
-$(PACK): $(B)/board.bit build/waves.json pack.py bench.py checks.py draw.py line.py pi.py
+$(PACK): $(B)/board.bit build/waves.json pack.py bench.py checks.py draw.py line.py look.py pi.py
 	python3 -B pack.py $(BOARD) $< $(KHZ) $@
 
 # a number for each pad
@@ -100,7 +100,7 @@ $(B)/world $(B)/readback: $(B)/%: $(B)/%.v sim/bram.v sim/world.cpp
 	  -CFLAGS "-O2 -march=native -std=c++17 -I.." $< sim/bram.v $(CURDIR)/sim/world.cpp \
 	  > $(B)/verilator.log 2>&1 || (tail -40 $(B)/verilator.log; exit 1)
 
-$(B)/%.txt: $(B)/$(SIM) build/waves.json bench.py checks.py line.py sim/model.py
+$(B)/%.txt: $(B)/$(SIM) build/waves.json bench.py checks.py line.py look.py sim/model.py
 	COMMIT=$(COMMIT) KHZ=$(KHZ) LONG=$(LONG) python3 -B bench.py --board $(BOARD) --model $< $(WIRES) --only $($*) \
 	  --seed $(SEED) --log $(B)/$*.log > $@ 2>&1; $(call show,$(B)/$*.log)
 
