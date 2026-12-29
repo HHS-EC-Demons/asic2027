@@ -69,21 +69,22 @@ const MESH = `${WORLD}
     float most = max(c.r, max(c.g, c.b)), more = light.z * smoothstep(0.08, 0.3, most);
     ink = vec4(mix(page, c * (1.0 + more) / (1.0 + more * most), light.y), 1.0);
   }`;
-const GRAIN = `${WORLD}
-  flat out vec3 tint;
+const CHANCE = `
   vec3 chance(uvec3 v) {
     v = v * 1664525u + 1013904223u;
     v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
     v ^= v >> 16u;
     v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
     return vec3(v >> 8u) / 16777216.0;
-  }
+  }`;
+// until it falls, a grain drifts around our chip, higher than its place, and few lie where it is dark
+const GRAIN = `${WORLD}${CHANCE}
+  flat out vec3 tint;
   void main() {
     vec3 any = chance(uvec3(gl_VertexID, 7, 3)), more = chance(uvec3(gl_VertexID, 91, 5));
     vec2 spot = chance(uvec3(gl_VertexID, 29, 11)).xy, rim = min(spot, 1.0 - spot) / 0.09;
     vec3 home = place(spot), c = shown(spot, lamps(home)), apart = abs(c - page);
     float long_ = mix(${(FALL * 0.6).toFixed(2)}, ${FALL.toFixed(2)}, any.y), fall = clamp(since(due(home) + (any.x - 0.5) * 0.16) / long_, 0.0, 1.0), loose = pow(1.0 - fall, 3.0);
-    // until then it drifts around our chip, higher than its place
     float swirl = loose * (0.1 + 0.22 * any.z + 0.03 * sin(time * 0.6 + any.x * 6.3));
     vec3 p = home;
     p.xz = mat2(cos(swirl), sin(swirl), -sin(swirl), cos(swirl)) * p.xz * (1.0 + loose * 0.14 * more.y);
@@ -93,7 +94,7 @@ const GRAIN = `${WORLD}
     float gold = (1.0 - smoothstep(0.5, 1.0, fall)) * (0.3 + 0.7 * more.y);
     tint = (c * (1.0 - gold * 0.8) + vec3(1.0, 0.74, 0.36) * gold * mix(0.6, 0.9, smoothstep(0.0, 0.3, fall))) * (1.0 - smoothstep(0.85, 1.0, fall));
     gl_PointSize = max(size.y * seen(home).w / gl_Position.w * large, 1.0);
-    if (fall >= 1.0 || large < 0.02 || own(home) > more.y || max(apart.r, max(apart.g, apart.b)) * min(1.0, min(rim.x, rim.y)) < mix(0.012, 0.15, any.y)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); // few lie where it is dark
+    if (fall >= 1.0 || large < 0.02 || own(home) > more.y || max(apart.r, max(apart.g, apart.b)) * min(1.0, min(rim.x, rim.y)) < mix(0.012, 0.15, any.y)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
   }`;
 const DOT = `#version 300 es
   precision highp float;
