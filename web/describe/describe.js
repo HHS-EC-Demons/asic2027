@@ -131,3 +131,138 @@ class Maker {
   }
 
   // a claim, a false one goes on at h
+  must(reg, value) {
+    if (value < 8192) this.op(`claim ${reg} == ${value}`);
+    else {
+      this.op(`xor q, ${reg}, ${value}`, "claim q == 0");
+      this.lose("q");
+    }
+  }
+
+  // body for each word of a field, z counts down to 1, first stands for a first one
+  loop(f, body, first = null) {
+    const none = this.s.words(f)[0] === 0, done = none || first ? this.name("done") : "";
+    if (none) this.op(`beq z, 0, ${done}`);
+    if (first) {
+      first();
+      this.op(`dec z, word${this.labels + 1}`, `jmp ${done}`);
+    }
+    const { labels, path: outer } = this, lines = this.lines.length, keep = { ...this.have };
+    for (;;) {
+      this.lines.length = lines;
+      Object.assign(this, { labels, have: { ...keep }, path: [] });
+      const top = this.name("word");
+      this.lines.push(`${top}:`);
+      body();
+      this.op(`dec z, ${top}`);
+      const lost = Object.keys(keep).filter((k) => this.have[k] !== keep[k]);
+      if (!lost.length) break;
+      for (const k of lost) delete keep[k];
+    }
+    this.path = [...outer, { kind: "loop", field: f, steps: this.path, first: Number(Boolean(first)) }];
+    if (!done) return;
+    this.lose(...Object.keys(this.have).filter((k) => this.have[k] !== keep[k]));
+    this.lines.push(`${done}:`);
+  }
+
+  // ---- memory ----
+  // address of a word, or of so many
+  cell(name, words = 1) {
+    if (!this.cells.has(name)) {
+      this.top -= words;
+      if (this.top < FREE[0]) stop("too long, words of one frame do not fit our memory");
+      this.cells.set(name, this.top);
+    }
+    return this.cells.get(name);
+  }
+
+  // where n words of a field live, one set for each time it comes
+  places(f, what, n) {
+    const most = f.times ? this.s.words(f)[1] : 1, out = [];
+    for (let i = 0; i < n; i++) {
+      const at = this.cell(`${f.id} ${what} ${i}`, most);
+      out.push(f.times ? `[z+${at - 1}]` : `[${at}]`);
+    }
+    return out;
+  }
+
+  halves(f) {
+    return this.places(f, "value", f.bits > 16 ? 2 : 1);
+  }
+
+  // a field of a request
+  field(name) {
+    return this.s.send.find((g) => g.name === name);
+  }
+
+  // ---- a field as numbers of up to 16 bits ----
+  // shift, data bits and parity of each number in order of time, parity covers a field or a character
+  pieces(f) {
+    const { parity, lowFirst, char } = this.s, par = Number(parity !== null), cuts = [];
+    for (let at = 0; at < f.bits; at += char || 16) cuts.push([at, char || min(16, f.bits - at), char ? par : 0]);
+    if (!lowFirst) cuts.reverse();
+    if (char || !par) return cuts;
+    if (cuts.at(-1)[1] < 16) cuts.at(-1)[2] = 1;
+    else cuts.push([0, 0, 1]);
+    return cuts;
+  }
+
+  // most bits of a frame without its lead
+  length(fields) {
+    const par = Number(this.s.parity !== null);
+    return fields.reduce((n, f) => n + (f.bits + par) * (f.times ? this.s.words(f)[1] : 1), 0);
+  }
+
+  // a number of a constant field as io holds it
+  constant(f, [at, n, par]) {
+    const { char, parity, lowFirst } = this.s;
+    let v = cut(f.value, at, n);
+    if (par) {
+      const odd = tally(char ? v : f.value) + parity & 1;
+      v = lowFirst ? v | odd << n : v << 1 | odd;
+    }
+    return this.code.number(v, n + par);
+  }
+
+  // ---- one word of a field comes in ----
+  // leaves it in y if it has up to 16 bits, and in memory
+  word(f) {
+    const { char, parity, lowFirst } = this.s, cuts = this.pieces(f), where = this.halves(f);
+    const odd = `[${this.cell("odd")}]`, begun = new Set();
+    cuts.forEach(([at, n, par], k) => {
+      this.code.hear(n + par);
+      if (par && (char || cuts.length === 1)) {
+        this.op("par q, y, 0xffff", `claim q == ${parity}`);
+        this.lose("q");
+      } else if (parity !== null && !char) {
+        if (k) {
+          this.op(`ld q, ${odd}`, "xor q, y");
+          this.lose("q");
+        }
+        if (k === cuts.length - 1) this.op("par q, q, 0xffff", `claim q == ${parity}`);
+        else this.op(`st ${k ? "q" : "y"}, ${odd}`);
+      }
+      if (par && n) this.op(lowFirst ? `and y, ${ones(n)}` : "shr y, 1");
+      if (cuts.length === 1) {
+        if (f.name && f.value === null) this.op(`st y, ${where[0]}`);
+      } else if (n) this.gather(where, begun, at, n);
+    });
+    if (cuts.length > 1 && f.bits <= 16) this.op(`ld y, ${where[0]}`);
+  }
+
+  // n bits in y join a value in memory
+  gather(where, begun, at, n) {
+    for (const half of new Set([floor(at / 16), floor((at + n - 1) / 16)])) {
+      const shift = at - 16 * half, reg = shift ? "q" : "y";
+      if (shift) this.op(shift > 0 ? `shl q, y, ${shift}` : `shr q, y, ${-shift}`);
+      if (begun.has(half)) {
+        this.op(`ld p, ${where[half]}`, `or ${reg}, p`);
+        this.lose("p");
+      }
+      this.op(`st ${reg}, ${where[half]}`);
+      begun.add(half);
+      this.lose("q");
+    }
+  }
+
+  // ---- checks, x holds one ----
