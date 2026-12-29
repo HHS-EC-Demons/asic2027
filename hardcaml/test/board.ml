@@ -39,7 +39,6 @@ let create scope ({ clocking = { clk; rst_n }; sck; mosi; cs_n; ui0 } : _ I.t) :
 ;;
 
 module Harness = Hardcaml_test_harness.Cyclesim_harness.Make (I) (O)
-
 open Bits
 
 (* high bit first, and 8 clocks for each bit *)
@@ -77,12 +76,22 @@ let push sim ~queue word =
        ])
 ;;
 
-let print ~signals ~from:(wave_name, level) ~clocks ~clocks_per_character waves =
+let wait_for sim register =
+  let register = Cyclesim.lookup_reg_by_name sim register |> Option.value_exn in
+  while Cyclesim.Reg.to_int register = 0 do
+    Cyclesim.cycle sim
+  done
+;;
+
+let clocks_after_reset = 4
+
+let print ~signals ~from:(name, level) ~clocks ~clocks_per_character waves =
   let first =
-    Waveform.look_for_first_instance_of_condition_in_wave
+    Waveform.look_for_nth_instance_of_condition_in_waveform
       waves
-      ~wave_name
-      ~f:(Bits.equal level)
+      ~pos:clocks_after_reset
+      ~n:1
+      ~conditions:[ { how_to_find = Suffix name; condition = Bits.equal level } ]
     |> Option.value_exn
   in
   let renamed =
@@ -120,13 +129,13 @@ let run ~program ~signals ~from ~clocks ?clocks_per_character test =
     ~timeout:20_000
     ~print_waves_after_test:(print ~signals ~from ~clocks ~clocks_per_character)
     (fun sim ->
-      let { I.clocking; cs_n; ui0; _ } = Cyclesim.inputs sim in
-      Cyclesim.reset sim;
-      clocking.rst_n := vdd;
-      cs_n := vdd;
-      ui0 := vdd;
-      Cyclesim.cycle sim ~n:4;
-      write_program sim program;
-      start sim;
-      test sim)
+       let { I.clocking; cs_n; ui0; _ } = Cyclesim.inputs sim in
+       cs_n := vdd;
+       ui0 := vdd;
+       Cyclesim.reset sim;
+       clocking.rst_n := vdd;
+       Cyclesim.cycle sim ~n:clocks_after_reset;
+       write_program sim program;
+       start sim;
+       test sim)
 ;;

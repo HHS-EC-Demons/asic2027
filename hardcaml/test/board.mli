@@ -34,3 +34,6 @@ val run
 
 (** Puts a word from our host into a queue. *)
 val push : sim -> queue:int -> int -> unit
+
+(** Runs until a register of one bit, by its name inside our chip, is high. *)
+val wait_for : sim -> string -> unit
