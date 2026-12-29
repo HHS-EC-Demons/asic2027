@@ -4,6 +4,7 @@
 
 usage expect.py part parts out.csv
       expect.py table lottery.csv parts of all tasks
+      expect.py check part parts
 """
 
 import collections
@@ -11,6 +12,7 @@ import csv
 import multiprocessing
 import os
 import random
+import re
 import struct
 import subprocess
 import sys
@@ -23,7 +25,6 @@ import lottery  # noqa: E402
 
 CASES = os.path.join(HERE, "..", "..", "docs", "signals", "blind_lottery.csv")
 KEY = ["kind", "seed", "start", "free"]
-LATE = {"real": 2, "none": 3, "early": 0}       # clocks a rise and a fall need through both real pads, as in fast.cpp
 
 
 class Port:
@@ -33,7 +34,7 @@ class Port:
 
     def __init__(self, exe):
         self.sim = subprocess.Popen([exe], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
-        self.out, self.late = b"", LATE["real"]
+        self.out, self.late, self.clocks = b"", 2, 0
 
     def write(self, data):
         self.out += data
@@ -45,29 +46,34 @@ class Port:
         size, self.went = struct.unpack("<2I", self.sim.stdout.read(8))
         got = self.sim.stdout.read(size)
         self.at = struct.unpack(f"<{size}I", self.sim.stdout.read(4 * size))
+        self.clocks += self.at[-1] if size else 0
         return got
+
+    def now(self):
+        """seconds on a clock of our chip, which no byte to our bridge takes"""
+        return self.clocks / 60e6
 
 
 class Board:
     """our chip with nine.s, on our bridge"""
 
-    def __init__(self):
+    def __init__(self, log=print):
         self.port = Port(os.path.join(HERE, "..", "build", "fast", "fast"))
         self.b = line.Bench(self.port)
         self.b.board, self.b.khz, self.b.baud = 3, 60000, 1000000
-        run = checks.Run(self.b, None, None, random.Random(1), print)
-        prog = run.build("nine")
-        run.load(prog)
+        self.run = checks.Run(self.b, None, None, random.Random(1), log)
+        prog = self.run.build("nine")
+        self.run.load(prog)
         self.begin = lottery.starts(prog)
 
     def play(self, case, late="real", back=1, stop=0):
         """words of a case with a place for each, fewer if it ends soon after a name"""
-        self.port.late = LATE[late]
+        rise, fall = lottery.PADS[late]
+        self.port.late = rise | fall << 1
         self.port.write(lottery.command(case, (0, 1, 30, 31), self.begin, back))
-        first = 11 + 4 * back + 4 + len(self.begin) - 9 + 1
-        got = self.port.read(first + 3 * lottery.words_of(case), 0, first, stop)
-        parts = lottery.split(got, case, self.begin, back)
-        assert stop or parts, case.row
+        _, first, end = lottery.places(case, self.begin, back)
+        got = self.port.read(end, 0, first, stop)
+        assert stop or lottery.split(got, case, self.begin, back), case.row
         told = got[first:]
         words = [(i // 3, told[i + 1] << 8 | told[i + 2]) for i in range(0, len(told) - 2, 3) if told[i] & 1]
         at = [self.port.at[first + 3 * i + 2] - self.port.went for i, _ in words]
@@ -86,7 +92,7 @@ def one(some):
     some = [row | {"ms": lottery.answer(case, board.play(case, stop=2 * lottery.SLOT))["ms"]} for row, case in zip(some, whole)]
     out = []
     for row, case in zip(some, lottery.made(some)):
-        got = {late: lottery.answer(case, board.play(case, late, 1 + i)) for i, late in enumerate(LATE)}
+        got = {late: lottery.answer(case, board.play(case, late, 1 + i)) for i, late in enumerate(lottery.PADS)}
         board.spoil(random.Random(f"{row}"))
         spoilt = lottery.answer(case, board.play(case, back=9))
         assert got["real"]["ms"] == row["ms"], (row, got)
@@ -163,6 +169,27 @@ def table(out, files):
         file.writerows(rows.values())
 
 
+def check(share):
+    """check lottery as on a real board, with every n-th turn of all devices"""
+    lines, turns = [], lottery.turns
+    run = Board(lambda *words: lines.append(" ".join(map(str, words)))).run
+    run.real, run.minutes, lottery.turns = True, 1e9, lambda rows, rnd: turns(rows, rnd)[share[0]::share[1]]
+    try:
+        end = checks.hidden(run)
+    except checks.Fail as e:
+        end = f"failed, {e}"
+    return end, [t[:2000] for t in lines if re.search("differ|other|lost|once|took|pads|changes", t)]
+
+
+def whole(part, parts):
+    tasks, good = os.cpu_count(), True
+    with multiprocessing.Pool(tasks) as pool:
+        for end, lines in pool.imap(check, [(part - 1 + parts * i, parts * tasks) for i in range(tasks)]):
+            print(end, *lines, sep="\n", flush=True)
+            good &= not end.startswith("failed")
+    return int(not good)
+
+
 def look(n):
     """some cases with a few of their clocks, to set those of lottery.py"""
     start()
@@ -175,6 +202,8 @@ def look(n):
 if __name__ == "__main__":
     if sys.argv[1] == "look":
         look(int(sys.argv[2]))
+    elif sys.argv[1] == "check":
+        sys.exit(whole(int(sys.argv[2]), int(sys.argv[3])))
     elif sys.argv[1] == "table":
         table(sys.argv[2], sys.argv[3:])
     else:

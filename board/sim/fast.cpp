@@ -3,7 +3,7 @@
 //
 // each task is five numbers of 32 bits, bytes to send, bytes to get back, where its words begin among these or 0,
 // clocks to go on once two words came or 0 for no such end, and clocks a rise and a fall need through both real pads in
-// bits 0 and 1, then all bytes to send
+// bits 0 and 1, then all bytes to send, and those not taken by our bridge until an answer is whole stay for a next task
 // each answer is a number of bytes, a clock at which our player began, these bytes, and a clock for each of these
 #include <cstdint>
 #include <cstdio>
@@ -35,23 +35,26 @@ int main(int argc, char** argv) {
     Verilated::commandArgs(argc, argv);
     top = new Vfast;
     restart();
-    uint32_t task[5];
+    uint32_t task[5], sent = 0;
     std::vector<uint8_t> in, out;
     std::vector<uint32_t> at;
     while (fread(task, 4, 5, stdin) == 5) {
         const uint32_t n = task[0], want = task[1], words = task[2], stop = task[3];
-        in.resize(n);
-        if (fread(in.data(), 1, n, stdin) != n) return 1;
+        in.erase(in.begin(), in.begin() + sent);
+        sent = 0;
+        const size_t old = in.size();
+        in.resize(old + n);
+        if (fread(in.data() + old, 1, n, stdin) != n) return 1;
         top->late_rise = task[4] & 1;
         top->late_fall = task[4] >> 1 & 1;
         out.clear();
         at.clear();
-        uint32_t sent = 0, came = 0, went = 0;
+        uint32_t came = 0, went = 0;
         bool played = true;
         const uint64_t begin = now;
         uint64_t end = 0, last = now;
         while (out.size() < want && now - last < 50000000) {
-            top->in_v = sent < n && top->ready;
+            top->in_v = sent < in.size() && top->ready;
             if (top->in_v) top->in = in[sent++];
             step();
             if (top->plays && !played) went = now - begin;
@@ -67,7 +70,10 @@ int main(int argc, char** argv) {
             if (end && now > end) break;
         }
         const uint32_t size = out.size();
-        if (size < want) restart();
+        if (size < want) {
+            restart();
+            sent = in.size();
+        }
         fwrite(&size, 4, 1, stdout);
         fwrite(&went, 4, 1, stdout);
         fwrite(out.data(), 1, size, stdout);

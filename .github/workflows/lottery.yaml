@@ -1,11 +1,13 @@
 name: lottery
 
-# plays our larger blind test through our bridge into our chip in simulation, for answers a board has to give
+# plays our larger blind test through our bridge into our chip in simulation, as check lottery does on a board,
+# and once started by hand makes new answers for board/lottery.csv
 on:
   push:
     branches: [lottery]
     paths:
       - .github/workflows/lottery.yaml
+  workflow_dispatch:
 
 concurrency:
   group: lottery-${{ github.ref }}
@@ -15,7 +17,65 @@ permissions:
   contents: read
 
 jobs:
+  check:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: board/sim/fast.sh
+      - run: python3 -B board/sim/expect.py check ${{ matrix.part }} 6
+
+  same:         # levels of all devices against those of our blind test, whole and cut
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: sudo apt-get install -y -qq python3-numpy > /dev/null
+      - run: |
+          mkdir old
+          for f in made traffic readers replay said choose judge records truth; do git show a045955:signals/$f.py > old/$f.py; done
+          git show a045955:signals/play.cpp > old/play.cpp
+          cat > whole.py <<'END'
+          import csv, hashlib, sys
+          which, part = sys.argv[1], int(sys.argv[2])
+          sys.path[:0] = ["old", "tools"] if which == "old" else ["signals", "board", "tools"]
+          if which == "old":
+              import made as maker
+          else:
+              import cases as maker
+              import lottery
+          with open("docs/signals/blind_lottery.csv") as f, open("board/lottery.csv") as g:
+              rows = list(zip(csv.DictReader(f), csv.DictReader(g)))
+          first = min(int(r["seed"]) for r, _ in rows)
+          for r, now in rows[part::2]:
+              assert all(r[k] == now[k] for k in ("kind", "seed", "start", "free"))
+              kind, seed = {"ethernet": "eth"}.get(r["kind"], r["kind"]), int(r["seed"])
+              noise = int(r["free"] == "noise" or r["free"] == "none" and seed >= first + 240)
+              at, end, truth, how, parts = maker.case(kind, seed, r["start"] == "mid traffic", noise, 40, seed % 2)
+              if which == "new":
+                  cut = lottery.made([now])[0]
+                  entries, _ = lottery.packed(at, end)
+                  assert cut.sum == now["input"] and entries.startswith(cut.entries[:-3]) and len(cut.entries) > 3, now
+              print(kind, seed, r["start"], r["free"], hashlib.sha256(repr((at, end, [(a.kind, a.wires, a.rate, a.turned) for a in truth], how,
+                    [q[0] for q in parts])).encode()).hexdigest()[:16])
+          END
+          for which in old new; do for part in 0 1; do /usr/bin/python3 -B whole.py $which $part > $which$part.txt & done; done
+          for i in 1 2 3 4; do wait -n; done
+          wc -l old?.txt new?.txt
+          cmp old0.txt new0.txt && cmp old1.txt new1.txt && echo all levels are equal && tail -2 new1.txt
+
   play:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-26.04
     timeout-minutes: 120
     strategy:
