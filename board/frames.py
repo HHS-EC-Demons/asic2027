@@ -112,6 +112,7 @@ class Heard:
         self.s, self.bit = s, khz * 1000 / s.rate
         self.unit = self.bit / 2 if s.code in ("clock", "manchester", "biphase") else self.bit
         self.wires = {role: [] for role in s.wires}
+        self.first = {role: seen[0][1] >> i & 1 for i, role in enumerate(s.wires)}
         for (t, v), (_, was) in zip(seen[1:], seen):
             for i, role in enumerate(s.wires):
                 if (v ^ was) >> i & 1:
@@ -163,8 +164,7 @@ class Heard:
 
     def taken(self, role, takes, want, what):
         """bits of a wire at edges of a clock which take these"""
-        changes = self.wires[role]
-        level, n = 1 - changes[0][1] if changes else 1, 0       # data rests high beside a clock
+        changes, level, n = self.wires[role], self.first[role], 0       # a wire may stay at one level for a whole frame
         for i, (t, b) in enumerate(zip(takes, want)):
             while n < len(changes) and changes[n][0] <= t:
                 level, n = changes[n][1], n + 1
