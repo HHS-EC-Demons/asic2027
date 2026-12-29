@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """plays all 1,000 protocols of check pair on two chips from our source, with same script and same serial timing as a board
 
-usage thousand.py PART PARTS SEED plays one share with a process for each core and leaves its logs in logs
+usage thousand.py PART PARTS SEED [DRAW] plays one share with a process for each core and leaves its logs in logs, DRAW is
+randomness of a later round, whose protocols then play in place of our old ones, and only after a board has played these
 usage thousand.py look plays one protocol, so a compiler learns which branches count
 usage thousand.py pace writes all programs and tells how long this computer needed
 usage thousand.py table pair.csv log ... writes verdicts of all logs, and compares these with verdicts we had before
+usage thousand.py compare board.log log ... compares each verdict of a board with that of our simulation
 """
 
 import collections
@@ -26,27 +28,28 @@ import pair  # noqa: E402
 CORES = os.cpu_count() or 4
 
 
-def bench(numbers, seed, name):
+def bench(numbers, seed, name, draw=None):
     """bench.py on some protocols"""
     return subprocess.Popen([sys.executable, "-B", f"{BOARD}/bench.py", "--board", "pair", "--model", f"{BOARD}/build/plain/plain", "quiet",
-                             "--only", "pair", "--numbers", ",".join(map(str, numbers)), "--seed", str(seed), "--log", name],
-                            env=os.environ | {"KHZ": "60000"}, stdout=subprocess.PIPE, text=True)
+                             "--only", "pair", "--numbers", ",".join(map(str, numbers)), "--seed", str(seed), "--log", name,
+                             *(["--draw", draw] if draw else [])],
+                            env=os.environ | {"KHZ": "60000", "NEW": "1"}, stdout=subprocess.PIPE, text=True)
 
 
-def shares(n):
+def shares(n, draw):
     """numbers in n shares which take about as long as each other"""
-    text, took, out = pair.protocols(checks.asset("invented/draw.py"))[0], [0.0] * n, [[] for _ in range(n)]
-    for seconds, i in sorted(((pair.TURNS * pair.seconds(pair.Sheet(text(i))) / 2 + 0.015, i) for i in range(1000)), reverse=True):
+    text, took, out = pair.protocols(checks.asset("invented/draw.py"), draw)[0], [0.0] * n, [[] for _ in range(n)]
+    for seconds, i in sorted(((pair.TURNS * pair.seconds(pair.Sheet(text(i))) / 2 + 0.015, i) for i in range(pair.DRAWN)), reverse=True):
         k = took.index(min(took))
         out[k].append(i)
         took[k] += seconds
     return [sorted(some) for some in out]
 
 
-def play(part, parts, seed):
+def play(part, parts, seed, draw=None):
     os.makedirs("logs", exist_ok=True)
-    mine = shares(parts * CORES)[(part - 1) * CORES:part * CORES]
-    runs = [bench(some, seed, f"logs/part{part}_{k}.log") for k, some in enumerate(mine)]
+    mine = shares(int(parts) * CORES, draw or pair.SEED)[(part - 1) * CORES:part * CORES]
+    runs = [bench(some, seed, f"logs/part{part}_{k}.log", draw) for k, some in enumerate(mine)]
     for run in runs:
         print("\n".join(run.communicate()[0].splitlines()[-24:]), flush=True)
     return max(run.returncode for run in runs)
@@ -54,9 +57,9 @@ def play(part, parts, seed):
 
 def pace():
     """time for both programs of each protocol on this computer"""
-    text, begin, stopped = pair.protocols(checks.asset("invented/draw.py"))[0], time.time(), 0
+    text, begin, stopped = pair.protocols(checks.asset("invented/draw.py"), pair.SEED)[0], time.time(), 0
     nobody = types.SimpleNamespace(port=types.SimpleNamespace(gap=0.05), sides=(None, None))
-    for i in range(1000):
+    for i in range(pair.DRAWN):
         try:
             pair.Talk(nobody, text(i), random.Random(i), i % 2)
         except pair.Limit:
@@ -64,38 +67,67 @@ def pace():
     print(f"{time.time() - begin:.1f} s for 1,000 protocols, {stopped} stopped")
 
 
-def table(path, names):
-    """a row for each protocol, and all which differ from rows we had"""
-    was, rows, tail, took, seen = pair.rows(checks.asset("pair.csv").decode()), {}, [], 0.0, collections.Counter()
+def read(names):
+    """rows of both draws in raw logs, lines a person has to see, counts and seconds these took"""
+    rows, look, seen, took = {"": {}, "new ": {}}, [], collections.Counter(), collections.Counter()
     for name in names:
         with open(name) as f:
             for line in f:
-                m = re.match(r" *[\d.]+ \[pair\] (\d+) (\w+) (works|wrong|stopped) exchanges \d+ words \d+ driven apart (\d) "
-                             r"levels (\w+) noticed (\d) of (\d) programs (\w+)", line)
-                if m:
-                    n, code, verdict, apart, levels, noticed, planted, programs = m.groups()
-                    why = line.split(" because ", 1)[1].strip() if verdict == pair.STOPPED else ""
-                    rows[int(n)] = pair.Row(n, code, verdict, levels, programs.replace("none", ""), why)
-                    seen.update(noticed=int(noticed), planted=int(planted), apart=int(apart))
+                m = re.match(r" *[\d.]+ \[pair\] (new |)(.*)", line)
+                if not m:
+                    continue
+                draw, words = m.groups()
+                once = re.match(r"(\d+) (\w+) (works|wrong|stopped) exchanges \d+ words \d+ driven apart (\d) levels (\w+) "
+                                r"noticed (\d) of (\d) programs (\w+)", words)
+                if once:
+                    n, code, verdict, apart, levels, noticed, planted, programs = once.groups()
+                    why = words.split(" because ", 1)[1].strip() if verdict == pair.STOPPED else ""
+                    rows[draw][int(n)] = pair.Row(n, code, verdict, levels, programs.replace("none", ""), why)
+                    seen.update({draw + "noticed": int(noticed), draw + "planted": int(planted), draw + "apart": int(apart)})
                     if "wrong" in (verdict, levels) or apart == "1" or noticed != planted:
-                        tail.append(line.strip()[:600])
-                elif m := re.search(r"these protocols took ([\d.]+) s", line):
-                    took += float(m[1])
-                elif " damaged, " in line:
-                    seen.update({"damaged": 1, "wrong words": "wrong word" in line, "and then right": line.strip().endswith("and then right")})
-                if " stayed unnoticed, " in line or " damaged, " in line and ("wrong word" in line or not line.strip().endswith("right")):
-                    tail.append(line.strip()[:600])
+                        look.append(line.strip()[:600])
+                elif m := re.match(r"these protocols took ([\d.]+) s", words):
+                    took[draw] += float(m[1])
+                elif " damaged, " in words:
+                    seen.update({draw + "damaged": 1, draw + "wrong words": " wrong word and then " in words,
+                                 draw + "and then right": words.endswith("and then right")})
+                    if " wrong word and then " in words or not words.endswith("and then right"):
+                        look.append(line.strip()[:600])
+                elif " stayed unnoticed, " in words or " wrong before any damage, " in words or "Error" in words:
+                    look.append(line.strip()[:600])
+    return rows, look, seen, took
+
+
+def table(path, names):
+    """a row for each protocol, and all which differ from rows we had"""
+    both, look, seen, took = read(names)
+    draw = "new " if both["new "] else ""
+    rows, was = both[draw], {} if draw else pair.rows(checks.asset("pair.csv").decode())
     with open(path, "w", newline="") as f:
         out = csv.writer(f, lineterminator="\n")
         out.writerow(pair.Row._fields)
         out.writerows(rows[n] for n in sorted(rows))
     count = collections.Counter((r.code, r.verdict, r.levels) for r in rows.values())
-    print(len(rows), "protocols", *(f"{code} {verdict}, levels {levels}, {n}" for (code, verdict, levels), n in sorted(count.items())), sep="\n")
-    print(*tail, sep="\n")
-    print(dict(seen), f"and {took / 60:.2f} minutes on clocks of a board, without time a computer beside it needs")
+    print(f"{len(rows):,} protocols", *(f"{code} {verdict}, levels {levels}, {n}" for (code, verdict, levels), n in sorted(count.items())), sep="\n")
+    print(*look, sep="\n")
+    print(dict(seen), f"and {took[draw] / 60:.2f} minutes on clocks of a board, without time a computer beside it needs")
     other = [n for n in rows if n in was and was[n] != rows[n]]
     print(len(was), "verdicts we had,", len(other), "other ones now", *other[:40])
-    return int(len(rows) != 1000 or bool(was and other))
+    return int(len(rows) != pair.DRAWN or bool(was and other))
+
+
+def compare(board, names):
+    """verdicts, levels and programs of a board beside those of our simulation, for each draw both have played"""
+    ours, theirs, off = read([board])[0], read(names)[0], 0
+    for draw, what in ("", "old draw"), ("new ", "new draw"):
+        both = sorted(ours[draw].keys() & theirs[draw].keys())
+        other = [n for n in both if ours[draw][n] != theirs[draw][n]]
+        print(f"{what}, a board played {len(ours[draw]):,} and our simulation {len(theirs[draw]):,}, "
+              f"of {len(both):,} which both played {len(both) - len(other):,} are equal")
+        for n in other:
+            print(n, "board", *ours[draw][n][2:], "simulation", *theirs[draw][n][2:])
+        off += len(other)
+    return int(off > 0)
 
 
 def main():
@@ -106,7 +138,9 @@ def main():
         return run.returncode not in (0, 1)
     if what == "pace":
         return pace()
-    return table(more[0], more[1:]) if what == "table" else play(int(what), *map(int, more))
+    if what in ("table", "compare"):
+        return (table if what == "table" else compare)(more[0], more[1:])
+    return play(int(what), *more)
 
 
 if __name__ == "__main__":
