@@ -10,6 +10,10 @@ on:
       - .github/workflows/hardcaml.yaml
   workflow_dispatch:
 
+concurrency:
+  group: hardcaml-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -44,16 +48,25 @@ jobs:
           key: opam-${{ hashFiles('hardcaml/asic2027.opam') }}
       - run: opam exec -- dune build --root hardcaml
       - run: opam exec -- dune test --root hardcaml
-      - run: opam exec -- dune exec --root hardcaml bin/generate.exe > twin.v
+      - name: write verilog with as many slots
+        run: |
+          mkdir twin
+          for slots in 4 8 14 16; do
+            opam exec -- dune exec --root hardcaml bin/generate.exe -- -slots $slots > twin/$slots.v
+          done
       - uses: actions/upload-artifact@v7
         with:
           name: twin
-          path: twin.v
+          path: twin
 
   prove:
     needs: build
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        slots: [14, 4, 8, 16]
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
@@ -62,4 +75,4 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: twin
-      - run: python3 formal/twin.py src twin.v alu
+      - run: python3 formal/twin.py src ${{ matrix.slots }}.v
