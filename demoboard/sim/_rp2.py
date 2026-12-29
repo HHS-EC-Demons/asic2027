@@ -23,6 +23,9 @@ class StateMachine:
         code, _, _, _, execctrl, shiftctrl, first, _, _ = program
         if len(code) > 32:
             raise OSError(12)
+        first = (first,) if isinstance(first, int) else first
+        if out_base.n >= 32:
+            raise ValueError("out_base not within gpio_base range")
         self.base, self.count = out_base.n, len(first)
         rest = sum((v == PIO.OUT_HIGH) << i for i, v in enumerate(first))
         machine.tell("player", self.base, self.count, rest, execctrl >> 7 & 31, execctrl >> 12 & 31,

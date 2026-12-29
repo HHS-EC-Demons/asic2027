@@ -76,22 +76,22 @@ class Pin:
     PULL_UP, PULL_DOWN = 1, 2
     IRQ_FALLING, IRQ_RISING = 4, 8
 
-    def __init__(self, id, mode=-1, pull=-1, value=None, drive=0, alt=-1):
+    def __init__(self, id, mode=None, pull=None, value=None, alt=None):
         self.n = id.n if isinstance(id, Pin) else id
         if not 0 <= self.n < 48:
             raise ValueError("no such pin")
-        self.init(mode, pull, value)
+        if (mode, pull, value, alt) != (None,) * 4:
+            self.init(mode, pull, value)
 
-    def init(self, mode=-1, pull=-1, value=None, drive=0, alt=-1):
-        new = {}
-        if value is not None:
-            new["out"] = bank.bit("out", self.n, int(bool(value)))
-        if mode != -1:
+    def init(self, mode=None, pull=None, value=None, alt=None):
+        """as in ports/rp2/machine_pin.c, where a pin without a pull in a call has none after it"""
+        new = {"up": bank.bit("up", self.n, int(pull == self.PULL_UP)),
+               "down": bank.bit("down", self.n, int(pull == self.PULL_DOWN))}
+        if mode is not None:
             release(self.n)
             new["oe"] = bank.bit("oe", self.n, int(mode == self.OUT))
-        if pull != -1:
-            new["up"] = bank.bit("up", self.n, int(pull == self.PULL_UP))
-            new["down"] = bank.bit("down", self.n, int(pull == self.PULL_DOWN))
+            if value is not None and mode == self.OUT:
+                new["out"] = bank.bit("out", self.n, int(bool(value)))
         bank.set(**new)
 
     def value(self, v=None):

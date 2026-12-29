@@ -15,6 +15,7 @@ double sc_time_stamp() { return 0; }
 
 // pins of an RP2350 on this board
 enum { ENABLE = 0, SELECT_RST = 1, SELECT_NEXT = 2, CLOCK_KEY = 15, RST = 14, CLK = 16, UI = 17, UIO = 25, UO = 33 };
+enum { LOADER = 1, CARRIER = 10 };            // with an FPGA, low clears its design, and high tells there is one
 enum { ROM = 0, OURS = 231 };                 // places of a chip's own list and of our design on a shuttle
 
 static uint64_t out, drives, up, down;        // levels an RP2350 wants, pins it drives, its pulls
@@ -29,9 +30,16 @@ static int cost = 40;                         // clocks which pass with each lin
 // faults to plant
 static int stuck_pin = -1, stuck_level, loose_pin = -1;
 static bool dead;
-static uint32_t switches;
 static double limit_mhz = 1e9, mhz;
 static std::mt19937 dice(1);
+
+// a design in an FPGA in place of a chip, and what else sits on ui and uio
+static bool fpga, loaded;
+enum { FREE, PULLS, STRONG, HOLDS };          // a driver, 1.8 kOhm to a level, a weak pull like our own, or nothing
+static struct { int how; bool level; int mate; } beside[48];
+static bool kept[48];                         // a wire without a driver and with two weak pulls or none keeps its level
+static bool against, both;                    // somebody drives against a holder, or two drive one wire apart
+static double pushed;                         // how many us of this against a holder
 
 // ---- one state machine of an RP2350, as its data sheet tells, with instructions a player needs
 struct Pio {
@@ -110,19 +118,47 @@ static bool rp_level(int n) { return of_pio(n) ? pio.pins >> (n - pio.base) & 1 
 
 static bool outside(int n) { return rp_drives(n) ? rp_level(n) : bit(up, n); }
 
+static bool chip_drives(int n) {
+  return n >= UIO && n < UIO + 8 && selected == OURS && n != loose_pin && chip->uio_oe >> (n - UIO) & 1;
+}
+
+static bool wire(int n) {                     // one of ui and uio with all which is joined to it
+  const int pins[] = {n, beside[n].mate ? beside[n].mate : n};
+  int drivers = 0, highs = 0, pull = 0;
+  bool level = kept[n];
+  const bool held = beside[n].how == HOLDS;
+  for (int i = 0; i < 1 + (pins[1] != n); i++) {
+    const int k = pins[i];
+    if (chip_drives(k)) drivers++, highs += chip->uio_out >> (k - UIO) & 1;
+    if (rp_drives(k)) drivers++, highs += rp_level(k);
+    pull += bit(up, k) - bit(down, k);
+  }
+  if (held) {
+    if (drivers && highs != (beside[n].level ? drivers : 0)) against = true;
+    level = beside[n].level;
+  } else if (drivers) {
+    if (highs && highs != drivers) both = true;
+    level = chip_drives(n) ? chip->uio_out >> (n - UIO) & 1 : highs > 0;
+  } else if (beside[n].how == STRONG) {
+    level = beside[n].level;
+  } else {
+    if (beside[n].how == PULLS) pull += beside[n].level ? 1 : -1;
+    if (pull) level = pull > 0;
+  }
+  for (int k : pins) kept[k] = level;
+  return level;
+}
+
 static bool pad(int n) {
-  if (n == stuck_pin) return stuck_level;
+  if (n == stuck_pin && (n < UO || selected == OURS)) return stuck_level;     // an output of our design alone
   if (n >= UO && n < UO + 8) {
     if (selected == OURS) return chip->uo_out >> (n - UO) & 1;
     return selected == ROM && rom[bit(out, RST) || !bit(drives, RST) ? chip->ui_in : rom_at] >> (n - UO) & 1;
   }
-  if (n >= UIO && n < UIO + 8 && selected == OURS && n != loose_pin && chip->uio_oe >> (n - UIO) & 1) {
-    const bool level = chip->uio_out >> (n - UIO) & 1;
-    if (rp_drives(n) && rp_level(n) != level) fights++;
-    return level;
-  }
+  if (n >= UI && n < UIO + 8) return wire(n);
   if (rp_drives(n)) return rp_level(n);
-  if (n >= UI && n < UI + 8 && switches >> (n - UI) & 1) return true;
+  if (fpga && n == LOADER) return !bit(down, n);
+  if (fpga && n == CARRIER) return true;
   if (n == RST) return true;                  // this board has a pull up there
   if (n == CLOCK_KEY) return false;           // and a key with a pull down here, since version 3.3
   return bit(up, n);
@@ -130,6 +166,7 @@ static bool pad(int n) {
 
 static void inputs() {
   int ui = 0, uio = 0;
+  against = both = false;
   for (int i = 0; i < 8; i++) ui |= pad(UI + i) << i, uio |= pad(UIO + i) << i;
   chip->ui_in = ui;
   chip->uio_in = uio;
@@ -138,6 +175,8 @@ static void inputs() {
 
 static void tick() {
   inputs();
+  fights += both;
+  if (against && ratio) pushed += 1 / mhz;
   if (selected == OURS) {
     if (tape) {
       uint32_t v = chip->ui_in | chip->rst_n << 16;
@@ -155,7 +194,10 @@ static void tick() {
 
 static void run(uint64_t clocks) {
   us += clocks / (ratio ? mhz : 60);
-  if (!ratio) return;
+  if (!ratio) {
+    if (against) pushed += clocks / 60.0;
+    return;
+  }
   while (clocks--) {
     for (int i = 0; i < ratio; i++) pio.cycle();
     tick();
@@ -178,7 +220,8 @@ static void changed() {                       // after pins of an RP2350 moved
   if (!pad(SELECT_RST)) place = 0;
   else if (next && !next_was) place++;
   next_was = next;
-  const int want = pad(ENABLE) && !dead ? place : -1;
+  if (fpga && !pad(LOADER)) loaded = false;
+  const int want = fpga ? (loaded ? OURS : -1) : pad(ENABLE) && !dead ? place : -1;
   if (want != selected) {
     selected = want;
     if (selected == OURS) power_up();
@@ -190,6 +233,7 @@ static void changed() {                       // after pins of an RP2350 moved
   }
   rst_was = rst;
   clk_was = clk;
+  inputs();
 }
 
 static uint32_t crc32(const uint8_t* at, int n) {
@@ -206,10 +250,24 @@ static void fault(const std::string& what) {
   if (what.rfind("low", 0) == 0) stuck_pin = n, stuck_level = 0;
   else if (what.rfind("high", 0) == 0) stuck_pin = n, stuck_level = 1;
   else if (what.rfind("loose", 0) == 0) loose_pin = n;
-  else if (what.rfind("switch", 0) == 0) switches = 1u << n;
+  else if (what.rfind("switch", 0) == 0) beside[UI + n] = {STRONG, true, 0};
   else if (what.rfind("slow", 0) == 0) limit_mhz = n;
   else if (what.rfind("dead", 0) == 0) dead = true;
-  else fprintf(stderr, "no fault %s, use low, high, loose, switch, slow or dead\n", what.c_str()), exit(1);
+  else if (what == "fpga") fpga = true;
+  else if (what == "hat") {                   // a Raspberry Pi with its SPI driver on, as at fpgas.online
+    for (int i = 0; i < 8; i++) {
+      beside[UI + i] = {PULLS, false, 0};
+      beside[UIO + i] = {i < 6 ? PULLS : STRONG, i > 5, 0};
+    }
+    beside[UI] = beside[UIO] = {HOLDS, true, 0};
+    for (int i = 1; i < 4; i++) {
+      beside[UI + i] = {i == 2 ? PULLS : HOLDS, false, UIO + i};
+      beside[UIO + i] = {i == 2 ? PULLS : HOLDS, false, UI + i};
+    }
+  } else {
+    fprintf(stderr, "no fault %s, use low, high, loose, switch, slow, dead, fpga or hat\n", what.c_str());
+    exit(1);
+  }
 }
 
 int main(int argc, char** argv) {
@@ -235,7 +293,7 @@ int main(int argc, char** argv) {
     } else if (say == "look") {
       run(cost);
       uint64_t v = 0;
-      if (chip) inputs();
+      inputs();
       for (int i = 0; i < 48; i++) v |= uint64_t(pad(i)) << i;
       printf("%012llx\n", static_cast<unsigned long long>(v));
     } else if (say == "clock") {              // of our chip and of this RP2350 in Hz
@@ -302,6 +360,9 @@ int main(int argc, char** argv) {
       sscanf(rest, "%llu %llu %llu", &a, &b, &c);
       if (a < 2) skip = b, want = c * 24;
       note(MARK + a, b << 12 | c);
+    } else if (say == "load") {               // somebody loads our design into an FPGA
+      loaded = true;
+      changed();
     } else if (say == "saw") {                // a pin which a script has just read
       sscanf(rest, "%llu", &a);
       note(READ, (a - UIO) | pad(a) << 8);
@@ -309,6 +370,7 @@ int main(int argc, char** argv) {
       fprintf(stderr, "board: %llu clocks, %llu starts of our chip, %llu clocks with two drivers on one wire\n",
               static_cast<unsigned long long>(now), static_cast<unsigned long long>(starts),
               static_cast<unsigned long long>(fights));
+      if (pushed) fprintf(stderr, "board: %.0f us against a wire which another board holds\n", pushed);
       return fights != 0;
     } else {
       fprintf(stderr, "this board knows no line %s", line);
