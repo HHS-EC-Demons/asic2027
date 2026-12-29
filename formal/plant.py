@@ -35,6 +35,7 @@ BUGS = [
     ("fork over a live slot", "family.v", "f_sel[t] = ~alive[t] & (cnt[t] < f_n);", "f_sel[t] = (cnt[t] < f_n);"),
     ("fork loses a copy", "family.v", "f_sel[t] = ~alive[t] & (cnt[t] < f_n);", "f_sel[t] = ~alive[t] & (cnt[t] + 5'd1 < f_n);"),
     ("spawn takes an old level", "core.v", "from_spawn ? c_state[8] : c_state[13]", "c_state[13]"),
+    ("old instruction meets a new thread", "core.v", "(s_go & ~die[s_tid])", "s_go"),
     ("spawn joins its parent", "core.v", "do_fork ? roots[x_tid*4+:4] : new_root", "roots[x_tid*4+:4]"),
     ("copy misses a register", "thread.v", "4'd7: guard <= wb_data[15:9];", ""),
     ("copy sees an old change again", "thread.v", "seen <= load_seen & ~load_fresh", "seen <= 1'b0 & ~load_fresh"),
