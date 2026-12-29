@@ -12,9 +12,8 @@ import random
 import time
 from array import array
 
-import machine
-
 from chip import Chip
+from machine import Pin
 
 KINDS = ["uart", "spi", "i2c", "usb", "ethernet", "jtag", "swd", "ps2", "can"]
 ROLES = [("", "data", ""), ("clk", "data", "cs"), ("", "sda", "scl"), ("dm", "dp", ""), ("", "data", ""),
@@ -33,9 +32,12 @@ def need(ok, text):
         raise Fail(text)
 
 
-def check(f):
-    CHECKS.append(f)
-    return f
+def check(threads):
+    """a check which needs so many threads"""
+    def keep(f):
+        CHECKS.append((f, threads))
+        return f
+    return keep
 
 
 def words(n):
@@ -47,7 +49,7 @@ def differ(got, want):
     return [i for i in range(len(want)) if i >= len(got) or got[i] != want[i]]
 
 
-@check
+@check(1)
 def port(c, log):
     """100 reads of its status give version 2027, no thread runs and all 8 queues are empty"""
     c.reset()
@@ -58,7 +60,7 @@ def port(c, log):
     return "100 of 100"
 
 
-@check
+@check(1)
 def memory(c, log):
     """512 data and 512 tape words hold random words, then each bit turned, and 510 program words give their numbers"""
     c.reset()
@@ -83,53 +85,70 @@ def memory(c, log):
     return f"0 of {total} words wrong"
 
 
-@check
+@check(1)
 def pins(c, log):
     """each of 14 outputs goes low and high alone, and each of 13 inputs is read at both levels"""
     c.reset()
     c.load("pins")
     c.go()
-    outs = [("uo" + str(i), c.uo[i]) for i in range(6)] + [("uio" + str(i), c.io[i]) for i in range(8)]
+    free = [i for some in c.joined for i in some if i < 13]     # uio first, then ui
+    outs = [("uo" + str(i), c.uo[i], None) for i in range(6)] + [("uio" + str(i), c.io[i], i) for i in range(8)]
+    seen = [(name, pin, i) for name, pin, i in outs if i is None or i in free]
+    log("held", c.held, "joined", [some for some in c.joined if len(some) > 1])
 
     def look():
         time.sleep_us(20)
-        return [pin() for _, pin in outs]
-    bad, high = [], [1] * len(outs)
-    low = [name for (name, _), level in zip(outs, look()) if not level]
-    if low:
-        bad.append(" ".join(low) + " low at rest")
-    for i, (name, pin) in enumerate(outs):
+        return [pin() for _, pin, _ in seen]
+    bad, looks, rest = [], 1, [int(i is None or c.pulls[i] == Pin.PULL_UP) for _, _, i in seen]
+    if c.alone:
+        bad += [name + " held" for name in c.held] + [str(some) + " joined" for some in c.joined if len(some) > 1]
+    wrong = [name for (name, _, _), level, v in zip(seen, look(), rest) if level != v]
+    if wrong:
+        bad.append(" ".join(wrong) + " wrong at rest")
+    for name, pin, i in outs:
+        if i is not None and i not in free:
+            c.push(0, [1])              # our chip leaves out a wire which somebody else holds
+            continue
+        at = seen.index((name, pin, i))
         c.push(0, [0])
-        if look() != high[:i] + [0] + high[i + 1:]:
+        if look() != rest[:at] + [0] + rest[at + 1:]:
             bad.append(name + " low")
-        if i > 5:                       # so only our chip can make it high
-            pin.init(machine.Pin.IN, machine.Pin.PULL_DOWN)
+        if i is not None:               # so only our chip can make it high
+            pin.init(Pin.IN, Pin.PULL_DOWN)
         c.push(0, [0])
-        if look() != high:
+        if look() != rest[:at] + [1] + rest[at + 1:]:
             bad.append(name + " high")
-        if i > 5:
-            pin.init(machine.Pin.IN, machine.Pin.PULL_UP)
+        if i is not None:
+            pin.init(Pin.IN, c.pulls[i])
             c.push(0, [0])              # and lets go of it
+        looks += 2
     wires = c.io + c.ui[:5]
-    for pin in c.io:
-        pin.init(machine.Pin.OUT)
-    for want in [1 << i for i in range(13)] + [0x1FFF ^ 1 << i for i in range(13)]:
-        for i, pin in enumerate(wires):
-            pin(want >> i & 1)
-        c.push(0, [0])
-        got = c.drain(1, 1, 10)
-        if not got or got[0] & 0x1FFF != want:
-            bad.append("inputs " + hex(want) + " read as " + str(got))
+    groups = [some for some in c.joined if some[0] < 13]
+    for some in groups:                 # one of several joined wires drives all of these
+        wires[some[0]].init(Pin.OUT)
+    for one in range(len(groups)):
+        for turned in (0, 1):
+            want = mask = 0
+            for k, some in enumerate(groups):
+                v = int(k == one) ^ turned
+                wires[some[0]](v)
+                for i in some:
+                    want, mask = want | v << i, mask | 1 << i
+            c.push(0, [0])
+            got = c.drain(1, 1, 10)
+            if not got or got[0] & mask != want:
+                bad.append("inputs " + hex(want) + " read as " + str(got))
+            looks += 1
     c.quiet()
     log("wrong", bad)
-    need(not bad, f"{len(bad)} of {len(outs) * 2 + 27} looks are wrong, first {bad[0] if bad else ''}")
-    return f"{len(outs) * 2 + 27} of {len(outs) * 2 + 27} looks"
+    need(not bad, f"{len(bad)} of {looks} looks are wrong, first {bad[0] if bad else ''}")
+    return f"{looks} of {looks} looks"
 
 
-@check
+@check(1)
 def slots(c, log):
-    """14 threads keep 5 random numbers each at once, then each bit turned"""
-    wrong, sets = 0, [words(5) for _ in range(14)]
+    """all 14 threads keep 5 random numbers each at once, then each bit turned"""
+    wrong, sets = 0, [words(5) for _ in range(c.slots)]
     for turn in range(2):
         c.reset()
         c.load("slots")
@@ -138,26 +157,26 @@ def slots(c, log):
             c.go()
             c.push(0, some)
         alive = c.status()[0]
-        bad = [i for i in range(14) if c.registers(i, 0, 5) != sets[i]]
+        bad = [i for i in range(c.slots) if c.registers(i, 0, 5) != sets[i]]
         log("turn", turn, "alive", hex(alive), "wrong slots", bad)
-        wrong += len(bad) + (alive != 0x3FFF)
+        wrong += len(bad) + (alive != (1 << c.slots) - 1)
     need(not wrong, f"{wrong} slots are wrong")
-    return "14 of 14 slots, twice"
+    return f"{c.slots} of {c.slots} slots, twice"
 
 
-@check
+@check(2)
 def race(c, log):
     """of 14 guesses only a right one is left, for each of 14 secret numbers, and none if all are false"""
     c.reset()
     c.load("race")
     c.go()
-    want = list(range(14)) + [99, 13, 6, 1234, 0]
+    want = list(range(c.slots)) + [99, c.slots - 1, c.slots // 2 - 1, 1234, 0]
     random_order = sorted(range(len(want)), key=lambda _: random.getrandbits(16))
     bad = []
     for i in random_order:
         c.push(0, [want[i]])
         got = c.drain(1, 1, 10)
-        if got != [want[i] if want[i] < 14 else 255]:
+        if got != [want[i] if want[i] < c.slots else 255]:
             bad.append((want[i], got))
     log("wrong", bad)
     need(not bad, f"{len(bad)} of {len(want)} races are wrong, first {bad[0] if bad else ''}")
@@ -200,7 +219,7 @@ def one_name(c, case, data, log):
     return ok
 
 
-@check
+@check(14)
 def names(c, log, first=0, end=99):
     """our chip names 36 hidden devices with wires and rate, 4 for each of nine protocols, 2 of these in mid traffic"""
     with open("cases.json") as f:
@@ -219,23 +238,45 @@ def names(c, log, first=0, end=99):
     return f"{right} of {len(cases)}"
 
 
-def serial(data, wire, clocks):
-    """a wave with bytes of a uart, 8 bits and no parity, at so many clocks a bit"""
-    out, last, at = array("I"), 0, 6000.0
+def serial(data, wire, clocks, ratio, turned=0):
+    """a wave with bytes of a uart, 8 bits and no parity, at so many clocks a bit, each one ratio clocks of an RP2350"""
+    out, at, rest = array("I"), 6000.0, 15 if not turned else 15 ^ 1 << wire
     level, begin = 1, 0
     for byte in data:
         for i in range(10):
             bit = 0 if not i else 1 if i == 9 else byte >> i - 1 & 1
             if bit != level:
                 now = round(at)
-                out.append((15 if level else 15 ^ 1 << wire) | 2 * (now - begin) - 3 << 4)
+                out.append((rest if level else rest ^ 1 << wire) | ratio * (now - begin) - 3 << 4)
                 level, begin = bit, now
             at += clocks
-    out.append(15 | 2 * round(at + 6000 - begin) - 3 << 4)
+    out.append(rest | ratio * round(at + 6000 - begin) - 3 << 4)
     return out
 
 
-@check
+@check(2)
+def pairs(c, log):
+    """our chip finds 8 of 32 rates and polarities of a uart by two guesses at a time, and tells each byte"""
+    c.reset()
+    c.load("pairs")
+    rates, right = c.programs["pairs"]["data"][0][1], 0
+    for _ in range(8):
+        n, sent = random.getrandbits(5), bytes(random.getrandbits(8) for _ in range(24))
+        clocks = rates[n & 15]
+        c.reset()
+        c.data("pairs")
+        c.wave(serial(sent, 0, clocks, c.ratio, n >> 4), 4)         # a wire which starts to rest before our chip looks
+        c.go()
+        got = c.drain(1, 25, 5 + (12000 + 240 * clocks) // (c.mhz * 1000))
+        c.quiet()
+        ok = got == [n] + list(sent)
+        log("right" if ok else "wrong", clocks, "clocks a bit", ["upright", "inverted"][n >> 4], [] if ok else got)
+        right += ok
+    need(right == 8, f"{right} of 8 right")
+    return "8 of 8"
+
+
+@check(14)
 def digits(c, log, first=0, end=99):
     """our chip reads 10 drawn digits and calls 4 other drawings none, at an unknown rate on any of 4 wires"""
     right, shown = 0, list(enumerate(c.programs["number"]["shown"]))[first:end]
@@ -247,7 +288,7 @@ def digits(c, log, first=0, end=99):
         c.data("number")
         c.go()
         sent = b"hi chip " + bytes(int(dots[k:k + 2], 16) for k in range(0, 64, 2))
-        c.wave(serial(sent, wire, c.mhz * 1e6 / baud))
+        c.wave(serial(sent, wire, c.mhz * 1e6 / baud, c.ratio))
         got = c.drain(1, 43, 60)
         c.quiet()
         told = got[42] & 15 if len(got) == 43 and got[42] >> 4 == 0x800 else None
@@ -258,41 +299,49 @@ def digits(c, log, first=0, end=99):
     return f"{right} of {len(shown)}"
 
 
-def sweep(top=75, step=3):
-    """highest clock at which four checks pass, an RP2350 needs twice as much and is made for 150 MHz"""
-    c, good = Chip(), 0
-    for mhz in range(60, top + 1, step):
+def sweep(top=75, step=3, c=None):
+    """highest clock at which some checks pass, an RP2350 is made for 150 MHz and needs twice as much as our chip"""
+    c, good = c or Chip(), 0
+    usual = c.mhz
+    for mhz in range(usual, top + 1, step):
         c.clock(mhz)
         try:
             for f in (port, memory, slots, race):
                 f(c, lambda *_: None)
-            names(c, lambda *_: None, 0, 9)
+            if c.slots < 14:
+                pairs(c, lambda *_: None)
+            else:
+                names(c, lambda *_: None, 0, 9)
         except Fail as e:
             print(mhz, "MHz failed,", f.__name__, e)
             break
         print(mhz, "MHz passed")
         good = mhz
-    c.clock(60)
+    c.clock(usual)
     return good
 
 
-def main(only=None, stop=False):
-    c, passed, failed = Chip(), 0, 0
+def run(c, only, stop, log):
+    passed = failed = 0
+    for one, threads in CHECKS:
+        if only and one.__name__ != only or threads > c.slots:
+            continue
+        log("check", one.__name__)
+        try:
+            text, state = one(c, log), "passed"
+        except Fail as e:
+            text, state = str(e), "failed"
+        passed, failed = passed + (state == "passed"), failed + (state == "failed")
+        log(state, text)
+        print(f"{one.__name__:9}{state}  {text}")
+        if failed and stop:
+            break
+    return passed, failed
+
+
+def main(only=None, stop=False, c=None):
+    c = c or Chip()
     with open("first.log", "w") as f:
-        def log(*what):
-            print(*what, file=f)
-        for one in CHECKS:
-            if only and one.__name__ != only:
-                continue
-            log("check", one.__name__)
-            try:
-                text, state = one(c, log), "passed"
-            except Fail as e:
-                text, state = str(e), "failed"
-            passed, failed = passed + (state == "passed"), failed + (state == "failed")
-            log(state, text)
-            print(f"{one.__name__:9}{state}  {text}")
-            if failed and stop:
-                break
+        passed, failed = run(c, only, stop, lambda *what: print(*what, file=f))
     print(passed, "passed,", failed, "failed, all answers are in first.log")
     return not failed

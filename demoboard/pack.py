@@ -3,6 +3,7 @@
 """makes demoboard/build, all files a Tiny Tapeout demo board needs to check our chip
 
 python3 demoboard/pack.py
+python3 demoboard/pack.py small      # one file for a copy with 2 threads in an FPGA, fpga/small.py
 """
 
 import json
@@ -27,11 +28,16 @@ OTHER = {("uart", 1): 742, ("uart", 2): 750, ("eth", 3): 740, ("swd", 3): 740}  
 
 
 def outputs():
-    """a program which goes one step on for each word in queue 0, through all outputs and then through inputs"""
+    """a program which goes one step on for each word in queue 0, through all outputs and then through inputs
+
+    A 1 as first word of an output leaves this one out.
+    """
     text = ""
     for name in [f"uo{i}" for i in range(6)] + [f"uio{i}" for i in range(8)]:
         for level in ("low", "high", "off")[:2 if name[1] == "o" else 3]:
-            text += f"        pull x, 0\n        pin {name}, {level}\n"
+            text += "        pull x, 0\n" + f"        bset x, 0, no_{name}\n" * (level == "low")
+            text += f"        pin {name}, {level}\n"
+        text += f"no_{name}:\n"
     return text + "look:   pull x, 0\n        mov x, pins\n        push 1, x\n        jmp look\n"
 
 
@@ -45,8 +51,8 @@ def numbers(rnd, shift):
     return text + "        halt\n", said
 
 
-def packed(text, name):
-    prog = asm.assemble(text, name)
+def packed(text, name, **defs):
+    prog = asm.assemble(text, name, defs)
     data = [[at, [prog.data[at]]] for at in sorted(prog.data)]
     for i in reversed(range(1, len(data))):         # words side by side go in one frame
         if data[i][0] == data[i - 1][0] + len(data[i - 1][1]):
@@ -73,16 +79,37 @@ def hidden(kind, i):
     return {"right": told, "late": late, "words": len(out), "ms": times[-1] // 60000 + 3 - late}, out.tobytes()
 
 
-def main():
-    build, rnd = HERE / "build", random.Random(2027)
-    shutil.rmtree(build, ignore_errors=True)
-    build.mkdir()
-    programs = {name: packed((HERE / f"{name}.s").read_text(), name) for name in ("race", "slots")}
+def basics(threads):
+    """programs which need no more than so many threads"""
+    rnd = random.Random(2027)
+    programs = {name: packed((HERE / f"{name}.s").read_text(), name) for name in ("slots", "pairs")}
+    programs["race"] = packed((HERE / "race.s").read_text(), "race", ALL=threads)
     programs["pins"] = packed(outputs(), "pins")
     for shift in (0, 1):
         text, said = numbers(rnd, shift)
         programs[f"words{shift}"] = packed(text, "words") | {"says": said}
-    programs["nine"] = packed((ROOT / "programs/nine.s").read_text(), "nine") | {"rules": [readers.Nine.frames[0][1:]]}
+    return programs
+
+
+def small():
+    """one file for a shared board, nothing in it needs a file system"""
+    chip, first, more = [(HERE / name).read_text() for name in ("chip.py", "first.py", "fpga/small.py")]
+    first = first.replace("from chip import Chip\n", "")
+    more = "".join(line for line in more.splitlines(True) if not line.startswith("from "))
+    return f"PROGRAMS = {basics(2)!r}\n" + "\n".join((chip, first, more))
+
+
+def main():
+    build = HERE / "build"
+    if sys.argv[1:] == ["small"]:
+        build.mkdir(exist_ok=True)
+        (build / "small.py").write_text(small())
+        return print(f"made {build}/small.py with {(build / 'small.py').stat().st_size} bytes, next run this on a board")
+    shutil.rmtree(build, ignore_errors=True)
+    build.mkdir()
+    programs = basics(14)
+    programs["nine"] = packed((ROOT / "programs/nine.s").read_text(), "nine") | {
+        "rules": [readers.Nine.frames[0][1:]]}
     programs["number"] = packed((ROOT / "programs/number.s").read_text(), "number") | {
         "shown": [[name, dots.hex()] for name, dots in zip(checks.DRAWN, checks.DRAWINGS)]}
     (build / "programs.json").write_text(json.dumps(programs))
