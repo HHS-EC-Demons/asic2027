@@ -93,11 +93,22 @@ struct Pio {
   }
 } pio;
 
+// ---- what our chip gets and what a script reads, for demoboard/grade
+enum { INPUTS = 0, READ = 1, MARK = 16 };     // kinds of notes, a mark adds its own number
+static FILE* tape;
+static uint32_t clocks, noted, skip, want;    // clocks since a tape began, bits of a frame before and with an answer
+static void note(uint32_t kind, uint32_t v) {
+  const uint32_t two[] = {clocks, kind << 24 | v};
+  if (tape) fwrite(two, 4, 2, tape);
+}
+
 // ---- levels
 static bool bit(uint64_t v, int n) { return v >> n & 1; }
 static bool of_pio(int n) { return pio.count && n >= pio.base && n < pio.base + pio.count; }
 static bool rp_drives(int n) { return of_pio(n) || bit(drives, n); }
 static bool rp_level(int n) { return of_pio(n) ? pio.pins >> (n - pio.base) & 1 : bit(out, n); }
+
+static bool outside(int n) { return rp_drives(n) ? rp_level(n) : bit(up, n); }
 
 static bool pad(int n) {
   if (n == stuck_pin) return stuck_level;
@@ -128,6 +139,12 @@ static void inputs() {
 static void tick() {
   inputs();
   if (selected == OURS) {
+    if (tape) {
+      uint32_t v = chip->ui_in | chip->rst_n << 16;
+      for (int i = 0; i < 8; i++) v |= outside(UIO + i) << (8 + i);
+      if (v != noted) note(INPUTS, noted = v);
+      clocks++;
+    }
     chip->clk = 1;
     chip->eval();
     chip->clk = 0;
@@ -243,7 +260,10 @@ int main(int argc, char** argv) {
           out = (out & ~(1ull << mosi)) | uint64_t(byte >> i & 1) << mosi;
           run(a);
           out |= 1ull << sck;
-          got = got << 1 | (pad(miso) ^ (mhz > limit_mhz && dice() % 3000 == 0));
+          const bool level = pad(miso);
+          if (skip) skip--;
+          else if (want) want--, note(READ, (miso - UIO) | level << 8);
+          got = got << 1 | (level ^ (mhz > limit_mhz && dice() % 3000 == 0));
           run(a);
           out &= ~(1ull << sck);
         }
@@ -274,6 +294,17 @@ int main(int argc, char** argv) {
     } else if (say == "left") {
       run(cost);
       printf("%zu\n", pio.words.size());
+    } else if (say == "tape") {               // a file for what follows, or none
+      if (tape) fclose(tape);
+      tape = sscanf(rest, "%31s", word) == 1 ? fopen(word, "wb") : nullptr;
+      clocks = 0, noted = ~0u;
+    } else if (say == "mark") {               // a number from sim/record.py with two more
+      sscanf(rest, "%llu %llu %llu", &a, &b, &c);
+      if (a < 2) skip = b, want = c * 24;
+      note(MARK + a, b << 12 | c);
+    } else if (say == "saw") {                // a pin which a script has just read
+      sscanf(rest, "%llu", &a);
+      note(READ, (a - UIO) | pad(a) << 8);
     } else if (say == "end") {
       fprintf(stderr, "board: %llu clocks, %llu starts of our chip, %llu clocks with two drivers on one wire\n",
               static_cast<unsigned long long>(now), static_cast<unsigned long long>(starts),
