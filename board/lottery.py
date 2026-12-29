@@ -79,8 +79,8 @@ def in_order(answer):
 
 
 def packed(at, stop):
-    """entries for our player with silence first, cut at a clock or where our player is full, and clocks of all"""
-    times, levels = [0], [15]
+    """entries for our player, first levels rest while our chip starts, cut at a clock or where our player is full, and clocks of all"""
+    times, levels = [0], [at[0][1] & 15]
     for clock, level in at:
         if clock >= stop or len(times) > MOST:
             break
@@ -108,6 +108,11 @@ def made(some):
         entries, clocks = packed(at, min(end, stop or end))
         out.append(Case(row, right, order, entries, clocks, summed(bytes(order) + entries)))
     return out
+
+
+def rest(case):
+    """levels of our four wires before a first change"""
+    return case.entries[2] & 15
 
 
 def summed(data):
@@ -221,29 +226,29 @@ def answer(case, words):
 def sent(case, pins, most):
     """first changes of four levels at our chip with these delays of both real pins, as clocks and levels"""
     late = [(int(fall), int(rise)) for rise, fall in pins.split("/")] + [(1, 1)] * 2
-    moves, clock, was = collections.defaultdict(int), 0, 15
+    moves, clock, was = collections.defaultdict(int), 0, rest(case)
     for i in range(0, min(len(case.entries), 3 * most), 3):
         entry = int.from_bytes(case.entries[i:i + 3], "big")
         for place, wire in enumerate(case.order):
             if (entry ^ was) >> wire & 1:
                 moves[clock + late[place][entry >> wire & 1]] ^= 1 << wire
         clock, was = clock + (entry >> 4), entry & 15
-    out, level = [], 15
+    out, level = [], rest(case)
     for clock in sorted(moves):
         level ^= moves[clock]
         out.append((clock, level))
     return out
 
 
-def heard(raw):
-    """same from our recorder on its own clock, behind silence before a case"""
+def heard(raw, first):
+    """same from our recorder on its own clock, once all wires rest at first levels of a case"""
     out, clock, was = [], 0, None
     for since, now in struct.iter_unpack(">HH", raw):
         clock += since
         if now & 15 != was:
             was = now & 15
             out.append((clock, was))
-    return out[next((i + 1 for i, (_, level) in enumerate(out) if level == 15), len(out)):]
+    return out[next((i + 1 for i, (_, level) in enumerate(out) if level == first), len(out)):]
 
 
 def delays(case, changes, likely):
@@ -257,9 +262,9 @@ def apart(changes):
     return [(clock - changes[0][0], level) for clock, level in changes]
 
 
-def edges(levels):
-    """clocks and new levels of each wire"""
-    out, was = [[] for _ in range(4)], 15
+def edges(levels, was=15):
+    """clocks and new levels of each wire, which had some levels before"""
+    out = [[] for _ in range(4)]
     for clock, level in levels:
         for wire, some in enumerate(out):
             if (level ^ was) >> wire & 1:
@@ -381,7 +386,7 @@ class Play:
         row, got = case.row, answer(case, words)
         want = row["others"].get(self.late, row)
         kind, same = row["kind"], all(got[k] == want[k] for k in SAME)
-        changes = heard(raw)
+        changes = heard(raw, rest(case))
         pads = delays(case, changes, self.seen)
         self.seen = self.seen if pads == "other" else pads
         self.count["changes", pads] += len(changes)
@@ -419,7 +424,7 @@ class Play:
         self.b.stop()
         words = self.b.read(0x200, self.r.few(512, 64))
         self.r.log("once more", *(case.row[k] for k in KEY), "words", *(f"{i}:{w:x}" for i, w in parts[1]),
-                   "levels", *(f"{t} {v:x}" for t, v in heard(raw)))
+                   "levels", *(f"{t} {v:x}" for t, v in heard(raw, rest(case))))
         self.r.log("tape of our chip, next word", self.b.status()["tape"] & 511, "words", *(f"{w or 0:04x}" for w in words))
 
     def record(self, most):
