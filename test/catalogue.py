@@ -4,7 +4,8 @@
 our chip plays both ends over its own pins in test_catalogue.py, and referee.py lets a decoder by other people
 read these pins, which has to say what stands behind each line here
 an spi line is "bytes sent / bytes answered", an i2c line is "w48 00 r48 19 80", all in hex, with t for a read
-whose read bit is missing, and a uart line starts with > from a host or < from a part, then hex or 'text'
+whose read bit is missing, a uart line starts with > from a host or < from a part, then hex or 'text', and a
+1-wire line is what follows a reset, from a controller up to < and then from a part
 """
 
 from typing import NamedTuple
@@ -33,6 +34,12 @@ class Uart(NamedTuple):
     said: str = "(.+)"
 
 
+class Onewire(NamedTuple):
+    lines: list
+    on: str = ""
+    said: str = "(.+)"
+
+
 def frame(text):
     """bytes sent and bytes answered, both of one length"""
     out, _, back = text.partition("/")
@@ -50,6 +57,12 @@ def message(text):
         else:
             parts[-1][2].append(int(word, 16))
     return parts
+
+
+def slots(text):
+    """bytes after a reset, each with whether a part sends it"""
+    out, _, back = text.partition("<")
+    return [(v, False) for v in bytes.fromhex(out)] + [(v, True) for v in bytes.fromhex(back)]
 
 
 def serial(text):
@@ -429,4 +442,45 @@ UART = {
         ("> 'AT+JRES'", "Triggering a software reset"),
     ], baud=115200, wires="tx=uo0:rx=uo1",
         said="(Device .*|Host .*|Auto-accept new .*|Sending .*|Triggering .*)"),
+}
+
+ONEWIRE = {
+    # switch with 8 pins
+    "ds2408": Onewire([
+        ("33 < 29 ab 34 12 00 00 00 23", "Reset/presence: true", "ROM: 0x230000001234ab29 (family code 0x29)"),
+        ("cc 5a 0f f0 < aa 0f", "Reset/presence: true", "Channel Access Write (0x5a)",
+         "Data: 0x0f (bit-inversion correct: 0xf0)", "Success"),
+        ("cc f0 88 00 < 0f 0f ff 00 00 00 ff ff d0 01", "Reset/presence: true", "Read PIO Registers (0xf0)",
+         "Target address: 0x0088", "Data: 0x0f", "Data: 0x0f", "Data: 0xff", "Data: 0x00", "Data: 0x00",
+         "Data: 0x00", "Data: 0xff", "Data: 0xff", "Data: 0xd0", "Data: 0x01"),
+        # its decoder leaves out a first sample, and a first answer to a reset of its latches
+        ("cc f5 < 0f 0f 0e", "Reset/presence: true", "Channel Access Read (0xf5)", "PIO sample: 0x0f",
+         "PIO sample: 0x0e"),
+        ("cc c3 < aa aa", "Reset/presence: true", "Reset Activity Latches (0xc3)", "Success"),
+    ]),
+    # memory which wants a code of 20 bytes before a write, here a made up one
+    "ds243x": Onewire([
+        ("33 < 33 cd 78 56 00 00 00 04", "Reset/presence: true",
+         "ROM: 0x040000005678cd33 (family code is 0x33, DS2432 detected)"),
+        ("cc 0f 00 00 48 69 20 74 68 65 72 65 < 6c e4", "Reset/presence: true",
+         "Function command: Write scratchpad (0x0f)", "Target address: 0x0000",
+         "Data: 0x48,0x69,0x20,0x74,0x68,0x65,0x72,0x65", "CRC: ok"),
+        ("cc aa < 00 00 5f 48 69 20 74 68 65 72 65 7a da", "Reset/presence: true",
+         "Function command: Read scratchpad (0xaa)", "Target address: 0x0000", "Data status (E/S): 0x5f",
+         "Data: 0x48,0x69,0x20,0x74,0x68,0x65,0x72,0x65", "CRC: ok"),
+        ("cc 55 00 00 5f " + bytes(range(20)).hex(" ") + " < aa", "Reset/presence: true",
+         "Function command: Copy scratchpad (0x55)", "Authorization pattern (TA1, TA2, E/S): 0x00,0x00,0x5f",
+         "Message authentication code: " + ",".join(f"0x{v:02x}" for v in range(20)), "Operation succeeded"),
+        ("cc f0 00 00 < 48 69 20 74", "Reset/presence: true", "Function command: Read memory (0xf0)",
+         "Target address: 0x0000", "Data: 0x48", "Data: 0x69", "Data: 0x20", "Data: 0x74"),
+    ]),
+    # thermometer for chains, and its decoder wants an address in each frame
+    "ds28ea00": Onewire([
+        ("55 42 ef bc 9a 00 00 00 24 44 < 00 ff", "Reset/presence: true", "ROM: 0x240000009abcef42",
+         "Function command: 0x44 'Convert temperature'", "Temperature conversion status: 0x00",
+         "Temperature conversion status: 0xff"),
+        ("55 42 ef bc 9a 00 00 00 24 be < 91 01 4b 46 7f ff 0c 10 70", "Reset/presence: true",
+         "ROM: 0x240000009abcef42", "Function command: 0xbe 'Read scratchpad'",
+         *[f"Scratchpad data: 0x{v}" for v in "91 01 4b 46 7f ff 0c 10 70".split()]),
+    ]),
 }
