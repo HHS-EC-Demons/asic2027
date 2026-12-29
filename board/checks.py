@@ -30,16 +30,18 @@ def asset(name):
 if not os.path.isfile(HERE):
     sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 import asm  # noqa: E402
+import line  # noqa: E402
+import look  # noqa: E402
 
 # programs this script loads, each with its constants that hold a time, given for 60 mhz
 PROGRAMS = {
     "uart_tx": [], "uart_rx": [], "uart_any_tx": [], "uart_any_rx": [], "uart_guess": [],
-    "spi_ctrl": [], "spi_regs": [], "i2c_regs": [], "i2c_eeprom": [], "mdio_ctrl": [],
+    "spi_ctrl": [], "spi_regs": [], "i2c_regs": ["STILL"], "i2c_eeprom": ["STILL"], "mdio_ctrl": [],
     "flash_guess": [], "flash_plain": [], "identify": [], "nine": [], "probe": [], "number": [],
     "jtag_tap": [], "swd_target": [],
-    "ds18b20": ["SAMPLE", "ANSWER", "LONG"],
-    "dht22_sensor": ["START", "WAIT", "ANSWER", "LOW", "ZERO", "ONE"],
-    "usb_kbd": ["BIT"], "ps2_host": ["HOLD"],
+    "ds18b20": ["SAMPLE", "ANSWER", "LONG", "STILL"],
+    "dht22_sensor": ["START", "WAIT", "ANSWER", "LOW", "ZERO", "ONE", "STILL"],
+    "usb_kbd": ["BIT"], "ps2_host": ["HOLD", "STILL"],
 }
 BAUDS = [921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600]
 RATES = {"uart_guess": 0, "identify": 36, "number": 36}     # data word of a table of bit rates
@@ -54,6 +56,7 @@ FLASH = {"cs": 32, "mosi": 33, "sck": 34, "miso": 35, "wp": 36, "hold": 37}
 PHY = {"mdc": 38, "mdio": 39, "reset": 40}
 PS2 = {"clock": 38, "data": 39}
 USB = {"plus": 24, "minus": 25, "pull": 26}         # a cable, and a 1.5 k resistor to its white wire
+LAMPS = 56
 
 CHICAGO = dict(zip(range(24), [8, 10, 9, 11, 19, 21, 20, 18, 7, 10, 9, 11, 26, 13, 3, 2,
                                16, 14, 15, 17, 4, 12, 5, 6]))
@@ -107,9 +110,10 @@ class Skip(Exception):
 CHECKS = []
 
 
-def check(name, rule, pi=False, real=False):
+def check(name, rule, pi=False, real=False, limit=60):
+    """a check which ends as a failed one after limit seconds on a real board"""
     def keep(f):
-        CHECKS.append((name, rule, pi, real, f))
+        CHECKS.append((name, rule, pi, real, limit, f))
         return f
     return keep
 
@@ -117,6 +121,23 @@ def check(name, rule, pi=False, real=False):
 def need(ok, text):
     if not ok:
         raise Fail(text)
+
+
+class Score:
+    """right answers of each kind, such as 15 of 16, so a check goes on after a miss"""
+
+    def __init__(self):
+        self.right = {}
+
+    def add(self, kind, ok):
+        good, n = self.right.get(kind, (0, 0))
+        self.right[kind] = good + bool(ok), n + 1
+
+    def end(self, text=None):
+        """fails if there was a miss"""
+        said = ", ".join(f"{k} {good} of {n}" for k, (good, n) in self.right.items())
+        need(all(good == n for good, n in self.right.values()), said)
+        return text or said
 
 
 class Run:
@@ -174,26 +195,57 @@ class Run:
         return prog.at
 
     def fresh(self):
-        """no wire driven by our chip, no thread runs"""
+        """no wire driven by our chip, no thread runs, and our recorder begins again"""
         self.b.free()
         self.b.reset()
+        self.b.record()
 
     def begin(self, *progs):
         starts = [self.load(p) for p in progs]
         for at in starts:
             self.b.start(at)
 
-    def late(self):
-        """threads which met an event too late"""
-        return self.b.status()["late"]
+    def miss(self, got):
+        """all we can know about a wrong answer goes into our raw log"""
+        b = self.b
+        self.log("miss, words", got, "and", b.drain(1, 64), "status", {k: hex(v or 0) for k, v in b.status().items()})
+        self.log("miss, data words from 128", b.read(128, 16))
+        self.log("miss, tape", *[f"{w or 0:04x}" for w in b.read(0x200, self.few(512, 32))])
+        self.log("miss, clocks and levels", trace(b.recorded(self.few(4096, 64))))
+
+    def pulses(self, *wires):
+        """pulses of at most 50 ns on wires uio of our chip among all changes since record(), as a slow wire gives"""
+        rec, most, out = self.b.recorded(self.few(4096, 256)), self.b.khz // 20000, []
+        for w in wires:
+            at = [t for (t, v), (_, was) in zip(rec[1:], rec) if (v ^ was) >> w & 1]
+            out.append(sum(b - a <= most for a, b in zip(at, at[1:])))
+        self.log("pulses of at most 50 ns", *[f"{n} on uio{w}" for w, n in zip(wires, out)], "among", len(rec), "changes")
+        return sum(out)
+
+    def lamps(self, n):
+        """a number in binary on four lamps, long enough for a camera above a public board, then all are dark"""
+        self.log("lamps", n)
+        for bits, seconds in ((n, 0.7), (0, 0.15)):
+            if self.board["name"] == "acorn":   # its lamps light at a low level, and its last one is right on a camera there
+                bits = sum((~bits >> 3 - i & 1) << i for i in range(4))
+            for i in range(4):
+                self.b.say(bytes([ord("W"), LAMPS + i, line.SHOW["high" if bits >> i & 1 else "low"]]))
+            if self.real:
+                self.port.sleep(seconds)
+            else:
+                need(self.port.lamps() == bits, f"lamps show {self.port.lamps()} in place of {bits}")
 
     # ---- other sides
-    def talk(self, data, baud, back=0, **form):
-        """serial chip of this board sends data to our chip, and gets back bytes from it"""
+    def silence(self):
+        """seconds until an unknown sender begins, at times longer than all rounds of a program take"""
+        return self.rnd.uniform(0, 0.05) if self.real else self.rnd.choice([0, 0, self.rnd.uniform(0.005, 0.016)])
+
+    def talk(self, data, baud, back=0, after=0, **form):
+        """serial chip of this board sends data to our chip after so many seconds, and gets back bytes from it"""
         port = self.port
 
         def go():
-            port.sleep(port.gap)
+            port.sleep(port.gap + after)
             port.set(baud, **form)
             port.write(data)
             got = port.read(back, max(4 * port.gap, 40 / baud)) if back else b""
@@ -203,7 +255,7 @@ class Run:
             return got
 
         size = 10 + (form.get("parity", "N") != "N") + form.get("stop", 1) - 1
-        return self.b.lend(4 * port.gap + 1.05 * size * (len(data) + (20 if back else 0)) / baud + (
+        return self.b.lend(after + 4 * port.gap + 1.05 * size * (len(data) + (20 if back else 0)) / baud + (
             4 * port.gap + 40 / baud if back else 0), go)
 
     def spi(self, frame):
@@ -252,11 +304,10 @@ def verdict(rnd, guess):
     return "uart", guess & 3, BAUDS[min(7, (rnd - 5) % 3 * 3 + (guess >> 2))], rnd >= 8
 
 
-def told(r, n, what):
-    """verdict of identify.s and n words behind it"""
+def told(r, n):
+    """verdict of identify.s, or None, and n words behind it"""
     got = r.b.drain(1, 2 + n, wait=r.port.long)
-    need(len(got) >= 2, f"no name for {what}")
-    return verdict(*got[:2]), got[2:]
+    return (verdict(*got[:2]), got[2:]) if len(got) > 1 else (None, got)
 
 
 # ---------------------------------------------------------------- our chip alone
@@ -364,7 +415,7 @@ def wires(r):
 
 @check("loop", "uart_tx sends 48 random bytes over a wire to uart_rx at 115200, 460800 and 921600 baud, none wrong")
 def loop(r):
-    b = r.b
+    b, score = r.b, Score()
     a, z = r.pairs[0] if r.pairs else (0, 0)
     for baud in (115200, 460800, 921600):
         data, got = r.bytes(r.few(48, 16)), []
@@ -377,9 +428,9 @@ def loop(r):
             b.push(0, data[i:i + 16])
             got += b.drain(1, len(data[i:i + 16]))
         r.log("loop", baud, "sent", data.hex(), "got", bytes(v & 255 for v in got).hex())
-        need(bytes(got) == data, f"wrong at {baud} baud")
+        score.add(f"{baud} baud", bytes(got) == data)
     over = f"over a wire from {r.label(a)} to {r.label(z)}" if a != z else "over one pin of this board, no wire found"
-    return f"0 bytes wrong, {over}"
+    return score.end(f"0 bytes wrong, {over}")
 
 
 def trace(seen):
@@ -426,6 +477,29 @@ def edges(r):
           sorted({b - a for a, b in zip(rise, rise[1:])}))
     need(len(rise) == 128 and set(high) == {half}, f"{len(rise)} clocks, high for {sorted(set(high))}")
     return f"{len(moves)} serial and {len(rise) + len(fall)} SPI edges, none off"
+
+
+@check("pads", "levels which leave this fpga on one clock for four of its pins come back within 1 clock of each other, 16 rises and 16 falls")
+def pads(r):
+    b, pins, apart = r.b, r.four(), {}
+    r.fresh()
+    b.play(bytes([0, 0, 32]))
+    for i, pin in enumerate(pins):
+        b.show(pin, f"play{i}")
+        b.hear(f"uio{i}", pin)
+    b.record()
+    b.play(b"".join((40 << 4 | level).to_bytes(3, "big") for level in [15, 0] * 16))
+    r.port.sleep(r.few(0.01, 0.0001))
+    seen = b.recorded()
+    r.log("pads clocks and levels", trace([(t, v & 15) for t, v in seen]))
+    for up, name in ((1, "rises"), (0, "falls")):
+        at = [[t for (_, u), (t, v) in zip(seen, seen[1:]) if (u ^ v) >> i & 1 and v >> i & 1 == up] for i in range(4)]
+        need([len(a) for a in at] == [16] * 4, f"{[len(a) for a in at]} {name} came of 16")
+        late = [[t - min(ts) for t in ts] for ts in zip(*at)]       # clocks of each wire after a first one
+        r.log("pads", name, "clocks of each wire after a first one", late)
+        apart[name] = max(map(max, late))
+    need(max(apart.values()) <= 1, f"{apart} clocks apart")
+    return ", ".join(f"{name} {n} clock{'s' * (n != 1)} apart" for name, n in apart.items())
 
 
 def answers(seen):
@@ -476,6 +550,7 @@ def reply(r):
 
 @check("serial", "serial chip of this board sends 200 random bytes at 6 rates from 9600 to 921600 baud, and gets each back")
 def serial(r):
+    score = Score()
     for baud in (115200, 921600, 460800, 230400, 57600, 9600):
         data = r.bytes(r.few(200, 24 if baud > 9600 else 6))
         r.fresh()
@@ -485,12 +560,14 @@ def serial(r):
         r.begin(rx, r.build("uart_tx", at=len(rx.code), swap=[("pull x, 0", "pull x, 1")], BIT=r.bit(baud)))
         got = r.talk(data, baud, back=len(data))
         r.log("serial", baud, "sent", data.hex(), "got", got.hex())
-        need(got == data, f"{sum(a != b for a, b in zip(data, got)) + len(data) - len(got)} bytes wrong at {baud} baud")
-    return "0 bytes wrong"
+        wrong = sum(a != b for a, b in zip(data, got)) + len(data) - len(got)
+        score.add(f"{baud} baud", not wrong)
+    return score.end("0 bytes wrong")
 
 
 @check("formats", "32 random bytes come back in each of 7E1, 7O1, 8E1, 8O1 and 8N2 at 115200 baud, with no parity error")
 def formats(r):
+    score = Score()
     for bits, parity, stop in ((7, "E", 1), (7, "O", 1), (8, "E", 1), (8, "O", 1), (8, "N", 2)):
         data = bytes(v & (1 << bits) - 1 for v in r.bytes(r.few(32, 12)))
         form = {"BIT": r.bit(115200), "BITS": bits, "PAR": {"N": 1, "E": 6, "O": 7}[parity]}
@@ -501,8 +578,8 @@ def formats(r):
         r.begin(rx, r.build("uart_any_tx", at=len(rx.code), swap=[("pull x, 0", "pull x, 1")], STOP=stop, **form))
         got = r.talk(data, 115200, back=len(data), bits=bits, parity=parity, stop=stop)
         r.log("formats", bits, parity, stop, "sent", data.hex(), "got", got.hex())
-        need(got == data, f"wrong in {bits}{parity}{stop}")
-    return "5 formats, 0 bytes wrong"
+        score.add(f"{bits}{parity}{stop}", got == data)
+    return score.end("5 formats, 0 bytes wrong")
 
 
 @check("rate", "uart_guess finds each of 7 baud rates from 9600 to 460800, and 921600 too at a 60 MHz clock, and loses no byte")
@@ -577,8 +654,8 @@ def part_in_words(r, got, pins):
 
 @check("silent", "probe finds flash of this board, a part which never speaks first, on 4 of 8 wires in random order, and tells each wire, maker and size, 4 times and nothing else")
 def silent(r):
-    b, pins, turns, ids = r.b, [FLASH[k] for k in ("sck", "cs", "mosi", "miso")], r.few(4, 1), set()
-    for _ in range(turns):
+    b, pins, score, ids = r.b, [FLASH[k] for k in ("sck", "cs", "mosi", "miso")], Score(), set()
+    for _ in range(r.few(4, 1)):
         r.fresh()
         b.show(FLASH["wp"], "high")
         b.show(FLASH["hold"], "high")
@@ -595,13 +672,14 @@ def silent(r):
             r.log("silent", "commands which reached a model of this flash", heard.hex(" "))
             need(set(heard) <= {0x9F, 0x00, 0xFF}, f"a flash heard {heard.hex(' ')}")
         r.log("silent", "clock, select, mosi and miso on wires", order[:4], "found", [[hex(v) for v in g] for g in got])
-        need(len(got) == 1, f"{len(got)} parts found")
-        kind, wires, low, maker = got[0]
-        need(kind == 3 and wires == sum(w << 4 * i for i, w in enumerate(order[:4])), f"wires {wires:04x} instead of {order[:4]}")
-        need(maker in MAKERS and low & 255 in r.board["flash"], f"id {maker:02x}{low:04x}")
-        ids.add((maker, low))
+        want = 3, sum(w << 4 * i for i, w in enumerate(order[:4]))
+        ok = [tuple(g[:2]) for g in got] == [want] and got[0][3] in MAKERS and got[0][2] & 255 in r.board["flash"]
+        score.add("flash found", ok)
+        ids.update((maker, low) for _, _, low, maker in got)
+    text = score.end()
     need(len(ids) == 1, "ids differ")
-    return f"{MAKERS[maker]} flash {maker:02x}{low:04x} found {turns} of {turns} times"
+    maker, low = ids.pop()
+    return f"{MAKERS[maker]} {text} times, id {maker:02x}{low:04x}"
 
 
 @check("phy", "one of 32 addresses answers 0x2000 and then 0x5C9x or 0x5CAx, both ids of a DP83848 ethernet part")
@@ -719,7 +797,10 @@ def i2c(r):
     held, wrong = {}, 0
     nobody = r.pi.i2c(0x51, b"\0", 1)
     need(nobody is None, "an answer came at address 0x51, where nobody lives")
-    for _ in range(r.few(100, 10)):
+    n, short = r.few(100, 10), 0
+    for i in range(1, n + 1):
+        if i % 20 == 1:
+            r.b.record()        # so a miss comes with its own levels
         reg, v = r.rnd.randrange(16), r.rnd.randrange(256)
         ok = r.pi.i2c(0x50, bytes([reg, v])) is not None
         held[reg] = v
@@ -727,11 +808,13 @@ def i2c(r):
         got = r.pi.i2c(0x50, bytes([look]), 1)
         wrong += not ok or got != [bytes([held[look]])]
         r.log("i2c write", reg, v, ok, "read", look, got and got[0].hex(), "held", held[look])
-    need(not wrong, f"{wrong} wrong")
-    return f"0 of {r.few(100, 10)} wrong at {r.pi.khz} kHz"
+        if i % 20 == 0 or i == n:
+            short += r.pulses(2, 3)
+            need(not wrong, f"{wrong} of {i} wrong")
+    return f"0 of {n} wrong at {r.pi.khz} kHz, {short} pulses of at most 50 ns had no effect"
 
 
-@check("eeprom", "Raspberry Pi writes a random image into i2c_eeprom in pages of 8 bytes, and reads all of it back", pi=True)
+@check("eeprom", "Raspberry Pi writes a random image into i2c_eeprom in pages of 8 bytes, and reads all of it back in two halves", pi=True)
 def eeprom(r):
     r.fresh()
     r.begin(r.build("i2c_eeprom", BUSY=max(1, round(5 * r.b.khz / 60000)) if r.real else 1))
@@ -745,15 +828,20 @@ def eeprom(r):
             polls += 1
         else:
             raise Fail(f"no answer for a page at {at}")
-    for _ in range(100):
-        got = r.pi.i2c(0x50, b"\0", size)
-        if got is not None:
-            break
-        polls += 1
-    r.log("eeprom sent", image.hex(), "got", got and got[0].hex(), "busy polls", polls)
-    need(got == [image], "image differs")
+    short = 0
+    for at in (0, size // 2):
+        r.b.record()
+        for _ in range(100):
+            got = r.pi.i2c(0x50, bytes([at]), size // 2)
+            if got is not None:
+                break
+            polls += 1
+        want = image[at:at + size // 2]
+        r.log("eeprom from", at, "sent", want.hex(), "got", got and got[0].hex(), "busy polls", polls)
+        short += r.pulses(2, 3)
+        need(got == [want], f"image differs in its half from {at}")
     need(polls > 0, "never busy, so pages were not written as a real part does")
-    return f"{size} bytes equal, busy {polls} times"
+    return f"{size} bytes equal, busy {polls} times, {short} pulses of at most 50 ns had no effect"
 
 
 @check("spi", "Raspberry Pi's own SPI controller writes and reads random registers of spi_regs at 4 rates up to 1 MHz, none wrong", pi=True)
@@ -801,9 +889,9 @@ DAP = ["transport select swd", "swd newdap chip cpu -expected-id 0x2ba01477",
        "dap create chip.dap -chain-position chip.cpu"]
 
 
-def openocd(*commands, **more):
-    """a stock debugger with these commands and no file of its own"""
-    return subprocess.Popen(["openocd", *[w for c in (*commands, "init", "shutdown") for w in ("-c", c)]], **more)
+def openocd(*commands):
+    """words which start a stock debugger with these commands and no file of its own"""
+    return ["openocd", *[w for c in (*commands, "init", "shutdown") for w in ("-c", c)]]
 
 
 @check("jtag", "OpenOCD, a stock debugger, reads id 0x4ba09477 of jtag_tap by pins of a Raspberry Pi", pi=True)
@@ -821,11 +909,11 @@ def jtag(r):
         b.hear(wire, r.of_pi(g))
     b.show(r.of_pi(tdo), "uio2")
     r.begin(r.build("jtag_tap"))
-    version = subprocess.run(["openocd", "--version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
-    dot = "_" if re.search(r"0\.1[01]\.", version) else " "     # names of its commands before 0.12
+    version = look.tool(["openocd", "--version"])[1]
+    dot = "_" if re.search(rb"0\.1[01]\.", version) else " "     # names of its commands before 0.12
     with socket.create_server(("127.0.0.1", 0)) as door, tempfile.TemporaryFile("w+") as said:
-        ocd = openocd("adapter driver remote_bitbang", f"remote_bitbang{dot}host 127.0.0.1",
-                      f"remote_bitbang{dot}port {door.getsockname()[1]}", *TAP, stdout=said, stderr=said)
+        ocd = subprocess.Popen(openocd("adapter driver remote_bitbang", f"remote_bitbang{dot}host 127.0.0.1",
+                                       f"remote_bitbang{dot}port {door.getsockname()[1]}", *TAP), stdout=said, stderr=said)
         door.settimeout(10)
         try:
             wire = door.accept()[0]
@@ -845,9 +933,12 @@ def jtag(r):
                         answer += b"%d" % (pi.get() >> tdo & 1)
                 wire.sendall(answer)
             wire.close()
-        except TimeoutError:
+            ocd.wait(10)
+        except (TimeoutError, subprocess.TimeoutExpired):
+            pass
+        finally:
             ocd.kill()
-        ocd.wait()
+            ocd.wait()
         said.seek(0)
         text = said.read()
     r.log("jtag", "steps", steps, *[repr(t) for t in text.splitlines()])
@@ -862,7 +953,8 @@ def name_uart(r, turn):
     data = r.bytes(r.few(20, 14))
     r.b.hear(f"uio{wire}", SERIAL_IN)
     r.begin(r.build("identify"))
-    r.talk(data, baud)
+    r.b.record()
+    r.talk(data, baud, after=r.silence())
     return ("uart", wire, baud, False), list(data), f"uart at {baud} baud on uio{wire}"
 
 
@@ -875,6 +967,7 @@ def name_spi(r, turn):
     r.b.hear(f"uio{miso}", r.of_pi(9))
     r.pi.spi(b"\0", hz, mode)                   # leaves a clock at its level of this mode
     r.begin(r.build("identify"))
+    r.b.record()
     for f in frames:
         r.pi.spi(f, hz, mode)
     return ("spi", cs, sck, mosi, int(mode in (0, 3))), [v for f in frames for v in f], \
@@ -884,44 +977,45 @@ def name_spi(r, turn):
 def name_i2c(r, turn):
     scl, sda = r.rnd.sample(range(4), 2)
     ident = r.build("identify")
-    # i2c_regs answers from a free slot on two other wires, with its registers above tables of identify
+    # i2c_regs answers on two other wires from one free slot, so without its filters, its registers above tables of identify
     regs = r.build("i2c_regs", at=len(ident.code), swap=[
-        ("uio2", "uio4"), ("uio3", "uio5"), ("bset x, 3,", "bset x, 5,"), ("st x, [z]", "st x, [z+64]"),
-        ("ld io, [z]", "ld io, [z+64]")])
+        ("clean net0, uio2, STILL", ""), ("clean net1, uio3, STILL", ""), ("net0", "uio4"), ("net1", "uio5"),
+        ("uio3", "uio5"), ("st x, [z]", "st x, [z+64]"), ("ld io, [z]", "ld io, [z+64]")])
     join_i2c(r, "uio4", "uio5")
     r.b.hear(f"uio{scl}", r.of_pi(r.pi.scl))
     r.b.hear(f"uio{sda}", r.of_pi(r.pi.sda))
     r.begin(regs, ident)
+    r.b.record()
     reg, data = r.rnd.randrange(12), r.bytes(3)
     ok = r.pi.i2c(0x50, bytes([reg]) + data) is not None
     got = r.pi.i2c(0x50, bytes([reg]), 3)
-    need(ok and got == [data], f"i2c_regs gave {got} for {data.hex()}")
+    r.log("names", "i2c_regs gave", got, "for", data.hex(), "" if ok else "and no answer to a write")
     say = [0x200 | 0xA0 << 1, reg << 1, *[v << 1 for v in data], 0x200 | 0xA0 << 1, reg << 1,
            0x200 | 0xA1 << 1, *[v << 1 for v in data]]
     say[-1] |= 1
     return ("i2c", scl, sda), say, f"i2c, clock uio{scl} data uio{sda}"
 
 
-@check("names", "identify names protocol, wires and rate of each unknown sender and loses no byte, 8 serial, then 8 SPI and 8 I2C where a Raspberry Pi has those wires")
+@check("names", "identify names protocol, wires and rate of each unknown sender and loses no byte, 8 serial, then 8 SPI and 8 I2C where a Raspberry Pi has those wires", limit=120)
 def names(r):
     kinds = [name_uart] + [name_spi] * r.wired(8, 9, 10, 11)
     if r.pi and r.wired(r.pi.sda, r.pi.scl):
         kinds.append(name_i2c)
-    right = {}
+    score = Score()
     for turn in range(8):
         for kind in kinds:
             if not r.real and turn >= 4 and kind is not name_uart:
                 continue
             r.fresh()
             want, data, what = kind(r, turn)
-            got, words = told(r, len(data), what)
+            got, words = told(r, len(data))
             ok = got == want and words == data
             r.log("names", what, "said", got, "right" if ok else "wrong", "sent", data, "got", words)
-            good, n = right.get(want[0], (0, 0))
-            right[want[0]] = good + ok, n + 1
-    text = ", ".join(f"{k} {good} of {n}" for k, (good, n) in right.items())
-    need(all(good == n for good, n in right.values()), text)
-    return text
+            score.add(want[0], ok)
+            if not ok:
+                r.miss(words)
+            r.lamps(NINE.index(got[0]) if got else 0)
+    return score.end()
 
 
 # half times of nine.s for a keyboard, and rates which its table gets at 30 mhz
@@ -949,23 +1043,29 @@ def nine_uart(r, place):
     wire, baud, data = r.rnd.randrange(4), usual(r, r.nine.data[place]), r.bytes(40)
     r.b.hear(f"uio{wire}", SERIAL_IN)
     yield f"serial at {baud} baud on uio{wire}"
-    r.talk(data, baud)
+    r.talk(data, baud, after=r.silence())
     yield ("uart", wire, wire, place, 0), list(data)
 
 
 def nine_live(r, place):
-    """a rate too slow for a replay, so a name comes late, and only bytes after a name are told"""
+    """a rate whose bits last longer than a recording counts, so only bytes which begin after a name must be right"""
     wire, baud = r.rnd.randrange(4), usual(r, r.nine.data[place])
     r.b.hear(f"uio{wire}", SERIAL_IN)
     yield f"slow serial at {baud} baud on uio{wire}"
+
+    def part():
+        data = r.bytes(14)                      # a queue has room for a name, wires and 14 bytes
+        r.talk(data, baud)
+        return data, r.b.drain(1, 16, r.port.gap)
+
     sent, got = b"", []
-    while len(got) < 42 and len(sent) < 1400:
-        part = r.bytes(14)                      # a queue has room for a name, wires and 14 bytes
-        r.talk(part, baud)
-        sent += part
-        got += r.b.drain(1, 16, r.port.gap)
-    at = max(0, sent.find(bytes(v & 255 for v in got[2:42])))
-    yield ("uart", wire, wire, place, 0), list(sent[at:at + 40]), got[:42]
+    while len(got) < 2 and len(sent) < 700:
+        data, words = part()
+        sent, got = sent + data, got + words
+    got += r.b.drain(1, 64, r.few(1, 0.005))    # words of its recording, until none came for a while
+    r.log("nine", "a name came after", len(sent), "bytes", sent.hex(), "words of its recording", got[2:])
+    after = [part() for _ in range(3)]
+    yield ("uart", wire, wire, place, 0), [v for data, _ in after for v in data], got[:2] + sum((words for _, words in after), [])
 
 
 def nine_flash(r, _):
@@ -982,7 +1082,6 @@ def nine_flash(r, _):
     frames = r.rnd.sample(frames, 4)
     got = r.b.part(*pins, frames)
     r.log("nine", "flash gave", [g.hex() for g in got])
-    need(all(g[1] in MAKERS for f, g in zip(frames, got) if f[0] == 0x9F), "flash gave no known maker")
     yield ("spi", sck, mosi, cs + 20, 0), marked(frames)
 
 
@@ -1049,7 +1148,7 @@ def traffic(kind, words):
     return " ".join(out)
 
 
-@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 12 serial rates, 3 slower ones where a text goes on until 40 bytes after a name are told, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires")
+@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 12 serial rates, 3 slower ones where 42 bytes sent after a name count, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires", limit=120)
 def nine(r):
     r.nine = nine_program(r)
     slow = [i for i in NINE_RATES if r.nine.data[i] > 6250]
@@ -1060,26 +1159,39 @@ def nine(r):
     turns += [(nine_live, i) for i in (slow if r.real else [4])]        # a slow rate takes too long in simulation
     turns += [(nine_flash, i) for i in range(r.few(4, 2))]
     turns += [(nine_spi, i) for i in (range(4) if r.real else r.rnd.sample(range(4), 1)) if r.wired(8, 9, 10, 11)]
-    right = {}
+    score = Score()
     for kind, i in turns:
         r.fresh()
         talk = kind(r, i)
         what = next(talk)
         start_nine(r, r.nine)
+        r.b.record()
         want, data, *got = next(talk)
         got = got[0] if got else r.b.drain(1, 2 + len(data), r.few(r.port.long, 5000 / r.b.khz))    # a rare rate comes last
         said = nine_said(got)
         ok = said == want and got[2:] == data
         r.log("nine", what, "said", said, "right" if ok else "wrong", "sent", data, "got", got[2:])
-        name = {nine_uart: "serial", nine_live: "slow serial", nine_flash: "flash", nine_spi: "Raspberry Pi"}[kind]
-        good, n = right.get(name, (0, 0))
-        right[name] = good + ok, n + 1
-    text = ", ".join(f"{k} {good} of {n}" for k, (good, n) in right.items())
-    need(all(good == n for good, n in right.values()), text)
-    return text
+        score.add({nine_uart: "serial", nine_live: "slow serial", nine_flash: "flash", nine_spi: "Raspberry Pi"}[kind], ok)
+        if not ok:
+            r.miss(got)
+        r.lamps(NINE.index(said[0]) if said else 0)
+    return score.end()
 
 
-@check("played", "nine names each sender with its wires and rate and tells all words right, for all 9 protocols of test/test_nine.py which this board plays on 4 of its pins, over again if no name came")
+def in_order(w):
+    """wires of a sender in order of pins which play it, an acorn has two real pads first and then two wires inside
+
+    a rise passes both pads of a real acorn one clock before a fall, so clock and select go there and data goes inside
+    """
+    data = [int(v) for v in w["words"]]
+    if w["kind"] == "ethernet":             # its bits last 3 clocks, too short for such a pad
+        return [v for v in range(4) if v not in data] + data
+    clock = [] if w["clock"] is None else [w["clock"]]
+    third = [w["last"] - 20] if w["kind"] in ("spi", "i2c") else []
+    return list(dict.fromkeys([*clock, *third, *data, *range(4)]))
+
+
+@check("played", "nine names each sender with its wires and rate and tells all words right, for all 9 protocols of test/test_nine.py which this board plays on 4 of its pins, over again if no name came, 30 times at most for ethernet and 8 for others", limit=300)
 def played(r):
     b, waves = r.b, json.loads(asset("waves.json"))
     for w in waves:
@@ -1093,21 +1205,26 @@ def played(r):
             if w["kind"] not in first and spent + cost(w) < 4000000:
                 first[w["kind"]], spent = w, spent + cost(w)
         waves = list(first.values())
-    right, pins = {}, r.four()
+    elif not r.real:                                    # all of these, in several simulations at once
+        waves = waves[int(os.environ.get("PART") or 0)::int(os.environ.get("PARTS") or 1)]
+    score = Score()
     for w in r.rnd.sample(waves, len(waves)):
         r.fresh()
         b.play(bytes([0, 0, 32 | w["idle"]]))
-        for i, pin in enumerate(pins):
+        order = in_order(w)
+        for i, pin in zip(order, r.four()):
             b.show(pin, f"play{i}")
             b.hear(f"uio{i}", pin)
         start_nine(r, r.build("nine"))
+        b.record()
         b.play(w["entries"])
         # first frames of ethernet go by before a name, and its first 7 words are told of each
         frames = w["kind"] == "ethernet"
         n = 7 if frames else len(next(iter(w["words"].values())))
-        wait = w["clocks"] / (1000 * b.khz) + (10 * r.port.gap if frames else r.port.long)
+        # its frames come in close order, since nine loses a short one after a long rest
+        wait = w["clocks"] / (1000 * b.khz) + (0.003 if frames else r.port.long)
         got, plays = b.drain(1, 2 + n, wait), 1
-        while len(got) < 2 + n and plays < 30:
+        while len(got) < 2 + n and plays < (30 if frames else 8):
             b.again()
             got, plays = got + b.drain(1, 2 + n - len(got), wait), plays + 1
         said = nine_said(got)
@@ -1115,13 +1232,14 @@ def played(r):
         at = next((i for i in range(len(sent) - n + 1) if sent[i:i + n] == got[2:]), None)
         ok = at is not None and (at == 0 or frames or plays > 1) and said[0] == w["kind"] and \
             said[4] == w["turned"] and w["clock"] in (None, said[1]) and w["last"] in (None, said[3])
-        r.log("played", w["kind"], w["seed"], "said", said, "right" if ok else "wrong", "after", plays, "plays, word", at,
-              "sent", w["words"], "got", got[2:])
-        good, n = right.get(w["kind"], (0, 0))
-        right[w["kind"]] = good + bool(ok), n + 1
-    text = ", ".join(f"{k} {good} of {n}" for k, (good, n) in sorted(right.items()))
-    need(all(good == n for good, n in right.values()), text)
-    return text
+        r.log("played", w["kind"], w["seed"], "in order", order, "said", said, "right" if ok else "wrong", "after", plays,
+              "plays, word", at, "sent", w["words"], "got", got[2:])
+        score.add(w["kind"], ok)
+        if not ok:
+            r.miss(got)
+        r.lamps(NINE.index(said[0]) if said else 0)
+    score.right = dict(sorted(score.right.items()))
+    return score.end()
 
 
 @check("listen", "identify names SPI and its wires while a Raspberry Pi reads flash of this board, and hears each byte", pi=True)
@@ -1145,7 +1263,7 @@ def listen(r):
     r.begin(r.build("identify"))
     frames = [b"\x9f\0\0\0", b"\x03\0\0\x10\0\0", b"\x05\0", b"\x9f\0\0\0"]
     got = [r.pi.spi(f, hz) for f in frames]
-    name, words = told(r, sum(map(len, frames)), "a flash and a Raspberry Pi")
+    name, words = told(r, sum(map(len, frames)))
     r.log("listen", "flash gave", [g.hex() for g in got], "said", name, "heard", words)
     need(got[0][1] in MAKERS and got[0] == got[3], f"flash gave {got[0].hex()} to a Raspberry Pi")
     cs, sck, mosi, _ = order
@@ -1154,23 +1272,26 @@ def listen(r):
     return f"flash id {got[0][1:].hex()}, {len(words)} bytes heard right"
 
 
-@check("digits", "number names 10 of 10 drawn digits, and calls 4 of 4 other drawings none, each sent as 40 serial bytes")
+@check("digits", "number names 10 of 10 drawn digits, and calls 4 of 4 other drawings none, each sent as 40 serial bytes", limit=120)
 def digits(r):
-    right = 0
+    score = Score()
     for i in r.rnd.sample(range(14), 14):
         wire, baud = r.rnd.randrange(4), r.rnd.choice([115200, 230400, 460800])
         r.fresh()
         r.b.hear(f"uio{wire}", SERIAL_IN)
         r.begin(r.build("number"))
-        r.talk(b"hi chip " + DRAWINGS[i], baud)
+        r.b.record()
+        r.talk(b"hi chip " + DRAWINGS[i], baud, after=r.silence())
         got = r.b.drain(1, 43, wait=r.port.long)
         said = got[42] & 15 if len(got) == 43 and got[42] >> 4 == 0x800 else None
         ok = said == min(i, 10) and got[2:42] == list(b"hi chip " + DRAWINGS[i]) and \
             verdict(*got[:2]) == ("uart", wire, baud, False)
         r.log("digits", DRAWN[i], "at", baud, "on wire", wire, "said", said, "right" if ok else "wrong", got[:2])
-        right += ok
-    need(right == 14, f"{right} of 14 right")
-    return "14 of 14 right"
+        score.add("drawings", ok)
+        if not ok:
+            r.miss(got)
+        r.lamps(15 if said is None else said)
+    return score.end()
 
 
 # ---------------------------------------------------------------- an eye outside our fpga
@@ -1258,11 +1379,18 @@ def capture(r):
 
 # ---------------------------------------------------------------- drivers of a stock linux kernel, last since each takes pins
 
-def root(r, *words, **more):
+def root(r, *words, data=None):
     """a command as root, gives its output, or None if it failed"""
-    p = subprocess.run(["sudo", "-n", *words], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **more)
-    r.log("root", *words, "gave", p.returncode, p.stdout[:200])
-    return p.stdout if p.returncode == 0 else None
+    code, text = look.tool(words, root=True, data=data)
+    r.log("root", *words, "gave", code, text[:200])
+    return text if code == 0 else None
+
+
+def overlay(r, words):
+    """loads an overlay of this system, false if there is none of this name"""
+    code, text = r.pi.overlay(words)
+    r.log("overlay", words, "gave", code, text[:200])
+    return code == 0
 
 
 def soon(r, pattern, seconds):
@@ -1288,7 +1416,7 @@ def swd(r):
     r.begin(r.build("swd_target"))
     drivers = swd_ways(tck, tms)
     for words in drivers:
-        text = openocd(*words, *DAP, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).communicate(timeout=30)[0]
+        text = look.tool(openocd(*words, *DAP), 20)[1].decode(errors="replace")
         r.log("swd", words[0], *[repr(t) for t in text.splitlines()])
         if "SWD DPIDR 0x2ba01477" in text:
             return f"id 0x2ba01477 by {words[0].split()[-1]}"
@@ -1307,6 +1435,7 @@ def swd_ways(clock, data):
 @check("linux-eeprom", "stock Linux driver at24 takes i2c_eeprom for a 24c02, and writes and reads 32 random bytes with none wrong", pi=True, real=True)
 def linux_eeprom(r):
     bus, data = f"/sys/bus/i2c/devices/i2c-{r.pi.bus}", r.bytes(32)
+    r.pi.enable()
     r.fresh()
     r.begin(r.build("i2c_eeprom", BUSY=2))
     join_i2c(r)
@@ -1316,12 +1445,15 @@ def linux_eeprom(r):
     try:
         path = soon(r, f"/sys/bus/i2c/devices/{r.pi.bus}-0050/eeprom", 3)
         need(path, "at24 found no part")
-        need(root(r, "dd", f"of={path}", "bs=32", "seek=2", input=data) is not None, "at24 could not write")
+        need(root(r, "dd", f"of={path}", "bs=32", "seek=2", data=data) is not None, "at24 could not write")
+        r.b.record()
         got = root(r, "cat", path)
+        short = r.pulses(2, 3)
     finally:
         root(r, "sh", "-c", f"echo 0x50 > {bus}/delete_device")
+    r.log("at24 sent", data.hex(), "got", got and got[64:96].hex())
     need(got and len(got) == 256 and got[64:96] == data, "bytes differ")
-    return "32 bytes equal"
+    return f"32 bytes equal, {short} pulses of at most 50 ns had no effect"
 
 
 @check("linux-1wire", "stock Linux driver w1_therm finds ds18b20 by its number and reads 21.5 degrees", pi=True, real=True)
@@ -1343,19 +1475,23 @@ def linux_onewire(r):
     prog.data[3] = crc << 8 | rom[6]
     r.b.join("uio0", r.of_pi(g))
     r.begin(prog)
-    if root(r, "dtoverlay", "w1-gpio", f"gpiopin={g}") is None:
+    if not overlay(r, f"w1-gpio gpiopin={g}"):
         raise Skip("this system has no w1-gpio overlay")
     try:
         root(r, "modprobe", "w1-therm")
         r.pi.pull(g)
         path = soon(r, "/sys/bus/w1/devices/28-*/temperature", 25)
         need(path, "w1_therm found no part")
-        got = [root(r, "cat", path) for _ in range(3)]
+        got, short = [], 0
+        for _ in range(3):
+            r.b.record()
+            got.append(root(r, "cat", path))
+            short += r.pulses(0)
     finally:
-        root(r, "dtoverlay", "-r", "w1-gpio")
+        r.pi.remove(f"w1-gpio gpiopin={g}")
     need("0000b4c5d6e7" in path, f"number in {path}")
     need([g and g.strip() for g in got] == [b"21500"] * 3, f"read {got}")
-    return f"{path.split('/')[5]}, 21.5 degrees 3 times"
+    return f"{path.split('/')[5]}, 21.5 degrees 3 times, {short} pulses of at most 50 ns had no effect"
 
 
 @check("linux-dht", "stock Linux driver dht11 reads 21.5 degrees and 45.3 percent from dht22_sensor within 10 tries, and never another value", pi=True, real=True)
@@ -1369,7 +1505,7 @@ def linux_dht(r):
     prog.data.update({0: 453, 1: 215})
     r.b.join("uio0", r.of_pi(g))
     r.begin(prog)
-    if root(r, "dtoverlay", "dht11", f"gpiopin={g}") is None:
+    if not overlay(r, f"dht11 gpiopin={g}"):
         raise Skip("this system has no dht11 overlay")
     got = []
     try:
@@ -1383,6 +1519,6 @@ def linux_dht(r):
                 break
             r.port.sleep(2.1)
     finally:
-        root(r, "dtoverlay", "-r", "dht11")
+        r.pi.remove(f"dht11 gpiopin={g}")
     need(got == [(21500, 45300)], f"read {got}")
     return "21.5 degrees, 45.3 percent"

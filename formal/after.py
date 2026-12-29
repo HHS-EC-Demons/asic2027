@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """proves which changes of rtl make no difference in any run from reset on, where alike.py finds one from some state
 
-python3 formal/after.py core.v:633 host.v:101   # looks at every change in these lines
+python3 formal/after.py core.v:633 host.v:101       # looks at every change in these lines
+python3 formal/after.py 3 10 quick.txt proof.txt    # part 3 of 10, of changes these lists say were missed
 
 both rtl get one state, apart from registers which may differ, and abc looks for a run which shows a difference
 """
@@ -174,7 +175,12 @@ def look(site, say=lambda *a, **k: None):
 
 
 if __name__ == "__main__":
-    todo = [s for s in mutants.every()[1:] if f"{s[0]}.v:{s[1]}" in sys.argv[1:]]
+    todo = mutants.every()[1:]
+    if ":" in sys.argv[1]:
+        todo = [s for s in todo if f"{s[0]}.v:{s[1]}" in sys.argv[1:]]
+    else:
+        how = mutants.ends(sys.argv[3:])
+        todo = [s for s in todo if how.get((f"{s[0]}.v:{s[1]}", s[2])) == "missed"][int(sys.argv[1])::int(sys.argv[2])]
     with ProcessPoolExecutor(os.cpu_count()) as pool:
         for row in pool.map(look, todo, [functools.partial(print, flush=True)] * len(todo)):
             print(row, flush=True)

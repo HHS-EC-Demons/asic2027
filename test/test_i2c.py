@@ -4,6 +4,7 @@ import cocotb
 
 import i2c
 from chip import fresh
+from spikes import Spikes
 
 START, STOP, READ, NACK = 0x100, 0x200, 0x400, 0x800
 
@@ -34,9 +35,11 @@ async def i2c_controller(dut, khz, stretch):
 
 
 @cocotb.test()
-@cocotb.parametrize(khz=[100, 400])
-async def i2c_target(dut, khz):
+@cocotb.parametrize(khz=[100, 400], spikes=[0, 1])
+async def i2c_target(dut, khz, spikes):
     c = await fresh(dut)
+    if spikes:
+        Spikes(c, (2, 3), khz, gap=12000 // khz)
     bus = i2c.Bus(c)
     ctrl = i2c.Controller(bus, khz)
     cocotb.start_soon(bus.run())

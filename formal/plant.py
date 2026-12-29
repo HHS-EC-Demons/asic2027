@@ -15,12 +15,16 @@ BUGS = [
     ("clock before alone", "thread.v", "assign cw = alive & act &", "assign cw = alive &"),
     ("dead copy still drives", "thread.v", "assign dw = alive & act &", "assign dw = act &"),
     ("wrong guess kept", "thread.v", "dd <= (dd | drv_d) & ~act & ~fell;", "dd <= (dd | drv_d) & ~act;"),
+    ("rivals reach pins", "core.v", "act = solo & (~taped", "act = (~taped"),
+    ("tape reaches pins", "core.v", "act = solo & (~taped | {N{t_live}})", "act = solo"),
+    ("last guess keeps its change", "thread.v", "wire fell = live_on & ~solo;", "wire fell = 1'b0;"),
     ("push before alone", "core.v", "y_push | y_pull | y_pin |", "y_pull | y_pin |"),
     ("irq before alone", "core.v", "y_spawn | y_irq | y_solo", "y_spawn | y_solo"),
     ("store before alone", "core.v", "((is_st & ~own) | y_push", "(y_push"),
     ("private store elsewhere", "core.v", "{1'b1, x_tid, ea[3:0]}", "{1'b1, ea[7:0]}"),
     ("fork lets tape run", "core.v", "{3{~(busy | took | h_stop | (h_start & f_ok) | f_after)}}", "3'd7"),
     ("host kept from memory", "core.v", " & ~h_waits;", ";"),
+    ("waiting host forgotten", "core.v", "h_waits <= h_data & x_mem;", "h_waits <= 1'b0;"),
     ("last slot never gets a turn", "core.v", "(|after) ? after : want", "want"),
     ("copies take each turn", "core.v", "sending & (turn | ~s_any)", "sending"),
     ("mark before alone", "core.v", "y_solo |\n                          y_tape)", "y_solo)"),
@@ -28,9 +32,15 @@ BUGS = [
     ("nobody dies", "family.v", "(refute[t] & (others | lower))", "(refute[t] & 1'b0)"),
     ("last two both die", "family.v", "(others | lower)", "(|same[t])"),
     ("cut hits strangers", "family.v", "(cut_id != t[3:0]) & same[t][cut_id]", "(cut_id != t[3:0])"),
+    ("cut leaves a rival", "family.v", "(cut_id != t[3:0]) & same[t][cut_id]", "(cut_id < t[3:0]) & same[t][cut_id]"),
+    ("stop ends everybody", "core.v", "(h_stop ? h_wdata[N-1:0] : {N{1'b0}})", "({N{h_stop}})"),
     ("fork over a live slot", "family.v", "f_sel[t] = ~alive[t] & (cnt[t] < f_n);", "f_sel[t] = (cnt[t] < f_n);"),
+    ("fork loses a copy", "family.v", "f_sel[t] = ~alive[t] & (cnt[t] < f_n);", "f_sel[t] = ~alive[t] & (cnt[t] + 5'd1 < f_n);"),
     ("spawn takes an old level", "core.v", "from_spawn ? c_state[8] : c_state[13]", "c_state[13]"),
+    ("old instruction meets a new thread", "core.v", "(s_go & ~die[s_tid])", "s_go"),
+    ("spawn joins its parent", "core.v", "do_fork ? roots[x_tid*4+:4] : new_root", "roots[x_tid*4+:4]"),
     ("copy misses a register", "thread.v", "4'd7: guard <= wb_data[15:9];", ""),
+    ("copy sees an old change again", "thread.v", "seen <= load_seen & ~load_fresh", "seen <= 1'b0 & ~load_fresh"),
     ("copy sends a wrong register", "core.v", "3'd3: d_b = c_p;", "3'd3: d_b = c_q;"),
     ("copy taken from a busy thread", "core.v", "t_run & (is_ev | y_fork | y_spawn", "t_run & (is_ev | y_spawn"),
     ("parent goes on too soon", "core.v", "~(sending & (from_tid == i[3:0]))", "1'b1"),
@@ -40,6 +50,7 @@ BUGS = [
     ("fork before a start", "core.v", "h_stop | h_start | f_after)", "h_stop | f_after)"),
     ("held up forks in any order", "core.v", "f_after = lead_v & (lead != x_tid)", "f_after = 1'b0"),
     ("lowest fork always first", "core.v", "f_wait & (16'hfffe << from_tid)", "16'd0"),
+    ("held up fork forgotten", "core.v", "(held & ~held_x) | (held_x", "(held & ~held_x) & (held_x"),
     ("handler skipped", "thread.v", "else pc <= h;", "else pc <= pc;"),
     ("pin loses real time", "thread.v", "woke | (act & ~dd & ~cd)", "act & ~dd & ~cd"),
     ("pin before real time", "core.v", "y_pin & ~pin_ok[x_tid]", "y_pin & 1'b0"),
@@ -47,6 +58,7 @@ BUGS = [
     ("spawn shares pin changes", "core.v", "c_state[4:3] & {2{~from_spawn}}", "c_state[4:3]"),
     ("flip from a wrong guess", "thread.v", "fell ? wv : dv_n", "dv_n"),
     ("fork sleeps on", "core.v", "f_free >= spare}", "f_free > spare}"),
+    ("blocked thread mixes up queues", "thread.v", "wch <= x_ch;", "wch <= 3'd0;"),
     ("pull blocks past a failure", "thread.v", " | (rf & str);", ";"),
     ("late event hidden", "thread.v", "if (run & fire0 & ~gone & is_time & ~m_tape & (|ago)) late <= 1'b1;", ""),
     ("event one clock late", "thread.v", "wire hit = ~ago[16];", "wire hit = ~ago[16] & |ago;"),
@@ -65,7 +77,8 @@ BUGS = [
 ]
 
 # these need more clocks than a search covers, so only induction gets there
-DEEP = {"timer wraps while idle", "stuffed bit still due", "held up forks in any order", "lowest fork always first"}
+DEEP = {"timer wraps while idle", "stuffed bit still due", "held up forks in any order", "lowest fork always first",
+        "copy sees an old change again"}
 
 root = pathlib.Path(__file__).parent.parent
 

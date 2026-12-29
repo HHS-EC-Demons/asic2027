@@ -4,6 +4,7 @@ import { context } from "./context.js";
 import { BAUDS } from "./devices.js";
 import { time, Waves } from "./draw.js";
 import { cancel, post } from "./job.js";
+import { openInvent } from "./invent.js";
 import * as loading from "./loading.js";
 import { code } from "./names.js";
 import { meaning } from "./meaning.js";
@@ -130,6 +131,7 @@ function fromLink() {
   }
   showKind();
   if (all.get("view") === "programs") return view("programs");
+  if (all.get("view") === "invent") return view("invent", all);
   race = null;
   view("race");
 }
@@ -255,7 +257,7 @@ function showVerdict() {
     text = "One guess left";
   } else {
     const round = trace.rounds.findLast((r) => r.start <= waves.head);
-    const left = trace.lanes.flat().filter((l) => l.round === round && !spare(l) && l.end > waves.head).length;
+    const left = new Set(trace.lanes.flat().filter((l) => l.round === round && !spare(l) && l.end > waves.head).map(name)).size; // copies of one guess count once
     text = round ? `${left} ${left === 1 ? "guess" : "guesses"} left` : "Recording four wires";
   }
   if ($("verdict").textContent !== text) $("verdict").textContent = text;
@@ -399,10 +401,11 @@ function stopPlay() {
 }
 
 // ---- wiring ----
-function view(which) {
-  for (const id of ["race", "programs"]) $(id).hidden = id !== which;
+function view(which, link) {
+  for (const id of ["race", "programs", "invent"]) $(id).hidden = id !== which;
   for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", b.dataset.view === which);
-  if (which === "programs") openPrograms().then(() => ["program", "chip"].forEach((part) => loading.tell(part)));
+  if (which === "invent") openInvent(link);
+  else if (which === "programs") openPrograms().then(() => ["program", "chip"].forEach((part) => loading.tell(part)));
   else if (!race) start();
 }
 
@@ -435,8 +438,8 @@ $("head").oninput = () => {
 };
 steer(waves, { moved: (clock) => (stopPlay(), move(clock)), picked: pick, page });
 for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => {
-  if (b.dataset.view === "programs") history.replaceState(null, "", "#view=programs");
-  else toLink();
+  if (b.dataset.view === "race") toLink();
+  else history.replaceState(null, "", `#view=${b.dataset.view}`);
   view(b.dataset.view);
 };
 
@@ -445,7 +448,7 @@ loading.way({ "core.wasm": 3, program: 1, chip: 2 });
 // our loading board stands in 3D, though nothing else here does
 const gl = context(document.createElement("canvas"), true), { night, scroll: [first] } = shots(isTall(innerWidth / innerHeight));
 gl?.getExtension("WEBGL_lose_context")?.loseContext();
-if (gl) loading.build(night ?? first);
+if (gl) loading.build(night ?? first, true);
 else loading.flat();
 fromLink();
 addEventListener("hashchange", fromLink);

@@ -3,6 +3,7 @@
 # and how long, then a row of 0x100, answers hold a byte in each data word
 .equ US 60
 .equ LIMIT 900          # 15 us, a longer gap inside a command drops it
+.equ STILL 12           # 200 ns, shorter pulses stay out
 .equ ROWS 0
 .equ KIND 16
 .equ PAD 24             # host keeps buttons and sticks here
@@ -10,7 +11,8 @@
 .word KIND 5 0 2
 .word PAD 0 0 0 0
 
-        wire in=uio0 ck=uio0 out=uio0
+        clean net0, uio0, STILL
+        wire in=net0 ck=net0 out=uio0
         mov h, quiet
 quiet:  mode od
         mov p, 10*US            # a wire high for 10 us is between commands

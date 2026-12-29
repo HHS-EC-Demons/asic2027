@@ -11,6 +11,7 @@
 .equ QUIT 0x4000
 .word SR 0 QUIT
 
+        mov p, 0                # no wait after a rise of select
         wire ck=uio0 out=uio2
         spawn letgo
         spawn gate

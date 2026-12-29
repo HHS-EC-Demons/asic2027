@@ -4,9 +4,13 @@ name: board
 on:
   push:
     branches: [board]
-    paths:
+    paths:          # what a bitstream is made of, repack.yaml tries all else
       - .github/workflows/board.yaml
-      - board/**
+      - board/*.v
+      - board/*.xdc
+      - board/Makefile
+      - board/pick.py
+      - board/sim/readback.py
 
 permissions:
   contents: read

@@ -11,11 +11,13 @@ export const SCREEN = { x: 10.2, z: 0, w: 6.4, d: 2.9, low: 0.35, high: 1.15 }; 
 export const TURNED = { ...SCREEN, x: 8.45, w: 2.9, d: 6.4 }; // same screen, turned for a tall window
 export const GLASS = [6, 2.25]; // its glass in units, style.css has 100 pixels for each unit there
 
-// large keys along our board's front edge, four in a row or two by two, style.css has a grid of 100 pixels for each unit
+// large keys along our board's front edge, four in a row or two by two
 export const LINKS = {
   wide: { x: 0.38, z: 8.3, w: 2.4, d: 1.7, across: 4 },
   tall: { x: 0.38, z: 8.15, w: 3.6, d: 1.5, across: 2 },
 };
+// one key on a second board right of ours, which holds a real test of our chip
+export const PROOF = { x: 29, wide: { x: 34.6, z: 2.85, w: 4, d: 1.3, across: 1 }, tall: { x: 28.55, z: 7.1, w: 5.9, d: 1.25, across: 1 } };
 export const GAP = 0.2, HIGH = 0.36; // between two of these, and how high one stands
 
 // middle of each key
@@ -55,9 +57,9 @@ export function print(text, view, tall, size) {
   lay(text, GLASS.map((v) => v * 100), top({ ...SCREEN, x: (tall ? TURNED : SCREEN).x }, GLASS, 0, tall).map(seen(view, size)));
 }
 
-export function link(nav, view, tall, size) {
-  const { x, z, w, d, across } = LINKS[tall ? "tall" : "wide"], down = Math.ceil(nav.children.length / across);
+export function link(nav, view, tall, size, all = LINKS) {
+  const { x, z, w, d, across } = all[tall ? "tall" : "wide"], down = Math.ceil(nav.children.length / across);
   const [wide, deep] = [across * (w + GAP) - GAP, down * (d + GAP) - GAP];
-  nav.classList.toggle("two", tall);
+  nav.style.grid = `repeat(${down}, ${d * 100}px) / repeat(${across}, ${w * 100}px)`; // each link is as large as its key
   lay(nav, [wide * 100, deep * 100], [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([right, near]) => [x + right * wide / 2, HIGH, z + near * deep / 2]).map(seen(view, size)));
 }

@@ -1,5 +1,5 @@
 // races one device of each kind in our lab page, runs every program and saves pictures
-import { end, fault, home, launch, measure, open, shoot, start } from "./site.mjs";
+import { end, fault, home, launch, loads, measure, open, shoot, start } from "./site.mjs";
 
 const lab = `${home}lab.html`;
 const browser = await launch();
@@ -122,17 +122,27 @@ await page.fill("[name=message]", "");
 await page.click("#run");
 const hint = await page.$eval("[name=message]", (el) => el.validationMessage);
 if (!hint.startsWith("There is nothing to send")) fault(`empty message said ${hint}`);
+// once our page is open, its thread of grains ends
+async function alone(page, what) {
+  const grains = () => page.workers().some((thread) => /grain/.test(thread.url()));
+  await page.waitForTimeout(500); // a thread only shows here after its script came
+  for (let i = 0; i < 100 && grains(); i++) await page.waitForTimeout(100);
+  if (grains()) fault(`a thread of grains stays ${what}`);
+}
+
 // a keyboard cannot type every letter
 await page.goto(`${home}programs/nine.s`);
 await page.goto(`${lab}#kind=ps2&message=gr%C3%BC%C3%9Fe`);
 await page.waitForFunction(() => document.querySelector("[name=message]").validationMessage.startsWith("Our keyboard has no key"), null, { timeout: 8000 })
   .catch(() => fault("a keyboard typed letters it has no key for"));
+await alone(page, "with a wrong letter");
 // a link with a message too long opens at once, so a visitor can cut it
 await page.goto(`${home}programs/nine.s`);
 await page.goto(`${lab}#kind=spi&message=${"a".repeat(400)}`);
 await page.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 8000 }).catch(() => fault("a long message locks our lab"));
 const cut = await page.$eval("[name=message]", (el) => el.validationMessage);
 if (!cut.startsWith("This message holds 400 bytes")) fault(`long message said ${cut}`);
+await alone(page, "with a long message");
 
 // whatever a browser lacks for our grains, a still picture stands in while a file is late, and then our lab opens and works
 const LACKS = {
@@ -143,6 +153,11 @@ const LACKS = {
   }),
   "with a thread which breaks": (page) => page.route("**/grainworker.js*", (route) => route.fulfill({ contentType: "text/javascript", body: "throw new Error()" })),
   "without a loading picture": (page) => page.route("**/night-*", (route) => route.fulfill({ body: "" })),
+  "with dots of a canvas hidden": (page) => page.addInitScript(() => (CanvasRenderingContext2D.prototype.getImageData = (x, y, w, h) => new ImageData(new Uint8ClampedArray(w * h * 4).fill(255), w, h))),
+  "with an empty picture in a thread": (page) => page.route("**/grainworker.js*", async (route) => {
+    const answer = await route.fetch();
+    await route.fulfill({ response: answer, body: `const picture = createImageBitmap; self.createImageBitmap = () => picture(new ImageData(64, 64));${await answer.text()}` });
+  }),
 };
 for (const [what, lack] of Object.entries(LACKS)) {
   const page = await open(browser, 800, 600);
@@ -155,6 +170,139 @@ for (const [what, lack] of Object.entries(LACKS)) {
   go();
   await page.waitForFunction(() => /\d (byte|number)s? read/.test(document.querySelector("#count").textContent), null, { timeout: 90000 }).catch(() => fault(`lab reads nothing ${what}`));
   if (await page.evaluate(() => document.documentElement.classList.contains("loading") || document.querySelector("#load canvas, [inert]"))) fault(`lab stays shut ${what}`);
+  await alone(page, what);
+  await page.close();
+}
+
+// our grains get a clock which only moves when this test says so, and once all files are here, our page hears of its grains when this test calls heard
+function clocked() {
+  const clock = new BroadcastChannel("clock"), Old = Worker;
+  let now = 1000;
+  window.tick = () => new Promise((done) => {
+    clock.onmessage = done;
+    setTimeout(done, 200); // no thread hears this yet
+    clock.postMessage(now += 1000 / 30);
+  });
+  window.Worker = class extends Old {
+    constructor(url, how) {
+      const own = `const early = [], ready = [], clock = new BroadcastChannel("clock");
+        onmessage = (e) => early.push(e);
+        self.requestAnimationFrame = (go) => ready.push(go);
+        clock.onmessage = ({ data }) => { ready.splice(0).forEach((go) => go(data)); clock.postMessage(0); };
+        import("${url}").then(() => early.forEach((e) => onmessage(e)));`;
+      super(/grain/.test(url) ? URL.createObjectURL(new Blob([own], { type: "text/javascript" })) : url, how);
+    }
+    set onmessage(hear) {
+      super.onmessage = (e) => {
+        if (e.data === "seen") window.seen = performance.now();
+        if (/^(seen|rest)$/.test(e.data) && document.getElementById("load").ariaValueNow === "100") window.heard ??= () => hear(e);
+        else hear(e);
+      };
+    }
+    postMessage(what, ...more) {
+      super.postMessage(what, ...more);
+      if (what.leave) window.left = true;
+    }
+  };
+  window.dots = async (one) => {
+    const picture = new Image();
+    picture.src = `data:image/png;base64,${one}`;
+    await picture.decode();
+    const pen = new OffscreenCanvas(picture.width, picture.height).getContext("2d", { willReadFrequently: true });
+    pen.drawImage(picture, 0, 0);
+    return pen.getImageData(0, 0, picture.width, picture.height).data;
+  };
+}
+
+const look = async (page) => (await page.screenshot({ timeout: 60000 })).toString("base64");
+
+// how many dots below our header show a lamp, our word or our board
+async function shown(one) {
+  const all = await dots(one), { left, right, top, bottom } = document.querySelector("#load b").getBoundingClientRect(), sum = { lamps: 0, word: 0, board: 0 };
+  for (let i = Math.round(innerHeight / 8) * innerWidth * 4; i < all.length; i += 4) {
+    const x = i / 4 % innerWidth, y = i / 4 / innerWidth, white = Math.min(all[i], all[i + 1], all[i + 2]) > 120;
+    if (white) sum[x > left - 9 && x < right + 9 && y > top - 9 && y < bottom + 9 ? "word" : "lamps"]++;
+    else if (all[i + 1] > 40) sum.board++;
+  }
+  return sum;
+}
+
+// which share of all dots changes from each picture to its next one, and from our first to our last
+async function changes(pictures) {
+  const all = await Promise.all(pictures.map(dots)), share = (a, b) => {
+    let n = 0;
+    for (let i = 0; i < a.length; i += 4) n += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24;
+    return Math.round(n * 400 / a.length);
+  };
+  return { steps: all.slice(1).map((one, i) => share(one, all[i])), whole: share(all[0], all.at(-1)) };
+}
+
+// our board leaves our page in grains and never in one cut, and our page can be used from its first grain on
+async function leaves(page, name) {
+  const pictures = [await look(page)], flies = () => page.evaluate(() => Boolean(document.querySelector("#load canvas")));
+  for (let i = 0; i < 300 && !(await page.evaluate(() => window.heard || window.left || document.querySelector("#load.whole"))); i++) await page.evaluate(() => tick());
+  pictures.push(await look(page));
+  await page.evaluate(() => window.heard?.());
+  await page.waitForFunction(() => window.left, null, { timeout: 20000 }).catch(() => fault(`${name} opens without grains`));
+  pictures.push(await look(page));
+  for (let i = 0; i < 90 && await flies(); i++) {
+    await page.evaluate(() => tick());
+    pictures.push(await look(page));
+    if (i !== 2) continue;
+    // our Run key stops a race, or starts a new one where our first is over already
+    const click = () => page.click("#run", { timeout: 5000 }).catch(() => 0);
+    await page.$eval("#run", (key) => key.addEventListener("click", () => (window.was = key.textContent), { capture: true, once: true }));
+    await click();
+    if (await page.$eval("#run", (key) => !window.was || window.was === key.textContent)) fault(`${name} hears no click while grains fly`);
+    if (await page.textContent("#run") === "Stop") await click();
+    await page.mouse.wheel(0, 200);
+    await page.waitForFunction(() => scrollY > 0, null, { timeout: 5000 }).catch(() => fault(`${name} stands still while grains fly`));
+    if (await page.evaluate(() => document.querySelector("#load canvas")?.getBoundingClientRect().top)) fault(`grains of ${name} scroll with our page`);
+    await page.evaluate(() => scrollTo(0, 0));
+  }
+  const { steps, whole } = await page.evaluate(changes, pictures), most = Math.max(...steps);
+  console.log(`${name} has ${steps.length} steps, ${most} percent of all dots change in one of these and ${whole} in all, ${steps}`);
+  if (await flies()) fault(`grains stay on ${name}`);
+  if (most > 25 || whole < 40) fault(`our board leaves ${name} in a cut`);
+}
+
+// a last file which comes long after our first grains lets our way play to its end, and one which comes right after opens our page at once
+for (const [size, width, height, wait] of [["wide", 800, 500, 900], ["phone", 390, 844, 900], ["phone", 390, 844, 100]]) {
+  const page = await open(browser, width, height), quick = wait < 300, name = `a ${quick ? "quick" : "first"} visit at ${size}`;
+  await page.addInitScript(clocked);
+  let go;
+  const late = new Promise((done) => (go = done)), at = (share) => page.waitForFunction((share) => document.getElementById("load")?.ariaValueNow === share, share, { timeout: 60000 });
+  await page.route("**/programs/*", (route) => late.then(() => route.continue()));
+  await page.goto(lab, { waitUntil: "commit" });
+  await at("50");
+  await page.waitForTimeout(500);
+  const still = await page.evaluate(shown, await look(page));
+  for (let i = 0; i < 300 && !(await page.evaluate(() => window.seen || document.querySelector("#load.whole"))); i++) await page.evaluate(() => tick());
+  if (!(await page.evaluate(() => window.seen))) fault(`${name} gets no grains`);
+  const moving = await page.evaluate(shown, await look(page));
+  for (const [what, n] of Object.entries(still)) {
+    console.log(`${what} of ${name} has ${n} dots, and ${moving[what]} as our grains start`);
+    if (n < 100 || moving[what] < n * 0.5) fault(`${name} loses its ${what} as our grains start`);
+  }
+  await page.evaluate((wait) => (performance.now = () => window.seen + wait), wait);
+  go();
+  await at("100");
+  const opens = await page.waitForFunction(() => window.left, null, { timeout: quick ? 20000 : 500 }).catch(() => null);
+  if (quick !== Boolean(opens)) fault(`${name} ${opens ? "opens before our grains lie" : "stays shut"}`);
+  await page.evaluate(() => delete performance.now);
+  await leaves(page, name);
+  await page.close();
+}
+for (const [size, width, height] of [["wide", 800, 500], ["phone", 390, 844]]) {
+  const page = await open(browser, width, height);
+  await page.goto(lab);
+  await page.waitForFunction(() => /\d (byte|number)s? read/.test(document.querySelector("#count").textContent), null, { timeout: 90000 });
+  const { files } = loads;
+  await page.addInitScript(clocked);
+  await page.goto(lab, { waitUntil: "commit" });
+  await page.waitForFunction(() => document.getElementById("load")?.ariaValueNow === "100", null, { timeout: 60000 });
+  if (loads.files > files + 1) fault(`a second visit loads ${loads.files - files} files at ${size}`);
+  await leaves(page, `a visit from cache at ${size}`);
   await page.close();
 }
 

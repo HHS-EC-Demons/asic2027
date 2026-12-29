@@ -13,6 +13,8 @@ import subprocess
 import tempfile
 import time
 
+import look
+
 MODEL = "/proc/device-tree/model"
 SELECTS = "/proc/device-tree/soc/spi@7e204000/cs-gpios"
 SPI_MODE, SPI_FRAME, I2C_MOVE = 0x40016B01, 0x40206B00, 0x0707
@@ -74,8 +76,7 @@ int main(int n, char **arg) {
 
 def sudo(*words):
     """a command as root, true if this worked"""
-    return subprocess.run(["sudo", "-n", *words], stdout=subprocess.DEVNULL,
-                          stderr=subprocess.DEVNULL).returncode == 0
+    return look.tool(words, root=True)[0] == 0
 
 
 def found():
@@ -116,6 +117,29 @@ class Pi:
         self.was = [self.reg[i] for i in range(3)]
         self.files = {}
         self.eye = None
+        self.may("dtparam spi=on", "dtparam i2c_arm=on")
+
+    # ---- overlays, which move pins and buses of this computer
+    def may(self, *more):
+        """overlays our checks may load, all of these go again at our end, but none which somebody else has loaded before"""
+        was = [words for _, words in look.overlays()]
+        self.words = [w for w in (*more, f"w1-gpio gpiopin={self.one}", f"dht11 gpiopin={self.one}") if w not in was]
+
+    def overlay(self, words):
+        """loads one of these unless it is there, gives what dtoverlay said, with 0 as its code if all went well"""
+        was, (name, *params) = look.overlays(), words.split()
+        if words in [w for _, w in was]:
+            return 0, b"there already"
+        said = look.tool(["dtparam", *params] if name == "dtparam" else ["dtoverlay", name, *params], root=True)
+        # a list may show other words for it
+        self.words += [w for n, w in look.overlays() if (n, w) not in was and w not in self.words and set(params) <= set(w.split())]
+        return said
+
+    def remove(self, *words):
+        """our own overlays with these words, a later one first, since each number behind it changes"""
+        for n, w in sorted(look.overlays(), reverse=True):
+            if w in words and w in self.words and not sudo("dtoverlay", "-r", n):
+                raise OSError(f"dtoverlay did not remove {w}, press reset once nobody else works here")
 
     # ---- pins
     def mode(self, g, kind):
@@ -152,6 +176,8 @@ class Pi:
 
     def back(self):
         """pins do again what they did before"""
+        self.close()
+        self.remove(*self.words)
         for i, v in enumerate(self.was):
             self.reg[i] = v
 
@@ -162,9 +188,9 @@ class Pi:
     def enable(self):
         """device files for spi0 and i2c1, which some images hide until told"""
         if not os.path.exists("/dev/spidev0.0"):
-            sudo("dtparam", "spi=on")
+            self.overlay("dtparam spi=on")
         if not os.path.exists("/dev/i2c-1"):
-            sudo("dtparam", "i2c_arm=on")
+            self.overlay("dtparam i2c_arm=on")
         self.open_up(["/dev/spidev0.0", "/dev/spidev0.1", "/dev/i2c-1"])
 
     def open_up(self, files):
@@ -177,6 +203,11 @@ class Pi:
         for f in files:
             if os.path.exists(f) and not os.access(f, os.R_OK | os.W_OK):
                 sudo("chmod", "a+rw", f)
+
+    def close(self):
+        """device files, since linux removes no bus while one is open"""
+        while self.files:
+            os.close(self.files.popitem()[1])
 
     def release(self):
         """leaves pin one to another driver"""
@@ -216,11 +247,13 @@ class Pi:
     def watch(self, talk, seconds=0.8):
         """every change of its pins while talk() runs, as seconds and a bit for each pin"""
         if not self.eye:
-            where = tempfile.mkdtemp(prefix="watch")
+            where = tempfile.mkdtemp(prefix="bench")
             with open(os.path.join(where, "watch.c"), "w") as f:
                 f.write(WATCH)
             exe = os.path.join(where, "watch")
-            subprocess.run(["gcc", "-O2", "-o", exe, exe + ".c"], check=True)
+            code, text = look.tool(["gcc", "-O2", "-o", exe, exe + ".c"], 60)
+            if code != 0:
+                raise OSError(f"gcc gave {text.decode(errors='replace')[-200:]}")
             self.eye = exe
         p = subprocess.Popen(["sudo", "-n", self.eye, str(seconds)], stdout=subprocess.PIPE, text=True)
         if p.stdout.readline().strip() != "ready":
@@ -237,13 +270,19 @@ class Pi5(Pi):
     """a raspberry pi 5 whose pins move by its own tool pinctrl, slow but enough for two wires"""
 
     bus, sda, scl, one = 7, 4, 3, 4
-    eyes = dict(tx=4, cs=None, mosi=4, sck=3, baud=9600, half=3000)
+    eyes = dict(tx=4, cs=None, mosi=4, sck=3, baud=9600, half=30000)     # its kernel notes an edge up to 50 us late
 
     def __init__(self, name):
-        self.name, self.files, self.latch, self.soft = name, {}, {}, False
+        self.name, self.files, self.latch = name, {}, {}
+        self.i2c_words = f"i2c-gpio bus={self.bus} i2c_gpio_sda={self.sda} i2c_gpio_scl={self.scl}"
+        self.may()
+        self.words.append(self.i2c_words)       # an older run of ours may have left this one
 
     def tool(self, *words):
-        return subprocess.run(["pinctrl", *words], stdout=subprocess.PIPE, text=True, check=True).stdout.strip()
+        code, text = look.tool(["pinctrl", *words], 5)
+        if code != 0:
+            raise OSError(f"pinctrl {' '.join(words)} gave {code}, {text.decode(errors='replace')[-200:]}")
+        return text.decode().strip()
 
     def mode(self, g, kind):
         if g in (self.sda, self.scl) and kind != "alt":     # its kernel sets both by itself for i2c
@@ -266,46 +305,57 @@ class Pi5(Pi):
             self.mode(g, "in")
 
     def enable(self):
-        self.soft = sudo("dtoverlay", "i2c-gpio", f"bus={self.bus}", f"i2c_gpio_sda={self.sda}",
-                         f"i2c_gpio_scl={self.scl}")
+        """its own i2c bus on both pins, by an overlay"""
+        self.overlay(self.i2c_words)
         self.open_up([f"/dev/i2c-{self.bus}"])
 
+    def file(self, path):
+        if path not in self.files:
+            self.enable()
+        return super().file(path)
+
     def release(self):
-        if self.soft:
-            sudo("dtoverlay", "-r", "i2c-gpio")
-        self.soft = False
+        """leaves both pins to another driver"""
+        self.close()
+        self.remove(*[w for w in self.words if w.startswith("i2c-gpio")])
 
     def back(self):
-        self.release()
+        self.close()
+        self.remove(*self.words)
+        self.free()
 
     def watch(self, talk):
         """every change of both pins while talk() runs, with times from its kernel"""
         self.release()
         chips, info = sorted(glob.glob("/dev/gpiochip*")), bytearray(68)
         self.open_up(chips)
+        lines = None
         for path in chips:
             chip = os.open(path, os.O_RDWR)
-            fcntl.ioctl(chip, CHIP_INFO, info)
-            if b"pinctrl-rp1" in info[32:64]:
-                break
-            os.close(chip)
-        else:
+            try:
+                fcntl.ioctl(chip, CHIP_INFO, info)
+                if b"pinctrl-rp1" in info[32:64]:
+                    ask = bytearray(struct.pack(LINES, self.sda, self.scl, *[0] * 62, b"bench", BOTH_EDGES, 0, b"", b"", 2,
+                                                1024, b"", 0))
+                    fcntl.ioctl(chip, GET_LINES, ask)
+                    lines = struct.unpack(LINES, ask)[-1]
+                    break
+            finally:
+                os.close(chip)
+        if lines is None:
             raise OSError("no gpiochip has label pinctrl-rp1")
-        pins = [self.sda, self.scl]
-        ask = bytearray(struct.pack(LINES, *pins, *[0] * 62, b"bench", BOTH_EDGES, 0, b"", b"", 2, 1024, b"", 0))
-        fcntl.ioctl(chip, GET_LINES, ask)
-        lines = struct.unpack(LINES, ask)[-1]
-        now = self.get()
-        out = [(time.monotonic(), now)]
-        talk()
-        time.sleep(0.05)
-        while select.select([lines], [], [], 0)[0]:
-            raw = os.read(lines, 48 * 64)
-            for at in range(0, len(raw), 48):
-                t, kind, pin = struct.unpack_from("=QII", raw, at)
-                now = now | 1 << pin if kind == 1 else now & ~(1 << pin)
-                out.append((t / 1e9, now))
-        os.close(lines)
-        os.close(chip)
+        try:
+            now = self.get()
+            out = [(time.monotonic(), now)]
+            talk()
+            time.sleep(0.05)
+            while select.select([lines], [], [], 0)[0]:
+                raw = os.read(lines, 48 * 64)
+                for at in range(0, len(raw), 48):
+                    t, kind, pin = struct.unpack_from("=QII", raw, at)
+                    now = now | 1 << pin if kind == 1 else now & ~(1 << pin)
+                    out.append((t / 1e9, now))
+        finally:
+            os.close(lines)
         self.sampled = "edges by its kernel"
         return out

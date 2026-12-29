@@ -158,7 +158,7 @@ def cases():
     for i, v in enumerate(new):
         after[0x30 | (0x35 + i) & 7] = v
     text = lambda data: " ".join(hexes(data))
-    yield ("i2c eeprom", "test_i2c_targets", "eeprom/khz=400", 1e7, "i2c:scl=io2:sda=io3,eeprom24xx",
+    yield ("i2c eeprom", "test_i2c_targets", "eeprom/khz=400/spikes=0", 1e7, "i2c:scl=io2:sda=io3,eeprom24xx",
            r"eeprom24xx-1: ((?:Page write|Byte write|Sequential random read) .*)",
            [f"Sequential random read (addr=FD, 5 bytes): {text(held[0xFD:] + held[:2])}",
             f"Page write (addr=35, 10 bytes): {text(new)}",

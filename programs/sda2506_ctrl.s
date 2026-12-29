@@ -3,9 +3,11 @@
 # 0x80 added erases that byte to 0xff, 0x180 writes zeros of a byte in next word, and both give a 1 at their end
 .equ HALF 300           # 100 kHz
 .equ PROG 20            # milliseconds of an erase or a write
+.equ STILL 12           # 200 ns, shorter pulses stay out
 
+        clean net0, uio1, STILL
         mode lsb
-        wire in=uio1 ck=uio3 out=uio1
+        wire in=net0 ck=uio3 out=uio1
         mov p, HALF
         pin uio0, high
         do 1 { now: dz c0 }

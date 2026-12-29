@@ -23,6 +23,7 @@ const MOVE = 0.6; // seconds our last number takes to its place beside our drawi
 const PULL = 4.4; // how fast loose dots fall
 const HOVER = 0.3, HIGH = 0.45; // light flies this far in front of its screens, and this much higher halfway
 const DROP = 0.2; // seconds a dot takes to lift off, or to come down
+const SWEEP = 0.4, WAY = 0.15; // our large screen gets empty in this time before its scene starts anew, and each dot takes so long
 const LOOSE = 2048; // most of these at once
 
 // where all stand, a goes to a visitor's right and b comes nearer, dot is how large one dot is,
@@ -168,8 +169,8 @@ export class Signs {
   }
 
   // every case and every loose dot at one moment of our film, up is how far our large screen is out, side how far on its way behind ten numbers, open how far our lid is off,
-  // and goes tells that light flies on to our second screen, else all sinks again and starts anew
-  act({ up, side, open, goes }, story, t) {
+  // goes tells that light flies on to our second screen, else all sinks again and starts anew, and ends is when a drawing has left our large screen to come in once more
+  act({ up, side, open, goes, ends }, story, t) {
     this.large.value = up;
     this.tip(LEAN);
     const { die, places } = this, air = [], out = [], hits = [];
@@ -186,7 +187,7 @@ export class Signs {
       const gone = part(t, sink, sink + 0.3) ** 2, back = goes ? 0 : ease(part(t, sink, sink + 0.5));
       const mine = between(between(places.alone, places.behind, side), places.left, last * side * (1 - back));
       stand(LARGE, mine, ((goes ? 1 - gone : 1) * up - 1) * mine.dot * ALL, LEAN, 1, 0, 0);
-      this.arrive(air, story, t, goes);
+      this.arrive(air, story, t, goes, ends);
       if (t > name && open && side) {
         quiet = 0.9 * open * (1 - gone);
         this.compare(story, goes ? story.digit : null);
@@ -227,8 +228,8 @@ export class Signs {
   }
 
   // dots come from their gold wire into our large screen, whoever has landed shines there
-  arrive(air, story, t, goes) {
-    const { lit } = story, dot = this.feet[LARGE].w, { tip: [x, z] } = finger("left", story.wire - 1.5), way = new THREE.CubicBezierCurve3(), front = this.front(LARGE);
+  arrive(air, story, t, goes, ends) {
+    const { lit } = story, off = (i) => (goes ? story.trip(i)[0] : ends - SWEEP - WAY + late(i) / LEAVES * SWEEP), dot = this.feet[LARGE].w, { tip: [x, z] } = finger("left", story.wire - 1.5), way = new THREE.CubicBezierCurve3(), front = this.front(LARGE);
     way.v0.set(x, 0.31, z);
     way.v1.set(x + 0.4, 1.1, this.tall ? 0.45 : z); // on a phone all go past our words
     let n = 0;
@@ -240,7 +241,11 @@ export class Signs {
       way.v2.copy(way.v3).addScaledVector(front, 0.7); // each comes from a visitor's side
       this.loosen(air, way.getPoint(f), dot * (0.5 + 0.4 * f), 1);
     }
-    const here = lit.slice(0, n).filter((i) => !goes || t < story.trip(i)[0]);
+    const here = lit.slice(0, n).filter((i) => t < off(i));
+    if (!goes) for (const i of lit.slice(0, n)) { // dots lift off row after row and go out
+      const f = (t - off(i)) / WAY;
+      if (f >= 0 && f < 1) this.loosen(air, this.spot(LARGE, i).addScaledVector(front, HOVER * f), dot * 0.84 * (1 - f * f), power(lit) / 255);
+    }
     this.put(LARGE, `${story.drawing.n} ${n} ${here.length}`, (dots) => {
       dots.fill(0);
       for (const i of here) dots[i * 2] = power(lit);

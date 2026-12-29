@@ -8,23 +8,37 @@ on:
       - bench/**
       - '!bench/faults.py'
       - .github/workflows/bench.yaml
+  workflow_dispatch:
+    inputs:
+      layout:
+        description: run of gds.yaml whose finished gates take these tests, or none for source
+      corner:
+        description: slow, typ or fast for delays of this layout, or none for gates without delays
+      only:
+        description: benchmarks with commas between, or none for all
 
 jobs:
   rates:
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
         part: [0, 1, 2, 3, 4, 5, 6, 7]
     steps:
       - uses: actions/checkout@v7
-      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - if: inputs.layout
+        uses: ./.github/actions/gates
+        with:
+          layout: ${{ inputs.layout }}
+          corner: ${{ inputs.corner }}
+      - if: ${{ !inputs.layout }}
+        run: sudo apt-get update && sudo apt-get install -y iverilog
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
       - run: pip install -r test/requirements.txt
-      - run: python3 bench/run.py --part ${{ matrix.part }}/8 --out rates${{ matrix.part }}.csv
+      - run: python3 bench/run.py --only "${{ inputs.only }}" --part ${{ matrix.part }}/8 --out rates${{ matrix.part }}.csv
       - name: how it went
         if: always()
         run: |

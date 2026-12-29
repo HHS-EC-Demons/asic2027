@@ -33,8 +33,12 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: compare assemblers
-        run: node web/test/asm.mjs
+      - name: compare assemblers and compilers
+        run: node web/test/asm.mjs && node web/test/describe.mjs
+      - name: compare our board run with its raw log
+        run: |
+          python3 web/read.py "docs/bench/$(sed -n '1s/.* from \(.*\), line.*/\1/p' web/read.js)"
+          git diff --exit-code web
       - name: get emscripten
         run: |
           git clone -q --depth 1 -b $EMSDK https://github.com/emscripten-core/emsdk ~/emsdk
@@ -74,7 +78,7 @@ jobs:
           node web/test/still.mjs || bad=1
           node web/test/scenes.mjs || bad=1
           # each publishing has addresses of its own, so no cache mixes old files with new ones
-          perl -pi -e 's/\b(?:(?:stage|core|map|(?:gate|grain|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/(?:identify|nine|number)\.s|recordings\/\w+\.json|(?:chip-)?(?:wide|tall)\.webp|about-[\w-]+\.webp)(?=[") ])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
+          perl -pi -e 's/\b(?:(?:stage|core|map|pair|(?:gate|grain|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/(?:identify|nine|number)\.s|recordings\/\w+\.json|(?:chip-)?(?:wide|tall)\.webp|about-[\w-]+\.webp)(?=[") ])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
           exit ${bad:-0}
       - uses: actions/upload-artifact@v7
         if: always()
@@ -95,7 +99,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        tests: [page sight, lab dots, night inspect layout about]
+        tests: [page sight, lab dots, night inspect layout about invent]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -120,8 +124,29 @@ jobs:
           name: shots-${{ strategy.job-index }}
           path: shots/*.png
 
+  talk:
+    needs: site
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          name: site
+          path: site
+      - name: let two chips speak made up languages, and flip each bit of a message
+        run: |
+          node web/test/pair.mjs talk 0 200 & a=$!
+          node web/test/pair.mjs talk 1000 200 & b=$!
+          node web/test/pair.mjs flip plain flip manchester biphase & c=$!
+          node web/test/pair.mjs flip pulse uart clock
+          wait $a && wait $b && wait $c
+
   publish:
-    needs: [site, pages]
+    needs: [site, pages, talk]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-26.04
     permissions:

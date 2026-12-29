@@ -10,6 +10,7 @@ import io
 import os
 import pathlib
 import random
+import resource
 import shutil
 import subprocess
 import sys
@@ -22,6 +23,9 @@ sys.path[:0] = [str(HERE), str(HERE.parent / "test")]
 
 import mutants  # noqa: E402
 from equal import EVERY, levels, same, shared, source  # noqa: E402
+
+
+MOST = 4 << 30      # bytes for one process, a change can turn a loop of rtl into one without an end
 
 
 def ready(folder):
@@ -78,6 +82,7 @@ def verdict(gold, twin):
 
 def start():
     global gold
+    resource.setrlimit(resource.RLIMIT_AS, (MOST, MOST))
     os.chdir(tempfile.mkdtemp())
     gold = ready(mutants.SRC)
 

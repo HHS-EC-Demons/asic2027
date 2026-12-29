@@ -47,8 +47,16 @@ def chicago(first, crossed=True):
 
 
 def adelaide(first):
-    """two spare wires between an acorn and a raspberry pi 5 of another public bench"""
-    return [("gpio", 3, first), ("gpio", 4, first + 1)]
+    """two spare wires between an acorn and a raspberry pi 5 of another public bench
+
+    a slow edge there may bounce, about one in 800 did on a real board and one in 64 does here
+    """
+    return [("gpio", 3, first), ("gpio", 4, first + 1), ("spikes", 64)]
+
+
+def quiet(first):
+    """same two wires without a short pulse, since our tape records raw wires and no filter of ours sits before it"""
+    return adelaide(first)[:2]
 
 
 def desk(first):
@@ -90,6 +98,10 @@ class Port:
     def sleep(self, seconds):
         self.world.do("run", round(seconds * KHZ * 1000))
 
+    def lamps(self):
+        """number which four lamps of this board show in binary"""
+        return int(self.world.do("lamps"))
+
     def close(self):
         self.world.sim.stdin.close()
         self.world.sim.wait()
@@ -103,7 +115,8 @@ class Pi:
     khz = 100
 
     def __init__(self, world, like):
-        self.world, self.sda, self.scl, self.eyes = world, like.sda, like.scl, like.eyes
+        self.world, self.sda, self.scl = world, like.sda, like.scl
+        self.eyes = dict(like.eyes, half=min(like.eyes["half"], 3000))      # no edge comes late here
 
     def free(self):
         for g in range(2, 28):

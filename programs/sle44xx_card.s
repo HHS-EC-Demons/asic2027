@@ -5,21 +5,23 @@
 .equ SAFE 2             # tries left as 3 ones, then 3 bytes of a secret code
 .equ OPEN 6             # bit 0 once a try is spent, bits 1 to 3 for right bytes of a code
 .equ IMG 256
+.equ STILL 12           # 200 ns, shorter pulses stay out
 .word KEPT 0xffff 0xffff 7 0xff 0xff 0xff 0
 
+        clean net0, uio0, STILL
         mode lsb od
 ready:  mov h, stop
         guard ui0 high
-        wire in=ui1 ck=uio0
+        wire in=ui1 ck=net0
         do 1 { fall: is1 }      # start, io falls while clk is high
 begin:  mov h, moved
-        wire in=uio0 ck=ui1
+        wire in=net0 ck=ui1
         do 16 { rise: get ; fall: issame }
         mov x, io
         do 8 { rise: get ; fall: issame }
         mov y, io
         mov h, stop
-        wire in=ui1 ck=uio0
+        wire in=ui1 ck=net0
         do 1 { rise: is1 }      # stop, io rises while clk is high
         wire ck=ui1 out=uio0
         shr z, x, 8

@@ -221,6 +221,8 @@ def same(inputs, **sides):
     files = " ".join(f"{name}.aig" for name in sides)
     out = subprocess.run(["yosys-abc", "-c", f"{script}; &cec -v {files}"], capture_output=True, text=True).stdout
     print(out)
+    if at := re.search(r"zero-based number (\d+)", out):
+        print("differs in", list(results)[int(at[1])])
     return "Networks are equivalent" in out
 
 

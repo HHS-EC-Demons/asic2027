@@ -2,8 +2,10 @@
 # queue 0 takes bytes of a frame, header first, plus 0x100 on its last one
 # queue 1 gives 0 after each byte with an ack, 1 without, or once 2 if another device won
 .equ LOOK 24000         # 400 us, less than any low
+.equ STILL 12           # 200 ns, shorter pulses stay out
 
-        wire in=uio0 ck=uio0 out=uio0
+        clean net0, uio0, STILL
+        wire in=net0 ck=net0 out=uio0
         mode od
         do 1 { now: dz }
 loop:   pull x, 0

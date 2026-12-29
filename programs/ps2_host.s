@@ -4,11 +4,14 @@
 # 0x400 once a device takes a byte, and 0x800 if it does not
 .equ HOLD 6100          # clocks to hold clock low before sending, at least 100 us
 .equ LIMIT 60000        # clocks a device may take for one step
+.equ STILL 12           # clocks, shorter pulses stay out
 
         mov q, LIMIT
         pin net0, low
+        clean net1, uio2, STILL
+        clean net2, uio3, STILL
         spawn send
-        wire in=uio3 ck=uio2
+        wire in=net2 ck=net1
         guard net0 high         # our own sending ends any frame
         mov h, listen
 listen: mode lsb
@@ -32,10 +35,10 @@ broken: mov h, listen
         push 1, x
         jmp listen
 
-send:   wire in=uio3 ck=uio2 out=uio3
-        mode lsb od
+send:   mode lsb od
         mov p, HOLD
 next:   guard off
+        wire ck=uio2 out=uio3
         pull x, 0
         par y, x, 255
         xor y, 1
@@ -46,6 +49,7 @@ next:   guard off
         do 1 { now: c0 }
         do 1 { p: d0 }
         do 1 { now: cz }
+        wire in=net2 ck=net1 out=uio3
         mov y, 15               # a device may take 15 ms to start
         mode lsb od limit
         mov h, again

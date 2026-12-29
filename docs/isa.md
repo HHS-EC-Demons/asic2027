@@ -188,6 +188,8 @@ In fast play a step is as many clocks as play runs per clock. A timed event may 
 | 4 to 3 | clock | none, c0, c1, cz |
 | 2 to 0 | claim | none, is0, is1, isout, ismatch, issame, isflip, ispair |
 
+Our assembler gives each first event a trigger, and one without a trigger fires at once.
+
 | Compute bits | Field |
 |---|---|
 | 29 to 26 | mov, add, sub, and, or, xor, shl, shr, rev, par, crc, ld, st |
