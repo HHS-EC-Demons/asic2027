@@ -28,14 +28,22 @@ createServer(async (q, r) => {
   r.writeHead(got.status, { "content-type": type, "content-length": body.length, "cache-control": "max-age=600" }).end(body);
 }).listen(8128, "127.0.0.1");
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
-const driver = spawn("safaridriver", ["-p", String(PORT)], { stdio: "inherit" });
+let driver = null; // a rented Mac sometimes starts none, so we try again
 const call = async (method, path, body) => {
   const r = await fetch(`http://127.0.0.1:${PORT}${path}`, { method, body: body && JSON.stringify(body), headers: { "content-type": "application/json" }, signal: AbortSignal.timeout(300000) });
   const { value } = await r.json();
   if (value?.error) throw new Error(`${path} ${value.error} ${value.message}`);
   return value;
 };
-for (let i = 0; i < 60; i++) { await wait(500); if (await call("GET", "/status").catch(() => null)) break; }
+let up = null;
+for (let i = 0; i < 5 && !up; i++) {
+  driver?.kill("SIGKILL");
+  driver = spawn("safaridriver", ["-p", String(PORT)], { stdio: "inherit" });
+  driver.on("error", (e) => console.log(kind, "driver", e.message));
+  driver.on("exit", (code, signal) => console.log(kind, "driver ended", code, signal));
+  for (let k = 0; k < 60 && !up; k++) { await wait(500); up = await call("GET", "/status").catch(() => null); }
+  if (!up) console.log(kind, "no driver yet");
+}
 const want = { browserName: "safari", pageLoadStrategy: "none", ...(phone && { platformName: "iOS", "safari:useSimulator": true, "safari:deviceUDID": process.env.PHONE }) };
 const t0 = Date.now(), at = () => ((Date.now() - t0) / 1000).toFixed(1) + " s";
 let session;
