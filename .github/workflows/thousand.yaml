@@ -1,0 +1,89 @@
+name: thousand
+
+# two of our chips from our source speak all 1,000 drawn protocols with each other, by the same script as on a board
+on:
+  push:
+    branches: [mates]
+    paths:
+      - .github/workflows/thousand.yaml
+      - board/pair/mate.v
+      - board/pair/plain.v
+      - board/pair.py
+      - board/pair.csv
+      - board/sim/thousand.py
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: number behind all words
+        default: "1"
+
+concurrency:
+  group: thousand-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: board/sim/fast.sh plain
+      - run: |
+          cat board/build/plain/look.log | cut -c 1-300
+          time KHZ=60000 python3 -B board/bench.py --board pair --model board/build/plain/plain quiet --only pair --seed 1 --log short.log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plain
+          path: |
+            board/build/plain/plain
+            board/build/plain/pads.h
+
+  play:
+    needs: build
+    if: always() && !cancelled()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v8
+        with:
+          name: plain
+          path: board/build/plain
+      - run: |
+          chmod +x board/build/plain/plain
+          time python3 -B board/sim/thousand.py ${{ matrix.part }} 7 ${{ inputs.seed || 1 }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs${{ matrix.part }}
+          path: logs/*.log
+
+  table:
+    needs: play
+    if: always() && !cancelled()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: logs*
+      - run: python3 -B board/sim/thousand.py table pair.csv logs*/*.log
+      - run: cat pair.csv
+        if: always()

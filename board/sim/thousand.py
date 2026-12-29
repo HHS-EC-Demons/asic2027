@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: Apache-2.0
+"""plays all 1,000 protocols of check pair on two chips from our source, with same script and same serial timing as a board
+
+usage thousand.py PART PARTS SEED plays one share with a process for each core and leaves its logs in logs
+usage thousand.py look plays one protocol, so a compiler learns which branches count
+usage thousand.py table pair.csv log ... writes verdicts of all logs, and compares these with verdicts we had before
+"""
+
+import collections
+import csv
+import os
+import re
+import subprocess
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+BOARD = os.path.join(HERE, "..")
+sys.path.insert(0, BOARD)
+import checks  # noqa: E402
+import pair  # noqa: E402
+
+CORES = os.cpu_count() or 4
+
+
+def bench(numbers, seed, name):
+    """bench.py on some protocols"""
+    return subprocess.Popen([sys.executable, "-B", f"{BOARD}/bench.py", "--board", "pair", "--model", f"{BOARD}/build/plain/plain", "quiet",
+                             "--only", "pair", "--numbers", ",".join(map(str, numbers)), "--seed", str(seed), "--log", name],
+                            env=os.environ | {"KHZ": "60000"}, stdout=subprocess.PIPE, text=True)
+
+
+def shares(n):
+    """numbers in n shares which take about as long as each other"""
+    text, took, out = pair.protocols(checks.asset("invented/draw.py")), [0.0] * n, [[] for _ in range(n)]
+    for seconds, i in sorted(((pair.TURNS * pair.seconds(pair.Sheet(text(i))) / 2 + 0.015, i) for i in range(1000)), reverse=True):
+        k = took.index(min(took))
+        out[k].append(i)
+        took[k] += seconds
+    return [sorted(some) for some in out]
+
+
+def play(part, parts, seed):
+    os.makedirs("logs", exist_ok=True)
+    mine = shares(parts * CORES)[(part - 1) * CORES:part * CORES]
+    runs = [bench(some, seed, f"logs/part{part}_{k}.log") for k, some in enumerate(mine)]
+    for run in runs:
+        print("\n".join(run.communicate()[0].splitlines()[-24:]), flush=True)
+    return max(run.returncode for run in runs)
+
+
+def table(path, names):
+    """a row for each protocol, and all which differ from rows we had"""
+    was, rows, tail = pair.rows(checks.asset("pair.csv").decode()), {}, []
+    for name in names:
+        with open(name) as f:
+            for line in f:
+                m = re.match(r" *[\d.]+ \[pair\] (\d+) (\w+) (works|wrong|stopped) exchanges (\d+) words (\d+) driven apart (\d) programs (\w+)", line)
+                if m:
+                    n, code, verdict, _, _, apart, programs = m.groups()
+                    why = line.split(" because ", 1)[1].strip() if verdict == pair.STOPPED else ""
+                    rows[int(n)] = pair.Row(n, code, verdict, programs.replace("none", ""), why)
+                    if verdict == "wrong" or apart == "1":
+                        tail.append(line.strip()[:600])
+                elif " damaged, " in line and ("wrong word" in line or not line.strip().endswith("right")):
+                    tail.append(line.strip()[:600])
+    with open(path, "w", newline="") as f:
+        out = csv.writer(f, lineterminator="\n")
+        out.writerow(pair.Row._fields)
+        out.writerows(rows[n] for n in sorted(rows))
+    count = collections.Counter((r.code, r.verdict) for r in rows.values())
+    print(len(rows), "protocols", *(f"{code} {verdict} {n}" for (code, verdict), n in sorted(count.items())), sep="\n")
+    print(*tail, sep="\n")
+    other = [n for n in rows if n in was and was[n] != rows[n]]
+    print(len(was), "verdicts we had,", len(other), "other ones now", *other[:40])
+    return int(len(rows) != 1000 or bool(was and other))
+
+
+def main():
+    what, *more = sys.argv[1:]
+    if what == "look":
+        run = bench([952, 294], 1, f"{BOARD}/build/plain/look.log")
+        print(run.communicate()[0])
+        return run.returncode not in (0, 1)
+    return table(more[0], more[1:]) if what == "table" else play(int(what), *map(int, more))
+
+
+if __name__ == "__main__":
+    sys.exit(main())
