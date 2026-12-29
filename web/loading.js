@@ -65,8 +65,10 @@ export function flat() {
 // builds our board from grains, seen by a page's first camera, its place and our word's come from base.css
 export async function build({ from, to, fov }) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches || !HTMLCanvasElement.prototype.transferControlToOffscreen) return flat();
+  let mine = null;
   try {
-    const mine = thread = new Worker(new URL("grainworker.js", import.meta.url), { type: "module" }), word = board.querySelector("b"), night = new Image();
+    mine = thread = new Worker(new URL("grainworker.js", import.meta.url), { type: "module" });
+    const word = board.querySelector("b"), night = new Image();
     mine.onerror = (fault) => {
       fault.preventDefault(); // our picture stands in, so this is no news for a visitor
       if (thread === mine) flat();
@@ -76,10 +78,11 @@ export async function build({ from, to, fov }) {
       if (data === "seen") moves = true;
       else next(open, document.body.classList.contains("live") ? HOLD : 0);
     };
+    night.onerror = () => board.style.setProperty("--night", "none"); // else a browser would try again at each blink
     night.src = getComputedStyle(board, "::before").backgroundImage.match(/url\("([^"]+)/)[1];
     await Promise.all([night.decode(), document.fonts.load("600 40px Saira").catch(() => 0)]);
     const sheet = await createImageBitmap(night, { premultiplyAlpha: "premultiply" });
-    if (full || thread !== mine) return flat();
+    if (thread !== mine) return; // all else was quicker
     const canvas = document.createElement("canvas"), size = () => [innerWidth, canvas.clientHeight, Math.min(2, devicePixelRatio)];
     board.append(canvas);
     const narrow = () => isTall(innerWidth / innerHeight), [w, h, dots] = size(), tall = narrow(), u = Math.min(h, w / (tall ? 0.46 : 1.6)), rect = board.getBoundingClientRect(), text = word.getBoundingClientRect();
@@ -96,7 +99,7 @@ export async function build({ from, to, fov }) {
     addEventListener("resize", () => thread && (narrow() === tall ? mine.postMessage({ size: size() }) : flat())); // another window needs another picture
     tell();
   } catch {
-    flat();
+    if (thread === mine) flat();
   }
 }
 
