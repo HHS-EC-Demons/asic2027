@@ -202,3 +202,88 @@ int main(int argc, char** argv) {
   const uint32_t sum = crc32(rom, 252);
   for (int i = 0; i < 4; i++) rom[252 + i] = sum >> 8 * i;
   chip = new Vchip;
+
+  char line[1 << 16], word[32];
+  while (fgets(line, sizeof line, stdin)) {
+    unsigned long long a = 0, b = 0, c = 0, d = 0;
+    int used = 0;
+    sscanf(line, "%31s%n", word, &used);
+    const char* rest = line + used;
+    const std::string say = word;
+    if (say == "pins") {                      // levels, drivers, pull ups and pull downs of 48 pins
+      sscanf(rest, "%llx %llx %llx %llx", &a, &b, &c, &d);
+      out = a, drives = b, up = c, down = d;
+      changed();
+      run(cost);
+    } else if (say == "look") {
+      run(cost);
+      uint64_t v = 0;
+      if (chip) inputs();
+      for (int i = 0; i < 48; i++) v |= uint64_t(pad(i)) << i;
+      printf("%012llx\n", static_cast<unsigned long long>(v));
+    } else if (say == "clock") {              // of our chip and of this RP2350 in Hz
+      sscanf(rest, "%llu %llu", &a, &b);
+      ratio = a ? int((b + a / 2) / a) : 0;
+      mhz = a / 1e6;
+    } else if (say == "run") {                // so many ns
+      sscanf(rest, "%llu", &a);
+      run(uint64_t(a * (ratio ? mhz : 60) / 1000));
+    } else if (say == "time") {
+      run(cost);
+      printf("%.0f\n", us);
+    } else if (say == "spi") {                // clocks of half a bit, pins, then bytes
+      char hex[1 << 15];
+      sscanf(rest, "%llu %llu %llu %llu %32767s", &a, &b, &c, &d, hex);
+      const int sck = b, mosi = c, miso = d;
+      std::string back;
+      for (const char* p = hex; *p && p[1]; p += 2) {
+        int byte = 0, got = 0;
+        sscanf(p, "%2x", &byte);
+        for (int i = 7; i >= 0; i--) {
+          out = (out & ~(1ull << mosi)) | uint64_t(byte >> i & 1) << mosi;
+          run(a);
+          out |= 1ull << sck;
+          got = got << 1 | (pad(miso) ^ (mhz > limit_mhz && dice() % 3000 == 0));
+          run(a);
+          out &= ~(1ull << sck);
+        }
+        char two[3];
+        snprintf(two, 3, "%02x", got);
+        back += two;
+      }
+      run(cost);
+      printf("%s\n", back.c_str());
+    } else if (say == "player") {             // first pin, how many, wrap, shift, fill, words of code
+      int at = 0, n = 0, fields[7];
+      for (int& f : fields) sscanf(rest += at, "%d%n", &f, &at);
+      rest += at;
+      pio = Pio();
+      pio.base = fields[0], pio.count = fields[1], pio.pins = fields[2], pio.first = fields[3], pio.last = fields[4];
+      pio.right = fields[5], pio.fills = fields[6];
+      while (sscanf(rest, "%llx%n", &a, &at) == 1) pio.code[n++] = a, rest += at;
+    } else if (say == "active") {
+      sscanf(rest, "%llu", &a);
+      pio.on = a;
+    } else if (say == "free") {               // pins go back to other uses
+      pio.count = 0;
+    } else if (say == "words") {              // more for its queue, which a dma channel keeps full
+      int at = 0;
+      while (sscanf(rest, "%llx%n", &a, &at) == 1) pio.words.push_back(a), rest += at;
+    } else if (say == "empty") {
+      pio.words.clear();
+    } else if (say == "left") {
+      run(cost);
+      printf("%zu\n", pio.words.size());
+    } else if (say == "end") {
+      fprintf(stderr, "board: %llu clocks, %llu starts of our chip, %llu clocks with two drivers on one wire\n",
+              static_cast<unsigned long long>(now), static_cast<unsigned long long>(starts),
+              static_cast<unsigned long long>(fights));
+      return fights != 0;
+    } else {
+      fprintf(stderr, "this board knows no line %s", line);
+      return 1;
+    }
+    fflush(stdout);
+  }
+  return 1;
+}
