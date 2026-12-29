@@ -253,3 +253,48 @@ async def knob(dut):
         await c.cycles(100)
         assert await c.read(0, 2) == [at & 0xFFFF, 0]
     assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+async def digits(dut):
+    """one digit after another lights up, and no segment moves while one is lit"""
+    c = await fresh(dut)
+    shown, _ = catalogue.DIGITS
+    await c.write(0, shown)
+    await together(c, ("digits", text("led_digits"), {}))
+    seen, lit = [], None
+    for _ in range(14):
+        while lit is None or lit == [i for i in range(4) if not c.uo(i)]:
+            await c.dut.uo_out.value_change
+            await Timer(1, "ns")
+            now = [i for i in range(4) if not c.uo(i)]
+            assert len(now) < 2, "two digits are lit at once"
+            if now:
+                break
+        lit = [i for i in range(4) if not c.uo(i)]
+        levels = [c.uio_level(i) for i in range(8)]
+        seen.append((lit[0], levels))
+        await c.dut.uo_out.value_change
+        await Timer(1, "ns")
+        assert levels == [c.uio_level(i) for i in range(8)], "a segment moved while its digit was lit"
+        lit = None
+    font = [0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F, 0x77, 0x7C, 0x39, 0x5E, 0x79, 0x71]
+    for i, (n, levels) in enumerate(seen):
+        assert n == i % 4
+        v = font[shown[n] & 15] | (shown[n] & 16) << 3
+        assert levels == [v >> k & 1 for k in range(8)], f"digit {n}"
+    assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+async def servo(dut):
+    """one width in each frame"""
+    c = await fresh(dut)
+    await c.write(0, catalogue.SERVO[:1] * 8)
+    await together(c, ("servo", text("servo"), dict(FRAME=3000)))
+    for width in catalogue.SERVO[1:] + catalogue.SERVO[-1:]:
+        await Timer(1500, "us")
+        await c.write(0, [width] * 8)       # counts from next frame on
+        await Timer(1500, "us")
+    await Timer(700, "us")
+    assert (await c.status())["late"] == 0
