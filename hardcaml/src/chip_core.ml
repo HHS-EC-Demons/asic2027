@@ -347,3 +347,60 @@ module Make (Config : Config.S) = struct
           ; x.has_word <-- Isa.Io_state.Of_signal.is context.line.io_state In
           ]
       ];
+    (* execute *)
+    let { Execute.tid; pc; instruction; a; b; reads_io; has_word; _ } =
+      Execute.Of_always.value x
+    in
+    let burst = Isa.Burst.Of_signal.unpack instruction in
+    let compute = Isa.Compute.Of_signal.unpack instruction in
+    let branch = Isa.Branch.Of_signal.unpack instruction in
+    let system = Isa.System.Of_signal.unpack instruction in
+    let is_kind = Isa.Kind.Of_signal.is compute.kind in
+    let is_load = is_kind Compute &: Isa.Alu_op.Of_signal.is compute.op Load in
+    let is_store = is_kind Compute &: Isa.Alu_op.Of_signal.is compute.op Store in
+    let is_dec =
+      is_kind Branch
+      &: ~:(branch.claim)
+      &: Isa.Condition.Of_signal.is branch.condition Dec
+    in
+    let is_system op = is_kind System &: Isa.System_op.Of_signal.is system.op op in
+    let self = Thread.O.Of_signal.mux tid threads in
+    let alone = mux tid (bits_lsb family.solo) in
+    let io_is = Isa.Io_state.Of_signal.is self.context.line.io_state in
+    let queue = sel_bottom system.address ~width:3 in
+    let own_page = instruction.:(9) in
+    (* queues, 8 of 16 words, any thread or host at either end *)
+    let%hw_var_list pushed = List.init 8 ~f:(fun _ -> reg ~width:5) in
+    let%hw_var_list pulled = List.init 8 ~f:(fun _ -> reg ~width:5) in
+    let waiting = List.map2_exn pushed pulled ~f:(fun a b -> a.value -: b.value) in
+    let has_words = List.map waiting ~f:any_bit_set in
+    let has_room = List.map waiting ~f:(fun count -> ~:(msb count)) in
+    (* free slots *)
+    let%hw_var spare = reg ~width:5 in
+    let%hw_var took = reg ~width:1 in
+    let%hw_var freed = reg ~width:1 in
+    let copies =
+      mux2
+        (is_system Fork &: ~:(host.start))
+        (sel_bottom system.address ~width:5)
+        (of_unsigned_int ~width:5 2)
+    in
+    let enough_free = ~:(took.value) &: (spare.value >=: copies) in
+    (* of all held up forks this one goes first *)
+    let%hw_var lead = reg ~width:4 in
+    let%hw_var lead_valid = reg ~width:1 in
+    let after_others = lead_valid.value &: (lead.value <>: tid) in
+    (* blocked or not *)
+    let live = x.valid.value &: ~:(x.host.value) &: self.alive in
+    let no_word = reads_io &: ~:has_word in
+    let writes_io =
+      let is_io = Fn.flip Isa.Register.Of_signal.is Io in
+      let writes_target =
+        (is_kind Compute &: ~:is_store) |: Util.any_of is_system [ Pull; Jump_and_link ]
+      in
+      (writes_target &: is_io compute.target) |: (is_dec &: is_io compute.source)
+    in
+    let needs_port = is_kind Burst |: Util.any_of is_system [ Fork; Spawn; Sync ] in
+    let to_handler = self.port_failed &: (needs_port |: no_word |: writes_io) in
+    let runs = needs_port &: self.run in
+    let unsent = writes_io &: ~:reads_io &: (io_is Out |: (io_is In &: self.run)) in
