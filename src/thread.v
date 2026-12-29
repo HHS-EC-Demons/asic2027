@@ -227,7 +227,7 @@ module thread #(
   wire go = run & fire0 & ~bad & ~gone & ~stale;
   assign refute = alive & (p_bad | (x_here & x_bad));
   wire live_on = refute & ~die;
-  wire fell = live_on & ~solo;  // last of a family where every guess was wrong
+  wire fell = 1'b0;  // last of a family where every guess was wrong
 
   // ---- next position ----
   wire it_end = ph | ~has_b;
