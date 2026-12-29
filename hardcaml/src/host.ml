@@ -123,3 +123,127 @@ let status_word ({ alive; solo; late; words; room; tape; irq } : _ Status.t) ~ad
     ; version
     ]
 ;;
+
+let create scope ({ clocking; sck; cs_n; mosi; answer; status } : _ I.t) : _ O.t =
+  let open Always in
+  let spec = Async_clocking.to_spec clocking in
+  (* two flops settle each outside level, and sck gets a third one to find its edges *)
+  let shift_in ?reset_to pin ~width =
+    reg_fb spec ?reset_to ~width ~f:(fun levels -> lsbs levels @: pin)
+  in
+  let%hw sck_levels = shift_in sck ~width:3 in
+  let%hw cs_n_levels = shift_in cs_n ~width:2 ~reset_to:(Bits.ones 2) in
+  let%hw mosi_levels = shift_in mosi ~width:2 in
+  let rises = sck_levels.:(1) &: ~:(sck_levels.:(2)) in
+  let falls = ~:(sck_levels.:(1)) &: sck_levels.:(2) in
+  let reg = Variable.reg spec in
+  let%hw.Phase.Of_always phase = Phase.Of_always.reg spec in
+  let%hw.Command.Of_always command = Command.Of_always.reg spec in
+  let%hw_var bits_seen = reg ~width:5 in
+  let%hw_var received = reg ~width:16 in
+  let%hw_var to_send = reg ~width:16 in
+  let%hw_var good = reg ~width:1 in
+  let%hw_var miso = reg ~width:1 in
+  let%hw.Request.Of_always request = Request.Of_always.reg spec in
+  let word = lsbs received.value @: msb mosi_levels in
+  let phase_is = Phase.Of_signal.is (Phase.Of_always.value phase) in
+  let is_now = Command.Of_signal.is (Command.Of_always.value command) in
+  let is_read = Command.is_read (Command.Of_always.value command) in
+  let next_word = [ bits_seen <--. 0; incr request.address ] in
+  let take_command =
+    let next = Command.Of_signal.of_raw word.:[7, 4] in
+    [ bits_seen <--. 0
+    ; Command.Of_always.assign command next
+    ; request.id <-- word.:[3, 0]
+    ; request.address <--. 0
+    ; request.write <-- gnd (* a last word for tape found no free clock *)
+    ; Phase.Of_always.assign
+        phase
+        Phase.Of_signal.(
+          mux2 (Command.has_address next) (of_enum Address) (of_enum Data))
+    ]
+  in
+  let take_address =
+    [ bits_seen <--. 0
+    ; request.address <-- word.:[9, 0]
+    ; Phase.Of_always.assign phase (Phase.Of_signal.of_enum Data)
+    ]
+  in
+  (* 8 clocks to fetch, last of which carries a valid flag, then 16 data bits *)
+  let start_read =
+    [ good <-- gnd
+    ; request.read <-- is_now Read_data
+    ; request.pull <-- is_now Pull
+    ; request.register <-- is_now Read_registers
+    ; when_
+        (is_now Read_status)
+        [ to_send <-- status_word status ~address:request.address.value
+        ; good <-- vdd (* an irq raised right now stays for a next read *)
+        ; request.clear_irq <-- ((request.address.value.:[2, 0] ==:. 4) &: status.irq)
+        ]
+    ]
+  in
+  let take_word =
+    [ bits_seen <--. 0
+    ; request.data <-- word
+    ; request.imem <-- is_now Write_program
+    ; request.write <-- is_now Write_data
+    ; request.push <-- is_now Push
+    ; request.start <-- is_now Start
+    ; request.stop <-- is_now Stop
+    ; request.poly <-- is_now Write_polynomials
+    ]
+  in
+  let pulses =
+    let { Request.imem; read; write; push; pull; start; stop; register; poly; _ } =
+      request
+    in
+    [ imem; read; write; push; pull; start; stop; register; poly ]
+  in
+  let seen n = bits_seen.value ==:. n in
+  compile
+    [ request.clear_irq <-- gnd
+    ; when_ answer.started [ request.start <-- gnd ]
+    ; when_
+        answer.ack
+        [ proc (List.map pulses ~f:(fun pulse -> pulse <-- gnd))
+        ; when_
+            (request.imem.value |: request.write.value |: request.poly.value)
+            [ incr request.address ]
+        ]
+    ; when_
+        answer.done_
+        [ to_send <-- mux2 answer.valid answer.data (zero 16); good <-- answer.valid ]
+    ; if_
+        (msb cs_n_levels)
+        [ Phase.Of_always.assign phase (Phase.Of_signal.of_enum Command)
+        ; bits_seen <--. 0
+        ; miso <-- gnd
+        ]
+      @@ elif
+           rises
+           [ received <-- word
+           ; incr bits_seen
+           ; if_ (phase_is Command) [ when_ (seen 7) take_command ]
+             @@ elif (phase_is Address) [ when_ (seen 15) take_address ]
+             @@ elif is_read [ when_ (seen 0) start_read; when_ (seen 23) next_word ]
+             @@ [ when_ (seen 15) take_word ]
+           ]
+      @@ elif
+           (falls &: phase_is Data &: is_read)
+           [ when_ (seen 6) [ request.read <-- gnd ] (* tape had no free clock *)
+           ; if_ (seen 7) [ miso <-- good.value ]
+             @@ elif
+                  (bits_seen.value >=:. 8)
+                  [ miso <-- msb to_send.value; to_send <-- sll to_send.value ~by:1 ]
+                  [ miso <-- gnd ]
+           ]
+      @@ []
+    ];
+  { miso = miso.value; request = Request.Of_always.value request }
+;;
+
+let hierarchical scope =
+  let module Scoped = Hierarchy.In_scope (I) (O) in
+  Scoped.hierarchical ~scope ~name:"host" create
+;;
