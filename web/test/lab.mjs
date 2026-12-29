@@ -158,5 +158,60 @@ for (const [what, lack] of Object.entries(LACKS)) {
   await page.close();
 }
 
+// our grains get a clock which only moves when this test says so, and once all files are here, our page hears of its grains when this test calls heard
+function clocked() {
+  const clock = new BroadcastChannel("clock"), Old = Worker;
+  let now = 1000;
+  window.tick = () => new Promise((done) => {
+    clock.onmessage = done;
+    setTimeout(done, 200); // no thread hears this yet
+    clock.postMessage(now += 1000 / 30);
+  });
+  window.Worker = class extends Old {
+    constructor(url, how) {
+      const own = `const early = [], ready = [], clock = new BroadcastChannel("clock");
+        onmessage = (e) => early.push(e);
+        self.requestAnimationFrame = (go) => ready.push(go);
+        clock.onmessage = ({ data }) => { ready.splice(0).forEach((go) => go(data)); clock.postMessage(0); };
+        import("${url}").then(() => early.forEach((e) => onmessage(e)));`;
+      super(/grain/.test(url) ? URL.createObjectURL(new Blob([own], { type: "text/javascript" })) : url, how);
+    }
+    set onmessage(hear) {
+      super.onmessage = (e) => {
+        if (e.data === "seen") window.seen = true;
+        if (/^(seen|rest)$/.test(e.data) && document.getElementById("load").ariaValueNow === "100") window.heard ??= () => hear(e);
+        else hear(e);
+      };
+    }
+    postMessage(what, ...more) {
+      super.postMessage(what, ...more);
+      if (what.leave) window.left = true;
+    }
+  };
+  window.dots = async (one) => {
+    const picture = new Image();
+    picture.src = `data:image/png;base64,${one}`;
+    await picture.decode();
+    const pen = new OffscreenCanvas(picture.width, picture.height).getContext("2d", { willReadFrequently: true });
+    pen.drawImage(picture, 0, 0);
+    return pen.getImageData(0, 0, picture.width, picture.height).data;
+  };
+}
+
+const look = async (page) => (await page.screenshot({ timeout: 60000 })).toString("base64");
+
+// how many dots are as bright as our lamps
+const bright = async (one) => (await dots(one)).reduce((n, v, i, all) => n + (i % 4 === 0 && Math.min(v, all[i + 1], all[i + 2]) > 150), 0);
+
+// which share of all dots changes from each picture to its next one, and from our first to our last
+async function changes(pictures) {
+  const all = await Promise.all(pictures.map(dots)), share = (a, b) => {
+    let n = 0;
+    for (let i = 0; i < a.length; i += 4) n += Math.abs(a[i] - b[i]) + Math.abs(a[i + 1] - b[i + 1]) + Math.abs(a[i + 2] - b[i + 2]) > 24;
+    return Math.round(n * 400 / a.length);
+  };
+  return { steps: all.slice(1).map((one, i) => share(one, all[i])), whole: share(all[0], all.at(-1)) };
+}
+
 await browser.close();
 end("lab works at both sizes");
