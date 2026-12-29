@@ -9,8 +9,9 @@ usage expect.py part parts out.csv
       expect.py fits n, whether levels which this simulation makes itself give same words as those of our player
       expect.py table lottery.csv parts of all tasks
       expect.py why play frames parts of all tasks, plays names which no edge explains as in our blind test, but its host reads as here
-      expect.py check part parts, then delays of both real pins if not 01/01, or chance for a delay by chance of each edge
+      expect.py check part parts, then delays of both real pins if not 01/01, or chance for a delay by chance of each edge, or inside
       expect.py again bench.log, plays levels which a board heard for each device whose answer differed, and compares words
+      expect.py crowd bench.log, looks for other delays of edges which come on one clock through both real pins, until an answer is as on a board
 """
 
 import collections
@@ -328,10 +329,11 @@ def check(share):
     """check lottery as on a real board, with every n-th turn of all devices"""
     lines, turns = [], lottery.turns
     run = Board(lambda *words: lines.append(" ".join(map(str, words)))).run
-    run.port.delay(share[2])
+    inside = share[2] == "inside"
+    run.port.delay(lottery.PINS[0] if inside else share[2])
     run.real, run.minutes, lottery.turns = True, 1e9, lambda rows, rnd: turns(rows, rnd)[share[0]::share[1]]
     try:
-        end = checks.hidden(run)
+        end = checks.hidden_inside(run) if inside else checks.hidden(run)
     except checks.Fail as e:
         end = f"failed, {e}"
     return end, lines
@@ -403,7 +405,7 @@ def again(path):
     begin, name = r"^(?: *[\d.]+ \[lottery\] )?", r"(\w+) (\d+) (rest|mid traffic) (\w+)"
     pins = [p for p in re.findall(rf"{begin}real pins (\S+) clocks", log, re.M) if p in lottery.PINS]
     pins = pins[0] if pins else lottery.PINS[0]
-    found = {"first": re.findall(rf"{begin}{name} .* different \S+\n{begin}different, .* and words here ?(.*)(?:\n{begin}other levels (.*))?$",
+    found = {"first": re.findall(rf"{begin}{name} .* different \S+\n{begin}different, .* and words here ?(.*)(?:\n{begin}(?:other levels|both first pins .* levels here) (.*))?$",
                                  log, re.M),
              "second": re.findall(rf"{begin}once more {name} words (.*?) ?levels (.*)$", log, re.M)}
     recorder, late = aligned(brief(), pins)
@@ -426,6 +428,44 @@ def again(path):
             print(f"{what} plays, {count['equal', every]} of {count['all', every]} which differed have equal words in simulation with",
                   "all levels" if every else "first levels", "as this board heard them")
     return int(bad > 0)
+
+
+SAID = r"\[lottery\] (\w+) (\d+) (rest|mid traffic) (\w+) \w{6} (right|no name|wrong) \S+ (\d+) (\w{6}) (?:equal|different) "
+ASIDE = 600                     # plays of one device with other delays
+
+
+def aside(task):
+    """edges of both real pins on one clock which need another delay for an answer of a board, first one alone and then some by chance"""
+    row, want = task
+    case, r = lottery.made([row])[0], random.Random(f"{row}")
+    if not board.late:
+        board.late = aligned(brief(), lottery.PINS[0])[1]
+    pairs = lottery.crowded(case)
+    edges = [(clock, place) for clock in pairs for place in (0, 1)]
+    for n in range(ASIDE):
+        other = {edges[n]} if n < len(edges) else {e for e in edges if r.random() < (n % 4 + 1) / 6}
+        board.port.own = [(0, lottery.rest(case))] + [(t - board.late, v) for t, v in lottery.sent(case, lottery.PINS[0], 9999, other)]
+        got = lottery.answer(case, board.play(case, own=True))
+        if [got[k] for k in ("verdict", "words", "told")] == want:
+            return row, want, len(pairs), len(other), n + 1
+    return row, want, len(pairs), 0, ASIDE
+
+
+def crowd(path):
+    """each answer of a board which our simulation with delays of a lone edge does not give, and whether crowded edges alone explain it"""
+    rows = {key(r): r for r in lottery.rows(checks.asset("lottery.csv").decode())}
+    with open(path) as f:
+        said = re.findall(SAID, f.read())
+    odd = [(rows[tuple(k)], want) for *k, a, b, c in said for want in [[a, b, c]] if want != [rows[tuple(k)][v] for v in ("verdict", "words", "told")]]
+    print(f"{len(said) - len(odd):,} of {len(said):,} answers are equal with delays of a lone edge, {lottery.PINS[0]}")
+    missing = 0
+    with multiprocessing.Pool(os.cpu_count(), start) as pool:
+        for row, want, pairs, moved, plays in pool.imap_unordered(aside, odd):
+            missing += not moved
+            print(*key(row), "| board", *want, "| simulation", row["verdict"], row["words"], row["told"], "|", pairs, "clocks with an edge on both pins,",
+                  f"equal after {plays} plays with another delay for {moved} edges" if moved else f"not equal in {plays} plays", flush=True)
+    print(f"crowded edges alone explain {len(odd) - missing} of {len(odd)}")
+    return int(missing > 0)
 
 
 def align():
@@ -476,6 +516,8 @@ if __name__ == "__main__":
         sys.exit(whole(int(more[0]), int(more[1]), more[2] if more[2:] else lottery.PINS[0]))
     elif what == "again":
         sys.exit(again(more[0]))
+    elif what == "crowd":
+        sys.exit(crowd(more[0]))
     elif what == "table":
         table(more[0], more[1:])
     elif what == "why":
