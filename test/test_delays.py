@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """how long pins take after a clock edge, 0 on our source and real with delays of a layout, see delays.py"""
 
+import os
+import pathlib
 import random
 
 import cocotb
@@ -19,9 +21,9 @@ ARMED = """
 """
 
 
-def turn(i, name):
-    """a thread which moves one pin every 17 clocks or more, and even wires of a bus also let go"""
-    ways = "p: dz ; p: d0" if name.startswith("uio") and i % 2 == 0 else "p: dflip ; p: dflip"
+def turn(i, name, free):
+    """a thread which moves one pin every 17 clocks or more, or lets go of a wire and takes this wire again"""
+    ways = "p: dz ; p: d0" if free else "p: dflip ; p: dflip"
     return f"""
 t{i}:   wire out={name}
         mov p, {17 + i}
@@ -35,10 +37,20 @@ def bit(bus, i):
     return lambda: int(bus.value) >> i & 1
 
 
+def layout():
+    """ns from a clock edge to a fall and a rise of each pin, added up from delays of our layout"""
+    if not os.environ.get("CORNER"):
+        return {}
+    lines = [line.split(",") for line in pathlib.Path(__file__).with_name("pins.csv").read_text().split()]
+    return {(pin, level): float(t) for pin, rise, fall in lines for level, t in ((1, rise), (0, fall))}
+
+
 @cocotb.test()
-async def pins_after_a_clock(dut):
+@cocotb.parametrize(odd=[0, 1])
+async def pins_after_a_clock(dut, odd):
     c = await fresh(dut)
-    prog = asm.assemble("".join(turn(i, name) for i, name in enumerate(PINS)), "turn")
+    free = {name for name in PINS if name.startswith("uio") and int(name[-1]) % 2 == odd}
+    prog = asm.assemble("".join(turn(i, name, name in free) for i, name in enumerate(PINS)), "turn")
     await c.load(prog)
     for i in range(len(PINS)):
         await c.go(prog.labels[f"t{i}"])
@@ -46,27 +58,28 @@ async def pins_after_a_clock(dut):
     edge = get_sim_time("ps")
     lines = {}
     for i, name in enumerate(PINS):
-        at = int(name[-1])
-        if name.startswith("uo"):
-            lines["uo", i] = Line(bit(dut.uo_out, at), dut.uo_out)
-        elif i % 2:
-            lines["uio", i] = Line(bit(dut.uio_out, at), dut.uio_out)
-        else:
-            lines["uio enable", i] = Line(bit(dut.uio_oe, at), dut.uio_oe)
-    for line in lines.values():
+        bus = "uio_oe" if name in free else name[:-1] + "_out"
+        lines[f"{bus}[{name[-1]}]"] = i, Line(bit(getattr(dut, bus), int(name[-1])), getattr(dut, bus))
+    for _, line in lines.values():
         cocotb.start_soon(line.run())
     await c.cycles(1500)
-    for bus in ("uo", "uio", "uio enable"):
-        took = []
-        for (name, i), line in lines.items():
-            if name == bus:
-                times = line.times[1:]
-                assert len(times) > 40, f"{PINS[i]} moved {len(times)} times"
-                gaps = {round((b - a) / CLK_PS) for a, b in zip(times, times[1:])}
-                assert gaps == {17 + i}, f"{PINS[i]} moved after {gaps} clocks"
-                took += [(t - edge) % CLK_PS / 1000 for t in times]
-        dut._log.info(f"PINS {bus} {min(took):.2f} to {max(took):.2f} ns")
-        assert max(took) < CLK_PS / 2000, "a pin moves after half a clock"
+    want, took, off = layout(), {}, []
+    for pin, (i, line) in lines.items():
+        times = line.times[1:]
+        assert len(times) > 40, f"{pin} moved {len(times)} times"
+        gaps = {round((b - a) / CLK_PS) for a, b in zip(times[::2], times[2::2])}
+        assert gaps == {2 * (17 + i)}, f"{pin} moved after {gaps} clocks"
+        for t, level in zip(times, line.levels[1:]):
+            ns = (t - edge) % CLK_PS / 1000
+            took.setdefault(pin.split("[")[0], []).append(ns)
+            if want:
+                off.append(abs(ns - want[pin, level]))
+    for bus, ns in took.items():
+        dut._log.info(f"PINS {bus} {min(ns):.3f} to {max(ns):.3f} ns")
+        assert max(ns) < CLK_PS / 2000, "a pin moves after half a clock"
+    if want:
+        dut._log.info(f"SUMS {len(lines)} pins, {len(off)} edges at most {max(off):.3f} ns from delays of our layout added up")
+        assert max(off) < 0.05, "a delay of our layout got lost"
 
 
 @cocotb.test()
