@@ -16,10 +16,10 @@ import cases
 import readers
 
 MOST = 4096                     # entries our player holds
-FIRST = 14400                   # clocks of silence while our chip starts, then a case begins
-PULL, SLOT = 15000, 3 * 601     # clocks until a first word is out, and from each to a next one
-MORE = 12000                    # a case goes on for so many clocks after its name in simulation
-TAIL = 18000                    # and words come for so many clocks after its last level
+FIRST = 13000                   # clocks of silence while our chip starts, then a case begins
+PULL, SLOT = 15119, 3 * 601     # clocks until a first word is out, and from each to a next one
+MORE = 6000                     # a case goes on for so many clocks after its name in simulation
+TAIL = 78000                    # and words count for so many clocks after its last level
 AFRESH = [140, 141, 142]        # data words which nine.s changes
 
 Case = collections.namedtuple("Case", "row right order entries clocks sum")
