@@ -17,7 +17,6 @@ import tempfile
 
 import equal
 from equal import EVERY, TRIES, group, stop
-from logic import Logic
 
 # registers of our Hardcaml with another name in our Verilog, a wrong pair can only break a proof
 NAMES = {
@@ -89,41 +88,26 @@ def pair(gold, twin):
     twin.flops = found
 
 
-def exist(net, slots):
-    """bits of slot numbers, each with a net which is high while such a slot exists, since any other number may read any level"""
-    numbers, low = collections.defaultdict(dict), sum(1 << slot for slot in range(slots))
-    for at in net.flops.values():
-        for name in net.names[at.q]:
-            if found := re.fullmatch(r"(u_core\.(?:d|x|from)_tid)\[(\d)\]", name):
-                numbers[found[1]][int(found[2])] = at.q
-    sure = {}
-    for bits in numbers.values():
-        sure |= dict.fromkeys(bits.values(), net.add([bits[i] for i in range(4)], low))
-    return sure
-
-
-def below(net, slots):
-    """a slot number past our last slot counts as 0, since a second proof shows none comes up"""
-    numbers = collections.defaultdict(dict)
-    for at in net.flops.values():
-        for name in net.names[at.q]:
-            if found := re.fullmatch(r"(u_core\.(?:d|x|from)_tid)\[(\d)\]", name):
-                numbers[found[1]][int(found[2])] = at.q
-    for bits in numbers.values():
-        pins = []
-        for i in range(4):
-            net.last += 1
-            net.free[net.last] = net.free.pop(bits[i])
-            pins.append(net.last)
-        for i in range(4):
-            net.made[bits[i]] = pins, sum(1 << slot for slot in range(slots) if slot >> i & 1)
+def below(slots, gold, *others):
+    """a slot number past our last slot counts as 0, since a second proof shows none ever comes up"""
+    home = {name: flop for flop, at in gold.flops.items() for name in gold.names[at.q]}
+    for number in "d_tid", "x_tid", "from_tid":
+        names = [f"{home[f'u_core.{number}[{i}]']}.now" for i in range(4)]
+        for net in gold, *others:
+            pins = [net.last + i for i in range(1, 5)]
+            net.last += 4
+            for q, (name, low) in list(net.free.items()):
+                if name in names:
+                    del net.free[q]
+                    table = sum(1 << n for n in range(16) if (n < slots and n >> names.index(name) & 1) ^ low)
+                    net.made[q] = (pins, table) if 0 < table < 0xffff else ([], table & 1)
+            net.free |= {pin: (name, 0) for pin, name in zip(pins, names)}
 
 
 def compare(gold, twin, slots=16):
     """returns how many results are equal, and which of them may stay open"""
     equal.tie(gold, twin, {})
-    for net in gold, twin:
-        below(net, slots)
+    below(slots, gold, twin)
     gold.doubt()
     for side, one, other in ("Verilog", gold, twin), ("Hardcaml", twin, gold):
         if alone := one.want.keys() - other.want.keys():
@@ -146,7 +130,11 @@ def stand_in(gold, net, slots):
     """our Hardcaml takes a place our Verilog has in equal.py, and gates may give any level to a memory which is off"""
     for flop, at in net.flops.items():
         net.names[at.q] += gold.names[gold.flops[flop].q]  # a layout keeps some of these on its wires
-    sure, told = exist(net, slots), equal.told
+    tie, told = equal.tie, equal.told
+
+    def tied(*sides):
+        tie(*sides)
+        below(slots, *sides[:2])
 
     def paired(*sides):
         ends = told(*sides)
@@ -157,8 +145,7 @@ def stand_in(gold, net, slots):
                 net.sure[net.outs[name]] = net.add([net.sure.get(bit, "1"), net.outs[f"{ram}.A_MEN[0]"]], 0b1000)
         return ends
 
-    net.doubt = lambda: Logic.doubt(net, sure)
-    equal.source, equal.told = lambda _: net, paired
+    equal.source, equal.tie, equal.told = lambda _: net, tied, paired
 
 
 def count(text):
