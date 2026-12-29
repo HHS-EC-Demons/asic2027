@@ -48,7 +48,7 @@
 .word UARTS+8 2|W0 2|W1 2|W2 2|W3 WATCH|7 3|W0 3|W1 3|W2
 .word UARTS+16 3|W3 4|W0 4|W1 4|W2 4|W3 5|W0 5|W1 5|W2
 .word UARTS+24 5|W3 WATCH|8
-.word TICKS 4
+.word TICKS 8
 .equ ROUND 116          # round now heard, 0 once a name is out
 .word ROUND LAST
 .equ QUIET 117          # 0 if all wires were silent before our mark, else REST
