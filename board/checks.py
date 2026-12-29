@@ -1169,6 +1169,8 @@ def played(r):
             if w["kind"] not in first and spent + cost(w) < 4000000:
                 first[w["kind"]], spent = w, spent + cost(w)
         waves = list(first.values())
+    elif not r.real:                                    # all of these, in several simulations at once
+        waves = waves[int(os.environ.get("PART") or 0)::int(os.environ.get("PARTS") or 1)]
     score = Score()
     for w in r.rnd.sample(waves, len(waves)):
         r.fresh()

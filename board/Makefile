@@ -28,8 +28,9 @@ SRC := ram.v bench.v xc7.v $(BOARD).v $(filter-out ../src/sram_bb.v,$(wildcard .
 B := build/$(NAME)
 PACK := $(B)/bench_$(NAME).pyz
 
-# LONG=1 plays all senders and not just a few, which takes 6 minutes more
+# LONG=1 plays all senders and not just a few, a third of these in each of three simulations
 LONG ?=
+PARTS := $(if $(LONG),0 1 2)
 
 # circuit to simulate, readback comes from a finished bitstream and world from a netlist before placement
 SIM ?= readback
@@ -40,9 +41,11 @@ serial := serial,formats,rate,eeprom,flash-copy
 names := names
 nine := nine,reply
 played := played
+$(foreach p,$(PARTS),$(eval played_$(p) := played))
 digits := digits,listen,capture,jtag
 desk := loop,flash,silent,usb,ps2
-SIMS := core serial names nine played digits $(filter desk,$(WIRES))
+# longest first
+SIMS := $(if $(LONG),$(PARTS:%=played_%),played) nine core serial names digits $(filter desk,$(WIRES))
 
 # a table, and all of its raw log if a check failed
 show = s=$$?; cat $@; test $$s = 0 || cut -c 1-300 $(1); exit $$s
@@ -101,7 +104,8 @@ $(B)/world $(B)/readback: $(B)/%: $(B)/%.v sim/bram.v sim/world.cpp
 	  > $(B)/verilator.log 2>&1 || (tail -40 $(B)/verilator.log; exit 1)
 
 $(B)/%.txt: $(B)/$(SIM) build/waves.json bench.py checks.py line.py look.py sim/model.py
-	COMMIT=$(COMMIT) KHZ=$(KHZ) LONG=$(LONG) python3 -B bench.py --board $(BOARD) --model $< $(WIRES) --only $($*) \
+	COMMIT=$(COMMIT) KHZ=$(KHZ) LONG=$(LONG) PART=$(patsubst played_%,%,$(filter played_%,$*)) \
+	  PARTS=$(words $(PARTS)) python3 -B bench.py --board $(BOARD) --model $< $(WIRES) --only $($*) \
 	  --seed $(SEED) --log $(B)/$*.log > $@ 2>&1; $(call show,$(B)/$*.log)
 
 # one name is hidden from our script, which must count this miss and go on
