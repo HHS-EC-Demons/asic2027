@@ -78,7 +78,7 @@ let ram ~(build_mode : Build_mode.t) =
 module Imem = struct
   module I = struct
     type 'a t =
-      { port : 'a Port.t [@rtlmangle false]
+      { port : 'a Port.t
       ; high : 'a
       }
     [@@deriving hardcaml]
