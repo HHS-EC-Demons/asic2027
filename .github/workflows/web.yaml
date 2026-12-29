@@ -10,11 +10,20 @@ on:
     inputs:
       kinds:
         default: '["macmove"]'
+      mac:
+        description: kind of Mac
+        default: macos-26
+      site:
+        description: a page run whose built page takes a test, or none for our live one
+
+permissions:
+  actions: read
+  contents: read
 
 jobs:
   safari:
     if: ${{ !contains(inputs.kinds, 'lighthouse') }}
-    runs-on: macos-15
+    runs-on: ${{ inputs.mac || 'macos-26' }}
     timeout-minutes: 40
     strategy:
       fail-fast: false
@@ -39,6 +48,14 @@ jobs:
           time xcrun simctl openurl $id https://example.com
           sleep 30
       - run: git fetch -q --depth 1 origin dev && git checkout -q FETCH_HEAD -- $(git ls-tree --name-only FETCH_HEAD web/ | grep -E '\.(js|html|css)$') programs
+      - if: inputs.site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download ${{ inputs.site }} -n site -D built
+          ls built | head -40
+          (cd built && nohup python3 -m http.server 8129 --bind 127.0.0.1 > /dev/null 2>&1 &)
+          echo LIVE=http://127.0.0.1:8129 >> $GITHUB_ENV
       - run: node web/test/${{ startsWith(matrix.kind, 'live') && 'live' || startsWith(matrix.kind, 'lost') && 'lost' || 'why' }}.mjs ${{ matrix.kind }}
 
   lighthouse:

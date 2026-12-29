@@ -4,7 +4,7 @@ import { writeFileSync, readFileSync, existsSync } from "node:fs";
 import { createServer } from "node:http";
 
 const [kind = "livemac", home = "http://127.0.0.1:8128/"] = process.argv.slice(2), phone = kind.endsWith("phone"), PORT = phone ? 4723 : 4724;
-const LIVE = "https://hhs-ec-demons.github.io/asic2027";
+const LIVE = process.env.LIVE ?? "https://hhs-ec-demons.github.io/asic2027"; // or a built page which is not live yet
 // writes down each step of a start and each fault
 const HOOK = `<script>{
   const was = [], say = (...a) => was.push(Math.round(performance.now()) + " " + a.join(" "));
