@@ -50,15 +50,12 @@ async def first_read_without_an_answer(dut):
 async def first_word_on_tape(dut):
     """a first mark writes four levels and clocks since our reset"""
     c = await fresh(dut)
-    await c.load(asm.assemble("mark ui0\n pin uo1, low\n halt\n"))
+    await c.load(asm.assemble("mark ui0\n mov y, now\n push 1, y\n halt\n"))
     await again(c)
-    going, n = cocotb.start_soon(c.go(0)), 0
-    while c.uo(1):
-        await c.cycles(1)
-        n += 1
-    await going
-    # our chip leaves reset 2 clocks late, and a pin moves 3 clocks after a mark just before it
-    assert await c.read(0x200) == [0xF000 | n - 5]
+    await c.go(0)
+    [now] = await c.pull(1, 1)
+    # our next instruction reads a time one clock later
+    assert await c.read(0x200) == [0xF000 | now - 1]
 
 
 @cocotb.test()
