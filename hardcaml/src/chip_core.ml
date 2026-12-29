@@ -49,6 +49,39 @@ module Memory = struct
   [@@deriving hardcaml]
 end
 
+(* 8 queues of 16 words in data memory, with any thread or our host at either end *)
+module Queues = struct
+  type t =
+    { pushed : Always.Variable.t list
+    ; pulled : Always.Variable.t list
+    }
+
+  let create scope spec =
+    let counts () = List.init 8 ~f:(fun _ -> Always.Variable.reg spec ~width:5) in
+    let%hw_var_list pushed = counts () in
+    let%hw_var_list pulled = counts () in
+    { pushed; pulled }
+  ;;
+
+  let words t = List.map2_exn t.pushed t.pulled ~f:(fun a b -> a.value -: b.value)
+  let has_words t = List.map (words t) ~f:any_bit_set
+  let has_room t = List.map (words t) ~f:(fun count -> ~:(msb count))
+
+  let address t ~queue ~push =
+    let place counts = mux queue (List.map counts ~f:Always.Variable.value) in
+    concat_msb [ of_string "01"; queue; lsbs (mux2 push (place t.pushed) (place t.pulled)) ]
+  ;;
+
+  let advance t ({ pushed; pulled; queue } : _ Thread.Queue_event.t) =
+    let advance_each counts ~valid =
+      List.mapi counts ~f:(fun index count ->
+        Always.(when_ (valid &: (queue ==:. index)) [ incr count ]))
+    in
+    Always.proc
+      (advance_each t.pushed ~valid:pushed @ advance_each t.pulled ~valid:pulled)
+  ;;
+end
+
 (* next slot after [last], going round *)
 let round_robin slots ~last ~default =
   let lowest slots ~default =
@@ -369,12 +402,9 @@ module Make (Config : Config.S) = struct
     let io_is = Isa.Io_state.Of_signal.is self.context.line.io_state in
     let queue = sel_bottom system.address ~width:3 in
     let own_page = instruction.:(9) in
-    (* queues, 8 of 16 words, any thread or host at either end *)
-    let%hw_var_list pushed = List.init 8 ~f:(fun _ -> reg ~width:5) in
-    let%hw_var_list pulled = List.init 8 ~f:(fun _ -> reg ~width:5) in
-    let waiting = List.map2_exn pushed pulled ~f:(fun a b -> a.value -: b.value) in
-    let has_words = List.map waiting ~f:any_bit_set in
-    let has_room = List.map waiting ~f:(fun count -> ~:(msb count)) in
+    let queues = Queues.create scope spec in
+    let has_words = Queues.has_words queues in
+    let has_room = Queues.has_room queues in
     (* free slots *)
     let%hw_var spare = reg ~width:5 in
     let%hw_var took = reg ~width:1 in
@@ -541,13 +571,14 @@ module Make (Config : Config.S) = struct
     let host_queue = sel_bottom host.id ~width:3 in
     let host_pushes = host_goes &: host.push &: mux host_queue has_room in
     let host_pulls = host_goes &: host.pull &: mux host_queue has_words in
-    let push = pushes |: host_pushes in
-    let pull = pulls |: host_pulls in
-    let queue_now = mux2 uses_memory queue host_queue in
+    let queue_now =
+      { Thread.Queue_event.pushed = pushes |: host_pushes
+      ; pulled = pulls |: host_pulls
+      ; queue = mux2 uses_memory queue host_queue
+      }
+    in
     let queue_address =
-      let place pointers = mux queue_now (List.map pointers ~f:Variable.value) in
-      let place = mux2 push (place pushed) (place pulled) in
-      concat_msb [ of_string "01"; queue_now; lsbs place ]
+      Queues.address queues ~queue:queue_now.queue ~push:queue_now.pushed
     in
     let thread_address =
       let sum = sel_bottom b ~width:9 +: sel_bottom compute.number ~width:9 in
@@ -569,19 +600,11 @@ module Make (Config : Config.S) = struct
     let%hw.Thread.Queue_event.Of_always queue_event =
       Thread.Queue_event.Of_always.reg spec
     in
-    let advance pointers ~valid =
-      List.mapi pointers ~f:(fun queue pointer ->
-        when_ (valid &: (queue_now ==:. queue)) [ incr pointer ])
-      |> proc
-    in
     compile
       [ now <-- now.value +:. 1
       ; host_waits <-- (host_memory &: uses_memory)
-      ; Thread.Queue_event.Of_always.assign
-          queue_event
-          { pushed = push; pulled = pull; queue = queue_now }
-      ; advance pushed ~valid:push
-      ; advance pulled ~valid:pull
+      ; Thread.Queue_event.Of_always.assign queue_event queue_now
+      ; Queues.advance queues queue_now
       ; polys
         <-- (split_lsb polys.value ~part_width:16
              |> List.mapi ~f:(fun half old ->
