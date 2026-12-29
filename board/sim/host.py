@@ -398,7 +398,8 @@ def fake(fd, board, commit, seen, khz=30000, lose=()):
             data = data[os.write(fd, data):]
 
     threading.Thread(target=take, daemon=True).start()
-    status = [0, 0, 0, 0xFF00, 0, 0x2027, 0]
+    tape = [0xFFFF, *[0x0028, 0xF028] * 100]        # as if all of four wires went down and up at once
+    status = [0, 0, 0, 0xFF00, 0, 0x2027, len(tape)]
     while True:
         try:
             c = get(1)
@@ -424,8 +425,9 @@ def fake(fd, board, commit, seen, khz=30000, lose=()):
                 give(c)
             elif c == b"S":
                 frame = get(int.from_bytes(get(2), "big"))
-                words = b"".join(b"\1" + w.to_bytes(2, "big") for w in status)
-                give(((b"\0" + words) if frame[0] == 0x80 else b"").ljust(len(frame), b"\0")[:len(frame)])
+                head, words = {0x80: (1, status), 0x30: (3, tape)}.get(frame[0], (0, []))
+                told = bytes(head) + b"".join(b"\1" + w.to_bytes(2, "big") for w in words)
+                give(told.ljust(len(frame), b"\0")[:len(frame)])
         except OSError:
             return
 
