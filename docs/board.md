@@ -220,13 +220,37 @@ All 8,640 devices take 5.55 minutes on a serial line at 1 Mbaud, which is 1,558 
 | stopped | our compiler names a limit in place of a program |
 | wrong | anything else |
 
-This check passes only if each verdict, its levels and a sum of both programs are as in our simulation, where a same script played all 1,000 protocols on Verilog source, and if no wire was driven apart. A first complete run on hardware counts, and all misses get published. A protocol plays again without a count if our serial line loses bytes, and more than 20 times fail this check. At most ten protocols with wrong words or levels play once more at an end, but only first verdicts count. With `--draw` and a public number of another round, this check plays 1,000 other protocols which no simulation has played before, and then passes only if none has wrong words or levels.
+This check passes only if each verdict, its levels and a sum of both programs are as in our simulation, where a same script played all 1,000 protocols on Verilog source, and if no wire was driven apart. A first complete run on hardware counts, and all misses get published. A protocol plays again without a count if our serial line loses bytes, and more than 20 times fail this check. At most ten protocols with wrong words or levels play once more at an end, but only first verdicts count.
 
 Both programs come from one compiler, so both chips could agree on a same mistake, and only levels would show this. So `frames.py` also reads each exchange with two copies of a description, each with one wrong detail such as an order of bits, a rate or a check, and our log counts how many of these mistakes `frames.py` notices.
 
 Time left goes to damaged messages in protocols whose frames all have a check. Our bridge turns one data wire for as long as one bit at a random moment, and our log tells whether both chips noticed and whether a next exchange was right. A short check misses some mistakes, 1 of 8 with 3 bits, so a wrong word here is counted but fails nothing.
 
 This check has limits. Both chips sit in one FPGA, so no pad, no cable and no noise from outside takes part, and both clocks come from one part, so their ratio never drifts. Four exchanges for each protocol may hide a rare fault. We wrote a generator of these protocols, our compiler and `frames.py`, and both of these share a parser of descriptions, so a rule which all read in one wrong way would pass.
+
+## A blind draw for two of our chips
+
+Simulation has already played these 1,000 protocols, so with `--draw` this check goes on with 1,000 others which nobody has seen. We pushed these rules on December 29, 2026, before a lottery number behind this draw existed.
+
+| Part | Rule |
+|---|---|
+| Lottery | [drand](https://drand.love) quicknet, round 35269012, due December 30, 2026, 06:00:00 UTC |
+| Protocols | all 1,000 which [`draw.py`](../invented/draw.py) makes from randomness of this round, in order from 0 to 999 |
+| Frozen | one packed file holds chip, compiler, generator and script, and its sha256 gets into this table before this round is out |
+| Simulation | neither simulation nor compiler gets this number before a real board plays, and afterwards simulation plays all 1,000 too |
+| Order | our old 1,000 come first, then this draw, then damaged messages, and if a visit is too short it loses damaged messages and then highest numbers |
+| Tries | a first run on hardware in which a protocol of this draw plays is our only one, and we publish its log whatever comes out |
+
+| Count | Meaning |
+|---|---|
+| works | all words of all four exchanges are right on both sides, as above |
+| stopped | our compiler names a limit in place of a program, and our log holds this limit |
+| wrong | anything else, also an error of our own script |
+| not reached | our run ended before this protocol had a verdict |
+
+These four counts make 1,000, only first verdicts count, and levels have a count of their own as above. Our old 1,000 and this draw each have a table, and no number adds one to another. `pair` passes only if our old 1,000 end as in simulation, and if this draw has no wrong protocol, no wrong levels, no wire driven apart and none which was not reached.
+
+Afterwards simulation plays this draw from the same file, and we publish each protocol whose verdict, levels or programs differ between hardware and simulation, with a reason where we find one.
 
 ## Runs on hardware
 
