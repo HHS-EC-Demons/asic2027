@@ -60,7 +60,4 @@ module O : sig
   [@@deriving hardcaml]
 end
 
-val hierarchical
-  :  build_mode:Build_mode.t
-  -> Scope.t
-  -> Interface.Create_fn(I)(O).t
+val hierarchical : build_mode:Build_mode.t -> Scope.t -> Interface.Create_fn(I)(O).t

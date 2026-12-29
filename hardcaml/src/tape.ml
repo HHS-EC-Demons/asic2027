@@ -129,9 +129,7 @@ let create ~build_mode scope (i : _ I.t) : _ O.t =
   let plays = ~:(live.value) &: ~:(i.hold) &: (~:behind |: ready.value) in
   let step = binary_to_onehot pace.value in
   let next = Change.Of_signal.unpack next_change.value in
-  let left =
-    ue (mux2 behind (Change.clocks next) clocks.value) -: ue play.clocks.value
-  in
+  let left = ue (mux2 behind (Change.clocks next) clocks.value) -: ue play.clocks.value in
   let ends = left <=+ uextend step ~width:18 in
   let catches_up = plays &: ends &: ~:behind in
   let still = i.back |: stops in
@@ -143,7 +141,8 @@ let create ~build_mode scope (i : _ I.t) : _ O.t =
     @@ mux2 plays (played +: uextend catches_up ~width:8) (zero 8)
   in
   let turns_to_other_wires =
-    (starts &: (live.value |: catches_up))
+    starts
+    &: (live.value |: catches_up)
     |: (plays &: ends &: behind &: turns.value &: (play.word.value ==: first.value))
   in
   let marked_moment =
@@ -165,8 +164,7 @@ let create ~build_mode scope (i : _ I.t) : _ O.t =
       ; before = mux2 i.heard heard.before last_levels.value
       }
     in
-    Moment.Of_signal.(
-      mux2 starts start @@ mux2 (i.heard &: ~:(live.value)) heard real)
+    Moment.Of_signal.(mux2 starts start @@ mux2 (i.heard &: ~:(live.value)) heard real)
   in
   let ack = i.host.request &: ~:record &: ~:fetch in
   let memory =
@@ -230,10 +228,7 @@ let create ~build_mode scope (i : _ I.t) : _ O.t =
                    [ play.clocks <--. 0
                    ; if_
                        behind
-                       [ incr play.word
-                       ; play.levels <-- next.levels
-                       ; ready <-- gnd
-                       ]
+                       [ incr play.word; play.levels <-- next.levels; ready <-- gnd ]
                        [ live <-- vdd ]
                    ]
                ]

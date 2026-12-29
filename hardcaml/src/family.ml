@@ -34,18 +34,14 @@ module Make (Config : Config.S) = struct
 
   (* adds in halves to stay fast *)
   let rec running_sums = function
-    | [] | [ _ ] as done_ -> done_
+    | ([] | [ _ ]) as done_ -> done_
     | counts ->
-      let #(low, high) =
-        List.split_n counts (Int.floor_pow2 (List.length counts - 1))
-      in
+      let #(low, high) = List.split_n counts (Int.floor_pow2 (List.length counts - 1)) in
       let low = running_sums low in
       low @ List.map (running_sums high) ~f:(( +: ) (List.last_exn low))
   ;;
 
-  let create
-    (_ : Scope.t)
-    ({ alive; roots; refute; cut; cut_id; stop; copies } : _ I.t)
+  let create (_ : Scope.t) ({ alive; roots; refute; cut; cut_id; stop; copies } : _ I.t)
     : _ O.t
     =
     let others slot = List.init slots ~f:Fn.id |> List.filter ~f:(( <> ) slot) in
@@ -69,7 +65,8 @@ module Make (Config : Config.S) = struct
         let outlives rival = if rival < slot then vdd else stands rival in
         let cuts rival = cut &: (cut_id ==:. rival) &: stands rival in
         alive.:(slot)
-        &: ((refute.:(slot) &: any_rival ~of_:slot ~f:outlives)
+        &: (refute.:(slot)
+            &: any_rival ~of_:slot ~f:outlives
             |: any_rival ~of_:slot ~f:cuts
             |: stop.:(slot)))
     in
@@ -81,19 +78,16 @@ module Make (Config : Config.S) = struct
       in
       priority_select_with_default
         (List.init slots ~f:(fun root ->
-           { With_valid.valid = ~:(used.:(root))
-           ; value = of_unsigned_int ~width:4 root
-           }))
+           { With_valid.valid = ~:(used.:(root)); value = of_unsigned_int ~width:4 root }))
         ~default:(zero 4)
     in
-    let free_so_far =
-      running_sums (List.map (bits_lsb ~:alive) ~f:(uextend ~width:5))
-    in
+    let free_so_far = running_sums (List.map (bits_lsb ~:alive) ~f:(uextend ~width:5)) in
     { die
     ; solo
     ; new_root
     ; free = List.last_exn free_so_far
-    ; chosen = ~:alive &: concat_lsb (List.map free_so_far ~f:(fun count -> count <: copies))
+    ; chosen =
+        ~:alive &: concat_lsb (List.map free_so_far ~f:(fun count -> count <: copies))
     ; number = List.map free_so_far ~f:(sel_bottom ~width:4)
     }
   ;;

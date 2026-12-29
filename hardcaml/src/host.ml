@@ -91,9 +91,7 @@ module Command = struct
   ;;
 
   let is_read command =
-    Util.any_of
-      (Of_signal.is command)
-      [ Read_data; Pull; Read_status; Read_registers ]
+    Util.any_of (Of_signal.is command) [ Read_data; Pull; Read_status; Read_registers ]
   ;;
 end
 
@@ -159,8 +157,7 @@ let create scope ({ clocking; sck; cs_n; mosi; answer; status } : _ I.t) : _ O.t
     ; request.write <-- gnd (* a last word for tape found no free clock *)
     ; Phase.Of_always.assign
         phase
-        Phase.Of_signal.(
-          mux2 (Command.has_address next) (of_enum Address) (of_enum Data))
+        Phase.Of_signal.(mux2 (Command.has_address next) (of_enum Address) (of_enum Data))
     ]
   in
   let take_address =
@@ -179,7 +176,7 @@ let create scope ({ clocking; sck; cs_n; mosi; answer; status } : _ I.t) : _ O.t
         (is_now Read_status)
         [ to_send <-- status_word status ~address:request.address.value
         ; good <-- vdd (* an irq raised right now stays for a next read *)
-        ; request.clear_irq <-- ((request.address.value.:[2, 0] ==:. 4) &: status.irq)
+        ; request.clear_irq <-- (request.address.value.:[2, 0] ==:. 4 &: status.irq)
         ]
     ]
   in

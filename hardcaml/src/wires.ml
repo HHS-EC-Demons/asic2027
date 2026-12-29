@@ -50,7 +50,7 @@ module Make (Config : Config.S) = struct
     (* last write wins, writes on one clock combine *)
     let register f ~reset_to =
       let raised = named_by f in
-      reg_fb spec ~reset_to ~width:count ~f:(fun now -> (now &: ~:written) |: raised)
+      reg_fb spec ~reset_to ~width:count ~f:(fun now -> now &: ~:written |: raised)
     in
     let%hw level = register (fun write -> write.level) ~reset_to:(Bits.ones count) in
     let%hw drive = register (fun write -> write.drive) ~reset_to:(Bits.zero count) in

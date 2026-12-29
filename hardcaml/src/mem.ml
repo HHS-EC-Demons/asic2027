@@ -58,10 +58,7 @@ let model ~halves ({ clk; enable; write; address; data } : _ Port.t) =
            }
         |]
       ~read_ports:
-        [| { read_clock = clk
-           ; read_address = address
-           ; read_enable = enable &: ~:write
-           }
+        [| { read_clock = clk; read_address = address; read_enable = enable &: ~:write }
         |]
       ()
     |> Array.to_list

@@ -30,10 +30,7 @@ module Imem : sig
     type 'a t = { q : 'a } [@@deriving hardcaml]
   end
 
-  val hierarchical
-    :  build_mode:Build_mode.t
-    -> Scope.t
-    -> Interface.Create_fn(I)(O).t
+  val hierarchical : build_mode:Build_mode.t -> Scope.t -> Interface.Create_fn(I)(O).t
 end
 
 (** Data words of 16 bits. *)
