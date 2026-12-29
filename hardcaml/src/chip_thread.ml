@@ -146,9 +146,7 @@ module O = struct
   [@@deriving hardcaml]
 end
 
-let is_edge trigger =
-  Util.any_of (Isa.Trigger.Of_signal.is trigger) [ Rise; Fall; Edge ]
-;;
+let is_edge trigger = Util.any_of (Isa.Trigger.Of_signal.is trigger) [ Rise; Fall; Edge ]
 
 let puts (event : _ Isa.Event.t) =
   Util.any_of (Isa.Data_action.Of_signal.is event.data) [ Put; Put_inverse ]
@@ -216,16 +214,14 @@ let create ~id scope (i : _ I.t) : _ O.t =
   let ck_edge =
     (* no edge is one which only comes from other wires of tape *)
     let other_wires = on_tape pins.clock &: i.step.other &: ~:(seen.value) in
-    (ck <>: ck_before) &: ~:other_wires
+    ck <>: ck_before &: ~:other_wires
   in
   (* trigger *)
   let a = Isa.Event.Of_signal.unpack event_a.value in
   let b = Isa.Event.Of_signal.unpack event_b.value in
   let has_b = ~:(Isa.Trigger.Of_signal.is b.trigger Unset) in
   let event = Isa.Event.Of_signal.mux2 on_b.value b a in
-  let trigger =
-    Isa.Trigger.Of_signal.(mux2 at_once.value (of_enum Now) event.trigger)
-  in
+  let trigger = Isa.Trigger.Of_signal.(mux2 at_once.value (of_enum Now) event.trigger) in
   let on_edge = is_edge trigger in
   let on_high = Isa.Trigger.Of_signal.is trigger High in
   let on_time = Util.any_of (Isa.Trigger.Of_signal.is trigger) [ P; Q ] in
@@ -251,7 +247,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
       ; Rise, ck_edge &: ck
       ; Fall, ck_edge &: ~:ck
       ; Edge, ck_edge
-      ; High, (ck &: is_due) |: passed
+      ; High, ck &: is_due |: passed
       ]
   in
   (* edges read data from one clock earlier, before its sender can change *)
@@ -274,7 +270,8 @@ let create ~id scope (i : _ I.t) : _ O.t =
   let stuffed_bit = mode.same &: ~:(line.last_bit) in
   let bit_out =
     let bit = mux index (bits_lsb shift.value) in
-    mux2 again
+    mux2
+      again
       (mux2 stuffed.value line.last_bit bit)
       (mux2 (owes &: (sends |: receives)) stuffed_bit bit)
   in
@@ -313,12 +310,10 @@ let create ~id scope (i : _ I.t) : _ O.t =
   let limited = mode.limit &: on_edge in
   (* a deadline is over, so no edge counts *)
   let stale = limited &: is_overdue in
-  let misses = (limited &: is_due &: ~:fires) |: stale in
+  let misses = limited &: is_due &: ~:fires |: stale in
   (* same on an edge must hold all the way there *)
   let moved =
-    on_edge
-    &: Isa.Claim.Of_signal.is event.claim Is_same
-    &: (level <>: line.last_get)
+    on_edge &: Isa.Claim.Of_signal.is event.claim Is_same &: (level <>: line.last_get)
   in
   let port_fails = run.value &: (guarded |: misses |: moved |: (fires &: claim_fails)) in
   let goes = run.value &: fires &: ~:claim_fails &: ~:guarded &: ~:stale in
@@ -335,13 +330,10 @@ let create ~id scope (i : _ I.t) : _ O.t =
   let ends = word_ends &: ~:(stream.value &: (~:sends |: io_is Out)) in
   let starts = execute.valid &: execute.starts in
   (* count from last event, or up to a next one while running *)
-  let edge_moves_event =
-    run.value &: mode.sync &: on_time &: ck_edge &: ~:fires
-  in
+  let edge_moves_event = run.value &: mode.sync &: on_time &: ck_edge &: ~:fires in
   let high_starts_again = run.value &: on_high &: ~:ck &: ~:passed in
   let next =
-    starts
-    |: (~:port_fails &: ((goes &: ~:ends) |: edge_moves_event |: high_starts_again))
+    starts |: (~:port_fails &: (goes &: ~:ends |: edge_moves_event |: high_starts_again))
   in
   let event_now = next |: port_fails |: goes in
   let delay =
@@ -353,9 +345,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
           (mux2 round_ends a.trigger b.trigger))
     in
     let after = Isa.Trigger.Of_signal.is next_trigger in
-    let p =
-      high_starts_again |: (~:edge_moves_event &: Util.any_of after [ P; High ])
-    in
+    let p = high_starts_again |: (~:edge_moves_event &: Util.any_of after [ P; High ]) in
     let q =
       edge_moves_event
       |: (~:high_starts_again &: (after Q |: (mode.limit &: is_edge next_trigger)))
@@ -374,8 +364,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
     (* a step of play ends at a change, so its last clock is where high begins to count *)
     let in_tape_time = mode.tape &: ~:(high_starts_again &: ~:port_fails) in
     let clocks =
-      mux2 (is_far &: ~:event_now) (zero 8)
-      @@ mux2 in_tape_time i.step.clocks (one 8)
+      mux2 (is_far &: ~:event_now) (zero 8) @@ mux2 in_tape_time i.step.clocks (one 8)
     in
     let lag = fill.value &: i.fill_lag &: ~:is_far in
     mux2 clears (zero 17) now.since
@@ -387,9 +376,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
   let data_action = Isa.Data_action.Of_signal.is event.data in
   let clock_action = Isa.Clock_action.Of_signal.is event.clock in
   let drives_data = goes &: ~:(data_action Nothing) in
-  let drives_clock =
-    goes &: (~:(clock_action Nothing) |: (mode.diff &: drives_data))
-  in
+  let drives_clock = goes &: (~:(clock_action Nothing) |: (mode.diff &: drives_data)) in
   let new_level =
     let coded bit = mux2 mode.nrzi (line_out ==: bit) bit in
     Isa.Data_action.Of_signal.match_
@@ -457,23 +444,24 @@ let create ~id scope (i : _ I.t) : _ O.t =
       ; Unsent, io_is Empty |: (io_is In &: ~:(run.value)) |: port_failed.value
       ; Alone, mux2 (lsb detail.value) i.act i.solo
         (* look once more after a failed stream *)
-      ; Queue_empty, (i.queue.pushed &: is_ours) |: (port_failed.value &: stream.value)
+      ; Queue_empty, i.queue.pushed &: is_ours |: (port_failed.value &: stream.value)
       ; Queue_full, i.queue.pulled &: is_ours
       ; Slot, i.freed
       ]
   in
   (* tape time runs only while a listener listens, or waits for others *)
   let hold =
-    let is_busy = ~:(run.value) &: Util.any_of blocked_on [ Nothing; Port; Word; Unsent ] in
+    let is_busy =
+      ~:(run.value) &: Util.any_of blocked_on [ Nothing; Port; Word; Unsent ]
+    in
     let holds_word = stream.value &: io_is In &: blocked_on Nothing in
-    (alive.value |: fill.value)
+    alive.value
+    |: fill.value
     &: mode.tape
     &: (is_busy |: holds_word |: blocked_on Queue_full)
   in
   let clear variables = proc (List.map variables ~f:(fun v -> v <-- gnd)) in
-  let block_on reason =
-    Block.Of_always.assign blocked (Block.Of_signal.of_enum reason)
-  in
+  let block_on reason = Block.Of_always.assign blocked (Block.Of_signal.of_enum reason) in
   let set_io state =
     Isa.Io_state.(Of_always.assign context.line.io_state (Of_signal.of_enum state))
   in
@@ -490,8 +478,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
     ; context.guard <--. 0
     ; context.since <--. 0
     ; Line.Of_always.assign context.line (Line.Of_signal.zero ())
-    ; seen
-      <-- (i.load.seen &: ~:(i.load.fresh) &: ~:(i.step.moves) &: ~:(i.rewind))
+    ; seen <-- (i.load.seen &: ~:(i.load.fresh) &: ~:(i.step.moves) &: ~:(i.rewind))
     ]
   in
   let writes target =
@@ -521,7 +508,13 @@ let create ~id scope (i : _ I.t) : _ O.t =
     ]
   in
   let start_burst =
-    let { Isa.Burst.first; second; rounds = count; stream = streams; at_once = no_wait; _ }
+    let { Isa.Burst.first
+        ; second
+        ; rounds = count
+        ; stream = streams
+        ; at_once = no_wait
+        ; _
+        }
       =
       execute.burst
     in
@@ -529,7 +522,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
     ; stream <-- streams
     ; at_once <-- no_wait
     ; rounds <-- count
-    ; left <-- (ue count +:. 1)
+    ; left <-- ue count +:. 1
     ; event_a <-- Isa.Event.Of_signal.pack first
     ; event_b <-- Isa.Event.Of_signal.pack second
     ; clear [ on_b; stuffed ]
@@ -549,7 +542,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
     ; when_
         word_ends
         [ when_ ends [ run <-- gnd ]
-        ; left <-- (ue rounds.value +:. 1)
+        ; left <-- ue rounds.value +:. 1
         ; shift <-- next_word
         ; if_ receives [ context.io <-- received; set_io In ]
           @@ elif (io_is Out) [ set_io Empty ] []
@@ -557,9 +550,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
     ]
   in
   let run_burst =
-    [ if_ starts start_burst
-      @@ elif port_fails [ run <-- gnd ]
-      @@ elif goes fire []
+    [ if_ starts start_burst @@ elif port_fails [ run <-- gnd ] @@ elif goes fire []
       (* an event on this clock still counts its bit *)
     ; when_ (execute.valid &: execute.idle) [ run <-- gnd; set_io Empty ]
     ; when_ (edge_moves_event &: ~:port_fails) [ on_b <-- has_b ]
@@ -569,24 +560,21 @@ let create ~id scope (i : _ I.t) : _ O.t =
     ; context.line.clock_drive <-- clock.drive
     ; when_ data.valid [ context.line.data_sent <-- data.level ]
     ; context.line.data_pending
-      <-- ((line.data_pending |: drives_data) &: ~:(i.act) &: ~:fell)
+      <-- (line.data_pending |: drives_data &: ~:(i.act) &: ~:fell)
     ; context.line.clock_pending
-      <-- ((line.clock_pending |: drives_clock) &: ~:(i.act) &: ~:fell)
+      <-- (line.clock_pending |: drives_clock &: ~:(i.act) &: ~:fell)
     ; when_ (writes Mode) [ context.line.equal_bits <--. 0 ]
     ]
   in
   let is_late =
     let fires_late =
       (* even if its claim fails *)
-      run.value
-      &: fires
-      &: ~:guarded
-      &: on_time
-      &: ~:(mode.tape)
-      &: any_bit_set now.since
+      run.value &: fires &: ~:guarded &: on_time &: ~:(mode.tape) &: any_bit_set now.since
     in
     let word_lost =
-      (delivers &: io_is In &: ~:(execute.valid &: execute.takes_io))
+      delivers
+      &: io_is In
+      &: ~:(execute.valid &: execute.takes_io)
       |: (writes Io &: (delivers |: (io_is In &: ~:(write_back.over))))
     in
     fires_late |: word_lost
@@ -645,14 +633,17 @@ let create ~id scope (i : _ I.t) : _ O.t =
            [ [ last_in <-- data_in
              ; last_ck <-- ck
              ; rewired <-- (writes Pins |: writes Mode)
-             ; seen <-- mux2 i.rewind run.value (~:(i.step.moves) &: (seen.value |: run.value))
+             ; seen
+               <-- mux2 i.rewind run.value (~:(i.step.moves) &: (seen.value |: run.value))
              ; context.since <-- since
              ]
            ; write_registers
            ; run_burst
            ; flow
            ; [ fill_rest
-             ; when_ (i.die |: (execute.valid &: execute.halt)) [ clear [ alive; fill; run ] ]
+             ; when_
+                 (i.die |: (execute.valid &: execute.halt))
+                 [ clear [ alive; fill; run ] ]
              ]
            ]
     ];
