@@ -101,8 +101,12 @@
     if (held_up & alive[held_tid]) copies_stop_tape : assert (hold[held_tid]);
 
   // ---- a host gets data memory within 3 clocks ----
+  reg host_waits;  // our own, as a property on `h_waits` alone holds for a chip which forgets a host
   reg [1:0] waited;
-  always @(posedge clk) waited <= {waited[0] & past, h_waits & rst_n};
+  always @(posedge clk) begin
+    host_waits <= rst_n & h_data & x_mem;
+    waited <= {waited[0] & past, host_waits & rst_n};
+  end
   always @* if (past & rst_n & waited[1]) host_gets_memory : assert (~x_mem);
 
   // ---- a ready thread gets its turn after at most N - 1 others, as no turn goes past one ----
@@ -124,7 +128,7 @@
 
   // ---- and turns come on every other clock at least, unless a host needs one ----
   reg gave;
-  wire lets = s_any & ~h_imem & ~h_reg & ~h_waits;
+  wire lets = s_any & ~h_imem & ~h_reg & ~host_waits;
   always @(posedge clk) gave <= rst_n & lets & ~s_go;
   always @* if (past & rst_n & gave & lets) turns_go_on : assert (s_go);
 
@@ -222,6 +226,7 @@
       if (fill[b]) begin
         copy_is_not_written : assert (~((m_v | m_yv) & ~m_copy & m_tid == b));
         copy_shares_time : assert (taped[b] == taped[from_tid]);
+        copy_saw_as_much : assert (seen[b] == seen[from_tid]);
         if (~from_spawn) copy_shares_root : assert (roots[b*4+:4] == roots[from_tid*4+:4]);
       end
   end
