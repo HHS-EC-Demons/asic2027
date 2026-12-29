@@ -108,3 +108,129 @@ static void access(u32 m) {
   const V we = value[b.we], re = value[b.re];
   V other = (en ^ healthy(en)) | (we ^ healthy(we)) | (re ^ healthy(re));
   u32 at = 0;
+  for (u32 i = 0; i < 9; i++) {
+    const V v = value[b.at[i]];
+    other |= v ^ healthy(v);
+    at |= u32(v[0] & 1) << i;
+  }
+  const V same = healthy(en) & ~other;
+  V* word = &memory[m][at * 32];
+  if (any(same)) {
+    if (we[0] & 1) for (u32 i = 0; i < 32; i++) {
+      const V mask = same & value[b.mask[i]];
+      word[i] = (word[i] & ~mask) | (value[b.din[i]] & mask);
+    }
+    if (re[0] & 1) for (u32 i = 0; i < 32; i++) next_[m][i] = (next_[m][i] & ~same) | (word[i] & same);
+  }
+  each(en & ~same, [&](u32 copy) {
+    const V one = only(copy);
+    u32 own = 0;
+    for (u32 i = 0; i < 9; i++) own |= u32(in(value[b.at[i]], copy)) << i;
+    V* w = &memory[m][own * 32];
+    if (in(we, copy)) for (u32 i = 0; i < 32; i++) {
+      const V mask = one & value[b.mask[i]];
+      w[i] = (w[i] & ~mask) | (value[b.din[i]] & mask);
+    }
+    if (in(re, copy)) for (u32 i = 0; i < 32; i++) next_[m][i] = (next_[m][i] & ~one) | (w[i] & one);
+  });
+}
+
+struct Change { u32 flop; V to; };
+static std::vector<Change> changes;
+static std::vector<u32> resets;
+
+static void edge() {
+  open_[0] = ones;
+  for (u32 g = 1; g < gates.size(); g++) open_[g] = value[gates[g].enable] & open_[gates[g].above];
+  V quiet = ones;
+  for (u32 net : resets) quiet &= value[net];
+  const bool clear = any(~quiet);
+  changes.clear();
+  for (u32 l = 0; l + 1 < first.size(); l++) {
+    const V open = open_[gate_of[l]] & ~dead[l];
+    if (!clear && !any(open)) continue;
+    for (u32 i = first[l]; i < first[l + 1]; i++) {
+      const Flop& f = flops[i];
+      V to = (value[f.d] & open) | (state[i] & ~open);
+      if (clear) to &= value[f.reset];
+      if (any(to ^ state[i])) changes.push_back({i, to});
+    }
+  }
+  for (u32 m = 0; m < blocks.size(); m++) access(m);
+  for (const Change& c : changes) {
+    state[c.flop] = c.to;
+    set(flops[c.flop].q, c.to);
+    set(flops[c.flop].n, ~c.to);
+  }
+  for (u32 m = 0; m < blocks.size(); m++) for (u32 i = 0; i < 32; i++) set(blocks[m].dout[i], next_[m][i]);
+}
+
+// ---- pins, uio is pulled or driven from outside where a copy does not drive
+static u32 inputs = 0xff << 8;                        // ui_in, levels outside on uio, then rst_n
+static V uio(u32 i) {
+  const V level = value[pins[26 + i]], drives = value[pins[34 + i]];
+  return (level & drives) | (all(inputs >> (8 + i) & 1) & ~drives);
+}
+
+static void apply() {
+  for (u32 i = 0; i < 8; i++) set(pins[i], all(inputs >> i & 1)), set(pins[8 + i], uio(i));
+  set(pins[16], all(inputs >> 16 & 1));
+  set(pins[17], ones);
+}
+
+static void tick() {
+  apply();
+  settle();
+  edge();
+  settle();
+  ticks++;
+}
+
+// ---- faults, copy n + 1 has fault n
+struct Fault { u32 net, level; };
+static std::vector<Fault> faults;
+
+static void plant() {
+  low.assign(nets + 1, zero), high.assign(nets + 1, zero), faulty.assign(nets + 1, 0);
+  for (u32 i = 0; i < faults.size(); i++) {
+    if (!in(live, i + 1)) continue;
+    (faults[i].level ? high : low)[faults[i].net] |= only(i + 1);
+    faulty[faults[i].net] = 1;
+  }
+  dead.assign(first.size() - 1, zero);
+  for (const Up& up : ups) dead[up.leaf] |= low[up.net] | high[up.net];
+}
+
+static void power_up() {                              // registers and memories hold anything, same in all copies
+  std::mt19937 dice(2027);
+  const auto coin = [&] { return all(dice() >> 13 & 1); };
+  value.assign(nets + 1, zero), state.assign(flops.size(), zero);
+  open_.assign(gates.size(), zero), queued.assign(cells.size(), 0);
+  for (auto& m : memory) {
+    m.assign(512 * 32, zero);
+    for (V& v : m) v = coin();
+  }
+  for (auto& m : next_) for (V& v : m) v = coin();
+  apply();
+  for (u32 i = 0; i < flops.size(); i++) {
+    state[i] = coin();
+    set(flops[i].q, state[i]);
+    set(flops[i].n, ~state[i]);
+  }
+  for (u32 m = 0; m < blocks.size(); m++) for (u32 i = 0; i < 32; i++) set(blocks[m].dout[i], next_[m][i]);
+  for (u32 i = 0; i < cells.size(); i++) {
+    if (!queued[i]) queued[i] = 1, queue[cells[i].depth].push_back(i);
+  }
+  settle();
+}
+
+static void notice(V gone, u32 clock) {               // and such a copy goes on as a healthy one
+  gone &= live;
+  if (!any(gone)) return;
+  each(gone, [&](u32 copy) { printf("%u %u %u\n", faults[copy - 1].net, faults[copy - 1].level, clock); });
+  live &= ~gone;
+  const auto heal = [&](V& v) { v = (v & ~gone) | (healthy(v) & gone); };
+  for (V& v : value) heal(v);
+  for (V& v : state) heal(v);
+  for (auto& m : memory) for (V& v : m) heal(v);
+  for (auto& m : next_) for (V& v : m) heal(v);
