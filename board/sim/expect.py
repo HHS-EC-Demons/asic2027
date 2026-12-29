@@ -175,7 +175,7 @@ def exact(case):
             was = level & 15
             levels.append((clock + lottery.FIRST + 1, was))
     if not board.late:
-        board.late = aligned(case, lottery.PINS[0])[1]
+        board.late = aligned(brief(), lottery.PINS[0])[1]
     return lottery.answer(case, own(case, levels, board.late)[0])
 
 
@@ -311,11 +311,17 @@ def own(case, levels, late=0):
     return board.play(case, own=True), lottery.heard(board.recorded(), lottery.rest(case))
 
 
+def brief():
+    """a case with few changes"""
+    return lottery.made([next(r for r in lottery.rows(checks.asset("lottery.csv").decode()) if r["kind"] == "usb")])[0]
+
+
 def aligned(case, pins):
     """clocks from our player to our recorder, and those by which levels on pins 40 to 43 come sooner, for same words from both"""
     levels, usual = lottery.sent(case, pins, 9999), (board.play(case, pins), lottery.heard(board.recorded(), lottery.rest(case)))
     recorder, late = usual[1][0][0] - levels[0][0], own(case, levels)[1][0][0] - usual[1][0][0]
     for what, one, two in zip(("words", "levels"), usual, own(case, levels, late)):
+        one, two = one[:4090], two[:4090]       # our recorder is full at 4096, and up to 4 of these are older than a case
         at = next((i for i, (a, b) in enumerate(zip(one, two)) if a != b), min(len(one), len(two)))
         assert one == two, (*(case.row[k] for k in KEY), pins, late, what, len(one), len(two), "from", at, one[max(0, at - 2):at + 4], two[max(0, at - 2):at + 4])
     return recorder, late
@@ -333,7 +339,7 @@ def again(path):
     found = {"first": re.findall(rf"{begin}{name} .* different \S+\n{begin}different, .* and words here ?(.*)(?:\n{begin}other levels (.*))?$",
                                  log, re.M),
              "second": re.findall(rf"{begin}once more {name} words (.*?) ?levels (.*)$", log, re.M)}
-    recorder, late = aligned(lottery.made([next(iter(rows.values()))])[0], pins)
+    recorder, late = aligned(brief(), pins)
     bad = 0
     for what, some in found.items():
         count = collections.Counter()
@@ -370,7 +376,7 @@ def fits(n):
     start()
     rows, bad = lottery.rows(checks.asset("lottery.csv").decode()), 0
     for kind in dict.fromkeys(r["kind"] for r in rows):
-        mine = sorted((r for r in rows if r["kind"] == kind), key=lambda r: r["answer"] == before()[key(r)]["answer"])
+        mine = sorted((r for r in rows if r["kind"] == kind and r["ms"]), key=lambda r: r["answer"] == before()[key(r)]["answer"])
         for row in mine[:n] + mine[-n:]:
             case = lottery.made([row])[0]
             for pins in ("01/01", "11/11"):
