@@ -52,3 +52,48 @@ def packed(text, name):
         if data[i][0] == data[i - 1][0] + len(data[i - 1][1]):
             data[i - 1][1] += data.pop(i)[1]
     return {"code": "".join(f"{w & 0xFFFF:04x}{w >> 16:04x}" for w in prog.code), "data": data}
+
+
+def hidden(kind, i):
+    """a wave of one device from rest, cut after so many changes or ms, and when our chip should start"""
+    seed = OTHER.get((kind, i), 700 + i)
+    at, end, right, _, _ = cases.case(kind, seed, False, i % 4 == 1, LONGEST)
+    at = [(clock, level & 15) for clock, level in at if clock < LONGEST * 60000]
+    at = [a for a, b in zip(at, [(0, None)] + at) if a[1] != b[1]][:MOST]
+    late = i % 2 * max(1, at[-1][0] // 240000)      # a quarter of this wave is over
+    out, times = array("I"), [0]
+    for clock, _ in at[1:]:
+        times.append(max(6000 + clock, times[-1] + 2))
+    times.append(times[-1] + 6000)
+    for (_, level), a, b in zip(at, times, times[1:]):
+        out.append(level | 2 * (b - a) - 3 << 4)
+    if sys.byteorder != "little":
+        out.byteswap()
+    told = [readers.told([a]) for a in right]
+    return {"right": told, "late": late, "words": len(out), "ms": times[-1] // 60000 + 3 - late}, out.tobytes()
+
+
+def main():
+    build, rnd = HERE / "build", random.Random(2027)
+    shutil.rmtree(build, ignore_errors=True)
+    build.mkdir()
+    programs = {name: packed((HERE / f"{name}.s").read_text(), name) for name in ("race", "slots")}
+    programs["pins"] = packed(outputs(), "pins")
+    for shift in (0, 1):
+        text, said = numbers(rnd, shift)
+        programs[f"words{shift}"] = packed(text, "words") | {"says": said}
+    programs["nine"] = packed((ROOT / "programs/nine.s").read_text(), "nine") | {"rules": [readers.Nine.frames[0][1:]]}
+    programs["number"] = packed((ROOT / "programs/number.s").read_text(), "number") | {
+        "shown": [[name, dots.hex()] for name, dots in zip(checks.DRAWN, checks.DRAWINGS)]}
+    (build / "programs.json").write_text(json.dumps(programs))
+    made = [hidden(kind, i) for i in range(4) for kind in KINDS]
+    (build / "cases.json").write_text(json.dumps([case for case, _ in made]))
+    (build / "cases.bin").write_bytes(b"".join(data for _, data in made))
+    for name in ("chip.py", "first.py"):
+        shutil.copy(HERE / name, build)
+    size = sum(f.stat().st_size for f in build.iterdir())
+    print(f"made {len(list(build.iterdir()))} files with {size} bytes in {build}, next copy these to a board")
+
+
+if __name__ == "__main__":
+    main()
