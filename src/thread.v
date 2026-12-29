@@ -164,7 +164,7 @@ module thread #(
       T_FALL:  fire0 = ~ck & ck_was & ~ck_new;
       T_EDGE:  fire0 = ck_edge;
       T_HIGH:  fire0 = (ck & hit) | passed;
-      default: fire0 = 1'b1;
+      default: fire0 = 1'd0;
     endcase
   end
   wire resync = m_sync & is_time & ck_edge & ~fire0;
