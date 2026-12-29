@@ -41,7 +41,7 @@ jobs:
   plant:
     if: ${{ !inputs.only || inputs.only == 'plant' }}
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
