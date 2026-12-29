@@ -463,9 +463,9 @@ export class Bench extends Room {
     const { one, inner, inside, main, over, edge, chip, die, lens: { main: { height: dots } }, camera, busy, renderer, words, title, cap, set, signals, flight } = this;
     const pace = this.calm ? Infinity : dt, f = this.calm ? 1 : 1 - Math.exp(-dt * 11), height = dots * this.part;
     this.light += dt * this.flow;
-    // our lid stays off until paint has left our die, opens a crack below a pointer and goes away once our chip is chosen
+    // our lid stays off until all of our board is lit, opens a crack below a pointer and goes away once our chip is chosen
     const wave = this.ripple(dt, !this.shut && this.spread >= SPREAD && !one && !over);
-    const off = this.spread < SPREAD * 0.55 || one === main ? 1 : over === main ? 0.42 : wave * 0.3, was = this.lid ?? off;
+    const off = this.spread < SPREAD || one === main ? 1 : over === main ? 0.42 : wave * 0.3, was = this.lid ?? off;
     this.cover(clamp(off, was - pace / LIFT, was + pace / LIFT));
     if (this.lid) die.act(dt, height, camera);
     chip.wires.act(pace, camera, this.far);

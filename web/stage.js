@@ -21,7 +21,6 @@ const WAY = [0, 1, 2, 3, 3, 4, 5, 6]; // which scene each stop of our page shows
 const ARRIVING = 2, CLOSE = 3, NAMING = 4, ANSWER = 5, END = 6;
 const [OUT, SEE] = [NAMING, ANSWER].map((scene) => WAY.indexOf(scene)); // stops where our camera has left our chip's inside, and where it sees an answer
 const STAY = 2.4; // seconds our film shows an answer
-const DRY = 1.1, SEAT = 1.6; // our first drawing starts after so many seconds of our wash, and our lid comes back after so many
 
 export class Stage extends Room {
   // told hears which scene our film shows, desk says what a visitor does with our form and links, and pin lays these over our 3D things
@@ -196,7 +195,7 @@ export class Stage extends Room {
   act(dt) {
     const { story, t, chip, die, signals, signs, screen, lens, camera, stops } = this, pace = this.calm ? Infinity : dt, height = lens.main.height * this.part;
     this.glow(dt, (i) => (story ? story.slotAt(i, t) : [0, 0, 0]));
-    const off = Number(this.spread < SEAT || this.pose.lid > NEAR), was = this.lid ?? off, lid = clamp(off, was - pace / LIFT, was + pace / LIFT);
+    const off = Number(this.spread < SPREAD || this.pose.lid > NEAR), was = this.lid ?? off, lid = clamp(off, was - pace / LIFT, was + pace / LIFT);
     if (lid) {
       this.gates();
       die.act(dt, height, camera);
@@ -317,11 +316,10 @@ export class Stage extends Room {
       if (this.idle > 0.2) this.rest();
       return;
     }
-    if (this.spread < SPREAD) { // whoever starts with something gets a faster wash
+    if (this.spread < SPREAD) { // light spreads faster for whoever starts with something
       this.spread += dt * (moved || this.held || this.waits || this.film ? 4 : 1);
       this.idle = 0;
-    }
-    if (this.spread > DRY) this.pass(dt);
+    } else this.pass(dt);
     const over = this.tired && t === this.t && this.close.over;
     this.quiet = over ? this.quiet + dt : 0;
     this.flow = this.calm ? 0 : mix(this.flow, Number(!over), 1 - Math.exp(-dt * 3)); // light slows down, then stands
