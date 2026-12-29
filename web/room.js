@@ -397,7 +397,7 @@ export class Room {
   }
 
   draw() {
-    this.lens.render(this.scene, this.camera, { focus: this.far, open: this.pose.blur, shine: 0.55, wet: this.wet / WASH, power: this.power });
+    this.lens.render(this.scene, this.camera, { focus: this.far, open: this.pose.blur, shine: 0.55, spread: this.wet / WASH, power: this.power });
   }
 
   // seconds since our last picture, none if a next one comes too early or nobody looks

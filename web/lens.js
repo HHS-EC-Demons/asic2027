@@ -1,10 +1,9 @@
 // one camera lens, light goes through a blur pyramid for soft focus and glow
 import * as THREE from "three";
 import { hills } from "./hills.js";
-import { clamp, mix } from "./shots.js";
+import { mix } from "./shots.js";
 
 const LEVELS = 5;
-const START = -0.8; // paint begins below our die, so none of it shows while our page loads
 const LIGHT = { type: THREE.UnsignedInt101111Type, format: THREE.RGBFormat }; // small dots, bright colours
 const WHOLE = new THREE.Vector4(1, 1, 1, 1);
 const VERTEX = "out vec2 at; void main() { at = position.xy * 0.5 + 0.5; gl_Position = vec4(position.xy, 0.0, 1.0); }";
@@ -25,11 +24,49 @@ const GLOW = `in vec2 at; out vec4 ink; uniform sampler2D from, wide; uniform ve
     float light = max(own.r, max(own.g, own.b));
     ink = vec4(own * smoothstep(0.9, 2.4, light) + soft / 16.0 * keep, 1.0);
   }`;
+// from light to what a screen shows
+const SHOWN = `
+  vec3 film(vec3 c) {
+    c = mat3(0.59719, 0.076, 0.0284, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * c;
+    c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.432951) + 0.238081);
+    c = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * c;
+    return clamp(c, 0.0, 1.0);
+  }
+  vec3 shown(vec3 c, vec2 off) {
+    c = film(c * 1.25 * (1.0 - dot(off, off) * 0.55));
+    return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+  }`;
+// once our page is loaded light streams out of our die and lights our board grain by grain
+const FLIGHT = 4; // units our front runs on before a first grain is lit
+const WAY = [-FLIGHT - 1, 22]; // from where our front starts, when no grain has left yet, to where all of our board is lit
+const SPREAD = `
+  const float FLIGHT = ${FLIGHT.toFixed(1)};
+  uniform sampler2D noise, depth; uniform mat4 back; uniform vec3 eye; uniform float front, cell; uniform vec2 size; uniform vec4 part;
+  // which place a dot shows, and beside our board where its ray meets a ground around it
+  vec3 place(vec2 at, float d) {
+    vec4 p = back * vec4(at * 2.0 - 1.0, d, 1.0);
+    vec3 way = p.xyz / p.w - eye;
+    return eye + (d < 0.99999 ? way : way * eye.y / max(-way.y, 1e-3));
+  }
+  vec3 chance(uvec3 v) {
+    v = v * 1664525u + 1013904223u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    v ^= v >> 16u;
+    v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
+    return vec3(v >> 8u) / 16777216.0;
+  }
+  // how far our front has to run until a first grain lies down at a place, it runs in streams and not in a ring, and how wide it is there
+  vec2 due(vec3 p) {
+    vec2 q = p.xz + p.y * vec2(0.35, 0.2), stream = q / (3.0 + length(q));
+    float away = length(max(abs(p.xz) - vec2(1.73, 0.73), 0.0));
+    float wide = texture(noise, stream * 0.5 + vec2(0.13, 0.57)).r - 0.5, fine = texture(noise, stream * 1.6 + vec2(0.71, 0.29) + wide * 0.1).g - 0.5, near = texture(noise, q * 0.13).b - 0.5;
+    away *= 1.0 - 0.55 * wide - 0.3 * fine;
+    return min(vec2(away + near * 1.6 * min(1.0, away * 0.3), 1.0 + away * 0.2), vec2(${(WAY[1] - 5).toFixed(1)}, 4.4)); // so all of it is over in time
+  }`;
 const FINAL = `in vec2 at; out vec4 ink;
-  const float START = ${START.toFixed(1)};
-  uniform sampler2D sharp, depth, glow, l0, l1, l2, l3;
-  uniform vec2 size; uniform vec4 part; uniform float near, far, focus, open, shine, edges;
-  uniform sampler2D noise; uniform mat4 back; uniform vec3 eye, wash; uniform float power;
+  uniform sampler2D sharp, glow, l0, l1, l2, l3;
+  uniform float near, far, focus, open, shine, edges, power;
+  ${SPREAD}${SHOWN}
   // a dot with its weight, so a bright one never wins over its dark neighbours
   vec4 tame(vec2 p) {
     vec3 c = texture(sharp, clamp(p, 0.5 / size, part.zw)).rgb;
@@ -59,109 +96,50 @@ const FINAL = `in vec2 at; out vec4 ink;
     return (texture(map, s).rgb * a.x + texture(map, vec2(t.x, s.y)).rgb * b.x) * a.y
       + (texture(map, vec2(s.x, t.y)).rgb * a.x + texture(map, t).rgb * b.x) * b.y;
   }
-  vec3 film(vec3 c) {
-    c = mat3(0.59719, 0.076, 0.0284, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777) * c;
-    c = (c * (c + 0.0245786) - 0.000090537) / (c * (0.983729 * c + 0.432951) + 0.238081);
-    c = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602) * c;
-    return clamp(c, 0.0, 1.0);
-  }
-  // which place a dot shows, and beside our board where its ray meets a ground around it
-  vec3 place(float d) {
-    vec4 p = back * vec4(at * 2.0 - 1.0, d, 1.0);
-    vec3 way = p.xyz / p.w - eye;
-    return eye + (d < 0.99999 ? way : way * eye.y / max(-way.y, 1e-3));
-  }
-  // how deep a place lies in a layer of paint whose front has come so far, an edge of water wanders
-  float deep(vec2 q, float away, float front, vec2 own) {
-    vec4 wide = texture(noise, q * 0.031 + own), mid_ = texture(noise, q * 0.12 + own.yx + wide.xy * 0.1), fine = texture(noise, q * 0.55 - own);
-    return front - away - ((wide.r - 0.5) * 7.0 + (mid_.g - 0.5) * 2.4 + (fine.b - 0.5) * 0.5) * min(1.0, away * 0.2 + 0.15);
-  }
-  // from light to what a screen shows
-  vec3 shown(vec3 c) {
-    vec2 off = at - 0.5;
-    c = film(c * 1.25 * (1.0 - dot(off, off) * 0.55));
-    return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
-  }
-  // drops fall this far ahead of a front, at most one in each square
-  float drops(vec2 q, float ahead, float reach) {
-    vec2 one = q / 1.5, spot = floor(one);
-    vec4 any = texelFetch(noise, ivec2(spot * vec2(37.0, 53.0)) & 127, 0);
-    float size_ = 0.03 + 0.22 * any.a * any.a * any.a, away = length(one - spot - 0.3 - any.xy * 0.4) - size_;
-    return any.z > 0.45 && ahead > -reach * any.x - 0.2 ? (1.0 - smoothstep(-0.02, 0.02, away)) * (0.55 + 0.6 * smoothstep(-0.09, 0.0, away)) : 0.0;
+  // our board while our page loads, a spot of light lies on our chip, our row of lamps lights a strip of its own, legs are gold, and all else is as dark as our page
+  vec3 night(vec3 c, float d) {
+    vec3 p = place(at, d);
+    vec2 side = abs(p.xz), row = vec2(max(side.x - 4.1, 0.0), p.z - 6.0);
+    float most = max(side.x, side.y), bare = p.y < 0.02 || most > 3.46 || min(side.x, side.y) > 2.56 ? 1.0 : 0.0; // our chip itself is lit
+    float spot = max(pow(1.0 - smoothstep(0.1, 1.0, length(p.xz - vec2(0.0, 1.5)) / 9.5), 1.3), mix(0.6, 1.0, power) * exp(-dot(row, row) * 2.2));
+    if (bare < 0.5 && most > 2.52) c = vec3(1.0, 0.68, 0.22) * (0.35 + dot(c, vec3(0.3, 0.6, 0.1)) * 0.9);
+    return mix(c, mix(vec3(0.0157, 0.0706, 0.0431), c, d < 0.99999 ? spot : 0.0), bare);
   }
   void main() {
     vec2 own = min(at * part.xy, part.zw);
     float d = texture(depth, own).r * 2.0 - 1.0;
     float z = 2.0 * near * far / (far + near - d * (far - near));
     float blur = clamp(abs(z - focus) / z * open - 0.12, 0.0, 1.0) * 4.0;
-    // our picture comes in three layers of paint, a pale one, one without details and a sharp one
-    bool wet = wash.z < 40.0;
-    vec2 q; vec3 p_, in_; float away, bare, air, night;
-    if (wet) {
-      p_ = place(d);
-      q = p_.xz + p_.y * vec2(0.35, 0.2); // so paint on a wall is more than stripes
-      away = length(max(abs(p_.xz) - vec2(1.73, 0.73), 0.0));
-      in_ = vec3(deep(q, away, wash.x, vec2(0.13, 0.57)), deep(q, away, wash.y, vec2(0.71, 0.29)), deep(q, away, wash.z, vec2(0.37, 0.83)));
-      vec2 side = abs(p_.xz); // our chip itself is there from our start
-      bare = p_.y < 0.02 || max(side.x, side.y) > 3.46 || min(side.x, side.y) > 2.56 ? 1.0 : 0.0;
-      air = d < 0.99999 ? 1.0 : 1.0 - smoothstep(0.0, 2.5, length(max(side - vec2(16.0, 10.0), 0.0))); // little paint falls beside our board
-      blur = max(blur, bare * smoothstep(0.0, 0.3, in_.x) * (in_.z > 0.0 ? 2.0 - in_.z : 2.0 + clamp(1.0 - in_.y * 0.25, 0.0, 1.0) * 2.0));
-      // until paint comes a spot of light lies on our chip, and our row of lamps lights a strip of its own
-      vec2 row = vec2(max(side.x - 4.1, 0.0), p_.z - 6.0);
-      night = air * max(pow(1.0 - smoothstep(0.1, 1.0, length(p_.xz - vec2(0.0, 1.5)) / 9.5), 1.3), mix(0.6, 1.0, power) * exp(-dot(row, row) * 2.2));
-    }
     vec3 c = edges > 0.5 && blur < 1.0 ? smoothed(own) : texture(sharp, own).rgb;
     if (blur > 0.0) {
       vec3 a = blur < 1.0 ? c : blur < 2.0 ? smoothly(l0, 2.0) : blur < 3.0 ? smoothly(l1, 4.0) : smoothly(l2, 8.0);
       vec3 b = blur < 1.0 ? smoothly(l0, 2.0) : blur < 2.0 ? smoothly(l1, 4.0) : blur < 3.0 ? smoothly(l2, 8.0) : smoothly(l3, 16.0);
       c = mix(a, b, blur >= 4.0 ? 1.0 : fract(blur));
     }
-    c += texture(glow, at).rgb * shine;
-    c = shown(c);
-    if (wet) {
-      // colours stream out of our die, each on a way of its own, and run into each other
-      vec4 pool = texture(noise, q * 0.16 + 0.2), tooth = texture(noise, q * 0.7);
-      vec2 stream = q * vec2(1.0, 1.4) + (pool.ga - 0.5) * vec2(3.0, 2.0);
-      vec4 flow = texture(noise, stream / (4.0 + length(stream)) * 0.45 + vec2(0.8, 0.35)); // here all three colours meet on our die
-      vec3 pigment = mix(vec3(0.50, 0.26, 0.95), vec3(0.06, 0.74, 0.70), smoothstep(0.4, 0.6, flow.g));
-      pigment = mix(pigment, vec3(1.0, 0.66, 0.18), smoothstep(0.54, 0.7, flow.r));
-      pigment = mix(pigment, vec3(0.10, 0.60, 0.32), 0.85 * smoothstep(4.0, 14.0, away + (pool.b - 0.5) * 7.0));
-      vec3 on = smoothstep(vec3(0.0), vec3(0.08), in_), rim = exp(-max(in_, 0.0) * 4.0) * on; // water leaves most colour at its edge
-      float tide = exp(-abs(in_.x - 1.4 - pool.r * 2.5) * 9.0) + 0.7 * exp(-abs(in_.x - 4.0 - pool.g * 4.0) * 7.0); // and where it stood before
-      float young = 1.0 - smoothstep(4.0, 12.0, wash.x), source = away > 0.0 ? 0.0 : young;
-      float dense = 0.2 + 0.44 * pool.b + 0.45 * rim.x + 0.16 * tide + (tooth.a - 0.5) * 0.14;
-      // legs of our chip are gold while our page loads
-      float light = dot(c, vec3(0.3, 0.6, 0.1));
-      if (bare < 0.5 && max(abs(p_.x), abs(p_.z)) > 2.52) c = mix(c, vec3(1.0, 0.68, 0.22) * (0.35 + light * 0.9), young * power);
-      // beyond this light all is as dark as our page while it loads, then as air around our board
-      vec3 dark = mix(shown(vec3(0.00121, 0.00605, 0.00335)), vec3(0.0157, 0.0706, 0.0431), young), none = mix(c, mix(dark, c, night), bare);
-      dark = mix(c, dark, bare);
-      float new_ = wash.x - START, over = bare > 0.5 ? 1.0 : 0.4 * smoothstep(0.0, 0.8, new_ * 2.0 - away + (pool.b - 0.5) * 1.5); // paint has to get over our chip first
-      vec3 pale = mix(none, dark * (1.0 - dense * 0.5) + pigment * (dense + source * 0.5), air * max(over, source));
-      vec3 full = max(mix(vec3(light), c, 1.3), 0.0) * (0.92 + (tooth.a - 0.5) * 0.3) + pigment * (0.05 + 0.10 * pool.b + 0.42 * rim.y) * air * bare;
-      none = mix(none, pigment, drops(p_.xz, in_.x, min(4.0, new_ * 2.0)) * bare * air * 0.75);
-      c = mix(mix(mix(none, pale, on.x), full, on.y), c + pigment * 0.3 * rim.z * air * bare, on.z);
+    c = shown(c + texture(glow, at).rgb * shine, at - 0.5);
+    if (front < 90.0) {
+      // each dot has a moment of its own, and what lies beside our board changes softly and without grains
+      vec2 when = due(place(at, d));
+      float past = front - when.x - chance(uvec3(gl_FragCoord.xy / cell, 7)).x * when.y, cover = smoothstep(-0.1, 0.5, past);
+      vec3 warm = vec3(1.0, 0.72, 0.32) * exp(-max(past, 0.0)) * (0.1 + 0.6 * dot(c, vec3(0.3, 0.6, 0.1))) * smoothstep(${WAY[1].toFixed(1)}, ${(WAY[1] - 4).toFixed(1)}, front);
+      if (d > 0.99999) cover = smoothstep(0.0, 6.0, front - min(when.x, ${(WAY[1] - 6).toFixed(1)})), warm = vec3(0.0);
+      c = mix(night(c, d), c + warm, cover);
     }
     float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     ink = vec4(c + (grain - 0.5) / 255.0, 1.0);
   }`;
 
-const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({
-  glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader, depthTest: false, depthWrite: false,
-  uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, value]) => [k, { value }])),
-});
+const values = (all) => Object.fromEntries(Object.entries(all).map(([k, value]) => [k, { value }]));
+const pass = (fragmentShader, uniforms) => new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: VERTEX, fragmentShader, uniforms, depthTest: false, depthWrite: false });
 
 export class Lens {
   constructor(renderer) {
     this.renderer = renderer;
     this.part = new THREE.Vector4();
-    this.half = pass(HALF, { from: null, texel: new THREE.Vector2(), part: WHOLE });
-    this.glow = pass(GLOW, { from: null, wide: null, texel: new THREE.Vector2(), keep: 0.9 });
-    this.final = pass(FINAL, {
-      sharp: null, depth: null, glow: null, l0: null, l1: null, l2: null, l3: null,
-      size: new THREE.Vector2(), part: this.part, near: 0.1, far: 100, focus: 10, open: 1, shine: 0.5, edges: 0,
-      noise: hills(), back: new THREE.Matrix4(), eye: new THREE.Vector3(), wash: new THREE.Vector3(), power: 1,
-    });
+    this.half = pass(HALF, values({ from: null, texel: new THREE.Vector2(), part: WHOLE }));
+    this.glow = pass(GLOW, values({ from: null, wide: null, texel: new THREE.Vector2(), keep: 0.9 }));
+    const both = values({ noise: hills(), depth: null, back: new THREE.Matrix4(), eye: new THREE.Vector3(), front: 0, cell: 3, size: new THREE.Vector2(), part: this.part });
+    this.final = pass(FINAL, { ...both, ...values({ sharp: null, glow: null, l0: null, l1: null, l2: null, l3: null, near: 0.1, far: 100, focus: 10, open: 1, shine: 0.5, edges: 0, power: 1 }) });
     const shape = new THREE.BufferGeometry();
     shape.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     this.sheet = new THREE.Mesh(shape, this.half);
@@ -184,11 +162,13 @@ export class Lens {
       this.main.samples = samples;
       this.main.dispose();
     }
-    this.final.uniforms.edges.value = samples ? 0 : 1;
+    const { edges, size, cell } = this.final.uniforms;
+    edges.value = samples ? 0 : 1;
     this.main.setSize(w, h);
     this.down.forEach((t, i) => t.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
     this.up.forEach((t, i) => t.setSize(Math.max(1, w >> (i + 1)), Math.max(1, h >> (i + 1))));
-    this.final.uniforms.size.value.set(w, h);
+    size.value.set(w, h);
+    cell.value = Math.max(1, Math.round(this.renderer.getPixelRatio() * 1.2));
     this.use(part);
   }
 
@@ -217,8 +197,8 @@ export class Lens {
     this.renderer.render(this.sheet, this.eye);
   }
 
-  // wet tells how far paint has run over our picture, from 0 to 1, where all of it is there, and power how much light is on before
-  render(scene, camera, { focus, open, shine, wet = 1, power = 1 }) {
+  // spread tells how far light has come from our die, from 0 to 1, where all of our board is lit, and power how much light is on before
+  render(scene, camera, { focus, open, shine, spread = 1, power = 1 }) {
     const { renderer, down, up, half, glow, final } = this;
     renderer.setRenderTarget(this.main);
     renderer.render(scene, camera);
@@ -237,13 +217,10 @@ export class Lens {
       glow.uniforms.texel.value.set(1 / wide.width, 1 / wide.height);
       this.pass(glow, up[i]);
     }
-    const set = { near: camera.near, far: camera.far, focus, open, shine, power };
+    const set = { near: camera.near, far: camera.far, focus, open, shine, power, front: spread < 1 ? mix(...WAY, 1 - (1 - spread ** 1.3) ** 1.8) : 100 };
     for (const [k, v] of Object.entries(set)) final.uniforms[k].value = v;
-    const { back, eye, wash } = final.uniforms, run = (from, late, pace, by = 1.5) => mix(from, 24, 1 - (1 - clamp((wet - late) * pace)) ** by);
-    back.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
-    eye.value.copy(camera.position);
-    if (wet < 1) wash.value.set(run(START, 0, 1.25, 1.8), run(START, 0.05, 1.14), run(-3, 0.12, 1.136));
-    else wash.value.setScalar(100);
+    final.uniforms.back.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
+    final.uniforms.eye.value.copy(camera.position);
     this.pass(final, null);
   }
 }
