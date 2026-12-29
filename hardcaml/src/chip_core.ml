@@ -220,3 +220,57 @@ module Make (Config : Config.S) = struct
     let%hw_var parent = reg ~width:4 in
     let%hw_var spawned = reg ~width:1 in
     let sending = any_bit_set pair.value in
+    (* pick a thread, round robin *)
+    let%hw_var last_tid = reg ~width:4 in
+    let ready =
+      List.mapi threads ~f:(fun slot thread ->
+        let is_in valid tid = valid &: (tid.Variable.value ==:. slot) in
+        thread.ready
+        &: ~:(is_in (d.valid.value &: ~:(d.copy.value)) d.tid)
+        &: ~:(is_in (x.valid.value &: ~:(x.copy.value)) x.tid)
+        &: ~:(is_in sending parent))
+      |> concat_lsb
+    in
+    let next_tid = round_robin ready ~last:last_tid.value ~default:(ones 4) in
+    let next_pc = of_slot next_tid (fun thread -> thread.pc) in
+    (* a copy takes clocks no thread can use, or every other one *)
+    let copy_goes = sending &: (turn.value |: no_bits_set ready) in
+    let register_goes = host.register &: ~:copy_goes in
+    (* threads go first at data memory, but a host which had to stand back gets it soon *)
+    let thread_goes =
+      any_bit_set ready
+      &: ~:(host.imem)
+      &: ~:(host.register)
+      &: ~:copy_goes
+      &: ~:(host_waits.value)
+    in
+    let imem =
+      Mem.Imem.hierarchical
+        ~build_mode
+        scope
+        { port =
+            { clk = clocking.clk
+            ; enable = host.imem |: thread_goes
+            ; write = host.imem
+            ; address = mux2 host.imem host.address.:[9, 1] next_pc
+            ; data = host.data
+            }
+        ; high = lsb host.address
+        }
+    in
+    let dies tid = mux tid (bits_lsb family.die) in
+    compile
+      [ d.valid <-- (copy_goes |: register_goes |: (thread_goes &: ~:(dies next_tid)))
+      ; d.host <-- (copy_goes |: register_goes)
+      ; d.copy <-- copy_goes
+      ; d.register <-- mux2 copy_goes (ue pair.value) (sel_bottom host.address ~width:4)
+      ; if_ copy_goes [ d.tid <-- parent.value ]
+        @@ elif
+             register_goes
+             (let tid = mux2 (ue host.id <:. slots) host.id (zero 4) in
+              [ d.tid <-- tid; d.pc <-- of_slot tid (fun thread -> thread.pc) ])
+        @@ elif
+             thread_goes
+             [ d.tid <-- next_tid; d.pc <-- next_pc; last_tid <-- next_tid ]
+             []
+      ];
