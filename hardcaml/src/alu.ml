@@ -46,7 +46,7 @@ let create (_ : Scope.t) ({ fn; a; b; cx; cy; poly } : _ I.t) : _ O.t =
       ; Shift_left, shift a ~f:sll
       ; Shift_right, shift a ~f:srl
       ; Reverse, shift (reverse a) ~f:srl
-      ; Parity, uresize (reduce (bits_lsb (a &: b)) ~f:( ^: )) ~width:16
+      ; Parity, uextend (reduce (bits_lsb (a &: b)) ~f:( ^: )) ~width:16
       ; Crc, sel_bottom crc ~width:16
       ; Load, b
       ; Store, b
