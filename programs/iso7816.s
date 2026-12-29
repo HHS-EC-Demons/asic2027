@@ -5,7 +5,9 @@
 .equ CARD 0
 .equ ETU 372            # clk cycles per bit
 .equ HALF 8             # clocks between edges of clk a reader makes
+.equ STILL 12           # 200 ns, shorter pulses stay out
 
+        clean net0, uio0, STILL
         mov x, CARD
         beq x, 1, card
         pin uo1, low
@@ -26,7 +28,7 @@ edge:   do 1 { rise: }
         sub p, y
 both:   shr q, p, 1
         mode lsb od
-        wire in=uio0 out=uio0
+        wire in=net0 out=uio0
         do 1 { now: dz }
 
 said:   pull x, 0
@@ -34,7 +36,7 @@ said:   pull x, 0
         jmp say
 heard:  pull x, 0
         bset x, 8, hear
-        wire in=uio0 out=uio0
+        wire in=net0 out=uio0
         do 7 { high: }          # 16 bits lie between starts when direction turns
 say:    par y, x, 0xff
         shl y, 9
@@ -57,7 +59,7 @@ refuse: do 2 { p: }
         jmp said
 
 hear:   and z, x, 0xff
-        wire in=uio0 ck=uio0 out=uio0
+        wire in=net0 ck=net0 out=uio0
 start:  mov h, start
         do 1 { fall: ; q: is0 }
         do 9 { p: get }
