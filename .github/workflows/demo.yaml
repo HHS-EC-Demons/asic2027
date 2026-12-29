@@ -5,7 +5,7 @@ on:
     branches:
       - demo
     paths:
-      - web/demo/**
+      - demo/**
       - .github/workflows/demo.yaml
   workflow_dispatch:
     inputs:
@@ -45,7 +45,7 @@ jobs:
           sudo apt-get update -q > /dev/null
           sudo apt-get install -qy ffmpeg > /dev/null
           web/test/browser.sh
-      - run: node web/demo/film.mjs part ${{ matrix.part }} $PARTS part_${{ matrix.part }}.mp4
+      - run: node demo/film.mjs part ${{ matrix.part }} $PARTS part_${{ matrix.part }}.mp4
       - uses: actions/upload-artifact@v7
         with:
           name: part_${{ matrix.part }}

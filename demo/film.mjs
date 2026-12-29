@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import { join } from "node:path";
-import { end, fault, home, launch, open } from "../test/site.mjs";
+import { end, fault, home, launch, open } from "../web/test/site.mjs";
 
 const [W, H] = [1920, 1080], RATE = 60, DIGIT = "7";
 
