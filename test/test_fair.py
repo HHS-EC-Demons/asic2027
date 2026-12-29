@@ -45,6 +45,47 @@ async def turns(dut):
         assert min(counts) > 20 and max(counts) <= 3 * min(counts)
 
 
+LOOPS = {
+    "spawns": ("spawn short", (1, 5, 1, 0, 7, 2)),
+    "forks": ("fork 2\n bne x, 0, short", (3, 1, 0, 1)),
+    "five forks": ("fork 2\n bne x, 0, short", (5, 1, 7, 0, 9)),
+}
+
+
+@cocotb.test()
+@cocotb.parametrize(loop=list(LOOPS))
+async def loops(dut, loop):
+    """threads which fork in loops of other lengths all get turns"""
+    c = Chip(dut)
+    await c.start()
+    new, waits = LOOPS[loop]
+    text = "short: halt\n"
+    for i, n in enumerate(waits):
+        text += f"t{i}: mov x, id\n st x, [{i}]\nl{i}: add y, 1\n {new}\n" + " mov q, q\n" * n + f" jmp l{i}\n"
+    prog = asm.assemble(text)
+    await c.load(prog)
+    for i in range(len(waits)):
+        await c.go(prog.labels[f"t{i}"])
+    slots = await c.read(0, len(waits))
+    old = [(await c.reg(i, 1))[0] for i in slots]
+    await c.cycles(3000)
+    counts = [(await c.reg(i, 1))[0] - a & 0xFFFF for i, a in zip(slots, old)]
+    print(f"FAIR {loop} beside {waits} other steps went {counts} times")
+    assert min(counts) > max(counts) / 4
+
+
+@cocotb.test()
+async def after_a_stop(dut):
+    """forks go on once a host has stopped another slot and says nothing more"""
+    c, _ = await guessing(dut, 2, 3)
+    old = await c.read(0, 3)
+    await c.stop(1 << 13)
+    await c.cycles(4000)
+    counts = [b - a for a, b in zip(old, await c.read(0, 3))]
+    print(f"FAIR 3 families forked {counts} times after a stop")
+    assert min(counts) > 60
+
+
 @cocotb.test()
 async def starts(dut):
     """a host starts a thread while families fork at every chance"""
