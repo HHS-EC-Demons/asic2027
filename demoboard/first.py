@@ -135,8 +135,8 @@ def pins(c, log):
                 for i in some:
                     want, mask = want | v << i, mask | 1 << i
             c.push(0, [0])
-            got = c.drain(1, 1, 10)
-            if not got or got[0] & mask != want:
+            got = c.pull(1)[0]
+            if got is None or got & mask != want:
                 bad.append("inputs " + hex(want) + " read as " + str(got))
             looks += 1
     c.quiet()
@@ -267,7 +267,7 @@ def pairs(c, log):
         c.data("pairs")
         c.wave(serial(sent, 0, clocks, c.ratio, n >> 4), 4)         # a wire which starts to rest before our chip looks
         c.go()
-        got = c.drain(1, 25, 5 + (12000 + 240 * clocks) // (c.mhz * 1000))
+        got = c.drain(1, 25, 3 + (12000 + 240 * clocks) // (c.mhz * 1000))
         c.quiet()
         ok = got == [n] + list(sent)
         log("right" if ok else "wrong", clocks, "clocks a bit", ["upright", "inverted"][n >> 4], [] if ok else got)
