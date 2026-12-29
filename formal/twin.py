@@ -105,7 +105,7 @@ def below(slots, gold, *others):
 
 
 def compare(gold, twin, slots=16):
-    """returns how many results are equal, and which of them may stay open"""
+    """returns how many results are equal, and which of them may read a level nobody set"""
     equal.tie(gold, twin, {})
     below(slots, gold, twin)
     gold.doubt()
@@ -113,10 +113,11 @@ def compare(gold, twin, slots=16):
         if alone := one.want.keys() - other.want.keys():
             stop(f"{len(alone)} results only in our {side}, {group(sorted(alone))}")
     opens = {name: gold.sure[net] for name, (net, _) in gold.want.items() if net in gold.sure}
+    gold.sure = {gold.want[name][0]: sure for name, sure in opens.items() if ".ram." in name}  # no others may differ
     roll = random.Random(2)
     inputs = {name: equal.levels(roll) for name in equal.shared(gold, twin)}
-    a, b = gold.run(inputs, EVERY, *set(opens.values())), twin.run(inputs, EVERY)
-    wrong = [name for name in gold.want if (a[name] ^ b[name]) & a.get(opens.get(name), EVERY)]
+    a, b = gold.run(inputs, EVERY, *set(gold.sure.values())), twin.run(inputs, EVERY)
+    wrong = [name for name, (net, _) in gold.want.items() if (a[name] ^ b[name]) & a.get(gold.sure.get(net), EVERY)]
     results = len(gold.want)
     print(results, "results on", TRIES, "random states,", len(wrong), "differ")
     if wrong:
