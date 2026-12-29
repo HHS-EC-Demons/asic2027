@@ -4,7 +4,7 @@
 registers of both sides pair up by name and leave reset with one level, so equal next levels and equal
 outputs hold for any length of run
 
-usage twin.py SOURCE TWIN.v  with as many slots as TWIN.v has
+usage twin.py SOURCE TWIN.v [GATES.v CELLS.lib]  with as many slots as TWIN.v has, or against gates of a finished layout
 """
 
 import collections
@@ -17,6 +17,7 @@ import tempfile
 
 import equal
 from equal import EVERY, TRIES, group, stop
+from logic import Logic
 
 # registers of our Hardcaml with another name in our Verilog, a wrong pair can only break a proof
 NAMES = {
@@ -122,13 +123,35 @@ def compare(gold, twin, slots=16):
     return results, opens
 
 
+def leave_open(net, slots):
+    """gates may also give any level to a memory which is off"""
+    sure, asked = exist(net, slots), {}
+    for name, bit in net.outs.items():
+        ram, _, pin = name.partition(".A_")
+        if pin and not pin.startswith("MEN"):
+            asked[name] = net.add([bit], 0b10), net.outs[f"{ram}.A_MEN[0]"]
+    net.outs |= {name: bit for name, (bit, _) in asked.items()}
+
+    def doubt():
+        Logic.doubt(net, sure)
+        for bit, on in asked.values():
+            net.sure[bit] = net.add([net.sure.get(bit, "1"), on], 0b1000)
+
+    net.doubt = doubt
+
+
 def count(text):
     return len(set(re.findall(r"\bslot_\d+\b", text)))
 
 
-def main(folder, path):
+def main(folder, path, *layout):
     text = pathlib.Path(path).read_text()
     slots = count(text)
+    if layout:
+        net = hardcaml(folder, text)
+        leave_open(net, slots)
+        equal.source = lambda _: net  # our Hardcaml takes a place our Verilog has in this proof
+        return equal.main(folder, *layout)
     gold, twin = verilog(folder, slots), hardcaml(folder, text)
     print(slots, "slots,", len(gold.flops), "registers in our Verilog and", len(twin.flops), "in our Hardcaml")
     pair(gold, twin)
