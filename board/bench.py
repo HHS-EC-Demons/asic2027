@@ -9,7 +9,8 @@ import json
 import os
 import platform
 import random
-import subprocess
+import shutil
+import signal
 import sys
 import tempfile
 import time
@@ -18,6 +19,7 @@ import traceback
 import checks
 import draw
 import line
+import look
 import pi
 
 
@@ -57,26 +59,29 @@ def info():
         return {}
 
 
+LOAD = 400          # seconds a load may take, an acorn on a public bench took 93
+
+
+def late(*_):
+    raise checks.Fail("no end within its time limit")
+
+
 # ---- bitstreams go into memory of an fpga, its flash stays as it was
 
-def run(log, *words):
+def run(log, *words, limit=20):
     """a command with its last lines in our log, gives its code and its text"""
-    try:
-        p = subprocess.run(words, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-    except FileNotFoundError:
-        log("no command", words[0])
-        return 127, ""
-    text = p.stdout.decode(errors="replace").replace("\r", "\n")
-    log("command", *words, "gave", p.returncode, *[repr(t) for t in text.splitlines()[-6:]])
-    return p.returncode, text
+    code, out = look.tool(words, limit)
+    text = out.decode(errors="replace").replace("\r", "\n")
+    log("command", *words, "gave", code, *[repr(t) for t in text.splitlines()[-6:]])
+    return code, text
 
 
 def load_digilent(log, board, path):
     """arty and basys 3 over usb"""
-    code = run(log, "openFPGALoader", "-b", board, path)[0]
-    if code == 127:
+    if not shutil.which("openFPGALoader"):
         raise line.Lost("openFPGALoader is missing, install it or load this board yourself and add --loaded")
-    return code == 0 or run(log, "sudo", "-n", "openFPGALoader", "-b", board, path)[0] == 0
+    words = "openFPGALoader", "-b", board, path
+    return run(log, *words, limit=LOAD)[0] == 0 or run(log, "sudo", "-n", *words, limit=LOAD)[0] == 0
 
 
 def load_acorn(log, _, path):
@@ -99,7 +104,7 @@ def load_acorn(log, _, path):
     chips = [t.split()[0] for t in run(log, "sudo", "-n", "gpiodetect")[1].splitlines() if "pinctrl-rp1" in t]
     if chips and os.path.realpath("/dev/gpiochip0") != f"/dev/{chips[0]}":
         run(log, "sudo", "-n", "ln", "-sfn", f"/dev/{chips[0]}", "/dev/gpiochip0")
-    code, text = run(log, "openFPGALoader", "--cable", "libgpiod", "--pins", "10:9:11:8", path)
+    code, text = run(log, "openFPGALoader", "--cable", "libgpiod", "--pins", "10:9:11:8", path, limit=LOAD)
     for g in ("8", "9", "10", "11"):
         run(log, "sudo", "-n", "pinctrl", "set", g, "ip", "pd")
     return code == 0 and "done 1" in text
@@ -163,7 +168,7 @@ def table(rows):
 
 def one(log, state, entry, seed):
     """result of one check, a skipped or failed one with its reason"""
-    name, rule, with_pi, real, check = entry
+    name, rule, with_pi, real, limit, check = entry
     log.name = name
     log("rule", rule)
     try:
@@ -172,7 +177,12 @@ def one(log, state, entry, seed):
         if real and not state.real:
             raise checks.Skip("needs a real Raspberry Pi")
         state.rnd = random.Random(f"{seed} {name}")
-        got = "passed", check(state)
+        if state.real:
+            signal.setitimer(signal.ITIMER_REAL, limit)
+        try:
+            got = "passed", check(state)
+        finally:
+            signal.setitimer(signal.ITIMER_REAL, 0)
     except checks.Skip as e:
         got = "skipped", str(e)
     except checks.Fail as e:
@@ -243,7 +253,7 @@ def main():
     args, about = options(names), info()
     if args.list:
         print(table([("check", "needs", "rule")] + [
-            (name, "Raspberry Pi" if with_pi else "", rule) for name, rule, with_pi, _, _ in checks.CHECKS]))
+            (name, "Raspberry Pi" if with_pi else "", rule) for name, rule, with_pi, *_ in checks.CHECKS]))
         return 0
     only = args.only and [n.strip() for n in args.only.split(",")]
     unknown = [n for n in only or [] if n not in [c[0] for c in checks.CHECKS]]
@@ -263,6 +273,7 @@ def main():
     seed = args.seed if args.seed is not None else int(time.time())
     log("build", json.dumps(about), "seed", seed)
     rows, here = [], None
+    signal.signal(signal.SIGALRM, late)
     try:
         port, here, usb = connect(log, args, board)
         if here and here.real:

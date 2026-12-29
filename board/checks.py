@@ -108,9 +108,10 @@ class Skip(Exception):
 CHECKS = []
 
 
-def check(name, rule, pi=False, real=False):
+def check(name, rule, pi=False, real=False, limit=60):
+    """a check which ends as a failed one after limit seconds on a real board"""
     def keep(f):
-        CHECKS.append((name, rule, pi, real, f))
+        CHECKS.append((name, rule, pi, real, limit, f))
         return f
     return keep
 
