@@ -36,13 +36,17 @@ jobs:
       - run: board/sim/fast.sh plain
       - run: |
           cat board/build/plain/look.log | cut -c 1-300
-          time KHZ=60000 python3 -B board/bench.py --board pair --model board/build/plain/plain quiet --only pair --seed 1 --log short.log
+          time KHZ=60000 python3 -B board/bench.py --board pair --model board/build/plain/plain quiet --only pair --seed 1 --log short.log || true
+          cut -c 1-400 short.log
       - uses: actions/upload-artifact@v7
         with:
           name: plain
           path: |
             board/build/plain/plain
             board/build/plain/pads.h
+      - run: KHZ=60000 python3 -B board/sim/wrong.py wrong.log --board pair --model board/build/plain/plain quiet --seed 1
+      - run: cut -c 1-400 wrong.log
+        if: failure()
 
   play:
     needs: build
