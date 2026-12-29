@@ -31,6 +31,13 @@ def edges(levels, wire):
     return numpy.flatnonzero(level[1:] != level[:-1]) + 1
 
 
+def thin(levels, rate, wires):
+    """fewer samples for a decoder, but twelve or more in a short pulse"""
+    pulses = numpy.concatenate([numpy.diff(edges(levels, w)) for w in wires] or [[]])
+    step = max(1, int(numpy.sort(pulses)[len(pulses) // 50] // 12)) if len(pulses) else 1
+    return numpy.ascontiguousarray(levels[::step]), rate / step
+
+
 def bits(levels, wire, rate, known):
     """rates which fit pulses of a wire without a clock, a known one if one is within 3 percent"""
     runs = numpy.diff(edges(levels, wire)).astype(float)
@@ -113,19 +120,58 @@ def tries(kind, levels, rate, at):
             yield dict(zip(roles, wires)), options
 
 
+def named(kind, wires, options):
+    """what a name holds, so two tries with one name are no rivals"""
+    if kind == "uart":
+        return options["baudrate"], next(v for k, v in options.items() if k.startswith("invert_"))
+    if kind == "can":
+        return options["nominal_bitrate"]
+    if kind == "spi":
+        return wires["clk"], wires["cs"]
+    return tuple(wires.values())
+
+
 def solve(kind, levels, rate, at):
-    """best of all tries as wires, options, words, complaints and words of the next best one with other wires"""
+    """best of all tries as wires, options, words, complaints and score of a next best try with another name
+
+    a word counts one and a complaint costs twenty, since a wrong rate gives many words and many complaints"""
     found = []
     for wires, options in tries(kind, levels, rate, at):
         sent, bad = judge.sent(kind, levels, rate, wires, options)
         words = max(map(len, sent.values()), default=0)
         if words and bad * 10 <= words:
-            found.append((words - bad, wires, options, words, bad))
+            found.append((words - 20 * bad, wires, options, words, bad))
     found.sort(key=lambda f: -f[0])
     if not found:
         return None
-    others = [f[0] for f in found if f[1] != found[0][1]]
-    return *found[0][1:], max(others, default=0)
+    _, wires, options, words, bad = found[0]
+    lone = kind in ("uart", "can")              # another wire of a line without a clock is no rival
+    others = [f[0] for f in found if named(kind, *f[1:3]) != named(kind, wires, options) and (not lone or f[1] == wires)]
+    if kind == "uart":
+        wires, options = both(levels, rate, wires, options, at)
+    if kind == "spi":
+        turned = {**options, "cpha": 1 - options["cpha"]}
+        if judge.sent(kind, levels, rate, wires, turned) == judge.sent(kind, levels, rate, wires, options):
+            options = {**options, "edges": "both"}
+    return wires, options, words, bad, max(others, default=0)
+
+
+def both(levels, rate, wires, options, at):
+    """a second wire of a uart, if this one reads well at same rate"""
+    keep = {k: v for k, v in options.items() if not k.startswith("invert_")}
+    wires, options = dict(wires), dict(options)
+    for wire in at.get("any") or list(at.values()):
+        if wire in wires.values() or not len(edges(levels, wire)):
+            continue
+        role, best = f"wire{len(wires)}", None
+        for flip in ("no", "yes"):
+            sent, bad = judge.sent("uart", levels, rate, {role: wire}, {**keep, f"invert_{role}": flip})
+            words = len(sent[role])
+            if words and bad * 10 <= words and (not best or words - 20 * bad > best[0]):
+                best = words - 20 * bad, flip
+        if best:
+            wires[role], options[f"invert_{role}"] = wire, best[1]
+    return wires, options
 
 
 def known(job):
@@ -136,8 +182,8 @@ def known(job):
         levels = record.window(wires, 2e-3, 2.0)
         if not record.rate or not len(levels) or len(wires) > 4 or choose.MADE.search(case.path):
             return case, "left out", None
-        at = {"any": list(range(len(wires)))}
-        got = solve(case.kind, levels, record.rate, at)
+        moving = [i for i in range(len(wires)) if len(edges(levels, i))]
+        got = solve(case.kind, *thin(levels, record.rate, moving), {"any": moving})
         want = {r: wires.index(w) for r, w in case.wires.items()}
         if not got:
             return case, "none", None
@@ -145,7 +191,7 @@ def known(job):
             all(want.get(r, w) == w or r in ("mosi", "miso", "tdi") for r, w in got[0].items())
         if case.bits() and case.kind != "usb":
             same = same and abs(next(v for k, v in got[1].items() if "rate" in k) / case.bits() - 1) < .03
-        if case.kind == "spi":
+        if case.kind == "spi" and got[1].get("edges") != "both":
             o = case.options
             same = same and (got[1]["cpol"] ^ got[1]["cpha"]) == (o.get("cpol", "0") != o.get("cpha", "0"))
         return case, "same" if same else "other", got
