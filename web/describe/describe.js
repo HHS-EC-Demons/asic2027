@@ -507,3 +507,151 @@ class Maker {
   }
 
   // z counts words of a frame before it starts, so nothing but its bits takes time
+  ready(fields) {
+    for (const f of fields) if (f.times) this.count(f);
+  }
+
+  // ---- what a device answers ----
+  needs(f) {
+    if (!f.name) return new Set();
+    const names = namesIn(f.expr);
+    if (f.times?.[0]) names.add(f.times[0]);
+    return names;
+  }
+
+  // makes each field of a reply once all it depends on is there
+  answer(known) {
+    while (this.todo.length && within(this.needs(this.todo[0]), known)) {
+      if (this.helped && this.todo[0].times && this.todo.every((g) => within(this.needs(g), known))) {
+        this.apart(known);
+        return;
+      }
+      const f = this.todo.shift();
+      if (!f.name) {
+        this.total(this.back);
+        this.op("mov y, x");
+        this.build(f);
+      } else if (f.times) {
+        for (const { memory } of f.expr) {
+          if (!memory) continue;
+          this.value(memory);
+          this.op("and y, 63", `st y, [${this.cell("place")}]`);
+        }
+        this.count(f);
+        this.before(this.back);
+        this.loop(f, () => this.make(f));
+      } else if (f.value !== null) this.step(this.back, f, { constant: true });
+      else this.make(f);
+    }
+  }
+
+  // a second thread makes all that is left of an answer, while this one listens on
+  apart(known) {
+    if (this.have.x === this.back) {
+      this.spill();
+      this.lose("x");
+    }
+    this.op("spawn maker");
+    this.path.push({ kind: "spawn" });
+    const { lines, path, have } = this;
+    Object.assign(this, { lines: [], path: [], have: {}, helped: false, made: new Set(this.todo) });
+    this.label("maker", "a second thread makes words of an answer");
+    this.op("mode");
+    this.answer(known);
+    this.op("halt");
+    Object.assign(this, { extra: this.lines, side: this.path, lines, path, have });
+  }
+
+  // a repeated field of a reply which can be made as each word of f comes in
+  beside(f, known) {
+    const [g] = this.todo;
+    if (!g?.times || g.times.some((v, i) => v !== f.times[i])) return null;
+    if (g.expr.some((t) => t.memory) || !within(this.needs(g), new Set([...known, f.name]))) return null;
+    return this.todo.shift();
+  }
+
+  // one word of a reply, now is a request field whose word stands in y
+  make(f, now = null) {
+    if (f.bits > 16) {
+      const where = this.halves(f);
+      if (f.expr.slice(1).some(({ op }) => op !== "^")) {
+        stop(`our program adds numbers of up to 16 bits, and ${f.name} has ${f.bits}`);
+      }
+      for (const half of [0, 1]) {
+        this.value(f.expr, null, half, f);
+        if (half && f.bits < 32) this.op(`and y, ${ones(f.bits - 16)}`);
+        this.op(`st y, ${where[half]}`);
+      }
+    } else {
+      this.value(f.expr, now, 0, f);
+      if (f.bits < 16 && !this.exact(f)) this.op(`and y, ${f.mask}`);
+    }
+    this.step(this.back, f);
+    this.build(f);
+  }
+
+  // a copy has no bits above its field
+  exact(f) {
+    const [{ field }, ...more] = f.expr;
+    return !more.length && field !== undefined && this.field(field).bits <= f.bits;
+  }
+
+  // y gets 16 bits of a sum over fields of a request, numbers and memory
+  value(expr, now = null, half = 0, f = null) {
+    expr.forEach(({ op, number, field, memory }, i) => {
+      if (memory) {
+        if (i) stop("our program reads memory first and adds to that, not before");
+        this.recall(f, memory, half);
+        return;
+      }
+      let place = null, v = number;
+      if (field !== undefined) {
+        const g = this.field(field);
+        if (g === now && i === 0 && g.bits <= 16) return;
+        v = g.value ?? 0;
+        if (g.value === null) place = this.halves(g)[half] ?? null;
+      }
+      v = cut(v, 16 * half, 16);
+      if (i === 0) this.op(place ? `ld y, ${place}` : `mov y, ${v}`);
+      else if (place) {
+        this.op(`ld q, ${place}`, `${ACTS[op]} y, q`);
+        this.lose("q");
+      } else this.op(`${ACTS[op]} y, ${v}`);
+    });
+  }
+
+  // y gets a word of memory, a repeated field walks through it
+  recall(f, expr, half) {
+    if (f.times) {
+      const place = `[${this.cell("place")}]`, spare = `[${this.cell("spare")}]`;
+      this.op(`st z, ${spare}`, `ld z, ${place}`, "ld y, [z]", "add z, 1", "and z, 63", `st z, ${place}`, `ld z, ${spare}`);
+    } else if (half) this.op("add z, 1", "and z, 63", "ld y, [z]");
+    else {
+      this.value(expr);
+      this.op("and y, 63", "mov z, y", "ld y, [z]");
+    }
+  }
+
+  // ---- a host ----
+  // values of a frame come from a host
+  fetch() {
+    const one = (f) => {
+      for (const place of this.halves(f)) this.op("pull y, 0", `st y, ${place}`);
+      this.step(this.run, f);
+      this.build(f);
+    };
+    for (const f of this.s.send) {
+      if (!f.name) {
+        this.total(this.run);
+        this.op("mov y, x");
+        this.build(f);
+      } else if (f.times) {
+        this.count(f);
+        this.before(this.run);
+        this.loop(f, () => one(f));
+      } else if (f.value === null) one(f);
+      else this.step(this.run, f, { constant: true });
+    }
+  }
+
+  // values of a frame go to a host
