@@ -329,29 +329,33 @@ class Pi5(Pi):
         self.release()
         chips, info = sorted(glob.glob("/dev/gpiochip*")), bytearray(68)
         self.open_up(chips)
+        lines = None
         for path in chips:
             chip = os.open(path, os.O_RDWR)
-            fcntl.ioctl(chip, CHIP_INFO, info)
-            if b"pinctrl-rp1" in info[32:64]:
-                break
-            os.close(chip)
-        else:
+            try:
+                fcntl.ioctl(chip, CHIP_INFO, info)
+                if b"pinctrl-rp1" in info[32:64]:
+                    ask = bytearray(struct.pack(LINES, self.sda, self.scl, *[0] * 62, b"bench", BOTH_EDGES, 0, b"", b"", 2,
+                                                1024, b"", 0))
+                    fcntl.ioctl(chip, GET_LINES, ask)
+                    lines = struct.unpack(LINES, ask)[-1]
+                    break
+            finally:
+                os.close(chip)
+        if lines is None:
             raise OSError("no gpiochip has label pinctrl-rp1")
-        pins = [self.sda, self.scl]
-        ask = bytearray(struct.pack(LINES, *pins, *[0] * 62, b"bench", BOTH_EDGES, 0, b"", b"", 2, 1024, b"", 0))
-        fcntl.ioctl(chip, GET_LINES, ask)
-        lines = struct.unpack(LINES, ask)[-1]
-        now = self.get()
-        out = [(time.monotonic(), now)]
-        talk()
-        time.sleep(0.05)
-        while select.select([lines], [], [], 0)[0]:
-            raw = os.read(lines, 48 * 64)
-            for at in range(0, len(raw), 48):
-                t, kind, pin = struct.unpack_from("=QII", raw, at)
-                now = now | 1 << pin if kind == 1 else now & ~(1 << pin)
-                out.append((t / 1e9, now))
-        os.close(lines)
-        os.close(chip)
+        try:
+            now = self.get()
+            out = [(time.monotonic(), now)]
+            talk()
+            time.sleep(0.05)
+            while select.select([lines], [], [], 0)[0]:
+                raw = os.read(lines, 48 * 64)
+                for at in range(0, len(raw), 48):
+                    t, kind, pin = struct.unpack_from("=QII", raw, at)
+                    now = now | 1 << pin if kind == 1 else now & ~(1 << pin)
+                    out.append((t / 1e9, now))
+        finally:
+            os.close(lines)
         self.sampled = "edges by its kernel"
         return out
