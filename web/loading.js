@@ -98,7 +98,7 @@ export async function build({ from, to, fov }, alone = false) {
     const canvas = document.createElement("canvas"), size = () => [canvas.clientWidth, canvas.clientHeight, Math.min(2, devicePixelRatio)];
     board.append(canvas);
     const narrow = () => isTall(innerWidth / innerHeight), [w, h, dots] = size(), tall = narrow(), u = Math.min(h, w / (tall ? 0.46 : 1.6)), rect = board.getBoundingClientRect(), text = word.getBoundingClientRect();
-    // our word as a picture, with room for whatever sticks out of its line, drawn in memory, since safari without a graphics card makes no picture of any other canvas
+    // our word as a picture, with room for whatever sticks out of its line, drawn in memory, since our thread gets its bare dots
     const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true }), room = text.height * 0.25, sharp = dots * 2, style = getComputedStyle(word);
     [pen.canvas.width, pen.canvas.height] = [text.width, text.height].map((n) => Math.ceil((n + room * 2) * sharp));
     pen.scale(sharp, sharp);
@@ -106,8 +106,10 @@ export async function build({ from, to, fov }, alone = false) {
     const { fontBoundingBoxAscent: up, fontBoundingBoxDescent: down } = pen.measureText(word.textContent);
     pen.fillText(word.textContent, room, room + (text.height + up - down) / 2);
     const place = { box: [(rect.left - w / 2) / u, (rect.top - h / 2) / u, rect.width / u, rect.height / u], foot: [((text.left + text.right - w) / 2) / u, (text.bottom + room - h / 2) / u], high: (text.height + room * 2) / u };
-    const letters = await createImageBitmap(pen.canvas), screen = canvas.transferControlToOffscreen();
-    mine.postMessage({ canvas: screen, word: letters, view: { from, to, fov, ...place }, tall, leaves, size: size(), share: done }, [screen, letters]);
+    const letters = pen.getImageData(0, 0, pen.canvas.width, pen.canvas.height);
+    if (letters.data[3]) return flat(); // our word leaves its corner free, but some browsers hide what a canvas holds and give any dots
+    const screen = canvas.transferControlToOffscreen();
+    mine.postMessage({ canvas: screen, word: letters, view: { from, to, fov, ...place }, tall, leaves, size: size(), share: done }, [screen]);
     addEventListener("resize", () => thread && (narrow() === tall ? mine.postMessage({ size: size() }) : flat())); // another window needs another picture
   } catch {
     if (thread === mine) flat();
