@@ -70,7 +70,7 @@ class Chip:
         self.cs(0)
         self.spi.write_readinto(out + bytes(3 * read), back)
         self.cs(1)
-        return [back[i + 1] << 8 | back[i + 2] if back[i] & 1 else None for i in range(len(out), len(back), 3)]
+        return [back[i + 1] << 8 | back[i + 2] if back[i] == 1 else None for i in range(len(out), len(back), 3)]
 
     def write(self, addr, words):
         self.frame(2, addr=addr, words=b"".join(w.to_bytes(2, "big") for w in words))

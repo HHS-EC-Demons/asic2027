@@ -201,14 +201,16 @@ def one_name(c, case, data, log):
 
 
 @check
-def names(c, log, most=99):
+def names(c, log, first=0, end=99):
     """our chip names 36 hidden devices with wires and rate, 4 for each of nine protocols, 2 of these in mid traffic"""
     with open("cases.json") as f:
-        cases = json.load(f)[:most]
+        cases = json.load(f)
     c.reset()
     c.load("nine")
     right = 0
     with open("cases.bin", "rb") as f:
+        f.seek(sum(4 * case["words"] for case in cases[:first]))
+        cases = cases[first:end]
         for case in cases:
             data = array("I", bytes(4 * case["words"]))
             f.readinto(data)
@@ -234,22 +236,24 @@ def serial(data, wire, clocks):
 
 
 @check
-def digits(c, log):
+def digits(c, log, first=0, end=99):
     """our chip reads 10 drawn digits and calls 4 other drawings none, at an unknown rate on any of 4 wires"""
-    right, shown = 0, c.programs["number"]["shown"]
+    right, shown = 0, list(enumerate(c.programs["number"]["shown"]))[first:end]
     c.reset()
     c.load("number")
-    for i, (name, dots) in enumerate(shown):
+    for i, (name, dots) in shown:
         wire, baud = random.getrandbits(2), [38400, 57600, 115200][random.getrandbits(8) % 3]
         c.reset()
         c.data("number")
         c.go()
-        c.wave(serial(b"hi chip " + bytes(int(dots[k:k + 2], 16) for k in range(0, 64, 2)), wire, c.mhz * 1e6 / baud))
+        sent = b"hi chip " + bytes(int(dots[k:k + 2], 16) for k in range(0, 64, 2))
+        c.wave(serial(sent, wire, c.mhz * 1e6 / baud))
         got = c.drain(1, 43, 60)
         c.quiet()
         told = got[42] & 15 if len(got) == 43 and got[42] >> 4 == 0x800 else None
-        log(name, "on wire", wire, "at", baud, "said", told, "on", rate(got), "words", len(got))
-        right += told == min(i, 10) and rate(got) == f"wire {wire} at {baud}"
+        same = bytes(w & 255 for w in got[2:42]) == sent
+        log(name, "on wire", wire, "at", baud, "said", told, "on", rate(got), "bytes", "same" if same else got[2:42])
+        right += told == min(i, 10) and same and rate(got) == f"wire {wire} at {baud}"
     need(right == len(shown), f"{right} of {len(shown)} right")
     return f"{right} of {len(shown)}"
 
@@ -262,7 +266,7 @@ def sweep(top=75, step=3):
         try:
             for f in (port, memory, slots, race):
                 f(c, lambda *_: None)
-            names(c, lambda *_: None, 9)
+            names(c, lambda *_: None, 0, 9)
         except Fail as e:
             print(mhz, "MHz failed,", f.__name__, e)
             break
