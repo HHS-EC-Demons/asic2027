@@ -34,6 +34,7 @@ import asm  # noqa: E402
 import line  # noqa: E402
 import look  # noqa: E402
 import lottery  # noqa: E402
+import pair  # noqa: E402
 
 # programs this script loads, each with its constants that hold a time, given for 60 mhz
 PROGRAMS = {
@@ -78,6 +79,7 @@ BOARDS = {
     3: {"name": "acorn", "baud": 1000000, "pins": ["J5", "H5"], "flash": [0x19], "phy": False, "ps2": False,
         "pi": ADELAIDE},
 }
+BOARDS[4] = {**BOARDS[3], "name": "pair"}      # an acorn too, with two of our chips
 MAKERS = {0x01: "spansion", 0x20: "micron", 0xC2: "macronix", 0xEF: "winbond", 0x9D: "issi"}
 
 # 16 rows of 16 dots, leftmost dot is a high bit, as in test/test_number.py
@@ -153,7 +155,8 @@ class Run:
         self.held = {}          # program words our chip holds
         self.links = {}         # fpga pin to pins of a pi
         self.pairs = []         # two fpga pins on one wire
-        self.minutes = 8        # for lottery
+        self.minutes = 8        # for lottery and pair
+        self.numbers = None     # of protocols for pair, all if none
         self.alone = lambda: None       # raises line.Lost once somebody else works here
 
     def few(self, real, model):
@@ -230,7 +233,7 @@ class Run:
         """a number in binary on four lamps, long enough for a camera above a public board, then all are dark"""
         self.log("lamps", n)
         for bits, seconds in ((n, 0.7), (0, 0.15)):
-            if self.board["name"] == "acorn":   # its lamps light at a low level, and its last one is right on a camera there
+            if self.board["name"] in ("acorn", "pair"):     # its lamps light at a low level, and its last one is right on a camera there
                 bits = sum((~bits >> 3 - i & 1) << i for i in range(4))
             for i in range(4):
                 self.b.say(bytes([ord("W"), LAMPS + i, line.SHOW["high" if bits >> i & 1 else "low"]]))
@@ -1573,4 +1576,57 @@ def hidden(r):
     said = f"{equal:,} of {n:,} answers equal, {play.total('right'):,} right, {play.total('no name'):,} without a name, " \
         f"{play.total('wrong'):,} wrong, {n / minutes:,.0f} a minute, real pins {play.late}" + f" and {late} at an end" * (late != play.late)
     need(n and equal == n and not others and not early, said + f", {others} not played since levels differ" * bool(others) + early)
+    return said
+
+
+# ---------------------------------------------------------------- two of our chips
+
+@check("pair", "two of our chips inside one FPGA, each on a clock of its own, speak 1,000 protocols drawn by a public lottery, one asks and one answers, and each protocol works in 4 of 4 exchanges with all words right on both sides, or is stopped by our compiler, as in simulation, and no wire is driven apart", limit=180)
+def mates(r):
+    if r.board["name"] != "pair":
+        raise Skip("needs two of our chips, and this board holds one")
+    if not r.minutes:
+        raise Skip("--minutes is 0")
+    text, known = pair.protocols(asset("invented/draw.py")), pair.rows(asset("pair.csv").decode())
+    begin, told, early, play = r.port.now(), 1, "", pair.Play(r, text, known)
+    numbers = r.numbers or (range(1000) if r.real else play.short())
+
+    def spent():
+        """minutes until now, and once a minute a line for whoever reads along"""
+        nonlocal told
+        minutes = (r.port.now() - begin) / 60
+        if r.real and minutes > told:
+            told += 1
+            print(f"pair, {play.total('works'):,} of {play.total('drawn'):,} protocols work, {play.count['damaged']:,} damaged messages", flush=True)
+            r.alone()
+        return minutes
+
+    first, second = play.safe(lambda: play.both.clocks(r.few(500, 4)))
+    mhz = r.b.khz / 1000 * second / first
+    r.log("our second chip counts", second, "clocks while our first one counts", first, "which makes", mhz, "MHz")
+    try:
+        for n in numbers:
+            if r.real and spent() > r.minutes:
+                early = f", time was over after {play.total('drawn'):,} of {len(numbers):,}, add --minutes {2 * r.minutes:g}"
+                break
+            play.play(n)
+        play.again()
+        play.show(pair.SHOWN)
+        for n in r.rnd.sample(numbers, len(numbers)):
+            if early or r.real and spent() > r.minutes:
+                break
+            play.safe(lambda: play.damaged(n))
+    except line.Lost as e:
+        early = f", ended early, {e}"
+    finally:
+        r.log("pair took", round((r.port.now() - begin) / 60, 2), "minutes, serial line lost bytes", play.torn, "times")
+        for row in play.report():
+            r.log(row)
+            print(row, flush=True)
+    n, count = play.total("drawn"), play.count
+    said = f"{play.total('works'):,} of {n:,} protocols work, {play.total('wrong'):,} wrong, {play.total('stopped'):,} stopped by our compiler, " \
+        f"{count['same']:,} as in simulation, {count['apart']} with a wire driven apart, clocks {r.b.khz / 1000:g} and {mhz:.3f} MHz, " \
+        f"{count['damaged']:,} damaged messages, {count['wrong word']:,} with a wrong word"
+    r.b.free()
+    need(count["same"] == n and not count["apart"] and not early, said + early)
     return said
