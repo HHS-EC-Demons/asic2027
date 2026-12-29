@@ -200,3 +200,97 @@ class Line {
 
   // delays while bits come in
   ready() {}
+
+  hear(n) {
+    this.ready();
+    this.b.hear(`do ${n} { ${this.each} }`, n * this.t);
+    this.heard(n);
+  }
+
+  // bits of a lead, first one first
+  expect(bits) {
+    for (let at = 0; at < bits.length; at += 16) {
+      const part = bits.slice(at, at + 16);
+      this.hear(part.length);
+      this.b.must("y", pack(part, this.s.lowFirst));
+    }
+  }
+
+  // what stands before a first field, window is null or most clocks until a first bit
+  lead() {}
+
+  // after a lead
+  body() {}
+
+  // after a first field
+  settled() {}
+
+  // after a last bit, no edge moves a later event
+  finish() {
+    this.b.mode(...this.rx());
+  }
+
+  // ---- talking ----
+  tx() {
+    return [this.lsb];
+  }
+
+  // first bit starts so many clocks after last event
+  begin(clocks, drive = true) {
+    const { b } = this;
+    b.wire({ out: this.talkOn });
+    b.mode(...this.tx());
+    b.path.push({ kind: "leave" });
+    b.pause(clocks - this.leadIn(), drive ? this.rest : "");
+    this.delays();
+    if (this.leadIn() > this.ahead) b.drive("do 1 { p: }", this.ahead);
+  }
+
+  // clocks from an end of a pause to a first bit, delays and bits may need a step each
+  leadIn() {
+    return this.ahead * (this.ahead > 0 && this.ahead < 17 ? 2 : 1);
+  }
+
+  delays() {
+    this.b.set("p", this.T);
+    this.b.set("q", max(2, half(this.T)));
+  }
+
+  say(n, load) {
+    load("io");
+    this.b.drive(`do ${n} { ${this.out} }`, this.ahead, { clocks: n * this.t });
+  }
+
+  sayLead() {
+    const bits = this.s.lead;
+    for (let at = 0; at < bits.length; at += 16) {
+      const part = bits.slice(at, at + 16), v = this.number(pack(part, this.s.lowFirst), part.length);
+      this.say(part.length, (reg) => this.b.op(`mov ${reg}, ${v}`));
+    }
+  }
+
+  // after a lead
+  sayBody() {}
+
+  // back to rest, returns clocks from end of a last bit to last event, below 0 if that comes first
+  end(release) {
+    this.delays();
+    if (release) {
+      this.b.drive(`do 1 { p: ${this.rest} ; q: dz }`, this.ahead);
+      return max(2, half(this.T));
+    }
+    this.b.drive(`do 1 { p: ${this.rest} }`, this.ahead);
+    return 0;
+  }
+}
+Object.assign(Line.prototype, {
+  first: "edge", // event which starts a frame, or null if a first bit catches it
+  level: 1, // shortest level in bits
+  late: 0, // clocks from start of a frame to its first edge
+  uneven: false, // a last bit may be longer or shorter
+  want: false, // inv_in while bits come in
+  turned: false, // io holds inverted bits, both ways
+  ends: false, // a pause ends a broken frame
+});
+
+// level of a line is a bit, or whether it flips is
