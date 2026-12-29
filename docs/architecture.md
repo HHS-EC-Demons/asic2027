@@ -127,7 +127,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | Protocols work at their rates | `docs/protocols.md` names a test for each |
 | Outside decoders read each protocol as we do | `test/referee.py` |
 
-A proof which reads a signal of our chip also passes for a chip where this signal is wrong. Our first proofs took rivals from `solo` and `act`, and passed for two chips we had broken on purpose, one where a copy with rivals drives pins in run 52519905503, and one where a last wrong guess keeps a pending pin change in run 52520528716. Now `formal/core_props.svh` counts rivals, copies and blocked threads on its own, and `formal/plant.py` holds both bugs.
+A proof which reads a signal of our chip also passes for a chip where this signal is wrong. Our first proofs took rivals from `solo` and `act`, and passed for two chips we had broken on purpose, one where a copy with rivals drives pins in run 52519905503, and one where a last wrong guess keeps a pending pin change in run 52520528716. Now `formal/core_props.svh` counts rivals, copies and blocked threads on its own, and `formal/plant.py` holds both bugs. [mistakes.md](mistakes.md) lists more mistakes which had passed our tests.
 
 ## Gates with delays
 
