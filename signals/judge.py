@@ -63,11 +63,11 @@ def uart(levels, rate, at, options):
 
 def spi(levels, rate, at, options):
     keep = {k: v for k, v in options.items() if k in ("cpol", "cpha", "cs_polarity")}
-    word = {k: v for k, v in options.items() if k == "wordsize"}
+    size = {k: v for k, v in options.items() if k == "wordsize"}
     shown = "spi=mosi-data:miso-data:warning"
-    said = sigrok(levels, rate, called("spi", at, {**keep, **word}), shown)
+    said = sigrok(levels, rate, called("spi", at, {**keep, **size}), shown)
     bad = sum(c == "warning" for c, _ in said)
-    if word:                                    # bytes as they pass, whatever a word is
+    if size:                                    # bytes as they pass, whatever a word is
         said = sigrok(levels, rate, called("spi", at, keep), shown)
     return {role: [word(t) for c, t in said if c == f"{role}-data"] for role in ("mosi", "miso") if role in at}, bad
 
