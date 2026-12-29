@@ -366,7 +366,10 @@ python3 signals/made.py --long 1 --out made.csv
 python3 signals/made.py --long 1 --first 10000 --out blind.csv
 python3 signals/others.py save 1/1 pads
 python3 signals/others.py play 1/1 others.csv pads
+python3 signals/lab.py dumps sigrok-test recordings
 ```
+
+A last line cuts nine recordings to 14 ms or less for [our page](https://asic2027.netlify.app/lab.html), where a browser plays these to our chip. We chose nine which our chip reads right in every wire order, so our page shows good cases only, and tables above count all of them.
 
 Each table comes from one of these files, which name every recording, wire order, answer and count of words.
 
