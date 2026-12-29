@@ -199,7 +199,7 @@ def one_bus(where):
     finally:
         os.open = was
     got = [w for w in words(where) if w != "dtoverlay -l"]
-    assert got[-5:] == ["dtoverlay -r 0", "dtoverlay w1-gpio gpiopin=4", "pinctrl set 4 ip pu", "pinctrl set 3 ip pu"], got
+    assert got[-5:] == ["dtoverlay -r 0", "dtoverlay w1-gpio gpiopin=4", *BACK], got
     print("an i2c bus is closed before its overlay goes")
 
 
@@ -330,6 +330,14 @@ def fake(fd, board, commit, seen):
                 os.write(fd, c)
             elif c in b"XA":
                 os.write(fd, c)
+            elif c == b"N":                 # its recorder saw nothing
+                os.write(fd, b"\0\0")
+            elif c == b"D":
+                get(2)
+                os.write(fd, c)
+            elif c == b"T":
+                time.sleep(int.from_bytes(get(2), "big") / 1000)
+                os.write(fd, c)
             elif c == b"S":
                 frame = get(int.from_bytes(get(2), "big"))
                 words = b"".join(b"\1" + w.to_bytes(2, "big") for w in status)
@@ -354,6 +362,75 @@ def whole(pack, where, board, number, commit):
     return [re.sub(r"/\S+\.bit", "FILE", w) for w in words(where)]
 
 
+# our whole script beside a made up raspberry pi 5, whose files and programs lie in a folder
+DRIVER = """
+import os, runpy, sys
+where, sys.argv = sys.argv[1], sys.argv[2:]
+sys.path.insert(0, sys.argv[0])
+import look, pi
+pi.MODEL = where + "/model"
+look.PROC, look.PLACES, look.NOTE, look.WIRES, look.AGAIN = where + "/proc", (where + "/left",), where + "/none", ("/dev/null",), 0.2
+was, there = os.open, os.path.exists
+os.open = lambda p, flags, *more, **most: was(where + "/bus" if p == "/dev/i2c-7" else p, flags, *more, **most)
+os.path.exists = lambda p: p == "/dev/i2c-7" or there(p)
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+BACK = ["dtoverlay -r 0", "pinctrl set 4 ip pu", "pinctrl set 3 ip pu"]
+
+
+def beside_pi(where, pack, commit, act, *more):
+    """runs our script there, act(its process) is called once a first check has passed
+
+    gives its code and text, all commands for this computer and a last one for our bridge
+    """
+    with open(f"{where}/model", "w") as f:
+        f.write("Raspberry Pi 5 Model B Rev 1.0\0")
+    ours, theirs = os.openpty()
+    tty.setraw(theirs)
+    seen = []
+    threading.Thread(target=fake, args=(ours, 3, commit, seen), daemon=True).start()
+    p = subprocess.Popen([sys.executable, "-u", "-c", DRIVER, where, pack, "--port", os.ttyname(theirs), "--only", "clock", *more],
+                         cwd=where, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    text = ""
+    for row in p.stdout:
+        text += row
+        if row.startswith("who"):
+            time.sleep(0.5)
+            act(p)
+    p.wait()
+    time.sleep(2)           # a second process may still give wires back
+    os.close(theirs)
+    os.close(ours)
+    return p.returncode, text, [w for w in words(where) if w != "dtoverlay -l"], seen[-1:]
+
+
+def ends(where, pack, commit):
+    """wires and an overlay go back whatever ends our script, and nothing is touched while somebody else is at work"""
+    alone, i2c = {1: (0, "systemd", "/sbin/init", 199999, "root")}, "i2c-gpio bus=7 i2c_gpio_sda=4 i2c_gpio_scl=3"
+    other = {**alone, 7000: (1, "openFPGALoader", "openFPGALoader x.bit", 9)}
+
+    def come(_):
+        computer(where, other, overlays=[i2c])
+    # this made up board has no wires, so check wires fails in a whole run
+    for act, code, end in ((lambda p: None, 1, "2 passed, 1 failed"),
+                           (lambda p: p.send_signal(signal.SIGTERM), 1, "stopped by SIGTERM"),
+                           (lambda p: p.send_signal(signal.SIGHUP), 1, "stopped by SIGHUP"),
+                           (lambda p: p.send_signal(signal.SIGINT), 1, "stopped by SIGINT"),
+                           (lambda p: p.kill(), -signal.SIGKILL, "who")):
+        computer(where, alone)
+        os.remove(f"{where}/list")
+        got, text, did, last = beside_pi(where, pack, commit, act, "--loaded")
+        assert got == code and end in text and did[-3:] == BACK and last == [b"X"], (got, text, did, last)
+        assert not os.path.exists(f"{where}/list"), "our overlay is still loaded"
+    computer(where, alone)
+    got, text, did, _ = beside_pi(where, pack, commit, come, "--loaded")
+    assert got == 1 and "stopped, openFPGALoader has run here" in text and "2 passed, 1 failed" in text and did[-3:] == BACK, text
+    computer(where, other)
+    got, text, did, last = beside_pi(where, pack, commit, None)
+    assert got == 1 and "stopped, openFPGALoader has run here" in text and not did and not last, (text, did, last)
+    print("wires go back after an end, 4 signals and a visitor, and no wire moves while somebody else is here")
+
+
 def main():
     pack = os.path.abspath(sys.argv[1])
     with zipfile.ZipFile(pack) as z:
@@ -372,6 +449,7 @@ def main():
         words(where)
         one_bus(where)
         two_pins(where)
+        ends(where, pack, commit)
         stub(where, "fuser", "exit 1")
         stub(where, "gpiodetect", "echo 'gpiochip0 [pinctrl-rp1] (54 lines)'")
         stub(where, "openFPGALoader", "echo 'ir: 1 isc_done 1 isc_ena 0 init 1 done 1'")
