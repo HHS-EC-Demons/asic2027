@@ -12,7 +12,7 @@ from spikes import Spikes
 
 @cocotb.test()
 @cocotb.parametrize(khz=[100, 400, 1000], spikes=[0, 1])
-async def eeprom(dut, khz, spikes):
+async def eeprom(dut, khz, spikes=0):
     c, b, w = await setup(dut, khz, target=True)
     if spikes:
         Spikes(c, (SCL, SDA), khz, gap=max(17, 12000 // khz))
