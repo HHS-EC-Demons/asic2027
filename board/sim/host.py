@@ -211,8 +211,7 @@ def main():
         edges(where)
         assert all(len(v) == 2 for v in line.Usb().parts())
         for way in checks.swd_ways(18, 19):
-            said = checks.openocd(*way, *checks.DAP, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-            text = said.communicate(timeout=30)[0]
+            text = look.tool(checks.openocd(*way, *checks.DAP), 30)[1].decode()
             assert "invalid" not in text and "wrong" not in text, text
             print(way[0], *[t for t in text.splitlines() if "Error" in t or "not found" in t], sep=", ")
         got = whole(pack, where, "arty", 1, commit)

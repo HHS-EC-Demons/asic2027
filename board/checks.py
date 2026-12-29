@@ -30,6 +30,7 @@ def asset(name):
 if not os.path.isfile(HERE):
     sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 import asm  # noqa: E402
+import look  # noqa: E402
 
 # programs this script loads, each with its constants that hold a time, given for 60 mhz
 PROGRAMS = {
@@ -805,9 +806,9 @@ DAP = ["transport select swd", "swd newdap chip cpu -expected-id 0x2ba01477",
        "dap create chip.dap -chain-position chip.cpu"]
 
 
-def openocd(*commands, **more):
-    """a stock debugger with these commands and no file of its own"""
-    return subprocess.Popen(["openocd", *[w for c in (*commands, "init", "shutdown") for w in ("-c", c)]], **more)
+def openocd(*commands):
+    """words which start a stock debugger with these commands and no file of its own"""
+    return ["openocd", *[w for c in (*commands, "init", "shutdown") for w in ("-c", c)]]
 
 
 @check("jtag", "OpenOCD, a stock debugger, reads id 0x4ba09477 of jtag_tap by pins of a Raspberry Pi", pi=True)
@@ -825,11 +826,11 @@ def jtag(r):
         b.hear(wire, r.of_pi(g))
     b.show(r.of_pi(tdo), "uio2")
     r.begin(r.build("jtag_tap"))
-    version = subprocess.run(["openocd", "--version"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).stdout
-    dot = "_" if re.search(r"0\.1[01]\.", version) else " "     # names of its commands before 0.12
+    version = look.tool(["openocd", "--version"])[1]
+    dot = "_" if re.search(rb"0\.1[01]\.", version) else " "     # names of its commands before 0.12
     with socket.create_server(("127.0.0.1", 0)) as door, tempfile.TemporaryFile("w+") as said:
-        ocd = openocd("adapter driver remote_bitbang", f"remote_bitbang{dot}host 127.0.0.1",
-                      f"remote_bitbang{dot}port {door.getsockname()[1]}", *TAP, stdout=said, stderr=said)
+        ocd = subprocess.Popen(openocd("adapter driver remote_bitbang", f"remote_bitbang{dot}host 127.0.0.1",
+                                       f"remote_bitbang{dot}port {door.getsockname()[1]}", *TAP), stdout=said, stderr=said)
         door.settimeout(10)
         try:
             wire = door.accept()[0]
@@ -849,9 +850,12 @@ def jtag(r):
                         answer += b"%d" % (pi.get() >> tdo & 1)
                 wire.sendall(answer)
             wire.close()
-        except TimeoutError:
+            ocd.wait(10)
+        except (TimeoutError, subprocess.TimeoutExpired):
+            pass
+        finally:
             ocd.kill()
-        ocd.wait()
+            ocd.wait()
         said.seek(0)
         text = said.read()
     r.log("jtag", "steps", steps, *[repr(t) for t in text.splitlines()])
@@ -1262,11 +1266,18 @@ def capture(r):
 
 # ---------------------------------------------------------------- drivers of a stock linux kernel, last since each takes pins
 
-def root(r, *words, **more):
+def root(r, *words, data=None):
     """a command as root, gives its output, or None if it failed"""
-    p = subprocess.run(["sudo", "-n", *words], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, **more)
-    r.log("root", *words, "gave", p.returncode, p.stdout[:200])
-    return p.stdout if p.returncode == 0 else None
+    code, text = look.tool(words, root=True, data=data)
+    r.log("root", *words, "gave", code, text[:200])
+    return text if code == 0 else None
+
+
+def overlay(r, words):
+    """loads an overlay of this system, false if there is none of this name"""
+    code, text = r.pi.overlay(words)
+    r.log("overlay", words, "gave", code, text[:200])
+    return code == 0
 
 
 def soon(r, pattern, seconds):
@@ -1292,7 +1303,7 @@ def swd(r):
     r.begin(r.build("swd_target"))
     drivers = swd_ways(tck, tms)
     for words in drivers:
-        text = openocd(*words, *DAP, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True).communicate(timeout=30)[0]
+        text = look.tool(openocd(*words, *DAP), 20)[1].decode(errors="replace")
         r.log("swd", words[0], *[repr(t) for t in text.splitlines()])
         if "SWD DPIDR 0x2ba01477" in text:
             return f"id 0x2ba01477 by {words[0].split()[-1]}"
@@ -1320,7 +1331,7 @@ def linux_eeprom(r):
     try:
         path = soon(r, f"/sys/bus/i2c/devices/{r.pi.bus}-0050/eeprom", 3)
         need(path, "at24 found no part")
-        need(root(r, "dd", f"of={path}", "bs=32", "seek=2", input=data) is not None, "at24 could not write")
+        need(root(r, "dd", f"of={path}", "bs=32", "seek=2", data=data) is not None, "at24 could not write")
         got = root(r, "cat", path)
     finally:
         root(r, "sh", "-c", f"echo 0x50 > {bus}/delete_device")
