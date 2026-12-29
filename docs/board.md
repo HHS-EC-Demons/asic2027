@@ -156,7 +156,7 @@ A check without its part is skipped. So `phy` needs an Arty, `ps2` a Basys 3, `u
 | Pins | two wires of each device pass both real pins of an Acorn and two stay inside its FPGA, as in `played`. Clock and select go first, then data, then free wires, but `ethernet` data stays inside, since half a bit lasts 3 clocks there and a fall comes 1 clock late |
 | Delays | a fall took one clock longer than a rise through a real pin of our first Acorn, but only through one of two pins of our second one. So this check first plays 80 falls and 80 rises on all four wires, and our chip's own tape tells how many clocks later each pin gives a rise and a fall. Our simulation played all devices with nine such pairs of delays, and answers count against those of this board |
 | Length | levels end 0.1 ms after a name came in simulation, or after 4,096 changes without a name, since our player holds no more |
-| Start | our chip gets a reset before each device, and `nine.s` starts 5 µs before its first level |
+| Start | our chip gets a reset before each device while all wires rest at first levels, and `nine.s` starts 194 clocks or 3.2 us before these change, as in our blind test |
 
 | Count | Meaning |
 |---|---|
