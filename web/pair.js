@@ -91,3 +91,86 @@ function placed(s, fields, values, slow = 0) {
     parts: parts.map((p) => ({ ...p, from: p.from * t, to: p.to * t })), changes: changes.map(([at]) => at * t),
   };
 }
+
+// ---- two chips and their wires ----
+class Pair {
+  // a second clock runs slower by a share, and each noise flips one wire for some clocks
+  constructor(cores, s, slow, noise) {
+    this.sims = cores.map((core) => new Sim(core));
+    Object.assign(this, { slow, noise, debt: 0, was: [-1, -1, -1], trace: [], moves: s.wires.map(() => []), level: null });
+    const rest = { select: s.select && !s.select[0], clock: s.rest, data: s.rest, back: s.rest };
+    this.rest = s.wires.reduce((v, wire, i) => v | rest[wire] << i, 0) | 255 << s.wires.length & 255;
+    this.join();
+  }
+
+  get clock() {
+    return this.sims[0].clock;
+  }
+
+  // each wire has one level for both, low if both drive and one of them says low
+  join() {
+    const { sims: [a, b], was, clock } = this, one = a.core._pins(), two = b.core._pins();
+    let flip = 0;
+    for (const { at, wire, clocks } of this.noise) if (clock >= at && clock < at + clocks) flip |= 1 << wire;
+    if (one === was[0] && two === was[1] && flip === was[2]) return;
+    this.was = [one, two, flip];
+    const mine = one >> 16 & 255, yours = two >> 16 & 255, driven = mine | yours;
+    const own = (this.rest & ~driven | (one >> 8 | ~mine) & (two >> 8 | ~yours) & driven) & 255, level = own ^ flip;
+    this.moves.forEach((at, i) => (own ^ (this.level ?? own)) >> i & 1 && at.push(clock));
+    this.level = own;
+    this.wire(a, level | mine & ~yours); // a chip reads by itself what it drives alone
+    this.wire(b, level | yours & ~mine);
+    this.trace.push(clock, level | mine << 8 | yours << 16);
+  }
+
+  // when a wire next moves, noise aside
+  after(wire, clock) {
+    return this.moves[wire].find((at) => at >= clock) ?? this.clock;
+  }
+
+  wire(sim, pads) {
+    if ((sim.levels & 255) === pads) return;
+    sim.levels = sim.levels & ~255 | pads;
+    sim.send();
+  }
+
+  run(clocks) {
+    const [a, b] = this.sims;
+    for (const end = this.clock + clocks; this.clock < end;) {
+      a.run(1);
+      this.debt += 1 - this.slow;
+      for (; this.debt >= 1; this.debt--) b.run(1);
+      this.join();
+    }
+  }
+}
+
+// ---- both hosts ----
+function* load(sim, { prog, poly }, memory = []) {
+  if (memory.length) yield* sim.frame(2, { addr: 0, words: memory });
+  yield* sim.load(prog);
+  if (poly) yield* sim.frame(10, { addr: 0, words: [poly, 0] });
+}
+
+function* pull(sim) {
+  for (let word; ; yield 40) if ((word = yield* sim.pull(1)) !== null) return word;
+}
+
+// words of one frame, a field before them says how many there are
+function* hear(sim, fields, known, got) {
+  for (const f of open(fields)) {
+    const all = got[f.name] = [];
+    for (let n = times(f, known); all.length < n;) {
+      const low = yield* pull(sim);
+      all.push(low + (f.bits > 16 ? 65536 * (yield* pull(sim)) : 0));
+    }
+  }
+}
+
+function* say(sim, fields, values) {
+  const all = open(fields).flatMap((f) => values[f.name].flatMap((v) => (f.bits > 16 ? [v % 65536, Math.floor(v / 65536)] : [v])));
+  for (let i = 0; i < all.length; i += ROOM) {
+    while (i && ((yield* sim.status())[3] >> 8 & 1) === 0) yield 300; // until our chip took all before
+    yield* sim.push(0, all.slice(i, i + ROOM));
+  }
+}
