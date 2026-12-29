@@ -65,7 +65,8 @@ async def text(dut, flip, late):
 async def two_bits(dut, at, flip, late):
     """no wrong name comes in 300 bytes without a pause, then a right one"""
     r = random.Random(f"{at}{flip}{late}")
-    await listen(dut, (fixed(r, at) for _ in itertools.count()), flip, late, 300)
+    pause = 100 if at < 0 and late else 300         # only a rest tells which level is which if all bytes are odd
+    await listen(dut, (fixed(r, at) for _ in itertools.count()), flip, late, pause)
 
 
 @cocotb.test()
