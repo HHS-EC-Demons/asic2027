@@ -48,7 +48,7 @@ SIMS := core serial names nine played digits $(filter desk,$(WIRES))
 show = s=$$?; cat $@; test $$s = 0 || cut -c 1-300 $(1); exit $$s
 
 all: $(PACK) sims
-sims: $(SIMS:%=$(B)/%.txt) $(if $(filter arty,$(NAME)),$(B)/desk.txt $(B)/host.txt)
+sims: $(SIMS:%=$(B)/%.txt) $(if $(filter arty,$(NAME)),$(B)/desk.txt $(B)/host.txt) $(if $(filter acorn,$(NAME)),$(B)/miss.txt)
 bit: $(PACK)
 
 $(B)/net.json: $(SRC)
@@ -103,6 +103,11 @@ $(B)/world $(B)/readback: $(B)/%: $(B)/%.v sim/bram.v sim/world.cpp
 $(B)/%.txt: $(B)/$(SIM) build/waves.json bench.py checks.py line.py look.py sim/model.py
 	COMMIT=$(COMMIT) KHZ=$(KHZ) LONG=$(LONG) python3 -B bench.py --board $(BOARD) --model $< $(WIRES) --only $($*) \
 	  --seed $(SEED) --log $(B)/$*.log > $@ 2>&1; $(call show,$(B)/$*.log)
+
+# one name is hidden from our script, which must count this miss and go on
+$(B)/miss.txt: $(B)/$(SIM) sim/miss.py bench.py checks.py line.py look.py sim/model.py
+	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B sim/miss.py $(B)/miss.log --board $(BOARD) --model $< $(WIRES) \
+	  --seed $(SEED) > $@ 2>&1; $(call show,$(B)/miss.log)
 
 # a board with no raspberry pi, tried with our one file build
 $(B)/desk.txt: $(B)/$(SIM) $(PACK) sim/model.py
