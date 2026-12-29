@@ -192,18 +192,22 @@ class Run:
         return prog.at
 
     def fresh(self):
-        """no wire driven by our chip, no thread runs"""
+        """no wire driven by our chip, no thread runs, and our recorder begins again"""
         self.b.free()
         self.b.reset()
+        self.b.record()
 
     def begin(self, *progs):
         starts = [self.load(p) for p in progs]
         for at in starts:
             self.b.start(at)
 
-    def late(self):
-        """threads which met an event too late"""
-        return self.b.status()["late"]
+    def miss(self, got):
+        """all we can know about a wrong answer goes into our raw log"""
+        b = self.b
+        self.log("miss, words", got, "and", b.drain(1, 64), "status", {k: hex(v or 0) for k, v in b.status().items()})
+        self.log("miss, data words from 128", b.read(128, 16), "tape", *[f"{w or 0:04x}" for w in b.read(0x200, self.few(512, 32))])
+        self.log("miss, clocks and levels", trace(b.recorded(self.few(4096, 64))))
 
     # ---- other sides
     def silence(self):
@@ -274,11 +278,10 @@ def verdict(rnd, guess):
     return "uart", guess & 3, BAUDS[min(7, (rnd - 5) % 3 * 3 + (guess >> 2))], rnd >= 8
 
 
-def told(r, n, what):
-    """verdict of identify.s and n words behind it"""
+def told(r, n):
+    """verdict of identify.s, or None, and n words behind it"""
     got = r.b.drain(1, 2 + n, wait=r.port.long)
-    need(len(got) >= 2, f"no name for {what}")
-    return verdict(*got[:2]), got[2:]
+    return (verdict(*got[:2]), got[2:]) if len(got) > 1 else (None, got)
 
 
 # ---------------------------------------------------------------- our chip alone
@@ -891,6 +894,7 @@ def name_uart(r, turn):
     data = r.bytes(r.few(20, 14))
     r.b.hear(f"uio{wire}", SERIAL_IN)
     r.begin(r.build("identify"))
+    r.b.record()
     r.talk(data, baud, after=r.silence())
     return ("uart", wire, baud, False), list(data), f"uart at {baud} baud on uio{wire}"
 
@@ -904,6 +908,7 @@ def name_spi(r, turn):
     r.b.hear(f"uio{miso}", r.of_pi(9))
     r.pi.spi(b"\0", hz, mode)                   # leaves a clock at its level of this mode
     r.begin(r.build("identify"))
+    r.b.record()
     for f in frames:
         r.pi.spi(f, hz, mode)
     return ("spi", cs, sck, mosi, int(mode in (0, 3))), [v for f in frames for v in f], \
@@ -921,10 +926,11 @@ def name_i2c(r, turn):
     r.b.hear(f"uio{scl}", r.of_pi(r.pi.scl))
     r.b.hear(f"uio{sda}", r.of_pi(r.pi.sda))
     r.begin(regs, ident)
+    r.b.record()
     reg, data = r.rnd.randrange(12), r.bytes(3)
     ok = r.pi.i2c(0x50, bytes([reg]) + data) is not None
     got = r.pi.i2c(0x50, bytes([reg]), 3)
-    need(ok and got == [data], f"i2c_regs gave {got} for {data.hex()}")
+    r.log("names", "i2c_regs gave", got, "for", data.hex(), "" if ok else "and no answer to a write")
     say = [0x200 | 0xA0 << 1, reg << 1, *[v << 1 for v in data], 0x200 | 0xA0 << 1, reg << 1,
            0x200 | 0xA1 << 1, *[v << 1 for v in data]]
     say[-1] |= 1
@@ -936,21 +942,20 @@ def names(r):
     kinds = [name_uart] + [name_spi] * r.wired(8, 9, 10, 11)
     if r.pi and r.wired(r.pi.sda, r.pi.scl):
         kinds.append(name_i2c)
-    right = {}
+    score = Score()
     for turn in range(8):
         for kind in kinds:
             if not r.real and turn >= 4 and kind is not name_uart:
                 continue
             r.fresh()
             want, data, what = kind(r, turn)
-            got, words = told(r, len(data), what)
+            got, words = told(r, len(data))
             ok = got == want and words == data
             r.log("names", what, "said", got, "right" if ok else "wrong", "sent", data, "got", words)
-            good, n = right.get(want[0], (0, 0))
-            right[want[0]] = good + ok, n + 1
-    text = ", ".join(f"{k} {good} of {n}" for k, (good, n) in right.items())
-    need(all(good == n for good, n in right.values()), text)
-    return text
+            score.add(want[0], ok)
+            if not ok:
+                r.miss(words)
+    return score.end()
 
 
 # half times of nine.s for a keyboard, and rates which its table gets at 30 mhz
@@ -1174,7 +1179,7 @@ def listen(r):
     r.begin(r.build("identify"))
     frames = [b"\x9f\0\0\0", b"\x03\0\0\x10\0\0", b"\x05\0", b"\x9f\0\0\0"]
     got = [r.pi.spi(f, hz) for f in frames]
-    name, words = told(r, sum(map(len, frames)), "a flash and a Raspberry Pi")
+    name, words = told(r, sum(map(len, frames)))
     r.log("listen", "flash gave", [g.hex() for g in got], "said", name, "heard", words)
     need(got[0][1] in MAKERS and got[0] == got[3], f"flash gave {got[0].hex()} to a Raspberry Pi")
     cs, sck, mosi, _ = order

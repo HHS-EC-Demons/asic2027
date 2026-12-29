@@ -147,7 +147,7 @@ class Bench:
 
     def hello(self, bauds):
         """who is there, whatever state our bridge was in, at one of these rates"""
-        for self.baud in bauds:
+        for self.baud in bauds * 3:         # our chip may still hold this line for a while
             self.port.set(self.baud)
             self.port.sleep(self.port.rest)
             while self.port.read(4096, self.port.gap):
@@ -203,9 +203,9 @@ class Bench:
     def record(self):
         self.say(b"A")
 
-    def recorded(self):
+    def recorded(self, most=4096):
         """levels of uio0 to uio7, ui0 to ui4 and uo0 to uo2 since record(), as clock and levels"""
-        n = int.from_bytes(self.ask(b"N", 2), "big")
+        n = min(most, int.from_bytes(self.ask(b"N", 2), "big"))
         raw = self.ask(b"D" + n.to_bytes(2, "big"), 4 * n + 1)
         out, t = [], 0
         for since, now in struct.iter_unpack(">HH", raw[:-1]):
