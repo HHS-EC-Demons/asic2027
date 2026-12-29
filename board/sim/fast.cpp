@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: Apache-2.0
+// a board without its slow serial line, for thousands of cases, steered over stdin
+//
+// each task is five numbers of 32 bits, bytes to send, bytes to get back, where its words begin among these or 0,
+// clocks to go on once two words came or 0 for no such end, and clocks a rise and a fall need through both real pads in
+// bits 0 and 1, then all bytes to send
+// each answer is a number of bytes, a clock at which our player began, these bytes, and a clock for each of these
+#include <cstdint>
+#include <cstdio>
+#include <vector>
+
+#include "Vfast.h"
+#include "verilated.h"
+
+static Vfast* top;
+static uint64_t now = 0;
+
+static void step() {
+    top->clk = 1;
+    top->eval();
+    top->clk = 0;
+    top->eval();
+    now++;
+}
+
+static void restart() {
+    top->in_v = 0;
+    top->rst_n = 0;
+    for (int i = 0; i < 4; i++) step();
+    top->rst_n = 1;
+    for (int i = 0; i < 40; i++) step();
+}
+
+int main(int argc, char** argv) {
+    Verilated::commandArgs(argc, argv);
+    top = new Vfast;
+    restart();
+    uint32_t task[5];
+    std::vector<uint8_t> in, out;
+    std::vector<uint32_t> at;
+    while (fread(task, 4, 5, stdin) == 5) {
+        const uint32_t n = task[0], want = task[1], words = task[2], stop = task[3];
+        in.resize(n);
+        if (fread(in.data(), 1, n, stdin) != n) return 1;
+        top->late_rise = task[4] & 1;
+        top->late_fall = task[4] >> 1 & 1;
+        out.clear();
+        at.clear();
+        uint32_t sent = 0, came = 0, went = 0;
+        bool played = true;
+        const uint64_t begin = now;
+        uint64_t end = 0, last = now;
+        while (out.size() < want && now - last < 50000000) {
+            top->in_v = sent < n && top->ready;
+            if (top->in_v) top->in = in[sent++];
+            step();
+            if (top->plays && !played) went = now - begin;
+            played = top->plays;
+            if (top->out_v) {
+                const uint32_t i = out.size();
+                if (words && i >= words && (i - words) % 3 == 0) came += top->out & 1;
+                out.push_back(top->out);
+                at.push_back(now - begin);
+                last = now;
+            }
+            if (stop && came > 1 && !end) end = now + stop;
+            if (end && now > end) break;
+        }
+        const uint32_t size = out.size();
+        if (size < want) restart();
+        fwrite(&size, 4, 1, stdout);
+        fwrite(&went, 4, 1, stdout);
+        fwrite(out.data(), 1, size, stdout);
+        fwrite(at.data(), 4, size, stdout);
+        fflush(stdout);
+    }
+    delete top;
+}
