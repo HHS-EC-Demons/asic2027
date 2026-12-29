@@ -78,7 +78,7 @@ let push sim ~queue word =
 
 let wait_for sim register =
   let register = Cyclesim.lookup_reg_by_name sim register |> Option.value_exn in
-  while Cyclesim.Reg.to_int register = 0 do
+  while Cyclesim.Reg.equal_bits register gnd do
     Cyclesim.cycle sim
   done
 ;;
