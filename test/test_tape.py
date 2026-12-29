@@ -176,7 +176,7 @@ here:   do 1 { edge: }
     seen = []
     for n in 200, 300, 5, 300:      # last one comes while our listener is still busy
         c.set_ui(0, ~c.ui & 1)
-        at = get_sim_time("ps") // CLK_PS
+        at = int(get_sim_time("ps")) // CLK_PS
         await c.cycles(n)
         if n > 5:
             heard += 1 + (len(seen) == 2)
