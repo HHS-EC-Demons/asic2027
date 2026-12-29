@@ -49,7 +49,7 @@ def options(names):
     p.add_argument("--seed", type=int, help="number behind all random data, else from clock")
     p.add_argument("--log", help="name of raw log")
     p.add_argument("--model", nargs=2, metavar=("WORLD", "WIRES"),
-                   help="simulation instead of a board, WIRES is chicago, adelaide or desk")
+                   help="simulation instead of a board, WIRES is chicago, adelaide, quiet or desk")
     return p.parse_args()
 
 
@@ -206,7 +206,7 @@ def simulated(world, wires):
         pads = {t.split()[3]: int(t.split()[5][:-1]) for t in f if " P_" in t}
     first = max(pads["P_pmod"], pads["P_spare"])
     w = model.World(world, getattr(model, wires)(first))
-    here = {"chicago": pi.Pi, "adelaide": pi.Pi5}.get(wires)
+    here = {"chicago": pi.Pi, "adelaide": pi.Pi5, "quiet": pi.Pi5}.get(wires)
     return model.Port(w), here and model.Pi(w, here), model.Usb(w, first + 24) if wires == "desk" else None
 
 
