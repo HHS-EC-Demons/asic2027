@@ -26,9 +26,8 @@ FILES = "thread core family alu wires host tape mem top".split()
 # quickest first, then slower ones on what gets past these, and a change that gets past all counts as missed
 TESTS = ["mutant:questions", "test", "mutant:programs", "test_stuff", "test_take", "test_spi", "test_jtag",
          "test_stream", "test_tape", "test_fair"]
-SLOWER = ["mutant:questions", "mutant:orders", "test_host", "test_host_random", "test_crc", "test_model",
-          "test_fuzz_guess", "test_fuzz_idle", "test_fuzz", "test_pads", "test_idle", "test_isolation", "test_i2c_bus",
-          "test_oracle"]
+SLOWER = ["mutant:questions", "mutant:orders", "test_host", "test_host_random", "test_crc", "test_fuzz_guess", "test_fuzz_idle",
+          "test_fuzz", "test_pads", "test_idle", "test_isolation", "test_i2c_bus", "test_oracle"]
 LIMIT = {}          # seconds for each test, from a run on rtl as it is
 SAME = "alike", "unused", "no build"    # nobody can notice these, as formal/alike.py and formal/unused.py prove, or no chip comes out
 

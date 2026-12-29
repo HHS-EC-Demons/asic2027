@@ -8,10 +8,10 @@
 .equ SAMPLE 1800        # 30 us, when a bit is read and how long a 0 is held
 .equ ANSWER 7200        # 120 us of presence
 .equ LONG 18000         # 300 us low can only be a reset
-.equ STILL 12           # 200 ns, a thread keeps shorter pulses out
+.equ STILL 12           # 200 ns, shorter pulses stay out
 
         pin net0, low
-        spawn clean
+        clean net1, uio0, STILL
         spawn watch
         wire in=net1 ck=net1 out=uio0
         mode od lsb
@@ -96,11 +96,6 @@ more:   do 8 { fall: ; p: get }
         add z, 1
         bne z, PAD+5, more
         jmp idle
-
-clean:  wire in=uio0 ck=uio0 out=net1
-        mov p, STILL
-        do 1 stream now { edge: ; p: dcopy }    # level a moment after each edge
-        sync
 
 watch:  wire ck=net1 out=net0
         mode inv_ck

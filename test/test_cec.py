@@ -11,7 +11,7 @@ async def setup(dut):
     """initiator on uio0 and a follower at address 4 on uio1, each with its own outside device"""
     c = await fresh(dut)
     lines = Line(c, 0), Line(c, 1)
-    await start_all(c, "cec_ctrl", ("cec_target", {"uio0": "uio1", 1: 2}))
+    await start_all(c, "cec_ctrl", ("cec_target", {"uio0": "uio1", "net0": "net1", 1: 2}))
     return c, *lines
 
 

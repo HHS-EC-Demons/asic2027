@@ -2,8 +2,10 @@
 # queue 1 gives bytes of each frame for ADDR or for all, plus 0x100 on its last one
 .equ ADDR 4
 .equ LIMIT 60000        # 1 ms
+.equ STILL 12           # 200 ns, shorter pulses stay out
 
-        wire in=uio0 ck=uio0 out=uio0
+        clean net0, uio0, STILL
+        wire in=net0 ck=net0 out=uio0
         mov h, idle
 idle:   mode od
         do 1 { now: dz }

@@ -4,8 +4,10 @@
 .equ START 33000        # half of start pulse, 1.1 ms in all
 .equ MID 2880           # 48 us, a high lasts 26 for a 0 and 70 for a 1
 .equ LIMIT 13200        # 220 us, longer than any wait inside an answer
+.equ STILL 12           # 200 ns, shorter pulses stay out
 
-        wire in=uio0 ck=uio0 out=uio0
+        clean net0, uio0, STILL
+        wire in=net0 ck=net0 out=uio0
         mode od limit
         mov h, lost
 loop:   pull x, 0
