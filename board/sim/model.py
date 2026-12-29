@@ -47,8 +47,11 @@ def chicago(first, crossed=True):
 
 
 def adelaide(first):
-    """two spare wires between an acorn and a raspberry pi 5 of another public bench"""
-    return [("gpio", 3, first), ("gpio", 4, first + 1)]
+    """two spare wires between an acorn and a raspberry pi 5 of another public bench
+
+    a slow edge there may bounce, about one in 800 did on a real board and one in 64 does here
+    """
+    return [("gpio", 3, first), ("gpio", 4, first + 1), ("spikes", 64)]
 
 
 def desk(first):
