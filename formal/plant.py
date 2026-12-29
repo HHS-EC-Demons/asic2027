@@ -32,6 +32,8 @@ BUGS = [
     ("nobody dies", "family.v", "(refute[t] & (others | lower))", "(refute[t] & 1'b0)"),
     ("last two both die", "family.v", "(others | lower)", "(|same[t])"),
     ("cut hits strangers", "family.v", "(cut_id != t[3:0]) & same[t][cut_id]", "(cut_id != t[3:0])"),
+    ("cut leaves a rival", "family.v", "(cut_id != t[3:0]) & same[t][cut_id]", "(cut_id < t[3:0]) & same[t][cut_id]"),
+    ("stop ends everybody", "core.v", "(h_stop ? h_wdata[N-1:0] : {N{1'b0}})", "({N{h_stop}})"),
     ("fork over a live slot", "family.v", "f_sel[t] = ~alive[t] & (cnt[t] < f_n);", "f_sel[t] = (cnt[t] < f_n);"),
     ("fork loses a copy", "family.v", "f_sel[t] = ~alive[t] & (cnt[t] < f_n);", "f_sel[t] = ~alive[t] & (cnt[t] + 5'd1 < f_n);"),
     ("spawn takes an old level", "core.v", "from_spawn ? c_state[8] : c_state[13]", "c_state[13]"),
