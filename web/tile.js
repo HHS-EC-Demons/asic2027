@@ -35,16 +35,18 @@ export function seat(die, { slot, bits, bytes }) {
 }
 
 // a free place for lines of words, its last one wants to start at x and y, on our die and in our tile, off all eight flip-flops and rather off memories,
-// it only moves up, away from a window's lower edge, but stays in front of our drawing there, and aside tells how much a step sideways costs against that
-export function spot(die, { span, cells, mid }, [mx, my], reach, { long, em, fall }, [x, y], aside) {
+// it only moves up, away from a window's lower edge, but stays in front of our drawing there, aside tells how much a step sideways costs against that,
+// inside says if a point lies in our window, and none may be found
+export function spot(die, { span, cells, mid }, [mx, my], reach, { long, em, fall }, [x, y], aside, inside) {
   const low = em * 0.4, high = em + fall, side = em * 0.2, step = span / 25, blocks = die.blocks.map(({ x: bx, y: by, size: [w, h] }) => [bx / 1000, by / 1000, w, h]);
   const over = (a, b, [ox, oy, w, h]) => Math.max(0, Math.min(a + long + side, ox + w) - Math.max(a - side, ox)) * Math.max(0, Math.min(b + high, oy + h) - Math.max(b - low, oy));
-  let best = [x, y], least = Infinity;
+  let best = null, least = Infinity;
   for (let j = 0; j <= 30; j++) {
     for (let i = -30; i <= 30; i++) {
       const a = x + i * step, b = y + j * step, away = Math.hypot(i * aside, j) / 25;
       if (away >= least || a < side || b < low || a + long + side > die.width || b + fall + em * 0.5 > mid[1]) continue;
       if (Math.hypot(Math.max(mx - a, a + long - mx), Math.max(my - b + low, b + high - my)) > reach) continue;
+      if (![a, a + long].every((u) => inside(u, b - low) && inside(u, b + high))) continue;
       const cost = away + blocks.reduce((sum, block) => sum + over(a, b, block), 0) / (long * high) * 0.4
         + cells.reduce((sum, { x: cx, y: cy, wide }) => sum + over(a, b, [cx, cy, wide, ROW]) / (wide * ROW) * 2, 0);
       if (cost < least) [best, least] = [[a, b], cost];

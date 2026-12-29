@@ -50,9 +50,9 @@ export class Stage extends Room {
   }
 
   async fill(town, layout) {
-    const { die, small, calm } = this;
+    const { die, small, calm, camera } = this;
     this.signs = new Signs(town, die);
-    this.close = new Close(die, layout, { small, calm });
+    this.close = new Close(die, layout, { small, calm, camera });
     await new Promise((go) => setTimeout(go));
     this.words = new Words(town, die, this.close.word);
   }
