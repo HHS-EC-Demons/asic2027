@@ -63,3 +63,63 @@ We found these while our own traffic looked right, and our cases go around each 
 | `am230x` | Aosong AM230x/DHTxx/RHTxx | [dht](../test/test_dht.py) | 1 | 16 |
 | `amulet_ascii` | Amulet LCD ASCII | [catalogue](../test/test_catalogue.py) | 1 | 22 |
 | `arm_etmv3` | ARM Embedded Trace Macroblock v3 | [catalogue](../test/test_catalogue.py) | 1 | 20 |
+| `arm_itm` | ARM Instrumentation Trace Macroblock | [catalogue](../test/test_catalogue.py) | 1 | 15 |
+| `arm_tpiu` | ARM Trace Port Interface Unit | [catalogue](../test/test_catalogue.py) | 1 | 26 |
+| `atsha204a` | Microchip ATSHA204A | [catalogue](../test/test_catalogue.py) | 1 | 19 |
+| `aud` | Advanced User Debugger | [aud](../test/test_aud.py) | 1 | 40 |
+| `avr_isp` | AVR In-System Programming | [catalogue](../test/test_catalogue.py) | 1 | 12 |
+| `avr_pdi` | Atmel Program and Debug Interface | [avr_pdi](../test/test_avr_pdi.py) | 1 | 21 |
+| `caliper` | Digital calipers | [caliper](../test/test_caliper.py) | 1 | 5 |
+| `can` | Controller Area Network | [can_send](../test/test_can_send.py) | 1 | 67 |
+| `cc1101` | Texas Instruments CC1101 | [catalogue](../test/test_catalogue.py) | 1 | 18 |
+| `cec` | HDMI-CEC | [cec](../test/test_cec.py) | 1 | 4 |
+| `cfp` | 100 Gigabit C form-factor pluggable | [catalogue](../test/test_catalogue.py) | 1 | 11 |
+| `cjtag` | Compact Joint Test Action Group (IEEE 1149.7) | [cjtag](../test/test_cjtag.py) | 2 | 50 |
+| `dali` | Digital Addressable Lighting Interface | [dali_ctrl](../test/test_dali_ctrl.py) | 1 | 4 |
+| `dcf77` | DCF77 time protocol | [dcf77](../test/test_dcf77.py) | 1 | 15 |
+| `dmx512` | Digital MultipleX 512 | [dmx](../test/test_dmx.py) | 1 | 62 |
+| `ds1307` | Dallas DS1307 | [catalogue](../test/test_catalogue.py) | 1 | 2 |
+| `ds2408` | Maxim DS2408 | [catalogue](../test/test_catalogue.py) | 1 | 26 |
+| `ds243x` | Maxim DS2432/3 | [catalogue](../test/test_catalogue.py) | 1 | 25 |
+| `ds28ea00` | Maxim DS28EA00 1-Wire digital thermometer | [catalogue](../test/test_catalogue.py) | 1 | 17 |
+| `dsi` | Digital Serial Interface | [dsi](../test/test_dsi.py) | 1 | 4 |
+| `edid` | Extended Display Identification Data | [catalogue](../test/test_catalogue.py) | 1 | 22 |
+| `eeprom24xx` | 24xx I²C EEPROM | [i2c_targets](../test/test_i2c_targets.py) | 1 | 6 |
+| `eeprom93xx` | 93xx Microwire EEPROM | [microwire](../test/test_microwire.py) | 1 | 36 |
+| `em4100` | RFID EM4100 | [em4100](../test/test_em4100.py), [em4305_tag](../test/test_em4305_tag.py), [t55xx](../test/test_t55xx.py) | 3 | 3 |
+| `em4305` | RFID EM4205/EM4305 | [em4305](../test/test_em4305.py) | 1 | 14 |
+| `enc28j60` | Microchip ENC28J60 | [catalogue](../test/test_catalogue.py) | 1 | 25 |
+| `flexray` | FlexRay | [flexray](../test/test_flexray.py) | 1 | 90 |
+| `graycode` | Gray code and rotary encoder | [catalogue](../test/test_catalogue.py) | 1 | 99 |
+| `hdcp` | HDCP over HDMI | [catalogue](../test/test_catalogue.py) | 1 | 7 |
+| `i2c` | Inter-Integrated Circuit | [i2c](../test/test_i2c.py) | 1 | 29 |
+| `i2s` | Integrated Interchip Sound | [audio](../test/test_audio.py) | 1 | 64 |
+| `ieee488` | IEEE-488 GPIB/HPIB/IEC | [iec](../test/test_iec.py), [iec_drive](../test/test_iec_drive.py) | 2 | 51 |
+| `ir_irmp` | IR IRMP | [nec_tx](../test/test_nec_tx.py) | 1 | 1 |
+| `ir_nec` | IR NEC | [nec_tx](../test/test_nec_tx.py) | 1 | 4 |
+| `ir_rc5` | IR RC-5 | [rc5](../test/test_rc5.py) | 1 | 8 |
+| `ir_rc6` | IR RC-6 | [rc6](../test/test_rc6.py) | 1 | 4 |
+| `ir_sirc` | Sony IR (SIRC) | [sirc](../test/test_sirc.py) | 1 | 4 |
+| `jtag` | Joint Test Action Group (IEEE 1149.1) | [cjtag](../test/test_cjtag.py), [jtag](../test/test_jtag.py) | 2 | 48 |
+| `jtag_ejtag` | Joint Test Action Group / EJTAG (MIPS) | [catalogue](../test/test_catalogue.py) | 1 | 35 |
+| `jtag_stm32` | Joint Test Action Group / ST STM32 | [catalogue](../test/test_catalogue.py) | 1 | 22 |
+| `lfast` | NXP LFAST interface | [lfast](../test/test_lfast.py) | 1 | 199 |
+| `lin` | Local Interconnect Network | [lin](../test/test_lin.py) | 1 | 5 |
+| `lm75` | National LM75 | [catalogue](../test/test_catalogue.py) | 1 | 6 |
+| `lpc` | Low Pin Count | [lpc](../test/test_lpc.py) | 1 | 12 |
+| `ltc242x` | Linear Technology LTC242x | [catalogue](../test/test_catalogue.py) | 1 | 2 |
+| `ltc26x7` | Linear Technology LTC26x7 | [catalogue](../test/test_catalogue.py) | 1 | 13 |
+| `maple_bus` | SEGA Maple bus | [maple](../test/test_maple.py) | 2 | 372 |
+| `max72xx` | Maxim MAX7219/MAX7221 | [catalogue](../test/test_catalogue.py) | 1 | 7 |
+| `mcp230xx` | Microchip MCP230XX | [catalogue](../test/test_catalogue.py) | 1 | 6 |
+| `mcs48` | Intel MCS-48 | [mcs48](../test/test_mcs48.py) | 2 | 176 |
+| `mdio` | Management Data Input/Output | [mdio](../test/test_mdio.py) | 1 | 8 |
+| `microwire` | Microwire | below microwire | 1 | |
+| `midi` | Musical Instrument Digital Interface | [midi](../test/test_midi.py) | 1 | 4 |
+| `miller` | Miller encoding | [miller](../test/test_miller.py) | 2 | 12 |
+| `mlx90614` | Melexis MLX90614 | [catalogue](../test/test_catalogue.py) | 1 | 4 |
+| `modbus` | Modbus RTU over RS232/RS485 | [modbus](../test/test_modbus.py) | 1 | 41 |
+| `morse` | Morse code | [morse](../test/test_morse.py) | 1 | 11 |
+| `mrf24j40` | Microchip MRF24J40 | [catalogue](../test/test_catalogue.py) | 1 | 5 |
+| `mxc6225xu` | MEMSIC MXC6225XU | [catalogue](../test/test_catalogue.py) | 1 | 4 |
+| `nes_gamepad` | Nintendo Entertainment System gamepad | [pads](../test/test_pads.py) | 1 | 4 |
