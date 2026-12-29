@@ -8,7 +8,7 @@ usage expect.py part parts out.csv
       expect.py align, tells how long our chip hears silence before our levels begin
       expect.py fits n, whether levels which this simulation makes itself give same words as those of our player
       expect.py table lottery.csv parts of all tasks
-      expect.py why play frames parts of all tasks, plays names which no edge explains as in our blind test, while a host reads later
+      expect.py why play frames parts of all tasks, plays names which no edge explains as in our blind test, but its host reads as here
       expect.py check part parts, then delays of both real pins if not 01/01, or chance for a delay by chance of each edge
       expect.py again bench.log, plays levels which a board heard for each device whose answer differed, and compares words
 """
@@ -275,24 +275,27 @@ def table(out, files):
             file.writerows(more[k][p] for p in lottery.PINS if p in more[k])
 
 
-LATER = range(0, 192, 12)       # clocks by which a host reads later, which takes 192 for each read
+READS = [{"LATER": str(lottery.PULL - lottery.FIRST - 192 + lottery.SLOT * i // 16), "EVERY": str(lottery.SLOT - 192)} for i in range(16)]
 
 
 def blind(task):
-    """a name in ms for levels of a case as our blind test plays these, or while its host begins to read so many clocks later"""
-    exe, frames, row, later = task
+    """a name and its ms for levels of a case as our blind test plays these, whose host needs 192 clocks for a read and reads all the time
+
+    or while this host begins LATER, and rests for some clocks after EVERY read
+    """
+    exe, frames, row, reads = task
     at, end = as_sent(lottery.made([row])[0])
     with tempfile.NamedTemporaryFile() as f:
         f.write(b"".join(struct.pack("<2I", *change) for change in at))
         f.flush()
-        out = subprocess.run([exe, frames, f.name, str(end), "1"], env={"LATER": str(later)}, capture_output=True, text=True, check=True).stdout
+        out = subprocess.run([exe, frames, f.name, str(end), "1"], env=reads, capture_output=True, text=True, check=True).stdout
     words = [(int(t), int(w, 16)) for t, w in (row.split() for row in out.splitlines() if row[0].isdigit())]
     answer, _ = lottery.readers.READERS["nine"].read([w for _, w in words])
     return (f"{words[1][0] / 60000:.3f}", lottery.readers.told([answer])) if answer else ("", "")
 
 
 def why(exe, frames, files):
-    """each case whose other name no edge explains, in our blind test's own player with its own levels, but with another clock of a host's reads"""
+    """each case whose other name no edge explains, in our blind test's own player with its own levels, while a host reads as seldom as here"""
     others, bad = collections.defaultdict(dict), 0
     for name in files:
         for r in csv.DictReader(open(name)):
@@ -305,15 +308,14 @@ def why(exe, frames, files):
             case = lottery.made([row])[0]
             if cause(case, was, others[key(row)]) != "other":
                 continue
-            names = pool.map(blind, [(exe, frames, row, later) for later in LATER])
-            assert names[0] == (was["ms"] and f"{float(was['ms']):.3f}", was["answer"]), (names[0], was)
+            first, *names = pool.map(blind, [(exe, frames, row, reads) for reads in ({}, *READS)], 1)
+            assert first == (was["ms"] and f"{float(was['ms']):.3f}", was["answer"]), (first, was)
             end = (case.clocks - lottery.FIRST) / 60000
-            same = [int(later) for later, (ms, answer) in zip(LATER, names) if not (ms and float(ms) < end)]
-            bad += not same and not row["answer"]
-            print("why", *key(row), "before", was["ms"], was["answer"], "| here", row["ms"], row["answer"] or "no name", "with exact levels",
-                  *(others[key(row)].get("exact", {}).get(k, "") or "-" for k in ("ms", "answer")), f"| levels end at {end:.3f}",
-                  "| no name until then in our blind test too if its host reads later by", same, "|",
-                  *(f"{later} {ms or '-'} {answer or 'no name'}," for later, (ms, answer) in zip(LATER, names)), flush=True)
+            same = sum(answer == row["answer"] if row["answer"] else not ms or float(ms) > end for ms, answer in names)
+            bad += not same
+            print("why", *key(row), "before", *first, "| here", row["ms"], row["answer"] or "no name", f"until levels end at {end:.3f}",
+                  f"| as here for {same} of {len(names)} clocks at which a host of our blind test begins to read as seldom |",
+                  *(f"{ms} {answer or 'no name'}," for ms, answer in names), flush=True)
     return int(bad > 0)
 
 
