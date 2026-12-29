@@ -37,7 +37,13 @@ jobs:
           ref: ${{ env.DECODERS }}
           path: decoders
       - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
-      - run: signals/build.sh
+      - id: kept
+        uses: actions/cache@v6
+        with:
+          path: signals/obj/play
+          key: play-${{ hashFiles('src/**', 'signals/play.cpp', 'signals/build.sh') }}
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: signals/build.sh
       - name: cut recordings
         env:
           SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders

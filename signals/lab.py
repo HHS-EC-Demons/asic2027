@@ -12,6 +12,7 @@ import pathlib
 import random
 import re
 import sys
+import traceback
 import types
 
 import numpy
@@ -88,6 +89,32 @@ def ordered(job):
     return role if case.kind == "spi" else "any", tuple(words[2:]), told[1][0], told[-1][0], fault
 
 
+def page(pool, dumps, case, most):
+    """a recording as our page reads it, or none if our chip gets anything wrong"""
+    record = records.Record(pathlib.Path(dumps, case.path))
+    levels = cut(record.window(list(case.wires.values()), BEFORE, most), record.rate)
+    at = {role: i for i, role in enumerate(case.wires)}
+    sent = judge.first_bits(judge.sent(case.kind, levels, record.rate, at, case.options)[0])
+    orders = list(itertools.permutations(range(4), len(case.wires)))
+    ran = list(pool.map(ordered, [(case, levels, record.rate, sent, order) for order in orders]))
+    faults = [r[4] for r in ran if r[4]]
+    words = {role: list(map(int, told)) for role, told, *_ in ran if role}
+    if not faults and len({r[:2] for r in ran}) > len(words):
+        faults = ["told words depend on an order of wires"]
+    moved = numpy.concatenate([[0], changes(levels)])
+    first, last = (max(r[i] for r in ran) / CLK * 1e3 for i in (2, 3))
+    print("   ", case.kind, *case.wires, "wrong" if faults else "right", f"in {len(orders)} orders, {len(moved)} changes in",
+          f"{len(levels) / record.rate * 1e3:.2f} ms, name after {first:.2f} ms, last word after {last:.2f} ms", *faults[:3])
+    for role, told in words.items():
+        print("   ", role, len(told), "words", " ".join(f"{w:x}" for w in told[:24]), "".join(c or "." for c in letters(case.kind, told)))
+    clocks = numpy.diff((moved * (CLK / record.rate)).astype("i8"), prepend=0)
+    return None if faults else {
+        "kind": case.kind, "from": case.path, "wires": [PAGE.get(role, role) for role in case.wires], "baud": case.bits() or 0,
+        "mode": 2 * int(case.options.get("cpol", 0)) + int(case.options.get("cpha", 0)),
+        "words": words, "letters": {role: letters(case.kind, told) for role, told in words.items()},
+        "steps": numpy.column_stack([clocks, levels[moved]]).ravel().tolist()}
+
+
 def main():
     dumps, tests, out = sys.argv[1:4]
     pathlib.Path(out).mkdir(exist_ok=True)
@@ -96,36 +123,19 @@ def main():
         cases.setdefault(c.path, c)
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool:
         for name, path, most, *only in CUTS:
+            print(name, path, flush=True)
             case = cases[path]
             if only:
                 case.wires = {role: case.wires[role] for role in only[0]}
-            record = records.Record(pathlib.Path(dumps, path))
-            levels = cut(record.window(list(case.wires.values()), BEFORE, most), record.rate)
-            at = {role: i for i, role in enumerate(case.wires)}
-            sent = judge.first_bits(judge.sent(case.kind, levels, record.rate, at, case.options)[0])
-            orders = list(itertools.permutations(range(4), len(case.wires)))
-            ran = list(pool.map(ordered, [(case, levels, record.rate, sent, order) for order in orders]))
-            faults = [r[4] for r in ran if r[4]]
-            words = {role: list(map(int, told)) for role, told, *_ in ran if role}
-            if not faults and len({r[:2] for r in ran}) > len(words):
-                faults = ["told words depend on an order of wires"]
-            moved = numpy.concatenate([[0], changes(levels)])
-            first, last = (max(r[i] for r in ran) / CLK * 1e3 for i in (2, 3))
-            print(name, case.kind, *case.wires, "wrong" if faults else "right", f"in {len(orders)} orders, {len(moved)} changes in",
-                  f"{len(levels) / record.rate * 1e3:.2f} ms, name after {first:.2f} ms, last word after {last:.2f} ms", faults[:3])
-            for role, told in words.items():
-                text = "".join(c or "." for c in letters(case.kind, told))
-                print("   ", role, len(told), "words", " ".join(f"{w:x}" for w in told[:24]), text)
-            if faults:
-                continue
-            ready += 1
-            pathlib.Path(out, f"{name}.json").write_text(json.dumps({
-                "kind": case.kind, "from": path, "wires": [PAGE.get(role, role) for role in case.wires], "baud": case.bits() or 0,
-                "mode": 2 * int(case.options.get("cpol", 0)) + int(case.options.get("cpha", 0)),
-                "words": words, "letters": {role: letters(case.kind, told) for role, told in words.items()},
-                "steps": numpy.column_stack([numpy.diff((moved * (CLK / record.rate)).astype("i8"), prepend=0),
-                                             levels[moved]]).ravel().tolist()}, separators=(",", ":")))
+            try:
+                made = page(pool, dumps, case, most)
+            except Exception:
+                made = print("   ", traceback.format_exc()[-300:].replace("\n", " "))
+            if made:
+                ready += 1
+                pathlib.Path(out, f"{name}.json").write_text(json.dumps(made, separators=(",", ":")))
     print(f"{ready} of {len(CUTS)} recordings are ready, {sum(f.stat().st_size for f in pathlib.Path(out).iterdir())} bytes")
+    sys.exit(ready < len(CUTS))
 
 
 if __name__ == "__main__":
