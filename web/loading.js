@@ -86,10 +86,14 @@ export async function build({ from, to, fov }, alone = false) {
       if (data === "rest") next(open, HOLD);
       else if (full) open();
     };
-    night.onerror = () => board.style.setProperty("--night", "none"); // else a browser would try again at each blink
-    night.src = getComputedStyle(board, "::before").backgroundImage.match(/url\("([^"]+)/)[1];
-    await Promise.all([night.decode(), document.fonts.load("600 40px Saira").catch(() => 0)]);
-    const sheet = await createImageBitmap(night, { premultiplyAlpha: "premultiply" });
+    const font = document.fonts.load("600 40px Saira").catch(() => 0);
+    await new Promise((go, no) => {
+      night.onload = go;
+      night.onerror = () => no(board.style.setProperty("--night", "none")); // else a browser would try again at each blink
+      night.src = getComputedStyle(board, "::before").backgroundImage.match(/url\("([^"]+)/)[1];
+    });
+    mine.postMessage({ night: night.src }); // our thread reads this file by itself, since safari may lose a picture on its way there
+    await font;
     if (thread !== mine) return; // all else was quicker
     const canvas = document.createElement("canvas"), size = () => [canvas.clientWidth, canvas.clientHeight, Math.min(2, devicePixelRatio)];
     board.append(canvas);
@@ -103,7 +107,7 @@ export async function build({ from, to, fov }, alone = false) {
     pen.fillText(word.textContent, room, room + (text.height + up - down) / 2);
     const place = { box: [(rect.left - w / 2) / u, (rect.top - h / 2) / u, rect.width / u, rect.height / u], foot: [((text.left + text.right - w) / 2) / u, (text.bottom + room - h / 2) / u], high: (text.height + room * 2) / u };
     const letters = await createImageBitmap(pen.canvas), screen = canvas.transferControlToOffscreen();
-    mine.postMessage({ canvas: screen, sheet, word: letters, view: { from, to, fov, ...place }, tall, leaves, size: size(), share: done }, [screen, sheet, letters]);
+    mine.postMessage({ canvas: screen, word: letters, view: { from, to, fov, ...place }, tall, leaves, size: size(), share: done }, [screen, letters]);
     addEventListener("resize", () => thread && (narrow() === tall ? mine.postMessage({ size: size() }) : flat())); // another window needs another picture
   } catch {
     if (thread === mine) flat();

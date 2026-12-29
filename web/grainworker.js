@@ -3,7 +3,7 @@ import { Grains } from "./grains.js";
 
 const QUICK = 11; // least milliseconds from one picture to a next one
 const next = self.requestAnimationFrame ?? ((go) => setTimeout(() => go(performance.now()), 16));
-let grains = null, last = 0, seen = 0;
+let grains = null, sheet = null, last = 0, seen = 0, line = Promise.resolve();
 
 function frame(now) {
   if (!grains) return;
@@ -18,12 +18,17 @@ function frame(now) {
   else next(frame);
 }
 
-onmessage = ({ data: { canvas, size, share, leave, end, ...how } }) => {
-  if (end) {
-    grains?.gl.getExtension("WEBGL_lose_context")?.loseContext(); // gives its memory back
-    return close();
-  }
-  if (canvas) grains = new Grains(canvas, how);
+// our night picture as bare dots, since safari may lose any other kind on its way to webgl, and our page has just loaded this file, so it comes from a cache
+async function read(night) {
+  const file = await createImageBitmap(await (await fetch(night, { cache: "force-cache" })).blob()), pen = new OffscreenCanvas(file.width, file.height).getContext("2d", { willReadFrequently: true });
+  pen.drawImage(file, 0, 0);
+  return pen.getImageData(0, 0, file.width, file.height);
+}
+
+// one word from our page after another, since a picture takes a while
+async function hear({ night, canvas, size, share, leave, ...how }) {
+  if (night) sheet = await read(night);
+  if (canvas) grains = new Grains(canvas, { sheet, ...how });
   if (!grains) return;
   if (size) grains.resize(...size);
   if (size && grains.rested) grains.draw();
@@ -33,4 +38,12 @@ onmessage = ({ data: { canvas, size, share, leave, end, ...how } }) => {
     grains.leave();
     last = 0; // our clock stood still
   }
+}
+
+onmessage = ({ data }) => {
+  if (data.end) {
+    grains?.gl.getExtension("WEBGL_lose_context")?.loseContext(); // gives its memory back
+    return close();
+  }
+  line = line.then(() => hear(data)).catch((fault) => setTimeout(() => { throw fault; })); // our page hears of no fault in a promise
 };
