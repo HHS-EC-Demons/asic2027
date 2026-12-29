@@ -99,26 +99,30 @@ def compare(gold, twin):
     inputs = {name: equal.levels(roll) for name in equal.shared(gold, twin)}
     a, b = gold.run(inputs, EVERY, *set(opens.values())), twin.run(inputs, EVERY)
     wrong = [name for name in gold.want if (a[name] ^ b[name]) & a.get(opens.get(name), EVERY)]
-    count = len(gold.want)
-    print(count, "results on", TRIES, "random states,", len(wrong), "differ")
+    results = len(gold.want)
+    print(results, "results on", TRIES, "random states,", len(wrong), "differ")
     if wrong:
         stop(group(wrong))
     if not equal.equal(gold, twin):
         stop("no proof")
-    return count, opens
+    return results, opens
+
+
+def count(text):
+    return len(set(re.findall(r"\bslot_\d+\b", text)))
 
 
 def main(folder, path):
     text = pathlib.Path(path).read_text()
-    slots = len(set(re.findall(r"\bslot_\d+\b", text)))
+    slots = count(text)
     gold, twin = verilog(folder, slots), hardcaml(folder, text)
     print(slots, "slots,", len(gold.flops), "registers in our Verilog and", len(twin.flops), "in our Hardcaml")
     pair(gold, twin)
-    count, opens = compare(gold, twin)
+    results, opens = compare(gold, twin)
     if not equal.known(gold, opens, slots):
         stop("no proof that every level is known")
     print(f"PROVED no result ever reads a level nobody set, with {slots} slots")
-    print(f"PROVED all {count} results equal, for any input and from any state, with {slots} slots")
+    print(f"PROVED all {results} results equal, for any input and from any state, with {slots} slots")
 
 
 if __name__ == "__main__":
