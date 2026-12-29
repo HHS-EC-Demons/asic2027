@@ -1,5 +1,6 @@
 // view one, a visitor hides a device on four wires and chip names it
 import { SLOTS, assemble } from "./asm.js";
+import { context } from "./context.js";
 import { BAUDS } from "./devices.js";
 import { time, Waves } from "./draw.js";
 import { cancel, post } from "./job.js";
@@ -8,6 +9,7 @@ import { code } from "./names.js";
 import { meaning } from "./meaning.js";
 import { cells, long, Plan, reason, roles, sameGuess, short } from "./nine.js";
 import { openPrograms } from "./programs.js";
+import { isTall, shots } from "./shots.js";
 import { steer } from "./steer.js";
 import { BIT, spare, Trace } from "./trace.js";
 import { MOST, paced, truth, typed } from "./unknown.js";
@@ -440,5 +442,10 @@ for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => {
 
 fill();
 loading.way({ "core.wasm": 3, program: 1, chip: 2 });
+// our loading board stands in 3D, though nothing else here does
+const gl = context(document.createElement("canvas"), true), { night, scroll: [first] } = shots(isTall(innerWidth / innerHeight));
+gl?.getExtension("WEBGL_lose_context")?.loseContext();
+if (gl) loading.build(night ?? first, true);
+else loading.flat();
 fromLink();
 addEventListener("hashchange", fromLink);

@@ -9,6 +9,8 @@ Other people recorded these signals from real devices with logic analyzers, and 
 | [recordings of real devices](#nine-protocols), before any tuning | 320 | 195 | 123 | 2 |
 | these recordings again, after we tuned our program on all 320 | 320 | 212 | 108 | 0 |
 | [recordings of other protocols](#other-traffic), where no name is right | 147 | | 145 | 2 |
+| [recordings of 81 strangers](#fresh-recordings), played once after our program was final | 308 | 169 | 131 | 8 |
+| [other traffic of 52 strangers](#fresh-recordings), where no name is right | 240 | | 236 | 4 |
 
 ## Nine protocols
 
@@ -338,7 +340,9 @@ This round drew [786f2b54...](https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd0744
 
 Our only wrong name is an inverted uart at 57,600 baud, seed 2020551720, which our chip took for i2c after 6.94 ms. A free wire beside this uart changed by chance every 0.06 to 0.34 ms, and through one message with three answered bytes both wires moved as scl and sda do. More answered bytes before a name would avoid this and would also make every i2c name later, and `nine.s` stays as this test found our program.
 
-Slow lines hold few bytes in 40 ms, so 63 of 78 uarts without a name run at 9,600 or 19,200 baud, 24 of 38 such spi cases at 100 kHz and 15 of 24 such i2c cases at 50 kHz, and 99 of all 164 have noise on free wires. 136 right names came with a word nobody sent or with traffic which stopped, 120 of these on spi at 5 MHz and 9 on swd at 10 MHz, for reasons given above.
+Slow lines hold few bytes in 40 ms, so 63 of 78 uarts without a name run at 9,600 or 19,200 baud, 24 of 38 such spi cases at 100 kHz and 15 of 24 such i2c cases at 50 kHz, and 99 of all 164 have noise on free wires. In [run 52452516517](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52452516517) traffic of all 164 goes on, and 140 of these get a right name after 38 to 467 ms and none a wrong one, while 24 uarts at 9,600 or 19,200 baud still have no name after 800 ms, 19 of these beside noise.
+
+136 right names came with a word nobody sent or with traffic which stopped, 120 of these on spi at 5 MHz and 9 on swd at 10 MHz, for reasons given above.
 
 If more such cases follow, right names lie between 97.8 and 98.4 percent, missing names between 1.6 and 2.2 percent and wrong names below 0.07 percent, each with 95 percent confidence.
 
@@ -358,6 +362,42 @@ Cases from seeds 9000 to 9023, and up to 9047 for spi and jtag, were played by o
 | ps2 | 96 | 96, 0, 0 | 96, 0, 0 | 10.4 ms | 10.1 ms |
 | can | 96 | 95, 1, 0 | 95, 1, 0 | 2.39 ms | 2.4 ms |
 | all | 864 | 840, 2, 22 | 839, 1, 24 | 1.44 ms | 1.46 ms |
+
+## Fresh recordings
+
+`nine.s` is tuned on recordings of sigrok-dumps, so we also look for recordings which nobody here has played. We push this rule and each list before a first play, and chip and program stay at commits 6501428 and adecd80.
+
+1. We searched GitHub for files ending in .sr on December 29, 2026, and left out each file which sigrok-dumps holds. [fresh_files.csv](signals/fresh_files.csv) lists 2,445 others in 267 repositories.
+2. Only an owner of a recording says which protocol it holds, by names of wires, by a file name or by a text beside this file. [fresh_kinds.csv](signals/fresh_kinds.csv) names this source for each of 651 cases in 617 files, since some files hold two or three buses.
+3. [fresh_left.csv](signals/fresh_left.csv) gives a reason for each of 1,828 other files. 628 hold no protocol which a text makes clear, 225 belong to other entries in this contest, 65 were made by software, 52 hold no data, in 59 named wires never move, in 9 over four wires move, and one repeats data of another. At most ten recordings of one repository count for a protocol, in order of blob ids, so nobody picks, and this leaves out 789 more.
+4. Wires and rate come from names of wires, or else from a sigrok decoder for this protocol. A script tries every order of wires which move and every rate which fits pulses of a wire, counts one for each word and takes off twenty for each complaint, and keeps a best try.
+5. A recording is left out if a decoder complains once in twenty words or more often, if another order, rate or polarity scores half as much or more, if a rate is not within 3 percent of one in common use, or if levels are shorter than a bit or none lasts one bit, because seven bits also read as eight at a lower rate, one word reads as two at a higher rate, and some lines change their rate. Then nobody can say what is true. We tried this on 407 recordings of sigrok-dumps whose wires are known. Our script is sure about 330 of these and finds wires and rate of our list in 327, and in 2 of 3 others a file name agrees with our script.
+6. Protocols built on uart bytes, such as modbus, lin, midi or lego sensors, count as uart. Spi without a select, and all other protocols, stand apart, and no name is right for these.
+7. Rules 3 to 8 of [our first recordings](#which-recordings) hold here too.
+8. Before a first play a script counts with sigrok decoders which recordings hold enough for a name by our [list of needs](protocols.md#names-of-unknown-wires), and our table shows both counts.
+9. [fresh_truth.csv](signals/fresh_truth.csv) holds wires and rate of each case, or a reason against this case. Of 411 cases in our nine protocols 326 from 84 repositories pass rule 5. 72 give a decoder too few clean words, 10 fit two tries, 2 have no level of one bit and 1 has a rate nobody uses. 18 lie below our sample rate, so our main table holds 308 from 81 repositories, and 260 of these hold enough for a name. 240 more cases from 52 repositories hold other traffic.
+10. Each recording plays once, and we publish what comes out.
+
+[One run](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52463446788) played all of these, and [fresh_played.csv](signals/fresh_played.csv) holds each answer.
+
+| traffic | repositories | recordings | right | wrong | no name | hold enough | of these right |
+|---|---|---|---|---|---|---|---|
+| uart | 40 | 157 | 81 | 7 | 69 | 132 | 80 |
+| spi | 22 | 52 | 28 | 1 | 23 | 45 | 28 |
+| i2c | 32 | 85 | 53 | 0 | 32 | 71 | 53 |
+| jtag | 1 | 6 | 2 | 0 | 4 | 4 | 2 |
+| usb | 1 | 3 | 3 | 0 | 0 | 3 | 3 |
+| can | 3 | 3 | 2 | 0 | 1 | 3 | 2 |
+| swd | 1 | 2 | 0 | 0 | 2 | 2 | 0 |
+| all of our nine | 81 | 308 | 169 | 8 | 131 | 260 | 168 |
+| below our sample rate | 7 | 18 | 12 | 2 | 4 | 16 | 12 |
+| other traffic | 52 | 240 | | 4 | 236 | | |
+
+So 55 percent of these recordings got a right name, while 66 percent of those we had tuned on did. 60 of 81 repositories have a right name and 5 a wrong one. A middle right name came after 7.43 ms, and 122 of 169 came with every later word right.
+
+All 8 wrong names say uart turned around. Our chip had a right wire and a right rate in 7 of these and read a uart upside down, and in one it took data of an spi for a uart. A uart which never pauses also reads as one turned around once two bits beside each other stay 0 and 1 in every byte, as in plain text, whose top bit is 0 before each stop bit. Our own waves have random bytes, so no blind test of ours had shown this. In other traffic an Infineon swi line passed as a uart 3 times and a floppy disk once.
+
+Of 131 without a name 47 hold too little, 13 run at a rate or with a word length nine.s does not try, 45 change over 511 times before a right round comes, 8 send such long spi frames that two of these do not fit on our tape, and for 7 slow uarts a right round comes too seldom. 11 are left with other reasons, such as an spi clock of 33 MHz.
 
 ## Traffic of our own tests
 
@@ -450,3 +490,4 @@ Each table comes from one of these files, which name every recording, wire order
 | [made_copy.csv](signals/made_copy.csv) | same cases by nine.s of round two on our C copy | |
 | [others.csv](signals/others.csv) | traffic of our own tests by nine.s of round two | [52409451468](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52409451468) |
 | [others_third.csv](signals/others_third.csv) | traffic of our own tests by nine.s of round three | [52405404128](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52405404128) |
+| [fresh_played.csv](signals/fresh_played.csv) | recordings by strangers, played once by nine.s of round three | [52463446788](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52463446788) |

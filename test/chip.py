@@ -14,6 +14,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 import asm  # noqa: E402
 
 GATES = os.environ.get("GATES") == "yes"    # a finished layout has no names inside
+SETTLE = 1000 if os.environ.get("CORNER") else 1    # ps, two pins move up to 0.6 ns apart once gates have delays
 CLK_PS = 16666
 MHZ = 60
 

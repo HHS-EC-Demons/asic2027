@@ -7,6 +7,7 @@ from cocotb.triggers import First, Timer
 from cocotb.utils import get_sim_time
 
 from bits import crc, to_bits, to_bytes
+from chip import SETTLE
 
 BT = 100000
 PREAMBLE = [1, 0] * 31 + [1, 1]
@@ -57,10 +58,10 @@ async def watch(chip, ps):
     end = now + ps
     lv = chip.uo(0) - chip.uo(1)
     out = [(now, lv)]
-    while now + 1 < end:
-        await First(chip.dut.uo_out.value_change, Timer(round(end - now - 1), "ps"))
+    while now + SETTLE < end:
+        await First(chip.dut.uo_out.value_change, Timer(round(end - now - SETTLE), "ps"))
         now = get_sim_time("ps")
-        await Timer(1, "ps")        # let both wires settle
+        await Timer(SETTLE, "ps")   # let both wires settle
         lv = chip.uo(0) - chip.uo(1)
         if out[-1][1] != lv:
             out.append((now, lv))

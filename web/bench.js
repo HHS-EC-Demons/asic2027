@@ -9,17 +9,14 @@ import { Word } from "./letters.js";
 import { SHARED } from "./owner.js";
 import { carry } from "./parts.js";
 import { Ring } from "./ring.js";
-import { EASY, QUICK, Room, WASH } from "./room.js";
-import { RAD, between, clamp, lens, mix, shot } from "./shots.js";
+import { EASY, QUICK, Room, SPREAD } from "./room.js";
+import { HOME, RAD, between, clamp, lens, mix } from "./shots.js";
 import { HIDDEN, back, beside, covers, turned, view, wrap } from "./spots.js";
 import { COLUMNS } from "./story.js";
 import { INSIDE, KINDS, THINGS } from "./things.js";
 import { ROW, SITE } from "./unpack.js";
 import { View } from "./view.js";
 
-// our whole board, inspect.css puts our loading board at its place in both
-const HOME = { wide: shot([0.5, 0, 1.3], [33.5, -13, 47], 39, 0.6, 0), tall: shot([-1, 0, 0], [30, -95, 46], 50, 0.6, 0) };
-const NIGHT = shot([-1, 0, 1.4], [31, -95, 46], 50, 0.6, 0); // while our page loads a phone shows all of our lamps
 // how our camera looks at one part and at our open chip, how near it comes, and how large letters of a name and of its sentence are for a part of SIZE
 const WAYS = {
   wide: { part: { turn: -10, up: 42, fov: 30 }, chip: { turn: -10, up: 46, fov: 30 }, near: 8, name: 0.34, line: 0.145 },
@@ -33,6 +30,7 @@ const LIFT = 0.45; // seconds our lid takes
 const FOLLOW = 8.5; // how fast our camera follows, nearly there after 5 / 8.5 seconds
 const RISE = 0.1; // for each unit of board between two parts our camera rises by this part of its distance, so our board never rushes by
 const LAP = 2.6, TAIL = 0.3; // seconds light needs around our chip, and how much of its way it covers
+const ON = 1.3; // seconds after light left our die our second screen turns on, by then light is past it
 const AWAKE = 12, CALM = 1.5; // seconds until all stands still after a visitor's last move, and until our last picture
 const TAP = 8; // a hand that moved fewer dots than this meant one place
 const NEAR = 0.35, FAR = 1.12, WHOLE = 2.2; // how near a visitor can zoom, and how far, compared with each view, a phone shows all of our board only from so far away
@@ -108,7 +106,6 @@ export class Bench extends Room {
     things.push({ kind: "board", pieces: [] });
     for (const thing of things) Object.assign(thing, { rise: new Soft(), low: new Soft(), hop: new Soft() });
     sender.show(this.drawing);
-    screen.show(this.drawing.bytes, Infinity, this.number);
     this.ring = new Ring(scene);
     this.edge = new Ring(scene, TOP + 0.045, 0.3); // a finer one inside our chip
     const word = () => new Word(scene, "Our chip", { em: 1, deep: 0, flat: true }); // shaders get made for a word with letters
@@ -147,7 +144,7 @@ export class Bench extends Room {
 
   plan() {
     this.home = this.wide = HOME[this.tall ? "tall" : "wide"];
-    this.night = this.tall ? NIGHT : null;
+    this.night = this.tall ? HOME.night : null;
     if (this.one && this.alive) this.lay();
   }
 
@@ -460,12 +457,13 @@ export class Bench extends Room {
   }
 
   act(dt) {
-    const { one, inner, inside, main, over, edge, chip, die, lens: { main: { height: dots } }, camera, busy, renderer, words, title, cap, set, signals, flight } = this;
+    const { one, inner, inside, main, over, edge, chip, die, lens: { main: { height: dots } }, camera, busy, renderer, words, title, cap, set, signals, flight, screen } = this;
     const pace = this.calm ? Infinity : dt, f = this.calm ? 1 : 1 - Math.exp(-dt * 11), height = dots * this.part;
     this.light += dt * this.flow;
-    // our lid stays off until paint has left our die, opens a crack below a pointer and goes away once our chip is chosen
-    const wave = this.ripple(dt, !this.shut && this.wet >= WASH && !one && !over);
-    const off = this.wet < WASH * 0.55 || one === main ? 1 : over === main ? 0.42 : wave * 0.3, was = this.lid ?? off;
+    screen.show(...this.spread < ON ? [null, 0, null] : [this.drawing.bytes, Infinity, this.number]);
+    // our lid stays off until all of our board is lit, opens a crack below a pointer and goes away once our chip is chosen
+    const wave = this.ripple(dt, !this.shut && this.spread >= SPREAD && !one && !over);
+    const off = this.spread < SPREAD || one === main ? 1 : over === main ? 0.42 : wave * 0.3, was = this.lid ?? off;
     this.cover(clamp(off, was - pace / LIFT, was + pace / LIFT));
     if (this.lid) die.act(dt, height, camera);
     chip.wires.act(pace, camera, this.far);
@@ -486,7 +484,7 @@ export class Bench extends Room {
       if (!more && thing !== one) busy.delete(thing);
     }
     // new words come once old ones are gone, so two sentences never cross
-    const start = !this.shut && this.wet >= WASH, now = one ? words[set] : title, old = [...words.flat(), ...title].filter((word) => !now.includes(word));
+    const start = !this.shut && this.spread >= SPREAD, now = one ? words[set] : title, old = [...words.flat(), ...title].filter((word) => !now.includes(word));
     for (const word of old) word.show(false, pace);
     const free = start && !flight && !old.some((word) => word.mesh.visible);
     for (const word of now) word.show(free, pace);
@@ -576,8 +574,8 @@ export class Bench extends Room {
       if (this.idle > 0.4) this.rest();
       return;
     }
-    if (this.wet < WASH) {
-      this.wet += dt * (this.held || this.one ? 4 : 1);
+    if (this.spread < SPREAD) {
+      this.spread += dt * (this.held || this.one ? 4 : 1);
       this.idle = 0;
     }
     if (this.flight) {

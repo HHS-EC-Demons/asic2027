@@ -10,14 +10,20 @@ on:
   workflow_dispatch:
     inputs:
       sets:
-        description: names of tests to run, also a name twice for random ones, or none for all
+        description: names of tests to run, also a name twice for random ones, none for all, or all but names with a minus before
       layout:
         description: run of gds.yaml whose finished gates take tests, or none for source
+      corner:
+        description: slow, typ or fast for delays of this layout, or none for gates without delays
+      only:
+        description: part of a name each case has to hold, or none for all cases
       seed:
         description: random programs to run again, or none
+      most:
+        description: how many tests run at once, or none for as many as GitHub gives
 
 concurrency:
-  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.seed }}
+  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.corner }}-${{ inputs.only }}-${{ inputs.seed }}
   cancel-in-progress: true
 
 jobs:
@@ -33,7 +39,10 @@ jobs:
           LAYOUT: ${{ inputs.layout }}
         run: |
           cd test
+          LESS=$(printf '%s\n' $SETS | sed -n 's/^-//p')
+          SETS=$(printf '%s\n' $SETS | sed '/^-/d')
           [ -n "$SETS" ] || SETS=$(ls test*.py | sed 's/.py$//')
+          for less in $LESS; do SETS=$(printf '%s\n' $SETS | grep -vx "$less"); done
           # random programs need names inside our chip, which a layout has lost
           [ -z "$LAYOUT" ] || SETS=$(for s in $SETS; do grep -qE "import (fuzz|loose)" $s.py || echo $s; done)
           echo "sets=$(printf '%s\n' $SETS | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
@@ -43,6 +52,7 @@ jobs:
     runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.most || '256') }}
       matrix:
         set: ${{ fromJSON(needs.list.outputs.sets) }}
     permissions:
@@ -50,6 +60,7 @@ jobs:
       contents: read
     env:
       COCOTB_TEST_MODULES: ${{ matrix.set }}
+      COCOTB_TEST_FILTER: ${{ inputs.only }}
       FUZZ_SEED: ${{ inputs.seed }}
       TASK: ${{ strategy.job-index }}
     steps:
@@ -60,28 +71,15 @@ jobs:
 
       - name: Get gates
         if: inputs.layout
-        env:
-          GH_TOKEN: ${{ github.token }}
-          LAYOUT: ${{ inputs.layout }}
-        run: |
-          gh run download $LAYOUT -n tt_submission -D made
-          cp made/tt_submission/*.v test/gate_level_netlist.v
-          jq -r '"GATES=yes\nPDK=\(.PDK)\nPDK_VERSION=\(.PDK_VERSION)\nPDK_ROOT=/home/runner/pdk"' made/tt_submission/pdk.json >> $GITHUB_ENV
-
-      - name: Get cells
-        if: inputs.layout
-        uses: TinyTapeout/ciel-action@v1
+        uses: ./.github/actions/gates
         with:
-          pdk_name: ${{ env.PDK }}
-          pdk_version: ${{ env.PDK_VERSION }}
-          pdk_root: ${{ env.PDK_ROOT }}
+          layout: ${{ inputs.layout }}
+          corner: ${{ inputs.corner }}
 
       - name: Install iverilog
+        if: ${{ !inputs.layout }}
         shell: bash
-        run: |
-          # cells of a layout need a newer one, same as in Tiny Tapeout's own gate test
-          [ "$GATES" != yes ] || wget -q https://github.com/TinyTapeout/iverilog/releases/download/v13.0/iverilog_13.0-1_amd64.deb
-          sudo apt-get update && sudo apt-get install -y $(ls ./iverilog*.deb 2> /dev/null || echo iverilog)
+        run: sudo apt-get update && sudo apt-get install -y iverilog
 
       # Set Python up and install cocotb
       - name: Setup python
@@ -100,6 +98,7 @@ jobs:
           make
           # make will return success even if the tests fail, so check results.xml for failed tests
           python -m cocotb_tools.check_results results.xml
+          grep -q "<testcase" results.xml || { echo "no test ran, look for its name in $COCOTB_TEST_MODULES.py"; exit 1; }
 
       - name: Test Summary
         uses: test-summary/action@v2.6

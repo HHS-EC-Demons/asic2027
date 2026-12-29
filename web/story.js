@@ -10,8 +10,13 @@ export const COLUMNS = 2048; // samples of each wire
 const RACE = 32; // round in which ten threads compare a drawing with one number each, and one more stays if none fits
 export const FLIGHT = 0.65, LANDED = 1.25; // seconds a copy of our drawing flies, and until ten of these lie on ten numbers
 const FIRST = 2, HOLD = 0.45; // then a first wrong number falls, and this long after a last one we know our answer
+export const TRIP = 1.5, WAIT = 0.14; // seconds our camera takes from our die to our second screen, and light of our answer follows so much later
+export const LEAVES = 0.25; // from a first dot of a picture that leaves until its last one has left, or landed
+const NEXT = 0.15; // our number lands so much later than our drawing
 const ease = (x) => { const v = Math.min(1, Math.max(0, x)); return v * v * (3 - 2 * v); };
 export const part = (t, from, to) => Math.min(1, Math.max(0, (t - from) / (to - from)));
+// dots of a picture with 16 on each side move row after row, each row from left to right
+export const late = (i) => ((i >> 4) * 0.8 + i % 16 * 0.2) / 15 * LEAVES;
 
 // moments at which n wrong numbers fall, slowly first so everybody sees why each is out, then faster, and a last one keeps us in suspense
 function falls(n, all) {
@@ -42,8 +47,9 @@ export class Story {
     this.name = this.whole + 0.9;
     this.keys = [[SENT, began]]; // moments of this film with their chip clocks
     this.compare(trace);
-    this.cut = this.named + 1.5; // from our die to our second screen
-    this.done = this.cut + 0.9; // its number is there
+    this.leave = this.named + 1.1; // light of both pictures leaves our die
+    this.land = this.leave + WAIT + TRIP - 0.1; // and lands on our second screen
+    this.done = this.land + NEXT + LEAVES;
     this.end = this.done + 6;
     this.first = LANDS - EARLY;
     const last = at[Math.min(at.length, got.length) - 1] ?? ended;
@@ -79,9 +85,14 @@ export class Story {
     this.slams = new Map([...this.race.values()].map(({ digit, end }) => [digit, end])); // when each number hits our floor
   }
 
-  // what our second screen shows, first our drawing and then its number
+  // what our second screen shows, first our drawing and then its number, with seconds since each began to land
   answer(t) {
-    return [this.bytes, Math.floor(32 * part(t, this.cut - 0.2, this.cut + 0.5)), t >= this.done ? this.digit : null];
+    return [this.bytes, t - this.land, this.digit, t - this.land - NEXT];
+  }
+
+  // when a dot leaves our die, and when it lands, our number comes next
+  trip(i, next) {
+    return [this.leave + late(i), this.land + late(i) + (next ? NEXT : 0)];
   }
 
   // light, spark and glory of one slot, each from 0 to 1, whoever reads our drawing has all light until ten numbers come

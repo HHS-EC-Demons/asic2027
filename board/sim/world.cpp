@@ -27,6 +27,7 @@ enum { NONE = 2 };
 enum { D_SERIAL = 96, D_MISO, D_MDIO, D_GPIO = 100, D_USB = 130, D_KEYS = 132, DRIVERS = 140 };
 struct Net {
     int level = 1;
+    bool slow = true;  // only a resistor made it high
     vector<int> pads, by;
     uint64_t fight = 0;
 };
@@ -50,6 +51,31 @@ static void feel(int p, int v) {
 
 // on a real acorn a fall takes one clock more than a rise through both of its spare pads
 static vector<int> falls;
+static bool spare(int p) { return P_spare >= 0 && (p == P_spare || p == P_spare + 1); }
+
+// a wire which only a resistor pulls up moves slowly, so a real acorn also saw pulses of 1 to 3 clocks up to 7 clocks
+// beside such an edge, and now and then at rest
+struct Move {
+    uint64_t t;
+    int pad, level;
+};
+static std::deque<Move> moves;
+static uint32_t every = 0;  // one edge in so many has such a pulse
+static uint32_t luck(uint32_t n) {
+    static uint32_t s = 7;
+    s = s * 1664525u + 1013904223u;
+    return (s >> 8) % n;
+}
+static void still(int p) {
+    for (size_t i = moves.size(); i--;)
+        if (moves[i].pad == p) moves.erase(moves.begin() + i);
+}
+static void pulse(int p, int v, int from) {  // level v, but another one for a moment
+    int length = 1 + luck(3), gap = 1 + luck(7);
+    if (from) moves.push_back({now + from, p, v});
+    moves.push_back({now + from + gap, p, 1 - v});
+    moves.push_back({now + from + gap + length, p, v});
+}
 
 static void settle(int n) {
     Net& w = nets[n];
@@ -72,11 +98,23 @@ static void settle(int n) {
         }
     }
     int v = lo ? 0 : hi ? 1 : rest(n);
+    if (v) w.slow = !hi;
     if (v == w.level) return;
     w.level = v;
-    for (int p : w.pads)
-        if (!v && P_spare >= 0 && (p == P_spare || p == P_spare + 1)) falls.push_back(p);
+    for (int p : w.pads) {
+        if (spare(p)) still(p);
+        if (spare(p) && every && w.slow && !luck(every)) {
+            if (luck(2)) {
+                pulse(p, v, 1);
+            } else {  // a moment of its new level comes first
+                int length = 1 + luck(3), gap = 1 + luck(7);
+                moves.push_back({now + 1, p, v});
+                moves.push_back({now + 1 + length, p, 1 - v});
+                moves.push_back({now + 1 + length + gap, p, v});
+            }
+        } else if (!v && spare(p)) falls.push_back(p);
         else feel(p, v);
+    }
     moved(n, v);
 }
 
@@ -376,6 +414,15 @@ static void step() {
     now++;
     for (int p : falls) feel(p, level(p));
     falls.clear();
+    for (size_t i = 0; i < moves.size();)
+        if (moves[i].t <= now) {
+            feel(moves[i].pad, moves[i].level);
+            moves.erase(moves.begin() + i);
+        } else i++;
+    if (every && moves.empty() && !luck(every * 300)) {
+        int p = P_spare + luck(2);
+        if (level(p) && nets[net_of[p]].slow) pulse(p, 1, 0);
+    }
     for (int w = 0; w < 3; w++) {
         uint32_t o = top->pad_out[w], t = top->pad_t[w];
         uint32_t d = (o ^ old_out[w]) | (t ^ old_t[w]);
@@ -543,6 +590,8 @@ int main(int argc, char** argv) {
             int g, p;
             in >> g >> p;
             add(D_GPIO + g, p);
+        } else if (cmd == "spikes") {
+            in >> every;
         } else if (cmd == "go") {
             top->locked = 1;
             run(4);

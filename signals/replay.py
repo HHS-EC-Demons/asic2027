@@ -86,8 +86,9 @@ def truths(case, pads):
                 for role in case.wires]
     if case.kind == "spi" and "cs" in case.wires and case.options.get("cs_polarity") != "active-high":
         turned = case.options.get("cpol", "0") != case.options.get("cpha", "0")
-        return [readers.Answer("spi", {"cs": pads["cs"], "clk": pads["clk"], "data": pads[role]}, turned=turned)
-                for role in ("mosi", "miso") if role in pads]
+        ways = [turned, not turned] if case.options.get("edges") == "both" else [turned]        # same words on both edges
+        return [readers.Answer("spi", {"cs": pads["cs"], "clk": pads["clk"], "data": pads[role]}, turned=way)
+                for role in ("mosi", "miso") if role in pads for way in ways]
     if case.kind == "can":
         return [readers.Answer("can", {"data": pads["can_rx"]}, case.bits())]
     if case.kind in ("i2c", "jtag", "swd", "ps2") or case.kind == "usb" and case.bits() < 2e6:

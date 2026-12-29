@@ -42,6 +42,9 @@ let begun = false; // our page is open
 
 // ---- nothing moves or reacts until our page has all it needs ----
 loading.way({ "core.wasm": 1, "die.bin": 3, stage: 3, board: 3, chip: 3, shaders: 1, first: 3, answer: 2, close: 2 });
+const { night, scroll: [first] } = shots(isTall(innerWidth / innerHeight));
+if (gl) loading.build(night ?? first);
+else loading.flat();
 history.scrollRestoration = "manual";
 
 const any = (list) => list[Math.floor(Math.random() * list.length)];

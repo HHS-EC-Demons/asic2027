@@ -270,7 +270,7 @@ class Pi5(Pi):
     """a raspberry pi 5 whose pins move by its own tool pinctrl, slow but enough for two wires"""
 
     bus, sda, scl, one = 7, 4, 3, 4
-    eyes = dict(tx=4, cs=None, mosi=4, sck=3, baud=9600, half=3000)
+    eyes = dict(tx=4, cs=None, mosi=4, sck=3, baud=9600, half=30000)     # its kernel notes an edge up to 50 us late
 
     def __init__(self, name):
         self.name, self.files, self.latch = name, {}, {}

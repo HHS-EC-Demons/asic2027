@@ -4,7 +4,15 @@ name: repack
 on:
   push:
     branches: [board, lottery]
-    paths: [.github/workflows/repack.yaml]
+    paths:          # all that is no part of a bitstream
+      - .github/workflows/repack.yaml
+      - programs/**
+      - board/*.py
+      - board/*.csv
+      - board/sim/**
+      - signals/cases.py
+      - signals/readers.py
+      - signals/traffic.py
   workflow_dispatch:
 
 concurrency:
