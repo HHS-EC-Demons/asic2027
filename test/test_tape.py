@@ -4,9 +4,10 @@ import itertools
 import random
 
 import cocotb
+from cocotb.utils import get_sim_time
 
 import uart
-from chip import GATES, asm, fresh
+from chip import CLK_PS, GATES, asm, fresh
 from compare import Bench, Case, on_rtl, replay
 
 
@@ -172,10 +173,17 @@ here:   do 1 { edge: }
     assert tape["live"] == 1 and tape["lost"] == lost
     if not lost:
         assert (heard, at) == (behind, sum(gaps[:-1]))
-    for _ in range(3):
+    seen = []
+    for n in 200, 300, 5, 300:      # last one comes while our listener is still busy
         c.set_ui(0, ~c.ui & 1)
-        await c.cycles(200)
-    assert await c.read(20) == [heard + 3] and (await c.tape())["lost"] == lost
+        at = int(get_sim_time("ps")) // CLK_PS
+        await c.cycles(n)
+        if n > 5:
+            heard += 1 + (len(seen) == 2)
+            got, clocks = await c.read(20, 2)
+            assert got == heard
+            seen.append(at - clocks & 0xFFFF)
+    assert len(set(seen)) == 1 and (await c.tape())["lost"] == lost, seen
 
 
 @cocotb.test()

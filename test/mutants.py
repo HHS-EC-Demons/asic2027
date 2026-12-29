@@ -5,6 +5,7 @@
 python3 mutants.py list    # prints every change
 python3 mutants.py 3 80 quick alike.txt    # part 3 of 80, without changes that list says make no difference
 python3 mutants.py 3 80 slow quick.txt proof.txt    # slower tests, on changes these lists say were missed
+python3 mutants.py tape.v:84 host.v:94 test_reset    # these tests, on all changes in these lines
 python3 mutants.py count alike.txt quick.txt proof.txt unused.txt slow.txt    # how each change ended
 """
 
@@ -25,7 +26,7 @@ SRC = HERE.parent / "src"
 FILES = "thread core family alu wires host tape mem top".split()
 # quickest first, then slower ones on what gets past these, and a change that gets past all counts as missed
 TESTS = ["mutant:questions", "test", "mutant:programs", "test_stuff", "test_take", "test_spi", "test_jtag",
-         "test_stream", "test_tape", "test_fair"]
+         "test_stream", "test_tape", "test_fair", "test_reset"]
 SLOWER = ["mutant:questions", "mutant:orders", "test_host", "test_host_random", "test_crc", "test_fuzz_guess", "test_fuzz_idle",
           "test_fuzz", "test_pads", "test_idle", "test_isolation", "test_i2c_bus", "test_oracle"]
 LIMIT = {}          # seconds for each test, from a run on rtl as it is
@@ -101,7 +102,7 @@ def every():
     return rows
 
 
-def run(tmp, test):
+def run(tmp, test, log=subprocess.DEVNULL):
     """passed, failed, slow, or stopped, which is a simulation that ended without a result"""
     module, _, case = test.partition(":")
     env = dict(os.environ, COCOTB_TEST_MODULES=module)
@@ -111,7 +112,7 @@ def run(tmp, test):
     pathlib.Path(results).unlink(missing_ok=True)
     p = subprocess.Popen(["make", f"SRC_DIR={tmp}/src", f"SIM_BUILD={tmp}/build",
                           f"COCOTB_RESULTS_FILE={results}"], cwd=HERE, env=env, start_new_session=True,
-                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                         stdout=log, stderr=log)
     try:
         p.wait(LIMIT.get(test, 1800))
     except subprocess.TimeoutExpired:
@@ -127,9 +128,12 @@ def run(tmp, test):
 def healthy(test):
     """a change may stop a chip for good, so tests get three times what they need without one"""
     began = time.time()
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp, open(f"{tmp}/log", "w+") as log:
         shutil.copytree(SRC, f"{tmp}/src")
-        got = run(tmp, test)
+        got = run(tmp, test, log)
+        if got != "passed":
+            log.seek(0)
+            print("".join(log.readlines()[-60:]), flush=True)
     LIMIT[test] = 3 * (time.time() - began) + 60
     print(f"HEALTHY {test} {got}, limit {LIMIT[test]:.0f} s", flush=True)
     return got == "passed"
@@ -203,12 +207,17 @@ if __name__ == "__main__":
         for s in todo:
             print(f"{s[0]}.v:{s[1]} {s[2]}")
         sys.exit()
-    part, parts, how = int(sys.argv[1]), int(sys.argv[2]), ends(sys.argv[4:])
-    if sys.argv[3] == "slow":
-        TESTS[:] = SLOWER
-        todo = [s for s in todo if how.get((f"{s[0]}.v:{s[1]}", s[2])) == "missed"]
+    if lines := {w for w in sys.argv[1:] if ".v:" in w}:
+        part, parts = 0, 1
+        TESTS[:] = [w for w in sys.argv[1:] if w not in lines]
+        todo = [s for s in todo[1:] if f"{s[0]}.v:{s[1]}" in lines]
     else:
-        todo = [s for s in todo if how.get((f"{s[0]}.v:{s[1]}", s[2])) != "alike"]
+        part, parts, how = int(sys.argv[1]), int(sys.argv[2]), ends(sys.argv[4:])
+        if sys.argv[3] == "slow":
+            TESTS[:] = SLOWER
+            todo = [s for s in todo if how.get((f"{s[0]}.v:{s[1]}", s[2])) == "missed"]
+        else:
+            todo = [s for s in todo if how.get((f"{s[0]}.v:{s[1]}", s[2])) != "alike"]
     with ThreadPoolExecutor(os.cpu_count()) as pool:
         if not all(list(pool.map(healthy, TESTS))):
             sys.exit("a test fails on rtl as it is, so fix that first")

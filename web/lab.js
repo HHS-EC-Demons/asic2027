@@ -280,7 +280,7 @@ function showBytes() {
     // told words begin at our newest mark, so if nothing else came back this message left before our chip found this device
     if (result.whole && result.got.length === result.sent.length) {
       const first = result.starts.find((clock) => clock > trace.marked);
-      if (first < trace.settled) text += `Our tape kept a first ${what} for ${time(trace.settled - first, 1)}, until our chip found this device.`;
+      if (first < trace.settled) text = `${text.trim()} Our tape kept a first ${what} for ${time(trace.settled - first, 2)}, until our chip found this device.`;
     }
   }
   if ($("count").textContent !== text) $("count").textContent = text;
