@@ -8,10 +8,13 @@ PORTS = [f"ui_in[{i}]" for i in range(8)] + [f"uo_out[{i}]" for i in range(8)] +
 WIRES = [f"uio[{i}]" for i in range(8)]
 
 
-def wires(names, known):
-    """a list of wires without our ports, since icebox_vlog lists these here too"""
-    left = [name for name in names.split(", ") if name.strip() not in known]
-    return f"wire {', '.join(left)};" if left else ""
+def names_left(kind, names, known, found):
+    """a list of wires or registers without our ports, since icebox_vlog lists these here too"""
+    left = []
+    for name in names.split(", "):
+        bare = name.removesuffix(" = 0").strip()
+        (found if bare in known else left).append(bare if bare in known else name)
+    return f"{kind} {', '.join(left)};" if left else ""
 
 
 def main(back, cells, out):
@@ -27,7 +30,14 @@ def main(back, cells, out):
         text, n = re.subn(rf"inout {re.escape(name)}", three, text)
         assert n == 1, f"{wire} is {n} times a port"
     known = {name.strip() for name in names} | {f"\\{wire}" for wire in WIRES}
-    text = re.sub("^wire (.*);$", lambda m: wires(m[1], known), text, flags=re.M)
+    text = re.sub("^wire (.*);$", lambda m: names_left("wire", m[1], known, []), text, flags=re.M)
+    kept = []                                   # outputs which come straight from a flip-flop
+    text = re.sub("^reg (.*);$", lambda m: names_left("reg", m[1], known, kept), text, flags=re.M)
+    for name in kept:
+        text, n = re.subn(rf"output {re.escape(name)} ", lambda m: f"output reg {name} ", text)
+        assert n == 1, f"{name} is {n} times an output"
+    start = "".join(f"initial {name} = 0;\n" for name in kept)
+    text = re.sub(r"^module tt_fpga_top .*;\n", lambda m: m[0] + start, text, flags=re.M)
     ports = [f".{name}({port})" for name, port in zip(names, PORTS)]
     ports += [f".\\{name}[{i}] ({ours}[{i}])" for i in range(8)
               for name, ours in (("uio", "uio_in"), ("out", "uio_out"), ("oe", "uio_oe"))]
