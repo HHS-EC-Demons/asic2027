@@ -223,11 +223,10 @@ name:   ld x, [ROUND]           # y is a name, told once
         st zero, [ROUND]
 known:  jr z
 
-whole:  mov q, z                # tells a name, then goes on at z from our mark
-        mov h, z
+whole:  mov h, z                # tells a name, then goes on at z from our mark
         jal z, mine
         rewind 8
-        jr q
+        fail                    # nobody else is left, so this goes to h
 
 usb:    mov q, 20               # half a bit
         ld p, [QUIET]
@@ -472,9 +471,10 @@ begins: ld x, [my+1]
 more:   fork 2                  # a message ends here or goes on for a byte
         st z, [my+1]            # a new copy has a page of its own
         beq x, 1, ends
-        do 9 { rise: get ; fall: issame }
+        do 8 { rise: get ; fall: issame }
         mov x, io
-        bset x, 0, ends         # nobody answered, so a message has to end
+        do 1 { rise: get ; fall: }      # some buses stop within this clock
+        bset io, 0, ends        # nobody answered, so a message has to end
         beq x, 0, more          # a quiet wire proves nothing
         dec y, more
 named:  jal z, whole
