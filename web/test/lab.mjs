@@ -213,5 +213,52 @@ async function changes(pictures) {
   return { steps: all.slice(1).map((one, i) => share(one, all[i])), whole: share(all[0], all.at(-1)) };
 }
 
+// our board leaves our page in grains and never in one cut, and our page can be used from its first grain on
+async function leaves(page, name) {
+  const pictures = [await look(page)], flies = () => page.evaluate(() => Boolean(document.querySelector("#load canvas")));
+  for (let i = 0; i < 300 && !(await page.evaluate(() => window.heard)); i++) await page.evaluate(() => tick());
+  pictures.push(await look(page));
+  await page.evaluate(() => window.heard?.());
+  await page.waitForFunction(() => window.left, null, { timeout: 20000 }).catch(() => fault(`${name} opens without grains`));
+  pictures.push(await look(page));
+  for (let i = 0; i < 90 && await flies(); i++) {
+    await page.evaluate(() => tick());
+    pictures.push(await look(page));
+    if (i !== 2) continue;
+    // our Run key stops a race, or starts a new one where our first is over already
+    const click = () => page.click("#run", { timeout: 5000 }).catch(() => 0);
+    await page.$eval("#run", (key) => key.addEventListener("click", () => (window.was = key.textContent), { capture: true, once: true }));
+    await click();
+    if (await page.$eval("#run", (key) => !window.was || window.was === key.textContent)) fault(`${name} hears no click while grains fly`);
+    if (await page.textContent("#run") === "Stop") await click();
+    await page.mouse.wheel(0, 200);
+    await page.waitForFunction(() => scrollY > 0, null, { timeout: 5000 }).catch(() => fault(`${name} stands still while grains fly`));
+    if (await page.evaluate(() => document.querySelector("#load canvas")?.getBoundingClientRect().top)) fault(`grains of ${name} scroll with our page`);
+    await page.evaluate(() => scrollTo(0, 0));
+  }
+  const { steps, whole } = await page.evaluate(changes, pictures), most = Math.max(...steps);
+  console.log(`${name} has ${steps.length} steps, ${most} percent of all dots change in one of these and ${whole} in all, ${steps}`);
+  if (await flies()) fault(`grains stay on ${name}`);
+  if (most > 25 || whole < 40) fault(`our board leaves ${name} in a cut`);
+}
+
+for (const [size, width, height] of [["wide", 800, 500], ["phone", 390, 844]]) {
+  const page = await open(browser, width, height);
+  await page.addInitScript(clocked);
+  let go;
+  const late = new Promise((done) => (go = done)), at = (share) => page.waitForFunction((share) => document.getElementById("load")?.ariaValueNow === share, share, { timeout: 60000 });
+  await page.route("**/programs/*", (route) => late.then(() => route.continue()));
+  await page.goto(lab, { waitUntil: "commit" });
+  await at("50");
+  await page.waitForTimeout(500);
+  const still = await page.evaluate(bright, await look(page));
+  for (let i = 0; i < 300 && !(await page.evaluate(() => window.seen)); i++) await page.evaluate(() => tick());
+  const moving = await page.evaluate(bright, await look(page));
+  if (still < 100 || moving < still * 0.7) fault(`lamps of a first visit at ${size} have ${still} bright dots, and ${moving} as our grains start`);
+  go();
+  await at("100");
+  await leaves(page, `a first visit at ${size}`);
+  await page.close();
+}
 await browser.close();
 end("lab works at both sizes");
