@@ -10,6 +10,7 @@ const LEAST = 500; // and from our start, since a board seen for less only flash
 const HOLD = 180; // for which our finished board stands still, until light spreads over it
 const SLOW = 1100; // until our page opens if our thread gives no answer
 const SEEN = 600; // for which all files may be here before our thread's first picture
+const SOON = 300; // and if this picture came no longer ago than so when our last file comes, our page opens at once too
 const THIN = 200; // for which our last picture of grains thins out over our 3D one, base.css has a little less
 const LEAVE = 1500; // until our board is gone from a page without 3D, which it leaves in grains, and a quick computer needs half of this
 
@@ -17,7 +18,7 @@ const page = document.documentElement, board = document.getElementById("load"), 
 const others = [...document.body.children].filter((part) => part !== board);
 const live = () => document.body.classList.contains("live"); // our page has a 3D view and this one runs
 let lengths = {}, shares = {}, done = 0, timer = 0, full = false, go;
-let thread = null, moves = false, leaves = false; // builds our board from grains, whether a visitor sees this, and whether our board leaves in these, since no 3D view follows
+let thread = null, moves = 0, leaves = false; // builds our board from grains, since when a visitor sees this, and whether our board leaves in these, since no 3D view follows
 
 export const all = new Promise((done) => (go = done));
 
@@ -48,12 +49,12 @@ export function tell(part, share = 1) {
   board.style.setProperty("--lamps", Math.floor(done * LAMPS));
   board.ariaValueNow = Math.round(done * 100);
   full = done >= 1;
-  const late = full && thread && !moves && leaves; // all files came first, as from a cache, so our page opens with its first grains
+  const late = full && thread && leaves && (!moves || performance.now() - moves < SOON); // all files came first or as soon, as from a cache, so our page opens with its first grains
   board.classList.toggle("full", full && !late);
   thread?.postMessage({ share: done });
   if (!full) next(still, PATIENCE);
+  else if (late) next(open, moves ? 0 : SEEN);
   else if (moves) next(open, SLOW);
-  else if (late) next(open, SEEN);
   else flat();
 }
 
@@ -61,7 +62,7 @@ export function tell(part, share = 1) {
 export function flat() {
   thread?.terminate();
   thread = null;
-  moves = false;
+  moves = 0;
   board.classList.add("whole");
   board.classList.toggle("full", full);
   board.querySelector("canvas")?.remove();
@@ -82,7 +83,7 @@ export async function build({ from, to, fov }, alone = false) {
     };
     mine.onmessage = ({ data }) => {
       if (thread !== mine) return;
-      moves = true;
+      moves ||= performance.now();
       if (data === "rest") next(open, HOLD);
       else if (full) open();
     };
