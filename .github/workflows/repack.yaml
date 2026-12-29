@@ -43,6 +43,8 @@ jobs:
           END
           python3 bench_acorn.pyz --list | tail -3
           sha256sum bench_acorn.pyz
+          python3 -c "import hashlib, zipfile; z = zipfile.ZipFile('bench_acorn.pyz')
+          for name in sorted(z.namelist()): print(hashlib.sha256(z.read(name)).hexdigest(), name)"
       - name: try this file with made up pins, visitors and signals
         run: |
           sudo apt-get update -qq
