@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       what:
-        description: base for new answers to all devices, pins for those which other delays of real pins change, every for both, align for clocks of our start, why for causes of other names
+        description: base for new answers to all devices, pins for those which other delays of real pins change, every for both, align for clocks of our start, line for our check on a serial line, why for causes of other names
         default: every
       parts:
         description: for why, number of a run which made pins
@@ -53,6 +53,24 @@ jobs:
       - run: board/sim/fast.sh
       - run: python3 -B board/sim/expect.py check 1 8 chance
       - run: python3 -B board/sim/expect.py again check.log
+
+  line:         # some devices while bytes reach our bridge one after another, as on a real serial line
+    if: github.event_name == 'push' || inputs.what == 'line'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      LINE: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: env -u LINE board/sim/fast.sh
+      - run: python3 -B board/sim/expect.py check 1 15 00/01
+      - run: |
+          rm check.log
+          python3 -B board/sim/expect.py check 1 60 chance
+          env -u LINE python3 -B board/sim/expect.py again check.log
 
   align:        # clocks of silence which our chip hears before levels begin, here and in our blind test
     if: github.event_name == 'workflow_dispatch' && inputs.what == 'align'
@@ -109,7 +127,7 @@ jobs:
       - run: python3 -B board/sim/expect.py why signals/obj/play frames parts/*/*.csv
 
   play:
-    if: github.event_name == 'workflow_dispatch' && inputs.what != 'align' && inputs.what != 'why'
+    if: github.event_name == 'workflow_dispatch' && !contains(fromJSON('["align", "line", "why"]'), inputs.what)
     runs-on: ubuntu-26.04
     timeout-minutes: 240
     strategy:
