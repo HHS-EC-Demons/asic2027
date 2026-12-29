@@ -1,6 +1,6 @@
 name: after
 
-# which changes that no test caught make no difference in any run from reset on
+# which changes that no test caught break a proof, and which make no difference in any run from reset on
 on:
   workflow_dispatch:
     inputs:
@@ -13,7 +13,7 @@ on:
       - .github/workflows/after.yaml
 
 env:
-  WHERE: ${{ inputs.lines || 'tape.v:84 tape.v:90 tape.v:150 thread.v:348 thread.v:350 thread.v:371 thread.v:202 core.v:254 core.v:283 core.v:284 core.v:285 core.v:405 core.v:459 family.v:58 host.v:52 host.v:94' }}
+  WHERE: ${{ inputs.lines || 'core.v:404 core.v:495 core.v:500 thread.v:139 thread.v:156 thread.v:167 thread.v:370' }}
 
 jobs:
   after:
@@ -25,3 +25,13 @@ jobs:
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - run: python3 formal/after.py $WHERE
+
+  breaks:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python3 formal/breaks.py $WHERE
