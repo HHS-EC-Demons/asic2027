@@ -35,7 +35,7 @@ faults, talk, begin, say = dict(FAULTS), pair.Play.talk, pair.Talk.begin, pair.T
 def marked(play, n):
     fault, text = faults.pop(n, None), play.text
     if fault == "both":
-        play.text = lambda n: play.spoiled(n, "device")[0]
+        play.text = lambda n: re.sub(r"(?m)^order +low$", "order high", text(n))
     got = talk(play, n)
     play.text = text
     got.s, got.fault = pair.Sheet(text(n)), fault

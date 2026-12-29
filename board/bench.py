@@ -49,6 +49,7 @@ def options(names):
     p.add_argument("--seed", type=int, help="number behind all random data, else from clock")
     p.add_argument("--minutes", type=float, default=8, help="how long lottery and pair may play, 8 if left out")
     p.add_argument("--numbers", help="protocols for pair, commas between, or 1/4 for a first of four parts, all if left out")
+    p.add_argument("--draw", help="another public random value of drand, for 1,000 protocols in pair which no simulation has played")
     p.add_argument("--log", help="name of raw log")
     p.add_argument("--model", nargs=2, metavar=("WORLD", "WIRES"),
                    help="simulation instead of a board, WIRES is chicago, adelaide, quiet or desk")
@@ -370,7 +371,7 @@ def main():
         state = checks.Run(bench, helper, usb, random.Random(seed), log)
         tidy = [lambda: bench.hello(bauds), bench.forget, port.close, *tidy]
         state.commit = os.environ.get("COMMIT") or about.get("commit")
-        state.numbers = args.numbers
+        state.numbers, state.draw = args.numbers, args.draw
         state.minutes, state.alone = args.minutes, lambda: alone(log, args, here, past=False)
         log("board", state.board["name"], "raspberry pi", helper.name if helper else "none")
         print(f"{kind}, {state.board['name']}, {helper.name if helper else 'no Raspberry Pi'}", flush=True)

@@ -159,6 +159,7 @@ class Run:
         self.pairs = []         # two fpga pins on one wire
         self.minutes = 8        # for lottery and pair
         self.numbers = ""       # of protocols for pair, all if empty
+        self.draw = ""          # another public random value behind these
         self.alone = lambda: None       # raises line.Lost once somebody else works here
 
     def few(self, real, model):
@@ -1589,8 +1590,10 @@ def mates(r):
         raise Skip("needs two of our chips, and this board holds one")
     if not r.minutes:
         raise Skip("--minutes is 0")
-    begin, told, early, play = r.port.now(), 1, "", pair.Play(r, asset("invented/draw.py"), pair.rows(asset("pair.csv").decode()))
+    known, seed = ({}, r.draw) if r.draw else (pair.rows(asset("pair.csv").decode()), pair.SEED)
+    begin, told, early, play = r.port.now(), 1, "", pair.Play(r, asset("invented/draw.py"), known, seed)
     numbers = play.chosen(r.numbers)
+    r.log("protocols drawn from", seed)
 
     def spent():
         """minutes until now, and once a minute a line for whoever reads along"""
@@ -1613,7 +1616,8 @@ def mates(r):
             play.play(n)
         r.log("these protocols took", round(r.port.now() - begin, 2), "s")
         play.again()
-        play.show(pair.SHOWN)
+        if not r.draw:
+            play.show(pair.SHOWN)
         for n in r.rnd.sample(numbers, len(numbers)):
             if early or r.real and spent() > r.minutes:
                 break
@@ -1627,9 +1631,11 @@ def mates(r):
             print(row, flush=True)
     n, count = play.total("drawn"), play.count
     said = f"{play.total('works'):,} of {n:,} protocols work, {play.total('wrong'):,} wrong, {play.total('stopped'):,} stopped by our compiler, " \
-        f"{count['same']:,} as in simulation, {play.total('levels'):,} with right levels, {count['apart']} with a wire driven apart, " \
+        f"{'none' if r.draw else format(count['same'], ',')} as in simulation, {play.total('levels'):,} with right levels, " \
+        f"{count['apart']} with a wire driven apart, " \
         f"clocks {r.b.khz / 1000:g} and {mhz:.3f} MHz, " \
         f"{count['damaged']:,} damaged messages, {count['wrong word']:,} with a wrong word"
     r.b.free()
-    need(count["same"] == n and not count["apart"] and not early, said + early)
+    right = not play.wrong and not play.off if r.draw else count["same"] == n
+    need(right and not count["apart"] and not early, said + early)
     return said

@@ -17,7 +17,7 @@ import describe
 import frames
 import line
 from lines import Limit
-from sheet import Sheet
+from sheet import Mistake, Sheet
 
 SEED = "f0ebcb8c1cecf41385ffd8e2b34037549fad5b035d2374b947ac23c2adcc5cb6"      # drand's round 35220987, see docs/invented.md
 KHZ = 60000, 60000 * 170 / 171      # clocks of both chips
@@ -274,17 +274,22 @@ Row = collections.namedtuple("Row", "number code verdict levels programs limit")
 Once = collections.namedtuple("Once", "verdict why exchanges words apart levels planted noticed programs", defaults=(0, 0, 0, "none", 0, 0, ""))
 
 
-def protocols(source):
-    """two functions from words of invented/draw.py, since draw.py here makes pictures, one gives a description of protocol n and
-    one a copy with a mistake in what our controller, or our device, has to hear, and a kind of this mistake"""
+def protocols(source, seed=SEED):
+    """two functions from words of invented/draw.py, since draw.py here makes pictures, one gives text of protocol n and one a
+    sheet with a mistake in what our controller, or our device, has to hear, and a kind of this mistake"""
     draw = types.ModuleType("protocols")
     exec(compile(source, "invented/draw.py", "exec"), draw.__dict__)
 
     def spoiled(n, role):
-        other, kind = draw.spoil(draw.draw(SEED, n), role, draw.Dice(f"{SEED}/{n}/{role}"))
-        return draw.text(other), kind
+        other, kind = draw.spoil(draw.draw(seed, n), role, draw.Dice(f"{seed}/{n}/{role}"))
+        try:
+            return Sheet(draw.text(other)), kind
+        except Mistake:         # flip takes no lead whose first bit stays level, but a wrong copy may have one
+            sheet = Sheet(draw.text({**other, "kind": [1 - other["kind"][0]]}))
+            sheet.kind = str(other["kind"][0])
+            return sheet, kind
 
-    return lambda n: draw.text(draw.draw(SEED, n)), spoiled
+    return lambda n: draw.text(draw.draw(seed, n)), spoiled
 
 
 def rows(text):
@@ -301,10 +306,10 @@ class Play:
 
     TORN = 20                   # times this serial line may lose bytes
 
-    def __init__(self, run, source, known):
-        """known are verdicts in simulation"""
+    def __init__(self, run, source, known, seed):
+        """known are verdicts in simulation, or none for another seed than ours"""
         self.r, self.known, self.base = run, known, run.rnd.randrange(1 << 32)
-        self.text, self.spoiled = protocols(source)
+        self.text, self.spoiled = protocols(source, seed)
         self.torn, self.wrong, self.off, self.count, self.limits = 0, [], [], collections.Counter(), collections.defaultdict(list)
         run.held.clear()
         self.both = Both(run.b)
@@ -331,7 +336,7 @@ class Play:
             talk = self.talk(n)
         except Limit as e:
             return Once(STOPPED, str(e))
-        copies = [(kind, role, Sheet(text)) for role in ("controller", "device") for text, kind in [self.spoiled(n, role)]]
+        copies = [(kind, role, sheet) for role in ("controller", "device") for sheet, kind in [self.spoiled(n, role)]]
         off, fair = "", copies
         talk.begin()
         for turn in range(TURNS):
