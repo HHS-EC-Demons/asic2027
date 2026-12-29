@@ -528,3 +528,83 @@ let create ~id scope (i : _ I.t) : _ O.t =
     [ run <-- vdd
     ; stream <-- streams
     ; at_once <-- no_wait
+    ; rounds <-- count
+    ; left <-- (ue count +:. 1)
+    ; event_a <-- Isa.Event.Of_signal.pack first
+    ; event_b <-- Isa.Event.Of_signal.pack second
+    ; clear [ on_b; stuffed ]
+    ; shift <-- next_word
+    ; when_ (io_is Out) [ set_io Empty ]
+    ]
+  in
+  let fire =
+    [ at_once <-- gnd
+    ; on_b <-- ~:round_ends
+    ; stuffed <-- (is_stuffed &: ~:round_ends)
+    ; context.line.equal_bits <-- equal_bits
+    ; when_ (takes_bit &: stuffs) [ context.line.last_bit <-- bit ]
+    ; when_ event.get [ context.line.last_get <-- level ]
+    ; shift <-- received
+    ; when_ round_ends [ left <-- left_after ]
+    ; when_
+        word_ends
+        [ when_ ends [ run <-- gnd ]
+        ; left <-- (ue rounds.value +:. 1)
+        ; shift <-- next_word
+        ; if_ receives [ context.io <-- received; set_io In ]
+          @@ elif (io_is Out) [ set_io Empty ] []
+        ]
+    ]
+  in
+  let run_burst =
+    [ if_ starts start_burst
+      @@ elif port_fails [ run <-- gnd ]
+      @@ elif goes fire []
+      (* an event on this clock still counts its bit *)
+    ; when_ (execute.valid &: execute.idle) [ run <-- gnd; set_io Empty ]
+    ; when_ (edge_moves_event &: ~:port_fails) [ on_b <-- has_b ]
+    ; context.line.data_level <-- mux2 fell line.data_sent data.level
+    ; context.line.data_drive <-- data.drive
+    ; context.line.clock_level <-- clock.level
+    ; context.line.clock_drive <-- clock.drive
+    ; when_ data.valid [ context.line.data_sent <-- data.level ]
+    ; context.line.data_pending
+      <-- ((line.data_pending |: drives_data) &: ~:(i.act) &: ~:fell)
+    ; context.line.clock_pending
+      <-- ((line.clock_pending |: drives_clock) &: ~:(i.act) &: ~:fell)
+    ; when_ (writes Mode) [ context.line.equal_bits <--. 0 ]
+    ]
+  in
+  let is_late =
+    let fires_late =
+      (* even if its claim fails *)
+      run.value
+      &: fires
+      &: ~:guarded
+      &: on_time
+      &: ~:(mode.tape)
+      &: any_bit_set now.since
+    in
+    let word_lost =
+      (delivers &: io_is In &: ~:(execute.valid &: execute.takes_io))
+      |: (writes Io &: (delivers |: (io_is In &: ~:(write_back.over))))
+    in
+    fires_late |: word_lost
+  in
+  let flow =
+    [ when_ is_late [ late <-- vdd ]
+    ; if_
+        execute.valid
+        [ unless execute.blocks [ pc <-- execute.next_pc ]
+        ; Block.Of_always.assign
+            blocked
+            Block.Of_signal.(
+              mux2 execute.blocks execute.reason
+              @@ mux2 (execute.starts &: ~:(execute.burst.stream)) (of_enum Port)
+              @@ of_enum Nothing)
+        ; detail <-- execute.detail
+        ; woke <-- gnd
+        ; when_ execute.to_handler [ pc <-- now.h; port_failed <-- gnd ]
+        ; when_ execute.idle [ port_failed <-- gnd ]
+        ]
+      @@ elif
