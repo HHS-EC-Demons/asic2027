@@ -3,14 +3,13 @@
 # then BUSY milliseconds pass without an answer
 .equ ADDR 0x50
 .equ BUSY 5
-.equ STILL 4              # clocks, two more threads keep pulses of up to 50 ns out
+.equ STILL 4              # clocks, so pulses of up to 50 ns stay out
 .equ IMG 256
 .word 0 0 0 0 0 0 0 0 0
 
         mode od
-        mov p, STILL
-        spawn scl
-        spawn sda
+        clean net0, uio2, STILL
+        clean net1, uio3, STILL
         mov y, 0                # address of next byte
 quiet:  mov h, quiet
         wire in=net0 ck=net1 out=uio3
@@ -88,9 +87,3 @@ clean:  dec q, save
 wait:   do 1 { p: }
         dec q, wait
         jmp quiet
-
-scl:    wire in=uio2 ck=uio2 out=net0
-        jmp steady
-sda:    wire in=uio3 ck=uio3 out=net1
-steady: do 1 stream now { edge: ; p: dcopy }    # level a moment after each edge
-        sync

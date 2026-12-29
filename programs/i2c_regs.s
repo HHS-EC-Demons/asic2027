@@ -1,12 +1,11 @@
 # i2c target at address ADDR, 16 registers of 8 bits at data words 0 to 15
 # first written byte picks a register, scl uio2, sda uio3
 .equ ADDR 0x50
-.equ STILL 4              # clocks, two more threads keep pulses of up to 50 ns out
+.equ STILL 4              # clocks, so pulses of up to 50 ns stay out
 
         mode od
-        mov p, STILL
-        spawn scl
-        spawn sda
+        clean net0, uio2, STILL
+        clean net1, uio3, STILL
         mov z, 0
 quiet:  mov h, quiet
         wire in=net0 ck=net1 out=uio3
@@ -47,9 +46,3 @@ moved:  do 1 { now: get }       # sda moved while scl was high
         mov x, io
         bset x, 0, quiet        # sda rose, so stop
         jmp begin               # sda fell, so start again
-
-scl:    wire in=uio2 ck=uio2 out=net0
-        jmp steady
-sda:    wire in=uio3 ck=uio3 out=net1
-steady: do 1 stream now { edge: ; p: dcopy }    # level a moment after each edge
-        sync

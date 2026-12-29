@@ -3,13 +3,12 @@
 # one copy per address waits before an address begins, and wrong ones end by themselves
 .equ BASE 0x20
 .equ PORTS 12
-.equ STILL 4              # clocks, two more threads keep pulses of up to 50 ns out
+.equ STILL 4              # clocks, so pulses of up to 50 ns stay out
 .word 0 0 0 0 0 0 0 0 0 0 0 0 0
 
         mode od
-        mov p, STILL
-        spawn scl
-        spawn sda
+        clean net0, uio2, STILL
+        clean net1, uio3, STILL
         wire in=net1 ck=net0 out=uio3
 moved:  mov h, other            # after a start or a stop
         fork PORTS
@@ -39,9 +38,3 @@ other:  mov h, moved            # until sda moves while scl is high
 skip:   do 8 { rise: get ; fall: issame }
         mov y, io
         jmp skip
-
-scl:    wire in=uio2 ck=uio2 out=net0
-        jmp steady
-sda:    wire in=uio3 ck=uio3 out=net1
-steady: do 1 stream now { edge: ; p: dcopy }    # level a moment after each edge
-        sync
