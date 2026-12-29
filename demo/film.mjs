@@ -105,6 +105,8 @@ await lab.addInitScript(() => {
       if (/\/worker\.js/.test(url)) window.speaker = this; // who runs our chips
     }
   };
+  const fine = devicePixelRatio * 1.7;
+  Object.defineProperty(window, "devicePixelRatio", { get: () => fine }); // our camera comes close to these waves
 });
 await lab.goto(`${home}lab.html#kind=clock&scl=2&sda=0`);
 await lab.waitForFunction(() => document.querySelector("#run").textContent === "Run" && document.querySelector("#verdict").textContent && !document.documentElement.classList.contains("loading"), null, { timeout: 240000 })
@@ -186,7 +188,11 @@ function slowly([wrote, said]) {
   return [frames[0].at, last.at + last.long].map((at) => (at - from) / (end - from)); // where a first message lies in this run
 }
 
-let aside = null, pressed = false, reach = null;
+// our camera looks at all of this page, at our language, at both chips and at all of this page again
+const MOVE = 1.1, ways = [[press + 0.3, 1], [wrote - 0.8, 2], [again + AGAIN, 0]];
+const eye = (at) => ways.reduce(([x, y, w], [from, to]) => sights[to].map((v, i) => [x, y, w][i] + (v - [x, y, w][i]) * ease(clamp((at - from) / MOVE))), sights[0]);
+
+let aside = null, pressed = false, reach = null, sights = null;
 async function inTalk(at) {
   if (at < UP) return inLab(LABS, at / UP);
   if (!aside) {
@@ -195,6 +201,13 @@ async function inTalk(at) {
     await lab.waitForFunction(() => /came through/.test(document.querySelector("#talk-says").textContent), null, { timeout: 240000 }).catch(() => fault("our two chips did not end"));
     await lab.mouse.move(1, 1);
     aside = [was, await shoot(), await lab.evaluate(() => document.querySelector("header").getBoundingClientRect().bottom / innerHeight)];
+    // left, top and width of each place our camera looks at
+    sights = await lab.evaluate(() => {
+      const wide = innerWidth / innerHeight, [text, out] = ["#talk-text", "#talk-out"].map((id) => document.querySelector(id).getBoundingClientRect());
+      document.documentElement.style.overflow = "hidden";
+      document.body.style.transformOrigin = "0 0";
+      return [[0, 0, innerWidth], [text.left - 30, text.top - 30, (text.height + 60) * wide], [out.left - 13, out.top - 10, out.width + 26]];
+    });
   }
   if (at < UP + ASIDE) return page.evaluate(([was, now, top, k]) => window.aside(was, now, top, k), [...aside, 1 - (1 - (at - UP) / ASIDE) ** 4]);
   if (at >= press && !pressed) {
@@ -210,15 +223,16 @@ async function inTalk(at) {
     reach = await lab.evaluate(slowly, [wrote, said]);
     await lab.mouse.move(1, 1);
   }
-  await lab.evaluate(([at, part]) => new Promise((done) => {
+  await lab.evaluate(([at, part, x, y, w]) => new Promise((done) => {
     window.talk?.(at);
+    document.body.style.transform = `scale(${innerWidth / w}) translate(${-x}px, ${-y}px)`;
     const head = document.querySelector("#talk-head");
     if (part !== null) {
       head.value = part * head.max;
       head.dispatchEvent(new Event("input", { bubbles: true }));
     }
     requestAnimationFrame(() => requestAnimationFrame(done));
-  }), [at, at < again ? null : reach[0] + (reach[1] - reach[0]) * clamp((at - again) / AGAIN)]);
+  }), [at, at < again ? null : reach[0] + (reach[1] - reach[0]) * clamp((at - again) / AGAIN), ...eye(at)]);
   return shoot();
 }
 
