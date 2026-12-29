@@ -590,6 +590,35 @@ def cases():
         yield (name, "test_catalogue", f"jtag/part={name}", 5e7, f"jtag:tms=io0:tdi=io1:tdo=io2:tck=io3,{name}{p.on}",
                f"{name}-1: {p.said}", [w for line in p.lines for w in line[1:]])
 
+    yield ("adns5020", "test_catalogue", "mouse", 1e7, "spi:clk=io3:mosi=io1:cs=io0:cpol=1:cpha=1,adns5020",
+           "adns5020-1: (.+)", [w for _, w in catalogue.MOUSE])
+    want, told = [], []
+    for line, means in catalogue.SCREEN:
+        command, *data = line.upper().split()
+        want += [command, *told, *data]
+        told = [means]
+    yield ("st7735", "test_catalogue", "screen", 5e7, "st7735:cs=io0:clk=io3:mosi=io1:dc=io2",
+           r"st7735-1: ([0-9A-F]{2}|[A-Z0-9]+: .+)$", want)
+    yield ("cfp", "test_catalogue", "fibre", 5e7, "mdio:mdc=io2:mdio=io3,cfp", "cfp-1: (.+)",
+           [w for line in catalogue.FIBRE for w in line[2:]])
+    # both wires rest high until our program starts
+    yield ("graycode", "test_catalogue", "knob", 1e7, "graycode:d0=uo0:d1=uo1", r"graycode-1: ([+-]?\d+)$",
+           ["2", *catalogue.knob(catalogue.KNOB)])
+    yield ("seven_segment", "test_catalogue", "digits", 1e4,
+           "seven_segment:" + ":".join(f"{v}=io{i}" for i, v in enumerate(("a", "b", "c", "d", "e", "f", "g", "dp"))),
+           "seven_segment-1: (.+)", [..., *catalogue.DIGITS[1].split() * 3, ...])
+    yield ("pwm", "test_catalogue", "servo", 1e7, "pwm:data=io0", r"pwm-1: (?:(\d+\.\d)\d+%|(\d+\.\d ms))$",
+           [w for v in catalogue.SERVO for w in (f"{v // 3 / 10}", "3.0 ms")])
+    at, want = 0, []
+    for n in (250, -40, 3, -1):         # a low level on uo1 means up for our program and down for this decoder
+        for _ in range(abs(n)):
+            at += 1 if n < 0 else -1
+            want.append(str(at))
+    yield ("stepper_motor", "test_motion", "stepper", 5e6, "stepper_motor:step=uo0:dir=uo1",
+           r"stepper_motor-1: (-?\d+) steps$", want[:-1])
+    yield ("ir_irmp", "test_nec_tx", "senders", 1e6, "ir_irmp:ir=light0:polarity=active-low", "ir_irmp-1: (.+)",
+           ["Protocol: NEC (2), Address 0xfb04, Command: 0x0016, Flags: -"])
+
 
 def agree(got, want):
     if want[0] is ...:
