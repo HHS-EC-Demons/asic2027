@@ -337,6 +337,16 @@ def rows(text):
     return {int(r["number"]): Row(**r) for r in csv.DictReader(text.splitlines())}
 
 
+def foretold(n, text):
+    """a row of pair.csv, all a compiler can say before a play, where a protocol with both programs has to work"""
+    code = re.search(r"(?m)^code +(\w+)", text)[1]
+    nobody = types.SimpleNamespace(port=types.SimpleNamespace(gap=0), sides=(None, None))
+    try:
+        return Row(str(n), code, "works", "right", summed(Talk(nobody, text, random.Random(0), n % 2).programs), "")
+    except Limit as e:
+        return Row(str(n), code, STOPPED, "none", "", str(e))
+
+
 def summed(programs):
     """a short sum of both programs with their data words and polynomials"""
     return hashlib.sha256(repr([(p.code, sorted(p.data.items()), poly) for p, poly in programs]).encode()).hexdigest()[:6]
@@ -346,7 +356,7 @@ class Play:
     """protocols of one draw, with a line for each in our raw log, which begins with new if no simulation has played this draw"""
 
     def __init__(self, run, both, source, seed, known=None):
-        """known are verdicts in simulation"""
+        """known are verdicts of pair.csv, which our compiler foretells"""
         self.r, self.both, self.known, self.base = run, both, known or {}, run.rnd.randrange(1 << 32)
         self.old = known is not None
         self.name, self.log = ("old draw", run.log) if self.old else ("new draw", functools.partial(run.log, "new"))
@@ -405,8 +415,8 @@ class Play:
         self.count["same"] += bool(same)
         self.log(n, code, a.verdict, "exchanges", a.exchanges, "words", a.words, "driven apart", a.apart, "levels", a.levels,
                  "noticed", a.noticed, "of", a.planted, "programs", a.programs or "none",
-                 "as in simulation" if same else f"but in simulation {known.verdict} {known.levels} {known.programs or 'none'}"
-                 if known else "not in simulation", *(["because", a.why] if a.why else []))
+                 "as foretold" if same else f"but foretold {known.verdict} {known.levels} {known.programs or 'none'}"
+                 if known else "not foretold", *(["because", a.why] if a.why else []))
         if a.verdict == STOPPED:
             self.limits[re.sub(r"\d+(\.\d+)?", "N", a.why)].append(n)
         if a.verdict == "wrong":
@@ -525,7 +535,7 @@ class Play:
         return sum(self.count[code, column] for code in CODES)
 
     def right(self):
-        """all of this draw played as in simulation, or without one fault if no simulation has played these"""
+        """all of this draw played as foretold, or without one fault if nobody has seen these before"""
         fine = self.count["same"] == len(self.numbers) if self.old else not self.wrong and not self.off
         return fine and self.total("drawn") == len(self.numbers) and not self.late and not self.count["apart"]
 
@@ -534,7 +544,7 @@ class Play:
         parts = [f"{self.total('works'):,} of {len(self.numbers):,} protocols work", f"{self.total('wrong'):,} wrong",
                  f"{self.total(STOPPED):,} stopped by our compiler", f"{len(self.numbers) - self.total('drawn'):,} not reached",
                  f"{self.total('levels'):,} with right levels", f"{self.count['apart']:,} with a wire driven apart",
-                 *([f"{self.count['same']:,} as in simulation"] if self.old else []),
+                 *([f"{self.count['same']:,} as foretold"] if self.old else []),
                  f"{self.count['damaged']:,} damaged messages", f"{self.count['wrong word']:,} with a wrong word"]
         return ", ".join(parts)
 
