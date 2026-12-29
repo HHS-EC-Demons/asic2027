@@ -19,6 +19,8 @@ on:
         description: part of a name each case has to hold, or none for all cases
       seed:
         description: random programs to run again, or none
+      most:
+        description: how many tests run at once, or none for as many as GitHub gives
 
 concurrency:
   group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.corner }}-${{ inputs.only }}-${{ inputs.seed }}
@@ -47,6 +49,7 @@ jobs:
     runs-on: ubuntu-26.04
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.most || '256') }}
       matrix:
         set: ${{ fromJSON(needs.list.outputs.sets) }}
     permissions:
