@@ -102,6 +102,32 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | Random programs match a separate model on every clock, also beside a busy host | `test/test_fuzz.py`, `test/test_loose.py` |
 | A host's words arrive beside 14 busy threads, whatever its last frame was | `test/test_host_random.py` |
 | Finished gates equal this source for any input from any state | `formal/equal.py` |
+| Finished gates keep their answers with delays of our layout | `test/test_delays.py`, and other tests with `CORNER` set |
 | Each signal wire over a memory touches one of its pins and no other wire | `.github/stripes.py` |
 | Protocols work at their rates | `docs/protocols.md` names a test for each |
 | Outside decoders read each protocol as we do | `test/referee.py` |
+
+## Gates with delays
+
+Our layout tool writes down how long each gate and each wire takes, for slow, typical and fast silicon. `test/delays.py` puts these delays into our finished gates, and tests then run on gates which answer as late as real ones would.
+
+A simulator may leave out a delay in silence, so `test/test_delays.py` adds up delays from our clock to each output pin and compares them with times measured on 14 pins. All 1,840 edges agree at each corner.
+
+| Finished gates of run 52412428710 | slow, 1.08 V, 125 C | typical, 1.20 V, 25 C | fast, 1.32 V, -40 C |
+|---|---|---|---|
+| Clock edge to a new level on a pin | 2.5 to 3.7 ns | 1.6 to 2.3 ns | 1.0 to 1.5 ns |
+| Edge on a pin to an answer on a pin | 34.1 to 50.8 ns | 33.8 to 50.5 ns | 34.1 to 49.9 ns |
+| `flash_plain`, 9F, 05, 03, 0B | 2.84, 2.52, 4.02, 2.84 MHz | same | same |
+| `flash_guess`, 9F and 05 | 10.84 MHz | 10.84 MHz | 11.49 MHz |
+| `flash_guess`, 03 and 0B | 5.71 and 18.31 MHz | same | same |
+| Longest delay of one gate | 6.5 ns | 3.9 ns | 2.4 ns |
+
+Host access, a UART and all flash limits passed at all three corners. At our slow one 66 more tests passed, `test_spi`, `test_i2c`, `test_jtag`, `test_swd`, `test_ps2`, `test_can`, `test_usb`, `test_eth` and `test_mil1553`, where a USB host accepts our keyboard and an Ethernet peer gets its ping back. Runs 52455244598, 52463186176 and 52468194078 hold these.
+
+```
+gh workflow run test.yaml -f sets=test_spi -f layout=52412428710 -f corner=slow
+```
+
+Two commands of `flash_guess` lose one step of our clock with slow and typical delays, since miso then moves within 3 ns before a rising edge, and no other limit changes.
+
+What this does not show is setup and hold, which Icarus does not check and timing analysis of our layout does. A gate with several delays between two pins keeps its longest one, or its shortest one for fast silicon, and delays of pads and of Tiny Tapeout's own wires around our tile are not inside.
