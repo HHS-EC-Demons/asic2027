@@ -31,5 +31,5 @@ async function page(from, to) {
 for (const name of ["about", "chip"]) mkdirSync(`site/${name}`, { recursive: true });
 await Promise.all([
   page("index.html", "index.html"), page("lab.html", "lab.html"), page("inspect.html", "chip/index.html"), page("about.html", "about/index.html"),
-  ...["stage.js", "map.js", "worker.js", "gateworker.js", "layoutworker.js"].map(async (name) => save(name, await bundle(name))),
+  ...["stage.js", "map.js", "worker.js", "gateworker.js", "grainworker.js", "layoutworker.js"].map(async (name) => save(name, await bundle(name))),
 ]);
