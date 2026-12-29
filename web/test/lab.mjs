@@ -1,5 +1,5 @@
 // races one device of each kind in our lab page, runs every program and saves pictures
-import { end, fault, home, launch, measure, open, shoot, start } from "./site.mjs";
+import { end, fault, home, launch, loads, measure, open, shoot, start } from "./site.mjs";
 
 const lab = `${home}lab.html`;
 const browser = await launch();
@@ -260,5 +260,18 @@ for (const [size, width, height] of [["wide", 800, 500], ["phone", 390, 844]]) {
   await leaves(page, `a first visit at ${size}`);
   await page.close();
 }
+for (const [size, width, height] of [["wide", 800, 500], ["phone", 390, 844]]) {
+  const page = await open(browser, width, height);
+  await page.goto(lab);
+  await page.waitForFunction(() => /\d (byte|number)s? read/.test(document.querySelector("#count").textContent), null, { timeout: 90000 });
+  const { files } = loads;
+  await page.addInitScript(clocked);
+  await page.goto(lab, { waitUntil: "commit" });
+  await page.waitForFunction(() => document.getElementById("load")?.ariaValueNow === "100", null, { timeout: 60000 });
+  if (loads.files > files + 1) fault(`a second visit loads ${loads.files - files} files at ${size}`);
+  await leaves(page, `a visit from cache at ${size}`);
+  await page.close();
+}
+
 await browser.close();
 end("lab works at both sizes");
