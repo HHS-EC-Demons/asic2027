@@ -31,7 +31,8 @@ CLOCKS := $(KHZ) $(if $(filter pair,$(BOARD)),59649)
 SRC := ram.v bench.v xc7.v $(TOP) $(filter-out ../src/sram_bb.v,$(wildcard ../src/*.v))
 B := build/$(NAME)
 PACK := $(B)/bench_$(NAME).pyz
-DRAWN := lottery.py lottery.csv ../signals/cases.py ../signals/readers.py ../signals/traffic.py
+DRAWN := lottery.py lottery.csv ../signals/cases.py ../signals/readers.py ../signals/traffic.py \
+  pair.py pair.csv ../invented/draw.py ../tools/describe.py ../tools/lines.py ../tools/sheet.py
 
 # LONG=1 plays all senders and not just a few, a third of these in each of three simulations
 LONG ?=
@@ -50,15 +51,20 @@ lottery := lottery
 $(foreach p,$(PARTS),$(eval played_$(p) := played))
 digits := digits,listen,capture,jtag
 desk := loop,flash,silent,usb,ps2
+$(foreach p,1 2 3 4,$(eval pair_$(p) := pair))
 # longest first
 ACORN := $(filter acorn,$(NAME))
 SIMS := $(if $(LONG),$(PARTS:%=played_%),played) $(ACORN:%=lottery) nine core serial names digits $(filter desk,$(WIRES))
+PAIR := $(filter pair,$(NAME))
+ifneq ($(PAIR),)
+SIMS := pair_1 pair_2 pair_3 pair_4 core
+endif
 
 # a table, and all of its raw log if a check failed
 show = s=$$?; cat $@; test $$s = 0 || cut -c 1-300 $(1); exit $$s
 
 all: $(PACK) sims
-sims: $(if $(LONG),$(ACORN:%=$(B)/visit.txt)) $(SIMS:%=$(B)/%.txt) $(ACORN:%=$(B)/miss.txt) $(ACORN:%=$(B)/odd.txt) $(if $(filter arty,$(NAME)),$(B)/desk.txt $(B)/host.txt)
+sims: $(if $(LONG),$(ACORN:%=$(B)/visit.txt)) $(SIMS:%=$(B)/%.txt) $(ACORN:%=$(B)/miss.txt) $(ACORN:%=$(B)/odd.txt) $(PAIR:%=$(B)/wrong.txt) $(if $(filter arty,$(NAME)),$(B)/desk.txt $(B)/host.txt)
 bit: $(PACK)
 
 $(B)/net.json: $(SRC)
@@ -114,7 +120,7 @@ $(B)/world $(B)/readback: $(B)/%: $(B)/%.v sim/bram.v sim/world.cpp
 $(B)/%.txt: $(B)/$(SIM) build/waves.json bench.py checks.py line.py look.py sim/model.py $(DRAWN)
 	COMMIT=$(COMMIT) KHZ=$(KHZ) LONG=$(LONG) PART=$(patsubst played_%,%,$(filter played_%,$*)) \
 	  PARTS=$(words $(PARTS)) python3 -B bench.py --board $(BOARD) --model $< $(WIRES) --only $($*) \
-	  --seed $(SEED) --log $(B)/$*.log > $@ 2>&1; $(call show,$(B)/$*.log)
+	  $(patsubst pair_%,--numbers %/4,$(filter pair_%,$*)) --seed $(SEED) --log $(B)/$*.log > $@ 2>&1; $(call show,$(B)/$*.log)
 
 # identify hears raw wires from our tape
 $(B)/names.txt: WIRES := $(WIRES:adelaide=quiet)
@@ -133,6 +139,11 @@ $(B)/miss.txt: $(B)/$(SIM) sim/miss.py bench.py checks.py line.py look.py sim/mo
 $(B)/odd.txt: $(B)/$(SIM) sim/odd.py bench.py checks.py line.py look.py sim/model.py $(DRAWN)
 	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B sim/odd.py $(B)/odd.log --board $(BOARD) --model $< $(WIRES) \
 	  --seed $(SEED) > $@ 2>&1; $(call show,$(B)/odd.log)
+
+# seven faults, each in a protocol of its own, and pair must report these and no other
+$(B)/wrong.txt: $(B)/$(SIM) sim/wrong.py bench.py checks.py line.py look.py sim/model.py $(DRAWN)
+	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B sim/wrong.py $(B)/wrong.log --board $(BOARD) --model $< $(WIRES) \
+	  --seed $(SEED) > $@ 2>&1; $(call show,$(B)/wrong.log)
 
 # a board with no raspberry pi, tried with our one file build
 $(B)/desk.txt: $(B)/$(SIM) $(PACK) sim/model.py
