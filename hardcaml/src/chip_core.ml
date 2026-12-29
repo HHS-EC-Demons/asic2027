@@ -451,3 +451,83 @@ module Make (Config : Config.S) = struct
         ~default:(mux2 soon (of_enum Nothing) (of_enum Slot))
     in
     let runs_now = live &: ~:to_handler &: ~:blocks in
+    (* some need no look at rivals, so these arrive sooner *)
+    let reads = live &: ~:no_word in
+    let on_tape = reads &: is_system Tape &: alone in
+    let rewinds = on_tape &: lsb system.address in
+    let holds = condition ~a ~b branch in
+    let after = pc +:. 1 in
+    let target = system.address in
+    let next_pc =
+      mux2 (is_system Jump_register) (sel_bottom a ~width:9 +: target)
+      @@ mux2
+           ((is_kind Branch &: ~:(branch.claim) &: holds) |: is_system Jump_and_link)
+           target
+           after
+    in
+    let%hw_var polys =
+      Variable.reg spec ~width:64 ~reset_to:(Bits.of_hex ~width:64 "0000a001edb88320")
+    in
+    let wide = instruction.:(5) in
+    let alu =
+      Alu.hierarchical
+        scope
+        { fn = Isa.Alu_op.Of_signal.(mux2 is_dec (of_enum Sub) compute.op)
+        ; a
+        ; b
+        ; cx = x.x.value
+        ; cy = mux2 wide x.y.value (zero 16)
+        ; poly = mux instruction.:(4) (split_lsb polys.value ~part_width:32)
+        }
+    in
+    (* fork, spawn and host start *)
+    let forks = runs_now &: is_system Fork in
+    let spawns = runs_now &: is_system Spawn in
+    let started = host.start &: enough_free &: ~:(busy.value) in
+    let fresh = ~:(forks |: spawns) in
+    let copy_writes register =
+      m.copy.value
+      &: Isa.Register.Of_signal.(is (of_raw m.target.value) register)
+    in
+    (* whether time passed on each of last 3 clocks *)
+    let%hw_var steps = reg ~width:3 in
+    (* clocks since a count arrived, which missed 3 on its way *)
+    let%hw_var lag = reg ~width:3 in
+    (* held up forks take turns, going round from last parent *)
+    let%hw_var held = reg ~width:slots in
+    compile
+      [ if_
+          (forks |: spawns)
+          [ pair <--. 1; busy <-- vdd; parent <-- tid; spawned <-- spawns ]
+          [ pair <-- pair.value +: uextend copy_goes ~width:3
+          ; when_ (copy_writes Mode) [ busy <-- gnd ]
+          ]
+      ; turn <-- ~:copy_goes
+      ; (let passes = ~:(of_slot parent.value in_tape_time) |: lsb tape.step.clocks in
+         steps <-- lsbs steps.value @: passes)
+      ; lag <-- lsbs lag.value @: copy_writes Pins
+      ; (let ours =
+           mux2 live (sel_bottom (binary_to_onehot tid) ~width:slots) (zero slots)
+         in
+         let tries_again = blocks &: Thread.Block.Of_signal.is reason Nothing in
+         held
+         <-- (per_slot (fun thread -> thread.alive)
+              &: mux2 tries_again (held.value |: ours) (held.value &: ~:ours)))
+      ; lead_valid <-- any_bit_set held.value
+      ; lead <-- round_robin held.value ~last:parent.value ~default:(zero 4)
+      ; spare <-- family.free +:. 1
+      ; took <-- started
+      ; freed <-- (family.free >=: spare.value)
+      ];
+    Family.O.Of_signal.assign
+      family
+      (Family.hierarchical
+         scope
+         { alive = per_slot (fun thread -> thread.alive |: thread.fill)
+         ; roots = List.map threads ~f:(fun thread -> thread.root)
+         ; refute = per_slot (fun thread -> thread.refute)
+         ; cut = reads &: is_system Cut
+         ; cut_id = tid
+         ; stop = repeat host.stop ~count:slots &: sel_bottom host.data ~width:slots
+         ; copies
+         });
