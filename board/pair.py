@@ -499,8 +499,12 @@ class Play:
             self.late.append(n)
             return
         mark = next(t for t, v in seen if v >> 8 & 1)
-        wire = talk.rnd.choice([i for i, role in enumerate(s.wires) if role in ("data", "back")])
-        moves = [t - mark for (t, v), (_, was) in zip(seen[1:], seen) if t > mark and (v ^ was) >> wire & 1]
+        moves = [[t - mark for (t, v), (_, was) in zip(seen[1:], seen) if t > mark and (v ^ was) >> i & 1] for i in range(4)]
+        wires = [i for i, role in enumerate(s.wires) if role in ("data", "back") and moves[i]]
+        if not wires:
+            return                                      # all bits of this exchange are like a wire at rest
+        wire = talk.rnd.choice(wires)
+        moves = moves[wire]
         at, bit = talk.rnd.randint(moves[0], moves[-1]), max(2, round(KHZ[0] * 1000 / s.rate))
         self.both.player(noise(2 + at, bit))
         self.r.b.show(TURN[wire], "play0")
