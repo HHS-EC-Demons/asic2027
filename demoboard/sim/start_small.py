@@ -9,6 +9,7 @@ from ttboard.demoboard import DemoBoard
 
 DemoboardDetect.probe()                 # this clears an FPGA, so our design comes after it
 DemoBoard.get()
+machine.Pin(1, machine.Pin.OUT, value=1)        # its loader leaves this reset high
 machine.tell("load")
 with open("small.py") as f:
     exec(f.read())
