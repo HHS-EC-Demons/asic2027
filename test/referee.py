@@ -80,6 +80,7 @@ def cases():
     ... at an end of a list lets a decoder say more there
     a slow signal which a test runs faster has a pair of rates, samples to take and samples to report
     """
+    import catalogue
     import dht
     import flexray
     import j1850
@@ -541,6 +542,15 @@ def cases():
         want += [f"Cycle type: {'Memory' if kind else 'I/O'} read", f"Address: 0x{addr:0{8 if kind else 4}x}"]
     yield ("lpc", "test_lpc", "reads", 2e7, "lpc:lframe=uo1:lclk=uo0:lad0=io0:lad1=io1:lad2=io2:lad3=io3",
            r"lpc-1: ((?:Cycle|Address).*)$", want)
+
+    # our chip plays both ends of each part in catalogue.py
+    for name, p in catalogue.SPI.items():
+        yield (name, "test_catalogue", f"spi/part={name}", 1e7, "spi:clk=io3:mosi=io1:miso=io2:cs=io0"
+               f":cpol={p.mode >> 1}:cpha={p.mode & 1}{':cs_polarity=active-high' * p.turned},{name}{p.on}",
+               f"{name}-1: {p.said}", [w for line in p.lines for w in line[1:]])
+    for name, p in catalogue.I2C.items():
+        yield (name, "test_catalogue", f"i2c/part={name}", 1e7, f"i2c:scl=io2:sda=io3,{name}{p.on}",
+               f"{name}-1: {p.said}", [w for line in p.lines for w in line[1:]])
 
 
 def agree(got, want):
