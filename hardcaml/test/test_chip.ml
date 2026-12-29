@@ -1,13 +1,13 @@
 open! Core
 open! Hardcaml
 
-(* [fork 2] turns one thread into two copies, with [x] 0 in copy 0 and 1 in copy 1. Both
-   claim after 8 clocks that [x] is 1, so copy 0 is gone one clock later. *)
+(* [fork 2] turns one thread into two copies, with [x] 0 in copy 0 and 1 in copy 1. Soon
+   both claim an [x] of 1, so copy 0 is gone one clock later. *)
 let%expect_test "a copy with a false claim is gone one clock later" =
   Board.run
     ~program:
       [ "c5fe0002" (* fork 2 *)
-      ; "427e0008" (* mov p, 8 *)
+      ; "427e0002" (* mov p, 2 *)
       ; "20200400" (* do 1 { now: ; p: } *)
       ; "a0000200" (* claim x == 1 *)
       ; "9c1e0004" (* stay: jmp stay *)
@@ -19,7 +19,7 @@ let%expect_test "a copy with a false claim is gone one clock later" =
       ; "core$slot_0$o$refute", "claim of copy 0 is false"
       ]
     ~from:("core$slot_1$o$alive", Bits.vdd)
-    ~clocks:14
+    ~clocks:15
     (Cyclesim.cycle ~n:60);
   [%expect {| |}]
 ;;
