@@ -15,11 +15,12 @@ async def again(c):
 
 @cocotb.test()
 async def frame_begun_in_a_reset(dut):
-    """sck counts as low until our reset ends, so one already high gives a first bit"""
+    """sck counts as low until our reset ends, so one high all along gives a first bit"""
     c = await fresh(dut)
     c.set_ui(5, 0)
     c.set_ui(6, 1)
     c.set_ui(7, 1)
+    await c.cycles(4)
     await again(c)
     await c.cycles(c.half)
     c.set_ui(7, 0)
@@ -34,6 +35,13 @@ async def first_read_without_an_answer(dut):
     """a wire which changes on every clock leaves none free for a host, and a first read then gives 0 and no flag"""
     c = await fresh(dut)
     await c.load(asm.assemble("mark ui0\n halt\n"))
+    await c.write(0, [0xFFFF])
+    c.set_ui(5, 0)
+    for value, n in (0x30, 8), (0, 16), (0, 9):     # a frame cut in a word of ones leaves some in our port
+        await c.bits(value, n)
+    await again(c)
+    c.set_ui(5, 1)
+    await c.cycles(c.half)
     await c.go(0)
 
     async def shake():
