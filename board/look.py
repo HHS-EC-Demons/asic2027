@@ -159,12 +159,16 @@ def gone(peers, notes):
 
 
 def overlays():
-    """number and words of each overlay which somebody loaded since this computer started"""
+    """number and words of each overlay which somebody loaded since this computer started
+
+    a raspberry pi 5 takes w1-gpio-pi5 for w1-gpio, and this name ends without -pi5 here
+    """
     for root in (False, True):
         code, text = tool(["dtoverlay", "-l"], 5, root)
         if code == 0:
             break
-    return [(int(n), " ".join(words.split())) for n, words in re.findall(r"^(\d+):\s+(.*)$", text.decode(errors="replace"), re.M)]
+    text = re.sub(r"^(\d+:\s+\S+)-pi5(?=\s|$)", r"\1", text.decode(errors="replace"), flags=re.M)
+    return [(int(n), " ".join(words.split())) for n, words in re.findall(r"^(\d+):\s+(.*)$", text, re.M)]
 
 
 def recent():
