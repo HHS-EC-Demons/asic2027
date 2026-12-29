@@ -14,11 +14,13 @@ const TILT = 0.045;
 const DEEP = 0.045; // depth of our solid word, as a part of its height
 const PAGE = [0.0157, 0.0706, 0.0431]; // how dark our page is
 
+// place is where a spot of our picture lies in our world, and own is light of our chip and our lamps, which runs out softly around both, base.css has about these shapes,
+// due is how far our way has to come until a place gets lit, from our chip outwards, and each lamp lights what lies around it, since counts seconds from then on,
+// shown puts both layers of our picture together, one without any lamp on and one with what light changes
 const WORLD = `#version 300 es
   precision highp float;
   uniform sampler2D sheet; uniform vec4 box, size; uniform vec3 eye, now, page; uniform mat3 first, turned;
   uniform float reached[${STEPS + 1}], time, here, shine, lit, way, reach;
-  // where a spot of our picture lies in our world
   vec3 place(vec2 spot) {
     float high = textureLod(sheet, vec2(spot.x / 3.0, (6.0 + spot.y) / 7.0), 0.0).r;
     vec3 ray = first * vec3((box.xy + spot * box.zw) * vec2(1.0, -1.0) * size.x, 1.0);
@@ -29,25 +31,22 @@ const WORLD = `#version 300 es
     return vec4(d.xy * size.zw, (d.z * 84.0 - 640.0) / 76.0, d.z);
   }
   float row(vec3 p) { return length(vec2(max(abs(p.x) - 4.1, 0.0), p.z - 6.0)); }
-  // our chip and our lamps have light of their own, which runs out softly around both, base.css has about these shapes
   float own(vec3 p) { return 1.0 - smoothstep(3.9, 5.7, length(p.xz)) * smoothstep(0.1, 1.1, row(p)); }
   float lamps(vec3 p) { return smoothstep(-0.28, 0.28, lit - p.x * way); }
-  // how far our way has to come until a place gets lit, from our chip outwards, and each lamp lights what lies around it
   float due(vec3 p) {
     float a = atan(p.z, p.x), away = max(length(p.xz) - 3.7, 0.0);
     float when = 0.86 * pow(min(away / reach, 1.0), 0.7) + min(away * 0.4, 1.0) * (0.06 * sin(a * 3.0 + 1.0) + 0.04 * sin(a * 5.0 + 2.3) + 0.03 * sin(a * 11.0 + away));
     return min(when, (p.x * way + 4.34) / 9.6 - 0.04 + row(p) * 0.16);
   }
-  // seconds since our way came so far
   float since(float when) {
     float k = clamp(when, 0.0, 0.999) * ${STEPS}.0;
     return time - mix(reached[int(k)], reached[int(k) + 1], fract(k));
   }
-  // both layers of our picture, one without any lamp on and one with what light changes
   vec3 shown(vec2 spot, float on) {
     vec4 lamp = texture(sheet, vec2(spot.x, (spot.y + 1.0) * 3.0 / 7.0)) * on;
     return texture(sheet, vec2(spot.x, spot.y * 3.0 / 7.0)).rgb * (1.0 - lamp.a) + lamp.rgb;
   }`;
+// our picture lies flat on each mesh, so at rest it looks as it is
 const KNOT = `${WORLD}
   uniform ivec2 knots; uniform float sweep, glide;
   out vec2 at; out vec3 light;
@@ -58,16 +57,17 @@ const KNOT = `${WORLD}
     vec2 rim = min(at, 1.0 - at) / 0.09;
     float s = dot(p.xz, vec2(0.94, 0.33)) - sweep;
     light = vec3(lamps(p), clamp(min(rim.x, rim.y), 0.0, 1.0) * max(own(p), smoothstep(0.0, 0.14, shine * 1.14 - due(p))) * mix(0.72, 1.0, here), 1.6 * glide * exp(-s * s * 0.8));
-    gl_Position = vec4(spot.xyz / spot.w, 1.0); // our picture lies flat on each mesh, so at rest it looks as it is
+    gl_Position = vec4(spot.xyz / spot.w, 1.0);
   }`;
+// our picture is packed, so bare dark comes a step too dark out of it, and it is too coarse for more light where it is dark, while a bright place stays as bright
 const MESH = `${WORLD}
   in vec2 at; in vec3 light;
   out vec4 ink;
   void main() {
     vec3 c = shown(at, light.x);
-    c += clamp(page - c, 0.0, 0.01); // our picture is packed, so bare dark comes a step too dark out of it
-    float most = max(c.r, max(c.g, c.b)), more = light.z * smoothstep(0.08, 0.3, most); // and it is too coarse for more light where it is dark
-    ink = vec4(mix(page, c * (1.0 + more) / (1.0 + more * most), light.y), 1.0); // a bright place stays as bright
+    c += clamp(page - c, 0.0, 0.01);
+    float most = max(c.r, max(c.g, c.b)), more = light.z * smoothstep(0.08, 0.3, most);
+    ink = vec4(mix(page, c * (1.0 + more) / (1.0 + more * most), light.y), 1.0);
   }`;
 const GRAIN = `${WORLD}
   flat out vec3 tint;
