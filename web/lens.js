@@ -66,7 +66,7 @@ const SPREAD = `
   }`;
 const FINAL = `in vec2 at; out vec4 ink;
   uniform sampler2D sharp, glow, l0, l1, l2, l3;
-  uniform float near, far, focus, open, shine, edges, power;
+  uniform float near, far, focus, open, shine, edges, power, spread;
   const vec3 PAGE = vec3(0.0157, 0.0706, 0.0431);
   ${SPREAD}${SHOWN}
   // a dot with its weight, so a bright one never wins over its dark neighbours
@@ -119,12 +119,11 @@ const FINAL = `in vec2 at; out vec4 ink;
       c = mix(a, b, blur >= 4.0 ? 1.0 : fract(blur));
     }
     c = shown(c + texture(glow, at).rgb * shine, at - 0.5);
-    if (front < 90.0) {
-      // each dot has a moment of its own, and what lies beside our board changes softly and without grains
+    if (d > 0.99999) c = mix(PAGE, mix(min(c, PAGE), c, smoothstep(0.6, 1.0, spread)), smoothstep(0.0, 1.0, spread)); // what lies beside our board changes as a whole, without a grain and without a glow of parts which are dark
+    else if (front < 90.0) { // each dot has a moment of its own
       vec2 when = due(place(at, d));
       float past = front - when.x - chance(uvec3(gl_FragCoord.xy / cell, 7)).x * when.y, cover = smoothstep(-0.1, 0.5, past);
       vec3 warm = vec3(1.0, 0.72, 0.32) * exp(-max(past, 0.0)) * (0.1 + 0.6 * dot(c, vec3(0.3, 0.6, 0.1))) * smoothstep(${WAY[1].toFixed(1)}, ${(WAY[1] - 4).toFixed(1)}, front);
-      if (d > 0.99999) cover = smoothstep(0.0, 6.0, front - min(when.x, ${(WAY[1] - 6).toFixed(1)})), warm = vec3(0.0);
       c = mix(night(c, d), c + warm, cover);
     }
     float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
@@ -171,7 +170,7 @@ export class Lens {
     this.half = pass(HALF, values({ from: null, texel: new THREE.Vector2(), part: WHOLE }));
     this.glow = pass(GLOW, values({ from: null, wide: null, texel: new THREE.Vector2(), keep: 0.9 }));
     const both = values({ noise: hills(), depth: null, back: new THREE.Matrix4(), eye: new THREE.Vector3(), front: 0, cell: 3, size: new THREE.Vector2(), part: this.part });
-    this.final = pass(FINAL, { ...both, ...values({ sharp: null, glow: null, l0: null, l1: null, l2: null, l3: null, near: 0.1, far: 100, focus: 10, open: 1, shine: 0.5, edges: 0, power: 1 }) });
+    this.final = pass(FINAL, { ...both, ...values({ sharp: null, glow: null, l0: null, l1: null, l2: null, l3: null, near: 0.1, far: 100, focus: 10, open: 1, shine: 0.5, edges: 0, power: 1, spread: 1 }) });
     this.fly = pass(FLYING, { ...both, ...values({ soft: null, see: new THREE.Matrix4(), across: 1, step_: 1 }) }, { vertexShader: FLY, transparent: true, premultipliedAlpha: true });
     const shape = new THREE.BufferGeometry();
     shape.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
@@ -256,7 +255,7 @@ export class Lens {
       glow.uniforms.texel.value.set(1 / wide.width, 1 / wide.height);
       this.pass(glow, up[i]);
     }
-    const set = { near: camera.near, far: camera.far, focus, open, shine, power, front: spread < 1 ? mix(...WAY, 1 - (1 - spread ** 1.3) ** 1.8) : 100 };
+    const set = { near: camera.near, far: camera.far, focus, open, shine, power, spread, front: spread < 1 ? mix(...WAY, 1 - (1 - spread ** 1.3) ** 1.8) : 100 };
     for (const [k, v] of Object.entries(set)) final.uniforms[k].value = v;
     final.uniforms.back.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
     final.uniforms.eye.value.copy(camera.position);
