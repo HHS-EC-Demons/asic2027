@@ -15,7 +15,8 @@ const ALL = [
 ];
 
 export const READ = ALL.map(([hex, said, right]) => ({{ bytes: Uint8Array.from(hex.match(/../g), (v) => parseInt(v, 16)), said, right }}));
-export const RIGHT = READ.filter(({{ right }}) => right).length;
+const RIGHT = READ.filter(({{ right }}) => right).length;
+export const SCORE = RIGHT === READ.length ? `all ${{RIGHT}}` : `${{RIGHT}} of ${{READ.length}}`;
 """
 
 
@@ -33,7 +34,8 @@ def main(log):
             for name, hexes in zip(names, drawings)]
     (HERE / "web" / "read.js").write_text(HEAD.format(name=Path(log).name, rows="\n".join(rows)))
     right, page = sum(way == "right" for _, way in said.values()), HERE / "web" / "index.html"
-    page.write_text(re.sub(r"read \d+ of \d+ drawings", f"read {right} of {len(said)} drawings", page.read_text()))
+    score = f"all {right}" if right == len(said) else f"{right} of {len(said)}"
+    page.write_text(re.sub(r"read (all \d+|\d+ of \d+) drawings", f"read {score} drawings", page.read_text()))
     print(f"wrote web/read.js and web/index.html, {right} of {len(said)} drawings right")
 
 

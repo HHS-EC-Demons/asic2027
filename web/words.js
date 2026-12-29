@@ -2,7 +2,7 @@
 import { Roof } from "./die.js";
 import { PROOF } from "./form.js";
 import { Word, drape } from "./letters.js";
-import { READ, RIGHT } from "./read.js";
+import { SCORE } from "./read.js";
 
 const LID = [0, 0, 5, 5, 0.63]; // our chip as one box
 const GENTLE = 0.45; // small letters need softer hills, or single towers stick out of these
@@ -20,7 +20,7 @@ const SAYS = {
   none: [["No number fits, so all ten drop out", 0.09], ["No number fits,\nso all ten\ndrop out", 0.13]],
   answering: [["Your drawing and our chip's answer", 0.34], ["Your drawing and\nour chip's answer", 0.62]],
   acting: [["FPGA", 0.9], ["FPGA", 0.9]],
-  reading: [[`A real board acted as our chip\nand read ${RIGHT} of ${READ.length} drawings`, 0.58], [`A real board\nacted as our chip and\nread ${RIGHT} of ${READ.length} drawings`, 0.62]],
+  reading: [[`A real board acted as our chip\nand read ${SCORE} drawings`, 0.58], [`A real board\nacted as our chip and\nread ${SCORE} drawings`, 0.62]],
   ending: [["We designed this\nfor a Jane Street\ncontest, and about\nfour winners\nbecome real chips", 0.53], ["We designed this\nfor a Jane Street\ncontest, and about\nfour winners\nbecome real chips", 0.53]],
 };
 
