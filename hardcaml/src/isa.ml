@@ -56,6 +56,53 @@ module Trigger = struct
   include Enum.Make_binary (Cases)
 end
 
+module Data_action = struct
+  module Cases = struct
+    type t =
+      | Nothing
+      | Put
+      | Put_inverse
+      | Low
+      | High
+      | Release
+      | Copy
+      | Flip
+    [@@deriving sexp_of, compare ~localize, enumerate]
+  end
+
+  include Enum.Make_binary (Cases)
+end
+
+module Clock_action = struct
+  module Cases = struct
+    type t =
+      | Nothing
+      | Low
+      | High
+      | Release
+    [@@deriving sexp_of, compare ~localize, enumerate]
+  end
+
+  include Enum.Make_binary (Cases)
+end
+
+module Claim = struct
+  module Cases = struct
+    type t =
+      | Nothing
+      | Is_low
+      | Is_high
+      | Is_out
+      | Is_match
+      | Is_same
+      | Is_flip
+      | Is_pair
+    [@@deriving sexp_of, compare ~localize, enumerate]
+  end
+
+  include Enum.Make_binary (Cases)
+end
+
 module Alu_op = struct
   module Cases = struct
     type t =
