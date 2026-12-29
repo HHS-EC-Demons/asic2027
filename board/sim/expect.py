@@ -108,7 +108,7 @@ def first(some):
     for row in some:
         ms = ""
         if row["ms"]:           # most names come in same slot as in our blind test, and else a whole play tells when
-            slot = math.ceil((float(row["ms"]) * 60000 - 192 + lottery.FIRST - lottery.PULL) / lottery.SLOT) + 1
+            slot = math.ceil((float(row["ms"]) * 60000 + 850 + lottery.FIRST - lottery.PULL) / lottery.SLOT) + 1
             ms = f"{(lottery.PULL + slot * lottery.SLOT - lottery.FIRST) / 60000:.3f}"
         for _ in range(4):
             case = lottery.made([row | {"ms": ms}])[0]
