@@ -56,7 +56,7 @@ jobs:
           ls built | head -40
           (cd built && nohup python3 -m http.server 8129 --bind 127.0.0.1 > /dev/null 2>&1 &)
           echo LIVE=http://127.0.0.1:8129 >> $GITHUB_ENV
-      - run: node web/test/${{ startsWith(matrix.kind, 'live') && 'live' || startsWith(matrix.kind, 'lost') && 'lost' || 'why' }}.mjs ${{ matrix.kind }}
+      - run: node web/test/${{ startsWith(matrix.kind, 'live') && 'live' || startsWith(matrix.kind, 'lost') && 'lost' || startsWith(matrix.kind, 'bits') && 'bits' || 'why' }}.mjs ${{ matrix.kind }}
 
   lighthouse:
     if: contains(inputs.kinds, 'lighthouse')
