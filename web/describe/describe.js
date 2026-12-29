@@ -750,3 +750,131 @@ function device(m) {
 }
 
 // a device answers
+function reply(m) {
+  const { s, code: c } = m, [a, b] = s.after;
+  if (!m.counted) m.ready(s.reply);
+  if (s.code === "clock") {
+    if (a) m.set("p", max(2, floor(c.T / 4)));
+    let late = 1; // a first of these edges comes after half a clock
+    for (const k of chunks(a)) {
+      m.hear(`do ${k} { ${c.shift}: }`, c.soonest(2 * k - late));
+      late = 0;
+    }
+    m.wire({ ck: m.wired("uio", "clock"), out: c.talkOn });
+    m.mode(...c.tx());
+    m.give(s.reply, c.soonest(a ? 2 : 1));
+    m.set("p", max(2, floor(c.T / 4)));
+    m.drive(`do 1 { ${c.take}: ; p: dz }`, c.soonest(1));
+    return;
+  }
+  if (m.boost) m.play(8);
+  // a level takes 3 clocks to reach us on tape, ours takes 1 to reach a pad, and time stands
+  // still for 8 more while our program leaves its tape
+  const total = c.tail + (a + m.turn * (b - a)) * c.t - 12, ahead = c.leadIn() + m.ahead, left = total - ahead;
+  if (left < 2) stop(`too fast, an answer is due ${fixed(total)} clocks after a last sample and our program needs ${ahead + 2}`);
+  const n = ceil(left / WINDOW);
+  m.set("p", round(left / n));
+  for (const k of chunks(n)) m.hear(`do ${k} { p: ${c.rest} }`, left * k / n, true);
+  c.begin(ahead, total - c.tail - c.ahead > c.t);
+  m.frame(s.reply);
+  c.end(true);
+}
+
+function controller(m) {
+  const { s, code: c } = m;
+  if (s.code === "clock") {
+    clocked(m);
+    return;
+  }
+  if (s.select) {
+    m.wire({ out: m.wired("uio", "select") });
+    m.drive(`do 1 { now: ${s.select[0] ? "d0" : "d1"} }`, null);
+  }
+  m.wire({ out: c.talkOn });
+  m.drive(`do 1 { now: ${c.rest} }`, null);
+  m.label("next", "a host gives values of one frame");
+  m.fetch();
+  if (s.reply.length) {
+    m.label("rest", "a line rests so long before a frame");
+    m.broken("rest");
+    c.quiet(s.gap + c.still()[1] + 0.5, true);
+    m.path.push({ kind: "free" });
+  } else {
+    m.mode();
+    m.path.push({ kind: "free" });
+    m.pause(s.gap * c.t + 30);
+  }
+  m.ready(s.send);
+  m.mode();
+  if (s.select) {
+    const [high, lead] = s.select;
+    m.wire({ out: m.wired("uio", "select") });
+    m.drive(`do 1 { now: ${high ? "d1" : "d0"} }`, null);
+    c.begin(max(round(lead * c.t), c.leadIn() + 40));
+  } else {
+    m.drive("do 1 { now: }", null);
+    c.begin(c.leadIn() + 40);
+  }
+  m.frame(s.send);
+  const off = c.end(m.shared);
+  if (s.reply.length) hearReply(m, off);
+  else {
+    if (off < 0) m.pause(-off);
+    m.op("push 1, zero");
+  }
+  m.label("over");
+  if (s.select) {
+    const [high, , lag] = s.select;
+    m.mode();
+    m.wire({ out: m.wired("uio", "select") });
+    m.pause((lag + 1) * c.t + 20, high ? "d0" : "d1");
+  }
+  m.op("jmp next");
+}
+
+// a controller which drives a clock, one thread for bits and one for clock and select
+function clocked(m) {
+  const { s, code: c } = m;
+  m.op("spawn clock");
+  m.label("next", "a host gives values of one frame");
+  m.fetch();
+  pulses(m);
+  m.wire({ ck: m.wired("uio", "clock"), out: c.talkOn });
+  m.mode(...c.tx());
+  m.ready(s.send);
+  m.noted("push 4, y", "our clock starts");
+  m.path.push({ kind: "free" });
+  m.give(s.send, null);
+  if (s.reply.length) {
+    const leave = m.shared ? "dz" : c.rest;
+    if (s.after[0]) m.drive(`do 1 { ${c.shift}: ${leave} ; ${c.take}: }`, c.T);
+    else m.drive(`do 1 { ${c.take}: }`, floor(c.T / 2));
+    hearReply(m, 0);
+  } else {
+    m.drive(`do 1 { ${c.take}: }`, floor(c.T / 2));
+    m.op("push 1, zero");
+  }
+  m.label("over", "our clock has stopped");
+  m.op("pull y, 5", "jmp next");
+  clock(m);
+}
+
+// y gets how many clocks an exchange takes
+function pulses(m) {
+  const { s } = m;
+  let fixedOnes = s.after[0], each = 0, count = "";
+  for (const f of [...s.send, ...s.reply]) {
+    const n = f.bits + Number(s.parity !== null), [name, add] = f.times ?? [null, 1], c = m.field(name);
+    fixedOnes += n * (add + (c?.value ?? 0));
+    if (c && c.value === null) {
+      each += n;
+      [count] = m.halves(c);
+    }
+  }
+  if (each) m.op(`ld x, ${count}`);
+  m.op(`mov y, ${fixedOnes & 0xffff}`);
+  for (let k = 0; each >> k; k++) if (each >> k & 1) m.op(...(k ? [`shl q, x, ${k}`, "add y, q"] : ["add y, x"]));
+  m.lose("x", "q");
+}
+
+// a thread of its own drives clock and select
