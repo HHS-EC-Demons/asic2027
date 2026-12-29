@@ -170,7 +170,7 @@ function* hear(sim, fields, known, got) {
 function* say(sim, fields, values) {
   const all = open(fields).flatMap((f) => values[f.name].flatMap((v) => (f.bits > 16 ? [v % 65536, Math.floor(v / 65536)] : [v])));
   for (let i = 0; i < all.length; i += ROOM) {
-    while (i && ((yield* sim.status())[3] >> 8 & 1) === 0) yield 300; // until our chip took all before
+    while (i && (yield* sim.status())[3] & 1) yield 300; // until our chip took all before
     yield* sim.push(0, all.slice(i, i + ROOM));
   }
 }
@@ -209,7 +209,9 @@ export async function converse(cores, { draw, text = drawn(draw), seed = 1, nois
       yield* say(one, s.send, sent);
       const state = yield* pull(one); // 0 for a good answer, 1 for a broken one and 2 for none
       if (state === 0) yield* hear(one, s.reply, sent, got);
-      for (let i = 0; i < 40 && heard.length === before; i++) yield 250; // our second chip may tell its host later
+      // our second chip may tell its host later, and each word takes a while
+      const words = open(s.send).reduce((n, f) => n + sent[f.name].length * (f.bits > 16 ? 2 : 1), 0);
+      for (let i = 0; i < 40 + 2 * words && heard.length === before; i++) yield 250;
       const [ask] = heard.splice(before), same = (a, b) => String(a) === String(b);
       const answers = ask && s.reply.length ? [placed(s, s.reply, reply(s, ask, memory), clocked ? 0 : pair.slow)] : [];
       const frames = where([placed(s, s.send, sent), ...answers], waits ? at : 0), room = s.gap * frames[0].bit / 2;
