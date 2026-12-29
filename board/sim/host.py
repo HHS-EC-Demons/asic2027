@@ -4,7 +4,9 @@
 usage host.py bench.pyz
 """
 
+import contextlib
 import glob
+import io
 import json
 import os
 import re
@@ -243,6 +245,10 @@ def computer(where, programs, links=(), holds=(), overlays=(), files=(), typed=(
         os.utime(f"{where}/{name}", (time.time() - age, time.time()))
 
 
+# a word, addresses and ports of made up visitors, which must never show up in a public terminal or in our raw log
+PRIVATE = re.compile(r"SECRET|\d\.\d+\.\d|\b(?:4999|500\d|7000)\b")
+
+
 def visitors(where):
     """each way in which somebody else may be at work on a bench is found, and nothing of ours is taken for one"""
     me = os.getpid()
@@ -256,8 +262,9 @@ def visitors(where):
     here = [(5677, "10.0.0.1:5000", 1)]
     other = {**alone, 9396: (891, "sshd", "sshd: pi [priv]", 9000, "root"), 9397: (9396, "sshd", "sshd: pi@notty", 9000)}
     away = [*here, (9397, "20.0.0.2:7000", 7200)]
-    script = {**other, 6165: (9397, "bash", "bash -s", 257), 6181: (6165, "bash", "bash all.sh", 254),
-              6266: (6181, "sudo", "sudo python3 try.py", 161, "root"), 6269: (6266, "python3", "python3 try.py", 160, "root")}
+    script = {**other, 6165: (9397, "bash", "bash -s", 257), 6181: (6165, "bash", "bash SECRET.sh 20.0.0.2:7000", 254),
+              6266: (6181, "sudo", "sudo /SECRET/python3 --password SECRET", 161, "root"),
+              6269: (6266, "python3", "/SECRET/python3 --password SECRET", 160, "root")}
     page = {**alone, 7001: (891, "sshd", "sshd: pi@pts/3", 9000), 7002: (7001, "tmux: client", "tmux new-session -t default", 9000)}
     copy = {**alone, 7000: (891, "sshd", "sshd: pi [priv]", 5, "root"), 7001: (7000, "sshd", "sshd: pi@notty", 5),
             7002: (7001, "sftp-server", "/usr/lib/openssh/sftp-server", 5)}
@@ -271,8 +278,14 @@ def visitors(where):
         """want is what a first look tells, and now what one tells which counts only programs"""
         computer(where, *seen, **more)
         for past, right in ((True, want), (False, now)):
-            got = [short for short, _ in look.others([mine], past)]
-            assert got == right, (got, right)
+            found = look.others([mine], past)
+            got, text = [short for short, _ in found], "\n".join(look.lines(found))
+            assert got == right and not PRIVATE.search(text), (text, right)
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            busy = look.main()
+        last = out.getvalue().splitlines()[-1]
+        assert last.startswith("look busy, ") if busy else last == "look free.", last
+        assert not PRIVATE.search(out.getvalue()), out.getvalue()
         cases.append(want)
 
     cases = []
@@ -284,21 +297,26 @@ def visitors(where):
     for n, (want, *seen) in enumerate([
             ("3 programs have run in another ssh login for 4 minutes", script, away),
             ("openFPGALoader has run in another ssh login for 9 s",
-             {**other, 7000: (9397, "openFPGALoader", "openFPGALoader x.bit", 9)}, away),
-            ("dtoverlay has run here for 2 s", {**alone, 7000: (1, "dtoverlay", "dtoverlay -r x", 2, "root")}, here),
-            ("a program has run in another window for 2 minutes", {**alone, 7000: (1300, "vim", "vim notes", 120)}, here),
-            ("a program has held a wire for 50 minutes", {**alone, 7000: (1, "python3", "python3 try.py", 3000)}, here, [7000]),
-            ("overlay i2c-gpio of somebody else is loaded", alone, here, (), [mine, "i2c-gpio bus=22"])]):
+             {**other, 7000: (9397, "openFPGALoader", "openFPGALoader SECRET.bit", 9)}, away),
+            ("dtoverlay has run here for 2 s", {**alone, 7000: (1, "dtoverlay", "dtoverlay -r SECRET", 2, "root")}, here),
+            ("a program has run in another window for 2 minutes", {**alone, 7000: (1300, "vim", "vim SECRET", 120)}, here),
+            ("a program has held a wire for 50 minutes", {**alone, 7000: (1, "python3", "python3 SECRET.py", 3000)}, here, [7000]),
+            ("an overlay of somebody else is loaded", alone, here, (), [mine, "SECRET bus=22"])]):
         told([want], [want], *seen)
     told([], [], {**alone, 700: (1, "gpiod", "/usr/sbin/gpiod", 199000, "root")}, here, [700])
-    told(["a file of somebody else changed 0 s ago"], [], alone, here, files=[("try.dtbo", 0)])
+    for name in ("SECRET.dtbo", "SECRET/SECRET"):
+        told([f"a file of somebody else changed in {where}/left 0 s ago"], [], alone, here, files=[(name, 0)])
+    # words of a program stay hidden, its name, terminal and age do not
+    computer(where, script, away)
+    names = look.others([mine])[0][1]
+    assert [re.sub(r"\d+ (s|minutes)$", "", v) for v in names] == [f"{v} on no terminal for " for v in ("bash", "sudo", "python3")], names
     # a page which copies our file, and one which was left open
     told([], [], copy, two)
     told([], [], page, two, typed=[("pts/3", 7200)])
     told(["another ssh login was used 5 minutes ago"], [], page, two, typed=[("pts/3", 300)])
     # logins which have ended
     told(["another ssh login was here 7 minutes ago"], [], alone, here, journal=[
-        (420, "Accepted password for pi from 20.0.0.2 port 7000"), (900, "Accepted password for pi from 10.0.0.1 port 4999"),
+        (420, "Accepted password for SECRET from 20.0.0.2 port 7000"), (900, "Accepted password for pi from 10.0.0.1 port 4999"),
         (5, "Failed password for root from 20.0.0.3 port 9")])
     told(["another ssh login was here 4 minutes ago"], [], alone, here, pages=[
         ("pts/0", "10.0.0.1", 60, 0), ("pts/3", "10.0.0.1", 420, 240), ("pts/4", "0.0.0.0", 200, 100)])
