@@ -325,6 +325,26 @@ async def blocked_threads(dut):
 
 
 @cocotb.test()
+async def event_without_a_trigger(dut):
+    """our assembler writes no first event without a trigger, and one from elsewhere fires at once"""
+    c = await fresh(dut)
+    prog = asm.assemble("""
+        wire out=uo0
+        mov p, 2000
+        do 1 { now: d0 }
+        do 1 { p: d1 }
+here:   jmp here
+""")
+    for trigger, level in (2, 0), (0, 1):
+        prog.code[3] = prog.code[3] & ~(7 << 21) | trigger << 21
+        await c.load(prog)
+        await c.go(0)
+        await c.cycles(500)
+        assert c.uo(0) == level
+        await c.stop()
+
+
+@cocotb.test()
 async def frames_cut_short(dut):
     """a host may end a frame anywhere, half a word changes nothing, and a pulled word is gone once it began"""
     c = await fresh(dut)
