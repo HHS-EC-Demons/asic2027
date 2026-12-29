@@ -38,10 +38,11 @@ const SHOWN = `
   }`;
 // once our page is loaded our board gets lit by grains of light, they stream out of our die, lie down and light what is below them
 const FLIGHT = 4; // units our front runs on while one grain is in the air
-const WAY = [-FLIGHT - 1, 22]; // from where our front starts, when no grain has left yet, to where all of our board is lit
+const WAY = [-FLIGHT, 22]; // from where our front starts, when no grain has left yet, to where all of our board is lit
 const GRAIN = 2.6; // pixels of our window from one flying grain to its next one
 const SPREAD = `
   const float FLIGHT = ${FLIGHT.toFixed(1)};
+  const vec3 GOLD = vec3(1.0, 0.74, 0.36);
   uniform sampler2D noise, depth; uniform mat4 back; uniform vec3 eye; uniform float front, cell; uniform vec2 size; uniform vec4 part;
   // which place a dot shows, and beside our board where its ray meets a ground around it
   vec3 place(vec2 at, float d) {
@@ -123,16 +124,17 @@ const FINAL = `in vec2 at; out vec4 ink;
     else if (front < 90.0) { // each dot has a moment of its own
       vec2 when = due(place(at, d));
       float past = front - when.x - chance(uvec3(gl_FragCoord.xy / cell, 7)).x * when.y, cover = smoothstep(-0.1, 0.5, past);
-      vec3 warm = vec3(1.0, 0.72, 0.32) * exp(-max(past, 0.0)) * (0.1 + 0.6 * dot(c, vec3(0.3, 0.6, 0.1))) * smoothstep(${WAY[1].toFixed(1)}, ${(WAY[1] - 4).toFixed(1)}, front);
+      float lit = dot(c, vec3(0.3, 0.6, 0.1));
+      vec3 warm = GOLD * exp(-max(past, 0.0)) * (0.15 + 0.9 * lit) * pow(max(1.0 - lit, 0.0), 2.0) * smoothstep(${WAY[1].toFixed(1)}, ${(WAY[1] - 4).toFixed(1)}, front);
       c = mix(night(c, d), c + warm, cover);
     }
     float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     ink = vec4(c + (grain - 0.5) / 255.0, 1.0);
   }`;
-// grains in the air, each one comes from our die's side, lifts on its way and turns from gold to what our board shows where it lies down
-const FLY = `uniform sampler2D soft; uniform mat4 see; uniform float across, step_;
-  flat out vec4 light; flat out float deep;
-  ${SPREAD}${SHOWN}
+// grains of gold in the air, each one comes from our die's side, lifts on its way and goes out where it lies down, since our board is lit there from then on
+const FLY = `uniform mat4 see; uniform float across, step_;
+  flat out vec3 light; flat out float deep;
+  ${SPREAD}
   void main() {
     uvec2 mine = uvec2(gl_VertexID % int(across), gl_VertexID / int(across));
     vec3 any = chance(uvec3(mine, 7)), more = chance(uvec3(mine, 91));
@@ -146,18 +148,16 @@ const FLY = `uniform sampler2D soft; uniform mat4 see; uniform float across, ste
     p.xz = mat2(cos(swirl), sin(swirl), -sin(swirl), cos(swirl)) * (p.xz - p.xz / (length(p.xz) + 0.3) * (0.8 + 3.0 * more.y) * left);
     p.y += (0.25 + 1.6 * more.z * more.z) * sin((1.0 - left) * 3.1416);
     vec4 at = see * vec4(p, 1.0), from = see * vec4(home, 1.0);
-    vec3 own = shown(texture(soft, mid * part.xy).rgb, mid - 0.5);
-    light = vec4(mix(vec3(1.0, 0.74, 0.36) * (0.4 + 0.8 * any.z), own, smoothstep(0.55, 1.0, fall)), smoothstep(0.0, 0.25, fall));
+    light = GOLD * (0.4 + 0.8 * any.z) * smoothstep(0.0, 0.25, fall) * (1.0 - smoothstep(0.65, 1.05, fall));
     deep = at.z / at.w * 0.5 + 0.5;
     gl_Position = d < 0.99999 && fall > 0.0 && fall < 1.05 && more.y < 0.6 ? at : vec4(2.0, 2.0, 2.0, 1.0);
     gl_PointSize = max(1.0, step_ * mix(0.4, 1.1, any.x) * from.w / at.w);
   }`;
-const FLYING = `precision highp float; flat in vec4 light; flat in float deep; out vec4 ink;
+const FLYING = `precision highp float; flat in vec3 light; flat in float deep; out vec4 ink;
   uniform sampler2D depth; uniform vec2 size; uniform vec4 part;
   void main() {
-    float cover = light.a * (1.0 - smoothstep(0.3, 0.5, length(gl_PointCoord - 0.5)));
-    if (cover < 0.02 || texture(depth, min(gl_FragCoord.xy / size * part.xy, part.zw)).r < deep - 2e-4) discard;
-    ink = vec4(light.rgb * cover, cover);
+    if (texture(depth, min(gl_FragCoord.xy / size * part.xy, part.zw)).r < deep - 2e-4) discard; // it is behind something
+    ink = vec4(light * (1.0 - smoothstep(0.3, 0.5, length(gl_PointCoord - 0.5))), 1.0);
   }`;
 
 const values = (all) => Object.fromEntries(Object.entries(all).map(([k, value]) => [k, { value }]));
@@ -171,7 +171,7 @@ export class Lens {
     this.glow = pass(GLOW, values({ from: null, wide: null, texel: new THREE.Vector2(), keep: 0.9 }));
     const both = values({ noise: hills(), depth: null, back: new THREE.Matrix4(), eye: new THREE.Vector3(), front: 0, cell: 3, size: new THREE.Vector2(), part: this.part });
     this.final = pass(FINAL, { ...both, ...values({ sharp: null, glow: null, l0: null, l1: null, l2: null, l3: null, near: 0.1, far: 100, focus: 10, open: 1, shine: 0.5, edges: 0, power: 1, spread: 1 }) });
-    this.fly = pass(FLYING, { ...both, ...values({ soft: null, see: new THREE.Matrix4(), across: 1, step_: 1 }) }, { vertexShader: FLY, transparent: true, premultipliedAlpha: true });
+    this.fly = pass(FLYING, { ...both, ...values({ see: new THREE.Matrix4(), across: 1, step_: 1 }) }, { vertexShader: FLY, transparent: true, blending: THREE.CustomBlending, blendEquation: THREE.MaxEquation }); // a grain only brings light, so none looks like a dark speck
     const shape = new THREE.BufferGeometry();
     shape.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
     this.sheet = new THREE.Mesh(shape, this.half);
@@ -187,7 +187,6 @@ export class Lens {
     const main = this.main = new THREE.WebGLRenderTarget(1, 1, { ...LIGHT, depthTexture: new THREE.DepthTexture(1, 1) }), [down, up] = [this.down, this.up] = [make(LEVELS), make(LEVELS - 1)];
     const maps = { sharp: main.texture, depth: main.depthTexture, glow: up[0].texture, l0: down[0].texture, l1: down[1].texture, l2: down[2].texture, l3: down[3].texture };
     for (const [name, map] of Object.entries(maps)) this.final.uniforms[name].value = map;
-    this.fly.uniforms.soft.value = maps.l0;
   }
 
   // samples for each dot, and without these our last pass smooths edges
