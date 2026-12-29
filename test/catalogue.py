@@ -550,3 +550,39 @@ JTAG = {
         ("dr 2 1 / 0", "BYPASS: 01"),
     ], said="(IR: .*|IDCODE: .*|BYPASS: .*|New transaction: .*|Previous transaction .*)"),
 }
+
+# cases below have a test each, with what one decoder says about these wires
+
+# optical mouse on one data wire, a write, or a register and what this part answers
+MOUSE = [
+    ("00 < 12", "Product_ID: 18"),
+    ("01 < 01", "Revision_ID: 1"),
+    ("ba 5a", "Chip_Reset: 0x5a"),
+    ("8d 01", "Mouse_Control: 0x1"),
+    ("02 < 80", "Motion: 128"),
+    ("03 < fb", "Delta_X: 251"),
+    ("04 < 07", "Delta_Y: 7"),
+    ("05 < 4a", "SQUAL: 74"),
+    ("63 < 81", "Motion_Burst: 129"),
+]
+
+# colour display, a command and its data in each frame, and a decoder tells of a command once a next one comes
+SCREEN = [
+    ("01", "SWRESET: Software reset"),
+    ("11", "SLPOUT: Sleep out & booster on"),
+    ("b1 01 2c 2d", "FRMCTR1: Frame rate control (in normal mode / full colors)"),
+    ("c0 a2 02 84", "PWCTR1: Power control 1"),
+    ("c5 0e", "VMCTR1: VCOM control 1"),
+    ("20", "INVOFF: Display inversion off"),
+    ("36 c8", "MADCTL: Memory data address control"),
+    ("3a 05", "COLMOD: Interface pixel format"),
+    ("2a 00 02 00 81", "CASET: Column address set"),
+    ("2b 00 03 00 82", "RASET: Row address set"),
+    ("e0 02 1c 07 12 37 32 29 2d 29 25 2b 39 00 01 03 10",
+     "GMCTRP1: Gamma '+'polarity correction characteristics setting"),
+    ("13", "NORON: Partial off (normal)"),
+    ("29", "DISPON: Display on"),
+    ("2c f8 00 07 e0 00 1f ff ff", "RAMWR: Memory write"),
+    ("28", "DISPOFF: Display off"),
+    ("00", None),
+]

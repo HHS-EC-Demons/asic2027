@@ -176,3 +176,36 @@ async def jtag(dut, part):
         assert await c.drain(1, len(back)) == back, line[0]
         assert await c.drain(3, len(out)) == out, line[0]
     assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+async def mouse(dut):
+    """one data wire, on which a part answers"""
+    c = await fresh(dut)
+    cocotb.start_soon(wires(c))
+    await together(c, ("part", text("spi3_device"), {}), ("ctrl", text("spi3_ctrl"), dict(HALF=60)))
+    for line in catalogue.MOUSE:
+        slots = catalogue.slots(line[0])
+        await c.push(2, [v if part else 0x100 for v, part in slots])
+        await c.push(0, [(0x200 if part else v) | 0x100 * (i == len(slots) - 1) for i, (v, part) in enumerate(slots)])
+        heard, got = ([v for v, part in slots if part == want] for want in (False, True))
+        assert await c.drain(3, len(heard)) == heard, line[0]
+        assert await c.drain(1, len(got)) == got, line[0]
+    await c.cycles(600)
+    assert (await c.status())["late"] == 0
+
+
+@cocotb.test()
+async def screen(dut):
+    """a fourth wire tells commands from data"""
+    c = await fresh(dut)
+    cocotb.start_soon(wires(c))
+    await together(c, ("part", text("display").replace("push 1", "push 3"), {}), ("ctrl", text("spi_dc"), dict(HALF=8)))
+    for line in catalogue.SCREEN:
+        words = [v | 0x100 * (i > 0) for i, v in enumerate(bytes.fromhex(line[0]))]
+        sent = words[:-1] + [words[-1] | 0x200]
+        for i in range(0, len(words), ROOM):
+            await c.push(0, sent[i:i + ROOM])
+            assert await c.drain(3, len(words[i:i + ROOM])) == words[i:i + ROOM], line[0]
+        assert await c.drain(1, 1) == [0]
+    assert (await c.status())["late"] == 0
