@@ -110,7 +110,8 @@ class Pi:
     khz = 100
 
     def __init__(self, world, like):
-        self.world, self.sda, self.scl, self.eyes = world, like.sda, like.scl, like.eyes
+        self.world, self.sda, self.scl = world, like.sda, like.scl
+        self.eyes = dict(like.eyes, half=min(like.eyes["half"], 3000))      # no edge comes late here
 
     def free(self):
         for g in range(2, 28):
