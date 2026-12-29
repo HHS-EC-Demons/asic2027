@@ -124,3 +124,41 @@ def pins(c, log):
     log("wrong", bad)
     need(not bad, f"{len(bad)} of {len(outs) * 2 + 27} looks are wrong, first {bad[0] if bad else ''}")
     return f"{len(outs) * 2 + 27} of {len(outs) * 2 + 27} looks"
+
+
+@check
+def slots(c, log):
+    """14 threads keep 5 random numbers each at once, then each bit turned"""
+    wrong, sets = 0, [words(5) for _ in range(14)]
+    for turn in range(2):
+        c.reset()
+        c.load("slots")
+        sets = [[w ^ 0xFFFF for w in some] for some in sets]
+        for some in sets:
+            c.go()
+            c.push(0, some)
+        alive = c.status()[0]
+        bad = [i for i in range(14) if c.registers(i, 0, 5) != sets[i]]
+        log("turn", turn, "alive", hex(alive), "wrong slots", bad)
+        wrong += len(bad) + (alive != 0x3FFF)
+    need(not wrong, f"{wrong} slots are wrong")
+    return "14 of 14 slots, twice"
+
+
+@check
+def race(c, log):
+    """of 14 guesses only a right one is left, for each of 14 secret numbers, and none if all are false"""
+    c.reset()
+    c.load("race")
+    c.go()
+    want = list(range(14)) + [99, 13, 6, 1234, 0]
+    random_order = sorted(range(len(want)), key=lambda _: random.getrandbits(16))
+    bad = []
+    for i in random_order:
+        c.push(0, [want[i]])
+        got = c.drain(1, 1, 10)
+        if got != [want[i] if want[i] < 14 else 255]:
+            bad.append((want[i], got))
+    log("wrong", bad)
+    need(not bad, f"{len(bad)} of {len(want)} races are wrong, first {bad[0] if bad else ''}")
+    return f"{len(want)} of {len(want)}"
