@@ -9,6 +9,7 @@ from cocotb.triggers import First, Timer
 import catalogue
 from chip import ROOT, asm, fresh
 
+CLK = 60e6
 ROOM = 8            # words in a queue before we read answers
 
 
@@ -47,8 +48,20 @@ async def pair(c, ctrl, part, turned=False, **defs):
     await c.go(0)
 
 
+async def together(c, *programs):
+    """starts several programs behind each other"""
+    at, starts = 0, []
+    for name, s, defs in programs:
+        prog = asm.assemble("halt\n" * at + s, name, defs)
+        starts.append(at)
+        prog.code, at = prog.code[at:], len(prog.code)
+        await c.load(prog, starts[-1])
+    for pc in starts:
+        await c.go(pc)
+
+
 @cocotb.test()
-@cocotb.parametrize(part=list(catalogue.SPI))
+@cocotb.parametrize(part=[cocotb.Param(k, k) for k in catalogue.SPI])
 async def spi(dut, part):
     p = catalogue.SPI[part]
     c = await fresh(dut)
@@ -69,7 +82,7 @@ async def spi(dut, part):
 
 
 @cocotb.test()
-@cocotb.parametrize(part=list(catalogue.I2C))
+@cocotb.parametrize(part=[cocotb.Param(k, k) for k in catalogue.I2C])
 async def i2c(dut, part):
     p = catalogue.I2C[part]
     c = await fresh(dut)
@@ -95,4 +108,32 @@ async def i2c(dut, part):
             assert await c.drain(1, len(back)) == back, line[0]
             assert await c.drain(3, len(heard)) == heard, line[0]
     await c.cycles(400)
+    assert (await c.status())["late"] == 0
+
+
+async def crossed(c):
+    """two serial lines, and each side hears what its other side sends"""
+    while True:
+        c.set_ui(1, c.uo(0))
+        c.set_ui(0, c.uo(1))
+        await c.dut.uo_out.value_change
+        await Timer(1, "ps")
+
+
+@cocotb.test()
+@cocotb.parametrize(part=[cocotb.Param(k, k) for k in catalogue.UART])
+async def uart(dut, part):
+    p = catalogue.UART[part]
+    c = await fresh(dut)
+    cocotb.start_soon(crossed(c))
+    bit = dict(BIT=round(CLK / p.baud))
+    send, hear = text("uart_tx"), text("uart_rx")
+    await together(c, ("host_tx", send, bit), ("host_rx", hear, bit),
+                   ("part_tx", send.replace("uo0", "uo1").replace("pull x, 0", "pull x, 2"), bit),
+                   ("part_rx", hear.replace("ui0", "ui1").replace("push 1", "push 3"), bit))
+    for line in p.lines:
+        who, data = catalogue.serial(line[0])
+        for i in range(0, len(data), 16):
+            await c.push(0 if who == ">" else 2, data[i:i + 16])
+            assert await c.drain(3 if who == ">" else 1, len(data[i:i + 16])) == data[i:i + 16], line[0]
     assert (await c.status())["late"] == 0
