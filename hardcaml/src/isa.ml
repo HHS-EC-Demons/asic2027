@@ -164,3 +164,65 @@ module System_op = struct
 
   include Enum.Make_binary (Cases)
 end
+
+module Event = struct
+  type 'a t =
+    { claim : 'a Claim.t
+    ; clock : 'a Clock_action.t
+    ; data : 'a Data_action.t
+    ; get : 'a
+    ; trigger : 'a Trigger.t
+    }
+  [@@deriving hardcaml]
+end
+
+module Burst = struct
+  type 'a t =
+    { second : 'a Event.t
+    ; first : 'a Event.t
+    ; rounds : 'a [@bits 4]
+    ; stream : 'a
+    ; at_once : 'a
+    ; kind : 'a Kind.t
+    }
+  [@@deriving hardcaml]
+end
+
+module Compute = struct
+  type 'a t =
+    { number : 'a [@bits 16]
+    ; adds_z : 'a
+    ; source : 'a Register.t
+    ; target : 'a Register.t
+    ; immediate : 'a
+    ; op : 'a Alu_op.t
+    ; kind : 'a Kind.t
+    }
+  [@@deriving hardcaml]
+end
+
+module Branch = struct
+  type 'a t =
+    { address : 'a [@bits 9]
+    ; number_low : 'a [@bits 8]
+    ; source : 'a Register.t
+    ; number_high : 'a [@bits 5]
+    ; condition : 'a Condition.t
+    ; claim : 'a
+    ; kind : 'a Kind.t
+    }
+  [@@deriving hardcaml]
+end
+
+module System = struct
+  type 'a t =
+    { address : 'a [@bits 9]
+    ; unused_low : 'a [@bits 8]
+    ; source : 'a Register.t
+    ; target : 'a Register.t
+    ; unused_high : 'a
+    ; op : 'a System_op.t
+    ; kind : 'a Kind.t
+    }
+  [@@deriving hardcaml]
+end
