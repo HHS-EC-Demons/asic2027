@@ -2,6 +2,14 @@
 
 Other people recorded these signals from real devices with logic analyzers, and we played each recording in simulation into pads of our Verilog, so no board took part. Our chip gets levels on uio0 to uio3 only, without a protocol, a wire order or a rate, and [programs/nine.s](../programs/nine.s) has to name one of nine protocols, each wire and a rate before a recording counts as right.
 
+| We played | cases | right | no name | wrong |
+|---|---|---|---|---|
+| [devices drawn by a public lottery](#larger-blind-test) after our program was final, made by a script of ours | 8,640 | 8,475 | 164 | 1 |
+| [an earlier blind test](#made-traffic) with waves by this script | 864 | 850 | 14 | 0 |
+| [recordings of real devices](#nine-protocols), before any tuning | 320 | 195 | 123 | 2 |
+| these recordings again, after we tuned our program on all 320 | 320 | 212 | 108 | 0 |
+| [recordings of other protocols](#other-traffic), where no name is right | 147 | | 145 | 2 |
+
 ## Nine protocols
 
 | traffic | devices | recordings | round one, 9415d6e | round two, f22b015 | round three, adecd80 | hold enough | of these right in round one | of these right in round two | of these right in round three |
@@ -304,6 +312,36 @@ We count right, wrong and no name [as everywhere on this page](#what-counts), an
 gh workflow run blind.yaml -f first=round35237512 -f count=240
 ```
 
+This round drew [786f2b54...](https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/35237512), so 2020551508 is a first seed, and [run 52438548801](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52438548801) had started 37 minutes before.
+
+| traffic | cases | right | no name | wrong | middle time from rest | middle time in mid traffic | longest time | every later word right | of these from a first word on |
+|---|---|---|---|---|---|---|---|---|---|
+| uart | 960 | 881 | 78 | 1 | 5.95 ms | 4.14 ms | 45.4 ms | 881 | 376 |
+| spi | 960 | 922 | 38 | 0 | 1.59 ms | 1.27 ms | 47.9 ms | 800 | 143 |
+| i2c | 960 | 936 | 24 | 0 | 2.06 ms | 2.88 ms | 45.4 ms | 932 | 343 |
+| usb | 960 | 960 | 0 | 0 | 1.08 ms | 0.968 ms | 2.98 ms | 960 | 480 |
+| ethernet | 960 | 960 | 0 | 0 | 0.720 ms | 0.561 ms | 19.9 ms | 959 | 298 |
+| jtag | 960 | 960 | 0 | 0 | 0.654 ms | 0.238 ms | 9.52 ms | 960 | 469 |
+| swd | 960 | 955 | 5 | 0 | 0.865 ms | 0.859 ms | 39.8 ms | 946 | 382 |
+| ps2 | 960 | 941 | 19 | 0 | 6.36 ms | 10.7 ms | 22.8 ms | 941 | 466 |
+| can | 960 | 960 | 0 | 0 | 1.89 ms | 1.68 ms | 21.3 ms | 960 | 476 |
+| all | 8,640 | 8,475 | 164 | 1 | 1.39 ms | 1.40 ms | 47.9 ms | 8,339 | 3,433 |
+
+| starts from | free wires | cases | right | no name | wrong |
+|---|---|---|---|---|---|
+| rest | still | 1,680 | 1,673 | 7 | 0 |
+| rest | noise | 1,680 | 1,635 | 45 | 0 |
+| rest | none | 960 | 945 | 15 | 0 |
+| mid traffic | still | 1,680 | 1,660 | 20 | 0 |
+| mid traffic | noise | 1,680 | 1,625 | 54 | 1 |
+| mid traffic | none | 960 | 937 | 23 | 0 |
+
+Our only wrong name is an inverted uart at 57,600 baud, seed 2020551720, which our chip took for i2c after 6.94 ms. A free wire beside this uart changed by chance every 0.06 to 0.34 ms, and through one message with three answered bytes both wires moved as scl and sda do. More answered bytes before a name would avoid this and would also make every i2c name later, and `nine.s` stays as this test found our program.
+
+Slow lines hold few bytes in 40 ms, so 63 of 78 uarts without a name run at 9,600 or 19,200 baud, 24 of 38 such spi cases at 100 kHz and 15 of 24 such i2c cases at 50 kHz, and 99 of all 164 have noise on free wires. 136 right names came with a word nobody sent or with traffic which stopped, 120 of these on spi at 5 MHz and 9 on swd at 10 MHz, for reasons given above.
+
+If more such cases follow, right names lie between 97.8 and 98.4 percent, missing names between 1.6 and 2.2 percent and wrong names below 0.07 percent, each with 95 percent confidence.
+
 ### Same cases with two versions
 
 Cases from seeds 9000 to 9023, and up to 9047 for spi and jtag, were played by older versions too, and we chose between versions on seeds 9200 to 9605, so this second table compares programs and is no blind test. We write nine.s with a faster copy of our chip in C, and 9 of 864 cases by f22b015 gave another answer or time there than on our Verilog.
@@ -406,6 +444,7 @@ Each table comes from one of these files, which name every recording, wire order
 | [known.csv](signals/known.csv) | programs for a known protocol now, with a run for each row | |
 | [damage.csv](signals/damage.csv) | damaged signals | [52422788980](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52422788980) |
 | [blind.csv](signals/blind.csv) | made traffic from seeds 10000 to 10047, played once after we had finished nine.s of round three | [52426526116](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52426526116) |
+| [blind_lottery.csv](signals/blind_lottery.csv) | made traffic from 480 seeds on, drawn by a public lottery after nine.s was final | [52438548801](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52438548801) |
 | [made.csv](signals/made.csv) | made traffic from seeds 9000 to 9047 by nine.s of round two | [52339958698](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52339958698) |
 | [made_third.csv](signals/made_third.csv) | same cases by nine.s of round three | [52405404128](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52405404128) |
 | [made_copy.csv](signals/made_copy.csv) | same cases by nine.s of round two on our C copy | |
