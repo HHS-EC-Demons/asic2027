@@ -78,28 +78,21 @@ async def i2c(dut, part):
     messages = [catalogue.message(line[0]) for line in p.lines]
     turn = any(way == "t" for parts in messages for way, _, _ in parts)
     await pair(c, "i2c_ctrl", "i2c_device", ADDR=messages[0][0][1], TURN=int(turn), **slow)
-    for parts in messages:
-        words, answers, heard, answer = [], [], [], []
+    for line, parts in zip(p.lines, messages):
+        steps = []          # word for a controller and what it gives back, word for a part and what that one tells
         for way, addr, data in parts:
-            words.append(0x100 | addr << 1 | (way == "r"))
-            answers.append(0)
-            heard.append(words[-1])
+            word = 0x100 | addr << 1 | (way == "r")
+            steps.append((word, 0, None, word))
             if way == "w":
-                words += data
-                heard += data
-                answers += [0] * len(data)
+                steps += [(v, 0, None, v) for v in data]
             else:
-                words += [0x400] * (len(data) - 1) + [0xC00]
-                answers += data
-                answer += data
-        words[-1] |= 0x200
-        got, told = [], []
-        for i in range(0, len(answer), ROOM):
-            await c.push(2, answer[i:i + ROOM])
-        for i in range(0, len(words), ROOM):
-            await c.push(0, words[i:i + ROOM])
-            got += await c.drain(1, len(words[i:i + ROOM]))
-        told = await c.drain(3, len(heard))
-        assert (got, told) == (answers, heard), parts
+                steps += [(0x400, v, v, None) for v in data[:-1]] + [(0xC00, data[-1], data[-1], None)]
+        steps[-1] = (steps[-1][0] | 0x200, *steps[-1][1:])
+        for i in range(0, len(steps), ROOM):
+            words, back, answers, heard = ([v for v in x if v is not None] for x in zip(*steps[i:i + ROOM]))
+            await c.push(2, answers)
+            await c.push(0, words)
+            assert await c.drain(1, len(back)) == back, line[0]
+            assert await c.drain(3, len(heard)) == heard, line[0]
     await c.cycles(400)
     assert (await c.status())["late"] == 0
