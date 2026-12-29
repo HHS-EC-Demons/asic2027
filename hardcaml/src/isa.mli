@@ -232,3 +232,54 @@ module System : sig
     }
   [@@deriving hardcaml]
 end
+
+module Io_state : sig
+  module Cases : sig
+    type t =
+      | Empty
+      | Out (** a word waits to be sent *)
+      | In (** a word came and nobody read it *)
+    [@@deriving sexp_of, compare ~localize, enumerate]
+  end
+
+  include Enum.S_enum with module Cases := Cases
+end
+
+(** Register [pins], numbers of three wires a port uses. *)
+module Pins : sig
+  type 'a t =
+    { data_in : 'a
+    ; clock : 'a
+    ; data_out : 'a
+    }
+  [@@deriving hardcaml]
+end
+
+(** Register [mode], options for a line code. *)
+module Mode : sig
+  type 'a t =
+    { inv_in : 'a
+    ; inv_ck : 'a
+    ; inv_out : 'a
+    ; lsb : 'a (** low bit first *)
+    ; nrzi : 'a (** 0 flips a line, 1 keeps it *)
+    ; diff : 'a (** clock wire drives inverse of data *)
+    ; od : 'a (** open drain, a wire is only pulled low *)
+    ; sync : 'a (** an edge before a timed event moves that event *)
+    ; limit : 'a (** an edge has to come within [q] clocks *)
+    ; stuff : 'a (** insert a bit after so many equal ones *)
+    ; same : 'a (** count equal bits, not only ones *)
+    ; tape : 'a (** count tape time *)
+    }
+  [@@deriving hardcaml]
+end
+
+(** Register [guard], a wire which ends a burst once it reaches a level. *)
+module Guard : sig
+  type 'a t =
+    { wire : 'a
+    ; level : 'a
+    ; on : 'a
+    }
+  [@@deriving hardcaml]
+end
