@@ -60,10 +60,54 @@ def info():
 
 
 LOAD = 400          # seconds a load may take, an acorn on a public bench took 93
+SIGNALS = signal.SIGINT, signal.SIGTERM, signal.SIGHUP
+
+
+class Ended(BaseException):
+    """a signal ends this script, and no check may catch this"""
+
+
+def end(number, _):
+    raise Ended(signal.Signals(number).name)
 
 
 def late(*_):
     raise checks.Fail("no end within its time limit")
+
+
+class Guard:
+    """a second process which gives all wires back even if this one is killed"""
+
+    def __init__(self, here, bauds):
+        out, self.into = os.pipe()
+        self.child = os.fork()
+        if self.child:
+            os.close(out)
+            return
+        os.close(self.into)
+        os.setsid()
+        for s in (*SIGNALS, signal.SIGALRM):
+            signal.signal(s, signal.SIG_IGN)
+        text = b""
+        while part := os.read(out, 4096):
+            text += part
+        *paths, last = text.decode().split("\n")
+        if last != "done":
+            for step in (*[lambda: line.Bench(line.Port(p)).hello(bauds).forget() for p in paths], here.free, here.back):
+                try:
+                    step()
+                except Exception:       # a next step may still work
+                    pass
+        os._exit(0)
+
+    def holds(self, path):
+        """our bitstream answers on this serial device"""
+        os.write(self.into, path.encode() + b"\n")
+
+    def done(self):
+        os.write(self.into, b"done")
+        os.close(self.into)
+        os.waitpid(self.child, 0)
 
 
 # ---- bitstreams go into memory of an fpga, its flash stays as it was
@@ -114,6 +158,7 @@ LOADERS = {"arty": load_digilent, "basys3": load_digilent, "acorn": load_acorn}
 
 
 def load(log, board, path):
+    """our bitstream into this board"""
     if path:
         with open(path, "rb") as f:
             data = f.read()
@@ -146,10 +191,8 @@ def simulated(world, wires):
     return model.Port(w), here and model.Pi(w, here), model.Usb(w, first + 24) if wires == "desk" else None
 
 
-def connect(log, args, board):
-    if args.model:
-        return simulated(*args.model)
-    here = pi.found()
+def connect(log, args, board, here):
+    """serial device of a board which holds our bitstream"""
     if here:
         here.free()         # no wire may be driven from two sides while a board loads
     if not args.loaded:
@@ -158,7 +201,10 @@ def connect(log, args, board):
     if not path:
         raise line.Lost("no serial device found, plug a board in or name one with --port")
     log("serial device", path)
-    return line.Port(path), here, line.Usb()
+    if here:
+        log(here.name, "called", platform.node())
+        here.enable()
+    return line.Port(path)
 
 
 def table(rows):
@@ -217,7 +263,8 @@ def find(log, state, pins=range(8)):
             for i in range(2 if got[0] in (2, 4) else 4):
                 known |= 1 << (got[1] >> 4 * i & 15) & 255
             n += 1
-    print(f"{n} chips found, raw log is {os.path.abspath(log.path)}")
+    print(f"{n} chips found")
+    return 0
 
 
 def follow(log, state, pins=(0, 1, 2, 3)):
@@ -267,34 +314,43 @@ def main():
         kind = "TEST of this script, no hardware"
     log(kind, now.isoformat(timespec="seconds"))
     log("python", platform.python_version(), platform.system(), platform.release(), platform.machine())
-    for name in ("bench.py", "checks.py", "line.py", "pi.py"):
+    for name in ("bench.py", "checks.py", "line.py", "look.py", "pi.py"):
         code = checks.asset("__main__.py" if name == "bench.py" and os.path.isfile(checks.HERE) else name)
         log("script", name, "sha256", hashlib.sha256(code).hexdigest())
     seed = args.seed if args.seed is not None else int(time.time())
     log("build", json.dumps(about), "seed", seed)
-    rows, here = [], None
+    rows, tidy, code = [], [], None
+    bauds = sorted({b["baud"] for b in checks.BOARDS.values()},
+                   key=lambda v: v != checks.BOARDS[names.index(board) + 1]["baud"])
+    for s in SIGNALS:
+        signal.signal(s, end)
     signal.signal(signal.SIGALRM, late)
+    here = None if args.model else pi.found()
     try:
-        port, here, usb = connect(log, args, board)
-        if here and here.real:
-            log(here.name, "called", platform.node())
-            here.enable()
-        bauds = sorted({b["baud"] for b in checks.BOARDS.values()},
-                       key=lambda v: v != checks.BOARDS[names.index(board) + 1]["baud"])
+        if args.model:
+            port, helper, usb = simulated(*args.model)
+        else:
+            if here:                        # from now on we move wires, and give each back whatever happens
+                guard = Guard(here, bauds)
+                tidy += [here.free, here.back, guard.done]
+            port, helper, usb = connect(log, args, board, here), here, line.Usb()
         bench = line.Bench(port).hello(bauds)
-        state = checks.Run(bench, here, usb, random.Random(seed), log)
+        if here:
+            guard.holds(port.path)
+        if args.loaded:
+            bench.forget()
+        state = checks.Run(bench, helper, usb, random.Random(seed), log)
+        tidy = [lambda: bench.hello(bauds), state.fresh, port.close, *tidy]
         state.commit = os.environ.get("COMMIT") or about.get("commit")
-        log("board", state.board["name"], "raspberry pi", here.name if here else "none")
-        print(f"{kind}, {state.board['name']}, {here.name if here else 'no Raspberry Pi'}", flush=True)
+        log("board", state.board["name"], "raspberry pi", helper.name if helper else "none")
+        print(f"{kind}, {state.board['name']}, {helper.name if helper else 'no Raspberry Pi'}", flush=True)
         if args.find:
-            find(log, state)
-            state.fresh()
-            return 0
+            code = find(log, state)
         if args.name:
             follow(log, state)
         started = port.now()
         for entry in checks.CHECKS:
-            if only and entry[0] not in (*only, "who", "wires"):
+            if args.find or only and entry[0] not in (*only, "who", "wires"):
                 continue
             begin = port.now()      # a simulated board has a clock of its own
             rows.append(one(log, state, entry, seed))
@@ -302,21 +358,28 @@ def main():
             print(f"{name:13} {result:8} {text}, {port.now() - begin:.1f} s", flush=True)
             if result == "failed":
                 bench.hello(bauds)      # stops this run if our bridge is gone
+                state.miss([])
         log("checks took", round(port.now() - started, 1), "s")
         if args.model:
             log("wires fought, longest clocks, where, bad serial bytes", port.world.do("faults"))
-        state.fresh()
-        port.close()
-    except KeyboardInterrupt:
-        print(f"\nstopped by ctrl c, raw log is {os.path.abspath(log.path)}")
-        return 0
+    except Ended as e:
+        log("stopped by", e)
+        rows.append(("run", "failed", f"stopped by {e}"))
+        code = 0 if args.name or args.find else None
     except (line.Lost, checks.Fail, OSError) as e:
         log("stopped", traceback.format_exc())
         rows.append(("run", "failed", f"stopped, {e}"))
     finally:
-        if here and here.real:
-            here.free()
-            here.back()
+        for s in (*SIGNALS, signal.SIGALRM):
+            signal.signal(s, signal.SIG_IGN)
+        for step in tidy:
+            try:
+                step()
+            except Exception:
+                log("could not tidy", traceback.format_exc())
+    if code is not None:
+        print(f"\nstopped, raw log is {os.path.abspath(log.path)}")
+        return code
     count = {k: sum(r[1] == k for r in rows) for k in ("passed", "failed", "skipped")}
     log.name = "end"
     for row in [("check", "result", "measured"), *rows]:
@@ -330,7 +393,7 @@ def main():
             print(f"recorded levels are drawn in {os.path.abspath(picture)}")
     except Exception:       # results stand without a picture
         log(traceback.format_exc())
-    if here and here.real:
+    if here:
         print("on a public bench, copy this log to your own computer, then press Reset on this board's page")
     return int(count["failed"] > 0 or not count["passed"])
 
