@@ -50,7 +50,7 @@ export async function open(browser, width, height, { quiet = /^$/, card = true, 
   page.on("console", (m) => ["error", "warning"].includes(m.type()) && !quiet.test(m.text()) && fault(`console ${m.text()}`));
   page.on("pageerror", (e) => fault(`page ${e.message}`));
   // a page which opens early ends its thread of grains, and so this thread may drop its picture halfway
-  page.on("requestfailed", (r) => (r.failure().errorText === "net::ERR_ABORTED" && r.resourceType() === "fetch" && /\/night-/.test(r.url())) || fault(`request ${r.url()}`));
+  page.on("requestfailed", (r) => (r.failure().errorText === "net::ERR_ABORTED" && r.resourceType() === "fetch" && /\/night-/.test(r.url())) || fault(`request ${r.url()} ${r.failure().errorText}`));
   return page;
 }
 
