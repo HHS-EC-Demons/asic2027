@@ -47,6 +47,7 @@ def options(names):
     p.add_argument("--bit", help="bitstream to load, else one which came with this file")
     p.add_argument("--loaded", action="store_true", help="board holds our bitstream already")
     p.add_argument("--seed", type=int, help="number behind all random data, else from clock")
+    p.add_argument("--minutes", type=float, default=8, help="how long lottery plays hidden devices, 8 if left out")
     p.add_argument("--log", help="name of raw log")
     p.add_argument("--model", nargs=2, metavar=("WORLD", "WIRES"),
                    help="simulation instead of a board, WIRES is chicago, adelaide or desk")
@@ -244,7 +245,7 @@ def one(log, state, entry, seed):
             raise checks.Skip("needs a real Raspberry Pi")
         state.rnd = random.Random(f"{seed} {name}")
         if state.real:
-            signal.setitimer(signal.ITIMER_REAL, limit)
+            signal.setitimer(signal.ITIMER_REAL, limit + 60 * state.minutes * (name == "lottery"))
         try:
             got = "passed", check(state)
         finally:
@@ -336,7 +337,7 @@ def main():
         kind = "TEST of this script, no hardware"
     log(kind, now.isoformat(timespec="seconds"))
     log("python", platform.python_version(), platform.system(), platform.release(), platform.machine())
-    for name in ("bench.py", "checks.py", "line.py", "look.py", "pi.py"):
+    for name in ("bench.py", "checks.py", "line.py", "look.py", "pi.py", "lottery.py", "lottery.csv"):
         code = checks.asset("__main__.py" if name == "bench.py" and os.path.isfile(checks.HERE) else name)
         log("script", name, "sha256", hashlib.sha256(code).hexdigest())
     seed = args.seed if args.seed is not None else int(time.time())
@@ -365,6 +366,7 @@ def main():
         state = checks.Run(bench, helper, usb, random.Random(seed), log)
         tidy = [lambda: bench.hello(bauds), bench.forget, port.close, *tidy]
         state.commit = os.environ.get("COMMIT") or about.get("commit")
+        state.minutes, state.alone = args.minutes, lambda: alone(log, args, here, past=False)
         log("board", state.board["name"], "raspberry pi", helper.name if helper else "none")
         print(f"{kind}, {state.board['name']}, {helper.name if helper else 'no Raspberry Pi'}", flush=True)
         if args.find:

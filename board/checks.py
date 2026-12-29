@@ -33,6 +33,7 @@ if not os.path.isfile(HERE):
 import asm  # noqa: E402
 import line  # noqa: E402
 import look  # noqa: E402
+import lottery  # noqa: E402
 
 # programs this script loads, each with its constants that hold a time, given for 60 mhz
 PROGRAMS = {
@@ -152,6 +153,8 @@ class Run:
         self.held = {}          # program words our chip holds
         self.links = {}         # fpga pin to pins of a pi
         self.pairs = []         # two fpga pins on one wire
+        self.minutes = 8        # for lottery
+        self.alone = lambda: None       # raises line.Lost once somebody else works here
 
     def few(self, real, model):
         """a smaller number in simulation, which runs thousands of times slower"""
@@ -1495,3 +1498,50 @@ def linux_dht(r):
         r.pi.remove(f"dht11 gpiopin={g}")
     need(got == [(21500, 45300)], f"read {got}")
     return "21.5 degrees, 45.3 percent"
+
+
+# ---------------------------------------------------------------- our larger blind test
+
+@check("lottery", "nine gives equal names, wires, rates and words on this board and in simulation, for as many of 8,640 hidden devices as --minutes allows, with equal levels and as many devices of each protocol", limit=180)
+def hidden(r):
+    if r.board["name"] != "acorn" or r.b.khz != 60000:
+        raise Skip("needs our chip at 60 MHz behind a serial line at 1 Mbaud, as on an Acorn")
+    if not r.minutes:
+        raise Skip("--minutes is 0")
+    rows = lottery.rows(asset("lottery.csv").decode())
+    turns = lottery.turns(rows, r.rnd) if r.real else lottery.short(rows, 3 if os.environ.get("LONG") else 1)
+    play, begin, told, others = lottery.Play(r, r.build("nine"), r.few(475, 8), LAMPS), r.port.now(), 1, 0
+    cases = lottery.prepared([w for turn in turns for w in turn], (os.cpu_count() or 2) - 1 if r.real else 0)
+    try:
+        for turn in turns:
+            minutes = (r.port.now() - begin) / 60
+            if r.real and minutes > r.minutes:
+                break
+            if minutes > told:
+                told += 1
+                print(f"lottery, {play.total('equal'):,} of {play.total('devices'):,} answers equal", flush=True)
+                r.alone()
+            for case in (c for _ in turn for c in next(cases)):
+                if case.sum == case.row["input"]:
+                    play.send(case)
+                else:           # never plays levels which our simulation has not seen
+                    others += 1
+                    r.log(*(case.row[k] for k in lottery.KEY), case.sum, "not played, our simulation had levels", case.row["input"])
+    except line.Lost as e:
+        r.log("ends early,", e)
+    finally:
+        cases.close()
+    play.end()
+    minutes = (r.port.now() - begin) / 60
+    text = lottery.lines(play.table())
+    r.log("lottery took", round(minutes, 2), "minutes, serial line lost bytes", play.torn, "times")
+    for what in ("pads", "changes", "time"):
+        r.log("lottery", what, {k: n for (first, k), n in play.count.items() if first == what})
+    for row in text:
+        r.log(row)
+    print("\n".join(text), flush=True)
+    n, equal = play.total("devices"), play.total("equal")
+    said = f"{equal:,} of {n:,} answers equal, {play.total('right'):,} right, {play.total('no name'):,} without a name, " \
+        f"{play.total('wrong'):,} wrong, {n / minutes:,.0f} a minute"
+    need(n and equal == n and not others, said + f", {others} not played since levels differ" * bool(others))
+    return said
