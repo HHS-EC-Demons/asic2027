@@ -89,7 +89,7 @@ def alone(log, args, here, past=True):
         found = look.others(here.words, past)
     log("look", "busy," if found else "free", *[short for short, _ in found])
     if found:
-        print("\n".join(f"{short}\n{details}" for short, details in found), flush=True)
+        print("\n".join(look.lines(found)), flush=True)
         raise line.Lost(f"{found[0][0]}, start again once nobody else works here, or add --share if all logins are yours")
 
 

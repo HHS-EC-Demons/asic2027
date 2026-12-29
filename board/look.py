@@ -2,13 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """tells if somebody else works on this computer, since all visitors of a public bench share one login
 
-usage look.py, its last line is "look free" or "look busy"
+usage look.py, its last line begins with "look free" or "look busy"
+
+terminals of such a bench are public, so nothing here shows an address, words or a file name of another visitor
 """
 
 import datetime
 import glob
 import os
-import pwd
 import re
 import subprocess
 import sys
@@ -67,19 +68,14 @@ class Process:
         with open(f"{PROC}/{pid}/cmdline") as f:
             self.words = [w for w in f.read().split("\0") if w]
         with open(f"{PROC}/{pid}/cgroup") as f, open(f"{PROC}/{pid}/status") as s:
-            user = int(re.search(r"^Uid:\s+(\d+)", s.read(), re.M)[1])
-            self.person = "user.slice" in f.read() or user >= 1000
+            self.person = "user.slice" in f.read() or int(re.search(r"^Uid:\s+(\d+)", s.read(), re.M)[1]) >= 1000
         first, last = text.index("("), text.rindex(")")
         rest = text[last + 2:].split()
         self.pid, self.name, self.parent = pid, text[first + 1:last], int(rest[1])
         self.age = max(0, up - int(rest[19]) / os.sysconf("SC_CLK_TCK"))
-        try:
-            user = pwd.getpwuid(user).pw_name
-        except KeyError:
-            pass
-        tty, begin = int(rest[4]), time.localtime(time.time() - self.age)
-        self.text = " ".join([str(pid), str(user), f"pts/{tty & 255}" if tty >> 8 == 136 else "no tty",
-                              time.strftime("since %H:%M:%S", begin), *self.words])
+        # its other words may hold a password
+        first, tty = (" ".join(self.words).split() or [self.name])[0], int(rest[4])
+        self.text = f"{os.path.basename(first)} on {f'pts/{tty & 255}' if tty >> 8 == 136 else 'no terminal'} for {span(self.age)}"
 
     def calm(self):
         """a login, a viewer or a shell which runs no script"""
@@ -143,7 +139,7 @@ def idle(tty, heard):
 
 
 def gone(peers, notes):
-    """ssh logins of others which began or ended a short while ago, as seconds since then and words
+    """seconds since an ssh login of somebody else began or ended, for each one of a short while ago
 
     all pages of a bench reach it from one address, so of these only terminals count which a list of logins has
     """
@@ -153,13 +149,13 @@ def gone(peers, notes):
     for t, address, port in re.findall(
             r"^(\d+)\S* .*(?:Accepted \S+ for \S+ from|Disconnected from user \S+) (\S+) port (\d+)", text, re.M):
         if peer(address, port) not in peers and address not in homes:
-            out.append((now - int(t), f"{address} port {port}"))
+            out.append(now - int(t))
     text = tool(["last", "-i", "-n", "100", "--time-format", "iso"], 10)[1].decode(errors="replace")
-    for tty, address, *times in re.findall(r"^\S+ +(pts/\d+) +(\S+) +(\S+T\S+) +(?:- (\S+T\S+)|gone)", text, re.M):
+    for address, *times in re.findall(r"^\S+ +pts/\d+ +(\S+) +(\S+T\S+) +(?:- (\S+T\S+)|gone)", text, re.M):
         begin, end = [datetime.datetime.fromisoformat(t).timestamp() if t else 0 for t in times]
         if address != "0.0.0.0" and not any(0 <= at - begin < 120 for at in notes):
-            out.append((now - max(begin, end), f"{address} on {tty} since {times[0]}"))
-    return sorted(v for v in out if v[0] < NEAR)
+            out.append(now - max(begin, end))
+    return sorted(t for t in out if t < NEAR)
 
 
 def overlays():
@@ -172,7 +168,7 @@ def overlays():
 
 
 def recent():
-    """newest file of somebody else, with seconds since its last change"""
+    """time of a newest file of somebody else, and one of our places which holds it"""
     best, begin, boot = None, time.monotonic(), time.time() - uptime() + 120
     for place in map(os.path.expanduser, PLACES):
         for at, dirs, files in os.walk(place):
@@ -189,7 +185,7 @@ def recent():
                     continue
                 t = max(s.st_mtime, s.st_ctime)
                 if t > boot and (best is None or t > best[0]):
-                    best = t, os.path.join(at, name)
+                    best = t, place
     return best
 
 
@@ -198,7 +194,7 @@ def span(seconds):
 
 
 def others(overlay=(), past=True):
-    """what somebody else does here, as pairs of a short text and all details, nothing if we are alone
+    """what somebody else does here, as pairs of a text and more lines about programs, nothing if we are alone
 
     overlay has words of our own ones, and without past only programs count which run now, and no older login or file
     """
@@ -213,14 +209,14 @@ def others(overlay=(), past=True):
     family = up | {pid for pid in everybody if me in above(pid)}
 
     def add(did, programs, where):
-        """one line for all programs of one place, whose names stay in its details"""
+        """one text for all programs of one place, and a line with name, terminal and age of each"""
         programs = sorted((p for p in programs if p.pid not in family and p.pid not in told), key=lambda p: -p.age)
         if programs:
             told.update(p.pid for p in programs)
             n = len(programs)
             what = ", ".join(sorted({p.name for p in programs} & TOOLS)) or ("a program" if n == 1 else f"{n} programs")
             found.append((f"{what} {'has' if n == 1 else 'have'} {did} {where} for {span(programs[0].age)}",
-                          "\n".join(f"  {p.text}" for p in programs)))
+                          [p.text for p in programs]))
 
     # logins over ssh, each with all programs below
     heard = links()
@@ -237,7 +233,7 @@ def others(overlay=(), past=True):
         busy, silent = [q for q in below if not q.calm()], idle(title[2] or "notty", silent)
         add("run", busy, "in another ssh login")
         if past and not busy and silent < NEAR:
-            found.append((f"another ssh login was used {span(silent)} ago", f"  {p.text} from {who}"))
+            found.append((f"another ssh login was used {span(silent)} ago", []))
     # other windows of a terminal which visitors share, whose first one shows a help text since this computer started
     for server in [p for p in everybody.values() if p.name == "tmux: server" or p.name == "tmux" and p.parent == 1]:
         add("run", [q for q in everybody.values() if server.pid in above(q.pid) and not q.calm() and q.age < server.age - 10],
@@ -248,23 +244,25 @@ def others(overlay=(), past=True):
         text = tool(["fuser", *files], 5, root=True, stderr=subprocess.DEVNULL)[1]
         held = [everybody[int(n)] for n in re.findall(rb"\d+", text) if int(n) in everybody]
         add("held", [q for q in held if q.person], "a wire")
-    for number, words in overlays():
-        if words not in overlay:
-            found.append((f"overlay {words.split()[0]} of somebody else is loaded", f"  {number} {words}"))
+    if any(words not in overlay for _, words in overlays()):
+        found.append(("an overlay of somebody else is loaded", []))
     left = gone(peers, notes) if past and not found else []
     if left:
-        found.append((f"another ssh login was here {span(left[0][0])} ago", "\n".join(f"  {text}" for _, text in left)))
+        found.append((f"another ssh login was here {span(left[0])} ago", []))
     newest = recent() if past else None
     if newest and time.time() - newest[0] < NEAR:
-        found.append((f"a file of somebody else changed {span(time.time() - newest[0])} ago", f"  {newest[1]}"))
+        found.append((f"a file of somebody else changed in {newest[1]} {span(time.time() - newest[0])} ago", []))
     return found
+
+
+def lines(found):
+    return [row for text, programs in found for row in (text, *[f"  {p}" for p in programs])]
 
 
 def main():
     found = others()
-    for short, details in found:
-        print(f"{short}\n{details}")
-    print("look", "busy" if found else "free")
+    print("\n".join(lines(found)))
+    print(f"look busy, {found[0][0]}." if found else "look free.")
     return int(bool(found))
 
 
