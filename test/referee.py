@@ -551,6 +551,9 @@ def cases():
     for name, p in catalogue.I2C.items():
         yield (name, "test_catalogue", f"i2c/part={name}", 1e7, f"i2c:scl=io2:sda=io3,{name}{p.on}",
                f"{name}-1: {p.said}", [w for line in p.lines for w in line[1:]])
+    for name, p in catalogue.UART.items():
+        yield (name, "test_catalogue", f"uart/part={name}", 4e6, f"uart:{p.wires}:baudrate={p.baud},{name}{p.on}",
+               f"{name}-1: {p.said}", [w for line in p.lines for w in line[1:]])
 
 
 def agree(got, want):
