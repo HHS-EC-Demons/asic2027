@@ -15,16 +15,16 @@
 .equ W1 T1<<5|T1<<10
 .equ W2 T2<<5|T2<<10
 .equ W3 T3<<5|T3<<10
-.equ WATCH 0            # this copy ends a round which takes too long, and all others have bit 14 set by a clock wire
+.equ WATCH 0            # a copy which ends its round, while each guess has bit 14 set by a clock wire
 .equ TURN 1<<15         # a uart turned around
-.equ RATES 0            # clocks per bit, nine for uart, then five more for can
-.word RATES 60 65 130 260 521 1042 1563 3125 6250 120 240 480 600 720
-.word RATES+16 1920 12500 25000 50000   # four rare rates of a uart
+.equ RATES 0            # clocks per bit, nine for uart, five more for can, then two for a watch
+.word RATES 60 65 130 260 521 1042 1563 3125 6250 120 240 480 600 720 5000 15625
+.word RATES+16 1920 12500 25000 50000   # four rare rates of a uart, and a watch also uses two
 .word RATES+T0 6 6 6 6  # a start of i2c holds for 100 ns or more
-# a round takes 13 words of a table, and one of these is a watch
+# a round takes 13 words of a table, and one of these is a watch, which counts TICKS in its rate
 .equ ASKS 24
 .word ASKS WATCH|7
-.equ PAIRS 25           # clock data clock, so a shift by 5 swaps roles
+.equ PAIRS 25           # clock data clock
 .word PAIRS+0 T0|T1<<5|T0<<10 T0|T2<<5|T0<<10 T0|T3<<5|T0<<10
 .word PAIRS+3 T1|T0<<5|T1<<10 T1|T2<<5|T1<<10 T1|T3<<5|T1<<10
 .word PAIRS+6 T2|T0<<5|T2<<10 T2|T1<<5|T2<<10 T2|T3<<5|T2<<10
@@ -46,18 +46,21 @@
 .word UARTS+8 2|W0 2|W1 2|W2 2|W3 WATCH|7 3|W0 3|W1 3|W2
 .word UARTS+16 3|W3 4|W0 4|W1 4|W2 4|W3 5|W0 5|W1 5|W2
 .word UARTS+24 5|W3 WATCH|8
+.equ KEYS 114           # as in PAIRS, but its watch at TAPS-1 is shorter
+.word KEYS+0 T0|T1<<5|T0<<10 T0|T2<<5|T0<<10 T0|T3<<5|T0<<10 T1|T0<<5|T1<<10 T1|T2<<5|T1<<10 T1|T3<<5|T1<<10
+.word KEYS+6 T2|T0<<5|T2<<10 T2|T1<<5|T2<<10 T2|T3<<5|T2<<10 T3|T0<<5|T3<<10 T3|T1<<5|T3<<10 T3|T2<<5|T3<<10
 .equ RARE 160           # 500000, 250000 and 31250 baud
 .word RARE+0 9|W0 9|W1 9|W2 9|W3 10|W0 10|W1 10|W2 10|W3
 .word RARE+8 16|W0 16|W1 16|W2 16|W3 WATCH|6
 .equ TAPS 127           # tdo tms tck, those which LINES has behind its watch
-.word TAPS-1 WATCH|8
+.word TAPS-1 WATCH|14
 .word TAPS+0 T0|T3<<5|T2<<10 T0|T1<<5|T3<<10 T0|T2<<5|T1<<10 T1|T0<<5|T2<<10 T1|T2<<5|T3<<10
 .word TAPS+5 T1|T2<<5|T0<<10 T2|T3<<5|T1<<10 T2|T0<<5|T3<<10 T2|T3<<5|T0<<10 T3|T0<<5|T1<<10
-.word TAPS+10 T3|T1<<5|T2<<10 T3|T1<<5|T0<<10 WATCH|7
+.word TAPS+10 T3|T1<<5|T2<<10 T3|T1<<5|T0<<10 WATCH|6
 .equ ROUND 140          # round now heard, 0 once a name is out
 .word ROUND LAST
-.equ TICKS 141          # how long a round may take, twice as long in each pass
-.word TICKS 8
+.equ TICKS 141          # how long a round lasts, twice as long in each pass
+.word TICKS 4
 .equ QUIET 142          # 0 if all wires were silent before our mark, else REST
 .word QUIET REST
 .equ STARTS 185         # where a round starts, by its name
@@ -70,24 +73,29 @@
 .equ SWD 7<<12
 .equ PS2 8<<12
 .equ CAN 9<<12
-.equ WHERE 194          # where its wires are, and a name in bits 15 to 12
-.word WHERE+1 SLOWER|UART|4<<9 SLOWER|UART|4<<9 TAPS-1|3<<9 RARE|UART RARE|UART PAIRS|SWD BOTH|UART|3<<9
-.word WHERE+8 SLOW|UART|1<<9 UARTS+13|UART UARTS+13|UART PAIRS|PS2 PAIRS|I2C|2<<9 UARTS|UART UARTS|UART
-.word WHERE+15 CANS+12|CAN CANS|CAN ASKS|USB LINES+12|SPI LINES+12|SPI LINES|SPI LINES|SPI TAPS ASKS|I2C LINES
+.equ FROM16 2<<9        # this round only plays in passes of 16 ticks or more
+.equ FROM64 3<<9
+.equ FROM32 2<<9        # and one whose table is at 256 or above, which adds 1 to this shift
+.equ FROM512 4<<9
+.equ WHERE 194          # where wires of a round are, and a name in bits 15 to 12, last round first
+.word WHERE+1 SLOWER|UART|FROM512 SLOWER|UART|FROM512 UARTS+13|UART UARTS+13|UART PAIRS|SWD PAIRS|I2C|FROM16
+.word WHERE+7 BOTH|UART|FROM64 SLOW|UART|FROM32 KEYS|PS2|FROM16 KEYS|I2C|FROM64 RARE|UART|FROM16
+.word WHERE+12 RARE|UART|FROM16 UARTS|UART UARTS|UART CANS+12|CAN|FROM16 CANS|CAN ASKS|USB LINES+12|SPI
+.word WHERE+19 LINES+12|SPI LINES|SPI LINES|SPI ASKS|I2C LINES TAPS
 .equ TAPE 0x2000
 .equ LSB 0x2008
 .equ FALL 0xa002
 .equ FLIP 0xa008        # a uart turned around
 .equ FAST 0x4000         # played at 8 and not 32 clocks per clock
-.equ MODES 218          # its line coding, bit 15 for one turned around
-.word MODES+1 FLIP LSB TAPE LIMIT|FAST|FLIP LIMIT|FAST|LSB TAPE LIMIT|LSB LIMIT|LSB LIMIT|FLIP LIMIT|LSB LSB
-.word MODES+12 TAPE LIMIT|FAST|FLIP LIMIT|FAST|LSB TAPE TAPE TAPE FALL TAPE FALL TAPE TAPE TAPE TAPE
+.equ MODES 218          # line coding of a round, bit 15 for one turned around
+.word MODES+1 FLIP LSB LIMIT|FLIP LIMIT|LSB TAPE TAPE LIMIT|LSB LIMIT|LSB LSB TAPE LIMIT|FAST|FLIP
+.word MODES+12 LIMIT|FAST|LSB LIMIT|FAST|FLIP LIMIT|FAST|LSB TAPE TAPE TAPE FALL TAPE FALL TAPE TAPE TAPE TAPE
 .equ SLOW 480           # 38400 and 19200 baud
 .word SLOW+0 6|W0 6|W1 6|W2 6|W3 TURN|6|W0 TURN|6|W1 TURN|6|W2 TURN|6|W3
-.word SLOW+8 7|W0 7|W1 7|W2 7|W3 WATCH|8
+.word SLOW+8 7|W0 7|W1 7|W2 7|W3 WATCH|14
 .equ BOTH 243           # 19200 and 9600 baud
 .word BOTH+0 TURN|7|W0 TURN|7|W1 TURN|7|W2 TURN|7|W3 8|W0 8|W1 8|W2 8|W3
-.word BOTH+8 TURN|8|W0 TURN|8|W1 TURN|8|W2 TURN|8|W3 WATCH|17
+.word BOTH+8 TURN|8|W0 TURN|8|W1 TURN|8|W2 TURN|8|W3 WATCH|15
 .equ SIDES 506          # plain, turned around, plain
 .word SIDES LSB LSB|3 LSB
 .equ SLOWER 493         # 4800, 2400 and 1200 baud
@@ -98,13 +106,10 @@
 .equ LIVE 2             # bytes of these last rounds are heard live
 .equ REST 6144          # so much silence at most goes on tape before a first edge
 
-first:  mov z, 1
-        mov x, 8                # so short rounds may name a sender again
-        st x, [TICKS]
+first:  mov z, 1                # a first edge starts a round
         jmp mark
 hear:   mode                    # a mark is gone, so a new one is real time
-        ld x, [TICKS]
-        shl z, x, 1             # so many edges may pass until a silence or an ethernet frame
+        ld z, [TICKS]           # so many edges may pass until a silence or an ethernet frame
 later:  mov x, REST
         st x, [QUIET]
 mark:   mov h, still
@@ -390,7 +395,7 @@ whose:  and z, y, 15
         bclr y, 6, sized
         mov z, 0                # a remote frame has no data
 sized:  st z, [my+4]
-        claim z < 9
+        claim z < 9             # so no byte lands in a page of another copy
         beq z, 0, sum
 body:   do 8 { p: get }
         mov y, io
@@ -454,9 +459,11 @@ look:   do 1 { fall: get }
         bclr io, 0, look
         do 1 { p: get }
         bclr io, 0, look        # sda fell while scl stayed high
-        ld x, [my+1]
+begins: ld x, [my+1]
         shr pins, x, 5
-        do 1 { now: get is0 ; fall: issame }    # sda rests until scl falls
+        do 1 { now: get }
+        bset io, 0, seek        # a message ended here, so look for a next one
+        do 1 { fall: issame }   # sda rests until scl falls
         do 9 { rise: get ; fall: issame }
         mov x, io
         claim x >= 32           # no device has an address below 8
@@ -470,15 +477,6 @@ more:   fork 2                  # a message ends here or goes on for a byte
         bset x, 0, ends         # nobody answered, so a message has to end
         beq x, 0, more          # a quiet wire proves nothing
         dec y, more
-        jmp named
-ends:   do 1 { rise: }
-        mov pins, z
-        and z, 31
-        or guard, z, 64         # scl stays high
-        do 1 { edge: }          # while sda moves
-        guard off
-        sub y, 1
-        bge y, 6, seek
 named:  jal z, whole
 rest:   ld pins, [my+1]
         do 1 { fall: is1 ; p: is1 }     # sda may also change as scl falls
@@ -494,6 +492,15 @@ ended:  mov h, rest
         do 1 { now: get }       # sda moved while scl was high
         bset io, 0, rest        # stop
         jmp once                # start again
+ends:   do 1 { rise: }
+        mov pins, z
+        and z, 31
+        or guard, z, 64         # scl stays high
+        do 1 { edge: }          # while sda moves
+        guard off
+        sub y, 1
+        blt y, 6, named
+        jmp begins              # a next message may begin with this edge
 
 spi:    mov y, 3                # frames needed, but two are fine if a first one is long
         ld x, [QUIET]
@@ -622,5 +629,6 @@ wrong:  claim x != 0            # no stop bit after a byte of zeros, so this wir
         add y, 1
         claim y clear 9
         jmp byte
-        halt                    # a spare word
-still:  st zero, [QUIET]        # all wires were silent for so long, and word 0 comes next
+still:  st zero, [QUIET]        # all wires were silent for so long
+        mov x, 8                # so shorter rounds may name a sender again
+        st x, [TICKS]           # and word 0 comes next
