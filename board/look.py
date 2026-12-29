@@ -5,6 +5,7 @@
 usage look.py, its last line is "look free" or "look busy"
 """
 
+import datetime
 import glob
 import os
 import pwd
@@ -18,6 +19,7 @@ AGAIN = 10                          # seconds until a second look, since a short
 NOTE = "/tmp/bench_ours"            # for each terminal of our own a line with its SSH_CONNECTION and seconds since 1970
 OURS = "bench"                      # all files we leave have names which begin so
 PROC, DEV = "/proc", "/dev"
+PLACES = ("/tmp", "/var/tmp", "~")
 WIRES = ("/dev/ttyAMA*", "/dev/gpiochip*", "/dev/i2c-*", "/dev/spidev*")
 TOOLS = {"openFPGALoader", "openocd", "dtoverlay", "dtparam", "flashrom"}
 SHELLS = {"bash", "sh", "dash", "zsh"}
@@ -139,6 +141,57 @@ def idle(tty, heard):
         return heard or 0
 
 
+def gone(peers, notes):
+    """ssh logins of others which began or ended a short while ago, as seconds since then and words
+
+    all pages of a bench reach it from one address, so of these only terminals count which a list of logins has
+    """
+    out, now, homes = [], time.time(), {p.rsplit(":", 1)[0] for p in peers}
+    text = tool(["journalctl", "-q", "-o", "short-unix", "--no-pager", f"--since=-{NEAR}s", "-t", "sshd", "-t", "sshd-session"],
+                10, root=True, stderr=subprocess.DEVNULL)[1].decode(errors="replace")
+    for t, address, port in re.findall(
+            r"^(\d+)\S* .*(?:Accepted \S+ for \S+ from|Disconnected from user \S+) (\S+) port (\d+)", text, re.M):
+        if peer(address, port) not in peers and address not in homes:
+            out.append((now - int(t), f"{address} port {port}"))
+    text = tool(["last", "-i", "-n", "100", "--time-format", "iso"], 10)[1].decode(errors="replace")
+    for tty, address, *times in re.findall(r"^\S+ +(pts/\d+) +(\S+) +(\S+T\S+) +(?:- (\S+T\S+)|gone)", text, re.M):
+        begin, end = [datetime.datetime.fromisoformat(t).timestamp() if t else 0 for t in times]
+        if address != "0.0.0.0" and not any(0 <= at - begin < 120 for at in notes):
+            out.append((now - max(begin, end), f"{address} on {tty} since {times[0]}"))
+    return sorted(v for v in out if v[0] < NEAR)
+
+
+def overlays():
+    """number and words of each overlay which somebody loaded since this computer started"""
+    for root in (False, True):
+        code, text = tool(["dtoverlay", "-l"], 5, root)
+        if code == 0:
+            break
+    return [(int(n), " ".join(words.split())) for n, words in re.findall(r"^(\d+):\s+(.*)$", text.decode(errors="replace"), re.M)]
+
+
+def recent():
+    """newest file of somebody else, with seconds since its last change"""
+    best, begin, boot = None, time.monotonic(), time.time() - uptime() + 120
+    for place in map(os.path.expanduser, PLACES):
+        for at, dirs, files in os.walk(place):
+            top = at == place
+            dirs[:] = [d for d in dirs if not d.startswith((".", OURS, "systemd-private", "tmux-"))]
+            if time.monotonic() - begin > 5:
+                return best
+            for name in files:
+                if top and name.startswith(".") or name.startswith(OURS):
+                    continue
+                try:
+                    s = os.lstat(os.path.join(at, name))
+                except OSError:
+                    continue
+                t = max(s.st_mtime, s.st_ctime)
+                if t > boot and (best is None or t > best[0]):
+                    best = t, os.path.join(at, name)
+    return best
+
+
 def span(seconds):
     return f"{round(seconds)} s" if seconds < 90 else f"{round(seconds / 60)} minutes"
 
@@ -146,7 +199,7 @@ def span(seconds):
 def others(overlay=(), past=True):
     """what somebody else does here, as pairs of a short text and all details, nothing if we are alone
 
-    overlay has words of our own ones, and without past only programs count which run now, and no idle login
+    overlay has words of our own ones, and without past only programs count which run now, and no older login or file
     """
     everybody, found, told, (peers, notes), me = everyone(), [], set(), ours(), os.getpid()
 
@@ -196,6 +249,12 @@ def others(overlay=(), past=True):
     for number, words in overlays():
         if words not in overlay:
             found.append((f"overlay {words.split()[0]} of somebody else is loaded", f"  {number} {words}"))
+    left = gone(peers, notes) if past and not found else []
+    if left:
+        found.append((f"another ssh login was here {span(left[0][0])} ago", "\n".join(f"  {text}" for _, text in left)))
+    newest = recent() if past else None
+    if newest and time.time() - newest[0] < NEAR:
+        found.append((f"a file of somebody else changed {span(time.time() - newest[0])} ago", f"  {newest[1]}"))
     return found
 
 
