@@ -52,12 +52,19 @@ function night({ x, y, w, h, wide, high, dots, top, type, quality }) {
     room.draw();
     return seen();
   });
-  // our lens knows where each dot lies
+  // our lens knows where each dot lies, a lamp lies flat on our board, so it moves as one, and heights get soft, so no edge tears once a camera moves
   const { final: { vertexShader, fragmentShader, uniforms } } = lens, deep = new lens.final.constructor({ glslVersion: "300 es", vertexShader, depthTest: false, depthWrite: false });
   deep.uniforms = uniforms;
-  deep.fragmentShader = fragmentShader.replace(/void main\(\)[^]*/, `void main() { ink = vec4(vec3(sqrt(max(place(at, texture(depth, at).r * 2.0 - 1.0).y - 0.004, 0.0) / ${top.toFixed(1)})), 1.0); }`);
+  deep.fragmentShader = fragmentShader.replace(/void main\(\)[^]*/, `void main() {
+    vec3 p = place(at, texture(depth, at).r * 2.0 - 1.0);
+    ink = vec4(vec3(abs(p.x) < 4.5 && abs(p.z - 6.0) < 0.5 ? 0.0 : sqrt(max(p.y - 0.004, 0.0) / ${top.toFixed(1)})), 1.0);
+  }`);
   lens.pass(deep, null);
-  const heights = seen(), third = size.map((n) => Math.ceil(n / 3));
+  const third = size.map((n) => Math.ceil(n / 3)), uneven = sheet(size[1]), soft = sheet(size[1]);
+  uneven.putImageData(seen(), 0, 0);
+  soft.filter = `blur(${one / 270}px)`;
+  soft.drawImage(uneven.canvas, 0, 0);
+  const heights = soft.getImageData(0, 0, ...size);
   const spots = sheet(size[1]), wider = sheet(size[1]), all = sheet(size[1] * 2 + third[1]), mark = spots.createImageData(...size), low = spots.createImageData(...third);
   for (let i = 0; i < mark.data.length; i += 4) mark.data[i + 3] = [0, 1, 2].some((k) => Math.abs(on.data[i + k] - off.data[i + k]) > 5) ? 255 : 0;
   spots.putImageData(mark, 0, 0);
