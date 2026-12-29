@@ -42,6 +42,8 @@ button:disabled { opacity: 0.45; cursor: default; }
 .wide { flex: 1 1 200px; }
 .buttons, .pair { display: flex; gap: 8px; }
 #device .buttons { margin-left: auto; } /* same place for each device */
+#origin { flex: 1 0 100%; }
+#origin a { color: var(--gold); }
 
 .bar { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .bar button { height: var(--tall); padding-block: 0; }

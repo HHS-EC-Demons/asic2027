@@ -5,11 +5,12 @@ import { time, Waves } from "./draw.js";
 import { cancel, post } from "./job.js";
 import * as loading from "./loading.js";
 import { code } from "./names.js";
+import { meaning } from "./meaning.js";
 import { cells, long, Plan, reason, roles, sameGuess, short } from "./nine.js";
 import { openPrograms } from "./programs.js";
 import { steer } from "./steer.js";
 import { BIT, spare, Trace } from "./trace.js";
-import { MOST, truth, typed } from "./unknown.js";
+import { MOST, paced, truth, typed } from "./unknown.js";
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, props = {}, ...kids) => {
@@ -31,6 +32,7 @@ const waves = new Waves($("waves"), rows, { name, title: (round) => round.title 
 let source = null; // text of nine.s
 let prog = null;
 let plan = null; // what each copy of nine.s stands for
+let turn = 0; // counts runs, so files of a stopped one start nothing
 let race = null; // what this run showed so far
 let seat = null; // round in view, or null for a whole run
 let playing = null;
@@ -45,9 +47,19 @@ function fill() {
   field.baud.value = 115200;
 }
 
+// a recording says of which kind its device is and which file holds this
+const recorded = () => field.kind.selectedOptions[0].dataset;
+const kind = () => recorded().of ?? field.kind.value;
+
 function showKind() {
-  for (const group of form.querySelectorAll(".group")) group.hidden = group.dataset.kind !== field.kind.value;
-  field.message.parentElement.hidden = !MOST[field.kind.value];
+  const { of } = recorded();
+  for (const group of form.querySelectorAll(".group")) {
+    group.hidden = group.dataset.kind !== kind();
+    // a real device has a speed of its own, so only its wires can change places
+    for (const label of group.children) label.hidden = !!of && !label.querySelector("[data-wires]");
+  }
+  field.message.parentElement.hidden = !!of || !MOST[kind()];
+  $("origin").hidden = !of;
 }
 
 // two signals never share a wire, so a taken wire swaps
@@ -58,17 +70,17 @@ function swap(changed) {
   changed.dataset.wires = changed.value;
 }
 
-const settings = () => [...form.querySelectorAll(".group:not([hidden]) [name]")];
+const settings = () => [...form.querySelectorAll(".group:not([hidden]) label:not([hidden]) [name]")];
 
 // a setting drops what sets its name apart from a like one of another device
 function choice() {
   const all = settings().map((el) => [el.name.split("-").at(-1), el.type === "checkbox" ? el.checked : Number(el.value)]);
-  return { kind: field.kind.value, ...Object.fromEntries(all) };
+  return { kind: kind(), ...Object.fromEntries(all) };
 }
 
 // bytes of a message, typed as text or as 0x48 0x69, or null once a visitor has been told what to fix
 function message(kind) {
-  if (!MOST[kind]) return [];
+  if (recorded().of || !MOST[kind]) return [];
   const text = field.message.value, parts = text.trim().split(/[\s,]+/);
   const hex = parts.every((p) => /^0x[\da-f]{1,2}$/i.test(p));
   const bytes = hex ? parts.map(Number) : [...new TextEncoder().encode(text)];
@@ -100,7 +112,7 @@ function randomize() {
 // ---- a link holds a whole choice ----
 function toLink() {
   const all = settings().map((el) => [el.name, el.type === "checkbox" ? el.checked : el.value]);
-  if (MOST[field.kind.value]) all.push(["message", field.message.value]);
+  if (!field.message.parentElement.hidden) all.push(["message", field.message.value]);
   history.replaceState(null, "", `#${new URLSearchParams([["kind", field.kind.value], ...all])}`);
 }
 
@@ -121,36 +133,45 @@ function fromLink() {
 }
 
 // ---- one run ----
+async function get(path) {
+  const answer = await fetch(path);
+  if (!answer.ok) throw new Error();
+  return answer;
+}
+
+async function load() {
+  source = await (await get("programs/nine.s")).text();
+  prog = assemble(source, "nine.s");
+  plan = new Plan(prog);
+}
+
 async function start() {
-  const c = choice();
+  const my = ++turn, { file } = recorded(), device = field.kind.value;
+  let c = choice(), record = null;
   const bytes = message(c.kind);
   if (!bytes) {
     if (!race) $("verdict").textContent = "Fix your message, then press Run";
     return;
   }
   stopPlay();
-  seat = null;
+  race = seat = null;
   for (const id of ["log", "bytes", "count"]) $(id).replaceChildren();
   waves.clear();
   busy(true);
   $("verdict").textContent = "Recording four wires";
   $("detail").textContent = "";
   try {
-    if (!source) {
-      const answer = await fetch("programs/nine.s");
-      if (!answer.ok) throw new Error();
-      source = await answer.text();
-      prog = assemble(source, "nine.s");
-      plan = new Plan(prog);
-      loading.tell("program");
-    }
+    [record] = await Promise.all([file && get(file).then((answer) => answer.json()), source ?? load()]);
   } catch {
-    fail("Program nine.s did not load. Check your connection, then press Run again.");
+    if (my === turn) fail("A file did not load. Check your connection, then press Run again.");
     return;
   }
+  if (my !== turn) return;
+  loading.tell("program");
+  if (record) c = paced(c, record);
   // told holds how many words were back at which clock
-  const mine = race = { choice: c, trace: new Trace(plan), name: null, told: [], result: null, era: 0, listed: 0, rounds: 0, rows: [] };
-  post({ source, choice: c, bytes }, (m) => mine === race && hear(m));
+  const mine = race = { choice: c, device, record, trace: new Trace(plan), name: null, told: [], result: null, era: 0, listed: 0, rounds: 0, rows: [] };
+  post({ source, choice: c, bytes, record }, (m) => mine === race && hear(m));
 }
 
 function hear(m) {
@@ -158,6 +179,7 @@ function hear(m) {
   loading.tell("chip");
   if (m.error) return fail(m.error);
   if (m.name) race.name = m.name;
+  if (m.name && race.record) race.choice.told = m.wire;
   if (m.words) race.told.push(m);
   if (m.trace) {
     trace.add(m.trace);
@@ -218,15 +240,15 @@ function said() {
 }
 
 function showVerdict() {
-  const { trace, choice: c, result } = race;
-  const mine = said();
+  const { trace, choice: c, result, record } = race;
+  const mine = said(), typed = !record && MOST[c.kind];
   let text, more = "";
   if (mine) {
     text = `Our chip found ${long(mine)}`;
-    if (!sameGuess(mine, truth(c))) more = `Your device was ${long(truth(c))}${MOST[c.kind] ? ", so try a more varied message" : ""}.`;
+    if (!sameGuess(mine, truth(c))) more = `Your device was ${long(truth(c))}${typed ? ", so try a more varied message" : ""}.`;
   } else if (result && !result.name) {
     text = "No guess fits";
-    more = MOST[c.kind] ? "Type a longer message, then press Run." : "Press Run to try again.";
+    more = typed ? "Type a longer message, then press Run." : "Press Run to try again.";
   } else if (won()) {
     text = "One guess left";
   } else {
@@ -250,6 +272,7 @@ function showBytes() {
   if (said() && result) {
     const all = cells(kind, result.sent).length, what = kind === "jtag" || kind === "swd" ? "number" : "byte";
     text = `${heard.length} of ${all} ${what}${all > 1 ? "s" : ""} read${result.whole ? all > 1 ? ", each as sent" : ", as sent" : ""}. ${text}`;
+    if (race.record && heard.length === all) text = `${meaning(race.device, words, letters)} ${text}`.trim();
     // told words begin at our newest mark, so if nothing else came back this message left before our chip found this device
     if (result.whole && result.got.length === result.sent.length) {
       const first = result.starts.find((clock) => clock > trace.marked);
@@ -334,8 +357,8 @@ function whole() {
 }
 
 function page(by) {
+  if (!race?.trace.rounds.length) return;
   const { rounds, clock, settled } = race.trace;
-  if (!rounds.length) return;
   stopPlay();
   seat = seat === null ? (by > 0 ? 0 : rounds.length - 1) : Math.min(rounds.length - 1, Math.max(0, seat + by));
   const { start: from, end } = rounds[seat];
@@ -387,6 +410,7 @@ form.addEventListener("submit", (e) => {
     toLink();
     return start();
   }
+  turn++;
   cancel();
   fail("You stopped it. Press Run to start again.");
 });

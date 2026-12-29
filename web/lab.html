@@ -37,15 +37,28 @@
   <form id="device" class="panel">
     <label>Device
       <select name="kind">
-        <option value="uart">UART</option>
-        <option value="i2c">I2C memory</option>
-        <option value="spi">SPI flash</option>
-        <option value="usb">USB keyboard</option>
-        <option value="ps2">PS/2 keyboard</option>
-        <option value="can">CAN bus</option>
-        <option value="ethernet">Ethernet</option>
-        <option value="jtag">JTAG debugger</option>
-        <option value="swd">SWD debugger</option>
+        <optgroup label="Recorded from real devices">
+          <option value="mouse" data-of="usb" data-file="recordings/mouse.json">Mouse</option>
+          <option value="controller" data-of="i2c" data-file="recordings/controller.json">Game controller</option>
+          <option value="monitor" data-of="i2c" data-file="recordings/monitor.json">Monitor</option>
+          <option value="clock" data-of="i2c" data-file="recordings/clock.json">Clock</option>
+          <option value="display" data-of="spi" data-file="recordings/display.json">Number display</option>
+          <option value="radio" data-of="spi" data-file="recordings/radio.json">Radio</option>
+          <option value="bluetooth" data-of="uart" data-file="recordings/bluetooth.json">Bluetooth module</option>
+          <option value="canboard" data-of="can" data-file="recordings/canboard.json">CAN board</option>
+          <option value="debugger" data-of="swd" data-file="recordings/debugger.json">Debugger</option>
+        </optgroup>
+        <optgroup label="Simulated here">
+          <option value="uart">UART</option>
+          <option value="i2c">I2C memory</option>
+          <option value="spi">SPI flash</option>
+          <option value="usb">USB keyboard</option>
+          <option value="ps2">PS/2 keyboard</option>
+          <option value="can">CAN bus</option>
+          <option value="ethernet">Ethernet</option>
+          <option value="jtag">JTAG debugger</option>
+          <option value="swd">SWD debugger</option>
+        </optgroup>
       </select>
     </label>
     <div class="group" data-kind="uart">
@@ -104,6 +117,7 @@
       <button type="button" id="random" class="quiet">Random</button>
       <button type="submit" id="run">Run</button>
     </div>
+    <p id="origin" hidden>A real device sent this, and <a href="https://github.com/HHS-EC-Demons/asic2027/blob/main/docs/signals.md">here is how our chip did on all 601 recordings</a></p>
   </form>
 
   <p id="verdict" role="status">Chip is loading</p>
