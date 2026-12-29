@@ -284,10 +284,10 @@ def visitors(where):
             7002: (7001, "sftp-server", "/usr/lib/openssh/sftp-server", 5)}
     two = [*here, (7001, "10.0.0.1:5001", 0)]
     mine = "i2c-gpio bus=7 i2c_gpio_sda=4 i2c_gpio_scl=3"
-    was = look.PROC, look.PLACES, look.NOTE, look.WIRES, look.DEV, look.OVERLAYS
+    was = look.PROC, look.PLACES, look.NOTE, look.WIRES, look.DEV, look.OVERLAYS, look.WATCH
     look.PROC, look.PLACES, look.NOTE, look.WIRES = f"{where}/proc", (f"{where}/left",), f"{where}/note", ("/dev/null",)
     look.DEV, os.environ["SSH_CONNECTION"] = f"{where}/dev", "10.0.0.1 5000 10.0.0.9 22"
-    look.OVERLAYS = f"{where}/overlays"
+    look.OVERLAYS, look.WATCH = f"{where}/overlays", 0.2
 
     def told(want, now, *seen, **more):
         """want is what a first look tells, and now what one tells which counts only programs"""
@@ -307,8 +307,9 @@ def visitors(where):
     told([], [], alone, here)
     told([], [], alone, here, overlays=[mine], files=[("bench_acorn.pyz", 0)])
     told([], [], other, away)
+    # one which only sends a sign of life runs nothing, as on four boards of a public bench on december 29, 2026
     for who in ("20.0.0.2:7000", "10.0.0.1:7000"):
-        told(["another ssh login was used 12 s ago"], [], other, [*here, (9397, who, 12)])
+        told([], [], other, [*here, (9397, who, 12)])
     told([], [], alone, here, overlays=["fpgas-cam-lens", mine], came=[20])
     late = ["an overlay of somebody else is loaded"]
     told(late, late, alone, here, overlays=["SECRET", mine], came=[600])
@@ -328,6 +329,15 @@ def visitors(where):
     computer(where, script, away)
     names = look.others([mine])[0][1]
     assert [re.sub(r"\d+ (s|minutes)$", "", v) for v in names] == [f"{v} on no terminal for " for v in ("bash", "sudo", "python3")], names
+    # a shell in another login starts a script only while we look
+    for pid in (6181, 6266, 6269):
+        os.rename(f"{where}/proc/{pid}", f"{where}/dev/{pid}")
+    look.WATCH = 5
+    threading.Timer(0.3, os.rename, (f"{where}/dev/6181", f"{where}/proc/6181")).start()
+    names = look.lines(look.others([mine]))
+    assert names[0].startswith("a program has run in another ssh login for ") and len(names) == 2, names
+    cases.append(names)
+    look.WATCH = 0.2
     # a page which copies our file, and one which was left open
     told([], [], copy, two)
     told([], [], page, two, typed=[("pts/3", 7200)])
@@ -343,7 +353,7 @@ def visitors(where):
         f.write(f"10.0.0.1 5001 10.0.0.9 22 {round(time.time() - 400)}\n")
     told([], [], page, two)
     told([], [], alone, here, pages=[("pts/3", "10.0.0.1", 420, 240)])
-    look.PROC, look.PLACES, look.NOTE, look.WIRES, look.DEV, look.OVERLAYS = was
+    look.PROC, look.PLACES, look.NOTE, look.WIRES, look.DEV, look.OVERLAYS, look.WATCH = was
     print(f"{len(cases)} benches with and without visitors are told apart")
 
 

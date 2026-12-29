@@ -17,6 +17,7 @@ import time
 
 NEAR = 1800                         # seconds in which somebody who left may come back
 AGAIN = 10                          # seconds until a second look, since a short command ends meanwhile
+WATCH = 10                          # seconds in which a login which runs nothing may start a program
 SOON = 120                          # seconds after a start in which a computer still sets itself up
 NOTE = "/tmp/bench_ours"            # for each terminal of our own a line with its SSH_CONNECTION and seconds since 1970
 OURS = "bench"                      # all files we leave have names which begin so
@@ -215,10 +216,10 @@ def others(overlay=(), past=True):
     """
     everybody, found, told, (peers, notes), me = everyone(), [], set(), ours(), os.getpid()
 
-    def above(pid):
-        while pid in everybody:
+    def above(pid, now=everybody):
+        while pid in now:
             yield pid
-            pid = everybody[pid].parent
+            pid = now[pid].parent
 
     up = set(above(me))
     family = up | {pid for pid in everybody if me in above(pid)}
@@ -234,7 +235,7 @@ def others(overlay=(), past=True):
                           [p.text for p in programs]))
 
     # logins over ssh, each with all programs below
-    heard = links()
+    heard, quiet = links(), []
     homes = {p.rsplit(":", 1)[0] for p in peers}
     for p in list(everybody.values()):
         title = re.fullmatch(r"sshd(?:-session)?: ([^\s@\[]+)(?:@(\S+))?", p.words[0].strip())
@@ -247,7 +248,9 @@ def others(overlay=(), past=True):
             continue
         busy, silent = [q for q in below if not q.calm()], idle(title[2] or "notty", silent)
         add("run", busy, "in another ssh login")
-        if past and not busy and silent < NEAR:
+        if not busy and title[2] in (None, "notty"):
+            quiet.append(p.pid)     # each board of a public bench has one which only sends a sign of life every 30 s
+        elif past and not busy and silent < NEAR:
             found.append((f"another ssh login was used {span(silent)} ago", []))
     # other windows of a terminal which visitors share, whose first one shows a help text since this computer started
     for server in [p for p in everybody.values() if p.name == "tmux: server" or p.name == "tmux" and p.parent == 1]:
@@ -267,6 +270,12 @@ def others(overlay=(), past=True):
     newest = recent() if past else None
     if newest and time.time() - newest[0] < NEAR:
         found.append((f"a file of somebody else changed in {newest[1]} {span(time.time() - newest[0])} ago", []))
+    end = time.monotonic() + WATCH
+    while past and quiet and not found and time.monotonic() < end:      # it may work in steps
+        time.sleep(0.1)
+        now = everyone()
+        below = [q for q in now.values() if any(pid in quiet for pid in above(q.pid, now))]
+        add("run", [q for q in below if not q.calm()], "in another ssh login")
     return found
 
 
