@@ -131,8 +131,12 @@ def find(job):
         if not got:
             return {**line, "found": "no decoder reads this"}
         wires, options, many, bad, beside = got
-        line = {**line, "wires": words({r: at[i] for r, i in wires.items()}), "options": words(options), "words": many, "complaints": bad,
-                "beside": beside, "found": "by decoder" if free else "by names"}
+        why = solve.doubt(line["kind"], options, many, bad, beside)
+        line = {**line, "options": words(options), "words": many, "complaints": bad, "beside": beside,
+                "found": why or ("by decoder" if free else "by names")}
+        if why:
+            return line
+        line["wires"] = words({r: at[i] for r, i in wires.items()})
         said = case(line)
         levels, less = (sum((some >> i & 1) << n for n, i in enumerate(wires.values())) for some in (levels, less))
         sent, bad = judge.sent(said.kind, less, rate, {r: n for n, r in enumerate(wires)}, said.options)
@@ -173,7 +177,8 @@ def table(rows):
     keys = sorted(by, key=lambda k: (order.index(k) if k in order else 9, k))
     lines = []
     for name, some in [*((k, by[k]) for k in keys), ("all nine", [r for k in order for r in by[k]]),
-                       ("all others", [r for k in keys if k not in order for r in by[k]])]:
+                       ("all others", [r for k in keys if k not in order for r in by[k]]),
+                       ("below our sample rate", [r for r in rows if r["group"] == "slow"])]:
         n = collections.Counter(r["verdict"] for r in some)
         full = [r for r in some if r["enough"] == "yes"]
         good = [r for r in some if r["verdict"] == "right"]
@@ -184,9 +189,9 @@ def table(rows):
     replay.grid(["", "traffic", "repositories", "recordings", "right", "wrong", "no name", "hold enough", "of these right", "of these wrong",
                  "middle time", "every word right"], lines)
     for r in rows:
-        if r["verdict"] == "wrong" and not r["group"]:
-            print("WRONG", r["repository"], r["path"], r["kind"], r["wires"], r["options"], r["pads"], r["answer"], r["ms"], r["said"], sep=" | ")
-    print("left out", dict(collections.Counter(r["group"] for r in rows if r["group"])))
+        if r["verdict"] == "wrong":
+            print("WRONG", r["group"], r["repository"], r["path"], r["kind"], r["wires"], r["options"], r["pads"], r["answer"], r["ms"], r["said"], sep=" | ")
+    print("GROUPS", dict(collections.Counter(r["group"] for r in rows)))
 
 
 def main():
