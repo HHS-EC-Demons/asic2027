@@ -1,12 +1,12 @@
-// a large screen fills with our drawing, ten numbers stand up in front of it, and each wrong one gets knocked flat
+// a large screen fills with our drawing, ten numbers stand up in front of it, each wrong one gets knocked flat, and light of what is left flies on
 import * as THREE from "three";
 import { Blocks } from "./blocks.js";
 import { finger } from "./chip.js";
 import { HITS, TOP } from "./die.js";
 import { INK, digit } from "./digits.js";
 import { NONE } from "./number.js";
-import { clamp, ease, mix } from "./shots.js";
-import { FLIGHT, LANDED, part } from "./story.js";
+import { away, clamp, ease, mix, shots } from "./shots.js";
+import { FLIGHT, LANDED, LEAVES, TRIP, WAIT, late, part } from "./story.js";
 
 export const FLY = 0.8; // seconds a dot flies from its wire to its place
 const SIDE = 16, RIM = 2, ALL = SIDE + RIM * 2; // dots of a drawing on each side, a rim beside these and both
@@ -21,6 +21,8 @@ const UP = 0.34, STEP = 0.03; // seconds a number takes to stand up, and until i
 const TIP = 0.26; // seconds a wrong number falls
 const MOVE = 0.6; // seconds our last number takes to its place beside our drawing
 const PULL = 4.4; // how fast loose dots fall
+const HOVER = 0.3, HIGH = 0.45; // light flies this far in front of its screens, and this much higher halfway
+const DROP = 0.2; // seconds a dot takes to lift off, or to come down
 const LOOSE = 2048; // most of these at once
 
 // where all stand, a goes to a visitor's right and b comes nearer, dot is how large one dot is,
@@ -93,14 +95,15 @@ function tip(t) {
   return 1 - (first < 1 ? 0.13 * 4 * first * (1 - first) : next < 1 ? 0.035 * 4 * next * (1 - next) : 0);
 }
 
+const power = (lit) => POWER * Math.min(1, (FEW / lit.length) ** 0.7);
 const spring = (x) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2; // goes a little too far, then settles
 const some = (n) => { const v = Math.sin(n * 127.1) * 43758.5453; return v - Math.floor(v); };
 const far = ([x, y], list) => list.reduce((least, [u, v]) => Math.min(least, Math.hypot(x - u, y - v)), 99);
 
 export class Signs {
-  constructor(group, die) {
+  constructor(group, die, screen) {
     const vectors = () => Array.from({ length: CASES }, () => new THREE.Vector4());
-    Object.assign(this, { die, dots: new Uint8Array(CASES * SIDE * SIDE * 2), shown: [], feet: vectors(), how: vectors(), turn: { value: 0 }, large: { value: 0 } });
+    Object.assign(this, { die, screen, dots: new Uint8Array(CASES * SIDE * SIDE * 2), shown: [], feet: vectors(), how: vectors(), turn: { value: 0 }, large: { value: 0 } });
     this.map = new THREE.DataTexture(this.dots, SIDE, SIDE * CASES, THREE.RGFormat);
     this.map.needsUpdate = true;
     this.mesh = cases({ dots: { value: this.map }, feet: { value: this.feet }, how: { value: this.how }, turn: this.turn });
@@ -114,7 +117,14 @@ export class Signs {
     this.tall = tall;
     this.places = tall ? TALL : WIDE;
     this.turn.value = tall ? -Math.PI / 2 : 0;
-    this.air.rotation.set(-LEAN - Math.PI / 2, this.turn.value, 0, "YXZ");
+    const { both, screen } = shots(tall);
+    this.grows = away(screen) / away(both);
+    this.tip(LEAN);
+  }
+
+  // loose dots lean back as far as what these come from
+  tip(lean) {
+    this.air.rotation.set(-lean - Math.PI / 2, this.turn.value, 0, "YXZ");
     this.back = this.air.quaternion.clone().invert();
   }
 
@@ -124,10 +134,10 @@ export class Signs {
   }
 
   // one dot on a case, over says how many dots it lies in front
-  spot(id, i, over = 0.5) {
-    const { x: lean } = this.how[id], { w: dot } = this.feet[id], c = Math.cos(lean), s = Math.sin(lean);
+  spot(id, i, over = 0.5, foot = this.feet[id], lean = this.how[id].x) {
+    const { w: dot } = foot, c = Math.cos(lean), s = Math.sin(lean);
     const a = (i % SIDE - 7.5) * dot, up = (ALL - RIM - 0.5 - (i >> 4)) * dot, front = (THICK + over) * dot, b = front * c - up * s;
-    return this.at(a, b, up * c + front * s - TOP).add(this.feet[id]);
+    return this.at(a, b, up * c + front * s - TOP).add(foot);
   }
 
   // where a case looks to
@@ -145,10 +155,10 @@ export class Signs {
   }
 
   // ten numbers for one drawing, a dot of a number is covered or not, and a dot of our drawing may lie beside a number
-  compare({ drawing, lit }) {
+  compare({ drawing, lit }, gone) {
     const at = (i) => [i % SIDE, i >> 4], mine = lit.map(at);
     for (let k = 0; k < NONE; k++) {
-      this.put(k, drawing.n, (dots) => {
+      if (k !== gone) this.put(k, drawing.n, (dots) => {
         const number = digit(k, SIDE, SIDE, INK), ink = [...number.keys()].filter((i) => number[i] > 127), its = ink.map(at);
         for (let i = 0; i < SIDE * SIDE; i++) dots.set([number[i], 0], i * 2);
         for (const i of ink) dots[i * 2 + 1] = far(at(i), mine) > NEAR ? MISSED : COVERED;
@@ -157,10 +167,13 @@ export class Signs {
     }
   }
 
-  // every case and every loose dot at one moment of our film, up is how far our large screen is out, side how far on its way behind ten numbers and open how far our lid is off
-  act({ up, side, open }, story, t) {
+  // every case and every loose dot at one moment of our film, up is how far our large screen is out, side how far on its way behind ten numbers, open how far our lid is off,
+  // and goes tells that light flies on to our second screen, else all sinks again and starts anew
+  act({ up, side, open, goes }, story, t) {
     this.large.value = up;
+    this.tip(LEAN);
     const { die, places } = this, air = [], out = [], hits = [];
+    let quiet = 0;
     for (const foot of this.feet) foot.w = 0;
     const stand = (id, { a, b, dot }, y, ...rest) => {
       const { x, y: high, z } = this.at(a, b, y);
@@ -169,20 +182,22 @@ export class Signs {
       out.push(id);
     };
     if (story && up) {
-      const { name, named, cut, slams, none } = story, last = none ? 0 : ease(part(t, named, named + MOVE)), gone = part(t, cut + 0.1, cut + 0.4) ** 2;
-      const back = ease(part(t, cut + 0.1, cut + 0.6)), mine = between(between(places.alone, places.behind, side), places.left, last * side * (1 - back));
-      stand(LARGE, mine, (up - 1) * mine.dot * ALL, LEAN, 1, 0, 0);
-      this.arrive(air, story, t);
+      const { name, named, leave, slams, none } = story, last = none ? 0 : ease(part(t, named, named + MOVE)), sink = leave + (goes ? LEAVES : 0.1);
+      const gone = part(t, sink, sink + 0.3) ** 2, back = goes ? 0 : ease(part(t, sink, sink + 0.5));
+      const mine = between(between(places.alone, places.behind, side), places.left, last * side * (1 - back));
+      stand(LARGE, mine, ((goes ? 1 - gone : 1) * up - 1) * mine.dot * ALL, LEAN, 1, 0, 0);
+      this.arrive(air, story, t, goes);
       if (t > name && open && side) {
-        this.compare(story);
+        quiet = 0.9 * open * (1 - gone);
+        this.compare(story, goes ? story.digit : null);
         const laid = t - name - LANDED, on = laid >= 0, knock = on ? Math.exp(-laid * 13) * Math.sin(laid * 24) * 0.2 : 0, flash = on ? Math.exp(-laid * 9) * 1.4 : 0;
         for (const [k, slam] of slams) {
           const since = t - slam, won = slam === Infinity, move = won ? last : 0, place = between(places.row(k), places.right, move);
           const rise = open * spring(part(t, name + k * STEP, name + k * STEP + UP)) - gone;
           if (rise <= 0) continue;
           const heat = won ? 0 : clamp(1 + (since + TIP) / 0.1); // a last glow before it falls
-          const lean = mix(LEAN + knock, FLAT, won ? 0 : tip(since)), light = since < 0 ? 1 + flash : Math.max(0.05, Math.exp(-since * 45));
-          stand(k, place, (rise - 1) * place.dot * ALL + Math.sin(move * Math.PI) * 0.2, lean, LIGHT * light, Number(on && !(won && t > named)), heat);
+          const down = won ? 0 : tip(since), lean = mix(LEAN + knock, FLAT, down), light = since < 0 ? 1 + flash : Math.max(0.05, Math.exp(-since * 45));
+          stand(k, place, (rise - 1) * place.dot * mix(ALL, THICK * 1.4, down) + Math.sin(move * Math.PI) * 0.2, lean, LIGHT * light, Number(on && !(won && t > named)), heat);
           if (since < 0) continue;
           this.burst(air, k, since);
           if (since < 0.8) hits.push([...die.under(this.at(place.a, place.b - place.dot * ALL * 0.5)), since, 46]);
@@ -190,8 +205,9 @@ export class Signs {
         this.split(air, story, t);
       }
     }
+    if (goes) this.leave(air, story, t);
     for (const [i, hit] of die.light.hits.value.entries()) hit.set(...hits.slice(-HITS)[i] ?? [0, 0, 9, 0]);
-    die.hush(places.low, out.length > 1 ? 0.9 * open : 0, 1);
+    die.hush(places.low, quiet, 1);
     this.bound(out);
     this.loose.write(air);
     this.loose.show(air.length ? 1 : 0);
@@ -211,7 +227,7 @@ export class Signs {
   }
 
   // dots come from their gold wire into our large screen, whoever has landed shines there
-  arrive(air, story, t) {
+  arrive(air, story, t, goes) {
     const { lit } = story, dot = this.feet[LARGE].w, { tip: [x, z] } = finger("left", story.wire - 1.5), way = new THREE.CubicBezierCurve3(), front = this.front(LARGE);
     way.v0.set(x, 0.31, z);
     way.v1.set(x + 0.4, 1.1, this.tall ? 0.45 : z); // on a phone all go past our words
@@ -224,10 +240,36 @@ export class Signs {
       way.v2.copy(way.v3).addScaledVector(front, 0.7); // each comes from a visitor's side
       this.loosen(air, way.getPoint(f), dot * (0.5 + 0.4 * f), 1);
     }
-    this.put(LARGE, `${story.drawing.n} ${n}`, (dots) => {
+    const here = lit.slice(0, n).filter((i) => !goes || t < story.trip(i)[0]);
+    this.put(LARGE, `${story.drawing.n} ${n} ${here.length}`, (dots) => {
       dots.fill(0);
-      for (const i of lit.slice(0, n)) dots[i * 2] = POWER * Math.min(1, (FEW / lit.length) ** 0.7);
+      for (const i of here) dots[i * 2] = power(lit);
     });
+  }
+
+  // light of our drawing and of its number lifts off, flies over our board in one piece and comes down on our second screen, dot after dot
+  leave(air, story, t) {
+    const { leave, lit, digit: k, none } = story, { screen, places } = this, [o, x, y] = [[0, 0], [1, 0], [0, 1]].map((at) => screen.spot(...at)), wide = x.distanceTo(o);
+    // as far on its way as our camera, which never rushes
+    const far = this.grows ** ease(part(t, leave + WAIT, leave + WAIT + TRIP)), f = (far - 1) / (this.grows - 1), lean = mix(LEAN, Math.PI / 2 - screen.slope, f);
+    const front = this.at(0, Math.cos(lean), Math.sin(lean) - TOP);
+    const send = ({ a, b, dot }, dots, number) => {
+      const foot = Object.assign(this.at(a, b), { w: dot });
+      for (const [i, light] of dots) {
+        const [up, down] = story.trip(i, number);
+        if (t < up || t >= down) continue;
+        const [u, v, size] = screen.dot(i, number), to = o.clone().addScaledVector(x, u).addScaledVector(o, -u).addScaledVector(y, v).addScaledVector(o, -v);
+        const at = this.spot(0, i, 0.5, foot, LEAN).lerp(to, f).addScaledVector(front, HOVER * ease(part(t, up, up + DROP)) * (1 - part(t, down - DROP, down) ** 2));
+        at.y += HIGH * Math.sin(f * Math.PI);
+        this.loosen(air, at, 0.84 * mix(dot, size * wide, f), mix(light, number ? 0.6 : 0.8, f));
+      }
+    };
+    this.tip(lean);
+    send(none ? places.behind : places.left, lit.map((i) => [i, power(lit) / 255]));
+    if (none) return;
+    const number = [...digit(k, SIDE, SIDE, INK)].map((v, i) => [i, v / 255 * LIGHT]);
+    send(places.right, number.filter(([, light]) => light > 0.1), true);
+    this.put(k, `${k} ${number.findLastIndex(([i]) => t >= story.trip(i)[0])}`, (dots) => number.forEach(([i, light]) => dots.set([t < story.trip(i)[0] ? light / LIGHT * 255 : 0, 0], i * 2)));
   }
 
   // ten copies of our drawing leave at once, one for each number, each shrinks first so nobody sees these cross
