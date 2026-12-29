@@ -102,10 +102,29 @@ def exist(net, slots):
     return sure
 
 
+def below(net, slots):
+    """a slot number past our last slot counts as 0, since a second proof shows none comes up"""
+    numbers = collections.defaultdict(dict)
+    for at in net.flops.values():
+        for name in net.names[at.q]:
+            if found := re.fullmatch(r"(u_core\.(?:d|x|from)_tid)\[(\d)\]", name):
+                numbers[found[1]][int(found[2])] = at.q
+    for bits in numbers.values():
+        pins = []
+        for i in range(4):
+            net.last += 1
+            net.free[net.last] = net.free.pop(bits[i])
+            pins.append(net.last)
+        for i in range(4):
+            net.made[bits[i]] = pins, sum(1 << slot for slot in range(slots) if slot >> i & 1)
+
+
 def compare(gold, twin, slots=16):
     """returns how many results are equal, and which of them may stay open"""
     equal.tie(gold, twin, {})
-    gold.doubt(exist(gold, slots))
+    for net in gold, twin:
+        below(net, slots)
+    gold.doubt()
     for side, one, other in ("Verilog", gold, twin), ("Hardcaml", twin, gold):
         if alone := one.want.keys() - other.want.keys():
             stop(f"{len(alone)} results only in our {side}, {group(sorted(alone))}")
