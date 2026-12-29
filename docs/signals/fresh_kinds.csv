@@ -314,16 +314,16 @@ dernevik/embedded-hands-on,73158adcba46e363ae44e9170355c3d981bf064b,lab04-spi-po
 dernevik/embedded-hands-on,73158adcba46e363ae44e9170355c3d981bf064b,lab04-spi-polling/captures/spi_request_response_verified.sr,a90a85cefb522ac260a5911562caffe5dddbc594,spi,any0=0 any1=1 any2=2 any3=3,file name
 dmytroKataryna/pi-tracker,399398cb0066c80f10da5e517c6b02ebe90e57f8,data/day11_whoami.sr,acc9ab3db4332d89e6cf8efe0ba7479fd8428f19,i2c,any0=0 any1=1,text of its owner
 dmytroKataryna/pi-tracker,399398cb0066c80f10da5e517c6b02ebe90e57f8,data/day11_logger.sr,c36a9d38604fed27eb2b5d93eb814ac772486bc8,i2c,any0=0 any1=1,text of its owner
-dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/motor-rot-sensor-1.sr,059f70b57e3def5eca7172082a916ba280ea643a,lego boost,any0=0 any1=1 any2=4 any3=5,text of its owner
-dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/sensor_02-1.sr,0730508eb5598428fa8faea9fd3c9d974b400527,lego boost,any0=0 any1=1 any2=4 any3=5,text of its owner
-dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/motor-resist2.sr,07d8d66799c6c38440cbbb66aa4e3e6a8202e842,lego boost,any0=0 any1=1 any2=4 any3=5,text of its owner
-dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/sensor_06_red.sr,0e1980409b79e0812600f23cbcd8ce7f6545b1d5,lego boost,any0=0 any1=1 any2=4 any3=5,text of its owner
-dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/motor-resist3.sr,0f8f003a57384c64a580a315364ec3f4388a29cd,lego boost,any0=0 any1=1 any2=4 any3=5,text of its owner
-dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/sensor_06_1.sr,1271a550b8e0e0ebef3f1b3695cbe6dc55b3868c,lego boost,any0=0 any1=1 any2=4 any3=5,text of its owner
-dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/motor/40sec_speed60.sr,21779c574b33bd862086b79051f613211815945e,lego boost,any0=0 any1=1,text of its owner
-dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/sensor_0c-1.sr,2780728fc818fae3824c79a0c1ce6b39fc900d04,lego boost,any0=0 any1=1 any2=4 any3=5,text of its owner
-dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/cd-modechange1.sr,290adffb888bbb98ab8427c325175e3aff6f32fe,lego boost,any0=0 any1=1 any2=4 any3=5,text of its owner
-dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/sensor_06_green.sr,29ad568114b03ad848ab5bc43182403e4e11ca81,lego boost,any0=0 any1=1 any2=4 any3=5,text of its owner
+dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/motor-rot-sensor-1.sr,059f70b57e3def5eca7172082a916ba280ea643a,uart,any0=0 any1=1 any2=4 any3=5,text of its owner
+dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/sensor_02-1.sr,0730508eb5598428fa8faea9fd3c9d974b400527,uart,any0=0 any1=1 any2=4 any3=5,text of its owner
+dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/motor-resist2.sr,07d8d66799c6c38440cbbb66aa4e3e6a8202e842,uart,any0=0 any1=1 any2=4 any3=5,text of its owner
+dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/sensor_06_red.sr,0e1980409b79e0812600f23cbcd8ce7f6545b1d5,uart,any0=0 any1=1 any2=4 any3=5,text of its owner
+dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/motor-resist3.sr,0f8f003a57384c64a580a315364ec3f4388a29cd,uart,any0=0 any1=1 any2=4 any3=5,text of its owner
+dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/sensor_06_1.sr,1271a550b8e0e0ebef3f1b3695cbe6dc55b3868c,uart,any0=0 any1=1 any2=4 any3=5,text of its owner
+dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/motor/40sec_speed60.sr,21779c574b33bd862086b79051f613211815945e,uart,any0=0 any1=1,text of its owner
+dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/sensor_0c-1.sr,2780728fc818fae3824c79a0c1ce6b39fc900d04,uart,any0=0 any1=1 any2=4 any3=5,text of its owner
+dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/cd-modechange1.sr,290adffb888bbb98ab8427c325175e3aff6f32fe,uart,any0=0 any1=1 any2=4 any3=5,text of its owner
+dracode/sigrok-lego-boost,1202b90399dfe9dec562407df09806530c2f2104,captured_data/cd_sensor/sensor_06_green.sr,29ad568114b03ad848ab5bc43182403e4e11ca81,uart,any0=0 any1=1 any2=4 any3=5,text of its owner
 drandreas/rigol,49a94dc1d033f68443a7ac62c6172bae20e8ad1d,usb-c-pd/Apple-iPad-Pro-11-MU172TY.sr,48d7ca64ba141c0cd33832cae43ee8c541496e9a,usb power delivery,any0=0,text of its owner
 en4rab/SPITkey,991fc19e9d0a672027cdbed5b7eabda9cfc6be69,testdata/pulseview-traces/TPMandPIN.sr,f517613d744bbc09c0d7007cf1511a2a5276c97a,spi,cs=2 clk=3 mosi=1 miso=0,wire names
 en4rab/sigrok-paxton-pd,42085e59170c2951fdc74f879dec033598fb3f79,samples/net2-card-69278870-multiple.sr,2719663c3553c8851097782689395b2b251fb8f3,paxton reader,any0=0 any1=1,text of its owner
