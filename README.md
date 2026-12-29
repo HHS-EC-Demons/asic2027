@@ -11,7 +11,8 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 | 33 protocols we had no program for, with our source frozen | 33 of 33 work, `docs/protocols.md` |
 | All 123 protocol decoders in sigrok's public library, reading pins of our chip | 136 of 136 cases agree word by word, `docs/catalogue.md` |
 | UART, SPI, I2C, USB, Ethernet, JTAG, SWD, PS/2 and CAN on four wires in any order, with name, wires and rate unknown | one program names 8,475 of 8,640 right, 164 get no name and 1 a wrong one, in cases a public lottery drew after this program was final, `docs/signals.md` |
-| Our chip inside a real FPGA at 60 MHz, on a public board | 22 of 23 checks pass, 14 of 14 drawings and 36 of 36 played senders of nine protocols get a right name, and Linux drivers take our chip for an EEPROM and two thermometers, `docs/board.md` |
+| Our chip inside a real FPGA at 60 MHz, on a public board | 22 of 24 checks pass, 14 of 14 drawings and 36 of 36 played senders of nine protocols get a right name, and Linux drivers take our chip for an EEPROM and two thermometers, `docs/board.md` |
+| Those 8,640 lottery cases again, on this real FPGA | 7,707 right, 3 wrong and 930 without a name, most of these since our bench holds only 4,096 changes of a case, and 8,616 answers equal our simulation in name, wires, rate and every word, `docs/board.md` |
 | 1,000 protocols drawn by a public lottery | 947 work in both roles, 50 stop at a timing limit, 3 are wrong, `docs/invented.md` |
 | 320 recordings of real devices, made by other people | 195 right, 2 wrong and 123 without a name at first, then 212, 0 and 108 after tuning on all 320, `docs/signals.md` |
 | 308 fresh recordings from 81 strangers, played once after this program was final | 169 right, 8 wrong and 131 without a name, `docs/signals.md` |
