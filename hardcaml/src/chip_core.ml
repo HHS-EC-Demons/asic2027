@@ -666,3 +666,115 @@ module Make (Config : Config.S) = struct
       ; when_ tape_read.value [ data <-- tape.q ]
       ; when_ m.host.value [ data <-- m.result.value ]
       ];
+    (* threads *)
+    List.iteri threads ~f:(fun slot thread ->
+      let ours tid = tid ==:. slot in
+      (* all copies fill at once *)
+      let is_target = mux2 m.copy.value thread.fill (ours m.tid.value) in
+      Thread.O.Of_signal.assign
+        thread
+        (Thread.hierarchical
+           ~id:slot
+           scope
+           { clocking
+           ; pin
+           ; step = tape.step
+           ; rewind = rewinds &: tape.marked
+           ; act = family.solo.:(slot) &: (~:(in_tape_time thread) |: tape.live)
+           ; load =
+               { valid = (forks |: spawns |: started) &: family.chosen.:(slot)
+               ; fresh
+               ; number =
+                   repeat ~:fresh ~count:4 &: List.nth_exn family.number slot
+               ; root = mux2 forks self.root family.new_root
+               ; pc =
+                   mux2 fresh (sel_bottom host.data ~width:9)
+                   @@ mux2 forks after target
+               ; tape = ~:fresh &: in_tape_time self
+               ; seen = self.seen
+               }
+           ; fill_lag = msb steps.value &: any_bit_set lag.value
+           ; execute =
+               { valid = live &: ours tid
+               ; blocks
+               ; reason
+               ; detail =
+                   mux2 (has_rivals |: not_live) (uextend not_live ~width:3) queue
+               ; next_pc
+               ; to_handler = live &: to_handler
+               ; starts =
+                   live &: is_kind Burst &: ~:(self.port_failed) &: ~:(self.run)
+               ; burst
+               ; takes_io = runs_now &: reads_io
+               ; idle = reads &: is_system Idle
+               ; halt = reads &: is_system Halt
+               ; claim_fails =
+                   (reads &: is_kind Branch &: branch.claim &: ~:holds)
+                   |: (rewinds &: ~:(tape.marked))
+               }
+           ; write_back =
+               { valid = m.valid.value &: is_target
+               ; target = Isa.Register.Of_signal.of_raw m.target.value
+               ; data = mux2 m.loads.value dmem.q m.result.value
+               ; over = m.over.value
+               ; y_valid = m.y_valid.value &: is_target
+               ; y = m.y.value
+               }
+           ; die = family.die.:(slot)
+           ; solo = family.solo.:(slot)
+           ; queue = Thread.Queue_event.Of_always.value queue_event
+           ; freed = freed.value
+           }));
+    Wires.O.Of_signal.assign
+      wires
+      (Wires.hierarchical
+         scope
+         { clocking
+         ; data = List.map threads ~f:(fun thread -> thread.data)
+         ; clock = List.map threads ~f:(fun thread -> thread.clock)
+         ; pin =
+             (let code = Isa.Clock_action.Of_signal.of_raw system.address.:[6, 5] in
+              let code_is = Isa.Clock_action.Of_signal.is code in
+              { valid = runs_now &: is_system Pin
+              ; level = ~:(code_is Low)
+              ; drive = ~:(code_is Release)
+              ; index = sel_bottom system.address ~width:5
+              })
+         });
+    { level = wires.level
+    ; drive = wires.drive
+    ; answer =
+        { ack =
+            host.imem
+            |: host_goes
+            |: tape.ack
+            |: host.stop
+            |: register_goes
+            |: host.poly
+        ; started
+        ; done_ = done_.value
+        ; valid = valid.value
+        ; data = data.value
+        }
+    ; status =
+        (let alive = per_slot (fun thread -> thread.alive) in
+         let late = per_slot (fun thread -> thread.late) in
+         { alive = uextend alive ~width:16
+         ; solo = uextend (alive &: family.solo) ~width:16
+         ; late = uextend late ~width:16
+         ; words = concat_lsb has_words
+         ; room = concat_lsb has_room
+         ; tape = concat_msb [ tape.lost; tape.live; tape.marked; tape.head ]
+         ; irq = irq.value
+         })
+    }
+  ;;
+
+  let hierarchical ~build_mode scope =
+    let module Scoped = Hierarchy.In_scope (I) (O) in
+    (* a path out of one module and into another one looks like a loop here, and a flat
+       build finds any real one *)
+    let config = { Circuit.Config.default with detect_combinational_loops = false } in
+    Scoped.hierarchical ~config ~scope ~name:"core" (create ~build_mode)
+  ;;
+end
