@@ -231,10 +231,11 @@ class Talk:
         self.programs = [describe.write(scaled(text, clocks[side]), role)[1:]
                          for side, role in ((turned, "controller"), (not turned, "device"))]
         self.one, self.two = both.sides[turned], both.sides[not turned]
+        self.free = not told(s.send, request(s, random.Random(0), 1))   # no word of its host starts an exchange, so our controller goes on alone
         self.memory = [rnd.randrange(1 << 16) for _ in range(PLACES)]
         self.wait = 2 * seconds(s) + 10 * self.port.gap
         self.ends = (2 * widest(s) + (s.select[2] if s.select else 0)) / s.rate     # last level changes of an exchange came by then
-        self.sent = None
+        self.sent = self.seen = None
 
     def begin(self):
         s = self.s
@@ -245,6 +246,8 @@ class Talk:
         self.two.load(*self.programs[1])
         self.two.start()
         self.port.sleep(2 * s.gap / s.rate)         # wires rest before a first frame
+        if self.free:
+            self.one.push(1, [99] * ROOM)           # a controller which goes on alone stops after one exchange at a full queue
         self.one.start()
 
     def request(self, n):
@@ -253,12 +256,16 @@ class Talk:
     def say(self, sent, before=b"A"):
         """one exchange behind these commands, gives 0, 1 or 2 of our controller, words it got, and both sides as they should be"""
         due, dues = told(self.s.reply, reply(self.s, sent, self.memory)), told(self.s.send, sent)
-        parts = [dues[i:i + ROOM] for i in range(0, len(dues), ROOM)] or [[0]]
+        parts = [dues[i:i + ROOM] for i in range(0, len(dues), ROOM)]
         for i, part in enumerate(parts):
             while i and not self.one.took():
                 self.port.sleep(self.port.gap / 10)
             last = i == len(parts) - 1
             self.one.frame([0x40] + [b for w in part for b in w.to_bytes(2, "big")], before=before if last else b"")
+        if self.free:
+            self.port.sleep(seconds(self.s))
+            self.seen = self.both.b.recorded()      # before a free place in its queue lets our controller go on
+            self.one.drain(1, ROOM)
         state = (self.one.drain(1, 1, self.wait) or [None])[0]
         got = self.one.drain(1, len(due)) if state == 0 else []
         self.words += len(due) + len(dues)
@@ -266,6 +273,8 @@ class Talk:
 
     def turn(self, n):
         """a right exchange, or what went wrong"""
+        if self.free and self.sent:
+            self.begin()
         self.sent = self.request(n)
         state, got, due, dues = self.say(self.sent)
         heard = self.two.drain(1, len(dues))
@@ -273,10 +282,17 @@ class Talk:
             return f"our controller says {STATES.get(state, state)}, our device heard {heard} of {dues}"
         if state is None:
             return f"our controller says nothing, our device heard {heard} of {dues}"
-        more = self.one.pull(1, 1) + self.two.pull(1, 1)
+        more = [] if self.free else self.one.pull(1, 1) + self.two.pull(1, 1)
         if (heard, got, more) != (dues, due, []):
             return f"asked {dues}, heard {heard}, answer {got} in place of {due}, words left {more}"
         return ""
+
+    def levels(self):
+        """what our recorder heard of a last exchange, from its rest before to its rest behind"""
+        if self.free:
+            return self.seen
+        self.port.sleep(self.ends)
+        return self.both.b.recorded()
 
     def read(self, seen, sheet=None):
         """what is wrong with levels of our last exchange, by a reader apart from our compiler"""
@@ -356,8 +372,7 @@ class Play:
                 for name, side in (("controller", talk.one), ("device", talk.two)):
                     self.log(n, name, {k: hex(v or 0) for k, v in side.status().items()}, "words left", side.pull(1))
                 return Once("wrong", f"in exchange {turn + 1}, {why}", turn, talk.words, self.both.fought(), programs=summed(talk.programs))
-            self.r.port.sleep(talk.ends)                # so each recording has one whole exchange
-            seen = self.r.b.recorded()
+            seen = talk.levels()
             why = "" if off else talk.read(seen)
             if why:
                 off = f"in exchange {turn + 1}, {why}"
@@ -460,7 +475,7 @@ class Play:
             self.late.append(n)
 
     def damaged(self, n):
-        """one exchange with a turned wire, if each frame of this protocol has a check"""
+        """one exchange with a turned wire, if each frame of this protocol has a check and a host starts each exchange"""
         if n in self.wrong:
             return
         s = Sheet(self.text(n))
@@ -469,6 +484,8 @@ class Play:
         try:
             talk = self.talk(n)
         except Limit:
+            return
+        if talk.free:
             return
         self.both.player(noise(2, 2))                   # first time all is right, and our player only marks a moment
         talk.begin()
