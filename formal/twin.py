@@ -7,6 +7,7 @@ outputs hold for any length of run
 usage twin.py SOURCE TWIN.v  with as many slots as TWIN.v has
 """
 
+import collections
 import pathlib
 import random
 import re
@@ -87,10 +88,23 @@ def pair(gold, twin):
     twin.flops = found
 
 
-def compare(gold, twin):
-    """returns how many results are equal, and which of them our Verilog may leave open"""
+def exist(net, slots):
+    """bits of slot numbers, each with a net which is high while such a slot exists, since any other number may read any level"""
+    numbers, low = collections.defaultdict(dict), sum(1 << slot for slot in range(slots))
+    for at in net.flops.values():
+        for name in net.names[at.q]:
+            if found := re.fullmatch(r"(u_core\.(?:d|x|from)_tid)\[(\d)\]", name):
+                numbers[found[1]][int(found[2])] = at.q
+    sure = {}
+    for bits in numbers.values():
+        sure |= dict.fromkeys(bits.values(), net.add([bits[i] for i in range(4)], low))
+    return sure
+
+
+def compare(gold, twin, slots=16):
+    """returns how many results are equal, and which of them may stay open"""
     equal.tie(gold, twin, {})
-    gold.doubt()
+    gold.doubt(exist(gold, slots))
     for side, one, other in ("Verilog", gold, twin), ("Hardcaml", twin, gold):
         if alone := one.want.keys() - other.want.keys():
             stop(f"{len(alone)} results only in our {side}, {group(sorted(alone))}")
@@ -118,7 +132,7 @@ def main(folder, path):
     gold, twin = verilog(folder, slots), hardcaml(folder, text)
     print(slots, "slots,", len(gold.flops), "registers in our Verilog and", len(twin.flops), "in our Hardcaml")
     pair(gold, twin)
-    results, opens = compare(gold, twin)
+    results, opens = compare(gold, twin, slots)
     if not equal.known(gold, opens, slots):
         stop("no proof that every level is known")
     print(f"PROVED no result ever reads a level nobody set, with {slots} slots")
