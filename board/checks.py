@@ -30,6 +30,7 @@ def asset(name):
 if not os.path.isfile(HERE):
     sys.path.insert(0, os.path.join(HERE, "..", "tools"))
 import asm  # noqa: E402
+import line  # noqa: E402
 import look  # noqa: E402
 
 # programs this script loads, each with its constants that hold a time, given for 60 mhz
@@ -55,6 +56,7 @@ FLASH = {"cs": 32, "mosi": 33, "sck": 34, "miso": 35, "wp": 36, "hold": 37}
 PHY = {"mdc": 38, "mdio": 39, "reset": 40}
 PS2 = {"clock": 38, "data": 39}
 USB = {"plus": 24, "minus": 25, "pull": 26}         # a cable, and a 1.5 k resistor to its white wire
+LAMPS = 56
 
 CHICAGO = dict(zip(range(24), [8, 10, 9, 11, 19, 21, 20, 18, 7, 10, 9, 11, 26, 13, 3, 2,
                                16, 14, 15, 17, 4, 12, 5, 6]))
@@ -210,6 +212,17 @@ class Run:
         self.log("miss, data words from 128", b.read(128, 16))
         self.log("miss, tape", *[f"{w or 0:04x}" for w in b.read(0x200, self.few(512, 32))])
         self.log("miss, clocks and levels", trace(b.recorded(self.few(4096, 64))))
+
+    def lamps(self, n):
+        """a number in binary on four lamps, long enough for a camera above a public board, then all are dark"""
+        self.log("lamps", n)
+        for bits, seconds in ((n, 0.7), (0, 0.15)):
+            for i in range(4):
+                self.b.say(bytes([ord("W"), LAMPS + i, line.SHOW["high" if bits >> i & 1 else "low"]]))
+            if self.real:
+                self.port.sleep(seconds)
+            else:
+                need(self.port.lamps() == bits, f"lamps show {self.port.lamps()} in place of {bits}")
 
     # ---- other sides
     def silence(self):
@@ -980,6 +993,7 @@ def names(r):
             score.add(want[0], ok)
             if not ok:
                 r.miss(words)
+            r.lamps(NINE.index(got[0]) if got else 0)
     return score.end()
 
 
@@ -1139,6 +1153,7 @@ def nine(r):
         score.add({nine_uart: "serial", nine_live: "slow serial", nine_flash: "flash", nine_spi: "Raspberry Pi"}[kind], ok)
         if not ok:
             r.miss(got)
+        r.lamps(NINE.index(said[0]) if said else 0)
     return score.end()
 
 
@@ -1201,6 +1216,7 @@ def played(r):
         score.add(w["kind"], ok)
         if not ok:
             r.miss(got)
+        r.lamps(NINE.index(said[0]) if said else 0)
     score.right = dict(sorted(score.right.items()))
     return score.end()
 
@@ -1253,6 +1269,7 @@ def digits(r):
         score.add("drawings", ok)
         if not ok:
             r.miss(got)
+        r.lamps(15 if said is None else said)
     return score.end()
 
 
