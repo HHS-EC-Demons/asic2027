@@ -1,6 +1,6 @@
 // one camera lens, light goes through a blur pyramid for soft focus and glow
 import * as THREE from "three";
-import { paper } from "./paper.js";
+import { hills } from "./hills.js";
 import { clamp, mix } from "./shots.js";
 
 const LEVELS = 5;
@@ -160,7 +160,7 @@ export class Lens {
     this.final = pass(FINAL, {
       sharp: null, depth: null, glow: null, l0: null, l1: null, l2: null, l3: null,
       size: new THREE.Vector2(), part: this.part, near: 0.1, far: 100, focus: 10, open: 1, shine: 0.5, edges: 0,
-      noise: paper(), back: new THREE.Matrix4(), eye: new THREE.Vector3(), wash: new THREE.Vector3(), power: 1,
+      noise: hills(), back: new THREE.Matrix4(), eye: new THREE.Vector3(), wash: new THREE.Vector3(), power: 1,
     });
     const shape = new THREE.BufferGeometry();
     shape.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 0, 3, -1, 0, -1, 3, 0], 3));
