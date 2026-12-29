@@ -1,8 +1,9 @@
-// our board as grains of light while a page loads, each one is a small piece of our night picture and knows how high it lies, so a camera can move around it,
-// our chip stands there from our start, grains of what is not here yet hang loose around it, and those of what is here lie down, from our chip outwards
-import { RAD, clamp, ease, isTall, lens } from "./shots.js";
+// our board stands in depth while a page loads, our night picture lies on a net which knows how high each place is, so a camera can move around it,
+// our chip and our lamps have light from our start, and grains of gold lie down on what is here by now, from our chip outwards, and light it
+import { RAD, clamp, ease, lens, mix } from "./shots.js";
 
 const HIGH = 2; // units, height of a white dot in our picture's lowest strip, test/still.mjs draws it
+const NET = 6; // dots of our picture from one knot of our net to its next one
 const STEPS = 32; // moments of our way we keep, so a grain falls for its own time, however long a file takes
 const FALL = 0.8; // seconds of a longest fall
 const CRISP = 0.25; // until a round grain fills its place without a gap
@@ -14,6 +15,61 @@ const TILT = 0.045;
 const DEEP = 0.045; // depth of our solid word, as a part of its height
 const PAGE = [0.0157, 0.0706, 0.0431]; // how dark our page is
 
+const WORLD = `#version 300 es
+  precision highp float;
+  uniform sampler2D sheet; uniform vec4 box, size; uniform vec3 eye, now, page; uniform mat3 first, turned;
+  uniform float reached[${STEPS + 1}], time, here, shine, lit, way, reach;
+  // where a spot of our picture lies in our world
+  vec3 place(vec2 spot) {
+    float high = textureLod(sheet, vec2(spot.x / 3.0, (6.0 + spot.y) / 7.0), 0.0).r;
+    vec3 ray = first * vec3((box.xy + spot * box.zw) * vec2(1.0, -1.0) * size.x, 1.0);
+    return eye + ray * (high * high * ${HIGH.toFixed(1)} - eye.y) / ray.y;
+  }
+  vec4 seen(vec3 p) {
+    vec3 d = (p - now) * turned;
+    return vec4(d.xy * size.zw, (d.z * 84.0 - 640.0) / 76.0, d.z);
+  }
+  float row(vec3 p) { return length(vec2(max(abs(p.x) - 4.1, 0.0), p.z - 6.0)); }
+  // our chip and our lamps have light of their own, which runs out softly around both, base.css has about these shapes
+  float own(vec3 p) { return 1.0 - smoothstep(3.9, 5.7, length(p.xz)) * smoothstep(0.1, 1.1, row(p)); }
+  float lamps(vec3 p) { return smoothstep(-0.28, 0.28, lit - p.x * way); }
+  // how far our way has to come until a place gets lit, from our chip outwards, and each lamp lights what lies around it
+  float due(vec3 p) {
+    float a = atan(p.z, p.x), away = max(length(p.xz) - 3.7, 0.0);
+    float when = 0.86 * pow(min(away / reach, 1.0), 0.7) + min(away * 0.4, 1.0) * (0.06 * sin(a * 3.0 + 1.0) + 0.04 * sin(a * 5.0 + 2.3) + 0.03 * sin(a * 11.0 + away));
+    return min(when, (p.x * way + 4.34) / 9.6 - 0.04 + row(p) * 0.16);
+  }
+  // seconds since our way came so far
+  float since(float when) {
+    float k = clamp(when, 0.0, 0.999) * ${STEPS}.0;
+    return time - mix(reached[int(k)], reached[int(k) + 1], fract(k));
+  }
+  // both layers of our picture, one without any lamp on and one with what light changes
+  vec3 shown(vec2 spot, float on) {
+    vec4 lamp = texture(sheet, vec2(spot.x, (spot.y + 1.0) * 3.0 / 7.0)) * on;
+    return texture(sheet, vec2(spot.x, spot.y * 3.0 / 7.0)).rgb * (1.0 - lamp.a) + lamp.rgb;
+  }`;
+const KNOT = `${WORLD}
+  uniform ivec2 knots; uniform float sweep, glide;
+  out vec2 at; out vec3 light;
+  void main() {
+    at = vec2(gl_VertexID >> 1, gl_InstanceID + (gl_VertexID & 1)) / vec2(knots - 1);
+    vec3 p = place(at);
+    vec4 spot = seen(p);
+    vec2 rim = min(at, 1.0 - at) / 0.09;
+    float s = dot(p.xz, vec2(0.94, 0.33)) - sweep;
+    light = vec3(lamps(p), clamp(min(rim.x, rim.y), 0.0, 1.0) * max(own(p), smoothstep(0.0, 0.14, shine * 1.14 - due(p))) * mix(0.72, 1.0, here), 1.6 * glide * exp(-s * s * 0.8));
+    gl_Position = vec4(spot.xyz / spot.w, 1.0); // our picture lies flat on each mesh, so at rest it looks as it is
+  }`;
+const MESH = `${WORLD}
+  in vec2 at; in vec3 light;
+  out vec4 ink;
+  void main() {
+    vec3 c = shown(at, light.x);
+    c += clamp(page - c, 0.0, 0.01); // our picture is packed, so bare dark comes a step too dark out of it
+    float most = max(c.r, max(c.g, c.b)), more = light.z * smoothstep(0.08, 0.3, most); // and it is too coarse for more light where it is dark
+    ink = vec4(mix(page, c * (1.0 + more) / (1.0 + more * most), light.y), 1.0); // a bright place stays as bright
+  }`;
 const LENS = `uniform vec3 now; uniform mat3 turned; uniform vec4 size;
   vec4 seen(vec3 p) {
     vec3 d = (p - now) * turned;
@@ -131,9 +187,11 @@ function sides(from, to) {
 export class Grains {
   // view is a page's first camera, with a box where our picture lies and a foot where our word stands, both in parts of a window's height from its middle on
   constructor(canvas, { sheet, word, view, tall }) {
-    Object.assign(this, { view, tall, time: 0, clock: 0, share: 0, here: 0, late: 0, over: 0, reached: new Float32Array(STEPS + 1).fill(1e3) });
+    Object.assign(this, { view, tall, time: 0, clock: 0, share: 0, here: 0, shine: 0, late: 0, over: 0, reached: new Float32Array(STEPS + 1).fill(1e3) });
     this.reached[0] = -9;
+    this.knots = [sheet.width, sheet.height * 3 / 7].map((n) => Math.ceil(n / NET) + 1);
     const gl = this.gl = canvas.getContext("webgl2", { antialias: false });
+    this.net = this.program(KNOT, MESH);
     this.cloud = this.program(VERTEX, FRAGMENT);
     this.stand = this.program(STAND, LETTER);
     this.sheet = this.picture(sheet);
@@ -145,7 +203,6 @@ export class Grains {
     this.along = first.slice(0, 3);
     this.front = [-first[6] / flat, 0, -first[8] / flat];
     this.shape = [word.width / word.height * high * k * far, tall_, tall_ * DEEP];
-    gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     this.sort(sheet);
   }
@@ -208,6 +265,7 @@ export class Grains {
   step(dt) {
     const { reached, share } = this;
     this.clock += dt;
+    this.shine += (this.here - this.shine) * (1 - Math.exp(-3.5 * dt * (this.over ? LAST / LAND : 1))); // light follows as grains lie down
     if (share >= 1) {
       if (!this.over) for (let k = 1; k <= STEPS; k++) reached[k] = Math.min(reached[k], this.time + clamp((k / STEPS - this.here) / Math.max(0.03, 1 - this.here)) * 0.3);
       this.over += dt;
@@ -233,9 +291,9 @@ export class Grains {
   }
 
   draw() {
-    const { gl, view: { from, to, fov, box }, tall, grid, count, time, clock, here, over, size: [w, h, dots] } = this;
-    // our camera sways around our chip, and rests where a page's first camera stands once all is here
-    const still = 1 - ease(over / LAND), go = ease(clock / 1.6) * still;
+    const { gl, view: { from, to, fov, box }, tall, grid, count, knots, time, clock, here, over, size: [w, h, dots] } = this;
+    // our camera sways around our chip, less and less as more is here
+    const still = 1 - ease(over / LAND), go = ease(clock / 1.6) * still * mix(1, 0.4, ease(here * 2 - 0.9));
     const { reach, sway, near } = tall ? TALL : WIDE, [x, y, z] = from.map((v, i) => v - to[i]), flat = Math.hypot(x, z);
     const eye = (go) => {
       const a = Math.atan2(x, z) + go * Math.sin(clock * 1.1) * sway, b = Math.atan2(y, flat) + go * Math.sin(clock * 0.8 + 0.6) * TILT, far = Math.hypot(flat, y) * (1 - go * near);
@@ -248,7 +306,7 @@ export class Grains {
       for (const [name, value] of Object.entries({ now, turned, size, ...all })) {
         if (typeof value === "number") gl.uniform1f(at[name], value);
         else if (value.length === 9) gl.uniformMatrix3fv(at[name], false, value);
-        else if (value === grid) gl.uniform2i(at[name], ...value);
+        else if (value === grid || value === knots) gl.uniform2i(at[name], ...value);
         else gl[`uniform${value.length > 4 ? 1 : value.length}fv`](at[name], value);
       }
     };
@@ -256,16 +314,19 @@ export class Grains {
     gl.clearColor(...PAGE, 1); // so none of our still picture below shows through
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
     gl.bindTexture(gl.TEXTURE_2D, this.sheet);
     // our next lamp blinks, and a light glides over our chip until all is here
     const blink = over ? 0.6 : 0.3 + 0.3 * Math.sin(clock * 8);
-    const all = { grid, box, eye: from, page: PAGE, first: sides(from, to), reached: this.reached, time, here, way: tall ? -1 : 1, reach, off_: go, lit: (here * 14 - 7 + blink) * 0.62, sweep: over ? 99 : (clock % 2.6) / 2.6 * 22 - 9 };
-    for (const part of [1, 0, 2]) { // what lies below edges, what lies in place, and all loose grains in front of these
-      if (part === (go ? -1 : 1) || part === 2 && this.rested) continue;
-      gl.depthMask(part < 2);
-      gl.blendEquation(part < 2 ? gl.FUNC_ADD : gl.MAX); // a loose grain only brings light, so none looks like a dark speck
-      use(this.cloud, { ...all, part });
-      gl.drawElements(gl.POINTS, count[part % 2], gl.UNSIGNED_INT, part % 2 * count[0] * 4);
+    const all = { grid, box, eye: from, page: PAGE, first: sides(from, to), reached: this.reached, time, here, shine: over < LAND ? this.shine : 1, lit: (here * 14 - 7 + blink) * 0.62, way: tall ? -1 : 1, reach, sweep: (clock % 2.6) / 2.6 * 22 - 9 };
+    use(this.net, { ...all, knots, glide: still });
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, knots[0] * 2, knots[1] - 1);
+    gl.enable(gl.BLEND);
+    if (!this.rested) {
+      gl.depthMask(false);
+      gl.blendEquation(gl.MAX); // a grain only brings light, so none looks like a dark speck
+      use(this.cloud, { ...all, off_: go, part: 2 });
+      gl.drawElements(gl.POINTS, count[0], gl.UNSIGNED_INT, 0);
     }
     const up = clamp(1 - over / 0.15);
     if (!up) return;
