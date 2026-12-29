@@ -1,7 +1,6 @@
 (** One shared pipeline for all threads, with one instruction in flight for each thread.
-    Each
-    clock picks a ready thread. Stage [d] reads registers, stage [x] executes and stage [m]
-    writes back. *)
+    Each clock picks a ready thread. Stage [d] reads registers, stage [x] executes and
+    stage [m] writes back. *)
 
 open! Core
 open! Hardcaml

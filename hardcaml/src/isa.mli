@@ -1,6 +1,5 @@
-(** Fields of our instructions, as in docs/isa.md. Each kind of instruction is a
-    record of 32 bits with its lowest field first, so [unpack] decodes a word and [pack]
-    makes one. *)
+(** Fields of our instructions, as in docs/isa.md. Each kind of instruction is a record of
+    32 bits with its lowest field first, so [unpack] decodes a word and [pack] makes one. *)
 
 open! Core
 open! Hardcaml

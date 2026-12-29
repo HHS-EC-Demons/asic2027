@@ -1,6 +1,5 @@
-(** Threads with one root are rival copies of one program. From all failed
-    claims of a clock this module computes which copies end, and finds free slots for new
-    ones. *)
+(** Threads with one root are rival copies of one program. From all failed claims of a
+    clock this module computes which copies end, and finds free slots for new ones. *)
 
 open! Core
 open! Hardcaml

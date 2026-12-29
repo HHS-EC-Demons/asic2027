@@ -444,8 +444,7 @@ let create ~id scope (i : _ I.t) : _ O.t =
       ; Port, ~:(run.value) |: port_failed.value
       ; Word, io_is In |: port_failed.value
       ; Unsent, io_is Empty |: (io_is In &: ~:(run.value)) |: port_failed.value
-      ; Alone, mux2 (lsb detail.value) i.act i.solo
-        (* run again after a failed stream *)
+      ; Alone, mux2 (lsb detail.value) i.act i.solo (* run again after a failed stream *)
       ; Queue_empty, i.queue.pushed &: is_ours |: (port_failed.value &: stream.value)
       ; Queue_full, i.queue.pulled &: is_ours
       ; Slot, i.freed
