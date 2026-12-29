@@ -106,7 +106,7 @@ def page(pool, dumps, case, most):
     print("   ", case.kind, *case.wires, "wrong" if faults else "right", f"in {len(orders)} orders, {len(moved)} changes in",
           f"{len(levels) / record.rate * 1e3:.2f} ms, name after {first:.2f} ms, last word after {last:.2f} ms", *faults[:3])
     for role, told in words.items():
-        print("   ", role, len(told), "words", " ".join(f"{w:x}" for w in told[:24]), "".join(c or "." for c in letters(case.kind, told)))
+        print("   ", role, len(told), "words", " ".join(f"{w:x}" for w in told), "".join(letters(case.kind, told)))
     clocks = numpy.diff((moved * (CLK / record.rate)).astype("i8"), prepend=0)
     return None if faults else {
         "kind": case.kind, "from": case.path, "wires": [PAGE.get(role, role) for role in case.wires], "baud": case.bits() or 0,
