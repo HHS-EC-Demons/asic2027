@@ -1322,6 +1322,7 @@ def swd_ways(clock, data):
 @check("linux-eeprom", "stock Linux driver at24 takes i2c_eeprom for a 24c02, and writes and reads 32 random bytes with none wrong", pi=True, real=True)
 def linux_eeprom(r):
     bus, data = f"/sys/bus/i2c/devices/i2c-{r.pi.bus}", r.bytes(32)
+    r.pi.enable()
     r.fresh()
     r.begin(r.build("i2c_eeprom", BUSY=2))
     join_i2c(r)
@@ -1358,7 +1359,7 @@ def linux_onewire(r):
     prog.data[3] = crc << 8 | rom[6]
     r.b.join("uio0", r.of_pi(g))
     r.begin(prog)
-    if root(r, "dtoverlay", "w1-gpio", f"gpiopin={g}") is None:
+    if not overlay(r, f"w1-gpio gpiopin={g}"):
         raise Skip("this system has no w1-gpio overlay")
     try:
         root(r, "modprobe", "w1-therm")
@@ -1367,7 +1368,7 @@ def linux_onewire(r):
         need(path, "w1_therm found no part")
         got = [root(r, "cat", path) for _ in range(3)]
     finally:
-        root(r, "dtoverlay", "-r", "w1-gpio")
+        r.pi.remove(f"w1-gpio gpiopin={g}")
     need("0000b4c5d6e7" in path, f"number in {path}")
     need([g and g.strip() for g in got] == [b"21500"] * 3, f"read {got}")
     return f"{path.split('/')[5]}, 21.5 degrees 3 times"
@@ -1384,7 +1385,7 @@ def linux_dht(r):
     prog.data.update({0: 453, 1: 215})
     r.b.join("uio0", r.of_pi(g))
     r.begin(prog)
-    if root(r, "dtoverlay", "dht11", f"gpiopin={g}") is None:
+    if not overlay(r, f"dht11 gpiopin={g}"):
         raise Skip("this system has no dht11 overlay")
     got = []
     try:
@@ -1398,6 +1399,6 @@ def linux_dht(r):
                 break
             r.port.sleep(2.1)
     finally:
-        root(r, "dtoverlay", "-r", "dht11")
+        r.pi.remove(f"dht11 gpiopin={g}")
     need(got == [(21500, 45300)], f"read {got}")
     return "21.5 degrees, 45.3 percent"

@@ -117,6 +117,29 @@ class Pi:
         self.was = [self.reg[i] for i in range(3)]
         self.files = {}
         self.eye = None
+        self.may("dtparam spi=on", "dtparam i2c_arm=on")
+
+    # ---- overlays, which move pins and buses of this computer
+    def may(self, *more):
+        """overlays our checks may load, all of these go again at our end, but none which somebody else has loaded before"""
+        was = [words for _, words in look.overlays()]
+        self.words = [w for w in (*more, f"w1-gpio gpiopin={self.one}", f"dht11 gpiopin={self.one}") if w not in was]
+
+    def overlay(self, words):
+        """loads one of these unless it is there, gives what dtoverlay said, with 0 as its code if all went well"""
+        was, (name, *params) = look.overlays(), words.split()
+        if words in [w for _, w in was]:
+            return 0, b"there already"
+        said = look.tool(["dtparam", *params] if name == "dtparam" else ["dtoverlay", name, *params], root=True)
+        # a list may show other words for it
+        self.words += [w for n, w in look.overlays() if (n, w) not in was and w not in self.words and set(params) <= set(w.split())]
+        return said
+
+    def remove(self, *words):
+        """our own overlays with these words, a later one first, since each number behind it changes"""
+        for n, w in sorted(look.overlays(), reverse=True):
+            if w in words and w in self.words and not sudo("dtoverlay", "-r", n):
+                raise OSError(f"dtoverlay did not remove {w}, press reset once nobody else works here")
 
     # ---- pins
     def mode(self, g, kind):
@@ -153,6 +176,8 @@ class Pi:
 
     def back(self):
         """pins do again what they did before"""
+        self.close()
+        self.remove(*self.words)
         for i, v in enumerate(self.was):
             self.reg[i] = v
 
@@ -163,9 +188,9 @@ class Pi:
     def enable(self):
         """device files for spi0 and i2c1, which some images hide until told"""
         if not os.path.exists("/dev/spidev0.0"):
-            sudo("dtparam", "spi=on")
+            self.overlay("dtparam spi=on")
         if not os.path.exists("/dev/i2c-1"):
-            sudo("dtparam", "i2c_arm=on")
+            self.overlay("dtparam i2c_arm=on")
         self.open_up(["/dev/spidev0.0", "/dev/spidev0.1", "/dev/i2c-1"])
 
     def open_up(self, files):
@@ -248,7 +273,10 @@ class Pi5(Pi):
     eyes = dict(tx=4, cs=None, mosi=4, sck=3, baud=9600, half=3000)
 
     def __init__(self, name):
-        self.name, self.files, self.latch, self.soft = name, {}, {}, False
+        self.name, self.files, self.latch = name, {}, {}
+        self.i2c_words = f"i2c-gpio bus={self.bus} i2c_gpio_sda={self.sda} i2c_gpio_scl={self.scl}"
+        self.may()
+        self.words.append(self.i2c_words)       # an older run of ours may have left this one
 
     def tool(self, *words):
         code, text = look.tool(["pinctrl", *words], 5)
@@ -277,17 +305,24 @@ class Pi5(Pi):
             self.mode(g, "in")
 
     def enable(self):
-        self.soft = sudo("dtoverlay", "i2c-gpio", f"bus={self.bus}", f"i2c_gpio_sda={self.sda}",
-                         f"i2c_gpio_scl={self.scl}")
+        """its own i2c bus on both pins, by an overlay"""
+        self.overlay(self.i2c_words)
         self.open_up([f"/dev/i2c-{self.bus}"])
 
+    def file(self, path):
+        if path not in self.files:
+            self.enable()
+        return super().file(path)
+
     def release(self):
-        if self.soft:
-            sudo("dtoverlay", "-r", "i2c-gpio")
-        self.soft = False
+        """leaves both pins to another driver"""
+        self.close()
+        self.remove(*[w for w in self.words if w.startswith("i2c-gpio")])
 
     def back(self):
-        self.release()
+        self.close()
+        self.remove(*self.words)
+        self.free()
 
     def watch(self, talk):
         """every change of both pins while talk() runs, with times from its kernel"""
