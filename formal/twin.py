@@ -66,7 +66,7 @@ def hardcaml(folder, text):
         shutil.copy(pathlib.Path(folder, "sram_bb.v"), here)
         pathlib.Path(here, "twin.v").write_text(text)
         net = equal.source(here)
-    net.names = {bit: [ours(name) for name in names] for bit, names in net.names.items()}
+    net.names = collections.defaultdict(list, {bit: [ours(name) for name in names] for bit, names in net.names.items()})
     net.ins = {bit: ours(name) for bit, name in net.ins.items()}
     net.outs = {ours(name): bit for name, bit in net.outs.items()}
     return net
@@ -123,21 +123,23 @@ def compare(gold, twin, slots=16):
     return results, opens
 
 
-def leave_open(net, slots):
-    """gates may also give any level to a memory which is off"""
-    sure, asked = exist(net, slots), {}
-    for name, bit in net.outs.items():
-        ram, _, pin = name.partition(".A_")
-        if pin and not pin.startswith("MEN"):
-            asked[name] = net.add([bit], 0b10), net.outs[f"{ram}.A_MEN[0]"]
-    net.outs |= {name: bit for name, (bit, _) in asked.items()}
+def stand_in(gold, net, slots):
+    """our Hardcaml takes a place our Verilog has in equal.py, and gates may give any level to a memory which is off"""
+    for flop, at in net.flops.items():
+        net.names[at.q] += gold.names[gold.flops[flop].q]  # a layout keeps some of these on its wires
+    sure, told = exist(net, slots), equal.told
 
-    def doubt():
-        Logic.doubt(net, sure)
-        for bit, on in asked.values():
-            net.sure[bit] = net.add([net.sure.get(bit, "1"), on], 0b1000)
+    def paired(*sides):
+        ends = told(*sides)
+        for name, bit in net.outs.items():
+            ram, _, pin = name.partition(".A_")
+            if pin and not pin.startswith("MEN"):
+                net.outs[name] = net.add([bit], 0b10)
+                net.sure[net.outs[name]] = net.add([net.sure.get(bit, "1"), net.outs[f"{ram}.A_MEN[0]"]], 0b1000)
+        return ends
 
-    net.doubt = doubt
+    net.doubt = lambda: Logic.doubt(net, sure)
+    equal.source, equal.told = lambda _: net, paired
 
 
 def count(text):
@@ -147,14 +149,12 @@ def count(text):
 def main(folder, path, *layout):
     text = pathlib.Path(path).read_text()
     slots = count(text)
-    if layout:
-        net = hardcaml(folder, text)
-        leave_open(net, slots)
-        equal.source = lambda _: net  # our Hardcaml takes a place our Verilog has in this proof
-        return equal.main(folder, *layout)
     gold, twin = verilog(folder, slots), hardcaml(folder, text)
     print(slots, "slots,", len(gold.flops), "registers in our Verilog and", len(twin.flops), "in our Hardcaml")
     pair(gold, twin)
+    if layout:
+        stand_in(gold, twin, slots)
+        return equal.main(folder, *layout)
     results, opens = compare(gold, twin, slots)
     if not equal.known(gold, opens, slots):
         stop("no proof that every level is known")
