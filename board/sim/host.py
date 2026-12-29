@@ -110,7 +110,7 @@ def stub(where, name, text):
 def words(where):
     with open(os.path.join(where, "words")) as f:
         got = f.read().splitlines()
-    os.remove(f.name)
+    os.remove(path)
     return got
 
 
