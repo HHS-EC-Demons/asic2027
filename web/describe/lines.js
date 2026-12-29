@@ -378,3 +378,81 @@ class Plain extends Line {
 Object.assign(Plain.prototype, { each: "p: get", out: "p: put" });
 
 // a bit may flip in its middle
+class Halves extends Line {
+  setup() {
+    this.ahead = this.T - half(this.T); // from a middle to next bit
+    this.density = 2 / this.t;
+    this.whole(this.T, this.t, this.t / 2);
+    this.whole(this.ahead, this.t / 2, this.t / 2);
+  }
+
+  room() {
+    return this.t * (0.15 - 0.75 * this.s.error) - 0.5;
+  }
+
+  ready() {
+    this.b.set("p", round(this.t * 0.75));
+    this.b.set("q", round(this.t / 2));
+  }
+
+  delays() {
+    this.b.set("p", this.ahead);
+    this.b.set("q", half(this.T));
+  }
+}
+Object.assign(Halves.prototype, { level: 0.5, ends: true });
+
+class Manchester extends Halves {
+  setup() {
+    super.setup();
+    const rise = this.s.kind === "rise";
+    this.out = rise ? "p: putn ; q: put" : "p: put ; q: putn";
+    this.tail = this.t / 2;
+    this.want = rise;
+    // a first bit which starts at level rest shows no edge before its middle
+    if ((this.s.lead[0] === 1) === (this.s.rest !== rise)) this.late = this.t / 2;
+  }
+
+  lead() {
+    const { b } = this, bits = this.s.lead;
+    b.mode(...this.rx(["limit"]));
+    b.set("q", round(this.t / 2));
+    if (!this.late) {
+      b.set("p", round(this.t / 4));
+      b.hear("do 1 { p: ; edge: get }", this.t / 2);
+      this.heard(1);
+      b.must("y", bits[0]);
+    }
+    this.expect(bits.slice(1));
+  }
+}
+Object.assign(Manchester.prototype, { each: "p: ; edge: get" });
+
+class Biphase extends Halves {
+  setup() {
+    super.setup();
+    this.turned = this.s.kind === "0";
+    this.out = "p: dflip ; q: putn";
+    this.tail = this.t / 4;
+    this.want = this.low;
+  }
+
+  nrz() {
+    return ["nrzi"];
+  }
+
+  tx() {
+    return [this.lsb, "nrzi"];
+  }
+
+  lead() {
+    const { b } = this, bits = this.s.lead;
+    b.mode(...this.rx(["nrzi", "limit"]));
+    this.ready();
+    b.hear("do 1 { p: get }", this.t);
+    this.heard(1);
+    b.must("y", bits[0]);
+    this.expect(bits.slice(1));
+  }
+}
+Object.assign(Biphase.prototype, { each: "edge: ; p: get" });
