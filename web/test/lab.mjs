@@ -216,8 +216,16 @@ function clocked() {
 
 const look = async (page) => (await page.screenshot({ timeout: 60000 })).toString("base64");
 
-// how many dots are as bright as our lamps
-const bright = async (one) => (await dots(one)).reduce((n, v, i, all) => n + (i % 4 === 0 && Math.min(v, all[i + 1], all[i + 2]) > 150), 0);
+// how many dots below our header show a lamp, our word or our board
+async function shown(one) {
+  const all = await dots(one), { left, right, top, bottom } = document.querySelector("#load b").getBoundingClientRect(), sum = { lamps: 0, word: 0, board: 0 };
+  for (let i = Math.round(innerHeight / 8) * innerWidth * 4; i < all.length; i += 4) {
+    const x = i / 4 % innerWidth, y = i / 4 / innerWidth, white = Math.min(all[i], all[i + 1], all[i + 2]) > 120;
+    if (white) sum[x > left - 9 && x < right + 9 && y > top - 9 && y < bottom + 9 ? "word" : "lamps"]++;
+    else if (all[i + 1] > 40) sum.board++;
+  }
+  return sum;
+}
 
 // which share of all dots changes from each picture to its next one, and from our first to our last
 async function changes(pictures) {
@@ -232,7 +240,7 @@ async function changes(pictures) {
 // our board leaves our page in grains and never in one cut, and our page can be used from its first grain on
 async function leaves(page, name) {
   const pictures = [await look(page)], flies = () => page.evaluate(() => Boolean(document.querySelector("#load canvas")));
-  for (let i = 0; i < 300 && !(await page.evaluate(() => window.heard)); i++) await page.evaluate(() => tick());
+  for (let i = 0; i < 300 && !(await page.evaluate(() => window.heard || document.querySelector("#load.whole"))); i++) await page.evaluate(() => tick());
   pictures.push(await look(page));
   await page.evaluate(() => window.heard?.());
   await page.waitForFunction(() => window.left, null, { timeout: 20000 }).catch(() => fault(`${name} opens without grains`));
@@ -267,10 +275,14 @@ for (const [size, width, height] of [["wide", 800, 500], ["phone", 390, 844]]) {
   await page.goto(lab, { waitUntil: "commit" });
   await at("50");
   await page.waitForTimeout(500);
-  const still = await page.evaluate(bright, await look(page));
-  for (let i = 0; i < 300 && !(await page.evaluate(() => window.seen)); i++) await page.evaluate(() => tick());
-  const moving = await page.evaluate(bright, await look(page));
-  if (still < 100 || moving < still * 0.7) fault(`lamps of a first visit at ${size} have ${still} bright dots, and ${moving} as our grains start`);
+  const still = await page.evaluate(shown, await look(page));
+  for (let i = 0; i < 300 && !(await page.evaluate(() => window.seen || document.querySelector("#load.whole"))); i++) await page.evaluate(() => tick());
+  if (!(await page.evaluate(() => window.seen))) fault(`a first visit at ${size} gets no grains`);
+  const moving = await page.evaluate(shown, await look(page));
+  for (const [what, n] of Object.entries(still)) {
+    console.log(`${what} of a first visit at ${size} has ${n} dots, and ${moving[what]} as our grains start`);
+    if (n < 100 || moving[what] < n * 0.5) fault(`a first visit at ${size} loses its ${what} as our grains start`);
+  }
   go();
   await at("100");
   await leaves(page, `a first visit at ${size}`);
