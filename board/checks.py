@@ -36,10 +36,10 @@ import look  # noqa: E402
 # programs this script loads, each with its constants that hold a time, given for 60 mhz
 PROGRAMS = {
     "uart_tx": [], "uart_rx": [], "uart_any_tx": [], "uart_any_rx": [], "uart_guess": [],
-    "spi_ctrl": [], "spi_regs": [], "i2c_regs": [], "i2c_eeprom": [], "mdio_ctrl": [],
+    "spi_ctrl": [], "spi_regs": [], "i2c_regs": ["STILL"], "i2c_eeprom": ["STILL"], "mdio_ctrl": [],
     "flash_guess": [], "flash_plain": [], "identify": [], "nine": [], "probe": [], "number": [],
     "jtag_tap": [], "swd_target": [],
-    "ds18b20": ["SAMPLE", "ANSWER", "LONG"],
+    "ds18b20": ["SAMPLE", "ANSWER", "LONG", "STILL"],
     "dht22_sensor": ["START", "WAIT", "ANSWER", "LOW", "ZERO", "ONE"],
     "usb_kbd": ["BIT"], "ps2_host": ["HOLD"],
 }
@@ -212,6 +212,15 @@ class Run:
         self.log("miss, data words from 128", b.read(128, 16))
         self.log("miss, tape", *[f"{w or 0:04x}" for w in b.read(0x200, self.few(512, 32))])
         self.log("miss, clocks and levels", trace(b.recorded(self.few(4096, 64))))
+
+    def pulses(self, *wires):
+        """pulses of at most 50 ns on wires uio of our chip among all changes since record(), as a slow wire gives"""
+        rec, most, out = self.b.recorded(self.few(4096, 256)), self.b.khz // 20000, []
+        for w in wires:
+            at = [t for (t, v), (_, was) in zip(rec[1:], rec) if (v ^ was) >> w & 1]
+            out.append(sum(b - a <= most for a, b in zip(at, at[1:])))
+        self.log("pulses of at most 50 ns", *[f"{n} on uio{w}" for w, n in zip(wires, out)], "among", len(rec), "changes")
+        return sum(out)
 
     def lamps(self, n):
         """a number in binary on four lamps, long enough for a camera above a public board, then all are dark"""
@@ -786,7 +795,10 @@ def i2c(r):
     held, wrong = {}, 0
     nobody = r.pi.i2c(0x51, b"\0", 1)
     need(nobody is None, "an answer came at address 0x51, where nobody lives")
-    for _ in range(r.few(100, 10)):
+    n, short = r.few(100, 10), 0
+    for i in range(1, n + 1):
+        if i % 20 == 1:
+            r.b.record()        # so a miss comes with its own levels
         reg, v = r.rnd.randrange(16), r.rnd.randrange(256)
         ok = r.pi.i2c(0x50, bytes([reg, v])) is not None
         held[reg] = v
@@ -794,11 +806,13 @@ def i2c(r):
         got = r.pi.i2c(0x50, bytes([look]), 1)
         wrong += not ok or got != [bytes([held[look]])]
         r.log("i2c write", reg, v, ok, "read", look, got and got[0].hex(), "held", held[look])
-    need(not wrong, f"{wrong} wrong")
-    return f"0 of {r.few(100, 10)} wrong at {r.pi.khz} kHz"
+        if i % 20 == 0 or i == n:
+            short += r.pulses(2, 3)
+            need(not wrong, f"{wrong} of {i} wrong")
+    return f"0 of {n} wrong at {r.pi.khz} kHz, {short} pulses of at most 50 ns had no effect"
 
 
-@check("eeprom", "Raspberry Pi writes a random image into i2c_eeprom in pages of 8 bytes, and reads all of it back", pi=True)
+@check("eeprom", "Raspberry Pi writes a random image into i2c_eeprom in pages of 8 bytes, and reads all of it back in two halves", pi=True)
 def eeprom(r):
     r.fresh()
     r.begin(r.build("i2c_eeprom", BUSY=max(1, round(5 * r.b.khz / 60000)) if r.real else 1))
@@ -812,15 +826,20 @@ def eeprom(r):
             polls += 1
         else:
             raise Fail(f"no answer for a page at {at}")
-    for _ in range(100):
-        got = r.pi.i2c(0x50, b"\0", size)
-        if got is not None:
-            break
-        polls += 1
-    r.log("eeprom sent", image.hex(), "got", got and got[0].hex(), "busy polls", polls)
-    need(got == [image], "image differs")
+    short = 0
+    for at in (0, size // 2):
+        r.b.record()
+        for _ in range(100):
+            got = r.pi.i2c(0x50, bytes([at]), size // 2)
+            if got is not None:
+                break
+            polls += 1
+        want = image[at:at + size // 2]
+        r.log("eeprom from", at, "sent", want.hex(), "got", got and got[0].hex(), "busy polls", polls)
+        short += r.pulses(2, 3)
+        need(got == [want], f"image differs in its half from {at}")
     need(polls > 0, "never busy, so pages were not written as a real part does")
-    return f"{size} bytes equal, busy {polls} times"
+    return f"{size} bytes equal, busy {polls} times, {short} pulses of at most 50 ns had no effect"
 
 
 @check("spi", "Raspberry Pi's own SPI controller writes and reads random registers of spi_regs at 4 rates up to 1 MHz, none wrong", pi=True)
@@ -1425,11 +1444,14 @@ def linux_eeprom(r):
         path = soon(r, f"/sys/bus/i2c/devices/{r.pi.bus}-0050/eeprom", 3)
         need(path, "at24 found no part")
         need(root(r, "dd", f"of={path}", "bs=32", "seek=2", data=data) is not None, "at24 could not write")
+        r.b.record()
         got = root(r, "cat", path)
+        short = r.pulses(2, 3)
     finally:
         root(r, "sh", "-c", f"echo 0x50 > {bus}/delete_device")
+    r.log("at24 sent", data.hex(), "got", got and got[64:96].hex())
     need(got and len(got) == 256 and got[64:96] == data, "bytes differ")
-    return "32 bytes equal"
+    return f"32 bytes equal, {short} pulses of at most 50 ns had no effect"
 
 
 @check("linux-1wire", "stock Linux driver w1_therm finds ds18b20 by its number and reads 21.5 degrees", pi=True, real=True)
@@ -1458,12 +1480,16 @@ def linux_onewire(r):
         r.pi.pull(g)
         path = soon(r, "/sys/bus/w1/devices/28-*/temperature", 25)
         need(path, "w1_therm found no part")
-        got = [root(r, "cat", path) for _ in range(3)]
+        got, short = [], 0
+        for _ in range(3):
+            r.b.record()
+            got.append(root(r, "cat", path))
+            short += r.pulses(0)
     finally:
         r.pi.remove(f"w1-gpio gpiopin={g}")
     need("0000b4c5d6e7" in path, f"number in {path}")
     need([g and g.strip() for g in got] == [b"21500"] * 3, f"read {got}")
-    return f"{path.split('/')[5]}, 21.5 degrees 3 times"
+    return f"{path.split('/')[5]}, 21.5 degrees 3 times, {short} pulses of at most 50 ns had no effect"
 
 
 @check("linux-dht", "stock Linux driver dht11 reads 21.5 degrees and 45.3 percent from dht22_sensor within 10 tries, and never another value", pi=True, real=True)
