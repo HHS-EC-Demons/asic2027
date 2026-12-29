@@ -12,6 +12,8 @@ from chip import fresh, program
 from test_nine import NAMES, RATES, run_of
 
 TEXT = b"temperature 21.5 C, pressure 1013 hPa, humidity 44 percent, door closed, battery 3.71 V\r\n"
+BOARD = [73, 123, 103, 185, 151, 177, 230, 220, 13, 229, 184, 131, 123, 31, 38, 36, 108, 73, 127, 145,
+         185, 84, 22, 239, 88, 200, 71, 92, 62, 154, 149, 66, 249, 126, 51, 220, 190, 14, 6, 130]
 
 
 def fixed(r, at):
@@ -20,12 +22,12 @@ def fixed(r, at):
     return v & ~(1 << at) & 255 | 1 << at + 1 & 255 if at >= 0 else v | 1
 
 
-async def listen(dut, letters, flip, late, pause):
+async def listen(dut, letters, flip, late, pause, baud=1000000):
     """letters gives bytes, and pause is how many come without a rest"""
     c = await fresh(dut)
     await c.load(program("nine"))
     await c.frame(10, addr=2, words=[0x4CD1, 0])
-    wire, baud, said = 1 + flip, 1000000, []
+    wire, said = 1 + flip, []
     c.set_uio(wire, 1 ^ flip)
 
     async def talk():
@@ -64,3 +66,9 @@ async def two_bits(dut, at, flip, late):
     """no wrong name comes in 300 bytes without a pause, then a right one"""
     r = random.Random(f"{at}{flip}{late}")
     await listen(dut, (fixed(r, at) for _ in itertools.count()), flip, late, 300)
+
+
+@cocotb.test()
+async def random_bytes(dut):
+    """40 bytes a computer sent to a real board, whose first 26 came out upside down"""
+    await listen(dut, itertools.cycle(BOARD), 0, False, 40, 230400)
