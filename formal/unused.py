@@ -97,6 +97,7 @@ def matters(w, slots):
     copied = both(x_v, x_copy)
     for i in range(25):
         out[f"{core}x_insn[{i}]"] = of_thread if 3 <= i < 21 else some(of_thread, copied)
+    out[core + "x_insn[26]"] = both(x_v, some(off(x_host), x_copy))     # a host's or with 0 could be an xor
     halves = among(core + "x_insn", 3, [1, 2]), among(core + "x_insn", 3, [7])
     count = some(*(b(f"{core}x_b[{i}]") for i in STUFF))        # of ones, goes with a mode which stuffs
     for i in range(16):
@@ -240,8 +241,8 @@ class Rules:
         self.usual, self.stays = usual(now, slots), usual(after, slots)
         # a changed chip may hold other levels here while these do not matter
         self.own, agree = {}, []
-        for i in range(4):
-            flop = self.home[f"u_core.last_tid[{i}]"]
+        for name in (*(f"u_core.last_tid[{i}]" for i in range(4)), "u_core.x_insn[26]"):
+            flop = self.home[name]
             self.own[flop] = f"twin.{flop}.now"
             net.last += 1
             net.free[net.last] = self.own[flop], 0
@@ -287,8 +288,6 @@ class Rules:
             for n in none:
                 out[n] &= ~out[fill]
         out[at(BEGUN)] = EVERY
-        for flop, name in self.own.items():
-            out[name] = out[f"{flop}.now"]
         on, live, marked = (at(f"{c}u_tape.{n}") for n in ("on", "live", "marked"))
         out[live] |= EVERY & ~out[on]
         out[marked] &= out[on]
@@ -311,7 +310,7 @@ class Rules:
             bit = at(f"{c}x_insn[{21 + i}]")
             goes = sum(is_pair[n] for n, dst in enumerate(PAIRS) if dst >> i & 1)
             out[bit] = out[bit] & ~out[x_copy] | goes & out[x_copy]
-        return out
+        return out | {name: out[f"{flop}.now"] for flop, name in self.own.items()}
 
 
 def shapes(net, seen):
