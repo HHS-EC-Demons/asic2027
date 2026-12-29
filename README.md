@@ -4,17 +4,19 @@ A protocol chip which names an unknown wire by guessing, built for Tiny Tapeout 
 
 ![Eight copies of one thread each try one rate on a message, seven end and one is left with every letter](docs/rates.svg)
 
-One thread splits into up to 14 copies, and each copy holds one guess about a protocol, a wire or a rate. Hardware removes a copy within one clock once a wire proves a guess false, and no copy can change a pin while a rival is left.
+One thread splits into up to 14 copies, and each copy holds one guess about a protocol, a wire or a rate. Hardware removes a copy within one clock once a wire proves a guess false, and a copy with rivals never reaches a pin.
 
 | We tried | We saw |
 |---|---|
+| 33 protocols we had no program for, with our source frozen | 33 of 33 work, `docs/protocols.md` |
+| 1,000 protocols drawn by a public lottery | 947 work in both roles, 50 stop at a timing limit, 3 are wrong, `docs/invented.md` |
 | UART, SPI, I2C, USB, Ethernet, JTAG, SWD, PS/2 and CAN on four wires in any order, with name, wires and rate unknown | one program names all nine, `programs/nine.s` |
 | A silent debug port, flash and sensor on eight wires in random order | one program talks to all three and names each wire, `programs/probe.s` |
-| 33 protocols we had no program for, with our source frozen | 33 of 33 work, `docs/protocols.md` |
 | Low speed USB and 10BASE-T Ethernet on chip | a keyboard, a host and a node which answers ping |
-| An SPI flash with six answers prepared before a command ends | 11.49 MHz, against 2.84 MHz with one thread |
-| A proof on whether a wrong guess can reach a pin | never, for a run of any length with 4 slots |
-| Tiny Tapeout flow and precheck | pass at 60 MHz |
+| An SPI flash with answers prepared before a command ends | 11.49 MHz, against 2.84 MHz with one thread |
+| A proof for a run of any length with 4 threads | a copy with rivals never reaches a pin |
+| Tiny Tapeout flow and precheck | pass at 60 MHz with 14 threads |
+| Circuits for three FPGA boards, read back from finished bitstreams and played in simulation | 26 of 30 checks pass, 4 need a real Raspberry Pi, and no board has run yet, `docs/board.md` |
 
 Hide a signal from this chip in your browser at https://asic2027.netlify.app/lab.html, or read about [architecture](docs/architecture.md), [instructions](docs/isa.md), our [assembler](docs/assembler.md) and [protocols](docs/protocols.md).
 
@@ -29,6 +31,7 @@ pip install -r test/requirements.txt
 
 ```
 python3 tools/asm.py programs/uart_tx.s                      # assemble a program
+python3 tools/describe.py invented/probe.txt controller      # ten lines become a program
 cd test && make -B                                           # basic tests
 cd test && make -B COCOTB_TEST_MODULES=test_identify         # name unknown devices
 cd test && make -B COCOTB_TEST_MODULES=test_nine             # name nine protocols

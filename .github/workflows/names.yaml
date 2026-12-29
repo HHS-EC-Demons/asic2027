@@ -1,0 +1,66 @@
+name: names
+
+# hides drawn protocols which our chip has to name, a change of invented/names starts this
+on:
+  push:
+    branches: [invented]
+    paths:
+      - invented/names
+      - .github/workflows/names.yaml
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: invented/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench
+          path: invented/obj/bench
+
+  hide:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: bench
+          path: invented/obj
+      - run: |
+          chmod +x invented/obj/bench
+          python3 -u invented/name.py hide $(cat invented/names) --part ${{ matrix.part }}/8 --out names${{ matrix.part }}.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: names${{ matrix.part }}
+          path: names*.json
+
+  table:
+    needs: hide
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: names*
+          merge-multiple: true
+      - run: |
+          cat names*.json > all.json
+          python3 invented/name.py table all.json --csv names.csv > table.md
+          cat table.md names.csv
+          head -c 60000 table.md >> $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: all
+          path: |
+            all.json
+            names.csv

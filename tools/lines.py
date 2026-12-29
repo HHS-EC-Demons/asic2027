@@ -1,0 +1,739 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""line codes of describe.py, how bits of each go out and come in on our chip"""
+
+from itertools import groupby
+from math import ceil
+
+CLK = 60_000_000
+LONGEST = 65000         # clocks one delay may last, longer waits are cut in parts
+WINDOW = 60000          # and in parts of this where our chip counts bits
+
+
+class Limit(Exception):
+    """a protocol our program cannot run, with a reason"""
+
+
+def delay(clocks, what):
+    if clocks > LONGEST:
+        raise Limit(f"too slow, {what} lasts {clocks:.0f} clocks and one delay of our chip ends at {LONGEST}")
+    return max(2, round(clocks))
+
+
+def chunks(n, most=16):
+    return [most] * (n // most) + [n % most] * (n % most > 0)
+
+
+def pack(bits, low_first):
+    """bits in order of time as a number"""
+    return sum(b << (i if low_first else len(bits) - 1 - i) for i, b in enumerate(bits))
+
+
+class Line:
+    """a line code, b collects lines of a program"""
+
+    first = "edge"          # event which starts a frame, or None if a first bit catches it
+    level = 1               # shortest level in bits
+    late = 0                # clocks from start of a frame to its first edge
+    uneven = False          # a last bit may be longer or shorter
+    want = 0                # inv_in while bits come in
+    turned = False          # io holds inverted bits, both ways
+    ends = False            # a pause ends a broken frame
+
+    def __init__(self, b, s, hear, talk):
+        self.b, self.s, self.hear_on, self.talk_on = b, s, hear, talk
+        self.t = CLK / s.rate
+        self.T = delay(self.t, "a bit")
+        self.low = not s.rest
+        self.rest, self.mark = ("d0", "d1") if self.low else ("d1", "d0")
+        self.lsb = "lsb" if s.low_first else ""
+        self.watch = hear       # shows whether a line rests
+        self.setup()
+
+    def setup(self):
+        """times of a code"""
+
+    def whole(self, ours, wanted, unit):
+        """our chip counts whole clocks, a receiver stands a tenth of a unit and its clock error"""
+        off, most = abs(ours - wanted), 0.1 * unit + self.s.error * wanted
+        if off > most:
+            raise Limit(f"too fast, a level of {wanted:.2f} clocks lasts {ours} on our chip, "
+                        f"which counts whole ones, and may be off by {most:.2f}")
+
+    def drift(self, bits, whole):
+        """how far a sample moves in bits without a level change"""
+        off = bits * self.t * self.s.error + whole * abs(self.T - self.t)
+        if off > 0.3 * self.t:
+            raise Limit(f"a clock error of {self.s.error * 100:.2f} percent moves a sample "
+                        f"{off / self.t:.2f} bits in {bits + 0.5:.0f} bits without a level change")
+        return 0.3 * self.t - off
+
+    def still(self):
+        """bits a frame may stay at rest, within and at its end, 0 if nobody knows"""
+        return 1, 1
+
+    # ---- hearing ----
+    def rx(self, *more, want=None):
+        """mode while hearing, a line at rest looks high on ck"""
+        want = self.want if want is None else want
+        return self.lsb, "inv_in" if want else "", "inv_ck" if self.low else "", *more, "tape"
+
+    def nrz(self):
+        return ()
+
+    def quiet(self, bits, live=False):
+        """line stays at rest so long, else this starts over at h, `live` looks at pads and not at tape"""
+        b, clocks = self.b, bits * self.t
+        watch = self.watch.replace("tape", "uio") if live else self.watch
+        b.wire(**{"in": watch, "ck": watch})
+        b.mode(*[m for m in self.rx(*self.nrz(), want=self.low) if m != "tape" or not live])
+        once = min(round(clocks), WINDOW)
+        b.set("p", once)
+        b.hear("do 1 { now: ; high: }", once, quiet=True)
+        left = clocks - once
+        if left > 1:
+            n = ceil(left / min(0.4 * self.level * self.t, WINDOW))
+            b.set("p", round(left / n))
+            for k in chunks(n):
+                b.hear(f"do {k} {{ p: is1 }}", left * k / n, quiet=True)
+
+    def settle(self):
+        """a differential code counts from level rest"""
+        if self.nrz():
+            self.b.hear("do 1 { now: get }", 1)
+            self.b.op("mov y, io")
+
+    def speed(self):
+        """clocks of a line our chip may play per clock while it catches up"""
+        room = self.room()
+        for s in (8, 4, 2, 1):
+            if s + 1 <= room:
+                return s
+        raise Limit(f"too fast, a sample stands {max(room, 0):.1f} clocks from a level change and our program needs 2")
+
+    def number(self, value, n):
+        """a constant as io holds it"""
+        return value ^ ((1 << n) - 1 if self.turned else 0)
+
+    def heard(self, n):
+        """moves n bits from io to y"""
+        self.b.op("mov y, io")
+        if self.turned:
+            self.b.op(f"xor y, {(1 << n) - 1}")
+
+    def edge(self, kind, window, act, clocks):
+        """an edge which has to come within a window, and one delay may be too short for that"""
+        b = self.b
+        n = self.parts(window) if window else 1
+        if window:
+            b.set("q", ceil(window / n))
+        if n > 1:
+            got = b.name("got")
+            for _ in range(n - 1):
+                more = b.name("more")
+                b.op(f"mov h, {more}")
+                b.hear(f"do 1 {{ {kind}: {act}}}", 1)
+                b.op(f"jmp {got}")
+                b.lines.append(f"{more}:")
+            b.op(f"mov h, {b.handler}")
+        b.hear(f"do 1 {{ {kind}: {act}}}", clocks)
+        if n > 1:
+            b.lines.append(f"{got}:")
+            b.op(f"mov h, {b.handler}")
+
+    def due(self):
+        """clocks after a last event when a next edge should come"""
+        return ()
+
+    def parts(self, window):
+        """a window falls into delays, and no edge should come as one delay follows another"""
+        n = ceil(window / LONGEST)
+
+        def room(n):
+            return min((abs(k * window / n - at) for k in range(1, n) for at in self.due()), default=self.t)
+        return next((k for k in range(n, n + 8) if room(k) > 0.2 * self.t), n)
+
+    def slowly(self, n, kind, window, sample, clocks):
+        """y gets n bits one by one, its highest bit in use counts"""
+        b = self.b
+
+        def one():
+            self.edge(kind, window, "" if sample else "get ", clocks)
+            if sample:
+                k = ceil(sample / LONGEST)
+                b.set("p", round(sample / k))
+                for c in chunks(k - 1):
+                    b.hear(f"do {c} {{ p: }}", 1)
+                b.hear("do 1 { p: get }", 1)
+            b.op("shl y, 1", "or y, io")
+        b.op("mov y, 1")
+        top, outer = b.name("bit"), b.path
+        b.path = []
+        b.lose("p", "q")
+        b.lines.append(f"{top}:")
+        one()
+        b.op(f"bclr y, {min(n, 15)}, {top}")
+        b.path = outer + b.path * min(n, 15)
+        if n == 16:
+            one()
+        else:
+            b.op(f"and y, {(1 << n) - 1}")
+        if self.s.low_first:
+            b.op(f"rev y, y, {n}")
+
+    def ready(self):
+        """delays while bits come in"""
+
+    def hear(self, n):
+        self.ready()
+        self.b.hear(f"do {n} {{ {self.each} }}", n * self.t)
+        self.heard(n)
+
+    def expect(self, bits):
+        """bits of a lead, first one first"""
+        for at in range(0, len(bits), 16):
+            part = bits[at:at + 16]
+            self.hear(len(part))
+            self.b.must("y", pack(part, self.s.low_first))
+
+    def lead(self, window):
+        """what stands before a first field, `window` is None or most clocks until a first bit"""
+
+    def body(self):
+        """after a lead"""
+
+    def settled(self):
+        """after a first field"""
+
+    def finish(self):
+        """after a last bit, no edge moves a later event"""
+        self.b.mode(*self.rx())
+
+    # ---- talking ----
+    def tx(self):
+        return (self.lsb,)
+
+    def begin(self, clocks, drive=True):
+        """first bit starts so many clocks after last event"""
+        b = self.b
+        b.wire(out=self.talk_on)
+        b.mode(*self.tx())
+        b.path.append(("leave",))
+        b.pause(clocks - self.lead_in(), self.rest if drive else "")
+        self.delays()
+        if self.lead_in() > self.ahead:
+            b.drive("do 1 { p: }", self.ahead)
+
+    def lead_in(self):
+        """clocks from an end of a pause to a first bit, delays and bits may need a step each"""
+        return self.ahead * (1 + (0 < self.ahead < 17))
+
+    def delays(self):
+        self.b.set("p", self.T)
+        self.b.set("q", max(2, self.T // 2))
+
+    def say(self, n, load):
+        load("io")
+        self.b.drive(f"do {n} {{ {self.out} }}", self.ahead, clocks=n * self.t)
+
+    def say_lead(self):
+        bits = self.s.lead
+        for at in range(0, len(bits), 16):
+            part = bits[at:at + 16]
+            v = self.number(pack(part, self.s.low_first), len(part))
+            self.say(len(part), lambda reg, v=v: self.b.op(f"mov {reg}, {v}"))
+
+    def say_body(self):
+        """after a lead"""
+
+    def end(self, release):
+        """back to rest, returns clocks from end of a last bit to last event, below 0 if that comes first"""
+        self.delays()
+        if release:
+            self.b.drive(f"do 1 {{ p: {self.rest} ; q: dz }}", self.ahead)
+            return max(2, self.T // 2)
+        self.b.drive(f"do 1 {{ p: {self.rest} }}", self.ahead)
+        return 0
+
+
+class Plain(Line):
+    """level of a line is a bit, or whether it flips is"""
+
+    each, out = "p: get", "p: put"
+
+    def setup(self):
+        super().setup()
+        self.flips = self.s.code == "flip"
+        self.turned = self.flips and self.s.kind == "1"
+        self.want = self.flips and self.low
+        self.ahead = self.T
+        self.tail = self.t / 2
+        self.density = 1 / self.t
+        run = self.longest()
+        self.whole(run * self.T, run * self.t, self.t)
+
+    def nrz(self):
+        return ("nrzi",) if self.flips else ()
+
+    def still(self):
+        s = self.s
+        if s.stuff and (s.stuff[1] == "equal" or self.flips):
+            return (s.stuff[0] + self.flips,) * 2
+        return 0, max(self.b.length(s.send), self.b.length(s.reply))
+
+    def runs(self):
+        """bits each level of a lead lasts"""
+        level, levels = 0, []
+        for b in self.s.lead:
+            level = level ^ (b == int(self.s.kind)) if self.flips else b
+            levels.append(level)
+        return [len(list(g)) for _, g in groupby(levels)]
+
+    def longest(self):
+        """bits a level may last, and one at end of a lead goes on, since stuffing counts from a next bit"""
+        runs, (within, most) = self.runs(), self.still()
+        return max(*runs, runs[-1] + (self.s.stuff[0] if within else most))
+
+    def room(self):
+        run = self.longest()
+        return self.drift(run - 0.5, run - 1)
+
+    def stuffing(self):
+        n, kind = self.s.stuff
+        if n > 7:
+            raise Limit(f"our chip stuffs after 1 to 7 bits, not after {n}")
+        if kind != "equal" and (kind == "zeros") != self.turned:
+            raise Limit(f"our program stuffs after ones, or after zeros in code flip 1, not after {kind} here")
+        return f"stuff={n}", "same" if kind == "equal" else ""
+
+    def ready(self):
+        self.b.set("p", self.T)
+        self.b.set("q", max(2, round(self.t / 2)))
+
+    def lead(self, window):
+        b = self.b
+        b.mode(*self.rx(*self.nrz(), "sync"))
+        self.ready()
+        b.hear("do 1 { q: get }", self.t)
+        b.op("mov y, io")
+        self.expect(self.s.lead[1:])
+
+    def body(self):
+        if self.s.stuff:
+            self.b.mode(*self.rx(*self.nrz(), "sync", *self.stuffing()))
+
+    def tx(self):
+        return self.lsb, *self.nrz()
+
+    def say_body(self):
+        if self.s.stuff:
+            self.b.mode(*self.tx(), *self.stuffing())
+
+
+class Halves(Line):
+    """a bit may flip in its middle"""
+
+    level = 0.5
+    ends = True
+
+    def setup(self):
+        super().setup()
+        self.ahead = self.T - self.T // 2       # from a middle to next bit
+        self.density = 2 / self.t
+        self.whole(self.T, self.t, self.t / 2)
+        self.whole(self.ahead, self.t / 2, self.t / 2)
+
+    def room(self):
+        return self.t * (0.15 - 0.75 * self.s.error) - 0.5
+
+    def ready(self):
+        self.b.set("p", round(self.t * 0.75))
+        self.b.set("q", round(self.t / 2))
+
+    def delays(self):
+        self.b.set("p", self.ahead)
+        self.b.set("q", self.T // 2)
+
+
+class Manchester(Halves):
+    each = "p: ; edge: get"
+
+    def setup(self):
+        super().setup()
+        rise = self.s.kind == "rise"
+        self.out = "p: putn ; q: put" if rise else "p: put ; q: putn"
+        self.tail = self.t / 2
+        self.want = rise
+        # a first bit which starts at level rest shows no edge before its middle
+        if (self.s.lead[0] == 1) == (self.s.rest != rise):
+            self.late = self.t / 2
+
+    def lead(self, window):
+        b, bits = self.b, self.s.lead
+        b.mode(*self.rx("limit"))
+        b.set("q", round(self.t / 2))
+        if not self.late:
+            b.set("p", round(self.t / 4))
+            b.hear("do 1 { p: ; edge: get }", self.t / 2)
+            self.heard(1)
+            b.must("y", bits[0])
+        self.expect(bits[1:])
+
+
+class Biphase(Halves):
+    each = "edge: ; p: get"
+
+    def setup(self):
+        super().setup()
+        self.turned = self.s.kind == "0"
+        self.out = "p: dflip ; q: putn"
+        self.tail = self.t / 4
+        self.want = self.low
+
+    def nrz(self):
+        return ("nrzi",)
+
+    def tx(self):
+        return self.lsb, "nrzi"
+
+    def lead(self, window):
+        b, bits = self.b, self.s.lead
+        b.mode(*self.rx("nrzi", "limit"))
+        self.ready()
+        b.hear("do 1 { p: get }", self.t)
+        self.heard(1)
+        b.must("y", bits[0])
+        self.expect(bits[1:])
+
+
+class Uart(Line):
+    first = None
+    ends = True
+
+    def setup(self):
+        super().setup()
+        self.ahead = self.T
+        self.want = self.low
+        self.tail = (self.s.stop - 0.5) * self.t
+        self.density = 1 / self.t
+        self.out = "p: putn" if self.low else "p: put"
+        self.pause = (self.s.stop + 1) * self.t
+        run = self.still()[1]
+        self.whole(run * self.T, run * self.t, self.t)
+
+    def still(self):
+        return (self.s.char + (self.s.parity is not None) + self.s.stop,) * 2
+
+    def room(self):
+        n = self.s.char + (self.s.parity is not None)
+        return self.drift(n + 1.5, n + 1)
+
+    def due(self):
+        return ((self.s.stop - 0.5) * self.t,)
+
+    def lead(self, window):
+        self.window = max(window, self.pause) if window else None
+        self.b.mode(*self.rx("limit" if window else ""))
+
+    def settled(self):
+        self.b.mode(*self.rx("limit"))
+        self.window = self.pause
+
+    def hear(self, n):
+        b = self.b
+        b.set("p", self.T)
+        self.edge("fall", self.window, "", (self.s.stop - 0.5) * self.t)
+        b.set("q", max(2, round(self.t / 2)))
+        b.hear("do 1 { q: is0 }", self.t / 2)
+        b.hear(f"do {n} {{ p: get }}", n * self.t)
+        b.hear("do 1 { p: is1 }", self.t)
+        self.heard(n)
+
+    def say(self, n, load):
+        b = self.b
+        b.drive(f"do 1 {{ p: {self.mark} }}", self.T)
+        load("io")
+        b.drive(f"do {n} {{ {self.out} }}", self.T, clocks=n * self.t)
+        b.drive(f"do {self.s.stop} {{ p: {self.rest} }}", self.T)
+
+    def end(self, release):
+        if release:
+            self.b.drive("do 1 { p: dz }", self.T)
+            return 0
+        return -self.T
+
+
+class Pulse(Line):
+    """a mark and a space for each bit, one of which tells it"""
+
+    ends = True
+
+    def setup(self):
+        s, t = self.s, self.t
+        m0, s0, m1, s1 = s.pulse
+        if m0 == m1 and s0 == s1:
+            raise Limit("a 0 and a 1 look alike")
+        self.first = "fall" if s.lead else None
+        self.level = min(m0, s0, m1, s1, s.stop or m0, *s.lead)
+        self.by_mark = m0 != m1
+        if not self.by_mark and not s.stop:
+            raise Limit("a last space has no end, so code pulse needs stop and a mark")
+        # a sample stands between both lengths, and before what follows a shorter one ends
+        a, c = sorted((m0, m1) if self.by_mark else (s0, s1))
+        after = (s0 if m0 < m1 else s1) if self.by_mark else min(m0, s.stop)
+        self.near = min(c - a, after) / 2
+        self.sample = round((a + self.near) * t)
+        longer = m1 > m0 if self.by_mark else s1 > s0
+        self.want = (self.low if self.by_mark else s.rest) != longer
+        self.edge_on = "fall" if self.by_mark else "rise"
+        self.each = f"{self.edge_on}: ; p: get"
+        self.sends = [round(k * t) for k in s.pulse]
+        most = max(m0 + s0, m1 + s1) if self.by_mark else max(s0, s1) + max(m0, s.stop)
+        self.pause = max(most * (1 + s.error) * t - self.sample + self.level * t / 2, (s.stop + 0.5) * t)
+        self.density = 2 / (min(m0 + s0, m1 + s1) * t)
+        self.span = min(m0 + s0, m1 + s1) * t       # every bit may be a short one
+        self.uneven = not s.stop
+        self.tail = self.ahead = 0
+
+    def still(self):
+        s = self.s
+        return max(s.pulse[1], s.pulse[3], *s.lead[1:]), 0 if s.stop else max(s.pulse[1], s.pulse[3])
+
+    def room(self):
+        return (self.near - 0.2) * self.t - self.sample * self.s.error - 0.5
+
+    def due(self):
+        m0, s0, m1, s1 = self.s.pulse
+        return [n * self.t - self.sample for n in (m0 + s0, m1 + s1)] + [0.25 * n * self.t for n in self.s.lead[1:]]
+
+    def hold(self, units, level, last):
+        """a level of a lead lasts so many units, `last` is an edge which ends it"""
+        b, clocks = self.b, units * self.t
+        slack = min(0.25 * clocks, WINDOW / 2)
+        n = ceil((clocks - slack) / WINDOW)
+        b.set("p", round((clocks - slack) / n))
+        for k in chunks(n):
+            b.hear(f"do {k} {{ p: {level} }}", (clocks - slack) * k / n)
+        if last:
+            b.set("q", round(2 * slack))
+            b.hear(f"do 1 {{ {last}: }}", slack)
+
+    def lead(self, window):
+        b, bits = self.b, self.s.lead
+        b.mode(*self.rx("limit" if bits or window else ""))
+        self.window = max(window, self.pause) if window else None
+        if bits:
+            rest = "is0" if self.want == self.s.rest else "is1"
+            self.hold(bits[0], "is1" if rest == "is0" else "is0", "rise")
+            self.hold(bits[1], rest, "")
+            # a first mark comes a quarter of this space later
+            self.window = self.pause + 0.5 * bits[1] * self.t
+
+    def settled(self):
+        self.b.mode(*self.rx("limit"))
+        self.window = self.pause
+
+    def hear(self, n):
+        if max(self.sample, self.window or 0) > LONGEST:
+            self.slowly(n, self.edge_on, self.window, self.sample, self.span)
+            self.keep(n)
+            return
+        self.b.set("p", self.sample)
+        if self.window:
+            self.b.set("q", ceil(self.window))
+        self.b.hear(f"do {n} {{ {self.each} }}", n * self.span)
+        self.heard(n)
+        self.keep(n)
+
+    def keep(self, n):
+        """a last bit tells when a frame ends if no mark does"""
+        if self.uneven:
+            self.b.op(f"st y, [{self.b.cell('last')}]")
+            self.last = 0 if not self.s.low_first else n - 1
+
+    def rest_of(self):
+        """time goes on to end of a last bit"""
+        b, (m0, s0, m1, s1) = self.b, self.s.pulse
+        one, on = b.name("one"), b.name("on")
+        b.op(f"ld y, [{b.cell('last')}]", f"bset y, {self.last}, {one}")
+        path = b.path
+        for k, units in ((0, m0 + s0), (1, m1 + s1)):
+            b.path = []
+            b.lines += [f"{one}:"] if k else []
+            left = units * self.t - self.sample
+            n = ceil(left / LONGEST)
+            b.lose("p")
+            b.set("p", max(2, round(left / n)))
+            for c in chunks(n):
+                b.hear(f"do {c} {{ p: }}", left * c / n, quiet=True)
+            if not k:
+                b.op(f"jmp {on}")
+        b.lines.append(f"{on}:")
+        b.lose("p", "y")
+        b.path = path + b.path
+
+    def finish(self):
+        if self.uneven:
+            self.rest_of()
+        if self.s.stop and self.by_mark and self.window > LONGEST:
+            self.edge("fall", self.window, "", self.level * self.t)
+            super().finish()
+            self.b.hear("do 1 { rise: }", self.s.stop * self.t)
+        elif self.s.stop and self.by_mark:
+            self.b.set("q", ceil(self.window))
+            self.b.hear("do 1 { fall: ; rise: }", self.level * self.t)
+        elif self.s.stop:
+            self.edge("rise", self.window, "", self.level * self.t)
+        super().finish()
+
+    # ---- talking ----
+    def begin(self, clocks, drive=True):
+        self.b.wire(out=self.talk_on)
+        self.b.mode(self.lsb)
+        self.b.path.append(("leave",))
+        self.space = min(clocks, 30000)     # what p holds, or less
+        if clocks > self.space:
+            self.b.pause(clocks - self.space, self.rest if drive else "")
+        self.b.set("p", self.space)
+        if self.s.lead:
+            self.b.set("q", round(self.s.lead[0] * self.t / ceil(self.s.lead[0] * self.t / WINDOW)))
+
+    def say_lead(self):
+        b = self.b
+        if not self.s.lead:
+            return
+        clocks = self.s.lead[0] * self.t
+        n = ceil(clocks / WINDOW)
+        b.set("q", round(clocks / n))
+        b.drive(f"do 1 {{ p: {self.mark} }}", self.space)
+        for k in chunks(n - 1):
+            b.drive(f"do {k} {{ q: }}", b.have["q"])
+        b.drive(f"do 1 {{ q: {self.rest} }}", b.have["q"])
+        clocks = self.s.lead[1] * self.t
+        n = ceil(clocks / WINDOW)
+        self.space = round(clocks / n)
+        b.set("p", self.space)
+        for k in chunks(n - 1):
+            b.drive(f"do {k} {{ p: }}", self.space)
+
+    def say(self, n, load):
+        """a loop over bits, y holds them and x counts"""
+        b = self.b
+        m0, s0, m1, s1 = self.sends
+        marks = m0 != m1 or m0 > LONGEST
+        load("y")
+        if n > 1:
+            b.op(f"mov x, {n}")
+        if not marks:
+            b.set("q", m0)
+        top, one, on = b.name("bit"), b.name("one"), b.name("on")
+        b.wait(1 + marks, self.space)
+        for _ in range(n - 1):
+            b.wait(5 + marks, min(s0, s1, LONGEST // 2))
+        b.wait(2 + 2 * (n > 1), None)
+        b.lines += [f"{top}:"] if n > 1 else []
+        b.line(f"bset y, {0 if self.s.low_first else n - 1}, {one}")
+        left = []
+        for k, m, s in ((0, m0, s0), (1, m1, s1)):
+            b.lines += [f"{one}:"] if k else []
+            self.mark_out(m, marks)
+            parts = ceil(s / LONGEST)
+            left.append(round(s / parts))
+            b.line(f"mov p, {left[-1]}")
+            for c in chunks(parts - 1):
+                b.line(f"do {c} {{ p: }}")
+            if not k:
+                b.line(f"jmp {on}")
+        b.lines.append(f"{on}:")
+        if n > 1:
+            b.line("shr y, 1" if self.s.low_first else "shl y, 1")
+            b.line(f"dec x, {top}")
+        b.lose("p", "x", "y", *(["q"] if marks else []))
+        self.space, self.left = min(left), max(left)
+
+    def mark_out(self, clocks, load=True):
+        """p clocks after last event a mark starts and lasts so long"""
+        b, parts = self.b, ceil(clocks / LONGEST)
+        if load:
+            b.line(f"mov q, {round(clocks / parts)}")
+        if parts == 1:
+            b.line(f"do 1 {{ p: {self.mark} ; q: {self.rest} }}")
+            return
+        b.line(f"do 1 {{ p: {self.mark} }}")
+        for c in chunks(parts - 1):
+            b.line(f"do {c} {{ q: }}")
+        b.line(f"do 1 {{ q: {self.rest} }}")
+
+    def end(self, release):
+        b = self.b
+        if self.s.stop:
+            b.wait(1, self.space)
+            self.mark_out(round(self.s.stop * self.t))
+            b.lose("q")
+            if release:
+                b.set("p", max(11, self.T // 2))
+                b.drive("do 1 { p: dz }", b.have["p"])
+                return b.have["p"]
+            return 0
+        if release:
+            b.drive("do 1 { p: dz }", self.space)
+            return 0
+        return -self.left
+
+
+class Clocked(Line):
+    """bits follow a clock wire, rest looks high on ck, so a first edge falls"""
+
+    first = None
+    level = 0.5
+    ends = True
+
+    def setup(self):
+        super().setup()
+        self.take, self.shift = ("fall", "rise") if self.s.kind == "first" else ("rise", "fall")
+        self.each, self.out = f"{self.take}: get", f"{self.shift}: put"
+        self.ahead = self.T
+        self.whole(self.T - self.T // 2, self.t / 2, self.t / 2)
+        self.density = 3 / self.t
+        self.tail = 0
+        self.watch = self.b.wired("tape", "clock")
+
+    def soonest(self, halves):
+        """fewest clocks so many halves of a clock take, a clock of another side strays a tenth at both ends"""
+        if self.b.role == "controller":
+            return halves * self.T // 2
+        return (halves * (1 - self.s.error) - 0.2) * self.t / 2 - 1
+
+    def room(self):
+        return 100
+
+    def lead(self, window):
+        self.b.mode(*self.rx())
+
+    def settled(self):
+        """a frame without a select ends once its clock stops"""
+        if not self.s.select:
+            self.b.mode(*self.rx("limit"))
+
+    def hear(self, n):
+        pause = None if self.s.select else 1.5 * self.t
+        if pause and pause > LONGEST:
+            self.slowly(n, self.take, pause, 0, self.t)
+            return
+        if pause:
+            self.b.set("q", ceil(pause))
+        super().hear(n)
+
+    def tx(self):
+        return self.lsb, "inv_ck" if self.low else ""
+
+    def say(self, n, load, due=0):
+        """a first bit of a frame stands on its wire before a first edge if that edge takes it"""
+        load("io")
+        now = " now" if due is None and self.s.kind == "first" else ""
+        self.b.drive(f"do {n}{now} {{ {self.out} }}", self.soonest(2) if due == 0 else due,
+                     clocks=self.soonest(2 * n - 1))
+
+
+KINDS = {"plain": Plain, "flip": Plain, "manchester": Manchester, "biphase": Biphase,
+         "uart": Uart, "pulse": Pulse, "clock": Clocked}

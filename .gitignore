@@ -13,3 +13,5 @@ test/results.xml
 test/gate_level_netlist.v
 test/slowed.v
 __pycache__/
+board/build
+invented/obj/

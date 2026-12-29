@@ -1,6 +1,6 @@
 # Protocols
 
-Every row runs in simulation against a separate model of its other side, at rates given here.
+Every row runs in simulation against a separate model of its other side, at rates given here. `tools/describe.py` turns about ten lines of text into a controller and a device, so many protocols missing here need no program by hand, see [describe.md](describe.md).
 
 ## Names of unknown wires
 
@@ -52,7 +52,7 @@ A debug port, a flash or a sensor says nothing until somebody talks, so `probe` 
 | SPI flash | sends each order of three wires a read of an id | 1 MHz |
 | I2C | sends each pair a write of nothing to all 112 addresses | 400 kHz, tested at 1 MHz |
 
-While one thread drives, copies listen on all other wires at once. So 56 orders of TCK and TMS are enough to find a JTAG port among eight wires, where [JTAGulator](https://github.com/grandideastudio/jtagulator/blob/master/JTAGulator.spin) goes through all 336 orders of TCK, TMS and TDO.
+While one thread drives, copies listen on all other wires at once. So 56 orders of TCK and TMS are enough to find a JTAG port among eight wires, where [JTAGulator](https://github.com/grandideastudio/jtagulator/blob/master/JTAGulator.spin) goes through all 336 orders of TCK, TMS and TDO. An SWD port, an SPI flash and an I2C sensor on eight wires get their names within 27.0 ms, in both random orders of `test_probe`.
 
 `probe` first looks for 0.8 ms and leaves alone each wire which somebody else moves. Each id or answer has to come twice or pass a parity check. A wrong order can still drive against an output, so put a resistor of 1 kohm into each wire. `probe` tells an id for each chip of a JTAG chain, but only if a last chip has one. An SWD port which starts dormant and a flash asleep stay unfound.
 
