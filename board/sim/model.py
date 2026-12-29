@@ -54,6 +54,11 @@ def adelaide(first):
     return [("gpio", 3, first), ("gpio", 4, first + 1), ("spikes", 64)]
 
 
+def quiet(first):
+    """same two wires without a short pulse, since our tape records raw wires and no filter of ours sits before it"""
+    return adelaide(first)[:2]
+
+
 def desk(first):
     """four jumper wires from socket JA to JB of a board with no raspberry pi, its usb cable is made by Usb"""
     return [("join", first + i, first + 8 + i) for i in range(4)]
