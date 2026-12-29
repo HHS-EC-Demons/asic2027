@@ -23,7 +23,9 @@ async function page(from, to) {
   const text = read(from).replace(/<script type="importmap">.*\n(<link rel="modulepreload" href="three\/.*\n)+/, "");
   const [links] = text.match(/(<link rel="stylesheet" href="[\w.]+">\n)+/), [tag = "", script] = text.match(/<script type="module" src="([\w.]+)"><\/script>\n/) ?? [];
   const styles = [...links.matchAll(/href="([\w.]+)"/g)].map((m) => read(m[1])).join("\n");
-  const [{ code }, run] = await Promise.all([transform(styles, { loader: "css", minify: true }), script && bundle(script)]);
+  const [{ code }, made] = await Promise.all([transform(styles, { loader: "css", minify: true }), script && bundle(script)]);
+  // safari looks for "./stage.js" beside a page in a folder and not at its base, so each address is a whole one
+  const run = made?.replace(/\bimport\("\.\/([\w.]+)"\)/g, 'import(new URL("$1",import.meta.url))');
   save(to, text.replace(tag, "").replace(links, () => `<style>${code.trim()}</style>\n`)
     .replace("</body>", () => (run ? `<script type="module">${run.replaceAll("</script", "<\\/script")}</script>\n</body>` : "</body>")));
 }

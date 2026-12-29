@@ -1,0 +1,137 @@
+name: fresh
+
+# finds wires in recordings of other people, then plays these to our chip, and no file leaves this runner
+on:
+  push:
+    branches: [fresh]
+    paths:
+      - docs/signals/fresh_*.csv
+      - signals/solve.py
+      - .github/workflows/fresh.yaml
+
+env:
+  DECODERS: 71f451443029322d57376214c330b518efd84f88
+
+jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    outputs:
+      what: ${{ steps.next.outputs.what }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: next
+        run: |
+          cd docs/signals
+          what=look
+          [ -f fresh_kinds.csv ] && what=solve
+          [ -f fresh_truth.csv ] && what=play
+          echo "what=$what" >> $GITHUB_OUTPUT
+
+  look:
+    needs: plan
+    if: needs.plan.outputs.what == 'look'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: /usr/bin/python3 signals/fresh.py look docs/signals/fresh_files.csv --part ${{ matrix.part }}/4 --out names.csv
+      - run: sed 's/^/NAMES /' names.csv
+
+  solve:
+    needs: plan
+    if: needs.plan.outputs.what == 'solve'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libsigrokdecode
+          ref: ${{ env.DECODERS }}
+          path: decoders
+      - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
+      - run: /usr/bin/python3 signals/fresh.py solve docs/signals/fresh_kinds.csv --part ${{ matrix.part }}/8 --out truth.csv
+        env:
+          SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
+      - if: always()
+        run: sed 's/^/TRUTH /' truth.csv
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.what == 'play'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libsigrokdecode
+          ref: ${{ env.DECODERS }}
+          path: decoders
+      - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
+      - run: signals/build.sh
+      # known recordings first, so a fault in our scripts cannot spoil our only play
+      - run: |
+          /usr/bin/python3 signals/fresh.py play signals/try.csv --out try.csv
+          cat try.csv
+          /usr/bin/python3 signals/fresh.py table try.csv | tee try.txt
+          [ "$(grep -c ',right,' try.csv)" = 3 ]
+        env:
+          SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play
+          path: signals/obj/play
+
+  play:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/libsigrokdecode
+          ref: ${{ env.DECODERS }}
+          path: decoders
+      - uses: actions/download-artifact@v8
+        with:
+          name: play
+          path: signals/obj
+      - run: sudo apt-get update && sudo apt-get install -y sigrok-cli python3-numpy
+      - run: |
+          chmod +x signals/obj/play
+          /usr/bin/python3 signals/fresh.py play docs/signals/fresh_truth.csv --part ${{ matrix.part }}/12 --out part.csv
+        env:
+          SIGROKDECODE_DIR: ${{ github.workspace }}/decoders/decoders
+      - if: always()
+        run: sed 's/^/PLAYED /' part.csv
+      - uses: actions/upload-artifact@v7
+        with:
+          name: played-${{ matrix.part }}
+          path: part.csv
+
+  table:
+    needs: play
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: played-*
+          path: played
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: /usr/bin/python3 signals/fresh.py table played/*/part.csv

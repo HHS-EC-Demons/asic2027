@@ -4,7 +4,7 @@ import { Links } from "./links.js";
 import { EASY, QUICK, Room, SPREAD } from "./room.js";
 import { between, clamp, ease, mix, shots } from "./shots.js";
 import { FLY, Signs } from "./signs.js";
-import { DRAWN, LANDS, SENT, part } from "./story.js";
+import { DRAWN, LANDS, LEAVES, SENT, TRIP, WAIT, part } from "./story.js";
 import { Words } from "./words.js";
 
 export { Bench } from "./bench.js"; // our inspect page, both share one file with three.js
@@ -21,12 +21,14 @@ const WAY = [0, 1, 2, 3, 3, 4, 5, 6]; // which scene each stop of our page shows
 const ARRIVING = 2, CLOSE = 3, NAMING = 4, ANSWER = 5, END = 6;
 const [OUT, SEE] = [NAMING, ANSWER].map((scene) => WAY.indexOf(scene)); // stops where our camera has left our chip's inside, and where it sees an answer
 const STAY = 2.4; // seconds our film shows an answer
+const ON = 0.1; // light of our answer goes along with whoever has scrolled more than this part of its way
+const BOARD = 8.2; // last part of an answer's way over its wires, from our chip's edge on
 
 export class Stage extends Room {
   // told hears which scene our film shows, desk says what a visitor does with our form and links, and pin lays these over our 3D things
   constructor(canvas, { told, desk, links, pin, ...rest }) {
     super(canvas, rest);
-    Object.assign(this, { told, desk, links, pin, story: null, drawing: null, waits: false, film: false, t: 0, scroll: 0, raised: 0, aside: 0 });
+    Object.assign(this, { told, desk, links, pin, story: null, drawing: null, waits: false, film: false, flies: false, t: 0, scroll: 0, raised: 0, aside: 0 });
     this.full = false; // shapes of our closest look are the last part of us
     this.light = 150; // how far light has come, so our wires show how a message starts
     this.flow = 1;
@@ -50,7 +52,7 @@ export class Stage extends Room {
 
   async fill(town, layout) {
     const { die, small, calm, camera } = this;
-    this.signs = new Signs(town, die);
+    this.signs = new Signs(town, die, this.screen);
     this.close = new Close(die, layout, { small, calm, camera });
     await new Promise((go) => setTimeout(go));
     this.words = new Words(town, die, this.close.word);
@@ -173,7 +175,7 @@ export class Stage extends Room {
     if (story) {
       keys.push([LANDS - 2, wires], [LANDS - 0.7, arrive], [story.name - 0.5, between(arrive, above, 0.2)], [story.name + 0.4, above]);
       keys.push([story.named, above], [story.named + 1, shots.both]);
-      keys.push([story.cut, keys.at(-1)[1]], [story.cut, shots.screen]);
+      keys.push([story.leave, shots.both], [story.leave + TRIP, shots.screen]); // light of our answer flies along
     }
     const i = keys.findLastIndex(([at]) => at <= t);
     if (i === keys.length - 1) return keys[i][1];
@@ -209,23 +211,24 @@ export class Stage extends Room {
     signals.in.front.value = run(t - SENT - 0.1);
     signals.in.back.value = lid && t < story?.done ? run(t - story.whole + FLY + 1.4) : 0; // on our open chip light leaves its wires with our last dot
     signals.in.power.value = (story || this.heard) && t > SENT ? quiet : 0;
-    signals.out.front.value = story?.found ? part(t, story.named + 0.1, story.cut) * signals.out.far : 0;
+    signals.out.front.value = story?.found ? (signals.out.far - BOARD) * part(t, story.leave, story.leave + 0.65) + (BOARD + 1.2) * part(t, story.leave + 0.65, story.land - 0.15) : 0;
     signals.out.power.value = quiet;
     signals.act();
     this.write(dt);
-    const scene = !this.film ? null : t < LANDS - 1.6 || !story ? 1 : t < story.name - 0.4 ? ARRIVING : t < story.cut ? NAMING : ANSWER;
+    const scene = !this.film ? null : t < LANDS - 1.6 || !story ? 1 : t < story.name - 0.4 ? ARRIVING : t < story.leave ? NAMING : ANSWER;
     this.told(scene);
     const open = ease((lid - 0.7) / 0.3) * clamp(1 - this.close.shared.show.value * 4); // our lid would cut through ten numbers
     // words lie on our lid while this is shut, on our die once this is far away, on real wires and on our board
     const which = scene ?? WAY[this.spot()];
     this.known ||= t >= story?.done; // a number stays on our second screen once our chip has told it
-    screen.show(...story ? story.answer(this.known && which !== ANSWER ? story.end : t) : [null, 0, null]);
+    screen.show(...story ? story.answer(this.known && which !== NAMING && which !== ANSWER ? story.end : t) : [null, 0, null]);
     const free = which < ARRIVING || which === END ? lid < 0.02 : which === CLOSE ? this.close.tile && this.close.deep < 0.1 : lid > 0.9;
     this.words.act(pace, free && !this.shut ? which : -1, camera, height);
-    const out = story && free && [ARRIVING, NAMING].includes(which) && (this.film || this.far > CLEAR);
+    const { leave, done } = story ?? {}, goes = t > leave && t < done && this.flies;
+    const out = story && free && (which === ANSWER ? t < leave + LEAVES + 0.3 : [ARRIVING, NAMING].includes(which)) && (this.film || this.far > CLEAR);
     this.raised = clamp(this.raised + (out ? pace : -pace) / RAISE);
-    this.aside = clamp(this.aside + (which === NAMING ? pace : -pace) / GLIDE);
-    signs.act({ up: ease(this.raised), side: ease(this.aside), open }, story, t);
+    this.aside = clamp(this.aside + ([NAMING, ANSWER].includes(which) ? pace : -pace) / GLIDE);
+    signs.act({ up: ease(this.raised), side: ease(this.aside), open, goes }, story, t);
     const front = !this.film && this.scroll > stops[SEE] + 1; // our last view is from our board's front in any window
     if (front !== this.front) {
       this.front = front;
@@ -267,14 +270,14 @@ export class Stage extends Room {
 
   // part of our story each scene repeats, from where to where, and a moment at which it stays once nobody moves anything
   span(scene) {
-    const { whole, name, named, cut, done, end } = this.story, still = done + 1;
+    const { whole, name, named, leave, done, end } = this.story, still = done + 1;
     return [[0, end, still], [0, LANDS, LANDS], [LANDS - 0.6, whole + 1.4, LANDS + 2], [whole, name - 0.2, whole + 0.5],
-      [name - 0.1, cut + 0.8, named + 0.9], [0, still, still], [0, end, still]][scene];
+      [name - 0.1, leave + 1.2, named + 0.9], [0, still, still], [0, end, still]][scene];
   }
 
   // story time, each scene repeats its own part
   pass(dt) {
-    const { story, film } = this;
+    const { story, film, stops } = this;
     if (this.calm) { // visitors who want no motion get that moment at once
       if (story) this.t = this.waits && !WAY[this.spot()] ? DRAWN : this.span(WAY[this.spot()])[2];
       return;
@@ -284,20 +287,30 @@ export class Stage extends Room {
       return;
     }
     if (film) {
-      if (this.t < story.cut && this.t + dt >= story.cut) this.pose = null; // no flight, since both shots show one drawing
+      this.flies = true;
       this.t += dt;
       if (this.t > story.done + STAY) this.film = false;
       return;
     }
-    const spot = this.spot(), scene = WAY[spot], [from, to, best] = this.span(scene), before = this.t;
+    const spot = this.spot(), scene = WAY[spot], [from, to, best] = this.span(scene), before = this.t, { leave, done } = story, soon = leave - 0.1;
+    // light of our answer goes where a visitor scrolls, there and back
+    const way = (this.scroll - stops[OUT]) / (stops[SEE] - stops[OUT]), along = way > ON && way < 1 - ON, off = before > leave && before < done;
+    if (!off) this.flies = along || scene === ANSWER;
+    if (along || off && scene === NAMING && this.flies) {
+      this.at = spot;
+      if (before < soon) this.t += dt * Math.max(2, (soon - before) * 6);
+      else if (along && this.flies) this.t = mix(before, leave + WAIT + TRIP * way, 1 - Math.exp(-dt * 12));
+      else this.t = Math.max(leave, before - dt * 2);
+      return;
+    }
     if (scene === ARRIVING && !this.raised) this.t = from; // a drawing starts to come in once our chip is open
-    if (scene === ANSWER && this.at !== spot) this.t = Math.min(this.t, story.named); // whoever comes here sees light arrive, then our drawing and its number
+    if (scene === ANSWER && this.at > spot && this.known) this.t = best; // whoever comes back up finds our answer still there
     this.at = spot;
     if (!scene && this.waits && before <= DRAWN) { // a visitor may go on with a drawing
       this.t = Math.min(DRAWN, before + dt);
       return;
     }
-    const hurry = scene === ANSWER ? story.named : from;
+    const hurry = scene === ANSWER ? soon : from;
     this.t += dt * (this.t < hurry ? Math.max(2, (hurry - this.t) * 4) : 1);
     if ((to === best || this.tired && before <= best) && this.t > best) this.t = best;
     else if (this.t > to) this.t = from;
