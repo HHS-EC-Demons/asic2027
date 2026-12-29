@@ -25,3 +25,9 @@ mpremote exec "import first; first.sweep(75)"         # raises our clock until a
 | `digits` | names 14 drawings sent over an unknown wire | 14 digits |
 
 Before a first check this script lets each wire keep a level for a moment, so a switch which was left on gets named with its pin.
+
+## Tests before a chip exists
+
+MicroPython 1.29.0 and Tiny Tapeout's own library run these files on GitHub, and only what lies below both is ours, a few lines in place of pins, one state machine and a clock, joined to our Verilog. All 11 checks pass there at 60 MHz, and `sweep` passes at each step up to 75 MHz, [run 52630939964](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52630939964).
+
+We also broke this board and this chip in 17 ways, one at a time, such as an output which stays low, a switch left on, a memory bit which stays low or a chip which fails above 72 MHz. Each time a check failed which looks at this part, or our script stopped and named what is wrong.
