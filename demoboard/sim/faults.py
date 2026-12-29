@@ -12,12 +12,13 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 BOARD = {       # faults of world.cpp, pins by number of an RP2350
-    "dead": ("our design cannot be selected", "port"),
+    "dead": ("our design cannot be selected", "no tt_um_hhs_asic2027 in this chip's list of designs"),
     "low:36": ("uo3 stays low", "pins"),
     "high:33": ("uo0 stays high", "pins"),
     "loose:30": ("uio5 has no driver", "pins"),
     "low:19": ("ui2 stays low", "pins"),
-    "switch:6": ("a switch for ui6 is on", "a switch holds ui_in6 high"),
+    "switch:3": ("a switch for ui3 is on", "pins"),
+    "switch:6": ("a switch for ui6 is on", "ui_in6 held or joined"),
 }
 SOURCE = {      # one place of our Verilog, before and after
     "data bit": ("core.v", ".din (x_mem ? x_a : h_wdata),", ".din ((x_mem ? x_a : h_wdata) & 16'hfeff),", "memory"),
