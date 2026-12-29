@@ -383,3 +383,65 @@ let create ~id scope (i : _ I.t) : _ O.t =
     +: uextend clocks ~width:17
     +: uextend lag ~width:17
   in
+  (* drive *)
+  let data_action = Isa.Data_action.Of_signal.is event.data in
+  let clock_action = Isa.Clock_action.Of_signal.is event.clock in
+  let drives_data = goes &: ~:(data_action Nothing) in
+  let drives_clock =
+    goes &: (~:(clock_action Nothing) |: (mode.diff &: drives_data))
+  in
+  let new_level =
+    let coded bit = mux2 mode.nrzi (line_out ==: bit) bit in
+    Isa.Data_action.Of_signal.match_
+      event.data
+      [ Nothing, ~:line_out
+      ; Put, coded bit_out
+      ; Put_inverse, coded ~:bit_out
+      ; Low, gnd
+      ; High, vdd
+      ; Release, vdd
+      ; Copy, level
+      ; Flip, ~:line_out
+      ]
+  in
+  (* only a lone survivor in real time reaches a wire, others stay pending *)
+  let may_write = alive.value &: i.act in
+  let write ~drives ~pending ~level ~release ~inverted ~old_level ~old_drive ~index =
+    let level = level ^: inverted in
+    { Wires.Write.valid = may_write &: (drives |: pending)
+    ; level = mux2 drives level old_level
+    ; drive = mux2 drives ~:(release |: (mode.od &: level)) old_drive
+    ; index
+    }
+  in
+  let data =
+    write
+      ~drives:drives_data
+      ~pending:line.data_pending
+      ~level:new_level
+      ~release:(data_action Release)
+      ~inverted:mode.inv_out
+      ~old_level:line.data_level
+      ~old_drive:line.data_drive
+      ~index:pins.data_out
+  in
+  let clock =
+    let follows = clock_action Nothing in
+    write
+      ~drives:drives_clock
+      ~pending:line.clock_pending
+      ~level:(mux2 follows ~:new_level ~:(clock_action Low))
+      ~release:(mux2 follows (data_action Release) (clock_action Release))
+      ~inverted:mode.inv_ck
+      ~old_level:line.clock_level
+      ~old_drive:line.clock_drive
+      ~index:pins.clock
+  in
+  (* words *)
+  let delivers = goes &: word_ends &: receives in
+  let received =
+    let place = binary_to_onehot index in
+    let with_bit = mux2 bit_in (shift.value |: place) (shift.value &: ~:place) in
+    mux2 (event.get &: moves_bit) with_bit shift.value
+  in
+  let next_word = mux2 (io_is Out) now.io (zero 16) in
