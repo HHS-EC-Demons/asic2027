@@ -41,6 +41,21 @@ function uart(sim, choice, bytes, say) {
   };
 }
 
+// a real device keeps its own speed
+export const paced = (choice, { baud, mode }) => ({ ...choice, baud, rate: baud, mode, inverted: false });
+
+// plays what somebody recorded at a real device, steps hold clocks since a last change and then a level for each wire
+export function replay(sim, choice, { wires, steps }) {
+  const who = {}, put = (levels) => wires.forEach((name, i) => sim.drive(who, choice[name], levels >> i & 1));
+  put(steps[1]);
+  return function* () {
+    for (let i = 2; i < steps.length; i += 2) {
+      yield steps[i];
+      put(steps[i + 1]);
+    }
+  };
+}
+
 // writes a message to a memory, then reads it back
 const PAGE = 8;
 function i2c(sim, choice, bytes, say) {
@@ -307,7 +322,7 @@ export const PAUSE = 0.3 * MS; // before a device says its message again
 export function truth(c) {
   switch (c.kind) {
     case "uart": return { kind: "uart", wire: c.wire, baud: c.baud, inverted: c.inverted };
-    case "spi": return { kind: "spi", cs: c.cs, sck: c.sck, data: c.mosi, rise: c.mode === 0 || c.mode === 3 };
+    case "spi": return { kind: "spi", cs: c.cs, sck: c.sck, data: c[c.told ?? "mosi"], rise: c.mode === 0 || c.mode === 3 };
     case "i2c": return { kind: "i2c", scl: c.scl, sda: c.sda };
     case "usb": return { kind: "usb", dm: c.dm, dp: c.dp };
     case "ethernet": return { kind: "ethernet", wire: c.rd };

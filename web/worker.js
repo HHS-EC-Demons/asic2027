@@ -17,7 +17,7 @@ let current = 0;
 
 onmessage = async ({ data }) => {
   if (data.files) return start(data.files);
-  const { id, choice, bytes, dots, source } = data;
+  const { id, choice, bytes, dots, record, source } = data;
   current = id;
   if (data.stop) return;
   const tell = (m) => postMessage({ id, ...m }, m.trace ? [m.trace.wires.buffer, m.trace.events.buffer] : []);
@@ -29,7 +29,7 @@ onmessage = async ({ data }) => {
     const core = await ready;
     await pause();
     tell({ result: dots ? await number(core, source, choice, dots, tell, pause)
-      : choice ? await hide(core, assemble(source, "nine.s"), choice, bytes, tell, pause) : await play(core, data, tell, pause) });
+      : choice ? await hide(core, assemble(source, "nine.s"), choice, bytes, tell, pause, record) : await play(core, data, tell, pause) });
   } catch (e) {
     if (current === id) tell({ error: e.message, line: e.line });
   }

@@ -5,7 +5,7 @@ import { guess } from "./names.js";
 import { answer } from "./nine.js";
 import { NONE } from "./number.js";
 import { ns, Sim } from "./sim.js";
-import { DEVICES, PAUSE } from "./unknown.js";
+import { DEVICES, PAUSE, replay } from "./unknown.js";
 
 const PART = 15000; // most clocks between two looks at a trace
 const MS = ns(1e6);
@@ -156,10 +156,10 @@ function heard(got, sent) {
   return 0;
 }
 
-// runs nine.s until every word of one message is back in order
-export async function hide(core, prog, choice, bytes, tell, pause) {
+// runs nine.s until every word of one message is back in order, a record holds what a real device sent
+export async function hide(core, prog, choice, bytes, tell, pause, record = null) {
   const sim = new Sim(core), sent = [], letters = [], got = [], starts = [];
-  const talk = DEVICES[choice.kind](sim, choice, bytes, (word, letter = "") => {
+  const talk = record ? replay(sim, choice, record) : DEVICES[choice.kind](sim, choice, bytes, (word, letter = "") => {
     sent.push(word);
     letters.push(letter);
   });
@@ -169,8 +169,9 @@ export async function hide(core, prog, choice, bytes, tell, pause) {
   function* device() {
     yield 0.2 * MS; // wires rest before a first edge
     for (;;) {
-      starts.push(sim.clock);
+      starts.push(sim.clock + (record?.steps[2] ?? 0));
       yield* talk();
+      if (record) return; // nobody can ask for more of a recording
       if (whole === Infinity) whole = sent.length;
       yield PAUSE * (0.6 + (seed = seed * 48271 % 2147483647) / 2147483647); // no real device keeps in step with our rounds
     }
@@ -181,12 +182,20 @@ export async function hide(core, prog, choice, bytes, tell, pause) {
     yield* sim.go();
     began = sim.clock;
     sim.start(device());
-    while (back < whole && sim.clock - began < LONGEST) {
+    const end = began + (record ? record.steps.reduce((sum, v, i) => (i % 2 ? sum : sum + v), 8 * MS) : LONGEST); // a recording is over soon
+    while (back < whole && sim.clock < end) {
       const word = yield* sim.pull(1);
       if (word === null) yield 2000;
       else if (first === null) first = word;
-      else if (name === null) tell({ name: name = answer(first, word), clock: sim.clock });
-      else {
+      else if (name === null) {
+        name = answer(first, word);
+        const wire = record?.words.any ? "any" : name.data === choice.miso ? "miso" : "mosi"; // two wires may talk at once
+        tell({ name, wire, clock: sim.clock });
+        if (!record) continue;
+        sent.push(...record.words[wire] ?? [null]);
+        letters.push(...record.letters[wire] ?? []);
+        whole = sent.length;
+      } else {
         got.push(word);
         back = heard(got, sent.slice(0, whole));
         tell({ words: sent.slice(0, back), letters: letters.slice(0, back), clock: sim.clock });
