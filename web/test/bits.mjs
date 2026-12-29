@@ -25,6 +25,23 @@ const ways = {
   data: ({ from }) => from ? count(from.width, from.height, () => put(from)) : "arrives as " + from,
   dots: ({ from, w, h }) => count(w, h, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(from))),
   file: async ({ from }) => { const t = performance.now(), bits = await createImageBitmap(await (await fetch(from)).blob(), { premultiplyAlpha: "premultiply" }), ms = Math.round(performance.now() - t); return count(bits.width, bits.height, () => put(bits)) + ", decoded in " + ms + " ms"; },
+  // our file as plain dots, so nothing but an array gets to webgl
+  "file as plain dots": async ({ from }) => {
+    const t = performance.now(), bits = await createImageBitmap(await (await fetch(from)).blob()), { width: w, height: h } = bits, pen = new OffscreenCanvas(w, h).getContext("2d", { willReadFrequently: true });
+    pen.drawImage(bits, 0, 0);
+    const { data } = pen.getImageData(0, 0, w, h), ms = Math.round(performance.now() - t);
+    return count(w, h, () => gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data)) + ", read in " + ms + " ms";
+  },
+  // what a smallest copy of our picture shows, green only
+  small: async ({ from }) => {
+    const bits = from.data ? from : await createImageBitmap(await (await fetch(from)).blob()), map = gl.createTexture(), dot = new Uint8Array(4), t = performance.now();
+    gl.bindTexture(gl.TEXTURE_2D, map);
+    put(bits);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, map, Math.floor(Math.log2(Math.max(bits.width, bits.height))));
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot);
+    return dot.join(" ") + ", fault " + gl.getError() + " after " + Math.round(performance.now() - t) + " ms";
+  },
   "file through a canvas": async ({ from }) => { const bits = await createImageBitmap(await (await fetch(from)).blob()), pen = new OffscreenCanvas(bits.width, bits.height).getContext("2d", { willReadFrequently: true }); pen.drawImage(bits, 0, 0); return about(pen.getImageData(0, 0, bits.width, part(bits.height)).data); },
   gl: () => { const all = new OffscreenCanvas(8, 8), one = all.getContext("webgl2", { antialias: false }), info = one?.getExtension("WEBGL_debug_renderer_info"); return one ? "webgl2 with " + one.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : one.RENDERER) : "no webgl2"; },
   clock: () => new Promise((go) => { if (!self.requestAnimationFrame) return go("no requestAnimationFrame"); let n = 0; const next = () => (n++, requestAnimationFrame(next)); requestAnimationFrame(next); setTimeout(() => go(n + " pictures in 600 ms"), 600); }),
@@ -60,6 +77,14 @@ const probe = async () => {
   await go("thread, image data", () => { const pen = made(w, h).getContext("2d", calm); pen.drawImage(night, 0, 0); const from = pen.getImageData(0, 0, w, h); return ask("data", { from }, [from.data.buffer]); });
   await go("thread, bare dots", () => { const pen = made(w, h).getContext("2d", calm); pen.drawImage(night, 0, 0); const { buffer } = pen.getImageData(0, 0, w, h).data; return ask("dots", { from: buffer, w, h }, [buffer]); });
   await go("thread, reads our file on its own", () => ask("file", { from: new URL("night.webp", location.href).href }));
+  await go("thread, reads our file as plain dots", () => ask("file as plain dots", { from: new URL("night.webp", location.href).href }));
+  await go("thread, smallest copy of our file", () => ask("small", { from: new URL("night.webp", location.href).href }));
+  await go("thread, smallest copy of our word", () => {
+    const pen = made(700, 220).getContext("2d", calm);
+    Object.assign(pen, { font: "600 120px sans-serif", fillStyle: "#fff" });
+    pen.fillText("Loading", 40, 150);
+    return ask("small", { from: pen.getImageData(0, 0, 700, 220) });
+  });
   await go("thread, reads our file through a canvas", () => ask("file through a canvas", { from: new URL("night.webp", location.href).href }));
   await go("thread, draws on our page", async () => {
     const c = made(64, 64); document.body.append(c);
