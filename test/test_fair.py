@@ -127,3 +127,35 @@ waits:  wire in=ui0 ck=ui0
     beside = await turns()
     print(f"FAIR {BUSY} busy threads counted {alone}, and {beside} beside a thread which waits")
     assert min(beside) > 0.97 * min(alone)
+
+
+@cocotb.test()
+async def no_free_slot(dut):
+    """a fork which finds no free slot takes no turns, not even beside a start which finds none"""
+    c = Chip(dut)
+    await c.start()
+    prog = asm.assemble("""
+loop:   add  y, 1
+        jmp  loop
+waits:  wire ck=ui0
+        do 1 { rise: }
+        fork 2
+        halt
+""")
+    await c.load(prog)
+    busy = asm.SLOTS - 1
+    for _ in range(busy):
+        await c.go(prog.labels["loop"])
+    await c.go(prog.labels["waits"])
+
+    async def turns(ui0):
+        was = [(await c.reg(i, 1))[0] for i in range(busy)]
+        await c.frame(6, words=[prog.labels["loop"]])
+        c.set_ui(0, ui0)
+        await c.cycles(6000)
+        return [(await c.reg(i, 1))[0] - a & 0xFFFF for i, a in enumerate(was)]
+
+    alone = await turns(0)
+    beside = await turns(1)
+    print(f"FAIR {busy} busy threads counted {alone}, and {beside} beside a fork without a slot")
+    assert min(beside) > 0.97 * min(alone)
