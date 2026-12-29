@@ -41,22 +41,21 @@ const HOOK = `<script>{
       this.addEventListener("error", (e) => say("FAIL grains", e.message));
     }
   };
-  new BroadcastChannel("steps").onmessage = ({ data }) => say("thread", data);
   const all = globalThis.loads = [];
-  const look = setInterval(() => {
-    const from = document.querySelector("#load canvas");
-    if (!from || all.length > 90) return all.length > 90 && clearInterval(look);
-    try {
-      const to = document.createElement("canvas"), wide = innerWidth < 600 ? 300 : 640;
-      [to.width, to.height] = [wide, Math.round(wide * from.clientHeight / from.clientWidth)];
-      to.getContext("2d").drawImage(from, 0, 0, to.width, to.height);
-      all.push([Math.round(performance.now()), to.toDataURL("image/jpeg", 0.7)]);
-    } catch (e) { say("FAIL no look at our grains", e.message); clearInterval(look); }
-  }, 120);
+  new BroadcastChannel("steps").onmessage = ({ data }) => {
+    if (!data.dots) return say("thread", data);
+    const pen = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+    [pen.canvas.width, pen.canvas.height] = [data.dots.width, data.dots.height];
+    pen.putImageData(data.dots, 0, 0);
+    all.push([Math.round(performance.now()), pen.canvas.toDataURL("image/jpeg", 0.7)]);
+  };
+  // a virtual Mac shows no canvas at all, so our thread may stop there at its first one, and with "free" in our address our thread draws into a canvas of its own
+  if (location.search.includes("free")) HTMLCanvasElement.prototype.transferControlToOffscreen = function () { return new OffscreenCanvas(this.width, this.height); };
 }</script>`;
-// tells our page what our thread does until its first picture
+// tells our page what our thread does until its first picture, when each of its first pictures gets drawn, and now and then what lies in one, read back by our thread
 const STEPS = `{ const line = new BroadcastChannel("steps"), t0 = performance.now(), say = (...a) => line.postMessage([Math.round(performance.now() - t0), ...a].join(" "));
   const lit = ({ data }) => { let n = 0; for (let i = 0; i < data.length; i += 4) n += data[i] + data[i + 1] + data[i + 2] > 0; return n; };
+  let gl = null, n = 0;
   for (const [what, name] of [[self, "fetch"], [self, "createImageBitmap"], [OffscreenCanvas.prototype, "getContext"], [self.OffscreenCanvasRenderingContext2D?.prototype, "getImageData"], [self.WebGL2RenderingContext?.prototype, "texImage2D"]]) {
     const old = what?.[name];
     if (!old) { say("has no", name); continue; }
@@ -66,10 +65,25 @@ const STEPS = `{ const line = new BroadcastChannel("steps"), t0 = performance.no
         const got = old.apply(this, a);
         if (got?.then) got.then(told, (e) => say("FAIL", name, e.name, e.message));
         else told(got);
+        if (name === "getContext" && a[0] === "webgl2") gl = got;
         return got;
       } catch (e) { say("FAIL", name, e.name, e.message); throw e; }
     };
   }
+  const next = self.requestAnimationFrame;
+  if (!next) say("has no clock");
+  else self.requestAnimationFrame = (go) => next((now) => {
+    const t = performance.now();
+    try { go(now); } finally {
+      if (gl && n++ < 5) say("picture", n, "drawn in", Math.round(performance.now() - t), "ms, fault", gl.getError());
+      if (gl && n % 5 === 1 && n < 200) {
+        const w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, all = new Uint8Array(w * h * 4), step = Math.max(1, Math.ceil(w / 480)), [a, b] = [Math.floor(w / step), Math.floor(h / step)], dots = new Uint8ClampedArray(a * b * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, all);
+        for (let y = 0; y < b; y++) for (let x = 0; x < a; x++) for (let c = 0; c < 4; c++) dots[(y * a + x) * 4 + c] = c < 3 ? all[((h - 1 - y * step) * w + x * step) * 4 + c] : 255;
+        line.postMessage({ dots: new ImageData(dots, a, b) });
+      }
+    }
+  });
 }
 `;
 const nights = {}; // how often our page and our thread load our night pictures
@@ -178,7 +192,7 @@ try {
   await call("POST", `${base}/timeouts`, { script: 60000 });
   if (!phone) await call("POST", `${base}/window/rect`, { x: 0, y: 25, width: 1000, height: 640 }).catch(() => {});
   await go("programs/identify.s"); // our own server is awake
-  for (const round of ["first", "again"]) {
+  for (const round of ["first", "again", "free"]) {
     await go(`?device=uart&round=${round}`);
     await wait(round === "first" ? 600 : 0);
     screen(`front-${round}-start`);
@@ -207,7 +221,7 @@ try {
   await until("our film runs", () => { const s = document.getElementById("scene").stage; return Boolean(s.film && s.story); }, 30);
   for (const after of [-0.1, 0.4, 0.8, 1.2, 2.1]) await drawn(`film${Math.round(after * 10)}`, { after });
   await lines("trace");
-  await go("chip/");
+  await go("chip/?free");
   await wait(500);
   screen("board-start");
   await until("inspect page is open", () => Boolean(globalThis.trace?.length) && !document.documentElement.classList.contains("loading"), 90);
@@ -227,13 +241,16 @@ try {
   await drawn("map-near", { map: true });
   screen("map-end");
   await lines("trace");
-  await go("lab.html");
-  await wait(300);
-  screen("lab-start");
-  await until("lab has read all bytes", () => document.querySelector("#count").textContent.includes("bytes read"), 90);
-  say(await run(() => [document.querySelector("#verdict").textContent, document.querySelector("#count").textContent]));
-  await lines("trace");
-  await loads("lab");
+  for (const round of ["first", "again", "free"]) {
+    await go(`lab.html?${round}`);
+    await wait(300);
+    if (round === "first") screen("lab-start");
+    await until(`lab has read all bytes, ${round}`, () => document.querySelector("#count").textContent.includes("bytes read"), 90);
+    say(await run(() => [document.querySelector("#verdict").textContent, document.querySelector("#count").textContent]));
+    await wait(1000);
+    await lines("trace");
+    await loads(`lab-${round}`);
+  }
   screen("lab-end");
 } catch (e) { say("FAIL", e.message); }
 await call("DELETE", base).catch(() => {});
