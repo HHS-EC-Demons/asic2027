@@ -439,7 +439,9 @@ def look(site):
     try:
         with contextlib.redirect_stdout(io.StringIO()):
             found = verdict(rules, ready("src"))
-    except (SystemExit, subprocess.CalledProcessError) as e:
+    except subprocess.CalledProcessError:
+        found = "no build"      # yosys takes no such rtl
+    except SystemExit as e:
         found = f"stopped, {e}".splitlines()[0][:150]
     return f"UNUSED {name}.v:{line}\t{what}\t{found}\t{time.time() - began:.0f} s"
 

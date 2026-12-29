@@ -30,7 +30,7 @@ SLOWER = ["mutant:questions", "mutant:orders", "test_host", "test_host_random", 
           "test_fuzz_guess", "test_fuzz_idle", "test_fuzz", "test_pads", "test_idle", "test_isolation", "test_i2c_bus",
           "test_oracle"]
 LIMIT = {}          # seconds for each test, from a run on rtl as it is
-SAME = "alike", "unused"        # proofs that nobody can notice a change, from formal/alike.py and formal/unused.py
+SAME = "alike", "unused", "no build"    # nobody can notice these, as formal/alike.py and formal/unused.py prove, or no chip comes out
 
 SWAP = {"&": "|", "|": "&", "^": "|", "==": "!=", "!=": "==", "+": "-", "-": "+", "<": "<=", ">": ">=",
         ">=": ">", "<=": "<", "<<": ">>", ">>": "<<", "&&": "||", "||": "&&", "~": "", "!": ""}
@@ -162,12 +162,14 @@ def hunt(site):
 
 
 def ends(files):
-    """how each change ended, and what ran last counts, but no missed test takes a proof back"""
+    """how each change ended, and what ran last counts, but a missed test takes no proof back and a stopped proof says nothing"""
     how = {}
     for row in (line for file in files for line in open(file)):
         if row.count("\t") == 3:
             place, what, end, _ = row.split("\t")
             key = place.split()[1], what
+            if end.startswith("stopped"):
+                end = "missed"
             if end != "missed" or how.get(key) not in SAME:
                 how[key] = end
     return how
@@ -182,7 +184,7 @@ def count(files):
         if end.startswith(("test", "mutant", "proof")):
             tests[end.partition(",")[0]] += 1
             end = "caught"
-        elif end not in (*SAME, "missed", "no build"):
+        elif end not in (*SAME, "missed"):
             end = "never ran"
         total[name][end] += 1
         if end in ("missed", "never ran"):
