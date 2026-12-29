@@ -274,3 +274,76 @@ module Make (Config : Config.S) = struct
              [ d.tid <-- next_tid; d.pc <-- next_pc; last_tid <-- next_tid ]
              []
       ];
+    (* read registers *)
+    let instruction =
+      mux2
+        d.copy.value
+        (copy_instruction ~pair:(sel_bottom d.register.value ~width:3))
+        (mux2 d.host.value (host_instruction ~register:d.register.value) imem.q)
+    in
+    let context =
+      Thread.Context.Of_signal.mux
+        d.tid.value
+        (List.map threads ~f:(fun thread -> thread.context))
+    in
+    let source = (Isa.Compute.Of_signal.unpack instruction).source in
+    let a =
+      let time_of_last_event =
+        mux2 (of_slot d.tid.value in_tape_time) tape.now now.value -: lsbs context.since
+      in
+      let line_of_copy =
+        (* a new thread starts as if it saw pending pin changes go out, but rivals share
+           these *)
+        let line = context.line in
+        { line with
+          data_sent = mux2 spawned.value line.data_level line.data_sent
+        ; data_pending = line.data_pending &: ~:(spawned.value)
+        ; clock_pending = line.clock_pending &: ~:(spawned.value)
+        }
+      in
+      let state =
+        concat_msb
+          [ mux d.tid.value (bits_lsb family.solo)
+          ; of_slot d.tid.value (fun thread -> thread.late)
+          ; of_slot d.tid.value (fun thread -> thread.run)
+          ; Isa.Io_state.to_raw context.line.io_state
+          ]
+      in
+      Isa.Register.Of_signal.match_
+        source
+        ~default:(zero 16)
+        [ X, context.x
+        ; Y, context.y
+        ; Z, context.z
+        ; P, context.p
+        ; Q, context.q
+        ; Io, context.io
+        ; T, mux2 d.copy.value (lsbs context.since) time_of_last_event
+        ; Pins, pad_in
+        ; ( Id
+          , mux2
+              d.copy.value
+              (uextend (Thread.Line.Of_signal.pack line_of_copy) ~width:16)
+              (uextend d.tid.value ~width:16) )
+        ; Stat, uextend state ~width:16
+        ; Pc, uextend d.pc.value ~width:16
+        ; Now, now.value
+        ]
+    in
+    compile
+      [ x.valid <-- (d.valid.value &: (d.host.value |: ~:(dies d.tid.value)))
+      ; x.host <-- d.host.value
+      ; x.copy <-- d.copy.value
+      ; when_
+          d.valid.value
+          [ x.tid <-- d.tid.value
+          ; x.pc <-- d.pc.value
+          ; x.instruction <-- instruction
+          ; x.a <-- a
+          ; x.b <-- operand_b instruction ~copy:d.copy.value ~context
+          ; x.x <-- context.x
+          ; x.y <-- context.y
+          ; x.reads_io <-- reads_io instruction
+          ; x.has_word <-- Isa.Io_state.Of_signal.is context.line.io_state In
+          ]
+      ];
