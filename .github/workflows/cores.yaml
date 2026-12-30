@@ -38,7 +38,7 @@ jobs:
           - {who: usb, tests: another_check}
           - {who: usb, tests: our_host}
           - {who: ps2, tests: their_host our_keyboard too_soon}
-          - {who: jtag, tests: our_host}
+          - {who: jtag, tests: our_host reading_late}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
