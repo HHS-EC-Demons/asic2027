@@ -205,3 +205,98 @@ function show(i) {
     box.hidden = k !== i;
   });
 }
+
+// ---- one run ----
+function start() {
+  if (!duo) return;
+  turn++;
+  const guest = alone(), both = sides.slice(0, guest ? 1 : 2), wires = field.wires.value;
+  const mine = talk = { one: !!guest, some: !!guest || !wires.trim(), pair: typed() === asIs ? pair : null, names: !guest ? ["chip A", "chip B"] : guest === "none" ? ["our chip"] : ["our chip", "device"],
+    nets: [], progs: [], asked: [], words: both.map(() => []), trace: { clock: 0, from: null, wires: null, all: Array.from({ length: duo.CHANGE - 1 }, () => new Levels(MOST)) } };
+  waves.clear();
+  $("where").value = 0;
+  $("when").textContent = time(0);
+  $("heard").replaceChildren();
+  $("inside").hidden = true;
+  for (const [i, { source, input, program }] of both.entries()) {
+    try {
+      mine.progs.push(assemble(source.value, `${program.value}.s`));
+      mine.asked.push(duo.orders(input.value).q.filter(([q]) => q === 0).length);
+    } catch (e) {
+      const whose = guest ? "" : ` of ${mine.names[i]}`;
+      show(i);
+      if (e.line) showLine(source, e.line);
+      else input.focus();
+      return fail(e.line ? `Fix line ${e.line}${whose}, then press Run` : `Change Input${whose}, then press Run`, e.message);
+    }
+  }
+  try {
+    mine.nets = guest ? Array.from({ length: duo.ALL }, (_, pin) => ({ name: "", pins: [pin] })) : duo.nets(wires);
+  } catch (e) {
+    field.wires.focus();
+    return fail("Change Wires, then press Run", e.message);
+  }
+  setRows();
+  busy(true);
+  say(mine.pair?.tells ?? (guest ? "Your program runs" : "Both programs run"), `${sizes()} run for ${span()}.`);
+  hears();
+  post({ sides: both.map(({ program, source, input }) => ({ name: `${program.value}.s`, source: source.value, input: input.value })), wires, kind: guest || "none", clocks: Number(field.span.value) * MS },
+    (m) => mine === talk && hear(m));
+}
+
+function hear(m) {
+  if (m.error) return fail("This run stopped", m.error);
+  if (m.trace) grow(m);
+  if (m.result) finish(m.result);
+}
+
+const sizes = () => `${talk.progs.map((prog) => prog.code.length).join(" and ")} instructions`, span = () => `${Number(field.span.value)} ms`;
+
+// waves and words come while both chips talk
+function grow({ trace: { wires, clock }, from, words }) {
+  const { trace } = talk;
+  words.forEach((some, i) => talk.words[i].push(...some));
+  if (words.some((some) => some.length)) hears();
+  for (let i = 0; i < wires.length; i += duo.CHANGE) trace.all.forEach((levels, k) => levels.addLevels(wires[i], wires[i + 1 + k]));
+  trace.clock = clock;
+  if (from === null) return;
+  for (const part of ["program", "chip"]) loading.tell(part);
+  if (trace.from === null) {
+    Object.assign(trace, { from, wires: trace.all });
+    Object.assign(waves, { trace, zero: from });
+    waves.show(from, from + Number(field.span.value) * MS);
+  }
+  setRows();
+  waves.head = clock;
+  waves.queue();
+  $("when").textContent = time(clock - from);
+}
+
+function busy(on) {
+  $("go").textContent = on ? "Stop" : "Run";
+  for (const el of document.querySelectorAll("#moves :is(button, input)")) el.disabled = on || !talk?.trace.wires;
+}
+
+function say(text, more) {
+  if ($("note").textContent !== text) $("note").textContent = text;
+  $("more").textContent = more;
+}
+
+function fail(text, more) {
+  say(text, /[.]$/.test(more) ? more : `${more}.`);
+  busy(false);
+  loading.open();
+}
+
+function finish(result) {
+  const { pair, trace, one } = talk, heard = hears(result.sides), ran = `${sizes()} ran for ${span()}`;
+  const late = pair ? -1 : result.sides.findIndex(({ left }, i) => left && left < talk.asked[i]), { left } = result.sides[late] ?? {};
+  const more = left ? `${ran}. ${one ? "Our chip" : sides[late].name} has ${left} word${left > 1 ? "s" : ""} left, so pick more time`
+    : !heard.length ? `${ran}, and no word came out` : pair && heard.every(({ right }) => right) ? `${ran}, and each word arrived` : ran;
+  say(pair?.tells ?? (one ? "Your program ran" : "Both programs ran"), `${more}.`);
+  $("inside").hidden = false;
+  $("inside").querySelector("div").replaceChildren(...result.sides.map((side, i) => inside(side, talk.progs[i], one ? "Our chip" : `${sides[i].name}, ${sides[i].program.value}`)));
+  setRows();
+  busy(false);
+  move(trace.clock);
+}
