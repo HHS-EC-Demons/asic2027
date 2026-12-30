@@ -1,9 +1,10 @@
 name: thousand
 
 # two of our chips from our source speak all 1,000 drawn protocols with each other, by the same script as on a board
-# board/later.txt holds a seed of another draw, whose 1,000 protocols then play in place of our old ones. This is a seed of our
-# own for practice, or randomness of a later round, pushed only after a board has played this draw, and behind this a path of
-# its raw log, so same words play here and each verdict gets compared
+# with a file board/later.txt our frozen file plays in place of scripts here. This file holds a seed of another draw, whose 1,000
+# protocols then play, or a word old for our old ones. A seed is one of our own for practice, or randomness of a later round,
+# pushed only after a board has played this draw, and behind this a path of its raw log, so same words play here and each
+# verdict gets compared
 on:
   push:
     branches: [mates]
@@ -23,36 +24,35 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  FROZEN: 52648146039         # a run of circuit.yaml which packed our frozen file
+  SUM: 62c4e6604962992d986cd3cb73467516d0b6e96b92c685ace5a6e8f2aca66980
+  OLD: 52615115342            # a run of this workflow which played our old 1,000
 
 jobs:
   build:
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
       - run: board/sim/fast.sh plain
-      - run: |
-          cat board/build/plain/look.log | cut -c 1-300
-          time KHZ=60000 python3 -B board/bench.py --board pair --model board/build/plain/plain quiet --only pair --seed 1 --log short.log || true
-          cut -c 1-400 short.log
       - uses: actions/upload-artifact@v7
         with:
           name: plain
           path: |
             board/build/plain/plain
             board/build/plain/pads.h
-      - run: KHZ=60000 python3 -B board/sim/wrong.py wrong.log --board pair --model board/build/plain/plain quiet --seed 1
-      - run: cut -c 1-400 wrong.log
-        if: failure()
 
   play:
     needs: build
-    if: always() && !cancelled()
     runs-on: ubuntu-26.04
-    timeout-minutes: 180
+    timeout-minutes: 330
     strategy:
       fail-fast: false
       matrix:
@@ -66,18 +66,54 @@ jobs:
         with:
           name: plain
           path: board/build/plain
-      - run: |
+      - name: play each protocol
+        run: |
           chmod +x board/build/plain/plain
           if [ -f board/later.txt ]; then
             read draw log < board/later.txt || true        # also without a last newline
+            draw=${draw#old}
             [ -z "$log" ] || seed=$(grep -o -m 1 "seed [0-9]*$" $log | cut -d " " -f 2)
+            gh run download $FROZEN -n bench_pair
+            echo "$SUM  bench_pair.pyz" | sha256sum -c
+            export FILE=$PWD/bench_pair.pyz PYTHONPATH=$PWD/board/sim
           fi
-          time python3 -B board/sim/thousand.py ${{ matrix.part }} 3 ${seed:-1} $draw
+          part="${{ matrix.part }} 3 ${seed:-1} $draw"
+          setsid bash -c "time python3 -B board/sim/thousand.py $part; echo \$? > ended" > said.txt 2>&1 < /dev/null &
+          python3 -B board/sim/thousand.py until ended logs/part${{ matrix.part }}_{0,1,2,3}.log
+      - name: damage a message of each
+        if: ${{ !cancelled() }}
+        run: |
+          until [ -f ended ]; do sleep 10; done
+          cat said.txt
+          exit $(cat ended)
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: logs${{ matrix.part }}
           path: logs/*.log
+
+  faults:
+    needs: play
+    if: always() && !cancelled()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v8
+        with:
+          name: plain
+          path: board/build/plain
+      - run: chmod +x board/build/plain/plain
+      - run: python3 -B board/sim/ideal.py old $(printf practice | sha256sum | cut -c 1-64)
+      - run: |          # a request of 0s in 848 never moves a data wire which rests low
+          KHZ=60000 python3 -B board/bench.py --board pair --model board/build/plain/plain quiet --only pair --numbers 848 --seed 1 --log zeros.log
+          grep " 848 .* levels right " zeros.log
+      - run: KHZ=60000 python3 -B board/sim/wrong.py wrong.log --board pair --model board/build/plain/plain quiet --seed 1
+      - run: cut -c 1-400 wrong.log
+        if: failure()
 
   table:
     needs: play
@@ -98,6 +134,9 @@ jobs:
       - run: |
           if [ -f board/later.txt ]; then
             read draw log < board/later.txt || true        # also without a last newline
-            [ -z "$log" ] || python3 -B board/sim/thousand.py compare $log logs*/*.log
+            if [ -n "$log" ]; then
+              gh run download $OLD -p "logs*" -D old
+              python3 -B board/sim/thousand.py compare $log logs*/*.log old/*/*.log
+            fi
           fi
         if: always()
