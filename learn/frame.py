@@ -60,7 +60,8 @@ class Found:
         """a copy with fewer fields, None if there is none, as parity bits and some checks tell where fields end"""
         send, reply = ([i for i in side if i != "check"] for side in (self.send, self.reply))
         kind, k, *more = (self.check or "crc 0").split()
-        if self.odd is not None or self.check and kind == "crc" and ("refin" in more) != self.low:
+        solid = self.odd is not None or self.check and kind == "crc" and ("refin" in more) != self.low
+        if solid and not any(i.times for i in send):    # one more repeated word keeps all these ends
             return None
         got = packed(send, reply, self.low, step, 0 if kind == "crc" else int(k))
         if not got:
