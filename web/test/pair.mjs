@@ -72,7 +72,9 @@ async function lift(code) {
   for (let bit = 0; bit < Math.round(answer.long / answer.bit); bit++) {
     const { turns: [turn, next] } = await run({ text, most: 2, noise: [{ at: Math.round(answer.at + bit * answer.bit), wire, clocks: Math.round(answer.bit) }] });
     if (turn.state) broken++;
-    if (!next.right) fault(`${code} loses a next message once bit ${bit} of an answer flips, chip A heard ${next.answer} and chip B ${next.heard}`);
+    if (next?.right) continue;
+    fault(`${code} loses a next message once bit ${bit} of an answer flips`);
+    break; // since a lost message may take minutes here
   }
   console.log(`${code}, chip A notices ${broken} flips in an answer`);
 }
