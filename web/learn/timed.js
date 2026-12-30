@@ -64,3 +64,42 @@ export function fit(times, places) {
   const u = sum(times.map((t, i) => (t - mt) * (places[i] - mp))) / pp, start = mt - u * mp;
   return [start, u, max(...times.map((t, i) => abs(t - start - u * places[i]))) / u];
 }
+
+// edges of data wires, cut where a line rests for long
+export class Timed {
+  constructor(roles) {
+    this.roles = roles;
+    const lines = roles.windows.flatMap((w) => roles.data.map((d) => w.wires[d]));
+    const last = sorted(lines.flatMap((e) => e.slice(1).map((b, i) => 2 * (b[0] - e[i][0]) + e[i][1]))).slice(-10); // time and level in one
+    this.rest = common(tally(last.map((x) => x % 2)), 1)[0][0];
+    [this.marks, this.spaces] = [[], []];
+    for (const e of lines) for (let i = 1; i + 1 < e.length; i++) (e[i][1] === this.rest ? this.spaces : this.marks).push(e[i + 1][0] - e[i][0]);
+    if (this.marks.length < 20 || this.spaces.length < 20) throw new Unknown("too few level changes");
+    this.units = unitsOf(this.marks, this.spaces);
+    this.unit = this.units[0];
+  }
+
+  // clocks of edges without a rest of more than most units, first one leaves rest, with clock of an edge behind
+  //
+  // no burst starts at a clock in joined
+  *bursts(most, joined = new Set()) {
+    for (const w of this.roles.windows) {
+      for (const d of this.roles.data) {
+        const e = w.wires[d];
+        let i = 1, last = w.start;
+        while (i < e.length) {
+          if (e[i][1] === this.rest) {
+            last = e[i++][0];
+            continue;
+          }
+          let j = i;
+          while (j + 2 < e.length && (e[j + 2][0] - e[j + 1][0] <= most * this.unit || joined.has(e[j + 2][0]))) j += 2;
+          const whole = e[i][0] - last > most * this.unit && j + 1 < e.length, after = j + 2 < e.length ? e[j + 2][0] : w.end;
+          if (whole && after - e[j + 1][0] > most * this.unit) yield [d, w, e.slice(i, j + 2).map(([t]) => t), after];
+          if (j + 1 >= e.length) break;
+          [last, i] = [e[j + 1][0], j + 2];
+        }
+      }
+    }
+  }
+}
