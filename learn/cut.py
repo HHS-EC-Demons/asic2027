@@ -54,7 +54,7 @@ class Range:
         self.low = max(self.low, least - more)
         while b - a < self.high.bit_length() and step == 1 and ask.may is None:
             at = b if low else a - 1            # zeros above a count belong to it
-            if not 0 <= at < ask.head or not still[at] or ask.rows[0][at] == "1":
+            if not 0 <= at < ask.head or not still[at] or ask.rows[0][at] == "1" or (b if low else a) in ask.must:
                 break
             a, b = (a, b + 1) if low else (a - 1, b)
         self.high = min(self.high, (1 << b - a) - 1)
