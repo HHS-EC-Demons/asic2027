@@ -193,8 +193,13 @@ def suited(write, heard, times, roles):
         """goes back to what was heard step by step, until our compiler takes these times, returns what it still cannot do"""
         while True:
             stop = why()
-            if not stop or not times or stop.startswith("too long") or re.search(r"is \d{3,} clocks behind", stop):     # nothing here helps so much
+            if not stop or not times or stop.startswith("too long"):
                 return stop
+            if re.search(r"is \d{3,} clocks behind", stop):     # only a better clock may help so much
+                if times.error == times.least:
+                    return stop
+                times.error = times.least
+                continue
             if "answers too late" in stop:
                 times.late -= 1
             elif "an answer may come" in stop and times.error > times.least:
