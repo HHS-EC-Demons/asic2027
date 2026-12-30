@@ -30,7 +30,7 @@ export const bond = ([ax, az], [bx, bz]) => new THREE.CubicBezierCurve3(
   new THREE.Vector3(ax * 0.3 + bx * 0.7, SHELF + 0.16, az * 0.3 + bz * 0.7), new THREE.Vector3(bx, TOP + 0.004, bz));
 
 // thin tubes in one shape, each path stays in a plane that stands upright, so one side of its tube always looks across
-function tubes(paths, first) {
+export function tubes(paths, first, thin = THIN) {
   const at = [], up = [], wire = [], index = [], p = new THREE.Vector3(), way = new THREE.Vector3(), side = new THREE.Vector3(), over = new THREE.Vector3(), out = new THREE.Vector3();
   for (const [i, path] of paths.entries()) {
     side.subVectors(path.v3, path.v0).setY(0).normalize().set(-side.z, 0, side.x);
@@ -41,7 +41,7 @@ function tubes(paths, first) {
       for (let j = 0; j < SIDES; j++) {
         const a = j / SIDES * Math.PI * 2, n = at.length / 3, m = j + 1 < SIDES ? n + 1 : n + 1 - SIDES;
         out.copy(side).multiplyScalar(Math.cos(a)).addScaledVector(over, Math.sin(a));
-        at.push(p.x + out.x * THIN, p.y + out.y * THIN, p.z + out.z * THIN);
+        at.push(p.x + out.x * thin, p.y + out.y * thin, p.z + out.z * thin);
         up.push(out.x, out.y, out.z);
         wire.push(first + i);
         if (k < STEPS) index.push(n, m, n + SIDES, m, m + SIDES, n + SIDES);
