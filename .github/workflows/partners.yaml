@@ -33,6 +33,7 @@ jobs:
         run: |
           sudo modprobe tun && sudo ip netns add lab
           lab() { sudo ip netns exec lab "$@"; }
+          lab sysctl -w net.ipv4.ping_group_range="0 2147483647"    # else ping reads raw packets, whose checksum nobody checks
           lab $(which python3) partners/network.py > network.log 2>&1 &
           for i in $(seq 60); do grep -q listens network.log && break; sleep 1; done
           lab tcpdump -i chip0 -w network.pcap 2> /dev/null &
@@ -57,6 +58,12 @@ jobs:
         run: |
           sudo modprobe -a userio atkbd evdev
           sudo $(which python3) partners/ps2_keys.py "hello from our chip" && sudo dmesg | grep -i "input\|atkbd\|userio" | tail
+
+      - name: OpenOCD finds two of our chips
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq openocd > /dev/null
+          $(which python3) partners/debugger.py
 
       - name: Linux refuses our chip with a fault planted in each program
         if: ${{ !cancelled() }}
