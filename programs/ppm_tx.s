@@ -1,5 +1,6 @@
 # ppm sender for 8 channels on uo0, a channel lasts from one rise to next
-# host keeps channel lengths in data words 0 to 7, 700 to 2300 us
+# host keeps channel lengths in 8 data words from LENGTHS, 700 to 2300 us
+.equ LENGTHS 0
 .equ FRAME 20000        # us in all, at most 21000
 .equ PULSE 300          # us
 
@@ -8,7 +9,7 @@
         do 1 { now: d1 ; q: d0 }
 frame:  mov z, 0
         mov y, FRAME-PULSE
-next:   ld x, [z]
+next:   ld x, [z+LENGTHS]
         sub y, x
         sub x, PULSE
         shl p, x, 4

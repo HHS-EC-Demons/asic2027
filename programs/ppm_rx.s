@@ -1,7 +1,8 @@
 # ppm receiver on ui0, measures from one rise to next
 # puts up to 16 channel lengths in us in data words from LENGTHS
-# after each gap of 3 ms or more, queue 1 gives how many channels came before it
+# after each gap of GAP us or more, queue 1 gives how many channels came before it
 .equ LENGTHS 0
+.equ GAP 3000
 .equ US 60
 .equ MS 1000*US
 .equ STEP 30
@@ -23,7 +24,7 @@ edge:   mov q, t
 us:     add x, 1
         sub q, US
         bge q, US, us
-told:   bge x, 3000, gap
+told:   bge x, GAP, gap
         bge z, 16, rise
         st x, [z+LENGTHS]
         add z, 1
