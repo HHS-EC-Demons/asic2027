@@ -2,6 +2,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """finds how long frames are if their last bits look like rest"""
 
+from collections import Counter
+from itertools import groupby, product
+from operator import mul
+
 from rule import WIDE
 
 MOST = 80               # bits which may stay unseen at an end of a frame
@@ -13,9 +17,14 @@ class Loose:
 
     def __init__(self, ways):
         self.ways = ways                # known bits, how many more may follow
+        self.spans = [(len(b), len(b) + room) for b, room in ways]
         self.least = min(len(b) for b, _ in ways)
         self.most = max(len(b) + room for b, room in ways)
         self.text = max((b for b, _ in ways), key=len)
+
+    def late(self):
+        """a frame whose last edge is a bit, not only a way back to rest"""
+        return Loose(self.ways[-1:])
 
     def turned(self):
         return Loose([(bits.translate(FLIP), room) for bits, room in self.ways])
@@ -26,8 +35,21 @@ class Loose:
                 return bits + fill * (n - len(bits))
         return None
 
+    def spare(self, n):
+        """how many bits may follow n bits and still look like rest"""
+        return max((b - n for a, b in self.spans if a <= n <= b), default=0)
+
     def may(self, n):
-        return any(len(bits) <= n <= len(bits) + room for bits, room in self.ways)
+        for a, b in self.spans:
+            if a <= n <= b:
+                return True
+        return False
+
+
+def weights(frames):
+    """how much each frame counts, as frames which read alike tell a length only once"""
+    seen = Counter(f.text for f in frames)
+    return [1 / seen[f.text] for f in frames]
 
 
 def alike(frames, lost):
