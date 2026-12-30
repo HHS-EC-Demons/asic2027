@@ -1,8 +1,8 @@
 # Instruction set
 
-Chip runs up to 14 threads from one 512 word program memory. Each thread owns a port, which touches wires on exact clocks while its thread computes.
+Our chip runs at 60 MHz, so 60 clocks last 1 us, and up to 14 threads share one program memory of 512 words. Each thread owns a port, which touches wires on exact clocks while threads compute. An instruction takes 3 clocks, or as many clocks as threads compute if these are more than 3, and a blocked thread takes no time from others.
 
-A thread may `fork` into up to 14 copies, and each copy holds a different guess about a signal. A copy makes claims about levels on its wires. A false claim removes its copy on that same clock, along with every pin change it had pending. Nothing a copy does can reach a pin, a queue or shared memory until it is alone.
+A thread may `fork` into up to 14 copies, where each copy holds a different guess about a signal and makes claims about levels on its wires. A false claim removes its copy on that same clock, along with every pending pin change. Nothing a copy does can reach a pin, a queue or shared memory until it is alone.
 
 ## Registers
 
