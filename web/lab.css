@@ -41,6 +41,9 @@ select, input:not([type]), textarea {
   font: 600 16px/1.2 var(--font); padding: 0 12px; height: var(--tall); min-width: 0;
 }
 input:not([type]) { width: 100%; }
+select { text-overflow: ellipsis; }
+#device select { max-width: 300px; } /* a visitor's file may have a long name */
+#device [data-channel] { max-width: 180px; }
 form button { height: var(--tall); padding-block: 0; }
 .quiet { background: var(--field); color: var(--silk); }
 .quiet:hover { background: var(--lane); }
@@ -51,7 +54,8 @@ button:disabled { opacity: 0.45; cursor: default; }
 .wide { flex: 1 1 200px; }
 .buttons, .pair { display: flex; gap: 8px; }
 #device .buttons { margin-left: auto; } /* same place for each device */
-#origin { flex: 1 0 100%; }
+#origin, #yours { flex: 1 0 100%; }
+form.over { outline: 2px solid var(--gold); } /* a file is held above our page */
 #origin a { color: var(--gold); }
 
 .bar { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
@@ -141,6 +145,9 @@ th, td { padding: 2px 18px 2px 0; white-space: nowrap; }
 @media (max-width: 700px) {
   #verdict { min-height: 3.45em; } /* its longest text has three lines here */
   .panel { padding: 12px; }
+  #device select { max-width: 100%; }
+  [data-kind="own"] label { flex: 1 1 calc(50% - 6px); min-width: 0; }
+  #device [data-channel] { width: 100%; }
   .buttons { flex: 1 1 100%; }
   .buttons button { flex: 1; }
   .bar { flex-wrap: wrap; }

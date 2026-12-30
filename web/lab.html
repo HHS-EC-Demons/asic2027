@@ -115,12 +115,21 @@
       <label>Data wire <select name="swd-dio" data-wires="1"></select></label>
       <label>Chip id <select name="swd-id"><option value="0x2ba01477">2BA01477</option><option value="0x0bc12477">0BC12477</option></select></label>
     </div>
+    <div class="group" data-kind="own" hidden>
+      <label>Wire 0 <select data-channel="0"></select></label>
+      <label>Wire 1 <select data-channel="1"></select></label>
+      <label>Wire 2 <select data-channel="2"></select></label>
+      <label>Wire 3 <select data-channel="3"></select></label>
+    </div>
     <label class="wide">Message <input name="message" value="hello, chip!" autocomplete="off" spellcheck="false"></label>
     <div class="buttons">
+      <input type="file" id="file" hidden>
+      <button type="button" id="open" class="quiet" title="A .sr, .vcd or .csv file of your logic analyzer">Open file</button>
       <button type="button" id="random" class="quiet">Random</button>
       <button type="submit" id="run">Run</button>
     </div>
     <p id="origin" hidden>A real device sent this, and <a href="https://github.com/HHS-EC-Demons/asic2027/blob/main/docs/signals.md">here is how our chip did on all 601 recordings</a></p>
+    <p id="yours" hidden>Your file stays in your browser</p>
   </form>
 
   <p id="verdict" role="status">Chip is loading</p>

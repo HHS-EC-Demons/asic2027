@@ -9,6 +9,7 @@ import * as loading from "./loading.js";
 import { code } from "./names.js";
 import { meaning } from "./meaning.js";
 import { cells, long, Plan, reason, roles, sameGuess, short } from "./nine.js";
+import { Own } from "./own.js";
 import { openPrograms } from "./programs.js";
 import { isTall, shots } from "./shots.js";
 import { steer } from "./steer.js";
@@ -53,6 +54,7 @@ function fill() {
 // a recording says of which kind its device is and which file holds this
 const recorded = () => field.kind.selectedOptions[0].dataset;
 const kind = () => recorded().of ?? field.kind.value;
+const OWN = { kind: "own", 0: 0, 1: 1, 2: 2, 3: 3 }; // each wire of a visitor's file keeps its place
 
 function showKind() {
   const { of } = recorded();
@@ -63,6 +65,27 @@ function showKind() {
   }
   field.message.parentElement.hidden = !!of || !MOST[kind()];
   $("origin").hidden = !of;
+  $("yours").hidden = kind() !== "own";
+}
+
+// ---- a recording of a visitor's own ----
+const own = new Own([...form.querySelectorAll("[data-channel]")]);
+
+async function openFile(file) {
+  if (!file) return;
+  const my = ++turn;
+  cancel();
+  blank();
+  $("verdict").textContent = "Reading your file";
+  await new Promise((go) => requestAnimationFrame(() => setTimeout(go))); // a large file takes a moment, so these words show first
+  const fault = await own.take(file);
+  if (my !== turn) return;
+  if (fault) return fail(fault, "This file did not open");
+  field.kind.querySelector("[label='Your file']")?.remove();
+  field.kind.prepend(make("optgroup", { label: "Your file" }, make("option", { value: "own", textContent: file.name })));
+  field.kind.value = "own";
+  showKind();
+  start();
 }
 
 // two signals never share a wire, so a taken wire swaps
@@ -77,6 +100,7 @@ const settings = () => [...form.querySelectorAll(".group:not([hidden]) label:not
 
 // a setting drops what sets its name apart from a like one of another device
 function choice() {
+  if (kind() === "own") return OWN;
   const all = settings().map((el) => [el.name.split("-").at(-1), el.type === "checkbox" ? el.checked : Number(el.value)]);
   return { kind: kind(), ...Object.fromEntries(all) };
 }
@@ -102,7 +126,7 @@ function message(kind) {
 function randomize() {
   const any = (list) => list[Math.floor(Math.random() * list.length)];
   const mixed = [0, 1, 2, 3].map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
-  field.kind.value = any(field.kind.options).value;
+  field.kind.value = any([...field.kind.options].filter((o) => o.value !== "own")).value;
   showKind();
   let wire = 0;
   for (const el of settings()) {
@@ -114,6 +138,7 @@ function randomize() {
 
 // ---- a link holds a whole choice ----
 function toLink() {
+  if (kind() === "own") return history.replaceState(null, "", location.pathname); // no link holds a file
   const all = settings().map((el) => [el.name, el.type === "checkbox" ? el.checked : el.value]);
   if (!field.message.parentElement.hidden) all.push(["message", field.message.value]);
   history.replaceState(null, "", `#${new URLSearchParams([["kind", field.kind.value], ...all])}`);
@@ -149,30 +174,38 @@ async function load() {
   plan = new Plan(prog);
 }
 
+// nothing of an older run stays in view
+function blank() {
+  stopPlay();
+  race = seat = null;
+  waves.clear();
+  for (const id of ["log", "bytes", "count", "detail"]) $(id).replaceChildren();
+  $("time").textContent = time(0);
+  $("head").value = 0;
+}
+
 async function start() {
   const my = ++turn, { file } = recorded(), device = field.kind.value;
-  let c = choice(), record = null;
+  let c = choice(), record = c === OWN ? own.next() : null;
   const bytes = message(c.kind);
   if (!bytes) {
     if (!race) $("verdict").textContent = "Fix your message, then press Run";
     return;
   }
-  stopPlay();
-  race = seat = null;
-  for (const id of ["log", "bytes", "count"]) $(id).replaceChildren();
-  waves.clear();
+  blank();
   busy(true);
   $("verdict").textContent = "Recording four wires";
-  $("detail").textContent = "";
   try {
-    [record] = await Promise.all([file && get(file).then((answer) => answer.json()), source ?? load()]);
+    const [got] = await Promise.all([file && get(file).then((answer) => answer.json()), source ?? load()]);
+    record = got ?? record;
   } catch {
     if (my === turn) fail("A file did not load. Check your connection, then press Run again.");
     return;
   }
   if (my !== turn) return;
   loading.tell("program");
-  if (record) c = paced(c, record);
+  if (file) c = paced(c, record);
+  if (c === OWN && !record) return fail("Put other channels on our wires, then press Run.", "These wires never change");
   // told holds how many words were back at which clock
   const mine = race = { choice: c, device, record, trace: new Trace(plan), name: null, told: [], result: null, era: 0, listed: 0, rounds: 0, rows: [] };
   post({ source, choice: c, bytes, record }, (m) => mine === race && hear(m));
@@ -182,7 +215,7 @@ function hear(m) {
   const { trace } = race;
   loading.tell("chip");
   if (m.error) return fail(m.error);
-  if (m.name) race.name = m.name;
+  if (m.name) race.name = race.choice === OWN ? own.real(m.name) : m.name;
   if (m.name && race.record) race.choice.told = m.wire;
   if (m.words) race.told.push(m);
   if (m.trace) {
@@ -204,15 +237,17 @@ function busy(on) {
   for (const el of $("controls").querySelectorAll("button, input")) el.disabled = on || !race?.trace.mark;
 }
 
-function fail(text) {
-  $("verdict").textContent = "This run stopped.";
-  $("detail").textContent = text;
+function fail(text, title = "This run stopped.") {
+  race = null;
+  $("verdict").textContent = title;
+  $("count").textContent = text;
   busy(false);
   loading.open();
 }
 
 function finish(result) {
   race.result = result;
+  if (race.choice === OWN) race.next = own.over(!!result.name);
   busy(false);
   whole();
   move(race.trace.clock);
@@ -249,10 +284,10 @@ function showVerdict() {
   let text, more = "";
   if (mine) {
     text = `Our chip found ${long(mine)}`;
-    if (!sameGuess(mine, truth(c))) more = `Your device was ${long(truth(c))}${typed ? ", so try a more varied message" : ""}.`;
+    if (c !== OWN && !sameGuess(mine, truth(c))) more = `Your device was ${long(truth(c))}${typed ? ", so try a more varied message" : ""}.`;
   } else if (result && !result.name) {
     text = "No guess fits";
-    more = typed ? "Type a longer message, then press Run." : "Press Run to try again.";
+    more = race.next ?? (typed ? "Type a longer message, then press Run." : "Press Run to try again.");
   } else if (won()) {
     text = "One guess left";
   } else {
@@ -265,7 +300,7 @@ function showVerdict() {
 }
 
 function showBytes() {
-  const { told, trace, result, choice: { kind } } = race;
+  const { told, trace, result, choice } = race, kind = choice === OWN ? said()?.kind : choice.kind;
   const { words, letters } = said() && told.findLast((m) => m.clock <= waves.head) || { words: [], letters: [] };
   const heard = cells(kind, words, letters), list = $("bytes");
   if (list.childElementCount !== heard.length || !heard.length) {
@@ -273,8 +308,11 @@ function showBytes() {
     list.replaceChildren(...heard.map(([hex, letter]) => make("li", {}, ...(some ? [make("span", { textContent: letter.trim() || "\u00a0" })] : []), hex)));
   }
   let text = race.more;
-  if (said() && result) {
-    const all = cells(kind, result.sent).length, what = kind === "jtag" || kind === "swd" ? "number" : "byte";
+  const what = kind === "jtag" || kind === "swd" ? "number" : "byte";
+  if (said() && result && choice === OWN) {
+    text = [heard.length ? `${heard.length} ${what}${heard.length > 1 ? "s" : ""} read.` : "", own.beside(roles(said())), race.next].filter(Boolean).join(" ");
+  } else if (said() && result) {
+    const all = cells(kind, result.sent).length;
     text = `${heard.length} of ${all} ${what}${all > 1 ? "s" : ""} read${result.whole ? all > 1 ? ", each as sent" : ", as sent" : ""}. ${text}`;
     if (race.record && heard.length === all) text = `${meaning(race.device, words, letters)} ${text}`.trim();
     // told words begin at our newest mark, so if nothing else came back this message left before our chip found this device
@@ -423,6 +461,18 @@ form.addEventListener("input", (e) => {
   field.message.setCustomValidity("");
   if (e.target.dataset.wires) swap(e.target);
   if (e.target === field.kind) showKind();
+  if (e.target.dataset.channel) own.turn();
+});
+$("open").onclick = () => $("file").click();
+$("file").onchange = () => {
+  openFile($("file").files[0]);
+  $("file").value = ""; // one file may come twice
+};
+for (const type of ["dragenter", "dragover", "dragleave", "drop"]) addEventListener(type, (e) => {
+  if ($("race").hidden || !e.dataTransfer?.types.includes("Files")) return;
+  e.preventDefault();
+  form.classList.toggle("over", type === "dragover" || type === "dragenter");
+  if (type === "drop") openFile(e.dataTransfer.files[0]);
 });
 $("random").onclick = () => {
   randomize();
