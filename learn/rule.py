@@ -30,6 +30,18 @@ def columns(rows, n):
     return out
 
 
+def moving(side):
+    """places of a head which change, also what by chance never did in so few frames, as bits around this do"""
+    n, cols = len(set(side.rows)), columns(side.rows, side.head)
+    out = [c not in (0, (1 << len(side.rows)) - 1) for c in cols]
+    if n < 20:
+        many = sum(out)
+        for a, b in runs([i for i, x in enumerate(out) if not x]):
+            if 0 < a and b < len(out) and many * 2 ** ((a - b) * (n - 1)) > 0.001:
+                out[a:b] = [True] * (b - a)
+    return out
+
+
 # ---- how long a frame is ----
 class Count:
     """a field of a request which tells how many words follow"""
@@ -265,6 +277,13 @@ def links(ask, say, low):
             out.append(Link(i, src, most, "xor", "".join(str(int(cs[i + k] != qs[src + k])) for k in range(most))))
         i += max(most, 1)
     dark = [i for i in range(len(cs)) if not quiet[i] and not froms[i]]
+    alive = moving(ask)
+    for x, y in zip(out[:-1], out[1:]):         # a copied bit in between never changed by chance
+        a, b, by = x.to + x.bits, y.to, x.at - x.to
+        if y.at - y.to == by and a < b and all(quiet[a:b]) and all(alive[a + by:b + by]):
+            y.add = x.add + "".join(str(int(cs[i] != qs[i + by])) for i in range(a, b)) + y.add
+            y.at, y.to, y.bits, x.bits = x.at, x.to, y.to + y.bits - x.to, 0
+    out = [x for x in out if x.bits]
     if ask.may is not None and say.may is not None:
         for k in out:                   # a parity bit tells where fields end, so constant bits next to a copy belong to it
             x = k.to - max(p for p in say.may if p <= k.to)

@@ -5,7 +5,7 @@
 import re
 
 from checks import pieces
-from rule import PIECE, PLACES, WIDE, Unknown, columns, number
+from rule import PIECE, PLACES, WIDE, Unknown, columns, moving, number
 
 
 class Item:
@@ -74,9 +74,8 @@ def quiet(side):
 class Cuts:
     """places where fields of a head end"""
 
-    def __init__(self, side, low, step, weights, k):
-        self.side, self.low, self.step = side, low, step
-        self.still = quiet(side)
+    def __init__(self, side, low, step, weights, k, still):
+        self.side, self.low, self.step, self.still = side, low, step, still
         self.at = {0, side.head} | {p for p in side.must if p < side.head}
         self.solid = []                 # numbers nobody may cut
         self.weights = weights
@@ -147,8 +146,12 @@ class Plan:
     def __init__(self, ask, say, low, step, count, links, reads, echo, weights, k):
         self.ask, self.say, self.low, self.links = ask, say, low, links
         self.reads, self.echo, self.count = reads, echo, count
-        q = self.q = Cuts(ask, low, step, weights[0], k)
-        a = self.a = Cuts(say, low, step, weights[1], k) if say else None
+        still, same = [not x for x in moving(ask)], quiet(say) if say else None
+        for link in links:              # what may change in a request may change in its copy
+            for t in range(link.bits if link.kind == "xor" else 0):
+                same[link.to + t] &= still[link.at + t]
+        q = self.q = Cuts(ask, low, step, weights[0], k, still)
+        a = self.a = Cuts(say, low, step, weights[1], k, same) if say else None
         if count:
             q.keep(count.a, count.b)
         if reads:                       # a place is low bits of a number, what stands above does not count
