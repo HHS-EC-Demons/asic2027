@@ -64,8 +64,25 @@ async function flip(code) {
   console.log(`${code}, chip B notices ${noticed} flips and ${same} change nothing`);
 }
 
-if (part === "flip") for (const code of rest) await flip(code);
-else {
+// each bit of an answer flips once, so chip A may lift select early, and chip B has to let go of its wire before a next message
+async function lift(code) {
+  const text = change(change(EXAMPLE, "code", code), "rate", 1000000).replace(/^wires .*/m, "$& select").replace(/^send /m, "select  low 2 3\n$&");
+  const wire = new Sheet(text).wires.indexOf("data"), { turns: [{ frames: [, answer] }] } = await run({ text, most: 2 });
+  let broken = 0;
+  for (let bit = 0; bit < Math.round(answer.long / answer.bit); bit++) {
+    const { turns: [turn, next] } = await run({ text, most: 2, noise: [{ at: Math.round(answer.at + bit * answer.bit), wire, clocks: Math.round(answer.bit) }] });
+    if (turn.state) broken++;
+    if (!next.right) fault(`${code} loses a next message once bit ${bit} of an answer flips, chip A heard ${next.answer} and chip B ${next.heard}`);
+  }
+  console.log(`${code}, chip A notices ${broken} flips in an answer`);
+}
+
+if (part === "flip") {
+  for (const code of rest) {
+    await flip(code);
+    await lift(code);
+  }
+} else {
   const [first = 0, seconds = 60] = rest.map(Number);
   for (const code of Object.keys(CODES)) await talk(`our example in code ${code}`, { text: change(EXAMPLE, "code", code) });
   // a second host reads 40 words for a while after a short answer
