@@ -140,7 +140,14 @@ def tiles(cols, every, odd, low, most=1, solid=None):
         yield ends
 
 
-def parted(rows, each, base, values, odd, ends, front="", loose=False):
+def alone(still, a, b, first, last):
+    """does a word from a to b hold no part of a count, or all of it and nothing else that moves"""
+    if b <= first or a >= last:
+        return True
+    return a <= first and last < b and all(still[i] for i in (*range(a, first), *range(last, b - 1)))
+
+
+def parted(rows, each, base, values, odd, ends, front=""):
     """can these frames be words with a parity bit each, returns which of `ends` may be sizes of a check behind these
 
     `front` stands in front of all frames, `loose` if a first word may have lost some bits"""
@@ -167,13 +174,13 @@ def tails(rows, odd):
     return [i for i in range(2, n + 1) if back[i] == want and i < 18]
 
 
-def unparity(rows, each, base, values, odd, tail, low, most=1):
+def unparity(rows, each, base, values, odd, tail, low, most=1, solid=None):
     """takes a parity bit away behind each word, `tail` bits hold a check, yields up to `most` ways to do so"""
     head = base - tail
     if head < 0 or each and any(row[at:at + each].count("1") & 1 != odd for row, n in zip(rows, values)
                                 for at in range(head, head + n * each, each)):
         return
-    for ends in tiles(columns(rows, head), (1 << len(rows)) - 1, odd, low, most):
+    for ends in tiles(columns(rows, head), (1 << len(rows)) - 1, odd, low, most, solid):
         out = []
         for row, n in zip(rows, values):
             cuts = [*ends, *[head + each * (i + 1) for i in range(n)], *([len(row)] if tail else [])]
