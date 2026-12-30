@@ -3,6 +3,7 @@
 """frames of codes plain and flip, where a level may last for any number of bits"""
 
 from collections import Counter
+from functools import lru_cache
 
 from ends import MOST, Loose
 from timed import STRAY, Frame, fit
@@ -174,6 +175,7 @@ def taken(bits, start, most, same):
     return "".join(out), run, last
 
 
+@lru_cache(maxsize=None)
 def loose(bits, start, most, same):
     """a frame as `Loose`, `same` for code plain with levels as bits, otherwise bits are 1 where a level flips"""
     if same:
@@ -198,6 +200,7 @@ def loose(bits, start, most, same):
     return Loose(ways)
 
 
+@lru_cache(maxsize=None)
 def flips(levels):
     """1 where a level differs from one before it"""
     return "".join("1" if a != b else "0" for a, b in zip("0" + levels, levels))
