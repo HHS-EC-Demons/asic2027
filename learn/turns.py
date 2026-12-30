@@ -73,7 +73,21 @@ def shares(roles, frames):
         if len(way) > 3 and ids not in seen:
             seen.append(ids)
             out.append(way)
-    return out + [[(f, None) for f in sorted(frames, key=lambda f: f.start)]]
+    return out if out and take_turns(rows) else out + [[(f, None) for f in sorted(frames, key=lambda f: f.start)]]
+
+
+def take_turns(rows):
+    """do frames take turns for sure, by rests in front of them or by speed"""
+    row = max(rows, key=len)
+    if len(row) < 12:
+        return False
+    rests = [b.start - a.end for a, b in zip(row, row[1:])]
+    if max(rests[::2]) < min(rests[1::2]) or max(rests[1::2]) < min(rests[::2]):
+        return True
+    a, b = ([f.unit for f in row[k::2]] for k in (0, 1))
+    ma, mb = sum(a) / len(a), sum(b) / len(b)
+    stray = sum(sum((x - m) ** 2 for x in s) / len(s) / (len(s) - 1) for s, m in ((a, ma), (b, mb)))
+    return (ma - mb) ** 2 > 49 * stray + (0.0003 * ma) ** 2
 
 
 def alternate(rows):
