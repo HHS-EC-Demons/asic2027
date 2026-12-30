@@ -33,6 +33,7 @@ import choose  # noqa: E402
 import judge  # noqa: E402
 import readers  # noqa: E402
 import records  # noqa: E402
+from readers import same, told  # noqa: E402
 
 CLK = 60e6
 CHIP = b"".join(p.read_bytes() for p in sorted([*HERE.parent.glob("src/*.v"), *HERE.parent.glob("test/sram_model/*.v"),
@@ -109,17 +110,6 @@ def row(case, reader):
     if case.kind == "usb" and case.bits() > 2e6:
         return "usb full speed"
     return case.kind
-
-
-def same(want, got):
-    return (want.kind, want.wires, want.turned) == (got.kind, got.wires, got.turned) \
-        and abs(want.rate - got.rate) <= .03 * want.rate
-
-
-def told(words):
-    """a list of answers in few letters"""
-    return "/".join(a.kind + "".join(f" {k}{v}" for k, v in a.wires.items()) + (f" {a.rate}" if a.rate else "")
-                    + (" turned" if a.turned else "") for a in words)
 
 
 def played(args, sent, changes, end):

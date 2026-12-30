@@ -1,0 +1,40 @@
+name: practice
+
+# protocols of draws of our own, 600 with short exchanges from each, to find rare faults of our script and compiler early
+on:
+  push:
+    branches: [mates]
+    paths:
+      - .github/workflows/practice.yaml
+  workflow_dispatch:
+
+concurrency:
+  group: practice-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  PLAIN: 52615115342          # a run of thousand.yaml which built our simulation
+
+jobs:
+  play:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        draw: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: gh run download $PLAIN -n plain -D board/build/plain && chmod +x board/build/plain/plain
+      - run: time python3 -B board/sim/thousand.py 1 1 ${{ matrix.draw }} $(printf "practice ${{ matrix.draw }}" | sha256sum | cut -c 1-64) 600
+      - run: python3 -B board/sim/thousand.py table played.csv logs/*.log || true
+        if: always()

@@ -1,0 +1,163 @@
+name: lottery
+
+# plays our larger blind test through our bridge into our chip in simulation, as check lottery does on a board,
+# and once started by hand makes new answers for board/lottery.csv
+on:
+  push:
+    branches: [lottery]
+    paths:
+      - .github/workflows/lottery.yaml
+      - board/lottery.csv
+      - board/lottery.py
+  workflow_dispatch:
+    inputs:
+      what:
+        description: base for new answers to all devices, pins for those which other delays of real pins change, every for both, align for clocks of our start, line for our check on a serial line, why for causes of other names
+        default: every
+      parts:
+        description: for why, number of a run which made pins
+
+concurrency:
+  group: lottery-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:     # a quarter of all devices for each of four pairs of delays
+        include: [{part: 1, pins: 01/01}, {part: 2, pins: 00/01}, {part: 3, pins: 01/00}, {part: 4, pins: 00/00}]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: board/sim/fast.sh
+      - run: python3 -B board/sim/expect.py check ${{ matrix.part }} 4 ${{ matrix.pins }}
+
+  chance:       # how many answers change if each edge through a real pad is late by chance, and why
+    if: github.event_name == 'push'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: board/sim/fast.sh
+      - run: python3 -B board/sim/expect.py check 1 8 chance
+      - run: python3 -B board/sim/expect.py again check.log
+
+  line:         # some devices while bytes reach our bridge one after another, as on a real serial line
+    if: github.event_name == 'push' || inputs.what == 'line'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      LINE: 1
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: env -u LINE board/sim/fast.sh
+      - run: python3 -B board/sim/expect.py check 1 15 00/01
+      - run: |
+          rm check.log
+          python3 -B board/sim/expect.py check 1 60 chance
+          env -u LINE python3 -B board/sim/expect.py again check.log
+
+  align:        # clocks of silence which our chip hears before levels begin, here and in our blind test
+    if: github.event_name == 'workflow_dispatch' && inputs.what == 'align'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get install -y -qq python3-numpy > /dev/null
+      - run: |
+          python3 - <<'END'
+          p = "signals/play.cpp"
+          s = open(p).read()
+          at = s.index('  printf("\\nclocks')
+          tape = 'select(false); select(true); bits(0x30, 8); bits(0x200, 16); printf("\\ntape"); for (int i = 0; i < 12; i++) printf(" %x", bits(0, 24) & 0xffff);\n'
+          open(p, "w").write(s[:at] + tape + s[at:])
+          END
+          signals/build.sh && board/sim/fast.sh
+          /usr/bin/python3 -B - <<'END'
+          import struct, subprocess, sys
+          sys.path[:0] = ["signals", "tools"]
+          import readers, replay
+          open("frames", "w").write(replay.frames(readers.READERS["nine"], None))
+          levels = [(0, 255)] + [(100 + 100 * i, 255 * (i % 2)) for i in range(8)]
+          open("changes", "wb").write(b"".join(struct.pack("<2I", *c) for c in levels))
+          print(subprocess.run(["signals/obj/play", "frames", "changes", "900", "1"], capture_output=True, text=True, check=True).stdout)
+          END
+          python3 -B board/sim/expect.py align
+          python3 -B board/sim/expect.py fits 3
+
+  why:          # names which no edge explains, once more in our blind test's own player while its host reads as seldom as on a board
+    if: github.event_name == 'workflow_dispatch' && inputs.what == 'why'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get install -y -qq python3-numpy > /dev/null
+      - run: gh run download ${{ inputs.parts }} -D parts
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: python3 -B board/sim/expect.py table lottery.csv parts/*/*.csv && sha256sum lottery.csv
+      - run: |
+          sed -i 's/^  started = now;/&\n  if (getenv("LATER")) ticks(atoi(getenv("LATER")));/' signals/play.cpp
+          sed -i 's/^    const uint32_t got = bits(0, 24);/&\n    if (getenv("EVERY")) ticks(atoi(getenv("EVERY")));/' signals/play.cpp
+          grep -A 1 "started = now;\|bits(0, 24);" signals/play.cpp
+          signals/build.sh
+          /usr/bin/python3 -B -c '
+          import sys
+          sys.path[:0] = ["signals", "tools"]
+          import readers, replay
+          open("frames", "w").write(replay.frames(readers.READERS["nine"], None))'
+      - run: python3 -B board/sim/expect.py why signals/obj/play frames parts/*/*.csv
+
+  play:
+    if: github.event_name == 'workflow_dispatch' && !contains(fromJSON('["align", "line", "why"]'), inputs.what)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: board/sim/fast.sh
+      - run: python3 -B board/sim/expect.py ${{ inputs.what != 'every' && inputs.what || '' }} ${{ matrix.part }} 8 part${{ matrix.part }}.csv
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part${{ matrix.part }}
+          path: part*.csv
+
+  table:
+    needs: play
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part*
+          merge-multiple: true
+      - run: python3 -B board/sim/expect.py table lottery.csv part*.csv
+      - run: sha256sum lottery.csv && xz -9e < lottery.csv | base64 -w 120

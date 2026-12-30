@@ -1,14 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 """runs our one file build against a fake bridge on a pseudo terminal, and compares its numbers with linux headers
 
-usage host.py bench.pyz
+usage host.py bench.pyz, and with pace behind this only how many hidden devices a minute our script alone plays here
+a file for two of our chips has same code, so only its load gets tried
 """
 
 import contextlib
 import glob
+import hashlib
 import io
 import json
 import os
+import platform
+import queue
+import random
 import re
 import shutil
 import signal
@@ -27,6 +32,7 @@ import bench  # noqa: E402
 import checks  # noqa: E402
 import line  # noqa: E402
 import look  # noqa: E402
+import lottery  # noqa: E402
 import pi  # noqa: E402
 
 HEADERS = r"""
@@ -107,6 +113,14 @@ def stub(where, name, text):
     os.chmod(path, 0o755)
 
 
+def sudo(where):
+    """our tools go before those of this computer, and sudo only runs a command"""
+    os.environ["PATH"] = f"{where}:{os.environ['PATH']}"
+    with open(os.path.join(where, "sudo"), "w") as f:
+        f.write("#!/bin/sh\nshift\nexec \"$@\"\n")
+    os.chmod(f.name, 0o755)
+
+
 def words(where):
     """commands which our tools got since we last read these"""
     path = os.path.join(where, "words")
@@ -163,7 +177,7 @@ def edges(where):
 
 def limits():
     """a command and a check which hang become one failed line each, and a next check runs"""
-    begin, log, state = time.time(), types.SimpleNamespace(name=""), types.SimpleNamespace(pi=None, real=True)
+    begin, log, state = time.time(), types.SimpleNamespace(name=""), types.SimpleNamespace(pi=None, real=True, minutes=0.01)
     assert look.tool(["sleep", "60"], 0.3) == (None, b"no end within 0.3 s")
     log = type("Log", (), {"name": "", "__call__": lambda *words: None})()
     signal.signal(signal.SIGALRM, bench.late)
@@ -171,6 +185,8 @@ def limits():
     assert row == ("hangs", "failed", "no end within its time limit"), row
     row = bench.one(log, state, ("next", "ends", False, False, 0.3, lambda r: "fine"), 1)
     assert row == ("next", "passed", "fine") and time.time() - begin < 5, row
+    row = bench.one(log, state, ("lottery", "may take its minutes too", False, False, 0.1, lambda r: time.sleep(0.4) or "fine"), 1)
+    assert row == ("lottery", "passed", "fine"), row
     print("a hanging command and a hanging check end in time")
 
 
@@ -357,39 +373,74 @@ def visitors(where):
     print(f"{len(cases)} benches with and without visitors are told apart")
 
 
-def fake(fd, board, commit, seen):
-    """enough of bench.v for a first check, its chip gives a status and nothing else"""
+def fake(fd, board, commit, seen, khz=30000, lose=(), sizes=None):
+    """enough of bench.v for a first check, its chip gives a status and nothing else
+
+    lose has numbers of bytes which get lost on their way back, and sizes gets how many came at once
+    """
+    have, gone, lose, came = b"", 0, sorted(lose), queue.SimpleQueue()
+
+    def take():
+        """a serial line takes bytes whether our bridge still talks or not"""
+        try:
+            while more := os.read(fd, 65536):
+                came.put(more)
+                if sizes is not None:
+                    sizes.append(len(more))
+        except OSError:
+            pass
+        came.put(b"")
+
     def get(n):
-        out = b""
-        while len(out) < n:
-            out += os.read(fd, n - len(out))
+        nonlocal have
+        while len(have) < n:
+            more = came.get()
+            if not more:
+                raise OSError("this script has gone")
+            have += more
+        out, have = have[:n], have[n:]
         return out
-    status = [0, 0, 0, 0xFF00, 0, 0x2027, 0]
+
+    def give(data):
+        nonlocal gone
+        gone += len(data)
+        while lose and lose[0] < gone:
+            at = len(data) - (gone - lose.pop(0))
+            data = data[:at] + data[at + 1:]
+        while data:
+            data = data[os.write(fd, data):]
+
+    threading.Thread(target=take, daemon=True).start()
+    tape = [0xFFFF, *[0x0028, 0xF028] * 80]        # as if all of four wires went down and up at once
+    status = [0, 0, 0, 0xFF00, 0, 0x2027, len(tape)]
     while True:
         try:
             c = get(1)
             seen.append(c)
             if c == b"V":
-                os.write(fd, line.MAGIC + bytes([board]) + bytes.fromhex("75300e40") + bytes.fromhex(commit))
+                give(line.MAGIC + bytes([board]) + khz.to_bytes(2, "big") + b"\x0e\x40" + bytes.fromhex(commit))
             elif c == b"L":
-                os.write(fd, b"\xff" * 8)
+                give(b"\xff" * 8)
             elif c in b"WI":
                 get(2)
-                os.write(fd, c)
-            elif c in b"XA":
-                os.write(fd, c)
+                give(c)
+            elif c in b"XAG":
+                give(c)
+            elif c == b"P":
+                get(3 * int.from_bytes(get(2), "big"))
+                give(c)
             elif c == b"N":                 # its recorder saw nothing
-                os.write(fd, b"\0\0")
+                give(b"\0\0")
             elif c == b"D":
-                get(2)
-                os.write(fd, c)
+                give(bytes(4 * int.from_bytes(get(2), "big")) + c)
             elif c == b"T":
                 time.sleep(int.from_bytes(get(2), "big") / 1000)
-                os.write(fd, c)
+                give(c)
             elif c == b"S":
                 frame = get(int.from_bytes(get(2), "big"))
-                words = b"".join(b"\1" + w.to_bytes(2, "big") for w in status)
-                os.write(fd, ((b"\0" + words) if frame[0] == 0x80 else b"").ljust(len(frame), b"\0")[:len(frame)])
+                head, words = {0x80: (1, status), 0x30: (3, tape)}.get(frame[0], (0, []))
+                told = bytes(head) + b"".join(b"\1" + w.to_bytes(2, "big") for w in words)
+                give(told.ljust(len(frame), b"\0")[:len(frame)])
         except OSError:
             return
 
@@ -487,18 +538,65 @@ def ends(where, pack, commit):
     print("wires go back after an end, 4 signals and a visitor, and no wire moves while somebody else is here")
 
 
+def pace(pack, where, commit, minutes):
+    """how fast our script alone plays hidden devices, on a line which takes no time and loses three bytes
+
+    this made up chip never says a word, so only devices without a name have equal answers
+    """
+    ours, theirs = os.openpty()
+    tty.setraw(theirs)
+    lose, sizes = [100000, 100001, 300000], []
+    threading.Thread(target=fake, args=(ours, 3, commit, [], 60000, lose, sizes), daemon=True).start()
+    p = subprocess.run([sys.executable, pack, "--board", "acorn", "--port", os.ttyname(theirs), "--only", "lottery", "--loaded",
+                        "--share", "--minutes", str(minutes), "--log", f"{where}/pace.log"], cwd=where, capture_output=True, text=True,
+                       timeout=60 * minutes + 120)
+    with open(f"{where}/pace.log") as f:
+        log = f.read()
+    last = re.search(r"lottery +failed +([\d,]+) of ([\d,]+) answers equal, 0 right, ([\d,]+) without a name, 0 wrong, (\S+) a minute", p.stdout)
+    assert last and last[2] == last[3] and p.returncode == 1, (p.stdout[-2000:], p.stderr[-2000:], log[-2000:])
+    assert f"lottery.csv sha256 {hashlib.sha256(checks.asset('lottery.csv')).hexdigest()}" in log, log[:2000]
+    rows = re.findall(r"\[lottery\] (\w+) (\d+) (rest|mid traffic) (\w+) \w+ no name none 0 e3b0c4 (equal|different) ", log)
+    assert len(rows) == len(set(rows)) == int(last[2].replace(",", "")) and "lost bytes 2 times" in log, len(rows)
+    assert "not played" not in log, "this computer makes other levels than our simulation"
+    assert sum(row[4] == "equal" for row in rows) == int(last[1].replace(",", "")) > 0, last[0]
+    waves = [w for turn in lottery.turns(lottery.rows(checks.asset("lottery.csv").decode()), random.Random(1))[:4] for w in turn]
+    begin, n = time.process_time(), sum(len(lottery.made(some)) for some in waves)
+    took = (time.process_time() - begin) / n
+    print(f"python {platform.python_version()} on {os.cpu_count()} cores of {platform.machine()} made equal levels for {last[2]} hidden devices, "
+          f"{last[4]} a minute with a line which takes no time, one core makes levels of one in {1000 * took:.1f} ms")
+    print(f"a serial line at 1 Mbaud takes {sum(sizes) / 6e6:.2f} minutes for all {sum(sizes):,} bytes to our bridge, "
+          f"{len(rows) / sum(sizes) * 6e6:,.0f} devices a minute, and answers come back meanwhile")
+
+
+def acorn(pack, where, board, number, commit):
+    """an acorn gets its bitstream over four wires of a raspberry pi 5, which go back afterwards"""
+    got = whole(pack, where, board, number, commit)
+    assert got == ["fuser -s /dev/ttyAMA0", "gpiodetect", "openFPGALoader --cable libgpiod --pins 10:9:11:8 FILE",
+                   *[f"pinctrl set {g} ip pd" for g in (8, 9, 10, 11)]], got
+
+
 def main():
     pack = os.path.abspath(sys.argv[1])
     with zipfile.ZipFile(pack) as z:
-        commit = json.loads(z.read("build.json"))["commit"]
+        about = json.loads(z.read("build.json"))
+    commit = about["commit"]
+    if sys.argv[2:] == ["pace"]:
+        with tempfile.TemporaryDirectory() as where:
+            return pace(pack, where, commit, 6)
+    if about["board"] == "pair":
+        with tempfile.TemporaryDirectory() as where:
+            sudo(where)
+            stub(where, "fuser", "exit 1")
+            stub(where, "pinctrl", "test $1 != lev || echo 1")
+            stub(where, "gpiodetect", "echo 'gpiochip0 [pinctrl-rp1] (54 lines)'")
+            stub(where, "openFPGALoader", "echo 'ir: 1 isc_done 1 isc_ena 0 init 1 done 1'")
+            acorn(pack, where, "pair", 4, commit)
+        return print("our loader gave right commands")
     with tempfile.TemporaryDirectory() as where:
         headers(where)
         registers(where)
         limits()
-        os.environ["PATH"] = f"{where}:{os.environ['PATH']}"
-        with open(os.path.join(where, "sudo"), "w") as f:
-            f.write("#!/bin/sh\nshift\nexec \"$@\"\n")
-        os.chmod(f.name, 0o755)
+        sudo(where)
         stub(where, "dtoverlay", OVERLAY.replace("{0}", where))
         stub(where, "pinctrl", "test $1 != lev || echo 1")
         visitors(where)
@@ -508,6 +606,7 @@ def main():
         stub(where, "gpiodetect", "echo 'gpiochip0 [pinctrl-rp1] (54 lines)'")
         stub(where, "openFPGALoader", "echo 'ir: 1 isc_done 1 isc_ena 0 init 1 done 1'")
         ends(where, pack, commit)
+        pace(pack, where, commit, 0.2)
         stub(where, "fuser", "exit 1")
         edges(where)
         words(where)
@@ -518,9 +617,7 @@ def main():
             print(way[0], *[t for t in text.splitlines() if "Error" in t or "not found" in t], sep=", ")
         got = whole(pack, where, "arty", 1, commit)
         assert got == ["openFPGALoader -b arty FILE"], got
-        got = whole(pack, where, "acorn", 3, commit)
-        assert got == ["fuser -s /dev/ttyAMA0", "gpiodetect", "openFPGALoader --cable libgpiod --pins 10:9:11:8 FILE",
-                       *[f"pinctrl set {g} ip pd" for g in (8, 9, 10, 11)]], got
+        acorn(pack, where, "acorn", 3, commit)
     print("both loaders gave right commands")
 
 
