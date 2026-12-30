@@ -317,18 +317,22 @@ def by_time(roles, talk):
         kind = text[0].split()[0]
         step = int(text[0].split()[1]) if kind == "uart" else 1
         for nth, pairs in enumerate(shares(roles, frames)):
-            most = 0
+            sizes = [0]
             if kind in ("manchester", "biphase"):
                 pairs, head = headed(pairs, [f.bits for p in pairs for f in p if f])
                 if not pairs or not head:       # these codes need a lead
                     continue
-                most = max(min(len(head), 64, min(len(f.bits) for p in pairs for f in p if f) - 4), 1)
-            lead = pairs[0][0].bits[:most] if pairs else ""
-            for code, turned in ((text, False), (opposite, True))[:1 + bool(opposite)]:
-                def read(f, turned=turned, lead=lead):
-                    out = Loose([(f.bits[len(lead):], f.more)]) if f.bits.startswith(lead) else None
-                    return out.turned() if out and turned else out
-                yield Try(code, step, frames, pairs, lead.translate(FLIP) if turned else lead, read, "1" if turned else "0", order=nth + turned / 2)
+                short = min(len(f.bits) for p in pairs for f in p if f)
+                most = max(min(len(head), 64, short - 4), 1)
+                sizes = [most, *range(most + 1, min(len(head), short - 1) + 1)]     # few bits of a short answer may be left
+            for n, size in enumerate(sizes):
+                lead = pairs[0][0].bits[:size] if pairs else ""
+                for code, turned in ((text, False), (opposite, True))[:1 + bool(opposite)]:
+                    def read(f, turned=turned, lead=lead):
+                        out = Loose([(f.bits[len(lead):], f.more)]) if f.bits.startswith(lead) else None
+                        return out.turned() if out and turned else out
+                    yield Try(code, step, frames, pairs, lead.translate(FLIP) if turned else lead, read, "1" if turned else "0",
+                              order=nth + turned / 2 + n / 8)
 
 
 def by_level(roles, talk):
