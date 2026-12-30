@@ -552,22 +552,35 @@ def checked(roles, talk, found, way, asks, says, pairs):
     if count:                           # more exchanges suit now, so a count may have more values
         found.most = max(found.most, *some)
 
-    best = None
-    for finer in (1, 2, 3, 4) if way.code[0].startswith("pulse") else (1,):
-        for one in (found, found.shorter(way.step), found.sooner(way.step)):
-            if one:
-                out = [ranged(x, min(some), max(some), True) if "count:" in x else x for x in told_by(one, finer)]
-                times = Numbers(roles, pairs, (1 + way.code[0].startswith(("manchester", "biphase"))) / finer)
-                text, stop = fitted(lambda high: written([x.format(after=f"{times.soon}..{times.late}") for x in out] + times.lines(), high),
-                                    found.most, times)
-                if not stop and times.missed:       # another reading may end a request earlier
-                    stop = "an answer may come before our chip listens"
-                soon = (times.soon or 0) / finer
-                if best is None or not stop and (best[1] or soon < best[2]):
-                    best = text, stop, soon
-        if not times.tight and "an answer may come" not in stop and "too slow" not in stop:     # finer units change nothing else
-            break
-    return best[:2]
+    def fit(stuff=()):
+        """a text which our compiler takes if there is one, and what it cannot do"""
+        best = None
+        for finer in (1, 2, 3, 4) if way.code[0].startswith("pulse") else (1,):
+            for one in (found, found.shorter(way.step), found.sooner(way.step)):
+                if one:
+                    out = [ranged(x, min(some), max(some), True) if "count:" in x else x for x in [*told_by(one, finer), *stuff]]
+                    times = Numbers(roles, pairs, (1 + way.code[0].startswith(("manchester", "biphase"))) / finer)
+                    text, stop = fitted(lambda high: written([x.format(after=f"{times.soon}..{times.late}") for x in out] + times.lines(), high),
+                                        found.most, times)
+                    if not stop and times.missed:       # another reading may end a request earlier
+                        stop = "an answer may come before our chip listens"
+                    soon = (times.soon or 0) / finer
+                    if best is None or not stop and (best[1] or soon < best[2]):
+                        best = text, stop, soon
+            if not times.tight and "an answer may come" not in stop and "too slow" not in stop:     # finer units change nothing else
+                break
+        return best[:2]
+
+    best = fit()
+    kind = way.code[0].split()[0]
+    if best[1] and kind in ("plain", "flip") and not way.stuff:      # clocks so far apart need stuffed bits, also if none came so far
+        rows = [way.read(f).text for p in pairs for f in p if f]
+        run = max(len(m) for r in rows for m in re.findall("0+|1+" if kind == "plain" else f"{way.fill}+", r))
+        for n in range(MOST, run, -1):
+            other = fit([f"stuff   {n} " + ("equal" if kind == "plain" else "ones" if way.fill == "1" else "zeros")])
+            if not other[1]:
+                return other
+    return best
 
 
 def sheet_count(sheet):
