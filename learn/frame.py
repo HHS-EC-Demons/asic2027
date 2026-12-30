@@ -192,12 +192,12 @@ def explain(asks, says, *how, **more):
     return found
 
 
-def explained(asks, says, low, step=1, ones=0, words=True, level=0, room=None, before=lambda n: None, spare=("", 0, "", 0)):
+def explained(asks, says, low, step=1, ones=0, words=True, level=0, room=None, before=lambda n: None, spare=("", 0, "", 0), budget=ALL):
     """tries frames with and without a parity bit behind each word, returns what leaves fewest bits unexplained
 
     `level` tells which checks to look for, `room` how many bits of an exchange fit a tape,
     `before` gives bits all frames have in front if a lead ends n bits earlier,
-    `spare` a bit which looks like rest and how many of these may follow, for requests and for answers"""
+    `spare` a bit which looks like rest and how many of these may follow, for requests and for answers, `budget` how many sums get a try"""
     best, why = None, None
     count = counted(asks, says or [""] * len(asks), low)
     least = 0 if low else zeros(asks, count, before)
@@ -218,7 +218,7 @@ def explained(asks, says, low, step=1, ones=0, words=True, level=0, room=None, b
                 ends = {x for r in rows if r and varied(r) for x in tails(r, odd)}
                 tries += [(odd, x, cost, n, k, *rows) for x in [0] + sorted(ends, reverse=True)]
     need = sum(bool(rows) and varied(rows) for rows in (asks, says))
-    left = iter(range(ALL))
+    left = iter(range(budget))
     for most in (1, 40):                # constant bits may be cut into words in more than one way
         for odd, tail, cost, back, more, *rows in tries:
             if most > 1 and not tail:
