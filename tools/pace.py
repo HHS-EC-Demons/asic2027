@@ -282,3 +282,83 @@ class Pace:
             if s.spawns:
                 regs, mem = self.parts(st[2])
                 self.event(src, s.v & 511, None, {**regs, X: 1}, mem, (most[st] + self.born, frozenset(more[st] | held)))
+
+    def due(self, s, regs):
+        """delays of a burst's steps, none for an edge or an unknown one"""
+        due = [regs[Q if t == "q" else P] if t in TIMED else None for t in s.steps]
+        return [d if isinstance(d, int) else None for d in due]
+
+    def lasts(self, s, due):
+        """clocks one round of a burst takes at least, 0 if nobody knows"""
+        if s.edges:
+            return self.period or 0
+        return sum(due) if None not in due else 0
+
+    def lateness(self, s, regs, ready, more):
+        """a late event leaves its lateness to a next timed one, while an edge or `now` starts to count anew
+
+        gives how late a burst's first event may be, and its last one"""
+        due = self.due(s, regs)
+        if s.first not in TIMED or self.period is not None:
+            return ON_TIME, ON_TIME
+        if None in due[:1]:
+            more |= {UNKNOWN}
+        late = max(0, ready - due[0]) if due[0] is not None else 0, more
+        if any(t not in TIMED for t in s.steps):
+            return late, ON_TIME
+        if None in due:
+            more |= {UNKNOWN}
+        # each late event still takes a clock
+        return late, (max(0, ready - s.rounds * (sum(due) - len(due)) - 1) if None not in due else 0, more)
+
+    def note(self, table, pc, src, ready, path, delay, more):
+        old = table.setdefault(pc, {}).get((src, delay), (-1, None, NONE))
+        table[pc][src, delay] = *((ready, path) if ready > old[0] else old[:2]), more | old[2]
+
+    def arrive(self, src, state, clocks, path, more):
+        """a path meets a port, so note it, and new paths start from what this burst does"""
+        pc, stream, vals = state
+        s, (regs, mem) = self.code[pc], self.parts(vals)
+        ready, over, word = self.lead + clocks + self.turn, ON_TIME, 0
+        if stream is not None:
+            old = self.code[stream]
+            due = self.due(old, regs)
+            if self.fails(stream, regs):
+                add, why = self.look(("first", stream))
+                rest = max(0, clocks - due[0]) if src[0] == "word" and due[0] else clocks       # no sooner than a next step
+                for (to, _, _), _ in self.handler(state):
+                    self.event(("failure", stream), to, None, regs, mem, (rest + self.turn + add, more | why))
+            if not old.put and (s.burst or s.sync):
+                return                                  # such a stream ends by a failure or not at all
+            # a sending stream ends once it has no word, maybe while this thread still computed
+            word = old.rounds * self.lasts(old, due)
+            if word and src[0] == "start":              # its first delay counts from an event before
+                word = max(1, word - self.look(("before", stream))[0])
+            add, why = self.look(("last", stream))
+            over = max(0, clocks - word) + add, more | why
+        if not (isinstance(regs[MODE], int) and regs[MODE] >> 13 & 1):          # tape stands still for a late burst
+            if stream is not None:
+                self.note(self.words, pc, src, ready, path, word or None, more)
+            if s.burst:
+                if stream is not None:
+                    src, ready, more, path = ("end", stream), self.lead + over[0] + self.turn, over[1], [pc]
+                delay = self.due(s, regs)[0] if s.first in ("p", "q") else None
+                if s.edge and isinstance(regs[MODE], int) and regs[MODE] >> 8 & 1 and isinstance(regs[Q], int):
+                    delay = regs[Q]                     # this edge has to come within q
+                self.note(self.bursts, pc, src, ready, path, delay, more)
+        if s.burst:
+            late, last = self.lateness(s, regs, ready, more)
+            if s.stream:
+                self.raise_to(("before", pc), ready, more)
+                self.raise_to(("first", pc), *late)
+                self.raise_to(("last", pc), *last)
+                self.event(("start", pc), pc + 1, pc, regs, mem, ON_TIME)
+            else:
+                self.event(("end", pc), pc + 1, None, regs, mem, last)
+                if self.fails(pc, regs):
+                    for (to, _, _), _ in self.handler(state):
+                        self.event(("failure", pc), to, None, regs, mem, late)
+        elif s.sync:                                    # this one ran again once its stream had ended
+            self.event(("end", stream), pc + 1, None, regs, mem, (over[0] + self.turn, over[1]))
+        else:                                           # outside edges are taken to leave time for each word
+            for (to, st, new), _ in self.nexts(state):
