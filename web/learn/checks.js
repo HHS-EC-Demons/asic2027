@@ -386,3 +386,95 @@ function fitting(rows, k, cuts, start, word, low, kinds) {
   }
   return out;
 }
+
+// a first value may turn all bits of a column, so its lowest one is 0 here
+const upright = (c, every) => (c & 1n ? c ^ every : c);
+
+// a sum or an xor behind fields nobody has cut yet, stops are places where a field ends, known are whole fields
+//
+// lowest bit of a check is an xor of lowest bits of all pieces, which tells where these are
+export function* sumsOf(side, low, step = 1, stops = [], known = [], sizes = SIZES, kinds = ["xor", "sum"]) {
+  const { rows } = side, every = full(rows.length);
+  const column = (bits) => upright(BigInt(`0b${bits.reverse().join("")}`), every);
+  let cols = null, find = null;
+  if (!side.may) {
+    cols = columns(rows, side.base).map((c) => upright(c, every));
+    const inside = new Set(known.flatMap(([a, b]) => range(a, b)));
+    find = new Few(cols.slice(0, HEAD).map((c, i) => (inside.has(i) ? 0n : c)), rows.length - 3, low, step);
+  }
+  for (const k of sizes) {
+    const long = side.base - k;
+    if (long < (side.each ? 0 : 1) || k % step || side.may && !side.may.has(long)) continue;
+    const last = rows[0].slice(-k);
+    if (rows.every((r) => r.endsWith(last))) continue;
+    const shapes = side.may ? [[sorted([...side.may].filter((p) => 0 < p && p <= long)), long, side.each]] : lowest(side, long, k, low, stops, known, cols, find, column, step);
+    for (const [cuts, start, word] of shapes) {
+      const got = fitting(rows, k, cuts, start, word, low, kinds);
+      for (const [kind, minus, init] of got) yield new Sums(kind, k, minus, cuts, start, word, init);
+      if (got.length) break;
+    }
+  }
+}
+
+// ways to cut frames whose lowest bits add up to a lowest bit of a check, few fields first
+function lowest(side, long, k, low, stops, known, cols, find, column, step) {
+  const { rows } = side, goal = column(rows.map((r) => r.at(low ? -k : -1))), tails = []; // start and bits of repeated words, and what their lowest bits add up to
+  if (side.each) {
+    const w = side.each;
+    for (const start of [long, long - w]) {
+      if (start < 0) continue;
+      tails.push([start, w, column(rows.map((r) => {
+        let out = 0;
+        for (let p = start; p < r.length - k; p += w) for (let j = 0; j < w; j += k) out ^= r[low ? p + j : p + w - 1 - j] === "1";
+        return out;
+      }))]);
+    }
+  } else {
+    tails.push([long, 0, 0n]);
+    for (let w = max(3, step); w <= min(WIDE, long >> 1); w++) {
+      if (w % step) continue;
+      let x = 0n;
+      for (let p = long - w; p >= 0; p -= w) {
+        for (let j = 0; j < w; j += k) x ^= cols[low ? p + j : p + w - 1 - j];
+        if (p + w < long) tails.push([p, w, x]);
+      }
+    }
+  }
+  const out = [];
+  for (const [start, w, first] of tails) {
+    if (start > HEAD) continue;
+    let x = first;
+    const sure = new Set(start ? [...stops].filter((p) => 0 < p && p < start).map((p) => (low ? p : p - 1)) : []);
+    if (start) sure.add(low ? 0 : start - 1); // a field starts or ends here, so its lowest bit is known
+    for (const [a, b] of known) {
+      if (b > start) continue;
+      stops = [...stops, a, b];
+      for (const i of low ? range(a, b, k) : range(b - 1, a - 1, -k)) sure.add(i);
+    }
+    for (const i of sure) x ^= cols[i];
+    const places = find.upto(start, goal ^ x, !w || side.each > 0);
+    if (!places) continue;
+    for (const picked of find.others(places, start)) {
+      if (picked.some((p) => sure.has(p))) continue;
+      const ends = new Set([...[...sure, ...picked].map((p) => (low ? p : p + 1)), ...[...stops].filter((p) => p < start), start]);
+      ends.delete(0);
+      out.push([picked.length + (w > 0), out.length, [shorter(sorted(ends), k, low), start, w]]);
+    }
+  }
+  return out.sort(order).slice(0, 6).map((o) => o[2]);
+}
+
+// no field is longer than our language allows
+function shorter(ends, k, low) {
+  const out = [], most = Math.floor(WIDE / k) * k;
+  let a = 0;
+  for (const b of ends) {
+    while (b - a > WIDE) {
+      a += low ? most : mod(b - a, most) || most;
+      out.push(a);
+    }
+    out.push(b);
+    a = b;
+  }
+  return out;
+}
