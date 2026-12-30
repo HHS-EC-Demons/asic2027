@@ -29,6 +29,7 @@ class Found:
         self.proof = 0                  # bits which would fit by chance if its check was wrong
         self.bare = False               # requests hold no check for sure, so answers will hardly have one
         self.price = 0                  # how odd its words are, if these have a parity bit
+        self.apart = False              # would a check of both directions need two numbers to start with
 
     @property
     def chance(self):
@@ -377,6 +378,8 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
                             split.append((odd, tail))
                         continue
                     found.moved += more
+                    if odd is not None and found.apart:
+                        split.append((odd, tail))
                     odds = sum(s.price + s.last * ("check" not in f) for s, f in zip(sides, (found.send, found.reply)) if s)
                     if best is None or (*found.rank, odds) < (*best.rank, best.price):
                         best = found
@@ -407,7 +410,7 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare)
         raise Unknown(f"a repeated word has more than {WIDE} bits")
     if say and size is None and hopeless(ask, say, low):
         raise Unknown(ORPHAN)
-    tries, why = [], None
+    tries, why, apart = [], None, []
 
     def attempt(check, sides, more=0):
         """a description with this check, or None"""
@@ -437,6 +440,7 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare)
                 break
             except Unknown as e:
                 why = why or e
+                apart.append(str(e) == APART)
         for s, m in zip((ask, say), must):
             if s:
                 s.must = m
@@ -526,7 +530,9 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare)
         attempt(None, [])
     if not tries:
         raise why
-    return min(tries, key=lambda t: t.free)
+    found = min(tries, key=lambda t: t.free)
+    found.apart = any(apart)
+    return found
 
 
 def forward(side, more):
