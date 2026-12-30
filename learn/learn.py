@@ -23,7 +23,7 @@ from rule import Unknown, counted, number       # noqa: E402
 from sheet import Mistake, Sheet        # noqa: E402
 from tape import windows                # noqa: E402
 from timed import Timed, characters, halves, pulses     # noqa: E402
-from turns import again, chains, framed, numbers, shares        # noqa: E402
+from turns import Numbers, again, chains, framed, shares        # noqa: E402
 from wires import Roles                 # noqa: E402
 
 
@@ -65,30 +65,47 @@ def with_clock(roles):
     ask = next(d for d in roles.data if len(roles.data) == 1 or d != talk.back)
     out = [names(roles, ask), f"code    clock {'first' if talk.early else 'second'}",
            f"rest    {'high' if talk.rest else 'low'}", *talk.numbers(after)]
-    return narrowed(out + [x.format(after=after) for x in found.lines()], found.most)
+    out += [x.format(after=after) for x in found.lines()]
+    return fitted(lambda high: written(out, high), found.most)
 
 
-def narrowed(lines, most):
-    """a count as high as our compiler takes it, but no lower than heard"""
-    text = "\n".join(lines) + "\n"
+def limit(text):
+    """what our compiler cannot do, or nothing"""
+    for role in ("controller", "device"):
+        try:
+            describe.write(text, role)
+        except Limit as e:
+            return str(e)
+    return None
+
+
+def fitted(write, most, times=None):
+    """a description which our compiler takes, with fewer words, a later answer or a better clock if it has to be
+
+    `write` gives lines for a highest count, `most` was heard"""
+    text = write(None)
     count = re.search(r"count:\d+=\d+\.\.(\d+)", text)
-
-    def limited(high):
-        t = text if high is None else text.replace(count[0], count[0][:count.start(1) - count.start()] + str(high))
-        for role in ("controller", "device"):
-            try:
-                describe.write(t, role)
-            except Limit:
-                return None
-        return t
-
-    if not count or limited(None) or not limited(most):
+    why = limit(text)
+    while why and times and ("an answer may come" in why and times.soon < times.first or "clock error" in why and times.error > times.least):
+        if "clock error" in why:
+            times.error = max(times.least, times.error - 0.2)
+        else:
+            times.soon += 1
+        text = write(None)
+        why = limit(text)
+    if not why or not count or limit(write(most)):
         return text
     low, high = most, int(count[1])
     while high - low > 1:
         mid = (low + high) // 2
-        low, high = (mid, high) if limited(mid) else (low, mid)
-    return limited(low)
+        low, high = (low, mid) if limit(write(mid)) else (mid, high)
+    return write(low)
+
+
+def written(lines, high):
+    """text of a description, with another highest count if one is given"""
+    text = "\n".join(lines) + "\n"
+    return text if high is None else re.sub(r"(count:\d+=\d+\.\.)\d+", lambda m: m[1] + str(high), text)
 
 
 def names(roles, ask):
@@ -258,13 +275,13 @@ def without_clock(roles):
     got, why = ranked(roles, talk)
     for x in got[:8]:
         try:
-            return written(roles, talk, *x[2:])
+            return checked(roles, talk, *x[2:])
         except Unknown as e:            # a next one may suit all frames
             why = why or e
     raise why or Unknown("no code fits")
 
 
-def written(roles, talk, found, way, asks, says, pairs):
+def checked(roles, talk, found, way, asks, says, pairs):
     """all lines, numbers of times come from each frame which suits all others"""
     more = way.before(found.back) if found.back else ""
     lead = way.lead[:len(way.lead) - found.back]
@@ -319,8 +336,8 @@ def written(roles, talk, found, way, asks, says, pairs):
     pairs, odd = again(rows, bool(says), ask, say)
     if len(pairs) < 4:
         raise Unknown("a description does not suit what was heard")
-    lines, after, gap = numbers(roles, pairs, 1 + way.code[0].startswith(("manchester", "biphase")))
-    return narrowed([x.format(after=after) for x in out] + lines + [f"gap     {gap}"], found.most)
+    times = Numbers(roles, pairs, 1 + way.code[0].startswith(("manchester", "biphase")))
+    return fitted(lambda high: written([x.format(after=f"{times.soon}..{times.late}") for x in out] + times.lines(), high), found.most, times)
 
 
 def sheet_count(sheet):

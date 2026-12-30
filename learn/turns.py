@@ -143,37 +143,42 @@ def pace(frames):
     return sum(f.unit * f.units ** 2 for f in frames) / sum(f.units ** 2 for f in frames)
 
 
-def numbers(roles, pairs, bit):
-    """lines rate and select, bits until an answer and a gap, `bit` holds units of a bit"""
-    asks, says = [q for q, _ in pairs], [a for _, a in pairs if a]
-    ask = bit * pace(asks)
-    say = bit * pace(says) if says else ask
-    both = (ask + say) / 2
-    error = abs(ask - say) / (ask + say) * 100 if says else 1
-    out = [f"rate    {round(CLK / both)} {max(0.1, error + 0.05):.2f}%"]
-    ends = {id(q): (a or q).end for q, a in pairs}
-    starts = {id(q): q.start for q, _ in pairs}
-    if roles.select is not None:
-        leads, lags = [], []
-        for inside, on, off in framed(roles, asks + says):
-            if inside and id(inside[0]) in starts:
-                q = inside[0]
-                leads.append((q.start - on) / ask)
-                lags.append((off - inside[-1].end) / ask)
-                starts[id(q)], ends[id(q)] = on, off
-        if not leads:
-            raise Unknown("a select wire never frames a whole exchange")
-        out.append(f"select  {'high' if roles.active else 'low'} {max(0, round(middle(leads)))} {max(0, round(middle(lags)))}")
-    rests = []
-    row = sorted(asks, key=lambda f: (f.window.start, f.start))
-    for a, b in zip(row, row[1:]):
-        if a.window is b.window:
-            rests.append((starts[id(b)] - ends[id(a)]) / ask)
-    gap = max(1, int(min(rests) + 0.3)) if rests else 8
-    after = ""
-    if says:
-        waits = [(a.start - q.end) / say for q, a in pairs]
-        low, high = min(waits), max(waits)
-        more = 3 * (high - low) / len(waits) + 0.4
-        after = f"{max(0, int(low - more))}..{int(high + more) + 1}"
-    return out, after, gap
+class Numbers:
+    """times of an exchange, `bit` holds units of a bit"""
+
+    def __init__(self, roles, pairs, bit):
+        asks, says = [q for q, _ in pairs], [a for _, a in pairs if a]
+        ask = bit * pace(asks)
+        say = bit * pace(says) if says else ask
+        self.rate = round(2 * CLK / (ask + say))
+        apart = abs(ask - say) / (ask + say) * 100 + 0.05
+        self.error, self.least = max(0.1, apart if says else 1.05), max(0.1, apart)     # in percent, and as little as we heard
+        ends = {id(q): (a or q).end for q, a in pairs}
+        starts = {id(q): q.start for q, _ in pairs}
+        self.select = []
+        if roles.select is not None:
+            leads, lags = [], []
+            for inside, on, off in framed(roles, asks + says):
+                if inside and id(inside[0]) in starts:
+                    q = inside[0]
+                    leads.append((q.start - on) / ask)
+                    lags.append((off - inside[-1].end) / ask)
+                    starts[id(q)], ends[id(q)] = on, off
+            if not leads:
+                raise Unknown("a select wire never frames a whole exchange")
+            lead, lag = (max(0, round(middle(x))) for x in (leads, lags))
+            self.select = [f"select  {'high' if roles.active else 'low'} {lead} {lag}"]
+        row = sorted(asks, key=lambda f: (f.window.start, f.start))
+        rests = [(starts[id(b)] - ends[id(a)]) / ask for a, b in zip(row, row[1:]) if a.window is b.window]
+        self.gap = max(1, int(min(rests) + 0.3)) if rests else 8
+        self.soon = self.first = self.late = None
+        if says:                        # an answer may come earlier and later than any we heard
+            waits = [(a.start - q.end) / say for q, a in pairs]
+            low, high = min(waits), max(waits)
+            more = 3 * (high - low) / len(waits) + 0.4
+            self.first = int(low + 0.25)
+            self.soon = min(max(int(low > 0.7), int(low - more)), self.first)
+            self.late = int(high + more) + 1
+
+    def lines(self):
+        return [f"rate    {self.rate} {self.error:.2f}%", *self.select, f"gap     {self.gap}"]
