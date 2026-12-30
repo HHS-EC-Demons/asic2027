@@ -23,9 +23,11 @@ on:
         description: how many tests run at once, or none for as many as GitHub gives
       full:
         description: yes for a chip whose free slots all take their turn, or none, only for source
+      pace:
+        description: yes to compare how late each burst starts with tools/pace.py, in place of what tests say, or none, only for source
 
 concurrency:
-  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.corner }}-${{ inputs.only }}-${{ inputs.seed }}-${{ inputs.full }}
+  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.corner }}-${{ inputs.only }}-${{ inputs.seed }}-${{ inputs.full }}-${{ inputs.pace }}
   cancel-in-progress: true
 
 jobs:
@@ -65,6 +67,7 @@ jobs:
       COCOTB_TEST_FILTER: ${{ inputs.only }}
       FUZZ_SEED: ${{ inputs.seed }}
       FULL: ${{ inputs.full }}
+      PACE: ${{ inputs.pace }}
       TASK: ${{ strategy.job-index }}
     steps:
       - name: Checkout repo
@@ -99,6 +102,7 @@ jobs:
           cd test
           make clean
           make
+          if [ "$PACE" = yes ]; then python3 paced.py starts.txt ${FULL:+full}; exit; fi
           # make will return success even if the tests fail, so check results.xml for failed tests
           python -m cocotb_tools.check_results results.xml
           grep -q "<testcase" results.xml || { echo "no test ran, look for its name in $COCOTB_TEST_MODULES.py"; exit 1; }
