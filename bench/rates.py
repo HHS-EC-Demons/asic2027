@@ -31,6 +31,8 @@ from line import Line
 from slow_pads import Pads
 
 CLK = 1e6 / CLK_PS          # MHz
+FULL = os.environ.get("FULL") == "yes"  # each free slot takes its turn, see test/full.py
+SLOW = [150, 120, 100, 75, 60, 50, 40, 34, 30, 26, 24, 22, 20, 18, 16, 14, 12, 10]  # clocks for a full chip
 ALL = []
 USED = []                   # files of programs a test loads
 assemble = asm.assemble
@@ -44,8 +46,11 @@ def noted(text, name="input", defs=None):
 asm.assemble = noted
 
 
-def measure(benchmark, counted, unit, settings, number=None, tries=3, pads=(0,)):
-    """settings go from slow to fast, number turns one into a rate, and a body may return a better one"""
+def measure(benchmark, counted, unit, settings, number=None, tries=3, pads=(0,), full=()):
+    """settings go from slow to fast, a full chip begins with slower ones, number turns one into a rate, and a body may return a better one"""
+    if FULL:
+        settings, pads = [*full, *settings], (0,)
+
     def keep(body):
         for s in settings:
             for ns in pads:
@@ -113,7 +118,7 @@ async def uart_send(dut, n, rnd, ns, name):
     assert all(b["at"] - a["at"] == 10 * n * CLK_PS for a, b in zip(got, got[1:])), "a gap between bytes"
 
 
-measure("uart send", "15 bytes with no gap in any format", "Mbaud", [8, 7, 6, 5, 4, 3, 2, 1], lambda n: CLK / n)(
+measure("uart send", "15 bytes with no gap in any format", "Mbaud", [8, 7, 6, 5, 4, 3, 2, 1], lambda n: CLK / n, full=SLOW)(
     functools.partial(uart_send, name="programs/uart_any_tx.s"))
 measure("uart send", "15 bytes with no gap in one format", "Mbaud", [4, 3, 2, 1], lambda n: CLK / n)(
     functools.partial(uart_send, name="bench/uart_fast.s"))
@@ -133,7 +138,7 @@ async def uart_receive(dut, n, rnd, ns, offs, name="programs/uart_any_rx.s"):
 
 BITS = [16, 12, 10, 9, 8, 7, 6, 5]
 OFF = "14 bytes with no gap from senders 3% off"
-measure("uart receive", OFF + " in any format", "Mbaud", BITS, lambda n: CLK / n)(
+measure("uart receive", OFF + " in any format", "Mbaud", BITS, lambda n: CLK / n, full=SLOW[:-3])(
     functools.partial(uart_receive, offs=(0.03, -0.03)))
 measure("uart receive", OFF + " in one format from tape", "Mbaud", [6, 5, 4, 3, 2], lambda n: CLK / n, tries=5)(
     functools.partial(uart_receive, offs=(0.03, -0.03), name="bench/uart_fast_rx.s"))
@@ -202,7 +207,7 @@ async def spi_both(dut, n, rnd, ns, name):
 
 
 measure("spi controller", "bytes both ways in four modes", "MHz", [12, 10, 8, 7, 6, 5, 4, 3, 2], half,
-        tries=4, pads=(0, 10))(functools.partial(spi_both, name="programs/spi_ctrl.s"))
+        tries=4, pads=(0, 10), full=SLOW[:-1])(functools.partial(spi_both, name="programs/spi_ctrl.s"))
 measure("spi controller", "bytes both ways in four modes by two threads", "MHz", [8, 6, 5, 4, 3, 2, 1], half,
         tries=4, pads=(0, 10))(functools.partial(spi_both, name="bench/spi_fast.s"))
 
@@ -292,14 +297,14 @@ async def i2c_controller(dut, n, rnd, ns, strict):
 
 
 CLOCKS = [30, 25, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5]
-measure("i2c by its standard", "keeps every time of a standard for 1 MHz", "MHz", CLOCKS, half)(
+measure("i2c by its standard", "keeps every time of a standard for 1 MHz", "MHz", CLOCKS, half, full=SLOW[:7])(
     functools.partial(i2c_controller, strict=True))
-measure("i2c controller", "a memory answers and no byte is wrong", "MHz", CLOCKS, half)(
+measure("i2c controller", "a memory answers and no byte is wrong", "MHz", CLOCKS, half, full=SLOW[:7])(
     functools.partial(i2c_controller, strict=False))
 
 
 @measure("i2c target", "answers as a memory of 256 bytes", "MHz",
-         [0.4, 0.6, 0.8, 1, 1.2, 1.4, 1.7, 2, 2.4, 2.8, 3.4], lambda mhz: mhz, tries=1)
+         [0.4, 0.6, 0.8, 1, 1.2, 1.4, 1.7, 2, 2.4, 2.8, 3.4], lambda mhz: mhz, tries=1, full=[0.1, 0.2, 0.3])
 async def i2c_target(dut, mhz, rnd, ns):
     khz = round(mhz * 1000)
     if khz not in i2c_bus.LIMITS:
@@ -310,7 +315,7 @@ async def i2c_target(dut, mhz, rnd, ns):
 # ---- buses with a rate of their own
 
 @measure("can", "hears frames of senders 0.5% off", "Mbit/s", [120, 60, 48, 30],
-         lambda n: CLK / n, tries=1)
+         lambda n: CLK / n, tries=1, full=[480, 240])
 async def can_hears(dut, n, rnd, ns):
     kbit = round(60000 / n)
     test_can.KBIT[kbit] = n
@@ -349,14 +354,14 @@ def with_pads(module, ns):
     module.Board = functools.partial(Pads, ps=ns * 1000)
 
 
-@measure("jtag host", "scans of two devices", "MHz", [12, 10, 9, 8, 7, 6, 5, 4, 3], half, tries=1, pads=(0, 10))
+@measure("jtag host", "scans of two devices", "MHz", [12, 10, 9, 8, 7, 6, 5, 4, 3], half, tries=1, pads=(0, 10), full=SLOW[:-1])
 async def jtag_host(dut, n, rnd, ns):
     with_pads(test_jtag, ns)
     await test_jtag.jtag_host.func(dut, n)
 
 
 @measure("jtag target", "scans of a chain", "MHz", [0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 3.5, 4],
-         lambda mhz: mhz, tries=1, pads=(0, 10))
+         lambda mhz: mhz, tries=1, pads=(0, 10), full=[0.2, 0.3, 0.4, 0.5, 0.6])
 async def jtag_target(dut, mhz, rnd, ns):
     with_pads(test_jtag, ns)
     await test_jtag.jtag_target.func(dut, mhz)
@@ -393,7 +398,7 @@ async def jtag_walk(dut, mhz, rnd, ns):
 
 @measure("swd host", "reads and writes of a port", "MHz",
          [(8, 14), (5, 14), (3, 14), (3, 13), (3, 12), (3, 11), (3, 10), (3, 8), (3, 6), (3, 4)],
-         lambda s: CLK / sum(s), tries=1, pads=(0, 10))
+         lambda s: CLK / sum(s), tries=1, pads=(0, 10), full=[(n, n) for n in SLOW])
 async def swd_host(dut, s, rnd, ns):
     with_pads(test_swd, ns)
     await test_swd.swd_host.func(dut, s)
@@ -447,7 +452,7 @@ async def jtag_quick(dut, s, rnd, ns):
 
 
 @measure("swd target", "reads and writes by a probe", "MHz", [1, 2, 3, 4, 5, 6, 7, 8, 10, 12],
-         lambda mhz: mhz, tries=1, pads=(0, 10))
+         lambda mhz: mhz, tries=1, pads=(0, 10), full=[0.2, 0.4, 0.6, 0.8])
 async def swd_target(dut, mhz, rnd, ns):
     with_pads(test_swd, ns)
     await test_swd.swd_target.func(dut, mhz)
