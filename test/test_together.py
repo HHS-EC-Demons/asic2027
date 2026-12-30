@@ -128,3 +128,65 @@ class Talks:
             assert await self.pulled(3, 6) == [0x5A] + [v ^ 0xFF for v in data[:-1]]
             assert heard == data
             self.did("spi bytes each way", 6)
+
+    async def i2c(self):
+        r, bus = random.Random(4), OpenBus(self.b, 0, 1)
+        ctrl, regs = i2c.Controller(bus, 400), [0] * 16
+        await self.c.write(0, regs)
+        while self.more():
+            at, data = r.randrange(16), [r.getrandbits(8) for _ in range(3)]
+            await ctrl.start()
+            for v in [0xA0, at] + data:
+                assert await ctrl.write(v)
+            await ctrl.stop()
+            for i, v in enumerate(data):
+                regs[(at + i) % 16] = v
+            at = r.randrange(16)
+            await ctrl.start()
+            assert await ctrl.write(0xA0) and await ctrl.write(at)
+            await ctrl.start()
+            assert await ctrl.write(0xA1)
+            assert [await ctrl.read(i < 3) for i in range(4)] == [regs[(at + i) % 16] for i in range(4)]
+            await ctrl.stop()
+            self.did("i2c bytes", 11)
+        assert await self.c.read(0, 16) == regs
+
+    async def ps2(self):
+        r, h = random.Random(5), ps2.Host(self.b)
+        while self.more():
+            keys = [r.getrandbits(8) for _ in range(2)]
+            await self.c.push(4, keys)
+            assert [await h.receive() for _ in keys] == keys
+            await Timer(60, "us")
+            v = r.getrandbits(8)
+            assert await h.send(v)
+            assert await self.pulled(5, 1) == [v]
+            await Timer(60, "us")
+            self.did("ps/2 bytes", 3)
+
+    async def swd(self):
+        r, p = random.Random(6), swd.Probe(Seat(self.b, {swd.CLK: 4, swd.DIO: 5}), 1)
+        await p.switch()
+        assert await p.get(0, 0) == (1, 0x2BA01477)
+        while self.more():
+            i, v = r.randrange(4), r.getrandbits(32)
+            assert await p.put(1, i * 4, v) == 1
+            assert (await p.get(1, i * 4))[0] == 1
+            assert await p.get(0, 12) == (1, v)
+            self.did("swd transfers", 3)
+
+    async def jtag(self):
+        r = random.Random(7)
+        j = jtag.Controller(Seat(self.b, {jtag.TMS: 6, jtag.TDI: 7, jtag.TDO: UO + 4, jtag.TCK: UI + 4}), 1)
+        await j.reset()
+        assert await j.dr(0, 32) == 0x4BA09477
+        old = None
+        while self.more():
+            v = r.getrandbits(32)
+            assert await j.ir(8, 4) == 1
+            got = await j.dr(v, 32)
+            assert old is None or got == old
+            old = v
+            self.did("jtag scans", 2)
+        lo, hi = await self.c.read(72, 2)
+        assert hi << 16 | lo == old
