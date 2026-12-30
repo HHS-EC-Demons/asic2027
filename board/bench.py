@@ -346,7 +346,7 @@ def main():
     if "pts" in (args.port or ""):
         kind = "TEST of this script, no hardware"
     log(kind, now.isoformat(timespec="seconds"))
-    log("python", platform.python_version(), platform.system(), platform.release(), platform.machine())
+    log("python", platform.python_version(), platform.architecture()[0], platform.system(), platform.release(), platform.machine())
     if os.path.isfile(checks.HERE):
         with open(checks.HERE, "rb") as f:
             log("file", os.path.basename(checks.HERE), "sha256", hashlib.sha256(f.read()).hexdigest())
