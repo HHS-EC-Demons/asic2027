@@ -58,7 +58,7 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 
 ## Eight protocols at once
 
-`test_together` loads nine programs into one chip, and these fill all 14 threads, all 19 wires, all 8 queues, all 4 wires on chip and 391 of 512 instructions. Each partner is a separate model with times of its own. All talk for 6.8 ms, and our test fails on any wrong byte, any event which starts late and any wire which two sides drive against each other. This test passes [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52692947825) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52692951323), with equal counts.
+`test_together` loads nine programs into one chip, and these fill all 14 threads, all 19 wires, all 8 queues, all 4 wires on chip and 381 of 512 instructions. Each partner is a separate model with times of its own. All talk for 6.8 ms, and our test fails on any wrong byte, any event which starts late and any wire which two sides drive against each other. This test passes [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52822882634) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52822887181), with equal counts.
 
 | Program | Role | Rate | Threads | Instructions | In this test |
 |---|---|---|---|---|---|
@@ -66,15 +66,17 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 | `uart_rx` | receiver | 115,200 baud, from a sender 2 percent faster | 1 | 10 | 56 bytes |
 | `spi_ctrl` | controller | 1 MHz | 1 | 25 | 270 bytes each way |
 | `i2c_regs` | target with 16 registers | 400 kHz | 3 | 52 | 187 bytes |
-| `ps2_device` | keyboard side | 12.5 kHz | 2 | 57 | 6 bytes, both ways |
-| `swd_target` | target | 1 MHz | 1 | 80 | 108 transfers |
-| `jtag_tap` | target | 1 MHz | 2 | 108 | 212 scans |
+| `ps2_device` | keyboard side | 12.5 kHz | 2 | 55 | 6 bytes, both ways |
+| `swd_target` | target | 800 kHz | 1 | 80 | 84 transfers |
+| `jtag_tap` | target | 500 kHz | 2 | 100 | 106 scans |
 | `ws2812_tx` | sender for 34 LEDs | 800 kHz | 2 | 29 | 136 colours |
 | `quadrature` | counts edges of a motor | up to 100,000 edges a second | 1 | 20 | 306 edges |
 
 ![Levels of all 19 wires for 0.2 ms, with eight protocols at once](together.svg)
 
-`rewire` in `test/pulse.py` seats each program on wires and queues of its own.
+Slots take turns, so a program gets least time while all others compute. `test_busy` plays each of these nine with its partner beside 11 to 13 threads which never rest and a host which reads on, and each keeps its rate. No mix of programs leaves one less time than this case, unless others fork while they run.
+
+`python3 tools/join.py programs/eight.txt` seats each program on wires, queues and data words of its own, and stops if two clash. [assembler.md](assembler.md#several-programs-at-once) says how to write such a plan.
 
 ## Serial
 
@@ -115,7 +117,7 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 | SWD | target | `swd_target` | 1 and 4 MHz | `test_swd` |
 | SWD, a debug port with a memory behind it | target | `swd_mem` | 0.2 to 4 MHz | `test_swd` |
 | JTAG | host | `jtag_host` | 0.5 and 3.75 MHz | `test_jtag` |
-| JTAG | target | `jtag_tap` | 1 and 1.25 MHz | `test_jtag` |
+| JTAG | target | `jtag_tap` | 1 and 1.75 MHz | `test_jtag` |
 | MDIO clause 22 and 45 | both | `mdio_ctrl`, `mdio_phy` | 1 and 2.5 MHz | `test_mdio` |
 | I2S and TDM | both | `audio_ctrl`, `audio_tgt` | 44.1 to 96 kHz | `test_audio` |
 | Microwire | both | `microwire_ctrl`, `microwire_mem` | 0.5 to 2 MHz | `test_microwire` |
