@@ -578,6 +578,9 @@ def ranked(roles, ways):
     slow = Counter()                    # a last level takes long, so only likely ways of each code get there
     for level, bits in ((CRCS, 1 << 20), (SUMS, 1 << 19), (TURNED, 1 << 19)):    # a crc is quick to find
         good, firsts, before = {}, [], []       # codes with a check for all that moves, news of these, and all with a result
+        if level == SUMS:               # a parity suits one of two ways only, as each bit of the other is inverted
+            odd = {id(g[4]) for g in got if g[3].odd is not None}
+            tries.sort(key=lambda t: id(t[2]) not in odd)
         if level == TURNED:             # what explained most so far comes first, and in turns with these what nothing fits yet
             seen = {}
             for g in sorted(got, key=lambda g: g[0][1]):
