@@ -59,8 +59,10 @@ def stubs(talk, frames, most):
     if not frames:
         return set()
     usual = sorted(f.units for f in frames)[len(frames) // 8]
+    head = common([filled(f.bits) for f in frames], len(frames) // 4)
     return {b.first for row in chains(frames) for a, b in zip(row, row[1:])
-            if a.wire == b.wire and 3 * a.units < usual and b.start - a.end < (most + 0.5) * talk.unit}
+            if a.wire == b.wire and b.start - a.end < (most + 0.5) * talk.unit
+            and (3 * a.units < usual or len(head) > 5 and a.units <= len(head) and not filled(b.bits).startswith(head))}
 
 
 class Sums:
@@ -229,10 +231,10 @@ def flips(levels):
     return "".join("1" if a != b else "0" for a, b in zip("0" + levels, levels))
 
 
-def common(rows):
+def common(rows, lost=None):
     """bits all of these start with, up to a few which do not"""
     left, head = rows, ""
-    lost, few = len(rows) // 12, len(rows) // 40 + 1
+    lost, few = len(rows) // 12 if lost is None else lost, len(rows) // 40 + 1
     while True:
         n = len(head)
         ones = sum(r[n:n + 1] == "1" for r in left)
