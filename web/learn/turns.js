@@ -133,3 +133,62 @@ function oneSided(rows) {
   });
   return [chance, ways];
 }
+
+// requests and answers take turns on one wire
+function alternate(rows) {
+  const [chance, ways] = oneSided(rows), rests = waits(rows);
+  if (chance < 1e-5 && ways[0].length > sum(rows.map((r) => r.length)) / 3) return ways; // short rows do not tell which one comes first
+  const out = [], sure = parted(rests) || 0, got = byRest(rows, sure || jump(rests.flat(), rows[0][0].unit));
+  if (got.length) out.push(got);
+  const limit = sure ? null : parted(rows.map((row) => row.map((f) => f.units)));
+  // a longest rest stands in front of a request
+  const turns = rows.map((row, i) => [row, Number(rests[i].length > 2 && max(...every(rests[i], 0)) > max(...every(rests[i], 1)))]);
+  const speeds = [0, 1].map((k) => turns.flatMap(([row, late]) => every(row, late + k)).filter((f) => f.units > 11).map((f) => f.unit));
+  if (limit === null && speeds.every((s) => s.length)) {
+    const [ask, say] = speeds.map(middle), apart = abs(ask - say);
+    if (apart > 0.004 * ask) { // two clocks tell both sides apart
+      const near = (f, unit) => abs(f.unit - unit) < apart / 2;
+      for (const [x, y] of [[ask, say], [say, ask]]) out.push(rows.flatMap(next).filter(([a, b]) => near(a, x) && near(b, y)));
+      return out;
+    }
+  }
+  if (limit !== null) { // frames of one side are longer
+    for (const long of [false, true]) out.push(rows.flatMap(next).filter(([a, b]) => a.units <= limit === long && b.units <= limit !== long));
+  }
+  if (!sure || rests.some((some) => next(some).some(([a, b]) => a <= sure === b <= sure))) {
+    for (const k of [0, 1]) out.push(turns.flatMap(([row, late]) => every(next(row), late ^ k)));
+  }
+  return out;
+}
+
+// a limit which tells two kinds of numbers apart as these take turns in each row, null if there is none
+function parted(rows) {
+  const all = sorted(rows.flat()), pairs = rows.flatMap(next), n = all.length;
+  if (pairs.length < 6) return null;
+  const limits = range(floor(n / 4), min(floor(n * 3 / 4) + 1, n), 1 + floor(n / 100)).map((i) => all[i]);
+  const [wrong, limit] = least(limits.map((x) => [pairs.filter(([a, b]) => a <= x === b <= x).length, x]));
+  return wrong > 0.2 * pairs.length ? null : limit;
+}
+
+// a limit with no rest near it, as a pause is far longer than a wait for an answer, 0 if there is none
+function jump(rests, unit) {
+  const all = sorted(rests), few = floor(all.length / 8) + 1, low = all.slice(few), high = all.slice(few + 1, -few);
+  if (!low.length || !high.length) return 0;
+  const [times, limit] = most(high.map((b, i) => [b / max(low[i], unit), low[i]]));
+  return times > 2.5 ? limit + unit / 100 : 0;
+}
+
+// rests between frames, for each row
+const waits = (rows) => rows.map((row) => next(row).map(([a, b]) => b.start - a.end));
+
+// rests of two kinds take turns, those below a limit stand in front of an answer
+function byRest(rows, limit) {
+  const out = [];
+  if (limit) waits(rows).forEach((gone, r) => gone.forEach((rest, i) => {
+    const long = (k) => k < 0 || k === gone.length || gone[k] > limit;
+    if (rest <= limit && long(i - 1) && long(i + 1)) out.push([rows[r][i], rows[r][i + 1]]);
+  }));
+  return out;
+}
+
+// goes through all frames once more, now it is known how these look, returns pairs and how many frames do not suit
