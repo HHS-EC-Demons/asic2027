@@ -28,7 +28,7 @@ A partner which takes any answer would show nothing. So we planted a mistake in 
 
 ## Verilog and VHDL
 
-Here each bit on a wire comes from code of other people, and only a driver for its registers is ours. Ethernet ran in [run 52795263427](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52795263427) and all others in [run 52750002827](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52750002827).
+Here each bit on a wire comes from code of other people, and only a driver for its registers is ours. Ethernet ran in [run 52795263427](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52795263427) and all others in [run 52795263419](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52795263419).
 
 | Our program | Partner | What happened |
 |---|---|---|
