@@ -189,12 +189,13 @@ def marked(talk, u, part_of):
     def like(a, b, c, kind):
         return near(b - a, kind[0]) and near(c - b, kind[1])
 
-    others, rests = Counter(), 0
+    others, rests, short = Counter(), 0, 0
     longest = max(k[1] for k in kinds) + 1.5
     for _, _, row, _ in rows:
         for a, b, c in row:
             if c and not any(like(a, b, c, k) for k in kinds):
                 rests += c - b > longest * u
+                short += c - b <= longest * u
                 if c - b < 12.5 * u:
                     others[round((b - a) / u), round((c - b) / u)] += 1
     lead = None
@@ -203,11 +204,15 @@ def marked(talk, u, part_of):
         alike = sum(n for k, n in others.items() if near(k[0] * u, first[0]) and near(k[1] * u, first[1]))
         if alike > 0.4 * rests:
             lead = first
+
+    def rest(a, b, c):
+        """is this a pause, an answer may come sooner than a longest space of a bit ends"""
+        return c - b > longest * u or short <= rests and not any(like(a, b, c, k) for k in kinds)
+
     frames, ends, broken, plain, far = [], Counter(), 0, 0, 0
     for d, w, row, cut in rows:
         heads = [bool(c and lead and like(a, b, c, lead)) for a, b, c in row] + [False]
-        starts = [i for i in range(len(row)) if (heads[i] and not heads[i + 1] if lead
-                                                 else i and row[i - 1][2] - row[i - 1][1] > longest * u)]
+        starts = [i for i in range(len(row)) if (heads[i] and not heads[i + 1] if lead else i and rest(*row[i - 1]))]
         for i, j in zip(starts, starts[1:] + [len(row)]):
             part = row[i + bool(lead):j]
             if j == len(row) and (cut or not part or w.end - part[-1][1] < longest * u):
