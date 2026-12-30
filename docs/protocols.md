@@ -101,7 +101,7 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 | SPI, modes 0 to 3 | controller | `spi_ctrl` | 1 and 5 MHz | `test_spi` |
 | SPI, mode 0 | target | `spi_regs` | 1 and 2.5 MHz | `test_spi` |
 | SPI flash, plain | target | `flash_plain` | 2.5 to 4 MHz by command | `test_flash` |
-| SPI flash, six guesses | target | `flash_guess` | 5.7 to 18.3 MHz by command | `test_flash` |
+| SPI flash, four guesses | target | `flash_guess` | 5.7 to 18.3 MHz by command | `test_flash` |
 | Quad and dual SPI | controller | `quad_ctrl` | 7.5 and 15 MHz | `test_spi_kinds` |
 | SPI with 9 bit words | controller | `spi_disp` | 3 and 15 MHz | `test_spi_kinds` |
 | SPI over 3 wires | controller | `spi3_ctrl` | 1 and 3.75 MHz | `test_spi_kinds` |
