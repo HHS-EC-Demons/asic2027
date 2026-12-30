@@ -55,3 +55,77 @@ export class Range {
     [this.a, this.b, this.add] = [a, b, more];
   }
 }
+
+const quiet = (side) => stills(columns(side.rows, side.head), side.rows.length);
+
+// places where fields of a head end
+class Cuts {
+  constructor(side, low, step, weights, k, still) {
+    if (!weights?.length) weights = null;
+    Object.assign(this, { side, low, step, still, weights, unit: weights ? k : step });
+    this.at = new Set([0, side.head, ...[...side.must].filter((p) => p < side.head)]);
+    this.solid = []; // numbers nobody may cut
+    for (let j = 1; j < side.head; j++) {
+      if (still[j] !== still[j - 1]) {
+        if (!side.may || side.may.has(j)) this.at.add(j);
+      } else if (weights && !still[j]) {
+        const x = weights[j - 1], y = weights[j];
+        if (low ? y !== (x + 1) % k : x !== (y + 1) % k) this.at.add(j);
+      }
+    }
+  }
+
+  // one number from a to b
+  keep(a, b) {
+    this.solid.push([a, b]);
+    this.at = new Set([...[...this.at].filter((p) => p <= a || p >= b || this.side.must.has(p)), a, b]);
+  }
+
+  // may a field have its lowest bit at this end
+  allows(p) {
+    if (this.side.may) return this.side.may.has(p);
+    if (!this.weights) return p % this.step === 0;
+    const i = this.low ? p : p - 1;
+    return i < 0 || i >= this.side.head || this.still[i] || this.weights[i] === 0;
+  }
+
+  broken() {
+    const at = [...this.at], { may } = this.side;
+    if (this.solid.some(([a, b]) => at.some((p) => a < p && p < b))) return true;
+    return may ? at.some((p) => !may.has(p)) : at.some((p) => p % this.step);
+  }
+
+  whole(a, b) {
+    return this.solid.some(([x, y]) => x === a && y === b);
+  }
+
+  spans() {
+    const ends = sorted(this.at);
+    return ends.slice(1).map((b, i) => [ends[i], b]);
+  }
+}
+
+// a cut in a copy is a cut in what was copied
+function join(ask, say, links) {
+  for (let size = 0; size !== ask.at.size + say.at.size;) {
+    size = ask.at.size + say.at.size;
+    for (const k of links) {
+      for (let t = 0; t <= k.bits; t++) {
+        if (!say.at.has(k.to + t) && !ask.at.has(k.at + t)) continue;
+        say.at.add(k.to + t);
+        ask.at.add(k.at + t);
+      }
+    }
+  }
+}
+
+// cuts a long piece, into parts of one size if all of it repeats
+function shorten(cuts, a, b, flips = "") {
+  const n = b - a, { unit } = cuts, best = max(floor(PIECE / unit) * unit, unit);
+  let size = best;
+  if (n > 2 * PIECE) { // many tiny words keep a host busy
+    const repeats = (w) => n % w === 0 && w % unit === 0 && flips.slice(0, max(flips.length - w, 0)) === flips.slice(w);
+    size = [...range(best, 5, -1), ...range(best + 1, WIDE + 1), 5, 4, 3].find(repeats) ?? best;
+  }
+  for (const p of cuts.low ? range(a + size, b, size) : range(b - size, a, -size)) cuts.at.add(p);
+}
