@@ -346,4 +346,16 @@ architecture.md,"a flop tells one clock sooner which thread is alone | 0.545 mm2
 architecture.md,"a flop tells one clock sooner which thread is alone | 0.545 mm2 | 54% | 2,348 |",51956948384,"\(after70,",find,Chip area for module .*: ([\d.]+),0.000001
 architecture.md,logic tells which thread is alone | 0.545 mm2 | 50% | 71 |,51956948384,"\(before70,",find,^Total +\d+ +\d+ +([\d.]+)% +\d+ +/ +\d+ +/ +(\d+),
 architecture.md,logic tells which thread is alone | 0.545 mm2 | 50% | 71 |,51956948384,"\(before70,",find,Chip area for module .*: ([\d.]+),0.000001
+architecture.md,"| 8 | 23,080 | 369,965 um2 | 44.7% | 63.7 MHz |",52333994489,"^8 slots, run 52001540944$",find,^(\d+)\s+design__instance__(?:count|area)__stdcell$,
+architecture.md,"| 8 | 23,080 | 369,965 um2 | 44.7% | 63.7 MHz |",52333994489,"^8 slots, run 52001540944$",find,^([\d.]+)\s+design__instance__utilization$,100
+architecture.md,"| 8 | 23,080 | 369,965 um2 | 44.7% | 63.7 MHz |",52333994489,"^8 slots, run 52001540944$",find,^([\d.]+)\s+timing__clock__fmax__corner:nom_slow_1p08V_125C$,
+architecture.md,"| 12 | 32,379 | 520,693 um2 | 57.2% | 64.9 MHz |",52333994489,"^12 slots, run 52044666905$",find,^(\d+)\s+design__instance__(?:count|area)__stdcell$,
+architecture.md,"| 12 | 32,379 | 520,693 um2 | 57.2% | 64.9 MHz |",52333994489,"^12 slots, run 52044666905$",find,^([\d.]+)\s+design__instance__utilization$,100
+architecture.md,"| 12 | 32,379 | 520,693 um2 | 57.2% | 64.9 MHz |",52333994489,"^12 slots, run 52044666905$",find,^([\d.]+)\s+timing__clock__fmax__corner:nom_slow_1p08V_125C$,
+architecture.md,"| 14 | 37,581 | 603,195 um2 | 64.0% | 61.8 MHz |",52333994489,"^14 slots, run 52062377432$",find,^(\d+)\s+design__instance__(?:count|area)__stdcell$,
+architecture.md,"| 14 | 37,581 | 603,195 um2 | 64.0% | 61.8 MHz |",52333994489,"^14 slots, run 52062377432$",find,^([\d.]+)\s+design__instance__utilization$,100
+architecture.md,"| 14 | 37,581 | 603,195 um2 | 64.0% | 61.8 MHz |",52333994489,"^14 slots, run 52062377432$",find,^([\d.]+)\s+timing__clock__fmax__corner:nom_slow_1p08V_125C$,
+architecture.md,"| 14, after our last repairs | 40,096 | 652,202 um2 | 68.1% | 63.1 MHz |",52412428710,^gds$,find,^(\d+)\s+design__instance__(?:count|area)__stdcell$,
+architecture.md,"| 14, after our last repairs | 40,096 | 652,202 um2 | 68.1% | 63.1 MHz |",52412428710,^gds$,find,^([\d.]+)\s+design__instance__utilization$,100
+architecture.md,"| 14, after our last repairs | 40,096 | 652,202 um2 | 68.1% | 63.1 MHz |",52412428710,^gds$,find,^([\d.]+)\s+timing__clock__fmax__corner:nom_slow_1p08V_125C$,
 catalogue.md,All 48 also pass on our finished gates,52624485374,\(test_catalogue\),sum,\*\* TESTS=\d+ PASS=(\d+) FAIL=\d+,

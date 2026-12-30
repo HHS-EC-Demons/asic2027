@@ -102,6 +102,15 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | wires | 8 two way, 6 out, 5 in, 4 on chip |
 | clock | 60 MHz |
 
+| Threads | Cells | Area of cells | Core in use | Highest clock, slow silicon | Finished layout |
+|---|---|---|---|---|---|
+| 8 | 23,080 | 369,965 um2 | 44.7% | 63.7 MHz | [52001540944](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52001540944) |
+| 12 | 32,379 | 520,693 um2 | 57.2% | 64.9 MHz | [52044666905](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52044666905) |
+| 14 | 37,581 | 603,195 um2 | 64.0% | 61.8 MHz | [52062377432](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52062377432) |
+| 14, after our last repairs | 40,096 | 652,202 um2 | 68.1% | 63.1 MHz | [52412428710](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52412428710) |
+
+Sources of our first three rows differ only in their number of threads, so one more thread takes about 38,900 um2, where one of our 32 tiles has 37,800 um2.
+
 ## Choices
 
 | Choice | Reason |
@@ -115,7 +124,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 
 ## Options we dropped
 
-With 16 threads our router still had 445 wiring errors after 65 rounds, where 14 threads with equal settings had none after 6 ([51999511232](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51999511232)). We have finished layouts for 8, 12 and 14 threads.
+With 16 threads our router still had 445 wiring errors after 65 rounds, where 14 threads with equal settings had none after 6 ([51999511232](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51999511232)).
 
 Each row below compares two rough layouts with equal settings, and a dropped option takes more room for wires. Overflow counts wires for which a rough route has no room.
 
