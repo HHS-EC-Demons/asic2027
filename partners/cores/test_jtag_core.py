@@ -31,7 +31,7 @@ async def our_host_works_with_their_port(dut, mhz):
         got = await scan(c, n, v)
         assert got >> 1 == v & (1 << n - 1) - 1, "bypass takes one bit"
     assert await scan(c, 4, DEBUG, IR) == 5
-    held = 0
+    held = int(dut.held.value)              # a word of a test before
     for _ in range(20):
         v = rnd.getrandbits(32)
         assert await scan(c, 32, v) == held
