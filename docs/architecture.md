@@ -83,11 +83,11 @@ No byte is lost meanwhile, because every copy receives while its guess stands. S
 | nothing | 850 | 14 | 160 | 40 |
 | rule 1, so no false claim ends a copy | 311 | 553 | 40 | 40 |
 | rule 2, so no copy stays if all fail | 0 | 864 | 2 | 40 |
-| a part of rule 2, so a last copy keeps its pending pin change | 850 | 14 | 120 | 17 |
-| rule 3 for pins | 850 | 14 | 0 | 0 |
+| a part of rule 2, so a last copy keeps its pending pin change | 850 | 14 | 160 | 40 |
+| rule 3 for pins | 850 | 14 | 151 | 40 |
 | rule 3 for queues and shared memory | 850 | 14 | 160 | 40 |
 
-No chip gave a wrong name. Without rule 1 a copy with a name still ends all others by `cut`, so 311 devices get one. A listener drives no pin, so only our flash shows a worth of rule 3. `nine` ends all rivals before it writes a name and `flash_guess` writes nothing, so our last row shows no difference, and this part of rule 3 only guards against mistakes in other programs.
+No chip gave a wrong name. Without rule 1 a copy with a name still ends all others by `cut`, so 311 devices get one. A listener drives no pin, so only our flash shows a worth of rule 3 for pins. All 9 wrong answers there are reads, 9 of 40, where a copy with a wrong address sends a first bit before a last address bit ends this copy. An older `flash_guess`, whose copies sent first bits ahead of their last claim, gave [no right answer](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52525960155) without this rule and 120 without a part of rule 2. `nine` ends all rivals before it writes a name and `flash_guess` writes nothing, so our last row shows no difference, and this part of rule 3 only guards against mistakes in other programs.
 
 ## Tape
 
