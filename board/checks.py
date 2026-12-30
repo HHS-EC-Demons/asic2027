@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """physical checks of our chip on a board, each with a rule fixed before any run"""
 
+import fcntl
 import glob
 import json
 import os
 import re
+import select
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -46,6 +49,10 @@ PROGRAMS = {
     "jtag_tap": [], "swd_mem": [],
     "ds18b20": ["SAMPLE", "ANSWER", "LONG", "STILL"],
     "dht22_sensor": ["START", "WAIT", "ANSWER", "LOW", "ZERO", "ONE", "STILL"],
+    "ir_part": ["GONE"], "nec_tx": ["UNIT", "ON", "OFF"], "nec_rx": ["LONG", "MID", "LIMIT", "PAST"],
+    "rc5_tx": ["HALF", "ON", "OFF"], "rc5_rx": ["STEP", "LIMIT", "LOOK"], "rc6_tx": ["T", "ON", "OFF"],
+    "rc6_rx": ["T", "LONG", "LIMIT", "SOON"], "sirc_tx": ["T", "ON", "OFF"], "sirc_rx": ["MID", "LIMIT", "SOON"],
+    "ws2812_rx": ["SAMPLE", "LATCH"], "encoder": [],
     "usb_kbd": ["BIT"], "ps2_host": ["HOLD", "STILL"],
 }
 BAUDS = [921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600]
@@ -1570,6 +1577,208 @@ def linux_dht(r):
         r.pi.remove(f"dht11 gpiopin={g}")
     need(got == [(21500, 45300)], f"read {got}")
     return "21.5 degrees, 45.3 percent"
+
+
+REMOTES = {"nec": "nec", "rc5": "rc-5", "rc6": "rc-6", "sirc": "sony"}      # our names and those of linux
+SCANCODE = "=QHHIQ"         # struct lirc_scancode of linux/lirc.h, time, flags, protocol, key and code
+SEND_MODE, HEAR_MODE, SCANCODES = 0x40046911, 0x40046912, 8
+
+
+def remote(rnd, kind, toggle):
+    """a random code of a remote, as words of our programs, then as protocol and code of linux"""
+    low, high = rnd.randrange(256), rnd.randrange(256)
+    if kind == "nec":
+        if rnd.random() < 0.5:
+            return [low, high], 9, high << 8 | low
+        a = rnd.choice([a for a in range(1, 256) if a ^ high != 255])       # a second address byte, no inverse of a first
+        return [low, a << 8 | high], 10, high << 16 | a << 8 | low
+    if kind == "rc5":
+        a, c = high & 31, low & 127
+        return [(c < 64) << 12 | toggle << 11 | a << 6 | c & 63], 2, a << 8 | c
+    if kind == "rc6":
+        return [toggle, high << 8 | low], 15, high << 8 | low
+    n, proto = rnd.choice([(12, 6), (15, 7), (20, 8)])
+    v = rnd.getrandbits(n)
+    part = v >> 7 & 31, v >> 12
+    a, b = part if n == 20 else (v >> 7, 0)
+    return [n, v & 0xFFFF] + [v >> 16] * (n > 16), proto, a << 16 | b << 8 | v & 127
+
+
+def lirc(r, driver):
+    """folder and device file of an infrared driver, once both are there"""
+    end = r.port.now() + 5
+    while r.port.now() < end:
+        for path in glob.glob("/sys/class/rc/rc*/lirc*"):
+            with open(os.path.join(os.path.dirname(path), "uevent")) as f:
+                if f"DRV_NAME={driver}" in f.read():
+                    file = "/dev/" + os.path.basename(path)
+                    r.pi.open_up([file])
+                    return os.path.dirname(path), file
+        r.port.sleep(0.2)
+    raise Fail(f"no lirc device of {driver}")
+
+
+def scancodes(fd, wait):
+    """protocol, code and toggle of each remote which linux heard"""
+    out = []
+    while select.select([fd], [], [], wait)[0]:
+        raw, wait = os.read(fd, 16 * 24), 0.05
+        for _, flags, proto, _, code in struct.iter_unpack(SCANCODE, raw):
+            out.append((proto, code, flags & 1))
+    return out
+
+
+@check("linux-remote", "Linux names 40 random codes of four remotes which our chip plays, NEC, RC5, RC6 and Sony, and our four receivers at once name 40 random codes which its driver gpio-ir-tx sends, none wrong and none twice", pi=True, real=True, limit=150)
+def linux_remote(r):
+    g, kinds, progs, at = r.pi.one, list(REMOTES), [], 0
+    pin = r.of_pi(g)
+    r.fresh()
+    r.pi.free()
+    r.pi.release()
+    for i, k in enumerate(["ir_part", *(k + "_tx" for k in kinds), *(k + "_rx" for k in kinds)]):
+        q = (i - 1) % 4
+        text = asset(f"programs/{k}.s").decode()
+        swap = [(f"pull {v}, 0", f"pull {v}, {q}") for v in "xyz" if f"pull {v}, 0" in text] + [("net0", f"net{q}")]
+        progs.append(r.build(k, at, swap if "_tx" in k else [("push 1,", f"push {4 + q},"), ("ui0", "uio0")] if "_rx" in k else []))
+        at += len(progs[-1].code)
+    score, extra = Score(), 0
+
+    def ours():
+        """words which each of our receivers has"""
+        return [[w for w in r.b.pull(4 + q, 4) if w is not None] for q in range(4)]
+
+    # our lamp goes over one inside wire to our receiver part, whose output is on a real wire
+    r.b.show(28, "uo0")
+    r.b.hear("ui0", 28)
+    r.b.join("uio0", pin)
+    r.begin(*progs)
+    if not overlay(r, f"gpio-ir gpio_pin={g}"):
+        raise Skip("this system has no gpio-ir overlay")
+    try:
+        folder, path = lirc(r, "gpio_ir_recv")
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        try:
+            fcntl.ioctl(fd, HEAR_MODE, struct.pack("I", SCANCODES))
+            for q, k in enumerate(kinds):
+                need(root(r, "sh", "-c", f"echo {REMOTES[k]} > {folder}/protocols") is not None, f"no decoder for {k}")
+                scancodes(fd, 0.2)
+                ours()
+                for n in range(10):
+                    words, proto, code = remote(r.rnd, k, n & 1)
+                    r.b.push(q, words)
+                    heard = scancodes(fd, 1)
+                    mine = ours()
+                    r.log("remote", k, words, "linux heard", heard, "wanted", (proto, code), "our own receivers", mine)
+                    score.add(f"Linux heard {k}", heard == [(proto, code, n & 1 if k in ("rc5", "rc6") else 0)])
+                    score.add("we heard ourselves", mine == [words if i == q else [] for i in range(4)])
+                    r.port.sleep(0.05)
+        finally:
+            os.close(fd)
+    finally:
+        r.pi.remove(f"gpio-ir gpio_pin={g}")
+    # now a pin of linux is a lamp, and our receiver part answers inside this fpga
+    r.b.show(pin, "off")
+    r.b.hear("ui0", pin)
+    r.b.join("uio0", 29)
+    if not overlay(r, f"gpio-ir-tx gpio_pin={g}"):
+        raise Skip("this system has no gpio-ir-tx overlay")
+    try:
+        _, path = lirc(r, "gpio-ir-tx")
+        fd = os.open(path, os.O_RDWR)
+        try:
+            fcntl.ioctl(fd, SEND_MODE, struct.pack("I", SCANCODES))
+            r.port.sleep(0.2)
+            ours()
+            turns = kinds * 10
+            r.rnd.shuffle(turns)
+            for k in turns:
+                words, proto, code = remote(r.rnd, k, 0)
+                os.write(fd, struct.pack(SCANCODE, 0, 0, proto, 0, code))
+                r.port.sleep(0.03)
+                mine = ours()
+                r.log("remote", k, (proto, code), "from linux, our receivers have", mine, "wanted", words)
+                score.add(f"we heard {k}", mine == [words if i == k else [] for i in kinds])
+        finally:
+            os.close(fd)
+    finally:
+        r.pi.remove(f"gpio-ir-tx gpio_pin={g}")
+    return score.end() + f", {at} instructions"
+
+
+@check("linux-lights", "Linux sends 10 random pictures for 5 lights by its driver ws2812-pio, and ws2812_rx hears each byte", pi=True, real=True)
+def linux_lights(r):
+    g, words = r.pi.one, r.pi.lights
+    pin = r.of_pi(g)
+    r.fresh()
+    r.pi.free()
+    r.pi.release()
+    r.b.hear("ui0", pin)
+    r.begin(r.build("ws2812_rx"))
+    if not overlay(r, words):
+        raise Skip("this system has no ws2812-pio overlay")
+    score = Score()
+    try:
+        path = soon(r, "/dev/leds[0-9]", 3)
+        if not path:
+            raise Skip("this computer's firmware gives no lights")
+        root(r, "dd", f"of={path}", "bs=1", data=b"\0")         # brightness 0 keeps each byte as it is
+        r.port.sleep(0.2)
+        r.b.pull(1, 16)
+        for _ in range(10):
+            lights = [r.bytes(3) for _ in range(5)]
+            root(r, "dd", f"of={path}", "bs=20", data=b"".join(red_green_blue + b"\0" for red_green_blue in lights))
+            r.port.sleep(0.05)
+            got = [w for w in r.b.pull(1, 16) if w is not None]
+            want = [v for red, green, blue in lights for v in (green, red, blue)] + [0x8000 + 15]
+            r.log("lights", *[v.hex() for v in lights], "came as", got)
+            score.add("pictures", got == want)
+    finally:
+        r.pi.remove(words)
+    return score.end()
+
+
+@check("linux-knob", "Linux counts each step of 10 random turns both ways of a knob which encoder plays, by its driver rotary-encoder", pi=True, real=True)
+def linux_knob(r):
+    a, b = r.pi.knob
+    pins = r.of_pi(a), r.of_pi(b)
+    r.fresh()
+    r.pi.free()
+    r.pi.release()
+    for pin, wire in zip(pins, ("uo0", "uo1")):
+        r.b.show(pin, wire)
+    r.begin(r.build("encoder", EDGE=r.b.khz))       # an edge each ms
+    # linux counts up while its pin b moves first
+    words = f"rotary-encoder pin_a={b} pin_b={a} relative_axis=1 steps-per-period=4"
+    if not overlay(r, words):
+        raise Skip("this system has no rotary-encoder overlay")
+    score = Score()
+    try:
+        end, path = r.port.now() + 3, None
+        while not path and r.port.now() < end:
+            for f in glob.glob("/sys/class/input/input*/name"):
+                with open(f) as text:
+                    if "rotary" in text.read():
+                        path = next(iter(glob.glob(os.path.dirname(f) + "/event*")), None)
+            r.port.sleep(0.2)
+        need(path, "no knob in /sys/class/input")
+        path = "/dev/input/" + os.path.basename(path)
+        r.pi.open_up([path])
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        try:
+            for _ in range(10):
+                steps = r.rnd.choice([-1, 1]) * r.rnd.randint(1, 60)
+                r.b.push(0, [steps])
+                r.port.sleep(0.15)
+                moved = 0
+                while select.select([fd], [], [], 0)[0]:
+                    moved += sum(v for _, _, kind, _, v in struct.iter_unpack("=qqHHi", os.read(fd, 64 * 24)) if kind == 2)
+                r.log("knob", steps, "linux counted", moved)
+                score.add("turns", moved == steps)
+        finally:
+            os.close(fd)
+    finally:
+        r.pi.remove(words)
+    return score.end()
 
 
 # ---------------------------------------------------------------- our larger blind test
