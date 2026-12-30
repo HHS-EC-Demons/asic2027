@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """tells roles of wires apart by when each of them moves"""
 
+from bisect import bisect
+
 from rule import Unknown
 from tape import WIRES
 
@@ -62,19 +64,38 @@ class Roles:
         if not used or used != list(range(len(used))):
             raise Unknown("no wire moves, or one between others never does")
         self.count = len(used)
-        steps = {w: gaps(windows, w) for w in used}
-        busy = max(used, key=lambda w: len(steps[w]))
-        self.clock = busy if len(used) > 1 and regular(steps[busy]) else None
+        self.steps = {w: gaps(windows, w) for w in used}
+        busy = max(used, key=lambda w: len(self.steps[w]))
+        self.clock = busy if len(used) > 1 and regular(self.steps[busy]) else None
+        self.share(used)
+        if self.clock is not None and any(self.alone(w) for w in self.data):
+            self.clock = None           # a wire full of leads looks even as well
+            self.share(used)
+        if not 1 <= len(self.data) <= 2:
+            raise Unknown("roles of wires stay open")
+
+    def share(self, used):
+        """tells a select wire from data"""
         self.select, self.active, rest = None, None, [w for w in used if w != self.clock]
         if len(rest) > 1:
             best = 0
             for w in rest:
                 others = [o for o in used if o != w]
-                small = min((sorted(steps[o])[len(steps[o]) // 20] for o in others if steps[o]), default=0)
+                small = min((sorted(self.steps[o])[len(self.steps[o]) // 20] for o in others if self.steps[o]), default=0)
                 for level in (0, 1):
-                    held = framing(windows, w, others, level, 0.4 * small)
+                    held = framing(self.windows, w, others, level, 0.4 * small)
                     if held > best:
                         best, self.select, self.active = held, w, 1 - level
         self.data = [w for w in rest if w != self.select]
-        if not 1 <= len(self.data) <= 2:
-            raise Unknown("roles of wires stay open")
+
+    def alone(self, wire):
+        """does a wire move while its clock rests"""
+        step = 2 * sorted(self.steps[self.clock])[len(self.steps[self.clock]) // 3]
+        far = every = 0
+        for w in self.windows:
+            ticks = [t for t, _ in w.wires[self.clock][1:]]
+            for t, _ in w.wires[wire][1:]:
+                i = bisect(ticks, t)
+                every += 1
+                far += all(abs(x - t) > step for x in ticks[max(i - 1, 0):i + 1])
+        return 2 * far > every
