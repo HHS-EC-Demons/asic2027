@@ -138,3 +138,62 @@ export async function read(data) {
   if (out.at.length < 2) throw new Fault("No wire in this file ever changes. Open a file with some traffic.");
   return out;
 }
+
+// channels which change, in their order
+export const busy = ({ names, levels }) => {
+  let moved = 0;
+  for (let i = 1; i < levels.length; i++) moved |= levels[i] ^ levels[i - 1];
+  return names.map((_, i) => i).filter((i) => moved >> i & 1);
+};
+
+// what up to four channels did, with one bit for each wire, picks holds a channel for each wire or null
+export function pick({ at, levels }, picks) {
+  const see = (v) => picks.reduce((sum, c, i) => sum | (c === null ? 1 : v >> c & 1) << i, 0), out = { at: [], levels: [] };
+  for (let i = 0; i < at.length; i++) {
+    const now = see(levels[i]);
+    if (now !== out.levels.at(-1)) out.at.push(at[i]), out.levels.push(now);
+  }
+  return out;
+}
+
+// shortest pulse on any wire within some changes, in seconds
+export function shortest({ at, levels }, from, count) {
+  const last = [];
+  let least = Infinity;
+  for (let i = Math.max(1, from); i < Math.min(at.length, from + count); i++) {
+    for (let moved = levels[i] ^ levels[i - 1], bit = 0; moved >> bit; bit++) {
+      if (!(moved >> bit & 1)) continue;
+      if (last[bit] !== undefined) least = Math.min(least, at[i] - last[bit]);
+      last[bit] = at[i];
+    }
+  }
+  return least;
+}
+
+// first change after some seconds
+export const after = ({ at }, from) => Math.max(1, at.findIndex((t) => t > from));
+
+// a part of a signal in clocks of our chip, of at most some seconds and from a change on, played as many times faster as speed says
+export function part({ at, levels }, first, most, speed = 1) {
+  const zero = at[first], steps = [0, levels[first - 1]];
+  let clock = -BEFORE, last = zero, rest = null, i = first;
+  for (; i < at.length && at[i] - zero <= most; i++) {
+    const next = Math.round((at[i] - zero) * CLOCK / speed);
+    if (at[i] - last >= PAUSE * speed && last - zero > most / 2) rest = [steps.length, last];
+    if (next === clock) steps[steps.length - 1] = levels[i]; // two wires moved within one clock
+    else steps.push(next - clock, levels[i]);
+    [clock, last] = [next, at[i]];
+  }
+  const more = i < at.length;
+  if (more && rest) [steps.length, last] = rest;
+  return { steps, wires: [0, 1, 2, 3], until: last, more, speed };
+}
+
+// a letter for each word inside a text of at least five letters
+export function letters(kind, words) {
+  const text = words.map((w) => {
+    const byte = kind === "i2c" ? w >> 1 & 255 : w & 255;
+    return ["uart", "i2c", "spi"].includes(kind) && w < 0x8000 && byte > 31 && byte < 127 ? String.fromCharCode(byte) : "\n";
+  }).join("");
+  return [...text.replace(/[^\n]+/g, (m) => (m.length > 4 && /[A-Za-z]{3}/.test(m) ? m : "\n".repeat(m.length)))].map((c) => c.trim());
+}
