@@ -250,7 +250,7 @@ def pauses(pair, role, seed, late, rest):
                 if role == "controller":
                     if first > t.after[0] + 0.3 or last < t.after[1] - 0.3:
                         raise Wrong(f"it listens from {first:.1f} to {last:.1f} for {t.after}")
-                elif late is not None and not t.after[0] - SPARE <= at <= t.after[1] + SPARE:
+                elif late is not None and not t.after[0] - SPARE <= at <= t.after[1] + 0.1:
                     raise Wrong(f"it answers after {at:.1f} bits for {t.after}")
                 off = (hidden(s, s.reply, got) - hidden(t, t.reply, a)) / bit
                 more = behind(s, s.send, w) - behind(t, t.send, v) if role == "controller" else behind(s, s.reply, got) - behind(t, t.reply, a)
