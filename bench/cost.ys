@@ -1,0 +1,8 @@
+# cells of one flat chip, for bench/cost.py
+read_verilog -sv src/top.v src/core.v src/thread.v src/family.v src/alu.v src/wires.v src/host.v src/tape.v src/mem.v src/sram_bb.v
+hierarchy -check -top tt_um_hhs_asic2027
+synth -flatten -top tt_um_hhs_asic2027 -noabc
+dfflibmap -liberty slow.lib
+abc -liberty slow.lib -D 14000 -script +strash;&get,-n;&dch,-f;&nf;&put;buffer,-c;upsize,-D,14000;dnsize,-D,14000;stime,-p
+opt_clean
+tee -o chip.txt stat -liberty slow.lib
