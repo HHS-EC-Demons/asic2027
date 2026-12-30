@@ -103,3 +103,37 @@ export class Timed {
     }
   }
 }
+
+// ---- manchester and biphase ----
+// each bit has two halves, an edge in every middle or at every start, yields code, its opposite and frames
+export function* halves(talk) {
+  const counts = tally(talk.marks.map((m) => min(round(m / talk.unit), 9))), seen = [];
+  if ((counts.get(1) ?? 0) + (counts.get(2) ?? 0) < 0.99 * talk.marks.length) return;
+  for (const [d, w, times, after] of talk.bursts(2.6)) {
+    const places = [0];
+    for (let i = 1; i < times.length; i++) places.push(places[i - 1] + max(1, round((times[i] - times[i - 1]) / talk.unit)));
+    const got = fit(times, places);
+    if (got && got[2] < STRAY) seen.push([d, w, got, new Set(places), places.at(-1), after]);
+  }
+  for (const shift of [0, 1]) { // a first edge is a start of a bit, or its middle
+    const frames = [];
+    for (const [d, w, [start, unit], there, last, after] of seen) {
+      if (!range(1 - shift, last + 1, 2).every((p) => there.has(p))) continue;
+      const n = floor((last + shift + 1) / 2);
+      let bits = "", level = shift ? talk.rest : 1 - talk.rest;
+      for (let i = 0; i < n; i++) {
+        if (!(i && there.has(2 * i - shift))) level ^= 1;
+        bits += level;
+      }
+      frames.push(new Frame(d, w, start - shift * unit, unit, 2 * n, bits, 0, after));
+    }
+    if (seen.length && frames.length > 0.9 * seen.length) yield [["manchester rise"], ["manchester fall"], frames];
+  }
+  const frames = [];
+  for (const [d, w, [start, unit], there, last, after] of seen) {
+    if (!range(0, last + 1, 2).every((p) => there.has(p))) continue;
+    const n = floor((last + 1) / 2), bits = range(0, n).map((i) => Number(there.has(2 * i + 1))).join("");
+    frames.push(new Frame(d, w, start, unit, 2 * n, bits, 1 - last % 2, after));
+  }
+  if (seen.length && frames.length > 0.9 * seen.length) yield [["biphase 1"], ["biphase 0"], frames];
+}
