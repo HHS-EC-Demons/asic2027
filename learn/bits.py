@@ -227,3 +227,121 @@ def runs(sheet, row, scale=1.0):
     while out and out[-1][0] == rest:
         out.pop()
     return out[1:] if out and out[0][0] == rest else out        # code manchester may start at rest
+
+
+class Stream:
+    """bits of a frame a receiver takes from levels, stuffed ones left out
+
+    known bits end where a line comes back to rest, `fill` is how rest reads on from there"""
+
+    def __init__(self, sheet, heard):
+        self.sheet, self.rest = sheet, int(sheet.rest)
+        self.known, self.fill, self.ends = "", "", None
+        self.at, self.run, self.last = 0, 0, ""
+        t = unit(sheet)
+        if not heard or heard[0][0] == self.rest:
+            raise Wrong("silence")
+        if sheet.code == "pulse":
+            self.pulses(heard, t)
+            return
+        levels = []
+        for level, clocks in heard:
+            n = max(1, round(clocks / t))
+            if abs(clocks - n * t) > 0.1 * t + sheet.error * clocks + 1:
+                raise Wrong("time")
+            levels += [level] * n
+        getattr(self, sheet.code)(levels)
+        if sheet.code != "uart":
+            lead = "".join(map(str, sheet.lead))
+            if "".join(self.raw() for _ in lead) != lead:
+                raise Wrong("lead")
+
+    def plain(self, levels):
+        self.known, self.fill = "".join(map(str, levels)), str(self.rest)
+
+    def flip(self, levels):
+        flips = [a != b for a, b in zip([self.rest] + levels, levels + [self.rest])]
+        kind = int(self.sheet.kind)
+        self.known, self.fill = "".join(str(kind if f else 1 - kind) for f in flips), str(1 - kind)
+        self.ends = len(levels), len(flips)
+
+    def manchester(self, levels):
+        rise = self.sheet.kind == "rise"
+        if self.sheet.lead[0] ^ rise == self.rest:
+            levels = [self.rest] + levels       # nobody sees a first half at rest
+        levels = levels + [self.rest] * (len(levels) % 2)
+        if any(a == b for a, b in zip(levels[::2], levels[1::2])):
+            raise Wrong("code")
+        self.known = "".join(str(int((b == 1) == rise)) for b in levels[1::2])
+
+    def biphase(self, levels):
+        more = not len(levels) % 2          # a last flip may start one more bit
+        levels = levels + [self.rest] * (1 if len(levels) % 2 else 2)
+        if any(a == b for a, b in zip([self.rest] + levels[1::2], levels[::2])):
+            raise Wrong("code")
+        kind = int(self.sheet.kind)
+        self.known = "".join(str(kind if a != b else 1 - kind) for a, b in zip(levels[::2], levels[1::2]))
+        self.ends = len(self.known) - more, len(self.known)
+
+    def uart(self, levels):
+        s, out = self.sheet, ""
+        n = s.char + (s.parity is not None)
+        long = 1 + n + s.stop
+        for at in range(0, len(levels), long):
+            c = levels[at:at + long]
+            c += [self.rest] * (long - len(c))
+            if c[0] == self.rest or any(x != self.rest for x in c[1 + n:]):
+                raise Wrong("character")
+            out += "".join("1" if x == self.rest else "0" for x in c[1:1 + n])
+        self.known = out
+
+    def pulses(self, heard, t):
+        s = self.sheet
+        near = 0.1 * t + 1
+
+        def like(clocks, n):
+            return abs(clocks - n * t) <= near + s.error * clocks
+
+        if s.lead:
+            if len(heard) < 3 or not like(heard[0][1], s.lead[0]) or not like(heard[1][1], s.lead[1]):
+                raise Wrong("lead")
+            heard = heard[2:]
+        marks = [c for _, c in heard[::2]]
+        spaces = [c for _, c in heard[1::2]]
+        if s.stop:
+            if not like(marks.pop(), s.stop):
+                raise Wrong("stop")
+        else:
+            spaces.append(None)
+        for m, p in zip(marks, spaces):
+            fits = [b for b in (0, 1) if like(m, s.pulse[2 * b]) and (p is None or like(p, s.pulse[2 * b + 1]))]
+            if len(fits) != 1:
+                raise Wrong("code")
+            self.known += str(fits[0])
+
+    def raw(self):
+        b = self.known[self.at:self.at + 1] or self.fill
+        self.at += 1
+        if not b:
+            raise Wrong("short")
+        return b
+
+    def take(self):
+        b = self.raw()
+        if self.sheet.stuff:
+            most, kind = self.sheet.stuff
+            self.run, self.last = self.run + 1 if b == self.last else 1, b
+            if self.run == most and (kind == "equal" or (b == "1") == (kind == "ones")):
+                self.run, self.last = 1, self.raw()
+                if self.last == b:
+                    raise Wrong("stuffing")
+        return b
+
+    def over(self):
+        """nothing but rest may follow"""
+        if self.ends:
+            fits = self.at in self.ends or self.fill and self.at > self.ends[1]
+        else:
+            fits = self.at >= len(self.known) and (self.fill or self.at == len(self.known))
+        if not fits:
+            raise Wrong("long")
