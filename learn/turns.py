@@ -229,7 +229,7 @@ class Numbers:
         say = bit * pace(says) if says else ask
         self.rate = round(2 * CLK / (ask + say))
         apart = abs(ask - say) / (ask + say) * 100 + 0.05
-        self.error, self.least = max(0.1, apart if says else 1.05), max(0.1, apart - 0.05)      # in percent, and as little as we heard
+        self.error, self.least = max(0.1, apart if says else 1.05), max(0.1, apart - 0.06)      # in percent, and as little as we heard
         ends = {id(q): (a or q).end for q, a in pairs}
         starts = {id(q): q.start for q, _ in pairs}
         self.select = []
