@@ -156,17 +156,24 @@
   function [4:0] ahead(input [3:0] one, input [3:0] other);  // slots on from one, going round
     ahead = {1'b0, other} - {1'b0, one} + ((other > one) ? 5'd0 : N[4:0]);
   endfunction
-  always @* if (rst_n & s_go) begin
-    turn_for_ready : assert (want[s_tid]);
+  reg [N-1:0] ready;  // a list of our own, as properties on `want` alone hold for a chip which leaves a slot out
+  always @* begin
     for (b = 0; b < N; b = b + 1)
-      if (want[b] & (s_tid != b[3:0])) none_passed_over : assert (ahead(last_tid, s_tid) < ahead(last_tid, b[3:0]));
+      ready[b] = elig[b] & ~(d_v & ~d_copy & (d_tid == b[3:0])) & ~(x_v & ~x_copy & (x_tid == b[3:0])) &
+                 ~(sending & (from_tid == b[3:0]));
+    all_ready_are_listed : assert (want[N-1:0] == ready);
+  end
+  always @* if (rst_n & s_go) begin
+    turn_for_ready : assert (ready[s_tid]);
+    for (b = 0; b < N; b = b + 1)
+      if (ready[b] & (s_tid != b[3:0])) none_passed_over : assert (ahead(last_tid, s_tid) < ahead(last_tid, b[3:0]));
   end
   always @(posedge clk)
     if (past & rst_n) begin
       if ($past(s_go)) turn_is_noted : assert (last_tid == $past(s_tid));
       for (b = 0; b < N; b = b + 1)
-        if ($past(want[b] & ~(s_go & (s_tid == b[3:0])) & ~die[b] & ~(h_rgo & (h_slot == b[3:0]))))
-          ready_until_turn : assert (want[b]);
+        if ($past(ready[b] & ~(s_go & (s_tid == b[3:0])) & ~die[b] & ~(h_rgo & (h_slot == b[3:0]))))
+          ready_until_turn : assert (ready[b]);
     end
 
   // ---- and turns come on every other clock at least, unless a host needs one ----
@@ -187,10 +194,10 @@
 
   // ---- a start goes before any fork, and a held up fork after at most N - 1 others ----
   always @* if (rst_n & h_start) start_goes_first : assert (~do_fork & ~do_spawn & (h_took | busy | ~f_ok));
-  reg [2:0] passed[0:N-1];
+  reg [4:0] passed[0:N-1];
   always @(posedge clk)
     for (b = 0; b < N; b = b + 1)
-      passed[b] <= (rst_n & held[b]) ? passed[b] + {2'd0, do_fork | do_spawn} : 3'd0;
+      passed[b] <= (rst_n & held[b]) ? passed[b] + {4'd0, do_fork | do_spawn} : 5'd0;
   always @* if (past & rst_n)
     for (b = 0; b < N; b = b + 1)
       if (held[b]) begin
