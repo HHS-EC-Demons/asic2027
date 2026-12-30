@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """each program of test_together with its partner, while all other slots compute and a host reads without rest
 
-slots take turns, so a program which holds its rate here also holds this rate beside others, as long as these do not fork"""
+slots take turns, so this is close to a worst neighbourhood, and tools/pace.py counts a bound for any other one"""
 
 import cocotb
 from cocotb.triggers import Timer

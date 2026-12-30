@@ -74,7 +74,7 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 
 ![Levels of all 19 wires for 0.2 ms, with eight protocols at once](together.svg)
 
-Slots take turns, so a program gets least time while all others compute. `test_busy` plays each of these 9 programs with its partner beside 11 to 13 threads which never rest and a host which reads on, and each keeps its rate, [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52811884614) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52821608361). No mix of programs leaves one less time than this case, unless others fork while they run.
+Slots take turns, so a program is slow while all others compute. `test_busy` plays each of these 9 programs with its partner beside 11 to 13 threads which never rest and a host which reads on, and each keeps its rate, [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52811884614) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52821608361). `python3 tools/pace.py programs/eight.txt` [counts how fast each may talk](assembler.md#how-fast-a-program-may-run) beside any other 13 threads, and no clock above is faster.
 
 `python3 tools/join.py programs/eight.txt` seats each program on wires, queues and data words of its own, and stops if two clash. [assembler.md](assembler.md#several-programs-at-once) says how to write such a plan.
 
