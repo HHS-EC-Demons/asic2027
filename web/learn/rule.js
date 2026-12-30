@@ -186,3 +186,65 @@ const steady = (rows, each, head, values, odd) => !each || rows.every((r, e) => 
   for (let at = head; at < head + values[e] * each; at += each) if (count(r.slice(at, at + each)) % 2 !== +odd) return false;
   return true;
 });
+
+// places near a start of all frames from where these are words with a parity bit each, with a price of all words behind
+export class Words {
+  constructor(rows, each, base, values, odd, ends, low, counts = new Set()) {
+    const every = this.every = full(rows.length), cols = columns(rows, base);
+    Object.assign(this, { want: odd ? every : 0n, cols, low, counts, frames: rows.length });
+    const sums = [...even(cols), every], still = stills(cols, rows.length);
+    const last = new Set(ends.map((end) => base - end).filter((at) => at >= 0 && steady(rows, each, at, values, odd)));
+    this.cost = new Map([...last].map((at) => [at, 0]));
+    for (let a = (last.size ? max(...last) : 0) - 2; a >= 0; a--) {
+      if (last.has(a)) continue;
+      let least = null;
+      for (let b = a + 2; b <= min(a + WIDE + 1, base); b++) {
+        if (!this.cost.has(b) || (sums[a] ^ sums[b]) !== this.want) continue;
+        const cost = price(cols, still, sums, a, b, low, counts, rows.length) + this.cost.get(b);
+        if (least === null || cost < least) least = cost;
+      }
+      if (least !== null) this.cost.set(a, least);
+    }
+  }
+
+  // price of all words with these bits in front, which may be a word alone, null if nothing suits
+  first(front, alone = false) {
+    const n = front.length;
+    if (!n) return this.cost.get(0) ?? null;
+    const cols = [...[...front].map((b) => (b === "1" ? this.every : 0n)), ...this.cols.slice(0, WIDE + 1 - n)];
+    const sums = [...even(cols), this.every], still = stills(cols, this.frames);
+    let least = null;
+    for (let b = max(2, n + !alone); b <= cols.length; b++) {
+      if (!this.cost.has(b - n) || sums[b] !== this.want) continue;
+      const cost = price(cols, still, sums, 0, b, this.low, this.counts, this.frames) + this.cost.get(b - n);
+      if (least === null || cost < least) least = cost;
+    }
+    return least;
+  }
+}
+
+// sizes a last word may have, its parity bit counts too
+export function tails(rows, odd) {
+  const n = min(18, ...rows.map((r) => r.length)), want = odd ? full(rows.length) : 0n;
+  const back = even(range(0, n).map((i) => BigInt("0b" + rows.map((r) => r[r.length - 1 - i]).reverse().join(""))));
+  return range(2, n + 1).filter((i) => back[i] === want && i < 18);
+}
+
+// takes a parity bit away behind each word, tail bits hold a check, yields up to most ways to do so
+export function* unparity(rows, each, base, values, odd, tail, low, most = 1, solid = null, counts = new Set()) {
+  const head = base - tail, frames = rows.length;
+  if (head < 0 || !steady(rows, each, head, values, odd)) return;
+  const end = columns(rows.map((row) => row.slice(row.length - tail)), tail);
+  const last = tail ? price(end, stills(end, frames), [...even(end), full(frames)], 0, tail, low, counts, frames) : 0;
+  for (const [cost, ends] of tiles(columns(rows, head), frames, odd, low, most, solid, counts)) {
+    const out = rows.map((row, e) => {
+      const cuts = [...ends, ...range(0, values[e]).map((i) => head + each * (i + 1)), ...(tail ? [row.length] : [])];
+      return cuts.map((b, i) => row.slice(i ? cuts[i - 1] : 0, b - 1)).join("");
+    });
+    const side = new Side(out, max(each - 1, 0), base - ends.length - (tail > 0), values);
+    side.must = new Set([...ends.map((b, i) => b - i - 1), ...(tail ? [side.base] : [])]);
+    side.may = new Set([0, ...side.must]);
+    [side.price, side.last] = [cost, last];
+    yield side;
+  }
+}
