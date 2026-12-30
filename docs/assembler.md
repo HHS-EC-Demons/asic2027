@@ -124,6 +124,37 @@ joining stopped, uart_tx and ws2812_tx both drive uo0, write uo0=uo1 behind ws28
 
 A file holds instructions and data words as above, then a line such as `>00a` for each start. `programs/eight.txt` fills a whole chip, and in a test `await start_all(c, *join.plan(text))` starts a plan. `join.py` sees no word behind a pointer such as `[z]`, so it prints `more` there, and it does not judge rates, so play a plan in a test.
 
+## How fast a program may run
+
+All threads take turns, so a program which keeps its rate alone may be late beside 13 others. `tools/pace.py` counts this without a run.
+
+```
+python3 tools/pace.py programs/jtag_tap.s         # how fast this program may talk
+python3 tools/pace.py programs/jtag_tap.s 48      # what makes a burst on line 48 wait
+python3 tools/pace.py programs/*.s                # a line for each program
+```
+
+```
+alone
+  each delay is at least 1.00 times what it has to be
+  an outside clock may run at 2.400 MHz
+beside 13 busy threads
+  each delay is at least 1.00 times what it has to be
+  an outside clock may run at 0.577 MHz
+beside 13 threads which fork
+  each delay is at least 1.00 times what it has to be
+  an outside clock may run at 0.297 MHz
+```
+
+Then come lines of a path which decides, so you know which instructions to move or to save. [pace.csv](pace.csv) holds these numbers for all our programs, with an empty cell where a program has no such delay or clock. 41 of 170 have a delay which is too short beside 13 busy threads, so give such a program a slower rate or fewer neighbours.
+
+`pace.py` follows each path from an event to a next `do`. With n instructions between, a burst is ready 5 + 3 n clocks after an event alone, and 17 + 14 n beside 13 threads which compute. `none_passed_over` in `formal/core_props.svh` proves no thread gets less, unless others fork again and again, where a turn takes up to twice as long.
+
+- An outside clock is taken to stay high as long as low
+- A delay from memory is taken as long enough, and `pace.py` tells how many clocks it needs
+- A loop, a queue or a rival may hold a burst up for any time, so `pace.py` counts such bursts and gives them no limit
+- A host takes up to 3 clocks from all threads for each word, which this count leaves out
+
 ## Traps
 
 - A delay counts from our last event, so begin a burst after a wait with `now`. Our first `hx711.s` had none and read eight zeros before a first bit, since our chip sent pulses without rest to catch up on 20 us
