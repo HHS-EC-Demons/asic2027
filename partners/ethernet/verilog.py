@@ -37,22 +37,20 @@ def ghdl(act, *words, **more):
 
 
 def tidy(text):
-    """ghdl names a wire behind a part tx with a port sfd_o just like a port tx_sfd_o of our module, and both are one wire"""
-    out, names, twice, loops = [], set(), [], []
-    for line in text.splitlines():
-        if re.match(r"\s*module\b", line):
-            names = set()
-        if m := re.match(r"\s*\(?\s*(?:input|output|inout|wire|reg)\b\s*(?:wire|reg)?\s*(?:\[[^]]*\]\s*)?(\w+)", line):
-            if m[1] in names:
-                twice.append(m[1])
-                continue
-            names.add(m[1])
-        if (m := re.match(r"\s*assign (\w+) = (\w+);", line)) and m[1] == m[2]:
-            loops.append(m[1])
-            continue
-        out.append(line)
-    assert sorted(twice) == sorted(loops), f"{twice} are there twice, but {loops} drive themselves"
-    return "\n".join(['`begin_keywords "1364-2001"', *out, "`end_keywords", ""])
+    """ghdl gives a wire behind a part tx with a port sfd_o the same name as a port tx_sfd_o of our module, so this wire gets another one"""
+    out = []
+    for module in re.split(r"(?m)^(?=module\b)", text):
+        names = re.findall(r"(?m)^\s*\(?\s*(?:input|output|inout|wire|reg)\b\s*(?:wire|reg)?\s*(?:\[[^]]*\]\s*)?(\w+)", module)
+        for name in {n for n in names if names.count(n) > 1}:
+            head, body = re.split(r"(?<=\);)\n", module, maxsplit=1)
+            # a port of this kind is only written, by an assign of its own, and all else means a wire
+            body = re.sub(rf"(?<![\w.])(?<!assign ){name}\b", name + "_inside", body)
+            if not re.search(rf"(?m)^\s*assign {name}\b", body):
+                body = body.replace("endmodule", f"  assign {name} = {name}_inside;\nendmodule")
+            print(*[line for line in (head + "\n" + body).splitlines() if re.search(rf"\b{name}(_inside)?\b", line)], sep="\n")
+            module = head + "\n" + body
+        out.append(module)
+    return "`begin_keywords \"1364-2001\"\n" + "".join(out) + "`end_keywords\n"
 
 
 def main(core, out):
