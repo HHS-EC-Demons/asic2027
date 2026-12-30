@@ -42,7 +42,7 @@ class Range:
             return max(0, 1 - (sum(count.base) + sum(count.each) * (v + more)) / room) if room else 1
 
         each = len(values) / max(sum(map(heard, range(few, most + 1))), 0.5)
-        self.high, left = most, 5.3             # 1 of 200 times a longest one lies above this
+        self.high, left = most, 8               # 1 of 3,000 times a longest one lies above this
         while left > 0 and self.high < 255:
             self.high += 1
             share = heard(self.high)
