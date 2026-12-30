@@ -69,7 +69,7 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 
 `do 8 now { ... }` fires its first event at once whatever its trigger says. Edge triggers sample `in` one clock before their edge. No burst sees what `ck` did between two bursts, so a `now` just before a `high` starts a fresh count.
 
-A new `wire` or `mode` acts at once on a burst which still runs, so another level on `ck` counts as an edge.
+A new `wire` or `mode` acts at once on a burst which still runs, so another level on `ck` counts as an edge, while a new `p` or `q` counts from a next event on.
 
 Delays count from when an event was due, so instruction time between bursts causes no drift. A next burst is ready 5 clocks after a last event, or up to 17 beside 13 threads which compute, and each instruction between adds its time, so a shorter delay is overdue. An overdue event fires at once and sets `late`, even if its claim fails, but an overdue `high` leaves it clear. A delay of 0 is always overdue, so its event fires one clock after last event. A thread counts 65534 clocks since its last event and no more, so after a longer gap a timed event fires at once and a next delay counts from one clock before. A thread started by a host counts from its start.
 
