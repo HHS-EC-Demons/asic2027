@@ -20,7 +20,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor, TimeoutError as Late, as_completed
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "invented"), os.path.join(HERE, "..", "tools")]
@@ -38,9 +38,19 @@ rules = importlib.util.spec_from_file_location("lottery", os.path.join(HERE, "..
 lottery = importlib.util.module_from_spec(rules)        # how a host loads programs, and rounds of drand
 rules.loader.exec_module(lottery)
 
-ORDER = "learned", "one side", "gave up", "wrong", "stopped"
+ORDER = "learned", "one side", "gave up", "wrong", "broken", "stopped"
 CONTROLS = "another protocol", "a changed detail", "swapped wires"
 LIMIT = 300             # seconds a learner may take
+LONG = 5 * 1800         # seconds one run of our Verilog may take
+DUE = 9 * 1800          # seconds a part of a draw may take
+
+
+class Broken(Exception):
+    """a fault of our own scripts, so this protocol counts as not learned"""
+
+
+def fault(e):
+    return str(e) if isinstance(e, Broken) else f"{type(e).__name__}, {e}"
 
 
 # ---- processes ----
@@ -49,9 +59,13 @@ def bench(what, job):
     with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
         f.write("\n".join(job) + "\n")
         f.flush()
-        r = subprocess.run([os.path.join(HERE, "obj", "bench"), what, f.name], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        try:
+            r = subprocess.run([os.path.join(HERE, "obj", "bench"), what, f.name], stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                               text=True, timeout=LONG)
+        except subprocess.TimeoutExpired:
+            raise Broken(f"bench {what} took more than {LONG} seconds") from None
     if r.returncode:
-        raise RuntimeError(f"bench {what} ended with {r.returncode}, {r.stderr.strip()[-200:]}")
+        raise Broken(f"bench {what} ended with {r.returncode}, {r.stderr.strip()[-200:]}")
     return r.stdout, r.stderr
 
 
@@ -64,10 +78,13 @@ def learner(lines):
             r = subprocess.run([sys.executable, os.path.join(HERE, "learn.py"), f.name], stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, text=True, timeout=LIMIT)
         except subprocess.TimeoutExpired:
-            return None, f"no result after {LIMIT} seconds"
-    if r.returncode:
-        return None, r.stdout.strip("# \n") or "crash, " + r.stderr.strip().splitlines()[-1]
-    return r.stdout, None
+            raise Broken(f"our learner took more than {LIMIT} seconds") from None
+    if not r.returncode:
+        return r.stdout, None
+    why = r.stdout.strip("# \n")
+    if not why:
+        raise Broken(f"our learner ended with {r.returncode}, {r.stderr.strip()[-200:]}")
+    return None, why
 
 
 # ---- what goes into a job ----
@@ -92,27 +109,28 @@ def recorded(side, name):
 
 
 # ---- one protocol ----
-def heard(seed, i, paper):
-    """one protocol from its number to a learned description"""
-    name = f"{seed}/{i}"
-    text = draw.text(draw.draw(seed, i))
-    side = talk.Side(text, name)
+def drawn(seed, i):
+    """a row of our table before anything happens"""
+    return {"id": i, "seed": seed, "text": draw.text(draw.draw(seed, i)), "scale": 1, "exchanges": 0, "clocks": 0, "stopped": {}, "sides": {},
+            "controls": {}, "learned": None, "why": None, "broken": None, "seconds": 0, "words": 0, "lines": 0, "first": []}
+
+
+def heard(r, paper):
+    """from a drawn protocol to a learned description"""
+    name = f"{r['seed']}/{r['id']}"
+    side = talk.Side(r["text"], name)
     side.all()
-    r = {"id": i, "text": text, "scale": side.scale, "exchanges": len(side.ends), "clocks": 0,
-         "stopped": limits(text), "sides": {}, "controls": {}}
-    try:
-        lines, r["clocks"] = (talk.record(side, name), 0) if paper else recorded(side, name)
-    except RuntimeError as e:
-        return {**r, "learned": None, "why": f"no recording, {e}", "seconds": 0, "words": 0, "lines": 0, "first": []}
+    r.update(scale=side.scale, exchanges=len(side.ends), stopped=limits(r["text"]))
+    lines, r["clocks"] = (talk.record(side, name), 0) if paper else recorded(side, name)
+    r.update(words=sum(len(x.split()) for x in lines), lines=len(lines), first=lines[0].split()[:16] if lines else [])
     start = time.time()
     r["learned"], r["why"] = learner(lines)
-    return {**r, "seconds": round(time.time() - start, 1), "words": sum(len(x.split()) for x in lines), "lines": len(lines),
-            "first": lines[0].split()[:16] if lines else []}
+    r["seconds"] = round(time.time() - start, 1)
 
 
-def on_paper(r, name):
+def on_paper(r):
     try:
-        out = exam.paper(r["text"], r["learned"], r["scale"], name)
+        out = exam.paper(r["text"], r["learned"], r["scale"], f"{r['seed']}/{r['id']}")
         for role, limit in limits(r["learned"]).items():
             out.setdefault(role, "our compiler stops, " + limit)
     except Mistake as e:
@@ -120,8 +138,9 @@ def on_paper(r, name):
     r["sides"] = {role: why for role, why in out.items() if role not in r["stopped"]}
 
 
-def examined(r, role, name):
-    """what goes wrong if our chip takes one side, nothing if all is well, and what each control gets"""
+def examined(r, role, others):
+    """what goes wrong if our chip takes one side, nothing if all is well, clocks this took, and what each control gets"""
+    name = f"{r['seed']}/{r['id']}"
     try:
         pair = exam.Pair(Sheet(r["text"]), Sheet(r["learned"]), r["scale"])
         job = exam.script(pair, role, name) + ["sheet " + line for line in r["text"].splitlines()]
@@ -134,19 +153,16 @@ def examined(r, role, name):
         return f"nobody can read it, {e}", 0, {}
 
     def run(load):
-        try:
-            got = json.loads(bench("exam", job + load)[0])
-        except RuntimeError as e:
-            return f"no exam, {e}", 0
+        got = json.loads(bench("exam", job + load)[0])
         return got["why"], got["clocks"]
 
     why, clocks = run(load)
     seen = {}
     if not why:
-        for control, text in zip(CONTROLS, (r["other"], changed(r["learned"], name), swapped(r["learned"], name))):
+        other = next((x for x in others if fits(x)), None)
+        for control, text in zip(CONTROLS, (other, changed(r["learned"], name), swapped(r["learned"], name))):
             if text:
-                got, more = run(program(text, role))
-                seen[control] = "" if got.startswith("no exam") else got        # a crash notices nothing
+                seen[control], more = run(program(text, role))
                 clocks += more
     return why, clocks, seen
 
@@ -217,43 +233,59 @@ def play(a):
     with open(a.out, "w") as f:
         for r in rows:
             f.write(json.dumps(r) + "\n")
-    print(collections.Counter(map(verdict, rows)))
+    print(collections.Counter(map(verdict, rows)), flush=True)
+    os._exit(0)                         # a task which never ends would hold us here
+
+
+def ended(tasks, due):
+    """each task with its result or a fault of ours, one which takes too long is a fault as well"""
+    left = dict(tasks)
+    try:
+        for f in as_completed(tasks, timeout=max(0, due - time.time())):
+            who, e = left.pop(f), f.exception()
+            yield who, None if e else f.result(), fault(e) if e else None
+    except Late:
+        for who in left.values():
+            yield who, None, "no result in time"
 
 
 def round_of(a, seed):
     """all protocols of one seed which belong to our part"""
-    numbers, rows = todo(a, seed), {}
-    with ThreadPoolExecutor(a.runs or os.cpu_count()) as pool:
-        first = {pool.submit(heard, seed, i, a.act == "paper"): i for i in numbers}
-        for f in as_completed(first):
-            r = rows[first[f]] = {**f.result(), "seed": seed}
-            print("heard", r["id"], r["why"] or "", flush=True)
-        good = [i for i in numbers if rows[i]["learned"]]
-        later = {}
-        for k, i in enumerate(good):
-            if a.act == "paper":
-                on_paper(rows[i], f"{seed}/{i}")
-                continue
-            others = [rows[j]["learned"] for j in good[k + 1:] + good[:k]]
-            rows[i]["other"] = next((x for x in others if fits(x)), None)
-            for role in ROLES:
-                if role not in rows[i]["stopped"]:
-                    later[pool.submit(examined, rows[i], role, f"{seed}/{i}")] = i, role
-        for f in as_completed(later):
-            i, role = later[f]
-            why, clocks, seen = f.result()
-            rows[i]["clocks"] += clocks
+    numbers, due = todo(a, seed), time.time() + DUE
+    rows = {i: drawn(seed, i) for i in numbers}
+    pool = ThreadPoolExecutor(a.runs or os.cpu_count())
+    for r, _, broken in ended({pool.submit(heard, r, a.act == "paper"): r for r in rows.values()}, due):
+        r["broken"] = broken
+        print("heard", r["id"], broken or r["why"] or "", flush=True)
+    good = [i for i in numbers if rows[i]["learned"] and not rows[i]["broken"]]
+    tasks = {}
+    for k, i in enumerate(good):
+        if a.act == "paper":
+            tasks[pool.submit(on_paper, rows[i])] = rows[i], None
+            continue
+        others = [rows[j]["learned"] for j in good[k + 1:] + good[:k]]
+        for role in ROLES:
+            if role not in rows[i]["stopped"]:
+                tasks[pool.submit(examined, rows[i], role, others)] = rows[i], role
+    for (r, role), got, broken in ended(tasks, due):
+        if broken:
+            r["broken"] = broken
+            print("broken", r["id"], role, broken, flush=True)
+        elif role:
+            why, clocks, seen = got
+            r["clocks"] += clocks
             if why:
-                rows[i]["sides"][role] = why
+                r["sides"][role] = why
             else:
-                rows[i]["controls"][role] = seen
-            print("examined", i, role, why, flush=True)
-    for r in rows.values():
-        r.pop("other", None)
+                r["controls"][role] = seen
+            print("examined", r["id"], role, why, flush=True)
+    pool.shutdown(wait=False, cancel_futures=True)
     return [rows[i] for i in sorted(rows)]
 
 
 def verdict(r):
+    if r.get("broken"):
+        return "broken"
     if not r["learned"]:
         return "gave up"
     if r["stopped"]:
@@ -282,8 +314,8 @@ def kinds(text):
 
 def tell(r):
     print(f"\n{verdict(r)} {r['id']} of {r['seed']}, {r['seconds']} s")
-    if r["why"]:
-        print("  " + r["why"])
+    if r.get("broken") or r["why"]:
+        print("  " + (r.get("broken") or r["why"]))
     for role, why in r["sides"].items():
         print(f"  {role} {why}")
     for role, why in r["stopped"].items():
@@ -301,8 +333,9 @@ def sheet(rows, name):
         for r in rows:
             said = {w[0]: w[1:] for w in (line.split() for line in r["text"].splitlines()) if w}
             seen = [why for side in r["controls"].values() for why in side.values()]
-            sides = ["stopped" if role in r["stopped"] else "" if not r["learned"] else "wrong" if role in r["sides"] else "works" for role in ROLES]
-            why = r["why"] or "; ".join(f"{role} {x}" for role, x in [*r["stopped"].items(), *r["sides"].items()])
+            sides = ["" if verdict(r) in ("broken", "gave up") else "stopped" if role in r["stopped"] else "wrong" if role in r["sides"] else "works"
+                     for role in ROLES]
+            why = r.get("broken") or r["why"] or "; ".join(f"{role} {x}" for role, x in [*r["stopped"].items(), *r["sides"].items()])
             out.writerow([r["id"], " ".join(said["code"]), " ".join(said["wires"]), said["rate"][0], verdict(r), *sides, why, r["seconds"],
                           r["clocks"], f"{sum(map(bool, seen))} of {len(seen)}",
                           " | ".join(" ".join(x.split()) for x in (r["learned"] or "").splitlines())])
@@ -331,7 +364,7 @@ def table(a):
     slow = sorted((r["seconds"], r["seed"], r["id"]) for r in rows)
     print(f"\n\nclocks {sum(r['clocks'] for r in rows)}")
     print(f"learner takes {slow[len(slow) // 2][0]} s in most cases and {slow[-1][0]} s at most, slow ones {slow[-12:]}\n")
-    why = collections.Counter(r["why"] for r in rows if not r["learned"])
+    why = collections.Counter(r.get("broken") or r["why"] for r in rows if r.get("broken") or not r["learned"])
     why.update(f"{role} {re.sub(r'-?[0-9.]+[0-9]', 'n', x)}" for r in rows for role, x in r["sides"].items())
     for text, n in why.most_common(40):
         print(f"{n:5} {text}")
