@@ -20,7 +20,7 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 | Stock Linux, OpenOCD and Verilog by other people as partners of our simulated chip | Linux gets 180 of 180 pings back and takes our chip for a USB and a PS/2 keyboard, OpenOCD works with our chip over JTAG and SWD, and four cores for CAN, JTAG, USB and PS/2 swap data with our chip, `docs/partners.md` | source, FPGA circuit for SWD |
 | A silent debug port, flash and sensor on eight wires in random order | one program talks to all three and names each wire, `programs/probe.s` | source, gates |
 | Low speed USB and 10BASE-T Ethernet on chip | a keyboard, a host and a node which answers ping | source, gates |
-| An SPI flash with answers prepared before a command ends | 11.49 MHz, against 2.84 MHz with one thread | source, gates |
+| An SPI flash with answers prepared before a command ends | 11.49 MHz, against 7.21 MHz with our best single thread and 2.84 MHz with one which waits for a whole command | source, gates |
 | A proof for any program and a run of any length, with all 14 threads | a copy with rivals never reaches a pin | proof |
 | Our chip written a second time, in Hardcaml | proven equal to our Verilog and to our finished gates, for any input and from any state, `docs/hardcaml.md` | proof |
 | Tiny Tapeout flow and precheck | pass at 60 MHz with 14 threads | layout |
