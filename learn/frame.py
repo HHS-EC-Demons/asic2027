@@ -64,3 +64,116 @@ def crc_for(ask, say, step, ones, sizes):
                     return c, sides, more
             sides = sides[:-1]
     return None
+
+
+def sides_of(asks, says, low, odd, tail, most=1, level=0):
+    """both directions without parity bits, and a count if frames differ in length, yields up to `most` ways for each"""
+    count = counted(asks, says or [""] * len(asks), low)
+    ways = []
+    for i, rows in enumerate((asks, says)):
+        each, base = (count.each[i], count.base[i]) if count else (0, len(rows[0]) if rows else 0)
+        values = count.values if count else [0] * len(asks)
+        if not rows:
+            ways.append([None])
+        elif odd is None:
+            ways.append([Side(rows, each, base, values)])
+        else:
+            ends = tails(rows, odd) if tail else ()
+            ways.append(list(unparity(rows, each, base, values, odd, tail if tail in ends else 0, low, most)))
+            for side in ways[-1]:
+                side.ends = ends
+    if most > 1:                        # keep cuts which suit a check
+        good = [[s for s in way if s and tail in s.ends and checked(s, low, tail - 1, level)] for way in ways]
+        if not any(good):
+            return
+        ways = [g or way for g, way in zip(good, ways)]
+    for a, b in sorted(((a, b) for a in range(len(ways[0])) for b in range(len(ways[1]))), key=sum):
+        ask, say = ways[0][a], ways[1][b]
+        yield ask, say, counted(ask.rows, say.rows if say else [""] * len(asks), low) if count and odd is not None else count
+
+
+def checked(side, low, size, level):
+    """does a check of so many bits suit these cuts"""
+    c = crc_of(side.rows, [size])
+    if c and lefts(c, side.rows) is not None:
+        return True
+    if level == CRCS:
+        return False
+    return (next(sums_of(side, low, sizes=[size]), None) if level == SUMS else turned.known_cuts([side], 1)) is not None
+
+
+def zeros(asks, count, before):
+    """how many zeros of a lead belong to a count behind it"""
+    if not count or any("1" in q[:count.at] for q in asks):
+        return 0
+    n = 0
+    while n < 8 - count.at and before(n + 1) and set(before(n + 1)) == {"0"}:
+        n += 1
+    return n
+
+
+def front(asks, says, count, odd, before, least):
+    """how many bits of a lead belong to a first word, so all words have a right parity bit, None if this cannot be"""
+    sides = []
+    for i, rows in enumerate((asks, says)):
+        if rows:
+            shape = (count.each[i], count.base[i], count.values) if count else (0, len(rows[0]), [0] * len(rows))
+            sides.append([rows, *shape, odd, [0, *tails(rows, odd)]])
+    for s in sides:
+        s[-1] = parted(*s, "", True)
+        if not s[-1]:
+            return None
+    for n in range(least, WIDE + 1):
+        bits = before(n) if n else ""
+        if bits is not None and all(parted(*s, bits) for s in sides):
+            return n
+    return None
+
+
+def explain(asks, says, low, step=1, ones=0, words=True, level=0, before=lambda n: None):
+    """tries frames with and without a parity bit behind each word, returns what leaves fewest bits unexplained
+
+    `level` tells which checks to look for, `before` gives bits all frames have in front if a lead ends n bits earlier"""
+    best, why = None, None
+    count = counted(asks, says or [""] * len(asks), low)
+    least = 0 if low else zeros(asks, count, before)
+
+    def longer(n):
+        bits = before(n) if n else ""
+        return [bits + q for q in asks], says and [bits + a for a in says]
+
+    tries = [(None, 0, least, *longer(least))]
+    for odd in (0, 1) if words else ():
+        n = front(asks, says, count, odd, before, least)
+        if n is not None:
+            rows = longer(n)
+            ends = {x for r in rows if r and varied(r) for x in tails(r, odd)}
+            tries += [(odd, x, n, *rows) for x in [0] + sorted(ends)]
+    need = sum(bool(rows) and varied(rows) for rows in (asks, says))
+    for most in (1, 40):                # constant bits may be cut into words in more than one way
+        for odd, tail, back, *rows in tries:
+            if most > 1 and not tail:
+                continue
+            try:
+                for n, sides in enumerate(sides_of(*rows, low, odd, tail, most, level)):
+                    if n == 400:
+                        break
+                    try:
+                        found = whole(*sides, low, step, ones, odd, tail - 1 if odd is not None else None, level)
+                    except Unknown as e:
+                        why = why or e
+                        continue
+                    if best is None or found.rank < best.rank:
+                        best = found
+                        best.back = back
+                    if found.checks == need:
+                        break
+            except Unknown as e:
+                why = why or e
+        if best and best.checks == need:
+            break
+    if best is None:
+        raise why or Unknown("no rule fits")
+    best.done = not count and not best.loose and best.free <= len(asks) * (len(asks) - 8)
+    best.sure = best.checks == need > 0 and not best.loose and " poly 0x1 " not in f"{best.check} "     # such a crc is an xor
+    return best
