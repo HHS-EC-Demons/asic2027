@@ -1,5 +1,5 @@
-// touches every kind of part on our board with a mouse, fingers and keys, then goes down into our chip and up again
-import { INSIDE, KINDS, THINGS } from "../things.js";
+// opens on our chip, touches every kind of part in there and on our board with a mouse, fingers and keys, then goes down into our layout and up again
+import { INSIDE, KINDS, NAMED, THINGS } from "../things.js";
 import { end, fault, home, launch, measure, open, shoot, start } from "./site.mjs";
 
 const quiet = /GPU stall|GL Driver Message|KHR_parallel/;
@@ -16,10 +16,10 @@ const look = async () => {
     const [, , bw, bd, high] = one.box, [s, k] = [Math.sin(angle), Math.cos(angle)], [x, z] = [a * bw / 2, b * bd / 2];
     rim.push(spot(one.seat.x + (x * k + z * s) * one.grow, one.seat.y + c * high / 2 * one.grow, one.seat.z + (z * k - x * s) * one.grow));
   }
-  const inside = ([x, y]) => rim.some(([ax, ay], i) => rim.some(([bx, by], j) => j > i && rim.some(([cx, cy], l) => {
+  const around = (rim, [x, y]) => rim.some(([ax, ay], i) => rim.some(([bx, by], j) => j > i && rim.some(([cx, cy], l) => {
     const side = (px, py, qx, qy) => (qx - px) * (y - py) - (qy - py) * (x - px), all = [side(ax, ay, bx, by), side(bx, by, cx, cy), side(cx, cy, ax, ay)];
     return l > j && (all.every((v) => v > 0) || all.every((v) => v < 0));
-  })));
+  }))), inside = (dot) => around(rim, dot);
   const read = (one ? words[set] : title).filter((word) => word.text.trim()).map((word) => {
     const { count, array } = word.shape.attributes.position, all = Array.from({ length: count }, (_, i) => array.slice(i * 3, i * 3 + 3)), dots = all.map((p) => spot(...p));
     const [x, y] = [0, 1].map((k) => [Math.min, Math.max].map((most) => most(...dots.map((dot) => dot[k]))));
@@ -31,8 +31,19 @@ const look = async () => {
     }
     return { text: word.text, shown: word.mesh.visible, x, y, off: all.some(([px, , pz]) => Math.abs(px) > 16 || Math.abs(pz) > 10), hidden: [...hidden] };
   });
+  // each name in our open chip, where it lies, what a mouse finds on it and a finger close to it, and whether a memory which came up hides it
+  const { tags, rises, tall } = bench, up = rises.filter((soft) => soft.at > 0.5).map(({ mesh }) => {
+    const { min, max } = (mesh.geometry.boundingBox ?? (mesh.geometry.computeBoundingBox(), mesh.geometry.boundingBox));
+    return [min, max].flatMap(({ x }) => [min, max].flatMap(({ y }) => [min, max].map(({ z }) => { const p = min.clone().set(x, y, z).applyMatrix4(mesh.matrixWorld); return spot(p.x, p.y, p.z); })));
+  });
+  const names = one !== main ? [] : tags.how.keys.map(({ kind, a, b, w: long, d }) => {
+    const at = (p, q, more = 0) => { const [u, v] = [a + p * long / 2, b + q * d / 2], [x, y] = tall ? spot(-v, 0.37, u) : spot(u, 0.37, v); return [x + p * more, y]; };
+    const found = (dot, pointerType) => bench.hit({ clientX: dot[0], clientY: dot[1], pointerType })?.inner?.kind, dots = [[0, 0], [-0.9, 0], [0.9, 0], [0, -0.7], [0, 0.7]].map((dot) => at(...dot));
+    const rims = [[-1, -1], [1, -1], [-1, 1], [1, 1]].map((dot) => at(...dot)), [x, y] = [0, 1].map((k) => [Math.min, Math.max].map((most) => most(...rims.map((dot) => dot[k]))));
+    return { kind, up: tags.up, x, y, middle: dots[0], high: at(0, 1)[1] - at(0, -1)[1], found: [...dots.map((dot) => found(dot, "mouse")), ...[-1, 1].map((p) => found(at(p, 0, 3), "touch"))], room: [-22, 22].every((more) => found([dots[0][0], dots[0][1] + more], "touch")), hidden: up.some((all) => dots.some((dot) => around(all, dot))) };
+  });
   const spots = Object.fromEntries(things.filter((thing) => thing.box).map((thing) => [thing.kind, spot(thing.box[0], thing.box[4], thing.box[1])]));
-  return { at: document.body.dataset.at, said: document.getElementById("said").textContent, kind: one?.kind, read, spots, angle, zoom, turn, to: wide.to, over: over?.kind, lid, middle: main && spot(0, 0.65, 0), error: bench.renderer.getContext().getError() };
+  return { at: document.body.dataset.at, said: document.getElementById("said").textContent, kind: one?.kind, read, names, spots, angle, zoom, turn, to: wide.to, over: over?.kind, lid, middle: main && spot(0, 0.65, 0), error: bench.renderer.getContext().getError() };
 };
 const says = ([name, text], kind) => `${name}${kind === "helper" ? " 1" : ""}. ${text}.`;
 
@@ -54,14 +65,45 @@ async function visit(browser, name, width, height, phone) {
       check(!hidden.length, `hides ${word} behind ${hidden}`);
     }
   };
+  // in our open chip each part has its name up, large enough for a finger and never below another thing
+  const tags = (now, what) => {
+    check(now.names.length === NAMED.length, `has ${now.names.length} names in our open chip with ${what}`);
+    for (const { kind, up, x, y, high: tall, found, room, hidden } of now.names) {
+      check(up === 1, `has "${kind}" only ${up} up with ${what}`);
+      check(x[0] >= 0 && x[1] <= wide && y[0] >= 40 && y[1] <= high - Math.min(72, high * 0.15), `cuts "${kind}" with ${what}, ${[...x, ...y].map(Math.round)}`);
+      check(tall >= 18, `has "${kind}" only ${tall.toFixed(1)} pixels high with ${what}`);
+      check(found.every((one) => one === kind), `finds ${found} on "${kind}" with ${what}`);
+      check(room, `leaves a finger too little room on "${kind}" with ${what}`);
+      check(!hidden, `hides "${kind}" behind a part which came up with ${what}`);
+    }
+  };
   const press = (at) => (phone ? page.touchscreen.tap(...at) : page.mouse.click(...at)), now = () => page.evaluate(look);
   const first = await now();
-  check(first.at === "board" && !first.lid, `starts at ${first.at} with a lid at ${first.lid}`);
-  words(first, "board");
+  check(first.at === "chip" && first.lid === 1, `starts at ${first.at} with a lid at ${first.lid}`);
   await shoot(page, `inspect-${name}-home`, false);
+  words(first, "chip");
+  tags(first, "chip");
+  // a touch on a name chooses its part, and once more lets go
+  for (const { kind, middle } of first.names) {
+    await press(middle);
+    const at = await now();
+    check(at.said === says(INSIDE[kind]), `says "${at.said}" after a touch on "${kind}"`);
+    words(at, kind);
+    tags(at, kind);
+    await press(middle);
+    check((await now()).said === says(THINGS.chip), `does not let go of "${kind}"`);
+  }
+  await page.click("#back");
+  const whole = await now();
+  check(whole.at === "board" && !whole.lid, `goes to ${whole.at} with a lid at ${whole.lid}, not to our whole board`);
+  words(whole, "board");
+  await shoot(page, `inspect-${name}-board`, false);
+  await page.click("#next");
+  check((await now()).kind === "chip", "has no way back to our chip");
+  await page.click("#back");
 
   // our chip opens below a hand, then one button goes through all it holds and through a part of each other kind
-  await press(first.middle);
+  await press(whole.middle);
   for (const [i, kind] of KINDS.entries()) {
     if (i) await page.click("#next");
     const at = await now(), inner = INSIDE[kind];
@@ -81,6 +123,9 @@ async function visit(browser, name, width, height, phone) {
     check(at.said === says(INSIDE[kind] ?? THINGS[kind], kind), `says "${at.said}" for ${kind}`);
   }
   await page.keyboard.press("Escape");
+  const out = await now();
+  check(out.at === "chip" && out.said === says(THINGS.chip), `goes from legs to ${out.at} with "${out.said}", not to our open chip`);
+  await page.keyboard.press("Escape");
   check((await now()).at === "board", "stays at our chip after Escape");
 
   if (phone) {
@@ -92,7 +137,7 @@ async function visit(browser, name, width, height, phone) {
     check(Math.abs((await now()).zoom - 0.5) < 0.02, "does not come closer with two fingers");
   } else {
     // a part below a mouse comes up, a wheel comes closer to it and a pull turns our board
-    await page.mouse.move(...first.spots.memory);
+    await page.mouse.move(...whole.spots.memory);
     const over = await now();
     check(over.over === "memory", `marks ${over.over} below a mouse, not memory`);
     await page.mouse.wheel(0, -500);
@@ -141,9 +186,11 @@ async function visit(browser, name, width, height, phone) {
     await page.setViewportSize({ width: wide, height: high });
     await page.waitForFunction(() => !document.getElementById("scene").bench.tall);
     words(await now(), "board");
-    for (const kind of Object.keys(THINGS)) {
+    for (const kind of KINDS) {
       await page.evaluate((kind) => document.getElementById("scene").bench.pick(kind), kind);
-      words(await now(), kind);
+      const at = await now();
+      words(at, kind);
+      if (at.kind === "chip") tags(at, kind);
       if (kind === "inputs") await shoot(page, "inspect-sideways-inputs", false);
     }
   }
@@ -151,7 +198,7 @@ async function visit(browser, name, width, height, phone) {
   await page.close();
 }
 
-// with motion a ripple runs through all parts, a part comes up, our lid leaves and all of it lands again
+// with motion our page goes to our open chip, on our whole board a ripple runs through all parts, a part comes up, our lid leaves and all of it lands again
 async function move(browser) {
   const page = await open(browser, 640, 400, { quiet }), check = (good, text) => good || fault(`moving page ${text}`);
   await page.goto(`${home}chip/`);
@@ -164,6 +211,7 @@ async function move(browser) {
     const { bench } = document.getElementById("scene"), run = (seconds, see = () => 0) => {
       let most = 0;
       for (let t = 0; t < seconds; t += 1 / 30) {
+        bench.spread += 1 / 30;
         bench.look(1 / 30);
         bench.act(1 / 30);
         most = Math.max(most, see());
@@ -172,15 +220,39 @@ async function move(browser) {
     };
     cancelAnimationFrame(bench.next);
     bench.next = 1;
-    bench.spread = 2; // our whole board is lit
+    bench.spread = 0; // our board is dark, and nobody touches it
     bench.calm = false;
+    Object.assign(bench, { pose: null, hasty: false });
+    run(1);
+    const far = bench.far;
+    run(1.6);
+    const start = { far, near: bench.far, lid: bench.lid, name: bench.words[bench.set][0].mesh.visible };
+    // nobody touches our open chip, so one named part after another lights up, then a chosen memory comes up and goes back down
+    const { tags, rises } = bench, seen = new Set(), warm = () => { tags.warm.value.forEach((v, i) => v > 0.8 && seen.add(i)); return tags.up; };
+    const stood = run(9, warm), was = seen.size, block = (kind) => rises[bench.blocks.find((one) => one.kind === kind).i];
+    bench.pick("program");
+    run(1);
+    const rise = [block("program").at, block("tape").at];
+    bench.pick("tape");
+    run(1);
+    rise.push(block("program").at, block("tape").at);
+    seen.clear();
+    run(9, warm);
+    const inner = { stood, was, rise, after: seen.size };
+    bench.leave();
     const title = run(1, () => Number(bench.title[0].mesh.visible)), wave = run(8, () => Math.max(...bench.things.map((thing) => thing.wave ?? 0)));
     bench.pick("memory");
     const [memory] = [bench.one], up = run(2, () => memory.rise.at), name = bench.words[bench.set][0].mesh.visible, shut = bench.lid;
+    const gone = !tags.group.visible;
     bench.pick("chip");
     run(2);
-    return { title, wave, up, name, shut, lid: bench.lid, left: memory.rise.at };
+    return { start, inner, gone, title, wave, up, name, shut, lid: bench.lid, left: memory.rise.at };
   });
+  check(got.start.far > 25 && got.start.near < 20 && got.start.lid === 1 && got.start.name, `goes from ${got.start.far.toFixed(1)} to ${got.start.near.toFixed(1)} with a lid at ${got.start.lid} and a name ${got.start.name}`);
+  check(got.inner.stood === 1 && got.inner.was === NAMED.length, `lights ${got.inner.was} parts of our open chip by itself with names ${got.inner.stood} up`);
+  check(String(got.inner.rise.map(Math.round)) === "1,0,0,1", `has its memories at ${got.inner.rise} after two touches`);
+  check(got.inner.after === 1, `lights ${got.inner.after} parts by itself after a touch`);
+  check(got.gone, "keeps names of our open chip above a closed one");
   check(got.title, "never says what to do");
   check(got.wave > 0.9, `has a ripple only ${got.wave} high`);
   check(got.up > 0.99 && got.name, `lifts a part to ${got.up} with its name ${got.name}`);

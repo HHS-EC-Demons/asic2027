@@ -1,4 +1,4 @@
-// our board with every part a visitor can touch, and our real layout inside our chip
+// our open chip with each of its parts, our board around it with every part a visitor can touch, and our real layout inside our chip
 import { context } from "./context.js";
 import { load } from "./load.js";
 import * as loading from "./loading.js";
@@ -7,7 +7,7 @@ import { written } from "./pad.js";
 import { HOME, isTall } from "./shots.js";
 import { INSIDE, KINDS, THINGS } from "./things.js";
 
-const LATER = 1200; // milliseconds after our chip is open until its layout gets ready, by then our camera stands still
+const LATER = 1200, FIRST = 3000; // milliseconds after our chip is open until its layout gets ready, by then our camera stands still, and as our page opens so much more
 const $ = (id) => document.getElementById(id), where = document.body.dataset;
 const canvas = $("scene"), calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const gl = context(canvas, true), code = gl && import("./stage.js");
@@ -65,9 +65,11 @@ function say(text, loud = false) {
 let soon = 0;
 function told(what) {
   where.at = what ? what.chip ? "chip" : "part" : "board";
+  $("back").textContent = what?.chip && !what.inner ? "Whole board" : "Back";
+  $("next").textContent = what ? "Next part" : "Our chip";
   say(what ? `${what.name}. ${what.text}.` : "");
   clearTimeout(soon);
-  if (what?.chip) soon = setTimeout(() => ready().catch(() => {}), LATER);
+  if (what?.chip) soon = setTimeout(() => ready().catch(() => {}), soon ? LATER : LATER + FIRST);
 }
 
 // ---- down into our real layout and up again ----
@@ -104,7 +106,7 @@ async function up() {
   moves = false;
 }
 
-const back = () => (where.at === "map" ? up() : bench?.leave());
+const back = () => (where.at === "map" ? up() : bench?.backward());
 $("back").addEventListener("click", back);
 $("dive").addEventListener("click", down);
 $("next").addEventListener("click", () => bench.onward());
@@ -114,7 +116,7 @@ addEventListener("keydown", (e) => e.key === "Escape" && back());
 function begin() {
   begun = true;
   document.body.classList.toggle("flat", !bench);
-  $("title").textContent = bench ? "Touch any part of our board" : "What each part of our board does";
+  $("title").textContent = bench ? "Touch any part of our chip" : "What each part of our chip and board does";
   list();
   $("dive").textContent = bench ? "Zoom in" : "Open our chip";
   if (bench) return bench.open();

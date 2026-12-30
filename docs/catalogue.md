@@ -18,7 +18,7 @@ A library as distributions ship it is too old for some decoders, so [referee.yam
 
 ## One table for many parts
 
-48 of these cases come from one test, [test_catalogue.py](../test/test_catalogue.py), in which our chip plays a controller and a part at once on joined wires. A new part needs no new program there, only lines like these in [catalogue.py](../test/catalogue.py), with bytes on its wires and what these mean.
+48 of these cases come from one test, [test_catalogue.py](../test/test_catalogue.py), in which our chip plays a controller and a part at once on joined wires. A new part needs no new program there, only lines like these in [catalogue.py](../test/catalogue.py), with bytes on its wires and what these mean. All 48 also pass on our finished gates, in [run 52624485374](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52624485374).
 
 ```
 ("80 d8", "Frequency: 433MHz", "Capacitance: 12.5pF"),

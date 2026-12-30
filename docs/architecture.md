@@ -113,22 +113,23 @@ Tape time stops while a listener computes and speeds up again until play reaches
 
 | Claim | Where |
 |---|---|
-| A copy with rivals never reaches a pin, a queue or shared memory | `formal/core_props.svh`, proved for any length of run with 4 slots |
+| A copy with rivals never reaches a pin, a queue or shared memory | `formal/core_props.svh`, proved for any program and any length of run, with all 14 slots |
 | A wrong copy goes on a clock where its claim fails | `formal/core_props.svh` |
 | An event fires on its clock or sets `late` | `formal/thread_props.svh` |
-| Proofs notice bugs | `formal/plant.py` plants 63 bugs, one at a time |
+| Proofs notice bugs | `formal/plant.py` plants 73 bugs, one at a time, and 10 of these sit only in slot 13 |
 | Tests notice bugs | `test/mutants.py` changes one symbol of RTL at a time |
 | Hardware matches docs/isa.md | `test/` |
 | Random programs match a separate model on every clock, also beside a busy host | `test/test_fuzz.py`, `test/test_loose.py` |
 | A host's words arrive beside 14 busy threads, whatever its last frame was | `test/test_host_random.py` |
 | Finished gates equal this source for any input from any state | `formal/equal.py` |
 | Our chip written a second time, in Hardcaml, equals this source and finished gates | `formal/twin.py`, [hardcaml.md](hardcaml.md) |
+| Finished gates pass our tests too | 751 tests of 129 files in [run 52546938012](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52546938012) with 42 skipped, 67 tests of 3 files in [run 52624485374](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52624485374) with 2 skipped, and none failed. 12 more files read names inside our source or name unknown devices for hours, and ran on our source only |
 | Finished gates keep their answers with delays of our layout | `test/test_delays.py`, and other tests with `CORNER` set |
 | Each signal wire over a memory touches one of its pins and no other wire | `.github/stripes.py` |
 | Protocols work at their rates | `docs/protocols.md` names a test for each |
 | Outside decoders read each protocol as we do | `test/referee.py`, [catalogue.md](catalogue.md) |
 
-A proof which reads a signal of our chip also passes for a chip where this signal is wrong. Our first proofs took rivals from `solo` and `act`, and passed for two chips we had broken on purpose, one where a copy with rivals drives pins in run 52519905503, and one where a last wrong guess keeps a pending pin change in run 52520528716. Now `formal/core_props.svh` counts rivals, copies and blocked threads on its own, and `formal/plant.py` holds both bugs. [mistakes.md](mistakes.md) lists more mistakes which had passed our tests.
+A proof which reads a signal of our chip also passes for a chip where this signal is wrong. Our first proofs took rivals from `solo` and `act`, and passed for two chips we had broken on purpose, one where a copy with rivals drives pins in run 52519905503, and one where a last wrong guess keeps a pending pin change in run 52520528716. A third gap came up once all 14 slots were in place, where rules on turns began with our chip's own list of ready threads, so a chip passed which never gives slot 13 a turn. Now `formal/core_props.svh` counts rivals, copies, ready and blocked threads on its own, and `formal/plant.py` holds all three bugs. [mistakes.md](mistakes.md) lists more mistakes which had passed our tests.
 
 ## Gates with delays
 
