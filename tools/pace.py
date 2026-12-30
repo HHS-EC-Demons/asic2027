@@ -9,6 +9,7 @@ while it copies, so beside threads which fork again and again a turn may last tw
 python3 tools/pace.py programs/jtag_tap.s         # how fast this program may talk, and a path which decides
 python3 tools/pace.py programs/jtag_tap.s 48      # longest path to a burst on line 48
 python3 tools/pace.py programs/*.s                # a table of all programs
+python3 tools/pace.py programs/eight.txt          # a table of all programs in a plan of tools/join.py
 """
 
 import collections
@@ -16,6 +17,7 @@ import os
 import sys
 
 import asm
+import join
 
 X, Y, Z, P, Q, IO, H, MODE, GUARD, ZERO = (asm.REGS[r] for r in "x y z p q io h mode guard zero".split())
 KEPT = (X, Y, Z, P, Q, H, MODE, GUARD)          # registers whose values matter here
@@ -443,34 +445,38 @@ def summary(prog, turn, starts=(0,)):
     return p, margin, why, MHZ / max(clocks, p.period) if path else None, path
 
 
-def table(paths):
+def table(progs):
     """a line of numbers for each program"""
     print("program,delays alone,delays beside 13 busy threads,delays beside 13 which fork,outside clock alone,outside clock beside "
           "13 busy threads,outside clock beside 13 which fork,delays from memory,clocks each needs beside 13 busy threads,open")
-    for path in paths:
-        prog = read(path)
+    for name, prog in progs:
         rows = [summary(prog, turn) for turn in (3, BUSY, FORKS)]
         least, several = rows[1][0].least()
         cells = [f"{r[1]:.2f}" if r[1] else "" for r in rows] + [f"{r[3]:.3f}" if r[3] else "" for r in rows]
-        print(",".join([os.path.basename(path)[:-2], *cells, str(several), str(least or ""), str(rows[1][0].open())]), flush=True)
+        print(",".join([name, *cells, str(several), str(least or ""), str(rows[1][0].open())]), flush=True)
 
 
 def read(path):
+    """name and words of a program, or of each program in a plan"""
     try:
         with open(path) as f:
-            return asm.assemble(f.read(), path)
+            text = f.read()
+        if path.endswith(".txt"):
+            return [(part[0], asm.assemble(join.source([part]), part[0])) for part in join.plan(text)]
+        return [(os.path.basename(path)[:-2], asm.assemble(text, path))]
     except (OSError, asm.AsmError) as e:
         sys.exit(f"counting stopped, {e}")
 
 
 def main():
-    paths = [a for a in sys.argv[1:] if a.endswith(".s")]
-    lines = [a for a in sys.argv[1:] if not a.endswith(".s")]
-    if len(paths) > 1 and not lines:
-        return table(paths)
-    if len(paths) != 1 or len(lines) > 1 or not all(a.isdigit() for a in lines):
+    paths = [a for a in sys.argv[1:] if a.endswith((".s", ".txt"))]
+    lines = [a for a in sys.argv[1:] if a not in paths]
+    progs = [one for path in paths for one in read(path)]
+    if len(progs) > 1 and not lines:
+        return table(progs)
+    if len(progs) != 1 or len(lines) > 1 or not all(a.isdigit() for a in lines):
         sys.exit("usage pace.py program.s [line]")
-    prog = read(paths[0])
+    prog = progs[0][1]
 
     def text(path):
         return "\n".join(f"{prog.lines[at][0]:6d}  {prog.lines[at][1].split('#')[0].rstrip()}" for at in path)
