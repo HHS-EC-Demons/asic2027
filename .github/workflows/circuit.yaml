@@ -8,6 +8,7 @@ on:
       - .github/workflows/circuit.yaml
       - board/sim/wrong.py
       - board/pack.py
+      - board/pair.py
       - board/pair.csv
   workflow_dispatch:
 
