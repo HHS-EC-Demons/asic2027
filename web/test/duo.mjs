@@ -10,6 +10,9 @@ const cores = [await create(), await create()];
 const [, , of = 1, given = 1, only = ""] = process.argv, part = Number(given); // plays every <of>th pair from <part> on, or those with a name in it
 const places = [join(import.meta.dirname, "../../programs"), join(SITE, "programs")]; // a site also holds joined programs
 const source = (name, constants = {}) => quicker(readFileSync(places.map((place) => join(place, `${name}.s`)).find(existsSync), "utf8"), constants);
+// a joined program counts as all programs its plan names
+const plan = (name) => join(places[0], `${name}.txt`);
+const parts = (name) => (existsSync(plan(name)) ? readFileSync(plan(name), "utf8").match(/^\w+/gm) : [name]);
 const list = (words) => words.map((v) => `0x${v.toString(16)}`).join(" ") || "nothing";
 let bad = 0, clocks = 0;
 
@@ -46,9 +49,9 @@ for (const [i, { name, a, b, wires, say, quick = [], ms, heard }] of PAIRS.entri
   console.log(`${faults.length ? "FAIL" : "ok"} ${name}, ${a} with ${b}, ${moves[1] ? "both speak" : "one way"} after ${moves.join(" and ")} moves, ${ms} ms in ${((performance.now() - began) / 1000).toFixed(1)} s${faults.map((f) => `\n  ${f}`).join("")}`);
 }
 if (part === 1 && !only) {
-  const names = new Set(PAIRS.map(({ name }) => name)), used = new Set(PAIRS.flatMap(({ a, b }) => [a, b]));
-  const all = readdirSync(join(import.meta.dirname, "../../programs")).filter((file) => file.endsWith(".s"));
-  console.log(`${PAIRS.length} talks with ${used.size} of our ${all.length} programs`);
+  const names = new Set(PAIRS.map(({ name }) => name)), files = readdirSync(places[0]), used = new Set(PAIRS.flatMap(({ a, b }) => [a, b]).flatMap(parts));
+  const all = files.filter((file) => file.endsWith(".s"));
+  console.log(`${PAIRS.length} talks with ${all.filter((file) => used.has(file.slice(0, -2))).length} of our ${all.length} programs`);
   if (names.size < PAIRS.length) console.log(`FAIL ${PAIRS.length - names.size} names stand twice`), bad++;
 }
 console.log(`${bad} faults`);

@@ -1,5 +1,5 @@
 // programs which speak with each other on two of our chips, in order of docs/protocols.md
-// last come programs which find out what an unknown wire is
+// first comes a talk of eight protocols at once, last come programs which find out what an unknown wire is
 //   group   where a new part of our list begins
 //   name    what a visitor picks, its protocol first
 //   a, b    a program for each chip
