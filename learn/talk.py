@@ -22,8 +22,7 @@ STATUS = 1408           # and to look how many there are
 TOKEN = 200             # and to ask for a mark
 CHUNK = 64              # most words it reads before it looks again
 FULL = 511              # so many changes after a mark our program stops its tape
-OFTEN = 32              # a host sets a new mark once it has read more than this, with less of it left to read
-LATE = 384              # but not so many words after a mark, since a tape may stop before a new one gets there
+OFTEN = 64              # a host sets a new mark if a last one is so many words old
 BEAT = 100000           # clocks of silence until it sets one with a pair of words
 AWAY = 15               # levels of ui0 to ui3, which nobody moves
 
@@ -306,13 +305,19 @@ def span(side, seed):
     return int(start + rnd.random() * (end - start)), int(side.ends[-1][1]) + 2 * BEAT
 
 
+def kept(unread, fast):
+    """does a host get all words it has not read yet, if our tape goes on from here"""
+    wait, each = TOKEN + 2 * STATUS, READ + STATUS / CHUNK
+    return not unread or unread + (min(unread, CHUNK) * each + wait) * fast < FULL and (unread * each + wait) * fast < FULL - CHUNK
+
+
 def record(side, seed):
     """words of a tape as a host reads these, each line starts in a pause and ends where a tape was full"""
     clock, last = span(side, seed)
     first, changes = moves(side)
     first = ([first] + [word for at, word in changes if at <= clock])[-1]
     tape = Tape([x for x in changes if x[0] > clock], first, clock)
-    lines = []
+    lines, fast = [], 0                 # and most changes in a clock so far
 
     def look():
         nonlocal clock
@@ -329,41 +334,49 @@ def record(side, seed):
         token(True)
         head = look()
         while clock < last:                     # wires have to rest between two looks
-            seen, head = head, look()
+            before, head = head, look()
             if not tape.on:
                 token(True)
-            elif head == seen:
+            elif head == before:
                 token(False)
                 head = look()
-                if head == seen:
+                if head == before:
                     break
-        line, read, mark, quiet = [tape.words[head - 1]], head, head, clock
+        line, new = [tape.words[head - 1]], []      # new words may turn out to be written over
+        got = mark = head
+        seen = quiet = clock
         while clock < last:
-            if read == len(tape.words):         # an idle host looks all the time, which our model leaves out
+            if got == len(tape.words):          # an idle host looks all the time, which our model leaves out
                 clock = max(clock, min(tape.moves() - STATUS, quiet + BEAT))
-            head = look()
-            if not tape.on:                     # nothing on it gets lost any more
-                if read >= head - 512:
-                    line += tape.words[read:-1]
-                clock += READ * (head - read) + STATUS * ((head - read) // CHUNK)
+            before, head = head, look()
+            fast = max(fast, (head - before) / (clock - seen))
+            seen = clock
+            if got - len(new) < head - 512:
                 break
-            if read - mark > OFTEN >= head - read:      # we keep up
-                if head - mark < LATE:
-                    token(False)
-                    mark = read
-                elif head == read:              # a new line starts in this pause
+            line += new
+            new, unread = [], head - got
+            if not tape.on:                     # nothing on it gets lost any more
+                if unread <= 512:
+                    line += tape.words[got:-1]
+                    clock += READ * unread + STATUS * (unread // CHUNK)
+                break
+            if head - mark > OFTEN:
+                if head - mark + 3 * TOKEN * fast < FULL - 8:
+                    if kept(unread, 1.1 * fast):
+                        token(False)
+                        mark = head
+                elif not unread:                # our tape may stop before a mark gets there, so a new line starts in this pause
                     break
-            if head > read:
-                head = min(head, read + CHUNK)
-                clock += READ * (head - read)
+            if unread:
+                new = tape.words[got:got + min(unread, CHUNK)]
+                clock += READ * len(new)
                 tape.until(clock)
-                if read < len(tape.words) - 512:
-                    break
-                line += tape.words[read:head]
-                read, quiet = head, clock
+                got, quiet = got + len(new), clock
             elif clock - quiet > BEAT:
                 token(True)
-                mark, quiet = read, clock
+                mark, quiet = got, clock
+        else:
+            line += new
         lines.append(" ".join(line))
     return lines
 
