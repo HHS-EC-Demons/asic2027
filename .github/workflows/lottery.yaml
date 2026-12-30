@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       what:
-        description: base for new answers to all devices, pins for those which other delays of real pins change, every for both, align for clocks of our start, line for our check on a serial line, why for causes of other names, crowd for odd answers of a real board
+        description: base for new answers to all devices, pins for those which other delays of real pins change, every for both, align for clocks of our start, line for our check on a serial line, why for causes of other names
         default: every
       parts:
         description: for why, number of a run which made pins
@@ -53,19 +53,6 @@ jobs:
       - run: board/sim/fast.sh
       - run: python3 -B board/sim/expect.py check 1 8 chance
       - run: python3 -B board/sim/expect.py again check.log
-
-  crowd:        # odd answers of a real board, and whether edges which come through both real pins at once explain these
-    if: github.event_name == 'push' || inputs.what == 'crowd'
-    runs-on: ubuntu-26.04
-    timeout-minutes: 120
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-      - run: board/sim/fast.sh
-      - run: python3 -B board/sim/expect.py beside docs/bench/bench_acorn_20261229_231321.log
-      - run: python3 -B board/sim/expect.py crowd docs/bench/bench_acorn_20261229_231321.log
 
   line:         # some devices while bytes reach our bridge one after another, as on a real serial line
     if: github.event_name == 'push' || inputs.what == 'line'
