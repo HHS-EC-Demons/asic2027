@@ -238,9 +238,9 @@ def sums_of(side, low, step=1, stops=(), known=(), sizes=range(16, 2, -1), kinds
 
     cols = find = None
     if side.may is None:
-        cols = [column(r[i] for r in rows) for i in range(min(side.base, 8 * HEAD))]
+        cols = [column(r[i] for r in rows) for i in range(side.base)]
         inside = {i for a, b in known for i in range(a, b)}
-        find = Few([0 if i in inside else c for i, c in enumerate(cols)], len(rows) - 9, low, step)
+        find = Few([0 if i in inside else c for i, c in enumerate(cols[:HEAD])], len(rows) - 9, low, step)
     for k in sizes:
         long = side.base - k
         if long < (not side.each) or k % step or side.may is not None and long not in side.may:
