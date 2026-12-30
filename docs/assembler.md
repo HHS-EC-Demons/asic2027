@@ -4,26 +4,26 @@
 
 ## A first program
 
-An HX711 reads a weighing scale. A data wire falls once a reading is ready, each of 25 clock pulses then moves one bit, and a clock which stays high for 60 us turns this part off.
+A UART wire rests high, and each byte is a low start bit, 8 bits with bit 0 first, then a high stop bit.
 
 ```
-.equ HALF 60                    # clocks, so 1 us at 60 MHz
+.equ BIT 521                    # clocks, so 115,200 baud at 60 MHz
 
-        wire in=ui0 ck=uo0
-        mov p, HALF
-        do 1 { now: c0 }
-ready:  bset pins, 8, ready     # data falls once a reading is ready
-        do 16 now { p: c1 ; p: c0 get } # time counts from here, not from our last pulse
+        wire in=ui0 ck=ui0      # levels and edges come from one pad
+        mode lsb
+        mov p, BIT
+        mov q, BIT/2
+        mov h, loop             # a false claim leads here, so a bad stop bit drops this byte
+loop:   do 1 { fall: ; q: is0 } # a start bit is still low in its middle
+        do 8 { p: get }
+        do 1 { p: is1 }
         push 1, io
-        do 8 { p: c1 ; p: c0 get }
-        push 1, io
-        do 1 { p: c1 ; p: c0 }  # pulse 25 asks for a gain of 128 next time
-        jmp ready
+        jmp loop
 ```
 
-A `do` line is a burst, so each event fires on an exact clock while this thread or 13 others compute. Here one round raises a clock wire, lowers this wire 60 clocks later and reads a bit, and `do 16` does so 16 times. `push 1, io` hands 16 bits to a host through queue 1.
+A `do` line is a burst, so each event fires on an exact clock while 13 other threads compute. Here `p: get` reads a bit `p` clocks after a last event, `do 8` does so 8 times, and `is0` and `is1` claim a level. A next line runs once a burst has ended, and only `do 8 stream` lets a thread go on beside its burst. `push 1, io` hands a byte to a host through queue 1.
 
-Our first try had no `now` and read eight zeros before a first bit. A delay counts from our last event, and 20 us had passed since, so our chip sent pulses without rest to catch up.
+This is `programs/uart_rx.s`. You can also change and run programs at https://asic2027.netlify.app/lab.html#view=programs without any install, where this one hears a UART.
 
 ## Test
 
@@ -69,7 +69,7 @@ An error names a line, such as `programs/hx711.s line 12, unknown action gte`.
 
 ## Traps
 
-- After a wait, begin a burst with `now`, or first events are overdue and fire at once
+- A delay counts from our last event, so begin a burst after a wait with `now`. Our first `hx711.s` had none, and after 20 us without an event our chip sent eight pulses without rest to catch up
 - A wire which only a resistor pulls up rises slowly, and a pad then sees short pulses beside its edges, so give such a wire a `clean` line and listen on its net, 4 clocks for I2C and 12 for 1-Wire. 18 of our programs do so, and test files with a name in `_spikes` repeat their tests with such pulses. Both `swim` programs have no time to spare at high speed, and `i2c_ctrl`, `i2c_multi` and `iec` watch a wire in a burst that also drives this wire, so all of these listen to raw wires
 - After power on data words hold random bits, and a start leaves old values in `y`, `z`, `p`, `q` and `h`, so set each one before its first use. Tests of our source start with random bits in all of these
 - Read `io` before a next word arrives, since `io` holds one word
