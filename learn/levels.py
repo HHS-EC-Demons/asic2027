@@ -221,13 +221,13 @@ def flips(levels):
 def common(rows):
     """bits all of these start with, up to a few which do not"""
     left, head = rows, ""
-    lost = len(rows) // 12
+    lost, few = len(rows) // 12, len(rows) // 40 + 1
     while True:
         n = len(head)
         ones = sum(r[n:n + 1] == "1" for r in left)
         b = "1" if 2 * ones > len(left) else "0"
         same = [r for r in left if r[n:n + 1] == b]
-        if len(same) < max(len(rows) - lost, 1):
+        if len(same) < max(len(rows) - lost, 1) or n > 7 and len(left) - len(same) > few:   # odd frames differ in many places
             return head
         left, head = same, head + b
 
