@@ -197,3 +197,72 @@ def silent(sheet, v):
         return [0] + words(sheet.reply, decode(sheet, sheet.reply, "1" * n, v))
     except Wrong:
         return [1]
+
+
+# ---- pauses, for tries without a chip ----
+def hidden(sheet, fields, v):
+    """clocks of a frame behind its last edge, since bits which look like rest cannot be seen"""
+    row = encode(sheet, fields, v)
+    return sum(n for _, n in shapes(sheet, row)) * unit(sheet) - sum(n for _, n in runs(sheet, row))
+
+
+def pauses(pair, seed):
+    """raises Wrong if a rate, a select wire or a pause would fail in bench.cpp"""
+    t, s, scale = pair.true, pair.learned, pair.scale
+    bit, own = CLK / t.rate, CLK / s.rate
+    if pair.clocked and abs(own / bit / scale - 1) > 0.003:
+        raise Wrong(f"rate is off by {own / bit / scale:.3f}")
+    if bool(t.select) != bool(s.select) or t.select and t.select[0] != s.select[0]:
+        raise Wrong("select has another level")
+    if t.select:
+        for i, name in (1, "lead"), (2, "lag"):
+            if s.select[i] * own < (t.select[i] - SPARE) * bit:
+                raise Wrong(f"select has a {name} of {s.select[i]} for {t.select[i]}")
+    rnd = random.Random(f"{seed}/pauses")
+    memory = [rnd.getrandbits(16) for _ in range(64)]
+    for turn in range(6):
+        v = draw(t, turn, rnd)
+        a = answer(t, v, memory) if t.reply else {}
+        w, got = pair.heard(encode(t, t.send, v), encode(t, t.reply, a) if t.reply else "")
+        off = 0
+        if not pair.clocked:
+            off = (hidden(s, s.send, w) - hidden(t, t.send, v)) / bit
+            if t.reply:
+                a_, b_ = (x * own / bit + off for x in s.after)
+                if not t.after[0] - SPARE <= (a_ + b_) / 2 <= t.after[1] + SPARE:
+                    raise Wrong(f"a device answers after {(a_ + b_) / 2:.1f} bits for {t.after}")
+                if a_ > t.after[0] + 0.3 or b_ < t.after[1] - 0.3:
+                    raise Wrong(f"a controller listens from {a_:.1f} to {b_:.1f} for {t.after}")
+                off = (hidden(s, s.reply, got) - hidden(t, t.reply, a)) / bit
+        if s.gap * own / bit + off < (t.gap - SPARE) * min(scale, 1):
+            raise Wrong(f"a gap of {s.gap * own / bit + off:.2f} for {t.gap}")
+
+
+def paper(true, learned, scale, seed):
+    """what fails on each side without a chip, or nothing"""
+    out = {}
+    for role in ROLES:
+        try:
+            pair = Pair(Sheet(true), Sheet(learned), scale)
+            pauses(pair, seed)
+            plan(pair, role, seed)
+        except Wrong as e:
+            out[role] = str(e)
+    return out
+
+
+# ---- a run on our chip ----
+def script(pair, role, seed, image_frames):
+    """lines for bench.cpp, `image_frames` load and start our program"""
+    turns, memory, image = plan(pair, role, seed)
+
+    def line(numbers):
+        return " ".join(f"{x:x}" for x in numbers)
+
+    out = [f"role {ROLES.index(role)}", f"scale {pair.scale!r}", "memory " + line(memory), "image " + line(image)]
+    out += ["load " + line(f) for f in image_frames]
+    for t in turns:
+        out.append(f"turn {t.kind}")
+        out += [f"value {name} {line(x)}" for name, x in t.values.items()]
+        out += ["give " + line(t.gives), "expect " + line(t.expects)]
+    return out
