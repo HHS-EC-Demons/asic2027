@@ -121,6 +121,8 @@ def fitted(write, most, times=None):
                 return stop
             if "answers too late" in stop:
                 times.late -= 1
+            elif "an answer may come" in stop and times.error > times.least:
+                times.error = times.least
             elif "an answer may come" in stop and times.soon < times.first:
                 times.soon += 1
             elif times.error > times.least:
