@@ -157,4 +157,27 @@ export class Tags {
       mesh.geometry = next;
     }
   }
+
+  // which name lies there, a finger may miss it by more
+  hit([x, z], more) {
+    if (this.up < 1) return null;
+    const [a, b] = back(this.how.tall, x, z), all = this.how.keys.map((key) => [Math.max(0, Math.abs(a - key.a) - key.w / 2), Math.max(0, Math.abs(b - key.b) - key.d / 2), key.kind]);
+    return all.filter(([p, q]) => Math.max(p, q) <= more).sort((p, q) => Math.hypot(p[0], p[1]) - Math.hypot(q[0], q[1]))[0]?.[2] ?? null;
+  }
+
+  // up says if our chip is open for a visitor, chosen and lit are kinds of parts, true while something moves
+  act(dt, up, chosen, lit) {
+    const n = NAMED.length, last = STAND + LATE * n + REACH, f = 1 - Math.exp(-dt * 20), order = this.how.keys;
+    this.time = clamp((this.time ?? 0) + (up ? dt : -dt * 2.5), 0, last);
+    this.up = this.time / last;
+    this.group.visible = this.up > 0;
+    order.forEach(({ kind }, i) => {
+      const k = NAMED.indexOf(kind), stood = clamp((this.time - i * LATE) / STAND);
+      this.on.value[k] += (Number(chosen === kind) - this.on.value[k]) * f;
+      this.warm.value[k] += (Number(lit === kind) - this.warm.value[k]) * f;
+      this.move.value[k] = Math.max((1 - stood) ** 3, this.on.value[k] * 0.25);
+      this.reach.value[k] = 1 - (1 - clamp((this.time - i * LATE - STAND) / REACH)) ** 3;
+    });
+    this.move.value[n] = (1 - clamp(this.time / STAND)) ** 3;
+  }
 }
