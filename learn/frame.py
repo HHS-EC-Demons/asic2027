@@ -532,6 +532,9 @@ def twins(ask, span):
         seen |= {c, c ^ every}
     if span:
         n += any(c in seen for c in cols[span.a:span.b])
+        if few and len(ask.rows) > 7:       # a bit next to a count which goes with one of its bits belongs to it
+            near = [cols[j] for j in (span.a - 1, span.b) if 0 <= j < ask.head]
+            n += any(x in (c, c ^ every) for x in near for c in cols[span.a:span.b] if c not in (0, every))
     if ask.each and len(ask.rows) > 9:
         for t in (0, -1):               # a word which never changes is none
             some = {ask.words(e)[t] for e, v in enumerate(ask.values) if v}
