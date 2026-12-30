@@ -335,9 +335,9 @@ def ranked(roles, ways):
             except Unknown as e:
                 why = why or e
                 continue
-            rank = (found.free / len(asks) + 200 * lost) / (1 + bool(says)), -found.checks, bool(says)
+            rank = (found.free / len(asks) + 200 * lost) / (1 + bool(says)), -found.checks, bool(says), found.price
             got.append((rank, late, len(got), found, way, asks, says, pairs))
-            if found.sure and not late:
+            if found.sure and not late and found.price < 8:     # with each bit inverted words may look better
                 good[kind] = few
         if got:
             _, late, _, found, _, _, says, _ = min(got)
