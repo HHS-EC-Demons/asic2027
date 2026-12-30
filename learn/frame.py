@@ -266,7 +266,7 @@ def explain(asks, says, *how, **more):
     return found
 
 
-def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None, before=lambda n: None, spare=("", 0, "", 0), budget=ALL):
+def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None, before=lambda n, never=False: None, spare=("", 0, "", 0), budget=ALL):
     """tries frames with and without a parity bit behind each word, returns what leaves fewest bits unexplained
 
     `words` holds which parities get a try, None is a word without such a bit, `level` tells which checks to look for, `room` how many bits of an exchange fit a tape,
@@ -275,7 +275,7 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
     best, why = None, None
     count = counted(asks, says or [""] * len(asks), low)
     least = 0 if low else zeros(asks, count, before)
-    short = least and Range(Side(asks, count.each[0], count.base[0], count.values), count, low, step, 0, room).wish >> count.at + count.bits
+    short = least and before(least, True) and Range(Side(asks, count.each[0], count.base[0], count.values), count, low, step, 0, room).wish >> count.at + count.bits
 
     def longer(n, over=(0, 0)):
         bits = before(n) if n else ""
