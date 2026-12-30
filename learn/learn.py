@@ -315,14 +315,16 @@ def ranked(roles, ways):
     tries = [t for t in tries if t[0] < 1.15 * least + 5]
     slow = Counter()                    # a last level takes long, so only likely ways of each code get there
     for level, bits in ((CRCS, 1 << 20), (SUMS, 1 << 19), (TURNED, 1 << 19)):    # a crc is quick to find
-        good = {}                       # codes with a check for all that moves
+        good, firsts = {}, []           # codes with a check for all that moves, and news of these
         for few, _, way, low, asks, says, pairs, moved in tries:
             bits -= sum(map(len, asks + (says or [])))
             if bits < 0:                # all of these took long enough
                 break
             lost, kind = 1 - moved / most, way.code[0].split()[0]
             late = few > least + (0.6 if few * (1 + bool(says)) + 8 < len(asks) else 2.1)     # sums tell news only if many frames were heard
-            if good and (kind in good or few > min(good.values()) + 1):
+            if kind in good and (not way.stuff or good[kind][1:] != (way.code, low) or len(way.lead) == len(good[kind][0].lead)):
+                continue                # a stuffed bit may look like data if a lead ends at a wrong place
+            if good and few > min(firsts) + 1:
                 continue
             if level == TURNED:
                 if len(asks) < 12 or lost > 0.5 or slow[kind, bool(says)] == (12 if says else 4):
@@ -340,7 +342,8 @@ def ranked(roles, ways):
             rank = (found.free / len(asks) + 200 * lost) / (1 + bool(says)), -found.checks, bool(says), found.price
             got.append((rank, late, len(got), found, way, asks, says, pairs))
             if found.sure and not late and found.price < 8:     # with each bit inverted words may look better
-                good[kind] = few
+                good.setdefault(kind, (way, way.code, low))
+                firsts.append(few)
         if got:
             _, late, _, found, _, _, says, _ = min(got)
             if not late and (found.sure or found.done and (says or not any(t[5] for t in tries))):
