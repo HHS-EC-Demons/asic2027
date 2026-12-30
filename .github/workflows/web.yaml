@@ -34,8 +34,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: compare assemblers and compilers, and judge made up graphics cards
-        run: node web/test/asm.mjs && node web/test/describe.mjs && node web/test/budget.mjs
+      - name: compare assemblers and compilers, read recordings and judge made up graphics cards
+        run: node web/test/asm.mjs && node web/test/describe.mjs && node web/test/capture.mjs && node web/test/budget.mjs
       - name: compare our board run with its raw log
         run: |
           python3 web/read.py "docs/bench/$(sed -n '1s/.* from \(.*\), line.*/\1/p' web/read.js)"
