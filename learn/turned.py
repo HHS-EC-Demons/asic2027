@@ -368,7 +368,7 @@ def few_cuts(pairs, start, step, most):
     ends = [p for p in range(first + 1, start) if p % step == 0 and (alive[p - 1] or alive[p])]
     for begin in range(first, max(first - 4, -1), -1):
         for n in range(most + 1 if begin == first else 2):
-            for cuts in combinations(ends, n) if begin % step == 0 else ():
+            for cuts in combinations(ends, n) if begin % step == 0 and start - begin <= WIDE * (n + 1) else ():
                 full = tuple(sorted({begin, *cuts, start} - {0}))
                 if all(b - a <= WIDE for a, b in zip((begin, *full), full)):
                     yield full
