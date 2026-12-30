@@ -502,9 +502,11 @@ def echoes(rows):
 def twice(one, other, level):
     """is another way worth a try after one with a check for all that moves, both hold a way, an order of bits and bits of an exchange
 
-    a first one has no such bits if all of these were seen"""
-    (a, low, long), (b, turned, bits) = one, other
+    a first one has no such bits if all of these were seen, and tells if only its requests have a sum"""
+    (a, low, long, half), (b, turned, bits) = one, other
     if bits < long and len(a.pairs) == len(b.pairs):        # what always looks like rest may be none of its bits
+        return True
+    if half and low == turned and a.code != b.code:         # with each bit inverted a sum of answers starts with another number
         return True
     if a is b:
         return level == SUMS and low != turned          # half of a sum may suit an order which is wrong
@@ -573,7 +575,7 @@ def ranked(roles, ways):
                     found.rank[1], bool(says), found.price, bool(way.stuff) and way.stuff[0] > MOST, sum(map(sum, unseen)), still)
             got.append((rank, late, len(got), found, way, asks, says, pairs, few))
             if found.sure and not late and found.price < 8:     # with each bit inverted words may look better
-                good.setdefault(kind, (way, low, long * any(min(x, default=0) for x in unseen)))
+                good.setdefault(kind, (way, low, long * any(min(x, default=0) for x in unseen), found.half))
                 firsts.append(few)
         if got:
             _, late, _, found, _, _, says, _, new = min(got)
