@@ -95,9 +95,8 @@ loop:   do 1 { fall: ; q: is0 }
 | Text | Meaning |
 |---|---|
 | `ready:` | a name for an address in program memory |
-| `# text` | a comment |
 | `.equ HALF 60` | a name for a number, given above any use |
-| `.word RATES 65 130` | words of data memory from address `RATES` on, split by spaces |
+| `.word RATES 65 130` | words of data memory from address `RATES` on, split by spaces, where `RATES` needs an `.equ` |
 | `clean net0, uio2, 4` | a thread more, which copies `uio2` to `net0` 4 clocks after each edge, so a pulse of up to 4 clocks stays out |
 | `0x41` `HALF*2+1` `4\|1<<5` | a number, made with names, labels and `+ - * / % << >> & \| ^ ~` |
 | `[RATES]` `[z+RATES]` | shared memory, where `z` adds an index |
@@ -105,19 +104,13 @@ loop:   do 1 { fall: ; q: is0 }
 
 Each instruction is in [isa.md](isa.md). A program holds up to 512 instructions, and data memory 512 words.
 
-## Output
-
-`python3 tools/asm.py programs/nine.s` prints a word of 32 bits for each instruction, starting at address 0, then a line such as `@001 0041` for each data word. Add a file name to write a file. [info.md](info.md) says how a host loads both.
-
-An error names a line, such as `programs/hx711.s line 12, unknown action gte`.
+`python3 tools/asm.py programs/nine.s` prints 32 bits for each instruction from address 0 on, then a line such as `@001 0041` for each data word, and one more name writes both to a file. [info.md](info.md) says how a host loads these.
 
 ## Traps
 
 - A delay counts from our last event, so begin a burst after a wait with `now`. Our first `hx711.s` had none, and after 20 us without an event our chip sent eight pulses without rest to catch up
-- A wire which only a resistor pulls up rises slowly, and a pad then sees short pulses beside its edges, so give such a wire a `clean` line and listen on its net, 4 clocks for I2C and 12 for 1-Wire. 18 of our programs do so, and test files with a name in `_spikes` repeat their tests with such pulses. Both `swim` programs have no time to spare at high speed, and `i2c_ctrl`, `i2c_multi` and `iec` watch a wire in a burst that also drives this wire, so all of these listen to raw wires
-- After power on data words hold random bits, and a start leaves old values in `y`, `z`, `p`, `q` and `h`, so set each one before its first use. Tests of our source start with random bits in all of these
+- A wire which only a resistor pulls up rises slowly, and a pad then sees short pulses beside its edges, so give such a wire a `clean` line and listen on its net, 4 clocks for I2C and 12 for 1-Wire. Both `swim` programs have no time for this at high speed, and `i2c_ctrl`, `i2c_multi` and `iec` drive and watch a wire in one burst, so these five listen to raw wires
+- Data words hold random bits after power on, and `y`, `z`, `p`, `q` and `h` old values after a start, so set each one before its first use
 - Read `io` before a next word arrives, since `io` holds one word
 - A `fork` copies registers and settings but no private page
-- If every guess fails, a last copy goes on at `h` with old values in each register, so a handler should load what it needs from memory
 - A branch compares a register with a number, so to compare two registers use `xor x, y` and test for 0
-- A copy blocks at `push` until no rival is left, so keep bytes at `[my+z]` until then
