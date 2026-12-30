@@ -43,6 +43,7 @@ class Found:
 
 CRCS, SUMS, TURNED = 0, 1, 2            # a crc in order of a line, a sum or an xor, a crc which takes each field from its other end
 EARLY = 12              # so many ones may stand in front of an answer
+USUAL = 4, 8, 16        # bits of a sum in most protocols
 MOST, ALL = 60, 600     # sums of few frames fit in many ways, so many get a try, for one way to cut frames and for all ways
 
 
@@ -327,6 +328,30 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare)
                     return found
         return None
 
+    def usual(check, side):
+        """highest bits of a sum may look like rest, so one of odd size was cut short if it fits a common size as well"""
+        goal = next((n for n in USUAL if n >= check.bits), 0)
+        if goal == check.bits or not goal or size is not None or step > 1:
+            return None
+        before, over, one = [s and (s.rows, s.base) for s in (ask, say)], [0, 0], None
+        for i, (s, fill, room) in enumerate(zip((ask, say), spare[::2], spare[1::2])):
+            first = goal - check.bits if s is side else 0
+            for n in range(first, min(room, first if s is side else 8) + 1) if s in varying else ():
+                s.rows, s.base = [r + fill * n for r in before[i][0]], before[i][1] + n
+                one = next(sums_of(s, low, step, sizes=[goal], kinds=[check.kind]), None)
+                if one:
+                    over[i] = n
+                    break
+            if s in varying and not one:
+                break
+        found = one and attempt(one, varying)
+        for s, was in zip((ask, say), before):
+            if s:
+                s.rows, s.base = was
+        if found:
+            found.over = tuple(over)
+        return found
+
     varying = [s for s in (ask, say) if s and varied(s.rows)]
     if size is None or size > 0:
         sizes = range(16, 2, -1) if size is None else [size]
@@ -352,6 +377,9 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare)
                     return found
         for side in varying if level == SUMS else ():
             for got, _ in zip(islice(sums_of(side, low, step, sizes=sizes), MOST), left):
+                found = usual(got, side)
+                if found:
+                    return found
                 for more in range(min(ones, EARLY) + 1) if len(varying) == 2 else ():
                     found = attempt(got, varying, more)
                     if found:
