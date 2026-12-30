@@ -527,3 +527,92 @@ function strange(found) {
   };
   return found.check !== "" && !found.alike.some(usual);
 }
+
+// all ways with what each of them explains, best first, and a reason if there is none
+function ranked(roles, ways) {
+  const got = [];
+  let why = null, tries = [];
+  for (const way of ways) {
+    for (const low of [false, true]) {
+      let nth = way.order;
+      for (const [asks, says, pairs] of way.rows(low)) {
+        tries.push({ way, low, asks, says, pairs, moved: told(way, [...pairs, ...way.pairs.slice(ENOUGH)]), nth });
+        nth += 0.25;
+      }
+    }
+  }
+  const most = max(0, ...tries.map((t) => t.moved)), size = (t) => sum(longs(t.asks)) + (t.says ? sum(longs(t.says)) : 0);
+  if (tries.length) {
+    tries = tries.filter((t) => oneAnswer(t.asks, t.says));
+    if (!tries.length) why = new Unknown("one request gets more than one answer");
+  }
+  if (tries.some((t) => t.says?.length)) tries = tries.filter((t) => t.says?.length || !echoes(t.asks));
+  if (tries.length && !most) throw new Error("no frame explains a change");
+  for (const t of tries) t.few = (news(t.asks, t.says) + 200 * (1 - t.moved / most)) / (1 + Boolean(t.says?.length)) + 3 * alike(t.asks, t.says);
+  tries = sorted(tries, (t) => [round(3 * t.few), t.nth]); // a right reading needs few bits, since checks and parity follow from others
+  const least = tries.length ? min(...tries.map((t) => t.few)) : 0;
+  tries = tries.filter((t) => t.few < 1.15 * least + 5);
+  const two = tries.some((t) => t.says?.length), slow = new Map(); // a last level takes long, so only likely ways of each code get there
+  for (let [level, bits] of [[CRCS, 1 << 20], [SUMS, 1 << 19], [TURNED, 1 << 19]]) { // a crc is quick to find
+    const good = new Map(), firsts = [], before = [], failed = new Set(); // codes with a check for all which moves, news of these, and all with a result or none
+    if (level === SUMS) { // a parity suits one of two ways only, as each bit of another is inverted
+      const odd = new Set(got.filter((g) => g.found.odd !== null).map((g) => g.way));
+      tries = sorted(tries, (t) => !odd.has(t.way));
+    }
+    if (level === TURNED) { // what explained most so far comes first, and in turns with these what nothing fits yet
+      const seen = new Map();
+      for (const g of sorted(got, (g) => g.rank[1])) if (!seen.has(g.asks)) seen.set(g.asks, seen.size);
+      tries = sorted(tries, (t) => rare(t.way));
+      const some = sorted(tries.filter((t) => seen.has(t.asks)), (t) => [rare(t.way), seen.get(t.asks)]), others = tries.filter((t) => !seen.has(t.asks));
+      tries = range(0, max(some.length, others.length)).flatMap((i) => [some[i], others[i]]).filter(Boolean);
+    }
+    for (const t of tries) {
+      const { few, way, low, asks, says, pairs, moved } = t, both = Boolean(says?.length);
+      bits -= size(t);
+      if (bits < 0) break; // all of these took long enough
+      const lost = 1 - moved / most, kind = kindOf(way), long = asks[0].length + (both ? says[0].length : 0);
+      let late = few > least + (few * (1 + both) + 8 < asks.length ? 0.6 : 2.1); // sums tell news only if many frames were heard
+      if (good.has(kind) ? !twice(good.get(kind), [way, low, long], level) : good.size && few > min(...firsts) + 1) continue;
+      const same = [way.code[0], way.lead, way.stuff, low].join("|"), frames = new Set(asks.map((q, i) => `${q} ${both ? says[i] : q}`));
+      const key = `${same}|${sorted(frames).join()}`;
+      if (failed.has(key)) continue;
+      if (level === TURNED) {
+        const one = `${kind} ${both}`, other = low ? way : way.read, all = slow.get(one) ?? 0, some = slow.get(other) ?? 0;
+        if (asks.length < 12 || lost > 0.5 || all === (both ? 16 : 10) || some === 4) continue;
+        slow.set(one, all + 1).set(other, some + 1);
+      }
+      if (before.some(([k, f]) => k === same && [...frames].every((x) => f.has(x)))) continue; // fewer frames tell no more
+      let room = whole(roles.windows), found;
+      if (room) room *= size(t) / (moved + 2 * asks.length * (roles.select !== null));
+      try {
+        found = explain(asks, says, low, { step: way.step, words: kind === "uart" ? [null] : ALWAYS, level, room, before: (n, never) => way.before(n, never),
+          spare: way.spare([asks, says ?? []], pairs) });
+      } catch (e) {
+        if (!(e instanceof Unknown)) throw e;
+        why ??= e;
+        failed.add(key);
+        continue;
+      }
+      before.push([same, frames]);
+      const proven = found.sure && found.proof > CHANCE, some = sides(pairs);
+      if (proven && few < least + 5 && (both || !two)) late = false;
+      const unseen = [asks, says ?? []].map((rows, i) => rows.map((r, e) => r.length - way.read(some[i][e]).least));
+      const still = round(2 * sum(framesOf(pairs).map(silent)) / pairs.length);
+      const alike = both && distinct([...asks, ...says]) === 1;
+      const rank = [!proven || lost > 0.1, (found.free / asks.length + 200 * lost) / (1 + both) + 9 * alike,
+        found.rank[1], both, found.price + 2 * lonely(found) + strange(found), rare(way), sum(unseen.flat()), still];
+      got.push({ rank, late, nth: got.length, found, way, asks, says, pairs, few });
+      if (found.sure && !late && found.price < 8) { // with each bit inverted words may look better
+        if (!good.has(kind)) good.set(kind, [way, low, unseen.some((x) => x.length && min(...x)) ? long : 0, found.half]);
+        firsts.push(few);
+      }
+    }
+    if (got.length) {
+      const { late, found, says, few } = lowest(got, place);
+      if (!late && !found.weak && (found.sure || found.done && few < least + 0.1 && (says?.length || !two))) break;
+    }
+  }
+  return [sorted(got, place), why];
+}
+
+const place = (g) => [g.rank, g.late, g.nth];
