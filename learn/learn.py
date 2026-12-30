@@ -451,10 +451,12 @@ def ranked(roles, ways):
 
 
 def without_clock(roles):
-    talk, why = Timed(roles), None
+    talk, why, best, least = Timed(roles), None, None, None
     for ways in (by_time, by_level):    # times of a code tell more than levels, which any line has
         got, reason = ranked(roles, ways(roles, talk))
         why = why or reason
+        if best and not (got and got[0][0] < least):
+            break
 
         def tries():
             nonlocal why
@@ -463,10 +465,18 @@ def without_clock(roles):
                     yield checked(roles, talk, *x[3:8])
                 except (Unknown, Mistake, wire.Wrong) as e:     # a next one may suit all frames
                     why = why or e
-        best = first_taken(tries())
-        if best:
-            return best[0]
+        best = first_taken(tries()) or best
+        if best and not (got and by_chance(*got[0])):
+            break
+        least = got and got[0][0]
+    if best:
+        return best[0]
     raise why if isinstance(why, Unknown) else Unknown(f"no code fits, {why}" if why else "no code fits")
+
+
+def by_chance(rank, _late, _nth, found, way, asks, _says, _pairs, few):
+    """do characters leave more bits unexplained than are new, as a short frame of another code looks like one character"""
+    return way.code[0].startswith("uart") and not found.sure and len(asks) > 15 and rank[1] > few + 1
 
 
 def checked(roles, talk, found, way, asks, says, pairs):
