@@ -190,3 +190,82 @@ class Talks:
             self.did("jtag scans", 2)
         lo, hi = await self.c.read(72, 2)
         assert hi << 16 | lo == old
+
+    async def strip(self):
+        r, out, frames = random.Random(8), trace_uo(self.c, 5), []
+        while self.more():
+            f = [r.getrandbits(8) for _ in range(3 * LEDS)]
+            await self.c.write(76, [f[i] << 8 | f[i + 1] for i in range(0, len(f), 2)])
+            await self.c.push(6, [len(f)])
+            assert await self.pulled(7, 1) == [0]
+            frames.append(f)
+        await Timer(20, "us")
+        assert [leds.to_bytes(f) for f in leds.decode(out, "ws2812b")] == frames
+        self.did("led colours", len(frames) * LEDS)
+
+    async def knob(self):
+        """a motor turns both ways, at up to 100,000 edges a second"""
+        r, at, turns = random.Random(9), 0, [(0, 0), (1, 0), (1, 1), (0, 1)]
+        await self.c.write(16, [0, 0])
+        while self.more():
+            way = r.choice((1, -1))
+            for _ in range(r.randrange(5, 40)):
+                at += way
+                for w, v in enumerate(turns[at % 4]):
+                    self.b.drive(UI + w, v, "motor")
+                await Timer(r.randrange(10000, 14000), "ns")
+                self.did("motor edges")
+            assert await self.c.read(16, 2) == [at & 0xFFFF, 0]
+
+
+class OpenBus:
+    """two open drain wires as i2c.Controller uses these"""
+
+    def __init__(self, board, scl, sda):
+        self.b, self.wires = board, (scl, sda)
+
+    scl = property(lambda s: s.b.level[s.wires[0]])
+    sda = property(lambda s: s.b.level[s.wires[1]])
+
+    def drive(self, who, scl=None, sda=None):
+        for w, v in zip(self.wires, (scl, sda)):
+            if v is not None:
+                self.b.drive(w, None if v else 0, who)
+
+
+async def film(b, start, first=600, last=800):
+    """prints levels of all 19 wires at each change, for a figure"""
+    out = []
+    await Timer(first, "us")
+    while now() < start + last * 1_000_000:
+        out.append(f"{(now() - start) // 1000}:{sum(b.level[w] << i for i, w in enumerate([*range(14), *range(UI, UI + 5)])):x}")
+        await First(*(b.moved[w].wait() for w in [*range(14), *range(UI, UI + 5)]))
+    print("WAVES " + " ".join(out))
+
+
+@cocotb.test()
+async def eight_protocols(dut):
+    c = await fresh(dut)
+    share(c)
+    b = Board(c)
+    for w, v in {UI: 0, UI + 1: 0, UI + 2: 1, UI + 3: 0, UI + 4: 1, 4: 1, 6: 1, 7: 1}.items():
+        b.drive(w, v, "rest")
+    cocotb.start_soon(b.run())
+    await Timer(1, "us")
+    size = await start_all(c, *PROGRAMS)
+    for w in range(32):
+        b.held[w].pop("rest", None)
+    alive = (await c.status())["alive"]
+    assert alive == 0x3FFF, f"{bin(alive).count('1')} of 14 threads run"
+    start = now()
+    t = Talks(c, b, start + 5_000_000_000)
+    for w, v in {UI: 0, UI + 1: 0, UI + 2: 1, UI + 3: 0}.items():
+        b.drive(w, v, {0: "motor", 1: "motor", 2: "uart", 3: "spi"}[w - UI])
+    tasks = [cocotb.start_soon(f()) for f in (t.uart_out, t.uart_in, t.spi, t.i2c, t.ps2, t.swd, t.jtag, t.strip, t.knob)]
+    await film(b, start)
+    for task in tasks:
+        await task
+    print(f"TOGETHER {size} instructions, {(now() - start) / 1e9:.2f} ms, " + ", ".join(f"{n} {k}" for k, n in t.count.items()))
+    s = await c.status()
+    assert s["late"] == 0 and not b.clashes, (s, b.clashes[:3])
+    assert s["alive"] == 0x3FFF
