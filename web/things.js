@@ -25,14 +25,18 @@ export const THINGS = {
 
 // inside our chip
 export const INSIDE = {
-  legs: ["Legs", "64 legs carry power and messages in and out"],
-  bonds: ["Gold wires", "Join legs and chip, each thinner than a hair"],
-  die: ["Real chip inside", "Our own design with half a million tiny switches"],
-  program: ["Program memory", "Holds 512 steps for 14 helpers"],
+  helpers: ["14 helpers", "All work at once, and each one tries another guess"],
+  program: ["Program memory", "Holds 512 steps, so each helper knows what to do"],
   data: ["Data memory", "Holds 512 numbers for 14 helpers"],
   tape: ["Tape", "Records four wires, so a message can play again"],
+  bonds: ["Gold wires", "Join legs and chip, each thinner than a hair"],
+  legs: ["Legs", "64 legs carry power and messages in and out"],
+  die: ["Real chip inside", "Our own design with half a million tiny switches"],
   helper: ["Helper", "14 helpers work at once, and this is one"],
 };
+
+// these have their names up in our open chip, once around our die
+export const NAMED = ["bonds", "helpers", "tape", "data", "program", "legs"];
 
 // one of each kind, our chip and all it holds first, our next button goes through all of these
 export const KINDS = ["chip", ...Object.keys(INSIDE), ...Object.keys(THINGS).slice(1)];
