@@ -156,16 +156,17 @@ def split(rows, u):
 
 
 # ---- stuffed bits ----
-def longest(rows, start, same):
-    """bits of a longest run behind a lead, runs of zeros only unless `same`"""
-    out = 0
+def longest(rows, start, same, lost=0):
+    """bits of a longest run behind a lead, runs of zeros only unless `same`, a few rows may have longer ones"""
+    out = []
     for row in rows:
-        run, last = 0, ""
+        most, run, last = 0, 0, ""
         for b in row[start:]:
             run, last = run + 1 if b == last else 1, b
-            if run > out and (same or b == "0"):
-                out = run
-    return out
+            if run > most and (same or b == "0"):
+                most = run
+        out.append(most)
+    return sorted(out)[-1 - lost]
 
 
 def taken(bits, start, most, same):
@@ -247,7 +248,8 @@ def stuffings(head, rows, same):
     """a length of a lead and how many bits a stuffed one follows, 0 for none, likely ones first
 
     stuffing counts from an end of a lead, so a last run of it may belong to data"""
-    n = min(len(head), 64, sorted(map(len, rows))[len(rows) // 4] - 3) if rows else 0
+    sizes = sorted(len(r) for r in rows if len(r) >= len(head)) or sorted(map(len, rows)) or [0]      # a frame may be little more than a lead
+    n = min(len(head), 64, sizes[len(sizes) // 4] - 3)
     if n < 1:
         return []
     ends = [n]                          # last bits of a frame may look like rest, so some frames seem short
@@ -255,12 +257,15 @@ def stuffings(head, rows, same):
         ends.append(ends[-1] - 1)
     out = []
     for start in ends:
-        k = longest(rows, start, same)
+        k, less = (longest(rows, start, same, lost) for lost in (0, len(rows) // 25))
         if 2 <= k <= 16:
             out.append((places(rows, start, same, k), start, k))
+        if 2 <= less < k:               # two frames may look like one, a bit of noise is no reason either
+            got = places(rows, start, same, less)
+            out += [(got, start, less)] * (got > 12 and got > 3 * places(rows, start, same, less + 1))
     sure = max((n for n, _, _ in out), default=0)
     got = [(start, k) for n, start, k in sorted(out, key=lambda o: (-o[0], -o[1])) if 3 * n > sure]
-    return got if sure > 12 else [(start, 0) for start in ends] + got if sure < 4 else got + [(start, 0) for start in ends]
+    return got if sure > 12 else [(n, 0)] + got if sure < 4 else got + [(n, 0)]
 
 
 def length(bits, most, same, zero):
