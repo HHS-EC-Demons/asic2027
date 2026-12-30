@@ -1,46 +1,50 @@
 # Protocols nobody planned
 
-A public lottery draws 1,000 wire protocols, and our chip has to play both sides of each. These rules were in our repo before this lottery number existed.
+A public lottery draws 1,000 wire protocols, and our chip has to play both sides of each. We did this twice, and each time our rules were in our repo before this lottery number existed.
 
 ## Result
 
-[Our only run](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52303448048) of this draw ended on December 28, 2026, 15:05 UTC. Of 1,000 protocols 947 work, 50 are stopped by a stated limit and 3 are wrong, and [round35220987.csv](round35220987.csv) has a line for each.
+| Draw | Compiler | Works | Stopped | Wrong | Planted mistakes noticed |
+|---|---|---|---|---|---|
+| [first](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52303448048), December 28, 2026 | commit cf1f5d8 | 947 | 50 | 3 | 1,934 of 1,934 |
+| [second](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52823148850), December 30, 2026 | commit ca3b25e9 | 962 | 38 | 0 | 1,950 of 1,950 |
 
-| Code | Works | Stopped | Wrong |
-|---|---|---|---|
-| clocked | 291 | 23 | 0 |
-| async characters | 157 | 3 | 1 |
-| pulse width or distance | 139 | 5 | 0 |
-| Manchester | 109 | 6 | 2 |
-| plain levels | 94 | 4 | 0 |
-| biphase | 88 | 3 | 0 |
-| flips | 69 | 6 | 0 |
-| all | 947 | 50 | 3 |
+Each draw ran once, and [round35220987.csv](round35220987.csv) and [round35286112.csv](round35286112.csv) have a line for each protocol. A stopped one is a protocol where our compiler names a limit in place of a program.
 
-| Bits a second | Works | Stopped | Wrong |
-|---|---|---|---|
-| 1,000 to 9,999 | 259 | 0 | 0 |
-| 10,000 to 99,999 | 295 | 0 | 0 |
-| 100,000 to 999,999 | 268 | 2 | 1 |
-| 1 to 2 million | 70 | 7 | 0 |
-| 2 to 3 million | 30 | 10 | 2 |
-| 3 to 4 million | 25 | 31 | 0 |
+| Code | First draw, works, stopped, wrong | Second draw, works, stopped, wrong |
+|---|---|---|
+| clocked | 291, 23, 0 | 300, 16, 0 |
+| async characters | 157, 3, 1 | 170, 7, 0 |
+| pulse width or distance | 139, 5, 0 | 152, 2, 0 |
+| Manchester | 109, 6, 2 | 108, 5, 0 |
+| plain levels | 94, 4, 0 | 104, 5, 0 |
+| biphase | 88, 3, 0 | 69, 3, 0 |
+| flips | 69, 6, 0 | 59, 0, 0 |
 
-All 1,934 planted mistakes were noticed. A controller works in 981 protocols and a device in 950, half of all 1,934 programs take 94 words or fewer, and a longest one takes 338 of 512.
+| Bits a second | First draw, works, stopped, wrong | Second draw, works, stopped, wrong |
+|---|---|---|
+| 1,000 to 9,999 | 259, 0, 0 | 246, 0, 0 |
+| 10,000 to 99,999 | 295, 0, 0 | 291, 0, 0 |
+| 100,000 to 999,999 | 268, 2, 1 | 298, 2, 0 |
+| 1 to 2 million | 70, 7, 0 | 74, 2, 0 |
+| 2 to 3 million | 30, 10, 2 | 32, 12, 0 |
+| 3 to 4 million | 25, 31, 0 | 21, 22, 0 |
 
-All 50 stops are about timing, and in 34 of these one role still works.
+In our second draw a controller works in 987 protocols and a device in 963, half of all 1,950 programs take 92 words or fewer, and a longest one takes 409 of 512. In our first one these numbers were 981, 950, 94 and 338.
 
-| Protocols | Limit |
-|---|---|
-| 28 | a next bit is due before our program has it ready |
-| 7 | our program is still behind when an answer is due |
-| 4 | a sample stands too close to a level change |
-| 4 | our program falls further behind with each frame |
-| 4 | a long level is counted in whole clocks and ends too far off |
-| 2 | both clocks drift too far apart in a long level |
-| 1 | an answer may come before our program listens |
+All stops are about timing, and one role still works in 34 of 50 and in 26 of 38 of these protocols.
 
-All three wrong ones are faults of our compiler and none of our chip.
+| First draw | Second draw | Limit |
+|---|---|---|
+| 28 | 20 | a next bit is due before our program has it ready |
+| 7 | 7 | our program is still behind when an answer is due |
+| 4 | 6 | a sample stands too close to a level change |
+| 4 | 2 | our program falls further behind with each frame |
+| 4 | 3 | a long level is counted in whole clocks and ends too far off |
+| 2 | 0 | both clocks drift too far apart in a long level |
+| 1 | 0 | an answer may come before our program listens |
+
+All three wrong ones of our first draw were faults of our compiler and none of our chip.
 
 | Number | What was wrong |
 |---|---|
@@ -49,17 +53,17 @@ All three wrong ones are faults of our compiler and none of our chip.
 
 ## What this does not show
 
-This is Verilog in a simulator, so no gates, no noise and no real board had a part in this result. One program runs at a time with nothing else on our chip, and each plays 4 to 8 exchanges, so a rare fault may still hide. We wrote this generator, so 947 of 1,000 counts only for choices listed below. We also wrote both our compiler and this model, so a rule which both read in one wrong way would pass.
+This is Verilog in a simulator, so no gates, no noise and no real board had a part in these results. One program runs at a time with nothing else on our chip, and each plays 4 to 8 exchanges, so a rare fault may still hide. We wrote this generator, so 962 of 1,000 counts only for choices listed below. We also wrote both our compiler and this model, so a rule which both read in one wrong way would pass.
 
-Commits 5d0fdfa, 9ac0317 and 39538ed changed our compiler after this result, two of these because of protocols 62, 394 and 684, so 947 holds for commit cf1f5d8 and for no later one. Commit 94d8719 repaired one more fault, which this draw could not find, since our modelled device counted a pause before its answer by a perfect clock. In 15 of these 1,000 protocols a device with a slowest allowed clock may answer more than one bit after a last allowed one, and about there our controllers stopped listening.
+Commits 5d0fdfa, 9ac0317 and 39538ed changed our compiler after our first result, two of these because of protocols 62, 394 and 684, so 947 holds for commit cf1f5d8 and for no later one. Commit 94d8719 repaired one more fault, which this draw could not find, since our modelled device counted a pause before its answer by a perfect clock. In 15 protocols of our first draw a device with a slowest allowed clock may answer more than one bit after a last allowed one, and about there our controllers stopped listening.
 
-With our newest compiler two of our chips speak these 1,000 with each other on Verilog source in [run 52657571388](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52657571388), where 947 work, 53 stop at a limit and none is wrong. This draw is no longer blind, so our count for commit cf1f5d8 stays.
+With a later compiler two of our chips speak all 1,000 of our first draw with each other on Verilog source in [run 52657571388](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52657571388), where 947 work, 53 stop at a limit and none is wrong. This draw is no longer blind, so our count for commit cf1f5d8 stays.
 
-After this result we also started [a second draw](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52323931295) from round 35223202 and [a draw for names](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52325998070) from round 35223432. We stopped both on December 28, 2026, 15:57 UTC without reading a result, so neither counts.
+After our first result we also started [a draw](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52323931295) from round 35223202 and [a draw for names](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52325998070) from round 35223432. We stopped both on December 28, 2026, 15:57 UTC without reading a result, so neither counts.
 
-## A second draw
+## Rules of our second draw
 
-We repaired our compiler after this result, so 947 says nothing about our newest one. A second draw from a later round counts for this one, and gets played once.
+We repaired our compiler after our first result, so 947 said nothing about our newest one. These rules were in [our repo](https://github.com/HHS-EC-Demons/asic2027/commit/a7b95a93) 49 minutes before their lottery number existed.
 
 | Part | Frozen at |
 |---|---|
@@ -68,7 +72,7 @@ We repaired our compiler after this result, so 947 says nothing about our newest
 | Generator, model and judge | `invented` at commit ea259e46 |
 | Lottery | drand quicknet, round 35286112, due December 30, 2026, 20:15:00 UTC |
 
-All rules below hold again, with two changes.
+All rules of our first draw hold again, with two changes.
 
 - Good exchanges send fewest words, most words, fewest again and then a random number, since a short frame right behind long ones had found a fault of our compiler
 - A planted mistake has to change a level on our wires, since two in our practice changed none
@@ -84,7 +88,7 @@ Since our first draw we practiced on seeds of our own. Protocols which went wron
 
 A fast one has 400,000 bits a second or more, where our program has least time.
 
-## Rules
+## Rules of our first draw
 
 | Part | Frozen at |
 |---|---|
@@ -168,9 +172,9 @@ Acknowledge bits within a frame, several controllers, clock stretching, several 
 ## Run it
 
 ```
-git checkout dcf814d                              # as this draw ran
+git checkout d89f1ffb                             # as our second draw ran, and dcf814d as our first one
 sh invented/build.sh
-python3 invented/run.py play round35220987 1000 --out part.json
+python3 invented/run.py play round35286112 1000 --out part.json
 python3 invented/run.py table part.json
 python3 invented/draw.py mine 0 5                 # prints 5 protocols from a seed of yours
 ```
