@@ -6,10 +6,10 @@ We wrote our programs and also our models of each partner, so one mistake may st
 
 | Our program | Partner | What happened | Run |
 |---|---|---|---|
-| `eth`, Ethernet | Linux with `ping` and ARP | 180 of 180 pings come back, with 0, 1, 56, 99 and 212 bytes, and Linux finds each checksum right | [52795263425](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52795263425) |
-| `usb_kbd`, USB at low speed | Linux with its USB core and its keyboard driver | Linux names a keyboard, reads "hello from our chip" and turns a light on | [52795263425](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52795263425) |
-| `ps2_device`, PS/2 | Linux with its keyboard driver `atkbd` | same, after 9 bytes from Linux, each answered within 85 ms, where Linux allows 200 ms | [52795263425](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52795263425) |
-| `jtag_tap`, JTAG | OpenOCD 0.12.0, a stock debugger | finds two of our chips on one chain without a hint and makes 80 of 80 scans with none wrong | [52795263425](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52795263425) |
+| `eth`, Ethernet | Linux with `ping` and ARP | 180 of 180 pings come back, with 0, 1, 56, 99 and 212 bytes, and Linux finds each checksum right | [52831924887](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52831924887) |
+| `usb_kbd`, USB at low speed | Linux with its USB core and its keyboard driver | Linux names a keyboard, reads "hello from our chip" and turns a light on | [52831924887](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52831924887) |
+| `ps2_device`, PS/2 | Linux with its keyboard driver `atkbd` | same, after 9 bytes from Linux, each answered within 85 ms, where Linux allows 200 ms | [52831924887](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52831924887) |
+| `jtag_tap`, JTAG | OpenOCD 0.12.0, a stock debugger | finds two of our chips on one chain without a hint and makes 80 of 80 scans with none wrong | [52831924887](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52831924887) |
 | `swd_mem`, SWD | OpenOCD at commit [3afb6b9](https://github.com/openocd-org/openocd/commit/3afb6b9124348ddcf9937990b5468fbe36e496a6) | reads our id, switches our power on, then writes and reads 32 bytes with none wrong, on a circuit read back from [an FPGA design](board.md) | [52706516143](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52706516143) |
 | `nec_tx`, `rc5_tx`, `rc6_tx` and `sirc_tx`, infrared remotes | Linux with its decoders | 40 of 40 codes get a right name, also while all four decoders listen | [52725322391](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52725322391) |
 | `nec_rx`, `rc5_rx`, `rc6_rx` and `sirc_rx`, infrared receivers | Linux with its encoders | 40 of 40 codes come through | [52725322391](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52725322391) |
