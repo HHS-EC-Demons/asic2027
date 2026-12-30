@@ -1,0 +1,80 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""tells roles of wires apart by when each of them moves"""
+
+from rule import Unknown
+from tape import WIRES
+
+
+def gaps(windows, wire):
+    """times between two changes of one wire"""
+    out = []
+    for w in windows:
+        t = [c for c, _ in w.wires[wire][1:]]
+        out += [b - a for a, b in zip(t, t[1:])]
+    return out
+
+
+def regular(times):
+    """a clock has even steps, and pauses which are longer"""
+    if len(times) < 16:
+        return False
+    s = sorted(times)
+    m = s[len(s) // 3]
+    near = sum(0.75 * m - 1.5 <= t <= 1.25 * m + 1.5 for t in s)
+    far = sum(t > 1.25 * m + 1.5 for t in s)
+    return near + far >= 0.998 * len(s) and near > 6 * far
+
+
+def framing(windows, wire, others, level, slack):
+    """other wires move only while this one has another level than this"""
+    held = 0
+    for w in windows:
+        edges = w.wires[wire]
+        times = sorted(t for o in others for t, _ in w.wires[o][1:])
+        i = 0
+        for n, (t, v) in enumerate(edges):
+            end = edges[n + 1][0] if n + 1 < len(edges) else w.end
+            a, b = t + (slack if n else -1), end - (slack if n + 1 < len(edges) else -1)
+            while i < len(times) and times[i] < t - slack:
+                i += 1
+            inside = 0
+            while i < len(times) and times[i] <= end + slack:
+                if times[i] >= end - slack and n + 1 < len(edges) and v == level:
+                    break
+                inside += a < times[i] < b
+                i += 1
+            if v == level and inside:
+                return 0
+            if v != level and n and n + 1 < len(edges):
+                if inside < 2:
+                    return 0
+                held += 1
+    return held
+
+
+class Roles:
+    """which wire is what, `data` holds one or two wires in no order"""
+
+    def __init__(self, windows):
+        self.windows = windows
+        used = [w for w in range(WIRES) if any(len(x.wires[w]) > 1 for x in windows)]
+        if not used or used != list(range(len(used))):
+            raise Unknown("no wire moves, or one between others never does")
+        self.count = len(used)
+        steps = {w: gaps(windows, w) for w in used}
+        busy = max(used, key=lambda w: len(steps[w]))
+        self.clock = busy if len(used) > 1 and regular(steps[busy]) else None
+        self.select, self.active, rest = None, None, [w for w in used if w != self.clock]
+        if len(rest) > 1:
+            best = 0
+            for w in rest:
+                others = [o for o in used if o != w]
+                small = min((sorted(steps[o])[len(steps[o]) // 20] for o in others if steps[o]), default=0)
+                for level in (0, 1):
+                    held = framing(windows, w, others, level, 0.4 * small)
+                    if held > best:
+                        best, self.select, self.active = held, w, 1 - level
+        self.data = [w for w in rest if w != self.select]
+        if not 1 <= len(self.data) <= 2:
+            raise Unknown("roles of wires stay open")
