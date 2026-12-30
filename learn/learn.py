@@ -11,6 +11,7 @@ import re
 import sys
 from bisect import bisect_right
 from collections import Counter
+from copy import copy
 from itertools import zip_longest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -18,6 +19,7 @@ sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
 from clocked import Clocked, splits     # noqa: E402
 import bits as wire                     # noqa: E402
 import levels                           # noqa: E402
+from cut import Item                    # noqa: E402
 from ends import FLIP, Loose, lengths   # noqa: E402
 from frame import ALL, ALWAYS, CRCS, SUMS, TURNED, WIDE, explain, one_answer # noqa: E402
 from ours import ROLES, answers, inside, limits, rests      # noqa: E402
@@ -690,6 +692,37 @@ def silent(f):
     return (edges[i][0] - f.start + f.end - edges[j - 1][0]) / f.unit
 
 
+def ended(found, answer, longer, parsed):
+    """puts the check of all requests behind an answer which never changes if its last bits looked like rest, returns this answer too
+
+    `longer` gives an answer with so many bits, `parsed` reads a description, and a check fits by chance now and then, so only a few get a try"""
+    if "check" not in found.send or "check" in found.reply or any(i.value is None for i in found.reply):
+        return found, answer
+    k, odd = int(found.check.split()[1]), found.odd is not None
+    left = 1 << k >> 2
+    plain = "crc" in found.check and ("refin" in found.check) == found.low and not odd      # nobody has to know where fields end
+    for cuts in (1,) if plain else (1, 2):
+        for more in range(k):
+            row = longer(len(answer) + more) if more else answer
+            end = len(row or "") - k - odd
+            for cut in (0,) if cuts == 1 else range(end - 1 - odd, odd, -1):
+                ends = [cut, end] if cut else [*range(end % 16 or 16, end, 16), end] if plain else [end]
+                fields = [(a, b) for a, b in zip([0, *ends], ends)]
+                if any(not odd < b - a <= WIDE or odd and row[a:b].count("1") % 2 != found.odd for a, b in fields):
+                    continue
+                for check in dict.fromkeys(found.alike):
+                    if left <= 0:
+                        return found, answer
+                    left -= more > 0
+                    one = copy(found)
+                    one.check = check
+                    one.reply = [Item(f"end{n}", b - a - odd, value=number(row[a:b - odd], found.low)) for n, (a, b) in enumerate(fields)] + ["check"]
+                    sheet = parsed(one)
+                    if wire.encode(sheet, sheet.reply, {f.name: [f.value] for f in sheet.reply}) == row:
+                        return (one, row) if more else (found, answer)
+    return found, answer
+
+
 def checked(roles, talk, found, way, asks, says, pairs):
     """all lines, numbers of times come from each frame which suits all others"""
     more = way.before(found.back) if found.back else ""
@@ -702,11 +735,21 @@ def checked(roles, talk, found, way, asks, says, pairs):
         return [wire_names, f"code    {code[0]}", f"rest    {'high' if talk.rest else 'low'}", *code[1:],
                 *[f"lead    {lead}"] * bool(lead), *one.lines()]
 
-    timing = ["select  low 0 0"] * (roles.select is not None) + ["rate 1000", "gap 1"]
-    sheet = Sheet(ranged("\n".join(told_by(found) + timing).format(after="0..1000"), 0, 255))
+    def parsed(one):
+        timing = ["select  low 0 0"] * (roles.select is not None) + ["rate 1000", "gap 1"]
+        return Sheet(ranged("\n".join(told_by(one) + timing).format(after="0..1000"), 0, 255))
+
+    def longer(n):
+        got = {way.read(a).of(n - len(more), way.fill) for _, a in pairs}
+        return more + got.pop() if len(got) == 1 and None not in got else None
+
+    asks, says = [says and [more + r + way.fill * over for r in says] for says, over in zip((asks, says), found.over)]
+    if says and way.step == 1 and len(set(says)) == 1:
+        found, answer = ended(found, says[0], longer, parsed)
+        says = [answer] * len(says)
+    sheet = parsed(found)
     if sheet.code == "uart":
         sheet.parity = None                     # our reader took these bits away
-    asks, says = [says and [more + r + way.fill * over for r in says] for says, over in zip((asks, says), found.over)]
     count, memory = counted(asks, says or [""] * len(asks), found.low), {}
 
     def row(f, side, count_of):
