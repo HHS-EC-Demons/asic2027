@@ -113,10 +113,12 @@ def still(one, after, two, ends):
         return
     fixed = [x != "check" and x.value is not None for x in (one.send[-1], one.reply[0])]
     free = "check" not in one.reply
-    if one.odd is not None:             # a field with two more ones has this same parity
+    if one.odd is not None:             # a field with two more ones has this same parity, and one more field needs a parity like its bits
         early = min(after - (not two), 4, WIDE - one.reply[0].bits) // 2 * 2 if free and fixed[1] else 0
-        if early > 0:
-            yield 0, early
+        level = int(max(ends))
+        more = next((n + 1 for n in (3, 2, 1) if (n * level + one.odd) % 2 == level), 0) if two and len(ends) == 1 else 0
+        more = more if more <= after else 0
+        yield from (w for w in ((more, min(early, (after - more) // 2 * 2)), (0, early)) if any(w))
         return
     if two:
         room = after
@@ -134,7 +136,7 @@ def held(lines, more, early, after, level):
     for x in lines:
         x = x.format(after=after - more - early)
         if x.startswith("send") and more:
-            x += f" fix0:{more}={int(level) * ((1 << more) - 1)}"
+            x += f" fix0:{more - odd}={int(level) * ((1 << more - odd) - 1)}"
         if x.startswith("reply") and early and odd:
             low = "order   low" in lines
             x = re.sub(r"(fix\d+):(\d+)=(\d+)", lambda m: wider(m[1], int(m[2]), int(m[3]), early, low), x, count=1)
