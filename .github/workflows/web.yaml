@@ -19,7 +19,7 @@ env:
   EMSDK: 7.0.5
   PLAYWRIGHT: 1.66.1
   PACK: 52342790793 # pack run which our page takes chip and layout from
-  LAB: 52638446076 # lab run which our page takes recordings of real devices from
+  LAB: 52790739852 # lab run which our page takes recordings of real devices from
   FILM: 52662906624 # demo run which filmed our page
 
 jobs:
