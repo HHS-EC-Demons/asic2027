@@ -6,7 +6,7 @@ on:
     branches: [partners]
     paths:
       - .github/workflows/partners.yaml
-      - partners/**
+      - partners/*
   workflow_dispatch:
 
 permissions:
