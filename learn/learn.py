@@ -9,6 +9,7 @@ prints lines of docs/describe.md, or a line which starts with # and tells what s
 import os
 import re
 import sys
+from bisect import bisect_right
 from collections import Counter
 from itertools import zip_longest
 
@@ -549,8 +550,9 @@ def ranked(roles, ways):
             if proven and few < least + 5 and (says or not two):
                 late = False
             unseen = [[len(r) - way.read(f).least for r, f in zip(rows, some)] for rows, some in zip((asks, says or []), sides(pairs))]
+            still = round(2 * sum(silent(f) for p in pairs for f in p if f) / len(pairs))
             rank = (not proven or lost > 0.1, (found.free / len(asks) + 200 * lost) / (1 + bool(says)) + 9 * (bool(says) and len({*asks, *says}) == 1),
-                    found.rank[1], bool(says), found.price, bool(way.stuff) and way.stuff[0] > MOST, sum(map(sum, unseen)))
+                    found.rank[1], bool(says), found.price, bool(way.stuff) and way.stuff[0] > MOST, sum(map(sum, unseen)), still)
             got.append((rank, late, len(got), found, way, asks, says, pairs, few))
             if found.sure and not late and found.price < 8:     # with each bit inverted words may look better
                 good.setdefault(kind, (way, low, long * any(min(x, default=0) for x in unseen)))
@@ -588,9 +590,19 @@ def without_clock(roles):
     raise why if isinstance(why, Unknown) else Unknown(f"no code fits, {why}" if why else "no code fits")
 
 
-def by_chance(part, rank, _late, _nth, found, way, asks, _says, _pairs, few):
-    """do characters leave more bits unexplained than are new, or many level changes, as a short frame of another code looks like one character"""
-    return way.code[0].startswith("uart") and not found.sure and (part < 0.9 or len(asks) > 15 and rank[1] > few + 1)
+def by_chance(part, rank, _late, _nth, found, way, asks, says, _pairs, few):
+    """do characters leave more bits unexplained than are new, or many level changes, as a short frame of another code looks like one character
+
+    frames which are all alike may be anything, and one which ends too late would keep a shared wire"""
+    same = says and len(set(asks)) == len(set(says)) == 1
+    return way.code[0].startswith("uart") and not found.sure and (part < 0.9 or len(asks) > 15 and rank[1] > few + 1 or same)
+
+
+def silent(f):
+    """units a frame is at rest before its first edge and behind its last one"""
+    edges = f.window.wires[f.wire]
+    i, j = (bisect_right(edges, (t, 2)) for t in (f.start - 0.4 * f.unit, f.end + 0.4 * f.unit))
+    return (edges[i][0] - f.start + f.end - edges[j - 1][0]) / f.unit
 
 
 def checked(roles, talk, found, way, asks, says, pairs):
