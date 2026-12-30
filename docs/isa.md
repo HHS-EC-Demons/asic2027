@@ -122,8 +122,8 @@ Shared words 0 to 127 are free, 128 to 255 hold queues, 256 to 479 hold private 
 |---|---|
 | `jmp a` `jal x, a` `jr x` | jump, call, return |
 | `jr x, a` | jump to `a` plus `x`, so each copy goes its own way |
-| `beq x, 5, a` `bne` `blt` `bge` | compare with a number below 8192 |
-| `bset x, 3, a` `bclr x, 3, a` | test a bit |
+| `beq x, 5, a` `bne` `blt` `bge` | jump if `x` is equal, not equal, below or not below a number under 8192, with no signs |
+| `bset x, 3, a` `bclr x, 3, a` | jump if bit 3 is 1, or 0 |
 | `dec x, a` | subtract 1, jump unless `x` was 1 |
 | `push 1, x` `pull x, 1` | one of 8 queues of 16 words, blocks on full or empty, with no equal shares promised to threads on one queue |
 | `pin uo1, high` | drive a wire `low`, `high`, or `off` |
