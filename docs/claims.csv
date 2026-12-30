@@ -460,3 +460,5 @@ architecture.md,"catches all 1,746 others, 1,705 with a test and 41 with a proof
 architecture.md,"One builds no chip, 16 change nothing for any input from any state, which `formal/alike.py` proves, and 139 only change registers",52772851355,^count$,find,"^all +\d+ changes, +\d+ caught, +(\d+) make no difference, +\d+ none after a reset, +(\d+) only",
 ../README.md,"1,746 change something anybody can read",52772851355,^count$,find,"^all +\d+ changes, +(\d+) caught",
 benchmarks.md,1746 of 1901,52772851355,^count$,find,"^all +(\d+) changes, +(\d+) caught",
+protocols.md,"and each keeps its rate, [on our source]",52811884614,\(test_busy\),passed,,
+protocols.md,"and each keeps its rate, [on our source]",52821608361,\(test_busy\),passed,,
