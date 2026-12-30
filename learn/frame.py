@@ -46,7 +46,7 @@ class Found:
 
     @property
     def rank(self):
-        return self.free, 0 if self.turns else -self.checks
+        return self.free, -self.checks * (0.1 if self.turns else 1)
 
     def shorter(self, step):
         """a copy with fewer fields, None if there is none, as parity bits and some checks tell where fields end"""
