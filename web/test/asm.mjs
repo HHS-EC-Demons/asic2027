@@ -47,6 +47,9 @@ const LINES = ["mov x, -1", "mov x, 0b101|0x1F<<2^3", "mov x, -7/2", "mov x, -7%
   "clean net0, uio2, 4\nclean net0, uio3, 4", ".equ K 3\nx1: clean net2, uo1, K+1\njmp x1",
   ".equ K 3\nx1: clean net2, ui1, K+1\njmp x1", "_net0: clean net0, ui0, 4", "_clean: clean net0, ui0, 4",
   ".equ N 8\ndo N-1 now { p: get }", "do N { p: get }", "do stream { p: get }", "do 2+3 stream now { p: get }", "do { p: get }",
+  ".equ N 5\n.program one\nl: mov x, N\njmp l\n.program two\n.equ M N+1\nl: mov x, M\njmp l", ".program one\nl: halt\n.program two\njmp l",
+  "clean net0, uio2, 4\nhalt\n.program one\nclean net1, uio3, 5\nhalt\n.program two\n.word 7 l\nl: halt", ".program", ".program 5x",
+  ".program one\nhalt\n.program one", ".program one\n.equ N 5\n.equ N 6", ".equ N 5\n.program one\n.equ N 6", ".program one\n.program two\nhalt",
   "xor y, h", "mov x, mode", "mov x, guard", "rewind x", "fork y", "do x { p: get }", "claim x == h", "push 1, mode", "mov x, 5+q"];
 const dir = mkdtempSync(join(tmpdir(), "asm-"));
 LINES.forEach((line, i) => {

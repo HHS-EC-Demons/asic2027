@@ -337,7 +337,8 @@ function encode(op, rest, names) {
 }
 
 // ---- whole program ----
-// code holds words, data maps address to word, lines gives line number and text of each word, names every constant
+// code holds words, data maps address to word, lines gives line number and text of each word, names every constant,
+// starts a first address of each program behind a line such as .program uart_tx
 function fresh(name, names) {
   if (has(REGS, name) || name === "my") stop(`name ${name} is reserved, pick another`);
   if (name in names) stop(`name ${name} is already defined`);
@@ -362,11 +363,10 @@ function filters(cleans, names, at) {
 }
 
 export function assemble(text, name = "input") {
-  const names = Object.create(null);
-  const prog = { code: [], data: new Map(), labels: {}, lines: [], names };
+  let names = Object.create(null), top = names, scope = "", cleans = [];
+  const prog = { code: [], data: new Map(), labels: {}, lines: [], names, starts: {} };
   const todo = [];
   const later = [];
-  const cleans = [];
   const at = (no, work) => {
     try {
       work();
@@ -378,41 +378,50 @@ export function assemble(text, name = "input") {
     }
   };
 
+  const close = () => todo.push(...filters(cleans, names, todo.length).map((line) => [...line, names]));
   text.split(/\r\n|\n|\r/).forEach((raw, i) => at(i + 1, () => {
     let line = raw.split("#")[0].trim();
     let m = /^([A-Za-z_]\w*):(?!\s*(?:get|put))\s*(.*)/.exec(line);
     while (m && !line.startsWith("do ")) {
       fresh(m[1], names);
       names[m[1]] = BigInt(todo.length);
-      prog.labels[m[1]] = todo.length;
+      prog.labels[scope + m[1]] = todo.length;
       line = m[2];
       m = /^([A-Za-z_]\w*):\s*(.*)/.exec(line);
     }
     if (!line) return;
     const [op, rest] = split(line, " ");
-    if (op === ".equ") {
+    if (op === ".program") {
+      const k = rest.trim();
+      if (!/^[A-Za-z_]\w*$/.test(k)) stop("write a name behind .program, such as .program uart_tx");
+      if (has(prog.starts, k)) stop(`program ${k} is already here, pick another name`);
+      if (!Object.keys(prog.starts).length) top = Object.assign(Object.create(null), names); // names above hold in each program
+      close();
+      prog.starts[k] = prog.labels[k] = todo.length;
+      [scope, names, cleans] = [`${k}.`, Object.assign(Object.create(null), top), []];
+    } else if (op === ".equ") {
       const [k, v] = split(rest.trim(), " ");
       fresh(k, names);
       names[k] = number(v, names);
-    } else if (op === ".word") later.push([i + 1, ...split(rest.trim(), " ")]);
+    } else if (op === ".word") later.push([i + 1, ...split(rest.trim(), " "), names]);
     else if (op === "clean") {
       const a = args(rest);
       if (a.length !== 3 || !/^net[0-3] (uio?[0-7]|net[0-3])$/.test(`${a[0]} ${a[1]}`) || has(REGS, a[2]))
         stop("write clean net0, uio2, 4 to keep pulses of up to 4 clocks out");
       if (cleans.some((c) => c[2] === a[0])) stop(`${a[0]} already holds another wire`);
       cleans.push([i + 1, raw, ...a]);
-      todo.push([i + 1, raw, "spawn", `_${a[0]}`]);
+      todo.push([i + 1, raw, "spawn", `_${a[0]}`, names]);
     }
-    else todo.push([i + 1, raw, op, rest.trim()]);
+    else todo.push([i + 1, raw, op, rest.trim(), names]);
   }));
 
-  todo.push(...filters(cleans, names, todo.length));
+  close();
   if (todo.length > 512) stop(`${name} has ${todo.length} instructions, at most 512 fit`);
-  for (const [no, raw, op, rest] of todo) at(no, () => {
+  for (const [no, raw, op, rest, names] of todo) at(no, () => {
     prog.code.push(encode(op, rest, names) >>> 0);
     prog.lines.push([no, raw]);
   });
-  for (const [no, where, vals] of later) at(no, () => {
+  for (const [no, where, vals, names] of later) at(no, () => {
     const base = Number(number(where, names));
     items(vals).forEach((v, i) => prog.data.set(base + i, fit(number(v, names), 16, "word")));
   });
@@ -424,5 +433,6 @@ export function listing(prog) {
   const hex = (v, n) => v.toString(16).padStart(n, "0");
   const data = [...prog.data].sort((a, b) => a[0] - b[0]);
   return prog.code.map((w) => `${hex(w, 8)}\n`).join("") +
-    data.map(([k, v]) => `@${hex(k, 3)} ${hex(v, 4)}\n`).join("");
+    data.map(([k, v]) => `@${hex(k, 3)} ${hex(v, 4)}\n`).join("") +
+    Object.values(prog.starts).map((v) => `>${hex(v, 3)}\n`).join("");
 }

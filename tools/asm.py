@@ -53,6 +53,7 @@ class Program:
         self.labels = {}
         self.names = {}
         self.lines = []
+        self.starts = {}
 
 
 def number(text, names):
@@ -329,32 +330,44 @@ def filters(cleans, names, at):
 
 
 def assemble(text, name="input", defs=None, first=0):
-    """a program whose first instruction lies at address first"""
+    """a program whose first instruction lies at address first, or several, each behind a line such as .program uart_tx"""
     prog = Program()
     prog.names = names = dict(defs or {})
     todo = []
     words = []
     cleans = []
+    scope = ""
     for no, raw in enumerate(text.splitlines(), 1):
         line = raw.split("#", 1)[0].strip()
         try:
             m = re.match(r"([A-Za-z_]\w*):(?!\s*(?:get|put))\s*(.*)", line)
             while m and not line.startswith("do "):
                 fresh(m[1], names)
-                names[m[1]] = prog.labels[m[1]] = first + len(todo)
+                names[m[1]] = prog.labels[scope + m[1]] = first + len(todo)
                 line = m[2]
                 m = re.match(r"([A-Za-z_]\w*):\s*(.*)", line)
             if not line:
                 continue
             op, _, rest = line.partition(" ")
-            if op == ".equ":
+            if op == ".program":
+                k = rest.strip()
+                if not re.fullmatch(r"[A-Za-z_]\w*", k):
+                    raise AsmError("write a name behind .program, such as .program uart_tx")
+                if k in prog.starts:
+                    raise AsmError(f"program {k} is already here, pick another name")
+                if not prog.starts:
+                    top = dict(names)       # names above hold in each program
+                todo += [(*line, names) for line in filters(cleans, names, first + len(todo))]
+                prog.starts[k] = prog.labels[k] = first + len(todo)
+                scope, names, cleans = k + ".", dict(top), []
+            elif op == ".equ":
                 k, _, v = rest.strip().partition(" ")
                 if k not in (defs or {}):
                     fresh(k, names)
                     names[k] = number(v, names)
             elif op == ".word":
                 at, _, vals = rest.strip().partition(" ")
-                words.append((no, raw, at, vals))
+                words.append((no, raw, at, vals, names))
             elif op == "clean":
                 a = split_args(rest)
                 if len(a) != 3 or not re.fullmatch("net[0-3] (uio?[0-7]|net[0-3])", " ".join(a[:2])) or a[2] in REGS:
@@ -362,21 +375,21 @@ def assemble(text, name="input", defs=None, first=0):
                 if a[0] in [c[2] for c in cleans]:
                     raise AsmError(f"{a[0]} already holds another wire")
                 cleans.append((no, raw, *a))
-                todo.append((no, raw, "spawn", f"_{a[0]}"))
+                todo.append((no, raw, "spawn", f"_{a[0]}", names))
             else:
-                todo.append((no, raw, op, rest.strip()))
+                todo.append((no, raw, op, rest.strip(), names))
         except AsmError as e:
             raise AsmError(f"{name} line {no}, {e}") from None
-    todo += filters(cleans, names, first + len(todo))
+    todo += [(*line, names) for line in filters(cleans, names, first + len(todo))]
     if first + len(todo) > 512:
         raise AsmError(f"{name} has {len(todo)} instructions, at most {512 - first} fit")
-    for no, raw, op, rest in todo:
+    for no, raw, op, rest, names in todo:
         try:
             prog.code.append(encode(op, rest, names))
             prog.lines.append((no, raw))
         except AsmError as e:
             raise AsmError(f"{name} line {no}, {e}") from None
-    for no, raw, at, vals in words:
+    for no, raw, at, vals, names in words:
         try:
             base = number(at, names)
             for i, v in enumerate(vals.replace(",", " ").split()):
@@ -386,16 +399,21 @@ def assemble(text, name="input", defs=None, first=0):
     return prog
 
 
+def listing(prog):
+    """what a host loads, words of code, then data as @address value, then a start of each program as >00a"""
+    out = "".join(f"{w:08x}\n" for w in prog.code)
+    out += "".join(f"@{k:03x} {v:04x}\n" for k, v in sorted(prog.data.items()))
+    return out + "".join(f">{at:03x}\n" for at in prog.starts.values())
+
+
 def main():
     if len(sys.argv) not in (2, 3):
         sys.exit("usage asm.py program.s [out.hex]")
     try:
         with open(sys.argv[1]) as f:
-            prog = assemble(f.read(), sys.argv[1])
+            out = listing(assemble(f.read(), sys.argv[1]))
     except (OSError, AsmError) as e:
         sys.exit(f"assembly stopped, {e}")
-    out = "".join(f"{w:08x}\n" for w in prog.code)
-    out += "".join(f"@{k:03x} {v:04x}\n" for k, v in sorted(prog.data.items()))
     if len(sys.argv) == 3:
         with open(sys.argv[2], "w") as f:
             f.write(out)
