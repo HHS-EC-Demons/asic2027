@@ -101,3 +101,58 @@ def takes(prog, text):
             spawns += 1
     t["threads"] = spawns + copies
     return t
+
+
+def clash(parts, placed, used):
+    """what two programs both want, and a change which helps"""
+    names = [name for name, *_ in parts]
+    words = [u["words"] | u["tables"] for u in used]
+
+    def swap(k, thing, ways, some):
+        """names a free wire or queue, and this one by what program k calls it before any change"""
+        busy = set().union(*(u[w] for u in used for w in ways)) | {n - 128 >> 4 for w in words for n in w if 128 <= n < 256}
+        own = next((a for a, b in parts[k][1].items() if b == thing), thing)
+        free = next((v for v in some if v not in busy and v != own), None)
+        kind = "queue" if isinstance(thing, int) else ""
+        return "and no other one is free" if free is None else f"write {kind}{own}={free} behind {names[k]}"
+
+    def move(k, n):
+        """names a constant which puts a word where it is"""
+        prog, text = placed[k][1:]
+        said = re.findall(r"\.word +([A-Z]\w*)|\[[^\]]*?\b([A-Z]\w*)", text)
+        here = {c: prog.names[c] for some in said for c in some if c and prog.names.get(c, n + 1) <= n}
+        return f"write {max(here, key=here.get)}= and a free word behind {names[k]}" if here else "so leave one of these out"
+
+    for k, b in enumerate(used):
+        for i, a in enumerate(used[:k]):
+            both = f"{names[i]} and {names[k]} both"
+            for w in sorted(a["drives"] & b["drives"]):
+                like = NETS if w in NETS else [v for v in WIRES if v[:-1] == w[:-1]]
+                return f"{both} drive {w}, {swap(k, w, ('drives', 'hears'), like)}"
+            for way, does in (("pushes", "push"), ("pulls", "pull")):
+                for q in sorted(a[way] & b[way]):
+                    return f"{both} {does} queue {q}, {swap(k, q, ('pushes', 'pulls'), range(8))}"
+            for n in sorted(a["words"] & b["words"]):
+                return f"{both} use data word {n}, {move(k, n)}"
+            if a["tape"] and b["tape"]:
+                return f"{both} record to tape, and a chip has only one"
+        for i in range(len(used)):
+            for n in sorted(words[i]) if i != k else ():
+                q = n - 128 >> 4
+                if q in b["pushes"] | b["pulls"]:
+                    return (f"{names[i]} uses data word {n}, which is memory of queue {q} of {names[k]}, " +
+                            swap(k, q, ("pushes", "pulls"), range(8)))
+                if 256 <= n < 480 and b["pages"]:
+                    return f"{names[i]} uses data word {n}, where {names[k]} may keep a private page, {move(i, n)}"
+    if sum(u["threads"] for u in used) > asm.SLOTS:
+        return f"these take up to {sum(u['threads'] for u in used)} threads and a chip has {asm.SLOTS}, so leave one program out"
+
+
+def join(parts, defs=None):
+    """programs with their addresses and what each takes, or an error which names a first clash"""
+    placed = place(parts, defs)
+    used = [takes(prog, text) for _, prog, text in placed]
+    wrong = clash(parts, placed, used)
+    if wrong:
+        raise asm.AsmError(wrong)
+    return placed, used
