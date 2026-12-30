@@ -20,6 +20,7 @@ __pycache__/
 board/build
 invented/obj/
 partners/obj/
+partners/cores/old_*.v
 partners/cores/sim_build/
 partners/cores/results.xml
 _opam/
