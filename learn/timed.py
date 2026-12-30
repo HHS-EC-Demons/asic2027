@@ -264,3 +264,76 @@ def marked(talk, u, part_of):
 def row_mark(part, start, window, wire):
     """clocks of a first mark"""
     return next(t for t, _ in window.wires[wire] if t > start) - start
+
+
+# ---- characters ----
+def characters(talk):
+    """a start bit, then bits and rest, all of one length"""
+    u, rest, best = talk.unit, talk.rest, None
+    for long in range(5, LONGEST + 1):
+        frames, links, wrong = [], 0, 0
+        for w in talk.roles.windows:
+            for d in talk.roles.data:
+                e = w.wires[d]
+                i, frame, last = 1, None, w.start
+                while i < len(e):
+                    if e[i][1] == rest:
+                        last, i = e[i][0], i + 1
+                        continue
+                    t = e[i][0]
+                    if t + long * u > w.end:
+                        frame = None
+                        break
+                    if frame and t - frame[2] < (long + 0.45) * u:
+                        links += 1
+                    else:
+                        if frame and frame[3]:
+                            frames.append((*frame, t))
+                        frame = [d, w, t, t - last > long * u or frame and frame[3], []]
+                    frame[2] = t
+                    levels, k = "", i
+                    for x in range(1, long):
+                        while k + 1 < len(e) and e[k + 1][0] <= t + (x + 0.5) * u:
+                            k += 1
+                        levels += "1" if e[k][1] == rest else "0"
+                    wrong += bool(frame[3]) and levels[-1] != "1"
+                    frame[4].append((t, levels))
+                    while k < len(e) and (e[k][0] <= t + (long - 0.5) * u or e[k][1] == rest):
+                        last = e[k][0] if e[k][1] == rest else last
+                        k += 1
+                    i = k
+                if frame and frame[3]:
+                    frames.append((*frame, w.end))
+        if wrong * 200 > sum(len(f[4]) for f in frames) or len(frames) < 4:
+            continue
+        if best is None or links > best[0]:
+            best = links, long, frames
+    if not best:
+        return
+    _, long, frames = best
+    every = [c for f in frames for _, c in f[4]]
+    stop = 1
+    while stop < 4 and all(c[-stop - 1] == "1" for c in every):
+        stop += 1
+    n = long - 1 - stop
+    for odd in (0, 1, None):
+        if n < 3 + (odd is not None) or odd is not None and any(c[:n].count("1") & 1 != odd for c in every):
+            continue
+        char = n - (odd is not None)
+        out = []
+        for d, w, _, _, chars, after in frames:
+            times, places = [], []
+            edges = iter(w.wires[d])
+            e = next(edges)
+            for i, (t, c) in enumerate(chars):      # every edge of a character tells how long a bit is
+                for x, (a, b) in enumerate(zip("10" + c, "0" + c)):
+                    if a != b:
+                        while e and e[0] < t + (x - 0.5) * u:
+                            e = next(edges, None)
+                        if e:
+                            times.append(e[0])
+                            places.append(i * long + x)
+            got = fit(times, places) or (chars[0][0], u, 0)
+            out.append(Frame(d, w, got[0], got[1], long * len(chars), "".join(c[:char] for _, c in chars), 0, after))
+        text = [f"uart {char} stop {stop}"] + ([f"parity  {'odd' if odd else 'even'}"] if odd is not None else [])
+        yield text, None, out
