@@ -19,11 +19,11 @@ Every protocol gets this same amount of talk, whatever its language is.
 | Recording | `learn/ear.s` notes each change of `uio0` to `uio3` with its time on our tape, and a host reads this tape through SPI while it fills |
 | Holes | our tape holds 512 changes, so on a fast line a host loses some and goes on in a next pause |
 
-Our learner is a process of its own. It gets words of this tape and nothing else, so no seed, number, rate, name of a wire or role. It knows [our language](describe.md) and how wide its parts may be.
+Our learner is a process of its own, which gets words of this tape and nothing else, so no seed, number, rate, role or name of a wire. All a learner has besides is [our language](describe.md) with a range for each part.
 
 ## How a language gets learned
 
-| Step | What tells it |
+| Step | Evidence |
 |---|---|
 | Wires | a clock has even steps, and a select wire frames all others with pauses of many lengths |
 | Unit and code | times between changes are whole units of a pulse, half a bit, a bit or a character |
@@ -31,14 +31,14 @@ Our learner is a process of its own. It gets words of this tape and nothing else
 | Turns | pauses, lengths, two clocks and how late a wire moves tell a request from its answer |
 | Count | a number in each request which goes with lengths of frames |
 | Check | two frames of one length differ by a multiple of a crc polynomial, and a sum needs right borders of fields |
-| Answer | each part is constant, follows from part of a request, or comes from memory if it repeats whenever some request bits repeat |
+| Answer | each part is constant, follows from part of a request, or comes from memory and repeats whenever some request bits repeat |
 | Choice | of all readings one which leaves fewest bits unexplained wins |
 
-At last our learner asks our compiler for both programs. Where a program would come late, it may take less clock error, a later answer or fewer words, but never less than it heard.
+At last our compiler writes both programs. Where a program would come late, our learner may take less clock error, a later answer or fewer words, but never less than was heard.
 
 ## What gets judged
 
-Our compiler turns these learned lines into two programs, and our Verilog takes an exam with each. Our chip first answers a model controller of a true protocol and then asks a model device of it, both from [our lottery](invented.md), with new random values and with clocks as before.
+Our compiler turns these learned lines into two programs, and our Verilog takes an exam with each. Our chip first answers a model controller of a true protocol and then sends requests to a model device, both from [our lottery](invented.md), with new random values and with clocks as before.
 
 | Exchange | What has to happen |
 |---|---|
@@ -53,7 +53,7 @@ A good exchange follows each of these last three.
 |---|---|
 | learned | our chip passes on both sides |
 | one side | our chip passes on one side |
-| wrong | it passes on none |
+| wrong | our chip passes on none |
 | gave up | our learner writes no description and says why |
 | stopped | our compiler names a limit for a true description too, whatever was learned |
 
@@ -66,7 +66,7 @@ Many descriptions fit one wire, so nobody compares them, and these rules keep an
 | Free fields | our controller sends new random bits wherever a learned description leaves a choice |
 | Memory | what a device keeps is no part of a language, so our chip gets equal words at places a learned description reads |
 | No place | a frame which only one of both descriptions can hold is wrong without a run |
-| Long counts | a highest count is what our learner expects from those it heard, as far as our compiler can go |
+| Long counts | our learner expects a highest count from all counts heard, as far as our compiler can go |
 
 ## Controls
 
@@ -84,10 +84,10 @@ A control which nobody notices stays in our table, and no verdict changes by it.
 
 Both strangers, our chip and all wires are simulated, so no noise, no gates and no real board had a part in this. Strangers of this draw come from our own generator, and we tuned our learner on practice protocols of this same generator, so a share of 1,000 counts for this family of languages and for no other. A learner which has to hear acknowledge bits within a frame, several kinds of request, block codes, whitening or several data wires side by side finds nothing, since [our language](describe.md) has no words for these.
 
-This talk is friendly to a learner. Values are random, so every field moves. In real traffic a field may hold one value for a whole day, and our learner would call this field a constant. A part nobody ever heard stays unknown as well, such as stuffing in a talk without a long run of equal bits, and a guess about it may fail in an exam.
+This talk is friendly to a learner. Values are random, so every field moves. In real traffic a field may hold one value for a whole day, and our learner would write this field as a constant. A part nobody ever heard stays unknown as well, such as stuffing in a talk without a long run of equal bits, and a guess about it may fail in an exam.
 
-Our tape ends a recording after 512 changes of a fast line, and a frame with far more never comes as a whole. Our learner names fields `place`, `got`, `fix` and `any`, since a wire tells how a field behaves and not what it means.
+Our tape ends a recording after 512 changes of a fast line, and a frame with far more never comes as a whole. Our learner names fields `place`, `got`, `fix` and `any`, since a wire tells how a field behaves and not what a field means.
 
 ## Who did this first
 
-[Chameleon](https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/main/docs/learning/README.md) learned 875 of 1,000 drawn protocols in simulation and 859 of another 1,000 on five FPGA boards, on one wire, in one direction and with no answers. Separate processes, an exam which looks at wires only and controls which have to fail come from there, and none of its code or text does.
+[Chameleon](https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/main/docs/learning/README.md) learned 875 of 1,000 drawn protocols in simulation and 859 of another 1,000 on five FPGA boards, on one wire, in one direction and with no answers. Separate processes, an exam which looks at wires only and controls which have to fail come from there, and no code or text does.
