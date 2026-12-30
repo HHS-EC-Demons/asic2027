@@ -10,7 +10,7 @@ from cocotb.triggers import FallingEdge, RisingEdge, Timer
 import eth
 import ping
 from chip import fresh, program
-from test_eth import CRASHES, SENDING, some, take
+from test_eth import CRASHES, SENDING, give, some, take
 
 MAC, IP = [2, 0, 0, 0, 0, 1], [10, 0, 0, 2]             # ours, in programs/eth.s
 FAR_MAC, FAR_IP = [2, 0, 0, 0, 0, 9], [10, 0, 0, 1]
@@ -119,8 +119,7 @@ async def both_send_at_once(dut):
     before = 0
     for i in range(8):
         ours, theirs = some(60 + 25 * i), some(150 - 10 * i, i)
-        await c.write(0, [lo | hi << 8 for lo, hi in zip(ours[::2], ours[1::2])])
-        await c.push(0, [len(ours)])
+        await give(c, ours)
         await Timer(9200 + 400 * i, "ns")       # our chip rests for 10.7 us before its first bit
         sent = cocotb.start_soon(port.send(theirs))
         assert await port.next(4000) == eth.packet(ours)
