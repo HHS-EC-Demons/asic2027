@@ -265,6 +265,16 @@ def links(ask, say, low):
             out.append(Link(i, src, most, "xor", "".join(str(int(cs[i + k] != qs[src + k])) for k in range(most))))
         i += max(most, 1)
     dark = [i for i in range(len(cs)) if not quiet[i] and not froms[i]]
+    if ask.may is not None and say.may is not None:
+        for k in out:                   # a parity bit tells where fields end, so constant bits next to a copy belong to it
+            x = k.to - max(p for p in say.may if p <= k.to)
+            y = min((p for p in say.may if p >= k.to + k.bits), default=k.to + k.bits) - k.to - k.bits
+            if not x + y or k.at - x not in ask.may or k.at + k.bits + y not in ask.may or k.at + k.bits + y > len(qs) or k.to + k.bits + y > len(cs):
+                continue
+            sides = [(i, k.at + i - k.to) for i in (*range(k.to - x, k.to), *range(k.to + k.bits, k.to + k.bits + y))]
+            if all(quiet[i] and qs[j] in (0, every) for i, j in sides):
+                k.to, k.at, k.bits = k.to - x, k.at - x, k.bits + x + y
+                k.add = "".join(str(int(cs[k.to + i] != qs[k.at + i])) if (i < x or i >= k.bits - y) else k.add[i - x] for i in range(k.bits))
     return out, dark, quiet
 
 
