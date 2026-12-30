@@ -1,6 +1,6 @@
 name: slow
 
-# how soon nine.s names slow uarts, and debug ports which talk only once
+# how soon nine.s names slow uarts and slow debug ports
 on:
   push:
     branches: [turned]
@@ -41,6 +41,7 @@ jobs:
         program: [now, adecd80b84628c0a17115589b4abb4302d5d8c72]
         tries:
           - jtag,swd --first 500 --count 40
+          - dense --count 8
           - steady,text --count 12
           - parts --count 12
     steps:

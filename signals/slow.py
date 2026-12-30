@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0
-"""how soon nine.s names traffic which gives it little to go by, slow uarts and debug ports which talk only once
+"""how soon nine.s names traffic which gives it little to go by, slow uarts and slow debug ports
 
 python3 signals/slow.py --kinds steady,text,parts --count 12 --out slow.csv
 python3 signals/slow.py --kinds jtag,swd --count 40 --program programs/nine.s
+python3 signals/slow.py --kinds dense --count 8
 python3 signals/slow.py --table slow*.csv
 """
 
@@ -26,8 +27,8 @@ import replay
 import traffic
 
 KINDS = {"steady": "random bytes without a rest", "text": "lines of text without a rest", "parts": "14 random bytes, then 0.3 s of rest",
-         "jtag": "one jtag session from rest", "swd": "one swd session from rest"}
-RATES = {"jtag": [4000, 1000, 500, 250], "swd": [4000, 1000, 500, 250]}     # kHz
+         "jtag": "one jtag session, then silence", "swd": "one swd session, then silence", "dense": "swd without a pause"}
+RATES = {"jtag": [4000, 1000, 500, 250], "swd": [4000, 1000, 500, 250], "dense": [800, 600, 500, 400, 300, 250, 200]}     # kHz
 BAUDS = [4800, 2400, 1200]
 MOST = 21                   # s until a uart counts as one without a name
 PART, REST = 14, .3         # bytes in a row, and s behind these
@@ -67,21 +68,33 @@ def uart(kind, baud, seed):
     return at, round(MOST * replay.CLK), readers.Answer("uart", {"data": 0}, baud, bool(turned)), [t - start for t in ends if t > start]
 
 
+class Steady(random.Random):
+    """random numbers of a session whose requests follow each other at once"""
+    def uniform(self, a, b):
+        return 0.0
+
+
 def port(kind, khz, seed, ms=40):
-    """one session of a debug port soon after our chip begins, which reads an id once, and then silence"""
+    """a session of a debug port soon after our chip begins, and words of an id which this session reads first"""
     r = random.Random(f"short{kind}{seed}")
-    where = dict(zip(traffic.KINDS[kind], r.sample(range(4), 4)))
-    how = cases.settings(kind, r) | {"half": 500000 // khz}
-    w, _ = cases.piece(kind, r, how)
+    plain = "jtag" if kind == "jtag" else "swd"
+    where = dict(zip(traffic.KINDS[plain], r.sample(range(4), 4)))
+    how = cases.settings(plain, r) | {"half": 500000 // khz}
+    if kind == "dense":
+        w, said = traffic.swd(Steady(seed), how["half"], more=60)
+        begins = 197e3 + seed % 8 * 12.8e3
+    else:
+        w, said = cases.piece(kind, r, how)
+        begins = (40 + seed % 7 * 40) * 1e3
     wave = traffic.Wires()
-    begins = (40 + seed % 7 * 40) * 1e3
     wave.log, wave.t = [(0.0, w.log[0][1])] + [(begins + t, change) for t, change in w.log], ms * 1e6
     at, end, _ = cases.levels(wave, where, r, 0, 0)
-    return at, end, cases.truth(kind, where, how)[0], []
+    ident = said[0] if kind == "jtag" else said[0][3]
+    return at, end, cases.truth(plain, where, how)[0], [ident & 0xFFFF, ident >> 16]
 
 
-def named(args, sent, at, end):
-    """two words of a name with a clock each, where our simulator stops"""
+def begun(args, sent, at, end, count):
+    """first words with a clock each, where our simulator stops"""
     with tempfile.TemporaryDirectory() as tmp:
         pathlib.Path(tmp, "frames").write_text(sent)
         pathlib.Path(tmp, "changes").write_bytes(numpy.array(at, "<u4").tobytes())
@@ -95,7 +108,7 @@ def named(args, sent, at, end):
                     break
                 clock, word = line.split()
                 words.append((int(clock), int(word, 16)))
-                if len(words) == 2:
+                if len(words) == count:
                     break
             run.kill()
             run.wait()
@@ -104,14 +117,17 @@ def named(args, sent, at, end):
 
 def one(job):
     args, kind, rate, seed = job
-    at, end, truth, ends = (port if kind in RATES else uart)(kind, rate, seed)
+    debug = kind in RATES
+    at, end, truth, more = (port if debug else uart)(kind, rate, seed)
     reader = readers.READERS["nine"]
-    words = named(args, replay.frames(reader, args.program), at, end)
+    words = begun(args, replay.frames(reader, args.program), at, end, 2 + debug * (2 if kind == "jtag" else 3))
     answer, _ = reader.read([w for _, w in words])
     took = words[1][0] if answer else end
-    return {"kind": kind, "rate": rate, "seed": seed, "start": "rest" if kind in RATES or seed % 2 == 0 else "mid traffic",
-            "verdict": "undecided" if not answer else "right" if readers.same(truth, answer) else "wrong",
-            "ms": round(took / replay.CLK * 1e3, 3), "bytes": sum(t < took for t in ends) if ends else "",
+    verdict = "undecided" if not answer else "right" if readers.same(truth, answer) else "wrong"
+    return {"kind": kind, "rate": rate, "seed": seed, "start": "mid traffic" if seed % 2 and not debug else "rest",
+            "verdict": verdict, "ms": round(took / replay.CLK * 1e3, 3),
+            "bytes": "" if debug else sum(t < took for t in more),
+            "id": ["no", "yes"][verdict == "right" and [w for _, w in words[-2:]] == more] if debug else "",
             "truth": readers.told([truth]), "answer": readers.told([answer]) if answer else ""}
 
 
@@ -126,8 +142,9 @@ def table(rows):
         ms, sent = [float(r["ms"]) for r in right], [int(r["bytes"]) for r in right if r["bytes"] != ""]
         lines.append([KINDS[kind], f"{rate:,} {'kHz' if kind in RATES else 'baud'}", n["right"], n["undecided"], n["wrong"],
                       *([f"{f(ms):,.3g} ms" for f in (statistics.median, max)] if ms else ["", ""]),
-                      *([f"{f(sent):.0f}" for f in (statistics.median, max)] if sent else ["", ""])])
-    replay.grid(["traffic", "rate", "right", "no name", "wrong", "middle time", "longest time", "middle bytes", "most bytes"], lines)
+                      *([f"{f(sent):.0f}" for f in (statistics.median, max)] if sent else ["", ""]),
+                      sum(r["id"] == "yes" for r in rs) if kind in RATES else ""])
+    replay.grid(["traffic", "rate", "right", "no name", "wrong", "middle time", "longest time", "middle bytes", "most bytes", "first id told"], lines)
 
 
 def main():
