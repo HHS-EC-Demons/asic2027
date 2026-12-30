@@ -85,6 +85,9 @@ LAST = [
     ("stop spares slot 13", "core.v", "h_stop ? h_wdata[N-1:0]", "h_stop ? h_wdata[N-1:0] & 16'hdfff"),
     ("slot 13 never gets a turn", "core.v", "want[i] = elig[i] &", "want[i] = elig[i] & (i != 13) &"),
     ("held up fork of slot 13 forgotten", "core.v", "held <= alive & (", "held <= alive & 16'hdfff & ("),
+    ("lone thread in slot 13 not told", "family.v", "solo[t] = ~|same[t]", "solo[t] = ~|same[t] & (t != 13)"),
+    ("stranger joins family of slot 13", "family.v", "if (alive[t]) used", "if (alive[t] & (t != 13)) used"),
+    ("copy in slot 13 gets no registers", "core.v", "m_copy ? fill[g] :", "m_copy ? fill[g] & (g != 13) :"),
 ]
 
 # these need more clocks than a search covers, so only induction gets there
@@ -130,11 +133,12 @@ def each(pool, bugs):
     return missed
 
 
+part, parts = map(int, (sys.argv[1:] or ["1/1"])[0].split("/"))
 with ThreadPoolExecutor(2) as pool:                 # 14 slots need more memory
-    missed = each(pool, LAST)
+    missed = each(pool, LAST[part - 1::parts])
 with ThreadPoolExecutor(os.cpu_count()) as pool:
     clean = pool.submit(run, "hunt")
-    missed += each(pool, BUGS)
+    missed += each(pool, BUGS[part - 1::parts])
     out, why = clean.result()
 if "DONE (PASS" not in out:
     sys.exit(f"a search without a bug did not pass, so rows above prove nothing, {why}")
