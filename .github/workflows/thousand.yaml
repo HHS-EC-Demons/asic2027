@@ -28,8 +28,8 @@ permissions:
 
 env:
   GH_TOKEN: ${{ github.token }}
-  FROZEN: 52648146039         # a run of circuit.yaml which packed our frozen file
-  SUM: 62c4e6604962992d986cd3cb73467516d0b6e96b92c685ace5a6e8f2aca66980
+  FROZEN: 52657206900         # a run of circuit.yaml which packed our frozen file
+  SUM: 675455769d65f37059a3e5647d7be0406461ffbed16112647da37b7dca53bd0d
   OLD: 52615115342            # a run of this workflow which played our old 1,000
 
 jobs:
