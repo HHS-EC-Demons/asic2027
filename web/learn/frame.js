@@ -668,3 +668,80 @@ function built(ask, say, span, low, step, odd, check, more, look, reads, echo) {
   out.bare = !span && !ask.check && !same && 3 < unknown && unknown <= frames - 8;
   return out;
 }
+
+// columns which others tell, so a rule is missing
+function twins(ask, span) {
+  const { rows, head } = ask, seen = new Set(), every = filled(rows.length), cols = columns(rows, head), still = stills(cols, rows.length);
+  const free = cols.filter((_, j) => !still[j] && !(span && span.a <= j && j < span.b)), few = free.length ** 2 * 16 > every; // so few frames make some columns alike by chance
+  let n = 0;
+  for (const c of few ? [] : free) {
+    n += seen.has(c);
+    seen.add(c).add(c ^ every);
+  }
+  if (span) {
+    n += cols.slice(span.a, span.b).some((c) => seen.has(c));
+    if (few && rows.length > 7) { // a bit next to a count which goes with one of its bits belongs to it
+      const near = [span.a - 1, span.b].filter((j) => j >= 0 && j < head).map((j) => cols[j]);
+      n += near.some((x) => cols.slice(span.a, span.b).some((c, i) => !still[span.a + i] && (x === c || x === (c ^ every))));
+    }
+  }
+  if (ask.each && rows.length > 9) {
+    const full = range(0, rows.length).filter((e) => ask.values[e]);
+    for (const t of [0, -1]) n += full.length > 9 && new Set(full.map((e) => ask.words(e).at(t))).size === 1; // a word which never changes is none
+  }
+  if (free.length + 8 > rows.length) return n;
+  const basis = [every]; // more frames than columns, so sums of others tell a rule as well
+  for (let c of free) {
+    for (const x of basis) if ((c ^ x) < c) c ^= x;
+    if (c) basis.push(c);
+  }
+  return max(n, free.length + 1 - basis.length);
+}
+
+function line(check, init, low) {
+  if (check instanceof Crc) {
+    const { bits: k, xor } = check, last = low === check.turned ? xor : parseInt([...xor.toString(2).padStart(k, "0")].reverse().join(""), 2);
+    return `crc ${k} poly ${hex(check.g & (1 << k) - 1)}${check.init ? ` init ${hex(check.init)}` : ""}${xor ? ` xor ${hex(last)}` : ""}`
+      + (low === check.swapped ? "" : " refin") + (low === check.turned ? "" : " refout");
+  }
+  let end = check.minus ? " negate" : "";
+  if (check.minus && init) [init, end] = [init - 1, ` xor ${hex((1 << check.bits) - 1)}`]; // one less with each bit turned is equal, and quicker on our chip
+  return `${check.kind} ${check.bits}${init ? ` init ${hex(init)}` : ""}${end}`;
+}
+
+// how an answer follows from its request
+function answered(ask, say, low, step, span, apart = false) {
+  let [look, dark] = links(ask, say);
+  if (dark.length) dark = added(ask, say, low, look, dark, new Set(span ? range(span.a, span.b) : []), apart, step);
+  const echo = say.each ? echoed(ask, say, low) : null, more = say.each > 0 && !echo;
+  if (!dark.length && !more) return [look, null, echo];
+  let reads = recalled(ask, say, low, dark, more, step);
+  const inside = (i) => i >= reads.at && i < reads.at + reads.size;
+  const copies = look.filter((x) => x.kind === "xor" && inside(x.at) && inside(x.at + x.bits - 1)).flatMap((x) => range(x.to, x.to + x.bits));
+  if (copies.length && dark.length) { // few places, so a bit of a word goes with a bit of its place by chance
+    for (let ends; (ends = [min(...dark) - 1, max(...dark) + 1].filter((i) => copies.includes(i))).length;) dark = sorted(new Set([...dark, ...ends]));
+    reads = recalled(ask, say, low, dark, more, step);
+  }
+  const end = reads.to + reads.times * reads.bits, keep = [];
+  for (const x of look) { // a copy inside words of memory is chance
+    for (const [a, b] of [[x.to, min(x.to + x.bits, reads.to)], [max(x.to, end), x.to + x.bits]]) {
+      if (a < b) keep.push(new x.constructor(a, x.at + a - x.to, b - a, x.kind, x.kind === "xor" ? x.add.slice(a - x.to, b - x.to) : x.add));
+    }
+  }
+  if (dark.some((i) => i < reads.to || i >= end)) throw new Unknown(ORPHAN);
+  return [keep, reads, echo];
+}
+
+// repeated words of a request come back, returns xor or sum and a number
+function echoed(ask, say, low) {
+  const w = say.each;
+  if (ask.each !== w) return null;
+  const pairs = range(0, ask.rows.length).flatMap((e) => {
+    const said = say.words(e);
+    return ask.words(e).map((x, i) => [number(x, low), number(said[i], low)]);
+  });
+  if (!pairs.length) return null;
+  const turned = ([x, y]) => (x ^ y) >>> 0, more = ([x, y]) => y - x & (1 << w) - 1;
+  if (pairs.every((p) => turned(p) === turned(pairs[0]))) return ["xor", turned(pairs[0])];
+  return w <= 16 && pairs.every((p) => more(p) === more(pairs[0])) ? ["sum", more(pairs[0])] : null;
+}
