@@ -136,7 +136,7 @@ Shared words 0 to 127 are free, 128 to 255 hold queues, 256 to 479 hold private 
 
 | Instruction | Effect |
 |---|---|
-| `fork 8` | become 8 copies, `x` holds 0 to 7, `late` is clear in new ones, blocks until 7 slots are free and a burst ends |
+| `fork 8` | become 8 copies, 14 at most, `x` holds 0 to 7, `late` is clear in new ones, blocks until 7 slots are free and a burst ends |
 | `spawn a` | start an unrelated thread at `a` with `x` 1 and a copy of all else but `late` and pending pin changes, blocks until a slot is free and a burst ends |
 | `claim x == 5` | also `!=` `<` `>=` `set` `clear` |
 | `fail` | a claim nothing can meet |
@@ -157,7 +157,7 @@ Copies that are not alone keep pin changes pending, and block on `push`, `pull`,
 
 `rewind 8` returns to a marked moment and plays from there at 8 clocks per clock until play reaches real time. It takes powers of 2 up to 128. It fails without a marked moment or after 511 changes have overwritten one, and play then stays where it was. Time since a thread's last event goes on over a jump, so a program fires `now` first to count from there. A `rewind` moves tape time of every thread.
 
-Threads in `mode tape` count tape time and should listen on `tape0` to `tape3`. Tape time stops whenever such a thread runs no burst, holds an unread word of a stream, or blocks on a full queue, then plays at its last `rewind` speed, 8 at reset, until play reaches real time. Tape time goes on while a thread blocks at `solo`, at `pull`, or at a `fork` for lack of free slots, and stops counting 131071 clocks after a last change. So a program in `mode tape` sees each input edge however long it computes, and a guess made late sees exactly what an early guess saw. A mark set by such a thread is a moment in tape time. An overdue event leaves `late` clear in `mode tape`, a thread counts 65280 clocks since its last event, and `now` stays real time.
+Threads in `mode tape` count tape time and should listen on `tape0` to `tape3`. Tape time stops whenever such a thread runs no burst, holds an unread word of a stream, or blocks on a full queue, then plays at its last `rewind` speed, 8 at reset, until play reaches real time. Tape time goes on while a thread blocks at `solo`, at `pull`, or at a `fork` for lack of free slots, and stops counting 131071 clocks after a last change. So a program in `mode tape` sees each input edge however long it computes, and a guess made late sees exactly what an early guess saw. For more guesses than slots, a handler may `rewind` and `fork` a next round, as `identify.s` does for 124 guesses. A mark set by such a thread is a moment in tape time. An overdue event leaves `late` clear in `mode tape`, a thread counts 65280 clocks since its last event, and `now` stays real time.
 
 Pin changes stay pending and `pin` blocks until play reaches real time, but queues work at once. Play more than 511 changes behind loses input and sets a flag in host status. Each change and each step of play needs a clock of one memory, so play rests while recorded wires change on every clock.
 
