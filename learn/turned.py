@@ -429,7 +429,7 @@ SEEN = {}               # polynomials of some frames, also of these read from th
 
 def crcs(sides, step, deep):
     """polynomials worth a try"""
-    key = step, deep, *(tuple((int(r, 2) ^ int(s.rows[0], 2), len(r)) for r in s.rows) if len(set(map(len, s.rows))) == 1 else tuple(s.rows) for s in sides)
+    key = step, deep, *(tuple(int(r, 2) ^ int(s.rows[0], 2) for r in s.rows) if len(set(map(len, s.rows))) == 1 else tuple(s.rows) for s in sides)
     if key not in SEEN:
         SEEN[key] = Again(polynomials(sides, step, deep))
     return SEEN[key]
