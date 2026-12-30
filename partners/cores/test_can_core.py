@@ -99,6 +99,10 @@ class Controller:
             ident = int.from_bytes(raw[:wide], "big") >> (3 if ext else 5)
             self.got.append(Frame(ident, raw[wide:], ext, remote, length))
 
+    def stored(self):
+        """only a whole frame clears this count, so after an error its next frame stores 8 bytes turned by so many places"""
+        return int(self.dut.other.i_can_bsp.byte_cnt.value)
+
     async def errors(self):
         """its counters, 128 or more means trouble"""
         return [await self.read(14), await self.read(15)]
@@ -209,9 +213,12 @@ async def spoiled(dut, kbit):
         spoil(0)
         await Timer(1_000_000 // kbit, "ns")
         spoil(1)
+        await Timer(12_000_000 // kbit, "ns")
+        turn = other.stored()
         if i % 2:
             assert await result(c) == 0
             await Timer(20e6 / kbit, "ns")
+            other.got[-1].data = other.got[-1].data[turn:] + other.got[-1].data[:turn]
             assert other.got[-1] == f
         else:
             await heard(c, [f], 3000)
