@@ -53,7 +53,7 @@ Save this as `test/test_letter.py`, install what our [tour](tour.md) says and ru
 | `await c.push(0, [65])` `await c.drain(1, 2)` | write a queue, or wait for 2 words from one, where a word takes about 4 us |
 | `(await c.status())["late"]` | one bit for each slot with a late event |
 | `out = trace_uo(c, 0)` `out.pulses(1)` | start and length of each high pulse in us, from `test/pulse.py` |
-| `Line(c, 3)` | also from there, a wire with a pull up on `uio3`, without which our chip does not hear what this chip drives |
+| `Line(c, 3)` | also from there, a wire with a pull up on `uio3`, for a pad which our chip both drives and reads |
 
 ## A first guess
 
@@ -108,7 +108,7 @@ Each instruction is in [isa.md](isa.md).
 
 ## Traps
 
-- A delay counts from our last event, so begin a burst after a wait with `now`. Our first `hx711.s` had none, and after 20 us without an event our chip sent eight pulses without rest to catch up
+- A delay counts from our last event, so begin a burst after a wait with `now`. Our first `hx711.s` had none and read eight zeros before a first bit, since our chip sent pulses without rest to catch up on 20 us
 - A wire which only a resistor pulls up rises slowly, and a pad then sees short pulses beside its edges, so give such a wire a `clean` line and listen on its net, 4 clocks for I2C and 12 for 1-Wire. Both `swim` programs have no time for this at high speed, and `i2c_ctrl`, `i2c_multi` and `iec` drive and watch a wire in one burst, so these five listen to raw wires
 - Data words hold random bits after power on, and `y`, `z`, `p`, `q` and `h` old values after a start, so set each one before its first use
 - Read `io` before a next word arrives, since `io` holds one word
