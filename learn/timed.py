@@ -258,10 +258,12 @@ def marked(talk, u, part_of):
         return None
     head, mark, both = [], 0, 0
     if lead:
-        both = sum(x for x, _ in leads) / len(leads)
-        mark = round(sum(x for _, x in leads) / len(leads))
-        head = [f"lead    {mark} {round(both - mark)}"]
-    if part_of > 1 and all(n % part_of == 0 for n in (*sum(kinds, ()), mark, round(both - mark), stop)):
+        both, mark = (sum(x) / len(leads) for x in zip(*leads))
+        if max(abs(both - round(both)), abs(mark - round(mark))) > 0.2:
+            return None                     # a mean is precise, so a unit is smaller
+        mark = round(mark)
+        head = [f"lead    {mark} {round(both) - mark}"]
+    if part_of > 1 and all(n % part_of == 0 for n in (*sum(kinds, ()), mark, round(both), stop)):
         return None
     tail = f" stop {stop}" if stop else ""
     (a, b), (c, d) = kinds
