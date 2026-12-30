@@ -179,6 +179,16 @@ Linux darkens all lights as this driver loads, and once more after a new brightn
 
 We had played neither check beside a model of its driver before this run. Now [`drivers.py`](../board/sim/drivers.py) holds both models, written after sources of Linux 6.12, and there our older script fails with equal messages while our repaired one passes.
 
+### Rules of our seventh run
+
+We push these rules before this run, to publish its log whatever comes out. All rules, all programs and our bitstream stay as in our sixth run, and only three places of our script change.
+
+| Place | Change |
+|---|---|
+| `linux-lights` | empties our chip's queue until nothing comes for 0.3 s before a first picture, and wants no further word for 0.1 s after each picture |
+| `linux-knob` | takes a size of Linux' events from its own Python, and reads events while a knob turns |
+| start of our log | says whether this Python has 32 or 64 bits |
+
 ## Hidden devices on a real FPGA
 
 `lottery` plays devices of our [larger blind test](signals.md#larger-blind-test) into our chip on a real FPGA, and compares each answer with a simulation of equal levels and equal delays. We fixed these rules before any run of this check on hardware.
