@@ -5,6 +5,7 @@
 a row is a frame as a text of 0 and 1 in order of time, its last bits are its check
 """
 
+from copy import copy
 from functools import lru_cache
 from itertools import islice
 
@@ -86,6 +87,17 @@ class Crc:
 
     def fits(self, row):
         return self.left(row) == times(self.init, power(len(row) - self.bits, self.g), self.g) ^ self.xor
+
+    def alike(self, n):
+        """copies with a simple first value or a simple last xor, which tell the same for n bits of data"""
+        full, out = (1 << self.bits) - 1, []
+        left = times(self.init, power(n, self.g), self.g) ^ self.xor
+        for simple in (0, full):
+            for init, xor in ((simple, left ^ times(simple, power(n, self.g), self.g)), (times(left ^ simple, power(-n, self.g), self.g), simple)):
+                one = copy(self)
+                one.init, one.xor = init, xor
+                out.append(one)
+        return out
 
 
 def lefts(crc, rows):
@@ -346,7 +358,7 @@ def fitting(rows, k, cuts, start, word, low, kinds):
 def upright(rows, n):
     """first n columns of frames, a first value may turn all bits of one"""
     every, out = (1 << len(rows)) - 1, []
-    for bits in islice(zip(*rows), n):
+    for bits in islice(zip(*rows), max(n, 0)):
         v = int("".join(bits), 2)
         out.append(v ^ every if v & 1 else v)
     return out

@@ -29,6 +29,7 @@ class Found:
         self.proof = 0                  # bits which would fit by chance if its check was wrong
         self.bare = False               # requests hold no check for sure, so answers will hardly have one
         self.price = 0                  # how odd its words are, if these have a parity bit
+        self.crc = None                 # a crc and how many bits of data all requests have, None if these are of more than one length
         self.apart = False              # would a check of both directions need two numbers to start with
         self.half = False               # have only requests a sum, whose last bits may have looked like rest
         self.lone = False               # is only one bit of a check in answers alone ever new, as a last edge may look like this
@@ -63,6 +64,11 @@ class Found:
     @property
     def rank(self):
         return self.free, 0.1 if self.lone else -self.checks * (0.1 if self.turns else 1)
+
+    @property
+    def alike(self):
+        """checks which tell the same for all requests"""
+        return [self.check, *(line(c, c.init, self.low) for c in (self.crc[0].alike(self.crc[1]) if self.crc else ()))]
 
     def shorter(self, step):
         """a copy with fewer fields, None if there is none, as parity bits and some checks tell where fields end"""
@@ -658,6 +664,8 @@ def built(ask, say, span, low, step, odd, check, more, look, reads, echo):
     out = Found(send, reply, text, odd, low, more, free + new, bool(ask.check) + bool(say and say.check), same)
     out.heard, out.new = span.heard if span else (0, None), new
     if check:
+        if isinstance(check, Crc) and ask.check and len(set(map(len, ask.rows))) == 1:
+            out.crc = copy(check), len(ask.rows[0]) - check.bits
         have = [s for s in (ask, say) if s and s.check]
         out.proof = turned.proof(check, have) if not sums else k * (sum(len(set(s.rows)) for s in have) - 2 * len(check.cuts) - 1)
         out.lone = sums and have == [say] and sum(len({r[j - k] for r in say.rows}) > 1 for j in range(k)) == 1
