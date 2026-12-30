@@ -22,6 +22,7 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 | Low speed USB and 10BASE-T Ethernet on chip | a keyboard, a host, and a node which answers ping and sends again after a crash | source, gates |
 | An SPI flash with answers prepared before a command ends | 11.49 MHz, against 7.21 MHz with our best single thread and 2.84 MHz with one which waits for a whole command | source, gates with all wire delays |
 | A proof for any program and a run of any length, with all 14 threads | a copy with rivals never reaches a pin | proof |
+| 1,902 mistakes planted in our source, one symbol at a time | 1,746 change something anybody can read, and a test or a proof catches each of these, `docs/faults.csv` | source, proof |
 | Our chip written a second time, in Hardcaml | proven equal to our Verilog and to our finished gates, for any input and from any state, `docs/hardcaml.md` | proof |
 | Tiny Tapeout flow and precheck | pass at 60 MHz with 14 threads | layout |
 
