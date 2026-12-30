@@ -182,16 +182,24 @@ def proved(side, crc, cuts, word):
     return n * crc.bits - CUT * ends >= PROOF
 
 
-def spread(side):
+def spread(*sides):
     """in how many ways frames of one length differ, each tests a crc once"""
-    first, basis = {}, []
-    for r in side.rows:
-        v = int(r, 2) ^ int(first.setdefault(len(r), r), 2)
-        for x in basis:
-            v = min(v, v ^ x)
-        if v:
-            basis.append(v)
+    basis = []
+    for side in sides:
+        first = {}
+        for r in side.rows:
+            v = int(r, 2) ^ int(first.setdefault(len(r), r), 2)
+            for x in basis:
+                v = min(v, v ^ x)
+            if v:
+                basis.append(v)
     return len(basis)
+
+
+def proof(crc, sides):
+    """bits which would have to fit by chance if this crc was wrong, a rare polynomial has to be told first"""
+    rare = crc.g ^ 1 << crc.bits not in KNOWN.get(crc.bits, ())
+    return (spread(*sides) - rare) * crc.bits
 
 
 def cuts_for(side, crc, step, flat):
