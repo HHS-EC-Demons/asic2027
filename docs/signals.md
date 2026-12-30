@@ -420,6 +420,25 @@ All 8 wrong names say uart turned around. Our chip had a right wire and a right 
 
 Of 131 without a name 47 hold too little, 13 run at a rate or with a word length nine.s does not try, 45 change over 511 times before a right round comes, 8 send such long spi frames that two of these do not fit on our tape, and for 7 slow uarts a right round comes too seldom. 11 are left with other reasons, such as an spi clock of 33 MHz.
 
+### Second public lottery
+
+Our program changed after a first blind test, so a second lottery draws cases nobody has played. We pushed these rules before this lottery drew a number, and we publish a first result, whatever comes out.
+
+| Part | Fixed before |
+|---|---|
+| Chip | `src` at commit 6501428 |
+| Program | `programs/nine.s` at commit a9a14c1 |
+| Generator and judge | `signals` at commit 82242b6 |
+| Lottery | [drand](https://drand.love) quicknet, round 35290012, due December 30, 2026, 23:30:00 UTC |
+| Seeds | first eight hex digits of `randomness` in this round are a first seed, and 239 next ones follow |
+| Cases | 10,560, which are 240 seeds for each of nine protocols and for two more kinds of uart, from rest and in mid traffic, with still and with noisy free wires |
+
+These two kinds send lines of text, or bytes in which two neighbour bits stay 0 and 1, and one in three of these streams never pauses, because just such traffic also reads upside down. Such a wave lasts as long as 1,500 bytes do, but at least 40 ms. All else is as in our [larger blind test](#larger-blind-test), and one command starts this.
+
+```
+gh workflow run blind.yaml -f first=round35290012 -f count=240 -f kinds=uart,spi,i2c,usb,eth,jtag,swd,ps2,can,text,pairs
+```
+
 ## Traffic of our own tests
 
 Tests of our library hold traffic of every other protocol we have a program for, so wires of each test go to uio0 to uio3 in a random order, again and again for 40 ms, and only our nine protocols should get a name.
