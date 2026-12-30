@@ -230,6 +230,7 @@ whole:  mov h, z                # tells a name, then goes on at z from our mark
 
 usb:    mov q, 20               # half a bit
         ld p, [QUIET]
+        shr p, 4                # 9 bits of silence in mid traffic
         do 1 { high: }
 apart:  mode tape
         mov p, 40
@@ -445,13 +446,12 @@ key:    do 1 { high: ; fall: is0 }
         dec z, key
         jal z, whole
 typed:  ld p, [QUIET]
-        do 1 { high: ; fall: is0 }
+keys:   do 1 { high: ; fall: is0 }
         mov p, 3300
-        st p, [QUIET]
         do 8 { fall: get }
         push 1, io
         do 2 { fall: }
-        jmp typed
+        jmp keys
 
 i2c:    mov y, 8                # eight answered bytes, or an end once bytes and ends add up to 3
 seek:   ld pins, [my+1]         # in is scl, ck is sda
