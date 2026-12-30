@@ -155,3 +155,98 @@ export function* pulses(talk) {
     return;
   }
 }
+
+function marked(talk, u, partOf) {
+  const rows = []; // clock, mark and space of each wire of each window
+  for (const w of talk.roles.windows) {
+    for (const d of talk.roles.data) {
+      const e = w.wires[d], first = e.length > 1 && e[1][1] !== talk.rest ? 1 : 2;
+      const row = range(first, e.length - 1, 2).map((i) => [e[i][0], e[i + 1][0], i + 2 < e.length ? e[i + 2][0] : null]);
+      rows.push([d, w, row, e.length > first && (e.length - first) % 2 > 0]);
+    }
+  }
+  const all = rows.flatMap((r) => r[2]), pair = ([a, b, c]) => `${round((b - a) / u)} ${round((c - b) / u)}`, close = ([, b, c]) => c - b < 12.5 * u;
+  const read = (key) => key.split(" ").map(Number);
+  const pairs = tally(all.filter((x) => x[2] && close(x)).map(pair));
+  if (pairs.size < 2) return null;
+  const kinds = sorted(common(pairs, 2).map(([key]) => read(key)));
+  const near = (clocks, n) => abs(clocks / u - n) <= 0.3 + 0.035 * n + 1.5 / u;
+  const like = ([a, b, c], kind) => near(b - a, kind[0]) && near(c - b, kind[1]);
+  const usual = (x) => kinds.some((k) => like(x, k));
+
+  const longest = max(...kinds.map((k) => k[1])) + 1.5, odd = all.filter((x) => x[2] && !usual(x));
+  const rests = odd.filter(([, b, c]) => c - b > longest * u).length, short = odd.length - rests, others = tally(odd.filter(close).map(pair));
+  let lead = null;
+  if (others.size) {
+    const first = read(common(others, 1)[0][0]);
+    const alike = sum([...others].map(([key, n]) => (read(key).every((k, i) => near(k * u, first[i])) ? n : 0)));
+    if (alike > 0.4 * rests) lead = first;
+  }
+  // is this a pause, an answer may come sooner than a longest space of a bit ends
+  const rest = (x) => x[2] - x[1] > longest * u || short <= rests && !usual(x);
+
+  const frames = [], ends = [];
+  let broken = 0, plain = 0, far = 0;
+  for (const [d, w, row, cut] of rows) {
+    const heads = row.map((x) => Boolean(x[2] && lead && like(x, lead)));
+    const starts = range(0, row.length).filter((i) => (lead ? heads[i] && !heads[i + 1] : i && rest(row[i - 1])));
+    starts.forEach((i, k) => {
+      const j = starts[k + 1] ?? row.length, part = row.slice(i + Boolean(lead), j);
+      if (j === row.length && (cut || !part.length || w.end - part.at(-1)[1] < longest * u)) return;
+      const bits = part.slice(0, -1).map((x) => {
+        const fits = [0, 1].filter((n) => like(x, kinds[n]));
+        return fits.length === 1 ? fits[0] : "?";
+      }).join("");
+      if (bits.includes("?")) {
+        broken++;
+        return;
+      }
+      const x = part.at(-1), [a, b, c] = x;
+      far += (c || w.end) - b > longest * u;
+      plain += Boolean(c) && usual(x);
+      ends.push(round((b - a) / u));
+      frames.push([d, w, row[i][0], part, bits, c || w.end]);
+    });
+  }
+  if (!frames.length || 3 * frames.length < rests - rows.length || 4 * broken > frames.length || 2 * plain > frames.length || 3 * far < frames.length) return null;
+  const marks = kinds.map((k) => k[0]), many = tally(ends), ones = marks.map((m) => many.get(m) ?? 0);
+  let stop = common(many, 1)[0][0];
+  if (marks[0] !== marks[1] && (ones[0] && ones[1] && ones[0] + ones[1] === frames.length || stop === max(...marks))) stop = 0; // a last mark as long as a longer one is a bit
+  const out = [], leads = [];
+  for (const [d, w, start, part, some, after] of frames) {
+    const places = [], times = [], [a, b] = part.at(-1);
+    let bits = some, at = 0;
+    [...bits].forEach((bit, i) => {
+      places.push(at, at + kinds[bit][0]);
+      times.push(part[i][0], part[i][1]);
+      at += kinds[bit][0] + kinds[bit][1];
+    });
+    if (stop) {
+      if (!near(b - a, stop) || !bits) continue;
+      places.push(at, at + stop);
+      at += stop;
+    } else {
+      const bit = [0, 1].filter((n) => near(b - a, marks[n]));
+      if (bit.length !== 1) continue;
+      bits += bit[0];
+      places.push(at, at + marks[bit[0]]);
+      at += kinds[bit[0]][0] + kinds[bit[0]][1];
+    }
+    const got = fit([...times, a, b], places);
+    if (!got || got[2] > 2 * STRAY) continue;
+    if (lead) leads.push([(part[0][0] - start) / got[1], rowMark(start, w, d) / got[1]]);
+    out.push(new Frame(d, w, start, got[1], round((got[0] - start) / got[1]) + at, bits, 0, after));
+  }
+  if (out.length < 0.8 * frames.length) return null;
+  const head = [];
+  let mark = 0, both = 0;
+  if (lead) {
+    [both, mark] = [0, 1].map((k) => sum(leads.map((x) => x[k])) / leads.length);
+    if (max(abs(both - round(both)), abs(mark - round(mark))) > 0.2) return null; // a mean is precise, so a unit is smaller
+    mark = round(mark);
+    head.push(`lead    ${mark} ${round(both) - mark}`);
+  }
+  if (partOf > 1 && [...kinds.flat(), mark, round(both), stop].every((n) => n % partOf === 0)) return null;
+  const tail = stop ? ` stop ${stop}` : "", [zero, one] = kinds.map((k) => k.join(" "));
+  return [[`pulse ${zero} ${one}${tail}`, ...head], [`pulse ${one} ${zero}${tail}`, ...head], out];
+}
