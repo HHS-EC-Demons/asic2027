@@ -129,3 +129,134 @@ function shorten(cuts, a, b, flips = "") {
   }
   for (const p of cuts.low ? range(a + size, b, size) : range(b - size, a, -size)) cuts.at.add(p);
 }
+
+// fields of both frames, echo tells how repeated words of an answer follow these of a request
+export class Plan {
+  constructor(ask, say, low, step, count, links, reads, echo, weights, k) {
+    Object.assign(this, { ask, say, low, links, reads, echo, count });
+    const still = moving(ask).map((x) => !x), same = say && quiet(say);
+    for (const link of links) { // what may change in a request may change in its copy
+      if (link.kind === "xor") for (let t = 0; t < link.bits; t++) same[link.to + t] &&= still[link.at + t];
+    }
+    const q = this.q = new Cuts(ask, low, step, weights[0], k, still), a = this.a = say && new Cuts(say, low, step, weights[1], k, same);
+    if (count) q.keep(count.a, count.b);
+    if (reads) { // a place is low bits of a number, what stands above does not count
+      q.at.add(low ? reads.at : reads.at + reads.size);
+      q.solid.push([reads.at, reads.at + reads.size]);
+      if (reads.size < PLACES) q.at.add(low ? reads.at + reads.size : reads.at);
+      this.remembered();
+      a.at.add(reads.to).add(reads.to + reads.times * reads.bits);
+    }
+    for (const link of links) if (link.kind === "sum") this.lower(link);
+    for (const link of links) {
+      if (link.kind === "sum") {
+        q.keep(link.at, link.at + link.bits);
+        a.keep(link.to, link.to + link.bits);
+      } else a.at.add(link.to).add(link.to + link.bits);
+    }
+    if (say) this.join();
+    this.fit();
+  }
+
+  // nothing cuts words of memory
+  remembered() {
+    const { to, times, bits } = this.reads;
+    this.a.at = new Set([...this.a.at].filter((p) => p <= to || p >= to + times * bits));
+  }
+
+  // zeros at a low end of what is added leave lowest bits as these were, but all belong to one number
+  lower(link) {
+    const { low } = this;
+    for (;;) {
+      let [at, to] = low ? [link.at, link.to] : [link.at + link.bits, link.to + link.bits];
+      if (this.q.allows(at) && this.a.allows(to)) return;
+      if (low) [at, to] = [at - 1, to - 1];
+      const other = this.links.find((x) => x.to <= to && to < x.to + x.bits && x.at - x.to === at - to && (x.kind === "xor" ? x.add[to - x.to] === "0" : x.spare));
+      if (!other || link.bits === PIECE) throw new Unknown("a number of an answer starts at a place where no field starts");
+      other.bits--;
+      if (other.kind === "sum") other.spare--; // its highest bit, as no carry got there
+      else other.add = low ? other.add.slice(0, -1) : other.add.slice(1);
+      if (low) [link.at, link.to] = [at, to];
+      else [other.at, other.to] = [other.at + 1, other.to + 1];
+      link.bits++;
+      link.add *= 2;
+    }
+  }
+
+  join() {
+    join(this.q, this.a, this.links);
+    if (this.reads) this.remembered();
+    if (this.q.broken() || this.a.broken()) throw new Unknown("two rules cut one number at two places");
+  }
+
+  // no field is longer than our language allows, and long ones fall into parts of one size
+  fit() {
+    const { q, a: says, reads } = this, source = new Map();
+    for (const link of this.links) if (link.kind === "xor") for (let t = 0; t < link.bits; t++) source.set(link.at + t, link.add[t]);
+    for (const [a, b] of q.spans()) {
+      if (b - a <= PIECE || q.whole(a, b) || q.side.may) continue;
+      const flips = range(a, b).map((p) => source.get(p) ?? "").join("");
+      shorten(q, a, b, flips.length === b - a ? flips : "");
+    }
+    if (!this.say) return;
+    this.join();
+    for (const [a, b] of says.spans()) {
+      const memory = reads && reads.to <= a && a < reads.to + reads.times * reads.bits;
+      const solid = q.side.may && this.links.some((k) => k.to < b && a < k.to + k.bits); // a copy of a field nobody may cut
+      if (b - a > PIECE && !memory && !solid && !says.whole(a, b) && !says.side.may) shorten(says, a, b);
+    }
+    this.join();
+  }
+
+  // ---- names ----
+  // both frames as lists of fields
+  items() {
+    const { q, count, reads, low } = this, { rows, each } = this.ask, ask = [], names = new Map();
+    let n = 0, fixed = 0;
+    for (const [a, b] of q.spans()) {
+      let item;
+      if (count && a === count.a) item = new Item("count", b - a, "", { value: `${count.low}..${count.high}` });
+      else if (q.still.slice(a, b).every(Boolean)) item = new Item(`fix${++fixed}`, b - a, "", { value: number(rows[0].slice(a, b), low) });
+      else if (reads && a <= reads.at && reads.at < b) item = new Item("place", b - a);
+      else item = new Item(`any${++n}`, b - a);
+      item.span = [a, b];
+      names.set(`${a} ${b}`, item.name);
+      ask.push(item);
+    }
+    if (each) ask.push(new Item("word", each, this.times()));
+    return this.say ? [ask, this.answers(names, fixed)] : [ask, []];
+  }
+
+  times(more = 0) {
+    if (!this.count) return `*${more}`;
+    const add = more + this.count.add;
+    return add ? `*count${signed(add)}` : "*count";
+  }
+
+  answers(names, fixed) {
+    const say = [], { rows, each } = this.say, { low, reads: r } = this, whole = r && each > 0;
+    for (const [a, b] of this.a.spans()) {
+      if (r && a === r.to) {
+        if (!whole) say.push(new Item("got", r.bits, r.times > 1 ? `*${r.times}` : "", { src: "memory[place]", span: [a, b] }));
+        continue;
+      }
+      if (this.a.still.slice(a, b).every(Boolean)) {
+        say.push(new Item(`fix${++fixed}`, b - a, "", { value: number(rows[0].slice(a, b), low), span: [a, b] }));
+        continue;
+      }
+      const link = first(this.links, (k) => k.to <= a && b <= k.to + k.bits), at = link.at + a - link.to, key = `${at} ${at + b - a}`;
+      if (!names.has(key)) throw new Error("a copy of no field");
+      const name = names.get(key), used = new Set(say.map((i) => i.name));
+      const x = link.kind === "sum" ? link.add : number(link.add.slice(a - link.to, b - link.to), low);
+      let one = name;
+      for (let n = 2; used.has(one); n++) one = `${name}x${n}`;
+      say.push(new Item(one, b - a, "", { src: x ? name + (link.kind === "sum" ? "+" : "^") + x : name, span: [a, b] }));
+    }
+    if (whole) say.push(new Item("got", r.bits, this.times(r.times), { src: "memory[place]" }));
+    else if (each) {
+      const [kind, x] = this.echo;
+      say.push(new Item("word", each, this.times(), { src: "word" + (x ? (kind === "xor" ? "^" : "+") + x : "") }));
+    }
+    return say;
+  }
+}
