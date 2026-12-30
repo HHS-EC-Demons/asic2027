@@ -76,7 +76,7 @@ def with_clock(roles):
         if best:
             two = True in best and (False not in best or likelier(*best[True], *best[False]))
             one = best[two]
-            if one[1].sure or one[1].done and not (two and one[3] < -2):
+            if one[1].sure or one[1].proven or one[1].done and not (two and one[3] < -2):
                 break
     if not best:
         raise why or Unknown("no request and answer fit")
