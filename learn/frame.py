@@ -192,10 +192,16 @@ def early(says, count, odd, low, ones):
     return [k for _, k in sorted(got)[:3]]
 
 
+def one_answer(asks, says):
+    """does the same request always get the same answer"""
+    first = {}
+    return not says or all(first.setdefault(q, a) == a for q, a in zip(asks, says))
+
+
 def explain(asks, says, *how, **more):
     """`explained` without exchanges heard again and again, as these tell nothing new"""
-    seen, keep, first = Counter(), [], {}
-    if says and any(first.setdefault(q, a) != a for q, a in zip(asks, says)):
+    seen, keep = Counter(), []
+    if not one_answer(asks, says):
         raise Unknown("the same request gets more than one answer")
     for i, pair in enumerate(zip(asks, says or asks)):
         seen[pair] += 1
