@@ -6,6 +6,8 @@ a row is a frame, a text of 0 and 1 in order of time, without a lead and without
 a column is one place of all frames, a number whose bit e stands for frame e
 """
 
+from functools import lru_cache
+from itertools import islice
 from math import log2
 
 WIDE = 32               # most bits of a field
@@ -23,13 +25,13 @@ def number(bits, low):
 
 
 def columns(rows, n):
-    out = [0] * n
-    for e, row in enumerate(rows):
-        bit = 1 << e
-        for i in range(n):
-            if row[i] == "1":
-                out[i] |= bit
-    return out
+    return list(kept(tuple(rows), n)) if rows else [0] * n
+
+
+@lru_cache(512)
+def kept(rows, n):
+    """columns of frames, as many rules look at the same ones"""
+    return [int("".join(bits), 2) for bits in islice(zip(*rows[::-1]), n)]
 
 
 def moving(side):
