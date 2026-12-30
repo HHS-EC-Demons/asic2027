@@ -680,6 +680,8 @@ def device(m):
     if s.select:
         chip, high = m.wired("tape", "select"), s.select[0]
         m.op("guard off")
+        if s.reply:                 # select may have cut an answer short, and then our chip still drives its wire
+            m.op(f"pin {m.wired('uio', 'back' if 'back' in s.wires else 'data')}, off")
         m.wire(ck=chip)
         m.mode("inv_ck" if high else "", "tape")
         m.set("p", 4)
