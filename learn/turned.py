@@ -68,6 +68,7 @@ class Flat:
         self.side, self.step, self.cols = side, step, columns(side.rows, side.base)
         self.every = (1 << len(side.rows)) - 1
         self.basis = [(-1, 1, self.every, 0)]           # place of a column, its lowest bit, a sum and which columns this is
+        self.twins = {}                                 # columns which move with one in front of these only, as bits of a count from 1 to 2 do
         self.clear = 0                                  # up to this place all columns differ enough to tell what each does
         for i, c in enumerate(self.cols):
             by = 1 << i
@@ -79,8 +80,12 @@ class Flat:
                         c, by = c ^ v, by ^ made
                 if c:
                     self.basis.append((i, c & -c, c, by))
-                elif self.clear > i:
-                    self.clear = i
+                    continue
+                one = (by ^ 1 << i).bit_length() - 1
+                if by.bit_count() == 2 and one not in self.twins:
+                    self.twins[one] = i
+                else:
+                    self.clear = min(self.clear, i)
 
     def made(self, t, start):
         """columns in front of a place which add up to t, or None"""
@@ -123,7 +128,7 @@ class Flat:
                     break
             else:
                 moved = {i: sum((by >> i & 1) << b for b, by in enumerate(got)) for i in range(start) if cols[i] not in (0, self.every)}
-                cuts = cut_by(ups, moved, 0, start, long, self.step)
+                cuts = cut_by(ups, moved, 0, start, long, self.step, self.twins)
                 if cuts is not None:
                     return cuts, word
         return None
@@ -161,12 +166,22 @@ def moves(side, crc, start, word):
     return got and ({i: sum((by >> j & 1) << b for b, by in enumerate(got)) for j, i in enumerate(names)}, counts)
 
 
-def cut_by(ups, moved, first, last, long, step):
-    """cuts bits from first to last into fewest fields which suit all bits that move, a check stands at place `long`"""
-    best = {first: (0, ())}
+def cut_by(ups, moved, first, last, long, step, twins={}):
+    """cuts bits from first to last into fewest fields which suit all bits that move, a check stands at place `long`
+
+    `twins` holds bits which move together with another, so only what both add up to is known"""
+    best, late = {first: (0, ())}, {j: i for i, j in twins.items() if i in moved and j < last}
+
+    def adds(i, a, b):
+        """what a bit adds to a check if a field from a to b holds this bit"""
+        w = ups[long - b + i - a]
+        if i in twins and twins[i] in late:
+            return w ^ ups[long - b + twins[i] - a] if a <= twins[i] < b else None
+        return w
+
     for b in range(first + step, last + 1, step):
         for a in range(max(first, b - WIDE), b, step):
-            if a in best and all(moved[i] == ups[long - b + i - a] for i in range(a, b) if i in moved):
+            if a in best and all((a <= late[i]) if i in late else moved[i] == adds(i, a, b) for i in range(a, b) if i in moved):
                 inside = sum(i in moved for i in range(a, b))
                 cost = best[a][0] + (1 if inside in (0, b - a) else 5)      # a field which moves has no still bits
                 if b not in best or cost < best[b][0]:
