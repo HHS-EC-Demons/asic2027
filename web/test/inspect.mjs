@@ -1,4 +1,4 @@
-// touches every kind of part on our board with a mouse, fingers and keys, then goes down into our chip and up again
+// opens on our chip, touches every kind of part in there and on our board with a mouse, fingers and keys, then goes down into our layout and up again
 import { INSIDE, KINDS, THINGS } from "../things.js";
 import { end, fault, home, launch, measure, open, shoot, start } from "./site.mjs";
 
@@ -56,12 +56,19 @@ async function visit(browser, name, width, height, phone) {
   };
   const press = (at) => (phone ? page.touchscreen.tap(...at) : page.mouse.click(...at)), now = () => page.evaluate(look);
   const first = await now();
-  check(first.at === "board" && !first.lid, `starts at ${first.at} with a lid at ${first.lid}`);
-  words(first, "board");
+  check(first.at === "chip" && first.lid === 1, `starts at ${first.at} with a lid at ${first.lid}`);
   await shoot(page, `inspect-${name}-home`, false);
+  await page.click("#back");
+  const whole = await now();
+  check(whole.at === "board" && !whole.lid, `goes to ${whole.at} with a lid at ${whole.lid}, not to our whole board`);
+  words(whole, "board");
+  await shoot(page, `inspect-${name}-board`, false);
+  await page.click("#next");
+  check((await now()).kind === "chip", "has no way back to our chip");
+  await page.click("#back");
 
   // our chip opens below a hand, then one button goes through all it holds and through a part of each other kind
-  await press(first.middle);
+  await press(whole.middle);
   for (const [i, kind] of KINDS.entries()) {
     if (i) await page.click("#next");
     const at = await now(), inner = INSIDE[kind];
@@ -81,6 +88,9 @@ async function visit(browser, name, width, height, phone) {
     check(at.said === says(INSIDE[kind] ?? THINGS[kind], kind), `says "${at.said}" for ${kind}`);
   }
   await page.keyboard.press("Escape");
+  const out = await now();
+  check(out.at === "chip" && out.said === says(THINGS.chip), `goes from legs to ${out.at} with "${out.said}", not to our open chip`);
+  await page.keyboard.press("Escape");
   check((await now()).at === "board", "stays at our chip after Escape");
 
   if (phone) {
@@ -92,7 +102,7 @@ async function visit(browser, name, width, height, phone) {
     check(Math.abs((await now()).zoom - 0.5) < 0.02, "does not come closer with two fingers");
   } else {
     // a part below a mouse comes up, a wheel comes closer to it and a pull turns our board
-    await page.mouse.move(...first.spots.memory);
+    await page.mouse.move(...whole.spots.memory);
     const over = await now();
     check(over.over === "memory", `marks ${over.over} below a mouse, not memory`);
     await page.mouse.wheel(0, -500);
@@ -151,7 +161,7 @@ async function visit(browser, name, width, height, phone) {
   await page.close();
 }
 
-// with motion a ripple runs through all parts, a part comes up, our lid leaves and all of it lands again
+// with motion our page goes to our open chip, on our whole board a ripple runs through all parts, a part comes up, our lid leaves and all of it lands again
 async function move(browser) {
   const page = await open(browser, 640, 400, { quiet }), check = (good, text) => good || fault(`moving page ${text}`);
   await page.goto(`${home}chip/`);
@@ -164,6 +174,7 @@ async function move(browser) {
     const { bench } = document.getElementById("scene"), run = (seconds, see = () => 0) => {
       let most = 0;
       for (let t = 0; t < seconds; t += 1 / 30) {
+        bench.spread += 1 / 30;
         bench.look(1 / 30);
         bench.act(1 / 30);
         most = Math.max(most, see());
@@ -172,15 +183,22 @@ async function move(browser) {
     };
     cancelAnimationFrame(bench.next);
     bench.next = 1;
-    bench.spread = 2; // our whole board is lit
+    bench.spread = 0; // our board is dark, and nobody touches it
     bench.calm = false;
+    Object.assign(bench, { pose: null, hasty: false });
+    run(1);
+    const far = bench.far;
+    run(1.6);
+    const start = { far, near: bench.far, lid: bench.lid, name: bench.words[bench.set][0].mesh.visible };
+    bench.leave();
     const title = run(1, () => Number(bench.title[0].mesh.visible)), wave = run(8, () => Math.max(...bench.things.map((thing) => thing.wave ?? 0)));
     bench.pick("memory");
     const [memory] = [bench.one], up = run(2, () => memory.rise.at), name = bench.words[bench.set][0].mesh.visible, shut = bench.lid;
     bench.pick("chip");
     run(2);
-    return { title, wave, up, name, shut, lid: bench.lid, left: memory.rise.at };
+    return { start, title, wave, up, name, shut, lid: bench.lid, left: memory.rise.at };
   });
+  check(got.start.far > 25 && got.start.near < 20 && got.start.lid === 1 && got.start.name, `goes from ${got.start.far.toFixed(1)} to ${got.start.near.toFixed(1)} with a lid at ${got.start.lid} and a name ${got.start.name}`);
   check(got.title, "never says what to do");
   check(got.wave > 0.9, `has a ripple only ${got.wave} high`);
   check(got.up > 0.99 && got.name, `lifts a part to ${got.up} with its name ${got.name}`);
