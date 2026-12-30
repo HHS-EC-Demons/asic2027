@@ -23,6 +23,7 @@ class Found:
         self.over = 0, 0                # how many bits which look like rest follow a request and an answer
         self.most = None                # a highest count heard
         self.new = 0                    # bits of memory which were heard once
+        self.price = 0                  # how odd its words are, if these have a parity bit
 
     @property
     def rank(self):
@@ -147,7 +148,7 @@ def zeros(asks, count, before):
 def front(asks, says, count, odd, low, before, least, spare):
     """how many bits of a lead belong to a first word, so all words have a right parity bit, None if this cannot be
 
-    also how many bits follow frames which never change, as these may look like rest"""
+    also how many bits follow frames which never change, as these may look like rest, and a price of all words"""
     sides = []
     for i, rows in enumerate((asks, says)):
         fill, room = spare[2 * i:2 * i + 2]
@@ -165,7 +166,7 @@ def front(asks, says, count, odd, low, before, least, spare):
             cost = sum(c for _, c in got)
             if best is None or cost < best[0]:
                 best = cost, n, (*[k for k, _ in got], 0)[:2]
-    return best and best[1:]
+    return best and (*best[1:], best[0])
 
 
 def early(says, count, odd, low, ones):
@@ -206,20 +207,20 @@ def explained(asks, says, low, step=1, ones=0, words=True, level=0, room=None, b
         bits = before(n) if n else ""
         return [rows and [bits + r + fill * k for r in rows] for rows, fill, k in zip((asks, says), spare[::2], over)]
 
-    tries = [(None, 0, least, 0, *longer(least))]
+    tries = [(None, 0, 0, least, 0, *longer(least))]
     for odd in (0, 1) if words else ():
         some = [front(asks, None if ones else says, count, odd, low, before, n, spare) for n in {0: 1, least: 1}]
-        for n, over in dict.fromkeys(x for x in (some[::-1] if short else some) if x):
+        for n, over, cost in dict.fromkeys(x for x in (some[::-1] if short else some) if x):
             for k in early(says, count, odd, low, ones):
                 rows = longer(n, over)
                 if k:
                     rows = rows[0], ["1" * k + a for a in rows[1]]
                 ends = {x for r in rows if r and varied(r) for x in tails(r, odd)}
-                tries += [(odd, x, n, k, *rows) for x in [0] + sorted(ends, reverse=True)]
+                tries += [(odd, x, cost, n, k, *rows) for x in [0] + sorted(ends, reverse=True)]
     need = sum(bool(rows) and varied(rows) for rows in (asks, says))
     left = iter(range(ALL))
     for most in (1, 40):                # constant bits may be cut into words in more than one way
-        for odd, tail, back, more, *rows in tries:
+        for odd, tail, cost, back, more, *rows in tries:
             if most > 1 and not tail:
                 continue
             try:
@@ -234,7 +235,7 @@ def explained(asks, says, low, step=1, ones=0, words=True, level=0, room=None, b
                     found.moved += more
                     if best is None or found.rank < best.rank:
                         best = found
-                        best.back = back
+                        best.back, best.price = back, cost
                         best.over = tuple(len(r[0]) - len(t[0]) - back - k + n if r else 0 for r, t, k, n in zip(rows, (asks, says), (0, more), found.over))
                     if found.checks == need and not found.loose:
                         break
