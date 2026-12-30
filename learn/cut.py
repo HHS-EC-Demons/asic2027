@@ -309,6 +309,83 @@ def grouped(send, reply):
     return [*send[:at], word, *send[at + n:]], reply
 
 
+def asked(item):
+    """which field of a request comes back in an answer, and what is done with it"""
+    m = re.fullmatch(r"(\w+?)(?:([+^])(\d+))?", item.src)
+    return (m[1], m[2] or "^", int(m[3] or 0)) if m else ("", "^", 0)
+
+
+def done(parts, x, y, low):
+    """what is done with all bits from x to y as one number, None if no single xor or sum does this"""
+    add, turned = None, ""
+    for a, b, kind, value in parts:
+        if b <= x or a >= y:
+            continue
+        if kind == "+":
+            if add is not None or a < x or b > y or (b < y if low else a > x):     # what it carries has to end here
+                return None
+            add, value = value << (a - x if low else y - b), 0
+        bits = f"{value:0{b - a}b}"
+        turned += (bits[::-1] if low else bits)[max(x - a, 0):y - a]
+    if add is None:
+        return "^", number(turned, low)
+    return None if "1" in turned else ("+", add)
+
+
+def packed(send, reply, low, step, k):
+    """same frames with many of these bits in one repeated word, as short programs need few fields, None if nothing repeats
+
+    a sum cuts each field into pieces of k bits, 0 if no check depends on this"""
+    best, names, said = None, [i.name for i in send], [asked(i) for i in reply]
+    if any(i.times for i in send):
+        return joined(send, reply, names, said)
+    ends, runs = [0], []
+    for n, i in enumerate(send):
+        ends.append(ends[-1] + i.bits)
+        if i.name.startswith("any"):
+            runs += [(m, n + 1) for m in range(n - 1, -1, -1) if all(x.startswith("any") for x in names[m:n])]
+    for first, last in runs:
+        x, y = ends[first], ends[last]
+        at = [j for j, (name, _, _) in enumerate(said) if name in names[first:last]]
+        if at and ([said[j][0] for j in at] != names[first:last] or at[-1] - at[0] + 1 != len(at) or any(reply[j].times for j in at)):
+            continue
+        parts = [(ends[first + n], ends[first + n + 1], *said[j][1:]) for n, j in enumerate(at)]
+        low_ends = {(a + j if low else b - 1 - j) for a, b in zip(ends[first:last], ends[first + 1:]) for j in range(0, b - a, k)} if k else None
+        for w in range(max(step, 3), min(WIDE, (y - x) // 2) + 1):
+            if (y - x) % w or w % step or k and {(a + j if low else a + w - 1 - j) for a in range(x, y, w) for j in range(0, w, k)} != low_ends:
+                continue
+            how = {done(parts, a, a + w, low) for a in range(x, y, w)}
+            if len(how) == 1 and None not in how:
+                rank = len(send) - (last - first), w > PIECE, -w
+                if best is None or rank < best[0]:
+                    best = rank, first, last, at, w, f"*{(y - x) // w}", *how
+    if not best:
+        return None
+    _, first, last, at, w, times, (kind, value) = best
+    word = Item("word", w, times, src="word" + (f"{kind}{value}" if value else ""))
+    return [*send[:first], Item("word", w, times), *send[last:]], [*reply[:at[0]], word, *reply[at[-1] + 1:]] if at else reply
+
+
+def joined(send, reply, names, said):
+    """a field in front of repeated words which is one of these"""
+    n = next(j for j, i in enumerate(send) if i.times)
+    word, one = send[n], send[n - 1]
+    if not n or not one.name.startswith("any") or one.bits != word.bits:
+        return None
+    at = [j for j, (name, _, _) in enumerate(said) if name == one.name]
+    also = [j for j, (name, _, _) in enumerate(said) if name == "word"]
+    if len(at) != len(also) or at and (len(at) > 1 or at[0] + 1 != also[0] or said[at[0]][1:] != said[also[0]][1:]):
+        return None
+
+    def more(item):
+        head, add = re.fullmatch(r"(\*(?:count)?)([+-]?\d+)?", item.times).groups()
+        new = int(add or 0) + 1
+        times = f"{head}{new:+d}" if "count" in head and new else head if "count" in head else f"{head}{new}"
+        return Item(item.name, item.bits, times, src=item.src)
+
+    return [*send[:n - 1], more(word), *send[n + 1:]], [*reply[:at[0]], more(reply[also[0]]), *reply[also[0] + 1:]] if at else reply
+
+
 def spans(items, side, e):
     """first and last place of each number in frame e"""
     out, at = [], 0
