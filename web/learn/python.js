@@ -78,3 +78,48 @@ export const most = (list, key = own) => least(list, key, -1);
 export const copy = (one) => Object.assign(Object.create(Object.getPrototypeOf(one)), one);
 
 export const same = (a, b) => (Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((v, i) => same(v, b[i])) : a === b);
+
+// how many of a sorted list stand in front of v, or also those equal to v
+export function bisect(list, v, right = true, key = own) {
+  let a = 0, b = list.length;
+  while (a < b) {
+    const mid = a + b >> 1, x = key(list[mid]);
+    if (right ? x <= v : x < v) a = mid + 1;
+    else b = mid;
+  }
+  return a;
+}
+
+// how often each comes, in order of first ones, and most common ones first
+export function tally(list) {
+  const out = new Map();
+  for (const v of list) out.set(v, (out.get(v) ?? 0) + 1);
+  return out;
+}
+export const common = (counts, n) => [...counts].sort((a, b) => b[1] - a[1]).slice(0, n);
+
+// ---- ways to pick ----
+export const product = (...lists) => lists.reduce((out, list) => out.flatMap((some) => list.map((v) => [...some, v])), [[]]);
+
+export function* combinations(list, n, from = 0) {
+  if (!n) yield [];
+  else for (let i = from; i <= list.length - n; i++) for (const more of combinations(list, n - 1, i + 1)) yield [list[i], ...more];
+}
+
+// ---- big numbers, a column of bits holds one bit of each frame ----
+export const full = (n) => (1n << BigInt(n)) - 1n;
+
+export function size(v) {
+  if (typeof v === "number") return v < 2 ** 32 ? 32 - Math.clz32(v) : v.toString(2).length;
+  const text = v.toString(16);
+  return text === "0" ? 0 : 4 * text.length - Math.clz32(parseInt(text[0], 16)) + 28;
+}
+
+// how many bits are set
+export function ones(v) {
+  let n = 0;
+  if (typeof v === "number") for (; v; v &= v - 1) n++;
+  else for (const c of v.toString(2)) n += c === "1";
+  return n;
+}
+
