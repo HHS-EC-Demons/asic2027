@@ -72,3 +72,33 @@ async function sigrok(data) {
   out.end = n / rate;
   return out;
 }
+
+// ---- value change dump ----
+function vcd(text) {
+  const from = text.indexOf("$enddefinitions"), head = text.slice(0, from), ids = new Map(), names = [];
+  const [, count = 1, unit = "ns"] = /\$timescale\s+(\d+)\s*([munpf]?s)\s+\$end/.exec(head) ?? [];
+  for (const [, id, name] of head.matchAll(/\$var\s+\w+\s+1\s+(\S+)\s+(.+?)\s+\$end/g)) {
+    if (!ids.has(id) && names.length < WIDE) ids.set(id, names.push(name) - 1);
+  }
+  const out = new Capture(names), words = /\S+/g;
+  let time = 0, level = 0, set = false, note = false;
+  const put = (value, id) => {
+    if (!ids.has(id)) return;
+    const bit = 1 << ids.get(id);
+    set = true;
+    level = value === "0" ? level & ~bit : level | bit; // a wire nobody drives rests high
+  };
+  words.lastIndex = from + 15;
+  for (let m = words.exec(text); m; m = words.exec(text)) {
+    const word = m[0], first = word[0];
+    if (first === "$") note = word === "$comment";
+    else if (note) continue;
+    else if (first === "#") {
+      if (set && !out.add(time, level)) return out;
+      time = word.slice(1) * count * TIMES[unit];
+    } else if (/[bBrR]/.test(first)) put(word.slice(1), words.exec(text)?.[0]);
+    else put(first, word.slice(1));
+  }
+  out.add(time, level);
+  return out;
+}
