@@ -30,9 +30,7 @@ async def beside_busy_threads(dut, name):
     at = await start_all(c, next(p for p in PROGRAMS if p[0] == name))
     await Timer(20, "us")
     own = bin((await c.status())["alive"]).count("1")
-    spin = asm.assemble("halt\n" * at + "spin: jmp spin\n", "spin", {})
-    spin.code = spin.code[at:]
-    await c.load(spin, at)
+    await c.load(asm.assemble("spin: jmp spin", "spin", first=at), at)
     for _ in range(asm.SLOTS - own):
         await c.go(at)
     assert (await c.status())["alive"] == (1 << asm.SLOTS) - 1
