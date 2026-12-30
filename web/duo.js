@@ -104,6 +104,7 @@ function* host(sim, { prog, todo }, got, ready) {
   const words = [...todo.q], queues = [...new Set([...told(prog.code), ...todo.read])];
   let to = 0, until = 0; // queue of our last words, and a clock before which no more go in
   for (;;) {
+    got.left = words.filter(([q]) => q === 0).length;
     const now = (yield* sim.frame(8, { read: 4 }))[3]; // a bit for each queue with words in it, then one for each with room
     let still = true;
     if (words[0]?.[0] === "wait") {
@@ -118,18 +119,21 @@ function* host(sim, { prog, todo }, got, ready) {
     for (const q of queues) {
       if (!(now >> q & 1)) continue;
       still = false;
-      for (let v; (v = yield* sim.pull(q)) !== null;) got.words.push([q, v]);
+      for (let v; (v = yield* sim.pull(q)) !== null;) got.words.push([q, v, sim.clock]);
     }
     if (still) yield 300;
   }
 }
 
 // ---- both chips and all wires between them ----
+// each change of a trace holds a clock, pins of chip A and of chip B with a last 8 bits for uio pins which drive, a level of each wire,
+// and on which wires chip A and on which chip B speaks
+export const CHANGE = 6;
 class Bench {
   constructor(cores, wires, got) {
     this.sims = cores.map((core) => new Sim(core));
     for (const sim of this.sims) sim.live = true;
-    Object.assign(this, { nets: wires, got, was: [], due: Infinity, trace: [], last: [] });
+    Object.assign(this, { nets: wires, got, was: [], due: Infinity, trace: [], last: [], said: [] });
     this.join();
   }
 
@@ -142,10 +146,15 @@ class Bench {
     if (outs[0] === was[0] && outs[1] === was[1] && a.levels === was[2] && up === was[3] && clock < this.due) return;
     if (b) this.wire(outs);
     this.was = [...outs, a.levels, up];
-    const [one, two] = [a, b].map((sim) => (sim ? sim.seen() & 255 | sim.outputs() << 8 | sim.levels >> 8 << 14 : 0));
-    if (one === this.last[0] && two === this.last[1]) return;
-    this.last = [one, two];
-    this.trace.push(clock, one, two);
+    const pins = [a, b].map((sim, i) => (sim ? sim.seen() & 255 | sim.outputs() << 8 | sim.levels >> 8 << 14 | (outs[i] >> 16 & 255) << ALL : 0));
+    if (!b) { // each pin of one chip alone is a wire, where a device speaks if our chip does not
+      const level = pins[0] & (1 << ALL) - 1, mine = outs[0] >> 16 & 255 | 63 << 8;
+      this.said = [level, mine, ~(level | mine) & 255 | 31 << 14];
+    }
+    const now = [...pins, ...this.said];
+    if (now.every((v, i) => v === this.last[i])) return;
+    this.last = now;
+    this.trace.push(clock, ...now);
   }
 
   // gives each wire one level, and each pin which listens gets this level
@@ -158,19 +167,28 @@ class Bench {
     };
     const enabled = (net, p) => net.gate === null || p % ALL < 8 || drives((p < ALL ? 0 : ALL) + 8 + net.gate) === Number(net.how[0] === "+");
     this.due = Infinity;
-    for (const net of this.nets) {
+    this.said = [0, 0, 0];
+    for (const [k, net] of this.nets.entries()) {
       const all = net.pins.map((p) => (enabled(net, p) ? drives(p) : null)), light = net.how.startsWith("light"), wins = Number(light || net.how === "low");
       const rest = net.pull === null ? 1 - wins : Number(outs.some((out) => out >> net.pull & 1));
       let level = all.includes(wins) ? wins : all.includes(1 - wins) ? 1 - wins : rest;
-      if (light) {
-        if (level) net.until = this.clock + net.hold;
-        level = Number(this.clock >= net.until);
-        if (!level) this.due = Math.min(this.due, net.until);
-      }
       if (net.cycle) {
         const half = net.cycle / 2, n = Math.floor(this.clock / half);
         level = n & 1;
         this.due = Math.min(this.due, Math.ceil((n + 1) * half));
+      }
+      // a chip speaks where its level wins, or where no other chip drives
+      let some = 0, strong = 0; // 1 for chip A and 2 for chip B
+      net.pins.forEach((p, i) => {
+        if (all[i] !== null) some |= p < ALL ? 1 : 2;
+        if (all[i] === wins) strong |= p < ALL ? 1 : 2;
+      });
+      const who = strong || some % 3;
+      [level, who & 1, who >> 1].forEach((bit, i) => (this.said[i] |= bit << k));
+      if (light) {
+        if (level) net.until = this.clock + net.hold;
+        level = Number(this.clock >= net.until);
+        if (!level) this.due = Math.min(this.due, net.until);
       }
       net.pins.forEach((p, i) => {
         const chip = p < ALL ? 0 : 1, n = p % ALL;
@@ -207,7 +225,7 @@ export async function play(cores, { sides, wires = "", clocks }, device, tell, p
     if (none !== undefined) throw new AsmError(`${name} has no label ${none || "behind go"}. Take one of ${Object.keys(labels).join(", ")}.`);
     return { prog, todo: { ...todo, pcs: todo.go.length ? todo.go.map((label) => labels[label]) : [0] } };
   });
-  const got = all.map(() => ({ words: [], from: null }));
+  const got = all.map(() => ({ words: [], told: 0, from: null }));
   const bench = new Bench(cores.slice(0, all.length), all.length > 1 ? nets(wires) : [], got);
   const talk = device?.(bench.sims[0]);
   // chip B starts first, so nobody speaks to a chip which does not run yet
@@ -220,10 +238,14 @@ export async function play(cores, { sides, wires = "", clocks }, device, tell, p
       bench.sims[0].start(talk);
       begun = true;
     }
-    tell({ trace: { clock: bench.clock, wires: Uint32Array.from(bench.trace.splice(0)) } });
+    tell({ trace: { clock: bench.clock, wires: Uint32Array.from(bench.trace.splice(0)) }, from: got[0].from, words: got.map((one) => one.words.slice(one.told, one.told = one.words.length)) });
     await pause?.();
   }
-  return { from: got[0].from, clock: bench.clock, sides: bench.sims.map(({ core }, i) => ({ ...state(core), words: got[i].words, before: got[i].before, after: memory(core) })) };
+  const end = ({ core }, { words, before, left }) => {
+    const { queues, threads } = state(core);
+    return { queues, threads, words, before, after: memory(core), left: left + queues[0].length }; // words nobody has said yet
+  };
+  return { from: got[0].from, clock: bench.clock, sides: bench.sims.map((sim, i) => end(sim, got[i])) };
 }
 
 // queues and threads as they stand now
