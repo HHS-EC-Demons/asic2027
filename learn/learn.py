@@ -436,7 +436,7 @@ def ranked(roles, ways):
                 late = False
             unseen = sum(len(r) - way.read(f).least for rows, some in zip((asks, says or []), sides(pairs)) for r, f in zip(rows, some))
             rank = (not proven or lost > 0.1, (found.free / len(asks) + 200 * lost) / (1 + bool(says)) + 9 * (bool(says) and len({*asks, *says}) == 1),
-                    found.rank[1], bool(says), found.price, unseen)
+                    found.rank[1], bool(says), found.price, bool(way.stuff) and way.stuff[0] > MOST, unseen)
             got.append((rank, late, len(got), found, way, asks, says, pairs, few))
             if found.sure and not late and found.price < 8:     # with each bit inverted words may look better
                 good.setdefault(kind, (way, low))
