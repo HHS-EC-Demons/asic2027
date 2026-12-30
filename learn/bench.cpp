@@ -59,3 +59,69 @@ struct Listener {
     step(CS, 4);
     return out;
   }
+
+  // ---- what learn/ear.s offers ----
+  struct Look {
+    bool full;          // our tape stopped, since a mark is 511 changes old
+    int head;           // where a next word goes
+  };
+  Look look() {
+    auto s = spi(0x80, {}, 7);
+    return {bool(s[3] >> 1 & 1), int(s[6] & (FULL - 1))};
+  }
+  void token(int pair) { spi(0x40, {uint16_t(pair)}); }
+  void begin() {
+    while (spi(0x51, {}, 1)[0] >> 16 & 1) {}
+    token(1);
+  }
+  // words of a tape, which starts again at its end
+  void tape(long at, int n, Row &line) {
+    while (n > 0) {
+      int from = at & (FULL - 1), some = std::min(n, FULL - from);
+      for (auto v : spi(0x30, {uint16_t(0x200 + from)}, some)) line.push_back(v);
+      at += some, n -= some;
+    }
+  }
+
+  // one line starts in a pause and ends where a tape was full
+  Row line(long until) {
+    begin();
+    Look s = look();
+    while (now < until) {       // wires have to rest between two looks
+      Look t = look();
+      if (t.full) {
+        begin();
+        t = look();
+      } else if (t.head == s.head) {
+        token(0);
+        s = look();
+        if (!s.full && s.head == t.head) break;
+        continue;
+      }
+      s = t;
+    }
+    Row out;
+    long zero = s.head, got = 0, mark = 0, quiet = now;       // words from here on
+    tape(zero + FULL - 1, 1, out);
+    while (now < until) {
+      s = look();
+      int more = (s.head - zero - got) & (FULL - 1);
+      if (s.full) {             // nothing gets lost any more
+        long head = mark + FULL + ((s.head - zero - mark) & (FULL - 1));
+        if (got < head - FULL) break;
+        for (int n; got < head - 1; got += n) tape(zero + got, n = std::min<long>(CHUNK, head - 1 - got), out);
+        break;
+      }
+      if (got - mark > OFTEN && more <= OFTEN) token(0), mark = got;        // we keep up
+      if (more) {
+        more = std::min<int>(more, CHUNK);
+        tape(zero + got, more, out);
+        got += more, quiet = now;
+      } else if (now - quiet > BEAT) {
+        token(1);
+        mark = got, quiet = now;
+      }
+    }
+    return out;
+  }
+};
