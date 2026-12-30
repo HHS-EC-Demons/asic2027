@@ -381,10 +381,12 @@ def ranked(roles, ways):
             except Unknown as e:
                 why = why or e
                 continue
-            if found.sure and found.proof > 60 and few < least + 5 and (says or not two):
-                late = False            # no check fits so many frames by chance
+            proven = found.sure and found.proof > 60        # no check fits so many frames by chance
+            if proven and few < least + 5 and (says or not two):
+                late = False
             unseen = sum(len(r) - way.read(f).least for rows, some in zip((asks, says or []), sides(pairs)) for r, f in zip(rows, some))
-            rank = (found.free / len(asks) + 200 * lost) / (1 + bool(says)), found.rank[1], bool(says), found.price, unseen
+            rank = (not proven or lost > 0.1, (found.free / len(asks) + 200 * lost) / (1 + bool(says)),
+                    found.rank[1], bool(says), found.price, unseen)
             got.append((rank, late, len(got), found, way, asks, says, pairs, few))
             if found.sure and not late and found.price < 8:     # with each bit inverted words may look better
                 good.setdefault(kind, (way, low))
