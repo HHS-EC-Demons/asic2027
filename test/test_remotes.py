@@ -84,3 +84,46 @@ async def four_remotes(dut):
     rnd = random.Random(4)
     c = await fresh(dut)
     c.set_ui(0, 0)
+    kinds = list(KHZ)
+    size = await start_all(
+        c, ("ir_part", {}, own("ir_part")),
+        *[(f"{k}_tx", {"net0": f"net{i}", 0: i}, own(f"{k}_tx")) for i, k in enumerate(kinds)],
+        *[(f"{k}_rx", {"ui0": "uio0", 1: 4 + i}, own(f"{k}_rx")) for i, k in enumerate(kinds)])
+    out = trace_uo(c, 0)
+    await us(1000)
+    turns = kinds * 3
+    rnd.shuffle(turns)
+    for kind in turns:
+        # an outside remote, 2 percent fast or slow, while our own sender lights its lamp
+        heard, sent = code(rnd, kind), code(rnd, kind)
+        del out.edges[:-1]
+        ready = now() + (APART[kind] + 9000) / FAST
+        job = cocotb.start_soon(carrier(c, frame(kind, heard), KHZ[kind], rnd.uniform(0.98, 1.02)))
+        await c.push(kinds.index(kind), sent)
+        await job
+        await us(ready - now())
+        await one_of(c, kind, heard)
+        ir.check([FAST * t for t in ir.spans(ir.bursts(out, FAST * KHZ[kind]))], frame(kind, sent), KHZ[kind])
+    s = await c.status()
+    assert s["late"] == 0
+    dut._log.info(f"REMOTES {size} instructions, {bin(s['alive']).count('1')} threads, {len(turns)} codes each way")
+
+
+# frames an older receiver of ours took for another kind, among others at their limits
+ODD = [("rc6", [0, 20833], 1, 0), ("sirc", [15, 0x4DA4], 1.05, ir.SHORTEST), ("rc5", [0x1175], 0.98, ir.LONGEST),
+       ("sirc", [20, 0x4846, 3], 1.02, ir.SHORTEST), ("nec", [0x5A, 0x0F], 1.05, ir.SHORTEST), ("sirc", [12, 0x0B5], 0.95, ir.LONGEST),
+       ("rc6", [1, 0xFF00], 1.02, ir.SHORTEST), ("rc5", [0x0AAA], 1.02, ir.SHORTEST), ("sirc", [12, 0x3D0], 1, 0)]
+
+
+@cocotb.test()
+async def odd_frames(dut):
+    """bursts as long or as short as a receiver part may make them, for four receivers at once"""
+    c = await fresh(dut)
+    c.set_ui(0, 1)
+    await start_all(c, *[(f"{k}_rx", {1: 4 + i}, own(f"{k}_rx")) for i, k in enumerate(KHZ)])
+    await us(1000)
+    for kind, words, rate, stretch in ODD:
+        await ir.play(lambda v: c.set_ui(0, v), [t / FAST for t in frame(kind, words)], rate, stretch / FAST)
+        await us(9000 / FAST)
+        await one_of(c, kind, words)
+    assert (await c.status())["late"] == 0
