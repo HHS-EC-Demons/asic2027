@@ -102,3 +102,39 @@ function vcd(text) {
   out.add(time, level);
   return out;
 }
+
+// ---- rows of a time and levels, or of volts ----
+function csv(text) {
+  const all = text.split(/\r?\n/).filter((line) => line.trim()), rows = all.filter((line) => !/^[;#]/.test(line));
+  const by = ["\t", ";"].find((c) => rows[0]?.includes(c)) ?? ",", cells = (line) => line.split(by).map((c) => c.trim().replace(/^"(.*)"$/, "$1"));
+  const start = rows.findIndex((line) => cells(line).slice(0, 2).every((c) => c !== "" && isFinite(c)));
+  if (start < 0) throw new Fault("Our page reads .sr, .vcd and .csv files. A .csv file needs a time and levels in each row.");
+  const head = start ? cells(rows[0]) : [], table = rows.slice(start).map((line) => cells(line).map(Number));
+  const rate = hertz(/sample ?rate:?\s*([\d.]+\s*[kmg]?(hz)?)/i.exec(all.filter((line) => /^[;#]/.test(line)).join("\n"))?.[1]);
+  const timed = !rate || /time|second/i.test(head[0] ?? "") || table.some((row) => row[0] !== 0 && row[0] !== 1);
+  if (timed && table.some((row, i) => i && !(row[0] >= table[i - 1][0]))) throw new Fault("Time has to grow from row to row in a .csv file.");
+  const scale = TIMES[/[[(]\s*([munpf\u00b5\u03bc]?s)\s*[\])]/i.exec(head[0] ?? "")?.[1]] ?? 1;
+  const columns = table[0].map((_, i) => i).slice(timed ? 1 : 0).filter((i) => table[0][i] === table[0][i]).slice(0, WIDE);
+  const said = /^; Channels[^:]*:(.*)$/m.exec(text)?.[1].split(",") ?? []; // sigrok names its channels above its rows
+  const out = new Capture(columns.map((i, n) => said[n]?.trim() || head[i] || `Channel ${i - timed}`));
+  // a level is high above 60 percent of all volts and low below 40, and for ones and zeros this fits too
+  const ends = columns.map((i) => table.reduce(([lo, hi], row) => [Math.min(lo, row[i]), Math.max(hi, row[i])], [Infinity, -Infinity]));
+  const flat = columns.map((_, n) => ends[n][0] >= 0 && ends[n][1] <= 1), marks = ends.map(([lo, hi], n) => (flat[n] ? [0.5, 0.5] : [lo + (hi - lo) * 0.4, lo + (hi - lo) * 0.6]));
+  let level = 0;
+  for (const [n, row] of table.entries()) {
+    columns.forEach((i, bit) => {
+      if (row[i] >= marks[bit][1]) level |= 1 << bit;
+      else if (row[i] < marks[bit][0]) level &= ~(1 << bit);
+    });
+    if (!out.add(timed ? (row[0] - table[0][0]) * scale : n / rate, level)) break;
+  }
+  return out;
+}
+
+// data is an ArrayBuffer
+export async function read(data) {
+  const zip = data.byteLength > 4 && new DataView(data).getUint16(0) === 0x504b, text = zip ? "" : new TextDecoder().decode(data);
+  const out = zip ? await sigrok(data) : text.includes("$enddefinitions") ? vcd(text) : csv(text);
+  if (out.at.length < 2) throw new Fault("No wire in this file ever changes. Open a file with some traffic.");
+  return out;
+}
