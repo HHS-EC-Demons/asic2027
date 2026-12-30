@@ -5,7 +5,7 @@
 from itertools import islice
 
 from checks import Crc, Sums, crc_of, divisor, lefts, starts, sums_of
-from cut import Plan, Range, cut_anew, settle
+from cut import Plan, Range, cut_anew, grouped, settle
 from rule import Side, Unknown, added, columns, counted, links, number, parted, recalled, tails, unparity, WIDE
 import turned
 
@@ -301,6 +301,7 @@ def build(ask, say, span, low, step, odd, check, more):
             send = fresh[0]
         if say and say.check:
             reply = fresh[-1]
+    send, reply = grouped(send, reply)
     text = ""
     if check:
         text = line(check, init, low)

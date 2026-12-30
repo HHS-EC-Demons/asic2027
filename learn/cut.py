@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """cuts frames into fields of our language, once it is known what their bits do"""
 
+import re
+
 from checks import pieces
 from rule import PIECE, PLACES, WIDE, Unknown, columns, number
 
@@ -270,6 +272,38 @@ class Plan:
                 src = "word" + (f"{'^' if kind == 'xor' else '+'}{x}" if x else "")
                 say.append(Item("word", self.say.each, self.times(self.say), src=src))
         return say
+
+
+def grouped(send, reply):
+    """fields of one size which follow each other are a repeated word, also in an answer which holds all of these"""
+    if any(i.times for i in send):
+        return send, reply
+    runs, run = [[]], []
+    for i in send:
+        if i.name.startswith("any") and run and run[-1].bits == i.bits:
+            run.append(i)
+        else:
+            run = [i] if i.name.startswith("any") else []
+            runs.append(run)
+    run = max(runs, key=len)
+    if len(run) < 3:
+        return send, reply
+    at, n = send.index(run[0]), len(run)
+    names = {i.name: k for k, i in enumerate(run)}
+
+    def asked(i):
+        """which of these an answer holds, and what it does with that"""
+        name = re.split("[+^]", i.src)[0]
+        return (names[name], i.src[len(name):], i.bits) if name in names else None
+
+    said = [asked(i) for i in reply]
+    word = Item("word", run[0].bits, f"*{n}")
+    if any(said):
+        first = next(k for k, x in enumerate(said) if x)
+        if said[first:first + n] != [(k, said[first][1], word.bits) for k in range(n)] or any(said[first + n:]) or any(i.times for i in reply):
+            return send, reply
+        reply = [*reply[:first], Item("word", word.bits, word.times, src="word" + said[first][1]), *reply[first + n:]]
+    return [*send[:at], word, *send[at + n:]], reply
 
 
 def spans(items, side, e):
