@@ -414,7 +414,7 @@ def ranked(roles, ways):
     two = any(t[5] for t in tries)
     slow = Counter()                    # a last level takes long, so only likely ways of each code get there
     for level, bits in ((CRCS, 1 << 20), (SUMS, 1 << 19), (TURNED, 1 << 19)):    # a crc is quick to find
-        good, firsts = {}, []           # codes with a check for all that moves, and news of these
+        good, firsts, before = {}, [], []       # codes with a check for all that moves, news of these, and all with a result
         for few, _, way, low, asks, says, pairs, moved in tries:
             bits -= sum(map(len, asks + (says or [])))
             if bits < 0:                # all of these took long enough
@@ -427,6 +427,9 @@ def ranked(roles, ways):
                 if len(asks) < 12 or lost > 0.5 or slow[kind, bool(says)] == (12 if says else 4):
                     continue
                 slow[kind, bool(says)] += 1
+            same, frames = (way.code[0], way.lead, way.stuff, low), frozenset(zip(asks, says or asks))
+            if any(k == same and frames <= f for k, f in before):       # fewer frames tell no more
+                continue
             room = whole(roles.windows)
             if room:
                 room *= sum(map(len, asks + (says or []))) / (moved + 2 * len(asks) * (roles.select is not None))
@@ -436,6 +439,7 @@ def ranked(roles, ways):
             except Unknown as e:
                 why = why or e
                 continue
+            before.append((same, frames))
             proven = found.sure and found.proof > 60        # no check fits so many frames by chance
             if proven and few < least + 5 and (says or not two):
                 late = False
