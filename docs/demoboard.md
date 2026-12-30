@@ -32,6 +32,26 @@ MicroPython 1.29.0 and Tiny Tapeout's own library run these files on GitHub, and
 
 We also broke this board and this chip in 17 ways, one at a time, such as an output which stays low, a switch left on, a memory bit which stays low or a chip which fails above 72 MHz. Each time a check failed which looks at this part, or our script stopped and named what is wrong.
 
+## How many broken chips these checks would find
+
+We held one wire of our finished gates at 0 or at 1, for each of 39,607 wires, which gives 79,214 broken chips. Each got everything our script sends to a chip, and counts as found once an answer differs from a healthy one.
+
+| Check | Broken chips it finds behind all checks above | All found so far |
+|---|---|---|
+| `port` | 1,470 | 1.86% |
+| `memory` | 5,621 | 8.95% |
+| `pins` | 2,153 | 11.67% |
+| `slots` | 10,344 | 24.73% |
+| `race` | 2,228 | 27.54% |
+| `stops` | 86 | 27.65% |
+| `sums` | 4,168 | 32.91% |
+| `talk` | 28,808 | 69.28% |
+| `pairs` | 1,931 | 71.72% |
+| `names` | 3,358 | 75.96% |
+| `digits` | 1,103 | 77.35% |
+
+So 61,270 of 79,214 come out, and 17,944 would pass a first day, [run 52661292656](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52661292656). Only 1,278 of these still have a name from our source, and 534 of them lie in registers of single threads, spread over all 14, which points at kinds of bursts our checks never play. Healthy gates answered all 59 recordings of these checks as our source does before we counted. A wire which stays at one level is only a model of a broken chip, and slow or joined wires are not in this count.
+
 ## A small copy on a real demo board
 
 Tiny Tapeout also sells an FPGA in place of a chip for this demo board, an iCE40UP5K with 5,280 cells. All 14 threads need far more, but a copy with 2 threads has place there, and only `SLOTS` in `src/top.v` differs. It takes 5,101 cells and reaches 14.49 MHz, while we play it at 12 MHz.
