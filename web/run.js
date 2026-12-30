@@ -1,7 +1,8 @@
 // whole runs for a worker or a test, tell gets every trace part and queue word as it comes
-import { SLOTS, assemble } from "./asm.js";
+import { assemble } from "./asm.js";
 import { I2cController, I2cMemory, SpiController, SpiFlash, Uart } from "./devices.js";
 import { guess } from "./names.js";
+import { letters as spelled } from "./capture.js";
 import { answer } from "./nine.js";
 import { NONE } from "./number.js";
 import { ns, Sim } from "./sim.js";
@@ -146,6 +147,8 @@ export async function number(core, source, choice, dots, tell, pause) {
 
 // ---- nine devices ----
 const LONGEST = 90 * MS; // until we give up on a name
+const AFTER = 12 * MS, ENOUGH = 96; // clocks we go on once a visitor's own recording has a name, and words we read of this at most
+const ending = (name) => (name.kind === "uart" ? 12 * 60e6 / name.baud : MS); // a last word may take this long
 
 // how many first words of a message end what a chip told
 function heard(got, sent) {
@@ -157,6 +160,7 @@ function heard(got, sent) {
 }
 
 // runs nine.s until every word of one message is back in order, a record holds what a real device sent
+// nobody knows what a visitor's own recording says, so this has no words of its own
 export async function hide(core, prog, choice, bytes, tell, pause, record = null) {
   const sim = new Sim(core), sent = [], letters = [], got = [], starts = [];
   const talk = record ? replay(sim, choice, record) : DEVICES[choice.kind](sim, choice, bytes, (word, letter = "") => {
@@ -182,21 +186,29 @@ export async function hide(core, prog, choice, bytes, tell, pause, record = null
     yield* sim.go();
     began = sim.clock;
     sim.start(device());
-    const end = began + (record ? record.steps.reduce((sum, v, i) => (i % 2 ? sum : sum + v), 8 * MS) : LONGEST); // a recording is over soon
+    const over = began + (record ? record.steps.reduce((sum, v, i) => (i % 2 ? sum : sum + v), 0) : LONGEST);
+    let end = record ? over + 8 * MS : over; // a recording is over soon
     while (back < whole && sim.clock < end) {
       const word = yield* sim.pull(1);
       if (word === null) yield 2000;
       else if (first === null) first = word;
       else if (name === null) {
         name = answer(first, word);
-        const wire = record?.words.any ? "any" : name.data === choice.miso ? "miso" : "mosi"; // two wires may talk at once
+        const wire = record?.words?.any ? "any" : name.data === choice.miso ? "miso" : "mosi"; // two wires may talk at once
         tell({ name, wire, clock: sim.clock });
-        if (!record) continue;
+        // our tape plays 8 clocks in one until it is back at real time
+        if (record && !record.words) end = Math.min(sim.clock + AFTER, Math.max(over, sim.clock + (sim.clock - began) / 7) + ending(name));
+        if (!record?.words) continue;
         sent.push(...record.words[wire] ?? [null]);
         letters.push(...record.letters[wire] ?? []);
         whole = sent.length;
       } else {
         got.push(word);
+        if (record && !record.words) {
+          tell({ words: got.slice(), letters: spelled(name.kind, got), clock: sim.clock });
+          if (got.length >= ENOUGH) end = sim.clock;
+          continue;
+        }
         back = heard(got, sent.slice(0, whole));
         tell({ words: sent.slice(0, back), letters: letters.slice(0, back), clock: sim.clock });
       }
@@ -211,7 +223,7 @@ export async function hide(core, prog, choice, bytes, tell, pause, record = null
 
 // ---- any program ----
 export const GUESTS = {
-  none: "nothing",
+  none: "Nothing",
   uart: "UART sender on ui0, 115200 baud",
   memory: "I2C memory on uio2 and uio3",
   controller: "I2C controller on uio2 and uio3",
@@ -219,7 +231,7 @@ export const GUESTS = {
   host: "SPI controller on uio0 to uio3",
 };
 
-function guest(sim, kind) {
+export function guest(sim, kind) {
   const bus = { scl: 2, sda: 3, khz: 400 };
   const pins = { cs: 0, mosi: 1, miso: 2, sck: 3, mode: 0 };
   const text = [...new TextEncoder().encode("hello chip")];
@@ -235,41 +247,4 @@ function guest(sim, kind) {
     })();
   }
   return null;
-}
-
-// runs a program for some clocks with one guest attached and words waiting in queue 0
-export async function play(core, { source, name, kind, words, clocks }, tell, pause) {
-  const sim = new Sim(core);
-  const prog = assemble(source, name);
-  sim.live = true;
-  const talk = guest(sim, kind);
-  let from = null;
-  function* host() {
-    yield* sim.load(prog);
-    yield* sim.go();
-    from = sim.clock;
-    if (talk) sim.start(talk);
-    for (const w of words) {
-      while (((yield* sim.status())[3] >> 8 & 1) === 0) yield 500; // room in queue 0
-      yield* sim.push(0, [w]);
-    }
-  }
-  sim.start(host());
-  const left = () => (from === null ? 1000 : from + clocks - sim.clock);
-  const speed = await drive(sim, left, tell, pause);
-  return { ...speed, from, ...state(core) };
-}
-
-// queues and threads as they stand now
-function state(core) {
-  const queues = Array.from({ length: 8 }, (_, q) => {
-    const both = core._queue(q), wp = both >> 5, rp = both & 31;
-    return Array.from({ length: (wp - rp) & 31 }, (_, i) => core._data(128 + q * 16 + ((rp + i) & 15)));
-  });
-  const NAMES = ["alive", "alone", "x", "y", "z", "p", "q", "pc", "late"];
-  const threads = Array.from({ length: SLOTS }, (_, n) => ({
-    ...Object.fromEntries(NAMES.map((k, i) => [k, core._slot(n, i)])),
-    page: Array.from({ length: 16 }, (_, i) => core._data(256 + n * 16 + i)),
-  }));
-  return { queues, threads };
 }

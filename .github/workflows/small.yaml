@@ -1,0 +1,52 @@
+name: small
+
+# a copy of our chip with 2 threads for the FPGA on Tiny Tapeout's demo board, checked in the circuit of its finished file
+on:
+  push:
+    branches: [main, kit]
+    paths:
+      - .github/workflows/small.yaml
+      - demoboard/fpga/**
+      - demoboard/sim/start_small.py
+  workflow_dispatch:
+
+concurrency:
+  group: small-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  small:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: c32fff6af67e5c959a4ffdd608e95bfa8bf3b199
+          path: tt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: ./.github/actions/board
+      - run: python3 demoboard/pack.py small
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+      - run: demoboard/fpga/build.sh
+      - name: our source with 2 threads
+        run: |
+          demoboard/sim/build.sh demoboard/build/fpga/source small_source
+          demoboard/sim/run.sh small_source small fpga hat
+      - name: our circuit from a finished file
+        run: |
+          demoboard/sim/build.sh demoboard/build/fpga/back small_back
+          demoboard/sim/run.sh small_back small fpga hat
+      - run: cd demoboard/build && cp fpga/small.bin . && sha256sum small.bin small.py && wc -c small.bin small.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: small
+          path: |
+            demoboard/build/small.bin
+            demoboard/build/small.py

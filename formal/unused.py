@@ -542,7 +542,8 @@ def ready(folder):
     runs = next(n for n, names in net.names.items() if "u_core.s_go" in names)
     q = net.last = net.last + 1
     net.names[q] = [BEGUN]
-    net.flops[BEGUN] = Flop(q, None, net.add([q, runs], 0b1110), next(iter(net.flops.values())).reset, 0)
+    alive = next(at for at in net.flops.values() if "u_core.slot[0].t.alive" in net.names[at.q])
+    net.flops[BEGUN] = Flop(q, None, net.add([q, runs], 0b1110), alive.reset, 0)
     net.tie({f: (f, 0, f) for f in net.flops})
     return net
 

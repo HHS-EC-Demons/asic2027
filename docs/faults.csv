@@ -1,201 +1,1903 @@
 place,change,end
-thread.v:248,| to &,mutant:questions
-top.v:113,| to &,mutant:questions
-core.v:370,"& to |, 2",mutant:questions
-thread.v:225,"& to |, 2",mutant:questions
+thread.v:98,3'd5 to 3'd6,mutant:questions
+thread.v:98,3'd6 to 3'd7,mutant:questions
+thread.v:98,3'd7 to 3'd0,mutant:questions
+thread.v:101,3'd5 to 3'd6,mutant:questions
+thread.v:101,3'd6 to 3'd7,mutant:questions
+thread.v:101,3'd7 to 3'd0,mutant:questions
+thread.v:134,8'hff to 8'd0,mutant:questions
+thread.v:135,^ to |,mutant:questions
+thread.v:136,^ to |,test_tape
+thread.v:139,& to |,mutant:orders
+thread.v:139,~ to nothing,test_tape
+thread.v:139,"& to |, 2",mutant:orders
+thread.v:139,== to !=,test_tape
+thread.v:139,3'd5 to 3'd6,test_tape
+thread.v:139,^ to |,test_tape
+thread.v:140,& to |,mutant:questions
+thread.v:140,~ to nothing,mutant:questions
+thread.v:140,"& to |, 2",mutant:questions
+thread.v:140,== to !=,mutant:questions
+thread.v:140,3'd5 to 3'd6,mutant:questions
+thread.v:141,^ to |,test_fuzz_guess
+thread.v:142,& to |,mutant:questions
+thread.v:142,"& to |, 2",mutant:questions
+thread.v:142,~ to nothing,mutant:questions
+thread.v:145,| to &,mutant:questions
+thread.v:148,== to !=,mutant:questions
+thread.v:148,| to &,mutant:questions
 thread.v:148,"== to !=, 2",mutant:questions
-core.v:686,| to &,mutant:questions
-thread.v:491,1'b0 to 1'd1,mutant:questions
-host.v:159,no h_dmem_wr <= (cmd == C_WR);,test
-core.v:313,~ to nothing,mutant:questions
-core.v:632,no m_tid <= 4'd0;,"proof, ids_in_range"
-tape.v:168,no live <= 1'b1;,mutant:questions
-host.v:171,1'b0 to 1'd1,"missed, no proof after reset"
-thread.v:332,no fill <= 1'b0;,mutant:questions
-core.v:299,& to |,mutant:questions
-thread.v:327,== to !=,mutant:questions
-core.v:220,== to !=,mutant:questions
-core.v:554,1'b0 to 1'd1,alike after reset
-thread.v:326,| to &,mutant:questions
-thread.v:447,"~ to nothing, 2",mutant:questions
-thread.v:452,if to if not,mutant:questions
-alu.v:32,if to if not,mutant:questions
-core.v:582,"no {q_in, q_out, q_at} <= 5'd0;",alike after reset
-thread.v:223,"& to |, 3",mutant:questions
-core.v:642,no m_over <= (t_hs == 2'd2) & ~x_io;,mutant:questions
-core.v:690,if to if not,mutant:questions
-core.v:219,"& to |, 2",mutant:questions
-thread.v:460,no woke <= 1'b0;,mutant:questions
-thread.v:212,3'd3 to 3'd4,mutant:questions
-thread.v:422,no ph <= ~it_end;,mutant:questions
-host.v:106,"no {h_imem, h_dmem_rd, h_dmem_wr, h_push, h",mutant:questions
-tape.v:86,no mptr <= 9'd0;,"missed, no proof after reset"
-core.v:684,no h_rdata <= 16'd0;,alike after reset
-tape.v:120,"1'b0 to 1'd1, 2",mutant:questions
-thread.v:423,1'b0 to 1'd1,mutant:questions
-core.v:343,no x_v <= d_v & (d_host | ~die[d_tid]);,mutant:questions
-core.v:404,3'd6 to 3'd7,mutant:questions
-thread.v:383,4'd1 to 4'd2,mutant:questions
-thread.v:303,== to !=,mutant:questions
-host.v:81,3'd4 to 3'd5,mutant:questions
-tape.v:134,no e <= 16'd0;,"missed, no proof after reset"
-core.v:151,"& to |, 2",mutant:questions
-tape.v:104,~ to nothing,mutant:questions
-core.v:219,"== to !=, 2",mutant:questions
-thread.v:371,no rc <= 3'd0;,"missed, no proof after reset"
-core.v:298,4'd12 to 4'd13,mutant:questions
-core.v:368,& to |,mutant:questions
-core.v:282,4'd7 to 4'd8,mutant:questions
-thread.v:312,& to |,mutant:questions
-tape.v:126,"& to |, 2",mutant:questions
-host.v:158,== to !=,mutant:questions
-core.v:372,3'd6 to 3'd7,mutant:questions
-core.v:265,1'b0 to 1'd1,"proof, read_right"
-mem.v:32,1'b0 to 1'd1,"missed, no proof after reset"
-host.v:89,if to if not,mutant:questions
-host.v:155,if to if not,mutant:questions
-thread.v:477,if to if not,mutant:questions
-core.v:586,5'd1 to 5'd2,mutant:questions
-thread.v:257,"~ to nothing, 2",mutant:questions
-host.v:131,2'd1 to 2'd2,mutant:questions
-tape.v:116,"~ to nothing, 4",mutant:questions
-tape.v:138,"no {tl, tw, wide, other} <= 10'd0;",mutant:questions
-thread.v:341,no dr <= 16'd0;,"missed, no proof after reset"
-tape.v:123,~ to nothing,mutant:questions
-host.v:141,1'b0 to 1'd1,"missed, no proof after reset"
-thread.v:205,~ to nothing,mutant:questions
-core.v:55,if to if not,mutant:questions
-core.v:387,| to &,mutant:questions
-thread.v:426,if to if not,mutant:questions
-core.v:425,& to |,mutant:questions
-thread.v:237,"& to |, 2",mutant:questions
-thread.v:446,if to if not,mutant:questions
-host.v:120,no cnt <= cnt + 5'd1;,mutant:questions
-core.v:324,3'd1 to 3'd2,mutant:questions
-core.v:283,3'd2 to 3'd3,mutant:questions
-core.v:500,"& to |, 3",mutant:questions
-thread.v:233,| to &,mutant:questions
-host.v:117,no miso <= 1'b0;,"missed, no proof after reset"
-thread.v:325,5'd0 to 5'd1,mutant:questions
-thread.v:443,no ph <= has_b;,mutant:questions
-core.v:549,& to |,mutant:questions
-thread.v:221,& to |,mutant:questions
-thread.v:225,== to !=,mutant:questions
-host.v:168,5'd7 to 5'd8,mutant:questions
-core.v:677,"| to &, 3","missed, no proof after reset"
-core.v:585,no wp[q_n] <= wp[q_n] + 5'd1;,mutant:questions
-core.v:490,~ to nothing,test_fair
-host.v:101,no h_wdata <= 16'd0;,"missed, differs 40 clocks after reset, u_core.u_dmem.ram.A_DIN[15]"
-host.v:128,no h_dmem_wr <= 1'b0;,"missed, no proof after reset"
-core.v:401,"| to &, 7",mutant:questions
-core.v:337,5'd0 to 5'd1,"missed, no proof after reset"
-thread.v:213,^ to |,mutant:questions
-core.v:392,"| to &, 6",mutant:questions
-thread.v:384,no z <= wb_data;,mutant:questions
-thread.v:370,"& to |, 3","missed, no proof after reset"
-thread.v:176,^ to |,mutant:questions
-thread.v:252,& to |,mutant:questions
-thread.v:462,no pc <= h;,mutant:questions
-core.v:549,"| to &, 2",mutant:questions
-core.v:637,no m_v <= (x_ok & x_wr) | x_copy;,mutant:questions
-host.v:115,no ph   <= 2'd0;,mutant:questions
-core.v:404,| to &,mutant:questions
-core.v:692,no h_rdata <= dm_q;,mutant:questions
-thread.v:233,~ to nothing,mutant:questions
-core.v:457,1'b0 to 1'd1,mutant:questions
-thread.v:164,"& to |, 2",mutant:questions
-core.v:533,& to |,mutant:questions
-core.v:633,no m_dst <= 4'd0;,"missed, no proof after reset"
-thread.v:255,| to &,mutant:questions
-core.v:584,"no {q_in, q_out, q_at} <= {q_w, q_r, q_n};",mutant:questions
-thread.v:258,16'd0 to 16'd1,mutant:questions
-core.v:151,& to |,mutant:questions
-core.v:367,"== to !=, 3",mutant:questions
 thread.v:149,== to !=,mutant:questions
-thread.v:164,"~ to nothing, 2",mutant:questions
-thread.v:139,~ to nothing,"missed, no proof after reset"
-core.v:635,16'd0 to 16'd1,alike after reset
-core.v:118,== to !=,mutant:questions
-core.v:639,no m_mem <= is_ld | y_pull;,mutant:questions
-core.v:262,no d_v <= (s_go & ~die[s_tid]) | h_rgo | c_,mutant:questions
-core.v:408,~ to nothing,mutant:questions
-thread.v:451,"& to |, 3",mutant:questions
-core.v:401,"| to &, 5",mutant:questions
-core.v:283,== to !=,mutant:questions
-tape.v:81,1'b0 to 1'd1,mutant:questions
-core.v:390,& to |,mutant:questions
-core.v:370,& to |,mutant:questions
-thread.v:358,no pc <= load_pc;,mutant:questions
-tape.v:83,no lv <= 4'd0;,alike after reset
-tape.v:74,1'b0 to 1'd1,mutant:questions
-core.v:282,"== to !=, 2",mutant:questions
-core.v:369,"& to |, 3",mutant:questions
-thread.v:335,no late <= 1'b0;,mutant:questions
-tape.v:165,+ to -,mutant:questions
-core.v:387,"& to |, 2",mutant:questions
-thread.v:439,& to |,mutant:questions
-thread.v:400,no hs <= H_OUT;,mutant:questions
-core.v:580,32'hedb88320 to 32'd3988292385,mutant:questions
+thread.v:149,| to &,mutant:questions
+thread.v:149,"== to !=, 2",mutant:questions
+thread.v:149,"| to &, 2",mutant:questions
+thread.v:149,"== to !=, 3",mutant:questions
+thread.v:150,== to !=,mutant:questions
+thread.v:151,~ to nothing,mutant:questions
+thread.v:153,& to |,mutant:questions
+thread.v:153,"& to |, 2",mutant:questions
+thread.v:153,"& to |, 3",mutant:questions
+thread.v:153,| to &,mutant:questions
+thread.v:153,"& to |, 4",test_reset
+thread.v:154,^ to |,mutant:questions
+thread.v:154,& to |,mutant:questions
+thread.v:154,~ to nothing,mutant:questions
+thread.v:156,& to |,mutant:questions
+thread.v:156,"& to |, 2",mutant:questions
+thread.v:156,"& to |, 3",mutant:questions
+thread.v:156,| to &,mutant:questions
+thread.v:156,"& to |, 4",mutant:questions
+thread.v:156,"| to &, 2",mutant:questions
+thread.v:156,"& to |, 5",test_tape
+thread.v:160,1'b1 to 1'd0,mutant:questions
 thread.v:163,& to |,mutant:questions
-core.v:389,& to |,mutant:questions
-wires.v:53,& to |,mutant:questions
-host.v:151,if to if not,mutant:questions
-thread.v:428,no rem <= rem_n;,mutant:questions
-family.v:30,- to +,alike
-core.v:487,16'd0 to 16'd1,alike
-thread.v:289,& to |,mutant:questions
-thread.v:368,no hs <= H_EMPTY;,test
-core.v:244,| to &,mutant:questions
-host.v:101,16'd0 to 16'd1,"missed, differs 19 clocks after reset, u_core.u_dmem.ram.A_DIN[0]"
-core.v:690,no h_valid <= 1'b1;,test_tape
-thread.v:385,no p <= wb_data;,mutant:questions
-thread.v:236,| to &,mutant:questions
-thread.v:234,- to +,mutant:questions
-thread.v:472,~ to nothing,mutant:questions
-core.v:398,"| to &, 2",mutant:questions
-core.v:350,no x_a <= d_a;,mutant:questions
-thread.v:270,3'd3 to 3'd4,mutant:questions
-family.v:40,== to !=,mutant:questions
-core.v:365,== to !=,mutant:questions
-host.v:93,16'd0 to 16'd1,"missed, no proof after reset, 7 registers may differ"
-thread.v:263,"& to |, 2",mutant:questions
-thread.v:419,1'b0 to 1'd1,mutant:questions
-wires.v:73,& to |,mutant:questions
-core.v:580,32'h0000a001 to 32'd40962,mutant:questions
-thread.v:443,if to if not,mutant:questions
-core.v:236,"& to |, 2",mutant:questions
-thread.v:404,if to if not,mutant:questions
-core.v:515,& to |,mutant:questions
-core.v:427,& to |,mutant:questions
-core.v:319,16'd1 to 16'd2,mutant:questions
-tape.v:104,no mlw  <= fresh ? lv_n : ~heard ? lv : (lo,mutant:questions
-core.v:684,16'd0 to 16'd1,alike after reset
-core.v:421,1'b1 to 1'd0,mutant:questions
-tape.v:126,"& to |, 3",mutant:questions
+thread.v:163,~ to nothing,mutant:questions
+thread.v:163,"& to |, 2",mutant:questions
+thread.v:163,"~ to nothing, 2",mutant:questions
 thread.v:164,~ to nothing,mutant:questions
-host.v:95,1'b0 to 1'd1,"missed, differs 0 clocks after reset, uo_out[7]"
-thread.v:348,14'd0 to 14'd1,"missed, no proof after reset, 28 registers may differ"
-core.v:370,"== to !=, 2",mutant:questions
-thread.v:269,~ to nothing,mutant:questions
-tape.v:95,no wr <= wr1;,mutant:questions
-thread.v:452,~ to nothing,mutant:questions
-tape.v:122,"no left <= $signed({10'd0, by}));",no build
-thread.v:320,"~ to nothing, 2",mutant:questions
-thread.v:286,~ to nothing,mutant:questions
-core.v:294,- to +,mutant:questions
-core.v:550,& to |,test
-thread.v:463,1'b0 to 1'd1,mutant:questions
-thread.v:425,no lb <= ubit;,mutant:questions
-core.v:236,"& to |, 4",mutant:questions
-core.v:531,1'b0 to 1'd1,mutant:questions
-thread.v:344,no woke <= 1'b0;,"proof, woke_says_so"
-core.v:585,5'd1 to 5'd2,mutant:questions
-core.v:284,4'd0 to 4'd1,mutant:questions
-alu.v:31,^ to |,mutant:questions
-thread.v:453,& to |,mutant:questions
-thread.v:441,no hs  <= H_EMPTY;,mutant:questions
-thread.v:342,no w <= W_NONE;,"proof, wakes_for_room"
-tape.v:102,no moff <= fresh ? 17'd0 : past ? off : dt;,mutant:questions
+thread.v:164,& to |,mutant:questions
+thread.v:164,"& to |, 2",mutant:questions
+thread.v:164,"~ to nothing, 2",mutant:questions
+thread.v:166,& to |,mutant:questions
+thread.v:166,| to &,mutant:questions
+thread.v:167,1'b1 to 1'd0,test_host
+thread.v:170,& to |,mutant:questions
+thread.v:170,"& to |, 2",mutant:questions
+thread.v:170,"& to |, 3",mutant:questions
+thread.v:170,~ to nothing,mutant:questions
+thread.v:171,& to |,mutant:questions
+thread.v:171,~ to nothing,mutant:questions
+thread.v:171,"& to |, 2",mutant:questions
+thread.v:171,"~ to nothing, 2",mutant:questions
+thread.v:175,| to &,mutant:questions
+thread.v:176,~ to nothing,mutant:questions
+thread.v:176,^ to |,mutant:questions
+thread.v:177,+ to -,mutant:questions
+thread.v:177,4'd1 to 4'd2,mutant:questions
+thread.v:177,- to +,mutant:questions
+thread.v:177,"- to +, 2",mutant:questions
+thread.v:177,"4'd1 to 4'd2, 2",mutant:questions
+thread.v:179,^ to |,mutant:questions
+thread.v:183,== to !=,mutant:questions
+thread.v:183,3'd1 to 3'd2,mutant:questions
+thread.v:183,| to &,mutant:questions
+thread.v:183,"== to !=, 2",mutant:questions
+thread.v:183,3'd2 to 3'd3,mutant:questions
+thread.v:184,& to |,mutant:questions
+thread.v:184,== to !=,mutant:questions
+thread.v:184,3'd1 to 3'd2,test_stuff
+thread.v:184,| to &,test_stuff
+thread.v:184,"== to !=, 2",mutant:questions
+thread.v:184,3'd2 to 3'd3,mutant:questions
+thread.v:185,| to &,mutant:questions
+thread.v:186,| to &,mutant:questions
+thread.v:186,& to |,mutant:questions
+thread.v:189,== to !=,mutant:questions
+thread.v:189,3'd1 to 3'd2,mutant:questions
+thread.v:189,| to &,mutant:questions
+thread.v:189,"== to !=, 2",mutant:questions
+thread.v:189,3'd2 to 3'd3,mutant:questions
+thread.v:190,& to |,mutant:questions
+thread.v:190,~ to nothing,mutant:questions
+thread.v:190,"& to |, 2",mutant:questions
+thread.v:190,"~ to nothing, 2",mutant:questions
+thread.v:191,| to &,mutant:questions
+thread.v:192,& to |,mutant:questions
+thread.v:192,== to !=,mutant:questions
+thread.v:193,& to |,mutant:questions
+thread.v:193,~ to nothing,mutant:questions
+thread.v:195,& to |,mutant:questions
+thread.v:196,& to |,mutant:questions
+thread.v:196,| to &,mutant:questions
+thread.v:199,!= to ==,mutant:questions
+thread.v:199,3'd0 to 3'd1,mutant:questions
+thread.v:199,&& to ||,mutant:questions
+thread.v:199,== to !=,mutant:questions
+thread.v:199,+ to -,mutant:questions
+thread.v:199,3'd1 to 3'd2,mutant:questions
+thread.v:199,"3'd1 to 3'd2, 2",mutant:questions
+thread.v:200,+ to -,mutant:questions
+thread.v:200,3'd1 to 3'd2,mutant:questions
+thread.v:200,3'd0 to 3'd1,mutant:questions
+thread.v:201,2'b00 to 2'd1,mutant:questions
+thread.v:202,3'd0 to 3'd1,changes only registers nobody reads
+thread.v:203,& to |,mutant:questions
+thread.v:203,| to &,mutant:questions
+thread.v:203,"& to |, 2",mutant:questions
+thread.v:203,== to !=,mutant:questions
+thread.v:205,~ to nothing,mutant:questions
+thread.v:205,& to |,mutant:questions
+thread.v:205,"& to |, 2",mutant:questions
+thread.v:205,"& to |, 3",mutant:questions
+thread.v:205,^ to |,mutant:questions
+thread.v:209,3'd0 to 3'd1,mutant:questions
+thread.v:209,1'b0 to 1'd1,mutant:questions
+thread.v:210,3'd1 to 3'd2,mutant:questions
+thread.v:211,3'd2 to 3'd3,mutant:questions
+thread.v:211,~ to nothing,mutant:questions
+thread.v:212,3'd3 to 3'd4,mutant:questions
+thread.v:212,^ to |,mutant:questions
+thread.v:213,3'd4 to 3'd5,mutant:questions
+thread.v:213,^ to |,mutant:questions
+thread.v:214,3'd5 to 3'd6,mutant:questions
+thread.v:214,^ to |,mutant:questions
+thread.v:215,3'd6 to 3'd7,mutant:programs
+thread.v:215,~ to nothing,mutant:programs
+thread.v:215,^ to |,mutant:programs
+thread.v:216,~ to nothing,mutant:programs
+thread.v:216,^ to |,mutant:programs
+thread.v:220,| to &,mutant:questions
+thread.v:221,& to |,mutant:questions
+thread.v:221,== to !=,mutant:questions
+thread.v:222,& to |,mutant:questions
+thread.v:222,"& to |, 2",mutant:questions
+thread.v:222,"& to |, 3",mutant:questions
+thread.v:222,| to &,mutant:questions
+thread.v:223,& to |,mutant:questions
+thread.v:223,"& to |, 2",mutant:questions
+thread.v:223,"& to |, 3",mutant:questions
+thread.v:223,~ to nothing,mutant:questions
+thread.v:223,| to &,"proof, limit_is_kept"
+thread.v:225,& to |,mutant:questions
+thread.v:225,== to !=,mutant:questions
+thread.v:225,3'd5 to 3'd6,mutant:questions
+thread.v:225,"& to |, 2",mutant:questions
+thread.v:225,^ to |,mutant:questions
+thread.v:226,& to |,mutant:questions
+thread.v:226,| to &,mutant:questions
+thread.v:226,"| to &, 2",mutant:questions
+thread.v:226,"| to &, 3",mutant:questions
+thread.v:226,"& to |, 2",mutant:questions
+thread.v:227,& to |,mutant:questions
+thread.v:227,"& to |, 2",mutant:questions
+thread.v:227,~ to nothing,mutant:questions
+thread.v:227,"& to |, 3",mutant:questions
+thread.v:227,"~ to nothing, 2",mutant:questions
+thread.v:227,"& to |, 4",mutant:questions
+thread.v:227,"~ to nothing, 3",mutant:questions
+thread.v:228,& to |,mutant:questions
+thread.v:228,| to &,mutant:questions
+thread.v:228,"& to |, 2",mutant:questions
+thread.v:229,& to |,mutant:questions
+thread.v:229,~ to nothing,mutant:questions
+thread.v:230,& to |,mutant:questions
+thread.v:230,~ to nothing,mutant:questions
+thread.v:233,| to &,mutant:questions
+thread.v:233,~ to nothing,mutant:questions
+thread.v:234,- to +,mutant:questions
+thread.v:234,4'd0 to 4'd1,mutant:questions
+thread.v:234,~ to nothing,mutant:questions
+thread.v:234,& to |,mutant:questions
+thread.v:234,!= to ==,mutant:questions
+thread.v:234,5'd0 to 5'd1,mutant:questions
+thread.v:235,& to |,mutant:questions
+thread.v:235,== to !=,mutant:questions
+thread.v:235,5'd0 to 5'd1,mutant:questions
+thread.v:235,"& to |, 2",mutant:questions
+thread.v:235,~ to nothing,mutant:questions
+thread.v:236,~ to nothing,mutant:questions
+thread.v:236,| to &,mutant:questions
+thread.v:236,== to !=,mutant:questions
+thread.v:237,& to |,mutant:questions
+thread.v:237,~ to nothing,mutant:questions
+thread.v:237,"& to |, 2",mutant:questions
+thread.v:242,& to |,mutant:questions
+thread.v:244,== to !=,mutant:questions
+thread.v:244,| to &,mutant:questions
+thread.v:244,"== to !=, 2",mutant:questions
+thread.v:245,== to !=,mutant:questions
+thread.v:245,| to &,mutant:questions
+thread.v:245,& to |,mutant:questions
 thread.v:245,"== to !=, 2",mutant:questions
 thread.v:245,"| to &, 2",mutant:questions
+thread.v:245,"== to !=, 3",mutant:questions
+thread.v:245,"| to &, 3",mutant:questions
+thread.v:245,"== to !=, 4",mutant:questions
+thread.v:246,& to |,mutant:questions
+thread.v:246,"& to |, 2",mutant:questions
+thread.v:247,& to |,mutant:questions
+thread.v:247,| to &,mutant:questions
+thread.v:247,"| to &, 2",mutant:questions
+thread.v:247,~ to nothing,mutant:questions
+thread.v:247,"| to &, 3",mutant:questions
+thread.v:248,| to &,mutant:questions
+thread.v:248,~ to nothing,mutant:questions
+thread.v:248,& to |,mutant:questions
+thread.v:249,| to &,mutant:questions
+thread.v:249,~ to nothing,mutant:questions
+thread.v:249,& to |,mutant:questions
+thread.v:250,| to &,mutant:questions
+thread.v:250,~ to nothing,mutant:questions
+thread.v:250,& to |,mutant:questions
+thread.v:250,"& to |, 2",mutant:questions
+thread.v:250,"~ to nothing, 2",mutant:questions
+thread.v:250,"| to &, 2",mutant:questions
+thread.v:250,"| to &, 3",mutant:questions
+thread.v:251,| to &,mutant:questions
+thread.v:251,"| to &, 2",mutant:questions
+thread.v:252,| to &,mutant:questions
+thread.v:252,& to |,mutant:questions
+thread.v:252,"| to &, 2",mutant:programs
+thread.v:253,& to |,mutant:questions
+thread.v:253,| to &,mutant:questions
+thread.v:253,~ to nothing,mutant:questions
+thread.v:254,& to |,mutant:questions
+thread.v:254,~ to nothing,mutant:questions
+thread.v:254,"& to |, 2",mutant:questions
+thread.v:255,& to |,mutant:questions
+thread.v:255,"& to |, 2",mutant:questions
+thread.v:255,| to &,mutant:questions
+thread.v:255,"& to |, 3",mutant:questions
+thread.v:255,"& to |, 4",mutant:questions
+thread.v:257,& to |,mutant:questions
+thread.v:257,~ to nothing,mutant:questions
+thread.v:257,8'd0 to 8'd1,mutant:questions
+thread.v:257,"& to |, 2",mutant:questions
+thread.v:257,"~ to nothing, 2",mutant:questions
+thread.v:257,"& to |, 3",mutant:questions
+thread.v:257,"~ to nothing, 3",mutant:questions
+thread.v:257,8'd1 to 8'd2,mutant:questions
+thread.v:258,& to |,mutant:questions
+thread.v:258,~ to nothing,mutant:questions
+thread.v:258,- to +,mutant:questions
+thread.v:258,1'b0 to 1'd1,mutant:questions
+thread.v:258,+ to -,mutant:questions
+thread.v:258,9'd0 to 9'd1,mutant:questions
+thread.v:258,"+ to -, 2",mutant:questions
+thread.v:258,16'd0 to 16'd1,mutant:questions
+thread.v:258,"& to |, 2",mutant:questions
+thread.v:258,"& to |, 3",mutant:questions
+thread.v:258,"~ to nothing, 2",mutant:questions
+thread.v:261,1'b0 to 1'd1,mutant:questions
+thread.v:262,& to |,mutant:questions
+thread.v:262,!= to ==,mutant:questions
+thread.v:262,3'd0 to 3'd1,mutant:questions
+thread.v:263,& to |,mutant:questions
+thread.v:263,!= to ==,mutant:questions
+thread.v:263,3'd0 to 3'd1,mutant:questions
+thread.v:263,| to &,mutant:questions
+thread.v:263,"& to |, 2",mutant:questions
+thread.v:266,1'b0 to 1'd1,mutant:questions
+thread.v:268,3'd1 to 3'd2,mutant:questions
+thread.v:268,^ to |,mutant:questions
+thread.v:268,~ to nothing,mutant:questions
+thread.v:269,3'd2 to 3'd3,mutant:questions
+thread.v:269,^ to |,mutant:questions
+thread.v:269,~ to nothing,mutant:questions
+thread.v:270,3'd3 to 3'd4,mutant:questions
+thread.v:270,1'b0 to 1'd1,mutant:questions
+thread.v:271,3'd4 to 3'd5,mutant:questions
+thread.v:271,1'b1 to 1'd0,mutant:questions
+thread.v:272,3'd5 to 3'd6,mutant:questions
+thread.v:273,1'b1 to 1'd0,mutant:questions
+thread.v:274,1'b1 to 1'd0,mutant:questions
+thread.v:276,3'd6 to 3'd7,mutant:questions
+thread.v:277,~ to nothing,mutant:questions
+thread.v:280,& to |,mutant:questions
+thread.v:280,== to !=,mutant:questions
+thread.v:280,3'd0 to 3'd1,mutant:questions
+thread.v:281,~ to nothing,mutant:questions
+thread.v:281,!= to ==,mutant:questions
+thread.v:281,3'd1 to 3'd2,mutant:questions
+thread.v:282,== to !=,mutant:questions
+thread.v:282,3'd3 to 3'd4,mutant:programs
+thread.v:283,^ to |,mutant:questions
+thread.v:284,~ to nothing,mutant:questions
+thread.v:284,| to &,mutant:questions
+thread.v:284,& to |,mutant:questions
+thread.v:284,^ to |,mutant:questions
+thread.v:285,^ to |,mutant:questions
+thread.v:286,~ to nothing,mutant:questions
+thread.v:286,| to &,mutant:questions
+thread.v:286,& to |,mutant:questions
+thread.v:286,^ to |,mutant:questions
+thread.v:289,& to |,mutant:questions
+thread.v:289,"& to |, 2",mutant:questions
+thread.v:289,| to &,mutant:questions
+thread.v:293,& to |,mutant:questions
+thread.v:293,"& to |, 2",mutant:questions
+thread.v:293,| to &,mutant:questions
+thread.v:302,~ to nothing,mutant:questions
+thread.v:302,| to &,mutant:questions
+thread.v:303,== to !=,mutant:questions
+thread.v:303,| to &,mutant:questions
+thread.v:304,== to !=,mutant:questions
+thread.v:304,| to &,mutant:questions
+thread.v:304,"== to !=, 2",mutant:questions
+thread.v:304,& to |,test_host
+thread.v:304,~ to nothing,mutant:questions
+thread.v:304,"| to &, 2",mutant:questions
+thread.v:306,& to |,test_host
+thread.v:306,== to !=,mutant:questions
+thread.v:306,| to &,mutant:questions
+thread.v:306,"& to |, 2",test_fair
+thread.v:307,& to |,test_host
+thread.v:307,== to !=,mutant:questions
+thread.v:309,1'b0 to 1'd1,mutant:questions
+thread.v:312,& to |,mutant:questions
+thread.v:312,== to !=,mutant:questions
+thread.v:317,| to &,mutant:questions
+thread.v:317,& to |,mutant:questions
+thread.v:317,~ to nothing,"proof, older_levels_first"
+thread.v:317,"& to |, 2",mutant:questions
+thread.v:317,"~ to nothing, 2","proof, older_levels_first"
+thread.v:319,& to |,mutant:questions
+thread.v:319,== to !=,mutant:questions
+thread.v:319,"& to |, 2",mutant:questions
+thread.v:319,"== to !=, 2",mutant:questions
+thread.v:320,| to &,mutant:questions
+thread.v:320,& to |,mutant:questions
+thread.v:320,"& to |, 2",mutant:questions
+thread.v:320,~ to nothing,mutant:questions
+thread.v:320,"& to |, 3",mutant:questions
+thread.v:320,"~ to nothing, 2",mutant:questions
+thread.v:320,"| to &, 2",mutant:questions
+thread.v:320,== to !=,mutant:questions
+thread.v:320,"| to &, 3",mutant:questions
+thread.v:323,& to |,mutant:questions
+thread.v:323,"& to |, 2",mutant:questions
+thread.v:324,16'd1 to 16'd2,mutant:questions
+thread.v:324,<< to >>,mutant:questions
+thread.v:325,& to |,mutant:questions
+thread.v:325,~ to nothing,mutant:questions
+thread.v:325,"& to |, 2",mutant:questions
+thread.v:325,!= to ==,mutant:questions
+thread.v:325,5'd0 to 5'd1,mutant:questions
+thread.v:326,& to |,mutant:questions
+thread.v:326,~ to nothing,mutant:questions
+thread.v:326,| to &,mutant:questions
+thread.v:326,"& to |, 2",mutant:questions
+thread.v:327,== to !=,mutant:questions
+thread.v:327,16'd0 to 16'd1,mutant:questions
+thread.v:330,if to if not,mutant:questions
+thread.v:330,! to nothing,mutant:questions
+thread.v:331,1'b0 to 1'd1,mutant:questions
+thread.v:331,no alive <= 1'b0;,mutant:questions
+thread.v:332,1'b0 to 1'd1,mutant:questions
+thread.v:332,no fill <= 1'b0;,mutant:questions
+thread.v:333,no root <= ID;,mutant:programs
+thread.v:334,9'd0 to 9'd1,test_host
+thread.v:334,no pc <= 9'd0;,test_host
+thread.v:335,1'b0 to 1'd1,mutant:questions
+thread.v:335,no late <= 1'b0;,mutant:questions
+thread.v:336,6'd0 to 6'd1,changes only registers nobody reads
+thread.v:336,"no {run, str, ph, first, sk, rf} <= 6'd0;",test_reset
+thread.v:337,4'd0 to 4'd1,changes only registers nobody reads
+thread.v:337,no n <= 4'd0;,changes only registers nobody reads
+thread.v:338,5'd0 to 5'd1,changes only registers nobody reads
+thread.v:338,no rem <= 5'd0;,changes only registers nobody reads
+thread.v:339,12'd0 to 12'd1,changes only registers nobody reads
+thread.v:339,no ea <= 12'd0;,changes only registers nobody reads
+thread.v:340,12'd0 to 12'd1,changes only registers nobody reads
+thread.v:340,no eb <= 12'd0;,changes only registers nobody reads
+thread.v:341,16'd0 to 16'd1,changes only registers nobody reads
+thread.v:341,no dr <= 16'd0;,changes only registers nobody reads
+thread.v:342,no w <= W_NONE;,"proof, wakes_for_room"
+thread.v:343,3'd0 to 3'd1,changes only registers nobody reads
+thread.v:343,no wch <= 3'd0;,changes only registers nobody reads
+thread.v:344,1'b0 to 1'd1,"proof, woke_says_so"
+thread.v:344,no woke <= 1'b0;,"proof, woke_says_so"
+thread.v:345,96'd0 to 96'd1,test_host
+thread.v:345,"no {x, y, z, p, q, hr} <= 96'd0;",mutant:questions
+thread.v:346,15'h7fff to 15'd0,changes only registers nobody reads
+thread.v:346,no pins <= 15'h7fff;,changes only registers nobody reads
+thread.v:347,9'd0 to 9'd1,mutant:questions
+thread.v:347,no h <= 9'd0;,mutant:questions
+thread.v:348,14'd0 to 14'd1,changes only registers nobody reads
+thread.v:348,no mode <= 14'd0;,test_reset
+thread.v:349,7'd0 to 7'd1,changes only registers nobody reads
+thread.v:349,no guard <= 7'd0;,changes only registers nobody reads
+thread.v:350,17'd0 to 17'd1,test_reset
+thread.v:350,no ago <= 17'd0;,test_reset
+thread.v:351,no hs <= H_EMPTY;,test_host
+thread.v:352,13'd0 to 13'd1,changes only registers nobody reads
+thread.v:352,"no {ls, lb, dv, doe, cv, coe, dd, cd, wv, c",changes only registers nobody reads
+thread.v:353,3'd0 to 3'd1,changes only registers nobody reads
+thread.v:353,no rc <= 3'd0;,changes only registers nobody reads
+thread.v:354,if to if not,mutant:questions
+thread.v:355,no alive <= load_fresh;,mutant:questions
+thread.v:356,~ to nothing,mutant:questions
+thread.v:356,no fill <= ~load_fresh;,mutant:questions
+thread.v:357,no root <= load_root;,mutant:questions
+thread.v:358,no pc <= load_pc;,mutant:questions
+thread.v:359,1'b0 to 1'd1,mutant:questions
+thread.v:359,no late <= 1'b0;,mutant:questions
+thread.v:360,6'd0 to 6'd1,mutant:questions
+thread.v:360,"no {run, str, ph, first, sk, rf} <= 6'd0;",mutant:questions
+thread.v:361,no w <= W_NONE;,test
+thread.v:362,1'b0 to 1'd1,"proof, woke_says_so"
+thread.v:362,no woke <= 1'b0;,"proof, woke_says_so"
+thread.v:363,12'd0 to 12'd1,mutant:questions
+thread.v:363,"no x <= {12'd0, load_x};",mutant:questions
+thread.v:364,17'd0 to 17'd1,mutant:orders
+thread.v:364,no ago <= 17'd0;,test_tape
+thread.v:365,15'h7fff to 15'd0,mutant:questions
+thread.v:365,no pins <= 15'h7fff;,mutant:questions
+thread.v:366,13'd0 to 13'd1,mutant:questions
+thread.v:366,"no mode <= {load_tape, 13'd0};",mutant:questions
+thread.v:367,7'd0 to 7'd1,mutant:programs
+thread.v:367,no guard <= 7'd0;,mutant:orders
+thread.v:368,no hs <= H_EMPTY;,test
+thread.v:369,9'd0 to 9'd1,mutant:programs
+thread.v:369,"no {ls, lb, dv, doe, cv, coe, dd, cd, wv} <",mutant:orders
+thread.v:370,& to |,"proof, copy_saw_as_much"
+thread.v:370,~ to nothing,"proof, copy_saw_as_much"
+thread.v:370,"& to |, 2","proof, copy_saw_as_much"
+thread.v:370,"~ to nothing, 2","proof, copy_saw_as_much"
+thread.v:370,"& to |, 3","proof, copy_saw_as_much"
+thread.v:370,"~ to nothing, 3","proof, copy_saw_as_much"
+thread.v:370,no seen <= load_seen & ~load_fresh & ~t_mov,"proof, copy_saw_as_much"
+thread.v:371,3'd0 to 3'd1,changes only registers nobody reads
+thread.v:371,no rc <= 3'd0;,changes only registers nobody reads
+thread.v:373,no ckd <= ck;,mutant:questions
+thread.v:374,no ind <= in;,mutant:questions
+thread.v:375,& to |,mutant:questions
+thread.v:375,== to !=,mutant:questions
+thread.v:375,4'd8 to 4'd9,mutant:questions
+thread.v:375,| to &,mutant:questions
+thread.v:375,"== to !=, 2",mutant:questions
+thread.v:375,4'd9 to 4'd10,mutant:questions
+thread.v:375,no swap <= wb_en & ((wb_dst == 4'd8) | (wb_,mutant:questions
+thread.v:376,~ to nothing,mutant:questions
+thread.v:376,& to |,mutant:questions
 thread.v:376,| to &,mutant:questions
+thread.v:376,no seen <= t_back ? run : ~t_moves & (seen ,mutant:questions
+thread.v:377,no ago <= ago_n;,mutant:questions
+thread.v:380,if to if not,mutant:questions
+thread.v:382,4'd0 to 4'd1,mutant:questions
+thread.v:382,no x <= wb_data;,mutant:questions
+thread.v:383,4'd1 to 4'd2,mutant:questions
+thread.v:383,no y <= wb_data;,mutant:questions
+thread.v:384,4'd2 to 4'd3,mutant:questions
+thread.v:384,no z <= wb_data;,mutant:questions
+thread.v:385,4'd3 to 4'd4,mutant:questions
+thread.v:385,no p <= wb_data;,mutant:questions
+thread.v:386,4'd4 to 4'd5,mutant:questions
+thread.v:386,no q <= wb_data;,mutant:questions
+thread.v:387,4'd7 to 4'd8,mutant:questions
+thread.v:387,no h <= wb_data[8:0];,mutant:questions
+thread.v:388,4'd8 to 4'd9,mutant:questions
+thread.v:388,no pins <= wb_data[14:0];,mutant:questions
+thread.v:389,4'd9 to 4'd10,mutant:questions
+thread.v:389,no mode <= wb_data[13:0];,mutant:questions
+thread.v:390,4'd10 to 4'd11,mutant:questions
+thread.v:390,no guard <= wb_data[6:0];,mutant:questions
+thread.v:394,if to if not,mutant:questions
+thread.v:394,no y <= wb_y;,mutant:questions
+thread.v:397,if to if not,mutant:questions
+thread.v:397,no hs <= H_EMPTY;,mutant:questions
+thread.v:398,if to if not,mutant:questions
+thread.v:398,&& to ||,mutant:questions
+thread.v:398,== to !=,mutant:questions
+thread.v:398,4'd5 to 4'd6,mutant:questions
+thread.v:399,no hr <= wb_data;,mutant:questions
+thread.v:400,no hs <= H_OUT;,mutant:questions
+thread.v:402,if to if not,mutant:questions
+thread.v:403,no dr <= word;,mutant:questions
+thread.v:404,if to if not,mutant:questions
+thread.v:404,== to !=,mutant:questions
+thread.v:404,no hs <= H_EMPTY;,mutant:questions
+thread.v:408,if to if not,mutant:questions
+thread.v:409,1'b1 to 1'd0,mutant:questions
+thread.v:409,no run <= 1'b1;,mutant:questions
+thread.v:410,no first <= x_insn[29];,mutant:programs
+thread.v:411,no str <= x_insn[28];,mutant:questions
+thread.v:412,no n <= x_insn[27:24];,mutant:questions
+thread.v:413,1'b0 to 1'd1,mutant:questions
+thread.v:413,+ to -,mutant:questions
+thread.v:413,5'd1 to 5'd2,mutant:questions
+thread.v:413,"no rem <= {1'b0, x_insn[27:24]} + 5'd1;",mutant:questions
+thread.v:414,no ea <= x_insn[23:12];,mutant:questions
+thread.v:415,no eb <= x_insn[11:0];,mutant:questions
+thread.v:416,1'b0 to 1'd1,mutant:questions
+thread.v:416,no ph <= 1'b0;,mutant:questions
+thread.v:417,1'b0 to 1'd1,mutant:questions
+thread.v:417,no sk <= 1'b0;,mutant:questions
+thread.v:418,if to if not,mutant:questions
+thread.v:419,1'b0 to 1'd1,mutant:questions
+thread.v:419,no run <= 1'b0;,mutant:questions
+thread.v:420,if to if not,mutant:questions
+thread.v:421,1'b0 to 1'd1,mutant:questions
+thread.v:421,no first <= 1'b0;,mutant:questions
+thread.v:422,~ to nothing,mutant:questions
+thread.v:422,no ph <= ~it_end;,mutant:questions
+thread.v:423,1'b0 to 1'd1,mutant:questions
+thread.v:423,no sk <= it_end ? 1'b0 : sk_now;,mutant:questions
+thread.v:424,no rc <= rc_n;,mutant:questions
+thread.v:425,if to if not,mutant:questions
+thread.v:425,& to |,mutant:questions
+thread.v:425,no lb <= ubit;,mutant:questions
+thread.v:426,if to if not,mutant:questions
+thread.v:426,no ls <= raw;,mutant:questions
+thread.v:427,no dr <= dr_n;,mutant:questions
+thread.v:428,if to if not,mutant:questions
+thread.v:428,no rem <= rem_n;,mutant:questions
+thread.v:429,if to if not,mutant:questions
+thread.v:430,if to if not,mutant:questions
+thread.v:430,1'b0 to 1'd1,mutant:questions
+thread.v:430,no run <= 1'b0;,mutant:questions
+thread.v:431,1'b0 to 1'd1,mutant:questions
+thread.v:431,+ to -,mutant:questions
+thread.v:431,5'd1 to 5'd2,mutant:questions
+thread.v:431,"no rem <= {1'b0, n} + 5'd1;",mutant:questions
+thread.v:432,no dr <= word;,mutant:questions
+thread.v:433,if to if not,mutant:questions
+thread.v:433,no hr <= dr_n;,mutant:questions
+thread.v:434,if to if not,mutant:questions
+thread.v:434,no hs <= H_IN;,mutant:questions
+thread.v:435,if to if not,mutant:questions
+thread.v:435,== to !=,mutant:questions
+thread.v:435,no hs <= H_EMPTY;,mutant:questions
+thread.v:439,if to if not,mutant:questions
+thread.v:439,& to |,mutant:questions
+thread.v:440,1'b0 to 1'd1,mutant:questions
+thread.v:440,no run <= 1'b0;,mutant:questions
+thread.v:441,no hs  <= H_EMPTY;,mutant:questions
+thread.v:443,if to if not,mutant:questions
+thread.v:443,& to |,mutant:questions
+thread.v:443,"& to |, 2",mutant:questions
+thread.v:443,~ to nothing,mutant:questions
+thread.v:443,no ph <= has_b;,mutant:questions
+thread.v:445,"no {dv, doe, cv, coe} <= {fell ? wv : dv_n,",mutant:questions
+thread.v:446,if to if not,mutant:questions
+thread.v:446,no wv <= dv_n;,mutant:questions
+thread.v:447,| to &,mutant:questions
+thread.v:447,& to |,mutant:questions
+thread.v:447,~ to nothing,mutant:questions
+thread.v:447,"& to |, 2",mutant:questions
+thread.v:447,"~ to nothing, 2",mutant:questions
+thread.v:447,no dd <= (dd | drv_d) & ~act & ~fell;,mutant:questions
+thread.v:448,| to &,mutant:questions
+thread.v:448,& to |,mutant:programs
+thread.v:448,~ to nothing,mutant:questions
+thread.v:448,"& to |, 2",mutant:questions
+thread.v:448,"~ to nothing, 2",mutant:questions
+thread.v:448,no cd <= (cd | drv_c) & ~act & ~fell;,mutant:questions
+thread.v:449,if to if not,mutant:questions
+thread.v:449,&& to ||,mutant:questions
+thread.v:449,== to !=,mutant:questions
+thread.v:449,4'd9 to 4'd10,mutant:questions
+thread.v:449,3'd0 to 3'd1,mutant:questions
+thread.v:449,no rc <= 3'd0;,test_stuff
+thread.v:451,if to if not,mutant:questions
+thread.v:451,& to |,mutant:questions
+thread.v:451,"& to |, 2",mutant:questions
+thread.v:451,~ to nothing,mutant:questions
+thread.v:451,"& to |, 3",mutant:questions
+thread.v:451,"& to |, 4",mutant:questions
+thread.v:451,"~ to nothing, 2",mutant:questions
+thread.v:451,"& to |, 5",mutant:questions
+thread.v:451,| to &,mutant:questions
+thread.v:451,1'b1 to 1'd0,mutant:questions
+thread.v:451,no late <= 1'b1;,mutant:questions
+thread.v:452,if to if not,mutant:questions
+thread.v:452,& to |,mutant:questions
+thread.v:452,== to !=,mutant:questions
+thread.v:452,"& to |, 2",mutant:questions
+thread.v:452,~ to nothing,mutant:questions
+thread.v:452,1'b1 to 1'd0,mutant:questions
+thread.v:452,no late <= 1'b1;,mutant:questions
+thread.v:453,if to if not,mutant:questions
+thread.v:453,& to |,mutant:questions
+thread.v:453,== to !=,mutant:questions
+thread.v:453,4'd5 to 4'd6,test_stream
+thread.v:453,"& to |, 2",mutant:questions
+thread.v:453,| to &,test_stream
+thread.v:453,"== to !=, 2",mutant:questions
+thread.v:453,"& to |, 3",mutant:questions
+thread.v:453,~ to nothing,mutant:questions
+thread.v:453,1'b1 to 1'd0,test_stream
+thread.v:453,no late <= 1'b1;,test_stream
+thread.v:456,if to if not,mutant:questions
+thread.v:457,if to if not,mutant:questions
+thread.v:457,~ to nothing,mutant:questions
+thread.v:457,no pc <= x_pc;,mutant:questions
+thread.v:458,& to |,mutant:questions
+thread.v:458,~ to nothing,mutant:questions
+thread.v:458,no w <= x_wait ? x_kind : ((x_ev & ~x_insn[,mutant:questions
+thread.v:459,no wch <= x_ch;,mutant:questions
+thread.v:460,1'b0 to 1'd1,mutant:questions
+thread.v:460,no woke <= 1'b0;,mutant:questions
+thread.v:461,if to if not,mutant:questions
+thread.v:462,no pc <= h;,mutant:questions
+thread.v:463,1'b0 to 1'd1,mutant:questions
+thread.v:463,no rf <= 1'b0;,mutant:questions
+thread.v:465,if to if not,mutant:questions
+thread.v:466,no w <= W_NONE;,mutant:questions
+thread.v:467,== to !=,mutant:questions
+thread.v:467,& to |,"proof, woke_says_so"
+thread.v:467,no woke <= (w == W_SOLO) & wch[0];,mutant:questions
+thread.v:468,if to if not,mutant:questions
+thread.v:468,1'b0 to 1'd1,test_fair
+thread.v:468,no str <= 1'b0;,test_fair
+thread.v:470,if to if not,mutant:questions
+thread.v:470,& to |,mutant:questions
+thread.v:470,1'b0 to 1'd1,mutant:questions
+thread.v:470,no rf <= 1'b0;,mutant:questions
+thread.v:471,if to if not,mutant:questions
+thread.v:472,if to if not,mutant:questions
+thread.v:472,& to |,mutant:questions
+thread.v:472,"& to |, 2",mutant:questions
+thread.v:472,~ to nothing,mutant:questions
+thread.v:472,"& to |, 3","proof, runs_own_pc"
+thread.v:472,"~ to nothing, 2",mutant:questions
+thread.v:472,"& to |, 4","proof, goes_to_handler"
+thread.v:472,no rf <= ~(x_here & x_idle);,mutant:questions
+thread.v:473,no pc <= h;,mutant:questions
+thread.v:477,if to if not,mutant:questions
+thread.v:477,& to |,mutant:questions
+thread.v:479,4'd8 to 4'd9,mutant:questions
+thread.v:479,"no ago <= {wb_data[15], wb_y};",mutant:questions
+thread.v:480,4'd7 to 4'd8,mutant:questions
+thread.v:480,no guard <= wb_data[15:9];,mutant:questions
+thread.v:481,4'd9 to 4'd10,mutant:questions
+thread.v:482,"no {wv, hs, ls, lb, dv, doe, cv, coe, dd, c",mutant:questions
+thread.v:483,1'b1 to 1'd0,mutant:questions
+thread.v:483,no alive <= 1'b1;,mutant:questions
+thread.v:484,1'b0 to 1'd1,mutant:questions
+thread.v:484,no fill  <= 1'b0;,mutant:questions
+thread.v:490,if to if not,mutant:questions
+thread.v:490,| to &,mutant:questions
+thread.v:490,& to |,mutant:questions
+thread.v:491,1'b0 to 1'd1,mutant:questions
+thread.v:491,no alive <= 1'b0;,mutant:questions
+thread.v:492,1'b0 to 1'd1,mutant:questions
+thread.v:492,no fill  <= 1'b0;,"proof, removed_at_once"
+thread.v:493,1'b0 to 1'd1,mutant:questions
+thread.v:493,no run   <= 1'b0;,mutant:questions
+core.v:55,if to if not,mutant:questions
+core.v:55,! to nothing,mutant:questions
+core.v:55,16'd0 to 16'd1,mutant:questions
+core.v:55,no now <= 16'd0;,mutant:questions
+core.v:56,+ to -,mutant:questions
+core.v:56,16'd1 to 16'd2,mutant:questions
+core.v:56,no now <= now + 16'd1;,mutant:questions
+core.v:62,| to &,mutant:questions
+core.v:62,~ to nothing,mutant:questions
+core.v:66,& to |,mutant:questions
+core.v:66,~ to nothing,mutant:questions
+core.v:66,| to &,mutant:questions
+core.v:74,48'd0 to 48'd1,changes nothing
+core.v:75,- to +,changes nothing
+core.v:76,- to +,changes nothing
+core.v:76,& to |,mutant:questions
+core.v:77,- to +,changes nothing
+core.v:94,& to |,mutant:questions
+core.v:94,~ to nothing,mutant:questions
+core.v:94,"& to |, 2",mutant:questions
+core.v:118,== to !=,mutant:questions
+core.v:119,& to |,mutant:questions
+core.v:119,== to !=,mutant:questions
+core.v:135,4'd0 to 4'd1,mutant:questions
+core.v:151,& to |,mutant:questions
+core.v:151,"& to |, 2",mutant:questions
+core.v:155,& to |,mutant:questions
+core.v:159,& to |,mutant:questions
+core.v:208,| to &,mutant:questions
+core.v:215,| to &,mutant:questions
+core.v:217,16'd0 to 16'd1,changes nothing
+core.v:219,& to |,mutant:questions
+core.v:219,~ to nothing,mutant:questions
+core.v:219,"& to |, 2",mutant:questions
+core.v:219,"~ to nothing, 2",mutant:questions
+core.v:219,"& to |, 3",mutant:questions
+core.v:219,== to !=,mutant:questions
+core.v:219,"& to |, 4",mutant:questions
+core.v:219,"~ to nothing, 3",mutant:questions
+core.v:219,"& to |, 5",mutant:questions
+core.v:219,"~ to nothing, 4",mutant:questions
+core.v:219,"& to |, 6",mutant:questions
+core.v:219,"== to !=, 2",mutant:questions
+core.v:219,"& to |, 7",mutant:questions
+core.v:220,~ to nothing,mutant:questions
+core.v:220,& to |,mutant:questions
+core.v:220,== to !=,mutant:questions
+core.v:221,& to |,mutant:questions
+core.v:221,16'hfffe to 16'd65535,test_reset
+core.v:221,<< to >>,test_fair
+core.v:222,| to &,test_fair
+core.v:224,~ to nothing,mutant:questions
+core.v:224,| to &,mutant:questions
+core.v:226,~ to nothing,mutant:questions
+core.v:226,| to &,mutant:questions
+core.v:228,~ to nothing,mutant:questions
+core.v:228,| to &,mutant:questions
+core.v:230,~ to nothing,mutant:questions
+core.v:233,& to |,mutant:questions
+core.v:233,| to &,mutant:programs
+core.v:233,~ to nothing,"proof, turns_go_on"
+core.v:236,& to |,mutant:questions
+core.v:236,~ to nothing,mutant:questions
+core.v:236,"& to |, 2",mutant:questions
+core.v:236,"~ to nothing, 2",mutant:questions
+core.v:236,"& to |, 3",mutant:questions
+core.v:236,"~ to nothing, 3",mutant:questions
+core.v:236,"& to |, 4",mutant:questions
+core.v:236,"~ to nothing, 4",mutant:questions
+core.v:237,& to |,mutant:questions
+core.v:237,~ to nothing,test_stream
+core.v:238,1'b0 to 1'd1,mutant:orders
+core.v:238,< to <=,test_host
+core.v:238,4'd0 to 4'd1,test_host
+core.v:244,| to &,mutant:questions
+core.v:253,if to if not,mutant:questions
+core.v:253,! to nothing,mutant:questions
+core.v:254,4'd0 to 4'd1,changes only registers nobody reads
+core.v:254,no last_tid <= 4'd0;,mutant:questions
+core.v:255,1'b0 to 1'd1,changes only registers nobody reads
+core.v:255,no d_v <= 1'b0;,changes only registers nobody reads
+core.v:256,1'b0 to 1'd1,changes only registers nobody reads
+core.v:256,no d_host <= 1'b0;,changes only registers nobody reads
+core.v:257,1'b0 to 1'd1,"proof, busy_until_all_land"
+core.v:257,no d_copy <= 1'b0;,"proof, busy_until_all_land"
+core.v:258,4'd0 to 4'd1,changes only registers nobody reads
+core.v:258,no d_tid <= 4'd0;,"proof, ids_in_range"
+core.v:259,4'd0 to 4'd1,changes only registers nobody reads
+core.v:259,no d_hreg <= 4'd0;,changes only registers nobody reads
+core.v:260,9'd0 to 9'd1,changes only registers nobody reads
+core.v:260,no d_pc <= 9'd0;,changes only registers nobody reads
+core.v:262,& to |,mutant:questions
+core.v:262,~ to nothing,mutant:questions
+core.v:262,| to &,mutant:questions
+core.v:262,"| to &, 2",mutant:questions
+core.v:262,no d_v <= (s_go & ~die[s_tid]) | h_rgo | c_,mutant:questions
+core.v:263,| to &,mutant:questions
+core.v:263,no d_host <= h_rgo | c_go;,mutant:questions
+core.v:264,no d_copy <= c_go;,mutant:questions
+core.v:265,1'b0 to 1'd1,"proof, read_right"
+core.v:265,"no d_hreg <= c_go ? {1'b0, cp} : h_addr[3:0",mutant:questions
+core.v:266,if to if not,mutant:questions
+core.v:267,no d_tid <= from_tid;,mutant:programs
+core.v:268,if to if not,mutant:questions
+core.v:269,no d_tid <= h_slot;,test_fair
+core.v:270,no d_pc  <= pcs[h_slot*9+:9];,mutant:orders
+core.v:271,if to if not,mutant:questions
+core.v:272,no d_tid <= s_tid;,mutant:questions
+core.v:273,no d_pc <= s_pc;,mutant:questions
+core.v:274,no last_tid <= s_tid;,test_fair
+core.v:282,== to !=,mutant:questions
+core.v:282,3'd1 to 3'd2,mutant:questions
+core.v:282,4'd8 to 4'd9,mutant:questions
+core.v:282,"== to !=, 2",mutant:questions
+core.v:282,3'd6 to 3'd7,mutant:questions
+core.v:282,4'd7 to 4'd8,mutant:questions
+core.v:282,"== to !=, 3",mutant:questions
+core.v:282,3'd7 to 3'd0,mutant:questions
+core.v:282,4'd9 to 4'd10,mutant:questions
+core.v:282,1'b0 to 1'd1,mutant:questions
+core.v:283,== to !=,mutant:questions
+core.v:283,3'd1 to 3'd2,mutant:questions
+core.v:283,4'd6 to 4'd7,mutant:questions
+core.v:283,"== to !=, 2",mutant:questions
+core.v:283,3'd2 to 3'd3,mutant:questions
+core.v:283,4'd1 to 4'd2,mutant:questions
+core.v:283,"== to !=, 3",mutant:questions
+core.v:283,3'd7 to 3'd0,mutant:questions
+core.v:283,4'd11 to 4'd12,mutant:questions
+core.v:283,4'd15 to 4'd0,changes only registers nobody reads
+core.v:284,2'b01 to 2'd2,mutant:questions
+core.v:284,4'd0 to 4'd1,mutant:questions
+core.v:284,1'b0 to 1'd1,mutant:questions
+core.v:284,14'd0 to 14'd1,changes only registers nobody reads
+core.v:285,2'b01 to 2'd2,test_stream
+core.v:285,4'd4 to 4'd5,changes only registers nobody reads
+core.v:285,1'b1 to 1'd0,mutant:orders
+core.v:285,4'd0 to 4'd1,changes only registers nobody reads
+core.v:285,17'd0 to 17'd1,test_reset
+core.v:294,- to +,mutant:questions
+core.v:296,== to !=,mutant:questions
+core.v:296,2'b01 to 2'd2,mutant:questions
+core.v:297,== to !=,mutant:questions
+core.v:297,2'b10 to 2'd3,mutant:questions
+core.v:298,& to |,mutant:questions
+core.v:298,== to !=,mutant:questions
+core.v:298,4'd11 to 4'd12,mutant:questions
+core.v:298,| to &,mutant:questions
+core.v:298,"== to !=, 2",mutant:questions
+core.v:298,4'd12 to 4'd13,mutant:questions
+core.v:299,& to |,mutant:questions
+core.v:299,~ to nothing,mutant:questions
+core.v:299,"& to |, 2",mutant:questions
+core.v:299,"~ to nothing, 2",mutant:questions
+core.v:304,4'd0 to 4'd1,mutant:questions
+core.v:305,4'd1 to 4'd2,mutant:questions
+core.v:306,4'd2 to 4'd3,mutant:questions
+core.v:307,4'd3 to 4'd4,mutant:questions
+core.v:308,4'd4 to 4'd5,mutant:questions
+core.v:309,4'd5 to 4'd6,mutant:questions
+core.v:310,4'd6 to 4'd7,mutant:questions
+core.v:311,4'd8 to 4'd9,mutant:questions
+core.v:312,4'd11 to 4'd12,mutant:questions
+core.v:312,2'd0 to 2'd1,"proof, pair_read"
+core.v:313,& to |,mutant:questions
+core.v:313,~ to nothing,mutant:questions
+core.v:313,12'd0 to 12'd1,mutant:questions
+core.v:314,4'd12 to 4'd13,mutant:questions
+core.v:314,11'd0 to 11'd1,mutant:questions
+core.v:315,4'd13 to 4'd14,mutant:questions
+core.v:315,7'd0 to 7'd1,mutant:questions
+core.v:316,4'd14 to 4'd15,mutant:programs
+core.v:317,16'd0 to 16'd1,mutant:programs
+core.v:319,if to if not,mutant:questions
+core.v:319,== to !=,mutant:questions
+core.v:319,3'd6 to 3'd7,mutant:questions
+core.v:319,16'd1 to 16'd2,mutant:questions
+core.v:319,3'd0 to 3'd1,mutant:questions
+core.v:320,if to if not,mutant:questions
+core.v:320,16'd0 to 16'd1,mutant:questions
+core.v:321,if to if not,mutant:questions
+core.v:323,3'd0 to 3'd1,mutant:questions
+core.v:324,3'd1 to 3'd2,mutant:questions
+core.v:325,3'd2 to 3'd3,mutant:questions
+core.v:326,3'd3 to 3'd4,mutant:questions
+core.v:327,3'd4 to 3'd5,mutant:questions
+core.v:328,3'd5 to 3'd6,mutant:questions
+core.v:329,3'd6 to 3'd7,mutant:questions
+core.v:330,2'd0 to 2'd1,"proof, pair_read"
+core.v:336,if to if not,mutant:questions
+core.v:336,! to nothing,mutant:questions
+core.v:337,5'd0 to 5'd1,changes only registers nobody reads
+core.v:337,"no {x_v, x_host, x_copy, x_io, x_iok} <= 5'","proof, busy_until_all_land"
+core.v:338,4'd0 to 4'd1,changes only registers nobody reads
+core.v:338,no x_tid <= 4'd0;,"proof, ids_in_range"
+core.v:339,9'd0 to 9'd1,changes only registers nobody reads
+core.v:339,no x_pc <= 9'd0;,changes only registers nobody reads
+core.v:340,32'd0 to 32'd1,changes only registers nobody reads
+core.v:340,no x_insn <= 32'd0;,changes only registers nobody reads
+core.v:341,64'd0 to 64'd1,changes only registers nobody reads
+core.v:341,"no {x_a, x_b, x_cx, x_cy} <= 64'd0;",changes only registers nobody reads
+core.v:343,& to |,mutant:questions
+core.v:343,| to &,mutant:questions
+core.v:343,~ to nothing,mutant:questions
+core.v:343,no x_v <= d_v & (d_host | ~die[d_tid]);,mutant:questions
+core.v:344,no x_host <= d_host;,mutant:questions
+core.v:345,no x_copy <= d_copy;,mutant:questions
+core.v:346,if to if not,mutant:questions
+core.v:347,no x_tid <= d_tid;,mutant:questions
+core.v:348,no x_pc <= d_pc;,mutant:questions
+core.v:349,no x_insn <= d_insn;,mutant:questions
+core.v:350,no x_a <= d_a;,mutant:questions
+core.v:351,no x_b <= d_b;,mutant:questions
+core.v:352,no x_cx <= c_x;,mutant:questions
+core.v:353,no x_cy <= c_y;,mutant:questions
+core.v:354,!= to ==,mutant:questions
+core.v:354,2'b00 to 2'd1,mutant:questions
+core.v:354,& to |,mutant:questions
+core.v:354,== to !=,mutant:questions
+core.v:354,4'd5 to 4'd6,mutant:questions
+core.v:354,| to &,mutant:questions
+core.v:354,"& to |, 2",mutant:questions
+core.v:354,"== to !=, 2",mutant:questions
+core.v:354,3'd5 to 3'd6,mutant:questions
+core.v:354,no x_io <= (d_insn[31:30] != 2'b00) & ((d_a,mutant:questions
+core.v:355,== to !=,mutant:questions
+core.v:355,2'd2 to 2'd3,mutant:questions
+core.v:355,no x_iok <= (d_hs == 2'd2);,mutant:questions
+core.v:363,== to !=,mutant:questions
+core.v:363,2'b00 to 2'd1,mutant:questions
+core.v:363,"== to !=, 2",mutant:questions
+core.v:363,2'b01 to 2'd2,mutant:questions
+core.v:363,"== to !=, 3",mutant:questions
+core.v:363,2'b10 to 2'd3,mutant:questions
+core.v:363,"== to !=, 4",mutant:questions
+core.v:363,2'b11 to 2'd0,mutant:questions
+core.v:364,& to |,mutant:questions
+core.v:364,== to !=,mutant:questions
+core.v:364,4'd11 to 4'd12,mutant:questions
+core.v:364,"& to |, 2",mutant:questions
+core.v:364,"== to !=, 2",mutant:questions
+core.v:364,4'd12 to 4'd13,mutant:questions
+core.v:365,& to |,mutant:questions
+core.v:365,== to !=,mutant:questions
+core.v:365,4'd10 to 4'd11,mutant:questions
+core.v:366,& to |,mutant:questions
+core.v:366,== to !=,mutant:questions
+core.v:366,4'd0 to 4'd1,mutant:questions
+core.v:366,"& to |, 2",mutant:questions
+core.v:366,"== to !=, 2",mutant:questions
+core.v:366,4'd1 to 4'd2,mutant:questions
+core.v:366,"& to |, 3",mutant:questions
+core.v:366,"== to !=, 3",mutant:questions
+core.v:366,4'd2 to 4'd3,mutant:questions
+core.v:367,& to |,mutant:questions
+core.v:367,== to !=,mutant:questions
+core.v:367,4'd3 to 4'd4,mutant:questions
+core.v:367,"& to |, 2",mutant:questions
+core.v:367,"== to !=, 2",mutant:questions
+core.v:367,4'd4 to 4'd5,mutant:questions
+core.v:367,"& to |, 3",mutant:questions
+core.v:367,"== to !=, 3",mutant:questions
+core.v:367,4'd5 to 4'd6,mutant:questions
+core.v:368,& to |,mutant:questions
+core.v:368,== to !=,mutant:questions
+core.v:368,4'd6 to 4'd7,mutant:questions
+core.v:368,"& to |, 2",mutant:questions
+core.v:368,"== to !=, 2",mutant:questions
+core.v:368,4'd7 to 4'd8,mutant:questions
+core.v:368,"& to |, 3",mutant:questions
+core.v:368,"== to !=, 3",mutant:questions
+core.v:368,4'd8 to 4'd9,mutant:programs
+core.v:369,& to |,mutant:questions
+core.v:369,== to !=,mutant:questions
+core.v:369,4'd9 to 4'd10,mutant:questions
+core.v:369,"& to |, 2",mutant:questions
+core.v:369,"== to !=, 2",mutant:questions
+core.v:369,4'd10 to 4'd11,mutant:questions
+core.v:369,"& to |, 3",mutant:questions
+core.v:369,"== to !=, 3",mutant:questions
+core.v:369,4'd11 to 4'd12,mutant:questions
+core.v:370,& to |,mutant:questions
+core.v:370,== to !=,mutant:questions
+core.v:370,4'd12 to 4'd13,mutant:questions
+core.v:370,"& to |, 2",mutant:questions
+core.v:370,"== to !=, 2",mutant:questions
+core.v:370,4'd13 to 4'd14,mutant:questions
+core.v:371,& to |,mutant:questions
+core.v:372,& to |,mutant:questions
+core.v:372,~ to nothing,mutant:questions
+core.v:372,"& to |, 2",mutant:questions
+core.v:372,== to !=,mutant:questions
+core.v:372,3'd6 to 3'd7,mutant:questions
+core.v:377,+ to -,mutant:questions
+core.v:379,& to |,mutant:programs
+core.v:379,~ to nothing,mutant:questions
+core.v:379,| to &,mutant:questions
+core.v:379,"| to &, 2",mutant:questions
+core.v:379,"& to |, 2",mutant:questions
+core.v:379,== to !=,mutant:questions
+core.v:379,4'd5 to 4'd6,mutant:questions
+core.v:379,"| to &, 3",mutant:questions
+core.v:380,& to |,mutant:questions
+core.v:380,== to !=,mutant:questions
+core.v:380,4'd5 to 4'd6,mutant:questions
+core.v:386,& to |,mutant:questions
+core.v:386,!= to ==,mutant:questions
+core.v:387,& to |,mutant:questions
+core.v:387,| to &,mutant:questions
+core.v:387,"| to &, 2",mutant:questions
+core.v:387,"| to &, 3",mutant:questions
+core.v:387,"& to |, 2",mutant:questions
+core.v:387,~ to nothing,mutant:questions
+core.v:387,"| to &, 4",mutant:questions
+core.v:387,"| to &, 5",mutant:questions
+core.v:388,& to |,mutant:questions
+core.v:388,| to &,mutant:questions
+core.v:388,"| to &, 2",mutant:questions
+core.v:388,"| to &, 3",mutant:questions
+core.v:389,& to |,mutant:questions
+core.v:389,~ to nothing,mutant:questions
+core.v:390,& to |,mutant:questions
+core.v:390,~ to nothing,mutant:questions
+core.v:390,"& to |, 2",mutant:questions
+core.v:390,== to !=,mutant:questions
+core.v:390,2'd1 to 2'd2,mutant:questions
+core.v:390,| to &,mutant:questions
+core.v:390,"== to !=, 2",mutant:questions
+core.v:390,2'd2 to 2'd3,test_stream
+core.v:390,"& to |, 3",mutant:questions
+core.v:392,~ to nothing,mutant:questions
+core.v:392,& to |,mutant:questions
+core.v:392,"& to |, 2",mutant:questions
+core.v:392,"~ to nothing, 2",mutant:questions
+core.v:392,| to &,mutant:questions
+core.v:392,"| to &, 2",mutant:questions
+core.v:392,"| to &, 3",mutant:questions
+core.v:392,"| to &, 4","proof, shown_only_by_lone"
+core.v:392,"| to &, 5",mutant:questions
+core.v:392,"| to &, 6",mutant:questions
+core.v:392,"| to &, 7",mutant:questions
+core.v:394,& to |,mutant:questions
+core.v:394,~ to nothing,mutant:questions
+core.v:395,& to |,mutant:questions
+core.v:395,~ to nothing,mutant:questions
+core.v:396,& to |,mutant:questions
+core.v:396,~ to nothing,mutant:questions
+core.v:398,| to &,mutant:questions
+core.v:398,& to |,mutant:questions
+core.v:398,~ to nothing,mutant:questions
+core.v:398,"| to &, 2",mutant:questions
+core.v:398,"| to &, 3",mutant:programs
+core.v:398,"| to &, 4",test_fair
+core.v:398,"| to &, 5",test_fair
+core.v:400,& to |,mutant:questions
+core.v:401,~ to nothing,mutant:questions
+core.v:401,& to |,mutant:questions
+core.v:401,| to &,mutant:questions
+core.v:401,"| to &, 2",mutant:questions
+core.v:401,"| to &, 3",mutant:questions
+core.v:401,"| to &, 4",mutant:questions
+core.v:401,"| to &, 5",mutant:questions
+core.v:401,"| to &, 6",mutant:questions
+core.v:401,"| to &, 7",mutant:questions
+core.v:403,3'd1 to 3'd2,mutant:questions
+core.v:403,3'd2 to 3'd3,mutant:questions
+core.v:403,3'd3 to 3'd4,mutant:questions
+core.v:403,| to &,mutant:questions
+core.v:403,3'd4 to 3'd5,mutant:questions
+core.v:404,3'd5 to 3'd6,mutant:questions
+core.v:404,3'd6 to 3'd7,mutant:questions
+core.v:404,~ to nothing,mutant:questions
+core.v:404,| to &,mutant:questions
+core.v:404,"| to &, 2",test_reset
+core.v:404,"| to &, 3","proof, no_fork_forgotten"
+core.v:404,& to |,test_fair
+core.v:404,"| to &, 4",test_fair
+core.v:405,| to &,mutant:questions
+core.v:405,2'd0 to 2'd1,changes only registers nobody reads
+core.v:406,& to |,mutant:questions
+core.v:406,~ to nothing,mutant:questions
+core.v:406,"& to |, 2",mutant:questions
+core.v:406,"~ to nothing, 2",mutant:questions
+core.v:408,& to |,mutant:questions
+core.v:408,~ to nothing,mutant:questions
+core.v:409,& to |,mutant:questions
+core.v:409,"& to |, 2",mutant:questions
+core.v:414,3'd0 to 3'd1,mutant:questions
+core.v:414,== to !=,mutant:questions
+core.v:415,3'd1 to 3'd2,mutant:questions
+core.v:415,!= to ==,mutant:questions
+core.v:416,3'd2 to 3'd3,mutant:questions
+core.v:416,< to <=,mutant:questions
+core.v:417,3'd3 to 3'd4,mutant:questions
+core.v:417,>= to >,mutant:questions
+core.v:418,3'd4 to 3'd5,mutant:questions
+core.v:419,3'd5 to 3'd6,mutant:questions
+core.v:419,~ to nothing,mutant:questions
+core.v:420,3'd6 to 3'd7,mutant:questions
+core.v:420,!= to ==,mutant:questions
+core.v:420,16'd1 to 16'd2,mutant:questions
+core.v:421,1'b1 to 1'd0,mutant:questions
+core.v:424,& to |,mutant:questions
+core.v:424,"& to |, 2",mutant:questions
+core.v:424,~ to nothing,mutant:questions
+core.v:424,| to &,mutant:questions
+core.v:424,"& to |, 3",mutant:questions
+core.v:424,"& to |, 4",mutant:questions
+core.v:424,"~ to nothing, 2",mutant:questions
+core.v:425,& to |,mutant:questions
+core.v:425,"& to |, 2",mutant:questions
+core.v:426,& to |,mutant:questions
+core.v:426,"& to |, 2",mutant:questions
+core.v:426,~ to nothing,mutant:questions
+core.v:426,"& to |, 3",mutant:questions
+core.v:426,"~ to nothing, 2",mutant:questions
+core.v:427,& to |,mutant:questions
+core.v:428,& to |,mutant:questions
+core.v:430,+ to -,mutant:questions
+core.v:430,9'd1 to 9'd2,mutant:questions
+core.v:433,if to if not,mutant:questions
+core.v:433,& to |,mutant:questions
+core.v:433,~ to nothing,mutant:questions
+core.v:433,"& to |, 2",mutant:questions
+core.v:433,| to &,mutant:questions
+core.v:434,if to if not,mutant:questions
+core.v:434,+ to -,mutant:programs
+core.v:440,4'd2 to 4'd3,mutant:questions
+core.v:444,16'd0 to 16'd1,mutant:questions
+core.v:451,& to |,mutant:questions
+core.v:451,"& to |, 2",mutant:questions
+core.v:455,if to if not,mutant:questions
+core.v:455,! to nothing,mutant:questions
+core.v:456,3'd0 to 3'd1,"proof, busy_until_all_land"
+core.v:456,no cp <= 3'd0;,mutant:questions
+core.v:457,1'b0 to 1'd1,mutant:questions
+core.v:457,no busy <= 1'b0;,mutant:questions
+core.v:458,1'b0 to 1'd1,changes only registers nobody reads
+core.v:458,no turn <= 1'b0;,changes only registers nobody reads
+core.v:459,4'd0 to 4'd1,test_reset
+core.v:459,no from_tid <= 4'd0;,test_reset
+core.v:460,1'b0 to 1'd1,changes only registers nobody reads
+core.v:460,no from_spawn <= 1'b0;,changes only registers nobody reads
+core.v:461,3'd0 to 3'd1,changes only registers nobody reads
+core.v:461,no steps <= 3'd0;,changes only registers nobody reads
+core.v:462,3'd0 to 3'd1,"proof, all_copies_done"
+core.v:462,no lag <= 3'd0;,"proof, all_copies_done"
+core.v:464,if to if not,mutant:questions
+core.v:464,| to &,mutant:questions
+core.v:465,3'd1 to 3'd2,mutant:questions
+core.v:465,no cp <= 3'd1;,mutant:questions
+core.v:466,1'b1 to 1'd0,mutant:programs
+core.v:466,no busy <= 1'b1;,mutant:programs
+core.v:467,no from_tid <= x_tid;,mutant:questions
+core.v:468,no from_spawn <= do_spawn;,mutant:questions
+core.v:470,+ to -,mutant:questions
+core.v:470,2'd0 to 2'd1,mutant:questions
+core.v:470,"no cp <= cp + {2'd0, c_go};",mutant:questions
+core.v:471,if to if not,mutant:programs
+core.v:471,& to |,mutant:programs
+core.v:471,== to !=,mutant:programs
+core.v:471,4'd9 to 4'd10,mutant:questions
+core.v:471,1'b0 to 1'd1,mutant:questions
+core.v:471,no busy <= 1'b0;,mutant:questions
+core.v:473,~ to nothing,mutant:programs
+core.v:473,no turn <= ~c_go;,mutant:programs
+core.v:474,~ to nothing,mutant:questions
+core.v:474,| to &,mutant:questions
+core.v:474,"no steps <= {steps[1:0], ~taped[from_tid] |",mutant:questions
+core.v:475,& to |,mutant:questions
+core.v:475,== to !=,mutant:questions
+core.v:475,4'd8 to 4'd9,mutant:questions
+core.v:475,"no lag <= {lag[1:0], m_copy & (m_dst == 4'd",mutant:questions
+core.v:478,& to |,mutant:questions
+core.v:478,| to &,mutant:questions
+core.v:485,1'b0 to 1'd1,test_fair
+core.v:487,16'd0 to 16'd1,changes nothing
+core.v:488,- to +,changes nothing
+core.v:489,& to |,test_fair
+core.v:489,16'hfffe to 16'd65535,test_reset
+core.v:489,<< to >>,test_fair
+core.v:490,if to if not,test_fair
+core.v:490,~ to nothing,test_fair
+core.v:490,| to &,test_fair
+core.v:491,4'd0 to 4'd1,changes only registers nobody reads
+core.v:495,if to if not,test_fair
+core.v:495,! to nothing,test_fair
+core.v:496,1'b0 to 1'd1,changes only registers nobody reads
+core.v:496,no held <= {N{1'b0}};,changes only registers nobody reads
+core.v:497,1'b0 to 1'd1,changes only registers nobody reads
+core.v:497,no lead_v <= 1'b0;,changes only registers nobody reads
+core.v:498,4'd0 to 4'd1,changes only registers nobody reads
+core.v:498,no lead <= 4'd0;,"proof, ids_in_range"
+core.v:500,& to |,mutant:questions
+core.v:500,"& to |, 2",mutant:questions
+core.v:500,~ to nothing,test_fair
+core.v:500,| to &,test_fair
+core.v:500,"& to |, 3",mutant:questions
+core.v:500,"& to |, 4",mutant:questions
+core.v:500,== to !=,test_fair
+core.v:500,3'd0 to 3'd1,test_fair
+core.v:500,no held <= alive & ((held & ~held_x) | (hel,test_fair
+core.v:501,| to &,test_fair
+core.v:501,no lead_v <= |held;,test_fair
+core.v:502,no lead <= f_lead;,mutant:programs
+core.v:507,& to |,mutant:questions
+core.v:507,~ to nothing,mutant:questions
+core.v:507,5'd2 to 5'd3,mutant:questions
+core.v:512,| to &,mutant:questions
+core.v:515,& to |,mutant:questions
+core.v:517,- to +,changes nothing
+core.v:517,1'b0 to 1'd1,mutant:questions
+core.v:526,& to |,mutant:questions
+core.v:526,"& to |, 2",mutant:questions
+core.v:526,~ to nothing,mutant:questions
+core.v:528,if to if not,mutant:questions
+core.v:528,! to nothing,mutant:questions
+core.v:528,7'd0 to 7'd1,changes only registers nobody reads
+core.v:528,"no {spare, took, freed} <= 7'd0;","proof, spare_is_safe"
+core.v:529,+ to -,mutant:questions
+core.v:529,5'd1 to 5'd2,mutant:questions
+core.v:529,>= to >,mutant:questions
+core.v:529,"no {spare, took, freed} <= {f_free + 5'd1, ",mutant:questions
+core.v:530,~ to nothing,mutant:questions
+core.v:530,& to |,mutant:questions
+core.v:530,>= to >,mutant:questions
+core.v:531,| to &,mutant:questions
+core.v:531,"| to &, 2",mutant:questions
+core.v:531,1'b0 to 1'd1,mutant:questions
+core.v:532,~ to nothing,mutant:questions
+core.v:532,| to &,mutant:questions
+core.v:533,~ to nothing,mutant:questions
+core.v:533,& to |,mutant:questions
+core.v:542,- to +,mutant:questions
+core.v:543,| to &,mutant:questions
+core.v:544,~ to nothing,mutant:questions
+core.v:548,& to |,mutant:questions
+core.v:548,"& to |, 2",mutant:questions
+core.v:549,& to |,mutant:questions
+core.v:549,| to &,mutant:questions
+core.v:549,"| to &, 2",mutant:questions
+core.v:549,"| to &, 3",mutant:questions
+core.v:550,| to &,test_tape
+core.v:550,& to |,test
+core.v:551,| to &,test
+core.v:551,"| to &, 2",test ran too long
+core.v:551,"| to &, 3",mutant:questions
+core.v:551,& to |,mutant:questions
+core.v:551,~ to nothing,mutant:questions
+core.v:552,& to |,mutant:questions
+core.v:552,~ to nothing,mutant:questions
+core.v:554,if to if not,"proof, host_gets_memory"
+core.v:554,! to nothing,"proof, host_gets_memory"
+core.v:554,1'b0 to 1'd1,changes only registers nobody reads
+core.v:554,no h_waits <= 1'b0;,changes only registers nobody reads
+core.v:555,& to |,test_tape
+core.v:555,no h_waits <= h_data & x_mem;,"proof, turns_go_on"
+core.v:557,& to |,mutant:questions
+core.v:557,"& to |, 2",mutant:questions
+core.v:557,"& to |, 3",mutant:questions
+core.v:557,"& to |, 4",mutant:questions
+core.v:558,| to &,mutant:questions
+core.v:558,"| to &, 2",mutant:questions
+core.v:561,2'b01 to 2'd2,mutant:questions
+core.v:562,| to &,mutant:questions
+core.v:562,1'b1 to 1'd0,mutant:questions
+core.v:563,| to &,mutant:questions
+core.v:567,| to &,mutant:questions
+core.v:568,| to &,mutant:questions
+core.v:568,"| to &, 2",test
+core.v:575,if to if not,mutant:questions
+core.v:575,! to nothing,mutant:questions
+core.v:577,5'd0 to 5'd1,mutant:questions
+core.v:577,no wp[j] <= 5'd0;,mutant:questions
+core.v:578,5'd0 to 5'd1,mutant:questions
+core.v:578,no rp[j] <= 5'd0;,mutant:questions
+core.v:580,32'h0000a001 to 32'd40962,mutant:questions
+core.v:580,32'hedb88320 to 32'd3988292385,mutant:questions
+core.v:580,"no polys <= {32'h0000a001, 32'hedb88320};",mutant:questions
+core.v:581,1'b0 to 1'd1,mutant:questions
+core.v:581,no irq <= 1'b0;,mutant:questions
+core.v:582,5'd0 to 5'd1,changes only registers nobody reads
+core.v:582,"no {q_in, q_out, q_at} <= 5'd0;",changes only registers nobody reads
+core.v:584,"no {q_in, q_out, q_at} <= {q_w, q_r, q_n};",mutant:questions
+core.v:585,if to if not,mutant:questions
+core.v:585,+ to -,mutant:questions
+core.v:585,5'd1 to 5'd2,mutant:questions
+core.v:585,no wp[q_n] <= wp[q_n] + 5'd1;,mutant:questions
+core.v:586,if to if not,mutant:questions
+core.v:586,+ to -,mutant:questions
+core.v:586,5'd1 to 5'd2,mutant:questions
+core.v:586,no rp[q_n] <= rp[q_n] + 5'd1;,mutant:questions
+core.v:587,if to if not,mutant:questions
+core.v:588,if to if not,mutant:questions
+core.v:588,& to |,mutant:questions
+core.v:588,1'b1 to 1'd0,mutant:questions
+core.v:588,no irq <= 1'b1;,mutant:questions
+core.v:589,if to if not,mutant:questions
+core.v:589,1'b0 to 1'd1,"proof, irq_only_by_lone"
+core.v:589,no irq <= 1'b0;,mutant:orders
+core.v:600,& to |,mutant:questions
+core.v:600,~ to nothing,mutant:questions
+core.v:605,| to &,mutant:questions
+core.v:606,| to &,mutant:questions
+core.v:628,& to |,mutant:questions
+core.v:628,~ to nothing,mutant:questions
+core.v:628,| to &,mutant:questions
+core.v:628,"| to &, 2",mutant:questions
+core.v:628,"| to &, 3",mutant:questions
+core.v:628,"| to &, 4",mutant:questions
+core.v:630,if to if not,mutant:questions
+core.v:630,! to nothing,mutant:questions
+core.v:631,6'd0 to 6'd1,changes only registers nobody reads
+core.v:631,"no {m_v, m_yv, m_mem, m_host, m_copy, m_ove","proof, busy_until_all_land"
+core.v:632,4'd0 to 4'd1,changes only registers nobody reads
+core.v:632,no m_tid <= 4'd0;,"proof, ids_in_range"
+core.v:633,4'd0 to 4'd1,changes only registers nobody reads
+core.v:633,no m_dst <= 4'd0;,changes only registers nobody reads
+core.v:634,16'd0 to 16'd1,changes only registers nobody reads
+core.v:634,no m_res <= 16'd0;,changes only registers nobody reads
+core.v:635,16'd0 to 16'd1,changes only registers nobody reads
+core.v:635,no m_y   <= 16'd0;,changes only registers nobody reads
+core.v:637,& to |,mutant:questions
+core.v:637,| to &,mutant:questions
+core.v:637,no m_v <= (x_ok & x_wr) | x_copy;,mutant:questions
+core.v:638,& to |,mutant:questions
+core.v:638,"& to |, 2",mutant:questions
+core.v:638,| to &,mutant:questions
+core.v:638,"& to |, 3",mutant:questions
+core.v:638,== to !=,mutant:questions
+core.v:638,3'd2 to 3'd3,mutant:questions
+core.v:638,no m_yv <= (x_ok & is_crc & x_insn[5]) | (x,mutant:questions
+core.v:639,| to &,mutant:questions
+core.v:639,no m_mem <= is_ld | y_pull;,mutant:questions
+core.v:640,& to |,mutant:questions
+core.v:640,"& to |, 2",mutant:questions
+core.v:640,~ to nothing,mutant:questions
+core.v:640,no m_host <= x_v & x_host & ~x_copy;,test_stream
+core.v:641,no m_copy <= x_copy;,mutant:questions
+core.v:642,== to !=,mutant:questions
+core.v:642,2'd2 to 2'd3,mutant:questions
+core.v:642,& to |,test_stream
+core.v:642,~ to nothing,mutant:questions
+core.v:642,no m_over <= (t_hs == 2'd2) & ~x_io;,mutant:questions
+core.v:643,if to if not,mutant:questions
+core.v:644,no m_tid <= x_tid;,mutant:questions
+core.v:645,4'd0 to 4'd1,mutant:questions
+core.v:645,no m_dst <= y_fork ? 4'd0 : is_dec ? x_insn,mutant:questions
+core.v:646,16'd0 to 16'd1,mutant:questions
+core.v:646,7'd0 to 7'd1,mutant:questions
+core.v:646,"no m_res <= y_fork ? 16'd0 : y_jal ? {7'd0,",mutant:questions
+core.v:647,no m_y   <= x_copy ? x_a : alu_y;,mutant:questions
+core.v:667,& to |,mutant:questions
+core.v:668,!= to ==,mutant:questions
+core.v:668,2'd1 to 2'd2,mutant:questions
+core.v:669,!= to ==,mutant:questions
+core.v:669,2'd3 to 2'd0,mutant:questions
+core.v:677,| to &,mutant:questions
+core.v:677,"| to &, 2",mutant:questions
+core.v:677,"| to &, 3",test_fair
+core.v:677,"| to &, 4",test_stream
+core.v:677,"| to &, 5",mutant:questions
+core.v:679,if to if not,mutant:questions
+core.v:679,! to nothing,mutant:questions
+core.v:680,1'b0 to 1'd1,mutant:questions
+core.v:680,no h_mrd   <= 1'b0;,changes only registers nobody reads
+core.v:681,1'b0 to 1'd1,mutant:questions
+core.v:681,no h_trd   <= 1'b0;,changes only registers nobody reads
+core.v:682,1'b0 to 1'd1,changes only registers nobody reads
+core.v:682,no h_done  <= 1'b0;,changes only registers nobody reads
+core.v:683,1'b0 to 1'd1,changes only registers nobody reads
+core.v:683,no h_valid <= 1'b0;,changes only registers nobody reads
+core.v:684,16'd0 to 16'd1,changes only registers nobody reads
+core.v:684,no h_rdata <= 16'd0;,changes only registers nobody reads
+core.v:686,& to |,mutant:orders
+core.v:686,| to &,mutant:questions
+core.v:686,no h_mrd  <= h_mem & (h_dmem_rd | h_pull);,mutant:questions
+core.v:687,& to |,test
+core.v:687,no h_trd  <= t_ack & h_dmem_rd;,test_tape
+core.v:688,| to &,mutant:questions
+core.v:688,"| to &, 2",test_stream
+core.v:688,no h_done <= h_mrd | h_trd | m_host;,mutant:questions
+core.v:689,if to if not,mutant:questions
+core.v:689,~ to nothing,mutant:questions
+core.v:689,| to &,mutant:questions
+core.v:689,no h_valid <= ~h_pull | s_some[hq];,mutant:questions
+core.v:690,if to if not,mutant:questions
+core.v:690,1'b1 to 1'd0,test_tape
+core.v:690,no h_valid <= 1'b1;,test_tape
+core.v:691,if to if not,mutant:questions
+core.v:691,1'b1 to 1'd0,test_stream
+core.v:691,no h_valid <= 1'b1;,test_stream
+core.v:692,if to if not,mutant:questions
+core.v:692,no h_rdata <= dm_q;,mutant:questions
+core.v:693,if to if not,mutant:questions
+core.v:693,no h_rdata <= t_q;,test_tape
+core.v:694,if to if not,mutant:questions
+core.v:694,no h_rdata <= m_res;,test_stream
+family.v:30,- to +,changes nothing
+family.v:32,- to +,changes nothing
+family.v:38,1'b0 to 1'd1,mutant:questions
+family.v:40,== to !=,mutant:questions
+family.v:41,& to |,mutant:questions
+family.v:42,& to |,mutant:questions
+family.v:47,~ to nothing,mutant:questions
+family.v:47,| to &,mutant:questions
+family.v:48,| to &,mutant:questions
+family.v:48,& to |,mutant:questions
+family.v:48,~ to nothing,mutant:questions
+family.v:49,1'b0 to 1'd1,mutant:questions
+family.v:52,& to |,mutant:questions
+family.v:52,"& to |, 2",mutant:questions
+family.v:52,| to &,mutant:questions
+family.v:52,"| to &, 2",mutant:questions
+family.v:52,"| to &, 3",mutant:questions
+family.v:53,& to |,mutant:questions
+family.v:53,~ to nothing,mutant:questions
+family.v:53,"& to |, 2",mutant:questions
+family.v:53,!= to ==,mutant:questions
+family.v:53,"& to |, 3",mutant:questions
+family.v:56,1'b0 to 1'd1,mutant:questions
+family.v:58,4'd0 to 4'd1,changes only registers nobody reads
+family.v:65,if to if not,mutant:questions
+family.v:65,== to !=,mutant:questions
+family.v:65,+ to -,mutant:questions
+family.v:65,- to +,mutant:questions
+family.v:68,~ to nothing,mutant:questions
+family.v:68,& to |,mutant:questions
+family.v:68,< to <=,mutant:questions
+family.v:71,- to +,mutant:questions
+alu.v:21,< to <=,changes nothing
+alu.v:21,+ to -,mutant:questions ran too long
+alu.v:21,- to +,mutant:questions
+alu.v:23,== to !=,test
+alu.v:23,4'd8 to 4'd9,mutant:programs
+alu.v:23,>> to <<,mutant:questions
+alu.v:31,1'b0 to 1'd1,mutant:questions
+alu.v:31,^ to |,mutant:questions
+alu.v:31,& to |,mutant:questions
+alu.v:31,"^ to |, 2",mutant:questions
+alu.v:32,if to if not,mutant:questions
+alu.v:32,== to !=,mutant:questions
+alu.v:34,if to if not,mutant:questions
+alu.v:34,~ to nothing,mutant:questions
+alu.v:40,4'd0 to 4'd1,mutant:questions
+alu.v:41,4'd1 to 4'd2,mutant:questions
+alu.v:41,+ to -,mutant:questions
+alu.v:42,4'd2 to 4'd3,mutant:questions
+alu.v:42,- to +,mutant:questions
+alu.v:43,4'd3 to 4'd4,mutant:questions
+alu.v:43,& to |,mutant:programs
+alu.v:44,4'd4 to 4'd5,mutant:questions
+alu.v:44,| to &,mutant:questions
+alu.v:45,4'd5 to 4'd6,mutant:questions
+alu.v:45,^ to |,mutant:programs
+alu.v:46,4'd6 to 4'd7,mutant:questions
+alu.v:46,<< to >>,mutant:questions
+alu.v:47,4'd7 to 4'd8,mutant:questions
+alu.v:48,4'd8 to 4'd9,mutant:questions
+alu.v:49,4'd9 to 4'd10,mutant:questions
+alu.v:49,15'd0 to 15'd1,mutant:questions
+alu.v:49,^ to |,mutant:questions
+alu.v:49,& to |,mutant:questions
+alu.v:50,4'd10 to 4'd11,mutant:questions
+wires.v:49,== to !=,mutant:questions
+wires.v:52,& to |,mutant:questions
+wires.v:52,+ to -,mutant:questions
+wires.v:52,== to !=,mutant:questions
+wires.v:53,& to |,mutant:questions
+wires.v:54,& to |,mutant:questions
+wires.v:58,if to if not,mutant:questions
+wires.v:58,== to !=,mutant:questions
+wires.v:58,|| to &&,changes nothing
+wires.v:58,"== to !=, 2",mutant:questions
+wires.v:58,"|| to &&, 2",changes nothing
+wires.v:58,> to >=,mutant:questions
+wires.v:59,3'b000 to 3'd1,changes nothing
+wires.v:61,| to &,mutant:questions
+wires.v:61,& to |,mutant:questions
+wires.v:62,| to &,mutant:questions
+wires.v:62,& to |,mutant:questions
+wires.v:63,| to &,mutant:questions
+wires.v:63,& to |,mutant:questions
+wires.v:69,if to if not,mutant:questions
+wires.v:69,! to nothing,mutant:questions
+wires.v:70,24'hffffff to 24'd0,changes only registers nobody reads
+wires.v:70,no val <= 24'hffffff;,mutant:questions
+wires.v:71,24'd0 to 24'd1,mutant:questions
+wires.v:71,no oe  <= 24'd0;,mutant:questions
+wires.v:73,& to |,mutant:questions
+wires.v:73,~ to nothing,mutant:questions
+wires.v:73,| to &,mutant:questions
+wires.v:73,no val <= (val & ~we) | v;,mutant:questions
+wires.v:74,& to |,mutant:questions
+wires.v:74,~ to nothing,mutant:questions
+wires.v:74,| to &,mutant:questions
+wires.v:74,no oe  <= (oe & ~we) | e;,mutant:questions
+host.v:46,4'd6 to 4'd7,mutant:questions
+host.v:46,4'd7 to 4'd8,test
+host.v:46,4'd8 to 4'd9,mutant:questions
+host.v:46,4'd9 to 4'd10,mutant:questions
+host.v:46,4'd10 to 4'd11,mutant:questions
+host.v:51,if to if not,mutant:questions
+host.v:51,! to nothing,mutant:questions
+host.v:52,3'd0 to 3'd1,test_reset
+host.v:52,no sck_s  <= 3'd0;,test_reset
+host.v:53,2'b11 to 2'd0,changes only registers nobody reads
+host.v:53,no cs_s   <= 2'b11;,changes only registers nobody reads
+host.v:54,2'd0 to 2'd1,changes only registers nobody reads
+host.v:54,no mosi_s <= 2'd0;,changes only registers nobody reads
+host.v:56,"no sck_s  <= {sck_s[1:0], sck};",mutant:questions
+host.v:57,"no cs_s   <= {cs_s[0], cs_n};",mutant:questions
+host.v:58,"no mosi_s <= {mosi_s[0], mosi};",mutant:questions
+host.v:61,& to |,mutant:questions
+host.v:61,~ to nothing,mutant:questions
+host.v:62,~ to nothing,mutant:questions
+host.v:62,& to |,mutant:questions
+host.v:70,== to !=,mutant:questions
+host.v:70,| to &,mutant:questions
+host.v:70,"== to !=, 2",mutant:questions
+host.v:70,"| to &, 2",mutant:questions
+host.v:70,"== to !=, 3",mutant:questions
+host.v:70,"| to &, 3",mutant:questions
+host.v:70,"== to !=, 4",mutant:questions
+host.v:71,== to !=,mutant:questions
+host.v:71,| to &,test
+host.v:71,"== to !=, 2",mutant:questions
+host.v:71,"| to &, 2",test
+host.v:71,"== to !=, 3",mutant:questions
+host.v:71,"| to &, 3",test
+host.v:72,== to !=,mutant:questions
+host.v:72,| to &,mutant:questions
+host.v:72,"== to !=, 2",mutant:questions
+host.v:77,3'd0 to 3'd1,mutant:questions
+host.v:78,3'd1 to 3'd2,mutant:questions
+host.v:79,3'd2 to 3'd3,mutant:questions
+host.v:80,3'd3 to 3'd4,mutant:questions
+host.v:81,3'd4 to 3'd5,mutant:questions
+host.v:81,15'd0 to 15'd1,test_reset
+host.v:82,3'd6 to 3'd7,test_tape
+host.v:82,4'd0 to 4'd1,test_tape
+host.v:83,16'h2027 to 16'd8232,test
+host.v:89,if to if not,mutant:questions
+host.v:89,! to nothing,mutant:questions
+host.v:90,2'd0 to 2'd1,changes only registers nobody reads
+host.v:90,no ph <= 2'd0;,changes only registers nobody reads
+host.v:91,5'd0 to 5'd1,changes only registers nobody reads
+host.v:91,no cnt <= 5'd0;,changes only registers nobody reads
+host.v:92,4'd0 to 4'd1,changes only registers nobody reads
+host.v:92,no cmd <= 4'd0;,changes only registers nobody reads
+host.v:93,16'd0 to 16'd1,changes only registers nobody reads
+host.v:93,no sh <= 16'd0;,changes only registers nobody reads
+host.v:94,16'd0 to 16'd1,test_reset
+host.v:94,no so <= 16'd0;,test_reset
+host.v:95,1'b0 to 1'd1,test_host
+host.v:95,no miso <= 1'b0;,test_host
+host.v:96,1'b0 to 1'd1,changes only registers nobody reads
+host.v:96,no good <= 1'b0;,changes only registers nobody reads
+host.v:98,10'd0 to 10'd1,changes only registers nobody reads
+host.v:99,10'd0 to 10'd1,changes only registers nobody reads
+host.v:99,no h_addr <= 10'd0;,changes only registers nobody reads
+host.v:100,4'd0 to 4'd1,changes only registers nobody reads
+host.v:100,no h_id <= 4'd0;,changes only registers nobody reads
+host.v:101,16'd0 to 16'd1,changes only registers nobody reads
+host.v:101,no h_wdata <= 16'd0;,changes only registers nobody reads
+host.v:103,1'b0 to 1'd1,mutant:questions
+host.v:103,no h_irq_clr <= 1'b0;,mutant:orders
+host.v:104,if to if not,test_fair
+host.v:104,1'b0 to 1'd1,mutant:questions
+host.v:104,no h_start <= 1'b0;,mutant:questions
+host.v:105,if to if not,mutant:questions
+host.v:106,9'd0 to 9'd1,mutant:questions
+host.v:106,"no {h_imem, h_dmem_rd, h_dmem_wr, h_push, h",mutant:questions
+host.v:107,if to if not,mutant:questions
+host.v:107,| to &,test ran too long
+host.v:107,"| to &, 2",mutant:questions
+host.v:107,+ to -,mutant:questions
+host.v:107,10'd1 to 10'd2,mutant:questions
+host.v:107,no h_addr <= h_addr + 10'd1;,mutant:questions
+host.v:109,if to if not,mutant:questions
+host.v:110,16'd0 to 16'd1,mutant:questions
+host.v:110,no so   <= h_valid ? h_rdata : 16'd0;,mutant:questions
+host.v:111,no good <= h_valid;,mutant:questions
+host.v:114,if to if not,mutant:questions
+host.v:115,2'd0 to 2'd1,mutant:questions
+host.v:115,no ph   <= 2'd0;,mutant:questions
+host.v:116,5'd0 to 5'd1,mutant:questions
+host.v:116,no cnt  <= 5'd0;,test_host
+host.v:117,1'b0 to 1'd1,test_host_random
+host.v:117,no miso <= 1'b0;,test_host_random
+host.v:118,if to if not,mutant:questions
+host.v:119,no sh  <= sh_n;,mutant:questions
+host.v:120,+ to -,mutant:questions
+host.v:120,5'd1 to 5'd2,mutant:questions
+host.v:120,no cnt <= cnt + 5'd1;,mutant:questions
+host.v:122,2'd0 to 2'd1,mutant:questions
+host.v:123,if to if not,mutant:questions
+host.v:123,== to !=,mutant:questions
+host.v:123,5'd7 to 5'd8,mutant:questions
+host.v:124,5'd0 to 5'd1,mutant:questions
+host.v:124,no cnt <= 5'd0;,mutant:questions
+host.v:125,no cmd <= sh_n[7:4];,mutant:questions
+host.v:126,no h_id <= sh_n[3:0];,mutant:questions
+host.v:127,10'd0 to 10'd1,mutant:questions
+host.v:127,no h_addr <= 10'd0;,mutant:questions
+host.v:128,1'b0 to 1'd1,mutant:questions
+host.v:128,no h_dmem_wr <= 1'b0;,test_host
+host.v:129,2'd1 to 2'd2,mutant:questions
+host.v:129,2'd2 to 2'd3,mutant:questions
+host.v:129,no ph <= has_addr ? 2'd1 : 2'd2;,mutant:questions
+host.v:131,2'd1 to 2'd2,mutant:questions
+host.v:132,if to if not,mutant:questions
+host.v:132,== to !=,mutant:questions
+host.v:132,5'd15 to 5'd16,mutant:questions
+host.v:133,5'd0 to 5'd1,mutant:questions
+host.v:133,no cnt <= 5'd0;,mutant:questions
+host.v:134,no h_addr <= sh_n[9:0];,test
+host.v:135,2'd2 to 2'd3,test
+host.v:135,no ph <= 2'd2;,mutant:questions
+host.v:138,if to if not,mutant:questions
+host.v:140,if to if not,mutant:questions
+host.v:140,== to !=,mutant:questions
+host.v:140,5'd0 to 5'd1,test_host
+host.v:141,1'b0 to 1'd1,test_reset
+host.v:141,no good <= 1'b0;,test_host
+host.v:142,== to !=,mutant:questions
+host.v:142,no h_dmem_rd <= (cmd == C_RD);,test
+host.v:143,== to !=,mutant:questions
+host.v:143,no h_pull <= (cmd == C_PULL);,mutant:questions
+host.v:144,== to !=,mutant:questions
+host.v:144,no h_reg <= (cmd == C_REG);,test_stream
+host.v:145,if to if not,mutant:questions
+host.v:145,== to !=,mutant:questions
+host.v:146,no so <= stat;,mutant:questions
+host.v:147,1'b1 to 1'd0,mutant:questions
+host.v:147,no good <= 1'b1;,mutant:questions
+host.v:148,== to !=,mutant:questions
+host.v:148,3'd4 to 3'd5,test_host
+host.v:148,& to |,mutant:questions
+host.v:148,no h_irq_clr <= (h_addr[2:0] == 3'd4) & irq,test_host
+host.v:151,if to if not,mutant:questions
+host.v:151,== to !=,mutant:questions
+host.v:151,5'd23 to 5'd24,mutant:questions
+host.v:152,5'd0 to 5'd1,mutant:questions
+host.v:152,no cnt <= 5'd0;,mutant:questions
+host.v:153,+ to -,mutant:questions
+host.v:153,10'd1 to 10'd2,mutant:questions
+host.v:153,no h_addr <= h_addr + 10'd1;,mutant:questions
+host.v:155,if to if not,mutant:questions
+host.v:155,== to !=,mutant:questions
+host.v:155,5'd15 to 5'd16,mutant:questions
+host.v:156,5'd0 to 5'd1,mutant:questions
+host.v:156,no cnt <= 5'd0;,mutant:questions
+host.v:157,no h_wdata <= sh_n;,mutant:questions
+host.v:158,== to !=,mutant:questions
+host.v:158,no h_imem <= (cmd == C_IMEM);,test
+host.v:159,== to !=,mutant:questions
+host.v:159,no h_dmem_wr <= (cmd == C_WR);,test
+host.v:160,== to !=,mutant:questions
+host.v:160,no h_push <= (cmd == C_PUSH);,test ran too long
+host.v:161,== to !=,mutant:questions
+host.v:161,no h_start <= (cmd == C_START);,mutant:questions
+host.v:162,== to !=,test
+host.v:162,no h_stop <= (cmd == C_STOP);,test
+host.v:163,== to !=,mutant:questions
+host.v:163,no h_poly <= (cmd == C_POLY);,mutant:questions
+host.v:166,if to if not,mutant:questions
+host.v:166,& to |,mutant:questions
+host.v:166,== to !=,mutant:questions
+host.v:166,2'd2 to 2'd3,mutant:questions
+host.v:166,"& to |, 2",mutant:questions
+host.v:167,if to if not,test_host
+host.v:167,== to !=,test_host
+host.v:167,5'd6 to 5'd7,test_host
+host.v:167,1'b0 to 1'd1,mutant:questions
+host.v:167,no h_dmem_rd <= 1'b0;,test_host
+host.v:168,if to if not,mutant:questions
+host.v:168,== to !=,mutant:questions
+host.v:168,5'd7 to 5'd8,mutant:questions
+host.v:168,no miso <= good;,mutant:questions
+host.v:169,if to if not,mutant:questions
+host.v:169,>= to >,mutant:questions
+host.v:169,5'd8 to 5'd9,mutant:questions
+host.v:170,no miso <= so[15];,mutant:questions
+host.v:171,1'b0 to 1'd1,test_host
+host.v:171,"no so   <= {so[14:0], 1'b0};",mutant:questions
+host.v:172,1'b0 to 1'd1,mutant:questions
+host.v:172,no miso <= 1'b0;,mutant:questions
+tape.v:63,2'd0 to 2'd1,mutant:questions
+tape.v:64,2'd1 to 2'd2,mutant:questions
+tape.v:65,2'd2 to 2'd3,mutant:questions
+tape.v:69,& to |,mutant:questions
+tape.v:69,~ to nothing,mutant:questions
+tape.v:69,"& to |, 2",mutant:questions
+tape.v:69,== to !=,mutant:questions
+tape.v:70,& to |,mutant:questions
+tape.v:70,~ to nothing,mutant:questions
+tape.v:71,| to &,mutant:questions
+tape.v:71,& to |,mutant:questions
+tape.v:71,!= to ==,mutant:questions
+tape.v:73,& to |,mutant:questions
+tape.v:73,+ to -,mutant:questions
+tape.v:73,17'd1 to 17'd2,mutant:questions
+tape.v:74,| to &,mutant:questions
+tape.v:74,1'b1 to 1'd0,mutant:questions
+tape.v:74,1'b0 to 1'd1,mutant:questions
+tape.v:75,+ to -,mutant:questions
+tape.v:75,9'd1 to 9'd2,mutant:questions
+tape.v:76,& to |,mutant:questions
+tape.v:76,!= to ==,mutant:questions
+tape.v:77,& to |,mutant:questions
+tape.v:77,~ to nothing,test_tape
+tape.v:77,"& to |, 2",test_tape
+tape.v:77,== to !=,test_tape
+tape.v:80,if to if not,mutant:questions
+tape.v:80,! to nothing,mutant:questions
+tape.v:81,1'b0 to 1'd1,mutant:questions
+tape.v:81,no on <= 1'b0;,mutant:questions
+tape.v:82,2'd0 to 2'd1,mutant:questions
+tape.v:82,no sel <= 2'd0;,mutant:questions
+tape.v:83,4'd0 to 4'd1,changes only registers nobody reads
+tape.v:83,no lv <= 4'd0;,changes only registers nobody reads
+tape.v:84,17'd0 to 17'd1,test_reset
+tape.v:84,no dt <= 17'd0;,test_reset
+tape.v:85,9'd0 to 9'd1,test_tape
+tape.v:85,no wr <= 9'd0;,mutant:questions
+tape.v:86,9'd0 to 9'd1,changes only registers nobody reads
+tape.v:86,no mptr <= 9'd0;,changes only registers nobody reads
+tape.v:87,17'd0 to 17'd1,changes only registers nobody reads
+tape.v:87,no moff <= 17'd0;,changes only registers nobody reads
+tape.v:88,8'd0 to 8'd1,changes only registers nobody reads
+tape.v:88,"no {mlv, mlw} <= 8'd0;",changes only registers nobody reads
+tape.v:89,1'b0 to 1'd1,mutant:questions
+tape.v:89,no marked <= 1'b0;,mutant:questions
+tape.v:90,10'd0 to 10'd1,changes only registers nobody reads
+tape.v:90,"no {turns, first} <= 10'd0;",changes only registers nobody reads
+tape.v:91,1'b0 to 1'd1,test_tape
+tape.v:91,no lost <= 1'b0;,test_tape
+tape.v:93,no lv <= lv_n;,mutant:questions
+tape.v:94,17'd0 to 17'd1,mutant:questions
+tape.v:94,no dt <= rec ? 17'd0 : dt1;,mutant:questions
+tape.v:95,if to if not,mutant:questions
+tape.v:95,no wr <= wr1;,mutant:questions
+tape.v:96,if to if not,mutant:questions
+tape.v:96,1'b1 to 1'd0,mutant:questions
+tape.v:96,"no {turns, first} <= {1'b1, wr};",mutant:questions
+tape.v:97,if to if not,mutant:questions
+tape.v:97,& to |,mutant:questions
+tape.v:97,== to !=,mutant:questions
+tape.v:97,1'b0 to 1'd1,test_tape
+tape.v:97,no turns <= 1'b0;,test_tape
+tape.v:98,if to if not,mutant:questions
+tape.v:99,1'b1 to 1'd0,mutant:questions
+tape.v:99,no on   <= 1'b1;,mutant:questions
+tape.v:100,no sel  <= src;,mutant:questions
+tape.v:101,no mptr <= fresh ? wr1 : past ? rd : wr;,mutant:questions
+tape.v:102,17'd0 to 17'd1,mutant:questions
+tape.v:102,no moff <= fresh ? 17'd0 : past ? off : dt;,mutant:questions
+tape.v:103,no mlv  <= fresh ? lv_n : past ? tl : lv;,mutant:questions
+tape.v:104,~ to nothing,mutant:questions
+tape.v:104,| to &,mutant:questions
+tape.v:104,no mlw  <= fresh ? lv_n : ~heard ? lv : (lo,mutant:questions
+tape.v:105,~ to nothing,mutant:questions
+tape.v:105,& to |,mutant:questions
+tape.v:105,"& to |, 2",mutant:questions
+tape.v:105,"~ to nothing, 2",mutant:questions
+tape.v:105,no marked <= ~(heard & loses & ~fresh);,mutant:questions
+tape.v:106,if to if not,mutant:questions
+tape.v:106,~ to nothing,mutant:questions
+tape.v:106,1'b0 to 1'd1,mutant:questions
+tape.v:106,no marked <= 1'b0;,mutant:questions
+tape.v:107,if to if not,test_tape
+tape.v:107,1'b1 to 1'd0,test_tape
+tape.v:107,no lost <= 1'b1;,test_tape
+tape.v:115,!= to ==,mutant:questions
+tape.v:116,~ to nothing,mutant:questions
+tape.v:116,& to |,mutant:questions
+tape.v:116,"& to |, 2",mutant:questions
+tape.v:116,"~ to nothing, 2",mutant:questions
+tape.v:116,"& to |, 3",mutant:questions
+tape.v:116,"~ to nothing, 3",mutant:questions
+tape.v:116,"& to |, 4",mutant:questions
+tape.v:116,"~ to nothing, 4",mutant:questions
+tape.v:117,& to |,mutant:questions
+tape.v:117,"& to |, 2",mutant:questions
+tape.v:119,~ to nothing,mutant:questions
+tape.v:119,6'd0 to 6'd1,mutant:questions
+tape.v:119,"6'd0 to 6'd1, 2",mutant:questions
+tape.v:120,1'b0 to 1'd1,mutant:questions
+tape.v:120,- to +,mutant:questions
+tape.v:120,"1'b0 to 1'd1, 2",mutant:questions
+tape.v:121,8'd1 to 8'd2,mutant:questions
+tape.v:121,<< to >>,mutant:questions
+tape.v:122,<= to <,mutant:questions
+tape.v:122,10'd0 to 10'd1,mutant:questions
+tape.v:122,"no left <= $signed({10'd0, by}));",builds no chip
+tape.v:123,~ to nothing,mutant:questions
+tape.v:123,& to |,mutant:questions
+tape.v:123,"~ to nothing, 2",mutant:questions
+tape.v:123,"& to |, 2",mutant:questions
+tape.v:123,"~ to nothing, 3",mutant:questions
+tape.v:123,| to &,mutant:questions
+tape.v:124,8'd0 to 8'd1,test_tape
+tape.v:125,& to |,mutant:questions
+tape.v:125,"& to |, 2",mutant:questions
+tape.v:125,~ to nothing,mutant:questions
+tape.v:126,& to |,mutant:questions
+tape.v:126,| to &,mutant:questions
+tape.v:126,"| to &, 2",mutant:questions
+tape.v:126,"& to |, 2",mutant:questions
+tape.v:126,"& to |, 3",mutant:questions
+tape.v:126,"& to |, 4",mutant:questions
+tape.v:126,"& to |, 5",mutant:questions
+tape.v:126,== to !=,mutant:questions
+tape.v:127,~ to nothing,mutant:questions
+tape.v:127,& to |,mutant:questions
+tape.v:127,"~ to nothing, 2",mutant:questions
+tape.v:127,"& to |, 2",mutant:questions
+tape.v:127,| to &,mutant:questions
+tape.v:128,| to &,mutant:questions
+tape.v:128,8'd0 to 8'd1,mutant:questions
+tape.v:128,8'd1 to 8'd2,mutant:questions
+tape.v:128,+ to -,mutant:questions
+tape.v:128,7'd0 to 7'd1,mutant:questions
+tape.v:128,"8'd0 to 8'd1, 2",mutant:questions
+tape.v:131,if to if not,mutant:questions
+tape.v:131,! to nothing,mutant:questions
+tape.v:132,9'd0 to 9'd1,changes only registers nobody reads
+tape.v:132,no rd <= 9'd0;,changes only registers nobody reads
+tape.v:133,17'd0 to 17'd1,changes only registers nobody reads
+tape.v:133,no off <= 17'd0;,changes only registers nobody reads
+tape.v:134,16'd0 to 16'd1,changes only registers nobody reads
+tape.v:134,no e <= 16'd0;,changes only registers nobody reads
+tape.v:135,2'b00 to 2'd1,changes only registers nobody reads
+tape.v:135,"no {ev, get} <= 2'b00;",changes only registers nobody reads
+tape.v:136,3'd3 to 3'd4,mutant:questions
+tape.v:136,no k <= 3'd3;,mutant:questions
+tape.v:137,16'd0 to 16'd1,mutant:questions
+tape.v:137,no tn <= 16'd0;,mutant:questions
+tape.v:138,10'd0 to 10'd1,changes only registers nobody reads
+tape.v:138,"no {tl, tw, wide, other} <= 10'd0;",mutant:questions
+tape.v:139,1'b1 to 1'd0,mutant:questions
+tape.v:139,no live <= 1'b1;,mutant:questions
+tape.v:140,if to if not,mutant:questions
+tape.v:141,no rd <= mptr;,mutant:questions
+tape.v:142,no off <= moff;,mutant:questions
+tape.v:143,2'b00 to 2'd1,mutant:questions
+tape.v:143,"no {ev, get} <= 2'b00;",mutant:questions
+tape.v:144,no k <= step;,mutant:questions
+tape.v:145,2'b00 to 2'd1,mutant:questions
+tape.v:145,"no {tl, tw, wide, other} <= {mlv, mlw, 2'b0",mutant:questions
+tape.v:146,1'b0 to 1'd1,mutant:questions
+tape.v:146,no live <= 1'b0;,mutant:questions
+tape.v:147,if to if not,mutant:questions
+tape.v:148,no rd <= wr;,mutant:questions
+tape.v:149,no off <= dt;,mutant:questions
+tape.v:150,2'b00 to 2'd1,mutant:questions
+tape.v:150,"no {ev, get} <= 2'b00;",test_tape
+tape.v:151,1'b0 to 1'd1,mutant:questions
+tape.v:151,no live <= 1'b0;,mutant:questions
+tape.v:153,+ to -,mutant:questions
+tape.v:153,8'd0 to 8'd1,mutant:questions
+tape.v:153,"no tn <= tn + {8'd0, tn_step};",mutant:questions
+tape.v:154,if to if not,mutant:questions
+tape.v:154,| to &,mutant:questions
+tape.v:154,"no {tw, wide, other} <= {tl, |tn_step[7:1],",mutant:questions
+tape.v:155,no get <= fetch;,mutant:questions
+tape.v:156,if to if not,mutant:questions
+tape.v:157,no e  <= q;,mutant:questions
+tape.v:158,1'b1 to 1'd0,mutant:questions
+tape.v:158,no ev <= 1'b1;,mutant:questions
+tape.v:160,if to if not,mutant:questions
+tape.v:161,+ to -,mutant:questions
+tape.v:161,9'd0 to 9'd1,mutant:questions
+tape.v:161,"no off <= off + {9'd0, by};",mutant:questions
+tape.v:162,if to if not,mutant:questions
+tape.v:163,17'd0 to 17'd1,mutant:questions
+tape.v:163,no off <= 17'd0;,mutant:questions
+tape.v:164,if to if not,mutant:questions
+tape.v:165,+ to -,mutant:questions
+tape.v:165,9'd1 to 9'd2,mutant:questions
+tape.v:165,no rd <= rd + 9'd1;,mutant:questions
+tape.v:166,no tl <= e[15:12];,mutant:questions
+tape.v:167,1'b0 to 1'd1,mutant:questions
+tape.v:167,no ev <= 1'b0;,mutant:questions
+tape.v:168,1'b1 to 1'd0,mutant:questions
+tape.v:168,no live <= 1'b1;,mutant:questions
+tape.v:171,if to if not,mutant:questions
+tape.v:171,| to &,mutant:questions
+tape.v:171,no tl <= lv_n;,mutant:questions
+tape.v:175,& to |,mutant:questions
+tape.v:175,~ to nothing,test_tape
+tape.v:175,"& to |, 2",mutant:questions
+tape.v:175,"~ to nothing, 2",test_tape
+tape.v:178,| to &,mutant:questions
+tape.v:178,"| to &, 2",mutant:questions
+tape.v:179,| to &,mutant:questions
+tape.v:179,& to |,test_tape
+mem.v:22,~ to nothing,mutant:questions
+mem.v:25,1'b1 to 1'd0,test_host
+mem.v:27,32'hffff0000 to 32'd4294901761,test
+mem.v:27,32'h0000ffff to 32'd65536,test
+mem.v:28,1'b0 to 1'd1,changes only registers nobody reads
+mem.v:29,1'b0 to 1'd1,mutant:questions
+mem.v:30,1'b0 to 1'd1,changes only registers nobody reads
+mem.v:31,1'b0 to 1'd1,changes only registers nobody reads
+mem.v:32,1'b0 to 1'd1,changes only registers nobody reads
+mem.v:33,9'd0 to 9'd1,changes only registers nobody reads
+mem.v:34,32'd0 to 32'd1,changes only registers nobody reads
+mem.v:35,32'd0 to 32'd1,changes only registers nobody reads
+mem.v:52,~ to nothing,mutant:questions
+mem.v:55,1'b1 to 1'd0,test_host
+mem.v:57,16'hffff to 16'd0,mutant:questions
+mem.v:58,1'b0 to 1'd1,changes only registers nobody reads
+mem.v:59,1'b0 to 1'd1,mutant:questions
+mem.v:60,1'b0 to 1'd1,changes only registers nobody reads
+mem.v:61,1'b0 to 1'd1,changes only registers nobody reads
+mem.v:62,1'b0 to 1'd1,changes only registers nobody reads
+mem.v:63,9'd0 to 9'd1,changes only registers nobody reads
+mem.v:64,16'd0 to 16'd1,changes only registers nobody reads
+mem.v:65,16'd0 to 16'd1,changes only registers nobody reads
+top.v:22,if to if not,mutant:questions
+top.v:22,! to nothing,mutant:questions
+top.v:22,2'b00 to 2'd1,mutant:questions
+top.v:22,no rst_s <= 2'b00;,mutant:questions
+top.v:23,1'b1 to 1'd0,mutant:questions
+top.v:23,"no rst_s <= {rst_s[0], 1'b1};",mutant:questions
+top.v:29,if to if not,mutant:questions
+top.v:29,! to nothing,mutant:questions
+top.v:29,32'hffffffff to 32'd0,changes only registers nobody reads
+top.v:29,"no {s1, s0} <= 32'hffffffff;",changes only registers nobody reads
+top.v:30,"no {s1, s0} <= {s0, ui_in, uio_in};",mutant:questions
+top.v:113,| to &,mutant:questions
+top.v:113,~ to nothing,mutant:questions
+top.v:118,& to |,changes nothing
+top.v:118,1'b0 to 1'd1,changes nothing

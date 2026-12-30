@@ -4,77 +4,164 @@
 
 ## A first program
 
-An HX711 reads a weighing scale. A data wire falls once a reading is ready, each of 25 clock pulses then moves one bit, and a clock which stays high for 60 us turns this part off.
+A UART wire rests high, and each byte is a low start bit, 8 bits with bit 0 first, then a high stop bit.
 
 ```
-.equ HALF 60                    # 1 us, since a clock which stays high for 60 us turns this part off
+.equ BIT 521                    # clocks, so 115,200 baud at 60 MHz
 
-        wire in=ui0 ck=uo0
-        mov p, HALF
-        do 1 { now: c0 }
-ready:  sync                    # until our last pulse is over
-        bset pins, 8, ready     # data falls once a reading is ready
-        do 16 now { p: c1 ; p: c0 get } # time counts from here, not from our last pulse
+        wire in=ui0 ck=ui0      # levels and edges come from one pad
+        mode lsb
+        mov p, BIT
+        mov q, BIT/2
+        mov h, loop             # a false claim leads here, so a bad stop bit drops this byte
+loop:   do 1 { fall: ; q: is0 } # a start bit is still low in its middle
+        do 8 { p: get }
+        do 1 { p: is1 }
         push 1, io
-        do 8 { p: c1 ; p: c0 get }
-        push 1, io
-        do 1 { p: c1 ; p: c0 }  # pulse 25 asks for a gain of 128 next time
-        jmp ready
+        jmp loop
 ```
 
-A `do` line is a burst, so each event fires on an exact clock while this thread or 13 others compute. Here one round raises a clock wire, lowers this wire 60 clocks later and reads a bit, and `do 16` does so 16 times. `push 1, io` hands 16 bits to a host through queue 1.
+A `do` line is a burst, so each event fires on an exact clock while 13 other threads compute. Here `p: get` reads a bit `p` clocks after a last event, `do 8` does so 8 times, and `is0` and `is1` claim a level. A next line runs once a burst has ended, and only `do 8 stream` lets a thread go on beside its burst. `push 1, io` hands a byte to a host through queue 1.
 
-Our first try had no `now` and read eight zeros before a first bit. A delay counts from our last event, and 20 us had passed since, so our chip sent pulses without rest to catch up.
+This is `programs/uart_rx.s`. You can also change and run programs at https://asic2027.netlify.app/lab.html#view=programs without any install, where this one hears a UART.
 
 ## Test
 
-`test/test_hx711.py` holds a model of this part, and `test/chip.py` holds everything a test needs.
+A test plays whatever our chip talks to. This one sends a letter.
 
 ```
-cd test && make -B COCOTB_TEST_MODULES=test_hx711
+import cocotb
+from chip import fresh
+from pulse import us
+
+@cocotb.test()
+async def letter(dut):
+    c = await fresh(dut)
+    await c.run("uart_rx")
+    for level in 0, 1, 0, 0, 0, 0, 0, 1, 0, 1:  # start bit, 0x41 from bit 0 on, stop bit
+        c.set_ui(0, level)
+        await us(8.68)
+    assert await c.drain(1, 1) == [0x41]
 ```
+
+Save this as `test/test_letter.py`, install what our [tour](tour.md) says and run `cd test && make -B COCOTB_TEST_MODULES=test_letter`. A test finds a program by name, so a new pair of files needs no other change.
 
 | Call | Effect |
 |---|---|
-| `c = await fresh(dut)` | reset a chip |
-| `await c.run("hx711")` | load and start `programs/hx711.s`, and `c.run("hx711", HALF=30)` changes a constant for one test |
-| `c.set_ui(0, 1)` `c.set_uio(3, 0)` | drive a pad |
-| `c.uo(0)` `c.uio_level(3)` | read a pad |
-| `await c.push(0, [65])` `await c.drain(1, 2)` | write a queue, or read 2 words from one |
+| `await c.run("uart_rx", BIT=260)` | start a program with another constant |
+| `c.set_uio(3, 0)` `c.uio_level(3)` `c.uo(0)` | drive or read a pad, where each is high after `fresh` |
+| `await c.push(0, [65])` `await c.drain(1, 2)` | write a queue, or wait for 2 words from one, where a word takes about 4 us |
 | `(await c.status())["late"]` | one bit for each slot with a late event |
+| `out = trace_uo(c, 0)` `out.pulses(1)` | start and length of each high pulse in us, from `test/pulse.py` |
+| `Line(c, 3)` | also from there, a wire with a pull up on `uio3`, for a pad which our chip both drives and reads |
 
-A test finds a program by name, so a new pair of files needs no other change. With one more entry in `test/referee.py`, a sigrok decoder written by other people reads our pads too.
+## A first guess
 
-You can also change and run programs at https://asic2027.netlify.app/lab.html without any install.
+Nobody tells this program a rate, so four copies of one thread try one each. A copy whose claim is false ends on that clock, and no copy reaches a pin or a queue before one is left.
+
+```
+.equ RATES 0
+.word RATES 65 130 260 521      # clocks of a bit, 921,600 to 115,200 baud
+
+        wire in=ui0 ck=ui0
+        mode lsb
+        mov h, start            # a last copy goes on here if its claim fails too
+start:  fork 4                  # now x is 0, 1, 2 or 3
+        mov z, x
+        ld p, [z+RATES]
+        shr q, p, 1
+loop:   do 1 { fall: ; q: is0 }
+        do 8 { p: get }
+        do 1 { p: is1 }
+        mov x, io
+        bclr stat, 4, loop      # bit 4 is set once no rival is left
+        push 1, p
+        push 1, x
+        jmp loop
+```
+
+| To copy from | Shows |
+|---|---|
+| `uart_guess.s` | this guess, with bytes kept at `[my+z]` until one copy is left |
+| `dshot_rx.s` | a guess on noisy wires, where a bad frame ends a copy but no listener |
+| `identify.s` | 124 guesses in 11 rounds over one recording, since a chip has 14 slots |
+| `spi_regs.s` | a select wire which may end a frame |
+| `onewire_device.s` | one wire in both directions |
+| `ws2812_tx.s` | three edges for each bit, from two threads |
+| `sdq_device.s` | lengths of pulses, and a CRC |
 
 ## Lines
 
 | Text | Meaning |
 |---|---|
 | `ready:` | a name for an address in program memory |
-| `# text` | a comment |
 | `.equ HALF 60` | a name for a number, given above any use |
-| `.word RATES 65 130` | words of data memory from address `RATES` on, split by spaces |
+| `.word RATES 65 130` | words of data memory from address `RATES` on, split by spaces, where `RATES` needs an `.equ` |
 | `clean net0, uio2, 4` | a thread more, which copies `uio2` to `net0` 4 clocks after each edge, so a pulse of up to 4 clocks stays out |
 | `0x41` `HALF*2+1` `4\|1<<5` | a number, made with names, labels and `+ - * / % << >> & \| ^ ~` |
 | `[RATES]` `[z+RATES]` | shared memory, where `z` adds an index |
 | `[my+2]` `[my+z]` | a private page of 16 words |
+| `.program uart_tx` | from here on comes another program with this name, and all names in it are its own |
 
-Each instruction is in [isa.md](isa.md). A program holds up to 512 instructions, and data memory 512 words.
+Each instruction is in [isa.md](isa.md).
 
-## Output
+`python3 tools/asm.py programs/nine.s` prints 32 bits for each instruction from address 0 on, then a line such as `@001 0041` for each data word, then `>00a` for a start of each `.program`, and one more name writes all to a file. [info.md](info.md) says how a host loads these.
 
-`python3 tools/asm.py programs/nine.s` prints a word of 32 bits for each instruction, starting at address 0, then a line such as `@001 0041` for each data word. Add a file name to write a file. [info.md](info.md) says how a host loads both.
+## Several programs at once
 
-An error names a line, such as `programs/hx711.s line 12, unknown action gte`.
+A plan names one program a line, then any wire, queue or constant it should change. This one sends and receives over a UART while our chip also answers as an I2C part with 16 registers.
+
+```
+uart_tx
+uart_rx   ui0=ui2
+i2c_regs  uio2=uio0 uio3=uio1
+```
+
+`python3 tools/join.py plan.txt chip.s` prints what each program takes and writes one text with all three, each behind a line such as `.program uart_rx` and with its changes made, which `tools/asm.py` takes as it is. With `chip.hex` in place of `chip.s` you get words for a host. If two programs drive one wire, use one queue or keep one data word, no file is written and an error names a change which helps.
+
+```
+joining stopped, uart_tx and ws2812_tx both drive uo0, write uo0=uo1 behind ws2812_tx
+```
+
+`programs/eight.txt` fills a whole chip, and in a test `await start_all(c, *join.plan(text))` starts a plan. `programs/eight_a.txt` and `programs/eight_b.txt` fill two chips which speak eight protocols with each other, and you can watch both and change each line at https://asic2027.netlify.app/lab.html#view=programs&pair=Eight+protocols+at+once. `join.py` sees no word behind a pointer such as `[z]`, so it prints `more` there and you have to keep such words apart. It does not judge rates either, which `tools/pace.py` below does for a whole plan.
+
+## How fast a program may run
+
+All threads take turns, so a program which keeps its rate alone may be late beside 13 others. `tools/pace.py` counts this without a run.
+
+```
+python3 tools/pace.py programs/jtag_tap.s         # how fast this program may talk
+python3 tools/pace.py programs/jtag_tap.s 48      # what makes a burst on line 48 wait
+python3 tools/pace.py programs/*.s                # a line for each program
+python3 tools/pace.py programs/eight_a.txt        # a plan, with its own constants and beside its own 12 threads only
+```
+
+```
+alone
+  each delay is at least 1.00 times what it has to be
+  an outside clock may run at 2.400 MHz
+beside any 13 threads
+  each delay is at least 1.00 times what it has to be
+  an outside clock may run at 0.517 MHz
+beside 13 threads which fork
+  each delay is at least 1.00 times what it has to be
+  an outside clock may run at 0.280 MHz
+```
+
+Then come lines of a path which decides, so you know which instructions to move or to save. [pace.csv](pace.csv) holds these numbers for all our programs, with an empty cell where a program has no such delay or clock. 41 of 170 have a delay which may be too short beside 13 others, so give such a program a slower rate or fewer neighbours.
+
+`pace.py` follows each path from an event to a next `do`. With n instructions between, a burst is ready 5 + 3 n clocks after an event alone, and at most 18 + 16 n beside any 13 threads. A thread may go again 3 clocks after its last turn, and `none_passed_over` in `formal/core_props.svh` proves at most 13 others go before. Threads which never rest take fixed turns and leave us 17 + 14 n clocks, while threads which wake in step can all go first again and again. Beside threads which fork again and again a wait takes up to twice as long.
+
+- An outside clock is taken to stay high as long as low
+- A delay from memory is taken as long enough, and `pace.py` tells how many clocks it needs
+- A loop, a queue or a rival may hold a burst up for any time, so `pace.py` counts such bursts and gives them no limit
+- A claim may fail on any clock, so this count holds paths which no whole message takes, and calls `usb_fs_kbd` late even alone for one of these
+- A host takes up to 3 clocks from all threads for each word, which this count leaves out
 
 ## Traps
 
-- After a wait, begin a burst with `now`, or first events are overdue and fire at once
-- A wire which only a resistor pulls up rises slowly, and a pad then sees short pulses beside its edges, so give such a wire a `clean` line and listen on its net, 4 clocks for I2C and 12 for 1-Wire. 18 of our programs do so, and test files with a name in `_spikes` repeat their tests with such pulses. Both `swim` programs have no time to spare at high speed, and `i2c_ctrl`, `i2c_multi` and `iec` watch a wire in a burst that also drives this wire, so all of these listen to raw wires
-- After power on data words hold random bits, and a start leaves old values in `y`, `z`, `p`, `q` and `h`, so set each one before its first use. Tests of our source start with random bits in all of these
+- A delay counts from our last event, so begin a burst after a wait with `now`. Our first `hx711.s` had none and read eight zeros before a first bit, since our chip sent pulses without rest to catch up on 20 us
+- A wire which only a resistor pulls up rises slowly, and a pad then sees short pulses beside its edges, so give such a wire a `clean` line and listen on its net, 4 clocks for I2C and 12 for 1-Wire. Both `swim` programs have no time for this at high speed, and `i2c_ctrl`, `i2c_multi` and `iec` drive and watch a wire in one burst, so these five listen to raw wires
+- Data words hold random bits after power on, and `y`, `z`, `p`, `q` and `h` old values after a start, so set each one before its first use
 - Read `io` before a next word arrives, since `io` holds one word
-- A `fork` copies registers and settings but no private page
-- If every guess fails, a last copy goes on at `h` with old values in each register, so a handler should load what it needs from memory
 - A branch compares a register with a number, so to compare two registers use `xor x, y` and test for 0
-- A copy blocks at `push` until no rival is left, so keep bytes at `[my+z]` until then

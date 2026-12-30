@@ -6,6 +6,7 @@ usage pack.py RUN CELLS.lib CELLS.gds OUT CELLS.lef MEMORY.lef...
 import collections
 import gzip
 import json
+import os
 import re
 import struct
 import sys
@@ -186,6 +187,8 @@ def main(made, lib, gds, out, *lefs):
         if way == "INPUT":
             drive(tops.get(pin), None, (x, y))
     print(len(placed), "cells", len(kinds), "kinds", len(starts), "drivers", len(nets), "nets")
+    if os.environ.get("NAMES"):         # a file with a name for each number
+        open(os.environ["NAMES"], "w").write("\n".join(net or "none" for net, _, _ in starts))
 
     moves, steps, begin = bytearray(), [], []
     lost = 0

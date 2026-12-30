@@ -12,6 +12,17 @@ class Answer:
     turned: bool = False        # an inverted uart, or an spi which samples on a fall
 
 
+def same(want, got):
+    return (want.kind, want.wires, want.turned) == (got.kind, got.wires, got.turned) \
+        and abs(want.rate - got.rate) <= .03 * want.rate
+
+
+def told(words):
+    """a list of answers in few letters"""
+    return "/".join(a.kind + "".join(f" {k}{v}" for k, v in a.wires.items()) + (f" {a.rate}" if a.rate else "")
+                    + (" turned" if a.turned else "") for a in words)
+
+
 def others(a):
     return [b for b in range(4) if b != a]
 

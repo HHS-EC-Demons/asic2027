@@ -1,4 +1,5 @@
 // races one device of each kind in our lab page, runs every program and saves pictures
+import { csv, recorded, sr, uart, vcd } from "./files.mjs";
 import { end, fault, home, launch, loads, measure, open, shoot, start } from "./site.mjs";
 
 const lab = `${home}lab.html`;
@@ -76,26 +77,100 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
     .catch(() => fault(`a narrow window froze our page at ${size}`));
   await page.setViewportSize({ width, height });
 
+  // two of our chips talk, and a visitor picks a talk, changes a program, makes a mistake and stops a run
   await page.click("[data-view=programs]");
-  await page.waitForFunction(() => document.querySelector("[name=source]").value.length > 0);
-  for (const name of await page.$$eval("[name=program] option", (all) => all.map((o) => o.value))) {
-    await page.selectOption("[name=program]", name);
-    await page.waitForResponse(/programs/).catch(() => {});
-    await page.click("#go");
-    await page.waitForFunction(() => /threads? (is|are) alive/.test(document.querySelector("#note").textContent), null, { timeout: 60000 })
-      .catch(async () => fault(`${name} said ${await page.textContent("#note")}`));
-  }
-  await page.selectOption("[name=program]", "i2c_ctrl.s");
-  await page.waitForTimeout(500);
-  await page.click("#go");
-  await page.waitForTimeout(1500);
-  console.log(await page.textContent("#note"), await page.textContent("#queues"));
+  const talked = async (name, want, pair = name) => {
+    await page.waitForFunction((pair) => new URLSearchParams(location.hash.slice(1)).get("pair") === pair && document.querySelector("#go").textContent === "Run", pair, { timeout: 90000 })
+      .catch(() => fault(`${name} never ended at ${size}`));
+    const said = await page.evaluate(() => ["note", "more", "heard"].map((id) => document.getElementById(id).innerText.trim()).join(" | "));
+    if (!want.test(said)) fault(`${name} at ${size} said ${said}`);
+  };
+  await talked("I2C memory", /each word arrived.*Chip A heard 0 0 0 0 1 0 0 0 "hi"\s+Chip B stored "hi"$/);
   await measure(page, `programs ${size}`);
   await shoot(page, `programs-${size}`);
-  await page.fill("[name=source]", "mov x, 1\nmov t, 2\n");
+  for (const [name, heard] of [["UART", /Chip B heard "hello"$/], ["CAN bus", /arrived/], ["USB keyboard", /arrived/], ["JTAG chain", /arrived/],
+    ["Eight protocols at once", /arrived.*Chip A i2c_regs stored 30 12\s.*Chip B uart_rx heard "hello chip B"\s/s], ["DSI lamp", /arrived/]]) {
+    await page.selectOption("[name=pair]", name);
+    await talked(name, heard);
+  }
+  if (await page.inputValue("[name=b-program]") !== "dsi_gear") fault(`DSI lamp left ${await page.inputValue("[name=b-program]")} on chip B`);
+  await page.selectOption("[name=a-program]", "uart_tx"); // a program of chip A brings its partner
+  await talked("uart_tx", /Chip B heard "hello"$/, "UART");
+  await page.fill("[name=a-input]", '"our own words"');
   await page.click("#go");
-  console.log(await page.textContent("#note"));
+  await talked("other words", /^Both programs ran .* Chip A has \d words left, so pick more time\. \| Chip B heard "our o[wn ]*"$/, "UART");
+  await page.selectOption("[name=span]", "5");
+  await page.fill("[name=wires]", ""); // pins of one name join, and uo0 goes to ui0
+  await page.click("#go"); // stops a run which this new time began
+  await page.click("#go");
+  await talked("no wires", /^Both programs ran \| 10 and 10 instructions ran for 5 ms\. \| Chip B heard "our own words"$/, "UART");
+  await page.click("[data-chip=b]");
+  const source = await page.inputValue("[name=b-source]");
+  await page.fill("[name=b-source]", source.replace("push 1, io", "pusch 1, io"));
+  await page.click("#go");
+  await talked("a mistake", /^Fix line 12 of chip B, then press Run \| uart_rx\.s line 12, unknown instruction pusch\. \| $/, "UART");
+  await page.fill("[name=wires]", "tx uo0 ui9");
+  await page.fill("[name=b-source]", source);
+  await page.click("#go");
+  await talked("a wrong pin", /^Change Wires, then press Run \| Wires cannot take ui9\./, "UART");
+  await page.selectOption("[name=pair]", "I2C memory");
+  await talked("I2C memory", /each word arrived/);
+  await page.selectOption("[name=b-program]", "+memory"); // a simulated device in place of chip B
+  await talked("a device", /^Your program ran .* Our chip heard 0 0 0 0 0 0 0 0 0xAD 0x5A$/s, null);
+  await page.selectOption("[name=span]", "20");
+  await page.click("#go");
+  await talked("a stopped run", /^This run stopped \| Press Run to start again\. \| $/, null);
   await page.close();
+}
+
+// ---- a visitor's own file, chosen or dropped ----
+{
+  const record = async (name, order) => recorded(await (await fetch(`${home}recordings/${name}.json`)).json(), order);
+  const FILES = [
+    ["clock.sr", sr(await record("clock", ["scl", "sda"]), ["SCL", "SDA"], 12e6), "Our chip found I2C, clock on wire 0, data on wire 1", "58 bytes read. Your file calls wire 0 SCL and wire 1 SDA."],
+    ["display.vcd", vcd(await record("display", ["cs", "sck", "mosi"]), ["CS", "CLK", "DIN"]), "Our chip found SPI, select on wire 0, clock on wire 1, data on wire 2, read as clock rises", "14 bytes read. Your file calls wire 0 CS, wire 1 CLK and wire 2 DIN."],
+    ["a long name of a recording from our weather station, December 2026.csv", csv(uart(1200, "Temperature 21.5 C, humidity 43 %, wind 3 m/s, rain 0 mm\r\n"), ["Channel 0"]),
+      "Our chip found UART on wire 0, 1200 baud, normal levels", "bytes read. Your file is slow, so we played it 8 times faster."],
+  ];
+  for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) {
+    const page = await open(browser, width, height), said = (id) => page.textContent(id);
+    await start(page, `lab for files at ${size}`, lab, "core.wasm");
+    const done = (what) => page.waitForFunction(() => document.querySelector("#run").textContent === "Run" && /\d (byte|number)s? read|did not open/.test(document.querySelector("#race").innerText), null, { timeout: 120000 })
+      .catch(() => fault(`${what} at ${size} never ended`));
+    await done("a first device");
+    for (const [name, data, want, says] of FILES) {
+      const buffer = Buffer.from(data);
+      if (name.endsWith(".sr")) await page.setInputFiles("#file", { name, mimeType: "application/zip", buffer });
+      else {
+        const held = await page.evaluateHandle(([name, text]) => {
+          const held = new DataTransfer();
+          held.items.add(new File([text], name));
+          return held;
+        }, [name, buffer.toString()]);
+        await page.dispatchEvent("#verdict", "dragover", { dataTransfer: held });
+        if (!await page.$("form.over")) fault("our page does not show that it takes a file");
+        await page.dispatchEvent("#verdict", "drop", { dataTransfer: held });
+      }
+      await page.waitForFunction((name) => document.querySelector("[name=kind]").selectedOptions[0].textContent === name, name, { timeout: 10000 }).catch(() => fault(`${name} did not open`));
+      await done(name);
+      const verdict = await said("#verdict"), count = await said("#count");
+      if (verdict !== want || !count.includes(says)) fault(`${name} at ${size} gave ${verdict}. ${count}`);
+      console.log(`${size} ${name}, ${verdict}. ${count}`);
+      await measure(page, `${name} ${size}`);
+      await shoot(page, `own-${name.split(".").at(-1)}-${size}`);
+    }
+    // a wrong file says why, and an older one stays
+    await page.setInputFiles("#file", { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("Dear judge,\nhello\n") });
+    await done("a wrong file");
+    if (await said("#verdict") !== "This file did not open" || !(await said("#count")).startsWith("Our page reads .sr, .vcd and .csv files.")) fault(`a wrong file said ${await said("#verdict")}, ${await said("#count")}`);
+    await shoot(page, `own-wrong-${size}`);
+    await page.selectOption("[data-channel='0']", "");
+    await page.selectOption("[data-channel='2']", "0");
+    await page.click("#run");
+    await done("another wire");
+    if (await said("#verdict") !== FILES[2][2].replace("wire 0", "wire 2")) fault(`another wire gave ${await said("#verdict")}`);
+    await page.close();
+  }
 }
 
 // a link opens its own device
@@ -112,7 +187,7 @@ let tries = 0;
 await page.route("**/recordings/*.json*", (route) => (tries++ ? route.continue() : route.fulfill({ body: "" })));
 await page.goto(`${home}programs/nine.s`);
 await page.goto(`${lab}#kind=clock&scl=1&sda=3`);
-await page.waitForFunction(() => document.querySelector("#detail").textContent.startsWith("A file did not load"), null, { timeout: 20000 })
+await page.waitForFunction(() => document.querySelector("#count").textContent.startsWith("A file did not load"), null, { timeout: 20000 })
   .catch(() => fault("a broken recording was not told"));
 await page.click("#run");
 await page.waitForFunction(() => /^This clock says/.test(document.querySelector("#count").textContent), null, { timeout: 90000 })
@@ -122,6 +197,13 @@ await page.fill("[name=message]", "");
 await page.click("#run");
 const hint = await page.$eval("[name=message]", (el) => el.validationMessage);
 if (!hint.startsWith("There is nothing to send")) fault(`empty message said ${hint}`);
+// and so does a link to a talk of our two chips, while a name nobody knows opens our first one
+for (const [name, want] of [["Stepper motor", "Stepper motor"], ["nonsense", "I2C memory"]]) {
+  await page.goto(`${home}programs/nine.s`);
+  await page.goto(`${lab}#view=programs&pair=${encodeURIComponent(name)}`);
+  await page.waitForFunction((want) => document.querySelector("[name=pair]").value === want && /each word arrived/.test(document.querySelector("#more").textContent), want, { timeout: 90000 })
+    .catch(() => fault(`a link to ${name} did not play ${want}`));
+}
 // once our page is open, its thread of grains ends
 async function alone(page, what) {
   const grains = () => page.workers().some((thread) => /grain/.test(thread.url()));
@@ -195,13 +277,13 @@ function clocked() {
     set onmessage(hear) {
       super.onmessage = (e) => {
         if (e.data === "seen") window.seen = performance.now();
-        if (/^(seen|rest)$/.test(e.data) && document.getElementById("load").ariaValueNow === "100") window.heard ??= () => hear(e);
+        if (/^(seen|rest)$/.test(e.data) && document.getElementById("load").ariaValueNow === "100") window.grainsHeard ??= () => hear(e);
         else hear(e);
       };
     }
     postMessage(what, ...more) {
       super.postMessage(what, ...more);
-      if (what.leave) window.left = true;
+      if (what.leave) window.grainsLeft = true;
     }
   };
   window.dots = async (one) => {
@@ -240,10 +322,10 @@ async function changes(pictures) {
 // our board leaves our page in grains and never in one cut, and our page can be used from its first grain on
 async function leaves(page, name) {
   const pictures = [await look(page)], flies = () => page.evaluate(() => Boolean(document.querySelector("#load canvas")));
-  for (let i = 0; i < 300 && !(await page.evaluate(() => window.heard || window.left || document.querySelector("#load.whole"))); i++) await page.evaluate(() => tick());
+  for (let i = 0; i < 300 && !(await page.evaluate(() => window.grainsHeard || window.grainsLeft || document.querySelector("#load.whole"))); i++) await page.evaluate(() => tick());
   pictures.push(await look(page));
-  await page.evaluate(() => window.heard?.());
-  await page.waitForFunction(() => window.left, null, { timeout: 20000 }).catch(() => fault(`${name} opens without grains`));
+  await page.evaluate(() => window.grainsHeard?.());
+  await page.waitForFunction(() => window.grainsLeft, null, { timeout: 20000 }).catch(() => fault(`${name} opens without grains`));
   pictures.push(await look(page));
   for (let i = 0; i < 90 && await flies(); i++) {
     await page.evaluate(() => tick());
@@ -287,7 +369,7 @@ for (const [size, width, height, wait] of [["wide", 800, 500, 900], ["phone", 39
   await page.evaluate((wait) => (performance.now = () => window.seen + wait), wait);
   go();
   await at("100");
-  const opens = await page.waitForFunction(() => window.left, null, { timeout: quick ? 20000 : 500 }).catch(() => null);
+  const opens = await page.waitForFunction(() => window.grainsLeft, null, { timeout: quick ? 20000 : 500 }).catch(() => null);
   if (quick !== Boolean(opens)) fault(`${name} ${opens ? "opens before our grains lie" : "stays shut"}`);
   await page.evaluate(() => delete performance.now);
   await leaves(page, name);

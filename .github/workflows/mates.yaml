@@ -1,0 +1,81 @@
+name: mates
+
+# two of our unchanged chips as one bitstream for an acorn, each on a clock of its own, and this bitstream read back
+on:
+  push:
+    branches: [mates]
+    paths:
+      - .github/workflows/mates.yaml
+      - board/pair/mate.v
+      - board/pair/pair.v
+  workflow_dispatch:
+    inputs:
+      seeds:
+        description: placements to try
+        default: 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24
+
+concurrency:
+  group: mates-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DAY: 2026-12-27
+  SUM: 528be116e0409f1f5bd598a309bbae329959d6636381f6a293a097ab0e3b7a98
+
+jobs:
+  bitstream:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 200
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: ${{ env.DAY }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: get openxc7
+        run: |
+          f=openxc7-toolchain-linux-x86-64-${DAY//-/}.tgz
+          curl -fsSLO https://github.com/openXC7/distribution/releases/download/$DAY/$f
+          echo "$SUM  $f" | sha256sum -c
+          mkdir -p ~/openxc7 && tar xzf $f -C ~/openxc7
+          echo ~/openxc7/bin >> $GITHUB_PATH
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libeigen3-dev libboost-program-options-dev libboost-iostreams-dev > /dev/null
+      - uses: actions/cache/restore@v6
+        id: placer
+        with:
+          path: ~/openxc7/bin/nextpnr-xilinx
+          key: placer-${{ hashFiles('board/placer.sh') }}
+      - name: build placer
+        if: steps.placer.outputs.cache-hit != 'true'
+        run: board/placer.sh ~/openxc7
+      - uses: actions/cache/save@v6
+        if: steps.placer.outputs.cache-hit != 'true'
+        with:
+          path: ~/openxc7/bin/nextpnr-xilinx
+          key: placer-${{ hashFiles('board/placer.sh') }}
+      - name: build and read back
+        run: make -C board -j 4 -k -O BOARD=pair TRY="${{ inputs.seeds || '9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24' }}" build/pair/readback.v
+      - name: size and speed
+        if: always()
+        working-directory: board/build/pair
+        run: |
+          cat cells.txt tries.txt pads.h
+          grep -E "Warning|Max frequency|  *(SLICE|RAMB).*%|clock-tree|Hold-fix|Max delay" pnr.log | sort | uniq -c
+          ls -l . && sha256sum board.bit
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: details_pair
+          path: |
+            board/build/pair/board.bit
+            board/build/pair/readback.v
+            board/build/pair/pads.h
+            board/build/pair/net.json
+            board/build/pair/net.fasm
+            board/build/pair/*.txt
+            board/build/pair/*.log
+            board/build/pair/*.tsv

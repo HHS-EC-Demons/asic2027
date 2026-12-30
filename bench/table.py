@@ -92,7 +92,7 @@ def sizes():
     """instructions of each program"""
     folder = os.path.join(HERE, "..", "programs")
     n = []
-    for name in sorted(os.listdir(folder)):
+    for name in sorted(n for n in os.listdir(folder) if n.endswith(".s")):
         with open(os.path.join(folder, name)) as f:
             n.append(len(asm.assemble(f.read(), name).code))
     return [{"benchmark": b, "design": "asic2027", "number": v, "counted": c, "ran on": "", "file": "programs"} for b, v, c in [
@@ -139,8 +139,9 @@ def tables(file, run):
             continue
         number = us and (f"[{us['number']}]({link(us, repos)})" if us not in measured or us["file"] != f"run {run}" else us["number"])
         files = [f"[{os.path.basename(p)}](../{p})" for p in (us or {}).get("program", "").split()]
-        lone = us and next((r["number"] for r in measured if r["counted"] == us["counted"].replace("six guesses", "one thread") and r is not us), "")
-        ways = [f"while one thread takes {lone}"] if lone else []
+        of = us["counted"].partition(" by ")[0] + " by " if us else ""
+        ways = [f"{r['counted'][len(of):]} with {r['number']}" for r in measured if r is not us and r["benchmark"] == b and r["counted"].startswith(of)]
+        ways = [f"beside {' and '.join(ways)}"] * bool(ways)
         who, other = "", "none published"
         if top:
             if link(top, repos) not in sources:

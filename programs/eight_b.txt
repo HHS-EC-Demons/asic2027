@@ -1,0 +1,9 @@
+# chip B of two chips which speak eight protocols with each other at once, and eight_a.txt is chip A
+uart_rx     ui0=ui1 queue1=0
+spi_regs    uio0=ui2 uio1=ui3 uio2=uo1 uio3=ui4
+i2c_ctrl    uio2=uio0 uio3=uio1 queue0=1 queue1=2 HIGH=100 DELAY=100
+ps2_host    queue0=3 queue1=4 HOLD=610 LIMIT=6000
+swd_target  uio2=uio4 uio3=uio5 LO=36 HI=52 ACK=68
+jtag_host   uio0=uo3 uio1=uo4 uio2=uio6 uio3=uo2 queue0=5 queue1=6 HALF=60
+dmx_rx      ui0=uio7 SLOTS=80
+ppm_rx      queue1=7 LENGTHS=100 GAP=150 STEP=80

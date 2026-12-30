@@ -20,6 +20,8 @@ Set clk to 60 MHz and pulse rst_n low. Connect an SPI controller in mode 0, at m
 4. Send 0x40 and 0x0041 to queue a letter A
 5. Read UART output at 115200 baud, 8 data bits, no parity
 
+On Tiny Tapeout's demo board docs/demoboard.md has 11 checks of this chip, which need no wire.
+
 For an unknown device, connect its wires to IO0 to IO3 in any order, then
 
 1. Run `python3 tools/asm.py programs/nine.s`, send each program word as above, and send each line with @ after 0x20 and its address
@@ -31,4 +33,12 @@ docs/protocols.md lists nine names and what comes after each. programs/number.s 
 
 ## External hardware
 
-Any SPI controller, such as an RP2040 board, and 3.3 V devices to talk to
+Any SPI controller, such as an RP2040 board, loads programs and moves data. Devices need 3.3 V levels, and some buses need a part of their own.
+
+- a pull up on each open drain wire, such as I2C, PS/2 and 1-Wire
+- 1.5 kohm from uo0 to one data wire for a USB keyboard, and 15 kohm to ground on both data wires for a USB host
+- a transceiver for CAN, LIN and RS-485
+- a transformer and a line receiver for 10BASE-T
+- a demodulator for infrared
+
+Each program in programs/ names wires of its parts in its first lines.

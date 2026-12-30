@@ -35,6 +35,7 @@ class Line:
     first = "edge"          # event which starts a frame, or None if a first bit catches it
     level = 1               # shortest level in bits
     late = 0                # clocks from start of a frame to its first edge
+    soon = 0                # fewest clocks from a last event to where a next bit starts, for codes which look for its edge
     uneven = False          # a last bit may be longer or shorter
     want = 0                # inv_in while bits come in
     turned = False          # io holds inverted bits, both ways
@@ -163,8 +164,8 @@ class Line:
                 k = ceil(sample / LONGEST)
                 b.set("p", round(sample / k))
                 for c in chunks(k - 1):
-                    b.hear(f"do {c} {{ p: }}", 1)
-                b.hear("do 1 { p: get }", 1)
+                    b.hear(f"do {c} {{ p: }}", sample * c / k)
+                b.hear("do 1 { p: get }", sample / k)
             b.op("shl y, 1", "or y, io")
         b.op("mov y, 1")
         top, outer = b.name("bit"), b.path
@@ -314,7 +315,7 @@ class Plain(Line):
         b = self.b
         b.mode(*self.rx(*self.nrz(), "sync"))
         self.ready()
-        b.hear("do 1 { q: get }", self.t)
+        b.hear("do 1 { q: get }", self.t / 2)
         b.op("mov y, io")
         self.expect(self.s.lead[1:])
 
@@ -400,7 +401,7 @@ class Biphase(Halves):
         b, bits = self.b, self.s.lead
         b.mode(*self.rx("nrzi", "limit"))
         self.ready()
-        b.hear("do 1 { p: get }", self.t)
+        b.hear("do 1 { p: get }", 0.75 * self.t)
         self.heard(1)
         b.must("y", bits[0])
         self.expect(bits[1:])
@@ -414,7 +415,8 @@ class Uart(Line):
         super().setup()
         self.ahead = self.T
         self.want = self.low
-        self.tail = (self.s.stop - 0.5) * self.t
+        n = self.s.char + (self.s.parity is not None) + 1       # samples after a first one, in whole clocks
+        self.tail = (n + self.s.stop) * self.t - max(2, round(self.t / 2)) - n * self.T
         self.density = 1 / self.t
         self.out = "p: putn" if self.low else "p: put"
         self.pause = (self.s.stop + 1) * self.t
@@ -432,7 +434,7 @@ class Uart(Line):
         return ((self.s.stop - 0.5) * self.t,)
 
     def lead(self, window):
-        self.window = max(window, self.pause) if window else None
+        self.window, self.soon = max(window, self.pause) if window else None, 0
         self.b.mode(*self.rx("limit" if window else ""))
 
     def settled(self):
@@ -442,7 +444,8 @@ class Uart(Line):
     def hear(self, n):
         b = self.b
         b.set("p", self.T)
-        self.edge("fall", self.window, "", (self.s.stop - 0.5) * self.t)
+        self.edge("fall", self.window, "", self.soon)
+        self.soon = (self.s.stop - 0.5) * self.t
         b.set("q", max(2, round(self.t / 2)))
         b.hear("do 1 { q: is0 }", self.t / 2)
         b.hear(f"do {n} {{ p: get }}", n * self.t)
@@ -507,7 +510,7 @@ class Pulse(Line):
         return [n * self.t - self.sample for n in (m0 + s0, m1 + s1)] + [0.25 * n * self.t for n in self.s.lead[1:]]
 
     def hold(self, units, level, last):
-        """a level of a lead lasts so many units, `last` is an edge which ends it"""
+        """a level of a lead lasts so many units, `last` is an edge which ends it, returns clocks left if nothing looks for this edge"""
         b, clocks = self.b, units * self.t
         slack = min(0.25 * clocks, WINDOW / 2)
         n = ceil((clocks - slack) / WINDOW)
@@ -517,15 +520,16 @@ class Pulse(Line):
         if last:
             b.set("q", round(2 * slack))
             b.hear(f"do 1 {{ {last}: }}", slack)
+        return slack
 
     def lead(self, window):
         b, bits = self.b, self.s.lead
         b.mode(*self.rx("limit" if bits or window else ""))
-        self.window = max(window, self.pause) if window else None
+        self.window, self.soon = max(window, self.pause) if window else None, 0 if self.by_mark else self.s.pulse[0] * self.t
         if bits:
             rest = "is0" if self.want == self.s.rest else "is1"
             self.hold(bits[0], "is1" if rest == "is0" else "is0", "rise")
-            self.hold(bits[1], rest, "")
+            self.soon += self.hold(bits[1], rest, "")
             # a first mark comes a quarter of this space later
             self.window = self.pause + 0.5 * bits[1] * self.t
 
@@ -534,14 +538,15 @@ class Pulse(Line):
         self.window = self.pause
 
     def hear(self, n):
+        soon, self.soon = self.soon, self.span - self.sample       # a short bit may stand before a next one
         if max(self.sample, self.window or 0) > LONGEST:
-            self.slowly(n, self.edge_on, self.window, self.sample, self.span)
+            self.slowly(n, self.edge_on, self.window, self.sample, min(soon, self.soon))
             self.keep(n)
             return
         self.b.set("p", self.sample)
         if self.window:
             self.b.set("q", ceil(self.window))
-        self.b.hear(f"do {n} {{ {self.each} }}", n * self.span)
+        self.b.hear(f"do {n} {{ {self.each} }}", soon + (n - 1) * self.span + self.sample)
         self.heard(n)
         self.keep(n)
 
@@ -556,9 +561,10 @@ class Pulse(Line):
         b, (m0, s0, m1, s1) = self.b, self.s.pulse
         one, on = b.name("one"), b.name("on")
         b.op(f"ld y, [{b.cell('last')}]", f"bset y, {self.last}, {one}")
-        path = b.path
+        path, ways = b.path, []
         for k, units in ((0, m0 + s0), (1, m1 + s1)):
             b.path = []
+            ways.append((units, k, b.path))
             b.lines += [f"{one}:"] if k else []
             left = units * self.t - self.sample
             n = ceil(left / LONGEST)
@@ -570,20 +576,20 @@ class Pulse(Line):
                 b.op(f"jmp {on}")
         b.lines.append(f"{on}:")
         b.lose("p", "y")
-        b.path = path + b.path
+        b.path = path + min(ways)[2]    # a shorter last bit leaves less time
 
     def finish(self):
         if self.uneven:
             self.rest_of()
         if self.s.stop and self.by_mark and self.window > LONGEST:
-            self.edge("fall", self.window, "", self.level * self.t)
+            self.edge("fall", self.window, "", self.soon)
             super().finish()
             self.b.hear("do 1 { rise: }", self.s.stop * self.t)
         elif self.s.stop and self.by_mark:
             self.b.set("q", ceil(self.window))
-            self.b.hear("do 1 { fall: ; rise: }", self.level * self.t)
-        elif self.s.stop:
-            self.edge("rise", self.window, "", self.level * self.t)
+            self.b.hear("do 1 { fall: ; rise: }", self.soon + self.s.stop * self.t)
+        elif self.s.stop:               # a stop mark follows a last space
+            self.edge("rise", self.window, "", self.soon + (self.s.stop - self.s.pulse[0]) * self.t)
         super().finish()
 
     # ---- talking ----

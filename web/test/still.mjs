@@ -1,5 +1,5 @@
 // draws stills of both our boards from their own 3D scenes, two of each for browsers without 3D, two for our loading screen and one for shared links
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { SITE, dusk, end, fault, home, launch, open } from "./site.mjs";
 
@@ -102,5 +102,13 @@ await Promise.all([
     console.log(`${name} has ${file.length} bytes`);
   }
 }));
+
+// our mark as dots, for browsers which take no svg, and on green for a phone's home screen
+const mark = readFileSync(new URL("../icon.svg", import.meta.url), "utf8");
+for (const [name, size, part, ground] of [["icon.png", 96, "100%", "none"], ["touch.png", 180, "80%", "linear-gradient(#1b7347, #0a2f1e)"]]) {
+  const page = await browser.newPage({ viewport: { width: size, height: size } });
+  await page.setContent(`<style>body { display: grid; place-items: center; height: 100vh; margin: 0; background: ${ground}; } svg { width: ${part}; }</style>${mark}`);
+  writeFileSync(join(SITE, name), await page.screenshot({ omitBackground: true }));
+}
 await browser.close();
 end("stills are drawn");

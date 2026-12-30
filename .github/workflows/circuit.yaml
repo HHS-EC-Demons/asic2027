@@ -1,0 +1,123 @@
+name: circuit
+
+# puts our script beside our bitstream with two chips, then plays drawn protocols on a circuit read back from this bitstream
+on:
+  push:
+    branches: [mates]
+    paths:
+      - .github/workflows/circuit.yaml
+      - board/sim/wrong.py
+      - board/pack.py
+      - board/pair.py
+      - board/pair.csv
+  workflow_dispatch:
+
+concurrency:
+  group: circuit-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  BUILD: 52598891388          # a run of mates.yaml which made our bitstream
+  DAY: 2026-12-27
+
+jobs:
+  pack:         # on a processor like that of a raspberry pi, so we also see how long our compiler takes there
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"        # as on a public bench
+      - run: |
+          gh run download $BUILD -n details_pair -D details
+          COMMIT=$(gh run view $BUILD --json headSha -q .headSha) python3 - <<'END'
+          import glob, hashlib, os, subprocess, sys
+          sys.path.insert(0, "board")
+          import checks, pack
+          with open(glob.glob("details/**/board.bit", recursive=True)[0], "rb") as f:
+              bit = f.read()
+          made = ["src", "board/bench.v", "board/ram.v", "board/xc7.v", "board/pair/mate.v", "board/pair/pair.v", "board/acorn.xdc"]
+          same = subprocess.run(["git", "diff", "--quiet", os.environ["COMMIT"], "HEAD", "--", *made]).returncode == 0
+          assert same, "source of this bitstream has changed since"
+          pack.fill("bench_pair.pyz", bit, b"", {
+              "board": "pair", "commit": os.environ["COMMIT"][:8], "khz": 60000, "sha256": hashlib.sha256(bit).hexdigest(),
+              "run": os.environ["BUILD"], "programs": os.environ["GITHUB_SHA"][:8], "repacked": os.environ["GITHUB_RUN_ID"]})
+          END
+          python3 bench_pair.pyz --list | tail -2
+          sha256sum bench_pair.pyz
+          unzip -v bench_pair.pyz || true
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench_pair
+          path: bench_pair.pyz
+      - run: python3 -B board/sim/thousand.py foretell foretold.csv
+
+  first:        # a simulation of this circuit, and our packed file plays a few protocols on it, away from this repo
+    needs: pack
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          version: ${{ env.DAY }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: |
+          gh run download $BUILD -n details_pair -D details
+          mkdir -p board/build/pair
+          cp $(find details -name readback.v) $(find details -name pads.h) board/build/pair/
+          make -C board BOARD=pair CPU=x86-64-v3 -o build/pair/readback.v build/pair/readback
+          cd board/build/pair && tar czf simulation.tgz readback readback.v pads.h
+      - uses: actions/upload-artifact@v7
+        with:
+          name: simulation
+          path: board/build/pair/simulation.tgz
+      - run: gh run download $GITHUB_RUN_ID -n bench_pair -D away
+      - run: python3 -B board/sim/host.py away/bench_pair.pyz          # not on arm, where kernel messages use ttyAMA0
+      - run: |
+          cd away
+          time KHZ=60000 PYTHONPATH=../board/sim python3 -B bench_pair.pyz --model ../board/build/pair/readback quiet \
+            --only pair --numbers 952,217,294 --seed 1 --log first.log || true        # a first request of 217 moves no data wire
+          cut -c 1-400 first.log
+          test $(grep -c " works exchanges 4 .* levels right noticed 2 of 2 .* as foretold" first.log) = 3
+      # two draws as in a visit, where sha256 of a word takes a place of a later lottery number, and 306 of this draw has a select
+      # wire, no clock wire and no word of a host in its request
+      - run: |
+          cd away
+          time KHZ=60000 PYTHONPATH=../board/sim python3 -B bench_pair.pyz --model ../board/build/pair/readback quiet \
+            --only pair --numbers 306,952 --draw $(printf "practice 28" | sha256sum | cut -c 1-64) --seed 2 --log draws.log || true
+          cut -c 1-400 draws.log
+          test $(grep -c "\] [0-9]* .* works exchanges 4 .* levels right noticed 2 of 2" draws.log) = 2
+          test $(grep -c "\] new [0-9]* .* works exchanges 4 .* levels right noticed 2 of 2" draws.log) = 2
+
+  try:
+    needs: first
+    if: always() && !cancelled()
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: simulation
+      - run: |
+          mkdir -p board/build/pair && tar xzf simulation.tgz -C board/build/pair
+          commit=$(gh run view $BUILD --json headSha -q '.headSha[:8]')
+          make -C board -j 4 -k -O BOARD=pair COMMIT=$commit -o build/pair/readback.v -o build/pair/readback sims
+      - run: cut -c 1-400 board/build/pair/pair_1.log
+        if: always()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tried_pair
+          path: |
+            board/build/pair/*.log
+            board/build/pair/*.txt

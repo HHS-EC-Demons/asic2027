@@ -11,7 +11,9 @@
 <meta property="og:image" content="https://asic2027.netlify.app/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#04120b">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' rx='1.5' fill='%231c7a45'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%23ffb43a'/%3E%3C/svg%3E">
+<link rel="icon" href="icon.png" sizes="96x96">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="touch.png">
 <link rel="preload" href="fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="night-wide.webp" as="image" media="not all and (max-aspect-ratio: 17/20)" fetchpriority="high">
 <link rel="preload" href="night-tall.webp" as="image" media="(max-aspect-ratio: 17/20)" fetchpriority="high">
@@ -115,12 +117,21 @@
       <label>Data wire <select name="swd-dio" data-wires="1"></select></label>
       <label>Chip id <select name="swd-id"><option value="0x2ba01477">2BA01477</option><option value="0x0bc12477">0BC12477</option></select></label>
     </div>
+    <div class="group" data-kind="own" hidden>
+      <label>Wire 0 <select data-channel="0"></select></label>
+      <label>Wire 1 <select data-channel="1"></select></label>
+      <label>Wire 2 <select data-channel="2"></select></label>
+      <label>Wire 3 <select data-channel="3"></select></label>
+    </div>
     <label class="wide">Message <input name="message" value="hello, chip!" autocomplete="off" spellcheck="false"></label>
     <div class="buttons">
+      <input type="file" id="file" hidden>
+      <button type="button" id="open" class="quiet" title="A .sr, .vcd or .csv file of your logic analyzer">Open file</button>
       <button type="button" id="random" class="quiet">Random</button>
       <button type="submit" id="run">Run</button>
     </div>
     <p id="origin" hidden>A real device sent this, and <a href="https://github.com/HHS-EC-Demons/asic2027/blob/main/docs/signals.md">here is how our chip did on all 601 recordings</a></p>
+    <p id="yours" hidden>Your file stays in your browser</p>
   </form>
 
   <p id="verdict" role="status">Chip is loading</p>
@@ -147,31 +158,46 @@
 </main>
 
 <main id="programs" hidden>
-  <h1 style="grid-column: 1 / -1">Pick a program or write your own, then press Run</h1>
+  <h1>Pick what two of our chips say to each other, or change what each one runs</h1>
   <form id="editor" class="panel">
-    <label>Program <select name="program"></select></label>
-    <label>Attached <select name="guest"></select></label>
-    <label>Time
-      <select name="span"><option value="0.2">0.2 ms</option><option value="1" selected>1 ms</option><option value="5">5 ms</option><option value="20">20 ms</option></select>
-    </label>
-    <label class="wide">Input <input name="words" autocomplete="off" spellcheck="false"></label>
+    <label>Protocol <select name="pair"></select></label>
+    <label>Time <select name="span"><option value="0.2">0.2 ms</option><option value="1">1 ms</option><option value="5">5 ms</option><option value="20">20 ms</option></select></label>
     <div class="buttons"><button type="submit" id="go">Run</button></div>
-    <textarea name="source" spellcheck="false" rows="16" aria-label="Source"></textarea>
   </form>
   <section id="output">
+    <p id="note" role="status">Our chips are loading</p>
+    <p id="more"></p>
     <div class="panel">
-      <canvas id="pins" tabindex="0" role="img" aria-label="Waves of uio0 to uio7 and uo0 to uo5"></canvas>
-      <div class="bar">
-        <input type="range" id="where" min="0" max="1000" value="0" aria-label="Time"><output id="when">0.000 ms</output>
-        <span class="pair"><button type="button" class="quiet" data-zoom="2" aria-label="Zoom out">−</button><button type="button" class="quiet" data-zoom="0.5" aria-label="Zoom in">+</button></span>
+      <canvas id="pins" tabindex="0" role="img" aria-label="Each wire over time. Arrow keys move time, plus and minus zoom."></canvas>
+      <div class="bar" id="moves">
+        <input type="range" id="where" min="0" max="1000" value="0" aria-label="Time" disabled>
+        <output id="when">0.000 ms</output>
+        <span class="pair"><button type="button" class="quiet" data-zoom="2" disabled aria-label="Zoom out">−</button><button type="button" class="quiet" data-zoom="0.5" disabled aria-label="Zoom in">+</button></span>
       </div>
     </div>
-    <p id="note" role="status">Each row shows what one pin of our chip does</p>
-    <details class="panel">
+    <ul id="heard" aria-label="What came out of each chip"></ul>
+    <details class="panel" id="inside" hidden>
       <summary>Queues and threads</summary>
-      <div class="scroll"><table id="queues"></table></div>
-      <div class="scroll"><table id="threads"></table></div>
+      <div></div>
     </details>
+  </section>
+  <section id="sides" class="panel">
+    <div id="who" role="group" aria-label="Which chip to change">
+      <button type="button" data-chip="a" aria-pressed="true">Chip A</button>
+      <button type="button" data-chip="b" aria-pressed="false">Chip B</button>
+    </div>
+    <div data-of="a">
+      <label>Program <select name="a-program" form="editor"></select></label>
+      <label>Input <input name="a-input" form="editor" autocomplete="off" spellcheck="false"></label>
+      <textarea name="a-source" form="editor" spellcheck="false" rows="16" aria-label="Source of chip A"></textarea>
+    </div>
+    <div data-of="b" hidden>
+      <label>Program <select name="b-program" form="editor"></select></label>
+      <label>Input <input name="b-input" form="editor" autocomplete="off" spellcheck="false"></label>
+      <textarea name="b-source" form="editor" spellcheck="false" rows="16" aria-label="Source of chip B"></textarea>
+    </div>
+    <label>Wires <input name="wires" form="editor" autocomplete="off" spellcheck="false" placeholder="Pins of one name join"></label>
+    <div class="bar"><button type="submit" form="editor">Run</button><a href="https://github.com/HHS-EC-Demons/asic2027/blob/main/docs/assembler.md">How to write a program</a></div>
   </section>
 </main>
 
@@ -198,8 +224,14 @@
         <output id="talk-time">0.000 ms</output>
         <span class="pair"><button type="button" class="quiet" data-by="2" disabled aria-label="Zoom out">−</button><button type="button" class="quiet" data-by="0.5" disabled aria-label="Zoom in">+</button></span>
       </div>
-      <div class="bar"><button type="button" class="quiet" id="talk-flip" disabled>Flip a bit</button><p id="talk-hint">Damage this wire where your cursor stands, and see who notices</p></div>
+      <div class="bar"><button type="button" class="quiet" id="talk-flip" disabled>Flip a bit</button><p class="hint">Damage this wire where your cursor stands, and see who notices</p></div>
+      <div class="bar"><button type="button" class="quiet" id="talk-learn" disabled>Learn by ear</button><p class="hint">Our chip only listens to two strangers, and your language gets written down</p></div>
     </div>
+    <section class="panel" id="talk-learned" hidden>
+      <h2>Learned by ear</h2>
+      <pre tabindex="0" aria-label="Your language, as our chip heard this"></pre>
+      <div class="bar"><button type="button" id="talk-own" disabled>Replace chip A</button><p class="hint">Our chip speaks these lines with chip B, which has yours</p></div>
+    </section>
     <ol id="talk-turns" aria-label="Messages"></ol>
     <details class="panel" id="talk-programs">
       <summary>Both programs</summary>

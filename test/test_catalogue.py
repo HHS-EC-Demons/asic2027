@@ -31,7 +31,7 @@ def text(name, turned=False):
     with open(os.path.join(ROOT, "programs", name + ".s")) as f:
         s = f.read()
     if turned:      # some parts want select high in a frame
-        for a, b in ("uio0, high", "uio0, low"), ("uio0 high", "uio0 low"), ("fall: }\n", "rise: }\n"):
+        for a, b in ("uio0, high", "uio0, low"), ("uio0 high", "uio0 low"), ("{ fall:", "{ rise:"):
             s = s.replace(a, "?").replace(b, a).replace("?", b)
     return s
 
@@ -87,7 +87,7 @@ async def i2c(dut, part):
     p = catalogue.I2C[part]
     c = await fresh(dut)
     cocotb.start_soon(wires(c, (2, 4), (3, 5)))
-    slow = {} if p.khz == 400 else dict(LOW=300, STEP=290)
+    slow = {} if p.khz == 400 else dict(HIGH=290, DELAY=110)
     messages = [catalogue.message(line[0]) for line in p.lines]
     turn = any(way == "t" for parts in messages for way, _, _ in parts)
     await pair(c, "i2c_ctrl", "i2c_device", ADDR=messages[0][0][1], TURN=int(turn), **slow)

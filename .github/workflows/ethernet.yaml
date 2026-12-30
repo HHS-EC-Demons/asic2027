@@ -1,0 +1,47 @@
+# our chip beside a 10BASE-T port by Nicolas Pouillon, which is checked out here and never copied into our repo
+name: ethernet
+
+on:
+  push:
+    branches: [main, partners]
+    paths:
+      - .github/workflows/ethernet.yaml
+      - partners/ethernet/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ethernet-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  port:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        tests: [we_answer, our_pulses, both_send]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: nipo/nsl
+          ref: ee88f332f76f4ddc258d79a47902405204de4dde
+          path: core
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq iverilog ghdl > /dev/null && ghdl --version | head -2
+      - run: pip install -r test/requirements.txt
+      - run: |
+          cd partners/ethernet
+          make -s "$PWD/port.v"
+          if ! iverilog -g2012 -t null port.v 2> said.txt; then
+            head -20 said.txt; for n in $(sed -n 's/^[^:]*:\([0-9]*\): .*/\1/p' said.txt | sort -nu | head -6); do echo "line $n"; sed -n "$((n > 8 ? n - 8 : 1)),$((n + 4))p" port.v; done; exit 1
+          fi
+          COCOTB_TEST_FILTER=${{ matrix.tests }} make
+          python -m cocotb_tools.check_results results.xml
+          grep -q "<testcase" results.xml

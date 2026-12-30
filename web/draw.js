@@ -35,9 +35,14 @@ export class Waves {
     this.scale = devicePixelRatio || 1;
     canvas.width = Math.round(this.w * this.scale);
     canvas.height = Math.round(this.h * this.scale);
-    const lanes = this.rows.some((r) => r.slot !== undefined);
-    this.gutter = !lanes ? 56 : this.w < 600 ? 150 : 210;
+    this.ctx.font = `600 13px ${this.font}`;
+    this.gutter = this.side();
     this.queue();
+  }
+
+  // pixels for names left of all waves
+  side() {
+    return !this.rows.some((r) => r.slot !== undefined) ? 56 : this.w < 600 ? 150 : 210;
   }
 
   queue() {
@@ -75,9 +80,21 @@ export class Waves {
 
   show(from, to) {
     const least = 60; // clocks across a view
+    cancelAnimationFrame(this.going);
     this.from = from;
     this.to = Math.max(to, from + least);
     this.queue();
+  }
+
+  // comes closer within a moment, so an eye can follow
+  glide(from, to, long = 600) {
+    const start = performance.now(), was = this.from, wide = this.to - was, span = to - from;
+    const step = () => {
+      const t = Math.min(1, (performance.now() - start) / long), now = wide * (span / wide) ** (1 - (1 - t) ** 3), at = from + (was - from) * (now - span) / (wide - span || 1);
+      this.show(at, at + now);
+      if (t < 1) this.going = requestAnimationFrame(step);
+    };
+    step();
   }
 
   zoom(by, around = this.head) {
@@ -135,7 +152,7 @@ export class Waves {
     else {
       ctx.fillStyle = color.dim;
       ctx.textAlign = "center";
-      ctx.fillText(this.idle, (this.gutter + this.w) / 2, HEAD + 60, this.w - this.gutter - 20);
+      ctx.fillText(this.idle, (this.gutter + this.w) / 2, Math.min(HEAD + 60, (HEAD + this.bottom) / 2), this.w - this.gutter - 20);
       ctx.textAlign = "left";
     }
   }
@@ -208,6 +225,18 @@ export class Waves {
     ctx.lineTo(this.x(end), place());
     ctx.stroke();
     ctx.lineWidth = 1;
+  }
+
+  // parts of a view with one ink each, by which of two chips speaks, where a part too short to see belongs to one before
+  *inks(mine, yours) {
+    const { color } = this, end = Math.min(this.to, this.trace.clock), pixel = (this.to - this.from) / (this.w - this.gutter - RIGHT);
+    const ink = (clock) => (mine.level(clock) ? color.accent : yours.level(clock) ? color.silk : color.lane);
+    const next = (clock) => Math.min(...[mine, yours].map((wire) => wire.at[wire.before(clock)] || Infinity));
+    for (let from = this.from, to = from; from < end; from = to) {
+      const now = ink(from);
+      do to = Math.max(next(to), from + pixel); while (to < end && ink(to) === now);
+      yield [now, from, Math.min(to, end)];
+    }
   }
 
   life({ y, h }, life) {

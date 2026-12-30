@@ -1,0 +1,137 @@
+name: grade
+
+# counts how many broken chips our day one checks would notice, with one net of our finished gates stuck in each
+on:
+  push:
+    branches: [main, kit]
+    paths:
+      - .github/workflows/grade.yaml
+      - demoboard/grade/**
+  workflow_dispatch:
+    inputs:
+      layout:
+        description: run of gds.yaml which made this layout
+        default: "52412428710"
+
+concurrency:
+  group: grade-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  actions: read
+  contents: read
+
+env:
+  LAYOUT: ${{ inputs.layout || '52412428710' }}
+  PDK: 597570eec556a473d1eedb22c055545d4522f442
+  MEMORY: e73adb4045731ddec21634146d536380057f6a26
+  PARTS: 12
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  tapes:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: ./.github/actions/board
+      - run: mkdir tapes && TAPES=$PWD/tapes demoboard/sim/run.sh board all && cp demoboard/build/cases.json tapes && ls -l tapes
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tapes
+          path: tapes
+          retention-days: 14
+
+  lists:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: get layout
+        run: |
+          gh run download $LAYOUT -n GDS_logs -D made
+          sha=$(gh run view $LAYOUT --json headSha --jq .headSha)
+          git fetch -q --depth 1 origin $sha
+          git checkout -q $sha -- src
+      - name: get cells
+        run: |
+          raw=https://raw.githubusercontent.com/IHP-GmbH
+          cells=$raw/ihp-sg13cmos5l/$PDK/libs.ref/sg13cmos5l_stdcell
+          curl -sSfL --retry 5 --retry-all-errors -O $cells/lef/sg13cmos5l_stdcell.lef -O $cells/lib/sg13cmos5l_stdcell_typ_1p20V_25C.lib -O $cells/gds/sg13cmos5l_stdcell.gds
+          memory=$raw/IHP-Open-PDK/$MEMORY/ihp-sg13g2/libs.ref/sg13g2_sram/lef
+          for n in 16 32; do curl -sSfL --retry 5 --retry-all-errors -O $memory/RM_IHPSG13_1P_512x${n}_c2_bm_bist.lef; done
+      - run: mkdir lists && NAMES=lists/names.txt python3 web/layout/pack.py made *.lib *.gds die.bin *.lef | head -3
+      - run: node demoboard/grade/lists.mjs die.bin lists
+      - uses: actions/upload-artifact@v7
+        with:
+          name: lists
+          path: lists
+          retention-days: 14
+
+  # gates without a fault answer each tape as our source did, or no count below means a thing
+  healthy:
+    needs: [tapes, lists]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: tapes
+          path: tapes
+      - uses: actions/download-artifact@v8
+        with:
+          name: lists
+          path: lists
+      - run: g++ -O3 -march=x86-64-v3 -std=c++17 -Ilists demoboard/grade/grade.cpp -o lists/grade
+      - run: python3 demoboard/grade/grade.py healthy lists tapes
+
+  play:
+    needs: healthy
+    runs-on: ubuntu-26.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: tapes
+          path: tapes
+      - uses: actions/download-artifact@v8
+        with:
+          name: lists
+          path: lists
+      - run: g++ -O3 -march=x86-64-v3 -std=c++17 -Ilists demoboard/grade/grade.cpp -o lists/grade
+      - run: python3 demoboard/grade/grade.py run lists tapes ${{ matrix.part }}/$PARTS ends_${{ matrix.part }}.csv
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ends_${{ matrix.part }}
+          path: ends_*.csv
+          retention-days: 14
+
+  count:
+    needs: play
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: lists
+          path: lists
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: ends_*
+          merge-multiple: true
+      - run: python3 demoboard/grade/grade.py count lists ends_*.csv

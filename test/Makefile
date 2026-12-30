@@ -16,7 +16,19 @@ ifneq ($(GATES),yes)
 # RTL simulation:
 SIM_BUILD				= sim_build/rtl
 VERILOG_SOURCES += $(wildcard $(PWD)/sram_model/*.v)
+ifeq ($(FULL),yes)
+# each free slot takes its turn, as if a program computed there without rest
+SIM_BUILD				= sim_build/full
+VERILOG_SOURCES += $(addprefix $(SRC_DIR)/,$(filter-out core.v,$(PROJECT_SOURCES))) $(PWD)/full.v
+else
 VERILOG_SOURCES += $(addprefix $(SRC_DIR)/,$(PROJECT_SOURCES))
+endif
+ifeq ($(PACE),yes)
+# notes how late each burst starts, for paced.py
+SIM_BUILD				:= $(SIM_BUILD)_paced
+COMPILE_ARGS    += -DPACE
+VERILOG_SOURCES += $(PWD)/watch.v
+endif
 
 else
 
@@ -67,8 +79,11 @@ $(PWD)/slowed.v: $(SLOWED)
 $(PWD)/timed.v: $(PWD)/layout.sdf $(GATE_LIST) $(SLOWED)
 	cd $(PWD) && python3 delays.py $^ $(if $(filter fast,$(CORNER)),--early)
 
+$(PWD)/full.v: $(SRC_DIR)/core.v $(PWD)/full.py
+	python3 $(PWD)/full.py $< > $@
+
 # cells and gates with delays, for several simulators which start side by side
 models: $(filter $(PWD)/%.v,$(VERILOG_SOURCES))
 
 clean::
-	rm -f $(PWD)/slowed.v $(PWD)/timed.v $(PWD)/delays.sdf
+	rm -f $(PWD)/slowed.v $(PWD)/timed.v $(PWD)/delays.sdf $(PWD)/full.v

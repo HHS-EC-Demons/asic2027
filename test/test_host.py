@@ -262,9 +262,16 @@ async def reset_in_mid_program(dut):
         assert (alive, solo, queues, irq) == ((1 << asm.SLOTS) - 1, 0, 0xFF08, 1) and late & 1 and tape & 0x200
         assert (await c.reg(0, 5))[0] == 0x7777 and (await c.reg(0, 12))[0] & 3 == 1
         assert all(await c.reg(0, 6) + await c.reg(0, 13))
+        c.set_ui(5, 0)
+        await c.cycles(c.half)
+        await c.bits(0x80, 8)
+        await c.bits(0, 7)
+        await c.cycles(c.half)
+        assert c.uo(7)                  # a read stops while our chip answers 1
         dut.rst_n.value = 0
         await c.cycles(3)
         assert (int(dut.uo_out.value), int(dut.uio_oe.value)) == (0x3F, 0)  # miso and irq low, others at rest
+        c.set_ui(5, 1)
         dut.rst_n.value = 1
         await c.cycles(10)
 

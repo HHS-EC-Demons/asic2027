@@ -21,7 +21,10 @@ MHZ = 60
 
 
 def program(name, **defs):
-    with open(os.path.join(ROOT, "programs", name + ".s")) as f:
+    path = os.path.join(ROOT, "programs", name + ".s")
+    if not os.path.exists(path):        # written only to compare
+        path = os.path.join(ROOT, "bench", name + ".s")
+    with open(path) as f:
         return asm.assemble(f.read(), name, defs)
 
 

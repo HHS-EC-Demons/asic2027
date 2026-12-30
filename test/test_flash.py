@@ -7,14 +7,14 @@ from cocotb.triggers import Timer
 
 import flash
 from board import Board, now
-from chip import fresh
+from chip import CLK_PS, fresh
 
 ID = [0x01, 0x02, 0x15]
 
 
-async def setup(dut, prog, mhz, mode=0):
+async def setup(dut, prog, mhz, mode=0, board=Board):
     c = await fresh(dut)
-    b = Board(c)
+    b = board(c)
     f = flash.Controller(b, mhz, mode)
     cocotb.start_soon(b.run())
     rnd = random.Random(25)
@@ -30,7 +30,7 @@ def around(data, at, n):
 
 
 @cocotb.test()
-@cocotb.parametrize(prog=["flash_plain", "flash_guess"], mode=[0, 3])
+@cocotb.parametrize(prog=["flash_plain", "flash_early", "flash_guess"], mode=[0, 3])
 async def flash_commands(dut, prog, mode):
     c, b, f, data = await setup(dut, prog, 2, mode)
     assert await f.frame([0x9F], 3) == ID
@@ -78,13 +78,14 @@ async def flash_commands(dut, prog, mode):
 CASES = {"9f": [0x9F], "05": [0x05], "03": [0x03, 0, 0], "0b": [0x0B, 0, 0]}
 # MHz each program has to reach
 WANT = {"flash_plain": {"9f": 2.6, "05": 2.3, "03": 4, "0b": 2.6},
+        "flash_early": {"9f": 6.8, "05": 6.8, "03": 4, "0b": 6},
         "flash_guess": {"9f": 10.8, "05": 10.8, "03": 5.7, "0b": 17}}
 
 
 async def good(f, data, name, rnd, tries=5):
-    """true if every frame reads back right at this rate, each from another clock phase"""
-    for _ in range(tries):
-        await Timer(rnd.randrange(16666) + 1, "ps")
+    """true if every frame reads back right at this rate, from evenly spread phases of our clock"""
+    for i in range(tries):
+        await Timer(CLK_PS + i * CLK_PS // tries - now() % CLK_PS, "ps")
         at = rnd.randrange(256)
         send = CASES[name] + {"03": [at], "0b": [at, 0]}.get(name, [])
         want = {"9f": ID, "05": [0, 0, 0]}.get(name, around(data, at, 3))
@@ -95,11 +96,9 @@ async def good(f, data, name, rnd, tries=5):
     return True
 
 
-@cocotb.test()
-@cocotb.parametrize(prog=["flash_plain", "flash_guess"])
-async def flash_limits(dut, prog):
+async def limits(dut, prog, board=Board):
     """raises clock until a command fails, then cuts time between frames"""
-    c, b, f, data = await setup(dut, prog, 2)
+    c, b, f, data = await setup(dut, prog, 2, board=board)
     f.loose = True
     f.gap = 2_000_000
     rnd = random.Random(1)
@@ -120,7 +119,7 @@ async def flash_limits(dut, prog):
             assert mhz > 1.9
             await slow()
             f.half = round(500000 / mhz)
-            if await good(f, data, name, rnd, 20):
+            if await good(f, data, name, rnd, 32):
                 break
         best[name] = round(mhz, 2)
         # 20 MHz breaks some frames, and one slow frame has to be enough to recover
@@ -131,16 +130,23 @@ async def flash_limits(dut, prog):
         assert await good(f, data, name, rnd)
     for gap in (2000, 1700, 1400, 1200, 1000, 800, 600, 400, 200):
         f.gap = gap * 1000
-        if not all([await good(f, data, name, rnd) for name in CASES]):
+        if not all([await good(f, data, name, rnd, 32) for name in CASES]):
             break
         best["gap ns"] = gap
+    return best
+
+
+@cocotb.test()
+@cocotb.parametrize(prog=["flash_plain", "flash_early", "flash_guess"])
+async def flash_limits(dut, prog):
+    best = await limits(dut, prog)
     dut._log.info(f"LIMIT {prog} {best}")
     assert all(best[name] >= mhz for name, mhz in WANT[prog].items())
     assert best["gap ns"] <= 1400
 
 
 @cocotb.test()
-@cocotb.parametrize(prog=["flash_plain", "flash_guess"])
+@cocotb.parametrize(prog=["flash_plain", "flash_early", "flash_guess"])
 async def reply_times(dut, prog):
     """ns from a last command or address bit until miso carries a reply, at 20 clock phases"""
     c, b, f, data = await setup(dut, prog, 2)
@@ -158,9 +164,9 @@ async def reply_times(dut, prog):
 
     for name in ("9f", "05", "03"):
         took.clear()
-        for _ in range(20):
+        for i in range(20):
             send = CASES[name] + ([rnd.randrange(256)] if name == "03" else [])
-            await Timer(rnd.randrange(16666) + 1, "ps")
+            await Timer(CLK_PS + i * CLK_PS // 20 - now() % CLK_PS, "ps")
             cocotb.start_soon(watch(8 * len(send)))
             await f.frame(send, 1)
         assert len(took) == 20

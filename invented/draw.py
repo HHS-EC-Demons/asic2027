@@ -8,6 +8,7 @@ usage draw.py seed first count, prints descriptions in words of docs/describe.md
 import copy
 import hashlib
 import math
+import re
 import sys
 
 ROUND = (1, 1.2, 1.25, 1.5, 1.6, 2, 2.4, 2.5, 3, 3.2, 4, 4.8, 5, 6, 6.4, 7.5, 8, 9.6)
@@ -299,12 +300,31 @@ def text(p):
 
 
 # ---- one planted mistake ----
-def twin(f):
-    """whether a constant field stays alike if its bits turn around"""
-    if f[3][:1] != "=" or not f[3][1:].isdigit():
-        return False
-    bits = f"{int(f[3][1:]):0{f[1]}b}"
+def constant(p, f):
+    """value of a field which is one in every frame, also in an answer made from a constant, or None"""
+    m = re.fullmatch(r"=(\w+)(?:([+^])(\d+))?", f[3])
+    if not m:
+        return None
+    if m[1].isdigit():
+        return int(m[1])
+    v = next((constant(p, g) for g in p["send"] if g != "check" and g[0] == m[1]), None)
+    if v is None or not m[2]:
+        return v
+    return (v + int(m[3]) if m[2] == "+" else v ^ int(m[3])) % (1 << f[1])
+
+
+def twin(p, f):
+    """whether a constant stays alike if its bits turn around"""
+    v = constant(p, f)
+    bits = "01" if v is None else f"{v:0{f[1]}b}"
     return bits == bits[::-1]
+
+
+def rests(p, side):
+    """whether each bit of a side stays on a wire's level at rest, so nobody sees which clock edge it goes with"""
+    level = "1" if p["rest"] == "high" else "0"
+    return p["code"] == "clock" and all(
+        f == "check" or constant(p, f) is not None and set(f"{constant(p, f):0{f[1]}b}") == {level} for f in p[side])
 
 
 def spoil(p, role, d):
@@ -313,10 +333,10 @@ def spoil(p, role, d):
     side = "send" if role == "device" or not p["reply"] else "reply"
     code = p["code"]
     # a constant such as 1001 reads alike from both ends, and so does a single bit
-    ways = ["order"] if any(f != "check" and f[1] > 1 and not twin(f) for f in p[side]) else []
+    ways = ["order"] if any(f != "check" and f[1] > 1 and not twin(p, f) for f in p[side]) else []
     if "check" in p[side]:
         ways += ["check"] * 3
-    if any(f != "check" and f[3][:1] == "=" and f[3][1:].isdigit() for f in p[side]):
+    if any(f != "check" and constant(p, f) is not None for f in p[side]):
         ways += ["constant"] * 2
     if "parity" in p:
         ways += ["parity"]
@@ -324,7 +344,7 @@ def spoil(p, role, d):
         ways += ["rate"]
     # a bit which stands from before a first edge until after a second one suits both
     suits = "second" if role == "device" else "first" if not p["reply"] else None
-    if code not in ("uart", "plain") and p["kind"] != [suits]:
+    if code not in ("uart", "plain") and p["kind"] != [suits] and not rests(p, side):
         ways += ["code"] * 2
     if len(p.get("lead", "")) > 1:
         ways += ["lead"]
@@ -339,9 +359,9 @@ def spoil(p, role, d):
         k = d.pick("init", "xor", "poly") if "poly" in p["check"] else "xor"
         q["check"][k] ^= 2 if k == "poly" else 1 << d.below(p["check"]["bits"])
     elif way == "constant":
-        i = d.pick(*[i for i, f in enumerate(p[side]) if f != "check" and f[3][:1] == "=" and f[3][1:].isdigit()])
+        i = d.pick(*[i for i, f in enumerate(p[side]) if f != "check" and constant(p, f) is not None])
         f = p[side][i]
-        q[side][i] = (*f[:3], f"={int(f[3][1:]) ^ 1 << d.below(f[1])}")
+        q[side][i] = (*f[:3], f"={constant(p, f) ^ 1 << d.below(f[1])}")
     elif way == "parity":
         q["parity"] = "odd" if p["parity"] == "even" else "even"
     elif way == "rate":
