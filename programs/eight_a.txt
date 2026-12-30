@@ -1,0 +1,10 @@
+# chip A of two chips which speak eight protocols with each other at once, and eight_b.txt is chip B
+# PS/2 and PPM run about ten times quicker than usual, so all of this fits into 1.5 ms
+uart_tx
+spi_ctrl    uio0=uo3 uio1=uo2 uio2=ui3 uio3=uo1 queue0=1 queue1=2 HALF=60
+i2c_regs    uio2=uio0 uio3=uio1
+ps2_device  queue0=3 queue1=4 BOX=70 LOW=300 QUARTER=150
+swd_host    uio2=uio4 uio3=uio5 queue0=5 queue1=6 LOW=60 HIGH=60
+jtag_tap    uio0=ui2 uio1=uio7 uio2=uo4 uio3=ui4 net0=net2 REG=72
+dmx_tx      uo0=uo5 queue0=7
+ppm_tx      uo0=uio6 LENGTHS=16 FRAME=700 PULSE=15
