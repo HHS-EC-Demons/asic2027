@@ -72,9 +72,9 @@ ex2by:  do 1 { fall: is0 }
         mov io, x                       # any word keeps this burst going
 keep:   mov io, io
         jmp keep
-ex1by:  mov x, pins                     # last bit in is first one out after a pause
-        shr x, 1
-        and x, 1
+ex1by:  idle
+        do 1 { now: get }               # last bit in is first one out after a pause
+        mov x, io
         jmp ex1dr
 
 selir:  mov h, reset

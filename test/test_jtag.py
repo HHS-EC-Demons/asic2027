@@ -5,8 +5,9 @@ import random
 import cocotb
 
 import jtag
-from board import Board
+from board import Board, Seat
 from chip import CLK_PS, fresh
+from pulse import start_all
 
 IR, RESET = 0x4000, 0x8000
 
@@ -77,20 +78,21 @@ async def jtag_target(dut, mhz):
 
 
 @cocotb.test()
-@cocotb.parametrize(mhz=[1, 1.75])
-async def jtag_target_walk(dut, mhz):
-    """a long random walk beside a model with same registers, compared on every clock"""
+@cocotb.parametrize(mhz=[1, 1.75], moved=[0, 4])
+async def jtag_target_walk(dut, mhz, moved):
+    """a long random walk beside a model with same registers, compared on every clock, also on four other wires"""
     c = await fresh(dut)
-    b = Board(c)
+    board = Board(c)
+    b = Seat(board, {**{i: i + moved for i in range(4)}, 22: 22})
     twin = jtag.Tap(b, 4, 0x4BA09477, tdo=22)
     j = jtag.Controller(b, mhz)
-    cocotb.start_soon(b.run())
-    await c.run("jtag_tap")
+    cocotb.start_soon(board.run())
+    await start_all(c, ("jtag_tap", {f"uio{i}": f"uio{i + moved}" for i in range(4)}))
     cocotb.start_soon(twin.run())
     await j.reset()
 
     def same():
-        on = int(dut.uio_oe.value) >> jtag.TDO & 1
+        on = int(dut.uio_oe.value) >> jtag.TDO + moved & 1
         assert on == (twin.state in ("shdr", "shir")), f"tdo drive in {twin.state}"
         assert b.level[jtag.TDO] == b.level[22], f"tdo in {twin.state}"
 
