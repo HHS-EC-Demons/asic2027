@@ -218,3 +218,79 @@ function parity(v) {
   for (; v; v &= v - 1) out ^= 1;
   return out;
 }
+
+// polynomials without a divisor of their own whose product is g, only these with a degree up to most
+function factors(g, most = 16) {
+  const out = [];
+  let x = 2;
+  for (let d = 1; d <= most; d++) {
+    x = g > 3 ? times(x, x, g) : 0; // x to 2^d, so x + this holds all factors of degree d
+    const both = divisor(g, plus(x, 2));
+    for (const f of both > 1 ? split(both, d) : []) {
+      while (g > 1 && !rest(g, f)) {
+        g = quotient(g, f);
+        out.push(f);
+      }
+    }
+    x = g > 1 ? rest(x, g) : 0;
+  }
+  return out;
+}
+
+// g is a product of different factors of degree d
+function split(g, d) {
+  if (size(g) - 1 <= d) return [g];
+  for (let a = 2; a < 1 << 12; a++) {
+    let s = rest(a, g), t = s;
+    for (let i = 1; i < d; i++) {
+      s = times(s, s, g);
+      t = plus(t, s);
+    }
+    const f = divisor(g, t);
+    if (f > 1 && f < g) return [...split(f, d), ...split(quotient(g, f), d)];
+  }
+  return [];
+}
+
+function quotient(a, g) {
+  const n = size(g);
+  let out = 0;
+  for (let k = size(a) - n; k >= 0; k = size(a) - n) [out, a] = [plus(out, up(1, k)), plus(a, up(g, k))];
+  return out;
+}
+
+// a divisor of g with one of these degrees, or null
+function part(g, sizes) {
+  const ways = new Map([[0, 1]]); // a product for each degree
+  for (const f of factors(g)) {
+    for (const [k, p] of [...ways].sort((a, b) => b[0] - a[0])) {
+      const n = k + size(f) - 1;
+      if (!ways.has(n)) ways.set(n, product(p, f));
+    }
+  }
+  for (const k of sizes) if (ways.has(k)) return ways.get(k);
+  return null;
+}
+
+// a product of two polynomials
+function product(a, b) {
+  let out = 0;
+  for (; b; [a, b] = [up(a, 1), down(b)]) if (odd(b)) out = plus(out, a);
+  return out;
+}
+
+// how many last bits have to be a check since these follow from others, fewest and most
+function follows(rows) {
+  const n = rows[0].length, cols = columns(rows, n), still = stills(cols, rows.length), basis = [full(rows.length)];
+  let last = -1, first = null;
+  for (let j = 0; j < n; j++) {
+    if (still[j]) continue;
+    let c = cols[j];
+    for (const x of basis) if ((c ^ x) < c) c ^= x;
+    if (c) {
+      basis.push(c);
+      last = j;
+    } else first ??= j;
+  }
+  return first !== null && last < first ? [n - first, n - 1 - last] : [1, 0];
+}
