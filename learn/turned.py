@@ -314,3 +314,89 @@ def by_count(side, step):
                 g = common(sums, k)
                 if g:
                     yield Crc(int(f"{g:b}"[::-1], 2), turned)
+
+
+def by_words(side, step):
+    """a polynomial from sums of frames in which all but repeated words cancel"""
+    n, seen = len(side.rows), {}
+    values = [int(r, 2) for r in side.rows]
+    for k in range(16, 2, -1):
+        if k % step:
+            continue
+        for start, word in shapes(side, k, step)[1:]:
+            if start not in seen:
+                sums = []
+                for some in cancelled([int(r[:start] or "0", 2) << 1 | 1 for r in side.rows])[:9]:
+                    x = 0
+                    for i in range(n):
+                        x ^= values[i] if some >> i & 1 else 0
+                    sums.append(f"{x:0{side.base}b}")
+                seen[start] = sums
+            if len(seen[start]) < 4:
+                continue
+            rows = [swap(r, (start,) if start else (), word, k) for r in seen[start]]
+            for turned in (False, True):
+                g = common([int(r[:-k] + turn(r[-k:]) if turned else r, 2) for r in rows], k)
+                if g:
+                    yield Crc(g, turned)
+
+
+def by_cuts(side, step):
+    """a polynomial from pairs of frames of one length, with a few cuts tried one after another"""
+    first, pairs = {}, []
+    for r in side.rows:
+        other = first.setdefault(len(r), r)
+        if other != r:
+            pairs.append(f"{int(other, 2) ^ int(r, 2):0{len(r)}b}")
+    pairs = sorted(pairs, key=len)[:9]
+    if len(pairs) < 4:
+        return
+    for k in range(16, 2, -1):
+        if k % step:
+            continue
+        for start, word in shapes(side, k, step)[:1 + (side.each > 0)]:
+            alive = [any(p[i] == "1" for p in pairs) for i in range(start)]
+            first = alive.index(True) if any(alive) else start
+            ends = [p for p in range(first + 1, start) if p % step == 0 and (alive[p - 1] or alive[p])]
+            ways = [()] + [(p,) for p in ends] + [(p, q) for i, p in enumerate(ends) for q in ends[i + 1:]][:400]
+            begins = [p for p in range(first, max(first - 4, -1), -1) if p % step == 0]
+            for begin, cuts in [(p, w) for p in begins for w in (ways if p == first else ways[:1 + len(ends)])]:
+                full = tuple(sorted({begin, *cuts, start} - {0}))
+                if any(b - a > WIDE for a, b in zip((begin, *full), full)):
+                    continue
+                rows = [swap(r, full, word, k) for r in pairs]
+                for turned in (False, True):
+                    g = common([int(r[:-k] + turn(r[-k:]) if turned else r, 2) for r in rows], k)
+                    if g:
+                        yield Crc(g, turned)
+
+
+def crcs(sides, step, deep):
+    """polynomials worth a try"""
+    for side in sides:
+        yield from by_count(side, step) if side.each else alone(side)
+    if deep and not any(side.each for side in sides):
+        for k, polys in sorted(KNOWN.items(), reverse=True):    # large ones fit less by chance
+            if k % step == 0:
+                for poly in polys:
+                    for turned in (False, True):
+                        yield Crc(1 << k | poly, turned)
+        for side in sides:
+            yield from by_words(side, step)
+        for side in sides:
+            yield from by_cuts(side, step)
+
+
+def known(sides, step):
+    """a crc in order of a line for frames so few or so much alike, that only a polynomial of common use can be told"""
+    for k, polys in sorted(KNOWN.items(), reverse=True):
+        for crc in [Crc(1 << k | poly, turned) for poly in polys if k % step == 0 for turned in (False, True)]:
+            left, some = {}, []
+            for s in sides:
+                got = lefts(crc, s.rows) if min(map(len, s.rows)) > k and (s.may is None or s.base - k in s.may) else None
+                if got and all(left.get(n, v) == v for n, v in got.items()):
+                    left.update(got)
+                    some.append(s)
+            if some and max(map(spread, some)) * k >= PROOF and starts(crc, left):
+                return crc, some
+    return None
