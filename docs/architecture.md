@@ -168,6 +168,7 @@ We tried these on December 26, 2026 with 16 threads where a row names no other n
 | Hardware matches docs/isa.md | `test/` |
 | Random programs match a separate model on every clock, also beside a busy host | `test/test_fuzz.py`, `test/test_loose.py` |
 | A host's words arrive beside 14 busy threads, whatever its last frame was | `test/test_host_random.py` |
+| No burst starts later than our count for its program says, alone or beside any 13 others | `tools/pace.py` counts each path of a program, and `test/watch.v` notes each start in our tests for `test/paced.py` |
 | Finished gates equal this source for any input from any state | `formal/equal.py` |
 | Our chip written a second time, in Hardcaml, equals this source and finished gates | `formal/twin.py`, [hardcaml.md](hardcaml.md) |
 | Finished gates pass our tests too | 751 tests of 129 files in [run 52546938012](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52546938012) with 42 skipped, 67 tests of 3 files in [run 52624485374](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52624485374) with 2 skipped, and none failed. This makes 804 different tests, since 14 ran in both. 12 more files read names inside our source or name unknown devices for hours, and ran on our source only |
