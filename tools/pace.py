@@ -435,3 +435,66 @@ def summary(prog, turn, starts=(0,)):
     clocks, path = p.needs()
     margin, why = p.margin() or (None, None)
     return p, margin, why, MHZ / max(clocks, p.period) if path else None, path
+
+
+def table(paths):
+    """a line of numbers for each program"""
+    print("program,delays alone,delays beside 13 busy threads,delays beside 13 which fork,outside clock alone,outside clock beside "
+          "13 busy threads,outside clock beside 13 which fork,delays from memory,clocks each needs beside 13 busy threads,open")
+    for path in paths:
+        prog = read(path)
+        rows = [summary(prog, turn) for turn in (3, BUSY, FORKS)]
+        least, several = rows[1][0].least()
+        cells = [f"{r[1]:.2f}" if r[1] else "" for r in rows] + [f"{r[3]:.3f}" if r[3] else "" for r in rows]
+        print(",".join([os.path.basename(path)[:-2], *cells, str(several), str(least or ""), str(rows[1][0].open())]), flush=True)
+
+
+def read(path):
+    try:
+        with open(path) as f:
+            return asm.assemble(f.read(), path)
+    except (OSError, asm.AsmError) as e:
+        sys.exit(f"counting stopped, {e}")
+
+
+def main():
+    paths = [a for a in sys.argv[1:] if a.endswith(".s")]
+    lines = [a for a in sys.argv[1:] if not a.endswith(".s")]
+    if len(paths) > 1 and not lines:
+        return table(paths)
+    if len(paths) != 1 or len(lines) > 1 or not all(a.isdigit() for a in lines):
+        sys.exit("usage pace.py program.s [line]")
+    prog = read(paths[0])
+
+    def text(path):
+        return "\n".join(f"{prog.lines[at][0]:6d}  {prog.lines[at][1].split('#')[0].rstrip()}" for at in path)
+    if lines:
+        full = Pace(prog)
+        slow = {full.line(pc): row for pc, row in full.slowest().items()}
+        if int(lines[0]) not in slow:
+            sys.exit(f"no burst begins on line {lines[0]}, so name a line with do")
+        ready, (what, at), path, *_ = slow[int(lines[0])]
+        print(f"ready {ready} clocks after {what} on line {full.line(at)}, beside 13 busy threads\n{text(path)}")
+        return
+    for name, turn in ("alone", 3), ("beside 13 busy threads", BUSY), ("beside 13 threads which fork", FORKS):
+        p, margin, why, clock, path = summary(prog, turn)
+        least, several = p.least()
+        print(name)
+        if margin:
+            print(f"  each delay is at least {margin:.2f} times what it has to be")
+        if several:
+            print(f"  {several} bursts take a delay from memory, which has to be at least {least} clocks")
+        if clock:
+            print(f"  an outside clock may run at {clock:.3f} MHz")
+        if p.open():
+            print(f"  {p.open()} bursts have no bound, as a loop, a queue or a rival may hold them up")
+    if why and margin < 1:
+        print(f"a shortest delay is missed on this path\n{text(why)}")
+    if path:
+        print(f"this path decides how fast an outside clock may be\n{text(path)}")
+    for note in sorted(p.notes):
+        print(note)
+
+
+if __name__ == "__main__":
+    main()
