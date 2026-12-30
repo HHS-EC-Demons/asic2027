@@ -418,7 +418,7 @@ def recalled(ask, say, low, dark, more, step):
                 if x >= 0 and y <= say.head and (y - x) % step == 0:
                     shapes += [(x, w, (y - x) // w) for w in range(step, WIDE + 1, step) if (y - x) % w == 0 and suits(say, x, y, w)]
     best = None
-    for to, w, n in shapes if ways else ():
+    for to, w, n in shapes[:max(16, 4000 // len(ways))] if ways else ():    # with few exchanges any bits may tell a place
         words = []
         for e, row in enumerate(say.rows):
             got = [row[i:i + w] for i in range(to, to + n * w, w)] + (say.words(e) if more else [])
