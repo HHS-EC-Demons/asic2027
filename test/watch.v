@@ -53,6 +53,7 @@ module watch ();
       if (`CORE.h_took) begin
         if (fresh) list;
         $fwrite(file, "start %0d\n", `CORE.h_wdata[8:0]);
+        $fflush(file);  // a run may get stopped
       end
     end
   end

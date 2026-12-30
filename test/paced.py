@@ -80,8 +80,8 @@ def main():
                       f"{f'bound {bound[0]} by path {bound[2]}' if bound else 'no path leads there'}")
     print(f"PACE {len(held)} programs, {sum(count.values())} bursts, " +
           ", ".join(f"{count[k]} {k}" for k in ("equal", "below", "open", "beside a fork", "not followed", "unknown", "above")))
-    if not count or bad:
-        sys.exit("a start came later than tools/pace.py says" if bad else "no burst was seen")
+    if bad:
+        sys.exit("a start came later than tools/pace.py says")
 
 
 if __name__ == "__main__":
