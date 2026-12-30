@@ -92,7 +92,7 @@ def sizes():
     """instructions of each program"""
     folder = os.path.join(HERE, "..", "programs")
     n = []
-    for name in sorted(os.listdir(folder)):
+    for name in sorted(n for n in os.listdir(folder) if n.endswith(".s")):
         with open(os.path.join(folder, name)) as f:
             n.append(len(asm.assemble(f.read(), name).code))
     return [{"benchmark": b, "design": "asic2027", "number": v, "counted": c, "ran on": "", "file": "programs"} for b, v, c in [
