@@ -2,12 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """bits of wires with a clock, and where a request ends and its answer starts"""
 
+from bisect import bisect
+
 from rule import Unknown, counted
 from turns import quiet
 
 CLK = 60e6
 FEW = 6                 # exchanges we need at least
 PAUSE = 1.6             # a clock rests if nothing moves for so many half periods
+LAG = 0.02              # half periods a device moves its data later than a controller does, at least
 
 
 class Group:
@@ -56,6 +59,7 @@ class Clocked:
         self.early = self.changes(runs)
         self.groups = [Group(t, w, self.early, ends[id(t)]) for w, t in runs]
         self.rows = {d: [g.bits(g.window.wires[d]) for g in self.groups] for d in roles.data}
+        self.late = self.lags(roles.data[0]) if len(roles.data) == 1 else []
 
     def changes(self, runs):
         """data changes behind one kind of edge of a clock, a receiver takes bits at another"""
@@ -71,6 +75,31 @@ class Clocked:
         if votes[0] == votes[1] == 0:
             raise Unknown("no data moves while a clock runs")
         return votes[0] > votes[1]
+
+    def lags(self, wire):
+        """for each exchange, which bit starts with each change of a wire and how long this comes behind an edge of a clock"""
+        out = []
+        for g in self.groups:
+            edges, row = g.times[1::2] if self.early else g.times[::2], []
+            for t, _ in g.window.wires[wire][1:]:
+                i = bisect(edges, t) - 1
+                if g.start < t <= g.end and i >= 0:
+                    row.append((i + self.early, (t - edges[i]) / self.half))
+            out.append(row)
+        return out
+
+    def driven(self, asks, after):
+        """does another side move a shared wire behind a request, odds in nats, as a device first has to see an edge"""
+        sums = [[0, 0.0, 0.0], [0, 0.0, 0.0]]
+        for ask, row in zip(asks, self.late):
+            for i, lag in row:
+                one = sums[i >= len(ask) + after]
+                one[0], one[1], one[2] = one[0] + 1, one[1] + lag, one[2] + lag * lag
+        (n, a, aa), (m, b, bb) = sums
+        if min(n, m) < 8:
+            return 0
+        stray = (aa - a * a / n + bb - b * b / m) / (n + m - 2) + 1e-4
+        return (b / m - a / n - LAG / 2) * LAG * n * m / (n + m) / stray
 
     def numbers(self, after):
         """lines rate, select and gap, in bits of a controller"""
