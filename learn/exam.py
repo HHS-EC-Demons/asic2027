@@ -10,9 +10,9 @@ and a frame which has no place in both is a mistake of a learned description wit
 import random
 
 from bits import CLK, Stream, Wrong, answer, decode, encode, follows, runs, shapes, times, unit
+from ours import ROLES, answers
 from sheet import Sheet
 
-ROLES = "controller", "device"
 GOOD, BROKEN, OTHER, SILENT = range(4)      # as in invented/bench.cpp
 SPARE = 0.25                                # bits a pause may be shorter
 
