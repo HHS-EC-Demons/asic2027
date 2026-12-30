@@ -613,9 +613,10 @@ class Pulse extends Line {
   restOf() {
     const { b } = this, [m0, s0, m1, s1] = this.s.pulse, one = b.name("one"), on = b.name("on");
     b.op(`ld y, [${b.cell("last")}]`, `bset y, ${this.last}, ${one}`);
-    const { path } = b;
+    const { path } = b, ways = [];
     [m0 + s0, m1 + s1].forEach((units, k) => {
       b.path = [];
+      ways.push(b.path);
       if (k) b.lines.push(`${one}:`);
       const left = units * this.t - this.sample, n = ceil(left / LONGEST);
       b.lose("p");
@@ -625,7 +626,7 @@ class Pulse extends Line {
     });
     b.lines.push(`${on}:`);
     b.lose("p", "y");
-    b.path = [...path, ...b.path];
+    b.path = [...path, ...ways[m1 + s1 < m0 + s0 ? 1 : 0]]; // a shorter last bit leaves less time
   }
 
   finish() {
