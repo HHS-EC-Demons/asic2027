@@ -142,3 +142,79 @@ export function lefts(crc, rows) {
   }
   return out;
 }
+
+// one value for all lengths, or null if these differ
+function one(left, value) {
+  let first = null;
+  for (const [n, v] of left) {
+    const x = value(n, v);
+    if (first !== null && x !== first) return null;
+    first = x;
+  }
+  return first;
+}
+
+// a first value and a last xor which explain what is left at each length, simple ones first
+//
+// returns 2 if one of these is simple, 1 if both are any numbers, or 0
+export function starts(crc, left) {
+  const { g } = crc, all = (1 << crc.bits) - 1, tries = [], last = (init) => one(left, (n, v) => v ^ times(init, power(n, g), g));
+  for (const xor of [0, all]) {
+    const init = one(left, (n, v) => times(v ^ xor, power(-n, g), g));
+    if (init !== null) tries.push([init !== 0 && init !== all, xor > 0, init, xor]);
+  }
+  for (const init of [0, all]) {
+    const xor = last(init);
+    if (xor !== null) tries.push([true, init > 0, init, xor]);
+  }
+  const simple = tries.length > 0;
+  if (!simple) {
+    for (const init of solve(crc, left)) {
+      const xor = last(init);
+      if (xor !== null) tries.push([true, true, init, xor]);
+    }
+  }
+  if (!tries.length) return 0;
+  [, , crc.init, crc.xor] = least(tries);
+  return 1 + simple;
+}
+
+// for each bit of v times something, which bits of this something move it
+function moved(v, g) {
+  const k = size(g) - 1, by = [];
+  for (let i = 0; i < k; i++) {
+    by.push(v);
+    v = rest(v << 1, g);
+  }
+  return range(0, k).map((bit) => by.reduce((out, x, i) => out | (x >> bit & 1) << i, 0));
+}
+
+// first values for which all lengths ask for one last xor, linear over single bits
+function solve(crc, left) {
+  const { g, bits: k } = crc, [base, ...lengths] = sorted(left.keys()), solved = new Map();
+  // each line is a mask of bits of a first value, and what these add up to
+  const lines = lengths.flatMap((n) => moved(power(n, g) ^ power(base, g), g).map((mask, bit) => [mask, (left.get(n) ^ left.get(base)) >> bit & 1]));
+  for (let [mask, v] of lines) {
+    for (const [top, [m, w]] of solved) if (mask >> top & 1) [mask, v] = [mask ^ m, v ^ w];
+    if (!mask) {
+      if (v) return [];
+      continue;
+    }
+    const top = size(mask) - 1;
+    for (const [t, [m, w]] of [...solved]) if (m >> top & 1) solved.set(t, [m ^ mask, w ^ v]);
+    solved.set(top, [mask, v]);
+  }
+  const free = range(0, k).filter((i) => !solved.has(i)).slice(0, 4);
+  return range(0, 1 << free.length).map((pick) => {
+    let init = free.reduce((out, f, i) => out | (pick >> i & 1) << f, 0);
+    for (const [top, [m, w]] of solved) if (parity(m & init & ~(1 << top)) ^ w) init |= 1 << top;
+    return init;
+  });
+}
+
+// is this number of ones odd
+function parity(v) {
+  let out = 0;
+  for (; v; v &= v - 1) out ^= 1;
+  return out;
+}
