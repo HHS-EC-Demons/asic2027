@@ -29,8 +29,8 @@ def regular(times):
 
 
 def framing(windows, wire, others, level, slack):
-    """other wires move only while this one has another level than this"""
-    held = 0
+    """other wires move only while this one has another level than this, and pauses between differ"""
+    held, rests = 0, []
     for w in windows:
         edges = w.wires[wire]
         times = sorted(t for o in others for t, _ in w.wires[o][1:])
@@ -48,11 +48,13 @@ def framing(windows, wire, others, level, slack):
                 i += 1
             if v == level and inside:
                 return 0
+            if v == level and n and n + 1 < len(edges):
+                rests.append(end - t)
             if v != level and n and n + 1 < len(edges):
                 if inside < 2:
                     return 0
                 held += 1
-    return held
+    return 0 if len(rests) > 7 and max(rests) < 1.2 * min(rests) else held
 
 
 class Roles:
