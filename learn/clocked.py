@@ -167,8 +167,9 @@ def splits(clocked, low):
             asks = [r[:x] for r, (x, _) in zip(rows, ends)]
             if any(y < len(r) for r, (_, y) in zip(rows, ends)):        # something has to come behind this rest
                 yield asks, [r[y:] for r, (_, y) in zip(rows, ends)], b - a, b - a
-            elif b - a > 1:                 # or an answer looks like rest
-                yield asks, ["1" * (b - a - 1)] * len(rows), 1, 0
+                continue
+            for n in range(1, min(b - a, 4)):       # or an answer looks like rest
+                yield asks, ["1" * n] * len(rows), b - a - n, 0
     yield rows, None, 0, 0
 
 
