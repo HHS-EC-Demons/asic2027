@@ -545,18 +545,22 @@ def checked(roles, talk, found, way, asks, says, pairs):
     if count:                           # more exchanges suit now, so a count may have more values
         found.most = max(found.most, *some)
 
-    def tries():
-        for finer in (1, 2, 3, 4) if way.code[0].startswith("pulse") else (1,):
-            for one in (found, found.shorter(way.step)):
-                if one:
-                    out = [ranged(x, min(some), max(some), True) if "count:" in x else x for x in told_by(one, finer)]
-                    times = Numbers(roles, pairs, (1 + way.code[0].startswith(("manchester", "biphase"))) / finer)
-                    text, stop = fitted(lambda high: written([x.format(after=f"{times.soon}..{times.late}") for x in out] + times.lines(), high),
-                                        found.most, times)
-                    yield text, stop
-            if "an answer may come" not in stop and "too slow" not in stop:     # finer units change nothing else
-                return
-    return first_taken(tries())
+    best = None
+    for finer in (1, 2, 3, 4) if way.code[0].startswith("pulse") else (1,):
+        for one in (found, found.shorter(way.step)):
+            if one:
+                out = [ranged(x, min(some), max(some), True) if "count:" in x else x for x in told_by(one, finer)]
+                times = Numbers(roles, pairs, (1 + way.code[0].startswith(("manchester", "biphase"))) / finer)
+                text, stop = fitted(lambda high: written([x.format(after=f"{times.soon}..{times.late}") for x in out] + times.lines(), high),
+                                    found.most, times)
+                if not stop and times.missed:       # another reading may end a request earlier
+                    stop = "an answer may come before our chip listens"
+                soon = (times.soon or 0) / finer
+                if best is None or not stop and (best[1] or soon < best[2]):
+                    best = text, stop, soon
+        if not times.tight and "an answer may come" not in stop and "too slow" not in stop:     # finer units change nothing else
+            break
+    return best[:2]
 
 
 def sheet_count(sheet):
