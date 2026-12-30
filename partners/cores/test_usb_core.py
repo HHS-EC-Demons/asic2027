@@ -184,3 +184,71 @@ async def another_check_gets_no_answer(dut):
     await c.frame(10, addr=0, words=[0x12, 0])          # our chip checks with another polynomial from here on
     for _ in range(3):
         await host.go(SETUP, 0, 0, ask, damaged=True)
+
+
+class Mouse(Registers):
+    """firmware of a low speed mouse on their device"""
+
+    def __init__(self, dut):
+        super().__init__(dut, "part", Lock())
+        self.asked, self.reports, self.addr = [], [], None
+
+    async def answer(self, at, fifo, data, odd):
+        """gives one packet, tells which kind of transaction took place and its status"""
+        await self.write(fifo + 0x14, 1)
+        await self.write(fifo + 4, 1)
+        await Timer(200, "ns")
+        await self.write(fifo + 0x10, *data)
+        await self.write(at, 3 | odd << 2)
+        while await self.read(at) & 2:
+            await Timer(1, "us")
+        await Timer(200, "ns")
+        return await self.read(at + 2), await self.read(at + 1)
+
+    async def endpoint0(self):
+        left, odd, addr = [], 0, None
+        while True:
+            kind, status = await self.answer(0x40, 0x60, left[:8], odd)
+            if status & BAD:
+                continue
+            if kind == SETUP:
+                ask = await self.bytes(0x60)
+                assert len(ask) == 8, ask
+                self.asked.append(bytes(ask).hex())
+                left, odd = [], 1
+                if ask[:2] == [0x80, 6]:
+                    left = list({1: MOUSE, 2: MOUSE_CONFIG}[ask[3]][:ask[6] | ask[7] << 8])
+                addr = ask[2] if ask[:2] == [0, 5] else None
+            elif kind == IN and status & ACK:
+                left, odd = left[8:], odd ^ 1
+                if addr is not None:
+                    await self.write(0x54, addr)
+                    addr = None
+
+    async def endpoint1(self):
+        odd = 0
+        while True:
+            while not self.reports:
+                await Timer(10, "us")
+            kind, status = await self.answer(0x44, 0x80, self.reports[0], odd)
+            if kind == IN and status & ACK and not status & BAD:
+                self.reports.pop(0)
+                odd ^= 1
+
+
+@cocotb.test(timeout_time=60, timeout_unit="ms")
+@cocotb.parametrize(error=[-0.0025, 0.0025])
+async def our_host_finds_their_device(dut, error):
+    c = await begin(dut, error, False, ours=0)
+    mouse = Mouse(dut)
+    await c.run("usb_host", ATTACH=3000, RESET=1, REST=1, EVERY=1)
+    await Timer(50, "us")
+    dut.power.value = 1
+    await mouse.write(0x50, 0x41)           # low speed, connected
+    cocotb.start_soon(mouse.endpoint0())
+    cocotb.start_soon(mouse.endpoint1())
+    mouse.reports += [list(r) for r in REPORTS]
+    want = setup_steps() + [v for r in REPORTS for v in [*r, REPORT]]
+    assert await c.drain(1, len(want), 8000) == want, mouse.asked
+    assert mouse.asked == ASKED
+    assert not int(dut.clash.value) and (await c.status())["late"] == 0
