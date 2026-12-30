@@ -50,7 +50,7 @@
 .equ TICKS 115          # how long a round lasts, twice as long in each pass
 .word TICKS 8
 .equ ROUND 116          # round now heard, 0 once a name is out
-.word ROUND LAST
+.word ROUND LAST-2
 .equ QUIET 117          # 0 if all wires were silent before our mark, else REST
 .word QUIET REST
 .equ KEYS 118           # as in PAIRS, but its watch is shorter
@@ -78,18 +78,18 @@
 .equ FROM32 2<<9        # and one whose table is at 256 or above, which adds 1 to this shift
 .equ FROM512 4<<9
 .equ WHERE 194          # where wires of a round are, and a name in bits 15 to 12, last round first
-.word WHERE+1 SLOWER|UART|FROM512 SLOWER|UART|FROM512 UARTS+13|UART UARTS+13|UART PAIRS|I2C|FROM16 PAIRS|SWD
-.word WHERE+7 BOTH|UART|FROM64 SLOW|UART|FROM32 KEYS|PS2|FROM16 KEYS|I2C|FROM64 RARE|UART|FROM16
-.word WHERE+12 RARE|UART|FROM16 UARTS|UART UARTS|UART CANS+12|CAN|FROM16 CANS|CAN ASKS|USB LINES+12|SPI
-.word WHERE+19 LINES+12|SPI LINES|SPI LINES|SPI ASKS|I2C LINES-1 TAPS
+.word WHERE+1 UARTS+13|UART UARTS+13|UART PAIRS|I2C|FROM16 PAIRS|SWD
+.word WHERE+5 BOTH|UART|FROM64 SLOW|UART|FROM32 KEYS|PS2|FROM16 KEYS|I2C|FROM64 RARE|UART|FROM16
+.word WHERE+10 RARE|UART|FROM16 UARTS|UART UARTS|UART CANS+12|CAN|FROM16 CANS|CAN ASKS|USB LINES+12|SPI
+.word WHERE+17 LINES+12|SPI LINES|SPI LINES|SPI ASKS|I2C LINES-1 TAPS SLOWER|UART|FROM512 SLOWER|UART|FROM512
 .equ TAPE 0x2000
 .equ LSB 0x2008
 .equ FALL 0xa002
 .equ FLIP 0xa008        # a uart turned around
 .equ FAST 0x4000         # played at 8 and not 32 clocks per clock
 .equ MODES 218          # line coding of a round, bit 15 for one turned around
-.word MODES+1 FLIP LSB LIMIT|FLIP LIMIT|LSB TAPE TAPE LIMIT|LSB LIMIT|LSB LSB TAPE LIMIT|FAST|FLIP
-.word MODES+12 LIMIT|FAST|LSB LIMIT|FAST|FLIP LIMIT|FAST|LSB TAPE TAPE TAPE FALL TAPE FALL TAPE TAPE TAPE TAPE
+.word MODES+1 LIMIT|FLIP LIMIT|LSB TAPE TAPE LIMIT|LSB LIMIT|LSB LSB TAPE LIMIT|FAST|FLIP
+.word MODES+10 LIMIT|FAST|LSB LIMIT|FAST|FLIP LIMIT|FAST|LSB TAPE TAPE TAPE FALL TAPE FALL TAPE TAPE TAPE TAPE LIVE|FLIP LIVE|LSB
 .equ SLOW 480           # 38400 and 19200 baud
 .word SLOW+0 6|W0 6|W1 6|W2 6|W3 TURN|6|W0 TURN|6|W1 TURN|6|W2 TURN|6|W3
 .word SLOW+8 7|W0 7|W1 7|W2 7|W3 WATCH|14
@@ -103,7 +103,7 @@
 .word SLOWER+8 19|W0 19|W1 19|W2 19|W3 WATCH|19
 .equ LIMIT 0x100
 .equ LAST 24            # a pass counts from here down to 1
-.equ LIVE 2             # bytes of these last rounds are heard live
+.equ LIVE 0x40          # a round heard live, a bit of mode which only changes how a thread sends
 .equ REST 6144          # so much silence at most goes on tape before a first edge
 
 first:  mov z, 1                # a first edge starts a round
@@ -170,7 +170,7 @@ moved:  dec z, later
 round:  mov h, hear
         st z, [ROUND]
         ld q, [z+MODES]
-        blt z, LIVE+1, play     # tape cuts long rests, so a slow byte is heard live
+        bset q, 6, play         # tape cuts long rests, so a slow byte is heard live
         rewind 32
         bclr q, 14, play
         rewind 8                # samples of a fast uart lie closer than 32 clocks
