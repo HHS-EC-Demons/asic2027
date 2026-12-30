@@ -43,7 +43,7 @@ class Wires extends Waves {
       ctx.fillStyle = color.dim;
       ctx.fillText(i + 1, a + 7, 13);
     });
-    for (const row of this.rows) if (!row.tall) for (const [ink, from, to] of this.drivers(row.wire)) this.wave(row, trace.wires[row.wire], ink, from, to);
+    for (const row of this.rows) if (!row.tall) for (const [ink, from, to] of this.inks(trace.wires[A + row.wire], trace.wires[B + row.wire])) this.wave(row, trace.wires[row.wire], ink, from, to);
     for (const turn of talk.turns) turn.frames.forEach((frame, i) => this.boxes(frame, i ? color.silk : color.accent));
     for (const { at, wire, clocks } of talk.noise) this.cross(this.x(at + clocks / 2), this.rows[wire].y + this.rows[wire].h / 2, true);
     this.dim();
@@ -62,19 +62,6 @@ class Wires extends Waves {
       ctx.fillStyle = plain ? color["on-accent"] : ink;
       const text = [`${name} ${value ?? ""}`.trim(), `${value ?? ""}`].find((t) => t && this.long(t) < b - a - 8);
       if (text) ctx.fillText(text, (a + b - this.long(text)) / 2, y + h / 2);
-    }
-  }
-
-  // parts of a view with one ink each, by who drives a wire
-  *drivers(wire) {
-    const { trace: { wires }, color } = this, both = [wires[A + wire], wires[B + wire]], at = both.map((w) => w.before(this.from));
-    for (let from = this.from; from < this.to;) {
-      const [next, two] = both.map((w, i) => (at[i] < w.n ? w.at[at[i]] : Infinity)), to = Math.min(next, two, this.to);
-      const [mine, yours] = both.map((w, i) => w.first ^ at[i] & 1);
-      yield [mine ? color.accent : yours ? color.silk : color.lane, from, to];
-      if (next === to) at[0]++;
-      if (two === to) at[1]++;
-      from = to;
     }
   }
 }
