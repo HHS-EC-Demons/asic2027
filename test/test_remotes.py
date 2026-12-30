@@ -58,3 +58,29 @@ async def carrier(c, times, khz, rate):
 
 
 async def said(c, q):
+    """all words of a queue"""
+    out = []
+    while (v := (await c.pull(q))[0]) is not None:
+        out.append(v)
+    return out
+
+
+def own(name):
+    """constants of a program for our faster clock of events"""
+    with open(os.path.join(ROOT, "programs", name + ".s")) as f:
+        text = f.read()
+    return {k: round(int(re.search(rf"\.equ {k} (\d+)", text)[1]) / FAST) for k in TIMES[name].split()} | RESTS.get(name, {})
+
+
+async def one_of(c, kind, want):
+    """words come out of one receiver, and no other says anything"""
+    got = [await said(c, 4 + q) for q in range(4)]
+    assert got == [want if k == kind else [] for k in KHZ], f"{kind} {want} gave {got}"
+
+
+@cocotb.test()
+async def four_remotes(dut):
+    """our chip plays four remotes and a receiver part, and hears four outside ones, all at once"""
+    rnd = random.Random(4)
+    c = await fresh(dut)
+    c.set_ui(0, 0)
