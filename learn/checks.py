@@ -155,6 +155,77 @@ def solve(crc, left, ups):
     return out
 
 
+def factors(g, most=16):
+    """polynomials without a divisor of their own whose product is g, only these with a degree up to `most`"""
+    out, x = [], 2
+    for d in range(1, most + 1):
+        x = times(x, x, g) if g > 3 else 0      # x to 2^d, so x + this holds all factors of degree d
+        both = divisor(g, x ^ 2)
+        for f in split(both, d) if both > 1 else ():
+            while g > 1 and not rest(g, f):
+                g = quotient(g, f)
+                out.append(f)
+        x = rest(x, g) if g > 1 else 0
+    return out
+
+
+def split(g, d):
+    """g is a product of different factors of degree d"""
+    if g.bit_length() - 1 <= d:
+        return [g]
+    for a in range(2, 1 << 12):
+        t = s = rest(a, g)
+        for _ in range(d - 1):
+            s = times(s, s, g)
+            t ^= s
+        f = divisor(g, t)
+        if 1 < f < g:
+            return split(f, d) + split(quotient(g, f), d)
+    return []
+
+
+def quotient(a, g):
+    out, n = 0, g.bit_length()
+    while a.bit_length() >= n:
+        k = a.bit_length() - n
+        out, a = out | 1 << k, a ^ g << k
+    return out
+
+
+def part(g, sizes):
+    """a divisor of g with one of these degrees, or None"""
+    ways = {0: 1}                       # a product for each degree
+    for f in factors(g):
+        for k, p in sorted(ways.items(), reverse=True):
+            ways.setdefault(k + f.bit_length() - 1, product(p, f))
+    return next((ways[k] for k in sizes if k in ways), None)
+
+
+def product(a, b):
+    """a product of two polynomials"""
+    out = 0
+    while b:
+        out, a, b = out ^ a * (b & 1), a << 1, b >> 1
+    return out
+
+
+def follows(rows):
+    """how many last bits have to be a check since these follow from others, fewest and most"""
+    n, every, basis, last, first = len(rows[0]), (1 << len(rows)) - 1, [], -1, None
+    for j in range(n):
+        c = int("".join(r[j] for r in rows), 2)
+        if c in (0, every):
+            continue
+        for x in [every, *basis]:
+            c = min(c, c ^ x)
+        if c:
+            basis.append(c)
+            last = j
+        elif first is None:
+            first = j
+    return (n - first, n - 1 - last) if first is not None and last < first else (1, 0)
+
+
 def crc_of(rows, sizes=range(16, 2, -1)):
     """a crc whose bits stand in order of a line, its highest power first or last"""
     g = generator(rows)
