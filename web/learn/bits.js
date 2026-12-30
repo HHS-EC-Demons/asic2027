@@ -97,3 +97,56 @@ export function decode(sheet, fields, row, asked = null) {
   row.over();
   return v;
 }
+
+// a sum of terms, whose lowest 32 bits are right
+const add = (out, op, y) => (op === "+" ? out + y : op === "-" ? out - y : out ^ y);
+
+// first word of memory an answer reads
+export const place = (expr, v) => expr.reduce((out, t) => add(out, t.op, t.field === undefined ? t.number : v[t.field][0]), 0);
+
+const named = (fields) => new Map(fields.filter((f) => f.name).map((f) => [f.name, f]));
+
+// what a device says to these numbers
+export function answer(sheet, v, memory) {
+  const sent = named(sheet.send), out = {};
+  for (const f of sheet.reply) {
+    if (!f.name) continue;
+    out[f.name] = Array.from({ length: Math.max(0, times(f, v)) }, (_, i) => {
+      let x = 0;
+      for (const { op, number, field, memory: at } of f.expr) {
+        let y = number;
+        if (field !== undefined) y = v[field][sent.get(field).times ? i : 0];
+        else if (at) {
+          const wide = f.bits > 16, p = place(at, v) + i * (1 + wide);
+          y = memory[p & 63] + (wide ? memory[p + 1 & 63] * 65536 : 0);
+        }
+        x = add(x, op, y);
+      }
+      return (x & f.mask) >>> 0;
+    });
+  }
+  return out;
+}
+
+// throws Wrong unless an answer goes with its request, memory keeps words heard so far, each with known bits
+export function follows(sheet, v, got, memory) {
+  const sent = named(sheet.send);
+  for (const f of sheet.reply) {
+    if (!f.name) continue;
+    if (f.expr[0].memory) {
+      let p = place(f.expr[0].memory, v);
+      for (const x of got[f.name]) {
+        for (const [shift, n] of [[0, Math.min(16, f.bits)], [16, f.bits - 16]].slice(0, 1 + (f.bits > 16))) {
+          const mask = (1 << n) - 1, y = x >>> shift & mask, [have, known] = memory.get(p & 63) ?? [0, 0];
+          if ((have ^ y) & known & mask) wrong("memory");
+          memory.set(p++ & 63, [have & ~mask | y, known | mask]);
+        }
+      }
+      continue;
+    }
+    got[f.name].forEach((x, i) => {
+      const out = f.expr.reduce((sum, { op, number, field }) => add(sum, op, field === undefined ? number : v[field][sent.get(field).times ? i : 0]), 0);
+      if ((out & f.mask) >>> 0 !== x) wrong("answer");
+    });
+  }
+}
