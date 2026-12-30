@@ -134,6 +134,15 @@ def front(asks, says, count, odd, before, least):
     return None
 
 
+def early(says, count, odd, ones):
+    """how many ones an answer may start earlier, so all its words have a right parity bit"""
+    if not says or not ones:
+        return [0]
+    shape = (count.each[1], count.base[1], count.values) if count else (0, len(says[0]), [0] * len(says))
+    ends = [0, *tails(says, odd)]
+    return [k for k in range(min(ones, 16) + 1) if parted(says, *shape, odd, ends, "1" * k)]
+
+
 def explain(asks, says, low, step=1, ones=0, words=True, level=0, room=None, before=lambda n: None):
     """tries frames with and without a parity bit behind each word, returns what leaves fewest bits unexplained
 
@@ -147,17 +156,19 @@ def explain(asks, says, low, step=1, ones=0, words=True, level=0, room=None, bef
         bits = before(n) if n else ""
         return [bits + q for q in asks], says and [bits + a for a in says]
 
-    tries = [(None, 0, least, *longer(least))]
+    tries = [(None, 0, least, 0, *longer(least))]
     for odd in (0, 1) if words else ():
-        n = front(asks, says, count, odd, before, least)
-        if n is not None:
+        n = front(asks, None if ones else says, count, odd, before, least)
+        for k in early(says, count, odd, ones) if n is not None else ():
             rows = longer(n)
+            if k:
+                rows = rows[0], ["1" * k + a for a in rows[1]]
             ends = {x for r in rows if r and varied(r) for x in tails(r, odd)}
-            tries += [(odd, x, n, *rows) for x in [0] + sorted(ends)]
+            tries += [(odd, x, n, k, *rows) for x in [0] + sorted(ends)]
     need = sum(bool(rows) and varied(rows) for rows in (asks, says))
     left = iter(range(ALL))
     for most in (1, 40):                # constant bits may be cut into words in more than one way
-        for odd, tail, back, *rows in tries:
+        for odd, tail, back, more, *rows in tries:
             if most > 1 and not tail:
                 continue
             try:
@@ -165,18 +176,19 @@ def explain(asks, says, low, step=1, ones=0, words=True, level=0, room=None, bef
                     if n == 400:
                         break
                     try:
-                        found = whole(*sides, low, step, ones, odd, tail - 1 if odd is not None else None, level, room, left)
+                        found = whole(*sides, low, step, 0 if odd is not None else ones, odd, tail - 1 if odd is not None else None, level, room, left)
                     except Unknown as e:
                         why = why or e
                         continue
+                    found.moved += more
                     if best is None or found.rank < best.rank:
                         best = found
                         best.back = back
-                    if found.checks == need:
+                    if found.checks == need and not found.loose:
                         break
             except Unknown as e:
                 why = why or e
-        if best and best.checks == need:
+        if best and best.checks == need and not best.loose:
             break
     if best is None:
         raise why or Unknown("no rule fits")
@@ -221,7 +233,7 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left):
         sizes = range(16, 2, -1) if size is None else [size]
         got = crc_for(ask, say, step, ones, sizes)
         if got and attempt(*got) and len(got[1]) == len(varying):
-            if got[0].g != 1 << got[0].bits | 1:
+            if got[0].g != 1 << got[0].bits | 1 and (level == CRCS or not tries[-1].loose):
                 return tries[-1]            # an xor of whole pieces looks like a crc as well
         if level == TURNED and (len(got[1]) if got else 0) < len(varying):
             got = turned.known(varying, step)
