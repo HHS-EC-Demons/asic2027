@@ -520,6 +520,10 @@ class Swapped:
             cuts += tuple(range((cuts or (0,))[-1] + self.word, side.base + more - k, self.word))
         still = [True] * more + [c in (0, (1 << len(side.rows)) - 1) for c in columns(side.rows, max(cuts, default=more) - more)]
         places = [p for p in range(step, len(still) if wide else 0, step) if still[p - 1] and still[p]]
+        if more and wide and more in places:        # these ones may be a part of a first field
+            yield cuts
+        elif more:
+            cuts = more, *cuts
         for p in places:
             yield tuple(sorted({*cuts} ^ {p}))
         for c in cuts[:-1]:
