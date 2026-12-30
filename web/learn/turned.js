@@ -531,3 +531,81 @@ class Swapped {
     }
   }
 }
+
+// a first value and a last xor for all directions, parts holds ways to cut each, constant bits may be cut in others
+function both(crc, parts, step) {
+  const options = (ways, wide) => ways.flatMap((p) => range(0, p.ones + 1).flatMap((more) => [...p.others(more, wide, step, crc.bits)].filter((cuts) => narrow(cuts))
+    .map((cuts) => ({ p, cuts, more, left: p.left(crc, cuts, more) })))).filter((o) => o.left);
+
+  // ways with a simple first value, or else others
+  const pick = (asks, says) => {
+    let plain = null;
+    for (const one of asks) {
+      for (const last of says) {
+        const left = new Map(one.left), got = !last || joined(left, last.left) ? starts(crc, left) : 0;
+        if (got === 2) return [2, [one, last], left];
+        if (got && !plain) plain = [1, [one, last], left];
+      }
+    }
+    return plain;
+  };
+
+  const near = parts.map((ways) => options(ways, false)), none = [null];
+  let got = pick(near[0], near[1] ?? none);
+  if (got?.[0] === 1 && parts.at(-1).some((p) => p.ones)) { // a place where an answer starts may need another cut
+    const far = options(parts.at(-1), true), more = far.length * 16 <= 1 << crc.bits ? pick(near[0], far) : null;
+    if (more?.[0] === 2) got = more;
+  }
+  if (!got) {
+    const far = parts.map((ways) => options(ways, true));
+    got = pick(far[0], far[1] ?? none);
+  }
+  if (!got) return null;
+  starts(crc, got[2]);
+  return got[1].filter(Boolean).map((o) => [o.cuts, o.p.word, o.more]);
+}
+
+// a crc which takes fields from their other end, returns it, which directions have it, with cuts and words of each, or null
+//
+// say is an answer which may start so many ones earlier, near takes crcs with no first value for both directions, low tells an order of bits
+export function find(sides, step, { say = null, ones = 0, deep = true, near = null, low = null } = {}) {
+  if (sides.some((s) => s.may)) return knownCuts(sides, step); // parity bits have shown all fields
+  const flat = sides.map((s) => (uniform(s.rows) ? new Flat(s, step) : null)), tried = new Set();
+  let best = null;
+  for (const crc of crcs(sides, step, deep)) {
+    const name = 2 * crc.g + crc.turned;
+    if (tried.has(name)) continue;
+    tried.add(name);
+    let parts = sides.map((side, i) => [side, [...cutsFor(side, crc, step, flat[i], low)].map((way) => new Swapped(side, ...way, side === say && sides.length > 1 ? ones : 0))]);
+    if (parts.some(([, ways]) => ways.length)) {
+      parts = parts.map(([side, ways]) => [side, ways.length ? ways : [...guessed(side, crc, step)].map((way) => new Swapped(side, ...way, side === say ? ones : 0))]);
+    }
+    parts = parts.filter(([, ways]) => ways.length);
+    const cuts = parts.length ? both(crc, parts.map((p) => p[1]), step) : null;
+    if (cuts?.length) {
+      const some = parts.map((p) => p[0]), sure = proof(crc, some);
+      if (some.length === sides.length || sure > 60) return [crc, some, cuts];
+      if (!best || sure > best[0]) best = [sure, [crc, some, cuts]]; // few answers fit many a crc, so one which suits both directions may follow
+    } else if (near && parts.length > 1) near.push(crc);
+  }
+  return best && best[1];
+}
+
+// a crc of both directions if there is one, else of one, few frames of one direction may not tell a polynomial
+function knownCuts(sides, step) {
+  for (let k = 16; k > 2; k--) {
+    const some = sides.filter((s) => k % step === 0 && s.may?.has(s.base - k));
+    const cuts = some.map((s) => sorted([...s.may].filter((p) => 0 < p && p <= s.base - k)));
+    const rows = some.map((s, n) => s.rows.map((r) => swap(r, cuts[n], s.each, k))), crcs = rows.map((one) => crcOf(one, [k])), all = range(0, some.length);
+    for (const pick of [all, ...(some.length > 1 ? all.map((n) => [n]) : [])]) {
+      for (const found of pick.map((n) => crcs[n]).filter(Boolean)) {
+        const left = new Map(), fits = pick.every((n) => {
+          const got = lefts(found, rows[n]);
+          return got && joined(left, got);
+        });
+        if (fits && starts(found, left)) return [found, pick.map((n) => some[n]), pick.map((n) => [cuts[n], some[n].each, 0])];
+      }
+    }
+  }
+  return null;
+}
