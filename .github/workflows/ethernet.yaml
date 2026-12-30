@@ -38,6 +38,10 @@ jobs:
       - run: pip install -r test/requirements.txt
       - run: |
           cd partners/ethernet
+          make -s "$PWD/port.v"
+          if ! iverilog -g2012 -t null port.v 2> said.txt; then
+            head -20 said.txt; for n in $(sed -n 's/^[^:]*:\([0-9]*\): .*/\1/p' said.txt | sort -nu | head -6); do echo "line $n"; sed -n "$((n > 8 ? n - 8 : 1)),$((n + 4))p" port.v; done; exit 1
+          fi
           COCOTB_TEST_FILTER=${{ matrix.tests }} make
           python -m cocotb_tools.check_results results.xml
           grep -q "<testcase" results.xml

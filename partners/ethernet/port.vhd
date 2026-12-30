@@ -25,7 +25,7 @@ begin
   got <= from_line.data;
   got_on <= from_line.valid;
 
-  inside : nsl_8023.mau_10baset.mau_10baset_mau
+  mau : nsl_8023.mau_10baset.mau_10baset_mau
     generic map (
       clock_i_hz_c => 100000000,
       slow_timer_div_c => 16            -- 16 ms between link pulses take 1 ms here
