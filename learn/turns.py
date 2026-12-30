@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """tells which frame is a request and which one is its answer"""
 
+from math import comb
+
 from rule import Unknown
 
 CLK = 60e6
@@ -101,12 +103,17 @@ def unglued(rows):
 
 def take_turns(rows):
     """do frames take turns for sure, by rests in front of them or by speed"""
+    chance = 1                          # rests of one kind may look like two kinds which take turns
+    for rests in (r for r in waits(rows) if len(r) > 1):
+        if not (max(rests[::2]) < min(rests[1::2]) or max(rests[1::2]) < min(rests[::2])):
+            chance = 1
+            break
+        chance *= 2 / comb(len(rests), len(rests) // 2)
+    if chance < 1e-5:
+        return True
     row = max(rows, key=len)
     if len(row) < 12:
         return False
-    rests = [b.start - a.end for a, b in zip(row, row[1:])]
-    if max(rests[::2]) < min(rests[1::2]) or max(rests[1::2]) < min(rests[::2]):
-        return True
     a, b = ([f.unit for f in row[k::2]] for k in (0, 1))
     ma, mb = sum(a) / len(a), sum(b) / len(b)
     stray = sum(sum((x - m) ** 2 for x in s) / len(s) / (len(s) - 1) for s, m in ((a, ma), (b, mb)))
