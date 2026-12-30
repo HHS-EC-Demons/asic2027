@@ -60,3 +60,107 @@ def power(n, g):
             out = times(out, step, g)
         step, n = times(step, step, g), n >> 1
     return out
+
+
+class Crc:
+    """poly with its highest power, first value and a last xor, all with highest power on top"""
+
+    def __init__(self, g, turned):
+        self.g, self.bits, self.turned = g, g.bit_length() - 1, turned
+        self.init = self.xor = 0
+        self.swapped = False            # takes each field from its other end
+
+    def heard(self, row):
+        c = row[-self.bits:]
+        return int(turn(c) if self.turned else c, 2)
+
+    def left(self, row):
+        """what first value and last xor add to this frame"""
+        return rest(int(row[:-self.bits] or "0", 2) << self.bits, self.g) ^ self.heard(row)
+
+    def fits(self, row):
+        return self.left(row) == times(self.init, power(len(row) - self.bits, self.g), self.g) ^ self.xor
+
+
+def lefts(crc, rows):
+    """what is left for each length, or None if frames of one length differ"""
+    out = {}
+    for r in rows:
+        v = crc.left(r)
+        if out.setdefault(len(r) - crc.bits, v) != v:
+            return None
+    return out
+
+
+def starts(crc, left):
+    """a first value and a last xor which explain what is left at each length, simple ones first"""
+    g, full = crc.g, (1 << crc.bits) - 1
+    ups = {n: power(n, g) for n in left}
+    tries = []
+    for xor in (0, full):
+        inits = {times(v ^ xor, power(-n, g), g) for n, v in left.items()}
+        if len(inits) == 1:
+            init = inits.pop()
+            tries.append((init not in (0, full), bool(xor), init, xor))
+    for init in (0, full):
+        xors = {v ^ times(init, ups[n], g) for n, v in left.items()}
+        if len(xors) == 1:
+            tries.append((True, bool(init), init, xors.pop()))
+    if not tries:
+        for init in solve(crc, left, ups):
+            xors = {v ^ times(init, ups[n], g) for n, v in left.items()}
+            if len(xors) == 1:
+                tries.append((True, True, init, xors.pop()))
+    if not tries:
+        return False
+    _, _, crc.init, crc.xor = min(tries)
+    return True
+
+
+def solve(crc, left, ups):
+    """first values for which all lengths ask for one last xor, linear over single bits"""
+    k = crc.bits
+    lengths = sorted(left)
+    base = lengths[0]
+    lines = []                              # each a mask of bits of a first value, and what these add up to
+    for n in lengths[1:]:
+        want = left[n] ^ left[base]
+        by = [times(1 << i, ups[n] ^ ups[base], crc.g) for i in range(k)]
+        for bit in range(k):
+            lines.append((sum((v >> bit & 1) << i for i, v in enumerate(by)), want >> bit & 1))
+    solved = {}
+    for mask, v in lines:
+        for top, (m, w) in solved.items():
+            if mask >> top & 1:
+                mask, v = mask ^ m, v ^ w
+        if not mask:
+            if v:
+                return []
+            continue
+        top = mask.bit_length() - 1
+        for t, (m, w) in list(solved.items()):
+            if m >> top & 1:
+                solved[t] = m ^ mask, w ^ v
+        solved[top] = mask, v
+    free = [i for i in range(k) if i not in solved]
+    out = []
+    for pick in range(1 << min(len(free), 4)):
+        init = sum((pick >> i & 1) << f for i, f in enumerate(free[:4]))
+        for top, (m, w) in solved.items():
+            if (bin(m & init & ~(1 << top)).count("1") + w) & 1:
+                init |= 1 << top
+        out.append(init)
+    return out
+
+
+def crc_of(rows, sizes=range(16, 2, -1)):
+    """a crc whose bits stand in order of a line, its highest power first or last"""
+    g = generator(rows)
+    if g.bit_length() - 1 in sizes and g & 1:
+        return Crc(g, False)
+    for k in sizes:
+        if min(map(len, rows)) > k:
+            g = generator([r[:-k] + turn(r[-k:]) for r in rows])
+            if g.bit_length() - 1 == k:
+                return Crc(g, True)
+    return None
