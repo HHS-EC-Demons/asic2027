@@ -544,7 +544,9 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare,
             found = got and rest(first, got[0].g) and attempt(*got)     # a factor of a check always fits too
             if found and len(got[1]) == len(varying) and not found.loose:
                 return found
-            got = turned.find(some, step, say, min(ones, EARLY), near=near)
+            if count:
+                ask.lowest = count.at if low else count.at + count.bits
+            got = turned.find(some, step, say, min(ones, EARLY), near=near, low=low)
             if got and rest(first, got[0].g):
                 crc, sides, cuts = got
                 crc.swapped = True

@@ -100,6 +100,7 @@ class Side:
         self.check = 0                  # bits of a check at its end
         self.may = None                 # places where a field may end, or None for any
         self.must = set()               # and where one has to
+        self.lowest = None              # an end of a field next to a lowest bit of a count
         self.price = self.last = 0      # how odd its words are, if these have a parity bit, and how odd a last one is without a check
 
     @property

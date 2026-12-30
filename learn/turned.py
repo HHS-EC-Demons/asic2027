@@ -219,8 +219,10 @@ def proof(crc, sides):
     return (spread(*sides) - rare) * crc.bits
 
 
-def cuts_for(side, crc, step, flat):
-    """yields ends of fields in front of repeated words, and bits of such a word"""
+def cuts_for(side, crc, step, flat, low=None):
+    """yields ends of fields in front of repeated words, and bits of such a word
+
+    a field with a count starts at its lowest bit if `low`, else ends there"""
     if crc.bits % step or side.base < crc.bits + (not side.each):
         return
     if flat:
@@ -241,8 +243,8 @@ def cuts_for(side, crc, step, flat):
                 return
             continue
         a, b = counts[0] // step * step, (counts[-1] // step + 1) * step
-        for x in range(a, max(a - 16, 0) - 1, -step):       # zeros around a count may belong to it
-            for y in range(b, min(b + 16, start) + 1, step):
+        for x in range(a, (a if low else max(a - 16, 0)) - 1, -step):       # zeros around a count may belong to it
+            for y in range(b, (b if low is False else min(b + 16, start)) + 1, step):
                 if y - x > WIDE or any(i in moved for i in (*range(x, a), *range(b, y))):
                     break
                 front, back = cut_by(ups, moved, 0, x, start, step), cut_by(ups, moved, y, start, start, step)
@@ -548,10 +550,10 @@ def both(crc, parts, step):
     return None
 
 
-def find(sides, step, say=None, ones=0, deep=True, near=None):
+def find(sides, step, say=None, ones=0, deep=True, near=None, low=None):
     """a crc which takes fields from their other end, returns it, which directions have it, with cuts and words of each, or None
 
-    `say` is an answer which may start so many ones earlier, `near` takes crcs with no first value for both directions"""
+    `say` is an answer which may start so many ones earlier, `near` takes crcs with no first value for both directions, `low` tells an order of bits"""
     if any(s.may is not None for s in sides):           # parity bits have shown all fields
         return known_cuts(sides, step)
     flat = [None if len(set(map(len, s.rows))) > 1 else Flat(s, step) for s in sides]
@@ -560,7 +562,7 @@ def find(sides, step, say=None, ones=0, deep=True, near=None):
         if (crc.g, crc.turned) in tried:
             continue
         tried.add((crc.g, crc.turned))
-        parts = [(side, [Swapped(side, *way, ones if side is say and len(sides) > 1 else 0) for way in cuts_for(side, crc, step, f)])
+        parts = [(side, [Swapped(side, *way, ones if side is say and len(sides) > 1 else 0) for way in cuts_for(side, crc, step, f, low)])
                  for side, f in zip(sides, flat)]
         if any(ways for _, ways in parts):
             parts = [(side, ways or [Swapped(side, *way, ones if side is say else 0) for way in guessed(side, crc, step)]) for side, ways in parts]
