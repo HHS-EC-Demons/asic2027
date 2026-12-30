@@ -63,6 +63,9 @@ def number(text, names):
         if isinstance(n, ast.Name):
             if n.id in names:
                 return names[n.id]
+            if n.id in REGS:
+                raise AsmError(f"{n.id} " + ("is a register, but a number belongs here" if n.id in READABLE else
+                                             "can only be written, so keep a copy in x, y, z, p or q"))
             raise AsmError(f"unknown name {n.id}, define it with .equ or a label")
         if isinstance(n, ast.BinOp) and type(n.op) in OPS:
             return OPS[type(n.op)](walk(n.left), walk(n.right))
