@@ -55,7 +55,7 @@ async def jtag_host(dut, half):
 
 
 @cocotb.test()
-@cocotb.parametrize(mhz=[1, 1.25])
+@cocotb.parametrize(mhz=[1, 1.75])
 async def jtag_target(dut, mhz):
     c = await fresh(dut)
     b = Board(c)
@@ -77,12 +77,13 @@ async def jtag_target(dut, mhz):
 
 
 @cocotb.test()
-async def jtag_target_walk(dut):
+@cocotb.parametrize(mhz=[1, 1.75])
+async def jtag_target_walk(dut, mhz):
     """a long random walk beside a model with same registers, compared on every clock"""
     c = await fresh(dut)
     b = Board(c)
     twin = jtag.Tap(b, 4, 0x4BA09477, tdo=22)
-    j = jtag.Controller(b, 1)
+    j = jtag.Controller(b, mhz)
     cocotb.start_soon(b.run())
     await c.run("jtag_tap")
     cocotb.start_soon(twin.run())
