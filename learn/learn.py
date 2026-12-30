@@ -49,6 +49,8 @@ def with_clock(roles):
         for low, asks, says, after, ones in some:
             if (level == TURNED or some is longer) and len(asks) < 12:
                 continue
+            if level == TURNED and some is longer and len(set(asks)) > 16:      # last bits of a crc would move
+                break
             try:
                 found = explain(asks, says, low, 1, ones, True, level, room)
             except Unknown as e:
