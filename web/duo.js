@@ -49,7 +49,7 @@ export function nets(text) {
 //   m16 7 8    memory from word 16 on, before a program starts
 //   c1 0x8c    a polynomial for slot 1, before a program starts
 //   go send    a program starts at this label and not at its first line, and more than one may start
-//   wait 50    once all words before are taken, 50 us pass
+//   wait 50    once both chips run and all words before are taken, 50 us pass
 //   read 1     a host reads queue 1 too, where only a part of a program which it did not start would empty this queue
 export function orders(text) {
   const out = { q: [], m: [], c: [], go: [], read: [] };
@@ -89,7 +89,7 @@ const ROOM = 15; // words an empty queue takes at once
 const memory = (core) => Uint16Array.from({ length: 512 }, (_, at) => core._data(at));
 
 // loads a program, starts it, gives it words and reads all it tells
-function* host(sim, { prog, todo }, got, ready) {
+function* host(sim, { prog, todo }, got, ready, both) {
   yield* sim.load(prog);
   for (const [at, v] of todo.m) yield* sim.frame(2, { addr: at, words: [v] });
   for (const [slot, v] of todo.c) yield* sim.frame(10, { addr: 2 * slot, words: [v % 65536, Math.floor(v / 65536)] });
@@ -108,7 +108,7 @@ function* host(sim, { prog, todo }, got, ready) {
     const now = (yield* sim.frame(8, { read: 4 }))[3]; // a bit for each queue with words in it, then one for each with room
     let still = true;
     if (words[0]?.[0] === "wait") {
-      if (!(now >> to & 1)) until = sim.clock + ns(1000 * words.shift()[1]);
+      if (!(now >> to & 1) && both()) until = sim.clock + ns(1000 * words.shift()[1]);
     } else if (words.length && sim.clock >= until) {
       to = words[0][0];
       let n = now >> 8 + to & 1;
@@ -229,7 +229,8 @@ export async function play(cores, { sides, wires = "", clocks }, device, tell, p
   const bench = new Bench(cores.slice(0, all.length), all.length > 1 ? nets(wires) : [], got);
   const talk = device?.(bench.sims[0]);
   // chip B starts first, so nobody speaks to a chip which does not run yet
-  bench.sims.forEach((sim, i) => sim.start(host(sim, all[i], got[i], () => i || got.at(-1).from !== null || all.length === 1)));
+  const run = (some) => some.every(({ from }) => from !== null);
+  bench.sims.forEach((sim, i) => sim.start(host(sim, all[i], got[i], () => i || run(got.slice(1)), () => run(got))));
   let begun = false;
   const over = () => got[0].from !== null && bench.clock >= got[0].from + clocks;
   while (!over()) {
