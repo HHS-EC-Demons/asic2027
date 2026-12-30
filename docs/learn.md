@@ -90,6 +90,18 @@ This talk is friendly to a learner. Values are random, so every field moves. In 
 
 Our tape ends a recording after 512 changes of a fast line, and a frame with far more never comes as a whole. Our learner names fields `place`, `got`, `fix` and `any`, since a wire tells how a field behaves and not what a field means.
 
+## Rules
+
+| Part | Frozen at |
+|---|---|
+| Chip | `src` at commit 34c0d131 |
+| Assembler and compiler | `tools` at commit 50f3ccd8 |
+| Generator | `invented/draw.py` at commit 3a8c30cc |
+| Talk, recorder, learner and exam | `learn` at a commit named with our round |
+| Lottery | [drand](https://drand.love) quicknet, a round named at least 30 minutes ahead |
+
+A run on GitHub is pushed before this round is out, and its parts sleep until then. `invented/draw.py` turns this number into 1,000 descriptions, and nobody reads or edits a recording, a learned description or a program. We run this draw once and publish its first result, whatever comes out, with a line for each protocol. If a machine of GitHub fails, its part runs again with this same number, and a first complete result of a part counts. A learner gets 300 seconds for a protocol, and one which takes longer gave up. Repairs after this result count only in another draw from a later round, told as such.
+
 ## Who did this first
 
 [Chameleon](https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/main/docs/learning/README.md) learned 875 of 1,000 drawn protocols in simulation and 859 of another 1,000 on five FPGA boards, on one wire, in one direction and with no answers. Separate processes, an exam which looks at wires only and controls which have to fail come from there, and no code or text does.
