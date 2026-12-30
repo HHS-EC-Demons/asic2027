@@ -55,6 +55,41 @@ Save this as `test/test_letter.py`, install what our [tour](tour.md) says and ru
 | `out = trace_uo(c, 0)` `out.pulses(1)` | start and length of each high pulse in us, from `test/pulse.py` |
 | `Line(c, 3)` | also from there, a wire with a pull up on `uio3`, without which our chip does not hear what this chip drives |
 
+## A first guess
+
+Nobody tells this program a rate, so four copies of one thread try one each. A copy whose claim is false ends on that clock, and no copy reaches a pin or a queue before one is left.
+
+```
+.equ RATES 0
+.word RATES 65 130 260 521      # clocks of a bit, 921,600 to 115,200 baud
+
+        wire in=ui0 ck=ui0
+        mode lsb
+        mov h, start            # a last copy goes on here if its claim fails too
+start:  fork 4                  # now x is 0, 1, 2 or 3
+        mov z, x
+        ld p, [z+RATES]
+        shr q, p, 1
+loop:   do 1 { fall: ; q: is0 }
+        do 8 { p: get }
+        do 1 { p: is1 }
+        mov x, io
+        bclr stat, 4, loop      # bit 4 is set once no rival is left
+        push 1, p
+        push 1, x
+        jmp loop
+```
+
+| To copy from | Shows |
+|---|---|
+| `uart_guess.s` | this guess, with bytes kept at `[my+z]` until one copy is left |
+| `dshot_rx.s` | a guess on noisy wires, where a bad frame ends a copy but no listener |
+| `identify.s` | 124 guesses in 11 rounds over one recording, since a chip has 14 slots |
+| `spi_regs.s` | a select wire which may end a frame |
+| `onewire_device.s` | one wire in both directions |
+| `ws2812_tx.s` | three edges for each bit, from two threads |
+| `sdq_device.s` | lengths of pulses, and a CRC |
+
 ## Lines
 
 | Text | Meaning |
