@@ -23,7 +23,7 @@ let current = 0;
 
 onmessage = async ({ data }) => {
   if (data.files) return start(data.files);
-  const { id, choice, bytes, dots, record, source, talk, sides } = data;
+  const { id, choice, bytes, dots, record, source, talk, heard, sides } = data;
   current = id;
   if (data.stop) return;
   const tell = (m) => postMessage({ id, ...m }, m.trace ? [m.trace.wires.buffer, ...(m.trace.events ? [m.trace.events.buffer] : [])] : []);
@@ -38,12 +38,16 @@ onmessage = async ({ data }) => {
       const [{ converse }, second] = await Promise.all([import("./pair.js").catch(lost), other ??= chip()]);
       return tell({ result: await converse([core, second], talk, tell, pause) });
     }
+    if (heard) {
+      const { listen } = await import("./learned.js").catch(lost);
+      return tell({ result: await listen(core, heard, tell, pause) });
+    }
     if (sides) {
       const [{ play }, second] = await Promise.all([import("./duo.js").catch(lost), sides.length > 1 && (other ??= chip())]);
       return tell({ result: await play([core, second], data, (sim) => guest(sim, data.kind), tell, pause) });
     }
     tell({ result: dots ? await number(core, source, choice, dots, tell, pause) : await hide(core, assemble(source, "nine.s"), choice, bytes, tell, pause, record) });
   } catch (e) {
-    if (current === id) tell({ error: e.message, line: e.line, limit: e.limit });
+    if (current === id) tell({ error: e.message, line: e.line, limit: e.limit, wrong: e.wrong });
   }
 };
