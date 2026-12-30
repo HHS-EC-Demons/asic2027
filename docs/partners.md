@@ -28,7 +28,7 @@ A partner which takes any answer would show nothing. So we planted a mistake in 
 
 ## Verilog
 
-Here each bit on a wire comes from code of other people, and only a driver for its registers is ours. All of this table ran in [run 52744284552](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52744284552).
+Here each bit on a wire comes from code of other people, and only a driver for its registers is ours. All of this table ran in [run 52750002827](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52750002827).
 
 | Our program | Partner | What happened |
 |---|---|---|
@@ -36,7 +36,7 @@ Here each bit on a wire comes from code of other people, and only a driver for i
 | `jtag_host` and `jtag_fast`, JTAG | [JTAG port](https://github.com/freecores/jtag) by Igor Mohor | our host reads an id, sends bits through a bypass register and writes 20 words which come back right, at 0.5, 3.75 and 12 MHz each |
 | `ps2_device`, PS/2 keyboard | [PS/2 host](https://github.com/freecores/ps2) by John Clayton | this host reads "Our Chip" from our keyboard, and our keyboard takes 12 bytes of this host |
 | `usb_kbd` and `usb_fs_kbd`, USB keyboards | [USB host](https://github.com/freecores/usbhostslave) by Steve Fielding | this host finds both keyboards, at low and at full speed, with clocks 0.25% apart, each way |
-| `usb_host`, USB | USB device by Steve Fielding, with a small mouse program of ours | our host finds this mouse and reads its moves, with clocks 0.25% apart, each way |
+| `usb_host`, USB | USB device by Steve Fielding, with a small mouse program of ours | our host finds this mouse and reads its moves, with clocks 0.25% apart, each way, also while this mouse refuses two last requests of our host |
 
 Mistakes planted in our programs show here too. This CAN controller takes no frame with another CRC, this USB host gets no answer if our keyboard checks with another polynomial, and a JTAG host which reads one clock late gets a wrong id.
 
