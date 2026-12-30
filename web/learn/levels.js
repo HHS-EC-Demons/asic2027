@@ -290,3 +290,62 @@ export function common(rows, lost = floor(rows.length / 12)) {
     [left, head] = [same, head + b];
   }
 }
+
+// at how many places of a frame a run of most bits ends, by chance a longest run comes at few
+//
+// a longer run at rest would have cut a frame in two, so runs at another level count twice, and one word may come at many places
+function places(rows, start, same, most) {
+  const out = [new Set(), new Set()], near = [new Set(), new Set()];
+  for (const row of rows) {
+    let run = 0, last = "", level = count(row.slice(0, start)) % 2;
+    for (let i = start; i < row.length; i++) {
+      [run, last] = [row[i] === last ? run + 1 : 1, row[i]];
+      level = same ? Number(last) : level ^ last;
+      if (run !== most || !same && last !== "0") continue;
+      out[level].add(i);
+      near[level].add(row.slice(max(i - most - 2, 0), i + 5));
+    }
+  }
+  return min(...[out, near].map(([a, b]) => min(new Set([...a, ...b]).size, 2 * b.size + 1)));
+}
+
+// a length of a lead and how many bits a stuffed one follows, 0 for none, likely ones first
+//
+// stuffing counts from an end of a lead, so a last run of it may belong to data
+export function stuffings(head, rows, same) {
+  const every = sorted(rows.map((r) => r.length)), long = every.filter((n) => n >= head.length);
+  const sizes = long.length ? long : every.length ? every : [0], n = min(head.length, 64, max(sizes[floor(sizes.length / 4)] - 3, 1)); // a frame may be little more than a lead
+  if (n < 1) return [];
+  const ends = [];
+  for (const start of new Set([min(head.length, 64), n])) { // last bits of a frame may look like rest, so some frames seem short
+    ends.push(start);
+    while ((same || head[start - 1] === "0") && ends.at(-1) > 1 && head[ends.at(-1) - 1] === head[start - 1]) ends.push(ends.at(-1) - 1);
+  }
+  const out = [];
+  let odd = false;
+  for (const start of ends) {
+    const runs = longest(rows, start, same), k = runs.at(-1), less = runs.at(-1 - floor(rows.length / 25));
+    if (2 <= k && k <= 16) out.push([places(rows, start, same, k), start, k]);
+    if (less < 2 || less >= k) continue; // two frames may look like one, a bit of noise is no reason either
+    const got = places(rows, start, same, less), end = runs.filter((r) => r === less).length, more = runs.filter((r) => r > less).length;
+    if (got <= 16 || got <= 3 * places(rows, start, same, less + 1) || end - more <= 3 * sqrt(end + more)) continue; // by chance half of all runs go on
+    out.push([got, start, less]);
+    odd = true;
+  }
+  const sure = max(0, ...out.map((o) => o[0]));
+  const best = sorted(out, (o) => [-o[0] - 3 * (o[1] === ends[0]), -o[1]]); // a bit or two more fit by chance, and most leads end where bits begin to move
+  const got = best.filter(([p]) => 3 * p + 3 > sure).map(([, start, k]) => [start, k]), short = every[floor(rows.length / 8)];
+  const bare = [[short < n ? max(short - 1, 1) : n, 0]]; // an answer may end within what all frames have in common
+  if (sure > 16 && !odd) return got;
+  return sure < 4 ? [...bare, ...got] : [...got, ...bare];
+}
+
+// bits on a wire behind a lead with stuffed ones
+export function length(bits, most, same, zero) {
+  let run = 0, last = "", n = 0;
+  for (const b of bits) {
+    [run, last, n] = [b === last ? run + 1 : 1, b, n + 1];
+    if (run === most && (same || b === zero)) [run, last, n] = [1, b === "1" ? "0" : "1", n + 1];
+  }
+  return n;
+}
