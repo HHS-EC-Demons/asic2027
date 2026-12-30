@@ -34,9 +34,9 @@ def check_of(tape):
 
 def passes(tape, words):
     """true if our script takes another name for a right one too, as an SPI bus has two wires with data"""
-    if check_of(tape) != "names" or not words:
+    if check_of(tape.stem) != "names" or not words:
         return False
-    right = json.loads((HERE / "build/cases.json").read_text())[int(tape[5:])]["right"]
+    right = json.loads((tape.parent / "cases.json").read_text())[int(tape.stem[5:])]["right"]
     return set(first.said(words).split()) in [set(text.split()) for text in right]
 
 
@@ -50,7 +50,7 @@ def noticed(made, tape, faults):
         raise SystemExit(f"{tape.name} stopped, {done.stderr}")
     found = {}
     for net, level, clock, *words in map(str.split, done.stdout.splitlines()):
-        if not passes(tape.stem, [int(w) for w in words]):
+        if not passes(tape, [int(w) for w in words]):
             found[f"{net} {level}"] = clock
     return found, done.stderr.strip()
 
