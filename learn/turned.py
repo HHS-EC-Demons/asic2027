@@ -371,8 +371,36 @@ def by_cuts(side, step):
                         yield Crc(g, turned)
 
 
+class Again:
+    """keeps what a generator yields for a next time"""
+
+    def __init__(self, source):
+        self.source, self.items = source, []
+
+    def __iter__(self):
+        i = 0
+        while True:
+            if i == len(self.items):
+                try:
+                    self.items.append(next(self.source))
+                except StopIteration:
+                    return
+            yield self.items[i]
+            i += 1
+
+
+SEEN = {}               # polynomials of some frames, also of these read from their other end or with each bit inverted
+
+
 def crcs(sides, step, deep):
     """polynomials worth a try"""
+    key = step, deep, *(tuple((int(r, 2) ^ int(s.rows[0], 2), len(r)) for r in s.rows) if len(set(map(len, s.rows))) == 1 else tuple(s.rows) for s in sides)
+    if key not in SEEN:
+        SEEN[key] = Again(polynomials(sides, step, deep))
+    return SEEN[key]
+
+
+def polynomials(sides, step, deep):
     for side in sides:
         yield from by_count(side, step) if side.each else alone(side)
     if deep and not any(side.each for side in sides):
