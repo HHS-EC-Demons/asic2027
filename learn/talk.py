@@ -199,9 +199,9 @@ class Side:
             if i < n:
                 self.drive(shift + 0.1 * t * rnd.random(), self.data, out[i])
             if i == n and self.shared:
-                self.drive(shift + 0.02 * t, self.data, 1)
+                self.drive(shift + 0.1 * t * rnd.random(), self.data, 1)
             if i >= first:
-                self.drive(shift + 0.03 * t + 0.07 * t * rnd.random(), self.back, answer[i - first])
+                self.drive(shift + 0.02 * t + 0.08 * t * rnd.random(), self.back, answer[i - first])
             self.drive(edge[2 * i], ck, 1 - self.rest)
             self.drive(edge[2 * i + 1], ck, self.rest)
         if m:
