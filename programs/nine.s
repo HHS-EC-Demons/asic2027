@@ -342,18 +342,18 @@ jtag:   mode lsb tape           # select, capture, shift
         do 16 { rise: get ; fall: issame }
         mov x, io
         st x, [my+9]
-        bset stat, 4, upper     # a name is out, so tell each id
-        rev x, x, 8
-        claim x >= 129          # an id begins with a one, and no maker has number 0
-        claim x != 255          # or 127
-upper:  do 14 { rise: get ; fall: issame }
+        do 14 { rise: get ; fall: issame }
         mov z, io
         guard off               # tms may rise as this clock falls
         do 2 { rise: get }
         shl q, io, 14
         or z, q
-        claim z != 0            # nor does an id end in zeros
         st z, [my+8]
+        bset stat, 4, upper     # a name is out, so tell each id
+        rev x, x, 8             # an id begins with a one, and no maker has number 0 or 127
+        blt x, 129, over        # so our other data wire gets its turn at once
+        beq x, 255, over
+upper:  claim z != 0            # nor does an id end in zeros
         mov y, 0x8004           # ones on tms tell if this was an id
 scan:   guard off
         ld x, [my+1]
