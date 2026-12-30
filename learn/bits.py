@@ -158,3 +158,72 @@ def follows(sheet, v, got, memory):
                 out = out + y if op == "+" else out - y if op == "-" else out ^ y
             if out & f.mask != x:
                 raise Wrong("answer")
+
+
+# ---- levels ----
+def unit(sheet):
+    """clocks of a shortest level"""
+    bit = CLK / sheet.rate
+    return bit / 2 if sheet.code in ("manchester", "biphase", "clock") else bit
+
+
+def shapes(sheet, row):
+    """levels of a frame and how many units each lasts, `row` as `encode` writes it"""
+    rest, out = int(sheet.rest), []
+    if sheet.code == "uart":
+        n = sheet.char + (sheet.parity is not None)
+        for at in range(0, len(row), n):
+            out.append((1 - rest, 1))
+            out += [(rest if b == "1" else 1 - rest, 1) for b in row[at:at + n]]
+            out.append((rest, sheet.stop))
+        return out
+    row = stuffed(sheet, row)
+    if sheet.code == "pulse":
+        if sheet.lead:
+            out += [(1 - rest, sheet.lead[0]), (rest, sheet.lead[1])]
+        for b in row:
+            out += [(1 - rest, sheet.pulse[2 * (b == "1")]), (rest, sheet.pulse[2 * (b == "1") + 1])]
+        return out + [(1 - rest, sheet.stop)] * bool(sheet.stop)
+    level = rest
+    for b in sheet.lead + [int(b) for b in row]:
+        if sheet.code == "plain":
+            out.append((b, 1))
+        elif sheet.code == "flip":
+            level ^= b == int(sheet.kind)
+            out.append((level, 1))
+        elif sheet.code == "manchester":
+            first = b ^ (sheet.kind == "rise")
+            out += [(first, 1), (1 - first, 1)]
+        else:
+            out.append((1 - level, 1))
+            level = 1 - level if b != int(sheet.kind) else level
+            out.append((level, 1))
+    return out
+
+
+def stuffed(sheet, row):
+    if not sheet.stuff:
+        return row
+    most, kind = sheet.stuff
+    out, run, last = [], 0, ""
+    for b in row:
+        run, last = run + 1 if b == last else 1, b
+        out.append(b)
+        if run == most and (kind == "equal" or (last == "1") == (kind == "ones")):
+            run, last = 1, "0" if b == "1" else "1"
+            out.append(last)
+    return "".join(out)
+
+
+def runs(sheet, row, scale=1.0):
+    """levels and clocks of a frame, from where it leaves rest to where it comes back for good"""
+    t, out = unit(sheet) * scale, []
+    for level, n in shapes(sheet, row):
+        if out and out[-1][0] == level:
+            out[-1][1] += n * t
+        else:
+            out.append([level, n * t])
+    rest = int(sheet.rest)
+    while out and out[-1][0] == rest:
+        out.pop()
+    return out[1:] if out and out[0][0] == rest else out        # code manchester may start at rest
