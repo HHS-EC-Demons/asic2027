@@ -41,9 +41,9 @@ spi controller,Lyrebird,10 MHz,fastest at a divider of 2,simulation,,,,https://g
 spi controller,RP2040 PIO,31.3 MHz,4 clocks a bit both ways at 125 MHz,maker,,,,https://raw.githubusercontent.com/raspberrypi/pico-examples/0d62f75bafc2c8120d3276c3343d1a9195e909e9/pio/spi/spi.pio
 spi controller,RP2040 PIO,62.5 MHz,sends only at 125 MHz,maker,,,,https://raw.githubusercontent.com/raspberrypi/pico-examples/0d62f75bafc2c8120d3276c3343d1a9195e909e9/pio/st7789_lcd/st7789_lcd.pio
 spi controller,FlexIO,30 MHz,a quarter of its clock of 120 MHz,application note,,,,https://www.nxp.com/docs/en/application-note/AN14527.pdf
-spi target,asic2027,11 MHz,answers read id of a flash,simulation,programs/flash_guess.s,9 MHz,"12 MHz, miso moved within 3 ns before a rising edge",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
-spi target,asic2027,6 MHz,answers read of a flash,simulation,programs/flash_guess.s,6 MHz,"6.5 MHz, miso is not driven",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
-spi target,asic2027,18 MHz,answers fast read of a flash,simulation,programs/flash_guess.s,13 MHz,"19 MHz, miso moved within 3 ns before a rising edge",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
+spi target,asic2027,12 MHz,answers read id of a flash,simulation,programs/flash_guess.s,11 MHz,"13 MHz, wrong bytes",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52719691289
+spi target,asic2027,6 MHz,answers read of a flash,simulation,programs/flash_guess.s,6 MHz,"6.5 MHz, miso is not driven",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52719691289
+spi target,asic2027,18 MHz,answers fast read of a flash,simulation,programs/flash_guess.s,13 MHz,"19 MHz, miso moved within 3 ns before a rising edge",https://github.com/HHS-EC-Demons/asic2027/actions/runs/52719691289
 spi target,Vernier 256,0.4 MHz,answers as a flash chip,simulation,,,,https://github.com/danieltyukov/jane-street-protocol-emulator/blob/00b0097475c664168e036116580cf602e4103b68/docs/protocols.md
 spi target,PRISM,4 MHz,echo with a microcontroller and no error,FPGA,,,,https://github.com/kdp1965/ihp-um-janestreet-prism/blob/68813dc522ed5ebc8d444b954d896bddd7d337a5/README.md
 spi target,Tessera,1.25 MHz,answers as a flash chip,simulation,,,,https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
@@ -152,12 +152,15 @@ answer,asic2027,166.7 to 183.3 ns,picked by a branch after an edge,simulation,,,
 answer,asic2027,33.4 to 50.0 ns,armed before an edge comes beside 13 busy threads,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 answer,Cleo,70 to 90 ns,3 to 4 clocks from an input edge to an output edge,simulation,,,,https://github.com/NotCleo/JS-PE/blob/98e6bea8eb44b424ee627eda4a27ece84355b01d/README.md
 answer,Four harts,100 ns,a program which first sees an edge,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/README.md
-first answer,asic2027,67.1 to 82.9 ns,from last bit of read status to a flash reply by six guesses,simulation,programs/flash_guess.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52278362316
-first answer,asic2027,317.4 to 333.3 ns,from last bit of read id to a flash reply by one thread,simulation,programs/flash_plain.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52278362316
-first answer,asic2027,83.8 to 99.8 ns,from last bit of a read address to a flash reply by six guesses,simulation,programs/flash_guess.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52278362316
-first answer,asic2027,67.1 to 82.9 ns,from last bit of read id to a flash reply by six guesses,simulation,programs/flash_guess.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52278362316
-first answer,asic2027,216.8 to 231.6 ns,from last bit of a read address to a flash reply by one thread,simulation,programs/flash_plain.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52278362316
-first answer,asic2027,367.4 to 383.3 ns,from last bit of read status to a flash reply by one thread,simulation,programs/flash_plain.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52278362316
+first answer,asic2027,50.3 to 66.6 ns,from last bit of read status to a flash reply by four guesses,simulation,programs/flash_guess.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52719691289
+first answer,asic2027,50.3 to 66.6 ns,from last bit of read id to a flash reply by four guesses,simulation,programs/flash_guess.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52719691289
+first answer,asic2027,83.6 to 99.9 ns,from last bit of a read address to a flash reply by four guesses,simulation,programs/flash_guess.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52719691289
+first answer,asic2027,33.7 to 49.9 ns,from last bit of read status to a flash reply by one thread which branches on each bit,simulation,bench/flash_early.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52719691289
+first answer,asic2027,33.7 to 49.9 ns,from last bit of read id to a flash reply by one thread which branches on each bit,simulation,bench/flash_early.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52719691289
+first answer,asic2027,216.8 to 233.1 ns,from last bit of a read address to a flash reply by one thread which branches on each bit,simulation,bench/flash_early.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52719691289
+first answer,asic2027,366.9 to 383.1 ns,from last bit of read status to a flash reply by one thread which waits for a whole command,simulation,programs/flash_plain.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52719691289
+first answer,asic2027,316.9 to 333.1 ns,from last bit of read id to a flash reply by one thread which waits for a whole command,simulation,programs/flash_plain.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52719691289
+first answer,asic2027,216.7 to 232.9 ns,from last bit of a read address to a flash reply by one thread which waits for a whole command,simulation,programs/flash_plain.s,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52719691289
 aimed answer,asic2027,0.0 to 16.6 ns,"a change aimed ahead at an edge of a 1 MHz clock, how far off",simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
 aimed answer,Four harts,20 ns,a reply aimed ahead of a clock edge,FPGA,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/README.md
 output step,asic2027,16.7 ns,least change of a pulse,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703
