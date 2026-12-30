@@ -69,3 +69,76 @@ export function generator(...sides) {
   }
   return g;
 }
+
+export function times(a, b, g) {
+  let out = 0;
+  if (typeof a === "number" && typeof b === "number" && g < 0x40000000) {
+    const top = 1 << size(g) - 1;
+    for (; b; b >>= 1) {
+      if (b & 1) out ^= a;
+      a <<= 1;
+      if (a & top) a ^= g;
+    }
+    return out;
+  }
+  for (; b; b = down(b)) {
+    if (odd(b)) out = plus(out, a);
+    a = rest(up(a, 1), g);
+  }
+  return out;
+}
+
+const POWERS = new Map();
+
+// x to n, also for n below 0, as x times half of a polynomial is 1
+export function power(n, g) {
+  const key = g * 65536 + n;
+  if (!POWERS.has(key)) {
+    let out = rest(1, g), step = rest(n >= 0 ? 2 : g & 1 ? g >> 1 : 0, g);
+    for (let left = Math.abs(n); left; left >>= 1) {
+      if (left & 1) out = times(out, step, g);
+      step = times(step, step, g);
+    }
+    POWERS.set(key, out);
+  }
+  return POWERS.get(key);
+}
+
+// poly with its highest power, first value and a last xor, all with highest power on top
+export class Crc {
+  constructor(g, turned) {
+    Object.assign(this, { g, bits: size(g) - 1, turned, init: 0, xor: 0 });
+    this.swapped = false; // takes each field from its other end
+  }
+
+  heard(row) {
+    return number(row.slice(-this.bits), this.turned);
+  }
+
+  // what first value and last xor add to this frame
+  left(row) {
+    return after(row.slice(0, -this.bits), this.g, this.bits) ^ this.heard(row);
+  }
+
+  // copies with a simple first value or a simple last xor, which say no other for n bits of data
+  alike(n) {
+    const { g, init, xor } = this, all = (1 << this.bits) - 1, out = [], left = times(init, power(n, g), g) ^ xor;
+    for (const simple of [0, all]) {
+      for (const [init, xor] of [[simple, left ^ times(simple, power(n, g), g)], [times(left ^ simple, power(-n, g), g), simple]]) {
+        out.push(Object.assign(new Crc(g, this.turned), this, { init, xor }));
+      }
+    }
+    return out;
+  }
+}
+
+// what is left for each length, or null if frames of one length differ
+export function lefts(crc, rows) {
+  const out = new Map();
+  for (const r of rows) {
+    const v = crc.left(r), n = r.length - crc.bits;
+    if (!out.has(n)) out.set(n, v);
+    else if (out.get(n) !== v) return null;
+  }
+  return out;
+}
