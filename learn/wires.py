@@ -28,8 +28,10 @@ def regular(times):
     return near + far >= 0.998 * len(s) and near > 6 * far
 
 
-def framing(windows, wire, others, level, slack):
-    """other wires move only while this one has another level than this, and pauses between differ more than when a first one of these moves"""
+def framing(windows, wire, others, level, slack, least=0):
+    """other wires move only while this one has another level than this, and pauses between differ more than when a first one of these moves
+
+    no such pause is shorter than `least`"""
     held, rests, leads = 0, [], []
     for w in windows:
         edges = w.wires[wire]
@@ -58,6 +60,8 @@ def framing(windows, wire, others, level, slack):
                 leads.append(first - t)
     if len(rests) > 7 and (max(rests) < 1.2 * min(rests) or max(leads) - min(leads) > 2 * (max(rests) - min(rests)) + 10 * slack):
         return 0
+    if rests and sorted(rests)[len(rests) // 2] < least:
+        return 0
     return held
 
 
@@ -85,11 +89,12 @@ class Roles:
         self.select, self.active, rest = None, None, [w for w in used if w != self.clock]
         if len(rest) > 1:
             best = 0
+            tick = sorted(self.steps[self.clock])[len(self.steps[self.clock]) // 3] if self.clock is not None else 0
             for w in rest:
                 others = [o for o in used if o != w]
                 small = min((sorted(self.steps[o])[len(self.steps[o]) // 20] for o in others if self.steps[o]), default=0)
                 for level in (0, 1):
-                    held = framing(self.windows, w, others, level, 0.4 * small)
+                    held = framing(self.windows, w, others, level, 0.4 * small, 1.5 * tick)
                     if held > best:
                         best, self.select, self.active = held, w, 1 - level
         self.data = [w for w in rest if w != self.select]
