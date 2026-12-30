@@ -192,4 +192,21 @@ architecture.md,"751 tests of 129 files in [run 52546938012](https://github.com/
 architecture.md,"751 tests of 129 files in [run 52546938012](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52546938012) with 42 skipped",52546938012,^test \(,passed,,
 architecture.md,"67 tests of 3 files in [run 52624485374](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52624485374) with 2 skipped",52624485374,^test \(,sum,\*\* TESTS=\d+ PASS=(\d+) FAIL=\d+ SKIP=(\d+),
 architecture.md,"67 tests of 3 files in [run 52624485374](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52624485374) with 2 skipped",52624485374,^test \(,passed,,
+architecture.md,445 wiring errors after 65 rounds,51999511232,"\(a16d65,",count,Number of violations = \d,
+architecture.md,445 wiring errors after 65 rounds,51999511232,"\(a16d65,",find,Number of violations = (445)\.,
+architecture.md,had none after 6,51999511232,"\(a14d65,",count,Number of violations = \d,
+architecture.md,"a fork copies all registers at once, over wires of its own | 0.570 mm2 | 60% | 2,127 |",51946374442,"\(wide,",find,^Total +\d+ +\d+ +([\d.]+)% +\d+ +/ +\d+ +/ +(\d+),
+architecture.md,"a fork copies all registers at once, over wires of its own | 0.570 mm2 | 60% | 2,127 |",51946374442,"\(wide,",find,Chip area for module .*: ([\d.]+),0.000001
+architecture.md,"a fork copies registers in three parts, over wires of its own | 0.582 mm2 | 65% | 6,013 |",51947183688,"\(ends70,",find,^Total +\d+ +\d+ +([\d.]+)% +\d+ +/ +\d+ +/ +(\d+),
+architecture.md,"a fork copies registers in three parts, over wires of its own | 0.582 mm2 | 65% | 6,013 |",51947183688,"\(ends70,",find,Chip area for module .*: ([\d.]+),0.000001
+architecture.md,copies go down our pipeline | 0.540 mm2 | 50% | 9 |,51948835902,"\(ends70,",find,^Total +\d+ +\d+ +([\d.]+)% +\d+ +/ +\d+ +/ +(\d+),
+architecture.md,copies go down our pipeline | 0.540 mm2 | 50% | 9 |,51948835902,"\(ends70,",find,Chip area for module .*: ([\d.]+),0.000001
+architecture.md,"each thread picks its own registers, with 14 threads | 0.495 mm2 | 69% | 26,715 |",51996921602,"\(n14,",find,^Total +\d+ +\d+ +([\d.]+)% +\d+ +/ +\d+ +/ +(\d+),
+architecture.md,"each thread picks its own registers, with 14 threads | 0.495 mm2 | 69% | 26,715 |",51996921602,"\(n14,",find,Chip area for module .*: ([\d.]+),0.000001
+architecture.md,"one place picks registers for all threads | 0.482 mm2 | 58% | 1,965 |",51998300670,"\(n14,",find,^Total +\d+ +\d+ +([\d.]+)% +\d+ +/ +\d+ +/ +(\d+),
+architecture.md,"one place picks registers for all threads | 0.482 mm2 | 58% | 1,965 |",51998300670,"\(n14,",find,Chip area for module .*: ([\d.]+),0.000001
+architecture.md,"a flop tells one clock sooner which thread is alone | 0.545 mm2 | 54% | 2,348 |",51956948384,"\(after70,",find,^Total +\d+ +\d+ +([\d.]+)% +\d+ +/ +\d+ +/ +(\d+),
+architecture.md,"a flop tells one clock sooner which thread is alone | 0.545 mm2 | 54% | 2,348 |",51956948384,"\(after70,",find,Chip area for module .*: ([\d.]+),0.000001
+architecture.md,logic tells which thread is alone | 0.545 mm2 | 50% | 71 |,51956948384,"\(before70,",find,^Total +\d+ +\d+ +([\d.]+)% +\d+ +/ +\d+ +/ +(\d+),
+architecture.md,logic tells which thread is alone | 0.545 mm2 | 50% | 71 |,51956948384,"\(before70,",find,Chip area for module .*: ([\d.]+),0.000001
 catalogue.md,"All 48 also pass on our finished gates",52624485374,\(test_catalogue\),sum,\*\* TESTS=\d+ PASS=(\d+) FAIL=\d+,
