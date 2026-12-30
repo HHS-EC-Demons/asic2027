@@ -6,18 +6,46 @@ on:
     branches: [board]
     paths:
       - .github/workflows/remote.yaml
+      - board/loopback.py
+      - test/linux_remotes.py
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: remote-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  probe:
+  linux:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 120
+    env:
+      COCOTB_TEST_MODULES: linux_remotes
     steps:
-      - run: |
-          uname -r
+      - uses: actions/checkout@v7
+      - name: Get linux drivers and our tools
+        run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq linux-modules-extra-$(uname -r) > /dev/null || true
-          find /lib/modules/$(uname -r) -path "*media/rc*" | head -60
-          sudo modprobe rc-loopback && ls -l /dev/lirc* && for f in /sys/class/rc/rc*; do cat $f/uevent $f/protocols; done
+          sudo apt-get install -y -qq linux-modules-extra-$(uname -r) iverilog > /dev/null
+          sudo modprobe rc-loopback && uname -r && ls -l /dev/lirc0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r test/requirements.txt
+      - name: Our senders play
+        run: |
+          cd test && make clean && WAY=send make
+          python -m cocotb_tools.check_results results.xml && test -s remotes.json
+      - name: Linux names these and sends codes of its own
+        run: sudo python3 board/loopback.py test/remotes.json
+      - name: Our receivers hear linux
+        run: |
+          cd test && WAY=hear make
+          python -m cocotb_tools.check_results results.xml
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: remotes
+          path: test/remotes.json
