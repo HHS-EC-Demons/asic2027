@@ -150,3 +150,71 @@ export function follows(sheet, v, got, memory) {
     });
   }
 }
+
+// ---- levels ----
+// clocks of a shortest level
+export function unit(sheet) {
+  const bit = CLK / sheet.rate;
+  return ["manchester", "biphase", "clock"].includes(sheet.code) ? bit / 2 : bit;
+}
+
+// levels of a frame and how many units each lasts, row as encode writes it
+export function shapes(sheet, row) {
+  const rest = Number(sheet.rest), out = [];
+  if (sheet.code === "uart") {
+    const n = sheet.char + (sheet.parity !== null);
+    for (let at = 0; at < row.length; at += n) {
+      out.push([1 - rest, 1], ...[...row.slice(at, at + n)].map((b) => [b === "1" ? rest : 1 - rest, 1]), [rest, sheet.stop]);
+    }
+    return out;
+  }
+  row = stuffed(sheet, row);
+  if (sheet.code === "pulse") {
+    if (sheet.lead.length) out.push([1 - rest, sheet.lead[0]], [rest, sheet.lead[1]]);
+    for (const b of row) out.push([1 - rest, sheet.pulse[2 * b]], [rest, sheet.pulse[2 * b + 1]]);
+    if (sheet.stop) out.push([1 - rest, sheet.stop]);
+    return out;
+  }
+  let level = rest;
+  for (const b of [...sheet.lead, ...[...row].map(Number)]) {
+    if (sheet.code === "plain") out.push([b, 1]);
+    else if (sheet.code === "flip") {
+      level ^= b === Number(sheet.kind);
+      out.push([level, 1]);
+    } else if (sheet.code === "manchester") {
+      const first = b ^ (sheet.kind === "rise");
+      out.push([first, 1], [1 - first, 1]);
+    } else {
+      out.push([1 - level, 1]);
+      if (b !== Number(sheet.kind)) level = 1 - level;
+      out.push([level, 1]);
+    }
+  }
+  return out;
+}
+
+export function stuffed(sheet, row) {
+  if (!sheet.stuff) return row;
+  const [most, kind] = sheet.stuff;
+  let out = "", run = 0, last = "";
+  for (const b of row) {
+    [run, last] = [b === last ? run + 1 : 1, b];
+    out += b;
+    if (run === most && (kind === "equal" || (last === "1") === (kind === "ones"))) {
+      [run, last] = [1, b === "1" ? "0" : "1"];
+      out += last;
+    }
+  }
+  return out;
+}
+
+// levels and clocks of a frame, from where it leaves rest to where it comes back for good
+export function runs(sheet, row, scale = 1) {
+  const t = unit(sheet) * scale, out = [], rest = Number(sheet.rest);
+  for (const [level, n] of shapes(sheet, row)) {
+    if (out.length && out.at(-1)[0] === level) out.at(-1)[1] += n * t;
+    else out.push([level, n * t]);
+  }
+  while (out.length && out.at(-1)[0] === rest) out.pop();
+  return out.length && out[0][0] === rest ? out.slice(1) : out; // code manchester may start at rest
+}
