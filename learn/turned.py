@@ -533,7 +533,7 @@ def find(sides, step, say=None, ones=0, deep=True, near=None):
     if any(s.may is not None for s in sides):           # parity bits have shown all fields
         return known_cuts(sides, step)
     flat = [None if len(set(map(len, s.rows))) > 1 else Flat(s, step) for s in sides]
-    tried = set()
+    tried, best = set(), None
     for crc in crcs(sides, step, deep):
         if (crc.g, crc.turned) in tried:
             continue
@@ -545,10 +545,15 @@ def find(sides, step, say=None, ones=0, deep=True, near=None):
         parts = [(side, ways) for side, ways in parts if ways]
         cuts = parts and both(crc, [ways for _, ways in parts], step)
         if cuts:
-            return crc, [side for side, _ in parts], cuts
-        if near is not None and len(parts) > 1:
+            some = [side for side, _ in parts]
+            sure = proof(crc, some)
+            if len(some) == len(sides) or sure > 60:
+                return crc, some, cuts
+            if not best or sure > best[0]:      # few answers fit many a crc, so one which suits both directions may follow
+                best = sure, (crc, some, cuts)
+        elif near is not None and len(parts) > 1:
             near.append(crc)
-    return None
+    return best and best[1]
 
 
 def known_cuts(sides, step):
