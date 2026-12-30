@@ -107,7 +107,7 @@ A burst with no `get` or `put` skips `stuff`. A count of bits outlasts a failed 
 | Instruction | Effect |
 |---|---|
 | `mov a, b` | copy a register or number |
-| `add` `sub` `and` `or` `xor` `shl` `shr` | `add x, y, 3` or `add x, 3` |
+| `add` `sub` `and` `or` `xor` `shl` `shr` | `add x, y, 3` or `add x, 3`, and a shift uses low 4 bits of its count |
 | `rev x, y, 8` | reverse low 8 bits |
 | `par x, y, z` | parity of `y` and `z` ANDed |
 | `crc io, 8, slot1, wide` | step a CRC held in `x`, by 1 or 8 bits, low bit first. `slot1` picks polynomial 1, `wide` keeps high half in `y` |
