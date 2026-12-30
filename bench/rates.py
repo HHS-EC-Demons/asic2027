@@ -37,7 +37,7 @@ assemble = asm.assemble
 
 
 def noted(text, name="input", defs=None):
-    USED.extend(p for p in (name, f"programs/{name}.s") if os.path.isfile(os.path.join(ROOT, p)) and p not in USED)
+    USED.extend(p for p in (name, f"programs/{name}.s", f"bench/{name}.s") if os.path.isfile(os.path.join(ROOT, p)) and p not in USED)
     return assemble(text, name, defs)
 
 
@@ -525,8 +525,8 @@ async def first_answer(dut, name, rnd, ns, send):
             await b.rise(flash.SCK)
         last.append(now())
 
-    for _ in range(40):
-        await Timer(rnd.randrange(1, CLK_PS), "ps")
+    for i in range(40):
+        await Timer(CLK_PS + i * CLK_PS // 40 - now() % CLK_PS, "ps")
         cocotb.start_soon(watch(8 * len(send)))
         await f.frame([rnd.randrange(256) if v is None else v for v in send], 1)
         moved = line.after(last[-1], 1)
@@ -535,7 +535,8 @@ async def first_answer(dut, name, rnd, ns, send):
     return min(took), max(took)
 
 
-for name, how in (("flash_guess", "six guesses"), ("flash_plain", "one thread")):
+for name, how in (("flash_guess", "four guesses"), ("flash_early", "one thread which branches on each bit"),
+                  ("flash_plain", "one thread which waits for a whole command")):
     for what, send in (("read status", [0x05]), ("read id", [0x9F]), ("a read address", [3, 0, 0, None])):
         measure("first answer", f"from last bit of {what} to a flash reply by {how}", "ns", [name], tries=1)(
             functools.partial(first_answer, send=send))
