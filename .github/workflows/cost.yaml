@@ -39,7 +39,7 @@ jobs:
           cd test
           make
           python -m cocotb_tools.check_results results.xml
-          test $(grep -c "<testcase" results.xml) = 2
+          test $(grep -o "<testcase" results.xml | wc -l) = 2
 
   layout:
     strategy:
