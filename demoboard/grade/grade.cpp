@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 // finished gates of our chip 256 times side by side, copy 0 is healthy and in each other copy one net is stuck
-// grade lists.bin faults.txt tape, prints each fault which a script would notice on this tape, and at which clock
+// grade lists.bin faults.txt tape, prints each fault which a script would notice on this tape and at which clock
+// with words of a list behind it, if one of these gave it away
+#include <algorithm>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -67,6 +69,14 @@ static u64 ticks, turned;
 static std::vector<u32> queue[DEEP];
 static std::vector<u8> queued;
 
+// ---- flip-flops whose input is not what these hold in some copy, by leaf of our clock tree
+static std::vector<u32> flop_reads, flop_reader, leaf_of;
+static std::vector<std::vector<u32>> due;
+static std::vector<u8> is_due;
+static void wake(u32 flop) {
+  if (!is_due[flop]) is_due[flop] = 1, due[leaf_of[flop]].push_back(flop);
+}
+
 static V compute(const Cell& cell) {
   const V a = value[cell.in[0]], b = value[cell.in[1]], c = value[cell.in[2]];
   const V d = value[cell.in[3]], e = value[cell.in[4]], f = value[cell.in[5]];
@@ -87,6 +97,7 @@ static void set(u32 net, V v) {
     queued[cell] = 1;
     queue[cells[cell].depth].push_back(cell);
   }
+  for (u32 i = flop_reads[net]; i < flop_reads[net + 1]; i++) wake(flop_reader[i]);
 }
 
 static void settle() {
@@ -148,13 +159,24 @@ static void edge() {
   changes.clear();
   for (u32 l = 0; l + 1 < first.size(); l++) {
     const V open = open_[gate_of[l]] & ~dead[l];
-    if (!clear && !any(open)) continue;
-    for (u32 i = first[l]; i < first[l + 1]; i++) {
-      const Flop& f = flops[i];
-      V to = (value[f.d] & open) | (state[i] & ~open);
-      if (clear) to &= value[f.reset];
-      if (any(to ^ state[i])) changes.push_back({i, to});
+    if (clear) {
+      for (u32 i = first[l]; i < first[l + 1]; i++) {
+        const Flop& f = flops[i];
+        const V to = ((value[f.d] & open) | (state[i] & ~open)) & value[f.reset];
+        if (any(to ^ state[i])) changes.push_back({i, to});
+        if (any(to ^ value[f.d])) wake(i);
+      }
+      continue;
     }
+    if (!any(open)) continue;
+    size_t kept = 0;
+    for (u32 i : due[l]) {
+      const V d = value[flops[i].d], to = (d & open) | (state[i] & ~open);
+      if (any(to ^ state[i])) changes.push_back({i, to});
+      if (any(to ^ d)) due[l][kept++] = i;            // some copy has its clock shut
+      else is_due[i] = 0;
+    }
+    due[l].resize(kept);
   }
   for (u32 m = 0; m < blocks.size(); m++) access(m);
   for (const Change& c : changes) {
@@ -206,6 +228,8 @@ static void power_up() {                              // registers and memories 
   const auto coin = [&] { return all(dice() >> 13 & 1); };
   value.assign(nets + 1, zero), state.assign(flops.size(), zero);
   open_.assign(gates.size(), zero), queued.assign(cells.size(), 0);
+  due.assign(first.size() - 1, {}), is_due.assign(flops.size(), 0);
+  for (u32 i = 0; i < flops.size(); i++) wake(i);
   for (auto& m : memory) {
     m.assign(512 * 32, zero);
     for (V& v : m) v = coin();
@@ -224,10 +248,15 @@ static void power_up() {                              // registers and memories 
   settle();
 }
 
-static void notice(V gone, u32 clock) {               // and such a copy goes on as a healthy one
+static std::vector<u16> list(u32 copy);
+static void notice(V gone, u32 clock, bool of_list = false) {        // and such a copy goes on as a healthy one
   gone &= live;
   if (!any(gone)) return;
-  each(gone, [&](u32 copy) { printf("%u %u %u\n", faults[copy - 1].net, faults[copy - 1].level, clock); });
+  each(gone, [&](u32 copy) {
+    printf("%u %u %u", faults[copy - 1].net, faults[copy - 1].level, clock);
+    if (of_list) for (u16 v : list(copy)) printf(" %u", v);
+    printf("\n");
+  });
   live &= ~gone;
   const auto heal = [&](V& v) { v = (v & ~gone) | (healthy(v) & gone); };
   for (V& v : value) heal(v);
@@ -241,7 +270,9 @@ static void notice(V gone, u32 clock) {               // and such a copy goes on
 struct Word { V there, bit[16]; };
 static std::vector<Word> words;                       // of a list, a chip may add to a list at any time
 static V odd;                                         // copies whose words came at other times or differ
-static u32 need;
+static u32 need, wrong;                               // words of a list, and answers unlike those of our source
+static std::vector<u16> source;                       // words our source gave on this list
+static u32 low_from, low_n;                           // words of a list whose low byte alone counts
 
 static std::vector<u16> list(u32 copy) {
   std::vector<u16> out;
@@ -257,27 +288,48 @@ static std::vector<u16> list(u32 copy) {
 
 static bool listed(bool over, u32 clock) {            // true once no copy can change its list any more
   const std::vector<u16> want = list(0);
-  if (want.size() < need) {
-    if (over) fprintf(stderr, "our healthy copy gave %zu of %u words\n", want.size(), need), exit(2);
-    return false;
+  if (want.size() < need && !over) return false;
+  if (want != source) {
+    fprintf(stderr, "clock %u, source gave %zu words of a list and gates gave %zu\n", clock, source.size(), want.size());
+    exit(2);
   }
   V gone = zero;
   bool full = true;
   each(odd & live, [&](u32 copy) {
     const std::vector<u16> got = list(copy);
-    bool wrong = over && got.size() < need;
-    for (u32 i = 0; i < got.size(); i++) wrong |= got[i] != want[i];
+    bool wrong = over && got.size() != want.size();
+    for (u32 i = 0; i < std::min(got.size(), want.size()); i++) wrong |= (got[i] ^ want[i]) & (i - low_from < low_n ? 0xff : 0xffff);
     if (wrong) gone |= only(copy);
     else full &= got.size() == need;
   });
-  notice(gone, clock);
+  notice(gone, clock, true);
   return full;
 }
 
-enum { INPUTS = 0, READ = 1, EXACT = 16, LISTED = 17, BEGIN = 18, END = 19 };
+enum { INPUTS = 0, READ = 1, EXACT = 16, LISTED = 17, BEGIN = 18, END = 19, LOOKS = 20, LOW = 21 };
+constexpr u32 PAUSE = 2000;                           // clocks after a list, in which each thread settles
+
+static std::vector<u16> told(const std::vector<u32>& tape, size_t i) {            // words of a list which begins there
+  std::vector<u16> out;
+  u32 left = 0, bits = 0, v = 0;
+  for (; tape[i + 1] >> 24 != END; i += 2) {
+    const u32 kind = tape[i + 1] >> 24;
+    if (kind == LISTED) left = tape[i + 1] & 4095, bits = 0;
+    if (kind != READ || !left) continue;
+    v = v << 1 | (tape[i + 1] >> 8 & 1);
+    if (++bits < 24) continue;
+    if ((v >> 16 & 255) == 1 && out.size() < need) out.push_back(v);
+    bits = 0, left--;
+  }
+  return out;
+}
+
+static void compare(bool same, u32 clock, u32 pin) {
+  if (!same && wrong++ < 5) fprintf(stderr, "clock %u, source and gates differ on pin %u\n", clock, pin);
+}
 
 static void play(const std::vector<u32>& tape) {
-  u32 now = 0, left = 0, bits = 0, wrong = 0;
+  u32 now = 0, left = 0, bits = 0, said = 0, looks = ~0u, at = 0;     // looks are words of a frame which a script compares
   bool on_list = false;
   Word word;
   V zeros = zero;
@@ -287,17 +339,20 @@ static void play(const std::vector<u32>& tape) {
     const u32 clock = tape[i], kind = tape[i + 1] >> 24, v = tape[i + 1] & 0xffffff;
     for (; now < clock; now++) tick();
     if (kind == INPUTS) inputs = v;
-    if (kind == EXACT || kind == LISTED) left = v & 4095, bits = 0, on_list = kind == LISTED;
-    if (kind == BEGIN) need = v & 4095, words.clear(), odd = zero;
+    if (kind == EXACT || kind == LISTED) left = v & 4095, bits = at = 0, on_list = kind == LISTED;
+    if (kind == LOOKS) looks = v & 4095;
+    if (kind == LOW) low_from = v >> 12, low_n = v & 4095;
+    if (kind == BEGIN) need = v & 4095, words.clear(), odd = zero, source = told(tape, i);
     if (kind == END) listed(true, clock);
     if (kind != READ) continue;
     const u32 pin = v & 255;
     const V seen = pin < 8 ? uio(pin) : value[pins[18 + pin - 8]];
-    if ((seen[0] & 1) != (v >> 8 & 1) && wrong++ < 5) fprintf(stderr, "clock %u, source and gates differ on pin %u\n", clock, pin);
     if (!left) {                                      // a look at one pin
+      compare((seen[0] & 1) == (v >> 8 & 1), clock, pin);
       notice(seen ^ healthy(seen), clock);
       continue;
     }
+    said = said << 1 | (v >> 8 & 1);
     if (bits < 7) zeros = bits ? zeros | seen : seen;
     else if (bits == 7) word.there = seen & ~zeros;
     else word.bit[bits - 8] = seen;
@@ -307,7 +362,14 @@ static void play(const std::vector<u32>& tape) {
     for (const V& b : word.bit) other |= b ^ healthy(b);
     other = (word.there ^ healthy(word.there)) | (other & healthy(word.there));
     if (!on_list) {
-      notice(other, clock);
+      if (looks >> (at < 31 ? at : 31) & 1) {
+        const bool there = word.there[0] & 1;
+        u32 got = 0;
+        for (const V& b : word.bit) got = got << 1 | (b[0] & 1);
+        compare(there == ((said >> 16 & 255) == 1) && (!there || got == (said & 0xffff)), clock, pin);
+        notice(other, clock);
+      }
+      if (at++, !left) looks = ~0u;
       continue;
     }
     odd |= other;
@@ -317,6 +379,7 @@ static void play(const std::vector<u32>& tape) {
       if (tape[i + 1] >> 24 == INPUTS) inputs = tape[i + 1] & 0xffffff;
     }
     if (i < tape.size()) now = tape[i];
+    for (u32 k = 0; k < PAUSE; k++) tick();           // or our chip never sees its select wire go high
   }
   if (wrong) fprintf(stderr, "%u answers of our healthy copy differ from this tape\n", wrong), exit(2);
 }
@@ -338,15 +401,21 @@ int main(int argc, char** argv) {
   std::vector<u32> at = reads;
   reader.resize(reads[nets + 1]);
   for (u32 i = 0; i < cells.size(); i++) for (u32 net : cells[i].in) if (net != nets) reader[at[net]++] = i;
+  flop_reads.assign(nets + 2, 0), flop_reader.resize(flops.size()), leaf_of.resize(flops.size());
+  for (const Flop& p : flops) flop_reads[p.d + 1]++;
+  for (u32 i = 0; i < nets + 1; i++) flop_reads[i + 1] += flop_reads[i];
+  at = flop_reads;
+  for (u32 i = 0; i < flops.size(); i++) flop_reader[at[flops[i].d]++] = i;
+  for (u32 l = 0; l + 1 < first.size(); l++) std::fill(&leaf_of[first[l]], &leaf_of[first[l + 1]], l);
   std::vector<u8> is(nets + 1);
   for (const Flop& p : flops) if (!is[p.reset]) is[p.reset] = 1, resets.push_back(p.reset);
 
   f = fopen(argv[2], "r");
   Fault one;
   while (f && fscanf(f, "%u %u", &one.net, &one.level) == 2) faults.push_back(one);
-  if (faults.empty() || faults.size() >= COPIES) fprintf(stderr, "give 1 to %u faults\n", COPIES - 1), exit(2);
+  if (!f || faults.size() >= COPIES) fprintf(stderr, "give a file with at most %u faults\n", COPIES - 1), exit(2);
   fclose(f);
-  live = zero;
+  live = faults.empty() ? only(0) : zero;             // our healthy copy alone plays a tape to its end
   for (u32 i = 0; i < faults.size(); i++) live |= only(i + 1);
   plant();
 
