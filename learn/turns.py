@@ -68,12 +68,35 @@ def shares(roles, frames):
                 ways.append((max(a.start - q.end for q, a in pairs), pairs))
         return [pairs for _, pairs in sorted(ways, key=lambda w: w[0])]
     out, seen = [], []
-    for way in alternate(rows):
+    for way in [way for some in (rows, unglued(rows)) if some for way in alternate(some)]:
         ids = [(id(q), id(a)) for q, a in way]
         if len(way) > 3 and ids not in seen:
             seen.append(ids)
             out.append(way)
+    out.sort(key=longest)               # a pause between exchanges is longer now and then
     return out if out and take_turns(rows) else out + [[(f, None) for f in sorted(frames, key=lambda f: f.start)]]
+
+
+def longest(way):
+    """how long most answers take at most, in units"""
+    rests = sorted((a.start - q.end) / q.unit for q, a in way)
+    return rests[len(rests) * 9 // 10]
+
+
+def unglued(rows):
+    """rows cut at frames which look like a request and its answer in one, as these would swap both behind it, None without such frames"""
+    sizes = sorted(f.units for row in rows for f in row)
+    low, high = sizes[len(sizes) // 10], sizes[-1 - len(sizes) // 8]
+    out = []
+    for row in rows:
+        out.append([])
+        for f in row:
+            if f.units > max(2 * low + 1, high + low / 2):
+                out.append([])
+            else:
+                out[-1].append(f)
+    out = [row for row in out if len(row) > 1]
+    return out if len(out) != len(rows) and out else None
 
 
 def take_turns(rows):
