@@ -312,10 +312,9 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
                     tries += [(odd, x, cost, n, k, *rows) for x in sorted(ends, reverse=True)]
     need = sum(bool(rows) and varied(rows) for rows in (asks, says))
     left = iter(range(budget))
-    for most in (1, 40):                # constant bits may be cut into words in more than one way
-        for odd, tail, cost, back, more, *rows in tries:
-            if most > 1 and not tail:
-                continue
+    rounds = [(1, tries), (40, [t for t in tries if t[1]])]     # constant bits may be cut into words in more than one way
+    for most, some in rounds:
+        for odd, tail, cost, back, more, *rows in some:
             try:
                 for n, sides in enumerate(sides_of(*rows, low, odd, tail, most, level)):
                     if n == 60:
@@ -337,6 +336,8 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
                 why = why or e
         if best and best.checks == need and not best.loose:
             break
+        if some is tries and level == SUMS and best and best.odd is None and 0 < best.checks < need:    # a lead may have cut a first field
+            rounds.insert(1, (1, [(None, 0, 0, n, 0, *longer(n)) for n in range(1, WIDE // 2 + 1) if n not in backs and before(n)]))
     if best is None:
         raise why or Unknown("no rule fits")
     best.done = best.bare or not (count or best.loose or best.new or best.chance) and best.free <= len(asks) * (len(asks) - 8)
