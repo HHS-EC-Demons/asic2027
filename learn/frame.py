@@ -4,7 +4,7 @@
 
 from itertools import islice
 
-from checks import Crc, Sums, crc_of, divisor, lefts, starts, sums_of
+from checks import Crc, Sums, crc_of, divisor, lefts, rest, starts, sums_of
 from cut import Plan, Range, cut_anew, grouped, settle
 from rule import Side, Unknown, added, columns, counted, links, number, parted, recalled, tails, unparity, WIDE
 import turned
@@ -39,6 +39,7 @@ class Found:
 
 
 CRCS, SUMS, TURNED = 0, 1, 2            # a crc in order of a line, a sum or an xor, a crc which takes each field from its other end
+EARLY = 12              # so many ones may stand in front of an answer
 MOST, ALL = 60, 600     # sums of few frames fit in many ways, so many get a try, for one way to cut frames and for all ways
 
 
@@ -48,6 +49,7 @@ def varied(rows):
 
 def crc_for(ask, say, step, ones, sizes):
     """a crc of requests, of answers or of both, returns it, which have it, and how many ones an answer starts earlier"""
+    ones = min(ones, EARLY)
     found = [crc_of(s.rows, sizes) for s in (ask, say) if s and varied(s.rows)]
     found = [c for c in found if c]
     if len(found) == 2 and found[0].g != found[1].g and found[0].turned == found[1].turned:
@@ -60,10 +62,13 @@ def crc_for(ask, say, step, ones, sizes):
         sides = [s for s in (ask, say) if s and varied(s.rows) and min(map(len, s.rows)) >= c.bits
                  and (s.may is None or s.base - c.bits in s.may) and lefts(c, s.rows) is not None]
         while sides:
+            known = [(s is say, lefts(c, s.rows)) for s in sides]
             for more in range(ones + 1 if say in sides else 1):
                 left, fits = {}, True
-                for s in sides:
-                    for n, v in lefts(c, ["1" * (more if s is say else 0) + r for r in s.rows]).items():
+                for late, some in known:
+                    for n, v in some.items():
+                        if late and more:       # ones in front of a frame add the same to all of one length
+                            n, v = n + more, v ^ rest((1 << more) - 1 << n + c.bits, c.g)
                         fits &= left.setdefault(n, v) == v
                 if fits and starts(c, left):
                     return c, sides, more
