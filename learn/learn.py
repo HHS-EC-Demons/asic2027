@@ -19,7 +19,7 @@ import levels                           # noqa: E402
 from ends import FLIP, Loose, lengths   # noqa: E402
 from frame import CRCS, SUMS, TURNED, explain       # noqa: E402
 from lines import Limit                 # noqa: E402
-from rule import Unknown, counted, number       # noqa: E402
+from rule import Unknown, columns, counted, number      # noqa: E402
 from sheet import Mistake, Sheet        # noqa: E402
 from tape import windows                # noqa: E402
 from timed import Timed, characters, halves, pulses     # noqa: E402
@@ -45,7 +45,7 @@ def with_clock(roles):
             longer.append((low, [q + (q[-1] if len(roles.data) == 2 else "1") * n for q in asks], says, after - n, ones - n))
     for level, some in ((CRCS, tries), (SUMS, tries), (SUMS, longer), (TURNED, tries)):     # a crc is quick to find
         for low, asks, says, after, ones in some:
-            if level == TURNED and len(asks) < 12:
+            if (level == TURNED or some is longer) and len(asks) < 12:
                 continue
             try:
                 found = explain(asks, says, low, 1, ones, True, level, room)
@@ -86,11 +86,13 @@ def fitted(write, most, times=None):
     text = write(None)
     count = re.search(r"count:\d+=\d+\.\.(\d+)", text)
     why = limit(text)
-    while why and times and ("an answer may come" in why and times.soon < times.first or "clock error" in why and times.error > times.least):
-        if "clock error" in why:
+    while why and times:
+        if "an answer may come" in why and times.soon < times.first:
+            times.soon += 1
+        elif times.error > times.least:
             times.error = max(times.least, times.error - 0.2)
         else:
-            times.soon += 1
+            break
         text = write(None)
         why = limit(text)
     if not why or not count or limit(write(most)):
@@ -143,7 +145,7 @@ class Try:
         self.asks, self.says = [[read(f) for f in s] for s in sides(pairs)]     # frames as `Loose`
 
     def rows(self, low):
-        for got, keep in lengths(self.asks, self.says, low, self.fill):
+        for got, keep in lengths(self.asks, self.says, low, self.fill) if self.asks else ():
             yield got[0], got[1] if self.says else None, [self.pairs[i] for i in keep]
 
     def before(self, n):
@@ -188,25 +190,24 @@ def headed(pairs, rows):
     return keep, head
 
 
-def ways(roles, talk):
-    """all readings of codes with a level for each half, mark, space or character"""
-    got = readings(talk)
-    for text, opposite, frames in got:
+def by_time(roles, talk):
+    """readings of codes with a level for each half, mark, space or character"""
+    for text, opposite, frames in readings(talk):
         kind = text[0].split()[0]
         step = int(text[0].split()[1]) if kind == "uart" else 1
         for pairs in shares(roles, frames):
             most = 0
             if kind in ("manchester", "biphase"):
                 pairs, head = headed(pairs, [f.bits for p in pairs for f in p if f])
+                if not pairs or not head:       # these codes need a lead
+                    continue
                 most = max(min(len(head), 64, min(len(f.bits) for p in pairs for f in p if f) - 4), 1)
-            lead = pairs[0][0].bits[:most]
+            lead = pairs[0][0].bits[:most] if pairs else ""
             for code, turned in ((text, False), (opposite, True))[:1 + bool(opposite)]:
                 def read(f, turned=turned, lead=lead):
                     out = Loose([(f.bits[len(lead):], f.more)]) if f.bits.startswith(lead) else None
                     return out.turned() if out and turned else out
                 yield Try(code, step, frames, pairs, lead.translate(FLIP) if turned else lead, read, "1" if turned else "0")
-    if not got:
-        yield from by_level(roles, talk)
 
 
 def by_level(roles, talk):
@@ -239,15 +240,34 @@ def by_stuffing(talk, frames, every):
                 yield Try(code, 1, frames, pairs, lead, read, "1" if turned else "0", (most, same, "1" if turned else "0") if most else None)
 
 
-def ranked(roles, talk):
+def news(asks, says):
+    """how many bits of an exchange are new, sums of others tell the rest if enough frames were heard"""
+    every, free, more = (1 << len(asks)) - 1, [], 0
+    for rows in (asks, says or []):
+        if rows:
+            n = min(map(len, rows))
+            free += [c for c in columns(rows, n) if c not in (0, every)]
+            more += sum(map(len, rows)) / len(rows) - n
+    basis = [every]
+    for c in free if len(free) + 8 <= len(asks) else ():
+        for x in basis:
+            c = min(c, c ^ x)
+        if c:
+            basis.append(c)
+    return (len(basis) - 1 or len(free)) + more
+
+
+def ranked(roles, ways):
     """all ways with what each of them explains, best first, and a reason if there is none"""
     got, why = [], None
-    tries = [(way, low, *rows, moves(f for p in rows[2] for f in p))
-             for way in ways(roles, talk) for low in (False, True) for rows in way.rows(low)]
+    tries = [(way, low, *rows, moves(f for p in rows[2] for f in p)) for way in ways for low in (False, True) for rows in way.rows(low)]
     most = max((t[-1] for t in tries), default=0)
+    tries = [((news(*t[2:4]) + 200 * (1 - t[-1] / most)) / (1 + bool(t[3])), k, *t) for k, t in enumerate(tries)]
+    tries.sort(key=lambda t: t[:2])     # a right reading needs few bits, since checks and parity follow from others
+    enough = tries[0][0] + 0.6 if tries else 0
     left = {True: 8, False: 4}          # a last level takes long, so only likely ways get there
     for level in (CRCS, SUMS, TURNED):  # a crc is quick to find
-        for way, low, asks, says, pairs, moved in tries:
+        for few, k, way, low, asks, says, pairs, moved in tries:
             lost = 1 - moved / most
             if level == TURNED:
                 if len(asks) < 12 or lost > 0.5 or not left[bool(says)]:
@@ -262,23 +282,27 @@ def ranked(roles, talk):
                 why = why or e
                 continue
             rank = (found.free / len(asks) + 200 * lost) / (1 + bool(says)), -found.checks, bool(says)
-            got.append((rank, len(got), found, way, asks, says, pairs))
-            if found.sure:
+            got.append((rank, few > enough, len(got), found, way, asks, says, pairs))
+            if found.sure and few <= enough:
                 break
-        if got and (min(got)[2].sure or min(got)[2].done and (min(got)[5] or not any(t[3] for t in tries))):
-            break
+        if got:
+            _, late, _, found, _, _, says, _ = min(got)
+            if not late and (found.sure or found.done and (says or not any(t[5] for t in tries))):
+                break
     return sorted(got), why
 
 
 def without_clock(roles):
-    talk = Timed(roles)
-    got, why = ranked(roles, talk)
-    for x in got[:8]:
-        try:
-            return checked(roles, talk, *x[2:])
-        except Unknown as e:            # a next one may suit all frames
-            why = why or e
-    raise why or Unknown("no code fits")
+    talk, why = Timed(roles), None
+    for ways in (by_time, by_level):    # times of a code tell more than levels, which any line has
+        got, reason = ranked(roles, ways(roles, talk))
+        why = why or reason
+        for x in got[:8]:
+            try:
+                return checked(roles, talk, *x[3:])
+            except (Unknown, Mistake) as e:     # a next one may suit all frames
+                why = why or e
+    raise why if isinstance(why, Unknown) else Unknown(f"no code fits, {why}" if why else "no code fits")
 
 
 def checked(roles, talk, found, way, asks, says, pairs):
