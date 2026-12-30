@@ -89,24 +89,32 @@ def grown(frames, shares, counts, few, most, lost):
 def lengths(asks, says, low, fill):
     """yields rows of requests and answers with all their bits, and which exchanges these are, likely ones first"""
     sides = [asks] + ([says] if says else [])
-    for lost in (0, len(asks) // 12):       # now and then two frames looked like one
-        flat = [alike(s, lost) for s in sides]
-        out = []
-        if all(got for got, _, _ in flat):
-            out.append((sum(s for _, s, _ in flat), [0] * len(asks), [got for got, _, _ in flat], set().union(*[b for _, _, b in flat])))
-        if not out or out[0][0] > 1.6 * len(sides):
-            out += counted(sides, flat, low, lost, fill)
-        if out:
-            break
+    out, fields = [], None
+    for late in product(*[(False, True) if any(len(f.ways) > 1 for f in s) else (False,) for s in sides]):
+        some = [[f.late() for f in s] if one else s for s, one in zip(sides, late)]     # a check may always end a line at rest
+        got = []
+        for lost in (0, len(asks) // 12):       # now and then two frames looked like one
+            flat = [alike(s, lost) for s in some]
+            if all(n for n, _, _ in flat):
+                bad = set().union(*[b for _, _, b in flat])
+                got.append((sum(s for _, s, _ in flat) + 4 * len(bad) / len(asks), [0] * len(asks), [n for n, _, _ in flat], bad, None))
+                if got[-1][0] < 1.6 * len(sides):
+                    break
+            got += counted(some, flat, low, lost, fill, fields)
+            if got and min(o[0] for o in got) < 4 * len(sides):
+                break
+        if fields is None:
+            fields = [o[4] for o in got if o[4]]        # a count stands at one place in all of these
+        out += [(o[0] + sum(late) / 100, *o[1:4], some) for o in got]
     out.sort(key=lambda o: o[0])
     seen = []
-    for _, counts, sizes, bad in out:
+    for _, counts, sizes, bad, some in out:
         keep = [i for i in range(len(asks)) if i not in bad]
-        rows = [[s[i].of(base + each * counts[i], fill) for i in keep] for s, (base, each) in zip(sides, sizes)]
+        rows = [[s[i].of(base + each * counts[i], fill) for i in keep] for s, (base, each) in zip(some, sizes)]
         if rows not in seen:
             seen.append(rows)
             yield rows, keep
-        if len(seen) == 3:
+        if len(seen) == 3 + len(out) // 4:
             return
 
 
@@ -159,10 +167,10 @@ def counted(sides, flat, low, lost, fill, fields=None):
             if far(totals, counts, top, (totals[j] - totals[top]) / up, lost):
                 continue
             sizes, slack, bad = [], 0, set()
-            for s, (one, plain, odd) in zip(sides, flat):
+            for s, part, (one, plain, odd) in zip(sides, parts, flat):
                 d = s[j].least - s[top].least
-                got, more, worse = grown(s, counts, max(0, -(-(d - 12) // up)), min(WIDE + 1, max(0, (d + 12) // up)), lost)
-                if one and plain <= more + 0.5:
+                got, more, worse = grown(s, part, counts, max(0, -(-(d - 12) // up)), min(WIDE + 1, max(0, (d + 12) // up)), lost)
+                if one and plain <= more + (0.5 if got and got[1] > 2 else 2.5):   # words of a bit or two are chance
                     got, more, worse = one, plain, odd
                 if not got:
                     break
@@ -170,5 +178,5 @@ def counted(sides, flat, low, lost, fill, fields=None):
                 slack += more
                 bad |= worse
             if len(sizes) == len(sides) and slack < 3 * len(sides) and any(each for _, each in sizes):
-                out.append((slack + bits / 1000, counts, sizes, bad))
+                out.append((slack + 0.5 + bits / 1000 + 4 * len(bad) / len(asks), counts, sizes, bad, (bits, at)))
     return out
