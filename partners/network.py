@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """a network device of linux whose cable ends in our simulated chip, where eth.s answers arp and ping
 
-sudo python3 partners/network.py &      # chip0 has address 10.0.0.1 and our chip 10.0.0.2
-ping 10.0.0.2
+sudo ip netns add lab                   # a network of its own, since yours may use 10.0.0.x too
+sudo ip netns exec lab python3 partners/network.py &        # chip0 has address 10.0.0.1 and our chip 10.0.0.2
+sudo ip netns exec lab ping 10.0.0.2
 """
 
 import fcntl
