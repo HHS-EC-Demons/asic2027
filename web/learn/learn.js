@@ -335,3 +335,95 @@ class Try {
     return frame.units;
   }
 }
+
+const sides = (pairs) => [pairs.map(([q]) => q), pairs.map(([, a]) => a).filter(Boolean)];
+
+// level changes which a reading explains, some frames are a request and its answer with no clear pause
+function told(way, pairs) {
+  const [asks, says] = sides(pairs), known = new Set([...asks, ...says]);
+  if (!says.length) return moves(known);
+  const longest = max(...pairs.map(([q, a]) => a.start - q.end)), qs = asks.map((f) => f.units), cs = says.map((f) => f.units);
+  const few = min(...qs) + min(...cs), most = max(...qs) + max(...cs) + 16, glued = max(...qs) - min(...qs) < 9 && max(...cs) - min(...cs) < 9;
+  let ends = [...new Set(says.map((f) => f.bits))]; // answers which hardly change tell where a pause was
+  if (ends.length >= 5 || min(...longs(ends)) <= 5) ends = [];
+  const windows = new Map(), more = [];
+  for (const f of sorted(way.frames, (f) => f.start)) {
+    if (!windows.has(f.window)) windows.set(f.window, []);
+    windows.get(f.window).push(f);
+    if (glued && few <= f.units && f.units <= most || f.units > few && ends.some((e) => f.bits.endsWith(e))) more.push(f);
+  }
+  for (const some of windows.values()) { // a first or last frame of a window may lack its other half
+    const lone = [some[0], some.at(-1)].filter((f) => !known.has(f));
+    if (some.length !== 2 || lone.length < 2 || some[1].start - some[0].end > longest) more.push(...lone);
+  }
+  return moves(new Set([...known, ...more]));
+}
+
+// keeps exchanges which start like most others do, rows holds bits of each frame, returns these bits too
+function headed(pairs, rows) {
+  const head = levels.common(rows);
+  let at = 0;
+  return [pairs.filter((pair) => pair.filter(Boolean).map(() => rows[at++].startsWith(head)).every(Boolean)), head];
+}
+
+const framesOf = (pairs) => pairs.flat().filter(Boolean);
+
+// readings of codes with a level for each half, mark, space or character
+function* byTime(roles, talk) {
+  for (const [text, opposite, frames] of readings(talk)) {
+    const [kind, size] = text[0].split(" "), step = kind === "uart" ? Number(size) : 1;
+    for (let [nth, pairs] of shares(roles, frames).entries()) {
+      let sizes = [0], head;
+      if (kind === "manchester" || kind === "biphase") {
+        [pairs, head] = headed(pairs, framesOf(pairs).map((f) => f.bits));
+        if (!pairs.length || !head) continue; // these codes need a lead
+        const short = min(...framesOf(pairs).map((f) => f.bits.length)), most = max(min(head.length, 64, short - 4), 1);
+        sizes = [most, ...range(most + 1, min(head.length, short - 1) + 1)]; // few bits of a short answer may be left
+      }
+      for (const [n, size] of sizes.entries()) {
+        const lead = pairs.length ? pairs[0][0].bits.slice(0, size) : "";
+        for (const [code, turned] of opposite ? [[text, false], [opposite, true]] : [[text, false]]) {
+          const read = (f) => {
+            const out = f.bits.startsWith(lead) ? new Loose([[f.bits.slice(lead.length), f.more]]) : null;
+            return out && turned ? out.turned() : out;
+          };
+          yield new Try(code, step, frames, pairs, turned ? flipped(lead) : lead, read, { fill: turned ? "1" : "0", order: nth + turned / 2 + n / 8 });
+        }
+      }
+    }
+  }
+}
+
+// readings of codes plain and flip
+function* byLevel(roles, talk) {
+  for (const [nth, frames] of levels.cuts(talk).entries()) {
+    let every;
+    try {
+      every = shares(roles, frames);
+    } catch (e) {
+      if (!(e instanceof Unknown)) throw e;
+      continue; // too few of these
+    }
+    for (const [n, pairs] of every.entries()) yield* byStuffing(talk, frames, pairs, 2 * nth + n);
+  }
+}
+
+function* byStuffing(talk, frames, every, order) {
+  for (const same of [true, false]) {
+    const bits = (f, n = 0) => (same ? levels.filled(f.bits, n) : levels.flips(levels.filled(f.bits, n))); // bits of a frame, at least n of these
+    const [pairs, head] = headed(every, framesOf(every).map((f) => bits(f, 64))), rows = framesOf(pairs).map((f) => bits(f));
+    for (const [nth, [start, most]] of levels.stuffings(head, rows, same).entries()) {
+      if (rows.filter((b) => b.length > start && !levels.loose(b, start, most, same)).length > floor(rows.length / 25)) continue;
+      for (const turned of same ? [talk.rest === 1] : [false, true]) {
+        const lead = head.slice(0, start), kind = same ? "equal" : turned ? "ones" : "zeros", zero = turned ? "1" : "0";
+        const read = (f) => {
+          const row = bits(f, start), out = row.startsWith(lead) ? levels.loose(row, start, most, same) : null;
+          return out && turned ? out.turned() : out;
+        };
+        const code = [same ? "plain" : `flip ${turned ? 0 : 1}`, ...(most ? [`stuff   ${most} ${kind}`] : [])];
+        const last = order + nth + (turned && !same ? 0.5 : 0) + (most > MOST ? 20 : 0);
+        yield new Try(code, 1, frames, pairs, turned ? flipped(lead) : lead, read, { fill: zero, stuff: most ? [most, same, zero] : null, order: last });
+      }
+    }
+  }
+}
