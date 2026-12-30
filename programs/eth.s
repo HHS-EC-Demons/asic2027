@@ -195,8 +195,7 @@ told:   pin net1, low
 
 link:   mov p, 60000
         mov q, 6
-pulse:  do 1 { now: d1 }
-        do 1 { q: d0 c0 }
+pulse:  do 1 { now: d1 ; q: d0 c0 }
 wait:   mov x, PULSES
 ms:     do 1 { p: }
         dec x, ms
