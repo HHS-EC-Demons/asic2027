@@ -31,6 +31,10 @@ def cuts(talk):
     every = {}
     for n in inside(talk):
         frames = cut(talk, n)
+        head = common([f.bits for f in frames])
+        if len(head) > 5:               # what starts in another way belongs to a frame before it
+            odd = {f.first for f in frames if not f.bits.startswith(head)}
+            frames = cut(talk, n, odd) if odd else frames
         if len(frames) > 11:
             every[tuple((f.start, f.units) for f in frames)] = frames
     every = list(every.values())
@@ -72,10 +76,10 @@ def halves(times, places, unit, paces):
     return whole - ways[0][0], ways[0][1] if clear else None
 
 
-def cut(talk, most):
+def cut(talk, most, joined=()):
     """frames with a rest of at most `most` units inside, bits are levels, 1 where a line is not at rest"""
     rows, u = [], talk.unit
-    for d, w, times, after in talk.bursts(most + 0.5):
+    for d, w, times, after in talk.bursts(most + 0.5, joined):
         places, p = [0], 0
         for a, b in zip(times, times[1:]):
             p += max(1, round((b - a) / u))
@@ -91,6 +95,7 @@ def cut(talk, most):
             if got and got[2] < STRAY + 40 / u:
                 start = got[0] + got[1] * places[a]
                 out.append(Frame(d, w, start, got[1], places[b - 1] - places[a], drawn(places[a:b]), MOST, times[b] if b < len(times) else after))
+                out[-1].first = times[a]
     return out
 
 
@@ -121,6 +126,7 @@ def split(rows, u):
     head = common([drawn(row[3][a:b]) for row, parts in zip(rows, out) for a, b in parts])
     asks = [row[3][parts[0][1] - 1] for row, parts in zip(rows, out) if len(parts) == 2]
     if len(head) > 9 or len(head) > 5 and len(asks) > 5:    # both start alike, which shows where an answer starts
+        more = {}
         for n, (_, _, times, places, _) in enumerate(rows):
             if len(out[n]) != 2:
                 bits = drawn(places)
@@ -128,7 +134,11 @@ def split(rows, u):
                 if len(asks) > 5:
                     at = [i for i in at if min(asks) - 2 < places[i - 1] < max(asks) + 2]
                 if len(at) == 1:
-                    out[n] = [(0, at[0]), (at[0], len(times))]
+                    more[n] = [(0, at[0]), (at[0], len(times))]
+        chance = sum(row[3][-1] for row in rows) / 2 ** len(head)       # words of an answer may look like a head now and then
+        if len(more) > max(2 + 2 * chance, len(rows) / 40):
+            for n in more:
+                out[n] = more[n]
     return out
 
 
@@ -222,10 +232,10 @@ def stuffings(head, rows, same):
     """a length of a lead and how many bits a stuffed one follows, 0 for none, likely ones first
 
     stuffing counts from an end of a lead, so a last run of it may belong to data"""
-    n = min(len(head), 64, min(map(len, rows), default=0) - 4)
+    n = min(len(head), 64, sorted(map(len, rows))[len(rows) // 4] - 3) if rows else 0
     if n < 1:
         return []
-    ends = [n]
+    ends = [n]                          # last bits of a frame may look like rest, so some frames seem short
     while (same or head[n - 1] == "0") and ends[-1] > 1 and head[ends[-1] - 1] == head[n - 1]:
         ends.append(ends[-1] - 1)
     out = []
@@ -234,7 +244,7 @@ def stuffings(head, rows, same):
         if 2 <= k <= 16:
             out.append((places(rows, start, same, k), start, k))
     sure = max((n for n, _, _ in out), default=0)
-    got = [(start, k) for n, start, k in sorted(out, key=lambda o: (-o[0], -o[1])) if n > 2 and 3 * n > sure]
+    got = [(start, k) for n, start, k in sorted(out, key=lambda o: (-o[0], -o[1])) if 3 * n > sure]
     return got if sure > 7 else [(start, 0) for start in ends] + got if sure < 4 else got + [(start, 0) for start in ends]
 
 
