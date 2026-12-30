@@ -36,7 +36,7 @@ ENOUGH = 400                            # exchanges which tell all rules
 
 def with_clock(roles):
     talk = Clocked(roles)
-    best, why, tries = {}, None, []        # one with an answer and one without
+    best, unsure, why, tries = {}, {}, None, []     # one with an answer and one without, and such without a check for longer requests
     room = whole(roles.windows)
     room = room and room / 2.5          # two edges of a clock, and data moves at every other bit
     for low in (False, True):
@@ -65,26 +65,27 @@ def with_clock(roles):
             except Unknown as e:
                 why = why or e
                 continue
-            if some is longer and not found.sure:
-                continue
+            keep = unsure if some is longer and not found.sure else best
             rank, late = (*found.rank, 0), sure.get(id(one), 0)
             if says:                    # a rest tells two frames, but a last word of a check may look like one
                 lone = len(set(asks)) == 1 or "check" in found.send and "check" not in found.reply
                 rank = *found.rank, -999 if says == asks else (3.1 if lone else 1) - 0.7 * after - late
             good = bool(says)
-            if good not in best or rank < best[good][0]:
+            if good not in keep or rank < keep[good][0]:
                 quiet = after + min(len(r) - len(r.lstrip("1")) for r in says) if says else 0
-                best[good] = rank, found, after - found.moved, late, quiet, says and min(len(r.lstrip("1")) for r in says)
-            if some is longer:          # no other length has a check too
+                keep[good] = rank, found, after - found.moved, late, quiet, says and min(len(r.lstrip("1")) for r in says)
+            if some is longer and keep is best:         # no other length has a check too
                 break
         if best:
             two = True in best and (False not in best or likelier(*best[True], *best[False]))
             one = best[two]
-            unsure = one[1].weak or level == CRCS and one[1].turns      # a sum may explain more
-            if not unsure and (one[1].sure or one[1].proven or one[1].done and not (two and one[3] + 0.7 * max(one[4] - 3, 0) < -2)):
+            weak = one[1].weak or level == CRCS and one[1].turns        # a sum may explain more
+            if not weak and (one[1].sure or one[1].proven or one[1].done and not (two and one[3] + 0.7 * max(one[4] - 3, 0) < -2)):
                 break
     if not best:
-        raise why or Unknown("no request and answer fit")
+        one = unsure.get(True) or unsure.get(False)
+        if not one:
+            raise why or Unknown("no request and answer fit")
     _, found, after, *_ = one
     ask = next(d for d in roles.data if len(roles.data) == 1 or d != talk.back)
     out = [names(roles, ask), f"code    clock {'first' if talk.early else 'second'}",
