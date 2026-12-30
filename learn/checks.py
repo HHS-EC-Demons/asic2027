@@ -164,3 +164,96 @@ def crc_of(rows, sizes=range(16, 2, -1)):
             if g.bit_length() - 1 == k:
                 return Crc(g, True)
     return None
+
+
+# ---- sums ----
+WIDE = 32               # most bits of a field
+HEAD = 80               # most bits in front of repeated words
+
+
+class Sums:
+    """a sum or an xor of pieces of k bits, each field cut from its low end"""
+
+    def __init__(self, kind, bits, minus, cuts, start, word):
+        self.kind, self.bits, self.minus = kind, bits, minus
+        self.cuts = cuts                # where fields of a head end, last one is where repeated words start
+        self.start, self.word = start, word
+
+    def weights(self, low, long):
+        """place of each column of a head in its piece"""
+        out, a = [], 0
+        for b in self.cuts:
+            out += [(j if low else b - a - 1 - j) % self.bits for j in range(b - a)]
+            a = b
+        while a < long:
+            out += [(j if low else self.word - 1 - j) % self.bits for j in range(self.word)]
+            a += self.word
+        return out[:long]
+
+
+def pieces(v, k, kind):
+    """what a field with value v adds"""
+    out = 0
+    while v:
+        out = out ^ v & (1 << k) - 1 if kind == "xor" else out + (v & (1 << k) - 1)
+        v >>= k
+    return out & (1 << k) - 1
+
+
+def fitting(rows, k, cuts, start, word, low, kinds):
+    """tells for each frame what all fields add, returns kinds of checks which suit"""
+    out = []
+    for kind in kinds:
+        ways = [set(), set()][:1 + (kind == "sum")]
+        for r in rows:
+            r = turn(r) if low else r           # numbers with their high bit first
+            n = len(r)
+            x = 0
+            ends = [0, *cuts, *range(start + word, n - k + 1, word)] if word else [0, *cuts]
+            for a, b in zip(ends, ends[1:]):
+                v = pieces(int(r[n - b:n - a] if low else r[a:b], 2), k, kind)
+                x = x ^ v if kind == "xor" else x + v
+            c = int(r[:k] if low else r[-k:], 2)
+            for way, sign in zip(ways, (1, -1)):
+                way.add((c ^ x if kind == "xor" else sign * c - x) & (1 << k) - 1)
+            if all(len(way) > 1 for way in ways):
+                break
+        for minus, way in enumerate(ways):
+            if len(way) == 1:
+                out.append((kind, bool(minus)))
+                break
+    return out
+
+
+def sums_of(side, low, step=1, stops=(), known=(), sizes=range(16, 2, -1), kinds=("xor", "sum")):
+    """a sum or an xor behind fields nobody has cut yet, `stops` are places where a field ends, `known` are whole fields
+
+    lowest bit of a check is an xor of lowest bits of all pieces, which tells where these are"""
+    rows = side.rows
+    every = (1 << len(rows)) - 1
+
+    def column(bits):
+        v = int("".join(bits), 2)
+        return v ^ every if v & 1 else v        # a first value may turn all of them
+
+    cols = find = None
+    if side.may is None:
+        cols = [column(r[i] for r in rows) for i in range(min(side.base, 8 * HEAD))]
+        inside = {i for a, b in known for i in range(a, b)}
+        find = Few([0 if i in inside else c for i, c in enumerate(cols)], len(rows) - 9, low, step)
+    for k in sizes:
+        long = side.base - k
+        if long < (not side.each) or k % step or side.may is not None and long not in side.may:
+            continue
+        if len({r[-k:] for r in rows}) == 1:
+            continue
+        if side.may is not None:
+            shapes = [(tuple(sorted(p for p in side.may if 0 < p <= long)), long, side.each)]
+        else:
+            shapes = lowest(side, long, k, low, stops, known, cols, find, column, step)
+        for cuts, start, word in shapes:
+            got = fitting(rows, k, cuts, start, word, low, kinds)
+            for kind, minus in got:
+                yield Sums(kind, k, minus, cuts, start, word)
+            if got:
+                break
