@@ -616,3 +616,74 @@ function ranked(roles, ways) {
 }
 
 const place = (g) => [g.rank, g.late, g.nth];
+
+function withoutClock(roles) {
+  const talk = new Timed(roles), every = sum(roles.windows.flatMap((w) => roles.data.map((d) => w.changes(d, w.start, w.end + 1))));
+  let why = null, best = null, least = null, part = 0;
+  for (const ways of [byTime, byLevel]) { // times of a code tell more than levels, which any line has
+    const [got, reason] = ranked(roles, ways(roles, talk)), before = part;
+    why ??= reason;
+    part = got.length ? told(got[0].way, got[0].pairs) / every : 0;
+    if (best && !(got.length && (order(got[0].rank, least) < 0 || part > before + 0.1))) break;
+
+    const texts = function* () {
+      const tried = new Map(); // frames cut at a wrong place read in many ways, and none of these suits all
+      for (const { found, way, asks, says, pairs } of got) {
+        tried.set(way.frames, (tried.get(way.frames) ?? 0) + 1);
+        if (tried.get(way.frames) > 6) continue;
+        try {
+          yield checked(roles, talk, found, way, asks, says, pairs);
+        } catch (e) { // a next one may suit all frames
+          if (!(e instanceof Unknown || e instanceof Mistake || e instanceof wire.Wrong)) throw e;
+          why ??= e;
+        }
+      }
+    };
+    best = firstTaken(texts()) ?? best;
+    if (best && !(got.length && byChance(part, got[0]))) break;
+    least = got[0]?.rank ?? null;
+  }
+  if (best) return best[0];
+  throw why instanceof Unknown ? why : new Unknown(why ? `no code fits, ${why.message}` : "no code fits");
+}
+
+// do characters leave more bits unexplained than are new, or many level changes, as a short frame of another code looks like one character
+//
+// frames which are all alike may be anything, and one which ends too late would keep a shared wire
+function byChance(part, { rank, found, way, asks, says, few }) {
+  const same = says?.length && distinct(asks) === 1 && distinct(says) === 1;
+  return kindOf(way) === "uart" && !found.sure && (part < 0.9 || asks.length > 15 && rank[1] > few + 1 || same);
+}
+
+// units a frame is at rest before its first edge and behind its last one
+function silent(f) {
+  const edges = f.window.wires[f.wire], i = ahead(edges, f.start - 0.4 * f.unit, true), j = ahead(edges, f.end + 0.4 * f.unit, true);
+  return (edges[i][0] - f.start + f.end - edges.at(j - 1)[0]) / f.unit;
+}
+
+// puts a check of all requests behind an answer which never changes if its last bits looked like rest, returns this answer too
+//
+// longer gives an answer with so many bits, parsed reads a description, and a check fits by chance now and then, so only a few get a try
+function ended(found, answer, longer, parsed) {
+  if (!found.send.includes("check") || found.reply.includes("check") || found.reply.some((i) => i.value === null)) return [found, answer];
+  const k = Number(found.check.split(" ")[1]), odd = Number(found.odd !== null), checks = [...new Set(found.alike)];
+  const plain = found.check.includes("crc") && found.check.includes("refin") === found.low && !odd; // nobody has to know where fields end
+  let left = 1 << k >> 2;
+  for (const cuts of plain ? [1] : [1, 2]) {
+    for (let more = 0; more < k; more++) {
+      const row = more ? longer(answer.length + more) : answer, end = (row ?? "").length - k - odd;
+      for (const cut of cuts === 1 ? [0] : range(end - 1 - odd, odd, -1)) {
+        const ends = cut ? [cut, end] : plain ? [...range(mod(end, 16) || 16, end, 16), end] : [end], fields = ends.map((b, i) => [i ? ends[i - 1] : 0, b]);
+        if (fields.some(([a, b]) => b - a <= odd || b - a > WIDE || odd && ones(row.slice(a, b)) % 2 !== found.odd)) continue;
+        for (const check of checks) {
+          if (left <= 0) return [found, answer];
+          left -= more > 0;
+          const reply = [...fields.map(([a, b], n) => new Item(`end${n}`, b - a - odd, "", { value: number(row.slice(a, b - odd), found.low) })), "check"];
+          const one = Object.assign(copy(found), { check, reply }), sheet = parsed(one);
+          if (wire.encode(sheet, sheet.reply, Object.fromEntries(sheet.reply.map((f) => [f.name, [f.value]]))) === row) return more ? [one, row] : [found, answer];
+        }
+      }
+    }
+  }
+  return [found, answer];
+}
