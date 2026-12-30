@@ -12,7 +12,10 @@ import chip
 import first
 import machine
 
-EXACT, LISTED, BEGIN, END = range(4)            # marks, a frame whose words all count or go on a list, and ends of a list
+# marks, a frame whose words all count or go on a list, ends of a list, words of a next frame which a check compares
+# and words of a list whose low byte alone counts
+EXACT, LISTED, BEGIN, END, LOOKS, LOW = range(6)
+COMPARED = {"port": (0, 3, 5), "stops": (0, 1, 4)}      # words of a status, and other checks take its living threads alone
 read_pin = machine.Pin.value
 
 
@@ -24,7 +27,7 @@ def value(pin, v=None):
 
 
 class Chip(chip.Chip):
-    listed = False
+    listed, check = False, ""
 
     def frame(self, cmd, arg=0, addr=None, words=b"", read=0):
         if read:
@@ -32,9 +35,17 @@ class Chip(chip.Chip):
             machine.tell("mark", LISTED if self.listed else EXACT, 8 * before, read)
         return super().frame(cmd, arg, addr, words, read)
 
+    def status(self):
+        """words which our check should not compare are missing, so a check which does stops here"""
+        some = COMPARED.get(self.check, (0,))
+        machine.tell("mark", LOOKS, 0, sum([1 << i for i in some]))
+        return [w if i in some else None for i, w in enumerate(super().status())]
+
     def drain(self, q, n, ms):
         """goes on until its time is over, so a slower chip gets as long as from our script"""
         out, end = [], time.ticks_add(time.ticks_ms(), ms)
+        if self.check.startswith("digits"):
+            machine.tell("mark", LOW, 2, 40)            # bytes, beside what our chip notes of each
         machine.tell("mark", BEGIN, 0, n)
         self.listed = True
         while time.ticks_diff(end, time.ticks_ms()) >= 0:
@@ -65,7 +76,7 @@ def main():
     for name, one in tapes(c):
         if len(sys.argv) > 1 and not name.startswith(sys.argv[1]):
             continue
-        said = []
+        said, c.check = [], name
         machine.tell("tape", name + ".tape")
         try:
             text = one(c, lambda *what: said.append(what))
