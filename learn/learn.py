@@ -155,8 +155,6 @@ def suited(write, heard, times, roles):
         stop = next((x for role, x in limits(text).items() if role in roles), "")
         if not stop and times and times.late and "device" in roles and answers(text) > times.last:
             stop = "a device answers too late"
-        if not stop and times and times.room and "device" in roles and (rests(text) or 0) > times.room and times.gap - 1 > inside(text):
-            stop = "a device rests too long"        # a controller always rests longer than this gap if it gets answers
         return stop
 
     def tuned():
@@ -167,8 +165,6 @@ def suited(write, heard, times, roles):
                 return stop
             if "answers too late" in stop:
                 times.late -= 1
-            elif "rests too long" in stop:
-                times.gap -= 1
             elif "an answer may come" in stop and times.error > times.least:
                 times.error = times.least
             elif "an answer may come" in stop and times.soon < times.first:
@@ -179,6 +175,10 @@ def suited(write, heard, times, roles):
                 times.late -= 1
             else:
                 return stop
+
+    def fair():
+        text = said()
+        return times.fair(rests(text, "controller") or times.gap, rests(text) or 0)
 
     first, best = times and dict(vars(times)), None
     for least in (None, heard[0]) if count and int(count[1]) < heard[0] else (None,):     # our compiler may take more words if a frame without any never comes
@@ -199,6 +199,12 @@ def suited(write, heard, times, roles):
                 else:
                     low = top
             top = low
+        while not stop and times and len(roles) == 2 and times.gap - 1 > inside(said()):      # a shorter gap as long as this suits both better
+            now = fair()
+            times.gap -= 1
+            if now > 0.999 or why() or fair() <= now:
+                times.gap += 1
+                break
         rank = bool(stop), -highest(said())
         if best is None or rank < best[0]:
             best = rank, said(), stop, times and dict(vars(times))

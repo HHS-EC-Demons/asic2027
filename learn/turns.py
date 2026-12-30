@@ -256,7 +256,8 @@ class Numbers:
             later = [c for d in wires for c, _ in q.window.wires[d][bisect_right(q.window.wires[d], (end + stray, 1)):][:1]]
             rests += [(min(later) - end) / ask] if later else []
         self.gap = quiet(rests)
-        self.room = (0.85 * shortest(rests) - 0.1) * ask * self.rate / CLK if says and rests else None     # a pause may be shorter than all we heard
+        self.short = shortest(rests) * ask * self.rate / CLK if rests else 0       # a shortest pause we heard, and how many could have been this short
+        self.many = sum(r < 2 * shortest(rests) for r in rests) if rests else 0
         self.soon = self.first = self.late = self.last = None
         if says:                        # an answer may come earlier and later than any we heard
             waits = [(a.start - q.end) / say for q, a in pairs]
@@ -268,6 +269,15 @@ class Numbers:
             self.soon = min(max(int(low > 0.7), int(low - more)), self.first)
             self.late = int(high + more) + 1
             self.low = low, low - 3 * (high - low) / len(waits)
+
+    def fair(self, own, other):
+        """how likely a next pause suits our controller, which rests `own` bits, and our device, which needs `other`
+
+        a pause lasts up to twice as long as it has to be, so it may have to be shorter than all we heard"""
+        def below(bits):
+            return max(2 - self.short / max(bits, 0.1), 0) ** self.many if bits < self.short else 1
+
+        return below(own + 0.2) * (1 - below(other + 0.1))
 
     @property
     def tight(self):
