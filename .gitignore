@@ -23,6 +23,10 @@ partners/obj/
 partners/cores/old_*.v
 partners/cores/sim_build/
 partners/cores/results.xml
+partners/ethernet/port.v
+partners/ethernet/obj/
+partners/ethernet/sim_build/
+partners/ethernet/results.xml
 _opam/
 /twin.v
 demoboard/build
