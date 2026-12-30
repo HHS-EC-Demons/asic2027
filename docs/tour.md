@@ -7,7 +7,7 @@ Stops 1 to 5 run in a browser, where our page simulates our own source.
 3. Press Open file there and choose a recording of your own, saved as .sr, .vcd or .csv. Your file stays in your browser.
 4. Open https://asic2027.netlify.app/lab.html#view=invent, press Random and then Run. Our page makes up a protocol in a few lines, our compiler turns this text into a program for each side, and two of our chips talk. Flip a bit damages a message, and our page tells which side noticed.
 5. Open https://asic2027.netlify.app/lab.html#view=programs, change 521 into 100 in line 2 and press Run. Our chip now sends hello about five times as fast, since a program and no wire decides a rate.
-6. Run one test on your own computer. This took 24 s on a [fresh machine of GitHub](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52518902941), installation included.
+6. Run one test on your own computer. This took 24 s on a [fresh machine of GitHub](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52682714655), installation included.
 
 ```
 sudo apt-get install -y iverilog
