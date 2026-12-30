@@ -552,12 +552,13 @@ def rare(way):
 
 
 def lonely(found):
-    """constant fields of a bit or two behind others, which few frames have, but zeros next to a count are part of this"""
+    """constant fields of two bits behind others, which few frames have, but zeros next to a count are part of this, and a single bit is a parity in most of these"""
     n = 0
     for side in (found.send, found.reply):
         side = [x for x in side or () if x != "check"]
         for a, x, b in zip(side, side[1:], side[2:] + [None]):
-            n += x.value is not None and x.bits < 3 and a.value is None and a.name != "count" and (b is None or b.value is None and b.name != "count")
+            if x.value is not None and x.bits < 3 and a.value is None and a.name != "count" and (b is None or b.value is None and b.name != "count"):
+                n += 5 - 2 * x.bits
     return n
 
 
