@@ -32,15 +32,15 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 
 ## Wires
 
-| Name | Meaning |
-|---|---|
-| `uio0` to `uio7` | both directions |
-| `ui0` to `ui4` | input only |
-| `uo0` to `uo5` | output only |
-| `net0` to `net3` | on chip, any thread drives and any thread reads |
-| `tape0` to `tape3` | four recorded wires, input only |
+| Name | Number | Meaning |
+|---|---|---|
+| `uio0` to `uio7` | 0 to 7 | both directions |
+| `ui0` to `ui4` | 8 to 12 | input only |
+| `uo0` to `uo5` | 8 to 13 | output only |
+| `net0` to `net3` | 16 to 19 | on chip, any thread drives and any thread reads |
+| `tape0` to `tape3` | 20 to 23 | four recorded wires, input only |
 
-`wire in=ui0 ck=uio1 out=uo0` sets all three, and any left out becomes none. A level arrives 2 clocks after its pad changes, or 3 on `tape0` to `tape3`, and a pad changes 1 clock after its event fires, so an answer takes 3 clocks from pad to pad. An unset input and a released `net` wire read high, and a released `uo` pin goes high. `ui1` and `uo1` share a number, so `c0` with `ck=ui1` drives `uo1`.
+`wire in=ui0 ck=uio1 out=uo0` sets all three, and any left out becomes none, which is 31. A program with wires in a table writes `pins` itself, as input plus 32 times clock plus 1024 times output. A level arrives 2 clocks after its pad changes, or 3 on `tape0` to `tape3`, and a pad changes 1 clock after its event fires, so an answer takes 3 clocks from pad to pad, or 1 clock from thread to thread over a `net`. A wire keeps its last level, even once its thread has ended, until any thread drives or releases this wire. An unset input and a released `net` wire read high, and a released `uo` pin goes high. `ui1` and `uo1` share a number, so `c0` with `ck=ui1` drives `uo1`.
 
 ## Bursts
 
