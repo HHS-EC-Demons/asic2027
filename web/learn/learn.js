@@ -603,7 +603,7 @@ function ranked(roles, ways) {
       const rank = [!proven || lost > 0.1, (found.free / asks.length + 200 * lost) / (1 + both) + 9 * alike,
         found.rank[1], both, found.price + 2 * lonely(found) + strange(found), rare(way), sum(unseen.flat()), still];
       got.push({ rank, late, nth: got.length, found, way, asks, says, pairs, few });
-      if (found.sure && !late && found.price < 8) { // with each bit inverted words may look better
+      if (found.sure && !late && found.price < 8 && !strange(found)) { // with each bit inverted words may look better
         if (!good.has(kind)) good.set(kind, [way, low, unseen.some((x) => x.length && min(...x)) ? long : 0, found.half]);
         firsts.push(few);
       }
@@ -674,7 +674,8 @@ function ended(found, answer, longer, parsed) {
     for (let more = 0; more < k; more++) {
       const row = more ? longer(answer.length + more) : answer, end = (row ?? "").length - k - odd;
       for (const cut of cuts === 1 ? [0] : range(end - 1 - odd, odd, -1)) {
-        const ends = cut ? [cut, end] : plain ? [...range(mod(end, 16) || 16, end, 16), end] : [end], fields = ends.map((b, i) => [i ? ends[i - 1] : 0, b]);
+        const ends = cut ? [cut, end] : plain ? [...range(mod(end, 16) || 16, end, 16), end] : [end];
+        const fields = ends.map((b, i) => [i ? ends[i - 1] : 0, b]).filter(([, b]) => b); // a lead may hold all in front of a check
         if (fields.some(([a, b]) => b - a <= odd || b - a > WIDE || odd && ones(row.slice(a, b)) % 2 !== found.odd)) continue;
         for (const check of checks) {
           if (left <= 0) return [found, answer];
