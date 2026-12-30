@@ -244,15 +244,19 @@ def common(rows):
 
 
 def places(rows, start, same, most):
-    """at how many places of a frame a run of `most` bits ends, by chance a longest run comes at few"""
-    out = set()
+    """at how many places of a frame a run of `most` bits ends, by chance a longest run comes at few
+
+    a longer run at rest would have cut a frame in two, so runs at another level count twice, and one word may come at many places"""
+    out, near = (set(), set()), (set(), set())
     for row in rows:
-        run, last = 0, ""
+        run, last, level = 0, "", row[:start].count("1") & 1
         for i in range(start, len(row)):
             run, last = run + 1 if row[i] == last else 1, row[i]
+            level = int(last) if same else level ^ int(last)
             if run == most and (same or last == "0"):
-                out.add(i)
-    return len(out)
+                out[level].add(i)
+                near[level].add(row[max(i - most - 2, 0):i + 5])
+    return min(min(len(x[0] | x[1]), 2 * len(x[1]) + 1) for x in (out, near))
 
 
 def stuffings(head, rows, same):
