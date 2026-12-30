@@ -459,3 +459,141 @@ function explained(asks, says, low, { step = 1, ones = 0, words = ALWAYS, level 
   best.half = level === SUMS && best.send.includes("check") && best.reply.length > 0 && !best.reply.includes("check");
   return best;
 }
+
+// does a request end in a check and its answer in a number which may be one too
+const alone = ({ send, reply }) => send.includes("check") && reply.length > 0 && reply.at(-1) !== "check" && reply.at(-1).value === null;
+
+const firstOf = (source) => source.next().value ?? null;
+
+// one description of all frames, with a check of size bits if parity bits tell how long it is, near takes crcs which almost fit
+function whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare, near) {
+  const both = [ask, say], fills = [[ask, spare[0], spare[1]], [say, spare[2], spare[3]]];
+  if (both.some((s) => s && s.each > WIDE)) throw new Unknown(`a repeated word has more than ${WIDE} bits`);
+  if (say && size === null && hopeless(ask, say, low)) throw new Unknown(ORPHAN);
+  const tries = [];
+  let why = null, apart = false;
+
+  // a description with this check, or null
+  const attempt = (check, sides, more = 0) => {
+    for (const side of both) if (side) side.check = sides.includes(side) ? check.bits : 0;
+    const before = say && [say.rows, say.base], must = both.map((s) => s && s.must);
+    let found = null, span = null;
+    if (more) forward(say, more);
+    for (const [sharp, tight] of check instanceof Sums ? [[false, false], [true, false], [false, true]] : [[false, false]]) {
+      if (tight && !(count && span?.grown)) break;
+      if (sharp) { // fields may end where a sum says so
+        for (const s of sides) {
+          const one = firstOf(sumsOf(s, low, step, [], [], [check.bits], [check.kind]));
+          if (one) s.must = new Set([...s.must, ...one.cuts.filter((p) => p < s.head)]);
+        }
+      }
+      if (tight) both.forEach((s, i) => s && (s.must = must[i]));
+      try {
+        span = count ? new Range(ask, count, low, step, 0, room, tight) : null;
+        found = build(ask, say, span, low, step, odd, check, more);
+        tries.push(found);
+        break;
+      } catch (e) {
+        if (!(e instanceof Unknown)) throw e;
+        why ??= e;
+        apart ||= e.message === APART;
+      }
+    }
+    both.forEach((s, i) => s && (s.must = must[i]));
+    if (more) [say.rows, say.base] = before;
+    return found;
+  };
+
+  // highest bits of a sum may never move and look like rest, so frames of another direction end later than they seem to
+  const later = (check, side) => {
+    for (const [other, fill, room] of fills) {
+      if (other === side || !varying.includes(other) || size !== null) continue;
+      const before = [other.rows, other.base];
+      for (let n = 1; n <= min(room, check.bits - 2); n++) {
+        [other.rows, other.base] = [before[0].map((r) => r + fill.repeat(n)), before[1] + n];
+        const found = firstOf(sumsOf(other, low, step, [], [], [check.bits], [check.kind])) && attempt(check, varying);
+        [other.rows, other.base] = before;
+        if (found) {
+          found.over = other === ask ? [n, 0] : [0, n];
+          return found;
+        }
+      }
+    }
+    return null;
+  };
+
+  // highest bits of a sum may look like rest, so one of odd size was cut short if it fits a common size as well
+  const usual = (check, side) => {
+    const goal = USUAL.find((n) => n >= check.bits) ?? 0;
+    if (goal === check.bits || !goal || size !== null || step > 1) return null;
+    const before = both.map((s) => s && [s.rows, s.base]), over = [0, 0];
+    let one = null;
+    for (const [i, [s, fill, room]] of fills.entries()) {
+      if (!varying.includes(s)) continue;
+      const first = s === side ? goal - check.bits : 0;
+      for (let n = first; n <= min(room, s === side ? first : 8); n++) {
+        [s.rows, s.base] = [before[i][0].map((r) => r + fill.repeat(n)), before[i][1] + n];
+        one = firstOf(sumsOf(s, low, step, [], [], [goal], [check.kind]));
+        if (one) {
+          over[i] = n;
+          break;
+        }
+      }
+      if (!one) break;
+    }
+    const found = one && attempt(one, varying);
+    both.forEach((s, i) => s && ([s.rows, s.base] = before[i]));
+    if (found) found.over = over;
+    return found;
+  };
+
+  const varying = both.filter((s) => s && varied(s.rows));
+  if (size === null || size > 0) {
+    const sizes = size === null ? range(16, 2, -1) : [size], got = crcFor(ask, say, step, ones, sizes);
+    let found = got && attempt(...got);
+    if (found && got[1].length === varying.length && !folds(got[0].g) && (level === CRCS || !found.loose)) return found; // an xor of whole pieces looks like a crc as well
+    const some = level === TURNED ? varying.filter((s) => turned.hopeful(s)) : [];
+    if (some.length && (!found || found.loose || folds(got[0].g) || got[1].length < varying.length)) {
+      // a factor of a check always fits too, so this one has to be another or to hold for more directions
+      const fresh = (one) => one && (!got || rest(got[0].g, one[0].g) || one[1].length > got[1].length);
+
+      const usual = turned.known(some, step);
+      found = fresh(usual) && attempt(...usual);
+      if (found && usual[1].length === varying.length && !found.loose) return found;
+      if (count) ask.lowest = low ? count.at : count.at + count.bits;
+      const other = turned.find(some, step, { say, ones: min(ones, EARLY), near, low });
+      if (fresh(other)) {
+        const [crc, sides, cuts] = other;
+        crc.swapped = true;
+        let more = 0;
+        sides.forEach((side, i) => {
+          let ends, word;
+          [ends, word, more] = cuts[i];
+          side.must = new Set([...ends, ...range(ends.at(-1) ?? 0, side.base + more - crc.bits + 1, word || WIDE * 99)]);
+          side.may = new Set([0, ...side.must]);
+        });
+        found = attempt(crc, sides, more); // a last one of these is an answer if there are two
+        if (found) return found;
+      }
+    }
+    for (const side of level === SUMS ? varying : []) {
+      const source = sumsOf(side, low, step, [], [], sizes);
+      for (let i = 0; i < MOST; i++) {
+        const got = firstOf(source);
+        if (!got || !left.sums) break;
+        left.sums--;
+        found = usual(got, side);
+        for (let more = 0; !found && varying.length === 2 && more <= min(ones, EARLY); more++) found = attempt(got, varying, more);
+        found ||= later(got, side);
+        if (found) return found;
+        found = attempt(got, [side]);
+        if (found && varying.length === 1) return found;
+      }
+    }
+  }
+  if (!tries.length || min(...tries.map((t) => t.free)) > 0) attempt(null, []);
+  if (!tries.length) throw why;
+  const found = least(tries, (t) => t.free);
+  found.apart = apart;
+  return found;
+}
