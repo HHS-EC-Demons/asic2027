@@ -255,3 +255,104 @@ class Plan:
                 src = "word" + (f"{'^' if kind == 'xor' else '+'}{x}" if x else "")
                 say.append(Item("word", self.say.each, self.times(self.say), src=src))
         return say
+
+
+def spans(items, side, e):
+    """first and last place of each number in frame e"""
+    out, at = [], 0
+    for i in items:
+        if i.span:
+            at = i.span[1]
+            out += [(p, p + i.bits) for p in range(i.span[0], at, i.bits)]
+    if side.each:
+        end = len(side.rows[e]) - side.check
+        out += [(p, p + side.each) for p in range(at, end, side.each)]
+    return out
+
+
+def summed(check, items, side, low):
+    """first values which would make each frame right"""
+    k, out = check.bits, set()
+    for e, row in enumerate(side.rows):
+        x = 0
+        for a, b in spans(items, side, e):
+            v = pieces(number(row[a:b], low), k, check.kind)
+            x = x ^ v if check.kind == "xor" else x + v
+        c = number(row[-k:], low)
+        out.add((c ^ x if check.kind == "xor" else (-c if check.minus else c) - x) & (1 << k) - 1)
+    return out
+
+
+def recuts(bits, k, kind, low, step):
+    """what a stretch of constant bits may add, for each way to cut it into fields"""
+    n, best = len(bits), {(0, 0): ()}       # place and sum
+    last = dict(best)
+    for _ in range(3):
+        new = {}
+        for (a, x), cuts in last.items():
+            for b in range(a + step, min(n, a + WIDE) + 1, step):
+                v = pieces(number(bits[a:b], low), k, kind)
+                at = b, (x ^ v if kind == "xor" else x + v & (1 << k) - 1)
+                if at not in best:
+                    best[at] = new[at] = (*cuts, b)
+        last = new
+    return {x: cuts for (a, x), cuts in best.items() if a == n}
+
+
+def settle(check, sides, low, step):
+    """one first value for requests and answers, constant bits may be cut in other ways to get there
+
+    sides hold items and frames of each direction with this check"""
+    k, kind = check.bits, check.kind
+    choices = []
+    for items, side in sides:
+        inits = summed(check, items, side, low)
+        if len(inits) > 1:
+            raise Unknown("a check does not suit all fields")
+        init = inits.pop()
+        still, options = [], {init: ()}
+        for i in items:                     # constant fields next to each other can be cut anew
+            if i.value is not None and i.name != "count" and i.span:
+                if still and still[-1][1] == i.span[0]:
+                    still[-1] = still[-1][0], i.span[1]
+                else:
+                    still.append(i.span)
+        if side.may is None:
+            for a, b in still:
+                now = 0
+                for i in items:
+                    if i.span and a <= i.span[0] < b:
+                        v = pieces(i.value, k, kind)
+                        now = now ^ v if kind == "xor" else now + v
+                new = {}
+                for x, cuts in recuts(side.rows[0][a:b], k, kind, low, step).items():
+                    for had, others in options.items():
+                        to = (had ^ now ^ x if kind == "xor" else had + now - x) & (1 << k) - 1
+                        if to not in new:
+                            new[to] = (*others, *[a + c for c in cuts])
+                    if len(new) > 1 << 16:
+                        break
+                options = new
+        choices.append(options)
+    both = [x for x in choices[0] if all(x in c for c in choices[1:])]
+    if not both:
+        return None
+    init = min(both, key=lambda x: (sum(len(c[x]) for c in choices), x != 0, x))
+    return init, [c[init] for c in choices]
+
+
+def cut_anew(items, cuts, side, low):
+    """constant fields with other ends"""
+    out, n, at = [], 0, 0
+    for i in items:
+        if not (i.span and i.value is not None and i.name != "count"):
+            out.append(i)
+            continue
+        a, b = i.span
+        a = max(a, at)
+        while a < b:
+            n += 1
+            at = min(c for c in cuts if c > a)
+            out.append(Item(f"fix{n}", at - a, value=number(side.rows[0][a:at], low), span=(a, at)))
+            a = at
+    return out
