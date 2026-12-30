@@ -309,6 +309,10 @@ def added(ask, say, low, out, dark, solid):
                 if d is None:
                     break
                 most, add = n, d
+            for n in range(t + 1, most):    # a bit above which always turns starts a number of its own
+                if (i + n if low else i - n) in owner and add >> n & 1:
+                    most = n
+                    break
             # a rare carry into higher bits may not have been heard, so these belong to this number as well
             top = max([n for n in range(1, most + 1) if (i + n - 1 if low else i + 1 - n) in dark], default=0)
             if top > t:
