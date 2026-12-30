@@ -29,7 +29,8 @@ jobs:
           - {who: can, tests: both_ways}
           - {who: can, tests: finds_its_rate}
           - {who: can, tests: one_wins spoiled wrong_check}
-          - {who: usb, tests: their_host another_check}
+          - {who: usb, tests: their_host}
+          - {who: usb, tests: another_check}
           - {who: usb, tests: our_host}
     steps:
       - uses: actions/checkout@v7
