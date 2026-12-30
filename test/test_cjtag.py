@@ -12,7 +12,7 @@ from cocotb.triggers import First, Timer
 
 import jtag
 from board import UI, UO, Board
-from chip import fresh
+from chip import CLK_PS, fresh
 from pulse import us
 
 IR, WAKE = 0x4000, 0x8000
@@ -122,6 +122,8 @@ async def cjtag_host(dut, half):
     b = Board(c)
     cocotb.start_soon(b.run())
     t = Target(b)
+    lasts = []
+    cocotb.start_soon(b.phases(UO, lasts))
     await c.run("cjtag_host", HALF=half)
     await c.push(0, [WAKE])
     for kind, n, v, want in scans():
@@ -132,6 +134,7 @@ async def cjtag_host(dut, half):
     await c.push(0, [WAKE])
     assert await scan(c, 32) == IDCODE
     assert t.resets == 2 and not b.clashes
+    assert min(lasts) >= half * CLK_PS, "tckc moves too soon"
     assert (await c.status())["late"] == 0
 
 

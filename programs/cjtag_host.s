@@ -22,6 +22,9 @@ bit:    xor x, y, 1
         bne z, 1, more
         or x, 2                 # last bit leaves shift
 more:   mov io, x
+hold:   mov x, t                # tckc stays high for HALF or longer
+        sub x, now, x
+        blt x, HALF, hold
         do 2 now { p: c0 put ; p: c1 }
         do 1 { p: c0 dz ; p: c1 get }
         shr y, 1
@@ -42,6 +45,9 @@ on:     dec q, bit
 moves:  and x, y, 1
         shl x, 1
         mov io, x
+rest:   mov x, t
+        sub x, now, x
+        blt x, HALF, rest
         do 2 now { p: c0 put ; p: c1 }
         do 1 { p: c0 dz ; p: c1 }
         shr y, 1
@@ -49,7 +55,10 @@ moves:  and x, y, 1
         jr q
 
 # tmsc moves while tckc is high, 10 times for a reset and 6 times to pick a chip
-wake:   do 1 now { p: c0 d0 ; p: c1 }
+wake:   mov x, t
+        sub x, now, x
+        blt x, HALF, wake
+        do 1 now { p: c0 d0 ; p: c1 }
         do 5 { p: d1 ; p: d0 }
         do 4 { p: c0 ; p: c1 }
         do 3 { p: d1 ; p: d0 }
