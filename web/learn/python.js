@@ -36,3 +36,45 @@ export function lgamma(x) {
 export const mod = (a, n) => a - n * floor(a / n);
 
 export const range = (from, to, step = 1) => Array.from({ length: Math.max(0, Math.ceil((to - from) / step)) }, (_, i) => from + i * step);
+
+// ---- order ----
+// below 0, 0 or above it, lists go part by part
+export function order(a, b) {
+  if (!Array.isArray(a)) return a < b ? -1 : a > b ? 1 : 0;
+  for (let i = 0; i < a.length && i < b.length; i++) {
+    const c = order(a[i], b[i]);
+    if (c) return c;
+  }
+  return a.length - b.length;
+}
+
+const own = (v) => v;
+
+export function sorted(list, key = null) {
+  if (key) return Array.from(list, (v) => [key(v), v]).sort((a, b) => order(a[0], b[0])).map(([, v]) => v);
+  const out = [...list];
+  return out.sort(typeof out[0] === "number" ? (a, b) => a - b : order);
+}
+
+// a first one which suits, python stops as well if there is none
+export function first(list, suits = () => true) {
+  for (const v of list) if (suits(v)) return v;
+  throw new Error("nothing suits");
+}
+
+// a first one of these with a smallest or a largest key
+export function least(list, key = own, sign = 1) {
+  let best, low;
+  for (const v of list) {
+    const k = key(v);
+    if (low === undefined || order(k, low) * sign < 0) [best, low] = [v, k];
+  }
+  if (low === undefined) throw new Error("nothing to compare");
+  return best;
+}
+export const most = (list, key = own) => least(list, key, -1);
+
+// one of a kind with fields of its own
+export const copy = (one) => Object.assign(Object.create(Object.getPrototypeOf(one)), one);
+
+export const same = (a, b) => (Array.isArray(a) && Array.isArray(b) ? a.length === b.length && a.every((v, i) => same(v, b[i])) : a === b);
