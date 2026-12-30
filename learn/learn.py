@@ -353,7 +353,7 @@ def news(asks, says):
         if c:
             basis.append(c)
     new = len(basis) - 1
-    unsure = min(max(new + 8 - len(asks), 0) / 8, 1)        # as many as frames, so there may be more
+    unsure = min(max(new + 8 - len(asks), 0) / 7, 1)        # as many as frames, so there may be more
     return new + unsure * (len(free) - new) + more
 
 
