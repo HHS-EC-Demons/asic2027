@@ -1,6 +1,6 @@
 # Partners by other people
 
-We wrote our programs and also our models of each partner, so one mistake may stand in both. Here software and Verilog of other people play our chip's other side. All of this is simulation. Over real wires of an FPGA board our chip has met this same OpenOCD's SWD and Linux' infrared drivers too, and [board.md](board.md) lists each real part.
+We wrote our programs and also our models of each partner, so one mistake may stand in both. Here software and Verilog of other people play our chip's other side. All of this is simulation. Over real wires of an FPGA board our chip has met OpenOCD's SWD and seven Linux drivers too, `at24`, `w1_therm`, `dht11`, `gpio-ir`, `gpio-ir-tx`, `ws2812-pio` and `rotary-encoder`, and [board.md](board.md) lists each real part.
 
 ## Software
 
