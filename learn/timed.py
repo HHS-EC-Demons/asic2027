@@ -162,6 +162,12 @@ def pulses(talk):
         done.append(u)
         if got:
             yield got
+            (code, *lead), (opposite, *_), frames = got
+            firsts = {f.bits[0] for f in frames}
+            if not lead and len(firsts) == 1:       # a lead may look like a bit
+                first = code.split()[1:3] if firsts == {"0"} else code.split()[3:5]
+                lead = "lead    " + " ".join(first)
+                yield [code, lead], [opposite, lead], [Frame(f.wire, f.window, f.start, f.unit, f.units, f.bits[1:], 0, f.after) for f in frames]
             return
 
 
