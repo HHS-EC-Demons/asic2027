@@ -199,6 +199,24 @@ async def starts_beside_a_frame(dut):
     assert await c.read(CRASHES) == [0] and (await c.status())["late"] == 0
 
 
+@cocotb.test(timeout_time=5, timeout_unit="ms")
+async def pulses_beside_a_frame(dut):
+    """our first link pulse comes while eight copies look for a byte start, and still lasts 100 ns"""
+    c, labels = await begin(dut), program("eth").labels
+    t = eth.Station(c)
+    for i in range(16):
+        log = cocotb.start_soon(eth.watch(c, 60_000_000))
+        talk = cocotb.start_soon(t.send(eth.packet(some(46, i)), soon=True))
+        await Timer(20_000 + 50 * i, "ns")          # one byte lasts 800 ns
+        for entry in ("hear", "send"):
+            await c.go(labels[entry])
+        assert await talk == 0
+        heard, pulses = eth.hear(await log)
+        assert not heard and len(pulses) == 1
+        assert (await c.status())["late"] == 0
+        await c.stop()
+
+
 @cocotb.test(timeout_time=20, timeout_unit="ms")
 @cocotb.parametrize(seed=[1, 2, 3])
 async def both_begin_at_once(dut, seed):
