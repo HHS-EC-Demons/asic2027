@@ -479,7 +479,7 @@ def hopeful(side):
         if c:
             basis.append((c & -c, c))
             last = 0
-    if len(basis) > 8 and any(c in (0, every) for c in cols[-3:]):      # each bit of a crc moves with others
+    if len(basis) > 8 and all(c in (0, every) for c in cols[-3:]):  # most bits of a crc move with others
         return False
     return last > 2 or len(basis) > len(side.rows) - 4
 
