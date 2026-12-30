@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """turns bits of many frames into lines send, reply, check and parity of our language"""
 
+from collections import Counter
 from itertools import islice
 
 from checks import Crc, Sums, crc_of, divisor, lefts, rest, starts, sums_of
@@ -176,7 +177,21 @@ def early(says, count, odd, low, ones):
     return [k for _, k in sorted(got)[:3]]
 
 
-def explain(asks, says, low, step=1, ones=0, words=True, level=0, room=None, before=lambda n: None, spare=("", 0, "", 0)):
+def explain(asks, says, *how, **more):
+    """`explained` without exchanges heard again and again, as these tell nothing new"""
+    seen, keep, first = Counter(), [], {}
+    if says and any(first.setdefault(q, a) != a for q, a in zip(asks, says)):
+        raise Unknown("the same request gets more than one answer")
+    for i, pair in enumerate(zip(asks, says or asks)):
+        seen[pair] += 1
+        if seen[pair] < 4:
+            keep.append(i)
+    found = explained([asks[i] for i in keep], says and [says[i] for i in keep], *how, **more)
+    found.free = found.free * len(asks) / len(keep)
+    return found
+
+
+def explained(asks, says, low, step=1, ones=0, words=True, level=0, room=None, before=lambda n: None, spare=("", 0, "", 0)):
     """tries frames with and without a parity bit behind each word, returns what leaves fewest bits unexplained
 
     `level` tells which checks to look for, `room` how many bits of an exchange fit a tape,
