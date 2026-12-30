@@ -427,3 +427,103 @@ function* byStuffing(talk, frames, every, order) {
     }
   }
 }
+
+// rows with zeros behind, so all are as long
+const padded = (rows, n) => (rows.every((r) => r.length >= n) ? rows : rows.map((r) => r.padEnd(n, "0")));
+
+// how many bits of an exchange are new, sums of others tell all else if enough frames were heard
+function news(asks, says) {
+  const both = says?.length ? [asks, says] : [asks], least = both.map((rows) => min(...longs(rows)));
+  let more = 0;
+  both.forEach((rows, i) => {
+    if (rows === asks || !returned(asks, rows, least[i])) more += sum(longs(rows)) / rows.length - least[i];
+  });
+  const now = rank(both, least) + more;
+  return more ? min(now, rank(both, both.map((rows) => max(...longs(rows))))) : now; // a crc suits frames with zeros behind as well
+}
+
+// how many first bits of requests and answers follow from no others, a copy never counts if so many frames have no equal bits by chance
+function rank(both, sizes) {
+  const n = both[0].length, every = full(n), free = both.flatMap((rows, i) => columns(padded(rows, sizes[i]), sizes[i]).filter((c) => c !== 0n && c !== every)), basis = [every];
+  for (let c of free) {
+    for (const x of basis) if ((c ^ x) < c) c ^= x;
+    if (c) basis.push(c);
+  }
+  const now = basis.length - 1, unsure = min(max(now + 8 - n, 0) / 7, 1); // as many as frames, so there may be more
+  const many = free.length ** 2 < every ? new Set(free.map((c) => ((c ^ every) < c ? c ^ every : c))).size : free.length;
+  return now + unsure * (many - now);
+}
+
+// do words of a request come back in an answer behind its first n bits, as some bits then differ in one way at each place
+function returned(asks, says, n) {
+  const most = max(...longs(says)), long = max(...longs(asks));
+  if (most === n) return false;
+  const qs = columns(padded(asks, long), long), cs = columns(padded(says, most), most), here = [];
+  for (let i = n; i < most; i++) { // exchanges with a bit at this place, if there are some and not all of these are alike
+    if (says.filter((a) => a.length > i).length <= 11) continue;
+    const some = BigInt(`0b${says.map((a) => Number(a.length > i)).reverse().join("")}`), now = cs[i] & some;
+    if (now && now !== some) here.push([i, some]);
+  }
+  for (let shift = -24; shift < 41; shift++) {
+    let same = 0;
+    for (const [i, some] of here) {
+      if (i + shift < 0 || i + shift >= long) continue;
+      const off = (cs[i] ^ qs[i + shift]) & some;
+      same += off === 0n || off === some;
+    }
+    if (same > 2) return true;
+  }
+  return false;
+}
+
+// do answers look like more requests, with as many bits which never change and none which follow a request, or even all alike
+function alike(asks, says) {
+  if (!says?.length || [min, max].some((f) => abs(f(...longs(asks)) - f(...longs(says))) > 1)) return 0;
+  if (distinct([...asks, ...says]) === 1) return 3;
+  const n = min(...longs(asks), ...longs(says)), every = full(asks.length), qs = columns(asks, n), cs = columns(says, n);
+  const still = stills(qs, asks.length), quiet = stills(cs, asks.length);
+  if (still.some((s, i) => s !== quiet[i] || s && qs[i] !== cs[i])) return 0;
+  const known = new Set(qs.filter((_, i) => !still[i]).flatMap((c) => [c, c ^ every]));
+  return Number(!cs.some((c) => known.has(c)));
+}
+
+// are these bits of two frames far more alike than chance allows
+const near = (a, b, places) => places.filter((i) => a[i] !== b[i]).length < places.length / 2 - 1.5 * sqrt(places.length);
+
+// do frames often repeat much of what one before said, as answers do and requests hardly
+function echoes(rows) {
+  const n = min(...longs(rows)), still = stills(columns(rows, n), rows.length), places = range(0, n).filter((i) => !still[i]);
+  return places.length > 23 && rows.slice(1).filter((b, i) => near(rows[i], b, places)).length > rows.length / 4;
+}
+
+// is another way worth a try after one with a check for all which moves, both hold a way, an order of bits and bits of an exchange
+//
+// a first one has no such bits if all of these were seen, and tells if only its requests have a sum
+function twice([a, low, long, half], [b, turned, bits], level) {
+  if (bits < long && a.pairs.length === b.pairs.length) return true; // what always looks like rest may be none of its bits
+  if (half && low === turned && !equal(a.code, b.code)) return true; // with each bit inverted a sum of answers starts with another number
+  if (a === b) return level === SUMS && low !== turned; // half of a sum may suit an order which is wrong
+  return a.stuff && equal(a.code, b.code) && low === turned && a.lead.length !== b.lead.length; // a stuffed bit looks like data behind a wrong lead
+}
+
+// does it need more equal bits for a stuffed one than most codes do, as other frames may look like this
+const rare = (way) => way.stuff !== null && way.stuff[0] > MOST;
+
+// constant fields of two bits behind others, which few frames have, but zeros next to a count are part of this, and a single bit is a parity in most of these
+function lonely(found) {
+  const free = (x) => x.value === null && x.name !== "count";
+  let n = 0;
+  for (const side of [found.send, found.reply].map((side) => side.filter((x) => x !== "check"))) {
+    for (let i = 1; i < side.length; i++) if (side[i].value !== null && side[i].bits < 3 && free(side[i - 1]) && (!side[i + 1] || free(side[i + 1]))) n += 5 - 2 * side[i].bits;
+  }
+  return n;
+}
+
+// does its check start or end with a number of no common use, as with each bit inverted most do
+function strange(found) {
+  const usual = (check) => {
+    const [, k, ...more] = check.split(" ");
+    return more.every((name, i) => name !== "init" && name !== "xor" || [0, 2 ** Number(k) - 1].includes(parseInt(more[i + 1], 16)));
+  };
+  return found.check !== "" && !found.alike.some(usual);
+}
