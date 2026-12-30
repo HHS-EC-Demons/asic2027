@@ -45,7 +45,7 @@ export const PAIRS = [
   { name: "SPI motion sensor", a: "spi_ctrl", b: "spi_device", tells: "A motion sensor on a flat table feels gravity and tells chip A how much",
     wires: "cs uio0 uio0, mosi uio1 uio1, miso uio2 uio2, sck uio3 uio3", say: ["0xF2 0 0 0 0 0 0x100", "q2 0 16 0 0xF0 0xFF 0 0x101"], quick: [{ PHASE: 1, INV: 2 }, { PHASE: 1, INV: 2 }], ms: 0.12, heard: ["q1 0 16 0 0xF0 0xFF 0 1", "q3 0xF2 0 0 0 0 0 0"] },
   { name: "SPI display", a: "spi_dc", b: "display", tells: "Chip A paints one red dot and one green dot on a small screen",
-    wires: "cs uio0 uio0, sda uio1 uio1, d/c uio2 uio2, sck uio3 uio3", say: ["0x2C 0x1F8 0x100 0x107 0x3E0", ""], quick: [{ HALF: 8 }], ms: 0.09, heard: ["q1 0", "q1 0x2C 0x1F8 0x100 0x107 0x1E0"] },
+    wires: "cs uio0 uio0, sda uio1 uio1, d/c uio2 uio2, sck uio3 uio3", say: ["0x2C 0x1F8 0x100 0x107 0x3E0", ""], ms: 0.09, heard: ["q1 0", "q1 0x2C 0x1F8 0x100 0x107 0x1E0"] },
   { name: "SD card", a: "sd_host", b: "spi_device", tells: "A camera wakes a memory card, checks a voltage and hears that this card is ready",
     wires: "cs uio0 uio0, mosi uio1 uio1, miso uio2 uio2, sck uio3 uio3", say: ["c0 0x8408 c1 0x48", "q2 255 255 255 255 255 255 255 0x101 255 255 255 255 255 255 255 1 0 0 1 0x1AA 255 255 255 255 255 255 255 0x101 255 255 255 255 255 255 255 0x101 255 255 255 255 255 255 255 0x100 255 255 255 255 255 255 255 0 0xC0 0xFF 0x80 0x100"], quick: [{ SLOW: 60 }], ms: 1.5, heard: ["q1 0", "q3 0xFF 0x40 0 0 0 0 0x95 0xFF 0xFF 0x48 0 0 1 0xAA 0x87"] },
   { name: "SPI on one wire", a: "spi3_ctrl", b: "spi3_device", tells: "A mouse tells a computer how far a hand moved, 5 left and 7 up",
