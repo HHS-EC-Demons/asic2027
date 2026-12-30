@@ -276,13 +276,13 @@ function clocked() {
     set onmessage(hear) {
       super.onmessage = (e) => {
         if (e.data === "seen") window.seen = performance.now();
-        if (/^(seen|rest)$/.test(e.data) && document.getElementById("load").ariaValueNow === "100") window.heard ??= () => hear(e);
+        if (/^(seen|rest)$/.test(e.data) && document.getElementById("load").ariaValueNow === "100") window.grainsHeard ??= () => hear(e);
         else hear(e);
       };
     }
     postMessage(what, ...more) {
       super.postMessage(what, ...more);
-      if (what.leave) window.left = true;
+      if (what.leave) window.grainsLeft = true;
     }
   };
   window.dots = async (one) => {
@@ -321,10 +321,10 @@ async function changes(pictures) {
 // our board leaves our page in grains and never in one cut, and our page can be used from its first grain on
 async function leaves(page, name) {
   const pictures = [await look(page)], flies = () => page.evaluate(() => Boolean(document.querySelector("#load canvas")));
-  for (let i = 0; i < 300 && !(await page.evaluate(() => window.heard || window.left || document.querySelector("#load.whole"))); i++) await page.evaluate(() => tick());
+  for (let i = 0; i < 300 && !(await page.evaluate(() => window.grainsHeard || window.grainsLeft || document.querySelector("#load.whole"))); i++) await page.evaluate(() => tick());
   pictures.push(await look(page));
-  await page.evaluate(() => window.heard?.());
-  await page.waitForFunction(() => window.left, null, { timeout: 20000 }).catch(() => fault(`${name} opens without grains`));
+  await page.evaluate(() => window.grainsHeard?.());
+  await page.waitForFunction(() => window.grainsLeft, null, { timeout: 20000 }).catch(() => fault(`${name} opens without grains`));
   pictures.push(await look(page));
   for (let i = 0; i < 90 && await flies(); i++) {
     await page.evaluate(() => tick());
@@ -368,7 +368,7 @@ for (const [size, width, height, wait] of [["wide", 800, 500, 900], ["phone", 39
   await page.evaluate((wait) => (performance.now = () => window.seen + wait), wait);
   go();
   await at("100");
-  const opens = await page.waitForFunction(() => window.left, null, { timeout: quick ? 20000 : 500 }).catch(() => null);
+  const opens = await page.waitForFunction(() => window.grainsLeft, null, { timeout: quick ? 20000 : 500 }).catch(() => null);
   if (quick !== Boolean(opens)) fault(`${name} ${opens ? "opens before our grains lie" : "stays shut"}`);
   await page.evaluate(() => delete performance.now);
   await leaves(page, name);
