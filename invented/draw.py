@@ -320,6 +320,13 @@ def twin(p, f):
     return bits == bits[::-1]
 
 
+def rests(p, side):
+    """whether each bit of a side stays on a wire's level at rest, so nobody sees which clock edge it goes with"""
+    level = "1" if p["rest"] == "high" else "0"
+    return p["code"] == "clock" and all(
+        f == "check" or constant(p, f) is not None and set(f"{constant(p, f):0{f[1]}b}") == {level} for f in p[side])
+
+
 def spoil(p, role, d):
     """a copy with one wrong detail in what a model sends, returns its name too"""
     q = copy.deepcopy(p)
@@ -329,7 +336,7 @@ def spoil(p, role, d):
     ways = ["order"] if any(f != "check" and f[1] > 1 and not twin(p, f) for f in p[side]) else []
     if "check" in p[side]:
         ways += ["check"] * 3
-    if any(f != "check" and f[3][:1] == "=" and f[3][1:].isdigit() for f in p[side]):
+    if any(f != "check" and constant(p, f) is not None for f in p[side]):
         ways += ["constant"] * 2
     if "parity" in p:
         ways += ["parity"]
@@ -337,7 +344,7 @@ def spoil(p, role, d):
         ways += ["rate"]
     # a bit which stands from before a first edge until after a second one suits both
     suits = "second" if role == "device" else "first" if not p["reply"] else None
-    if code not in ("uart", "plain") and p["kind"] != [suits]:
+    if code not in ("uart", "plain") and p["kind"] != [suits] and not rests(p, side):
         ways += ["code"] * 2
     if len(p.get("lead", "")) > 1:
         ways += ["lead"]
@@ -352,9 +359,9 @@ def spoil(p, role, d):
         k = d.pick("init", "xor", "poly") if "poly" in p["check"] else "xor"
         q["check"][k] ^= 2 if k == "poly" else 1 << d.below(p["check"]["bits"])
     elif way == "constant":
-        i = d.pick(*[i for i, f in enumerate(p[side]) if f != "check" and f[3][:1] == "=" and f[3][1:].isdigit()])
+        i = d.pick(*[i for i, f in enumerate(p[side]) if f != "check" and constant(p, f) is not None])
         f = p[side][i]
-        q[side][i] = (*f[:3], f"={int(f[3][1:]) ^ 1 << d.below(f[1])}")
+        q[side][i] = (*f[:3], f"={constant(p, f) ^ 1 << d.below(f[1])}")
     elif way == "parity":
         q["parity"] = "odd" if p["parity"] == "even" else "even"
     elif way == "rate":
