@@ -21,6 +21,7 @@ from rule import Unknown
 from sheet import Sheet
 
 LONG = 600              # seconds a learner may take
+FAST = 100_000          # bits in a second of a slowest protocol our Verilog plays, as others take it many minutes
 
 
 def torn(lines, rnd):
@@ -73,8 +74,10 @@ def paired(true, learned, scale, rnd):
 
 
 def one(seed, i, way):
-    name = f"{seed}/{i}"
-    text, rnd = draw.text(draw.draw(seed, i)), random.Random(f"{name}/{way}")
+    name, drawn = f"{seed}/{i}", draw.draw(seed, i)
+    if way == "chip" and drawn["rate"] < FAST:
+        return None
+    text, rnd = draw.text(drawn), random.Random(f"{name}/{way}")
     side = talk.Side(text, name)
     side.all()
     lines = run.recorded(side, name)[0] if way == "chip" else talk.record(side, name)

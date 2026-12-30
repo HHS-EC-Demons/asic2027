@@ -1,7 +1,7 @@
 // our learner of learn/learn.py and its copy for our page get equal recordings, and have to write equal texts or give up for one reason
 //   node web/test/learn.mjs paper pupil 300 1/4 [2]   recordings of 300 protocols drawn with seed pupil, a first of four parts [two at once]
 //   node web/test/learn.mjs table part*.json          counts of all parts, fails if any differ
-// paper stands for recordings of a model, torn for such with faults, and chip for our Verilog, which needs learn/build.sh
+// paper stands for recordings of a model, torn for such with faults, and chip for our Verilog, which needs learn/build.sh and leaves out slow protocols
 import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
@@ -68,7 +68,7 @@ function work({ seed, way }) {
     python.stdin.write(`${i}\n`);
     const { value, done } = await lines.next();
     if (done) throw new Error(`python stopped at ${seed}/${i}`);
-    parentPort.postMessage(compared(JSON.parse(value)));
+    parentPort.postMessage(value === "null" ? null : compared(JSON.parse(value)));
   });
 }
 
@@ -78,8 +78,8 @@ async function play(way, seed, count, share = "1/1", runs = availableParallelism
   await Promise.all(Array.from({ length: Math.min(runs, all) }, () => new Promise((done, fail) => {
     const worker = new Worker(new URL(import.meta.url), { workerData: { seed, way } }), next = () => worker.postMessage(left.shift() ?? null);
     worker.on("message", (row) => {
-      rows.push(row);
-      if (row.differ) console.log(`${row.name} differs\npython says\n${row.differ.python}\nour page says\n${row.differ.ours}\n`);
+      if (row) rows.push(row);
+      if (row?.differ) console.log(`${row.name} differs\npython says\n${row.differ.python}\nour page says\n${row.differ.ours}\n`);
       if (rows.length % 50 === 0) console.log(`${rows.length} of ${all}`);
       next();
     });
