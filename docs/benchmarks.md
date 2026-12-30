@@ -34,8 +34,8 @@ Ours is ahead in 15 benchmarks, another design is ahead in 8, 5 are level and 5 
 | reload time | 203 us, 46 instructions come from a host at 7.5 Mbit/s and start | none published |  |
 | programs at once | [14](../src/top.v), threads on one shared pipeline | 14, threads on one shared pipeline, [Moirai][13] | same |
 | programs | [165](../programs), programs | 345, programs, [Loom][14] | theirs |
-| first run | [13 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52057428225), unfamiliar protocols before any test had run | 24 of 24, invented exchanges, [protocol-emulator][15] on an FPGA | counted apart |
-| last run | [33 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52068053287), unfamiliar protocols after repairs | 48 of 48, 16 known and 32 invented, [Lyrebird][12] in simulation | counted apart |
+| first run | [13 of 33](../docs/unseen.csv), first programs of unfamiliar protocols which needed no repair, while 16 did and 4 only failed in a wrong test | 24 of 24, invented exchanges, [protocol-emulator][15] on an FPGA | counted apart |
+| last run | [33 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52546938012), unfamiliar protocols after repairs on finished gates | 48 of 48, 16 known and 32 invented, [Lyrebird][12] in simulation | counted apart |
 | decoders | [123 of 123](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52618907139), protocol decoders of sigrok's library, each reads pins of our chip and says what our tests expect | 82 of 82, protocols of sigrok's library in an order drawn by a public number after its chip was final, each also while a debugger halts it, [Fermata][16] in simulation | counted apart |
 | naming | [8475 of 8640](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52438548801), made traffic of nine protocols drawn by a public lottery after our program was final, named by our chip alone, while 164 got no name and 1 got a wrong one | 400 of 400, random line codes named by a PC, [Tessera][17] in simulation | counted apart |
 | hidden recordings | [169 of 308](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52463446788), recordings by 81 strangers with protocol, wires and rate hidden, played once after this program was final, while 131 got no name and 8 got a wrong one, and on 320 others it was tuned on 212 are right and 0 wrong | none published |  |
@@ -75,7 +75,7 @@ Two teams measured different things in these benchmarks, so neither is ahead.
 | --- | --- | --- |
 | naming | our chip names a protocol, each wire and a rate alone, on wires in an unknown order | a PC finds a random line code and a rate in what a chip recorded after a hint with a first byte |
 | recordings | 2 to 6 s of each recording go into our chip unchanged, and our chip only listens | 250 ms of a uart and shortened silences go in, and a chip also answers as a device |
-| first run | 33 protocols without a program of ours, counted before any test had run, and 20 had a mistake in a program or in a test of ours | 24 exchanges written with a simulator at hand, counted at a first run on a board |
+| first run | 33 protocols without a program of ours, counted by whether a first program changed after its first test | 24 exchanges written with a simulator at hand, counted at a first run on a board |
 | last run | 33 protocols without a program of ours | 16 known protocols and 32 invented ones |
 | decoders | every protocol decoder of one version of this library, while 33 of these protocols got a program after our source was frozen | a list of 82 protocols, each drawn, programmed and read after its chip was final |
 <!-- end apart -->

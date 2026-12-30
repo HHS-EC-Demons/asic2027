@@ -224,14 +224,14 @@ program memory,Lyrebird,512 instructions,two engines of 256,,,,,https://github.c
 program memory,RP2040 PIO,64 instructions,two blocks of 32,data sheet,,,,https://datasheets.raspberrypi.com/rp2040/rp2040-datasheet.pdf
 program memory,RP2350 PIO,96 instructions,three blocks of 32,data sheet,,,,https://datasheets.raspberrypi.com/rp2350/rp2350-datasheet.pdf
 program memory,AM335x PRU,4096 instructions,two cores with 8 KB each,data sheet,,,,https://www.ti.com/lit/ds/symlink/am3358.pdf
-first run,asic2027,13 of 33,unfamiliar protocols before any test had run,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52057428225
+first run,asic2027,13 of 33,"first programs of unfamiliar protocols which needed no repair, while 16 did and 4 only failed in a wrong test",simulation,,,,docs/unseen.csv
 first run,Vernier 64,38 of 45,first run on its board and 6 of 7 misses were faults of a test,FPGA,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/docs/results.md
 first run,Lyrebird,15 of 16,known protocols with hidden tests,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/README.md
 first run,Lyrebird,23 of 32,invented protocols and all 9 misses were one fault of its bench,simulation,,,,https://github.com/xiuruichen/Jane-Street-ASIC/blob/35287f643e61b79da04d1d344a04d5824e673b2c/README.md
 first run,protocol-emulator,11 of 14,on one build of its board,FPGA,,,,https://github.com/MarcosAsh/protocol-emulator/blob/7cba4d36e0e73b7f309a75f43bc9c4984e66ebc3/README.md
 first run,protocol-emulator,24 of 24,invented exchanges,FPGA,,,,https://github.com/MarcosAsh/protocol-emulator/blob/7cba4d36e0e73b7f309a75f43bc9c4984e66ebc3/README.md
 first run,Four harts,11 of 12,invented protocols,simulation,,,,https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/docs/flexibility.md
-last run,asic2027,33 of 33,unfamiliar protocols after repairs,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52068053287
+last run,asic2027,33 of 33,unfamiliar protocols after repairs on finished gates,simulation,,,,https://github.com/HHS-EC-Demons/asic2027/actions/runs/52546938012
 last run,Vernier 64,45 of 45,every pin protocol of sigrok it had no program for,FPGA,,,,https://github.com/conboy/vernier/blob/d7c40385cd167aea939496867296b108e9ceaa6a/docs/results.md
 last run,Chameleon,37 of 37,a sealed list,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/prereg.md
 last run,Chameleon,927 of 1000,random codes on one wire and a compiler refused 73,simulation,,,,https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/README.md
