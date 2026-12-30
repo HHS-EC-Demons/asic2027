@@ -4,6 +4,7 @@
 .equ LONG 60000         # 1 ms
 .equ MID 50600          # 843 us after a mark, next mark is on for a 0 and not yet for a 1
 .equ LIMIT 65000        # 1083 us
+.equ PAST 30000         # 500 us, from a last sample of a leader into its silence
 
         wire in=ui0 ck=ui0
         mov h, idle
@@ -17,7 +18,7 @@ idle:   mode inv_ck             # ck is high during a mark
         mov x, io
         beq x, 0b1101, again
         bne x, 0b1111, idle
-        mov p, 30000
+        mov p, PAST
         do 1 { p: }
         mov p, MID
         mov q, LIMIT
