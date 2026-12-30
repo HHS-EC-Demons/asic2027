@@ -465,10 +465,17 @@ def forward(side, more):
     side.base += more
 
 
-def build(ask, say, span, low, step, odd, check, more):
-    look, reads, echo = [], None, None
-    if say:
-        look, reads, echo = answered(ask, say, low, step, span)
+def build(ask, say, span, low, step, odd, check, more, apart=False):
+    look, reads, echo = answered(ask, say, low, step, span, apart) if say else ([], None, None)
+    if any(x.two for x in look) and not apart:
+        try:
+            return built(ask, say, span, low, step, odd, check, more, look, reads, echo)
+        except Unknown:
+            return build(ask, say, span, low, step, odd, check, more, True)
+    return built(ask, say, span, low, step, odd, check, more, look, reads, echo)
+
+
+def built(ask, say, span, low, step, odd, check, more, look, reads, echo):
     weights, k = [None, None], 1
     sums = check if check and not isinstance(check, Crc) else None
     if sums:
@@ -570,11 +577,11 @@ def line(check, init, low):
     return f"{check.kind} {check.bits}" + (f" init {init:#x}" if init else "") + (" negate" if check.minus else "")
 
 
-def answered(ask, say, low, step, span):
+def answered(ask, say, low, step, span, apart=False):
     """how an answer follows from its request"""
     look, dark, _ = links(ask, say, low)
     solid = set(range(span.a, span.b)) if span else set()
-    dark = added(ask, say, low, look, dark, solid) if dark else []
+    dark = added(ask, say, low, look, dark, solid, apart) if dark else []
     echo = None
     if say.each:
         echo = echoed(ask, say, low)
