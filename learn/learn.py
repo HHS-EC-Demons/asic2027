@@ -96,15 +96,26 @@ def with_clock(roles):
     def tries():
         for one in found.forms(1):
             lines = [x.format(after=after) for x in one.lines()]
-            if len(roles.data) == 2 and one.reply and after and one.odd is None and ends == {str(1 - talk.rest)}:
-                yield fitted(lambda high: written(out + held(one.lines(), min(after, 4), after, 1 - talk.rest), high), found.heard)
+            if len(roles.data) == 2 and one.reply and after and one.odd is None:
+                more = min(after, 4) * (len(ends) == 1)
+                for early in dict.fromkeys((min(after - more, 4) * ("check" not in one.reply), 0)):
+                    if more or early:
+                        yield fitted(lambda high: written(out + held(one.lines(), more, early, after, max(ends)), high), found.heard)
             yield fitted(lambda high: written(out + lines, high), found.heard)
     return first_taken(tries(), highest("\n".join(found.lines())))[0]
 
 
-def held(lines, more, after, level):
-    """a request which says its last bit `more` times again, as our chip would put its wire to rest and some of these may belong to a frame"""
-    return [x.format(after=after - more) + f" fix0:{more}={level * ((1 << more) - 1)}" * x.startswith("send") for x in lines]
+def held(lines, more, early, after, level):
+    """a request with its last level `more` bits longer and an answer with ones `early` bits before, as some of these may belong to a frame"""
+    out = []
+    for x in lines:
+        x = x.format(after=after - more - early)
+        if x.startswith("send") and more:
+            x += f" fix0:{more}={int(level) * ((1 << more) - 1)}"
+        if x.startswith("reply") and early:
+            x = re.sub(r"after \d+", rf"\g<0> ones:{early}={(1 << early) - 1}", x)
+        out.append(x)
+    return out
 
 
 def likelier(rank, found, _, late, quiet, behind, _ends, other, alone, *_more):
