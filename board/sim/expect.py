@@ -18,6 +18,7 @@ usage expect.py part parts out.csv
 import collections
 import csv
 import functools
+import itertools
 import math
 import multiprocessing
 import os
@@ -351,13 +352,13 @@ def whole(part, parts, pins):
     return int(not good and pins != "chance")
 
 
-def as_heard(case, heard, late, pins):
+def as_heard(case, heard, late, pins, other=()):
     """levels as a board heard these and behind its last one as sent, and whether it heard all
 
     clocks of our player count from there on, and our recorder began so many clocks sooner
     """
     first = lottery.rest(case)
-    ours, theirs = lottery.edges(lottery.sent(case, pins, 9999), first), lottery.edges(heard, first)
+    ours, theirs = lottery.edges(lottery.sent(case, pins, 9999, other), first), lottery.edges(heard, first)
     near = {(wire, v, t + late + d) for wire, one in enumerate(ours) for t, v in one for d in (-1, 0, 1)}
     assert 2 * sum((wire, v, t) in near for wire, two in enumerate(theirs) for t, v in two) > len(heard), "these are other levels"
     moves, every = collections.defaultdict(int), True
@@ -436,10 +437,10 @@ def besides(task):
     some, said = task
     crowd, late = collections.Counter(), collections.Counter()
     for case in lottery.made([row for row in some if key(row) in said]):
-        *told, heard = said[key(case.row)]
+        *told, heard, _ = said[key(case.row)]
         same = told == [case.row[k] for k in ("verdict", "words", "told")]
         crowd["both at once" if lottery.crowded(case) else "never at once", "equal" if same else "different"] += 1
-        first, heard = lottery.rest(case), [(int(t), int(v, 16)) for t, v in zip(*[iter(heard.split())] * 2)]
+        first = lottery.rest(case)
         ours, theirs = lottery.edges(lottery.sent(case, "11/11", 9999), first), lottery.edges(heard, first)
         begin = next((theirs[w][0][0] - ours[w][0][0] for w in case.order[2:] if len(theirs[w]) > 1), None)
         for place, wire in enumerate(case.order[:2]) if begin is not None else ():
@@ -452,19 +453,25 @@ def besides(task):
     return crowd, late
 
 
-def beside(path):
-    """tables of all this for one log"""
-    waves, crowd, late = collections.defaultdict(list), collections.Counter(), collections.Counter()
-    for row in lottery.rows(checks.asset("lottery.csv").decode()):
-        waves[row["kind"], row["seed"]].append(row)
+def answers(path):
+    """verdict, count of words and their hash for each device in one log, levels it wrote down, and delays which fit all it recorded"""
+    said = {}
     with open(path) as f:
-        said = {}
         for line in f:
             if m := re.search(SAID, line):
-                *now, a, b, c = m.groups()
-                said[tuple(now)] = a, b, c, ""
+                *now, a, b, c, pins = m.groups()
+                said[tuple(now)] = a, b, c, [], pins
             elif "[lottery] other levels " in line or " levels here " in line:
-                said[tuple(now)] = *said[tuple(now)][:3], line.split(" levels ")[-1].removeprefix("here ")
+                heard = line.split(" levels ")[-1].removeprefix("here ").split()
+                said[tuple(now)][3].extend((int(t), int(v, 16)) for t, v in zip(*[iter(heard)] * 2))
+    return said
+
+
+def beside(path):
+    """tables of all this for one log"""
+    waves, crowd, late, said = collections.defaultdict(list), collections.Counter(), collections.Counter(), answers(path)
+    for row in lottery.rows(checks.asset("lottery.csv").decode()):
+        waves[row["kind"], row["seed"]].append(row)
     with multiprocessing.Pool(os.cpu_count()) as pool:
         for one, two in pool.imap_unordered(besides, [(some, {key(r): said[key(r)] for r in some if key(r) in said}) for some in waves.values()]):
             crowd += one
@@ -475,42 +482,65 @@ def beside(path):
         print(f"pin {place} {edge} {near},", ", ".join(f"{late[place, edge, near, d]:,} times {d} clocks" for d in range(-1, 4) if late[place, edge, near, d]))
 
 
-SAID = r"\[lottery\] (\w+) (\d+) (rest|mid traffic) (\w+) \w{6} (right|no name|wrong) \S+ (\d+) (\w{6}) (?:equal|different) "
+SAID = r"\[lottery\] (\w+) (\d+) (rest|mid traffic) (\w+) \w{6} (right|no name|wrong) \S+ (\d+) (\w{6}) (?:equal|different) (\S+)"
+# run 4 heard so large a part of these edges on another clock than a lone one, both real pins move on one clock there, and hardly any others
+SEEN = {"pin 1 fall with an equal one": 0.82, "pin 0 fall with an equal one": 0.71, "pin 1 rise against another one": 0.39}
 ASIDE = 600                     # plays of one device with other delays
+KEPT = 470                      # changes of each device which our bridge gave back, up to 3 more
+
+
+def kinds(case):
+    """edges of both real pins on one clock, as clock and place, by place, by rise or fall and by what our other pin does"""
+    pairs, out = set(lottery.crowded(case)), collections.defaultdict(set)
+    for clock, now in lottery.sent(case, "00/00", 9999):
+        for place in (0, 1) if clock in pairs else ():
+            up, other = now >> case.order[place] & 1, now >> case.order[1 - place] & 1
+            out[f"pin {place} {'rise' if up else 'fall'} {'with an equal one' if up == other else 'against another one'}"].add((clock, place))
+    return out
 
 
 def aside(task):
-    """edges of both real pins on one clock which need another delay for an answer of a board, first one alone and then some by chance"""
-    row, want = task
-    case, r = lottery.made([row])[0], random.Random(f"{row}")
+    """edges of both real pins on one clock which need another delay for an answer of a board, behind all levels which it recorded
+
+    first none, then all of one, two or three kinds which moved on this board, then one of these alone, some of these by chance, and at last any
+    """
+    row, want, heard, fits = task
+    case, r, pins = lottery.made([row])[0], random.Random(f"{row}"), lottery.PINS[0]
     if not board.late:
-        board.late = aligned(brief(), lottery.PINS[0])[1]
-    pairs = lottery.crowded(case)
-    edges = [(clock, place) for clock in pairs for place in (0, 1)]
-    for n in range(ASIDE):
-        other = {edges[n]} if n < len(edges) else {e for e in edges if r.random() < (n % 4 + 1) / 6}
-        board.port.own = [(0, lottery.rest(case))] + [(t - board.late, v) for t, v in lottery.sent(case, lottery.PINS[0], 9999, other)]
-        got = lottery.answer(case, board.play(case, own=True))
+        board.recorder, board.late = aligned(brief(), pins)
+    if fits in lottery.PINS:        # then our log has no levels
+        heard = [(t + board.recorder, v) for t, v in lottery.sent(case, fits, 9999)[:KEPT]]
+    last = heard[-1][0] - board.recorder
+    some = {k: {e for e in v if e[0] > last} for k, v in kinds(case).items()}
+    likely, edges = {e: SEEN[k] for k, v in some.items() if k in SEEN for e in v}, sorted(set().union(*some.values()))
+    tries = [("levels it heard", set())]
+    tries += [(" and ".join(names), set().union(*(some.get(k, ()) for k in names))) for n in (1, 2, 3) for names in itertools.combinations(SEEN, n)]
+    tries += [("one alone", {e}) for e in sorted(likely)]
+    tries += [("some by chance", {e for e, p in sorted(likely.items()) if r.random() < p}) for _ in range(ASIDE // 2)]
+    tries += [("any one alone", {e}) for e in edges if e not in likely]
+    tries += [("any by chance", {e for e in edges if r.random() < (n % 4 + 1) / 6}) for n in range(ASIDE // 2)]
+    for n, (what, other) in enumerate(tries):
+        got = lottery.answer(case, own(case, as_heard(case, heard, board.recorder, pins, other)[0], board.late)[0])
         if [got[k] for k in ("verdict", "words", "told")] == want:
-            return row, want, len(pairs), len(other), n + 1
-    return row, want, len(pairs), 0, ASIDE
+            break
+    else:
+        what, other = "", ()
+    return row, want, len(lottery.crowded(case)), len(heard), what, len(other), n + 1
 
 
 def crowd(path):
-    """each answer of a board which our simulation with delays of a lone edge does not give, and whether crowded edges alone explain it"""
-    rows = {key(r): r for r in lottery.rows(checks.asset("lottery.csv").decode())}
-    with open(path) as f:
-        said = re.findall(SAID, f.read())
-    odd = [(rows[tuple(k)], want) for *k, a, b, c in said for want in [[a, b, c]] if want != [rows[tuple(k)][v] for v in ("verdict", "words", "told")]]
+    """each answer of a board which our simulation with delays of a lone edge does not give, and which crowded edges explain it"""
+    rows, said = {key(r): r for r in lottery.rows(checks.asset("lottery.csv").decode())}, answers(path)
+    odd = [(rows[k], want, *more) for k, (*want, a, b) in said.items() for more in [(a, b)] if want != [rows[k][v] for v in ("verdict", "words", "told")]]
     print(f"{len(said) - len(odd):,} of {len(said):,} answers are equal with delays of a lone edge, {lottery.PINS[0]}")
-    missing = 0
+    count = collections.Counter()
     with multiprocessing.Pool(os.cpu_count(), start) as pool:
-        for row, want, pairs, moved, plays in pool.imap_unordered(aside, odd):
-            missing += not moved
-            print(*key(row), "| board", *want, "| simulation", row["verdict"], row["words"], row["told"], "|", pairs, "clocks with an edge on both pins,",
-                  f"equal after {plays} plays with another delay for {moved} edges" if moved else f"not equal in {plays} plays", flush=True)
-    print(f"crowded edges alone explain {len(odd) - missing} of {len(odd)}")
-    return int(missing > 0)
+        for row, want, pairs, heard, what, moved, plays in pool.imap_unordered(aside, odd):
+            count["none" if not what else "any" if what.startswith("any") else "seen"] += 1
+            print(*key(row), "| board", *want, "| simulation", row["verdict"], row["words"], row["told"], "|", pairs, f"clocks with an edge on both pins, {heard} changes recorded,",
+                  f"equal in play {plays} with another delay for {moved} edges, {what}" if what else f"not equal in {plays} plays", flush=True)
+    print(f"edges which moved on this board explain {count['seen']} of {len(odd)}, any crowded edges {count['any']} more, and {count['none']} stay without a cause")
+    return int(count["none"] > 0)
 
 
 def align():
