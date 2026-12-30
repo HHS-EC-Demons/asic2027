@@ -481,8 +481,12 @@ def echoes(rows):
 
 
 def twice(one, other, level):
-    """is another way worth a try after one with a check for all that moves, both hold a way and an order of bits"""
-    (a, low), (b, turned) = one, other
+    """is another way worth a try after one with a check for all that moves, both hold a way, an order of bits and bits of an exchange
+
+    a first one has no such bits if all of these were seen"""
+    (a, low, long), (b, turned, bits) = one, other
+    if bits < long and len(a.pairs) == len(b.pairs):        # what always looks like rest may be none of its bits
+        return True
     if a is b:
         return level == SUMS and low != turned          # half of a sum may suit an order which is wrong
     return a.stuff and a.code == b.code and low == turned and len(a.lead) != len(b.lead)    # a stuffed bit looks like data behind a wrong lead
@@ -519,7 +523,8 @@ def ranked(roles, ways):
                 break
             lost, kind = 1 - moved / most, way.code[0].split()[0]
             late = few > least + (0.6 if few * (1 + bool(says)) + 8 < len(asks) else 2.1)     # sums tell news only if many frames were heard
-            if not twice(good[kind], (way, low), level) if kind in good else good and few > min(firsts) + 1:
+            long = len(asks[0]) + len(says[0]) if says else len(asks[0])
+            if not twice(good[kind], (way, low, long), level) if kind in good else good and few > min(firsts) + 1:
                 continue
             if level == TURNED:
                 one = kind, bool(says)
@@ -543,12 +548,12 @@ def ranked(roles, ways):
             proven = found.sure and found.proof > 60        # no check fits so many frames by chance
             if proven and few < least + 5 and (says or not two):
                 late = False
-            unseen = sum(len(r) - way.read(f).least for rows, some in zip((asks, says or []), sides(pairs)) for r, f in zip(rows, some))
+            unseen = [[len(r) - way.read(f).least for r, f in zip(rows, some)] for rows, some in zip((asks, says or []), sides(pairs))]
             rank = (not proven or lost > 0.1, (found.free / len(asks) + 200 * lost) / (1 + bool(says)) + 9 * (bool(says) and len({*asks, *says}) == 1),
-                    found.rank[1], bool(says), found.price, bool(way.stuff) and way.stuff[0] > MOST, unseen)
+                    found.rank[1], bool(says), found.price, bool(way.stuff) and way.stuff[0] > MOST, sum(map(sum, unseen)))
             got.append((rank, late, len(got), found, way, asks, says, pairs, few))
             if found.sure and not late and found.price < 8:     # with each bit inverted words may look better
-                good.setdefault(kind, (way, low))
+                good.setdefault(kind, (way, low, long * any(min(x, default=0) for x in unseen)))
                 firsts.append(few)
         if got:
             _, late, _, found, _, _, says, _, new = min(got)
