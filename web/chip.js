@@ -150,9 +150,15 @@ function cover() {
   const mark = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({
     transparent: true, roughness: 0.9,
     map: picture(1024, 1024, (c) => {
-      c.fillStyle = "#b9c0bd";
+      c.fillStyle = c.strokeStyle = "#b9c0bd";
       c.font = "700 110px Saira, sans-serif";
-      c.fillText("asic2027", 60, 150);
+      c.fillText("asic2027", 268, 152);
+      // our mark in one colour, as a laser would write it, web/icon.svg has all of them
+      c.translate(40, 10);
+      c.scale(6.4, 6.4);
+      c.lineWidth = 2.6;
+      c.stroke(new Path2D("M14.5 2.7Q16 1.5 17.5 2.7L29.2 11.2Q30.7 12.3 29.2 13.4L17.5 21.9Q16 23.1 14.5 21.9L2.8 13.4Q1.3 12.3 2.8 11.2z"));
+      c.fill(new Path2D("M16 7 23.2 12.3 16 17.6 8.8 12.3zM2 16.6 5 18.8V23.6L2 21.4zM6.6 20 9.6 22.2V27L6.6 24.8zM11.2 23.4 14.2 25.6V30.4L11.2 28.2zM30 16.6 27 18.8V23.6L30 21.4zM25.4 20 22.4 22.2V27L25.4 24.8zM20.8 23.4 17.8 25.6V30.4L20.8 28.2z"));
     }),
   }));
   mark.position.y = h + 0.003;
