@@ -66,6 +66,26 @@ Ours is ahead in 15 benchmarks, another design is ahead in 8, 5 are level and 5 
 [19]: https://github.com/parthDOOM/escapement/blob/2d7987a3d1c85ea2be36579b974bfd599c045d5f/docs/15-POWER.md
 <!-- end best -->
 
+## Rates beside other programs
+
+All 14 slots take turns, so a thread computes 4.7 times slower once 13 others never rest, while a burst which has started keeps its pace. [Run 52806981127](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52806981127) plays our benchmarks on a copy of our source where each free slot takes its turn as if a program computed there without rest.
+
+| benchmark | alone | beside 13 busy threads | program beside these |
+|---|---|---|---|
+| uart send | 30 Mbaud | 3.75 Mbaud | [uart_any_tx.s](../programs/uart_any_tx.s) |
+| uart receive | 12 Mbaud | 12 Mbaud | [uart_fast_rx.s](../bench/uart_fast_rx.s), from tape |
+| spi controller | 30 MHz | 30 MHz | [spi_fast.s](../bench/spi_fast.s) |
+| spi target | 18 MHz | 10 MHz | [flash_guess.s](../programs/flash_guess.s) |
+| i2c controller | 2.14 MHz | 0.741 MHz | [i2c_multi.s](../programs/i2c_multi.s) |
+| i2c target | 1.2 MHz | 0.3 MHz | [i2c_eeprom.s](../programs/i2c_eeprom.s) |
+| can | 1.25 Mbit/s | 0.25 Mbit/s | [can.s](../programs/can.s) |
+| jtag host | 20 MHz | 20 MHz | [jtag_fast.s](../bench/jtag_fast.s) |
+| jtag target | 2.5 MHz | 0.5 MHz | [jtag_tap.s](../programs/jtag_tap.s) |
+| swd host | 15 MHz | 15 MHz | [swd_fast.s](../bench/swd_fast.s) |
+| swd target | 4 MHz | 1 MHz | [swd_target.s](../programs/swd_target.s) |
+
+A program which computes ahead of its edges loses nothing, and one which answers an outside clock step by step loses most. Two rates alone come from other programs, `uart_fast.s` and `jtag_tap_fast.s`, and beside 13 busy threads `uart_fast.s` sends wrong bytes at each of its four rates from 15 to 60 Mbaud.
+
 ## Counted apart
 
 Two teams measured different things in these benchmarks, so neither is ahead.
