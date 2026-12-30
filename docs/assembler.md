@@ -153,6 +153,7 @@ Then come lines of a path which decides, so you know which instructions to move 
 - An outside clock is taken to stay high as long as low
 - A delay from memory is taken as long enough, and `pace.py` tells how many clocks it needs
 - A loop, a queue or a rival may hold a burst up for any time, so `pace.py` counts such bursts and gives them no limit
+- A claim may fail on any clock, so this count holds paths which no whole message takes, and calls `usb_fs_kbd` late even alone for one of these
 - A host takes up to 3 clocks from all threads for each word, which this count leaves out
 
 ## Traps
