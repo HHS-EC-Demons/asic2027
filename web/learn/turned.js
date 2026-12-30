@@ -302,3 +302,83 @@ function cancelled(vectors) {
   });
   return out;
 }
+
+// an xor of values of such a set, as a text of bits
+const added = (values, set, long) => values.reduce((out, v, e) => (holds(set, e) ? out ^ v : out), 0n).toString(2).padStart(long, "0");
+
+// a polynomial from frames of many lengths, all but repeated words cancel in sums of some
+//
+// a place counts from where words start, so powers go down and a polynomial comes out turned around
+function* byCount(side, step) {
+  const rows = [...new Set(side.rows)], w = side.each, lengths = sorted(new Set(rows.map((r) => r.length)));
+  for (let k = 16; k > 2; k--) {
+    for (const start of [side.base - k, side.base - k - w]) {
+      if (k % step || start < 0 || start % step) continue;
+      const heads = rows.map((r) => BigInt(`0b${r.slice(0, start) || 0}`) << BigInt(lengths.length) | 1n << BigInt(lengths.indexOf(r.length)));
+      const sets = cancelled(heads).slice(0, 12);
+      if (sets.length < 4) continue;
+      const words = rows.map((r) => range(start, r.length - k, w).map((a) => turn(r.slice(a, min(a + w, r.length)))).join(""));
+      for (const turned of [false, true]) {
+        const values = rows.map((r, e) => BigInt(`0b${turn(words[e] + (turned ? turn(r.slice(-k)) : r.slice(-k)))}`));
+        const g = common(sets.map((some) => added(values, some, 1)), k);
+        if (g) yield new Crc(number(g), turned);
+      }
+    }
+  }
+}
+
+// a polynomial with its highest power last
+const number = (g) => parseInt(turn(g.toString(2)), 2);
+
+// a polynomial from sums of frames in which all but repeated words cancel
+function* byWords(side, step) {
+  const rows = [...new Set(side.rows)], seen = new Map(), values = rows.map((r) => BigInt(`0b${r}`));
+  for (let k = 16; k > 2; k--) {
+    if (k % step) continue;
+    for (const [start, word] of shapes(side, k, step).slice(1)) {
+      if (!seen.has(start)) {
+        const sets = cancelled(rows.map((r) => BigInt(`0b${r.slice(0, start)}1`))).slice(0, 9);
+        seen.set(start, sets.map((some) => added(values, some, side.base)));
+      }
+      if (seen.get(start).length < 4) continue;
+      const swapped = seen.get(start).map((r) => swap(r, start ? [start] : [], word, k));
+      for (const turned of [false, true]) {
+        const g = common(turned ? swapped.map((r) => ending(r, k)) : swapped, k);
+        if (g) yield new Crc(g, turned);
+      }
+    }
+  }
+}
+
+// how pairs of frames of one length differ, short ones first
+function differences(side) {
+  const first = new Map(), pairs = new Set();
+  for (const r of side.rows) {
+    const other = first.get(r.length) ?? r;
+    if (other === r) first.set(r.length, r);
+    else pairs.add([...r].map((b, i) => Number(b !== other[i])).join(""));
+  }
+  return sorted(pairs, (p) => p.length);
+}
+
+// ends of fields in front of a place, with up to most cuts between bits in motion
+function* fewCuts(pairs, start, step, most) {
+  const alive = range(0, start).map((i) => pairs.some((p) => p[i] === "1")), first = alive.includes(true) ? alive.indexOf(true) : start;
+  const ends = range(first + 1, start).filter((p) => p % step === 0 && (alive[p - 1] || alive[p]));
+  for (let begin = first; begin > max(first - 4, -1); begin--) {
+    for (let n = 0; n < (begin === first ? most + 1 : 2); n++) {
+      if (begin % step || start - begin > WIDE * (n + 1)) continue;
+      for (const cuts of combinations(ends, n)) {
+        const all = sorted(new Set([begin, ...cuts, start])).filter(Boolean);
+        if (narrow(all, begin)) yield all;
+      }
+    }
+  }
+}
+
+function* some(source, n) {
+  for (const x of source) {
+    if (!n--) return;
+    yield x;
+  }
+}
