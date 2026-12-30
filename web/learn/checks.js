@@ -478,3 +478,65 @@ function shorter(ends, k, low) {
   }
   return out;
 }
+
+// finds columns in front of a place which add up to a goal
+class Few {
+  constructor(cols, most, low, step) {
+    Object.assign(this, { cols, most });
+    this.at = range(0, cols.length).filter((i) => cols[i] && i % step === (low ? 0 : step - 1));
+    [this.ones, this.twos] = [new Map(), new Map()]; // a sum, and columns of it, one with an early last column if there are more
+    [this.lines, this.sizes] = [[], []]; // highest bit, a sum of columns and which these are, and how many lines each prefix has
+    this.at.forEach((i, n) => {
+      this.sizes.push(this.lines.length);
+      let v = cols[i], who = 1n << BigInt(n);
+      for (const [top, x, y] of this.lines) if (v & top) [v, who] = [v ^ x, who ^ y];
+      if (v) this.lines.push([v & -v, v, who]);
+      for (const j of this.at.slice(0, n)) {
+        const both = cols[i] ^ cols[j];
+        if (!this.twos.has(both)) this.twos.set(both, [j, i]);
+      }
+      if (!this.ones.has(cols[i])) this.ones.set(cols[i], i);
+    });
+    this.sizes.push(this.lines.length);
+  }
+
+  // columns which are alike tell nothing apart, returns up to 8 ways to pick these
+  others(places, start) {
+    let out = [[]];
+    for (const p of places) {
+      const alike = [p, ...this.at.filter((i) => i < start && i !== p && this.cols[i] === this.cols[p])];
+      out = out.flatMap((o) => alike.map((i) => [...o, i])).slice(0, 8);
+    }
+    return out;
+  }
+
+  upto(start, goal, deep) {
+    if (goal === 0n) return [];
+    const { ones, twos, cols } = this, pair = (sum) => {
+      const two = twos.get(sum);
+      return two && two[1] < start ? two : null; // others come too late
+    };
+    if (ones.get(goal) < start) return [ones.get(goal)];
+    if (pair(goal)) return pair(goal);
+    let n = 0;
+    for (const i of this.at) {
+      if (i >= start) break;
+      n++;
+      const got = pair(goal ^ cols[i]);
+      if (got && !got.includes(i)) return [...got, i];
+    }
+    if (n <= this.most) { // more frames than columns, so only one sum can fit
+      let who = 0n;
+      for (const [top, x, y] of this.lines.slice(0, this.sizes[n])) if (goal & top) [goal, who] = [goal ^ x, who ^ y];
+      return goal ? null : this.at.filter((_, i) => i < n && who >> BigInt(i) & 1n);
+    }
+    if (deep) {
+      for (const [v, two] of twos) {
+        if (two[1] >= start) continue;
+        const got = pair(goal ^ v);
+        if (got && !got.some((i) => two.includes(i))) return [...got, ...two];
+      }
+    }
+    return null;
+  }
+}
