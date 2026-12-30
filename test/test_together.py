@@ -165,7 +165,7 @@ class Talks:
             self.did("ps/2 bytes", 3)
 
     async def swd(self):
-        r, p = random.Random(6), swd.Probe(Seat(self.b, {swd.CLK: 4, swd.DIO: 5}), 1)
+        r, p = random.Random(6), swd.Probe(Seat(self.b, {swd.CLK: 4, swd.DIO: 5}), 0.8)
         await p.switch()
         assert await p.get(0, 0) == (1, 0x2BA01477)
         while self.more():
@@ -177,7 +177,7 @@ class Talks:
 
     async def jtag(self):
         r = random.Random(7)
-        j = jtag.Controller(Seat(self.b, {jtag.TMS: 6, jtag.TDI: 7, jtag.TDO: UO + 4, jtag.TCK: UI + 4}), 1)
+        j = jtag.Controller(Seat(self.b, {jtag.TMS: 6, jtag.TDI: 7, jtag.TDO: UO + 4, jtag.TCK: UI + 4}), 0.5)
         await j.reset()
         assert await j.dr(0, 32) == 0x4BA09477
         old = None
