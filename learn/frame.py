@@ -76,6 +76,20 @@ class Found:
         out.send = [*self.send[:n], Item("place", PLACES), Item("any", self.send[n].bits - PLACES), *self.send[n + 1:]]
         return out
 
+    def once(self):
+        """a copy with a word of an answer said as repeated once, as our compiler gives such words a thread, None if there is none"""
+        fields = [i for i in self.reply if i != "check"]
+        word = next((i for i in fields if i.name == "got"), None)
+        if word is None or any(i.times for i in fields):
+            return None
+        out = copy(self)
+        out.reply = [Item(i.name, i.bits, "*1", src=i.src) if i is word else i for i in self.reply]
+        return out
+
+    def forms(self, step):
+        """ways to write all this, shortest first"""
+        return [x for x in (self, self.shorter(step), self.sooner(step), self.once()) if x]
+
     def lines(self):
         out = [f"order   {'low' if self.low else 'high'}"]
         if self.odd is not None:
