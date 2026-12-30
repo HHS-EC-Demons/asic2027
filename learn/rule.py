@@ -286,3 +286,80 @@ def added(ask, say, low, out, dark, solid):
         owner = {i: j for i, j in owner.items() if i not in inside}
         dark = [i for i in dark if i not in inside]
     return left
+
+
+class Reads:
+    """words of an answer which come from memory"""
+
+    def __init__(self, to, bits, times, at, size, hits):
+        self.to, self.bits, self.times = to, bits, times        # first bit in a head, bits of a word, words in a head
+        self.at, self.size, self.hits = at, size, hits          # which bits of a request tell a place
+
+
+def walk(places, words, w):
+    """how many bits of these words were heard twice, or -1 if a place holds two different words"""
+    memory, hits = {}, 0
+    parts = [(0, min(w, 16))] + ([(16, w - 16)] if w > 16 else [])
+    for p, row in zip(places, words):
+        for x in row:
+            for shift, n in parts:
+                v = x >> shift & (1 << n) - 1
+                have, m = memory.get(p & 63, (0, 0))
+                both = m & (1 << n) - 1
+                if (have ^ v) & both:
+                    return -1
+                hits += bin(both).count("1")
+                memory[p & 63] = have | v, m | (1 << n) - 1
+                p += 1
+    return hits
+
+
+def suits(side, x, y, w):
+    """may words of w bits stand from x to y"""
+    ends = {*range(x, y + 1, w)}
+    return side.may is None or ends <= side.may and all(p in ends for p in side.must if x < p < y)
+
+
+def recalled(ask, say, low, dark, more, step):
+    """a place in a request with which words of an answer go, `more` if repeated words come from memory too"""
+    moves = [c not in (0, (1 << len(ask.rows)) - 1) for c in columns(ask.rows, ask.head)]
+    shapes = []                         # first bit, bits of a word, words in a head
+    if more:
+        w = say.each
+        a = min(dark, default=say.head)
+        n = (say.head - a + w - 1) // w
+        if say.head - n * w >= 0:
+            shapes.append((say.head - n * w, w, n))
+    else:
+        a, b = min(dark), max(dark) + 1
+        for over in range(5):           # a bit of a word may be constant or a copy by chance
+            for x in range(a, a - over - 1, -1):
+                y = b + over - a + x
+                if x >= 0 and y <= say.head and (y - x) % step == 0:
+                    shapes += [(x, w, (y - x) // w) for w in range(step, WIDE + 1, step) if (y - x) % w == 0 and suits(say, x, y, w)]
+    ways = []                           # rows with one place agree in all of these bits
+    held = ["".join(row[i] for i in dark) for row in say.rows]
+    asks = [number(q[:ask.head], low) for q in ask.rows]
+    for size in range(PLACES, 0, -1):
+        mask = (1 << size) - 1
+        for at in range(ask.head - size + 1):
+            if all(moves[at:at + size]) and (ask.may is None or (at if low else at + size) in ask.may):
+                shift = at if low else ask.head - at - size
+                places = [q >> shift & mask for q in asks]
+                first = {}
+                if all(first.setdefault(p, h) == h for p, h in zip(places, held)):
+                    ways.append((size, at, places))
+    best = None
+    for to, w, n in shapes:
+        words = []
+        for e, row in enumerate(say.rows):
+            got = [row[i:i + w] for i in range(to, to + n * w, w)] + (say.words(e) if more else [])
+            words.append([number(x, low) for x in got])
+        over = max(say.head - to if more else n * w - len(dark), 0)
+        for size, at, places in ways:
+            hits = walk(places, words, w)
+            if hits > 8 and (best is None or (-over, hits) > best[0]):
+                best = (-over, hits), Reads(to, w, n, at, size, hits)
+    if not best:
+        raise Unknown("an answer holds bits which follow from no part of its request")
+    return best[1]
