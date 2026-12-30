@@ -370,12 +370,22 @@ def by_stuffing(talk, frames, every, order):
 
 def news(asks, says):
     """how many bits of an exchange are new, sums of others tell the rest if enough frames were heard"""
-    every, free, more = (1 << len(asks)) - 1, [], 0
-    for rows in (asks, says or []):
-        if rows:
-            n = min(map(len, rows))
-            free += [c for c in columns(rows, n) if c not in (0, every)]
+    both, more = [asks] + ([says] if says else []), 0
+    least = [min(map(len, rows)) for rows in both]
+    for rows, n in zip(both, least):
+        if rows is asks or not returned(asks, rows, n):
             more += sum(map(len, rows)) / len(rows) - n
+    new = rank(both, least) + more
+    if more:                            # a crc suits frames with zeros behind all the same
+        new = min(new, rank(both, [max(map(len, rows)) for rows in both]))
+    return new
+
+
+def rank(both, sizes):
+    """how many of the first bits of requests and answers follow from no others"""
+    every, free = (1 << len(both[0])) - 1, []
+    for rows, n in zip(both, sizes):
+        free += [c for c in columns([r.ljust(n, "0") for r in rows], n) if c not in (0, every)]
     basis = [every]
     for c in free:
         for x in basis:
@@ -383,8 +393,30 @@ def news(asks, says):
         if c:
             basis.append(c)
     new = len(basis) - 1
-    unsure = min(max(new + 8 - len(asks), 0) / 7, 1)        # as many as frames, so there may be more
-    return new + unsure * (len(free) - new) + more
+    unsure = min(max(new + 8 - len(both[0]), 0) / 7, 1)     # as many as frames, so there may be more
+    return new + unsure * (len(free) - new)
+
+
+def returned(asks, says, n):
+    """do words of a request come back in an answer behind its first n bits, as some bits then differ in one way at each place"""
+    most = max(map(len, says))
+    if most == n:
+        return False
+    long = max(map(len, asks))
+    qs, cs = columns([r.ljust(long, "0") for r in asks], long), columns([r.ljust(most, "0") for r in says], most)
+    here = {}
+    for i in range(n, most):            # exchanges with a bit at this place, if there are some and not all of these are alike
+        some = sum((len(a) > i) << e for e, a in enumerate(says))
+        if some.bit_count() > 11 and cs[i] & some not in (0, some):
+            here[i] = some
+    for shift in range(-24, 41):
+        same = 0
+        for i, some in here.items():
+            if 0 <= i + shift < long:
+                same += (cs[i] ^ qs[i + shift]) & some in (0, some)
+        if same > 2:
+            return True
+    return False
 
 
 def alike(asks, says):
