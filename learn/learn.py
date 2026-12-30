@@ -143,8 +143,9 @@ def moves(frames):
 class Try:
     """one way to read all frames, `read` turns one into bits behind a lead"""
 
-    def __init__(self, code, step, frames, pairs, lead, read, fill="0", stuff=None):
+    def __init__(self, code, step, frames, pairs, lead, read, fill="0", stuff=None, order=0):
         self.code, self.step, self.frames, self.lead = code, step, frames, lead
+        self.order = order              # likely ways have a small one
         self.read, self.fill = read, fill
         self.pairs = pairs = [(q, a) for q, a in pairs if read(q) and (a is None or read(a))]
         self.stuff = stuff              # how many bits, of both kinds, and which count
@@ -201,7 +202,7 @@ def by_time(roles, talk):
     for text, opposite, frames in readings(talk):
         kind = text[0].split()[0]
         step = int(text[0].split()[1]) if kind == "uart" else 1
-        for pairs in shares(roles, frames):
+        for nth, pairs in enumerate(shares(roles, frames)):
             most = 0
             if kind in ("manchester", "biphase"):
                 pairs, head = headed(pairs, [f.bits for p in pairs for f in p if f])
@@ -213,21 +214,21 @@ def by_time(roles, talk):
                 def read(f, turned=turned, lead=lead):
                     out = Loose([(f.bits[len(lead):], f.more)]) if f.bits.startswith(lead) else None
                     return out.turned() if out and turned else out
-                yield Try(code, step, frames, pairs, lead.translate(FLIP) if turned else lead, read, "1" if turned else "0")
+                yield Try(code, step, frames, pairs, lead.translate(FLIP) if turned else lead, read, "1" if turned else "0", order=nth + turned / 2)
 
 
 def by_level(roles, talk):
     """readings of codes plain and flip"""
-    for frames in levels.cuts(talk):
+    for nth, frames in enumerate(levels.cuts(talk)):
         try:
             every = shares(roles, frames)
         except Unknown:                     # too few of these
             continue
-        for pairs in every:
-            yield from by_stuffing(talk, frames, pairs)
+        for n, pairs in enumerate(every):
+            yield from by_stuffing(talk, frames, pairs, 2 * nth + n)
 
 
-def by_stuffing(talk, frames, every):
+def by_stuffing(talk, frames, every, order):
     for same in (True, False):
         def bits(f, same=same):
             return f.bits if same else levels.flips(f.bits)
@@ -243,7 +244,8 @@ def by_stuffing(talk, frames, every):
                 kind = "equal" if same else "ones" if turned else "zeros"
                 code = ["plain" if same else f"flip {0 if turned else 1}"] + ([f"stuff   {most} {kind}"] if most else [])
                 lead = head[:start].translate(FLIP) if turned else head[:start]
-                yield Try(code, 1, frames, pairs, lead, read, "1" if turned else "0", (most, same, "1" if turned else "0") if most else None)
+                yield Try(code, 1, frames, pairs, lead, read, "1" if turned else "0", (most, same, "1" if turned else "0") if most else None,
+                          order + nth + (turned and not same) / 2)
 
 
 def news(asks, says):
