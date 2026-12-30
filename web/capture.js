@@ -6,6 +6,7 @@ const MOST = 4e6; // changes we keep of one file
 const PAUSE = 60e-6; // a part ends in a pause at least this long, so no message is cut in two
 const BEFORE = 12000; // clocks of rest before a first change
 const WIDE = 32; // channels of one file
+const TEXT = 5e7; // bytes of a text file
 
 export class Fault extends Error {} // tells a visitor what to change
 
@@ -104,36 +105,70 @@ function vcd(text) {
 }
 
 // ---- rows of a time and levels, or of volts ----
+// each line which holds something, with its place
+function* lines(text, from = 0) {
+  for (let to = 0; from < text.length; from = to + 1) {
+    to = text.indexOf("\n", from);
+    if (to < 0) to = text.length;
+    const line = text.slice(from, to).trim();
+    if (line) yield [line, from];
+  }
+}
+
 function csv(text) {
-  const all = text.split(/\r?\n/).filter((line) => line.trim()), rows = all.filter((line) => !/^[;#]/.test(line));
-  const by = ["\t", ";"].find((c) => rows[0]?.includes(c)) ?? ",", cells = (line) => line.split(by).map((c) => c.trim().replace(/^"(.*)"$/, "$1"));
-  const start = rows.findIndex((line) => cells(line).slice(0, 2).every((c) => c !== "" && isFinite(c)));
-  if (start < 0) throw new Fault("Our page reads .sr, .vcd and .csv files. A .csv file needs a time and levels in each row.");
-  const head = start ? cells(rows[0]) : [], table = rows.slice(start).map((line) => cells(line).map(Number));
-  const rate = hertz(/sample ?rate:?\s*([\d.]+\s*[kmg]?(hz)?)/i.exec(all.filter((line) => /^[;#]/.test(line)).join("\n"))?.[1]);
-  const timed = !rate || /time|second/i.test(head[0] ?? "") || table.some((row) => row[0] !== 0 && row[0] !== 1);
-  if (timed && table.some((row, i) => i && !(row[0] >= table[i - 1][0]))) throw new Fault("Time has to grow from row to row in a .csv file.");
-  const scale = TIMES[/[[(]\s*([munpf\u00b5\u03bc]?s)\s*[\])]/i.exec(head[0] ?? "")?.[1]] ?? 1;
-  const columns = table[0].map((_, i) => i).slice(timed ? 1 : 0).filter((i) => table[0][i] === table[0][i]).slice(0, WIDE);
-  const said = /^; Channels[^:]*:(.*)$/m.exec(text)?.[1].split(",") ?? []; // sigrok names its channels above its rows
+  let notes = "", from = -1, first, by;
+  const heads = [];
+  const cells = (line) => line.split(by).map((c) => c.trim().replace(/^"(.*)"$/, "$1"));
+  const number = (c) => (c === "" ? NaN : Number(by === "," ? c : c.replace(",", "."))); // some countries write 0,5
+  for (const [line, at] of lines(text)) {
+    if (/^[;#]/.test(line)) {
+      notes += `${line}\n`;
+      continue;
+    }
+    by = ["\t", ";"].find((c) => line.includes(c)) ?? ",";
+    first = cells(line).map(number);
+    if (first.slice(0, 2).every(isFinite)) {
+      from = at;
+      break;
+    }
+    heads.push(cells(line));
+  }
+  if (from < 0) throw new Fault("Our page reads .sr, .vcd and .csv files. A .csv file needs a time and levels in each row.");
+  const [head = [], units = []] = heads, step = Number(units[head.indexOf("Increment")]); // Rigol counts rows and tells a step
+  const rate = hertz(/sample ?rate:?\s*([\d.]+\s*[kmg]?(hz)?)/i.exec(notes)?.[1]);
+  const timed = !rate || /time|second/i.test(head[0] ?? "") || first[0] !== 0 && first[0] !== 1;
+  const scale = step || (TIMES[/[[(]\s*([munpf\u00b5\u03bc]?s)\s*[\])]/i.exec(head[0] ?? "")?.[1]] ?? 1);
+  const columns = first.map((_, i) => i).slice(timed ? 1 : 0).filter((i) => first[i] === first[i]).slice(0, WIDE);
+  const said = /^; Channels[^:]*:(.*)$/m.exec(notes)?.[1].split(",") ?? []; // sigrok names its channels above its rows
   const out = new Capture(columns.map((i, n) => said[n]?.trim() || head[i] || `Channel ${i - timed}`));
+  const quoted = text.slice(from, from + 1000).includes('"'), values = (line) => (quoted ? cells(line) : line.split(by)).map(number);
+
   // a level is high above 60 percent of all volts and low below 40, and for ones and zeros this fits too
-  const ends = columns.map((i) => table.reduce(([lo, hi], row) => [Math.min(lo, row[i]), Math.max(hi, row[i])], [Infinity, -Infinity]));
-  const flat = columns.map((_, n) => ends[n][0] >= 0 && ends[n][1] <= 1), marks = ends.map(([lo, hi], n) => (flat[n] ? [0.5, 0.5] : [lo + (hi - lo) * 0.4, lo + (hi - lo) * 0.6]));
-  let level = 0;
-  for (const [n, row] of table.entries()) {
+  const low = columns.map(() => Infinity), high = columns.map(() => -Infinity);
+  let last = -Infinity, level = 0, n = 0;
+  for (const [line] of lines(text, from)) {
+    const row = values(line);
+    if (timed && !(row[0] >= last)) throw new Fault("Time has to grow from row to row in a .csv file.");
+    last = row[0];
+    columns.forEach((i, bit) => (low[bit] = Math.min(low[bit], row[i]), high[bit] = Math.max(high[bit], row[i])));
+  }
+  const marks = low.map((v, bit) => (v >= 0 && high[bit] <= 1 ? [0.5, 0.5] : [v + (high[bit] - v) * 0.4, v + (high[bit] - v) * 0.6]));
+  for (const [line] of lines(text, from)) {
+    const row = values(line);
     columns.forEach((i, bit) => {
       if (row[i] >= marks[bit][1]) level |= 1 << bit;
       else if (row[i] < marks[bit][0]) level &= ~(1 << bit);
     });
-    if (!out.add(timed ? (row[0] - table[0][0]) * scale : n / rate, level)) break;
+    if (!out.add(timed ? (row[0] - first[0]) * scale : n++ / rate, level)) break;
   }
   return out;
 }
 
 // data is an ArrayBuffer
 export async function read(data) {
-  const zip = data.byteLength > 4 && new DataView(data).getUint16(0) === 0x504b, text = zip ? "" : new TextDecoder().decode(data);
+  const zip = data.byteLength > 4 && new DataView(data).getUint16(0) === 0x504b;
+  if (!zip && data.byteLength > TEXT) throw new Fault("This file holds more than 50 MB of text. Save a shorter recording, then open this one.");
+  const text = zip ? "" : new TextDecoder().decode(data);
   const out = zip ? await sigrok(data) : text.includes("$enddefinitions") ? vcd(text) : csv(text);
   if (out.at.length < 2) throw new Fault("No wire in this file ever changes. Open a file with some traffic.");
   return out;
