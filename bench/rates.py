@@ -200,7 +200,7 @@ async def spi_both(dut, n, rnd, ns, name):
     pace = Pace(b, SCK)
     cocotb.start_soon(spi_part(b, mode, reply, heard))
     await c.push(0, sent[:-1] + [sent[-1] | 0x100])
-    assert await c.drain(1, 12, 100) == reply, "wrong bytes read"
+    assert await c.drain(1, 12, 100 + 2 * n) == reply, "wrong bytes read"
     await b.until(CS, 1)
     assert heard == sent, "wrong bytes sent"
     return pace.common()
@@ -398,7 +398,7 @@ async def jtag_walk(dut, mhz, rnd, ns):
 
 @measure("swd host", "reads and writes of a port", "MHz",
          [(8, 14), (5, 14), (3, 14), (3, 13), (3, 12), (3, 11), (3, 10), (3, 8), (3, 6), (3, 4)],
-         lambda s: CLK / sum(s), tries=1, pads=(0, 10), full=[(n, n) for n in SLOW])
+         lambda s: CLK / sum(s), tries=1, pads=(0, 10), full=[(8, n) for n in (150, 100, 75, 60, 56, 52, 50, 48, 44, 40, 36, 30, 24, 18)])
 async def swd_host(dut, s, rnd, ns):
     with_pads(test_swd, ns)
     await test_swd.swd_host.func(dut, s)
