@@ -7,6 +7,7 @@ from functools import lru_cache
 
 from ends import MOST, Loose
 from timed import STRAY, Frame, fit
+from turns import chains
 
 
 def inside(talk):
@@ -39,9 +40,10 @@ def cuts(talk):
     for n in inside(talk):
         frames = cut(talk, n)
         head = common([filled(f.bits) for f in frames])[:64]
+        odd = stubs(talk, frames, 2 * n + 1)
         if len(head) > 5:               # what starts in another way belongs to a frame before it
-            odd = {f.first for f in frames if not filled(f.bits).startswith(head)}
-            frames = cut(talk, n, odd) if odd else frames
+            odd |= {f.first for f in frames if not filled(f.bits).startswith(head)}
+        frames = cut(talk, n, odd) if odd else frames
         if len(frames) > 11:
             every[tuple((f.start, f.units) for f in frames)] = frames
     good = []
@@ -50,6 +52,15 @@ def cuts(talk):
         good.append(((2 * sum(filled(f.bits).startswith(head) for f in frames) - len(frames)) * len(head), frames))
     good.sort(key=lambda g: -g[0])
     return [frames for n, frames in good if 2 * n > good[0][0]][:3]
+
+
+def stubs(talk, frames, most):
+    """first edges behind a frame far shorter than others, as a lead and zeros behind it make one longer rest"""
+    if not frames:
+        return set()
+    usual = sorted(f.units for f in frames)[len(frames) // 8]
+    return {b.first for row in chains(frames) for a, b in zip(row, row[1:])
+            if a.wire == b.wire and 3 * a.units < usual and b.start - a.end < (most + 0.5) * talk.unit}
 
 
 class Sums:
