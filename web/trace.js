@@ -40,16 +40,30 @@ class Toggles {
   }
 }
 
-export class Trace {
+// levels of some wires over a run
+export class Levels {
+  constructor(bits) {
+    Object.assign(this, { bits, wires: null, last: 0, clock: 0 }); // clock says how far this run got
+  }
+
+  addLevels(clock, levels) {
+    if (this.wires) {
+      for (let diff = this.last ^ levels, b = 0; diff; diff >>>= 1, b++) {
+        if (diff & 1) this.wires[b].add(clock);
+      }
+    } else this.wires = Array.from({ length: this.bits }, (_, b) => new Toggles(levels >> b & 1));
+    this.last = levels;
+  }
+}
+
+export class Trace extends Levels {
   // a plan says what each fork of nine.s is for
   constructor(plan = null) {
+    super(BITS);
     this.plan = plan;
     this.pairs = []; // copies of a fork whose parent comes last
     this.marked = 0; // clock of our newest mark
     this.era = 0; // goes up each time a run begins anew
-    this.clock = 0; // how far this run got
-    this.wires = null;
-    this.last = 0;
     this.lanes = Array.from({ length: SLOTS }, () => []); // lives of each slot in order
     this.rounds = []; // one per fork
     this.ends = []; // lives a claim ended, in order
@@ -63,15 +77,6 @@ export class Trace {
     for (let i = 0; i < wires.length; i += 2) this.addLevels(wires[i], wires[i + 1]);
     for (let i = 0; i < events.length; i += 6) this.addEvent(events.subarray(i, i + 6));
     this.clock = clock;
-  }
-
-  addLevels(clock, levels) {
-    if (this.wires) {
-      for (let diff = this.last ^ levels, b = 0; diff; diff >>= 1, b++) {
-        if (diff & 1) this.wires[b].add(clock);
-      }
-    } else this.wires = Array.from({ length: BITS }, (_, b) => new Toggles(levels >> b & 1));
-    this.last = levels;
   }
 
   addEvent([clock, tape, what, pc, a, b]) {

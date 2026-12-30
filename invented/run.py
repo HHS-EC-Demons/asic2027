@@ -99,7 +99,8 @@ def play(a):
     seed = value(a.seed)
     part, parts = map(int, a.part.split("/"))
     known = []
-    todo = sorted(range(part - 1, a.count, parts), key=lambda i: draw.draw(seed, i)["rate"])    # slow ones take longest
+    some = [int(i) for i in a.only.split(",")] if a.only else range(a.count)
+    todo = sorted(some[part - 1::parts], key=lambda i: draw.draw(seed, i)["rate"])      # slow ones take longest
     with ThreadPoolExecutor(a.runs or os.cpu_count()) as pool:
         for r in pool.map(lambda i: drawn(seed, i, a.fast), todo):
             if not r:
@@ -226,6 +227,7 @@ def main():
     one.add_argument("--part", default="1/1")
     one.add_argument("--out", default="part.json")
     one.add_argument("--fast", action="store_true", help="fast protocols only")
+    one.add_argument("--only", help="numbers with commas between")
     one.add_argument("--runs", type=int, help="how many run side by side")
     two = sub.add_parser("table")
     two.add_argument("parts", nargs="+")

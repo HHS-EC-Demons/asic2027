@@ -1,0 +1,34 @@
+# Mistakes and what found each
+
+Our tests had passed with every mistake in our first two tables, so a second column says why.
+
+## In our chip
+
+| What went wrong | Why our tests passed | What found this | What we changed |
+|---|---|---|---|
+| A `fork` could wait for good while other forks took each free slot | our model copied from our chip which thread runs on which clock, so both waited | reading our source again | [forks take turns](https://github.com/HHS-EC-Demons/asic2027/commit/76f78e3), and [`compare.py`](../test/compare.py) runs small programs at five paces, where pins have to agree |
+| A first `mark` looked like an edge on a wire, because of an earlier repair | we had left out programs whose result depends on timing | these five paces | [a first mark is no edge](https://github.com/HHS-EC-Demons/asic2027/commit/d606e3f) |
+| A thread from `spawn` kept an old output level while a new one was still pending | our model did so too | a proof for any program | [a new thread takes a pending level](https://github.com/HHS-EC-Demons/asic2027/commit/43dfd24) |
+
+## In our programs
+
+| What went wrong | Why our tests passed | What found this | What we changed |
+|---|---|---|---|
+| Our Sony remote sent frames without a pause | our own receiver needs none | a sigrok decoder | [frames start 45 ms apart](https://github.com/HHS-EC-Demons/asic2027/commit/82f5a42) |
+| 11 of 24 Ethernet cases missed a frame | we compared names and wires, but no bytes | comparing each told byte | [our reader catches up between frames](https://github.com/HHS-EC-Demons/asic2027/commit/ed6fe6c) |
+| A steady wave, low for five bits and high for one, got a name as CAN | we had played no such wave, which reads as a frame of zeros whose checksum is 0 too | a recording of an ADF4351 synthesizer | [a checksum of 0 no longer counts](https://github.com/HHS-EC-Demons/asic2027/commit/6fdceff) |
+| An SPI clock at 5 MHz became our round number, so our program looked for a round which does not exist | our SPI messages were short | longer messages | [our program loads a round number from memory](https://github.com/HHS-EC-Demons/asic2027/commit/f22b015) |
+| Our compiler got 3 of 1,000 protocols wrong | we had chosen test protocols ourselves | [a public lottery](invented.md) | [one](https://github.com/HHS-EC-Demons/asic2027/commit/5d0fdfa), [two](https://github.com/HHS-EC-Demons/asic2027/commit/9ac0317) and [three](https://github.com/HHS-EC-Demons/asic2027/commit/39538ed) repairs |
+| A controller from our compiler stopped listening too soon, when a device has a slow clock and a long allowed pause | our modelled devices counted a pause by a perfect clock | [two of our chips](https://asic2027.netlify.app/lab.html#view=invent) talking on our page, in [language 53](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52623882919) | [a pause counts by a device's clock](https://github.com/HHS-EC-Demons/asic2027/commit/94d8719), in [our lottery's model](https://github.com/HHS-EC-Demons/asic2027/commit/ec5dbac) too |
+| Our I2C memory read a word before anybody had written this word | a simulator treats an unknown level as 0 in a branch | finished gates, where an unknown level spreads | [an empty page at a start](https://github.com/HHS-EC-Demons/asic2027/commit/59aa390), and [random bits](https://github.com/HHS-EC-Demons/asic2027/commit/c3dffef) in memory and registers before each test, which found this mistake in [`flash_guess` and `microwire_mem`](https://github.com/HHS-EC-Demons/asic2027/commit/4f760ca) and in [`sent_rx`](https://github.com/HHS-EC-Demons/asic2027/commit/caa9c14) too |
+| 8 of 14 drawings on a real board got no answer | senders in our simulation began at once | [a Raspberry Pi](board.md#runs-on-hardware) which began later | [our program starts at a first edge](https://github.com/HHS-EC-Demons/asic2027/commit/24ffe2d) |
+| 1 of 100 I2C transfers on a real board got no answer | edges in our simulation are steep | [a wire](board.md#runs-on-hardware) which only a resistor pulls up | [`clean`](https://github.com/HHS-EC-Demons/asic2027/commit/4f5b6ea) starts a thread which copies a wire only 4 clocks after an edge |
+| 7 of 308 recordings got a right wire and a right rate for a UART, but upside down | our generator sent random bytes, while text without pauses fits both ways | [recordings by 81 strangers](signals.md) | open |
+
+## In our checks
+
+| What went wrong | What found this | What we changed |
+|---|---|---|
+| Our main proof also passed for a chip where a copy with rivals drives pins, because this proof took rivals from a signal of our chip | breaking our chip on purpose, in [run 52519905503](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52519905503) | [our proofs count rivals on their own](https://github.com/HHS-EC-Demons/asic2027/commit/f9f1d2d), and [`plant.py`](../formal/plant.py) plants this bug |
+| [Two](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52453952076) [runs](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52453955151) said success although no test had run, because a filter matched none | a log without a result | [a run without a test fails](https://github.com/HHS-EC-Demons/asic2027/commit/e32cebf) |
+| A note of ours said 40,000 random runs where our logs held 4,672 | adding up our logs | [`claims.py`](../tools/claims.py) compares numbers in our docs with logs of our runs |

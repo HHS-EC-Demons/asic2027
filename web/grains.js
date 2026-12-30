@@ -158,13 +158,12 @@ function sides(from, to) {
 
 export class Grains {
   // view is a page's first camera, with a box where our picture lies and a foot where our word stands, both in parts of a window's height from its middle on
-  constructor(canvas, { sheet, word, view, tall, leaves }) {
+  constructor(canvas, { word, view, tall, leaves }) {
     Object.assign(this, { view, tall, bare: 0, time: 0, clock: 0, share: 0, here: 0, shine: 0, late: 0, over: 0, gone: -Infinity, reached: new Float32Array(STEPS + 1).fill(1e3) });
     this.reached[0] = -9;
-    this.knots = [sheet.width, sheet.height * 3 / 7].map((n) => Math.ceil(n / NET) + 1);
     const gl = this.gl = canvas.getContext("webgl2", { antialias: false });
     [this.net, this.cloud, this.stand] = [[KNOT, MESH], [GRAIN, DOT], [STAND, LETTER]].map((texts) => this.program(texts));
-    [this.sheet, this.word] = [sheet, word].map((from) => this.picture(from));
+    this.word = this.picture(word);
     // our word stands upright and looks at our first camera, there as large as our page writes it
     const { from, to, fov, foot: [x, y], high } = view, first = sides(from, to), k = this.k = 2 * Math.tan(fov * RAD / 2), at = [0, 1, 2].map((i) => first[i] * x * k - first[3 + i] * y * k + first[6 + i]), far = this.far = from[1] / -at[1];
     const flat = Math.hypot(first[6], first[8]), tall_ = high * k * far / (flat - (high - y) * k * first[7]);
@@ -174,6 +173,12 @@ export class Grains {
     this.shape = [word.width / word.height * high * k * far, tall_, tall_ * DEEP];
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     if (leaves) this.light();
+  }
+
+  // our night picture takes a while to read, so it comes last
+  lay(sheet) {
+    this.knots = [sheet.width, sheet.height * 3 / 7].map((n) => Math.ceil(n / NET) + 1);
+    this.sheet = this.picture(sheet);
   }
 
   // light which takes our board away at last
@@ -204,7 +209,9 @@ export class Grains {
     return at;
   }
 
+  // from holds bare dots, and if none of these is lit our page keeps its still picture, a quarter of our way down both of ours have some
   picture(from) {
+    if (!from.data.subarray(from.data.length >> 4 << 2).some((v, i) => v && i % 4 < 3)) throw new Error("a picture is empty");
     const { gl } = this, map = gl.createTexture();
     gl.bindTexture(gl.TEXTURE_2D, map);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, from);

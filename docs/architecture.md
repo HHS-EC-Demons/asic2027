@@ -66,6 +66,21 @@ A receiver for an unknown rate starts with eight rates and keeps one. `test/test
 
 No byte is lost meanwhile, because every copy receives while its guess stands. Some short byte patterns with pauses fit two rates, and then two copies stay until a later byte tells.
 
+## What each rule is worth
+
+`bench/rules.py` takes one rule at a time out of our source, by a change of one line. Then `nine` names all 864 hidden devices of [an earlier blind test](signals.md#made-traffic) again, and `test/test_rules.py` sends `flash_guess` 160 commands which it knows and 40 which it does not know, at 2 MHz.
+
+| Our chip without | Devices with a right name | Devices without a name | Known commands answered right | Unknown commands left alone |
+|---|---|---|---|---|
+| nothing | 850 | 14 | 160 | 40 |
+| rule 1, so no false claim ends a copy | 311 | 553 | 40 | 40 |
+| rule 2, so no copy stays if all fail | 0 | 864 | 2 | 40 |
+| a part of rule 2, so a last copy keeps its pending pin change | 850 | 14 | 120 | 17 |
+| rule 3 for pins | 850 | 14 | 0 | 0 |
+| rule 3 for queues and shared memory | 850 | 14 | 160 | 40 |
+
+No chip gave a wrong name. Without rule 1 a copy with a name still ends all others by `cut`, so 311 devices get one. A listener drives no pin, so only our flash shows a worth of rule 3. `nine` ends all rivals before it writes a name and `flash_guess` writes nothing, so our last row shows no difference, and this part of rule 3 only guards against mistakes in other programs.
+
 ## Tape
 
 A guess made late has already missed its data. So a recorder stores each change of four wires with its duration, and `rewind` lets all listeners hear a marked moment again at up to 128 clocks per clock. Threads in tape mode count tape time, so their bit timing needs no change.
@@ -92,6 +107,7 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | Two events in a burst | covers clock plus data, Manchester halves and bit center plus edge |
 | Edges sample one clock earlier | data may change on its own clock edge |
 | Three small memories | tape, program and data each need a port every clock |
+| No filter on our inputs | a filter would delay every answer, so a program adds one with `clean`, and only for a wire whose edges are slow |
 
 ## Checks
 
@@ -100,16 +116,20 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | A copy with rivals never reaches a pin, a queue or shared memory | `formal/core_props.svh`, proved for any length of run with 4 slots |
 | A wrong copy goes on a clock where its claim fails | `formal/core_props.svh` |
 | An event fires on its clock or sets `late` | `formal/thread_props.svh` |
-| Proofs notice bugs | `formal/plant.py` plants 51 bugs, one at a time |
+| Proofs notice bugs | `formal/plant.py` plants 63 bugs, one at a time |
 | Tests notice bugs | `test/mutants.py` changes one symbol of RTL at a time |
 | Hardware matches docs/isa.md | `test/` |
 | Random programs match a separate model on every clock, also beside a busy host | `test/test_fuzz.py`, `test/test_loose.py` |
 | A host's words arrive beside 14 busy threads, whatever its last frame was | `test/test_host_random.py` |
 | Finished gates equal this source for any input from any state | `formal/equal.py` |
+| Our chip written a second time, in Hardcaml, equals this source and finished gates | `formal/twin.py`, [hardcaml.md](hardcaml.md) |
+| Finished gates pass our tests too | 751 tests of 129 files in [run 52546938012](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52546938012) with 42 skipped, 67 tests of 3 files in [run 52624485374](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52624485374) with 2 skipped, and none failed. 12 more files read names inside our source or name unknown devices for hours, and ran on our source only |
 | Finished gates keep their answers with delays of our layout | `test/test_delays.py`, and other tests with `CORNER` set |
 | Each signal wire over a memory touches one of its pins and no other wire | `.github/stripes.py` |
 | Protocols work at their rates | `docs/protocols.md` names a test for each |
-| Outside decoders read each protocol as we do | `test/referee.py` |
+| Outside decoders read each protocol as we do | `test/referee.py`, [catalogue.md](catalogue.md) |
+
+A proof which reads a signal of our chip also passes for a chip where this signal is wrong. Our first proofs took rivals from `solo` and `act`, and passed for two chips we had broken on purpose, one where a copy with rivals drives pins in run 52519905503, and one where a last wrong guess keeps a pending pin change in run 52520528716. Now `formal/core_props.svh` counts rivals, copies and blocked threads on its own, and `formal/plant.py` holds both bugs. [mistakes.md](mistakes.md) lists more mistakes which had passed our tests.
 
 ## Gates with delays
 

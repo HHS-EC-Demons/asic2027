@@ -13,16 +13,19 @@ const MS = 60000;
 
 // what each program needs to have something to do
 const NEEDS = {
+  "encoder.s": ["none", "5 0xFFFD"],
   "i2c_ctrl.s": ["memory", "0x1A0 0x10 0xDE 0xAD 0x25A 0x1A0 0x11 0x1A1 0x400 0xE00"],
   "i2c_regs.s": ["controller", ""],
   "identify.s": ["controller", ""],
   "number.s": ["controller", ""],
   "spi_ctrl.s": ["flash", "0x9F 0 0 0x100"],
+  "spi_dc.s": ["none", "0x2A 0x102 0x381"],
   "spi_regs.s": ["host", ""],
   "trace.s": ["uart", ""],
   "uart_guess.s": ["uart", ""],
   "uart_late.s": ["uart", ""],
   "uart_rx.s": ["uart", ""],
+  "uart_soon.s": ["uart", ""],
   "uart_tx.s": ["none", '"hello"'],
 };
 
@@ -69,13 +72,13 @@ function words(text) {
   });
 }
 
-// puts a cursor on a line of source
-function showLine(no) {
-  const at = field.source.value.split("\n").slice(0, no - 1).join("\n").length + (no > 1 ? 1 : 0);
-  const end = field.source.value.indexOf("\n", at);
-  field.source.focus();
-  field.source.setSelectionRange(at, end < 0 ? field.source.value.length : end);
-  field.source.scrollTop = Math.max(0, (no - 8) * 18);
+// puts a cursor on a line of a text
+export function showLine(area, no) {
+  const at = area.value.split("\n").slice(0, no - 1).join("\n").length + (no > 1 ? 1 : 0);
+  const end = area.value.indexOf("\n", at);
+  area.focus();
+  area.setSelectionRange(at, end < 0 ? area.value.length : end);
+  area.scrollTop = Math.max(0, (no - 8) * 18);
 }
 
 function run() {
@@ -86,7 +89,7 @@ function run() {
     prog = assemble(source, name);
   } catch (e) {
     say(e.line ? `${e.message}. Fix line ${e.line}, then run again.` : e.message, true);
-    if (e.line) showLine(e.line);
+    if (e.line) showLine(field.source, e.line);
     return;
   }
   const trace = new Trace();
