@@ -713,6 +713,8 @@ function device(m) {
   if (s.select) {
     const chip = m.wired("tape", "select"), [high] = s.select;
     m.op("guard off");
+    // select may have cut an answer short, and then our chip still drives its wire
+    if (s.reply.length) m.op(`pin ${m.wired("uio", s.wires.includes("back") ? "back" : "data")}, off`);
     m.wire({ ck: chip });
     m.mode(high ? "inv_ck" : "", "tape");
     m.set("p", 4);
