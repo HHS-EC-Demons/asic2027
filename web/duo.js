@@ -8,7 +8,7 @@ const PINS = { uio: [0, 8], uo: [8, 6], ui: [14, 5] }; // first bit and count, a
 export const ALL = 19;
 const BY_NAME = [...Array(8).keys()].map((i) => `uio${i} uio${i}`).concat([...Array(5).keys()].flatMap((i) => [`uo${i} ui${i}`, `ui${i} uo${i}`])).join(", ");
 
-const PIN = /^(uio|uo|ui)(\d)$/;
+const PIN = /^(uio|uo|ui)(\d)$/, CYCLE = /^[1-9]\d*$/;
 function pin(name) {
   const [, kind, n] = PIN.exec(name) ?? [];
   if (!kind || n >= PINS[kind][1]) throw new AsmError(`Wires cannot take ${name}. Write a pin of chip A, then one of chip B, such as uo0 ui0.`);
@@ -24,19 +24,21 @@ export const named = (bit) => Object.entries(PINS).map(([kind, [first, count]]) 
 //   light  an infrared receiver stands before a ui pin and is low while light flickers, light60 for 60 clocks after a flash
 //   uo0    rests high only while this pin of either chip is high, as a pull up which a chip turns on
 //   +uo1   a driver with an enable pin, which drives only while uo1 of its own chip is high, or low with -uo1
+// a number in place of a pin is a clock from outside with so many clocks in each cycle, such as field ui0 480
 export function nets(text) {
   let all = [];
   for (const part of (text.trim() || BY_NAME).split(",")) {
-    const words = part.trim().split(/\s+/), name = PIN.test(words[0]) ? "" : words.shift(), [a, b, how = "", more] = words;
+    const words = part.trim().split(/\s+/), name = PIN.test(words[0]) || CYCLE.test(words[0]) ? "" : words.shift(), [a, b, how = "", more] = words;
     if (!b || more) throw new AsmError(`Wires cannot take ${part.trim() || "an empty place"}. Write a pin of chip A, then one of chip B, such as uo0 ui0.`);
-    const ends = [pin(a), ALL + pin(b)], [, hold] = /^light(\d*)$/.exec(how) ?? [], [, on, enable] = /^([+-])(.+)$/.exec(how) ?? [];
+    const cycle = Number([a, b].find((word) => CYCLE.test(word)) ?? 0), ends = [a, b].flatMap((word, i) => (CYCLE.test(word) ? [] : [i * ALL + pin(word)]));
+    const [, hold] = /^light(\d*)$/.exec(how) ?? [], [, on, enable] = /^([+-])(.+)$/.exec(how) ?? [];
     const pull = ["", "low", "not"].includes(how) || hold !== undefined || on ? null : pin(how) - 8, gate = on ? pin(enable) - 8 : null;
     if ([pull, gate].some((n) => n !== null && (n < 0 || n > 5))) throw new AsmError(`Wires cannot take ${how}. Only uo0 to uo5 can turn on a pull up or a driver.`);
     const old = all.filter((net) => net.pins.some((p) => ends.includes(p))); // a pin joins all its wires to one
     all = all.filter((net) => !old.includes(net));
     all.push({
       name: old.find((net) => net.name)?.name ?? name, pins: [...new Set([...old.flatMap((net) => net.pins), ...ends])],
-      how: how || (old[0]?.how ?? ""), pull: pull ?? old[0]?.pull ?? null, gate: gate ?? old[0]?.gate ?? null, hold: Number(hold) || (old[0]?.hold ?? GLOW), until: 0,
+      how: how || (old[0]?.how ?? ""), pull: pull ?? old[0]?.pull ?? null, gate: gate ?? old[0]?.gate ?? null, hold: Number(hold) || (old[0]?.hold ?? GLOW), until: 0, cycle: cycle || (old[0]?.cycle ?? 0),
     });
   }
   return all;
@@ -164,6 +166,11 @@ class Bench {
         if (level) net.until = this.clock + net.hold;
         level = Number(this.clock >= net.until);
         if (!level) this.due = Math.min(this.due, net.until);
+      }
+      if (net.cycle) {
+        const half = net.cycle / 2, n = Math.floor(this.clock / half);
+        level = n & 1;
+        this.due = Math.min(this.due, Math.ceil((n + 1) * half));
       }
       net.pins.forEach((p, i) => {
         const chip = p < ALL ? 0 : 1, n = p % ALL;
