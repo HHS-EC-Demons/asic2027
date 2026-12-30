@@ -218,8 +218,8 @@ class Try:
             out += [self.fill, min((self.read(f).spare(len(r)) for r, f in zip(side, some)), default=0)]
         return out
 
-    def before(self, n):
-        """data bits which come in front if a lead ends n bits earlier, None if that reads all others in another way"""
+    def before(self, n, never=False):
+        """data bits which come in front if a lead ends n bits earlier, None if that reads all others in another way, or if it may read `never` heard ones so"""
         if n >= len(self.lead):
             return None
         bits = self.lead[len(self.lead) - n:]
@@ -233,7 +233,7 @@ class Try:
         bits, run, last = got
         if same or last == "0":
             last = last.translate(turn)
-            if run + max(len(f.text) - len(f.text.lstrip(last)) for f in self.asks + self.says) >= most:
+            if never or run + max(len(f.text) - len(f.text.lstrip(last)) for f in self.asks + self.says) >= most:
                 return None
         return bits.translate(turn)
 
