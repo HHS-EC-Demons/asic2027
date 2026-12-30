@@ -124,3 +124,65 @@ export class Side {
     return range(this.head, this.head + w * this.values[e], w).map((at) => row.slice(at, at + w));
   }
 }
+
+// ---- parity ----
+// what bits of a frame add up to in front of each column
+export function even(cols) {
+  const out = [0n];
+  for (const c of cols) out.push(out.at(-1) ^ c);
+  return out;
+}
+
+// does a bit of n frames in order of time change as rarely as a high one of a number which counts frames
+const rises = (c, n) => 5 * ones((c ^ c >> 1n) & full(n - 1)) < n;
+
+// how odd a word from a to b would be, its last bit is a parity bit, counts holds columns of a count
+function price(cols, still, sums, a, b, low, counts, frames) {
+  const moves = [], every = sums.at(-1);
+  for (let i = a; i < b; i++) if (!still[i]) moves.push(i);
+  if (!moves.length) return cols.slice(a, b).some(Boolean) ? 0.5 : 3;
+  let inside = 0;
+  for (let p = moves[0] + 1; p <= moves.at(-1); p++) {
+    const v = sums[p] ^ sums[a];
+    inside += v === 0n || v === every;
+  }
+  const last = still[b - 1] ? moves.at(-1) : moves.length > 1 ? moves.at(-2) : a - 1;
+  const high = low ? cols.slice(last + 1, b - 1) : cols.slice(a, moves[0]);
+  const gone = b - 1 - a - moves.filter((i) => i < b - 1).length;
+  const cost = 1 + 6 * inside + 6 * still[b - 1]; // bits which add up to one number end a word
+  if (gone && high.length === gone && !high.some(Boolean)) { // a small number, zeros above belong to it
+    const top = cols.at(low ? last : moves[0]);
+    if (counts.has(top) && b - a < 10) return cost - gone / 16; // a long frame was too long to be heard, so a count may go higher
+    if (counts.has(top) || rises(top, frames)) return cost + gone / 16;
+  }
+  return cost + 8 * gone;
+}
+
+// cuts bits into words with a parity bit each, yields a price and ends of all words, up to most ways, best ones first
+//
+// solid is first and last place of a count, which shares its word with nothing else in motion, counts holds its columns
+function tiles(cols, frames, odd, low, most = 1, solid = null, counts = new Set()) {
+  const every = full(frames), sums = [...even(cols), every], want = odd ? every : 0n, still = stills(cols, frames), best = new Map([[0, [[0, []]]]]);
+  for (let b = 2; b <= cols.length; b++) {
+    const ways = [];
+    for (let a = b - 2; a >= max(0, b - WIDE - 1); a--) {
+      if (!best.has(a) || (sums[a] ^ sums[b]) !== want || solid && !alone(still, a, b, ...solid)) continue;
+      const cost = price(cols, still, sums, a, b, low, counts, frames);
+      for (const [c, ends] of best.get(a)) ways.push([c + cost, [...ends, b]]);
+    }
+    if (ways.length) best.set(b, sorted(ways, (w) => w[0]).slice(0, most));
+  }
+  return best.get(cols.length) ?? [];
+}
+
+// does a word from a to b hold no part of a count, or all of it and nothing else in motion
+function alone(still, a, b, first, last) {
+  if (b <= first || a >= last) return true;
+  return a <= first && last < b && [...range(a, first), ...range(last, b - 1)].every((i) => still[i]);
+}
+
+// do all repeated words behind a head have a right parity bit
+const steady = (rows, each, head, values, odd) => !each || rows.every((r, e) => {
+  for (let at = head; at < head + values[e] * each; at += each) if (count(r.slice(at, at + each)) % 2 !== +odd) return false;
+  return true;
+});
