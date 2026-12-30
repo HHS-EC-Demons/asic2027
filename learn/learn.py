@@ -30,6 +30,7 @@ from wires import Roles                 # noqa: E402
 
 
 TAPE = 511                              # changes a recording holds without a hole
+MOST = 7                                # bits our chip counts in front of a stuffed one
 
 
 def with_clock(roles):
@@ -291,7 +292,7 @@ def by_stuffing(talk, frames, every, order):
                 code = ["plain" if same else f"flip {0 if turned else 1}"] + ([f"stuff   {most} {kind}"] if most else [])
                 lead = head[:start].translate(FLIP) if turned else head[:start]
                 yield Try(code, 1, frames, pairs, lead, read, "1" if turned else "0", (most, same, "1" if turned else "0") if most else None,
-                          order + nth + (turned and not same) / 2)
+                          order + nth + (turned and not same) / 2 + 20 * (most > MOST))
 
 
 def news(asks, says):
