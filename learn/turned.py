@@ -125,3 +125,101 @@ class Flat:
                 if cuts is not None:
                     return cuts, word
         return None
+
+
+def powers(g, long):
+    """what a 1 so many places in front of a check adds to it"""
+    out = [power(g.bit_length() - 1, g)]
+    for _ in range(long + 1):
+        out.append(rest(out[-1] << 1, g))
+    return out
+
+
+def moves(side, crc, start, word):
+    """how each column in front of repeated words moves a check, None if these do not go together
+
+    a count goes with a length, so nobody can tell its bits from what a first value and a last xor do, returns these too"""
+    n, k, g = len(side.rows), crc.bits, crc.g
+    cols = columns(side.rows, start)
+    sizes, left, back = {}, [], {}
+    for e, row in enumerate(side.rows):
+        end = len(row) - k
+        words = "".join(turn(row[a:a + word]) for a in range(start, end, word)) if word else ""
+        r = rest(int(words or "0", 2) << k, g) ^ crc.heard(row)
+        if end not in back:
+            back[end] = power(start - end, g)
+        left.append(times(r, back[end], g))
+        sizes[end] = sizes.get(end, 0) | 1 << e
+    names = [i for i, c in enumerate(cols) if c not in (0, (1 << n) - 1)]
+    counts = [i for i in names if len(sizes) > 1 and solve(list(sizes.values()), [cols[i]])]
+    names = [i for i in names if i not in counts]
+    if len(names) + len(sizes) > n:
+        return None
+    got = solve([cols[i] for i in names] + list(sizes.values()), [sum((r >> b & 1) << e for e, r in enumerate(left)) for b in range(k)])
+    return got and ({i: sum((by >> j & 1) << b for b, by in enumerate(got)) for j, i in enumerate(names)}, counts)
+
+
+def cut_by(ups, moved, first, last, long, step):
+    """cuts bits from first to last into fewest fields which suit all bits that move, a check stands at place `long`"""
+    best = {first: (0, ())}
+    for b in range(first + step, last + 1, step):
+        for a in range(max(first, b - WIDE), b, step):
+            if a in best and all(moved[i] == ups[long - b + i - a] for i in range(a, b) if i in moved):
+                inside = sum(i in moved for i in range(a, b))
+                cost = best[a][0] + (1 if inside in (0, b - a) else 5)      # a field which moves has no still bits
+                if b not in best or cost < best[b][0]:
+                    best[b] = cost, (*best[a][1], b)
+    return best[last][1] if last in best else None
+
+
+def proved(side, crc, cuts, word):
+    """could these cuts fit by chance, never so if each frame which may come was heard"""
+    n = spread(side)
+    if len(set(side.rows)) == 1 << n:
+        return True
+    moving = [c not in (0, (1 << len(side.rows)) - 1) for c in columns(side.rows, max(cuts, default=0))]
+    ends = sum(any(moving[a:b]) for a, b in zip((0, *cuts), cuts)) + 2 * (word > 0 and not side.each)
+    return n * crc.bits - CUT * ends >= PROOF
+
+
+def spread(side):
+    """in how many ways frames of one length differ, each tests a crc once"""
+    first, basis = {}, []
+    for r in side.rows:
+        v = int(r, 2) ^ int(first.setdefault(len(r), r), 2)
+        for x in basis:
+            v = min(v, v ^ x)
+        if v:
+            basis.append(v)
+    return len(basis)
+
+
+def cuts_for(side, crc, step, flat):
+    """yields ends of fields in front of repeated words, and bits of such a word"""
+    if crc.bits % step or side.base < crc.bits + (not side.each):
+        return
+    if flat:
+        cuts = flat.cuts(crc)
+        if cuts and proved(side, crc, *cuts):
+            yield cuts
+        return
+    for start, word in shapes(side, crc.bits, step):
+        moved = moves(side, crc, start, word) if start % step == 0 else None
+        if moved is None:
+            continue
+        moved, counts = moved
+        ups = powers(crc.g, start)
+        if not counts:
+            cuts = cut_by(ups, moved, 0, start, start, step)
+            if cuts is not None and proved(side, crc, cuts, word):
+                yield cuts, word
+                return
+            continue
+        a, b = counts[0] // step * step, (counts[-1] // step + 1) * step
+        for x in range(a, max(a - 16, 0) - 1, -step):       # zeros around a count may belong to it
+            for y in range(b, min(b + 16, start) + 1, step):
+                if y - x > WIDE or any(i in moved for i in (*range(x, a), *range(b, y))):
+                    break
+                front, back = cut_by(ups, moved, 0, x, start, step), cut_by(ups, moved, y, start, start, step)
+                if front is not None and back is not None and proved(side, crc, (*front, y, *back), word):
+                    yield (*front, y, *back), word
