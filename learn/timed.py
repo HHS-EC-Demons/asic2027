@@ -3,6 +3,7 @@
 """bits of wires without a clock, told from how long each level lasts"""
 
 from collections import Counter
+from functools import cached_property
 
 from rule import Unknown
 
@@ -24,6 +25,10 @@ class Frame:
     @property
     def end(self):
         return self.start + self.units * self.unit
+
+    @cached_property
+    def changes(self):
+        return self.window.changes(self.wire, self.start - self.unit / 2, self.after)
 
 
 def first_class(values):
@@ -82,8 +87,10 @@ class Timed:
             raise Unknown("too few level changes")
         self.unit = unit_of(self.marks, self.spaces)
 
-    def bursts(self, most):
-        """clocks of edges without a rest of more than `most` units, first one leaves rest, with clock of an edge behind"""
+    def bursts(self, most, joined=()):
+        """clocks of edges without a rest of more than `most` units, first one leaves rest, with clock of an edge behind
+
+        no burst starts at a clock in `joined`"""
         for w in self.roles.windows:
             for d in self.roles.data:
                 e = w.wires[d]
@@ -94,7 +101,7 @@ class Timed:
                         last, i = e[i][0], i + 1
                         continue
                     j = i
-                    while j + 2 < len(e) and e[j + 2][0] - e[j + 1][0] <= most * self.unit:
+                    while j + 2 < len(e) and (e[j + 2][0] - e[j + 1][0] <= most * self.unit or e[j + 2][0] in joined):
                         j += 2
                     whole = e[i][0] - last > most * self.unit and j + 1 < len(e)
                     after = e[j + 2][0] if j + 2 < len(e) else w.end

@@ -5,6 +5,8 @@
 bits 15 to 12 of a word are levels, bits 10 to 0 are clocks since a word before, times 64 if bit 11 is set
 """
 
+from bisect import bisect_left
+
 AWAY = 15               # levels of ui0 to ui3, a pair of words for a look there and back marks a place
 BACK = 5                # clocks such a look takes at most
 APART = 1 << 20         # clocks between two lines, nobody knows how many
@@ -22,6 +24,11 @@ class Window:
         for i, wire in enumerate(self.wires):
             if levels >> i & 1 != wire[-1][1]:
                 wire.append((clock, levels >> i & 1))
+
+    def changes(self, wire, start, end):
+        """how often a wire moves in this time"""
+        edges = self.wires[wire]
+        return bisect_left(edges, (end,)) - bisect_left(edges, (start,))
 
 
 def split(word):
