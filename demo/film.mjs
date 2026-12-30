@@ -6,7 +6,7 @@ import { once } from "node:events";
 import { join } from "node:path";
 import { HIGH, LINKS, places } from "../web/form.js";
 import { between, clamp, ease, shot, shots } from "../web/shots.js";
-import { end, fault, home, launch, open } from "../web/test/site.mjs";
+import { end as over, fault, home, launch, open } from "../web/test/site.mjs";
 import { NAMED } from "../web/things.js";
 
 const [W, H] = [1920, 1080], RATE = 60, DIGIT = "7", FINE = Number(process.env.FINE ?? 1.5); // dots drawn for each one of our film, along each side
@@ -163,10 +163,16 @@ await lab.addInitScript(() => {
     constructor(url, how) {
       super(url, how);
       if (/\/worker\.js/.test(url)) window.speaker = this; // who runs our chips
+      if (!/learnworker/.test(url)) return;
+      let tell = null; // who learns tells our page once our film says so
+      Object.defineProperty(this, "onmessage", { set: (fn) => (tell = fn) });
+      this.addEventListener("message", ({ data }) => (window.lesson = () => tell({ data })));
     }
   };
   const fine = devicePixelRatio * 1.7;
   Object.defineProperty(window, "devicePixelRatio", { get: () => fine }); // our camera comes close to these waves
+  const now = performance.now.bind(performance);
+  performance.now = () => window.filmed ?? now(); // a glide goes by our film's clock
 });
 await lab.goto(`${home}lab.html#kind=clock&scl=2&sda=0`);
 await lab.waitForFunction(() => document.querySelector("#run").textContent === "Run" && document.querySelector("#verdict").textContent && !document.documentElement.classList.contains("loading"), null, { timeout: 240000 })
@@ -193,10 +199,12 @@ const heads = Array.from({ length: GUESS * RATE + 1 }, (_, i) => {
   return high;
 });
 const LABS = READ + SINK + GUESS + TELL + REST;
-// then two chips speak a language drawn on the spot, these are seconds for a way back up, a move aside, reading, one key, a text, all messages, a verdict, a first message once more and an end
-const UP = 0.8, ASIDE = 0.7, ALONE = 2.6, KEY = 0.15, WRITE = 3.2, TALK = 6.6, VERDICT = 1.4, AGAIN = 3.4, LAST = 3.2;
-const [press, wrote, said, again] = [ALONE, WRITE, TALK, VERDICT].reduce((at, s) => [...at, at.at(-1) + s], [UP + ASIDE]).slice(1);
-const all = solid + Math.round((LABS + again + AGAIN + LAST) * RATE);
+// then two chips speak a language drawn on the spot, these are seconds for a way back up, a move aside, reading, one key, a text, all messages, a verdict and a first message once more
+const UP = 0.8, ASIDE = 0.7, ALONE = 2.4, KEY = 0.15, WRITE = 3.2, TALK = 6, VERDICT = 1.4, AGAIN = 3;
+// at last a third chip hears this language from two strangers, for a look at its key, their talk, a program at work, learned lines beside ours, a talk with this chip and an end
+const BACK = 1.9, HEAR = 6.6, WORK = 2, LINES = 5.4, SPEAK = 5, LAST = 3.8;
+const [press, wrote, said, again, back, hear, work, lines, own, end] = [ALONE, WRITE, TALK, VERDICT, AGAIN, BACK, HEAR, WORK, LINES, SPEAK].reduce((at, s) => [...at, at.at(-1) + s], [UP + ASIDE]).slice(1);
+const all = solid + Math.round((LABS + end + LAST) * RATE);
 console.log(`${(all / RATE).toFixed(2)} seconds, ${all} pictures, our chip from ${long.toFixed(2)} s on, our Lab from ${(solid / RATE).toFixed(2)} s on, ${ends.length} guesses end, one is left after ${name} of ${whole} ms, ${found}`);
 
 // a picture of our Lab at so many seconds after it came, close enough to see each cross and then all of this run
@@ -224,22 +232,24 @@ const shoot = async () => (await lab.screenshot({ type: "png" })).toString("base
 
 // from now on our page hears nothing from both chips until our film tells
 function hold(draw) {
-  const worker = window.speaker, tell = worker.onmessage, held = [];
+  const worker = window.speaker;
+  window.said ??= { tell: worker.onmessage };
+  window.said.held = [];
   crypto.getRandomValues = (list) => list.fill(draw);
-  worker.onmessage = ({ data }) => held.push(data);
-  window.said = { tell, held };
+  worker.onmessage = ({ data }) => window.said.held.push(data);
 }
 
-// then our page hears each bit on our film's clock
-function slowly([wrote, said]) {
+// then our page hears each bit on our film's clock, and of a long talk more and more at once, since our page keeps all of it in view
+function slowly([began, ended, long]) {
   const { held, tell } = window.said, traces = held.filter((m) => m.trace), lines = traces.flatMap((m) => [...m.trace.wires]);
   const { id, from, clock: end } = traces.at(-1), { frames } = held.find((m) => m.turn).turn, last = frames.at(-1);
+  const one = 1.2 * (last.at + last.long - from) / (end - from), ONE = 0.25; // a first message, and which part of our time it gets
   let next = 0, sent = 0;
   window.talk = (at) => {
-    const now = Math.round(from + (end - from) * Math.min(1, Math.max(0, (at - wrote) / (said - wrote))));
-    const due = (m) => m.trace || (m.text ? at >= wrote - 2.3 : m.turn ? now >= m.turn.end : m.result ? at >= said + 0.3 : at >= wrote - 0.5);
+    const t = Math.min(1, Math.max(0, (at - began) / (ended - began))), now = Math.round(from + (end - from) * (!long ? t : t < ONE ? one * t / ONE : one ** ((1 - t) / (1 - ONE))));
+    const due = (m) => m.trace || (m.text ? at >= began - 2.3 : m.turn ? now >= m.turn.end : m.result ? at >= ended + 0.3 : at >= began - 0.5);
     for (; next < held.length && due(held[next]); next++) if (!held[next].trace) tell({ data: held[next] });
-    if (at < wrote || sent === lines.length) return;
+    if (at < began || sent === lines.length) return;
     const first = sent;
     while (sent < lines.length && lines[sent] <= now) sent += 2;
     tell({ data: { id, trace: { wires: Uint32Array.from(lines.slice(first, sent)) }, clock: now, from } });
@@ -248,11 +258,57 @@ function slowly([wrote, said]) {
   return [frames[0].at, last.at + last.long].map((at) => (at - from) / (end - from)); // where a first message lies in this run
 }
 
-// our camera looks at all of this page, at our language, at both chips and at all of this page again
-const MOVE = 1.1, ways = [[press + 0.3, 1], [wrote - 0.8, 2], [again + AGAIN, 0]];
+// our camera looks at all of this page, at our language, at both chips, at all of this page again, at two strangers, at both texts, at our chip in place of chip A and at all once more
+const MOVE = 1.1, ways = [[press + 0.3, 1], [wrote - 0.8, 2], [back, 0], [hear + 0.3, 2], [lines + 0.2, 3], [own + 0.3, 2], [end + 0.6, 0]];
 const eye = (at) => ways.reduce(([x, y, w], [from, to]) => sights[to].map((v, i) => [x, y, w][i] + (v - [x, y, w][i]) * ease(clamp((at - from) / MOVE))), sights[0]);
 
-let aside = null, pressed = false, reach = null, sights = null;
+// each key starts a talk, which our page hears between two moments
+const TALKS = [["draw", press, wrote, said], ["learn", hear, hear + 1.3, work - 0.3, true], ["own", own, own + 1.4, end - 0.3]];
+let aside = null, pressed = false, told = 0, reach = null, sights = null;
+
+// presses a key, lets our page hear all of a talk before, and keeps what comes next until our film tells
+async function talks(at) {
+  for (; told < TALKS.length && at >= TALKS[told][1]; told++) {
+    const [key, when, ...how] = TALKS[told];
+    if (!pressed) {
+      await lab.evaluate(() => window.talk?.(Infinity));
+      if (key === "own") await lesson(lines);
+      await lab.evaluate(([x, y, w]) => { document.body.style.transform = `scale(${innerWidth / w}) translate(${-x}px, ${-y}px)`; }, eye(when));
+      const { x, y, width, height } = await lab.locator(`#talk-${key}`).boundingBox();
+      await lab.mouse.move(x + width / 2, y + height / 2);
+      await lab.mouse.down();
+      pressed = true;
+    }
+    if (at < when + KEY) return;
+    await lab.evaluate(hold, DRAW);
+    await lab.mouse.up();
+    pressed = false;
+    await lab.waitForFunction(() => window.said.held.some((m) => m.result || m.error), null, { timeout: 240000 }).catch(() => fault(`nobody said a word after ${key}`));
+    const first = await lab.evaluate(slowly, how);
+    reach ??= first;
+    await lab.mouse.move(1, 1);
+  }
+}
+
+// our learner is done long before, but our page hears of it only now
+let learned = false;
+async function lesson(at) {
+  if (at < lines || learned) return;
+  learned = true;
+  await lab.evaluate((at) => { window.talk(at); window.filmed = 1000 * at; }, at);
+  await lab.waitForFunction(() => window.lesson, null, { timeout: 240000 }).catch(() => fault("nobody learned this language"));
+  sights[3] = await lab.evaluate(() => {
+    window.lesson();
+    const { style } = document.body, old = style.transform, wide = innerWidth / innerHeight;
+    style.transform = "none";
+    const [text, page] = ["#talk-text", "#talk-learned"].map((id) => document.querySelector(id).getBoundingClientRect()), width = page.right - text.left + 40;
+    style.transform = old;
+    return [text.left - 20, page.bottom + 20 - width / wide, width];
+  });
+  const says = await lab.textContent("#talk-says");
+  if (!/learned your language/.test(says)) fault(`our film's language ends with ${says}`);
+}
+
 async function inTalk(at) {
   if (at < UP) return inLab(LABS, at / UP);
   if (!aside) {
@@ -266,24 +322,15 @@ async function inTalk(at) {
       const wide = innerWidth / innerHeight, [text, out] = ["#talk-text", "#talk-out"].map((id) => document.querySelector(id).getBoundingClientRect());
       document.documentElement.style.overflow = "hidden";
       document.body.style.transformOrigin = "0 0";
-      return [[0, 0, innerWidth], [text.left - 30, text.top - 30, (text.height + 60) * wide], [out.left - 13, out.top - 10, out.width + 26]];
+      const both = [out.left - 13, out.top - 10, out.width + 26];
+      return [[0, 0, innerWidth], [text.left - 30, text.top - 30, (text.height + 60) * wide], both, both]; // a last one is known once lines are there
     });
   }
   if (at < UP + ASIDE) return page.evaluate(([was, now, top, k]) => window.aside(was, now, top, k), [...aside, 1 - (1 - (at - UP) / ASIDE) ** 4]);
-  if (at >= press && !pressed) {
-    const { x, y, width, height } = await lab.locator("#talk-draw").boundingBox();
-    await lab.mouse.move(x + width / 2, y + height / 2);
-    await lab.mouse.down();
-    pressed = true;
-  }
-  if (at >= press + KEY && !reach) {
-    await lab.evaluate(hold, DRAW);
-    await lab.mouse.up();
-    await lab.waitForFunction(() => window.said.held.some((m) => m.result || m.error), null, { timeout: 240000 }).catch(() => fault("our two chips said nothing"));
-    reach = await lab.evaluate(slowly, [wrote, said]);
-    await lab.mouse.move(1, 1);
-  }
+  await talks(at);
+  await lesson(at);
   await lab.evaluate(([at, part, x, y, w]) => new Promise((done) => {
+    window.filmed = 1000 * at;
     window.talk?.(at);
     document.body.style.transform = `scale(${innerWidth / w}) translate(${-x}px, ${-y}px)`;
     const head = document.querySelector("#talk-head");
@@ -292,7 +339,7 @@ async function inTalk(at) {
       head.dispatchEvent(new Event("input", { bubbles: true }));
     }
     requestAnimationFrame(() => requestAnimationFrame(done));
-  }), [at, at < again ? null : reach[0] + (reach[1] - reach[0]) * clamp((at - again) / AGAIN), ...eye(at)]);
+  }), [at, at < again || at >= hear ? null : reach[0] + (reach[1] - reach[0]) * clamp((at - again) / AGAIN), ...eye(at)]);
   return shoot();
 }
 
@@ -339,4 +386,4 @@ if (way === "look") {
   if (bad) fault(`ffmpeg ended with ${bad}`);
 }
 await browser.close();
-end("filmed");
+over("filmed");
