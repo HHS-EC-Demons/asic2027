@@ -483,7 +483,7 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare,
             if other is side or other not in varying or size is not None:
                 continue
             before = other.rows, other.base
-            for n in range(1, min(room, 8) + 1):
+            for n in range(1, min(room, check.bits - 2) + 1):
                 other.rows, other.base = [r + fill * n for r in before[0]], before[1] + n
                 found = next(sums_of(other, low, step, sizes=[check.bits], kinds=[check.kind]), None) and attempt(check, varying)
                 other.rows, other.base = before
