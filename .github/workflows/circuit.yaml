@@ -87,11 +87,12 @@ jobs:
             --only pair --numbers 952,217,294 --seed 1 --log first.log || true        # a first request of 217 moves no data wire
           cut -c 1-400 first.log
           test $(grep -c " works exchanges 4 .* levels right noticed 2 of 2 .* as foretold" first.log) = 3
-      # two draws as in a visit, where sha256 of a word takes a place of a later lottery number
+      # two draws as in a visit, where sha256 of a word takes a place of a later lottery number, and 306 of this draw has a select
+      # wire, no clock wire and no word of a host in its request
       - run: |
           cd away
           time KHZ=60000 PYTHONPATH=../board/sim python3 -B bench_pair.pyz --model ../board/build/pair/readback quiet \
-            --only pair --numbers 394,664 --draw $(printf practice | sha256sum | cut -c 1-64) --seed 2 --log draws.log || true
+            --only pair --numbers 306,952 --draw $(printf "practice 28" | sha256sum | cut -c 1-64) --seed 2 --log draws.log || true
           cut -c 1-400 draws.log
           test $(grep -c "\] [0-9]* .* works exchanges 4 .* levels right noticed 2 of 2" draws.log) = 2
           test $(grep -c "\] new [0-9]* .* works exchanges 4 .* levels right noticed 2 of 2" draws.log) = 2
