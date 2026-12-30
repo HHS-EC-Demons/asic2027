@@ -53,3 +53,47 @@ export function encode(sheet, fields, v) {
   }
   return out;
 }
+
+// bits as encode writes these
+class Row {
+  constructor(row) {
+    Object.assign(this, { row, at: 0 });
+  }
+
+  take() {
+    if (this.at === this.row.length) wrong("short");
+    return this.row[this.at++];
+  }
+
+  over() {
+    if (this.at < this.row.length) wrong("long");
+  }
+}
+
+// numbers of a frame, asked are numbers of a request if this is its answer
+export function decode(sheet, fields, row, asked = null) {
+  if (typeof row === "string") row = new Row(row);
+  const v = {}, words = [];
+  for (const f of fields) {
+    const n = f.name ? f.bits : sheet.check.bits, step = sheet.char || n, got = [];
+    for (let left = times(f, asked ?? v); left > 0; left--) {
+      let bits = "";
+      for (let at = 0; at < n; at += step) {
+        let part = "";
+        for (let i = 0; i < step; i++) part += row.take();
+        if (sheet.parity !== null && row.take() !== parity(sheet, part)) wrong("parity");
+        bits += part;
+      }
+      const x = parseInt(sheet.lowFirst ? turned(bits) : bits, 2);
+      if (!f.name && x !== total(sheet.check, words)) wrong("check");
+      got.push(x);
+      words.push([x, n]);
+    }
+    if (!f.name) continue;
+    v[f.name] = got;
+    if (f.value !== null && got.some((x) => x !== f.value)) wrong("constant");
+    if (!f.times && (got[0] < f.low || got[0] > f.high)) wrong("range");
+  }
+  row.over();
+  return v;
+}
