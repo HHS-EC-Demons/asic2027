@@ -243,3 +243,127 @@ class Side:
             if rnd.random() < 0.5:
                 at += rnd.random() * LONGER * CLK
         self.edges.sort()
+
+
+class Tape:
+    """our chip with learn/ear.s, a word for each change, and it stops once 511 came since a last mark"""
+
+    def __init__(self, changes, word, start):
+        self.changes, self.next = changes, 0    # clock and levels of each change
+        self.word, self.since = word, start
+        self.words, self.mark, self.on = [], 0, False   # all words ever written, a memory holds 512 of these
+
+    def put(self, clock, levels):
+        dt = min(clock - self.since, 131071)
+        self.words.append(f"{levels << 12 | (dt if dt < 2048 else 2048 | dt >> 6):04x}")
+        self.since = clock
+
+    def token(self, clock, pair):
+        """a host sets a new mark, with a pair of words before it if time has to go on"""
+        self.until(clock)
+        if self.on and pair:
+            self.put(clock, AWAY)
+        if pair or not self.on:
+            self.put(clock + 3, self.word)
+        self.mark, self.on = len(self.words), True
+
+    def until(self, clock):
+        while self.next < len(self.changes) and self.changes[self.next][0] <= clock:
+            t, self.word = self.changes[self.next]
+            self.next += 1
+            if self.on:
+                self.put(max(t, self.since), self.word)
+                if len(self.words) - self.mark == FULL:
+                    self.put(t + 9, AWAY)
+                    self.on = False
+
+    def moves(self):
+        """clock of a next change, so our model of a host need not look again and again before that"""
+        return self.changes[self.next][0] if self.next < len(self.changes) else 1 << 60
+
+
+def record(side, seed):
+    """words of a tape as a host reads these, each line starts in a pause and ends where a tape was full"""
+    rnd = random.Random(f"{seed}/record")
+    level = list(side.idle) + [1] * (4 - len(side.idle))
+    now = sum(b << i for i, b in enumerate(level))
+    clock = int(side.ends[0][0] + rnd.random() * (side.ends[0][1] - side.ends[0][0]))
+    changes, first = [], now
+    for t, wire, v in side.edges:
+        level[wire] = v
+        word, at = sum(b << i for i, b in enumerate(level)), int(t) + 1
+        if at <= clock:
+            first = word
+        elif word != now:
+            if changes and changes[-1][0] == at:
+                changes.pop()
+            changes.append((at, word))
+        now = word
+    tape, last = Tape(changes, first, clock), side.ends[-1][1] + 2 * BEAT
+    lines = []
+
+    def look():
+        nonlocal clock
+        clock += STATUS
+        tape.until(clock)
+        return len(tape.words)
+
+    def token(pair):
+        nonlocal clock
+        clock += TOKEN
+        tape.token(clock, pair)
+
+    while clock < last:
+        token(True)
+        head = look()
+        while clock < last:                     # wires have to rest between two looks
+            seen, head = head, look()
+            if not tape.on:
+                token(True)
+            elif head == seen:
+                token(False)
+                head = look()
+                if head == seen:
+                    break
+        line, read, mark, quiet = [tape.words[head - 1]], head, head, clock
+        while clock < last:
+            if read == len(tape.words):         # an idle host looks all the time, which our model leaves out
+                clock = max(clock, min(tape.moves() - STATUS, quiet + BEAT))
+            head = look()
+            if not tape.on:                     # nothing on it gets lost any more
+                if read >= head - 512:
+                    line += tape.words[read:-1]
+                clock += READ * (head - read) + STATUS * ((head - read) // CHUNK)
+                break
+            if read - mark > OFTEN >= head - read:      # we keep up
+                token(False)
+                mark = read
+            if head > read:
+                head = min(head, read + CHUNK)
+                clock += READ * (head - read)
+                tape.until(clock)
+                if read < len(tape.words) - 512:
+                    break
+                line += tape.words[read:head]
+                read, quiet = head, clock
+            elif clock - quiet > BEAT:
+                token(True)
+                mark, quiet = read, clock
+        lines.append(" ".join(line))
+    return lines
+
+
+def heard(text, seed, exchanges=EXCHANGES):
+    side = Side(text, seed)
+    side.all(exchanges)
+    return record(side, seed), side
+
+
+def main():
+    with open(sys.argv[1]) as f:
+        lines, _ = heard(f.read(), sys.argv[2] if len(sys.argv) > 2 else 0)
+    print("\n".join(lines))
+
+
+if __name__ == "__main__":
+    main()
