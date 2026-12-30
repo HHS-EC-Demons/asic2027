@@ -155,3 +155,97 @@ function likelier(rank, found, _moved, late, quiet, behind, _ends, other, alone)
   const bits = alone.free - found.free + 1.44 * late + (told ? 0 : max(quiet - 3, 0));
   return abs(bits) > 3 ? bits > 0 : order(told ? rank.slice(0, 2) : rank, told ? other.slice(0, 2) : other) < 0;
 }
+
+// a description which our compiler takes for both roles, or else for one, and what it cannot do
+function fitted(write, heard, times = null) {
+  const start = { ...times };
+  let limit = "";
+  for (const roles of [ROLES, ...ROLES.map((role) => [role])]) {
+    if (times) Object.assign(times, start);
+    const [text, stop] = suited(write, heard, times, roles);
+    limit ||= stop;
+    if (!stop) return [text, limit];
+  }
+  return [write(null), limit];
+}
+
+// a description which our compiler takes, with fewer words, a later answer or a better clock if it has to be, and what it cannot do
+//
+// write gives lines for a highest count, heard is a lowest and a highest one
+function suited(write, heard, times, roles) {
+  const count = /count:\d+=(\d+)\.\.(\d+)/.exec(write(null)), start = { ...times };
+  let top = null, least = null, best = null;
+
+  const said = () => (least === null ? write(top) : write(top).replace(/(count:\d+=)\d+/g, (_, name) => name + least));
+
+  const why = () => {
+    const text = said(), stop = limits(text).find(([role]) => roles.includes(role))?.[1] ?? "";
+    return !stop && times?.late && roles.includes("device") && answers(text) > times.last ? "a device answers too late" : stop;
+  };
+
+  // goes back to what was heard step by step, until our compiler takes these times, returns what it still cannot do
+  const tuned = () => {
+    for (;;) {
+      const stop = why();
+      if (!stop || !times || stop.startsWith("too long")) return stop;
+      if (/is \d{3,} clocks behind/.test(stop)) { // only a better clock may help so much
+        if (times.error === times.least) return stop;
+        times.error = times.least;
+      } else if (stop.includes("answers too late")) times.late--;
+      else if (stop.includes("an answer may come") && times.error > times.least) times.error = times.least;
+      else if (stop.includes("an answer may come") && times.soon < times.first) times.soon++;
+      else if (times.error > times.least) times.error = max(times.least, times.error - 0.2);
+      else if (times.late && times.late > times.last) times.late--;
+      else return stop;
+    }
+  };
+
+  const fair = () => {
+    const text = said();
+    return times.fair(rests(text, "controller") || times.gap, rests(text) || 0);
+  };
+
+  for (const few of count && Number(count[1]) < heard[0] ? [null, heard[0]] : [null]) { // our compiler may take more words if a frame without any never comes
+    if (times) Object.assign(times, start);
+    [top, least] = [null, few];
+    let stop = tuned();
+    if (stop && count) {
+      let low = heard[1], high = Number(count[2]);
+      top = low;
+      stop = tuned();
+      while (!stop && high - low > max(1, floor(low / 8))) { // long frames take our compiler long
+        const before = { ...times };
+        top = floor((low + high) / 2);
+        if (tuned()) {
+          high = top;
+          if (times) Object.assign(times, before);
+        } else low = top;
+      }
+      top = low;
+    }
+    while (!stop && times && roles.length === 2 && times.gap - 1 > inside(said())) { // a shorter gap as long as this suits both better
+      const now = fair();
+      times.gap--;
+      if (now > 0.9999 || why() || fair() <= now || times.late && answers(said()) > times.safe) {
+        times.gap++;
+        break;
+      }
+    }
+    const rank = [Boolean(stop), -highest(said())];
+    if (!best || order(rank, best[0]) < 0) best = [rank, said(), stop, { ...times }];
+    if (!stop && top === null) break;
+  }
+  if (times) Object.assign(times, best[3]);
+  return best.slice(1, 3);
+}
+
+// a first text which our compiler takes, up to a highest count of wish if one goes so far, and what it cannot do
+function firstTaken(tries, wish = 0) {
+  let best = null;
+  for (const [text, stop] of tries) {
+    const rank = [Boolean(stop), wish - highest(text)];
+    if (!best || order(rank, best[0]) < 0) best = [rank, [text, stop]];
+    if (!stop && highest(text) >= wish) break;
+  }
+  return best && best[1];
+}
