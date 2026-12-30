@@ -62,16 +62,22 @@ def alike(frames, lost):
     return None, 1e9, set()
 
 
-def grown(frames, counts, few, most, lost):
+def grown(frames, shares, counts, few, most, lost):
     """a base and so many bits for each word"""
-    best = None, 1e9, set()
+    best, n = (None, 1e9, set()), sum(shares)
+    longest, shortest = {}, {}          # of all frames with one count, as only the outermost matter
+    for f, w, c in zip(frames, shares, counts):
+        longest.setdefault(c, []).append((f.least, w))
+        shortest.setdefault(c, []).append(f.most)
+    longest = [(c, x, w) for c, some in longest.items() for x, w in sorted(some)[-lost - 1:]]
+    shortest = [(c, x) for c, some in shortest.items() for x in sorted(some)[:lost + 1]]
+    every, words = sum(f.least * w for f, w in zip(frames, shares)), sum(map(mul, counts, shares))
     for each in range(few, most + 1):
-        bases = sorted([f.least - each * c for f, c in zip(frames, counts)], reverse=True)
-        tops = sorted([f.most - each * c for f, c in zip(frames, counts)])
-        if bases[lost] > tops[lost]:
+        bases = sorted([(x - each * c, w) for c, x, w in longest])[:-lost - 2:-1]
+        if bases[-1][0] > sorted([x - each * c for c, x in shortest])[:lost + 1][-1]:
             continue
-        for base in dict.fromkeys(bases[:lost + 1]):
-            slack = sum(max(base - b, 0) for b in bases) / len(frames)
+        for base in dict.fromkeys(b for b, _ in bases):
+            slack = base + (each * words - every + sum((b - base) * w for b, w in bases if b > base)) / n
             if slack >= best[1]:
                 continue
             bad = {i for i, (f, c) in enumerate(zip(frames, counts)) if not f.may(base + each * c)}
