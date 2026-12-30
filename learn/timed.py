@@ -284,7 +284,7 @@ def characters(talk):
     """a start bit, then bits and rest, all of one length"""
     u, rest, best = talk.unit, talk.rest, None
     for long in range(5, LONGEST + 1):
-        frames, links, wrong = [], 0, 0
+        frames, links, near, wrong = [], 0, 0, 0
         for w in talk.roles.windows:
             for d in talk.roles.data:
                 e = w.wires[d]
@@ -300,6 +300,7 @@ def characters(talk):
                     if frame and t - frame[2] < (long + 0.45) * u:
                         links += 1
                     else:
+                        near += bool(frame) and t - frame[2] < (long + 2.5) * u
                         if frame and frame[3]:
                             frames.append((*frame, t))
                         frame = [d, w, t, t - last > long * u or frame and frame[3], []]
@@ -319,6 +320,7 @@ def characters(talk):
                     frames.append((*frame, w.end))
         if wrong * 200 > sum(len(f[4]) for f in frames) or len(frames) < 4:
             continue
+        links *= links > 0.7 * near             # an answer comes at any time, so now and then right behind a character
         if best is None or links > best[0]:
             best = links, long, frames
     if not best:
