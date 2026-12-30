@@ -117,7 +117,7 @@ def fitted(write, most, times=None):
         top = low
         if tuned():
             return write(None)
-        while high - low > 1:
+        while high - low > max(1, low // 8):    # long frames take our compiler long
             top = (low + high) // 2
             low, high = (low, top) if why() else (top, high)
         top = low
