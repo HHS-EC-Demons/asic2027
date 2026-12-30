@@ -557,9 +557,10 @@ class Pulse(Line):
         b, (m0, s0, m1, s1) = self.b, self.s.pulse
         one, on = b.name("one"), b.name("on")
         b.op(f"ld y, [{b.cell('last')}]", f"bset y, {self.last}, {one}")
-        path = b.path
+        path, ways = b.path, []
         for k, units in ((0, m0 + s0), (1, m1 + s1)):
             b.path = []
+            ways.append((units, k, b.path))
             b.lines += [f"{one}:"] if k else []
             left = units * self.t - self.sample
             n = ceil(left / LONGEST)
@@ -571,7 +572,7 @@ class Pulse(Line):
                 b.op(f"jmp {on}")
         b.lines.append(f"{on}:")
         b.lose("p", "y")
-        b.path = path + b.path
+        b.path = path + min(ways)[2]    # a shorter last bit leaves less time
 
     def finish(self):
         if self.uneven:

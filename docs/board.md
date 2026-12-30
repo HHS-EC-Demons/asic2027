@@ -240,6 +240,8 @@ So we counted how late each edge came in 1,342 devices whose levels our log hold
 
 Edges in one direction come sooner, and edges against each other come later. This fits two wires side by side which pull on each other, but no probe measured this.
 
+We then played these 24 again behind levels which this board had recorded. 8 answers are equal at once, 12 more once each later fall on pin 1 beside a fall on pin 0 comes on time and not a clock late, and 2 more once our chip hears such a fall on another clock than our recorder, since both have input flip-flops of their own. One stays different in 722 plays, and [this run](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52688090281) reached its limit of 340 minutes before our last one had an answer.
+
 ### Rules of our fifth run
 
 We changed these rules after our fourth run, and pushed both before our fifth one.
