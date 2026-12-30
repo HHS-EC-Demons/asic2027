@@ -90,6 +90,29 @@ This talk is friendly to a learner. Values are random, so every field moves. In 
 
 Our tape ends a recording after 512 changes of a fast line, and a frame with far more never comes as a whole. Our learner names fields `place`, `got`, `fix` and `any`, since a wire tells how a field behaves and not what a field means.
 
+## Practice
+
+Before these rules we practiced on seeds of our own, repaired our learner after each run and went on to a new seed. On paper a model in Python takes both sides of an exam while our compiler still writes both programs, so a run of 1,000 takes minutes.
+
+| Run on paper | New seeds | Learned of 1,000 when a seed was new |
+|---|---|---|
+| [1](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52670093065) | p1 | 783 |
+| [2](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52672727515) | p2 | 834 |
+| [3](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52676591017) | p3 | 909 |
+| [4](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52694373647) and [5](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52708060783) | p4, p5 | 925, 929 |
+| [6](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52714970849) | p7, p8, p9 | 939, 939, 915 |
+| [7](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52732296769) | p11, p12, p13 | 937, 942, 941 |
+| [8](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52744025818) | p15, p16 | 947, 932 |
+| [9](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52793632813) | p20, p21 | 938, 935 |
+| [10](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52800613754) | p22, p23 | 921, 941 |
+| [11](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52806808416) | p24 | 930 |
+
+Our compiler stops for 30 to 57 of each 1,000 true descriptions, and no learner can win these.
+
+| Run on our Verilog | Protocols | Learned | One side | Wrong | Gave up | Stopped |
+|---|---|---|---|---|---|---|
+| [p6](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52716725463), rates of 100,000 or more | 442 | 381 | 13 | 5 | 4 | 39 |
+
 ## Rules
 
 | Part | Frozen at |
