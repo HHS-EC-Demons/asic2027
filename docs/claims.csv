@@ -462,3 +462,8 @@ architecture.md,"One builds no chip, 16 change nothing for any input from any st
 benchmarks.md,1746 of 1901,52772851355,^count$,find,"^all +(\d+) changes, +(\d+) caught",
 protocols.md,`test_busy` plays each of these 9 programs with its partner,52811884614,\(test_busy\),count,^BUSY ,
 protocols.md,`test_busy` plays each of these 9 programs with its partner,52821608361,\(test_busy\),count,^BUSY ,
+protocols.md,105 such talks with 157 of our 170 programs,52836825970,^talk,find,"^(\d+) talks with (\d+) of our (\d+) programs",
+protocols.md,both chips speak in 61 of these,52836825970,^talk,count,"^ok .*both speak",
+tour.md,A list there holds 105 such talks,52836825970,^talk,find,"^(\d+) talks with",
+../README.md,105 talks between two of our chips,52836825970,^talk,find,"^(\d+) talks with",
+../README.md,both chips speak in 61 of these,52836825970,^talk,count,"^ok .*both speak",
