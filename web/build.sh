@@ -31,5 +31,6 @@ cp $three/LICENSE site/three/
 cp $saira/files/saira-latin-wght-normal.woff2 site/fonts/saira.woff2
 cp $saira/LICENSE site/fonts/
 cp programs/*.s site/programs/
-(cd programs && ls ./*.s) | sed 's/^\.\/\(.*\)$/\1/' | jq -R . | jq -s . > site/programs/list.json
+for plan in eight_a eight_b; do python3 tools/join.py programs/$plan.txt site/programs/$plan.s; done
+(cd site/programs && ls ./*.s) | sed 's/^\.\/\(.*\)$/\1/' | jq -R . | jq -s . > site/programs/list.json
 ls -l site

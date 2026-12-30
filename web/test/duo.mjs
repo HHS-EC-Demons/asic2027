@@ -1,5 +1,5 @@
 // two chips of a built site run each pair of programs, and both hosts have to hear what they should
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHANGE, orders, play, quicker } from "../duo.js";
 import { PAIRS } from "../pairs.js";
@@ -8,7 +8,8 @@ const SITE = process.env.SITE ?? join(import.meta.dirname, "../../site");
 const { default: create } = await import(join(SITE, "core.js"));
 const cores = [await create(), await create()];
 const [, , of = 1, given = 1, only = ""] = process.argv, part = Number(given); // plays every <of>th pair from <part> on, or those with a name in it
-const source = (name, constants = {}) => quicker(readFileSync(join(import.meta.dirname, "../../programs", `${name}.s`), "utf8"), constants);
+const places = [join(import.meta.dirname, "../../programs"), join(SITE, "programs")]; // a site also holds joined programs
+const source = (name, constants = {}) => quicker(readFileSync(places.map((place) => join(place, `${name}.s`)).find(existsSync), "utf8"), constants);
 const list = (words) => words.map((v) => `0x${v.toString(16)}`).join(" ") || "nothing";
 let bad = 0, clocks = 0;
 
