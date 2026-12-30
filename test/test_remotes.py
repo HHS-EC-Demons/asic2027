@@ -6,6 +6,7 @@ import random
 import re
 
 import cocotb
+from cocotb.triggers import First
 
 import ir
 from chip import ROOT, fresh
@@ -57,6 +58,13 @@ async def carrier(c, times, khz, rate):
     await us(at - now())
 
 
+async def pad(c, bit):
+    """a pad gives its own level back to our chip"""
+    while True:
+        c.set_uio(bit, c.uio_level(bit))
+        await First(c.dut.uio_out.value_change, c.dut.uio_oe.value_change)
+
+
 async def said(c, q):
     """all words of a queue"""
     out = []
@@ -84,6 +92,7 @@ async def four_remotes(dut):
     rnd = random.Random(4)
     c = await fresh(dut)
     c.set_ui(0, 0)
+    cocotb.start_soon(pad(c, 0))
     kinds = list(KHZ)
     size = await start_all(
         c, ("ir_part", {}, own("ir_part")),
