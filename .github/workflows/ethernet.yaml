@@ -3,7 +3,7 @@ name: ethernet
 
 on:
   push:
-    branches: [partners]
+    branches: [main, partners]
     paths:
       - .github/workflows/ethernet.yaml
       - partners/ethernet/**

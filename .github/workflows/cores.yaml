@@ -5,7 +5,7 @@ name: cores
 
 on:
   push:
-    branches: [partners]
+    branches: [main, partners]
     paths:
       - .github/workflows/cores.yaml
       - partners/cores/**

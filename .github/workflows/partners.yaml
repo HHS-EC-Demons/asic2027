@@ -3,7 +3,7 @@ name: partners
 
 on:
   push:
-    branches: [partners]
+    branches: [main, partners]
     paths:
       - .github/workflows/partners.yaml
       - partners/*
