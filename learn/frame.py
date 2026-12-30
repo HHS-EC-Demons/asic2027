@@ -30,6 +30,7 @@ class Found:
         self.bare = False               # requests hold no check for sure, so answers will hardly have one
         self.price = 0                  # how odd its words are, if these have a parity bit
         self.apart = False              # would a check of both directions need two numbers to start with
+        self.lone = False               # is only one bit of a check in answers alone ever new, as a last edge may look like this
 
     @property
     def chance(self):
@@ -54,7 +55,7 @@ class Found:
 
     @property
     def rank(self):
-        return self.free, -self.checks * (0.1 if self.turns else 1)
+        return self.free, 0.1 if self.lone else -self.checks * (0.1 if self.turns else 1)
 
     def shorter(self, step):
         """a copy with fewer fields, None if there is none, as parity bits and some checks tell where fields end"""
@@ -638,6 +639,7 @@ def built(ask, say, span, low, step, odd, check, more, look, reads, echo):
     if check:
         have = [s for s in (ask, say) if s and s.check]
         out.proof = turned.proof(check, have) if not sums else k * (sum(len(set(s.rows)) for s in have) - 2 * len(check.cuts) - 1)
+        out.lone = sums and have == [say] and sum(len({r[j - k] for r in say.rows}) > 1 for j in range(k)) == 1
     out.bare = not span and not ask.check and not same and 3 < sum(not s for s in still) <= len(ask.rows) - 8
     return out
 
