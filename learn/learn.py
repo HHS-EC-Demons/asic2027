@@ -23,6 +23,7 @@ from rule import Unknown, columns, counted, number      # noqa: E402
 from sheet import Mistake, Sheet        # noqa: E402
 from tape import windows                # noqa: E402
 from timed import Timed, characters, halves, pulses     # noqa: E402
+import turned                           # noqa: E402
 from turns import Numbers, again, chains, framed, shares        # noqa: E402
 from wires import Roles                 # noqa: E402
 
@@ -43,7 +44,7 @@ def with_clock(roles):
     for low, asks, says, after, ones in tries:
         for n in range(1, min(ones, 16) + 1):
             longer.append((low, [q + (q[-1] if len(roles.data) == 2 else "1") * n for q in asks], says, after - n, ones - n))
-    for level, some in ((CRCS, tries), (SUMS, tries), (SUMS, longer), (TURNED, tries)):     # a crc is quick to find
+    for level, some in ((CRCS, tries), (SUMS, tries), (SUMS, longer), (TURNED, tries), (TURNED, longer)):   # a crc is quick to find
         for low, asks, says, after, ones in some:
             if (level == TURNED or some is longer) and len(asks) < 12:
                 continue
@@ -54,7 +55,7 @@ def with_clock(roles):
                 continue
             if some is longer and not found.sure:
                 continue
-            rank = *found.rank, 0 if says is None else -1 if after > 3 else 1
+            rank = *found.rank, 0 if says is None else -1 if after > 5 else 1       # frames which never change may look like two
             if best is None or rank < best[0]:
                 best = rank, found, after - found.moved
         if best and (best[1].sure or best[1].done):
@@ -91,6 +92,8 @@ def fitted(write, most, times=None):
             times.soon += 1
         elif times.error > times.least:
             times.error = max(times.least, times.error - 0.2)
+        elif times.late and times.late > times.last:
+            times.late -= 1
         else:
             break
         text = write(None)
@@ -265,9 +268,10 @@ def ranked(roles, ways):
     tries = [((news(*t[2:4]) + 200 * (1 - t[-1] / most)) / (1 + bool(t[3])), k, *t) for k, t in enumerate(tries)]
     tries.sort(key=lambda t: t[:2])     # a right reading needs few bits, since checks and parity follow from others
     enough = tries[0][0] + 0.6 if tries else 0
-    left = {True: 8, False: 4}          # a last level takes long, so only likely ways get there
-    for level in (CRCS, SUMS, TURNED):  # a crc is quick to find
-        for few, k, way, low, asks, says, pairs, moved in tries:
+    tries = [t for t in tries if t[0] < 1.15 * tries[0][0] + 4]
+    left = {True: 16, False: 4}         # a last level takes long, so only likely ways get there
+    for level, count in ((CRCS, 120), (SUMS, 48), (TURNED, 48)):    # a crc is quick to find
+        for few, k, way, low, asks, says, pairs, moved in tries[:count]:
             lost = 1 - moved / most
             if level == TURNED:
                 if len(asks) < 12 or lost > 0.5 or not left[bool(says)]:
@@ -370,6 +374,7 @@ def sheet_count(sheet):
 
 
 def learn(lines):
+    turned.SEEN.clear()
     roles = Roles(windows(lines))
     return without_clock(roles) if roles.clock is None else with_clock(roles)
 
