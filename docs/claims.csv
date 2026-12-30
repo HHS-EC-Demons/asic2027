@@ -187,3 +187,8 @@ catalogue.md,"136 of 136, [run",52618907139,^judge,count,"^REFEREE .* agrees, TE
 catalogue.md,"words we compare | 4,859 |",52618907139,^judge,sum,"^REFEREE .* agrees, .* (\d+) words,",
 catalogue.md,while one pulse was enough in all other 134 cases,52618907139,^judge,count,"^REFEREE .* agrees, .* losses noticed, 1 pulses long at most",
 catalogue.md,nothing changed there until 8 pulses in a row were missing,52618907139,^judge,find,"^REFEREE (?:em4305|t55xx) agrees, .* losses noticed, (\d+) pulses long at most",
+architecture.md,"751 tests of 129 files in [run 52546938012](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52546938012) with 42 skipped",52546938012,^test \(,sum,\*\* TESTS=\d+ PASS=(\d+) FAIL=\d+ SKIP=(\d+),
+architecture.md,"751 tests of 129 files in [run 52546938012](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52546938012) with 42 skipped",52546938012,^test \(,passed,,
+architecture.md,"67 tests of 3 files in [run 52624485374](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52624485374) with 2 skipped",52624485374,^test \(,sum,\*\* TESTS=\d+ PASS=(\d+) FAIL=\d+ SKIP=(\d+),
+architecture.md,"67 tests of 3 files in [run 52624485374](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52624485374) with 2 skipped",52624485374,^test \(,passed,,
+catalogue.md,"All 48 also pass on our finished gates",52624485374,\(test_catalogue\),sum,\*\* TESTS=\d+ PASS=(\d+) FAIL=\d+,
