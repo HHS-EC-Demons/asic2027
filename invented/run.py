@@ -8,7 +8,7 @@ usage run.py try mine.txt
       run.py table part*.json [--csv results.csv]
 try plays a description of your own, docs/describe.md tells how to write one
 seed is a word, or round and a number for a public random value of drand
-again plays each protocol of again.txt, which our compiler once got wrong
+again plays each protocol of again.txt, which our compiler or our judge once got wrong
 """
 
 import argparse
@@ -139,7 +139,7 @@ def verdict(r):
 def tell(r):
     """what happened to one protocol"""
     v = verdict(r)
-    print(f"\n{v} {r['id']}")
+    print(f"\n{v} {r['id']} {r.get('seed', '')}".rstrip())
     for role in ROLES:
         if role in r["stopped"]:
             print(f"  {role} stopped, {r['stopped'][role]}")
@@ -198,14 +198,15 @@ def table(a):
     rows.sort(key=lambda r: r["id"])
     if a.csv:
         sheet(rows, a.csv)
-    print(f"seed {' and '.join(sorted({r['seed'] for r in rows}))}\n")
+    seeds = {r["seed"] for r in rows}
+    print(f"seed {' and '.join(sorted(seeds))}\n")
     count = collections.defaultdict(collections.Counter)
     order = ["works", "stopped", "wrong"]
     why = collections.Counter()
     for r in rows:
         v = verdict(r)
         count["all"][v] += 1
-        for f in features(r["text"]):
+        for f in [*features(r["text"]), *([f"seed {r['seed']}"] if len(seeds) > 1 else [])]:
             count[f][v] += 1
         if v == "stopped":
             why[sorted(r["stopped"].values())[0].split(",")[0]] += 1
