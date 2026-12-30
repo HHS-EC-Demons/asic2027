@@ -28,7 +28,7 @@ jobs:
       - name: Get linux drivers and our tools
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq linux-modules-extra-$(uname -r) iverilog > /dev/null
+          sudo apt-get install -y -qq iverilog > /dev/null
           sudo modprobe rc-loopback && uname -r && ls -l /dev/lirc0
       - uses: actions/setup-python@v7
         with:
