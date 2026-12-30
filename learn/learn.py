@@ -202,8 +202,12 @@ def told(way, pairs):
     asks, says = sides(pairs)
     out = moves(asks + says)
     qs, cs = [f.units for f in asks], [f.units for f in says]
+    used = {id(f) for f in asks + says}
+    ends = {}                           # a first or last frame of a window may lack its other half
+    for f in sorted(way.frames, key=lambda f: f.start) if says else ():
+        ends[id(f.window)] = [*ends.get(id(f.window), [f])[:1], f]
+    out += moves({id(f): f for some in ends.values() for f in some if id(f) not in used}.values())
     if says and max(qs) - min(qs) < 9 > max(cs) - min(cs):
-        used = {id(f) for f in asks + says}
         out += moves(f for f in way.frames if id(f) not in used and min(qs) + min(cs) <= f.units <= max(qs) + max(cs) + 16)
     return out
 
