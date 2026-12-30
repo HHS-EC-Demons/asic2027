@@ -242,7 +242,7 @@ def early(says, count, odd, low, ones, most):
     if not says or not ones:
         return [0]
     words = Words(says, *shape(count, says, 1), odd, [0, *tails(says, odd)], low)
-    got = [(cost, k) for k in range(min(ones, EARLY) + 1) for cost in [words.first("1" * k)] if cost is not None]
+    got = [(cost, k) for k in range(min(ones, EARLY) + 1) for cost in [words.first("1" * k, True)] if cost is not None]
     return [k for _, k in sorted(got)[:most]]
 
 
