@@ -118,3 +118,62 @@ def by_rest(rows):
             if r <= limit and (i == 0 or gone[i - 1] > limit) and (i + 1 == len(gone) or gone[i + 1] > limit):
                 out.append((row[i], row[i + 1]))
     return out
+
+
+def again(rows, two, ask, say):
+    """goes through all frames once more, now it is known how these look, returns pairs and how many frames do not suit"""
+    pairs, odd = [], 0
+    for row in rows:
+        i = 0
+        while i < len(row):
+            v = ask(row[i])
+            if v is None:
+                odd += 1
+            elif not two:
+                pairs.append((row[i], None))
+            elif i + 1 < len(row) and say(row[i + 1], v):
+                pairs.append((row[i], row[i + 1]))
+                i += 1
+            i += 1
+    return pairs, odd
+
+
+def pace(frames):
+    """clocks of a unit, long frames tell more"""
+    return sum(f.unit * f.units ** 2 for f in frames) / sum(f.units ** 2 for f in frames)
+
+
+def numbers(roles, pairs, bit):
+    """lines rate and select, bits until an answer and a gap, `bit` holds units of a bit"""
+    asks, says = [q for q, _ in pairs], [a for _, a in pairs if a]
+    ask = bit * pace(asks)
+    say = bit * pace(says) if says else ask
+    both = (ask + say) / 2
+    error = abs(ask - say) / (ask + say) * 100 if says else 1
+    out = [f"rate    {round(CLK / both)} {max(0.1, error + 0.05):.2f}%"]
+    ends = {id(q): (a or q).end for q, a in pairs}
+    starts = {id(q): q.start for q, _ in pairs}
+    if roles.select is not None:
+        leads, lags = [], []
+        for inside, on, off in framed(roles, asks + says):
+            if inside and id(inside[0]) in starts:
+                q = inside[0]
+                leads.append((q.start - on) / ask)
+                lags.append((off - inside[-1].end) / ask)
+                starts[id(q)], ends[id(q)] = on, off
+        if not leads:
+            raise Unknown("a select wire never frames a whole exchange")
+        out.append(f"select  {'high' if roles.active else 'low'} {max(0, round(middle(leads)))} {max(0, round(middle(lags)))}")
+    rests = []
+    row = sorted(asks, key=lambda f: (f.window.start, f.start))
+    for a, b in zip(row, row[1:]):
+        if a.window is b.window:
+            rests.append((starts[id(b)] - ends[id(a)]) / ask)
+    gap = max(1, int(min(rests) + 0.3)) if rests else 8
+    after = ""
+    if says:
+        waits = [(a.start - q.end) / say for q, a in pairs]
+        low, high = min(waits), max(waits)
+        more = 3 * (high - low) / len(waits) + 0.4
+        after = f"{max(0, int(low - more))}..{int(high + more) + 1}"
+    return out, after, gap
