@@ -78,3 +78,80 @@ def readings(talk):
     if not got:
         got = list(characters(talk))
     return got
+
+
+class Try:
+    """one way to read all frames, `read` turns one into bits behind a lead"""
+
+    def __init__(self, code, step, frames, pairs, lead, read, fill="0", stuff=None):
+        self.code, self.step, self.frames, self.lead = code, step, frames, lead
+        self.read, self.fill = read, fill
+        self.pairs = pairs = [(q, a) for q, a in pairs if read(q) and (a is None or read(a))]
+        self.stuff = stuff              # how many bits, of both kinds, and which count
+        self.asks, self.says = [[read(f) for f in s] for s in sides(pairs)]     # frames as `Loose`
+
+    def rows(self, low):
+        for got, keep in lengths(self.asks, self.says, low, self.fill):
+            yield got[0], got[1] if self.says else None, [self.pairs[i] for i in keep]
+
+    def before(self, n):
+        """data bits which come in front if a lead ends n bits earlier, None if that reads all others in another way"""
+        if n >= len(self.lead):
+            return None
+        bits = self.lead[len(self.lead) - n:]
+        if not self.stuff:
+            return bits
+        most, same, zero = self.stuff
+        turn = FLIP if zero == "1" else {}
+        got = levels.taken(bits.translate(turn), 0, most, same)
+        if not got:
+            return None
+        bits, run, last = got
+        if same or last == "0":
+            last = last.translate(turn)
+            if run + max(len(f.text) - len(f.text.lstrip(last)) for f in self.asks + self.says) >= most:
+                return None
+        return bits.translate(turn)
+
+    def units(self, frame, bits, lead):
+        """how long a frame is, now all its bits are known"""
+        if self.code[0].startswith(("manchester", "biphase")):
+            return 2 * (lead + len(bits))
+        if self.code[0].startswith(("plain", "flip")):
+            return lead + (levels.length(bits, *self.stuff) if self.stuff else len(bits))
+        return frame.units
+
+
+def sides(pairs):
+    return [q for q, _ in pairs], [a for _, a in pairs if a]
+
+
+def headed(pairs, rows):
+    """keeps exchanges which start like most others do, `rows` holds bits of each frame, returns these bits too"""
+    head = levels.common(rows)
+    rows, keep = iter(rows), []
+    for pair in pairs:
+        if all([next(rows).startswith(head) for f in pair if f]):
+            keep.append(pair)
+    return keep, head
+
+
+def ways(roles, talk):
+    """all readings of codes with a level for each half, mark, space or character"""
+    got = readings(talk)
+    for text, opposite, frames in got:
+        kind = text[0].split()[0]
+        step = int(text[0].split()[1]) if kind == "uart" else 1
+        for pairs in shares(roles, frames):
+            most = 0
+            if kind in ("manchester", "biphase"):
+                pairs, head = headed(pairs, [f.bits for p in pairs for f in p if f])
+                most = max(min(len(head), 64, min(len(f.bits) for p in pairs for f in p if f) - 4), 1)
+            lead = pairs[0][0].bits[:most]
+            for code, turned in ((text, False), (opposite, True))[:1 + bool(opposite)]:
+                def read(f, turned=turned, lead=lead):
+                    out = Loose([(f.bits[len(lead):], f.more)]) if f.bits.startswith(lead) else None
+                    return out.turned() if out and turned else out
+                yield Try(code, step, frames, pairs, lead.translate(FLIP) if turned else lead, read, "1" if turned else "0")
+    if not got:
+        yield from by_level(roles, talk)
