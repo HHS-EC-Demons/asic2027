@@ -192,15 +192,15 @@ class Words:
             if some and a not in last:
                 self.cost[a] = min(some)
 
-    def first(self, front):
-        """price of all words with these bits in front, None if nothing suits"""
+    def first(self, front, alone=False):
+        """price of all words with these bits in front, which may be a word `alone`, None if nothing suits"""
         n = len(front)
         if not n:
             return self.cost.get(0)
         cols = [self.every * (b == "1") for b in front] + self.cols[:WIDE + 1 - n]
         sums, still = [*even(cols), self.every], [c in (0, self.every) for c in cols]
         return min((price(cols, still, sums, 0, b, self.low, self.counts) + self.cost[b - n] for b in range(2, len(cols) + 1)
-                    if b > n and b - n in self.cost and sums[b] == self.want), default=None)
+                    if b >= n + (not alone) and b - n in self.cost and sums[b] == self.want), default=None)
 
 
 def tails(rows, odd):
