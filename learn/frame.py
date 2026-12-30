@@ -55,6 +55,12 @@ class Found:
         return kind == "crc" and folds(1 << int(k) | int(more[1], 16))
 
     @property
+    def odd_sum(self):
+        """has it a sum of a rare size, whose last bits may have looked like rest"""
+        kind, k, *_ = (self.check or "none 8").split()
+        return kind in ("sum", "xor") and int(k) not in USUAL
+
+    @property
     def rank(self):
         return self.free, 0.1 if self.lone else -self.checks * (0.1 if self.turns else 1)
 

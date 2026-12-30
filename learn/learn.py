@@ -70,7 +70,7 @@ def with_clock(roles):
             rank, late = (*found.rank, 0), sure.get(id(one), 0)
             if says:                    # a rest tells two frames, but a last word of a check may look like one
                 lone = len(set(asks)) == 1 or "check" in found.send and "check" not in found.reply
-                rank = *found.rank, -999 if says == asks else (3.1 if lone else 1) - 0.7 * after - late
+                rank = *found.rank, -999 if says == asks else (3.1 if lone else 1) - 0.7 * after - late + 9 * found.odd_sum
             good = bool(says)
             if good not in keep or rank < keep[good][0]:
                 quiet = after + min(len(r) - len(r.lstrip("1")) for r in says) if says else 0
