@@ -65,8 +65,8 @@ export function uart(baud, text, rest = 0) {
   return rows;
 }
 
-// one of our page's recordings
-export function recorded({ steps }) {
+// some wires of one of our page's recordings, in an order of our own
+export function recorded({ steps, wires }, order) {
   let clock = 0;
-  return Array.from({ length: steps.length / 2 }, (_, i) => [(clock += steps[2 * i]) / 60e6, steps[2 * i + 1]]);
+  return Array.from({ length: steps.length / 2 }, (_, i) => [(clock += steps[2 * i]) / 60e6, order.reduce((all, name, k) => all | bit(steps[2 * i + 1], wires.indexOf(name)) << k, 0)]);
 }

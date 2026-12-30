@@ -101,10 +101,10 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
 
 // ---- a visitor's own file, chosen or dropped ----
 {
-  const record = async (name) => recorded(await (await fetch(`${home}recordings/${name}.json`)).json());
+  const record = async (name, order) => recorded(await (await fetch(`${home}recordings/${name}.json`)).json(), order);
   const FILES = [
-    ["clock.sr", sr(await record("clock"), ["SCL", "SDA"], 12e6), "Our chip found I2C, clock on wire 0, data on wire 1", "58 bytes read. Your file calls wire 0 SCL and wire 1 SDA."],
-    ["display.vcd", vcd(await record("display"), ["CS", "CLK", "DIN"]), "Our chip found SPI, select on wire 0, clock on wire 1, data on wire 2, read as clock rises", "14 bytes read. Your file calls wire 0 CS, wire 1 CLK and wire 2 DIN."],
+    ["clock.sr", sr(await record("clock", ["scl", "sda"]), ["SCL", "SDA"], 12e6), "Our chip found I2C, clock on wire 0, data on wire 1", "58 bytes read. Your file calls wire 0 SCL and wire 1 SDA."],
+    ["display.vcd", vcd(await record("display", ["cs", "sck", "mosi"]), ["CS", "CLK", "DIN"]), "Our chip found SPI, select on wire 0, clock on wire 1, data on wire 2, read as clock rises", "14 bytes read. Your file calls wire 0 CS, wire 1 CLK and wire 2 DIN."],
     ["a long name of a recording from our weather station, December 2026.csv", csv(uart(1200, "Temperature 21.5 C, humidity 43 %, wind 3 m/s, rain 0 mm\r\n"), ["Channel 0"]),
       "Our chip found UART on wire 0, 1200 baud, normal levels", "bytes read. Your file is slow, so we played it 8 times faster."],
   ];
