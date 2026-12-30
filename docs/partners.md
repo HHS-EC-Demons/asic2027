@@ -6,10 +6,13 @@ We wrote our programs and also our models of each partner, so one mistake may st
 
 | Our program | Partner | What happened | Run |
 |---|---|---|---|
-| `eth`, Ethernet | Linux with `ping` and ARP | 180 of 180 pings come back, with 0, 1, 56, 99 and 212 bytes, and Linux finds each checksum right | [52734993604](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52734993604) |
-| `usb_kbd`, USB at low speed | Linux with its USB core and its keyboard driver | Linux names a keyboard, reads "hello from our chip" and turns a light on | [52734993604](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52734993604) |
-| `ps2_device`, PS/2 | Linux with its keyboard driver `atkbd` | same, after 9 bytes from Linux which our chip answers in 118 to 128 ms, where Linux allows 200 ms | [52734993604](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52734993604) |
-| `jtag_tap`, JTAG | OpenOCD 0.12.0, a stock debugger | finds two of our chips on one chain without a hint and makes 80 of 80 scans with none wrong | [52734993604](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52734993604) |
+| `eth`, Ethernet | Linux with `ping` and ARP | 180 of 180 pings come back, with 0, 1, 56, 99 and 212 bytes, and Linux finds each checksum right | [52741565971](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52741565971) |
+| `usb_kbd`, USB at low speed | Linux with its USB core and its keyboard driver | Linux names a keyboard, reads "hello from our chip" and turns a light on | [52741565971](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52741565971) |
+| `ps2_device`, PS/2 | Linux with its keyboard driver `atkbd` | same, after 9 bytes from Linux, each answered within 92 ms, where Linux allows 200 ms | [52741565971](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52741565971) |
+| `jtag_tap`, JTAG | OpenOCD 0.12.0, a stock debugger | finds two of our chips on one chain without a hint and makes 80 of 80 scans with none wrong | [52741565971](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52741565971) |
+| `swd_mem`, SWD | OpenOCD at commit [3afb6b9](https://github.com/openocd-org/openocd/commit/3afb6b9124348ddcf9937990b5468fbe36e496a6) | reads our id, switches our power on, then writes and reads 32 bytes with none wrong, on a circuit read back from [an FPGA design](board.md) | [52706516143](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52706516143) |
+| `nec_tx`, `rc5_tx`, `rc6_tx` and `sirc_tx`, infrared remotes | Linux with its decoders | 40 of 40 codes get a right name, also while all four decoders listen | [52725322391](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52725322391) |
+| `nec_rx`, `rc5_rx`, `rc6_rx` and `sirc_rx`, infrared receivers | Linux with its encoders | 40 of 40 codes come through | [52725322391](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52725322391) |
 
 Neither Linux nor OpenOCD can touch wires of a simulated chip, so a script of ours stands in between and turns their requests into levels.
 
@@ -19,6 +22,7 @@ Neither Linux nor OpenOCD can touch wires of a simulated chip, so a script of ou
 | [usb_keys.py](../partners/usb_keys.py) | each request to a device | tokens, stuffed bits and checks of a USB host |
 | [ps2_keys.py](../partners/ps2_keys.py) | each byte to a keyboard | clock and data of a PS/2 port |
 | [debugger.py](../partners/debugger.py) | each level of tck, tms and tdi | nothing |
+| [loopback.py](../board/loopback.py) | times of light and dark for each code | a carrier, and times 8 times shorter to keep our simulation short |
 
 A partner which takes any answer would show nothing. So we planted a mistake in each of three programs, and then 10 of 10 pings got no answer, and Linux made no USB keyboard and no PS/2 keyboard.
 
@@ -35,7 +39,7 @@ Here each bit on a wire comes from code of other people, and only a driver for i
 ## What this does not show
 
 - No cable, no pad and no noise takes part, and each partner has a perfect clock, only a little off.
-- For USB, PS/2 and Ethernet through Linux our script knows how bits look on wires, so a mistake about bits could still hide there. Verilog of other people closes this gap only for protocols of our second table.
+- For Ethernet, USB and PS/2 our script draws bits on wires for Linux, so a mistake about bits could still hide there. Only our second table closes this gap.
 - Code of other people has faults too. After an error inside a frame this CAN controller stores 8 bytes of a next frame turned by some places, so our test turns these back.
 
 ## Run it
