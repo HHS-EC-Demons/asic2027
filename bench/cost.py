@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""what guessing costs in cells, counted on chips which lack a part of our own
+"""what guessing costs, by finished wires of chips which lack a part of our own
 
-python3 bench/cost.py take <chip>           takes parts out of src, see CHIPS
-python3 bench/cost.py count <folder>        a row for each chip, from what bench/cost.ys wrote to <chip>.txt
+python3 bench/cost.py take <chip>        takes parts out of src, see CHIPS
+python3 bench/cost.py table <folder>     a row for each chip, from what .github/numbers.py printed for it
 """
 
 import pathlib
@@ -11,18 +11,19 @@ import re
 import sys
 
 SRC = pathlib.Path(__file__).resolve().parent.parent / "src"
-# file, a piece of its text, and what stands there in a chip without this part
+CHIPS = {"ours": "our chip", "tape": "no tape", "rivals": "no tape and no rivals", "claims": "no tape, no rivals and no claims"}
+# for each part a file, a piece of its text or its first and last words, and what stands there without this part
 PARTS = {
     "tape": [
         ("thread.v", "m_tape = mode[13]", "m_tape = 1'b0"),
         ("core.v", "y_tape = is_sys & (fn == 4'd13)", "y_tape = 1'b0"),
         ("core.v", "wire h_tape = (h_dmem_rd | h_dmem_wr) & h_addr[9];", "wire h_tape = 1'b0;"),
-        ("core.v", "wire [23:0] pin = {tl,", "wire [23:0] pin = {4'd0,"),
-        ("core.v", "wire t_ack;", "wire t_ack = 1'b0;"),
-        ("core.v", ".h_ack  (t_ack),", ".h_ack  (),"),
-        ("core.v", ".lost   (s_tape[11]),", ".lost   (),"),
-        ("core.v", ".head   (s_tape[8:0]),", ".head   (),"),
-        ("core.v", "assign s_tape[10:9] = {t_live, t_ok};", "assign s_tape = 12'd0;"),
+        ("core.v", ("  wire t_ack;\n", "assign s_tape[10:9] = {t_live, t_ok};"),
+         "  wire t_ack = 1'b0;\n  wire [15:0] t_q = 16'd0;\n  assign {tl, t_was, t_live, t_ok, t_moves, t_wide, t_other} = 13'd0;\n"
+         "  assign {tn, t_step} = 24'd0;\n  assign s_tape = 12'd0;"),
+        ("config.json", (',\n        "u_core.u_tape.u_mem.ram"', '"orientation": "N"\n        }'), ""),
+        ("config.json", (',\n    "u_core.u_tape.u_mem.ram VPWR VGND VDD! VSS!"', 'VPWR VGND VDDARRAY! VSS!"\n'), "\n"),
+        ("config.json", ", [1679.5, 511, 1724.16, 710.64]]", "]"),
     ],
     "rivals": [     # no fork, and each thread is alone for good
         ("core.v", "y_fork = is_sys & (fn == 4'd1)", "y_fork = 1'b0"),
@@ -42,7 +43,6 @@ PARTS = {
         ("core.v", "3'd6: d_b = {c_guard, c_h};", "3'd6: d_b = 16'd0;"),
     ],
 }
-CHIPS = {"ours": "our chip", "tape": "no tape", "rivals": "no tape, no `fork` and no rivals", "claims": "no tape, no `fork`, no rivals and no claims"}
 
 
 def take(chip):
@@ -50,31 +50,30 @@ def take(chip):
     for file, was, now in (edit for part in parts for edit in PARTS[part]):
         path = SRC / file
         text = path.read_text()
+        if isinstance(was, tuple):
+            first, last = was
+            at = text.index(first)
+            was = text[at:text.index(last, at) + len(last)]
         assert text.count(was) == 1, f"{file} holds `{was}` {text.count(was)} times"
         path.write_text(text.replace(was, now))
     print("took out", ", ".join(parts) or "nothing")
 
 
-def count(folder):
-    """a row for each chip, from what yosys said about each"""
+def table(folder):
     rows = []
     for chip, name in CHIPS.items():
-        text = (pathlib.Path(folder) / f"{chip}.txt").read_text()
-        area = float(re.findall(r"Chip area for (?:top )?module '\\\\?tt_um_hhs_asic2027': ([\d.]+)", text)[-1])
-        cells = {}
-        for line in text.splitlines():
-            if m := re.search(r"(sg13g2_\w+|RM_IHP\w+)", line):
-                n = [int(v) for v in re.findall(r"(?<![\w.])\d+(?![\w.+])", line.replace(m[1], ""))]
-                if n:
-                    cells[m[1]] = n[0]
-        flops = sum(n for k, n in cells.items() if k.startswith(("sg13g2_df", "sg13g2_sdf")))
-        rams = sum(n for k, n in cells.items() if k.startswith("RM_"))
-        rows.append((name, sum(cells.values()) - rams, flops, area, rams))
-    print("| Chip | Cells | Flops among these | Area of cells | Share of ours | Memories |")
-    print("|---|---|---|---|---|---|")
-    for name, n, flops, area, rams in rows:
-        print(f"| {name} | {n:,} | {flops:,} | {area:,.0f} um2 | {100 * area / rows[0][3]:.1f}% | {rams} |")
+        path = pathlib.Path(folder) / f"{chip}.txt"
+        if path.exists():
+            got = {k: float(v) for v, k in re.findall(r"^(-?[\d.e+-]+) +(\w[^ ]*)$", path.read_text(), re.M)}
+            rows.append((name, got))
+    full = rows[0][1]["design__instance__area__stdcell"]
+    print("| Chip | Cells | Area of cells | Share of our chip | Slowest clock it can take |")
+    print("|---|---|---|---|---|")
+    for name, got in rows:
+        area = got["design__instance__area__stdcell"]
+        late = got["timing__setup__ws__corner:nom_slow_1p08V_125C"]
+        print(f"| {name} | {got['design__instance__count__stdcell']:,.0f} | {area:,.0f} um2 | {100 * area / full:.1f}% | {1000 / (16.666 - late):.1f} MHz |")
 
 
 if __name__ == "__main__":
-    {"take": take, "count": count}[sys.argv[1]](*sys.argv[2:])
+    {"take": take, "table": table}[sys.argv[1]](*sys.argv[2:])
