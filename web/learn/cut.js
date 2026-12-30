@@ -354,3 +354,122 @@ export function packed(send, reply, low, step, k) {
 
 // a field in front of repeated words which is one of these
 function joined(send, reply, said) {
+  const n = send.findIndex((i) => i.times), word = send[n], one = send.at(n - 1);
+  if (!n || !free(one.name) || one.bits !== word.bits) return null;
+  const places = (name) => range(0, said.length).filter((j) => said[j][0] === name), at = places(one.name), also = places("word");
+  if (at.length !== also.length) return null;
+  if (at.length && (at.length > 1 || at[0] + 1 !== also[0] || !same(said[at[0]].slice(1), said[also[0]].slice(1)))) return null;
+
+  const more = (item) => {
+    const [, head, add] = /^(\*(?:count)?)([+-]?\d+)?$/.exec(item.times), now = Number(add || 0) + 1;
+    return new Item(item.name, item.bits, head + (head === "*" ? now : now ? signed(now) : ""), { src: item.src });
+  };
+
+  return [[...send.slice(0, n - 1), more(word), ...send.slice(n + 1)], at.length ? [...reply.slice(0, at[0]), more(reply[also[0]]), ...reply.slice(also[0] + 1)] : reply];
+}
+
+// first and last place of each number in frame e
+function spans(items, side, e) {
+  const out = [];
+  let at = 0;
+  for (const i of items) {
+    if (!i.span) continue;
+    at = i.span[1];
+    for (let p = i.span[0]; p < at; p += i.bits) out.push([p, p + i.bits]);
+  }
+  if (side.each) for (const end = side.rows[e].length - side.check; at < end; at += side.each) out.push([at, at + side.each]);
+  return out;
+}
+
+// first values which would make each frame right
+function summed(check, items, side, low) {
+  const { bits: k, kind, minus } = check;
+  return new Set(side.rows.map((row, e) => {
+    let x = 0;
+    for (const [a, b] of spans(items, side, e)) {
+      const v = pieces(number(row.slice(a, b), low), k, kind);
+      x = kind === "xor" ? x ^ v : x + v;
+    }
+    const c = number(row.slice(-k), low);
+    return (kind === "xor" ? c ^ x : (minus ? -c : c) - x) & (1 << k) - 1;
+  }));
+}
+
+// what a stretch of constant bits may add, for each way to cut it into fields
+function recuts(bits, k, kind, low, step) {
+  const n = bits.length, best = new Map([[0, []]]), mask = (1 << k) - 1; // a place times 65,536 and a sum
+  let last = new Map(best);
+  for (let i = 0; i < 3; i++) {
+    const now = new Map();
+    for (const [key, cuts] of last) {
+      const a = floor(key / 65536), x = key % 65536;
+      for (let b = a + step; b <= min(n, a + WIDE); b += step) {
+        const v = pieces(number(bits.slice(a, b), low), k, kind), at = b * 65536 + (kind === "xor" ? x ^ v : x + v & mask);
+        if (best.has(at)) continue;
+        const all = [...cuts, b];
+        best.set(at, all);
+        now.set(at, all);
+      }
+    }
+    last = now;
+  }
+  return [...best].filter(([key]) => floor(key / 65536) === n).map(([key, cuts]) => [key % 65536, cuts]);
+}
+
+// one first value for requests and answers, constant bits may be cut in other ways to get there
+//
+// sides hold items and frames of each direction with this check
+export function settle(check, sides, low, step) {
+  const { bits: k, kind } = check, mask = (1 << k) - 1, choices = [];
+  for (const [items, side] of sides) {
+    const inits = summed(check, items, side, low);
+    if (inits.size > 1) throw new Unknown("a check does not suit all fields");
+    const still = [];
+    let options = new Map([[[...inits][0], []]]);
+    for (const i of items) { // constant fields next to each other can be cut anew
+      if (i.value === null || i.name === "count" || !i.span) continue;
+      if (still.length && still.at(-1)[1] === i.span[0]) still.at(-1)[1] = i.span[1];
+      else still.push([...i.span]);
+    }
+    if (!side.may) {
+      for (const [a, b] of still) {
+        let now = 0;
+        for (const i of items) {
+          if (!i.span || i.span[0] < a || i.span[0] >= b) continue;
+          const v = pieces(i.value, k, kind);
+          now = kind === "xor" ? now ^ v : now + v;
+        }
+        const next = new Map();
+        for (const [x, cuts] of recuts(side.rows[0].slice(a, b), k, kind, low, step)) {
+          for (const [had, others] of options) {
+            const to = (kind === "xor" ? had ^ now ^ x : had + now - x) & mask;
+            if (!next.has(to)) next.set(to, [...others, ...cuts.map((c) => a + c)]);
+          }
+        }
+        options = next;
+      }
+    }
+    choices.push(options);
+  }
+  const both = [...choices[0].keys()].filter((x) => choices.every((c) => c.has(x)));
+  if (!both.length) return null;
+  const init = least(both, (x) => [sum(choices.map((c) => c.get(x).length)), x !== 0, x]);
+  return [init, choices.map((c) => c.get(init))];
+}
+
+// constant fields with other ends
+export function cutAnew(items, cuts, side, low) {
+  const out = [];
+  let n = 0, at = 0;
+  for (const i of items) {
+    if (!i.span || i.value === null || i.name === "count") {
+      out.push(i);
+      continue;
+    }
+    for (let a = max(i.span[0], at); a < i.span[1]; a = at) {
+      at = least(cuts.filter((c) => c > a));
+      out.push(new Item(`fix${++n}`, at - a, "", { value: number(side.rows[0].slice(a, at), low), span: [a, at] }));
+    }
+  }
+  return out;
+}
