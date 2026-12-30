@@ -34,7 +34,7 @@ Our learner is a process of its own, which gets words of this tape and nothing e
 | Answer | each part is constant, follows from part of a request, or comes from memory and repeats whenever some request bits repeat |
 | Choice | of all readings one which leaves fewest bits unexplained wins |
 
-At last our compiler writes both programs. Where a program would come late, our learner may take less clock error, a later answer or fewer words, but never less than was heard.
+At last our compiler writes both programs. Where a program would come late, our learner writes less clock error, a later answer, a shorter pause or fewer words, as long as all we heard still fits.
 
 ## What gets judged
 
@@ -84,7 +84,7 @@ A control which nobody notices stays in our table, and no verdict changes by it.
 
 Both strangers, our chip and all wires are simulated, so no noise, no gates and no real board had a part in this. Strangers of this draw come from our own generator, and we tuned our learner on practice protocols of this same generator, so a share of 1,000 counts for this family of languages and for no other. A learner which has to hear acknowledge bits within a frame, several kinds of request, block codes, whitening or several data wires side by side finds nothing, since [our language](describe.md) has no words for these.
 
-This talk is friendly to a learner. Values are random, so every field moves. In real traffic a field may hold one value for a whole day, and our learner would write this field as a constant. A part nobody ever heard stays unknown as well, such as stuffing in a talk without a long run of equal bits, and a guess about it may fail in an exam.
+This talk is friendly to a learner. Values are random, so every field moves. In real traffic a field may hold one value for a whole day, and our learner would write this field as a constant. A part nobody ever heard stays unknown as well, such as stuffing in a talk without a long run of equal bits, and a guess about it may fail in an exam. An answer which never moves its wire looks like no answer at all.
 
 Our tape ends a recording after 512 changes of a fast line, and a frame with far more never comes as a whole. Our learner names fields `place`, `got`, `fix` and `any`, since a wire tells how a field behaves and not what a field means.
 
