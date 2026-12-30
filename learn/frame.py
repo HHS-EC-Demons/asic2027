@@ -20,7 +20,7 @@ class Found:
     def __init__(self, send, reply, check, odd, low, moved, free, checks, loose):
         self.send, self.reply, self.check, self.odd, self.low, self.moved, self.free = send, reply, check, odd, low, moved, free
         self.checks = checks            # how many of both directions have a check
-        self.loose, self.sure = loose, False    # columns a rule is missing for, and if checks cover all that moves
+        self.loose, self.sure = loose, False    # columns a rule is missing for, and if checks cover all which moves
         self.done = False               # is there nothing left which a check could explain
         self.back = 0                   # how many bits a lead has to give back
         self.over = 0, 0                # how many bits which look like rest follow a request and an answer
@@ -67,7 +67,7 @@ class Found:
 
     @property
     def alike(self):
-        """checks which tell the same for all requests"""
+        """checks which say no other for any request"""
         return [self.check, *(line(c, c.init, self.low) for c in (self.crc[0].alike(self.crc[1]) if self.crc else ()))]
 
     def shorter(self, step):
@@ -222,7 +222,7 @@ def crc_for(ask, say, step, ones, sizes):
                 left, fits = {}, True
                 for late, some in known:
                     for n, v in some.items():
-                        if late and more:       # ones in front of a frame add the same to all of one length
+                        if late and more:       # ones in front of a frame add one number to all of one length
                             n, v = n + more, v ^ rest((1 << more) - 1 << n + c.bits, c.g)
                         fits &= left.setdefault(n, v) == v
                 got = starts(c, left) if fits else 0
@@ -356,7 +356,7 @@ def early(says, count, odd, low, ones, most):
 
 
 def one_answer(asks, says):
-    """does the same request always get the same answer"""
+    """does one request always get one answer"""
     first = {}
     return not says or all(first.setdefault(q, a) == a for q, a in zip(asks, says))
 
@@ -365,7 +365,7 @@ def explain(asks, says, *how, **more):
     """`explained` without exchanges heard again and again, as these tell nothing new"""
     seen, keep = Counter(), []
     if not one_answer(asks, says):
-        raise Unknown("the same request gets more than one answer")
+        raise Unknown("one request gets more than one answer")
     for i, pair in enumerate(zip(asks, says or asks)):
         seen[pair] += 1
         if seen[pair] < 4:
@@ -683,7 +683,7 @@ def twins(ask, span):
     seen, n, every = set(), 0, (1 << len(ask.rows)) - 1
     cols = columns(ask.rows, ask.head)
     free = [c for j, c in enumerate(cols) if c not in (0, every) and not (span and span.a <= j < span.b)]
-    few = len(free) ** 2 << 4 > every               # so few frames that some columns are alike by chance
+    few = len(free) ** 2 << 4 > every               # so few frames make some columns alike by chance
     for c in () if few else free:
         n += c in seen
         seen |= {c, c ^ every}
@@ -716,7 +716,7 @@ def line(check, init, low):
         text += f" xor {int(f'{xor:0{k}b}'[::-1], 2) if low != check.turned else xor:#x}" if xor else ""
         return text + (" refin" if low != check.swapped else "") + (" refout" if low != check.turned else "")
     end = " negate" if check.minus else ""
-    if check.minus and init:            # one less with each bit turned is the same, and quicker on our chip
+    if check.minus and init:            # one less with each bit turned is equal, and quicker on our chip
         init, end = init - 1, f" xor {(1 << check.bits) - 1:#x}"
     return f"{check.kind} {check.bits}" + (f" init {init:#x}" if init else "") + end
 

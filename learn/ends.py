@@ -66,7 +66,7 @@ def alike(frames, lost):
 def grown(frames, shares, counts, few, most, lost, ways=2):
     """a base and so many bits for each word, up to `ways` nearly as good ones if frames have only two or three lengths"""
     best, n = {}, sum(shares)
-    longest, shortest = {}, {}          # of all frames with one count, as only the outermost matter
+    longest, shortest = {}, {}          # of all frames with one count, as only outermost ones matter
     for f, w, c in zip(frames, shares, counts):
         longest.setdefault(c, []).append((f.least, w))
         shortest.setdefault(c, []).append(f.most)

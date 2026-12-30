@@ -15,7 +15,7 @@ from sheet import Sheet             # noqa: E402
 
 CLK = 60e6
 EXCHANGES = 40          # a talk has at least so many exchanges
-LEAST, MOST = 0.2, 20   # and lasts so many seconds, where a slow line may end before that many exchanges
+LEAST, MOST = 0.2, 20   # and lasts so many seconds, where a slow line may end with fewer exchanges
 LONGER = 4e-3           # every other pause may be so many seconds longer
 READ = 192              # clocks a host takes for a word of tape
 STATUS = 1408           # and to look how many there are
@@ -279,7 +279,7 @@ class Tape:
                     self.on = False
 
     def moves(self):
-        """clock of a next change, so our model of a host need not look again and again before that"""
+        """clock of a next change, so our model of a host need not look again and again before it"""
         return self.changes[self.next][0] if self.next < len(self.changes) else 1 << 60
 
 
@@ -346,7 +346,7 @@ def record(side, seed):
         got = mark = head
         seen = quiet = clock
         while clock < last:
-            if got == len(tape.words):          # an idle host looks all the time, which our model leaves out
+            if got == len(tape.words):          # an idle host looks again and again, which our model leaves out
                 clock = max(clock, min(tape.moves() - STATUS, quiet + BEAT))
             before, head = head, look()
             fast = max(fast, (head - before) / (clock - seen))

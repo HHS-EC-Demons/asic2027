@@ -305,7 +305,7 @@ def grouped(send, reply):
     names = {i.name: k for k, i in enumerate(run)}
 
     def asked(i):
-        """which of these an answer holds, and what it does with that"""
+        """which of these an answer holds, and what it adds to each"""
         name = re.split("[+^]", i.src)[0]
         return (names[name], i.src[len(name):], i.bits) if name in names else None
 

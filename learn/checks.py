@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""finds a crc, a sum or an xor at the end of frames without knowing any of its numbers
+"""finds a crc, a sum or an xor at an end of frames without knowing any of its numbers
 
 a row is a frame as a text of 0 and 1 in order of time, its last bits are its check
 """
@@ -89,7 +89,7 @@ class Crc:
         return self.left(row) == times(self.init, power(len(row) - self.bits, self.g), self.g) ^ self.xor
 
     def alike(self, n):
-        """copies with a simple first value or a simple last xor, which tell the same for n bits of data"""
+        """copies with a simple first value or a simple last xor, which say no other for n bits of data"""
         full, out = (1 << self.bits) - 1, []
         left = times(self.init, power(n, self.g), self.g) ^ self.xor
         for simple in (0, full):
@@ -399,7 +399,7 @@ def sums_of(side, low, step=1, stops=(), known=(), sizes=range(16, 2, -1), kinds
 
 
 def lowest(side, long, k, low, stops, known, cols, find, column, step):
-    """ways to cut frames whose lowest bits add up to that of a check, few fields first"""
+    """ways to cut frames whose lowest bits add up to a lowest bit of a check, few fields first"""
     rows = side.rows
     goal = column(r[-k if low else -1] for r in rows)
     tails = []                                  # start and bits of repeated words, and what their lowest bits add up to
@@ -478,7 +478,7 @@ class Few:
         self.sizes.append(len(self.lines))
 
     def others(self, places, start):
-        """columns which are alike tell the same, returns up to 8 ways to pick these"""
+        """columns which are alike tell nothing apart, returns up to 8 ways to pick these"""
         out = [()]
         for p in places:
             alike = [p] + [i for i in self.at if i < start and i != p and self.cols[i] == self.cols[p]]

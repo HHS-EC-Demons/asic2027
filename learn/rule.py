@@ -30,7 +30,7 @@ def columns(rows, n):
 
 @lru_cache(512)
 def kept(rows, n):
-    """columns of frames, as many rules look at the same ones"""
+    """columns of frames, as many rules look at each"""
     return [int("".join(bits), 2) for bits in islice(zip(*rows[::-1]), max(n, 0))]
 
 
@@ -153,7 +153,7 @@ def price(cols, still, sums, a, b, low, counts):
 def tiles(cols, every, odd, low, most=1, solid=None, counts=()):
     """cuts bits into words with a parity bit each, yields a price and ends of all words, up to `most` ways, best ones first
 
-    `solid` is first and last place of a count, which shares its word with nothing that moves, `counts` holds its columns"""
+    `solid` is first and last place of a count, which shares its word with nothing else in motion, `counts` holds its columns"""
     sums = [*even(cols), every]
     want = every if odd else 0
     still = [c in (0, every) for c in cols]
@@ -170,7 +170,7 @@ def tiles(cols, every, odd, low, most=1, solid=None, counts=()):
 
 
 def alone(still, a, b, first, last):
-    """does a word from a to b hold no part of a count, or all of it and nothing else that moves"""
+    """does a word from a to b hold no part of a count, or all of it and nothing else in motion"""
     if b <= first or a >= last:
         return True
     return a <= first and last < b and all(still[i] for i in (*range(a, first), *range(last, b - 1)))
@@ -315,7 +315,7 @@ def runs(places):
 
 
 def differ(ask, say, at, to, bits, low):
-    """what an answer adds to a number of its request, or None if that is not always one number"""
+    """what an answer adds to a number of its request, or None if this is not always one number"""
     mask, add = (1 << bits) - 1, None
     for q, a in zip(ask.rows, say.rows):
         d = number(a[to:to + bits], low) - number(q[at:at + bits], low) & mask
@@ -329,7 +329,7 @@ def differ(ask, say, at, to, bits, low):
 def added(ask, say, low, out, dark, solid, apart=False, step=1):
     """finds numbers of an answer which are a number of a request and something more
 
-    a bit in a number which always turns may start one more, surely if both parts add the same, or if they shall be `apart`,
+    a bit in a number which always turns may start one more, surely if both parts add one number, or if they shall be `apart`,
     `step` holds bits of a character, as a number ends where one ends"""
     left, dark = [], list(dark)
     owner = {i: k.at + i - k.to for k in out for i in range(k.to, k.to + k.bits)}
@@ -457,7 +457,7 @@ def hopeless(ask, say, low):
     return bool(dark) and next(agreeing(ask, say, low, dark), None) is None
 
 
-KNOWN = {}              # what `recalled` found before, as many sums get a try with the same bits
+KNOWN = {}              # what `recalled` found before, as many sums get a try with equal bits
 
 
 def token(rows):

@@ -330,7 +330,7 @@ class Try:
         return out
 
     def before(self, n, never=False):
-        """data bits which come in front if a lead ends n bits earlier, None if that reads all others in another way, or if it may read `never` heard ones so"""
+        """data bits which come in front if a lead ends n bits earlier, None if this reads all others in another way, or if it may read `never` heard ones so"""
         if n >= len(self.lead):
             return None
         bits = self.lead[len(self.lead) - n:]
@@ -453,20 +453,20 @@ def by_stuffing(talk, frames, every, order):
 
 
 def news(asks, says):
-    """how many bits of an exchange are new, sums of others tell the rest if enough frames were heard"""
+    """how many bits of an exchange are new, sums of others tell all else if enough frames were heard"""
     both, more = [asks] + ([says] if says else []), 0
     least = [min(map(len, rows)) for rows in both]
     for rows, n in zip(both, least):
         if rows is asks or not returned(asks, rows, n):
             more += sum(map(len, rows)) / len(rows) - n
     new = rank(both, least) + more
-    if more:                            # a crc suits frames with zeros behind all the same
+    if more:                            # a crc suits frames with zeros behind as well
         new = min(new, rank(both, [max(map(len, rows)) for rows in both]))
     return new
 
 
 def rank(both, sizes):
-    """how many of the first bits of requests and answers follow from no others, a copy never counts if so many frames have no equal bits by chance"""
+    """how many first bits of requests and answers follow from no others, a copy never counts if so many frames have no equal bits by chance"""
     every, free = (1 << len(both[0])) - 1, []
     for rows, n in zip(both, sizes):
         free += [c for c in columns([r.ljust(n, "0") for r in rows], n) if c not in (0, every)]
@@ -505,7 +505,7 @@ def returned(asks, says, n):
 
 
 def alike(asks, says):
-    """do answers look like more requests, with as many bits which never change and none which follow a request, or even all the same"""
+    """do answers look like more requests, with as many bits which never change and none which follow a request, or even all alike"""
     if not says or any(abs(f(map(len, asks)) - f(map(len, says))) > 1 for f in (min, max)):
         return False
     if len({*asks, *says}) == 1:
@@ -533,7 +533,7 @@ def echoes(rows):
 
 
 def twice(one, other, level):
-    """is another way worth a try after one with a check for all that moves, both hold a way, an order of bits and bits of an exchange
+    """is another way worth a try after one with a check for all which moves, both hold a way, an order of bits and bits of an exchange
 
     a first one has no such bits if all of these were seen, and tells if only its requests have a sum"""
     (a, low, long, half), (b, turned, bits) = one, other
@@ -578,7 +578,7 @@ def ranked(roles, ways):
     most = max((t[-2] for t in tries), default=0)
     if tries:
         tries = [t for t in tries if one_answer(*t[2:4])]
-        why = None if tries else Unknown("the same request gets more than one answer")
+        why = None if tries else Unknown("one request gets more than one answer")
     if any(t[3] for t in tries):
         tries = [t for t in tries if t[3] or not echoes(t[2])]
     tries = [((news(*t[2:4]) + 200 * (1 - t[-2] / most)) / (1 + bool(t[3])) + 3 * alike(*t[2:4]), t[-1], *t[:-1]) for t in tries]
@@ -588,8 +588,8 @@ def ranked(roles, ways):
     two = any(t[5] for t in tries)
     slow = Counter()                    # a last level takes long, so only likely ways of each code get there
     for level, bits in ((CRCS, 1 << 20), (SUMS, 1 << 19), (TURNED, 1 << 19)):    # a crc is quick to find
-        good, firsts, before, failed = {}, [], [], set()    # codes with a check for all that moves, news of these, and all with a result or none
-        if level == SUMS:               # a parity suits one of two ways only, as each bit of the other is inverted
+        good, firsts, before, failed = {}, [], [], set()    # codes with a check for all which moves, news of these, and all with a result or none
+        if level == SUMS:               # a parity suits one of two ways only, as each bit of another is inverted
             odd = {id(g[4]) for g in got if g[3].odd is not None}
             tries.sort(key=lambda t: id(t[2]) not in odd)
         if level == TURNED:             # what explained most so far comes first, and in turns with these what nothing fits yet
@@ -694,7 +694,7 @@ def silent(f):
 
 
 def ended(found, answer, longer, parsed):
-    """puts the check of all requests behind an answer which never changes if its last bits looked like rest, returns this answer too
+    """puts a check of all requests behind an answer which never changes if its last bits looked like rest, returns this answer too
 
     `longer` gives an answer with so many bits, `parsed` reads a description, and a check fits by chance now and then, so only a few get a try"""
     if "check" not in found.send or "check" in found.reply or any(i.value is None for i in found.reply):

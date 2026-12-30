@@ -82,7 +82,7 @@ def program(text, role):
 
 
 def recorded(side, name):
-    """words our chip heard of a talk, and clocks that took"""
+    """words our chip heard of a talk, and clocks this took"""
     first, changes = talk.moves(side)
     begin, end = talk.span(side, name)
     with open(os.path.join(HERE, "ear.s")) as f:

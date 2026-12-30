@@ -167,7 +167,7 @@ def moves(side, crc, start, word):
 
 
 def cut_by(ups, moved, first, last, long, step, twins={}):
-    """cuts bits from first to last into fewest fields which suit all bits that move, a check stands at place `long`
+    """cuts bits from first to last into fewest fields which suit all bits in motion, a check stands at place `long`
 
     `twins` holds bits which move together with another, so only what both add up to is known"""
     best, late = {first: (0, ())}, {j: i for i, j in twins.items() if i in moved and j < last}
@@ -254,7 +254,7 @@ def cuts_for(side, crc, step, flat, low=None):
 
 # ---- polynomials ----
 def alone(side):
-    """a polynomial from frames of one length with few bits that change, as a check then is a sum of columns"""
+    """a polynomial from frames of one length with few bits in motion, as a check then is a sum of columns"""
     n = len(side.rows)
     every = (1 << n) - 1
     cols = columns(side.rows, side.base)
@@ -379,7 +379,7 @@ def differences(side):
 
 
 def few_cuts(pairs, start, step, most):
-    """ends of fields in front of a place, with up to `most` cuts between bits that move"""
+    """ends of fields in front of a place, with up to `most` cuts between bits in motion"""
     alive = [any(p[i] == "1" for p in pairs) for i in range(start)]
     first = alive.index(True) if any(alive) else start
     ends = [p for p in range(first + 1, start) if p % step == 0 and (alive[p - 1] or alive[p])]
@@ -468,7 +468,7 @@ def polynomials(sides, step, deep):
 
 
 def known(sides, step):
-    """a crc in order of a line for frames so few or so much alike, that only a polynomial of common use can be told"""
+    """a crc in order of a line for frames so few or so much alike, where only a polynomial of common use can be told"""
     for k, polys in sorted(KNOWN.items(), reverse=True):
         for crc in [Crc(1 << k | poly, turned) for poly in polys if k % step == 0 for turned in (False, True)]:
             left, some = {}, []

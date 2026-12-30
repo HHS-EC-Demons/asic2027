@@ -151,7 +151,7 @@ def alternate(rows):
 
 
 def parted(rows):
-    """a limit which tells two kinds of numbers apart that take turns in each row, None if there is none"""
+    """a limit which tells two kinds of numbers apart as these take turns in each row, None if there is none"""
     every = sorted(r for row in rows for r in row)
     pairs = [(a, b) for row in rows for a, b in zip(row, row[1:])]
     if len(pairs) < 6:
@@ -187,7 +187,7 @@ def by_rest(rows, limit):
 def again(rows, two, ask, say, known):
     """goes through all frames once more, now it is known how these look, returns pairs and how many frames do not suit
 
-    `known` tells of some frames that these are requests, 0, or answers, 1"""
+    `known` tells of some frames if these are requests, 0, or answers, 1"""
     pairs, odd = [], 0
     for row in rows:
         i = 0

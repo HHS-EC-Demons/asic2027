@@ -109,7 +109,7 @@ def cut(talk, most, joined=()):
             places.append(p)
         rows.append((d, w, times, places, after))
     parts = [[(0, len(row[2]))] for row in rows]
-    if len(talk.roles.data) == 1:           # an answer may follow its request so soon, that both look like one frame
+    if len(talk.roles.data) == 1:           # an answer may follow its request so soon, and then both look like one frame
         parts = split(rows, u)
     out = []
     for (d, w, times, places, after), some in zip(rows, parts):
@@ -235,7 +235,7 @@ def longest(rows, start, same):
 
 
 def taken(bits, start, most, same):
-    """data bits behind a lead without stuffed ones, a run at the end and its bit, or None if a stuffed bit is missing"""
+    """data bits behind a lead without stuffed ones, a run at an end and its bit, or None if a stuffed bit is missing"""
     out, run, last, i = [], 0, "", start
     while i < len(bits):
         b = bits[i]
