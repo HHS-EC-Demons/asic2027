@@ -41,9 +41,9 @@ Here each bit on a wire comes from code of other people, and only a driver for i
 
 Mistakes planted in our programs show here too. This CAN controller takes no frame with another CRC, this USB host gets no answer if our keyboard checks with another polynomial, and a JTAG host which reads one clock late gets a wrong id.
 
-John Clayton's host found a real mistake of ours. This host moves a bit about 4 us after clock rises, while our keyboard read each bit right at this rise, and [one table](https://sys-sideshow.cs.tu-dortmund.de/lehre/ws22/bsb/aufgaben/1/ps2.html) tells a keyboard to read 15 to 25 us later. All our tests had passed, since our own model of a host moves bits only while clock is low. Now our keyboard reads each bit at a next fall, and a test with our first way gets 3 of 3 bytes wrong.
+John Clayton's host found a real mistake of ours. This host moves a bit about 4 us after clock rises, while our keyboard read each bit right at this rise, and [a guide by Adam Chapweske](https://www.burtonsys.com/ps2_chapweske.htm) tells a keyboard to read 15 to 25 us later. All our tests had passed, since our own model of a host moves bits only while clock is low. Now our keyboard reads each bit at a next fall, and a test with our first way gets 3 of 3 bytes wrong.
 
-Nicolas Pouillon's port found two more. This port listens before it sends, while our node sent at any time, so frames could crash on a link which carries one way at a time. Once our node listened too, a crash beside this port showed that our node broke off its preamble. A network card [first ends its preamble](https://intel.com/content/www/us/en/docs/programmable/741328/current/collision-detection-in-half-duplex-mode-49742.html) and then sends 32 bits of jam, and now our node does so too.
+Nicolas Pouillon's port found two more. This port listens before it sends, while our node sent at any time, so frames could crash on a link which carries one way at a time. Once our node listened too, a crash beside this port showed that our node broke off its preamble. A network card [first ends its preamble](https://onlinedocs.microchip.com/oxy/GUID-7A87AF7C-8456-416F-A89B-41F172C54117-en-US-10/GUID-E9344E2C-D705-4F54-9DE6-889540573628.html) and then sends 32 bits of jam, and now our node does so too.
 
 ## What this does not show
 
