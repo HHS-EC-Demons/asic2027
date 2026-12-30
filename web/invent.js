@@ -205,7 +205,7 @@ function grow({ trace: { wires }, clock, from }) {
   waves.zero = talk.zero = from;
   waves.head = clock;
   const last = talk.turns.at(-1), [at, end] = last ? span(last) : [from, from];
-  const now = clock > end + 6000 ? end : at; // a next message shows once some of it is here
+  const now = talk.listens ? from : clock > end + 6000 ? end : at; // a next message shows once some of it is here, and all our chip heard so far stays in view
   waves.show(now, Math.max(clock, now + 0.4 * MS));
   clockText();
   if (talk.listens) say("Two strangers speak your language, and our chip only listens", `Message ${Math.min(talk.turns.length + 1, talk.messages)} of ${talk.messages}`);
@@ -266,7 +266,7 @@ function taught({ learned, wrong, unknown, error }) {
   }
   busy(false);
   $("own").disabled = wrong === true;
-  see(0);
+  see(0, true);
 }
 
 function verdict(hit) {
@@ -323,11 +323,11 @@ function move(clock) {
 }
 
 // one message fills our view
-function see(i) {
+function see(i, soft = false) {
   seat = i;
   talk.turns.forEach(({ button }, k) => (k === i ? button?.setAttribute("aria-current", "true") : button?.removeAttribute("aria-current")));
   const [from, to] = span(talk.turns[i]).map(Math.round);
-  waves.show(from, to);
+  waves[soft && !calm.matches ? "glide" : "show"](from, to);
   move(to);
 }
 

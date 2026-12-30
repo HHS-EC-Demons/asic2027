@@ -80,9 +80,21 @@ export class Waves {
 
   show(from, to) {
     const least = 60; // clocks across a view
+    cancelAnimationFrame(this.going);
     this.from = from;
     this.to = Math.max(to, from + least);
     this.queue();
+  }
+
+  // comes closer within a moment, so an eye can follow
+  glide(from, to, long = 600) {
+    const start = performance.now(), was = this.from, wide = this.to - was, span = to - from;
+    const step = () => {
+      const t = Math.min(1, (performance.now() - start) / long), now = wide * (span / wide) ** (1 - (1 - t) ** 3), at = from + (was - from) * (now - span) / (wide - span || 1);
+      this.show(at, at + now);
+      if (t < 1) this.going = requestAnimationFrame(step);
+    };
+    step();
   }
 
   zoom(by, around = this.head) {
