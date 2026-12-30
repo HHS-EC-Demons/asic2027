@@ -430,6 +430,23 @@ def known(sides, step):
     return None
 
 
+def hopeful(side):
+    """may last bits of all frames follow from those in front, as a crc does"""
+    if len(set(map(len, side.rows))) > 1:
+        return True
+    every, last = (1 << len(side.rows)) - 1, 0
+    basis = [(1, every)]
+    for c in columns(side.rows, side.base):
+        for low, v in basis:
+            if c & low:
+                c ^= v
+        last += 1
+        if c:
+            basis.append((c & -c, c))
+            last = 0
+    return last > 2 or len(basis) > len(side.rows) - 4
+
+
 # ---- all of it ----
 class Swapped:
     """a direction with its cuts"""
