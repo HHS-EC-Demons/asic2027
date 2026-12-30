@@ -10,6 +10,12 @@ Our tests had passed with every mistake in our first two tables, so a second col
 | A first `mark` looked like an edge on a wire, because of an earlier repair | we had left out programs whose result depends on timing | these five paces | [a first mark is no edge](https://github.com/HHS-EC-Demons/asic2027/commit/d606e3f) |
 | A thread from `spawn` kept an old output level while a new one was still pending | our model did so too | a proof for any program | [a new thread takes a pending level](https://github.com/HHS-EC-Demons/asic2027/commit/43dfd24) |
 
+After we first froze our source at b997d14, 31 commits repaired rare faults in our chip. This command prints 32, since one more took us from 16 to 14 threads.
+
+```
+git log --oneline b997d14..6501428 -- 'src/*.v'
+```
+
 ## In our programs
 
 | What went wrong | Why our tests passed | What found this | What we changed |
