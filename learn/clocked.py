@@ -97,3 +97,57 @@ class Clocked:
 
 
 def grows(count):
+    """how words of a count may be shared out between a request and its answer"""
+    if not count:
+        return [0]
+    each = count.each[0]
+    return [each, 0] + ([each // 2] if each % 2 == 0 else [])
+
+
+def runs_of_ones(rows, up, values, first, last):
+    """places where all rows stay at 1, places move by `up` for each repeated word"""
+    out, start = [], None
+    for x in range(first, last + 1):
+        quiet = x < last and all(r[x + up * c] == "1" for r, c in zip(rows, values))
+        if quiet and start is None:
+            start = x
+        if not quiet and start is not None:
+            out.append((start, x))
+            start = None
+    return out
+
+
+def splits(clocked, low):
+    """ways to share clocks between a request and an answer, yields requests, answers, clocks between, ones an answer may hold more"""
+    roles, sizes = clocked.roles, [g.size for g in clocked.groups]
+    if len(roles.data) == 2:
+        yield from apart(clocked, low)
+        return
+    rows = clocked.rows[roles.data[0]]
+    count = counted(rows, [""] * len(rows), low)
+    values = count.values if count else [0] * len(rows)
+    base = count.base[0] if count else sizes[0]
+    first = count.at + count.bits if count else 1
+    for up in grows(count):
+        for a, b in runs_of_ones(rows, up, values, first, base):
+            ends = [(a + up * c, b + up * c) for c in values]
+            yield [r[:x] for r, (x, _) in zip(rows, ends)], [r[y:] for r, (_, y) in zip(rows, ends)], b - a, b - a
+    yield rows, None, 0, 0
+
+
+def apart(clocked, low):
+    """an answer has a wire of its own, which rests at 1 until then, and a request leaves its last bit standing"""
+    pair = clocked.roles.data
+    ends = {d: [max((i for i in range(1, len(r)) if r[i] != r[i - 1]), default=0) for r in clocked.rows[d]] for d in pair}
+    begins = {d: [r.find("0") if "0" in r else len(r) for r in clocked.rows[d]] for d in pair}
+    d, a = min((pair, pair[::-1]), key=lambda p: sum(e > b for e, b in zip(ends[p[0]], begins[p[1]])))
+    rows, says = clocked.rows[d], clocked.rows[a]
+    count = counted(rows, [""] * len(rows), low)
+    values = count.values if count else [0] * len(rows)
+    least = count.at + count.bits if count else 1
+    for up in grows(count):
+        x = max(least, max(e + 1 - up * c for e, c in zip(ends[d], values)))
+        y = min(b - up * c for b, c in zip(begins[a], values))
+        if x <= y:
+            clocked.back = a
+            yield [r[:x + up * c] for r, c in zip(rows, values)], [r[y + up * c:] for r, c in zip(says, values)], y - x, y - x
