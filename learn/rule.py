@@ -177,3 +177,112 @@ def unparity(rows, each, base, values, odd, tail, low, most=1):
         side.must = {b - i - 1 for i, b in enumerate(ends)} | ({side.base} if tail else set())
         side.may = {0} | side.must
         yield side
+
+
+# ---- what an answer holds ----
+class Link:
+    """bits of an answer which come from bits of a request"""
+
+    def __init__(self, to, at, bits, kind, add):
+        self.to, self.at, self.bits = to, at, bits      # first place in an answer and in a request
+        self.kind, self.add = kind, add                 # xor or sum, and with what
+
+
+def links(ask, say, low):
+    """copies in a head of an answer, returns these and places nobody explains"""
+    n = len(ask.rows)
+    every = (1 << n) - 1
+    qs, cs = columns(ask.rows, ask.head), columns(say.rows, say.head)
+    where = {}
+    for j, c in enumerate(qs):
+        if c not in (0, every):
+            where.setdefault(c, []).append(j)
+            where.setdefault(c ^ every, []).append(j)
+    quiet = [c in (0, every) for c in cs]
+    froms = [[] if q else where.get(c, []) for c, q in zip(cs, quiet)]
+    out, i = [], 0
+    while i < len(cs):
+        most, src = 0, None
+        for j in froms[i]:
+            k = 1
+            while i + k < len(cs) and j + k in froms[i + k]:
+                k += 1
+            if k > most:
+                most, src = k, j
+        if most:
+            out.append(Link(i, src, most, "xor", "".join(str(int(cs[i + k] != qs[src + k])) for k in range(most))))
+        i += max(most, 1)
+    dark = [i for i in range(len(cs)) if not quiet[i] and not froms[i]]
+    return out, dark, quiet
+
+
+def runs(places):
+    out = []
+    for i in places:
+        if out and out[-1][1] == i:
+            out[-1][1] = i + 1
+        else:
+            out.append([i, i + 1])
+    return out
+
+
+def differ(ask, say, at, to, bits, low):
+    """what an answer adds to a number of its request, or None if that is not always one number"""
+    mask, add = (1 << bits) - 1, None
+    for q, a in zip(ask.rows, say.rows):
+        d = number(a[to:to + bits], low) - number(q[at:at + bits], low) & mask
+        if add is None:
+            add = d
+        elif d != add:
+            return None
+    return add
+
+
+def added(ask, say, low, out, dark, solid):
+    """finds numbers of an answer which are a number of a request and something more"""
+    left, dark = [], list(dark)
+    owner = {i: k.at + i - k.to for k in out for i in range(k.to, k.to + k.bits)}
+    still = {i for i, c in enumerate(columns(ask.rows, ask.head)) if c in (0, (1 << len(ask.rows)) - 1)}
+    while dark:
+        a, b = runs(dark)[0 if low else -1]
+        got = None
+        for t in range(1, PIECE):       # a lowest bit is a copy or its opposite
+            i = a - t if low else b + t - 1
+            if i not in owner or got:
+                break
+            j, most, add = owner[i], 0, 0
+            for n in range(1, PIECE + 1):
+                x, at = (i, j) if low else (i + 1 - n, j + 1 - n)
+                if x < 0 or at < 0 or x + n > say.head or at + n > ask.head or not solid.isdisjoint(range(at, at + n)):
+                    break
+                if any(x < p < x + n for p in say.must) or any(at < p < at + n for p in ask.must):
+                    break
+                d = differ(ask, say, at, x, n, low)
+                if d is None:
+                    break
+                most, add = n, d
+            # a rare carry into higher bits may not have been heard, so these belong to this number as well
+            top = max([n for n in range(1, most + 1) if (i + n - 1 if low else i + 1 - n) in dark], default=0)
+            if top > t:
+                while top < most and (j + top if low else j - top) not in still:
+                    top += 1
+                most = top
+                x, at = (i, j) if low else (i + 1 - most, j + 1 - most)
+                got = Link(x, at, most, "sum", add & (1 << most) - 1)
+        if not got:
+            left += range(a, b)
+            dark = [i for i in dark if not a <= i < b]
+            continue
+        keep = []
+        for k in out:                   # what of a copy is not part of this number
+            if k.kind == "sum":
+                keep.append(k)
+                continue
+            for x, y in ((k.to, min(k.to + k.bits, got.to)), (max(k.to, got.to + got.bits), k.to + k.bits)):
+                if x < y:
+                    keep.append(Link(x, k.at + x - k.to, y - x, "xor", k.add[x - k.to:y - k.to]))
+        out[:] = keep + [got]
+        inside = range(got.to, got.to + got.bits)
+        owner = {i: j for i, j in owner.items() if i not in inside}
+        dark = [i for i in dark if i not in inside]
+    return left
