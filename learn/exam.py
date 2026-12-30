@@ -213,15 +213,15 @@ def hidden(sheet, fields, v):
     return sum(n for _, n in shapes(sheet, row)) * unit(sheet) - sum(n for _, n in runs(sheet, row))
 
 
-def pauses(pair, seed):
-    """raises Wrong if a rate, a select wire or a pause would fail in bench.cpp"""
+def pauses(pair, role, seed, late):
+    """raises Wrong if a rate, a select wire or a pause would fail in bench.cpp, our chip answers `late` bits after a request"""
     t, s, scale = pair.true, pair.learned, pair.scale
     bit, own = CLK / t.rate, CLK / s.rate
     if pair.clocked and abs(own / bit / scale - 1) > 0.003:
         raise Wrong(f"rate is off by {own / bit / scale:.3f}")
     if bool(t.select) != bool(s.select) or t.select and t.select[0] != s.select[0]:
         raise Wrong("select has another level")
-    if t.select and s.select[1] * own < (t.select[1] - SPARE) * bit:
+    if role == "controller" and t.select and s.select[1] * own < (t.select[1] - SPARE) * bit:
         raise Wrong(f"select has a lead of {s.select[1]} for {t.select[1]}")
     rnd = random.Random(f"{seed}/pauses")
     memory = [rnd.getrandbits(16) for _ in range(64)]
@@ -229,31 +229,34 @@ def pauses(pair, seed):
         v = draw(t, turn, rnd)
         a = answer(t, v, memory) if t.reply else {}
         w, got = pair.heard(encode(t, t.send, v), encode(t, t.reply, a) if t.reply else "")
-        off = 0
+        off = 0                         # a learned frame may end earlier or later, as its last bits look like rest
         if not pair.clocked:
             off = (hidden(s, s.send, w) - hidden(t, t.send, v)) / bit
             if t.reply:
-                a_, b_ = (x * own / bit + off for x in s.after)
-                if not t.after[0] - SPARE <= (a_ + b_) / 2 <= t.after[1] + SPARE:
-                    raise Wrong(f"a device answers after {(a_ + b_) / 2:.1f} bits for {t.after}")
-                if a_ > t.after[0] + 0.3 or b_ < t.after[1] - 0.3:
-                    raise Wrong(f"a controller listens from {a_:.1f} to {b_:.1f} for {t.after}")
+                first, last, at = (x * own / bit + off for x in (*s.after, late or 0))
+                if role == "controller":
+                    if first > t.after[0] + 0.3 or last < t.after[1] - 0.3:
+                        raise Wrong(f"it listens from {first:.1f} to {last:.1f} for {t.after}")
+                elif late is not None and not t.after[0] - SPARE <= at <= t.after[1] + SPARE:
+                    raise Wrong(f"it answers after {at:.1f} bits for {t.after}")
                 off = (hidden(s, s.reply, got) - hidden(t, t.reply, a)) / bit
-        if t.select:
-            if s.select[2] * own / bit + off < t.select[2] - SPARE:
+        gap = s.gap * own / bit + off * (not t.select)
+        if role == "controller":
+            if t.select and s.select[2] * own / bit + off < t.select[2] - SPARE:
                 raise Wrong(f"select has a lag of {s.select[2] * own / bit + off:.2f} for {t.select[2]}")
-            off = 0
-        if s.gap * own / bit + off < (t.gap - SPARE) * min(scale, 1):
-            raise Wrong(f"a gap of {s.gap * own / bit + off:.2f} for {t.gap}")
+            if gap < (t.gap - SPARE) * min(scale, 1):
+                raise Wrong(f"a gap of {gap:.2f} for {t.gap}")
+        elif not pair.clocked and not t.select and 0.7 * gap > t.gap * scale:       # our chip waits for so much silence
+            raise Wrong(f"it waits for a gap of {gap:.2f} for {t.gap}")
 
 
 def paper(true, learned, scale, seed):
     """what fails on each side without a chip, or nothing"""
-    out = {}
+    out, late = {}, answers(learned) if Sheet(learned).reply else None
     for role in ROLES:
         try:
             pair = Pair(Sheet(true), Sheet(learned), scale)
-            pauses(pair, seed)
+            pauses(pair, role, seed, late)
             plan(pair, role, seed)
         except Wrong as e:
             out[role] = str(e)
