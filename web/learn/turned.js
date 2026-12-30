@@ -218,3 +218,87 @@ export function proof(crc, sides) {
   const rare = !KNOWN.get(crc.bits)?.includes(crc.g ^ 1 << crc.bits);
   return (spread(...sides) - rare) * crc.bits;
 }
+
+// yields ends of fields in front of repeated words, and bits of such a word
+//
+// a field with a count starts at its lowest bit if low, else ends there, and low may be null
+function* cutsFor(side, crc, step, flat, low = null) {
+  if (crc.bits % step || side.base < crc.bits + !side.each) return;
+  if (flat) {
+    const cuts = flat.cuts(crc);
+    if (cuts && proved(side, crc, ...cuts)) yield cuts;
+    return;
+  }
+  for (const [start, word] of shapes(side, crc.bits, step)) {
+    const got = start % step === 0 ? moves(side, crc, start, word) : null;
+    if (!got) continue;
+    const [moved, counts] = got, ups = powers(crc.g, start);
+    if (!counts.length) {
+      const cuts = cutBy(ups, moved, 0, start, start, step);
+      if (!cuts || !proved(side, crc, cuts, word)) continue;
+      yield [cuts, word];
+      return;
+    }
+    const a = floor(counts[0] / step) * step, b = (floor(counts.at(-1) / step) + 1) * step;
+    const empty = (i) => moved[i] === null && side.rows[0][i] !== "1"; // zeros around a count may belong to it
+    for (let x = a; x >= (low ? a : max(a - 16, 0)); x -= step) {
+      for (let y = b; y <= (low === false ? b : min(b + 16, start)); y += step) {
+        if (y - x > WIDE || ![...range(x, a), ...range(b, y)].every(empty)) break;
+        const front = cutBy(ups, moved, 0, x, start, step), back = cutBy(ups, moved, y, start, start, step);
+        if (front && back && proved(side, crc, [...front, y, ...back], word)) yield [[...front, y, ...back], word];
+      }
+    }
+  }
+}
+
+// ---- polynomials ----
+// a polynomial from frames of one length with few bits in motion, as a check then is a sum of columns
+function* alone(side) {
+  const n = side.rows.length, cols = columns(side.rows, side.base), still = stills(cols, n);
+  if (side.each || still.filter((x) => !x).length > n + 12) return;
+  const basis = [[1n, full(n), 0n]], free = new Set(), tied = new Map();
+  cols.forEach((c, i) => {
+    if (still[i]) return;
+    const [v, by] = reduce(basis, c, 1n << BigInt(i));
+    if (v) {
+      basis.push([v & -v, v, by]);
+      free.add(i);
+    } else tied.set(i, by ^ 1n << BigInt(i));
+  });
+  let k = 0;
+  while (tied.has(side.base - 1 - k)) k++;
+  if (k < 3 || k > 16 || n - free.size < 9) return; // a count of 1 or 2 has two bits which go together
+  for (const turned of [false, true]) {
+    const votes = new Map(), names = range(0, side.base - k).map((i) => (free.has(i) ? i : null));
+    const moved = spelled(range(0, k).map((b) => tied.get(turned ? side.base - k + b : side.base - 1 - b)), names);
+    moved.slice(1).forEach((after, i) => { // a later bit of a field counts as x times one before it
+      if (moved[i] === null || after === null || !(moved[i] >> k - 1)) return;
+      const g = moved[i] << 1 ^ after;
+      if (g & 1) votes.set(g, (votes.get(g) ?? 0) + 1);
+    });
+    for (const g of sorted(votes.keys(), (g) => -votes.get(g)).slice(0, 4)) yield new Crc(g, turned);
+  }
+}
+
+// a polynomial of degree k in all of these texts of bits, or 0
+function common(texts, k) {
+  let g = 0;
+  for (const text of texts) {
+    g = divisor(g, whole(text));
+    if (g && size(g) <= k) return 0;
+  }
+  if (!g) return 0;
+  while (typeof g === "number" ? !(g & 1) : !(g & 1n)) g = whole(g.toString(2).slice(0, -1));
+  return size(g) === k + 1 ? g : 0;
+}
+
+// sets of frames whose heads add up to nothing, each as a mask
+function cancelled(vectors) {
+  const basis = [], out = [];
+  vectors.forEach((h, e) => {
+    const [v, by] = reduce(basis, h, 1n << BigInt(e));
+    if (v) basis.push([v & -v, v, by]);
+    else out.push(by);
+  });
+  return out;
+}
