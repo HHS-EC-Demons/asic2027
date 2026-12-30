@@ -98,7 +98,9 @@ def lefts(crc, rows):
 
 
 def starts(crc, left):
-    """a first value and a last xor which explain what is left at each length, simple ones first"""
+    """a first value and a last xor which explain what is left at each length, simple ones first
+
+    returns 2 if one of these is simple, 1 if both are any numbers, or 0"""
     g, full = crc.g, (1 << crc.bits) - 1
     ups = {n: power(n, g) for n in left}
     tries = []
@@ -111,15 +113,16 @@ def starts(crc, left):
         xors = {v ^ times(init, ups[n], g) for n, v in left.items()}
         if len(xors) == 1:
             tries.append((True, bool(init), init, xors.pop()))
+    simple = bool(tries)
     if not tries:
         for init in solve(crc, left, ups):
             xors = {v ^ times(init, ups[n], g) for n, v in left.items()}
             if len(xors) == 1:
                 tries.append((True, True, init, xors.pop()))
     if not tries:
-        return False
+        return 0
     _, _, crc.init, crc.xor = min(tries)
-    return True
+    return 1 + simple
 
 
 @lru_cache(1 << 12)

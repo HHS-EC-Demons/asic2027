@@ -516,13 +516,20 @@ def both(crc, parts, step):
             options.append([(p, cuts, more, p.left(crc, cuts, more)) for p, cuts, more in some
                             if all(b - a <= WIDE for a, b in zip((0, *cuts), cuts))])
             options[-1] = [o for o in options[-1] if o[3] is not None]
+        plain = None
         for one in options[0]:
             for last in options[1] if len(options) > 1 else [None]:
                 left, fits = dict(one[3]), True
                 for n, v in last[3].items() if last else ():
                     fits &= left.setdefault(n, v) == v
-                if fits and starts(crc, left):
+                got = starts(crc, left) if fits else 0
+                if got == 2:
                     return [(o[1], o[0].word, o[2]) for o in (one, last) if o]
+                if got and not plain:
+                    plain = one, last, left
+        if plain:                           # no other cuts give a simple first value
+            starts(crc, plain[2])
+            return [(o[1], o[0].word, o[2]) for o in plain[:2] if o]
     return None
 
 

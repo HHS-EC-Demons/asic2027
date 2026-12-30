@@ -211,7 +211,7 @@ def crc_for(ask, say, step, ones, sizes):
         sides = [s for s in both if min(map(len, s.rows)) >= c.bits
                  and (s.may is None or s.base - c.bits in s.may) and lefts(c, s.rows) is not None]
         while sides:
-            known = [(s is say, lefts(c, s.rows)) for s in sides]
+            known, plain = [(s is say, lefts(c, s.rows)) for s in sides], None
             for more in range(ones + 1 if say in sides else 1):
                 left, fits = {}, True
                 for late, some in known:
@@ -219,8 +219,14 @@ def crc_for(ask, say, step, ones, sizes):
                         if late and more:       # ones in front of a frame add the same to all of one length
                             n, v = n + more, v ^ rest((1 << more) - 1 << n + c.bits, c.g)
                         fits &= left.setdefault(n, v) == v
-                if fits and starts(c, left):
+                got = starts(c, left) if fits else 0
+                if got == 2:
                     return c, sides, more
+                if got and not plain:
+                    plain = more, left
+            if plain:                       # no place where an answer may start gives a simple first value
+                starts(c, plain[1])
+                return c, sides, plain[0]
             sides = sides[:-1]
     return None
 
