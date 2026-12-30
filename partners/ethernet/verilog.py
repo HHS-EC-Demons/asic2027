@@ -33,7 +33,26 @@ def sources(lib, name, seen):
 
 
 def ghdl(act, *words, **more):
-    subprocess.run(["ghdl", act, "--std=93c", "--syn-binding", "--workdir=obj", "-Pobj", *map(str, words)], check=True, **more)
+    return subprocess.run(["ghdl", act, "--std=93c", "--syn-binding", "--workdir=obj", "-Pobj", "-Wno-hide", *map(str, words)], check=True, **more)
+
+
+def tidy(text):
+    """ghdl names a wire behind a part tx with a port sfd_o just like a port tx_sfd_o of our module, and both are one wire"""
+    out, names, twice, loops = [], set(), [], []
+    for line in text.splitlines():
+        if re.match(r"\s*module\b", line):
+            names = set()
+        if m := re.match(r"\s*\(?\s*(?:input|output|inout|wire|reg)\b\s*(?:wire|reg)?\s*(?:\[[^]]*\]\s*)?(\w+)", line):
+            if m[1] in names:
+                twice.append(m[1])
+                continue
+            names.add(m[1])
+        if (m := re.match(r"\s*assign (\w+) = (\w+);", line)) and m[1] == m[2]:
+            loops.append(m[1])
+            continue
+        out.append(line)
+    assert sorted(twice) == sorted(loops), f"{twice} are there twice, but {loops} drive themselves"
+    return "\n".join(['`begin_keywords "1364-2001"', *out, "`end_keywords", ""])
 
 
 def main(core, out):
@@ -41,8 +60,8 @@ def main(core, out):
     for lib, file in sources(pathlib.Path(core) / "lib", "nsl_8023.mau_10baset", set()):
         ghdl("-a", f"--work={lib}", file)
     ghdl("-a", HERE / "port.vhd")
-    with open(out, "w") as f:
-        ghdl("--synth", "--out=verilog", "eth_port", stdout=f)
+    text = ghdl("--synth", "--out=verilog", "eth_port", stdout=subprocess.PIPE, text=True).stdout
+    pathlib.Path(out).write_text(tidy(text))
 
 
 if __name__ == "__main__":
