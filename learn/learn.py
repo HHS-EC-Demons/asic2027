@@ -206,7 +206,10 @@ class Try:
 
     def rows(self, low):
         for got, keep in lengths(self.asks, self.says, low, self.fill) if self.asks else ():
-            yield got[0], got[1] if self.says else None, [self.pairs[i] for i in keep]
+            pairs = [self.pairs[i] for i in keep]
+            if self.says and not any(got[1]) and self.spare(got, pairs)[3]:     # an answer has one bit at least
+                got[1][:] = [self.fill] * len(keep)
+            yield got[0], got[1] if self.says else None, pairs
 
     def spare(self, rows, pairs):
         """a bit which looks like rest, and how many of these may follow all frames, for requests and for answers"""
