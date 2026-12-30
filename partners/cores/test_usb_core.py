@@ -47,3 +47,87 @@ class Registers:
         """all bytes which lie in a buffer"""
         n = await self.read(at + 2) << 8 | await self.read(at + 3)
         return [await self.read(at) for _ in range(n)]
+
+
+class Host(Registers):
+    """a driver for their host"""
+
+    def __init__(self, dut, full):
+        super().__init__(dut, "host", Lock())
+        self.line = 0x18 if full else 0
+        self.want = 2 if full else 1
+
+    async def found(self):
+        for _ in range(400):
+            if await self.read(0x0E) == self.want:
+                return
+            await Timer(1, "us")
+        raise AssertionError("no device of this speed")
+
+    async def start(self):
+        await self.write(0xE0, 1)           # host mode
+        await self.write(2, self.line)
+        await self.found()
+        await self.reset()
+
+    async def reset(self):
+        await self.write(3, 0)
+        await self.write(2, self.line | 4)  # both wires low
+        await Timer(60, "us")
+        await self.write(2, self.line)
+        await self.found()
+        await self.write(3, 1)              # a start of frame or a keep alive each ms
+
+    async def go(self, kind, addr, end, data=(), damaged=False):
+        """one transaction, gives its status and bytes read"""
+        await self.write(0x24, 1)
+        await self.write(0x34, 1)
+        await Timer(200, "ns")
+        await self.write(0x30, *data)
+        for at, v in (4, addr), (5, end), (1, kind), (8, 1), (0, 1):
+            await self.write(at, v)
+        for _ in range(3000):
+            if await self.read(8) & 1:
+                break
+            await Timer(1, "us")
+        else:
+            raise AssertionError("this host did not finish")
+        await Timer(200, "ns")
+        status = await self.read(10)
+        assert bool(status & BAD) == damaged, f"status {status:02x} after kind {kind}"
+        return status, await self.bytes(0x20)
+
+    async def patient(self, *args):
+        for _ in range(50):
+            status, got = await self.go(*args)
+            if not status & NAK:
+                return status, got
+            await Timer(20, "us")
+        raise AssertionError("busy for ever")
+
+    async def control(self, addr, setup, out=None):
+        """bytes read, or none if our device stalls"""
+        status, _ = await self.go(SETUP, addr, 0, setup)
+        assert status & ACK
+        length, got, odd = setup[6] | setup[7] << 8, [], ODD
+        if out:
+            status, _ = await self.patient(OUT1, addr, 0, out)
+            assert status & ACK
+        elif length:
+            while len(got) < length:
+                status, part = await self.patient(IN, addr, 0)
+                if status & STALL:
+                    return None
+                assert status & ODD == odd, "data out of turn"
+                odd ^= ODD
+                got += part
+                if len(part) < 8:
+                    break
+            status, _ = await self.patient(OUT1, addr, 0)
+            assert status & ACK
+            return got
+        status, part = await self.patient(IN, addr, 0)
+        if status & STALL:
+            return None
+        assert status & ODD and not part
+        return got
