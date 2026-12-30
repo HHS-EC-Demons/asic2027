@@ -30,7 +30,7 @@ env:
   GH_TOKEN: ${{ github.token }}
   FROZEN: 52657206900         # a run of circuit.yaml which packed our frozen file
   SUM: 675455769d65f37059a3e5647d7be0406461ffbed16112647da37b7dca53bd0d
-  OLD: 52615115342            # a run of this workflow which played our old 1,000
+  OLD: 52657571388            # a run of this workflow which played our old 1,000
 
 jobs:
   build:
