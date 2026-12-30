@@ -106,6 +106,7 @@ class Pi:
     bus, sda, scl = 1, 2, 3
     one = 18        # pin for sensors on one wire
     swd = 18, 19    # clock and data of a debugger
+    knob = 18, 19   # two pins of a knob, a first one moves first as it turns up
     drivers = "linuxgpiod", "bcm2835gpio"       # of openocd which move these pins
     eyes = dict(tx=19, cs=21, mosi=20, sck=18, baud=115200, half=240)       # pins which watch our chip
 
@@ -125,7 +126,12 @@ class Pi:
     def may(self, *more):
         """overlays our checks may load, all of these go again at our end, but none which somebody else has loaded before"""
         was = [words for _, words in look.overlays()]
-        self.words = [w for w in (*more, f"w1-gpio gpiopin={self.one}", f"dht11 gpiopin={self.one}") if w not in was]
+        a, b = self.knob
+        self.lights = f"ws2812-pio gpio={self.one} num_leds=5"
+        self.words = [w for w in (
+            *more, f"w1-gpio gpiopin={self.one}", f"dht11 gpiopin={self.one}", self.lights,
+            f"gpio-ir gpio_pin={self.one}", f"gpio-ir-tx gpio_pin={self.one}",
+            f"rotary-encoder pin_a={b} pin_b={a} relative_axis=1 steps-per-period=4") if w not in was]
 
     def overlay(self, words):
         """loads one of these unless it is there, gives what dtoverlay said, with 0 as its code if all went well"""
@@ -276,7 +282,7 @@ class Pi5(Pi):
     """a raspberry pi 5 whose pins move by its own tool pinctrl, slow but enough for two wires"""
 
     bus, sda, scl, one = 7, 4, 3, 4
-    swd, drivers = (3, 4), ("linuxgpiod",)
+    swd, knob, drivers = (3, 4), (4, 3), ("linuxgpiod",)
     eyes = dict(tx=4, cs=None, mosi=4, sck=3, baud=9600, half=30000)     # its kernel notes an edge up to 50 us late
 
     def __init__(self, name):
