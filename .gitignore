@@ -21,3 +21,4 @@ board/build
 invented/obj/
 _opam/
 /twin.v
+demoboard/build
