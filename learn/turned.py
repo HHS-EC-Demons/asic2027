@@ -245,7 +245,7 @@ def cuts_for(side, crc, step, flat, low=None):
         a, b = counts[0] // step * step, (counts[-1] // step + 1) * step
         for x in range(a, (a if low else max(a - 16, 0)) - 1, -step):       # zeros around a count may belong to it
             for y in range(b, (b if low is False else min(b + 16, start)) + 1, step):
-                if y - x > WIDE or any(i in moved for i in (*range(x, a), *range(b, y))):
+                if y - x > WIDE or any(i in moved or side.rows[0][i] == "1" for i in (*range(x, a), *range(b, y))):
                     break
                 front, back = cut_by(ups, moved, 0, x, start, step), cut_by(ups, moved, y, start, start, step)
                 if front is not None and back is not None and proved(side, crc, (*front, y, *back), word):
