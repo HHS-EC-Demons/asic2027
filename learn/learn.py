@@ -35,7 +35,7 @@ MOST = 7                                # bits our chip counts in front of a stu
 
 def with_clock(roles):
     talk = Clocked(roles)
-    best, why, tries = None, None, []
+    best, why, tries = {}, None, []        # one with an answer and one without
     room = TAPE / 2.5 if len(roles.windows) > 1 else None       # two edges of a clock, and data moves at every other bit
     for low in (False, True):
         try:
@@ -65,19 +65,23 @@ def with_clock(roles):
                 continue
             if some is longer and not found.sure:
                 continue
-            rank = *found.rank, 0
+            rank, late = (*found.rank, 0), sure.get(id(one), 0)
             if says:                    # a rest tells two frames, but a last word of a check may look like one
                 lone = len(set(asks)) == 1 or "check" in found.send and "check" not in found.reply
-                rank = *found.rank, -999 if says == asks else (3.1 if lone else 1) - 0.7 * after - sure.get(id(one), 0)
-            if best is None or rank < best[0]:
-                best = rank, found, after - found.moved
+                rank = *found.rank, -999 if says == asks else (3.1 if lone else 1) - 0.7 * after - late
+            good = bool(says)
+            if good not in best or rank < best[good][0]:
+                best[good] = rank, found, after - found.moved, late
             if some is longer:          # no other length has a check too
                 break
-        if best and (best[1].sure or best[1].done):
-            break
+        if best:
+            two = True in best and (False not in best or likelier(*best[True], *best[False]))
+            one = best[two]
+            if one[1].sure or one[1].done and not (two and one[3] < -2):
+                break
     if not best:
         raise why or Unknown("no request and answer fit")
-    _, found, after = best
+    _, found, after, _ = one
     ask = next(d for d in roles.data if len(roles.data) == 1 or d != talk.back)
     out = [names(roles, ask), f"code    clock {'first' if talk.early else 'second'}",
            f"rest    {'high' if talk.rest else 'low'}", *talk.numbers(after)]
@@ -88,6 +92,12 @@ def with_clock(roles):
                 lines = out + [x.format(after=after) for x in one.lines()]
                 yield fitted(lambda high: written(lines, high), found.most)
     return first_taken(tries())[0]
+
+
+def likelier(rank, found, _, late, other, alone, *_more):
+    """is a line with an answer likelier than one without, where bits nobody explains and times of a shared wire count alike"""
+    bits = alone.free - found.free + 1.44 * late
+    return bits > 0 if abs(bits) > 3 else rank < other
 
 
 def limit(text):
