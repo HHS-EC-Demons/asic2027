@@ -76,7 +76,12 @@ class Host(Registers):
         await Timer(60, "us")
         await self.write(2, self.line)
         await self.found()
-        await self.write(3, 1)              # a start of frame or a keep alive each ms
+        await self.write(3, 1)              # a start of frame or a keep alive each ms, but a resume of 20 ms comes first
+        await Timer(20, "ms")
+        for _ in range(2):                  # a second one comes only after this resume is over
+            await self.write(8, 8)
+            while not await self.read(8) & 8:
+                await Timer(10, "us")
 
     async def go(self, kind, addr, end, data=(), damaged=False):
         """one transaction, gives its status and bytes read"""
