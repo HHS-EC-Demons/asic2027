@@ -75,12 +75,13 @@ function work({ seed, way }) {
 async function play(way, seed, count, share = "1/1", runs = availableParallelism()) {
   const [part, parts] = share.split("/").map(Number), rows = [];
   const left = Array.from({ length: Number(count) }, (_, i) => i).filter((i) => i % parts === part - 1), all = left.length;
+  let seen = 0;
   await Promise.all(Array.from({ length: Math.min(runs, all) }, () => new Promise((done, fail) => {
     const worker = new Worker(new URL(import.meta.url), { workerData: { seed, way } }), next = () => worker.postMessage(left.shift() ?? null);
     worker.on("message", (row) => {
       if (row) rows.push(row);
       if (row?.differ) console.log(`${row.name} differs\npython says\n${row.differ.python}\nour page says\n${row.differ.ours}\n`);
-      if (rows.length % 50 === 0) console.log(`${rows.length} of ${all}`);
+      if (++seen % 50 === 0) console.log(`${seen} of ${all}`);
       next();
     });
     worker.on("error", fail);
