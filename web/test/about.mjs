@@ -5,7 +5,7 @@ async function look() {
   const { images } = document;
   for (const one of images) one.loading = "eager";
   await Promise.all(Array.from(images, (one) => one.decode().catch(() => {})));
-  const own = [...new Set(Array.from(document.links, ({ href }) => href))].filter((href) => href.startsWith(location.origin));
+  const own = [...new Set(Array.from([...document.links, ...document.querySelectorAll("link[rel$=icon]")], ({ href }) => href))].filter((href) => href.startsWith(location.origin));
   const lost = await Promise.all(own.map(async (href) => ((await fetch(href)).ok ? [] : [`link ${href}`])));
   return [
     ...Array.from(images).filter((one) => !one.naturalWidth).map((one) => `picture ${one.src}`), ...lost.flat(),

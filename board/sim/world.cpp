@@ -49,8 +49,9 @@ static void feel(int p, int v) {
     else top->pad_in[p / 32] &= ~(1u << p % 32);
 }
 
-// on a real acorn a fall takes one clock more than a rise through both of its spare pads
+// on a real acorn a fall takes one clock more than a rise through its spare pads, and on another one only through its second
 static vector<int> falls;
+static int soon = 0;  // a bit for each of these where a fall is as fast as a rise
 static bool spare(int p) { return P_spare >= 0 && (p == P_spare || p == P_spare + 1); }
 
 // a wire which only a resistor pulls up moves slowly, so a real acorn also saw pulses of 1 to 3 clocks up to 7 clocks
@@ -112,7 +113,7 @@ static void settle(int n) {
                 moves.push_back({now + 1 + length, p, 1 - v});
                 moves.push_back({now + 1 + length + gap, p, v});
             }
-        } else if (!v && spare(p)) falls.push_back(p);
+        } else if (!v && spare(p) && !(soon >> (p - P_spare) & 1)) falls.push_back(p);
         else feel(p, v);
     }
     moved(n, v);
@@ -404,12 +405,23 @@ static void moved(int n, int v) {
 
 // ---- time
 static uint32_t old_out[3], old_t[3];
+#ifdef SECOND  // edges of a second clock, and of ours meanwhile
+static const int EDGES[2] = {SECOND};
+static int due = 0;
+#endif
 static void step() {
     pc.step();
     keys.step();
     top->clk = top->clk50 = 1;
+#ifdef SECOND
+    top->clkb = 0;
+#endif
     top->eval();
     top->clk = top->clk50 = 0;
+#ifdef SECOND
+    due += EDGES[0];
+    if (due >= EDGES[1]) due -= EDGES[1], top->clkb = 1;
+#endif
     top->eval();
     now++;
     for (int p : falls) feel(p, level(p));
@@ -592,6 +604,8 @@ int main(int argc, char** argv) {
             add(D_GPIO + g, p);
         } else if (cmd == "spikes") {
             in >> every;
+        } else if (cmd == "soon") {
+            in >> soon;
         } else if (cmd == "go") {
             top->locked = 1;
             run(4);

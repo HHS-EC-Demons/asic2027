@@ -1,0 +1,44 @@
+# Day one with a finished chip
+
+Winners of this contest get their chip on a demo board, beside an RP2350 which runs MicroPython with Tiny Tapeout's library. This page holds what we do on a first day. Nothing has to be wired, since this RP2350 loads our programs, plays devices on uio0 to uio3 and compares each answer.
+
+```
+python3 demoboard/pack.py                             # makes five files, needs numpy
+mpremote cp demoboard/build/* :                       # 640 kB onto this board
+mpremote exec "import first; first.main()"            # all checks
+mpremote exec "import first; first.main('names')"     # one of these
+mpremote exec "import first; first.sweep(75)"         # raises our clock until a check fails
+```
+
+| Check | What our chip does | What has to come back |
+|---|---|---|
+| `port` | tells its status 100 times | our version, no thread at work and eight empty queues |
+| `memory` | keeps random words, then each bit turned | all 2,559 words of data, tape and programs |
+| `pins` | drives each of 14 outputs low and high alone, and reads 13 inputs at both levels | 55 looks |
+| `slots` | keeps five numbers in each of 14 threads | all 70 numbers, twice |
+| `race` | makes 14 guesses about a secret number, 19 times | a right guess alone, or none if all are false |
+| `stops` | runs 14 endless threads, while a host stops some and starts others, 12 times | a call on uo6 from each new thread, and which slots are still at work |
+| `sums` | puts 5 numbers through random steps in each of 14 threads at once, 6 times | all 420 numbers, as our software model has them |
+| `talk` | sends 4 words from 7 threads to 7 others, 16 times in random line codings | all 448 words |
+| `pairs` | finds which of 32 UARTs talks, two guesses at a time, 8 times | each number and 192 bytes |
+| `names` | names 36 hidden devices of nine protocols | each name with its wires, its rate and its bytes |
+| `digits` | names 14 drawings sent over an unknown wire | 14 digits |
+
+Before a first check this script lets each wire keep a level for a moment, so a switch which was left on gets named with its pin.
+
+## Tests before a chip exists
+
+MicroPython 1.29.0 and Tiny Tapeout's own library run these files on GitHub, and only what lies below both is ours, a few lines in place of pins, one state machine and a clock, joined to our Verilog. All 11 checks pass there at 60 MHz, and `sweep` passes at each step up to 75 MHz, [run 52630939964](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52630939964).
+
+We also broke this board and this chip in 17 ways, one at a time, such as an output which stays low, a switch left on, a memory bit which stays low or a chip which fails above 72 MHz. Each time a check failed which looks at this part, or our script stopped and named what is wrong.
+
+## A small copy on a real demo board
+
+Tiny Tapeout also sells an FPGA in place of a chip for this demo board, an iCE40UP5K with 5,280 cells. All 14 threads need far more, but a copy with 2 threads has place there, and only `SLOTS` in `src/top.v` differs. It takes 5,101 cells and reaches 14.49 MHz, while we play it at 12 MHz.
+
+```
+demoboard/fpga/build.sh                               # makes a design file, needs oss-cad-suite
+python3 demoboard/pack.py small                       # puts nine checks into one file
+```
+
+[`back.py`](../demoboard/fpga/back.py) reads a circuit back from this finished design file. Our source with 2 threads and this circuit both pass nine checks behind MicroPython and Tiny Tapeout's library, [run 52634719014](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52634719014). `names` and `digits` need more threads. No real demo board has run it yet.

@@ -1,0 +1,34 @@
+name: demoboard
+
+# our checks for a finished chip, run by MicroPython and Tiny Tapeout's own library on a simulated demo board
+on:
+  push:
+    branches: [kit]
+    paths:
+      - .github/workflows/demoboard.yaml
+      - .github/actions/board/**
+      - demoboard/*.py
+      - demoboard/*.s
+      - demoboard/sim/**
+  workflow_dispatch:
+
+concurrency:
+  group: demoboard-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  board:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - uses: ./.github/actions/board
+      - run: LOG=yes demoboard/sim/run.sh board all
+      - run: demoboard/sim/run.sh board 75
+      - run: python3 demoboard/sim/faults.py

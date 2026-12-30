@@ -13,6 +13,8 @@
 #map:focus-visible { outline: 3px solid var(--gold); outline-offset: -3px; border-radius: 0; }
 header { position: absolute; inset: 0 0 auto; z-index: 1; pointer-events: none; }
 header a { pointer-events: auto; }
+/* our board reaches up behind our links, so light goes out there */
+header::before { content: ""; position: absolute; inset: 0 0 -24px; z-index: -1; background: linear-gradient(rgb(4 18 11 / 0.95) 48%, rgb(4 18 11 / 0.6) 72%, rgb(4 18 11 / 0)); }
 
 /* everything our 3D board shows is here too for a keyboard and for a screen reader */
 .live :is(h1, #parts, #said) { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }

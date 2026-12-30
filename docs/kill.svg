@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 520" width="960" height="520" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#e6f2ea">
+<title>A wire passes two flip-flops and a compare with a claim of slot 0. A false claim clears a bit of slot 0, slot 1 then has no rival left, and an answer which waited in slot 1 reaches a pin with a fourth flip-flop</title>
+<rect width="960" height="520" rx="14" fill="#071a11"/>
+<path d="M66 104H106M146 104H168M208 104H238" fill="none" stroke="#e6f2ea" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="106" y="78" width="40" height="52" rx="4" fill="#14382a" stroke="#e6f2ea" stroke-width="2"/>
+<path d="M106 114l9 6l-9 6" fill="none" stroke="#e6f2ea" stroke-width="1.6" stroke-linejoin="round"/>
+<text x="129" y="110" text-anchor="middle" fill="#e6f2ea" font-size="17" font-weight="700">1</text>
+<rect x="168" y="78" width="40" height="52" rx="4" fill="#14382a" stroke="#e6f2ea" stroke-width="2"/>
+<path d="M168 114l9 6l-9 6" fill="none" stroke="#e6f2ea" stroke-width="1.6" stroke-linejoin="round"/>
+<text x="191" y="110" text-anchor="middle" fill="#e6f2ea" font-size="17" font-weight="700">2</text>
+<text x="24" y="109" text-anchor="start" fill="#e6f2ea">wire</text>
+<text x="157" y="154" text-anchor="middle" fill="#9dbcab">make an outside</text>
+<text x="157" y="172" text-anchor="middle" fill="#9dbcab">level safe</text>
+<rect x="238" y="78" width="82" height="52" rx="4" fill="#14382a" stroke="#ff7d5c" stroke-width="2"/>
+<text x="279" y="100" text-anchor="middle" fill="#e6f2ea">claim</text>
+<text x="279" y="118" text-anchor="middle" fill="#e6f2ea">of slot 0</text>
+<text x="279" y="154" text-anchor="middle" fill="#9dbcab">compares this</text>
+<text x="279" y="172" text-anchor="middle" fill="#9dbcab">level</text>
+<path d="M320 104H378M414 104H440" fill="none" stroke="#ff7d5c" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="349" y="95" text-anchor="middle" fill="#ff7d5c">false</text>
+<path d="M378 93h-14V60" fill="none" stroke="#e6f2ea" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="364" y="52" text-anchor="middle" fill="#e6f2ea">a rival is left</text>
+<path d="M378 84h16a20 20 0 0 1 0 40h-16z" fill="#14382a" stroke="#ff7d5c" stroke-width="2"/>
+<rect x="440" y="78" width="40" height="52" rx="4" fill="#14382a" stroke="#ff7d5c" stroke-width="2"/>
+<path d="M440 114l9 6l-9 6" fill="none" stroke="#ff7d5c" stroke-width="1.6" stroke-linejoin="round"/>
+<text x="463" y="110" text-anchor="middle" fill="#ff7d5c" font-size="17" font-weight="700">3</text>
+<text x="460" y="154" text-anchor="middle" fill="#9dbcab">bit of slot 0,</text>
+<text x="460" y="172" text-anchor="middle" fill="#9dbcab">1 while in use</text>
+<path d="M480 104H528M564 104H602" fill="none" stroke="#e6f2ea" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M528 115h-10V208" fill="none" stroke="#e6f2ea" stroke-width="2.2" stroke-linejoin="round"/>
+<path d="M528 84h16a20 20 0 0 1 0 40h-16z" fill="#14382a" stroke="#e6f2ea" stroke-width="2"/>
+<rect x="438" y="208" width="160" height="30" rx="4" fill="#14382a" stroke="#4fc79a" stroke-width="2"/>
+<text x="518" y="228" text-anchor="middle" fill="#e6f2ea">slots 0 and 1 rivals?</text>
+<text x="612" y="228" text-anchor="start" fill="#9dbcab">one of 91 comparators</text>
+<path d="M596 82q12 22 0 44q30 0 42 -22q-12 -22 -42 -22z" fill="#14382a" stroke="#e6f2ea" stroke-width="2"/><circle cx="643" cy="104" r="4.5" fill="#14382a" stroke="#e6f2ea" stroke-width="2"/>
+<path d="M601 92h-15V60" fill="none" stroke="#e6f2ea" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="586" y="52" text-anchor="middle" fill="#e6f2ea">12 other slots</text>
+<path d="M648 104H752" fill="none" stroke="#ffb43a" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="700" y="95" text-anchor="middle" fill="#ffb43a">no rival left</text>
+<path d="M752 115h-14V144" fill="none" stroke="#ffb43a" stroke-width="2.2" stroke-linejoin="round"/>
+<text x="738" y="162" text-anchor="middle" fill="#ffb43a">answer of slot 1</text>
+<text x="738" y="180" text-anchor="middle" fill="#ffb43a">waits</text>
+<path d="M752 84h16a20 20 0 0 1 0 40h-16z" fill="#14382a" stroke="#ffb43a" stroke-width="2"/>
+<path d="M788 104H818M858 104H896" fill="none" stroke="#ffb43a" stroke-width="2.2" stroke-linejoin="round"/>
+<rect x="818" y="78" width="40" height="52" rx="4" fill="#14382a" stroke="#ffb43a" stroke-width="2"/>
+<path d="M818 114l9 6l-9 6" fill="none" stroke="#ffb43a" stroke-width="1.6" stroke-linejoin="round"/>
+<text x="841" y="110" text-anchor="middle" fill="#ffb43a" font-size="17" font-weight="700">4</text>
+<text x="904" y="109" text-anchor="start" fill="#e6f2ea">pin</text>
+<path d="M414 274V498" fill="none" stroke="#2a5744" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="414" y="268" text-anchor="middle" fill="#e6f2ea" font-size="17" font-weight="700">1</text>
+<path d="M518 274V498" fill="none" stroke="#2a5744" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="518" y="268" text-anchor="middle" fill="#e6f2ea" font-size="17" font-weight="700">2</text>
+<path d="M622 274V498" fill="none" stroke="#2a5744" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="622" y="268" text-anchor="middle" fill="#ff7d5c" font-size="17" font-weight="700">3</text>
+<path d="M726 274V498" fill="none" stroke="#2a5744" stroke-width="1.5" stroke-linejoin="round"/>
+<text x="726" y="268" text-anchor="middle" fill="#ffb43a" font-size="17" font-weight="700">4</text>
+<text x="188" y="305" text-anchor="end" fill="#9dbcab">clock</text>
+<text x="188" y="345" text-anchor="end" fill="#e6f2ea">wire</text>
+<text x="188" y="385" text-anchor="end" fill="#e6f2ea">level behind 2</text>
+<text x="188" y="425" text-anchor="end" fill="#ff7d5c">bit of slot 0</text>
+<text x="188" y="465" text-anchor="end" fill="#ffb43a">pin</text>
+<path d="M206 309H258V309H310V291H362V309H414V291H466V309H518V291H570V309H622V291H674V309H726V291H778V309H830V291H882V309H910" fill="none" stroke="#9dbcab" stroke-width="1.8" stroke-linejoin="round"/>
+<path d="M206 331H372V349H910" fill="none" stroke="#e6f2ea" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M206 371H523V389H910" fill="none" stroke="#e6f2ea" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M206 411H627V429H910" fill="none" stroke="#ff7d5c" stroke-width="2.6" stroke-linejoin="round"/>
+<path d="M206 451H731V469H910" fill="none" stroke="#ffb43a" stroke-width="2.6" stroke-linejoin="round"/>
+<text x="640" y="419" text-anchor="start" fill="#ff7d5c">wrong copy is gone</text>
+<text x="744" y="459" text-anchor="start" fill="#ffb43a">answer is out</text>
+</svg>

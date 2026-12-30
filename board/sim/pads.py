@@ -6,6 +6,7 @@ usage pads.py top netlist.json out.json pads.h
 
 import json
 import sys
+from fractions import Fraction
 
 WIDE = 96       # ports pad_in, pad_out and pad_t always have this many bits
 SKIP = {"clk100", "clk200_p", "clk200_n", "phy_clk"}
@@ -29,6 +30,12 @@ def memory(cell, params, w):
             del params[k]
 
 
+def turns(cell):
+    """edges of a clock maker's first clock for each one of its input"""
+    p = {k: int(str(v), 2) for k, v in cell["parameters"].items() if k in ("CLKFBOUT_MULT", "DIVCLK_DIVIDE", "CLKOUT0_DIVIDE")}
+    return Fraction(p["CLKFBOUT_MULT"], p["DIVCLK_DIVIDE"] * p["CLKOUT0_DIVIDE"])
+
+
 def main():
     name, source, target, header = sys.argv[1:]
     with open(source) as f:
@@ -45,7 +52,7 @@ def main():
     fresh = max(fresh, 1 + max(b for p in top["ports"].values() for b in p["bits"] if isinstance(b, int)))
     into = list(range(fresh + 1, fresh + 1 + WIDE))
     out, off = ["0"] * WIDE, ["1"] * WIDE
-    clocks = {}
+    clocks, rates = {}, {}
     for cell, c in list(top["cells"].items()):
         kind = c["type"]
         w = {k: v[0] for k, v in c["connections"].items() if v}
@@ -54,7 +61,9 @@ def main():
             pad = len(pads) - 1
             out[pad], off[pad] = w["USRCCLKO"], w["USRCCLKTS"]
         elif kind == "PLLE2_BASE":
-            clocks = {"clk": w["CLKOUT0"], "clk50": w.get("CLKOUT1", fresh), "locked": w["LOCKED"]}
+            clk = "clkb" if cell.endswith("pllb") else "clk"        # a second copy of our chip has a clock of its own
+            clocks |= {clk: w["CLKOUT0"], **({"clk50": w.get("CLKOUT1", fresh), "locked": w["LOCKED"]} if clk == "clk" else {})}
+            rates[clk] = turns(c)
         elif kind in ("IBUF", "IBUFDS", "OBUF", "OBUFT", "IOBUF"):
             if pad is not None:
                 if kind != "IBUF":
@@ -81,6 +90,9 @@ def main():
         json.dump({"creator": "pads.py", "modules": {name: top}}, f)
     with open(header, "w") as f:
         f.write(f"// written by pads.py\nstatic const int PADS = {len(pads)};\n")
+        if "clkb" in rates:
+            share = rates["clkb"] / rates["clk"]
+            f.write(f"#define SECOND {share.numerator}, {share.denominator}\n")
         for i, (port, bit) in enumerate(pads):
             f.write(f"// pad {i} {port}{f'[{bit}]' if pads.count((port, 1)) else ''}\n")
         first = {port: i for i, (port, bit) in enumerate(pads) if bit == 0}

@@ -6,6 +6,7 @@ on:
     branches: [signals]
     paths:
       - signals/made.py
+      - signals/cases.py
       - signals/traffic.py
       - signals/said.py
       - docs/signals/made_copy.csv

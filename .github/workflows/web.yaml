@@ -20,7 +20,7 @@ env:
   PLAYWRIGHT: 1.66.1
   PACK: 52342790793 # pack run which our page takes chip and layout from
   LAB: 52431107655 # lab run which our page takes recordings of real devices from
-  FILM: 52612814835 # demo run which filmed our page
+  FILM: 52662906624 # demo run which filmed our page
 
 jobs:
   site:
@@ -34,8 +34,8 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 24
-      - name: compare assemblers and compilers, and judge made up graphics cards
-        run: node web/test/asm.mjs && node web/test/describe.mjs && node web/test/budget.mjs
+      - name: compare assemblers and compilers, read recordings and judge made up graphics cards
+        run: node web/test/asm.mjs && node web/test/describe.mjs && node web/test/capture.mjs && node web/test/budget.mjs
       - name: compare our board run with its raw log
         run: |
           python3 web/read.py "docs/bench/$(sed -n '1s/.* from \(.*\), line.*/\1/p' web/read.js)"

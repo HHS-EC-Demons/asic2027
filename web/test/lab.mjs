@@ -1,4 +1,5 @@
 // races one device of each kind in our lab page, runs every program and saves pictures
+import { csv, recorded, sr, uart, vcd } from "./files.mjs";
 import { end, fault, home, launch, loads, measure, open, shoot, start } from "./site.mjs";
 
 const lab = `${home}lab.html`;
@@ -98,6 +99,56 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
   await page.close();
 }
 
+// ---- a visitor's own file, chosen or dropped ----
+{
+  const record = async (name, order) => recorded(await (await fetch(`${home}recordings/${name}.json`)).json(), order);
+  const FILES = [
+    ["clock.sr", sr(await record("clock", ["scl", "sda"]), ["SCL", "SDA"], 12e6), "Our chip found I2C, clock on wire 0, data on wire 1", "58 bytes read. Your file calls wire 0 SCL and wire 1 SDA."],
+    ["display.vcd", vcd(await record("display", ["cs", "sck", "mosi"]), ["CS", "CLK", "DIN"]), "Our chip found SPI, select on wire 0, clock on wire 1, data on wire 2, read as clock rises", "14 bytes read. Your file calls wire 0 CS, wire 1 CLK and wire 2 DIN."],
+    ["a long name of a recording from our weather station, December 2026.csv", csv(uart(1200, "Temperature 21.5 C, humidity 43 %, wind 3 m/s, rain 0 mm\r\n"), ["Channel 0"]),
+      "Our chip found UART on wire 0, 1200 baud, normal levels", "bytes read. Your file is slow, so we played it 8 times faster."],
+  ];
+  for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) {
+    const page = await open(browser, width, height), said = (id) => page.textContent(id);
+    await start(page, `lab for files at ${size}`, lab, "core.wasm");
+    const done = (what) => page.waitForFunction(() => document.querySelector("#run").textContent === "Run" && /\d (byte|number)s? read|did not open/.test(document.querySelector("#race").innerText), null, { timeout: 120000 })
+      .catch(() => fault(`${what} at ${size} never ended`));
+    await done("a first device");
+    for (const [name, data, want, says] of FILES) {
+      const buffer = Buffer.from(data);
+      if (name.endsWith(".sr")) await page.setInputFiles("#file", { name, mimeType: "application/zip", buffer });
+      else {
+        const held = await page.evaluateHandle(([name, text]) => {
+          const held = new DataTransfer();
+          held.items.add(new File([text], name));
+          return held;
+        }, [name, buffer.toString()]);
+        await page.dispatchEvent("#verdict", "dragover", { dataTransfer: held });
+        if (!await page.$("form.over")) fault("our page does not show that it takes a file");
+        await page.dispatchEvent("#verdict", "drop", { dataTransfer: held });
+      }
+      await page.waitForFunction((name) => document.querySelector("[name=kind]").selectedOptions[0].textContent === name, name, { timeout: 10000 }).catch(() => fault(`${name} did not open`));
+      await done(name);
+      const verdict = await said("#verdict"), count = await said("#count");
+      if (verdict !== want || !count.includes(says)) fault(`${name} at ${size} gave ${verdict}. ${count}`);
+      console.log(`${size} ${name}, ${verdict}. ${count}`);
+      await measure(page, `${name} ${size}`);
+      await shoot(page, `own-${name.split(".").at(-1)}-${size}`);
+    }
+    // a wrong file says why, and an older one stays
+    await page.setInputFiles("#file", { name: "notes.txt", mimeType: "text/plain", buffer: Buffer.from("Dear judge,\nhello\n") });
+    await done("a wrong file");
+    if (await said("#verdict") !== "This file did not open" || !(await said("#count")).startsWith("Our page reads .sr, .vcd and .csv files.")) fault(`a wrong file said ${await said("#verdict")}, ${await said("#count")}`);
+    await shoot(page, `own-wrong-${size}`);
+    await page.selectOption("[data-channel='0']", "");
+    await page.selectOption("[data-channel='2']", "0");
+    await page.click("#run");
+    await done("another wire");
+    if (await said("#verdict") !== FILES[2][2].replace("wire 0", "wire 2")) fault(`another wire gave ${await said("#verdict")}`);
+    await page.close();
+  }
+}
+
 // a link opens its own device
 const page = await open(browser, 1440, 900);
 await page.goto(`${lab}#kind=i2c&scl=2&sda=3&khz=100&message=0x48 0x69`);
@@ -112,7 +163,7 @@ let tries = 0;
 await page.route("**/recordings/*.json*", (route) => (tries++ ? route.continue() : route.fulfill({ body: "" })));
 await page.goto(`${home}programs/nine.s`);
 await page.goto(`${lab}#kind=clock&scl=1&sda=3`);
-await page.waitForFunction(() => document.querySelector("#detail").textContent.startsWith("A file did not load"), null, { timeout: 20000 })
+await page.waitForFunction(() => document.querySelector("#count").textContent.startsWith("A file did not load"), null, { timeout: 20000 })
   .catch(() => fault("a broken recording was not told"));
 await page.click("#run");
 await page.waitForFunction(() => /^This clock says/.test(document.querySelector("#count").textContent), null, { timeout: 90000 })

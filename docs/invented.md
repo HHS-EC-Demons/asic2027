@@ -53,6 +53,8 @@ This is Verilog in a simulator, so no gates, no noise and no real board had a pa
 
 Commits 5d0fdfa, 9ac0317 and 39538ed changed our compiler after this result, two of these because of protocols 62, 394 and 684, so 947 holds for commit cf1f5d8 and for no later one. Commit 94d8719 repaired one more fault, which this draw could not find, since our modelled device counted a pause before its answer by a perfect clock. In 15 of these 1,000 protocols a device with a slowest allowed clock may answer more than one bit after a last allowed one, and about there our controllers stopped listening.
 
+With our newest compiler two of our chips speak these 1,000 with each other on Verilog source in [run 52657571388](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52657571388), where 947 work, 53 stop at a limit and none is wrong. This draw is no longer blind, so our count for commit cf1f5d8 stays.
+
 After this result we also started [a second draw](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52323931295) from round 35223202 and [a draw for names](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52325998070) from round 35223432. We stopped both on December 28, 2026, 15:57 UTC without reading a result, so neither counts.
 
 ## Rules

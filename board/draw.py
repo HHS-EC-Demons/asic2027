@@ -75,7 +75,7 @@ class Picture:
         """decoded bytes below their wire"""
         for t, end, v in found:
             self.line(self.x(t) + 2, self.y - 6, f"H{self.x(end) - 2:.1f}")
-            self.text((self.x(t) + self.x(end)) / 2, f"{v:02x}", AMBER, end="middle", y=self.y + 11)
+            self.text((self.x(t) + self.x(end)) / 2, v if isinstance(v, str) else f"{v:02x}", AMBER, end="middle", y=self.y + 11)
         self.y += 18
 
     def save(self):
@@ -101,7 +101,8 @@ def draw(text):
     if not who or not board:
         return ""
     khz, kind = int(who[0]), next(line for n, line in lines if n == "start")
-    p = Picture(f"{board[0]}, {kind}, chip at {khz / 1000:g} MHz, commit {who[4]}")
+    name = "acorn with two of our chips" if board[0] == "pair" else board[0]
+    p = Picture(f"{name}, {kind}, chip at {khz / 1000:g} MHz, commit {who[4]}")
     empty = p.y
 
     def serial(title, seen, bit):
@@ -145,6 +146,18 @@ def draw(text):
     bit = [float(line.split()[-1]) for n, line in lines if n == "capture" and " bit us " in line]
     if words and bit:
         serial(f"uart_tx, by a Raspberry Pi on this wire, where a bit takes {bit[0]:.3f} us", pairs(words), bit[0])
+
+    about, parts, words = (find("pair", f"shown {k} ") for k in ("protocol", "parts", "levels"))
+    if words and "clock" in about:
+        seen, bit, names = pairs(words), float(about[6]), about[8:]
+        ck = names.index("clock")
+        first = next(t for (t, v), (_, was) in zip(seen[1:], seen) if (v ^ was) >> ck & 1)
+        frames = [(first + int(a) * bit, first + int(b) * bit, v) for a, b, v in zip(parts[::3], parts[1::3], parts[2::3])]
+        p.panel(f"protocol {about[0]} of a public lottery, request of our first chip, answer of our second one, by a recorder inside this FPGA",
+                first - bit, frames[-1][1] + bit)
+        for i, wire in enumerate(names):
+            p.wire(wire, seen, i)
+        p.told(frames)
     return p.save() if p.y > empty else ""
 
 

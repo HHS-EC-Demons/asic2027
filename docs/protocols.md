@@ -56,6 +56,26 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 
 `probe` first looks for 0.8 ms and leaves alone each wire which somebody else moves. Each id or answer has to come twice or pass a parity check. A wrong order can still drive against an output, so put a resistor of 1 kohm into each wire. `probe` tells an id for each chip of a JTAG chain, but only if a last chip has one. An SWD port which starts dormant and a flash asleep stay unfound.
 
+## Eight protocols at once
+
+`test_together` loads nine programs into one chip, and these fill all 14 threads, all 19 wires, all 8 queues, all 4 wires on chip and 391 of 512 instructions. Each partner is a separate model with times of its own. All talk for 6.8 ms, and our test fails on any wrong byte, any event which starts late and any wire which two sides drive against each other. This test passes [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52692947825) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52692951323), with equal counts.
+
+| Program | Role | Rate | Threads | Instructions | In this test |
+|---|---|---|---|---|---|
+| `uart_tx` | sender | 115,200 baud | 1 | 10 | 72 bytes |
+| `uart_rx` | receiver | 115,200 baud, from a sender 2 percent faster | 1 | 10 | 56 bytes |
+| `spi_ctrl` | controller | 1 MHz | 1 | 25 | 270 bytes each way |
+| `i2c_regs` | target with 16 registers | 400 kHz | 3 | 52 | 187 bytes |
+| `ps2_device` | keyboard side | 12.5 kHz | 2 | 57 | 6 bytes, both ways |
+| `swd_target` | target | 1 MHz | 1 | 80 | 108 transfers |
+| `jtag_tap` | target | 1 MHz | 2 | 108 | 212 scans |
+| `ws2812_tx` | sender for 34 LEDs | 800 kHz | 2 | 29 | 136 colours |
+| `quadrature` | counts edges of a motor | up to 100,000 edges a second | 1 | 20 | 306 edges |
+
+![Levels of all 19 wires for 0.2 ms, with eight protocols at once](together.svg)
+
+`rewire` in `test/pulse.py` seats each program on wires and queues of its own.
+
 ## Serial
 
 | Protocol | Role | Program | Rate | Test |

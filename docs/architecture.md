@@ -36,18 +36,22 @@ A claim can sit in a branch, in a received bit, in a start or stop bit, in bit s
 
 Rule 3 lets a guess transmit early. A copy may drive a reply into pending state, and these levels reach pads on a clock where a last rival fails, or never.
 
+![A false claim clears a bit of one slot, a last copy has no rival left, and a gate lets a waiting answer out, 4 clocks after a wire moved](kill.svg)
+
+One comparator for each pair of slots, 91 in all, tells who are rivals, see `src/family.v`. So rule 1 takes one clock for 2 copies or 14, and a held answer reaches a pin 4 clocks after a wire moved. [hardcaml.md](hardcaml.md#a-guess-which-ends) prints waves of such an end.
+
 ## Gain from guessing
 
 An SPI flash must answer right after a command ends. `flash_guess` guesses with six copies before this moment, where four hold an answer each and two only stay as rivals, so no early answer gets out. `flash_plain` starts work once a command is known.
 
-| Command | One thread | Six guesses |
-|---|---|---|
-| 9F, read id | 2.84 MHz | 11.49 MHz |
-| 05, read status | 2.52 MHz | 11.49 MHz |
-| 03, read | 4.02 MHz | 5.71 MHz |
-| 0B, fast read | 2.84 MHz | 18.31 MHz |
+| Command | One thread | Six guesses | One thread, pads 10 ns | Six guesses, pads 10 ns | Six guesses, pads 20 ns |
+|---|---|---|---|---|---|
+| 9F, read id | 2.84 MHz | 11.49 MHz | 2.84 MHz | 10.22 MHz | 9.1 MHz |
+| 05, read status | 2.52 MHz | 11.49 MHz | 2.52 MHz | 10.22 MHz | 9.1 MHz |
+| 03, read | 4.02 MHz | 5.71 MHz | 4.02 MHz | 5.71 MHz | 5.39 MHz |
+| 0B, fast read | 2.84 MHz | 18.31 MHz | 3.01 MHz | 15.37 MHz | 13.68 MHz |
 
-Each is a highest clock where 20 frames at random clock phases read back right in `test/test_flash.py`. A frame needs 250 ns from select to first clock, and miso is already driven during a dummy byte of 0B. Helper threads answer 0B without a guess, since a dummy byte leaves time. Guessing needs 1.2 us between frames, and one thread needs 0.4 us.
+Each is a highest clock where 20 frames at random clock phases read back right in `test/test_flash.py`. Our last three columns come from `test/test_flash_pads.py`, which slows each pad down, since Tiny Tapeout estimates 10 ns for a round trip through pads and mux. A frame needs 250 ns from select to first clock, and miso is already driven during a dummy byte of 0B. Helper threads answer 0B without a guess, since a dummy byte leaves time. Guessing needs 1.2 us between frames, and one thread needs 0.4 us.
 
 A receiver for an unknown rate starts with eight rates and keeps one. `test/test_soon.py` sends it messages which begin with each of 256 bytes and go on with 13 random ones, fewer messages at slow rates, and counts bits from a first fall until one copy is left. For comparison, a best possible listener sees all edges at once and ends a rate as soon as no byte can fit, where each edge may lie a quarter of a bit off as in our programs. Each cell holds a median, nine in ten and a worst case.
 
@@ -98,6 +102,15 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | wires | 8 two way, 6 out, 5 in, 4 on chip |
 | clock | 60 MHz |
 
+| Threads | Cells | Area of cells | Core in use | Highest clock, slow silicon | Finished layout |
+|---|---|---|---|---|---|
+| 8 | 23,080 | 369,965 um2 | 44.7% | 63.7 MHz | [52001540944](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52001540944) |
+| 12 | 32,379 | 520,693 um2 | 57.2% | 64.9 MHz | [52044666905](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52044666905) |
+| 14 | 37,581 | 603,195 um2 | 64.0% | 61.8 MHz | [52062377432](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52062377432) |
+| 14, after our last repairs | 40,096 | 652,202 um2 | 68.1% | 63.1 MHz | [52412428710](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52412428710) |
+
+Sources of our first three rows differ only in their number of threads, so one more thread takes about 38,900 um2, where one of our 32 tiles has 37,800 um2.
+
 ## Choices
 
 | Choice | Reason |
@@ -108,6 +121,21 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | Edges sample one clock earlier | data may change on its own clock edge |
 | Three small memories | tape, program and data each need a port every clock |
 | No filter on our inputs | a filter would delay every answer, so a program adds one with `clean`, and only for a wire whose edges are slow |
+
+## Options we dropped
+
+With 16 threads our router still had 445 wiring errors after 65 rounds, where 14 threads with equal settings had none after 6 ([51999511232](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51999511232)).
+
+Each row below compares two rough layouts with equal settings, and a dropped option takes more room for wires. Overflow counts wires for which a rough route has no room.
+
+| Dropped | Cells | Room for wires in use | Overflow | Kept | Cells | Room for wires in use | Overflow | Runs |
+|---|---|---|---|---|---|---|---|---|
+| a fork copies all registers at once, over wires of its own | 0.570 mm2 | 60% | 2,127 | copies go down our pipeline | 0.540 mm2 | 50% | 9 | [51946374442](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51946374442), [51948835902](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51948835902) |
+| a fork copies registers in three parts, over wires of its own | 0.582 mm2 | 65% | 6,013 | copies go down our pipeline | 0.540 mm2 | 50% | 9 | [51947183688](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51947183688), [51948835902](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51948835902) |
+| each thread picks its own registers, with 14 threads | 0.495 mm2 | 69% | 26,715 | one place picks registers for all threads | 0.482 mm2 | 58% | 1,965 | [51996921602](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51996921602), [51998300670](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51998300670) |
+| a flop tells one clock sooner which thread is alone | 0.545 mm2 | 54% | 2,348 | logic tells which thread is alone | 0.545 mm2 | 50% | 71 | [51956948384](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51956948384) |
+
+We tried these on December 26, 2026 with 16 threads where a row names no other number, so before our later repairs. Sources in row three also differ in how a thread wakes on a queue.
 
 ## Checks
 

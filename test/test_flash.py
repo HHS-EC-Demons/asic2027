@@ -12,9 +12,9 @@ from chip import fresh
 ID = [0x01, 0x02, 0x15]
 
 
-async def setup(dut, prog, mhz, mode=0):
+async def setup(dut, prog, mhz, mode=0, board=Board):
     c = await fresh(dut)
-    b = Board(c)
+    b = board(c)
     f = flash.Controller(b, mhz, mode)
     cocotb.start_soon(b.run())
     rnd = random.Random(25)
@@ -95,11 +95,9 @@ async def good(f, data, name, rnd, tries=5):
     return True
 
 
-@cocotb.test()
-@cocotb.parametrize(prog=["flash_plain", "flash_guess"])
-async def flash_limits(dut, prog):
+async def limits(dut, prog, board=Board):
     """raises clock until a command fails, then cuts time between frames"""
-    c, b, f, data = await setup(dut, prog, 2)
+    c, b, f, data = await setup(dut, prog, 2, board=board)
     f.loose = True
     f.gap = 2_000_000
     rnd = random.Random(1)
@@ -134,6 +132,13 @@ async def flash_limits(dut, prog):
         if not all([await good(f, data, name, rnd) for name in CASES]):
             break
         best["gap ns"] = gap
+    return best
+
+
+@cocotb.test()
+@cocotb.parametrize(prog=["flash_plain", "flash_guess"])
+async def flash_limits(dut, prog):
+    best = await limits(dut, prog)
     dut._log.info(f"LIMIT {prog} {best}")
     assert all(best[name] >= mhz for name, mhz in WANT[prog].items())
     assert best["gap ns"] <= 1400
