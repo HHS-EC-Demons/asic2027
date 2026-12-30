@@ -145,19 +145,19 @@ Our script knows three more causes since round two, so 15 recordings of round tw
 
 ## In our Lab
 
-Visitors can open a recording of their own in [our Lab](https://asic2027.netlify.app/lab.html), and a [script of ours](../web/test/strangers.mjs) opened all 601 recordings of this collection there too, with our page's own code and with no wire chosen by hand. Our Lab puts a file's first four channels which change on our four wires and plays up to 60 ms of a file at a time, or more of a slow file, and our script goes on for up to five such parts. A name is right here if its protocol is, and this count leaves wires unchecked.
+Visitors can open a recording of their own in [our Lab](https://asic2027.netlify.app/lab.html), and a [script of ours](../web/test/strangers.mjs) opened all 601 recordings of this collection there too, with our page's own code and with no wire chosen by hand. Our Lab puts up to four channels which change on our four wires, takes those with a name of a bus wire first if a file has more, such as SCL or MOSI, and plays up to 60 ms of a file at a time, or more of a slow file. Our script goes on for up to five such parts. A name is right here if its protocol is, and this count leaves wires unchecked.
 
 | traffic | recordings | right | no name | another name |
 |---|---|---|---|---|
 | uart | 87 | 74 | 13 | 0 |
-| i2c | 144 | 92 | 47 | 5 |
-| spi | 71 | 19 | 52 | 0 |
+| i2c | 144 | 95 | 44 | 5 |
+| spi | 71 | 23 | 48 | 0 |
 | swd | 28 | 6 | 22 | 0 |
 | jtag | 18 | 3 | 15 | 0 |
 | usb | 15 | 14 | 1 | 0 |
 | can | 15 | 7 | 8 | 0 |
 | ps2 | 2 | 2 | 0 | 0 |
-| all nine | 380 | 217 | 158 | 5 |
+| all nine | 380 | 224 | 151 | 5 |
 | other protocols | 149 | | 145 | 4 |
 | uart at another rate or word length | 50 | 8 | 42 | 0 |
 | usb full speed, spi without a low select, and unknown | 22 | | 22 | 0 |
