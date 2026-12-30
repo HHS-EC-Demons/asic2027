@@ -215,3 +215,78 @@ function apart(rows, left, two) {
   }
   return more.size > 0.6 * long ? more : null;
 }
+
+// bits of a longest run behind a lead in each row, shortest first, runs of zeros only unless same
+export function longest(rows, start, same) {
+  return sorted(rows.map((row) => {
+    let most = 0, run = 0;
+    for (let i = start; i < row.length; i++) {
+      run = i > start && row[i] === row[i - 1] ? run + 1 : 1;
+      if (run > most && (same || row[i] === "0")) most = run;
+    }
+    return most;
+  }));
+}
+
+// data bits behind a lead without stuffed ones, a run at an end and its bit, or null if a stuffed bit is missing
+export function taken(bits, start, most, same) {
+  let out = "", run = 0, last = "";
+  for (let i = start; i < bits.length; i++) {
+    const b = bits[i];
+    [run, last] = [b === last ? run + 1 : 1, b];
+    out += b;
+    if (run !== most || !same && b !== "0") continue;
+    if (++i === bits.length) return [out, run, last];
+    if (bits[i] === b) return null;
+    [run, last] = [1, bits[i]];
+  }
+  return [out, run, last];
+}
+
+const KNOWN = new Map(); // frames as Loose and levels as flips, both asked for many times
+
+function kept(key, make) {
+  if (!KNOWN.has(key)) KNOWN.set(key, make());
+  return KNOWN.get(key);
+}
+
+export const forget = () => KNOWN.clear();
+
+// a frame as Loose, same for code plain with levels as bits, otherwise bits are 1 where a level flips
+export const loose = (bits, start, most, same) => kept(`${bits} ${start} ${most} ${same}`, () => {
+  if (same) {
+    const got = most ? taken(bits, start, most, true) : [bits.slice(start), 0, ""];
+    if (!got) return null;
+    const [data, run, last] = got;
+    if (!most) return new Loose([[data, MOST]]);
+    return new Loose([[data, most - 1 - (run === most ? 1 : last === "0" ? run : 0)]]); // behind a whole run a stuffed bit follows and looks like rest
+  }
+  const back = count(bits) % 2 === 0; // a frame within its lead is back at rest and has no edge at its end
+  if (!most) return new Loose(back ? [[bits.slice(start), MOST]] : [[bits.slice(start), 0], [`${bits.slice(start)}1`, MOST]]);
+  const got = taken(bits, start, most, false);
+  if (got && back) return new Loose([[got[0], most - 1 - (got[2] === "0" ? got[1] : 0)]]);
+  const more = taken(`${bits}1`, start, most, false);
+  if (!got || !more) return null;
+  const ways = [[more[0], most - 1]];
+  if (got[1] !== most || got[2] !== "0") ways.unshift([got[0], 0]); // an edge back to rest is no bit
+  return new Loose(ways);
+});
+
+// 1 where a level differs from one before it
+export const flips = (levels) => kept(levels, () => {
+  let out = "";
+  for (let i = 0; i < levels.length; i++) out += levels[i] === (levels[i - 1] ?? "0") ? "0" : "1";
+  return out;
+});
+
+// bits all of these start with, up to a few which do not
+export function common(rows, lost = floor(rows.length / 12)) {
+  const few = floor(rows.length / 40) + 1;
+  let left = rows, head = "";
+  for (;;) {
+    const n = head.length, ones = left.filter((r) => r[n] === "1").length, b = 2 * ones > left.length ? "1" : "0";
+    const same = left.filter((r) => r[n] === b);
+    if (same.length < max(rows.length - lost, 1) || n > 7 && left.length - same.length > few) return head; // odd frames differ in many places
+    [left, head] = [same, head + b];
+  }
+}
