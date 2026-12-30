@@ -1,6 +1,6 @@
 # reads an HX711, an amplifier for weighing scales which gives 24 bits
 # clock uo0, data ui0, queue 1 gives high 16 bits of each reading, then low 8 bits
-.equ HALF 60                    # clocks, so 1 us at 60 MHz
+.equ HALF 60                    # 1 us at 60 MHz, while 60 us high would turn this part off
 
         wire in=ui0 ck=uo0
         mov p, HALF
