@@ -8,7 +8,7 @@ from itertools import islice
 
 from checks import Crc, Sums, crc_of, crc_of_few, divisor, lefts, rest, starts, sums_of
 from cut import Plan, Range, cut_anew, grouped, packed, settle
-from rule import ORPHAN, WIDE, Side, Unknown, Words, added, columns, counted, hopeless, links, number, parted, recalled, tails, unparity
+from rule import ORPHAN, WIDE, Side, Unknown, Words, added, columns, counted, even, hopeless, links, number, parted, recalled, tails, unparity
 import turned
 
 
@@ -199,29 +199,41 @@ def zeros(asks, count, before):
 def front(asks, says, count, odd, low, before, least, spare):
     """how many bits of a lead belong to a first word, so all words have a right parity bit, None if this cannot be
 
-    also how many bits follow frames which never change, as these may look like rest, and a price of all words"""
-    sides = []
-    for i, rows in enumerate((asks, says)):
-        fill, room = spare[2 * i:2 * i + 2]
-        if rows and (varied(rows) or not room or count and count.each[i]):
-            sides.append([Words(rows, *shape(count, rows, i), odd, [0, *tails(rows, odd)], low, moving(count, asks))])
-        elif rows:
-            sides.append([Words([rows[0] + fill * k], 0, len(rows[0]) + k, [0], odd, [0], low) for k in range(min(room, WIDE) + 1)])
-    best = None
-    for n in range(least, WIDE + 1):
-        bits = before(n) if n else ""
-        if bits is None:
-            continue
-        got = [next(((k, c) for k, s in enumerate(some) for c in [s.first(bits)] if c is not None), None) for some in sides]
-        if None not in got:
-            cost = sum(c for _, c in got)
-            if best is None or cost < best[0]:
-                best = cost, n, (*[k for k, _ in got], 0)[:2]
-    return best and (*best[1:], best[0])
+    also how many bits follow frames whose last word never changes, as these may look like rest, and a price of all words"""
+    def words(i, rows, k):
+        long = [r + spare[2 * i] * k for r in rows]
+        if len(rows) == 1:
+            return Words(long, 0, len(long[0]), [0], odd, [0], low)
+        return Words(long, *shape(count, long, i), odd, [0, *tails(long, odd)], low, moving(count, asks))
+
+    sides = [(i, rows, min(spare[2 * i + 1], WIDE)) for i, rows in enumerate((asks, says)) if rows]
+    still = [not varied(rows) and room > 0 and not (count and count.each[i]) for i, rows, room in sides]
+    some = [[words(i, rows[:1], k) for k in range(room + 1)] if one else [words(i, rows, 0)] for one, (i, rows, room) in zip(still, sides)]
+
+    def fits():
+        best = None
+        for n in range(least, WIDE + 1):
+            bits = before(n) if n else ""
+            if bits is None:
+                continue
+            got = [next(((k, c) for k, s in enumerate(ways) for c in [s.first(bits)] if c is not None), None) for ways in some]
+            if None not in got:
+                cost = sum(c for _, c in got)
+                if best is None or cost < best[0]:
+                    best = cost, n, (*[k for k, _ in got], 0)[:2]
+        return best and (*best[1:], best[0])
+
+    got = fits()
+    if not got:                         # words with parity bits add up to nothing, so what may be hidden is a constant end
+        for ways, one, (i, rows, room) in zip(some, still, sides):
+            if not one and room and not (count and count.each[i]) and even(columns(rows, len(rows[0])))[-1] in (0, (1 << len(rows)) - 1):
+                ways += [words(i, rows, k) for k in range(1, min(room, 12) + 1)]
+        got = fits() if any(len(ways) > 1 and not one for ways, one in zip(some, still)) else None
+    return got
 
 
-def early(says, count, odd, low, ones):
-    """how many ones an answer may start earlier, so all its words have a right parity bit, likely ones first"""
+def early(says, count, odd, low, ones, most):
+    """how many ones an answer may start earlier, so all its words have a right parity bit, up to `most` ways, likely ones first"""
     if not says or not ones:
         return [0]
     words = Words(says, *shape(count, says, 1), odd, [0, *tails(says, odd)], low)
