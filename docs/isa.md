@@ -55,7 +55,7 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 
 | Action | Effect |
 |---|---|
-| `get` | shift `in` into this word |
+| `get` | read `in` as next bit of a word for `io` |
 | `put` `putn` | drive `out` with next bit of `io`, or its inverse, so 4 rounds send bits 3 to 0, or 0 to 3 with `lsb` |
 | `d0` `d1` `dz` | drive `out` low, high, or release it |
 | `dcopy` `dflip` | drive `out` with level of `in`, or flip it |
