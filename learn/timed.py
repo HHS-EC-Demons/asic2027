@@ -212,7 +212,7 @@ def marked(talk, u, part_of):
             for a, b, c in part[:-1]:
                 fits = [n for n in (0, 1) if like(a, b, c, kinds[n])]
                 bits += str(fits[0]) if len(fits) == 1 else "?"
-            if "?" in bits or not bits:
+            if "?" in bits:
                 broken += 1
                 continue
             a, b, c = last = part[-1]
@@ -237,7 +237,7 @@ def marked(talk, u, part_of):
             at += n
         a, b, _ = part[-1]
         if stop:
-            if not near(b - a, stop):
+            if not near(b - a, stop) or not bits:
                 continue
             places += [at, at + stop]
             at += stop
