@@ -396,6 +396,7 @@ def hopeless(ask, say, low):
 
 def recalled(ask, say, low, dark, more, step):
     """a place in a request with which words of an answer go, `more` if repeated words come from memory too"""
+    ways = list(agreeing(ask, say, low, dark))
     shapes = []                         # first bit, bits of a word, words in a head
     if more:
         w = say.each
@@ -410,9 +411,8 @@ def recalled(ask, say, low, dark, more, step):
                 y = b + over - a + x
                 if x >= 0 and y <= say.head and (y - x) % step == 0:
                     shapes += [(x, w, (y - x) // w) for w in range(step, WIDE + 1, step) if (y - x) % w == 0 and suits(say, x, y, w)]
-    ways = list(agreeing(ask, say, low, dark))
     best = None
-    for to, w, n in shapes:
+    for to, w, n in shapes if ways else ():
         words = []
         for e, row in enumerate(say.rows):
             got = [row[i:i + w] for i in range(to, to + n * w, w)] + (say.words(e) if more else [])
