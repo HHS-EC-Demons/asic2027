@@ -260,3 +260,97 @@ export class Plan {
     return say;
   }
 }
+
+const free = (name) => name.startsWith("any");
+
+// fields of one size which follow each other are a repeated word, also in an answer which holds all of these
+export function grouped(send, reply) {
+  if (send.some((i) => i.times)) return [send, reply];
+  const runs = [[]];
+  let run = [];
+  for (const i of send) {
+    if (free(i.name) && run.length && run.at(-1).bits === i.bits) run.push(i);
+    else {
+      run = free(i.name) ? [i] : [];
+      runs.push(run);
+    }
+  }
+  run = most(runs, (r) => r.length);
+  if (run.length < 3) return [send, reply];
+  const at = send.indexOf(run[0]), n = run.length, names = new Map(run.map((i, k) => [i.name, k]));
+
+  // which of these an answer holds, and what it adds to each
+  const asked = (i) => {
+    const [name] = i.src.split(/[+^]/);
+    return names.has(name) ? [names.get(name), i.src.slice(name.length), i.bits] : null;
+  };
+
+  const said = reply.map(asked), word = new Item("word", run[0].bits, `*${n}`), from = said.findIndex(Boolean);
+  if (from >= 0) {
+    const add = said[from][1];
+    if (!same(said.slice(from, from + n), range(0, n).map((k) => [k, add, word.bits])) || said.slice(from + n).some(Boolean) || reply.some((i) => i.times)) return [send, reply];
+    reply = [...reply.slice(0, from), new Item("word", word.bits, word.times, { src: "word" + add }), ...reply.slice(from + n)];
+  }
+  return [[...send.slice(0, at), word, ...send.slice(at + n)], reply];
+}
+
+// which field of a request comes back in an answer, and what is done with it
+function asked(item) {
+  const m = /^(\w+?)(?:([+^])(\d+))?$/.exec(item.src);
+  return m ? [m[1], m[2] || "^", Number(m[3] || 0)] : ["", "^", 0];
+}
+
+// what is done with all bits from x to y as one number, null if no single xor or sum does this
+function done(parts, x, y, low) {
+  let add = null, turned = "";
+  for (let [a, b, kind, value] of parts) {
+    if (b <= x || a >= y) continue;
+    if (kind === "+") {
+      if (add !== null || a < x || b > y || (low ? b < y : a > x)) return null; // what it carries has to end here
+      [add, value] = [value * 2 ** (low ? a - x : y - b), 0];
+    }
+    const bits = value.toString(2).padStart(b - a, "0");
+    turned += (low ? [...bits].reverse().join("") : bits).slice(max(x - a, 0), y - a);
+  }
+  if (add === null) return ["^", number(turned, low)];
+  return turned.includes("1") ? null : ["+", add];
+}
+
+// same frames with many of these bits in one repeated word, as short programs need few fields, null if nothing repeats
+//
+// a sum cuts each field into pieces of k bits, 0 if no check depends on this
+export function packed(send, reply, low, step, k) {
+  const names = send.map((i) => i.name), said = reply.map(asked);
+  if (send.some((i) => i.times)) return joined(send, reply, said);
+  const ends = [0], runs = [];
+  send.forEach((i, n) => {
+    ends.push(ends.at(-1) + i.bits);
+    if (free(i.name)) for (let m = n - 1; m >= 0 && free(names[m]); m--) runs.push([m, n + 1]);
+  });
+  let best = null;
+  for (const [first, last] of runs) {
+    const x = ends[first], y = ends[last], some = names.slice(first, last), at = range(0, said.length).filter((j) => some.includes(said[j][0]));
+    if (at.length && (!same(at.map((j) => said[j][0]), some) || at.at(-1) - at[0] + 1 !== at.length || reply.some((i) => i.times))) continue;
+    const parts = at.map((j, n) => [ends[first + n], ends[first + n + 1], ...said[j].slice(1)]);
+    const lowest = (fields) => new Set(fields.flatMap(([a, b]) => range(0, b - a, k).map((j) => (low ? a + j : b - 1 - j))));
+    const all = k ? lowest(some.map((_, n) => [ends[first + n], ends[first + n + 1]])) : null;
+    for (let w = max(step, 3); w <= min(WIDE, floor((y - x) / 2)); w++) {
+      if ((y - x) % w || w % step) continue;
+      const words = range(x, y, w).map((a) => [a, a + w]);
+      if (k) {
+        const now = lowest(words);
+        if (now.size !== all.size || [...now].some((p) => !all.has(p))) continue;
+      }
+      const how = words.map(([a, b]) => done(parts, a, b, low));
+      if (how.some((h) => !h || !same(h, how[0]))) continue;
+      const rank = [send.length - (last - first), w > PIECE, -w];
+      if (!best || order(rank, best[0]) < 0) best = [rank, first, last, at, w, `*${(y - x) / w}`, how[0]];
+    }
+  }
+  if (!best) return null;
+  const [, first, last, at, w, times, [kind, value]] = best, word = new Item("word", w, times, { src: "word" + (value ? kind + value : "") });
+  return [[...send.slice(0, first), new Item("word", w, times), ...send.slice(last)], at.length ? [...reply.slice(0, at[0]), word, ...reply.slice(at.at(-1) + 1)] : reply];
+}
+
+// a field in front of repeated words which is one of these
+function joined(send, reply, said) {
