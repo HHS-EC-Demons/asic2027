@@ -57,6 +57,33 @@ With our newest compiler two of our chips speak these 1,000 with each other on V
 
 After this result we also started [a second draw](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52323931295) from round 35223202 and [a draw for names](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52325998070) from round 35223432. We stopped both on December 28, 2026, 15:57 UTC without reading a result, so neither counts.
 
+## A second draw
+
+We repaired our compiler after this result, so 947 says nothing about our newest one. A second draw from a later round counts for this one, and gets played once.
+
+| Part | Frozen at |
+|---|---|
+| Chip | `src` at commit 6501428 |
+| Assembler and compiler | `tools` at commit ca3b25e9 |
+| Generator, model and judge | `invented` at commit ea259e46 |
+| Lottery | drand quicknet, round 35286112, due December 30, 2026, 20:15:00 UTC |
+
+All rules below hold again, with two changes.
+
+- Good exchanges send fewest words, most words, fewest again and then a random number, since a short frame right behind long ones had found a fault of our compiler
+- A planted mistake has to change a level on our wires, since two in our practice changed none
+
+Since our first draw we practiced on seeds of our own. Protocols which went wrong there led to four repairs of our compiler and two of our judge, see [mistakes.md](mistakes.md).
+
+| Practice | Protocols | Works | Stopped | Wrong |
+|---|---|---|---|---|
+| [1,000 of any rate](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52688176039) | 1,000 | 953 | 47 | 0 |
+| [1,000 of any rate and 60 draws of fast ones](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52737888499) | 18,952 | 16,004 | 2,946 | 2 |
+| [1,000 of any rate and 30 draws of fast ones](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52749360315) | 10,016 | 8,545 | 1,469 | 2 |
+| [1,000 of any rate and 30 draws of fast ones](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52794058539), with exactly this compiler and judge | 9,764 | 8,308 | 1,456 | 0 |
+
+A fast one has 400,000 bits a second or more, where our program has least time.
+
 ## Rules
 
 | Part | Frozen at |
