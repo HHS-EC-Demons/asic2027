@@ -67,7 +67,7 @@ def with_clock(roles):
             except Unknown as e:
                 why = why or e
                 continue
-            keep = unsure if some is longer and not (found.sure or found.proof > CHANCE) else best
+            keep = unsure if some is longer and not (found.sure or "check" in found.send and found.proof > CHANCE) else best
             rank, late = (*found.rank, 0), sure.get(id(one), 0)
             if says:                    # a rest tells two frames, but a last word of a check may look like one
                 lone = len(set(asks)) == 1 or "check" in found.send and "check" not in found.reply
