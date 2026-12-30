@@ -5,6 +5,8 @@
 a row is a frame as a text of 0 and 1 in order of time, its last bits are its check
 """
 
+from functools import lru_cache
+
 
 def turn(bits):
     return bits[::-1]
@@ -49,6 +51,7 @@ def times(a, b, g):
     return out
 
 
+@lru_cache(1 << 14)
 def power(n, g):
     """x to n, also for n below 0"""
     k = g.bit_length() - 1
@@ -119,6 +122,16 @@ def starts(crc, left):
     return True
 
 
+@lru_cache(1 << 12)
+def moved(v, g):
+    """for each bit of v times something, which bits of this something move it"""
+    k, by = g.bit_length() - 1, []
+    for _ in range(k):
+        by.append(v)
+        v = rest(v << 1, g)
+    return [sum((x >> bit & 1) << i for i, x in enumerate(by)) for bit in range(k)]
+
+
 def solve(crc, left, ups):
     """first values for which all lengths ask for one last xor, linear over single bits"""
     k = crc.bits
@@ -127,9 +140,7 @@ def solve(crc, left, ups):
     lines = []                              # each a mask of bits of a first value, and what these add up to
     for n in lengths[1:]:
         want = left[n] ^ left[base]
-        by = [times(1 << i, ups[n] ^ ups[base], crc.g) for i in range(k)]
-        for bit in range(k):
-            lines.append((sum((v >> bit & 1) << i for i, v in enumerate(by)), want >> bit & 1))
+        lines += [(mask, want >> bit & 1) for bit, mask in enumerate(moved(ups[n] ^ ups[base], crc.g))]
     solved = {}
     for mask, v in lines:
         for top, (m, w) in solved.items():
