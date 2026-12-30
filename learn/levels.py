@@ -15,12 +15,18 @@ def inside(talk):
     marks = Counter(round(m / u) for m in talk.marks)
     near = sorted(s / u for s in talk.spaces if s < 40 * u)
     rests = Counter(map(round, near))
-    whole = Counter(round(x) for x in near if abs(x - round(x)) < 0.3)      # a pause between frames is no multiple of a unit
+    whole = Counter(round(x) for x in near if abs(x - round(x)) < 0.25)
     longest = max(k for k, v in marks.items() if v > 1 or k < 4)
-    out = [longest, longest + 1]
-    out += [n for n, v in rests.items() if n <= 20 and v > (5 if n <= longest else 15) and whole[n] >= 0.92 * v][-1:]
+    out = [longest, longest + 1]        # a pause between frames is no multiple of a unit, so half of these would be whole
+    out += [n for n, v in sorted(rests.items()) if 2 * whole[n] - v > 3 * v ** 0.5 + (0 if n <= longest else 3)][-1:]
+    best, more, every = (0, 0, 0), 0, 0
+    for n in range(longest + 1, 40):    # a few of each length tell as much as many of one
+        more, every = more + 2 * whole[n] - rests[n], every + rests[n]
+        if more - best[0] > 3 * (every - best[1]) ** 0.5 + 3:
+            best = more, every, n
+    out += [best[2]] * (best[2] > 0)
     out += [n for n in range(2, longest) if rests[n] > 7 and rests[n + 1] < 0.2 * rests[n]][-1:]       # stuffed bits end a run
-    for a, b in zip(near, near[1:]):        # no rest is a little longer, so all of these belong to frames
+    for a, b in zip(near, near[1:] + [40]):     # no rest is a little longer, so all of these belong to frames
         if a > longest + 0.5 and b > 1.3 * a + 1:
             out.append(round(a))
             break
