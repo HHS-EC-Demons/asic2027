@@ -161,3 +161,111 @@ class Found {
     return out;
   }
 }
+
+const APART = "requests and answers start their check with different numbers";
+export const CRCS = 0, SUMS = 1, TURNED = 2; // a crc in order of a line, a sum or an xor, a crc which takes each field from its other end
+export const ALWAYS = [null, 0, 1]; // parities worth a try, none, even and odd
+const EARLY = 12; // so many ones may stand in front of an answer
+const USUAL = [4, 8, 16]; // bits of a sum in most protocols
+const MOST = 60; // sums of few frames fit in many ways, so many get a try, for one way to cut frames and for all ways
+export const ALL = 600;
+
+// is a crc with this polynomial an xor of pieces, or held by one, as a power of x + 1 is by pieces of 4, 8 or 16 bits
+function folds(g) {
+  const k = wide(g) - 1;
+  return g === (1 << k | 1) || g === range(0, k + 1).reduce((out, i) => ((i & k) === i ? out | 1 << i : out), 0);
+}
+
+const varied = (rows) => rows.some((r) => r !== rows[0]);
+
+// does a last bit never change while many others do, no crc ends like this
+function shifted(rows) {
+  if (rows.some((r) => r.slice(-1) !== rows[0].slice(-1))) return false;
+  const basis = [], first = BigInt(`0b${rows[0] || 0}`);
+  for (const r of rows) {
+    let v = BigInt(`0b${r || 0}`) ^ first;
+    for (const b of basis) if ((v ^ b) < v) v ^= b;
+    if (v) basis.push(v);
+  }
+  return basis.length > 6;
+}
+
+// a crc of requests, of answers or of both, returns it, which have it, and how many ones an answer starts earlier
+function crcFor(ask, say, step, ones, sizes) {
+  ones = min(ones, EARLY);
+  const both = [ask, say].filter((s) => s && varied(s.rows) && !shifted(s.rows));
+  let found = both.map((s) => crcOf(s.rows, sizes)).filter(Boolean);
+  if (found.length === 2 && found[0].g !== found[1].g && found[0].turned === found[1].turned) {
+    const g = divisor(found[0].g, found[1].g);
+    if (g >= 8 && g < 1 << 17 && g & 1) found.unshift(new Crc(g, found[0].turned));
+  }
+  if (!found.length) found = [...(both.length > 1 ? [both] : []), ...both.map((s) => [s])].map((some) => crcOfFew(some.map((s) => s.rows), sizes)).filter(Boolean);
+  for (const c of found) {
+    if (c.bits % step) continue;
+    let sides = both.filter((s) => min(...s.rows.map((r) => r.length)) >= c.bits && (!s.may || s.may.has(s.base - c.bits)) && lefts(c, s.rows));
+    for (; sides.length; sides = sides.slice(0, -1)) {
+      const known = sides.map((s) => [s === say, lefts(c, s.rows)]);
+      let plain = null;
+      for (let more = 0; more < (sides.includes(say) ? ones + 1 : 1); more++) {
+        const left = new Map();
+        let fits = true;
+        for (const [late, some] of known) {
+          for (let [n, v] of some) {
+            if (late && more) [n, v] = [n + more, v ^ rest(big("1".repeat(more) + "0".repeat(n + c.bits)), c.g)]; // ones in front of a frame add one number to all of one length
+            if (!left.has(n)) left.set(n, v);
+            fits &&= left.get(n) === v;
+          }
+        }
+        const got = fits ? starts(c, left) : 0;
+        if (got === 2) return [c, sides, more];
+        if (got && !plain) plain = [more, left];
+      }
+      if (plain) { // no place where an answer may start gives a simple first value
+        starts(c, plain[1]);
+        return [c, sides, plain[0]];
+      }
+    }
+  }
+  return null;
+}
+
+const total = (rows) => sum(rows.map((r) => r.length));
+const none = (asks) => asks.map(() => ""); // answers of no bits
+
+// columns of a count
+const moving = (count, asks) => new Set(count ? columns(asks.map((q) => q.slice(count.at, count.at + count.bits)), count.bits) : []);
+
+// bits for each word and without words of one direction, and how many words each frame has
+const shape = (count, rows, i) => (count?.each[i] ? [count.each[i], count.base[i], count.values] : [0, rows[0].length, count ? count.values : rows.map(() => 0)]);
+
+// both directions without parity bits, and a count if frames differ in length, yields up to most ways for each
+function* sidesOf(asks, says, low, odd, tail, most = 1, level = 0) {
+  const count = counted(asks, says?.length ? says : none(asks), low);
+  let ways = [asks, says].map((rows, i) => {
+    if (!rows?.length) return [null];
+    const [each, base, values] = shape(count, rows, i);
+    if (odd === null) return [new Side(rows, each, base, values)];
+    const sizes = tail && tails(rows, odd).includes(tail) ? [tail, 0] : [0], out = []; // one direction may have no check
+    for (const size of sizes) {
+      const solid = count && !i ? [count.at, count.at + count.bits] : null;
+      for (const side of unparity(rows, each, base, values, odd, size, low, most, solid, moving(count, asks))) out.push(Object.assign(side, { ends: size }));
+    }
+    return out;
+  });
+  const paired = () => sorted(range(0, ways[0].length).flatMap((a) => range(0, ways[1].length).map((b) => [a, b])), ([a, b]) => a + b);
+  let pairs = paired();
+  if (most > 1) { // keep cuts which suit a check
+    const good = ways.map((way) => way.filter((s) => s?.ends).map((s) => [s, checked(s, low, tail - 1, level)]).filter(([, fits]) => fits.size));
+    if (!good.some((g) => g.length)) return;
+    ways = good.map((g, i) => (g.length ? g.map(([s]) => s) : ways[i]));
+    pairs = paired();
+    if (good.every((g) => g.length)) { // a sum starts with one number in both directions
+      const some = pairs.filter(([a, b]) => [...good[0][a][1]].some((x) => good[1][b][1].has(x)));
+      if (some.length) pairs = some;
+    }
+  }
+  for (const [a, b] of pairs) {
+    const ask = ways[0][a], say = ways[1][b];
+    yield [ask, say, count && odd !== null ? counted(ask.rows, say ? say.rows : none(asks), low) : count];
+  }
+}
