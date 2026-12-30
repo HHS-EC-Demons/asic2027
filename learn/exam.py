@@ -138,3 +138,62 @@ class Pair:
             if n + t.after[0] + self.size(t, w) == long:
                 return out[:n]
         raise Wrong("no place where a request ends")
+
+
+class Turn:
+    def __init__(self, kind, values, gives, expects):
+        self.kind, self.values = kind, values
+        self.gives, self.expects = gives, expects       # words from and to a host
+
+
+def plan(pair, role, seed):
+    """all exchanges of one role, words of a true device's memory, and what our chip needs in its own"""
+    rnd = random.Random(f"{seed}/{role}")
+    t, s = pair.true, pair.learned
+    memory, image, out = [rnd.getrandbits(16) for _ in range(64)], {}, []
+
+    def exchange(v):
+        row = encode(t, t.send, v)
+        return pair.heard(row, encode(t, t.reply, answer(t, v, memory)) if t.reply else "")
+
+    for turn, kind in enumerate(kinds(t, role)):
+        v = draw(t, turn, rnd)
+        if role == "device":
+            if kind == OTHER:
+                f = rnd.choice([f for f in t.send if f.name and not f.times and f.value is not None])
+                v[f.name] = [f.value ^ 1 << rnd.randrange(f.bits)]
+            expects = []
+            if kind == GOOD:
+                w, got = exchange(v)
+                if got is not None:
+                    follows(s, w, got, image)
+                expects = words(s.send, w) or [0]
+            out.append(Turn(kind, v, [], expects))
+            continue
+        w, _ = exchange(v)
+        for f in s.send:                    # new values where a learned description has a free choice
+            if f.name and f.value is None and f.name not in counts(s):
+                w[f.name] = [rnd.getrandbits(f.bits) for _ in w[f.name]]
+        v = pair.asked(w)
+        expects = [0]
+        if t.reply:
+            _, got = exchange(v)
+            expects += words(s.reply, got)
+        if kind == BROKEN:
+            expects = [1]
+        if kind == SILENT:
+            expects = silent(s, w) if pair.clocked else [2]
+        out.append(Turn(kind, v, words(s.send, w), expects))
+    for p in range(64):
+        x, known = image.get(p, (0, 0))
+        image[p] = x | rnd.getrandbits(16) & ~known
+    return out, memory, [image[p] for p in range(64)]
+
+
+def silent(sheet, v):
+    """nobody answers, and with a clock a controller then reads ones"""
+    n = sum(((f.bits if f.name else sheet.check.bits) + (sheet.parity is not None)) * times(f, v) for f in sheet.reply)
+    try:
+        return [0] + words(sheet.reply, decode(sheet, sheet.reply, "1" * n, v))
+    except Wrong:
+        return [1]
