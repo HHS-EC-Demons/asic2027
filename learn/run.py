@@ -150,8 +150,63 @@ def examined(r, role, name):
     why, clocks = run(load)
     seen = {}
     if not why:
-        pass
+        for control, text in zip(CONTROLS, (r["other"], changed(r["learned"], name), swapped(r["learned"], name))):
+            if text:
+                seen[control], more = run(program(text, role))
+                clocks += more
     return why, clocks, seen
+
+
+# ---- controls, each has to fail ----
+def fits(text):
+    """can our compiler write both roles"""
+    try:
+        return not limits(text)
+    except Mistake:
+        return False
+
+
+def swapped(text, name):
+    """a copy with two wires swapped, or nothing for a single wire"""
+    wires = re.search(r"wires +(.*)", text)
+    row = wires[1].split()
+    if len(row) == 1:
+        return None
+    a, b = random.Random(f"{name}/wires").sample(range(len(row)), 2)
+    row[a], row[b] = row[b], row[a]
+    out = text[:wires.start(1)] + " ".join(row) + text[wires.end(1):]
+    return out if fits(out) else None
+
+
+def changed(text, name):
+    """a copy with one detail changed which both roles depend on, or nothing"""
+    rnd, ways = random.Random(f"{name}/detail"), []
+    turn = {"high": "low", "low": "high", "odd": "even", "even": "odd", "rise": "fall", "fall": "rise", "0": "1", "1": "0"}
+
+    def put(m, new, k=1):
+        ways.append(text[:m.start(k)] + str(new) + text[m.end(k):])
+
+    for m in re.finditer(r"fix\d+:(\d+)=(\d+)", text):
+        put(m, int(m[2]) ^ 1 << rnd.randrange(int(m[1])), 2)
+    m = re.search(r"^check +(crc|sum|xor) (\d+)(.*)", text, re.M)
+    if m:
+        bit = 1 << rnd.randrange(int(m[2]))
+        x = re.search(r" xor (\w+)", m[3])
+        put(m, m[3].replace(x[0], f" xor {int(x[1], 0) ^ bit:#x}") if x else f"{m[3]} xor {bit:#x}", 3)
+        x = re.search(r" poly (\w+)", m[3])
+        if x:
+            put(m, m[3].replace(x[0], f" poly {int(x[1], 0) ^ 2:#x}"), 3)
+    for pattern in r"^parity +(\w+)", r"^lead +[01]+([01])$", r"^code +(?:flip|manchester|biphase) (\w+)":
+        m = re.search(pattern, text, re.M)
+        if m:
+            put(m, turn[m[1]])
+    if re.search(r"^code +(uart|plain|flip)", text, re.M):
+        m = re.search(r"^rate +(\d+)", text, re.M)
+        put(m, int(int(m[1]) * rnd.choice((0.8, 1.25))))
+    rnd.shuffle(ways)
+    m = re.search(r"^order +(\w+)", text, re.M)
+    put(m, turn[m[1]])                  # may fit both ways, so this one comes last
+    return next((x for x in ways if fits(x)), None)
 
 
 # ---- all protocols ----
@@ -177,6 +232,8 @@ def play(a):
             if a.act == "paper":
                 on_paper(rows[i], f"{seed}/{i}")
                 continue
+            others = [rows[j]["learned"] for j in good[k + 1:] + good[:k]]
+            rows[i]["other"] = next((x for x in others if fits(x)), None)
             for role in ROLES:
                 if role not in rows[i]["stopped"]:
                     later[pool.submit(examined, rows[i], role, f"{seed}/{i}")] = i, role
