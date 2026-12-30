@@ -39,6 +39,8 @@ pip install -r test/requirements.txt
 
 ```
 python3 tools/asm.py programs/uart_tx.s                      # assemble a program
+python3 tools/pace.py programs/uart_tx.s                     # how fast a program may run
+python3 tools/join.py programs/eight.txt                     # several programs on one chip
 python3 tools/describe.py invented/probe.txt controller      # ten lines become a program
 cd test && make -B                                           # basic tests
 cd test && make -B COCOTB_TEST_MODULES=test_identify         # name unknown devices
