@@ -249,3 +249,89 @@ function firstTaken(tries, wish = 0) {
   }
   return best && best[1];
 }
+
+// last value of a count, 0 if there is none
+const highest = (text) => Number(/count:\d+=\d+\.\.(\d+)/.exec(text)?.[1] ?? 0);
+
+// text with another range of a count, or with one which holds its old one too
+function ranged(text, low, high, keep = false) {
+  return text.replace(/(count:(\d+)=)(\d+)\.\.(\d+)/g, (_, name, bits, from, to) => {
+    const [a, b] = keep ? [min(low, Number(from)), max(high, Number(to))] : [low, min(high, 2 ** Number(bits) - 1)];
+    return `${name}${max(a, Number(/\*count-(\d+)/.exec(text)?.[1] ?? 0))}..${b}`;
+  });
+}
+
+// text of a description, with another highest count if one is given
+function written(lines, high) {
+  const text = `${lines.join("\n")}\n`;
+  return high === null ? text : text.replace(/(count:\d+=\d+\.\.)\d+/g, (_, name) => name + high);
+}
+
+function names(roles, ask) {
+  const out = Array(roles.count).fill("data");
+  if (roles.clock !== null) out[roles.clock] = "clock";
+  if (roles.select !== null) out[roles.select] = "select";
+  if (roles.data.length === 2) out[roles.data[Number(ask === roles.data[0])]] = "back";
+  return `wires   ${out.join(" ")}`;
+}
+
+// codes which suit all times, a text for each and one for its opposite, and frames
+function readings(talk) {
+  let got = [pulses, halves].flatMap((way) => [...way(talk)].filter(([, , frames]) => sum(longs(frames.map((f) => f.bits))) > 5 * frames.length));
+  if (!got.length) got = [...characters(talk)];
+  const most = max(0, ...got.map((g) => moves(g[2])));
+  return got.filter((g) => moves(g[2]) > 0.8 * most);
+}
+
+// level changes which some frames explain
+const moves = (frames) => sum(Array.from(frames).filter(Boolean).map((f) => f.changes));
+
+// one way to read all frames, read turns one into bits behind a lead
+class Try {
+  constructor(code, step, frames, pairs, lead, read, { fill = "0", stuff = null, order = 0 } = {}) {
+    Object.assign(this, { code, step, frames, lead });
+    this.order = order; // likely ways have a small one
+    Object.assign(this, { read, fill });
+    this.pairs = pairs.filter(([q, a]) => read(q) && (a === null || read(a)));
+    this.stuff = stuff; // how many bits, of both kinds, and which count
+    [this.asks, this.says] = sides(this.pairs.slice(0, ENOUGH)).map((s) => s.map(read)); // frames as Loose
+  }
+
+  *rows(low) {
+    if (!this.asks.length) return;
+    for (const [got, keep] of lengths(this.asks, this.says, low, this.fill)) {
+      const pairs = keep.map((i) => this.pairs[i]);
+      if (this.says.length && !got[1].some(Boolean) && this.spare(got, pairs)[3]) got[1].fill(this.fill); // an answer has one bit at least
+      yield [got[0], this.says.length ? got[1] : null, pairs];
+    }
+  }
+
+  // a bit which looks like rest, and how many of these may follow all frames, for requests and for answers
+  spare(rows, pairs) {
+    const some = sides(pairs);
+    return rows.flatMap((side, i) => {
+      const left = side.slice(0, some[i].length).map((r, e) => this.read(some[i][e]).spare(r.length));
+      return [this.fill, left.length ? min(...left) : 0];
+    });
+  }
+
+  // data bits which come in front if a lead ends n bits earlier, null if this reads all others in another way, or if it may read never heard ones so
+  before(n, never = false) {
+    if (n >= this.lead.length) return null;
+    const bits = this.lead.slice(this.lead.length - n);
+    if (!this.stuff) return bits;
+    const [most, same, zero] = this.stuff, turn = (b) => (zero === "1" ? flipped(b) : b), got = levels.taken(turn(bits), 0, most, same);
+    if (!got) return null;
+    const [data, run, last] = got;
+    if ((same || last === "0") && (never || run + max(...[...this.asks, ...this.says].map((f) => leading(f.text, turn(last)))) >= most)) return null;
+    return turn(data);
+  }
+
+  // how long a frame is, now all its bits are known
+  units(frame, bits, lead) {
+    const kind = kindOf(this);
+    if (kind === "manchester" || kind === "biphase") return 2 * (lead + bits.length);
+    if (kind === "plain" || kind === "flip") return lead + (this.stuff ? levels.length(bits, ...this.stuff) : bits.length);
+    return frame.units;
+  }
+}
