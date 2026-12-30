@@ -215,7 +215,9 @@ def one_bus(where):
         begin = time.time()
         p.release()
         assert time.time() - begin < 5 and not look.overlays() and not p.files
-        assert p.overlay("w1-gpio gpiopin=4")[0] == 0 and pi.Pi5("Raspberry Pi 5").words == ["dht11 gpiopin=4", p.i2c_words]
+        assert p.overlay("w1-gpio gpiopin=4")[0] == 0
+        mine = pi.Pi5("Raspberry Pi 5").words
+        assert mine == [w for w in p.words if w != "w1-gpio gpiopin=4"] and len(mine) == len(p.words) - 1, mine
         p.remove("w1-gpio gpiopin=4")
         assert not look.overlays(), "a next check would find pin 4 in use"
         p.back()
