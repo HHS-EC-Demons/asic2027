@@ -42,6 +42,10 @@ def with_clock(roles):
             tries += [(low, *x) for x in splits(talk, low)]
         except Unknown as e:
             why = why or e
+    sure = {id(t): talk.driven(t[1], t[3]) if t[2] and talk.late else 0 for t in tries}
+    most = max(sure.values(), default=0)
+    if most > 20:                       # another side moves this wire for sure, and nearly tells from where on
+        tries = [t for t in tries if sure[id(t)] > most - 15]
     longer = []                         # last bits of a request may look like a line which waits
     for low, asks, says, after, ones in tries:
         for n in range(1, min(ones, 16) + 1):
@@ -63,8 +67,8 @@ def with_clock(roles):
                 continue
             rank = *found.rank, 0
             if says:                    # a rest tells two frames, but a last word of a check may look like one
-                lone = "check" in found.send and "check" not in found.reply
-                rank = *found.rank, -99 if says == asks else -after if after > (1 if len(set(asks)) > 1 and not lone else 4) else 1
+                lone = len(set(asks)) == 1 or "check" in found.send and "check" not in found.reply
+                rank = *found.rank, -999 if says == asks else (3.1 if lone else 1) - 0.7 * after - sure.get(id(one), 0)
             if best is None or rank < best[0]:
                 best = rank, found, after - found.moved
         if best and (best[1].sure or best[1].done):
