@@ -96,7 +96,7 @@ def broken(sides, counts, sizes, keep):
         rests = {i: base + each * counts[i] - some[i].least for i in keep}
         usual = sorted(rests.values())[len(rests) // 2]
         odd |= {i for i, rest in rests.items() if rest > usual + LONG}
-    return odd if len(odd) <= len(keep) // 25 else set()
+    return odd if len(odd) <= len(keep) // 7 else set()
 
 
 def lengths(asks, says, low, fill):
