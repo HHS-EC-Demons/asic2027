@@ -277,6 +277,8 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
         return [rows and [bits + r + fill * k for r in rows] for rows, fill, k in zip((asks, says), spare[::2], over)]
 
     backs = list(dict.fromkeys([least, 0] if short else [0, least]))    # zeros go to a count if its field is too short for what may come
+    if level == TURNED:                 # a check which turns a count around tells how many
+        backs += [n for n in range(1, least) if n not in backs]
     tries = [(None, 0, 0, n, 0, *longer(n)) for n in backs if None in words]
     for odd in (x for x in words if x is not None):
         some = [front(asks, None if ones else says, count, odd, low, before, n, spare) for n in backs]
