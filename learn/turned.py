@@ -391,6 +391,21 @@ def by_cuts(side, step):
                         yield Crc(g, turned)
 
 
+def guessed(side, crc, step):
+    """yields cuts for a crc which another direction told, as frames which are few or much alike leave many of these open"""
+    k, pairs = crc.bits, differences(side)
+    for start, word in shapes(side, k, step)[:1 + (side.each > 0)] if k % step == 0 and side.base > k and pairs else ():
+        for full in islice(few_cuts(pairs, start, step, 3), 12000):
+            for r in pairs:
+                r = swap(r, full, word, k)
+                if rest(int(r[:-k] + turn(r[-k:]) if crc.turned else r, 2), crc.g):
+                    break
+            else:
+                if proved(side, crc, full, word):
+                    yield full, word
+                    return
+
+
 class Again:
     """keeps what a generator yields for a next time"""
 
@@ -523,6 +538,8 @@ def find(sides, step, say=None, ones=0, deep=True):
         tried.add((crc.g, crc.turned))
         parts = [(side, [Swapped(side, *way, ones if side is say and len(sides) > 1 else 0) for way in cuts_for(side, crc, step, f)])
                  for side, f in zip(sides, flat)]
+        if any(ways for _, ways in parts):
+            parts = [(side, ways or [Swapped(side, *way, ones if side is say else 0) for way in guessed(side, crc, step)]) for side, ways in parts]
         parts = [(side, ways) for side, ways in parts if ways]
         cuts = parts and both(crc, [ways for _, ways in parts])
         if cuts:
