@@ -6,6 +6,8 @@ a row is a frame, a text of 0 and 1 in order of time, without a lead and without
 a column is one place of all frames, a number whose bit e stands for frame e
 """
 
+from math import log2
+
 WIDE = 32               # most bits of a field
 PLACES = 6              # bits of a place in memory, 64 words of 16 bits
 ORPHAN = "an answer holds bits which follow from no part of its request"
@@ -285,6 +287,8 @@ def links(ask, say, low):
             y.add = x.add + "".join(str(int(cs[i] != qs[i + by])) for i in range(a, b)) + y.add
             y.at, y.to, y.bits, x.bits = x.at, x.to, y.to + y.bits - x.to, 0
     out = [x for x in out if x.bits]
+    if sum(k.bits * (n - 1) - log2(2 * len(qs)) for k in out) < -12:    # few frames, so many bits go with others by chance
+        raise Unknown(ORPHAN)
     if ask.may is not None and say.may is not None:
         for k in out:                   # a parity bit tells where fields end, so constant bits next to a copy belong to it
             x = k.to - max(p for p in say.may if p <= k.to)
@@ -443,9 +447,11 @@ def hopeless(ask, say, low):
     if say.each or say.base < 64:
         return False
     say.check, end = 16, say.base - 48
-    look, dark, _ = links(ask, say, low)
-    dark = [i for i in added(ask, say, low, look, dark, set()) if i < end]
-    say.check = 0
+    try:
+        look, dark, _ = links(ask, say, low)
+        dark = [i for i in added(ask, say, low, look, dark, set()) if i < end]
+    finally:
+        say.check = 0
     return bool(dark) and next(agreeing(ask, say, low, dark), None) is None
 
 
