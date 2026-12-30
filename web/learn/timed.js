@@ -137,3 +137,21 @@ export function* halves(talk) {
   }
   if (seen.length && frames.length > 0.9 * seen.length) yield [["biphase 1"], ["biphase 0"], frames];
 }
+
+// ---- marks and spaces ----
+// a mark and a space for each bit, of two kinds, maybe after a longer pair and with a last mark
+export function* pulses(talk) {
+  const done = [];
+  for (const [part, u] of [...talk.units.map((u) => [1, u]), ...[2, 3].map((n) => [n, talk.unit / n])]) { // a longer pair may tell of a smaller unit
+    const got = done.every((v) => abs(u / v - 1) > 0.03) ? marked(talk, u, part) : null;
+    done.push(u);
+    if (!got) continue;
+    yield got;
+    const [[code, ...lead], [opposite], frames] = got, first = frames[0].bits[0], words = code.split(" ");
+    if (!lead.length && frames.every((f) => f.bits[0] === first)) { // a lead may look like a bit
+      const more = `lead    ${(first === "0" ? words.slice(1, 3) : words.slice(3, 5)).join(" ")}`;
+      yield [[code, more], [opposite, more], frames.map((f) => new Frame(f.wire, f.window, f.start, f.unit, f.units, f.bits.slice(1), 0, f.after))];
+    }
+    return;
+  }
+}
