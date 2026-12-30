@@ -4,11 +4,12 @@
 #   answer  both of these, and replies to arp and ping up to 254 bytes
 # sender adds preamble, padding, crc 32 and link pulses
 # hear pulls net0 low while another station sends. then send holds a frame back,
-# and a frame which already goes out has crashed, so send jams, rests and tries again, up to 16 times
+# and a frame which already goes out has crashed, so send ends its preamble, jams, rests
+# and tries again, up to 16 times
 # frames heard fill a ring of words 256 to 511
 # words from 200 on lie in queues 4 and 5, which stay unused, and queue 7 tells send how a frame ended
 .equ SENDING 200        # not 0 while a frame waits or goes out
-.equ SPAN 201           # clocks from a start mark to end of its last bit
+.equ SPAN 201           # clocks from a start mark to 15 bits before its last one ends
 .equ LOST 202           # frames with a bad crc or a bad size
 .equ REPLIES 203
 .equ MAC 204            # own address, low byte of each word first
@@ -18,7 +19,8 @@
 .equ FULL 211           # 1 if this link carries both ways at once
 .equ SLOT 3072          # 51.2 us, rests after a crash are a random number of these
 .equ BUSY 80            # a guard which fails while net0 is low
-.equ LEAD 40            # clocks from a start mark to first bit
+.equ LEAD 100           # clocks from a start mark to first bit
+.equ HEAD 484           # and to end of preamble and start byte
 .equ PULSES 16          # ms between link pulses
 .word REPLIES 0
 .word MAC 0x0002 0x0000 0x0100          # 02:00:00:00:00:01
@@ -31,6 +33,7 @@ send:   wire ck=uo1 out=uo0
         mode lsb diff
         st zero, [SENDING]
         do 1 { now: d0 c0 }
+        pin net1, high          # tail pulls this low for a crash
         spawn line
         spawn link
 next:   pull q, 0
@@ -41,7 +44,7 @@ frame:  mov y, x                # 48 clocks per byte, 12 more bytes than given
         shl z, y, 5
         shl y, 4
         add y, z
-        add y, LEAD
+        add y, 10               # LEAD without these 15 bits
         st y, [SPAN]
         mov z, 0
 pair:   ld y, [z]
@@ -91,18 +94,19 @@ calm:   guard off               # another frame starts this rest again
         mov p, 384
         do 1 { p: }
         guard off               # 6.4 us of rest, and 3.2 us more in any case
-        mov p, 192
+        mov p, 132
         do 1 { p: }
-        mov guard, x
         mov h, crash
-        mov x, 0xffff
-        mov y, 0xffff
         do 1 { now: }           # start mark
+        mov guard, x
         spawn tail
+        guard net1 low
         mov p, LEAD
         mov io, 0x55
         do 8 stream { p: putn ; p: put }
         mov p, 3
+        mov x, 0xffff
+        mov y, 0xffff
         mov io, 0x55
         mov io, 0x55
         mov io, 0x55
@@ -132,8 +136,6 @@ ready:  st zero, [SENDING]
         jmp line
 
 crash:  idle                    # nothing of this frame is left in io
-        guard off
-        mov p, 3
         mov io, 0x55            # 32 bits, so each station notices
         do 8 stream now { p: putn ; p: put }
         mov io, 0x55
@@ -172,12 +174,24 @@ drop:   ld x, [DROPPED]
         st x, [DROPPED]
         jmp ready
 
-tail:   mov h, quit             # a crash ends this thread too
-        ld p, [SPAN]            # line must end high for 300 ns, then rest
-        do 1 { p: d1 }
-        mov p, 18
-        do 1 { p: d0 c0 }
-quit:   halt
+tail:   mov h, clash
+        mov x, t
+        ld p, [SPAN]
+        do 1 { p: }
+        guard off
+        mov p, 90
+        mov q, 18
+        do 1 { p: d1 ; q: d0 c0 }       # line must end high for 300 ns, then rest
+        halt
+clash:  guard off
+        sub x, t, x             # clocks from our start mark to this crash
+        bge x, HEAD, told
+        mov p, HEAD+100         # preamble and start byte go out first
+        sub p, x
+        do 1 { p: }
+told:   pin net1, low
+        pin net1, high
+        halt
 
 link:   mov p, 60000
         mov q, 6
@@ -207,7 +221,7 @@ listen: mov h, listen
         shl p, x, 1
         shl y, x, 2
         add p, y
-        add p, 88
+        add p, 136              # time for all copies to get here
         do 8 stream { p: ; edge: get }
         mov p, 4
 hunt:   mov y, io

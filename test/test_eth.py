@@ -196,7 +196,7 @@ async def both_begin_at_once(dut, seed):
     heard, broken = eth.hear_crashed(await log)
     assert [f[2] for f in heard] == [eth.packet(f) for f in ours]
     assert t.crashes == len(broken) == (await c.read(CRASHES))[0] == tries > 0
-    assert all(32 < n < 512 for n in broken)
+    assert all(n < 512 for n in broken)
     assert await c.read(DROPPED) == [0] and (await c.status())["late"] == 0
     dut._log.info(f"SHARED {len(heard)} frames each way after {len(broken)} crashes")
 

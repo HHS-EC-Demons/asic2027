@@ -54,7 +54,10 @@ class Talker:
 
 
 class Station(Talker):
-    """shares a link with our chip in half duplex, so it listens first, and after a crash jams, rests and sends again"""
+    """shares a link with our chip in half duplex, so it listens first, and after a crash jams, rests and sends again
+
+    a crash in a preamble waits for its start mark, so each piece has at least 96 bits, 32 of them jam
+    """
 
     def __init__(self, chip, error=0.0, seed=1, slot=512):
         super().__init__(lambda v: chip.set_ui(0, v), error, 0, seed)
@@ -89,7 +92,8 @@ class Station(Talker):
         return True
 
     async def once(self, body):
-        whole = await self.halves(PREAMBLE + to_bits(body), True)
+        await self.halves(PREAMBLE, False)
+        whole = await self.halves(to_bits(body), True)
         if not whole:
             self.crashes += 1
             await self.halves([1, 0] * 16, False)       # so our chip notices too
@@ -136,14 +140,24 @@ def pieces(log):
     return out
 
 
+def begins(piece):
+    """first 64 bits of a piece, read in second halves"""
+    start, out = piece[1][0], []
+    for k in range(64):
+        at = start + (k + 0.75) * BT
+        out.append(1 if [v for t, v in piece if t <= at][-1] > 0 else 0)
+    return out
+
+
 def hear_crashed(log):
-    """frames in a log beside how many bits each broken one has"""
+    """frames in a log beside how many bits each broken one has, which holds a whole preamble and start mark"""
     frames, broken = [], []
     for piece in pieces(log):
         try:
             frames += hear(piece + [(piece[-1][0] + BT, 0)])[0]
         except AssertionError:
             broken.append((piece[-1][0] - piece[1][0]) / BT)
+            assert broken[-1] >= 96 and begins(piece) == PREAMBLE, f"a piece of {broken[-1]} bits begins with {begins(piece)}"
     return frames, broken
 
 
