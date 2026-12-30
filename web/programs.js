@@ -163,3 +163,45 @@ function fill(side, source) {
   Object.assign(side.source, { value: source, scrollTop: 0 });
   side.holds = side.program.value; // whose text a visitor sees and may have changed
 }
+
+// a talk or a time of our table which no option holds gets one of its own
+function sync(ms = field.span.selectedOptions[0]?.dataset.own === undefined ? field.span.value : 1) {
+  for (const [select, value, name] of [[field.pair, pair?.name ?? "", "Your own"], [field.span, String(ms), `${ms} ms`]]) {
+    select.querySelector("[data-own]")?.remove();
+    if (![...select.options].some((o) => o.value === value)) {
+      const own = option(value, name);
+      own.dataset.own = "";
+      select.prepend(own);
+    }
+    select.value = value;
+  }
+  for (const el of [sides[1].source, sides[1].input.parentElement, field.wires.parentElement]) el.hidden = !!alone();
+  history.replaceState(null, "", `#${new URLSearchParams({ view: "programs", ...(pair && { pair: pair.name }) })}`);
+}
+
+// another program takes a place, and if our table knows a talk with this program, all other fields follow
+// a program of chip A brings its partner, while one of chip B never changes chip A
+async function swap(i) {
+  const [a, b] = sides.map(({ program }) => program.value), known = pairs.find((p) => p.a === a && p.b === b) ?? pairs.find((p) => !i && p.a === a);
+  if (known) return pick(known);
+  const other = pairs.find((p) => p.b === a && (!i || p.a === b)); // here this program is at home on chip B, or chip A
+  if (other) return pick(other).then(() => show(1 - i));
+  if (field.wires.value === pair?.wires) field.wires.value = ""; // pins of one name join
+  pair = null;
+  if (i) sides[1].input.value = "";
+  else sides[1].program.value = DEVICE[a] ?? "+none";
+  const words = WORDS[`${a} ${sides[1].program.value}`];
+  if (!i || words) sides[0].input.value = words ?? "";
+  sync();
+  const late = sides.filter(({ program, holds }) => program.value !== holds && program.value[0] !== "+"), files = await got(late.map(({ program }) => program.value));
+  if (!files) return;
+  late.forEach((side, k) => fill(side, files[k]));
+  start();
+}
+
+function show(i) {
+  sides.forEach(({ key, box }, k) => {
+    key.setAttribute("aria-pressed", k === i);
+    box.hidden = k !== i;
+  });
+}
