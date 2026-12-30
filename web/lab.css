@@ -137,7 +137,7 @@ th, td { padding: 2px 18px 2px 0; white-space: nowrap; }
 #talk-form .buttons button { flex: 1; }
 #talk-text textarea { height: auto; font-weight: 400; }
 #talk-lines { height: 160px; }
-#talk-hint { color: var(--dim); }
+.hint { color: var(--dim); }
 #talk-turns { list-style: none; padding: 0; }
 #talk-turns button { display: grid; grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; width: 100%; text-align: left; background: none; color: var(--silk); padding: 8px 10px; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 #talk-turns button:hover { background: var(--field); }
@@ -149,7 +149,9 @@ th, td { padding: 2px 18px 2px 0; white-space: nowrap; }
 #talk-programs section { min-width: 0; }
 #talk-programs h2 { font-size: 15px; font-weight: 600; color: var(--gold); }
 #talk-programs section + section h2 { color: var(--silk); }
-#talk-programs pre { margin: 6px 0 0; padding: 10px 12px; max-height: 420px; overflow: auto; border-radius: 8px; background: var(--field); font: var(--mono); }
+#talk-learned h2 { font-size: 15px; font-weight: 600; }
+#talk-learned .bar { margin-top: 12px; }
+:is(#talk-programs, #talk-learned) pre { margin: 6px 0 0; padding: 10px 12px; max-height: 420px; overflow: auto; border-radius: 8px; background: var(--field); font: var(--mono); }
 
 @media (max-width: 1000px) {
   #programs, #invent { grid-template: "head" "form" "out" "text" / minmax(0, 1fr); }
