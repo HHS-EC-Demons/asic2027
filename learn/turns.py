@@ -74,3 +74,47 @@ def shares(roles, frames):
             seen.append(ids)
             out.append(way)
     return out + [[(f, None) for f in sorted(frames, key=lambda f: f.start)]]
+
+
+def alternate(rows):
+    """requests and answers take turns on one wire"""
+    out = []
+    got = by_rest(rows)
+    if got:
+        out.append(got)
+    turns = []                          # a longest rest stands in front of a request
+    for row in rows:
+        rests = [b.start - a.end for a, b in zip(row, row[1:])]
+        turns.append((row, len(rests) > 2 and max(rests[::2]) > max(rests[1::2])))
+    speeds = [[f.unit for row, late in turns for f in row[late + k::2] if f.units > 11] for k in (0, 1)]
+    if all(speeds):
+        ask, say = map(middle, speeds)
+        apart = abs(ask - say)
+        if apart > 0.004 * ask:         # two clocks tell both sides apart
+            pick = [(row, i) for row in rows for i in range(len(row) - 1)]
+            for x, y in ((ask, say), (say, ask)):
+                out.append([(row[i], row[i + 1]) for row, i in pick
+                            if abs(row[i].unit - x) < apart / 2 and abs(row[i + 1].unit - y) < apart / 2])
+            return out
+    if not got:
+        out += [[(a, b) for row, late in turns for a, b in list(zip(row, row[1:]))[late ^ k::2]] for k in (0, 1)]
+    return out
+
+
+def by_rest(rows):
+    """rests of two kinds take turns, short ones stand in front of an answer, None if no limit tells these apart"""
+    rests = [[b.start - a.end for a, b in zip(row, row[1:])] for row in rows]
+    every = sorted(r for row in rests for r in row)
+    pairs = [(a, b) for row in rests for a, b in zip(row, row[1:])]
+    if len(pairs) < 6:
+        return None
+    limits = every[len(every) // 4:len(every) * 3 // 4 + 1]
+    wrong, limit = min((sum((a <= x) == (b <= x) for a, b in pairs), x) for x in limits)
+    if wrong > 0.2 * len(pairs):
+        return None
+    out = []
+    for row, gone in zip(rows, rests):
+        for i, r in enumerate(gone):
+            if r <= limit and (i == 0 or gone[i - 1] > limit) and (i + 1 == len(gone) or gone[i + 1] > limit):
+                out.append((row[i], row[i + 1]))
+    return out
