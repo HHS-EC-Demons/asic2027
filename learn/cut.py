@@ -214,7 +214,8 @@ class Plan:
             self.join()
             for a, b in self.a.spans():
                 memory = self.reads and self.reads.to <= a < self.reads.to + self.reads.times * self.reads.bits
-                if b - a > PIECE and not memory and (a, b) not in self.a.solid and self.a.side.may is None:
+                solid = self.q.side.may is not None and any(k.to < b and a < k.to + k.bits for k in self.links)     # a copy of a field nobody may cut
+                if b - a > PIECE and not memory and not solid and (a, b) not in self.a.solid and self.a.side.may is None:
                     shorten(self.a, a, b)
             self.join()
 
