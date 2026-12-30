@@ -3,10 +3,11 @@
 """turns bits of many frames into lines send, reply, check and parity of our language"""
 
 from collections import Counter
+from copy import copy
 from itertools import islice
 
 from checks import Crc, Sums, crc_of, divisor, lefts, rest, starts, sums_of
-from cut import Plan, Range, cut_anew, grouped, settle
+from cut import Plan, Range, cut_anew, grouped, packed, settle
 from rule import ORPHAN, WIDE, Side, Unknown, Words, added, columns, counted, hopeless, links, number, parted, recalled, tails, unparity
 import turned
 
@@ -40,6 +41,19 @@ class Found:
     @property
     def rank(self):
         return self.free, 0 if self.turns else -self.checks
+
+    def shorter(self, step):
+        """a copy with fewer fields, None if there is none, as parity bits and some checks tell where fields end"""
+        send, reply = ([i for i in side if i != "check"] for side in (self.send, self.reply))
+        kind, k, *more = (self.check or "crc 0").split()
+        if self.odd is not None or self.check and kind == "crc" and ("refin" in more) != self.low:
+            return None
+        got = packed(send, reply, self.low, step, 0 if kind == "crc" else int(k))
+        if not got:
+            return None
+        out = copy(self)
+        out.send, out.reply = (new + ["check"] * ("check" in old) for new, old in zip(got, (self.send, self.reply)))
+        return out
 
     def lines(self):
         out = [f"order   {'low' if self.low else 'high'}"]
