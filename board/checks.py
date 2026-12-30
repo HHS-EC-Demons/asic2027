@@ -43,7 +43,7 @@ PROGRAMS = {
     "uart_tx": [], "uart_rx": [], "uart_any_tx": [], "uart_any_rx": [], "uart_guess": [],
     "spi_ctrl": [], "spi_regs": [], "i2c_regs": ["STILL"], "i2c_eeprom": ["STILL"], "mdio_ctrl": [],
     "flash_guess": [], "flash_plain": [], "identify": [], "nine": [], "probe": [], "number": [],
-    "jtag_tap": [], "swd_target": [],
+    "jtag_tap": [], "swd_mem": [],
     "ds18b20": ["SAMPLE", "ANSWER", "LONG", "STILL"],
     "dht22_sensor": ["START", "WAIT", "ANSWER", "LOW", "ZERO", "ONE", "STILL"],
     "usb_kbd": ["BIT"], "ps2_host": ["HOLD", "STILL"],
@@ -896,52 +896,32 @@ def flash_copy(r):
 
 TAP = ["transport select jtag", "jtag newtap chip cpu -irlen 4 -expected-id 0x4ba09477"]
 DAP = ["transport select swd", "swd newdap chip cpu -expected-id 0x2ba01477",
-       "dap create chip.dap -chain-position chip.cpu"]
+       "dap create chip.dap -chain-position chip.cpu", "target create chip.mem mem_ap -dap chip.dap -ap-num 0"]
+MEMORY = 0x20000200         # bytes of swd_mem behind all words of its own
 
 
-def openocd(*commands):
+def openocd(*commands, then=()):
     """words which start a stock debugger with these commands and no file of its own"""
-    return ["openocd", *[w for c in (*commands, "init", "shutdown") for w in ("-c", c)]]
+    return ["openocd", *[w for c in (*commands, "init", *then, "shutdown") for w in ("-c", c)]]
 
 
-@check("jtag", "OpenOCD, a stock debugger, reads id 0x4ba09477 of jtag_tap by pins of a Raspberry Pi", pi=True)
-def jtag(r):
-    if not shutil.which("openocd"):
-        raise Skip("openocd is not installed")
-    b, pi, steps = r.b, r.pi, 0
-    tms, tdi, tdo, tck = 19, 21, 20, 18
-    r.of_pi(tck)
-    r.fresh()
-    pi.free()
-    for g, wire in ((tms, "uio0"), (tdi, "uio1"), (tck, "uio3")):
-        pi.put(g, 0)
-        pi.mode(g, "out")
-        b.hear(wire, r.of_pi(g))
-    b.show(r.of_pi(tdo), "uio2")
-    r.begin(r.build("jtag_tap"))
+def by_socket(act, *commands, then=()):
+    """what openocd says while it moves pins through a local socket, act(letter) gives a level where a letter wants one"""
     version = look.tool(["openocd", "--version"])[1]
     dot = "_" if re.search(rb"0\.1[01]\.", version) else " "     # names of its commands before 0.12
     with socket.create_server(("127.0.0.1", 0)) as door, tempfile.TemporaryFile("w+") as said:
         ocd = subprocess.Popen(openocd("adapter driver remote_bitbang", f"remote_bitbang{dot}host 127.0.0.1",
-                                       f"remote_bitbang{dot}port {door.getsockname()[1]}", *TAP), stdout=said, stderr=said)
+                                       f"remote_bitbang{dot}port {door.getsockname()[1]}", *commands, then=then),
+                               stdout=said, stderr=said)
         door.settimeout(10)
         try:
             wire = door.accept()[0]
             wire.settimeout(60)
             while True:
-                got, answer = wire.recv(4096), b""
+                got = wire.recv(4096)
                 if not got or got == b"Q":
                     break
-                for c in got.decode():
-                    if c in "01234567":
-                        pi.put(tms, int(c) >> 1 & 1)
-                        pi.put(tdi, int(c) & 1)
-                        pi.put(tck, int(c) >> 2)
-                        pi.pace()
-                        steps += 1
-                    elif c == "R":
-                        answer += b"%d" % (pi.get() >> tdo & 1)
-                wire.sendall(answer)
+                wire.sendall(b"".join(b"%d" % v for v in map(act, got.decode()) if v is not None))
             wire.close()
             ocd.wait(10)
         except (TimeoutError, subprocess.TimeoutExpired):
@@ -950,10 +930,97 @@ def jtag(r):
             ocd.kill()
             ocd.wait()
         said.seek(0)
-        text = said.read()
-    r.log("jtag", "steps", steps, *[repr(t) for t in text.splitlines()])
+        return said.read()
+
+
+@check("jtag", "OpenOCD, a stock debugger, reads id 0x4ba09477 of jtag_tap by pins of a Raspberry Pi", pi=True)
+def jtag(r):
+    if not shutil.which("openocd"):
+        raise Skip("openocd is not installed")
+    pi, (tms, tdi, tdo, tck) = r.pi, (19, 21, 20, 18)
+    r.of_pi(tck)
+    r.fresh()
+    pi.free()
+    for g, wire in ((tms, "uio0"), (tdi, "uio1"), (tck, "uio3")):
+        pi.put(g, 0)
+        pi.mode(g, "out")
+        r.b.hear(wire, r.of_pi(g))
+    r.b.show(r.of_pi(tdo), "uio2")
+    r.begin(r.build("jtag_tap"))
+
+    def act(c):
+        if c in "01234567":
+            pi.put(tms, int(c) >> 1 & 1)
+            pi.put(tdi, int(c) & 1)
+            pi.put(tck, int(c) >> 2)
+            pi.pace()
+        elif c == "R":
+            return pi.get() >> tdo & 1
+
+    text = by_socket(act, *TAP)
+    r.log("jtag", *[repr(t) for t in text.splitlines()])
     need("tap/device found: 0x4ba09477" in text and "UNEXPECTED" not in text, "no id, its words are in our log")
     return "id 0x4ba09477"
+
+
+@check("swd", "OpenOCD finds swd_mem by id 0x2ba01477, switches its power on, fills 224 bytes of memory with random words and reads all back with none wrong, by two pins of a Raspberry Pi", pi=True)
+def swd(r):
+    if not shutil.which("openocd"):
+        raise Skip("openocd is not installed")
+    pi, (clock, data) = r.pi, r.pi.swd
+    r.of_pi(clock)
+    r.fresh()
+    pi.free()
+    r.b.hear("uio2", r.of_pi(clock))
+    r.b.join("uio3", r.of_pi(data))
+    r.begin(r.build("swd_mem"))
+    words = [r.rnd.getrandbits(32) for _ in range(r.few(56, 8))]
+    then = [f"write_memory {MEMORY:#x} 32 {{{' '.join(map(hex, words))}}}",
+            f'echo "memory [read_memory {MEMORY:#x} 32 {len(words)}]"']
+    if pi.real:
+        pi.release()
+        said = [look.tool(openocd(*way, *DAP, then=then), 25)[1].decode(errors="replace")
+                for way in swd_ways(pi.chip(), clock, data, pi.drivers)]
+    else:
+        said = [by_socket(debugger(pi, clock, data), *DAP, then=then)]
+    for text in said:
+        r.log("swd", *[repr(t) for t in text.splitlines()])
+    if all("driver was not found" in t or "doesn't support" in t for t in said):
+        raise Skip("this openocd has no driver for two pins")
+    text = max(said, key=lambda t: "SWD DPIDR" in t)
+    need("SWD DPIDR 0x2ba01477" in text, "no id, its words are in our log")
+    got = [int(w, 16) for row in re.findall(r"^memory (.*)$", text, re.M) for w in row.split()]
+    need(got == words, f"openocd read {sum(a == b for a, b in zip(got, words))} of {len(words)} words right")
+    held = r.b.read(MEMORY >> 1 & 511, 2 * len(words))
+    need(held == [h for w in words for h in (w & 0xFFFF, w >> 16)], "our chip holds other words")
+    rises = [t for (t, v), (_, was) in zip(r.b.recorded()[1:], r.b.recorded()) if v & ~was & 4]
+    khz = r.b.khz / sorted(b - a for a, b in zip(rises, rises[1:]))[len(rises) // 2]
+    return f"id 0x2ba01477, {4 * len(words)} bytes written and read with none wrong, clock near {khz:.0f} kHz"
+
+
+def swd_ways(chip, clock, data, drivers):
+    """commands for each driver of openocd which can move two pins of a raspberry pi"""
+    return [[f"adapter driver {name}", f"adapter gpio swclk {clock} -chip {chip}", f"adapter gpio swdio {data} -chip {chip}",
+             "adapter speed 100"] for name in drivers]
+
+
+def debugger(pi, clock, data):
+    """moves two pins as openocd says, by letters which its newer versions send for swd"""
+    pi.put(data, 1)
+    pi.put(clock, 0)
+    pi.mode(clock, "out")
+    pi.mode(data, "out")
+
+    def act(c):
+        if c in "Oo":
+            pi.mode(data, "out" if c == "O" else "in")
+        elif c in "defg":
+            pi.put(data, "defg".index(c) & 1)
+            pi.put(clock, "defg".index(c) >> 1)
+            pi.pace()
+        elif c == "c":
+            return pi.get() >> data & 1
+    return act
 
 
 # ---------------------------------------------------------------- unknown senders
@@ -1411,35 +1478,6 @@ def soon(r, pattern, seconds):
             return glob.glob(pattern)[0]
         r.port.sleep(0.2)
     return None
-
-
-@check("swd", "OpenOCD reads id 0x2ba01477 of swd_target by its own driver for pins of a Raspberry Pi", pi=True, real=True)
-def swd(r):
-    if not shutil.which("openocd"):
-        raise Skip("openocd is not installed")
-    tms, tck, absent = 19, 18, 0
-    r.of_pi(tck)
-    r.fresh()
-    r.pi.free()
-    r.b.hear("uio2", r.of_pi(tck))
-    r.b.join("uio3", r.of_pi(tms))
-    r.begin(r.build("swd_target"))
-    drivers = swd_ways(tck, tms)
-    for words in drivers:
-        text = look.tool(openocd(*words, *DAP), 20)[1].decode(errors="replace")
-        r.log("swd", words[0], *[repr(t) for t in text.splitlines()])
-        if "SWD DPIDR 0x2ba01477" in text:
-            return f"id 0x2ba01477 by {words[0].split()[-1]}"
-        absent += "driver was not found" in text
-    if absent == len(drivers):
-        raise Skip("this openocd has no driver for pins")
-    raise Fail("no id, its words are in our log")
-
-
-def swd_ways(clock, data):
-    """commands for each driver of openocd which can move two pins of a raspberry pi"""
-    return [[f"adapter driver {name}", f"adapter gpio swclk {clock} -chip 0", f"adapter gpio swdio {data} -chip 0",
-             "adapter speed 100"] for name in ("linuxgpiod", "bcm2835gpio")]
 
 
 @check("linux-eeprom", "stock Linux driver at24 takes i2c_eeprom for a 24c02, and writes and reads 32 random bytes with none wrong", pi=True, real=True)
