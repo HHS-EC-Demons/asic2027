@@ -119,4 +119,42 @@ export class Tags {
     if (this.how?.tall !== tall || this.how.big !== how.big) this.build(how);
     return close;
   }
+
+  build(how) {
+    const { tall, keys, plate } = this.how = how, [wide, high] = DOTS, cell = [wide / 3, high / 2], most = Math.max(...keys.map(({ w }) => w)), dots = Math.min(cell[0] / most, cell[1] / keys[0].d); // names behind our die are our largest ones
+    const place = (shape, { a, b, base = LOW }) => {
+      const [x, z] = turned(tall, a, b);
+      return (tall ? shape.rotateY(-Math.PI / 2) : shape).translate(x, base + HIGH / 2, z);
+    };
+    const shape = mergeGeometries([...keys, plate].map((one, i) => {
+      const part = soft(one.w, HIGH, one.d, 0.03, 2), { position: at, uv } = part.attributes, n = at.count, key = keys[i] && NAMED.indexOf(one.kind), col = i % 3, row = i / 3 | 0;
+      for (let k = 0; k < n; k++) uv.setXY(k, keys[i] ? ((col + 0.5) * cell[0] + at.getX(k) * dots) / wide : 0, keys[i] ? 1 - ((row + 0.5) * cell[1] + at.getZ(k) * dots) / high : 1);
+      part.setAttribute("key", new THREE.BufferAttribute(new Float32Array(n).fill(key ?? NAMED.length), 1));
+      return place(part, one);
+    }));
+    const map = picture(wide, high, (c) => {
+      c.fillStyle = "#000";
+      c.fillRect(0, 0, wide, high);
+      Object.assign(c, { fillStyle: "#fff", textAlign: "center", textBaseline: "middle" });
+      for (const [i, { kind, size }] of keys.entries()) {
+        c.font = `700 ${size * dots}px Saira, sans-serif`;
+        c.fillText(INSIDE[kind][0], (i % 3 + 0.5) * cell[0], ((i / 3 | 0) + 0.5) * cell[1] + size * dots * 0.06);
+      }
+    }, false);
+    this.names.value?.dispose();
+    this.names.value = map;
+    // each wire leaves its key towards its part, one which comes nearer stays low at first, so it never covers its own name
+    const paths = keys.map(({ kind, a, b, d }) => {
+      const end = this.at[kind], [ea, eb] = back(tall, end[0], end[1]), side = Math.sign(eb - b), [x, z] = turned(tall, clamp(ea, a - 0.12, a + 0.12), b + side * d * 0.46), y = LOW + HIGH * 0.7, low = end[2] ?? TOP + 0.02;
+      const far = Math.hypot(end[0] - x, end[1] - z), arch = Math.min(ARCH, far * 0.6), on = side > 0 ? 0.36 : 0.05, at = (f, h) => new THREE.Vector3(x + (end[0] - x) * f, h, z + (end[1] - z) * f);
+      return new THREE.CubicBezierCurve3(at(0, y), at(on, y + (side > 0 ? Math.min(ARCH, far * 0.42) : arch)), at(0.8, low + arch), at(1, low));
+    });
+    const wire = tubes(paths, 0, THICK), { wire: own } = wire.attributes, each = own.count / paths.length, rings = [...own.array].map((_, i) => i % each / each);
+    own.array.forEach((i, k) => (own.array[k] = NAMED.indexOf(keys[i].kind)));
+    wire.setAttribute("along", new THREE.Float32BufferAttribute(rings, 1));
+    for (const [mesh, next] of [[this.keys, shape], [this.wires, wire.toNonIndexed()]]) {
+      mesh.geometry.dispose();
+      mesh.geometry = next;
+    }
+  }
 }
