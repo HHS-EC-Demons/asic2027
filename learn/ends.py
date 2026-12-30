@@ -56,3 +56,73 @@ def grown(frames, counts, few, most, lost):
             if len(bad) <= lost:
                 best = (base, each), slack, bad
     return best
+
+
+def lengths(asks, says, low, fill):
+    """yields rows of requests and answers with all their bits, and which exchanges these are, likely ones first"""
+    sides = [asks] + ([says] if says else [])
+    for lost in (0, len(asks) // 12):       # now and then two frames looked like one
+        flat = [alike(s, lost) for s in sides]
+        out = []
+        if all(got for got, _, _ in flat):
+            out.append((sum(s for _, s, _ in flat), [0] * len(asks), [got for got, _, _ in flat], set().union(*[b for _, _, b in flat])))
+        if not out or out[0][0] > 1.6 * len(sides):
+            out += counted(sides, flat, low, lost)
+        if out:
+            break
+    out.sort(key=lambda o: o[0])
+    seen = []
+    for _, counts, sizes, bad in out:
+        keep = [i for i in range(len(asks)) if i not in bad]
+        rows = [[s[i].of(base + each * counts[i], fill) for i in keep] for s, (base, each) in zip(sides, sizes)]
+        if rows not in seen:
+            seen.append(rows)
+            yield rows, keep
+        if len(seen) == 3:
+            return
+
+
+def far(totals, counts, i, each, lost):
+    """do more than a few frames have lengths which are nowhere near what a count tells"""
+    n = 0
+    for t, c in zip(totals, counts):
+        if abs(t - totals[i] - (c - counts[i]) * each) > 40:
+            n += 1
+            if n > lost:
+                return True
+    return False
+
+
+def counted(sides, flat, low, lost):
+    asks = sides[0]
+    order = sorted(range(len(asks)), key=lambda e: sum(s[e].least for s in sides))
+    n = min(f.least for f in asks)
+    i, j = order[0], order[-1 - lost]
+    rows = [int(f.text[:n][::-1] if low else f.text[:n], 2) if n else 0 for f in asks]
+    totals = [sum(s[e].least for s in sides) for e in range(len(asks))]
+    ups = totals[j] - totals[i]
+    out = []
+    for bits in range(1, 9):
+        mask = (1 << bits) - 1
+        for at in range(n - bits + 1):
+            shift = at if low else n - at - bits
+            up = (rows[j] >> shift & mask) - (rows[i] >> shift & mask)
+            if up <= 0 or (ups - 16) / up > 2 * WIDE + 2 or (ups + 16) / up < 1:
+                continue
+            counts = [r >> shift & mask for r in rows]
+            if far(totals, counts, i, ups / up, lost):
+                continue
+            sizes, slack, bad = [], 0, set()
+            for s, (one, plain, odd) in zip(sides, flat):
+                d = s[j].least - s[i].least
+                got, more, worse = grown(s, counts, max(0, -(-(d - 12) // up)), min(WIDE + 1, max(0, (d + 12) // up)), lost)
+                if one and plain <= more + 0.5:
+                    got, more, worse = one, plain, odd
+                if not got:
+                    break
+                sizes.append(got)
+                slack += more
+                bad |= worse
+            if len(sizes) == len(sides) and slack < 3 * len(sides) and any(each for _, each in sizes):
+                out.append((slack + bits / 1000, counts, sizes, bad))
+    return out
