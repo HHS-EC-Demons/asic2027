@@ -212,10 +212,12 @@ def zeros(asks, count, before):
     """how many zeros of a lead belong to a count behind it"""
     if not count or any("1" in q[:count.at] for q in asks):
         return 0
-    n = 0
-    while n < 8 - count.at and before(n + 1) and set(before(n + 1)) == {"0"}:
-        n += 1
-    return n
+    least = 0
+    for n in range(1, 13 - count.at):           # some bits of a lead may be stuffed ones
+        bits = before(n) or "1"
+        if "1" not in bits and len(bits) <= 8 - count.at:
+            least = n
+    return least
 
 
 def front(asks, says, count, odd, low, before, least, spare, tailed, most=WIDE):
