@@ -23,7 +23,7 @@ export const named = (bit) => Object.entries(PINS).map(([kind, [first, count]]) 
 //   not    a ui pin hears its opposite
 //   light  an infrared receiver stands before a ui pin and is low while light flickers, light60 for 60 clocks after a flash
 //   uo0    rests high only while this pin of either chip is high, as a pull up which a chip turns on
-//   +uo1   a driver with an enable pin, which drives only while uo1 of its own chip is high, or low with -uo1
+//   +uo1   a driver with an enable pin behind each uo pin, which drives only while uo1 of its own chip is high, or low with -uo1
 // a number in place of a pin is a clock from outside with so many clocks in each cycle, such as field ui0 480
 export function nets(text) {
   let all = [];
@@ -156,7 +156,7 @@ class Bench {
       if (!this.got[chip].runs) return null; // a new chip holds uo pins high, which could be light, so it joins once its program runs
       return n >= 14 || n < 8 && !(out >> 16 + n & 1) ? null : out >> (n < 8 ? 8 + n : n - 8) & 1;
     };
-    const enabled = (net, p) => net.gate === null || drives((p < ALL ? 0 : ALL) + 8 + net.gate) === Number(net.how[0] === "+");
+    const enabled = (net, p) => net.gate === null || p % ALL < 8 || drives((p < ALL ? 0 : ALL) + 8 + net.gate) === Number(net.how[0] === "+");
     this.due = Infinity;
     for (const net of this.nets) {
       const all = net.pins.map((p) => (enabled(net, p) ? drives(p) : null)), light = net.how.startsWith("light"), wins = Number(light || net.how === "low");
