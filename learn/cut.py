@@ -161,6 +161,8 @@ class Plan:
         for link in links:
             if link.kind == "sum":
                 self.lower(link)
+        for link in links:
+            if link.kind == "sum":
                 q.keep(link.at, link.at + link.bits)
                 a.keep(link.to, link.to + link.bits)
             else:
@@ -177,12 +179,15 @@ class Plan:
             if self.q.allows(at) and self.a.allows(to):
                 return
             at, to = (at - 1, to - 1) if low else (at, to)
-            other = next((x for x in self.links if x.kind == "xor" and x.to <= to < x.to + x.bits
-                          and x.at - x.to == at - to and x.add[to - x.to] == "0"), None)
+            other = next((x for x in self.links if x.to <= to < x.to + x.bits and x.at - x.to == at - to and
+                          (x.add[to - x.to] == "0" if x.kind == "xor" else x.spare)), None)
             if not other or link.bits == PIECE:
                 raise Unknown("a number of an answer starts at a place where no field starts")
             other.bits -= 1
-            other.add = other.add[:-1] if low else other.add[1:]
+            if other.kind == "sum":     # its highest bit, as no carry got there
+                other.spare -= 1
+            else:
+                other.add = other.add[:-1] if low else other.add[1:]
             if low:
                 link.at, link.to = at, to
             else:
