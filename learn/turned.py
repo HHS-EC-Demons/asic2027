@@ -223,3 +223,94 @@ def cuts_for(side, crc, step, flat):
                 front, back = cut_by(ups, moved, 0, x, start, step), cut_by(ups, moved, y, start, start, step)
                 if front is not None and back is not None and proved(side, crc, (*front, y, *back), word):
                     yield (*front, y, *back), word
+
+
+# ---- polynomials ----
+def alone(side):
+    """a polynomial from frames of one length with few bits that change, as a check then is a sum of columns"""
+    n = len(side.rows)
+    every = (1 << n) - 1
+    cols = columns(side.rows, side.base)
+    if side.each or sum(c not in (0, every) for c in cols) > n + 12:
+        return
+    basis, free, tied = [(1, every, 0)], [], {}
+    for i, c in enumerate(cols):
+        by = 1 << i
+        if c in (0, every):
+            continue
+        for low, v, made in basis:
+            if c & low:
+                c, by = c ^ v, by ^ made
+        if c:
+            basis.append((c & -c, c, by))
+            free.append(i)
+        else:
+            tied[i] = by ^ 1 << i
+    k = 0
+    while side.base - 1 - k in tied:
+        k += 1
+    if not 3 <= k <= 16 or len(tied) != k or n - len(free) < 9:
+        return
+    for turned in (False, True):
+        votes = {}
+        rows = [side.base - 1 - j if turned else side.base - k + j for j in range(k)]
+        moved = [sum((tied[r] >> i & 1) << k - 1 - j for j, r in enumerate(rows)) if i in free else None for i in range(side.base - k)]
+        for m, after in zip(moved, moved[1:]):      # a later bit of a field counts as x times one before it
+            if m is not None and after is not None and m >> k - 1:
+                g = m << 1 ^ after
+                if g & 1:
+                    votes[g] = votes.get(g, 0) + 1
+        for g in sorted(votes, key=lambda g: -votes[g])[:4]:
+            yield Crc(g, turned)
+
+
+def common(numbers, k):
+    g = 0
+    for n in numbers:
+        g = divisor(g, n)
+        if g.bit_length() <= k:
+            return 0
+    g //= g & -g if g else 1
+    return g if g.bit_length() == k + 1 else 0
+
+
+def cancelled(vectors):
+    """sets of frames whose heads add up to nothing, each as a mask"""
+    basis, out = [], []
+    for e, h in enumerate(vectors):
+        by = 1 << e
+        for low, v, made in basis:
+            if h & low:
+                h, by = h ^ v, by ^ made
+        if h:
+            basis.append((h & -h, h, by))
+        else:
+            out.append(by)
+    return out
+
+
+def by_count(side, step):
+    """a polynomial from frames of many lengths, all but repeated words cancel in sums of some
+
+    a place counts from where words start, so powers go down and a polynomial comes out turned around"""
+    rows, w = side.rows, side.each
+    sizes = {n: i for i, n in enumerate(sorted(set(map(len, rows))))}
+    for k in range(16, 2, -1):
+        for start in (side.base - k, side.base - k - w):
+            if k % step or start % step or start < 0:
+                continue
+            sets = cancelled([int(r[:start] or "0", 2) << len(sizes) | 1 << sizes[len(r)] for r in rows])[:12]
+            if len(sets) < 4:
+                continue
+            words = [r[:start] + "".join(turn(r[a:a + w]) for a in range(start, len(r) - k, w)) + r[-k:] for r in rows]
+            for turned in (False, True):
+                values = [int(turn(r[start:-k] + (turn(r[-k:]) if turned else r[-k:])), 2) for r in words]
+                sums = []
+                for some in sets:
+                    x = 0
+                    for e, v in enumerate(values):
+                        x ^= v if some >> e & 1 else 0
+                    sums.append(x)
+                g = common(sums, k)
+                if g:
+                    yield Crc(int(f"{g:b}"[::-1], 2), turned)
