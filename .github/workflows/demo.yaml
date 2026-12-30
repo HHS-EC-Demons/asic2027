@@ -20,8 +20,40 @@ env:
   GH_REPO: ${{ github.repository }}
 
 jobs:
+  # a commit which begins with look draws single pictures only, at seconds of demo/look
+  look:
+    if: startsWith(github.event.head_commit.message, 'look')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: gh run download $SITE -n site -D site
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: chromium-${{ env.PLAYWRIGHT }}-${{ runner.os }}
+      - name: get ffmpeg and chromium
+        run: |
+          sudo apt-get update -q > /dev/null
+          sudo apt-get install -qy ffmpeg > /dev/null
+          web/test/browser.sh
+      - run: node demo/film.mjs look shots $(cat demo/look)
+      - name: show all pictures
+        if: ${{ !cancelled() }}
+        run: |
+          ls shots
+          ffmpeg -y -loglevel error -pattern_type glob -i 'shots/*.png' -vf "scale=640:-2,tile=4x8" -frames:v 1 -q:v 4 look.jpg
+          echo "PICTURE look.jpg $(base64 -w0 look.jpg)"
+
   # no machine here has a graphics card, so each draws one part of our film
   film:
+    if: ${{ !startsWith(github.event.head_commit.message, 'look') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 90
     permissions:
