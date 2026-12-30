@@ -142,3 +142,125 @@ def halves(talk):
             frames.append(Frame(d, w, start, unit, 2 * n, bits, 1 - last % 2, after))
     if len(frames) > 0.9 * len(seen) > 0:
         yield ["biphase 1"], ["biphase 0"], frames
+
+
+# ---- marks and spaces ----
+def pulses(talk):
+    """a mark and a space for each bit, of two kinds, maybe after a longer pair and with a last mark"""
+    for part in (1, 2, 3):              # a longer pair may tell of a smaller unit
+        got = marked(talk, talk.unit / part, part)
+        if got:
+            yield got
+            return
+
+
+def marked(talk, u, part_of):
+    rows = []                           # clock, mark and space of each wire of each window
+    for w in talk.roles.windows:
+        for d in talk.roles.data:
+            e = w.wires[d]
+            first = 1 if len(e) > 1 and e[1][1] != talk.rest else 2
+            row = [(e[i][0], e[i + 1][0], e[i + 2][0] if i + 2 < len(e) else None) for i in range(first, len(e) - 1, 2)]
+            rows.append((d, w, row, len(e) > first and (len(e) - first) % 2))
+    pairs = Counter()
+    for _, _, row, _ in rows:
+        for a, b, c in row:
+            if c and c - b < 12.5 * u:
+                pairs[round((b - a) / u), round((c - b) / u)] += 1
+    if len(pairs) < 2:
+        return None
+    kinds = [k for k, _ in pairs.most_common(2)]
+    kinds.sort()
+
+    def near(clocks, n):
+        return abs(clocks / u - n) <= 0.3 + 0.035 * n + 1.5 / u
+
+    def like(a, b, c, kind):
+        return near(b - a, kind[0]) and near(c - b, kind[1])
+
+    others, rests = Counter(), 0
+    longest = max(k[1] for k in kinds) + 1.5
+    for _, _, row, _ in rows:
+        for a, b, c in row:
+            if c and not any(like(a, b, c, k) for k in kinds):
+                rests += c - b > longest * u
+                if c - b < 12.5 * u:
+                    others[round((b - a) / u), round((c - b) / u)] += 1
+    lead = None
+    if others:
+        first, _ = others.most_common(1)[0]
+        alike = sum(n for k, n in others.items() if near(k[0] * u, first[0]) and near(k[1] * u, first[1]))
+        if alike > 0.4 * rests:
+            lead = first
+    frames, ends, broken, plain, far = [], Counter(), 0, 0, 0
+    for d, w, row, cut in rows:
+        heads = [bool(c and lead and like(a, b, c, lead)) for a, b, c in row] + [False]
+        starts = [i for i in range(len(row)) if (heads[i] and not heads[i + 1] if lead
+                                                 else i and row[i - 1][2] - row[i - 1][1] > longest * u)]
+        for i, j in zip(starts, starts[1:] + [len(row)]):
+            part = row[i + bool(lead):j]
+            if j == len(row) and (cut or not part or w.end - part[-1][1] < longest * u):
+                continue
+            bits = ""
+            for a, b, c in part[:-1]:
+                fits = [n for n in (0, 1) if like(a, b, c, kinds[n])]
+                bits += str(fits[0]) if len(fits) == 1 else "?"
+            if "?" in bits or not bits:
+                broken += 1
+                continue
+            a, b, c = last = part[-1]
+            far += (c or w.end) - b > longest * u
+            plain += bool(c) and any(like(a, b, c, k) for k in kinds)
+            ends[round((b - a) / u)] += 1
+            frames.append((d, w, row[i][0], part, bits, c or w.end))
+    if not frames or 3 * len(frames) < rests or 4 * broken > len(frames) or 2 * plain > len(frames) or 3 * far < len(frames):
+        return None
+    marks = [k[0] for k in kinds]
+    stop = ends.most_common(1)[0][0]
+    if marks[0] != marks[1] and ends[marks[0]] and ends[marks[1]] and ends[marks[0]] + ends[marks[1]] == len(frames):
+        stop = 0
+    out, leads = [], []
+    for d, w, start, part, bits, after in frames:
+        size = [sum(kinds[int(b)]) for b in bits]
+        places, times = [], []
+        at = 0
+        for (a, b, _), n, bit in zip(part, size, bits):
+            places += [at, at + kinds[int(bit)][0]]
+            times += [a, b]
+            at += n
+        a, b, _ = part[-1]
+        if stop:
+            if not near(b - a, stop):
+                continue
+            places += [at, at + stop]
+            at += stop
+        else:
+            bit = [n for n in (0, 1) if near(b - a, marks[n])]
+            if len(bit) != 1:
+                continue
+            bits += str(bit[0])
+            places += [at, at + marks[bit[0]]]
+            at += sum(kinds[bit[0]])
+        got = fit(times + [a, b], places)
+        if not got or got[2] > 2 * STRAY:
+            continue
+        if lead:
+            leads.append(((part[0][0] - start) / got[1], (row_mark(part, start, w, d)) / got[1]))
+        out.append(Frame(d, w, start, got[1], round((got[0] - start) / got[1]) + at, bits, 0, after))
+    if len(out) < 0.8 * len(frames):
+        return None
+    head, mark, both = [], 0, 0
+    if lead:
+        both = sum(x for x, _ in leads) / len(leads)
+        mark = round(sum(x for _, x in leads) / len(leads))
+        head = [f"lead    {mark} {round(both - mark)}"]
+    if part_of > 1 and all(n % part_of == 0 for n in (*sum(kinds, ()), mark, round(both - mark), stop)):
+        return None
+    tail = f" stop {stop}" if stop else ""
+    (a, b), (c, d) = kinds
+    return [f"pulse {a} {b} {c} {d}{tail}", *head], [f"pulse {c} {d} {a} {b}{tail}", *head], out
+
+
+def row_mark(part, start, window, wire):
+    """clocks of a first mark"""
+    return next(t for t, _ in window.wires[wire] if t > start) - start
