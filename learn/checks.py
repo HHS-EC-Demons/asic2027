@@ -174,8 +174,8 @@ HEAD = 80               # most bits in front of repeated words
 class Sums:
     """a sum or an xor of pieces of k bits, each field cut from its low end"""
 
-    def __init__(self, kind, bits, minus, cuts, start, word):
-        self.kind, self.bits, self.minus = kind, bits, minus
+    def __init__(self, kind, bits, minus, cuts, start, word, init=0):
+        self.kind, self.bits, self.minus, self.init = kind, bits, minus, init
         self.cuts = cuts                # where fields of a head end, last one is where repeated words start
         self.start, self.word = start, word
 
@@ -201,7 +201,7 @@ def pieces(v, k, kind):
 
 
 def fitting(rows, k, cuts, start, word, low, kinds):
-    """tells for each frame what all fields add, returns kinds of checks which suit"""
+    """tells for each frame what all fields add, returns kinds of checks which suit with their first values"""
     out = []
     for kind in kinds:
         ways = [set(), set()][:1 + (kind == "sum")]
@@ -220,7 +220,7 @@ def fitting(rows, k, cuts, start, word, low, kinds):
                 break
         for minus, way in enumerate(ways):
             if len(way) == 1:
-                out.append((kind, bool(minus)))
+                out.append((kind, bool(minus), way.pop()))
                 break
     return out
 
@@ -253,8 +253,8 @@ def sums_of(side, low, step=1, stops=(), known=(), sizes=range(16, 2, -1), kinds
             shapes = lowest(side, long, k, low, stops, known, cols, find, column, step)
         for cuts, start, word in shapes:
             got = fitting(rows, k, cuts, start, word, low, kinds)
-            for kind, minus in got:
-                yield Sums(kind, k, minus, cuts, start, word)
+            for kind, minus, init in got:
+                yield Sums(kind, k, minus, cuts, start, word, init)
             if got:
                 break
 
