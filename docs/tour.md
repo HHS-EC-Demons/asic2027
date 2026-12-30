@@ -17,6 +17,7 @@ cd test && make -B COCOTB_TEST_MODULES=test_hx711
 
 | To learn | Read |
 |---|---|
+| how to write a program with its test, and what each instruction does | [assembler.md](assembler.md), [isa.md](isa.md) |
 | how often a guess is right, on devices drawn by a public lottery and on recordings of strangers | [signals.md](signals.md) |
 | what real FPGA boards showed, with each check which failed | [board.md](board.md) |
 | why a wrong guess never reaches a pin, with a proof and bugs planted against this proof | [architecture.md](architecture.md) |

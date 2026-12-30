@@ -1,4 +1,4 @@
-# uart receiver for an unknown rate and polarity
+# uart receiver for an unknown rate and polarity, start this while its wire rests
 # round one tries 8 normal rates, and if all fail round two tries 8 inverted ones
 # round two replays a recording 8 times faster, so bytes sent during round one still arrive
 .equ RATES 0
@@ -9,7 +9,8 @@
         wire in=tape0 ck=tape0
         mode lsb tape
         mov h, again
-start:  fork 8
+start:  do 1 { now: is1 }       # a uart rests high, so a low wire skips round one
+        fork 8
         add z, x, RATES
         ld p, [z]
         shr p, 1                # half a bit

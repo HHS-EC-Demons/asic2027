@@ -55,20 +55,25 @@ class Target:
         assert not got, "frame ended inside a byte"
 
 
-async def transfer(chip, data, half_ns=500):
-    """mode 0 controller on uio wires, cs 0, mosi 1, miso 2, sck 3"""
-    out = []
+async def transfer(chip, data, half_ns=500, mode=0):
+    """controller on uio wires, cs 0, mosi 1, miso 2, sck 3
+    some controllers read miso late, so a target has to hold each bit until sck moves for a next one"""
+    out, cpol, cpha = [], mode >> 1, mode & 1
     chip.set_uio(0, 0)
     await Timer(half_ns, "ns")
     for b in data:
         v = 0
         for i in reversed(range(8)):
+            if cpha:
+                chip.set_uio(3, 1 - cpol)
             chip.set_uio(1, (b >> i) & 1)
             await Timer(half_ns, "ns")
             v = v << 1 | chip.uio_level(2)
-            chip.set_uio(3, 1)
+            chip.set_uio(3, cpol if cpha else 1 - cpol)
             await Timer(half_ns, "ns")
-            chip.set_uio(3, 0)
+            assert chip.uio_level(2) == v & 1, "miso moved too soon"
+            if not cpha:
+                chip.set_uio(3, cpol)
         out.append(v)
     await Timer(half_ns, "ns")
     chip.set_uio(0, 1)

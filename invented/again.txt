@@ -1,0 +1,15 @@
+# protocols which our compiler or our judge once got wrong, a seed and a number each
+practice8 32
+practice8 73
+practice8 437
+# round 35220987 of drand
+f0ebcb8c1cecf41385ffd8e2b34037549fad5b035d2374b947ac23c2adcc5cb6 62
+f0ebcb8c1cecf41385ffd8e2b34037549fad5b035d2374b947ac23c2adcc5cb6 394
+f0ebcb8c1cecf41385ffd8e2b34037549fad5b035d2374b947ac23c2adcc5cb6 684
+more8 35
+more16 838
+more20 194
+more29 592
+more46 381
+more76 169
+more83 697

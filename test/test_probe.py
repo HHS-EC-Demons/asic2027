@@ -10,7 +10,7 @@ import i2c_bus
 import jtag
 import swd
 from board import Board, now
-from chip import fresh
+from chip import CLK_PS, fresh
 
 DEBUG, FLASH, I2C = 1, 2, 3
 JTAG_ID, SWD_ID = 0x4BA00477, 0x0BC11477
@@ -102,11 +102,13 @@ async def jtag_port(dut, seed):
     c, b = await setup(dut)
     tck, tms, tdo, tdi = order(seed, 4)
     jtag.TCK, jtag.TMS = tck, tms
-    tap = Tap(b, 4, JTAG_ID, tdi=tdi, tdo=tdo)
+    tap, lasts = Tap(b, 4, JTAG_ID, tdi=tdi, tdo=tdo), []
     cocotb.start_soon(tap.run())
+    cocotb.start_soon(b.phases(tck, lasts))
     await search(c, DEBUG)
     assert await found(c) == (1, tck | tms << 4 | tdo << 8 | tdi << 12, JTAG_ID)
     assert await found(c) is None
+    assert min(lasts) >= 30 * CLK_PS, "tck moves too soon"
     assert (await c.status())["late"] == 0
 
 

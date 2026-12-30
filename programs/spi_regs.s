@@ -3,7 +3,9 @@
 # sck uio3, mosi uio1, miso uio2, cs uio0
 
         mov h, start
+        mov p, 1
 start:  guard off
+        mode
         wire in=uio1 ck=uio0 out=uio2
         do 1 { now: dz }
         do 1 { fall: }          # select
@@ -19,8 +21,9 @@ write:  do 8 { rise: get }
         add z, 1
         and z, 15
         jmp write
-read:   ld io, [z]
-        do 8 now { fall: put ; rise: }
+read:   mode inv_ck             # a next bit goes out once sck is low, and sck rises at a fall here
+more:   ld io, [z]
+        do 8 { high: put ; fall: }
         add z, 1
         and z, 15
-        jmp read
+        jmp more

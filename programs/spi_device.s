@@ -5,22 +5,22 @@
 .equ INV 0              # 2 inverts sck for modes 2 and 3
 
         mov h, start
-        mov z, PHASE
+        mov z, PHASE            # sck gets inverted in modes 0 and 3, so each bit begins as it goes high
+        shl z, 1
+        xor z, 2-INV
+        mov p, 1
 start:  guard off
         mov mode, 0
         wire in=uio1 ck=uio0 out=uio2
         do 1 { now: dz }
         pull y, 2               # a first answer is ready before select falls
-        do 1 { fall: }
+        do 1 { fall: d0 }       # select, then miso rests low until a first bit
         wire in=uio1 ck=uio3 out=uio2
-        mov mode, INV
+        mov mode, z
         guard uio0 high         # a frame is over once select rises
 byte:   mov io, y
-        bset z, 0, late
-        do 8 now { fall: put ; rise: get }
-        jmp done
-late:   do 8 now { rise: put ; fall: get }
-done:   and x, io, 255
+        do 8 { high: put ; fall: get }
+        and x, io, 255
         push 3, x
         bset y, 8, rest
         pull y, 2

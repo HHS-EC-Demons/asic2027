@@ -65,6 +65,14 @@ class Board:
     async def change(self, wire):
         await self.moved[wire].wait()
 
+    async def phases(self, wire, out):
+        """adds how long each level of a wire lasts, in ps"""
+        await self.change(wire)
+        while True:
+            at = now()
+            await self.change(wire)
+            out.append(now() - at)
+
     async def to(self, wire, v):
         """next change to v"""
         while True:

@@ -105,6 +105,9 @@ class Pi:
     khz = 100       # i2c rate its kernel uses unless told otherwise
     bus, sda, scl = 1, 2, 3
     one = 18        # pin for sensors on one wire
+    swd = 18, 19    # clock and data of a debugger
+    knob = 18, 19   # two pins of a knob, a first one moves first as it turns up
+    drivers = "linuxgpiod", "bcm2835gpio"       # of openocd which move these pins
     eyes = dict(tx=19, cs=21, mosi=20, sck=18, baud=115200, half=240)       # pins which watch our chip
 
     def __init__(self, name):
@@ -123,7 +126,12 @@ class Pi:
     def may(self, *more):
         """overlays our checks may load, all of these go again at our end, but none which somebody else has loaded before"""
         was = [words for _, words in look.overlays()]
-        self.words = [w for w in (*more, f"w1-gpio gpiopin={self.one}", f"dht11 gpiopin={self.one}") if w not in was]
+        a, b = self.knob
+        self.lights = f"ws2812-pio gpio={self.one} num_leds=5"
+        self.words = [w for w in (
+            *more, f"w1-gpio gpiopin={self.one}", f"dht11 gpiopin={self.one}", self.lights,
+            f"gpio-ir gpio_pin={self.one}", f"gpio-ir-tx gpio_pin={self.one}",
+            f"rotary-encoder pin_a={b} pin_b={a} relative_axis=1 steps-per-period=4") if w not in was]
 
     def overlay(self, words):
         """loads one of these unless it is there, gives what dtoverlay said, with 0 as its code if all went well"""
@@ -183,6 +191,10 @@ class Pi:
 
     def pace(self):
         """python is slow enough here"""
+
+    def chip(self):
+        """number of a gpiochip which holds these pins"""
+        return 0
 
     # ---- buses
     def enable(self):
@@ -270,6 +282,7 @@ class Pi5(Pi):
     """a raspberry pi 5 whose pins move by its own tool pinctrl, slow but enough for two wires"""
 
     bus, sda, scl, one = 7, 4, 3, 4
+    swd, knob, drivers = (3, 4), (4, 3), ("linuxgpiod",)
     eyes = dict(tx=4, cs=None, mosi=4, sck=3, baud=9600, half=30000)     # its kernel notes an edge up to 50 us late
 
     def __init__(self, name):
@@ -324,26 +337,30 @@ class Pi5(Pi):
         self.remove(*self.words)
         self.free()
 
-    def watch(self, talk):
-        """every change of both pins while talk() runs, with times from its kernel"""
-        self.release()
+    def chip(self):
+        """number of a gpiochip which holds these pins, another one on each image"""
         chips, info = sorted(glob.glob("/dev/gpiochip*")), bytearray(68)
         self.open_up(chips)
-        lines = None
         for path in chips:
             chip = os.open(path, os.O_RDWR)
             try:
                 fcntl.ioctl(chip, CHIP_INFO, info)
-                if b"pinctrl-rp1" in info[32:64]:
-                    ask = bytearray(struct.pack(LINES, self.sda, self.scl, *[0] * 62, b"bench", BOTH_EDGES, 0, b"", b"", 2,
-                                                1024, b"", 0))
-                    fcntl.ioctl(chip, GET_LINES, ask)
-                    lines = struct.unpack(LINES, ask)[-1]
-                    break
             finally:
                 os.close(chip)
-        if lines is None:
-            raise OSError("no gpiochip has label pinctrl-rp1")
+            if b"pinctrl-rp1" in info[32:64]:
+                return int(path[len("/dev/gpiochip"):])
+        raise OSError("no gpiochip has label pinctrl-rp1")
+
+    def watch(self, talk):
+        """every change of both pins while talk() runs, with times from its kernel"""
+        self.release()
+        chip = os.open(f"/dev/gpiochip{self.chip()}", os.O_RDWR)
+        try:
+            ask = bytearray(struct.pack(LINES, self.sda, self.scl, *[0] * 62, b"bench", BOTH_EDGES, 0, b"", b"", 2, 1024, b"", 0))
+            fcntl.ioctl(chip, GET_LINES, ask)
+            lines = struct.unpack(LINES, ask)[-1]
+        finally:
+            os.close(chip)
         try:
             now = self.get()
             out = [(time.monotonic(), now)]

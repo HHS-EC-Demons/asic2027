@@ -131,7 +131,8 @@ debug:  mode lsb
         mov y, IDS
         st y, [MORE]
         mov x, 7
-tdi:    ld y, [USED]            # sends a mark into this wire and looks for it behind all ids
+tdi:    do 1 { high: }          # tck stays high for HALF or longer
+        ld y, [USED]            # sends a mark into this wire and looks for it behind all ids
         shr y, y, x
         bset y, 0, other
         ld pins, [PINS]
@@ -158,15 +159,18 @@ tdi:    ld y, [USED]            # sends a mark into this wire and looks for it b
         mov y, 15
         st y, [TDI]
         mov z, IDS
-chain:  do 1 now { p: c0 ; p: c1 get }
+chain:  do 1 { high: }
+        do 1 now { p: c0 ; p: c1 get }
         mov y, io
         mov q, 0
         beq y, 0, chip          # a chip without an id has one zero here
+        do 1 { high: }
         do 15 now { p: c0 ; p: c1 get }
         shl y, io, 1
         or y, 1
         and q, y, 254
         beq q, 254, end         # our mark, or ones of a quiet wire
+        do 1 { high: }
         do 16 now { p: c0 ; p: c1 get }
         mov q, io
 chip:   st y, [z]
