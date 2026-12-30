@@ -5,7 +5,7 @@
 usage run.py play seed count [--part 1/8] [--out part.json]     our Verilog listens and takes an exam, needs learn/build.sh
       run.py paper seed count [--part 1/8] [--out part.json]    a model listens and an exam is on paper, for quick tries
       run.py table part*.json [--csv learned.csv]
-seed is a word, or round and a number for a public random value of drand
+seed is a word, or several with commas between, or round and a number for a public random value of drand
 """
 
 import argparse
@@ -219,7 +219,15 @@ def todo(a, seed):
 
 
 def play(a):
-    seed = lottery.value(a.seed)
+    rows = [r for word in a.seed.split(",") for r in round_of(a, lottery.value(word))]
+    with open(a.out, "w") as f:
+        for r in rows:
+            f.write(json.dumps(r) + "\n")
+    print(collections.Counter(map(verdict, rows)))
+
+
+def round_of(a, seed):
+    """all protocols of one seed which belong to our part"""
     numbers, rows = todo(a, seed), {}
     with ThreadPoolExecutor(a.runs or os.cpu_count()) as pool:
         first = {pool.submit(heard, seed, i, a.act == "paper"): i for i in numbers}
@@ -246,11 +254,9 @@ def play(a):
             else:
                 rows[i]["controls"][role] = seen
             print("examined", i, role, why, flush=True)
-    with open(a.out, "w") as f:
-        for i in sorted(rows):
-            rows[i].pop("other", None)
-            f.write(json.dumps(rows[i]) + "\n")
-    print(collections.Counter(map(verdict, rows.values())))
+    for r in rows.values():
+        r.pop("other", None)
+    return [rows[i] for i in sorted(rows)]
 
 
 def verdict(r):
@@ -281,7 +287,7 @@ def kinds(text):
 
 
 def tell(r):
-    print(f"\n{verdict(r)} {r['id']}, {r['seconds']} s")
+    print(f"\n{verdict(r)} {r['id']} of {r['seed']}, {r['seconds']} s")
     if r["why"]:
         print("  " + r["why"])
     for role, why in r["sides"].items():
@@ -313,7 +319,7 @@ def table(a):
     for name in a.parts:
         with open(name) as f:
             rows += [json.loads(line) for line in f]
-    rows.sort(key=lambda r: r["id"])
+    rows.sort(key=lambda r: (r["seed"], r["id"]))
     if a.csv:
         sheet(rows, a.csv)
     count = collections.defaultdict(collections.Counter)
@@ -328,7 +334,7 @@ def table(a):
         seen = [side[name] for r in rows for side in r["controls"].values() if name in side]
         if seen:
             print(f"\ncontrol with {name} noticed {sum(map(bool, seen))} of {len(seen)}", end="")
-    slow = sorted((r["seconds"], r["id"]) for r in rows)
+    slow = sorted((r["seconds"], r["seed"], r["id"]) for r in rows)
     print(f"\n\nclocks {sum(r['clocks'] for r in rows)}")
     print(f"learner takes {slow[len(slow) // 2][0]} s in most cases and {slow[-1][0]} s at most, slow ones {slow[-12:]}\n")
     why = collections.Counter(r["why"] for r in rows if not r["learned"])
