@@ -689,7 +689,7 @@ def answered(ask, say, low, step, span, apart=False):
     """how an answer follows from its request"""
     look, dark, _ = links(ask, say, low)
     solid = set(range(span.a, span.b)) if span else set()
-    dark = added(ask, say, low, look, dark, solid, apart) if dark else []
+    dark = added(ask, say, low, look, dark, solid, apart, step) if dark else []
     echo = None
     if say.each:
         echo = echoed(ask, say, low)
