@@ -146,6 +146,39 @@ class Pair:
         raise Wrong("no place where a request ends")
 
 
+    # ---- frames with a mistake ----
+    def takes(self, ask):
+        """would a learned description read this request"""
+        t, s = self.true, self.learned
+        try:
+            if not self.clocked:
+                decode(s, s.send, Stream(s, runs(t, ask, self.scale)))
+                return True
+        except Wrong as e:
+            return str(e) in ("long", "stop")       # our chip answers whatever ends a frame
+        row = ask + self.held(ask) * (len(ask) if s.reply else 0)
+        for n in range(1 if s.reply else len(ask), len(row) + 1):
+            try:
+                decode(s, s.send, row[:n])
+                return True
+            except Wrong:
+                pass
+        return False
+
+    def hears(self, ask, say, bad):
+        """would a learned description read `bad` where a right answer is `say`"""
+        t, s = self.true, self.learned
+        v, _ = self.heard(ask, say)
+        if self.clocked:
+            n = len(self.cut(ask, say)[1])
+            bad = ((ask if self.shared else "1" * len(ask)) + "1" * t.after[0] + bad)[-n:]
+        try:
+            decode(s, s.reply, bad if self.clocked else Stream(s, runs(t, bad, 2 - self.scale)), v)
+            return True
+        except Wrong as e:
+            return not self.clocked and str(e) in ("long", "stop")
+
+
 class Turn:
     def __init__(self, kind, values, gives, expects):
         self.kind, self.values = kind, values
@@ -196,6 +229,35 @@ def plan(pair, role, seed):
         x, known = image.get(p, (0, 0))
         image[p] = x | rnd.getrandbits(16) & ~known
     return out, memory, [image[p] for p in range(64)]
+
+
+def hurt(sheet, fields, v, rnd):
+    """bits of a frame with one wrong one, not in a count as this would change how long a frame is"""
+    out, places = encode(sheet, fields, v), []
+    at, par = 0, sheet.parity is not None
+    for f in fields:
+        n = f.bits if f.name else sheet.check.bits
+        step = sheet.char or n
+        for _ in v[f.name] if f.name else (0,):
+            if not f.name or f.name not in counts(sheet):
+                places += [at + i + par * (i // step) for i in range(n)]
+            at += n + par * -(-n // step)
+    at = rnd.choice(places)
+    return out[:at] + "10"[int(out[at])] + out[at + 1:]
+
+
+def noticed(pair, role, turns, memory, seed):
+    """raises Wrong if a learned description takes a frame with a mistake"""
+    rnd, t = random.Random(f"{seed}/{role}/wrong"), pair.true
+    for turn in turns:
+        v = turn.values
+        if role == "device" and turn.kind in (BROKEN, OTHER):
+            if pair.takes(hurt(t, t.send, v, rnd) if turn.kind == BROKEN else encode(t, t.send, v)):
+                raise Wrong("it takes a frame with a mistake")
+        elif turn.kind == BROKEN:
+            a = answer(t, v, memory)
+            if pair.hears(encode(t, t.send, v), encode(t, t.reply, a), hurt(t, t.reply, a, rnd)):
+                raise Wrong("it takes an answer with a mistake")
 
 
 def silent(sheet, v):
@@ -273,7 +335,8 @@ def paper(true, learned, scale, seed):
         try:
             pair = Pair(Sheet(true), Sheet(learned), scale)
             pauses(pair, role, seed, late, rests(learned, role))
-            plan(pair, role, seed)
+            turns, memory, _ = plan(pair, role, seed)
+            noticed(pair, role, turns, memory, seed)
         except Wrong as e:
             out[role] = str(e)
     return out
