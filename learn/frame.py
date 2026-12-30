@@ -41,6 +41,11 @@ class Found:
         return "check" in self.send and self.proof > 60 and not self.loose and not self.turns
 
     @property
+    def weak(self):
+        """is this check a factor of many crcs, one of which may explain more"""
+        return self.check.startswith("xor 4")
+
+    @property
     def turns(self):
         """is this check only an xor of whole pieces, as a copy of one word looks like this too"""
         kind, k, *more = (self.check or "none 0").split()
