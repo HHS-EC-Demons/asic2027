@@ -1,0 +1,66 @@
+name: learn
+
+# overhears protocols nobody planned and learns them, a change of learn/plan starts this
+#   learn/plan holds how many parts, then what learn/run.py gets
+on:
+  push:
+    branches: [learn]
+    paths:
+      - learn/plan
+
+jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      what: ${{ steps.read.outputs.what }}
+      count: ${{ steps.read.outputs.count }}
+      parts: ${{ steps.read.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        run: |
+          read count what < learn/plan
+          echo "what=$what" >> $GITHUB_OUTPUT
+          echo "count=$count" >> $GITHUB_OUTPUT
+          echo "parts=[$(seq -s, 1 $count)]" >> $GITHUB_OUTPUT
+
+  run:
+    needs: plan
+    runs-on: ubuntu-26.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -u learn/run.py ${{ needs.plan.outputs.what }} --part ${{ matrix.part }}/${{ needs.plan.outputs.count }} --out part${{ matrix.part }}.json
+      - uses: actions/upload-artifact@v7
+        with:
+          name: part${{ matrix.part }}
+          path: part*.json
+
+  table:
+    needs: run
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part*
+          merge-multiple: true
+      - run: |
+          cat part*.json > results.json
+          python3 learn/run.py table results.json > table.md
+          head -c 60000 table.md >> $GITHUB_STEP_SUMMARY
+          cat table.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: results
+          path: |
+            results.json
+            table.md
