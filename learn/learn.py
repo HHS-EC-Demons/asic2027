@@ -18,7 +18,7 @@ import bits as wire                     # noqa: E402
 import describe                         # noqa: E402
 import levels                           # noqa: E402
 from ends import FLIP, Loose, lengths   # noqa: E402
-from frame import ALL, CRCS, SUMS, TURNED, explain  # noqa: E402
+from frame import ALL, CRCS, SUMS, TURNED, explain, one_answer       # noqa: E402
 from lines import Limit                 # noqa: E402
 from rule import Unknown, columns, counted, number      # noqa: E402
 from sheet import Mistake, Sheet        # noqa: E402
@@ -313,6 +313,9 @@ def ranked(roles, ways):
     tries = [(way, low, *rows, told(way, rows[2]), way.order + n / 4)
              for way in ways for low in (False, True) for n, rows in enumerate(way.rows(low))]
     most = max((t[-2] for t in tries), default=0)
+    if tries:
+        tries = [t for t in tries if one_answer(*t[2:4])]
+        why = None if tries else Unknown("the same request gets more than one answer")
     tries = [((news(*t[2:4]) + 200 * (1 - t[-2] / most)) / (1 + bool(t[3])) + 3 * alike(*t[2:4]), t[-1], *t[:-1]) for t in tries]
     tries.sort(key=lambda t: (round(3 * t[0]), t[1]))   # a right reading needs few bits, since checks and parity follow from others
     least = min((t[0] for t in tries), default=0)
