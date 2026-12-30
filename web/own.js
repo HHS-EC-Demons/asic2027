@@ -6,13 +6,20 @@ const TAPE = 600; // changes after which our chip's tape is full, so a fast sign
 const SLOW = 150e-6; // seconds of a shortest pulse, from here on a signal comes 8 times faster, or our page would take minutes
 const LARGEST = 2e8; // bytes of a file
 const PLAIN = /^(logic|(channel|chan|ch|dio|din|d|a|data|wire|probe|gpio|input|line|pin)?[ _-]?\d+)$/i; // a channel name which says nothing
+const BUS = /(^|[^a-z])(scl|sda|sck|s?clk|clock|data|mosi|miso|copi|cipo|n?cs|n?ss|sd[io]|din|dout|[tr]xd?|d[pm+-]|t(ck|ms|d[io])|sw(dio|clk|d)|can[a-z]?)([^a-z]|$)/i; // one which sounds like a wire of a bus
+
+// up to four channels for our wires, first ones which change, and of more than four those which sound like a bus come first
+export function four(capture) {
+  const some = busy(capture), bus = (c) => BUS.test(capture.names[c]);
+  return (some.length > 4 ? [...some.filter(bus), ...some.filter((c) => !bus(c))] : some).slice(0, 4);
+}
 
 export class Own {
   constructor(selects) {
     Object.assign(this, { selects, capture: null, signal: null, from: -Infinity, now: null });
   }
 
-  // reads a file and gives each wire a channel, first ones which change, or tells what is wrong with this file
+  // reads a file and gives each wire a channel, or tells what is wrong with this file
   async take(file) {
     let capture;
     try {
@@ -22,7 +29,7 @@ export class Own {
       return e instanceof Fault ? e.message : "Our page could not read this file. Save your recording as .csv, then open this one.";
     }
     this.capture = capture;
-    const some = busy(capture);
+    const some = four(capture);
     this.selects.forEach((select, i) => {
       select.replaceChildren(new Option("nothing", ""), ...capture.names.flatMap((name, n) => (name === null ? [] : [new Option(name, n)])));
       select.value = some[i] ?? "";

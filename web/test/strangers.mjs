@@ -3,9 +3,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { assemble } from "../asm.js";
-import { busy, Fault, read } from "../capture.js";
+import { Fault, read } from "../capture.js";
 import { long, roles } from "../nine.js";
-import { Own } from "../own.js";
+import { four, Own } from "../own.js";
 import { hide } from "../run.js";
 
 const SITE = process.env.SITE ?? join(import.meta.dirname, "../../site");
@@ -26,7 +26,8 @@ for (const [n, cells] of rows.slice(1).filter((cells) => cells.length > 1).entri
   try {
     const { buffer, byteOffset, byteLength } = readFileSync(join(folder, cells[path]));
     own.capture = await read(buffer.slice(byteOffset, byteOffset + byteLength));
-    busy(own.capture).slice(0, 4).forEach((c, i) => (own.selects[i].value = String(c)));
+    const wires = four(own.capture), names = wires.map((c) => own.capture.names[c]).join(" ");
+    wires.forEach((c, i) => (own.selects[i].value = String(c)));
     own.turn();
     do {
       const record = own.next(), r = await hide(core, prog, { kind: "own", 0: 0, 1: 1, 2: 2, 3: 3 }, [], () => {}, undefined, record);
@@ -34,7 +35,7 @@ for (const [n, cells] of rows.slice(1).filter((cells) => cells.length > 1).entri
       name = r.name && own.real(r.name);
       own.over(!!name);
     } while (!name && own.from > -Infinity && presses < PRESSES);
-    if (name) said = Object.entries(roles(name)).map(([wire, role]) => `${role} ${own.capture.names[own.selects[wire].value]}`).join(" ");
+    said = name ? Object.entries(roles(name)).map(([wire, role]) => `${role} ${own.capture.names[own.selects[wire].value]}`).join(" ") : `${names} of ${own.capture.names.filter((n) => n !== null).join(" ")}`;
   } catch (e) {
     said = e instanceof Fault ? e.message : e.stack.split("\n").slice(0, 2).join(" ");
     if (!(e instanceof Fault)) console.log(`FAIL ${cells[path]} ${e.stack}`);
