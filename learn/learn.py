@@ -665,7 +665,7 @@ def checked(roles, talk, found, way, asks, says, pairs):
         shift = number(asks[0][count.at:count.at + count.bits], found.low) - v[sheet_count(sheet)][0]
     rows = [g for g, _, _ in framed(roles, way.frames)] if roles.select is not None else chains(way.frames)
     pairs, odd = again(rows, bool(says), ask, say, {id(f): k for p in pairs for k, f in enumerate(p) if f})
-    if len(pairs) < 4:
+    if len(pairs) < 4 or moves(f for p in pairs for f in p) < 0.1 * moves(way.frames):
         raise Unknown("a description does not suit what was heard")
     some = [heard[id(q)][sheet_count(sheet)][0] for q, _ in pairs] if count else []
     if count:                           # more exchanges suit now, so a count may have more values
