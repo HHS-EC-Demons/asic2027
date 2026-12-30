@@ -77,6 +77,25 @@ class Found:
         out.send = [*self.send[:n], Item("place", PLACES), Item("any", self.send[n].bits - PLACES), *self.send[n + 1:]]
         return out
 
+    def wide(self, step):
+        """a copy with free bits in words of 16 bits, as a host then moves few words, None if few bits are free or cuts matter"""
+        kind, _, *more = (self.check or "crc 0").split()
+        if self.odd is not None or kind != "crc" or self.check and ("refin" in more) != self.low:
+            return None
+        used = " ".join(i.src for i in self.reply if i != "check")
+        best, a = (0, 0, 0), 0
+        for b, i in enumerate([*self.send, "check"]):
+            if i == "check" or i.value is not None or "count" in i.times or not (i.name.startswith("any") or i.times) or re.search(rf"\b{i.name}\b", used):
+                best, a = max(best, (sum(x.bits * int(x.times[1:] or 1) for x in self.send[a:b]), a, b)), b + 1
+        bits, a, b = best
+        w = 16 // step * step
+        n, left = divmod(bits, w) if w else (0, 0)
+        if n < 2 or any(i != "check" and i.times for i in self.send[:a] + self.send[b:]):
+            return None
+        out = copy(self)
+        out.send = [*self.send[:a], *[Item("any", left)] * (left > 0), Item("word", w, f"*{n}"), *self.send[b:]]
+        return out
+
     def once(self):
         """a copy with a word of an answer said as repeated once, as our compiler gives such words a thread, None if there is none"""
         fields = [i for i in self.reply if i != "check"]
@@ -89,7 +108,7 @@ class Found:
 
     def forms(self, step):
         """ways to write all this, shortest first"""
-        return [x for x in (self, self.shorter(step), self.sooner(step), self.once()) if x]
+        return [x for x in (self, self.shorter(step), self.wide(step), self.sooner(step), self.once()) if x]
 
     def lines(self):
         out = [f"order   {'low' if self.low else 'high'}"]
