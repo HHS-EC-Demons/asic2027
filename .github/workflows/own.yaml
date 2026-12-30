@@ -11,7 +11,7 @@ on:
     inputs:
       page:
         description: run of web.yaml whose chip and nine.s get used
-        default: "52669354233"
+        default: "52682649235"
 
 concurrency:
   group: own-${{ github.ref }}
@@ -19,7 +19,7 @@ concurrency:
 
 env:
   DUMPS: 0ad13477abc959d37fc9a5acbd23901c371c9c76
-  PAGE: ${{ inputs.page || '52669354233' }}
+  PAGE: ${{ inputs.page || '52682649235' }}
 
 jobs:
   open:
