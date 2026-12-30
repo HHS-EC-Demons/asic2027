@@ -19,7 +19,7 @@ permissions:
 jobs:
   odd:
     runs-on: ubuntu-26.04
-    timeout-minutes: 120
+    timeout-minutes: 340    # an answer without a cause takes hundreds of plays
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
