@@ -94,3 +94,72 @@ fault:  mov h, start
         mov z, 16
         push 0, z
         sync
+
+# takes a number for a read, and a number and both halves for a write, or 0 to clear a fault and 16 to make one
+memory: pull x, 0
+        bset x, 1, read
+        ld y, [LO+6]
+        beq x, 0, clear
+        beq x, 16, spoil
+        pull y, 0
+        pull p, 0
+        beq x, 4, power
+        beq x, 8, bank
+        beq x, 5, address
+        bne x, 13, memory       # nothing else changes
+        ld z, [PLO+1]
+        shr z, 1
+        st y, [z]
+        st p, [z+1]
+        jal q, next
+        jmp memory
+address: st y, [PLO+1]
+        st p, [PHI+1]
+        jmp memory
+power:  and q, p, 0x5000        # each power a host wants is on at once
+        shl q, 1
+        or p, q
+        and y, 0xff0d
+        st y, [LO+6]
+        st p, [HI+6]
+        jmp memory
+bank:   shr y, 5
+        and y, 4
+        st y, [BANK]
+        jmp memory
+
+clear:  and y, 0xff0d
+        mov z, 1
+        jmp flags
+spoil:  or y, 0x80
+        mov z, 4
+flags:  st y, [LO+6]
+        st z, [ACK+1]
+        jmp memory
+
+read:   shr z, x, 2
+        ld y, [BANK]
+        add z, y
+        beq z, 3, fetch
+        ld y, [z+PLO]
+        ld p, [z+PHI]
+        jmp ready
+fetch:  jal q, next
+        shr z, 1
+        ld y, [z]
+        ld p, [z+1]
+ready:  st y, [LO+3]            # any later read of this port and of its last value finds it
+        st y, [LO+7]
+        st y, [LO+11]
+        st y, [LO+15]
+        st y, [LO+14]
+        st p, [HI+3]
+        st p, [HI+7]
+        st p, [HI+11]
+        st p, [HI+15]
+        st p, [HI+14]
+        jmp memory
+next:   ld z, [PLO+1]           # address goes on by 4, z keeps this one
+        add x, z, 4
+        st x, [PLO+1]
+        jr q
