@@ -88,7 +88,7 @@ def with_clock(roles):
            f"rest    {'high' if talk.rest else 'low'}", *talk.numbers(after)]
 
     def tries():
-        for one in (found, found.shorter(1), found.sooner()):
+        for one in (found, found.shorter(1), found.sooner(1)):
             if one:
                 lines = out + [x.format(after=after) for x in one.lines()]
                 yield fitted(lambda high: written(lines, high), found.most)
@@ -554,7 +554,7 @@ def checked(roles, talk, found, way, asks, says, pairs):
 
     best = None
     for finer in (1, 2, 3, 4) if way.code[0].startswith("pulse") else (1,):
-        for one in (found, found.shorter(way.step), found.sooner()):
+        for one in (found, found.shorter(way.step), found.sooner(way.step)):
             if one:
                 out = [ranged(x, min(some), max(some), True) if "count:" in x else x for x in told_by(one, finer)]
                 times = Numbers(roles, pairs, (1 + way.code[0].startswith(("manchester", "biphase"))) / finer)

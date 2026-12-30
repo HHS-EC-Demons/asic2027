@@ -62,11 +62,13 @@ class Found:
         out.send, out.reply = (new + ["check"] * ("check" in old) for new, old in zip(got, (self.send, self.reply)))
         return out
 
-    def sooner(self):
+    def sooner(self, step):
         """a copy whose place ends in front of bits which tell nothing, so our chip has more time to answer, None if there is none"""
         n = next((n for n, i in enumerate(self.send) if i != "check" and i.name == "place"), None)
         kind, _, *more = (self.check or "crc 0").split()
-        if n is None or not self.low or self.send[n].bits <= PLACES or self.odd is not None or kind != "crc" or self.check and "refin" not in more:
+        if step > 1 or n is None or not self.low or self.send[n].bits <= PLACES or self.odd is not None:
+            return None
+        if kind != "crc" or self.check and "refin" not in more:
             return None
         if any(i != "check" and re.match(r"place\b", i.src) for i in self.reply):
             return None
