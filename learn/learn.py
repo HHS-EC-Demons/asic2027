@@ -15,11 +15,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
 from clocked import Clocked, splits     # noqa: E402
 import bits as wire                     # noqa: E402
-import describe                         # noqa: E402
 import levels                           # noqa: E402
 from ends import FLIP, Loose, lengths   # noqa: E402
 from frame import ALL, ALWAYS, CRCS, SUMS, TURNED, explain, one_answer       # noqa: E402
-from lines import Limit                 # noqa: E402
+from ours import answers, limits        # noqa: E402
 from rule import Unknown, columns, counted, number      # noqa: E402
 from sheet import Mistake, Sheet        # noqa: E402
 from tape import windows                # noqa: E402
@@ -100,16 +99,6 @@ def likelier(rank, found, _, late, other, alone, *_more):
     return bits > 0 if abs(bits) > 3 else rank < other
 
 
-def limit(text):
-    """what our compiler cannot do, or nothing"""
-    for role in ("controller", "device"):
-        try:
-            describe.write(text, role)
-        except Limit as e:
-            return str(e)
-    return None
-
-
 def fitted(write, most, times=None):
     """a description which our compiler takes, with fewer words, a later answer or a better clock if it has to be, and what it cannot do
 
@@ -118,7 +107,11 @@ def fitted(write, most, times=None):
     top = None
 
     def why():
-        return limit(write(top)) or ""
+        text = write(top)
+        stop = next(iter(limits(text).values()), "")
+        if not stop and times and times.late and answers(text) > times.last:
+            stop = "a device answers too late"
+        return stop
 
     def tuned():
         """goes back to what was heard step by step, until our compiler takes these times, returns what it still cannot do"""
@@ -126,7 +119,9 @@ def fitted(write, most, times=None):
             stop = why()
             if not stop or not times or stop.startswith("too long"):
                 return stop
-            if "an answer may come" in stop and times.soon < times.first:
+            if "answers too late" in stop:
+                times.late -= 1
+            elif "an answer may come" in stop and times.soon < times.first:
                 times.soon += 1
             elif times.error > times.least:
                 times.error = max(times.least, times.error - 0.2)
