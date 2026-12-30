@@ -232,7 +232,12 @@ class Talk:
         self.programs = [describe.write(scaled(text, clocks[side]), role)[1:]
                          for side, role in ((turned, "controller"), (not turned, "device"))]
         self.one, self.two = both.sides[turned], both.sides[not turned]
-        self.free = not told(s.send, request(s, random.Random(0), 1))   # no word of its host starts an exchange, so our controller goes on alone
+        first = request(s, random.Random(0), 1)
+        self.free = not told(s.send, first)         # no word of its host starts an exchange, so our controller goes on alone
+        # such a controller stops at a full queue, and without a clock wire it gives words of an exchange before its select ends, so
+        # its queue then has room for these words, and select tells where a next exchange begins
+        self.goes_on = self.free and bool(s.select) and s.code != "clock"
+        self.full = ROOM - (1 + len(told(s.reply, reply(s, first, [0] * PLACES))) if self.goes_on else 0)
         self.memory = [rnd.randrange(1 << 16) for _ in range(PLACES)]
         self.wait = 2 * seconds(s) + 10 * self.port.gap
         self.ends = (2 * widest(s) + (s.select[2] if s.select else 0)) / s.rate     # last level changes of an exchange came by then
@@ -248,7 +253,7 @@ class Talk:
         self.two.start()
         self.port.sleep(2 * s.gap / s.rate)         # wires rest before a first frame
         if self.free:
-            self.one.push(1, [99] * ROOM)           # a controller which goes on alone stops after one exchange at a full queue
+            self.one.push(1, [99] * self.full)
         self.one.start()
 
     def request(self, n):
@@ -266,8 +271,8 @@ class Talk:
             self.one.frame([0x40] + [b for w in part for b in w.to_bytes(2, "big")], before=before if last else b"")
         if self.free:
             self.port.sleep(seconds(self.s))
-            self.seen = self.both.b.recorded()      # before a free place in its queue lets our controller go on
-            self.one.drain(1, ROOM)
+            self.seen = self.once(self.both.b.recorded())       # before a free place in its queue lets our controller go on
+            self.one.drain(1, self.full)
         state = (self.one.drain(1, 1, self.wait) or [None])[0]
         got = self.one.drain(1, len(due)) if state == 0 else []
         self.words += len(due) + len(dues)
@@ -288,6 +293,12 @@ class Talk:
         if (heard, got, more) != (dues, due, []):
             return f"sent {dues}, heard {heard}, answer {got} in place of {due}, words left {more}"
         return ""
+
+    def once(self, seen):
+        """changes until a first select has ended, if our controller has begun a next exchange"""
+        i = self.s.wires.index("select") if self.goes_on else 0
+        ends = [k for k, ((_, v), (_, was)) in enumerate(zip(seen[1:], seen), 2) if (v ^ was) >> i & 1]
+        return seen[:ends[1]] if self.goes_on and len(ends) > 1 else seen
 
     def levels(self):
         """what our recorder heard of a last exchange, from its rest before to its rest behind"""
