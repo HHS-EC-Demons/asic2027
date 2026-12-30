@@ -18,7 +18,7 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 | A silent debug port, flash and sensor on eight wires in random order | one program talks to all three and names each wire, `programs/probe.s` |
 | Low speed USB and 10BASE-T Ethernet on chip | a keyboard, a host and a node which answers ping |
 | An SPI flash with answers prepared before a command ends | 11.49 MHz, against 2.84 MHz with one thread |
-| A proof for a run of any length with 4 threads | a copy with rivals never reaches a pin |
+| A proof for any program and a run of any length, with all 14 threads | a copy with rivals never reaches a pin |
 | Our chip written a second time, in Hardcaml | proven equal to our Verilog and to our finished gates, for any input and from any state, `docs/hardcaml.md` |
 | Tiny Tapeout flow and precheck | pass at 60 MHz with 14 threads |
 
