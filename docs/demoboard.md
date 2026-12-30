@@ -50,7 +50,7 @@ We held one wire of our finished gates at 0 or at 1, for each of 39,607 wires, w
 | `names` | 3,358 | 75.96% |
 | `digits` | 1,103 | 77.35% |
 
-So 61,270 of 79,214 come out, and 17,944 would pass a first day, [run 52661292656](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52661292656). Only 1,278 of these still have a name from our source, and 534 of them lie in registers of single threads, spread over all 14, which points at kinds of bursts our checks never play. Healthy gates answered all 59 recordings of these checks as our source does before we counted. A wire which stays at one level is only a model of a broken chip, and slow or joined wires are not in this count.
+So 61,270 of 79,214 come out, and 17,944 would pass a first day, [run 52661292656](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52661292656). Only 1,280 of these still have a name from our source, and 534 of them lie in registers of single threads, spread over all 14, which points at kinds of bursts our checks never play. Healthy gates answered all 59 recordings of these checks as our source does before we counted. A wire which stays at one level is only a model of a broken chip, and slow or joined wires are not in this count.
 
 ## A small copy on a real demo board
 
