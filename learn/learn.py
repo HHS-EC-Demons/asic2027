@@ -123,11 +123,14 @@ def suited(write, heard, times, roles):
     """a description which our compiler takes, with fewer words, a later answer or a better clock if it has to be, and what it cannot do
 
     `write` gives lines for a highest count, `heard` is a lowest and a highest one"""
-    count = re.search(r"count:\d+=\d+\.\.(\d+)", write(None))
-    top = None
+    count = re.search(r"count:\d+=(\d+)\.\.(\d+)", write(None))
+    top = least = None
+
+    def said():
+        return write(top) if least is None else re.sub(r"(count:\d+=)\d+", rf"\g<1>{least}", write(top))
 
     def why():
-        text = write(top)
+        text = said()
         stop = next((x for role, x in limits(text).items() if role in roles), "")
         if not stop and times and times.late and "device" in roles and answers(text) > times.last:
             stop = "a device answers too late"
@@ -139,7 +142,7 @@ def suited(write, heard, times, roles):
         """goes back to what was heard step by step, until our compiler takes these times, returns what it still cannot do"""
         while True:
             stop = why()
-            if not stop or not times or stop.startswith("too long"):
+            if not stop or not times or stop.startswith("too long") or "behind" in stop:
                 return stop
             if "answers too late" in stop:
                 times.late -= 1
@@ -156,16 +159,33 @@ def suited(write, heard, times, roles):
             else:
                 return stop
 
-    stop = tuned()
-    if stop and count:
-        low, high = heard[1], int(count[1])
-        top = low
+    first, best = times and dict(vars(times)), None
+    for least in (None, heard[0]) if count and int(count[1]) < heard[0] else (None,):     # our compiler may take more words if a frame without any never comes
+        if times:
+            vars(times).update(first)
+        top = None
         stop = tuned()
-        while not stop and high - low > max(1, low // 8):   # long frames take our compiler long
-            top = (low + high) // 2
-            low, high = (low, top) if why() else (top, high)
-        top = low
-    return write(top), stop
+        if stop and count:
+            low, high = heard[1], int(count[2])
+            top = low
+            stop = tuned()
+            while not stop and high - low > max(1, low // 8):   # long frames take our compiler long
+                top, before = (low + high) // 2, times and dict(vars(times))
+                if tuned():
+                    high = top
+                    if times:
+                        vars(times).update(before)
+                else:
+                    low = top
+            top = low
+        rank = bool(stop), -highest(said())
+        if best is None or rank < best[0]:
+            best = rank, said(), stop, times and dict(vars(times))
+        if not stop and top is None:
+            break
+    if times:
+        vars(times).update(best[3])
+    return best[1:3]
 
 
 def first_taken(tries, wish=0):
