@@ -490,9 +490,11 @@ def ranked(roles, ways):
             if not twice(good[kind], (way, low), level) if kind in good else good and few > min(firsts) + 1:
                 continue
             if level == TURNED:
-                if len(asks) < 12 or lost > 0.5 or slow[kind, bool(says)] == (12 if says else 4):
+                one = kind, bool(says)
+                if len(asks) < 12 or lost > 0.5 or slow[one] == (16 if says else 10) or slow[id(way), low] == 4:
                     continue
-                slow[kind, bool(says)] += 1
+                slow[one] += 1
+                slow[id(way), low] += 1
             same, frames = (way.code[0], way.lead, way.stuff, low), frozenset(zip(asks, says or asks))
             if any(k == same and frames <= f for k, f in before):       # fewer frames tell no more
                 continue
