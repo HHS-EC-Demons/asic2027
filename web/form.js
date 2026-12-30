@@ -11,19 +11,20 @@ export const SCREEN = { x: 10.2, z: 0, w: 6.4, d: 2.9, low: 0.35, high: 1.15 }; 
 export const TURNED = { ...SCREEN, x: 8.45, w: 2.9, d: 6.4 }; // same screen, turned for a tall window
 export const GLASS = [6, 2.25]; // its glass in units, style.css has 100 pixels for each unit there
 
-// large keys along our board's front edge, four in a row or two by two
+// large keys along our board's front edge, each row says how wide its keys are, and our first one leads to our chip and is our largest
 export const LINKS = {
-  wide: { x: 0.38, z: 8.3, w: 2.4, d: 1.7, across: 4 },
-  tall: { x: 0.38, z: 8.15, w: 3.6, d: 1.5, across: 2 },
+  wide: { x: 0.38, z: 8.3, d: 1.7, rows: [[3.4, 2.1, 2.1, 2.1]] },
+  tall: { x: 0.38, z: 8.15, d: 1.5, rows: [[7.4], [2.34, 2.34, 2.32]] },
 };
 // one key on a second board right of ours, which holds a real test of our chip
-export const PROOF = { x: 29, wide: { x: 34.6, z: 2.85, w: 4, d: 1.3, across: 1 }, tall: { x: 28.55, z: 7.1, w: 5.9, d: 1.25, across: 1 } };
+export const PROOF = { x: 29, wide: { x: 34.6, z: 2.85, d: 1.3, rows: [[4]] }, tall: { x: 28.55, z: 7.1, d: 1.25, rows: [[5.9]] } };
 export const GAP = 0.2, HIGH = 0.36; // between two of these, and how high one stands
 
-// middle of each key
-export function places({ x, z, w, d, across }, n) {
-  const down = Math.ceil(n / across);
-  return Array.from({ length: n }, (_, i) => [x + (i % across - (across - 1) / 2) * (w + GAP), z + (Math.floor(i / across) - (down - 1) / 2) * (d + GAP)]);
+const long = (row) => row.reduce((sum, w) => sum + w + GAP, -GAP);
+
+// middle of each key and how wide it is
+export function places({ x, z, d, rows }) {
+  return rows.flatMap((row, k) => row.map((w, i) => [x - long(row) / 2 + long([...row.slice(0, i), w]) - w / 2, z + (k - (rows.length - 1) / 2) * (d + GAP), w]));
 }
 
 // corners of a sheet of w by h over a thing which leans towards us, clockwise from its top left one
@@ -58,8 +59,11 @@ export function print(text, view, tall, size) {
 }
 
 export function link(nav, view, tall, size, all = LINKS) {
-  const { x, z, w, d, across } = all[tall ? "tall" : "wide"], down = Math.ceil(nav.children.length / across);
-  const [wide, deep] = [across * (w + GAP) - GAP, down * (d + GAP) - GAP];
-  nav.style.grid = `repeat(${down}, ${d * 100}px) / repeat(${across}, ${w * 100}px)`; // each link is as large as its key
+  const how = all[tall ? "tall" : "wide"], { x, z, d, rows } = how, [wide, deep] = [long(rows[0]), rows.length * (d + GAP) - GAP];
+  if (nav.how !== how) {
+    nav.how = how;
+    nav.style.width = `${wide * 100}px`;
+    places(how).forEach(([, , w], i) => Object.assign(nav.children[i].style, { width: `${w * 100}px`, height: `${d * 100}px` })); // each link is as large as its key
+  }
   lay(nav, [wide * 100, deep * 100], [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([right, near]) => [x + right * wide / 2, HIGH, z + near * deep / 2]).map(seen(view, size)));
 }
