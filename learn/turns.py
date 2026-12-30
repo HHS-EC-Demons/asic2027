@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """tells which frame is a request and which one is its answer"""
 
+from bisect import bisect_right
 from math import comb
 
 from rule import Unknown
@@ -243,10 +244,11 @@ class Numbers:
                 raise Unknown("a select wire never frames a whole exchange")
             lead, lag = (max(0, int(middle(x) + 0.7)) for x in (leads, lags))       # half a bit more is no harm
             self.select = [f"select  {'high' if roles.active else 'low'} {lead} {lag}"]
-        row = sorted(asks, key=lambda f: (f.window.start, f.start))
-        rests = [(starts[id(b)] - ends[id(a)]) / ask for a, b in zip(row, row[1:]) if a.window is b.window]
-        if not rests and roles.select is None:
-            rests = [(f.after - f.end) / ask for f in (says or asks) if f.after < f.window.end]
+        rests, wires = [], roles.data if roles.select is None else [roles.select]
+        for q, _ in pairs:              # until a next exchange starts, maybe one we did not hear as a whole
+            end = ends[id(q)]
+            later = [c for d in wires for c, _ in q.window.wires[d][bisect_right(q.window.wires[d], (end + 0.3 * ask, 1)):][:1]]
+            rests += [(min(later) - end) / ask] if later else []
         self.gap = quiet(rests)
         self.soon = self.first = self.late = self.last = None
         if says:                        # an answer may come earlier and later than any we heard
