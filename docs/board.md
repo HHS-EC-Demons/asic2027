@@ -141,6 +141,7 @@ python3 bench_basys3.pyz --find
 | `linux-1wire` | Linux driver `w1_therm` reads 21.5 degrees from `ds18b20` | not simulated | 28-0000b4c5d6e7, 21.5 degrees 3 times, 0 pulses of at most 50 ns had no effect |
 | `linux-dht` | Linux driver `dht11` reads 21.5 degrees from `dht22_sensor` | not simulated | 21.5 degrees, 45.3 percent |
 | `lottery` | `nine` gives same answers as in simulation for [thousands of hidden devices](#hidden-devices-on-a-real-fpga) | 27 of 27 answers equal | failed, 8,258 of 8,640 answers equal, 7,707 right, 930 without a name, 3 wrong, 1,497 a minute, real pins 00/00 |
+| `lottery-inside` | same devices with all four wires inside this FPGA, where no pad adds a delay | in simulation 27 of 27 equal | newer than this run |
 | `pair` | two of our chips inside one FPGA speak [1,000 protocols of a lottery](#two-of-our-chips-in-one-fpga) with each other | needs another bitstream | newer than this run |
 
 A check without its part is skipped. So `phy` needs an Arty, `ps2` a Basys 3, `usb` one of both, `i2c`, `eeprom`, `capture`, `linux-eeprom`, `linux-1wire` and `linux-dht` a Raspberry Pi on our wires, and `spi`, `flash-copy`, `jtag`, `listen` and `swd` an Arty at ps1.
