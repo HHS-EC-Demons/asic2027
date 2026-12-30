@@ -30,6 +30,7 @@ import zipfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import bench  # noqa: E402
 import checks  # noqa: E402
+import drivers  # noqa: E402
 import line  # noqa: E402
 import look  # noqa: E402
 import lottery  # noqa: E402
@@ -605,6 +606,7 @@ def main():
         words(where)
         one_bus(where)
         two_pins(where)
+        drivers.play()
         stub(where, "gpiodetect", "echo 'gpiochip0 [pinctrl-rp1] (54 lines)'")
         stub(where, "openFPGALoader", "echo 'ir: 1 isc_done 1 isc_ena 0 init 1 done 1'")
         ends(where, pack, commit)
