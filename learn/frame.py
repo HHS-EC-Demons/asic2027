@@ -237,6 +237,8 @@ def explain(asks, says, low, step=1, ones=0, words=True, level=0, room=None, bef
 
 def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare):
     """one description of all frames, with a check of `size` bits if parity bits tell how long it is"""
+    if any(s and s.each > WIDE for s in (ask, say)):
+        raise Unknown(f"a repeated word has more than {WIDE} bits")
     tries, why = [], None
 
     def attempt(check, sides, more=0):
