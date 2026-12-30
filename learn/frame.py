@@ -148,6 +148,10 @@ def crc_for(ask, say, step, ones, sizes):
     return None
 
 
+def total(rows):
+    return sum(map(len, rows))
+
+
 def moving(count, asks):
     """columns of a count"""
     return set(columns([q[count.at:count.at + count.bits] for q in asks], count.bits)) if count else set()
@@ -320,7 +324,8 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
                     if n == 60:
                         break
                     try:
-                        found = whole(*sides, low, step, 0 if odd is not None else ones, odd, tail - 1 if odd is not None else None, level, room, left, spare)
+                        fits = room and room * sum(total(s.rows) for s in sides[:2] if s) / sum(map(total, filter(None, rows)))
+                        found = whole(*sides, low, step, 0 if odd is not None else ones, odd, tail - 1 if odd is not None else None, level, fits, left, spare)
                     except Unknown as e:
                         why = why or e
                         continue
