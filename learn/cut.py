@@ -81,7 +81,8 @@ class Cuts:
         self.unit = k if weights else step
         for j in range(1, side.head):
             if self.still[j] != self.still[j - 1]:
-                self.at.add(j)
+                if side.may is None or j in side.may:
+                    self.at.add(j)
             elif weights and not self.still[j]:
                 x, y = weights[j - 1], weights[j]
                 if (y != (x + 1) % k) if low else (x != (y + 1) % k):
