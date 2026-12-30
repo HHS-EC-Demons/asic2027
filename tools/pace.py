@@ -74,3 +74,91 @@ def value(s, regs):
     if a is None or b is None or s.op > 7:
         return None
     return [None, a + b, a - b, a & b, a | b, a ^ b, a << (b & 15), a >> (b & 15)][s.op] & 0xFFFF
+
+
+class Pace:
+    """longest paths of a program where a thread gets a turn every so many clocks
+
+    A source is an event, as a pair of its kind and its instruction. A state is an address, a stream which runs meanwhile, and
+    what is known of registers and of saved return addresses. A bound is a number of clocks, and a set of what may add to it.
+    Clocks count from when an event was due, as our chip counts, or beside an outside clock with this period, from when it came."""
+
+    def __init__(self, prog, turn=BUSY, starts=(0,), period=None):
+        self.prog, self.code, self.period = prog, [Step(w) for w in prog.code], period
+        self.turn, self.lead = turn, 3 if turn > 3 else 2
+        self.fork, self.born = (10, 14) if turn <= 3 else (26 + turn, 30 + turn)
+        self.guesses = any(s.kind == 3 and s.op == 1 for s in self.code)
+        self.links = {s.a for s in self.code if s.kind == 3 and s.op == 8} | {H}
+        self.saved = sorted({s.place for s in self.code if s.op == 11 and s.place and s.into in self.links})
+        self.kept = collections.defaultdict(set)        # code addresses in each word of memory
+        self.bursts, self.words, self.notes = {}, {}, set()
+        self.seen, self.wide = collections.defaultdict(set), collections.defaultdict(set)
+        self.bound, self.raised, self.users = {}, collections.Counter(), collections.defaultdict(set)
+        self.todo = collections.OrderedDict()
+        for pc in starts:
+            self.event(("start", pc), pc, None, {X: 0, MODE: 0, GUARD: 0}, (), ON_TIME)
+        while self.todo:
+            self.now, _ = self.todo.popitem()
+            self.follow(*self.now)
+
+    def line(self, pc):
+        return self.prog.lines[pc][0]
+
+    def state(self, pc, stream, regs, mem):
+        """a place with values of registers, and a register with too many of these counts as unknown"""
+        mem = dict(mem)
+        key, vals = (pc, stream), tuple(regs.get(r) for r in KEPT) + tuple(mem.get(p) for p in self.saved)
+        wide, seen = self.wide[key], self.seen[key]
+        vals = tuple(None if i in wide else v for i, v in enumerate(vals))
+        if vals not in seen and len(seen) >= MOST:
+            # a way back stays known as long as anything else can go
+            most = {i: len({v[i] for v in seen}) for i in range(len(vals))}
+            wide.add(max(most, key=lambda i: (most[i] > 1 and i < len(KEPT) and KEPT[i] not in self.links, most[i])))
+            seen.clear()
+            vals = tuple(None if i in wide else v for i, v in enumerate(vals))
+        seen.add(vals)
+        return pc, stream, vals
+
+    def parts(self, vals):
+        return dict(zip(KEPT, vals)), tuple(zip(self.saved, vals[len(KEPT):]))
+
+    def raise_to(self, key, clocks, more):
+        """keeps a largest bound, and works through all which used an older one again"""
+        was, why = self.bound.get(key, (-1, NONE))
+        if clocks <= was and more <= why:
+            return False
+        self.raised[key] += clocks > was
+        if self.raised[key] > RAISES or clocks > ENDLESS:
+            clocks, more = was, more | {"lateness which adds up"}
+            if more <= why:
+                return False
+        self.bound[key] = max(was, clocks), why | more
+        for user in self.users[key]:
+            self.todo[user] = None
+        return True
+
+    def look(self, key):
+        self.users[key].add(self.now)
+        return self.bound.get(key, ON_TIME)
+
+    def event(self, src, pc, stream, regs, mem, bound):
+        """paths start here, this many clocks after an event"""
+        if pc < len(self.code):
+            state = self.state(pc, stream, regs, mem)
+            if self.raise_to((src, state), *bound):
+                self.todo[src, state] = None
+
+    def targets(self, v):
+        """code addresses a register may hold"""
+        if isinstance(v, tuple):                        # loaded from a word of memory
+            self.users[v].add(self.now)
+            return sorted(self.kept[v])
+        return [] if v is None else [v]
+
+    def handler(self, state):
+        """where a failed claim leads"""
+        pc, stream, vals = state
+        regs, mem = self.parts(vals)
+        ways = self.targets(regs[H])
+        if not ways:
+            self.notes.add(f"a claim near line {self.line(pc)} may fail while no handler is known, so paths behind it are missing")
