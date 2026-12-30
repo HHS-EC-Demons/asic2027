@@ -252,7 +252,8 @@ def crc_of_few(some, sizes=range(16, 2, -1)):
     k = g.bit_length() - 1
     if k > 2 and (k in fit or k > max(sizes)):
         g = g if k in fit else part(g, fit)
-        return Crc(g, False) if g else None
+        if g:
+            return Crc(g, False)
     for k in fit:
         g = generator(*[[r[:-k] + turn(r[-k:]) for r in rows] for rows in some])
         g = g if g.bit_length() - 1 == k else part(g, [k]) if g.bit_length() - 1 > max(sizes) else None
