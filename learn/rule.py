@@ -257,7 +257,7 @@ class Link:
         self.two, self.spare = False, 0                 # may this be two numbers, and how many bits at its high end are copies
 
 
-def links(ask, say, low):
+def links(ask, say):
     """copies in a head of an answer, returns these and places nobody explains"""
     n = len(ask.rows)
     every = (1 << n) - 1
@@ -450,7 +450,7 @@ def hopeless(ask, say, low):
         return False
     say.check, end = 16, say.base - 48
     try:
-        look, dark, _ = links(ask, say, low)
+        look, dark, _ = links(ask, say)
         dark = [i for i in added(ask, say, low, look, dark, set()) if i < end]
     finally:
         say.check = 0

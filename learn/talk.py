@@ -71,25 +71,25 @@ class Side:
         """what a device says to these values"""
         sent = {f.name: f for f in self.s.send if f.name}
 
-        def term(t, f, i, half):
+        def term(t, f, i):
             if not isinstance(t, tuple):
                 return t
             if t[0] == "field":
                 x = v[t[1]]
                 return x[i if sent[t[1]].times else 0]
             each = 2 if f.bits > 16 else 1
-            place = total(t[1], f, 0, 0) + i * each
+            place = total(t[1], f, 0) + i * each
             m = self.memory
             return m[place & 63] | m[place + 1 & 63] << 16 if each == 2 else m[place & 63]
 
-        def total(expr, f, i, half):
+        def total(expr, f, i):
             out = 0
             for op, t in expr:
-                x = term(t, f, i, half)
+                x = term(t, f, i)
                 out = out + x if op == "+" else out - x if op == "-" else out ^ x
             return out
 
-        return {f.name: [total(f.expr, f, i, 0) & f.mask for i in range(self.times(f, v))]
+        return {f.name: [total(f.expr, f, i) & f.mask for i in range(self.times(f, v))]
                 for f in self.s.reply if f.name}
 
     def words(self, fields, v):

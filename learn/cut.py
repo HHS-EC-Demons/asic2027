@@ -240,12 +240,12 @@ class Plan:
             names[a, b] = item.name
             ask.append(item)
         if self.ask.each:
-            ask.append(Item("word", self.ask.each, self.times(self.ask)))
+            ask.append(Item("word", self.ask.each, self.times()))
         if not self.say:
             return ask, []
         return ask, self.answers(names, fixed)
 
-    def times(self, side, more=0):
+    def times(self, more=0):
         if not self.count:
             return f"*{more}"
         return f"*count{more + self.count.add:+d}" if more + self.count.add else "*count"
@@ -279,11 +279,11 @@ class Plan:
             say.append(Item(one, b - a, src=src, span=(a, b)))
         if self.say.each:
             if whole:
-                say.append(Item("got", r.bits, self.times(self.say, r.times), src="memory[place]"))
+                say.append(Item("got", r.bits, self.times(r.times), src="memory[place]"))
             else:
                 kind, x = self.echo
                 src = "word" + (f"{'^' if kind == 'xor' else '+'}{x}" if x else "")
-                say.append(Item("word", self.say.each, self.times(self.say), src=src))
+                say.append(Item("word", self.say.each, self.times(), src=src))
         return say
 
 
@@ -348,7 +348,7 @@ def packed(send, reply, low, step, k):
     a sum cuts each field into pieces of k bits, 0 if no check depends on this"""
     best, names, said = None, [i.name for i in send], [asked(i) for i in reply]
     if any(i.times for i in send):
-        return joined(send, reply, names, said)
+        return joined(send, reply, said)
     ends, runs = [0], []
     for n, i in enumerate(send):
         ends.append(ends[-1] + i.bits)
@@ -376,7 +376,7 @@ def packed(send, reply, low, step, k):
     return [*send[:first], Item("word", w, times), *send[last:]], [*reply[:at[0]], word, *reply[at[-1] + 1:]] if at else reply
 
 
-def joined(send, reply, names, said):
+def joined(send, reply, said):
     """a field in front of repeated words which is one of these"""
     n = next(j for j, i in enumerate(send) if i.times)
     word, one = send[n], send[n - 1]

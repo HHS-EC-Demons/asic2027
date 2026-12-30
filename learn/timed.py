@@ -8,7 +8,6 @@ from functools import cached_property
 
 from rule import Unknown
 
-CLK = 60e6
 STRAY = 0.32            # an edge may stand so many units away from its place, two of them stray and a clock is off
 LONGEST = 20            # units of a longest character with its stop bits
 
@@ -233,7 +232,7 @@ def marked(talk, u, part_of):
             if "?" in bits:
                 broken += 1
                 continue
-            a, b, c = last = part[-1]
+            a, b, c = part[-1]
             far += (c or w.end) - b > longest * u
             plain += bool(c) and any(like(a, b, c, k) for k in kinds)
             ends[round((b - a) / u)] += 1
@@ -271,7 +270,7 @@ def marked(talk, u, part_of):
         if not got or got[2] > 2 * STRAY:
             continue
         if lead:
-            leads.append(((part[0][0] - start) / got[1], (row_mark(part, start, w, d)) / got[1]))
+            leads.append(((part[0][0] - start) / got[1], row_mark(start, w, d) / got[1]))
         out.append(Frame(d, w, start, got[1], round((got[0] - start) / got[1]) + at, bits, 0, after))
     if len(out) < 0.8 * len(frames):
         return None
@@ -289,7 +288,7 @@ def marked(talk, u, part_of):
     return [f"pulse {a} {b} {c} {d}{tail}", *head], [f"pulse {c} {d} {a} {b}{tail}", *head], out
 
 
-def row_mark(part, start, window, wire):
+def row_mark(start, window, wire):
     """clocks of a first mark"""
     return next(t for t, _ in window.wires[wire] if t > start) - start
 

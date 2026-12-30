@@ -10,7 +10,7 @@ from math import log2
 
 from checks import Crc, Sums, crc_of, crc_of_few, divisor, lefts, rest, starts, sums_of
 from cut import Item, Plan, Range, cut_anew, grouped, packed, settle
-from rule import ORPHAN, PLACES, WIDE, Side, Unknown, Words, added, columns, counted, even, hopeless, links, number, parted, recalled, tails, unparity
+from rule import ORPHAN, PLACES, WIDE, Side, Unknown, Words, added, columns, counted, even, hopeless, links, number, recalled, tails, unparity
 import turned
 
 
@@ -737,7 +737,7 @@ def line(check, init, low):
 
 def answered(ask, say, low, step, span, apart=False):
     """how an answer follows from its request"""
-    look, dark, _ = links(ask, say, low)
+    look, dark, _ = links(ask, say)
     solid = set(range(span.a, span.b)) if span else set()
     dark = added(ask, say, low, look, dark, solid, apart, step) if dark else []
     echo = None
