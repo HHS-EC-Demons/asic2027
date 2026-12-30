@@ -95,6 +95,19 @@ A guess made late has already missed its data. So a recorder stores each change 
 
 Tape time stops while a listener computes and speeds up again until play reaches real time. A program can therefore test 124 guesses in 11 rounds, as `programs/identify.s` does, or 256 in 23 rounds, as `programs/nine.s` does, then decode from a first recorded byte.
 
+## What guessing costs
+
+`bench/cost.py` takes tape, rivals and claims out of our source one after another, and Tiny Tapeout's own tools lay out each chip up to timing after wiring, always with 14 threads.
+
+| Chip | Cells | Area of cells | Share of our chip | Highest clock, slow silicon |
+|---|---|---|---|---|
+| our chip | 40,096 | 652,202 um2 | 100.0% | 63.1 MHz |
+| no tape | 37,986 | 623,333 um2 | 95.6% | 61.2 MHz |
+| no tape and no rivals | 34,845 | 580,757 um2 | 89.0% | 65.1 MHz |
+| no tape, no rivals and no claims | 31,084 | 520,651 um2 | 79.8% | 66.0 MHz |
+
+So guessing takes 20.2 percent of our cells' area. Our tape also has a memory of 512 words, which is no part of this area, while a last chip here still copies threads by `spawn`. All 4 chips send and hear a UART in [this run](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52715369312), which GitHub marks as failed only because a last step of ours counted lines of a result file in place of tests.
+
 ## Sizes
 
 | Part | Size |

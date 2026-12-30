@@ -367,3 +367,8 @@ architecture.md,"| 14, after our last repairs | 40,096 | 652,202 um2 | 68.1% | 6
 architecture.md,"| 14, after our last repairs | 40,096 | 652,202 um2 | 68.1% | 63.1 MHz |",52412428710,^gds$,find,^([\d.]+)\s+design__instance__utilization$,100
 architecture.md,"| 14, after our last repairs | 40,096 | 652,202 um2 | 68.1% | 63.1 MHz |",52412428710,^gds$,find,^([\d.]+)\s+timing__clock__fmax__corner:nom_slow_1p08V_125C$,
 catalogue.md,All 48 also pass on our finished gates,52624485374,\(test_catalogue\),sum,\*\* TESTS=\d+ PASS=(\d+) FAIL=\d+,
+architecture.md,"| our chip | 40,096 | 652,202 um2 | 100.0% | 63.1 MHz |",52715369312,^table$,find,"^\| our chip \| ([\d,]+) \| ([\d,]+) um2 \| ([\d.]+)% \| ([\d.]+) MHz \|",
+architecture.md,"| no tape | 37,986 | 623,333 um2 | 95.6% | 61.2 MHz |",52715369312,^table$,find,"^\| no tape \| ([\d,]+) \| ([\d,]+) um2 \| ([\d.]+)% \| ([\d.]+) MHz \|",
+architecture.md,"| no tape and no rivals | 34,845 | 580,757 um2 | 89.0% | 65.1 MHz |",52715369312,^table$,find,"^\| no tape and no rivals \| ([\d,]+) \| ([\d,]+) um2 \| ([\d.]+)% \| ([\d.]+) MHz \|",
+architecture.md,"| no tape, no rivals and no claims | 31,084 | 520,651 um2 | 79.8% | 66.0 MHz |",52715369312,^table$,find,"^\| no tape, no rivals and no claims \| ([\d,]+) \| ([\d,]+) um2 \| ([\d.]+)% \| ([\d.]+) MHz \|",
+architecture.md,All 4 chips send and hear a UART,52715369312,^works,count,TESTS=2 PASS=2 FAIL=0,
