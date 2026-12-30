@@ -56,7 +56,8 @@ struct Play {
       } else if (f.fixed) {
         v[f.name] = {f.value};
       } else if (is_count(s, f.name)) {
-        v[f.name] = {turn == 0 ? f.low : turn == 1 ? f.high : f.low + rnd.below(f.high - f.low + 1)};
+        // fewest, most, then fewest again, since a program may still be busy with a longest frame
+        v[f.name] = {turn == 1 ? f.high : turn < 3 ? f.low : f.low + rnd.below(f.high - f.low + 1)};
       } else {
         v[f.name] = {f.high - f.low == ~0u ? rnd.next() : f.low + rnd.below(f.high - f.low + 1)};
       }

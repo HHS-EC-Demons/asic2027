@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """turns a finished bitstream back into a circuit, so our checks run on what a board really gets
 
-usage readback.py database part board.bit board.xdc pads.h out.v
+usage readback.py database part board.bit board.xdc pads.h out.v top
 
 every bit is looked up in prjxray's database, wires are followed from tile to tile, and a simulator gets
 tables, flip-flops and memories exactly as these bits set them, with no help from a netlist or a placer
@@ -292,6 +292,7 @@ class Circuit:
         self.f, self.db, self.pads, self.ports = fabric, fabric.db, pads, ports
         self.text, self.late, self.flops, self.wires, self.made = [], [], {}, {}, {}
         self.halves, self.todo, self.used, self.gives, self.faults = [], [], set(), {}, []
+        self.second = set()         # tiles which make a clock for a second copy of our chip
         self.count = dict.fromkeys(("tables", "carry bits", "flip-flops", "half memories"), 0)
 
     def tried(self, work, *args):
@@ -430,7 +431,7 @@ class Circuit:
             need(isinstance(src, tuple), "a clock pin has", src)
             tile, key, kind, pin = src
             if pin in ("CLKOUT0", "CLKOUT1"):
-                return "clk" if pin == "CLKOUT0" else "clk50"
+                return "clkb" if tile in self.second else "clk" if pin == "CLKOUT0" else "clk50"
             if kind.startswith("IOB33"):
                 return self.ports[tile, key]
             if kind in ("BUFHCE", "BUFGCTRL"):
@@ -572,7 +573,7 @@ class Circuit:
         for tile, half, name, bit in sorted(self.used):
             if bit >= self.gives.get((tile, half, name), 16):       # none are known where a fault came first
                 self.faults.append(f"{name}{bit} of {tile} {half} is no part of its words")
-        lines = ["`default_nettype none", f"module {top} (", "  input wire clk, clk50, locked,",
+        lines = ["`default_nettype none", f"module {top} (", f"  input wire clk, clk50, locked,{' clkb,' * bool(self.second)}",
                  f"  input wire [{WIDE - 1}:0] pad_in, output wire [{WIDE - 1}:0] pad_out, pad_t);", *self.text]
         for (clock, edge, enable, reset, sync), flops in self.flops.items():
             when = f"{edge}edge {clock}" + ("" if sync or reset == "1'b0" else f" or posedge {reset}")
@@ -615,7 +616,7 @@ def divide(on, name):
 
 
 def main():
-    root, part, bit, xdc, header, target = sys.argv[1:]
+    root, part, bit, xdc, header, target, top = sys.argv[1:]
     db = Database(root, part)
     fabric = Fabric(db, frames(bit, db.part))
     print(sum(len(v) for v in fabric.pips.values()), "switched wires")
@@ -639,14 +640,17 @@ def main():
     if "STARTUP.USRCCLKO_CONNECTED" not in fabric.on.get(start[0], ()):
         circuit.faults.append("flash clock is not joined")
     outputs[number["flash_clk"]] = [(*start, p) for p in ("USRCCLKO", "USRCCLKTS")]
+    makers = {}
     for tile, on in fabric.on.items():
         if "UPPER_T" in tile and any(f.startswith("PLLE2_ADV.") for f in on):
             n = [divide(on, k) for k in ("CLKFBOUT", "DIVCLK", "CLKOUT0", "CLKOUT1")]
             key = next(k for k in db.kind(db.grid[tile]["type"])[1] if k.startswith("PLLE2"))
             port = circuit.tried(lambda: circuit.clock(circuit.pin(tile, key, "CLKIN1")))
-            print(f"clock is {round(1e6 / periods.get(port, 1e6) * n[0] / n[1] / n[2])} khz, from {port} by", *n, tile)
+            makers[tile] = round(1e6 / periods.get(port, 1e6) * n[0] / n[1] / n[2])
+            print(f"clock is {makers[tile]} khz, from {port} by", *n, tile)
+    circuit.second.update(sorted(makers, key=makers.get)[:-1])      # a slower one
     sys.setrecursionlimit(100000)       # a carry chain leads through many cells
-    text = circuit.build(os.path.basename(xdc).split(".")[0], outputs)
+    text = circuit.build(top, outputs)
     with open(target, "w") as f:
         f.write(text)
     print(", ".join(f"{n} {k}" for k, n in circuit.count.items()), "of our bitstream make this circuit")

@@ -11,7 +11,9 @@
 <meta property="og:image" content="https://asic2027.netlify.app/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#04120b">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8'%3E%3Crect width='8' height='8' rx='1.5' fill='%231c7a45'/%3E%3Crect x='2' y='2' width='4' height='4' fill='%23ffb43a'/%3E%3C/svg%3E">
+<link rel="icon" href="icon.png" sizes="96x96">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="touch.png">
 <link rel="preload" href="fonts/saira.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="night-wide.webp" as="image" media="not all and (max-aspect-ratio: 17/20)" fetchpriority="high">
 <link rel="preload" href="night-tall.webp" as="image" media="(max-aspect-ratio: 17/20)" fetchpriority="high">
@@ -37,6 +39,7 @@
   <section>
     <h1 id="ask">Draw a number</h1>
     <h2>High school students designed this computer chip</h2>
+    <a id="lid" href="chip/" tabindex="-1" aria-hidden="true" draggable="false"></a>
     <form id="send" aria-labelledby="ask">
       <canvas id="pad" role="application" aria-label="Drawing pad, draw with a pointer or press a digit key" tabindex="0"></canvas>
       <button type="button">Clear</button>

@@ -101,3 +101,18 @@ async def ps2_device(dut):
     await h.stop()
     assert await h.receive() == 0xAA
     assert not b.clashes and (await c.status())["late"] == 0
+
+
+@cocotb.test()
+async def ps2_device_late_host(dut):
+    """some hosts move data soon after a rise of clock, one on opencores.org 4 us after"""
+    c = await fresh(dut)
+    b = Board(c)
+    h = ps2.Host(b)
+    cocotb.start_soon(b.run())
+    await c.run("ps2_device")
+    for byte, late in ((0x22, 4.4), (0xED, 4.4), (0xA5, 0.2), (0x5B, 20)):
+        assert await h.send(byte, late=late)
+        assert await c.drain(1, 1) == [byte]
+        await Timer(60, "us")
+    assert not b.clashes and (await c.status())["late"] == 0

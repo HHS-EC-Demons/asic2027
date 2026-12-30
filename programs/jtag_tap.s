@@ -1,10 +1,11 @@
 # jtag target with a 4 bit instruction register, tms uio0, tdi uio1, tdo uio2, tck uio3
-# IDCODE 2, DATA 8 for a 32 bit register at words 0 and 1, any other is bypass
+# IDCODE 2, DATA 8 for a 32 bit register at words REG and REG+1, any other is bypass
 # each tap state is a place in this program, where tms low falls through and tms high goes to h
-# word 2 becomes nonzero after an update of DATA
+# word REG+2 becomes nonzero after an update of DATA
 .equ ID_LOW 0x9477
 .equ ID_HIGH 0x4ba0
-.word 0 0 0 0
+.equ REG 0
+.word REG 0 0 0
 
         wire in=uio0 ck=uio3 out=net0
         spawn echo
@@ -23,8 +24,8 @@ seldr:  mov h, selir
 idcode: mov y, ID_LOW
         mov z, ID_HIGH
         jmp capdr
-data:   ld y, [0]
-        ld z, [1]
+data:   ld y, [REG]
+        ld z, [REG+1]
 capdr:  mov h, ex1dr
         do 1 { rise: is0 }
 shdr:   mov h, ex1dr
@@ -56,9 +57,9 @@ ex2dr:  mov h, upddr
         jmp shdr
 upddr:  ld x, [my]
         bne x, data, leave
-        st y, [0]
-        st z, [1]
-        st x, [2]
+        st y, [REG]
+        st z, [REG+1]
+        st x, [REG+2]
 leave:  mov h, seldr
         do 1 { rise: is0 }
         jmp idle

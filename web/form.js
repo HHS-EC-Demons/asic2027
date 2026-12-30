@@ -19,6 +19,7 @@ export const LINKS = {
 // one key on a second board right of ours, which holds a real test of our chip
 export const PROOF = { x: 29, wide: { x: 34.6, z: 2.85, d: 1.3, rows: [[4]] }, tall: { x: 28.55, z: 7.1, d: 1.25, rows: [[5.9]] } };
 export const GAP = 0.2, HIGH = 0.36; // between two of these, and how high one stands
+export const CHIP = 6.9; // our chip from leg to leg, in our board's middle
 
 const long = (row) => row.reduce((sum, w) => sum + w + GAP, -GAP);
 
@@ -56,6 +57,10 @@ export function pin(form, view, tall, size) {
 // without 3D our answer is text on a picture of our second screen
 export function print(text, view, tall, size) {
   lay(text, GLASS.map((v) => v * 100), top({ ...SCREEN, x: (tall ? TURNED : SCREEN).x }, GLASS, 0, tall).map(seen(view, size)));
+}
+
+export function cover(lid, view, tall, size) {
+  lay(lid, [CHIP * 100, CHIP * 100], top({ x: 0, z: 0, d: CHIP, low: 0.2, high: 0.2 }, [CHIP, CHIP], 0, tall).map(seen(view, size)));
 }
 
 export function link(nav, view, tall, size, all = LINKS) {

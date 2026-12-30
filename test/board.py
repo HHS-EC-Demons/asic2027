@@ -85,3 +85,22 @@ class Board:
     def still(self, wire, ns):
         """setup time, a wire has not moved for this long"""
         assert now() - self.since[wire] >= ns * 1000, f"wire {wire} moved within {ns} ns"
+
+
+class Places:
+    """a list whose places have other numbers"""
+
+    def __init__(self, of, at):
+        self.of, self.at = of, at
+
+    def __getitem__(self, wire):
+        return self.of[self.at[wire]]
+
+
+class Seat(Board):
+    """some wires of a board under numbers which a device of ours uses"""
+
+    def __init__(self, board, at):
+        self.poke = board.poke
+        for name in ("level", "since", "held", "moved"):
+            setattr(self, name, Places(getattr(board, name), at))

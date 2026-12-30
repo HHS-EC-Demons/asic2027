@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 # builds our chip for one board, reads its bitstream back, then runs bench.py on a simulation of this circuit
-# make BOARD=arty, or acorn or basys3, needs yosys, verilator and tools of openxc7
+# make BOARD=arty, or acorn, basys3 or pair, needs yosys, verilator and tools of openxc7
+# pair is an acorn with two of our chips, each on a clock of its own
 # make BOARD=acorn DIV=40 NAME=acorn30 runs our chip at 30 and not 60 mhz
 
 BOARD ?= arty
 NAME ?= $(BOARD)
-ifeq ($(BOARD),acorn)
+ifneq ($(filter acorn pair,$(BOARD)),)
 PART := xc7a200tfbg484-3
 IN := 200
 MUL ?= 6
@@ -24,9 +25,14 @@ TRY ?= 1 2 3 4
 KHZ := $(shell expr $(IN) \* 1000 \* $(MUL) / $(DIV))
 COMMIT := $(shell git rev-parse HEAD | cut -c 1-8)
 DB ?= $(HOME)/openxc7/share/nextpnr/external/prjxray-db/artix7
-SRC := ram.v bench.v xc7.v $(BOARD).v $(filter-out ../src/sram_bb.v,$(wildcard ../src/*.v))
+TOP := $(if $(filter pair,$(BOARD)),pair/mate.v pair/pair.v,$(BOARD).v)
+XDC := $(if $(filter pair,$(BOARD)),acorn,$(BOARD)).xdc
+CLOCKS := $(KHZ) $(if $(filter pair,$(BOARD)),59649)
+SRC := ram.v bench.v xc7.v $(TOP) $(filter-out ../src/sram_bb.v,$(wildcard ../src/*.v))
 B := build/$(NAME)
 PACK := $(B)/bench_$(NAME).pyz
+DRAWN := lottery.py lottery.csv ../signals/cases.py ../signals/readers.py ../signals/traffic.py \
+  pair.py frames.py pair.csv ../invented/draw.py ../tools/describe.py ../tools/lines.py ../tools/sheet.py
 
 # LONG=1 plays all senders and not just a few, a third of these in each of three simulations
 LONG ?=
@@ -34,6 +40,8 @@ PARTS := $(if $(LONG),0 1 2)
 
 # circuit to simulate, readback comes from a finished bitstream and world from a netlist before placement
 SIM ?= readback
+# processor which runs this simulation
+CPU ?= native
 
 # checks of one simulation each, so four of these run at once
 core := memory,clock,loop,edges,pads,flash,silent,phy,i2c,spi
@@ -41,18 +49,24 @@ serial := serial,formats,rate,eeprom,flash-copy
 names := names
 nine := nine,reply
 played := played
+lottery := lottery,lottery-inside
 $(foreach p,$(PARTS),$(eval played_$(p) := played))
-digits := digits,listen,capture,jtag
+digits := digits,listen,capture,jtag,swd
 desk := loop,flash,silent,usb,ps2
+$(foreach p,1 2 3 4,$(eval pair_$(p) := pair))
 # longest first
 ACORN := $(filter acorn,$(NAME))
-SIMS := $(if $(LONG),$(PARTS:%=played_%),played) nine core serial names digits $(filter desk,$(WIRES))
+SIMS := $(if $(LONG),$(PARTS:%=played_%),played) $(ACORN:%=lottery) nine core serial names digits $(filter desk,$(WIRES))
+PAIR := $(filter pair,$(NAME))
+ifneq ($(PAIR),)
+SIMS := pair_1 pair_2 pair_3 pair_4 core
+endif
 
 # a table, and all of its raw log if a check failed
 show = s=$$?; cat $@; test $$s = 0 || cut -c 1-300 $(1); exit $$s
 
 all: $(PACK) sims
-sims: $(if $(LONG),$(ACORN:%=$(B)/visit.txt)) $(SIMS:%=$(B)/%.txt) $(ACORN:%=$(B)/miss.txt) $(if $(filter arty,$(NAME)),$(B)/desk.txt $(B)/host.txt)
+sims: $(if $(LONG),$(ACORN:%=$(B)/visit.txt)) $(SIMS:%=$(B)/%.txt) $(ACORN:%=$(B)/miss.txt) $(ACORN:%=$(B)/odd.txt) $(PAIR:%=$(B)/wrong.txt) $(if $(filter arty,$(NAME)),$(B)/desk.txt $(B)/host.txt)
 bit: $(PACK)
 
 $(B)/net.json: $(SRC)
@@ -65,8 +79,8 @@ $(B)/net.json: $(SRC)
 # just over 0.67 ns, which is openxc7's largest measured need
 HOLD := -o clock-tree=force -o hold-fix -o hold-region-margin=0.7 -o hold-detour-max=1
 
-$(B)/net_%.fasm: $(B)/net.json $(BOARD).xdc
-	nextpnr-xilinx --device $(PART) -o xdc=$(BOARD).xdc -o fasm=$@ --json $< --seed $* $(HOLD) \
+$(B)/net_%.fasm: $(B)/net.json $(XDC)
+	nextpnr-xilinx --device $(PART) -o xdc=$(XDC) -o fasm=$@ --json $< --seed $* $(HOLD) \
 	  -o hold-dump=$(B)/hold_$*.tsv > $(B)/pnr_$*.log 2>&1 || { tail -40 $(B)/pnr_$*.log; rm -f $@; }
 
 $(B)/net.fasm: $(TRY:%=$(B)/net_%.fasm) pick.py
@@ -74,7 +88,7 @@ $(B)/net.fasm: $(TRY:%=$(B)/net_%.fasm) pick.py
 
 # each pull up of our pin list must arrive in a bitstream
 $(B)/board.bit: $(B)/net.fasm
-	test `grep -c "PULLTYPE.PULLUP" $<` = `grep -c "PULLTYPE PULLUP" $(BOARD).xdc`
+	test `grep -c "PULLTYPE.PULLUP" $<` = `grep -c "PULLTYPE PULLUP" $(XDC)`
 	fasm2frames --part $(PART) --db-root $(DB) $< > $(B)/net.frames
 	xc7frames2bit --part_file $(DB)/$(PART)/part.yaml --part_name $(PART) --frm_file $(B)/net.frames --output_file $@
 
@@ -83,7 +97,7 @@ build/waves.json: sim/waves.py $(wildcard ../test/*.py)
 	mkdir -p build
 	python3 -B $< $@
 
-$(PACK): $(B)/board.bit build/waves.json pack.py bench.py checks.py draw.py line.py look.py pi.py
+$(PACK): $(B)/board.bit build/waves.json pack.py bench.py checks.py draw.py line.py look.py pi.py $(DRAWN)
 	python3 -B pack.py $(BOARD) $< $(KHZ) $@
 
 # a number for each pad
@@ -91,8 +105,9 @@ $(B)/pads.h: $(B)/net.json sim/pads.py
 	python3 sim/pads.py $(BOARD) $< $(B)/sim.json $@
 
 $(B)/readback.v: $(B)/board.bit $(B)/pads.h sim/readback.py
-	python3 sim/readback.py $(DB) $(PART) $< $(BOARD).xdc $(B)/pads.h $@ > $(B)/readback.txt 2>&1; \
-	  s=$$?; (head -2 $(B)/readback.txt; tail -30 $(B)/readback.txt) | cut -c 1-300; grep -q "^clock is $(KHZ) khz" $(B)/readback.txt || s=1; exit $$s
+	python3 sim/readback.py $(DB) $(PART) $< $(XDC) $(B)/pads.h $@ $(BOARD) > $(B)/readback.txt 2>&1; \
+	  s=$$?; (head -2 $(B)/readback.txt; tail -30 $(B)/readback.txt) | cut -c 1-300; \
+	  for k in $(CLOCKS); do grep -q "^clock is $$k khz" $(B)/readback.txt || s=1; done; exit $$s
 
 $(B)/world.v: $(B)/pads.h
 	yosys -q -p "read_json $(B)/sim.json; read_verilog +/xilinx/cells_sim.v; blackbox RAMB18E1 RAMB36E1; \
@@ -101,13 +116,13 @@ $(B)/world.v: $(B)/pads.h
 $(B)/world $(B)/readback: $(B)/%: $(B)/%.v sim/bram.v sim/world.cpp
 	verilator --cc --exe --build -j 3 -O3 --x-assign fast --x-initial fast -Wno-fatal -Wno-lint -Wno-style \
 	  --output-split 20000 --top-module $(BOARD) --prefix Vboard -Mdir $(B)/obj_$* -o ../$* \
-	  -CFLAGS "-O2 -march=native -std=c++17 -I.." $< sim/bram.v $(CURDIR)/sim/world.cpp \
+	  -CFLAGS "-O2 -march=$(CPU) -std=c++17 -I.." $< sim/bram.v $(CURDIR)/sim/world.cpp \
 	  > $(B)/verilator.log 2>&1 || (tail -40 $(B)/verilator.log; exit 1)
 
-$(B)/%.txt: $(B)/$(SIM) build/waves.json bench.py checks.py line.py look.py sim/model.py
+$(B)/%.txt: $(B)/$(SIM) build/waves.json bench.py checks.py line.py look.py sim/model.py $(DRAWN)
 	COMMIT=$(COMMIT) KHZ=$(KHZ) LONG=$(LONG) PART=$(patsubst played_%,%,$(filter played_%,$*)) \
 	  PARTS=$(words $(PARTS)) python3 -B bench.py --board $(BOARD) --model $< $(WIRES) --only $($*) \
-	  --seed $(SEED) --log $(B)/$*.log > $@ 2>&1; $(call show,$(B)/$*.log)
+	  $(patsubst pair_%,--numbers %/4,$(filter pair_%,$*)) --seed $(SEED) --log $(B)/$*.log > $@ 2>&1; $(call show,$(B)/$*.log)
 
 # identify hears raw wires from our tape
 $(B)/names.txt: WIRES := $(WIRES:adelaide=quiet)
@@ -121,6 +136,16 @@ $(B)/visit.txt: $(B)/$(SIM) build/waves.json sim/visit.py bench.py checks.py lin
 $(B)/miss.txt: $(B)/$(SIM) sim/miss.py bench.py checks.py line.py look.py sim/model.py
 	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B sim/miss.py $(B)/miss.log --board $(BOARD) --model $< $(WIRES) \
 	  --seed $(SEED) > $@ 2>&1; $(call show,$(B)/miss.log)
+
+# levels of two hidden devices and one expected answer are changed, and lottery must report these three and no other
+$(B)/odd.txt: $(B)/$(SIM) sim/odd.py bench.py checks.py line.py look.py sim/model.py $(DRAWN)
+	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B sim/odd.py $(B)/odd.log --board $(BOARD) --model $< $(WIRES) \
+	  --seed $(SEED) > $@ 2>&1; $(call show,$(B)/odd.log)
+
+# eight faults, each in a protocol of its own, and pair must report these and no other
+$(B)/wrong.txt: $(B)/$(SIM) sim/wrong.py bench.py checks.py line.py look.py sim/model.py $(DRAWN)
+	COMMIT=$(COMMIT) KHZ=$(KHZ) python3 -B sim/wrong.py $(B)/wrong.log --board $(BOARD) --model $< $(WIRES) \
+	  --seed $(SEED) > $@ 2>&1; $(call show,$(B)/wrong.log)
 
 # a board with no raspberry pi, tried with our one file build
 $(B)/desk.txt: $(B)/$(SIM) $(PACK) sim/model.py

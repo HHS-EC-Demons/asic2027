@@ -22,7 +22,7 @@ python3 tools/describe.py invented/probe.txt device
 
 If our chip cannot run a protocol, describe.py names a limit in place of a program.
 
-A page at https://asic2027.netlify.app/lab.html#view=invent takes this text too. A JavaScript copy of our compiler writes both programs there, two of our chips play these programs on shared wires, and a visitor can flip any bit to see which chip notices. `web/test/describe.mjs` compares both compilers, and `web/test/pair.mjs` lets two chips talk in one drawn protocol after another.
+A page at https://asic2027.netlify.app/lab.html#view=invent takes this text too. A JavaScript copy of our compiler writes both programs there, two of our chips play these programs on shared wires, and a visitor can flip any bit to see which chip notices. `web/test/describe.mjs` compares both compilers, and `web/test/pair.mjs` lets two chips talk in one drawn protocol after another. Check [`pair`](board.md#two-of-our-chips-in-one-fpga) does so with all 1,000 drawn protocols, for two chips inside one FPGA.
 
 Both programs can play against a model of their other side, in our Verilog and without a chip.
 
@@ -137,3 +137,5 @@ A program starts at word 0. Polynomial 0 is printed by describe.py if there is a
 | device | nothing | fields of `send` but constants and check for each good frame, or 0 if there are none |
 
 A host reads one value in about 260 clocks, and our chip holds 16 of these, so a device which hears short words back to back at high rates needs a pause now and then.
+
+In `clock` a silent device reads as an answer of 0s if its wire rests low, and a check with neither `init` nor `xor` is 0 for 0s too, so a controller then gives 0 as after a good exchange, which an `init` other than 0 prevents.

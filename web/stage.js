@@ -1,8 +1,9 @@
 // our front page, a drawing runs over four wires into our chip, which names it
 import { Close } from "./close.js";
-import { PROOF } from "./form.js";
+import { CHIP, PROOF } from "./form.js";
 import { Links } from "./links.js";
 import { Real } from "./real.js";
+import { Ring } from "./ring.js";
 import { EASY, QUICK, Room, SPREAD } from "./room.js";
 import { back, between, clamp, ease, mix, shots } from "./shots.js";
 import { FLY, Signs } from "./signs.js";
@@ -54,6 +55,7 @@ export class Stage extends Room {
     this.keys = new Links(scene, this.links.slice(0, -1));
     this.proof = new Links(scene, this.links.slice(-1), PROOF);
     this.real = new Real(scene, this.small);
+    this.ring = new Ring(scene); // around our chip once a visitor points at it
   }
 
   async fill(town, layout) {
@@ -82,9 +84,10 @@ export class Stage extends Room {
     let from = null, down = null;
     const area = document.documentElement;
     area.addEventListener("pointerdown", (e) => {
-      if (this.shut || e.target.closest("a, button, #pad")) return;
+      if (this.shut || e.target.closest("a:not(#lid), button, #pad")) return;
       this.stir();
       from = down = [e.clientX, e.clientY, e.timeStamp];
+      this.swept = false;
       this.held = true;
       this.spin = 0;
     });
@@ -92,6 +95,7 @@ export class Stage extends Room {
       if (this.shut) return;
       if (!this.calm || from) this.stir();
       if (!from) return;
+      this.swept ||= Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 8;
       this.swing(from, e);
       from = [e.clientX, e.clientY, e.timeStamp];
     });
@@ -260,8 +264,9 @@ export class Stage extends Room {
     const [more, up] = [SEE, TRUE].map((i) => (film ? 0 : clamp((scroll - stops[i]) / (stops[i + 1] - stops[i]) * 2 - 1)));
     if (up !== this.up) this.renderer.shadowMap.needsUpdate = true;
     this.up = up;
-    const { hot, held } = desk, n = keys.names.length;
-    if ([sender.act(dt), keys.act(dt, up, desk), proof.act(dt, more, { hot: hot - n, held: held - n })].some(Boolean)) this.dirty = true;
+    const { hot, held } = desk, n = keys.names.length, lit = this.ring.power.value;
+    this.ring.act(dt, Math.max(hot, held) > n && this.spread >= SPREAD ? [0, 0, CHIP, CHIP] : null, 0.15);
+    if ([sender.act(dt), keys.act(dt, up, desk), proof.act(dt, more, { hot: hot - n, held: held - n }), lit !== this.ring.power.value].some(Boolean)) this.dirty = true;
   }
 
   // our die shows what our gates did since last picture

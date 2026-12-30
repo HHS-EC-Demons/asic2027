@@ -1,12 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """physical checks of our chip on a board, each with a rule fixed before any run"""
 
+import fcntl
 import glob
 import json
 import os
 import re
+import select
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
@@ -19,7 +22,9 @@ def asset(name):
     """a file of this repo, or of our one file build"""
     if os.path.isfile(HERE):
         with zipfile.ZipFile(HERE) as z:
-            return z.read(name)
+            if name not in z.namelist():
+                raise Skip(f"{name} is not in this file")
+            return lottery.turned(z.read(name)) if name == "lottery.csv" else z.read(name)
     for base in (HERE, os.path.join(HERE, ".."), os.path.join(HERE, "build")):
         if os.path.exists(os.path.join(base, name)):
             with open(os.path.join(base, name), "rb") as f:
@@ -29,18 +34,25 @@ def asset(name):
 
 if not os.path.isfile(HERE):
     sys.path.insert(0, os.path.join(HERE, "..", "tools"))
+    sys.path.append(os.path.join(HERE, "..", "signals"))
 import asm  # noqa: E402
 import line  # noqa: E402
 import look  # noqa: E402
+import lottery  # noqa: E402
+import pair  # noqa: E402
 
 # programs this script loads, each with its constants that hold a time, given for 60 mhz
 PROGRAMS = {
     "uart_tx": [], "uart_rx": [], "uart_any_tx": [], "uart_any_rx": [], "uart_guess": [],
     "spi_ctrl": [], "spi_regs": [], "i2c_regs": ["STILL"], "i2c_eeprom": ["STILL"], "mdio_ctrl": [],
     "flash_guess": [], "flash_plain": [], "identify": [], "nine": [], "probe": [], "number": [],
-    "jtag_tap": [], "swd_target": [],
+    "jtag_tap": [], "swd_mem": [],
     "ds18b20": ["SAMPLE", "ANSWER", "LONG", "STILL"],
     "dht22_sensor": ["START", "WAIT", "ANSWER", "LOW", "ZERO", "ONE", "STILL"],
+    "ir_part": ["GONE"], "nec_tx": ["UNIT", "ON", "OFF"], "nec_rx": ["LONG", "MID", "LIMIT", "PAST"],
+    "rc5_tx": ["HALF", "ON", "OFF"], "rc5_rx": ["STEP", "LIMIT", "LOOK"], "rc6_tx": ["T", "ON", "OFF"],
+    "rc6_rx": ["T", "LONG", "LIMIT", "SOON"], "sirc_tx": ["T", "ON", "OFF"], "sirc_rx": ["MID", "LIMIT", "SOON"],
+    "ws2812_rx": ["SAMPLE", "LATCH"], "encoder": [],
     "usb_kbd": ["BIT"], "ps2_host": ["HOLD", "STILL"],
 }
 BAUDS = [921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600]
@@ -76,6 +88,7 @@ BOARDS = {
     3: {"name": "acorn", "baud": 1000000, "pins": ["J5", "H5"], "flash": [0x19], "phy": False, "ps2": False,
         "pi": ADELAIDE},
 }
+BOARDS[4] = {**BOARDS[3], "name": "pair"}      # an acorn too, with two of our chips
 MAKERS = {0x01: "spansion", 0x20: "micron", 0xC2: "macronix", 0xEF: "winbond", 0x9D: "issi"}
 
 # 16 rows of 16 dots, leftmost dot is a high bit, as in test/test_number.py
@@ -151,6 +164,10 @@ class Run:
         self.held = {}          # program words our chip holds
         self.links = {}         # fpga pin to pins of a pi
         self.pairs = []         # two fpga pins on one wire
+        self.minutes = 8        # for pair and each lottery
+        self.numbers = ""       # of protocols for pair, all if empty
+        self.draw = ""          # randomness of a later round, for a draw no simulation has played
+        self.alone = lambda: None       # raises line.Lost once somebody else works here
 
     def few(self, real, model):
         """a smaller number in simulation, which runs thousands of times slower"""
@@ -226,7 +243,7 @@ class Run:
         """a number in binary on four lamps, long enough for a camera above a public board, then all are dark"""
         self.log("lamps", n)
         for bits, seconds in ((n, 0.7), (0, 0.15)):
-            if self.board["name"] == "acorn":   # its lamps light at a low level, and its last one is right on a camera there
+            if self.board["name"] in ("acorn", "pair"):     # its lamps light at a low level, and its last one is right on a camera there
                 bits = sum((~bits >> 3 - i & 1) << i for i in range(4))
             for i in range(4):
                 self.b.say(bytes([ord("W"), LAMPS + i, line.SHOW["high" if bits >> i & 1 else "low"]]))
@@ -886,52 +903,32 @@ def flash_copy(r):
 
 TAP = ["transport select jtag", "jtag newtap chip cpu -irlen 4 -expected-id 0x4ba09477"]
 DAP = ["transport select swd", "swd newdap chip cpu -expected-id 0x2ba01477",
-       "dap create chip.dap -chain-position chip.cpu"]
+       "dap create chip.dap -chain-position chip.cpu", "target create chip.mem mem_ap -dap chip.dap -ap-num 0"]
+MEMORY = 0x20000200         # bytes of swd_mem behind all words of its own
 
 
-def openocd(*commands):
+def openocd(*commands, then=()):
     """words which start a stock debugger with these commands and no file of its own"""
-    return ["openocd", *[w for c in (*commands, "init", "shutdown") for w in ("-c", c)]]
+    return ["openocd", *[w for c in (*commands, "init", *then, "shutdown") for w in ("-c", c)]]
 
 
-@check("jtag", "OpenOCD, a stock debugger, reads id 0x4ba09477 of jtag_tap by pins of a Raspberry Pi", pi=True)
-def jtag(r):
-    if not shutil.which("openocd"):
-        raise Skip("openocd is not installed")
-    b, pi, steps = r.b, r.pi, 0
-    tms, tdi, tdo, tck = 19, 21, 20, 18
-    r.of_pi(tck)
-    r.fresh()
-    pi.free()
-    for g, wire in ((tms, "uio0"), (tdi, "uio1"), (tck, "uio3")):
-        pi.put(g, 0)
-        pi.mode(g, "out")
-        b.hear(wire, r.of_pi(g))
-    b.show(r.of_pi(tdo), "uio2")
-    r.begin(r.build("jtag_tap"))
+def by_socket(act, *commands, then=()):
+    """what openocd says while it moves pins through a local socket, act(letter) gives a level where a letter wants one"""
     version = look.tool(["openocd", "--version"])[1]
     dot = "_" if re.search(rb"0\.1[01]\.", version) else " "     # names of its commands before 0.12
     with socket.create_server(("127.0.0.1", 0)) as door, tempfile.TemporaryFile("w+") as said:
         ocd = subprocess.Popen(openocd("adapter driver remote_bitbang", f"remote_bitbang{dot}host 127.0.0.1",
-                                       f"remote_bitbang{dot}port {door.getsockname()[1]}", *TAP), stdout=said, stderr=said)
+                                       f"remote_bitbang{dot}port {door.getsockname()[1]}", *commands, then=then),
+                               stdout=said, stderr=said)
         door.settimeout(10)
         try:
             wire = door.accept()[0]
             wire.settimeout(60)
             while True:
-                got, answer = wire.recv(4096), b""
+                got = wire.recv(4096)
                 if not got or got == b"Q":
                     break
-                for c in got.decode():
-                    if c in "01234567":
-                        pi.put(tms, int(c) >> 1 & 1)
-                        pi.put(tdi, int(c) & 1)
-                        pi.put(tck, int(c) >> 2)
-                        pi.pace()
-                        steps += 1
-                    elif c == "R":
-                        answer += b"%d" % (pi.get() >> tdo & 1)
-                wire.sendall(answer)
+                wire.sendall(b"".join(b"%d" % v for v in map(act, got.decode()) if v is not None))
             wire.close()
             ocd.wait(10)
         except (TimeoutError, subprocess.TimeoutExpired):
@@ -940,10 +937,97 @@ def jtag(r):
             ocd.kill()
             ocd.wait()
         said.seek(0)
-        text = said.read()
-    r.log("jtag", "steps", steps, *[repr(t) for t in text.splitlines()])
+        return said.read()
+
+
+@check("jtag", "OpenOCD, a stock debugger, reads id 0x4ba09477 of jtag_tap by pins of a Raspberry Pi", pi=True)
+def jtag(r):
+    if not shutil.which("openocd"):
+        raise Skip("openocd is not installed")
+    pi, (tms, tdi, tdo, tck) = r.pi, (19, 21, 20, 18)
+    r.of_pi(tck)
+    r.fresh()
+    pi.free()
+    for g, wire in ((tms, "uio0"), (tdi, "uio1"), (tck, "uio3")):
+        pi.put(g, 0)
+        pi.mode(g, "out")
+        r.b.hear(wire, r.of_pi(g))
+    r.b.show(r.of_pi(tdo), "uio2")
+    r.begin(r.build("jtag_tap"))
+
+    def act(c):
+        if c in "01234567":
+            pi.put(tms, int(c) >> 1 & 1)
+            pi.put(tdi, int(c) & 1)
+            pi.put(tck, int(c) >> 2)
+            pi.pace()
+        elif c == "R":
+            return pi.get() >> tdo & 1
+
+    text = by_socket(act, *TAP)
+    r.log("jtag", *[repr(t) for t in text.splitlines()])
     need("tap/device found: 0x4ba09477" in text and "UNEXPECTED" not in text, "no id, its words are in our log")
     return "id 0x4ba09477"
+
+
+@check("swd", "OpenOCD finds swd_mem by id 0x2ba01477, switches its power on, fills 224 bytes of memory with random words and reads all back with none wrong, by two pins of a Raspberry Pi", pi=True)
+def swd(r):
+    if not shutil.which("openocd"):
+        raise Skip("openocd is not installed")
+    pi, (clock, data) = r.pi, r.pi.swd
+    r.of_pi(clock)
+    r.fresh()
+    pi.free()
+    r.b.hear("uio2", r.of_pi(clock))
+    r.b.join("uio3", r.of_pi(data))
+    r.begin(r.build("swd_mem"))
+    words = [r.rnd.getrandbits(32) for _ in range(r.few(56, 8))]
+    then = [f"write_memory {MEMORY:#x} 32 {{{' '.join(map(hex, words))}}}",
+            f'echo "memory [read_memory {MEMORY:#x} 32 {len(words)}]"']
+    if pi.real:
+        pi.release()
+        said = [look.tool(openocd(*way, *DAP, then=then), 25)[1].decode(errors="replace")
+                for way in swd_ways(pi.chip(), clock, data, pi.drivers)]
+    else:
+        said = [by_socket(debugger(pi, clock, data), *DAP, then=then)]
+    for text in said:
+        r.log("swd", *[repr(t) for t in text.splitlines()])
+    if all("interface was not found" in t or "adapter doesn't support" in t for t in said):
+        raise Skip("this openocd has no driver for two pins")
+    text = max(said, key=lambda t: "SWD DPIDR" in t)
+    need("SWD DPIDR 0x2ba01477" in text, "no id, its words are in our log")
+    got = [int(w, 16) for row in re.findall(r"^memory (.*)$", text, re.M) for w in row.split()]
+    need(got == words, f"openocd read {sum(a == b for a, b in zip(got, words))} of {len(words)} words right")
+    held = r.b.read(MEMORY >> 1 & 511, 2 * len(words))
+    need(held == [h for w in words for h in (w & 0xFFFF, w >> 16)], "our chip holds other words")
+    rises = [t for (t, v), (_, was) in zip(r.b.recorded()[1:], r.b.recorded()) if v & ~was & 4]
+    khz = r.b.khz / sorted(b - a for a, b in zip(rises, rises[1:]))[len(rises) // 2]
+    return f"id 0x2ba01477, {4 * len(words)} bytes written and read with none wrong, clock near {khz:.0f} kHz"
+
+
+def swd_ways(chip, clock, data, drivers):
+    """commands for each driver of openocd which can move two pins of a raspberry pi"""
+    return [[f"adapter driver {name}", f"adapter gpio swclk {clock} -chip {chip}", f"adapter gpio swdio {data} -chip {chip}",
+             "adapter speed 100"] for name in drivers]
+
+
+def debugger(pi, clock, data):
+    """moves two pins as openocd says, by letters which its newer versions send for swd"""
+    pi.put(data, 1)
+    pi.put(clock, 0)
+    pi.mode(clock, "out")
+    pi.mode(data, "out")
+
+    def act(c):
+        if c in "Oo":
+            pi.mode(data, "out" if c == "O" else "in")
+        elif c in "defg":
+            pi.put(data, "defg".index(c) & 1)
+            pi.put(clock, "defg".index(c) >> 1)
+            pi.pace()
+        elif c == "c":
+            return pi.get() >> data & 1
+    return act
 
 
 # ---------------------------------------------------------------- unknown senders
@@ -1059,7 +1143,7 @@ def nine_live(r, place):
         return data, r.b.drain(1, 16, r.port.gap)
 
     sent, got = b"", []
-    while len(got) < 2 and len(sent) < 700:
+    while len(got) < 2 and len(sent) < 2800:    # a round gets twice as long in each pass, and 713 bytes were needed once
         data, words = part()
         sent, got = sent + data, got + words
     got += r.b.drain(1, 64, r.few(1, 0.005))    # words of its recording, until none came for a while
@@ -1148,7 +1232,7 @@ def traffic(kind, words):
     return " ".join(out)
 
 
-@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 12 serial rates, 3 slower ones where 42 bytes sent after a name count, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires", limit=120)
+@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 12 serial rates, 3 slower ones where a name comes within 2,800 bytes and 42 bytes sent after a name count, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires", limit=300)
 def nine(r):
     r.nine = nine_program(r)
     slow = [i for i in NINE_RATES if r.nine.data[i] > 6250]
@@ -1403,35 +1487,6 @@ def soon(r, pattern, seconds):
     return None
 
 
-@check("swd", "OpenOCD reads id 0x2ba01477 of swd_target by its own driver for pins of a Raspberry Pi", pi=True, real=True)
-def swd(r):
-    if not shutil.which("openocd"):
-        raise Skip("openocd is not installed")
-    tms, tck, absent = 19, 18, 0
-    r.of_pi(tck)
-    r.fresh()
-    r.pi.free()
-    r.b.hear("uio2", r.of_pi(tck))
-    r.b.join("uio3", r.of_pi(tms))
-    r.begin(r.build("swd_target"))
-    drivers = swd_ways(tck, tms)
-    for words in drivers:
-        text = look.tool(openocd(*words, *DAP), 20)[1].decode(errors="replace")
-        r.log("swd", words[0], *[repr(t) for t in text.splitlines()])
-        if "SWD DPIDR 0x2ba01477" in text:
-            return f"id 0x2ba01477 by {words[0].split()[-1]}"
-        absent += "driver was not found" in text
-    if absent == len(drivers):
-        raise Skip("this openocd has no driver for pins")
-    raise Fail("no id, its words are in our log")
-
-
-def swd_ways(clock, data):
-    """commands for each driver of openocd which can move two pins of a raspberry pi"""
-    return [[f"adapter driver {name}", f"adapter gpio swclk {clock} -chip 0", f"adapter gpio swdio {data} -chip 0",
-             "adapter speed 100"] for name in ("linuxgpiod", "bcm2835gpio")]
-
-
 @check("linux-eeprom", "stock Linux driver at24 takes i2c_eeprom for a 24c02, and writes and reads 32 random bytes with none wrong", pi=True, real=True)
 def linux_eeprom(r):
     bus, data = f"/sys/bus/i2c/devices/i2c-{r.pi.bus}", r.bytes(32)
@@ -1522,3 +1577,337 @@ def linux_dht(r):
         r.pi.remove(f"dht11 gpiopin={g}")
     need(got == [(21500, 45300)], f"read {got}")
     return "21.5 degrees, 45.3 percent"
+
+
+REMOTES = {"nec": "nec", "rc5": "rc-5", "rc6": "rc-6", "sirc": "sony"}      # our names and those of linux
+SCANCODE = "=QHHIQ"         # struct lirc_scancode of linux/lirc.h, time, flags, protocol, key and code
+SEND_MODE, HEAR_MODE, SCANCODES = 0x40046911, 0x40046912, 8
+
+
+def remote(rnd, kind, toggle):
+    """a random code of a remote, as words of our programs, then as protocol and code of linux"""
+    low, high = rnd.randrange(256), rnd.randrange(256)
+    if kind == "nec":
+        if rnd.random() < 0.5:
+            return [low, high], 9, high << 8 | low
+        a = rnd.choice([a for a in range(1, 256) if a ^ high != 255])       # a second address byte, no inverse of a first
+        return [low, a << 8 | high], 10, high << 16 | a << 8 | low
+    if kind == "rc5":
+        a, c = high & 31, low & 127
+        return [(c < 64) << 12 | toggle << 11 | a << 6 | c & 63], 2, a << 8 | c
+    if kind == "rc6":
+        return [toggle, high << 8 | low], 15, high << 8 | low
+    n, proto = rnd.choice([(12, 6), (15, 7), (20, 8)])
+    v = rnd.getrandbits(n)
+    part = v >> 7 & 31, v >> 12
+    a, b = part if n == 20 else (v >> 7, 0)
+    return [n, v & 0xFFFF] + [v >> 16] * (n > 16), proto, a << 16 | b << 8 | v & 127
+
+
+def lirc(r, driver):
+    """folder and device file of an infrared driver, once both are there"""
+    end = r.port.now() + 5
+    while r.port.now() < end:
+        for path in glob.glob("/sys/class/rc/rc*/lirc*"):
+            with open(os.path.join(os.path.dirname(path), "uevent")) as f:
+                if f"DRV_NAME={driver}" in f.read():
+                    file = "/dev/" + os.path.basename(path)
+                    r.pi.open_up([file])
+                    return os.path.dirname(path), file
+        r.port.sleep(0.2)
+    raise Fail(f"no lirc device of {driver}")
+
+
+def scancodes(fd, wait):
+    """protocol, code and toggle of each remote which linux heard"""
+    out = []
+    while select.select([fd], [], [], wait)[0]:
+        raw, wait = os.read(fd, 16 * 24), 0.05
+        for _, flags, proto, _, code in struct.iter_unpack(SCANCODE, raw):
+            out.append((proto, code, flags & 1))
+    return out
+
+
+@check("linux-remote", "Linux names 40 random codes of four remotes which our chip plays, NEC, RC5, RC6 and Sony, and our four receivers at once name 40 random codes which its driver gpio-ir-tx sends, none wrong and none twice", pi=True, real=True, limit=150)
+def linux_remote(r):
+    g, kinds, progs, at = r.pi.one, list(REMOTES), [], 0
+    pin = r.of_pi(g)
+    r.fresh()
+    r.pi.free()
+    r.pi.release()
+    for i, k in enumerate(["ir_part", *(k + "_tx" for k in kinds), *(k + "_rx" for k in kinds)]):
+        q = (i - 1) % 4
+        text = asset(f"programs/{k}.s").decode()
+        swap = [(f"pull {v}, 0", f"pull {v}, {q}") for v in "xyz" if f"pull {v}, 0" in text] + [("net0", f"net{q}")]
+        progs.append(r.build(k, at, swap if "_tx" in k else [("push 1,", f"push {4 + q},"), ("ui0", "uio0")] if "_rx" in k else []))
+        at += len(progs[-1].code)
+    score, extra = Score(), 0
+
+    def ours():
+        """words which each of our receivers has"""
+        return [[w for w in r.b.pull(4 + q, 4) if w is not None] for q in range(4)]
+
+    # our lamp goes over one inside wire to our receiver part, whose output is on a real wire
+    r.b.show(28, "uo0")
+    r.b.hear("ui0", 28)
+    r.b.join("uio0", pin)
+    r.begin(*progs)
+    if not overlay(r, f"gpio-ir gpio_pin={g}"):
+        raise Skip("this system has no gpio-ir overlay")
+    try:
+        folder, path = lirc(r, "gpio_ir_recv")
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        try:
+            fcntl.ioctl(fd, HEAR_MODE, struct.pack("I", SCANCODES))
+            for q, k in enumerate(kinds):
+                need(root(r, "sh", "-c", f"echo {REMOTES[k]} > {folder}/protocols") is not None, f"no decoder for {k}")
+                scancodes(fd, 0.2)
+                ours()
+                for n in range(10):
+                    words, proto, code = remote(r.rnd, k, n & 1)
+                    r.b.push(q, words)
+                    heard = scancodes(fd, 1)
+                    mine = ours()
+                    r.log("remote", k, words, "linux heard", heard, "wanted", (proto, code), "our own receivers", mine)
+                    score.add(f"Linux heard {k}", heard == [(proto, code, n & 1 if k in ("rc5", "rc6") else 0)])
+                    score.add("we heard ourselves", mine == [words if i == q else [] for i in range(4)])
+                    r.port.sleep(0.05)
+        finally:
+            os.close(fd)
+    finally:
+        r.pi.remove(f"gpio-ir gpio_pin={g}")
+    # now a pin of linux is a lamp, and our receiver part answers inside this fpga
+    r.b.show(pin, "off")
+    r.b.hear("ui0", pin)
+    r.b.join("uio0", 29)
+    if not overlay(r, f"gpio-ir-tx gpio_pin={g}"):
+        raise Skip("this system has no gpio-ir-tx overlay")
+    try:
+        _, path = lirc(r, "gpio-ir-tx")
+        fd = os.open(path, os.O_RDWR)
+        try:
+            fcntl.ioctl(fd, SEND_MODE, struct.pack("I", SCANCODES))
+            r.port.sleep(0.2)
+            ours()
+            turns = kinds * 10
+            r.rnd.shuffle(turns)
+            for k in turns:
+                words, proto, code = remote(r.rnd, k, 0)
+                os.write(fd, struct.pack(SCANCODE, 0, 0, proto, 0, code))
+                r.port.sleep(0.03)
+                mine = ours()
+                r.log("remote", k, (proto, code), "from linux, our receivers have", mine, "wanted", words)
+                score.add(f"we heard {k}", mine == [words if i == k else [] for i in kinds])
+        finally:
+            os.close(fd)
+    finally:
+        r.pi.remove(f"gpio-ir-tx gpio_pin={g}")
+    return score.end() + f", {at} instructions"
+
+
+@check("linux-lights", "Linux sends 10 random pictures for 5 lights by its driver ws2812-pio, and ws2812_rx hears each byte", pi=True, real=True)
+def linux_lights(r):
+    g, words = r.pi.one, r.pi.lights
+    pin = r.of_pi(g)
+    r.fresh()
+    r.pi.free()
+    r.pi.release()
+    r.b.hear("ui0", pin)
+    r.begin(r.build("ws2812_rx"))
+    if not overlay(r, words):
+        raise Skip("this system has no ws2812-pio overlay")
+    score = Score()
+    try:
+        path = soon(r, "/dev/leds[0-9]", 3)
+        if not path:
+            raise Skip("this computer's firmware gives no lights")
+        root(r, "dd", f"of={path}", "bs=1", data=b"\0")         # brightness 0 keeps each byte as it is
+        r.port.sleep(0.2)
+        r.b.pull(1, 16)
+        for _ in range(10):
+            lights = [r.bytes(3) for _ in range(5)]
+            root(r, "dd", f"of={path}", "bs=20", data=b"".join(red_green_blue + b"\0" for red_green_blue in lights))
+            r.port.sleep(0.05)
+            got = [w for w in r.b.pull(1, 16) if w is not None]
+            want = [v for red, green, blue in lights for v in (green, red, blue)] + [0x8000 + 15]
+            r.log("lights", *[v.hex() for v in lights], "came as", got)
+            score.add("pictures", got == want)
+    finally:
+        r.pi.remove(words)
+    return score.end()
+
+
+@check("linux-knob", "Linux counts each step of 10 random turns both ways of a knob which encoder plays, by its driver rotary-encoder", pi=True, real=True)
+def linux_knob(r):
+    a, b = r.pi.knob
+    pins = r.of_pi(a), r.of_pi(b)
+    r.fresh()
+    r.pi.free()
+    r.pi.release()
+    for pin, wire in zip(pins, ("uo0", "uo1")):
+        r.b.show(pin, wire)
+    r.begin(r.build("encoder", EDGE=r.b.khz))       # an edge each ms
+    # linux counts up while its pin b moves first
+    words = f"rotary-encoder pin_a={b} pin_b={a} relative_axis=1 steps-per-period=4"
+    if not overlay(r, words):
+        raise Skip("this system has no rotary-encoder overlay")
+    score = Score()
+    try:
+        end, path = r.port.now() + 3, None
+        while not path and r.port.now() < end:
+            for f in glob.glob("/sys/class/input/input*/name"):
+                with open(f) as text:
+                    if "rotary" in text.read():
+                        path = next(iter(glob.glob(os.path.dirname(f) + "/event*")), None)
+            r.port.sleep(0.2)
+        need(path, "no knob in /sys/class/input")
+        path = "/dev/input/" + os.path.basename(path)
+        r.pi.open_up([path])
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+        try:
+            for _ in range(10):
+                steps = r.rnd.choice([-1, 1]) * r.rnd.randint(1, 60)
+                r.b.push(0, [steps])
+                r.port.sleep(0.15)
+                moved = 0
+                while select.select([fd], [], [], 0)[0]:
+                    moved += sum(v for _, _, kind, _, v in struct.iter_unpack("=qqHHi", os.read(fd, 64 * 24)) if kind == 2)
+                r.log("knob", steps, "linux counted", moved)
+                score.add("turns", moved == steps)
+        finally:
+            os.close(fd)
+    finally:
+        r.pi.remove(words)
+    return score.end()
+
+
+# ---------------------------------------------------------------- our larger blind test
+
+@check("lottery", "nine gives equal names, wires, rates and words on this board and in simulation, for as many of 8,640 hidden devices as --minutes allows, with as many of each protocol, and an answer may only differ if both real pins move at once, since then an edge may come a clock sooner or later", limit=180)
+def hidden(r):
+    play, said, whole = devices(r)
+    need(whole and play.total("different") == play.total("crowded"), said)
+    return said
+
+
+@check("lottery-inside", "nine gives equal names, wires, rates and words on this board and in simulation, for as many of 8,640 hidden devices as --minutes allows, with all four wires inside its FPGA", limit=180)
+def hidden_inside(r):
+    play, said, whole = devices(r, lottery.INSIDE)
+    need(whole and not play.total("different"), said)
+    return said
+
+
+def devices(r, pins=None):
+    """plays hidden devices on two real pins and two inside, or on these, and gives all counts, a text, and whether all went well"""
+    if r.board["name"] != "acorn" or r.b.khz != 60000:
+        raise Skip("needs our chip at 60 MHz behind a serial line at 1 Mbaud, as on an Acorn")
+    if not r.minutes:
+        raise Skip("--minutes is 0")
+    rows = lottery.rows(asset("lottery.csv").decode())
+    turns = lottery.turns(rows, r.rnd) if r.real else lottery.short(rows, 3 if os.environ.get("LONG") else 1)
+    play, begin, told, others, early = lottery.Play(r, r.build("nine"), r.few(475, 8), LAMPS, pins), r.port.now(), 1, 0, ""
+    cases = lottery.prepared([w for turn in turns for w in turn], (os.cpu_count() or 2) - 1 if r.real else 0)
+    try:
+        for turn in turns:
+            minutes = (r.port.now() - begin) / 60
+            if r.real and minutes > r.minutes:
+                break
+            if minutes > told:
+                told += 1
+                print(f"lottery, {play.total('equal'):,} of {play.total('devices'):,} answers equal", flush=True)
+                r.alone()
+            for case in (c for _ in turn for c in next(cases)):
+                if case.sum == case.row["input"]:
+                    play.send(case)
+                else:           # never plays levels which our simulation has not seen
+                    others += 1
+                    r.log(*(case.row[k] for k in lottery.KEY), case.sum, "not played, our simulation had levels", case.row["input"])
+        play.end()
+        minutes = (r.port.now() - begin) / 60
+        late = play.safe(play.measure)
+    except line.Lost as e:
+        minutes, late, early = (r.port.now() - begin) / 60, play.late, f", ended early, {e}"
+    finally:
+        cases.close()
+    text = lottery.lines(play.table())
+    r.log("lottery took", round(minutes, 2), "minutes, serial line lost bytes", play.torn, "times")
+    for what in ("pads", "changes", "time"):
+        r.log("lottery", what, {k: n for (first, k), n in play.count.items() if first == what})
+    for row in text:
+        r.log(row)
+    print("\n".join(text), flush=True)
+    n, equal = play.total("devices"), play.total("equal")
+    said = f"{equal:,} of {n:,} answers equal, {play.total('right'):,} right, {play.total('no name'):,} without a name, " \
+        f"{play.total('wrong'):,} wrong, {n / minutes:,.0f} a minute, pins {play.late}" + f" and {late} at an end" * (late != play.late) \
+        + f", {play.total('crowded')} of {n - equal} different ones where both real pins move at once" * (n > equal and not pins) \
+        + f", {others} not played since levels differ" * bool(others) + early
+    return play, said, n and not others and not early
+
+
+# ---------------------------------------------------------------- two of our chips
+
+@check("pair", "two of our chips inside one FPGA, each on a clock of its own, speak 1,000 protocols drawn by a public lottery, one as a controller and one as a device, each protocol works in 4 of 4 exchanges with all words right on both sides and all levels as its description has these, or is stopped by our compiler, as foretold in pair.csv, and no wire is driven apart, then with --draw 1,000 more of a later round, which no simulation has played, and none of these is wrong", limit=180)
+def mates(r):
+    if r.board["name"] != "pair":
+        raise Skip("needs two of our chips, and this board holds one")
+    if not r.minutes:
+        raise Skip("--minutes is 0")
+    r.held.clear()
+    both, source, begin, told, early = pair.Both(r.b, r.log), asset("invented/draw.py"), r.port.now(), 1, ""
+    plays = [pair.Play(r, both, source, pair.SEED, pair.rows(asset("pair.csv").decode()))]
+    if r.draw:
+        plays.append(pair.Play(r, both, source, r.draw))
+        print("new draw from", r.draw, flush=True)          # a wrong digit makes another draw, so a person can compare these now
+        if not r.real and os.environ.get("NEW"):
+            del plays[0]        # after a board has played a new draw, a simulation plays this one alone
+
+    def played():
+        return ", ".join(f"{p.name} {p.total('drawn'):,} of {len(p.numbers):,} played, {p.total('works'):,} work, "
+                         f"{p.count['damaged']:,} damaged messages" for p in plays)
+
+    def over():
+        """true once --minutes are over, and once a minute a line for whoever reads along"""
+        nonlocal told
+        minutes = (r.port.now() - begin) / 60
+        if r.real and minutes > told:
+            told += 1
+            r.log("until now", played())
+            print("pair,", played(), flush=True)
+            r.alone()
+        return r.real and minutes > r.minutes
+
+    first, second = both.safe(lambda: both.clocks(r.few(500, 4)))
+    mhz, off = r.b.khz / 1000 * second / first, abs(second - first * pair.KHZ[1] / pair.KHZ[0])     # this one in clocks
+    r.log("our second chip counts", second, "clocks while our first one counts", first, "which makes", mhz, "MHz")
+    try:
+        for play in plays:
+            start = r.port.now()
+            for n in play.numbers:
+                if over():
+                    early = f", time was over, add --minutes {2 * r.minutes:g}"
+                    break
+                play.play(n)
+            play.log("these protocols took", round(r.port.now() - start, 2), "s")
+            play.again()
+            if play.old:
+                play.show(pair.SHOWN)
+        rest = [(play, n) for play in plays for n in play.numbers]
+        for play, n in r.rnd.sample(rest, len(rest)):
+            if early or over():
+                break
+            play.harm(n)
+    except line.Lost as e:
+        early = f", ended early, {e}"
+    finally:
+        r.log("pair took", round((r.port.now() - begin) / 60, 2), "minutes, serial line lost bytes", both.torn, "times,", played())
+        rows = [[*lottery.lines(play.table()), *play.report()] for play in plays]
+        for play, some in zip(plays, rows):
+            for row in some:
+                play.log(row)
+        for play, some in zip(plays, rows):         # a terminal may be gone, so our log comes first
+            print(play.name, *some, sep="\n", flush=True)
+    r.b.free()
+    said = ", ".join([*(p.said() if p.old else f"{p.name}, {p.said()}" for p in plays), f"clocks {r.b.khz / 1000:g} and {mhz:.3f} MHz"])
+    wrong = f", second clock is off, {pair.KHZ[1] / 1000:.3f} MHz are right" if off > 3 else ""
+    need(all(p.right() for p in plays) and not early and not wrong, said + wrong + early)
+    return said

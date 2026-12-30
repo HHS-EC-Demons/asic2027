@@ -42,9 +42,13 @@ jobs:
     if: ${{ !inputs.only || inputs.only == 'plant' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 200
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v7
       - uses: YosysHQ/setup-oss-cad-suite@v3
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - run: python3 formal/plant.py
+      - run: python3 formal/plant.py ${{ matrix.part }}/5

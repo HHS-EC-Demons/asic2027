@@ -10,6 +10,7 @@ src/config_merged.json
 test/sim_build
 test/__pycache__/
 test/results.xml
+test/remotes.json
 test/gate_level_netlist.v
 test/slowed.v
 test/timed.v
@@ -20,5 +21,14 @@ __pycache__/
 board/build
 invented/obj/
 learn/obj/
+partners/obj/
+partners/cores/old_*.v
+partners/cores/sim_build/
+partners/cores/results.xml
+partners/ethernet/port.v
+partners/ethernet/obj/
+partners/ethernet/sim_build/
+partners/ethernet/results.xml
 _opam/
 /twin.v
+demoboard/build

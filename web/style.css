@@ -26,16 +26,19 @@ section { height: 100svh; }
 h1, h2, #answer { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 /* our form is a sheet over our 3D sender, 100 of its pixels are one unit there and form.js lays this sheet in place */
-form, #more, #proof { position: fixed; left: 0; top: 0; transform-origin: 0 0; }
-:is(form, #more, #proof):not([style]) { display: none; }
+form, #lid, #more, #proof { position: fixed; left: 0; top: 0; transform-origin: 0 0; }
+:is(form, #lid, #more, #proof):not([style]) { display: none; }
 form { width: 540px; height: 540px; }
 form > * { position: absolute; }
-[data-scene="0"] form > *, [data-scene="7"] #proof > *, [data-scene="end"] #more > * { pointer-events: auto; }
+[data-scene="0"] :is(form > *, #lid), [data-scene="7"] #proof > *, [data-scene="end"] #more > * { pointer-events: auto; }
 #pad { left: 20px; top: 12.5px; width: 500px; height: 375px; color: var(--gold); touch-action: none; cursor: crosshair; }
 form button { left: 210px; top: 412px; width: 310px; height: 112px; background: none !important; color: transparent; border-radius: 6px; }
 form button[type] { left: 20px; width: 180px; }
 #pad:focus-visible { outline: none; } /* its 3D rim lights up */
 .flat #pad:focus-visible { outline: 6px solid var(--gold); }
+
+/* our chip leads to its own page too, a link as large as this chip with its legs lies over it */
+#lid { width: 690px; height: 690px; }
 
 /* real links lie over large 3D keys, and form.js makes each as large as its key */
 #more, #proof { display: flex; flex-wrap: wrap; gap: 20px; }
