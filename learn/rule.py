@@ -343,7 +343,8 @@ def recalled(ask, say, low, dark, more, step):
     for size in range(PLACES, 0, -1):
         mask = (1 << size) - 1
         for at in range(ask.head - size + 1):
-            if all(moves[at:at + size]) and (ask.may is None or (at if low else at + size) in ask.may):
+            n = sum(moves[at:at + size])        # with few frames one bit of a place may never change
+            if (n == size or n == PLACES - 1 and len(ask.rows) < 24) and (ask.may is None or (at if low else at + size) in ask.may):
                 shift = at if low else ask.head - at - size
                 places = [q >> shift & mask for q in asks]
                 first = {}
