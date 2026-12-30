@@ -102,7 +102,7 @@ loop:   do 1 { fall: ; q: is0 }
 | `[RATES]` `[z+RATES]` | shared memory, where `z` adds an index |
 | `[my+2]` `[my+z]` | a private page of 16 words |
 
-Each instruction is in [isa.md](isa.md). A program holds up to 512 instructions, and data memory 512 words.
+Each instruction is in [isa.md](isa.md).
 
 `python3 tools/asm.py programs/nine.s` prints 32 bits for each instruction from address 0 on, then a line such as `@001 0041` for each data word, and one more name writes both to a file. [info.md](info.md) says how a host loads these.
 
@@ -112,5 +112,4 @@ Each instruction is in [isa.md](isa.md). A program holds up to 512 instructions,
 - A wire which only a resistor pulls up rises slowly, and a pad then sees short pulses beside its edges, so give such a wire a `clean` line and listen on its net, 4 clocks for I2C and 12 for 1-Wire. Both `swim` programs have no time for this at high speed, and `i2c_ctrl`, `i2c_multi` and `iec` drive and watch a wire in one burst, so these five listen to raw wires
 - Data words hold random bits after power on, and `y`, `z`, `p`, `q` and `h` old values after a start, so set each one before its first use
 - Read `io` before a next word arrives, since `io` holds one word
-- A `fork` copies registers and settings but no private page
 - A branch compares a register with a number, so to compare two registers use `xor x, y` and test for 0
