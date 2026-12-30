@@ -2,6 +2,7 @@ name: pupil
 
 # compares our learner for a browser with learn/learn.py, a change of .github/pupil.plan starts this
 #   each line of this plan holds what web/test/learn.mjs gets, kind and seed of recordings, how many, and how many parts
+#   with cover as a seed, parts also keep which lines of our learner ran
 on:
   push:
     branches: [pupil]
@@ -63,8 +64,10 @@ jobs:
           chmod +x learn/obj/bench || true
           python3 --version && node --version
           node web/test/learn.mjs ${{ matrix.part }}
+        env:
+          NODE_V8_COVERAGE: ${{ contains(matrix.part, 'cover') && 'cover' || '' }}
       - if: ${{ !cancelled() }}
-        run: mkdir -p out && cp -r part.json out/part${{ strategy.job-index }}.json && cp -r differ out/ || true
+        run: mkdir -p out && cp part.json out/part${{ strategy.job-index }}.json && (cp -r differ out/; cp -r cover out/) || true
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
