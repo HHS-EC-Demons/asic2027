@@ -526,10 +526,10 @@ def both(crc, parts, step):
     return None
 
 
-def find(sides, step, say=None, ones=0, deep=True):
+def find(sides, step, say=None, ones=0, deep=True, near=None):
     """a crc which takes fields from their other end, returns it, which directions have it, with cuts and words of each, or None
 
-    `say` is an answer which may start so many ones earlier"""
+    `say` is an answer which may start so many ones earlier, `near` takes crcs with no first value for both directions"""
     if any(s.may is not None for s in sides):           # parity bits have shown all fields
         return known_cuts(sides, step)
     flat = [None if len(set(map(len, s.rows))) > 1 else Flat(s, step) for s in sides]
@@ -546,6 +546,8 @@ def find(sides, step, say=None, ones=0, deep=True):
         cuts = parts and both(crc, [ways for _, ways in parts], step)
         if cuts:
             return crc, [side for side, _ in parts], cuts
+        if near is not None and len(parts) > 1:
+            near.append(crc)
     return None
 
 
