@@ -227,3 +227,72 @@ export function quiet(rests) {
   const least = shortest(rests), more = least < 8 ? 0.3 : min(0.3 + 0.03 * least, 1.3); // edges stray, and a longer pause does no harm
   return max(1, trunc(rests.length > 5 ? least + more : min(least + 0.3, 48)));
 }
+
+// times of an exchange, bit holds units of a bit
+export class Numbers {
+  constructor(roles, pairs, bit) {
+    const asks = pairs.map(([q]) => q), says = pairs.map(([, a]) => a).filter(Boolean);
+    const ask = bit * pace(asks), say = says.length ? bit * pace(says) : ask;
+    this.rate = round(2 * CLK / (ask + say));
+    const apart = abs(ask - say) / (ask + say) * 100 + 0.05;
+    [this.error, this.least] = [max(0.1, says.length ? apart : 1.05), max(0.1, apart - 0.06)]; // in percent, and as little as we heard
+    const ends = new Map(pairs.map(([q, a]) => [q, (a ?? q).end])), starts = new Map(asks.map((q) => [q, q.start]));
+    this.select = [];
+    if (roles.select !== null) {
+      const leads = [], lags = [];
+      for (const [inside, on, off] of framed(roles, [...asks, ...says])) {
+        const q = inside[0];
+        if (!q || !starts.has(q)) continue;
+        leads.push((q.start - on) / ask);
+        lags.push((off - inside.at(-1).end) / ask);
+        starts.set(q, on);
+        ends.set(q, off);
+      }
+      if (!leads.length) throw new Unknown("a select wire never frames a whole exchange");
+      const [lead, lag] = [leads, lags].map((x) => max(0, trunc(middle(x) + 0.7))); // half a bit more is no harm
+      this.select = [`select  ${roles.active ? "high" : "low"} ${lead} ${lag}`];
+    }
+    const rests = [], wires = roles.select === null ? roles.data : [roles.select];
+    const stray = 0.7 * max(ask, pace(asks)); // units may be finer than what an edge strays
+    for (const q of asks) { // until a next exchange starts, maybe one we did not hear as a whole
+      const end = ends.get(q), later = wires.map((d) => q.window.wires[d][before(q.window.wires[d], end + stray, true)]).filter(Boolean);
+      if (later.length) rests.push((min(...later.map(([t]) => t)) - end) / ask);
+    }
+    this.gap = quiet(rests);
+    this.short = rests.length ? shortest(rests) * ask * this.rate / CLK : 0; // a shortest pause we heard, and how many could have been this short
+    this.many = rests.length ? min(rests.filter((r) => r < 2 * shortest(rests)).length, rests.length / 2) : 0; // a host may be slow at any time
+    this.soon = this.first = this.late = this.last = this.safe = null;
+    if (says.length) { // an answer may come earlier and later than any we heard
+      const waits = pairs.map(([q, a]) => (a.start - q.end) / say), low = min(...waits), high = max(...waits);
+      if (high - low < 0.5) throw new Unknown("an answer always comes after one time"); // nobody hits a place so well with a clock of its own
+      const more = (high - low) * 10 / waits.length + 0.4;
+      [this.first, this.last] = [trunc(low + 0.25), trunc(high + 0.8)];
+      this.soon = min(max(Number(low > 0.7), trunc(low - more)), this.first);
+      this.late = trunc(high + more) + 1;
+      this.low = [low, low - 3 * (high - low) / waits.length];
+      this.safe = 0.1 * low + 0.9 * high; // a last answer may look late since ends of long frames stray
+    }
+  }
+
+  // how likely a next pause suits our controller, which rests own bits, and our device, which needs other
+  //
+  // a pause lasts up to twice as long as it has to be, so it may have to be shorter than all we heard
+  fair(own, other) {
+    const below = (bits) => (bits < this.short ? max(2 - this.short / max(bits, 0.1), 0) ** this.many : 1);
+    return below(own + 0.2) * (1 - below(other + 0.1));
+  }
+
+  // may an answer come earlier than we say
+  get tight() {
+    return this.soon !== null && this.soon > this.low[1];
+  }
+
+  // did an answer come earlier than we say
+  get missed() {
+    return this.soon !== null && this.soon > this.low[0] + 0.3;
+  }
+
+  lines() {
+    return [`rate    ${this.rate} ${fixed(this.error, 2)}%`, ...this.select, `gap     ${this.gap}`];
+  }
+}
