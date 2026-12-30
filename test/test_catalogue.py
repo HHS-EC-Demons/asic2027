@@ -31,7 +31,7 @@ def text(name, turned=False):
     with open(os.path.join(ROOT, "programs", name + ".s")) as f:
         s = f.read()
     if turned:      # some parts want select high in a frame
-        for a, b in ("uio0, high", "uio0, low"), ("uio0 high", "uio0 low"), ("fall: }\n", "rise: }\n"):
+        for a, b in ("uio0, high", "uio0, low"), ("uio0 high", "uio0 low"), ("{ fall:", "{ rise:"):
             s = s.replace(a, "?").replace(b, a).replace("?", b)
     return s
 
