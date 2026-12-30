@@ -238,7 +238,7 @@ def early(says, count, odd, low, ones, most):
         return [0]
     words = Words(says, *shape(count, says, 1), odd, [0, *tails(says, odd)], low)
     got = [(cost, k) for k in range(min(ones, EARLY) + 1) for cost in [words.first("1" * k)] if cost is not None]
-    return [k for _, k in sorted(got)[:3]]
+    return [k for _, k in sorted(got)[:most]]
 
 
 def one_answer(asks, says):
@@ -281,7 +281,7 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
     for odd in (x for x in words if x is not None):
         some = [front(asks, None if ones else says, count, odd, low, before, n, spare) for n in backs]
         for n, over, cost in dict.fromkeys(x for x in some if x):
-            for k in early(says, count, odd, low, ones):
+            for k in early(says, count, odd, low, ones, 3 if level else 99):
                 rows = longer(n, over)
                 if k:
                     rows = rows[0], ["1" * k + a for a in rows[1]]
