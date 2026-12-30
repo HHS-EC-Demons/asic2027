@@ -55,7 +55,10 @@ def with_clock(roles):
                 continue
             if some is longer and not found.sure:
                 continue
-            rank = *found.rank, 0 if says is None else -1 if after > 5 else 1       # frames which never change may look like two
+            rank = *found.rank, 0
+            if says:                    # a rest tells two frames, but a last word of a check may look like one
+                lone = "check" in found.send and "check" not in found.reply
+                rank = *found.rank, -1 if after > (1 if len(set(asks)) > 1 and not lone else 4) else 1
             if best is None or rank < best[0]:
                 best = rank, found, after - found.moved
         if best and (best[1].sure or best[1].done):
