@@ -125,3 +125,64 @@ export class Clocked {
     return [...out, `gap     ${quiet(rests)}`];
   }
 }
+
+// how words of a count may be shared out between a request and its answer
+function grows(count) {
+  if (!count) return [0];
+  const [each] = count.each;
+  return [each, 0, ...(each % 2 === 0 ? [each / 2] : [])];
+}
+
+// places where all rows stay at 1, places move by up for each repeated word
+function runsOfOnes(rows, up, values, first, last) {
+  const out = [];
+  let start = null;
+  for (let x = first; x <= last; x++) {
+    const quiet = x < last && rows.every((r, e) => r[x + up * values[e]] === "1");
+    if (quiet) start ??= x;
+    else if (start !== null) {
+      out.push([start, x]);
+      start = null;
+    }
+  }
+  return out;
+}
+
+// ways to share clocks between a request and an answer, yields requests, answers, clocks between, ones an answer may hold more
+export function* splits(clocked, low) {
+  const { roles } = clocked;
+  if (roles.data.length === 2) {
+    yield* apart(clocked, low);
+    return;
+  }
+  const rows = clocked.rows.get(roles.data[0]), count = counted(rows, rows.map(() => ""), low), values = count ? count.values : rows.map(() => 0);
+  for (const up of grows(count)) {
+    for (const [a, b] of runsOfOnes(rows, up, values, count ? count.at + count.bits : 1, count ? count.base[0] : clocked.groups[0].size)) {
+      const asks = rows.map((r, e) => r.slice(0, a + up * values[e])), rest = rows.map((r, e) => r.slice(b + up * values[e]));
+      if (rest.some(Boolean)) { // something has to come behind this rest
+        yield [asks, rest, b - a, b - a];
+        continue;
+      }
+      for (let n = 1; n < min(b - a, 4); n++) yield [asks, rows.map(() => "1".repeat(n)), b - a - n, 0]; // or an answer looks like rest
+    }
+  }
+  yield [rows, null, 0, 0];
+}
+
+// an answer has a wire of its own, which rests at 1 until then, and a request leaves its last bit standing
+function* apart(clocked, low) {
+  const pair = clocked.roles.data, ends = new Map(), begins = new Map();
+  for (const d of pair) {
+    ends.set(d, clocked.rows.get(d).map((r) => max(r.lastIndexOf("01"), r.lastIndexOf("10")) + 1)); // where a last level starts
+    begins.set(d, clocked.rows.get(d).map((r) => (r.includes("0") ? r.indexOf("0") : r.length)));
+  }
+  const [d, a] = lowest([pair, [...pair].reverse()], (p) => sum(ends.get(p[0]).map((e, i) => e > begins.get(p[1])[i])));
+  const rows = clocked.rows.get(d), says = clocked.rows.get(a), count = counted(rows, rows.map(() => ""), low, max(...ends.get(d)) + 1);
+  const values = count ? count.values : rows.map(() => 0), least = count ? count.at + count.bits : 1;
+  for (const up of grows(count)) {
+    const x = max(least, ...ends.get(d).map((e, i) => e + 1 - up * values[i])), y = min(...begins.get(a).map((b, i) => b - up * values[i]));
+    if (x > y) continue;
+    clocked.back = a;
+    yield [rows.map((r, e) => r.slice(0, x + up * values[e])), says.map((r, e) => r.slice(y + up * values[e])), y - x, y - x];
+  }
+}
