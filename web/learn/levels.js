@@ -46,3 +46,69 @@ export function cuts(talk) {
   const best = sorted(good, (g) => -g[0]);
   return best.filter(([n]) => 2 * n > best[0][0]).map((g) => g[1]).slice(0, 3);
 }
+
+// first edges behind a frame far shorter than others, as a lead and zeros behind it make one longer rest
+function stubs(talk, frames, most) {
+  const out = new Set();
+  if (!frames.length) return out;
+  const usual = sorted(frames.map((f) => f.units))[floor(frames.length / 8)], head = common(frames.map((f) => filled(f.bits)), floor(frames.length / 4));
+  for (const row of chains(frames)) {
+    row.slice(1).forEach((b, i) => {
+      const a = row[i];
+      if (a.wire !== b.wire || b.start - a.end >= (most + 0.5) * talk.unit) return;
+      if (3 * a.units < usual || head.length > 5 && a.units <= head.length && !filled(b.bits).startsWith(head)) out.add(b.first);
+    });
+  }
+  return out;
+}
+
+// fits lines through any stretch of edges at once
+class Sums {
+  constructor(times, places, unit) {
+    this.sums = [[0, 0, 0, 0, 0]];
+    times.forEach((clock, i) => {
+      const p = places[i], t = (clock - times[0]) / unit - p, [a, b, c, d, e] = this.sums[i]; // what a clock is off, in units
+      this.sums.push([a + t, b + p, c + t * t, d + p * p, e + t * p]);
+    });
+  }
+
+  // squares of what edges i to j stray from a best line, or from one with this pace
+  miss(i, j, pace = null) {
+    const a = this.sums[i], [t, p, ...squares] = this.sums[j].map((x, k) => x - a[k]), n = j - i;
+    const tt = squares[0] - t * t / n, pp = squares[1] - p * p / n, tp = squares[2] - t * p / n;
+    if (pace === null) return pp > 0 ? tt - tp * tp / pp : 0;
+    return tt - 2 * pace * tp + pace * pace * pp;
+  }
+}
+
+// looks for a place where an answer follows its request, returns how much better two lines are, and an edge or null
+function halves(times, places, unit, paces) {
+  const n = times.length, sums = new Sums(times, places, unit), [ask, say] = paces ?? [null, null], ways = [];
+  for (let i = 4; i < n - 3; i += 2) if (times[i] - times[i - 1] > 0.8 * unit) ways.push([sums.miss(0, i, ask) + sums.miss(i, n, say), i]);
+  if (!ways.length) return [0, null];
+  ways.sort(order);
+  const clear = ways.length === 1 || ways[1][0] - ways[0][0] > 0.05;
+  return [sums.miss(0, n) - ways[0][0], clear ? ways[0][1] : null];
+}
+
+// frames with a rest of at most most units inside, bits are levels, 1 where a line is not at rest
+export function cut(talk, most, joined = new Set()) {
+  const rows = [], u = talk.unit, out = [];
+  for (const [d, w, times, after] of talk.bursts(most + 0.5, joined)) {
+    const places = [0];
+    for (let i = 1; i < times.length; i++) places.push(places[i - 1] + max(1, round((times[i] - times[i - 1]) / u)));
+    rows.push([d, w, times, places, after]);
+  }
+  // on one wire an answer may follow its request so soon, and then both look like one frame
+  const parts = talk.roles.data.length === 1 ? split(rows, u) : rows.map((row) => [[0, row[2].length]]);
+  rows.forEach(([d, w, times, places, after], n) => {
+    for (const [a, b] of parts[n]) {
+      const got = fit(times.slice(a, b), places.slice(a, b));
+      if (!got || got[2] >= STRAY + 40 / u) continue;
+      const f = new Frame(d, w, got[0] + got[1] * places[a], got[1], places[b - 1] - places[a], drawn(places.slice(a, b)), MOST, b < times.length ? times[b] : after);
+      f.first = times[a];
+      out.push(f);
+    }
+  });
+  return out;
+}
