@@ -88,13 +88,13 @@ more:   pull q, 2
         mov x, 0
 calm:   guard off               # another frame starts this rest again
         mov h, calm
-        mov p, 64
+        mov p, 24
         do 1 { now: ; p: }
         mov guard, x
         mov p, 384
         do 1 { p: }
         guard off               # 6.4 us of rest, and 3.2 us more in any case
-        mov p, 132
+        mov p, 92
         do 1 { p: }
         mov h, crash
         do 1 { now: }           # start mark
@@ -206,14 +206,23 @@ ms:     do 1 { p: }
 
 hear:   spawn keep
         wire in=ui0 ck=ui0
+listen: idle                    # a copy with a wrong guess still hears
+        mov h, quiet
+        mode limit
+        mov q, 18
+        do 2 now { rise: }      # edges go on, so a station still sends
+        pin net0, low
+        mov q, 6
+        mov h, listen
+        jmp bits
+quiet:  pin net0, high          # no rise for 300 ns
+        mov h, listen
+        mode
         mov p, 4                # from one bit into next, past an edge between bits
         mov q, 6                # no edge for this long ends a frame
-listen: mov h, listen
-        mode
-        pin net0, high
         do 1 { now: }
         do 1 { rise: }
-        mode lsb limit inv_in   # first half of a bit is its inverse
+bits:   mode lsb limit inv_in   # first half of a bit is its inverse
         do 8 now { p: ; edge: get }     # preamble has no edges between bits
         mov y, io
         pin net0, low           # 8 bits, so more than a link pulse

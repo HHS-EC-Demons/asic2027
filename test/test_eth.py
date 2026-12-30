@@ -175,6 +175,30 @@ async def waits_for_a_free_wire(dut):
     assert await c.read(CRASHES) == [0] and (await c.status())["late"] == 0
 
 
+@cocotb.test(timeout_time=5, timeout_unit="ms")
+async def starts_beside_a_frame(dut):
+    """our program starts while another station sends, so our first frame has to wait for an end of this one"""
+    c, labels = await begin(dut), program("eth").labels
+    t = eth.Station(c)
+    log = cocotb.start_soon(eth.watch(c, 1_800_000_000))
+    ends = []
+    for wait in (20, 60, 100):
+        talk = cocotb.start_soon(t.send(eth.packet(some(300, wait))))
+        await Timer(wait, "us")
+        for entry in ("hear", "send"):
+            await c.go(labels[entry])
+        await give(c, some(60, wait))
+        assert not talk.done() and await talk == 0
+        ends.append(get_sim_time("ps"))
+        await Timer(100, "us")
+        await c.stop()
+    heard, _ = eth.hear(await log)
+    assert [f[2] for f in heard] == [eth.packet(some(60, wait)) for wait in (20, 60, 100)]
+    for (start, _, _), end in zip(heard, ends):
+        assert 96 * eth.BT - 1000 <= start - end <= 250 * eth.BT
+    assert await c.read(CRASHES) == [0] and (await c.status())["late"] == 0
+
+
 @cocotb.test(timeout_time=20, timeout_unit="ms")
 @cocotb.parametrize(seed=[1, 2, 3])
 async def both_begin_at_once(dut, seed):
