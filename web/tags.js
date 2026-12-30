@@ -88,4 +88,35 @@ export class Tags {
     };
     return gold;
   }
+
+  // where all of it goes if letters are this much larger, a runs to a visitor's right and b comes nearer
+  plan(tall, big) {
+    const long = this.long ??= ruler(), [em, name, line, rim, gap] = [EM, NAME[+tall], LINE, RIM, GAP].map((v) => v * big), tight = 1.85, d = em * tight, [inner, front] = tall ? [2.15, LEGS] : [1.25, 0];
+    const rows = ROWS[tall ? "tall" : "wide"].map((kinds, row) => {
+      const size = row ? em : em * FAR, wides = kinds.map((kind) => long(INSIDE[kind][0]) * size + rim * 1.5), b = row ? inner + (gap + d) * row - d / 2 : -inner - gap - size * tight / 2;
+      const wants = kinds.map((kind) => (tall ? { legs: -1, bonds: 0.1, helpers: -0.9, program: 0.9 } : { legs: -2.5, bonds: -1.7 })[kind] ?? back(tall, ...this.at[kind])[0]);
+      return pack(wants, wides, gap).map((a, i) => ({ kind: kinds[i], a, b, w: wides[i], d: size * tight, size }));
+    });
+    const all = [THINGS.chip, ...Object.values(INSIDE)], texts = all.map(([, text]) => (tall ? wrap(text) : text).split("\n")), most = Math.max(...texts.map((lines) => lines.length));
+    const top = Math.max(front, inner + (gap + d) * (rows.length - 1) + gap), deep = rim * 2 + name * 0.72 + line * (1.75 + 1.12 * (most - 1)), w = Math.max(...texts.flat().map((text) => long(text) * line), ...all.map(([title]) => long(title) * name)) + rim * 2.4;
+    const plate = { a: 0, b: top + deep / 2, w, d: deep, base: tall ? 0 : LOW };
+    return { tall, big, keys: rows.flat(), plate, name, line, text: { a: -w / 2 + rim * 1.2, b: top + rim + name * 0.72, step: line * 1.55, ground: plate.base + HIGH } };
+  }
+
+  // as large as this window needs, and where our camera sees all of it
+  fit(tall, size, way, least) {
+    let how, close;
+    this.at = this.ends(tall);
+    for (const big of SIZES) {
+      how = this.plan(tall, big);
+      const { keys, plate } = how, sides = tall ? [] : [{ a: 0, b: 0, w: 5.9, d: 1 }], points = [...keys, plate, ...sides].flatMap(({ a, b, w, d, base = LOW }) => [[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([s, t]) => {
+        const [x, z] = turned(tall, a + s * w / 2, b + t * d / 2);
+        return [x, base, z];
+      }));
+      close = view(points, way, least, size, 0.35, 0);
+      if (size[1] / 2 / Math.tan(lens(way.fov, size[0] / size[1]) * RAD / 2) / away(close) * EM * big >= READ[+tall]) break;
+    }
+    if (this.how?.tall !== tall || this.how.big !== how.big) this.build(how);
+    return close;
+  }
 }
