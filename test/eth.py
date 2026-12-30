@@ -186,8 +186,9 @@ def hear(log, spread=1000):
             i += 1
         # last run is start of idle, high for at least 250 ns
         idle = 0
-        while halves[-1 - idle] == 1:
+        while idle < len(halves) and halves[-1 - idle] == 1:
             idle += 1
+        assert idle < len(halves), f"a pulse of {idle * BT // 2000} ns"
         body = halves[:len(halves) - idle]
         if len(body) % 2:
             body.append(1)
