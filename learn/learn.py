@@ -520,7 +520,7 @@ def ranked(roles, ways):
                 firsts.append(few)
         if got:
             _, late, _, found, _, _, says, _, new = min(got)
-            if not late and (found.sure or found.done and new < least + 0.1 and (says or not two)):
+            if not late and not found.weak and (found.sure or found.done and new < least + 0.1 and (says or not two)):
                 break
     return sorted(got), why
 
