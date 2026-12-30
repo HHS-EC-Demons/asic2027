@@ -494,23 +494,25 @@ class Swapped:
     def left(self, crc, cuts, more):
         return lefts(crc, [swap("1" * more + r, cuts, self.word, crc.bits) for r in self.side.rows])
 
-    def others(self, more, wide):
+    def others(self, more, wide, step, k):
         """these cuts behind so many ones, and if `wide` other cuts within bits which never change"""
         cuts = (more,) * (more > 0) + tuple(c + more for c in self.cuts)
         yield cuts
         side = self.side
-        still = [True] * more + [c in (0, (1 << len(side.rows)) - 1) for c in columns(side.rows, max(self.cuts, default=0))]
-        for p in range(1, len(still) if wide else 0):
+        if wide and self.word and not side.each:    # words of a head may be fields of other sizes
+            cuts += tuple(range((cuts or (0,))[-1] + self.word, side.base + more - k, self.word))
+        still = [True] * more + [c in (0, (1 << len(side.rows)) - 1) for c in columns(side.rows, max(cuts, default=more) - more)]
+        for p in range(step, len(still) if wide else 0, step):
             if still[p - 1] and still[p]:
                 yield tuple(sorted({*cuts} ^ {p}))
 
 
-def both(crc, parts):
+def both(crc, parts, step):
     """a first value and a last xor for all directions, `parts` holds ways to cut each, constant bits may be cut in others"""
     for wide in (False, True):
         options = []
         for ways in parts:
-            some = [(p, cuts, more) for p in ways for more in range(p.ones + 1) for cuts in p.others(more, wide)]
+            some = [(p, cuts, more) for p in ways for more in range(p.ones + 1) for cuts in p.others(more, wide, step, crc.bits)]
             options.append([(p, cuts, more, p.left(crc, cuts, more)) for p, cuts, more in some
                             if all(b - a <= WIDE for a, b in zip((0, *cuts), cuts))])
             options[-1] = [o for o in options[-1] if o[3] is not None]
@@ -541,7 +543,7 @@ def find(sides, step, say=None, ones=0, deep=True):
         if any(ways for _, ways in parts):
             parts = [(side, ways or [Swapped(side, *way, ones if side is say else 0) for way in guessed(side, crc, step)]) for side, ways in parts]
         parts = [(side, ways) for side, ways in parts if ways]
-        cuts = parts and both(crc, [ways for _, ways in parts])
+        cuts = parts and both(crc, [ways for _, ways in parts], step)
         if cuts:
             return crc, [side for side, _ in parts], cuts
     return None
