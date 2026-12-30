@@ -100,7 +100,7 @@ After a `get`, `io` holds received bits in low places, and above these higher bi
 
 A burst with no `get` or `put` skips `stuff`. A count of bits outlasts a failed claim or `idle`, and a new `mode` clears it. After `idle`, delays count from last event plus any delay already running, so with `limit` from its deadline, and a sum above 65536 clocks counts as overdue.
 
-`nrzi` and `dflip` start from low, whatever level a wire has or a `pin` gave. `limit` turned on beside an edge trigger that already runs fails that trigger at once. `ispair` on an edge trigger fails for two wires which change together, since `in` is sampled a clock before. `stuff=1 same` inserts bits without end.
+`nrzi` and `dflip` start from low in a thread a host starts, whatever level a wire has or a `pin` gave, and a next burst goes on from a last level. `limit` turned on beside an edge trigger that already runs fails that trigger at once. `ispair` on an edge trigger fails for two wires which change together, since `in` is sampled a clock before. `stuff=1 same` inserts bits without end.
 
 ## Compute
 
