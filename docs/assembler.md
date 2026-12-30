@@ -27,24 +27,33 @@ This is `programs/uart_rx.s`. You can also change and run programs at https://as
 
 ## Test
 
-`test/test_hx711.py` holds a model of this part, and `test/chip.py` holds everything a test needs.
+A test plays whatever our chip talks to. This one sends a letter.
 
 ```
-cd test && make -B COCOTB_TEST_MODULES=test_hx711
+import cocotb
+from chip import fresh
+from pulse import us
+
+@cocotb.test()
+async def letter(dut):
+    c = await fresh(dut)
+    await c.run("uart_rx")
+    for level in 0, 1, 0, 0, 0, 0, 0, 1, 0, 1:  # start bit, 0x41 from bit 0 on, stop bit
+        c.set_ui(0, level)
+        await us(8.68)
+    assert await c.drain(1, 1) == [0x41]
 ```
+
+Save this as `test/test_letter.py`, install what our [tour](tour.md) says and run `cd test && make -B COCOTB_TEST_MODULES=test_letter`. A test finds a program by name, so a new pair of files needs no other change.
 
 | Call | Effect |
 |---|---|
-| `c = await fresh(dut)` | reset a chip |
-| `await c.run("hx711")` | load and start `programs/hx711.s`, and `c.run("hx711", HALF=30)` changes a constant for one test |
-| `c.set_ui(0, 1)` `c.set_uio(3, 0)` | drive a pad |
-| `c.uo(0)` `c.uio_level(3)` | read a pad |
-| `await c.push(0, [65])` `await c.drain(1, 2)` | write a queue, or read 2 words from one |
+| `await c.run("uart_rx", BIT=260)` | start a program with another constant |
+| `c.set_uio(3, 0)` `c.uio_level(3)` `c.uo(0)` | drive or read a pad, where each is high after `fresh` |
+| `await c.push(0, [65])` `await c.drain(1, 2)` | write a queue, or wait for 2 words from one |
 | `(await c.status())["late"]` | one bit for each slot with a late event |
-
-A test finds a program by name, so a new pair of files needs no other change. With one more entry in `test/referee.py`, a sigrok decoder written by other people reads our pads too.
-
-You can also change and run programs at https://asic2027.netlify.app/lab.html without any install.
+| `out = trace_uo(c, 0)` `out.pulses(1)` | start and length of each high pulse in us, from `test/pulse.py` |
+| `Line(c, 3)` | also from there, a wire with a pull up on `uio3`, without which our chip does not hear what this chip drives |
 
 ## Lines
 
