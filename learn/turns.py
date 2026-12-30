@@ -130,11 +130,19 @@ def parted(rows):
     return None if wrong > 0.2 * len(pairs) else limit
 
 
+def jump(rests):
+    """a limit with no rest near it, as a pause is far longer than a wait for an answer, 0 if there is none"""
+    rests = sorted(rests)
+    few = len(rests) // 8 + 1
+    best = max(((b / max(a, 1), a) for a, b in zip(rests[few:], rests[few + 1:-few])), default=(0, 0))
+    return best[1] + 0.01 if best[0] > 2.5 else 0
+
+
 def by_rest(rows):
     """rests of two kinds take turns, short ones stand in front of an answer, None if no limit tells these apart"""
     rests = [[b.start - a.end for a, b in zip(row, row[1:])] for row in rows]
-    limit = parted(rests)
-    if limit is None:
+    limit = parted(rests) or jump([r / rows[0][0].unit for some in rests for r in some]) * rows[0][0].unit
+    if not limit:
         return None
     out = []
     for row, gone in zip(rows, rests):
