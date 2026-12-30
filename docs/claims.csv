@@ -382,5 +382,5 @@ demoboard.md,"So 61,270 of 79,214 come out, and 17,944 would pass a first day",5
 demoboard.md,"So 61,270 of 79,214 come out, and 17,944 would pass a first day",52661292656,^count$,find,^GRADE (\d+) stay hidden,
 demoboard.md,"for each of 39,607 wires",52661292656,^lists$,find,(\d+) of \d+ nets have a reader$,
 demoboard.md,Healthy gates answered all 59 recordings,52661292656,^healthy$,find,^HEALTHY (\d+) of (\d+) tapes are equal,
-demoboard.md,"Only 1,280 of these still have a name from our source",52661292656,^count$,count,^HIDDEN \d+ [01] (?!_\d+_$|net\d|clknet|fanout|hold|load|wire|max),
+demoboard.md,"Only 1,278 of these still have a name from our source",52661292656,^count$,count,^HIDDEN \d+ [01] (?!_\d+_$|net\d*$|clknet|fanout|hold|load|wire|max),
 demoboard.md,and 534 of them lie in registers of single threads,52661292656,^count$,count,^HIDDEN \d+ [01] u_core\.slot\[\d+\]\.t\.,
