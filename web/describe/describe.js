@@ -147,10 +147,11 @@ class Maker {
       first();
       this.op(`dec z, word${this.labels + 1}`, `jmp ${done}`);
     }
-    const { labels, path: outer } = this, lines = this.lines.length, keep = { ...this.have };
+    const { labels, path: outer } = this, lines = this.lines.length, keep = { ...this.have }, { soon } = this.code;
     for (;;) {
       this.lines.length = lines;
       Object.assign(this, { labels, have: { ...keep }, path: [] });
+      this.code.soon = soon;
       const top = this.name("word");
       this.lines.push(`${top}:`);
       body();
@@ -934,7 +935,7 @@ function hearReply(m, off) {
     m.set("q", round(window / n));
     m.lines.push("wait:");
     if (!c.first) m.op("mark uio0"); // looks once more from here, now for bits
-    m.hear(`do 1 { ${c.first ?? "fall"}: }`, (a + b) / 2 * c.t, true);
+    m.hear(`do 1 { ${c.first ?? "fall"}: }`, max(0, a * c.t - off) + c.late, true);
     m.broken("broken");
     if (!c.first) {
       m.op(`rewind ${m.speed}`);

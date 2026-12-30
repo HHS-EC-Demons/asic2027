@@ -127,10 +127,10 @@ class Maker:
         if first:
             first()
             self.op(f"dec z, word{self.labels + 1}", f"jmp {done}")
-        lines, labels, keep, outer = len(self.lines), self.labels, dict(self.have), self.path
+        lines, labels, keep, outer, soon = len(self.lines), self.labels, dict(self.have), self.path, self.code.soon
         while True:
             del self.lines[lines:]
-            self.labels, self.have, self.path = labels, dict(keep), []
+            self.labels, self.have, self.path, self.code.soon = labels, dict(keep), [], soon
             top = self.name("word")
             self.lines.append(f"{top}:")
             body()
@@ -911,7 +911,7 @@ def hear_reply(m, off):
         m.lines.append("wait:")
         if not c.first:             # looks once more from here, now for bits
             m.op("mark uio0")
-        m.hear(f"do 1 {{ {c.first or 'fall'}: }}", (a + b) / 2 * c.t, quiet=True)
+        m.hear(f"do 1 {{ {c.first or 'fall'}: }}", max(0, a * c.t - off) + c.late, quiet=True)
         m.broken("broken")
         if not c.first:
             m.op(f"rewind {m.speed}")
