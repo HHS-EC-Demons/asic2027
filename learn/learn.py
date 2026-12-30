@@ -307,6 +307,14 @@ def alike(asks, says):
     return known.isdisjoint(cs)
 
 
+def twice(one, other, level):
+    """is another way worth a try after one with a check for all that moves, both hold a way and an order of bits"""
+    (a, low), (b, turned) = one, other
+    if a is b:
+        return level == SUMS and low != turned          # half of a sum may suit an order which is wrong
+    return a.stuff and a.code == b.code and low == turned and len(a.lead) != len(b.lead)    # a stuffed bit looks like data behind a wrong lead
+
+
 def ranked(roles, ways):
     """all ways with what each of them explains, best first, and a reason if there is none"""
     got, why = [], None
@@ -329,8 +337,8 @@ def ranked(roles, ways):
                 break
             lost, kind = 1 - moved / most, way.code[0].split()[0]
             late = few > least + (0.6 if few * (1 + bool(says)) + 8 < len(asks) else 2.1)     # sums tell news only if many frames were heard
-            if kind in good and (not way.stuff or good[kind][1:] != (way.code, low) or len(way.lead) == len(good[kind][0].lead)):
-                continue                # a stuffed bit may look like data if a lead ends at a wrong place
+            if kind in good and not twice(good[kind], (way, low), level):
+                continue
             if good and few > min(firsts) + 1:
                 continue
             if level == TURNED:
@@ -346,14 +354,14 @@ def ranked(roles, ways):
             except Unknown as e:
                 why = why or e
                 continue
-            rank = (found.free / len(asks) + 200 * lost) / (1 + bool(says)), -found.checks, bool(says), found.price
-            got.append((rank, late, len(got), found, way, asks, says, pairs))
+            rank = (found.free / len(asks) + 200 * lost) / (1 + bool(says)), found.rank[1], bool(says), found.price
+            got.append((rank, late, len(got), found, way, asks, says, pairs, few))
             if found.sure and not late and found.price < 8:     # with each bit inverted words may look better
-                good.setdefault(kind, (way, way.code, low))
+                good.setdefault(kind, (way, low))
                 firsts.append(few)
         if got:
-            _, late, _, found, _, _, says, _ = min(got)
-            if not late and (found.sure or found.done and (says or not any(t[5] for t in tries))):
+            _, late, _, found, _, _, says, _, new = min(got)
+            if not late and (found.sure or found.done and new < least + 0.1 and (says or not any(t[5] for t in tries))):
                 break
     return sorted(got), why
 
@@ -365,7 +373,7 @@ def without_clock(roles):
         why = why or reason
         for x in got[:8]:
             try:
-                return checked(roles, talk, *x[3:])
+                return checked(roles, talk, *x[3:8])
             except (Unknown, Mistake, wire.Wrong) as e:     # a next one may suit all frames
                 why = why or e
     raise why if isinstance(why, Unknown) else Unknown(f"no code fits, {why}" if why else "no code fits")
