@@ -50,6 +50,9 @@ def main():
         tell(f"{name} whole", len(good), whole)
         tell(f"{name} other", len(rest), *ends(rest))
         tell(f"{name} slow", len(slow), *ends(slow))
+    third = {(r["path"], r["decoder"]): r["verdict"] == "right" for r in rows("nine_third.csv")}
+    now = [(third[r["path"], r["decoder"]], r["verdict"] == "right") for r in rows("nine_fourth.csv")]
+    tell("fourth won and lost", now.count((False, True)), now.count((True, False)))
     was = {(r["decoder"], r["path"]): r for r in rows("known_first.csv")}
     rs = [r for r in rows("known.csv") if not r["group"]]
     fine = [r for r in rs if not int(r["missing"] or 0) and not int(r["wrong"] or 0)]
@@ -63,6 +66,7 @@ def main():
             tell(name, len(rs), *ends(rs))
             tell(f"{name} upside down", sum(r["verdict"] == "wrong" and flat(r["answer"]) == flat(r["truth"]) for r in rs))
             tell(f"{name} whole", *(sum(r["text"] == t for r in rs) for t in ("whole", "broken", "stopped")))
+            tell(f"{name} from a first word", sum(r["text"] == "whole" and r["start"] == "rest" and not int(r["since"] or 0) for r in rs))
     for name in ("fresh_played", "fresh_again"):
         rs = rows(name + ".csv")
         for what, mine in (("ours", [r for r in rs if not r["group"] and r["row"] != "other protocols"]),
