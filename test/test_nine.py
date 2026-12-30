@@ -348,3 +348,22 @@ async def stops_in_a_last_clock(dut):
     n, wires = await c.drain(1, 2)
     assert (NAMES[n], wires >> 10 & 31, wires >> 5 & 31) == ("i2c", 23, 20)
     assert await c.drain(1, 40, 4000) == said[:40]
+
+
+@cocotb.test()
+async def two_packets(dut):
+    """a keyboard without news, called once soon after our chip begins to listen, and then a silent line"""
+    c = await fresh(dut)
+    await c.load(program("nine"))
+    await c.frame(10, addr=2, words=[0x4CD1, 0])
+    line = usb.Cable(c, dp=3, dm=0)
+    cocotb.start_soon(line.run())
+    await c.go(0)
+    await Timer(40, "us")
+    packets = [usb.token(usb.IN, 5, 1), [usb.pid(usb.NAK)]]
+    for p in packets:
+        await line.say(p)
+        await Timer(3 * line.bit, "ps")
+    n, wires = await c.drain(1, 2)
+    assert (NAMES[n], wires >> 10 & 31, wires >> 5 & 31) == ("usb", 20, 23)
+    assert await c.drain(1, 4) == [w for p in packets for w in (FIRST | p[0], *p[1:])]
