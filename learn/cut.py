@@ -22,9 +22,9 @@ class Item:
 class Range:
     """a count with more values than were heard, since a longest frame may not have come yet
 
-    `room` tells how many bits of an exchange fit a tape, as longer ones never come as a whole"""
+    `room` tells how many bits of an exchange fit a tape, as longer ones never come as a whole, `tight` takes no zeros above it"""
 
-    def __init__(self, ask, count, low, step, least, room=None):
+    def __init__(self, ask, count, low, step, least, room=None, tight=False):
         still = quiet(ask)
         a, b = count.at, count.at + count.bits
         if step > 1:
@@ -52,11 +52,13 @@ class Range:
         rare = 0.005 ** (1 / len(values))
         self.low = 0 if few == 1 and rare < 1 - 1 / most else few if few < 2 else max(few - int((most - few + 1) / rare - most + few), 0)
         self.low = max(self.low, least - more)
-        while b - a < self.high.bit_length() and step == 1 and ask.may is None:
+        self.grown = False
+        while b - a < self.high.bit_length() and step == 1 and ask.may is None and not tight:
             at = b if low else a - 1            # zeros above a count belong to it
             if not 0 <= at < ask.head or not still[at] or ask.rows[0][at] == "1" or (b if low else a) in ask.must:
                 break
             a, b = (a, b + 1) if low else (a - 1, b)
+            self.grown = True
         self.wish, self.high = self.high, min(self.high, (1 << b - a) - 1)      # a field may be too short for what we expect
         self.a, self.b = a, b
         self.add = more
