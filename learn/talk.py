@@ -14,7 +14,8 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 from sheet import Sheet             # noqa: E402
 
 CLK = 60e6
-EXCHANGES, SECONDS = 40, 0.2    # a talk has at least so many exchanges and lasts at least so long
+EXCHANGES = 40          # a talk has at least so many exchanges
+LEAST, MOST = 0.2, 20   # and lasts so many seconds, where a slow line may end before that many exchanges
 LONGER = 4e-3           # every other pause may be so many seconds longer
 READ = 192              # clocks a host takes for a word of tape
 STATUS = 1408           # and to look how many there are
@@ -236,7 +237,7 @@ class Side:
         scale = self.scale = 1 + rnd.choice((-1, 1)) * self.s.error
         at = 1000.0
         self.ends = []
-        while len(self.ends) < exchanges or at < SECONDS * CLK:
+        while at < LEAST * CLK or len(self.ends) < exchanges and at < MOST * CLK:
             end = self.exchange(at, scale)
             self.ends.append((at, end))
             at = end + self.s.gap * self.bit * scale * (1 + rnd.random()) + 2
@@ -282,24 +283,34 @@ class Tape:
         return self.changes[self.next][0] if self.next < len(self.changes) else 1 << 60
 
 
-def record(side, seed):
-    """words of a tape as a host reads these, each line starts in a pause and ends where a tape was full"""
-    rnd = random.Random(f"{seed}/record")
+def moves(side):
+    """levels of four wires before a talk, then a clock and levels for each change"""
     level = list(side.idle) + [1] * (4 - len(side.idle))
-    now = sum(b << i for i, b in enumerate(level))
-    clock = int(side.ends[0][0] + rnd.random() * (side.ends[0][1] - side.ends[0][0]))
-    changes, first = [], now
+    first = now = sum(b << i for i, b in enumerate(level))
+    out = []
     for t, wire, v in side.edges:
         level[wire] = v
         word, at = sum(b << i for i, b in enumerate(level)), int(t) + 1
-        if at <= clock:
-            first = word
-        elif word != now:
-            if changes and changes[-1][0] == at:
-                changes.pop()
-            changes.append((at, word))
+        if word != now:
+            if out and out[-1][0] == at:
+                out.pop()
+            out.append((at, word))
         now = word
-    tape, last = Tape(changes, first, clock), side.ends[-1][1] + 2 * BEAT
+    return first, out
+
+
+def span(side, seed):
+    """clocks of a recording, it begins at some moment of a first exchange"""
+    (start, end), rnd = side.ends[0], random.Random(f"{seed}/record")
+    return int(start + rnd.random() * (end - start)), int(side.ends[-1][1]) + 2 * BEAT
+
+
+def record(side, seed):
+    """words of a tape as a host reads these, each line starts in a pause and ends where a tape was full"""
+    clock, last = span(side, seed)
+    first, changes = moves(side)
+    first = ([first] + [word for at, word in changes if at <= clock])[-1]
+    tape = Tape([x for x in changes if x[0] > clock], first, clock)
     lines = []
 
     def look():
