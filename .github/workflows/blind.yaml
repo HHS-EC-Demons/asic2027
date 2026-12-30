@@ -20,6 +20,9 @@ on:
       program:
         description: a whole commit whose programs/nine.s plays, or nothing for this one
         default: ''
+      most:
+        description: how many tasks run at once
+        default: '8'
 
 env:
   FIRST: ${{ inputs.first || '10000' }}
@@ -52,7 +55,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 8
+      max-parallel: ${{ fromJSON(inputs.most || '8') }}
       matrix:
         part: ${{ fromJSON(needs.build.outputs.parts) }}
     env:

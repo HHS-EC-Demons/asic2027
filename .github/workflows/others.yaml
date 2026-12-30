@@ -13,6 +13,9 @@ on:
       also:
         description: a whole commit whose programs/nine.s plays as well, or nothing
         default: ''
+      most:
+        description: how many tasks run at once
+        default: '8'
 
 concurrency:
   group: others-${{ github.ref }}
@@ -51,6 +54,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.most || '8') }}
       matrix:
         part: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
