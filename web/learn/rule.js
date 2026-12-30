@@ -406,3 +406,57 @@ class Reads {
     Object.assign(this, { at, size, hits }); // which bits of a request tell a place
   }
 }
+
+// how many bits of these words were heard twice, or -1 if a place holds two different words
+function walk(places, words, w) {
+  const memory = new Int32Array(64), seen = new Int32Array(64), parts = [[0, min(w, 16)], ...(w > 16 ? [[16, w - 16]] : [])];
+  let hits = 0, e = 0;
+  for (const row of words) {
+    let p = places[e++];
+    for (const x of row) {
+      for (const [shift, n] of parts) {
+        const mask = (1 << n) - 1, v = x >>> shift & mask, both = seen[p & 63] & mask;
+        if ((memory[p & 63] ^ v) & both) return -1;
+        hits += ones(both);
+        memory[p & 63] |= v;
+        seen[p++ & 63] |= mask;
+      }
+    }
+  }
+  return hits;
+}
+
+// may words of w bits stand from x to y
+function suits(side, x, y, w) {
+  const ends = new Set(range(x, y + 1, w));
+  return !side.may || [...ends].every((p) => side.may.has(p)) && [...side.must].every((p) => p <= x || p >= y || ends.has(p));
+}
+
+// yields bits of a request which may tell a place, as rows with one place agree in all dark bits of an answer
+function* agreeing(ask, say, low, dark) {
+  const moves = stills(columns(ask.rows, ask.head), ask.rows.length).map((x) => !x), asks = ask.rows.map((q) => numbers(q, ask.head, low));
+  const held = say.rows.map((row) => dark.map((i) => row[i]).join(""));
+  for (let size = PLACES; size > 0; size--) {
+    for (let at = 0; at <= ask.head - size; at++) {
+      const n = sum(moves.slice(at, at + size)); // with few frames one bit of a place may never change
+      if (n !== size && (n !== PLACES - 1 || ask.rows.length >= 24) || ask.may && !ask.may.has(low ? at : at + size)) continue;
+      const places = asks.map((q) => q(at, size)), first = new Map();
+      if (places.every((p, e) => (first.has(p) ? first.get(p) === held[e] : first.set(p, held[e])))) yield [size, at, places];
+    }
+  }
+}
+
+// do bits in front of any check and of a last number follow from no part of a request, whatever a check may be
+export function hopeless(ask, say, low) {
+  if (say.each || say.base < 64) return false;
+  const end = say.base - 48;
+  let dark;
+  say.check = 16;
+  try {
+    const [look, some] = links(ask, say);
+    dark = added(ask, say, low, look, some, new Set()).filter((i) => i < end);
+  } finally {
+    say.check = 0;
+  }
+  return dark.length > 0 && agreeing(ask, say, low, dark).next().done;
+}
