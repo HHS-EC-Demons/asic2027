@@ -90,27 +90,46 @@ def fitted(write, most, times=None):
     """a description which our compiler takes, with fewer words, a later answer or a better clock if it has to be
 
     `write` gives lines for a highest count, `most` was heard"""
-    text = write(None)
-    count = re.search(r"count:\d+=\d+\.\.(\d+)", text)
-    why = limit(text)
-    while why and times:
-        if "an answer may come" in why and times.soon < times.first:
-            times.soon += 1
-        elif times.error > times.least:
-            times.error = max(times.least, times.error - 0.2)
-        elif times.late and times.late > times.last:
-            times.late -= 1
-        else:
-            break
-        text = write(None)
-        why = limit(text)
-    if not why or not count or limit(write(most)):
-        return text
-    low, high = most, int(count[1])
-    while high - low > 1:
-        mid = (low + high) // 2
-        low, high = (low, mid) if limit(write(mid)) else (mid, high)
-    return write(low)
+    count = re.search(r"count:\d+=\d+\.\.(\d+)", write(None))
+    top = None
+
+    def why():
+        return limit(write(top)) or ""
+
+    def tuned():
+        """goes back to what was heard step by step, until our compiler takes these times, returns what it still cannot do"""
+        while True:
+            stop = why()
+            if not stop or not times or stop.startswith("too long"):
+                return stop
+            if "an answer may come" in stop and times.soon < times.first:
+                times.soon += 1
+            elif times.error > times.least:
+                times.error = max(times.least, times.error - 0.2)
+            elif times.late and times.late > times.last:
+                times.late -= 1
+            else:
+                return stop
+
+    if tuned() and count:
+        low, high = most, int(count[1])
+        top = low
+        if tuned():
+            return write(None)
+        while high - low > 1:
+            top = (low + high) // 2
+            low, high = (low, top) if why() else (top, high)
+        top = low
+    return write(top)
+
+
+def ranged(text, low, high, keep=False):
+    """text with another range of a count, or with one which holds its old one too"""
+    def new(m):
+        a, b = (min(low, int(m[3])), max(high, int(m[4]))) if keep else (low, min(high, (1 << int(m[2])) - 1))
+        less = re.search(r"\*count-(\d+)", text)
+        return f"{m[1]}{max(a, int(less[1]) if less else 0)}..{b}"
+    return re.sub(r"(count:(\d+)=)(\d+)\.\.(\d+)", new, text)
 
 
 def written(lines, high):
@@ -386,7 +405,7 @@ def checked(roles, talk, found, way, asks, says, pairs):
     out = [names(roles, pairs[0][0].wire), f"code    {way.code[0]}", f"rest    {'high' if talk.rest else 'low'}", *way.code[1:]]
     out += [f"lead    {lead}"] * bool(lead) + found.lines()
     timing = ["select  low 0 0"] * (roles.select is not None) + ["rate 1000", "gap 1"]
-    sheet = Sheet("\n".join(out + timing).format(after="0..1000"))
+    sheet = Sheet(ranged("\n".join(out + timing).format(after="0..1000"), 0, 255))
     if sheet.code == "uart":
         sheet.parity = None                     # our reader took these bits away
     asks, says = [says and [more + r + way.fill * over for r in says] for says, over in zip((asks, says), found.over)]
@@ -410,9 +429,10 @@ def checked(roles, talk, found, way, asks, says, pairs):
     def ask(f):
         text = row(f, 0, lambda b: number(b[count.at:count.at + count.bits], found.low))
         try:
-            return text and wire.decode(sheet, sheet.send, text)
+            heard[id(f)] = text and wire.decode(sheet, sheet.send, text)
         except wire.Wrong:
             return None
+        return heard[id(f)]
 
     def say(f, v):
         text = row(f, 1, lambda b: v[sheet_count(sheet)][0] + shift)
@@ -426,7 +446,7 @@ def checked(roles, talk, found, way, asks, says, pairs):
         memory.update(trial)
         return True
 
-    shift = 0
+    shift, heard = 0, {}
     if count:
         v = wire.decode(sheet, sheet.send, asks[0])
         shift = number(asks[0][count.at:count.at + count.bits], found.low) - v[sheet_count(sheet)][0]
@@ -434,6 +454,10 @@ def checked(roles, talk, found, way, asks, says, pairs):
     pairs, odd = again(rows, bool(says), ask, say, {id(f): k for p in pairs for k, f in enumerate(p) if f})
     if len(pairs) < 4:
         raise Unknown("a description does not suit what was heard")
+    if count:                           # more exchanges suit now, so a count may have more values
+        some = [heard[id(q)][sheet_count(sheet)][0] for q, _ in pairs]
+        found.most = max(found.most, *some)
+        out = [ranged(x, min(some), max(some), "count:" in x) for x in out]
     times = Numbers(roles, pairs, 1 + way.code[0].startswith(("manchester", "biphase")))
     return fitted(lambda high: written([x.format(after=f"{times.soon}..{times.late}") for x in out] + times.lines(), high), found.most, times)
 
