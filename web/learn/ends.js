@@ -104,3 +104,78 @@ function broken(sides, counts, sizes, keep) {
   });
   return odd.size <= floor(keep.length / 7) ? odd : new Set();
 }
+
+// yields rows of requests and answers with all their bits, and which exchanges these are, likely ones first
+export function* lengths(asks, says, low, fill) {
+  const sides = says?.length ? [asks, says] : [asks], n = asks.length;
+  let out = [], fields = null;
+  for (const late of product(...sides.map((s) => (s.some((f) => f.ways.length > 1) ? [false, true] : [false])))) {
+    const some = sides.map((s, i) => (late[i] ? s.map((f) => f.late()) : s)), got = []; // a check may always end a line at rest
+    for (const lost of [0, floor(n / 12)]) { // now and then two frames looked like one
+      const flat = some.map((s) => alike(s, lost));
+      if (flat.every((x) => x[0])) {
+        const bad = union(flat.map((x) => x[2]));
+        got.push([sum(flat.map((x) => x[1])) + 4 * bad.size / n, Array(n).fill(0), flat.map((x) => x[0]), bad, null]);
+        if (got.at(-1)[0] < 1.6 * sides.length) break;
+      }
+      got.push(...counted(some, flat, low, lost, fill, fields));
+      if (got.length && min(...got.map((o) => o[0])) < 4 * sides.length) break;
+    }
+    fields ??= got.map((o) => o[4]).filter(Boolean); // a count stands at one place in all of these
+    out.push(...got.map((o) => [o[0] + sum(late) / 100, ...o.slice(1, 4), some]));
+  }
+  out = sorted(out, (o) => o[0]);
+  const seen = [];
+  for (const [, counts, sizes, bad, some] of out) {
+    const all = range(0, n).filter((i) => !bad.has(i)), odd = broken(some, counts, sizes, all), keep = all.filter((i) => !odd.has(i));
+    const rows = sizes.map(([base, each], s) => keep.map((i) => some[s][i].of(base + each * counts[i], fill)));
+    if (!seen.some((x) => same(x, rows))) {
+      seen.push(rows);
+      yield [rows, keep];
+    }
+    if (seen.length === 3 + floor(out.length / 4)) return;
+  }
+}
+
+// do more than a few frames have lengths which are nowhere near what a count tells
+function far(totals, counts, i, each, lost) {
+  let n = 0;
+  for (let e = 0; e < totals.length; e++) if (abs(totals[e] - totals[i] - (counts[e] - counts[i]) * each) > 40 && ++n > lost) return true;
+  return false;
+}
+
+// counts which tell how long frames are, fields are bits and places worth a try, all if null
+function counted(sides, flat, low, lost, fill, fields = null) {
+  const [asks] = sides, all = asks.length, out = [];
+  const totals = asks.map((_, e) => sum(sides.map((s) => s[e].least))), order = sorted(range(0, all), (e) => totals[e]);
+  const n = flat[0][0] ? flat[0][0][0] : min(...asks.map((f) => f.most), min(...asks.map((f) => f.least)) + 8);
+  const i = order[floor(all / 8)], j = order.at(-1 - lost); // a few frames may have lost their end
+  const rows = asks.map((f) => numbers((f.text + fill.repeat(MOST)).slice(0, n).padStart(low ? 0 : n, "0"), n, low)); // a last bit of a count may look like rest
+  const usual = order.slice(lost, all - lost), mean = sum(usual.map((e) => totals[e])) / usual.length;
+  const apart = Array(all).fill(0); // how far lengths are from a mean, without odd frames
+  for (const e of usual) apart[e] = totals[e] - mean;
+  const stray = sum(apart.map((x) => x * x)), ups = totals[j] - totals[i], parts = sides.map(weights);
+  for (const [bits, at] of fields ?? range(1, 9).flatMap((b) => range(0, n - b + 1).map((at) => [b, at]))) {
+    if (!low && at + bits > n) continue;
+    const up = rows[j](at, bits) - rows[i](at, bits);
+    if (up <= 0 || (ups - 16) / up > 2 * WIDE + 2 || (ups + 16) / up < 1) continue;
+    const counts = rows.map((r) => r(at, bits)), middle = counts[floor(all / 2)];
+    if (counts.filter((c) => c === middle).length > 0.95 * all) continue; // a few odd frames are no count
+    const both = sum(counts.map((c, e) => c * apart[e])), total = sum(counts); // lengths have to go with a count
+    if (both <= 0 || both * both < 0.15 * stray * (sum(counts.map((c) => c * c)) - total * total / all)) continue;
+    const top = highest(range(0, all).filter((e) => counts[e] === counts[i] && totals[e] <= totals[j]), (e) => totals[e]); // least of a frame stays unseen here
+    if (far(totals, counts, top, (totals[j] - totals[top]) / up, lost)) continue;
+    const ways = sides.map((s, k) => {
+      const [one, plain, odd] = flat[k], d = s[j].least - s[top].least, over = s[top].least > 7 ? 12 : 24; // a frame without words may be nearly all rest
+      const some = grown(s, parts[k], counts, max(0, ceil((d - over) / up)), min(WIDE + 1, max(0, floor((d + 12) / up))), lost, 4 - sides.length);
+      const [got, more] = some[0];
+      return one && plain <= more + (got && got[1] > 2 ? 0.5 : 2.5) ? [[one, plain, odd]] : some; // words of a bit or two are chance
+    });
+    for (const some of product(...ways)) {
+      const sizes = some.map((x) => x[0]), slack = sum(some.map((x) => x[1])), bad = union(some.map((x) => x[2]));
+      if (!sizes.every(Boolean) || slack >= 3 * sides.length || !sizes.some((s) => s[1])) continue;
+      out.push([slack + 0.5 + bits / 1000 + 4 * bad.size / all, counts, sizes, bad, [bits, at]]);
+    }
+  }
+  return out;
+}
