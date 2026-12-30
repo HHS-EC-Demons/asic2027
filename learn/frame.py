@@ -177,3 +177,76 @@ def explain(asks, says, low, step=1, ones=0, words=True, level=0, before=lambda 
     best.done = not count and not best.loose and best.free <= len(asks) * (len(asks) - 8)
     best.sure = best.checks == need > 0 and not best.loose and " poly 0x1 " not in f"{best.check} "     # such a crc is an xor
     return best
+
+
+def whole(ask, say, count, low, step, ones, odd, size, level):
+    """one description of all frames, with a check of `size` bits if parity bits tell how long it is"""
+    tries, why = [], None
+
+    def attempt(check, sides, more=0):
+        nonlocal why
+        for side in (ask, say):
+            if side:
+                side.check = check.bits if side in sides else 0
+        before = say and (say.rows, say.base)
+        if more:
+            forward(say, more)
+        must = [s and s.must for s in (ask, say)]
+        for sharp in (False, True) if isinstance(check, Sums) else (False,):
+            if sharp:                       # fields may end where a sum says so
+                for s in sides:
+                    one = next(sums_of(s, low, step, sizes=[check.bits], kinds=[check.kind]), None)
+                    s.must = s.must | {p for p in one.cuts if p < s.head} if one else s.must
+            try:
+                span = Range(ask, count, low, step, 0) if count else None
+                tries.append(build(ask, say, span, low, step, odd, check, more))
+                break
+            except Unknown as e:
+                why = why or e
+        for s, m in zip((ask, say), must):
+            if s:
+                s.must = m
+        if more:
+            say.rows, say.base = before
+        return tries
+
+    varying = [s for s in (ask, say) if s and varied(s.rows)]
+    if size is None or size > 0:
+        sizes = range(16, 2, -1) if size is None else [size]
+        got = crc_for(ask, say, step, ones, sizes)
+        if got and attempt(*got) and len(got[1]) == len(varying):
+            if got[0].g != 1 << got[0].bits | 1:
+                return tries[-1]            # an xor of whole pieces looks like a crc as well
+        if level == TURNED and (len(got[1]) if got else 0) < len(varying):
+            got = turned.known(varying, step)
+            if got and attempt(*got) and len(got[1]) == len(varying) and not tries[-1].loose:
+                return tries[-1]
+            got = turned.find(varying, step)
+            if got:
+                crc, sides, cuts = got
+                crc.swapped = True
+                for side, (ends, word) in zip(sides, cuts):
+                    side.must = {*ends, *range(ends[-1] if ends else 0, side.base - crc.bits + 1, word or WIDE * 99)}
+                    side.may = {0} | side.must
+                if attempt(crc, sides):
+                    return tries[-1]
+        for side in varying if level == SUMS else ():
+            for got in sums_of(side, low, step, sizes=sizes):
+                if len(varying) == 2:
+                    for more in range(ones + 1):
+                        if attempt(got, varying, more):
+                            return tries[-1]
+                attempt(got, [side])
+                if len(varying) == 1 and tries:
+                    return tries[-1]
+    if not tries or min(t.free for t in tries) > 0:
+        attempt(None, [])
+    if not tries:
+        raise why
+    return min(tries, key=lambda t: t.free)
+
+
+def forward(side, more):
+    """an answer starts earlier, with bits which look like rest"""
+    side.rows = ["1" * more + r for r in side.rows]
+    side.base += more
