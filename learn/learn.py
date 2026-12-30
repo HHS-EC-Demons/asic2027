@@ -23,6 +23,7 @@ from rule import Unknown, columns, counted, number      # noqa: E402
 from sheet import Mistake, Sheet        # noqa: E402
 from tape import whole, windows         # noqa: E402
 from timed import Timed, characters, halves, pulses     # noqa: E402
+import rule                             # noqa: E402
 import turned                           # noqa: E402
 from turns import Numbers, again, chains, framed, shares        # noqa: E402
 from wires import Roles                 # noqa: E402
@@ -570,6 +571,7 @@ def sheet_count(sheet):
 
 def learn(lines):
     turned.SEEN.clear()
+    rule.KNOWN.clear()
     levels.loose.cache_clear()
     levels.flips.cache_clear()
     roles = Roles(windows(lines))
