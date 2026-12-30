@@ -525,13 +525,14 @@ class Play:
         wires = [i for i, role in enumerate(s.wires) if role in ("data", "back") and moves[i]]
         if not wires:
             return                                      # all bits of this exchange are like a wire at rest
+        long = max(some[-1] for some in moves if some) / KHZ[0] / 1000      # a device tells its words behind its whole answer
         wire = talk.rnd.choice(wires)
         moves = moves[wire]
         at, bit = talk.rnd.randint(moves[0], moves[-1]), max(2, round(KHZ[0] * 1000 / s.rate))
         self.both.player(noise(2 + at, bit))
         self.r.b.show(TURN[wire], "play0")
         state, got, due, dues = talk.say(sent, b"AG")
-        heard = talk.two.drain(1, len(dues), seconds(s) / 4 + self.r.port.gap / 10) + talk.two.pull(1)
+        heard = talk.two.drain(1, len(dues), long + talk.ends + self.r.port.gap / 10) + talk.two.pull(1)
         self.r.b.show(TURN[wire], "low")
         bad = state == 0 and got != due or heard not in ([], dues)
         what = "wrong word" if bad else "no harm" if state == 0 and heard else "noticed"
