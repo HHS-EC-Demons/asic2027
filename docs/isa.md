@@ -44,7 +44,7 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 
 ## Bursts
 
-`do 8 { p: put c0 ; p: c1 get }` repeats its one or two events 8 times. An event has a trigger, then up to one action of each kind.
+`do 8 { p: put c0 ; p: c1 get }` repeats its one or two events 8 times, 16 at most, and a next instruction runs once this burst has ended. An event has a trigger, then at most `get`, one action on `out`, one on `ck` and one claim.
 
 | Trigger | Fires |
 |---|---|
@@ -56,7 +56,7 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 | Action | Effect |
 |---|---|
 | `get` | shift `in` into this word |
-| `put` `putn` | drive `out` with next bit, or its inverse |
+| `put` `putn` | drive `out` with next bit of `io`, or its inverse, so 4 rounds send bits 3 to 0, or 0 to 3 with `lsb` |
 | `d0` `d1` `dz` | drive `out` low, high, or release it |
 | `dcopy` `dflip` | drive `out` with level of `in`, or flip it |
 | `c0` `c1` `cz` | drive `ck` low, high, or release it |
@@ -75,9 +75,9 @@ Delays count from when an event was due, so instruction time between bursts caus
 
 Each round moves one bit, so a second `put` repeats it. After a `get`, a `put` or `ismatch` in that same round uses a bit just received, which relays a wire one event later. With no word waiting, `put` sends zeros. Two actions on one wire on one clock have no defined result, even from two threads.
 
-A `do` takes a waiting `io` word, even with no `put`. A thread goes on once its `do` ends. `do 8 stream { ... }` instead repeats without end, delivering a word every 8 rounds and taking a new word from `io` whenever one waits, and a thread keeps running beside it. `late` is also set when a stream delivers a word before its last one was read, or while a write of `io` is under way. Once a stream has ended, a write of `io` replaces an unread word and leaves `late` clear. With no word waiting, a sending stream ends after its last word. A receiving stream ends at a failed claim or `idle`. After a failed claim, words already delivered can still be read, and its next `do`, `sync`, `fork`, `spawn`, write of `io` or empty `io` read goes to `h`, also one that already blocks.
+A `do` takes a waiting `io` word, even with no `put`. `do 8 stream { ... }` instead repeats without end while its thread goes on, delivers a word every 8 rounds and takes a new word from `io` whenever one waits. `late` is also set when a stream delivers a word before its last one was read, or while a write of `io` is under way. Once a stream has ended, a write of `io` replaces an unread word and leaves `late` clear. With no word waiting, a sending stream ends after its last word. A receiving stream ends at a failed claim or `idle`. After a failed claim, words already delivered can still be read, and its next `do`, `sync`, `fork`, `spawn`, write of `io` or empty `io` read goes to `h`, also one that already blocks.
 
-When `get` and `put` share a burst, `io` returns received bits in low places, and higher bits keep their old values.
+After a `get`, `io` holds received bits in low places, and above these higher bits of a word which this burst took, or zeros.
 
 ## Line coding
 
@@ -128,7 +128,7 @@ Shared words 0 to 127 are free, 128 to 255 hold queues, 256 to 479 hold private 
 | `push 1, x` `pull x, 1` | one of 8 queues of 16 words, blocks on full or empty, with no equal shares promised to threads on one queue |
 | `pin uo1, high` | drive a wire `low`, `high`, or `off` |
 | `irq` | raise irq pin for a host |
-| `sync` | wait until a burst ends |
+| `sync` | wait until a stream ends, since any other `do` has ended already |
 | `idle` | stop a burst and empty `io` |
 | `halt` | end this thread, its burst and pin changes still pending |
 
