@@ -62,3 +62,44 @@ def fit(times, places):
     u = sum((t - mt) * (p - mp) for t, p in zip(times, places)) / pp
     start = mt - u * mp
     return start, u, max(abs(t - start - u * p) for t, p in zip(times, places)) / u
+
+
+class Timed:
+    """edges of data wires, cut where a line rests for long"""
+
+    def __init__(self, roles):
+        self.roles = roles
+        last = sorted((b[0] - a[0], a[1]) for w in roles.windows for d in roles.data
+                      for a, b in zip(w.wires[d], w.wires[d][1:]))[-10:]
+        self.rest = Counter(v for _, v in last).most_common(1)[0][0]
+        self.marks, self.spaces = [], []
+        for w in roles.windows:
+            for d in roles.data:
+                e = w.wires[d]
+                for a, b in zip(e[1:], e[2:]):
+                    (self.spaces if a[1] == self.rest else self.marks).append(b[0] - a[0])
+        if len(self.marks) < 20 or len(self.spaces) < 20:
+            raise Unknown("too few level changes")
+        self.unit = unit_of(self.marks, self.spaces)
+
+    def bursts(self, most):
+        """clocks of edges without a rest of more than `most` units, first one leaves rest, with clock of an edge behind"""
+        for w in self.roles.windows:
+            for d in self.roles.data:
+                e = w.wires[d]
+                i = 1
+                last = w.start
+                while i < len(e):
+                    if e[i][1] == self.rest:
+                        last, i = e[i][0], i + 1
+                        continue
+                    j = i
+                    while j + 2 < len(e) and e[j + 2][0] - e[j + 1][0] <= most * self.unit:
+                        j += 2
+                    whole = e[i][0] - last > most * self.unit and j + 1 < len(e)
+                    after = e[j + 2][0] if j + 2 < len(e) else w.end
+                    if whole and after - e[j + 1][0] > most * self.unit:
+                        yield d, w, [t for t, _ in e[i:j + 2]], after
+                    if j + 1 >= len(e):
+                        break
+                    last, i = e[j + 1][0], j + 2
