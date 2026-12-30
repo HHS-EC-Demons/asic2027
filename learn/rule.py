@@ -406,8 +406,26 @@ def hopeless(ask, say, low):
     return bool(dark) and next(agreeing(ask, say, low, dark), None) is None
 
 
+KNOWN = {}              # what `recalled` found before, as many sums get a try with the same bits
+
+
 def recalled(ask, say, low, dark, more, step):
     """a place in a request with which words of an answer go, `more` if repeated words come from memory too"""
+    limits = [None if side.may is None else frozenset(side.may) for side in (ask, say)]
+    key = id(ask.rows), id(say.rows), ask.head, say.head, low, tuple(dark), more, step, frozenset(say.must), *limits
+    if key not in KNOWN:
+        try:
+            KNOWN[key] = memory(ask, say, low, dark, more, step), ask.rows, say.rows        # rows stay, so no other gets their id
+        except Unknown as e:
+            KNOWN[key] = e, ask.rows, say.rows
+    got = KNOWN[key][0]
+    if isinstance(got, Unknown):
+        raise got
+    return got
+
+
+def memory(ask, say, low, dark, more, step):
+    """looks for a place and words, as `recalled` does"""
     ways = list(agreeing(ask, say, low, dark))
     shapes = []                         # first bit, bits of a word, words in a head
     if more:
