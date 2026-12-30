@@ -278,7 +278,7 @@ def common(numbers, k):
     g = 0
     for n in numbers:
         g = divisor(g, n)
-        if g.bit_length() <= k:
+        if 0 < g.bit_length() <= k:
             return 0
     g //= g & -g if g else 1
     return g if g.bit_length() == k + 1 else 0
@@ -303,7 +303,7 @@ def by_count(side, step):
     """a polynomial from frames of many lengths, all but repeated words cancel in sums of some
 
     a place counts from where words start, so powers go down and a polynomial comes out turned around"""
-    rows, w = side.rows, side.each
+    rows, w = list(dict.fromkeys(side.rows)), side.each
     sizes = {n: i for i, n in enumerate(sorted(set(map(len, rows))))}
     for k in range(16, 2, -1):
         for start in (side.base - k, side.base - k - w):
@@ -328,25 +328,25 @@ def by_count(side, step):
 
 def by_words(side, step):
     """a polynomial from sums of frames in which all but repeated words cancel"""
-    n, seen = len(side.rows), {}
-    values = [int(r, 2) for r in side.rows]
+    rows, seen = list(dict.fromkeys(side.rows)), {}
+    values = [int(r, 2) for r in rows]
     for k in range(16, 2, -1):
         if k % step:
             continue
         for start, word in shapes(side, k, step)[1:]:
             if start not in seen:
                 sums = []
-                for some in cancelled([int(r[:start] or "0", 2) << 1 | 1 for r in side.rows])[:9]:
+                for some in cancelled([int(r[:start] or "0", 2) << 1 | 1 for r in rows])[:9]:
                     x = 0
-                    for i in range(n):
-                        x ^= values[i] if some >> i & 1 else 0
+                    for i, v in enumerate(values):
+                        x ^= v if some >> i & 1 else 0
                     sums.append(f"{x:0{side.base}b}")
                 seen[start] = sums
             if len(seen[start]) < 4:
                 continue
-            rows = [swap(r, (start,) if start else (), word, k) for r in seen[start]]
+            swapped = [swap(r, (start,) if start else (), word, k) for r in seen[start]]
             for turned in (False, True):
-                g = common([int(r[:-k] + turn(r[-k:]) if turned else r, 2) for r in rows], k)
+                g = common([int(r[:-k] + turn(r[-k:]) if turned else r, 2) for r in swapped], k)
                 if g:
                     yield Crc(g, turned)
 
