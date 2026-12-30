@@ -8,6 +8,7 @@ usage draw.py seed first count, prints descriptions in words of docs/describe.md
 import copy
 import hashlib
 import math
+import re
 import sys
 
 ROUND = (1, 1.2, 1.25, 1.5, 1.6, 2, 2.4, 2.5, 3, 3.2, 4, 4.8, 5, 6, 6.4, 7.5, 8, 9.6)
@@ -299,11 +300,23 @@ def text(p):
 
 
 # ---- one planted mistake ----
-def twin(f):
-    """whether a constant field stays alike if its bits turn around"""
-    if f[3][:1] != "=" or not f[3][1:].isdigit():
-        return False
-    bits = f"{int(f[3][1:]):0{f[1]}b}"
+def constant(p, f):
+    """value of a field which is one in every frame, also in an answer made from a constant, or None"""
+    m = re.fullmatch(r"=(\w+)(?:([+^])(\d+))?", f[3])
+    if not m:
+        return None
+    if m[1].isdigit():
+        return int(m[1])
+    v = next((constant(p, g) for g in p["send"] if g != "check" and g[0] == m[1]), None)
+    if v is None or not m[2]:
+        return v
+    return (v + int(m[3]) if m[2] == "+" else v ^ int(m[3])) % (1 << f[1])
+
+
+def twin(p, f):
+    """whether a constant stays alike if its bits turn around"""
+    v = constant(p, f)
+    bits = "01" if v is None else f"{v:0{f[1]}b}"
     return bits == bits[::-1]
 
 
@@ -313,7 +326,7 @@ def spoil(p, role, d):
     side = "send" if role == "device" or not p["reply"] else "reply"
     code = p["code"]
     # a constant such as 1001 reads alike from both ends, and so does a single bit
-    ways = ["order"] if any(f != "check" and f[1] > 1 and not twin(f) for f in p[side]) else []
+    ways = ["order"] if any(f != "check" and f[1] > 1 and not twin(p, f) for f in p[side]) else []
     if "check" in p[side]:
         ways += ["check"] * 3
     if any(f != "check" and f[3][:1] == "=" and f[3][1:].isdigit() for f in p[side]):
