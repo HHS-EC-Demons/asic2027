@@ -77,3 +77,99 @@ class Side:
                 x = v[t[1]]
                 return x[i if sent[t[1]].times else 0]
             each = 2 if f.bits > 16 else 1
+            place = total(t[1], f, 0, 0) + i * each
+            m = self.memory
+            return m[place & 63] | m[place + 1 & 63] << 16 if each == 2 else m[place & 63]
+
+        def total(expr, f, i, half):
+            out = 0
+            for op, t in expr:
+                x = term(t, f, i, half)
+                out = out + x if op == "+" else out - x if op == "-" else out ^ x
+            return out
+
+        return {f.name: [total(f.expr, f, i, 0) & f.mask for i in range(self.times(f, v))]
+                for f in self.s.reply if f.name}
+
+    def words(self, fields, v):
+        """value and bits of each word of a frame, a check over all before it"""
+        out, c = [], self.s.check
+        for f in fields:
+            if f.name:
+                out += [(x, f.bits) for x in v[f.name]]
+            else:
+                state = c.start()
+                for x, n in out:
+                    state = c.step(state, x, n)
+                out.append((c.end(state), c.bits))
+        return out
+
+    # ---- bits and levels ----
+    def bits(self, words):
+        out = []
+        for x, n in words:
+            b = [x >> i & 1 for i in (range(n) if self.s.low_first else range(n - 1, -1, -1))]
+            out += b
+            if self.par is not None:
+                out.append((sum(b) + self.par) & 1)
+        return out
+
+    def stuffed(self, bits):
+        if not self.s.stuff:
+            return bits
+        most, kind = self.s.stuff
+        out, run, last = [], 0, -1
+        for b in bits:
+            run, last = run + 1 if b == last else 1, b
+            out.append(b)
+            if run == most and (kind == "equal" or last == (kind == "ones")):
+                run, last = 1, 1 - b
+                out.append(last)
+        return out
+
+    def shapes(self, words):
+        """levels of a frame and how many units each lasts"""
+        s, rest = self.s, self.rest
+        out = []
+        if s.code == "uart":
+            for x, n in words:
+                for at in range(0, n, s.char):
+                    low = at if s.low_first else n - s.char - at
+                    c = [x >> low + i & 1 for i in range(s.char)]
+                    c = c if s.low_first else c[::-1]
+                    if self.par is not None:
+                        c.append((sum(c) + self.par) & 1)
+                    out += [(1 - rest, 1)] + [(rest if b else 1 - rest, 1) for b in c] + [(rest, s.stop)]
+            return out
+        all_ = self.stuffed(self.bits(words))
+        if s.code == "pulse":
+            if s.lead:
+                out += [(1 - rest, s.lead[0]), (rest, s.lead[1])]
+            for b in all_:
+                out += [(1 - rest, s.pulse[2 * b]), (rest, s.pulse[2 * b + 1])]
+            if s.stop:
+                out.append((1 - rest, s.stop))
+            return out
+        level = rest
+        for b in s.lead + all_:
+            if s.code == "plain":
+                out.append((b, 1))
+            elif s.code == "flip":
+                level ^= b == int(s.kind)
+                out.append((level, 1))
+            elif s.code == "manchester":
+                first = b ^ (s.kind == "rise")
+                out += [(first, 1), (1 - first, 1)]
+            else:
+                out.append((1 - level, 1))
+                level = 1 - level if b != int(s.kind) else level
+                out.append((level, 1))
+        return out
+
+    # ---- time ----
+    def drive(self, at, wire, level):
+        self.edges.append((at, wire, int(level)))
+
+    def talk(self, at, wire, words, scale):
+        """one frame, returns when it ends"""
+        unit, now, pos, rnd = self.unit * scale, self.rest, at, self.rnd
