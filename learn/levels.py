@@ -268,7 +268,7 @@ def stuffings(head, rows, same):
 
     stuffing counts from an end of a lead, so a last run of it may belong to data"""
     sizes = sorted(len(r) for r in rows if len(r) >= len(head)) or sorted(map(len, rows)) or [0]      # a frame may be little more than a lead
-    n = min(len(head), 64, sizes[len(sizes) // 4] - 3)
+    n = min(len(head), 64, max(sizes[len(sizes) // 4] - 3, 1))
     if n < 1:
         return []
     ends = []
