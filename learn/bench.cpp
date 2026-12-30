@@ -164,3 +164,62 @@ void hear(std::istream &in) {
   fprintf(stderr, "%ld\n", l.now);
   top->final();
 }
+
+// ---- an exam ----
+struct Turn {
+  Kind kind;
+  Values values;
+  Row gives, expects;   // words from and to a host, as a learned description cuts these
+};
+
+struct Exam : Play {
+  using Play::Play;
+
+  // our chip is a device, this is Play::ask with values and words of a job
+  void request(const Turn &t) {
+    vector<Word> words = words_of(s, s.send, t.values), answer;
+    if (!s.reply.empty()) answer = words_of(s, s.reply, joined(t.values, answer_to(s, t.values, memory)));
+    if (t.kind == BROKEN) hurt(words);
+    double bit = l.bit * scale, at = std::max(w.now + 2.0, end + s.gap * bit);
+    if (s.select >= 0) {
+      w.drive(at, s.wire("select"), s.select);
+      at += s.before * bit;
+    }
+    if (s.code == "clock") {
+      ask_clocked(t.kind, at, words, answer);
+    } else {
+      end = talk(at, data, words, shared);
+      if (!s.reply.empty()) hear_answer(t.kind, answer);
+    }
+    if (s.select >= 0) {
+      w.drive(end += s.behind * bit, s.wire("select"), !s.select);
+      w.until(end);
+    }
+    if (t.kind != GOOD) end += (longest + s.gap) * l.bit;
+    expect.insert(expect.end(), t.expects.begin(), t.expects.end());
+    host(std::max(double(w.now), end) + 40000);
+  }
+
+  void run(int role, const vector<Turn> &turns, double quick) {
+    w.end = w.now + 400 + long(turns.size() * 3 * budget());
+    if (role) {
+      for (int i = 0; i < w.wires; i++)
+        if (i != back || s.reply.empty()) w.drive(w.now, i, w.idle[i]);
+      w.until(w.now + 2000 + 2 * s.gap * l.bit);
+      end = w.now - s.gap * l.bit;
+      for (auto &t : turns) request(t);
+      return;
+    }
+    Ear e(w, l, data);
+    ear = &e;
+    for (auto &t : turns) w.host.give.insert(w.host.give.end(), t.gives.begin(), t.gives.end());
+    for (size_t i = 0; i < turns.size(); i++) {
+      auto known = expect;
+      end -= quick * s.gap * l.bit;     // whoever was heard may count this pause with a fast clock
+      serve(turns[i].kind, i, turns[i].values);
+      expect = known;
+      expect.insert(expect.end(), turns[i].expects.begin(), turns[i].expects.end());
+    }
+    host(w.now + budget());
+  }
+};
