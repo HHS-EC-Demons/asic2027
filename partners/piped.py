@@ -93,9 +93,14 @@ class Chip:
         return self.frame([0x80], 3)[2]
 
     def start(self, name, *labels, **defs):
-        """loads a program and starts it at some of its labels, or at its top"""
+        """loads a program and starts it at some of its labels, or at its top, PLANT="old > new" plants a fault in it"""
         with open(os.path.join(ROOT, "programs", name + ".s")) as f:
-            prog = asm.assemble(f.read(), name, defs)
+            text = f.read()
+        if "PLANT" in os.environ:
+            old, new = os.environ["PLANT"].split(" > ")
+            assert text.count(old) == 1, f"{old} stands {text.count(old)} times in {name}.s"
+            text = text.replace(old, new)
+        prog = asm.assemble(text, name, defs)
         self.send([0x10, 0, 0], [half for word in prog.code for half in (word & 0xFFFF, word >> 16)])
         for at, word in prog.data.items():
             self.write(at, [word])
