@@ -50,11 +50,25 @@ def varied(rows):
     return len(set(rows)) > 1
 
 
+def shifted(rows):
+    """does a last bit never change while many others do, no crc ends like this"""
+    if len({r[-1:] for r in rows}) > 1:
+        return False
+    basis, first = [], int(rows[0] or "0", 2)
+    for r in rows:
+        v = int(r or "0", 2) ^ first
+        for b in basis:
+            v = min(v, v ^ b)
+        if v:
+            basis.append(v)
+    return len(basis) > 6
+
+
 def crc_for(ask, say, step, ones, sizes):
     """a crc of requests, of answers or of both, returns it, which have it, and how many ones an answer starts earlier"""
     ones = min(ones, EARLY)
-    found = [crc_of(s.rows, sizes) for s in (ask, say) if s and varied(s.rows)]
-    found = [c for c in found if c]
+    both = [s for s in (ask, say) if s and varied(s.rows) and not shifted(s.rows)]
+    found = [c for c in [crc_of(s.rows, sizes) for s in both] if c]
     if len(found) == 2 and found[0].g != found[1].g and found[0].turned == found[1].turned:
         g = divisor(found[0].g, found[1].g)
         if 8 <= g < 1 << 17 and g & 1:
@@ -62,7 +76,7 @@ def crc_for(ask, say, step, ones, sizes):
     for c in found:
         if c.bits % step:
             continue
-        sides = [s for s in (ask, say) if s and varied(s.rows) and min(map(len, s.rows)) >= c.bits
+        sides = [s for s in both if min(map(len, s.rows)) >= c.bits
                  and (s.may is None or s.base - c.bits in s.may) and lefts(c, s.rows) is not None]
         while sides:
             known = [(s is say, lefts(c, s.rows)) for s in sides]
