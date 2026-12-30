@@ -1,0 +1,51 @@
+# what guessing costs in cells
+name: cost
+
+on:
+  push:
+    branches: [cost]
+    paths:
+      - bench/cost.*
+      - .github/workflows/cost.yaml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  chip:
+    strategy:
+      fail-fast: false
+      matrix:
+        chip: [ours, tape, rivals, claims]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: YosysHQ/setup-oss-cad-suite@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - run: python3 bench/cost.py take ${{ matrix.chip }}
+      - run: |
+          base=https://raw.githubusercontent.com/IHP-GmbH/IHP-Open-PDK/main/ihp-sg13g2/libs.ref/sg13g2_stdcell/lib
+          curl -sfL -m 60 -o slow.lib $base/sg13g2_stdcell_slow_1p08V_125C.lib
+      - run: |
+          yosys -q -l all.log -s bench/cost.ys
+          grep -E "Delay|Warning: |ERROR" all.log | grep -v "ABC: Warning" | sort | uniq -c | tail -20
+          mv chip.txt ${{ matrix.chip }}.txt
+          cat ${{ matrix.chip }}.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cost-${{ matrix.chip }}
+          path: ${{ matrix.chip }}.txt
+
+  count:
+    needs: chip
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: cost
+          merge-multiple: true
+      - run: python3 bench/cost.py count cost
