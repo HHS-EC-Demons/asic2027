@@ -1,0 +1,26 @@
+# stock linux as a partner of our simulated chip
+name: partners
+
+on:
+  push:
+    branches: [partners]
+    paths:
+      - .github/workflows/partners.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - run: |
+          uname -r
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq linux-modules-extra-$(uname -r) > /dev/null || true
+          grep -E "CONFIG_(TUN|USBIP|USBIP_VHCI_HCD|USB_DUMMY_HCD|USERIO|UHID|USB_HID|KEYBOARD_ATKBD|SERIO|SERIO_RAW|INPUT_EVDEV|CAN_VCAN|CAN_SLCAN|CAN_RAW|PPS_CLIENT_GPIO|I2C_STUB|GPIO_SIM|GPIO_MOCKUP|W1|SPI_LOOPBACK_TEST|N_GSM|SLIP|PPP_ASYNC|USB_SERIAL|HID_GENERIC)[=_ ]" /boot/config-$(uname -r)
+          for m in tun vhci-hcd userio atkbd uhid usbhid hid-generic evdev vcan slcan gpio-sim; do sudo modprobe $m && echo "$m loads" || echo "$m does not load"; done
+          ls -l /dev/net/tun /dev/userio /dev/uhid /dev/input 2>&1
+          ls /sys/devices/platform/vhci_hcd.0 && cat /sys/devices/platform/vhci_hcd.0/status
+          nproc && docker --version && verilator --version || true
