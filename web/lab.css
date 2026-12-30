@@ -148,7 +148,7 @@ th, td { padding: 2px 18px 2px 0; white-space: nowrap; }
   #device select { max-width: 100%; }
   [data-kind="own"] label { flex: 1 1 calc(50% - 6px); min-width: 0; }
   #device [data-channel] { width: 100%; }
-  .buttons { flex: 1 1 100%; }
+  .buttons { flex: 1 1 100%; flex-wrap: wrap; }
   .buttons button { flex: 1; }
   .bar { flex-wrap: wrap; }
   .bar input { flex-basis: 100%; order: -1; }
