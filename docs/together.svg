@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 545" width="960" height="545" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#e6f2ea">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 555" width="960" height="555" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" font-size="14" fill="#e6f2ea">
 <title>Levels of all 19 wires of our chip for 0.2 ms, while nine programs speak UART, SPI, I2C, PS/2, SWD and JTAG, drive 34 LEDs and count edges of a motor</title>
-<rect width="960" height="545" rx="14" fill="#071a11"/>
+<rect width="960" height="555" rx="14" fill="#071a11"/>
 <path d="M176 18V494" stroke="#14382a" stroke-width="1.5"/>
 <text x="176" y="514" text-anchor="middle" fill="#9dbcab">0 us</text>
 <path d="M366 18V494" stroke="#14382a" stroke-width="1.5"/>
@@ -57,7 +57,7 @@
 <path d="M176 457H549.8V443H628.3V457H714.3V443H818.2V457H904.4V443H936" fill="none" stroke="#e6f2ea" stroke-width="1.5"/>
 <text x="162" y="476" text-anchor="end" fill="#9dbcab">edge B</text>
 <path d="M176 478H588.6V464H668.4V478H765.8V464H865.4V478H936" fill="none" stroke="#e6f2ea" stroke-width="1.5"/>
-<path d="M196 530h26" stroke="#ffb43a" stroke-width="3"/><text x="232" y="535">our chip drives</text>
-<path d="M386 530h26" stroke="#e6f2ea" stroke-width="3"/><text x="422" y="535">a partner drives</text>
-<path d="M576 530h26" stroke="#4fc79a" stroke-width="3"/><text x="612" y="535">both drive</text>
+<path d="M196 540h26" stroke="#ffb43a" stroke-width="3"/><text x="232" y="545">our chip drives</text>
+<path d="M386 540h26" stroke="#e6f2ea" stroke-width="3"/><text x="422" y="545">a partner drives</text>
+<path d="M576 540h26" stroke="#4fc79a" stroke-width="3"/><text x="612" y="545">either side drives</text>
 </svg>
