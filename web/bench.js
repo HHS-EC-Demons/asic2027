@@ -14,7 +14,7 @@ import { HOME, RAD, between, clamp, lens, mix } from "./shots.js";
 import { HIDDEN, back, beside, covers, turned, view, wrap } from "./spots.js";
 import { COLUMNS } from "./story.js";
 import { Tags } from "./tags.js";
-import { INSIDE, KINDS, THINGS } from "./things.js";
+import { INSIDE, KINDS, NAMED, THINGS } from "./things.js";
 import { ROW, SITE } from "./unpack.js";
 import { View } from "./view.js";
 
@@ -42,6 +42,7 @@ const LURE = 7, WAVE = 0.14, RUN = 24; // seconds from one ripple through all pa
 const BARE = 0.004; // our board itself, a hair higher so a shade never flickers on it
 const LEG = [2.5, 3.5]; // from our chip's middle legs lie between these two
 const UP = 0.42, GROWN = 1.8; // how far a chosen memory comes up out of our die, and how much larger it gets
+const FIRST = 0.9, STAY = 1.15; // seconds until a first part lights up by itself, and how long each one does
 
 // a number that follows its goal like a spring without a bounce
 class Soft {
@@ -80,7 +81,7 @@ export class Bench extends Room {
   // told hears what is chosen, deeper that a visitor wants to see more of our die, drawing lies on our pad and number is what our chip read there
   constructor(canvas, { told, deeper, drawing, number, ...rest }) {
     super(canvas, rest);
-    Object.assign(this, { told, deeper, drawing, number, one: null, inner: null, over: null, inside: null, at: null, set: 0, busy: new Set(), angle: 0, lean: 0, speed: 0, zoom: 1, light: 0, flow: 1, run: 1, lure: 0, flight: null, tapped: 0, hasty: false });
+    Object.assign(this, { told, deeper, drawing, number, one: null, inner: null, over: null, inside: null, at: null, set: 0, busy: new Set(), angle: 0, lean: 0, speed: 0, zoom: 1, light: 0, flow: 1, run: 1, lure: 0, flight: null, tapped: 0, hasty: false, tour: 0 });
     this.follow = FOLLOW;
     this.back = 0;
     this.caster = new THREE.Raycaster();
@@ -91,7 +92,7 @@ export class Bench extends Room {
   open() {
     this.shut = false;
     this.choose(this.main);
-    this.hasty = false; // nobody touched anything yet
+    Object.assign(this, { hasty: false, tour: 0 }); // nobody touched anything yet
   }
 
   // ---- what lies on our board, each thing has a box around it and pieces that move with it ----
@@ -169,6 +170,7 @@ export class Bench extends Room {
   choose(thing, inner = null) {
     this.stir();
     this.hasty = true;
+    this.tour = null;
     if (thing === this.one && inner === this.inner) return;
     if (thing !== this.one) {
       this.settleDown();
@@ -437,6 +439,7 @@ export class Bench extends Room {
   point(got) {
     const over = got && got.thing !== this.one && got.thing.kind !== "board" ? got.thing : null, inside = got?.thing === this.one && got?.inner || null;
     if (over === this.over && inside?.kind === this.inside?.kind && inside?.n === this.inside?.n) return;
+    if (inside) this.tour = null; // our visitor knows by now
     if (over !== this.over) {
       if (this.over) this.move(this.over, "hop", 0);
       if (over) this.move(over, "hop", 1);
@@ -524,7 +527,7 @@ export class Bench extends Room {
     this.cover(clamp(off, was - pace / LIFT, was + pace / LIFT));
     if (this.lid) die.act(dt, height, camera);
     chip.wires.act(pace, camera, this.far);
-    const named = !this.shut && this.spread >= SPREAD && one === main && !flight, lit = one === main ? inside ?? inner : null, known = (part) => (part?.kind === "helper" ? "helpers" : part?.kind);
+    const named = !this.shut && this.spread >= SPREAD && one === main && !flight, lit = one === main ? inside ?? inner ?? this.guide(dt, named) : null, known = (part) => (part?.kind === "helper" ? "helpers" : part?.kind);
     this.shine(dt, lit);
     this.tags.act(pace, named, known(inner), known(lit));
     this.lift(f);
@@ -562,6 +565,14 @@ export class Bench extends Room {
     }
     signals.shared.head.value = this.light * 32;
     signals.act();
+  }
+
+  // until a first touch one named part after another lights up, so everybody sees what is in there
+  guide(dt, on) {
+    if (this.tour === null || this.calm || !on) return null;
+    this.tour += dt * this.flow;
+    const kind = NAMED[Math.floor((this.tour - FIRST) / STAY)];
+    return kind ? this.piece(kind) : null;
   }
 
   // a chosen memory comes up out of our die and grows, so its bits are easy to see
@@ -611,7 +622,7 @@ export class Bench extends Room {
   // until a first touch a ripple runs from our chip through all parts now and then, so everybody sees each one is loose, tells how high it is at our chip
   ripple(dt, on) {
     if (this.lure === null || this.calm) return 0;
-    if (this.over || this.one && this.one !== this.main) this.lure = null; // our visitor knows by now
+    if (this.over || this.one && this.one !== this.main) this.lure = this.tour = null; // our visitor knows by now
     else if (on) this.lure += dt * this.flow;
     const t = this.lure === null ? -1 : (this.lure % LURE) - 0.5, wave = (far) => Math.max(0, Math.sin(Math.PI * clamp((t - far / RUN) / 0.45)));
     for (const thing of this.things) {
