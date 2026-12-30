@@ -414,7 +414,8 @@ class Uart(Line):
         super().setup()
         self.ahead = self.T
         self.want = self.low
-        self.tail = (self.s.stop - 0.5) * self.t
+        n = self.s.char + (self.s.parity is not None) + 1       # samples after a first one, in whole clocks
+        self.tail = (n + self.s.stop) * self.t - max(2, round(self.t / 2)) - n * self.T
         self.density = 1 / self.t
         self.out = "p: putn" if self.low else "p: put"
         self.pause = (self.s.stop + 1) * self.t

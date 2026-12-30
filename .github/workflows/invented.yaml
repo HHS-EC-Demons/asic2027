@@ -15,6 +15,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: invented/build.sh
+      - run: python3 invented/run.py again
       - uses: actions/upload-artifact@v7
         with:
           name: bench
@@ -37,7 +38,10 @@ jobs:
           path: invented/obj
       - run: |
           chmod +x invented/obj/bench
-          python3 -u invented/run.py play $(cat invented/plan) --part ${{ matrix.part }}/12 --out part${{ matrix.part }}.json
+          grep . invented/plan > plan       # a draw in each line, and practice takes several
+          while read -r line; do
+            python3 -u invented/run.py play $line --part ${{ matrix.part }}/12 --out part${{ matrix.part }}-$((++n)).json < /dev/null
+          done < plan
       - uses: actions/upload-artifact@v7
         with:
           name: part${{ matrix.part }}

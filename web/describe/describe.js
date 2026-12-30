@@ -984,9 +984,10 @@ function making(m, count) {
   return { made, took };
 }
 
-// walks steps of two frames in a row, stops where our program comes late
-function timing(m, count) {
-  const { s, code: { density } } = m, { made, took } = making(m, count), used = new Map();
+// walks steps of frames with these counts in a row, stops where our program comes late
+function timing(m, counts) {
+  const { s, code: { density } } = m, used = new Map();
+  let count, made, took;
   let behind = 0, ops = 0, queue = 0, worst = 0, { speed } = m, line = 0, start = 0, spawned = 0;
   const spent = () => {
     const clocks = behind + 5 + 3 * ops;
@@ -1058,7 +1059,8 @@ function timing(m, count) {
   const walk = (steps) => steps.some((step) => acts[step.kind]?.(step));
 
   const ends = [];
-  for (let i = 0; i < 4; i++) {
+  for (count of counts) {
+    ({ made, took } = making(m, count));
     queue = 0;
     start = line;
     for (const f of m.made) used.set(f, 0);
@@ -1066,7 +1068,7 @@ function timing(m, count) {
     ends.push(behind);
   }
   const more = ends[3] - ends[2];
-  if (ends[3] > ends[2] + 1) stop(`too fast, our program falls ${fixed(more)} clocks further behind with each frame`);
+  if (counts[3] === counts[2] && ends[3] > ends[2] + 1) stop(`too fast, our program falls ${fixed(more)} clocks further behind with each frame`);
   if (worst * density > TAPE) {
     stop(`too long, our program falls ${fixed(worst)} clocks behind and our tape holds ${TAPE} level changes`);
   }
@@ -1077,7 +1079,8 @@ export function write(text, role) {
   const s = new Sheet(text);
   if (role !== "controller" && role !== "device") throw new Mistake(`role ${role} is unknown, use controller or device`);
   const answers = role === "device" && s.reply.length > 0;
-  const turns = answers && s.after[1] > s.after[0] ? [0.5, 0.8, 1] : [0.5];
+  const room = answers ? s.after[1] - s.after[0] : 0;
+  const turns = room ? [0.5, 0.8, 1 - 0.25 / room, 1 - 0.1 / room, 1] : [0.5]; // an edge strays by 0.1 bits
   const helps = answers && s.reply.some((f) => f.times) ? [false, true] : [false];
   const ways = helps.flatMap((helped) => [false, true].flatMap((boost) => turns.flatMap((turn) => (
     (answers ? [12, 20, 30] : [12]).map((ahead) => ({ helped, boost, turn, ahead }))))));
@@ -1088,7 +1091,11 @@ export function write(text, role) {
     try {
       (role === "controller" ? controller : device)(m);
       if (way.helped && !m.side.length) break;
-      for (const count of s.counts()) timing(m, count);
+      const counts = s.counts(), most = max(...counts);
+      for (const count of counts) {
+        timing(m, [count, count, count, count]);
+        if (count < most) timing(m, [most, most, most, count]); // a short frame leaves less time to catch up after long ones
+      }
       const all = m.lines.join("\n"), poly = s.check?.kind === "crc" ? flip(s.check.poly, s.check.bits) : 0;
       return { text: `${all}\n`, prog: assemble(all), poly };
     } catch (e) {
