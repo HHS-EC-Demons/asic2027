@@ -7,7 +7,7 @@ from itertools import islice
 
 from checks import Crc, Sums, crc_of, divisor, lefts, rest, starts, sums_of
 from cut import Plan, Range, cut_anew, grouped, settle
-from rule import Side, Unknown, Words, added, columns, counted, links, number, parted, recalled, tails, unparity, WIDE
+from rule import ORPHAN, WIDE, Side, Unknown, Words, added, columns, counted, hopeless, links, number, parted, recalled, tails, unparity
 import turned
 
 
@@ -284,6 +284,8 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare)
     """one description of all frames, with a check of `size` bits if parity bits tell how long it is"""
     if any(s and s.each > WIDE for s in (ask, say)):
         raise Unknown(f"a repeated word has more than {WIDE} bits")
+    if say and size is None and hopeless(ask, say, low):
+        raise Unknown(ORPHAN)
     tries, why = [], None
 
     def attempt(check, sides, more=0):
@@ -537,7 +539,7 @@ def answered(ask, say, low, step, span):
             if a < b:
                 keep.append(type(x)(a, x.at + a - x.to, b - a, x.kind, x.add[a - x.to:b - x.to] if x.kind == "xor" else x.add))
     if any(not reads.to <= i < end for i in dark):
-        raise Unknown("an answer holds bits which follow from no part of its request")
+        raise Unknown(ORPHAN)
     return keep, reads, echo
 
 
