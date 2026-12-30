@@ -9,6 +9,7 @@ from operator import mul
 from rule import WIDE
 
 MOST = 80               # bits which may stay unseen at an end of a frame
+LONG = 14               # so many more than usual do not come by chance
 FLIP = str.maketrans("01", "10")
 
 
@@ -88,6 +89,16 @@ def grown(frames, shares, counts, few, most, lost, ways=2):
     return sorted(best.values(), key=lambda b: b[1])[:ways if len(set(counts)) < 4 else 1] or [(None, 1e9, set())]
 
 
+def broken(sides, counts, sizes, keep):
+    """a few frames which seem to end at rest far longer than chance allows, as a long rest inside looked like an end"""
+    odd = set()
+    for some, (base, each) in zip(sides, sizes):
+        rests = {i: base + each * counts[i] - some[i].least for i in keep}
+        usual = sorted(rests.values())[len(rests) // 2]
+        odd |= {i for i, rest in rests.items() if rest > usual + LONG}
+    return odd if len(odd) <= len(keep) // 25 else set()
+
+
 def lengths(asks, says, low, fill):
     """yields rows of requests and answers with all their bits, and which exchanges these are, likely ones first"""
     sides = [asks] + ([says] if says else [])
@@ -112,6 +123,8 @@ def lengths(asks, says, low, fill):
     seen = []
     for _, counts, sizes, bad, some in out:
         keep = [i for i in range(len(asks)) if i not in bad]
+        odd = broken(some, counts, sizes, keep)
+        keep = [i for i in keep if i not in odd]
         rows = [[s[i].of(base + each * counts[i], fill) for i in keep] for s, (base, each) in zip(some, sizes)]
         if rows not in seen:
             seen.append(rows)
