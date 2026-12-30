@@ -6,7 +6,7 @@ from itertools import islice
 
 from checks import Crc, Sums, crc_of, divisor, lefts, rest, starts, sums_of
 from cut import Plan, Range, cut_anew, grouped, settle
-from rule import Side, Unknown, added, columns, counted, links, number, parted, recalled, tails, unparity, WIDE
+from rule import Side, Unknown, Words, added, columns, counted, links, number, parted, recalled, tails, unparity, WIDE
 import turned
 
 
@@ -136,31 +136,37 @@ def zeros(asks, count, before):
     return n
 
 
-def front(asks, says, count, odd, before, least):
-    """how many bits of a lead belong to a first word, so all words have a right parity bit, None if this cannot be"""
+def front(asks, says, count, odd, low, before, least, spare):
+    """how many bits of a lead belong to a first word, so all words have a right parity bit, None if this cannot be
+
+    also how many bits follow frames which never change, as these may look like rest"""
     sides = []
     for i, rows in enumerate((asks, says)):
-        if rows:
-            shape = (count.each[i], count.base[i], count.values) if count else (0, len(rows[0]), [0] * len(rows))
-            sides.append([rows, *shape, odd, [0, *tails(rows, odd)]])
-    for s in sides:
-        s[-1] = parted(*s, "", True)
-        if not s[-1]:
-            return None
+        fill, room = spare[2 * i:2 * i + 2]
+        if rows and (varied(rows) or not room or count and count.each[i]):
+            sides.append([Words(rows, *shape(count, rows, i), odd, [0, *tails(rows, odd)])])
+        elif rows:
+            sides.append([Words([rows[0] + fill * k], 0, len(rows[0]) + k, [0], odd, [0]) for k in range(min(room, WIDE) + 1)])
+    best = None
     for n in range(least, WIDE + 1):
         bits = before(n) if n else ""
-        if bits is not None and all(parted(*s, bits) for s in sides):
-            return n
-    return None
+        if bits is None:
+            continue
+        got = [next(((k, c) for k, s in enumerate(some) for c in [s.first(bits, low)] if c is not None), None) for some in sides]
+        if None not in got:
+            cost = sum(c for _, c in got)
+            if best is None or cost < best[0]:
+                best = cost, n, (*[k for k, _ in got], 0)[:2]
+    return best and best[1:]
 
 
-def early(says, count, odd, ones):
-    """how many ones an answer may start earlier, so all its words have a right parity bit"""
+def early(says, count, odd, low, ones):
+    """how many ones an answer may start earlier, so all its words have a right parity bit, likely ones first"""
     if not says or not ones:
         return [0]
-    shape = (count.each[1], count.base[1], count.values) if count else (0, len(says[0]), [0] * len(says))
-    ends = [0, *tails(says, odd)]
-    return [k for k in range(min(ones, 16) + 1) if parted(says, *shape, odd, ends, "1" * k)]
+    words = Words(says, *shape(count, says, 1), odd, [0, *tails(says, odd)])
+    got = [(cost, k) for k in range(min(ones, EARLY) + 1) for cost in [words.first("1" * k, low)] if cost is not None]
+    return [k for _, k in sorted(got)[:3]]
 
 
 def explain(asks, says, low, step=1, ones=0, words=True, level=0, room=None, before=lambda n: None):
