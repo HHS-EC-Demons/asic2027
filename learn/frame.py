@@ -19,6 +19,7 @@ class Found:
         self.loose, self.sure = loose, False    # columns a rule is missing for, and if checks cover all that moves
         self.done = False               # is there nothing left which a check could explain
         self.back = 0                   # how many bits a lead has to give back
+        self.over = 0, 0                # how many bits which look like rest follow a request and an answer
         self.most = None                # a highest count heard
         self.new = 0                    # bits of memory which were heard once
 
@@ -169,28 +170,31 @@ def early(says, count, odd, low, ones):
     return [k for _, k in sorted(got)[:3]]
 
 
-def explain(asks, says, low, step=1, ones=0, words=True, level=0, room=None, before=lambda n: None):
+def explain(asks, says, low, step=1, ones=0, words=True, level=0, room=None, before=lambda n: None, spare=("", 0, "", 0)):
     """tries frames with and without a parity bit behind each word, returns what leaves fewest bits unexplained
 
     `level` tells which checks to look for, `room` how many bits of an exchange fit a tape,
-    `before` gives bits all frames have in front if a lead ends n bits earlier"""
+    `before` gives bits all frames have in front if a lead ends n bits earlier,
+    `spare` a bit which looks like rest and how many of these may follow, for requests and for answers"""
     best, why = None, None
     count = counted(asks, says or [""] * len(asks), low)
     least = 0 if low else zeros(asks, count, before)
+    short = least and Range(Side(asks, count.each[0], count.base[0], count.values), count, low, step, 0, room).wish >> count.at + count.bits
 
-    def longer(n):
+    def longer(n, over=(0, 0)):
         bits = before(n) if n else ""
-        return [bits + q for q in asks], says and [bits + a for a in says]
+        return [rows and [bits + r + fill * k for r in rows] for rows, fill, k in zip((asks, says), spare[::2], over)]
 
     tries = [(None, 0, least, 0, *longer(least))]
     for odd in (0, 1) if words else ():
-        n = front(asks, None if ones else says, count, odd, before, least)
-        for k in early(says, count, odd, ones) if n is not None else ():
-            rows = longer(n)
-            if k:
-                rows = rows[0], ["1" * k + a for a in rows[1]]
-            ends = {x for r in rows if r and varied(r) for x in tails(r, odd)}
-            tries += [(odd, x, n, k, *rows) for x in [0] + sorted(ends)]
+        some = [front(asks, None if ones else says, count, odd, low, before, n, spare) for n in {0: 1, least: 1}]
+        for n, over in dict.fromkeys(x for x in (some[::-1] if short else some) if x):
+            for k in early(says, count, odd, low, ones):
+                rows = longer(n, over)
+                if k:
+                    rows = rows[0], ["1" * k + a for a in rows[1]]
+                ends = {x for r in rows if r and varied(r) for x in tails(r, odd)}
+                tries += [(odd, x, n, k, *rows) for x in [0] + sorted(ends, reverse=True)]
     need = sum(bool(rows) and varied(rows) for rows in (asks, says))
     left = iter(range(ALL))
     for most in (1, 40):                # constant bits may be cut into words in more than one way
@@ -202,7 +206,7 @@ def explain(asks, says, low, step=1, ones=0, words=True, level=0, room=None, bef
                     if n == 400:
                         break
                     try:
-                        found = whole(*sides, low, step, 0 if odd is not None else ones, odd, tail - 1 if odd is not None else None, level, room, left)
+                        found = whole(*sides, low, step, 0 if odd is not None else ones, odd, tail - 1 if odd is not None else None, level, room, left, spare)
                     except Unknown as e:
                         why = why or e
                         continue
@@ -210,6 +214,7 @@ def explain(asks, says, low, step=1, ones=0, words=True, level=0, room=None, bef
                     if best is None or found.rank < best.rank:
                         best = found
                         best.back = back
+                        best.over = tuple(len(r[0]) - len(t[0]) - back - k + n if r else 0 for r, t, k, n in zip(rows, (asks, says), (0, more), found.over))
                     if found.checks == need and not found.loose:
                         break
             except Unknown as e:
