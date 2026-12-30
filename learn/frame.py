@@ -94,9 +94,9 @@ MOST, ALL = 60, 600     # sums of few frames fit in many ways, so many get a try
 
 
 def folds(g):
-    """is a polynomial a power of x + 1, so an xor of pieces with 4, 8 or 16 bits holds its crc as well"""
+    """is a crc with this polynomial an xor of pieces, or held by one, as a power of x + 1 is by pieces of 4, 8 or 16 bits"""
     k = g.bit_length() - 1
-    return g == sum(1 << i for i in range(k + 1) if i & k == i)
+    return g in (1 << k | 1, sum(1 << i for i in range(k + 1) if i & k == i))
 
 
 def varied(rows):
