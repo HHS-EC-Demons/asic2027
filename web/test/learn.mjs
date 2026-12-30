@@ -55,3 +55,63 @@ function compared({ name, way, text, scale, lines, pairs, said: want, seconds: p
   }
   return { name, way, kind, why: kind === "learned" ? "" : want, python, ours, differ: same };
 }
+
+// a worker has a python of its own and both take turns, so no time counts double
+function work({ seed, way }) {
+  const python = spawn("python3", ["-B", join(import.meta.dirname, "learn.py"), seed, way], { stdio: ["pipe", "pipe", "inherit"] });
+  const lines = createInterface({ input: python.stdout })[Symbol.asyncIterator]();
+  parentPort.on("message", async (i) => {
+    if (i === null) {
+      python.stdin.end();
+      return parentPort.close();
+    }
+    python.stdin.write(`${i}\n`);
+    const { value, done } = await lines.next();
+    if (done) throw new Error(`python stopped at ${seed}/${i}`);
+    parentPort.postMessage(compared(JSON.parse(value)));
+  });
+}
+
+async function play(way, seed, count, share = "1/1", runs = availableParallelism()) {
+  const [part, parts] = share.split("/").map(Number), rows = [];
+  const left = Array.from({ length: Number(count) }, (_, i) => i).filter((i) => i % parts === part - 1), all = left.length;
+  await Promise.all(Array.from({ length: Math.min(runs, all) }, () => new Promise((done, fail) => {
+    const worker = new Worker(new URL(import.meta.url), { workerData: { seed, way } }), next = () => worker.postMessage(left.shift() ?? null);
+    worker.on("message", (row) => {
+      rows.push(row);
+      if (row.differ) console.log(`${row.name} differs\npython says\n${row.differ.python}\nour page says\n${row.differ.ours}\n`);
+      if (rows.length % 50 === 0) console.log(`${rows.length} of ${all}`);
+      next();
+    });
+    worker.on("error", fail);
+    worker.on("exit", done);
+    next();
+  })));
+  return rows;
+}
+
+function table(rows) {
+  const seconds = (key, list) => {
+    const all = list.map((r) => r[key]).sort((a, b) => a - b);
+    return [all[all.length >> 1], all.at(-1)].map((s) => s.toFixed(2)).join(" | ");
+  };
+  const out = ["| recordings | all | learned | gave up | crashed | differ | python, middle s | longest s | our page, middle s | longest s |", `|---${"|---:".repeat(9)}|`];
+  for (const way of [...new Set(rows.map((r) => r.way)), "all"]) {
+    const some = rows.filter((r) => way === "all" || r.way === way), kinds = ["learned", "gave up", "crashed"].map((kind) => some.filter((r) => r.kind === kind).length);
+    out.push(`| ${[way, some.length, ...kinds, some.filter((r) => r.differ).length, seconds("python", some), seconds("ours", some)].join(" | ")} |`);
+  }
+  const why = {};
+  for (const r of rows) if (r.why) why[r.why] = (why[r.why] ?? 0) + 1;
+  out.push("", ...Object.entries(why).sort((a, b) => b[1] - a[1]).slice(0, 30).map(([text, n]) => `${n} times ${text}  `));
+  for (const { name, way, differ } of rows.filter((r) => r.differ).slice(0, 30)) out.push(`\n${name} of ${way} differs, python and page\n`, differ.python, "--", differ.ours);
+  return out.join("\n");
+}
+
+if (!isMainThread) work(workerData);
+else {
+  const [way, ...more] = process.argv.slice(2);
+  const rows = way === "table" ? more.flatMap((name) => JSON.parse(readFileSync(name, "utf8"))) : await play(way, ...more);
+  if (way !== "table") writeFileSync("part.json", JSON.stringify(rows));
+  console.log(table(rows));
+  process.exit(!rows.length || rows.some((r) => r.differ) ? 1 : 0);
+}
