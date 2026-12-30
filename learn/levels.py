@@ -36,10 +36,12 @@ def inside(talk):
 
 def cuts(talk):
     """frames for each longest rest worth a try, best ones first, all frames should start alike"""
-    every = {}
-    for n in inside(talk):
+    every, likely = {}, inside(talk)
+    for n in likely + [n for n in range(likely[0] + 2, likely[0] + 7) if n not in likely]:
         frames = cut(talk, n)
         head = common([filled(f.bits) for f in frames])[:64]
+        if n not in likely and len(head) < 6:       # a short lead tells nothing about a cut
+            continue
         odd = stubs(talk, frames, 2 * n + 1)
         if len(head) > 5:               # what starts in another way belongs to a frame before it
             odd |= {f.first for f in frames if not filled(f.bits).startswith(head)}
