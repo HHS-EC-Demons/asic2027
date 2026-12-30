@@ -49,3 +49,82 @@ def share(c):
             free.set()
             free.clear()
     c.frame = one
+
+
+class Talks:
+    """one task for each device, which goes on until time is up and then finishes its message"""
+
+    def __init__(self, c, b, end):
+        self.c, self.b, self.end = c, b, end
+        self.count = {}
+
+    def more(self):
+        return now() < self.end
+
+    def did(self, what, n=1):
+        self.count[what] = self.count.get(what, 0) + n
+
+    async def pulled(self, q, n):
+        """n words from a queue, without filling our host port"""
+        out = []
+        while len(out) < n:
+            v = (await self.c.pull(q))[0]
+            if v is None:
+                await Timer(20, "us")
+            else:
+                out.append(v)
+        return out
+
+    async def uart_out(self):
+        r, line, sent = random.Random(1), Line(lambda: self.c.uo(0), self.c.dut.uo_out), []
+        cocotb.start_soon(line.run())
+        while self.more():
+            words = [r.getrandbits(8) for _ in range(4)]
+            await uart.feed(self.c, 0, words)
+            sent += words
+            await Timer(150, "us")
+        await Timer(1800, "us")                 # 16 bytes may still wait in a queue
+        got = uart.decode(line, 115200)
+        assert [f["data"] for f in got] == sent and all(f["stop"] for f in got)
+        assert max(f["error"] for f in got) < 0.02
+        self.did("uart bytes sent", len(sent))
+
+    async def uart_in(self):
+        r = random.Random(2)
+        while self.more():
+            data = [r.getrandbits(8) for _ in range(8)]
+            await uart.send(lambda v: self.b.drive(UI + 2, v, "uart"), data, 115200 * 1.02)
+            assert await self.pulled(1, 8) == data
+            self.did("uart bytes heard", 8)
+
+    async def spi_part(self, heard, cs=UO + 3, sck=UO + 1, mosi=UO + 2, miso=UI + 3):
+        """mode 0, answers each byte with last one it heard, turned over"""
+        b = self.b
+        while True:
+            await b.fall(cs)
+            out, bits = 0x5A, []
+            b.drive(miso, out >> 7, "spi")
+            while not b.level[cs]:
+                await First(b.moved[sck].wait(), b.moved[cs].wait())
+                if b.level[cs]:
+                    break
+                if b.level[sck]:
+                    b.still(mosi, 100)
+                    bits.append(b.level[mosi])
+                    continue
+                if len(bits) == 8:
+                    heard.append(int("".join(map(str, bits)), 2))
+                    out, bits = heard[-1] ^ 0xFF, []
+                b.drive(miso, out >> (7 - len(bits)) & 1, "spi")
+            assert len(bits) in (0, 8), "a frame ends inside a byte"
+
+    async def spi(self):
+        r, heard = random.Random(3), []
+        cocotb.start_soon(self.spi_part(heard))
+        while self.more():
+            data = [r.getrandbits(8) for _ in range(6)]
+            heard.clear()
+            await self.c.push(2, [v | (i == 5) << 8 for i, v in enumerate(data)])
+            assert await self.pulled(3, 6) == [0x5A] + [v ^ 0xFF for v in data[:-1]]
+            assert heard == data
+            self.did("spi bytes each way", 6)
