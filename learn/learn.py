@@ -81,8 +81,13 @@ def with_clock(roles):
     ask = next(d for d in roles.data if len(roles.data) == 1 or d != talk.back)
     out = [names(roles, ask), f"code    clock {'first' if talk.early else 'second'}",
            f"rest    {'high' if talk.rest else 'low'}", *talk.numbers(after)]
-    out += [x.format(after=after) for x in found.lines()]
-    return fitted(lambda high: written(out, high), found.most)
+
+    def tries():
+        for one in (found, found.shorter(1)):
+            if one:
+                lines = out + [x.format(after=after) for x in one.lines()]
+                yield fitted(lambda high: written(lines, high), found.most)
+    return first_taken(tries())[0]
 
 
 def limit(text):
@@ -96,7 +101,7 @@ def limit(text):
 
 
 def fitted(write, most, times=None):
-    """a description which our compiler takes, with fewer words, a later answer or a better clock if it has to be
+    """a description which our compiler takes, with fewer words, a later answer or a better clock if it has to be, and what it cannot do
 
     `write` gives lines for a highest count, `most` was heard"""
     count = re.search(r"count:\d+=\d+\.\.(\d+)", write(None))
@@ -120,16 +125,28 @@ def fitted(write, most, times=None):
             else:
                 return stop
 
-    if tuned() and count:
+    stop = tuned()
+    if stop and count:
         low, high = most, int(count[1])
         top = low
-        if tuned():
-            return write(None)
+        stop = tuned()
+        if stop:
+            return write(None), stop
         while high - low > max(1, low // 8):    # long frames take our compiler long
             top = (low + high) // 2
             low, high = (low, top) if why() else (top, high)
         top = low
-    return write(top)
+    return write(top), stop
+
+
+def first_taken(tries):
+    """a first text which our compiler takes, or simply a first one if there is none, and what it cannot do"""
+    best = None
+    for text, stop in tries:
+        best = best or (text, stop)
+        if not stop:
+            return text, stop
+    return best
 
 
 def ranged(text, low, high, keep=False):
@@ -403,11 +420,17 @@ def without_clock(roles):
     for ways in (by_time, by_level):    # times of a code tell more than levels, which any line has
         got, reason = ranked(roles, ways(roles, talk))
         why = why or reason
-        for x in got[:8]:
-            try:
-                return checked(roles, talk, *x[3:8])
-            except (Unknown, Mistake, wire.Wrong) as e:     # a next one may suit all frames
-                why = why or e
+
+        def tries():
+            nonlocal why
+            for n, x in enumerate(got[:8]):
+                try:
+                    yield checked(roles, talk, *x[3:8])
+                except (Unknown, Mistake, wire.Wrong) as e:     # a next one may suit all frames
+                    why = why or e
+        best = first_taken(tries())
+        if best:
+            return best[0]
     raise why if isinstance(why, Unknown) else Unknown(f"no code fits, {why}" if why else "no code fits")
 
 
@@ -415,10 +438,16 @@ def checked(roles, talk, found, way, asks, says, pairs):
     """all lines, numbers of times come from each frame which suits all others"""
     more = way.before(found.back) if found.back else ""
     lead = way.lead[:len(way.lead) - found.back]
-    out = [names(roles, pairs[0][0].wire), f"code    {way.code[0]}", f"rest    {'high' if talk.rest else 'low'}", *way.code[1:]]
-    out += [f"lead    {lead}"] * bool(lead) + found.lines()
+    wire_names = names(roles, pairs[0][0].wire)
+
+    def told_by(one, finer=1):
+        """lines without numbers of times, pulses may count in finer units"""
+        code = way.code if finer == 1 else [re.sub(r"\d+", lambda m: str(int(m[0]) * finer), x) for x in way.code]
+        return [wire_names, f"code    {code[0]}", f"rest    {'high' if talk.rest else 'low'}", *code[1:],
+                *[f"lead    {lead}"] * bool(lead), *one.lines()]
+
     timing = ["select  low 0 0"] * (roles.select is not None) + ["rate 1000", "gap 1"]
-    sheet = Sheet(ranged("\n".join(out + timing).format(after="0..1000"), 0, 255))
+    sheet = Sheet(ranged("\n".join(told_by(found) + timing).format(after="0..1000"), 0, 255))
     if sheet.code == "uart":
         sheet.parity = None                     # our reader took these bits away
     asks, says = [says and [more + r + way.fill * over for r in says] for says, over in zip((asks, says), found.over)]
@@ -467,12 +496,22 @@ def checked(roles, talk, found, way, asks, says, pairs):
     pairs, odd = again(rows, bool(says), ask, say, {id(f): k for p in pairs for k, f in enumerate(p) if f})
     if len(pairs) < 4:
         raise Unknown("a description does not suit what was heard")
+    some = [heard[id(q)][sheet_count(sheet)][0] for q, _ in pairs] if count else []
     if count:                           # more exchanges suit now, so a count may have more values
-        some = [heard[id(q)][sheet_count(sheet)][0] for q, _ in pairs]
         found.most = max(found.most, *some)
-        out = [ranged(x, min(some), max(some), "count:" in x) for x in out]
-    times = Numbers(roles, pairs, 1 + way.code[0].startswith(("manchester", "biphase")))
-    return fitted(lambda high: written([x.format(after=f"{times.soon}..{times.late}") for x in out] + times.lines(), high), found.most, times)
+
+    def tries():
+        for finer in (1, 2, 3, 4) if way.code[0].startswith("pulse") else (1,):
+            for one in (found, found.shorter(way.step)):
+                if one:
+                    out = [ranged(x, min(some), max(some), True) if "count:" in x else x for x in told_by(one, finer)]
+                    times = Numbers(roles, pairs, (1 + way.code[0].startswith(("manchester", "biphase"))) / finer)
+                    text, stop = fitted(lambda high: written([x.format(after=f"{times.soon}..{times.late}") for x in out] + times.lines(), high),
+                                        found.most, times)
+                    yield text, stop
+            if "an answer may come" not in stop and "too slow" not in stop:     # finer units change nothing else
+                return
+    return first_taken(tries())
 
 
 def sheet_count(sheet):
