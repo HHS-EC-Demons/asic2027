@@ -6,6 +6,7 @@ import re
 from collections import Counter
 from copy import copy
 from itertools import islice
+from math import log2
 
 from checks import Crc, Sums, crc_of, crc_of_few, divisor, lefts, rest, starts, sums_of
 from cut import Item, Plan, Range, cut_anew, grouped, packed, settle
@@ -567,7 +568,8 @@ def built(ask, say, span, low, step, odd, check, more, look, reads, echo):
         send = send + ["check"] * bool(ask.check)
         reply = reply + ["check"] * bool(say and say.check)
     still = plan.q.still
-    free = sum(not s for s in still) * len(ask.rows) + ask.each * sum(ask.values)
+    free = sum(not s for j, s in enumerate(still) if not (span and span.a <= j < span.b)) + (log2(len(set(ask.values))) if span else 0)
+    free = free * len(ask.rows) + ask.each * sum(ask.values)
     same = twins(ask, span)
     free += 2 * len(ask.rows) * same
     new = 0
