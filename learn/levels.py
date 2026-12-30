@@ -37,11 +37,12 @@ def cuts(talk):
             frames = cut(talk, n, odd) if odd else frames
         if len(frames) > 11:
             every[tuple((f.start, f.units) for f in frames)] = frames
-    every = list(every.values())
-    head = max((common([f.bits for f in frames]) for frames in every), key=len, default="")
-    good = [(2 * sum(f.bits.startswith(head) for f in frames) - len(frames), frames) for frames in every]
+    good = []
+    for frames in every.values():
+        head = common([f.bits for f in frames])
+        good.append(((2 * sum(f.bits.startswith(head) for f in frames) - len(frames)) * len(head), frames))
     good.sort(key=lambda g: -g[0])
-    return [frames for n, frames in good if 2 * n > good[0][0]][:2]
+    return [frames for n, frames in good if 2 * n > good[0][0]][:3]
 
 
 class Sums:
@@ -245,7 +246,7 @@ def stuffings(head, rows, same):
             out.append((places(rows, start, same, k), start, k))
     sure = max((n for n, _, _ in out), default=0)
     got = [(start, k) for n, start, k in sorted(out, key=lambda o: (-o[0], -o[1])) if 3 * n > sure]
-    return got if sure > 7 else [(start, 0) for start in ends] + got if sure < 4 else got + [(start, 0) for start in ends]
+    return got if sure > 12 else [(start, 0) for start in ends] + got if sure < 4 else got + [(start, 0) for start in ends]
 
 
 def length(bits, most, same, zero):
