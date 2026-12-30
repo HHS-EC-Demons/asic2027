@@ -5,6 +5,8 @@
 sudo ip netns add lab                   # a network of its own, since yours may use 10.0.0.x too
 sudo ip netns exec lab python3 partners/network.py &        # chip0 has address 10.0.0.1 and our chip 10.0.0.2
 sudo ip netns exec lab ping 10.0.0.2
+
+one frame goes at a time here, so none ever crash, and ethernet/ plays crashes
 """
 
 import fcntl
