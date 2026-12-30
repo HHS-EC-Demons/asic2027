@@ -1,13 +1,11 @@
 /* one picture beside a few words each, and in a wide window a picture runs out at one side */
-nav [aria-current] { color: var(--gold); }
-
 main { --far: clamp(64px, 9vw, 136px); display: grid; gap: var(--far); padding: 8px 0 var(--far); font-size: clamp(19px, 1.6vw, 24px); line-height: 1.45; }
 section { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(20px, 5vw, 88px); align-items: center; }
 section > :not(img) { max-width: 36em; padding-left: var(--edge); }
 img { display: block; width: 100%; height: auto; border-radius: 12px 0 0 12px; background: #0b2a1a; }
 h1 { margin-bottom: 0.5em; font-size: clamp(30px, 3.4vw, 50px); line-height: 1.1; letter-spacing: -0.02em; text-wrap: balance; }
 p { text-wrap: pretty; }
-.button { display: inline-block; margin-top: 1.2em; padding: 14px 22px; font-size: 17px; }
+main .button { display: inline-block; margin-top: 1.2em; padding: 14px 22px; font-size: 17px; }
 
 .left { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
 .left img { border-radius: 0 12px 12px 0; }

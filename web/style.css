@@ -10,8 +10,12 @@ html { overflow-y: scroll; }
 }
 #scene:active { cursor: grabbing; }
 
-/* our links stand in dark air above our board and scroll away with our first scene, large keys take over at our end */
-header { position: absolute; inset: 0 0 auto; z-index: 2; }
+/* our links stand in dark air above our board and scroll away with our first scene, only our way to our chip stays, until large keys take over at our end */
+body { position: relative; }
+header { position: absolute; inset: 0; z-index: 2; align-items: stretch; pointer-events: none; }
+header a { pointer-events: auto; align-self: flex-start; }
+header .button { position: sticky; top: 10px; }
+[data-scene="end"] header .button { visibility: hidden; }
 
 /* each stop is one window high */
 main { position: relative; pointer-events: none; }
@@ -34,7 +38,7 @@ form button[type] { left: 20px; width: 180px; }
 .flat #pad:focus-visible { outline: 6px solid var(--gold); }
 
 /* real links lie over large 3D keys, and form.js makes each as large as its key */
-#more, #proof { display: grid; gap: 20px; }
+#more, #proof { display: flex; flex-wrap: wrap; gap: 20px; }
 :is(#more, #proof) a { color: transparent; border-radius: 7px; }
 
 /* our 3D screen says what our chip read, so words stand here only when something went wrong */
