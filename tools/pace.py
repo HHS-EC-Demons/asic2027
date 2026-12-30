@@ -362,3 +362,76 @@ class Pace:
             self.event(("end", stream), pc + 1, None, regs, mem, (over[0] + self.turn, over[1]))
         else:                                           # outside edges are taken to leave time for each word
             for (to, st, new), _ in self.nexts(state):
+                self.event(("word", stream), to, st, *self.parts(new), (self.turn + (over[0] if word else 0), over[1]))
+
+    def slowest(self):
+        """for each burst its latest start, a source, a path from there, a delay it has to keep, and what may add clocks"""
+        out = {}
+        for pc, rows in self.bursts.items():
+            (src, delay), (ready, path, _) = max(rows.items(), key=lambda r: r[1][0])
+            out[pc] = ready, src, path, delay, NONE.union(*(r[2] for r in rows.values()))
+        return out
+
+    def needs(self):
+        """clocks an outside clock needs for a period if it stays high as long as low, and a path which needs so many"""
+        most = 0, None
+        for pc, rows in self.bursts.items():
+            edge = self.code[pc].edge
+            for ((what, at), _), (ready, path, more) in rows.items():
+                if edge and what != "start" and not more - {UNKNOWN}:
+                    last = set(self.code[at].steps[-1:] if what in ("end", "word") else self.code[at].steps)
+                    clocks = max(ready * (edge in last), 2 * ready * bool(last & (set(EDGES) - {edge})))
+                    most = max(most, (clocks, path), key=lambda m: m[0])
+        for rows in self.words.values():
+            for ((what, at), _), (ready, path, more) in rows.items():
+                if self.code[at].edges and not more - {UNKNOWN}:                # each word lasts for some periods
+                    ready += self.bound.get(("before", at), ON_TIME)[0] * (what == "start")
+                    most = max(most, (-(-ready // self.code[at].rounds), path), key=lambda m: m[0])
+        return most
+
+    def margin(self):
+        """how much shorter all delays could be with each burst and each word still in time, and a path which allows no more"""
+        least = None
+        for table in self.bursts, self.words:
+            for rows in table.values():
+                for (_, delay), (ready, path, more) in rows.items():
+                    if delay is not None and not more - {UNKNOWN} and (least is None or delay / ready < least[0]):
+                        least = delay / ready, path
+        return least
+
+    def open(self):
+        """bursts with a deadline behind something nobody can count here"""
+        return sum(any(more - {UNKNOWN} and (delay is not None or self.code[pc].edge and what != "start")
+                       for ((what, _), delay), (_, _, more) in rows.items()) for pc, rows in self.bursts.items())
+
+    def least(self):
+        """clocks a delay which only a run can tell has to be at least, and how many bursts have one"""
+        waits = [ready for pc, rows in self.bursts.items() if self.code[pc].first in ("p", "q")
+                 for (_, delay), (ready, _, more) in rows.items() if delay is None and not more - {UNKNOWN}]
+        return max(waits, default=0), len({pc for pc, rows in self.bursts.items() if self.code[pc].first in ("p", "q")
+                                           and any(delay is None for _, delay in rows)})
+
+
+def fastest(prog, turn, starts=(0,)):
+    """bounds beside a fastest outside clock which leaves time for each burst"""
+    low = Pace(prog, turn, starts, ENDLESS).needs()[0]
+    best = Pace(prog, turn, starts, low)
+    high = best.needs()[0]
+    if high > low:                                      # a slower clock leaves more time for each word
+        best = Pace(prog, turn, starts, high)
+    while high - low > 1:
+        half = (low + high) // 2
+        p = Pace(prog, turn, starts, half)
+        if p.needs()[0] > half:
+            low = half
+        else:
+            high, best = half, p
+    return best
+
+
+def summary(prog, turn, starts=(0,)):
+    """how much shorter all delays could be, a fastest outside clock in MHz, and paths which decide"""
+    p = fastest(prog, turn, starts)
+    clocks, path = p.needs()
+    margin, why = p.margin() or (None, None)
+    return p, margin, why, MHZ / max(clocks, p.period) if path else None, path
