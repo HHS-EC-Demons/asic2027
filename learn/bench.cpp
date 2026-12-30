@@ -223,3 +223,75 @@ struct Exam : Play {
     host(w.now + budget());
   }
 };
+
+void exam(std::istream &in) {
+  string row, what, text;
+  int role = 0;
+  uint64_t seed = 0;
+  double scale = 1, quick = 0;
+  Row memory, image;
+  vector<Row> load;
+  vector<Turn> turns;
+  while (getline(in, row)) {
+    std::istringstream words(row);
+    words >> what;
+    if (what == "sheet") text += row.substr(6) + "\n";
+    if (what == "role") words >> role;
+    if (what == "seed") words >> seed;
+    if (what == "scale") words >> scale;
+    if (what == "quick") words >> quick;
+    if (what == "memory") memory = hex(words);
+    if (what == "image") image = hex(words);
+    if (what == "load") load.push_back(hex(words));
+    if (what == "turn") {
+      int kind;
+      words >> kind;
+      turns.push_back({Kind(kind), {}, {}, {}});
+    }
+    if (what == "value") {
+      string name;
+      words >> name;
+      auto &v = turns.back().values[name];
+      for (uint32_t x; words >> std::hex >> x;) v.push_back(x);
+    }
+    if (what == "give") turns.back().gives = hex(words);
+    if (what == "expect") turns.back().expects = hex(words);
+  }
+  auto top = std::make_unique<Vchip>();
+  Sheet s(text);
+  Exam x(s, top.get(), seed);
+  x.memory = memory;
+  x.scale = scale;
+  x.w.end = 1l << 60;
+  x.w.reset();
+  image.insert(image.begin(), {0x20, 0});
+  load.insert(load.begin(), image);
+  x.w.load(load);
+  string why;
+  try {
+    x.run(role, turns, quick);
+  } catch (Fail &f) {
+    why = f.why;
+  }
+  if (getenv("TRACE")) {
+    for (int i = 0; i < x.w.wires; i++) {
+      double last = 0;
+      for (auto &c : x.w.log[i]) printf("%s %.0f %d after %.2f bits\n", s.wires[i].c_str(), c.at, c.level, (c.at - last) / x.l.bit), last = c.at;
+    }
+    for (auto g : x.w.host.got) printf("got %04x\n", g);
+    for (auto g : x.expect) printf("expect %04x\n", g);
+  }
+  printf("{\"why\": \"%s\", \"clocks\": %ld}\n", why.c_str(), x.w.now);
+  top->final();
+}
+
+int main(int n, char **a) {
+  std::ifstream in(n == 3 ? a[2] : "");
+  bool learns = n == 3 && !strcmp(a[1], "hear");
+  if (!in || (!learns && strcmp(a[1], "exam"))) return fprintf(stderr, "write bench hear job.txt or bench exam job.txt\n"), 1;
+  try {
+    learns ? hear(in) : exam(in);
+  } catch (Fail &f) {
+    return fprintf(stderr, "%s\n", f.why.c_str()), 1;
+  }
+}
