@@ -6,6 +6,8 @@ is randomness of a later round, whose protocols then play in place of our old on
 a seed of our own for practice, and MOST plays only so many of these, all with short exchanges
 usage thousand.py look plays one protocol, so a compiler learns which branches count
 usage thousand.py foretell pair.csv writes what our compiler says of each protocol before any play, and how long this took
+usage thousand.py until ended log ... tells verdicts once each log has all of its share, while damaged messages still play, or once
+a file named ended is there
 usage thousand.py table played.csv log ... writes verdicts of all logs, and compares these with what our compiler foretold
 usage thousand.py compare board.log log ... compares each verdict of a board with that of our simulation
 """
@@ -151,6 +153,22 @@ def table(path, names):
     return int(len(rows) != pair.DRAWN or bool(was and other))
 
 
+def until(ended, names):
+    """how many verdicts of a share are as foretold, or whether none of a new draw is wrong"""
+    def over(name):
+        with open(name) as f:
+            return "] these protocols took " in f.read().replace("] new ", "] ")
+    while not os.path.exists(ended) and not all(os.path.exists(name) and over(name) for name in names):
+        time.sleep(5)
+    both, look, seen, _, _ = read(names)
+    draw = "new " if both["new "] else ""
+    rows, was = both[draw], {} if draw else pair.rows(checks.asset("pair.csv").decode())
+    other = [n for n, r in rows.items() if (was[n] != r if was else "wrong" in (r.verdict, r.levels))]
+    print(f"{len(rows)} protocols, {len(rows) - len(other)} " + ("as foretold" if was else "without a wrong one"), dict(seen))
+    print(*(line[:600] for line in look), sep="\n")
+    return int(not rows or bool(other) or not all(map(over, names)))
+
+
 def compare(board, names):
     """verdicts, levels and programs of a board beside those of our simulation, for each draw both have played"""
     ours, theirs, off = read([board])[0], read(names)[0], 0
@@ -173,8 +191,8 @@ def main():
         return run.returncode not in (0, 1)
     if what == "foretell":
         return foretell(more[0])
-    if what in ("table", "compare"):
-        return (table if what == "table" else compare)(more[0], more[1:])
+    if what in ("until", "table", "compare"):
+        return {"until": until, "table": table, "compare": compare}[what](more[0], more[1:])
     return play(int(what), *more)
 
 
