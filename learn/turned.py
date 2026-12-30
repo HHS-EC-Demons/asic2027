@@ -276,7 +276,7 @@ def alone(side):
     k = 0
     while side.base - 1 - k in tied:
         k += 1
-    if not 3 <= k <= 16 or len(tied) != k or n - len(free) < 9:
+    if not 3 <= k <= 16 or n - len(free) < 9:       # a count of 1 or 2 has two bits which go together
         return
     for turned in (False, True):
         votes = {}
