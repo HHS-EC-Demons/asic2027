@@ -300,3 +300,104 @@ function finish(result) {
   busy(false);
   move(trace.clock);
 }
+
+// ---- what both hosts got ----
+const parts = (text) => text.match(/"[^"]*"|\S+/g) ?? [];
+const values = (part) => (part[0] === '"' ? [...new TextEncoder().encode(part.slice(1, -1))] : [Number(part)]);
+
+// words written as our table writes these as long as both agree, then letters in quotes and other numbers
+function spell(words, wanted) {
+  const out = [];
+  let n = 0, right = true;
+  for (const part of wanted) {
+    const want = values(part), some = words.slice(n, n + want.length);
+    if (some.some((v, k) => want[k] !== v) || !some.length) {
+      right = false;
+      break;
+    }
+    right = some.length === want.length;
+    out.push(right ? part : `"${String.fromCharCode(...some)}"`);
+    n += some.length;
+  }
+  while (n < words.length) {
+    let end = n;
+    while (words[end] > 31 && words[end] < 127 && words[end] !== 34) end++;
+    if (end - n > 2) out.push(`"${String.fromCharCode(...words.slice(n, end))}"`);
+    else out.push(...words.slice(n, end = Math.max(end, n + 1)).map((v) => (v < 10 ? `${v}` : `0x${v.toString(16).toUpperCase()}`)));
+    n = end;
+  }
+  return { text: out.join(" "), right };
+}
+
+// a line for each queue and each place in memory, and our table says which ones will come
+function hears(ends) {
+  const all = talk.words.flatMap((some, i) => lines(some, i, ends?.[i].after));
+  $("heard").replaceChildren(...all.map(({ i, what, text }) => make("li", {}, make("b", { className: "ab"[i], textContent: talk.one ? "Our chip" : sides[i].name }), ` ${what} `, make("code", { textContent: text || (ends ? "nothing" : "") }))));
+  return all;
+}
+
+function lines(words, i, after = []) {
+  const wanted = {}; // parts of our table by place, q1 for a queue and m16 for a word of memory
+  let place = "q1";
+  for (const part of parts(talk.pair?.heard[i] ?? "")) if (/^[qm]\d+$/.test(part)) wanted[place = part] = []; else (wanted[place] ??= []).push(part);
+  const all = [...new Set([...words.map(([q]) => `q${q}`), ...Object.keys(wanted)])];
+  return all.sort((a, b) => (a[0] < b[0]) - (a[0] > b[0]) || a.slice(1) - b.slice(1)).map((place) => { // queues, then memory
+    const at = Number(place.slice(1)), want = wanted[place] ?? [], got = place[0] === "q" ? words.filter(([q]) => q === at).map(([, v]) => v) : [...after.slice(at, at + want.flatMap(values).length)];
+    return { i, what: place[0] === "m" ? "stored" : at === 1 ? "heard" : `heard in queue ${at}`, ...spell(got, want) };
+  });
+}
+
+function table(head, rows) {
+  const line = (cells, tag) => make("tr", {}, ...cells.map((textContent) => make(tag, { textContent })));
+  return make("div", { className: "scroll" }, make("table", {}, line(head, "th"), ...(rows.length ? rows : [["none"]]).map((row) => line(row, "td"))));
+}
+
+// queues and threads of one chip after a run
+function inside({ queues, threads }, prog, name) {
+  return make("section", {}, make("h2", { textContent: name }),
+    table(["queue", "words"], queues.flatMap((q, i) => (q.length ? [[i, q.map(hex).join(" ")]] : []))),
+    table(["slot", "state", "line", "source", "x", "y", "z", "p", "q", "late", "private page"], threads.flatMap((t, slot) => {
+      if (!t.alive) return [];
+      const [no, text] = prog.lines[t.pc] ?? ["", ""], page = t.page.slice(0, t.page.findLastIndex(Boolean) + 1);
+      return [[slot, t.alone ? "alone" : "racing", no, text.split("#")[0].trim(), ...[t.x, t.y, t.z, t.p, t.q].map(hex), t.late ? "yes" : "no", page.map(hex).join(" ") || "zeros"]];
+    })));
+}
+
+// puts a cursor on a line of a text
+export function showLine(area, no) {
+  const at = area.value.split("\n").slice(0, no - 1).join("\n").length + (no > 1 ? 1 : 0);
+  const end = area.value.indexOf("\n", at);
+  area.focus();
+  area.setSelectionRange(at, end < 0 ? area.value.length : end);
+  area.scrollTop = Math.max(0, (no - 8) * 18);
+}
+
+// ---- time ----
+function move(clock) {
+  waves.move(clock);
+  $("when").textContent = time(clock - waves.zero);
+  $("where").value = (clock - waves.zero) / (waves.trace.clock - waves.zero) * $("where").max;
+}
+
+// ---- wiring ----
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const below = e.submitter && e.submitter !== $("go"); // our second key sits below both programs on narrow pages
+  if (below) $("output").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  if (below || $("go").textContent === "Run") return start();
+  turn++;
+  cancel();
+  fail("This run stopped", "Press Run to start again.");
+});
+field.pair.onchange = () => {
+  const wanted = pairs.find(({ name }) => name === field.pair.value);
+  if (wanted) pick(wanted);
+};
+field.span.onchange = start;
+sides.forEach(({ key, program, source }, i) => {
+  key.onclick = () => show(i);
+  program.onchange = () => swap(i);
+  source.addEventListener("keydown", (e) => e.key === "Enter" && (e.metaKey || e.ctrlKey) && start());
+});
+$("where").oninput = () => move(Math.round(waves.zero + $("where").value / $("where").max * (waves.trace.clock - waves.zero)));
+for (const b of document.querySelectorAll("[data-zoom]")) b.onclick = () => waves.zoom(Number(b.dataset.zoom));
