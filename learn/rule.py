@@ -88,6 +88,7 @@ class Side:
         self.check = 0                  # bits of a check at its end
         self.may = None                 # places where a field may end, or None for any
         self.must = set()               # and where one has to
+        self.price = self.last = 0      # how odd its words are, if these have a parity bit, and how odd a last one is without a check
 
     @property
     def head(self):
@@ -133,7 +134,7 @@ def price(cols, still, sums, a, b, low, counts):
 
 
 def tiles(cols, every, odd, low, most=1, solid=None, counts=()):
-    """cuts bits into words with a parity bit each, yields ends of all words, up to `most` ways, best ones first
+    """cuts bits into words with a parity bit each, yields a price and ends of all words, up to `most` ways, best ones first
 
     `solid` is first and last place of a count, which shares its word with nothing that moves, `counts` holds its columns"""
     sums = [*even(cols), every]
@@ -148,8 +149,7 @@ def tiles(cols, every, odd, low, most=1, solid=None, counts=()):
                 ways += [(c + cost, (*ends, b)) for c, ends in best[a]]
         if ways:
             best[b] = sorted(ways, key=lambda w: w[0])[:most]
-    for _, ends in best.get(len(cols), []):
-        yield ends
+    yield from best.get(len(cols), [])
 
 
 def alone(still, a, b, first, last):
@@ -216,7 +216,9 @@ def unparity(rows, each, base, values, odd, tail, low, most=1, solid=None, count
     head = base - tail
     if head < 0 or not steady(rows, each, head, values, odd):
         return
-    for ends in tiles(columns(rows, head), (1 << len(rows)) - 1, odd, low, most, solid, counts):
+    every, end = (1 << len(rows)) - 1, columns([row[len(row) - tail:] for row in rows], tail)
+    last = price(end, [c in (0, every) for c in end], [*even(end), every], 0, tail, low, counts) if tail else 0
+    for cost, ends in tiles(columns(rows, head), every, odd, low, most, solid, counts):
         out = []
         for row, n in zip(rows, values):
             cuts = [*ends, *[head + each * (i + 1) for i in range(n)], *([len(row)] if tail else [])]
@@ -224,6 +226,7 @@ def unparity(rows, each, base, values, odd, tail, low, most=1, solid=None, count
         side = Side(out, max(each - 1, 0), base - len(ends) - (tail > 0), values)
         side.must = {b - i - 1 for i, b in enumerate(ends)} | ({side.base} if tail else set())
         side.may = {0} | side.must
+        side.price, side.last = cost, last
         yield side
 
 
