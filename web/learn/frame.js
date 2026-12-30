@@ -269,3 +269,103 @@ function* sidesOf(asks, says, low, odd, tail, most = 1, level = 0) {
     yield [ask, say, count && odd !== null ? counted(ask.rows, say ? say.rows : none(asks), low) : count];
   }
 }
+
+// which checks of so many bits suit these cuts, a set of names for what both directions have to agree on
+function checked(side, low, size, level) {
+  const c = crcOf(side.rows, [size]) ?? crcOfFew([side.rows], [size]);
+  if (c && lefts(c, side.rows)) return new Set(["crc"]);
+  if (level === CRCS) return new Set();
+  if (level === SUMS) return new Set([...sumsOf(side, low, 1, [], [], [size])].map((one) => `${one.kind} ${one.minus} ${one.init}`));
+  return new Set(turned.knownCuts([side], 1) ? ["crc"] : []);
+}
+
+// how many zeros of a lead belong to a count behind it
+function zeros(asks, count, before) {
+  if (!count || asks.some((q) => q.slice(0, count.at).includes("1"))) return 0;
+  let least = 0;
+  for (let n = 1; n < 13 - count.at; n++) { // some bits of a lead may be stuffed ones
+    const bits = before(n) || "1";
+    if (!bits.includes("1") && bits.length <= 8 - count.at) least = n;
+  }
+  return least;
+}
+
+// how many bits of a lead belong to a first word, so all words have a right parity bit, null if this cannot be
+//
+// also how many bits follow frames whose last word never changes, as these may look like rest, and a price of all words
+// but a last one, which may be a check if tailed
+function front(asks, says, count, odd, low, before, least, spare, tailed, most = WIDE) {
+  const words = (i, rows, k) => {
+    const long = rows.map((r) => r + spare[2 * i].repeat(k));
+    if (rows.length === 1) return new Words(long, 0, long[0].length, [0], odd, [0], low);
+    return new Words(long, ...shape(count, long, i), odd, [0, ...(tailed ? tails(long, odd) : [])], low, moving(count, asks));
+  };
+
+  const sides = [asks, says].map((rows, i) => [i, rows, min(spare[2 * i + 1], WIDE)]).filter(([, rows]) => rows?.length);
+  const still = sides.map(([i, rows, room]) => !varied(rows) && room > 0 && !count?.each[i]);
+  const some = sides.map(([i, rows, room], j) => (still[j] ? range(0, room + 1).map((k) => words(i, rows.slice(0, 1), k)) : [words(i, rows, 0)]));
+
+  const fits = () => {
+    let best = null;
+    for (let n = least; n <= most; n++) {
+      const bits = n ? before(n) : "";
+      if (bits === null) continue;
+      const got = some.map((ways) => {
+        for (let k = 0; k < ways.length; k++) {
+          const c = ways[k].first(bits);
+          if (c !== null) return [k, c];
+        }
+        return null;
+      });
+      if (got.includes(null)) continue;
+      const cost = sum(got.map((g) => g[1]));
+      if (!best || cost < best[2]) best = [n, [got[0][0], got[1]?.[0] ?? 0], cost];
+    }
+    return best;
+  };
+
+  const got = fits();
+  if (got) return got;
+  sides.forEach(([i, rows, room], j) => { // words with parity bits add up to nothing, so what may be hidden is a constant end
+    if (still[j] || !room || count?.each[i] || !stills([even(columns(rows, rows[0].length)).at(-1)], rows.length)[0]) return;
+    for (let k = 1; k <= min(room, 12); k++) some[j].push(words(i, rows, k));
+  });
+  return some.some((ways, j) => ways.length > 1 && !still[j]) ? fits() : null;
+}
+
+// how many ones an answer may start earlier, so all its words have a right parity bit, up to most ways, likely ones first
+function early(asks, says, count, odd, low, ones, most) {
+  if (!says?.length || !ones) return [0];
+  const words = new Words(says, ...shape(count, says, 1), odd, [0, ...tails(says, odd)], low), same = asSent(asks, says);
+  const got = range(0, min(ones, EARLY) + 1).map((k) => [k !== same, words.first("1".repeat(k), true), k]).filter(([, cost]) => cost !== null);
+  return sorted(got).slice(0, most).map((g) => g[2]);
+}
+
+// how many ones stand in front of all bits with which an answer starts, if a request holds these bits as well
+function asSent(asks, says) {
+  const [qs, cs] = [asks, says].map((rows) => columns(rows, min(...rows.map((r) => r.length)))), every = filled(asks.length);
+  const i = cs.findIndex((c) => c !== 0n && c !== every), j = i < 0 ? -1 : qs.indexOf(cs[i]);
+  if (i < 0 || j < i || cs.slice(0, i).some((c, n) => qs[j - i + n] !== c)) return null;
+  let at = j - i;
+  while (at && qs[at - 1] === every) at--;
+  return j - i - at;
+}
+
+// does one request always get one answer
+export function oneAnswer(asks, says) {
+  const first = new Map();
+  return !says?.length || asks.every((q, e) => (first.has(q) ? first.get(q) === says[e] : first.set(q, says[e])));
+}
+
+// explained without exchanges heard again and again, as these tell nothing new
+export function explain(asks, says, low, how) {
+  const seen = new Map(), keep = [];
+  if (!oneAnswer(asks, says)) throw new Unknown("one request gets more than one answer");
+  asks.forEach((q, i) => { // one request has one answer here
+    seen.set(q, (seen.get(q) ?? 0) + 1);
+    if (seen.get(q) < 4) keep.push(i);
+  });
+  const found = explained(keep.map((i) => asks[i]), says?.length ? keep.map((i) => says[i]) : says, low, how);
+  found.free = found.free * asks.length / keep.length;
+  return found;
+}
