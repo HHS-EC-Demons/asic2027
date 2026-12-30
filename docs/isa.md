@@ -214,7 +214,7 @@ Our assembler gives each first event a trigger, and one without a trigger fires 
 | 20 to 17 | source |
 | 8 to 0 | address, count, queue, or pin code and wire |
 
-Register numbers 0 to 15 are x, y, z, p, q, io, t, h, pins, mode, guard, id, stat, pc, now, zero.
+Register numbers 0 to 15 are x, y, z, p, q, io, t, h, pins, mode, guard, id, stat, pc, now, zero. Bits 0 to 8 of `mode` are inv_in, inv_ck, inv_out, lsb, nrzi, diff, od, sync and limit, bits 11 to 9 hold a count for stuff, bit 12 is same and bit 13 tape. `guard` holds a wire in bits 4 to 0, its level in bit 5 and 1 in bit 6.
 
 ## Host port
 
