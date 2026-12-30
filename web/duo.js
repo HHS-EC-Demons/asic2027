@@ -63,9 +63,10 @@ export function orders(text) {
   return out;
 }
 
-// a source with other constants, so slow wires become quick enough to watch
+// a source with other constants, so slow wires become quick enough to watch, or other numbers where a program gives them no name
 export function quicker(source, constants) {
-  return Object.entries(constants).reduce((text, [name, v]) => text.replace(new RegExp(`^(\\s*\\.equ\\s+${name}\\s+)[^\\s#]+`, "m"), `$1${v}`), source);
+  return Object.entries(constants).reduce((text, [name, v]) => (/^\d+$/.test(name) ? text.replace(new RegExp(`\\b${name}\\b`, "g"), v)
+    : text.replace(new RegExp(`^(\\s*\\.equ\\s+${name}\\s+)[^\\s#]+`, "m"), `$1${v}`)), source);
 }
 
 // queues a program fills and never empties itself, so these are for its host
