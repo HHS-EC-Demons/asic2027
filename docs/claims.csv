@@ -402,3 +402,8 @@ partners.md,then writes and reads 32 bytes with none wrong,52706516143,^try$,fin
 partners.md,40 of 40 codes get a right name,52725322391,^linux$,find,"linux names (\d+) of (\d+) codes of our senders, and (\d+) with all",
 partners.md,40 of 40 codes come through,52725322391,^linux$,find,HEARD (\d+) codes,
 architecture.md,gave [no right answer](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52525960155) without this rule and 120 without a part of rule 2,52525960155,^table$,find,^\| a last copy keeps its pending pin change \| \d+ \| \d+ \| 0 \| (\d+) of 160,
+partners.md,"a lower id wins each time, 9 times our chip and 8 times this controller",52744284552,one_wins,sum,"our chip won (\d+) fights and lost (\d+)",
+partners.md,14 spoiled frames come again,52744284552,one_wins,sum,"(\d+) frames spoiled, each came once",
+partners.md,"at 0.5, 3.75 and 12 MHz each",52744284552,jtag,find,our host works with their port at ([\d.]+) MHz,
+partners.md,our keyboard takes 12 bytes of this host,52744284552,ps2,find,our chip took (\d+) bytes of their host,
+README.md,Linux gets 180 of 180 pings back,52741565971,^linux$,sum,"^(\d+) packets transmitted, (\d+) received, 0% packet loss",
