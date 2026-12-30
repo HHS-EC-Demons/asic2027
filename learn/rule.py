@@ -125,6 +125,8 @@ def price(cols, still, sums, a, b, low, counts):
     cost = 1 + 6 * inside + 6 * still[b - 1]        # bits which add up to one number end a word
     if gone and len(high) == gone and not any(cols[i] for i in high):       # a small number, zeros above belong to it
         top = cols[last if low else moving[0]]
+        if top in counts and b - a < 10:            # a long frame was too long to be heard, so a count may go higher
+            return cost - gone / 16
         if top in counts or rises(top, sums[-1].bit_length()):
             return cost + gone / 16
     return cost + 8 * gone
