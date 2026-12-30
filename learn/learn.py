@@ -19,7 +19,7 @@ from clocked import Clocked, splits     # noqa: E402
 import bits as wire                     # noqa: E402
 import levels                           # noqa: E402
 from ends import FLIP, Loose, lengths   # noqa: E402
-from frame import ALL, ALWAYS, CRCS, SUMS, TURNED, explain, one_answer       # noqa: E402
+from frame import ALL, ALWAYS, CRCS, SUMS, TURNED, WIDE, explain, one_answer # noqa: E402
 from ours import ROLES, answers, inside, limits, rests      # noqa: E402
 from rule import Unknown, columns, counted, number      # noqa: E402
 from sheet import Mistake, Sheet        # noqa: E402
@@ -96,26 +96,55 @@ def with_clock(roles):
     def tries():
         for one in found.forms(1):
             lines = [x.format(after=after) for x in one.lines()]
-            if len(roles.data) == 2 and one.reply and after and one.odd is None:
-                more = min(after, 4) * (len(ends) == 1)
-                for early in dict.fromkeys((min(after - more, 4) * ("check" not in one.reply), 0)):
-                    if more or early:
-                        yield fitted(lambda high: written(out + held(one.lines(), more, early, after, max(ends)), high), found.heard)
+            for more, early in still(one, after, len(roles.data) == 2, ends):
+                yield fitted(lambda high: written(out + held(one.lines(), more, early, after, max(ends) if len(roles.data) == 2 else "1"), high), found.heard)
             yield fitted(lambda high: written(out + lines, high), found.heard)
     return first_taken(tries(), highest("\n".join(found.lines())))[0]
 
 
+def still(one, after, two, ends):
+    """how many bits of a wait may be last ones of a request and first ones of an answer, as a wire which holds or rests looks alike
+
+    a wire for both directions rests for a bit at least"""
+    if not one.reply:
+        return
+    fixed = [x != "check" and x.value is not None for x in (one.send[-1], one.reply[0])]
+    free = "check" not in one.reply
+    if one.odd is not None:             # a field with two more ones has this same parity
+        early = min(after - (not two), 4, WIDE - one.reply[0].bits) // 2 * 2 if free and fixed[1] else 0
+        if early > 0:
+            yield 0, early
+        return
+    if two:
+        room = after
+        more = min(after, 4) * (len(ends) == 1)
+    else:
+        room, tail = after - 1, "check" not in one.send
+        more = min(room if fixed[0] and not fixed[1] else room // 2 if fixed[1] and not fixed[0] else (room + 1) // 2, 4) * tail
+    most = WIDE if all(x != "check" and x.value is not None for x in one.reply) else 4      # a check of an answer which never changes may be full of ones
+    yield from (w for w in dict.fromkeys((more, min(room - more, n) * free) for n in (most, 4, 0)) if any(w))
+
+
 def held(lines, more, early, after, level):
     """a request with its last level `more` bits longer and an answer with ones `early` bits before, as some of these may belong to a frame"""
-    out = []
+    out, odd = [], any(x.startswith("parity") for x in lines)
     for x in lines:
         x = x.format(after=after - more - early)
         if x.startswith("send") and more:
             x += f" fix0:{more}={int(level) * ((1 << more) - 1)}"
-        if x.startswith("reply") and early:
+        if x.startswith("reply") and early and odd:
+            low = "order   low" in lines
+            x = re.sub(r"(fix\d+):(\d+)=(\d+)", lambda m: wider(m[1], int(m[2]), int(m[3]), early, low), x, count=1)
+        elif x.startswith("reply") and early:
             x = re.sub(r"after \d+", rf"\g<0> ones:{early}={(1 << early) - 1}", x)
         out.append(x)
     return out
+
+
+def wider(name, bits, value, ones, low):
+    """a constant field with ones in front"""
+    more = (1 << ones) - 1
+    return f"{name}:{bits + ones}={value << ones | more if low else value | more << bits}"
 
 
 def likelier(rank, found, _, late, quiet, behind, _ends, other, alone, *_more):
