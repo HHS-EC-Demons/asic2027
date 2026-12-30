@@ -36,6 +36,10 @@ A claim can sit in a branch, in a received bit, in a start or stop bit, in bit s
 
 Rule 3 lets a guess transmit early. A copy may drive a reply into pending state, and these levels reach pads on a clock where a last rival fails, or never.
 
+![A false claim clears a bit of one slot, a last copy has no rival left, and a gate lets a waiting answer out, 4 clocks after a wire moved](kill.svg)
+
+One comparator for each pair of slots, 91 in all, tells who are rivals, see `src/family.v`. So rule 1 takes one clock for 2 copies or 14, and a held answer reaches a pin 4 clocks after a wire moved. [hardcaml.md](hardcaml.md#a-guess-which-ends) prints waves of such an end.
+
 ## Gain from guessing
 
 An SPI flash must answer right after a command ends. `flash_guess` guesses with six copies before this moment, where four hold an answer each and two only stay as rivals, so no early answer gets out. `flash_plain` starts work once a command is known.
