@@ -21,9 +21,11 @@ on:
         description: random programs to run again, or none
       most:
         description: how many tests run at once, or none for as many as GitHub gives
+      full:
+        description: yes for a chip whose free slots all take their turn, or none, only for source
 
 concurrency:
-  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.corner }}-${{ inputs.only }}-${{ inputs.seed }}
+  group: test-${{ github.ref }}-${{ inputs.sets }}-${{ inputs.layout }}-${{ inputs.corner }}-${{ inputs.only }}-${{ inputs.seed }}-${{ inputs.full }}
   cancel-in-progress: true
 
 jobs:
@@ -62,6 +64,7 @@ jobs:
       COCOTB_TEST_MODULES: ${{ matrix.set }}
       COCOTB_TEST_FILTER: ${{ inputs.only }}
       FUZZ_SEED: ${{ inputs.seed }}
+      FULL: ${{ inputs.full }}
       TASK: ${{ strategy.job-index }}
     steps:
       - name: Checkout repo
