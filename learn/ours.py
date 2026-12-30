@@ -66,7 +66,7 @@ def rests(text, role="device"):
     if stop or not rest:
         return None
     if role == "device" and not s.reply:
-        return rest - tail
+        return rest - tail * (s.code == "uart")     # a last bit of other codes may end with one more change
     return rest + 0.5 * (role == "device" and s.code != "uart")     # a wire of ours is free half a bit later
 
 
