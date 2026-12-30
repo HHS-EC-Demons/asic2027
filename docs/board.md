@@ -1,6 +1,6 @@
 # FPGA bench
 
-`board/` builds our unchanged chip with all 14 slots for three FPGA boards. One file per board holds a bitstream, our programs and a script, which loads this chip, runs up to 33 physical checks, saves a raw log, draws recorded levels with decoded bytes and prints one table. Four lamps on each board show every name and digit in binary, highest bit left on an Acorn, with 1 to 9 for `uart`, `spi`, `i2c`, `usb`, `ethernet`, `jtag`, `swd`, `ps2` and `can`, or 0 for no name, and with 10 for a drawing which is no digit and 15 for no answer.
+`board/` builds our unchanged chip with all 14 slots for three FPGA boards. One file per board holds a bitstream, our programs and a script, which loads this chip, runs up to 36 physical checks, saves a raw log, draws recorded levels with decoded bytes and prints one table. Four lamps on each board show every name and digit in binary, highest bit left on an Acorn, with 1 to 9 for `uart`, `spi`, `i2c`, `usb`, `ethernet`, `jtag`, `swd`, `ps2` and `can`, or 0 for no name, and with 10 for a drawing which is no digit and 15 for no answer.
 
 Our chip ran on hardware five times on December 29 and 30, 2026, at 60 MHz on four public Acorn boards. Our fifth run passed all 25 checks whose parts are there, and 8 more had no part. [Causes](#runs-on-hardware) of all earlier misses are known. In our fifth run our chip heard [8,640 hidden devices](#hidden-devices-on-a-real-fpga), drawn by a public lottery, and with all wires inside this FPGA all 8,640 answers equal our simulation in name, wires, rate and every word. Line 1 of each raw log says HARDWARE or SIMULATION. Before a simulation starts, [`readback.py`](../board/sim/readback.py) turns each finished bitstream back into a circuit, bit by bit with [prjxray's database](https://github.com/openXC7/prjxray-db), so our checks run on exactly those bits a board gets.
 
@@ -136,15 +136,32 @@ python3 bench_basys3.pyz --find
 | `listen` | `identify` names and reads talk between a Raspberry Pi and a real flash | flash id 012018, 16 bytes heard right | no such wires |
 | `digits` | `number` names drawn digits which arrive by serial line | 14 of 14 right | drawings 14 of 14 |
 | `capture` | a Raspberry Pi decodes bytes of our chip from edges on a wire | 32 bytes decoded, a serial bit takes 104.167 us | 48 bytes decoded, a serial bit takes 104.173 us |
-| `swd` | OpenOCD finds `swd_target` | not simulated | no such wires |
+| `swd` | OpenOCD finds `swd_mem` over two wires, fills its memory and reads all back | id 0x2ba01477, 32 bytes, none wrong, in [run 52706516143](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52706516143) | new since then |
 | `linux-eeprom` | Linux driver `at24` takes `i2c_eeprom` for a 24c02 and writes 32 bytes | not simulated | 32 bytes equal, 0 pulses of at most 50 ns had no effect |
 | `linux-1wire` | Linux driver `w1_therm` reads 21.5 degrees from `ds18b20` | not simulated | 28-0000b4c5d6e7, 21.5 degrees 3 times, 0 pulses of at most 50 ns had no effect |
 | `linux-dht` | Linux driver `dht11` reads 21.5 degrees from `dht22_sensor` | not simulated | 21.5 degrees, 45.3 percent |
+| `linux-remote` | Linux names codes of four infrared remotes, and our four receivers name codes Linux sends | not simulated here, but [beside another Linux](partners.md) | new since then |
+| `linux-lights` | `ws2812_rx` hears colours for 5 lights from a Linux driver | not simulated | new since then |
+| `linux-knob` | Linux driver `rotary-encoder` counts turns which `encoder` plays | not simulated | new since then |
 | `lottery` | `nine` gives same answers as in simulation for [thousands of hidden devices](#hidden-devices-on-a-real-fpga) | 27 of 27 answers equal | 8,638 of 8,640 answers equal, 7,711 right, 926 without a name, 3 wrong, 1,505 a minute, pins 01/01, 2 of 2 different ones where both real pins move at once |
 | `lottery-inside` | same devices with all four wires inside this FPGA, where no pad adds a delay | in simulation 27 of 27 equal | 8,640 of 8,640 answers equal, 7,769 right, 870 without a name, 1 wrong, 1,510 a minute, pins 11/11 |
 | `pair` | two of our chips inside one FPGA speak [1,000 protocols of a lottery](#two-of-our-chips-in-one-fpga) with each other | needs another bitstream | needs another bitstream |
 
-A check without its part is skipped. So `phy` needs an Arty, `ps2` a Basys 3, `usb` one of both, `i2c`, `eeprom`, `capture`, `linux-eeprom`, `linux-1wire` and `linux-dht` a Raspberry Pi on our wires, and `spi`, `flash-copy`, `jtag`, `listen` and `swd` an Arty at ps1.
+A check without its part is skipped. So `phy` needs an Arty, `ps2` a Basys 3, `usb` one of both, `i2c`, `eeprom`, `capture`, `swd` and all checks with a name from `linux-` a Raspberry Pi on our wires, and `spi`, `flash-copy`, `jtag` and `listen` an Arty at ps1.
+
+### Rules of our sixth run
+
+We push these rules before this run and publish its log whatever comes out. Our bitstream stays as before. `flash_guess` now has [four guesses](architecture.md#gain-from-guessing) in place of six, and four checks are new, where Linux and OpenOCD of this board's Raspberry Pi are partners which other people wrote.
+
+| Check | Rule |
+|---|---|
+| `reply` | as before, so a first answer bit comes at most 7 clocks after a last clock edge and in half of `flash_plain`'s time or less |
+| `swd` | OpenOCD finds `swd_mem` by id 0x2ba01477, switches its power on, fills 224 bytes with random words and reads all back, none wrong |
+| `linux-remote` | Linux names 40 random codes of four remotes which our chip plays, NEC, RC5, RC6 and Sony, and our four receivers at once name 40 random codes which Linux sends, none wrong and none twice |
+| `linux-lights` | Linux sends 10 random pictures for 5 lights, and `ws2812_rx` hears each byte |
+| `linux-knob` | Linux counts each step of 10 random turns both ways |
+
+A new check is skipped only if this Linux or this OpenOCD has no driver for these wires.
 
 ## Hidden devices on a real FPGA
 
