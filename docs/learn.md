@@ -110,9 +110,19 @@ Before these rules we practiced on seeds of our own, repaired our learner after 
 
 Our compiler stops for 30 to 57 of each 1,000 true descriptions, and no learner can win these.
 
-| Run on our Verilog | Protocols | Learned | One side | Wrong | Gave up | Stopped |
-|---|---|---|---|---|---|---|
-| [p6](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52716725463), rates of 100,000 or more | 442 | 381 | 13 | 5 | 4 | 39 |
+| Run on our Verilog | Protocols | Learned | One side | Gave up | Wrong | Broken | Stopped |
+|---|---|---|---|---|---|---|---|
+| [p6](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52716725463), only rates of 100,000 or more | 442 | 381 | 13 | 4 | 5 | 0 | 39 |
+| [p14](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52752461818), ended by hand after half of its parts | 472 | 436 | 8 | 3 | 3 | 0 | 22 |
+| [p26](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52816956340) | 300 | 287 | 2 | 0 | 1 | 0 | 10 |
+
+| Control noticed | p6 | p14 | p26 |
+|---|---|---|---|
+| another protocol | 795 of 795 | 895 of 895 | 582 of 582 |
+| a changed detail | 781 of 781 | 884 of 884 | 573 of 578 |
+| swapped wires | 424 of 424 | 488 of 488 | 347 of 347 |
+
+All 5 unnoticed ones, for protocols 15, 62, 89, 132 and 213 of p26, changed one bit of `fix0`, where our controller holds a data wire between a request and its answer and nobody reads. Since then a changed detail is never one of these bits.
 
 ## Rules
 

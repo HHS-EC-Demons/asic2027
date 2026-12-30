@@ -645,7 +645,7 @@ def ranked(roles, ways):
             rank = (not proven or lost > 0.1, (found.free / len(asks) + 200 * lost) / (1 + bool(says)) + 9 * (bool(says) and len({*asks, *says}) == 1),
                     found.rank[1], bool(says), found.price + 2 * lonely(found) + strange(found), rare(way), sum(map(sum, unseen)), still)
             got.append((rank, late, len(got), found, way, asks, says, pairs, few))
-            if found.sure and not late and found.price < 8:     # with each bit inverted words may look better
+            if found.sure and not late and found.price < 8 and not strange(found):     # with each bit inverted words may look better
                 good.setdefault(kind, (way, low, long * any(min(x, default=0) for x in unseen), found.half))
                 firsts.append(few)
         if got:
@@ -715,7 +715,7 @@ def ended(found, answer, longer, parsed):
             end = len(row or "") - k - odd
             for cut in (0,) if cuts == 1 else range(end - 1 - odd, odd, -1):
                 ends = [cut, end] if cut else [*range(end % 16 or 16, end, 16), end] if plain else [end]
-                fields = [(a, b) for a, b in zip([0, *ends], ends)]
+                fields = [(a, b) for a, b in zip([0, *ends], ends) if b]    # a lead may hold all in front of a check
                 if any(not odd < b - a <= WIDE or odd and row[a:b].count("1") % 2 != found.odd for a, b in fields):
                     continue
                 for check in dict.fromkeys(found.alike):
