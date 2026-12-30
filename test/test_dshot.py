@@ -6,10 +6,11 @@ import random
 import cocotb
 
 from chip import MHZ, fresh, program
-from pulse import collect, now, trace_uo, us
+from pulse import Line, collect, now, trace_uo, us
 
 RATES = 150, 300, 600, 1200     # kbit/s
 HIGHS = (0.375, 0.75), (0.35, 0.7)      # parts of a bit a 0 and a 1 stay high, as published and as Betaflight sends
+CODES = 0x19, 0x1B, 0x12, 0x13, 0x1D, 0x15, 0x16, 0x17, 0x1A, 0x09, 0x0A, 0x0B, 0x1E, 0x0D, 0x0E, 0x0F
 
 
 def word(value, check=0):
@@ -153,3 +154,74 @@ async def receiver_names_no_noise(dut):
     await c.run("dshot_rx")
     await us(2500)
     assert await c.pull(1) == [None]
+
+
+class Turns(Line):
+    """a wire with a pull up, which our chip and a motor driver drive high and low in turn"""
+    motor = None
+
+    def drive(self, level):
+        self.motor = level
+        self.settle()
+
+    def settle(self):
+        ours = self.c.uio_level(self.bit, None)
+        assert None in (ours, self.motor), "both sides drive"
+        self.move(next((v for v in (ours, self.motor) if v is not None), 1))
+
+
+def answer(period, check=15):
+    """21 levels, first a 0 and then a change for each 1 of 20 code bits"""
+    bits, levels = word(period, check), [0]
+    for n in 12, 8, 4, 0:
+        levels += [0] * 5
+        for i in range(5):
+            levels[i - 5] = levels[i - 6] ^ CODES[bits >> n & 15] >> (4 - i) & 1
+    return levels
+
+
+def meaning(levels):
+    """12 bits, or 0x8000 if a code does not exist or a check is wrong"""
+    codes = [sum((levels[n + i] ^ levels[n + i + 1]) << 4 - i for i in range(5)) for n in (0, 5, 10, 15)]
+    if not set(codes) <= set(CODES):
+        return 0x8000
+    bits = sum(CODES.index(code) << 12 - 4 * i for i, code in enumerate(codes))
+    return bits >> 4 if bits == word(bits >> 4, 15) else 0x8000
+
+
+@cocotb.test()
+@cocotb.parametrize(rate=[300, 600])
+async def bidirectional(dut, rate):
+    c = await fresh(dut)
+    line, r = Turns(c), random.Random(rate)
+    await c.run("dshot_bidir", BIT=MHZ * 1000 // rate)
+    bit, heard = r.uniform(0.99, 1.01) * 1000 / rate, []
+
+    async def motor(levels):
+        """reads a frame and answers, where people have seen answers 6 percent too fast"""
+        widths = []
+        for _ in range(16):
+            start = await line.wait(0)
+            widths.append(await line.wait(1) - start)
+        heard.append(read(widths, bit))
+        await us(r.uniform(25, 35))
+        short = r.uniform(0.94, 1.06) * bit * 4 / 5
+        for level in levels:
+            line.drive(level)
+            await us(short)
+        line.drive(None)
+
+    for kind in ["right", "right", "wrong", "right", "silent", "broken", "right", "unknown", "wrong", "right"]:
+        levels = answer(0xE01 if kind == "unknown" else r.randrange(4096), r.randrange(15) if kind == "wrong" else 15)
+        if kind == "broken":
+            levels[r.randrange(1, 20)] ^= 1
+        if kind == "unknown":           # a check of 0 whose code turns into one nobody uses
+            levels[18] ^= 1
+        want = 0xFFFF if kind == "silent" else meaning(levels)
+        assert kind == "broken" or (want < 0x1000) == (kind == "right")
+        task, value = cocotb.start_soon(motor([] if kind == "silent" else levels)), r.randrange(4096)
+        await c.push(0, [value])
+        assert await collect(c, 1, 1, every=10) == [want], kind
+        await task
+        assert heard.pop() == word(value, 15)
+    assert (await c.status())["late"] == 0
