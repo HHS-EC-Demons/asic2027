@@ -20,6 +20,7 @@ class Found:
         self.done = False               # is there nothing left which a check could explain
         self.back = 0                   # how many bits a lead has to give back
         self.most = None                # a highest count heard
+        self.new = 0                    # bits of memory which were heard once
 
     @property
     def rank(self):
@@ -192,7 +193,7 @@ def explain(asks, says, low, step=1, ones=0, words=True, level=0, room=None, bef
             break
     if best is None:
         raise why or Unknown("no rule fits")
-    best.done = not count and not best.loose and best.free <= len(asks) * (len(asks) - 8)
+    best.done = not count and not best.loose and not best.new and best.free <= len(asks) * (len(asks) - 8)
     best.sure = best.checks == need > 0 and not best.loose and " poly 0x1 " not in f"{best.check} "     # such a crc is an xor
     return best
 
@@ -323,8 +324,11 @@ def build(ask, say, span, low, step, odd, check, more):
     free = sum(not s for s in still) * len(ask.rows) + ask.each * sum(ask.values)
     same = twins(ask, span)
     free += 2 * len(ask.rows) * same
-    out = Found(send, reply, text, odd, low, more, free, bool(ask.check) + bool(say and say.check), same)
-    out.most = span and span.heard
+    new = 0
+    if reads:                           # a word nobody heard before is as good as unexplained
+        new = reads.bits * sum(reads.times + v * bool(say.each and not echo) for v in say.values) - reads.hits
+    out = Found(send, reply, text, odd, low, more, free + new, bool(ask.check) + bool(say and say.check), same)
+    out.most, out.new = span and span.heard, new
     return out
 
 
