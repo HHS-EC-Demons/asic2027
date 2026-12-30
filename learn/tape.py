@@ -18,9 +18,11 @@ class Window:
 
     def __init__(self, start, levels):
         self.start = self.end = start
+        self.clocks = []                # of each word
         self.wires = [[(start, levels >> i & 1)] for i in range(WIRES)]
 
     def put(self, clock, levels):
+        self.clocks.append(clock)
         for i, wire in enumerate(self.wires):
             if levels >> i & 1 != wire[-1][1]:
                 wire.append((clock, levels >> i & 1))
