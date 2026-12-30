@@ -352,7 +352,7 @@ def without_clock(roles):
         for x in got[:8]:
             try:
                 return checked(roles, talk, *x[3:])
-            except (Unknown, Mistake) as e:     # a next one may suit all frames
+            except (Unknown, Mistake, wire.Wrong) as e:     # a next one may suit all frames
                 why = why or e
     raise why if isinstance(why, Unknown) else Unknown(f"no code fits, {why}" if why else "no code fits")
 
@@ -423,6 +423,8 @@ def sheet_count(sheet):
 
 def learn(lines):
     turned.SEEN.clear()
+    levels.loose.cache_clear()
+    levels.flips.cache_clear()
     roles = Roles(windows(lines))
     return without_clock(roles) if roles.clock is None else with_clock(roles)
 
