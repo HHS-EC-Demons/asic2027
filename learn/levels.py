@@ -137,7 +137,7 @@ def split(rows, u):
     units = [], []
     for _, _, times, places, _ in rows:
         gain, i = halves(times, places, u, None)
-        if gain > 0.15 and i and i > 9 and len(times) - i > 9:
+        if gain > 0.15 and i and i > 5 and len(times) - i > 5:
             for part, side in ((slice(0, i), 0), (slice(i, None), 1)):
                 f = fit(times[part], places[part])
                 units[side].append((f[1] / u - 1, places[part][-1] - places[part][0]))
