@@ -184,7 +184,7 @@ def quiet(rests):
     rests = sorted(rests)
     usual = rests[len(rests) // 10]
     least = next(r for r in rests if r > 0.7 * usual)       # what is much shorter was no pause
-    return max(1, int(least + 0.3 if len(rests) > 5 else min(least + 0.3, 48)))
+    return max(1, int(least + (0.3 if least < 8 else 1.3) if len(rests) > 5 else min(least + 0.3, 48)))     # a longer pause does no harm
 
 
 class Numbers:
