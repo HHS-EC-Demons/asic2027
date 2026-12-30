@@ -574,7 +574,10 @@ def line(check, init, low):
         xor = check.xor
         text += f" xor {int(f'{xor:0{k}b}'[::-1], 2) if low != check.turned else xor:#x}" if xor else ""
         return text + (" refin" if low != check.swapped else "") + (" refout" if low != check.turned else "")
-    return f"{check.kind} {check.bits}" + (f" init {init:#x}" if init else "") + (" negate" if check.minus else "")
+    end = " negate" if check.minus else ""
+    if check.minus and init:            # one less with each bit turned is the same, and quicker on our chip
+        init, end = init - 1, f" xor {(1 << check.bits) - 1:#x}"
+    return f"{check.kind} {check.bits}" + (f" init {init:#x}" if init else "") + end
 
 
 def answered(ask, say, low, step, span, apart=False):
