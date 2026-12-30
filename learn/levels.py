@@ -167,6 +167,19 @@ def split(rows, u):
         if len(more) > max(2 + 2 * chance, len(rows) / 40):
             for n in more:
                 out[n] = more[n]
+    left = {n: drawn(row[3]) for n, (row, parts) in enumerate(zip(rows, out)) if len(parts) != 2}
+    alone = Counter(drawn(row[3][a:b]) for row, parts in zip(rows, out) for a, b in parts)
+    for answer, some in alone.most_common(2):       # an answer which never changes shows where it starts
+        if some < max(6, len(rows) / 8):
+            break
+        ends = {n for n, bits in left.items() if bits.endswith("0" + answer)}
+        others = sorted(len(bits) for n, bits in left.items() if n not in ends) or [len(answer)]
+        ends = [n for n in ends if len(left[n]) > others[len(others) * 19 // 20]]
+        if len(ends) > 2 + len(rows) * 4 / 2 ** len(answer):
+            for n in ends:
+                i = rows[n][3].index(len(left[n]) - len(answer))
+                out[n] = [(0, i), (i, len(rows[n][3]))]
+            break
     return out
 
 
