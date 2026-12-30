@@ -294,3 +294,38 @@ function follows(rows) {
   }
   return first !== null && last < first ? [n - first, n - 1 - last] : [1, 0];
 }
+
+const SIZES = range(16, 2, -1);
+
+// a crc whose bits stand in order of a line, its highest power first or last
+export function crcOf(rows, sizes = SIZES) {
+  const g = generator(rows), short = min(...rows.map((r) => r.length));
+  if (sizes.includes(size(g) - 1) && odd(g)) return new Crc(g, false);
+  for (const k of sizes) {
+    if (short <= k) continue;
+    const g = generator(rows.map((r) => ending(r, k)));
+    if (size(g) - 1 === k) return new Crc(g, true);
+  }
+  return null;
+}
+
+// a crc of frames of one length with few values, so all which differs has more in common than a polynomial
+//
+// if values so far tell all others, each divisor does for these what a true polynomial does
+export function crcOfFew(some, sizes = SIZES) {
+  if (some.some((rows) => rows.some((r) => r.length !== rows[0].length))) return null;
+  const ends = some.map((rows) => follows([...new Set(rows)])), few = max(...ends.map((e) => e[0])), most = min(...ends.map((e) => e[1]));
+  const fit = sorted(sizes, (k) => [k !== 16 && k !== 8, -k]).filter((k) => few <= k && k <= most), top = max(...sizes);
+  let g = fit.length ? generator(...some) : 0;
+  const k = size(g) - 1;
+  if (k > 2 && (fit.includes(k) || k > top)) {
+    g = fit.includes(k) ? g : part(g, fit);
+    if (g) return new Crc(g, false);
+  }
+  for (const k of fit) {
+    g = generator(...some.map((rows) => rows.map((r) => ending(r, k))));
+    if (size(g) - 1 !== k) g = size(g) - 1 > top ? part(g, [k]) : null;
+    if (g) return new Crc(g, true);
+  }
+  return null;
+}
