@@ -18,7 +18,7 @@ import bits as wire                     # noqa: E402
 import describe                         # noqa: E402
 import levels                           # noqa: E402
 from ends import FLIP, Loose, lengths   # noqa: E402
-from frame import ALL, CRCS, SUMS, TURNED, explain, one_answer       # noqa: E402
+from frame import ALL, ALWAYS, CRCS, SUMS, TURNED, explain, one_answer       # noqa: E402
 from lines import Limit                 # noqa: E402
 from rule import Unknown, columns, counted, number      # noqa: E402
 from sheet import Mistake, Sheet        # noqa: E402
@@ -46,14 +46,16 @@ def with_clock(roles):
     for low, asks, says, after, ones in tries:
         for n in range(1, min(ones, 16) + 1):
             longer.append((low, [q + (q[-1] if len(roles.data) == 2 else "1") * n for q in asks], says, after - n, ones - n))
-    for level, some in ((CRCS, tries), (SUMS, tries), (SUMS, longer), (TURNED, tries), (TURNED, longer)):   # a crc is quick to find
-        for low, asks, says, after, ones in some:
+    for level, some, words in ((CRCS, tries, ALWAYS), (SUMS, tries, ALWAYS), (SUMS, longer, (None,)), (SUMS, longer, (0, 1)),
+                               (TURNED, tries, ALWAYS), (TURNED, longer, ALWAYS)):      # a crc is quick to find, a parity takes long
+        for one in some:
+            low, asks, says, after, ones = one
             if (level == TURNED or some is longer) and len(asks) < 12:
                 continue
             if level == TURNED and some is longer and len(set(asks)) > 16:      # last bits of a crc would move
                 break
             try:
-                found = explain(asks, says, low, 1, ones, True, level, room, budget=ALL // 4 if some is longer else ALL)
+                found = explain(asks, says, low, 1, ones, words, level, room, budget=ALL // 4 if some is longer else ALL)
             except Unknown as e:
                 why = why or e
                 continue
@@ -368,7 +370,7 @@ def ranked(roles, ways):
             if len(roles.windows) > 1:
                 room = TAPE * sum(map(len, asks + (says or []))) / (moved + 2 * len(asks) * (roles.select is not None))
             try:
-                found = explain(asks, says, low, way.step, 0, not way.code[0].startswith("uart"), level, room, way.before,
+                found = explain(asks, says, low, way.step, 0, (None,) if way.code[0].startswith("uart") else ALWAYS, level, room, way.before,
                                 way.spare((asks, says or []), pairs))
             except Unknown as e:
                 why = why or e
