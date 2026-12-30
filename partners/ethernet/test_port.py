@@ -10,7 +10,7 @@ from cocotb.triggers import FallingEdge, RisingEdge, Timer
 import eth
 import ping
 from chip import fresh, program
-from test_eth import LOST, some, take
+from test_eth import CRASHES, SENDING, some, take
 
 MAC, IP = [2, 0, 0, 0, 0, 1], [10, 0, 0, 2]             # ours, in programs/eth.s
 FAR_MAC, FAR_IP = [2, 0, 0, 0, 0, 9], [10, 0, 0, 1]
@@ -112,16 +112,25 @@ async def our_pulses_keep_a_link(dut, pulses):
     assert not port.heard
 
 
-@cocotb.test(timeout_time=20, timeout_unit="ms")
+@cocotb.test(timeout_time=40, timeout_unit="ms")
 async def both_send_at_once(dut):
-    """their port takes our frame beside its own for a crash and sends its frame again, so both arrive"""
+    """both notice a crash, jam, rest and send again, so each frame arrives once"""
     c, port = await begin(dut, "send", "hear")
-    ours, theirs = some(200), some(100)
-    await c.write(0, [lo | hi << 8 for lo, hi in zip(ours[::2], ours[1::2])])
-    sent = cocotb.start_soon(port.send(theirs))
-    await c.push(0, [len(ours)])
-    assert await port.next(2000) == eth.packet(ours)
-    await sent
-    assert await take(c, len(theirs)) == theirs
-    assert int(dut.crashes.value) > 0 and await c.read(LOST) == [int(dut.crashes.value)]
-    dut._log.info(f"PORT saw {int(dut.crashes.value)} crashes and heard both frames")
+    before = 0
+    for i in range(8):
+        ours, theirs = some(60 + 25 * i), some(150 - 10 * i, i)
+        await c.write(0, [lo | hi << 8 for lo, hi in zip(ours[::2], ours[1::2])])
+        await c.push(0, [len(ours)])
+        await Timer(9200 + 400 * i, "ns")       # our chip rests for 10.7 us before its first bit
+        sent = cocotb.start_soon(port.send(theirs))
+        assert await port.next(4000) == eth.packet(ours)
+        await sent
+        assert await take(c, len(theirs)) == theirs
+        while await c.read(SENDING) != [0]:
+            await Timer(20, "us")
+        crashes, now = int(dut.crashes.value), await c.read(CRASHES, 2)
+        dut._log.info(f"ROUND {i} saw {crashes - before} crashes, our chip counts {now[0]} and gave up {now[1]}")
+        assert now == [crashes, 0] and not port.heard
+        before = crashes
+    assert before > 0 and (await c.status())["late"] == 0
+    dut._log.info(f"PORT and our chip saw {before} crashes, and all {i + 1} frames of both arrived")
