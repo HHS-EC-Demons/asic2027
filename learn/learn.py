@@ -715,7 +715,7 @@ def ended(found, answer, longer, parsed):
             end = len(row or "") - k - odd
             for cut in (0,) if cuts == 1 else range(end - 1 - odd, odd, -1):
                 ends = [cut, end] if cut else [*range(end % 16 or 16, end, 16), end] if plain else [end]
-                fields = [(a, b) for a, b in zip([0, *ends], ends)]
+                fields = [(a, b) for a, b in zip([0, *ends], ends) if b]    # a lead may hold all in front of a check
                 if any(not odd < b - a <= WIDE or odd and row[a:b].count("1") % 2 != found.odd for a, b in fields):
                     continue
                 for check in dict.fromkeys(found.alike):
