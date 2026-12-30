@@ -20,6 +20,8 @@ __pycache__/
 board/build
 invented/obj/
 partners/obj/
+partners/cores/sim_build/
+partners/cores/results.xml
 _opam/
 /twin.v
 demoboard/build
