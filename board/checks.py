@@ -19,7 +19,9 @@ def asset(name):
     """a file of this repo, or of our one file build"""
     if os.path.isfile(HERE):
         with zipfile.ZipFile(HERE) as z:
-            return z.read(name)
+            if name not in z.namelist():
+                raise Skip(f"{name} is not in this file")
+            return lottery.turned(z.read(name)) if name == "lottery.csv" else z.read(name)
     for base in (HERE, os.path.join(HERE, ".."), os.path.join(HERE, "build")):
         if os.path.exists(os.path.join(base, name)):
             with open(os.path.join(base, name), "rb") as f:
@@ -29,9 +31,12 @@ def asset(name):
 
 if not os.path.isfile(HERE):
     sys.path.insert(0, os.path.join(HERE, "..", "tools"))
+    sys.path.append(os.path.join(HERE, "..", "signals"))
 import asm  # noqa: E402
 import line  # noqa: E402
 import look  # noqa: E402
+import lottery  # noqa: E402
+import pair  # noqa: E402
 
 # programs this script loads, each with its constants that hold a time, given for 60 mhz
 PROGRAMS = {
@@ -76,6 +81,7 @@ BOARDS = {
     3: {"name": "acorn", "baud": 1000000, "pins": ["J5", "H5"], "flash": [0x19], "phy": False, "ps2": False,
         "pi": ADELAIDE},
 }
+BOARDS[4] = {**BOARDS[3], "name": "pair"}      # an acorn too, with two of our chips
 MAKERS = {0x01: "spansion", 0x20: "micron", 0xC2: "macronix", 0xEF: "winbond", 0x9D: "issi"}
 
 # 16 rows of 16 dots, leftmost dot is a high bit, as in test/test_number.py
@@ -151,6 +157,10 @@ class Run:
         self.held = {}          # program words our chip holds
         self.links = {}         # fpga pin to pins of a pi
         self.pairs = []         # two fpga pins on one wire
+        self.minutes = 8        # for pair and each lottery
+        self.numbers = ""       # of protocols for pair, all if empty
+        self.draw = ""          # randomness of a later round, for a draw no simulation has played
+        self.alone = lambda: None       # raises line.Lost once somebody else works here
 
     def few(self, real, model):
         """a smaller number in simulation, which runs thousands of times slower"""
@@ -226,7 +236,7 @@ class Run:
         """a number in binary on four lamps, long enough for a camera above a public board, then all are dark"""
         self.log("lamps", n)
         for bits, seconds in ((n, 0.7), (0, 0.15)):
-            if self.board["name"] == "acorn":   # its lamps light at a low level, and its last one is right on a camera there
+            if self.board["name"] in ("acorn", "pair"):     # its lamps light at a low level, and its last one is right on a camera there
                 bits = sum((~bits >> 3 - i & 1) << i for i in range(4))
             for i in range(4):
                 self.b.say(bytes([ord("W"), LAMPS + i, line.SHOW["high" if bits >> i & 1 else "low"]]))
@@ -1059,7 +1069,7 @@ def nine_live(r, place):
         return data, r.b.drain(1, 16, r.port.gap)
 
     sent, got = b"", []
-    while len(got) < 2 and len(sent) < 700:
+    while len(got) < 2 and len(sent) < 2800:    # a round gets twice as long in each pass, and 713 bytes were needed once
         data, words = part()
         sent, got = sent + data, got + words
     got += r.b.drain(1, 64, r.few(1, 0.005))    # words of its recording, until none came for a while
@@ -1148,7 +1158,7 @@ def traffic(kind, words):
     return " ".join(out)
 
 
-@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 12 serial rates, 3 slower ones where 42 bytes sent after a name count, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires", limit=120)
+@check("nine", "nine picks each sender out of nine protocols with its wires and rate, on wires in a random order, and loses no byte, 12 serial rates, 3 slower ones where a name comes within 2,800 bytes and 42 bytes sent after a name count, 4 talks of this board with its flash, and 4 SPI modes where a Raspberry Pi has those wires", limit=300)
 def nine(r):
     r.nine = nine_program(r)
     slow = [i for i in NINE_RATES if r.nine.data[i] > 6250]
@@ -1522,3 +1532,135 @@ def linux_dht(r):
         r.pi.remove(f"dht11 gpiopin={g}")
     need(got == [(21500, 45300)], f"read {got}")
     return "21.5 degrees, 45.3 percent"
+
+
+# ---------------------------------------------------------------- our larger blind test
+
+@check("lottery", "nine gives equal names, wires, rates and words on this board and in simulation, for as many of 8,640 hidden devices as --minutes allows, with as many of each protocol, and an answer may only differ if both real pins move at once, since then an edge may come a clock sooner or later", limit=180)
+def hidden(r):
+    play, said, whole = devices(r)
+    need(whole and play.total("different") == play.total("crowded"), said)
+    return said
+
+
+@check("lottery-inside", "nine gives equal names, wires, rates and words on this board and in simulation, for as many of 8,640 hidden devices as --minutes allows, with all four wires inside its FPGA", limit=180)
+def hidden_inside(r):
+    play, said, whole = devices(r, lottery.INSIDE)
+    need(whole and not play.total("different"), said)
+    return said
+
+
+def devices(r, pins=None):
+    """plays hidden devices on two real pins and two inside, or on these, and gives all counts, a text, and whether all went well"""
+    if r.board["name"] != "acorn" or r.b.khz != 60000:
+        raise Skip("needs our chip at 60 MHz behind a serial line at 1 Mbaud, as on an Acorn")
+    if not r.minutes:
+        raise Skip("--minutes is 0")
+    rows = lottery.rows(asset("lottery.csv").decode())
+    turns = lottery.turns(rows, r.rnd) if r.real else lottery.short(rows, 3 if os.environ.get("LONG") else 1)
+    play, begin, told, others, early = lottery.Play(r, r.build("nine"), r.few(475, 8), LAMPS, pins), r.port.now(), 1, 0, ""
+    cases = lottery.prepared([w for turn in turns for w in turn], (os.cpu_count() or 2) - 1 if r.real else 0)
+    try:
+        for turn in turns:
+            minutes = (r.port.now() - begin) / 60
+            if r.real and minutes > r.minutes:
+                break
+            if minutes > told:
+                told += 1
+                print(f"lottery, {play.total('equal'):,} of {play.total('devices'):,} answers equal", flush=True)
+                r.alone()
+            for case in (c for _ in turn for c in next(cases)):
+                if case.sum == case.row["input"]:
+                    play.send(case)
+                else:           # never plays levels which our simulation has not seen
+                    others += 1
+                    r.log(*(case.row[k] for k in lottery.KEY), case.sum, "not played, our simulation had levels", case.row["input"])
+        play.end()
+        minutes = (r.port.now() - begin) / 60
+        late = play.safe(play.measure)
+    except line.Lost as e:
+        minutes, late, early = (r.port.now() - begin) / 60, play.late, f", ended early, {e}"
+    finally:
+        cases.close()
+    text = lottery.lines(play.table())
+    r.log("lottery took", round(minutes, 2), "minutes, serial line lost bytes", play.torn, "times")
+    for what in ("pads", "changes", "time"):
+        r.log("lottery", what, {k: n for (first, k), n in play.count.items() if first == what})
+    for row in text:
+        r.log(row)
+    print("\n".join(text), flush=True)
+    n, equal = play.total("devices"), play.total("equal")
+    said = f"{equal:,} of {n:,} answers equal, {play.total('right'):,} right, {play.total('no name'):,} without a name, " \
+        f"{play.total('wrong'):,} wrong, {n / minutes:,.0f} a minute, pins {play.late}" + f" and {late} at an end" * (late != play.late) \
+        + f", {play.total('crowded')} of {n - equal} different ones where both real pins move at once" * (n > equal and not pins) \
+        + f", {others} not played since levels differ" * bool(others) + early
+    return play, said, n and not others and not early
+
+
+# ---------------------------------------------------------------- two of our chips
+
+@check("pair", "two of our chips inside one FPGA, each on a clock of its own, speak 1,000 protocols drawn by a public lottery, one as a controller and one as a device, each protocol works in 4 of 4 exchanges with all words right on both sides and all levels as its description has these, or is stopped by our compiler, as foretold in pair.csv, and no wire is driven apart, then with --draw 1,000 more of a later round, which no simulation has played, and none of these is wrong", limit=180)
+def mates(r):
+    if r.board["name"] != "pair":
+        raise Skip("needs two of our chips, and this board holds one")
+    if not r.minutes:
+        raise Skip("--minutes is 0")
+    r.held.clear()
+    both, source, begin, told, early = pair.Both(r.b, r.log), asset("invented/draw.py"), r.port.now(), 1, ""
+    plays = [pair.Play(r, both, source, pair.SEED, pair.rows(asset("pair.csv").decode()))]
+    if r.draw:
+        plays.append(pair.Play(r, both, source, r.draw))
+        print("new draw from", r.draw, flush=True)          # a wrong digit makes another draw, so a person can compare these now
+        if not r.real and os.environ.get("NEW"):
+            del plays[0]        # after a board has played a new draw, a simulation plays this one alone
+
+    def played():
+        return ", ".join(f"{p.name} {p.total('drawn'):,} of {len(p.numbers):,} played, {p.total('works'):,} work, "
+                         f"{p.count['damaged']:,} damaged messages" for p in plays)
+
+    def over():
+        """true once --minutes are over, and once a minute a line for whoever reads along"""
+        nonlocal told
+        minutes = (r.port.now() - begin) / 60
+        if r.real and minutes > told:
+            told += 1
+            r.log("until now", played())
+            print("pair,", played(), flush=True)
+            r.alone()
+        return r.real and minutes > r.minutes
+
+    first, second = both.safe(lambda: both.clocks(r.few(500, 4)))
+    mhz, off = r.b.khz / 1000 * second / first, abs(second - first * pair.KHZ[1] / pair.KHZ[0])     # this one in clocks
+    r.log("our second chip counts", second, "clocks while our first one counts", first, "which makes", mhz, "MHz")
+    try:
+        for play in plays:
+            start = r.port.now()
+            for n in play.numbers:
+                if over():
+                    early = f", time was over, add --minutes {2 * r.minutes:g}"
+                    break
+                play.play(n)
+            play.log("these protocols took", round(r.port.now() - start, 2), "s")
+            play.again()
+            if play.old:
+                play.show(pair.SHOWN)
+        rest = [(play, n) for play in plays for n in play.numbers]
+        for play, n in r.rnd.sample(rest, len(rest)):
+            if early or over():
+                break
+            play.harm(n)
+    except line.Lost as e:
+        early = f", ended early, {e}"
+    finally:
+        r.log("pair took", round((r.port.now() - begin) / 60, 2), "minutes, serial line lost bytes", both.torn, "times,", played())
+        rows = [[*lottery.lines(play.table()), *play.report()] for play in plays]
+        for play, some in zip(plays, rows):
+            for row in some:
+                play.log(row)
+        for play, some in zip(plays, rows):         # a terminal may be gone, so our log comes first
+            print(play.name, *some, sep="\n", flush=True)
+    r.b.free()
+    said = ", ".join([*(p.said() if p.old else f"{p.name}, {p.said()}" for p in plays), f"clocks {r.b.khz / 1000:g} and {mhz:.3f} MHz"])
+    wrong = f", second clock is off, {pair.KHZ[1] / 1000:.3f} MHz are right" if off > 3 else ""
+    need(all(p.right() for p in plays) and not early and not wrong, said + wrong + early)
+    return said

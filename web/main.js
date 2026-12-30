@@ -1,7 +1,7 @@
 // a visitor draws a number, it runs over four wires and our chip names it
 import { context } from "./context.js";
 import { Film, open } from "./film.js";
-import { PROOF, front, link, pin, print } from "./form.js";
+import { PROOF, cover, front, link, pin, print } from "./form.js";
 import { post } from "./job.js";
 import * as loading from "./loading.js";
 import { dots } from "./number.js";
@@ -14,7 +14,7 @@ import { Trace } from "./trace.js";
 const $ = (id) => document.getElementById(id);
 const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const canvas = $("scene"), form = $("send"), pad = $("pad"), [clear, send] = form.querySelectorAll("button");
-const nav = $("more"), proof = $("proof"), links = [...nav.children, ...proof.children];
+const nav = $("more"), proof = $("proof"), links = [...nav.children, ...proof.children], lid = $("lid"), all = [...links, lid];
 const parts = [...document.querySelectorAll("section")], last = parts.length - 1;
 // where our greeting lies on bare board without 3D, its middle from left to right, then from far to near
 const LINE = { wide: [0.4, 7.7, 8.9], tall: [-0.1, 4.5, 5.4] };
@@ -141,6 +141,7 @@ const leave = () => stage?.film && stage.stop();
 const size = () => [canvas.clientWidth, canvas.clientHeight];
 function lay(view, scene = 0) {
   const at = [view, isTall(size()[0] / size()[1]), size()];
+  if (!scene) cover(lid, ...at);
   if (scene < 2) pin(form, ...at);
   else scene > 6 ? link(nav, ...at) : link(proof, ...at, PROOF);
 }
@@ -160,10 +161,11 @@ const mouse = matchMedia("(hover: hover)");
 const wake = () => stage?.stir();
 const hot = (el) => el.matches(mouse.matches ? ":hover, :focus-visible" : ":focus-visible");
 let held = -1;
-const desk = () => ({ on: Boolean(line) || pad.matches(":focus-visible"), warm: [clear, send].map(hot), hot: links.findIndex(hot), held });
-for (const name of ["focus", "blur", "pointerenter", "pointerleave"]) for (const el of [pad, clear, send, ...links]) el.addEventListener(name, wake);
+const desk = () => ({ on: Boolean(line) || pad.matches(":focus-visible"), warm: [clear, send].map(hot), hot: all.findIndex(hot), held });
+for (const name of ["focus", "blur", "pointerenter", "pointerleave"]) for (const el of [pad, clear, send, ...all]) el.addEventListener(name, wake);
 for (const el of [clear, send]) el.addEventListener("pointerdown", () => stage?.press(el.textContent));
-links.forEach((el, i) => el.addEventListener("pointerdown", () => (held = i)));
+all.forEach((el, i) => el.addEventListener("pointerdown", () => (held = i)));
+lid.addEventListener("click", (e) => stage?.swept && e.preventDefault()); // whoever turned our board by our chip stays here
 for (const name of ["pointerup", "pointercancel", "pagehide"]) addEventListener(name, () => (held = -1));
 
 // ---- a drawing ----

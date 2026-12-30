@@ -3,7 +3,7 @@
 Numbers of our chip come from simulation of our Verilog or from our layout. A [real FPGA board](board.md) ran our chip but gave none of these numbers, while many numbers of other teams come from boards. A higher number is better for rates, counts, shares and clock, and a lower number is better for times, steps, edges moved, cells and power.
 
 <!-- best -->
-Ours is ahead in 15 benchmarks, another design is ahead in 8, 5 are level and 4 are counted apart. Rates and times of ours come from [run 52262929703](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703).
+Ours is ahead in 15 benchmarks, another design is ahead in 8, 5 are level and 5 are counted apart. Rates and times of ours come from [run 52262929703](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52262929703).
 
 | benchmark | ours | best of others | ahead |
 | --- | --- | --- | --- |
@@ -33,16 +33,17 @@ Ours is ahead in 15 benchmarks, another design is ahead in 8, 5 are level and 4 
 | reload | 0 edges, 20 reloads beside two waves and a uart, edges moved | 0 clocks, no edge of a sound moved during five reloads, [Lyrebird][12] in a layout | same |
 | reload time | 203 us, 46 instructions come from a host at 7.5 Mbit/s and start | none published |  |
 | programs at once | [14](../src/top.v), threads on one shared pipeline | 14, threads on one shared pipeline, [Moirai][13] | same |
-| programs | [156](../programs), programs | 345, programs, [Loom][14] | theirs |
+| programs | [165](../programs), programs | 345, programs, [Loom][14] | theirs |
 | first run | [13 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52057428225), unfamiliar protocols before any test had run | 24 of 24, invented exchanges, [protocol-emulator][15] on an FPGA | counted apart |
 | last run | [33 of 33](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52068053287), unfamiliar protocols after repairs | 48 of 48, 16 known and 32 invented, [Lyrebird][12] in simulation | counted apart |
-| naming | [8475 of 8640](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52438548801), made traffic of nine protocols drawn by a public lottery after our program was final, named by our chip alone, while 164 got no name and 1 got a wrong one | 400 of 400, random line codes named by a PC, [Tessera][16] in simulation | counted apart |
+| decoders | [123 of 123](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52618907139), protocol decoders of sigrok's library, each reads pins of our chip and says what our tests expect | 82 of 82, protocols of sigrok's library in an order drawn by a public number after its chip was final, each also while a debugger halts it, [Fermata][16] in simulation | counted apart |
+| naming | [8475 of 8640](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52438548801), made traffic of nine protocols drawn by a public lottery after our program was final, named by our chip alone, while 164 got no name and 1 got a wrong one | 400 of 400, random line codes named by a PC, [Tessera][17] in simulation | counted apart |
 | hidden recordings | [169 of 308](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52463446788), recordings by 81 strangers with protocol, wires and rate hidden, played once after this program was final, while 131 got no name and 8 got a wrong one, and on 320 others it was tuned on 212 are right and 0 wrong | none published |  |
-| recordings | [401 of 403](../docs/signals/known.csv), recordings both teams played, where a program for a known protocol hears all words sigrok hears, and Chameleon hears all in 372 of these | 373 of 407, a program for a known protocol hears all words sigrok hears, [Chameleon][17] in simulation | counted apart |
+| recordings | [401 of 403](../docs/signals/known.csv), recordings both teams played, where a program for a known protocol hears all words sigrok hears, and Chameleon hears all in 372 of these | 373 of 407, a program for a known protocol hears all words sigrok hears, [Chameleon][18] in simulation | counted apart |
 | faults | [172 of 200](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52248781625), changes of one symbol drawn at random, of which 9 change nothing or build no chip | 3229 of 3474, 245 change nothing, [Lyrebird][12] in simulation | theirs |
 | clock | [63.1 MHz](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52412428710), slow corner and 94.4 typical | 65.3 MHz, slow corner and 106.1 typical, [Moirai][13] in a layout | theirs |
 | cells | [40096](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52412428710), standard cells | 32312, standard cells, [Vernier 64][11] in a layout | theirs |
-| power | [8.89 mW](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52340811609), sends a uart at 50 MHz as Escapement does, since 37.8 mW in our layout report assume activity on every net and compare with no other design | 3.13 mW, sends a UART at 50 MHz, [Escapement][18] in a layout | theirs |
+| power | [8.89 mW](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52340811609), sends a uart at 50 MHz as Escapement does, since 37.8 mW in our layout report assume activity on every net and compare with no other design | 3.13 mW, sends a UART at 50 MHz, [Escapement][19] in a layout | theirs |
 
 [1]: https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/rates.md
 [2]: https://github.com/TAEHYUN991813/four-hart-protocol-emulator/blob/597a62fea024bb32492882014d2c39c264e68189/README.md
@@ -59,9 +60,10 @@ Ours is ahead in 15 benchmarks, another design is ahead in 8, 5 are level and 4 
 [13]: https://github.com/membaye/moiraitest/blob/92598fd88ab57ee8d4ea344c76c650b0105db395/README.md
 [14]: https://github.com/thomasgilbert481/tt_um_loom/blob/48c6a5d7ef1121d659829f6987852efcf1ac4fec/README.md
 [15]: https://github.com/MarcosAsh/protocol-emulator/blob/7cba4d36e0e73b7f309a75f43bc9c4984e66ebc3/README.md
-[16]: https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
-[17]: https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/recordings.md
-[18]: https://github.com/parthDOOM/escapement/blob/2d7987a3d1c85ea2be36579b974bfd599c045d5f/docs/15-POWER.md
+[16]: https://github.com/estirner/fermata/blob/67b98795d9cc18f1a04cd7f6ee03481fec8c79e3/flex/RESULTS.md
+[17]: https://github.com/Het-Bhavsar/tessera/blob/5663eba4023c6fd2fb923684b845d41b16a65d7f/README.md
+[18]: https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/bc2dc30d28a42abdb6db09812ceaf9b30d381cc3/docs/recordings.md
+[19]: https://github.com/parthDOOM/escapement/blob/2d7987a3d1c85ea2be36579b974bfd599c045d5f/docs/15-POWER.md
 <!-- end best -->
 
 ## Counted apart
@@ -75,6 +77,7 @@ Two teams measured different things in these benchmarks, so neither is ahead.
 | recordings | 2 to 6 s of each recording go into our chip unchanged, and our chip only listens | 250 ms of a uart and shortened silences go in, and a chip also answers as a device |
 | first run | 33 protocols without a program of ours, counted before any test had run, and 20 had a mistake in a program or in a test of ours | 24 exchanges written with a simulator at hand, counted at a first run on a board |
 | last run | 33 protocols without a program of ours | 16 known protocols and 32 invented ones |
+| decoders | every protocol decoder of one version of this library, while 33 of these protocols got a program after our source was frozen | a list of 82 protocols, each drawn, programmed and read after its chip was final |
 <!-- end apart -->
 
 ## Where we are behind

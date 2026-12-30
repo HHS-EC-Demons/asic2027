@@ -1,0 +1,17 @@
+(library
+ (name asic2027_test)
+ (libraries asic2027 core hardcaml hardcaml_test_harness hardcaml_waveterm)
+ (inline_tests
+  (deps uart_tx.hex))
+ (preprocess
+  (pps ppx_hardcaml ppx_jane -compare-require-explicit-locality)))
+
+(rule
+ (targets uart_tx.hex)
+ (deps (universe))
+ (action
+  (run
+   python3
+   ../../../../tools/asm.py
+   ../../../../programs/uart_tx.s
+   uart_tx.hex)))

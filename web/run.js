@@ -2,6 +2,7 @@
 import { SLOTS, assemble } from "./asm.js";
 import { I2cController, I2cMemory, SpiController, SpiFlash, Uart } from "./devices.js";
 import { guess } from "./names.js";
+import { letters as spelled } from "./capture.js";
 import { answer } from "./nine.js";
 import { NONE } from "./number.js";
 import { ns, Sim } from "./sim.js";
@@ -146,6 +147,8 @@ export async function number(core, source, choice, dots, tell, pause) {
 
 // ---- nine devices ----
 const LONGEST = 90 * MS; // until we give up on a name
+const AFTER = 12 * MS, ENOUGH = 96; // clocks we go on once a visitor's own recording has a name, and words we read of this at most
+const ending = (name) => (name.kind === "uart" ? 12 * 60e6 / name.baud : MS); // a last word may take this long
 
 // how many first words of a message end what a chip told
 function heard(got, sent) {
@@ -157,6 +160,7 @@ function heard(got, sent) {
 }
 
 // runs nine.s until every word of one message is back in order, a record holds what a real device sent
+// nobody knows what a visitor's own recording says, so this has no words of its own
 export async function hide(core, prog, choice, bytes, tell, pause, record = null) {
   const sim = new Sim(core), sent = [], letters = [], got = [], starts = [];
   const talk = record ? replay(sim, choice, record) : DEVICES[choice.kind](sim, choice, bytes, (word, letter = "") => {
@@ -182,21 +186,29 @@ export async function hide(core, prog, choice, bytes, tell, pause, record = null
     yield* sim.go();
     began = sim.clock;
     sim.start(device());
-    const end = began + (record ? record.steps.reduce((sum, v, i) => (i % 2 ? sum : sum + v), 8 * MS) : LONGEST); // a recording is over soon
+    const over = began + (record ? record.steps.reduce((sum, v, i) => (i % 2 ? sum : sum + v), 0) : LONGEST);
+    let end = record ? over + 8 * MS : over; // a recording is over soon
     while (back < whole && sim.clock < end) {
       const word = yield* sim.pull(1);
       if (word === null) yield 2000;
       else if (first === null) first = word;
       else if (name === null) {
         name = answer(first, word);
-        const wire = record?.words.any ? "any" : name.data === choice.miso ? "miso" : "mosi"; // two wires may talk at once
+        const wire = record?.words?.any ? "any" : name.data === choice.miso ? "miso" : "mosi"; // two wires may talk at once
         tell({ name, wire, clock: sim.clock });
-        if (!record) continue;
+        // our tape plays 8 clocks in one until it is back at real time
+        if (record && !record.words) end = Math.min(sim.clock + AFTER, Math.max(over, sim.clock + (sim.clock - began) / 7) + ending(name));
+        if (!record?.words) continue;
         sent.push(...record.words[wire] ?? [null]);
         letters.push(...record.letters[wire] ?? []);
         whole = sent.length;
       } else {
         got.push(word);
+        if (record && !record.words) {
+          tell({ words: got.slice(), letters: spelled(name.kind, got), clock: sim.clock });
+          if (got.length >= ENOUGH) end = sim.clock;
+          continue;
+        }
         back = heard(got, sent.slice(0, whole));
         tell({ words: sent.slice(0, back), letters: letters.slice(0, back), clock: sim.clock });
       }

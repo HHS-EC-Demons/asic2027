@@ -35,6 +35,12 @@ a, button, input, select { touch-action: manipulation; }
 header { display: flex; justify-content: space-between; align-items: center; padding: 10px var(--edge); font-size: clamp(14px, 4.4vw, 16px); font-weight: 700; }
 nav { display: flex; gap: clamp(10px, 5vw - 5px, 24px); }
 header :is(a, button) { padding: 11px 0; }
+/* our mark is a tiny copy of our chip, and stands alone where a window has no room for our name */
+header > a { display: flex; align-items: center; gap: 8px; }
+header > a::before { content: ""; flex: none; width: 30px; height: 30px; margin: -6px 0; background: url("icon.svg") center / contain no-repeat; }
+@media (max-width: 460px) { header > a { flex: none; gap: 14px; width: 44px; overflow: hidden; } }
+header .button { padding: 11px clamp(12px, 4vw, 18px); font-size: inherit; line-height: 1.4; white-space: nowrap; }
+nav [aria-current] { color: var(--gold); }
 
 button, .button {
   border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer;
@@ -42,7 +48,7 @@ button, .button {
   transition: transform var(--quick) var(--out);
 }
 @media (hover: hover) and (pointer: fine) {
-  header :is(a, button):hover { color: var(--gold); }
+  header :is(a, button):not(.button):hover { color: var(--gold); }
   button:hover, .button:hover { background: #ffc766; }
 }
 button:active, .button:active { transform: scale(0.97); }

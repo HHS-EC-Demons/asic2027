@@ -5,7 +5,7 @@ import { dusk, end, fault, home, launch, open } from "./site.mjs";
 // a computer without a graphics card draws grains slowly, so our page has more patience here
 function hold() {
   const Old = Worker, later = setTimeout;
-  window.setTimeout = (go, ms, ...more) => later(go, ms >= 1000 ? ms * 100 : ms, ...more);
+  window.setTimeout = (go, ms, ...more) => later(go, ms >= 1000 ? ms * 400 : ms, ...more);
   window.Worker = class extends Old {
     set onmessage(hear) {
       super.onmessage = (e) => {
@@ -55,14 +55,14 @@ await Promise.all([["", 1000, 900], ["", 390, 844], ["chip/", 1280, 800], ["chip
   const seen = async () => (await page.screenshot({ timeout: 60000 })).toString("base64"), boards = [];
   await page.addInitScript(hold);
   await page.route(/die\.bin/, async (route) => { // with all files here before a first grain our page rightly shows none
-    await page.waitForFunction(() => window.seen, null, { timeout: 240000 }).catch(() => fault(`no grains came for ${name}`));
+    await page.waitForFunction(() => window.seen, null, { timeout: 480000 }).catch(() => fault(`no grains came for ${name}`));
     await route.continue();
   });
   await page.goto(home + path, { waitUntil: "commit" });
-  await page.waitForFunction(() => window.rest, null, { timeout: 240000 }).catch(() => fault(`no grains lie on ${name}`));
+  await page.waitForFunction(() => window.rest, null, { timeout: 480000 }).catch(() => fault(`no grains lie on ${name}`));
   boards.push(["grains", await seen()]);
   await page.evaluate(() => window.rest?.());
-  await page.waitForFunction(() => { const { stage, bench } = document.getElementById("scene"); return (stage ?? bench)?.shut === false; }, null, { timeout: 240000 }).catch(() => fault(`no 3D view on ${name}`));
+  await page.waitForFunction(() => { const { stage, bench } = document.getElementById("scene"); return (stage ?? bench)?.shut === false; }, null, { timeout: 480000 }).catch(() => fault(`no 3D view on ${name}`));
   await page.evaluate(() => {
     const { stage, bench } = document.getElementById("scene"), room = stage ?? bench;
     cancelAnimationFrame(room.next);

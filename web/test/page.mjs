@@ -175,7 +175,7 @@ await first.goto(`${home}?device=uart`, { waitUntil: "domcontentloaded" });
 await first.waitForFunction(() => !document.documentElement.classList.contains("loading"), null, { timeout: 180000 }).catch(() => fault("first visit never opened"));
 const { files, bytes } = loads;
 console.log(`first visit loads ${files} files with ${bytes} bytes`);
-if (files > 13 || bytes > 1.45e6) fault("a first visit loads too much, at most 13 files with 1450000 bytes");
+if (files > 13 || bytes > 1.455e6) fault("a first visit loads too much, at most 13 files with 1455000 bytes");
 await first.close();
 await Promise.all([["wide", 1280, 760, "uart", 7, "mouse"], ["phone", 390, 844, "spi", 4, "finger"]].map(async ([size, width, height, kind, digit, how]) => {
   const page = await open(three, width, height, { reducedMotion: "reduce", hasTouch: how === "finger", quiet });
@@ -197,7 +197,7 @@ await Promise.all([["wide", 1280, 760, "uart", 7, "mouse"], ["phone", 390, 844, 
   for (const i of stops.keys()) {
     seen.push(await visit(i));
     await shoot(page, `front-${size}-${i}`, false);
-    const nav = { 7: "#proof", 8: "#more" }[i], wrong = nav ? await page.evaluate(keys, nav) : [];
+    const nav = { 0: "section:first-child", 7: "#proof", 8: "#more" }[i], wrong = nav ? await page.evaluate(keys, nav) : [];
     if (nav && !wrong.length || wrong.some(Boolean)) fault(`${size} links of ${nav} are ${wrong}`);
   }
   const words = await page.evaluate(() => [document.getElementById("scene").stage.words.reading.text.replaceAll("\n", " "), document.querySelector("section:has(#proof) h2").textContent]);

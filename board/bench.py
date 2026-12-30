@@ -9,6 +9,7 @@ import json
 import os
 import platform
 import random
+import re
 import shutil
 import signal
 import sys
@@ -20,6 +21,7 @@ import checks
 import draw
 import line
 import look
+import pair
 import pi
 
 
@@ -32,6 +34,12 @@ class Log:
 
     def __call__(self, *words):
         print(f"{time.time() - self.start:9.3f} [{self.name}]", *words, file=self.file, flush=True)
+
+
+def drawn(text):
+    if not re.fullmatch("[0-9a-f]{64}", text) or text == pair.SEED:
+        raise argparse.ArgumentTypeError("write all 64 hex digits of randomness, as drand shows for a later round than ours")
+    return text
 
 
 def options(names):
@@ -47,6 +55,9 @@ def options(names):
     p.add_argument("--bit", help="bitstream to load, else one which came with this file")
     p.add_argument("--loaded", action="store_true", help="board holds our bitstream already")
     p.add_argument("--seed", type=int, help="number behind all random data, else from clock")
+    p.add_argument("--minutes", type=float, default=8, help="how long pair and both lottery checks may play, 8 if left out")
+    p.add_argument("--numbers", help="protocols for pair, commas between, or 1/4 for a first of four parts, all if left out")
+    p.add_argument("--draw", type=drawn, help="randomness of a later drand round, for 1,000 more protocols in pair which no simulation has played")
     p.add_argument("--log", help="name of raw log")
     p.add_argument("--model", nargs=2, metavar=("WORLD", "WIRES"),
                    help="simulation instead of a board, WIRES is chicago, adelaide, quiet or desk")
@@ -57,7 +68,7 @@ def info():
     """build.json beside our bitstream"""
     try:
         return json.loads(checks.asset("build.json"))
-    except FileNotFoundError:
+    except (FileNotFoundError, checks.Skip):
         return {}
 
 
@@ -172,7 +183,7 @@ def load_acorn(log, _, path):
     return code == 0 and "done 1" in text
 
 
-LOADERS = {"arty": load_digilent, "basys3": load_digilent, "acorn": load_acorn}
+LOADERS = {"arty": load_digilent, "basys3": load_digilent, "acorn": load_acorn, "pair": load_acorn}
 
 
 def load(log, board, path, ask):
@@ -217,7 +228,7 @@ def connect(log, args, board, here):
     if not args.loaded:
         load(log, board, args.bit, lambda: alone(log, args, here))
         alone(log, args, here, past=False)
-    path = args.port or ("/dev/ttyAMA0" if board == "acorn" else next(iter(line.ports()), None))
+    path = args.port or ("/dev/ttyAMA0" if LOADERS[board] is load_acorn else next(iter(line.ports()), None))
     if not path:
         raise line.Lost("no serial device found, plug a board in or name one with --port")
     log("serial device", path)
@@ -244,7 +255,7 @@ def one(log, state, entry, seed):
             raise checks.Skip("needs a real Raspberry Pi")
         state.rnd = random.Random(f"{seed} {name}")
         if state.real:
-            signal.setitimer(signal.ITIMER_REAL, limit)
+            signal.setitimer(signal.ITIMER_REAL, limit + 60 * state.minutes * name.startswith(("lottery", "pair")))
         try:
             got = "passed", check(state)
         finally:
@@ -336,9 +347,15 @@ def main():
         kind = "TEST of this script, no hardware"
     log(kind, now.isoformat(timespec="seconds"))
     log("python", platform.python_version(), platform.system(), platform.release(), platform.machine())
-    for name in ("bench.py", "checks.py", "line.py", "look.py", "pi.py"):
-        code = checks.asset("__main__.py" if name == "bench.py" and os.path.isfile(checks.HERE) else name)
-        log("script", name, "sha256", hashlib.sha256(code).hexdigest())
+    if os.path.isfile(checks.HERE):
+        with open(checks.HERE, "rb") as f:
+            log("file", os.path.basename(checks.HERE), "sha256", hashlib.sha256(f.read()).hexdigest())
+    for name in ("bench.py", "checks.py", "line.py", "look.py", "pi.py", "lottery.py", "lottery.csv", "pair.py", "frames.py", "pair.csv"):
+        try:
+            code = checks.asset("__main__.py" if name == "bench.py" and os.path.isfile(checks.HERE) else name)
+            log("script", name, "sha256", hashlib.sha256(code).hexdigest())
+        except checks.Skip as e:
+            log("script", e)
     seed = args.seed if args.seed is not None else int(time.time())
     log("build", json.dumps(about), "seed", seed)
     rows, tidy, code = [], [], None
@@ -365,6 +382,8 @@ def main():
         state = checks.Run(bench, helper, usb, random.Random(seed), log)
         tidy = [lambda: bench.hello(bauds), bench.forget, port.close, *tidy]
         state.commit = os.environ.get("COMMIT") or about.get("commit")
+        state.numbers, state.draw = args.numbers, args.draw
+        state.minutes, state.alone = args.minutes, lambda: alone(log, args, here, past=False)
         log("board", state.board["name"], "raspberry pi", helper.name if helper else "none")
         print(f"{kind}, {state.board['name']}, {helper.name if helper else 'no Raspberry Pi'}", flush=True)
         if args.find:

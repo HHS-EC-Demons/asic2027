@@ -1,0 +1,40 @@
+name: board
+description: builds MicroPython, gets Tiny Tapeout's library and makes a simulated demo board with our chip
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/checkout@v7
+      with:
+        repository: TinyTapeout/tt-micropython-firmware
+        ref: f2e54ebe45083b6f8ddb3192c042a450c2b8809e
+        path: sdk
+        submodules: true
+    - uses: actions/checkout@v7
+      with:
+        repository: micropython/micropython
+        ref: v1.29.0
+        path: micropython
+    - name: build MicroPython for this machine
+      shell: bash
+      run: |
+        sudo apt-get install -y --no-install-recommends libffi-dev pkg-config > /dev/null
+        make -s -C micropython/mpy-cross -j4
+        make -s -C micropython/ports/unix submodules
+        make -s -C micropython/ports/unix -j4
+        echo "MICROPYTHON=$PWD/micropython" >> $GITHUB_ENV
+        echo "SDK=$PWD/sdk" >> $GITHUB_ENV
+    - name: list our design on a shuttle of our own
+      shell: bash
+      run: |
+        sudo mkdir /shuttles
+        echo '{"projects": [
+          {"macro": "tt_um_factory_test", "address": 1, "title": "Factory test", "clock_hz": 0, "type": "project"},
+          {"macro": "tt_um_hhs_asic2027", "address": 231, "title": "Protocol emulator", "clock_hz": 60000000, "type": "project"}
+        ]}' | sudo tee /shuttles/ttstand.json > /dev/null
+    - name: pack our files and compile our chip
+      shell: bash
+      run: |
+        pip install -q numpy
+        python3 demoboard/pack.py
+        demoboard/sim/build.sh

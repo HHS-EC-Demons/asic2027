@@ -22,25 +22,23 @@ async def us(t):
 
 def rewire(text, swaps):
     """swap wire names, or queues when keys are numbers"""
-    for old, new in swaps.items():
-        if isinstance(old, int):
-            text = re.sub(rf"\b(push|pull \w+,) {old}\b", rf"\1 {new}", text)
-        else:
-            text = re.sub(rf"\b{old}\b", new, text)
-    return text
+    text = re.sub(r"\b(push |pull \w+, )(\d+)\b", lambda m: f"{m[1]}{swaps.get(int(m[2]), m[2])}", text)
+    words = "|".join(k for k in swaps if isinstance(k, str))
+    return re.sub(rf"\b({words})\b", lambda m: swaps[m[0]], text) if words else text
 
 
 async def start_all(c, *names, **defs):
-    """put several programs in memory and start each, a name may come with swaps for rewire"""
+    """put several programs in memory and start each, a name may come with swaps for rewire and constants of its own"""
     at = 0
     for name in names:
-        name, swaps = name if isinstance(name, tuple) else (name, {})
+        name, swaps, own = (*name, {})[:3] if isinstance(name, tuple) else (name, {}, {})
         with open(os.path.join(ROOT, "programs", name + ".s")) as f:
-            prog = asm.assemble("halt\n" * at + rewire(f.read(), swaps), name, defs)
+            prog = asm.assemble("halt\n" * at + rewire(f.read(), swaps), name, defs | own)
         prog.code = prog.code[at:]
         await c.load(prog, at)
         await c.go(at)
         at += len(prog.code)
+    return at
 
 
 async def collect(c, q, n, every=100, limit=60000):
