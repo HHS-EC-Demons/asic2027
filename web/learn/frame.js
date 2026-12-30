@@ -369,3 +369,93 @@ export function explain(asks, says, low, how) {
   found.free = found.free * asks.length / keep.length;
   return found;
 }
+
+// tries frames with and without a parity bit behind each word, returns what leaves fewest bits unexplained
+//
+// words holds which parities get a try, null is a word without such a bit, level tells which checks to look for, room how many bits of an exchange fit a tape,
+// before gives bits all frames have in front if a lead ends n bits earlier,
+// spare a bit which looks like rest and how many of these may follow, for requests and for answers, budget how many sums get a try
+function explained(asks, says, low, { step = 1, ones = 0, words = ALWAYS, level = 0, room = null, before = () => null, spare = ["", 0, "", 0], budget = ALL } = {}) {
+  let best = null, why = null;
+  const count = counted(asks, says?.length ? says : none(asks), low), least = low ? 0 : zeros(asks, count, before);
+  const short = least && before(least, true) && Math.floor(new Range(new Side(asks, count.each[0], count.base[0], count.values), count, low, step, 0, room).wish
+    / 2 ** (count.at + count.bits));
+
+  const longer = (n, over = [0, 0]) => {
+    const bits = n ? before(n) : "";
+    if (bits === null) throw new Error("no such bits in front");
+    return [asks, says].map((rows, i) => rows && rows.map((r) => bits + r + spare[2 * i].repeat(over[i])));
+  };
+  const plain = (n) => [null, 0, 0, n, 0, ...longer(n)];
+
+  const backs = [...new Set(short ? [least, 0] : [0, least])]; // zeros go to a count if its field is too short for what may come
+  if (level === TURNED) backs.push(...range(1, least)); // a check which turns a count around tells how many
+  const tries = words.includes(null) ? backs.map(plain) : [], heard = ones ? null : says;
+  for (const odd of words.filter((x) => x !== null)) {
+    for (const tailed of [false, true]) {
+      const some = [...backs.map((n) => front(asks, heard, count, odd, low, before, n, spare, tailed)),
+        ...range(0, level === TURNED ? least : 0).map((n) => front(asks, heard, count, odd, low, before, n, spare, tailed, n))];
+      for (const [n, over, cost] of new Map(some.filter(Boolean).map((x) => [x.join(), x])).values()) {
+        for (const k of early(asks, says, count, odd, low, ones, level ? 3 : 99)) {
+          const rows = longer(n, over);
+          if (k) rows[1] = rows[1].map((a) => "1".repeat(k) + a);
+          const ends = tailed ? sorted(new Set(rows.filter((r) => r?.length && varied(r)).flatMap((r) => tails(r, odd))), (x) => -x) : [0];
+          for (const x of ends) tries.push([odd, x, cost, n, k, ...rows]);
+        }
+      }
+    }
+  }
+  const need = sum([asks, says].map((rows) => Boolean(rows?.length) && varied(rows))), left = { sums: budget };
+  const split = new Map(), near = []; // parities whose sums, and crcs, which start with one number in requests and another in answers
+  const rounds = [[1, tries], [40, tries.filter((t) => t[1])]]; // constant bits may be cut into words in more than one way
+  const wider = () => range(1, WIDE / 2 + 1).filter((n) => !backs.includes(n) && before(n)).map(plain);
+  const enough = (one) => one.checks === need && !one.loose;
+  for (const [most, some] of rounds) {
+    for (const [odd, tail, , back, more, ...rows] of some) {
+      try {
+        let n = 0;
+        for (const sides of sidesOf(...rows, low, odd, tail, most, level)) {
+          if (n++ === 60) break;
+          let found;
+          try {
+            const fits = room && room * sum(sides.slice(0, 2).filter(Boolean).map((s) => total(s.rows))) / sum(rows.filter((r) => r?.length).map(total));
+            found = whole(...sides, low, step, odd === null ? ones : 0, odd, odd === null ? null : tail - 1, level, fits, left, spare, near);
+          } catch (e) {
+            if (!(e instanceof Unknown)) throw e;
+            why ??= e;
+            if (odd !== null && e.message === APART) split.set(`${odd} ${tail}`, [odd, tail]);
+            continue;
+          }
+          found.moved += more;
+          if (odd !== null && found.apart) split.set(`${odd} ${tail}`, [odd, tail]);
+          const frames = [found.send, found.reply], odds = sum(sides.slice(0, 2).map((s, i) => (s ? s.price + (frames[i].includes("check") ? 0 : s.last) : 0)));
+          if (!best || order([...found.rank, odds], [...best.rank, best.price]) < 0) {
+            best = found;
+            [best.back, best.price] = [back, odds];
+            best.over = rows.map((r, i) => (r?.length ? r[0].length - [asks, says][i][0].length - back - (i ? more : 0) + found.over[i] : 0));
+          }
+          if (enough(found)) break;
+        }
+      } catch (e) {
+        if (!(e instanceof Unknown)) throw e;
+        why ??= e;
+      }
+    }
+    if (best && enough(best)) break;
+    if (some !== tries) continue;
+    if (level === SUMS && best?.odd === null && best.reply.includes("check") && !best.send.includes("check")) rounds.splice(1, 0, [1, wider()]); // a lead may cut a first field
+    if (near.length && asks[0][0] !== says[0][0] && [asks, says].every((side) => side.every((r) => r[0] === side[0][0]))) rounds.splice(1, 0, [1, wider()]);
+    if (level === SUMS && split.size && !ones) {
+      rounds.push([40, [...split.values()].flatMap(([odd, tail]) => {
+        const got = range(1, WIDE / 2 + 1).map((n) => front(asks, says, count, odd, low, before, n, spare, true, n)).filter(Boolean);
+        return got.map(([n, over, cost]) => [odd, tail, cost, n, 0, ...longer(n, over)]);
+      })]);
+    }
+  }
+  if (!best) throw why ?? new Unknown("no rule fits");
+  best.done = best.bare || !(count || best.loose || best.new || best.chance || alone(best)) && best.free <= asks.length * (asks.length - 8);
+  const full = best.send.includes("check") && !best.reply.some((i) => i.src === "memory[place]"); // an answer may have no check
+  best.sure = (best.checks === need && need > 0 || full) && !(best.loose || best.turns || best.chance);
+  best.half = level === SUMS && best.send.includes("check") && best.reply.length > 0 && !best.reply.includes("check");
+  return best;
+}
