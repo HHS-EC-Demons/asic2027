@@ -155,3 +155,63 @@ def ways(roles, talk):
                 yield Try(code, step, frames, pairs, lead.translate(FLIP) if turned else lead, read, "1" if turned else "0")
     if not got:
         yield from by_level(roles, talk)
+
+
+def by_level(roles, talk):
+    """readings of codes plain and flip"""
+    for frames in levels.cuts(talk):
+        try:
+            every = shares(roles, frames)
+        except Unknown:                     # too few of these
+            continue
+        for pairs in every:
+            yield from by_stuffing(talk, frames, pairs)
+
+
+def by_stuffing(talk, frames, every):
+    for same in (True, False):
+        def bits(f, same=same):
+            return f.bits if same else levels.flips(f.bits)
+        pairs, head = headed(every, [bits(f) for p in every for f in p if f])
+        rows = [bits(f) for p in pairs for f in p if f]
+        for start, most in levels.stuffings(head, rows, same):
+            if any(levels.loose(b, start, most, same) is None for b in rows):
+                continue
+            for turned in (talk.rest == 1,) if same else (False, True):
+                def read(f, turned=turned, lead=head[:start], most=most, same=same):
+                    out = levels.loose(bits(f, same), len(lead), most, same) if bits(f, same).startswith(lead) else None
+                    return out.turned() if out and turned else out
+                kind = "equal" if same else "ones" if turned else "zeros"
+                code = ["plain" if same else f"flip {0 if turned else 1}"] + ([f"stuff   {most} {kind}"] if most else [])
+                lead = head[:start].translate(FLIP) if turned else head[:start]
+                yield Try(code, 1, frames, pairs, lead, read, "1" if turned else "0", (most, same, "1" if turned else "0") if most else None)
+
+
+def without_clock(roles):
+    talk = Timed(roles)
+    best, why = None, None
+    tries = [(way, low, *rows) for way in ways(roles, talk) for low in (False, True) for rows in way.rows(low)]
+    many = max((len(t[2]) for t in tries), default=0)
+    left = {True: 8, False: 4}          # a last level takes long, so only likely ways get there
+    for level in (CRCS, SUMS, TURNED):  # a crc is quick to find
+        for way, low, asks, says, pairs in tries:
+            if level == TURNED:
+                if len(asks) < max(12, many / 2) or not left[bool(says)]:
+                    continue
+                left[bool(says)] -= 1
+            try:
+                found = explain(asks, says, low, way.step, 0, not way.code[0].startswith("uart"), level, way.before)
+            except Unknown as e:
+                why = why or e
+                continue
+            lost = 1 - len(pairs) / len(way.pairs)
+            rank = (found.free / len(asks) + 200 * lost) / (1 + bool(says)), -found.checks, bool(says)
+            if best is None or rank < best[0]:
+                best = rank, found, way, asks, says, pairs
+            if found.sure:
+                break
+        if best and (best[1].sure or best[1].done):
+            break
+    if not best:
+        raise why or Unknown("no code fits")
+    return written(roles, talk, *best[1:])
