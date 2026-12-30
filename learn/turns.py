@@ -256,6 +256,7 @@ class Numbers:
             later = [c for d in wires for c, _ in q.window.wires[d][bisect_right(q.window.wires[d], (end + stray, 1)):][:1]]
             rests += [(min(later) - end) / ask] if later else []
         self.gap = quiet(rests)
+        self.room = (0.85 * shortest(rests) - 0.1) * ask * self.rate / CLK if says and rests else None     # a pause may be shorter than all we heard
         self.soon = self.first = self.late = self.last = None
         if says:                        # an answer may come earlier and later than any we heard
             waits = [(a.start - q.end) / say for q, a in pairs]

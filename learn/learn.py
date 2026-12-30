@@ -19,7 +19,7 @@ import bits as wire                     # noqa: E402
 import levels                           # noqa: E402
 from ends import FLIP, Loose, lengths   # noqa: E402
 from frame import ALL, ALWAYS, CRCS, SUMS, TURNED, explain, one_answer       # noqa: E402
-from ours import ROLES, answers, limits # noqa: E402
+from ours import ROLES, answers, inside, limits, rests      # noqa: E402
 from rule import Unknown, columns, counted, number      # noqa: E402
 from sheet import Mistake, Sheet        # noqa: E402
 from tape import whole, windows         # noqa: E402
@@ -131,6 +131,8 @@ def suited(write, most, times, roles):
         stop = next((x for role, x in limits(text).items() if role in roles), "")
         if not stop and times and times.late and "device" in roles and answers(text) > times.last:
             stop = "a device answers too late"
+        if not stop and times and times.room and "device" in roles and (rests(text) or 0) > times.room and times.gap - 1 > inside(text):
+            stop = "a device rests too long"        # a controller always rests longer than this gap if it gets answers
         return stop
 
     def tuned():
@@ -141,6 +143,8 @@ def suited(write, most, times, roles):
                 return stop
             if "answers too late" in stop:
                 times.late -= 1
+            elif "rests too long" in stop:
+                times.gap -= 1
             elif "an answer may come" in stop and times.error > times.least:
                 times.error = times.least
             elif "an answer may come" in stop and times.soon < times.first:
