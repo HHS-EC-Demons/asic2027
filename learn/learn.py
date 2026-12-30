@@ -280,12 +280,14 @@ def news(asks, says):
             free += [c for c in columns(rows, n) if c not in (0, every)]
             more += sum(map(len, rows)) / len(rows) - n
     basis = [every]
-    for c in free if len(free) + 8 <= len(asks) else ():
+    for c in free:
         for x in basis:
             c = min(c, c ^ x)
         if c:
             basis.append(c)
-    return (len(basis) - 1 or len(free)) + more
+    new = len(basis) - 1
+    unsure = min(max(new + 8 - len(asks), 0) / 8, 1)        # as many as frames, so there may be more
+    return new + unsure * (len(free) - new) + more
 
 
 def alike(asks, says):
