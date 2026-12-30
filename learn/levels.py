@@ -49,7 +49,7 @@ def cuts(talk):
     good = []
     for frames in every.values():
         head = common([filled(f.bits) for f in frames])[:64]
-        good.append(((2 * sum(filled(f.bits).startswith(head) for f in frames) - len(frames)) * len(head), frames))
+        good.append(((2 * sum(filled(f.bits).startswith(head) for f in frames) / len(frames) - 1) * len(head) * len(frames) ** 0.5, frames))
     good.sort(key=lambda g: -g[0])
     return [frames for n, frames in good if 2 * n > good[0][0]][:3]
 
