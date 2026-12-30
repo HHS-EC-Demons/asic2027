@@ -332,7 +332,7 @@ def characters(talk):
         if wrong * 200 > sum(len(f[4]) for f in frames) or len(frames) < 4:
             continue
         links *= links > 0.7 * near             # an answer comes at any time, so now and then right behind a character
-        if best is None or links > best[0]:
+        if best is None or links > 1.05 * best[0] + 1:      # a pause may end by chance where a longer character would
             best = links, long, frames
     if not best:
         return
