@@ -11,7 +11,6 @@ import cocotb
 from cocotb.triggers import Event, First, Timer
 
 import i2c
-import join
 import jtag
 import leds
 import ps2
@@ -20,7 +19,7 @@ import uart
 from board import UI, UO, Board, Seat, now
 from chip import ROOT, fresh
 from line import Line
-from pulse import start_all, trace_uo
+from pulse import join, start_all, trace_uo
 
 LEDS = 34
 with open(os.path.join(ROOT, "programs", "eight.txt")) as f:
