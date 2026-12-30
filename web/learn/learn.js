@@ -102,3 +102,56 @@ function withClock(roles) {
   }
   return firstTaken(texts(), highest(found.lines().join("\n")))[0];
 }
+
+// how many bits of a wait may be last ones of a request and first ones of an answer, as a wire which holds or rests looks alike
+//
+// a wire for both directions rests for a bit at least
+function still(one, after, two, ends) {
+  const { send, reply } = one;
+  if (!reply.length) return [];
+  const constant = (x) => x !== "check" && x.value !== null, fixed = [send.at(-1), reply[0]].map(constant), free = !reply.includes("check");
+  if (one.odd !== null) { // a field with two more ones has this same parity, and one more field needs a parity like its bits
+    const early = free && fixed[1] ? floor(min(after - !two, 4, WIDE - reply[0].bits) / 2) * 2 : 0, level = Number(sorted(ends).at(-1));
+    const n = two && ends.size === 1 ? [3, 2, 1].find((n) => (n * level + one.odd) % 2 === level) : undefined;
+    const more = n !== undefined && n + 1 <= after ? n + 1 : 0;
+    return [[more, min(early, floor((after - more) / 2) * 2)], [0, early]].filter((w) => w[0] || w[1]);
+  }
+  let room, more;
+  if (two) [room, more] = [after, ends.size === 1 ? min(after, 4) : 0];
+  else {
+    room = after - 1;
+    more = send.includes("check") ? 0 : min(fixed[0] && !fixed[1] ? room : floor((fixed[1] && !fixed[0] ? room : room + 1) / 2), 4);
+  }
+  const most = reply.every(constant) ? WIDE : 4; // a check of an answer which never changes may be full of ones
+  return [...new Set([most, 4, 0].map((n) => (free ? min(room - more, n) : 0)))].filter((early) => more || early).map((early) => [more, early]);
+}
+
+// so many ones as a number, python stops if these are fewer than none
+function filled(n) {
+  if (n < 0) throw new Error("fewer bits than none");
+  return 2 ** n - 1;
+}
+
+// a request with its last level more bits longer and an answer with ones early bits before, as some of these may belong to a frame
+function held(lines, more, early, after, level) {
+  const odd = lines.some((x) => x.startsWith("parity"));
+  return lines.map((x) => {
+    x = x.replace("{after}", after - more - early);
+    if (x.startsWith("send") && more) x += ` fix0:${more - odd}=${Number(level) * filled(more - odd)}`;
+    if (!x.startsWith("reply") || !early) return x;
+    if (odd) return x.replace(/(fix\d+):(\d+)=(\d+)/, (_, name, bits, value) => wider(name, Number(bits), Number(value), early, lines.includes("order   low")));
+    return x.replace(/after \d+/g, (was) => `${was} ones:${early}=${filled(early)}`);
+  });
+}
+
+// a constant field with ones in front
+const wider = (name, bits, value, ones, low) => `${name}:${bits + ones}=${low ? value * 2 ** ones + filled(ones) : value + filled(ones) * 2 ** bits}`;
+
+// is a line with an answer likelier than one without, where bits nobody explains and times of a shared wire count alike
+//
+// many ones in a row are a rest and no constant, quiet tells how many, unless a check explains these with bits behind
+function likelier(rank, found, _moved, late, quiet, behind, _ends, other, alone) {
+  const told = alone.send.includes("check") && behind < Number(alone.check.split(" ")[1]);
+  const bits = alone.free - found.free + 1.44 * late + (told ? 0 : max(quiet - 3, 0));
+  return abs(bits) > 3 ? bits > 0 : order(told ? rank.slice(0, 2) : rank, told ? other.slice(0, 2) : other) < 0;
+}
