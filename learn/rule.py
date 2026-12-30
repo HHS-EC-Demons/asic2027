@@ -460,25 +460,33 @@ def hopeless(ask, say, low):
 KNOWN = {}              # what `recalled` found before, as many sums get a try with the same bits
 
 
+def token(rows):
+    """a number for these frames, one for each content"""
+    return KNOWN.setdefault(tuple(rows), len(KNOWN))
+
+
 def recalled(ask, say, low, dark, more, step):
     """a place in a request with which words of an answer go, `more` if repeated words come from memory too"""
     limits = [None if side.may is None else frozenset(side.may) for side in (ask, say)]
-    key = id(ask.rows), id(say.rows), ask.head, say.head, low, tuple(dark), more, step, frozenset(say.must), *limits
+    both = token(ask.rows), token(say.rows)
+    key = both, ask.head, say.head, low, tuple(dark), more, step, frozenset(say.must), *limits
     if key not in KNOWN:
         try:
-            KNOWN[key] = memory(ask, say, low, dark, more, step), ask.rows, say.rows        # rows stay, so no other gets their id
+            KNOWN[key] = memory(ask, say, low, dark, more, step, both)
         except Unknown as e:
-            KNOWN[key] = e, ask.rows, say.rows
-    got = KNOWN[key][0]
+            KNOWN[key] = e
+    got = KNOWN[key]
     if isinstance(got, Unknown):
         raise got
     return got
 
 
-def memory(ask, say, low, dark, more, step):
-    """looks for a place and words, as `recalled` does"""
-    ways = list(agreeing(ask, say, low, dark))
-    shapes = []                         # first bit, bits of a word, words in a head
+def memory(ask, say, low, dark, more, step, both):
+    """looks for a place and words, as `recalled` does, `both` are numbers of these frames"""
+    key = both, ask.head, low, tuple(dark), ask.may and frozenset(ask.may)
+    if key not in KNOWN:
+        KNOWN[key] = list(agreeing(ask, say, low, dark))
+    ways, shapes = KNOWN[key], []       # first bit, bits of a word, words in a head
     if more:
         w = say.each
         a = min(dark, default=say.head)
@@ -493,14 +501,18 @@ def memory(ask, say, low, dark, more, step):
                 if x >= 0 and y <= say.head and (y - x) % step == 0:
                     shapes += [(x, w, (y - x) // w) for w in range(step, WIDE + 1, step) if (y - x) % w == 0 and suits(say, x, y, w)]
     best = None
-    for to, w, n in shapes[:max(16, 4000 // len(ways))] if ways else ():    # with few exchanges any bits may tell a place
-        words = []
+
+    def words(to, w, n):
         for e, row in enumerate(say.rows):
             got = [row[i:i + w] for i in range(to, to + n * w, w)] + (say.words(e) if more else [])
-            words.append([number(x, low) for x in got])
+            yield [number(x, low) for x in got]
+    for to, w, n in shapes[:max(16, 4000 // len(ways))] if ways else ():    # with few exchanges any bits may tell a place
         over = max(say.head - to if more else n * w - len(dark), 0)
         for size, at, places in ways:
-            hits = walk(places, words, w)
+            key = both, low, size, at, to, w, n, more and (say.head, say.each)
+            if key not in KNOWN:
+                KNOWN[key] = walk(places, words(to, w, n), w)       # most places show soon who is wrong
+            hits = KNOWN[key]
             if hits > 8 and (best is None or (-over, hits) > best[0]):
                 best = (-over, hits), Reads(to, w, n, at, size, hits)
     if not best:
