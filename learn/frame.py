@@ -36,7 +36,8 @@ class Found:
     @property
     def turns(self):
         """is this check only an xor of whole pieces, as a copy of one word looks like this too"""
-        return " poly 0x1 " in f"{self.check} "
+        kind, k, *more = (self.check or "none 0").split()
+        return kind == "crc" and folds(1 << int(k) | int(more[1], 16))
 
     @property
     def rank(self):
@@ -72,6 +73,12 @@ ALWAYS = None, 0, 1                     # parities worth a try, none, even and o
 EARLY = 12              # so many ones may stand in front of an answer
 USUAL = 4, 8, 16        # bits of a sum in most protocols
 MOST, ALL = 60, 600     # sums of few frames fit in many ways, so many get a try, for one way to cut frames and for all ways
+
+
+def folds(g):
+    """is a polynomial a power of x + 1, so an xor of pieces with 4, 8 or 16 bits holds its crc as well"""
+    k = g.bit_length() - 1
+    return g == sum(1 << i for i in range(k + 1) if i & k == i)
 
 
 def varied(rows):
@@ -389,7 +396,7 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare)
         sizes = range(16, 2, -1) if size is None else [size]
         got = crc_for(ask, say, step, ones, sizes)
         found = got and attempt(*got)
-        if found and len(got[1]) == len(varying) and got[0].g != 1 << got[0].bits | 1 and (level == CRCS or not found.loose):
+        if found and len(got[1]) == len(varying) and not folds(got[0].g) and (level == CRCS or not found.loose):
             return found                    # an xor of whole pieces looks like a crc as well
         some = [s for s in varying if turned.hopeful(s)] if level == TURNED else []
         if some and (len(got[1]) if got else 0) < len(varying):
