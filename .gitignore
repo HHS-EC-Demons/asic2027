@@ -19,5 +19,6 @@ test/pins.csv
 __pycache__/
 board/build
 invented/obj/
+learn/obj/
 _opam/
 /twin.v
