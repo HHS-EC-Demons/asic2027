@@ -150,20 +150,41 @@ def alone(still, a, b, first, last):
 def parted(rows, each, base, values, odd, ends, front=""):
     """can these frames be words with a parity bit each, returns which of `ends` may be sizes of a check behind these
 
-    `front` stands in front of all frames, `loose` if a first word may have lost some bits"""
+    `front` stands in front of all frames"""
     every = (1 << len(rows)) - 1
     sums = even([every * (b == "1") for b in front] + columns(rows, base))
     want, fits = every if odd else 0, {0}
     for b in range(2, len(sums)):
-        if any(a in fits and (sums[a] ^ sums[b] == want or loose and a == 0 and sums[b] in (0, every)) for a in range(max(0, b - WIDE - 1), b - 1)):
+        if any(a in fits and sums[a] ^ sums[b] == want for a in range(max(0, b - WIDE - 1), b - 1)):
             fits.add(b)
-    out = []
-    for end in ends:
-        head = base - end
-        if len(front) + head in fits and not (each and any(r[at:at + each].count("1") & 1 != odd for r, n in zip(rows, values)
-                                                           for at in range(head, head + n * each, each))):
-            out.append(end)
-    return out
+    return [end for end in ends if len(front) + base - end in fits and steady(rows, each, base - end, values, odd)]
+
+
+def steady(rows, each, head, values, odd):
+    """do all repeated words behind a head have a right parity bit"""
+    return not each or all(r[at:at + each].count("1") & 1 == odd for r, n in zip(rows, values) for at in range(head, head + n * each, each))
+
+
+class Words:
+    """places near a start of all frames from where these are words with a parity bit each"""
+
+    def __init__(self, rows, each, base, values, odd, ends):
+        self.every = every = (1 << len(rows)) - 1
+        self.want, self.cols = every if odd else 0, columns(rows, base)
+        sums = even(self.cols)
+        self.last = {base - end for end in ends if base >= end and steady(rows, each, base - end, values, odd)}
+        self.fits = set(self.last)
+        for a in range(max(self.last, default=0) - 2, -1, -1):
+            if any(b in self.fits and sums[a] ^ sums[b] == self.want for b in range(a + 2, min(a + WIDE + 1, base) + 1)):
+                self.fits.add(a)
+
+    def first(self, front, low):
+        """how odd a first word is with these bits in front, None if nothing suits"""
+        n = len(front)
+        cols = [self.every * (b == "1") for b in front] + self.cols[:WIDE + 1 - n]
+        sums, still = [*even(cols), self.every], [c in (0, self.every) for c in cols]
+        out = [price(cols, still, sums, 0, b, low) for b in range(2, len(cols) + 1) if b > n and b - n in self.fits and sums[b] == self.want]
+        return min(out, default=0 if not n and 0 in self.last else None)
 
 
 def tails(rows, odd):
@@ -177,8 +198,7 @@ def tails(rows, odd):
 def unparity(rows, each, base, values, odd, tail, low, most=1, solid=None):
     """takes a parity bit away behind each word, `tail` bits hold a check, yields up to `most` ways to do so"""
     head = base - tail
-    if head < 0 or each and any(row[at:at + each].count("1") & 1 != odd for row, n in zip(rows, values)
-                                for at in range(head, head + n * each, each)):
+    if head < 0 or not steady(rows, each, head, values, odd):
         return
     for ends in tiles(columns(rows, head), (1 << len(rows)) - 1, odd, low, most, solid):
         out = []
