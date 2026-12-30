@@ -11,6 +11,9 @@ AWAY = 15               # levels of ui0 to ui3, a pair of words for a look there
 BACK = 5                # clocks such a look takes at most
 APART = 1 << 20         # clocks between two lines, nobody knows how many
 WIRES = 4
+FULL = 511              # changes a tape holds
+READ = 214              # clocks a host takes for a word, with a look now and then
+LATE = 3000             # clocks until a host sets a mark and looks again
 
 
 class Window:
@@ -60,3 +63,17 @@ def windows(lines):
         w.end = now
         out.append(w)
     return out
+
+
+def whole(windows):
+    """how many changes in a row we hear at this pace, or nothing if there is no limit
+
+    a host reads while our tape goes on, and lets it stop once too many words wait"""
+    paces = sorted(b - a for w in windows for a, b in zip(w.clocks[::64], w.clocks[64::64]))
+    if len(windows) < 2 or not paces:
+        return None
+    pace = paces[len(paces) // 4] / 64
+    if pace >= READ:
+        return None
+    wait = max(0, ((FULL - 64) * pace / 1.1 - LATE) / READ)
+    return FULL + wait / (1 - pace / READ)
