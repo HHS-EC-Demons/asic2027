@@ -18,7 +18,7 @@ import bits as wire                     # noqa: E402
 import levels                           # noqa: E402
 from ends import FLIP, Loose, lengths   # noqa: E402
 from frame import ALL, ALWAYS, CRCS, SUMS, TURNED, explain, one_answer       # noqa: E402
-from ours import answers, limits        # noqa: E402
+from ours import ROLES, answers, limits # noqa: E402
 from rule import Unknown, columns, counted, number      # noqa: E402
 from sheet import Mistake, Sheet        # noqa: E402
 from tape import whole, windows         # noqa: E402
@@ -101,6 +101,19 @@ def likelier(rank, found, _, late, other, alone, *_more):
 
 
 def fitted(write, most, times=None):
+    """a description which our compiler takes for both roles, or else for one, and what it cannot do"""
+    limit, first = "", times and dict(vars(times))
+    for roles in (ROLES, *((role,) for role in ROLES)):
+        if times:
+            vars(times).update(first)
+        text, stop = suited(write, most, times, roles)
+        limit = limit or stop
+        if not stop:
+            return text, limit
+    return write(None), limit
+
+
+def suited(write, most, times, roles):
     """a description which our compiler takes, with fewer words, a later answer or a better clock if it has to be, and what it cannot do
 
     `write` gives lines for a highest count, `most` was heard"""
@@ -109,8 +122,8 @@ def fitted(write, most, times=None):
 
     def why():
         text = write(top)
-        stop = next(iter(limits(text).values()), "")
-        if not stop and times and times.late and answers(text) > times.last:
+        stop = next((x for role, x in limits(text).items() if role in roles), "")
+        if not stop and times and times.late and "device" in roles and answers(text) > times.last:
             stop = "a device answers too late"
         return stop
 
@@ -138,9 +151,7 @@ def fitted(write, most, times=None):
         low, high = most, int(count[1])
         top = low
         stop = tuned()
-        if stop:
-            return write(None), stop
-        while high - low > max(1, low // 8):    # long frames take our compiler long
+        while not stop and high - low > max(1, low // 8):   # long frames take our compiler long
             top = (low + high) // 2
             low, high = (low, top) if why() else (top, high)
         top = low
