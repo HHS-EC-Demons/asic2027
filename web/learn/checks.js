@@ -329,3 +329,60 @@ export function crcOfFew(some, sizes = SIZES) {
   }
   return null;
 }
+
+// ---- sums ----
+const WIDE = 32; // most bits of a field
+const HEAD = 80; // most bits in front of repeated words
+
+// a sum or an xor of pieces of k bits, each field cut from its low end
+export class Sums {
+  constructor(kind, bits, minus, cuts, start, word, init = 0) {
+    Object.assign(this, { kind, bits, minus, init });
+    this.cuts = cuts; // where fields of a head end, last one is where repeated words start
+    Object.assign(this, { start, word });
+  }
+
+  // place of each column of a head in its piece
+  weights(low, long) {
+    const out = [], field = (n) => range(0, n).forEach((j) => out.push((low ? j : n - 1 - j) % this.bits));
+    let a = 0;
+    for (const b of this.cuts) {
+      field(b - a);
+      a = b;
+    }
+    for (; a < long; a += this.word) field(this.word);
+    return out.slice(0, long);
+  }
+}
+
+// what a field with value v adds
+export function pieces(v, k, kind) {
+  const mask = (1 << k) - 1;
+  let out = 0;
+  for (; v; v >>>= k) out = kind === "xor" ? out ^ v & mask : out + (v & mask);
+  return out & mask;
+}
+
+// tells for each frame what all fields add, returns kinds of checks which suit with their first values
+function fitting(rows, k, cuts, start, word, low, kinds) {
+  const out = [], mask = (1 << k) - 1;
+  for (const kind of kinds) {
+    const ways = kind === "sum" ? [new Set(), new Set()] : [new Set()];
+    for (const r of rows) {
+      const c = number(r.slice(-k), low), last = r.length - k;
+      let x = 0, a = 0;
+      const field = (b) => {
+        const v = pieces(number(r.slice(a, b), low), k, kind);
+        x = kind === "xor" ? x ^ v : x + v;
+        a = b;
+      };
+      cuts.forEach(field);
+      if (word) for (let b = start + word; b <= last; b += word) field(b);
+      ways.forEach((way, i) => way.add((kind === "xor" ? c ^ x : (i ? -c : c) - x) & mask));
+      if (ways.every((way) => way.size > 1)) break;
+    }
+    const minus = ways.findIndex((way) => way.size === 1);
+    if (minus >= 0) out.push([kind, minus > 0, [...ways[minus]][0]]);
+  }
+  return out;
+}
