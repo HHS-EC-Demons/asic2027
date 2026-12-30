@@ -274,6 +274,19 @@ def news(asks, says):
     return (len(basis) - 1 or len(free)) + more
 
 
+def alike(asks, says):
+    """do answers look like more requests, with as many bits which never change and none which follow a request"""
+    if not says or any(abs(f(map(len, asks)) - f(map(len, says))) > 1 for f in (min, max)):
+        return False
+    n, every = min(map(len, asks + says)), (1 << len(asks)) - 1
+    qs, cs = columns(asks, n), columns(says, n)
+    moves = [c not in (0, every) for c in qs]
+    if moves != [c not in (0, every) for c in cs] or any(q != c for q, c, m in zip(qs, cs, moves) if not m):
+        return False
+    known = {x for c in qs for x in (c, c ^ every)} - {0, every}
+    return known.isdisjoint(cs)
+
+
 def ranked(roles, ways):
     """all ways with what each of them explains, best first, and a reason if there is none"""
     got, why = [], None
