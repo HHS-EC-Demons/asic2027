@@ -6,7 +6,7 @@ from collections import Counter
 from copy import copy
 from itertools import islice
 
-from checks import Crc, Sums, crc_of, divisor, lefts, rest, starts, sums_of
+from checks import Crc, Sums, crc_of, crc_of_few, divisor, lefts, rest, starts, sums_of
 from cut import Plan, Range, cut_anew, grouped, packed, settle
 from rule import ORPHAN, WIDE, Side, Unknown, Words, added, columns, counted, hopeless, links, number, parted, recalled, tails, unparity
 import turned
@@ -101,6 +101,8 @@ def crc_for(ask, say, step, ones, sizes):
         g = divisor(found[0].g, found[1].g)
         if 8 <= g < 1 << 17 and g & 1:
             found.insert(0, Crc(g, found[0].turned))
+    if not found:
+        found = [c for c in [crc_of_few([s.rows for s in some], sizes) for some in ([both] * (len(both) > 1) + [[s] for s in both])] if c]
     for c in found:
         if c.bits % step:
             continue
@@ -167,7 +169,7 @@ def sides_of(asks, says, low, odd, tail, most=1, level=0):
 
 def checked(side, low, size, level):
     """which checks of so many bits suit these cuts, a set of names for what both directions have to agree on"""
-    c = crc_of(side.rows, [size])
+    c = crc_of(side.rows, [size]) or crc_of_few([side.rows], [size])
     if c and lefts(c, side.rows) is not None:
         return {"crc"}
     if level == CRCS:
