@@ -1,4 +1,4 @@
-// our inspect page, a part comes up from our board as a visitor touches it, and words on our board say what this part does
+// our chip page, it opens on our open chip, and on our whole board a part comes up as a visitor touches it, words there say what this part does
 import * as THREE from "three";
 import { SLOTS } from "./asm.js";
 import { D, INPUTS, LAMPS, LED_Z, OUTPUTS, W, ledX } from "./board.js";
@@ -79,17 +79,18 @@ export class Bench extends Room {
   // told hears what is chosen, deeper that a visitor wants to see more of our die, drawing lies on our pad and number is what our chip read there
   constructor(canvas, { told, deeper, drawing, number, ...rest }) {
     super(canvas, rest);
-    Object.assign(this, { told, deeper, drawing, number, one: null, inner: null, over: null, inside: null, at: null, set: 0, busy: new Set(), angle: 0, lean: 0, speed: 0, zoom: 1, light: 0, flow: 1, run: 1, lure: 0, flight: null, tapped: 0 });
+    Object.assign(this, { told, deeper, drawing, number, one: null, inner: null, over: null, inside: null, at: null, set: 0, busy: new Set(), angle: 0, lean: 0, speed: 0, zoom: 1, light: 0, flow: 1, run: 1, lure: 0, flight: null, tapped: 0, hasty: false });
     this.follow = FOLLOW;
     this.back = 0;
     this.caster = new THREE.Raycaster();
     this.settle();
   }
 
-  // our page is loaded
+  // our page is loaded, so our camera goes from our whole board to our open chip
   open() {
     this.shut = false;
-    this.stir();
+    this.choose(this.main);
+    this.hasty = false; // nobody touched anything yet
   }
 
   // ---- what lies on our board, each thing has a box around it and pieces that move with it ----
@@ -144,13 +145,14 @@ export class Bench extends Room {
 
   plan() {
     this.home = this.wide = HOME[this.tall ? "tall" : "wide"];
-    this.night = this.tall ? HOME.night : null;
+    this.night = HOME[this.tall ? "night" : "wide"];
     if (this.one && this.alive) this.lay();
   }
 
   // ---- what a visitor chose, inner is a part of our open chip ----
   choose(thing, inner = null) {
     this.stir();
+    this.hasty = true;
     if (thing === this.one && inner === this.inner) return;
     if (thing !== this.one) {
       this.settleDown();
@@ -170,6 +172,13 @@ export class Bench extends Room {
     Object.assign(this, { one: null, inner: null, zoom: 1, hold: 0 });
     this.stir();
     this.told(null);
+  }
+
+  // one step out, from a part inside to our open chip, and from there or from any other part to our whole board
+  backward() {
+    if (!this.inner) return this.leave();
+    this.zoom = 1;
+    this.choose(this.main);
   }
 
   // one part of each kind after another, our chip and all it holds come first
@@ -196,7 +205,7 @@ export class Bench extends Room {
 
   says() {
     const { one, inner } = this, [name, text] = inner ? INSIDE[inner.kind] : THINGS[one.kind];
-    return { name: inner?.kind === "helper" ? `${name} ${inner.n + 1}` : name, text, chip: one === this.main };
+    return { name: inner?.kind === "helper" ? `${name} ${inner.n + 1}` : name, text, chip: one === this.main, inner: Boolean(inner) };
   }
 
   // what was up goes home, and what made room comes back
@@ -364,7 +373,7 @@ export class Bench extends Room {
     const got = this.hit(e), { one, main } = this, twice = e.timeStamp - this.tapped < TWICE;
     this.tapped = e.timeStamp;
     if (twice && one === main && got?.inner) return this.deeper();
-    if (!got || one && got.thing.kind === "board") return this.leave();
+    if (!got || one && got.thing.kind === "board") return this.backward();
     if (got.thing === one && !got.inner) return;
     this.at = got.at;
     this.choose(got.thing, got.inner);
@@ -393,7 +402,7 @@ export class Bench extends Room {
     this.stir();
     if (this.one) {
       this.zoom = clamp(this.zoom * by, NEAR, FAR + 0.01);
-      if (this.zoom > FAR) this.leave();
+      if (this.zoom > FAR) this.backward();
       else if (this.zoom < DEEP && by < 1 && this.one === this.main) this.deeper();
       return;
     }
@@ -538,7 +547,7 @@ export class Bench extends Room {
   // until a first touch a ripple runs from our chip through all parts now and then, so everybody sees each one is loose, tells how high it is at our chip
   ripple(dt, on) {
     if (this.lure === null || this.calm) return 0;
-    if (this.one || this.over) this.lure = null; // our visitor knows by now
+    if (this.over || this.one && this.one !== this.main) this.lure = null; // our visitor knows by now
     else if (on) this.lure += dt * this.flow;
     const t = this.lure === null ? -1 : (this.lure % LURE) - 0.5, wave = (far) => Math.max(0, Math.sin(Math.PI * clamp((t - far / RUN) / 0.45)));
     for (const thing of this.things) {
@@ -575,7 +584,7 @@ export class Bench extends Room {
       return;
     }
     if (this.spread < SPREAD) {
-      this.spread += dt * (this.held || this.one ? 4 : 1);
+      this.spread += dt * (this.held || this.hasty ? 4 : 1);
       this.idle = 0;
     }
     if (this.flight) {
