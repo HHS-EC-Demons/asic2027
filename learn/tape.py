@@ -49,7 +49,7 @@ def windows(lines):
         while i < len(words) - 1:       # a last word may belong to such a look
             levels, clocks = words[i]
             now += clocks
-            if levels == AWAY and words[i + 1][1] < BACK:
+            if levels == AWAY and words[i + 1][1] < BACK and words[i + 1][0] == words[i - 1][0]:
                 now += words[i + 1][1]
                 levels = words[i + 1][0]
                 i += 1
