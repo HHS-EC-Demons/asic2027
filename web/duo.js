@@ -107,3 +107,112 @@ function* host(sim, { prog, todo }, got, ready) {
     if (still) yield 300;
   }
 }
+
+// ---- both chips and all wires between them ----
+class Bench {
+  constructor(cores, wires) {
+    this.sims = cores.map((core) => new Sim(core));
+    for (const sim of this.sims) sim.live = true;
+    Object.assign(this, { nets: wires, was: [], due: Infinity, trace: [], last: [] });
+    this.join();
+  }
+
+  get clock() {
+    return this.sims[0].clock;
+  }
+
+  join() {
+    const { sims: [a, b], was, clock } = this, outs = [a.core._pins(), b ? b.core._pins() : 0];
+    if (outs[0] === was[0] && outs[1] === was[1] && a.levels === was[2] && clock < this.due) return;
+    if (b) this.wire(outs);
+    this.was = [...outs, a.levels];
+    const [one, two] = [a, b].map((sim) => (sim ? sim.seen() & 255 | sim.outputs() << 8 | sim.levels >> 8 << 14 : 0));
+    if (one === this.last[0] && two === this.last[1]) return;
+    this.last = [one, two];
+    this.trace.push(clock, one, two);
+  }
+
+  // gives each wire one level, and each pin which listens gets this level
+  wire(outs) {
+    const next = this.sims.map((sim) => sim.levels);
+    const drives = (p) => { // 0 or 1, or null for a pin which lets go
+      const out = outs[p < ALL ? 0 : 1], n = p % ALL;
+      return n >= 14 || n < 8 && !(out >> 16 + n & 1) ? null : out >> (n < 8 ? 8 + n : n - 8) & 1;
+    };
+    this.due = Infinity;
+    for (const net of this.nets) {
+      const all = net.pins.map(drives), wins = net.how === "low" ? 1 : 0;
+      const rest = net.pull === null ? 1 - wins : Number(outs.some((out) => out >> net.pull & 1));
+      let level = all.includes(wins) ? wins : all.includes(1 - wins) ? 1 - wins : rest;
+      if (net.how === "light") {
+        if (level) net.until = this.clock + GLOW;
+        level = Number(this.clock >= net.until);
+        if (!level) this.due = Math.min(this.due, net.until);
+      }
+      net.pins.forEach((p, i) => {
+        const chip = p < ALL ? 0 : 1, n = p % ALL;
+        if (n >= 8 && n < 14) return;
+        const alone = n < 8 && all[i] !== null && !all.some((v, k) => k !== i && v === 0); // a chip reads by itself what it drives alone
+        const bit = 1 << (n < 8 ? n : n - 6), high = n >= 14 && net.how === "not" ? !level : alone || level;
+        next[chip] = high ? next[chip] | bit : next[chip] & ~bit;
+      });
+    }
+    this.sims.forEach((sim, i) => {
+      if (sim.levels === next[i]) return;
+      sim.levels = next[i];
+      sim.send();
+    });
+  }
+
+  run(clocks) {
+    for (const end = this.clock + clocks; this.clock < end;) {
+      for (const sim of this.sims) sim.run(1);
+      this.join();
+    }
+    for (const sim of this.sims) {
+      sim.core._drop();
+      sim.pins.length = 0;
+    }
+  }
+}
+
+// runs a program on chip A for some clocks, beside chip B with a program of its own, or a device from outside, or nothing
+//   sides holds { source, name, input } for each chip, device(sim) gives what an outside device does
+export async function play(cores, { sides, wires = "", clocks }, device, tell, pause) {
+  const all = sides.map(({ source, name, input }) => {
+    const prog = assemble(source, name), todo = orders(input), { labels } = prog, none = todo.go.find((label) => !(label in labels));
+    if (none !== undefined) throw new AsmError(`${name} has no label ${none || "behind go"}. Take one of ${Object.keys(labels).join(", ")}.`);
+    return { prog, todo: { ...todo, pcs: todo.go.length ? todo.go.map((label) => labels[label]) : [0] } };
+  });
+  const bench = new Bench(cores.slice(0, all.length), all.length > 1 ? nets(wires) : []);
+  const got = all.map(() => ({ words: [], from: null }));
+  const talk = device?.(bench.sims[0]);
+  // chip B starts first, so nobody speaks to a chip which does not run yet
+  bench.sims.forEach((sim, i) => sim.start(host(sim, all[i], got[i], () => i || got.at(-1).from !== null || all.length === 1)));
+  let begun = false;
+  const over = () => got[0].from !== null && bench.clock >= got[0].from + clocks;
+  while (!over()) {
+    bench.run(got[0].from === null ? 500 : Math.min(PART, got[0].from + clocks - bench.clock));
+    if (talk && !begun && got[0].from !== null) {
+      bench.sims[0].start(talk);
+      begun = true;
+    }
+    tell({ trace: { clock: bench.clock, wires: Uint32Array.from(bench.trace.splice(0)) } });
+    await pause?.();
+  }
+  return { from: got[0].from, clock: bench.clock, sides: bench.sims.map(({ core }, i) => ({ ...state(core), words: got[i].words, before: got[i].before, after: memory(core) })) };
+}
+
+// queues and threads as they stand now
+function state(core) {
+  const queues = Array.from({ length: 8 }, (_, q) => {
+    const both = core._queue(q), wp = both >> 5, rp = both & 31;
+    return Array.from({ length: (wp - rp) & 31 }, (_, i) => core._data(128 + q * 16 + ((rp + i) & 15)));
+  });
+  const NAMES = ["alive", "alone", "x", "y", "z", "p", "q", "pc", "late"];
+  const threads = Array.from({ length: SLOTS }, (_, n) => ({
+    ...Object.fromEntries(NAMES.map((k, i) => [k, core._slot(n, i)])),
+    page: Array.from({ length: 16 }, (_, i) => core._data(256 + n * 16 + i)),
+  }));
+  return { queues, threads };
+}
