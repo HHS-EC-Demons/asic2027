@@ -72,17 +72,19 @@ def with_clock(roles):
                 rank = *found.rank, -999 if says == asks else (3.1 if lone else 1) - 0.7 * after - late
             good = bool(says)
             if good not in best or rank < best[good][0]:
-                best[good] = rank, found, after - found.moved, late
+                quiet = after + min(len(r) - len(r.lstrip("1")) for r in says) if says else 0
+                best[good] = rank, found, after - found.moved, late, quiet, says and min(len(r.lstrip("1")) for r in says)
             if some is longer:          # no other length has a check too
                 break
         if best:
             two = True in best and (False not in best or likelier(*best[True], *best[False]))
             one = best[two]
-            if one[1].sure or one[1].proven or one[1].done and not (two and one[3] + 0.7 * max(one[2] - 5, 0) < -2):
+            unsure = one[1].weak or level == CRCS and one[1].turns      # a sum may explain more
+            if not unsure and (one[1].sure or one[1].proven or one[1].done and not (two and one[3] + 0.7 * max(one[4] - 3, 0) < -2)):
                 break
     if not best:
         raise why or Unknown("no request and answer fit")
-    _, found, after, _ = one
+    _, found, after, *_ = one
     ask = next(d for d in roles.data if len(roles.data) == 1 or d != talk.back)
     out = [names(roles, ask), f"code    clock {'first' if talk.early else 'second'}",
            f"rest    {'high' if talk.rest else 'low'}", *talk.numbers(after)]
@@ -94,12 +96,13 @@ def with_clock(roles):
     return first_taken(tries())[0]
 
 
-def likelier(rank, found, after, late, other, alone, *_more):
+def likelier(rank, found, _, late, quiet, behind, other, alone, *_more):
     """is a line with an answer likelier than one without, where bits nobody explains and times of a shared wire count alike
 
-    a long rest between both is no constant, as this would hold so many ones by chance"""
-    bits = alone.free - found.free + 1.44 * late + max(after - 5, 0)
-    return bits > 0 if abs(bits) > 3 else rank < other
+    many ones in a row are a rest and no constant, `quiet` tells how many, unless a check explains these with bits `behind`"""
+    told = "check" in alone.send and behind < int(alone.check.split()[1])
+    bits = alone.free - found.free + 1.44 * late + max(quiet - 3, 0) * (not told)
+    return bits > 0 if abs(bits) > 3 else rank[:2] < other[:2] if told else rank < other
 
 
 def fitted(write, most, times=None):
