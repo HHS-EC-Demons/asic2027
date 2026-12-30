@@ -41,6 +41,7 @@ const DIVE = 0.6; // seconds from our open chip down to its die
 const LURE = 7, WAVE = 0.14, RUN = 24; // seconds from one ripple through all parts to a next one, how high it is, and units of board it runs in a second
 const BARE = 0.004; // our board itself, a hair higher so a shade never flickers on it
 const LEG = [2.5, 3.5]; // from our chip's middle legs lie between these two
+const UP = 0.42, GROWN = 1.8; // how far a chosen memory comes up out of our die, and how much larger it gets
 
 // a number that follows its goal like a spring without a bounce
 class Soft {
@@ -122,6 +123,7 @@ export class Bench extends Room {
     this.cap = new Word(this.chip.lid, "Open\nour chip", { em: 0.8, deep: 0.08, flat: true });
     this.legs(0); // shaders get made for legs with colours
     this.signals.load(sent(this.drawing.bytes));
+    this.rises = this.die.memories.map(({ mesh }) => Object.assign(new Soft(), { mesh, seat: mesh.position.clone() }));
     this.tags = new Tags(town, (tall) => this.ends(tall));
     this.plan();
   }
@@ -314,7 +316,7 @@ export class Bench extends Room {
     const box = new THREE.Box3(), at = new THREE.Vector3(), [gx, gz] = down(0), unit = h / 2 / Math.tan(camera.fov * RAD / 2), rim = pointerType === "mouse" ? 3 : 22;
     if (one === main) {
       const { how: { plate }, group } = this.tags, up = down(0.37), more = o.distanceTo(at.set(up[0], 0.37, up[1])) / unit, [a, b] = back(this.tall, ...up);
-      const name = this.tags.hit(up, more * (rim === 3 ? 3 : 18)), inner = name ? this.piece(name) : this.within(down(TOP), down(0.2));
+      const name = this.tags.hit(up, 0) ?? (this.risen(ray) ? this.inner.kind : null) ?? this.tags.hit(up, more * (rim === 3 ? 3 : 18)), inner = name ? this.piece(name) : this.within(down(TOP), down(0.2));
       if (group.visible && !name && Math.abs(a - plate.a) < plate.w / 2 && Math.abs(b - plate.b) < plate.d / 2) return { thing: main };
       if (inner) return { thing: main, inner };
     }
@@ -334,6 +336,14 @@ export class Bench extends Room {
     if (Math.abs(gx) > W / 2 || Math.abs(gz) > D / 2) return null;
     const near = 0.12 + rim * o.distanceTo(at.set(gx, 0, gz)) / unit / 2, wire = this.things.find((thing) => thing.lines && Math.min(...thing.lines.map((line) => away([gx, gz], line))) < near);
     return { thing: wire ?? this.things.at(-1), at: [gx, gz] };
+  }
+
+  // a memory which came up lies in front of all else
+  risen(ray) {
+    const soft = this.rises[this.inner?.i];
+    if (!soft || soft.at < 0.5) return false;
+    soft.mesh.geometry.boundingBox ?? soft.mesh.geometry.computeBoundingBox();
+    return ray.intersectsBox(soft.mesh.geometry.boundingBox.clone().applyMatrix4(soft.mesh.matrixWorld));
   }
 
   // parts of our open chip, one place at its die's height and one a little lower
@@ -517,6 +527,7 @@ export class Bench extends Room {
     const named = !this.shut && this.spread >= SPREAD && one === main && !flight, lit = one === main ? inside ?? inner : null, known = (part) => (part?.kind === "helper" ? "helpers" : part?.kind);
     this.shine(dt, lit);
     this.tags.act(pace, named, known(inner), known(lit));
+    this.lift(f);
     if (one && !this.held && !this.calm) {
       if (one.large && Math.abs(this.angle) < SWAY * 1.2 && Math.abs(this.speed) <= TURN) this.angle = mix(this.angle, SWAY * Math.sin(this.light * 0.9), 1 - Math.exp(-dt * 3));
       else {
@@ -551,6 +562,19 @@ export class Bench extends Room {
     }
     signals.shared.head.value = this.light * 32;
     signals.act();
+  }
+
+  // a chosen memory comes up out of our die and grows, so its bits are easy to see
+  lift(f) {
+    const { rises, inner, one, main, die: { k } } = this;
+    for (const [i, soft] of rises.entries()) {
+      soft.goal = Number(one === main && inner?.i === i);
+      if (!soft.step(f)) continue;
+      const { mesh, seat, at } = soft, size = mix(1, GROWN, at);
+      mesh.position.set(seat.x, seat.y, seat.z + at * UP / k);
+      mesh.scale.set(size, size, size * (1 + at));
+      this.dirty = true;
+    }
   }
 
   // what a pointer or a visitor has chosen in our open chip gets light, and all helpers get some of it while a stronger one goes around
