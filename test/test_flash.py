@@ -30,7 +30,7 @@ def around(data, at, n):
 
 
 @cocotb.test()
-@cocotb.parametrize(prog=["flash_plain", "flash_guess"], mode=[0, 3])
+@cocotb.parametrize(prog=["flash_plain", "flash_early", "flash_guess"], mode=[0, 3])
 async def flash_commands(dut, prog, mode):
     c, b, f, data = await setup(dut, prog, 2, mode)
     assert await f.frame([0x9F], 3) == ID
@@ -78,6 +78,7 @@ async def flash_commands(dut, prog, mode):
 CASES = {"9f": [0x9F], "05": [0x05], "03": [0x03, 0, 0], "0b": [0x0B, 0, 0]}
 # MHz each program has to reach
 WANT = {"flash_plain": {"9f": 2.6, "05": 2.3, "03": 4, "0b": 2.6},
+        "flash_early": {"9f": 6.8, "05": 6.8, "03": 4, "0b": 6},
         "flash_guess": {"9f": 10.8, "05": 10.8, "03": 5.7, "0b": 17}}
 
 
@@ -136,7 +137,7 @@ async def limits(dut, prog, board=Board):
 
 
 @cocotb.test()
-@cocotb.parametrize(prog=["flash_plain", "flash_guess"])
+@cocotb.parametrize(prog=["flash_plain", "flash_early", "flash_guess"])
 async def flash_limits(dut, prog):
     best = await limits(dut, prog)
     dut._log.info(f"LIMIT {prog} {best}")
@@ -145,7 +146,7 @@ async def flash_limits(dut, prog):
 
 
 @cocotb.test()
-@cocotb.parametrize(prog=["flash_plain", "flash_guess"])
+@cocotb.parametrize(prog=["flash_plain", "flash_early", "flash_guess"])
 async def reply_times(dut, prog):
     """ns from a last command or address bit until miso carries a reply, at 20 clock phases"""
     c, b, f, data = await setup(dut, prog, 2)

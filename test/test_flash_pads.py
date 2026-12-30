@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""limits of both flash programs once real pads add time to each level, out of our chip and into it"""
+"""limits of three flash programs once real pads add time to each level, out of our chip and into it"""
 
 import os
 import sys
@@ -12,7 +12,7 @@ from test_flash import CASES, limits  # noqa: E402
 
 
 @cocotb.test()
-@cocotb.parametrize(prog=["flash_plain", "flash_guess"], ns=[5, 10])
+@cocotb.parametrize(prog=["flash_plain", "flash_early", "flash_guess"], ns=[5, 10])
 async def slower_pads(dut, prog, ns):
     best = await limits(dut, prog, lambda chip: Pads(chip, ns * 1000))
     dut._log.info(f"PADS {ns} ns {prog} {best}")
