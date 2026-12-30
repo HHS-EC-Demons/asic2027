@@ -21,21 +21,21 @@ from frame import ALL, ALWAYS, CRCS, SUMS, TURNED, explain, one_answer       # n
 from ours import answers, limits        # noqa: E402
 from rule import Unknown, columns, counted, number      # noqa: E402
 from sheet import Mistake, Sheet        # noqa: E402
-from tape import windows                # noqa: E402
+from tape import whole, windows         # noqa: E402
 from timed import Timed, characters, halves, pulses     # noqa: E402
 import turned                           # noqa: E402
 from turns import Numbers, again, chains, framed, shares        # noqa: E402
 from wires import Roles                 # noqa: E402
 
 
-TAPE = 511                              # changes a recording holds without a hole
 MOST = 7                                # bits our chip counts in front of a stuffed one
 
 
 def with_clock(roles):
     talk = Clocked(roles)
     best, why, tries = {}, None, []        # one with an answer and one without
-    room = TAPE / 2.5 if len(roles.windows) > 1 else None       # two edges of a clock, and data moves at every other bit
+    room = whole(roles.windows)
+    room = room and room / 2.5          # two edges of a clock, and data moves at every other bit
     for low in (False, True):
         try:
             tries += [(low, *x) for x in splits(talk, low)]
@@ -419,9 +419,9 @@ def ranked(roles, ways):
                 if len(asks) < 12 or lost > 0.5 or slow[kind, bool(says)] == (12 if says else 4):
                     continue
                 slow[kind, bool(says)] += 1
-            room = None
-            if len(roles.windows) > 1:
-                room = TAPE * sum(map(len, asks + (says or []))) / (moved + 2 * len(asks) * (roles.select is not None))
+            room = whole(roles.windows)
+            if room:
+                room *= sum(map(len, asks + (says or []))) / (moved + 2 * len(asks) * (roles.select is not None))
             try:
                 found = explain(asks, says, low, way.step, 0, (None,) if way.code[0].startswith("uart") else ALWAYS, level, room, way.before,
                                 way.spare((asks, says or []), pairs))
