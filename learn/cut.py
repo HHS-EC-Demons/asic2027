@@ -119,3 +119,139 @@ def shorten(cuts, a, b, flips=""):
                 break
     marks = range(a + size, b, size) if cuts.low else range(b - size, a, -size)
     cuts.at |= set(marks)
+
+
+class Plan:
+    """fields of both frames, `echo` tells how repeated words of an answer follow these of a request"""
+
+    def __init__(self, ask, say, low, step, count, links, reads, echo, weights, k):
+        self.ask, self.say, self.low, self.links = ask, say, low, links
+        self.reads, self.echo, self.count = reads, echo, count
+        q = self.q = Cuts(ask, low, step, weights[0], k)
+        a = self.a = Cuts(say, low, step, weights[1], k) if say else None
+        if count:
+            q.keep(count.a, count.b)
+        if reads:                       # a place is low bits of a number, what stands above does not count
+            q.at.add(reads.at if low else reads.at + reads.size)
+            q.solid.append((reads.at, reads.at + reads.size))
+            if reads.size < PLACES:
+                q.at.add(reads.at + reads.size if low else reads.at)
+            end = reads.to + reads.times * reads.bits
+            a.at = {p for p in a.at if not reads.to < p < end} | {reads.to, end}
+        for link in links:
+            if link.kind == "sum":
+                self.lower(link)
+                q.keep(link.at, link.at + link.bits)
+                a.keep(link.to, link.to + link.bits)
+            else:
+                a.at |= {link.to, link.to + link.bits}
+        if say:
+            self.join()
+        self.fit()
+
+    def lower(self, link):
+        """zeros at a low end of what is added leave lowest bits as these were, but all belong to one number"""
+        low = self.low
+        while True:
+            at, to = (link.at, link.to) if low else (link.at + link.bits, link.to + link.bits)
+            if self.q.allows(at) and self.a.allows(to):
+                return
+            at, to = (at - 1, to - 1) if low else (at, to)
+            other = next((x for x in self.links if x.kind == "xor" and x.to <= to < x.to + x.bits
+                          and x.at - x.to == at - to and x.add[to - x.to] == "0"), None)
+            if not other or link.bits == PIECE:
+                raise Unknown("a number of an answer starts at a place where no field starts")
+            other.bits -= 1
+            other.add = other.add[:-1] if low else other.add[1:]
+            if low:
+                link.at, link.to = at, to
+            else:
+                other.at, other.to = other.at + 1, other.to + 1
+            link.bits += 1
+            link.add <<= 1
+
+    def join(self):
+        join(self.q, self.a, self.links)
+        if self.reads:
+            end = self.reads.to + self.reads.times * self.reads.bits
+            self.a.at = {p for p in self.a.at if not self.reads.to < p < end}
+        if self.q.broken() or self.a.broken():
+            raise Unknown("two rules cut one number at two places")
+
+    def fit(self):
+        """no field is longer than our language allows, and long ones fall into parts of one size"""
+        source = {link.at + t: link.add[t] for link in self.links if link.kind == "xor" for t in range(link.bits)}
+        for a, b in self.q.spans():
+            if b - a > PIECE and (a, b) not in self.q.solid and self.q.side.may is None:
+                flips = "".join(source.get(p, "") for p in range(a, b))
+                shorten(self.q, a, b, flips if len(flips) == b - a else "")
+        if self.say:
+            self.join()
+            for a, b in self.a.spans():
+                memory = self.reads and self.reads.to <= a < self.reads.to + self.reads.times * self.reads.bits
+                if b - a > PIECE and not memory and (a, b) not in self.a.solid and self.a.side.may is None:
+                    shorten(self.a, a, b)
+            self.join()
+
+    # ---- names ----
+    def items(self):
+        """both frames as lists of fields"""
+        rows, low = self.ask.rows, self.low
+        ask, names, n, fixed = [], {}, 0, 0
+        for a, b in self.q.spans():
+            if self.count and a == self.count.a:
+                item = Item("count", b - a, value=f"{self.count.low}..{self.count.high}")
+            elif all(self.q.still[a:b]):
+                fixed += 1
+                item = Item(f"fix{fixed}", b - a, value=number(rows[0][a:b], low))
+            elif self.reads and a <= self.reads.at < b:
+                item = Item("place", b - a)
+            else:
+                n += 1
+                item = Item(f"any{n}", b - a)
+            item.span = a, b
+            names[a, b] = item.name
+            ask.append(item)
+        if self.ask.each:
+            ask.append(Item("word", self.ask.each, self.times(self.ask)))
+        if not self.say:
+            return ask, []
+        return ask, self.answers(names, fixed)
+
+    def times(self, side, more=0):
+        if not self.count:
+            return f"*{more}"
+        return f"*count{more + self.count.add:+d}" if more + self.count.add else "*count"
+
+    def answers(self, names, fixed):
+        say, rows, low = [], self.say.rows, self.low
+        r = self.reads
+        whole = r and self.say.each > 0
+        for a, b in self.a.spans():
+            if r and a == r.to:
+                if not whole:
+                    times = f"*{r.times}" if r.times > 1 else ""
+                    say.append(Item("got", r.bits, times, src="memory[place]", span=(a, b)))
+                continue
+            if all(self.a.still[a:b]):
+                fixed += 1
+                say.append(Item(f"fix{fixed}", b - a, value=number(rows[0][a:b], low), span=(a, b)))
+                continue
+            link = next(k for k in self.links if k.to <= a and b <= k.to + k.bits)
+            at = link.at + a - link.to
+            name = names[at, at + b - a]
+            if link.kind == "sum":
+                src = f"{name}+{link.add}" if link.add else name
+            else:
+                x = number(link.add[a - link.to:b - link.to], low)
+                src = f"{name}^{x}" if x else name
+            used = {i.name for i in say}
+            say.append(Item(next(n for n in [name] + [f"{name}x{i}" for i in range(2, 99)] if n not in used), b - a, src=src, span=(a, b)))
+        if self.say.each:
+            if whole:
+                say.append(Item("got", r.bits, self.times(self.say, r.times), src="memory[place]"))
+            else:
+                kind, x = self.echo
+                src = "word" + (f"{'^' if kind == 'xor' else '+'}{x}" if x else "")
+                say.append(Item("word", self.say.each, self.times(self.say), src=src))
+        return say
