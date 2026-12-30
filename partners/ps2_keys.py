@@ -4,6 +4,7 @@
 
 sudo modprobe userio && sudo python3 partners/ps2_keys.py "hello from our chip"
 Our script plays a ps/2 port on both wires, and what a keyboard has to answer comes from a host of our chip.
+Linux gives a keyboard 200 ms for an answer, so our chip runs at 20 MHz here, which takes fewer steps to simulate.
 """
 
 import glob
@@ -13,9 +14,10 @@ import struct
 import sys
 import time
 
-from piped import CLOCK, Chip
+from piped import Chip
 
-CLK, DATA, STEP = 2, 3, 300             # wires on uio, and 5 us in clocks
+MHZ = 20
+CLK, DATA, STEP = 2, 3, 5 * MHZ        # wires on uio, and 5 us in clocks
 REGISTER, SET_TYPE, SEND, SERIO_8042 = 0, 1, 2, 1           # linux/userio.h and linux/serio.h
 ROWS = {16: "qwertyuiop", 30: "asdfghjkl", 44: "zxcvbnm", 57: " "}      # linux/input-event-codes.h
 CODES = dict(zip("abcdefghijklmnopqrstuvwxyz ", bytes.fromhex(          # scan code set 2
@@ -26,9 +28,9 @@ class Port:
     """a ps/2 host, which reads data as our chip's clock falls"""
 
     def __init__(self):
-        self.chip, self.bits, self.got = Chip(), [], []
+        self.chip, self.bits, self.got, self.seen = Chip(), [], [], 0
         self.chip.uio = 0xFF
-        self.chip.start("ps2_device", LOW=1800, QUARTER=900)
+        self.chip.start("ps2_device", LOW=30 * MHZ, QUARTER=15 * MHZ)
         self.wait(100)
 
     def pull(self, clk, data):
@@ -37,19 +39,19 @@ class Port:
         self.chip.uio, self.chip.held = 0xFF & ~low, low
 
     def falls(self):
-        """data at each fall of our chip's clock during one more step"""
-        c = self.chip
-        begun, out = c.now, []
+        """data at each fall of our chip's clock since we looked last, and during one more step"""
+        c, out = self.chip, []
         c.wait(STEP)
-        log = c.since(begun)
-        for (_, _, _, was), (at, _, o, oe) in zip(log, log[1:]):
-            if at > begun and oe >> CLK & 1 and not was >> CLK & 1:
+        log = c.since(self.seen)
+        for (_, _, _, was), (at, _, _, oe) in zip(log, log[1:]):
+            if at > self.seen and oe >> CLK & 1 and not was >> CLK & 1:
                 out.append(0 if oe >> DATA & 1 else 1)
+        self.seen = c.now
         return out
 
     def wait(self, us, first=False):
         """hears bytes of our chip, or only a first one"""
-        rest, end = 0, self.chip.now + us * 60
+        rest, end = 0, self.chip.now + us * MHZ
         while not (first and self.got) and (self.chip.now < end or self.bits and rest < 40):
             more = self.falls()
             rest = 0 if more else rest + 1
@@ -155,7 +157,7 @@ def main(text):
         step()
     c = port.chip
     print(f"linux turned a light on, our keyboard got {keyboard.lights}, late {c.late()}, wires driven apart {c.clashes}")
-    print(f"{c.now * CLOCK / 1e9:.0f} ms of our chip")
+    print(f"{c.now / MHZ / 1000:.0f} ms of our chip")
     return typed != text or keyboard.lights != 4 or c.late() or c.clashes
 
 
