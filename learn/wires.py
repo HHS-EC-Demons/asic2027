@@ -5,7 +5,7 @@
 from bisect import bisect
 
 from rule import Unknown
-from tape import WIRES
+from tape import FULL, WIRES
 
 
 def gaps(windows, wire):
@@ -82,7 +82,9 @@ class Roles:
             self.clock = None           # a wire full of leads looks even as well
             self.share(used)
         if not 1 <= len(self.data) <= 2:
-            raise Unknown("roles of wires stay open")
+            sizes = sorted(len(w.clocks) for w in windows)
+            cut = len(sizes) > 1 and sizes[len(sizes) // 2] > FULL - 9
+            raise Unknown("an exchange is longer than our tape" if cut else "roles of wires stay open")
 
     def share(self, used):
         """tells a select wire from data"""
