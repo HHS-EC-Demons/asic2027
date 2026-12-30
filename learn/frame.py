@@ -23,11 +23,18 @@ class Found:
         self.over = 0, 0                # how many bits which look like rest follow a request and an answer
         self.most = None                # a highest count heard
         self.new = 0                    # bits of memory which were heard once
+        self.weak = False               # may its crc fit by chance, as so few frames differ
+        self.bare = False               # requests hold no check for sure, so answers will hardly have one
         self.price = 0                  # how odd its words are, if these have a parity bit
 
     @property
+    def turns(self):
+        """is this check only an xor of whole pieces, as a copy of one word looks like this too"""
+        return " poly 0x1 " in f"{self.check} "
+
+    @property
     def rank(self):
-        return self.free, -self.checks
+        return self.free, 0 if self.turns else -self.checks
 
     def lines(self):
         out = [f"order   {'low' if self.low else 'high'}"]
@@ -267,9 +274,9 @@ def explained(asks, says, low, step=1, ones=0, words=True, level=0, room=None, b
             break
     if best is None:
         raise why or Unknown("no rule fits")
-    best.done = not count and not best.loose and not best.new and best.free <= len(asks) * (len(asks) - 8)
+    best.done = best.bare or not (count or best.loose or best.new or best.weak) and best.free <= len(asks) * (len(asks) - 8)
     full = "check" in best.send and not any(getattr(i, "src", "") == "memory[place]" for i in best.reply)    # an answer may have no check
-    best.sure = (best.checks == need > 0 or full) and not best.loose and " poly 0x1 " not in f"{best.check} "       # such a crc is an xor
+    best.sure = (best.checks == need > 0 or full) and not (best.loose or best.turns or best.weak)
     return best
 
 
@@ -462,6 +469,8 @@ def build(ask, say, span, low, step, odd, check, more):
         new = reads.bits * sum(reads.times + v * bool(say.each and not echo) for v in say.values) - reads.hits
     out = Found(send, reply, text, odd, low, more, free + new, bool(ask.check) + bool(say and say.check), same)
     out.most, out.new = span and span.heard, new
+    out.weak = isinstance(check, Crc) and turned.proof(check, [s for s in (ask, say) if s and s.check]) < 10
+    out.bare = not span and not ask.check and not same and 3 < sum(not s for s in still) <= len(ask.rows) - 8
     return out
 
 
