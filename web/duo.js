@@ -34,3 +34,41 @@ export function nets(text) {
   }
   return all;
 }
+
+// what a host does, numbers and "text" go to queue 0, others name their place first
+//   q2 5 6     these words go to queue 2
+//   m16 7 8    memory from word 16 on, before a program starts
+//   c1 0x8c    a polynomial for slot 1, before a program starts
+//   go send    a program starts at this label and not at its first line, and more than one may start
+//   wait 50    once all words before are taken, 50 us pass
+export function orders(text) {
+  const out = { q: [], m: [], c: [], go: [] };
+  let kind = "q", n = 0;
+  const put = (v) => out[kind].push([kind === "q" ? n : n++, v]);
+  const parts = text.match(/"[^"]*"|\S+/g) ?? [];
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i], place = /^([qmc])(\d+)$/.exec(part);
+    if (part === "go") out.go.push(parts[++i] ?? "");
+    else if (part === "wait" && parts[i + 1] <= 1e5) out.q.push(["wait", Number(parts[++i])]);
+    else if (place && place[2] < { q: 8, m: 512, c: 2 }[place[1]]) [kind, n] = [place[1], Number(place[2])];
+    else if (/^".*"$/.test(part)) for (const byte of new TextEncoder().encode(part.slice(1, -1))) put(byte);
+    else {
+      const v = /^(0x[\da-f]+|\d+)$/i.test(part) ? Number(part) : NaN;
+      if (!(v < (kind === "c" ? 2 ** 32 : 65536))) throw new AsmError(`Input cannot take ${part}. Write numbers such as 0x41, or text in quotes.`);
+      put(v);
+    }
+  }
+  return out;
+}
+
+// a source with other constants, so slow wires become quick enough to watch
+export function quicker(source, constants) {
+  return Object.entries(constants).reduce((text, [name, v]) => text.replace(new RegExp(`^(\\s*\\.equ\\s+${name}\\s+)[^\\s#]+`, "m"), `$1${v}`), source);
+}
+
+// queues a program fills and never empties itself, so these are for its host
+const SYSTEM = 3, PUSH = 4, PULL = 5;
+function told(code) {
+  const queues = (what) => code.filter((w) => w >>> 30 === SYSTEM && (w >>> 26 & 15) === what).map((w) => w & 7), emptied = queues(PULL);
+  return [...new Set(queues(PUSH))].filter((q) => !emptied.includes(q)).sort();
+}
