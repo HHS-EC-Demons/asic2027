@@ -54,6 +54,7 @@ class Found:
 
 
 CRCS, SUMS, TURNED = 0, 1, 2            # a crc in order of a line, a sum or an xor, a crc which takes each field from its other end
+ALWAYS = None, 0, 1                     # parities worth a try, none, even and odd
 EARLY = 12              # so many ones may stand in front of an answer
 USUAL = 4, 8, 16        # bits of a sum in most protocols
 MOST, ALL = 60, 600     # sums of few frames fit in many ways, so many get a try, for one way to cut frames and for all ways
@@ -225,10 +226,10 @@ def explain(asks, says, *how, **more):
     return found
 
 
-def explained(asks, says, low, step=1, ones=0, words=True, level=0, room=None, before=lambda n: None, spare=("", 0, "", 0), budget=ALL):
+def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None, before=lambda n: None, spare=("", 0, "", 0), budget=ALL):
     """tries frames with and without a parity bit behind each word, returns what leaves fewest bits unexplained
 
-    `level` tells which checks to look for, `room` how many bits of an exchange fit a tape,
+    `words` holds which parities get a try, None is a word without such a bit, `level` tells which checks to look for, `room` how many bits of an exchange fit a tape,
     `before` gives bits all frames have in front if a lead ends n bits earlier,
     `spare` a bit which looks like rest and how many of these may follow, for requests and for answers, `budget` how many sums get a try"""
     best, why = None, None
@@ -241,8 +242,8 @@ def explained(asks, says, low, step=1, ones=0, words=True, level=0, room=None, b
         return [rows and [bits + r + fill * k for r in rows] for rows, fill, k in zip((asks, says), spare[::2], over)]
 
     backs = list(dict.fromkeys([least, 0] if short else [0, least]))    # zeros go to a count if its field is too short for what may come
-    tries = [(None, 0, 0, n, 0, *longer(n)) for n in backs]
-    for odd in (0, 1) if words else ():
+    tries = [(None, 0, 0, n, 0, *longer(n)) for n in backs if None in words]
+    for odd in (x for x in words if x is not None):
         some = [front(asks, None if ones else says, count, odd, low, before, n, spare) for n in backs]
         for n, over, cost in dict.fromkeys(x for x in some if x):
             for k in early(says, count, odd, low, ones):
