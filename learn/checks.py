@@ -239,6 +239,28 @@ def crc_of(rows, sizes=range(16, 2, -1)):
     return None
 
 
+def crc_of_few(some, sizes=range(16, 2, -1)):
+    """a crc of frames of one length with few values, so all which differs has more in common than a polynomial
+
+    if values so far tell all others, each divisor does for these what a true polynomial does"""
+    if any(len({len(r) for r in rows}) > 1 for rows in some):
+        return None
+    ends = [follows(sorted(set(rows))) for rows in some]
+    few, most = max(f for f, _ in ends), min(m for _, m in ends)
+    fit = [k for k in sorted(sizes, key=lambda k: (k not in (16, 8), -k)) if few <= k <= most]
+    g = generator(*some) if fit else 0
+    k = g.bit_length() - 1
+    if k > 2 and (k in fit or k > max(sizes)):
+        g = g if k in fit else part(g, fit)
+        return Crc(g, False) if g else None
+    for k in fit:
+        g = generator(*[[r[:-k] + turn(r[-k:]) for r in rows] for rows in some])
+        g = g if g.bit_length() - 1 == k else part(g, [k]) if g.bit_length() - 1 > max(sizes) else None
+        if g:
+            return Crc(g, True)
+    return None
+
+
 # ---- sums ----
 WIDE = 32               # most bits of a field
 HEAD = 80               # most bits in front of repeated words
