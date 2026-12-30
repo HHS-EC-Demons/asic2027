@@ -2,6 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """turns bits of many frames into lines send, reply, check and parity of our language"""
 
+from itertools import islice
+
 from checks import Crc, Sums, crc_of, divisor, lefts, starts, sums_of
 from cut import Plan, Range, cut_anew, settle
 from rule import Side, Unknown, added, columns, counted, links, number, parted, recalled, tails, unparity, WIDE
@@ -17,6 +19,7 @@ class Found:
         self.loose, self.sure = loose, False    # columns a rule is missing for, and if checks cover all that moves
         self.done = False               # is there nothing left which a check could explain
         self.back = 0                   # how many bits a lead has to give back
+        self.most = None                # a highest count heard
 
     @property
     def rank(self):
@@ -35,6 +38,7 @@ class Found:
 
 
 CRCS, SUMS, TURNED = 0, 1, 2            # a crc in order of a line, a sum or an xor, a crc which takes each field from its other end
+MOST, ALL = 60, 600     # sums of few frames fit in many ways, so many get a try, for one way to cut frames and for all ways
 
 
 def varied(rows):
@@ -130,10 +134,11 @@ def front(asks, says, count, odd, before, least):
     return None
 
 
-def explain(asks, says, low, step=1, ones=0, words=True, level=0, before=lambda n: None):
+def explain(asks, says, low, step=1, ones=0, words=True, level=0, room=None, before=lambda n: None):
     """tries frames with and without a parity bit behind each word, returns what leaves fewest bits unexplained
 
-    `level` tells which checks to look for, `before` gives bits all frames have in front if a lead ends n bits earlier"""
+    `level` tells which checks to look for, `room` how many bits of an exchange fit a tape,
+    `before` gives bits all frames have in front if a lead ends n bits earlier"""
     best, why = None, None
     count = counted(asks, says or [""] * len(asks), low)
     least = 0 if low else zeros(asks, count, before)
@@ -150,6 +155,7 @@ def explain(asks, says, low, step=1, ones=0, words=True, level=0, before=lambda 
             ends = {x for r in rows if r and varied(r) for x in tails(r, odd)}
             tries += [(odd, x, n, *rows) for x in [0] + sorted(ends)]
     need = sum(bool(rows) and varied(rows) for rows in (asks, says))
+    left = iter(range(ALL))
     for most in (1, 40):                # constant bits may be cut into words in more than one way
         for odd, tail, back, *rows in tries:
             if most > 1 and not tail:
@@ -159,7 +165,7 @@ def explain(asks, says, low, step=1, ones=0, words=True, level=0, before=lambda 
                     if n == 400:
                         break
                     try:
-                        found = whole(*sides, low, step, ones, odd, tail - 1 if odd is not None else None, level)
+                        found = whole(*sides, low, step, ones, odd, tail - 1 if odd is not None else None, level, room, left)
                     except Unknown as e:
                         why = why or e
                         continue
@@ -179,7 +185,7 @@ def explain(asks, says, low, step=1, ones=0, words=True, level=0, before=lambda 
     return best
 
 
-def whole(ask, say, count, low, step, ones, odd, size, level):
+def whole(ask, say, count, low, step, ones, odd, size, level, room, left):
     """one description of all frames, with a check of `size` bits if parity bits tell how long it is"""
     tries, why = [], None
 
@@ -198,7 +204,7 @@ def whole(ask, say, count, low, step, ones, odd, size, level):
                     one = next(sums_of(s, low, step, sizes=[check.bits], kinds=[check.kind]), None)
                     s.must = s.must | {p for p in one.cuts if p < s.head} if one else s.must
             try:
-                span = Range(ask, count, low, step, 0) if count else None
+                span = Range(ask, count, low, step, 0, room) if count else None
                 tries.append(build(ask, say, span, low, step, odd, check, more))
                 break
             except Unknown as e:
@@ -231,7 +237,7 @@ def whole(ask, say, count, low, step, ones, odd, size, level):
                 if attempt(crc, sides):
                     return tries[-1]
         for side in varying if level == SUMS else ():
-            for got in sums_of(side, low, step, sizes=sizes):
+            for got, _ in zip(islice(sums_of(side, low, step, sizes=sizes), MOST), left):
                 if len(varying) == 2:
                     for more in range(ones + 1):
                         if attempt(got, varying, more):
@@ -304,7 +310,9 @@ def build(ask, say, span, low, step, odd, check, more):
     free = sum(not s for s in still) * len(ask.rows) + ask.each * sum(ask.values)
     same = twins(ask, span)
     free += 2 * len(ask.rows) * same
-    return Found(send, reply, text, odd, low, more, free, bool(ask.check) + bool(say and say.check), same)
+    out = Found(send, reply, text, odd, low, more, free, bool(ask.check) + bool(say and say.check), same)
+    out.most = span and span.heard
+    return out
 
 
 def twins(ask, span):

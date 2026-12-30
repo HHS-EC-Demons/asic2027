@@ -18,9 +18,11 @@ class Item:
 
 
 class Range:
-    """a count with more values than were heard, since a longest frame may not have come yet"""
+    """a count with more values than were heard, since a longest frame may not have come yet
 
-    def __init__(self, ask, count, low, step, least):
+    `room` tells how many bits of an exchange fit a tape, as longer ones never come as a whole"""
+
+    def __init__(self, ask, count, low, step, least, room=None):
         still = quiet(ask)
         a, b = count.at, count.at + count.bits
         if step > 1:
@@ -30,11 +32,24 @@ class Range:
                 raise Unknown("a count stands behind all fields")
             a, b = max(p for p in ask.may if p <= a), min(p for p in ask.may if p >= b)
         values = [number(r[a:b], low) for r in ask.rows]
-        most, few = max(values), min(values)
-        rare = 0.005 ** (1 / len(values))       # a longest frame may not have come yet, 1 of 200 lies above this
-        self.high = max(-(-(most - few + 1) // rare) + few - 1, most)
-        self.low = 0 if few == 1 and rare < 1 - 1 / most else few if few < 2 else max(few - int(self.high - most), 0)
-        self.low, self.high = max(self.low, few - min(count.values) + least), int(self.high)
+        self.heard = most = max(values)
+        few, more = min(values), count.values[0] - values[0]
+
+        def heard(v):
+            """share of frames with this count which fit"""
+            return max(0, 1 - (sum(count.base) + sum(count.each) * (v + more)) / room) if room else 1
+
+        each = len(values) / max(sum(map(heard, range(few, most + 1))), 0.5)
+        self.high, left = most, 5.3             # 1 of 200 times a longest one lies above this
+        while left > 0 and self.high < 255:
+            self.high += 1
+            share = heard(self.high)
+            left -= each * share
+            if not share:
+                self.high = 255
+        rare = 0.005 ** (1 / len(values))
+        self.low = 0 if few == 1 and rare < 1 - 1 / most else few if few < 2 else max(few - int((most - few + 1) / rare - most + few), 0)
+        self.low = max(self.low, least - more)
         while b - a < self.high.bit_length() and step == 1 and ask.may is None:
             at = b if low else a - 1            # zeros above a count belong to it
             if not 0 <= at < ask.head or not still[at] or ask.rows[0][at] == "1":
@@ -42,7 +57,7 @@ class Range:
             a, b = (a, b + 1) if low else (a - 1, b)
         self.high = min(self.high, (1 << b - a) - 1)
         self.a, self.b = a, b
-        self.add = count.values[0] - values[0]
+        self.add = more
         if any(v + self.add != c for v, c in zip(values, count.values)):
             raise Unknown("a count shares its field with other bits")
 
