@@ -16,7 +16,8 @@ Row hex(std::istream &in) {
 
 // a host on our spi port which does one thing after another, while a talk goes on
 struct Listener {
-  enum { SCK = 0x80, MOSI = 0x40, CS = 0x20, FULL = 512, CHUNK = 64, OFTEN = 32, LATE = 384, BEAT = 100000 };
+  enum { SCK = 0x80, MOSI = 0x40, CS = 0x20, FULL = 512, CHUNK = 64, OFTEN = 64, BEAT = 100000 };
+  enum { READ = 192, STATUS = 1408, TOKEN = 200 };        // clocks one word, a look and a token take
   struct Edge {
     long at;
     int levels;
@@ -26,6 +27,7 @@ struct Listener {
   size_t next = 0;
   int levels = 15;      // of uio0 to uio3
   long now = 0;
+  double fast = 0;      // most changes in a clock so far
 
   explicit Listener(Vchip *t) : top(t) {}
 
@@ -83,6 +85,13 @@ struct Listener {
     }
   }
 
+  // do we get all words we have not read yet, if our tape goes on from here
+  static bool kept(long unread, double fast) {
+    double wait = TOKEN + 2 * STATUS, each = READ + double(STATUS) / CHUNK;
+    return !unread || (unread + (std::min<long>(unread, CHUNK) * each + wait) * fast < FULL - 1 &&
+                       (unread * each + wait) * fast < FULL - 1 - CHUNK);
+  }
+
   // one line starts in a pause and ends where a tape was full
   Row line(long until) {
     begin();
@@ -100,31 +109,40 @@ struct Listener {
       }
       s = t;
     }
-    Row out;
-    long zero = s.head, got = 0, mark = 0, quiet = now;       // words from here on
+    Row out, fresh;             // fresh words may turn out to be written over
+    long zero = s.head, head = 0, got = 0, mark = 0, seen = now, quiet = now;       // words from here on
     tape(zero + FULL - 1, 1, out);
     while (now < until) {
       s = look();
-      int more = (s.head - zero - got) & (FULL - 1);
+      long next = s.full ? mark + FULL : head;
+      next += (s.head - zero - next) & (FULL - 1);
+      fast = std::max(fast, double(next - head) / (now - seen));
+      head = next, seen = now;
+      if (got - long(fresh.size()) < head - FULL) return out;
+      out.insert(out.end(), fresh.begin(), fresh.end());
+      fresh.clear();
+      long unread = head - got;
       if (s.full) {             // nothing gets lost any more
-        long head = mark + FULL + ((s.head - zero - mark) & (FULL - 1));
-        if (got < head - FULL) break;
-        for (int n; got < head - 1; got += n) tape(zero + got, n = std::min<long>(CHUNK, head - 1 - got), out);
-        break;
+        for (int n; unread <= FULL && got < head - 1; got += n) tape(zero + got, n = std::min<long>(CHUNK, head - 1 - got), out);
+        return out;
       }
-      if (got - mark > OFTEN && more <= OFTEN) {
-        if (got + more - mark < LATE) token(0), mark = got;     // we keep up
-        else if (!more) break;          // a tape may stop before a mark gets there, so a new line starts in this pause
+      if (head - mark > OFTEN) {
+        if (head - mark + 3 * TOKEN * fast < FULL - 9) {
+          if (kept(unread, 1.1 * fast)) token(0), mark = head;
+        } else if (!unread) {   // our tape may stop before a mark gets there, so a new line starts in this pause
+          return out;
+        }
       }
-      if (more) {
-        more = std::min<int>(more, CHUNK);
-        tape(zero + got, more, out);
-        got += more, quiet = now;
+      if (unread) {
+        unread = std::min<long>(unread, CHUNK);
+        tape(zero + got, unread, fresh);
+        got += unread, quiet = now;
       } else if (now - quiet > BEAT) {
         token(1);
         mark = got, quiet = now;
       }
     }
+    out.insert(out.end(), fresh.begin(), fresh.end());
     return out;
   }
 };
