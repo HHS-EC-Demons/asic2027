@@ -33,7 +33,7 @@ def counts(sheet):
 
 
 def draw(sheet, turn, rnd):
-    """values of a frame, fewest words first, then most, then any"""
+    """values of a frame, fewest words first, then most, then fewest again, then any"""
     v = {}
     for f in sheet.send:
         if not f.name:
@@ -42,8 +42,8 @@ def draw(sheet, turn, rnd):
             v[f.name] = [rnd.getrandbits(f.bits) for _ in range(times(f, v))]
         elif f.value is not None:
             v[f.name] = [f.value]
-        elif f.name in counts(sheet) and turn < 2:
-            v[f.name] = [(f.low, f.high)[turn]]
+        elif f.name in counts(sheet) and turn < 3:
+            v[f.name] = [(f.low, f.high, f.low)[turn]]
         else:
             v[f.name] = [rnd.randint(f.low, f.high)]
     return v
