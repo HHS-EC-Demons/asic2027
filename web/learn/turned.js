@@ -592,7 +592,7 @@ export function find(sides, step, { say = null, ones = 0, deep = true, near = nu
 }
 
 // a crc of both directions if there is one, else of one, few frames of one direction may not tell a polynomial
-function knownCuts(sides, step) {
+export function knownCuts(sides, step) {
   for (let k = 16; k > 2; k--) {
     const some = sides.filter((s) => k % step === 0 && s.may?.has(s.base - k));
     const cuts = some.map((s) => sorted([...s.may].filter((p) => 0 < p && p <= s.base - k)));
