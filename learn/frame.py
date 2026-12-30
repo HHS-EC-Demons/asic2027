@@ -2,13 +2,14 @@
 # SPDX-License-Identifier: Apache-2.0
 """turns bits of many frames into lines send, reply, check and parity of our language"""
 
+import re
 from collections import Counter
 from copy import copy
 from itertools import islice
 
 from checks import Crc, Sums, crc_of, crc_of_few, divisor, lefts, rest, starts, sums_of
-from cut import Plan, Range, cut_anew, grouped, packed, settle
-from rule import ORPHAN, WIDE, Side, Unknown, Words, added, columns, counted, even, hopeless, links, number, parted, recalled, tails, unparity
+from cut import Item, Plan, Range, cut_anew, grouped, packed, settle
+from rule import ORPHAN, PLACES, WIDE, Side, Unknown, Words, added, columns, counted, even, hopeless, links, number, parted, recalled, tails, unparity
 import turned
 
 
@@ -59,6 +60,18 @@ class Found:
             return None
         out = copy(self)
         out.send, out.reply = (new + ["check"] * ("check" in old) for new, old in zip(got, (self.send, self.reply)))
+        return out
+
+    def sooner(self):
+        """a copy whose place ends in front of bits which tell nothing, so our chip has more time to answer, None if there is none"""
+        n = next((n for n, i in enumerate(self.send) if i != "check" and i.name == "place"), None)
+        kind, _, *more = (self.check or "crc 0").split()
+        if n is None or not self.low or self.send[n].bits <= PLACES or self.odd is not None or kind != "crc" or self.check and "refin" not in more:
+            return None
+        if any(i != "check" and re.match(r"place\b", i.src) for i in self.reply):
+            return None
+        out = copy(self)
+        out.send = [*self.send[:n], Item("place", PLACES), Item("any", self.send[n].bits - PLACES), *self.send[n + 1:]]
         return out
 
     def lines(self):
