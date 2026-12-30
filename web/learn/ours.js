@@ -17,7 +17,9 @@ Line.speed = function () {
 
 // our chip looks for so much silence before a frame, a frame holds less, and a last bit goes on after our chip took it
 Line.quiet = function (bits, live) {
-  [rest, inner, tail] = [bits, this.still()[0], this.tail / this.t];
+  let last;
+  [rest, [inner, last], tail] = [bits, this.still(), this.tail / this.t];
+  if (this.s.code === "pulse" && live) tail += last; // a last mark tells a bit, and its space is still to come
   return quiet.call(this, bits, live);
 };
 
@@ -54,8 +56,9 @@ export function answers(text) {
 export function rests(text, role = "device") {
   const { stop, rest, tail } = made(text, role), s = new Sheet(text);
   if (stop || !rest) return null;
-  if (role === "device" && !s.reply.length) return rest - tail * (s.code === "uart"); // a last bit of other codes may end with one more change
-  return rest + 0.5 * (role === "device" && s.code !== "uart"); // a wire of ours is free half a bit later
+  if (role === "controller") return rest - tail;
+  if (!s.reply.length) return rest - tail * (s.code === "uart"); // a last bit of other codes may end with one more change
+  return rest + 0.5 * (s.code !== "uart"); // a wire of ours is free half a bit later
 }
 
 // bits a frame may be silent, as far as our compiler knows
