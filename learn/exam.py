@@ -134,7 +134,8 @@ class Pair:
         if not s.reply:
             return row
         long = len(row) + s.after[0] + self.size(s, v)
-        out = row + self.held(row) * (long - len(row))
+        held = self.held(row) if self.shared or not s.after[0] else str(int(s.rest))        # our chip puts a wire of its own to rest
+        out = row + held * (long - len(row))
         for n in range(1, long + 1):
             try:
                 w = decode(t, t.send, out[:n])

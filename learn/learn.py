@@ -73,7 +73,7 @@ def with_clock(roles):
             good = bool(says)
             if good not in keep or rank < keep[good][0]:
                 quiet = after + min(len(r) - len(r.lstrip("1")) for r in says) if says else 0
-                keep[good] = rank, found, after - found.moved, late, quiet, says and min(len(r.lstrip("1")) for r in says)
+                keep[good] = rank, found, after - found.moved, late, quiet, says and min(len(r.lstrip("1")) for r in says), {q[-1] for q in asks}
             if some is longer and keep is best:         # no other length has a check too
                 break
         if best:
@@ -86,19 +86,26 @@ def with_clock(roles):
         one = unsure.get(True) or unsure.get(False)
         if not one:
             raise why or Unknown("no request and answer fit")
-    _, found, after, *_ = one
+    _, found, after, *_, ends = one
     ask = next(d for d in roles.data if len(roles.data) == 1 or d != talk.back)
     out = [names(roles, ask), f"code    clock {'first' if talk.early else 'second'}",
            f"rest    {'high' if talk.rest else 'low'}", *talk.numbers(after)]
 
     def tries():
         for one in found.forms(1):
-            lines = out + [x.format(after=after) for x in one.lines()]
-            yield fitted(lambda high: written(lines, high), found.heard)
+            lines = [x.format(after=after) for x in one.lines()]
+            if len(roles.data) == 2 and one.reply and after and one.odd is None and ends == {str(1 - talk.rest)}:
+                yield fitted(lambda high: written(out + held(one.lines(), min(after, 4), after, 1 - talk.rest), high), found.heard)
+            yield fitted(lambda high: written(out + lines, high), found.heard)
     return first_taken(tries(), highest("\n".join(found.lines())))[0]
 
 
-def likelier(rank, found, _, late, quiet, behind, other, alone, *_more):
+def held(lines, more, after, level):
+    """a request which says its last bit `more` times again, as our chip would put its wire to rest and some of these may belong to a frame"""
+    return [x.format(after=after - more) + f" fix0:{more}={level * ((1 << more) - 1)}" * x.startswith("send") for x in lines]
+
+
+def likelier(rank, found, _, late, quiet, behind, _ends, other, alone, *_more):
     """is a line with an answer likelier than one without, where bits nobody explains and times of a shared wire count alike
 
     many ones in a row are a rest and no constant, `quiet` tells how many, unless a check explains these with bits `behind`"""
