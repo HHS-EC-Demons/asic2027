@@ -187,31 +187,40 @@ def like(rows, out, u):
     """splits what looks like two frames of one length each, as others which were split by speed or by a long wait show both lengths"""
     two = [(row[3][parts[0][1] - 1], row[3][-1] - row[3][parts[1][0]]) for row, parts in zip(rows, out) if len(parts) == 2]
     left = [n for n, parts in enumerate(out) if len(parts) != 2]
-    sizes = sorted(rows[n][3][-1] for n in left)
+    groups = [two]
     if len(two) < 6 and len(left) > 7:
-        low, high = sizes[len(sizes) // 8] - 2, sizes[-1 - len(sizes) // 8] + 2
-        two = [(a[3][-1], b[3][-1]) for a, b in zip(rows, rows[1:]) if a[:2] == b[:2] and low <= (b[2][0] - a[2][0]) / u + b[3][-1] <= high]
-    if len(two) < 2:
-        return out
+        sizes = sorted(rows[n][3][-1] for n in left)
+        few = len(sizes) // 8
+        spans = [(sizes[few], sizes[-1 - few])] + [(b, sizes[-1]) for a, b in zip(sizes[few:], sizes[few + 1:]) if b > 1.4 * a > 14]
+        groups = [[(a[3][-1], b[3][-1]) for a, b in zip(rows, rows[1:]) if a[:2] == b[:2] and low - 2 <= (b[2][0] - a[2][0]) / u + b[3][-1] <= high + 2]
+                  for low, high in spans]
+    for two in groups:
+        more = len(two) > 1 and apart(rows, left, two)
+        for n in more or ():
+            out[n] = more[n]
+        if more:
+            break
+    return out
+
+
+def apart(rows, left, two):
+    """cuts frames which are as long as two others with a wait between, None if this holds for few or if lengths of these others differ a lot"""
     (a, b), (c, d) = (((x := sorted(side))[len(x) // 16], x[-1 - len(x) // 16]) for side in zip(*two))
     if b - a > 9 or d - c > 9:          # with a count nobody knows where a request ends
-        return out
-    more = {}
+        return None
+    long, more = 0, {}
     for n in left:
         _, _, times, places, _ = rows[n]
         if places[-1] < max(b, d) + 2:
             continue
-        at = [i for i in range(2, len(times) - 1, 2) if a - 6 <= places[i - 1] <= b + 1 and c - 6 <= places[-1] - places[i] <= d + 1]
-        if len(at) == 1:
-            more[n] = [(0, at[0]), (at[0], len(times))]
-    long = sum(n > max(b, d) + 1 for n in sizes)
-    if len(more) > 0.6 * long:          # most of these look like this
-        for n in more:
-            out[n] = more[n]
-    return out
+        long += 1
+        at = sorted((places[i - 1] - places[i], i) for i in range(2, len(times) - 1, 2)
+                    if a - 6 <= places[i - 1] <= b + 1 and c - 6 <= places[-1] - places[i] <= d + 1)
+        if at and (len(at) == 1 or at[0][0] < at[1][0] - 1):    # a wait is longer than other rests
+            more[n] = [(0, at[0][1]), (at[0][1], len(times))]
+    return more if len(more) > 0.6 * long else None
 
 
-# ---- stuffed bits ----
 def longest(rows, start, same, lost=0):
     """bits of a longest run behind a lead, runs of zeros only unless `same`, a few rows may have longer ones"""
     out = []
