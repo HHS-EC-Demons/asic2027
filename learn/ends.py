@@ -133,7 +133,7 @@ def counted(sides, flat, low, lost, fill, fields=None):
     """counts which tell how long frames are, `fields` are bits and places worth a try, all if None"""
     asks = sides[0]
     order = sorted(range(len(asks)), key=lambda e: sum(s[e].least for s in sides))
-    n = flat[0][0][0] if flat[0][0] else min(f.least for f in asks)
+    n = flat[0][0][0] if flat[0][0] else min(min(f.most for f in asks), min(f.least for f in asks) + 8)
     i, j = order[len(order) // 8], order[-1 - lost]     # a few frames may have lost their end
     rows = [(f.text + fill * MOST)[:n] for f in asks]           # a last bit of a count may look like rest
     rows = [int(r[::-1] if low else r, 2) if n else 0 for r in rows]
