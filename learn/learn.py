@@ -526,11 +526,13 @@ def ranked(roles, ways):
 
 
 def without_clock(roles):
-    talk, why, best, least = Timed(roles), None, None, None
+    talk, why, best, least, part = Timed(roles), None, None, None, 0
+    every = sum(w.changes(d, w.start, w.end + 1) for w in roles.windows for d in roles.data)
     for ways in (by_time, by_level):    # times of a code tell more than levels, which any line has
         got, reason = ranked(roles, ways(roles, talk))
-        why = why or reason
-        if best and not (got and got[0][0] < least):
+        why, before = why or reason, part
+        part = got and told(got[0][4], got[0][7]) / every
+        if best and not (got and (got[0][0] < least or part > before + 0.1)):
             break
 
         def tries():
@@ -541,7 +543,7 @@ def without_clock(roles):
                 except (Unknown, Mistake, wire.Wrong) as e:     # a next one may suit all frames
                     why = why or e
         best = first_taken(tries()) or best
-        if best and not (got and by_chance(*got[0])):
+        if best and not (got and by_chance(part, *got[0])):
             break
         least = got and got[0][0]
     if best:
@@ -549,9 +551,9 @@ def without_clock(roles):
     raise why if isinstance(why, Unknown) else Unknown(f"no code fits, {why}" if why else "no code fits")
 
 
-def by_chance(rank, _late, _nth, found, way, asks, _says, _pairs, few):
-    """do characters leave more bits unexplained than are new, as a short frame of another code looks like one character"""
-    return way.code[0].startswith("uart") and not found.sure and len(asks) > 15 and rank[1] > few + 1
+def by_chance(part, rank, _late, _nth, found, way, asks, _says, _pairs, few):
+    """do characters leave more bits unexplained than are new, or many level changes, as a short frame of another code looks like one character"""
+    return way.code[0].startswith("uart") and not found.sure and (part < 0.9 or len(asks) > 15 and rank[1] > few + 1)
 
 
 def checked(roles, talk, found, way, asks, says, pairs):
