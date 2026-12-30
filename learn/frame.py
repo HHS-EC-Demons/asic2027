@@ -421,7 +421,8 @@ def twins(ask, span):
     seen, n, every = set(), 0, (1 << len(ask.rows)) - 1
     cols = columns(ask.rows, ask.head)
     free = [c for j, c in enumerate(cols) if c not in (0, every) and not (span and span.a <= j < span.b)]
-    for c in free:
+    few = len(free) ** 2 << 4 > every               # so few frames that some columns are alike by chance
+    for c in () if few else free:
         n += c in seen
         seen |= {c, c ^ every}
     if span:
