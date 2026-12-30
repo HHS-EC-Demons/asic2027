@@ -103,6 +103,31 @@ class Found:
         out.send = [*self.send[:a], *[Item("any", left)] * (left > 0), Item("word", w, f"*{n}"), *self.send[b:]]
         return out
 
+    def broad(self):
+        """a copy with several repeated words in one, so a host moves fewer tokens, None if a rule tells where words end"""
+        kind, k, *more = (self.check or "crc 0").split()
+        n = next((n for n, i in enumerate(self.send) if i != "check" and re.fullmatch(r"\*\d+", i.times)), None)
+        if n is None or self.odd is not None or self.check and kind == "crc" and ("refin" in more) != self.low:
+            return None
+        word = self.send[n]
+        times, back = int(word.times[1:]), [i for i in self.reply if i != "check" and re.match(rf"{word.name}\b", i.src)]
+        if kind != "crc" and word.bits % int(k) or any("+" in i.src or i.times != word.times for i in back):
+            return None
+        ways = [(-(-word.bits * m // 16) * times // m, m) for m in range(1, WIDE // word.bits + 1) if times % m == 0]
+        m = min(ways)[1]
+        if m == 1:
+            return None
+
+        def wider(i):
+            head, _, x = i.src.partition("^")
+            x = sum(int(x or 0) << word.bits * t for t in range(m))
+            return Item(i.name, i.bits * m, f"*{times // m}", src=f"{head}^{x}" if x else head)
+
+        out = copy(self)
+        out.send = [wider(i) if i is word else i for i in self.send]
+        out.reply = [wider(i) if i in back else i for i in self.reply]
+        return out
+
     def once(self):
         """a copy with a word of an answer said as repeated once, as our compiler gives such words a thread, None if there is none"""
         fields = [i for i in self.reply if i != "check"]
@@ -115,7 +140,7 @@ class Found:
 
     def forms(self, step):
         """ways to write all this, shortest first"""
-        return [x for x in (self, self.shorter(step), self.wide(step), self.sooner(step), self.once()) if x]
+        return [x for x in (self, self.shorter(step), self.wide(step), self.broad(), self.sooner(step), self.once()) if x]
 
     def lines(self):
         out = [f"order   {'low' if self.low else 'high'}"]
