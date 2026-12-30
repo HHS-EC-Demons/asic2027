@@ -352,13 +352,15 @@ def whole(part, parts, pins):
     return int(not good and pins != "chance")
 
 
-def as_heard(case, heard, late, pins, other=()):
+def as_heard(case, heard, late, pins, at=()):
     """levels as a board heard these and behind its last one as sent, and whether it heard all
+
+    at says which of its two clocks some edges have for our chip alone, which catches a wire with other flip-flops than our recorder
 
     clocks of our player count from there on, and our recorder began so many clocks sooner
     """
     first = lottery.rest(case)
-    ours, theirs = lottery.edges(lottery.sent(case, pins, 9999, other), first), lottery.edges(heard, first)
+    ours, theirs = lottery.edges(lottery.sent(case, pins, 9999), first), lottery.edges(heard, first)
     near = {(wire, v, t + late + d) for wire, one in enumerate(ours) for t, v in one for d in (-1, 0, 1)}
     assert 2 * sum((wire, v, t) in near for wire, two in enumerate(theirs) for t, v in two) > len(heard), "these are other levels"
     moves, every = collections.defaultdict(int), True
@@ -368,6 +370,11 @@ def as_heard(case, heard, late, pins, other=()):
         every &= not rest
         for clock, _ in [(t - late, v) for t, v in two] + rest:
             moves[clock] ^= 1 << wire
+    for (clock, place), after in dict(at).items():
+        wire = 1 << case.order[place]
+        if (moves[clock] ^ moves[clock + 1]) & wire and not moves[clock + after] & wire:
+            moves[clock] ^= wire
+            moves[clock + 1] ^= wire
     out, level = [], first
     for clock in sorted(moves):
         level ^= moves[clock]
@@ -502,7 +509,8 @@ def kinds(case):
 def aside(task):
     """edges of both real pins on one clock which need another delay for an answer of a board, behind all levels which it recorded
 
-    first none, then all of one, two or three kinds which moved on this board, then one of these alone, some of these by chance, and at last any
+    first none, then all of one, two or three kinds which moved on this board, then one of these alone, and some by chance
+    then our chip may hear edges on another clock than our recorder, whole kinds first, and at last any edge may move
     """
     row, want, heard, fits = task
     case, r, pins = lottery.made([row])[0], random.Random(f"{row}"), lottery.PINS[0]
@@ -510,22 +518,28 @@ def aside(task):
         board.recorder, board.late = aligned(brief(), pins)
     if fits in lottery.PINS:        # then our log has no levels
         heard = [(t + board.recorder, v) for t, v in lottery.sent(case, fits, 9999)[:KEPT]]
-    last = heard[-1][0] - board.recorder
-    some = {k: {e for e in v if e[0] > last} for k, v in kinds(case).items()}
-    likely, edges = {e: SEEN[k] for k, v in some.items() if k in SEEN for e in v}, sorted(set().union(*some.values()))
-    tries = [("levels it heard", set())]
-    tries += [(" and ".join(names), set().union(*(some.get(k, ()) for k in names))) for n in (1, 2, 3) for names in itertools.combinations(SEEN, n)]
-    tries += [("one alone", {e}) for e in sorted(likely)]
-    tries += [("some by chance", {e for e, p in sorted(likely.items()) if r.random() < p}) for _ in range(ASIDE // 2)]
-    tries += [("any one alone", {e}) for e in edges if e not in likely]
-    tries += [("any by chance", {e for e in edges if r.random() < (n % 4 + 1) / 6}) for n in range(ASIDE // 2)]
-    for n, (what, other) in enumerate(tries):
-        got = lottery.answer(case, own(case, as_heard(case, heard, board.recorder, pins, other)[0], board.late)[0])
+    last, of = heard[-1][0] - board.recorder, {e: k for k, v in kinds(case).items() for e in v}
+    moved = {e: int(" rise " in k) for e, k in of.items()}      # a lone fall comes one clock later, and a lone rise does not
+    known, rest = [[e for e in sorted(of) if (e[0] > last) == late] for late in (False, True)]
+    some = [names for n in (1, 2, 3) for names in itertools.combinations(SEEN, n)]
+    tries = [("levels it heard", {})]
+    tries += [(" and ".join(names), {e: moved[e] for e in rest if of[e] in names}) for names in some]
+    tries += [("one alone", {e: moved[e]}) for e in rest if of[e] in SEEN]
+    tries += [("some by chance", {e: moved[e] for e in rest if r.random() < SEEN.get(of[e], 0)}) for _ in range(ASIDE // 2)]
+    for names in some + [(k,) for k in sorted(set(of.values()) - set(SEEN))]:
+        for how in itertools.product((1, 0), repeat=len(names)):
+            what = " and ".join(f"{name} {'on another clock than' if h else 'as'} a lone one" for name, h in zip(names, how))
+            tries.append((f"for our chip alone {what}", {e: moved[e] if h else 1 - moved[e] for name, h in zip(names, how) for e in of if of[e] == name}))
+    tries += [("for our chip alone one edge", {e: after}) for e in known for after in (0, 1)]
+    tries += [("any one alone", {e: moved[e]}) for e in rest if of[e] not in SEEN]
+    tries += [("any by chance", {e: moved[e] for e in rest if r.random() < (n % 4 + 1) / 6}) for n in range(ASIDE // 2)]
+    for n, (what, at) in enumerate(tries):
+        got = lottery.answer(case, own(case, as_heard(case, heard, board.recorder, pins, at)[0], board.late)[0])
         if [got[k] for k in ("verdict", "words", "told")] == want:
             break
     else:
-        what, other = "", ()
-    return row, want, len(lottery.crowded(case)), len(heard), what, len(other), n + 1
+        what, at = "", ()
+    return row, want, len(lottery.crowded(case)), len(heard), what, len(at), n + 1
 
 
 def crowd(path):
@@ -536,10 +550,11 @@ def crowd(path):
     count = collections.Counter()
     with multiprocessing.Pool(os.cpu_count(), start) as pool:
         for row, want, pairs, heard, what, moved, plays in pool.imap_unordered(aside, odd):
-            count["none" if not what else "any" if what.startswith("any") else "seen"] += 1
+            count["none" if not what else what.split()[0] if what.startswith(("any", "for our chip")) else "seen"] += 1
             print(*key(row), "| board", *want, "| simulation", row["verdict"], row["words"], row["told"], "|", pairs, f"clocks with an edge on both pins, {heard} changes recorded,",
                   f"equal in play {plays} with another delay for {moved} edges, {what}" if what else f"not equal in {plays} plays", flush=True)
-    print(f"edges which moved on this board explain {count['seen']} of {len(odd)}, any crowded edges {count['any']} more, and {count['none']} stay without a cause")
+    print(f"edges which moved on this board explain {count['seen']} of {len(odd)}, edges which our chip and our recorder heard apart {count['for']} more,",
+          f"any other crowded edges {count['any']} more, and {count['none']} stay without a cause")
     return int(count["none"] > 0)
 
 
