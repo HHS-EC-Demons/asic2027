@@ -64,3 +64,40 @@ def place(parts, defs=None):
         out.append((at, asm.assemble(text, name, {**(defs or {}), **own}, at), text))
         at += len(out[-1][1].code)
     return out
+
+
+def takes(prog, text):
+    """what a program uses, wires from its text and all else from its instructions"""
+    t = {k: set() for k in ("drives", "hears", "pulls", "pushes", "words", "tables", "pages", "crc", "tape")}
+    text = re.sub("#.*", "", text)
+    clocks = re.search(r"\bc[01z]\b", text)
+    for way, wire in re.findall(r"\b(in|ck|out)=(\w+)", text):
+        if way == "out" or way == "ck" and (clocks or wire[:2] == "uo"):
+            t["drives"].add(wire)
+        if way == "in" or way == "ck" and wire[:2] != "uo":
+            t["hears"].add(wire)
+    t["drives"] |= set(re.findall(r"\b(?:pin|clean) +(\w+),", text))
+    t["hears"] |= {w for some in re.findall(r"\bguard +(\w+) |\bclean +\w+, *(\w+)", text) for w in some}
+    for wire in re.findall(r"\bmark +(\w+)", text):
+        t["tape"].add(wire)
+        t["hears"] |= {f"{wire[:-1]}{int(wire[-1]) + i}" for i in range(4)}
+    for way in ("drives", "hears"):
+        t[way] &= {*WIRES, *NETS}
+    if READS.search(text) or SETS.search(text):
+        t["hears"].add("more")
+    t["words"] |= set(prog.data)
+    spawns, copies = 0, 1
+    for w in prog.code:
+        kind, op = w >> 30, w >> 26 & 15
+        if kind == 1 and op in (11, 12):
+            t["pages" if w >> 9 & 1 else "tables" if w >> 16 & 1 else "words"].add(w & 511)
+        elif kind == 1 and op == 10 and w >> 17 & 15:       # a crc of x with x only shifts
+            t["crc"] |= {0, 1} if w >> 5 & 1 else {w >> 4 & 1}
+        elif kind == 3 and op == 1:
+            copies = max(copies, w & 15)
+        elif kind == 3 and op in (4, 5):
+            t["pushes" if op == 4 else "pulls"].add(w & 7)
+        elif kind == 3 and op == 7:
+            spawns += 1
+    t["threads"] = spawns + copies
+    return t
