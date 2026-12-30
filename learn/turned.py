@@ -606,16 +606,18 @@ def find(sides, step, say=None, ones=0, deep=True, near=None, low=None):
 
 
 def known_cuts(sides, step):
+    """a crc of both directions if there is one, else of one, few frames of one direction may not tell a polynomial"""
     for k in range(16, 2, -1):
         some = [s for s in sides if k % step == 0 and s.may is not None and s.base - k in s.may]
-        rows = [[swap(r, sorted(p for p in s.may if 0 < p <= s.base - k), s.each, k) for r in s.rows] for s in some]
-        while some:
-            found = crc_of(rows[0], [k])
-            left, fits = {}, bool(found)
-            for one in rows if found else ():
-                got = lefts(found, one)
-                fits &= got is not None and all(left.setdefault(n, v) == v for n, v in got.items())
-            if fits and starts(found, left):
-                return found, some, [(tuple(sorted(p for p in s.may if 0 < p <= s.base - k)), s.each, 0) for s in some]
-            some, rows = some[:-1], rows[:-1]
+        cuts = [tuple(sorted(p for p in s.may if 0 < p <= s.base - k)) for s in some]
+        rows = [[swap(r, c, s.each, k) for r in s.rows] for s, c in zip(some, cuts)]
+        crcs = [crc_of(one, [k]) for one in rows]
+        for pick in [range(len(some)), *[[n] for n in range(len(some))] * (len(some) > 1)]:
+            for found in filter(None, [crcs[n] for n in pick]):
+                left, fits = {}, True
+                for n in pick:
+                    got = lefts(found, rows[n])
+                    fits &= got is not None and all(left.setdefault(i, v) == v for i, v in got.items())
+                if fits and starts(found, left):
+                    return found, [some[n] for n in pick], [(cuts[n], some[n].each, 0) for n in pick]
     return None
