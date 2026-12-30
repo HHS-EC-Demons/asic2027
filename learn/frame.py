@@ -346,13 +346,27 @@ def front(asks, says, count, odd, low, before, least, spare, tailed, most=WIDE):
     return got
 
 
-def early(says, count, odd, low, ones, most):
+def early(asks, says, count, odd, low, ones, most):
     """how many ones an answer may start earlier, so all its words have a right parity bit, up to `most` ways, likely ones first"""
     if not says or not ones:
         return [0]
-    words = Words(says, *shape(count, says, 1), odd, [0, *tails(says, odd)], low)
-    got = [(cost, k) for k in range(min(ones, EARLY) + 1) for cost in [words.first("1" * k, True)] if cost is not None]
-    return [k for _, k in sorted(got)[:most]]
+    words, same = Words(says, *shape(count, says, 1), odd, [0, *tails(says, odd)], low), as_sent(asks, says)
+    got = [(k != same, cost, k) for k in range(min(ones, EARLY) + 1) for cost in [words.first("1" * k, True)] if cost is not None]
+    return [k for *_, k in sorted(got)[:most]]
+
+
+def as_sent(asks, says):
+    """how many ones stand in front of all bits with which an answer starts, if a request holds these bits as well"""
+    qs, cs = (columns(rows, min(map(len, rows))) for rows in (asks, says))
+    every = (1 << len(asks)) - 1
+    i = next((i for i, c in enumerate(cs) if c not in (0, every)), None)
+    j = qs.index(cs[i]) if i is not None and cs[i] in qs else -1
+    if i is None or j < i or qs[j - i:j] != cs[:i]:
+        return None
+    at = j - i
+    while at and qs[at - 1] == every:
+        at -= 1
+    return j - i - at
 
 
 def one_answer(asks, says):
@@ -399,7 +413,7 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
             some = [front(asks, None if ones else says, count, odd, low, before, n, spare, tailed) for n in backs]
             some += [front(asks, None if ones else says, count, odd, low, before, n, spare, tailed, n) for n in range(least * (level == TURNED))]
             for n, over, cost in dict.fromkeys(x for x in some if x):
-                for k in early(says, count, odd, low, ones, 3 if level else 99):
+                for k in early(asks, says, count, odd, low, ones, 3 if level else 99):
                     rows = longer(n, over)
                     if k:
                         rows = rows[0], ["1" * k + a for a in rows[1]]
