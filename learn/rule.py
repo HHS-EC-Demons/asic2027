@@ -300,12 +300,24 @@ def differ(ask, say, at, to, bits, low):
     return add
 
 
-def added(ask, say, low, out, dark, solid, apart=False):
+def added(ask, say, low, out, dark, solid, apart=False, step=1):
     """finds numbers of an answer which are a number of a request and something more
 
-    a bit in a number which always turns may start one more, surely if both parts add the same, or if they shall be `apart`"""
+    a bit in a number which always turns may start one more, surely if both parts add the same, or if they shall be `apart`,
+    `step` holds bits of a character, as a number ends where one ends"""
     left, dark = [], list(dark)
     owner = {i: k.at + i - k.to for k in out for i in range(k.to, k.to + k.bits)}
+    turns = {i for k in out if k.kind == "xor" for i in range(k.to, k.to + k.bits) if k.add[i - k.to] == "1"}
+
+    def again(i, j, n, add):
+        """does a next number, which starts behind n bits, add as much as these do"""
+        for m in range(n, 0, -1):       # it may be shorter
+            x, at = (i + n, j + n) if low else (i + 1 - n - m, j + 1 - n - m)
+            d = differ(ask, say, at, x, m, low) if min(x, at) >= 0 and x + m <= say.head and at + m <= ask.head else None
+            if d is not None:
+                return d == add & (1 << m) - 1 and add >> m in (0, (1 << n - m) - 1)
+        return False
+
     still = {i for i, c in enumerate(columns(ask.rows, ask.head)) if c in (0, (1 << len(ask.rows)) - 1)}
     while dark:
         a, b = runs(dark)[0 if low else -1]
@@ -325,8 +337,9 @@ def added(ask, say, low, out, dark, solid, apart=False):
                 if d is None:
                     break
                 most, add = n, d
-            two = [n for n in range(t + 1, most) if (i + n if low else i - n) in owner and add >> n & 1]
-            most = next((n for n in two if apart or add >> n & (1 << n) - 1 == add & (1 << n) - 1), most)
+            two = [n for n in range(t + 1, most) if (i + n if low else i - n) in turns]
+            most = next((n for n in two if apart or again(i, j, n, add & (1 << n) - 1)), most)
+            most -= (i + most if low else most - i - 1) % step
             # a rare carry into higher bits may not have been heard, so these belong to this number as well
             top = max([n for n in range(1, most + 1) if (i + n - 1 if low else i + 1 - n) in dark], default=0)
             if top > t:
