@@ -214,6 +214,16 @@ def hidden(sheet, fields, v):
     return sum(n for _, n in shapes(sheet, row)) * unit(sheet) - sum(n for _, n in runs(sheet, row))
 
 
+def behind(sheet, fields, v):
+    """clocks of a frame behind its last edge"""
+    n = 0
+    for level, units in reversed(shapes(sheet, encode(sheet, fields, v))):
+        if level != sheet.rest:
+            break
+        n += units
+    return n * unit(sheet)
+
+
 def pauses(pair, role, seed, late, rest):
     """raises Wrong if a rate, a select wire or a pause would fail in bench.cpp, our chip answers `late` bits after a request
 
@@ -243,6 +253,9 @@ def pauses(pair, role, seed, late, rest):
                 elif late is not None and not t.after[0] - SPARE <= at <= t.after[1] + SPARE:
                     raise Wrong(f"it answers after {at:.1f} bits for {t.after}")
                 off = (hidden(s, s.reply, got) - hidden(t, t.reply, a)) / bit
+                more = behind(s, s.send, w) - behind(t, t.send, v) if role == "controller" else behind(s, s.reply, got) - behind(t, t.reply, a)
+                if pair.shared and more / bit + 0.5 * (s.code != "uart") > 0.7:     # our chip lets go half a bit late
+                    raise Wrong(f"it drives a shared wire for {more / bit:.2f} bits too long")
         gap = (rest or s.gap) * own / bit + off * (not t.select)
         if role == "controller":
             if t.select and s.select[2] * own / bit + off < t.select[2] - SPARE:
