@@ -71,6 +71,8 @@ def with_clock(roles):
                 rank = *found.rank, -999 if says == asks else (3.1 if lone else 1) - 0.7 * after - sure.get(id(one), 0)
             if best is None or rank < best[0]:
                 best = rank, found, after - found.moved
+            if some is longer:          # no other length has a check too
+                break
         if best and (best[1].sure or best[1].done):
             break
     if not best:
