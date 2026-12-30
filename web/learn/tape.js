@@ -42,3 +42,38 @@ function split(word) {
   const clocks = word & 0x7ff;
   return [word >> 12, word & 0x800 ? clocks * 64 + 32 : clocks];
 }
+
+export function windows(lines) {
+  const out = [];
+  let now = 0;
+  for (const line of lines) {
+    const words = line.split(/\s+/).filter(Boolean).map((w) => split(parseInt(w, 16)));
+    if (words.length < 3) continue;
+    now += APART;
+    const w = new Window(now, words[0][0]);
+    for (let i = 1; i < words.length - 1; i++) { // a last word may belong to such a look
+      let [levels, clocks] = words[i];
+      now += clocks;
+      if (levels === AWAY && words[i + 1][1] < BACK && words[i + 1][0] === words[i - 1][0]) {
+        [levels, clocks] = words[++i];
+        now += clocks;
+      }
+      w.put(now, levels);
+    }
+    w.end = now;
+    out.push(w);
+  }
+  return out;
+}
+
+// how many changes in a row we hear at this pace, or null if there is no limit
+//
+// a host reads while our tape goes on, and lets it stop once too many words wait
+export function whole(windows) {
+  const paces = sorted(windows.flatMap((w) => range(64, w.clocks.length, 64).map((i) => w.clocks[i] - w.clocks[i - 64])));
+  if (windows.length < 2 || !paces.length) return null;
+  const pace = paces[Math.floor(paces.length / 4)] / 64;
+  if (pace >= READ) return null;
+  const wait = Math.max(0, ((FULL - 64) * pace / 1.1 - LATE) / READ);
+  return FULL + wait / (1 - pace / READ);
+}
