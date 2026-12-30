@@ -27,13 +27,13 @@ def sources(lib, name, seen):
     for other in re.findall(r"^deps\s*\+=\s*(\S+)", make, re.M):
         yield from sources(lib, other, seen)
     files = re.findall(r"^vhdl-sources\s*\+=\s*([\w.-]+\.vhd)", make, re.M)
-    keep = [f for f in files if name in WHOLE or f.endswith(".pkg.vhd") and "1993" not in f]
+    keep = [f for f in files if name in WHOLE or f.endswith(".pkg.vhd") and f != "bool.pkg.vhd"]
     for file in filter(None, [*keep, CHOSEN.get(name)]):
         yield name.split(".")[0], folder / file
 
 
 def ghdl(act, *words, **more):
-    subprocess.run(["ghdl", act, "--std=08", "--syn-binding", "--workdir=obj", "-Pobj", *map(str, words)], check=True, **more)
+    subprocess.run(["ghdl", act, "--std=93c", "--syn-binding", "--workdir=obj", "-Pobj", *map(str, words)], check=True, **more)
 
 
 def main(core, out):
