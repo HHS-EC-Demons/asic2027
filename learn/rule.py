@@ -39,12 +39,12 @@ class Count:
         self.each, self.base = each, base       # bits for each word and bits without words, of a request and of an answer
 
 
-def counted(asks, says, low):
-    """looks for a number in each request which goes with lengths of both frames, None if all are alike"""
+def counted(asks, says, low, end=1 << 30):
+    """looks for a number in each request, in front of `end`, which goes with lengths of both frames, None if all are alike"""
     sizes = [(len(q), len(a)) for q, a in zip(asks, says)]
     if len(set(sizes)) == 1:
         return None
-    n = min(len(q) for q in asks)
+    n = min(end, *map(len, asks))
     every = (1 << len(asks)) - 1
     moves = [c not in (0, every) for c in columns(asks, n)]
     i = 0
