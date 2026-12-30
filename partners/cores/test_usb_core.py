@@ -171,3 +171,16 @@ async def their_host_finds_our_keyboard(dut, full, error):
         assert (status & ODD, got) == (odd, report)
         odd ^= ODD
     assert not int(dut.clash.value) and (await c.status())["late"] == 0
+
+
+@cocotb.test(timeout_time=60, timeout_unit="ms")
+async def another_check_gets_no_answer(dut):
+    c = await begin(dut, 0.0, False, ours=1)
+    host = Host(dut, False)
+    await c.run("usb_kbd")
+    await host.start()
+    ask = [0x80, 6, 0, 1, 0, 0, 8, 0]
+    assert await host.control(0, ask) == list(DEVICE[:8])
+    await c.frame(10, addr=0, words=[0x12, 0])          # our chip checks with another polynomial from here on
+    for _ in range(3):
+        await host.go(SETUP, 0, 0, ask, damaged=True)
