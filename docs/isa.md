@@ -71,7 +71,7 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 
 A new `wire` or `mode` acts at once on a burst which still runs, so another level on `ck` counts as an edge.
 
-Delays count from when an event was due, so instruction time between bursts causes no drift. An event that is already overdue fires at once and sets `late`, even if its claim fails, but an overdue `high` leaves it clear. A delay of 0 is always overdue, so its event fires one clock after last event. A thread counts 65534 clocks since its last event and no more, so after a longer gap a timed event fires at once and a next delay counts from one clock before. A thread started by a host counts from its start.
+Delays count from when an event was due, so instruction time between bursts causes no drift. A next burst is ready 5 clocks after a last event, or up to 17 beside 13 threads which compute, and each instruction between adds its time, so a shorter delay is overdue. An overdue event fires at once and sets `late`, even if its claim fails, but an overdue `high` leaves it clear. A delay of 0 is always overdue, so its event fires one clock after last event. A thread counts 65534 clocks since its last event and no more, so after a longer gap a timed event fires at once and a next delay counts from one clock before. A thread started by a host counts from its start.
 
 Each round moves one bit, so a second `put` repeats it. After a `get`, a `put` or `ismatch` in that same round uses a bit just received, which relays a wire one event later. With no word waiting, `put` sends zeros. Two actions on one wire on one clock have no defined result, even from two threads.
 
