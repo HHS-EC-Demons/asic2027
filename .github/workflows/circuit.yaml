@@ -84,9 +84,9 @@ jobs:
       - run: |
           cd away
           time KHZ=60000 PYTHONPATH=../board/sim python3 -B bench_pair.pyz --model ../board/build/pair/readback quiet \
-            --only pair --numbers 952,294 --seed 1 --log first.log || true
+            --only pair --numbers 952,217,294 --seed 1 --log first.log || true        # a first request of 217 moves no data wire
           cut -c 1-400 first.log
-          test $(grep -c " works exchanges 4 .* levels right noticed 2 of 2" first.log) = 2
+          test $(grep -c " works exchanges 4 .* levels right noticed 2 of 2 .* as foretold" first.log) = 3
       # two draws as in a visit, where sha256 of a word takes a place of a later lottery number
       - run: |
           cd away
