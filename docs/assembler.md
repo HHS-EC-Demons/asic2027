@@ -101,10 +101,11 @@ loop:   do 1 { fall: ; q: is0 }
 | `0x41` `HALF*2+1` `4\|1<<5` | a number, made with names, labels and `+ - * / % << >> & \| ^ ~` |
 | `[RATES]` `[z+RATES]` | shared memory, where `z` adds an index |
 | `[my+2]` `[my+z]` | a private page of 16 words |
+| `.program uart_tx` | from here on comes another program with this name, and all names in it are its own |
 
 Each instruction is in [isa.md](isa.md).
 
-`python3 tools/asm.py programs/nine.s` prints 32 bits for each instruction from address 0 on, then a line such as `@001 0041` for each data word, and one more name writes both to a file. [info.md](info.md) says how a host loads these.
+`python3 tools/asm.py programs/nine.s` prints 32 bits for each instruction from address 0 on, then a line such as `@001 0041` for each data word, then `>00a` for a start of each `.program`, and one more name writes all to a file. [info.md](info.md) says how a host loads these.
 
 ## Several programs at once
 
@@ -116,13 +117,13 @@ uart_rx   ui0=ui2
 i2c_regs  uio2=uio0 uio3=uio1
 ```
 
-`python3 tools/join.py plan.txt plan.hex` places these programs one behind another and prints what each takes. If two drive one wire, use one queue or keep one data word, no file is written and an error names a change which helps.
+`python3 tools/join.py plan.txt chip.s` prints what each program takes and writes one text with all three, each behind a line such as `.program uart_rx` and with its changes made, which `tools/asm.py` takes as it is. With `chip.hex` in place of `chip.s` you get words for a host. If two programs drive one wire, use one queue or keep one data word, no file is written and an error names a change which helps.
 
 ```
 joining stopped, uart_tx and ws2812_tx both drive uo0, write uo0=uo1 behind ws2812_tx
 ```
 
-A file holds instructions and data words as above, then a line such as `>00a` for each start. `programs/eight.txt` fills a whole chip, and in a test `await start_all(c, *join.plan(text))` starts a plan. `join.py` sees no word behind a pointer such as `[z]`, so it prints `more` there, and it does not judge rates, so play a plan in a test.
+`programs/eight.txt` fills a whole chip, and in a test `await start_all(c, *join.plan(text))` starts a plan. `programs/eight_a.txt` and `programs/eight_b.txt` fill two chips which speak eight protocols with each other, and you can watch both and change each line at https://asic2027.netlify.app/lab.html#view=programs&pair=Eight+protocols+at+once. `join.py` sees no word behind a pointer such as `[z]`, so it prints `more` there and you have to keep such words apart. It does not judge rates either, which `tools/pace.py` below does for a whole plan.
 
 ## How fast a program may run
 
@@ -132,6 +133,7 @@ All threads take turns, so a program which keeps its rate alone may be late besi
 python3 tools/pace.py programs/jtag_tap.s         # how fast this program may talk
 python3 tools/pace.py programs/jtag_tap.s 48      # what makes a burst on line 48 wait
 python3 tools/pace.py programs/*.s                # a line for each program
+python3 tools/pace.py programs/eight_a.txt        # a line for each program of a plan, with constants as this plan sets these
 ```
 
 ```
