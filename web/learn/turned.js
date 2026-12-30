@@ -57,3 +57,83 @@ function shapes(side, k, step) {
   if (w) return long >= w ? [[long, w], [long - w, w]] : [[long, w]];
   return [[long, 0], ...range(step, WIDE + 1, step).flatMap((w) => range(2, floor(long / w) + 1).map((n) => [long - n * w, w]))];
 }
+
+// frames of one length as columns, so many crcs are quick to try
+class Flat {
+  constructor(side, step) {
+    const n = side.rows.length, cols = columns(side.rows, side.base);
+    Object.assign(this, { side, step, cols, still: stills(cols, n) });
+    this.basis = [[1n, full(n), 0n]]; // lowest bit of a column, a sum and which columns this is
+    this.places = [-1]; // of these columns
+    this.twins = new Map(); // columns which move with one in front of these only, as bits of a count from 1 to 2 do
+    this.clear = 0; // up to this place all columns differ enough to tell what each does
+    cols.forEach((c, i) => {
+      if (this.clear === i && this.basis.length < n - 3) this.clear++;
+      if (this.still[i]) return;
+      const [v, by] = reduce(this.basis, c, 1n << BigInt(i));
+      if (v) {
+        this.basis.push([v & -v, v, by]);
+        this.places.push(i);
+        return;
+      }
+      const one = size(by ^ 1n << BigInt(i)) - 1;
+      if (many(by) === 2 && !this.twins.has(one)) this.twins.set(one, i);
+      else this.clear = min(this.clear, i);
+    });
+  }
+
+  // columns in front of a place which add up to t, or null
+  made(t, start) {
+    const n = this.places.findIndex((i) => i >= start), [v, by] = reduce(n < 0 ? this.basis : this.basis.slice(0, n), t, 0n);
+    return v ? null : by;
+  }
+
+  // ends of fields in front of repeated words, and bits of such a word, or null
+  cuts(crc) {
+    const { cols, step } = this, { base } = this.side, k = crc.bits, long = base - k, ups = powers(crc.g, long);
+    const heard = range(0, k).map((b) => cols[crc.turned ? base - k + b : base - 1 - b]);
+    // what words from a to long add to bit b of a check
+    const word = (b, a, w, t) => {
+      for (let i = a; i < a + w; i++) if (ups[long - 1 - (2 * a + w - 1 - i)] >> b & 1) t ^= cols[i];
+      return t;
+    };
+    const target = (b, start, w) => {
+      let t = heard[b];
+      if (w) for (let a = start; a < long; a += w) t = word(b, a, w, t);
+      return t;
+    };
+    const ways = long <= this.clear ? [[long, 0]] : [];
+    for (let w = step; w <= WIDE; w += step) {
+      let t = w <= long ? target(0, long - w, w) : 0n;
+      for (let start = long - 2 * w; start >= 0; start -= w) {
+        t = word(0, start, w, t);
+        if (start % step === 0 && start <= this.clear && this.made(t, start) !== null) ways.push([start, w]);
+      }
+    }
+    for (const [start, w] of ways) {
+      const got = [];
+      for (let b = 0; b < k; b++) {
+        const by = this.made(target(b, start, w), start);
+        if (by === null) break;
+        got.push(by);
+      }
+      if (got.length < k) continue;
+      const cuts = cutBy(ups, spelled(got, range(0, start).map((i) => (this.still[i] ? null : i))), 0, start, long, step, this.twins);
+      if (cuts) return [cuts, w];
+    }
+    return null;
+  }
+}
+
+// bits of a check which each name moves, masks tell for each bit of a check which columns move it, null for a name without a column
+function spelled(masks, places) {
+  const texts = masks.map((by) => by.toString(2));
+  return places.map((i) => (i === null ? null : texts.reduce((out, text, b) => out | (text[text.length - 1 - i] === "1") << b, 0)));
+}
+
+// what a 1 so many places in front of a check adds to it
+function powers(g, long) {
+  const out = [power(size(g) - 1, g)];
+  for (let i = 0; i <= long; i++) out.push(rest(out[i] << 1, g));
+  return out;
+}
