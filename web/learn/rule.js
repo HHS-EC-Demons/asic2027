@@ -322,3 +322,87 @@ function differ(ask, say, at, to, bits, low) {
   }
   return add;
 }
+
+// finds numbers of an answer which are a number of a request and something more
+//
+// a bit in a number which always turns may start one more, surely if both parts add one number, or if they shall be apart,
+// step holds bits of a character, as a number ends where one ends
+export function added(ask, say, low, out, dark, solid, apart = false, step = 1) {
+  const left = [], turns = new Set(), owner = new Map();
+  for (const k of out) {
+    for (let i = k.to; i < k.to + k.bits; i++) {
+      owner.set(i, k.at + i - k.to);
+      if (k.kind === "xor" && k.add[i - k.to] === "1") turns.add(i);
+    }
+  }
+
+  // does a next number, which starts behind n bits, add as much as these do
+  const again = (i, j, n, add) => {
+    for (let m = n; m > 0; m--) { // it may be shorter
+      const [x, at] = low ? [i + n, j + n] : [i + 1 - n - m, j + 1 - n - m];
+      const d = min(x, at) >= 0 && x + m <= say.head && at + m <= ask.head ? differ(ask, say, at, x, m, low) : null;
+      if (d !== null) return d === (add & (1 << m) - 1) && [0, (1 << n - m) - 1].includes(add >> m);
+    }
+    return false;
+  };
+
+  const still = stills(columns(ask.rows, ask.head), ask.rows.length);
+  while (dark.length) {
+    const [a, b] = runs(dark).at(low ? 0 : -1);
+    let got = null;
+    for (let t = 1; t < PIECE; t++) { // a lowest bit is a copy or its opposite
+      const i = low ? a - t : b + t - 1;
+      if (!owner.has(i) || got) break;
+      const j = owner.get(i);
+      let most = 0, add = 0;
+      for (let n = 1; n <= PIECE; n++) {
+        const [x, at] = low ? [i, j] : [i + 1 - n, j + 1 - n];
+        if (x < 0 || at < 0 || x + n > say.head || at + n > ask.head || range(at, at + n).some((p) => solid.has(p))) break;
+        if ([...say.must].some((p) => x < p && p < x + n) || [...ask.must].some((p) => at < p && p < at + n)) break;
+        const d = differ(ask, say, at, x, n, low);
+        if (d === null) break;
+        [most, add] = [n, d];
+      }
+      const two = range(t + 1, most).filter((n) => turns.has(low ? i + n : i - n));
+      most = two.find((n) => apart || again(i, j, n, add & (1 << n) - 1)) ?? most;
+      most -= mod(low ? i + most : most - i - 1, step);
+      // a rare carry into higher bits may not have been heard, so these belong to this number as well
+      let top = max(0, ...range(1, most + 1).filter((n) => dark.includes(low ? i + n - 1 : i + 1 - n)));
+      if (top > t) {
+        const heard = top;
+        while (top < most && !still[low ? j + top : j - top]) top++;
+        most = top;
+        const [x, at] = low ? [i, j] : [i + 1 - most, j + 1 - most];
+        got = new Link(x, at, most, "sum", add & (1 << most) - 1);
+        [got.two, got.spare] = [two.some((n) => n < most), most - heard];
+      }
+    }
+    if (!got) {
+      left.push(...range(a, b));
+      dark = dark.filter((i) => i < a || i >= b);
+      continue;
+    }
+    const keep = [], end = got.to + got.bits;
+    for (const k of out) { // what of a copy is not part of this number
+      if (k.kind === "sum") {
+        keep.push(k);
+        continue;
+      }
+      for (const [x, y] of [[k.to, min(k.to + k.bits, got.to)], [max(k.to, end), k.to + k.bits]]) {
+        if (x < y) keep.push(new Link(x, k.at + x - k.to, y - x, "xor", k.add.slice(x - k.to, y - k.to)));
+      }
+    }
+    out.splice(0, out.length, ...keep, got);
+    for (let i = got.to; i < end; i++) owner.delete(i);
+    dark = dark.filter((i) => i < got.to || i >= end);
+  }
+  return left;
+}
+
+// words of an answer which come from memory
+class Reads {
+  constructor(to, bits, times, at, size, hits) {
+    Object.assign(this, { to, bits, times }); // first bit in a head, bits of a word, words in a head
+    Object.assign(this, { at, size, hits }); // which bits of a request tell a place
+  }
+}
