@@ -41,6 +41,8 @@ architecture.md,so a last copy keeps its pending pin change | 850 | 14 | 120 | 1
 architecture.md,| rule 3 for pins | 850 | 14 | 0 | 0 |,52525960155,^table$,find,^\| copies with rivals drive pins \| (\d+) \| (\d+) \| 0 \| (\d+) of 160 \| (\d+) of 40,
 architecture.md,| rule 3 for queues and shared memory | 850 | 14 | 160 | 40 |,52525960155,^table$,find,^\| copies with rivals write queues and memory \| (\d+) \| (\d+) \| 0 \| (\d+) of 160 \| (\d+) of 40,
 invented.md,| all | 947 | 50 | 3 |,52303448048,^table$,find,^\| all \| (\d+) \| (\d+) \| (\d+) \|,
+invented.md,"where 947 work, 53 stop at a limit and none is wrong",52657571388,^table$,sum,"^\w+ works, levels right, (\d+)$",
+invented.md,"where 947 work, 53 stop at a limit and none is wrong",52657571388,^table$,sum,"^\w+ stopped, levels none, (\d+)$",
 protocols.md,get their names within 27.0 ms,52338996786,\(test_probe\),find,three devices on 8 wires after ([\d.]+) ms,
 protocols.md,"all 19 wires, all 8 queues, all 4 wires on chip and 391 of 512 instructions",52692947825,\(test_together\),find,^TOGETHER (\d+) instructions,
 protocols.md,All talk for 6.8 ms,52692947825,\(test_together\),find,"^TOGETHER \d+ instructions, ([\d.]+) ms",
