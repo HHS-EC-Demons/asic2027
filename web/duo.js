@@ -72,3 +72,38 @@ function told(code) {
   const queues = (what) => code.filter((w) => w >>> 30 === SYSTEM && (w >>> 26 & 15) === what).map((w) => w & 7), emptied = queues(PULL);
   return [...new Set(queues(PUSH))].filter((q) => !emptied.includes(q)).sort();
 }
+
+const ROOM = 15; // words an empty queue takes at once
+const memory = (core) => Uint16Array.from({ length: 512 }, (_, at) => core._data(at));
+
+// loads a program, starts it, gives it words and reads all it tells
+function* host(sim, { prog, todo }, got, ready) {
+  yield* sim.load(prog);
+  for (const [at, v] of todo.m) yield* sim.frame(2, { addr: at, words: [v] });
+  for (const [slot, v] of todo.c) yield* sim.frame(10, { addr: 2 * slot, words: [v % 65536, Math.floor(v / 65536)] });
+  while (!ready()) yield 100;
+  got.before = memory(sim.core);
+  for (const pc of todo.pcs) yield* sim.go(pc);
+  got.from = sim.clock;
+  const words = [...todo.q], queues = told(prog.code);
+  let to = 0, until = 0; // queue of our last words, and a clock before which no more go in
+  for (;;) {
+    const now = (yield* sim.frame(8, { read: 4 }))[3]; // a bit for each queue with words in it, then one for each with room
+    let still = true;
+    if (words[0]?.[0] === "wait") {
+      if (!(now >> to & 1)) until = sim.clock + ns(1000 * words.shift()[1]);
+    } else if (words.length && sim.clock >= until) {
+      to = words[0][0];
+      let n = now >> 8 + to & 1;
+      while (n && !(now >> to & 1) && n < ROOM && words[n]?.[0] === to) n++;
+      if (n) yield* sim.push(to, words.splice(0, n).map(([, v]) => v));
+      still = !n;
+    }
+    for (const q of queues) {
+      if (!(now >> q & 1)) continue;
+      still = false;
+      for (let v; (v = yield* sim.pull(q)) !== null;) got.words.push([q, v]);
+    }
+    if (still) yield 300;
+  }
+}
