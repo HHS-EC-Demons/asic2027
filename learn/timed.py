@@ -103,3 +103,42 @@ class Timed:
                     if j + 1 >= len(e):
                         break
                     last, i = e[j + 1][0], j + 2
+
+
+# ---- manchester and biphase ----
+def halves(talk):
+    """each bit has two halves, an edge in every middle or at every start, yields code, its opposite and frames"""
+    counts = Counter(min(round(m / talk.unit), 9) for m in talk.marks)
+    if counts[1] + counts[2] < 0.99 * sum(counts.values()):
+        return
+    seen = []
+    for d, w, times, after in talk.bursts(2.6):
+        places, p = [0], 0
+        for a, b in zip(times, times[1:]):
+            p += max(1, round((b - a) / talk.unit))
+            places.append(p)
+        got = fit(times, places)
+        if got and got[2] < STRAY:
+            seen.append((d, w, got, set(places), places[-1], after))
+    for shift in (0, 1):                # a first edge is a start of a bit, or its middle
+        frames = []
+        for d, w, (start, unit, _), there, last, after in seen:
+            if all(p in there for p in range(1 - shift, last + 1, 2)):
+                n = (last + shift + 1) // 2
+                bits, level = "", talk.rest if shift else 1 - talk.rest
+                for i in range(n):
+                    if i and 2 * i - shift in there:
+                        level ^= 1
+                    level ^= 1
+                    bits += str(level)
+                frames.append(Frame(d, w, start - shift * unit, unit, 2 * n, bits, 0, after))
+        if len(frames) > 0.9 * len(seen) > 0:
+            yield ["manchester rise"], ["manchester fall"], frames
+    frames = []
+    for d, w, (start, unit, _), there, last, after in seen:
+        if all(p in there for p in range(0, last + 1, 2)):
+            n = (last + 1) // 2
+            bits = "".join(str(int(2 * i + 1 in there)) for i in range(n))
+            frames.append(Frame(d, w, start, unit, 2 * n, bits, 1 - last % 2, after))
+    if len(frames) > 0.9 * len(seen) > 0:
+        yield ["biphase 1"], ["biphase 0"], frames
