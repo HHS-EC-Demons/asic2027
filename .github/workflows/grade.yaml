@@ -3,7 +3,7 @@ name: grade
 # counts how many broken chips our day one checks would notice, with one net of our finished gates stuck in each
 on:
   push:
-    branches: [kit]
+    branches: [main, kit]
     paths:
       - .github/workflows/grade.yaml
       - demoboard/grade/**
