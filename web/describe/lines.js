@@ -462,7 +462,8 @@ class Uart extends Line {
     const { s, t } = this;
     this.ahead = this.T;
     this.want = this.low;
-    this.tail = (s.stop - 0.5) * t;
+    const n = s.char + (s.parity !== null) + 1; // samples after a first one, in whole clocks
+    this.tail = (n + s.stop) * t - max(2, round(t / 2)) - n * this.T;
     this.density = 1 / t;
     this.out = this.low ? "p: putn" : "p: put";
     this.pause = (s.stop + 1) * t;
