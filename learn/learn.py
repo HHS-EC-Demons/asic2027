@@ -155,6 +155,13 @@ class Try:
         for got, keep in lengths(self.asks, self.says, low, self.fill) if self.asks else ():
             yield got[0], got[1] if self.says else None, [self.pairs[i] for i in keep]
 
+    def spare(self, rows, pairs):
+        """a bit which looks like rest, and how many of these may follow all frames, for requests and for answers"""
+        out = []
+        for side, some in zip(rows, sides(pairs)):
+            out += [self.fill, min((self.read(f).spare(len(r)) for r, f in zip(side, some)), default=0)]
+        return out
+
     def before(self, n):
         """data bits which come in front if a lead ends n bits earlier, None if that reads all others in another way"""
         if n >= len(self.lead):
@@ -230,16 +237,18 @@ def by_level(roles, talk):
 
 def by_stuffing(talk, frames, every, order):
     for same in (True, False):
-        def bits(f, same=same):
-            return f.bits if same else levels.flips(f.bits)
-        pairs, head = headed(every, [bits(f) for p in every for f in p if f])
+        def bits(f, n=0, same=same):
+            """bits of a frame, at least n of these"""
+            return levels.filled(f.bits, n) if same else levels.flips(levels.filled(f.bits, n))
+        pairs, head = headed(every, [bits(f, 64) for p in every for f in p if f])
         rows = [bits(f) for p in pairs for f in p if f]
-        for start, most in levels.stuffings(head, rows, same):
-            if any(levels.loose(b, start, most, same) is None for b in rows):
+        for nth, (start, most) in enumerate(levels.stuffings(head, rows, same)):
+            if sum(levels.loose(b, start, most, same) is None for b in rows if len(b) > start) > len(rows) // 25:
                 continue
             for turned in (talk.rest == 1,) if same else (False, True):
                 def read(f, turned=turned, lead=head[:start], most=most, same=same):
-                    out = levels.loose(bits(f, same), len(lead), most, same) if bits(f, same).startswith(lead) else None
+                    row = bits(f, len(lead), same)
+                    out = levels.loose(row, len(lead), most, same) if row.startswith(lead) else None
                     return out.turned() if out and turned else out
                 kind = "equal" if same else "ones" if turned else "zeros"
                 code = ["plain" if same else f"flip {0 if turned else 1}"] + ([f"stuff   {most} {kind}"] if most else [])
@@ -286,7 +295,8 @@ def ranked(roles, ways):
             if len(roles.windows) > 1:
                 room = TAPE * sum(map(len, asks + (says or []))) / (moved + 2 * len(asks) * (roles.select is not None))
             try:
-                found = explain(asks, says, low, way.step, 0, not way.code[0].startswith("uart"), level, room, way.before)
+                found = explain(asks, says, low, way.step, 0, not way.code[0].startswith("uart"), level, room, way.before,
+                                way.spare((asks, says or []), pairs))
             except Unknown as e:
                 why = why or e
                 continue
@@ -324,7 +334,7 @@ def checked(roles, talk, found, way, asks, says, pairs):
     sheet = Sheet("\n".join(out + timing).format(after="0..1000"))
     if sheet.code == "uart":
         sheet.parity = None                     # our reader took these bits away
-    asks, says = [more + q for q in asks], says and [more + a for a in says]
+    asks, says = [says and [more + r + way.fill * over for r in says] for says, over in zip((asks, says), found.over)]
     count, memory = counted(asks, says or [""] * len(asks), found.low), {}
 
     def row(f, side, count_of):
