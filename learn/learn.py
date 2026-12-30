@@ -262,13 +262,14 @@ def told(way, pairs):
         return moves(known.values())
     longest = max(a.start - q.end for q, a in pairs)
     qs, cs = [f.units for f in asks], [f.units for f in says]
+    few, most = min(qs) + min(cs), max(qs) + max(cs) + 16
+    glued = max(qs) - min(qs) < 9 > max(cs) - min(cs)
     ends = {f.bits for f in says}       # answers which hardly change tell where a pause was
     ends = tuple(ends) if len(ends) < 5 and min(map(len, ends)) > 5 else ()
     windows, more = {}, []
     for f in sorted(way.frames, key=lambda f: f.start):
         windows.setdefault(id(f.window), []).append(f)
-        both = max(qs) - min(qs) < 9 > max(cs) - min(cs) and min(qs) + min(cs) <= f.units <= max(qs) + max(cs) + 16
-        if both or ends and f.units > min(qs) + min(cs) and f.bits.endswith(ends):
+        if glued and few <= f.units <= most or ends and f.units > few and f.bits.endswith(ends):
             more.append(f)
     for some in windows.values():       # a first or last frame of a window may lack its other half
         lone = [f for f in (some[0], some[-1]) if id(f) not in known]
