@@ -687,3 +687,124 @@ function ended(found, answer, longer, parsed) {
   }
   return [found, answer];
 }
+
+// all lines, numbers of times come from each frame which suits all others
+function checked(roles, talk, found, way, asks, says, pairs) {
+  const more = found.back ? way.before(found.back) : "", lead = way.lead.slice(0, way.lead.length - found.back);
+  if (more === null) throw new Error("no such bits in front");
+  const wires = names(roles, pairs[0][0].wire), kind = kindOf(way);
+
+  // lines without numbers of times, pulses may count in finer units
+  const toldBy = (one, finer = 1) => {
+    const code = finer === 1 ? way.code : way.code.map((x) => x.replace(/\d+/g, (n) => n * finer));
+    return [wires, `code    ${code[0]}`, `rest    ${talk.rest ? "high" : "low"}`, ...code.slice(1), ...(lead ? [`lead    ${lead}`] : []), ...one.lines()];
+  };
+
+  const parsed = (one) => {
+    const timing = [...(roles.select === null ? [] : ["select  low 0 0"]), "rate 1000", "gap 1"];
+    return new Sheet(ranged([...toldBy(one), ...timing].join("\n").replace("{after}", "0..1000"), 0, 255));
+  };
+
+  const longer = (n) => {
+    const got = new Set(pairs.map(([, a]) => way.read(a).of(n - more.length, way.fill))), [row] = got;
+    return got.size === 1 && row !== null ? more + row : null;
+  };
+
+  [asks, says] = [asks, says].map((side, i) => side && side.map((r) => more + r + way.fill.repeat(max(found.over[i], 0))));
+  if (says?.length && way.step === 1 && distinct(says) === 1) {
+    let answer;
+    [found, answer] = ended(found, says[0], longer, parsed);
+    says = says.map(() => answer);
+  }
+  const sheet = parsed(found);
+  if (sheet.code === "uart") sheet.parity = null; // our reader took these bits away
+  const count = counted(asks, says?.length ? says : asks.map(() => ""), found.low), heard = new Map();
+  let memory = new Map(), shift = 0;
+
+  // data bits of a frame
+  const row = (f, side, countOf) => {
+    const got = way.read(f);
+    if (!got) return null;
+    const n = count ? count.base[side] + count.each[side] * countOf(more + got.text + way.fill.repeat(16)) : [asks, says][side][0].length;
+    const known = got.of(n - more.length, way.fill);
+    if (known === null) return null;
+    f.units = way.units(f, more + known, lead.length);
+    return more + known;
+  };
+  const told = (b) => number(b.slice(count.at, count.at + count.bits), found.low);
+
+  const ask = (f) => {
+    const text = row(f, 0, told);
+    try {
+      heard.set(f, text && wire.decode(sheet, sheet.send, text));
+    } catch (e) {
+      if (!(e instanceof wire.Wrong)) throw e;
+      return null;
+    }
+    return heard.get(f);
+  };
+
+  const say = (f, v) => {
+    const text = row(f, 1, () => v[sheetCount(sheet)][0] + shift), trial = new Map(memory);
+    if (!text) return false;
+    try {
+      wire.follows(sheet, v, wire.decode(sheet, sheet.reply, text, v), trial);
+    } catch (e) {
+      if (!(e instanceof wire.Wrong)) throw e;
+      return false;
+    }
+    memory = trial;
+    return true;
+  };
+
+  if (count) shift = told(asks[0]) - wire.decode(sheet, sheet.send, asks[0])[sheetCount(sheet)][0];
+  const rows = roles.select === null ? chains(way.frames) : framed(roles, way.frames).map(([inside]) => inside);
+  const known = new Map(pairs.flatMap((p) => p.map((f, k) => [f, k])));
+  known.delete(null);
+  [pairs] = again(rows, Boolean(says?.length), ask, say, known);
+  if (pairs.length < 4 || moves(framesOf(pairs)) < 0.1 * moves(way.frames)) throw new Unknown("a description does not suit what was heard");
+  const some = count ? pairs.map(([q]) => heard.get(q)[sheetCount(sheet)][0]) : [];
+  if (count) found.heard = [min(found.heard[0], ...some), max(found.heard[1], ...some)]; // more exchanges suit now, so a count may have more values
+
+  // a text which our compiler takes if there is one, and what it cannot do
+  const fit = (stuff = []) => {
+    let best = null;
+    for (const finer of kind === "pulse" ? [1, 2, 3, 4] : [1]) {
+      let stop, times;
+      for (const one of found.forms(way.step)) {
+        const out = [...toldBy(one, finer), ...stuff].map((x) => (x.includes("count:") ? ranged(x, min(...some), max(...some), true) : x));
+        let text;
+        times = new Numbers(roles, pairs, (kind === "manchester" || kind === "biphase" ? 2 : 1) / finer);
+        [text, stop] = fitted((high) => written([...out.map((x) => x.replace("{after}", `${times.soon}..${times.late}`)), ...times.lines()], high), found.heard, times);
+        if (!stop && times.missed) stop = "an answer may come before our chip listens"; // another reading may end a request earlier
+        const rank = [Boolean(stop), highest(out.join("\n")) - highest(text), (times.soon ?? 0) / finer];
+        if (!best || order(rank, best[2]) < 0) best = [text, stop, rank];
+        if (!stop && !times.tight && !rank[1]) break; // another form cannot listen earlier or send more words
+      }
+      if (!times.tight && !stop.includes("an answer may come") && !stop.includes("too slow")) break; // finer units change nothing else
+    }
+    return best.slice(0, 2);
+  };
+
+  const best = fit();
+  if (best[1] && (kind === "plain" || kind === "flip") && !way.stuff) { // clocks so far apart need stuffed bits, also if none came so far
+    const runs = framesOf(pairs).flatMap((f) => way.read(f).text.match(kind === "plain" ? /0+|1+/g : new RegExp(`${way.fill}+`, "g")) ?? []);
+    const run = highestOf(runs, (r) => r.length).length;
+    for (let n = MOST; n > run; n--) {
+      const other = fit([`stuff   ${n} ${kind === "plain" ? "equal" : way.fill === "1" ? "ones" : "zeros"}`]);
+      if (!other[1]) return other;
+    }
+  }
+  return best;
+}
+
+// name of a field which tells how many words follow
+const sheetCount = (sheet) => first([...sheet.send, ...sheet.reply], (f) => f.times?.[0]).times[0];
+
+export function learn(lines) {
+  SEEN.clear();
+  rule.KNOWN.clear();
+  levels.forget();
+  const roles = new Roles(windows(lines));
+  return roles.clock === null ? withoutClock(roles) : withClock(roles);
+}
