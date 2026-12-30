@@ -413,7 +413,7 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare)
         if found and len(got[1]) == len(varying) and not folds(got[0].g) and (level == CRCS or not found.loose):
             return found                    # an xor of whole pieces looks like a crc as well
         some = [s for s in varying if turned.hopeful(s)] if level == TURNED else []
-        if some and (len(got[1]) if got else 0) < len(varying):
+        if some and (not found or found.loose or folds(got[0].g) or len(got[1]) < len(varying)):
             got = turned.known(some, step)
             found = got and attempt(*got)
             if found and len(got[1]) == len(varying) and not found.loose:
