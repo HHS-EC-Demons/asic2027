@@ -130,3 +130,109 @@ def split(rows, u):
                 if len(at) == 1:
                     out[n] = [(0, at[0]), (at[0], len(times))]
     return out
+
+
+# ---- stuffed bits ----
+def longest(rows, start, same):
+    """bits of a longest run behind a lead, runs of zeros only unless `same`"""
+    out = 0
+    for row in rows:
+        run, last = 0, ""
+        for b in row[start:]:
+            run, last = run + 1 if b == last else 1, b
+            if run > out and (same or b == "0"):
+                out = run
+    return out
+
+
+def taken(bits, start, most, same):
+    """data bits behind a lead without stuffed ones, a run at the end and its bit, or None if a stuffed bit is missing"""
+    out, run, last, i = [], 0, "", start
+    while i < len(bits):
+        b = bits[i]
+        i += 1
+        run, last = run + 1 if b == last else 1, b
+        out.append(b)
+        if run == most and (same or b == "0"):
+            if i == len(bits):
+                return "".join(out), run, last
+            if bits[i] == b:
+                return None
+            run, last = 1, bits[i]
+            i += 1
+    return "".join(out), run, last
+
+
+def loose(bits, start, most, same):
+    """a frame as `Loose`, `same` for code plain with levels as bits, otherwise bits are 1 where a level flips"""
+    if same:
+        got = taken(bits, start, most, True) if most else (bits[start:], 0, "")
+        if not got:
+            return None
+        data, run, last = got
+        if not most:
+            return Loose([(data, MOST)])
+        if run == most:                     # a stuffed bit follows and looks like rest
+            run, last = 1, "0"
+        return Loose([(data, most - 1 - (run if last == "0" else 0))])
+    if not most:
+        return Loose([(bits[start:], 0), (bits[start:] + "1", MOST)])
+    got = taken(bits, start, most, False)
+    more = taken(bits + "1", start, most, False)
+    if not got or not more:
+        return None
+    ways = [(more[0], most - 1)]
+    if not (got[1] == most and got[2] == "0"):
+        ways.insert(0, (got[0], 0))         # an edge back to rest is no bit
+    return Loose(ways)
+
+
+def flips(levels):
+    """1 where a level differs from one before it"""
+    return "".join("1" if a != b else "0" for a, b in zip("0" + levels, levels))
+
+
+def common(rows):
+    """bits all of these start with, up to a few which do not"""
+    left, head = rows, ""
+    lost = len(rows) // 12
+    while True:
+        n = len(head)
+        ones = sum(r[n:n + 1] == "1" for r in left)
+        b = "1" if 2 * ones > len(left) else "0"
+        same = [r for r in left if r[n:n + 1] == b]
+        if len(same) < max(len(rows) - lost, 1):
+            return head
+        left, head = same, head + b
+
+
+def places(rows, start, same, most):
+    """at how many places of a frame a run of `most` bits ends, by chance a longest run comes at few"""
+    out = set()
+    for row in rows:
+        run, last = 0, ""
+        for i in range(start, len(row)):
+            run, last = run + 1 if row[i] == last else 1, row[i]
+            if run == most and (same or last == "0"):
+                out.add(i)
+    return len(out)
+
+
+def stuffings(head, rows, same):
+    """a length of a lead and how many bits a stuffed one follows, 0 for none, likely ones first
+
+    stuffing counts from an end of a lead, so a last run of it may belong to data"""
+    n = min(len(head), 64, min(map(len, rows), default=0) - 4)
+    if n < 1:
+        return []
+    ends = [n]
+    while (same or head[n - 1] == "0") and ends[-1] > 1 and head[ends[-1] - 1] == head[n - 1]:
+        ends.append(ends[-1] - 1)
+    out = []
+    for start in ends:
+        k = longest(rows, start, same)
+        if 2 <= k <= 16:
+            out.append((places(rows, start, same, k), start, k))
+    sure = max((n for n, _, _ in out), default=0)
+    got = [(start, k) for n, start, k in sorted(out, key=lambda o: (-o[0], -o[1])) if n > 2 and 3 * n > sure]
+    return got if sure > 7 else [(start, 0) for start in ends] + got if sure < 4 else got + [(start, 0) for start in ends]
