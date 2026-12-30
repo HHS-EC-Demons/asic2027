@@ -1,0 +1,66 @@
+name: own
+
+# opens recordings of strangers with our lab's own code, as a visitor would
+on:
+  push:
+    branches: [own]
+    paths:
+      - web/test/strangers.mjs
+      - .github/workflows/own.yaml
+  workflow_dispatch:
+    inputs:
+      page:
+        description: run of web.yaml whose chip and nine.s get used
+        default: "52669354233"
+
+concurrency:
+  group: own-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DUMPS: 0ad13477abc959d37fc9a5acbd23901c371c9c76
+  PAGE: ${{ inputs.page || '52669354233' }}
+
+jobs:
+  open:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        half: [0, 1]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-dumps
+          ref: ${{ env.DUMPS }}
+          path: dumps
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: take our page's chip
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download $PAGE -n site -D site
+      - name: open each recording
+        run: |
+          for i in 0 1 2 3; do
+            node web/test/strangers.mjs dumps docs/signals/nine_third.csv $((4 * ${{ matrix.half }} + i))/8 > part$i.txt 2>&1 &
+          done
+          wait
+          cat part*.txt
+          ! grep -h "^FAIL\|Error" part*.txt
+      - name: count
+        if: always()
+        run: |
+          python3 - <<'END'
+          import collections, csv, glob
+          rows = [r for f in glob.glob("part*.txt") for r in csv.reader(open(f)) if r and r[0] == "row"]
+          for (kind, verdict), n in sorted(collections.Counter((r[2], r[3] or "no name") for r in rows).items()):
+              print("COUNT", n, kind or "unknown", verdict)
+          print("COUNT", len(rows), "recordings")
+          END
