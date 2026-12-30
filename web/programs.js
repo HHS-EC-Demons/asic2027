@@ -74,7 +74,7 @@ class Talk extends Waves {
 function setRows() {
   const { nets, trace, one, some } = talk, { named, ALL } = duo, [first, second, level, mine, yours] = trace.wires ?? [], moved = (wire) => wire.n > wire.before(trace.from);
   const of = (net, chip) => net.pins.filter((p) => Math.floor(p / ALL) === chip).map((p) => named(p % ALL)).join(" ");
-  let shown = nets.map((net, k) => ({ label: net.name || named(net.pins[0] % ALL), pins: one ? ["", ""] : [of(net, 0), of(net, 1)], level: level?.wires[k], mine: mine?.wires[k], yours: yours?.wires[k] }));
+  let shown = nets.map((net, k) => ({ label: net.name.replace("_", " ") || named(net.pins[0] % ALL), pins: one ? ["", ""] : [of(net, 0), of(net, 1)], level: level?.wires[k], mine: mine?.wires[k], yours: yours?.wires[k] }));
   if (some) shown = shown.filter((row) => row.level && moved(row.level));
   if (trace.wires && !one) [first, second].forEach((pins, chip) => {
     for (let bit = 0; bit < ALL; bit++) {
@@ -336,6 +336,16 @@ function hears(ends) {
   return all;
 }
 
+// a program with this address in a text of several, and whichever one of these fills a queue or keeps a word of memory
+const holds = ({ starts }, pc) => Object.entries(starts).findLast(([, at]) => at <= pc)?.[0];
+const PUSH = 0x34, STORE = 0x1c; // first six bits of an instruction
+function owner(prog, place) {
+  const n = Number(place.slice(1)), base = (w) => w & 511;
+  const does = place[0] === "q" ? (w) => w >>> 26 === PUSH && (w & 7) === n : (w) => w >>> 26 === STORE && !(w >>> 9 & 1) && base(w) <= n;
+  const found = prog.code.flatMap((w, pc) => (does(w) ? [{ pc, from: base(w) }] : [])).sort((a, b) => b.from - a.from)[0];
+  return found && holds(prog, found.pc);
+}
+
 function lines(words, i, after = []) {
   const wanted = {}; // parts of our table by place, q1 for a queue and m16 for a word of memory
   let place = "q1";
@@ -343,7 +353,8 @@ function lines(words, i, after = []) {
   const all = [...new Set([...words.map(([q]) => `q${q}`), ...Object.keys(wanted)])];
   return all.sort((a, b) => (a[0] < b[0]) - (a[0] > b[0]) || a.slice(1) - b.slice(1)).map((place) => { // queues, then memory
     const at = Number(place.slice(1)), want = wanted[place] ?? [], got = place[0] === "q" ? words.filter(([q]) => q === at).map(([, v]) => v) : [...after.slice(at, at + want.flatMap(values).length)];
-    return { i, what: place[0] === "m" ? "stored" : at === 1 ? "heard" : `heard in queue ${at}`, ...spell(got, want) };
+    const who = owner(talk.progs[i], place), does = place[0] === "m" ? "stored" : "heard";
+    return { i, what: who ? `${who} ${does}` : does === "stored" || at === 1 ? does : `heard in queue ${at}`, ...spell(got, want) };
   });
 }
 
@@ -354,12 +365,13 @@ function table(head, rows) {
 
 // queues and threads of one chip after a run
 function inside({ queues, threads }, prog, name) {
+  const several = Object.keys(prog.starts).length > 0;
   return make("section", {}, make("h2", { textContent: name }),
     table(["queue", "words"], queues.flatMap((q, i) => (q.length ? [[i, q.map(hex).join(" ")]] : []))),
-    table(["slot", "state", "line", "source", "x", "y", "z", "p", "q", "late", "private page"], threads.flatMap((t, slot) => {
+    table(["slot", "state", ...(several ? ["program"] : []), "line", "source", "x", "y", "z", "p", "q", "late", "private page"], threads.flatMap((t, slot) => {
       if (!t.alive) return [];
       const [no, text] = prog.lines[t.pc] ?? ["", ""], page = t.page.slice(0, t.page.findLastIndex(Boolean) + 1);
-      return [[slot, t.alone ? "alone" : "racing", no, text.split("#")[0].trim(), ...[t.x, t.y, t.z, t.p, t.q].map(hex), t.late ? "yes" : "no", page.map(hex).join(" ") || "zeros"]];
+      return [[slot, t.alone ? "alone" : "racing", ...(several ? [holds(prog, t.pc)] : []), no, text.split("#")[0].trim(), ...[t.x, t.y, t.z, t.p, t.q].map(hex), t.late ? "yes" : "no", page.map(hex).join(" ") || "zeros"]];
     })));
 }
 

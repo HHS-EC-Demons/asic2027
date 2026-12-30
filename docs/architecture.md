@@ -141,6 +141,15 @@ Sources of our first three rows differ only in their number of threads, so one m
 | Three small memories | tape, program and data each need a port every clock |
 | No filter on our inputs | a filter would delay every answer, so a program adds one with `clean`, and only for a wire whose edges are slow |
 
+## Earlier ideas
+
+| Idea | Where it was before | What differs in our chip |
+|---|---|---|
+| Threads take turns on one pipeline | [barrel processors](https://en.wikipedia.org/wiki/Barrel_processor), such as chips by XMOS with eight threads per core for Ethernet, USB and audio | threads may be rivals, and hardware ends a wrong one |
+| A small engine beside a processor keeps times of pins | PIO of an [RP2350](https://www.raspberrypi.com/documentation/microcontrollers/rp2350.html), and [ports of XMOS chips](https://cdn.sparkfun.com/datasheets/Components/General%20IC/XS1-Port-I-O-TimingX5821A.pdf) | an event can carry a claim, and a delay counts from when a last event was due |
+| Work begins before a condition is known, and wrong work is thrown away | [speculative execution](https://en.wikipedia.org/wiki/Speculative_execution) of a branch | a condition is a level of a wire at an exact time, and up to 14 guesses run at once |
+| Many readings of one input run side by side | nondeterministic automata, in hardware as [Micron's Automata Processor](https://www.cs.virginia.edu/~skadron/Papers/wang_APoverview_CODES16.pdf) | each reading is a program of its own, runs in real time and may drive wires once no rival is left |
+
 ## Options we dropped
 
 With 16 threads our router still had 445 wiring errors after 65 rounds, where 14 threads with equal settings had none after 6 ([51999511232](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51999511232)).
@@ -168,9 +177,10 @@ We tried these on December 26, 2026 with 16 threads where a row names no other n
 | Hardware matches docs/isa.md | `test/` |
 | Random programs match a separate model on every clock, also beside a busy host | `test/test_fuzz.py`, `test/test_loose.py` |
 | A host's words arrive beside 14 busy threads, whatever its last frame was | `test/test_host_random.py` |
+| No burst starts later than our count for its program says, alone or beside any 13 others | `tools/pace.py` counts each path of a program, and `test/watch.v` notes each start in our tests for `test/paced.py` |
 | Finished gates equal this source for any input from any state | `formal/equal.py` |
 | Our chip written a second time, in Hardcaml, equals this source and finished gates | `formal/twin.py`, [hardcaml.md](hardcaml.md) |
-| Finished gates pass our tests too | 751 tests of 129 files in [run 52546938012](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52546938012) with 42 skipped, 67 tests of 3 files in [run 52624485374](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52624485374) with 2 skipped, and none failed. This makes 804 different tests, since 14 ran in both. 12 more files read names inside our source or name unknown devices for hours, and ran on our source only |
+| Finished gates pass our tests too | 751 tests of 129 files in [run 52546938012](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52546938012) with 42 skipped, 67 tests of 3 files in [run 52624485374](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52624485374) with 2 skipped, and none failed. Programs which changed after these runs, and new tests, ran there too, last in [run 52805761003](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52805761003) and [run 52821608361](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52821608361). In all 894 different tests passed there, which `test/passed.py` counts from logs of ten runs. 12 more files read names inside our source or name unknown devices for hours, and ran on our source only |
 | Finished gates keep their answers with delays of our layout | `test/test_delays.py`, and other tests with `CORNER` set |
 | Each signal wire over a memory touches one of its pins and no other wire | `.github/stripes.py` |
 | Protocols work at their rates | `docs/protocols.md` names a test for each |

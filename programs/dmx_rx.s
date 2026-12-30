@@ -1,8 +1,9 @@
-# dmx512 receiver on ui0, keeps COUNT slots from slot FIRST at data words 0 up
+# dmx512 receiver on ui0, keeps COUNT slots from slot FIRST in data words from SLOTS
 # word 126 is how many slots last packet had, word 127 counts packets, and irq rises after each
 # packets with a start code other than 0 are left alone
 .equ BIT 240
 .equ BREAK 5160         # 86 us, a break is at least 88
+.equ SLOTS 0
 .equ FIRST 1
 .equ COUNT 16
 
@@ -41,7 +42,7 @@ next:   mov h, next
 data:   sub z, y, FIRST
         add y, 1
         bge z, COUNT, next
-        st x, [z]
+        st x, [z+SLOTS]
         jmp next
 odd:    mov x, io
         bne x, 0, hunt

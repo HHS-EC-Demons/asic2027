@@ -61,13 +61,29 @@ async def reserved_names(dut):
 
 
 @cocotb.test()
+async def several_programs(dut):
+    """names of one program are its own, names above all programs hold in each, and threads of clean lines stand behind their program"""
+    one = asm.assemble(".equ N 5\n.program one\nl: mov x, N\njmp l\n.program two\n.equ M N+1\nl: mov x, M\njmp l")
+    assert one.code == code("a: mov x, 5\njmp a\nb: mov x, 6\njmp b")
+    assert one.starts == {"one": 0, "two": 2} and one.labels == {"one": 0, "one.l": 0, "two": 2, "two.l": 2}
+    parts = "clean net0, uio2, 4\nhalt", "clean net1, uio3, 5\nhalt"
+    first = code(parts[0])
+    assert code(f".program one\n{parts[0]}\n.program two\n{parts[1]}") == first + asm.assemble(parts[1], first=len(first)).code
+
+
+@cocotb.test()
 async def joined_programs(dut):
     """one behind another gives same words as behind as many halts, and nine programs take a whole chip"""
     with open(os.path.join(ROOT, "programs", "eight.txt")) as f:
-        placed, used = join.join(join.plan(f.read()))
+        parts = join.plan(f.read())
+    placed, used = join.join(parts)
     for at, prog, text in placed:
         defs = {k: v for k, v in prog.names.items() if k.isupper()}
         assert prog.code == asm.assemble("halt\n" * at + text, defs=defs).code[at:]
+    one = asm.assemble(join.source(parts))
+    assert one.code == [w for _, prog, _ in placed for w in prog.code]
+    assert list(one.starts.items()) == [(name, at) for (name, *_), (at, *_) in zip(parts, placed)]
+    assert one.data == {k: v for _, prog, _ in placed for k, v in prog.data.items()}
     assert sum(u["threads"] for u in used) == asm.SLOTS
     wires, queues = [set().union(*(u[k] for u in used for k in ways)) for ways in (("drives", "hears"), ("pushes", "pulls"))]
     assert queues == set(range(8)) and wires >= set(join.NETS) | set(join.WIRES) - {"ui0", "ui1"}

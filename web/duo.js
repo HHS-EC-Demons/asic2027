@@ -223,7 +223,8 @@ export async function play(cores, { sides, wires = "", clocks }, device, tell, p
   const all = sides.map(({ source, name, input }) => {
     const prog = assemble(source, name), todo = orders(input), { labels } = prog, none = todo.go.find((label) => !(label in labels));
     if (none !== undefined) throw new AsmError(`${name} has no label ${none || "behind go"}. Take one of ${Object.keys(labels).join(", ")}.`);
-    return { prog, todo: { ...todo, pcs: todo.go.length ? todo.go.map((label) => labels[label]) : [0] } };
+    const all = Object.values(prog.starts); // of a text with several programs, each starts
+    return { prog, todo: { ...todo, pcs: todo.go.length ? todo.go.map((label) => labels[label]) : all.length ? all : [0] } };
   });
   const got = all.map(() => ({ words: [], told: 0, from: null }));
   const bench = new Bench(cores.slice(0, all.length), all.length > 1 ? nets(wires) : [], got);

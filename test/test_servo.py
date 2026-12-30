@@ -37,7 +37,7 @@ async def ppm(dut):
     c = await fresh(dut)
     sent = [1000, 2000, 1500, 1234, 1999, 1001, 700, 2300]
     await c.write(0, sent)
-    await start_all(c, "ppm_tx", "ppm_rx", LENGTHS=32)
+    await start_all(c, "ppm_tx", ("ppm_rx", {}, {"LENGTHS": 32}))
     out = trace_uo(c, 0)
 
     async def radio(channels, gap):

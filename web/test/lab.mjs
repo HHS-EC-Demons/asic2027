@@ -88,7 +88,8 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
   await talked("I2C memory", /each word arrived.*Chip A heard 0 0 0 0 1 0 0 0 "hi"\s+Chip B stored "hi"$/);
   await measure(page, `programs ${size}`);
   await shoot(page, `programs-${size}`);
-  for (const [name, heard] of [["UART", /Chip B heard "hello"$/], ["CAN bus", /arrived/], ["USB keyboard", /arrived/], ["JTAG chain", /arrived/], ["DSI lamp", /arrived/]]) {
+  for (const [name, heard] of [["UART", /Chip B heard "hello"$/], ["CAN bus", /arrived/], ["USB keyboard", /arrived/], ["JTAG chain", /arrived/],
+    ["Eight protocols at once", /arrived.*Chip A i2c_regs stored 30 12\s.*Chip B uart_rx heard "hello chip B"\s/s], ["DSI lamp", /arrived/]]) {
     await page.selectOption("[name=pair]", name);
     await talked(name, heard);
   }

@@ -6,6 +6,7 @@ on:
       - src/**
       - programs/**
       - tools/asm.py
+      - tools/join.py
       - test/sram_model/**
       - web/**
       - .github/workflows/web.yaml

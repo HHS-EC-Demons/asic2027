@@ -1,5 +1,5 @@
 // programs which speak with each other on two of our chips, in order of docs/protocols.md
-// last come programs which find out what an unknown wire is
+// first comes a talk of eight protocols at once, last come programs which find out what an unknown wire is
 //   group   where a new part of our list begins
 //   name    what a visitor picks, its protocol first
 //   a, b    a program for each chip
@@ -10,6 +10,12 @@
 //   ms      how long this talk takes
 //   heard   what both hosts hear at least, q1 for words out of queue 1 and m16 for memory from word 16 on
 export const PAIRS = [
+  { group: "Together", name: "Eight protocols at once", a: "eight_a", b: "eight_b", tells: "Both chips speak eight protocols with each other at once, on 17 wires",
+    wires: "uart uo0 ui1, spi_cs uo3 ui2, spi_mosi uo2 ui3, spi_miso ui3 uo1, spi_sck uo1 ui4, i2c_scl uio0 uio0, i2c_sda uio1 uio1, ps2_clock uio2 uio2, ps2_data uio3 uio3, swd_clk uio4 uio4, swd_io uio5 uio5, jtag_tms ui2 uo3, jtag_tdi uio7 uo4, jtag_tdo uo4 uio6, jtag_tck ui4 uo2, dmx uo5 uio7, ppm uio6 ui0",
+    say: ['m16 75 75 50 75 100 50 50 75 q0 "hello chip B" q5 0x100 2 4 0 0x5000 6 q7 0x100 255 255 128 0 0x100 q1 4 "chip" 0x141 wait 25 0x84 0 0 0 0 0x100 q3 0x1C 0xF0 0x1C',
+      "q1 0x1A0 2 30 0x20C 0x1A0 2 0x1A1 0x400 0xE00 q5 0x8000 32 0 0 0x4004 8 32 0x1234 0x5678 32 0xBEEF 0xDEAD wait 550 q3 0xED 4"], ms: 1.5,
+    heard: ["q2 0xFF 0xFF 0xFF 0xFF 0xFF 0xFF 0xFF \"chipA\" q4 0xED 4 q6 0 1 0x1477 0x2BA0 1 1 0 0x5000 m2 30 12 m72 0xBEEF 0xDEAD",
+      'q0 "hello chip B" q2 0 0 0 0 0 0 0 30 12 q4 0x1C 0xF0 0x1C 0x400 0x400 q6 0x9477 0x4BA0 1 0 0 0x1234 0x5678 q7 8 m4 "chipA" m80 255 255 128 0 m100 75 75 50 75 100 50 50 75'] },
   { group: "Serial", name: "UART", a: "uart_tx", b: "uart_rx", tells: "Chip A sends a word letter by letter over one wire, and chip B reads along",
     wires: "tx uo0 ui0", say: ['"hello"', ""], ms: 0.55, heard: ["", 'q1 "hello"'] },
   { name: "UART, unknown speed", a: "uart_tx", b: "uart_guess", tells: "Nobody tells chip B a speed, so chip B finds one and loses no letter",
@@ -115,7 +121,7 @@ export const PAIRS = [
   { name: "Servo", a: "servo", b: "meter", tells: "Chip A steers a servo arm, and chip B measures how long each pulse is",
     wires: "servo uio0 ui0", say: ["m0 150 100 125 150 175 200 150 150", "1"], quick: [{ FRAME: 500 }], ms: 1.5, heard: ["", "q1 9000 0 21000 0"] },
   { name: "PPM radio control", a: "ppm_tx", b: "ppm_rx", tells: "A remote control sends eight sticks of a model boat as gaps between pulses",
-    wires: "ppm uo0 ui0", say: ["m0 75 75 50 75 100 50 50 75", ""], quick: [{ FRAME: 1000, PULSE: 15 }, { 3000: 150 }], ms: 2.5, heard: ["", "q1 8 m0 75 75 50 75 100 50 50 75"] },
+    wires: "ppm uo0 ui0", say: ["m0 75 75 50 75 100 50 50 75", ""], quick: [{ FRAME: 1000, PULSE: 15 }, { GAP: 150 }], ms: 2.5, heard: ["", "q1 8 m0 75 75 50 75 100 50 50 75"] },
   { name: "Quadrature knob", a: "encoder", b: "quadrature", tells: "A hand turns a knob five steps right and three steps left",
     wires: "a uo0 ui0 low, b uo1 ui1 low", say: ["5 0xFFFD", "m0 0"], ms: 0.55, heard: ["q1 0 0", "m0 2"] },
   { name: "Stepper motor", a: "stepper", b: "meter", tells: "Chip A turns a motor slowly, then quicker, and chip B measures times between steps",

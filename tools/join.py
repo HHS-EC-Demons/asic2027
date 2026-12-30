@@ -3,7 +3,8 @@
 """joins programs into one chip, moves each to wires, queues and words of its own, and stops if two clash
 
 python3 tools/join.py programs/eight.txt              # what each program takes
-python3 tools/join.py programs/eight.txt eight.hex    # also words for a host, as asm.py writes, then each start as >00a
+python3 tools/join.py programs/eight.txt eight.s      # also one text of all programs, which asm.py takes
+python3 tools/join.py programs/eight.txt eight.hex    # or words for a host, as asm.py writes
 """
 
 import os
@@ -22,7 +23,7 @@ SETS = re.compile(r"\b(?:mov|ld|add|sub|and|or|xor|shl|shr|rev) +pins,")
 
 def rewire(text, swaps):
     """swap wire names, or queues when keys are numbers"""
-    text = re.sub(r"\b(push |pull \w+, )(\d+)\b", lambda m: f"{m[1]}{swaps.get(int(m[2]), m[2])}", text)
+    text = re.sub(r"\b(push |pull \w+, |queue )(\d+)\b", lambda m: f"{m[1]}{swaps.get(int(m[2]), m[2])}", text)
     words = "|".join(k for k in swaps if isinstance(k, str))
     return re.sub(rf"\b({words})\b", lambda m: swaps[m[0]], text) if words else text
 
@@ -64,6 +65,19 @@ def place(parts, defs=None):
         out.append((at, asm.assemble(text, name, {**(defs or {}), **own}, at), text))
         at += len(out[-1][1].code)
     return out
+
+
+def source(parts):
+    """one text of all programs, each behind a line with its name and with its changes made"""
+    out, names = [], []
+    for name, swaps, own in parts:
+        with open(os.path.join(PROGRAMS, name + ".s")) as f:
+            text = rewire(f.read(), swaps)
+        for k, v in own.items():
+            text = re.sub(rf"(?m)^(\s*\.equ\s+{k}\s+)[^#\n]*?(?=\s*(?:#|$))", rf"\g<1>{v}", text)
+        names.append(name)
+        out.append(f".program {name}{f'_{names.count(name)}' * (names.count(name) > 1)}\n{text}")
+    return "\n".join(out)
 
 
 def takes(prog, text):
@@ -192,19 +206,19 @@ def table(parts, placed, used):
 
 def main():
     if len(sys.argv) not in (2, 3):
-        sys.exit("usage join.py plan.txt [out.hex]")
+        sys.exit("usage join.py plan.txt [out.s or out.hex]")
     try:
         with open(sys.argv[1]) as f:
-            parts = plan(f.read())
+            about = f.read()
+        parts = plan(about)
         placed, used = join(parts)
     except (OSError, asm.AsmError) as e:
         sys.exit(f"joining stopped, {e}")
     print(table(parts, placed, used))
     if len(sys.argv) == 3:
+        text = "".join(line + "\n" for line in about.splitlines() if line.startswith("#")) + "\n" + source(parts)
         with open(sys.argv[2], "w") as f:
-            f.writelines(f"{w:08x}\n" for _, prog, _ in placed for w in prog.code)
-            f.writelines(f"@{k:03x} {v:04x}\n" for _, prog, _ in placed for k, v in sorted(prog.data.items()))
-            f.writelines(f">{at:03x}\n" for at, *_ in placed)
+            f.write(text if sys.argv[2].endswith(".s") else asm.listing(asm.assemble(text, sys.argv[1])))
 
 
 if __name__ == "__main__":
