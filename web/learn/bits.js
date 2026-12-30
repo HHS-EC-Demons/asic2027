@@ -218,3 +218,102 @@ export function runs(sheet, row, scale = 1) {
   while (out.length && out.at(-1)[0] === rest) out.pop();
   return out.length && out[0][0] === rest ? out.slice(1) : out; // code manchester may start at rest
 }
+
+// bits of a frame a receiver takes from levels, stuffed ones left out
+//
+// known bits end where a line comes back to rest, fill is how rest reads on from there
+export class Stream {
+  constructor(sheet, heard) {
+    Object.assign(this, { sheet, rest: Number(sheet.rest), known: "", fill: "", ends: null, at: 0, run: 0, last: "" });
+    const t = unit(sheet), levels = [];
+    if (!heard.length || heard[0][0] === this.rest) wrong("silence");
+    if (sheet.code === "pulse") {
+      this.pulses(heard, t);
+      return;
+    }
+    for (const [level, clocks] of heard) {
+      const n = Math.max(1, round(clocks / t));
+      if (Math.abs(clocks - n * t) > 0.1 * t + sheet.error * clocks + 1) wrong("time");
+      for (let i = 0; i < n; i++) levels.push(level);
+    }
+    this[sheet.code](levels);
+    if (sheet.code !== "uart" && sheet.lead.map(() => this.raw()).join("") !== sheet.lead.join("")) wrong("lead");
+  }
+
+  plain(levels) {
+    [this.known, this.fill] = [levels.join(""), String(this.rest)];
+  }
+
+  flip(levels) {
+    const all = [this.rest, ...levels, this.rest], kind = Number(this.sheet.kind), flips = all.slice(1).map((b, i) => b !== all[i]);
+    [this.known, this.fill] = [flips.map((f) => (f ? kind : 1 - kind)).join(""), String(1 - kind)];
+    this.ends = [levels.length, flips.length];
+  }
+
+  manchester(levels) {
+    const rise = this.sheet.kind === "rise";
+    if ((this.sheet.lead[0] ^ rise) === this.rest) levels = [this.rest, ...levels]; // nobody sees a first half at rest
+    if (levels.length % 2) levels = [...levels, this.rest];
+    if (levels.some((b, i) => i % 2 && b === levels[i - 1])) wrong("code");
+    this.known = levels.filter((_, i) => i % 2).map((b) => Number((b === 1) === rise)).join("");
+  }
+
+  biphase(levels) {
+    const more = !(levels.length % 2), kind = Number(this.sheet.kind); // a last flip may start one more bit
+    levels = [...levels, ...Array(more ? 2 : 1).fill(this.rest)];
+    if (levels.some((b, i) => i % 2 === 0 && b === (i ? levels[i - 1] : this.rest))) wrong("code");
+    this.known = levels.filter((_, i) => i % 2).map((b, i) => (levels[2 * i] !== b ? kind : 1 - kind)).join("");
+    this.ends = [this.known.length - more, this.known.length];
+  }
+
+  uart(levels) {
+    const s = this.sheet, n = s.char + (s.parity !== null), long = 1 + n + s.stop;
+    for (let at = 0; at < levels.length; at += long) {
+      const c = levels.slice(at, at + long);
+      while (c.length < long) c.push(this.rest);
+      if (c[0] === this.rest || c.slice(1 + n).some((x) => x !== this.rest)) wrong("character");
+      this.known += c.slice(1, 1 + n).map((x) => Number(x === this.rest)).join("");
+    }
+  }
+
+  pulses(heard, t) {
+    const s = this.sheet, near = 0.1 * t + 1, like = (clocks, n) => Math.abs(clocks - n * t) <= near + s.error * clocks;
+    if (s.lead.length) {
+      if (heard.length < 3 || !like(heard[0][1], s.lead[0]) || !like(heard[1][1], s.lead[1])) wrong("lead");
+      heard = heard.slice(2);
+    }
+    const marks = heard.filter((_, i) => i % 2 === 0).map((h) => h[1]), spaces = heard.filter((_, i) => i % 2).map((h) => h[1]);
+    if (!s.stop) spaces.push(null);
+    else if (!like(marks.pop(), s.stop)) wrong("stop");
+    marks.slice(0, spaces.length).forEach((m, i) => {
+      const p = spaces[i], fits = [0, 1].filter((b) => like(m, s.pulse[2 * b]) && (p === null || like(p, s.pulse[2 * b + 1])));
+      if (fits.length !== 1) wrong("code");
+      this.known += fits[0];
+    });
+  }
+
+  raw() {
+    const b = this.known[this.at++] || this.fill;
+    if (!b) wrong("short");
+    return b;
+  }
+
+  take() {
+    const b = this.raw();
+    if (this.sheet.stuff) {
+      const [most, kind] = this.sheet.stuff;
+      [this.run, this.last] = [b === this.last ? this.run + 1 : 1, b];
+      if (this.run === most && (kind === "equal" || (b === "1") === (kind === "ones"))) {
+        [this.run, this.last] = [1, this.raw()];
+        if (this.last === b) wrong("stuffing");
+      }
+    }
+    return b;
+  }
+
+  // nothing but rest may follow
+  over() {
+    const { at, ends, fill, known } = this;
+    if (ends ? !ends.includes(at) && !(fill && at > ends[1]) : at < known.length || !fill && at !== known.length) wrong("long");
+  }
+}
