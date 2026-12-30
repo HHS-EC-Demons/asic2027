@@ -1722,19 +1722,20 @@ def linux_lights(r):
         if not path:
             raise Skip("this computer's firmware gives no lights")
         root(r, "dd", f"of={path}", "bs=1", data=b"\0")         # brightness 0 keeps each byte as it is
-        r.port.sleep(0.2)
-        r.b.pull(1, 16)
+        r.b.drain(1, 1000, 0.3)     # this driver darkens all lights as it loads, and once more after a new brightness
         for _ in range(10):
             lights = [r.bytes(3) for _ in range(5)]
             root(r, "dd", f"of={path}", "bs=20", data=b"".join(red_green_blue + b"\0" for red_green_blue in lights))
-            r.port.sleep(0.05)
-            got = [w for w in r.b.pull(1, 16) if w is not None]
             want = [v for red, green, blue in lights for v in (green, red, blue)] + [0x8000 + 15]
+            got = r.b.drain(1, len(want) + 1, 0.1)      # one word more, since none may follow
             r.log("lights", *[v.hex() for v in lights], "came as", got)
             score.add("pictures", got == want)
     finally:
         r.pi.remove(words)
     return score.end()
+
+
+EVENT = struct.Struct("@llHHi")         # of linux, 16 bytes for a program of 32 bits and 24 for one of 64
 
 
 @check("linux-knob", "Linux counts each step of 10 random turns both ways of a knob which encoder plays, by its driver rotary-encoder", pi=True, real=True)
@@ -1768,10 +1769,10 @@ def linux_knob(r):
             for _ in range(10):
                 steps = r.rnd.choice([-1, 1]) * r.rnd.randint(1, 60)
                 r.b.push(0, [steps])
-                r.port.sleep(0.15)
-                moved = 0
-                while select.select([fd], [], [], 0)[0]:
-                    moved += sum(v for _, _, kind, _, v in struct.iter_unpack("=qqHHi", os.read(fd, 64 * 24)) if kind == 2)
+                moved, end = 0, r.port.now() + 0.2
+                while r.port.now() < end:
+                    if select.select([fd], [], [], 0.02)[0]:
+                        moved += sum(v for _, _, kind, _, v in EVENT.iter_unpack(os.read(fd, 64 * EVENT.size)) if kind == 2)
                 r.log("knob", steps, "linux counted", moved)
                 score.add("turns", moved == steps)
         finally:
