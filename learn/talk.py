@@ -23,6 +23,7 @@ TOKEN = 200             # and to ask for a mark
 CHUNK = 64              # most words it reads before it looks again
 FULL = 511              # so many changes after a mark our program stops its tape
 OFTEN = 32              # a host sets a new mark once it has read more than this, with less of it left to read
+LATE = 384              # but not so many words after a mark, since a tape may stop before a new one gets there
 BEAT = 100000           # clocks of silence until it sets one with a pair of words
 AWAY = 15               # levels of ui0 to ui3, which nobody moves
 
@@ -347,8 +348,11 @@ def record(side, seed):
                 clock += READ * (head - read) + STATUS * ((head - read) // CHUNK)
                 break
             if read - mark > OFTEN >= head - read:      # we keep up
-                token(False)
-                mark = read
+                if head - mark < LATE:
+                    token(False)
+                    mark = read
+                elif head == read:              # a new line starts in this pause
+                    break
             if head > read:
                 head = min(head, read + CHUNK)
                 clock += READ * (head - read)

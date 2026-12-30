@@ -16,7 +16,7 @@ Row hex(std::istream &in) {
 
 // a host on our spi port which does one thing after another, while a talk goes on
 struct Listener {
-  enum { SCK = 0x80, MOSI = 0x40, CS = 0x20, FULL = 512, CHUNK = 64, OFTEN = 32, BEAT = 100000 };
+  enum { SCK = 0x80, MOSI = 0x40, CS = 0x20, FULL = 512, CHUNK = 64, OFTEN = 32, LATE = 384, BEAT = 100000 };
   struct Edge {
     long at;
     int levels;
@@ -112,7 +112,10 @@ struct Listener {
         for (int n; got < head - 1; got += n) tape(zero + got, n = std::min<long>(CHUNK, head - 1 - got), out);
         break;
       }
-      if (got - mark > OFTEN && more <= OFTEN) token(0), mark = got;        // we keep up
+      if (got - mark > OFTEN && more <= OFTEN) {
+        if (got + more - mark < LATE) token(0), mark = got;     // we keep up
+        else if (!more) break;          // a tape may stop before a mark gets there, so a new line starts in this pause
+      }
       if (more) {
         more = std::min<int>(more, CHUNK);
         tape(zero + got, more, out);
