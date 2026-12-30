@@ -145,7 +145,7 @@ def alternate(rows):
     if limit is not None:               # frames of one side are longer
         next_to = [(a, b) for row in rows for a, b in zip(row, row[1:])]
         out += [[(a, b) for a, b in next_to if (a.units <= limit, b.units <= limit) == way] for way in ((False, True), (True, False))]
-    if not sure:
+    if not sure or any((a <= sure) == (b <= sure) for some in waits(rows) for a, b in zip(some, some[1:])):
         out += [[(a, b) for row, late in turns for a, b in list(zip(row, row[1:]))[late ^ k::2]] for k in (0, 1)]
     return out
 
