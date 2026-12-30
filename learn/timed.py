@@ -40,21 +40,22 @@ def first_class(values):
     return sum(s[:i]) / i
 
 
-def unit_of(marks, spaces):
-    """clocks of a unit, so times are whole units, give or take a fifth"""
-    fits = []
+def units_of(marks, spaces):
+    """clocks of a unit, so times are whole units, give or take a fifth, likely ones first"""
+    firsts, others = [], []
     for small in (first_class(marks), first_class(spaces)):
-        for n in range(1, 7):
+        out = firsts
+        for n in range(1, 9):
             u = small / n
             near = [t / u for t in marks + spaces if t < 9 * u]
             good = sum(abs(x - max(1, round(x))) <= 0.23 + 0.02 * x + 2 / u for x in near)
             if near and good > 0.93 * len(near):
                 whole = [(t, max(1, round(t / u))) for t in marks + spaces if t < 9 * u]
-                fits.append(sum(t for t, _ in whole) / sum(k for _, k in whole))
-                break
-    if not fits:
+                out.append(sum(t for t, _ in whole) / sum(k for _, k in whole))
+                out = others
+    if not firsts:
         raise Unknown("times between level changes are no multiples of one unit")
-    return max(fits)
+    return sorted(firsts, reverse=True) + sorted(others, reverse=True)
 
 
 def fit(times, places):
@@ -85,7 +86,8 @@ class Timed:
                     (self.spaces if a[1] == self.rest else self.marks).append(b[0] - a[0])
         if len(self.marks) < 20 or len(self.spaces) < 20:
             raise Unknown("too few level changes")
-        self.unit = unit_of(self.marks, self.spaces)
+        self.units = units_of(self.marks, self.spaces)
+        self.unit = self.units[0]
 
     def bursts(self, most, joined=()):
         """clocks of edges without a rest of more than `most` units, first one leaves rest, with clock of an edge behind
@@ -154,8 +156,10 @@ def halves(talk):
 # ---- marks and spaces ----
 def pulses(talk):
     """a mark and a space for each bit, of two kinds, maybe after a longer pair and with a last mark"""
-    for part in (1, 2, 3):              # a longer pair may tell of a smaller unit
-        got = marked(talk, talk.unit / part, part)
+    done = []
+    for part, u in [(1, u) for u in talk.units] + [(n, talk.unit / n) for n in (2, 3)]:     # a longer pair may tell of a smaller unit
+        got = marked(talk, u, part) if all(abs(u / v - 1) > 0.03 for v in done) else None
+        done.append(u)
         if got:
             yield got
             return
