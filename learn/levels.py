@@ -221,8 +221,8 @@ def apart(rows, left, two):
     return more if len(more) > 0.6 * long else None
 
 
-def longest(rows, start, same, lost=0):
-    """bits of a longest run behind a lead, runs of zeros only unless `same`, a few rows may have longer ones"""
+def longest(rows, start, same):
+    """bits of a longest run behind a lead in each row, shortest first, runs of zeros only unless `same`"""
     out = []
     for row in rows:
         most, run, last = 0, 0, ""
@@ -231,7 +231,7 @@ def longest(rows, start, same, lost=0):
             if run > most and (same or b == "0"):
                 most = run
         out.append(most)
-    return sorted(out)[-1 - lost]
+    return sorted(out)
 
 
 def taken(bits, start, most, same):
@@ -329,20 +329,23 @@ def stuffings(head, rows, same):
         ends.append(start)
         while (same or head[start - 1] == "0") and ends[-1] > 1 and head[ends[-1] - 1] == head[start - 1]:
             ends.append(ends[-1] - 1)
-    out = []
+    out, odd = [], False
     for start in ends:
-        k, less = (longest(rows, start, same, lost) for lost in (0, len(rows) // 25))
+        runs = longest(rows, start, same)
+        k, less = runs[-1], runs[-1 - len(rows) // 25]
         if 2 <= k <= 16:
             out.append((places(rows, start, same, k), start, k))
         if 2 <= less < k:               # two frames may look like one, a bit of noise is no reason either
-            got = places(rows, start, same, less)
-            out += [(got, start, less)] * (got > 16 and got > 3 * places(rows, start, same, less + 1))
+            got, end, more = places(rows, start, same, less), runs.count(less), sum(r > less for r in runs)
+            if got > 16 and got > 3 * places(rows, start, same, less + 1) and end - more > 3 * (end + more) ** 0.5:     # by chance half of all runs go on
+                out.append((got, start, less))
+                odd = True
     sure = max((p for p, _, _ in out), default=0)
     out.sort(key=lambda o: (-o[0] - 3 * (o[1] == ends[0]), -o[1]))      # a bit or two more fit by chance, and most leads end where bits begin to move
     got = [(start, k) for p, start, k in out if 3 * p + 3 > sure]
     short = sorted(map(len, rows))[len(rows) // 8]
     bare = [(max(short - 1, 1) if short < n else n, 0)]         # an answer may end within what all frames have in common
-    return got if sure > 16 else bare + got if sure < 4 else got + bare
+    return got if sure > 16 and not odd else bare + got if sure < 4 else got + bare
 
 
 def length(bits, most, same, zero):
