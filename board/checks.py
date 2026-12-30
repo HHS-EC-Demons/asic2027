@@ -985,7 +985,7 @@ def swd(r):
         said = [by_socket(debugger(pi, clock, data), *DAP, then=then)]
     for text in said:
         r.log("swd", *[repr(t) for t in text.splitlines()])
-    if all("driver was not found" in t or "doesn't support" in t for t in said):
+    if all("interface was not found" in t or "adapter doesn't support" in t for t in said):
         raise Skip("this openocd has no driver for two pins")
     text = max(said, key=lambda t: "SWD DPIDR" in t)
     need("SWD DPIDR 0x2ba01477" in text, "no id, its words are in our log")
