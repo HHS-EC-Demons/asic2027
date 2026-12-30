@@ -1,7 +1,7 @@
 # DShot from a flight controller, on one of ui0 to ui3 at 150, 300, 600 or 1200 kbit/s, and nobody says which
 # queue 1 gets number of its wire, its rate in kbit/s, then 12 bits of each frame with a right check
 .equ SAMPLE 27          # 0.54 bits at 1200 kbit/s, where a 0 is low already and a 1 still high
-.equ REST 65            # 1.3 bits, a wire stays low for so long only between frames
+.equ REST 65            # 1.3 bits, a wire stays low for so long only between frames, also before a first one
 .equ TAPE0 20 | 20 << 5 | 31 << 10      # wire in=tape0 ck=tape0 as a number
 
         mark ui0                # tape holds each change of ui0 to ui3, so we may compute longer than a pulse lasts
