@@ -257,3 +257,121 @@ def sums_of(side, low, step=1, stops=(), known=(), sizes=range(16, 2, -1), kinds
                 yield Sums(kind, k, minus, cuts, start, word)
             if got:
                 break
+
+
+def lowest(side, long, k, low, stops, known, cols, find, column, step):
+    """ways to cut frames whose lowest bits add up to that of a check, few fields first"""
+    rows = side.rows
+    goal = column(r[-k if low else -1] for r in rows)
+    tails = []                                  # start and bits of repeated words, and what their lowest bits add up to
+    if side.each:
+        w = side.each
+        for start in (long, long - w):
+            if start >= 0:
+                bits = []
+                for r in rows:
+                    at = [p + j if low else p + w - 1 - j for p in range(start, len(r) - k, w) for j in range(0, w, k)]
+                    bits.append(str(sum(r[i] == "1" for i in at) & 1))
+                tails.append((start, w, column(bits)))
+    else:
+        tails.append((long, 0, 0))
+        for w in range(max(3, step), min(WIDE, long // 2) + 1):
+            x, p = 0, long
+            while w % step == 0 and p >= w:
+                p -= w
+                for j in range(0, w, k):
+                    x ^= cols[p + j if low else p + w - 1 - j]
+                if p + w < long:
+                    tails.append((p, w, x))
+    out = []
+    for start, w, x in tails:
+        if start > HEAD:
+            continue
+        sure = {p for p in stops if 0 < p < start} | ({0} if low else {start}) if start else set()
+        sure = {p if low else p - 1 for p in sure}      # a field starts or ends here, so its lowest bit is known
+        for a, b in known:
+            if b <= start:
+                stops = {*stops, a, b}
+                sure |= set(range(a, b, k) if low else range(b - 1, a - 1, -k))
+        for i in sure:
+            x ^= cols[i]
+        places = find.upto(start, goal ^ x, not w or side.each > 0)
+        if places is None:
+            continue
+        for picked in find.others(places, start):
+            if not sure & set(picked):
+                ends = {p if low else p + 1 for p in sure | set(picked)} | {p for p in stops if p < start} | {start}
+                out.append((len(picked) + (w > 0), len(out), (tuple(shorter(sorted(ends - {0}), k, low)), start, w)))
+    return [shape for _, _, shape in sorted(out)[:6]]
+
+
+def shorter(ends, k, low):
+    """no field is longer than our language allows"""
+    out, a, most = [], 0, WIDE // k * k
+    for b in ends:
+        while b - a > WIDE:
+            a += most if low else (b - a) % most or most
+            out.append(a)
+        out.append(b)
+        a = b
+    return out
+
+
+class Few:
+    """finds columns in front of a place which add up to a goal"""
+
+    def __init__(self, cols, most, low, step):
+        self.cols, self.most = cols, most
+        self.at = [i for i, c in enumerate(cols[:HEAD]) if c and (i % step == 0 if low else i % step == step - 1)]
+        self.ones, self.twos = {}, {}           # a sum, and columns of it, one with an early last column if there are more
+        self.lines, self.sizes = [], []         # highest bit, a sum of columns and which these are, and how many lines each prefix has
+        for n, i in enumerate(self.at):
+            self.sizes.append(len(self.lines))
+            v, who = cols[i], 1 << n
+            for top, x, y in self.lines:
+                if v >> top & 1:
+                    v, who = v ^ x, who ^ y
+            if v:
+                self.lines.append((v.bit_length() - 1, v, who))
+            for j in self.at[:n]:
+                self.twos.setdefault(cols[i] ^ cols[j], (j, i))
+            self.ones.setdefault(cols[i], i)
+        self.sizes.append(len(self.lines))
+
+    def others(self, places, start):
+        """columns which are alike tell the same, returns up to 8 ways to pick these"""
+        out = [()]
+        for p in places:
+            alike = [p] + [i for i in self.at if i < start and i != p and self.cols[i] == self.cols[p]]
+            out = [(*o, i) for o in out for i in alike][:8]
+        return out
+
+    def upto(self, start, goal, deep):
+        if goal == 0:
+            return ()
+        ones, twos, cols = self.ones, self.twos, self.cols
+        if ones.get(goal, start) < start:
+            return (ones[goal],)
+        late = 0, start                         # a pair which comes too late
+        if twos.get(goal, late)[1] < start:
+            return twos[goal]
+        n = 0
+        for i in self.at:
+            if i >= start:
+                break
+            n += 1
+            got = twos.get(goal ^ cols[i], late)
+            if got[1] < start and i not in got:
+                return (*got, i)
+        if n <= self.most:                      # more frames than columns, so only one sum can fit
+            who = 0
+            for top, x, y in self.lines[:self.sizes[n]]:
+                if goal >> top & 1:
+                    goal, who = goal ^ x, who ^ y
+            return None if goal else tuple(self.at[i] for i in range(n) if who >> i & 1)
+        if deep:
+            for v, two in twos.items():
+                got = twos.get(goal ^ v, late)
+                if got[1] < start > two[1] and not set(got) & set(two):
+                    return got + two
+        return None
