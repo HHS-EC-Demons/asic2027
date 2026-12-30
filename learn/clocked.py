@@ -133,8 +133,11 @@ def splits(clocked, low):
     for up in grows(count):
         for a, b in runs_of_ones(rows, up, values, first, base):
             ends = [(a + up * c, b + up * c) for c in values]
+            asks = [r[:x] for r, (x, _) in zip(rows, ends)]
             if any(y < len(r) for r, (_, y) in zip(rows, ends)):        # something has to come behind this rest
-                yield [r[:x] for r, (x, _) in zip(rows, ends)], [r[y:] for r, (_, y) in zip(rows, ends)], b - a, b - a
+                yield asks, [r[y:] for r, (_, y) in zip(rows, ends)], b - a, b - a
+            elif b - a > 1:                 # or an answer looks like rest
+                yield asks, ["1" * (b - a - 1)] * len(rows), 1, 0
     yield rows, None, 0, 0
 
 
