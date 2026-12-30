@@ -115,8 +115,9 @@ jobs:
           git submodule update -q --init --depth 1 jimtcl
           (./bootstrap nosubmodule && ./configure --enable-internal-jimtcl --enable-remote-bitbang --disable-werror && make -j 4) \
             > build.log 2>&1 || (tail -40 build.log; exit 1)
-          sudo install src/openocd /usr/local/bin
-          openocd --version
+          install -D src/openocd ~/ours/openocd
+          echo ~/ours >> $GITHUB_PATH     # before that of our simulator's tools, which has no swd here
+          ~/ours/openocd --version
       - run: |
           gh run download $BUILD -n details_acorn -D details
           gh run download $GITHUB_RUN_ID -n bench_acorn
@@ -129,6 +130,7 @@ jobs:
           goals=${ONLY:+digits=$ONLY build/acorn/digits.txt}
           make -C board -j 4 -k -O BOARD=acorn LONG=1 COMMIT=$commit -o build/acorn/net.json -o build/acorn/net.fasm \
             -o build/acorn/board.bit -o build/acorn/bench_acorn.pyz ${goals:-sims}
+          for n in $(tr , " " <<< "${ONLY:-swd}"); do grep "^$n *passed" board/build/acorn/digits.txt; done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
