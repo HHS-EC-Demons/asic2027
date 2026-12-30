@@ -254,8 +254,8 @@ class Numbers:
             low, high = min(waits), max(waits)
             if high - low < 0.5:        # nobody hits a place so well with a clock of its own
                 raise Unknown("an answer always comes after one time")
-            more = (high - low) * max(6 / len(waits), 0.25) + 0.4
-            self.first, self.last = int(low + 0.25), int(high) + 1
+            more = (high - low) * 6 / len(waits) + 0.4
+            self.first, self.last = int(low + 0.25), int(high + 0.8)
             self.soon = min(max(int(low > 0.7), int(low - more)), self.first)
             self.late = int(high + more) + 1
             self.low = low, low - 3 * (high - low) / len(waits)
