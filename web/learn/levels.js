@@ -112,3 +112,106 @@ export function cut(talk, most, joined = new Set()) {
   });
   return out;
 }
+
+// levels of a frame up to a length, a line rests behind it
+export const filled = (bits, n = 64) => bits.padEnd(n, "0");
+
+// a level for each unit
+export function drawn(places) {
+  let out = "";
+  for (let i = 1; i < places.length; i++) out += (i % 2 ? "1" : "0").repeat(places[i] - places[i - 1]);
+  return out;
+}
+
+// edges of each frame, two frames where a line at one pace does not go through all edges
+function split(rows, u) {
+  const units = [[], []], edges = rows.map((row) => row[3]);
+  for (const [, , times, places] of rows) {
+    const [gain, i] = halves(times, places, u, null);
+    if (!(gain > 0.15 && i && i > 5 && times.length - i > 5)) continue;
+    [[0, i], [i, times.length]].forEach(([a, b], side) => {
+      const f = fit(times.slice(a, b), places.slice(a, b));
+      units[side].push([f[1] / u - 1, places[b - 1] - places[a]]);
+    });
+  }
+  const paces = units[0].length > 3 ? units.map((side) => sum(side.map(([x, n]) => x * n * n)) / sum(side.map(([, n]) => n * n))) : null;
+  const out = rows.map(([, , times, places]) => {
+    const [gain, i] = paces ? halves(times, places, u, paces) : [0, null];
+    if (gain > 0.08) return i ? [[0, i], [i, times.length]] : [];
+    return [[0, times.length]];
+  });
+  const pieces = () => out.flatMap((parts, n) => parts.map(([a, b]) => drawn(edges[n].slice(a, b))));
+  const head = common(pieces()), asks = out.flatMap((parts, n) => (parts.length === 2 ? [edges[n][parts[0][1] - 1]] : []));
+  if (head.length > 9 || head.length > 5 && asks.length > 5) { // both start alike, which shows where an answer starts
+    const more = new Map(), low = min(...asks) - 2, high = max(...asks) + 2;
+    edges.forEach((places, n) => {
+      if (out[n].length === 2) return;
+      const bits = drawn(places);
+      const at = range(2, places.length - 1, 2).filter((i) => places[i - 1] >= head.length && bits.startsWith(head, places[i]))
+        .filter((i) => asks.length < 6 || low < places[i - 1] && places[i - 1] < high);
+      if (at.length === 1) more.set(n, [[0, at[0]], [at[0], places.length]]);
+    });
+    const chance = sum(edges.map((places) => places.at(-1))) / 2 ** head.length; // words of an answer may look like a head now and then
+    if (more.size > max(2 + 2 * chance, rows.length / 40)) for (const [n, parts] of more) out[n] = parts;
+  }
+  const left = new Map(out.flatMap((parts, n) => (parts.length === 2 ? [] : [[n, drawn(edges[n])]])));
+  for (const [answer, some] of usual(tally(pieces()), 2)) { // an answer which never changes shows where it starts
+    if (some < max(6, rows.length / 8)) break;
+    const ends = [...left].filter(([, bits]) => bits.endsWith(`0${answer}`)).map(([n]) => n);
+    const others = sorted([...left].filter(([n]) => !ends.includes(n)).map(([, bits]) => bits.length));
+    const limit = others.length ? others[floor(others.length * 19 / 20)] : answer.length, long = ends.filter((n) => left.get(n).length > limit);
+    if (long.length <= 2 + rows.length * 4 / 2 ** answer.length) continue;
+    for (const n of long) {
+      const i = edges[n].indexOf(left.get(n).length - answer.length);
+      out[n] = [[0, i], [i, edges[n].length]];
+    }
+    break;
+  }
+  return like(rows, out, u);
+}
+
+// splits what looks like two frames of one length each, as others which were split by speed or by a long wait show both lengths
+function like(rows, out, u) {
+  const long = (row) => row[3].at(-1);
+  const two = rows.flatMap((row, n) => (out[n].length === 2 ? [[row[3][out[n][0][1] - 1], long(row) - row[3][out[n][1][0]]]] : []));
+  const left = range(0, out.length).filter((n) => out[n].length !== 2);
+  let groups = [two];
+  if (two.length < 6 && left.length > 7) {
+    const sizes = sorted(left.map((n) => long(rows[n]))), few = floor(sizes.length / 8), spans = [[sizes[few], sizes.at(-1 - few)]];
+    for (let i = few; i + 1 < sizes.length; i++) if (sizes[i + 1] > 1.4 * sizes[i] && 1.4 * sizes[i] > 14) spans.push([sizes[i + 1], sizes.at(-1)]);
+    groups = spans.map(([low, high]) => rows.slice(1).flatMap((b, i) => {
+      const a = rows[i], both = (b[2][0] - a[2][0]) / u + long(b);
+      return a[0] === b[0] && a[1] === b[1] && low - 2 <= both && both <= high + 2 ? [[long(a), long(b)]] : [];
+    }));
+  }
+  for (const two of groups) {
+    const more = two.length > 1 ? apart(rows, left, two) : null;
+    if (!more?.size) continue;
+    for (const [n, parts] of more) out[n] = parts;
+    break;
+  }
+  return out;
+}
+
+// cuts frames which are as long as two others with a wait between, null if this holds for few or if lengths of these others differ a lot
+function apart(rows, left, two) {
+  const [[a, b], [c, d]] = [0, 1].map((k) => {
+    const x = sorted(two.map((t) => t[k])), few = floor(x.length / 16);
+    return [x[few], x.at(-1 - few)];
+  });
+  if (b - a > 9 || d - c > 9) return null; // with a count nobody knows where a request ends
+  const more = new Map();
+  let long = 0;
+  for (const n of left) {
+    const places = rows[n][3], all = places.at(-1), at = [];
+    if (all < max(b, d) + 2) continue;
+    long++;
+    for (let i = 2; i < places.length - 1; i += 2) {
+      const ask = places[i - 1], say = all - places[i];
+      if (a - 6 <= ask && ask <= b + 1 && c - 6 <= say && say <= d + 1) at.push([ask - places[i], i]);
+    }
+    at.sort(order);
+    if (at.length === 1 || at.length && at[0][0] < at[1][0] - 1) more.set(n, [[0, at[0][1]], [at[0][1], places.length]]); // a wait is longer than other rests
+  }
+  return more.size > 0.6 * long ? more : null;
+}
