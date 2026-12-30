@@ -98,7 +98,8 @@ class Pair {
   constructor(cores, s, slow, noise) {
     this.sims = cores.map((core) => new Sim(core));
     Object.assign(this, { slow, noise, debt: 0, was: [-1, -1, -1], trace: [], moves: s.wires.map(() => []), level: null });
-    const rest = { select: s.select && !s.select[0], clock: s.rest, data: s.rest, back: s.rest };
+    const free = s.code === "clock" || s.rest; // a data wire beside a clock rests high, as in our judge
+    const rest = { select: s.select && !s.select[0], clock: s.rest, data: free, back: free };
     this.rest = s.wires.reduce((v, wire, i) => v | rest[wire] << i, 0) | 255 << s.wires.length & 255;
     this.join();
   }
