@@ -348,6 +348,7 @@ def ranked(roles, ways):
     tries.sort(key=lambda t: (round(3 * t[0]), t[1]))   # a right reading needs few bits, since checks and parity follow from others
     least = min((t[0] for t in tries), default=0)
     tries = [t for t in tries if t[0] < 1.15 * least + 5]
+    two = any(t[5] for t in tries)
     slow = Counter()                    # a last level takes long, so only likely ways of each code get there
     for level, bits in ((CRCS, 1 << 20), (SUMS, 1 << 19), (TURNED, 1 << 19)):    # a crc is quick to find
         good, firsts = {}, []           # codes with a check for all that moves, and news of these
@@ -357,9 +358,7 @@ def ranked(roles, ways):
                 break
             lost, kind = 1 - moved / most, way.code[0].split()[0]
             late = few > least + (0.6 if few * (1 + bool(says)) + 8 < len(asks) else 2.1)     # sums tell news only if many frames were heard
-            if kind in good and not twice(good[kind], (way, low), level):
-                continue
-            if good and few > min(firsts) + 1:
+            if not twice(good[kind], (way, low), level) if kind in good else good and few > min(firsts) + 1:
                 continue
             if level == TURNED:
                 if len(asks) < 12 or lost > 0.5 or slow[kind, bool(says)] == (12 if says else 4):
@@ -374,14 +373,17 @@ def ranked(roles, ways):
             except Unknown as e:
                 why = why or e
                 continue
-            rank = (found.free / len(asks) + 200 * lost) / (1 + bool(says)), found.rank[1], bool(says), found.price
+            if found.sure and found.proof > 60 and few < least + 5 and (says or not two):
+                late = False            # no check fits so many frames by chance
+            unseen = sum(len(r) - way.read(f).least for rows, some in zip((asks, says or []), sides(pairs)) for r, f in zip(rows, some))
+            rank = (found.free / len(asks) + 200 * lost) / (1 + bool(says)), found.rank[1], bool(says), found.price, unseen
             got.append((rank, late, len(got), found, way, asks, says, pairs, few))
             if found.sure and not late and found.price < 8:     # with each bit inverted words may look better
                 good.setdefault(kind, (way, low))
                 firsts.append(few)
         if got:
             _, late, _, found, _, _, says, _, new = min(got)
-            if not late and (found.sure or found.done and new < least + 0.1 and (says or not any(t[5] for t in tries))):
+            if not late and (found.sure or found.done and new < least + 0.1 and (says or not two)):
                 break
     return sorted(got), why
 
