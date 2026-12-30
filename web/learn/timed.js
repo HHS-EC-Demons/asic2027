@@ -250,3 +250,81 @@ function marked(talk, u, partOf) {
   const tail = stop ? ` stop ${stop}` : "", [zero, one] = kinds.map((k) => k.join(" "));
   return [[`pulse ${zero} ${one}${tail}`, ...head], [`pulse ${one} ${zero}${tail}`, ...head], out];
 }
+
+// clocks of a first mark
+const rowMark = (start, window, wire) => window.wires[wire][before(window.wires[wire], start, true)][0] - start;
+
+// ---- characters ----
+// a start bit, then bits and rest, all of one length
+export function* characters(talk) {
+  const { unit: u, rest } = talk;
+  let best = null;
+  for (let long = 5; long <= LONGEST; long++) {
+    const frames = [];
+    let links = 0, near = 0, wrong = 0;
+    for (const w of talk.roles.windows) {
+      for (const d of talk.roles.data) {
+        const e = w.wires[d];
+        let i = 1, frame = null, last = w.start;
+        while (i < e.length) {
+          if (e[i][1] === rest) {
+            last = e[i++][0];
+            continue;
+          }
+          const t = e[i][0];
+          if (t + long * u > w.end) {
+            frame = null;
+            break;
+          }
+          if (frame && t - frame.t < (long + 0.45) * u) links++;
+          else {
+            near += Boolean(frame) && t - frame.t < (long + 2.5) * u;
+            if (frame?.sure) frames.push({ ...frame, after: t });
+            frame = { d, w, t, sure: t - last > long * u || Boolean(frame?.sure), chars: [] };
+          }
+          frame.t = t;
+          let levels = "", k = i;
+          for (let x = 1; x < long; x++) {
+            while (k + 1 < e.length && e[k + 1][0] <= t + (x + 0.5) * u) k++;
+            levels += e[k][1] === rest ? "1" : "0";
+          }
+          wrong += frame.sure && levels.at(-1) !== "1";
+          frame.chars.push([t, levels]);
+          for (; k < e.length && (e[k][0] <= t + (long - 0.5) * u || e[k][1] === rest); k++) if (e[k][1] === rest) last = e[k][0];
+          i = k;
+        }
+        if (frame?.sure) frames.push({ ...frame, after: w.end });
+      }
+    }
+    if (wrong * 200 > sum(frames.map((f) => f.chars.length)) || frames.length < 4) continue;
+    if (links <= 0.7 * near) links = 0; // an answer comes at any time, so now and then right behind a character
+    if (!best || links > 1.05 * best[0] + 1) best = [links, long, frames]; // a pause may end by chance where a longer character would
+  }
+  if (!best) return;
+  const [, long, frames] = best, every = frames.flatMap((f) => f.chars.map((c) => c[1]));
+  let stop = 1;
+  while (stop < 4 && every.every((c) => c.at(-stop - 1) === "1")) stop++;
+  const n = long - 1 - stop;
+  for (const odd of [0, 1, null]) {
+    const parity = odd !== null;
+    if (n < 3 + parity || parity && every.some((c) => count(c.slice(0, n)) % 2 !== odd)) continue;
+    const char = n - parity, out = [];
+    for (const { d, w, chars, after } of frames) {
+      const times = [], places = [], edges = w.wires[d];
+      let k = 0;
+      chars.forEach(([t, c], i) => { // every edge of a character tells how long a bit is
+        const levels = `10${c}`;
+        for (let x = 0; x <= c.length; x++) {
+          if (levels[x] === levels[x + 1]) continue;
+          while (k < edges.length && edges[k][0] < t + (x - 0.5) * u) k++;
+          if (k === edges.length) continue;
+          times.push(edges[k][0]);
+          places.push(i * long + x);
+        }
+      });
+      const got = fit(times, places) ?? [chars[0][0], u, 0];
+      out.push(new Frame(d, w, got[0], got[1], long * chars.length, chars.map((c) => c[1].slice(0, char)).join(""), 0, after));
+    }
+    yield [[`uart ${char} stop ${stop}`, ...(parity ? [`parity  ${odd ? "odd" : "even"}`] : [])], null, out];
+  }
+}
