@@ -224,7 +224,8 @@ def explain(asks, says, low, step=1, ones=0, words=True, level=0, room=None, bef
     if best is None:
         raise why or Unknown("no rule fits")
     best.done = not count and not best.loose and not best.new and best.free <= len(asks) * (len(asks) - 8)
-    best.sure = best.checks == need > 0 and not best.loose and " poly 0x1 " not in f"{best.check} "     # such a crc is an xor
+    full = "check" in best.send and not any(getattr(i, "src", "") == "memory[place]" for i in best.reply)    # an answer may have no check
+    best.sure = (best.checks == need > 0 or full) and not best.loose and " poly 0x1 " not in f"{best.check} "       # such a crc is an xor
     return best
 
 
