@@ -105,3 +105,12 @@ A run on GitHub is pushed before this round is out, and its parts sleep until th
 ## Who did this first
 
 [Chameleon](https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/main/docs/learning/README.md) learned 875 of 1,000 drawn protocols in simulation and 859 of another 1,000 on five FPGA boards, on one wire, in one direction and with no answers. Separate processes, an exam which looks at wires only and controls which have to fail come from there, and no code or text does.
+
+## Run it
+
+```
+sh learn/build.sh                                 # needs docker and g++
+python3 learn/run.py play mine 5 --out part.json  # 5 protocols from a seed of yours
+python3 learn/run.py table part.json
+python3 learn/run.py paper mine 5 --out part.json # a model listens, no Verilog
+```
