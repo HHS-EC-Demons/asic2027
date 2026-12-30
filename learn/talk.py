@@ -173,3 +173,73 @@ class Side:
     def talk(self, at, wire, words, scale):
         """one frame, returns when it ends"""
         unit, now, pos, rnd = self.unit * scale, self.rest, at, self.rnd
+        for level, units in self.shapes(words):
+            if level != now:
+                now = level
+                self.drive(pos + 0.1 * unit * rnd.uniform(-1, 1), wire, now)
+            pos += units * unit
+        if now != self.rest:
+            self.drive(pos + 0.1 * unit * rnd.uniform(-1, 1), wire, self.rest)
+        return pos
+
+    def clocked(self, at, out, answer, scale):
+        s, rnd = self.s, self.rnd
+        n, m = len(out), len(answer)
+        first = n + s.after[0]
+        whole = first + m if m else n
+        t = self.bit * scale
+        h, ck, early = t / 2, s.wires.index("clock"), s.kind == "first"
+        if not s.select:
+            at += t
+        edge = [at + i * h + 0.1 * h * rnd.uniform(-1, 1) for i in range(2 * whole)]
+        for i in range(whole):
+            shift = edge[2 * i] if not early else edge[2 * i - 1] if i else at - h / 2
+            if i < n:
+                self.drive(shift + 0.1 * t * rnd.random(), self.data, out[i])
+            if i == n and self.shared:
+                self.drive(shift + 0.02 * t, self.data, 1)
+            if i >= first:
+                self.drive(shift + 0.03 * t + 0.07 * t * rnd.random(), self.back, answer[i - first])
+            self.drive(edge[2 * i], ck, 1 - self.rest)
+            self.drive(edge[2 * i + 1], ck, self.rest)
+        if m:
+            self.drive(edge[-1] + 0.1 * t, self.back, 1)
+        return edge[-1]
+
+    def exchange(self, at, scale):
+        s = self.s
+        v = self.draw()
+        a = self.answer(v) if s.reply else {}
+        self.said.append((v, a))
+        out = self.words(s.send, v)
+        back = self.words(s.reply, a) if s.reply else []
+        bit, other = self.bit * scale, 2 - scale
+        if s.select:
+            sel = s.wires.index("select")
+            self.drive(at, sel, s.select[0])
+            at += s.select[1] * bit
+        if s.code == "clock":
+            end = self.clocked(at, self.bits(out), self.bits(back), scale)
+        else:
+            end = self.talk(at, self.data, out, scale)
+            if back:
+                wait = s.after[0] + (s.after[1] - s.after[0]) * self.rnd.random()
+                end = self.talk(end + wait * self.bit * other, self.back, back, other)
+        if s.select:
+            end += s.select[2] * bit
+            self.drive(end, sel, not s.select[0])
+        return end
+
+    def all(self, exchanges=EXCHANGES):
+        """one side is fast and one is slow, puts level changes in order of time"""
+        rnd = self.rnd
+        scale = self.scale = 1 + rnd.choice((-1, 1)) * self.s.error
+        at = 1000.0
+        self.ends = []
+        while len(self.ends) < exchanges or at < SECONDS * CLK:
+            end = self.exchange(at, scale)
+            self.ends.append((at, end))
+            at = end + self.s.gap * self.bit * scale * (1 + rnd.random()) + 2
+            if rnd.random() < 0.5:
+                at += rnd.random() * LONGER * CLK
+        self.edges.sort()
