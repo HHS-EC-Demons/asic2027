@@ -291,13 +291,14 @@ class Device(Cable):
         self.device, self.config, self.gap = list(device), list(config), gap
         self.reports = [list(r) for r in reports]
         self.trouble = []       # drop, nak, stall, bad or deaf to its ack, one used up per answer
+        self.refuse = []        # type and request of each request it stalls
         self.requests, self.strobes, self.resets = [], [], []
         self.clear()
 
     def clear(self):
         self.addr = self.next = self.configured = 0
         self.toggle = DATA0
-        self.sending, self.sent, self.pid0, self.want = [], None, DATA1, None
+        self.sending, self.sent, self.pid0, self.want, self.no = [], None, DATA1, None, False
 
     def plug(self, on):
         self.plugged = on
@@ -353,6 +354,8 @@ class Device(Cable):
             if p != IN:
                 assert end == 0
                 self.want = p
+            elif end == 0 and self.no:
+                await self.answer([pid(STALL)])
             elif end == 0:
                 part = self.sending[:8]
                 if await self.answer(data(self.pid0, part)):
@@ -385,7 +388,7 @@ class Device(Cable):
         self.requests.append(bytes(s).hex())
         length = s[6] | s[7] << 8
         self.pid0 = DATA1
-        self.sending = []
+        self.sending, self.no = [], list(s[:2]) in self.refuse
         if s[:2] == [0x80, 6]:
             self.sending = {1: self.device, 2: self.config}[s[3]][:length]
         elif s[:2] == [0, 5]:

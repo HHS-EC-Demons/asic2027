@@ -84,3 +84,23 @@ async def survives_a_bad_mouse(dut, error):
     await reads(c, d, [GONE])
     assert d.clash == 0 and not live.done()
     assert (await c.status())["late"] == 0
+
+
+@cocotb.test(timeout_time=80, timeout_unit="ms")
+async def goes_on_if_a_mouse_refuses_its_last_steps(dut):
+    """a mouse needs no idle time, so many stall this request, and only keyboards and mice with a boot protocol take one before"""
+    c, d, live = await begin(dut, 0.0, REPORTS, ATTACH=3000, RESET=1, REST=1, EVERY=1)
+    d.refuse = [[0x21, 0x0B], [0x21, 0x0A]]
+    d.plug(True)
+    await reads(c, d, setup_steps() + [v for r in REPORTS for v in [*r, REPORT]])
+    assert d.requests == ASKED
+    # any other step has to work
+    d.plug(False)
+    await reads(c, d, [GONE])
+    d.clear()
+    d.refuse = [[0, 9]]
+    await Timer(200, "us")
+    d.plug(True)
+    await reads(c, d, setup_steps()[:-3] + [GONE])
+    assert d.clash == 0 and not live.done()
+    assert (await c.status())["late"] == 0

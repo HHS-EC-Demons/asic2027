@@ -3,6 +3,7 @@
 
 import random
 
+import cocotb
 from cocotb.triggers import First, Timer
 from cocotb.utils import get_sim_time
 
@@ -52,6 +53,63 @@ class Talker:
         await self.play([1, 1])
 
 
+class Station(Talker):
+    """shares a link with our chip in half duplex, so it listens first, and after a crash jams, rests and sends again"""
+
+    def __init__(self, chip, error=0.0, seed=1, slot=512):
+        super().__init__(lambda v: chip.set_ui(0, v), error, 0, seed)
+        self.chip, self.slot, self.crashes = chip, slot, 0
+        self.since, self.free = None, get_sim_time("ps")        # when our chip began, and since when both are quiet
+        cocotb.start_soon(self.sense())
+
+    async def sense(self):
+        while True:
+            await self.chip.dut.uo_out.value_change
+            await Timer(SETTLE, "ps")
+            on = self.chip.uo(0) != self.chip.uo(1)
+            if on and self.since is None:
+                self.since = get_sim_time("ps")
+            elif not on and self.since is not None:
+                self.since, self.free = None, get_sim_time("ps")
+
+    async def rest(self):
+        """until both were quiet for 6.4 us, then 3.2 us more whatever happens"""
+        while self.since is not None or get_sim_time("ps") - self.free < 64 * BT:
+            await Timer(BT, "ps")
+        await Timer(32 * BT, "ps")
+
+    async def halves(self, bits, stop):
+        """false once our chip sent for 8 bits beside this station"""
+        for b in bits:
+            for v in (1 - b, b):
+                self.line(v)
+                await Timer(round(self.half), "ps")
+            if stop and self.since is not None and get_sim_time("ps") - self.since > 8 * BT:
+                return False
+        return True
+
+    async def once(self, body):
+        whole = await self.halves(PREAMBLE + to_bits(body), True)
+        if not whole:
+            self.crashes += 1
+            await self.halves([1, 0] * 16, False)       # so our chip notices too
+        self.line(1)
+        await Timer(300, "ns")
+        self.line(0)
+        self.free = get_sim_time("ps")
+        return whole
+
+    async def send(self, body, soon=False):
+        """gives how many crashes came first"""
+        for tries in range(16):
+            if tries or not soon:
+                await self.rest()
+            if await self.once(body):
+                return tries
+            await Timer(self.rng.randrange(2 ** min(tries + 1, 10)) * self.slot * BT + 1, "ps")
+        raise AssertionError("16 crashes in a row")
+
+
 async def watch(chip, ps):
     """times and levels of both td wires as one difference"""
     now = get_sim_time("ps")
@@ -66,6 +124,27 @@ async def watch(chip, ps):
         if out[-1][1] != lv:
             out.append((now, lv))
     return out + [(end, lv)]
+
+
+def pieces(log):
+    """a log cut where both wires rest, each piece begins and ends with a rest"""
+    out, at = [], 0
+    for i, (_, v) in enumerate(log):
+        if v == 0 and i > at:
+            out.append(log[at:i + 1])
+            at = i
+    return out
+
+
+def hear_crashed(log):
+    """frames in a log beside how many bits each broken one has"""
+    frames, broken = [], []
+    for piece in pieces(log):
+        try:
+            frames += hear(piece + [(piece[-1][0] + BT, 0)])[0]
+        except AssertionError:
+            broken.append((piece[-1][0] - piece[1][0]) / BT)
+    return frames, broken
 
 
 def hear(log, spread=1000):
