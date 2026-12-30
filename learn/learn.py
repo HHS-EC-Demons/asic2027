@@ -10,6 +10,7 @@ import os
 import re
 import sys
 from collections import Counter
+from itertools import zip_longest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
@@ -474,6 +475,12 @@ def ranked(roles, ways):
     slow = Counter()                    # a last level takes long, so only likely ways of each code get there
     for level, bits in ((CRCS, 1 << 20), (SUMS, 1 << 19), (TURNED, 1 << 19)):    # a crc is quick to find
         good, firsts, before = {}, [], []       # codes with a check for all that moves, news of these, and all with a result
+        if level == TURNED:             # what explained most so far comes first, and in turns with these what nothing fits yet
+            seen = {}
+            for g in sorted(got, key=lambda g: g[0][1]):
+                seen.setdefault(id(g[5]), len(seen))
+            some = sorted((t for t in tries if id(t[4]) in seen), key=lambda t: seen[id(t[4])])
+            tries = [t for both in zip_longest(some, [t for t in tries if id(t[4]) not in seen]) for t in both if t]
         for few, _, way, low, asks, says, pairs, moved in tries:
             bits -= sum(map(len, asks + (says or [])))
             if bits < 0:                # all of these took long enough
