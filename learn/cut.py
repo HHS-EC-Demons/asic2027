@@ -274,8 +274,11 @@ class Plan:
             else:
                 x = number(link.add[a - link.to:b - link.to], low)
                 src = f"{name}^{x}" if x else name
-            used = {i.name for i in say}
-            say.append(Item(next(n for n in [name] + [f"{name}x{i}" for i in range(2, 99)] if n not in used), b - a, src=src, span=(a, b)))
+            used, n = {i.name for i in say}, 2
+            one = name
+            while one in used:
+                one, n = f"{name}x{n}", n + 1
+            say.append(Item(one, b - a, src=src, span=(a, b)))
         if self.say.each:
             if whole:
                 say.append(Item("got", r.bits, self.times(self.say, r.times), src="memory[place]"))
