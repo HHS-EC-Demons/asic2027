@@ -30,8 +30,8 @@ import draw                         # noqa: E402
 import exam                         # noqa: E402
 import talk                         # noqa: E402
 from bits import Wrong              # noqa: E402
-from exam import ROLES              # noqa: E402
 from lines import Limit             # noqa: E402
+from ours import ROLES, limits      # noqa: E402
 from sheet import Mistake, Sheet    # noqa: E402
 
 rules = importlib.util.spec_from_file_location("lottery", os.path.join(HERE, "..", "invented", "run.py"))
@@ -79,17 +79,6 @@ def program(text, role):
     """frames which load a program for one role"""
     _, prog, poly = describe.write(text, role)
     return loads(prog, poly)
-
-
-def limits(text):
-    """what our compiler says to a description, nothing for a role it can write"""
-    out = {}
-    for role in ROLES:
-        try:
-            describe.write(text, role)
-        except Limit as e:
-            out[role] = str(e)
-    return out
 
 
 def recorded(side, name):
