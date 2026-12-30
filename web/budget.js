@@ -15,7 +15,7 @@ export async function done(gl) {
 // milliseconds one picture takes
 export async function measure(gl, draw) {
   const clock = gl.getExtension("EXT_disjoint_timer_query_webgl2"), costs = [];
-  for (let i = 0, n = 1, last = 0; i < 6; i++) { // a card starts slowly and other work gets in between, so our best one counts
+  const time = async (n) => {
     const query = clock && gl.createQuery(), start = performance.now();
     if (clock) gl.beginQuery(clock.TIME_ELAPSED_EXT, query);
     for (let k = 0; k < n; k++) draw();
@@ -30,13 +30,19 @@ export async function measure(gl, draw) {
       await rest();
     }
     if (clock) gl.deleteQuery(query);
-    const best = Math.min(...costs);
-    costs.push(cost / n);
-    if (cost > 100 && i || i > 1 && cost / n > best * 0.9 && n === last) break; // no better than before
-    last = n;
-    if (!clock && cost < 16) n = Math.min(8, n * 2); // a timer of our page is coarse, so more pictures share it
+    return cost;
+  };
+  for (let i = 0; i < 6; i++) { // a card starts slowly and other work gets in between, so our best one counts
+    const cost = await time(1), best = Math.min(...costs);
+    costs.push(cost);
+    if (cost > 100 && i || i > 1 && cost > best * 0.9) break; // no better than before
   }
-  return Math.min(...costs);
+  const one = Math.min(...costs);
+  if (clock || one > 100) return one;
+  // Safari and Firefox give no such clock, and ours also counts how long an answer takes, up to 30 ms, so only what four more pictures add counts here
+  let five = await time(5);
+  if (five < 150) five = Math.min(five, await time(5));
+  return Math.max(five - one, five / 4) / 4;
 }
 
 // how much of a moving picture gets drawn, less once pictures keep coming late and more again after a while
