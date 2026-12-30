@@ -29,7 +29,7 @@ def generator(rows):
     """two frames of one length differ by a multiple of a crc polynomial, whatever its first value is"""
     first, g = {}, 0
     for r in rows:
-        v = int(r, 2)
+        v = int(r or "0", 2)
         d = v ^ first.setdefault(len(r), v)
         if d:
             g = divisor(g, d // (d & -d))       # a crc polynomial has a 1 at its low end, so zeros there tell nothing

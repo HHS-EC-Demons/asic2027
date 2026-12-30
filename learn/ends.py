@@ -33,7 +33,7 @@ class Loose:
 def alike(frames, lost):
     """one length for all but a few, how many bits stay unseen on average, and which frames do not suit"""
     sizes = sorted((f.least for f in frames), reverse=True)
-    for n in range(sizes[lost], sizes[0] + 8):
+    for n in range(sizes[min(lost, len(sizes) - 1)], sizes[0] + 8) if sizes else ():
         bad = {i for i, f in enumerate(frames) if not f.may(n)}
         if len(bad) <= lost:
             return (n, 0), sum(n - f.least for i, f in enumerate(frames) if i not in bad) / len(frames), bad
@@ -67,7 +67,7 @@ def lengths(asks, says, low, fill):
         if all(got for got, _, _ in flat):
             out.append((sum(s for _, s, _ in flat), [0] * len(asks), [got for got, _, _ in flat], set().union(*[b for _, _, b in flat])))
         if not out or out[0][0] > 1.6 * len(sides):
-            out += counted(sides, flat, low, lost)
+            out += counted(sides, flat, low, lost, fill)
         if out:
             break
     out.sort(key=lambda o: o[0])
@@ -93,12 +93,13 @@ def far(totals, counts, i, each, lost):
     return False
 
 
-def counted(sides, flat, low, lost):
+def counted(sides, flat, low, lost, fill):
     asks = sides[0]
     order = sorted(range(len(asks)), key=lambda e: sum(s[e].least for s in sides))
-    n = min(f.least for f in asks)
+    n = flat[0][0][0] if flat[0][0] else min(f.least for f in asks)
     i, j = order[0], order[-1 - lost]
-    rows = [int(f.text[:n][::-1] if low else f.text[:n], 2) if n else 0 for f in asks]
+    rows = [(f.text + fill * MOST)[:n] for f in asks]           # a last bit of a count may look like rest
+    rows = [int(r[::-1] if low else r, 2) if n else 0 for r in rows]
     totals = [sum(s[e].least for s in sides) for e in range(len(asks))]
     ups = totals[j] - totals[i]
     out = []
