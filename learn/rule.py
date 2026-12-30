@@ -31,7 +31,7 @@ def columns(rows, n):
 @lru_cache(512)
 def kept(rows, n):
     """columns of frames, as many rules look at the same ones"""
-    return [int("".join(bits), 2) for bits in islice(zip(*rows[::-1]), n)]
+    return [int("".join(bits), 2) for bits in islice(zip(*rows[::-1]), max(n, 0))]
 
 
 def moving(side):
