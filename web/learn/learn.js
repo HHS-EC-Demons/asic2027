@@ -47,6 +47,7 @@ function withClock(roles) {
   let gone = [];
   if (most > 20) { // another side moves this wire for sure, and nearly tells from where on
     gone = tries.filter((t) => sure.get(t) <= most - 15);
+    if (gone.at(-1) === tries.at(-1)) gone.unshift(gone.pop()); // python lets go of its last one last
     tries = tries.filter((t) => sure.get(t) > most - 15);
   }
   const longer = []; // last bits of a request may look like a line which waits
