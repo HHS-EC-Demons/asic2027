@@ -25,8 +25,22 @@ jobs:
           echo "count=$count" >> $GITHUB_OUTPUT
           echo "parts=[$(seq -s, 1 $count)]" >> $GITHUB_OUTPUT
 
-  run:
+  build:
     needs: plan
+    if: startsWith(needs.plan.outputs.what, 'play')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: learn/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench
+          path: learn/obj/bench
+
+  run:
+    needs: [plan, build]
+    if: ${{ !failure() && !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 340
     strategy:
@@ -36,7 +50,14 @@ jobs:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     steps:
       - uses: actions/checkout@v7
-      - run: python3 -u learn/run.py ${{ needs.plan.outputs.what }} --part ${{ matrix.part }}/${{ needs.plan.outputs.count }} --out part${{ matrix.part }}.json
+      - if: startsWith(needs.plan.outputs.what, 'play')
+        uses: actions/download-artifact@v8
+        with:
+          name: bench
+          path: learn/obj
+      - run: |
+          chmod +x learn/obj/bench || true
+          python3 -u learn/run.py ${{ needs.plan.outputs.what }} --part ${{ matrix.part }}/${{ needs.plan.outputs.count }} --out part${{ matrix.part }}.json
       - uses: actions/upload-artifact@v7
         with:
           name: part${{ matrix.part }}
@@ -55,12 +76,12 @@ jobs:
           merge-multiple: true
       - run: |
           cat part*.json > results.json
-          python3 learn/run.py table results.json > table.md
+          python3 learn/run.py table results.json --csv results.csv > table.md
           head -c 60000 table.md >> $GITHUB_STEP_SUMMARY
           cat table.md
       - uses: actions/upload-artifact@v7
         with:
           name: results
           path: |
-            results.json
+            results.*
             table.md
