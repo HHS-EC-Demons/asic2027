@@ -1,4 +1,5 @@
-# our chip beside controllers other people wrote in verilog, which are checked out here and never copied into our repo
+# our chip beside a can controller by Igor Mohor and a usb host and device by Steve Fielding,
+# which are checked out here and never copied into our repo
 name: cores
 
 on:
@@ -17,16 +18,28 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  can:
+  beside:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
-        tests: [both_ways, finds_its_rate, one_wins spoiled wrong_check]
+        include:
+          - {who: can, tests: both_ways}
+          - {who: can, tests: finds_its_rate}
+          - {who: can, tests: one_wins spoiled wrong_check}
+          - {who: usb, tests: their_host another_check}
+          - {who: usb, tests: our_host}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/checkout@v7
+        if: matrix.who == 'usb'
+        with:
+          repository: freecores/usbhostslave
+          ref: 3508a22f1c3df7cd3c86fd2e6e6a12e025c90305
+          path: core
+      - uses: actions/checkout@v7
+        if: matrix.who == 'can'
         with:
           repository: freecores/can
           ref: 470f0e7ab174dfef01a05f5d5ad01f28f6f4dc17
@@ -39,7 +52,7 @@ jobs:
       - run: |
           cd partners/cores
           for name in ${{ matrix.tests }}; do
-            COCOTB_TEST_FILTER=$name make
+            COCOTB_TEST_FILTER=$name make WHO=${{ matrix.who }}
             python -m cocotb_tools.check_results results.xml
             grep -q "<testcase" results.xml
           done
