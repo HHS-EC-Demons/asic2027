@@ -102,3 +102,48 @@ class Controller:
     async def errors(self):
         """its counters, 128 or more means trouble"""
         return [await self.read(14), await self.read(15)]
+
+
+async def begin(dut, kbit, error=0.0, bit=None, poly=0x4CD1):
+    c = await fresh(dut)
+    await c.frame(10, addr=2, words=[poly, 0])
+    bus = can.Bus(60)
+    other = Controller(dut, bus, kbit, error)
+    witness = can.Node(bus, kbit * 1000)    # reads each frame off these wires, and never drives them
+    witness.drive = lambda level: None
+    cocotb.start_soon(can.attach_chip(bus, c))
+    cocotb.start_soon(witness.run())
+    await other.start()
+    await c.run("can", BIT=KBIT[kbit] if bit is None else bit)
+    await Timer(30e6 / kbit, "ns")          # a node may talk once it saw 11 high bits
+    return c, bus, other, witness
+
+
+def some(rnd, most=8):
+    ext, remote = rnd.random() < 0.5, rnd.random() < 0.2
+    n = rnd.randint(0, most)
+    data = [] if remote else [rnd.choice([0, 0xFF, rnd.getrandbits(8)]) for _ in range(n)]
+    return Frame(rnd.getrandbits(29 if ext else 11), data, ext, remote, n)
+
+
+async def talk(c, bus, other, witness, kbit, rounds, rnd):
+    ours, theirs = [some(rnd) for _ in range(rounds)], [some(rnd) for _ in range(rounds)]
+    before = await other.errors()
+    for a, b in zip(ours, theirs):
+        await c.push(0, words(a))
+        await other.send(b)
+        await heard(c, [b], 3000)
+        assert await result(c) == 0
+    await Timer(20e6 / kbit, "ns")
+    assert other.got == ours, other.got
+    assert sorted(map(str, witness.got)) == sorted(map(str, ours + theirs)), witness.got
+    assert witness.errors == [], witness.errors
+    after = await other.errors()
+    assert all(a <= b for a, b in zip(after, before)), (before, after)
+    assert await c.pull(1) == [None] and (await c.status())["late"] == 0
+
+
+@cocotb.test(timeout_time=60, timeout_unit="ms")
+@cocotb.parametrize(kbit=[1000, 500, 250, 125], error=[-0.005, 0.005])
+async def both_ways(dut, kbit, error):
+    await talk(*await begin(dut, kbit, error), kbit, 12 if kbit > 250 else 5, random.Random(kbit))
