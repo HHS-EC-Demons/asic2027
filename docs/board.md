@@ -116,7 +116,7 @@ python3 bench_basys3.pyz --find
 | `loop` | `uart_tx` and `uart_rx` talk over a real wire | 0 bytes wrong, over a wire from JA1 to JB1 | 0 bytes wrong, over one pin of this board, no wire found |
 | `edges` | edges of `uart_tx` and `spi_ctrl` leave on their exact clocks, by a recorder inside this FPGA | 92 serial and 256 SPI edges, none off | 74 serial and 256 SPI edges, none off |
 | `pads` | a pin of this FPGA delays rises and falls by at most 1 clock against each other | rises 1 clock apart, falls 0 clocks apart | rises 1 clock apart, falls 0 clocks apart |
-| `reply` | `flash_guess` answers a status command in 6 clocks at 60 MHz, where `flash_plain` takes 24 | 6 clocks or 100 ns, flash_plain 24 clocks or 400 ns | 6 clocks or 100 ns, flash_plain 24 clocks or 400 ns |
+| `reply` | `flash_guess`, still with six guesses, answers a status command in 6 clocks at 60 MHz, where `flash_plain` takes 24 | 6 clocks or 100 ns, flash_plain 24 clocks or 400 ns | 6 clocks or 100 ns, flash_plain 24 clocks or 400 ns |
 | `serial` | a serial chip with a clock of its own swaps bytes with our chip at 6 rates up to 921,600 baud | 0 bytes wrong | 0 bytes wrong |
 | `formats` | 7 and 8 data bits, both parities and 2 stop bits work with this serial chip | 5 formats, 0 bytes wrong | 5 formats, 0 bytes wrong |
 | `rate` | `uart_guess` finds an unknown baud rate of a real sender | 8 of 8 rates right | 8 of 8 rates right |
@@ -128,7 +128,7 @@ python3 bench_basys3.pyz --find
 | `i2c` | `i2c_regs` answers an I2C controller of a Raspberry Pi | 0 of 10 wrong at 100 kHz | 0 of 100 wrong at 100 kHz, 2 pulses of at most 50 ns had no effect |
 | `eeprom` | `i2c_eeprom` keeps an image which a Raspberry Pi writes in pages | 24 bytes equal, busy 5 times | 256 bytes equal, busy 192 times, 0 pulses of at most 50 ns had no effect |
 | `spi` | `spi_regs` answers an SPI controller of a Raspberry Pi | 0 of 8 frames wrong | no such wires |
-| `flash-copy` | `flash_guess` works as a flash of a Raspberry Pi | id 010215, 32 bytes equal by two read commands | no such wires |
+| `flash-copy` | `flash_guess`, still with six guesses, works as a flash of a Raspberry Pi | id 010215, 32 bytes equal by two read commands | no such wires |
 | `jtag` | OpenOCD, a stock debugger, finds `jtag_tap` | id 0x4ba09477 | no such wires |
 | `names` | `identify` names unknown senders with wires and rate | uart 8 of 8, spi 4 of 4, i2c 4 of 4 | uart 8 of 8, i2c 8 of 8 |
 | `nine` | `nine` names real talk of a serial chip, a flash and a Raspberry Pi on wires in random order, and tells each word | serial 3 of 3, slow serial 1 of 1, flash 2 of 2, Raspberry Pi 1 of 1 | serial 12 of 12, slow serial 3 of 3, flash 4 of 4 |

@@ -42,16 +42,20 @@ One comparator for each pair of slots, 91 in all, tells who are rivals, see `src
 
 ## Gain from guessing
 
-An SPI flash must answer right after a command ends. `flash_guess` guesses with six copies before this moment, where four hold an answer each and two only stay as rivals, so no early answer gets out. `flash_plain` starts work once a command is known.
+An SPI flash must answer right after a command ends. `flash_plain` starts work once a command is known. `bench/flash_early.s` is our best single thread, which reads a bit, branches as soon as bits tell two commands apart, and claims all others. `flash_guess` guesses with four copies, where one expects 9F, one expects 05, and two expect 03 with an even and an odd address.
 
-| Command | One thread | Six guesses | One thread, pads 10 ns | Six guesses, pads 10 ns | Six guesses, pads 20 ns |
-|---|---|---|---|---|---|
-| 9F, read id | 2.84 MHz | 11.49 MHz | 2.84 MHz | 10.22 MHz | 9.1 MHz |
-| 05, read status | 2.52 MHz | 11.49 MHz | 2.52 MHz | 10.22 MHz | 9.1 MHz |
-| 03, read | 4.02 MHz | 5.71 MHz | 4.02 MHz | 5.71 MHz | 5.39 MHz |
-| 0B, fast read | 2.84 MHz | 18.31 MHz | 3.01 MHz | 15.37 MHz | 13.68 MHz |
+| Command | `flash_plain` | `flash_early` | `flash_guess` | `flash_early`, pads 10 ns | `flash_guess`, pads 10 ns | `flash_guess`, pads 20 ns |
+|---|---|---|---|---|---|---|
+| 9F, read id | 2.84 MHz | 7.21 MHz | 11.49 MHz | 7.21 MHz | 11.49 MHz | 10.84 MHz |
+| 05, read status | 2.52 MHz | 7.21 MHz | 11.49 MHz | 7.21 MHz | 11.49 MHz | 10.84 MHz |
+| 03, read | 4.02 MHz | 4.02 MHz | 5.71 MHz | 4.02 MHz | 5.71 MHz | 5.39 MHz |
+| 0B, fast read | 2.84 MHz | 6.41 MHz | 18.31 MHz | 6.41 MHz | 15.37 MHz | 13.68 MHz |
 
-Each is a highest clock where 20 frames at random clock phases read back right in `test/test_flash.py`. Our last three columns come from `test/test_flash_pads.py`, which slows each pad down, since Tiny Tapeout estimates 10 ns for a round trip through pads and mux. A frame needs 250 ns from select to first clock, and miso is already driven during a dummy byte of 0B. Helper threads answer 0B without a guess, since a dummy byte leaves time. Guessing needs 1.2 us between frames, and one thread needs 0.4 us.
+Each is a highest clock where all of 32 frames, spread evenly over phases of our own clock, read back right in `test/test_flash.py`, and clocks go up in steps of 6 percent. Our last three columns come from `test/test_flash_pads.py`, which slows each pad down, since Tiny Tapeout estimates 10 ns for a round trip through pads and mux. A frame needs 250 ns from select to first clock, and miso is already driven during a dummy byte of 0B. Helper threads answer 0B without a guess, since a dummy byte leaves time. Guessing needs 1.0 us between frames, and one thread needs 0.4 us.
+
+A single thread needs a bit before it can branch, and only then sets up a next burst, so above 7.21 MHz a clock edge passes in between. A guess has nothing to look up, so each next burst waits ready behind a last one. Its event `do 1 { rise: is1 d0 }` claims a last command bit and sends a first answer bit, and this answer leaves only if this claim holds, 51 to 67 ns after this bit.
+
+Up to December 30, 2026 `flash_guess` used six copies, where two more expected 9E and 04, held no answer and only kept pins locked until a last bit. This older version reached 11.49 MHz without pads and 10.22 MHz with pads of 10 ns for 9F and 05, [run 52694677143](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52694677143), and answered after 67 to 83 ns. All five runs on [real boards](board.md) used this older version.
 
 A receiver for an unknown rate starts with eight rates and keeps one. `test/test_soon.py` sends it messages which begin with each of 256 bytes and go on with 13 random ones, fewer messages at slow rates, and counts bits from a first fall until one copy is left. For comparison, a best possible listener sees all edges at once and ends a rate as soon as no byte can fit, where each edge may lie a quarter of a bit off as in our programs. Each cell holds a median, nine in ten and a worst case.
 
@@ -90,6 +94,19 @@ No chip gave a wrong name. Without rule 1 a copy with a name still ends all othe
 A guess made late has already missed its data. So a recorder stores each change of four wires with its duration, and `rewind` lets all listeners hear a marked moment again at up to 128 clocks per clock. Threads in tape mode count tape time, so their bit timing needs no change.
 
 Tape time stops while a listener computes and speeds up again until play reaches real time. A program can therefore test 124 guesses in 11 rounds, as `programs/identify.s` does, or 256 in 23 rounds, as `programs/nine.s` does, then decode from a first recorded byte.
+
+## What guessing costs
+
+`bench/cost.py` takes tape, rivals and claims out of our source one after another, and Tiny Tapeout's own tools lay out each chip up to timing after wiring, always with 14 threads.
+
+| Chip | Cells | Area of cells | Share of our chip | Highest clock, slow silicon |
+|---|---|---|---|---|
+| our chip | 40,096 | 652,202 um2 | 100.0% | 63.1 MHz |
+| no tape | 37,986 | 623,333 um2 | 95.6% | 61.2 MHz |
+| no tape and no rivals | 34,845 | 580,757 um2 | 89.0% | 65.1 MHz |
+| no tape, no rivals and no claims | 31,084 | 520,651 um2 | 79.8% | 66.0 MHz |
+
+So guessing takes 20.2 percent of our cells' area. Our tape also has a memory of 512 words, which is no part of this area, while a last chip here still copies threads by `spawn`. All 4 chips send and hear a UART in [this run](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52715369312), which GitHub marks as failed only because a last step of ours counted lines of a result file in place of tests.
 
 ## Sizes
 
@@ -151,7 +168,7 @@ We tried these on December 26, 2026 with 16 threads where a row names no other n
 | A host's words arrive beside 14 busy threads, whatever its last frame was | `test/test_host_random.py` |
 | Finished gates equal this source for any input from any state | `formal/equal.py` |
 | Our chip written a second time, in Hardcaml, equals this source and finished gates | `formal/twin.py`, [hardcaml.md](hardcaml.md) |
-| Finished gates pass our tests too | 751 tests of 129 files in [run 52546938012](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52546938012) with 42 skipped, 67 tests of 3 files in [run 52624485374](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52624485374) with 2 skipped, and none failed. 12 more files read names inside our source or name unknown devices for hours, and ran on our source only |
+| Finished gates pass our tests too | 751 tests of 129 files in [run 52546938012](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52546938012) with 42 skipped, 67 tests of 3 files in [run 52624485374](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52624485374) with 2 skipped, and none failed. This makes 804 different tests, since 14 ran in both. 12 more files read names inside our source or name unknown devices for hours, and ran on our source only |
 | Finished gates keep their answers with delays of our layout | `test/test_delays.py`, and other tests with `CORNER` set |
 | Each signal wire over a memory touches one of its pins and no other wire | `.github/stripes.py` |
 | Protocols work at their rates | `docs/protocols.md` names a test for each |
@@ -174,7 +191,7 @@ A simulator may leave out a delay in silence, so `test/test_delays.py` adds up d
 | `flash_guess`, 03 and 0B | 5.71 and 18.31 MHz | same | same |
 | Longest delay of one gate | 6.5 ns | 3.9 ns | 2.4 ns |
 
-Host access, a UART and all flash limits passed at all three corners. At our slow one 66 more tests passed, 41 of `test_spi`, `test_i2c`, `test_jtag`, `test_swd`, `test_ps2` and `test_can` in run 52455244598, 17 of `test_usb` and `test_mil1553` in run 52463186176, and 8 of `test_eth` in run 52468194078. A USB host accepts our keyboard there, and an Ethernet peer gets its ping back.
+Host access, a UART and all flash limits passed at all three corners. At our slow one 66 more tests passed, 41 of `test_spi`, `test_i2c`, `test_jtag`, `test_swd`, `test_ps2` and `test_can` in run 52455244598, 17 of `test_usb` and `test_mil1553` in run 52463186176, and 8 of `test_eth` in run 52468194078. So 81 tests pass at our slow corner, 15 of these at all three. A USB host accepts our keyboard there, and an Ethernet peer gets its ping back.
 
 All 15 UART and SPI rates of `bench/run.py` stay as on our source there, run 52477251367. Any UART format goes out at 15 Mbaud and comes in at 7.5 Mbaud, and SPI runs at 30 MHz as a controller and answers fast reads at 18 MHz.
 

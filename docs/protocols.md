@@ -101,7 +101,7 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 | SPI, modes 0 to 3 | controller | `spi_ctrl` | 1 and 5 MHz | `test_spi` |
 | SPI, mode 0 | target | `spi_regs` | 1 and 2.5 MHz | `test_spi` |
 | SPI flash, plain | target | `flash_plain` | 2.5 to 4 MHz by command | `test_flash` |
-| SPI flash, six guesses | target | `flash_guess` | 5.7 to 18.3 MHz by command | `test_flash` |
+| SPI flash, four guesses | target | `flash_guess` | 5.7 to 18.3 MHz by command | `test_flash` |
 | Quad and dual SPI | controller | `quad_ctrl` | 7.5 and 15 MHz | `test_spi_kinds` |
 | SPI with 9 bit words | controller | `spi_disp` | 3 and 15 MHz | `test_spi_kinds` |
 | SPI over 3 wires | controller | `spi3_ctrl` | 1 and 3.75 MHz | `test_spi_kinds` |
@@ -167,6 +167,25 @@ Chip does bit stuffing, checksums, line coding and clock recovery itself.
 | ARINC 429 | both | `arinc429` | 12.5 and 100 kbit/s, 1% off | `test_arinc429` |
 
 ## Written after our source was frozen
+
+Nobody picked these 33 protocols. Sigrok's library holds 131 decoders at commit [71f4514](https://github.com/sigrokproject/libsigrokdecode/tree/71f451443029322d57376214c330b518efd84f88), and 68 of these read wires themselves. Our rule took each one which names a wire protocol, unless a program of ours for this protocol was in our repository at commit [b997d14](https://github.com/HHS-EC-Demons/asic2027/commit/b997d14), which froze our source.
+
+| 68 decoders which read wires | Number | Names |
+|---|---|---|
+| in our list | 33 | `ac97`, `aud`, `avr_pdi`, `caliper`, `cjtag`, `dcf77`, `dsi`, `em4100`, `em4305`, `flexray`, `ieee488`, `lfast`, `lpc`, `maple_bus`, `mcs48`, `miller`, `morse`, `ook`, `parallel`, `pjdl`, `qi`, `rc_encode`, `sae_j1850_vpw`, `sda2506`, `sdcard_sd`, `sdq`, `sle44xx`, `swim`, `t55xx`, `tlc5620`, `usb_power_delivery`, `xy2-100`, `z80` |
+| had a program at b997d14 | 28 | `am230x`, `can`, `cec`, `dali`, `graycode`, `i2c`, `i2s`, `ir_irmp`, `ir_nec`, `ir_rc5`, `ir_rc6`, `ir_sirc`, `jtag`, `mdio`, `microwire`, `onewire_link`, `ps2`, `pwm`, `rgb_led_ws281x`, `spdif`, `spi`, `st7735`, `stepper_motor`, `swd`, `tdm_audio`, `uart`, `usb_signalling`, `wiegand` |
+| name no protocol | 6 | `counter`, `guess_bitrate`, `jitter`, `numbers_and_state`, `signature`, `timing` |
+| left out by us | 1 | `seven_segment` reads a display whose wires hold still levels, and `led_digits` came later with [sigrok's catalogue](catalogue.md) |
+
+We wrote this rule and this list down before we froze our source, but published neither, so only times of our commits show an order. Our first program came 23 minutes after b997d14 and our last one 2 hours and 15 minutes after.
+
+| First version | Protocols |
+|---|---|
+| right as written | 13 |
+| repaired after a first test, or after sigrok's decoder disagreed | 16 |
+| right as written, while our own test was wrong | 4 |
+
+No repair touched our chip. [unseen.csv](unseen.csv) has a first run of each on GitHub, and all 133 tests of these 33 protocols pass on our finished gates in [run 52546938012](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52546938012).
 
 | Protocol | Role | Program | Rate | Test |
 |---|---|---|---|---|
