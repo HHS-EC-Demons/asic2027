@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: Apache-2.0
+"""our chip as a jtag host beside a jtag port of opencores.org, which has no reset but five ones on tms"""
+
+import os
+import random
+
+import cocotb
+
+from chip import ROOT, asm, fresh
+from test_jtag import IR, RESET, scan
+
+ID, DEBUG, BYPASS = 0x149511C3, 8, 15
+HOSTS = {0.5: ("programs/jtag_host.s", {"HALF": 60}), 3.75: ("programs/jtag_host.s", {"HALF": 8}), 12: ("bench/jtag_fast.s", {})}
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms")
+@cocotb.parametrize(mhz=[0.5, 3.75, 12])
+async def our_host_works_with_their_port(dut, mhz):
+    c, rnd = await fresh(dut), random.Random(1)
+    name, defs = HOSTS[mhz]
+    with open(os.path.join(ROOT, name)) as f:
+        await c.load(asm.assemble(f.read(), name, defs))
+    await c.go(0)
+    await c.push(0, [RESET])
+    behind = rnd.getrandbits(32)
+    assert await scan(c, 64, behind) == behind << 32 | ID           # 32 bits of ours follow its id
+    head = rnd.getrandbits(8)
+    assert await scan(c, 12, BYPASS << 8 | head, IR) == head << 4 | 5
+    for n in (17, 100):
+        v = rnd.getrandbits(n)
+        got = await scan(c, n, v)
+        assert got >> 1 == v & (1 << n - 1) - 1, "bypass takes one bit"
+    assert await scan(c, 4, DEBUG, IR) == 5
+    held = 0
+    for _ in range(20):
+        v = rnd.getrandbits(32)
+        assert await scan(c, 32, v) == held
+        assert int(dut.held.value) == v
+        held = v
+    await c.push(0, [RESET])
+    assert await scan(c, 32, 0) == ID
+    assert not int(dut.clash.value) and (await c.status())["late"] == 0
+    dut._log.info(f"JTAG our host works with their port at {mhz} MHz")
