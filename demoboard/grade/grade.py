@@ -2,11 +2,13 @@
 # SPDX-License-Identifier: Apache-2.0
 """counts which broken chips our day one checks would notice, with one net of our finished gates stuck in each
 
-grade.py run <folder with grade, lists.bin and faults.txt> <folder of tapes> <part>/<parts> <out.csv>
-grade.py count <same folder> <out.csv ...>
+grade.py healthy <folder with grade, lists.bin and faults.txt> <folder of tapes>
+grade.py run <same folders> <part>/<parts> <out.csv>
+grade.py count <first folder> <out.csv ...>
 """
 
 import collections
+import json
 import os
 import pathlib
 import re
@@ -14,9 +16,15 @@ import subprocess
 import sys
 import tempfile
 import time
+import types
 from concurrent.futures import ThreadPoolExecutor
 
-CHECKS = re.findall(r"^@check\(\d+\)\ndef (\w+)", (pathlib.Path(__file__).parent.parent / "first.py").read_text(), re.M)
+HERE = pathlib.Path(__file__).parent.parent
+sys.modules |= {"chip": types.SimpleNamespace(Chip=None), "machine": types.SimpleNamespace(Pin=None)}      # none here
+sys.path.insert(0, str(HERE))
+import first  # noqa: E402
+
+CHECKS = [f.__name__ for f, _ in first.CHECKS]
 SIDE = 255                                                                  # copies beside a healthy one
 
 
@@ -24,15 +32,46 @@ def check_of(tape):
     return re.match(r"[a-z]+", tape)[0]
 
 
+def passes(tape, words):
+    """true if our script takes another name for a right one too, as an SPI bus has two wires with data"""
+    if check_of(tape) != "names" or not words:
+        return False
+    right = json.loads((HERE / "build/cases.json").read_text())[int(tape[5:])]["right"]
+    return set(first.said(words).split()) in [set(text.split()) for text in right]
+
+
 def noticed(made, tape, faults):
     """faults as text and at which clock of this tape a script notices each"""
     with tempfile.NamedTemporaryFile("w", suffix=".txt") as f:
-        f.write("\n".join(faults) + "\n")
+        f.write("".join(fault + "\n" for fault in faults))
         f.flush()
         done = subprocess.run([str(made / "grade"), str(made / "lists.bin"), f.name, str(tape)], capture_output=True, text=True)
     if done.returncode:
         raise SystemExit(f"{tape.name} stopped, {done.stderr}")
-    return dict(line.rsplit(" ", 1) for line in done.stdout.splitlines()), done.stderr.strip()
+    found = {}
+    for net, level, clock, *words in map(str.split, done.stdout.splitlines()):
+        if not passes(tape.stem, [int(w) for w in words]):
+            found[f"{net} {level}"] = clock
+    return found, done.stderr.strip()
+
+
+def in_order(tapes):
+    return sorted(pathlib.Path(tapes).glob("*.tape"),
+                  key=lambda t: (CHECKS.index(check_of(t.stem)), int("0" + re.sub(r"\D", "", t.stem))))
+
+
+def healthy(made, tapes):
+    """our finished gates without a fault have to answer each tape as our source did, before any count"""
+    def play(tape):
+        try:
+            return tape.stem, noticed(pathlib.Path(made), tape, [])[1]
+        except SystemExit as e:
+            return tape.stem, f"DIFFERS {e}"
+    with ThreadPoolExecutor(os.cpu_count()) as pool:
+        ends = [print(name, about, flush=True) or about for name, about in pool.map(play, in_order(tapes))]
+    bad = sum("DIFFERS" in about for about in ends)
+    print(f"HEALTHY {len(ends) - bad} of {len(ends)} tapes are equal")
+    sys.exit(bad > 0 or not ends)
 
 
 def run(made, tapes, part, out):
@@ -40,8 +79,7 @@ def run(made, tapes, part, out):
     left = (made / "faults.txt").read_text().splitlines()
     # a pass takes neighbours on our die, which often belong to one thread
     left = [f for i, f in enumerate(left) if i // SIDE % parts == part]
-    tapes = sorted(pathlib.Path(tapes).glob("*.tape"),
-                   key=lambda t: (CHECKS.index(check_of(t.stem)), int("0" + re.sub(r"\D", "", t.stem))))
+    tapes = in_order(tapes)
     with open(out, "w") as f, ThreadPoolExecutor(os.cpu_count()) as pool:
         for tape in tapes:
             begin = time.time()
@@ -84,4 +122,4 @@ def count(made, *files):
 
 
 if __name__ == "__main__":
-    {"run": run, "count": count}[sys.argv[1]](*sys.argv[2:])
+    {"healthy": healthy, "run": run, "count": count}[sys.argv[1]](*sys.argv[2:])

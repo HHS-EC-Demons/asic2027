@@ -75,8 +75,26 @@ jobs:
           path: lists
           retention-days: 14
 
-  play:
+  # gates without a fault answer each tape as our source did, or no count below means a thing
+  healthy:
     needs: [tapes, lists]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: tapes
+          path: tapes
+      - uses: actions/download-artifact@v8
+        with:
+          name: lists
+          path: lists
+      - run: g++ -O3 -march=x86-64-v3 -std=c++17 -Ilists demoboard/grade/grade.cpp -o lists/grade
+      - run: python3 demoboard/grade/grade.py healthy lists tapes
+
+  play:
+    needs: healthy
     runs-on: ubuntu-26.04
     timeout-minutes: 340
     strategy:
@@ -95,6 +113,7 @@ jobs:
           name: lists
           path: lists
       - run: g++ -O3 -march=x86-64-v3 -std=c++17 -Ilists demoboard/grade/grade.cpp -o lists/grade
+      - run: python3 demoboard/pack.py
       - run: python3 demoboard/grade/grade.py run lists tapes ${{ matrix.part }}/$PARTS ends_${{ matrix.part }}.csv
       - uses: actions/upload-artifact@v7
         with:
