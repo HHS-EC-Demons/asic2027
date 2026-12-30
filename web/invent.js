@@ -191,7 +191,7 @@ function study({ lines, of, scale }) {
   };
   learner.onmessage = ({ data }) => over(data);
   learner.onerror = () => over({ error: "A part of our page did not load. Check your connection, then press Learn by ear again" });
-  learner.postMessage(lines);
+  learner.postMessage({ lines, text: talk.text, scale });
 }
 
 // waves come while both chips talk, and our view goes along with each message
@@ -253,7 +253,7 @@ const ORDER = ["wires", "code", "rate", "rest", "order", "lead", "parity", "stuf
 const place = (line) => ORDER.indexOf(line.split(" ")[0]);
 
 // our learner wrote a language down, or tells why not
-function taught({ learned, unknown, error }) {
+function taught({ learned, wrong, unknown, error }) {
   if (error) return fail({ error });
   talk.result = true;
   if (unknown) say("Our chip could not learn this language", `${unknown[0].toUpperCase()}${unknown.slice(1)}.`);
@@ -261,9 +261,11 @@ function taught({ learned, unknown, error }) {
     talk.learned = learned.trim().split("\n").sort((a, b) => place(a) - place(b)).join("\n");
     $("learned").querySelector("pre").textContent = talk.learned;
     $("learned").hidden = false;
-    say("Our chip learned your language by listening", "Names and some borders differ from yours, since wires carry only bits.");
+    if (wrong) say("Our chip misheard your language", "These lines fit what was heard but not what you wrote, so press Learn by ear to hear two other strangers.");
+    else say("Our chip learned your language by listening", "Names and some borders differ from yours, since wires carry only bits.");
   }
   busy(false);
+  $("own").disabled = wrong === true;
   see(0);
 }
 
