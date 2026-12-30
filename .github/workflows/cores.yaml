@@ -1,5 +1,6 @@
 # our chip beside a can controller by Igor Mohor and a usb host and device by Steve Fielding,
 # which are checked out here and never copied into our repo
+# after an error inside a frame this can controller turns bytes of a next one, and our test turns these back
 name: cores
 
 on:
