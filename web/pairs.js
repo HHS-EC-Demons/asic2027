@@ -1,4 +1,5 @@
 // programs which speak with each other on two of our chips, in order of docs/protocols.md
+// last come programs which find out what an unknown wire is
 //   name    what a visitor picks, its protocol first
 //   a, b    a program for each chip
 //   tells   what happens in this talk
@@ -194,4 +195,20 @@ export const PAIRS = [
     wires: "d0 uio0 uio0, d1 uio1 uio1, d2 uio2 uio2, d3 uio3 uio3, d4 uio4 uio4, d5 uio5 uio5, d6 uio6 uio6, d7 uio7 uio7, ale uo0 ui1, psen uo1 ui2, a8 uo2 ui0, a9 uo3 ui3, a10 uo4 ui4", say: ["32 5", 'm32 "hello"'], ms: 0.1, heard: ['q1 "hello"', ""] },
   { name: "cJTAG on two wires", a: "cjtag_host", b: "cjtag_tap", tells: "Chip B turns two wires into four, and each bit chip A sends comes back",
     wires: "tckc uo0 ui0, tmsc uio0 uio0, tdi ui3 uo2, tdo ui3 ui1", say: ["0x8000 16 0xA5C3 0x4008 0x5A", ""], ms: 0.2, heard: ["q1 0xA5C3 0x5A", ""] },
+  { name: "UART, SPI or I2C", a: "uart_tx", b: "identify", tells: "Nobody tells chip B which protocol, wire or speed, and chip B finds all three",
+    wires: "tx uo0 uio2", say: ['"which wire is this, and how fast"', ""], quick: [{ BIT: 65 }], ms: 2, heard: ["", 'q1 5 2 "which wire is this, and how fast"'] },
+  { name: "UART among nine protocols", a: "uart_tx", b: "nine", tells: "Chip B knows nine protocols, listens on four wires and names this one",
+    wires: "tx uo0 uio2", say: ['"one of nine, but which one"', "c1 0x4CD1"], quick: [{ BIT: 65 }], ms: 1, heard: ["", 'q1 1 0x5AC1 "one of nine, but which one"'] },
+  { name: "SPI among nine protocols", a: "spi_ctrl", b: "nine", tells: "Chip B finds out which wire is clock, data and select, and names SPI",
+    wires: "cs uio0 uio3, mosi uio1 uio1, miso uio2 uio0, sck uio3 uio2", say: ["0x9F 0 0 0x100 wait 5 3 0 16 0x155 wait 5 5 0x1A3 wait 5 6 0x1C2", "c1 0x4CD1"], ms: 0.8, heard: ["", "q1 2 0x5AB7 0x809F 0 0 0 0x8003 0 16 0x55 0x8005 0xA3 0x8006 0xC2"] },
+  { name: "UART, handwritten digit", a: "uart_tx", b: "number", tells: "Chip A sends a drawing, and chip B finds wire and speed, then reads a 3",
+    wires: "tx uo0 uio2", say: ['"hi chip " 7 0 31 224 120 112 32 48 0 48 0 112 7 224 7 192 3 240 0 48 0 24 0 24 64 56 120 240 63 224 6 0', ""], quick: [{ BIT: 65 }], ms: 2, heard: ["", 'q1 5 2 "hi chip " 7 0 31 224 120 112 32 48 0 48 0 112 7 224 7 192 3 240 0 48 0 24 0 24 64 56 120 240 63 224 6 0 0x8003'] },
+  { name: "SWD, wires unknown", a: "probe", b: "swd_mem", tells: "Chip A tries pairs of wires until a silent processor answers with an id",
+    wires: "swclk uio7 uio2, swdio uio6 uio3", say: ["1", ""], quick: [{ WATCH: 64 }], ms: 0.3, heard: ["q1 2 0x67 0x1477 0x2BA0", ""] },
+  { name: "JTAG, wires unknown", a: "probe", b: "jtag_tap", tells: "Chip A tries wires in turn until a silent chip answers, then finds all four",
+    wires: "tck uio7 uio3, tms uio6 uio0, tdo uio5 uio2, tdi uio4 uio1", say: ["1", ""], quick: [{ WATCH: 64 }], ms: 0.5, heard: ["q1 1 0x4567 0x9477 0x4BA0", ""] },
+  { name: "SPI flash, wires unknown", a: "probe", b: "flash_plain", tells: "Chip A tries three wires in each order until a silent memory tells an id",
+    wires: "mosi uio7 uio1, cs uio6 uio0, sck uio5 uio3, miso uio4 uio2", say: ["2", ""], quick: [{ WATCH: 64 }], ms: 0.3, heard: ["q1 3 0x4765 0x215 1", ""] },
+  { name: "I2C, addresses unknown", a: "probe", b: "i2c_ports", tells: "Chip A calls each address on each pair of wires, and twelve port chips answer",
+    wires: "scl uio7 uio2, sda uio6 uio3", say: ["3", ""], quick: [{ WATCH: 64, STEP: 20 }], ms: 1.2, heard: ["q1 4 0x67 0x20 0 4 0x67 0x21 0 4 0x67 0x22 0 4 0x67 0x23 0 4 0x67 0x24 0 4 0x67 0x25 0 4 0x67 0x26 0 4 0x67 0x27 0 4 0x67 0x28 0 4 0x67 0x29 0 4 0x67 0x2A 0 4 0x67 0x2B 0", ""] },
 ];
