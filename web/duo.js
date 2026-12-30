@@ -43,8 +43,9 @@ export function nets(text) {
 //   c1 0x8c    a polynomial for slot 1, before a program starts
 //   go send    a program starts at this label and not at its first line, and more than one may start
 //   wait 50    once all words before are taken, 50 us pass
+//   read 1     a host reads queue 1 too, where only a part of a program which it did not start would empty this queue
 export function orders(text) {
-  const out = { q: [], m: [], c: [], go: [] };
+  const out = { q: [], m: [], c: [], go: [], read: [] };
   let kind = "q", n = 0;
   const put = (v) => out[kind].push([kind === "q" ? n : n++, v]);
   const parts = text.match(/"[^"]*"|\S+/g) ?? [];
@@ -52,6 +53,7 @@ export function orders(text) {
     const part = parts[i], place = /^([qmc])(\d+)$/.exec(part);
     if (part === "go") out.go.push(parts[++i] ?? "");
     else if (part === "wait" && parts[i + 1] <= 1e5) out.q.push(["wait", Number(parts[++i])]);
+    else if (part === "read" && /^[0-7]$/.test(parts[i + 1])) out.read.push(Number(parts[++i]));
     else if (place && place[2] < { q: 8, m: 512, c: 2 }[place[1]]) [kind, n] = [place[1], Number(place[2])];
     else if (/^".*"$/.test(part)) for (const byte of new TextEncoder().encode(part.slice(1, -1))) put(byte);
     else {
@@ -88,7 +90,7 @@ function* host(sim, { prog, todo }, got, ready) {
   got.before = memory(sim.core);
   for (const pc of todo.pcs) yield* sim.go(pc);
   got.from = sim.clock;
-  const words = [...todo.q], queues = told(prog.code);
+  const words = [...todo.q], queues = [...new Set([...told(prog.code), ...todo.read])];
   let to = 0, until = 0; // queue of our last words, and a clock before which no more go in
   for (;;) {
     const now = (yield* sim.frame(8, { read: 4 }))[3]; // a bit for each queue with words in it, then one for each with room
