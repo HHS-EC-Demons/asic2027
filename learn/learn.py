@@ -215,3 +215,86 @@ def without_clock(roles):
     if not best:
         raise why or Unknown("no code fits")
     return written(roles, talk, *best[1:])
+
+
+def written(roles, talk, found, way, asks, says, pairs):
+    """all lines, numbers of times come from each frame which suits all others"""
+    more = way.before(found.back) if found.back else ""
+    lead = way.lead[:len(way.lead) - found.back]
+    out = [names(roles, pairs[0][0].wire), f"code    {way.code[0]}", f"rest    {'high' if talk.rest else 'low'}", *way.code[1:]]
+    out += [f"lead    {lead}"] * bool(lead) + found.lines()
+    timing = ["select  low 0 0"] * (roles.select is not None) + ["rate 1000", "gap 1"]
+    sheet = Sheet("\n".join(out + timing).format(after="0..1000"))
+    if sheet.code == "uart":
+        sheet.parity = None                     # our reader took these bits away
+    asks, says = [more + q for q in asks], says and [more + a for a in says]
+    count, memory = counted(asks, says or [""] * len(asks), found.low), {}
+
+    def row(f, side, count_of):
+        """data bits of a frame"""
+        got = way.read(f)
+        if not got:
+            return None
+        if count:
+            n = count.base[side] + count.each[side] * count_of(more + got.text + way.fill * 16)
+        else:
+            n = len((asks, says)[side][0])
+        known = got.of(n - len(more), way.fill)
+        if known is None:
+            return None
+        f.units = way.units(f, more + known, len(lead))
+        return more + known
+
+    def ask(f):
+        text = row(f, 0, lambda b: number(b[count.at:count.at + count.bits], found.low))
+        try:
+            return text and wire.decode(sheet, sheet.send, text)
+        except wire.Wrong:
+            return None
+
+    def say(f, v):
+        text = row(f, 1, lambda b: v[sheet_count(sheet)][0] + shift)
+        try:
+            if not text:
+                return False
+            trial = dict(memory)
+            wire.follows(sheet, v, wire.decode(sheet, sheet.reply, text, v), trial)
+        except wire.Wrong:
+            return False
+        memory.update(trial)
+        return True
+
+    shift = 0
+    if count:
+        v = wire.decode(sheet, sheet.send, asks[0])
+        shift = number(asks[0][count.at:count.at + count.bits], found.low) - v[sheet_count(sheet)][0]
+    rows = [g for g, _, _ in framed(roles, way.frames)] if roles.select is not None else chains(way.frames)
+    pairs, odd = again(rows, bool(says), ask, say)
+    if len(pairs) < 4:
+        raise Unknown("a description does not suit what was heard")
+    lines, after, gap = numbers(roles, pairs, 1 + way.code[0].startswith(("manchester", "biphase")))
+    return [x.format(after=after) for x in out] + lines + [f"gap     {gap}"]
+
+
+def sheet_count(sheet):
+    """name of a field which tells how many words follow"""
+    return next(f.times[0] for f in sheet.send + sheet.reply if f.times and f.times[0])
+
+
+def learn(lines):
+    roles = Roles(windows(lines))
+    return "\n".join(without_clock(roles) if roles.clock is None else with_clock(roles)) + "\n"
+
+
+def main():
+    with open(sys.argv[1]) as f:
+        lines = f.read().splitlines()
+    try:
+        print(learn(lines), end="")
+    except Unknown as e:
+        print(f"# {e}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
