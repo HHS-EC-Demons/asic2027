@@ -435,8 +435,8 @@ def hopeful(side):
     if len(set(map(len, side.rows))) > 1:
         return True
     every, last = (1 << len(side.rows)) - 1, 0
-    basis = [(1, every)]
-    for c in columns(side.rows, side.base):
+    basis, cols = [(1, every)], columns(side.rows, side.base)
+    for c in cols:
         for low, v in basis:
             if c & low:
                 c ^= v
@@ -444,6 +444,8 @@ def hopeful(side):
         if c:
             basis.append((c & -c, c))
             last = 0
+    if len(basis) > 8 and any(c in (0, every) for c in cols[-3:]):      # each bit of a crc moves with others
+        return False
     return last > 2 or len(basis) > len(side.rows) - 4
 
 
