@@ -110,7 +110,7 @@ def take_turns(rows):
             chance = 1
             break
         chance *= 2 / comb(len(rests), len(rests) // 2)
-    if chance < 1e-5:
+    if chance < 1e-5 or one_sided(rows)[0] < 1e-5:
         return True
     row = max(rows, key=len)
     if len(row) < 12:
@@ -121,8 +121,25 @@ def take_turns(rows):
     return (ma - mb) ** 2 > 49 * stray + (0.0003 * ma) ** 2
 
 
+def one_sided(rows):
+    """how likely all longest rests of a row stand at even places only, or at odd ones only, if frames do not take turns
+
+    returns pairs of frames as well, with these rests between two pairs, and within each pair"""
+    chance, ways = 1, ([], [])
+    for row, rests in zip(rows, waits(rows)):
+        places = sorted(range(len(rests)), key=lambda i: -rests[i])
+        same = next((n for n, i in enumerate(places) if (i ^ places[0]) & 1), len(places))
+        chance /= 1 << max(same - 1, 0)
+        for k, way in enumerate(ways if same > 4 else ()):
+            way += list(zip(row, row[1:]))[places[0] + k + 1 & 1::2]
+    return chance, ways
+
+
 def alternate(rows):
     """requests and answers take turns on one wire"""
+    chance, ways = one_sided(rows)
+    if chance < 1e-5:
+        return list(ways)
     out = []
     sure = parted(waits(rows)) or 0
     got = by_rest(rows, sure or jump([r for some in waits(rows) for r in some], rows[0][0].unit))
