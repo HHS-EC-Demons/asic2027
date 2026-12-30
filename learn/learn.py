@@ -93,7 +93,7 @@ def with_clock(roles):
     def tries():
         for one in found.forms(1):
             lines = out + [x.format(after=after) for x in one.lines()]
-            yield fitted(lambda high: written(lines, high), found.most)
+            yield fitted(lambda high: written(lines, high), found.heard)
     return first_taken(tries(), highest("\n".join(found.lines())))[0]
 
 
@@ -106,23 +106,23 @@ def likelier(rank, found, _, late, quiet, behind, other, alone, *_more):
     return bits > 0 if abs(bits) > 3 else rank[:2] < other[:2] if told else rank < other
 
 
-def fitted(write, most, times=None):
+def fitted(write, heard, times=None):
     """a description which our compiler takes for both roles, or else for one, and what it cannot do"""
     limit, first = "", times and dict(vars(times))
     for roles in (ROLES, *((role,) for role in ROLES)):
         if times:
             vars(times).update(first)
-        text, stop = suited(write, most, times, roles)
+        text, stop = suited(write, heard, times, roles)
         limit = limit or stop
         if not stop:
             return text, limit
     return write(None), limit
 
 
-def suited(write, most, times, roles):
+def suited(write, heard, times, roles):
     """a description which our compiler takes, with fewer words, a later answer or a better clock if it has to be, and what it cannot do
 
-    `write` gives lines for a highest count, `most` was heard"""
+    `write` gives lines for a highest count, `heard` is a lowest and a highest one"""
     count = re.search(r"count:\d+=\d+\.\.(\d+)", write(None))
     top = None
 
@@ -158,7 +158,7 @@ def suited(write, most, times, roles):
 
     stop = tuned()
     if stop and count:
-        low, high = most, int(count[1])
+        low, high = heard[1], int(count[1])
         top = low
         stop = tuned()
         while not stop and high - low > max(1, low // 8):   # long frames take our compiler long
@@ -624,7 +624,7 @@ def checked(roles, talk, found, way, asks, says, pairs):
         raise Unknown("a description does not suit what was heard")
     some = [heard[id(q)][sheet_count(sheet)][0] for q, _ in pairs] if count else []
     if count:                           # more exchanges suit now, so a count may have more values
-        found.most = max(found.most, *some)
+        found.heard = min(found.heard[0], *some), max(found.heard[1], *some)
 
     def fit(stuff=()):
         """a text which our compiler takes if there is one, and what it cannot do"""
@@ -634,7 +634,7 @@ def checked(roles, talk, found, way, asks, says, pairs):
                 out = [ranged(x, min(some), max(some), True) if "count:" in x else x for x in [*told_by(one, finer), *stuff]]
                 times = Numbers(roles, pairs, (1 + way.code[0].startswith(("manchester", "biphase"))) / finer)
                 text, stop = fitted(lambda high: written([x.format(after=f"{times.soon}..{times.late}") for x in out] + times.lines(), high),
-                                    found.most, times)
+                                    found.heard, times)
                 if not stop and times.missed:       # another reading may end a request earlier
                     stop = "an answer may come before our chip listens"
                 rank = bool(stop), highest("\n".join(out)) - highest(text), (times.soon or 0) / finer

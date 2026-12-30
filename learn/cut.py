@@ -34,8 +34,8 @@ class Range:
                 raise Unknown("a count stands behind all fields")
             a, b = max(p for p in ask.may if p <= a), min(p for p in ask.may if p >= b)
         values = [number(r[a:b], low) for r in ask.rows]
-        self.heard = most = max(values)
-        few, more = min(values), count.values[0] - values[0]
+        self.heard = few, most = min(values), max(values)
+        more = count.values[0] - values[0]
 
         def heard(v):
             """share of frames with this count which fit"""

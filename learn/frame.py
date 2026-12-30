@@ -24,7 +24,7 @@ class Found:
         self.done = False               # is there nothing left which a check could explain
         self.back = 0                   # how many bits a lead has to give back
         self.over = 0, 0                # how many bits which look like rest follow a request and an answer
-        self.most = None                # a highest count heard
+        self.heard = 0, None            # a lowest and a highest count heard
         self.new = 0                    # bits of memory which were heard once
         self.proof = 0                  # bits which would fit by chance if its check was wrong
         self.bare = False               # requests hold no check for sure, so answers will hardly have one
@@ -634,7 +634,7 @@ def built(ask, say, span, low, step, odd, check, more, look, reads, echo):
     if reads:                           # a word nobody heard before is as good as unexplained
         new = reads.bits * sum(reads.times + v * bool(say.each and not echo) for v in say.values) - reads.hits
     out = Found(send, reply, text, odd, low, more, free + new, bool(ask.check) + bool(say and say.check), same)
-    out.most, out.new = span and span.heard, new
+    out.heard, out.new = span.heard if span else (0, None), new
     if check:
         have = [s for s in (ask, say) if s and s.check]
         out.proof = turned.proof(check, have) if not sums else k * (sum(len(set(s.rows)) for s in have) - 2 * len(check.cuts) - 1)
