@@ -180,6 +180,34 @@ def split(rows, u):
                 i = rows[n][3].index(len(left[n]) - len(answer))
                 out[n] = [(0, i), (i, len(rows[n][3]))]
             break
+    return like(rows, out, u)
+
+
+def like(rows, out, u):
+    """splits what looks like two frames of one length each, as others which were split by speed or by a long wait show both lengths"""
+    two = [(row[3][parts[0][1] - 1], row[3][-1] - row[3][parts[1][0]]) for row, parts in zip(rows, out) if len(parts) == 2]
+    left = [n for n, parts in enumerate(out) if len(parts) != 2]
+    sizes = sorted(rows[n][3][-1] for n in left)
+    if len(two) < 6 and len(left) > 7:
+        low, high = sizes[len(sizes) // 8] - 2, sizes[-1 - len(sizes) // 8] + 2
+        two = [(a[3][-1], b[3][-1]) for a, b in zip(rows, rows[1:]) if a[:2] == b[:2] and low <= (b[2][0] - a[2][0]) / u + b[3][-1] <= high]
+    if len(two) < 2:
+        return out
+    (a, b), (c, d) = (((x := sorted(side))[len(x) // 16], x[-1 - len(x) // 16]) for side in zip(*two))
+    if b - a > 9 or d - c > 9:          # with a count nobody knows where a request ends
+        return out
+    more = {}
+    for n in left:
+        _, _, times, places, _ = rows[n]
+        if places[-1] < max(b, d) + 2:
+            continue
+        at = [i for i in range(2, len(times) - 1, 2) if a - 6 <= places[i - 1] <= b + 1 and c - 6 <= places[-1] - places[i] <= d + 1]
+        if len(at) == 1:
+            more[n] = [(0, at[0]), (at[0], len(times))]
+    long = sum(n > max(b, d) + 1 for n in sizes)
+    if len(more) > 0.6 * long:          # most of these look like this
+        for n in more:
+            out[n] = more[n]
     return out
 
 
