@@ -1,0 +1,30 @@
+name: odd
+
+# answers of a real board which our simulation does not give, and which edges on its pins explain each
+on:
+  push:
+    branches: [lottery]
+    paths:
+      - .github/workflows/odd.yaml
+      - board/sim/expect.py
+  workflow_dispatch:
+
+concurrency:
+  group: odd-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  odd:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: board/sim/fast.sh
+      - run: python3 -B board/sim/expect.py beside docs/bench/bench_acorn_20261229_231321.log
+      - run: python3 -B board/sim/expect.py crowd docs/bench/bench_acorn_20261229_231321.log
