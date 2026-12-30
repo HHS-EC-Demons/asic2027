@@ -93,7 +93,7 @@ def with_clock(roles):
         for one in found.forms(1):
             lines = out + [x.format(after=after) for x in one.lines()]
             yield fitted(lambda high: written(lines, high), found.most)
-    return first_taken(tries())[0]
+    return first_taken(tries(), highest("\n".join(found.lines())))[0]
 
 
 def likelier(rank, found, _, late, quiet, behind, other, alone, *_more):
@@ -163,14 +163,22 @@ def suited(write, most, times, roles):
     return write(top), stop
 
 
-def first_taken(tries):
-    """a first text which our compiler takes, or simply a first one if there is none, and what it cannot do"""
+def first_taken(tries, wish=0):
+    """a first text which our compiler takes, up to a highest count of `wish` if one goes so far, and what it cannot do"""
     best = None
     for text, stop in tries:
-        best = best or (text, stop)
-        if not stop:
-            return text, stop
-    return best
+        rank = bool(stop), wish - highest(text)
+        if best is None or rank < best[0]:
+            best = rank, (text, stop)
+        if not stop and highest(text) >= wish:
+            break
+    return best and best[1]
+
+
+def highest(text):
+    """last value of a count, 0 if there is none"""
+    count = re.search(r"count:\d+=\d+\.\.(\d+)", text)
+    return int(count[1]) if count else 0
 
 
 def ranged(text, low, high, keep=False):
@@ -578,10 +586,10 @@ def checked(roles, talk, found, way, asks, says, pairs):
                                     found.most, times)
                 if not stop and times.missed:       # another reading may end a request earlier
                     stop = "an answer may come before our chip listens"
-                soon = (times.soon or 0) / finer
-                if best is None or not stop and (best[1] or soon < best[2]):
-                    best = text, stop, soon
-                if not stop and not times.tight:        # another form cannot listen earlier
+                rank = bool(stop), highest("\n".join(out)) - highest(text), (times.soon or 0) / finer
+                if best is None or rank < best[2]:
+                    best = text, stop, rank
+                if not stop and not times.tight and not rank[1]:        # another form cannot listen earlier or send more words
                     break
             if not times.tight and "an answer may come" not in stop and "too slow" not in stop:     # finer units change nothing else
                 break
