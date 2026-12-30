@@ -8,7 +8,7 @@ const PINS = { uio: [0, 8], uo: [8, 6], ui: [14, 5] }; // first bit and count, a
 export const ALL = 19;
 const BY_NAME = [...Array(8).keys()].map((i) => `uio${i} uio${i}`).concat([...Array(5).keys()].flatMap((i) => [`uo${i} ui${i}`, `ui${i} uo${i}`])).join(", ");
 
-const PIN = /^(uio|uo|ui)(\d)$/;
+const PIN = /^(uio|uo|ui)(\d)$/, CYCLE = /^[1-9]\d*$/;
 function pin(name) {
   const [, kind, n] = PIN.exec(name) ?? [];
   if (!kind || n >= PINS[kind][1]) throw new AsmError(`Wires cannot take ${name}. Write a pin of chip A, then one of chip B, such as uo0 ui0.`);
@@ -21,18 +21,25 @@ export const named = (bit) => Object.entries(PINS).map(([kind, [first, count]]) 
 // each wire rests high and a low level wins, a last word says otherwise
 //   low    rests low, and a high level wins
 //   not    a ui pin hears its opposite
-//   light  an infrared receiver stands before a ui pin and is low while light flickers
+//   light  an infrared receiver stands before a ui pin and is low while light flickers, light60 for 60 clocks after a flash
 //   uo0    rests high only while this pin of either chip is high, as a pull up which a chip turns on
+//   +uo1   a driver with an enable pin, which drives only while uo1 of its own chip is high, or low with -uo1
+// a number in place of a pin is a clock from outside with so many clocks in each cycle, such as field ui0 480
 export function nets(text) {
   let all = [];
   for (const part of (text.trim() || BY_NAME).split(",")) {
-    const words = part.trim().split(/\s+/), name = PIN.test(words[0]) ? "" : words.shift(), [a, b, how = "", more] = words;
+    const words = part.trim().split(/\s+/), name = PIN.test(words[0]) || CYCLE.test(words[0]) ? "" : words.shift(), [a, b, how = "", more] = words;
     if (!b || more) throw new AsmError(`Wires cannot take ${part.trim() || "an empty place"}. Write a pin of chip A, then one of chip B, such as uo0 ui0.`);
-    const ends = [pin(a), ALL + pin(b)], pull = ["", "low", "not", "light"].includes(how) ? null : pin(how) - 8;
-    if (pull !== null && (pull < 0 || pull > 5)) throw new AsmError(`Wires cannot take ${how}. Only uo0 to uo5 can turn on a pull up.`);
+    const cycle = Number([a, b].find((word) => CYCLE.test(word)) ?? 0), ends = [a, b].flatMap((word, i) => (CYCLE.test(word) ? [] : [i * ALL + pin(word)]));
+    const [, hold] = /^light(\d*)$/.exec(how) ?? [], [, on, enable] = /^([+-])(.+)$/.exec(how) ?? [];
+    const pull = ["", "low", "not"].includes(how) || hold !== undefined || on ? null : pin(how) - 8, gate = on ? pin(enable) - 8 : null;
+    if ([pull, gate].some((n) => n !== null && (n < 0 || n > 5))) throw new AsmError(`Wires cannot take ${how}. Only uo0 to uo5 can turn on a pull up or a driver.`);
     const old = all.filter((net) => net.pins.some((p) => ends.includes(p))); // a pin joins all its wires to one
     all = all.filter((net) => !old.includes(net));
-    all.push({ name: old.find((net) => net.name)?.name ?? name, pins: [...new Set([...old.flatMap((net) => net.pins), ...ends])], how: how || (old[0]?.how ?? ""), pull: pull ?? old[0]?.pull ?? null, until: 0 });
+    all.push({
+      name: old.find((net) => net.name)?.name ?? name, pins: [...new Set([...old.flatMap((net) => net.pins), ...ends])],
+      how: how || (old[0]?.how ?? ""), pull: pull ?? old[0]?.pull ?? null, gate: gate ?? old[0]?.gate ?? null, hold: Number(hold) || (old[0]?.hold ?? GLOW), until: 0, cycle: cycle || (old[0]?.cycle ?? 0),
+    });
   }
   return all;
 }
@@ -43,8 +50,9 @@ export function nets(text) {
 //   c1 0x8c    a polynomial for slot 1, before a program starts
 //   go send    a program starts at this label and not at its first line, and more than one may start
 //   wait 50    once all words before are taken, 50 us pass
+//   read 1     a host reads queue 1 too, where only a part of a program which it did not start would empty this queue
 export function orders(text) {
-  const out = { q: [], m: [], c: [], go: [] };
+  const out = { q: [], m: [], c: [], go: [], read: [] };
   let kind = "q", n = 0;
   const put = (v) => out[kind].push([kind === "q" ? n : n++, v]);
   const parts = text.match(/"[^"]*"|\S+/g) ?? [];
@@ -52,6 +60,7 @@ export function orders(text) {
     const part = parts[i], place = /^([qmc])(\d+)$/.exec(part);
     if (part === "go") out.go.push(parts[++i] ?? "");
     else if (part === "wait" && parts[i + 1] <= 1e5) out.q.push(["wait", Number(parts[++i])]);
+    else if (part === "read" && /^[0-7]$/.test(parts[i + 1])) out.read.push(Number(parts[++i]));
     else if (place && place[2] < { q: 8, m: 512, c: 2 }[place[1]]) [kind, n] = [place[1], Number(place[2])];
     else if (/^".*"$/.test(part)) for (const byte of new TextEncoder().encode(part.slice(1, -1))) put(byte);
     else {
@@ -63,9 +72,10 @@ export function orders(text) {
   return out;
 }
 
-// a source with other constants, so slow wires become quick enough to watch
+// a source with other constants, so slow wires become quick enough to watch, or other numbers where a program gives them no name
 export function quicker(source, constants) {
-  return Object.entries(constants).reduce((text, [name, v]) => text.replace(new RegExp(`^(\\s*\\.equ\\s+${name}\\s+)[^\\s#]+`, "m"), `$1${v}`), source);
+  return Object.entries(constants).reduce((text, [name, v]) => (/^\d+$/.test(name) ? text.replace(new RegExp(`\\b${name}\\b`, "g"), v)
+    : text.replace(new RegExp(`^(\\s*\\.equ\\s+${name}\\s+)[^\\s#]+`, "m"), `$1${v}`)), source);
 }
 
 // queues a program fills and never empties itself, so these are for its host
@@ -85,9 +95,13 @@ function* host(sim, { prog, todo }, got, ready) {
   for (const [slot, v] of todo.c) yield* sim.frame(10, { addr: 2 * slot, words: [v % 65536, Math.floor(v / 65536)] });
   while (!ready()) yield 100;
   got.before = memory(sim.core);
-  for (const pc of todo.pcs) yield* sim.go(pc);
+  for (const pc of todo.pcs) {
+    yield* sim.frame(6, { words: [pc] });
+    got.runs = true;
+    yield 200;
+  }
   got.from = sim.clock;
-  const words = [...todo.q], queues = told(prog.code);
+  const words = [...todo.q], queues = [...new Set([...told(prog.code), ...todo.read])];
   let to = 0, until = 0; // queue of our last words, and a clock before which no more go in
   for (;;) {
     const now = (yield* sim.frame(8, { read: 4 }))[3]; // a bit for each queue with words in it, then one for each with room
@@ -112,10 +126,10 @@ function* host(sim, { prog, todo }, got, ready) {
 
 // ---- both chips and all wires between them ----
 class Bench {
-  constructor(cores, wires) {
+  constructor(cores, wires, got) {
     this.sims = cores.map((core) => new Sim(core));
     for (const sim of this.sims) sim.live = true;
-    Object.assign(this, { nets: wires, was: [], due: Infinity, trace: [], last: [] });
+    Object.assign(this, { nets: wires, got, was: [], due: Infinity, trace: [], last: [] });
     this.join();
   }
 
@@ -124,10 +138,10 @@ class Bench {
   }
 
   join() {
-    const { sims: [a, b], was, clock } = this, outs = [a.core._pins(), b ? b.core._pins() : 0];
-    if (outs[0] === was[0] && outs[1] === was[1] && a.levels === was[2] && clock < this.due) return;
+    const { sims: [a, b], was, clock, got } = this, outs = [a.core._pins(), b ? b.core._pins() : 0], up = got[0].runs;
+    if (outs[0] === was[0] && outs[1] === was[1] && a.levels === was[2] && up === was[3] && clock < this.due) return;
     if (b) this.wire(outs);
-    this.was = [...outs, a.levels];
+    this.was = [...outs, a.levels, up];
     const [one, two] = [a, b].map((sim) => (sim ? sim.seen() & 255 | sim.outputs() << 8 | sim.levels >> 8 << 14 : 0));
     if (one === this.last[0] && two === this.last[1]) return;
     this.last = [one, two];
@@ -138,18 +152,25 @@ class Bench {
   wire(outs) {
     const next = this.sims.map((sim) => sim.levels);
     const drives = (p) => { // 0 or 1, or null for a pin which lets go
-      const out = outs[p < ALL ? 0 : 1], n = p % ALL;
+      const chip = p < ALL ? 0 : 1, out = outs[chip], n = p % ALL;
+      if (!this.got[chip].runs) return null; // a new chip holds uo pins high, which could be light, so it joins once its program runs
       return n >= 14 || n < 8 && !(out >> 16 + n & 1) ? null : out >> (n < 8 ? 8 + n : n - 8) & 1;
     };
+    const enabled = (net, p) => net.gate === null || drives((p < ALL ? 0 : ALL) + 8 + net.gate) === Number(net.how[0] === "+");
     this.due = Infinity;
     for (const net of this.nets) {
-      const all = net.pins.map(drives), wins = net.how === "low" ? 1 : 0;
+      const all = net.pins.map((p) => (enabled(net, p) ? drives(p) : null)), light = net.how.startsWith("light"), wins = Number(light || net.how === "low");
       const rest = net.pull === null ? 1 - wins : Number(outs.some((out) => out >> net.pull & 1));
       let level = all.includes(wins) ? wins : all.includes(1 - wins) ? 1 - wins : rest;
-      if (net.how === "light") {
-        if (level) net.until = this.clock + GLOW;
+      if (light) {
+        if (level) net.until = this.clock + net.hold;
         level = Number(this.clock >= net.until);
         if (!level) this.due = Math.min(this.due, net.until);
+      }
+      if (net.cycle) {
+        const half = net.cycle / 2, n = Math.floor(this.clock / half);
+        level = n & 1;
+        this.due = Math.min(this.due, Math.ceil((n + 1) * half));
       }
       net.pins.forEach((p, i) => {
         const chip = p < ALL ? 0 : 1, n = p % ALL;
@@ -186,8 +207,8 @@ export async function play(cores, { sides, wires = "", clocks }, device, tell, p
     if (none !== undefined) throw new AsmError(`${name} has no label ${none || "behind go"}. Take one of ${Object.keys(labels).join(", ")}.`);
     return { prog, todo: { ...todo, pcs: todo.go.length ? todo.go.map((label) => labels[label]) : [0] } };
   });
-  const bench = new Bench(cores.slice(0, all.length), all.length > 1 ? nets(wires) : []);
   const got = all.map(() => ({ words: [], from: null }));
+  const bench = new Bench(cores.slice(0, all.length), all.length > 1 ? nets(wires) : [], got);
   const talk = device?.(bench.sims[0]);
   // chip B starts first, so nobody speaks to a chip which does not run yet
   bench.sims.forEach((sim, i) => sim.start(host(sim, all[i], got[i], () => i || got.at(-1).from !== null || all.length === 1)));
