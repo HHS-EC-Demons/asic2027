@@ -257,7 +257,7 @@ class Numbers:
             rests += [(min(later) - end) / ask] if later else []
         self.gap = quiet(rests)
         self.short = shortest(rests) * ask * self.rate / CLK if rests else 0       # a shortest pause we heard, and how many could have been this short
-        self.many = sum(r < 2 * shortest(rests) for r in rests) if rests else 0
+        self.many = min(sum(r < 2 * shortest(rests) for r in rests), len(rests) / 2) if rests else 0     # a host may be slow at any time
         self.soon = self.first = self.late = self.last = None
         if says:                        # an answer may come earlier and later than any we heard
             waits = [(a.start - q.end) / say for q, a in pairs]
