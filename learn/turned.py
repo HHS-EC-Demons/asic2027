@@ -512,42 +512,65 @@ class Swapped:
         return lefts(crc, [swap("1" * more + r, cuts, self.word, crc.bits) for r in self.side.rows])
 
     def others(self, more, wide, step, k):
-        """these cuts behind so many ones, and if `wide` other cuts within bits which never change"""
-        cuts = (more,) * (more > 0) + tuple(c + more for c in self.cuts)
-        yield cuts
+        """these cuts behind so many ones, and if `wide` other cuts within bits which never change, or one cut in another place of these"""
+        cuts = tuple(c + more for c in self.cuts)
+        yield (more,) * (more > 0) + cuts
         side = self.side
         if wide and self.word and not side.each:    # words of a head may be fields of other sizes
             cuts += tuple(range((cuts or (0,))[-1] + self.word, side.base + more - k, self.word))
         still = [True] * more + [c in (0, (1 << len(side.rows)) - 1) for c in columns(side.rows, max(cuts, default=more) - more)]
-        for p in range(step, len(still) if wide else 0, step):
-            if still[p - 1] and still[p]:
-                yield tuple(sorted({*cuts} ^ {p}))
+        places = [p for p in range(step, len(still) if wide else 0, step) if still[p - 1] and still[p]]
+        for p in places:
+            yield tuple(sorted({*cuts} ^ {p}))
+        for c in cuts[:-1]:
+            if c - more == side.lowest:         # a field with a count starts or ends here
+                continue
+            a, b = c, c
+            while a and still[a - 1]:
+                a -= 1
+            while b < len(still) and still[b]:
+                b += 1
+            for p in places:
+                if a < p < b and p not in cuts:
+                    yield tuple(sorted({*cuts, p} - {c}))
 
 
 def both(crc, parts, step):
     """a first value and a last xor for all directions, `parts` holds ways to cut each, constant bits may be cut in others"""
-    for wide in (False, True):
-        options = []
-        for ways in parts:
-            some = [(p, cuts, more) for p in ways for more in range(p.ones + 1) for cuts in p.others(more, wide, step, crc.bits)]
-            options.append([(p, cuts, more, p.left(crc, cuts, more)) for p, cuts, more in some
-                            if all(b - a <= WIDE for a, b in zip((0, *cuts), cuts))])
-            options[-1] = [o for o in options[-1] if o[3] is not None]
+    def options(ways, wide):
+        some = [(p, cuts, more) for p in ways for more in range(p.ones + 1) for cuts in p.others(more, wide, step, crc.bits)]
+        some = [(p, cuts, more, p.left(crc, cuts, more)) for p, cuts, more in some if all(b - a <= WIDE for a, b in zip((0, *cuts), cuts))]
+        return [o for o in some if o[3] is not None]
+
+    def pick(asks, says):
+        """ways with a simple first value, or else others"""
         plain = None
-        for one in options[0]:
-            for last in options[1] if len(options) > 1 else [None]:
+        for one in asks:
+            for last in says:
                 left, fits = dict(one[3]), True
                 for n, v in last[3].items() if last else ():
                     fits &= left.setdefault(n, v) == v
                 got = starts(crc, left) if fits else 0
                 if got == 2:
-                    return [(o[1], o[0].word, o[2]) for o in (one, last) if o]
+                    return 2, (one, last), left
                 if got and not plain:
-                    plain = one, last, left
-        if plain:                           # no other cuts give a simple first value
-            starts(crc, plain[2])
-            return [(o[1], o[0].word, o[2]) for o in plain[:2] if o]
-    return None
+                    plain = 1, (one, last), left
+        return plain
+
+    near = [options(ways, False) for ways in parts]
+    got = pick(near[0], near[1] if len(parts) > 1 else [None])
+    far = None
+    if got and got[0] == 1 and any(p.ones for p in parts[-1]):      # a place where an answer starts may need another cut
+        far = options(parts[-1], True)
+        more = pick(near[0], far) if len(far) << 4 <= 1 << crc.bits else None
+        got = more if more and more[0] == 2 else got
+    if not got:
+        far = [options(ways, True) for ways in parts]
+        got = pick(far[0], far[1] if len(parts) > 1 else [None])
+    if not got:
+        return None
+    starts(crc, got[2])
+    return [(o[1], o[0].word, o[2]) for o in got[1] if o]
 
 
 def find(sides, step, say=None, ones=0, deep=True, near=None, low=None):
