@@ -78,7 +78,7 @@ def with_clock(roles):
         if best:
             two = True in best and (False not in best or likelier(*best[True], *best[False]))
             one = best[two]
-            if one[1].sure or one[1].proven or one[1].done and not (two and one[3] < -2):
+            if one[1].sure or one[1].proven or one[1].done and not (two and one[3] + 0.7 * max(one[2] - 5, 0) < -2):
                 break
     if not best:
         raise why or Unknown("no request and answer fit")
@@ -94,9 +94,11 @@ def with_clock(roles):
     return first_taken(tries())[0]
 
 
-def likelier(rank, found, _, late, other, alone, *_more):
-    """is a line with an answer likelier than one without, where bits nobody explains and times of a shared wire count alike"""
-    bits = alone.free - found.free + 1.44 * late
+def likelier(rank, found, after, late, other, alone, *_more):
+    """is a line with an answer likelier than one without, where bits nobody explains and times of a shared wire count alike
+
+    a long rest between both is no constant, as this would hold so many ones by chance"""
+    bits = alone.free - found.free + 1.44 * late + max(after - 5, 0)
     return bits > 0 if abs(bits) > 3 else rank < other
 
 
