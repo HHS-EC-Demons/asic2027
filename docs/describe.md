@@ -137,3 +137,5 @@ A program starts at word 0. Polynomial 0 is printed by describe.py if there is a
 | device | nothing | fields of `send` but constants and check for each good frame, or 0 if there are none |
 
 A host reads one value in about 260 clocks, and our chip holds 16 of these, so a device which hears short words back to back at high rates needs a pause now and then.
+
+In `clock` a silent device reads as an answer of 0s if its wire rests low, and a check with neither `init` nor `xor` is 0 for 0s too, so a controller then gives 0 as after a good exchange, which an `init` other than 0 prevents.
