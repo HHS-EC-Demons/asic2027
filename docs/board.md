@@ -229,7 +229,24 @@ Two faults of our compiler came out on December 29 and 30, 2026, and we repaired
 
 With our older compiler all 1,000 protocols played on Verilog source in [run 52615115342](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52615115342), where 947 worked, 53 stopped at a limit and none was wrong, as foretold. In 4 of 467 protocols with a damaged message no later exchange worked, which showed us our second fault. `frames.py` also called levels of 217 and 848 wrong there, because this reader took a data wire which never moves for high, and we [repaired our reader](https://github.com/HHS-EC-Demons/asic2027/commit/d9b368cf6ca6bb8ed6d0f1a425f6b0075ce76d94) too.
 
-Practice on draws of our own then showed two more faults of our script. If a request holds no word of a host, and a select wire comes without a clock wire, our script stopped our controller before its select had ended, so right levels seemed wrong, but no protocol of our old 1,000 is of this kind. After some damaged messages our script also stopped reading before a device had given its words, so these words seemed to belong to a next exchange. We repaired [one](https://github.com/HHS-EC-Demons/asic2027/commit/48f37f1eaeadf2e92e7ba16892b0e330e0fb152d) and [another](https://github.com/HHS-EC-Demons/asic2027/commit/04a6dc8dfaf0d3077d5ae32c9b1d6bdac2b17010) before our new draw below existed. So all 1,000 play once more on Verilog source in [run 52657571388](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52657571388), from our frozen file with all these repairs.
+Practice on draws of our own then showed two more faults of our script. If a request holds no word of a host, and a select wire comes without a clock wire, our script stopped our controller before its select had ended, so right levels seemed wrong, but no protocol of our old 1,000 is of this kind. After some damaged messages our script also stopped reading before a device had given its words, so these words seemed to belong to a next exchange. We repaired [one](https://github.com/HHS-EC-Demons/asic2027/commit/48f37f1eaeadf2e92e7ba16892b0e330e0fb152d) and [another](https://github.com/HHS-EC-Demons/asic2027/commit/04a6dc8dfaf0d3077d5ae32c9b1d6bdac2b17010) before our new draw below existed. From our frozen file with all these repairs all 1,000 played once more on Verilog source in [run 52657571388](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52657571388), and each verdict, its levels and its programs came out as foretold. Our older run ended at a time limit, so fewer messages were damaged there.
+
+| On Verilog source | Older compiler and script | Frozen file |
+|---|---|---|
+| protocols which work | 947 | 947 |
+| with right levels | 945 | 947 |
+| stopped at a limit | 53 | 53 |
+| wrong | 0 | 0 |
+| with a wire driven apart | 0 | 0 |
+| planted mistakes which `frames.py` noticed | 1,893 of 1,894 | 1,893 of 1,894 |
+| right next exchanges after a damaged message | 463 of 467 | 658 of 658 |
+| damaged messages which gave a wrong word | 5 | 6 |
+
+Of 658 damaged messages 597 were noticed, 55 did no harm and 6 gave a wrong word, in 160, 575, 649, 854, 887 and 950. This is a limit of these six protocols, although each has a check. Our device noticed a damaged request each time and stayed silent, but our controller gives a clock here, so a data wire which rests low read as an answer of 0s. A check without a first value is 0 for 0s too, so our controller took silence for a good answer. In 12 of 158 clocked protocols of this draw with an answer and a check in each frame, [a silent wire reads as an answer with a right check](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52686260162), so our new draw can show this limit too. A host could still notice in five of our six, all but 160, since an answer repeats a changed word of its request there, and our controller leaves this comparison to a host. Somebody who designs such a protocol can prevent this with a check whose first value is not 0, such as `init 0xff`.
+
+One planted mistake stayed unnoticed, a copy of 624 which takes each bit at a second clock edge in place of a first one. At 2.4 Mbit/s each bit still stands for 3 clocks after this second edge, where `frames.py` wants 1.49, so both copies read [equal bits](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52686260162). Only a last bit of an answer could show this mistake, since our device lets go of a wire before a second edge, but all four answers of 624 ended in a 1, which is like a wire at rest.
+
+On a circuit read back from our bitstream 22 fast protocols of all seven codes played as foretold in [run 52657206900](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52657206900), and each of 8 planted faults came out, such as two swapped wires or one changed program word.
 
 Both programs come from one compiler, so both chips could agree on a same mistake, and only levels would show this. So `frames.py` also reads each exchange with two copies of a description, each with one wrong detail such as an order of bits, a rate or a check, and our log counts how many of these mistakes `frames.py` notices.
 
