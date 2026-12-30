@@ -400,3 +400,75 @@ def known(sides, step):
             if some and max(map(spread, some)) * k >= PROOF and starts(crc, left):
                 return crc, some
     return None
+
+
+# ---- all of it ----
+class Swapped:
+    """a direction with its cuts"""
+
+    def __init__(self, side, cuts, word):
+        self.side, self.cuts, self.word = side, cuts, word
+
+    def left(self, crc, cuts=None):
+        return lefts(crc, [swap(r, cuts or self.cuts, self.word, crc.bits) for r in self.side.rows])
+
+    def others(self):
+        """other cuts within bits which never change"""
+        side = self.side
+        still = [c in (0, (1 << len(side.rows)) - 1) for c in columns(side.rows, max(self.cuts, default=0))]
+        yield self.cuts
+        for p in range(1, len(still)):
+            if still[p - 1] and still[p]:
+                yield tuple(sorted({*self.cuts} ^ {p}))
+
+
+def both(crc, parts):
+    """a first value and a last xor for all directions, `parts` holds ways to cut each, constant bits may be cut in others"""
+    for wide in (False, True):
+        options = []
+        for ways in parts:
+            some = [(p, cuts) for p in ways for cuts in ((p.cuts,) if not wide else p.others())]
+            options.append([(p, cuts, p.left(crc, cuts)) for p, cuts in some if all(b - a <= WIDE for a, b in zip((0, *cuts), cuts))])
+            options[-1] = [o for o in options[-1] if o[2] is not None]
+        for one in options[0]:
+            for more in options[1] if len(options) > 1 else [None]:
+                left, fits = dict(one[2]), True
+                for n, v in more[2].items() if more else ():
+                    fits &= left.setdefault(n, v) == v
+                if fits and starts(crc, left):
+                    return [(o[1], o[0].word) for o in (one, more) if o]
+    return None
+
+
+def find(sides, step, deep=True):
+    """a crc which takes fields from their other end, returns it, which directions have it, with cuts and words of each, or None"""
+    if any(s.may is not None for s in sides):           # parity bits have shown all fields
+        return known_cuts(sides, step)
+    flat = [None if len(set(map(len, s.rows))) > 1 else Flat(s, step) for s in sides]
+    tried = set()
+    for crc in crcs(sides, step, deep):
+        if (crc.g, crc.turned) in tried:
+            continue
+        tried.add((crc.g, crc.turned))
+        parts = [(side, [Swapped(side, *way) for way in cuts_for(side, crc, step, f)]) for side, f in zip(sides, flat)]
+        parts = [(side, ways) for side, ways in parts if ways]
+        cuts = parts and both(crc, [ways for _, ways in parts])
+        if cuts:
+            return crc, [side for side, _ in parts], cuts
+    return None
+
+
+def known_cuts(sides, step):
+    for k in range(16, 2, -1):
+        some = [s for s in sides if k % step == 0 and s.may is not None and s.base - k in s.may]
+        rows = [[swap(r, sorted(p for p in s.may if 0 < p <= s.base - k), s.each, k) for r in s.rows] for s in some]
+        while some:
+            found = crc_of(rows[0], [k])
+            left, fits = {}, bool(found)
+            for one in rows if found else ():
+                got = lefts(found, one)
+                fits &= got is not None and all(left.setdefault(n, v) == v for n, v in got.items())
+            if fits and starts(found, left):
+                return found, some, [(tuple(sorted(p for p in s.may if 0 < p <= s.base - k)), s.each) for s in some]
+            some, rows = some[:-1], rows[:-1]
+    return None
