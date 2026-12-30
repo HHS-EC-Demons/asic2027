@@ -559,6 +559,14 @@ def lonely(found):
     return n
 
 
+def strange(found):
+    """does its check start or end with a number of no common use, as with each bit inverted most do"""
+    def common(check):
+        _, k, *more = check.split()
+        return all(int(v, 16) in (0, (1 << int(k)) - 1) for name, v in zip(more, more[1:]) if name in ("init", "xor"))
+    return bool(found.check) and not any(map(common, found.alike))
+
+
 def ranked(roles, ways):
     """all ways with what each of them explains, best first, and a reason if there is none"""
     got, why = [], None
@@ -625,7 +633,7 @@ def ranked(roles, ways):
             unseen = [[len(r) - way.read(f).least for r, f in zip(rows, some)] for rows, some in zip((asks, says or []), sides(pairs))]
             still = round(2 * sum(silent(f) for p in pairs for f in p if f) / len(pairs))
             rank = (not proven or lost > 0.1, (found.free / len(asks) + 200 * lost) / (1 + bool(says)) + 9 * (bool(says) and len({*asks, *says}) == 1),
-                    found.rank[1], bool(says), found.price + 2 * lonely(found), rare(way), sum(map(sum, unseen)), still)
+                    found.rank[1], bool(says), found.price + 2 * lonely(found) + strange(found), rare(way), sum(map(sum, unseen)), still)
             got.append((rank, late, len(got), found, way, asks, says, pairs, few))
             if found.sure and not late and found.price < 8:     # with each bit inverted words may look better
                 good.setdefault(kind, (way, low, long * any(min(x, default=0) for x in unseen), found.half))
