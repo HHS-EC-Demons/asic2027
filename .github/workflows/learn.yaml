@@ -1,7 +1,7 @@
 name: learn
 
 # overhears protocols nobody planned and learns them, a change of learn/plan starts this
-#   learn/plan holds how many parts, then what learn/run.py gets
+#   learn/plan holds how many parts, how many run side by side, then what learn/run.py gets
 on:
   push:
     branches: [learn]
@@ -15,14 +15,16 @@ jobs:
     outputs:
       what: ${{ steps.read.outputs.what }}
       count: ${{ steps.read.outputs.count }}
+      side: ${{ steps.read.outputs.side }}
       parts: ${{ steps.read.outputs.parts }}
     steps:
       - uses: actions/checkout@v7
       - id: read
         run: |
-          read count what < learn/plan
+          read count side what < learn/plan
           echo "what=$what" >> $GITHUB_OUTPUT
           echo "count=$count" >> $GITHUB_OUTPUT
+          echo "side=$side" >> $GITHUB_OUTPUT
           echo "parts=[$(seq -s, 1 $count)]" >> $GITHUB_OUTPUT
 
   build:
@@ -45,7 +47,7 @@ jobs:
     timeout-minutes: 340
     strategy:
       fail-fast: false
-      max-parallel: 5
+      max-parallel: ${{ fromJSON(needs.plan.outputs.side) }}
       matrix:
         part: ${{ fromJSON(needs.plan.outputs.parts) }}
     steps:
@@ -58,10 +60,12 @@ jobs:
       - run: |
           chmod +x learn/obj/bench || true
           python3 -u learn/run.py ${{ needs.plan.outputs.what }} --part ${{ matrix.part }}/${{ needs.plan.outputs.count }} --out part${{ matrix.part }}.json
+          python3 learn/run.py table part${{ matrix.part }}.json | tee part${{ matrix.part }}.md
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: part${{ matrix.part }}
-          path: part*.json
+          path: part*.*
 
   table:
     needs: run

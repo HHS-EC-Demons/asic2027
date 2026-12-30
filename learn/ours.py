@@ -28,7 +28,9 @@ quiet, one = lines.Line.quiet, Lock()
 
 def noted(self, bits, live=False):
     """our chip looks for so much silence before a frame, a frame holds less, and a last bit goes on after our chip took it"""
-    Maker.rest, Maker.inside, Maker.tail = bits, self.still()[0], self.tail / self.t
+    Maker.rest, (Maker.inside, last), Maker.tail = bits, self.still(), self.tail / self.t
+    if self.s.code == "pulse" and live:
+        Maker.tail += last              # a last mark tells a bit, and its space is still to come
     return quiet(self, bits, live)
 
 
@@ -65,9 +67,11 @@ def rests(text, role="device"):
     s = Sheet(text)
     if stop or not rest:
         return None
-    if role == "device" and not s.reply:
+    if role == "controller":
+        return rest - tail
+    if not s.reply:
         return rest - tail * (s.code == "uart")     # a last bit of other codes may end with one more change
-    return rest + 0.5 * (role == "device" and s.code != "uart")     # a wire of ours is free half a bit later
+    return rest + 0.5 * (s.code != "uart")          # a wire of ours is free half a bit later
 
 
 def inside(text):

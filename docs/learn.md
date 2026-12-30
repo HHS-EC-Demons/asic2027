@@ -57,9 +57,10 @@ A good exchange follows each of these last three.
 | one side | our chip passes on one side |
 | wrong | our chip passes on none |
 | gave up | our learner writes no description and says why, even if our compiler would stop as well |
+| broken | our learner, our exam or a simulation stopped with an error or took too long, which is a fault of our own |
 | stopped | our compiler names a limit for a true description too, whatever our learner wrote |
 
-Many descriptions fit one wire, so nobody compares them, and these rules keep an exam fair.
+Only a first row counts as learned, and a broken protocol is never played again by itself. Many descriptions fit one wire, so nobody compares them, and these rules keep an exam fair.
 
 | Question | Rule |
 |---|---|
@@ -123,7 +124,7 @@ Our compiler stops for 30 to 57 of each 1,000 true descriptions, and no learner 
 | Talk, recorder, learner and exam | `learn` at a commit named with our round |
 | Lottery | [drand](https://drand.love) quicknet, a round named at least 30 minutes ahead |
 
-A run on GitHub is pushed before this round is out, and its parts sleep until then. `invented/draw.py` turns this number into 1,000 descriptions, and nobody reads or edits a recording, a learned description or a program. We run this draw once and publish its first result, whatever comes out, with a line for each protocol. If a machine of GitHub fails, its part runs again with this same number, and a first complete result of a part counts. A learner gets 300 seconds for a protocol, and one which takes longer gave up. Repairs after this result count only in another draw from a later round, told as such.
+A run on GitHub is pushed before this round is out, and its parts sleep until then. `invented/draw.py` turns this number into 1,000 descriptions, and nobody reads or edits a recording, a learned description or a program. We run this draw once and publish its first result, whatever comes out, with a line for each protocol. Only a part on a lost machine of GitHub runs again, with this same number, and a first complete result of a part counts. A learner gets 300 seconds for a protocol, a simulation 2.5 hours and a part 4.5 hours, and a protocol without a result by then is broken. Repairs after this result count only in another draw from a later round, told as such.
 
 ## Who did this first
 
