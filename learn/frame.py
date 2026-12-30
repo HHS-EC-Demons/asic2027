@@ -539,15 +539,20 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare,
             return found                    # an xor of whole pieces looks like a crc as well
         some = [s for s in varying if turned.hopeful(s)] if level == TURNED else []
         if some and (not found or found.loose or folds(got[0].g) or len(got[1]) < len(varying)):
-            first = got[0].g if got else 1
+            first = got or (None, ())
+
+            def fresh(got):
+                """a factor of a check always fits too, so this one has to be another or to hold for more directions"""
+                return got and (not first[0] or rest(first[0].g, got[0].g) or len(got[1]) > len(first[1]))
+
             got = turned.known(some, step)
-            found = got and rest(first, got[0].g) and attempt(*got)     # a factor of a check always fits too
+            found = fresh(got) and attempt(*got)
             if found and len(got[1]) == len(varying) and not found.loose:
                 return found
             if count:
                 ask.lowest = count.at if low else count.at + count.bits
             got = turned.find(some, step, say, min(ones, EARLY), near=near, low=low)
-            if got and rest(first, got[0].g):
+            if fresh(got):
                 crc, sides, cuts = got
                 crc.swapped = True
                 for side, (ends, word, more) in zip(sides, cuts):
