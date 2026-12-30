@@ -125,3 +125,42 @@ struct Listener {
     return out;
   }
 };
+
+void reset(Vchip *top) {
+  top->ena = 1, top->rst_n = 0, top->ui_in = 0x1f | Host::CS, top->uio_in = 0xff;
+  for (int i = 0; i < 20; i++) {
+    if (i == 10) top->rst_n = 1;
+    top->clk = 1, top->eval();
+    top->clk = 0, top->eval();
+  }
+}
+
+void hear(std::istream &in) {
+  auto top = std::make_unique<Vchip>();
+  Listener l(top.get());
+  reset(top.get());
+  string row, what;
+  long begin = 0, end = 0;
+  vector<Listener::Edge> edges;
+  while (getline(in, row)) {
+    std::istringstream words(row);
+    words >> what;
+    if (what == "levels") words >> l.levels;
+    if (what == "begin") words >> begin;
+    if (what == "end") words >> end;
+    if (what == "edge") edges.emplace_back(), words >> edges.back().at >> edges.back().levels;
+    if (what == "load") {
+      Row f = hex(words);
+      l.spi(f[0], Row(f.begin() + 1, f.end()));
+    }
+  }
+  l.step(Listener::CS, 3000);
+  l.now = 0, l.edges = edges;           // a talk starts now, and we listen from its middle on
+  l.step(Listener::CS, begin);
+  while (l.now < end) {
+    for (auto w : l.line(end)) printf("%04x ", w);
+    printf("\n");
+  }
+  fprintf(stderr, "%ld\n", l.now);
+  top->final();
+}
