@@ -59,7 +59,7 @@
 .equ TAPS 131           # tdo tms tck, those which LINES has behind its watch
 .word TAPS+0 T0|T3<<5|T2<<10 T0|T1<<5|T3<<10 T0|T2<<5|T1<<10 T1|T0<<5|T2<<10 T1|T2<<5|T3<<10
 .word TAPS+5 T1|T2<<5|T0<<10 T2|T3<<5|T1<<10 T2|T0<<5|T3<<10 T2|T3<<5|T0<<10 T3|T0<<5|T1<<10
-.word TAPS+10 T3|T1<<5|T2<<10 T3|T1<<5|T0<<10 WATCH|6
+.word TAPS+10 T3|T1<<5|T2<<10 T3|T1<<5|T0<<10 WATCH|7
 .equ RARE 160           # 500000, 250000 and 31250 baud
 .word RARE+0 9|W0 9|W1 9|W2 9|W3 10|W0 10|W1 10|W2 10|W3
 .word RARE+8 16|W0 16|W1 16|W2 16|W3 WATCH|6
