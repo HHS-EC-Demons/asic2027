@@ -23,7 +23,7 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 | Our chip written a second time, in Hardcaml | proven equal to our Verilog and to our finished gates, for any input and from any state, `docs/hardcaml.md` | proof |
 | Tiny Tapeout flow and precheck | pass at 60 MHz with 14 threads | layout |
 
-Source and gates here are simulations, gates come from our finished layout, and [a proof](formal/equal.py) shows both equal for any input. Begin with a [tour of ten minutes](docs/tour.md), hide a signal from this chip in your browser at https://asic2027.netlify.app/lab.html, make up a language for two of these chips at https://asic2027.netlify.app/lab.html#view=invent, or read about [architecture](docs/architecture.md), [instructions](docs/isa.md), our [assembler](docs/assembler.md), [protocols](docs/protocols.md), [benchmarks](docs/benchmarks.md) beside other designs and [mistakes](docs/mistakes.md) with what found each.
+Source and gates here are simulations, gates come from our finished layout, and [a proof](formal/equal.py) shows both equal for any input. Begin with a [tour of ten minutes](docs/tour.md), hide a signal from this chip in your browser at https://asic2027.netlify.app/lab.html, make up a language for two of these chips at https://asic2027.netlify.app/lab.html#view=invent, or read about [architecture](docs/architecture.md), [instructions](docs/isa.md), our [assembler](docs/assembler.md), [protocols](docs/protocols.md), [benchmarks](docs/benchmarks.md) beside other designs, [day one](docs/demoboard.md) with a finished chip and [mistakes](docs/mistakes.md) with what found each.
 
 ## Install
 
@@ -45,4 +45,5 @@ cd test && make -B GATES=yes                                 # final gates, need
 cd formal && sby -f core.sby prove                           # proofs, needs oss-cad-suite
 python3 formal/plant.py                                      # plant bugs, each must break a proof
 python3 tools/claims.py                                      # compare our numbers with logs of their runs
+python3 demoboard/pack.py                                    # files for a finished chip on a demo board
 ```

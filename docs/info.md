@@ -20,6 +20,8 @@ Set clk to 60 MHz and pulse rst_n low. Connect an SPI controller in mode 0, at m
 4. Send 0x40 and 0x0041 to queue a letter A
 5. Read UART output at 115200 baud, 8 data bits, no parity
 
+On Tiny Tapeout's demo board docs/demoboard.md has 11 checks of this chip, which need no wire.
+
 For an unknown device, connect its wires to IO0 to IO3 in any order, then
 
 1. Run `python3 tools/asm.py programs/nine.s`, send each program word as above, and send each line with @ after 0x20 and its address
