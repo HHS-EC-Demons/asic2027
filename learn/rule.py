@@ -65,7 +65,7 @@ def counted(asks, says, low, end=1 << 30):
                     break
                 each.append(up)
                 base.append(sizes[i][side] - up * a)
-            if len(each) < 2:
+            if len(each) < 2 or base[0] + each[0] < at + bits or base[1] + each[1] < 0:     # no frame has less than no words
                 continue
             values = [r >> shift & mask for r in rows]
             if any((each[0] * c + base[0], each[1] * c + base[1]) != s for c, s in zip(values, sizes)):
