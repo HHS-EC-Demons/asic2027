@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0
-"""how soon nine.s names traffic which gives it little to go by, slow uarts
+"""how soon nine.s names traffic which gives it little to go by, slow uarts and debug ports which talk only once
 
 python3 signals/slow.py --kinds steady,text,parts --count 12 --out slow.csv
+python3 signals/slow.py --kinds jtag,swd --count 40 --program programs/nine.s
 python3 signals/slow.py --table slow*.csv
 """
 
@@ -24,7 +25,9 @@ import readers
 import replay
 import traffic
 
-KINDS = {"steady": "random bytes without a rest", "text": "lines of text without a rest", "parts": "14 random bytes, then 0.3 s of rest"}
+KINDS = {"steady": "random bytes without a rest", "text": "lines of text without a rest", "parts": "14 random bytes, then 0.3 s of rest",
+         "jtag": "one jtag session from rest", "swd": "one swd session from rest"}
+RATES = {"jtag": [4000, 1000, 500, 250], "swd": [4000, 1000, 500, 250]}     # kHz
 BAUDS = [4800, 2400, 1200]
 MOST = 21                   # s until a uart counts as one without a name
 PART, REST = 14, .3         # bytes in a row, and s behind these
@@ -64,6 +67,19 @@ def uart(kind, baud, seed):
     return at, round(MOST * replay.CLK), readers.Answer("uart", {"data": 0}, baud, bool(turned)), [t - start for t in ends if t > start]
 
 
+def port(kind, khz, seed, ms=40):
+    """one session of a debug port soon after our chip begins, which reads an id once, and then silence"""
+    r = random.Random(f"short{kind}{seed}")
+    where = dict(zip(traffic.KINDS[kind], r.sample(range(4), 4)))
+    how = cases.settings(kind, r) | {"half": 500000 // khz}
+    w, _ = cases.piece(kind, r, how)
+    wave = traffic.Wires()
+    begins = (40 + seed % 7 * 40) * 1e3
+    wave.log, wave.t = [(0.0, w.log[0][1])] + [(begins + t, change) for t, change in w.log], ms * 1e6
+    at, end, _ = cases.levels(wave, where, r, 0, 0)
+    return at, end, cases.truth(kind, where, how)[0], []
+
+
 def named(args, sent, at, end):
     """two words of a name with a clock each, where our simulator stops"""
     with tempfile.TemporaryDirectory() as tmp:
@@ -88,14 +104,14 @@ def named(args, sent, at, end):
 
 def one(job):
     args, kind, rate, seed = job
-    at, end, truth, ends = uart(kind, rate, seed)
+    at, end, truth, ends = (port if kind in RATES else uart)(kind, rate, seed)
     reader = readers.READERS["nine"]
     words = named(args, replay.frames(reader, args.program), at, end)
     answer, _ = reader.read([w for _, w in words])
     took = words[1][0] if answer else end
-    return {"kind": kind, "rate": rate, "seed": seed, "start": "rest" if seed % 2 == 0 else "mid traffic",
+    return {"kind": kind, "rate": rate, "seed": seed, "start": "rest" if kind in RATES or seed % 2 == 0 else "mid traffic",
             "verdict": "undecided" if not answer else "right" if readers.same(truth, answer) else "wrong",
-            "ms": round(took / replay.CLK * 1e3, 3), "bytes": sum(t < took for t in ends),
+            "ms": round(took / replay.CLK * 1e3, 3), "bytes": sum(t < took for t in ends) if ends else "",
             "truth": readers.told([truth]), "answer": readers.told([answer]) if answer else ""}
 
 
@@ -107,8 +123,8 @@ def table(rows):
     for (kind, rate), rs in by.items():
         n = collections.Counter(r["verdict"] for r in rs)
         right = [r for r in rs if r["verdict"] == "right"]
-        ms, sent = [float(r["ms"]) for r in right], [int(r["bytes"]) for r in right]
-        lines.append([KINDS[kind], f"{rate:,} baud", n["right"], n["undecided"], n["wrong"],
+        ms, sent = [float(r["ms"]) for r in right], [int(r["bytes"]) for r in right if r["bytes"] != ""]
+        lines.append([KINDS[kind], f"{rate:,} {'kHz' if kind in RATES else 'baud'}", n["right"], n["undecided"], n["wrong"],
                       *([f"{f(ms):,.3g} ms" for f in (statistics.median, max)] if ms else ["", ""]),
                       *([f"{f(sent):.0f}" for f in (statistics.median, max)] if sent else ["", ""])])
     replay.grid(["traffic", "rate", "right", "no name", "wrong", "middle time", "longest time", "middle bytes", "most bytes"], lines)
@@ -126,7 +142,7 @@ def main():
     args = p.parse_args()
     if args.table:
         return table([r for f in args.table for r in csv.DictReader(open(f))])
-    todo = [(args, kind, rate, seed) for kind in args.kinds.split(",") for rate in BAUDS
+    todo = [(args, kind, rate, seed) for kind in args.kinds.split(",") for rate in RATES.get(kind, BAUDS)
             for seed in range(args.first, args.first + args.count)]
     rows = []
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool:
