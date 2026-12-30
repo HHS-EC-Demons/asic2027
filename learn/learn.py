@@ -7,15 +7,18 @@ prints lines of docs/describe.md, or a line which starts with # and tells what s
 """
 
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
 from clocked import Clocked, splits     # noqa: E402
 import bits as wire                     # noqa: E402
+import describe                         # noqa: E402
 import levels                           # noqa: E402
 from ends import FLIP, Loose, lengths   # noqa: E402
 from frame import CRCS, SUMS, TURNED, explain       # noqa: E402
+from lines import Limit                 # noqa: E402
 from rule import Unknown, counted, number       # noqa: E402
 from sheet import Mistake, Sheet        # noqa: E402
 from tape import windows                # noqa: E402
@@ -24,9 +27,13 @@ from turns import again, chains, framed, numbers, shares        # noqa: E402
 from wires import Roles                 # noqa: E402
 
 
+TAPE = 511                              # changes a recording holds without a hole
+
+
 def with_clock(roles):
     talk = Clocked(roles)
     best, why, tries = None, None, []
+    room = TAPE / 2.5 if len(roles.windows) > 1 else None       # two edges of a clock, and data moves at every other bit
     for low in (False, True):
         try:
             tries += [(low, *x) for x in splits(talk, low)]
@@ -38,8 +45,10 @@ def with_clock(roles):
             longer.append((low, [q + (q[-1] if len(roles.data) == 2 else "1") * n for q in asks], says, after - n, ones - n))
     for level, some in ((CRCS, tries), (SUMS, tries), (SUMS, longer), (TURNED, tries)):     # a crc is quick to find
         for low, asks, says, after, ones in some:
+            if level == TURNED and len(asks) < 12:
+                continue
             try:
-                found = explain(asks, says, low, 1, ones, True, level)
+                found = explain(asks, says, low, 1, ones, True, level, room)
             except Unknown as e:
                 why = why or e
                 continue
@@ -56,7 +65,30 @@ def with_clock(roles):
     ask = next(d for d in roles.data if len(roles.data) == 1 or d != talk.back)
     out = [names(roles, ask), f"code    clock {'first' if talk.early else 'second'}",
            f"rest    {'high' if talk.rest else 'low'}", *talk.numbers(after)]
-    return out + [x.format(after=after) for x in found.lines()]
+    return narrowed(out + [x.format(after=after) for x in found.lines()], found.most)
+
+
+def narrowed(lines, most):
+    """a count as high as our compiler takes it, but no lower than heard"""
+    text = "\n".join(lines) + "\n"
+    count = re.search(r"count:\d+=\d+\.\.(\d+)", text)
+
+    def limited(high):
+        t = text if high is None else text.replace(count[0], count[0][:count.start(1) - count.start()] + str(high))
+        for role in ("controller", "device"):
+            try:
+                describe.write(t, role)
+            except Limit:
+                return None
+        return t
+
+    if not count or limited(None) or not limited(most):
+        return text
+    low, high = most, int(count[1])
+    while high - low > 1:
+        mid = (low + high) // 2
+        low, high = (mid, high) if limited(mid) else (low, mid)
+    return limited(low)
 
 
 def names(roles, ask):
@@ -72,12 +104,15 @@ def names(roles, ask):
 
 def readings(talk):
     """codes which suit all times, a text for each and one for its opposite, and frames"""
-    got = list(pulses(talk))
-    if not got:
-        got = list(halves(talk))
-    if not got:
-        got = list(characters(talk))
-    return got
+    got = [g for way in (pulses, halves) for g in way(talk) if sum(len(f.bits) for f in g[2]) > 5 * len(g[2])]
+    got = got or list(characters(talk))
+    most = max((moves(frames) for *_, frames in got), default=0)
+    return [g for g in got if moves(g[2]) > 0.8 * most]
+
+
+def moves(frames):
+    """level changes which some frames explain"""
+    return sum(f.changes for f in frames if f)
 
 
 class Try:
@@ -187,34 +222,46 @@ def by_stuffing(talk, frames, every):
                 yield Try(code, 1, frames, pairs, lead, read, "1" if turned else "0", (most, same, "1" if turned else "0") if most else None)
 
 
-def without_clock(roles):
-    talk = Timed(roles)
-    best, why = None, None
-    tries = [(way, low, *rows) for way in ways(roles, talk) for low in (False, True) for rows in way.rows(low)]
-    many = max((len(t[2]) for t in tries), default=0)
+def ranked(roles, talk):
+    """all ways with what each of them explains, best first, and a reason if there is none"""
+    got, why = [], None
+    tries = [(way, low, *rows, moves(f for p in rows[2] for f in p))
+             for way in ways(roles, talk) for low in (False, True) for rows in way.rows(low)]
+    most = max((t[-1] for t in tries), default=0)
     left = {True: 8, False: 4}          # a last level takes long, so only likely ways get there
     for level in (CRCS, SUMS, TURNED):  # a crc is quick to find
-        for way, low, asks, says, pairs in tries:
+        for way, low, asks, says, pairs, moved in tries:
+            lost = 1 - moved / most
             if level == TURNED:
-                if len(asks) < max(12, many / 2) or not left[bool(says)]:
+                if len(asks) < 12 or lost > 0.5 or not left[bool(says)]:
                     continue
                 left[bool(says)] -= 1
+            room = None
+            if len(roles.windows) > 1:
+                room = TAPE * sum(map(len, asks + (says or []))) / (moved + 2 * len(asks) * (roles.select is not None))
             try:
-                found = explain(asks, says, low, way.step, 0, not way.code[0].startswith("uart"), level, way.before)
+                found = explain(asks, says, low, way.step, 0, not way.code[0].startswith("uart"), level, room, way.before)
             except Unknown as e:
                 why = why or e
                 continue
-            lost = 1 - len(pairs) / len(way.pairs)
             rank = (found.free / len(asks) + 200 * lost) / (1 + bool(says)), -found.checks, bool(says)
-            if best is None or rank < best[0]:
-                best = rank, found, way, asks, says, pairs
+            got.append((rank, len(got), found, way, asks, says, pairs))
             if found.sure:
                 break
-        if best and (best[1].sure or best[1].done):
+        if got and (min(got)[2].sure or min(got)[2].done and (min(got)[5] or not any(t[3] for t in tries))):
             break
-    if not best:
-        raise why or Unknown("no code fits")
-    return written(roles, talk, *best[1:])
+    return sorted(got), why
+
+
+def without_clock(roles):
+    talk = Timed(roles)
+    got, why = ranked(roles, talk)
+    for x in got[:8]:
+        try:
+            return written(roles, talk, *x[2:])
+        except Unknown as e:            # a next one may suit all frames
+            why = why or e
+    raise why or Unknown("no code fits")
 
 
 def written(roles, talk, found, way, asks, says, pairs):
@@ -273,7 +320,7 @@ def written(roles, talk, found, way, asks, says, pairs):
     if len(pairs) < 4:
         raise Unknown("a description does not suit what was heard")
     lines, after, gap = numbers(roles, pairs, 1 + way.code[0].startswith(("manchester", "biphase")))
-    return [x.format(after=after) for x in out] + lines + [f"gap     {gap}"]
+    return narrowed([x.format(after=after) for x in out] + lines + [f"gap     {gap}"], found.most)
 
 
 def sheet_count(sheet):
@@ -283,7 +330,7 @@ def sheet_count(sheet):
 
 def learn(lines):
     roles = Roles(windows(lines))
-    return "\n".join(without_clock(roles) if roles.clock is None else with_clock(roles)) + "\n"
+    return without_clock(roles) if roles.clock is None else with_clock(roles)
 
 
 def main():

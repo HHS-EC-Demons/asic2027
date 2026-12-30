@@ -108,7 +108,7 @@ def by_rest(rows):
     pairs = [(a, b) for row in rests for a, b in zip(row, row[1:])]
     if len(pairs) < 6:
         return None
-    limits = every[len(every) // 4:len(every) * 3 // 4 + 1]
+    limits = every[len(every) // 4:len(every) * 3 // 4 + 1:1 + len(every) // 100]
     wrong, limit = min((sum((a <= x) == (b <= x) for a, b in pairs), x) for x in limits)
     if wrong > 0.2 * len(pairs):
         return None
