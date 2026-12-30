@@ -460,3 +460,69 @@ export function hopeless(ask, say, low) {
   }
   return dark.length > 0 && agreeing(ask, say, low, dark).next().done;
 }
+
+export const KNOWN = new Map(); // what recalled found before, as many sums get a try with equal bits
+
+// a number for these frames, one for each content
+function token(rows) {
+  const key = rows.join();
+  if (!KNOWN.has(key)) KNOWN.set(key, KNOWN.size);
+  return KNOWN.get(key);
+}
+
+const all = (set) => (set ? sorted(set).join() : null);
+
+// a place in a request with which words of an answer go, more if repeated words come from memory too
+export function recalled(ask, say, low, dark, more, step) {
+  const both = [token(ask.rows), token(say.rows)];
+  const key = ["recalled", both, ask.head, say.head, low, dark, more, step, all(say.must), all(ask.may), all(say.may)].join("|");
+  if (!KNOWN.has(key)) {
+    try {
+      KNOWN.set(key, memory(ask, say, low, dark, more, step, both));
+    } catch (e) {
+      if (!(e instanceof Unknown)) throw e;
+      KNOWN.set(key, e);
+    }
+  }
+  const got = KNOWN.get(key);
+  if (got instanceof Unknown) throw got;
+  return got;
+}
+
+// looks for a place and words, as recalled does, both are numbers of these frames
+function memory(ask, say, low, dark, more, step, both) {
+  const key = ["agreeing", both, ask.head, low, dark, all(ask.may)].join("|");
+  if (!KNOWN.has(key)) KNOWN.set(key, [...agreeing(ask, say, low, dark)]);
+  const ways = KNOWN.get(key), shapes = []; // first bit, bits of a word, words in a head
+  if (more) {
+    const w = say.each, a = dark.length ? min(...dark) : say.head, n = Math.floor((say.head - a + w - 1) / w);
+    if (say.head - n * w >= 0) shapes.push([say.head - n * w, w, n]);
+  } else {
+    const a = min(...dark), b = max(...dark) + 1;
+    for (let over = 0; over < 5; over++) { // a bit of a word may be constant or a copy by chance
+      for (let x = a; x >= a - over; x--) {
+        const y = b + over - a + x;
+        if (x < 0 || y > say.head || (y - x) % step) continue;
+        for (let w = step; w <= WIDE; w += step) if ((y - x) % w === 0 && suits(say, x, y, w)) shapes.push([x, w, (y - x) / w]);
+      }
+    }
+  }
+  let best = null;
+  function* words(to, w, n) {
+    for (let e = 0; e < say.rows.length; e++) {
+      const got = [...range(to, to + n * w, w).map((i) => say.rows[e].slice(i, i + w)), ...(more ? say.words(e) : [])];
+      yield got.map((x) => number(x, low));
+    }
+  }
+  for (const [to, w, n] of ways.length ? shapes.slice(0, max(16, Math.floor(4000 / ways.length))) : []) { // with few exchanges any bits may tell a place
+    const over = max(more ? say.head - to : n * w - dark.length, 0);
+    for (const [size, at, places] of ways) {
+      const key = ["walk", both, low, size, at, to, w, n, more && [say.head, say.each]].join("|");
+      if (!KNOWN.has(key)) KNOWN.set(key, walk(places, words(to, w, n), w)); // most places show soon who is wrong
+      const hits = KNOWN.get(key);
+      if (hits > 8 && (!best || order([-over, hits], best[0]) > 0)) best = [[-over, hits], new Reads(to, w, n, at, size, hits)];
+    }
+  }
+  if (!best) throw new Unknown(ORPHAN);
+  return best[1];
+}
