@@ -126,8 +126,8 @@ class Host(Lines):
         await Timer(us, "us")
         self.clk(1)
 
-    async def send(self, byte, spoil=0):
-        """true if a device takes it"""
+    async def send(self, byte, spoil=0, late=0):
+        """true if a device takes it, data moves while clock is low, or this many us after it has risen"""
         b = self.b
         v = byte | (odd(byte) ^ spoil) << 8 | 1 << 9
         self.clk(0)
@@ -139,9 +139,12 @@ class Host(Lines):
             await First(b.moved[CLK].wait(), Timer(15, "ms"))
             if b.level[CLK]:
                 await b.fall(CLK)
-            await Timer(1, "us")
+            if late:
+                await b.rise(CLK)
+            await Timer(round((late or 1) * 1000), "ns")
             self.data(v >> i & 1)
-            await b.rise(CLK)
+            if not late:
+                await b.rise(CLK)
         await b.fall(CLK)
         took = b.level[DATA] == 0
         await b.rise(CLK)

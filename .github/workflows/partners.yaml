@@ -1,0 +1,87 @@
+# stock linux as a partner of our simulated chip
+name: partners
+
+on:
+  push:
+    branches: [partners]
+    paths:
+      - .github/workflows/partners.yaml
+      - partners/*
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: partners-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r test/requirements.txt
+      - run: uname -r && ping -V && which tcpdump || (sudo apt-get update -qq && sudo apt-get install -y -qq tcpdump > /dev/null)
+      - run: partners/build.sh
+
+      - name: Linux pings our chip
+        run: |
+          sudo modprobe tun && sudo ip netns add lab
+          lab() { sudo ip netns exec lab "$@"; }
+          lab sysctl -w net.ipv4.ping_group_range="0 2147483647"    # else ping reads raw packets, whose checksum nobody checks
+          lab $(which python3) partners/network.py > network.log 2>&1 &
+          for i in $(seq 60); do grep -q listens network.log && break; sleep 1; done
+          lab tcpdump -i chip0 -w network.pcap 2> /dev/null &
+          sleep 2; lab ip addr; lab ip route get 10.0.0.2
+          lab ping -c 100 -i 0.3 -W 10 10.0.0.2 | tail -4 | tee ping.log
+          for size in 0 1 99 212; do lab ping -c 20 -i 0.3 -W 10 -s $size 10.0.0.2 | tail -3 | tee -a ping.log; done
+          lab ip neigh
+          sudo pkill tcpdump; sleep 1; sudo chmod a+r network.pcap
+          head -20 network.log; tail -5 network.log
+          tcpdump -r network.pcap -vv > pcap.log 2>&1; grep -c "echo reply" pcap.log
+          if grep -i "bad\|wrong" pcap.log; then exit 1; fi
+          [ $(grep -c " 0% packet loss" ping.log) = 5 ]
+
+      - name: Linux takes our chip for a usb keyboard
+        if: ${{ !cancelled() }}
+        run: |
+          sudo modprobe -a vhci-hcd usbhid hid-generic evdev
+          sudo $(which python3) partners/usb_keys.py "hello from our chip" && sudo dmesg | grep -i "usb\|hid\|input" | tail -20
+
+      - name: Linux takes our chip for a ps/2 keyboard
+        if: ${{ !cancelled() }}
+        run: |
+          sudo modprobe -a userio atkbd evdev
+          sudo $(which python3) partners/ps2_keys.py "hello from our chip" && sudo dmesg | grep -i "input\|atkbd\|userio" | tail
+
+      - name: OpenOCD finds two of our chips
+        if: ${{ !cancelled() }}
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq openocd > /dev/null
+          $(which python3) partners/debugger.py
+
+      - name: Linux refuses our chip with a fault planted in each program
+        if: ${{ !cancelled() }}
+        run: |
+          lab() { sudo ip netns exec lab "$@"; }
+          sudo pkill -f "[p]artners/network.py" || true; sleep 2
+          sum="                # checksum"
+          lab env PLANT="add x, 8$sum > add x, 9$sum" $(which python3) partners/network.py > planted.log 2>&1 &
+          for i in $(seq 60); do grep -q listens planted.log && break; sleep 1; done
+          lab ping -c 10 -i 0.3 -W 3 10.0.0.2 | tail -3 | tee planted.txt; tail -3 planted.log
+          grep -q " 100% packet loss" planted.txt
+          size="DEVICE 0x12 1 0x10 1 0 0 0"
+          if sudo PLANT="$size 8 > $size 7" timeout 90 $(which python3) partners/usb_keys.py hello; then exit 1; fi
+          if sudo PLANT=$'pull x, 0 > pull x, 0\n xor x, 1' timeout 90 $(which python3) partners/ps2_keys.py hello; then exit 1; fi
+          sudo dmesg | tail -12
+
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: network
+          path: network.*

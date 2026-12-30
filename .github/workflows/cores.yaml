@@ -1,0 +1,60 @@
+# our chip beside a can controller and a jtag port by Igor Mohor, a usb host and device by Steve Fielding
+# and a ps/2 host by John Clayton, which are checked out here and never copied into our repo
+# after an error inside a frame this can controller turns bytes of a next one, and our test turns these back
+name: cores
+
+on:
+  push:
+    branches: [partners]
+    paths:
+      - .github/workflows/cores.yaml
+      - partners/cores/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cores-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REFS: >-
+    {"can": "470f0e7ab174dfef01a05f5d5ad01f28f6f4dc17", "usb": "3508a22f1c3df7cd3c86fd2e6e6a12e025c90305",
+    "ps2": "b2c3d78332fe4943feac65286c9949114e1d4560", "jtag": "1a0d7572ddbde137c3c7d0a80928f8894c3e6d7d"}
+
+jobs:
+  beside:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {who: can, tests: both_ways}
+          - {who: can, tests: finds_its_rate}
+          - {who: can, tests: one_wins spoiled wrong_check}
+          - {who: usb, tests: their_host}
+          - {who: usb, tests: another_check}
+          - {who: usb, tests: our_host}
+          - {who: ps2, tests: their_host our_keyboard too_soon}
+          - {who: jtag, tests: our_host}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7
+        with:
+          repository: freecores/${{ fromJSON('{"can":"can","usb":"usbhostslave","ps2":"ps2","jtag":"jtag"}')[matrix.who] }}
+          ref: ${{ fromJSON(env.REFS)[matrix.who] }}
+          path: core
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq iverilog > /dev/null
+      - run: pip install -r test/requirements.txt
+      - run: |
+          cd partners/cores
+          for name in ${{ matrix.tests }}; do
+            COCOTB_TEST_FILTER=$name make WHO=${{ matrix.who }}
+            python -m cocotb_tools.check_results results.xml
+            grep -q "<testcase" results.xml
+          done

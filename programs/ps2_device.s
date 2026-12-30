@@ -41,12 +41,12 @@ bit:    mov io, x
         jmp idle
 
 listen: wire in=uio3 ck=uio2 out=uio3
-        mov q, QUARTER
-        do 1 { now: }
-        do 10 { p: c0 ; p: cz get }
-        mov x, io
-        do 1 { q: d0 ; q: c0 }  # taken
-        do 1 { p: cz ; q: dz }
+        do 1 { now: ; p: c0 }
+        do 9 { p: cz ; p: get c0 }      # a host may move data soon after a rise, so take each bit at a next fall
+        mov x, io               # eight bits and parity
+        do 1 { p: cz ; q: d0 }  # taken
+        do 1 { q: c0 ; p: cz }
+        do 1 { q: dz }
         wire in=uio2 ck=uio2 out=uio3
         par y, x, 0x1ff
         and x, 255
