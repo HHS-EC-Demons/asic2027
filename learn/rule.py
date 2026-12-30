@@ -8,6 +8,7 @@ a column is one place of all frames, a number whose bit e stands for frame e
 
 WIDE = 32               # most bits of a field
 PLACES = 6              # bits of a place in memory, 64 words of 16 bits
+ORPHAN = "an answer holds bits which follow from no part of its request"
 PIECE = 16              # our fields hold no more bits than this if nothing speaks against a cut
 
 
@@ -365,9 +366,36 @@ def suits(side, x, y, w):
     return side.may is None or ends <= side.may and all(p in ends for p in side.must if x < p < y)
 
 
+def agreeing(ask, say, low, dark):
+    """yields bits of a request which may tell a place, as rows with one place agree in all dark bits of an answer"""
+    moves = [c not in (0, (1 << len(ask.rows)) - 1) for c in columns(ask.rows, ask.head)]
+    held = ["".join(row[i] for i in dark) for row in say.rows]
+    asks = [number(q[:ask.head], low) for q in ask.rows]
+    for size in range(PLACES, 0, -1):
+        mask = (1 << size) - 1
+        for at in range(ask.head - size + 1):
+            n = sum(moves[at:at + size])        # with few frames one bit of a place may never change
+            if (n == size or n == PLACES - 1 and len(ask.rows) < 24) and (ask.may is None or (at if low else at + size) in ask.may):
+                shift = at if low else ask.head - at - size
+                places = [q >> shift & mask for q in asks]
+                first = {}
+                if all(first.setdefault(p, h) == h for p, h in zip(places, held)):
+                    yield size, at, places
+
+
+def hopeless(ask, say, low):
+    """do bits in front of any check and of a last number follow from no part of a request, whatever a check may be"""
+    if say.each or say.base < 64:
+        return False
+    say.check, end = 16, say.base - 48
+    look, dark, _ = links(ask, say, low)
+    dark = [i for i in added(ask, say, low, look, dark, set()) if i < end]
+    say.check = 0
+    return bool(dark) and next(agreeing(ask, say, low, dark), None) is None
+
+
 def recalled(ask, say, low, dark, more, step):
     """a place in a request with which words of an answer go, `more` if repeated words come from memory too"""
-    moves = [c not in (0, (1 << len(ask.rows)) - 1) for c in columns(ask.rows, ask.head)]
     shapes = []                         # first bit, bits of a word, words in a head
     if more:
         w = say.each
@@ -382,19 +410,7 @@ def recalled(ask, say, low, dark, more, step):
                 y = b + over - a + x
                 if x >= 0 and y <= say.head and (y - x) % step == 0:
                     shapes += [(x, w, (y - x) // w) for w in range(step, WIDE + 1, step) if (y - x) % w == 0 and suits(say, x, y, w)]
-    ways = []                           # rows with one place agree in all of these bits
-    held = ["".join(row[i] for i in dark) for row in say.rows]
-    asks = [number(q[:ask.head], low) for q in ask.rows]
-    for size in range(PLACES, 0, -1):
-        mask = (1 << size) - 1
-        for at in range(ask.head - size + 1):
-            n = sum(moves[at:at + size])        # with few frames one bit of a place may never change
-            if (n == size or n == PLACES - 1 and len(ask.rows) < 24) and (ask.may is None or (at if low else at + size) in ask.may):
-                shift = at if low else ask.head - at - size
-                places = [q >> shift & mask for q in asks]
-                first = {}
-                if all(first.setdefault(p, h) == h for p, h in zip(places, held)):
-                    ways.append((size, at, places))
+    ways = list(agreeing(ask, say, low, dark))
     best = None
     for to, w, n in shapes:
         words = []
@@ -407,5 +423,5 @@ def recalled(ask, say, low, dark, more, step):
             if hits > 8 and (best is None or (-over, hits) > best[0]):
                 best = (-over, hits), Reads(to, w, n, at, size, hits)
     if not best:
-        raise Unknown("an answer holds bits which follow from no part of its request")
+        raise Unknown(ORPHAN)
     return best[1]
