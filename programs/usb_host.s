@@ -20,6 +20,7 @@
 .equ STEPS 0            # each is one setup packet, first word holds type and request
 .word STEPS 0x0680 0x0100 0 8   0x0500 5 0 0   0x0680 0x0100 0 18
 .word STEPS+12 0x0680 0x0200 0 255   0x0900 1 0 0   0x0b21 0 0 0   0x0a21 0 0 0
+.equ SPARE 20           # a device may refuse set protocol and set idle by a stall
 .equ LAST 28            # end of steps
 
 .equ TARGET 160         # address, plus endpoint times 128
@@ -58,10 +59,12 @@ hold:   do 1 { p: }
 step:   ld z, [STEP]
         beq z, LAST, polls
         jal p, control
-        bne y, 0, gone
-        mov y, 0x100
-        push 1, y
         ld z, [STEP]
+        beq y, 0, went
+        bne y, 2, gone
+        blt z, SPARE, gone
+went:   mov y, 0x100
+        push 1, y
         add y, z, 4
         st y, [STEP]
         ld y, [z+STEPS]

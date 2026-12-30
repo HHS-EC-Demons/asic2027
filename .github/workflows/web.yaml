@@ -79,7 +79,7 @@ jobs:
           node web/test/still.mjs || bad=1
           node web/test/scenes.mjs || bad=1
           # each publishing has addresses of its own, so no cache mixes old files with new ones
-          perl -pi -e 's/\b(?:(?:stage|core|map|pair|(?:gate|grain|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/(?:identify|nine|number)\.s|recordings\/\w+\.json|(?:chip-)?(?:wide|tall)\.webp|about-[\w-]+\.webp)(?=[") ])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
+          perl -pi -e 's/\b(?:(?:stage|core|map|pairs?|duo|(?:gate|grain|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/(?:identify|nine|number)\.s|recordings\/\w+\.json|(?:chip-)?(?:wide|tall)\.webp|about-[\w-]+\.webp)(?=[") ])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
           exit ${bad:-0}
       - uses: actions/upload-artifact@v7
         if: always()
@@ -144,6 +144,13 @@ jobs:
           node web/test/pair.mjs talk 1000 200 & b=$!
           node web/test/pair.mjs flip plain flip manchester biphase & c=$!
           node web/test/pair.mjs flip pulse uart clock
+          wait $a && wait $b && wait $c
+      - name: let two chips run our own programs, each talk of our lab
+        run: |
+          node web/test/duo.mjs 4 1 & a=$!
+          node web/test/duo.mjs 4 2 & b=$!
+          node web/test/duo.mjs 4 3 & c=$!
+          node web/test/duo.mjs 4 4
           wait $a && wait $b && wait $c
 
   publish:

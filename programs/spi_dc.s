@@ -1,6 +1,6 @@
 # spi controller for displays with a wire for data or command, cs uio0, sda uio1, d/c uio2, sck uio3
 # queue 0 takes a byte, plus 0x100 for data and 0x200 on last byte of a frame, queue 1 gives 0 once this frame is over
-.equ HALF 4             # 7.5 MHz
+.equ HALF 8             # 3.75 MHz
 
         wire ck=uio3 out=uio1
         mov p, HALF

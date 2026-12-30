@@ -180,8 +180,8 @@ class Line {
       if (sample) {
         const k = ceil(sample / LONGEST);
         b.set("p", round(sample / k));
-        for (const c of chunks(k - 1)) b.hear(`do ${c} { p: }`, 1);
-        b.hear("do 1 { p: get }", 1);
+        for (const c of chunks(k - 1)) b.hear(`do ${c} { p: }`, sample * c / k);
+        b.hear("do 1 { p: get }", sample / k);
       }
       b.op("shl y, 1", "or y, io");
     };
@@ -287,6 +287,7 @@ Object.assign(Line.prototype, {
   first: "edge", // event which starts a frame, or null if a first bit catches it
   level: 1, // shortest level in bits
   late: 0, // clocks from start of a frame to its first edge
+  soon: 0, // fewest clocks from a last event to where a next bit starts, for codes which look for its edge
   uneven: false, // a last bit may be longer or shorter
   want: false, // inv_in while bits come in
   turned: false, // io holds inverted bits, both ways
@@ -358,7 +359,7 @@ class Plain extends Line {
     const { b } = this;
     b.mode(...this.rx([...this.nrz(), "sync"]));
     this.ready();
-    b.hear("do 1 { q: get }", this.t);
+    b.hear("do 1 { q: get }", this.t / 2);
     b.op("mov y, io");
     this.expect(this.s.lead.slice(1));
   }
@@ -449,7 +450,7 @@ class Biphase extends Halves {
     const { b } = this, bits = this.s.lead;
     b.mode(...this.rx(["nrzi", "limit"]));
     this.ready();
-    b.hear("do 1 { p: get }", this.t);
+    b.hear("do 1 { p: get }", 0.75 * this.t);
     this.heard(1);
     b.must("y", bits[0]);
     this.expect(bits.slice(1));
@@ -462,7 +463,8 @@ class Uart extends Line {
     const { s, t } = this;
     this.ahead = this.T;
     this.want = this.low;
-    this.tail = (s.stop - 0.5) * t;
+    const n = s.char + (s.parity !== null) + 1; // samples after a first one, in whole clocks
+    this.tail = (n + s.stop) * t - max(2, round(t / 2)) - n * this.T;
     this.density = 1 / t;
     this.out = this.low ? "p: putn" : "p: put";
     this.pause = (s.stop + 1) * t;
@@ -485,6 +487,7 @@ class Uart extends Line {
 
   lead(window) {
     this.window = window ? max(window, this.pause) : null;
+    this.soon = 0;
     this.b.mode(...this.rx([window ? "limit" : ""]));
   }
 
@@ -496,7 +499,8 @@ class Uart extends Line {
   hear(n) {
     const { b, t } = this;
     b.set("p", this.T);
-    this.edge("fall", this.window, "", (this.s.stop - 0.5) * t);
+    this.edge("fall", this.window, "", this.soon);
+    this.soon = (this.s.stop - 0.5) * t;
     b.set("q", max(2, round(t / 2)));
     b.hear("do 1 { q: is0 }", t / 2);
     b.hear(`do ${n} { p: get }`, n * t);
@@ -561,24 +565,27 @@ class Pulse extends Line {
     return [...[m0 + s0, m1 + s1].map((n) => n * this.t - this.sample), ...this.s.lead.slice(1).map((n) => 0.25 * n * this.t)];
   }
 
-  // a level of a lead lasts so many units, last is an edge which ends it
+  // a level of a lead lasts so many units, last is an edge which ends it, gives clocks left if nothing looks for this edge
   hold(units, level, last) {
     const { b } = this, clocks = units * this.t, slack = min(0.25 * clocks, WINDOW / 2), n = ceil((clocks - slack) / WINDOW);
     b.set("p", round((clocks - slack) / n));
     for (const k of chunks(n)) b.hear(`do ${k} { p: ${level} }`, (clocks - slack) * k / n);
-    if (!last) return;
-    b.set("q", round(2 * slack));
-    b.hear(`do 1 { ${last}: }`, slack);
+    if (last) {
+      b.set("q", round(2 * slack));
+      b.hear(`do 1 { ${last}: }`, slack);
+    }
+    return slack;
   }
 
   lead(window) {
     const bits = this.s.lead;
     this.b.mode(...this.rx([bits.length || window ? "limit" : ""]));
     this.window = window ? max(window, this.pause) : null;
+    this.soon = this.byMark ? 0 : this.s.pulse[0] * this.t;
     if (!bits.length) return;
     const rest = this.want === this.s.rest ? "is0" : "is1";
     this.hold(bits[0], rest === "is0" ? "is1" : "is0", "rise");
-    this.hold(bits[1], rest, "");
+    this.soon += this.hold(bits[1], rest, "");
     // a first mark comes a quarter of this space later
     this.window = this.pause + 0.5 * bits[1] * this.t;
   }
@@ -589,14 +596,16 @@ class Pulse extends Line {
   }
 
   hear(n) {
+    const { soon } = this;
+    this.soon = this.span - this.sample; // a short bit may stand before a next one
     if (max(this.sample, this.window || 0) > LONGEST) {
-      this.slowly(n, this.edgeOn, this.window, this.sample, this.span);
+      this.slowly(n, this.edgeOn, this.window, this.sample, min(soon, this.soon));
       this.keep(n);
       return;
     }
     this.b.set("p", this.sample);
     if (this.window) this.b.set("q", ceil(this.window));
-    this.b.hear(`do ${n} { ${this.each} }`, n * this.span);
+    this.b.hear(`do ${n} { ${this.each} }`, soon + (n - 1) * this.span + this.sample);
     this.heard(n);
     this.keep(n);
   }
@@ -612,9 +621,10 @@ class Pulse extends Line {
   restOf() {
     const { b } = this, [m0, s0, m1, s1] = this.s.pulse, one = b.name("one"), on = b.name("on");
     b.op(`ld y, [${b.cell("last")}]`, `bset y, ${this.last}, ${one}`);
-    const { path } = b;
+    const { path } = b, ways = [];
     [m0 + s0, m1 + s1].forEach((units, k) => {
       b.path = [];
+      ways.push(b.path);
       if (k) b.lines.push(`${one}:`);
       const left = units * this.t - this.sample, n = ceil(left / LONGEST);
       b.lose("p");
@@ -624,19 +634,19 @@ class Pulse extends Line {
     });
     b.lines.push(`${on}:`);
     b.lose("p", "y");
-    b.path = [...path, ...b.path];
+    b.path = [...path, ...ways[m1 + s1 < m0 + s0 ? 1 : 0]]; // a shorter last bit leaves less time
   }
 
   finish() {
     if (this.uneven) this.restOf();
     if (this.s.stop && this.byMark && this.window > LONGEST) {
-      this.edge("fall", this.window, "", this.level * this.t);
+      this.edge("fall", this.window, "", this.soon);
       super.finish();
       this.b.hear("do 1 { rise: }", this.s.stop * this.t);
     } else if (this.s.stop && this.byMark) {
       this.b.set("q", ceil(this.window));
-      this.b.hear("do 1 { fall: ; rise: }", this.level * this.t);
-    } else if (this.s.stop) this.edge("rise", this.window, "", this.level * this.t);
+      this.b.hear("do 1 { fall: ; rise: }", this.soon + this.s.stop * this.t);
+    } else if (this.s.stop) this.edge("rise", this.window, "", this.soon + (this.s.stop - this.s.pulse[0]) * this.t); // a stop mark follows a last space
     super.finish();
   }
 

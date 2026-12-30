@@ -1,0 +1,10 @@
+# eight protocols at once on one chip, joined by tools/join.py and played by test/test_together.py
+uart_tx
+uart_rx     ui0=ui2
+spi_ctrl    uio0=uo3 uio1=uo2 uio2=ui3 uio3=uo1 queue0=2 queue1=3
+i2c_regs    uio2=uio0 uio3=uio1
+ps2_device  queue0=4 queue1=5 BOX=70
+swd_target  uio2=uio4 uio3=uio5 LO=36 HI=52 ACK=68
+jtag_tap    uio0=uio6 uio1=uio7 uio2=uo4 uio3=ui4 net0=net2 REG=72
+ws2812_tx   uo0=uo5 net0=net3 queue0=6 queue1=7 FRAME=76
+quadrature  POS=16 MISSED=17 MOVE=20

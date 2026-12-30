@@ -48,3 +48,16 @@ async def spi_target(dut, half_ns):
     await c.cycles(100)
     got = await spi.transfer(c, [0x80 | 14, 0, 0, 0], half_ns)
     assert got[1:] == [0x4E, 0x4F, 0x40]
+
+
+@cocotb.test()
+@cocotb.parametrize(mode=[0, 1, 2, 3], half_ns=[1000, 300])
+async def answers_from_a_host(dut, mode, half_ns):
+    c = await fresh(dut)
+    c.set_uio(3, mode >> 1)
+    await c.run("spi_device", PHASE=mode & 1, INV=mode & 2)
+    for sent, reply in (([0x9F, 0x55, 0xAA], [0x01, 0x80, 0xFE]), ([0x03], [0x7F]), ([0, 1, 2, 3], [0xA5, 0x5A, 0, 0xFF])):
+        await c.push(2, reply[:-1] + [reply[-1] | 0x100])
+        assert await spi.transfer(c, sent, half_ns, mode) == reply
+        assert await c.drain(3, len(sent)) == sent
+    assert (await c.status())["late"] == 0

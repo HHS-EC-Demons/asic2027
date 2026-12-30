@@ -155,8 +155,7 @@ function fromLink() {
     } else if (key === "message") el.value = value;
   }
   showKind();
-  if (all.get("view") === "programs") return view("programs");
-  if (all.get("view") === "invent") return view("invent", all);
+  if (["programs", "invent"].includes(all.get("view"))) return view(all.get("view"), all);
   race = null;
   view("race");
 }
@@ -443,7 +442,7 @@ function view(which, link) {
   for (const id of ["race", "programs", "invent"]) $(id).hidden = id !== which;
   for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-pressed", b.dataset.view === which);
   if (which === "invent") openInvent(link);
-  else if (which === "programs") openPrograms().then(() => ["program", "chip"].forEach((part) => loading.tell(part)));
+  else if (which === "programs") openPrograms(link);
   else if (!race) start();
 }
 

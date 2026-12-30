@@ -51,6 +51,7 @@ class Program:
         self.code = []
         self.data = {}
         self.labels = {}
+        self.names = {}
         self.lines = []
 
 
@@ -63,6 +64,9 @@ def number(text, names):
         if isinstance(n, ast.Name):
             if n.id in names:
                 return names[n.id]
+            if n.id in REGS:
+                raise AsmError(f"{n.id} " + ("is a register, but a number belongs here" if n.id in READABLE else
+                                             "can only be written, so keep a copy in x, y, z, p or q"))
             raise AsmError(f"unknown name {n.id}, define it with .equ or a label")
         if isinstance(n, ast.BinOp) and type(n.op) in OPS:
             return OPS[type(n.op)](walk(n.left), walk(n.right))
@@ -324,9 +328,10 @@ def filters(cleans, names, at):
     return out
 
 
-def assemble(text, name="input", defs=None):
+def assemble(text, name="input", defs=None, first=0):
+    """a program whose first instruction lies at address first"""
     prog = Program()
-    names = dict(defs or {})
+    prog.names = names = dict(defs or {})
     todo = []
     words = []
     cleans = []
@@ -336,8 +341,7 @@ def assemble(text, name="input", defs=None):
             m = re.match(r"([A-Za-z_]\w*):(?!\s*(?:get|put))\s*(.*)", line)
             while m and not line.startswith("do "):
                 fresh(m[1], names)
-                names[m[1]] = len(todo)
-                prog.labels[m[1]] = len(todo)
+                names[m[1]] = prog.labels[m[1]] = first + len(todo)
                 line = m[2]
                 m = re.match(r"([A-Za-z_]\w*):\s*(.*)", line)
             if not line:
@@ -363,9 +367,9 @@ def assemble(text, name="input", defs=None):
                 todo.append((no, raw, op, rest.strip()))
         except AsmError as e:
             raise AsmError(f"{name} line {no}, {e}") from None
-    todo += filters(cleans, names, len(todo))
-    if len(todo) > 512:
-        raise AsmError(f"{name} has {len(todo)} instructions, at most 512 fit")
+    todo += filters(cleans, names, first + len(todo))
+    if first + len(todo) > 512:
+        raise AsmError(f"{name} has {len(todo)} instructions, at most {512 - first} fit")
     for no, raw, op, rest in todo:
         try:
             prog.code.append(encode(op, rest, names))

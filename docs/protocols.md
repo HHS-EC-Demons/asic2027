@@ -59,7 +59,7 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 
 ## Eight protocols at once
 
-`test_together` loads nine programs into one chip, and these fill all 14 threads, all 19 wires, all 8 queues, all 4 wires on chip and 391 of 512 instructions. Each partner is a separate model with times of its own. All talk for 6.8 ms, and our test fails on any wrong byte, any event which starts late and any wire which two sides drive against each other. This test passes [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52692947825) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52692951323), with equal counts.
+`test_together` loads nine programs into one chip, and these fill all 14 threads, all 19 wires, all 8 queues, all 4 wires on chip and 381 of 512 instructions. Each partner is a separate model with times of its own. All talk for 6.8 ms, and our test fails on any wrong byte, any event which starts late and any wire which two sides drive against each other. This test passes [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52822882634) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52822887181), with equal counts.
 
 | Program | Role | Rate | Threads | Instructions | In this test |
 |---|---|---|---|---|---|
@@ -67,15 +67,17 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 | `uart_rx` | receiver | 115,200 baud, from a sender 2 percent faster | 1 | 10 | 56 bytes |
 | `spi_ctrl` | controller | 1 MHz | 1 | 25 | 270 bytes each way |
 | `i2c_regs` | target with 16 registers | 400 kHz | 3 | 52 | 187 bytes |
-| `ps2_device` | keyboard side | 12.5 kHz | 2 | 57 | 6 bytes, both ways |
-| `swd_target` | target | 1 MHz | 1 | 80 | 108 transfers |
-| `jtag_tap` | target | 1 MHz | 2 | 108 | 212 scans |
+| `ps2_device` | keyboard side | 12.5 kHz | 2 | 55 | 6 bytes, both ways |
+| `swd_target` | target | 800 kHz | 1 | 80 | 84 transfers |
+| `jtag_tap` | target | 500 kHz | 2 | 100 | 106 scans |
 | `ws2812_tx` | sender for 34 LEDs | 800 kHz | 2 | 29 | 136 colours |
 | `quadrature` | counts edges of a motor | up to 100,000 edges a second | 1 | 20 | 306 edges |
 
 ![Levels of all 19 wires for 0.2 ms, with eight protocols at once](together.svg)
 
-`rewire` in `test/pulse.py` seats each program on wires and queues of its own.
+Slots take turns, so a program gets least time while all others compute. `test_busy` plays each of these nine with its partner beside 11 to 13 threads which never rest and a host which reads on, and each keeps its rate. No mix of programs leaves one less time than this case, unless others fork while they run.
+
+`python3 tools/join.py programs/eight.txt` seats each program on wires, queues and data words of its own, and stops if two clash. [assembler.md](assembler.md#several-programs-at-once) says how to write such a plan.
 
 ## Serial
 
@@ -102,7 +104,7 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 | SPI, modes 0 to 3 | controller | `spi_ctrl` | 1 and 5 MHz | `test_spi` |
 | SPI, mode 0 | target | `spi_regs` | 1 and 2.5 MHz | `test_spi` |
 | SPI flash, plain | target | `flash_plain` | 2.5 to 4 MHz by command | `test_flash` |
-| SPI flash, six guesses | target | `flash_guess` | 5.7 to 18.3 MHz by command | `test_flash` |
+| SPI flash, four guesses | target | `flash_guess` | 5.7 to 18.3 MHz by command | `test_flash` |
 | Quad and dual SPI | controller | `quad_ctrl` | 7.5 and 15 MHz | `test_spi_kinds` |
 | SPI with 9 bit words | controller | `spi_disp` | 3 and 15 MHz | `test_spi_kinds` |
 | SPI over 3 wires | controller | `spi3_ctrl` | 1 and 3.75 MHz | `test_spi_kinds` |
@@ -114,8 +116,9 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 | I2C memory and port chips | target | `i2c_eeprom`, `i2c_ports` | 100 kHz to 1 MHz | `test_i2c_targets` |
 | SWD | host | `swd_host` | 1 and 3.5 MHz | `test_swd` |
 | SWD | target | `swd_target` | 1 and 4 MHz | `test_swd` |
+| SWD, a debug port with a memory behind it | target | `swd_mem` | 0.2 to 4 MHz | `test_swd` |
 | JTAG | host | `jtag_host` | 0.5 and 3.75 MHz | `test_jtag` |
-| JTAG | target | `jtag_tap` | 1 and 1.25 MHz | `test_jtag` |
+| JTAG | target | `jtag_tap` | 1 and 1.75 MHz | `test_jtag` |
 | MDIO clause 22 and 45 | both | `mdio_ctrl`, `mdio_phy` | 1 and 2.5 MHz | `test_mdio` |
 | I2S and TDM | both | `audio_ctrl`, `audio_tgt` | 44.1 to 96 kHz | `test_audio` |
 | Microwire | both | `microwire_ctrl`, `microwire_mem` | 0.5 to 2 MHz | `test_microwire` |
@@ -141,12 +144,16 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 | NEC infrared | both | `nec_tx`, `nec_rx` | 38 kHz carrier | `test_nec`, `test_nec_tx` |
 | RC5 and RC6 infrared | both | `rc5_tx`, `rc5_rx`, `rc6_tx`, `rc6_rx` | 36 kHz carrier | `test_rc5`, `test_rc6` |
 | Sony SIRC infrared | both | `sirc_tx`, `sirc_rx` | 40 kHz carrier | `test_sirc` |
+| Infrared receiver part, and four remotes at once | receive | `ir_part` | 36 to 40 kHz carrier | `test_remotes` |
 | Wiegand 26 | both | `wiegand_tx`, `wiegand_rx` | reader timing | `test_wiegand` |
 | Servo, 8 wires | send | `servo` | 3 and 20 ms frames | `test_servo` |
 | PPM, 8 channels | both | `ppm_tx`, `ppm_rx` | 20 ms frames | `test_servo` |
 | Quadrature | receive | `quadrature` | every edge | `test_motion` |
 | Step and direction | send | `stepper` | with ramps | `test_motion` |
 | Frequency and duty | receive | `meter` | one wire | `test_meter` |
+| DShot to a motor driver | sender | `dshot_tx` | 150 to 1,200 kbit/s | `test_dshot` |
+| DShot on one of four wires, finds wire and rate | receiver | `dshot_rx` | 150, 300, 600 and 1,200 kbit/s, 1% off | `test_dshot` |
+| DShot with an answer on one wire | flight controller | `dshot_bidir` | 300 and 600 kbit/s, answers 6% off | `test_dshot` |
 
 ## Line codes
 
@@ -160,7 +167,7 @@ Chip does bit stuffing, checksums, line coding and clock recovery itself.
 | USB low speed | host | `usb_host` | 1.5 Mbit/s, 1.5% off | `test_usb_host` |
 | USB full speed | keyboard | `usb_fs_kbd` | 12 Mbit/s, 0.25% off | `test_usb_fs` |
 | USB full speed | listener | `usb_sniff` | 12 Mbit/s, 0.25% off | `test_usb_sniff` |
-| 10BASE-T Ethernet, answers ARP and ping | both at once | `eth` | 10 Mbit/s, 100 ppm off | `test_eth` |
+| 10BASE-T Ethernet, answers ARP and ping, sends again after a crash | node on a shared link, or both ways at once | `eth` | 10 Mbit/s, 100 ppm off | `test_eth` |
 | HDLC, NRZ and NRZI | both | `hdlc` | 64 kbit/s to 1 Mbit/s | `test_hdlc` |
 | Manchester, plain and differential, finds rate | both | `manch` | 50 kbit/s to 1 Mbit/s 10% off, sends to 5 Mbit/s | `test_manch` |
 | S/PDIF | both | `spdif` | 48 kHz, 0.2% off | `test_spdif` |
@@ -168,6 +175,25 @@ Chip does bit stuffing, checksums, line coding and clock recovery itself.
 | ARINC 429 | both | `arinc429` | 12.5 and 100 kbit/s, 1% off | `test_arinc429` |
 
 ## Written after our source was frozen
+
+Nobody picked these 33 protocols. Sigrok's library holds 131 decoders at commit [71f4514](https://github.com/sigrokproject/libsigrokdecode/tree/71f451443029322d57376214c330b518efd84f88), and 68 of these read wires themselves. Our rule took each one which names a wire protocol, unless a program of ours for this protocol was in our repository at commit [b997d14](https://github.com/HHS-EC-Demons/asic2027/commit/b997d14), which froze our source.
+
+| 68 decoders which read wires | Number | Names |
+|---|---|---|
+| in our list | 33 | `ac97`, `aud`, `avr_pdi`, `caliper`, `cjtag`, `dcf77`, `dsi`, `em4100`, `em4305`, `flexray`, `ieee488`, `lfast`, `lpc`, `maple_bus`, `mcs48`, `miller`, `morse`, `ook`, `parallel`, `pjdl`, `qi`, `rc_encode`, `sae_j1850_vpw`, `sda2506`, `sdcard_sd`, `sdq`, `sle44xx`, `swim`, `t55xx`, `tlc5620`, `usb_power_delivery`, `xy2-100`, `z80` |
+| had a program at b997d14 | 28 | `am230x`, `can`, `cec`, `dali`, `graycode`, `i2c`, `i2s`, `ir_irmp`, `ir_nec`, `ir_rc5`, `ir_rc6`, `ir_sirc`, `jtag`, `mdio`, `microwire`, `onewire_link`, `ps2`, `pwm`, `rgb_led_ws281x`, `spdif`, `spi`, `st7735`, `stepper_motor`, `swd`, `tdm_audio`, `uart`, `usb_signalling`, `wiegand` |
+| name no protocol | 6 | `counter`, `guess_bitrate`, `jitter`, `numbers_and_state`, `signature`, `timing` |
+| left out by us | 1 | `seven_segment` reads a display whose wires hold still levels, and `led_digits` came later with [sigrok's catalogue](catalogue.md) |
+
+We wrote this rule and this list down before we froze our source, but published neither, so only times of our commits show an order. Our first program came 23 minutes after b997d14 and our last one 2 hours and 15 minutes after.
+
+| First version | Protocols |
+|---|---|
+| right as written | 13 |
+| repaired after a first test, or after sigrok's decoder disagreed | 16 |
+| right as written, while our own test was wrong | 4 |
+
+No repair touched our chip. [unseen.csv](unseen.csv) has a first run of each on GitHub, and all 133 tests of these 33 protocols pass on our finished gates in [run 52546938012](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52546938012).
 
 | Protocol | Role | Program | Rate | Test |
 |---|---|---|---|---|

@@ -1,14 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0
 """outside wires for pulse tests, times in us and independent of chip clocks"""
 
-import os
-import re
-
 import cocotb
 from cocotb.triggers import Event, First, Timer
 from cocotb.utils import get_sim_time
 
-from chip import ROOT, asm
+import chip  # noqa: F401, tells where our tools are
+import join
 
 
 def now():
@@ -20,25 +18,13 @@ async def us(t):
         await Timer(max(1, round(t * 1e6)), "ps")
 
 
-def rewire(text, swaps):
-    """swap wire names, or queues when keys are numbers"""
-    text = re.sub(r"\b(push |pull \w+, )(\d+)\b", lambda m: f"{m[1]}{swaps.get(int(m[2]), m[2])}", text)
-    words = "|".join(k for k in swaps if isinstance(k, str))
-    return re.sub(rf"\b({words})\b", lambda m: swaps[m[0]], text) if words else text
-
-
 async def start_all(c, *names, **defs):
     """put several programs in memory and start each, a name may come with swaps for rewire and constants of its own"""
-    at = 0
-    for name in names:
-        name, swaps, own = (*name, {})[:3] if isinstance(name, tuple) else (name, {}, {})
-        with open(os.path.join(ROOT, "programs", name + ".s")) as f:
-            prog = asm.assemble("halt\n" * at + rewire(f.read(), swaps), name, defs | own)
-        prog.code = prog.code[at:]
+    placed = join.place([(*name, {})[:3] if isinstance(name, tuple) else (name, {}, {}) for name in names], defs)
+    for at, prog, _ in placed:
         await c.load(prog, at)
         await c.go(at)
-        at += len(prog.code)
-    return at
+    return sum(len(prog.code) for _, prog, _ in placed)
 
 
 async def collect(c, q, n, every=100, limit=60000):

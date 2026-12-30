@@ -1,6 +1,6 @@
 # spi flash of 256 bytes, modes 0 and 3, cs uio0, mosi uio1, miso uio2, sck uio3
 # bytes sit at data words 256 to 511, commands 9f 03 0b 05 06 04 02
-# six copies each guess a command, and hold its reply before that command is complete
+# four copies each guess a command, and a claim on its last bit also sends a first bit of an answer
 # two of them guess last address bit of a read, and fetch both bytes before it arrives
 # net0 is sck while selected, net2 and net3 end wrong guesses
 .equ IMG 256
@@ -31,23 +31,18 @@
 guess:  guard off
         wire ck=uio0
         do 1 { high: }                  # until select is high
-        wire in=uio1 ck=net0
-        do 1 { now: d0 }                # first command bit most copies expect
+        wire in=uio1 ck=net0 out=uio2
         guard net2 high
-        fork 6
+        fork 4
         jr x, pick
 pick:   jmp ident
-        jmp not9f
         jmp state
-        jmp not05
         jmp even
         jmp odd
 
-# each put is one bit ahead, so last one is first bit of a reply
-ident:  wire in=uio1 ck=net0 out=uio2
-        do 1 { now: d1 }
-        mov io, 0x3e
-        do 8 { rise: isout put }
+ident:  mov io, 0x4f                    # first 7 bits of 9f
+        do 7 { rise: ismatch }
+        do 1 { rise: is1 d0 }
         do 6 stream { rise: put }       # starts empty, which sends 000000
         mov io, 0x20                    # rest of 01 02 15 in sixes
         guard uio0 high
@@ -55,14 +50,10 @@ ident:  wire in=uio1 ck=net0 out=uio2
         mov io, 0x2a
         sync
         jmp guess
-not9f:  do 1 { now: d1 }                # a rival up to last bit keeps early puts off miso
-        mov io, 0x3d
-        do 8 { rise: isout put }
-        jmp guess
 
-state:  wire in=uio1 ck=net0 out=uio2
-        mov io, 0x0a
-        do 8 { rise: isout put }
+state:  mov io, 0x02                    # first 7 bits of 05
+        do 7 { rise: ismatch }
+        do 1 { rise: is1 d0 }
         do 4 stream { rise: put }       # starts empty, which sends 0000
         ld x, [SR]
         shl io, x, 1
@@ -71,14 +62,10 @@ show:   mov io, 0
         ld x, [SR]
         shl io, x, 1
         jmp show
-not05:  mov io, 0x08
-        do 8 { rise: isout put }
-        jmp guess
 
 # x becomes 8 clock periods, which tells if last address bit is seen before a stream starts
 # net2 or net3 then ends one reader, and ends its rival with a frame
-even:   wire in=uio1 ck=net0 out=uio2
-        mov io, 3
+even:   mov io, 3
         do 8 { rise: ismatch }
         mov x, t
         do 8 { rise: }
@@ -104,8 +91,7 @@ more:   add z, 1
         ld io, [z+IMG]
         jmp more
 
-odd:    wire in=uio1 ck=net0 out=uio2
-        guard net3 low
+odd:    guard net3 low
         mov io, 3
         do 8 { rise: ismatch }
         mov x, t

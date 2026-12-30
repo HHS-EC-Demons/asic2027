@@ -11,16 +11,18 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 | 33 protocols we had no program for, with our source frozen | 33 of 33 work, `docs/protocols.md` | source, gates |
 | All 123 protocol decoders in sigrok's public library, reading pins of our chip | 136 of 136 cases agree word by word, `docs/catalogue.md` | source, gates for 48 cases |
 | UART, SPI, I2C, USB, Ethernet, JTAG, SWD, PS/2 and CAN on four wires in any order, with name, wires and rate unknown | one program names 8,475 of 8,640 right, 164 get no name and 1 a wrong one, in cases a public lottery drew after this program was final, `docs/signals.md` | source |
-| Our chip inside a real FPGA at 60 MHz, on a public board | 25 of 25 checks pass in our fifth run, 14 of 14 drawings and 36 of 36 played senders of nine protocols get a right name, and Linux drivers take our chip for an EEPROM and two thermometers, `docs/board.md` | FPGA board |
-| Those 8,640 lottery cases again on this real FPGA, up to 4,096 changes of each | all 8,640 answers equal our simulation in name, wires, rate and every word, or 8,638 where two wires cross real pins, `docs/board.md` | FPGA board |
+| Our chip inside a real FPGA at 60 MHz, on a public board | 29 of 29 checks pass in our seventh run, where OpenOCD fills and reads memory behind our chip, Linux drivers take our chip for an EEPROM, two thermometers, four remotes and a knob, and 36 of 36 played senders of nine protocols get a right name, `docs/board.md` | FPGA board |
+| Those 8,640 lottery cases again on this real FPGA, up to 4,096 changes of each | in each of three runs all 8,640 answers equal our simulation in name, wires, rate and every word, and 8,625 to 8,638 do where two wires cross real pins, `docs/board.md` | FPGA board |
 | 1,000 protocols drawn by a public lottery | 947 work in both roles, 50 stop at a timing limit, 3 are wrong, `docs/invented.md` | source |
 | 320 recordings of real devices, made by other people | 195 right, 2 wrong and 123 without a name at first, then 212, 0 and 108 after tuning on all 320, `docs/signals.md` | source |
 | 308 fresh recordings from 81 strangers, played once after this program was final | 169 right, 8 wrong and 131 without a name, `docs/signals.md` | source |
 | Eight protocols at once on one chip, each with an outside partner | nine programs talk for 6.8 ms on all 19 wires, with no wrong byte and no late event, `docs/protocols.md` | source, gates |
+| Stock Linux, OpenOCD and Verilog by other people as partners of our simulated chip | Linux gets 180 of 180 pings back and takes our chip for a USB and a PS/2 keyboard, OpenOCD works with our chip over JTAG and SWD, and five cores for CAN, JTAG, USB, PS/2 and Ethernet swap data with our chip, `docs/partners.md` | source, FPGA circuit for SWD |
 | A silent debug port, flash and sensor on eight wires in random order | one program talks to all three and names each wire, `programs/probe.s` | source, gates |
-| Low speed USB and 10BASE-T Ethernet on chip | a keyboard, a host and a node which answers ping | source, gates |
-| An SPI flash with answers prepared before a command ends | 11.49 MHz, against 2.84 MHz with one thread | source, gates |
+| Low speed USB and 10BASE-T Ethernet on chip | a keyboard, a host, and a node which answers ping and sends again after a crash | source, gates |
+| An SPI flash with answers prepared before a command ends | 11.49 MHz, against 7.21 MHz with our best single thread and 2.84 MHz with one which waits for a whole command | source, gates with all wire delays |
 | A proof for any program and a run of any length, with all 14 threads | a copy with rivals never reaches a pin | proof |
+| 1,902 mistakes planted in our source, one symbol at a time | 1,746 change something anybody can read, and a test or a proof catches each of these, `docs/faults.csv` | source, proof |
 | Our chip written a second time, in Hardcaml | proven equal to our Verilog and to our finished gates, for any input and from any state, `docs/hardcaml.md` | proof |
 | Tiny Tapeout flow and precheck | pass at 60 MHz with 14 threads | layout |
 
@@ -37,6 +39,8 @@ pip install -r test/requirements.txt
 
 ```
 python3 tools/asm.py programs/uart_tx.s                      # assemble a program
+python3 tools/pace.py programs/uart_tx.s                     # how fast a program may run
+python3 tools/join.py programs/eight.txt                     # several programs on one chip
 python3 tools/describe.py invented/probe.txt controller      # ten lines become a program
 cd test && make -B                                           # basic tests
 cd test && make -B COCOTB_TEST_MODULES=test_identify         # name unknown devices

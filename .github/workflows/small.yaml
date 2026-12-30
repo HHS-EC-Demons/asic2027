@@ -3,7 +3,7 @@ name: small
 # a copy of our chip with 2 threads for the FPGA on Tiny Tapeout's demo board, checked in the circuit of its finished file
 on:
   push:
-    branches: [kit]
+    branches: [main, kit]
     paths:
       - .github/workflows/small.yaml
       - demoboard/fpga/**

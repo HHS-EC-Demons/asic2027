@@ -3,7 +3,7 @@ name: demoboard
 # our checks for a finished chip, run by MicroPython and Tiny Tapeout's own library on a simulated demo board
 on:
   push:
-    branches: [kit]
+    branches: [main, kit]
     paths:
       - .github/workflows/demoboard.yaml
       - .github/actions/board/**

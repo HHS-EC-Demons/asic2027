@@ -10,7 +10,7 @@ import eth
 import ping
 from chip import fresh, program
 
-SENDING, LOST, REPLIES = 200, 202, 203
+SENDING, LOST, REPLIES, CRASHES, DROPPED, FULL = 200, 202, 203, 209, 210, 211
 
 
 def some(n, seed=0):
@@ -18,11 +18,12 @@ def some(n, seed=0):
     return [rng.randrange(256) for _ in range(n)]
 
 
-async def begin(dut, *entries):
+async def begin(dut, *entries, full=0, **defs):
     c = await fresh(dut)
     c.set_ui(0, 0)
-    prog = program("eth")
+    prog = program("eth", **defs)
     await c.load(prog)
+    await c.write(FULL, [full])
     for e in entries:
         await c.go(prog.labels[e])
     return c
@@ -93,7 +94,7 @@ async def hears(dut, error, jitter):
 
 @cocotb.test(timeout_time=5, timeout_unit="ms")
 async def both_ways_at_once(dut):
-    c = await begin(dut, "send", "hear")
+    c = await begin(dut, "send", "hear", full=1)
     t = eth.Talker(lambda v: c.set_ui(0, v), 5e-5, 3000)
     log = cocotb.start_soon(eth.watch(c, 1_200_000_000))
     out = [some(n, 3) for n in (80, 120, 60)]
@@ -121,7 +122,7 @@ async def link_pulses(dut):
 async def answers_arp_and_ping(dut):
     me, my_ip = [0x02, 0, 0, 0, 0, 1], [10, 0, 0, 2]
     you, your_ip = [0x00, 0x1B, 0x21, 0xAA, 0xBB, 0xCC], [10, 0, 0, 77]
-    c = await begin(dut, "answer")
+    c = await begin(dut, "answer", full=1)
     t = eth.Talker(lambda v: c.set_ui(0, v), -5e-5, 3000)
     log = cocotb.start_soon(eth.watch(c, 2_300_000_000))
     ask = ping.arp(1, you, your_ip, [0] * 6, my_ip, to=ping.BROADCAST)
@@ -149,3 +150,155 @@ async def answers_arp_and_ping(dut):
     assert heard[0][0] - ends[0] < 100e6
     assert await c.read(REPLIES) == [len(want)]
     assert (await c.status())["late"] == 0
+
+
+@cocotb.test(timeout_time=5, timeout_unit="ms")
+async def waits_for_a_free_wire(dut):
+    """a host gives a frame while another station sends, so ours has to begin 9.6 us after its end"""
+    c = await begin(dut, "send", "hear")
+    t = eth.Station(c)
+    log = cocotb.start_soon(eth.watch(c, 1_600_000_000))
+    ends = []
+    for wait in (20, 60, 120):
+        theirs, ours = some(150, wait), some(70, wait)
+        talk = cocotb.start_soon(t.send(eth.packet(theirs)))
+        await Timer(wait, "us")
+        await give(c, ours)
+        assert await talk == 0
+        ends.append(get_sim_time("ps"))
+        assert await take(c, 150) == theirs
+        await Timer(100, "us")
+    heard, _ = eth.hear(await log)
+    assert [f[2] for f in heard] == [eth.packet(some(70, wait)) for wait in (20, 60, 120)]
+    for (start, _, _), end in zip(heard, ends):
+        assert 96 * eth.BT - 1000 <= start - end <= 250 * eth.BT
+    assert await c.read(CRASHES) == [0] and (await c.status())["late"] == 0
+
+
+@cocotb.test(timeout_time=5, timeout_unit="ms")
+async def starts_beside_a_frame(dut):
+    """our program starts while another station sends, so our first frame has to wait for an end of this one"""
+    c, labels = await begin(dut), program("eth").labels
+    t = eth.Station(c)
+    log = cocotb.start_soon(eth.watch(c, 1_800_000_000))
+    ends = []
+    for wait in (20, 60, 100):
+        talk = cocotb.start_soon(t.send(eth.packet(some(300, wait))))
+        await Timer(wait, "us")
+        for entry in ("hear", "send"):
+            await c.go(labels[entry])
+        await give(c, some(60, wait))
+        assert not talk.done() and await talk == 0
+        ends.append(get_sim_time("ps"))
+        await Timer(100, "us")
+        await c.stop()
+    heard, _ = eth.hear(await log)
+    assert [f[2] for f in heard] == [eth.packet(some(60, wait)) for wait in (20, 60, 100)]
+    for (start, _, _), end in zip(heard, ends):
+        assert 96 * eth.BT - 1000 <= start - end <= 250 * eth.BT
+    assert await c.read(CRASHES) == [0] and (await c.status())["late"] == 0
+
+
+@cocotb.test(timeout_time=5, timeout_unit="ms")
+async def pulses_beside_a_frame(dut):
+    """our first link pulse comes while eight copies look for a byte start, and still lasts 100 ns"""
+    c, labels = await begin(dut), program("eth").labels
+    t = eth.Station(c)
+    for i in range(16):
+        log = cocotb.start_soon(eth.watch(c, 60_000_000))
+        talk = cocotb.start_soon(t.send(eth.packet(some(46, i)), soon=True))
+        await Timer(20_000 + 50 * i, "ns")          # one byte lasts 800 ns
+        for entry in ("hear", "send"):
+            await c.go(labels[entry])
+        assert await talk == 0
+        heard, pulses = eth.hear(await log)
+        assert not heard and len(pulses) == 1
+        assert (await c.status())["late"] == 0
+        await c.stop()
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms")
+@cocotb.parametrize(seed=[1, 2, 3])
+async def both_begin_at_once(dut, seed):
+    """each station notices a crash, both send again later, and each frame arrives once"""
+    c = await begin(dut, "send", "hear")
+    t, rng = eth.Station(c, rng_error(seed), seed), random.Random(seed)
+    log = cocotb.start_soon(eth.watch(c, 9_000_000_000))
+    ours, tries = [], 0
+    for i in range(8):
+        ours.append(some(60 + 9 * i, seed))
+        theirs = some(64 + 7 * i, seed + 9)
+        await give(c, ours[-1])
+        await Timer(rng.randrange(8000, 14000), "ns")
+        tries += await t.send(eth.packet(theirs), soon=t.since is None or get_sim_time("ps") - t.since < 8 * eth.BT)
+        assert await take(c, len(theirs)) == theirs
+        while await c.read(SENDING) != [0]:
+            await Timer(20, "us")
+        await Timer(20, "us")
+    heard, broken = eth.hear_crashed(await log)
+    assert [f[2] for f in heard] == [eth.packet(f) for f in ours]
+    assert t.crashes == len(broken) == (await c.read(CRASHES))[0] == tries > 0
+    assert all(n < 512 for n in broken)
+    assert await c.read(DROPPED) == [0] and (await c.status())["late"] == 0
+    dut._log.info(f"SHARED {len(heard)} frames each way after {len(broken)} crashes")
+
+
+def rng_error(seed):
+    return random.Random(seed).choice([-1e-4, 1e-4])
+
+
+@cocotb.test(timeout_time=5, timeout_unit="ms")
+async def link_pulses_are_no_crash(dut):
+    c = await begin(dut, "send", "hear")
+    t = eth.Talker(lambda v: c.set_ui(0, v))
+    ours = some(256)
+    log = cocotb.start_soon(eth.watch(c, 1_000_000_000))
+    await give(c, ours)
+    for _ in range(20):
+        await t.pulse()
+        await Timer(11, "us")
+    assert [f[2] for f in eth.hear(await log)[0]] == [eth.packet(ours)]
+    assert await c.read(CRASHES) == [0] and (await c.status())["late"] == 0
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms")
+async def gives_up_after_16_crashes(dut):
+    """another station sends whenever ours does, and once this ends our next frame goes out"""
+    c = await begin(dut, "send", "hear", SLOT=60)
+    t = eth.Station(c)
+    log = cocotb.start_soon(eth.watch(c, 12_000_000_000))
+    await give(c, some(60))
+    for _ in range(16):
+        while t.since is None:
+            await Timer(1, "us")
+        await t.halves([1, 0] * 40, False)
+        c.set_ui(0, 0)
+        while t.since is not None:
+            await Timer(1, "us")
+    await give(c, some(80))
+    heard, broken = eth.hear_crashed(await log)
+    assert [f[2] for f in heard] == [eth.packet(some(80))] and len(broken) == 16
+    assert await c.read(CRASHES, 2) == [16, 1] and (await c.status())["late"] == 0
+
+
+@cocotb.test(timeout_time=20, timeout_unit="ms")
+@cocotb.parametrize(seed=[1, 2])
+async def answers_on_a_shared_link(dut, seed):
+    """a station which asks three times in a row, so its next question and our answer begin at once"""
+    me, my_ip = [0x02, 0, 0, 0, 0, 1], [10, 0, 0, 2]
+    you, your_ip = [0x00, 0x1B, 0x21, 0xAA, 0xBB, 0xCC], [10, 0, 0, 77]
+    c = await begin(dut, "answer")
+    t, rng = eth.Station(c, rng_error(seed), seed), random.Random(seed)
+    log = cocotb.start_soon(eth.watch(c, 8_000_000_000))
+    want = []
+    for seq in range(12):
+        data = some(rng.randrange(120), seq)
+        await t.send(eth.packet(ping.echo(8, you, your_ip, me, my_ip, data, seq)))
+        want.append(eth.packet(ping.echo(0, me, my_ip, you, your_ip, data, seq)))
+        while seq % 3 == 2 and await c.read(REPLIES) != [seq + 1]:
+            await Timer(rng.randrange(1, 9), "us")
+    heard, broken = eth.hear_crashed(await log)
+    assert [f[2] for f in heard] == want
+    assert t.crashes == len(broken) == (await c.read(CRASHES))[0] > 0
+    assert (await c.status())["late"] == 0
+    dut._log.info(f"SHARED {len(heard)} answers after {len(broken)} crashes")

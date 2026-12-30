@@ -46,7 +46,8 @@ const LINES = ["mov x, -1", "mov x, 0b101|0x1F<<2^3", "mov x, -7/2", "mov x, -7%
   "clean net0, none, 4", "clean net0, tape1, 4", "clean net0, uio2, x", "clean net0, uio2, K", "clean net1, net0, 4",
   "clean net0, uio2, 4\nclean net0, uio3, 4", ".equ K 3\nx1: clean net2, uo1, K+1\njmp x1",
   ".equ K 3\nx1: clean net2, ui1, K+1\njmp x1", "_net0: clean net0, ui0, 4", "_clean: clean net0, ui0, 4",
-  ".equ N 8\ndo N-1 now { p: get }", "do N { p: get }", "do stream { p: get }", "do 2+3 stream now { p: get }", "do { p: get }"];
+  ".equ N 8\ndo N-1 now { p: get }", "do N { p: get }", "do stream { p: get }", "do 2+3 stream now { p: get }", "do { p: get }",
+  "xor y, h", "mov x, mode", "mov x, guard", "rewind x", "fork y", "do x { p: get }", "claim x == h", "push 1, mode", "mov x, 5+q"];
 const dir = mkdtempSync(join(tmpdir(), "asm-"));
 LINES.forEach((line, i) => {
   const path = join(dir, `${i}.s`);

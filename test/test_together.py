@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """one chip speaks eight protocols at once, each with an outside device which keeps its own time
 
-These nine programs fill all 14 threads, all 19 wires, all 8 queues and all 4 nets.
+Nine programs of programs/eight.txt fill all 14 threads, all 19 wires, all 8 queues and all 4 nets.
 """
 
+import os
 import random
 
 import cocotb
@@ -16,22 +17,13 @@ import ps2
 import swd
 import uart
 from board import UI, UO, Board, Seat, now
-from chip import fresh
+from chip import ROOT, fresh
 from line import Line
-from pulse import start_all, trace_uo
+from pulse import join, start_all, trace_uo
 
 LEDS = 34
-PROGRAMS = [
-    ("uart_tx", {}, {}),
-    ("uart_rx", {"ui0": "ui2"}, {}),
-    ("spi_ctrl", {"uio0": "uo3", "uio1": "uo2", "uio2": "ui3", "uio3": "uo1", 0: 2, 1: 3}, {}),
-    ("i2c_regs", {"uio2": "uio0", "uio3": "uio1"}, {}),
-    ("ps2_device", {0: 4, 1: 5}, {"BOX": 70}),
-    ("swd_target", {"uio2": "uio4", "uio3": "uio5"}, {"LO": 36, "HI": 52, "ACK": 68}),
-    ("jtag_tap", {"uio0": "uio6", "uio1": "uio7", "uio2": "uo4", "uio3": "ui4", "net0": "net2"}, {"REG": 72}),
-    ("ws2812_tx", {"uo0": "uo5", "net0": "net3", 0: 6, 1: 7}, {"FRAME": 76}),
-    ("quadrature", {}, {"POS": 16, "MISSED": 17, "MOVE": 20}),
-]
+with open(os.path.join(ROOT, "programs", "eight.txt")) as f:
+    PROGRAMS = join.plan(f.read())
 
 
 def share(c):
@@ -165,7 +157,7 @@ class Talks:
             self.did("ps/2 bytes", 3)
 
     async def swd(self):
-        r, p = random.Random(6), swd.Probe(Seat(self.b, {swd.CLK: 4, swd.DIO: 5}), 1)
+        r, p = random.Random(6), swd.Probe(Seat(self.b, {swd.CLK: 4, swd.DIO: 5}), 0.8)
         await p.switch()
         assert await p.get(0, 0) == (1, 0x2BA01477)
         while self.more():
@@ -177,7 +169,7 @@ class Talks:
 
     async def jtag(self):
         r = random.Random(7)
-        j = jtag.Controller(Seat(self.b, {jtag.TMS: 6, jtag.TDI: 7, jtag.TDO: UO + 4, jtag.TCK: UI + 4}), 1)
+        j = jtag.Controller(Seat(self.b, {jtag.TMS: 6, jtag.TDI: 7, jtag.TDO: UO + 4, jtag.TCK: UI + 4}), 0.5)
         await j.reset()
         assert await j.dr(0, 32) == 0x4BA09477
         old = None

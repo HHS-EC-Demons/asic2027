@@ -88,8 +88,10 @@ function number(text, names) {
     }
     if (/^\d/.test(t)) return /^0\d*[1-9]/.test(t) ? bad() : BigInt(t);
     if (!/^[A-Za-z_]/.test(t)) bad();
-    if (!has(names, t)) stop(`unknown name ${t}, define it with .equ or a label`);
-    return names[t];
+    if (has(names, t)) return names[t];
+    if (READABLE.includes(t)) stop(`${t} is a register, but a number belongs here`);
+    if (has(REGS, t)) stop(`${t} can only be written, so keep a copy in x, y, z, p or q`);
+    stop(`unknown name ${t}, define it with .equ or a label`);
   }
 
   function level(n) {

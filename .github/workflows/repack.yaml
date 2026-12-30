@@ -14,9 +14,12 @@ on:
       - signals/readers.py
       - signals/traffic.py
   workflow_dispatch:
+    inputs:
+      only:
+        description: names of checks for one short try, all if empty
 
 concurrency:
-  group: repack-${{ github.ref }}
+  group: repack-${{ github.ref }}-${{ inputs.only }}
   cancel-in-progress: true
 
 permissions:
@@ -28,6 +31,8 @@ env:
   BUILD: 52345069648
   DAY: 2026-12-27
   SUM: 528be116e0409f1f5bd598a309bbae329959d6636381f6a293a097ab0e3b7a98
+  OPENOCD: 3afb6b9124348ddcf9937990b5468fbe36e496a6     # its last release speaks no swd through a socket
+  ONLY: ${{ inputs.only }}
 
 jobs:
   pack:
@@ -71,6 +76,7 @@ jobs:
 
   pace:         # of our script on a processor like that of a raspberry pi
     needs: pack
+    if: ${{ !inputs.only }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
     steps:
@@ -91,15 +97,27 @@ jobs:
         with:
           version: ${{ env.DAY }}
           github-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: get openxc7 and openocd
+      - name: get openxc7
         run: |
           f=openxc7-toolchain-linux-x86-64-${DAY//-/}.tgz
           curl -fsSLO https://github.com/openXC7/distribution/releases/download/$DAY/$f
           echo "$SUM  $f" | sha256sum -c
           mkdir -p ~/openxc7 && tar xzf $f -C ~/openxc7
           echo ~/openxc7/bin >> $GITHUB_PATH
+      - name: build openocd
+        run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq openocd > /dev/null
+          sudo apt-get install -y -qq autoconf automake libtool pkg-config texinfo > /dev/null
+          git init -q ~/openocd
+          cd ~/openocd
+          git fetch -q --depth 1 https://github.com/openocd-org/openocd $OPENOCD
+          git checkout -q FETCH_HEAD
+          git submodule update -q --init --depth 1 jimtcl
+          (./bootstrap nosubmodule && ./configure --enable-internal-jimtcl --enable-remote-bitbang --disable-werror && make -j 4) \
+            > build.log 2>&1 || (tail -40 build.log; exit 1)
+          install -D src/openocd ~/ours/openocd
+          echo ~/ours >> $GITHUB_PATH     # before that of our simulator's tools, which has no swd here
+          ~/ours/openocd --version
       - run: |
           gh run download $BUILD -n details_acorn -D details
           gh run download $GITHUB_RUN_ID -n bench_acorn
@@ -109,8 +127,12 @@ jobs:
           python3 -c "import zipfile; zipfile.ZipFile('bench_acorn.pyz').extract('board.bit', 'board/build/acorn')"
           cp bench_acorn.pyz board/build/acorn/
           commit=$(unzip -p bench_acorn.pyz build.json 2>/dev/null | jq -r .commit)
+          goals=${ONLY:+digits=$ONLY build/acorn/digits.txt}
           make -C board -j 4 -k -O BOARD=acorn LONG=1 COMMIT=$commit -o build/acorn/net.json -o build/acorn/net.fasm \
-            -o build/acorn/board.bit -o build/acorn/bench_acorn.pyz sims
+            -o build/acorn/board.bit -o build/acorn/bench_acorn.pyz ${goals:-sims}
+          for n in $(tr , " " <<< "${ONLY:-swd}"); do
+            grep "^$n *passed" board/build/acorn/digits.txt || (grep -F "[$n]" board/build/acorn/digits.log | cut -c 1-300; exit 1)
+          done
       - uses: actions/upload-artifact@v7
         if: always()
         with:

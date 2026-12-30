@@ -1,0 +1,94 @@
+# what guessing costs, by layouts of chips which lack a part of our own
+name: cost
+
+on:
+  push:
+    branches: [cost]
+    paths:
+      - bench/cost.py
+      - .github/workflows/cost.yaml
+  workflow_dispatch:
+
+concurrency:
+  group: cost-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  works:                    # each chip still sends and hears a uart
+    strategy:
+      fail-fast: false
+      matrix:
+        chip: [ours, tape, rivals, claims]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: pip install -r test/requirements.txt
+      - run: python3 bench/cost.py take ${{ matrix.chip }}
+      - env:
+          COCOTB_TEST_MODULES: test
+          COCOTB_TEST_FILTER: uart_[tr]
+        run: |
+          cd test
+          make
+          python -m cocotb_tools.check_results results.xml
+          test $(grep -o "<testcase" results.xml | wc -l) = 2
+
+  layout:
+    strategy:
+      fail-fast: false
+      matrix:
+        chip: [ours, tape, rivals, claims]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 355
+    env:
+      PDK: ihp-sg13cmos5l
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 bench/cost.py take ${{ matrix.chip }}
+      - uses: actions/checkout@v7
+        with:
+          repository: TinyTapeout/tt-support-tools
+          ref: main
+          path: tt
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+          cache: pip
+      - name: install tools
+        run: |
+          pip install -r tt/requirements.txt librelane==3.1.0
+          sed -i 's|src/config_merged.json"$|src/config_merged.json --to OpenROAD.STAPostPNR"|' tt/project.py
+          grep -c "to OpenROAD.STAPostPNR" tt/project.py
+      - name: run
+        run: |
+          ./tt/tt_tool.py --create-user-config --pdk $PDK
+          timeout 335m ./tt/tt_tool.py --harden --pdk $PDK > harden.log 2>&1 || { tail -40 harden.log; exit 1; }
+      - name: report
+        run: |
+          grep -hE "DRT-0199" harden.log | tail -1
+          python3 .github/numbers.py runs/wokwi | tee ${{ matrix.chip }}.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cost-${{ matrix.chip }}
+          path: ${{ matrix.chip }}.txt
+
+  table:
+    needs: layout
+    if: always()
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: cost
+          pattern: cost-*
+          merge-multiple: true
+      - run: python3 bench/cost.py table cost

@@ -30,6 +30,7 @@ import zipfile
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import bench  # noqa: E402
 import checks  # noqa: E402
+import drivers  # noqa: E402
 import line  # noqa: E402
 import look  # noqa: E402
 import lottery  # noqa: E402
@@ -215,7 +216,9 @@ def one_bus(where):
         begin = time.time()
         p.release()
         assert time.time() - begin < 5 and not look.overlays() and not p.files
-        assert p.overlay("w1-gpio gpiopin=4")[0] == 0 and pi.Pi5("Raspberry Pi 5").words == ["dht11 gpiopin=4", p.i2c_words]
+        assert p.overlay("w1-gpio gpiopin=4")[0] == 0
+        mine = pi.Pi5("Raspberry Pi 5").words
+        assert mine == [w for w in p.words if w != "w1-gpio gpiopin=4"] and len(mine) == len(p.words) - 1, mine
         p.remove("w1-gpio gpiopin=4")
         assert not look.overlays(), "a next check would find pin 4 in use"
         p.back()
@@ -603,6 +606,7 @@ def main():
         words(where)
         one_bus(where)
         two_pins(where)
+        drivers.play()
         stub(where, "gpiodetect", "echo 'gpiochip0 [pinctrl-rp1] (54 lines)'")
         stub(where, "openFPGALoader", "echo 'ir: 1 isc_done 1 isc_ena 0 init 1 done 1'")
         ends(where, pack, commit)
@@ -611,7 +615,7 @@ def main():
         edges(where)
         words(where)
         assert all(len(v) == 2 for v in line.Usb().parts())
-        for way in checks.swd_ways(18, 19):
+        for way in checks.swd_ways(0, *pi.Pi.swd, pi.Pi.drivers):
             text = look.tool(checks.openocd(*way, *checks.DAP), 30)[1].decode()
             assert "invalid" not in text and "wrong" not in text, text
             print(way[0], *[t for t in text.splitlines() if "Error" in t or "not found" in t], sep=", ")

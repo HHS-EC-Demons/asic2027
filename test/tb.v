@@ -41,6 +41,10 @@ module tb ();
       .rst_n  (rst_n)     // not reset
   );
 
+`ifdef PACE
+  watch watch ();
+`endif
+
   // levels on every pad, for referee.py
   wire [7:0] io = (uio_out & uio_oe) | (uio_in & ~uio_oe);
   pads pads (

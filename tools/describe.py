@@ -127,10 +127,10 @@ class Maker:
         if first:
             first()
             self.op(f"dec z, word{self.labels + 1}", f"jmp {done}")
-        lines, labels, keep, outer = len(self.lines), self.labels, dict(self.have), self.path
+        lines, labels, keep, outer, soon = len(self.lines), self.labels, dict(self.have), self.path, self.code.soon
         while True:
             del self.lines[lines:]
-            self.labels, self.have, self.path = labels, dict(keep), []
+            self.labels, self.have, self.path, self.code.soon = labels, dict(keep), [], soon
             top = self.name("word")
             self.lines.append(f"{top}:")
             body()
@@ -911,7 +911,7 @@ def hear_reply(m, off):
         m.lines.append("wait:")
         if not c.first:             # looks once more from here, now for bits
             m.op("mark uio0")
-        m.hear(f"do 1 {{ {c.first or 'fall'}: }}", (a + b) / 2 * c.t, quiet=True)
+        m.hear(f"do 1 {{ {c.first or 'fall'}: }}", max(0, a * c.t - off) + c.late, quiet=True)
         m.broken("broken")
         if not c.first:
             m.op(f"rewind {m.speed}")
@@ -959,11 +959,11 @@ def making(m, count):
     return made, clocks
 
 
-def timing(m, count):
-    """walks steps of two frames in a row, raises Limit where our program comes late"""
+def timing(m, counts):
+    """walks steps of frames with these counts in a row, raises Limit where our program comes late"""
     s, dense = m.s, m.code.density
     now = {"behind": 0.0, "ops": 0, "queue": 0, "worst": 0.0, "speed": m.speed, "line": 0.0, "start": 0.0}
-    made, took = making(m, count)
+    made, took, count = {}, 0, 0
 
     def spent():
         clocks = now["behind"] + 5 + 3 * now["ops"]
@@ -1023,12 +1023,13 @@ def timing(m, count):
         return False
 
     ends = []
-    for _ in range(4):
+    for count in counts:
+        made, took = making(m, count)
         now["queue"], now["start"] = 0, now["line"]
         now.update(dict.fromkeys(m.made, 0))
         walk(m.path)
         ends.append(now["behind"])
-    if ends[-1] > ends[-2] + 1:
+    if counts[-1] == counts[-2] and ends[-1] > ends[-2] + 1:
         raise Limit(f"too fast, our program falls {ends[-1] - ends[-2]:.0f} clocks further behind with each frame")
     if now["worst"] * dense > TAPE:
         raise Limit(f"too long, our program falls {now['worst']:.0f} clocks behind and our tape holds {TAPE} level changes")
@@ -1042,7 +1043,8 @@ def write(text, role):
         raise Mistake(f"role {role} is unknown, use controller or device")
     why = None
     device_only = role == "device" and s.reply
-    turns = (0.5, 0.8, 1.0) if device_only and s.after[1] > s.after[0] else (0.5,)
+    room = s.after[1] - s.after[0] if device_only else 0
+    turns = (0.5, 0.8, 1 - 0.25 / room, 1 - 0.1 / room, 1.0) if room else (0.5,)        # an edge strays by 0.1 bits
     helps = (False, True) if device_only and any(f.times for f in s.reply) else (False,)
     for helped, boost, turn, ahead in product(helps, (False, True), turns, (12, 20, 30) if device_only else (12,)):
         m = Maker(s, role, turn, boost, ahead, helped)
@@ -1052,8 +1054,11 @@ def write(text, role):
             (controller if role == "controller" else device)(m)
             if helped and not m.side:
                 break
+            most = max(s.counts())
             for count in s.counts():
-                timing(m, count)
+                timing(m, [count] * 4)
+                if count < most:            # a short frame leaves less time to catch up after long ones
+                    timing(m, [most] * 3 + [count])
             prog = asm.assemble("\n".join(m.lines))
         except Limit as e:
             why = why or e
