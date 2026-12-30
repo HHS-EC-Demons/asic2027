@@ -277,10 +277,10 @@ def stuffings(head, rows, same):
             out.append((places(rows, start, same, k), start, k))
         if 2 <= less < k:               # two frames may look like one, a bit of noise is no reason either
             got = places(rows, start, same, less)
-            out += [(got, start, less)] * (got > 12 and got > 3 * places(rows, start, same, less + 1))
+            out += [(got, start, less)] * (got > 16 and got > 3 * places(rows, start, same, less + 1))
     sure = max((n for n, _, _ in out), default=0)
     got = [(start, k) for n, start, k in sorted(out, key=lambda o: (-o[0], -o[1])) if 3 * n > sure]
-    return got if sure > 12 else [(n, 0)] + got if sure < 4 else got + [(n, 0)]
+    return got if sure > 16 else [(n, 0)] + got if sure < 4 else got + [(n, 0)]
 
 
 def length(bits, most, same, zero):
