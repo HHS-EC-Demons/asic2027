@@ -242,7 +242,8 @@ def marked(talk, u, part_of):
         return None
     marks = [k[0] for k in kinds]
     stop = ends.most_common(1)[0][0]
-    if marks[0] != marks[1] and ends[marks[0]] and ends[marks[1]] and ends[marks[0]] + ends[marks[1]] == len(frames):
+    both = ends[marks[0]] and ends[marks[1]] and ends[marks[0]] + ends[marks[1]] == len(frames)
+    if marks[0] != marks[1] and (both or stop == max(marks)):       # a last mark as long as a longer one is a bit
         stop = 0
     out, leads = [], []
     for d, w, start, part, bits, after in frames:
