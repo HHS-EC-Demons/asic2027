@@ -53,3 +53,59 @@ export function framing(windows, wire, others, level, slack, least = 0) {
   }
   return rests.length && at(rests, 2) < least ? 0 : held;
 }
+
+// which wire is what, data holds one or two wires in no order
+export class Roles {
+  constructor(windows) {
+    this.windows = windows;
+    const used = range(0, WIRES).filter((w) => windows.some((x) => x.wires[w].length > 1));
+    if (!used.length || used.at(-1) !== used.length - 1) throw new Unknown("no wire moves, or one between others never does");
+    this.count = used.length;
+    this.steps = used.map((w) => gaps(windows, w));
+    const busy = most(used, (w) => this.steps[w].length);
+    this.clock = used.length > 1 && regular(this.steps[busy]) ? busy : null;
+    this.share(used);
+    if (this.clock !== null && this.data.some((w) => this.alone(w))) {
+      this.clock = null; // a wire full of leads looks even as well
+      this.share(used);
+    }
+    if (this.data.length < 1 || this.data.length > 2) {
+      const sizes = windows.map((w) => w.clocks.length), cut = sizes.length > 1 && at(sizes, 2) > FULL - 9;
+      throw new Unknown(cut ? "an exchange is longer than our tape" : "roles of wires stay open");
+    }
+  }
+
+  // tells a select wire from data
+  share(used) {
+    const rest = used.filter((w) => w !== this.clock);
+    [this.select, this.active] = [null, null];
+    if (rest.length > 1) {
+      let best = 0;
+      const tick = this.clock !== null ? at(this.steps[this.clock], 3) : 0;
+      for (const w of rest) {
+        const others = used.filter((o) => o !== w), some = others.filter((o) => this.steps[o].length);
+        const small = some.length ? min(...some.map((o) => at(this.steps[o], 20))) : 0;
+        for (const level of [0, 1]) {
+          const held = framing(this.windows, w, others, level, 0.4 * small, 1.5 * tick);
+          if (held > best) [best, this.select, this.active] = [held, w, 1 - level];
+        }
+      }
+    }
+    this.data = rest.filter((w) => w !== this.select);
+  }
+
+  // does a wire move while its clock rests
+  alone(wire) {
+    const step = 2 * at(this.steps[this.clock], 3);
+    let far = 0, every = 0;
+    for (const w of this.windows) {
+      const ticks = w.wires[this.clock].slice(1).map(([t]) => t);
+      for (const [t] of w.wires[wire].slice(1)) {
+        const i = bisect(ticks, t);
+        every++;
+        far += ticks.slice(max(i - 1, 0), i + 1).every((x) => abs(x - t) > step);
+      }
+    }
+    return 2 * far > every;
+  }
+}
