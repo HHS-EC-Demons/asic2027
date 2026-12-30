@@ -9,6 +9,7 @@ prints lines of docs/describe.md, or a line which starts with # and tells what s
 import os
 import re
 import sys
+from collections import Counter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [HERE, os.path.join(HERE, "..", "tools")]
@@ -301,20 +302,28 @@ def alike(asks, says):
 def ranked(roles, ways):
     """all ways with what each of them explains, best first, and a reason if there is none"""
     got, why = [], None
-    tries = [(way, low, *rows, moves(f for p in rows[2] for f in p)) for way in ways for low in (False, True) for rows in way.rows(low)]
-    most = max((t[-1] for t in tries), default=0)
-    tries = [((news(*t[2:4]) + 200 * (1 - t[-1] / most)) / (1 + bool(t[3])), k, *t) for k, t in enumerate(tries)]
-    tries.sort(key=lambda t: t[:2])     # a right reading needs few bits, since checks and parity follow from others
-    enough = tries[0][0] + 0.6 if tries else 0
-    tries = [t for t in tries if t[0] < 1.15 * tries[0][0] + 4]
-    left = {True: 16, False: 4}         # a last level takes long, so only likely ways get there
-    for level, count in ((CRCS, 120), (SUMS, 48), (TURNED, 48)):    # a crc is quick to find
-        for few, k, way, low, asks, says, pairs, moved in tries[:count]:
-            lost = 1 - moved / most
+    tries = [(way, low, *rows, told(way, rows[2]), way.order + n / 4)
+             for way in ways for low in (False, True) for n, rows in enumerate(way.rows(low))]
+    most = max((t[-2] for t in tries), default=0)
+    tries = [((news(*t[2:4]) + 200 * (1 - t[-2] / most)) / (1 + bool(t[3])) + 3 * alike(*t[2:4]), t[-1], *t[:-1]) for t in tries]
+    tries.sort(key=lambda t: (round(3 * t[0]), t[1]))   # a right reading needs few bits, since checks and parity follow from others
+    least = min((t[0] for t in tries), default=0)
+    tries = [t for t in tries if t[0] < 1.15 * least + 5]
+    slow = Counter()                    # a last level takes long, so only likely ways of each code get there
+    for level, bits in ((CRCS, 1 << 20), (SUMS, 1 << 19), (TURNED, 1 << 19)):    # a crc is quick to find
+        good = {}                       # codes with a check for all that moves
+        for few, _, way, low, asks, says, pairs, moved in tries:
+            bits -= sum(map(len, asks + (says or [])))
+            if bits < 0:                # all of these took long enough
+                break
+            lost, kind = 1 - moved / most, way.code[0].split()[0]
+            late = few > least + (0.6 if few * (1 + bool(says)) + 8 < len(asks) else 2.1)     # sums tell news only if many frames were heard
+            if good and (kind in good or few > min(good.values()) + 1):
+                continue
             if level == TURNED:
-                if len(asks) < 12 or lost > 0.5 or not left[bool(says)]:
+                if len(asks) < 12 or lost > 0.5 or slow[kind, bool(says)] == (12 if says else 4):
                     continue
-                left[bool(says)] -= 1
+                slow[kind, bool(says)] += 1
             room = None
             if len(roles.windows) > 1:
                 room = TAPE * sum(map(len, asks + (says or []))) / (moved + 2 * len(asks) * (roles.select is not None))
@@ -325,9 +334,9 @@ def ranked(roles, ways):
                 why = why or e
                 continue
             rank = (found.free / len(asks) + 200 * lost) / (1 + bool(says)), -found.checks, bool(says)
-            got.append((rank, few > enough, len(got), found, way, asks, says, pairs))
-            if found.sure and few <= enough:
-                break
+            got.append((rank, late, len(got), found, way, asks, says, pairs))
+            if found.sure and not late:
+                good[kind] = few
         if got:
             _, late, _, found, _, _, says, _ = min(got)
             if not late and (found.sure or found.done and (says or not any(t[5] for t in tries))):
