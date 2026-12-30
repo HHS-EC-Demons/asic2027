@@ -2,7 +2,8 @@
 import { readFileSync } from "node:fs";
 import { gates } from "../gates.js";
 import { owners, SHARED } from "../owner.js";
-import { identify, play } from "../run.js";
+import { play } from "../duo.js";
+import { guest, identify } from "../run.js";
 import { Switches, inputs, wiring, OUT } from "../switches.js";
 import { NONE, unpack } from "../unpack.js";
 
@@ -131,12 +132,12 @@ async function transistors(n) {
 }
 
 const bytes = [..."hello chip"].map((c) => c.charCodeAt(0));
+const alone = (source, name, input, kind, tell) => play([both], { sides: [{ source, name, input }], clocks: 40000 }, (sim) => guest(sim, kind), tell);
 const RUNS = [
   ["identify.s", (source, tell) => identify(both, source, { kind: "uart", wire: 2, baud: 115200 }, bytes, tell)],
   ["identify.s", (source, tell) => identify(both, source, { kind: "spi", cs: 0, sck: 3, mosi: 1, miso: 2, mode: 0 }, bytes, tell)],
-  ["uart_guess.s", (source, tell) => play(both, { source, name: "uart_guess.s", kind: "uart", words: [], clocks: 40000 }, tell)],
-  ["i2c_ctrl.s", (source, tell) => play(both, { source, name: "i2c_ctrl.s", kind: "memory", clocks: 40000,
-    words: [0x1a0, 0x10, 0xde, 0xad, 0x25a, 0x1a0, 0x11, 0x1a1, 0x400, 0xe00] }, tell)],
+  ["uart_guess.s", (source, tell) => alone(source, "uart_guess.s", "", "uart", tell)],
+  ["i2c_ctrl.s", (source, tell) => alone(source, "i2c_ctrl.s", "0x1a0 0x10 0xde 0xad 0x25a 0x1a0 0x11 0x1a1 0x400 0xe00", "memory", tell)],
 ];
 let bad = 0;
 for (const [name, run] of RUNS) {
