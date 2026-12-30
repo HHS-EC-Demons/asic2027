@@ -1,0 +1,1001 @@
+number,code,wires,rate,verdict,clocks,controller,controller words,controller mistake,controller noticed,device,device words,device mistake,device noticed
+0,clock second,select clock back data,131000,works,933566,works,71,code,yes,works,56,order,yes
+1,biphase 0,select data,1600,works,158244912,works,119,constant,yes,works,93,order,yes
+2,biphase 1,data,48000,works,1173189,works,33,code,yes,works,39,lead,yes
+3,uart 8 stop 1,data,400000,works,3378921,works,215,after,yes,works,213,rate,yes
+4,clock first,clock data select,400000,works,476827,works,124,code,yes,works,115,code,yes
+5,clock first,back clock data select,12500,works,10524466,works,92,parity,yes,works,95,parity,yes
+6,clock second,select clock data,2000000,works,108957,works,87,code,yes,works,63,check,yes
+7,biphase 1,back data,30000,works,4965075,works,111,check,yes,works,101,order,yes
+8,clock first,clock data select,1000,works,26691166,works,55,parity,yes,works,34,check,yes
+9,clock second,clock data,16300,works,3358826,works,76,check,yes,works,62,check,yes
+10,clock second,back data clock,32000,works,1529236,works,76,code,yes,works,53,check,yes
+11,biphase 0,data,1600000,works,432514,works,146,after,yes,works,147,check,yes
+12,manchester fall,select data,8000,works,39507817,works,84,constant,yes,works,91,check,yes
+13,clock second,data select clock back,10300,works,9978389,works,85,code,yes,works,69,constant,yes
+14,clock second,clock select back data,300000,works,954896,works,141,check,yes,works,124,select,yes
+15,pulse 2 2 3 1,data,32000,works,18843729,works,184,code,yes,works,167,code,yes
+16,clock second,select clock data back,1500,works,90838150,works,70,code,yes,works,53,order,yes
+17,flip 1,data,96000,works,1168047,works,58,code,yes,works,65,rate,yes
+18,uart 8 stop 1,data,19200,works,7716571,works,80,order,yes,works,106,check,yes
+19,uart 8 stop 1,data,3030,works,144017187,works,139,after,yes,works,149,check,yes
+20,clock first,back data clock select,2000000,works,88665,works,55,code,yes,works,33,code,yes
+21,pulse 4 4 1 4,data back,750000,works,1226976,works,156,code,yes,works,131,after,yes
+22,clock first,clock data back select,789000,works,440384,works,170,order,yes,works,150,constant,yes
+23,clock first,select clock data,2100,works,182731314,works,120,constant,yes,works,107,code,yes
+24,clock first,data clock select,1480000,works,216104,works,80,constant,yes,works,58,constant,yes
+25,manchester fall,data,1840000,works,72562,works,81,code,yes,works,67,lead,yes
+26,uart 8 stop 1,data,31250,works,3700714,works,101,order,yes,works,84,after,yes
+27,uart 5 stop 1,data,1000000,works,212356,works,105,constant,yes,works,88,check,yes
+28,clock second,data select clock,12200,works,4759434,works,78,check,yes,works,61,check,yes
+29,pulse 1 6 1 3 stop 1,data,40000,works,19795753,works,119,code,yes,works,110,constant,yes
+30,flip 0,select data,80000,works,967849,works,51,constant,yes,works,53,constant,yes
+31,biphase 1,data,441000,works,284195,works,45,code,yes,works,53,constant,yes
+32,uart 7 stop 2,data,500000,works,219277,works,97,rate,yes,works,85,after,yes
+33,pulse 1 4 1 2 stop 1,data,1600000,works,257846,works,76,check,yes,works,49,order,yes
+34,clock first,select back data clock,6000,works,21372028,works,91,order,yes,works,74,check,yes
+35,pulse 2 4 4 3,data,4000,works,258281841,works,89,lead,yes,works,132,check,yes
+36,pulse 1 5 1 2 stop 1,back data,1600000,works,799105,works,152,constant,yes,works,159,after,yes
+37,uart 7 stop 1,data,1200,works,294514315,works,188,check,yes,works,181,order,yes
+38,flip 0,data,5000,works,36648801,works,97,check,yes,works,80,lead,yes
+39,clock first,back data select clock,149000,works,1199766,works,108,check,yes,works,89,code,yes
+40,clock second,data clock,200000,works,213376,works,60,check,yes,works,38,order,yes
+41,manchester fall,data,800000,works,224710,works,91,code,yes,works,81,code,yes
+42,flip 1,data,15000,works,10866824,works,123,order,yes,works,118,constant,yes
+43,clock first,clock select data,246000,works,245093,works,73,order,yes,works,49,check,yes
+44,uart 6 stop 2,data,16000,works,8588754,works,129,order,yes,works,115,rate,yes
+45,uart 8 stop 1,data,57600,works,5632590,works,181,order,yes,works,198,rate,yes
+46,plain,data select,2000,works,82463820,works,58,lead,yes,works,62,select,yes
+47,clock second,data clock back,4000,works,49806608,works,115,check,yes,works,97,order,yes
+48,clock first,data clock select back,1600,works,32672574,works,72,code,yes,works,43,code,yes
+49,plain,data,800000,works,137164,works,33,check,yes,works,37,order,yes
+50,manchester fall,data,31600,works,1392169,works,45,code,yes,works,51,check,yes
+51,pulse 1 6 4 4,back data,1110,works,800940399,works,244,code,yes,works,244,code,yes
+52,manchester rise,data,4000,works,87825129,works,88,constant,yes,works,68,code,yes
+53,plain,data,60400,works,6359077,works,112,constant,yes,works,106,check,yes
+54,manchester rise,data select,96000,works,831064,works,70,lead,yes,works,74,constant,yes
+55,biphase 0,data,1010000,works,87473,works,85,code,yes,works,82,after,yes
+56,biphase 1,data select,750000,works,285734,works,139,after,yes,works,132,check,yes
+57,uart 7 stop 1,data back,38400,works,14144676,works,116,after,yes,works,117,rate,yes
+58,manchester rise,data,125000,works,3871709,works,94,after,yes,works,91,code,yes
+59,pulse 3 2 5 2,select data,2000,works,368831301,works,232,code,yes,works,207,check,yes
+60,clock first,back data clock,400000,works,427518,works,91,check,yes,works,67,check,yes
+61,uart 5 stop 1,data,1200,works,100972756,works,88,constant,yes,works,74,constant,yes
+62,clock first,data clock select back,5000,works,29662076,works,87,constant,yes,works,73,constant,yes
+63,biphase 0,data,3200000,stopped,0,"stopped, too fast, a sample stands 1.6 clocks from a level change and our program needs 2",,,,"stopped, too fast, a sample stands 1.6 clocks from a level change and our program needs 2",,,
+64,plain,data select,6000,works,10064307,works,70,lead,yes,works,48,select,yes
+65,clock first,clock data,2500,works,48369267,works,96,check,yes,works,81,check,yes
+66,flip 0,back data,12000,works,21309439,works,109,constant,yes,works,95,order,yes
+67,clock second,clock data,778000,works,281777,works,104,code,yes,works,88,order,yes
+68,clock second,back clock data select,5000,works,13745522,works,72,check,yes,works,54,check,yes
+69,biphase 1,data,500000,works,245242,works,92,code,yes,works,89,constant,yes
+70,clock first,data clock,2500000,works,357346,works,111,constant,yes,works,106,constant,yes
+71,uart 8 stop 1,data,1500,works,31499555,works,66,constant,yes,works,36,rate,yes
+72,uart 7 stop 2,data back,2000000,works,88761,works,144,check,yes,works,124,constant,yes
+73,biphase 1,data back,90400,works,1147520,works,94,lead,yes,works,81,check,yes
+74,biphase 0,data back,40000,works,3627885,works,143,check,yes,works,147,check,yes
+75,biphase 1,data,6000,works,28458085,works,88,order,yes,works,84,constant,yes
+76,plain,data back,75000,works,1252086,works,79,order,yes,works,61,after,yes
+77,clock first,clock data,537000,works,125764,works,51,order,yes,works,31,check,yes
+78,clock first,clock data,2000000,stopped,422671,works,150,code,yes,"stopped, too fast, a next bit is due 25 clocks after one before and our program needs 37",,,
+79,pulse 2 1 2 3 stop 1,data,750000,works,151592,works,72,lead,yes,works,71,order,yes
+80,clock first,data select clock,175000,works,238412,works,59,check,yes,works,38,check,yes
+81,biphase 0,data,83300,works,3694537,works,104,after,yes,works,89,order,yes
+82,clock second,back data clock,1580000,works,103521,works,155,code,yes,works,132,order,yes
+83,clock second,data clock back select,5000,works,19498796,works,73,check,yes,works,49,select,yes
+84,clock first,data back clock,3200,works,106451438,works,131,constant,yes,works,109,check,yes
+85,pulse 2 4 2 5 stop 2,data,600000,works,1484962,works,142,lead,yes,works,131,code,yes
+86,plain,data,1250000,works,259662,works,61,order,yes,works,74,check,yes
+87,pulse 1 2 3 2,data back,250000,works,2633812,works,157,check,yes,works,154,order,yes
+88,manchester rise,data back,485000,works,656176,works,117,code,yes,works,103,check,yes
+89,pulse 3 2 4 1,data,96000,works,1558223,works,71,check,yes,works,57,check,yes
+90,clock second,back clock data,8000,works,52781318,works,81,constant,yes,works,60,check,yes
+91,clock first,clock data select back,1500000,works,171352,works,89,check,yes,works,85,check,yes
+92,pulse 2 3 3 3 stop 2,data,100000,works,2743598,works,103,code,yes,works,64,code,yes
+93,pulse 1 2 1 3 stop 1,data,1000000,works,971582,works,107,constant,yes,works,109,code,yes
+94,plain,back data,1280,works,159243929,works,123,check,yes,works,104,lead,yes
+95,clock second,select data back clock,1000,works,166988053,works,167,check,yes,works,146,order,yes
+96,clock second,data clock select,64000,works,2260953,works,95,code,yes,works,88,check,yes
+97,flip 0,data,40300,works,4346577,works,101,code,yes,works,90,check,yes
+98,clock second,data clock,4000000,stopped,25460,works,84,order,yes,"stopped, too fast, a next bit is due 12 clocks after one before and our program needs 20",,,
+99,uart 5 stop 1,data,3000000,works,370713,works,138,after,yes,works,124,check,yes
+100,manchester rise,data back,15000,works,9266822,works,167,parity,yes,works,149,order,yes
+101,plain,data back,1250000,works,124993,works,119,check,yes,works,113,check,yes
+102,pulse 1 4 1 1 stop 1,data,500000,works,831591,works,73,check,yes,works,55,check,yes
+103,clock second,back data clock,4000000,stopped,17162,works,97,check,yes,"stopped, too fast, a next bit is due 12 clocks after one before and our program needs 39",,,
+104,biphase 0,back data,400000,works,422374,works,129,check,yes,works,122,constant,yes
+105,manchester rise,select data,30000,works,13953223,works,140,code,yes,works,125,check,yes
+106,pulse 2 4 2 5 stop 2,data,200000,works,4255596,works,86,code,yes,works,61,code,yes
+107,uart 9 stop 2,data,250000,works,608624,works,69,check,yes,works,84,rate,yes
+108,clock second,select back data clock,1250,works,150929564,works,119,order,yes,works,105,constant,yes
+109,manchester fall,data,480000,works,570146,works,140,lead,yes,works,132,constant,yes
+110,flip 1,data,80000,works,880169,works,59,order,yes,works,66,rate,yes
+111,clock second,clock data,120000,works,443091,works,45,code,yes,works,30,constant,yes
+112,flip 0,data select,1200,works,54853456,works,56,code,yes,works,55,check,yes
+113,pulse 2 2 4 3,data,1250000,works,136328,works,63,order,yes,works,46,code,yes
+114,biphase 1,data select,3200,works,79606739,works,61,parity,yes,works,73,parity,yes
+115,manchester rise,back data,1600000,works,104224,works,113,parity,yes,works,108,order,yes
+116,uart 8 stop 1,data,12000,works,18564389,works,161,rate,yes,works,149,after,yes
+117,uart 8 stop 1,data,1250000,works,158567,works,60,check,yes,works,82,check,yes
+118,uart 8 stop 2,data back,1500,works,754441450,works,215,constant,yes,works,138,rate,yes
+119,pulse 2 5 5 2 stop 2,data,400000,works,2139500,works,106,lead,yes,works,74,check,yes
+120,clock first,data clock back,320000,works,245070,works,85,check,yes,works,75,check,yes
+121,uart 8 stop 2,data,31250,works,16684266,works,125,after,yes,works,108,rate,yes
+122,manchester rise,data,3440000,stopped,0,"stopped, too fast, a sample stands 1.7 clocks from a level change and our program needs 2",,,,"stopped, too fast, a sample stands 1.7 clocks from a level change and our program needs 2",,,
+123,manchester rise,data,1200,works,131023996,works,111,check,yes,works,111,after,yes
+124,manchester fall,data,500000,works,1094876,works,106,after,yes,works,102,code,yes
+125,pulse 2 2 2 1 stop 2,data,24900,works,5861039,works,91,check,yes,works,81,lead,yes
+126,clock first,back clock data,10200,works,27337506,works,124,order,yes,works,101,code,yes
+127,plain,data,25000,works,6678524,works,100,check,yes,works,96,check,yes
+128,clock second,select clock data,96000,works,2766137,works,102,constant,yes,works,97,order,yes
+129,clock first,clock back data,376000,works,456566,works,107,check,yes,works,80,constant,yes
+130,uart 6 stop 1,data,30000,works,2936966,works,54,check,yes,works,64,rate,yes
+131,uart 6 stop 1,data,38400,works,5210652,works,127,rate,yes,works,119,constant,yes
+132,flip 0,data,96000,works,5398659,works,113,constant,yes,works,94,after,yes
+133,plain,data,2770,works,54467057,works,90,check,yes,works,71,check,yes
+134,uart 7 stop 1,data,3200,works,71215743,works,121,after,yes,works,108,check,yes
+135,clock first,select data back clock,640000,works,81660,works,77,code,yes,works,55,select,yes
+136,clock first,clock data,1250,works,48151401,works,48,constant,yes,works,67,code,yes
+137,clock second,select clock data,608000,works,95755,works,45,code,yes,works,29,constant,yes
+138,uart 6 stop 1,data,4800,works,87231294,works,168,after,yes,works,163,after,yes
+139,pulse 4 2 1 2 stop 1,data,2990,works,151887570,works,140,after,yes,works,133,constant,yes
+140,uart 8 stop 2,data,3000000,works,96250,works,71,check,yes,works,72,check,yes
+141,plain,data,1500,works,201590669,works,106,order,yes,works,95,check,yes
+142,clock second,data clock select back,2500,works,150761528,works,163,constant,yes,works,145,select,yes
+143,clock second,select clock data,3740000,stopped,32476,works,82,constant,yes,"stopped, too fast, a next bit is due 13 clocks after one before and our program needs 14",,,
+144,clock second,data clock,12000,works,14903831,works,115,check,yes,works,97,parity,yes
+145,plain,data,5220,works,49960778,works,113,constant,yes,works,107,after,yes
+146,clock second,clock select data,125000,works,623642,works,118,code,yes,works,94,check,yes
+147,uart 7 stop 2,back data,500000,works,297272,works,130,check,yes,works,122,rate,yes
+148,plain,data,205000,works,257706,works,40,rate,yes,works,46,lead,yes
+149,pulse 1 3 1 1 stop 1,data,2000,works,253073406,works,119,lead,yes,works,151,check,yes
+150,clock first,data clock select,4000,works,19291733,works,55,parity,yes,works,38,code,yes
+151,manchester fall,data,160000,works,3028347,works,130,constant,yes,works,118,constant,yes
+152,pulse 2 1 2 4 stop 2,back data,800000,works,437515,works,121,code,yes,works,96,code,yes
+153,clock second,clock data select,3100000,stopped,22292,works,105,check,yes,"stopped, too fast, a next bit is due 15 clocks after one before and our program needs 57",,,
+154,clock second,data clock,42200,works,3899084,works,85,parity,yes,works,76,parity,yes
+155,clock first,data clock,240000,works,444991,works,79,check,yes,works,60,check,yes
+156,uart 8 stop 1,data,5960,works,34464907,works,66,order,yes,works,91,order,yes
+157,clock second,data clock select,2000,works,39975311,works,52,code,yes,works,27,select,yes
+158,plain,data,421000,works,328628,works,76,order,yes,works,68,check,yes
+159,biphase 0,data,1580,works,114115517,works,64,order,yes,works,74,code,yes
+160,uart 9 stop 1,data back,460800,works,897637,works,109,constant,yes,works,100,after,yes
+161,clock first,clock select data back,2000,works,18522354,works,71,code,yes,works,51,select,yes
+162,pulse 6 1 3 2,data select,18200,works,10995520,works,128,code,yes,works,97,order,yes
+163,plain,data,50000,works,1018305,works,32,order,yes,works,34,rate,yes
+164,clock first,data select clock,1600,works,56699705,works,70,constant,yes,works,48,constant,yes
+165,uart 6 stop 1,data,19200,works,10018870,works,214,order,yes,works,204,rate,yes
+166,clock first,select back data clock,4800,works,62281853,works,115,constant,yes,works,98,constant,yes
+167,clock first,select data clock,160000,works,557596,works,110,check,yes,works,82,parity,yes
+168,uart 8 stop 2,data select,2460000,stopped,0,"stopped, too fast, a sample stands 1.5 clocks from a level change and our program needs 2",,,,"stopped, too fast, a sample stands 1.5 clocks from a level change and our program needs 2",,,
+169,clock second,clock data select,40000,works,4587918,works,170,code,yes,works,153,constant,yes
+170,plain,data select,3310000,works,59416,works,37,rate,yes,works,36,rate,yes
+171,clock first,clock back data,150000,works,2739240,works,79,constant,yes,works,59,check,yes
+172,biphase 0,data back,138000,works,959593,works,161,lead,yes,works,151,check,yes
+173,clock second,data back clock,9600,works,20903103,works,105,check,yes,works,87,constant,yes
+174,clock second,back clock select data,1220000,works,98188,works,75,parity,yes,works,76,order,yes
+175,pulse 2 3 3 2 stop 2,data,15000,works,74794802,works,152,constant,yes,works,130,order,yes
+176,plain,back data,1010000,works,275600,works,132,rate,yes,works,135,rate,yes
+177,uart 8 stop 1,back data,500000,works,389013,works,55,after,yes,works,35,rate,yes
+178,manchester rise,data,192000,works,611281,works,83,code,yes,works,71,constant,yes
+179,uart 8 stop 1,data back,230400,works,738667,works,144,check,yes,works,115,after,yes
+180,clock second,data clock select,5000,works,26463255,works,73,check,yes,works,50,order,yes
+181,uart 5 stop 1,select data,38400,works,1042745,works,78,rate,yes,works,76,select,yes
+182,biphase 1,data back,2000,works,87120916,works,117,constant,yes,works,94,constant,yes
+183,manchester fall,back select data,70300,works,1831011,works,94,after,yes,works,80,code,yes
+184,pulse 1 4 1 1 stop 2,data,3200000,stopped,70251,"stopped, too fast, a next bit is due 19 clocks after one before and our program needs 20",,,,works,29,constant,yes
+185,pulse 4 1 2 5 stop 2,data select,18000,works,38913389,works,137,code,yes,works,113,check,yes
+186,clock second,data back clock select,25000,works,5557531,works,111,check,yes,works,90,check,yes
+187,pulse 3 2 3 3 stop 1,data select,1250000,works,422695,works,142,constant,yes,works,123,code,yes
+188,pulse 2 3 2 5 stop 1,data back,6000,works,263977598,works,156,check,yes,works,148,constant,yes
+189,clock second,select back clock data,400000,works,504457,works,99,check,yes,works,84,select,yes
+190,pulse 1 2 1 3 stop 1,data,3690,works,103903654,works,139,constant,yes,works,106,check,yes
+191,plain,back data,4360,works,38327831,works,83,after,yes,works,63,parity,yes
+192,pulse 1 3 4 3 stop 1,back data,2140000,works,466306,works,117,check,yes,works,99,constant,yes
+193,flip 0,data,1500,works,89248693,works,91,order,yes,works,79,code,yes
+194,flip 0,data back,12500,works,15428187,works,182,rate,yes,works,171,code,yes
+195,clock second,back clock select data,120000,works,1264358,works,76,check,yes,works,53,check,yes
+196,manchester rise,data,2500000,stopped,23766,works,74,order,yes,"stopped, too fast, our program is 227 clocks behind when an answer is due",,,
+197,pulse 2 3 2 4 stop 1,data,60000,works,9854816,works,166,code,yes,works,136,parity,yes
+198,flip 0,data,150000,works,1339793,works,145,check,yes,works,137,check,yes
+199,uart 8 stop 1,data,460800,works,496913,works,143,order,yes,works,137,check,yes
+200,uart 8 stop 1,data,1480,works,257732409,works,208,parity,yes,works,188,check,yes
+201,pulse 2 4 2 6 stop 1,data,2400000,works,149085,works,40,check,yes,works,28,constant,yes
+202,clock second,select back data clock,9350,works,14600653,works,112,check,yes,works,102,order,yes
+203,clock second,clock select back data,4000,works,26683805,works,67,order,yes,works,56,select,yes
+204,clock second,clock data select,12500,works,17824371,works,107,code,yes,works,86,check,yes
+205,pulse 1 5 1 3 stop 1,data select,138000,works,6919573,works,82,check,yes,works,55,check,yes
+206,uart 8 stop 1,data,31250,works,3416060,works,45,rate,yes,works,44,order,yes
+207,plain,data,150000,works,1033388,works,74,lead,yes,works,74,check,yes
+208,clock second,back select clock data,1500,works,108747924,works,78,check,yes,works,50,check,yes
+209,pulse 3 6 3 3 stop 1,data,120000,works,14054631,works,145,order,yes,works,116,lead,yes
+210,biphase 1,data,7170,works,6401053,works,56,check,yes,works,56,check,yes
+211,manchester rise,select data,4800,works,28943314,works,86,constant,yes,works,64,constant,yes
+212,pulse 3 2 5 2,back select data,640000,works,2275363,works,273,order,yes,works,273,code,yes
+213,flip 1,back data,10000,works,18617583,works,137,check,yes,works,124,lead,yes
+214,uart 8 stop 1,data,2000000,works,88269,works,148,rate,yes,works,137,check,yes
+215,plain,data,48000,works,930591,works,24,constant,yes,works,27,order,yes
+216,uart 7 stop 2,data,9600,works,18414761,works,153,rate,yes,works,134,order,yes
+217,uart 5 stop 2,data,2000000,works,97963,works,69,rate,yes,works,72,order,yes
+218,pulse 2 2 5 2 stop 2,data,160000,works,5169318,works,145,order,yes,works,94,lead,yes
+219,manchester fall,data,2560,works,137032308,works,157,constant,yes,works,152,constant,yes
+220,biphase 0,back data,800000,works,227705,works,123,lead,yes,works,125,check,yes
+221,flip 0,data back,3750,works,77067032,works,96,constant,yes,works,68,constant,yes
+222,pulse 2 4 2 5 stop 1,data back,4410,works,177812096,works,139,code,yes,works,113,after,yes
+223,manchester rise,data,20000,works,6346387,works,117,lead,yes,works,102,parity,yes
+224,plain,data,1500,works,70423677,works,87,order,yes,works,68,after,yes
+225,manchester rise,data select,75000,works,1045398,works,47,code,yes,works,56,select,yes
+226,manchester fall,back data,30000,works,5157395,works,71,constant,yes,works,56,code,yes
+227,pulse 4 1 1 6 stop 1,data,2400,works,191133435,works,122,lead,yes,works,179,constant,yes
+228,plain,data,8000,works,56903794,works,156,rate,yes,works,144,after,yes
+229,pulse 1 1 3 3,back data,200000,works,4796433,works,132,after,yes,works,86,constant,yes
+230,uart 8 stop 2,data back,115200,works,1721008,works,75,after,yes,works,54,order,yes
+231,biphase 0,data select,32000,works,2183950,works,68,code,yes,works,72,code,yes
+232,clock second,back data clock,1640,works,69905938,works,99,constant,yes,works,71,check,yes
+233,uart 6 stop 1,data,460800,works,270457,works,134,check,yes,works,113,check,yes
+234,plain,data back,3000000,works,159280,works,120,rate,yes,works,112,after,yes
+235,plain,back data,2000000,works,51132,works,87,check,yes,works,78,check,yes
+236,clock first,clock back select data,960000,stopped,265420,works,71,constant,yes,"stopped, too fast, a next bit is due 24 clocks after one before and our program needs 29",,,
+237,clock second,clock select data,538000,works,190430,works,73,check,yes,works,53,check,yes
+238,pulse 2 3 2 6 stop 2,data select,4000,works,84757203,works,116,order,yes,works,89,code,yes
+239,clock second,clock data back,1200,works,178154515,works,133,code,yes,works,120,check,yes
+240,pulse 1 3 1 6 stop 1,data,100000,works,7741338,works,89,order,yes,works,91,code,yes
+241,clock first,clock data,640000,works,322891,works,59,constant,yes,works,48,order,yes
+242,pulse 2 3 2 5 stop 1,data,300000,works,1071672,works,75,lead,yes,works,51,code,yes
+243,plain,data,40000,works,1745355,works,67,lead,yes,works,76,check,yes
+244,clock second,data clock,985000,works,23191,works,43,code,yes,works,21,order,yes
+245,pulse 6 3 3 3 stop 3,data,5000,works,116912585,works,115,code,yes,works,127,order,yes
+246,pulse 3 1 3 4 stop 1,data,1250000,works,390273,works,122,code,yes,works,92,check,yes
+247,plain,data back,400000,works,328163,works,92,check,yes,works,90,check,yes
+248,clock second,clock select back data,32000,works,6335728,works,112,code,yes,works,101,constant,yes
+249,clock first,select data back clock,175000,works,3059366,works,145,code,yes,works,124,code,yes
+250,flip 0,data,10000,works,12444328,works,61,code,yes,works,70,lead,yes
+251,manchester rise,select data,12000,works,14954437,works,141,after,yes,works,126,order,yes
+252,manchester rise,data,169000,works,1318992,works,112,check,yes,works,113,constant,yes
+253,biphase 0,data back,960000,works,617925,works,112,constant,yes,works,108,after,yes
+254,clock second,data select clock,1000000,works,150238,works,74,code,yes,works,55,check,yes
+255,clock second,back data clock select,402000,works,527580,works,90,check,yes,works,68,order,yes
+256,manchester fall,data,500000,works,178735,works,35,order,yes,works,41,constant,yes
+257,plain,data,30000,works,5032334,works,103,check,yes,works,94,order,yes
+258,manchester fall,data,125000,works,1110756,works,143,code,yes,works,137,check,yes
+259,clock second,data clock select,6000,works,10890420,works,63,parity,yes,works,47,order,yes
+260,clock second,clock data select,2260,works,16329304,works,61,check,yes,works,42,select,yes
+261,uart 8 stop 2,data,1200,works,136502445,works,179,order,yes,works,180,check,yes
+262,flip 1,back data,3200000,works,71634,works,103,code,yes,works,83,lead,yes
+263,manchester fall,data,4000,works,19900838,works,81,order,yes,works,72,order,yes
+264,uart 6 stop 2,data,1200,works,139086917,works,172,parity,yes,works,171,check,yes
+265,pulse 2 4 1 4 stop 1,select data,37400,works,25383069,works,172,order,yes,works,134,select,yes
+266,pulse 3 1 3 4 stop 1,data back,60000,works,17519451,works,173,code,yes,works,141,lead,yes
+267,pulse 1 3 1 6 stop 1,data,327000,works,581186,works,92,lead,yes,works,78,code,yes
+268,clock second,clock select data,465000,works,125532,works,62,code,yes,works,42,check,yes
+269,clock first,back data clock,960000,works,148932,works,114,code,yes,works,106,check,yes
+270,pulse 3 4 3 6 stop 1,data,2000,works,407207638,works,117,code,yes,works,133,check,yes
+271,flip 1,data,12000,works,8321447,works,51,constant,yes,works,57,rate,yes
+272,plain,data,2000000,stopped,232215,works,124,check,yes,"stopped, too fast, our program is 3592 clocks behind when an answer is due",,,
+273,biphase 1,data,600000,works,736453,works,102,constant,yes,works,96,constant,yes
+274,uart 8 stop 1,data,3200000,stopped,20084,works,66,check,yes,"stopped, too fast, our program falls 948 clocks further behind with each frame",,,
+275,pulse 2 4 2 1 stop 2,back data,80000,works,20294686,works,164,check,yes,works,132,check,yes
+276,manchester fall,data,365000,works,206812,works,40,check,yes,works,47,lead,yes
+277,clock first,clock data,400000,works,155348,works,62,code,yes,works,41,order,yes
+278,clock first,back data clock select,75000,works,3066344,works,107,code,yes,works,106,code,yes
+279,clock second,data select clock,300000,works,205689,works,83,code,yes,works,57,select,yes
+280,clock second,clock select data,1210,works,98849882,works,96,check,yes,works,71,check,yes
+281,clock first,select clock data,600000,works,249630,works,85,check,yes,works,65,check,yes
+282,clock first,select data clock,500000,works,321292,works,69,constant,yes,works,50,check,yes
+283,clock second,data clock back,200000,works,770665,works,111,check,yes,works,102,check,yes
+284,pulse 3 6 3 3 stop 2,data,32000,works,66610878,works,141,constant,yes,works,116,check,yes
+285,plain,data,2400000,works,67275,works,40,rate,yes,works,44,order,yes
+286,clock first,select data clock,9600,works,31960532,works,93,check,yes,works,72,code,yes
+287,manchester fall,data,3000000,stopped,0,"stopped, too fast, a next bit is due 10 clocks after one before and our program needs 11",,,,"stopped, too fast, our program is 628 clocks behind when an answer is due",,,
+288,biphase 1,data,75000,works,1319654,works,44,code,yes,works,51,lead,yes
+289,clock second,data clock select,2400000,stopped,61000,works,106,order,yes,"stopped, too fast, a next bit is due 20 clocks after one before and our program needs 31",,,
+290,biphase 0,data,1100000,works,135359,works,106,lead,yes,works,95,check,yes
+291,clock first,back clock data,8000,works,33545576,works,132,code,yes,works,120,code,yes
+292,uart 5 stop 1,back data,64000,works,5404142,works,183,after,yes,works,178,constant,yes
+293,clock second,select clock data,1000,works,32617695,works,54,code,yes,works,35,select,yes
+294,uart 8 stop 1,data,2000000,works,257750,works,202,check,yes,works,217,after,yes
+295,plain,data,96000,works,2105742,works,124,check,yes,works,114,check,yes
+296,manchester fall,back data,795000,works,90243,works,62,lead,yes,works,46,code,yes
+297,manchester rise,data select,250000,works,233840,works,42,code,yes,works,46,order,yes
+298,uart 8 stop 2,data,115200,works,1951851,works,91,parity,yes,works,73,after,yes
+299,flip 1,data,1000,works,156121826,works,124,rate,yes,works,110,code,yes
+300,clock first,data clock,120000,works,2302875,works,85,code,yes,works,65,check,yes
+301,pulse 1 3 1 5 stop 2,back data,1000000,works,1004558,works,109,constant,yes,works,107,code,yes
+302,manchester fall,select data,6000,works,45731984,works,100,code,yes,works,87,code,yes
+303,manchester fall,data,32000,works,2903128,works,62,code,yes,works,47,after,yes
+304,plain,select data back,15000,works,8876665,works,84,after,yes,works,59,select,yes
+305,pulse 4 2 3 3,back data,517000,works,864816,works,108,lead,yes,works,95,code,yes
+306,pulse 1 1 4 1,select data,20000,works,60663788,works,178,lead,yes,works,165,select,yes
+307,plain,data,12100,works,14395497,works,75,constant,yes,works,61,lead,yes
+308,flip 1,back data,51800,works,3998717,works,79,after,yes,works,74,order,yes
+309,pulse 3 3 2 2,data,960000,works,2297076,works,194,constant,yes,works,176,lead,yes
+310,manchester fall,data,1130,works,135188493,works,120,order,yes,works,100,order,yes
+311,manchester rise,data,1250000,works,122448,works,42,code,yes,works,50,order,yes
+312,manchester rise,select data,30000,works,7177283,works,108,check,yes,works,90,lead,yes
+313,flip 1,data back select,270000,works,920986,works,131,constant,yes,works,115,order,yes
+314,pulse 2 3 2 4 stop 2,data,750000,works,184716,works,57,order,yes,works,41,order,yes
+315,uart 8 stop 1,data,38400,works,2168325,works,52,order,yes,works,68,order,yes
+316,clock first,back select data clock,2000,works,35459526,works,76,code,yes,works,51,order,yes
+317,manchester rise,data back,223000,works,1412600,works,115,constant,yes,works,115,check,yes
+318,clock second,back select clock data,750000,works,815633,works,107,constant,yes,works,88,check,yes
+319,clock first,select clock data back,12500,works,5649206,works,62,constant,yes,works,40,select,yes
+320,clock second,clock data select,40000,works,6755415,works,114,constant,yes,works,87,check,yes
+321,plain,select data back,5970,works,22765602,works,116,check,yes,works,115,parity,yes
+322,pulse 2 3 4 1 stop 2,select data,200000,works,4210583,works,115,constant,yes,works,79,after,yes
+323,uart 9 stop 1,data back,790000,works,425842,works,77,constant,yes,works,58,after,yes
+324,clock second,data clock select,20000,works,4801561,works,81,code,yes,works,72,constant,yes
+325,uart 8 stop 2,data,125000,works,2602006,works,234,order,yes,works,225,check,yes
+326,pulse 2 4 2 7 stop 2,data,40000,works,19651050,works,140,check,yes,works,135,code,yes
+327,plain,data,32000,works,14612122,works,148,constant,yes,works,148,check,yes
+328,uart 8 stop 1,back data,57600,works,3282820,works,175,check,yes,works,171,rate,yes
+329,uart 9 stop 1,data,31250,works,8145464,works,128,check,yes,works,126,check,yes
+330,flip 0,data back,1600,works,77186917,works,104,check,yes,works,90,check,yes
+331,clock second,clock data select,1500000,works,226466,works,87,code,yes,works,75,check,yes
+332,manchester fall,data,20000,works,4900629,works,89,lead,yes,works,81,order,yes
+333,manchester rise,data,150000,works,839588,works,124,lead,yes,works,123,check,yes
+334,clock second,data select back clock,2000000,works,426771,works,101,constant,yes,works,90,constant,yes
+335,uart 7 stop 2,data select,4800,works,47191580,works,146,rate,yes,works,117,order,yes
+336,pulse 1 3 4 3 stop 1,data,1000000,works,529941,works,91,check,yes,works,55,check,yes
+337,clock first,data clock select,500000,works,774098,works,98,constant,yes,works,72,check,yes
+338,clock second,select data clock,2500000,works,35636,works,61,code,yes,works,65,select,yes
+339,uart 9 stop 2,data,16000,works,16991189,works,115,order,yes,works,101,check,yes
+340,clock first,data select clock,67400,works,1251679,works,61,order,yes,works,39,select,yes
+341,biphase 1,data,677000,works,167566,works,88,lead,yes,works,78,after,yes
+342,uart 8 stop 2,data,9600,works,60785617,works,156,order,yes,works,137,check,yes
+343,clock second,back clock data,10000,works,10532359,works,71,constant,yes,works,48,check,yes
+344,clock first,clock select data,810000,works,110950,works,128,check,yes,works,124,order,yes
+345,uart 7 stop 1,data back,2400,works,97580768,works,164,check,yes,works,159,order,yes
+346,clock first,clock data,50000,works,7361443,works,106,constant,yes,works,98,check,yes
+347,uart 8 stop 1,data back,1500000,works,115533,works,75,constant,yes,works,72,after,yes
+348,uart 7 stop 1,data select back,80000,works,2133805,works,193,check,yes,works,194,constant,yes
+349,biphase 1,data back,400000,works,519191,works,94,lead,yes,works,87,check,yes
+350,biphase 0,data back,10000,works,22695639,works,137,code,yes,works,136,lead,yes
+351,plain,data,41700,works,6401655,works,100,after,yes,works,90,after,yes
+352,uart 8 stop 1,select data,1000000,works,170013,works,76,check,yes,works,91,constant,yes
+353,uart 8 stop 1,data,921600,works,198198,works,104,rate,yes,works,101,order,yes
+354,manchester rise,data,4000,works,45875707,works,113,check,yes,works,106,check,yes
+355,clock second,select clock data,74800,works,2074698,works,68,order,yes,works,52,check,yes
+356,clock second,select data clock,20000,works,5900986,works,109,code,yes,works,93,order,yes
+357,clock second,data clock,26000,works,3489294,works,84,order,yes,works,63,constant,yes
+358,plain,data,3200000,stopped,0,"stopped, too fast, a level of 1200.00 clocks lasts 1216 on our chip, which counts whole ones, and may be off by 3.08",,,,"stopped, too fast, a level of 1200.00 clocks lasts 1216 on our chip, which counts whole ones, and may be off by 3.08",,,
+359,clock first,data clock select,1000,works,219083223,works,81,check,yes,works,59,order,yes
+360,plain,data,40000,works,6677396,works,53,rate,yes,works,65,order,yes
+361,clock first,select back clock data,32000,works,6662317,works,83,constant,yes,works,63,select,yes
+362,uart 8 stop 1,data,1250000,works,241500,works,111,check,yes,works,99,check,yes
+363,clock second,data clock back,600000,stopped,37864,works,70,order,yes,"stopped, too fast, a next bit is due 87 clocks after one before and our program needs 113",,,
+364,flip 0,data select,80000,works,2674758,works,80,constant,yes,works,61,rate,yes
+365,clock second,clock data back select,40000,works,2001182,works,78,order,yes,works,57,check,yes
+366,pulse 2 3 1 4,data back,10000,works,54691851,works,159,check,yes,works,147,check,yes
+367,plain,data,5000,works,77394685,works,161,constant,yes,works,150,lead,yes
+368,plain,back data,700000,works,158649,works,95,order,yes,works,92,after,yes
+369,plain,data,20000,works,4664279,works,84,order,yes,works,79,constant,yes
+370,clock first,select back data clock,480000,works,173703,works,71,constant,yes,works,47,constant,yes
+371,flip 0,data,1150000,works,415281,works,79,constant,yes,works,68,after,yes
+372,uart 8 stop 1,select data,131000,works,1331461,works,55,order,yes,works,67,select,yes
+373,plain,data,15000,works,15098678,works,86,check,yes,works,71,rate,yes
+374,pulse 4 2 1 4,data,77700,works,7280092,works,142,check,yes,works,107,constant,yes
+375,pulse 1 3 2 2,data,4000,works,29569031,works,119,code,yes,works,101,code,yes
+376,clock second,clock data back,10000,works,5450991,works,57,code,yes,works,45,order,yes
+377,pulse 3 5 5 3,data,3890,works,110429929,works,184,check,yes,works,183,lead,yes
+378,pulse 2 5 5 2 stop 2,data,960000,works,1083075,works,75,after,yes,works,67,code,yes
+379,biphase 1,data,5920,works,8891895,works,52,check,yes,works,57,check,yes
+380,clock second,back select data clock,96000,works,997457,works,113,check,yes,works,107,check,yes
+381,clock first,select data back clock,8000,works,10215795,works,133,check,yes,works,123,select,yes
+382,manchester rise,back data,21300,works,17711119,works,107,after,yes,works,97,check,yes
+383,uart 9 stop 2,data back select,57600,works,9359621,works,184,check,yes,works,181,after,yes
+384,uart 7 stop 1,data,50000,works,7242823,works,129,constant,yes,works,119,check,yes
+385,clock first,data select clock,30000,works,9242755,works,81,code,yes,works,55,constant,yes
+386,biphase 1,data,2500,works,36328104,works,34,code,yes,works,40,code,yes
+387,biphase 0,data,36400,works,4334827,works,126,lead,yes,works,130,check,yes
+388,uart 8 stop 1,data back,100000,works,4064081,works,195,check,yes,works,202,constant,yes
+389,manchester fall,data select,120000,works,718336,works,39,constant,yes,works,38,constant,yes
+390,flip 1,data,1020,works,327991706,works,116,after,yes,works,99,after,yes
+391,uart 7 stop 1,back data,57600,works,2356105,works,79,order,yes,works,67,rate,yes
+392,plain,data select,1500000,works,135442,works,70,lead,yes,works,79,order,yes
+393,plain,data,48000,works,5936347,works,82,constant,yes,works,73,constant,yes
+394,plain,data select,640000,works,407486,works,76,rate,yes,works,86,rate,yes
+395,clock first,clock select data,8000,works,15964127,works,120,code,yes,works,102,check,yes
+396,clock first,clock data,107000,works,1773546,works,100,order,yes,works,99,order,yes
+397,plain,back data,12000,works,26575551,works,101,constant,yes,works,75,order,yes
+398,clock first,data clock select,80200,works,987177,works,86,check,yes,works,68,check,yes
+399,clock second,select data clock,4000000,stopped,28075,works,99,parity,yes,"stopped, too fast, a next bit is due 12 clocks after one before and our program needs 111",,,
+400,manchester fall,data back,320000,works,278968,works,73,order,yes,works,71,code,yes
+401,plain,back data,2000000,works,102333,works,96,rate,yes,works,86,check,yes
+402,clock first,data clock back,301000,works,196795,works,48,constant,yes,works,25,code,yes
+403,uart 9 stop 1,data,2400000,works,159200,works,57,order,yes,works,68,check,yes
+404,uart 8 stop 1,data select,12500,works,17137682,works,211,check,yes,works,198,parity,yes
+405,flip 0,data,60000,works,1143534,works,40,lead,yes,works,46,code,yes
+406,pulse 1 4 3 4 stop 1,data,150000,works,1076654,works,91,code,yes,works,75,lead,yes
+407,uart 8 stop 2,data back,921600,works,541140,works,114,after,yes,works,95,rate,yes
+408,uart 8 stop 1,data,12500,works,41768585,works,192,constant,yes,works,192,parity,yes
+409,clock first,clock select data back,75000,works,564929,works,71,order,yes,works,49,order,yes
+410,clock first,data clock select,2000,works,55909700,works,100,code,yes,works,88,check,yes
+411,clock second,data clock select,1600,works,155214441,works,90,constant,yes,works,65,select,yes
+412,uart 8 stop 1,data back,38400,works,8836831,works,157,check,yes,works,144,check,yes
+413,flip 0,data,201000,works,406138,works,38,code,yes,works,45,constant,yes
+414,flip 1,data,38300,works,1674362,works,35,code,yes,works,39,check,yes
+415,clock first,data clock select,25000,works,2406989,works,55,check,yes,works,38,check,yes
+416,pulse 3 3 3 4 stop 2,data,209000,works,3202763,works,151,check,yes,works,134,constant,yes
+417,clock second,back data clock,80000,works,642333,works,78,code,yes,works,60,order,yes
+418,clock first,select clock data,3000,works,14338774,works,74,code,yes,works,48,code,yes
+419,clock first,back clock data select,750000,works,137848,works,59,constant,yes,works,37,constant,yes
+420,clock second,select data clock,659000,works,266698,works,122,code,yes,works,114,order,yes
+421,uart 5 stop 1,data back,2400,works,71617805,works,113,rate,yes,works,111,check,yes
+422,clock second,clock data,4000,works,89876022,works,100,code,yes,works,100,order,yes
+423,clock second,clock data back,1210,works,143458967,works,85,constant,yes,works,81,constant,yes
+424,plain,data,11900,works,23892956,works,90,after,yes,works,84,rate,yes
+425,pulse 2 2 2 5 stop 2,data,1000,works,849252866,works,228,constant,yes,works,251,check,yes
+426,clock first,back select clock data,1570000,stopped,86210,works,163,check,yes,"stopped, too fast, a next bit is due 33 clocks after one before and our program needs 1659",,,
+427,plain,data,750000,works,550678,works,70,after,yes,works,50,after,yes
+428,uart 8 stop 1,data,2390000,works,148882,works,80,check,yes,works,112,constant,yes
+429,pulse 1 5 1 3 stop 1,data,120000,works,4405638,works,183,lead,yes,works,185,check,yes
+430,flip 0,data,48000,works,5400560,works,138,lead,yes,works,127,constant,yes
+431,flip 1,data,64000,works,5047577,works,107,after,yes,works,105,rate,yes
+432,biphase 0,data,120000,works,3756398,works,151,constant,yes,works,140,check,yes
+433,clock first,data clock select,750000,works,97309,works,85,check,yes,works,67,check,yes
+434,clock second,select clock data,2630000,works,273947,works,93,constant,yes,works,80,check,yes
+435,pulse 2 5 4 3,data back,8560,works,97652782,works,137,lead,yes,works,121,after,yes
+436,uart 8 stop 2,select data,921600,works,166863,works,46,rate,yes,works,54,rate,yes
+437,clock second,select clock data,148000,works,1406310,works,74,constant,yes,works,61,check,yes
+438,clock first,data select clock,4000,works,12904806,works,49,check,yes,works,31,select,yes
+439,clock first,clock data back,1380,works,110890170,works,95,code,yes,works,140,constant,yes
+440,clock second,select data clock,8000,works,6859328,works,87,check,yes,works,66,order,yes
+441,pulse 1 4 1 2 stop 1,data,10000,works,66945633,works,194,order,yes,works,166,check,yes
+442,pulse 1 4 1 1 stop 1,data,3290000,stopped,0,"stopped, too fast, a next bit is due 18 clocks after one before and our program needs 20",,,,"stopped, too fast, a next bit is due 18 clocks after one before and our program needs 20",,,
+443,plain,data,4000000,works,40324,works,107,lead,yes,works,106,parity,yes
+444,pulse 2 4 2 5 stop 2,data,640000,works,734175,works,40,code,yes,works,25,code,yes
+445,uart 8 stop 2,data back,31250,works,5001562,works,107,check,yes,works,110,rate,yes
+446,clock second,data select clock back,600000,works,255783,works,93,check,yes,works,93,select,yes
+447,flip 0,data,27400,works,7584693,works,121,check,yes,works,109,check,yes
+448,manchester rise,data,10000,works,18095745,works,112,code,yes,works,100,check,yes
+449,plain,data select,64000,works,2218065,works,64,check,yes,works,69,check,yes
+450,plain,select data,240000,works,308065,works,39,check,yes,works,39,rate,yes
+451,plain,select data,750000,works,237838,works,112,rate,yes,works,103,select,yes
+452,pulse 2 2 2 4 stop 1,data back,1200,works,619673110,works,231,check,yes,works,236,after,yes
+453,uart 8 stop 2,data,357000,works,655993,works,76,constant,yes,works,53,order,yes
+454,manchester fall,data,12000,works,16717439,works,122,parity,yes,works,115,check,yes
+455,flip 0,data,500000,works,211187,works,80,lead,yes,works,68,lead,yes
+456,clock second,back clock data select,694000,works,162834,works,123,check,yes,works,109,check,yes
+457,clock first,data clock,2000000,works,348436,works,94,constant,yes,works,75,order,yes
+458,manchester fall,data,6830,works,46227513,works,106,constant,yes,works,106,code,yes
+459,pulse 3 5 3 3 stop 1,data,80900,works,8641875,works,147,code,yes,works,132,check,yes
+460,manchester rise,data,9840,works,4252874,works,44,code,yes,works,46,code,yes
+461,uart 8 stop 2,back data,1250000,works,429344,works,109,constant,yes,works,91,after,yes
+462,biphase 0,data back,8000,works,19468705,works,113,check,yes,works,104,check,yes
+463,clock first,data clock,1250000,works,128521,works,62,order,yes,works,46,code,yes
+464,manchester fall,data,16000,works,15635680,works,105,constant,yes,works,95,constant,yes
+465,clock second,data clock,2000,works,71222498,works,87,check,yes,works,77,check,yes
+466,pulse 1 2 1 5 stop 1,data,3620000,works,93309,works,90,code,yes,works,77,lead,yes
+467,uart 8 stop 1,data back,31250,works,5419297,works,126,order,yes,works,114,rate,yes
+468,uart 8 stop 1,data,1200,works,440809019,works,248,after,yes,works,237,rate,yes
+469,clock first,data clock back,713000,works,157878,works,117,check,yes,works,114,code,yes
+470,pulse 5 3 2 6,data,3000,works,296647507,works,128,lead,yes,works,150,constant,yes
+471,clock second,select clock data back,4000,works,62741763,works,96,constant,yes,works,74,check,yes
+472,flip 0,data back,24000,works,9887238,works,129,check,yes,works,131,code,yes
+473,uart 8 stop 1,data,3000000,stopped,26607,works,76,check,yes,"stopped, too fast, our program falls 4 clocks further behind with each frame",,,
+474,clock first,back select data clock,279000,works,348559,works,70,code,yes,works,47,constant,yes
+475,pulse 3 3 4 3 stop 3,data,2950000,works,259326,works,62,code,yes,works,41,constant,yes
+476,clock second,select back clock data,1600000,works,88128,works,110,check,yes,works,101,check,yes
+477,pulse 2 2 5 2 stop 2,back data,6000,works,44356027,works,168,check,yes,works,159,order,yes
+478,pulse 3 4 4 2,back data,287000,works,2122220,works,98,code,yes,works,81,after,yes
+479,pulse 5 3 3 2 stop 3,back data,100000,works,14707343,works,124,order,yes,works,108,constant,yes
+480,clock second,clock back select data,2000000,stopped,29043,works,84,order,yes,"stopped, too fast, a next bit is due 10 clocks after one before and our program needs 38",,,
+481,pulse 2 3 3 2,data,32000,works,16314448,works,134,code,yes,works,126,code,yes
+482,uart 8 stop 1,data,4800,works,164585113,works,167,constant,yes,works,156,check,yes
+483,pulse 3 1 3 4 stop 2,back data,40100,works,15116890,works,156,lead,yes,works,137,lead,yes
+484,clock second,clock data select,57000,works,4227654,works,90,constant,yes,works,65,order,yes
+485,clock first,data select back clock,4000000,stopped,280613,works,83,code,yes,"stopped, too fast, a next bit is due 12 clocks after one before and our program needs 153",,,
+486,manchester rise,back data,320000,works,482852,works,80,code,yes,works,68,constant,yes
+487,pulse 1 4 1 5 stop 1,data select back,50000,works,7468182,works,100,lead,yes,works,83,lead,yes
+488,uart 8 stop 2,data,31250,works,7229762,works,82,after,yes,works,86,rate,yes
+489,manchester rise,data,150000,works,1363224,works,102,lead,yes,works,94,constant,yes
+490,clock second,clock select data back,1130,works,94429242,works,72,constant,yes,works,49,order,yes
+491,clock second,clock back data,50100,works,3485568,works,112,order,yes,works,98,check,yes
+492,biphase 1,data back,7500,works,15972626,works,103,check,yes,works,99,check,yes
+493,uart 5 stop 1,data,19200,works,6800654,works,88,check,yes,works,66,after,yes
+494,pulse 2 4 3 2,data,64600,works,11041154,works,135,constant,yes,works,116,code,yes
+495,plain,data select,1390000,works,110448,works,50,order,yes,works,55,rate,yes
+496,uart 9 stop 1,data,1060,works,303843032,works,117,constant,yes,works,97,check,yes
+497,manchester rise,data back,4000,works,32003253,works,117,order,yes,works,116,code,yes
+498,uart 6 stop 1,back data,460800,works,276824,works,57,after,yes,works,37,rate,yes
+499,plain,data,1070000,works,187490,works,84,order,yes,works,71,rate,yes
+500,pulse 3 2 3 3 stop 1,data,7360,works,91457490,works,149,code,yes,works,142,after,yes
+501,biphase 0,data,6000,works,15685811,works,97,lead,yes,works,84,after,yes
+502,clock first,clock select data,1290,works,40881794,works,73,check,yes,works,52,code,yes
+503,clock second,select data clock,1600000,works,97827,works,97,code,yes,works,81,check,yes
+504,uart 8 stop 2,data,3000000,works,360331,works,108,after,yes,works,103,after,yes
+505,uart 8 stop 1,select data,20000,works,4997477,works,130,after,yes,works,101,rate,yes
+506,pulse 3 2 4 1 stop 3,data,6000,works,76465767,works,156,lead,yes,works,114,code,yes
+507,manchester fall,back data,1250,works,448910191,works,131,constant,yes,works,115,check,yes
+508,pulse 6 1 3 2,data,600000,works,114503,works,67,order,yes,works,52,order,yes
+509,uart 8 stop 1,data,9170,works,40616118,works,144,rate,yes,works,154,rate,yes
+510,uart 7 stop 2,data,500000,works,439411,works,101,parity,yes,works,93,rate,yes
+511,uart 8 stop 1,data,2500,works,131520930,works,144,order,yes,works,137,rate,yes
+512,clock second,select data clock,115000,works,982154,works,88,code,yes,works,81,constant,yes
+513,clock first,data select clock,46700,works,2258593,works,87,check,yes,works,66,constant,yes
+514,clock second,clock select data,64000,works,2238190,works,47,order,yes,works,31,select,yes
+515,pulse 1 5 1 3 stop 1,data,6000,works,122161437,works,142,after,yes,works,145,check,yes
+516,plain,data,400000,works,314493,works,96,lead,yes,works,87,constant,yes
+517,plain,data back,2500,works,60166152,works,89,rate,yes,works,74,check,yes
+518,clock first,back select data clock,39000,works,3824650,works,128,check,yes,works,108,check,yes
+519,clock first,data clock,500000,works,235498,works,49,constant,yes,works,33,constant,yes
+520,clock second,clock data,2000000,works,123488,works,66,order,yes,works,49,check,yes
+521,clock second,select data clock,1050000,works,134864,works,73,check,yes,works,51,check,yes
+522,pulse 3 2 3 3 stop 2,data,2500,works,142851045,works,251,lead,yes,works,235,check,yes
+523,clock first,back data select clock,34300,works,16596002,works,143,constant,yes,works,121,order,yes
+524,manchester fall,data,25500,works,11001012,works,125,code,yes,works,116,after,yes
+525,clock second,data clock select,2500,works,11634177,works,38,code,yes,works,20,constant,yes
+526,pulse 3 3 3 5 stop 2,data,3280,works,182053770,works,64,code,yes,works,96,check,yes
+527,uart 8 stop 1,data,2000000,works,68081,works,116,order,yes,works,100,rate,yes
+528,pulse 2 4 2 5 stop 1,select data,80000,works,9073894,works,107,order,yes,works,73,select,yes
+529,clock first,data clock,14400,works,7938411,works,95,check,yes,works,77,check,yes
+530,biphase 0,data,1600,works,68273594,works,125,parity,yes,works,112,code,yes
+531,plain,data select,4000000,works,97433,works,67,check,yes,works,76,lead,yes
+532,pulse 2 6 5 3,select back data,11200,works,174861643,works,157,after,yes,works,105,constant,yes
+533,clock second,data clock,618000,works,148284,works,76,code,yes,works,52,parity,yes
+534,clock second,data select clock,300000,works,484538,works,98,code,yes,works,80,select,yes
+535,manchester rise,data back,4000,works,102293800,works,145,check,yes,works,133,after,yes
+536,clock second,data clock,2190000,works,70604,works,32,constant,yes,works,20,order,yes
+537,pulse 3 2 3 3 stop 2,data,75000,works,14287059,works,108,check,yes,works,77,order,yes
+538,pulse 2 4 2 6 stop 1,data,3000000,works,239096,works,127,lead,yes,works,129,constant,yes
+539,biphase 1,data,1250,works,109706992,works,150,code,yes,works,141,parity,yes
+540,manchester fall,data,2950,works,49657629,works,86,code,yes,works,75,code,yes
+541,clock first,clock data back,16000,works,35619542,works,133,check,yes,works,111,order,yes
+542,clock second,clock data select,5580,works,32266172,works,70,check,yes,works,50,select,yes
+543,clock second,clock data back select,1500,works,255728152,works,117,constant,yes,works,104,check,yes
+544,pulse 1 3 1 5 stop 2,data,48000,works,7790514,works,80,lead,yes,works,55,lead,yes
+545,flip 0,data,5540,works,14957918,works,30,constant,yes,works,38,constant,yes
+546,clock first,clock data select,800000,works,219852,works,113,order,yes,works,93,check,yes
+547,uart 8 stop 2,data,10600,works,81466247,works,154,after,yes,works,148,check,yes
+548,clock first,clock data select,800000,works,97122,works,57,constant,yes,works,35,code,yes
+549,pulse 3 3 4 2,data,24000,works,13778200,works,92,lead,yes,works,69,lead,yes
+550,uart 5 stop 2,data,50000,works,1627690,works,78,check,yes,works,102,rate,yes
+551,clock first,clock data select,640000,works,212877,works,59,check,yes,works,39,code,yes
+552,clock second,clock back data select,160000,works,402974,works,84,order,yes,works,59,select,yes
+553,clock second,clock data select,480000,works,536159,works,99,code,yes,works,101,check,yes
+554,uart 8 stop 1,data,40000,works,6625468,works,170,order,yes,works,163,parity,yes
+555,biphase 1,data,1200,works,121013724,works,116,check,yes,works,101,check,yes
+556,biphase 1,data back,5000,works,53789209,works,138,order,yes,works,126,check,yes
+557,plain,data,12500,works,16211636,works,96,lead,yes,works,78,rate,yes
+558,manchester fall,back select data,150000,works,595799,works,72,code,yes,works,69,select,yes
+559,flip 0,data,125000,works,4831492,works,133,after,yes,works,123,code,yes
+560,clock second,select data clock,498000,works,161559,works,78,check,yes,works,67,constant,yes
+561,flip 1,select data,1430,works,202521914,works,186,order,yes,works,167,check,yes
+562,pulse 1 1 1 4 stop 1,select data,750000,works,305996,works,107,lead,yes,works,83,check,yes
+563,clock first,data clock,4800,works,67899799,works,112,constant,yes,works,85,constant,yes
+564,clock second,data clock back select,160000,works,1974876,works,69,constant,yes,works,47,constant,yes
+565,clock second,select clock data,50000,works,1330819,works,84,code,yes,works,62,check,yes
+566,pulse 1 2 2 1,data,6000,works,27431919,works,45,code,yes,works,44,code,yes
+567,biphase 0,data back,15000,works,19830847,works,90,constant,yes,works,66,constant,yes
+568,clock first,select back data clock,200000,works,1390872,works,144,check,yes,works,134,order,yes
+569,plain,data back,5000,works,15894821,works,80,rate,yes,works,74,constant,yes
+570,biphase 0,data,318000,works,426377,works,71,parity,yes,works,83,code,yes
+571,pulse 3 4 2 4,data,150000,works,10757403,works,140,code,yes,works,90,constant,yes
+572,clock second,clock select data,200000,works,517886,works,75,check,yes,works,64,check,yes
+573,clock first,data back clock select,261000,works,428498,works,68,check,yes,works,46,code,yes
+574,plain,data back,24000,works,6465885,works,94,check,yes,works,83,check,yes
+575,pulse 2 6 5 3,data,1000000,works,161277,works,51,check,yes,works,43,code,yes
+576,pulse 2 2 2 3 stop 1,data,16000,works,37110196,works,121,code,yes,works,80,code,yes
+577,manchester fall,select data,24000,works,10894710,works,93,lead,yes,works,82,lead,yes
+578,biphase 0,data,400000,works,903001,works,117,constant,yes,works,116,code,yes
+579,clock second,clock select back data,3000000,works,76099,works,108,check,yes,works,102,select,yes
+580,uart 8 stop 1,data,1000000,works,235699,works,76,constant,yes,works,106,rate,yes
+581,manchester fall,data,25000,works,13852185,works,102,after,yes,works,103,order,yes
+582,plain,data,50400,works,2371811,works,64,constant,yes,works,50,lead,yes
+583,uart 5 stop 1,back data,2400,works,91910753,works,167,check,yes,works,166,after,yes
+584,plain,back data,40000,works,1981123,works,77,order,yes,works,63,lead,yes
+585,plain,data,2500,works,44814803,works,51,check,yes,works,59,constant,yes
+586,uart 8 stop 1,data,250000,works,648114,works,88,check,yes,works,94,order,yes
+587,pulse 1 2 2 1 stop 1,data,1600000,works,370726,works,149,lead,yes,works,98,check,yes
+588,flip 1,data,3000,works,88072892,works,148,lead,yes,works,144,after,yes
+589,plain,data,2500,works,93610868,works,103,after,yes,works,91,check,yes
+590,clock first,data clock,16000,works,4905320,works,62,check,yes,works,45,check,yes
+591,clock second,data clock back select,1390,works,85396792,works,87,check,yes,works,61,check,yes
+592,pulse 2 7 2 4 stop 1,data,14700,works,106959238,works,197,lead,yes,works,174,constant,yes
+593,manchester fall,data,1000000,works,147650,works,81,check,yes,works,78,constant,yes
+594,manchester fall,data,4000,works,60190955,works,100,code,yes,works,79,after,yes
+595,uart 7 stop 2,data,921600,works,188830,works,78,rate,yes,works,95,parity,yes
+596,clock second,back select data clock,40000,works,787086,works,57,order,yes,works,44,order,yes
+597,clock first,clock select data,12500,works,5019702,works,53,order,yes,works,33,select,yes
+598,uart 8 stop 2,data back,4800,works,57187256,works,92,after,yes,works,86,order,yes
+599,uart 9 stop 2,select data,30000,works,7646541,works,138,constant,yes,works,124,check,yes
+600,clock second,select data clock,201000,works,684387,works,134,check,yes,works,125,select,yes
+601,uart 9 stop 1,data back,2000000,works,147020,works,81,constant,yes,works,65,check,yes
+602,biphase 0,data,9600,works,13763947,works,168,order,yes,works,172,code,yes
+603,flip 1,data select,6400,works,4813498,works,36,code,yes,works,35,order,yes
+604,clock second,select clock data,12500,works,4783919,works,50,check,yes,works,28,select,yes
+605,clock second,data select clock,44200,works,632795,works,54,code,yes,works,32,select,yes
+606,biphase 0,data,300000,works,613130,works,67,check,yes,works,78,check,yes
+607,uart 8 stop 2,data,230400,works,1860221,works,98,constant,yes,works,120,check,yes
+608,clock first,data clock,250000,works,608209,works,92,code,yes,works,78,check,yes
+609,plain,data,536000,works,327241,works,123,check,yes,works,128,order,yes
+610,pulse 3 2 2 2 stop 2,data back,211000,works,3754378,works,172,check,yes,works,160,after,yes
+611,biphase 1,data,4750,works,11386941,works,34,check,yes,works,43,check,yes
+612,pulse 1 2 1 5 stop 2,data,240000,works,1615802,works,130,code,yes,works,119,check,yes
+613,biphase 1,back data,113000,works,1280752,works,77,code,yes,works,72,lead,yes
+614,plain,data,30000,works,5565174,works,57,order,yes,works,69,rate,yes
+615,plain,back data,96000,works,1872405,works,110,check,yes,works,108,rate,yes
+616,plain,data,64000,works,4620871,works,120,constant,yes,works,113,check,yes
+617,clock second,back clock data select,750000,works,83199,works,76,code,yes,works,63,order,yes
+618,manchester rise,data,1200000,works,93672,works,38,code,yes,works,40,constant,yes
+619,clock second,data back clock select,6000,works,14088614,works,72,order,yes,works,64,check,yes
+620,pulse 3 4 3 2 stop 1,data select,300000,works,2469515,works,158,order,yes,works,144,code,yes
+621,plain,data,57600,works,4775459,works,84,after,yes,works,75,check,yes
+622,biphase 1,select data,15000,works,9904763,works,80,code,yes,works,53,code,yes
+623,clock second,clock data back,150000,works,519054,works,66,code,yes,works,51,order,yes
+624,plain,data,4000,works,12918299,works,29,rate,yes,works,38,lead,yes
+625,pulse 3 2 3 3 stop 1,data,2400,works,373070716,works,409,check,yes,works,406,check,yes
+626,uart 8 stop 1,data,921600,works,291889,works,102,after,yes,works,99,order,yes
+627,pulse 3 2 4 1,data,49200,works,21019764,works,134,code,yes,works,99,check,yes
+628,flip 1,back data,122000,works,1095367,works,127,code,yes,works,120,parity,yes
+629,plain,data back select,4000,works,47439070,works,121,lead,yes,works,107,check,yes
+630,flip 0,data,27000,works,1985919,works,38,code,yes,works,44,code,yes
+631,manchester fall,data select,80000,works,1624778,works,112,check,yes,works,117,check,yes
+632,flip 0,data back,1000,works,267701394,works,101,constant,yes,works,80,code,yes
+633,uart 9 stop 2,data,480000,works,161498,works,40,rate,yes,works,46,order,yes
+634,biphase 0,data back select,44900,works,2414641,works,117,check,yes,works,110,after,yes
+635,uart 8 stop 1,data,230400,works,374318,works,62,constant,yes,works,47,rate,yes
+636,plain,data back,851000,works,141633,works,105,order,yes,works,101,order,yes
+637,pulse 2 2 1 3,data select,3000000,works,225963,works,132,code,yes,works,93,order,yes
+638,pulse 2 2 2 5 stop 1,data,3810,works,87918164,works,164,code,yes,works,160,after,yes
+639,manchester fall,back data,1250000,works,201720,works,69,constant,yes,works,59,order,yes
+640,clock first,data clock select,23900,works,5510288,works,129,parity,yes,works,116,constant,yes
+641,uart 8 stop 1,select data,460800,works,395634,works,64,constant,yes,works,81,order,yes
+642,pulse 1 3 3 1,data,960000,works,531558,works,148,lead,yes,works,131,code,yes
+643,uart 8 stop 1,data,660000,works,286116,works,85,check,yes,works,100,check,yes
+644,uart 8 stop 2,data,1000000,works,404114,works,81,constant,yes,works,110,constant,yes
+645,clock second,clock data,16000,works,6248889,works,74,code,yes,works,66,constant,yes
+646,uart 8 stop 1,data,19200,works,23645660,works,102,after,yes,works,105,rate,yes
+647,clock first,select data clock,2000,works,40813286,works,88,check,yes,works,74,code,yes
+648,clock second,select clock data,3000000,works,89984,works,90,constant,yes,works,70,constant,yes
+649,manchester fall,data,15000,works,17350703,works,95,code,yes,works,79,code,yes
+650,manchester rise,data select,5000,works,13524511,works,67,lead,yes,works,74,check,yes
+651,plain,back data select,4930,works,35787878,works,111,check,yes,works,92,order,yes
+652,uart 7 stop 1,data,2000000,works,137874,works,192,rate,yes,works,206,check,yes
+653,manchester rise,select data,43000,works,4814135,works,91,after,yes,works,78,after,yes
+654,clock second,clock data select,1240,works,76402937,works,128,check,yes,works,113,order,yes
+655,uart 8 stop 2,back data,115200,works,1628684,works,185,check,yes,works,179,constant,yes
+656,pulse 2 3 1 3,data,12500,works,29745463,works,96,lead,yes,works,88,after,yes
+657,manchester fall,data,250000,works,856141,works,116,check,yes,works,104,after,yes
+658,clock second,select back clock data,50000,works,3004997,works,99,code,yes,works,78,select,yes
+659,manchester fall,back data,4000,works,78123391,works,109,after,yes,works,96,order,yes
+660,clock first,data clock,7880,works,15653963,works,69,order,yes,works,49,code,yes
+661,manchester rise,data back,258000,works,632165,works,157,check,yes,works,147,check,yes
+662,uart 6 stop 2,back data,500000,works,475606,works,67,constant,yes,works,59,constant,yes
+663,clock second,clock select data,75000,works,1658401,works,87,check,yes,works,74,select,yes
+664,clock first,back clock data select,3200000,works,49366,works,118,check,yes,works,103,check,yes
+665,clock second,data clock,2500000,works,39082,works,59,constant,yes,works,29,order,yes
+666,clock first,clock data,960000,works,116103,works,73,order,yes,works,57,constant,yes
+667,biphase 1,data,1000000,works,99895,works,38,lead,yes,works,47,order,yes
+668,clock first,select back clock data,600000,works,83590,works,76,check,yes,works,51,check,yes
+669,uart 7 stop 1,data,3000000,works,50864,works,115,rate,yes,works,98,constant,yes
+670,manchester rise,data,157000,works,597271,works,49,check,yes,works,55,check,yes
+671,uart 8 stop 1,data select,3200000,stopped,0,"stopped, too fast, a sample stands 1.6 clocks from a level change and our program needs 2",,,,"stopped, too fast, a sample stands 1.6 clocks from a level change and our program needs 2",,,
+672,pulse 4 3 2 2,data back,250000,works,9613382,works,157,constant,yes,works,159,constant,yes
+673,pulse 3 3 3 5 stop 2,back data,150000,works,5249668,works,86,constant,yes,works,64,order,yes
+674,biphase 0,data,86700,works,3224162,works,79,constant,yes,works,63,order,yes
+675,uart 9 stop 1,data,851000,works,231659,works,105,check,yes,works,104,check,yes
+676,plain,data,2370000,works,72821,works,33,check,yes,works,37,order,yes
+677,uart 8 stop 1,data back,500000,works,195675,works,99,parity,yes,works,89,rate,yes
+678,manchester fall,data,160000,works,837384,works,109,check,yes,works,103,order,yes
+679,manchester rise,data,4690,works,20344629,works,55,code,yes,works,60,lead,yes
+680,manchester fall,data back,250000,works,749228,works,93,lead,yes,works,79,code,yes
+681,clock first,select clock data,1000,works,87141128,works,96,order,yes,works,77,select,yes
+682,uart 8 stop 2,data,55800,works,830316,works,30,constant,yes,works,42,constant,yes
+683,clock first,back clock select data,30000,works,4135852,works,110,check,yes,works,104,check,yes
+684,clock second,clock data,7610,works,42236682,works,87,code,yes,works,86,check,yes
+685,plain,data,957000,works,132203,works,127,check,yes,works,114,lead,yes
+686,clock first,select data clock,636000,works,691152,works,129,code,yes,works,113,select,yes
+687,plain,data back,12100,works,20031555,works,106,after,yes,works,94,constant,yes
+688,uart 7 stop 1,data,38400,works,3989102,works,147,check,yes,works,130,rate,yes
+689,clock second,data select clock,1250000,works,160188,works,129,code,yes,works,124,check,yes
+690,clock second,back data clock select,576000,works,105848,works,72,check,yes,works,55,select,yes
+691,biphase 1,data select back,125000,works,1682449,works,117,order,yes,works,116,check,yes
+692,plain,data,200000,works,193022,works,29,rate,yes,works,36,order,yes
+693,clock first,data clock,1600,works,89258579,works,149,code,yes,works,135,order,yes
+694,pulse 3 6 6 3 stop 3,data select,646000,works,2436848,works,169,code,yes,works,131,constant,yes
+695,clock second,clock data select,1000,works,423841603,works,129,constant,yes,works,104,constant,yes
+696,uart 8 stop 1,back data,921600,works,470060,works,142,check,yes,works,131,constant,yes
+697,manchester rise,data,2500,works,71260368,works,109,order,yes,works,102,check,yes
+698,clock first,clock data,100000,works,1188790,works,53,check,yes,works,33,check,yes
+699,clock second,clock data select,120000,works,1300241,works,98,constant,yes,works,76,select,yes
+700,clock second,data back select clock,243000,works,664525,works,128,order,yes,works,115,check,yes
+701,pulse 2 1 2 2 stop 2,data,6400,works,111643833,works,167,check,yes,works,142,parity,yes
+702,plain,data,250000,works,442315,works,56,check,yes,works,62,rate,yes
+703,clock first,clock back data,1600,works,103765816,works,99,check,yes,works,96,check,yes
+704,clock second,clock data back select,64000,works,6548797,works,114,code,yes,works,86,check,yes
+705,pulse 3 3 5 4,data,782000,works,734063,works,74,code,yes,works,53,order,yes
+706,flip 0,data,60000,works,4274849,works,83,after,yes,works,71,code,yes
+707,manchester fall,data,15000,works,1669292,works,32,order,yes,works,38,code,yes
+708,manchester rise,back data,40000,works,6194937,works,118,check,yes,works,106,check,yes
+709,clock second,clock data,17800,works,8822603,works,114,check,yes,works,101,check,yes
+710,clock second,select data clock,960000,works,174179,works,81,code,yes,works,60,check,yes
+711,biphase 1,back data,3800000,stopped,0,"stopped, too fast, a sample stands 1.6 clocks from a level change and our program needs 2",,,,"stopped, too fast, a sample stands 1.6 clocks from a level change and our program needs 2",,,
+712,uart 7 stop 2,back data,31250,works,14330758,works,135,after,yes,works,142,rate,yes
+713,plain,data,75000,works,1886119,works,84,lead,yes,works,78,check,yes
+714,clock second,data select clock,320000,works,480954,works,109,code,yes,works,107,constant,yes
+715,clock second,select clock data,727000,works,83808,works,47,code,yes,works,27,select,yes
+716,clock first,clock select data,240000,works,143699,works,61,order,yes,works,53,code,yes
+717,clock second,back data clock,12000,works,10700201,works,92,check,yes,works,73,check,yes
+718,clock first,back data clock,10100,works,11525059,works,67,code,yes,works,44,constant,yes
+719,manchester rise,data,5040,works,33969855,works,41,constant,yes,works,55,constant,yes
+720,uart 8 stop 2,data back,40000,works,8682027,works,117,after,yes,works,112,rate,yes
+721,uart 6 stop 1,data back,250000,works,476537,works,137,check,yes,works,117,check,yes
+722,clock first,select clock data,360000,works,159722,works,67,check,yes,works,47,check,yes
+723,clock first,select clock data,240000,works,484523,works,97,code,yes,works,83,check,yes
+724,clock first,select clock data,24000,works,3009301,works,83,check,yes,works,55,parity,yes
+725,manchester rise,data,250000,works,138830,works,32,code,yes,works,36,check,yes
+726,clock first,back clock data select,9330,works,43231725,works,158,check,yes,works,141,check,yes
+727,clock first,select clock data,240000,works,498756,works,64,order,yes,works,44,check,yes
+728,plain,data back,362000,works,499847,works,81,check,yes,works,69,check,yes
+729,plain,data select,2000,works,47277574,works,81,after,yes,works,59,constant,yes
+730,clock first,back clock select data,320000,works,456697,works,113,check,yes,works,99,check,yes
+731,clock first,data back clock,2400000,works,96349,works,69,code,yes,works,45,constant,yes
+732,plain,data,3000000,works,70956,works,45,check,yes,works,49,check,yes
+733,clock first,data back select clock,1700000,works,124486,works,150,order,yes,works,125,select,yes
+734,clock first,back data select clock,200000,works,783281,works,140,check,yes,works,136,check,yes
+735,manchester fall,data,600000,works,213025,works,49,check,yes,works,53,code,yes
+736,manchester rise,data,60000,works,2910392,works,77,parity,yes,works,88,code,yes
+737,uart 5 stop 2,data select back,40000,works,4680070,works,126,check,yes,works,130,check,yes
+738,plain,data,3000000,stopped,293475,works,73,after,yes,"stopped, too fast, our program is 806 clocks behind when an answer is due",,,
+739,flip 0,data,4000,works,27759192,works,110,rate,yes,works,94,order,yes
+740,uart 9 stop 2,data,1500000,works,103819,works,105,check,yes,works,89,check,yes
+741,clock first,data clock select,9600,works,22412377,works,85,check,yes,works,65,check,yes
+742,uart 9 stop 1,back data,200000,works,936380,works,124,check,yes,works,125,after,yes
+743,pulse 1 3 3 1,data,15500,works,25867655,works,164,check,yes,works,143,code,yes
+744,clock first,select back clock data,3000000,stopped,28970,works,135,check,yes,"stopped, too fast, a next bit is due 17 clocks after one before and our program needs 24",,,
+745,uart 8 stop 2,data,38400,works,4993041,works,76,order,yes,works,85,parity,yes
+746,uart 9 stop 1,data select,500000,works,277373,works,129,after,yes,works,118,check,yes
+747,uart 7 stop 1,data select back,500000,works,250526,works,135,rate,yes,works,130,check,yes
+748,uart 9 stop 1,data,1000000,works,194879,works,99,rate,yes,works,110,check,yes
+749,clock first,select clock data,320000,works,433439,works,82,check,yes,works,61,check,yes
+750,clock second,data clock,6000,works,19352075,works,72,code,yes,works,63,constant,yes
+751,clock second,data clock,20000,works,4856833,works,74,code,yes,works,50,constant,yes
+752,pulse 3 2 4 3,data,1600,works,277333256,works,177,code,yes,works,178,parity,yes
+753,clock second,clock select data,2000000,stopped,22980,works,98,order,yes,"stopped, too fast, a next bit is due 25 clocks after one before and our program needs 28",,,
+754,plain,data back,240000,works,478932,works,71,check,yes,works,57,check,yes
+755,biphase 0,data,16000,works,7750200,works,82,check,yes,works,94,parity,yes
+756,plain,back data,160000,works,1049665,works,128,check,yes,works,118,order,yes
+757,flip 0,data,1490,works,158624662,works,167,check,yes,works,155,order,yes
+758,pulse 1 2 2 3,data back,6400,works,44451568,works,166,order,yes,works,139,after,yes
+759,clock first,data clock select,4000,works,10540198,works,57,check,yes,works,39,code,yes
+760,clock first,select data clock,2000,works,68549588,works,92,code,yes,works,73,order,yes
+761,clock second,select data back clock,480000,works,171852,works,105,parity,yes,works,85,select,yes
+762,pulse 4 2 1 5,data,640000,works,737403,works,89,check,yes,works,67,lead,yes
+763,manchester fall,data,100000,works,855810,works,79,code,yes,works,72,order,yes
+764,clock first,select clock data,147000,works,1223906,works,110,order,yes,works,95,order,yes
+765,manchester fall,data,25000,works,2260458,works,33,lead,yes,works,38,check,yes
+766,clock first,data clock select,480000,works,577719,works,94,constant,yes,works,85,check,yes
+767,clock first,data select clock back,1250000,works,109834,works,78,check,yes,works,70,code,yes
+768,clock first,clock data,768000,works,100875,works,85,order,yes,works,72,code,yes
+769,pulse 1 5 1 2 stop 1,data,1870000,works,126772,works,54,code,yes,works,31,order,yes
+770,uart 8 stop 1,data back,250000,works,2658643,works,181,order,yes,works,162,parity,yes
+771,clock first,data back clock select,400000,works,348278,works,96,code,yes,works,69,check,yes
+772,clock second,clock select data back,240000,works,313497,works,85,order,yes,works,77,check,yes
+773,manchester rise,data,2000,works,230657926,works,149,constant,yes,works,148,check,yes
+774,uart 8 stop 2,data,500000,works,278680,works,58,order,yes,works,71,rate,yes
+775,manchester rise,data,15000,works,17697555,works,126,check,yes,works,113,check,yes
+776,pulse 1 2 1 5 stop 2,data,100000,works,2151860,works,65,check,yes,works,45,code,yes
+777,clock second,data clock select,600000,works,318931,works,74,constant,yes,works,49,check,yes
+778,flip 1,data select,500000,works,259649,works,58,code,yes,works,60,code,yes
+779,flip 0,data,9600,works,8621473,works,40,code,yes,works,47,order,yes
+780,biphase 1,data,160000,works,1991843,works,89,after,yes,works,86,after,yes
+781,pulse 3 4 6 1,data,1250000,works,1663120,works,154,constant,yes,works,136,code,yes
+782,clock first,data clock back select,14900,works,8749317,works,117,check,yes,works,104,select,yes
+783,flip 0,data back,2000000,works,166884,works,117,order,yes,works,102,code,yes
+784,biphase 1,back data,3910,works,42170338,works,178,order,yes,works,170,order,yes
+785,clock first,back data select clock,24000,works,4625370,works,77,code,yes,works,67,constant,yes
+786,clock second,data back clock select,32000,works,9097102,works,102,constant,yes,works,95,check,yes
+787,plain,select data,80000,works,2630319,works,98,constant,yes,works,82,check,yes
+788,clock first,select data clock,14600,works,6890105,works,91,check,yes,works,81,check,yes
+789,uart 8 stop 1,data,921600,works,273210,works,168,check,yes,works,161,check,yes
+790,uart 8 stop 2,back data,50000,works,2655618,works,74,after,yes,works,55,rate,yes
+791,uart 8 stop 1,data back,640000,works,1237376,works,128,after,yes,works,117,rate,yes
+792,clock first,data back clock select,4000,works,52291843,works,123,check,yes,works,99,check,yes
+793,pulse 4 4 1 6,data,12500,works,72702492,works,203,check,yes,works,192,check,yes
+794,plain,select data,150000,works,1237551,works,132,check,yes,works,129,order,yes
+795,manchester fall,select data,150000,works,669101,works,61,constant,yes,works,64,check,yes
+796,uart 8 stop 2,data,48000,works,3231448,works,100,rate,yes,works,107,after,yes
+797,flip 1,data select back,10000,works,12624694,works,163,code,yes,works,149,code,yes
+798,clock second,clock data,1200000,works,131138,works,113,check,yes,works,92,constant,yes
+799,pulse 3 5 3 4 stop 1,data,100000,works,3270014,works,70,code,yes,works,45,constant,yes
+800,uart 7 stop 1,data,230400,works,432613,works,97,check,yes,works,82,check,yes
+801,uart 8 stop 2,back data,500000,works,390516,works,72,after,yes,works,64,order,yes
+802,plain,data,480000,works,158766,works,29,lead,yes,works,33,lead,yes
+803,clock second,clock data select,2400000,works,73132,works,46,order,yes,works,30,order,yes
+804,pulse 3 2 3 5 stop 2,data,750000,works,641990,works,87,check,yes,works,62,order,yes
+805,pulse 3 2 6 2,data,300000,works,4750933,works,213,order,yes,works,174,check,yes
+806,uart 8 stop 1,data select,9600,works,23748926,works,171,rate,yes,works,157,order,yes
+807,pulse 2 5 4 2,data,3200000,works,276242,works,217,check,yes,works,227,code,yes
+808,uart 8 stop 1,select data back,250000,works,1592069,works,165,constant,yes,works,163,constant,yes
+809,manchester fall,data,230000,works,395059,works,24,constant,yes,works,29,code,yes
+810,biphase 1,back data,2400,works,27180887,works,62,code,yes,works,42,after,yes
+811,uart 9 stop 1,select data,60000,works,1615104,works,80,check,yes,works,90,check,yes
+812,clock first,clock select data,7500,works,8665516,works,75,code,yes,works,55,constant,yes
+813,biphase 1,data,47600,works,3848621,works,102,code,yes,works,99,order,yes
+814,clock second,select clock data,1600,works,60375689,works,98,code,yes,works,77,constant,yes
+815,pulse 3 2 6 1,data,48700,works,6806525,works,67,parity,yes,works,58,code,yes
+816,manchester rise,data,320000,works,466605,works,123,code,yes,works,120,lead,yes
+817,uart 8 stop 2,data,1200,works,244807010,works,181,constant,yes,works,154,order,yes
+818,biphase 1,data,2500,works,30134868,works,40,code,yes,works,55,check,yes
+819,clock second,data back clock,1000000,works,137212,works,104,order,yes,works,91,check,yes
+820,biphase 1,data back,3210,works,51883377,works,119,check,yes,works,100,check,yes
+821,clock first,back data select clock,80000,works,3546108,works,109,check,yes,works,86,order,yes
+822,plain,data,6400,works,70731734,works,100,after,yes,works,90,constant,yes
+823,uart 5 stop 1,data,19200,works,5936599,works,178,parity,yes,works,161,check,yes
+824,clock second,select data clock,4480,works,49204087,works,97,check,yes,works,71,check,yes
+825,pulse 3 3 3 4 stop 1,data,1000000,works,914095,works,158,after,yes,works,160,check,yes
+826,uart 9 stop 1,data,230400,works,560061,works,65,order,yes,works,75,constant,yes
+827,manchester rise,data,2930,works,36294950,works,72,check,yes,works,76,order,yes
+828,clock second,select clock data,750000,works,106643,works,43,code,yes,works,26,order,yes
+829,clock first,data select clock,11200,works,19514735,works,91,code,yes,works,77,code,yes
+830,pulse 1 4 1 7 stop 1,data select,1630,works,642461197,works,286,check,yes,works,289,lead,yes
+831,flip 1,back data,150000,works,1174138,works,86,order,yes,works,72,constant,yes
+832,uart 8 stop 2,back data,9600,works,49406970,works,142,order,yes,works,122,rate,yes
+833,pulse 3 3 3 5 stop 2,data,1600000,works,230549,works,70,order,yes,works,45,lead,yes
+834,flip 0,select data,120000,works,4275538,works,125,check,yes,works,116,constant,yes
+835,clock first,back clock select data,160000,works,1540801,works,97,order,yes,works,78,select,yes
+836,uart 5 stop 2,data,921600,works,154985,works,139,rate,yes,works,120,after,yes
+837,plain,data,1500,works,144669859,works,121,order,yes,works,112,check,yes
+838,clock second,select data back clock,12000,works,5527738,works,112,check,yes,works,94,order,yes
+839,biphase 0,data back,1000000,works,274339,works,107,check,yes,works,98,code,yes
+840,clock second,clock back data select,19600,works,25001555,works,147,constant,yes,works,125,constant,yes
+841,pulse 6 1 3 4 stop 3,data,1200000,works,3487120,works,131,after,yes,works,108,lead,yes
+842,clock first,data select clock back,20000,works,3720099,works,80,code,yes,works,62,check,yes
+843,clock second,back clock data,12500,works,17162277,works,110,code,yes,works,97,constant,yes
+844,clock second,data back select clock,15700,works,7808573,works,100,parity,yes,works,76,constant,yes
+845,manchester fall,back data,300000,works,737666,works,90,code,yes,works,85,check,yes
+846,uart 9 stop 2,data,1000,works,332410602,works,80,rate,yes,works,142,rate,yes
+847,uart 8 stop 1,data,1540,works,63778968,works,66,check,yes,works,105,order,yes
+848,plain,data,300000,works,339615,works,84,check,yes,works,73,after,yes
+849,uart 9 stop 1,data back,180000,works,672179,works,88,check,yes,works,86,check,yes
+850,clock first,clock data,633000,works,53922,works,62,code,yes,works,38,code,yes
+851,flip 0,data back,300000,works,651091,works,95,check,yes,works,83,check,yes
+852,clock first,clock select back data,1560,works,149147273,works,159,code,yes,works,155,parity,yes
+853,flip 1,data,2570,works,23017220,works,69,code,yes,works,76,parity,yes
+854,flip 0,data select,1200000,works,103005,works,61,check,yes,works,65,check,yes
+855,clock first,data clock select,48000,works,956670,works,62,code,yes,works,43,constant,yes
+856,clock first,select data back clock,2400000,stopped,243186,works,82,code,yes,"stopped, too fast, a next bit is due 21 clocks after one before and our program needs 59",,,
+857,clock second,select clock data,2540,works,33462873,works,92,code,yes,works,75,order,yes
+858,manchester fall,data,480000,works,357601,works,100,code,yes,works,97,constant,yes
+859,pulse 3 3 3 6 stop 2,data,2980000,works,205810,works,143,code,yes,works,126,check,yes
+860,manchester rise,data,160000,works,810893,works,123,lead,yes,works,113,after,yes
+861,plain,data,1200000,works,134127,works,79,rate,yes,works,85,check,yes
+862,biphase 1,data,1540,works,42800710,works,86,code,yes,works,73,code,yes
+863,plain,data,266000,works,949973,works,75,constant,yes,works,68,after,yes
+864,pulse 1 4 1 5 stop 2,data back,2400000,works,190329,works,92,constant,yes,works,63,check,yes
+865,biphase 0,back data,80000,works,3129366,works,107,lead,yes,works,106,after,yes
+866,manchester rise,select data,1000000,works,149450,works,114,after,yes,works,109,select,yes
+867,clock second,data clock back,3450000,stopped,29088,works,137,parity,yes,"stopped, too fast, a next bit is due 14 clocks after one before and our program needs 93",,,
+868,clock first,clock select data back,32000,works,7637121,works,105,check,yes,works,98,order,yes
+869,clock second,clock select back data,1230000,works,70511,works,73,order,yes,works,46,select,yes
+870,clock first,select clock data,96000,works,1609417,works,105,code,yes,works,87,parity,yes
+871,clock first,back data select clock,9600,works,5209007,works,76,order,yes,works,55,check,yes
+872,manchester fall,data,1430000,works,113349,works,84,code,yes,works,74,lead,yes
+873,uart 7 stop 1,data,500000,works,236486,works,92,check,yes,works,108,check,yes
+874,manchester rise,data,1200000,works,232466,works,103,code,yes,works,92,check,yes
+875,uart 8 stop 1,data select,1500000,works,236002,works,188,parity,yes,works,196,rate,yes
+876,pulse 3 4 6 1,data,1020000,works,1126595,works,138,code,yes,works,119,constant,yes
+877,clock second,select data clock,1200,works,119126033,works,82,code,yes,works,56,constant,yes
+878,pulse 2 5 4 2 stop 2,data,24000,works,43446635,works,95,order,yes,works,63,lead,yes
+879,flip 0,data,3200,works,38010963,works,61,lead,yes,works,71,code,yes
+880,uart 5 stop 1,data,4800,works,11465134,works,48,rate,yes,works,63,order,yes
+881,clock second,data select clock,24000,works,6244385,works,65,code,yes,works,42,check,yes
+882,flip 0,data,40000,works,3445413,works,50,code,yes,works,58,check,yes
+883,clock second,clock data,96000,works,1686505,works,121,code,yes,works,109,check,yes
+884,clock second,select clock data,80000,works,765270,works,58,check,yes,works,40,check,yes
+885,plain,select data,7200,works,24803562,works,92,check,yes,works,96,select,yes
+886,pulse 3 3 5 3,back data,1600,works,1164475690,works,200,constant,yes,works,253,check,yes
+887,uart 9 stop 1,select back data,81800,works,3220008,works,148,constant,yes,works,147,check,yes
+888,uart 8 stop 1,data,1000,works,92375638,works,37,constant,yes,works,55,constant,yes
+889,uart 8 stop 1,data,115200,works,1873218,works,133,order,yes,works,124,after,yes
+890,plain,data,320000,works,1137825,works,82,after,yes,works,73,rate,yes
+891,pulse 3 4 3 7 stop 2,data back,80000,works,47652402,works,173,after,yes,works,163,code,yes
+892,clock second,clock back select data,3000,works,38967884,works,101,code,yes,works,89,check,yes
+893,plain,data,600000,works,172803,works,56,lead,yes,works,60,lead,yes
+894,uart 8 stop 1,data,19200,works,28764449,works,141,rate,yes,works,136,check,yes
+895,uart 7 stop 1,data,38400,works,2615965,works,87,check,yes,works,70,constant,yes
+896,uart 6 stop 1,data,3000000,works,86024,works,139,order,yes,works,134,parity,yes
+897,manchester fall,data back,1200,works,67283096,works,84,lead,yes,works,77,lead,yes
+898,pulse 2 4 4 1 stop 2,data back,2460,works,419974959,works,274,order,yes,works,257,after,yes
+899,clock first,clock data select back,120000,works,1138811,works,103,check,yes,works,90,constant,yes
+900,biphase 1,data,78000,works,1276052,works,59,constant,yes,works,66,check,yes
+901,plain,data,2900000,stopped,0,"stopped, too fast, a level of 1448.28 clocks lasts 1470 on our chip, which counts whole ones, and may be off by 3.52",,,,"stopped, too fast, a level of 1448.28 clocks lasts 1470 on our chip, which counts whole ones, and may be off by 3.52",,,
+902,clock first,select clock data,12000,works,2576595,works,47,order,yes,works,28,code,yes
+903,manchester rise,data select,3000000,stopped,0,"stopped, too fast, a next bit is due 10 clocks after one before and our program needs 11",,,,"stopped, too fast, our program is 393 clocks behind when an answer is due",,,
+904,pulse 3 2 3 5 stop 2,data,96000,works,4949581,works,97,order,yes,works,102,after,yes
+905,clock first,clock data select back,67300,works,1557606,works,71,code,yes,works,53,constant,yes
+906,flip 0,data,3000000,works,67546,works,108,lead,yes,works,98,code,yes
+907,uart 8 stop 1,data back,2020,works,425619104,works,194,after,yes,works,186,after,yes
+908,manchester rise,data,1000,works,137435645,works,130,check,yes,works,120,check,yes
+909,manchester rise,data select,75000,works,1980932,works,117,constant,yes,works,113,check,yes
+910,pulse 3 2 3 5 stop 2,data,8000,works,182907780,works,238,check,yes,works,168,lead,yes
+911,plain,data,16000,works,3609621,works,33,order,yes,works,36,check,yes
+912,pulse 1 3 3 2,back data,4000,works,272385548,works,201,order,yes,works,186,after,yes
+913,clock second,clock data select,1600000,works,92359,works,48,code,yes,works,31,check,yes
+914,plain,data,16000,works,4727107,works,27,lead,yes,works,32,order,yes
+915,biphase 0,data back,1500,works,63532093,works,88,code,yes,works,72,order,yes
+916,clock second,data select clock,800000,works,752697,works,98,constant,yes,works,76,parity,yes
+917,clock second,data select clock,800000,works,151132,works,58,code,yes,works,40,check,yes
+918,pulse 3 1 3 3 stop 2,back data,1010000,works,363515,works,152,code,yes,works,143,order,yes
+919,uart 8 stop 1,data back,4800,works,64102432,works,199,after,yes,works,182,parity,yes
+920,biphase 0,data back,99500,works,5288039,works,179,lead,yes,works,175,check,yes
+921,plain,data back,800000,works,478116,works,74,after,yes,works,64,after,yes
+922,uart 8 stop 2,data,14000,works,9558435,works,97,order,yes,works,94,order,yes
+923,pulse 6 2 3 1 stop 3,data select,64000,works,7387879,works,132,constant,yes,works,113,select,yes
+924,flip 1,data,3000000,works,72096,works,56,rate,yes,works,61,order,yes
+925,biphase 0,data,603000,works,278118,works,70,constant,yes,works,54,code,yes
+926,manchester fall,back data,5000,works,30166055,works,89,check,yes,works,70,after,yes
+927,biphase 0,data,1250000,works,75702,works,58,code,yes,works,68,order,yes
+928,clock second,data clock,16000,works,3443318,works,53,order,yes,works,32,check,yes
+929,pulse 2 2 3 2,data,49300,works,23950933,works,151,code,yes,works,105,check,yes
+930,manchester fall,data,1750000,works,67739,works,87,lead,yes,works,79,check,yes
+931,clock second,select data clock,12500,works,39533990,works,96,constant,yes,works,76,check,yes
+932,uart 8 stop 2,data,57600,works,12661711,works,174,check,yes,works,164,check,yes
+933,biphase 0,data back,1500000,works,71832,works,114,parity,yes,works,103,order,yes
+934,uart 8 stop 2,data back,123000,works,6431675,works,162,after,yes,works,154,order,yes
+935,clock second,data back clock select,400000,works,500777,works,102,parity,yes,works,93,parity,yes
+936,uart 6 stop 2,data,1000000,works,105321,works,54,check,yes,works,62,rate,yes
+937,uart 9 stop 2,data,3000000,stopped,65680,works,132,check,yes,"stopped, too fast, our program is 276 clocks behind when an answer is due",,,
+938,clock second,data back clock select,4800,works,51974395,works,148,code,yes,works,135,order,yes
+939,uart 8 stop 1,select data,172000,works,1081414,works,63,check,yes,works,90,check,yes
+940,clock second,clock data,24000,works,3620171,works,72,code,yes,works,47,order,yes
+941,plain,data,1500000,stopped,621213,works,124,after,yes,"stopped, too fast, our program is 2373 clocks behind when an answer is due",,,
+942,plain,data,5000,works,11125680,works,36,order,yes,works,42,rate,yes
+943,pulse 3 2 3 4 stop 1,data,3200,works,31666088,works,65,check,yes,works,94,code,yes
+944,plain,data back,621000,works,242906,works,124,order,yes,works,116,lead,yes
+945,clock first,clock data,20000,works,14539815,works,117,constant,yes,works,84,check,yes
+946,uart 8 stop 1,data select,9600,works,12162494,works,63,check,yes,works,81,select,yes
+947,clock first,data select clock,65000,works,2123851,works,92,code,yes,works,64,check,yes
+948,manchester rise,data,120000,works,577621,works,40,order,yes,works,50,code,yes
+949,clock first,data back clock,400000,works,347048,works,93,code,yes,works,91,check,yes
+950,clock first,clock data select,1600,works,103909537,works,80,code,yes,works,66,select,yes
+951,biphase 1,data,33900,works,2902075,works,57,constant,yes,works,65,check,yes
+952,uart 8 stop 1,back data,2830,works,129614470,works,175,check,yes,works,182,check,yes
+953,clock second,data back clock,800000,works,209806,works,154,code,yes,works,142,constant,yes
+954,clock second,select clock data,20000,works,17241767,works,114,code,yes,works,89,check,yes
+955,manchester rise,data select,1840,works,110541428,works,138,constant,yes,works,120,code,yes
+956,clock first,data clock back,39900,works,2365192,works,83,code,yes,works,53,constant,yes
+957,plain,data back,480000,works,320172,works,166,lead,yes,works,161,after,yes
+958,manchester rise,data,2500,works,146750695,works,117,after,yes,works,105,order,yes
+959,uart 9 stop 1,data,2400,works,179030619,works,106,after,yes,works,101,check,yes
+960,biphase 1,back select data,2400000,stopped,37941,works,97,after,yes,"stopped, too fast, our program is 308 clocks behind when an answer is due",,,
+961,manchester fall,data,2400000,stopped,35272,works,75,code,yes,"stopped, too fast, our program is 313 clocks behind when an answer is due",,,
+962,flip 0,data,240000,works,929014,works,111,lead,yes,works,112,check,yes
+963,clock first,select clock data,32000,works,11243069,works,96,constant,yes,works,77,code,yes
+964,biphase 0,data,16000,works,8501161,works,69,check,yes,works,83,constant,yes
+965,clock first,data select clock,250000,works,817175,works,99,check,yes,works,80,check,yes
+966,plain,data,320000,works,658246,works,46,lead,yes,works,53,check,yes
+967,uart 8 stop 1,data,921600,works,149600,works,72,parity,yes,works,88,constant,yes
+968,uart 8 stop 2,data,32000,works,8437535,works,211,check,yes,works,194,check,yes
+969,plain,data select,9600,works,8529905,works,82,order,yes,works,61,check,yes
+970,manchester fall,data,3200,works,54578192,works,118,check,yes,works,106,check,yes
+971,plain,data,40000,works,795936,works,36,lead,yes,works,39,rate,yes
+972,plain,data,1250000,works,102264,works,106,check,yes,works,106,rate,yes
+973,pulse 1 1 1 4 stop 2,data back,40000,works,20550079,works,170,lead,yes,works,156,after,yes
+974,uart 8 stop 1,data,250000,works,1149024,works,97,after,yes,works,86,rate,yes
+975,manchester rise,data,400000,works,517328,works,109,lead,yes,works,104,parity,yes
+976,pulse 4 2 3 3,data,16000,works,41102236,works,132,code,yes,works,137,check,yes
+977,pulse 2 4 2 6 stop 1,data,1600000,works,967448,works,170,lead,yes,works,169,code,yes
+978,flip 1,data,25000,works,7032298,works,118,check,yes,works,120,order,yes
+979,plain,data,75000,works,2239963,works,93,lead,yes,works,87,constant,yes
+980,uart 8 stop 1,data,38400,works,6262700,works,121,parity,yes,works,96,after,yes
+981,manchester fall,data,60000,works,5635190,works,84,after,yes,works,76,order,yes
+982,clock second,clock back data select,750000,works,795178,works,97,constant,yes,works,79,check,yes
+983,uart 9 stop 2,data,38400,works,7664587,works,122,constant,yes,works,120,rate,yes
+984,uart 8 stop 2,data,31250,works,10639521,works,113,order,yes,works,99,rate,yes
+985,clock second,select clock data,368000,works,334967,works,87,code,yes,works,61,order,yes
+986,manchester rise,data back,16000,works,13681137,works,78,constant,yes,works,60,check,yes
+987,biphase 0,data,40000,works,10048327,works,140,order,yes,works,145,check,yes
+988,uart 8 stop 1,data,2810000,stopped,0,"stopped, too fast, a level of 192.17 clocks lasts 189 on our chip, which counts whole ones, and may be off by 3.10",,,,"stopped, too fast, a level of 192.17 clocks lasts 189 on our chip, which counts whole ones, and may be off by 3.10",,,
+989,pulse 2 3 2 6 stop 2,data,4000000,works,283616,works,118,constant,yes,works,90,lead,yes
+990,pulse 1 4 2 1,data,15200,works,48030779,works,187,lead,yes,works,159,parity,yes
+991,pulse 3 2 3 4 stop 2,select data,20000,works,26016459,works,128,check,yes,works,100,order,yes
+992,uart 8 stop 1,data,4800,works,39639971,works,170,rate,yes,works,145,rate,yes
+993,pulse 3 4 4 2,data,3000,works,94923883,works,62,check,yes,works,76,check,yes
+994,manchester rise,data back,10000,works,60937490,works,95,constant,yes,works,83,after,yes
+995,uart 9 stop 1,data,3710000,stopped,0,"stopped, too fast, a sample stands 1.4 clocks from a level change and our program needs 2",,,,"stopped, too fast, a sample stands 1.4 clocks from a level change and our program needs 2",,,
+996,flip 1,data,2000000,works,64366,works,84,order,yes,works,68,order,yes
+997,uart 7 stop 1,data,176000,works,787313,works,61,rate,yes,works,82,check,yes
+998,manchester rise,data select,122000,works,1045889,works,91,code,yes,works,97,code,yes
+999,manchester rise,data,250000,works,322674,works,69,code,yes,works,61,code,yes
