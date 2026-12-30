@@ -21,18 +21,23 @@ export const named = (bit) => Object.entries(PINS).map(([kind, [first, count]]) 
 // each wire rests high and a low level wins, a last word says otherwise
 //   low    rests low, and a high level wins
 //   not    a ui pin hears its opposite
-//   light  an infrared receiver stands before a ui pin and is low while light flickers
+//   light  an infrared receiver stands before a ui pin and is low while light flickers, light60 for 60 clocks after a flash
 //   uo0    rests high only while this pin of either chip is high, as a pull up which a chip turns on
+//   +uo1   a driver with an enable pin, which drives only while uo1 of its own chip is high, or low with -uo1
 export function nets(text) {
   let all = [];
   for (const part of (text.trim() || BY_NAME).split(",")) {
     const words = part.trim().split(/\s+/), name = PIN.test(words[0]) ? "" : words.shift(), [a, b, how = "", more] = words;
     if (!b || more) throw new AsmError(`Wires cannot take ${part.trim() || "an empty place"}. Write a pin of chip A, then one of chip B, such as uo0 ui0.`);
-    const ends = [pin(a), ALL + pin(b)], pull = ["", "low", "not", "light"].includes(how) ? null : pin(how) - 8;
-    if (pull !== null && (pull < 0 || pull > 5)) throw new AsmError(`Wires cannot take ${how}. Only uo0 to uo5 can turn on a pull up.`);
+    const ends = [pin(a), ALL + pin(b)], [, hold] = /^light(\d*)$/.exec(how) ?? [], [, on, enable] = /^([+-])(.+)$/.exec(how) ?? [];
+    const pull = ["", "low", "not"].includes(how) || hold !== undefined || on ? null : pin(how) - 8, gate = on ? pin(enable) - 8 : null;
+    if ([pull, gate].some((n) => n !== null && (n < 0 || n > 5))) throw new AsmError(`Wires cannot take ${how}. Only uo0 to uo5 can turn on a pull up or a driver.`);
     const old = all.filter((net) => net.pins.some((p) => ends.includes(p))); // a pin joins all its wires to one
     all = all.filter((net) => !old.includes(net));
-    all.push({ name: old.find((net) => net.name)?.name ?? name, pins: [...new Set([...old.flatMap((net) => net.pins), ...ends])], how: how || (old[0]?.how ?? ""), pull: pull ?? old[0]?.pull ?? null, until: 0 });
+    all.push({
+      name: old.find((net) => net.name)?.name ?? name, pins: [...new Set([...old.flatMap((net) => net.pins), ...ends])],
+      how: how || (old[0]?.how ?? ""), pull: pull ?? old[0]?.pull ?? null, gate: gate ?? old[0]?.gate ?? null, hold: Number(hold) || (old[0]?.hold ?? GLOW), until: 0,
+    });
   }
   return all;
 }
@@ -149,13 +154,14 @@ class Bench {
       if (!this.got[chip].runs) return null; // a new chip holds uo pins high, which could be light, so it joins once its program runs
       return n >= 14 || n < 8 && !(out >> 16 + n & 1) ? null : out >> (n < 8 ? 8 + n : n - 8) & 1;
     };
+    const enabled = (net, p) => net.gate === null || drives((p < ALL ? 0 : ALL) + 8 + net.gate) === Number(net.how[0] === "+");
     this.due = Infinity;
     for (const net of this.nets) {
-      const all = net.pins.map(drives), wins = net.how === "low" ? 1 : 0;
+      const all = net.pins.map((p) => (enabled(net, p) ? drives(p) : null)), light = net.how.startsWith("light"), wins = Number(light || net.how === "low");
       const rest = net.pull === null ? 1 - wins : Number(outs.some((out) => out >> net.pull & 1));
       let level = all.includes(wins) ? wins : all.includes(1 - wins) ? 1 - wins : rest;
-      if (net.how === "light") {
-        if (level) net.until = this.clock + GLOW;
+      if (light) {
+        if (level) net.until = this.clock + net.hold;
         level = Number(this.clock >= net.until);
         if (!level) this.due = Math.min(this.due, net.until);
       }
