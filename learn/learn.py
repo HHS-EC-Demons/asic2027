@@ -30,6 +30,7 @@ from wires import Roles                 # noqa: E402
 
 
 MOST = 7                                # bits our chip counts in front of a stuffed one
+ENOUGH = 400                            # exchanges which tell all rules
 
 
 def with_clock(roles):
@@ -205,7 +206,7 @@ class Try:
         self.read, self.fill = read, fill
         self.pairs = pairs = [(q, a) for q, a in pairs if read(q) and (a is None or read(a))]
         self.stuff = stuff              # how many bits, of both kinds, and which count
-        self.asks, self.says = [[read(f) for f in s] for s in sides(pairs)]     # frames as `Loose`
+        self.asks, self.says = [[read(f) for f in s] for s in sides(pairs[:ENOUGH])]    # frames as `Loose`
 
     def rows(self, low):
         for got, keep in lengths(self.asks, self.says, low, self.fill) if self.asks else ():
@@ -397,7 +398,7 @@ def twice(one, other, level):
 def ranked(roles, ways):
     """all ways with what each of them explains, best first, and a reason if there is none"""
     got, why = [], None
-    tries = [(way, low, *rows, told(way, rows[2]), way.order + n / 4)
+    tries = [(way, low, *rows, told(way, rows[2] + way.pairs[ENOUGH:]), way.order + n / 4)
              for way in ways for low in (False, True) for n, rows in enumerate(way.rows(low))]
     most = max((t[-2] for t in tries), default=0)
     if tries:
