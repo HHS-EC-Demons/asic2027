@@ -194,6 +194,17 @@ def sides(pairs):
     return [q for q, _ in pairs], [a for _, a in pairs if a]
 
 
+def told(way, pairs):
+    """level changes which a reading explains, a frame as long as a request and its answer is both of these with no clear pause"""
+    asks, says = sides(pairs)
+    out = moves(asks + says)
+    qs, cs = [f.units for f in asks], [f.units for f in says]
+    if says and max(qs) - min(qs) < 9 > max(cs) - min(cs):
+        used = {id(f) for f in asks + says}
+        out += moves(f for f in way.frames if id(f) not in used and min(qs) + min(cs) <= f.units <= max(qs) + max(cs) + 16)
+    return out
+
+
 def headed(pairs, rows):
     """keeps exchanges which start like most others do, `rows` holds bits of each frame, returns these bits too"""
     head = levels.common(rows)
