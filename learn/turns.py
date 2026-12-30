@@ -228,7 +228,7 @@ class Numbers:
         say = bit * pace(says) if says else ask
         self.rate = round(2 * CLK / (ask + say))
         apart = abs(ask - say) / (ask + say) * 100 + 0.05
-        self.error, self.least = max(0.1, apart if says else 1.05), max(0.1, apart - 0.04)      # in percent, and as little as we heard
+        self.error, self.least = max(0.1, apart if says else 1.05), max(0.1, apart - 0.05)      # in percent, and as little as we heard
         ends = {id(q): (a or q).end for q, a in pairs}
         starts = {id(q): q.start for q, _ in pairs}
         self.select = []
@@ -257,7 +257,7 @@ class Numbers:
             low, high = min(waits), max(waits)
             if high - low < 0.5:        # nobody hits a place so well with a clock of its own
                 raise Unknown("an answer always comes after one time")
-            more = (high - low) * 6 / len(waits) + 0.4
+            more = (high - low) * 10 / len(waits) + 0.4
             self.first, self.last = int(low + 0.25), int(high + 0.8)
             self.soon = min(max(int(low > 0.7), int(low - more)), self.first)
             self.late = int(high + more) + 1
