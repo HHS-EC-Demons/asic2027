@@ -5,6 +5,7 @@ on:
   push:
     branches: [turned]
     paths:
+      - programs/nine.s
       - signals/slow.py
       - .github/workflows/slow.yaml
   workflow_dispatch:
