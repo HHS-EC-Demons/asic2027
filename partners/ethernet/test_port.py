@@ -20,7 +20,7 @@ class Port:
     """a driver for their port, heard holds bytes of each frame behind its start mark"""
 
     def __init__(self, dut):
-        self.dut, self.heard = dut, []
+        self.dut, self.heard, self.pieces = dut, [], 0
 
     async def start(self, off=0, flip=0):
         """100 MHz with a period longer by so many ps, and perhaps with both of its wires for hearing swapped"""
@@ -42,7 +42,10 @@ class Port:
                     frame.append(int(d.got.value))
                 else:
                     assert frame[:2] == [0x55, 0xD5]
-                    self.heard.append(frame[2:])
+                    if len(frame) < 2 + 64:         # a network card drops these, a crash leaves some
+                        self.pieces += 1
+                    else:
+                        self.heard.append(frame[2:])
                     frame = []
                 await FallingEdge(d.other_clk)
 
@@ -93,7 +96,7 @@ async def we_answer_arp_and_ping(dut, off, flip):
     # a ping for another address stays without an answer
     await port.send(ping.echo(8, FAR_MAC, FAR_IP, FAR_MAC, IP, [1, 2, 3]))
     await Timer(200, "us")
-    assert not port.heard and int(dut.crashes.value) == 0 and int(dut.turned.value) == flip
+    assert not port.heard and not port.pieces and int(dut.crashes.value) == 0 and int(dut.turned.value) == flip
     assert int(dut.link.value) == 1 and (await c.status())["late"] == 0
     dut._log.info("PORT heard 1 answer to arp and 4 to ping")
 
@@ -109,7 +112,7 @@ async def our_pulses_keep_a_link(dut, pulses):
     await c.go(prog.labels["send"])
     await Timer(6 * pulses, "ms")
     assert int(dut.link.value) == (pulses == 1)
-    assert not port.heard
+    assert not port.heard and not port.pieces
 
 
 @cocotb.test(timeout_time=40, timeout_unit="ms")
@@ -132,4 +135,4 @@ async def both_send_at_once(dut):
         assert now == [crashes, 0] and not port.heard
         before = crashes
     assert before > 0 and (await c.status())["late"] == 0
-    dut._log.info(f"PORT and our chip saw {before} crashes, and all {i + 1} frames of both arrived")
+    dut._log.info(f"PORT and our chip saw {before} crashes, and all {i + 1} frames of both arrived beside {port.pieces} pieces")
