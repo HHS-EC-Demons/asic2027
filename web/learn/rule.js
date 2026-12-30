@@ -248,3 +248,77 @@ export function* unparity(rows, each, base, values, odd, tail, low, most = 1, so
     yield side;
   }
 }
+
+// ---- what an answer holds ----
+// bits of an answer which come from bits of a request
+class Link {
+  constructor(to, at, bits, kind, add) {
+    Object.assign(this, { to, at, bits, kind, add }); // first place in an answer and in a request, then xor or sum, and with what
+    [this.two, this.spare] = [false, 0]; // may this be two numbers, and how many bits at its high end are copies
+  }
+}
+
+const text = (list) => list.map(Number).join("");
+
+// copies in a head of an answer, returns these and places nobody explains
+export function links(ask, say) {
+  const n = ask.rows.length, every = full(n), qs = columns(ask.rows, ask.head), cs = columns(say.rows, say.head), where = new Map();
+  const put = (c, j) => (where.has(c) ? where.get(c).push(j) : where.set(c, [j]));
+  const known = stills(qs, n), quiet = stills(cs, n);
+  qs.forEach((c, j) => known[j] || [c, c ^ every].forEach((x) => put(x, j)));
+  const froms = cs.map((c, i) => (quiet[i] ? [] : where.get(c) ?? []));
+  let out = [];
+  for (let i = 0; i < cs.length;) {
+    let most = 0, src = null;
+    for (const j of froms[i]) {
+      let k = 1;
+      while (i + k < cs.length && froms[i + k].includes(j + k)) k++;
+      if (k > most) [most, src] = [k, j];
+    }
+    if (most) out.push(new Link(i, src, most, "xor", text(range(0, most).map((k) => cs[i + k] !== qs[src + k]))));
+    i += max(most, 1);
+  }
+  const dark = range(0, cs.length).filter((i) => !quiet[i] && !froms[i].length), alive = moving(ask);
+  for (let i = 1; i < out.length; i++) { // a copied bit in between never changed by chance
+    const x = out[i - 1], y = out[i], a = x.to + x.bits, b = y.to, by = x.at - x.to;
+    if (y.at - y.to === by && a < b && quiet.slice(a, b).every(Boolean) && alive.slice(a + by, b + by).every(Boolean)) {
+      y.add = x.add + text(range(a, b).map((i) => cs[i] !== qs[i + by])) + y.add;
+      [y.at, y.to, y.bits, x.bits] = [x.at, x.to, y.to + y.bits - x.to, 0];
+    }
+  }
+  out = out.filter((x) => x.bits);
+  if (sum(out.map((k) => k.bits * (n - 1) - log2(2 * qs.length))) < -12) throw new Unknown(ORPHAN); // few frames, so many bits go with others by chance
+  if (ask.may && say.may) {
+    for (const k of out) { // a parity bit tells where fields end, so constant bits next to a copy belong to it
+      const x = k.to - max(...[...say.may].filter((p) => p <= k.to)), end = k.to + k.bits, ends = [...say.may].filter((p) => p >= end);
+      const y = ends.length ? min(...ends) - end : 0;
+      if (!(x + y) || !ask.may.has(k.at - x) || !ask.may.has(k.at + k.bits + y) || k.at + k.bits + y > qs.length || end + y > cs.length) continue;
+      if ([...range(k.to - x, k.to), ...range(end, end + y)].every((i) => quiet[i] && known[k.at + i - k.to])) {
+        [k.to, k.at, k.bits] = [k.to - x, k.at - x, k.bits + x + y];
+        k.add = text(range(0, k.bits).map((i) => (i < x || i >= k.bits - y ? cs[k.to + i] !== qs[k.at + i] : k.add[i - x])));
+      }
+    }
+  }
+  return [out, dark, quiet];
+}
+
+export function runs(places) {
+  const out = [];
+  for (const i of places) {
+    if (out.length && out.at(-1)[1] === i) out.at(-1)[1] = i + 1;
+    else out.push([i, i + 1]);
+  }
+  return out;
+}
+
+// what an answer adds to a number of its request, or null if this is not always one number
+function differ(ask, say, at, to, bits, low) {
+  const mask = (1 << bits) - 1;
+  let add = null;
+  for (let e = 0; e < ask.rows.length; e++) {
+    const d = number(say.rows[e].slice(to, to + bits), low) - number(ask.rows[e].slice(at, at + bits), low) & mask;
+    if (add === null) add = d;
+    else if (d !== add) return null;
+  }
+  return add;
+}
