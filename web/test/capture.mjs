@@ -1,6 +1,6 @@
 // writes one signal as each kind of file our page reads and reads all back, no browser needed
 import { after, busy, Fault, part, pick, read, shortest } from "../capture.js";
-import { Own } from "../own.js";
+import { four, Own } from "../own.js";
 import { bytes, csv, samples, sr, uart, vcd, zip } from "./files.mjs";
 
 let bad = 0;
@@ -67,6 +67,12 @@ for (const [baud, speed] of [[300, 64], [1200, 8], [2400, 8], [4800, 8], [9600, 
 {
   const at = Array.from({ length: 200 }, (_, i) => (i >> 1) * 1e-3 + (i % 2 ? 1e-6 : 0)), levels = at.map((_, i) => ((i + 1) >> 1 & 1) | (i >> 1 & 1) << 1);
   check("shortest pulse", Math.abs(shortest({ at, levels }, 1, 600) - 1e-3) < 1e-9);
+}
+
+// more channels change than our chip has wires, so a bus comes first if names tell one
+for (const [names, want] of [["A0 A1 A2 A3 SDA SCL", "SDA SCL A0 A1"], ["INT LED WAKE CS# SCLK MOSI MISO", "CS# SCLK MOSI MISO"], ["D0 D1 D2 D3 D4", "D0 D1 D2 D3"], ["LED SCL SDA", "LED SCL SDA"]]) {
+  const all = names.split(" "), got = four({ names: all, at: [0, 1], levels: [0, 2 ** all.length - 1], end: 2 }).map((c) => all[c]).join(" ");
+  check(`wires of ${names}`, got === want, got);
 }
 
 // ---- a fault says what to do ----
