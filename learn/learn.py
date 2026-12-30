@@ -75,12 +75,13 @@ def with_clock(roles):
             if good not in keep or rank < keep[good][0]:
                 quiet = after + min(len(r) - len(r.lstrip("1")) for r in says) if says else 0
                 keep[good] = rank, found, after - found.moved, late, quiet, says and min(len(r.lstrip("1")) for r in says), {q[-1] for q in asks}
-            if some is longer and keep is best:         # no other length has a check too
+            if some is longer and keep is best and not found.half:      # no other length has a check too
                 break
         if best:
             two = True in best and (False not in best or likelier(*best[True], *best[False]))
             one = best[two]
             weak = one[1].weak or level == CRCS and one[1].turns        # a sum may explain more
+            weak |= some is tries and one[1].half       # last bits of a sum may look like a line which waits
             if not weak and (one[1].sure or one[1].proven or one[1].done and not (two and one[3] + 0.7 * max(one[4] - 3, 0) < -2)):
                 break
     if not best:

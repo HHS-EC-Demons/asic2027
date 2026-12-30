@@ -30,6 +30,7 @@ class Found:
         self.bare = False               # requests hold no check for sure, so answers will hardly have one
         self.price = 0                  # how odd its words are, if these have a parity bit
         self.apart = False              # would a check of both directions need two numbers to start with
+        self.half = False               # have only requests a sum, whose last bits may have looked like rest
         self.lone = False               # is only one bit of a check in answers alone ever new, as a last edge may look like this
 
     @property
@@ -430,6 +431,7 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
     best.done = best.bare or not (count or best.loose or best.new or best.chance) and best.free <= len(asks) * (len(asks) - 8)
     full = "check" in best.send and not any(getattr(i, "src", "") == "memory[place]" for i in best.reply)    # an answer may have no check
     best.sure = (best.checks == need > 0 or full) and not (best.loose or best.turns or best.chance)
+    best.half = level == SUMS and "check" in best.send and bool(best.reply) and "check" not in best.reply
     return best
 
 
