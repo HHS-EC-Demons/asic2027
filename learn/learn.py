@@ -18,7 +18,7 @@ import bits as wire                     # noqa: E402
 import describe                         # noqa: E402
 import levels                           # noqa: E402
 from ends import FLIP, Loose, lengths   # noqa: E402
-from frame import CRCS, SUMS, TURNED, explain       # noqa: E402
+from frame import ALL, CRCS, SUMS, TURNED, explain  # noqa: E402
 from lines import Limit                 # noqa: E402
 from rule import Unknown, columns, counted, number      # noqa: E402
 from sheet import Mistake, Sheet        # noqa: E402
@@ -52,7 +52,7 @@ def with_clock(roles):
             if level == TURNED and some is longer and len(set(asks)) > 16:      # last bits of a crc would move
                 break
             try:
-                found = explain(asks, says, low, 1, ones, True, level, room)
+                found = explain(asks, says, low, 1, ones, True, level, room, budget=ALL // 4 if some is longer else ALL)
             except Unknown as e:
                 why = why or e
                 continue
