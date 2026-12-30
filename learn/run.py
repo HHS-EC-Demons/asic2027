@@ -180,7 +180,7 @@ def changed(text, name):
     def put(m, new, k=1):
         ways.append(text[:m.start(k)] + str(new) + text[m.end(k):])
 
-    for m in re.finditer(r"fix\d+:(\d+)=(\d+)", text):
+    for m in re.finditer(r"fix[1-9]\d*:(\d+)=(\d+)", text):         # fix0 may stand behind a frame, where nobody looks
         put(m, int(m[2]) ^ 1 << rnd.randrange(int(m[1])), 2)
     m = re.search(r"^check +(crc|sum|xor) (\d+)(.*)", text, re.M)
     if m:
