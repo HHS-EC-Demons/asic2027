@@ -354,9 +354,9 @@ def table(a):
         for k in ["all", *kinds(r["text"])]:
             count[k][verdict(r)] += 1
     print(f"seed {' and '.join(sorted({r['seed'] for r in rows}))}\n")
-    print(f"| | {' | '.join(ORDER)} |\n|---{'|---' * len(ORDER)}|")
+    print(f"| | protocols | {' | '.join(ORDER)} |\n|---|---{'|---' * len(ORDER)}|")
     for k in ["all"] + sorted(set(count) - {"all"}):
-        print(f"| {k} | {' | '.join(str(count[k][v]) for v in ORDER)} |")
+        print(f"| {k} | {sum(count[k].values())} | {' | '.join(str(count[k][v]) for v in ORDER)} |")
     for name in CONTROLS:
         seen = [side[name] for r in rows for side in r["controls"].values() if name in side]
         if seen:
