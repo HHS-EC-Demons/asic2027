@@ -53,6 +53,18 @@ async def uart_late_guess(dut, baud, flip):
 
 
 @cocotb.test()
+async def uart_late_few_letters(dut):
+    """a uart rests high, so few letters are enough on an upside down wire"""
+    for baud, half, data in (230400, 130, b"csg"), (115200, 260, b"advto"), (115200, 260, b"gklafstf"):
+        c = await fresh(dut)
+        c.set_ui(0, 0)
+        await c.run("uart_late")
+        await c.cycles(500)
+        await uart.send(lambda v: c.set_ui(0, 1 - v), list(data), baud)
+        assert await c.drain(1, len(data) + 2) == [1, half, *data]
+
+
+@cocotb.test()
 async def time_of_edges(dut):
     """times are exact live and in play, but a silence above 2047 clocks keeps a multiple of 64"""
     c = await fresh(dut)
