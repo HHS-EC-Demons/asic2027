@@ -11,6 +11,7 @@ test/sim_build
 test/__pycache__/
 test/results.xml
 test/remotes.json
+test/starts.txt
 test/gate_level_netlist.v
 test/slowed.v
 test/timed.v

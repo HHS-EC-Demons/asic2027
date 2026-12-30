@@ -23,6 +23,12 @@ VERILOG_SOURCES += $(addprefix $(SRC_DIR)/,$(filter-out core.v,$(PROJECT_SOURCES
 else
 VERILOG_SOURCES += $(addprefix $(SRC_DIR)/,$(PROJECT_SOURCES))
 endif
+ifeq ($(PACE),yes)
+# notes how late each burst starts, for paced.py
+SIM_BUILD				:= $(SIM_BUILD)_paced
+COMPILE_ARGS    += -DPACE
+VERILOG_SOURCES += $(PWD)/watch.v
+endif
 
 else
 
