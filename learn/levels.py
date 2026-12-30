@@ -236,3 +236,13 @@ def stuffings(head, rows, same):
     sure = max((n for n, _, _ in out), default=0)
     got = [(start, k) for n, start, k in sorted(out, key=lambda o: (-o[0], -o[1])) if n > 2 and 3 * n > sure]
     return got if sure > 7 else [(start, 0) for start in ends] + got if sure < 4 else got + [(start, 0) for start in ends]
+
+
+def length(bits, most, same, zero):
+    """bits on a wire behind a lead with stuffed ones"""
+    run, last, n = 0, "", 0
+    for b in bits:
+        run, last, n = run + 1 if b == last else 1, b, n + 1
+        if run == most and (same or b == zero):
+            run, last, n = 1, "0" if b == "1" else "1", n + 1
+    return n
