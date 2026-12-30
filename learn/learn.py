@@ -372,6 +372,19 @@ def alike(asks, says):
     return known.isdisjoint(cs)
 
 
+def near(a, b, places):
+    """are these bits of two frames far more alike than chance allows"""
+    n = len(places)
+    return sum(a[i] != b[i] for i in places) < n / 2 - 1.5 * n ** 0.5
+
+
+def echoes(rows):
+    """do frames often repeat much of what one before said, as answers do and requests hardly"""
+    every, n = (1 << len(rows)) - 1, min(map(len, rows))
+    moves = [i for i, c in enumerate(columns(rows, n)) if c not in (0, every)]
+    return len(moves) > 23 and sum(near(a, b, moves) for a, b in zip(rows, rows[1:])) > len(rows) / 4
+
+
 def twice(one, other, level):
     """is another way worth a try after one with a check for all that moves, both hold a way and an order of bits"""
     (a, low), (b, turned) = one, other
@@ -389,6 +402,8 @@ def ranked(roles, ways):
     if tries:
         tries = [t for t in tries if one_answer(*t[2:4])]
         why = None if tries else Unknown("the same request gets more than one answer")
+    if any(t[3] for t in tries):
+        tries = [t for t in tries if t[3] or not echoes(t[2])]
     tries = [((news(*t[2:4]) + 200 * (1 - t[-2] / most)) / (1 + bool(t[3])) + 3 * alike(*t[2:4]), t[-1], *t[:-1]) for t in tries]
     tries.sort(key=lambda t: (round(3 * t[0]), t[1]))   # a right reading needs few bits, since checks and parity follow from others
     least = min((t[0] for t in tries), default=0)
