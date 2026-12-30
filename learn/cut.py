@@ -352,7 +352,7 @@ def packed(send, reply, low, step, k):
     for first, last in runs:
         x, y = ends[first], ends[last]
         at = [j for j, (name, _, _) in enumerate(said) if name in names[first:last]]
-        if at and ([said[j][0] for j in at] != names[first:last] or at[-1] - at[0] + 1 != len(at) or any(reply[j].times for j in at)):
+        if at and ([said[j][0] for j in at] != names[first:last] or at[-1] - at[0] + 1 != len(at) or any(i.times for i in reply)):
             continue
         parts = [(ends[first + n], ends[first + n + 1], *said[j][1:]) for n, j in enumerate(at)]
         low_ends = {(a + j if low else b - 1 - j) for a, b in zip(ends[first:last], ends[first + 1:]) for j in range(0, b - a, k)} if k else None
