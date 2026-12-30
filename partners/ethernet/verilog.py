@@ -49,6 +49,11 @@ def tidy(text):
                 body = body.replace("endmodule", f"  assign {name} = {name}_inside;\nendmodule")
             print(*[line for line in (head + "\n" + body).splitlines() if re.search(rf"\b{name}(_inside)?\b", line)], sep="\n")
             module = head + "\n" + body
+        # ghdl lets an assert look at any moment, also while levels of one instant still settle, so here each looks at a falling clock
+        if re.search(r"\binput\s+clock_i\b", module):
+            module, n = re.subn(r"always @\*(?=\s+if \(!\w+\)\s+\$fatal)", "always @(negedge clock_i)", module)
+            if n:
+                print(n, "asserts of", module.split()[1], "look at a falling clock")
         out.append(module)
     return "`begin_keywords \"1364-2001\"\n" + "".join(out) + "`end_keywords\n"
 
