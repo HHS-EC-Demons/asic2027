@@ -382,3 +382,69 @@ function* some(source, n) {
     yield x;
   }
 }
+
+// a polynomial from pairs of frames of one length, with a few cuts tried one after another
+function* byCuts(side, step) {
+  const pairs = differences(side).slice(0, 9);
+  if (pairs.length < 4) return;
+  for (let k = 16; k > 2; k--) {
+    if (k % step) continue;
+    for (const [start, word] of shapes(side, k, step).slice(0, 1 + (side.each > 0))) {
+      for (const all of some(fewCuts(pairs, start, step, 2), 500)) {
+        const rows = pairs.map((r) => swap(r, all, word, k));
+        for (const turned of [false, true]) {
+          const g = common(turned ? rows.map((r) => ending(r, k)) : rows, k);
+          if (g) yield new Crc(g, turned);
+        }
+      }
+    }
+  }
+}
+
+// yields cuts for a crc which another direction told, as frames which are few or much alike leave many of these open
+function* guessed(side, crc, step) {
+  const k = crc.bits, pairs = differences(side);
+  if (k % step || side.base <= k || !pairs.length) return;
+  for (const [start, word] of shapes(side, k, step).slice(0, 1 + (side.each > 0))) {
+    for (const all of some(fewCuts(pairs, start, step, 3), 12000)) {
+      const fits = pairs.every((r) => {
+        const row = swap(r, all, word, k);
+        return !after(crc.turned ? ending(row, k) : row, crc.g, 0);
+      });
+      if (!fits || !proved(side, crc, all, word)) continue;
+      yield [all, word];
+      return;
+    }
+  }
+}
+
+// keeps what a generator yields for a next time
+class Again {
+  constructor(source) {
+    Object.assign(this, { source, items: [] });
+  }
+
+  *[Symbol.iterator]() {
+    for (let i = 0; ; i++) {
+      if (i === this.items.length) {
+        const { value, done } = this.source.next();
+        if (done) return;
+        this.items.push(value);
+      }
+      yield this.items[i];
+    }
+  }
+}
+
+export const SEEN = new Map(); // polynomials of some frames, also of these read from their other end or with each bit inverted
+
+// polynomials worth a try
+function crcs(sides, step, deep) {
+  const key = [step, deep, ...sides.map(({ rows }) => {
+    if (!uniform(rows)) return rows.join();
+    const first = BigInt(`0b${rows[0]}`);
+    return rows.map((r) => (BigInt(`0b${r}`) ^ first).toString(36)).join(" ");
+  })].join("|");
+  if (!SEEN.has(key)) SEEN.set(key, new Again(polynomials(sides, step, deep)));
+  return SEEN.get(key);
+}
