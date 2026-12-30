@@ -597,3 +597,74 @@ function whole(ask, say, count, low, step, ones, odd, size, level, room, left, s
   found.apart = apart;
   return found;
 }
+
+// an answer starts earlier, with bits which look like rest
+function forward(side, more) {
+  side.rows = side.rows.map((r) => "1".repeat(more) + r);
+  side.base += more;
+}
+
+function build(ask, say, span, low, step, odd, check, more, apart = false) {
+  const [look, reads, echo] = say ? answered(ask, say, low, step, span, apart) : [[], null, null];
+  const made = () => built(ask, say, span, low, step, odd, check, more, look, reads, echo);
+  if (apart || !look.some((x) => x.two)) return made();
+  try {
+    return made();
+  } catch (e) {
+    if (!(e instanceof Unknown)) throw e;
+    return build(ask, say, span, low, step, odd, check, more, true);
+  }
+}
+
+function built(ask, say, span, low, step, odd, check, more, look, reads, echo) {
+  const weights = [null, null], sums = check && !(check instanceof Crc) ? check : null, k = sums ? sums.bits : 1;
+  if (sums) {
+    let minus = null, ends = look.flatMap((x) => [[x.at, x.to], [x.at + x.bits, x.to + x.bits]]);
+    for (const x of look) { // nobody knows how many zeros stand at a low end of what is added
+      if (x.kind !== "sum") continue;
+      const [at, to] = low ? [x.at, x.to] : [x.at + x.bits, x.to + x.bits];
+      ends = ends.filter((e) => e[0] !== at || e[1] !== to);
+    }
+    const stops = new Set([...ends.map((e) => e[0]), ...(span ? [span.a, span.b] : []), ...(reads ? [low ? reads.at : reads.at + reads.size] : [])]);
+    for (const [i, side] of [ask, say].entries()) {
+      if (!side?.check) continue;
+      const stop = i ? new Set(ends.map((e) => e[1])) : stops;
+      const known = reads && i ? range(reads.to, reads.to + reads.times * reads.bits, reads.bits).map((a) => [a, a + reads.bits]) : [];
+      const one = firstOf(sumsOf(side, low, step, stop, known, [k], [sums.kind]));
+      if (!one) throw new Unknown("a check follows from no fields we can tell");
+      minus ??= sums.minus = one.minus;
+      if (one.minus !== minus) throw new Unknown("requests and answers have different checks");
+      if (!side.may) weights[i] = one.weights(low, side.head);
+    }
+  }
+  const plan = new Plan(ask, say, low, step, span, look, reads, echo, weights, k);
+  let [send, reply] = plan.items(), init = 0, cuts;
+  if (sums) {
+    const sides = [[send, ask], [reply, say]].filter(([, s]) => s?.check), got = settle(sums, sides, low, step);
+    if (!got) throw new Unknown(APART);
+    [init, cuts] = got;
+    const fresh = sides.map(([items, s], i) => (cuts[i].length ? cutAnew(items, cuts[i], s, low) : items));
+    if (ask.check) send = fresh[0];
+    if (say?.check) reply = fresh.at(-1);
+  }
+  [send, reply] = grouped(send, reply);
+  if (check && ask.check) send = [...send, "check"];
+  if (check && say?.check) reply = [...reply, "check"];
+  const { still } = plan.q, frames = ask.rows.length, unknown = still.filter((s) => !s).length;
+  let free = still.filter((s, j) => !s && !(span && span.a <= j && j < span.b)).length + (span ? log2(new Set(ask.values).size) : 0);
+  free = free * frames + ask.each * sum(ask.values);
+  const same = twins(ask, span);
+  free += 2 * frames * same;
+  // a word nobody heard before is as good as unexplained
+  const fresh = reads ? reads.bits * sum(say.values.map((v) => reads.times + (say.each && !echo ? v : 0))) - reads.hits : 0;
+  const out = new Found(send, reply, check ? line(check, init, low) : "", odd, low, more, free + fresh, Boolean(ask.check) + Boolean(say?.check), same);
+  [out.heard, out.new] = [span ? span.heard : [0, null], fresh];
+  if (check) {
+    if (check instanceof Crc && ask.check && ask.rows.every((r) => r.length === ask.rows[0].length)) out.crc = [copy(check), ask.rows[0].length - check.bits];
+    const have = [ask, say].filter((s) => s?.check);
+    out.proof = sums ? k * (sum(have.map((s) => new Set(s.rows).size)) - 2 * check.cuts.length - 1) : turned.proof(check, have);
+    out.lone = sums !== null && have.length === 1 && have[0] === say && range(0, k).filter((j) => say.rows.some((r) => r.at(j - k) !== say.rows[0].at(j - k))).length === 1;
+  }
+  out.bare = !span && !ask.check && !same && 3 < unknown && unknown <= frames - 8;
+  return out;
+}
