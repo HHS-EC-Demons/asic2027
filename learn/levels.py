@@ -269,9 +269,11 @@ def stuffings(head, rows, same):
     n = min(len(head), 64, sizes[len(sizes) // 4] - 3)
     if n < 1:
         return []
-    ends = [n]                          # last bits of a frame may look like rest, so some frames seem short
-    while (same or head[n - 1] == "0") and ends[-1] > 1 and head[ends[-1] - 1] == head[n - 1]:
-        ends.append(ends[-1] - 1)
+    ends = []
+    for start in dict.fromkeys([min(len(head), 64), n]):        # last bits of a frame may look like rest, so some frames seem short
+        ends.append(start)
+        while (same or head[start - 1] == "0") and ends[-1] > 1 and head[ends[-1] - 1] == head[start - 1]:
+            ends.append(ends[-1] - 1)
     out = []
     for start in ends:
         k, less = (longest(rows, start, same, lost) for lost in (0, len(rows) // 25))
