@@ -64,3 +64,63 @@ export function moving(side) {
   }
   return out;
 }
+
+// ---- how long a frame is ----
+// a field of a request which tells how many words follow
+class Count {
+  constructor(at, bits, values, each, base) {
+    Object.assign(this, { at, bits, values, each, base }); // bits for each word and bits without words, of a request and of an answer
+  }
+}
+
+// looks for a number in each request, in front of end, which goes with lengths of both frames, null if all are alike
+export function counted(asks, says, low, end = 1 << 30) {
+  const sizes = asks.map((q, e) => [q.length, says[e].length]), both = sizes.map(([q, a]) => q + a);
+  if (sizes.every(([q, a]) => q === sizes[0][0] && a === sizes[0][1])) return null;
+  const n = min(end, ...asks.map((q) => q.length)), moves = stills(columns(asks, n), asks.length).map((x) => !x);
+  const i = 0, j = both.indexOf(most(both, (x) => abs(x - both[0]))), rows = asks.map((q) => numbers(q, n, low));
+  let best = null;
+  for (let bits = 1; bits < 17; bits++) {
+    for (let at = 0; at <= n - bits; at++) {
+      const a = rows[i](at, bits), b = rows[j](at, bits);
+      if (a === b) continue;
+      const each = [], base = [];
+      for (const side of [0, 1]) {
+        const up = (sizes[i][side] - sizes[j][side]) / (a - b) + 0;
+        if (!Number.isInteger(up) || up < 0) break;
+        each.push(up);
+        base.push(sizes[i][side] - up * a);
+      }
+      if (each.length < 2 || base[0] + each[0] < at + bits || base[1] + each[1] < 0) continue; // no frame has less than no words
+      const values = rows.map((r) => r(at, bits));
+      if (values.some((c, e) => each[0] * c + base[0] !== sizes[e][0] || each[1] * c + base[1] !== sizes[e][1])) continue;
+      const rank = [sum(moves.slice(at, at + bits)), -bits];
+      if (!best || order(rank, best[0]) > 0) best = [rank, new Count(at, bits, values, each, base)];
+    }
+  }
+  if (!best) throw new Unknown("no field tells how long a frame is");
+  return best[1];
+}
+
+// ---- one direction ----
+// all requests or all answers without parity bits, a head, then repeated words, then a check
+export class Side {
+  constructor(rows, each, base, values) {
+    Object.assign(this, { rows, each, base, values }); // values tell how many repeated words each frame has
+    this.check = 0; // bits of a check at its end
+    this.may = null; // places where a field may end, or null for any
+    this.must = new Set(); // and where one has to
+    this.lowest = null; // an end of a field next to a lowest bit of a count
+    this.price = this.last = 0; // how odd its words are, if these have a parity bit, and how odd a last one is without a check
+  }
+
+  get head() {
+    return this.base - this.check;
+  }
+
+  // repeated words of a frame
+  words(e) {
+    const row = this.rows[e], w = this.each;
+    return range(this.head, this.head + w * this.values[e], w).map((at) => row.slice(at, at + w));
+  }
+}
