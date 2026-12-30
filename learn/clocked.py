@@ -3,6 +3,7 @@
 """bits of wires with a clock, and where a request ends and its answer starts"""
 
 from bisect import bisect
+from math import lgamma
 
 from rule import Unknown, counted
 from turns import quiet
@@ -10,7 +11,12 @@ from turns import quiet
 CLK = 60e6
 FEW = 6                 # exchanges we need at least
 PAUSE = 1.6             # a clock rests if nothing moves for so many half periods
-LAG = 0.02              # half periods a device moves its data later than a controller does, at least
+PARTS = 10              # a longest delay behind an edge of a clock is cut into so many, to compare two sides
+
+
+def habit(counts):
+    """log of how likely such counts are if nothing is known about their shares"""
+    return lgamma(len(counts)) - lgamma(len(counts) + sum(counts)) + sum(lgamma(1 + n) for n in counts)
 
 
 class Group:
@@ -89,17 +95,13 @@ class Clocked:
         return out
 
     def driven(self, asks, after):
-        """does another side move a shared wire behind a request, odds in nats, as a device first has to see an edge"""
-        sums = [[0, 0.0, 0.0], [0, 0.0, 0.0]]
+        """does another side move a shared wire behind a request, odds in nats, as each side has habits of its own in how late it moves"""
+        most = max((lag for row in self.late for _, lag in row), default=0) + 1e-9
+        two = [[0] * PARTS, [0] * PARTS]
         for ask, row in zip(asks, self.late):
             for i, lag in row:
-                one = sums[i >= len(ask) + after]
-                one[0], one[1], one[2] = one[0] + 1, one[1] + lag, one[2] + lag * lag
-        (n, a, aa), (m, b, bb) = sums
-        if min(n, m) < 8:
-            return 0
-        stray = (aa - a * a / n + bb - b * b / m) / (n + m - 2) + 1e-4
-        return (b / m - a / n - LAG / 2) * LAG * n * m / (n + m) / stray
+                two[i >= len(ask) + after][min(max(int(lag / most * PARTS), 0), PARTS - 1)] += 1
+        return habit(two[0]) + habit(two[1]) - habit([a + b for a, b in zip(*two)])
 
     def numbers(self, after):
         """lines rate, select and gap, in bits of a controller"""
