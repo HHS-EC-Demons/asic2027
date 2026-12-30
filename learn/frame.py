@@ -387,7 +387,7 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
                     tries += [(odd, x, cost, n, k, *rows) for x in sorted(ends, reverse=True)]
     need = sum(bool(rows) and varied(rows) for rows in (asks, says))
     left = iter(range(budget))
-    split = []                          # parities whose sums start with one number in requests and another in answers
+    split, near = [], []                # parities whose sums, and crcs, which start with one number in requests and another in answers
     rounds = [(1, tries), (40, [t for t in tries if t[1]])]     # constant bits may be cut into words in more than one way
     for most, some in rounds:
         for odd, tail, cost, back, more, *rows in some:
@@ -397,7 +397,7 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
                         break
                     try:
                         fits = room and room * sum(total(s.rows) for s in sides[:2] if s) / sum(map(total, filter(None, rows)))
-                        found = whole(*sides, low, step, 0 if odd is not None else ones, odd, tail - 1 if odd is not None else None, level, fits, left, spare)
+                        found = whole(*sides, low, step, 0 if odd is not None else ones, odd, tail - 1 if odd is not None else None, level, fits, left, spare, near)
                     except Unknown as e:
                         why = why or e
                         if odd is not None and str(e) == APART:
@@ -419,6 +419,8 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
             break
         if some is tries and level == SUMS and best and best.odd is None and "check" in best.reply and "check" not in best.send:    # a lead may have cut a first field
             rounds.insert(1, (1, [(None, 0, 0, n, 0, *longer(n)) for n in range(1, WIDE // 2 + 1) if n not in backs and before(n)]))
+        if some is tries and near and asks[0][0] != says[0][0] and len({r[0] for r in asks}) == len({r[0] for r in says}) == 1:
+            rounds.insert(1, (1, [(None, 0, 0, n, 0, *longer(n)) for n in range(1, WIDE // 2 + 1) if n not in backs and before(n)]))
         if some is tries and level == SUMS and split and not ones:
             got = [(odd, tail, front(asks, says, count, odd, low, before, n, spare, True, n)) for odd, tail in dict.fromkeys(split) for n in range(1, WIDE // 2 + 1)]
             rounds.append((40, [(odd, tail, x[2], x[0], 0, *longer(*x[:2])) for odd, tail, x in got if x]))
@@ -430,8 +432,8 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
     return best
 
 
-def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare):
-    """one description of all frames, with a check of `size` bits if parity bits tell how long it is"""
+def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare, near):
+    """one description of all frames, with a check of `size` bits if parity bits tell how long it is, `near` takes crcs which almost fit"""
     if any(s and s.each > WIDE for s in (ask, say)):
         raise Unknown(f"a repeated word has more than {WIDE} bits")
     if say and size is None and hopeless(ask, say, low):
@@ -527,7 +529,7 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare)
             found = got and rest(first, got[0].g) and attempt(*got)     # a factor of a check always fits too
             if found and len(got[1]) == len(varying) and not found.loose:
                 return found
-            got = turned.find(some, step, say, min(ones, EARLY))
+            got = turned.find(some, step, say, min(ones, EARLY), near=near)
             if got and rest(first, got[0].g):
                 crc, sides, cuts = got
                 crc.swapped = True
