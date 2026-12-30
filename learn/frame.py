@@ -343,7 +343,7 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
                 why = why or e
         if best and best.checks == need and not best.loose:
             break
-        if some is tries and level == SUMS and best and best.odd is None and 0 < best.checks < need:    # a lead may have cut a first field
+        if some is tries and level == SUMS and best and best.odd is None and "check" in best.reply and "check" not in best.send:    # a lead may have cut a first field
             rounds.insert(1, (1, [(None, 0, 0, n, 0, *longer(n)) for n in range(1, WIDE // 2 + 1) if n not in backs and before(n)]))
     if best is None:
         raise why or Unknown("no rule fits")
