@@ -111,6 +111,15 @@ jobs:
       - run: |          # a request of 0s in 848 never moves a data wire which rests low
           KHZ=60000 python3 -B board/bench.py --board pair --model board/build/plain/plain quiet --only pair --numbers 848 --seed 1 --log zeros.log
           grep " 848 .* levels right " zeros.log
+      - run: |          # in draws of our own 306 goes on alone and has a select wire but no clock wire, and a device of 88 answers for long
+          alone() {
+            KHZ=60000 NEW=1 python3 -B board/bench.py --board pair --model board/build/plain/plain quiet --only pair --numbers $2 \
+              --draw $(printf "practice $1" | sha256sum | cut -c 1-64) --seed 1 --log alone.log
+          }
+          alone 28 306
+          grep " new 306 .* works .* levels right " alone.log
+          alone 25 88          # our controller notices a broken answer long before this answer ends
+          grep " new 88 damaged, .* noticed and then right" alone.log
       - run: KHZ=60000 python3 -B board/sim/wrong.py wrong.log --board pair --model board/build/plain/plain quiet --seed 1
       - run: cut -c 1-400 wrong.log
         if: failure()
