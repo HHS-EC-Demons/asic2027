@@ -1,6 +1,7 @@
 name: lift
 
-# recorded levels of five fast protocols with a clock, since a copy of 624 with a wrong clock edge stayed unnoticed
+# recorded levels of five fast protocols with a clock, since a copy of 624 with a wrong clock edge stayed unnoticed, and a count
+# of protocols in which a silent wire reads as an answer whose check is right
 on:
   push:
     branches: [mates]
@@ -30,7 +31,7 @@ jobs:
           cat > look.py <<'END'
           import collections, runpy, sys
           sys.path[:0] = ["board", "board/sim"]
-          import frames, pair
+          import checks, frames, pair
 
           kept, shown = pair.Talk.levels, collections.Counter()
 
@@ -57,3 +58,28 @@ jobs:
           END
           KHZ=60000 python3 -B look.py || true
           grep "unnoticed\| noticed . of" levels.log
+      - name: which silent wires read as an answer with a right check
+        if: always()
+        run: |
+          python3 -B - <<'END'
+          import re, sys
+          sys.path[:0] = ["board"]
+          import checks, frames, pair
+          text, all_, alike = pair.protocols(checks.asset("invented/draw.py"), pair.SEED)[0], 0, []
+          for n, row in sorted(pair.rows(checks.asset("pair.csv").decode()).items()):
+              s = pair.Sheet(text(n))
+              if row.verdict != "works" or s.code != "clock" or not s.reply or any(all(f.name for f in frame) for frame in (s.send, s.reply)):
+                  continue
+              all_ += 1
+              many = next((f for f in s.reply if f.times), None)
+              count = next((f for f in s.send if many and f.name == many.times[0]), None)
+              for size in range(count.low, count.high + 1) if count else [0]:
+                  sent = {count.name: [size]} if count else {}
+                  rests = {f.name: [f.mask * s.rest] * pair.times(f, sent) for f in s.reply if f.name}     # what a resting wire reads as
+                  said = frames.words(s, s.reply, rests)
+                  if all(b == s.rest for b in frames.bits(s, said)):
+                      alike.append(n)
+                      print("SILENT", n, "rests", "high" if s.rest else "low", "|", re.search(r"(?m)^check.*", text(n))[0], "|", re.search(r"(?m)^reply.*", text(n))[0])
+                      break
+          print(f"SILENT {len(alike)} of {all_} clocked protocols which work with a check in each frame,", *alike)
+          END
