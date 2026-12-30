@@ -290,12 +290,13 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare)
         found = got and attempt(*got)
         if found and len(got[1]) == len(varying) and got[0].g != 1 << got[0].bits | 1 and (level == CRCS or not found.loose):
             return found                    # an xor of whole pieces looks like a crc as well
-        if level == TURNED and (len(got[1]) if got else 0) < len(varying) and any(map(turned.hopeful, varying)):
-            got = turned.known(varying, step)
+        some = [s for s in varying if turned.hopeful(s)] if level == TURNED else []
+        if some and (len(got[1]) if got else 0) < len(varying):
+            got = turned.known(some, step)
             found = got and attempt(*got)
             if found and len(got[1]) == len(varying) and not found.loose:
                 return found
-            got = turned.find(varying, step, say, min(ones, EARLY))
+            got = turned.find(some, step, say, min(ones, EARLY))
             if got:
                 crc, sides, cuts = got
                 crc.swapped = True
