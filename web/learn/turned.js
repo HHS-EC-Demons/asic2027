@@ -137,3 +137,84 @@ function powers(g, long) {
   for (let i = 0; i <= long; i++) out.push(rest(out[i] << 1, g));
   return out;
 }
+
+// how each column in front of repeated words moves a check, null if these do not go together
+//
+// a count goes with a length, so nobody can tell its bits from what a first value and a last xor do, returns these too
+function moves(side, crc, start, word) {
+  const { rows } = side, { bits: k, g } = crc, n = rows.length, cols = columns(rows, start), still = stills(cols, n), sizes = new Map();
+  const left = rows.map((row, e) => {
+    const end = row.length - k;
+    let words = "";
+    if (word) for (let a = start; a < end; a += word) words += turn(row.slice(a, min(a + word, row.length)));
+    sizes.set(end, (sizes.get(end) ?? 0n) | 1n << BigInt(e));
+    return times(after(words, g, k) ^ crc.heard(row), power(start - end, g), g);
+  });
+  const alive = range(0, cols.length).filter((i) => !still[i]), lengths = [...sizes.values()];
+  const counts = sizes.size > 1 ? alive.filter((i) => solve(lengths, [cols[i]])) : [], names = alive.filter((i) => !counts.includes(i));
+  if (names.length + sizes.size > n) return null;
+  const targets = range(0, k).map((b) => BigInt(`0b${left.map((r) => r >> b & 1).reverse().join("")}`));
+  const got = solve([...names.map((i) => cols[i]), ...lengths], targets);
+  if (!got) return null;
+  const moved = Array(cols.length).fill(null);
+  spelled(got, range(0, names.length)).forEach((v, j) => {
+    moved[names[j]] = v;
+  });
+  return [moved, counts];
+}
+
+// cuts bits from first to last into fewest fields which suit all bits in motion, a check stands at place long
+//
+// twins holds bits which move together with another, so only what both add up to is known
+function cutBy(ups, moved, first, last, long, step, twins = new Map()) {
+  const best = new Map([[first, [0, []]]]), alive = (i) => i < moved.length && moved[i] !== null;
+  const late = new Map([...twins].filter(([i, j]) => alive(i) && j < last).map(([i, j]) => [j, i]));
+  // does a bit suit a field from a to b which holds it
+  const suits = (i, a, b) => {
+    if (late.has(i)) return a <= late.get(i);
+    const twin = twins.get(i);
+    if (!late.has(twin)) return moved[i] === ups[long - b + i - a];
+    return a <= twin && twin < b && moved[i] === (ups[long - b + i - a] ^ ups[long - b + twin - a]);
+  };
+  for (let b = first + step; b <= last; b += step) {
+    for (let a = max(first, b - WIDE); a < b; a += step) {
+      if (!best.has(a)) continue;
+      let inside = 0, fits = true;
+      for (let i = a; fits && i < b; i++) if (alive(i)) [inside, fits] = [inside + 1, suits(i, a, b)];
+      if (!fits) continue;
+      const cost = best.get(a)[0] + (inside === 0 || inside === b - a ? 1 : 5); // a field which moves has no still bits
+      if (!best.has(b) || cost < best.get(b)[0]) best.set(b, [cost, [...best.get(a)[1], b]]);
+    }
+  }
+  return best.get(last)?.[1] ?? null;
+}
+
+// could these cuts fit by chance, never so if each frame which may come was heard
+function proved(side, crc, cuts, word) {
+  const n = spread(side);
+  if (new Set(side.rows).size === 2 ** n) return true;
+  const still = stills(columns(side.rows, max(0, ...cuts)), side.rows.length);
+  const ends = cuts.filter((b, i) => still.slice(i ? cuts[i - 1] : 0, b).includes(false)).length + 2 * (word > 0 && !side.each);
+  return n * crc.bits - CUT * ends >= PROOF;
+}
+
+// in how many ways frames of one length differ, each tests a crc once
+export function spread(...sides) {
+  const basis = [];
+  for (const side of sides) {
+    const first = new Map();
+    for (const r of side.rows) {
+      const x = BigInt(`0b${r}`);
+      if (!first.has(r.length)) first.set(r.length, x);
+      const [v] = reduce(basis, x ^ first.get(r.length), 0n);
+      if (v) basis.push([v & -v, v, 0n]);
+    }
+  }
+  return basis.length;
+}
+
+// bits which would have to fit by chance if this crc was wrong, a rare polynomial has to be told first
+export function proof(crc, sides) {
+  const rare = !KNOWN.get(crc.bits)?.includes(crc.g ^ 1 << crc.bits);
+  return (spread(...sides) - rare) * crc.bits;
+}
