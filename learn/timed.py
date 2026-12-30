@@ -224,7 +224,7 @@ def marked(talk, u, part_of):
             plain += bool(c) and any(like(a, b, c, k) for k in kinds)
             ends[round((b - a) / u)] += 1
             frames.append((d, w, row[i][0], part, bits, c or w.end))
-    if not frames or 3 * len(frames) < rests or 4 * broken > len(frames) or 2 * plain > len(frames) or 3 * far < len(frames):
+    if not frames or 3 * len(frames) < rests - len(rows) or 4 * broken > len(frames) or 2 * plain > len(frames) or 3 * far < len(frames):
         return None
     marks = [k[0] for k in kinds]
     stop = ends.most_common(1)[0][0]
