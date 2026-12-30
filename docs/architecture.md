@@ -141,6 +141,15 @@ Sources of our first three rows differ only in their number of threads, so one m
 | Three small memories | tape, program and data each need a port every clock |
 | No filter on our inputs | a filter would delay every answer, so a program adds one with `clean`, and only for a wire whose edges are slow |
 
+## Earlier ideas
+
+| Idea | Where it was before | What differs in our chip |
+|---|---|---|
+| Threads take turns on one pipeline | [barrel processors](https://en.wikipedia.org/wiki/Barrel_processor), such as chips by XMOS with eight threads per core for Ethernet, USB and audio | threads may be rivals, and hardware ends a wrong one |
+| A small engine beside a processor keeps times of pins | PIO of an [RP2350](https://www.raspberrypi.com/documentation/microcontrollers/rp2350.html), and [ports of XMOS chips](https://cdn.sparkfun.com/datasheets/Components/General%20IC/XS1-Port-I-O-TimingX5821A.pdf) | an event can carry a claim, and a delay counts from when a last event was due |
+| Work begins before a condition is known, and wrong work is thrown away | [speculative execution](https://en.wikipedia.org/wiki/Speculative_execution) of a branch | a condition is a level of a wire at an exact time, and up to 14 guesses run at once |
+| Many readings of one input run side by side | nondeterministic automata, in hardware as [Micron's Automata Processor](https://www.cs.virginia.edu/~skadron/Papers/wang_APoverview_CODES16.pdf) | each reading is a program of its own, runs in real time and may drive wires once no rival is left |
+
 ## Options we dropped
 
 With 16 threads our router still had 445 wiring errors after 65 rounds, where 14 threads with equal settings had none after 6 ([51999511232](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51999511232)).
