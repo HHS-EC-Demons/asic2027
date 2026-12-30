@@ -215,9 +215,12 @@ def loose(bits, start, most, same):
         if run == most:                     # a stuffed bit follows and looks like rest
             run, last = 1, "0"
         return Loose([(data, most - 1 - (run if last == "0" else 0))])
+    back = bits.count("1") & 1 == 0         # a frame within its lead is back at rest and has no edge at its end
     if not most:
-        return Loose([(bits[start:], 0), (bits[start:] + "1", MOST)])
+        return Loose([(bits[start:], MOST)] if back else [(bits[start:], 0), (bits[start:] + "1", MOST)])
     got = taken(bits, start, most, False)
+    if got and back:
+        return Loose([(got[0], most - 1 - (got[1] if got[2] == "0" else 0))])
     more = taken(bits + "1", start, most, False)
     if not got or not more:
         return None
