@@ -262,17 +262,23 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare)
         for side in (ask, say):
             if side:
                 side.check = check.bits if side in sides else 0
-        before, found = say and (say.rows, say.base), None
+        before, found, span = say and (say.rows, say.base), None, None
         if more:
             forward(say, more)
         must = [s and s.must for s in (ask, say)]
-        for sharp in (False, True) if isinstance(check, Sums) else (False,):
+        ways = [(False, False), (True, False), (False, True)] if isinstance(check, Sums) else [(False, False)]
+        for sharp, tight in ways:
+            if tight and not (count and span and span.grown):
+                break
             if sharp:                       # fields may end where a sum says so
                 for s in sides:
                     one = next(sums_of(s, low, step, sizes=[check.bits], kinds=[check.kind]), None)
                     s.must = s.must | {p for p in one.cuts if p < s.head} if one else s.must
+            for s, m in zip((ask, say), must if tight else ()):
+                if s:
+                    s.must = m
             try:
-                span = Range(ask, count, low, step, 0, room) if count else None
+                span = Range(ask, count, low, step, 0, room, tight) if count else None
                 found = build(ask, say, span, low, step, odd, check, more)
                 tries.append(found)
                 break
