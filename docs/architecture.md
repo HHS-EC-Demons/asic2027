@@ -55,6 +55,8 @@ Each is a highest clock where all of 32 frames, spread evenly over phases of our
 
 A single thread needs a bit before it can branch, and only then sets up a next burst, so above 7.21 MHz a clock edge passes in between. A guess has nothing to look up, so each next burst waits ready behind a last one. Its event `do 1 { rise: is1 d0 }` claims a last command bit and sends a first answer bit, and this answer leaves only if this claim holds, 51 to 67 ns after this bit.
 
+All three programs move miso within 5 clocks after a rise of sck and not at a fall, which leaves more time for a next bit. So a controller has to take each bit at a next rise, as in modes 0 and 3, and one which takes bits at a fall reads each bit one place late.
+
 Up to December 30, 2026 `flash_guess` used six copies, where two more expected 9E and 04, held no answer and only kept pins locked until a last bit. This older version reached 11.49 MHz without pads and 10.22 MHz with pads of 10 ns for 9F and 05, [run 52694677143](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52694677143), and answered after 67 to 83 ns. Our first five runs on [real boards](board.md) used this older version, which answered there after 6 clocks or 100 ns. In our sixth run four guesses answered after 5 clocks or 83 ns, and `flash_plain` after 24 clocks or 400 ns.
 
 A receiver for an unknown rate starts with eight rates and keeps one. `test/test_soon.py` sends it messages which begin with each of 256 bytes and go on with 13 random ones, fewer messages at slow rates, and counts bits from a first fall until one copy is left. For comparison, a best possible listener sees all edges at once and ends a rate as soon as no byte can fit, where each edge may lie a quarter of a bit off as in our programs. Each cell holds a median, nine in ten and a worst case.
@@ -193,7 +195,7 @@ A simulator may leave out a delay in silence, so `test/test_delays.py` adds up d
 
 Host access, a UART and all flash limits passed at all three corners. At our slow one 66 more tests passed, 41 of `test_spi`, `test_i2c`, `test_jtag`, `test_swd`, `test_ps2` and `test_can` in run 52455244598, 17 of `test_usb` and `test_mil1553` in run 52463186176, and 8 of `test_eth` in run 52468194078. So 85 tests pass at our slow corner, 19 of these at all three. A USB host accepts our keyboard there, and an Ethernet peer gets its ping back.
 
-All 15 UART and SPI rates of `bench/run.py` stay as on our source there, run 52477251367. Any UART format goes out at 15 Mbaud and comes in at 7.5 Mbaud, and SPI runs at 30 MHz as a controller and answers fast reads at 18 MHz.
+All 15 UART and SPI rates of `bench/run.py` stay as on our source there, run 52477251367, still with six guesses in our flash. With four guesses our flash keeps 18 MHz for a fast read there and answers after 51 to 67 ns, run 52770946691. Any UART format goes out at 15 Mbaud and comes in at 7.5 Mbaud, and SPI runs at 30 MHz as a controller and answers fast reads at 18 MHz.
 
 ```
 gh workflow run test.yaml -f sets=test_spi -f layout=52412428710 -f corner=slow
