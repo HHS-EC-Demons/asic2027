@@ -229,16 +229,17 @@ def explain(asks, says, low, step=1, ones=0, words=True, level=0, room=None, bef
     return best
 
 
-def whole(ask, say, count, low, step, ones, odd, size, level, room, left):
+def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare):
     """one description of all frames, with a check of `size` bits if parity bits tell how long it is"""
     tries, why = [], None
 
     def attempt(check, sides, more=0):
+        """a description with this check, or None"""
         nonlocal why
         for side in (ask, say):
             if side:
                 side.check = check.bits if side in sides else 0
-        before = say and (say.rows, say.base)
+        before, found = say and (say.rows, say.base), None
         if more:
             forward(say, more)
         must = [s and s.must for s in (ask, say)]
@@ -249,7 +250,8 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left):
                     s.must = s.must | {p for p in one.cuts if p < s.head} if one else s.must
             try:
                 span = Range(ask, count, low, step, 0, room) if count else None
-                tries.append(build(ask, say, span, low, step, odd, check, more))
+                found = build(ask, say, span, low, step, odd, check, more)
+                tries.append(found)
                 break
             except Unknown as e:
                 why = why or e
@@ -258,37 +260,57 @@ def whole(ask, say, count, low, step, ones, odd, size, level, room, left):
                 s.must = m
         if more:
             say.rows, say.base = before
-        return tries
+        return found
+
+    def later(check, side):
+        """highest bits of a sum may never move and look like rest, so frames of another direction end later than they seem to"""
+        for other, fill, room in zip((ask, say), spare[::2], spare[1::2]):
+            if other is side or other not in varying or size is not None:
+                continue
+            before = other.rows, other.base
+            for n in range(1, min(room, 8) + 1):
+                other.rows, other.base = [r + fill * n for r in before[0]], before[1] + n
+                found = next(sums_of(other, low, step, sizes=[check.bits], kinds=[check.kind]), None) and attempt(check, varying)
+                other.rows, other.base = before
+                if found:
+                    found.over = (n, 0) if other is ask else (0, n)
+                    return found
+        return None
 
     varying = [s for s in (ask, say) if s and varied(s.rows)]
     if size is None or size > 0:
         sizes = range(16, 2, -1) if size is None else [size]
         got = crc_for(ask, say, step, ones, sizes)
-        if got and attempt(*got) and len(got[1]) == len(varying):
-            if got[0].g != 1 << got[0].bits | 1 and (level == CRCS or not tries[-1].loose):
-                return tries[-1]            # an xor of whole pieces looks like a crc as well
-        if level == TURNED and (len(got[1]) if got else 0) < len(varying):
+        found = got and attempt(*got)
+        if found and len(got[1]) == len(varying) and got[0].g != 1 << got[0].bits | 1 and (level == CRCS or not found.loose):
+            return found                    # an xor of whole pieces looks like a crc as well
+        if level == TURNED and (len(got[1]) if got else 0) < len(varying) and any(map(turned.hopeful, varying)):
             got = turned.known(varying, step)
-            if got and attempt(*got) and len(got[1]) == len(varying) and not tries[-1].loose:
-                return tries[-1]
-            got = turned.find(varying, step)
+            found = got and attempt(*got)
+            if found and len(got[1]) == len(varying) and not found.loose:
+                return found
+            got = turned.find(varying, step, say, min(ones, EARLY))
             if got:
                 crc, sides, cuts = got
                 crc.swapped = True
-                for side, (ends, word) in zip(sides, cuts):
-                    side.must = {*ends, *range(ends[-1] if ends else 0, side.base - crc.bits + 1, word or WIDE * 99)}
+                for side, (ends, word, more) in zip(sides, cuts):
+                    side.must = {*ends, *range(ends[-1] if ends else 0, side.base + more - crc.bits + 1, word or WIDE * 99)}
                     side.may = {0} | side.must
-                if attempt(crc, sides):
-                    return tries[-1]
+                found = attempt(crc, sides, more)       # a last one of these is an answer if there are two
+                if found:
+                    return found
         for side in varying if level == SUMS else ():
             for got, _ in zip(islice(sums_of(side, low, step, sizes=sizes), MOST), left):
-                if len(varying) == 2:
-                    for more in range(ones + 1):
-                        if attempt(got, varying, more):
-                            return tries[-1]
-                attempt(got, [side])
-                if len(varying) == 1 and tries:
-                    return tries[-1]
+                for more in range(min(ones, EARLY) + 1) if len(varying) == 2 else ():
+                    found = attempt(got, varying, more)
+                    if found:
+                        return found
+                found = later(got, side)
+                if found:
+                    return found
+                found = attempt(got, [side])
+                if found and len(varying) == 1:
+                    return found
     if not tries or min(t.free for t in tries) > 0:
         attempt(None, [])
     if not tries:
