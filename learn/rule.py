@@ -107,23 +107,32 @@ def even(cols):
     return out
 
 
-def price(cols, still, sums, a, b, low):
-    """how odd a word from a to b would be, its last bit is a parity bit"""
+def rises(c, n):
+    """does a bit of n frames in order of time change as rarely as a high one of a number which counts frames"""
+    return 5 * ((c ^ c >> 1) & (1 << n - 1) - 1).bit_count() < n
+
+
+def price(cols, still, sums, a, b, low, counts):
+    """how odd a word from a to b would be, its last bit is a parity bit, `counts` holds columns of a count"""
     moving = [i for i in range(a, b) if not still[i]]
-    if not moving:                      # zeros above a small number belong to it
-        return 1 if any(cols[a:b]) else 3
+    if not moving:
+        return 0.5 if any(cols[a:b]) else 3
     inside = sum(sums[p] ^ sums[a] in (0, sums[-1]) for p in range(moving[0] + 1, moving[-1] + 1))
     last = moving[-1] if still[b - 1] else moving[-2] if len(moving) > 1 else a - 1
     high = range(last + 1, b - 1) if low else range(a, moving[0])
     gone = b - 1 - a - sum(i < b - 1 for i in moving)
     cost = 1 + 6 * inside + 6 * still[b - 1]        # bits which add up to one number end a word
-    return cost + (gone / 16 if len(high) == gone and not any(cols[i] for i in high) else 8 * gone)
+    if gone and len(high) == gone and not any(cols[i] for i in high):       # a small number, zeros above belong to it
+        top = cols[last if low else moving[0]]
+        if top in counts or rises(top, sums[-1].bit_length()):
+            return cost + gone / 16
+    return cost + 8 * gone
 
 
-def tiles(cols, every, odd, low, most=1, solid=None):
+def tiles(cols, every, odd, low, most=1, solid=None, counts=()):
     """cuts bits into words with a parity bit each, yields ends of all words, up to `most` ways, best ones first
 
-    `solid` is first and last place of a count, which shares its word with nothing that moves"""
+    `solid` is first and last place of a count, which shares its word with nothing that moves, `counts` holds its columns"""
     sums = [*even(cols), every]
     want = every if odd else 0
     still = [c in (0, every) for c in cols]
@@ -132,7 +141,7 @@ def tiles(cols, every, odd, low, most=1, solid=None):
         ways = []
         for a in range(b - 2, max(0, b - WIDE - 1) - 1, -1):
             if a in best and sums[a] ^ sums[b] == want and (not solid or alone(still, a, b, *solid)):
-                cost = price(cols, still, sums, a, b, low)
+                cost = price(cols, still, sums, a, b, low, counts)
                 ways += [(c + cost, (*ends, b)) for c, ends in best[a]]
         if ways:
             best[b] = sorted(ways, key=lambda w: w[0])[:most]
@@ -166,25 +175,29 @@ def steady(rows, each, head, values, odd):
 
 
 class Words:
-    """places near a start of all frames from where these are words with a parity bit each"""
+    """places near a start of all frames from where these are words with a parity bit each, with a price of all words behind"""
 
-    def __init__(self, rows, each, base, values, odd, ends):
+    def __init__(self, rows, each, base, values, odd, ends, low, counts=()):
         self.every = every = (1 << len(rows)) - 1
-        self.want, self.cols = every if odd else 0, columns(rows, base)
-        sums = even(self.cols)
-        self.last = {base - end for end in ends if base >= end and steady(rows, each, base - end, values, odd)}
-        self.fits = set(self.last)
-        for a in range(max(self.last, default=0) - 2, -1, -1):
-            if any(b in self.fits and sums[a] ^ sums[b] == self.want for b in range(a + 2, min(a + WIDE + 1, base) + 1)):
-                self.fits.add(a)
+        self.want, self.cols, self.low, self.counts = every if odd else 0, columns(rows, base), low, counts
+        sums, still = [*even(self.cols), every], [c in (0, every) for c in self.cols]
+        last = {base - end for end in ends if base >= end and steady(rows, each, base - end, values, odd)}
+        self.cost = dict.fromkeys(last, 0)
+        for a in range(max(last, default=0) - 2, -1, -1):
+            some = [price(self.cols, still, sums, a, b, low, counts) + self.cost[b] for b in range(a + 2, min(a + WIDE + 1, base) + 1)
+                    if b in self.cost and sums[a] ^ sums[b] == self.want]
+            if some and a not in last:
+                self.cost[a] = min(some)
 
-    def first(self, front, low):
-        """how odd a first word is with these bits in front, None if nothing suits"""
+    def first(self, front):
+        """price of all words with these bits in front, None if nothing suits"""
         n = len(front)
+        if not n:
+            return self.cost.get(0)
         cols = [self.every * (b == "1") for b in front] + self.cols[:WIDE + 1 - n]
         sums, still = [*even(cols), self.every], [c in (0, self.every) for c in cols]
-        out = [price(cols, still, sums, 0, b, low) for b in range(2, len(cols) + 1) if b > n and b - n in self.fits and sums[b] == self.want]
-        return min(out, default=0 if not n and 0 in self.last else None)
+        return min((price(cols, still, sums, 0, b, self.low, self.counts) + self.cost[b - n] for b in range(2, len(cols) + 1)
+                    if b > n and b - n in self.cost and sums[b] == self.want), default=None)
 
 
 def tails(rows, odd):
@@ -195,12 +208,12 @@ def tails(rows, odd):
     return [i for i in range(2, n + 1) if back[i] == want and i < 18]
 
 
-def unparity(rows, each, base, values, odd, tail, low, most=1, solid=None):
+def unparity(rows, each, base, values, odd, tail, low, most=1, solid=None, counts=()):
     """takes a parity bit away behind each word, `tail` bits hold a check, yields up to `most` ways to do so"""
     head = base - tail
     if head < 0 or not steady(rows, each, head, values, odd):
         return
-    for ends in tiles(columns(rows, head), (1 << len(rows)) - 1, odd, low, most, solid):
+    for ends in tiles(columns(rows, head), (1 << len(rows)) - 1, odd, low, most, solid, counts):
         out = []
         for row, n in zip(rows, values):
             cuts = [*ends, *[head + each * (i + 1) for i in range(n)], *([len(row)] if tail else [])]
