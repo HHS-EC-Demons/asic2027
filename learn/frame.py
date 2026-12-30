@@ -102,6 +102,7 @@ class Found:
         return out
 
 
+APART = "requests and answers start their check with different numbers"
 CRCS, SUMS, TURNED = 0, 1, 2            # a crc in order of a line, a sum or an xor, a crc which takes each field from its other end
 ALWAYS = None, 0, 1                     # parities worth a try, none, even and odd
 EARLY = 12              # so many ones may stand in front of an answer
@@ -334,6 +335,7 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
                     tries += [(odd, x, cost, n, k, *rows) for x in sorted(ends, reverse=True)]
     need = sum(bool(rows) and varied(rows) for rows in (asks, says))
     left = iter(range(budget))
+    split = []                          # parities whose sums start with one number in requests and another in answers
     rounds = [(1, tries), (40, [t for t in tries if t[1]])]     # constant bits may be cut into words in more than one way
     for most, some in rounds:
         for odd, tail, cost, back, more, *rows in some:
@@ -346,6 +348,8 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
                         found = whole(*sides, low, step, 0 if odd is not None else ones, odd, tail - 1 if odd is not None else None, level, fits, left, spare)
                     except Unknown as e:
                         why = why or e
+                        if odd is not None and str(e) == APART:
+                            split.append((odd, tail))
                         continue
                     found.moved += more
                     odds = sum(s.price + s.last * ("check" not in f) for s, f in zip(sides, (found.send, found.reply)) if s)
@@ -361,6 +365,9 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
             break
         if some is tries and level == SUMS and best and best.odd is None and "check" in best.reply and "check" not in best.send:    # a lead may have cut a first field
             rounds.insert(1, (1, [(None, 0, 0, n, 0, *longer(n)) for n in range(1, WIDE // 2 + 1) if n not in backs and before(n)]))
+        if some is tries and level == SUMS and split and not ones:
+            got = [(odd, tail, front(asks, says, count, odd, low, before, n, spare, True, n)) for odd, tail in dict.fromkeys(split) for n in range(1, WIDE // 2 + 1)]
+            rounds.append((40, [(odd, tail, x[2], x[0], 0, *longer(*x[:2])) for odd, tail, x in got if x]))
     if best is None:
         raise why or Unknown("no rule fits")
     best.done = best.bare or not (count or best.loose or best.new or best.chance) and best.free <= len(asks) * (len(asks) - 8)
@@ -546,7 +553,7 @@ def built(ask, say, span, low, step, odd, check, more, look, reads, echo):
         sides = [(i, s) for i, s in ((send, ask), (reply, say)) if s and s.check]
         got = settle(sums, sides, low, step)
         if got is None:
-            raise Unknown("requests and answers start their check with different numbers")
+            raise Unknown(APART)
         init, cuts = got
         fresh = [cut_anew(i, c, s, low) if c else i for (i, s), c in zip(sides, cuts)]
         if ask.check:
