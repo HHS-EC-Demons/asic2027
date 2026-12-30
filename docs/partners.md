@@ -1,6 +1,6 @@
 # Partners by other people
 
-We wrote our programs and also our models of each partner, so one mistake may stand in both. Here software and Verilog of other people play our chip's other side. All of this is simulation, and [board.md](board.md) tells which real parts our chip has met.
+We wrote our programs and also our models of each partner, so one mistake may stand in both. Here software and Verilog of other people play our chip's other side. All of this is simulation. Over real wires of an FPGA board our chip has met this same OpenOCD's SWD and Linux' infrared drivers too, and [board.md](board.md) lists each real part.
 
 ## Software
 
