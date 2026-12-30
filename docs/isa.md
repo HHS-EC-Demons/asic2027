@@ -11,10 +11,10 @@ A thread may `fork` into up to 14 copies, where each copy holds a different gues
 | `x` `y` `z` | 16 | general, `z` also indexes memory |
 | `p` `q` | 16 | delays in clocks, used by triggers `p` and `q` |
 | `io` | 16 | word going to or coming from a port |
-| `h` | 9 | handler, address to run after a failed claim |
+| `h` | 9 | handler, address to run after a failed claim, set by `mov h, name`, write only |
 | `pins` | 15 | wire numbers for input, clock and output, set with `wire` |
-| `mode` | 14 | line coding, set with `mode` |
-| `guard` | 7 | set with `guard` |
+| `mode` | 14 | line coding, set with `mode`, write only |
+| `guard` | 7 | set with `guard`, write only |
 | `t` | 16 | time of last event, read only |
 | `now` | 16 | clock counter, read only |
 | `id` | 4 | slot number, read only |
@@ -28,7 +28,7 @@ Reading `io` blocks until a burst delivers a word. Writing `io` blocks while an 
 
 `t` is when a next event is due while a burst runs, and it is exact for 65534 clocks after an event.
 
-`t`, `pins`, `id`, `stat`, `pc`, `now` and `zero` may only be a first source.
+`t`, `pins`, `id`, `stat`, `pc`, `now` and `zero` may only be a first source, as `now` is in `sub x, now, y`.
 
 ## Wires
 
