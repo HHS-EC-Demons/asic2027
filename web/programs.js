@@ -1,149 +1,94 @@
-// view two, any program in an editor, with waves, queues and threads after a run
-import { AsmError, assemble } from "./asm.js";
+// view two, two of our chips speak a protocol with each other, and a visitor may change both programs
+import { assemble } from "./asm.js";
 import { time, Waves } from "./draw.js";
-import { post } from "./job.js";
+import { cancel, post } from "./job.js";
+import * as loading from "./loading.js";
 import { GUESTS } from "./run.js";
 import { steer } from "./steer.js";
-import { BIT, Trace } from "./trace.js";
+import { Levels } from "./trace.js";
 
 const $ = (id) => document.getElementById(id);
-const make = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+const make = (tag, props = {}, ...kids) => {
+  const el = Object.assign(document.createElement(tag), props);
+  el.append(...kids);
+  return el;
+};
 const hex = (v) => v.toString(16).toUpperCase().padStart(4, "0");
 const MS = 60000;
+const FIRST = "I2C memory"; // what our chips speak first
 
-// what each program needs to have something to do
-const NEEDS = {
-  "encoder.s": ["none", "5 0xFFFD"],
-  "i2c_ctrl.s": ["memory", "0x1A0 0x10 0xDE 0xAD 0x25A 0x1A0 0x11 0x1A1 0x400 0xE00"],
-  "i2c_regs.s": ["controller", ""],
-  "identify.s": ["controller", ""],
-  "number.s": ["controller", ""],
-  "spi_ctrl.s": ["flash", "0x9F 0 0 0x100"],
-  "spi_dc.s": ["none", "0x2A 0x102 0x381"],
-  "spi_regs.s": ["host", ""],
-  "trace.s": ["uart", ""],
-  "uart_guess.s": ["uart", ""],
-  "uart_late.s": ["uart", ""],
-  "uart_rx.s": ["uart", ""],
-  "uart_soon.s": ["uart", ""],
-  "uart_tx.s": ["none", '"hello"'],
-};
+// what a host says where chip A meets a simulated device and no chip B, and a device for a program no other one of ours speaks with
+const WORDS = { "i2c_ctrl +memory": "0x1A0 0x10 0xDE 0xAD 0x25A 0x1A0 0x11 0x1A1 0x400 0xE00", "spi_ctrl +flash": "0x9F 0 0 0x100" };
+const DEVICE = { trace: "+uart" };
 
-const field = $("editor").elements;
-const some = (first, n, label) => Array.from({ length: n }, (_, i) => ({ wire: first + i, label: `${label}${i}` }));
+const form = $("editor"), field = form.elements;
+const sides = ["a", "b"].map((k, i) => ({
+  name: `Chip ${"AB"[i]}`, key: document.querySelector(`#who [data-chip=${k}]`), box: document.querySelector(`#sides [data-of=${k}]`),
+  program: field[`${k}-program`], input: field[`${k}-input`], source: field[`${k}-source`],
+}));
+const fields = [...sides.flatMap(({ input, source }) => [input, source]), field.wires], typed = () => fields.map((el) => el.value).join("\n");
+const alone = () => sides[1].program.value[0] === "+" && sides[1].program.value.slice(1); // a device beside chip A, where no chip B is
+const MOST = 32; // wires with levels of their own
 let waves = null;
-let prog = null;
+let duo = null, pairs = []; // rules for wires and words, and all talks our two chips know, which only this view loads
+let ready = null;
+let pair = null, asIs = ""; // what a visitor picked, until another program takes a place, and what our table says there
+let talk = null; // what this run showed so far
+let turn = 0; // counts picks, so files of an older one change nothing
 
-export async function openPrograms() {
-  if (waves) return;
-  waves = new Waves($("pins"), [...some(BIT.uio, 8, "uio"), { gap: true }, ...some(BIT.uo, 6, "uo")],
-    { idle: "Press Run" });
-  steer(waves, { moved: move });
-  field.guest.append(...Object.entries(GUESTS).map(([value, text]) => Object.assign(make("option", text), { value })));
-  try {
-    const names = await (await fetch("programs/list.json")).json();
-    field.program.append(...names.map((n) => make("option", n)));
-    field.program.value = names.includes("uart_tx.s") ? "uart_tx.s" : names[0];
-    await load();
-  } catch {
-    say("Programs did not load. Check your connection, then reload this page.", true);
+// ---- each wire over time, in a colour of whichever chip speaks ----
+class Talk extends Waves {
+  side() {
+    return 14 + Math.max(42, ...this.rows.map(({ label, pins }) => Math.max(this.long(label), this.high ? this.long(pins.join("  ")) : 0)));
+  }
+
+  drawRun() {
+    const { ctx, color } = this;
+    for (const row of this.rows) for (const [ink, from, to] of this.inks(row.mine, row.yours)) this.wave(row, row.level, ink, from, to);
+    this.dim();
+    let x = this.gutter;
+    for (const [i, name] of talk.names.entries()) {
+      ctx.fillStyle = i ? color.silk : color.accent;
+      ctx.fillText(name, x, 13);
+      x += this.long(name) + 16;
+    }
+  }
+
+  axis() {
+    if (this.trace) super.axis(); // no time stands here before a run
+  }
+
+  label({ y, h, label, pins }) {
+    const { ctx, color } = this, middle = y + h / 2 + 0.5, two = this.high && pins.join("");
+    ctx.fillStyle = color.silk;
+    ctx.fillText(label, 0, two ? middle - 8 : middle);
+    if (!two) return;
+    ctx.fillStyle = color.accent;
+    ctx.fillText(pins[0], 0, middle + 9);
+    ctx.fillStyle = color.silk;
+    ctx.fillText(pins[1], pins[0] ? this.long(`${pins[0]}  `) : 0, middle + 9);
   }
 }
 
-async function load() {
-  const name = field.program.value;
-  field.source.value = await (await fetch(`programs/${name}`)).text();
-  field.source.scrollTop = 0;
-  [field.guest.value, field.words.value] = NEEDS[name] ?? ["none", ""];
-}
-
-function say(text, bad = false) {
-  $("note").textContent = text;
-  $("note").classList.toggle("bad", bad);
-}
-
-// numbers and quoted text
-function words(text) {
-  return (text.match(/"[^"]*"|\S+/g) ?? []).flatMap((part) => {
-    if (/^".*"$/.test(part)) return [...new TextEncoder().encode(part.slice(1, -1))];
-    const v = /^(0x[\da-f]+|\d+)$/i.test(part) ? Number(part) : NaN;
-    if (!(v < 65536)) throw new AsmError(`Input cannot take ${part}. Write numbers such as 0x41, or text in quotes.`);
-    return v;
+// a row for each wire, then one for each pin outside of these which moved
+function setRows() {
+  const { nets, trace, one, some } = talk, { named, ALL } = duo, [first, second, level, mine, yours] = trace.wires ?? [], moved = (wire) => wire.n > wire.before(trace.from);
+  const of = (net, chip) => net.pins.filter((p) => Math.floor(p / ALL) === chip).map((p) => named(p % ALL)).join(" ");
+  let shown = nets.map((net, k) => ({ label: net.name || named(net.pins[0] % ALL), pins: one ? ["", ""] : [of(net, 0), of(net, 1)], level: level?.wires[k], mine: mine?.wires[k], yours: yours?.wires[k] }));
+  if (some) shown = shown.filter((row) => row.level && moved(row.level));
+  if (trace.wires && !one) [first, second].forEach((pins, chip) => {
+    for (let bit = 0; bit < ALL; bit++) {
+      const level = pins.wires[bit], drives = bit < 8 ? pins.wires[ALL + bit] : ALWAYS;
+      if (!moved(level) || nets.some((net) => net.pins.includes(chip * ALL + bit))) continue;
+      shown.push({ label: named(bit), pins: chip ? ["", "chip B"] : ["chip A", ""], level, mine: chip ? NEVER : drives, yours: chip ? drives : NEVER });
+    }
   });
+  if (shown.length === waves.rows.length && shown.every((row, i) => row.label === waves.rows[i].label && row.level === waves.rows[i].level)) return;
+  const n = Math.max(1, shown.length), tall = n > 8 ? 30 : n > 4 ? 46 : n > 2 ? 56 : 74;
+  waves.rows = shown;
+  waves.high = tall > 40; // room for names of pins too
+  $("pins").style.height = `${52 + n * tall}px`;
+  waves.resize();
 }
-
-// puts a cursor on a line of a text
-export function showLine(area, no) {
-  const at = area.value.split("\n").slice(0, no - 1).join("\n").length + (no > 1 ? 1 : 0);
-  const end = area.value.indexOf("\n", at);
-  area.focus();
-  area.setSelectionRange(at, end < 0 ? area.value.length : end);
-  area.scrollTop = Math.max(0, (no - 8) * 18);
-}
-
-function run() {
-  const name = field.program.value, source = field.source.value;
-  let list;
-  try {
-    list = words(field.words.value);
-    prog = assemble(source, name);
-  } catch (e) {
-    say(e.line ? `${e.message}. Fix line ${e.line}, then run again.` : e.message, true);
-    if (e.line) showLine(field.source, e.line);
-    return;
-  }
-  const trace = new Trace();
-  waves.clear();
-  const clocks = Number(field.span.value) * MS;
-  post({ source, name, kind: field.guest.value, words: list, clocks }, (m) => {
-    if (m.error) say(m.error, true);
-    if (m.trace) trace.add(m.trace);
-    if (m.result) finish(trace, m.result);
-  });
-  say(`Running ${prog.code.length} instructions.`);
-}
-
-function finish(trace, r) {
-  waves.trace = trace;
-  waves.zero = r.from;
-  waves.show(r.from, trace.clock);
-  move(trace.clock);
-  const alive = r.threads.filter((t) => t.alive).length;
-  say(`${prog.code.length} instructions ran for ${time(trace.clock - r.from, 1)}, and ${alive} thread${alive === 1 ? " is" : "s are"} alive.`);
-  table($("queues"), ["queue", "words"], r.queues.map((q, i) => [i, q.map(hex).join(" ") || "empty"]));
-  table($("threads"), ["slot", "state", "line", "source", "x", "y", "z", "p", "q", "late", "private page"],
-    r.threads.flatMap((t, slot) => {
-      if (!t.alive) return [];
-      const [no, text] = prog.lines[t.pc] ?? ["", ""];
-      const page = t.page.slice(0, t.page.findLastIndex(Boolean) + 1);
-      return [[slot, t.alone ? "alone" : "racing", no, text.split("#")[0].trim(), ...[t.x, t.y, t.z, t.p, t.q].map(hex),
-        t.late ? "yes" : "no", page.map(hex).join(" ") || "zeros"]];
-    }));
-}
-
-function table(el, head, rows) {
-  const line = (cells, tag) => {
-    const tr = document.createElement("tr");
-    tr.append(...cells.map((c) => make(tag, c)));
-    return tr;
-  };
-  el.replaceChildren(line(head, "th"), ...(rows.length ? rows : [["none"]]).map((r) => line(r, "td")));
-}
-
-function move(clock) {
-  waves.move(clock);
-  $("when").textContent = time(clock - waves.zero);
-  $("where").value = (clock - waves.zero) / (waves.trace.clock - waves.zero) * $("where").max;
-}
-
-$("editor").addEventListener("submit", (e) => {
-  e.preventDefault();
-  run();
-});
-field.program.addEventListener("change", load);
-$("where").oninput = () => {
-  if (waves.trace) move(Math.round(waves.zero + $("where").value / $("where").max * (waves.trace.clock - waves.zero)));
-};
-for (const b of document.querySelectorAll("[data-zoom]")) b.onclick = () => {
-  if (waves.trace) waves.zoom(Number(b.dataset.zoom));
-};
+const still = (level) => ({ level: () => level, before: () => 0, at: [] });
+const ALWAYS = still(1), NEVER = still(0);
