@@ -97,6 +97,12 @@ def lefts(crc, rows):
     return out
 
 
+def one(values):
+    """a set with one value which all of these have, or an empty one"""
+    first = {next(values)}
+    return first if all(v in first for v in values) else ()
+
+
 def starts(crc, left):
     """a first value and a last xor which explain what is left at each length, simple ones first
 
@@ -105,19 +111,19 @@ def starts(crc, left):
     ups = {n: power(n, g) for n in left}
     tries = []
     for xor in (0, full):
-        inits = {times(v ^ xor, power(-n, g), g) for n, v in left.items()}
-        if len(inits) == 1:
+        inits = one(times(v ^ xor, power(-n, g), g) for n, v in left.items())
+        if inits:
             init = inits.pop()
             tries.append((init not in (0, full), bool(xor), init, xor))
     for init in (0, full):
-        xors = {v ^ times(init, ups[n], g) for n, v in left.items()}
-        if len(xors) == 1:
+        xors = one(v ^ times(init, ups[n], g) for n, v in left.items())
+        if xors:
             tries.append((True, bool(init), init, xors.pop()))
     simple = bool(tries)
     if not tries:
         for init in solve(crc, left, ups):
-            xors = {v ^ times(init, ups[n], g) for n, v in left.items()}
-            if len(xors) == 1:
+            xors = one(v ^ times(init, ups[n], g) for n, v in left.items())
+            if xors:
                 tries.append((True, True, init, xors.pop()))
     if not tries:
         return 0

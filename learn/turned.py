@@ -551,10 +551,8 @@ def both(crc, parts, step):
         plain = None
         for one in asks:
             for last in says:
-                left, fits = dict(one[3]), True
-                for n, v in last[3].items() if last else ():
-                    fits &= left.setdefault(n, v) == v
-                got = starts(crc, left) if fits else 0
+                left = dict(one[3])
+                got = starts(crc, left) if all(left.setdefault(n, v) == v for n, v in (last[3].items() if last else ())) else 0
                 if got == 2:
                     return 2, (one, last), left
                 if got and not plain:
