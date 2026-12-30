@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """bits of wires without a clock, told from how long each level lasts"""
 
+from bisect import bisect_right
 from collections import Counter
 from functools import cached_property
 
@@ -37,6 +38,8 @@ def first_class(values):
     i = 1
     while i < len(s) and s[i] - s[i - 1] <= 0.06 * s[0] + (70 if s[i] > 2048 else 1.5):
         i += 1
+    if i < 4:                           # a few stray too far for a group
+        i = bisect_right(s, 1.45 * s[0])
     return sum(s[:i]) / i
 
 
@@ -49,7 +52,7 @@ def units_of(marks, spaces):
             u = small / n
             near = [t / u for t in marks + spaces if t < 9 * u]
             good = sum(abs(x - max(1, round(x))) <= 0.23 + 0.02 * x + 2 / u for x in near)
-            if near and good > 0.93 * len(near):
+            if len(near) > 0.05 * len(marks + spaces) and good > 0.93 * len(near):
                 whole = [(t, max(1, round(t / u))) for t in marks + spaces if t < 9 * u]
                 out.append(sum(t for t, _ in whole) / sum(k for _, k in whole))
                 out = others
