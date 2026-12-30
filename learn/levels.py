@@ -38,16 +38,16 @@ def cuts(talk):
     every = {}
     for n in inside(talk):
         frames = cut(talk, n)
-        head = common([f.bits for f in frames])
+        head = common([filled(f.bits) for f in frames])[:64]
         if len(head) > 5:               # what starts in another way belongs to a frame before it
-            odd = {f.first for f in frames if not f.bits.startswith(head)}
+            odd = {f.first for f in frames if not filled(f.bits).startswith(head)}
             frames = cut(talk, n, odd) if odd else frames
         if len(frames) > 11:
             every[tuple((f.start, f.units) for f in frames)] = frames
     good = []
     for frames in every.values():
-        head = common([f.bits for f in frames])
-        good.append(((2 * sum(f.bits.startswith(head) for f in frames) - len(frames)) * len(head), frames))
+        head = common([filled(f.bits) for f in frames])[:64]
+        good.append(((2 * sum(filled(f.bits).startswith(head) for f in frames) - len(frames)) * len(head), frames))
     good.sort(key=lambda g: -g[0])
     return [frames for n, frames in good if 2 * n > good[0][0]][:3]
 
@@ -105,6 +105,11 @@ def cut(talk, most, joined=()):
                 out.append(Frame(d, w, start, got[1], places[b - 1] - places[a], drawn(places[a:b]), MOST, times[b] if b < len(times) else after))
                 out[-1].first = times[a]
     return out
+
+
+def filled(bits, n=64):
+    """levels of a frame up to a length, a line rests behind it"""
+    return bits + "0" * (n - len(bits))
 
 
 def drawn(places):
