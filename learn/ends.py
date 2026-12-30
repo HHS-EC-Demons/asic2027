@@ -121,7 +121,8 @@ def far(totals, counts, i, each, lost):
     return False
 
 
-def counted(sides, flat, low, lost, fill):
+def counted(sides, flat, low, lost, fill, fields=None):
+    """counts which tell how long frames are, `fields` are bits and places worth a try, all if None"""
     asks = sides[0]
     order = sorted(range(len(asks)), key=lambda e: sum(s[e].least for s in sides))
     n = flat[0][0][0] if flat[0][0] else min(f.least for f in asks)
@@ -129,16 +130,30 @@ def counted(sides, flat, low, lost, fill):
     rows = [(f.text + fill * MOST)[:n] for f in asks]           # a last bit of a count may look like rest
     rows = [int(r[::-1] if low else r, 2) if n else 0 for r in rows]
     totals = [sum(s[e].least for s in sides) for e in range(len(asks))]
+    usual = order[lost:len(order) - lost]
+    mean = sum(totals[e] for e in usual) / len(usual)
+    apart = [0.0] * len(asks)           # how far lengths are from a mean, without odd frames
+    for e in usual:
+        apart[e] = totals[e] - mean
+    stray = sum(x * x for x in apart)
     ups = totals[j] - totals[i]
+    parts = [weights(s) for s in sides]
     out = []
-    for bits in range(1, 9):
+    for bits, places in groupby(fields, lambda f: f[0]) if fields is not None else ((b, [(b, at) for at in range(n - b + 1)]) for b in range(1, 9)):
         mask = (1 << bits) - 1
-        for at in range(n - bits + 1):
+        for _, at in places:
             shift = at if low else n - at - bits
+            if shift < 0:
+                continue
             up = (rows[j] >> shift & mask) - (rows[i] >> shift & mask)
             if up <= 0 or (ups - 16) / up > 2 * WIDE + 2 or (ups + 16) / up < 1:
                 continue
             counts = [r >> shift & mask for r in rows]
+            if counts.count(counts[len(counts) // 2]) > 0.95 * len(counts):     # a few odd frames are no count
+                continue
+            both = sum(map(mul, counts, apart))         # lengths have to go with a count
+            if both <= 0 or both * both < 0.15 * stray * (sum(map(mul, counts, counts)) - sum(counts) ** 2 / len(counts)):
+                continue
             some = [e for e, c in enumerate(counts) if c == counts[i] and totals[e] <= totals[j]]
             top = max(some, key=lambda e: totals[e])        # least of a frame stays unseen here
             if far(totals, counts, top, (totals[j] - totals[top]) / up, lost):
