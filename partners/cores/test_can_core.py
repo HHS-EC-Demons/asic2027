@@ -162,3 +162,30 @@ async def finds_its_rate(dut, kbit):
     witness.got.clear()
     witness.errors.clear()
     await talk(c, bus, other, witness, kbit, 3, rnd)
+
+
+@cocotb.test(timeout_time=60, timeout_unit="ms")
+@cocotb.parametrize(kbit=[1000, 250])
+async def one_wins(dut, kbit):
+    """both start on one bit after a frame of a third node, ids differ in one random bit, and a lower id has to win"""
+    c, bus, other, witness = await begin(dut, kbit)
+    third = can.Node(bus, kbit * 1000)
+    cocotb.start_soon(third.run())
+    rnd, won, ours = random.Random(kbit), 0, []
+    for i in range(12 if kbit > 250 else 5):
+        opening = Frame(rnd.getrandbits(11), [rnd.getrandbits(8) for _ in range(8)])
+        ext = rnd.random() < 0.7
+        ident = rnd.getrandbits(29 if ext else 11)
+        a, b = [Frame(v, [rnd.getrandbits(8)], ext) for v in (ident, ident ^ 1 << rnd.randrange(29 if ext else 11))]
+        third.send(opening)
+        await Timer(20e6 / kbit, "ns")
+        await c.push(0, words(a))
+        await other.send(b)
+        await heard(c, [opening, b], 3000)
+        assert await result(c) == 0
+        await Timer(5e6 / kbit, "ns")
+        assert witness.got[-3:] == [opening, *sorted([a, b], key=lambda f: f.ident)], witness.got[-3:]
+        won += a.ident < b.ident
+        ours += [opening, a]
+    assert other.got == ours and witness.errors == [] and await c.pull(1) == [None]
+    dut._log.info(f"CAN {kbit} kbit/s, our chip won {won} fights and lost {i + 1 - won}")
