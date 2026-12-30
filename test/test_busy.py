@@ -27,6 +27,7 @@ async def beside_busy_threads(dut, name):
         b.drive(w, v, "rest")
     cocotb.start_soon(b.run())
     await Timer(1, "us")
+    await c.write(100, [0] * 8)             # finished gates start with unknown bits
     at = await start_all(c, next(p for p in PROGRAMS if p[0] == name))
     await Timer(20, "us")
     own = bin((await c.status())["alive"]).count("1")
