@@ -237,6 +237,7 @@ class Link:
     def __init__(self, to, at, bits, kind, add):
         self.to, self.at, self.bits = to, at, bits      # first place in an answer and in a request
         self.kind, self.add = kind, add                 # xor or sum, and with what
+        self.two, self.spare = False, 0                 # may this be two numbers, and how many bits at its high end are copies
 
 
 def links(ask, say, low):
@@ -289,8 +290,10 @@ def differ(ask, say, at, to, bits, low):
     return add
 
 
-def added(ask, say, low, out, dark, solid):
-    """finds numbers of an answer which are a number of a request and something more"""
+def added(ask, say, low, out, dark, solid, apart=False):
+    """finds numbers of an answer which are a number of a request and something more
+
+    a bit in a number which always turns may start one more, surely if both parts add the same, or if they shall be `apart`"""
     left, dark = [], list(dark)
     owner = {i: k.at + i - k.to for k in out for i in range(k.to, k.to + k.bits)}
     still = {i for i, c in enumerate(columns(ask.rows, ask.head)) if c in (0, (1 << len(ask.rows)) - 1)}
@@ -312,14 +315,18 @@ def added(ask, say, low, out, dark, solid):
                 if d is None:
                     break
                 most, add = n, d
+            two = [n for n in range(t + 1, most) if (i + n if low else i - n) in owner and add >> n & 1]
+            most = next((n for n in two if apart or add >> n & (1 << n) - 1 == add & (1 << n) - 1), most)
             # a rare carry into higher bits may not have been heard, so these belong to this number as well
             top = max([n for n in range(1, most + 1) if (i + n - 1 if low else i + 1 - n) in dark], default=0)
             if top > t:
+                heard = top
                 while top < most and (j + top if low else j - top) not in still:
                     top += 1
                 most = top
                 x, at = (i, j) if low else (i + 1 - most, j + 1 - most)
                 got = Link(x, at, most, "sum", add & (1 << most) - 1)
+                got.two, got.spare = any(n < most for n in two), most - heard
         if not got:
             left += range(a, b)
             dark = [i for i in dark if not a <= i < b]
