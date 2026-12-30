@@ -60,6 +60,11 @@ def kinds(sheet, role):
     return out
 
 
+def soft(sheet, role, v):
+    """is there a word whose bits may go wrong, a count is none since a frame then has another length"""
+    return any(not f.name or f.name not in counts(sheet) and times(f, v) for f in (sheet.send if role == "device" else sheet.reply))
+
+
 # ---- from one description to another ----
 class Pair:
     """a true and a learned description of one line, with clocks of both strangers"""
@@ -158,6 +163,8 @@ def plan(pair, role, seed):
 
     for turn, kind in enumerate(kinds(t, role)):
         v = draw(t, turn, rnd)
+        while kind == BROKEN and not soft(t, role, v):
+            v = draw(t, turn, rnd)
         if role == "device":
             if kind == OTHER:
                 f = rnd.choice([f for f in t.send if f.name and not f.times and f.value is not None])
@@ -252,15 +259,17 @@ def paper(true, learned, scale, seed):
 
 
 # ---- a run on our chip ----
-def script(pair, role, seed, image_frames):
-    """lines for bench.cpp, `image_frames` load and start our program"""
+def script(pair, role, seed):
+    """lines for bench.cpp, a program for our chip still has to follow"""
     turns, memory, image = plan(pair, role, seed)
 
     def line(numbers):
         return " ".join(f"{x:x}" for x in numbers)
 
-    out = [f"role {ROLES.index(role)}", f"scale {pair.scale!r}", "memory " + line(memory), "image " + line(image)]
-    out += ["load " + line(f) for f in image_frames]
+    # each stranger keeps a clock of its own, and our chip takes a place of one of both
+    scale = pair.scale if role == "device" else 2 - pair.scale
+    out = [f"role {ROLES.index(role)}", f"scale {scale!r}", f"quick {max(0, 1 - pair.scale)!r}",
+           f"seed {random.Random(f'{seed}/{role}/bench').getrandbits(32)}", "memory " + line(memory), "image " + line(image)]
     for t in turns:
         out.append(f"turn {t.kind}")
         out += [f"value {name} {line(x)}" for name, x in t.values.items()]
