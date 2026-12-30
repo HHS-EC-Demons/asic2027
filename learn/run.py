@@ -106,7 +106,8 @@ def heard(seed, i, paper):
         return {**r, "learned": None, "why": f"no recording, {e}", "seconds": 0, "words": 0, "lines": 0, "first": []}
     start = time.time()
     r["learned"], r["why"] = learner(lines)
-    return {**r, "seconds": round(time.time() - start, 1), "words": sum(len(x.split()) for x in lines), "lines": len(lines)}
+    return {**r, "seconds": round(time.time() - start, 1), "words": sum(len(x.split()) for x in lines), "lines": len(lines),
+            "first": lines[0].split()[:16] if lines else []}
 
 
 def on_paper(r, name):
