@@ -148,6 +148,9 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 | Quadrature | receive | `quadrature` | every edge | `test_motion` |
 | Step and direction | send | `stepper` | with ramps | `test_motion` |
 | Frequency and duty | receive | `meter` | one wire | `test_meter` |
+| DShot to a motor driver | sender | `dshot_tx` | 150 to 1,200 kbit/s | `test_dshot` |
+| DShot on one of four wires, finds wire and rate | receiver | `dshot_rx` | 150, 300, 600 and 1,200 kbit/s, 1% off | `test_dshot` |
+| DShot with an answer on one wire | flight controller | `dshot_bidir` | 300 and 600 kbit/s, answers 6% off | `test_dshot` |
 
 ## Line codes
 
