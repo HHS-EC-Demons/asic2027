@@ -58,6 +58,21 @@ jobs:
           sudo modprobe -a userio atkbd evdev
           sudo $(which python3) partners/ps2_keys.py "hello from our chip" && sudo dmesg | grep -i "input\|atkbd\|userio" | tail
 
+      - name: Linux refuses our chip with a fault planted in each program
+        if: ${{ !cancelled() }}
+        run: |
+          lab() { sudo ip netns exec lab "$@"; }
+          sudo pkill -f "[p]artners/network.py" || true; sleep 2
+          sum="                # checksum"
+          lab env PLANT="add x, 8$sum > add x, 9$sum" $(which python3) partners/network.py > planted.log 2>&1 &
+          for i in $(seq 60); do grep -q listens planted.log && break; sleep 1; done
+          lab ping -c 10 -i 0.3 -W 3 10.0.0.2 | tail -3 | tee planted.txt; tail -3 planted.log
+          grep -q " 100% packet loss" planted.txt
+          size="DEVICE 0x12 1 0x10 1 0 0 0"
+          if sudo PLANT="$size 8 > $size 7" timeout 90 $(which python3) partners/usb_keys.py hello; then exit 1; fi
+          if sudo PLANT=$'pull x, 0 > pull x, 0\n xor x, 1' timeout 90 $(which python3) partners/ps2_keys.py hello; then exit 1; fi
+          sudo dmesg | tail -12
+
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
