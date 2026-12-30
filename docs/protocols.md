@@ -113,6 +113,7 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 | I2C memory and port chips | target | `i2c_eeprom`, `i2c_ports` | 100 kHz to 1 MHz | `test_i2c_targets` |
 | SWD | host | `swd_host` | 1 and 3.5 MHz | `test_swd` |
 | SWD | target | `swd_target` | 1 and 4 MHz | `test_swd` |
+| SWD, a debug port with a memory behind it | target | `swd_mem` | 0.2 to 4 MHz | `test_swd` |
 | JTAG | host | `jtag_host` | 0.5 and 3.75 MHz | `test_jtag` |
 | JTAG | target | `jtag_tap` | 1 and 1.25 MHz | `test_jtag` |
 | MDIO clause 22 and 45 | both | `mdio_ctrl`, `mdio_phy` | 1 and 2.5 MHz | `test_mdio` |
@@ -140,6 +141,7 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 | NEC infrared | both | `nec_tx`, `nec_rx` | 38 kHz carrier | `test_nec`, `test_nec_tx` |
 | RC5 and RC6 infrared | both | `rc5_tx`, `rc5_rx`, `rc6_tx`, `rc6_rx` | 36 kHz carrier | `test_rc5`, `test_rc6` |
 | Sony SIRC infrared | both | `sirc_tx`, `sirc_rx` | 40 kHz carrier | `test_sirc` |
+| Infrared receiver part, and four remotes at once | receive | `ir_part` | 36 to 40 kHz carrier | `test_remotes` |
 | Wiegand 26 | both | `wiegand_tx`, `wiegand_rx` | reader timing | `test_wiegand` |
 | Servo, 8 wires | send | `servo` | 3 and 20 ms frames | `test_servo` |
 | PPM, 8 channels | both | `ppm_tx`, `ppm_rx` | 20 ms frames | `test_servo` |

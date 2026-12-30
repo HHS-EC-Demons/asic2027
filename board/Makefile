@@ -51,7 +51,7 @@ nine := nine,reply
 played := played
 lottery := lottery,lottery-inside
 $(foreach p,$(PARTS),$(eval played_$(p) := played))
-digits := digits,listen,capture,jtag
+digits := digits,listen,capture,jtag,swd
 desk := loop,flash,silent,usb,ps2
 $(foreach p,1 2 3 4,$(eval pair_$(p) := pair))
 # longest first
