@@ -234,7 +234,7 @@ def suited(write, heard, times, roles):
         while not stop and times and len(roles) == 2 and times.gap - 1 > inside(said()):      # a shorter gap as long as this suits both better
             now = fair()
             times.gap -= 1
-            if now > 0.9999 or why() or fair() <= now:
+            if now > 0.9999 or why() or fair() <= now or times.late and answers(said()) > times.safe:
                 times.gap += 1
                 break
         rank = bool(stop), -highest(said())

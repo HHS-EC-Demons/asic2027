@@ -258,7 +258,7 @@ class Numbers:
         self.gap = quiet(rests)
         self.short = shortest(rests) * ask * self.rate / CLK if rests else 0       # a shortest pause we heard, and how many could have been this short
         self.many = min(sum(r < 2 * shortest(rests) for r in rests), len(rests) / 2) if rests else 0     # a host may be slow at any time
-        self.soon = self.first = self.late = self.last = None
+        self.soon = self.first = self.late = self.last = self.safe = None
         if says:                        # an answer may come earlier and later than any we heard
             waits = [(a.start - q.end) / say for q, a in pairs]
             low, high = min(waits), max(waits)
@@ -269,6 +269,7 @@ class Numbers:
             self.soon = min(max(int(low > 0.7), int(low - more)), self.first)
             self.late = int(high + more) + 1
             self.low = low, low - 3 * (high - low) / len(waits)
+            self.safe = 0.1 * low + 0.9 * high              # a last answer may look late since ends of long frames stray
 
     def fair(self, own, other):
         """how likely a next pause suits our controller, which rests `own` bits, and our device, which needs `other`
