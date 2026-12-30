@@ -577,7 +577,7 @@ def ranked(roles, ways):
     two = any(t[5] for t in tries)
     slow = Counter()                    # a last level takes long, so only likely ways of each code get there
     for level, bits in ((CRCS, 1 << 20), (SUMS, 1 << 19), (TURNED, 1 << 19)):    # a crc is quick to find
-        good, firsts, before = {}, [], []       # codes with a check for all that moves, news of these, and all with a result
+        good, firsts, before, failed = {}, [], [], set()    # codes with a check for all that moves, news of these, and all with a result or none
         if level == SUMS:               # a parity suits one of two ways only, as each bit of the other is inverted
             odd = {id(g[4]) for g in got if g[3].odd is not None}
             tries.sort(key=lambda t: id(t[2]) not in odd)
@@ -597,13 +597,15 @@ def ranked(roles, ways):
             long = len(asks[0]) + len(says[0]) if says else len(asks[0])
             if not twice(good[kind], (way, low, long), level) if kind in good else good and few > min(firsts) + 1:
                 continue
+            same, frames = (way.code[0], way.lead, way.stuff, low), frozenset(zip(asks, says or asks))
+            if (same, frames) in failed:
+                continue
             if level == TURNED:
                 one = kind, bool(says)
                 if len(asks) < 12 or lost > 0.5 or slow[one] == (16 if says else 10) or slow[id(way), low] == 4:
                     continue
                 slow[one] += 1
                 slow[id(way), low] += 1
-            same, frames = (way.code[0], way.lead, way.stuff, low), frozenset(zip(asks, says or asks))
             if any(k == same and frames <= f for k, f in before):       # fewer frames tell no more
                 continue
             room = whole(roles.windows)
@@ -614,6 +616,7 @@ def ranked(roles, ways):
                                 way.spare((asks, says or []), pairs))
             except Unknown as e:
                 why = why or e
+                failed.add((same, frames))
                 continue
             before.append((same, frames))
             proven = found.sure and found.proof > CHANCE
