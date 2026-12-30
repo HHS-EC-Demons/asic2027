@@ -1,4 +1,4 @@
-// films our front page and then our Lab picture by picture, so a slow computer makes a smooth film too
+// films our front page, our chip page and then our Lab picture by picture, so a slow computer makes a smooth film too
 // film.mjs part <n> <of> <file.mp4> makes one part, film.mjs look <folder> <second> ... draws single pictures
 import { spawn } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -7,11 +7,12 @@ import { join } from "node:path";
 import { HIGH, LINKS, places } from "../web/form.js";
 import { between, clamp, ease, shot, shots } from "../web/shots.js";
 import { end, fault, home, launch, open } from "../web/test/site.mjs";
+import { NAMED } from "../web/things.js";
 
 const [W, H] = [1920, 1080], RATE = 60, DIGIT = "7", FINE = Number(process.env.FINE ?? 1.5); // dots drawn for each one of our film, along each side
 
-// at our end a camera dives into a bare part of our Lab key
-const LAB = 1, DIVE = 1.2, { wide } = LINKS, [x, z] = places(wide, 4)[LAB];
+// at our end a camera dives into a bare part of our golden key
+const CHIP = 0, DIVE = 1.2, { wide } = LINKS, [x, z] = places(wide)[CHIP];
 const bare = shot([x, HIGH, z + wide.d * 0.37], [0.5, -9, 80], 30, 0, 0);
 const dive = Array.from({ length: DIVE * RATE }, (_, i) => between(shots(false).end, bare, ease(i / (DIVE * RATE - 1))));
 
@@ -65,7 +66,7 @@ function direct({ rate, fine, dive, key }) {
     n++;
     return { picture: stage.canvas.toDataURL("image/png").split(",")[1], over };
   };
-  // our Lab comes up from below over what our camera saw last
+  // a next page comes up from below over what our camera saw last
   const flat = Object.assign(document.createElement("canvas"), { width: stage.canvas.width, height: stage.canvas.height }), c = flat.getContext("2d");
   const image = (data) => new Promise((done, bad) => Object.assign(new Image(), { onload() { done(this); }, onerror: bad, src: `data:image/png;base64,${data}` }));
   window.rise = async (below, above, k) => {
@@ -81,7 +82,50 @@ function direct({ rate, fine, dive, key }) {
     c.drawImage(next, 0, 0, next.width, next.height * top, 0, 0, width, height * top);
     return flat.toDataURL("image/png").split(",")[1];
   };
-  return SEND + (stage.story.done + 2.4 - 1.2) + REAL + GO + STAY + DOWN + dive.length * dt; // seconds until our Lab comes
+  // and one gold gives way to another
+  window.blend = async (was, now, k) => {
+    const [old, next] = await Promise.all([was, now].map(image));
+    c.globalAlpha = 1;
+    c.drawImage(old, 0, 0, flat.width, flat.height);
+    c.globalAlpha = k;
+    c.drawImage(next, 0, 0, flat.width, flat.height);
+    c.globalAlpha = 1;
+    return flat.toDataURL("image/png").split(",")[1];
+  };
+  return SEND + (stage.story.done + 2.4 - 1.2) + REAL + GO + STAY + DOWN + dive.length * dt; // seconds until our chip page comes
+}
+
+// our open chip from as near to one golden name as we were to our key, then one named part after another lights up, and somebody touches one
+function inside({ rate, fine, way, kind, name, turns, waits, touch, whole, swing }) {
+  const { bench } = document.getElementById("scene"), dt = 1 / rate, draw = bench.draw.bind(bench), { tags, follow } = bench, goal = bench.goal.bind(bench);
+  const out = way.length * dt, ease = (x) => { const v = Math.min(1, Math.max(0, x)); return v * v * v * (v * (v * 6 - 15) + 10); };
+  cancelAnimationFrame(bench.next);
+  bench.next = -1; // nothing wakes this page
+  bench.most = fine;
+  bench.still = { sharp: 1, samples: 4 };
+  Object.assign(bench, { calm: false, weak: false, shut: false, spread: 2, night: null, moving: bench.still, pose: null, follow: 1e9, flow: 1, light: 0 });
+  bench.budget.next = () => 1;
+  bench.fit(bench.still);
+  bench.choose(bench.main);
+  Object.assign(bench, { hasty: false, tour: -waits, hold: 1e9 });
+  tags.time = 99; // all names stand by now
+  let s = 0, n = -1;
+  bench.goal = () => way[n] ?? goal();
+  const step = () => {
+    n++;
+    if (n === way.length) bench.follow = follow;
+    if (s < touch && s + dt >= touch) bench.choose(bench.main, bench.piece(kind));
+    bench.turn = swing * ease((s - out) / (whole - out)); // a slow walk around it shows how deep it is
+    bench.look(dt);
+    bench.act(dt);
+    if (s < touch) tags.on.value[name] = Math.min(1, Math.max(0, 1 + (turns - s) / 0.25)); // our golden name turns dark like all others
+    s += dt;
+  };
+  window.film = (to) => {
+    while (n < to) step();
+    draw();
+    return bench.canvas.toDataURL("image/png").split(",")[1];
+  };
 }
 
 const browser = await launch("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist");
@@ -94,7 +138,23 @@ await page.keyboard.press(DIGIT);
 await page.locator("#pad").blur(); // so a hand draws this number in our film
 const ready = () => { const { story, reel, drawing } = document.getElementById("scene").stage; return story?.drawing.n === drawing.n && reel?.n > (story.whole - story.first) * 60; };
 await page.waitForFunction(ready, null, { timeout: 240000 }).catch(() => fault("our chip gave no answer"));
-const long = await page.evaluate(direct, { rate: RATE, fine: FINE, dive, key: LAB }), first = Math.round(long * RATE);
+const long = await page.evaluate(direct, { rate: RATE, fine: FINE, dive, key: CHIP }), first = Math.round(long * RATE);
+
+// seconds until our camera is out of gold, until one more name lights up, until somebody touches a part, and until our Lab comes
+const OUT = 1.6, TURNS = 1, WAITS = 0.7, TOUCH = 9.4, INSIDE = 13, MIX = 0.35, KIND = "program", SWING = -0.11;
+const solid = first + Math.round(INSIDE * RATE); // so many pictures are 3D
+let chip = null;
+async function inChip(n) {
+  if (!chip) {
+    chip = await open(browser, W, H, { quiet: /GPU stall|GL Driver Message|KHR_parallel|404/ });
+    await chip.goto(`${home}chip/`);
+    await chip.waitForFunction(() => document.getElementById("scene").bench?.shut === false, null, { timeout: 240000 }).catch(() => fault("no 3D on our chip page"));
+    const { close, key: { a, b, d } } = await chip.evaluate((kind) => { const { stage, tags } = document.getElementById("scene").bench; return { close: stage, key: tags.how.keys.find((key) => key.kind === kind) }; }, KIND);
+    const gold = shot([a, 0.37, b + d * 0.37], [0.29 * d, -9, 80], 30, 0, 1), way = Array.from({ length: OUT * RATE }, (_, i) => between(gold, close, ease(i / (OUT * RATE - 1))));
+    await chip.evaluate(inside, { rate: RATE, fine: FINE, way, kind: KIND, name: NAMED.indexOf(KIND), turns: TURNS, waits: WAITS, touch: TOUCH, whole: INSIDE, swing: SWING });
+  }
+  return chip.evaluate((n) => window.film(n), n);
+}
 
 // our Lab with a clock chip somebody recorded, drawn a third larger so a small video stays readable
 const LARGER = 4 / 3, lab = await open(browser, W / LARGER, H / LARGER, { card: false, deviceScaleFactor: FINE * LARGER, quiet: /404/ });
@@ -136,8 +196,8 @@ const LABS = READ + SINK + GUESS + TELL + REST;
 // then two chips speak a language drawn on the spot, these are seconds for a way back up, a move aside, reading, one key, a text, all messages, a verdict, a first message once more and an end
 const UP = 0.8, ASIDE = 0.7, ALONE = 2.6, KEY = 0.15, WRITE = 3.2, TALK = 6.6, VERDICT = 1.4, AGAIN = 3.4, LAST = 3.2;
 const [press, wrote, said, again] = [ALONE, WRITE, TALK, VERDICT].reduce((at, s) => [...at, at.at(-1) + s], [UP + ASIDE]).slice(1);
-const all = first + Math.round((LABS + again + AGAIN + LAST) * RATE);
-console.log(`${(all / RATE).toFixed(2)} seconds, ${all} pictures, our Lab from ${long.toFixed(2)} s on, ${ends.length} guesses end, one is left after ${name} of ${whole} ms, ${found}`);
+const all = solid + Math.round((LABS + again + AGAIN + LAST) * RATE);
+console.log(`${(all / RATE).toFixed(2)} seconds, ${all} pictures, our chip from ${long.toFixed(2)} s on, our Lab from ${(solid / RATE).toFixed(2)} s on, ${ends.length} guesses end, one is left after ${name} of ${whole} ms, ${found}`);
 
 // a picture of our Lab at so many seconds after it came, close enough to see each cross and then all of this run
 let span = whole;
@@ -237,20 +297,26 @@ async function inTalk(at) {
 }
 
 const film = async (n) => (await page.evaluate((n) => window.film(n), n)).picture;
-let below, above;
+let gold, below, above;
 async function picture(n) {
   if (n < first) return film(n);
-  const at = (n - first + 1) / RATE;
+  if (n < solid) {
+    const now = await inChip(n - first), k = (n - first + 1) / RATE / MIX;
+    if (k >= 1) return now;
+    gold ??= await film(first - 1);
+    return page.evaluate(([was, now, k]) => window.blend(was, now, k), [gold, now, ease(k)]);
+  }
+  const at = (n - solid + 1) / RATE;
   if (at >= LABS) return inTalk(at - LABS);
   if (at >= RISE) return inLab(at);
-  below ??= await film(first - 1);
+  below ??= await inChip(solid - first - 1);
   above ??= await inLab(0);
   return page.evaluate(([below, above, k]) => window.rise(below, above, k), [below, above, 1 - (1 - at / RISE) ** 4]);
 }
 // picture at which one part begins, one of our Lab takes a twentieth of one in 3D
 const begins = (part, parts) => {
-  const at = (first + (all - first) / 20) * part / parts;
-  return Math.round(at < first ? at : first + (at - first) * 20);
+  const at = (solid + (all - solid) / 20) * part / parts;
+  return Math.round(at < solid ? at : solid + (at - solid) * 20);
 };
 
 const [way, ...rest] = process.argv.slice(2);
