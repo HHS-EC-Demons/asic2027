@@ -179,7 +179,7 @@ def apart(clocked, low):
     begins = {d: [r.find("0") if "0" in r else len(r) for r in clocked.rows[d]] for d in pair}
     d, a = min((pair, pair[::-1]), key=lambda p: sum(e > b for e, b in zip(ends[p[0]], begins[p[1]])))
     rows, says = clocked.rows[d], clocked.rows[a]
-    count = counted(rows, [""] * len(rows), low)
+    count = counted(rows, [""] * len(rows), low, max(ends[d]) + 1)
     values = count.values if count else [0] * len(rows)
     least = count.at + count.bits if count else 1
     for up in grows(count):
