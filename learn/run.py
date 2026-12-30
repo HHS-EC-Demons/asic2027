@@ -100,10 +100,10 @@ def heard(seed, i, paper):
     side.all()
     r = {"id": i, "text": text, "scale": side.scale, "exchanges": len(side.ends), "clocks": 0,
          "stopped": limits(text), "sides": {}, "controls": {}}
-    if paper:
-        lines = talk.record(side, name)
-    else:
-        lines, r["clocks"] = recorded(side, name)
+    try:
+        lines, r["clocks"] = (talk.record(side, name), 0) if paper else recorded(side, name)
+    except RuntimeError as e:
+        return {**r, "learned": None, "why": f"no recording, {e}", "seconds": 0, "words": 0, "lines": 0, "first": []}
     start = time.time()
     r["learned"], r["why"] = learner(lines)
     return {**r, "seconds": round(time.time() - start, 1), "words": sum(len(x.split()) for x in lines), "lines": len(lines)}
@@ -133,7 +133,10 @@ def examined(r, role, name):
         return f"nobody can read it, {e}", 0, {}
 
     def run(load):
-        got = json.loads(bench("exam", job + load)[0])
+        try:
+            got = json.loads(bench("exam", job + load)[0])
+        except RuntimeError as e:
+            return f"no exam, {e}", 0
         return got["why"], got["clocks"]
 
     why, clocks = run(load)
@@ -141,7 +144,8 @@ def examined(r, role, name):
     if not why:
         for control, text in zip(CONTROLS, (r["other"], changed(r["learned"], name), swapped(r["learned"], name))):
             if text:
-                seen[control], more = run(program(text, role))
+                got, more = run(program(text, role))
+                seen[control] = "" if got.startswith("no exam") else got        # a crash notices nothing
                 clocks += more
     return why, clocks, seen
 
