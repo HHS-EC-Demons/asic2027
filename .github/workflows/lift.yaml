@@ -1,6 +1,6 @@
 name: lift
 
-# a message after broken answers has to arrive, with our compiler before and after commit 3e6ee70
+# recorded levels of five fast protocols with a clock, since a copy of 624 with a wrong clock edge stayed unnoticed
 on:
   push:
     branches: [mates]
@@ -13,41 +13,47 @@ permissions:
 
 env:
   GH_TOKEN: ${{ github.token }}
-  WEB: 52632001908            # a run which built our page
-  PRACTICE: 52638270796       # plays 1 and 2 of this run ended at their time limit
+  PLAIN: 52657571388          # a run of thousand.yaml which built our simulation
 
 jobs:
-  lift:
+  look:
     runs-on: ubuntu-26.04
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          fetch-depth: 0
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-      - run: gh run download $WEB -n site -D site
-      - name: without our repair this test fails
+          python-version: "3.11"
+      - run: gh run download $PLAIN -n plain -D board/build/plain && chmod +x board/build/plain/plain
+      - name: clocks between each clock edge and data changes around this edge
         run: |
-          git checkout -q 743371c -- tools web
-          node web/test/pair.mjs flip plain flip manchester biphase > a.txt & a=$!
-          node web/test/pair.mjs flip pulse uart clock > b.txt || b=failed
-          wait $a || a=failed
-          cat a.txt b.txt
-          [ "$a $b" = "failed failed" ]
-      - name: this test passes with our repair
-        run: |
-          git checkout -q 3e6ee70 -- tools web
-          node web/test/describe.mjs
-          node web/test/pair.mjs flip plain flip manchester biphase > a.txt & a=$!
-          node web/test/pair.mjs flip pulse uart clock > b.txt || b=failed
-          wait $a || a=failed
-          cat a.txt b.txt
-          [ "$a" != failed ] && [ -z "$b" ]
-      - name: read practice of six other draws as far as this went
-        if: always()
-        run: |
-          git checkout -q HEAD -- tools web
-          gh run download $PRACTICE -p "logs*" -D practice
-          for log in practice/*; do python3 -B board/sim/thousand.py table played.csv $log/*.log || true; done
+          cat > look.py <<'END'
+          import collections, runpy, sys
+          sys.path[:0] = ["board", "board/sim"]
+          import frames, pair
+
+          kept, shown = pair.Talk.levels, collections.Counter()
+
+          def levels(self):
+              seen, s = kept(self), self.s
+              wires = frames.Heard(s, seen, pair.KHZ[0]).wires
+              name = f"LEVELS {s.rate} bits a second, takes a bit at {s.kind} edge, a change may come {frames.STRAY * 60e6 / s.rate - frames.LATE:.2f} clocks from this edge"
+              for role in ("data", "back"):
+                  changes = [t for t, _ in wires.get(role, ())]
+                  for which, edges in ("first", wires["clock"][0::2]), ("second", wires["clock"][1::2]):
+                      before = min((t - c for t, _ in edges for c in changes if c <= t), default=None)
+                      behind = min((c - t for t, _ in edges for c in changes if c > t), default=None)
+                      if changes:
+                          print(name, role, "changes", before, "clocks before and", behind, "clocks behind a", which, "edge", flush=True)
+              shown[s.rate] += 1
+              if shown[s.rate] == 1:
+                  print("SEEN", s.rate, *s.wires, *(f"{t} {v & 15:x}" for t, v in seen), flush=True)
+              return seen
+
+          pair.Talk.levels = levels
+          sys.argv = ["board/bench.py", "--board", "pair", "--model", "board/build/plain/plain", "quiet", "--only", "pair",
+                      "--numbers", "624,296,242,417,675", "--seed", "1", "--log", "levels.log"]
+          runpy.run_path("board/bench.py", run_name="__main__")
+          END
+          KHZ=60000 python3 -B look.py || true
+          grep "unnoticed\| noticed . of" levels.log
