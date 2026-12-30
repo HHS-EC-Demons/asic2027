@@ -463,7 +463,7 @@ def news(asks, says):
 
 
 def rank(both, sizes):
-    """how many of the first bits of requests and answers follow from no others, a copy never counts"""
+    """how many of the first bits of requests and answers follow from no others, a copy never counts if so many frames have no equal bits by chance"""
     every, free = (1 << len(both[0])) - 1, []
     for rows, n in zip(both, sizes):
         free += [c for c in columns([r.ljust(n, "0") for r in rows], n) if c not in (0, every)]
@@ -475,7 +475,8 @@ def rank(both, sizes):
             basis.append(c)
     new = len(basis) - 1
     unsure = min(max(new + 8 - len(both[0]), 0) / 7, 1)     # as many as frames, so there may be more
-    return new + unsure * (len({min(c, c ^ every) for c in free}) - new)
+    many = len({min(c, c ^ every) for c in free} if len(free) ** 2 < every else free)
+    return new + unsure * (many - new)
 
 
 def returned(asks, says, n):
