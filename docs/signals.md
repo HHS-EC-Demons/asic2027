@@ -143,6 +143,27 @@ Our script knows three more causes since round two, so 15 recordings of round tw
 | jtag/glyn_tonga2/glyn_tonga2_reset | jtag | no name | spi clk2 data0 cs3 after 131 ms | no name | sampled too slowly for our rule, so data seems to move at odd times |
 | jtag/olimex_stm32-h103/olimex_stm32-h103_init_reset_init_10s | jtag | right | jtag tck0 tms1 tdo3 tdi2 after 312 ms | no name | tdo rests high between scans, so tdo reads as tms, and a word which a debugger writes reads as an id |
 
+## In our Lab
+
+Visitors can open a recording of their own in [our Lab](https://asic2027.netlify.app/lab.html), and a [script of ours](../web/test/strangers.mjs) opened all 601 recordings of this collection there too, with our page's own code and with no wire chosen by hand. Our Lab puts a file's first four channels which change on our four wires and plays up to 60 ms of a file at a time, or more of a slow file, and our script goes on for up to five such parts. A name is right here if its protocol is, and this count leaves wires unchecked.
+
+| traffic | recordings | right | no name | another name |
+|---|---|---|---|---|
+| uart | 87 | 74 | 13 | 0 |
+| i2c | 144 | 92 | 47 | 5 |
+| spi | 71 | 19 | 52 | 0 |
+| swd | 28 | 6 | 22 | 0 |
+| jtag | 18 | 3 | 15 | 0 |
+| usb | 15 | 14 | 1 | 0 |
+| can | 15 | 7 | 8 | 0 |
+| ps2 | 2 | 2 | 0 | 0 |
+| all nine | 380 | 217 | 158 | 5 |
+| other protocols | 149 | | 145 | 4 |
+| uart at another rate or word length | 50 | 8 | 42 | 0 |
+| usb full speed, spi without a low select, and unknown | 22 | | 22 | 0 |
+
+Of these 5 i2c recordings two hold usb as well, and our chip named this usb with both wires as each file calls them. Two more were sampled too slowly for our rule, and in one a write protect wire passed for a select.
+
 ## Programs for a known protocol
 
 Here a program for one protocol gets wires and a rate, and a recording is complete once our chip outputs every message a sigrok decoder reads from this recording.
