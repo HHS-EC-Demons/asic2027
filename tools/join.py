@@ -156,3 +156,56 @@ def join(parts, defs=None):
     if wrong:
         raise asm.AsmError(wrong)
     return placed, used
+
+
+def some(names):
+    """wires as uio0 uio1, or words as 16 to 35, or a dash"""
+    if not all(isinstance(n, int) for n in names):
+        return " ".join(sorted(names)) or "-"
+    runs = []
+    for n in sorted(names):
+        if runs and n == runs[-1][1] + 1:
+            runs[-1][1] = n
+        else:
+            runs.append([n, n])
+    return ", ".join(f"{a}" if a == b else f"{a} to {b}" for a, b in runs) or "-"
+
+
+def table(parts, placed, used):
+    """what each program takes, where more stands for wires or words which a register picks"""
+    rows = [["program", "start", "instructions", "threads", "drives", "hears", "host pushes", "host pulls", "data words"]]
+    for (name, *_), (at, prog, _), u in zip(parts, placed, used):
+        rows.append([name, f"{at:03x}", len(prog.code), u["threads"], some(u["drives"]), some(u["hears"]), some(u["pulls"]), some(u["pushes"]),
+                     " and ".join([some(u["words"])] * bool(u["words"]) + ["more"] * bool(u["tables"])) or "-"])
+    wide = [max(len(str(r[i])) for r in rows) for i in range(len(rows[0]))]
+    lines = ["  ".join(str(v).ljust(n) for v, n in zip(r, wide)).rstrip() for r in rows]
+    for slot in 0, 1:
+        both = [name for (name, *_), u in zip(parts, used) if slot in u["crc"]]
+        if len(both) > 1:
+            lines.append(f"{' and '.join(both)} use CRC slot {slot}, so one polynomial there has to fit all")
+    wires, queues = [set().union(*(u[k] for u in used for k in ways)) for ways in (("drives", "hears"), ("pushes", "pulls"))]
+    return "\n".join([*lines, "", ", ".join([
+        f"{sum(len(prog.code) for _, prog, _ in placed)} of 512 instructions", f"up to {sum(u['threads'] for u in used)} of {asm.SLOTS} threads",
+        f"{'at least ' * ('more' in wires)}{len(wires & set(WIRES))} of {len(WIRES)} wires", f"{len(wires & set(NETS))} of 4 nets",
+        f"{len(queues)} of 8 queues"])])
+
+
+def main():
+    if len(sys.argv) not in (2, 3):
+        sys.exit("usage join.py plan.txt [out.hex]")
+    try:
+        with open(sys.argv[1]) as f:
+            parts = plan(f.read())
+        placed, used = join(parts)
+    except (OSError, asm.AsmError) as e:
+        sys.exit(f"joining stopped, {e}")
+    print(table(parts, placed, used))
+    if len(sys.argv) == 3:
+        with open(sys.argv[2], "w") as f:
+            f.writelines(f"{w:08x}\n" for _, prog, _ in placed for w in prog.code)
+            f.writelines(f"@{k:03x} {v:04x}\n" for _, prog, _ in placed for k, v in sorted(prog.data.items()))
+            f.writelines(f">{at:03x}\n" for at, *_ in placed)
+
+
+if __name__ == "__main__":
+    main()
