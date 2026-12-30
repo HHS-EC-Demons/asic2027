@@ -152,18 +152,20 @@ def by_rest(rows):
     return out
 
 
-def again(rows, two, ask, say):
-    """goes through all frames once more, now it is known how these look, returns pairs and how many frames do not suit"""
+def again(rows, two, ask, say, known):
+    """goes through all frames once more, now it is known how these look, returns pairs and how many frames do not suit
+
+    `known` tells of some frames that these are requests, 0, or answers, 1"""
     pairs, odd = [], 0
     for row in rows:
         i = 0
         while i < len(row):
-            v = ask(row[i])
+            v = ask(row[i]) if known.get(id(row[i])) != 1 else None
             if v is None:
-                odd += 1
+                odd += known.get(id(row[i])) != 1
             elif not two:
                 pairs.append((row[i], None))
-            elif i + 1 < len(row) and say(row[i + 1], v):
+            elif i + 1 < len(row) and known.get(id(row[i + 1])) != 0 and say(row[i + 1], v):
                 pairs.append((row[i], row[i + 1]))
                 i += 1
             i += 1
