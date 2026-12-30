@@ -33,6 +33,7 @@ from wires import Roles                 # noqa: E402
 
 MOST = 7                                # bits our chip counts in front of a stuffed one
 ENOUGH = 400                            # exchanges which tell all rules
+CHANCE = 45                             # no check fits so many bits by chance
 
 
 def with_clock(roles):
@@ -66,7 +67,7 @@ def with_clock(roles):
             except Unknown as e:
                 why = why or e
                 continue
-            keep = unsure if some is longer and not found.sure else best
+            keep = unsure if some is longer and not (found.sure or found.proof > CHANCE) else best
             rank, late = (*found.rank, 0), sure.get(id(one), 0)
             if says:                    # a rest tells two frames, but a last word of a check may look like one
                 lone = len(set(asks)) == 1 or "check" in found.send and "check" not in found.reply
@@ -612,7 +613,7 @@ def ranked(roles, ways):
                 why = why or e
                 continue
             before.append((same, frames))
-            proven = found.sure and found.proof > 45        # no check fits so many frames by chance
+            proven = found.sure and found.proof > CHANCE
             if proven and few < least + 5 and (says or not two):
                 late = False
             unseen = [[len(r) - way.read(f).least for r, f in zip(rows, some)] for rows, some in zip((asks, says or []), sides(pairs))]
