@@ -221,10 +221,8 @@ def pauses(pair, seed):
         raise Wrong(f"rate is off by {own / bit / scale:.3f}")
     if bool(t.select) != bool(s.select) or t.select and t.select[0] != s.select[0]:
         raise Wrong("select has another level")
-    if t.select:
-        for i, name in (1, "lead"), (2, "lag"):
-            if s.select[i] * own < (t.select[i] - SPARE) * bit:
-                raise Wrong(f"select has a {name} of {s.select[i]} for {t.select[i]}")
+    if t.select and s.select[1] * own < (t.select[1] - SPARE) * bit:
+        raise Wrong(f"select has a lead of {s.select[1]} for {t.select[1]}")
     rnd = random.Random(f"{seed}/pauses")
     memory = [rnd.getrandbits(16) for _ in range(64)]
     for turn in range(6):
@@ -241,6 +239,10 @@ def pauses(pair, seed):
                 if a_ > t.after[0] + 0.3 or b_ < t.after[1] - 0.3:
                     raise Wrong(f"a controller listens from {a_:.1f} to {b_:.1f} for {t.after}")
                 off = (hidden(s, s.reply, got) - hidden(t, t.reply, a)) / bit
+        if t.select:
+            if s.select[2] * own / bit + off < t.select[2] - SPARE:
+                raise Wrong(f"select has a lag of {s.select[2] * own / bit + off:.2f} for {t.select[2]}")
+            off = 0
         if s.gap * own / bit + off < (t.gap - SPARE) * min(scale, 1):
             raise Wrong(f"a gap of {s.gap * own / bit + off:.2f} for {t.gap}")
 

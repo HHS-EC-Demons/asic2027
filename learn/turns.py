@@ -166,7 +166,7 @@ class Numbers:
                     starts[id(q)], ends[id(q)] = on, off
             if not leads:
                 raise Unknown("a select wire never frames a whole exchange")
-            lead, lag = (max(0, round(middle(x))) for x in (leads, lags))
+            lead, lag = (max(0, int(middle(x) + 0.7)) for x in (leads, lags))       # half a bit more is no harm
             self.select = [f"select  {'high' if roles.active else 'low'} {lead} {lag}"]
         row = sorted(asks, key=lambda f: (f.window.start, f.start))
         rests = [(starts[id(b)] - ends[id(a)]) / ask for a, b in zip(row, row[1:]) if a.window is b.window]
