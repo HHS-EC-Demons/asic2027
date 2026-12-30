@@ -253,18 +253,26 @@ def sides(pairs):
 
 
 def told(way, pairs):
-    """level changes which a reading explains, a frame as long as a request and its answer is both of these with no clear pause"""
+    """level changes which a reading explains, some frames are a request and its answer with no clear pause"""
     asks, says = sides(pairs)
-    out = moves(asks + says)
+    known = {id(f): f for f in asks + says}
+    if not says:
+        return moves(known.values())
+    longest = max(a.start - q.end for q, a in pairs)
     qs, cs = [f.units for f in asks], [f.units for f in says]
-    used = {id(f) for f in asks + says}
-    ends = {}                           # a first or last frame of a window may lack its other half
-    for f in sorted(way.frames, key=lambda f: f.start) if says else ():
-        ends[id(f.window)] = [*ends.get(id(f.window), [f])[:1], f]
-    out += moves({id(f): f for some in ends.values() for f in some if id(f) not in used}.values())
-    if says and max(qs) - min(qs) < 9 > max(cs) - min(cs):
-        out += moves(f for f in way.frames if id(f) not in used and min(qs) + min(cs) <= f.units <= max(qs) + max(cs) + 16)
-    return out
+    ends = {f.bits for f in says}       # answers which hardly change tell where a pause was
+    ends = tuple(ends) if len(ends) < 5 and min(map(len, ends)) > 5 else ()
+    windows, more = {}, []
+    for f in sorted(way.frames, key=lambda f: f.start):
+        windows.setdefault(id(f.window), []).append(f)
+        both = max(qs) - min(qs) < 9 > max(cs) - min(cs) and min(qs) + min(cs) <= f.units <= max(qs) + max(cs) + 16
+        if both or ends and f.units > min(qs) + min(cs) and f.bits.endswith(ends):
+            more.append(f)
+    for some in windows.values():       # a first or last frame of a window may lack its other half
+        lone = [f for f in (some[0], some[-1]) if id(f) not in known]
+        if len(some) != 2 or len(lone) < 2 or some[1].start - some[0].end > longest:
+            more += lone
+    return moves({**known, **{id(f): f for f in more}}.values())
 
 
 def headed(pairs, rows):
