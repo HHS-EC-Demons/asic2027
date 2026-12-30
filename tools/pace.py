@@ -162,3 +162,123 @@ class Pace:
         ways = self.targets(regs[H])
         if not ways:
             self.notes.add(f"a claim near line {self.line(pc)} may fail while no handler is known, so paths behind it are missing")
+        return [(self.state(to & 511, stream, {**regs, H: to}, mem), self.turn) for to in ways]
+
+    def nexts(self, state):
+        """where an instruction which meets no port may lead, and clocks until a next one"""
+        pc, stream, vals = state
+        s, turn = self.code[pc], self.turn
+        regs, mem = self.parts(vals)
+
+        def on(to=pc + 1, add=0):
+            return self.state(to & 511, stream, regs, mem), turn + add
+
+        def put(r, v, to=pc + 1, add=0):
+            return self.state(to & 511, stream, {**regs, r: v} if r in KEPT else regs, mem), turn + add
+
+        if s.kind == 1:
+            if s.op == 10:
+                return [(self.state(pc + 1, stream, {**regs, X: None, **({Y: None} if s.w >> 5 & 1 else {})}, mem), turn)]
+            if s.op == 11:
+                known = dict(mem).get(s.place)
+                return [put(s.into, known if known is not None else s.place if s.place in self.saved else None)]
+            if s.op == 12:
+                if s.place in self.saved:
+                    v = regs.get(s.a)
+                    v = v if isinstance(v, int) else None
+                    if v is not None and v not in self.kept[s.place]:
+                        self.kept[s.place].add(v)
+                        for user in self.users[s.place]:
+                            self.todo[user] = None
+                    mem = tuple((p, v if p == s.place else old) for p, old in mem)
+                return [on()]
+            return [put(s.into, value(s, {r: v for r, v in regs.items() if isinstance(v, int)}))]
+        if s.kind == 2:
+            v = 0 if s.a == ZERO else regs.get(s.a)
+            if s.claim:
+                return ([] if s.a == ZERO and s.cond == 1 else [on()]) + self.handler(state)
+            if s.cond == 7:
+                return [on(s.to)]
+            if s.cond == 6:
+                if not isinstance(v, int):
+                    return [on(s.to), put(s.a, 0)]
+                return [put(s.a, v - 1 & 0xFFFF, pc + 1 if v == 1 else s.to)]
+            if isinstance(v, int):
+                bit = v >> (s.n & 15) & 1
+                return [on(s.to if [v == s.n, v != s.n, v < s.n, v >= s.n, bit, not bit][s.cond] else pc + 1)]
+            return [put(s.a, s.n, s.to) if s.cond == 0 else on(s.to), put(s.a, s.n) if s.cond == 1 else on()]
+        if s.op == 0:
+            return []
+        if s.op == 1:
+            return [put(X, i, add=self.fork - turn) for i in range(s.v & 15)]
+        if s.op == 7:
+            return [on(add=self.fork - turn)]
+        if s.op == 8:
+            ways = self.targets(regs.get(s.a))
+            if not ways:
+                self.notes.add(f"a jump on line {self.line(pc)} takes its place from a register, so paths behind it are missing")
+            return [on(s.v + to) for to in ways]
+        if s.op == 9:
+            return [put(s.into, pc + 1, s.v)]
+        if s.idle:                                      # time still counts from a last event, maybe one before this stream
+            return [(self.state(pc + 1, None, regs, mem), turn + self.look(("before", stream))[0])]
+        return [put(s.into, None) if s.op == 5 else on()]
+
+    def meets(self, state):
+        """does this instruction take part in a burst"""
+        pc, stream, _ = state
+        return self.code[pc].burst or stream is not None and (self.code[pc].io or self.code[pc].sync)
+
+    def fails(self, pc, regs):
+        """may this burst end before its last round"""
+        s, mode, any_mode = self.code[pc], regs[MODE], not isinstance(regs[MODE], int)
+        return (s.claims or regs[GUARD] != 0 or s.edges and (any_mode or mode >> 8 & 1) or
+                s.get and (any_mode or mode >> 9 & 7))
+
+    def follow(self, src, first):
+        """takes all paths from an event until each meets a port again, and keeps a longest one to each"""
+        after, order, seen, stack = {}, [], {first}, [(first, None)]
+        while stack:
+            st, kids = stack.pop()
+            if kids is None:
+                after[st] = [] if st[0] >= len(self.code) or self.meets(st) else self.nexts(st)
+                kids = iter(after[st])
+            for k, _ in kids:
+                if k not in seen:
+                    seen.add(k)
+                    stack += [(st, kids), (k, None)]
+                    break
+            else:
+                order.append(st)
+        order.reverse()
+        clocks, why = self.bound[src, first]
+        rank, most, back = {st: i for i, st in enumerate(order)}, {first: clocks}, {first: None}
+        more = collections.defaultdict(set, {first: set(why)})
+        for st in order:
+            for k, add in after[st]:
+                if rank[k] <= rank[st]:
+                    more[k].add("a loop")               # one without an event, taken once here
+                elif most.get(k, -1) < most[st] + add:
+                    most[k], back[k] = most[st] + add, st
+        for st in order:
+            if st[0] >= len(self.code):
+                continue
+            if self.meets(st):
+                path, at = [], st
+                while at is not None:
+                    path.append(at[0])
+                    at = back[at]
+                self.arrive(src, st, most[st], path[::-1], frozenset(more[st]))
+                continue
+            s, held = self.code[st[0]], set()
+            if s.held:
+                held.add(s.held)
+            if s.alone and self.guesses:
+                held.add("rivals")
+            if s.idle:
+                held |= self.look(("before", st[1]))[1]
+            for k, _ in after[st]:
+                more[k] |= more[st] | held
+            if s.spawns:
+                regs, mem = self.parts(st[2])
+                self.event(src, s.v & 511, None, {**regs, X: 1}, mem, (most[st] + self.born, frozenset(more[st] | held)))
