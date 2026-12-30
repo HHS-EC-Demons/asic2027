@@ -92,3 +92,74 @@ function setRows() {
 }
 const still = (level) => ({ level: () => level, before: () => 0, at: [] });
 const ALWAYS = still(1), NEVER = still(0);
+
+// ---- a pick of a visitor ----
+const texts = new Map(); // sources by name
+function text(name) {
+  if (!texts.has(name)) {
+    const file = fetch(`programs/${name}.s`).then((answer) => (answer.ok ? answer.text() : Promise.reject(new Error("no such file"))));
+    texts.set(name, file);
+    file.catch(() => texts.delete(name));
+  }
+  return texts.get(name);
+}
+
+const option = (value, textContent = value) => make("option", { value, textContent });
+
+async function open() {
+  waves ??= new Talk($("pins"), [], { idle: "Waves show here once both programs run" });
+  const [rules, table, list] = await Promise.all([import("./duo.js"), import("./pairs.js"), fetch("programs/list.json").then((answer) => answer.json())]);
+  const names = list.map((name) => name.replace(/\.s$/, "")), devices = Object.entries(GUESTS).map(([value, name]) => option(`+${value}`, name));
+  steer(waves, { moved: move });
+  for (const { group, name } of table.PAIRS) {
+    if (group) field.pair.append(make("optgroup", { label: group }));
+    field.pair.lastChild.append(option(name));
+  }
+  sides[0].program.append(...names.map((name) => option(name)));
+  sides[1].program.append(devices.shift(), make("optgroup", { label: "Simulated devices" }, ...devices), make("optgroup", { label: "Our programs" }, ...names.map((name) => option(name))));
+  [duo, pairs] = [rules, table.PAIRS];
+}
+
+export async function openPrograms(link) {
+  try {
+    await (ready ??= open());
+  } catch {
+    ready = null; // a next visit tries again
+    return fail("Our programs did not load", "Check your connection, then reload this page.");
+  }
+  const wanted = pairs.find(({ name }) => name === link?.get("pair"));
+  if (wanted ? wanted === pair : talk) return sync();
+  await pick(wanted ?? pairs.find(({ name }) => name === FIRST) ?? pairs[0]);
+}
+
+// all fields say what our table says of a talk
+async function pick(wanted) {
+  const { a, b, wires, say, quick = [], ms } = wanted, files = await got([a, b]);
+  if (!files) return;
+  pair = wanted;
+  sides.forEach((side, i) => {
+    side.program.value = [a, b][i];
+    side.input.value = say[i];
+    fill(side, duo.quicker(files[i], quick[i] ?? {}));
+  });
+  field.wires.value = wires;
+  asIs = typed();
+  sync(ms);
+  start();
+}
+
+// sources of some programs, or nothing if a visitor picked something else meanwhile
+async function got(names) {
+  const my = ++turn;
+  try {
+    const files = await Promise.all(names.map(text));
+    return my === turn && files;
+  } catch {
+    if (my === turn) fail("Our programs did not load", "Check your connection, then try again.");
+  }
+}
+
+function fill(side, source) {
+  Object.assign(side.source, { value: source, scrollTop: 0 });
+  side.holds = side.program.value; // whose text a visitor sees and may have changed
+}
