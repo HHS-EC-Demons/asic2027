@@ -50,7 +50,7 @@ Save this as `test/test_letter.py`, install what our [tour](tour.md) says and ru
 |---|---|
 | `await c.run("uart_rx", BIT=260)` | start a program with another constant |
 | `c.set_uio(3, 0)` `c.uio_level(3)` `c.uo(0)` | drive or read a pad, where each is high after `fresh` |
-| `await c.push(0, [65])` `await c.drain(1, 2)` | write a queue, or wait for 2 words from one |
+| `await c.push(0, [65])` `await c.drain(1, 2)` | write a queue, or wait for 2 words from one, where a word takes about 4 us |
 | `(await c.status())["late"]` | one bit for each slot with a late event |
 | `out = trace_uo(c, 0)` `out.pulses(1)` | start and length of each high pulse in us, from `test/pulse.py` |
 | `Line(c, 3)` | also from there, a wire with a pull up on `uio3`, without which our chip does not hear what this chip drives |
