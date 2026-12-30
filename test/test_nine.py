@@ -367,3 +367,27 @@ async def two_packets(dut):
     n, wires = await c.drain(1, 2)
     assert (NAMES[n], wires >> 10 & 31, wires >> 5 & 31) == ("usb", 20, 23)
     assert await c.drain(1, 4) == [w for p in packets for w in (FIRST | p[0], *p[1:])]
+
+
+@cocotb.test()
+@cocotb.parametrize(order=[(0, 1, 2, 3), (0, 2, 1, 3)])
+async def first_ids(dut, order):
+    """a debug session at 4 mhz without a rest, whose ids are told from a first one on for either order of its data wires"""
+    c = await fresh(dut)
+    await c.load(program("nine"))
+    await c.frame(10, addr=2, words=[0x4CD1, 0])
+    b = board(c, order)
+    dev, ctrl = jtag.Tap(b, 4, 0), jtag.Controller(b, 4)
+    ids = [0x0BA00477 + (i << 12) for i in range(60)]
+
+    async def talk():
+        await Timer(150, "us")
+        for dev.idcode in ids:
+            await ctrl.reset()
+            assert await ctrl.dr(0, 32) == dev.idcode
+    cocotb.start_soon(dev.run())
+    await c.go(0)
+    cocotb.start_soon(talk())
+    n, wires = await c.drain(1, 2)
+    assert (NAMES[n], wires) == ("jtag", 23 << 10 | 20 << 5 | order[jtag.TDO] + 20)
+    assert await c.drain(1, 16) == [w for v in ids[:8] for w in (v & 0xFFFF, v >> 16)]
