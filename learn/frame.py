@@ -446,11 +446,16 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
             rounds.append((40, [(odd, tail, x[2], x[0], 0, *longer(*x[:2])) for odd, tail, x in got if x]))
     if best is None:
         raise why or Unknown("no rule fits")
-    best.done = best.bare or not (count or best.loose or best.new or best.chance) and best.free <= len(asks) * (len(asks) - 8)
+    best.done = best.bare or not (count or best.loose or best.new or best.chance or alone(best)) and best.free <= len(asks) * (len(asks) - 8)
     full = "check" in best.send and not any(getattr(i, "src", "") == "memory[place]" for i in best.reply)    # an answer may have no check
     best.sure = (best.checks == need > 0 or full) and not (best.loose or best.turns or best.chance)
     best.half = level == SUMS and "check" in best.send and bool(best.reply) and "check" not in best.reply
     return best
+
+
+def alone(found):
+    """does a request end in a check and its answer in a number which may be one too"""
+    return "check" in found.send and bool(found.reply) and found.reply[-1] != "check" and found.reply[-1].value is None
 
 
 def whole(ask, say, count, low, step, ones, odd, size, level, room, left, spare, near):
