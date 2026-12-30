@@ -97,7 +97,7 @@ def counted(sides, flat, low, lost, fill):
     asks = sides[0]
     order = sorted(range(len(asks)), key=lambda e: sum(s[e].least for s in sides))
     n = flat[0][0][0] if flat[0][0] else min(f.least for f in asks)
-    i, j = order[0], order[-1 - lost]
+    i, j = order[len(order) // 8], order[-1 - lost]     # a few frames may have lost their end
     rows = [(f.text + fill * MOST)[:n] for f in asks]           # a last bit of a count may look like rest
     rows = [int(r[::-1] if low else r, 2) if n else 0 for r in rows]
     totals = [sum(s[e].least for s in sides) for e in range(len(asks))]
@@ -111,11 +111,13 @@ def counted(sides, flat, low, lost, fill):
             if up <= 0 or (ups - 16) / up > 2 * WIDE + 2 or (ups + 16) / up < 1:
                 continue
             counts = [r >> shift & mask for r in rows]
-            if far(totals, counts, i, ups / up, lost):
+            some = [e for e, c in enumerate(counts) if c == counts[i] and totals[e] <= totals[j]]
+            top = max(some, key=lambda e: totals[e])        # least of a frame stays unseen here
+            if far(totals, counts, top, (totals[j] - totals[top]) / up, lost):
                 continue
             sizes, slack, bad = [], 0, set()
             for s, (one, plain, odd) in zip(sides, flat):
-                d = s[j].least - s[i].least
+                d = s[j].least - s[top].least
                 got, more, worse = grown(s, counts, max(0, -(-(d - 12) // up)), min(WIDE + 1, max(0, (d + 12) // up)), lost)
                 if one and plain <= more + 0.5:
                     got, more, worse = one, plain, odd
