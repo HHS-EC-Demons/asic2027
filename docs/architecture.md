@@ -187,11 +187,11 @@ A simulator may leave out a delay in silence, so `test/test_delays.py` adds up d
 | Clock edge to a new level on a pin | 2.5 to 3.7 ns | 1.6 to 2.3 ns | 1.0 to 1.5 ns |
 | Edge on a pin to an answer on a pin | 34.1 to 50.8 ns | 33.8 to 50.5 ns | 34.1 to 49.9 ns |
 | `flash_plain`, 9F, 05, 03, 0B | 2.84, 2.52, 4.02, 2.84 MHz | same | same |
-| `flash_guess`, 9F and 05 | 10.84 MHz | same | 11.49 MHz |
-| `flash_guess`, 03 and 0B | 5.71 and 18.31 MHz | same | same |
+| `flash_early`, 9F, 05, 03, 0B | 7.21, 7.21, 4.02, 6.41 MHz | same | same |
+| `flash_guess`, 9F, 05, 03, 0B | 11.49, 11.49, 5.71, 18.31 MHz | same | same |
 | Longest delay of one gate | 6.5 ns | 3.9 ns | 2.4 ns |
 
-Host access, a UART and all flash limits passed at all three corners. At our slow one 66 more tests passed, 41 of `test_spi`, `test_i2c`, `test_jtag`, `test_swd`, `test_ps2` and `test_can` in run 52455244598, 17 of `test_usb` and `test_mil1553` in run 52463186176, and 8 of `test_eth` in run 52468194078. So 81 tests pass at our slow corner, 15 of these at all three. A USB host accepts our keyboard there, and an Ethernet peer gets its ping back.
+Host access, a UART and all flash limits passed at all three corners. At our slow one 66 more tests passed, 41 of `test_spi`, `test_i2c`, `test_jtag`, `test_swd`, `test_ps2` and `test_can` in run 52455244598, 17 of `test_usb` and `test_mil1553` in run 52463186176, and 8 of `test_eth` in run 52468194078. So 85 tests pass at our slow corner, 19 of these at all three. A USB host accepts our keyboard there, and an Ethernet peer gets its ping back.
 
 All 15 UART and SPI rates of `bench/run.py` stay as on our source there, run 52477251367. Any UART format goes out at 15 Mbaud and comes in at 7.5 Mbaud, and SPI runs at 30 MHz as a controller and answers fast reads at 18 MHz.
 
@@ -199,6 +199,6 @@ All 15 UART and SPI rates of `bench/run.py` stay as on our source there, run 524
 gh workflow run test.yaml -f sets=test_spi -f layout=52412428710 -f corner=slow
 ```
 
-Two commands of `flash_guess` lose one step of our clock with slow and typical delays, since miso then moves within 3 ns before a rising edge, and no other limit changes.
+No flash limit differs from our source. An older `flash_guess` with six guesses lost one step of our clock with slow and typical delays, 10.84 MHz in place of 11.49 for 9F and 05, since miso then moved within 3 ns before a rising edge.
 
 What this does not show is setup and hold, which Icarus does not check and timing analysis of our layout does. A gate with several delays between two pins keeps its longest one, or its shortest one for fast silicon, and delays of pads and of Tiny Tapeout's own wires around our tile are not inside.
