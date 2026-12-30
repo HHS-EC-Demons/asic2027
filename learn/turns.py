@@ -245,9 +245,10 @@ class Numbers:
             lead, lag = (max(0, int(middle(x) + 0.7)) for x in (leads, lags))       # half a bit more is no harm
             self.select = [f"select  {'high' if roles.active else 'low'} {lead} {lag}"]
         rests, wires = [], roles.data if roles.select is None else [roles.select]
+        stray = 0.7 * max(ask, pace(asks))      # units may be finer than what an edge strays
         for q, _ in pairs:              # until a next exchange starts, maybe one we did not hear as a whole
             end = ends[id(q)]
-            later = [c for d in wires for c, _ in q.window.wires[d][bisect_right(q.window.wires[d], (end + 0.3 * ask, 1)):][:1]]
+            later = [c for d in wires for c, _ in q.window.wires[d][bisect_right(q.window.wires[d], (end + stray, 1)):][:1]]
             rests += [(min(later) - end) / ask] if later else []
         self.gap = quiet(rests)
         self.soon = self.first = self.late = self.last = None
