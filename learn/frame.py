@@ -298,7 +298,7 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
                 continue
             try:
                 for n, sides in enumerate(sides_of(*rows, low, odd, tail, most, level)):
-                    if n == 150:
+                    if n == 60:
                         break
                     try:
                         found = whole(*sides, low, step, 0 if odd is not None else ones, odd, tail - 1 if odd is not None else None, level, room, left, spare)
