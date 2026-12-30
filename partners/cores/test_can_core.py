@@ -189,3 +189,43 @@ async def one_wins(dut, kbit):
         ours += [opening, a]
     assert other.got == ours and witness.errors == [] and await c.pull(1) == [None]
     dut._log.info(f"CAN {kbit} kbit/s, our chip won {won} fights and lost {i + 1 - won}")
+
+
+@cocotb.test(timeout_time=60, timeout_unit="ms")
+@cocotb.parametrize(kbit=[1000, 250])
+async def spoiled(dut, kbit):
+    """somebody pulls one high bit low inside each frame, then its sender has to repeat this frame"""
+    c, bus, other, witness = await begin(dut, kbit)
+    rnd, spoil, most = random.Random(kbit), bus.attach(lambda level: None), [0, 0]
+    for i in range(10 if kbit > 250 else 4):
+        f = Frame(rnd.getrandbits(11), [rnd.getrandbits(8) for _ in range(8)])
+        await (c.push(0, words(f)) if i % 2 else other.send(f))
+        while bus.level:
+            await Timer(50, "ns")
+        await Timer(rnd.randint(25, 80) * 1_000_000 // kbit, "ns")
+        for level in (1, 0):                # up to a rise, which starts a high bit
+            while bus.level == level:
+                await Timer(50, "ns")
+        spoil(0)
+        await Timer(1_000_000 // kbit, "ns")
+        spoil(1)
+        if i % 2:
+            assert await result(c) == 0
+            await Timer(20e6 / kbit, "ns")
+            assert other.got[-1] == f
+        else:
+            await heard(c, [f], 3000)
+        most = [max(a, b) for a, b in zip(most, await other.errors())]
+    assert len(other.got) == (i + 1) // 2 and await c.pull(1) == [None]
+    assert len(witness.errors) > i, witness.errors
+    assert 0 < max(most) < 128, most
+    dut._log.info(f"CAN {kbit} kbit/s, {i + 1} frames spoiled, each came once, error counters at most {most}")
+
+
+@cocotb.test(timeout_time=60, timeout_unit="ms")
+async def wrong_check(dut):
+    """this controller takes no frame of a chip whose crc uses another polynomial"""
+    c, bus, other, witness = await begin(dut, 1000, poly=0x4CD1 ^ 0x100)
+    await c.push(0, words(Frame(0x123, [1])))
+    assert await result(c) == 1
+    assert other.got == [] and (await other.errors())[0] > 0
