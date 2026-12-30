@@ -288,7 +288,7 @@ def stuffings(head, rows, same):
             got = places(rows, start, same, less)
             out += [(got, start, less)] * (got > 16 and got > 3 * places(rows, start, same, less + 1))
     sure = max((p for p, _, _ in out), default=0)
-    got = [(start, k) for p, start, k in sorted(out, key=lambda o: (-o[0], -o[1])) if 3 * p > sure]
+    got = [(start, k) for p, start, k in sorted(out, key=lambda o: (-o[0], -o[1])) if 3 * p + 3 > sure]
     short = sorted(map(len, rows))[len(rows) // 8]
     bare = [(max(short - 1, 1) if short < n else n, 0)]         # an answer may end within what all frames have in common
     return got if sure > 16 else bare + got if sure < 4 else got + bare
