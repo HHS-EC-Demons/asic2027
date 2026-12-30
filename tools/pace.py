@@ -62,6 +62,7 @@ class Step:
         else:
             touched = {self.a, self.into}
         self.io = IO in touched
+        self.gives = self.into == IO and (self.kind == 1 and self.op < 12 or system == 5)       # writes io, others read it
 
 
 def value(s, regs):
@@ -94,6 +95,7 @@ class Pace:
         self.bursts, self.words, self.notes = {}, {}, set()
         self.seen, self.wide = collections.defaultdict(set), collections.defaultdict(set)
         self.bound, self.raised, self.users = {}, collections.Counter(), collections.defaultdict(set)
+        self.waits = {}                                 # shortest first delay of each stream, as p or q may change behind it
         self.todo = collections.OrderedDict()
         for pc in starts:
             self.event(("start", pc), pc, None, {X: 0, MODE: 0, GUARD: 0}, (), ON_TIME)
@@ -333,12 +335,13 @@ class Pace:
             # a sending stream ends once it has no word, maybe while this thread still computed
             word = old.rounds * self.lasts(old, due)
             if word and src[0] == "start":              # its first delay counts from an event before
-                word = max(1, word - self.look(("before", stream))[0])
+                wait = self.waits.get(stream, due[0] or 0)
+                word = max(1, word - (due[0] or 0) + wait - self.look(("before", stream))[0])
             add, why = self.look(("last", stream))
             over = max(0, clocks - word) + add, more | why
         if not (isinstance(regs[MODE], int) and regs[MODE] >> 13 & 1):          # tape stands still for a late burst
-            if stream is not None:
-                self.note(self.words, pc, src, ready, path, word or None, more)
+            if stream is not None and s.io:
+                self.note(self.words, pc, src, ready, path, word * (1 if s.gives else 2) or None, more)    # one more word may wait
             if s.burst:
                 if stream is not None:
                     src, ready, more, path = ("end", stream), self.lead + over[0] + self.turn, over[1], [pc]
@@ -349,6 +352,8 @@ class Pace:
         if s.burst:
             late, last = self.lateness(s, regs, ready, more)
             if s.stream:
+                wait = self.due(s, regs)[0]
+                self.waits[pc] = min(self.waits.get(pc, ENDLESS), wait if wait is not None else ENDLESS)
                 self.raise_to(("before", pc), ready, more)
                 self.raise_to(("first", pc), *late)
                 self.raise_to(("last", pc), *last)
@@ -382,11 +387,12 @@ class Pace:
                     last = set(self.code[at].steps[-1:] if what in ("end", "word") else self.code[at].steps)
                     clocks = max(ready * (edge in last), 2 * ready * bool(last & (set(EDGES) - {edge})))
                     most = max(most, (clocks, path), key=lambda m: m[0])
-        for rows in self.words.values():
+        for pc, rows in self.words.items():
             for ((what, at), _), (ready, path, more) in rows.items():
                 if self.code[at].edges and not more - {UNKNOWN}:                # each word lasts for some periods
                     ready += self.bound.get(("before", at), ON_TIME)[0] * (what == "start")
-                    most = max(most, (-(-ready // self.code[at].rounds), path), key=lambda m: m[0])
+                    lasts = self.code[at].rounds * (1 if self.code[pc].gives else 2)
+                    most = max(most, (-(-ready // lasts), path), key=lambda m: m[0])
         return most
 
     def margin(self):
