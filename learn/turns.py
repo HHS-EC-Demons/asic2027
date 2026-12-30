@@ -93,15 +93,16 @@ def take_turns(rows):
 def alternate(rows):
     """requests and answers take turns on one wire"""
     out = []
-    got = by_rest(rows)
+    sure = parted(waits(rows)) or 0
+    got = by_rest(rows, sure or jump([r for some in waits(rows) for r in some], rows[0][0].unit))
     if got:
         out.append(got)
+    limit = None if sure else parted([[f.units for f in row] for row in rows])
     turns = []                          # a longest rest stands in front of a request
-    for row in rows:
-        rests = [b.start - a.end for a, b in zip(row, row[1:])]
+    for row, rests in zip(rows, waits(rows)):
         turns.append((row, len(rests) > 2 and max(rests[::2]) > max(rests[1::2])))
     speeds = [[f.unit for row, late in turns for f in row[late + k::2] if f.units > 11] for k in (0, 1)]
-    if all(speeds):
+    if limit is None and all(speeds):
         ask, say = map(middle, speeds)
         apart = abs(ask - say)
         if apart > 0.004 * ask:         # two clocks tell both sides apart
@@ -110,11 +111,10 @@ def alternate(rows):
                 out.append([(row[i], row[i + 1]) for row, i in pick
                             if abs(row[i].unit - x) < apart / 2 and abs(row[i + 1].unit - y) < apart / 2])
             return out
-    if not got:
-        limit = parted([[f.units for f in row] for row in rows])
-        if limit is not None:           # frames of one side are longer
-            next_to = [(a, b) for row in rows for a, b in zip(row, row[1:])]
-            out += [[(a, b) for a, b in next_to if (a.units <= limit, b.units <= limit) == way] for way in ((False, True), (True, False))]
+    if limit is not None:               # frames of one side are longer
+        next_to = [(a, b) for row in rows for a, b in zip(row, row[1:])]
+        out += [[(a, b) for a, b in next_to if (a.units <= limit, b.units <= limit) == way] for way in ((False, True), (True, False))]
+    if not sure:
         out += [[(a, b) for row, late in turns for a, b in list(zip(row, row[1:]))[late ^ k::2]] for k in (0, 1)]
     return out
 
@@ -130,22 +130,23 @@ def parted(rows):
     return None if wrong > 0.2 * len(pairs) else limit
 
 
-def jump(rests):
+def jump(rests, unit):
     """a limit with no rest near it, as a pause is far longer than a wait for an answer, 0 if there is none"""
     rests = sorted(rests)
     few = len(rests) // 8 + 1
-    best = max(((b / max(a, 1), a) for a, b in zip(rests[few:], rests[few + 1:-few])), default=(0, 0))
-    return best[1] + 0.01 if best[0] > 2.5 else 0
+    best = max(((b / max(a, unit), a) for a, b in zip(rests[few:], rests[few + 1:-few])), default=(0, 0))
+    return best[1] + unit / 100 if best[0] > 2.5 else 0
 
 
-def by_rest(rows):
-    """rests of two kinds take turns, short ones stand in front of an answer, None if no limit tells these apart"""
-    rests = [[b.start - a.end for a, b in zip(row, row[1:])] for row in rows]
-    limit = parted(rests) or jump([r / rows[0][0].unit for some in rests for r in some]) * rows[0][0].unit
-    if not limit:
-        return None
+def waits(rows):
+    """rests between frames, for each row"""
+    return [[b.start - a.end for a, b in zip(row, row[1:])] for row in rows]
+
+
+def by_rest(rows, limit):
+    """rests of two kinds take turns, those below a limit stand in front of an answer"""
     out = []
-    for row, gone in zip(rows, rests):
+    for row, gone in zip(rows, waits(rows) if limit else ()):
         for i, r in enumerate(gone):
             if r <= limit and (i == 0 or gone[i - 1] > limit) and (i + 1 == len(gone) or gone[i + 1] > limit):
                 out.append((row[i], row[i + 1]))
