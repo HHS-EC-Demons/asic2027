@@ -594,7 +594,11 @@ def without_clock(roles):
 
         def tries():
             nonlocal why
-            for n, x in enumerate(got[:8]):
+            tried = Counter()           # frames cut at a wrong place read in many ways, and none of these suits all
+            for x in got:
+                tried[id(x[4].frames)] += 1
+                if tried[id(x[4].frames)] > 6:
+                    continue
                 try:
                     yield checked(roles, talk, *x[3:8])
                 except (Unknown, Mistake, wire.Wrong) as e:     # a next one may suit all frames
