@@ -169,7 +169,8 @@ def counted(sides, flat, low, lost, fill, fields=None):
             sizes, slack, bad = [], 0, set()
             for s, part, (one, plain, odd) in zip(sides, parts, flat):
                 d = s[j].least - s[top].least
-                got, more, worse = grown(s, part, counts, max(0, -(-(d - 12) // up)), min(WIDE + 1, max(0, (d + 12) // up)), lost)
+                over = 12 if s[top].least else 24       # a frame without words may be all rest
+                got, more, worse = grown(s, part, counts, max(0, -(-(d - over) // up)), min(WIDE + 1, max(0, (d + 12) // up)), lost)
                 if one and plain <= more + (0.5 if got and got[1] > 2 else 2.5):   # words of a bit or two are chance
                     got, more, worse = one, plain, odd
                 if not got:
