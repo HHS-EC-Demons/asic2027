@@ -49,9 +49,7 @@ class Range:
             left -= each * share
             if not share:
                 self.high = 255
-        rare = 0.005 ** (1 / len(values))
-        self.low = 0 if few == 1 and rare < 1 - 1 / most else few if few < 2 else max(few - int((most - few + 1) / rare - most + few), 0)
-        self.low = max(self.low, least - more)
+        self.low = max(0, least - more)         # a shortest one may not have come either, and no frame gets another reading by this
         self.grown = False
         while b - a < self.high.bit_length() and step == 1 and ask.may is None and not tight:
             at = b if low else a - 1            # zeros above a count belong to it
