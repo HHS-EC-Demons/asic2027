@@ -251,6 +251,17 @@ class Numbers:
             self.first, self.last = int(low + 0.25), int(high) + 1
             self.soon = min(max(int(low > 0.7), int(low - more)), self.first)
             self.late = int(high + more) + 1
+            self.low = low, low - 3 * (high - low) / len(waits)
+
+    @property
+    def tight(self):
+        """may an answer come earlier than we say"""
+        return self.soon is not None and self.soon > self.low[1]
+
+    @property
+    def missed(self):
+        """did an answer come earlier than we say"""
+        return self.soon is not None and self.soon > self.low[0] + 0.3
 
     def lines(self):
         return [f"rate    {self.rate} {self.error:.2f}%", *self.select, f"gap     {self.gap}"]
