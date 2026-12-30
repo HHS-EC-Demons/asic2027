@@ -130,7 +130,9 @@ jobs:
           goals=${ONLY:+digits=$ONLY build/acorn/digits.txt}
           make -C board -j 4 -k -O BOARD=acorn LONG=1 COMMIT=$commit -o build/acorn/net.json -o build/acorn/net.fasm \
             -o build/acorn/board.bit -o build/acorn/bench_acorn.pyz ${goals:-sims}
-          for n in $(tr , " " <<< "${ONLY:-swd}"); do grep "^$n *passed" board/build/acorn/digits.txt; done
+          for n in $(tr , " " <<< "${ONLY:-swd}"); do
+            grep "^$n *passed" board/build/acorn/digits.txt || (grep -F "[$n]" board/build/acorn/digits.log | cut -c 1-300; exit 1)
+          done
       - uses: actions/upload-artifact@v7
         if: always()
         with:
