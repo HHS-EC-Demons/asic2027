@@ -547,6 +547,16 @@ def rare(way):
     return bool(way.stuff) and way.stuff[0] > MOST
 
 
+def lonely(found):
+    """constant fields of a bit or two behind others, which few frames have, but zeros next to a count are part of this"""
+    n = 0
+    for side in (found.send, found.reply):
+        side = [x for x in side or () if x != "check"]
+        for a, x, b in zip(side, side[1:], side[2:] + [None]):
+            n += x.value is not None and x.bits < 3 and a.value is None and a.name != "count" and (b is None or b.value is None and b.name != "count")
+    return n
+
+
 def ranked(roles, ways):
     """all ways with what each of them explains, best first, and a reason if there is none"""
     got, why = [], None
@@ -601,13 +611,13 @@ def ranked(roles, ways):
                 why = why or e
                 continue
             before.append((same, frames))
-            proven = found.sure and found.proof > 60        # no check fits so many frames by chance
+            proven = found.sure and found.proof > 45        # no check fits so many frames by chance
             if proven and few < least + 5 and (says or not two):
                 late = False
             unseen = [[len(r) - way.read(f).least for r, f in zip(rows, some)] for rows, some in zip((asks, says or []), sides(pairs))]
             still = round(2 * sum(silent(f) for p in pairs for f in p if f) / len(pairs))
             rank = (not proven or lost > 0.1, (found.free / len(asks) + 200 * lost) / (1 + bool(says)) + 9 * (bool(says) and len({*asks, *says}) == 1),
-                    found.rank[1], bool(says), found.price, rare(way), sum(map(sum, unseen)), still)
+                    found.rank[1], bool(says), found.price + 2 * lonely(found), rare(way), sum(map(sum, unseen)), still)
             got.append((rank, late, len(got), found, way, asks, says, pairs, few))
             if found.sure and not late and found.price < 8:     # with each bit inverted words may look better
                 good.setdefault(kind, (way, low, long * any(min(x, default=0) for x in unseen), found.half))
