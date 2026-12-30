@@ -6,6 +6,7 @@ a row is a frame as a text of 0 and 1 in order of time, its last bits are its ch
 """
 
 from functools import lru_cache
+from itertools import islice
 
 
 def turn(bits):
@@ -341,6 +342,16 @@ def fitting(rows, k, cuts, start, word, low, kinds):
     return out
 
 
+@lru_cache(256)
+def upright(rows, n):
+    """first n columns of frames, a first value may turn all bits of one"""
+    every, out = (1 << len(rows)) - 1, []
+    for bits in islice(zip(*rows), n):
+        v = int("".join(bits), 2)
+        out.append(v ^ every if v & 1 else v)
+    return out
+
+
 def sums_of(side, low, step=1, stops=(), known=(), sizes=range(16, 2, -1), kinds=("xor", "sum")):
     """a sum or an xor behind fields nobody has cut yet, `stops` are places where a field ends, `known` are whole fields
 
@@ -354,7 +365,7 @@ def sums_of(side, low, step=1, stops=(), known=(), sizes=range(16, 2, -1), kinds
 
     cols = find = None
     if side.may is None:
-        cols = [column(r[i] for r in rows) for i in range(side.base)]
+        cols = upright(tuple(rows), side.base)
         inside = {i for a, b in known for i in range(a, b)}
         find = Few([0 if i in inside else c for i, c in enumerate(cols[:HEAD])], len(rows) - 3, low, step)
     for k in sizes:
