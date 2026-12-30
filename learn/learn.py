@@ -513,6 +513,11 @@ def twice(one, other, level):
     return a.stuff and a.code == b.code and low == turned and len(a.lead) != len(b.lead)    # a stuffed bit looks like data behind a wrong lead
 
 
+def rare(way):
+    """does it need more equal bits for a stuffed one than most codes do, as other frames may look like this"""
+    return bool(way.stuff) and way.stuff[0] > MOST
+
+
 def ranked(roles, ways):
     """all ways with what each of them explains, best first, and a reason if there is none"""
     got, why = [], None
@@ -536,7 +541,8 @@ def ranked(roles, ways):
             seen = {}
             for g in sorted(got, key=lambda g: g[0][1]):
                 seen.setdefault(id(g[5]), len(seen))
-            some = sorted((t for t in tries if id(t[4]) in seen), key=lambda t: seen[id(t[4])])
+            tries.sort(key=lambda t: rare(t[2]))
+            some = sorted((t for t in tries if id(t[4]) in seen), key=lambda t: (rare(t[2]), seen[id(t[4])]))
             tries = [t for both in zip_longest(some, [t for t in tries if id(t[4]) not in seen]) for t in both if t]
         for few, _, way, low, asks, says, pairs, moved in tries:
             bits -= sum(map(len, asks + (says or [])))
@@ -572,7 +578,7 @@ def ranked(roles, ways):
             unseen = [[len(r) - way.read(f).least for r, f in zip(rows, some)] for rows, some in zip((asks, says or []), sides(pairs))]
             still = round(2 * sum(silent(f) for p in pairs for f in p if f) / len(pairs))
             rank = (not proven or lost > 0.1, (found.free / len(asks) + 200 * lost) / (1 + bool(says)) + 9 * (bool(says) and len({*asks, *says}) == 1),
-                    found.rank[1], bool(says), found.price, bool(way.stuff) and way.stuff[0] > MOST, sum(map(sum, unseen)), still)
+                    found.rank[1], bool(says), found.price, rare(way), sum(map(sum, unseen)), still)
             got.append((rank, late, len(got), found, way, asks, says, pairs, few))
             if found.sure and not late and found.price < 8:     # with each bit inverted words may look better
                 good.setdefault(kind, (way, low, long * any(min(x, default=0) for x in unseen), found.half))
