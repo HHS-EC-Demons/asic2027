@@ -1,0 +1,23 @@
+# infrared codes of our chip against encoders and decoders of linux itself
+name: remote
+
+on:
+  push:
+    branches: [board]
+    paths:
+      - .github/workflows/remote.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - run: |
+          uname -r
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq linux-modules-extra-$(uname -r) > /dev/null || true
+          find /lib/modules/$(uname -r) -path "*media/rc*" | head -60
+          sudo modprobe rc-loopback && ls -l /dev/lirc* && for f in /sys/class/rc/rc*; do cat $f/uevent $f/protocols; done
