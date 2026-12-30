@@ -138,7 +138,7 @@ def one_sided(rows):
 def alternate(rows):
     """requests and answers take turns on one wire"""
     chance, ways = one_sided(rows)
-    if chance < 1e-5:
+    if chance < 1e-5 and len(ways[0]) > sum(map(len, rows)) / 3:     # short rows do not tell which one comes first
         return list(ways)
     out = []
     sure = parted(waits(rows)) or 0
