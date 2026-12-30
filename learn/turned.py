@@ -449,22 +449,23 @@ def hopeful(side):
 
 # ---- all of it ----
 class Swapped:
-    """a direction with its cuts"""
+    """a direction with its cuts, and how many ones it may start earlier"""
 
-    def __init__(self, side, cuts, word):
-        self.side, self.cuts, self.word = side, cuts, word
+    def __init__(self, side, cuts, word, ones=0):
+        self.side, self.cuts, self.word, self.ones = side, cuts, word, ones
 
-    def left(self, crc, cuts=None):
-        return lefts(crc, [swap(r, cuts or self.cuts, self.word, crc.bits) for r in self.side.rows])
+    def left(self, crc, cuts, more):
+        return lefts(crc, [swap("1" * more + r, cuts, self.word, crc.bits) for r in self.side.rows])
 
-    def others(self):
-        """other cuts within bits which never change"""
+    def others(self, more, wide):
+        """these cuts behind so many ones, and if `wide` other cuts within bits which never change"""
+        cuts = (more,) * (more > 0) + tuple(c + more for c in self.cuts)
+        yield cuts
         side = self.side
-        still = [c in (0, (1 << len(side.rows)) - 1) for c in columns(side.rows, max(self.cuts, default=0))]
-        yield self.cuts
-        for p in range(1, len(still)):
+        still = [True] * more + [c in (0, (1 << len(side.rows)) - 1) for c in columns(side.rows, max(self.cuts, default=0))]
+        for p in range(1, len(still) if wide else 0):
             if still[p - 1] and still[p]:
-                yield tuple(sorted({*self.cuts} ^ {p}))
+                yield tuple(sorted({*cuts} ^ {p}))
 
 
 def both(crc, parts):
@@ -472,21 +473,24 @@ def both(crc, parts):
     for wide in (False, True):
         options = []
         for ways in parts:
-            some = [(p, cuts) for p in ways for cuts in ((p.cuts,) if not wide else p.others())]
-            options.append([(p, cuts, p.left(crc, cuts)) for p, cuts in some if all(b - a <= WIDE for a, b in zip((0, *cuts), cuts))])
-            options[-1] = [o for o in options[-1] if o[2] is not None]
+            some = [(p, cuts, more) for p in ways for more in range(p.ones + 1) for cuts in p.others(more, wide)]
+            options.append([(p, cuts, more, p.left(crc, cuts, more)) for p, cuts, more in some
+                            if all(b - a <= WIDE for a, b in zip((0, *cuts), cuts))])
+            options[-1] = [o for o in options[-1] if o[3] is not None]
         for one in options[0]:
-            for more in options[1] if len(options) > 1 else [None]:
-                left, fits = dict(one[2]), True
-                for n, v in more[2].items() if more else ():
+            for last in options[1] if len(options) > 1 else [None]:
+                left, fits = dict(one[3]), True
+                for n, v in last[3].items() if last else ():
                     fits &= left.setdefault(n, v) == v
                 if fits and starts(crc, left):
-                    return [(o[1], o[0].word) for o in (one, more) if o]
+                    return [(o[1], o[0].word, o[2]) for o in (one, last) if o]
     return None
 
 
-def find(sides, step, deep=True):
-    """a crc which takes fields from their other end, returns it, which directions have it, with cuts and words of each, or None"""
+def find(sides, step, say=None, ones=0, deep=True):
+    """a crc which takes fields from their other end, returns it, which directions have it, with cuts and words of each, or None
+
+    `say` is an answer which may start so many ones earlier"""
     if any(s.may is not None for s in sides):           # parity bits have shown all fields
         return known_cuts(sides, step)
     flat = [None if len(set(map(len, s.rows))) > 1 else Flat(s, step) for s in sides]
@@ -495,7 +499,8 @@ def find(sides, step, deep=True):
         if (crc.g, crc.turned) in tried:
             continue
         tried.add((crc.g, crc.turned))
-        parts = [(side, [Swapped(side, *way) for way in cuts_for(side, crc, step, f)]) for side, f in zip(sides, flat)]
+        parts = [(side, [Swapped(side, *way, ones if side is say and len(sides) > 1 else 0) for way in cuts_for(side, crc, step, f)])
+                 for side, f in zip(sides, flat)]
         parts = [(side, ways) for side, ways in parts if ways]
         cuts = parts and both(crc, [ways for _, ways in parts])
         if cuts:
@@ -514,6 +519,6 @@ def known_cuts(sides, step):
                 got = lefts(found, one)
                 fits &= got is not None and all(left.setdefault(n, v) == v for n, v in got.items())
             if fits and starts(found, left):
-                return found, some, [(tuple(sorted(p for p in s.may if 0 < p <= s.base - k)), s.each) for s in some]
+                return found, some, [(tuple(sorted(p for p in s.may if 0 < p <= s.base - k)), s.each, 0) for s in some]
             some, rows = some[:-1], rows[:-1]
     return None
