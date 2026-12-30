@@ -209,13 +209,17 @@ def pace(frames):
     return sum(f.unit * f.units ** 2 for f in frames) / sum(f.units ** 2 for f in frames)
 
 
+def shortest(rests):
+    """a shortest pause, where what is much shorter than usual was none, as long as this is rare"""
+    rests = sorted(rests)
+    return next(r for r in rests if r > 0.7 * rests[len(rests) // 16])
+
+
 def quiet(rests):
     """bits which pass at least between two exchanges"""
     if not rests:
         return 16
-    rests = sorted(rests)
-    usual = rests[len(rests) // 16]
-    least = next(r for r in rests if r > 0.7 * usual)       # what is much shorter was no pause, as long as this is rare
+    least = shortest(rests)
     more = 0.3 if least < 8 else min(0.3 + 0.03 * least, 1.3)       # edges stray, and a longer pause does no harm
     return max(1, int(least + more if len(rests) > 5 else min(least + 0.3, 48)))
 
