@@ -1,0 +1,5 @@
+(executable
+ (name generate)
+ (libraries asic2027 core core_unix.command_unix hardcaml jane_rope)
+ (preprocess
+  (pps ppx_jane -compare-require-explicit-locality)))

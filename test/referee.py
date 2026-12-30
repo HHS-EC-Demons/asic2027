@@ -20,6 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 WIRES = {f"{v}{i}": (v, i) for v in ("ui", "uo", "io") for i in range(8)}
+SPOILED, MOST = 5, 200          # how often each case is read again with pulses lost, up to MOST until one is noticed
 
 
 def hexes(data):
@@ -61,6 +62,12 @@ def usb_control(addr, setup, answer=None, out=None):
     return said + ["OUT" + to] + usb_data(1, [])
 
 
+def usb_request(setup, data=()):
+    """one control transfer as a whole"""
+    a, b = ("".join(f" {v:02X}" for v in x) for x in (setup, data))
+    return [f"SETUP {'in' if setup[0] & 0x80 else 'out'}: [{a} ][{b} ] : ACK"]
+
+
 def usb_reports(reports):
     """an idle poll, then each report and one more idle poll"""
     poll = ["IN ADDR 9 EP 1"]
@@ -80,6 +87,7 @@ def cases():
     ... at an end of a list lets a decoder say more there
     a slow signal which a test runs faster has a pair of rates, samples to take and samples to report
     """
+    import catalogue
     import dht
     import flexray
     import j1850
@@ -125,6 +133,12 @@ def cases():
            r"uart-1: ([0-9A-F]{2})$", hexes(test_uart.sample(8, 14)))
     yield ("midi", "test_midi", "sends_song", 1e6, "uart:rx=uo0:baudrate=31250,midi",
            r"uart-1: ([0-9A-F]{2})$", hexes(song))
+    yield ("midi notes", "test_midi", "sends_song", 1e6, "uart:rx=uo0:baudrate=31250,midi",
+           "midi-1: (Channel \\d+: (?:note|pitch).*)", [
+               "Channel 1: note on (note = 60 'C4', velocity = 100)",
+               "Channel 1: note off (note = 62 'D4', velocity = 0)",
+               "Channel 1: note on (note = 0 'C-1', velocity = 101)",
+               "Channel 1: pitch bend change 0x01 0x7f (16257)"])
     first, second = test_sbus.sticks(9), test_sbus.sticks(10)
     yield ("sbus", "test_sbus", "sends_frames", 2e6,
            "uart:rx=uo0:baudrate=100000:parity=even:stop_bits=2:invert_rx=yes,sbus_futaba",
@@ -255,6 +269,16 @@ def cases():
            + usb_control(9, [0x80, 8, 0, 0, 0, 0, 1, 0], [1]) + usb_control(9, [0x80, 0, 0, 0, 0, 0, 2, 0], [0, 0])
            + usb_control(9, [0x21, 10, 0, 0, 0, 0, 0, 0])
            + usb_control(9, [0x81, 6, 0, 0x22, 0, 0, 63, 0], keys) + light)
+    ask = usb_request
+    yield ("usb_request", "test_usb", "keyboard_enumerates/error=0.0", 3e7,
+           "usb_signalling:dp=io0:dm=io1:signalling=low-speed,usb_packet,usb_request", "usb_request-1: (.+)",
+           ask([0x80, 6, 0, 1, 0, 0, 8, 0], device[:8]) + ask([0, 5, 9, 0, 0, 0, 0, 0])
+           + ask([0x80, 6, 0, 1, 0, 0, 18, 0], device) + ask([0x80, 6, 0, 2, 0, 0, 9, 0], config[:9])
+           + ask([0x80, 6, 0, 2, 0, 0, 255, 0], config) + ask([0x80, 8, 0, 0, 0, 0, 1, 0], [0])
+           + ask([0, 9, 1, 0, 0, 0, 0, 0]) + ask([0x80, 8, 0, 0, 0, 0, 1, 0], [1])
+           + ask([0x80, 0, 0, 0, 0, 0, 2, 0], [0, 0]) + ask([0x21, 10, 0, 0, 0, 0, 0, 0])
+           + ask([0x81, 6, 0, 0x22, 0, 0, 63, 0], keys) + ask([0x21, 9, 0, 2, 0, 0, 1, 0], [2])
+           + ["BULK in: [" + "".join(f" {v:02X}" for v in r) + " ] : ACK" for r in reports])
     yield ("usb full speed", "test_usb_fs", "keyboard_enumerates/error=0.0025/jitter=9000.*", 1.2e8,
            "usb_signalling:dp=io0:dm=io1:signalling=full-speed,usb_packet", r"usb_packet-1: ([A-Z0-9]+ .*)",
            begin + [f"SOF {3 << 7 | 0x55}"] + usb_control(9, [0x80, 6, 0, 1, 0, 0, 18, 0], device)
@@ -269,6 +293,12 @@ def cases():
     played = [r.getrandbits(16) for _ in range(64)]
     yield ("i2s", "test_audio", "audio_controller/shape=0", 2e7, "i2s:sck=io0:ws=io1:sd=io2", r"i2s-1: (\w+ channel: .*)",
            [f"{('Left', 'Right')[i % 2]} channel: {v:08x}" for i, v in enumerate(played)] + [...])
+    # ws rises in the middle of a frame, where this decoder counts from one again
+    r = random.Random(128 + 1250)
+    played = [r.getrandbits(16) for _ in range(64)]
+    yield ("tdm", "test_audio", "audio_controller/shape=3", 5e7,
+           "tdm_audio:clock=io0:frame=io1:data=io2:bps=16:channels=8", r"tdm_audio-1: (Channel \d: .*)",
+           [f"Channel {i % 8 + 1}: {v:04x}" for i, v in enumerate(played[4:])] + [...])
     yield ("dht22", "test_dht", "sensor", 1e6, "am230x:sda=io0:device=am230x",
            r"am230x-1: (Byte: .*|Humidity: .*|Temperature: .*|Checksum: .*)",
            [x for a, b, rh, t in ((652, 351, "65.2", "35.1"), (0xFF, 0x8065, "25.5", "-10.1")) for y in [
@@ -313,9 +343,10 @@ def cases():
            [..., *(x for v, _ in test_xy2_100.points(15, 12)[1:8] for x in (
                "16 bit Position Frame", "OK", str(v - 65536 * (v >> 15)))), ...])
     # status moves 50 ns after a rising clk, where this decoder reads
+    status = f"Status 0x{(0x2A5 << 10 | 0x133) >> 1:X}"
     yield ("xy2-100 status", "test_xy2_100", "xy2_100_receiver/khz=1980", 1e8,
            "xy2-100:clk=ui0:sync=ui1:data=ui2:status=uo0", r"xy2-100-1: (Status 0x.*)",
-           [..., *[f"Status 0x{(0x2A5 << 10 | 0x133) >> 1:X}"] * 12, ...])
+           [..., *[status] * 13, ..., *[status] * 12])      # a frame of 17 bits between these costs one more
     r = random.Random(1)
     held = [r.getrandbits(8) for _ in range(128)]
     read = lambda a, v: [f"addr: {a:02X}", "CB: 00", f"read: {a:02X}", "read", f"{v:02X}"]
@@ -507,6 +538,13 @@ def cases():
 
     head, good = usb_pd.header, usb_pd.GOOD
     # first line of each pair comes from an outside source, apart from a request
+    want = []
+    for digits in test_ook.SENT:
+        total = sum(digits)
+        told = [f"{v:x}" for v in (*digits, total & 15, total >> 4)]
+        want += ["f"] * 6 + ["a", *told, "Preamble", "Sync", *told]
+    yield ("ook_vis", "test_ook", "both_ways", (1e6, 1e5), "ook:data=uo0,ook_vis:displayas=Nibble - Hex rev",
+           "ook_vis-1: (.+)", want)
     yield ("usb pd", "test_usb_pd", "sink/rate=270", 1e7, "usb_power_delivery:cc1=io0",
            r"usb_power_delivery-1: (H:\w+|\(r.*|\[\d\]\w+|CRC:\w+|Bad.*|No .*|Trunc.*)$",
            [*on_cc("SRC[0]: SOURCE CAP", head(1, 0, 4, 1, 1), *test_usb_pd.CAPS),
@@ -542,13 +580,72 @@ def cases():
     yield ("lpc", "test_lpc", "reads", 2e7, "lpc:lframe=uo1:lclk=uo0:lad0=io0:lad1=io1:lad2=io2:lad3=io3",
            r"lpc-1: ((?:Cycle|Address).*)$", want)
 
+    # our chip plays both ends of each part in catalogue.py
+    for name, p in catalogue.SPI.items():
+        yield (name, "test_catalogue", f"spi/part={name}", 1e7, "spi:clk=io3:mosi=io1:miso=io2:cs=io0"
+               f":cpol={p.mode >> 1}:cpha={p.mode & 1}{':cs_polarity=active-high' * p.turned},{name}{p.on}",
+               f"{name}-1: {p.said}", [w for line in p.lines for w in line[1:]])
+    for name, p in catalogue.I2C.items():
+        yield (name, "test_catalogue", f"i2c/part={name}", 1e7, f"i2c:scl=io2:sda=io3,{name}{p.on}",
+               f"{name}-1: {p.said}", [w for line in p.lines for w in line[1:]])
+    for name, p in catalogue.UART.items():
+        yield (name, "test_catalogue", f"uart/part={name}", 4e6, f"uart:{p.wires}:baudrate={p.baud},{name}{p.on}",
+               f"{name}-1: {p.said}", [w for line in p.lines for w in line[1:]])
+    for name, p in catalogue.ONEWIRE.items():
+        yield (name, "test_catalogue", f"onewire/part={name}", 2e6, f"onewire_link:owr=io0,onewire_network,{name}{p.on}",
+               f"{name}-1: {p.said}", [w for line in p.lines for w in line[1:]])
+    for name, p in catalogue.JTAG.items():
+        yield (name, "test_catalogue", f"jtag/part={name}", 5e7, f"jtag:tms=io0:tdi=io1:tdo=io2:tck=io3,{name}{p.on}",
+               f"{name}-1: {p.said}", [w for line in p.lines for w in line[1:]])
+
+    yield ("adns5020", "test_catalogue", "mouse", 1e7, "spi:clk=io3:mosi=io1:cs=io0:cpol=1:cpha=1,adns5020",
+           "adns5020-1: (.+)", [w for _, w in catalogue.MOUSE])
+    want, told = [], []
+    for line, means in catalogue.SCREEN:
+        command, *data = line.upper().split()
+        want += [command, *told, *data]
+        told = [means]
+    yield ("st7735", "test_catalogue", "screen", 5e7, "st7735:cs=io0:clk=io3:mosi=io1:dc=io2",
+           r"st7735-1: ([0-9A-F]{2}|[A-Z0-9]+: .+)$", want)
+    yield ("cfp", "test_catalogue", "fibre", 5e7, "mdio:mdc=io2:mdio=io3,cfp", "cfp-1: (.+)",
+           [w for line in catalogue.FIBRE for w in line[2:]])
+    # both wires rest high until our program starts
+    yield ("graycode", "test_catalogue", "knob", 1e7, "graycode:d0=uo0:d1=uo1", r"graycode-1: ([+-]?\d+)$",
+           ["2", *catalogue.knob(catalogue.KNOB)])
+    yield ("seven_segment", "test_catalogue", "digits", 1e4,
+           "seven_segment:" + ":".join(f"{v}=io{i}" for i, v in enumerate(("a", "b", "c", "d", "e", "f", "g", "dp"))),
+           "seven_segment-1: (.+)", [..., *catalogue.DIGITS[1].split() * 3, ...])
+    yield ("pwm", "test_catalogue", "servo", 1e7, "pwm:data=io0", r"pwm-1: (?:(\d+\.\d)\d+%|(\d+\.\d ms))$",
+           [w for v in catalogue.SERVO for w in (f"{v // 3 / 10}", "3.0 ms")])
+    at, want = 0, []
+    for n in (250, -40, 3, -1):         # a low level on uo1 means up for our program and down for this decoder
+        for _ in range(abs(n)):
+            at += 1 if n < 0 else -1
+            want.append(str(at))
+    yield ("stepper_motor", "test_motion", "stepper", 5e6, "stepper_motor:step=uo0:dir=uo1",
+           r"stepper_motor-1: (-?\d+) steps$", want[:-1])
+    yield ("ir_irmp", "test_nec_tx", "senders", 1e6, "ir_irmp:ir=light0:polarity=active-low", "ir_irmp-1: (.+)",
+           ["Protocol: NEC (2), Address 0xfb04, Command: 0x0016, Flags: -"])
+
 
 def agree(got, want):
-    if want[0] is ...:
-        return "\n".join(want[1:-1]) + "\n" in "\n".join(got) + "\n"
-    if want[-1] is ...:
-        return got[:len(want) - 1] == want[:-1]
-    return got == want
+    """... in our list lets a decoder say anything there"""
+    parts = [[]]
+    for w in want:
+        if w is ...:
+            parts.append([])
+        else:
+            parts[-1].append(w)
+    first, *middle, last = parts if len(parts) > 1 else (want, [])
+    at, end = len(first), len(got) - len(last)
+    if len(parts) == 1 or end < at or got[:at] != first or got[end:] != last:
+        return got == want
+    for part in middle:
+        at = next((i for i in range(at, end - len(part) + 1) if got[i:i + len(part)] == part), None)
+        if at is None:
+            return False
+        at += len(part)
+    return True
 
 
 def levels(file, rate):
@@ -590,6 +687,36 @@ def pick(raw, wires, rate):
     return b"".join(sum(b << i for i, b in enumerate(row)).to_bytes(n, "little") for row in zip(*cols))
 
 
+def without(data, wires, rnd, lost):
+    """these samples again, but one wire misses this many pulses in a row"""
+    n, pulses = (len(wires) + 7) // 8, []
+    for i in range(len(wires)):
+        lane = data[i // 8::n].translate(bytes(b >> i % 8 & 1 for b in range(256)))
+        pulses.append((i, lane, [m.span() for m in re.finditer(rb"\x00+|\x01+", lane)][1:-1]))
+    most = max(len(p) for _, _, p in pulses)
+    i, lane, spans = rnd.choice([p for p in pulses if len(p[2]) >= min(2 * lost - 1, most)])
+    at = rnd.randrange(max(1, len(spans) - 2 * lost + 2))
+    start, end = spans[at][0], spans[min(at + 2 * lost - 2, len(spans) - 1)][1]
+    out, held = bytearray(data), lane[start - 1]            # its level from before stays
+    for k in range(start, end):
+        b = k * n + i // 8
+        out[b] = out[b] & ~(1 << i % 8) | held << i % 8
+    return bytes(out)
+
+
+def read(data, wires, rate, decoders):
+    """all these decoders say about samples"""
+    kind = f"binary:numchannels={len(wires)}:samplerate={int(rate)}"
+    ask = dict(capture_output=True, text=True, timeout=600)
+    with tempfile.TemporaryDirectory() as tmp:
+        pathlib.Path(tmp, "x.bin").write_bytes(data)
+        out = subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.bin", "-I", kind, "-P", decoders], **ask)
+        if "no attribute 'samplerate'" in out.stdout + out.stderr:      # only a session file tells a rate early
+            subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.bin", "-I", kind, "-o", f"{tmp}/x.sr"])
+            out = subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.sr", "-P", decoders], **ask)
+    return (out.stdout + out.stderr).splitlines()
+
+
 def judge(case, loud=False):
     name, module, which, rate, decoders, pattern, want = case
     rate, told = rate if isinstance(rate, tuple) else (rate, rate)
@@ -606,19 +733,22 @@ def judge(case, loud=False):
         wires = list(dict.fromkeys(re.findall(r"=((?:ui|uo|io|light)\d)\b", decoders)))
         for i, w in enumerate(wires):
             decoders = re.sub(rf"={w}\b", f"={i}", decoders)
-        pathlib.Path(tmp, "x.bin").write_bytes(pick(raw, wires, rate))
-        out = subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.bin", "-I",
-                              f"binary:numchannels={len(wires)}:samplerate={int(told)}", "-P", decoders],
-                             capture_output=True, text=True)
-        if "no attribute 'samplerate'" in out.stdout + out.stderr:      # only a session file tells a rate early
-            subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.bin", "-I",
-                            f"binary:numchannels={len(wires)}:samplerate={int(told)}", "-o", f"{tmp}/x.sr"])
-            out = subprocess.run(["sigrok-cli", "-i", f"{tmp}/x.sr", "-P", decoders],
-                                 capture_output=True, text=True)
-    lines = (out.stdout + out.stderr).splitlines()
-    got = [next(filter(None, m.groups())) for m in (re.match(pattern, x) for x in lines) if m]
-    ok = agree(got, want)
-    head = f"{ran and ran[0]}, {len(raw) // 3} samples, {len(lines)} lines"
+    data, rnd = pick(raw, wires, rate), random.Random(name)
+
+    def words(said):
+        return [next(filter(None, m.groups())) for m in (re.match(pattern, x) for x in said) if m]
+    lines = read(data, wires, told, decoders)
+    got = words(lines)
+    ok = agree(got, want) and bool(ran) and ran[0].startswith("TESTS=") and ran[0].endswith(" FAIL=0")
+    noticed = tried = 0
+    lost = 1
+    while ok and tried < (SPOILED if noticed else MOST):
+        lost = 1 << tried * 5 // MOST           # some decoders measure pauses, so one pulse less changes nothing
+        noticed += not agree(words(read(without(data, wires, rnd, lost), wires, told, decoders)), want)
+        tried += 1
+    ok = ok and noticed > 0                     # a case which never fails shows nothing
+    head = f"{ran and ran[0]}, {len(raw) // 3} samples, {len(lines)} lines, {sum(w is not ... for w in want)} words, " \
+           f"{noticed} of {tried} losses noticed, {lost} pulses long at most"
     if ok and not loud:
         return ok, name, [head]
     if loud or not got:

@@ -19,12 +19,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(inputs.cases && '["chosen"]' || '["1/4", "2/4", "3/4", "4/4"]') }}
+        part: ${{ fromJSON(inputs.cases && '["chosen"]' || '["1/6", "2/6", "3/6", "4/6", "5/6", "6/6"]') }}
     steps:
       - uses: actions/checkout@v7
         with:
           submodules: recursive
-      - run: sudo apt-get update && sudo apt-get install -y iverilog sigrok-cli
+      - run: sudo apt-get update && sudo apt-get install -y iverilog libsigrok-dev libglib2.0-dev autoconf automake libtool pkg-config
       - uses: actions/setup-python@v7
         with:
           python-version: '3.11'
@@ -34,6 +34,19 @@ jobs:
           repository: sigrokproject/libsigrokdecode
           ref: 71f451443029322d57376214c330b518efd84f88
           path: decoders
+      - uses: actions/checkout@v7
+        with:
+          repository: sigrokproject/sigrok-cli
+          ref: f44dd91347e7ac797cefc23162b9fcf0b7329f1f
+          path: cli
+      # some decoders need a newer library than a distribution has
+      - run: |
+          export PKG_CONFIG_PATH="$HOME/srd/lib/pkgconfig:$PKG_CONFIG_PATH"
+          for d in decoders cli; do
+            (cd $d && ./autogen.sh && ./configure --prefix="$HOME/srd" && make -j4 install)
+          done
+          echo "$HOME/srd/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$HOME/srd/lib:$LD_LIBRARY_PATH" >> "$GITHUB_ENV"
       - run: cd test && IFS=, && python3 referee.py ${CASES:-$PART}
         env:
           CASES: ${{ inputs.cases }}

@@ -261,7 +261,9 @@ struct Play {
           if (w.ours[back]) fail("our chip still drives a shared wire after its frame");
         }
         if (kind != SILENT) {
-          double wait = (s.soon + (s.late - s.soon) * rnd.part()) * l.bit;
+          // a pause counts by a device's clock, first a longest one by a slow clock, then a shortest by a fast one
+          double part = turn < 2 ? 1 - turn : rnd.part();
+          double wait = (s.soon + (s.late - s.soon) * part) * l.bit * scale;
           end = talk(end + wait, back, answer, shared);
           w.until(end + l.bit);
         }

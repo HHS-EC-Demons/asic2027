@@ -35,12 +35,13 @@ export class Links {
     return material;
   }
 
-  // four in a row, or two by two in a tall window
+  // all in one row, or in two in a tall window
   face(tall) {
-    const how = this.all[tall ? "tall" : "wide"], { w, d } = how, { names } = this, wide = (w + GAP) * names.length;
-    const shape = mergeGeometries(places(how, names.length).map(([x, z], i) => {
+    const how = this.all[tall ? "tall" : "wide"], { d } = how, { names } = this, all = places(how), wide = all.reduce((sum, [, , w]) => sum + w + GAP, 0);
+    const mids = all.map(([, , w], i) => all.slice(0, i).reduce((sum, [, , v]) => sum + v + GAP, (w + GAP) / 2)); // of each name in one long picture
+    const shape = mergeGeometries(all.map(([x, z, w], i) => {
       const one = soft(w, HIGH, d, 0.07, 3), { position: at, uv } = one.attributes, n = at.count;
-      for (let k = 0; k < n; k++) uv.setXY(k, (i + 0.5) / names.length + at.getX(k) / wide, 0.5 - at.getZ(k) / d);
+      for (let k = 0; k < n; k++) uv.setXY(k, (mids[i] + at.getX(k)) / wide, 0.5 - at.getZ(k) / d);
       one.setAttribute("key", new THREE.BufferAttribute(new Float32Array(n).fill(i), 1));
       return one.translate(x, HIGH / 2, z);
     }));
@@ -48,12 +49,14 @@ export class Links {
       const dots = across / wide, font = (size) => (c.font = `700 ${size * dots}px Saira, sans-serif`);
       Object.assign(c, { textAlign: "center", textBaseline: "middle" });
       font(1);
-      font(Math.min(0.5 * d, (w - 0.56) * dots / Math.max(...names.map((name) => c.measureText(name).width))));
+      const fit = names.map((name, i) => Math.min(0.5 * d, (all[i][2] - 0.56) * dots / c.measureText(name).width)), rest = Math.min(...fit.slice(1));
       names.forEach((name, i) => {
+        const [mid, w] = [mids[i] * dots, all[i][2] + GAP];
         c.fillStyle = i ? "#1b2220" : "#ffb43a";
-        c.fillRect(i / names.length * across, 0, across / names.length + 1, high);
+        c.fillRect(mid - w / 2 * dots, 0, w * dots + 1, high);
         c.fillStyle = i ? "#eef4ec" : "#0b1a11";
-        c.fillText(name, (i + 0.5) / names.length * across, high / 2 + 0.05 * dots);
+        font(i ? rest : fit[0]);
+        c.fillText(name, mid, high / 2 + 0.05 * dots);
       });
     });
     shape.computeBoundingSphere();

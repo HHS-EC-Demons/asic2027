@@ -713,6 +713,8 @@ function device(m) {
   if (s.select) {
     const chip = m.wired("tape", "select"), [high] = s.select;
     m.op("guard off");
+    // select may have cut an answer short, and then our chip still drives its wire
+    if (s.reply.length) m.op(`pin ${m.wired("uio", s.wires.includes("back") ? "back" : "data")}, off`);
     m.wire({ ck: chip });
     m.mode(high ? "inv_ck" : "", "tape");
     m.set("p", 4);
@@ -910,7 +912,7 @@ function hearReply(m, off) {
   const { s, code: c } = m, [a, b] = s.after, clocks = s.code === "clock";
   let n = 1;
   m.op("mark uio0"); // play starts anew from here
-  m.path.push({ kind: "turn", first: clocks ? c.T : (a - 0.25) * c.t - off });
+  m.path.push({ kind: "turn", first: clocks ? c.T : (a * (1 - s.error) - 0.25) * c.t - off });
   m.op(`rewind ${m.speed}`, "mode tape");
   m.have.mode = "tape";
   if (clocks) {
@@ -919,7 +921,7 @@ function hearReply(m, off) {
     c.lead(null);
     for (const k of chunks(max(a - 1, 0))) m.hear(`do ${k} { ${c.take}: }`, k * c.t);
   } else {
-    const window = (b + 1) * c.t + c.late - off;
+    const window = (b / (1 - s.error) + 1) * c.t + c.late - off; // a device counts b bits by its own clock
     n = ceil(window / WINDOW);
     m.wire({ in: c.hearOn, ck: c.hearOn });
     m.mode(...c.rx(c.nrz(), c.low));
