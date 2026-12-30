@@ -5,6 +5,8 @@
 a bit in place i of a field from a to b counts like one in place a + b - 1 - i of a common crc
 """
 
+from itertools import combinations, islice
+
 from checks import Crc, crc_of, divisor, lefts, power, rest, starts, times, turn
 from rule import WIDE, columns
 
@@ -349,29 +351,39 @@ def by_words(side, step):
                     yield Crc(g, turned)
 
 
-def by_cuts(side, step):
-    """a polynomial from pairs of frames of one length, with a few cuts tried one after another"""
+def differences(side):
+    """how pairs of frames of one length differ, short ones first"""
     first, pairs = {}, []
     for r in side.rows:
         other = first.setdefault(len(r), r)
         if other != r:
             pairs.append(f"{int(other, 2) ^ int(r, 2):0{len(r)}b}")
-    pairs = sorted(pairs, key=len)[:9]
+    return sorted(dict.fromkeys(pairs), key=len)
+
+
+def few_cuts(pairs, start, step, most):
+    """ends of fields in front of a place, with up to `most` cuts between bits that move"""
+    alive = [any(p[i] == "1" for p in pairs) for i in range(start)]
+    first = alive.index(True) if any(alive) else start
+    ends = [p for p in range(first + 1, start) if p % step == 0 and (alive[p - 1] or alive[p])]
+    for begin in range(first, max(first - 4, -1), -1):
+        for n in range(most + 1 if begin == first else 2):
+            for cuts in combinations(ends, n) if begin % step == 0 else ():
+                full = tuple(sorted({begin, *cuts, start} - {0}))
+                if all(b - a <= WIDE for a, b in zip((begin, *full), full)):
+                    yield full
+
+
+def by_cuts(side, step):
+    """a polynomial from pairs of frames of one length, with a few cuts tried one after another"""
+    pairs = differences(side)[:9]
     if len(pairs) < 4:
         return
     for k in range(16, 2, -1):
         if k % step:
             continue
         for start, word in shapes(side, k, step)[:1 + (side.each > 0)]:
-            alive = [any(p[i] == "1" for p in pairs) for i in range(start)]
-            first = alive.index(True) if any(alive) else start
-            ends = [p for p in range(first + 1, start) if p % step == 0 and (alive[p - 1] or alive[p])]
-            ways = [()] + [(p,) for p in ends] + [(p, q) for i, p in enumerate(ends) for q in ends[i + 1:]][:400]
-            begins = [p for p in range(first, max(first - 4, -1), -1) if p % step == 0]
-            for begin, cuts in [(p, w) for p in begins for w in (ways if p == first else ways[:1 + len(ends)])]:
-                full = tuple(sorted({begin, *cuts, start} - {0}))
-                if any(b - a > WIDE for a, b in zip((begin, *full), full)):
-                    continue
+            for full in islice(few_cuts(pairs, start, step, 2), 500):
                 rows = [swap(r, full, word, k) for r in pairs]
                 for turned in (False, True):
                     g = common([int(r[:-k] + turn(r[-k:]) if turned else r, 2) for r in rows], k)
