@@ -157,7 +157,7 @@ class Talks:
             self.did("ps/2 bytes", 3)
 
     async def swd(self):
-        r, p = random.Random(6), swd.Probe(Seat(self.b, {swd.CLK: 4, swd.DIO: 5}), 0.8)
+        r, p = random.Random(6), swd.Probe(Seat(self.b, {swd.CLK: 4, swd.DIO: 5}), 0.5)
         await p.switch()
         assert await p.get(0, 0) == (1, 0x2BA01477)
         while self.more():
