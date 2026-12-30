@@ -97,20 +97,30 @@ def alternate(rows):
                             if abs(row[i].unit - x) < apart / 2 and abs(row[i + 1].unit - y) < apart / 2])
             return out
     if not got:
+        limit = parted([[f.units for f in row] for row in rows])
+        if limit is not None:           # frames of one side are longer
+            next_to = [(a, b) for row in rows for a, b in zip(row, row[1:])]
+            out += [[(a, b) for a, b in next_to if (a.units <= limit, b.units <= limit) == way] for way in ((False, True), (True, False))]
         out += [[(a, b) for row, late in turns for a, b in list(zip(row, row[1:]))[late ^ k::2]] for k in (0, 1)]
     return out
+
+
+def parted(rows):
+    """a limit which tells two kinds of numbers apart that take turns in each row, None if there is none"""
+    every = sorted(r for row in rows for r in row)
+    pairs = [(a, b) for row in rows for a, b in zip(row, row[1:])]
+    if len(pairs) < 6:
+        return None
+    limits = every[len(every) // 4:len(every) * 3 // 4 + 1:1 + len(every) // 100]
+    wrong, limit = min((sum((a <= x) == (b <= x) for a, b in pairs), x) for x in limits)
+    return None if wrong > 0.2 * len(pairs) else limit
 
 
 def by_rest(rows):
     """rests of two kinds take turns, short ones stand in front of an answer, None if no limit tells these apart"""
     rests = [[b.start - a.end for a, b in zip(row, row[1:])] for row in rows]
-    every = sorted(r for row in rests for r in row)
-    pairs = [(a, b) for row in rests for a, b in zip(row, row[1:])]
-    if len(pairs) < 6:
-        return None
-    limits = every[len(every) // 4:len(every) * 3 // 4 + 1:1 + len(every) // 100]
-    wrong, limit = min((sum((a <= x) == (b <= x) for a, b in pairs), x) for x in limits)
-    if wrong > 0.2 * len(pairs):
+    limit = parted(rests)
+    if limit is None:
         return None
     out = []
     for row, gone in zip(rows, rests):
@@ -143,6 +153,16 @@ def pace(frames):
     return sum(f.unit * f.units ** 2 for f in frames) / sum(f.units ** 2 for f in frames)
 
 
+def quiet(rests):
+    """bits which pass at least between two exchanges"""
+    if not rests:
+        return 16
+    rests = sorted(rests)
+    usual = rests[len(rests) // 10]
+    least = next(r for r in rests if r > 0.7 * usual)       # what is much shorter was no pause
+    return max(1, int(least + 0.3 if len(rests) > 5 else min(least + 0.3, 48)))
+
+
 class Numbers:
     """times of an exchange, `bit` holds units of a bit"""
 
@@ -152,7 +172,7 @@ class Numbers:
         say = bit * pace(says) if says else ask
         self.rate = round(2 * CLK / (ask + say))
         apart = abs(ask - say) / (ask + say) * 100 + 0.05
-        self.error, self.least = max(0.1, apart if says else 1.05), max(0.1, apart)     # in percent, and as little as we heard
+        self.error, self.least = max(0.1, apart if says else 1.05), max(0.1, apart - 0.04)      # in percent, and as little as we heard
         ends = {id(q): (a or q).end for q, a in pairs}
         starts = {id(q): q.start for q, _ in pairs}
         self.select = []
@@ -170,13 +190,17 @@ class Numbers:
             self.select = [f"select  {'high' if roles.active else 'low'} {lead} {lag}"]
         row = sorted(asks, key=lambda f: (f.window.start, f.start))
         rests = [(starts[id(b)] - ends[id(a)]) / ask for a, b in zip(row, row[1:]) if a.window is b.window]
-        self.gap = max(1, int(min(rests) + 0.3)) if rests else 8
-        self.soon = self.first = self.late = None
+        if not rests and roles.select is None:
+            rests = [(f.after - f.end) / ask for f in (says or asks) if f.after < f.window.end]
+        self.gap = quiet(rests)
+        self.soon = self.first = self.late = self.last = None
         if says:                        # an answer may come earlier and later than any we heard
             waits = [(a.start - q.end) / say for q, a in pairs]
             low, high = min(waits), max(waits)
-            more = 3 * (high - low) / len(waits) + 0.4
-            self.first = int(low + 0.25)
+            if high - low < 0.5:        # nobody hits a place so well with a clock of its own
+                raise Unknown("an answer always comes after one time")
+            more = (high - low) * max(6 / len(waits), 0.25) + 0.4
+            self.first, self.last = int(low + 0.25), int(high) + 1
             self.soon = min(max(int(low > 0.7), int(low - more)), self.first)
             self.late = int(high + more) + 1
 

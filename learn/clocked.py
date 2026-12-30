@@ -3,6 +3,7 @@
 """bits of wires with a clock, and where a request ends and its answer starts"""
 
 from rule import Unknown, counted
+from turns import quiet
 
 CLK = 60e6
 FEW = 6                 # exchanges we need at least
@@ -12,8 +13,8 @@ PAUSE = 1.6             # a clock rests if nothing moves for so many half period
 class Group:
     """one exchange, clocks without a pause, with a level of each data wire at each bit"""
 
-    def __init__(self, times, window, early):
-        self.start, self.end = times[0], times[-1]
+    def __init__(self, times, window, early, after):
+        self.start, self.end, self.after = times[0], times[-1], after
         self.times, self.window = times, window
         self.size = len(times) // 2
         self.take = times[0 if early else 1::2]
@@ -44,6 +45,7 @@ class Clocked:
                 run.append(t)
             if run:
                 runs.append((w, last, run, w.end))
+        ends = {id(t): b for _, _, t, b in runs}
         runs = [(w, t) for w, a, t, b in runs if t[0] - a > PAUSE * half and b - t[-1] > PAUSE * half and len(t) % 2 == 0]
         if len(runs) < FEW:
             raise Unknown(f"only {len(runs)} exchanges were heard as a whole")
@@ -52,7 +54,7 @@ class Clocked:
         self.rest = 1 - edge
         self.half = sum(t[-1] - t[0] for _, t in runs) / sum(len(t) - 1 for _, t in runs)
         self.early = self.changes(runs)
-        self.groups = [Group(t, w, self.early) for w, t in runs]
+        self.groups = [Group(t, w, self.early, ends[id(t)]) for w, t in runs]
         self.rows = {d: [g.bits(g.window.wires[d]) for g in self.groups] for d in roles.data}
 
     def changes(self, runs):
@@ -72,28 +74,28 @@ class Clocked:
 
     def numbers(self, after):
         """lines rate, select and gap, in bits of a controller"""
-        t, roles = 2 * self.half, self.roles
+        t, roles, leads, lags, rests = 2 * self.half, self.roles, [], [], []
         out = [f"rate    {round(CLK / t)} 1%"]
-        starts, ends = [g.start for g in self.groups], [g.end for g in self.groups]
-        if roles.select is not None:
-            leads, lags = [], []
-            for i, g in enumerate(self.groups):
+        for g in self.groups:
+            end, after = g.end, g.after
+            if roles.select is not None:
                 edges = g.window.wires[roles.select][1:]
                 on = max((c for c, v in edges if v == roles.active and c <= g.start + t / 4), default=None)
                 off = min((c for c, v in edges if v != roles.active and c >= g.end - t / 4), default=None)
                 if on is not None:
-                    leads.append(g.start - on)
-                    starts[i] = on
-                if off is not None:
-                    lags.append(off - g.end)
-                    ends[i] = off
+                    leads.append((g.start - on) / t)
+                if off is None:
+                    continue
+                lags.append((off - g.end) / t)
+                end, after = off, min((c for c, v in edges if v == roles.active and c > off), default=g.window.end)
+            if after < g.window.end:
+                rests.append((after - end) / t - (roles.select is None))
+        if roles.select is not None:
             if not leads or not lags:
                 raise Unknown("a select wire never frames a whole exchange")
-            lead, lag = (max(0, round(sum(x) / len(x) / t)) for x in (leads, lags))
+            lead, lag = (max(0, round(sum(x) / len(x))) for x in (leads, lags))
             out.append(f"select  {'high' if roles.active else 'low'} {lead} {lag}")
-        rests = [b - a for a, b, g, h in zip(ends, starts[1:], self.groups, self.groups[1:]) if g.window is h.window]
-        least = min(rests) / t - (roles.select is None) if rests else 8
-        return out + [f"gap     {max(1, int(least + 0.2))}"]
+        return out + [f"gap     {quiet(rests)}"]
 
 
 def grows(count):
