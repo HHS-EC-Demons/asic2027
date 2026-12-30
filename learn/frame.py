@@ -76,40 +76,54 @@ def crc_for(ask, say, step, ones, sizes):
     return None
 
 
+def shape(count, rows, i):
+    """bits for each word and without words of one direction, and how many words each frame has"""
+    if count and count.each[i]:
+        return count.each[i], count.base[i], count.values
+    return 0, len(rows[0]), count.values if count else [0] * len(rows)
+
+
 def sides_of(asks, says, low, odd, tail, most=1, level=0):
     """both directions without parity bits, and a count if frames differ in length, yields up to `most` ways for each"""
     count = counted(asks, says or [""] * len(asks), low)
     ways = []
     for i, rows in enumerate((asks, says)):
-        each, base = (count.each[i], count.base[i]) if count else (0, len(rows[0]) if rows else 0)
-        values = count.values if count else [0] * len(asks)
+        each, base, values = shape(count, rows, i) if rows else (0, 0, [])
         if not rows:
             ways.append([None])
         elif odd is None:
             ways.append([Side(rows, each, base, values)])
         else:
-            ends = tails(rows, odd) if tail else ()
-            ways.append(list(unparity(rows, each, base, values, odd, tail if tail in ends else 0, low, most)))
-            for side in ways[-1]:
-                side.ends = ends
+            sizes = [tail, 0] if tail and tail in tails(rows, odd) else [0]     # one direction may have no check
+            ways.append([])
+            for size in sizes:
+                for side in unparity(rows, each, base, values, odd, size, low, most, (count.at, count.at + count.bits) if count and not i else None):
+                    side.ends = size
+                    ways[-1].append(side)
+    pairs = sorted(((a, b) for a in range(len(ways[0])) for b in range(len(ways[1]))), key=sum)
     if most > 1:                        # keep cuts which suit a check
-        good = [[s for s in way if s and tail in s.ends and checked(s, low, tail - 1, level)] for way in ways]
+        good = [[(s, fits) for s in way if s and s.ends for fits in [checked(s, low, tail - 1, level)] if fits] for way in ways]
         if not any(good):
             return
-        ways = [g or way for g, way in zip(good, ways)]
-    for a, b in sorted(((a, b) for a in range(len(ways[0])) for b in range(len(ways[1]))), key=sum):
+        ways = [[s for s, _ in g] or way for g, way in zip(good, ways)]
+        pairs = sorted(((a, b) for a in range(len(ways[0])) for b in range(len(ways[1]))), key=sum)
+        if all(good):                   # a sum starts with one number in both directions
+            pairs = [(a, b) for a, b in pairs if good[0][a][1] & good[1][b][1]] or pairs
+    for a, b in pairs:
         ask, say = ways[0][a], ways[1][b]
         yield ask, say, counted(ask.rows, say.rows if say else [""] * len(asks), low) if count and odd is not None else count
 
 
 def checked(side, low, size, level):
-    """does a check of so many bits suit these cuts"""
+    """which checks of so many bits suit these cuts, a set of names for what both directions have to agree on"""
     c = crc_of(side.rows, [size])
     if c and lefts(c, side.rows) is not None:
-        return True
+        return {"crc"}
     if level == CRCS:
-        return False
-    return (next(sums_of(side, low, sizes=[size]), None) if level == SUMS else turned.known_cuts([side], 1)) is not None
+        return set()
+    if level == SUMS:
+        return {(one.kind, one.minus, one.init) for one in sums_of(side, low, sizes=[size])}
+    return {"crc"} if turned.known_cuts([side], 1) else set()
 
 
 def zeros(asks, count, before):
