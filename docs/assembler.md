@@ -106,6 +106,24 @@ Each instruction is in [isa.md](isa.md).
 
 `python3 tools/asm.py programs/nine.s` prints 32 bits for each instruction from address 0 on, then a line such as `@001 0041` for each data word, and one more name writes both to a file. [info.md](info.md) says how a host loads these.
 
+## Several programs at once
+
+A plan names one program a line, then any wire, queue or constant it should change. This one sends and receives over a UART while our chip also answers as an I2C part with 16 registers.
+
+```
+uart_tx
+uart_rx   ui0=ui2
+i2c_regs  uio2=uio0 uio3=uio1
+```
+
+`python3 tools/join.py plan.txt plan.hex` places these programs one behind another and prints what each takes. If two drive one wire, use one queue or keep one data word, no file is written and an error names a change which helps.
+
+```
+joining stopped, uart_tx and ws2812_tx both drive uo0, write uo0=uo1 behind ws2812_tx
+```
+
+A file holds instructions and data words as above, then a line such as `>00a` for each start. `programs/eight.txt` fills a whole chip, and in a test `await start_all(c, *join.plan(text))` starts a plan. `join.py` sees no word behind a pointer such as `[z]`, so it prints `more` there, and it does not judge rates, so play a plan in a test.
+
 ## Traps
 
 - A delay counts from our last event, so begin a burst after a wait with `now`. Our first `hx711.s` had none and read eight zeros before a first bit, since our chip sent pulses without rest to catch up on 20 us
