@@ -8,7 +8,7 @@ Every protocol gets this same amount of talk, whatever its language is.
 
 | Part | Rule |
 |---|---|
-| Strangers | a controller and a device, models in Python which read a description by themselves and share no code with our compiler |
+| Strangers | a controller and a device, models in Python which read a description by themselves and share only a parser with our compiler |
 | Talk | 40 exchanges, for 0.2 s at least and 20 s at most |
 | Values | any value a description allows, and random words in memory of a device |
 | Answers | at a random time of an allowed window |
@@ -36,6 +36,8 @@ Our learner is a process of its own, which gets words of this tape and nothing e
 
 At last our compiler writes both programs. Where a program would come late, our learner writes less clock error, a later answer, a shorter pause or fewer words, as long as all we heard still fits.
 
+First and last bits of a frame may look like rest. Our learner writes such bits as a longer pause, or takes a part of a pause for such bits where a wire has to be driven, and either reading makes equal wires.
+
 ## What gets judged
 
 Our compiler turns these learned lines into two programs, and our Verilog takes an exam with each. Our chip first answers a model controller of a true protocol and then sends requests to a model device, both from [our lottery](invented.md), with new random values and with clocks as before.
@@ -54,8 +56,8 @@ A good exchange follows each of these last three.
 | learned | our chip passes on both sides |
 | one side | our chip passes on one side |
 | wrong | our chip passes on none |
-| gave up | our learner writes no description and says why |
-| stopped | our compiler names a limit for a true description too, whatever was learned |
+| gave up | our learner writes no description and says why, even if our compiler would stop as well |
+| stopped | our compiler names a limit for a true description too, whatever our learner wrote |
 
 Many descriptions fit one wire, so nobody compares them, and these rules keep an exam fair.
 
@@ -84,7 +86,7 @@ A control which nobody notices stays in our table, and no verdict changes by it.
 
 Both strangers, our chip and all wires are simulated, so no noise, no gates and no real board had a part in this. Strangers of this draw come from our own generator, and we tuned our learner on practice protocols of this same generator, so a share of 1,000 counts for this family of languages and for no other. A learner which has to hear acknowledge bits within a frame, several kinds of request, block codes, whitening or several data wires side by side finds nothing, since [our language](describe.md) has no words for these.
 
-This talk is friendly to a learner. Values are random, so every field moves. In real traffic a field may hold one value for a whole day, and our learner would write this field as a constant. A part nobody ever heard stays unknown as well, such as stuffing in a talk without a long run of equal bits, and a guess about it may fail in an exam. An answer which never moves its wire looks like no answer at all.
+This talk is friendly to a learner. Values are random, so every field moves. In real traffic a field may hold one value for a whole day, and our learner would write this field as a constant. A part nobody ever heard stays unknown as well, such as stuffing in a talk without a long run of equal bits, and a guess about it may fail in an exam. An answer which never moves its wire looks like no answer at all, and a wrong bit in a constant field goes unnoticed if this bit looked like rest in all we heard.
 
 Our tape ends a recording after 512 changes of a fast line, and a frame with far more never comes as a whole. Our learner names fields `place`, `got`, `fix` and `any`, since a wire tells how a field behaves and not what a field means.
 
