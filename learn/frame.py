@@ -201,15 +201,16 @@ def zeros(asks, count, before):
     return n
 
 
-def front(asks, says, count, odd, low, before, least, spare, most=WIDE):
+def front(asks, says, count, odd, low, before, least, spare, tailed, most=WIDE):
     """how many bits of a lead belong to a first word, so all words have a right parity bit, None if this cannot be
 
-    also how many bits follow frames whose last word never changes, as these may look like rest, and a price of all words"""
+    also how many bits follow frames whose last word never changes, as these may look like rest, and a price of all words
+    but a last one, which may be a check if `tailed`"""
     def words(i, rows, k):
         long = [r + spare[2 * i] * k for r in rows]
         if len(rows) == 1:
             return Words(long, 0, len(long[0]), [0], odd, [0], low)
-        return Words(long, *shape(count, long, i), odd, [0, *tails(long, odd)], low, moving(count, asks))
+        return Words(long, *shape(count, long, i), odd, [0, *(tails(long, odd) if tailed else [])], low, moving(count, asks))
 
     sides = [(i, rows, min(spare[2 * i + 1], WIDE)) for i, rows in enumerate((asks, says)) if rows]
     still = [not varied(rows) and room > 0 and not (count and count.each[i]) for i, rows, room in sides]
@@ -286,15 +287,16 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
         backs += range(1, least)
     tries = [(None, 0, 0, n, 0, *longer(n)) for n in backs if None in words]
     for odd in (x for x in words if x is not None):
-        some = [front(asks, None if ones else says, count, odd, low, before, n, spare) for n in backs]
-        some += [front(asks, None if ones else says, count, odd, low, before, n, spare, n) for n in range(least * (level == TURNED))]
-        for n, over, cost in dict.fromkeys(x for x in some if x):
-            for k in early(says, count, odd, low, ones, 3 if level else 99):
-                rows = longer(n, over)
-                if k:
-                    rows = rows[0], ["1" * k + a for a in rows[1]]
-                ends = {x for r in rows if r and varied(r) for x in tails(r, odd)}
-                tries += [(odd, x, cost, n, k, *rows) for x in [0] + sorted(ends, reverse=True)]
+        for tailed in False, True:
+            some = [front(asks, None if ones else says, count, odd, low, before, n, spare, tailed) for n in backs]
+            some += [front(asks, None if ones else says, count, odd, low, before, n, spare, tailed, n) for n in range(least * (level == TURNED))]
+            for n, over, cost in dict.fromkeys(x for x in some if x):
+                for k in early(says, count, odd, low, ones, 3 if level else 99):
+                    rows = longer(n, over)
+                    if k:
+                        rows = rows[0], ["1" * k + a for a in rows[1]]
+                    ends = {x for r in rows if r and varied(r) for x in tails(r, odd)} if tailed else [0]
+                    tries += [(odd, x, cost, n, k, *rows) for x in sorted(ends, reverse=True)]
     need = sum(bool(rows) and varied(rows) for rows in (asks, says))
     left = iter(range(budget))
     for most in (1, 40):                # constant bits may be cut into words in more than one way
@@ -311,9 +313,10 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
                         why = why or e
                         continue
                     found.moved += more
-                    if best is None or found.rank < best.rank:
+                    odds = sum(s.price + s.last * ("check" not in f) for s, f in zip(sides, (found.send, found.reply)) if s)
+                    if best is None or (*found.rank, odds) < (*best.rank, best.price):
                         best = found
-                        best.back, best.price = back, cost
+                        best.back, best.price = back, odds
                         best.over = tuple(len(r[0]) - len(t[0]) - back - k + n if r else 0 for r, t, k, n in zip(rows, (asks, says), (0, more), found.over))
                     if found.checks == need and not found.loose:
                         break
