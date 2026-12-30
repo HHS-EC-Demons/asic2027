@@ -4,9 +4,11 @@
 
 usage run.py try mine.txt
       run.py play seed count [--part 1/8] [--out part.json]
+      run.py again
       run.py table part*.json [--csv results.csv]
 try plays a description of your own, docs/describe.md tells how to write one
 seed is a word, or round and a number for a public random value of drand
+again plays each protocol of again.txt, which our compiler once got wrong
 """
 
 import argparse
@@ -113,6 +115,17 @@ def play(a):
     with open(a.out, "w") as f:
         f.writelines(json.dumps({**r, "seed": seed}) + "\n" for r in known)
     print(f"{len(known)} protocols of part {a.part} are in {a.out}")
+
+
+def again(a):
+    with open(os.path.join(HERE, "again.txt")) as f:
+        todo = [line.split() for line in f if not line.startswith("#")]
+    known = [drawn(seed, int(i), False) for seed, i in todo]
+    for (seed, i), r in zip(todo, known):
+        print(verdict(r), seed, i)
+        if verdict(r) == "wrong":
+            tell(r)
+    sys.exit(not known or any(verdict(r) == "wrong" for r in known))
 
 
 def verdict(r):
@@ -229,11 +242,12 @@ def main():
     one.add_argument("--fast", action="store_true", help="fast protocols only")
     one.add_argument("--only", help="numbers with commas between")
     one.add_argument("--runs", type=int, help="how many run side by side")
+    sub.add_parser("again")
     two = sub.add_parser("table")
     two.add_argument("parts", nargs="+")
     two.add_argument("--csv", help="also write a line for each protocol")
     a = p.parse_args()
-    {"try": own, "play": play, "table": table}[a.act](a)
+    {"try": own, "play": play, "again": again, "table": table}[a.act](a)
 
 
 if __name__ == "__main__":
