@@ -196,7 +196,7 @@ def zeros(asks, count, before):
     return n
 
 
-def front(asks, says, count, odd, low, before, least, spare):
+def front(asks, says, count, odd, low, before, least, spare, most=WIDE):
     """how many bits of a lead belong to a first word, so all words have a right parity bit, None if this cannot be
 
     also how many bits follow frames whose last word never changes, as these may look like rest, and a price of all words"""
@@ -212,7 +212,7 @@ def front(asks, says, count, odd, low, before, least, spare):
 
     def fits():
         best = None
-        for n in range(least, WIDE + 1):
+        for n in range(least, most + 1):
             bits = before(n) if n else ""
             if bits is None:
                 continue
@@ -278,10 +278,11 @@ def explained(asks, says, low, step=1, ones=0, words=ALWAYS, level=0, room=None,
 
     backs = list(dict.fromkeys([least, 0] if short else [0, least]))    # zeros go to a count if its field is too short for what may come
     if level == TURNED:                 # a check which turns a count around tells how many
-        backs += [n for n in range(1, least) if n not in backs]
+        backs += range(1, least)
     tries = [(None, 0, 0, n, 0, *longer(n)) for n in backs if None in words]
     for odd in (x for x in words if x is not None):
         some = [front(asks, None if ones else says, count, odd, low, before, n, spare) for n in backs]
+        some += [front(asks, None if ones else says, count, odd, low, before, n, spare, n) for n in range(least * (level == TURNED))]
         for n, over, cost in dict.fromkeys(x for x in some if x):
             for k in early(says, count, odd, low, ones, 3 if level else 99):
                 rows = longer(n, over)
