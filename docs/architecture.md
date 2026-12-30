@@ -109,6 +109,21 @@ Tape time stops while a listener computes and speeds up again until play reaches
 | Three small memories | tape, program and data each need a port every clock |
 | No filter on our inputs | a filter would delay every answer, so a program adds one with `clean`, and only for a wire whose edges are slow |
 
+## Options we dropped
+
+With 16 threads our router still had 445 wiring errors after 65 rounds, where 14 threads with equal settings had none after 6 ([51999511232](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51999511232)). We have finished layouts for 8, 12 and 14 threads.
+
+Each row below compares two rough layouts with equal settings, and a dropped option takes more room for wires. Overflow counts wires for which a rough route has no room.
+
+| Dropped | Cells | Room for wires in use | Overflow | Kept | Cells | Room for wires in use | Overflow | Runs |
+|---|---|---|---|---|---|---|---|---|
+| a fork copies all registers at once, over wires of its own | 0.570 mm2 | 60% | 2,127 | copies go down our pipeline | 0.540 mm2 | 50% | 9 | [51946374442](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51946374442), [51948835902](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51948835902) |
+| a fork copies registers in three parts, over wires of its own | 0.582 mm2 | 65% | 6,013 | copies go down our pipeline | 0.540 mm2 | 50% | 9 | [51947183688](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51947183688), [51948835902](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51948835902) |
+| each thread picks its own registers, with 14 threads | 0.495 mm2 | 69% | 26,715 | one place picks registers for all threads | 0.482 mm2 | 58% | 1,965 | [51996921602](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51996921602), [51998300670](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51998300670) |
+| a flop tells one clock sooner which thread is alone | 0.545 mm2 | 54% | 2,348 | logic tells which thread is alone | 0.545 mm2 | 50% | 71 | [51956948384](https://github.com/HHS-EC-Demons/asic2027/actions/runs/51956948384) |
+
+We tried these on December 26, 2026 with 16 threads where a row names no other number, so before our later repairs. Sources in row three also differ in how a thread wakes on a queue.
+
 ## Checks
 
 | Claim | Where |
