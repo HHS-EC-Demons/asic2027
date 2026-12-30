@@ -107,28 +107,33 @@ def even(cols):
     return out
 
 
-def tiles(cols, every, odd, low, most=1):
-    """cuts bits into words with a parity bit each, yields ends of all words, up to `most` ways, best ones first"""
-    sums = even(cols)
+def price(cols, still, sums, a, b, low):
+    """how odd a word from a to b would be, its last bit is a parity bit"""
+    moving = [i for i in range(a, b) if not still[i]]
+    if not moving:                      # zeros above a small number belong to it
+        return 1 if any(cols[a:b]) else 3
+    inside = sum(sums[p] ^ sums[a] in (0, sums[-1]) for p in range(moving[0] + 1, moving[-1] + 1))
+    last = moving[-1] if still[b - 1] else moving[-2] if len(moving) > 1 else a - 1
+    high = range(last + 1, b - 1) if low else range(a, moving[0])
+    gone = b - 1 - a - sum(i < b - 1 for i in moving)
+    cost = 1 + 6 * inside + 6 * still[b - 1]        # bits which add up to one number end a word
+    return cost + (gone / 16 if len(high) == gone and not any(cols[i] for i in high) else 8 * gone)
+
+
+def tiles(cols, every, odd, low, most=1, solid=None):
+    """cuts bits into words with a parity bit each, yields ends of all words, up to `most` ways, best ones first
+
+    `solid` is first and last place of a count, which shares its word with nothing that moves"""
+    sums = [*even(cols), every]
     want = every if odd else 0
     still = [c in (0, every) for c in cols]
     best = {0: [(0, ())]}
     for b in range(2, len(cols) + 1):
         ways = []
         for a in range(b - 2, max(0, b - WIDE - 1) - 1, -1):
-            if a not in best or sums[a] ^ sums[b] != want:
-                continue
-            moving = [i for i in range(a, b) if not still[i]]
-            if moving:
-                inside = sum(sums[p] ^ sums[a] in (0, every) for p in range(moving[0] + 1, moving[-1] + 1))
-                last = moving[-1] if still[b - 1] else moving[-2] if len(moving) > 1 else a - 1
-                high = range(last + 1, b - 1) if low else range(a, moving[0])
-                quiet = b - 1 - a - sum(i < b - 1 for i in moving)
-                cost = 1 + 6 * inside + 6 * still[b - 1]        # bits which add up to one number end a word
-                cost += quiet / 16 if len(high) == quiet and not any(cols[i] for i in high) else 8 * quiet
-            else:                       # zeros above a small number belong to it
-                cost = 1 if any(cols[a:b]) else 3
-            ways += [(c + cost, (*ends, b)) for c, ends in best[a]]
+            if a in best and sums[a] ^ sums[b] == want and (not solid or alone(still, a, b, *solid)):
+                cost = price(cols, still, sums, a, b, low)
+                ways += [(c + cost, (*ends, b)) for c, ends in best[a]]
         if ways:
             best[b] = sorted(ways, key=lambda w: w[0])[:most]
     for _, ends in best.get(len(cols), []):
