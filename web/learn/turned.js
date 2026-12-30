@@ -448,3 +448,86 @@ function crcs(sides, step, deep) {
   if (!SEEN.has(key)) SEEN.set(key, new Again(polynomials(sides, step, deep)));
   return SEEN.get(key);
 }
+
+const usual = (step) => [...KNOWN].flatMap(([k, polys]) => (k % step ? [] : polys.flatMap((poly) => [false, true].map((turned) => [1 << k | poly, turned]))));
+
+function* polynomials(sides, step, deep) {
+  for (const side of sides) yield* side.each ? byCount(side, step) : alone(side);
+  if (!deep || sides.some((side) => side.each)) return;
+  for (const one of usual(step)) yield new Crc(...one);
+  for (const side of sides) yield* byWords(side, step);
+  for (const side of sides) yield* byCuts(side, step);
+}
+
+// takes what is left at each length if this suits all known before
+function joined(left, got) {
+  for (const [n, v] of got) {
+    if (!left.has(n)) left.set(n, v);
+    else if (left.get(n) !== v) return false;
+  }
+  return true;
+}
+
+// a crc in order of a line for frames so few or so much alike, where only a polynomial of common use can be told
+export function known(sides, step) {
+  for (const one of usual(step)) {
+    const crc = new Crc(...one), k = crc.bits, some = [];
+    let left = new Map();
+    for (const s of sides) {
+      const got = min(...s.rows.map((r) => r.length)) > k && (!s.may || s.may.has(s.base - k)) ? lefts(crc, s.rows) : null, next = new Map(left);
+      if (!got || !joined(next, got)) continue;
+      left = next;
+      some.push(s);
+    }
+    if (some.length && max(...some.map((s) => spread(s))) * k >= PROOF && starts(crc, left)) return [crc, some];
+  }
+  return null;
+}
+
+// may last bits of all frames follow from those in front, as a crc does
+export function hopeful(side) {
+  if (!uniform(side.rows)) return true;
+  const n = side.rows.length, cols = columns(side.rows, side.base), basis = [[1n, full(n), 0n]];
+  let last = 0;
+  for (const c of cols) {
+    const [v] = reduce(basis, c, 0n);
+    last++;
+    if (!v) continue;
+    basis.push([v & -v, v, 0n]);
+    last = 0;
+  }
+  if (basis.length > 8 && stills(cols.slice(-3), n).every(Boolean)) return false; // most bits of a crc move with others
+  return last > 2 || basis.length > n - 4;
+}
+
+// ---- all of it ----
+// a direction with its cuts, and how many ones it may start earlier
+class Swapped {
+  constructor(side, cuts, word, ones = 0) {
+    Object.assign(this, { side, cuts, word, ones });
+  }
+
+  left(crc, cuts, more) {
+    return lefts(crc, this.side.rows.map((r) => swap("1".repeat(more) + r, cuts, this.word, crc.bits)));
+  }
+
+  // these cuts behind so many ones, and if wide other cuts within bits which never change, or one cut in another place of these
+  *others(more, wide, step, k) {
+    const { side, word } = this;
+    let cuts = this.cuts.map((c) => c + more);
+    yield more ? [more, ...cuts] : cuts;
+    if (wide && word && !side.each) cuts = [...cuts, ...range((cuts.at(-1) ?? 0) + word, side.base + more - k, word)]; // words of a head may be fields of other sizes
+    const still = [...Array(more).fill(true), ...stills(columns(side.rows, (cuts.length ? max(...cuts) : more) - more), side.rows.length)];
+    const places = wide ? range(step, still.length, step).filter((p) => still[p - 1] && still[p]) : [];
+    if (more && places.includes(more)) yield cuts; // these ones may be a part of a first field
+    else if (more) cuts = [more, ...cuts];
+    for (const p of places) yield sorted(cuts.includes(p) ? new Set(cuts.filter((c) => c !== p)) : new Set([...cuts, p]));
+    for (const c of cuts.slice(0, -1)) {
+      if (c - more === side.lowest) continue; // a field with a count starts or ends here
+      let a = c, b = c;
+      while (a && still[a - 1]) a--;
+      while (b < still.length && still[b]) b++;
+      for (const p of places) if (a < p && p < b && !cuts.includes(p)) yield sorted(new Set([...cuts.filter((x) => x !== c), p]));
+    }
+  }
+}
