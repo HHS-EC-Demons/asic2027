@@ -10,7 +10,7 @@ and a frame which has no place in both is a mistake of a learned description wit
 import random
 
 from bits import CLK, Stream, Wrong, answer, decode, encode, follows, runs, shapes, times, unit
-from ours import ROLES, answers
+from ours import ROLES, answers, rests
 from sheet import Sheet
 
 GOOD, BROKEN, OTHER, SILENT = range(4)      # as in invented/bench.cpp
@@ -214,8 +214,10 @@ def hidden(sheet, fields, v):
     return sum(n for _, n in shapes(sheet, row)) * unit(sheet) - sum(n for _, n in runs(sheet, row))
 
 
-def pauses(pair, role, seed, late):
-    """raises Wrong if a rate, a select wire or a pause would fail in bench.cpp, our chip answers `late` bits after a request"""
+def pauses(pair, role, seed, late, rest):
+    """raises Wrong if a rate, a select wire or a pause would fail in bench.cpp, our chip answers `late` bits after a request
+
+    and looks for `rest` bits of silence before a frame"""
     t, s, scale = pair.true, pair.learned, pair.scale
     bit, own = CLK / t.rate, CLK / s.rate
     if pair.clocked and abs(own / bit / scale - 1) > 0.003:
@@ -241,14 +243,14 @@ def pauses(pair, role, seed, late):
                 elif late is not None and not t.after[0] - SPARE <= at <= t.after[1] + SPARE:
                     raise Wrong(f"it answers after {at:.1f} bits for {t.after}")
                 off = (hidden(s, s.reply, got) - hidden(t, t.reply, a)) / bit
-        gap = s.gap * own / bit + off * (not t.select)
+        gap = (rest or s.gap) * own / bit + off * (not t.select)
         if role == "controller":
             if t.select and s.select[2] * own / bit + off < t.select[2] - SPARE:
                 raise Wrong(f"select has a lag of {s.select[2] * own / bit + off:.2f} for {t.select[2]}")
             if gap < (t.gap - SPARE) * min(scale, 1):
                 raise Wrong(f"a gap of {gap:.2f} for {t.gap}")
-        elif not pair.clocked and not t.select and 0.7 * gap > t.gap * scale:       # our chip waits for so much silence
-            raise Wrong(f"it waits for a gap of {gap:.2f} for {t.gap}")
+        elif rest and gap > t.gap * scale - 0.1 + pair.clocked:
+            raise Wrong(f"it rests for {gap:.2f} bits in a gap of {t.gap}")
 
 
 def paper(true, learned, scale, seed):
@@ -257,7 +259,7 @@ def paper(true, learned, scale, seed):
     for role in ROLES:
         try:
             pair = Pair(Sheet(true), Sheet(learned), scale)
-            pauses(pair, role, seed, late)
+            pauses(pair, role, seed, late, rests(learned, role))
             plan(pair, role, seed)
         except Wrong as e:
             out[role] = str(e)
