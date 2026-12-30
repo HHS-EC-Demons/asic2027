@@ -192,3 +192,38 @@ function byRest(rows, limit) {
 }
 
 // goes through all frames once more, now it is known how these look, returns pairs and how many frames do not suit
+//
+// known tells of some frames if these are requests, 0, or answers, 1
+export function again(rows, two, ask, say, known) {
+  const pairs = [];
+  let odd = 0;
+  for (const row of rows) {
+    for (let i = 0; i < row.length; i++) {
+      const v = known.get(row[i]) !== 1 ? ask(row[i]) : null;
+      if (v === null) odd += known.get(row[i]) !== 1;
+      else if (!two) pairs.push([row[i], null]);
+      else if (i + 1 < row.length && known.get(row[i + 1]) !== 0 && say(row[i + 1], v)) pairs.push([row[i], row[++i]]);
+    }
+  }
+  return [pairs, odd];
+}
+
+// clocks of a unit, long frames tell more
+export function pace(frames) {
+  const all = sum(frames.map((f) => square(f.units)));
+  if (!all) throw new Error("no frame has a length");
+  return sum(frames.map((f) => f.unit * square(f.units))) / all;
+}
+
+// a shortest pause, where what is much shorter than usual was none, as long as this is rare
+function shortest(rests) {
+  const all = sorted(rests);
+  return first(all, (r) => r > 0.7 * all[floor(all.length / 16)]);
+}
+
+// bits which pass at least between two exchanges
+export function quiet(rests) {
+  if (!rests.length) return 16;
+  const least = shortest(rests), more = least < 8 ? 0.3 : min(0.3 + 0.03 * least, 1.3); // edges stray, and a longer pause does no harm
+  return max(1, trunc(rests.length > 5 ? least + more : min(least + 0.3, 48)));
+}
