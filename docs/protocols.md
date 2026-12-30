@@ -58,7 +58,7 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 
 ## Eight protocols at once
 
-`test_together` loads nine programs into one chip, and these fill all 14 threads, all 19 wires, all 8 queues, all 4 wires on chip and 391 of 512 instructions. Each partner is a separate model with times of its own. All talk for 6.8 ms, and our test fails on any wrong byte, any event which starts late and any wire which two sides drive against each other.
+`test_together` loads nine programs into one chip, and these fill all 14 threads, all 19 wires, all 8 queues, all 4 wires on chip and 391 of 512 instructions. Each partner is a separate model with times of its own. All talk for 6.8 ms, and our test fails on any wrong byte, any event which starts late and any wire which two sides drive against each other. This test passes [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52692947825) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52692951323), with equal counts.
 
 | Program | Role | Rate | Threads | Instructions | In this test |
 |---|---|---|---|---|---|
