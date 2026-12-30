@@ -57,3 +57,71 @@ def shapes(side, k, step):
     if side.each:
         return [(long, side.each)] + [(long - side.each, side.each)] * (long >= side.each)
     return [(long, 0)] + [(long - n * w, w) for w in range(step, WIDE + 1, step) for n in range(2, long // w + 1)]
+
+
+class Flat:
+    """frames of one length as columns, so many crcs are quick to try"""
+
+    def __init__(self, side, step):
+        self.side, self.step, self.cols = side, step, columns(side.rows, side.base)
+        self.every = (1 << len(side.rows)) - 1
+        self.basis = [(-1, 1, self.every, 0)]           # place of a column, its lowest bit, a sum and which columns this is
+        self.clear = 0                                  # up to this place all columns differ enough to tell what each does
+        for i, c in enumerate(self.cols):
+            by = 1 << i
+            if self.clear == i and len(self.basis) < len(side.rows) - 3:
+                self.clear += 1
+            if c not in (0, self.every):
+                for _, low, v, made in self.basis:
+                    if c & low:
+                        c, by = c ^ v, by ^ made
+                if c:
+                    self.basis.append((i, c & -c, c, by))
+                elif self.clear > i:
+                    self.clear = i
+
+    def made(self, t, start):
+        """columns in front of a place which add up to t, or None"""
+        by = 0
+        for i, low, v, made in self.basis:
+            if i >= start:
+                break
+            if t & low:
+                t, by = t ^ v, by ^ made
+        return None if t else by
+
+    def cuts(self, crc):
+        """ends of fields in front of repeated words, and bits of such a word, or None"""
+        k, cols, base = crc.bits, self.cols, self.side.base
+        long = base - k
+        heard = [cols[base - k + b] if crc.turned else cols[base - 1 - b] for b in range(k)]
+        ups = powers(crc.g, long)
+
+        def target(b, start, word, t):
+            for a in range(start, long, word or long + 1) if word else ():
+                for i in range(a, a + word):
+                    if ups[long - 1 - (2 * a + word - 1 - i)] >> b & 1:
+                        t ^= cols[i]
+            return t
+
+        ways = [(long, 0)] * (long <= self.clear)
+        for w in range(self.step, WIDE + 1, self.step):
+            t = target(0, long - w, w, heard[0]) if w <= long else 0
+            for start in range(long - 2 * w, -1, -w):
+                for i in range(start, start + w):
+                    if ups[long - 1 - (2 * start + w - 1 - i)] & 1:
+                        t ^= cols[i]
+                if start % self.step == 0 and start <= self.clear and self.made(t, start) is not None:
+                    ways.append((start, w))
+        for start, word in ways:
+            got = []
+            for b in range(k):
+                got.append(self.made(target(b, start, word, heard[b]), start))
+                if got[-1] is None:
+                    break
+            else:
+                moved = {i: sum((by >> i & 1) << b for b, by in enumerate(got)) for i in range(start) if cols[i] not in (0, self.every)}
+                cuts = cut_by(ups, moved, 0, start, long, self.step)
+                if cuts is not None:
+                    return cuts, word
+        return None
