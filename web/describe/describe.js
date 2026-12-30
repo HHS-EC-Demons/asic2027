@@ -1077,7 +1077,8 @@ export function write(text, role) {
   const s = new Sheet(text);
   if (role !== "controller" && role !== "device") throw new Mistake(`role ${role} is unknown, use controller or device`);
   const answers = role === "device" && s.reply.length > 0;
-  const turns = answers && s.after[1] > s.after[0] ? [0.5, 0.8, 1] : [0.5];
+  const room = answers ? s.after[1] - s.after[0] : 0;
+  const turns = room ? [0.5, 0.8, 1 - 0.25 / room, 1 - 0.1 / room, 1] : [0.5]; // an edge strays by 0.1 bits
   const helps = answers && s.reply.some((f) => f.times) ? [false, true] : [false];
   const ways = helps.flatMap((helped) => [false, true].flatMap((boost) => turns.flatMap((turn) => (
     (answers ? [12, 20, 30] : [12]).map((ahead) => ({ helped, boost, turn, ahead }))))));

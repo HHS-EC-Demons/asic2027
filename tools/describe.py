@@ -1042,7 +1042,8 @@ def write(text, role):
         raise Mistake(f"role {role} is unknown, use controller or device")
     why = None
     device_only = role == "device" and s.reply
-    turns = (0.5, 0.8, 1.0) if device_only and s.after[1] > s.after[0] else (0.5,)
+    room = s.after[1] - s.after[0] if device_only else 0
+    turns = (0.5, 0.8, 1 - 0.25 / room, 1 - 0.1 / room, 1.0) if room else (0.5,)        # an edge strays by 0.1 bits
     helps = (False, True) if device_only and any(f.times for f in s.reply) else (False,)
     for helped, boost, turn, ahead in product(helps, (False, True), turns, (12, 20, 30) if device_only else (12,)):
         m = Maker(s, role, turn, boost, ahead, helped)
