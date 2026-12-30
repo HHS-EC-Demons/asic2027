@@ -62,9 +62,9 @@ def alike(frames, lost):
     return None, 1e9, set()
 
 
-def grown(frames, shares, counts, few, most, lost):
-    """a base and so many bits for each word"""
-    best, n = (None, 1e9, set()), sum(shares)
+def grown(frames, shares, counts, few, most, lost, ways=2):
+    """a base and so many bits for each word, up to `ways` nearly as good ones if frames have only two or three lengths"""
+    best, n = {}, sum(shares)
     longest, shortest = {}, {}          # of all frames with one count, as only the outermost matter
     for f, w, c in zip(frames, shares, counts):
         longest.setdefault(c, []).append((f.least, w))
@@ -72,18 +72,20 @@ def grown(frames, shares, counts, few, most, lost):
     longest = [(c, x, w) for c, some in longest.items() for x, w in sorted(some)[-lost - 1:]]
     shortest = [(c, x) for c, some in shortest.items() for x in sorted(some)[:lost + 1]]
     every, words = sum(f.least * w for f, w in zip(frames, shares)), sum(map(mul, counts, shares))
+    least = 1e9
     for each in range(few, most + 1):
         bases = sorted([(x - each * c, w) for c, x, w in longest])[:-lost - 2:-1]
         if bases[-1][0] > sorted([x - each * c for c, x in shortest])[:lost + 1][-1]:
             continue
         for base in dict.fromkeys(b for b, _ in bases):
             slack = base + (each * words - every + sum((b - base) * w for b, w in bases if b > base)) / n
-            if slack >= best[1]:
+            if slack >= (min(least + 1.5, best.get(each, (0, 1e9))[1]) if len(set(counts)) < 4 else least):
                 continue
             bad = {i for i, (f, c) in enumerate(zip(frames, counts)) if not f.may(base + each * c)}
             if len(bad) <= lost:
-                best = (base, each), slack, bad
-    return best
+                best[each] = (base, each), slack, bad
+                least = min(least, slack)
+    return sorted(best.values(), key=lambda b: b[1])[:ways if len(set(counts)) < 4 else 1] or [(None, 1e9, set())]
 
 
 def lengths(asks, says, low, fill):
@@ -166,18 +168,16 @@ def counted(sides, flat, low, lost, fill, fields=None):
             top = max(some, key=lambda e: totals[e])        # least of a frame stays unseen here
             if far(totals, counts, top, (totals[j] - totals[top]) / up, lost):
                 continue
-            sizes, slack, bad = [], 0, set()
+            ways = []
             for s, part, (one, plain, odd) in zip(sides, parts, flat):
                 d = s[j].least - s[top].least
-                over = 12 if s[top].least else 24       # a frame without words may be all rest
-                got, more, worse = grown(s, part, counts, max(0, -(-(d - over) // up)), min(WIDE + 1, max(0, (d + 12) // up)), lost)
+                over = 12 if s[top].least > 7 else 24       # a frame without words may be nearly all rest
+                ways.append(grown(s, part, counts, max(0, -(-(d - over) // up)), min(WIDE + 1, max(0, (d + 12) // up)), lost, 4 - len(sides)))
+                got, more, _ = ways[-1][0]
                 if one and plain <= more + (0.5 if got and got[1] > 2 else 2.5):   # words of a bit or two are chance
-                    got, more, worse = one, plain, odd
-                if not got:
-                    break
-                sizes.append(got)
-                slack += more
-                bad |= worse
-            if len(sizes) == len(sides) and slack < 3 * len(sides) and any(each for _, each in sizes):
-                out.append((slack + 0.5 + bits / 1000 + 4 * len(bad) / len(asks), counts, sizes, bad, (bits, at)))
+                    ways[-1] = [(one, plain, odd)]
+            for some in product(*ways):
+                sizes, slack, bad = [got for got, _, _ in some], sum(more for _, more, _ in some), set().union(*[odd for _, _, odd in some])
+                if all(sizes) and slack < 3 * len(sides) and any(each for _, each in sizes):
+                    out.append((slack + 0.5 + bits / 1000 + 4 * len(bad) / len(asks), counts, sizes, bad, (bits, at)))
     return out
