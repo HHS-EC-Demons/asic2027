@@ -88,7 +88,11 @@ function* host(sim, { prog, todo }, got, ready) {
   for (const [slot, v] of todo.c) yield* sim.frame(10, { addr: 2 * slot, words: [v % 65536, Math.floor(v / 65536)] });
   while (!ready()) yield 100;
   got.before = memory(sim.core);
-  for (const pc of todo.pcs) yield* sim.go(pc);
+  for (const pc of todo.pcs) {
+    yield* sim.frame(6, { words: [pc] });
+    got.runs = true;
+    yield 200;
+  }
   got.from = sim.clock;
   const words = [...todo.q], queues = [...new Set([...told(prog.code), ...todo.read])];
   let to = 0, until = 0; // queue of our last words, and a clock before which no more go in
@@ -115,10 +119,10 @@ function* host(sim, { prog, todo }, got, ready) {
 
 // ---- both chips and all wires between them ----
 class Bench {
-  constructor(cores, wires) {
+  constructor(cores, wires, got) {
     this.sims = cores.map((core) => new Sim(core));
     for (const sim of this.sims) sim.live = true;
-    Object.assign(this, { nets: wires, was: [], due: Infinity, trace: [], last: [] });
+    Object.assign(this, { nets: wires, got, was: [], due: Infinity, trace: [], last: [] });
     this.join();
   }
 
@@ -127,10 +131,10 @@ class Bench {
   }
 
   join() {
-    const { sims: [a, b], was, clock } = this, outs = [a.core._pins(), b ? b.core._pins() : 0];
-    if (outs[0] === was[0] && outs[1] === was[1] && a.levels === was[2] && clock < this.due) return;
+    const { sims: [a, b], was, clock, got } = this, outs = [a.core._pins(), b ? b.core._pins() : 0], up = got[0].runs;
+    if (outs[0] === was[0] && outs[1] === was[1] && a.levels === was[2] && up === was[3] && clock < this.due) return;
     if (b) this.wire(outs);
-    this.was = [...outs, a.levels];
+    this.was = [...outs, a.levels, up];
     const [one, two] = [a, b].map((sim) => (sim ? sim.seen() & 255 | sim.outputs() << 8 | sim.levels >> 8 << 14 : 0));
     if (one === this.last[0] && two === this.last[1]) return;
     this.last = [one, two];
@@ -141,7 +145,8 @@ class Bench {
   wire(outs) {
     const next = this.sims.map((sim) => sim.levels);
     const drives = (p) => { // 0 or 1, or null for a pin which lets go
-      const out = outs[p < ALL ? 0 : 1], n = p % ALL;
+      const chip = p < ALL ? 0 : 1, out = outs[chip], n = p % ALL;
+      if (!this.got[chip].runs) return null; // a new chip holds uo pins high, which could be light, so it joins once its program runs
       return n >= 14 || n < 8 && !(out >> 16 + n & 1) ? null : out >> (n < 8 ? 8 + n : n - 8) & 1;
     };
     this.due = Infinity;
@@ -189,8 +194,8 @@ export async function play(cores, { sides, wires = "", clocks }, device, tell, p
     if (none !== undefined) throw new AsmError(`${name} has no label ${none || "behind go"}. Take one of ${Object.keys(labels).join(", ")}.`);
     return { prog, todo: { ...todo, pcs: todo.go.length ? todo.go.map((label) => labels[label]) : [0] } };
   });
-  const bench = new Bench(cores.slice(0, all.length), all.length > 1 ? nets(wires) : []);
   const got = all.map(() => ({ words: [], from: null }));
+  const bench = new Bench(cores.slice(0, all.length), all.length > 1 ? nets(wires) : [], got);
   const talk = device?.(bench.sims[0]);
   // chip B starts first, so nobody speaks to a chip which does not run yet
   bench.sims.forEach((sim, i) => sim.start(host(sim, all[i], got[i], () => i || got.at(-1).from !== null || all.length === 1)));
