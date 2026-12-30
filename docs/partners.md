@@ -6,10 +6,10 @@ We wrote our programs and also our models of each partner, so one mistake may st
 
 | Our program | Partner | What happened | Run |
 |---|---|---|---|
-| `eth`, Ethernet | Linux with `ping` and ARP | 180 of 180 pings come back, with 0, 1, 56, 99 and 212 bytes, and Linux finds each checksum right | [52741565971](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52741565971) |
-| `usb_kbd`, USB at low speed | Linux with its USB core and its keyboard driver | Linux names a keyboard, reads "hello from our chip" and turns a light on | [52741565971](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52741565971) |
-| `ps2_device`, PS/2 | Linux with its keyboard driver `atkbd` | same, after 9 bytes from Linux, each answered within 92 ms, where Linux allows 200 ms | [52741565971](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52741565971) |
-| `jtag_tap`, JTAG | OpenOCD 0.12.0, a stock debugger | finds two of our chips on one chain without a hint and makes 80 of 80 scans with none wrong | [52741565971](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52741565971) |
+| `eth`, Ethernet | Linux with `ping` and ARP | 180 of 180 pings come back, with 0, 1, 56, 99 and 212 bytes, and Linux finds each checksum right | [52795263425](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52795263425) |
+| `usb_kbd`, USB at low speed | Linux with its USB core and its keyboard driver | Linux names a keyboard, reads "hello from our chip" and turns a light on | [52795263425](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52795263425) |
+| `ps2_device`, PS/2 | Linux with its keyboard driver `atkbd` | same, after 9 bytes from Linux, each answered within 85 ms, where Linux allows 200 ms | [52795263425](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52795263425) |
+| `jtag_tap`, JTAG | OpenOCD 0.12.0, a stock debugger | finds two of our chips on one chain without a hint and makes 80 of 80 scans with none wrong | [52795263425](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52795263425) |
 | `swd_mem`, SWD | OpenOCD at commit [3afb6b9](https://github.com/openocd-org/openocd/commit/3afb6b9124348ddcf9937990b5468fbe36e496a6) | reads our id, switches our power on, then writes and reads 32 bytes with none wrong, on a circuit read back from [an FPGA design](board.md) | [52706516143](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52706516143) |
 | `nec_tx`, `rc5_tx`, `rc6_tx` and `sirc_tx`, infrared remotes | Linux with its decoders | 40 of 40 codes get a right name, also while all four decoders listen | [52725322391](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52725322391) |
 | `nec_rx`, `rc5_rx`, `rc6_rx` and `sirc_rx`, infrared receivers | Linux with its encoders | 40 of 40 codes come through | [52725322391](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52725322391) |
@@ -26,14 +26,15 @@ Neither Linux nor OpenOCD can touch wires of a simulated chip, so a script of ou
 
 A partner which takes any answer would show nothing. So we planted a mistake in each of three programs, and then 10 of 10 pings got no answer, and Linux made no USB keyboard and no PS/2 keyboard.
 
-## Verilog
+## Verilog and VHDL
 
-Here each bit on a wire comes from code of other people, and only a driver for its registers is ours. All of this table ran in [run 52750002827](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52750002827).
+Here each bit on a wire comes from code of other people, and only a driver for its registers is ours. Ethernet ran in [run 52795263427](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52795263427) and all others in [run 52750002827](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52750002827).
 
 | Our program | Partner | What happened |
 |---|---|---|
 | `can`, CAN | [CAN controller](https://github.com/freecores/can) by Igor Mohor | frames go both ways at 125, 250, 500 and 1,000 kbit/s with clocks 0.5% apart, and our chip also finds each rate by itself. If both start on one bit, a lower id wins each time, 9 times our chip and 8 times this controller. 14 spoiled frames come again, each once |
 | `jtag_host` and `jtag_fast`, JTAG | [JTAG port](https://github.com/freecores/jtag) by Igor Mohor | our host reads an id, sends bits through a bypass register and writes 20 words which come back right, at 0.5, 3.75 and 12 MHz each |
+| `eth`, Ethernet | [10BASE-T port](https://github.com/nipo/nsl) by Nicolas Pouillon, in VHDL, which has run on an FPGA board with a cable | this port hears 1 answer to ARP and 4 to ping in each of 4 cases, with 0, 1, 56 and 212 bytes, clocks 100 ppm apart each way and wires swapped or not. Our link pulses bring its link up. Both share a link which carries one way at a time. In 8 rounds both start to send at about one time, both count 7 crashes, rest a random time and send again, and all 8 frames of each arrive |
 | `ps2_device`, PS/2 keyboard | [PS/2 host](https://github.com/freecores/ps2) by John Clayton | this host reads "Our Chip" from our keyboard, and our keyboard takes 12 bytes of this host |
 | `usb_kbd` and `usb_fs_kbd`, USB keyboards | [USB host](https://github.com/freecores/usbhostslave) by Steve Fielding | this host finds both keyboards, at low and at full speed, with clocks 0.25% apart, each way |
 | `usb_host`, USB | USB device by Steve Fielding, with a small mouse program of ours | our host finds this mouse and reads its moves, with clocks 0.25% apart, each way, also while this mouse refuses two last requests of our host |
@@ -41,6 +42,8 @@ Here each bit on a wire comes from code of other people, and only a driver for i
 Mistakes planted in our programs show here too. This CAN controller takes no frame with another CRC, this USB host gets no answer if our keyboard checks with another polynomial, and a JTAG host which reads one clock late gets a wrong id.
 
 John Clayton's host found a real mistake of ours. This host moves a bit about 4 us after clock rises, while our keyboard read each bit right at this rise, and [one table](https://sys-sideshow.cs.tu-dortmund.de/lehre/ws22/bsb/aufgaben/1/ps2.html) tells a keyboard to read 15 to 25 us later. All our tests had passed, since our own model of a host moves bits only while clock is low. Now our keyboard reads each bit at a next fall, and a test with our first way gets 3 of 3 bytes wrong.
+
+Nicolas Pouillon's port found two more. This port listens before it sends, while our node sent at any time, so frames could crash on a link which carries one way at a time. Once our node listened too, a crash beside this port showed that our node broke off its preamble. A network card [first ends its preamble](https://intel.com/content/www/us/en/docs/programmable/741328/current/collision-detection-in-half-duplex-mode-49742.html) and then sends 32 bits of jam, and now our node does so too.
 
 ## What this does not show
 
@@ -62,4 +65,4 @@ git clone https://github.com/freecores/can core
 cd partners/cores && make WHO=can
 ```
 
-[partners.yaml](../.github/workflows/partners.yaml) and [cores.yaml](../.github/workflows/cores.yaml) hold all other commands and a fixed commit of each partner. We copied no line of these into our repo.
+[partners.yaml](../.github/workflows/partners.yaml), [cores.yaml](../.github/workflows/cores.yaml) and [ethernet.yaml](../.github/workflows/ethernet.yaml) hold all other commands and a fixed commit of each partner. We copied no line of these into our repo.

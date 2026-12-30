@@ -17,9 +17,9 @@ One thread splits into up to 14 copies, and each copy holds one guess about a pr
 | 320 recordings of real devices, made by other people | 195 right, 2 wrong and 123 without a name at first, then 212, 0 and 108 after tuning on all 320, `docs/signals.md` | source |
 | 308 fresh recordings from 81 strangers, played once after this program was final | 169 right, 8 wrong and 131 without a name, `docs/signals.md` | source |
 | Eight protocols at once on one chip, each with an outside partner | nine programs talk for 6.8 ms on all 19 wires, with no wrong byte and no late event, `docs/protocols.md` | source, gates |
-| Stock Linux, OpenOCD and Verilog by other people as partners of our simulated chip | Linux gets 180 of 180 pings back and takes our chip for a USB and a PS/2 keyboard, OpenOCD works with our chip over JTAG and SWD, and four cores for CAN, JTAG, USB and PS/2 swap data with our chip, `docs/partners.md` | source, FPGA circuit for SWD |
+| Stock Linux, OpenOCD and Verilog by other people as partners of our simulated chip | Linux gets 180 of 180 pings back and takes our chip for a USB and a PS/2 keyboard, OpenOCD works with our chip over JTAG and SWD, and five cores for CAN, JTAG, USB, PS/2 and Ethernet swap data with our chip, `docs/partners.md` | source, FPGA circuit for SWD |
 | A silent debug port, flash and sensor on eight wires in random order | one program talks to all three and names each wire, `programs/probe.s` | source, gates |
-| Low speed USB and 10BASE-T Ethernet on chip | a keyboard, a host and a node which answers ping | source, gates |
+| Low speed USB and 10BASE-T Ethernet on chip | a keyboard, a host, and a node which answers ping and sends again after a crash | source, gates |
 | An SPI flash with answers prepared before a command ends | 11.49 MHz, against 7.21 MHz with our best single thread and 2.84 MHz with one which waits for a whole command | source, gates with all wire delays |
 | A proof for any program and a run of any length, with all 14 threads | a copy with rivals never reaches a pin | proof |
 | Our chip written a second time, in Hardcaml | proven equal to our Verilog and to our finished gates, for any input and from any state, `docs/hardcaml.md` | proof |
