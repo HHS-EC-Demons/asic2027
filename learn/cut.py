@@ -133,7 +133,7 @@ def shorten(cuts, a, b, flips=""):
     best = max(PIECE // unit * unit, unit)
     size = best
     if n > 2 * PIECE:
-        for w in [w for w in range(best, 2, -1)] + [w for w in range(best + 1, WIDE + 1)]:
+        for w in [*range(best, 5, -1), *range(best + 1, WIDE + 1), 5, 4, 3]:    # many tiny words keep a host busy
             if n % w == 0 and w % unit == 0 and all(flips[i] == flips[i + w] for i in range(len(flips) - w)):
                 size = w
                 break
