@@ -25,16 +25,18 @@ def divisor(a, b):
     return a
 
 
-def generator(rows):
+def generator(*sides):
     """two frames of one length differ by a multiple of a crc polynomial, whatever its first value is"""
-    first, g = {}, 0
-    for r in rows:
-        v = int(r or "0", 2)
-        d = v ^ first.setdefault(len(r), v)
-        if d:
-            g = divisor(g, d // (d & -d))       # a crc polynomial has a 1 at its low end, so zeros there tell nothing
-            if g < 8:
-                return 0
+    g = 0
+    for rows in sides:
+        first = {}
+        for r in rows:
+            v = int(r or "0", 2)
+            d = v ^ first.setdefault(len(r), v)
+            if d:
+                g = divisor(g, d // (d & -d))       # a crc polynomial has a 1 at its low end, so zeros there tell nothing
+                if g < 8:
+                    return 0
     return g
 
 
