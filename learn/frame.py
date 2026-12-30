@@ -250,3 +250,138 @@ def forward(side, more):
     """an answer starts earlier, with bits which look like rest"""
     side.rows = ["1" * more + r for r in side.rows]
     side.base += more
+
+
+def build(ask, say, span, low, step, odd, check, more):
+    look, reads, echo = [], None, None
+    if say:
+        look, reads, echo = answered(ask, say, low, step, span)
+    weights, k = [None, None], 1
+    sums = check if check and not isinstance(check, Crc) else None
+    if sums:
+        k, minus = sums.bits, None
+        ends = [(x.at + p, x.to + p) for x in look for p in (0, x.bits)]
+        for x in look:                  # nobody knows how many zeros stand at a low end of what is added
+            if x.kind == "sum":
+                low_end = (x.at, x.to) if low else (x.at + x.bits, x.to + x.bits)
+                ends = [e for e in ends if e != low_end]
+        stops = {p for p, _ in ends} | ({span.a, span.b} if span else set())
+        if reads:
+            stops |= {reads.at if low else reads.at + reads.size}
+        for i, side in enumerate((ask, say)):
+            if side and side.check:
+                stop = stops if i == 0 else {p for _, p in ends}
+                known = [(a, a + reads.bits) for a in range(reads.to, reads.to + reads.times * reads.bits, reads.bits)] if reads and i else ()
+                one = next(sums_of(side, low, step, stop, known, [k], [sums.kind]), None)
+                if not one:
+                    raise Unknown("a check follows from no fields we can tell")
+                if minus is None:
+                    minus = sums.minus = one.minus
+                if one.minus != minus:
+                    raise Unknown("requests and answers have different checks")
+                if side.may is None:
+                    weights[i] = one.weights(low, side.head)
+    plan = Plan(ask, say, low, step, span, look, reads, echo, weights, k)
+    send, reply = plan.items()
+    init = xor = 0
+    if sums:
+        sides = [(i, s) for i, s in ((send, ask), (reply, say)) if s and s.check]
+        got = settle(sums, sides, low, step)
+        if got is None:
+            raise Unknown("requests and answers start their check with different numbers")
+        init, cuts = got
+        fresh = [cut_anew(i, c, s, low) if c else i for (i, s), c in zip(sides, cuts)]
+        if ask.check:
+            send = fresh[0]
+        if say and say.check:
+            reply = fresh[-1]
+    text = ""
+    if check:
+        text = line(check, init, low)
+        send = send + ["check"] * bool(ask.check)
+        reply = reply + ["check"] * bool(say and say.check)
+    still = plan.q.still
+    free = sum(not s for s in still) * len(ask.rows) + ask.each * sum(ask.values)
+    same = twins(ask, span)
+    free += 2 * len(ask.rows) * same
+    return Found(send, reply, text, odd, low, more, free, bool(ask.check) + bool(say and say.check), same)
+
+
+def twins(ask, span):
+    """columns which others tell, so a rule is missing"""
+    seen, n, every = set(), 0, (1 << len(ask.rows)) - 1
+    cols = columns(ask.rows, ask.head)
+    free = [c for j, c in enumerate(cols) if c not in (0, every) and not (span and span.a <= j < span.b)]
+    for c in free:
+        n += c in seen
+        seen |= {c, c ^ every}
+    if span:
+        n += any(c in seen for c in cols[span.a:span.b])
+    if ask.each and len(ask.rows) > 9:
+        for t in (0, -1):               # a word which never changes is none
+            some = {ask.words(e)[t] for e, v in enumerate(ask.values) if v}
+            n += len(some) == 1 and sum(map(bool, ask.values)) > 9
+    if len(free) + 8 > len(ask.rows):
+        return n
+    basis = [every]                     # more frames than columns, so sums of others tell a rule as well
+    for c in free:
+        for x in basis:
+            c = min(c, c ^ x)
+        if c:
+            basis.append(c)
+    return max(n, len(free) + 1 - len(basis))
+
+
+def line(check, init, low):
+    if isinstance(check, Crc):
+        k = check.bits
+        text = f"crc {k} poly {check.g & (1 << k) - 1:#x}"
+        text += f" init {check.init:#x}" if check.init else ""
+        xor = check.xor
+        text += f" xor {int(f'{xor:0{k}b}'[::-1], 2) if low != check.turned else xor:#x}" if xor else ""
+        return text + (" refin" if low != check.swapped else "") + (" refout" if low != check.turned else "")
+    return f"{check.kind} {check.bits}" + (f" init {init:#x}" if init else "") + (" negate" if check.minus else "")
+
+
+def answered(ask, say, low, step, span):
+    """how an answer follows from its request"""
+    look, dark, _ = links(ask, say, low)
+    solid = set(range(span.a, span.b)) if span else set()
+    dark = added(ask, say, low, look, dark, solid) if dark else []
+    echo = None
+    if say.each:
+        echo = echoed(ask, say, low)
+    if not dark and (echo or not say.each):
+        return look, None, echo
+    reads = recalled(ask, say, low, dark, say.each and not echo, step)
+    place = range(reads.at, reads.at + reads.size)
+    more = [i for x in look if x.kind == "xor" and x.at in place and x.at + x.bits - 1 in place for i in range(x.to, x.to + x.bits)]
+    if more and dark:                   # few places, so a bit of a word goes with a bit of its place by chance
+        ends = {min(dark) - 1, max(dark) + 1}
+        while ends & set(more):
+            dark = sorted({*dark, *(ends & set(more))})
+            ends = {min(dark) - 1, max(dark) + 1}
+        reads = recalled(ask, say, low, dark, say.each and not echo, step)
+    end = reads.to + reads.times * reads.bits
+    keep = []
+    for x in look:                      # a copy inside words of memory is chance
+        for a, b in ((x.to, min(x.to + x.bits, reads.to)), (max(x.to, end), x.to + x.bits)):
+            if a < b:
+                keep.append(type(x)(a, x.at + a - x.to, b - a, x.kind, x.add[a - x.to:b - x.to] if x.kind == "xor" else x.add))
+    if any(not reads.to <= i < end for i in dark):
+        raise Unknown("an answer holds bits which follow from no part of its request")
+    return keep, reads, echo
+
+
+def echoed(ask, say, low):
+    """repeated words of a request come back, returns xor or sum and a number"""
+    w = say.each
+    if ask.each != w:
+        return None
+    pairs = [(number(x, low), number(y, low)) for e in range(len(ask.rows)) for x, y in zip(ask.words(e), say.words(e))]
+    mask = (1 << w) - 1
+    if len({x ^ y for x, y in pairs}) == 1:
+        return "xor", pairs[0][0] ^ pairs[0][1]
+    if len({y - x & mask for x, y in pairs}) == 1 and w <= 16:
+        return "sum", pairs[0][1] - pairs[0][0] & mask
+    return None
