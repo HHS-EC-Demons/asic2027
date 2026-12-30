@@ -411,7 +411,7 @@ def fake(fd, board, commit, seen, khz=30000, lose=(), sizes=None):
             data = data[os.write(fd, data):]
 
     threading.Thread(target=take, daemon=True).start()
-    tape = [0xFFFF, *[0x0028, 0xF028] * 80]        # as if all of four wires went down and up at once
+    tape = [0xFFFF, *(level << 12 | 40 for level in lottery.steps(16))]    # as if no pin had a delay of its own
     status = [0, 0, 0, 0xFF00, 0, 0x2027, len(tape)]
     while True:
         try:

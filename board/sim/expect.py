@@ -9,13 +9,16 @@ usage expect.py part parts out.csv
       expect.py fits n, whether levels which this simulation makes itself give same words as those of our player
       expect.py table lottery.csv parts of all tasks
       expect.py why play frames parts of all tasks, plays names which no edge explains as in our blind test, but its host reads as here
-      expect.py check part parts, then delays of both real pins if not 01/01, or chance for a delay by chance of each edge
+      expect.py check part parts, then delays of both real pins if not 01/01, or chance for a delay by chance of each edge, or inside
       expect.py again bench.log, plays levels which a board heard for each device whose answer differed, and compares words
+      expect.py beside bench.log, counts devices whose two real pins ever move at once, and how late each edge came beside one of its neighbour
+      expect.py crowd bench.log, looks for other delays of edges which come on one clock through both real pins, until an answer is as on a board
 """
 
 import collections
 import csv
 import functools
+import itertools
 import math
 import multiprocessing
 import os
@@ -328,10 +331,11 @@ def check(share):
     """check lottery as on a real board, with every n-th turn of all devices"""
     lines, turns = [], lottery.turns
     run = Board(lambda *words: lines.append(" ".join(map(str, words)))).run
-    run.port.delay(share[2])
+    inside = share[2] == "inside"
+    run.port.delay(lottery.PINS[0] if inside else share[2])
     run.real, run.minutes, lottery.turns = True, 1e9, lambda rows, rnd: turns(rows, rnd)[share[0]::share[1]]
     try:
-        end = checks.hidden(run)
+        end = checks.hidden_inside(run) if inside else checks.hidden(run)
     except checks.Fail as e:
         end = f"failed, {e}"
     return end, lines
@@ -348,8 +352,10 @@ def whole(part, parts, pins):
     return int(not good and pins != "chance")
 
 
-def as_heard(case, heard, late, pins):
+def as_heard(case, heard, late, pins, at=()):
     """levels as a board heard these and behind its last one as sent, and whether it heard all
+
+    at says which of its two clocks some edges have for our chip alone, which catches a wire with other flip-flops than our recorder
 
     clocks of our player count from there on, and our recorder began so many clocks sooner
     """
@@ -364,6 +370,11 @@ def as_heard(case, heard, late, pins):
         every &= not rest
         for clock, _ in [(t - late, v) for t, v in two] + rest:
             moves[clock] ^= 1 << wire
+    for (clock, place), after in dict(at).items():
+        wire = 1 << case.order[place]
+        if (moves[clock] ^ moves[clock + 1]) & wire and not moves[clock + after] & wire:
+            moves[clock] ^= wire
+            moves[clock + 1] ^= wire
     out, level = [], first
     for clock in sorted(moves):
         level ^= moves[clock]
@@ -403,7 +414,7 @@ def again(path):
     begin, name = r"^(?: *[\d.]+ \[lottery\] )?", r"(\w+) (\d+) (rest|mid traffic) (\w+)"
     pins = [p for p in re.findall(rf"{begin}real pins (\S+) clocks", log, re.M) if p in lottery.PINS]
     pins = pins[0] if pins else lottery.PINS[0]
-    found = {"first": re.findall(rf"{begin}{name} .* different \S+\n{begin}different, .* and words here ?(.*)(?:\n{begin}other levels (.*))?$",
+    found = {"first": re.findall(rf"{begin}{name} .* different \S+\n{begin}different, .* and words here ?(.*)(?:\n{begin}(?:other levels|both first pins .* levels here) (.*))?$",
                                  log, re.M),
              "second": re.findall(rf"{begin}once more {name} words (.*?) ?levels (.*)$", log, re.M)}
     recorder, late = aligned(brief(), pins)
@@ -426,6 +437,125 @@ def again(path):
             print(f"{what} plays, {count['equal', every]} of {count['all', every]} which differed have equal words in simulation with",
                   "all levels" if every else "first levels", "as this board heard them")
     return int(bad > 0)
+
+
+def besides(task):
+    """for devices of one wave whether both real pins ever move at once, and clocks of each edge there if our log has its levels"""
+    some, said = task
+    crowd, late = collections.Counter(), collections.Counter()
+    for case in lottery.made([row for row in some if key(row) in said]):
+        *told, heard, _ = said[key(case.row)]
+        same = told == [case.row[k] for k in ("verdict", "words", "told")]
+        crowd["both at once" if lottery.crowded(case) else "never at once", "equal" if same else "different"] += 1
+        first = lottery.rest(case)
+        ours, theirs = lottery.edges(lottery.sent(case, "11/11", 9999), first), lottery.edges(heard, first)
+        begin = next((theirs[w][0][0] - ours[w][0][0] for w in case.order[2:] if len(theirs[w]) > 1), None)
+        for place, wire in enumerate(case.order[:2]) if begin is not None else ():
+            other = dict(ours[case.order[1 - place]])
+            for (clock, level), (came, now) in zip(ours[wire], theirs[wire]):
+                if level != now or abs(came - begin - clock) > 2:
+                    break           # a pulse too short for a real pin
+                near = {None: "alone", level: "with an equal one"}.get(other.get(clock), "against another one")
+                late[place, "rise" if level else "fall", near, came - begin - clock + 1] += 1
+    return crowd, late
+
+
+def answers(path):
+    """verdict, count of words and their hash for each device in one log, levels it wrote down, and delays which fit all it recorded"""
+    said = {}
+    with open(path) as f:
+        for line in f:
+            if m := re.search(SAID, line):
+                *now, a, b, c, pins = m.groups()
+                said[tuple(now)] = a, b, c, [], pins
+            elif "[lottery] other levels " in line or " levels here " in line:
+                heard = line.split(" levels ")[-1].removeprefix("here ").split()
+                said[tuple(now)][3].extend((int(t), int(v, 16)) for t, v in zip(*[iter(heard)] * 2))
+    return said
+
+
+def beside(path):
+    """tables of all this for one log"""
+    waves, crowd, late, said = collections.defaultdict(list), collections.Counter(), collections.Counter(), answers(path)
+    for row in lottery.rows(checks.asset("lottery.csv").decode()):
+        waves[row["kind"], row["seed"]].append(row)
+    with multiprocessing.Pool(os.cpu_count()) as pool:
+        for one, two in pool.imap_unordered(besides, [(some, {key(r): said[key(r)] for r in some if key(r) in said}) for some in waves.values()]):
+            crowd += one
+            late += two
+    for what in ("never at once", "both at once"):
+        print(f"both real pins {what}, {crowd[what, 'equal']:,} answers equal with delays of a lone edge and {crowd[what, 'different']} different")
+    for place, edge, near in sorted({k[:3] for k in late}):
+        print(f"pin {place} {edge} {near},", ", ".join(f"{late[place, edge, near, d]:,} times {d} clocks" for d in range(-1, 4) if late[place, edge, near, d]))
+
+
+SAID = r"\[lottery\] (\w+) (\d+) (rest|mid traffic) (\w+) \w{6} (right|no name|wrong) \S+ (\d+) (\w{6}) (?:equal|different) (\S+)"
+# run 4 heard so large a part of these edges on another clock than a lone one, both real pins move on one clock there, and hardly any others
+SEEN = {"pin 1 fall with an equal one": 0.82, "pin 0 fall with an equal one": 0.71, "pin 1 rise against another one": 0.39}
+ASIDE = 600                     # plays of one device with other delays
+KEPT = 470                      # changes of each device which our bridge gave back, up to 3 more
+
+
+def kinds(case):
+    """edges of both real pins on one clock, as clock and place, by place, by rise or fall and by what our other pin does"""
+    pairs, out = set(lottery.crowded(case)), collections.defaultdict(set)
+    for clock, now in lottery.sent(case, "00/00", 9999):
+        for place in (0, 1) if clock in pairs else ():
+            up, other = now >> case.order[place] & 1, now >> case.order[1 - place] & 1
+            out[f"pin {place} {'rise' if up else 'fall'} {'with an equal one' if up == other else 'against another one'}"].add((clock, place))
+    return out
+
+
+def aside(task):
+    """edges of both real pins on one clock which need another delay for an answer of a board, behind all levels which it recorded
+
+    first none, then all of one, two or three kinds which moved on this board, then one of these alone, and some by chance
+    then our chip may hear edges on another clock than our recorder, whole kinds first, and at last any edge may move
+    """
+    row, want, heard, fits = task
+    case, r, pins = lottery.made([row])[0], random.Random(f"{row}"), lottery.PINS[0]
+    if not board.late:
+        board.recorder, board.late = aligned(brief(), pins)
+    if fits in lottery.PINS:        # then our log has no levels
+        heard = [(t + board.recorder, v) for t, v in lottery.sent(case, fits, 9999)[:KEPT]]
+    last, of = heard[-1][0] - board.recorder, {e: k for k, v in kinds(case).items() for e in v}
+    moved = {e: int(" rise " in k) for e, k in of.items()}      # a lone fall comes one clock later, and a lone rise does not
+    known, rest = [[e for e in sorted(of) if (e[0] > last) == late] for late in (False, True)]
+    some = [names for n in (1, 2, 3) for names in itertools.combinations(SEEN, n)]
+    tries = [("levels it heard", {})]
+    tries += [(" and ".join(names), {e: moved[e] for e in rest if of[e] in names}) for names in some]
+    tries += [("one alone", {e: moved[e]}) for e in rest if of[e] in SEEN]
+    tries += [("some by chance", {e: moved[e] for e in rest if r.random() < SEEN.get(of[e], 0)}) for _ in range(ASIDE // 2)]
+    for names in some + [(k,) for k in sorted(set(of.values()) - set(SEEN))]:
+        for how in itertools.product((1, 0), repeat=len(names)):
+            what = " and ".join(f"{name} {'on another clock than' if h else 'as'} a lone one" for name, h in zip(names, how))
+            tries.append((f"for our chip alone {what}", {e: moved[e] if h else 1 - moved[e] for name, h in zip(names, how) for e in of if of[e] == name}))
+    tries += [("for our chip alone one edge", {e: after}) for e in known for after in (0, 1)]
+    tries += [("any one alone", {e: moved[e]}) for e in rest if of[e] not in SEEN]
+    tries += [("any by chance", {e: moved[e] for e in rest if r.random() < (n % 4 + 1) / 6}) for n in range(ASIDE // 2)]
+    for n, (what, at) in enumerate(tries):
+        got = lottery.answer(case, own(case, as_heard(case, heard, board.recorder, pins, at)[0], board.late)[0])
+        if [got[k] for k in ("verdict", "words", "told")] == want:
+            break
+    else:
+        what, at = "", ()
+    return row, want, len(lottery.crowded(case)), len(heard), what, len(at), n + 1
+
+
+def crowd(path):
+    """each answer of a board which our simulation with delays of a lone edge does not give, and which crowded edges explain it"""
+    rows, said = {key(r): r for r in lottery.rows(checks.asset("lottery.csv").decode())}, answers(path)
+    odd = [(rows[k], want, *more) for k, (*want, a, b) in said.items() for more in [(a, b)] if want != [rows[k][v] for v in ("verdict", "words", "told")]]
+    print(f"{len(said) - len(odd):,} of {len(said):,} answers are equal with delays of a lone edge, {lottery.PINS[0]}")
+    count = collections.Counter()
+    with multiprocessing.Pool(os.cpu_count(), start) as pool:
+        for row, want, pairs, heard, what, moved, plays in pool.imap_unordered(aside, odd):
+            count["none" if not what else what.split()[0] if what.startswith(("any", "for our chip")) else "seen"] += 1
+            print(*key(row), "| board", *want, "| simulation", row["verdict"], row["words"], row["told"], "|", pairs, f"clocks with an edge on both pins, {heard} changes recorded,",
+                  f"equal in play {plays} with another delay for {moved} edges, {what}" if what else f"not equal in {plays} plays", flush=True)
+    print(f"edges which moved on this board explain {count['seen']} of {len(odd)}, edges which our chip and our recorder heard apart {count['for']} more,",
+          f"any other crowded edges {count['any']} more, and {count['none']} stay without a cause")
+    return int(count["none"] > 0)
 
 
 def align():
@@ -476,6 +606,10 @@ if __name__ == "__main__":
         sys.exit(whole(int(more[0]), int(more[1]), more[2] if more[2:] else lottery.PINS[0]))
     elif what == "again":
         sys.exit(again(more[0]))
+    elif what == "beside":
+        beside(more[0])
+    elif what == "crowd":
+        sys.exit(crowd(more[0]))
     elif what == "table":
         table(more[0], more[1:])
     elif what == "why":

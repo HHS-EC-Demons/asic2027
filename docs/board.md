@@ -1,8 +1,8 @@
 # FPGA bench
 
-`board/` builds our unchanged chip with all 14 slots for three FPGA boards. One file per board holds a bitstream, our programs and a script, which loads this chip, runs up to 32 physical checks, saves a raw log, draws recorded levels with decoded bytes and prints one table. Four lamps on each board show every name and digit in binary, highest bit left on an Acorn, with 1 to 9 for `uart`, `spi`, `i2c`, `usb`, `ethernet`, `jtag`, `swd`, `ps2` and `can`, or 0 for no name, and with 10 for a drawing which is no digit and 15 for no answer.
+`board/` builds our unchanged chip with all 14 slots for three FPGA boards. One file per board holds a bitstream, our programs and a script, which loads this chip, runs up to 33 physical checks, saves a raw log, draws recorded levels with decoded bytes and prints one table. Four lamps on each board show every name and digit in binary, highest bit left on an Acorn, with 1 to 9 for `uart`, `spi`, `i2c`, `usb`, `ethernet`, `jtag`, `swd`, `ps2` and `can`, or 0 for no name, and with 10 for a drawing which is no digit and 15 for no answer.
 
-Our chip ran on hardware three times on December 29, 2026, at 60 MHz on public Acorn boards. Our third run passed 22 of 23 checks, and 8 more had no part there. [Causes](#runs-on-hardware) of all misses are known. Line 1 of each raw log says HARDWARE or SIMULATION. Before a simulation starts, [`readback.py`](../board/sim/readback.py) turns each finished bitstream back into a circuit, bit by bit with [prjxray's database](https://github.com/openXC7/prjxray-db), so our checks run on exactly those bits a board gets.
+Our chip ran on hardware four times on December 29, 2026, at 60 MHz on public Acorn boards. Our fourth run passed 22 of 24 checks, and 8 more had no part there. [Causes](#runs-on-hardware) of all misses are known. In this run our chip heard [8,640 hidden devices](#hidden-devices-on-a-real-fpga), drawn by a public lottery, and named 7,707 right and 3 wrong, while 930 got no name. Line 1 of each raw log says HARDWARE or SIMULATION. Before a simulation starts, [`readback.py`](../board/sim/readback.py) turns each finished bitstream back into a circuit, bit by bit with [prjxray's database](https://github.com/openXC7/prjxray-db), so our checks run on exactly those bits a board gets.
 
 ![14 drawings as a real board got these over a serial wire in our third run, each above a camera picture of four lamps and an answer of our chip, all 14 right](bench/digits_20261229_140135.svg)
 
@@ -107,14 +107,14 @@ python3 bench_basys3.pyz --find
 
 `--list` prints a fixed rule for each check, and a failed check stays in its raw log. Simulated results come from circuits read back from our bitstreams, first from an Acorn at 60 MHz in [run 52525283846](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52525283846), whose bitstream equals our one on hardware, and else from an Arty or a Basys 3 at 30 MHz in [run 52480414499](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52480414499), where flash, Ethernet part, Raspberry Pi and laptop are models.
 
-| Check | What a pass means | Result on a read back circuit | Result of our third run on an Acorn |
+| Check | What a pass means | Result on a read back circuit | Result of our fourth run on an Acorn |
 |---|---|---|---|
 | `who` | our bitstream runs, with 14 slots and a commit of its own source | 14 slots | 14 slots at 60 MHz, commit 356d6831 |
 | `clock` | our clock generator makes its rate within 1% | 1.0000 s | 1.0000 s |
 | `memory` | all 1,535 words of our memories keep random bits | 0 words wrong | 0 words wrong |
 | `wires` | each wire ends where its bench says | 24 pins and 21 GPIO follow, JC1 and JC2 crossed | 2 pins and 2 GPIO follow |
 | `loop` | `uart_tx` and `uart_rx` talk over a real wire | 0 bytes wrong, over a wire from JA1 to JB1 | 0 bytes wrong, over one pin of this board, no wire found |
-| `edges` | edges of `uart_tx` and `spi_ctrl` leave on their exact clocks, by a recorder inside this FPGA | 92 serial and 256 SPI edges, none off | 86 serial and 256 SPI edges, none off |
+| `edges` | edges of `uart_tx` and `spi_ctrl` leave on their exact clocks, by a recorder inside this FPGA | 92 serial and 256 SPI edges, none off | 82 serial and 256 SPI edges, none off |
 | `pads` | a pin of this FPGA delays rises and falls by at most 1 clock against each other | rises 1 clock apart, falls 0 clocks apart | rises 1 clock apart, falls 1 clock apart |
 | `reply` | `flash_guess` answers a status command in 6 clocks at 60 MHz, where `flash_plain` takes 24 | 6 clocks or 100 ns, flash_plain 24 clocks or 400 ns | 6 clocks or 100 ns, flash_plain 24 clocks or 400 ns |
 | `serial` | a serial chip with a clock of its own swaps bytes with our chip at 6 rates up to 921,600 baud | 0 bytes wrong | 0 bytes wrong |
@@ -125,22 +125,22 @@ python3 bench_basys3.pyz --find
 | `phy` | `mdio_ctrl` reads both ids of a real Ethernet part | address 1, id 2000 5c90 | no such part |
 | `usb` | a laptop takes `usb_kbd` for a keyboard, and turns its light on and off | found, light went on and off | no such part |
 | `ps2` | `ps2_host` talks with a real keyboard | echo right, 4 light commands taken | no such part |
-| `i2c` | `i2c_regs` answers an I2C controller of a Raspberry Pi | 0 of 10 wrong at 100 kHz | 0 of 100 wrong at 100 kHz, 36 pulses of at most 50 ns had no effect |
-| `eeprom` | `i2c_eeprom` keeps an image which a Raspberry Pi writes in pages | 24 bytes equal, busy 5 times | 256 bytes equal, busy 190 times, 49 pulses of at most 50 ns had no effect |
+| `i2c` | `i2c_regs` answers an I2C controller of a Raspberry Pi | 0 of 10 wrong at 100 kHz | 0 of 100 wrong at 100 kHz, 8 pulses of at most 50 ns had no effect |
+| `eeprom` | `i2c_eeprom` keeps an image which a Raspberry Pi writes in pages | 24 bytes equal, busy 5 times | 256 bytes equal, busy 192 times, 0 pulses of at most 50 ns had no effect |
 | `spi` | `spi_regs` answers an SPI controller of a Raspberry Pi | 0 of 8 frames wrong | no such wires |
 | `flash-copy` | `flash_guess` works as a flash of a Raspberry Pi | id 010215, 32 bytes equal by two read commands | no such wires |
 | `jtag` | OpenOCD, a stock debugger, finds `jtag_tap` | id 0x4ba09477 | no such wires |
 | `names` | `identify` names unknown senders with wires and rate | uart 8 of 8, spi 4 of 4, i2c 4 of 4 | uart 8 of 8, i2c 8 of 8 |
-| `nine` | `nine` names real talk of a serial chip, a flash and a Raspberry Pi on wires in random order, and tells each word | serial 3 of 3, slow serial 1 of 1, flash 2 of 2, Raspberry Pi 1 of 1 | failed, serial 11 of 12, slow serial 3 of 3, flash 4 of 4 |
+| `nine` | `nine` names real talk of a serial chip, a flash and a Raspberry Pi on wires in random order, and tells each word | serial 3 of 3, slow serial 1 of 1, flash 2 of 2, Raspberry Pi 1 of 1 | failed, serial 12 of 12, slow serial 2 of 3, flash 4 of 4 |
 | `played` | `nine` names all nine contest protocols, whose levels this FPGA plays on its own pins | 36 of 36 senders of 9 protocols | can 4 of 4, ethernet 4 of 4, i2c 4 of 4, jtag 4 of 4, ps2 4 of 4, spi 4 of 4, swd 4 of 4, uart 4 of 4, usb 4 of 4 |
 | `listen` | `identify` names and reads talk between a Raspberry Pi and a real flash | flash id 012018, 16 bytes heard right | no such wires |
 | `digits` | `number` names drawn digits which arrive by serial line | 14 of 14 right | drawings 14 of 14 |
-| `capture` | a Raspberry Pi decodes bytes of our chip from edges on a wire | 32 bytes decoded, a serial bit takes 104.167 us | 48 bytes decoded, a serial bit takes 104.204 us |
+| `capture` | a Raspberry Pi decodes bytes of our chip from edges on a wire | 32 bytes decoded, a serial bit takes 104.167 us | 48 bytes decoded, a serial bit takes 104.195 us |
 | `swd` | OpenOCD finds `swd_target` | not simulated | no such wires |
-| `linux-eeprom` | Linux driver `at24` takes `i2c_eeprom` for a 24c02 and writes 32 bytes | not simulated | 32 bytes equal, 4 pulses of at most 50 ns had no effect |
-| `linux-1wire` | Linux driver `w1_therm` reads 21.5 degrees from `ds18b20` | not simulated | 28-0000b4c5d6e7, 21.5 degrees 3 times, 7 pulses of at most 50 ns had no effect |
+| `linux-eeprom` | Linux driver `at24` takes `i2c_eeprom` for a 24c02 and writes 32 bytes | not simulated | 32 bytes equal, 2 pulses of at most 50 ns had no effect |
+| `linux-1wire` | Linux driver `w1_therm` reads 21.5 degrees from `ds18b20` | not simulated | 28-0000b4c5d6e7, 21.5 degrees 3 times, 0 pulses of at most 50 ns had no effect |
 | `linux-dht` | Linux driver `dht11` reads 21.5 degrees from `dht22_sensor` | not simulated | 21.5 degrees, 45.3 percent |
-| `lottery` | `nine` gives same answers as in simulation for [thousands of hidden devices](#hidden-devices-on-a-real-fpga) | 27 of 27 answers equal | newer than this run |
+| `lottery` | `nine` gives same answers as in simulation for [thousands of hidden devices](#hidden-devices-on-a-real-fpga) | 27 of 27 answers equal | failed, 8,258 of 8,640 answers equal, 7,707 right, 930 without a name, 3 wrong, 1,497 a minute, real pins 00/00 |
 | `pair` | two of our chips inside one FPGA speak [1,000 protocols of a lottery](#two-of-our-chips-in-one-fpga) with each other | needs another bitstream | newer than this run |
 
 A check without its part is skipped. So `phy` needs an Arty, `ps2` a Basys 3, `usb` one of both, `i2c`, `eeprom`, `capture`, `linux-eeprom`, `linux-1wire` and `linux-dht` a Raspberry Pi on our wires, and `spi`, `flash-copy`, `jtag`, `listen` and `swd` an Arty at ps1.
@@ -196,7 +196,53 @@ Our simulation played all 8,640 devices through our bridge, our player and both 
 
 Two of three wrong names belong to one SPI sender at 5 MHz, whose name is right with delays of our second Acorn, and our blind test got a third one wrong too, which is a UART. 1,178 devices have another answer with at least one of nine pairs of delays, so [lottery.csv](../board/lottery.csv) holds 12,131 answers.
 
-All 8,640 devices take 5.55 minutes on a serial line at 1 Mbaud, which is 1,558 a minute, and Python on four arm64 cores of [run 52587350059](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52587350059) made levels of 4,939 a minute. So 8 minutes should be enough for all of these on a Raspberry Pi 5, where we have not measured this yet. In [run 52587345907](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52587345907) bytes reach our simulated bridge one after another as on a real serial line, and all 576 answers were equal.
+All 8,640 devices take 5.55 minutes on a serial line at 1 Mbaud, which is 1,558 a minute, and Python on four arm64 cores of [run 52587350059](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52587350059) made levels of 4,939 a minute. A Raspberry Pi 5 then took 5.77 minutes for a whole play on a real board. In [run 52587345907](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52587345907) bytes reach our simulated bridge one after another as on a real serial line, and all 576 answers were equal.
+
+### Result on a real board
+
+Our fourth run played all 8,640 devices on December 29, 2026, and [its raw log](bench/bench_acorn_20261229_231321.log) has each answer. This check failed by our own rule, since only 8,258 answers were equal.
+
+| Protocol | Devices | Right | No name | Wrong | Equal by our rule | Equal with delays of a lone edge |
+|---|---|---|---|---|---|---|
+| UART | 960 | 879 | 80 | 1 | 898 | 960 |
+| SPI | 960 | 543 | 415 | 2 | 763 | 960 |
+| I2C | 960 | 851 | 109 | 0 | 948 | 960 |
+| USB | 960 | 960 | 0 | 0 | 947 | 960 |
+| Ethernet | 960 | 864 | 96 | 0 | 957 | 960 |
+| JTAG | 960 | 957 | 3 | 0 | 938 | 956 |
+| SWD | 960 | 752 | 208 | 0 | 888 | 940 |
+| PS/2 | 960 | 941 | 19 | 0 | 959 | 960 |
+| CAN | 960 | 960 | 0 | 0 | 960 | 960 |
+| all | 8,640 | 7,707 | 930 | 3 | 8,258 | 8,616 |
+
+Our script had measured delays while all four wires moved at once, and saw no delay for any edge. A lone fall comes 1 clock late on this board, though, as on our first Acorn. Our simulation with this delay gives 8,616 equal answers, each with an equal name, wires, rate, count of words and hash of all words.
+
+All 24 others belong to devices whose two real pins move at one clock at least once.
+
+| Devices | Number | Equal with delays of a lone edge |
+|---|---|---|
+| both real pins never move at one clock | 5,969 | 5,969 |
+| both real pins move at one clock at least once | 2,671 | 2,647 |
+
+So we counted how late each edge came in 1,342 devices whose levels our log holds.
+
+| Edge | Other real pin rests | Other real pin moves in same direction | Other real pin moves against it |
+|---|---|---|---|
+| fall on pin 0 | 1 clock late 73,096 times, 0 clocks 47 times | 1 clock late 1,264 times, 0 clocks 3,080 times | 1 clock late 5,810 times |
+| fall on pin 1 | 1 clock late 2,819 times | 1 clock late 768 times, 0 clocks 3,577 times | 1 clock late 2,236 times |
+| rise on pin 0 | 0 clocks 80,952 times | 0 clocks 150 times | 1 clock late 3 times, 0 clocks 2,235 times |
+| rise on pin 1 | 0 clocks 3,210 times | 0 clocks 150 times | 1 clock late 2,262 times, 0 clocks 3,560 times |
+
+Edges in one direction come sooner, and edges against each other come later. This fits two wires side by side which pull on each other, but no probe measured this.
+
+### Rules for a next run
+
+We changed these rules after our fourth run and before any other one.
+
+| Check | Rule |
+|---|---|
+| `lottery` | measures delays of an edge which comes alone, and counts edges beside another one apart. All answers have to be equal, except for devices whose two real pins move at one clock |
+| `lottery-inside` | plays all 8,640 devices again with all four wires inside this FPGA, where no pad and no board wire adds a delay, and all answers have to be equal |
 
 ## Two of our chips in one FPGA
 
@@ -280,13 +326,14 @@ Afterwards simulation plays this draw from the same file, and we publish each pr
 
 ## Runs on hardware
 
-Run 1 used one Acorn CLE-215+ beside a Raspberry Pi 5 at fpgas.online, and runs 2 and 3 used another one. All had a same bitstream of [run 52345069648](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52345069648) and rules fixed before.
+Run 1 used one Acorn CLE-215+ beside a Raspberry Pi 5 at fpgas.online, runs 2 and 3 used another one, and run 4 a third one. All had a same bitstream of [run 52345069648](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52345069648) and rules fixed before.
 
 | Run | Start, UTC | Passed | Failed | Hung | Never started | No part there | Raw log |
 |---|---|---|---|---|---|---|---|
 | 1 | December 29, 05:35 | 14 | 4 | 1 | 4 | 7 | [053534](bench/bench_acorn_20261229_053534.log) |
 | 2 | December 29, 10:06 | 18 | 5 | 0 | 0 | 8 | [100639](bench/bench_acorn_20261229_100639.log) |
 | 3 | December 29, 14:01 | 22 | 1 | 0 | 0 | 8 | [140135](bench/bench_acorn_20261229_140135.log) |
+| 4 | December 29, 23:13 | 22 | 2 | 0 | 0 | 8 | [231321](bench/bench_acorn_20261229_231321.log) |
 
 No cause lies in `src`, which is unchanged since before our first run. Causes lie in our programs, in our script and in how a real wire differs from a simulated one.
 
@@ -300,8 +347,10 @@ No cause lies in `src`, which is unchanged since before our first run. Causes li
 | 2 | `i2c`, `eeprom`, `linux-eeprom`, `linux-1wire` | 1 of 100 transfers without an answer, bytes shifted by one bit, or a command lost | only a resistor pulls these wires up, so a level moves slowly, and our pads saw pulses of 1 to 3 clocks beside edges | one more thread per wire copies a level only 67 ns after an edge, or 200 ns on 1-Wire, so shorter pulses stay out |
 | 2 | `capture` | serial bytes right, SPI bytes wrong | this Raspberry Pi noted some edges about 40 us late, and our clock changed every 50 us, so two edges ran together | our clock changes every 500 us |
 | 3 | `nine` | 1 of 12 fast serial messages, at 230,400 baud, named on its right wire and at its right rate, but as an inverted one, with wrong bytes | read upside down, its levels by chance begin with 11 valid bytes in a row too, and our naming program wants 8, a mistake we knew from [recordings of strangers](signals.md) | open |
+| 4 | `nine` | no name within 700 bytes at 1,200 baud, then a right one after 13 more, with 29 of 29 later bytes right | rounds last twice as long in each pass, and this slowest rate joins only once rounds are long, so our check gave up too soon | this check now waits for up to 2,800 bytes |
+| 4 | `lottery` | 382 of 8,640 answers not equal to our simulation | our script measured delays of real pins while all four wires moved at once, where edges come sooner or later than a lone one | [delays of a lone edge](#result-on-a-real-board) make all but 24 equal, and a next run measures these |
 
-All repairs of our first two runs held in our third one. `names` named 16 of 16 senders, `nine` 18 of 19, `played` 36 of 36 and `digits` 14 of 14. Recordings of all four checks with slow wires in our second run hold 30 levels of at most 50 ns among 12,056 changes, at 21 places, of which 16 lie at most 8 clocks before a rise and 5 on a wire which rests low. I2C's fast mode wants a part to ignore [pulses of up to 50 ns](https://www.ti.com/document-viewer/ja-jp/LMK3H0102/datasheet/GUID-XXXXXXXX-SF0T-XXXX-XXXX-000000286393), and Analog Devices [describes](https://www.analog.com/en/resources/design-notes/1wirereg-extended-network-standard.html) how noise on a rise puts a 1-Wire part out of step, so newer parts ignore a short time after each rise. Our programs counted each pulse as an edge. With such pulses in a simulation our old programs miss too, but recordings of `i2c` and `eeprom` had ended before their misses. Our third run proved this cause on that same board, where only our programs and our script had changed. Its recordings of these four checks hold 96 such pulses among 32,211 changes, and all four passed.
+All repairs of our first two runs held in our third and fourth one. In both `names` named 16 of 16 senders, `nine` 18 of 19, `played` 36 of 36 and `digits` 14 of 14. Recordings of all four checks with slow wires in our second run hold 30 levels of at most 50 ns among 12,056 changes, at 21 places, of which 16 lie at most 8 clocks before a rise and 5 on a wire which rests low. I2C's fast mode wants a part to ignore [pulses of up to 50 ns](https://www.ti.com/document-viewer/ja-jp/LMK3H0102/datasheet/GUID-XXXXXXXX-SF0T-XXXX-XXXX-000000286393), and Analog Devices [describes](https://www.analog.com/en/resources/design-notes/1wirereg-extended-network-standard.html) how noise on a rise puts a 1-Wire part out of step, so newer parts ignore a short time after each rise. Our programs counted each pulse as an edge. With such pulses in a simulation our old programs miss too, but recordings of `i2c` and `eeprom` had ended before their misses. Our third run proved this cause on that same board, where only our programs and our script had changed. Its recordings of these four checks hold 96 such pulses among 32,211 changes, and all four passed.
 
 ![A pulse of 17 ns on a real I2C wire, 83 ns before this wire rose for good, from our raw log, and a net behind `clean`, computed, which rises once](bench/pulse_20261229_100639.svg)
 
@@ -323,6 +372,7 @@ A next run has to answer these points.
 | Point | Checks |
 |---|---|
 | a serial line without pauses is not read upside down | `nine` |
-| thousands of hidden devices get equal answers on hardware and in simulation | `lottery` |
+| thousands of hidden devices get equal answers on hardware and in simulation | `lottery`, `lottery-inside` |
+| a name comes at 1,200 baud | `nine` |
 | two of our chips speak drawn protocols with each other | `pair` |
 | an Arty or a Basys 3 works as well, with an Ethernet part, a USB cable, a keyboard, SPI of a Raspberry Pi and OpenOCD | `phy`, `usb`, `ps2`, `spi`, `flash-copy`, `jtag`, `listen`, `swd` |

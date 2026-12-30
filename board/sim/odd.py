@@ -59,7 +59,7 @@ def sent(case, pins, begin, back):
 AT = 20                         # this entry of our uart, by which our chip has no name yet
 adelaide, model.adelaide = model.adelaide, lambda first: [*adelaide(first), ("soon", 1)]
 lottery.short, lottery.command = told, sent
-lottery.Play = lambda run, prog, most, lamp: play(run, prog, 60, lamp)
+lottery.Play = lambda run, prog, most, lamp, pins: play(run, prog, 60, lamp, pins)
 code = bench.main()
 with open(path) as f:
     log = f.read()
@@ -68,5 +68,5 @@ assert sorted(kind for kind, *_ in rows) == sorted(set(lottery.readers.Nine.kind
 assert {kind: (end, pads) for kind, end, pads in rows if (end, pads) != ("equal", "00/01")} == {
     "uart": ("different", "other"), "can": ("different", "00/01")}, rows
 assert len(re.findall(r"\[lottery\] jtag .* not played, our simulation had levels", log)) == 1, "no word about a changed entry"
-assert code == 1 and re.search(r"result failed 6 of 8 answers equal, .* real pins 00/01, 1 not played since levels differ", log), log[-2000:]
+assert code == 1 and re.search(r"result failed 6 of 8 answers equal, .* pins 00/01, 0 of 2 different ones .*, 1 not played since levels differ", log), log[-2000:]
 print("all three breaks are in our raw log, and answers about 6 other devices are equal")

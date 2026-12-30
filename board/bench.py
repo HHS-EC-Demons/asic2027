@@ -55,7 +55,7 @@ def options(names):
     p.add_argument("--bit", help="bitstream to load, else one which came with this file")
     p.add_argument("--loaded", action="store_true", help="board holds our bitstream already")
     p.add_argument("--seed", type=int, help="number behind all random data, else from clock")
-    p.add_argument("--minutes", type=float, default=8, help="how long lottery and pair may play, 8 if left out")
+    p.add_argument("--minutes", type=float, default=8, help="how long pair and both lottery checks may play, 8 if left out")
     p.add_argument("--numbers", help="protocols for pair, commas between, or 1/4 for a first of four parts, all if left out")
     p.add_argument("--draw", type=drawn, help="randomness of a later drand round, for 1,000 more protocols in pair which no simulation has played")
     p.add_argument("--log", help="name of raw log")
@@ -255,7 +255,7 @@ def one(log, state, entry, seed):
             raise checks.Skip("needs a real Raspberry Pi")
         state.rnd = random.Random(f"{seed} {name}")
         if state.real:
-            signal.setitimer(signal.ITIMER_REAL, limit + 60 * state.minutes * (name in ("lottery", "pair")))
+            signal.setitimer(signal.ITIMER_REAL, limit + 60 * state.minutes * name.startswith(("lottery", "pair")))
         try:
             got = "passed", check(state)
         finally:
