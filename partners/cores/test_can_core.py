@@ -147,3 +147,18 @@ async def talk(c, bus, other, witness, kbit, rounds, rnd):
 @cocotb.parametrize(kbit=[1000, 500, 250, 125], error=[-0.005, 0.005])
 async def both_ways(dut, kbit, error):
     await talk(*await begin(dut, kbit, error), kbit, 12 if kbit > 250 else 5, random.Random(kbit))
+
+
+@cocotb.test(timeout_time=60, timeout_unit="ms")
+@cocotb.parametrize(kbit=[1000, 500, 250, 125])
+async def finds_its_rate(dut, kbit):
+    """our chip knows no rate until this controller sends, and nobody answers before"""
+    c, bus, other, witness = await begin(dut, kbit, bit=0)
+    rnd = random.Random(kbit + 1)
+    first = some(rnd)
+    await other.send(first)
+    await heard(c, [first], 3000)
+    await Timer(20e6 / kbit, "ns")
+    witness.got.clear()
+    witness.errors.clear()
+    await talk(c, bus, other, witness, kbit, 3, rnd)
