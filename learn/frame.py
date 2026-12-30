@@ -228,10 +228,11 @@ def explained(asks, says, low, step=1, ones=0, words=True, level=0, room=None, b
         bits = before(n) if n else ""
         return [rows and [bits + r + fill * k for r in rows] for rows, fill, k in zip((asks, says), spare[::2], over)]
 
-    tries = [(None, 0, 0, least, 0, *longer(least))]
+    backs = list(dict.fromkeys([least, 0] if short else [0, least]))    # zeros go to a count if its field is too short for what may come
+    tries = [(None, 0, 0, n, 0, *longer(n)) for n in backs]
     for odd in (0, 1) if words else ():
-        some = [front(asks, None if ones else says, count, odd, low, before, n, spare) for n in {0: 1, least: 1}]
-        for n, over, cost in dict.fromkeys(x for x in (some[::-1] if short else some) if x):
+        some = [front(asks, None if ones else says, count, odd, low, before, n, spare) for n in backs]
+        for n, over, cost in dict.fromkeys(x for x in some if x):
             for k in early(says, count, odd, low, ones):
                 rows = longer(n, over)
                 if k:
