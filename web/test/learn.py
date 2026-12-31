@@ -42,7 +42,7 @@ def torn(lines, rnd):
         rows = [row * (4000 // len(row))]
     elif kind == 4:                     # noise
         rows = [[rnd.getrandbits(16) for _ in range(rnd.randrange(1, 600))] for _ in rows[:3]]
-    elif kind < 7:                      # a wire which holds one level, or always has that of another
+    elif kind < 7:                      # a wire which holds one level, or always copies another
         a, b = rnd.sample(range(12, 16), 2)
         rows = [[x & ~(1 << a) | (x >> b & (kind == 6)) << a for x in row] for row in rows]
     for row in rows:
