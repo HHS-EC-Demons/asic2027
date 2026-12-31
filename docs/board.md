@@ -412,12 +412,25 @@ These languages come from a seed of ours, so results here only told us what to r
 |---|---|---|---|---|---|---|---|---|---|
 | December 31, 04:54 | 60 | 52 | 0 | 0 | 0 | 3 | 5 | 52 of 52 | [045425](bench/bench_acorn_20261231_045425.log) |
 | December 31, 05:10 | 70 | 62 | 4 | 0 | 0 | 0 | 4 | 62 of 62 | [051041](bench/bench_acorn_20261231_051041.log) |
+| December 31, 07:26 | 311 | 284 | 5 | 1 | 0 | 6 | 15 | 284 of 284 | [072639](bench/bench_acorn_20261231_072639.log) |
 
-Our chip heard 5,713 exchanges with 1,050,268 level changes in our first visit, where 60 languages took 259 s, and 6,226 exchanges with 1,007,587 level changes in our second one. Verdicts here stay as each log has them, also where we found a fault of our own scripts later.
+Our chip heard 5,713 exchanges with 1,050,268 level changes in our first visit, where 60 languages took 259 s, 6,226 exchanges with 1,007,587 level changes in our second one, and 27,487 exchanges with 5,116,744 level changes in our third one, where 311 languages took 25 minutes. Verdicts here stay as each log has them, also where we found a fault of our own scripts later.
 
 All 3 broken ones of our first visit are a fault of our script and not of our chip. On a slow talk our chip looks away for 3 clocks every 1.5 to 1.8 ms, at wires which always read high, so a long silence keeps its time. If a talk rests high too and a wire falls within 5 clocks after such a look, `ears.py` took a way back for a next look and counted one change too many, five times in a row since a same part plays each time. [`looks.py`](../board/sim/looks.py) puts looks at any moment around a change, on paper. Before our repair 28,895 of 34,614 such tapes gave each change back, and now all do.
 
 All 4 which work on one side only in our second visit are faults of our scripts too. A line code of long and short pulses can be written in units half as long, and 3 of these 4 were learned in units half, a third and a quarter as long. Our judge worked out from both bit rates how long an answer lasts, so for such a description a next request came too early, in a rest which this language needs, and our chip rightly gave no answer. [`units.py`](../board/sim/units.py) writes drawn languages in finer units and compares what our judge asks. Before our repair 0 of 84 such descriptions got equal questions, and now all 84 do. In language 95 nearly every pause lasts longer than our tape counts and a shortest level lasts about 2,000 clocks, which was our limit for marking time. Our player expected marks, our host set none, and our chip learned too short a rest. This limit is 1,350 clocks now, and player and host use one rule.
+
+In our third visit these four languages were learned on both sides, and 12 others found four more faults of our scripts and one limit of our learner.
+
+| Languages | What went wrong | Now |
+|---|---|---|
+| 6 broken, 166, 215, 265, 277, 325 and 389 | where one wire rises and another one falls within 4 clocks, all wires read high for a moment, and `ears.py` took this for our own look away and lost a change | both changes stay, and [`looks.py`](../board/sim/looks.py) moves two wires this close too, where 26,392 of 34,260 tapes were right before and all are now |
+| 217, given up | behind a last change our host wrote a last group of words twice, with old looks inside, so a line seemed to move once more | a last word alone comes twice, and our learner then learns this language from these same recorded words |
+| 186, 187 and 334, one side | our chip had 17 to 30 words for its host behind an answer, its queue holds 16, and our host took none before a run was over, so our chip waited with its select wire still on | our host takes words while a run goes on, and in simulation 334 passes, which had failed there in the same way |
+| 353, one side | an answer of 1.4 s filled our recorder, since our chip's own changes and their echo came one clock apart and took two words each | on slow lines both come on one clock |
+| 279, one side | our learner found another bit order with other stuffing for this language, so an answer lasted one bit too long | open, this one also fails on paper |
+
+On paper our reader now gets each word as a board writes it, and it also has to give back each level change, so our 1,000 languages of practice pass through this same path before a next visit.
 
 ## Runs on hardware
 

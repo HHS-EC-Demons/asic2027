@@ -41,7 +41,7 @@ STRAY, LET, LATE = 0.1, 0.25, 1.01      # of a unit, of a bit, and clocks a leve
 QUEUE = 16              # words a queue of our chip holds
 WORD = 1250             # clocks a word takes from our host to our chip
 LONG = 1.2e6            # clocks of an exchange, from here on one run plays only two
-SEEN = 3000             # level changes of one run, since our recorder holds 4,096
+SEEN = 3000             # words of our recorder in one run, which holds 4,096
 
 
 class Broken(Exception):
@@ -165,9 +165,11 @@ class Track:
         self.edges.append((at, wire, int(level)))
 
     def echo(self, moves, wire, at=0):
-        """our chip hears its own frames on a shared wire, as clocks and levels which our recorder had"""
+        """our chip hears its own frames on a shared wire, as clocks and levels which our recorder had
+
+        on a slow line both come on a same clock, so our recorder needs one word and not two"""
         for t, level in moves:
-            self.drive(at + t - 1, wire, level)
+            self.drive(at + t - (self.unit < 1000), wire, level)
 
     def frame(self, at, wire, row, scale, rnd):
         """one frame, gives when it ends"""
@@ -368,22 +370,22 @@ class Exam:
         bits = 2.5 * t.gap + (sum(t.select[1:]) if t.select else 0) + (t.after[1] if say else 0) + 6
         return bits * self.bit + 1.03 * (self.lasts(ask) + self.lasts(say)) + 8000
 
-    def changes(self, i):
-        """level changes of one exchange at most"""
-        _, ask, say = self.rows[i]
+    def records(self, i):
+        """words our recorder needs for one exchange at most, one for each level change and one each 65,536 clocks"""
+        (_, ask, say), quiet = self.rows[i], self.turn(i) // 65536
         if self.t.code == "clock":
-            return 3 * (len(ask) + len(say) + self.t.after[0] if say else len(ask)) + 4
-        return sum(len(shapes(self.t, row)) for row in (ask, say) if row) + 6
+            return quiet + 3 * (len(ask) + len(say) + self.t.after[0] if say else len(ask)) + 4
+        return quiet + sum(len(shapes(self.t, row)) for row in (ask, say) if row) + 6
 
     def sessions(self):
         """exchanges of one run, as many as both queues of our chip and our recorder hold"""
         most, out, words, seen = 2 if max(map(self.turn, range(len(self.turns)))) > LONG else 4, [], [0, 0], 0
         for i, turn in enumerate(self.turns):
             now = len(turn.gives), len(turn.expects)
-            words, seen = [a + b for a, b in zip(words, now)], seen + self.changes(i)
+            words, seen = [a + b for a, b in zip(words, now)], seen + self.records(i)
             if not out or max(words) > QUEUE or seen > SEEN or len(out[-1]) == most:
                 out.append([])
-                words, seen = list(now), self.changes(i)
+                words, seen = list(now), self.records(i)
             out[-1].append(i)
         return out
 
@@ -617,26 +619,32 @@ def serve():
 
 
 # ---- tries without a chip ----
+def word(level, clocks):
+    return level << 12 | (clocks if clocks < 2048 else 0x800 | min(clocks // 64, 0x7FF))
+
+
+def taped(first, changes, looks, back):
+    """words our chip writes, where a look away hides each change until our chip is back"""
+    out, last, now, away = [word(first, 7)], 0, first, False
+    todo = [(t, 0, v) for t, v in changes] + [(t, 1, None) for t in looks] + [(t + back, 2, None) for t in looks]
+    for t, what, level in sorted(todo, key=lambda e: e[:2]):
+        now = level if what == 0 else now
+        away = what == 1 or away and what == 0
+        if what or not away:
+            out.append(word(talk.AWAY if away else now, t - last))
+            last = t
+    return out
+
+
 def on_paper(side, slow, beat=95000):
-    """a line as our tape and our host make it, with a pair of words every so many clocks if it is a slow one"""
-    now, changes = talk.moves(side)
-    words, since, due = [now << 12], changes[0][0] - QUIET, changes[0][0] if slow else 1 << 60
-
-    def put(t, v):
-        nonlocal since
-        dt = min(t - since, 131071)
-        words.append(v << 12 | (dt if dt < 2048 else 2048 | dt >> 6))
-        since = t
-
-    for t, v in spread(changes):
-        while due + 3 < t:
-            if due > since:
-                put(due, talk.AWAY)
-                put(due + 3, now)
-            due += beat
-        put(t, v)
-        now = v
-    return [ears.line_of([[w] for w in words])]
+    """a line as our tape and our host make it, with a look away every so many clocks if it is a slow one"""
+    first, changes = talk.moves(side)
+    changes = [(t - changes[0][0] + QUIET, v) for t, v in spread(changes)]
+    words = taped(first, changes, range(QUIET, changes[-1][0], beat) if slow else [], 3)
+    try:
+        return [ears.line_of(ears.joined([], ears.cleaned(words) if slow else words, 0, len(changes)))]
+    except ears.Torn as e:
+        raise run.Broken(str(e)) from None
 
 
 def tried(what):

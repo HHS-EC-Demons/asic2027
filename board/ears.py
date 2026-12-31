@@ -43,6 +43,7 @@ AWAY = 15               # levels of ui0 to ui3, which nobody moves, a look there
 BACK = 5                # clocks such a look takes at most
 TICK = 50000            # clocks between two looks away in board/window.s
 LEAD = 2430             # clocks from a start of our player until board/window.s begins to count
+QUEUE = 16              # words a queue of our chip holds
 KNOWN = 24              # words of an earlier recording which our host reads once more
 TRIES = 5               # times a part plays until all its words arrive
 LEARNERS = 3            # processes which learn while our board plays on
@@ -161,19 +162,23 @@ def cleaned(words):
     """words without our own looks away where a wire moved meanwhile
 
     a look and its way back are two words. levels which stay as they were tell a look, and so does a next word right behind,
-    unless all wires rose and a look came right after"""
+    unless all wires rose and a look came right after, or unless one wire rose and another one fell right behind"""
     soon = [w & 0xFFF < BACK for w in words] + [False, False]
     out, i = words[:1], 1
     while i < len(words):
-        w, still = words[i], out[-1] >> 12 == AWAY
-        if w >> 12 != AWAY or not soon[i + 1] or not still and words[i + 1] >> 12 == AWAY and soon[i + 2]:
+        w, was = words[i], out[-1] >> 12
+        if w >> 12 != AWAY or not soon[i + 1] or was != AWAY and words[i + 1] >> 12 == AWAY and soon[i + 2]:
             out.append(w)
             i += 1
             continue
-        if words[i + 1] >> 12 == out[-1] >> 12:
-            out += words[i:i + 2]
-        else:
-            out.append(words[i + 1] & 0xF000 | w & 0xFFF)
+        back = words[i + 1]
+        moved = [1 << k for k in range(4) if (back >> 12 ^ was) >> k & 1]
+        if not moved or len(moved) == 2 and (was ^ AWAY) in moved and (back >> 12 ^ AWAY) in moved:
+            out += [w, back]
+        else:                                                   # each wire moved during this look, nobody knows in which order
+            for k, wire in enumerate(moved):
+                was ^= wire
+                out.append(was << 12 | (1 if k else w & 0xFFF))
         i += 2
     return out
 
@@ -204,8 +209,8 @@ def joined(talk, words, first, count):
 
 
 def line_of(talk):
-    """a line for our learner, which never reads a last word"""
-    return " ".join(f"{w:04x}" for some in talk + talk[-1:] for w in some)
+    """a line for our learner, which never reads a last word, so this one comes twice"""
+    return " ".join(f"{w:04x}" for some in talk + [talk[-1][-1:]] for w in some)
 
 
 # ---- our board ----
@@ -418,10 +423,15 @@ class Ears:
         some += [wait, go, start] if q["free"] else [start, wait, go]
         if q["gives"]:
             some.append(framed(0x40, *halves(q["gives"])))
+        lasts, words = q["clocks"] / (b.khz * 1000), []
         self.asked(some)
-        port.sleep(q["clocks"] / (b.khz * 1000))
+        over = port.now() + lasts
+        if not q["dry"] and q["count"] > QUEUE:         # our chip waits while this queue is full, so our host takes words at once
+            words = b.drain(1, q["count"], lasts + 4 * port.gap)
+        port.sleep(max(0, over - port.now()))
         seen = [(t, v & 0x1FF) for t, v in b.recorded()]
-        words = [] if q["dry"] else b.drain(1, q["count"], 4 * port.gap) + b.pull(1, 1)
+        if not q["dry"]:
+            words += b.drain(1, q["count"] - len(words), 4 * port.gap) + b.pull(1, 1)
         return seen[:1] + [now for was, now in zip(seen, seen[1:]) if was[1] != now[1]], words
 
 
