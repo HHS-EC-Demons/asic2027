@@ -192,3 +192,80 @@ def moved(words):
         away = i + 1 < len(words) and words[i] >> 12 == AWAY and words[i + 1] >> 12 == words[i - 1] >> 12 and (words[i + 1] & 0xFFF) < BACK
         n, i = n + (not away), i + 1 + away
     return n
+
+
+# ---- our board ----
+def framed(*data):
+    """a frame for our chip's host port, and how many bytes come back"""
+    return b"S" + len(data).to_bytes(2, "big") + bytes(data), len(data)
+
+
+def halves(words):
+    return [b for w in words for b in (w >> 8 & 255, w & 255)]
+
+
+class Ears:
+    """our chip between our player and our recorder, first as a listener and then as one side of a language"""
+
+    def __init__(self, b, log, ear):
+        self.b, self.port, self.log, self.ear, self.lost, self.torn = b, b.port, log, ear, 0, 0
+        self.ready()
+
+    def ready(self):
+        """what our chip drives on uio0 to uio3 goes to pins inside our fpga, where uio4 to uio7 hear this for our recorder"""
+        self.b.free()
+        for i in range(4):
+            self.b.show(OUT + i, f"uio{i}")
+            self.b.hear(f"uio{4 + i}", OUT + i)
+
+    def safe(self, step):
+        """what a step gives, once more from its start if our serial line loses a byte"""
+        while True:
+            try:
+                return step()
+            except line.Lost as e:
+                self.torn += 1
+                self.log("once again,", e)
+                if self.torn > TORN:
+                    raise
+                self.b.hello([self.b.baud])
+                self.ready()
+
+    def load(self, entries):
+        """a new reel for our player, which starts later"""
+        self.port.write(b"P" + (len(entries) // 3).to_bytes(2, "big") + entries)
+        if self.port.read(1, self.port.wait + 10 * len(entries) / self.b.baud) != b"P":
+            raise line.Lost("our player took no entries")
+
+    def code(self, words):
+        self.b.send([0x10, 0, 0], [h for w in words for h in (w & 0xFFFF, w >> 16)])
+
+    # ---- our chip listens ----
+    def hear(self, reels):
+        """lines our chip recorded of a whole talk"""
+        b, pairs, out = self.b, None, []
+        b.reset()
+        for i in range(4):
+            b.hear(f"uio{i}", f"play{i}")
+        b.hear("ui0", "high")
+        self.code(self.ear)
+        for reel in reels:
+            self.load(bytes.fromhex(reel["play"]))
+            for _ in range(TRIES):
+                try:
+                    words = self.part(reel["clocks"], bool(pairs), pairs is None)
+                    if pairs:
+                        words = cleaned(words)
+                    if moved(words) != reel["changes"]:
+                        raise Torn(f"our tape has {moved(words)} of {reel['changes']} changes")
+                    break
+                except Slow:
+                    pairs = True
+                except Torn as e:
+                    self.lost += 1
+                    self.log("this part plays once more,", e)
+            else:
+                raise Broken(f"words got lost {TRIES} times")
+            pairs = bool(pairs)
+            out.append((words, reel["cuts"]))
+        return lines(out)
