@@ -114,7 +114,7 @@ def still(one, after, two, ends):
     fixed = [x != "check" and x.value is not None for x in (one.send[-1], one.reply[0])]
     free = "check" not in one.reply
     if one.odd is not None:             # a field with two more ones has this same parity, and one more field needs a parity like its bits
-        early = min(after - (not two), 4, WIDE - one.reply[0].bits) // 2 * 2 if free and fixed[1] else 0
+        early = max(0, min(after - (not two), 4, WIDE - one.reply[0].bits)) // 2 * 2 if free and fixed[1] else 0
         level = int(max(ends))
         more = next((n + 1 for n in (3, 2, 1) if (n * level + one.odd) % 2 == level), 0) if two and len(ends) == 1 else 0
         more = more if more <= after else 0
