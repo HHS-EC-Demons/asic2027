@@ -81,6 +81,23 @@ def strangers(text, name):
     return side
 
 
+def shortest(first, changes):
+    """fewest clocks a wire keeps a level, as our host works it out from its first words"""
+    since, least, was = {}, 1 << 30, first
+    for t, v in changes:
+        for i in range(4):
+            if (v ^ was) >> i & 1:
+                least = min(least, t - since[i]) if i in since else least
+                since[i] = t
+        was = v
+    return least
+
+
+def marked(first, changes, host):
+    """will our host mark time in this talk, a little sooner than it does"""
+    return shortest(first, changes[:host["look"]]) >= 0.98 * host["slow"]
+
+
 def follows(moves, slow, host):
     """does our host get all words of a part while it plays, if it reads in cycles as board/ears.py does, also one cycle late
 
@@ -115,8 +132,9 @@ def reels(side, host):
     """a whole talk in parts for our player, with all levels and times as in our simulation
 
     our host reads a slow part while it plays. a faster one plays again and again, and our tape stops a little later each time"""
-    (first, changes), slow, out, n = talk.moves(side), side.unit >= host["slow"], [], 0
+    (first, changes), out, n = talk.moves(side), [], 0
     changes = spread(changes)
+    slow = marked(first, changes, host)
     while True:
         some = changes[n:n + REEL]
         moves = [(t - some[0][0] + QUIET, v) for t, v in some]
@@ -628,7 +646,7 @@ def tried(what):
     side = strangers(r["text"], f"{seed}/{i}")
     r.update(scale=side.scale, stopped=limits(r["text"]))
     try:
-        r["learned"], r["why"] = run.learner(on_paper(side, side.unit >= ears.SLOW))
+        r["learned"], r["why"] = run.learner(on_paper(side, marked(*talk.moves(side), ears.HOST)))
         if r["learned"]:
             run.on_paper(r)
     except run.Broken as e:

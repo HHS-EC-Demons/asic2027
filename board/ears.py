@@ -38,7 +38,7 @@ CYCLE = 150             # bytes which come back in one cycle at least, so marks 
 AHEAD = 6               # cycles which wait in our bridge, whose memory holds 2,048 bytes, so a busy computer does no harm
 FULL = 511              # level changes our tape holds
 LOOK = 64               # words after which our host knows whether this line is slow
-SLOW = 2000             # clocks of a shortest level, from here on silence may last longer than our tape counts, so our host marks time
+SLOW = 1350             # clocks of a shortest level, from here on silence may last longer than our tape counts, so our host marks time
 AWAY = 15               # levels of ui0 to ui3, which nobody moves, a look there and back marks time
 BACK = 5                # clocks such a look takes at most
 TICK = 50000            # clocks between two looks away in board/window.s
@@ -49,7 +49,7 @@ LEARNERS = 3            # processes which learn while our board plays on
 LIMIT = 300             # seconds a learner may take, as in learn/run.py
 TORN = 20               # times our serial line may lose a byte
 OUT = 28                # first of four pins which end inside our fpga and show what our chip drives
-HOST = {"byte": BYTE + 1, "cycle": CYCLE, "ahead": AHEAD, "chunk": CHUNK, "full": FULL - 1, "slow": SLOW}
+HOST = {"byte": BYTE + 1, "cycle": CYCLE, "ahead": AHEAD, "chunk": CHUNK, "full": FULL - 1, "slow": SLOW, "look": LOOK}
 
 
 class Broken(Exception):
