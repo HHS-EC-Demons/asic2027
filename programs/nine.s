@@ -63,6 +63,7 @@
 .equ RARE 160           # 500000, 250000 and 31250 baud
 .word RARE+0 9|W0 9|W1 9|W2 9|W3 10|W0 10|W1 10|W2 10|W3
 .word RARE+8 16|W0 16|W1 16|W2 16|W3 WATCH|6
+.equ NAME 184           # name of a round now heard, in bits 15 to 12
 .equ STARTS 185         # where a round starts, by its name
 .word STARTS debug uart spi i2c usb
 .word STARTS+7 lost ps2 idle
@@ -177,11 +178,11 @@ round:  mov h, hear
 play:   mov mode, q
         do 1 { now: }           # time counts from here
         mov h, next
+        ld z, [z+WHERE]
+        st z, [NAME]            # all 13 share one name, and a copy an i2c guess makes finds none in its page
         fork 13
         st q, [my+8]
-        ld z, [z+WHERE]
         add z, x
-        st z, [my]
         ld x, [z]
         shr z, 12
         ld y, [z+STARTS]
@@ -211,7 +212,7 @@ long:   ld y, [z+WHERE]
         bne y, 0, round
         jmp down
 
-mine:   ld y, [my]              # a name stands beside its wires
+mine:   ld y, [NAME]
         shr y, 12
 name:   ld x, [ROUND]           # y is a name, told once
         beq x, 0, known
