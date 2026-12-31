@@ -105,11 +105,11 @@ This talk is friendly to a learner. Values are random, so every field moves. In 
 
 Our tape ends a recording after 512 changes of a fast line, and a frame with far more never comes as a whole. Our learner names fields `place`, `got`, `fix` and `any`, since a wire tells how a field behaves and not what a field means.
 
-## A copy in our Lab, and a known fault
+## A copy in our Lab, and a repair
 
 `web/learn` holds a copy of our learner in JavaScript. Frozen learner and copy gave equal answers for 15,301 recordings, 11,600 from a model, 265 from our Verilog and 3,436 with faults put in. These come from all finished parts of runs [1](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52881852050), [2](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52868044241) and [3](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52865120376), where 2 and 3 were cancelled before their end. Four more recordings with faults took over 10 minutes and were not compared.
 
-One of 11,865 recordings without faults ends our learner with an error, and we have not repaired this yet. Where an answer with parity seems to start right behind its request, `still()` in `learn/learn.py` sets `early` to -2. An exam would count this as broken, which happened to none of our 1,000.
+One of 11,865 recordings without faults ended our frozen learner with an error. Where an answer with parity seems to start right behind its request, `still()` in `learn/learn.py` set `early` to -2. An exam would count this as broken, which happened to none of our 1,000. We repaired this after our draw, in one line of our learner and one line of its copy, and 945 counts for our learner before this repair.
 
 ```
 echo 2786 | python3 -B web/test/learn.py frozen paper
@@ -261,10 +261,10 @@ Our compiler stops for 30 to 57 of each 1,000 true descriptions, and no learner 
 | [a slow part of p14](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52843753191) once more | 33 | 31 | 0 | 0 | 0 | 0 | 2 |
 | [ten of p26](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52860890893) once more, with code of our draw | 10 | 9 | 1 | 0 | 0 | 0 | 0 |
 
-| Control noticed | p6 | p14 | p26 |
-|---|---|---|---|
-| another protocol | 795 of 795 | 895 of 895 | 582 of 582 |
-| a changed detail | 781 of 781 | 884 of 884 | 573 of 578 |
-| swapped wires | 424 of 424 | 488 of 488 | 347 of 347 |
+| Control noticed | p6 | p26 |
+|---|---|---|
+| another protocol | 795 of 795 | 582 of 582 |
+| a changed detail | 781 of 781 | 573 of 578 |
+| swapped wires | 424 of 424 | 347 of 347 |
 
 All 5 unnoticed ones, for protocols 15, 62, 89, 132 and 213 of p26, changed one bit of `fix0`, where our controller holds a data wire between a request and its answer and nobody reads. Since then a changed detail is never one of these bits, and both runs of old protocols noticed all controls.
