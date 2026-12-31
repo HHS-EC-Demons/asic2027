@@ -269,3 +269,65 @@ class Ears:
             pairs = bool(pairs)
             out.append((words, reel["cuts"]))
         return lines(out)
+
+    def part(self, clocks, pairs, look):
+        """all words of our tape while our player goes through one part
+
+        our host sends its commands in cycles of a mark, a look and a read, and some cycles wait in our bridge, so marks come at even
+        times whatever this computer does meanwhile. a word is safe once a later look finds at most 511 newer ones"""
+        b, port = self.b, self.port
+        b.reset()
+        b.start()
+        head = at = 1                   # a first mark of our program took word 0
+        flight, words, last, first, sent, ended = collections.deque(), [], None, b"G", 0, False
+        try:
+            while flight or not ended or at < head:
+                over = sent >= clocks           # our player is through once these cycles are
+                if len(flight) < (1 if over else AHEAD):
+                    n = min(CHUNK, head - at, 512 - (at & 511))
+                    some = [framed(0x40, 0, int(pairs and not over)), framed(0x80, *bytes(21))]
+                    if n:
+                        some.append(framed(0x30, 2 + ((at & 511) >> 8), at & 255, *bytes(3 * n)))
+                    size = len(first) + sum(k for _, k in some)
+                    rest = 0 if over else max(0, -((size - CYCLE) // 12))
+                    port.write(first + b"".join(c for c, _ in some) + b"V" * rest)
+                    size += 12 * rest
+                    flight.append((at, n, len(first), size, over))
+                    first, at, sent = b"", at + n, sent + size * BYTE
+                    continue
+                start, n, skip, size, over = flight.popleft()
+                raw = port.read(size, port.wait)
+                if len(raw) < size:
+                    raise line.Lost(f"our bridge gave {len(raw)} of {size} bytes")
+                raw = raw[skip:]
+                queues, tape = (int.from_bytes(raw[5 + 3 * i:7 + 3 * i], "big") for i in (3, 6))
+                if queues >> 1 & 1:
+                    raise Torn("our tape was full")
+                head += (tape & 511) - head & 511
+                words += self.kept(last, head)
+                got = [int.from_bytes(raw[i + 1:i + 3], "big") if raw[i] & 1 else None for i in range(28, 28 + 3 * n, 3)]
+                if None in got:
+                    raise line.Lost("our chip gave no word of its tape")
+                last, ended = (start, got), ended or over
+                if look and len(words) >= LOOK:
+                    look = False
+                    if shortest(words) >= SLOW:
+                        raise Slow
+            words += self.kept(last, head)
+            if look and shortest(words) >= SLOW:
+                raise Slow
+            if pairs and any(w & 0xFFF == 0xFFF for w in words[1:]):
+                raise Torn("our host marked time too late")
+        except (Torn, Slow):
+            left = sum(size for *_, size, _ in flight)
+            if len(port.read(left, port.wait)) < left:
+                raise line.Lost("our bridge gave too few bytes") from None
+            raise
+        return words
+
+    @staticmethod
+    def kept(last, head):
+        """words of a last read, if none of these can have been written over before"""
+        if last and last[1] and head - last[0] > FULL:
+            raise Torn("newer words came before our host read these")
+        return last[1] if last else []
