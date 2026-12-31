@@ -41,7 +41,7 @@ STRAY, LET, LATE = 0.1, 0.25, 1.01      # of a unit, of a bit, and clocks a leve
 QUEUE = 16              # words a queue of our chip holds
 WORD = 1250             # clocks a word takes from our host to our chip
 LONG = 1.2e6            # clocks of an exchange, from here on one run plays only two
-SEEN = 3000             # level changes of one run, since our recorder holds 4,096
+SEEN = 3000             # words of our recorder in one run, which holds 4,096
 
 
 class Broken(Exception):
@@ -368,22 +368,22 @@ class Exam:
         bits = 2.5 * t.gap + (sum(t.select[1:]) if t.select else 0) + (t.after[1] if say else 0) + 6
         return bits * self.bit + 1.03 * (self.lasts(ask) + self.lasts(say)) + 8000
 
-    def changes(self, i):
-        """level changes of one exchange at most"""
-        _, ask, say = self.rows[i]
+    def records(self, i):
+        """words our recorder needs for one exchange at most, one for each level change and one each 65,536 clocks"""
+        (_, ask, say), quiet = self.rows[i], self.turn(i) // 65536
         if self.t.code == "clock":
-            return 3 * (len(ask) + len(say) + self.t.after[0] if say else len(ask)) + 4
-        return sum(len(shapes(self.t, row)) for row in (ask, say) if row) + 6
+            return quiet + 3 * (len(ask) + len(say) + self.t.after[0] if say else len(ask)) + 4
+        return quiet + sum(len(shapes(self.t, row)) for row in (ask, say) if row) + 6
 
     def sessions(self):
         """exchanges of one run, as many as both queues of our chip and our recorder hold"""
         most, out, words, seen = 2 if max(map(self.turn, range(len(self.turns)))) > LONG else 4, [], [0, 0], 0
         for i, turn in enumerate(self.turns):
             now = len(turn.gives), len(turn.expects)
-            words, seen = [a + b for a, b in zip(words, now)], seen + self.changes(i)
+            words, seen = [a + b for a, b in zip(words, now)], seen + self.records(i)
             if not out or max(words) > QUEUE or seen > SEEN or len(out[-1]) == most:
                 out.append([])
-                words, seen = list(now), self.changes(i)
+                words, seen = list(now), self.records(i)
             out[-1].append(i)
         return out
 
