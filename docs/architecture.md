@@ -95,7 +95,7 @@ No chip gave a wrong name. Without rule 1 a copy with a name still ends all othe
 
 A guess made late has already missed its data. So a recorder stores each change of four wires with its duration, and `rewind` lets all listeners hear a marked moment again at up to 128 clocks per clock. Threads in tape mode count tape time, so their bit timing needs no change.
 
-Tape time stops while a listener computes and speeds up again until play reaches real time. A program can therefore test 124 guesses in 11 rounds, as `programs/identify.s` does, or 256 in 23 rounds, as `programs/nine.s` does, then decode from a first recorded byte.
+Tape time stops while a listener computes and speeds up again until play reaches real time. A program can therefore test 124 guesses in 11 rounds, as `programs/identify.s` does, or 268 in 24 rounds, as `programs/nine.s` does, then decode from a first recorded byte.
 
 ## What guessing costs
 

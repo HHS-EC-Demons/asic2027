@@ -9,6 +9,19 @@ on:
       - tune/*.s
       - .github/workflows/others.yaml
   workflow_dispatch:
+    inputs:
+      also:
+        description: a whole commit whose programs/nine.s plays as well, or nothing
+        default: ''
+      most:
+        description: how many tasks run at once
+        default: '8'
+      parts:
+        description: which of eight parts get saved
+        default: '[1, 2, 3, 4, 5, 6, 7, 8]'
+      run:
+        description: an older run whose saved levels play as well, or nothing
+        default: ''
 
 concurrency:
   group: others-${{ github.ref }}
@@ -36,17 +49,20 @@ jobs:
           name: play
           path: signals/obj/play
       - id: list
+        env:
+          ALSO: ${{ inputs.also }}
         run: |
-          all=$(ls tune/*.s 2> /dev/null || echo programs/nine.s)
+          all="$(ls tune/*.s 2> /dev/null || echo programs/nine.s) $ALSO"
           echo "all=$(printf '%s\n' $all | jq -R . | jq -sc .)" >> $GITHUB_OUTPUT
 
   save:
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.most || '8') }}
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        part: ${{ fromJSON(inputs.parts || '[1, 2, 3, 4, 5, 6, 7, 8]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -91,10 +107,26 @@ jobs:
           pattern: pads-*
           merge-multiple: true
           path: pads
+      - if: inputs.run != ''
+        uses: actions/download-artifact@v8
+        with:
+          pattern: pads-*
+          merge-multiple: true
+          path: pads
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
       - run: sudo apt-get update && sudo apt-get install -y python3-numpy
-      - run: |
+      - env:
+          PROGRAM: ${{ matrix.program }}
+        run: |
           chmod +x signals/obj/play
-          /usr/bin/python3 signals/others.py play 1/1 others.csv pads ${{ matrix.program }} > log || (tail -20 log; exit 1)
+          if [ ! -f "$PROGRAM" ]; then
+            git fetch -q --depth 1 origin "$PROGRAM"
+            git show "$PROGRAM:programs/nine.s" > other.s
+            PROGRAM=other.s
+          fi
+          sha256sum "$PROGRAM"
+          /usr/bin/python3 signals/others.py play 1/1 others.csv pads "$PROGRAM" > log || (tail -20 log; exit 1)
           /usr/bin/python3 signals/others.py table others.csv
           cat others.csv
       - uses: actions/upload-artifact@v7

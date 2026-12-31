@@ -87,19 +87,19 @@ export class Trace extends Levels {
       case KIND.FORKED: {
         if (!this.plan && (a & 65535) === 65535) break; // copies which wait for a first edge have no guess yet
         const how = this.plan?.forks[pc];
-        if (how === "twin" || how === "tdo") {
+        if (how === "twin" || how === "turned") {
           this.pairs.push({ slot, second: b > 0 });
           if (!b) this.split(open, clock, how);
           break;
         }
         let round = this.rounds.at(-1);
         if (round?.start !== clock) {
-          round = { n: this.rounds.length, y: a & 65535, start: clock, end: FOREVER };
-          if (this.plan) round.title = how === "edge" ? "ethernet" : this.plan.title(round.y);
+          round = { n: this.rounds.length, y: a & 65535, z: a >>> 16, start: clock, end: FOREVER };
+          if (this.plan) round.title = how === "edge" ? "ethernet" : this.plan.title(round.z);
           this.rounds.push(round);
         }
         this.close(open, clock, "forked");
-        this.open(slot, round, b, clock, this.plan && (how === "edge" ? { kind: "ethernet", wire: b } : this.plan.guess(round.y, b)));
+        this.open(slot, round, b, clock, this.plan && (how === "edge" ? { kind: "ethernet", wire: b } : this.plan.guess(round.z, b)));
         break;
       }
       case KIND.STARTED:
@@ -143,15 +143,12 @@ export class Trace extends Levels {
     this.lanes[slot].push({ slot, round, copy, guess, start: clock, end: FOREVER, how: "" });
   }
 
-  // one guess goes on in two copies, and a jtag guess tries a wire in each
+  // one guess goes on in two copies, and a uart also tries its wire upside down
   split(life, clock, how) {
     const pairs = this.pairs.splice(0);
     if (!life?.round) return;
-    if (how === "tdo") this.close(life, clock, "forked");
-    for (const { slot, second } of pairs) {
-      if (how === "tdo") this.open(slot, life.round, life.copy, clock, this.plan.tdo(life, second));
-      else if (second) this.open(slot, life.round, life.copy, clock, life.guess);
-    }
+    const guess = how === "turned" ? { ...life.guess, inverted: !life.guess.inverted } : life.guess;
+    for (const { slot, second } of pairs) if (second) this.open(slot, life.round, life.copy, clock, guess);
   }
 
   // nothing moved on our four wires since recording began

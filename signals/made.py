@@ -4,6 +4,7 @@
 python3 signals/made.py --part 1/8 --out made1.csv
 python3 signals/made.py --table made*.csv --copy docs/signals/made_copy.csv
 python3 signals/made.py --count 1 --ms 40 --reader nine --program programs/nine.s
+python3 signals/made.py --kinds text,pairs       # a uart whose bytes may also fit upside down
 """
 
 import argparse
@@ -44,14 +45,16 @@ def one(job):
     if args.gap:
         cases.GAPS[:] = [(0, args.gap)]
     at, end, truth, how, parts = cases.case(kind, seed, late, noise, args.ms, args.long and seed % 2)
-    parts = [(t, said.words(kind, sent)) for t, sent in parts]
+    what = cases.plain(kind)
+    parts = [(t, said.words(what, sent)) for t, sent in parts]
     reader = readers.READERS[args.reader]
     words, _, _ = replay.play(args, replay.frames(reader, args.program), numpy.array(at, "u8"), end)
     answer, _ = reader.read([w for _, w in words])
     verdict = "undecided" if not answer else "right" if any(readers.same(t, answer) for t in truth) else "wrong"
-    text = heard(kind, parts, truth, answer, [w for _, w in words[2:]], end) if verdict == "right" and args.most < 0 else ("", "", "")
-    free = "none" if len(traffic.KINDS[kind]) == 4 else "noise" if noise else "still"
-    return {"kind": truth[0].kind, "seed": seed, "start": "mid traffic" if late else "rest", "free": free,
+    text = heard(what, parts, truth, answer, [w for _, w in words[2:]], end) if verdict == "right" and args.most < 0 else ("", "", "")
+    free = "none" if len(traffic.KINDS[what]) == 4 else "noise" if noise else "still"
+    named = truth[0].kind if kind == what else kind + " without rests" * ("'burst': 0" in how)
+    return {"kind": named, "seed": seed, "start": "mid traffic" if late else "rest", "free": free,
             "verdict": verdict, "ms": round(words[1][0] / replay.CLK * 1e3, 3) if answer else "",
             "truth": readers.told(truth), "answer": readers.told([answer]) if answer else "",
             "text": text[0], "since": text[1], "odd": text[2], "how": how}
@@ -123,7 +126,7 @@ def main():
                             key=lambda r: (r["start"] != "rest", r["free"] != "still", r["kind"], int(r["seed"]))), copy)
     part, parts = map(int, args.part.split("/"))
     full = {kind: len(wires) == 4 for kind, wires in traffic.KINDS.items()}     # no free wire, so new seeds and no noise
-    todo = [(args, kind, seed + full[kind] * noise * args.count, late, noise) for late in (0, 1) for noise in (0, 1)
+    todo = [(args, kind, seed + full[cases.plain(kind)] * noise * args.count, late, noise) for late in (0, 1) for noise in (0, 1)
             for kind in (args.kinds.split(",") if args.kinds else traffic.KINDS)
             for seed in range(args.first, args.first + args.count)][part - 1::parts]
     with concurrent.futures.ProcessPoolExecutor(os.cpu_count()) as pool, open(args.out, "w", newline="") as f:

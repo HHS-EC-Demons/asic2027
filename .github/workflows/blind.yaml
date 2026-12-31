@@ -14,10 +14,20 @@ on:
       count:
         description: seeds for each kind of traffic, where 24 give 864 cases
         default: '24'
+      kinds:
+        description: kinds of traffic, where text,pairs are uarts which may also fit upside down, or nothing for all nine
+        default: ''
+      program:
+        description: a whole commit whose programs/nine.s plays, or nothing for this one
+        default: ''
+      most:
+        description: how many tasks run at once
+        default: '8'
 
 env:
   FIRST: ${{ inputs.first || '10000' }}
   COUNT: ${{ inputs.count || '24' }}
+  KINDS: ${{ inputs.kinds }}
 
 jobs:
   build:
@@ -42,9 +52,10 @@ jobs:
   blind:
     needs: build
     runs-on: ubuntu-26.04
-    timeout-minutes: 60
+    timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.most || '8') }}
       matrix:
         part: ${{ fromJSON(needs.build.outputs.parts) }}
     env:
@@ -56,10 +67,16 @@ jobs:
           name: play
           path: signals/obj
       - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - if: inputs.program
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.program }}
+          path: other
       - run: |
           chmod +x signals/obj/play
+          [ -d other ] && cp other/programs/nine.s programs/nine.s
           sha256sum programs/nine.s
-          /usr/bin/python3 signals/made.py --long 1 --first "$FIRST" --count "$COUNT" --part ${{ matrix.part }}/$((COUNT / 6)) --out blind${{ matrix.part }}.csv
+          /usr/bin/python3 signals/made.py --long 1 --first "$FIRST" --count "$COUNT" ${KINDS:+--kinds "$KINDS"} --part ${{ matrix.part }}/$((COUNT / 6)) --out blind${{ matrix.part }}.csv
       - uses: actions/upload-artifact@v7
         with:
           name: blind${{ matrix.part }}

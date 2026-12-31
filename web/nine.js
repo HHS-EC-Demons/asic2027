@@ -4,7 +4,7 @@ import { code, reason as plainly } from "./names.js";
 const KINDS = [null, "uart", "spi", "i2c", "usb", "ethernet", "jtag", "swd", "ps2", "can"];
 const RATES = [1000000, 921600, 460800, 230400, 115200, 57600, 38400, 19200, 9600, 500000, 250000, 125000, 100000, 83333, 0, 0,
   31250, 4800, 2400, 1200];
-const WATCH = 0x8000; // a copy that only ends its round in time
+const FIRST = 0x8000; // first word of a message
 
 // bits 14 to 10, 9 to 5 and 4 to 0, wires begin at 20
 const parts = (word) => [word >> 10 & 31, word >> 5 & 31, word & 31];
@@ -21,14 +21,12 @@ function make(kind, word, turned) {
     case "swd": return { kind, clk: x, dio: y };
     case "ps2": return { kind, clk: x, dat: y };
     case "can": return { kind, wire: y, baud: RATES[c] };
-    default: return { kind, clk: x, dat: y }; // jtag or swd, both begin alike
+    default: return { kind, clk: x, dat: y, tdo: z }; // jtag or swd, both begin alike
   }
 }
 
 // what our chip told in its first two words
 export const answer = (name, wires) => make(KINDS[name], wires, wires >> 15 === 1);
-
-const STARTS = { debug: "debug", usb: "usb", idle: "can", i2c: "i2c", spi: "spi", uart: "uart", ps2: "ps2", lost: "swd" };
 
 // tells what each fork of nine.s is for and what each copy stands for
 export class Plan {
@@ -36,13 +34,12 @@ export class Plan {
     const { labels, names, data, lines } = prog;
     this.at = (name) => Number(names[name]);
     this.word = (at) => data.get(at) ?? 0;
-    this.starts = Object.fromEntries(Object.entries(labels).map(([name, pc]) => [pc, STARTS[name]]));
     this.won = lines.findIndex(([, text], pc) => pc >= labels.name && /^[^#]*\bcut\b/.test(text)); // a winner cuts all others here
     this.begun = labels.begun;
     this.forks = {};
     lines.forEach(([, text], pc) => {
       const n = /^[^#]*\bfork (\d+)/.exec(text)?.[1];
-      if (n) this.forks[pc] = n === "4" ? "edge" : n === "13" ? "round" : pc < labels.shift ? "tdo" : "twin";
+      if (n) this.forks[pc] = { 4: "edge", 13: "round", 6: "turned" }[n] ?? "twin";
     });
   }
 
@@ -53,22 +50,16 @@ export class Plan {
 
   // a copy of one round, null for one that only watches time
   guess(round, copy) {
-    const word = this.word(this.word(this.at("WHERE") + round) + copy);
-    if (word & WATCH) return null;
-    return make(this.starts[this.word(this.at("ROUNDS") + round)], word, this.word(this.at("MODES") + round) >> 15 === 1);
-  }
-
-  // a jtag guess tries both wires left over, lower one first
-  tdo({ guess: { clk, dat } }, second) {
-    const left = [0, 1, 2, 3].filter((wire) => wire !== clk && wire !== dat);
-    return { kind: "jtag", tck: clk, tms: dat, tdo: left[second ? 1 : 0] };
+    const where = this.word(this.at("WHERE") + round), word = this.word((where & 511) + copy);
+    if (!(word & 0x4000)) return null; // no clock wire
+    return make(KINDS[where >> 12] ?? "debug", word, (word | this.word(this.at("MODES") + round)) >> 15 === 1);
   }
 
   title(round) {
     const kinds = [...Array(13).keys()].map((copy) => this.guess(round, copy)).filter(Boolean), [g] = kinds;
     if (g.kind === "debug") return "jtag swd";
     if (g.kind === "spi") return `spi ${g.rise ? "rise" : "fall"}`;
-    if (g.kind === "uart") return `uart ${Math.min(...kinds.map((k) => k.baud))}${g.inverted ? " inv" : ""}`;
+    if (g.kind === "uart") return `uart ${Math.min(...kinds.map((k) => k.baud))}${kinds.every((k) => k.inverted) ? " inv" : ""}`;
     return g.kind;
   }
 }
@@ -120,12 +111,12 @@ export function roles(g) {
 // ---- why a copy ended, for claims that are more than one level ----
 const WRONG = {
   ethernet: { "claim x != 0": "its sender and its type are alike" },
-  usb: { "claim x == 64": "no packet begins like this", "claim x == 15": "both halves of a packet name must be opposites" },
-  jtag: { "claim x set 0": "an id begins with a one", "claim x != 255": "no maker has this number", "claim z != 0": "no id ends in zeros", "claim y < 10": "too many ones on its mode wire came behind an id" },
-  can: { "claim z < 9": "a frame has 8 bytes at most", "claim y != 0": "a steady wave looks like this", "claim x == 0": "its checksum is wrong" },
-  ps2: { "claim x set 9": "a key ends with a one", "claim x == 1": "its parity is wrong", "claim x >= 117": "this clock is too fast" },
+  usb: { "claim io == 64": "no packet begins like this", "claim x == 15": "both halves of a packet name must be opposites" },
+  debug: { "claim x >= 129": "an id begins with a one, and no maker has number 0", "claim x != 255": "no maker has this number", "claim z != 0": "no id ends in zeros", "claim y < 10": "too many ones on its mode wire came behind an id" },
+  can: { "claim z < 9": "a frame has 8 bytes at most", "claim x == 0": "its checksum is wrong" },
+  ps2: { "claim x set 9": "a key ends with a one", "claim x == 1": "its parity is wrong", "claim x set 15": "this clock is too fast" },
   i2c: { "claim x >= 32": "no device has an address below 8" },
-  uart: { "claim z != 0": "a first byte has to fit", "claim x != 0": "a resting wire is no start bit", "claim y clear 8": "8 bytes in a row did not fit" },
+  uart: { "claim y >= 64": "a first byte has to fit", "claim x != 0": "a resting wire is no start bit", "claim y clear 9": "8 bytes in a row did not fit", fail: "only text upside down looks like this" },
 };
 
 export function reason(life, prog) {
@@ -141,7 +132,7 @@ export function cells(kind, words, letters = []) {
     const text = letters[i] ?? "", add = (v, n) => out.push([hex(v, n), text]);
     if (kind === "i2c") add(word >> 1 & 255, 2);
     else if (kind === "ethernet") add(word & 255, 2), add(word >> 8, 2);
-    else if (kind === "can" && word >= WATCH) add(word & 2047, 3);
+    else if (kind === "can" && word >= FIRST) add(word & 2047, 3);
     else if (kind === "jtag" || kind === "swd" && i % 3) { // a number of 32 bits comes as two words, low half first
       if (i % 3 === (kind === "jtag" ? 0 : 1)) add(word, 4);
       else out.at(-1)[0] = hex(word, 4) + out.at(-1)[0];

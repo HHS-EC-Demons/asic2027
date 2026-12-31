@@ -1,0 +1,70 @@
+name: slow
+
+# how soon nine.s names slow uarts and slow debug ports
+on:
+  push:
+    branches: [turned]
+    paths:
+      - programs/nine.s
+      - signals/slow.py
+      - .github/workflows/slow.yaml
+  workflow_dispatch:
+    inputs:
+      most:
+        description: how many tasks run at once
+        default: '1'
+
+concurrency:
+  group: slow-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - run: signals/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: play
+          path: signals/obj/play
+
+  slow:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(inputs.most || '1') }}
+      matrix:
+        program: [now, adecd80b84628c0a17115589b4abb4302d5d8c72]
+        tries:
+          - jtag,swd --first 500 --count 40
+          - dense --count 8
+          - steady,text --count 12
+          - parts --count 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: play
+          path: signals/obj
+      - run: sudo apt-get update && sudo apt-get install -y python3-numpy
+      - env:
+          PROGRAM: ${{ matrix.program }}
+          TRIES: ${{ matrix.tries }}
+        run: |
+          chmod +x signals/obj/play
+          if [ "$PROGRAM" != now ]; then
+            git fetch -q --depth 1 origin "$PROGRAM"
+            git show "$PROGRAM:programs/nine.s" > programs/nine.s
+          fi
+          sha256sum programs/nine.s
+          /usr/bin/python3 signals/slow.py --kinds $TRIES --out slow.csv
+          cat slow.csv
+      - uses: actions/upload-artifact@v7
+        with:
+          name: slow-${{ strategy.job-index }}
+          path: slow.csv

@@ -12,17 +12,39 @@ GAPS = [(0, 0), (0, 2), (0, 30)]        # bits between bytes of a uart
 ROLES = {"uart": {"tx": "data"}, "spi": {"cs": "cs", "sck": "clk"}, "i2c": {"scl": "scl", "sda": "sda"},
          "usb": {"dm": "dm", "dp": "dp"}, "eth": {"rd": "data"}, "jtag": {k: k for k in ("tdo", "tms", "tck", "tdi")},
          "swd": {"clk": "swclk", "dio": "swdio"}, "ps2": {"clk": "clk", "data": "data"}, "can": {"rx": "data"}}
+MORE, BYTES = ("text", "pairs"), 1500       # two more kinds of uart traffic, which may also fit upside down, and how much of these at least
+LINES = ["{a:.2f},{b},{c}\n", "temp {a:.1f} C, load {b} percent, up {c} s\r\n", "[{c:08d}] sensor {b} is ready\r\n",
+         '{{"id":{b},"level":{a:.2f}}}\n', "{c:08X} {b:02X} {b:04x}\r\n", "AT+CSQ\r\r\n+CSQ: {b},0\r\n\r\nOK\r\n"]
+
+
+def plain(kind):
+    """which of our nine protocols a kind of traffic is"""
+    return "uart" if kind in MORE else kind
 
 
 def some(r, least, most):
     return [r.randrange(256) for _ in range(r.randrange(least, most))]
 
 
+def letters(kind, r, how, n):
+    """lines of text, or bytes whose bits at and at + 1 stay 0 and 1, where bit -1 is a start bit and bit 8 a stop bit"""
+    if kind == "text":
+        out = ""
+        while len(out) < n:
+            out += how["line"].format(a=r.uniform(-50, 50), b=r.randrange(100), c=r.getrandbits(24))
+        return list(out[:n].encode())
+    return [(v << 1 & ~(1 << how["at"] + 1) | 1 << how["at"] + 2) >> 1 & 255 for v in some(r, n, n + 1)]
+
+
 def settings(kind, r):
     """what stays alike in one wave"""
     how = {"rest": r.choice([3e4, 2e5, 1e6])}
-    if kind == "uart":
+    if plain(kind) == "uart":
         how |= {"baud": r.choice(BAUD), "flip": r.randrange(2), "gap": r.choice(GAPS)}
+    if kind in MORE:
+        how |= {"burst": r.choice([30, 300, 0]), "at": r.randrange(-1, 8), "line": r.choice(LINES)}
+        if not how["burst"]:
+            how |= {"rest": 0, "gap": r.choice(GAPS[:2])}
     elif kind == "spi":
         how |= {"half": r.choice([100, 250, 500, 1000, 5000]), "mode": r.randrange(4), "together": r.randrange(2)}
         how["together"] &= 1 - how["mode"] % 2      # a last edge which moves no data
@@ -44,6 +66,8 @@ def settings(kind, r):
 
 def piece(kind, r, how):
     """a wave, and what was sent in it"""
+    if kind in MORE:
+        return traffic.uart(r, how["baud"], how["flip"], letters(kind, r, how, how["burst"] or BYTES), how["gap"])
     if kind == "uart":
         return traffic.uart(r, how["baud"], how["flip"], some(r, 1, 40), how["gap"])
     if kind == "spi":
@@ -79,8 +103,10 @@ def stream(kind, r, ms, long=0, until=math.inf):
 
     pieces which begin after until ns keep no levels, but all random numbers and times stay alike
     """
-    where = dict(zip(traffic.KINDS[kind], r.sample(range(4), 4)))
+    where = dict(zip(traffic.KINDS[plain(kind)], r.sample(range(4), 4)))
     how = settings(kind, r) | {"long": long}
+    if kind in MORE:
+        ms = max(ms, BYTES * 1e4 / how["baud"])
     wave = traffic.Wires()
     wave.log, wave.t, parts = [], r.uniform(1e5, 9e5), []
     kept = traffic.Wires
@@ -140,6 +166,7 @@ def levels(wave, where, r, start, noise, until=math.inf):
 
 def truth(kind, where, how):
     """every answer which is right about a wave"""
+    kind = plain(kind)
     wires = {role: where[name] for name, role in ROLES[kind].items()}
     name = {"eth": "ethernet"}.get(kind, kind)
     rate = how["baud"] if kind == "uart" else round(how["kbit"] * 1000) if kind == "can" else 0

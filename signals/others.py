@@ -26,8 +26,11 @@ TEST = HERE.parent / "test"
 # tests of our chip itself, and of programs which hear hidden devices already
 INSIDE = """asm converge crc fair fuzz fuzz_guess fuzz_idle host host_random identify identify_dull identify_inverted idle
             isolation loose model nine nine_late nine_noise number oracle pads stream stuff take tape""".split()
-NINE = {"uart": "uart uart_slow midi", "spi": "spi spi_kinds flash", "i2c": "i2c i2c_bus i2c_targets", "usb": "usb usb_host",
-        "ethernet": "eth", "jtag": "jtag", "swd": "swd", "ps2": "ps2", "can": "can can_arbitration can_rate can_rate_noise can_send"}
+# tests of our chip's own parts or of nine.s, and tests with many protocols at once, where no one name is right
+APART = "busy catalogue clean delays nine_text reset together".split()
+NINE = {"uart": "uart uart_slow midi docs soon", "spi": "spi spi_kinds flash flash_pads rules",
+        "i2c": "i2c i2c_bus i2c_targets", "usb": "usb usb_host", "ethernet": "eth", "jtag": "jtag", "swd": "swd",
+        "ps2": "ps2 ps2_pulses ps2_spikes", "can": "can can_arbitration can_rate can_rate_noise can_send"}
 # protocols whose frames are plain uart or spi frames, so this name is right for a wire
 MADE_OF = {"uart": "dmx lin lin_resp lin_slow modbus modbus_slow rs485", "spi": "sdcard"}
 GROUPS = "our nine protocols", "protocols made of uart or spi frames", "other protocols"
@@ -37,6 +40,8 @@ MS, CLK = 40, 60e6
 
 def place(module):
     """group of a test, and a name which is right for its traffic"""
+    if module in APART:
+        return "left out", ""
     for group, names in zip(GROUPS, (NINE, MADE_OF)):
         for kind, modules in names.items():
             if module in modules.split():
