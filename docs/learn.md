@@ -1,6 +1,6 @@
 # A language nobody told us
 
-Two strangers talk on up to four wires in a language from [our public lottery](invented.md). Our chip only listens, a program on a host writes this language down in about ten lines, and from these lines our chip then takes either side. In a public draw of 1,000 such languages our chip learned 945.
+Two strangers talk on up to four wires in a language from [our public lottery](invented.md). Our chip only listens, a program on a host writes this language down in about ten lines, and from these lines our chip then takes either side. In a public draw of 1,000 such languages our chip learned 945 in simulation, and in a later draw [946 of 1,000 on three real FPGA boards](board.md#result-of-this-draw).
 
 ## Result
 
@@ -99,7 +99,7 @@ Names differ, since a wire tells how a field behaves and not what a field means,
 
 ## What this does not show
 
-Both strangers, our chip and all wires are simulated, so no noise, no gates and no real board had a part in this. Strangers of this draw come from our own generator, and we tuned our learner on practice protocols of this same generator, so a share of 1,000 counts for this family of languages and for no other. A learner which has to hear acknowledge bits within a frame, several kinds of request, block codes, whitening or several data wires side by side finds nothing, since [our language](describe.md) has no words for these.
+Both strangers, our chip and all wires are simulated here, so no noise and no gates had a part in this. [Three real boards](board.md#result-of-this-draw) learned other languages from a later draw, where strangers and our chip sit in one FPGA, so no cable had a part there either. Strangers of this draw come from our own generator, and we tuned our learner on practice protocols of this same generator, so a share of 1,000 counts for this family of languages and for no other. A learner which has to hear acknowledge bits within a frame, several kinds of request, block codes, whitening or several data wires side by side finds nothing, since [our language](describe.md) has no words for these.
 
 This talk is friendly to a learner. Values are random, so every field moves. In real traffic a field may hold one value for a whole day, and our learner would write this field as a constant. A part nobody ever heard stays unknown as well, such as stuffing in a talk without a long run of equal bits, and a guess about it may fail in an exam. An answer which never moves its wire looks like no answer at all, and a wrong bit in a constant field goes unnoticed if this bit looked like rest in all we heard.
 
@@ -110,6 +110,8 @@ Our tape ends a recording after 512 changes of a fast line, and a frame with far
 `web/learn` holds a copy of our learner in JavaScript. Frozen learner and copy gave equal answers for 15,301 recordings, 11,600 from a model, 265 from our Verilog and 3,436 with faults put in. These come from all finished parts of runs [1](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52881852050), [2](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52868044241) and [3](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52865120376), where 2 and 3 were cancelled before their end. Four more recordings with faults took over 10 minutes and were not compared.
 
 One of 11,865 recordings without faults ended our frozen learner with an error. Where an answer with parity seems to start right behind its request, `still()` in `learn/learn.py` set `early` to -2. An exam would count this as broken, which happened to none of our 1,000. We repaired this after our draw, in one line of our learner and one line of its copy, and 945 counts for our learner before this repair. [Compared again](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52901124945) on 4,400 recordings both still give equal answers, none of 3,600 without faults ends with an error, and 6 of 800 with faults put in do.
+
+Our draw on real boards then found one more such error. For language 893 our learner tried a guess where messages have two lengths and no field tells which, and ended in place of a next guess. It drops such a guess [now](https://github.com/HHS-EC-Demons/asic2027/commit/0cdf2df9), so does its copy, and both give equal answers for our board's recordings of all 12 languages missed there. [`again.txt`](../learn/again.txt) plays this language again, and 945 and 946 both count for our learner before this repair.
 
 ```
 echo 2786 | python3 -B web/test/learn.py frozen paper
@@ -198,7 +200,7 @@ A control which nobody notices stays in our table, and no verdict changes by it.
 
 ## Who did this first
 
-[Chameleon](https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/main/docs/learning/README.md) learned 875 of 1,000 drawn protocols in simulation and 859 of another 1,000 on five FPGA boards, on one wire, in one direction and with no answers. Separate processes, an exam which looks at wires only and controls which have to fail come from there, and no code or text does.
+[Chameleon](https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/main/docs/learning/README.md) learned 875 of 1,000 drawn protocols in simulation and 859 of another 1,000 on five FPGA boards, on one wire, in one direction and with no answers. Separate processes, an exam which looks at wires only and controls which have to fail come from there, and no code or text does. Its boards talk over real wires, while on [our boards](board.md#result-of-this-draw) all four wires end inside one FPGA.
 
 ## Run it
 
