@@ -10,6 +10,10 @@ import pathlib
 import sys
 
 KINDS = "uart spi i2c usb jtag swd ps2 can".split()
+# same cases by two versions of nine.s
+PAIRS = (("fourth", "nine_third", "nine_fourth", ("path", "decoder")), ("fresh", "fresh_played", "fresh_again", ("repository", "path", "decoder")),
+         ("lottery", "blind_lottery", "blind_lottery_fourth", ("kind", "seed", "start", "free")),
+         ("own tests", "others_third_again", "others_fourth", ("case",)))
 LATER = "a rate outside our list"       # cause of a missing name in round one for rates which nine.s learned later
 
 
@@ -21,6 +25,12 @@ def rows(name):
 def ends(rs):
     n = collections.Counter(r["verdict"] for r in rs)
     return n["right"], n["wrong"], n["undecided"]
+
+
+def right(r):
+    if "verdict" in r:
+        return r["verdict"] == "right"
+    return bool(r["answer"]) and r["answer"].split()[0] == r["want"]
 
 
 def flat(answer):
@@ -50,9 +60,11 @@ def main():
         tell(f"{name} whole", len(good), whole)
         tell(f"{name} other", len(rest), *ends(rest))
         tell(f"{name} slow", len(slow), *ends(slow))
-    third = {(r["path"], r["decoder"]): r["verdict"] == "right" for r in rows("nine_third.csv")}
-    now = [(third[r["path"], r["decoder"]], r["verdict"] == "right") for r in rows("nine_fourth.csv")]
-    tell("fourth won and lost", now.count((False, True)), now.count((True, False)))
+    for name, old, new, keys in PAIRS:
+        good = {tuple(r[k] for k in keys): right(r) for r in rows(old + ".csv")}
+        now = [(good.get(tuple(r[k] for k in keys)), right(r)) for r in rows(new + ".csv")]
+        if now:
+            tell(f"{name} won and lost", now.count((False, True)), now.count((True, False)))
     was = {(r["decoder"], r["path"]): r for r in rows("known_first.csv")}
     rs = [r for r in rows("known.csv") if not r["group"]]
     fine = [r for r in rs if not int(r["missing"] or 0) and not int(r["wrong"] or 0)]
