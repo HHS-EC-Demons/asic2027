@@ -109,7 +109,7 @@ Our tape ends a recording after 512 changes of a fast line, and a frame with far
 
 `web/learn` holds a copy of our learner in JavaScript. Frozen learner and copy gave equal answers for 15,301 recordings, 11,600 from a model, 265 from our Verilog and 3,436 with faults put in. These come from all finished parts of runs [1](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52881852050), [2](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52868044241) and [3](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52865120376), where 2 and 3 were cancelled before their end. Four more recordings with faults took over 10 minutes and were not compared.
 
-One of 11,865 recordings without faults ended our frozen learner with an error. Where an answer with parity seems to start right behind its request, `still()` in `learn/learn.py` set `early` to -2. An exam would count this as broken, which happened to none of our 1,000. We repaired this after our draw, in one line of our learner and one line of its copy, and 945 counts for our learner before this repair.
+One of 11,865 recordings without faults ended our frozen learner with an error. Where an answer with parity seems to start right behind its request, `still()` in `learn/learn.py` set `early` to -2. An exam would count this as broken, which happened to none of our 1,000. We repaired this after our draw, in one line of our learner and one line of its copy, and 945 counts for our learner before this repair. [Compared again](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52901124945) on 4,400 recordings both still give equal answers, none of 3,600 without faults ends with an error, and 6 of 800 with faults put in do.
 
 ```
 echo 2786 | python3 -B web/test/learn.py frozen paper
