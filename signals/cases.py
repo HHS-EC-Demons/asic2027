@@ -12,6 +12,7 @@ GAPS = [(0, 0), (0, 2), (0, 30)]        # bits between bytes of a uart
 ROLES = {"uart": {"tx": "data"}, "spi": {"cs": "cs", "sck": "clk"}, "i2c": {"scl": "scl", "sda": "sda"},
          "usb": {"dm": "dm", "dp": "dp"}, "eth": {"rd": "data"}, "jtag": {k: k for k in ("tdo", "tms", "tck", "tdi")},
          "swd": {"clk": "swclk", "dio": "swdio"}, "ps2": {"clk": "clk", "data": "data"}, "can": {"rx": "data"}}
+AS = {"text": "uart", "pairs": "uart", "reads": "i2c"}      # more kinds, and which of our nine protocols each is
 MORE, BYTES = ("text", "pairs"), 1500       # two more kinds of uart traffic, which may also fit upside down, and how much of these at least
 LINES = ["{a:.2f},{b},{c}\n", "temp {a:.1f} C, load {b} percent, up {c} s\r\n", "[{c:08d}] sensor {b} is ready\r\n",
          '{{"id":{b},"level":{a:.2f}}}\n', "{c:08X} {b:02X} {b:04x}\r\n", "AT+CSQ\r\r\n+CSQ: {b},0\r\n\r\nOK\r\n"]
@@ -19,7 +20,7 @@ LINES = ["{a:.2f},{b},{c}\n", "temp {a:.1f} C, load {b} percent, up {c} s\r\n", 
 
 def plain(kind):
     """which of our nine protocols a kind of traffic is"""
-    return "uart" if kind in MORE else kind
+    return AS.get(kind, kind)
 
 
 def some(r, least, most):
@@ -36,6 +37,18 @@ def letters(kind, r, how, n):
     return [(v << 1 & ~(1 << how["at"] + 1) | 1 << how["at"] + 2) >> 1 & 255 for v in some(r, n, n + 1)]
 
 
+def reads(r, to, register, again):
+    """a master looks for devices, sets a register or reads one, and which of its messages begin without a stop before them"""
+    value = lambda: r.choice([0, 255, r.randrange(16), r.randrange(256)])
+    what = r.randrange(8)
+    if what == 0:       # devices which exist answer
+        return [[(at << 1, int(at != to))] for at in range(to - r.randrange(4), to + r.randrange(1, 4))], ()
+    if what == 1:
+        return [[(to << 1, 0), (register, 0)] + [(value(), 0) for _ in range(r.randrange(1, 3))]], ()
+    n = r.randrange(1, 7)
+    return [[(to << 1, 0), (register, 0)], [(to << 1 | 1, 0)] + [(value(), int(i == n - 1)) for i in range(n)]], (1,) * again
+
+
 def settings(kind, r):
     """what stays alike in one wave"""
     how = {"rest": r.choice([3e4, 2e5, 1e6])}
@@ -50,6 +63,8 @@ def settings(kind, r):
         how["together"] &= 1 - how["mode"] % 2      # a last edge which moves no data
     elif kind == "i2c":
         how |= {"khz": r.choice([50, 100, 400]), "to": r.sample([0xA0, 0x78, 0xD0, 0x91, 0x40, 0x3C], 2)}
+    elif kind == "reads":
+        how |= {"khz": r.choice([50, 100, 400]), "to": [r.randrange(8, 120)], "again": r.randrange(2), "register": r.choice([0, r.randrange(256)])}
     elif kind == "can":
         how |= {"kbit": r.choice(KBIT), "ids": [r.randrange(0x7F0) for _ in range(6)]}
     elif kind in ("jtag", "swd"):
@@ -77,6 +92,8 @@ def piece(kind, r, how):
     if kind == "i2c":
         sent = [[(r.choice(how["to"]), 0)] + [(b, 0) for b in some(r, *((6, 65) if how["long"] else (1, 6)))] for _ in range(r.randrange(1, 4))]
         return traffic.i2c(r, how["khz"], sent)
+    if kind == "reads":
+        return traffic.i2c(r, how["khz"], *reads(r, how["to"][0], how["register"], how["again"]))
     if kind == "can":
         wide = how["ids"][0] & 1        # half of all buses use ids of 29 bits
         sent = [(i * 0x42A5F & 0x1FFFFFFF if wide else i, wide, some(r, 0, 9))
