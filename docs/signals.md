@@ -5,6 +5,7 @@ Other people recorded these signals from real devices with logic analyzers, and 
 | We played | cases | right | no name | wrong |
 |---|---|---|---|---|
 | [devices drawn by a public lottery](#larger-blind-test) after our program was final, made by a script of ours | 8,640 | 8,475 | 164 | 1 |
+| devices drawn by [a second public lottery](#second-public-lottery) after we repaired this program, played once | 10,560 | 10,282 | 278 | 0 |
 | [an earlier blind test](#made-traffic) with waves by this script | 864 | 850 | 14 | 0 |
 | [recordings of real devices](#nine-protocols), before any tuning | 320 | 195 | 123 | 2 |
 | these recordings again, after we tuned our program on all 320 | 320 | 212 | 108 | 0 |
@@ -439,6 +440,42 @@ These two kinds send lines of text, or bytes in which two neighbour bits stay 0 
 gh workflow run blind.yaml -f first=round35290012 -f count=240 -f kinds=uart,spi,i2c,usb,eth,jtag,swd,ps2,can,text,pairs
 ```
 
+This round drew [f08f6f55...](https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/35290012), so 4035931989 is a first seed, and [run 52860180058](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52860180058) had started 15 minutes before.
+
+| traffic | cases | right | no name | wrong | middle time from rest | middle time in mid traffic | longest time | every later word right | of these from a first word on |
+|---|---|---|---|---|---|---|---|---|---|
+| uart | 960 | 943 | 17 | 0 | 4.1 ms | 3.71 ms | 56.4 ms | 940 | 328 |
+| spi | 960 | 925 | 35 | 0 | 2.53 ms | 2.06 ms | 62.6 ms | 782 | 112 |
+| i2c | 960 | 940 | 20 | 0 | 1.44 ms | 2.21 ms | 52.1 ms | 936 | 420 |
+| usb | 960 | 960 | 0 | 0 | 1.07 ms | 1.07 ms | 17.6 ms | 960 | 480 |
+| ethernet | 960 | 960 | 0 | 0 | 0.698 ms | 0.545 ms | 20.4 ms | 958 | 302 |
+| jtag | 960 | 960 | 0 | 0 | 0.648 ms | 0.248 ms | 19.6 ms | 958 | 441 |
+| swd | 960 | 959 | 1 | 0 | 0.833 ms | 0.756 ms | 38.8 ms | 951 | 338 |
+| ps2 | 960 | 957 | 3 | 0 | 6.45 ms | 6.41 ms | 43 ms | 957 | 476 |
+| can | 960 | 959 | 1 | 0 | 1.81 ms | 2.08 ms | 18.9 ms | 959 | 474 |
+| uart, lines of text | 668 | 653 | 15 | 0 | 4.05 ms | 5.58 ms | 990 ms | 636 | 210 |
+| uart, lines of text without rests | 292 | 286 | 6 | 0 | 2.5 ms | 4.16 ms | 871 ms | 270 | 86 |
+| uart, bytes with two fixed bits | 584 | 552 | 32 | 0 | 3.72 ms | 6.26 ms | 1,722 ms | 543 | 186 |
+| uart, bytes with two fixed bits, without rests | 376 | 228 | 148 | 0 | 2.24 ms | 4.14 ms | 1,564 ms | 224 | 89 |
+| all | 10,560 | 10,282 | 278 | 0 | 1.7 ms | 1.86 ms | 1,722 ms | 10,074 | 3,942 |
+
+| starts from | free wires | cases | right | no name | wrong |
+|---|---|---|---|---|---|
+| rest | still | 2,160 | 2,132 | 28 | 0 |
+| rest | noise | 2,160 | 2,103 | 57 | 0 |
+| rest | none | 960 | 947 | 13 | 0 |
+| mid traffic | still | 2,160 | 2,090 | 70 | 0 |
+| mid traffic | noise | 2,160 | 2,072 | 88 | 0 |
+| mid traffic | none | 960 | 938 | 22 | 0 |
+
+No name is wrong in this lottery. Our nine protocols alone have 8,563 right names of 8,640 and 77 missing ones, while other seeds of our first lottery gave adecd80 8,475 right names, 164 missing ones and 1 wrong one.
+
+Of all 278 missing names 148 belong to bytes with two fixed bits and no rest, which also fit upside down, and 145 have noise on free wires. Slow lines hold few bytes in 40 ms, so 31 of 35 spi cases without a name run at 100 kHz and 17 of 20 such i2c cases at 50 kHz.
+
+208 right names came with a word nobody sent or with traffic which stopped, 134 of these on spi at 5 MHz and 8 on swd at 10 MHz for [reasons given above](#made-traffic). 31 more are lines of text, where our chip begins inside a byte and tells odd words until bytes line up. Our judge accepts 8 such words, and five of six cases we traced on our C copy told 10 to 22, while a sixth came whole there.
+
+If more such cases follow, right names lie between 97.0 and 97.7 percent, missing names between 2.3 and 3.0 percent and wrong names below 0.04 percent, each with 95 percent confidence.
+
 ## Traffic of our own tests
 
 Tests of our library hold traffic of every other protocol we have a program for, so wires of each test go to uio0 to uio3 in a random order, again and again for 40 ms, and only our nine protocols should get a name.
@@ -532,3 +569,4 @@ Each table comes from one of these files, which name every recording, wire order
 | [others.csv](signals/others.csv) | traffic of our own tests by nine.s of round two | [52409451468](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52409451468) |
 | [others_third.csv](signals/others_third.csv) | traffic of our own tests by nine.s of round three | [52405404128](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52405404128) |
 | [fresh_played.csv](signals/fresh_played.csv) | recordings by strangers, played once by nine.s of round three | [52463446788](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52463446788) |
+| [second_lottery.csv](signals/second_lottery.csv) | made traffic from seeds of a second public lottery, played once by nine.s of round four | [52860180058](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52860180058) |
