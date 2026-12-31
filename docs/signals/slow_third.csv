@@ -1,0 +1,485 @@
+kind,rate,seed,start,verdict,ms,bytes,id,truth,answer
+dense,800,0,rest,right,0.433,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+dense,800,1,rest,right,0.446,,yes,swd swclk0 swdio1,swd swclk0 swdio1
+dense,800,2,rest,right,0.446,,yes,swd swclk1 swdio0,swd swclk1 swdio0
+dense,800,3,rest,right,0.481,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+dense,800,4,rest,right,0.478,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+dense,800,5,rest,right,0.504,,yes,swd swclk2 swdio3,swd swclk2 swdio3
+dense,800,6,rest,right,0.516,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+dense,800,7,rest,right,0.523,,yes,swd swclk0 swdio3,swd swclk0 swdio3
+dense,600,0,rest,right,0.504,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+dense,600,1,rest,right,0.516,,yes,swd swclk0 swdio1,swd swclk0 swdio1
+dense,600,2,rest,right,0.513,,yes,swd swclk1 swdio0,swd swclk1 swdio0
+dense,600,3,rest,right,0.558,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+dense,600,4,rest,right,0.548,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+dense,600,5,rest,right,0.58,,yes,swd swclk2 swdio3,swd swclk2 swdio3
+dense,600,6,rest,right,0.59,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+dense,600,7,rest,right,0.596,,yes,swd swclk0 swdio3,swd swclk0 swdio3
+dense,500,0,rest,right,0.564,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+dense,500,1,rest,right,0.577,,yes,swd swclk0 swdio1,swd swclk0 swdio1
+dense,500,2,rest,right,0.568,,yes,swd swclk1 swdio0,swd swclk1 swdio0
+dense,500,3,rest,right,0.619,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+dense,500,4,rest,right,0.606,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+dense,500,5,rest,right,6.299,,no,swd swclk2 swdio3,swd swclk2 swdio3
+dense,500,6,rest,right,6.683,,no,swd swclk2 swdio0,swd swclk2 swdio0
+dense,500,7,rest,right,6.344,,no,swd swclk0 swdio3,swd swclk0 swdio3
+dense,400,0,rest,right,5.598,,no,swd swclk2 swdio0,swd swclk2 swdio0
+dense,400,1,rest,right,5.444,,no,swd swclk0 swdio1,swd swclk0 swdio1
+dense,400,2,rest,right,5.48,,no,swd swclk1 swdio0,swd swclk1 swdio0
+dense,400,3,rest,right,5.739,,no,swd swclk2 swdio0,swd swclk2 swdio0
+dense,400,4,rest,right,5.448,,no,swd swclk3 swdio0,swd swclk3 swdio0
+dense,400,5,rest,right,5.928,,no,swd swclk2 swdio3,swd swclk2 swdio3
+dense,400,6,rest,right,5.64,,no,swd swclk2 swdio0,swd swclk2 swdio0
+dense,400,7,rest,right,5.316,,no,swd swclk0 swdio3,swd swclk0 swdio3
+dense,300,0,rest,right,5.188,,no,swd swclk2 swdio0,swd swclk2 swdio0
+dense,300,1,rest,right,5.288,,no,swd swclk0 swdio1,swd swclk0 swdio1
+dense,300,2,rest,right,5.192,,no,swd swclk1 swdio0,swd swclk1 swdio0
+dense,300,3,rest,undecided,40.0,,no,swd swclk2 swdio0,
+dense,300,4,rest,undecided,40.0,,no,swd swclk3 swdio0,
+dense,300,5,rest,right,5.336,,no,swd swclk2 swdio3,swd swclk2 swdio3
+dense,300,6,rest,right,5.256,,no,swd swclk2 swdio0,swd swclk2 swdio0
+dense,300,7,rest,right,5.313,,no,swd swclk0 swdio3,swd swclk0 swdio3
+dense,250,0,rest,right,1.176,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+dense,250,1,rest,right,1.172,,yes,swd swclk0 swdio1,swd swclk0 swdio1
+dense,250,2,rest,right,1.16,,yes,swd swclk1 swdio0,swd swclk1 swdio0
+dense,250,3,rest,right,1.169,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+dense,250,4,rest,right,1.16,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+dense,250,5,rest,right,1.16,,yes,swd swclk2 swdio3,swd swclk2 swdio3
+dense,250,6,rest,right,1.16,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+dense,250,7,rest,right,1.147,,yes,swd swclk0 swdio3,swd swclk0 swdio3
+dense,200,0,rest,right,10.468,,no,swd swclk2 swdio0,swd swclk2 swdio0
+dense,200,1,rest,right,8.862,,no,swd swclk0 swdio1,swd swclk0 swdio1
+dense,200,2,rest,right,10.552,,no,swd swclk1 swdio0,swd swclk1 swdio0
+dense,200,3,rest,right,8.718,,no,swd swclk2 swdio0,swd swclk2 swdio0
+dense,200,4,rest,right,9.108,,no,swd swclk3 swdio0,swd swclk3 swdio0
+dense,200,5,rest,right,9.064,,no,swd swclk2 swdio3,swd swclk2 swdio3
+dense,200,6,rest,right,10.228,,no,swd swclk2 swdio0,swd swclk2 swdio0
+dense,200,7,rest,right,9.006,,no,swd swclk0 swdio3,swd swclk0 swdio3
+jtag,4000,500,rest,right,0.222,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,4000,501,rest,right,0.264,,yes,jtag tdo2 tms3 tck0 tdi1,jtag tck0 tms3 tdo2 tdi1
+jtag,4000,502,rest,right,0.302,,yes,jtag tdo2 tms1 tck0 tdi3,jtag tck0 tms1 tdo2 tdi3
+jtag,4000,503,rest,undecided,40.0,,no,jtag tdo1 tms3 tck0 tdi2,
+jtag,4000,504,rest,right,0.081,,yes,jtag tdo3 tms2 tck1 tdi0,jtag tck1 tms2 tdo3 tdi0
+jtag,4000,505,rest,right,0.142,,yes,jtag tdo3 tms1 tck0 tdi2,jtag tck0 tms1 tdo3 tdi2
+jtag,4000,506,rest,right,0.18,,yes,jtag tdo1 tms3 tck0 tdi2,jtag tck0 tms3 tdo1 tdi2
+jtag,4000,507,rest,right,0.2,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,4000,508,rest,right,0.26,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,4000,509,rest,right,0.283,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,4000,510,rest,right,0.344,,yes,jtag tdo2 tms0 tck1 tdi3,jtag tck1 tms0 tdo2 tdi3
+jtag,4000,511,rest,right,0.1,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,4000,512,rest,right,0.142,,yes,jtag tdo3 tms1 tck0 tdi2,jtag tck0 tms1 tdo3 tdi2
+jtag,4000,513,rest,right,0.158,,yes,jtag tdo2 tms1 tck0 tdi3,jtag tck0 tms1 tdo2 tdi3
+jtag,4000,514,rest,right,0.222,,yes,jtag tdo3 tms0 tck1 tdi2,jtag tck1 tms0 tdo3 tdi2
+jtag,4000,515,rest,right,0.241,,yes,jtag tdo1 tms0 tck2 tdi3,jtag tck2 tms0 tdo1 tdi3
+jtag,4000,516,rest,right,0.283,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,4000,517,rest,undecided,40.0,,no,jtag tdo0 tms2 tck1 tdi3,
+jtag,4000,518,rest,right,0.1,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,4000,519,rest,right,0.12,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,4000,520,rest,right,0.18,,yes,jtag tdo0 tms2 tck3 tdi1,jtag tck3 tms2 tdo0 tdi1
+jtag,4000,521,rest,right,0.203,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,4000,522,rest,right,0.238,,yes,jtag tdo0 tms3 tck1 tdi2,jtag tck1 tms3 tdo0 tdi2
+jtag,4000,523,rest,right,0.302,,yes,jtag tdo3 tms2 tck1 tdi0,jtag tck1 tms2 tdo3 tdi0
+jtag,4000,524,rest,right,0.321,,yes,jtag tdo0 tms3 tck2 tdi1,jtag tck2 tms3 tdo0 tdi1
+jtag,4000,525,rest,right,0.1,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,4000,526,rest,right,0.123,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,4000,527,rest,right,0.184,,yes,jtag tdo0 tms3 tck2 tdi1,jtag tck2 tms3 tdo0 tdi1
+jtag,4000,528,rest,right,0.2,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,4000,529,rest,right,0.26,,yes,jtag tdo1 tms2 tck3 tdi0,jtag tck3 tms2 tdo1 tdi0
+jtag,4000,530,rest,right,0.283,,yes,jtag tdo3 tms1 tck0 tdi2,jtag tck0 tms1 tdo3 tdi2
+jtag,4000,531,rest,right,0.344,,yes,jtag tdo2 tms1 tck0 tdi3,jtag tck0 tms1 tdo2 tdi3
+jtag,4000,532,rest,right,0.1,,yes,jtag tdo0 tms1 tck3 tdi2,jtag tck3 tms1 tdo0 tdi2
+jtag,4000,533,rest,right,0.142,,yes,jtag tdo3 tms0 tck1 tdi2,jtag tck1 tms0 tdo3 tdi2
+jtag,4000,534,rest,right,0.18,,yes,jtag tdo1 tms0 tck3 tdi2,jtag tck3 tms0 tdo1 tdi2
+jtag,4000,535,rest,right,0.2,,yes,jtag tdo0 tms1 tck3 tdi2,jtag tck3 tms1 tdo0 tdi2
+jtag,4000,536,rest,right,0.264,,yes,jtag tdo1 tms2 tck3 tdi0,jtag tck3 tms2 tdo1 tdi0
+jtag,4000,537,rest,right,0.302,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,4000,538,rest,right,0.344,,yes,jtag tdo1 tms2 tck0 tdi3,jtag tck0 tms2 tdo1 tdi3
+jtag,4000,539,rest,right,0.078,,yes,jtag tdo0 tms3 tck1 tdi2,jtag tck1 tms3 tdo0 tdi2
+jtag,1000,500,rest,right,0.286,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,1000,501,rest,right,0.328,,yes,jtag tdo2 tms3 tck0 tdi1,jtag tck0 tms3 tdo2 tdi1
+jtag,1000,502,rest,right,0.366,,yes,jtag tdo2 tms1 tck0 tdi3,jtag tck0 tms1 tdo2 tdi3
+jtag,1000,503,rest,undecided,40.0,,no,jtag tdo1 tms3 tck0 tdi2,
+jtag,1000,504,rest,right,0.097,,yes,jtag tdo3 tms2 tck1 tdi0,jtag tck1 tms2 tdo3 tdi0
+jtag,1000,505,rest,right,0.206,,yes,jtag tdo3 tms1 tck0 tdi2,jtag tck0 tms1 tdo3 tdi2
+jtag,1000,506,rest,right,0.248,,yes,jtag tdo1 tms3 tck0 tdi2,jtag tck0 tms3 tdo1 tdi2
+jtag,1000,507,rest,right,0.219,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,1000,508,rest,right,0.328,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,1000,509,rest,right,0.299,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,1000,510,rest,right,0.408,,yes,jtag tdo2 tms0 tck1 tdi3,jtag tck1 tms0 tdo2 tdi3
+jtag,1000,511,rest,right,0.168,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,1000,512,rest,right,0.206,,yes,jtag tdo3 tms1 tck0 tdi2,jtag tck0 tms1 tdo3 tdi2
+jtag,1000,513,rest,right,0.177,,yes,jtag tdo2 tms1 tck0 tdi3,jtag tck0 tms1 tdo2 tdi3
+jtag,1000,514,rest,right,0.286,,yes,jtag tdo3 tms0 tck1 tdi2,jtag tck1 tms0 tdo3 tdi2
+jtag,1000,515,rest,right,0.257,,yes,jtag tdo1 tms0 tck2 tdi3,jtag tck2 tms0 tdo1 tdi3
+jtag,1000,516,rest,right,0.299,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,1000,517,rest,undecided,40.0,,no,jtag tdo0 tms2 tck1 tdi3,
+jtag,1000,518,rest,right,0.168,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,1000,519,rest,right,0.139,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,1000,520,rest,right,0.248,,yes,jtag tdo0 tms2 tck3 tdi1,jtag tck3 tms2 tdo0 tdi1
+jtag,1000,521,rest,right,0.219,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,1000,522,rest,right,0.257,,yes,jtag tdo0 tms3 tck1 tdi2,jtag tck1 tms3 tdo0 tdi2
+jtag,1000,523,rest,right,0.366,,yes,jtag tdo3 tms2 tck1 tdi0,jtag tck1 tms2 tdo3 tdi0
+jtag,1000,524,rest,right,0.337,,yes,jtag tdo0 tms3 tck2 tdi1,jtag tck2 tms3 tdo0 tdi1
+jtag,1000,525,rest,right,0.168,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,1000,526,rest,right,0.139,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,1000,527,rest,right,0.248,,yes,jtag tdo0 tms3 tck2 tdi1,jtag tck2 tms3 tdo0 tdi1
+jtag,1000,528,rest,right,0.219,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,1000,529,rest,right,0.328,,yes,jtag tdo1 tms2 tck3 tdi0,jtag tck3 tms2 tdo1 tdi0
+jtag,1000,530,rest,right,0.299,,yes,jtag tdo3 tms1 tck0 tdi2,jtag tck0 tms1 tdo3 tdi2
+jtag,1000,531,rest,right,0.408,,yes,jtag tdo2 tms1 tck0 tdi3,jtag tck0 tms1 tdo2 tdi3
+jtag,1000,532,rest,right,0.168,,yes,jtag tdo0 tms1 tck3 tdi2,jtag tck3 tms1 tdo0 tdi2
+jtag,1000,533,rest,right,0.206,,yes,jtag tdo3 tms0 tck1 tdi2,jtag tck1 tms0 tdo3 tdi2
+jtag,1000,534,rest,right,0.248,,yes,jtag tdo1 tms0 tck3 tdi2,jtag tck3 tms0 tdo1 tdi2
+jtag,1000,535,rest,right,0.219,,yes,jtag tdo0 tms1 tck3 tdi2,jtag tck3 tms1 tdo0 tdi2
+jtag,1000,536,rest,right,0.328,,yes,jtag tdo1 tms2 tck3 tdi0,jtag tck3 tms2 tdo1 tdi0
+jtag,1000,537,rest,right,0.366,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,1000,538,rest,right,0.408,,yes,jtag tdo1 tms2 tck0 tdi3,jtag tck0 tms2 tdo1 tdi3
+jtag,1000,539,rest,right,0.097,,yes,jtag tdo0 tms3 tck1 tdi2,jtag tck1 tms3 tdo0 tdi2
+jtag,500,500,rest,right,0.398,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,500,501,rest,right,0.44,,yes,jtag tdo2 tms3 tck0 tdi1,jtag tck0 tms3 tdo2 tdi1
+jtag,500,502,rest,right,0.478,,yes,jtag tdo2 tms1 tck0 tdi3,jtag tck0 tms1 tdo2 tdi3
+jtag,500,503,rest,undecided,40.0,,no,jtag tdo1 tms3 tck0 tdi2,
+jtag,500,504,rest,right,0.142,,yes,jtag tdo3 tms2 tck1 tdi0,jtag tck1 tms2 tdo3 tdi0
+jtag,500,505,rest,right,0.318,,yes,jtag tdo3 tms1 tck0 tdi2,jtag tck0 tms1 tdo3 tdi2
+jtag,500,506,rest,right,0.36,,yes,jtag tdo1 tms3 tck0 tdi2,jtag tck0 tms3 tdo1 tdi2
+jtag,500,507,rest,right,0.26,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,500,508,rest,right,0.44,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,500,509,rest,right,0.34,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,500,510,rest,right,0.52,,yes,jtag tdo2 tms0 tck1 tdi3,jtag tck1 tms0 tdo2 tdi3
+jtag,500,511,rest,right,0.28,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,500,512,rest,right,0.318,,yes,jtag tdo3 tms1 tck0 tdi2,jtag tck0 tms1 tdo3 tdi2
+jtag,500,513,rest,right,0.222,,yes,jtag tdo2 tms1 tck0 tdi3,jtag tck0 tms1 tdo2 tdi3
+jtag,500,514,rest,right,0.398,,yes,jtag tdo3 tms0 tck1 tdi2,jtag tck1 tms0 tdo3 tdi2
+jtag,500,515,rest,right,0.302,,yes,jtag tdo1 tms0 tck2 tdi3,jtag tck2 tms0 tdo1 tdi3
+jtag,500,516,rest,right,0.34,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,500,517,rest,undecided,40.0,,no,jtag tdo0 tms2 tck1 tdi3,
+jtag,500,518,rest,right,0.28,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,500,519,rest,right,0.18,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,500,520,rest,right,0.36,,yes,jtag tdo0 tms2 tck3 tdi1,jtag tck3 tms2 tdo0 tdi1
+jtag,500,521,rest,right,0.26,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,500,522,rest,right,0.302,,yes,jtag tdo0 tms3 tck1 tdi2,jtag tck1 tms3 tdo0 tdi2
+jtag,500,523,rest,right,0.478,,yes,jtag tdo3 tms2 tck1 tdi0,jtag tck1 tms2 tdo3 tdi0
+jtag,500,524,rest,right,0.382,,yes,jtag tdo0 tms3 tck2 tdi1,jtag tck2 tms3 tdo0 tdi1
+jtag,500,525,rest,right,0.28,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,500,526,rest,right,0.18,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,500,527,rest,right,0.36,,yes,jtag tdo0 tms3 tck2 tdi1,jtag tck2 tms3 tdo0 tdi1
+jtag,500,528,rest,right,0.26,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,500,529,rest,right,0.44,,yes,jtag tdo1 tms2 tck3 tdi0,jtag tck3 tms2 tdo1 tdi0
+jtag,500,530,rest,right,0.34,,yes,jtag tdo3 tms1 tck0 tdi2,jtag tck0 tms1 tdo3 tdi2
+jtag,500,531,rest,right,0.52,,yes,jtag tdo2 tms1 tck0 tdi3,jtag tck0 tms1 tdo2 tdi3
+jtag,500,532,rest,right,0.28,,yes,jtag tdo0 tms1 tck3 tdi2,jtag tck3 tms1 tdo0 tdi2
+jtag,500,533,rest,right,0.318,,yes,jtag tdo3 tms0 tck1 tdi2,jtag tck1 tms0 tdo3 tdi2
+jtag,500,534,rest,right,0.36,,yes,jtag tdo1 tms0 tck3 tdi2,jtag tck3 tms0 tdo1 tdi2
+jtag,500,535,rest,right,0.26,,yes,jtag tdo0 tms1 tck3 tdi2,jtag tck3 tms1 tdo0 tdi2
+jtag,500,536,rest,right,0.44,,yes,jtag tdo1 tms2 tck3 tdi0,jtag tck3 tms2 tdo1 tdi0
+jtag,500,537,rest,right,0.478,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,500,538,rest,right,0.52,,yes,jtag tdo1 tms2 tck0 tdi3,jtag tck0 tms2 tdo1 tdi3
+jtag,500,539,rest,right,0.142,,yes,jtag tdo0 tms3 tck1 tdi2,jtag tck1 tms3 tdo0 tdi2
+jtag,250,500,rest,right,1.051,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,250,501,rest,undecided,40.0,,no,jtag tdo2 tms3 tck0 tdi1,
+jtag,250,502,rest,right,1.166,,yes,jtag tdo2 tms1 tck0 tdi3,jtag tck0 tms1 tdo2 tdi3
+jtag,250,503,rest,undecided,40.0,,no,jtag tdo1 tms3 tck0 tdi2,
+jtag,250,504,rest,right,0.228,,yes,jtag tdo3 tms2 tck1 tdi0,jtag tck1 tms2 tdo3 tdi0
+jtag,250,505,rest,right,0.977,,yes,jtag tdo3 tms1 tck0 tdi2,jtag tck0 tms1 tdo3 tdi2
+jtag,250,506,rest,right,1.051,,yes,jtag tdo1 tms3 tck0 tdi2,jtag tck0 tms3 tdo1 tdi2
+jtag,250,507,rest,right,0.35,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,250,508,rest,right,1.153,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,250,509,rest,right,0.43,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,250,510,rest,right,1.14,,yes,jtag tdo2 tms0 tck1 tdi3,jtag tck1 tms0 tdo2 tdi3
+jtag,250,511,rest,right,0.993,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,250,512,rest,right,0.968,,yes,jtag tdo3 tms1 tck0 tdi2,jtag tck0 tms1 tdo3 tdi2
+jtag,250,513,rest,right,0.308,,yes,jtag tdo2 tms1 tck0 tdi3,jtag tck0 tms1 tdo2 tdi3
+jtag,250,514,rest,right,1.044,,yes,jtag tdo3 tms0 tck1 tdi2,jtag tck1 tms0 tdo3 tdi2
+jtag,250,515,rest,right,0.388,,yes,jtag tdo1 tms0 tck2 tdi3,jtag tck2 tms0 tdo1 tdi3
+jtag,250,516,rest,right,0.43,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,250,517,rest,undecided,40.0,,no,jtag tdo0 tms2 tck1 tdi3,
+jtag,250,518,rest,right,0.993,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,250,519,rest,right,0.27,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,250,520,rest,right,1.054,,yes,jtag tdo0 tms2 tck3 tdi1,jtag tck3 tms2 tdo0 tdi1
+jtag,250,521,rest,right,0.35,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,250,522,rest,right,0.388,,yes,jtag tdo0 tms3 tck1 tdi2,jtag tck1 tms3 tdo0 tdi2
+jtag,250,523,rest,right,1.153,,yes,jtag tdo3 tms2 tck1 tdi0,jtag tck1 tms2 tdo3 tdi0
+jtag,250,524,rest,right,0.468,,yes,jtag tdo0 tms3 tck2 tdi1,jtag tck2 tms3 tdo0 tdi1
+jtag,250,525,rest,right,0.993,,yes,jtag tdo2 tms0 tck3 tdi1,jtag tck3 tms0 tdo2 tdi1
+jtag,250,526,rest,right,0.27,,yes,jtag tdo0 tms1 tck2 tdi3,jtag tck2 tms1 tdo0 tdi3
+jtag,250,527,rest,right,1.06,,yes,jtag tdo0 tms3 tck2 tdi1,jtag tck2 tms3 tdo0 tdi1
+jtag,250,528,rest,right,0.35,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,250,529,rest,right,1.153,,yes,jtag tdo1 tms2 tck3 tdi0,jtag tck3 tms2 tdo1 tdi0
+jtag,250,530,rest,right,0.43,,yes,jtag tdo3 tms1 tck0 tdi2,jtag tck0 tms1 tdo3 tdi2
+jtag,250,531,rest,right,1.134,,yes,jtag tdo2 tms1 tck0 tdi3,jtag tck0 tms1 tdo2 tdi3
+jtag,250,532,rest,right,1.0,,yes,jtag tdo0 tms1 tck3 tdi2,jtag tck3 tms1 tdo0 tdi2
+jtag,250,533,rest,right,0.964,,yes,jtag tdo3 tms0 tck1 tdi2,jtag tck1 tms0 tdo3 tdi2
+jtag,250,534,rest,right,1.051,,yes,jtag tdo1 tms0 tck3 tdi2,jtag tck3 tms0 tdo1 tdi2
+jtag,250,535,rest,right,0.35,,yes,jtag tdo0 tms1 tck3 tdi2,jtag tck3 tms1 tdo0 tdi2
+jtag,250,536,rest,right,1.166,,yes,jtag tdo1 tms2 tck3 tdi0,jtag tck3 tms2 tdo1 tdi0
+jtag,250,537,rest,right,1.163,,yes,jtag tdo2 tms1 tck3 tdi0,jtag tck3 tms1 tdo2 tdi0
+jtag,250,538,rest,right,1.137,,yes,jtag tdo1 tms2 tck0 tdi3,jtag tck0 tms2 tdo1 tdi3
+jtag,250,539,rest,right,0.228,,yes,jtag tdo0 tms3 tck1 tdi2,jtag tck1 tms3 tdo0 tdi2
+swd,4000,500,rest,right,0.238,,yes,swd swclk1 swdio3,swd swclk1 swdio3
+swd,4000,501,rest,right,0.254,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,4000,502,rest,right,0.296,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,4000,503,rest,right,0.34,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,4000,504,rest,right,0.12,,yes,swd swclk1 swdio3,swd swclk1 swdio3
+swd,4000,505,rest,right,0.161,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,4000,506,rest,right,0.177,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,4000,507,rest,right,0.241,,yes,swd swclk0 swdio1,swd swclk0 swdio1
+swd,4000,508,rest,right,0.257,,yes,swd swclk1 swdio3,swd swclk1 swdio3
+swd,4000,509,rest,right,0.299,,yes,swd swclk1 swdio0,swd swclk1 swdio0
+swd,4000,510,rest,right,0.363,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,4000,511,rest,right,0.094,,yes,swd swclk2 swdio1,swd swclk2 swdio1
+swd,4000,512,rest,right,0.158,,yes,swd swclk2 swdio3,swd swclk2 swdio3
+swd,4000,513,rest,right,0.174,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,4000,514,rest,right,0.238,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,4000,515,rest,right,0.283,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,4000,516,rest,right,0.296,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,4000,517,rest,right,0.34,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,4000,518,rest,right,0.113,,yes,swd swclk1 swdio3,swd swclk1 swdio3
+swd,4000,519,rest,right,0.161,,yes,swd swclk0 swdio3,swd swclk0 swdio3
+swd,4000,520,rest,right,0.196,,yes,swd swclk0 swdio1,swd swclk0 swdio1
+swd,4000,521,rest,right,0.219,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,4000,522,rest,right,0.257,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,4000,523,rest,right,0.299,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,4000,524,rest,right,0.337,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,4000,525,rest,right,0.116,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,4000,526,rest,right,0.161,,yes,swd swclk0 swdio1,swd swclk0 swdio1
+swd,4000,527,rest,right,0.177,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,4000,528,rest,right,0.216,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,4000,529,rest,right,0.257,,yes,swd swclk1 swdio0,swd swclk1 swdio0
+swd,4000,530,rest,right,0.296,,yes,swd swclk2 swdio3,swd swclk2 swdio3
+swd,4000,531,rest,right,0.34,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,4000,532,rest,right,0.097,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,4000,533,rest,right,0.139,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,4000,534,rest,right,0.196,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,4000,535,rest,right,0.238,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,4000,536,rest,right,0.28,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,4000,537,rest,right,0.296,,yes,swd swclk0 swdio2,swd swclk0 swdio2
+swd,4000,538,rest,right,0.34,,yes,swd swclk0 swdio2,swd swclk0 swdio2
+swd,4000,539,rest,right,0.094,,yes,swd swclk2 swdio1,swd swclk2 swdio1
+swd,1000,500,rest,right,0.353,,yes,swd swclk1 swdio3,swd swclk1 swdio3
+swd,1000,501,rest,right,0.318,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,1000,502,rest,right,0.356,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,1000,503,rest,right,0.408,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,1000,504,rest,right,0.238,,yes,swd swclk1 swdio3,swd swclk1 swdio3
+swd,1000,505,rest,right,0.276,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,1000,506,rest,right,0.248,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,1000,507,rest,right,0.356,,yes,swd swclk0 swdio1,swd swclk0 swdio1
+swd,1000,508,rest,right,0.321,,yes,swd swclk1 swdio3,swd swclk1 swdio3
+swd,1000,509,rest,right,0.363,,yes,swd swclk1 swdio0,swd swclk1 swdio0
+swd,1000,510,rest,right,0.475,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,1000,511,rest,right,0.158,,yes,swd swclk2 swdio1,swd swclk2 swdio1
+swd,1000,512,rest,right,0.27,,yes,swd swclk2 swdio3,swd swclk2 swdio3
+swd,1000,513,rest,right,0.235,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,1000,514,rest,right,0.353,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,1000,515,rest,right,0.404,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,1000,516,rest,right,0.356,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,1000,517,rest,right,0.401,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,1000,518,rest,right,0.225,,yes,swd swclk1 swdio3,swd swclk1 swdio3
+swd,1000,519,rest,right,0.283,,yes,swd swclk0 swdio3,swd swclk0 swdio3
+swd,1000,520,rest,right,0.312,,yes,swd swclk0 swdio1,swd swclk0 swdio1
+swd,1000,521,rest,right,0.283,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,1000,522,rest,right,0.328,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,1000,523,rest,right,0.366,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,1000,524,rest,right,0.401,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,1000,525,rest,right,0.232,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,1000,526,rest,right,0.28,,yes,swd swclk0 swdio1,swd swclk0 swdio1
+swd,1000,527,rest,right,0.244,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,1000,528,rest,right,0.283,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,1000,529,rest,right,0.321,,yes,swd swclk1 swdio0,swd swclk1 swdio0
+swd,1000,530,rest,right,0.356,,yes,swd swclk2 swdio3,swd swclk2 swdio3
+swd,1000,531,rest,right,0.408,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,1000,532,rest,right,0.168,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,1000,533,rest,right,0.206,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,1000,534,rest,right,0.308,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,1000,535,rest,right,0.353,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,1000,536,rest,right,0.401,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,1000,537,rest,right,0.36,,yes,swd swclk0 swdio2,swd swclk0 swdio2
+swd,1000,538,rest,right,0.404,,yes,swd swclk0 swdio2,swd swclk0 swdio2
+swd,1000,539,rest,right,0.158,,yes,swd swclk2 swdio1,swd swclk2 swdio1
+swd,500,500,rest,undecided,40.0,,no,swd swclk1 swdio3,
+swd,500,501,rest,right,0.42,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,500,502,rest,right,0.459,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,500,503,rest,right,0.523,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,500,504,rest,right,0.417,,yes,swd swclk1 swdio3,swd swclk1 swdio3
+swd,500,505,rest,undecided,40.0,,no,swd swclk3 swdio2,
+swd,500,506,rest,right,0.356,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,500,507,rest,undecided,40.0,,no,swd swclk0 swdio1,
+swd,500,508,rest,right,0.43,,yes,swd swclk1 swdio3,swd swclk1 swdio3
+swd,500,509,rest,right,0.475,,yes,swd swclk1 swdio0,swd swclk1 swdio0
+swd,500,510,rest,undecided,40.0,,no,swd swclk3 swdio2,
+swd,500,511,rest,right,0.26,,yes,swd swclk2 swdio1,swd swclk2 swdio1
+swd,500,512,rest,undecided,40.0,,no,swd swclk2 swdio3,
+swd,500,513,rest,right,0.337,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,500,514,rest,undecided,40.0,,no,swd swclk3 swdio2,
+swd,500,515,rest,right,0.593,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,500,516,rest,right,0.459,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,500,517,rest,right,0.51,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,500,518,rest,right,0.392,,yes,swd swclk1 swdio3,swd swclk1 swdio3
+swd,500,519,rest,undecided,40.0,,no,swd swclk0 swdio3,
+swd,500,520,rest,right,0.491,,yes,swd swclk0 swdio1,swd swclk0 swdio1
+swd,500,521,rest,right,0.395,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,500,522,rest,right,0.436,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,500,523,rest,right,0.478,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,500,524,rest,right,0.507,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,500,525,rest,right,0.411,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,500,526,rest,undecided,40.0,,no,swd swclk0 swdio1,
+swd,500,527,rest,right,0.353,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,500,528,rest,right,0.392,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,500,529,rest,right,0.427,,yes,swd swclk1 swdio0,swd swclk1 swdio0
+swd,500,530,rest,right,0.456,,yes,swd swclk2 swdio3,swd swclk2 swdio3
+swd,500,531,rest,right,0.516,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,500,532,rest,right,0.276,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,500,533,rest,right,0.321,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,500,534,rest,right,0.481,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,500,535,rest,right,1.889,,no,swd swclk2 swdio0,swd swclk2 swdio0
+swd,500,536,rest,right,0.587,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,500,537,rest,right,0.462,,yes,swd swclk0 swdio2,swd swclk0 swdio2
+swd,500,538,rest,right,0.513,,yes,swd swclk0 swdio2,swd swclk0 swdio2
+swd,500,539,rest,right,0.264,,yes,swd swclk2 swdio1,swd swclk2 swdio1
+swd,250,500,rest,right,1.06,,yes,swd swclk1 swdio3,swd swclk1 swdio3
+swd,250,501,rest,right,1.153,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,250,502,rest,right,1.14,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,250,503,rest,right,1.128,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,250,504,rest,right,0.987,,yes,swd swclk1 swdio3,swd swclk1 swdio3
+swd,250,505,rest,right,0.98,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,250,506,rest,right,1.041,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,250,507,rest,right,1.064,,yes,swd swclk0 swdio1,swd swclk0 swdio1
+swd,250,508,rest,right,1.15,,yes,swd swclk1 swdio3,swd swclk1 swdio3
+swd,250,509,rest,right,1.14,,yes,swd swclk1 swdio0,swd swclk1 swdio0
+swd,250,510,rest,right,1.156,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,250,511,rest,right,0.964,,yes,swd swclk2 swdio1,swd swclk2 swdio1
+swd,250,512,rest,right,0.974,,yes,swd swclk2 swdio3,swd swclk2 swdio3
+swd,250,513,rest,right,1.044,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,250,514,rest,right,1.06,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,250,515,rest,right,1.179,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,250,516,rest,right,1.144,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,250,517,rest,right,1.128,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,250,518,rest,right,0.98,,yes,swd swclk1 swdio3,swd swclk1 swdio3
+swd,250,519,rest,undecided,40.0,,no,swd swclk0 swdio3,
+swd,250,520,rest,right,1.07,,yes,swd swclk0 swdio1,swd swclk0 swdio1
+swd,250,521,rest,right,1.035,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,250,522,rest,right,1.15,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,250,523,rest,right,1.14,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,250,524,rest,right,1.124,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,250,525,rest,right,0.984,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,250,526,rest,right,0.977,,yes,swd swclk0 swdio1,swd swclk0 swdio1
+swd,250,527,rest,right,1.044,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,250,528,rest,right,1.038,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,250,529,rest,right,1.15,,yes,swd swclk1 swdio0,swd swclk1 swdio0
+swd,250,530,rest,right,1.144,,yes,swd swclk2 swdio3,swd swclk2 swdio3
+swd,250,531,rest,right,1.124,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,250,532,rest,right,0.964,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,250,533,rest,right,0.952,,yes,swd swclk3 swdio2,swd swclk3 swdio2
+swd,250,534,rest,right,1.067,,yes,swd swclk1 swdio2,swd swclk1 swdio2
+swd,250,535,rest,right,1.06,,yes,swd swclk2 swdio0,swd swclk2 swdio0
+swd,250,536,rest,right,1.176,,yes,swd swclk3 swdio0,swd swclk3 swdio0
+swd,250,537,rest,right,1.14,,yes,swd swclk0 swdio2,swd swclk0 swdio2
+swd,250,538,rest,right,1.128,,yes,swd swclk0 swdio2,swd swclk0 swdio2
+swd,250,539,rest,right,0.964,,yes,swd swclk2 swdio1,swd swclk2 swdio1
+parts,4800,0,rest,right,450.872,28,,uart data0 4800,uart data0 4800
+parts,4800,1,mid traffic,right,182.296,14,,uart data0 4800,uart data0 4800
+parts,4800,2,rest,right,348.376,22,,uart data0 4800 turned,uart data0 4800 turned
+parts,4800,3,mid traffic,right,472.68,22,,uart data0 4800 turned,uart data0 4800 turned
+parts,4800,4,rest,right,34.292,14,,uart data0 4800,uart data0 4800
+parts,4800,5,mid traffic,right,182.724,14,,uart data0 4800,uart data0 4800
+parts,4800,6,rest,right,352.542,24,,uart data0 4800 turned,uart data0 4800 turned
+parts,4800,7,mid traffic,right,357.892,25,,uart data0 4800 turned,uart data0 4800 turned
+parts,4800,8,rest,right,34.404,14,,uart data0 4800,uart data0 4800
+parts,4800,9,mid traffic,right,88.872,14,,uart data0 4800,uart data0 4800
+parts,4800,10,rest,right,352.542,24,,uart data0 4800 turned,uart data0 4800 turned
+parts,4800,11,mid traffic,right,641.265,26,,uart data0 4800 turned,uart data0 4800 turned
+parts,2400,0,rest,right,46.238,10,,uart data0 2400,uart data0 2400
+parts,2400,1,mid traffic,right,300.747,12,,uart data0 2400,uart data0 2400
+parts,2400,2,rest,right,412.907,26,,uart data0 2400 turned,uart data0 2400 turned
+parts,2400,3,mid traffic,right,603.364,25,,uart data0 2400 turned,uart data0 2400 turned
+parts,2400,4,rest,right,2567.073,111,,uart data0 2400,uart data0 2400
+parts,2400,5,mid traffic,right,544.251,28,,uart data0 2400,uart data0 2400
+parts,2400,6,rest,right,396.238,22,,uart data0 2400 turned,uart data0 2400 turned
+parts,2400,7,mid traffic,right,607.732,23,,uart data0 2400 turned,uart data0 2400 turned
+parts,2400,8,rest,right,754.571,36,,uart data0 2400,uart data0 2400
+parts,2400,9,mid traffic,right,139.153,13,,uart data0 2400,uart data0 2400
+parts,2400,10,rest,right,1475.406,65,,uart data0 2400 turned,uart data0 2400 turned
+parts,2400,11,mid traffic,right,436.868,22,,uart data0 2400 turned,uart data0 2400 turned
+parts,1200,0,rest,right,20091.969,682,,uart data0 1200,uart data0 1200
+parts,1200,1,mid traffic,undecided,21000.0,672,,uart data0 1200,
+parts,1200,2,rest,right,941.969,40,,uart data0 1200 turned,uart data0 1200 turned
+parts,1200,3,mid traffic,right,1019.624,37,,uart data0 1200 turned,uart data0 1200 turned
+parts,1200,4,rest,right,3033.633,111,,uart data0 1200,uart data0 1200
+parts,1200,5,mid traffic,right,3322.315,111,,uart data0 1200,uart data0 1200
+parts,1200,6,rest,right,933.633,39,,uart data0 1200 turned,uart data0 1200 turned
+parts,1200,7,mid traffic,right,999.854,36,,uart data0 1200 turned,uart data0 1200 turned
+parts,1200,8,rest,wrong,909.467,37,,uart data0 1200,uart data0 1200 turned
+parts,1200,9,mid traffic,right,3263.326,111,,uart data0 1200,uart data0 1200
+parts,1200,10,rest,right,916.968,37,,uart data0 1200 turned,uart data0 1200 turned
+parts,1200,11,mid traffic,right,1076.942,41,,uart data0 1200 turned,uart data0 1200 turned
+steady,4800,0,rest,right,32.097,15,,uart data0 4800,uart data0 4800
+steady,4800,1,mid traffic,right,33.313,16,,uart data0 4800,uart data0 4800
+steady,4800,2,rest,right,240.04,114,,uart data0 4800 turned,uart data0 4800 turned
+steady,4800,3,mid traffic,right,245.784,117,,uart data0 4800 turned,uart data0 4800 turned
+steady,4800,4,rest,right,32.737,15,,uart data0 4800,uart data0 4800
+steady,4800,5,mid traffic,right,33.534,16,,uart data0 4800,uart data0 4800
+steady,4800,6,rest,right,233.79,111,,uart data0 4800 turned,uart data0 4800 turned
+steady,4800,7,mid traffic,right,238.99,114,,uart data0 4800 turned,uart data0 4800 turned
+steady,4800,8,rest,right,32.811,15,,uart data0 4800,uart data0 4800
+steady,4800,9,mid traffic,right,34.356,16,,uart data0 4800,uart data0 4800
+steady,4800,10,rest,right,237.956,113,,uart data0 4800 turned,uart data0 4800 turned
+steady,4800,11,mid traffic,right,235.224,112,,uart data0 4800 turned,uart data0 4800 turned
+steady,2400,0,rest,right,79.572,18,,uart data0 2400,uart data0 2400
+steady,2400,1,mid traffic,right,67.617,16,,uart data0 2400,uart data0 2400
+steady,2400,2,rest,right,254.571,60,,uart data0 2400 turned,uart data0 2400 turned
+steady,2400,3,mid traffic,right,283.428,68,,uart data0 2400 turned,uart data0 2400 turned
+steady,2400,4,rest,right,46.238,10,,uart data0 2400,uart data0 2400
+steady,2400,5,mid traffic,right,82.241,19,,uart data0 2400,uart data0 2400
+steady,2400,6,rest,right,275.406,65,,uart data0 2400 turned,uart data0 2400 turned
+steady,2400,7,mid traffic,right,265.092,63,,uart data0 2400 turned,uart data0 2400 turned
+steady,2400,8,rest,right,67.073,15,,uart data0 2400,uart data0 2400
+steady,2400,9,mid traffic,right,39.694,9,,uart data0 2400,uart data0 2400
+steady,2400,10,rest,right,258.737,61,,uart data0 2400 turned,uart data0 2400 turned
+steady,2400,11,mid traffic,right,264.088,63,,uart data0 2400 turned,uart data0 2400 turned
+steady,1200,0,rest,right,116.968,13,,uart data0 1200,uart data0 1200
+steady,1200,1,mid traffic,right,178.084,21,,uart data0 1200,uart data0 1200
+steady,1200,2,rest,right,316.968,37,,uart data0 1200 turned,uart data0 1200 turned
+steady,1200,3,mid traffic,right,313.643,37,,uart data0 1200 turned,uart data0 1200 turned
+steady,1200,4,rest,right,125.3,14,,uart data0 1200,uart data0 1200
+steady,1200,5,mid traffic,right,128.011,15,,uart data0 1200,uart data0 1200
+steady,1200,6,rest,right,341.969,40,,uart data0 1200 turned,uart data0 1200 turned
+steady,1200,7,mid traffic,right,307.918,36,,uart data0 1200 turned,uart data0 1200 turned
+steady,1200,8,rest,right,141.969,16,,uart data0 1200,uart data0 1200
+steady,1200,9,mid traffic,right,131.56,15,,uart data0 1200,uart data0 1200
+steady,1200,10,rest,right,300.302,35,,uart data0 1200 turned,uart data0 1200 turned
+steady,1200,11,mid traffic,right,323.185,38,,uart data0 1200 turned,uart data0 1200 turned
+text,4800,0,rest,right,32.907,15,,uart data0 4800,uart data0 4800
+text,4800,1,mid traffic,right,45.604,21,,uart data0 4800,uart data0 4800
+text,4800,2,rest,wrong,34.766,16,,uart data0 4800 turned,uart data0 4800
+text,4800,3,mid traffic,wrong,34.382,16,,uart data0 4800 turned,uart data0 4800
+text,4800,4,rest,right,34.961,16,,uart data0 4800,uart data0 4800
+text,4800,5,mid traffic,right,33.147,16,,uart data0 4800,uart data0 4800
+text,4800,6,rest,wrong,33.009,15,,uart data0 4800 turned,uart data0 4800
+text,4800,7,mid traffic,wrong,34.939,16,,uart data0 4800 turned,uart data0 4800
+text,4800,8,rest,right,54.625,25,,uart data0 4800,uart data0 4800
+text,4800,9,mid traffic,right,32.366,16,,uart data0 4800,uart data0 4800
+text,4800,10,rest,wrong,32.99,15,,uart data0 4800 turned,uart data0 4800
+text,4800,11,mid traffic,wrong,33.192,16,,uart data0 4800 turned,uart data0 4800
+text,2400,0,rest,right,92.072,21,,uart data0 2400,uart data0 2400
+text,2400,1,mid traffic,right,61.726,14,,uart data0 2400,uart data0 2400
+text,2400,2,rest,wrong,58.321,13,,uart data0 2400 turned,uart data0 2400
+text,2400,3,mid traffic,wrong,59.233,14,,uart data0 2400 turned,uart data0 2400
+text,2400,4,rest,right,54.571,12,,uart data0 2400,uart data0 2400
+text,2400,5,mid traffic,right,56.414,13,,uart data0 2400,uart data0 2400
+text,2400,6,rest,wrong,87.489,20,,uart data0 2400 turned,uart data0 2400
+text,2400,7,mid traffic,wrong,53.268,12,,uart data0 2400 turned,uart data0 2400
+text,2400,8,rest,right,54.571,12,,uart data0 2400,uart data0 2400
+text,2400,9,mid traffic,right,60.091,14,,uart data0 2400,uart data0 2400
+text,2400,10,rest,wrong,66.654,15,,uart data0 2400 turned,uart data0 2400
+text,2400,11,mid traffic,wrong,110.363,26,,uart data0 2400 turned,uart data0 2400
+text,1200,0,rest,right,191.969,22,,uart data0 1200,uart data0 1200
+text,1200,1,mid traffic,right,111.745,13,,uart data0 1200,uart data0 1200
+text,1200,2,rest,wrong,191.134,22,,uart data0 1200 turned,uart data0 1200
+text,1200,3,mid traffic,wrong,133.073,16,,uart data0 1200 turned,uart data0 1200
+text,1200,4,rest,right,108.635,12,,uart data0 1200,uart data0 1200
+text,1200,5,mid traffic,right,205.16,24,,uart data0 1200,uart data0 1200
+text,1200,6,rest,wrong,107.803,12,,uart data0 1200 turned,uart data0 1200
+text,1200,7,mid traffic,wrong,176.001,21,,uart data0 1200 turned,uart data0 1200
+text,1200,8,rest,right,141.969,16,,uart data0 1200,uart data0 1200
+text,1200,9,mid traffic,right,108.705,13,,uart data0 1200,uart data0 1200
+text,1200,10,rest,wrong,99.467,11,,uart data0 1200 turned,uart data0 1200
+text,1200,11,mid traffic,wrong,194.161,23,,uart data0 1200 turned,uart data0 1200
