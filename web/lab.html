@@ -224,8 +224,16 @@
         <output id="talk-time">0.000 ms</output>
         <span class="pair"><button type="button" class="quiet" data-by="2" disabled aria-label="Zoom out">−</button><button type="button" class="quiet" data-by="0.5" disabled aria-label="Zoom in">+</button></span>
       </div>
-      <div class="bar"><button type="button" class="quiet" id="talk-flip" disabled>Flip a bit</button><p id="talk-hint">Damage this wire where your cursor stands, and see who notices</p></div>
+      <div class="keys">
+        <div class="bar hinted"><button type="button" class="quiet" id="talk-flip" disabled>Flip a bit</button><p class="hint">Damage this wire at your cursor</p></div>
+        <div class="bar hinted"><button type="button" class="quiet" id="talk-learn" disabled>Learn by ear</button><p class="hint">Our chip only hears two strangers</p></div>
+      </div>
     </div>
+    <section class="panel" id="talk-learned" hidden>
+      <h2>Learned by ear</h2>
+      <pre tabindex="0" aria-label="Your language, as our chip heard this"></pre>
+      <div class="bar hinted"><button type="button" id="talk-own" disabled>Replace chip A</button><p class="hint">Our chip speaks these lines with chip B, which has yours</p></div>
+    </section>
     <ol id="talk-turns" aria-label="Messages"></ol>
     <details class="panel" id="talk-programs">
       <summary>Both programs</summary>

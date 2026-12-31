@@ -60,6 +60,8 @@ form.over { outline: 2px solid var(--gold); } /* a file is held above our page *
 
 .bar { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .bar button { height: var(--tall); padding-block: 0; }
+.keys { display: flex; flex-wrap: wrap; gap: 0 28px; }
+.hinted button { flex: none; white-space: nowrap; }
 .pair button { width: var(--tall); padding: 0; }
 output { font-variant-numeric: tabular-nums; min-width: 76px; text-align: right; }
 input[type="range"] { flex: 1; min-width: 0; height: var(--tall); margin: 0; background: none; appearance: none; cursor: pointer; }
@@ -137,7 +139,7 @@ th, td { padding: 2px 18px 2px 0; white-space: nowrap; }
 #talk-form .buttons button { flex: 1; }
 #talk-text textarea { height: auto; font-weight: 400; }
 #talk-lines { height: 160px; }
-#talk-hint { color: var(--dim); }
+.hint { color: var(--dim); }
 #talk-turns { list-style: none; padding: 0; }
 #talk-turns button { display: grid; grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr); gap: 0 12px; width: 100%; text-align: left; background: none; color: var(--silk); padding: 8px 10px; font-size: 15px; font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 #talk-turns button:hover { background: var(--field); }
@@ -149,7 +151,9 @@ th, td { padding: 2px 18px 2px 0; white-space: nowrap; }
 #talk-programs section { min-width: 0; }
 #talk-programs h2 { font-size: 15px; font-weight: 600; color: var(--gold); }
 #talk-programs section + section h2 { color: var(--silk); }
-#talk-programs pre { margin: 6px 0 0; padding: 10px 12px; max-height: 420px; overflow: auto; border-radius: 8px; background: var(--field); font: var(--mono); }
+#talk-learned h2 { font-size: 15px; font-weight: 600; }
+#talk-learned .bar { margin-top: 12px; }
+:is(#talk-programs, #talk-learned) pre { margin: 6px 0 0; padding: 10px 12px; max-height: 420px; overflow: auto; border-radius: 8px; background: var(--field); font: var(--mono); }
 
 @media (max-width: 1000px) {
   #programs, #invent { grid-template: "head" "form" "out" "text" / minmax(0, 1fr); }
@@ -165,7 +169,7 @@ th, td { padding: 2px 18px 2px 0; white-space: nowrap; }
   .buttons { flex: 1 1 100%; flex-wrap: wrap; }
   .buttons button { flex: 1; }
   #more { min-height: 2.8em; } /* its longest text has two lines here */
-  .bar { flex-wrap: wrap; }
+  .bar:not(.hinted) { flex-wrap: wrap; }
   .bar input { flex-basis: 100%; order: -1; }
   .bar .pair { margin-left: auto; }
   #log button { grid-template-columns: 82px minmax(0, 1fr); }

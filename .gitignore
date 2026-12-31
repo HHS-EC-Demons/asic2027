@@ -22,6 +22,7 @@ test/pins.csv
 __pycache__/
 board/build
 invented/obj/
+learn/obj/
 partners/obj/
 partners/cores/old_*.v
 partners/cores/sim_build/

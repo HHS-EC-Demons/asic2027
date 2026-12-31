@@ -21,7 +21,7 @@ env:
   PLAYWRIGHT: 1.66.1
   PACK: 52342790793 # pack run which our page takes chip and layout from
   LAB: 52798213803 # lab run which our page takes recordings of real devices from
-  FILM: 52662906624 # demo run which filmed our page
+  FILM: 52870983650 # demo run which filmed our page
 
 jobs:
   site:
@@ -80,7 +80,7 @@ jobs:
           node web/test/still.mjs || bad=1
           node web/test/scenes.mjs || bad=1
           # each publishing has addresses of its own, so no cache mixes old files with new ones
-          perl -pi -e 's/\b(?:(?:stage|core|map|pairs?|duo|(?:gate|grain|layout)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/(?:identify|nine|number)\.s|recordings\/\w+\.json|(?:chip-)?(?:wide|tall)\.webp|about-[\w-]+\.webp)(?=[") ])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
+          perl -pi -e 's/\b(?:(?:stage|core|map|pairs?|learned|duo|(?:gate|grain|layout|learn)?worker)\.js|(?:core|gates)\.wasm|die\.bin|programs\/(?:identify|nine|number|ear)\.s|recordings\/\w+\.json|(?:chip-)?(?:wide|tall)\.webp|about-[\w-]+\.webp)(?=[") ])/$&?v=$ENV{GITHUB_RUN_ID}/g' site/*.js site/*.html site/*/index.html
           exit ${bad:-0}
       - uses: actions/upload-artifact@v7
         if: always()
@@ -152,6 +152,13 @@ jobs:
           node web/test/duo.mjs 4 2 & b=$!
           node web/test/duo.mjs 4 3 & c=$!
           node web/test/duo.mjs 4 4
+          wait $a && wait $b && wait $c
+      - name: let our chip learn made up languages by ear, and then speak each one
+        run: |
+          node web/test/ear.mjs 0 240 & a=$!
+          node web/test/ear.mjs 1000 240 & b=$!
+          node web/test/ear.mjs 2000 240 & c=$!
+          node web/test/ear.mjs 3000 240
           wait $a && wait $b && wait $c
 
   publish:

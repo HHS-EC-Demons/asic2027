@@ -12,7 +12,7 @@ const save = (name, text) => {
 
 // core.js comes from emscripten, pack.yaml may bring another one later, stage.js holds three.js for a page that can draw,
 // map.js is for whoever opens our chip, pair.js for whoever makes up a protocol, duo.js and pairs.js for whoever lets two chips talk
-const LATE = ["stage.js", "map.js", "pair.js", "duo.js", "pairs.js"];
+const LATE = ["stage.js", "map.js", "pair.js", "learned.js", "duo.js", "pairs.js"];
 async function bundle(name) {
   const { outputFiles: [{ text }] } = await build({
     entryPoints: [`web/${name}`], bundle: true, write: false, format: "esm", target: "es2022", minify: true,
@@ -36,5 +36,5 @@ for (const name of ["about", "chip"]) mkdirSync(`site/${name}`, { recursive: tru
 save("icon.svg", read("icon.svg"));
 await Promise.all([
   page("index.html", "index.html"), page("lab.html", "lab.html"), page("inspect.html", "chip/index.html"), page("about.html", "about/index.html"),
-  ...[...LATE, "worker.js", "gateworker.js", "grainworker.js", "layoutworker.js"].map(async (name) => save(name, await bundle(name))),
+  ...[...LATE, "worker.js", "gateworker.js", "grainworker.js", "layoutworker.js", "learnworker.js"].map(async (name) => save(name, await bundle(name))),
 ]);

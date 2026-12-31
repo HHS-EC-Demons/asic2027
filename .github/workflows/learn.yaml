@@ -1,0 +1,91 @@
+name: learn
+
+# overhears protocols nobody planned and learns them, a change of learn/plan starts this
+#   learn/plan holds how many parts, how many run side by side, then what learn/run.py gets
+on:
+  push:
+    branches: [learn]
+    paths:
+      - learn/plan
+
+jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      what: ${{ steps.read.outputs.what }}
+      count: ${{ steps.read.outputs.count }}
+      side: ${{ steps.read.outputs.side }}
+      parts: ${{ steps.read.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        run: |
+          read count side what < learn/plan
+          echo "what=$what" >> $GITHUB_OUTPUT
+          echo "count=$count" >> $GITHUB_OUTPUT
+          echo "side=$side" >> $GITHUB_OUTPUT
+          echo "parts=[$(seq -s, 1 $count)]" >> $GITHUB_OUTPUT
+
+  build:
+    needs: plan
+    if: startsWith(needs.plan.outputs.what, 'play')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: learn/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench
+          path: learn/obj/bench
+
+  run:
+    needs: [plan, build]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ fromJSON(needs.plan.outputs.side) }}
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+      - if: startsWith(needs.plan.outputs.what, 'play')
+        uses: actions/download-artifact@v8
+        with:
+          name: bench
+          path: learn/obj
+      - run: |
+          chmod +x learn/obj/bench || true
+          python3 -u learn/run.py ${{ needs.plan.outputs.what }} --part ${{ matrix.part }}/${{ needs.plan.outputs.count }} --out part${{ matrix.part }}.json
+          python3 learn/run.py table part${{ matrix.part }}.json | tee part${{ matrix.part }}.md
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: part${{ matrix.part }}
+          path: part*.*
+
+  table:
+    needs: run
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part*
+          merge-multiple: true
+      - run: |
+          cat part*.json > results.json
+          python3 learn/run.py table results.json --csv results.csv > table.md
+          head -c 60000 table.md >> $GITHUB_STEP_SUMMARY
+          cat table.md
+      - uses: actions/upload-artifact@v7
+        with:
+          name: results
+          path: |
+            results.*
+            table.md

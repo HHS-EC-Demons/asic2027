@@ -1,0 +1,114 @@
+name: pupil
+
+# compares our learner for a browser with learn/learn.py, a change of .github/pupil.plan starts this
+#   each line of this plan holds what web/test/learn.mjs gets, kind and seed of recordings, how many, and how many parts
+#   with cover as a seed, parts also keep which lines of our learner ran
+on:
+  push:
+    branches: [pupil]
+    paths:
+      - .github/pupil.plan
+
+env:
+  PLAYWRIGHT: 1.66.1
+
+jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      parts: ${{ steps.read.outputs.parts }}
+      chip: ${{ steps.read.outputs.chip }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        run: |
+          cat .github/pupil.plan
+          echo "parts=[$(awk '{for (i = 1; i <= $4; i++) printf "%s\"%s %s %s %d/%d\"", n++ ? "," : "", $1, $2, $3, i, $4}' .github/pupil.plan)]" >> $GITHUB_OUTPUT
+          echo "chip=$(grep -c ^chip .github/pupil.plan)" >> $GITHUB_OUTPUT
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.chip != '0'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: learn/build.sh
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bench
+          path: learn/obj/bench
+
+  compare:
+    needs: [plan, build]
+    if: ${{ !failure() && !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - if: startsWith(matrix.part, 'chip')
+        uses: actions/download-artifact@v8
+        with:
+          name: bench
+          path: learn/obj
+      - run: |
+          chmod +x learn/obj/bench || true
+          python3 --version && node --version
+          node web/test/learn.mjs ${{ matrix.part }}
+        env:
+          NODE_V8_COVERAGE: ${{ contains(matrix.part, 'cover') && 'cover' || '' }}
+      - if: ${{ !cancelled() }}
+        run: mkdir -p out && cp part.json out/part${{ strategy.job-index }}.json && (cp -r differ out/; cp -r cover out/) || true
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: part${{ strategy.job-index }}
+          path: out
+
+  table:
+    needs: compare
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part*
+          merge-multiple: true
+      - run: |
+          node web/test/learn.mjs table part*.json > table.md || bad=1
+          tee -a $GITHUB_STEP_SUMMARY < table.md
+          exit ${bad:-0}
+
+  browsers:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: browsers-${{ env.PLAYWRIGHT }}-${{ runner.os }}
+      - name: ask our learner in three browsers
+        run: |
+          npm install --no-save --no-package-lock --silent playwright@$PLAYWRIGHT esbuild@0.28.2
+          npx playwright install --with-deps chromium firefox webkit > /dev/null
+          seq 100000 100047 | python3 -B web/test/learn.py pupil paper > said.txt
+          node web/test/learnweb.mjs said.txt | tee -a $GITHUB_STEP_SUMMARY
+          exit ${PIPESTATUS[0]}

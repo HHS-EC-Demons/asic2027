@@ -70,6 +70,21 @@ for (const [size, width, height] of [["wide", 1440, 900], ["phone", 390, 844]]) 
   await write(["wires data clock", "code clock first", "rate 600000 1%", "rest high", "send red:8 green:8", "gap 12", ""]);
   await says("no answer wanted", WORKS);
 
+  // our chip only listens to two strangers, and a program from learned lines alone takes a place of one of them
+  await page.goto(`${home}programs/nine.s`);
+  await page.goto(`${lab}#view=invent&learn=1&seed=7`);
+  await says("a learned language", "Our chip learned your language by listening");
+  const lines = (await page.textContent("#talk-learned pre")).split("\n");
+  if (!lines.includes("wires   data") || !lines.some((line) => line.startsWith("check   crc 8 poly 0x2f"))) fault(`our chip learned ${lines.join(", ")}`);
+  await shoot(page, `invent-heard-${size}`);
+  await page.click("#talk-own");
+  await says("a replaced chip", /^Our chip replaced chip A, and all [3-6] messages came through$/);
+  if ((await page.textContent("#talk-learned pre")).split("\n").length !== lines.length) fault("learned lines are gone");
+  await shoot(page, `invent-learned-${size}`);
+  await page.click("#talk-run");
+  await says("both chips with true lines", WORKS);
+  if (await page.isVisible("#talk-learned")) fault("learned lines stay beside a new run");
+
   // keys walk through messages, a link brings all back, and a run stops when told
   await page.focus("#talk-lines");
   for (const key of ["PageDown", "PageDown", "PageUp", "+", "-", "ArrowLeft"]) await page.keyboard.press(key);

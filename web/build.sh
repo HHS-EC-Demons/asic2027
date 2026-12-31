@@ -33,4 +33,5 @@ cp $saira/LICENSE site/fonts/
 cp programs/*.s site/programs/
 for plan in eight_a eight_b; do python3 tools/join.py programs/$plan.txt site/programs/$plan.s; done
 (cd site/programs && ls ./*.s) | sed 's/^\.\/\(.*\)$/\1/' | jq -R . | jq -s . > site/programs/list.json
+cp learn/ear.s site/programs/                 # no entry in our list, since only our learning view runs this one
 ls -l site
