@@ -74,7 +74,7 @@ def main():
             if mine:
                 tell(f"{name} {what}", len(mine), *ends(mine))
     for name in ("others", "others_third", "others_third_again", "others_fourth"):
-        for group in dict.fromkeys(r["group"] for r in rows(name + ".csv") if r["group"] != "no traffic"):
+        for group in dict.fromkeys(r["group"] for r in rows(name + ".csv") if r["group"] not in ("no traffic", "left out")):
             mine = [r for r in rows(name + ".csv") if r["group"] == group]
             given = [r["answer"].split()[0] == r["want"] for r in mine if r["answer"]]
             tell(f"{name} {group}", len({r["case"].split()[0] for r in mine}), len(mine), sum(given), len(given) - sum(given), len(mine) - len(given))
