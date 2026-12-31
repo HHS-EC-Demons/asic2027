@@ -208,6 +208,7 @@ hear:   spawn keep
 listen: idle                    # a copy with a wrong guess still hears
         mov h, quiet
         mode limit
+        mov p, 4                # from one bit into next, past an edge between bits
         mov q, 18
         do 2 now { rise: }      # edges go on, so a station still sends
         pin net0, low
@@ -217,7 +218,6 @@ listen: idle                    # a copy with a wrong guess still hears
 quiet:  pin net0, high          # no rise for 300 ns
         mov h, listen
         mode
-        mov p, 4                # from one bit into next, past an edge between bits
         mov q, 6                # no edge for this long ends a frame
         do 1 { now: }
         do 1 { rise: }
