@@ -562,10 +562,10 @@ start:  do 1 { q: is0 ; p: is0 }
         beq x, 5, byte
         and x, z
         beq x, 0, byte          # no bit stands alone, so a slower rate fits too
-        ld x, [my+2]
+        ld x, [my+8]
         xor x, z
         beq x, 0, byte          # a steady wave gives one byte again and again
-        st z, [my+2]
+        st z, [my+8]            # which held a mode, and each mode has a bit no such byte has
         add y, 2
         bset z, 0, odd
         or y, 1                 # text upside down has odd bytes only, and so has a clock
