@@ -2,8 +2,10 @@
 """our chip hears two strangers speak an unknown language on a board, and then takes each side of this language itself
 
 learn/tracks.py knows each true language, and our player makes levels of both strangers from there. our chip records these with
-learn/ear.s, and this host reads its words over our serial line. learn/learn.py, a process of its own, gets these words and nothing
-else, and writes a description. our compiler makes two programs from these lines alone, and our chip plays both against our player
+learn/ear.s, and this host reads its words over our serial line. a talk which is too fast for this line plays again and again, while
+our chip records it with board/window.s and stops a little later each time. learn/learn.py, a process of its own, gets words of our tape
+and nothing else, and writes a description. our compiler makes two programs from these lines alone, and our chip plays both against our
+player
 """
 
 import base64
@@ -39,13 +41,15 @@ LOOK = 64               # words after which our host knows whether this line is 
 SLOW = 2000             # clocks of a shortest level, from here on silence may last longer than our tape counts, so our host marks time
 AWAY = 15               # levels of ui0 to ui3, which nobody moves, a look there and back marks time
 BACK = 5                # clocks such a look takes at most
+TICK = 50000            # clocks between two looks away in board/window.s
+LEAD = 2430             # clocks from a start of our player until board/window.s begins to count
+KNOWN = 24              # words of an earlier recording which our host reads once more
 TRIES = 5               # times a part plays until all its words arrive
 LEARNERS = 3            # processes which learn while our board plays on
 LIMIT = 300             # seconds a learner may take, as in learn/run.py
 TORN = 20               # times our serial line may lose a byte
 OUT = 28                # first of four pins which end inside our fpga and show what our chip drives
-HOST = {"byte": BYTE + 1, "cycle": CYCLE, "ahead": AHEAD, "chunk": CHUNK, "full": FULL - 1}         # for strangers, who rest if need be
-LONG = "each message has more level changes than our tape holds, at a pace our serial line can not follow"
+HOST = {"byte": BYTE + 1, "cycle": CYCLE, "ahead": AHEAD, "chunk": CHUNK, "full": FULL - 1, "slow": SLOW}
 
 
 class Broken(Exception):
@@ -164,34 +168,34 @@ def cleaned(words):
     return out
 
 
-def lines(parts):
-    """lines for our learner, from words of each part and numbers of changes at which a new line begins, as if our tape was full"""
-    out = [[]]
-    for words, cuts in parts:
-        n, i, cuts = 0, 1, set(cuts)
-        if len(out[-1]) < 2:
-            out[-1] = words[:1]
-        was = words[0]
-        while i < len(words):
-            some = words[i:i + 2]
-            if len(some) > 1 and some[0] >> 12 == AWAY and some[1] >> 12 == was >> 12 and (some[1] & 0xFFF) < BACK:
-                out[-1] += some             # our own look away
-                i += 2
-                continue
-            if n in cuts:
-                out.append([])
-            out[-1].append(some[0])
-            was, n, i = some[0], n + 1, i + 1
-    return [" ".join(f"{w:04x}" for w in row + row[-1:]) for row in out if len(row) > 2]
-
-
-def moved(words):
-    """how many level changes these words hold"""
-    n, i = 0, 1
+def split(words):
+    """words of each level change behind a first word, together with our own looks away right before it"""
+    out, some, i = [], [], 1
     while i < len(words):
-        away = i + 1 < len(words) and words[i] >> 12 == AWAY and words[i + 1] >> 12 == words[i - 1] >> 12 and (words[i + 1] & 0xFFF) < BACK
-        n, i = n + (not away), i + 1 + away
-    return n
+        if i + 1 < len(words) and words[i] >> 12 == AWAY and words[i + 1] >> 12 == words[i - 1] >> 12 and (words[i + 1] & 0xFFF) < BACK:
+            some, i = some + words[i:i + 2], i + 2
+        else:
+            out.append(some + words[i:i + 1])
+            some, i = [], i + 1
+    return out
+
+
+def joined(talk, words, first, count):
+    """a talk so far, as a first word and then words of each change, with one more part, which begins with changes we have already"""
+    some = split(words)
+    if len(some) != count:
+        raise Torn(f"our tape has {len(some)} of {count} level changes")
+    talk = talk or [words[:1]]
+    known = talk[1 + first:]
+    for a, b in list(zip(known, some))[1:]:                     # a first one counts from where this part began
+        if a[-1] >> 12 != b[-1] >> 12 or len(a) == len(b) == 1 and a != b:
+            raise Torn("two parts differ where both have same changes")
+    return talk + some[len(known):]
+
+
+def line_of(talk):
+    """a line for our learner, which never reads a last word"""
+    return " ".join(f"{w:04x}" for some in talk + talk[-1:] for w in some)
 
 
 # ---- our board ----
@@ -240,35 +244,69 @@ class Ears:
     def code(self, words):
         self.b.send([0x10, 0, 0], [h for w in words for h in (w & 0xFFFF, w >> 16)])
 
+    def asked(self, some):
+        """commands which wait in our bridge behind some which only take time, so all distances in clocks are as in any other run"""
+        some = [(b"V", 12)] * (sum(len(c) for c, _ in some) // 12 + 2) + some
+        size = sum(n for _, n in some)
+        self.port.write(b"".join(c for c, _ in some))
+        got = self.port.read(size, self.port.wait)
+        if len(got) < size:
+            raise line.Lost(f"our bridge gave {len(got)} of {size} bytes")
+
     # ---- our chip listens ----
     def hear(self, reels):
-        """lines our chip recorded of a whole talk"""
-        b, pairs, out = self.b, None, []
+        """a whole talk as our chip recorded it, in one line"""
+        b, slow, talk = self.b, None, []
         b.reset()
         for i in range(4):
             b.hear(f"uio{i}", f"play{i}")
         b.hear("ui0", "high")
-        self.code(self.ear)
+        self.code(self.ear.code)
         for reel in reels:
             self.load(bytes.fromhex(reel["play"]))
             for _ in range(TRIES):
                 try:
-                    words = self.part(reel["clocks"], bool(pairs), pairs is None)
-                    if pairs:
-                        words = cleaned(words)
-                    if moved(words) != reel["changes"]:
-                        raise Torn(f"our tape has {moved(words)} of {reel['changes']} changes")
+                    look, pairs = slow is None, bool(slow)
+                    words = self.again(reel["stops"], pairs, look) if reel["stops"] else self.part(reel["clocks"], pairs, look)
+                    talk = joined(talk, cleaned(words) if pairs else words, reel["first"], reel["changes"])
                     break
                 except Slow:
-                    pairs = True
+                    slow = True
                 except Torn as e:
                     self.lost += 1
                     self.log("this part plays once more,", e)
             else:
                 raise Broken(f"words got lost {TRIES} times")
-            pairs = bool(pairs)
-            out.append((words, reel["cuts"]))
-        return lines(out)
+            slow = bool(slow)
+        return [line_of(talk)]
+
+    def again(self, stops, pairs, look):
+        """all words of a part which comes faster than our serial line takes these
+
+        our player says this part again for each stop. our tape then holds 511 words, some of which we know already and which have to agree"""
+        b, words = self.b, []
+        for stop in stops:
+            ticks, more = divmod(stop - LEAD, TICK)
+            self.asked([(b"X", 1), framed(0x40, *halves([ticks, more, int(pairs)])), (b"G", 1), framed(0x60, *halves([self.ear.starts["window"]]))])
+            self.port.sleep(stop / (b.khz * 1000))
+            now = b.status()
+            if now["alive"]:
+                raise Torn("our tape stopped too late")
+            end = len(words) + (now["tape"] - 1 - len(words) & 511)         # here lies a word which tells that our tape stopped
+            low = max(0, len(words) - KNOWN, end + 1 - FULL)
+            if low > len(words):
+                raise Torn("our tape has a hole")
+            at, n = low & 511, end - low
+            got = b.read(0x200 + at, min(n, 512 - at)) + (b.read(0x200, at + n - 512) if at + n > 512 else [])
+            if None in got:
+                raise line.Lost("our chip gave no word of its tape")
+            if got[:len(words) - low] != words[low:]:
+                raise Torn("two recordings of same changes differ")
+            words += got[len(words) - low:]
+            if look and shortest(words) >= SLOW:
+                raise Slow
+            look = False
+        return words
 
     def part(self, clocks, pairs, look):
         """all words of our tape while our player goes through one part
@@ -370,12 +408,7 @@ class Ears:
         some += [wait, go, start] if q["free"] else [start, wait, go]
         if q["gives"]:
             some.append(framed(0x40, *halves(q["gives"])))
-        some = [wait] * (sum(len(c) for c, _ in some) // 12 + 2) + some
-        size = sum(n for _, n in some)
-        port.write(b"".join(c for c, _ in some))
-        got = port.read(size, port.wait)
-        if len(got) < size:
-            raise line.Lost(f"our bridge gave {len(got)} of {size} bytes")
+        self.asked(some)
         port.sleep(q["clocks"] / (b.khz * 1000))
         seen = [(t, v & 0x1FF) for t, v in b.recorded()]
         words = [] if q["dry"] else b.drain(1, q["count"], 4 * port.gap) + b.pull(1, 1)
@@ -422,9 +455,6 @@ class Play:
                     n = ahead.popleft()
                     try:
                         talk = self.strangers.take()
-                        if not talk["reels"]:
-                            self.keep(Row(n, "gave up", "", "", "", 0, 0, 0, "", 0, LONG), None)
-                            continue
                         words = self.ears.safe(lambda: self.ears.hear(talk["reels"]))
                     except Broken as e:
                         self.keep(Row(n, "broken", "", "", "", 0, 0, 0, "", 0, str(e)), None)
@@ -454,7 +484,7 @@ class Play:
         said = [broken or why, *(f"{role}, {why}" for role, why in sides.items() if why), *(f"{k} stopped, {v}" for k, v in talk["stopped"].items())]
         told = {role: "" if role not in sides else "wrong" if sides[role] else "right" for role in ROLES}
         digest = hashlib.sha256("\n".join(words).encode()).hexdigest()[:16]
-        return Row(n, verdict, told["controller"], told["device"], control, talk["exchanges"], talk["changes"],
+        return Row(n, verdict, told["controller"], told["device"], control, talk["exchanges"], sum(r["changes"] for r in talk["reels"]),
                    sum(len(row.split()) for row in words), digest,
                    round(time.monotonic() - begin, 1), "; ".join(t for t in said if t)), (talk, words, learned)
 
@@ -506,4 +536,5 @@ def compared(rows, text):
 
 
 def program(asset):
-    return asm.assemble(asset("learn/ear.s").decode(), "ear").code
+    """both programs which listen, learn/ear.s comes first"""
+    return asm.assemble("".join(f".program {name}\n{asset(path).decode()}\n" for name, path in (("ear", "learn/ear.s"), ("window", "window.s"))))
