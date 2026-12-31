@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-"""how soon nine.s names traffic which gives it little to go by, slow uarts and slow debug ports
+"""how soon nine.s names traffic which gives it little to go by, slow uarts, slow debug ports and a sensor beside two low wires
 
 python3 signals/slow.py --kinds steady,text,parts --count 12 --out slow.csv
 python3 signals/slow.py --kinds jtag,swd --count 40 --program programs/nine.s
 python3 signals/slow.py --kinds dense --count 8
+python3 signals/slow.py --kinds sensor --count 200
 python3 signals/slow.py --table slow*.csv
 """
 
@@ -27,8 +28,11 @@ import replay
 import traffic
 
 KINDS = {"steady": "random bytes without a rest", "text": "lines of text without a rest", "parts": "14 random bytes, then 0.3 s of rest",
-         "jtag": "one jtag session, then silence", "swd": "one swd session, then silence", "dense": "swd without a pause"}
-RATES = {"jtag": [4000, 1000, 500, 250], "swd": [4000, 1000, 500, 250], "dense": [800, 600, 500, 400, 300, 250, 200]}     # kHz
+         "jtag": "one jtag session, then silence", "swd": "one swd session, then silence", "dense": "swd without a pause",
+         "sensor": "i2c reads of register 0 beside two low wires"}
+RATES = {"jtag": [4000, 1000, 500, 250], "swd": [4000, 1000, 500, 250], "dense": [800, 600, 500, 400, 300, 250, 200],
+         "sensor": [400, 100, 50]}      # kHz
+SINGLE = [0x10, 0x20, 0x40]      # addresses with a single 1
 BAUDS = [4800, 2400, 1200]
 MOST = 21                   # s until a uart counts as one without a name
 PART, REST = 14, .3         # bytes in a row, and s behind these
@@ -93,6 +97,20 @@ def port(kind, khz, seed, ms=40):
     return at, end, cases.truth(plain, where, how)[0], [ident & 0xFFFF, ident >> 16]
 
 
+def sensor(kind, khz, seed, ms=40):
+    """a master sets register 0 of a sensor once and reads two bytes again and again, while both free wires stay low"""
+    r = random.Random(f"{kind}{khz}{seed}")
+    to = r.choice(SINGLE) << 1
+    reads = [[(to | 1, 0), (r.randrange(256), 0), (r.randrange(256), 1)] for _ in range(int(ms * khz / 27) + 1)]
+    w, _ = traffic.i2c(r, khz, [[(to, 0), (0, 0)], *reads])
+    where = dict(zip(traffic.KINDS["i2c"], r.sample(range(4), 2)))
+    wave = traffic.Wires()
+    wave.log, wave.t = [(0.0, w.log[0][1])] + [(1e5 + t, change) for t, change in w.log], ms * 1e6
+    at, end, _ = cases.levels(wave, where, r, 0, 0)
+    low = 15 & ~sum(1 << i for i in where.values())
+    return [(k, v & ~low) for k, v in at if k < end], end, cases.truth("i2c", where, {})[0], []
+
+
 def begun(args, sent, at, end, count):
     """first words with a clock each, where our simulator stops"""
     with tempfile.TemporaryDirectory() as tmp:
@@ -117,16 +135,16 @@ def begun(args, sent, at, end, count):
 
 def one(job):
     args, kind, rate, seed = job
-    debug = kind in RATES
-    at, end, truth, more = (port if debug else uart)(kind, rate, seed)
+    debug = kind in ("jtag", "swd", "dense")
+    at, end, truth, more = (port if debug else sensor if kind == "sensor" else uart)(kind, rate, seed)
     reader = readers.READERS["nine"]
     words = begun(args, replay.frames(reader, args.program), at, end, 2 + debug * (2 if kind == "jtag" else 3))
     answer, _ = reader.read([w for _, w in words])
     took = words[1][0] if answer else end
     verdict = "undecided" if not answer else "right" if readers.same(truth, answer) else "wrong"
-    return {"kind": kind, "rate": rate, "seed": seed, "start": "mid traffic" if seed % 2 and not debug else "rest",
+    return {"kind": kind, "rate": rate, "seed": seed, "start": "mid traffic" if seed % 2 and kind not in RATES else "rest",
             "verdict": verdict, "ms": round(took / replay.CLK * 1e3, 3),
-            "bytes": "" if debug else sum(t < took for t in more),
+            "bytes": "" if kind in RATES else sum(t < took for t in more),
             "id": ["no", "yes"][verdict == "right" and [w for _, w in words[-2:]] == more] if debug else "",
             "truth": readers.told([truth]), "answer": readers.told([answer]) if answer else ""}
 
@@ -143,7 +161,7 @@ def table(rows):
         lines.append([KINDS[kind], f"{rate:,} {'kHz' if kind in RATES else 'baud'}", n["right"], n["undecided"], n["wrong"],
                       *([f"{f(ms):,.3g} ms" for f in (statistics.median, max)] if ms else ["", ""]),
                       *([f"{f(sent):.0f}" for f in (statistics.median, max)] if sent else ["", ""]),
-                      sum(r["id"] == "yes" for r in rs) if kind in RATES else ""])
+                      sum(r["id"] == "yes" for r in rs) if rs[0]["id"] else ""])
     replay.grid(["traffic", "rate", "right", "no name", "wrong", "middle time", "longest time", "middle bytes", "most bytes", "first id told"], lines)
 
 
