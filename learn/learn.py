@@ -841,7 +841,10 @@ def checked(roles, talk, found, way, asks, says, pairs):
 
 def sheet_count(sheet):
     """name of a field which tells how many words follow"""
-    return next(f.times[0] for f in sheet.send + sheet.reply if f.times and f.times[0])
+    for f in sheet.send + sheet.reply:
+        if f.times and f.times[0]:
+            return f.times[0]
+    raise Unknown("no field tells how long a frame is")
 
 
 def learn(lines):
