@@ -16,6 +16,12 @@ on:
       most:
         description: how many tasks run at once
         default: '8'
+      parts:
+        description: which of eight parts get saved
+        default: '[1, 2, 3, 4, 5, 6, 7, 8]'
+      run:
+        description: an older run whose saved levels play as well, or nothing
+        default: ''
 
 concurrency:
   group: others-${{ github.ref }}
@@ -56,7 +62,7 @@ jobs:
       fail-fast: false
       max-parallel: ${{ fromJSON(inputs.most || '8') }}
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8]
+        part: ${{ fromJSON(inputs.parts || '[1, 2, 3, 4, 5, 6, 7, 8]') }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -101,6 +107,14 @@ jobs:
           pattern: pads-*
           merge-multiple: true
           path: pads
+      - if: inputs.run != ''
+        uses: actions/download-artifact@v8
+        with:
+          pattern: pads-*
+          merge-multiple: true
+          path: pads
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
       - run: sudo apt-get update && sudo apt-get install -y python3-numpy
       - env:
           PROGRAM: ${{ matrix.program }}
