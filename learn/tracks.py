@@ -638,3 +638,64 @@ def serve():
         except Exception as e:
             a = {"broken": f"{type(e).__name__}, {e}"}
         print(json.dumps(a), flush=True)
+
+
+# ---- tries without a chip ----
+def on_paper(parts, beat):
+    """lines as our tape and our host make these, with a pair of words every so many clocks on a slow line"""
+    out = []
+    for part in parts:
+        words, since, now, due = [part.level << 12], 0, part.level, beat or 1 << 60
+
+        def put(t, v):
+            nonlocal since
+            dt = min(t - since, 131071)
+            words.append(v << 12 | (dt if dt < 2048 else 2048 | dt >> 6))
+            since = t
+
+        for t, v in part.moves + [(part.clocks, None)]:
+            while due + 3 < t:
+                if due > since:
+                    put(due, talk.AWAY)
+                    put(due + 3, now)
+                due += beat
+            if v is not None:
+                put(t, v)
+                now = v
+        out.append((words, part.cuts))
+    return ears.lines(out)
+
+
+def tried(what):
+    """number, verdict and reason of one language, as learn/run.py gives these"""
+    seed, i = what
+    r = run.drawn(seed, i)
+    side = strangers(r["text"], f"{seed}/{i}")
+    parts = reels(side, ears.HOST)
+    r.update(scale=side.scale, stopped=limits(r["text"]))
+    try:
+        r["learned"], r["why"] = run.learner(on_paper(parts, 95000 if side.unit >= ears.SLOW else 0)) if parts else (None, ears.LONG)
+        if r["learned"]:
+            run.on_paper(r)
+    except run.Broken as e:
+        r["broken"] = str(e)
+    return i, run.verdict(r), r["broken"] or r["why"] or r["sides"] or r["stopped"]
+
+
+def paper(seed, some):
+    """a verdict for each language, and how many have each"""
+    count = dict.fromkeys(run.ORDER, 0)
+    with multiprocessing.Pool(int(os.environ.get("JOBS", os.cpu_count()))) as pool:
+        for i, what, why in pool.imap(tried, [(seed, i) for i in some]):
+            count[what] += 1
+            if what != "learned":
+                print(i, what, why, flush=True)
+    print(", ".join(f"{n} {what}" for what, n in count.items()), flush=True)
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "serve":
+        serve()
+    else:
+        first, step = map(int, (sys.argv[4] if len(sys.argv) > 4 else "1/1").split("/"))
+        paper(sys.argv[2], range(first - 1, int(sys.argv[3]), step))
