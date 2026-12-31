@@ -175,3 +175,77 @@ def reels(side, host):
         cut.append((level, QUIET, both + [(both[-1][0] + 300, rest)], both[-1][0] + 300, len(both)))
     more, _ = placed(cut, quiet, host)
     return more if sum(len(part.cuts) for part in more) > close else out
+
+
+# ---- an exam ----
+class Track:
+    """levels our player puts on four wires, with frames of a true description whose edges stray a little"""
+
+    def __init__(self, sheet, plays):
+        """plays are wires which our player moves, and another one tells where this track begins"""
+        s = self.s = sheet
+        self.edges, self.rest, self.bit, self.unit = [], int(s.rest), CLK / s.rate, unit(s)
+        self.idle = [1 if s.code == "clock" and w != "clock" else self.rest for w in s.wires] + [1] * (4 - len(s.wires))
+        if s.select:
+            self.idle[s.wires.index("select")] = int(not s.select[0])
+        self.mark = next(i for i in (3, 2, 1, 0) if i not in plays)
+        self.idle[self.mark] = 0
+        self.drive(EARLY - 1, self.mark, 1)
+
+    def drive(self, at, wire, level):
+        self.edges.append((at, wire, int(level)))
+
+    def echo(self, moves, wire, at=0):
+        """our chip hears its own frames on a shared wire, as clocks and levels which our recorder had"""
+        for t, level in moves:
+            self.drive(at + t - 1, wire, level)
+
+    def frame(self, at, wire, row, scale, rnd):
+        """one frame, gives when it ends"""
+        now, step = self.rest, self.unit * scale
+        for level, units in shapes(self.s, row) + [(self.rest, 0)]:
+            if level != now:
+                now = level
+                self.drive(at + 0.1 * step * rnd.uniform(-1, 1), wire, now)
+            at += units * step
+        return at
+
+    def clocked(self, at, row, more, scale, rnd):
+        """a request bit by bit, and clocks for so many bits of an answer, gives all edges of its clock"""
+        s, n = self.s, len(row)
+        data, clock, early = s.wires.index("data"), s.wires.index("clock"), s.kind == "first"
+        whole = n + (s.after[0] + more if more else 0)
+        t = self.bit * scale
+        h = t / 2
+        if not s.select:
+            at += t
+        edge = [at + i * h + 0.1 * h * rnd.uniform(-1, 1) for i in range(2 * whole)]
+        for i in range(whole):
+            shift = edge[2 * i] if not early else edge[2 * i - 1] if i else at - h / 2
+            if i < n:
+                self.drive(shift + 0.1 * t * rnd.random(), data, row[i] == "1")
+            elif i == n and "back" not in s.wires:
+                self.drive(shift + 0.1 * t * rnd.random(), data, 1)
+            self.drive(edge[2 * i], clock, 1 - self.rest)
+            self.drive(edge[2 * i + 1], clock, self.rest)
+        return edge
+
+    def shifted(self, edges, wire, row, ahead, rnd):
+        """an answer bit by bit behind edges of our chip's clock, whose first `ahead` bits are a request and a pause"""
+        early, t = self.s.kind == "first", self.bit
+        for i, b in enumerate(row):
+            self.drive(edges[2 * (ahead + i) - early] + (0.02 + 0.08 * rnd.random()) * t, wire, b == "1")
+        self.drive(edges[2 * (ahead + len(row)) - 1 - early] + 0.25 * t, wire, 1)
+
+    def roll(self, clocks):
+        level, spans = list(self.idle), [(0, self.start())]
+        for at, wire, v in sorted(self.edges, key=lambda e: e[0]):
+            level[wire] = v
+            word = sum(v << i for i, v in enumerate(level))
+            if word != spans[-1][1]:
+                spans.append((int(at) + 1, word))
+        spans = spread(spans)
+        return rolled(spans, max(int(clocks), spans[-1][0] + 2))
+
+    def start(self):
+        return sum(v << i for i, v in enumerate(self.idle))
