@@ -77,6 +77,8 @@ class Nine:
         if not 1 <= number <= 9:
             return Answer(f"name {number}", {}), traffic
         kind = Nine.kinds[number - 1]
+        if kind in ("uart", "can") and at & 31 >= len(Nine.places):
+            return Answer(f"{kind} at no rate", {}), traffic
         fields = [at >> 10 & 31, at >> 5 & 31, at & 31]
         wires = {role: w - 20 for role, w in zip(Nine.roles[kind], fields) if role}
         if kind == "jtag":
