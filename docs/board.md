@@ -467,6 +467,29 @@ Our languages of practice come from a seed of ours, so with `--draw` this check 
 
 `learn` passes if at least 90 of 100 played languages count as learned, if none is broken, and if each changed copy of learned lines fails. Afterwards simulation plays each of these languages from this same file, and we publish each one whose verdict differs, with a reason where we find one.
 
+#### Result of this draw
+
+Our chip learned 946 of these 1,000 languages on three real boards and then spoke each of them on both sides. Our rule still counts this check as failed, since our learner ended with an error on one language and none may break.
+
+| Start, UTC | Languages | Learned | One side | Gave up | Wrong | Broken | Stopped | Changed copies noticed | Raw log |
+|---|---|---|---|---|---|---|---|---|---|
+| December 31, 2026, 16:02 | 421 | 394 | 3 | 2 | 0 | 0 | 22 | 394 of 394 | [160211](bench/bench_acorn_20261231_160211.log) |
+| December 31, 2026, 16:33 | 395 | 374 | 4 | 0 | 2 | 0 | 15 | 374 of 374 | [163354](bench/bench_acorn_20261231_163354.log) |
+| December 31, 2026, 17:05 | 184 | 178 | 0 | 0 | 0 | 1 | 5 | 178 of 178 | [170549](bench/bench_acorn_20261231_170549.log) |
+| all | 1,000 | 946 | 7 | 2 | 2 | 1 | 42 | 946 of 946 | |
+
+Our chip heard 92,430 exchanges with 16,050,191 level changes for this. For 42 languages our compiler has no program even with true lines, and our logs hold a reason for each, for example a next bit which is due sooner than a program can write it. Our learner missed 12 more. On paper, where our learner gets each talk without any chip, all 1,000 verdicts are the same as on our boards ([run 53007386127](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53007386127)).
+
+| Languages | What went wrong |
+|---|---|
+| 893, broken | our learner tried a wrong guess where messages have two lengths and no field tells which, and ended with an error in place of a next guess. This is [repaired](https://github.com/HHS-EC-Demons/asic2027/commit/0cdf2df9), and it now learns this language from this same recording, but our count above stays |
+| 87 and 275, gave up | no rule found for bits of an answer |
+| 232, 575, 649 and 678, one side | a clock runs on between request and answer while a wire rests, and our learner put this border 2 to 4 bits off |
+| 129 and 401, one side, and 780, wrong | each message is always the same, so little tells one reading from another. An answer lost its first two bits, a UART was read as another line code, and two wires were swapped |
+| 676, one side, and 548, wrong | one line code was read as another one close to it |
+
+Both strangers and our chip sit in one FPGA here, so no pad, cable or other chip had a part, and languages come from [`draw.py`](../invented/draw.py), which we wrote.
+
 ## Runs on hardware
 
 Run 1 used one Acorn CLE-215+ beside a Raspberry Pi 5 at fpgas.online, runs 2 and 3 used another one, runs 4 and 6 a third one and runs 5 and 7 a fourth one. All had a same bitstream of [run 52345069648](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52345069648) and rules fixed before.

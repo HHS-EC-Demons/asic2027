@@ -4,6 +4,7 @@
 
 usage tracks.py serve                       a line of json for each question of board/ears.py
       tracks.py paper seed count [part/parts]     how many languages our learner gets from such talks, without any chip
+      tracks.py paper again               languages of learn/again.txt, which our learner has to get
 this process alone knows a true language, and our learner is another one which gets words of our tape and nothing else
 """
 
@@ -673,9 +674,20 @@ def paper(seed, some):
     print(", ".join(f"{n} {what}" for what, n in count.items()), flush=True)
 
 
+def again(name):
+    """languages which our learner once missed by a fault of its own, each line has a seed and a number"""
+    with open(name) as f:
+        missed = [(*what, v, why) for what in (line.split() for line in f) if what for _, v, why in [tried((what[0], int(what[1])))] if v != "learned"]
+    for seed, i, v, why in missed:
+        print(seed, i, v, why)
+    sys.exit(bool(missed))
+
+
 if __name__ == "__main__":
     if sys.argv[1] == "serve":
         serve()
+    elif sys.argv[2] == "again":
+        again(os.path.join(os.path.dirname(os.path.abspath(__file__)), "again.txt"))
     else:
         first, step = map(int, (sys.argv[4] if len(sys.argv) > 4 else "1/1").split("/"))
         paper(sys.argv[2], range(first - 1, int(sys.argv[3]), step))

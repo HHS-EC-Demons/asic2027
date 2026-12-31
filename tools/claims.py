@@ -7,7 +7,7 @@ python3 tools/claims.py docs/claims.csv flash    # only lines which hold this wo
 
 A line names a file, a text in this file, a run, its tasks and how to read their logs. A number from
 a run has to be in this text, rounded to as many digits as our text shows. In place of a run a line may
-name a raw log beside our docs, and this one has no tasks.
+name raw logs beside our docs with spaces between, and these have no tasks.
   find    groups of a pattern, from each log line it matches
   sum     groups of a pattern, added up over all log lines
   count   log lines which match a pattern
@@ -41,7 +41,7 @@ def tasks(run):
 
 def lines(claim, folder):
     if not claim["run"].isdigit():
-        return (folder / claim["run"]).read_text().splitlines()
+        return [x for name in claim["run"].split() for x in (folder / name).read_text().splitlines()]
     mine = [t for t in tasks(claim["run"]) if re.search(claim["tasks"], t["name"])]
     return [x.split(" ", 1)[-1] for t in mine for x in ask(f"jobs/{t['id']}/logs").splitlines()]    # after its time
 
