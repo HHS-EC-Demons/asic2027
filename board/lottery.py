@@ -24,7 +24,7 @@ FIRST = 12921                   # clocks of silence, in which our chip starts 19
 PULL, SLOT = 15119, 3 * 601     # clocks until a first word is out, and from each to a next one
 MORE = 6000                     # a case goes on for so many clocks after its name in simulation
 TAIL = 78000                    # and words count for so many clocks after its last level
-AFRESH = [140, 141, 142]        # data words which nine.s changes
+AFRESH = [115, 116, 117]        # data words which nine.s changes
 INSIDE = 28, 29, 30, 31         # pins which end inside an fpga with few real ones
 # new levels of both real pins, so each pin falls and rises alone, with its neighbour and against it
 STEPS = [(0, 1), (0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1), (1, 0), (0, 1), (1, 1)]

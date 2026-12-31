@@ -227,7 +227,7 @@ class Run:
         """all we can know about a wrong answer goes into our raw log"""
         b = self.b
         self.log("miss, words", got, "and", b.drain(1, 64), "status", {k: hex(v or 0) for k, v in b.status().items()})
-        self.log("miss, data words from 128", b.read(128, 16))
+        self.log("miss, data words from 112", b.read(112, 16))
         self.log("miss, tape", *[f"{w or 0:04x}" for w in b.read(0x200, self.few(512, 32))])
         self.log("miss, clocks and levels", trace(b.recorded(self.few(4096, 64))))
 
@@ -1104,7 +1104,7 @@ def names(r):
 
 
 # half times of nine.s for a keyboard, and rates which its table gets at 30 mhz
-KEYS = [("mov p, 3300", "mov p, 1650"), ("mov q, 3600", "mov q, 1800"), ("claim x >= 117", "claim x >= 58")]
+KEYS = [("mov p, 3300", "mov p, 1650"), ("mov q, 3600", "mov q, 1800"), ("claim x set 15", "claim x set 14")]
 HALF = {5: 38400, 11: 100000, 13: 83333, 16: 31250}
 
 
