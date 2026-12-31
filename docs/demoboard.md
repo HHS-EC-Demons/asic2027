@@ -61,4 +61,20 @@ demoboard/fpga/build.sh                               # makes a design file, nee
 python3 demoboard/pack.py small                       # puts nine checks into one file
 ```
 
-[`back.py`](../demoboard/fpga/back.py) reads a circuit back from this finished design file. Our source with 2 threads and this circuit both pass nine checks behind MicroPython and Tiny Tapeout's library, [run 52634719014](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52634719014). `names` and `digits` need more threads. No real demo board has run it yet.
+[`back.py`](../demoboard/fpga/back.py) reads a circuit back from this finished design file. Our source with 2 threads and this circuit both pass nine checks behind MicroPython and Tiny Tapeout's library, [run 52634719014](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52634719014). `names` and `digits` need more threads.
+
+On December 31, 2026, 23:41 UTC, this same design file, sha256 `51a988f75e30fc23a42e8034dc9a93e826387cc1e7b62b018d4aae78e4656a84`, went to [a real demo board](https://tinytapeout.fpgas.online/board/fpga-4/) which fpgas.online lends for free. All nine checks passed at a first try, and here is [our raw log](bench/small_20261231_234146.log).
+
+| Check | On a real demo board |
+|---|---|
+| `port` | 100 of 100 |
+| `memory` | 0 of 2,559 words wrong |
+| `pins` | 23 of 23 looks |
+| `slots` | 2 of 2 threads, twice |
+| `race` | 7 of 7 |
+| `stops` | 12 of 12 |
+| `sums` | 60 of 60 numbers |
+| `talk` | 16 of 16 |
+| `pairs` | 8 of 8 |
+
+So a real RP2350 with MicroPython and Tiny Tapeout's library starts our chip, loads programs and hears right answers over a real demo board. This says nothing about 60 MHz or about 14 threads.
