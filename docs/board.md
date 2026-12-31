@@ -478,7 +478,7 @@ Our chip learned 946 of these 1,000 languages on three real boards and then spok
 | December 31, 2026, 17:05 | 184 | 178 | 0 | 0 | 0 | 1 | 5 | 178 of 178 | [170549](bench/bench_acorn_20261231_170549.log) |
 | all | 1,000 | 946 | 7 | 2 | 2 | 1 | 42 | 946 of 946 | |
 
-Our chip heard 92,430 exchanges with 16,050,191 level changes for this. For 42 languages our compiler has no program even with true lines, and our logs hold a reason for each, for example a next bit which is due sooner than a program can write it. Our learner missed 12 more, and on paper, without any chip, each of these 12 fails with this same verdict.
+Our chip heard 92,430 exchanges with 16,050,191 level changes for this. For 42 languages our compiler has no program even with true lines, and our logs hold a reason for each, for example a next bit which is due sooner than a program can write it. Our learner missed 12 more. On paper, where our learner gets each talk without any chip, all 1,000 verdicts are the same as on our boards ([run 53007386127](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53007386127)).
 
 | Languages | What went wrong |
 |---|---|

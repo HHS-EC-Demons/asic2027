@@ -499,3 +499,7 @@ benchmarks.md,| jtag target | 2.5 MHz | 0.5 MHz |,52903719527,^table$,find,^\| j
 benchmarks.md,| jtag host | 20 MHz | 20 MHz |,52903719527,^table$,find,^\| jtag host \| (20) MHz,
 assembler.md,"none of 4,658 bursts in 617 programs",52924944076,\(test,sum,"^PACE \d+ programs, (\d+) bursts, ",
 assembler.md,"none of 4,658 bursts in 617 programs",52924944076,\(test,sum,"^PACE (\d+) programs, \d+ bursts, ",
+board.md,"Our chip learned 946 of these 1,000 languages on three real boards",bench/bench_acorn_20261231_160211.log bench/bench_acorn_20261231_163354.log bench/bench_acorn_20261231_170549.log,,count,\] number \d+ verdict learned controller right device right control noticed ,
+board.md,"Our chip learned 946 of these 1,000 languages on three real boards",bench/bench_acorn_20261231_160211.log bench/bench_acorn_20261231_163354.log bench/bench_acorn_20261231_170549.log,,count,\] number \d+ verdict ,
+board.md,"Our chip heard 92,430 exchanges with 16,050,191 level changes",bench/bench_acorn_20261231_160211.log bench/bench_acorn_20261231_163354.log bench/bench_acorn_20261231_170549.log,,sum,"\[learn\] result .* noticed, ([\d,]+) exchanges and ([\d,]+) level changes heard",
+board.md,For 42 languages our compiler has no program even with true lines,bench/bench_acorn_20261231_160211.log bench/bench_acorn_20261231_163354.log bench/bench_acorn_20261231_170549.log,,count,\] number \d+ verdict stopped ,
