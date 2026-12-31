@@ -145,7 +145,7 @@ python3 bench_basys3.pyz --find
 | `linux-knob` | Linux driver `rotary-encoder` counts turns which `encoder` plays | not simulated | turns 10 of 10 |
 | `lottery` | `nine` gives same answers as in simulation for [thousands of hidden devices](#hidden-devices-on-a-real-fpga) | 27 of 27 answers equal | 8,625 of 8,640 answers equal, 7,708 right, 929 without a name, 3 wrong, 1,501 a minute, pins 01/01, 15 of 15 different ones where both real pins move at once |
 | `lottery-inside` | same devices with all four wires inside this FPGA, where no pad adds a delay | in simulation 27 of 27 equal | 8,640 of 8,640 answers equal, 7,769 right, 870 without a name, 1 wrong, 1,524 a minute, pins 11/11 |
-| `pair` | two of our chips inside one FPGA speak [1,000 protocols of a lottery](#two-of-our-chips-in-one-fpga) with each other | needs another bitstream | needs another bitstream |
+| `pair` | two of our chips inside one FPGA speak [1,000 protocols of a lottery](#two-of-our-chips-in-one-fpga) with each other | needs another bitstream | needs another bitstream, and [951 of 1,000](#result-of-two-chips-on-a-real-board) new ones work there |
 | `learn` | our chip hears two strangers speak [languages of a public lottery](#languages-our-chip-learns-by-ear), a program writes each down, and our chip then takes both sides | not played yet | not played yet |
 
 A check without its part is skipped. So `phy` needs an Arty, `ps2` a Basys 3, `usb` one of both, `i2c`, `eeprom`, `capture`, `swd` and all checks with a name from `linux-` a Raspberry Pi on our wires, and `spi`, `flash-copy`, `jtag` and `listen` an Arty at ps1.
@@ -387,6 +387,37 @@ These four counts make 1,000, only first verdicts count, and levels have a count
 
 Afterwards simulation plays this draw from the same file, and we publish each protocol whose verdict, levels or programs differ between hardware and simulation, with a reason where we find one.
 
+### Result of two chips on a real board
+
+Two of our chips spoke 951 of these 1,000 protocols with each other on a real FPGA at a first try, 49 stopped at a limit of our compiler and none was wrong. This was our only run of this draw, on December 31, 2026, 23:40 UTC, and here is [our raw log](bench/bench_pair_20261231_234038.log).
+
+| Code | Drawn | Works | Stopped | Wrong | Exchanges | Words | Levels right |
+|---|---|---|---|---|---|---|---|
+| clocked | 288 | 272 | 16 | 0 | 1,088 | 8,747 | 272 |
+| async characters | 154 | 152 | 2 | 0 | 608 | 5,942 | 152 |
+| pulse width or distance | 171 | 166 | 5 | 0 | 664 | 5,566 | 166 |
+| Manchester | 117 | 111 | 6 | 0 | 444 | 3,727 | 111 |
+| plain levels | 116 | 108 | 8 | 0 | 432 | 3,376 | 108 |
+| biphase | 95 | 88 | 7 | 0 | 352 | 2,548 | 88 |
+| flips | 59 | 54 | 5 | 0 | 216 | 1,795 | 54 |
+| all | 1,000 | 951 | 49 | 0 | 3,804 | 31,701 | 951 |
+
+Our old 1,000 came first, and 947 worked, 53 stopped, none was wrong and each verdict was as foretold.
+
+| | Old draw | New draw |
+|---|---|---|
+| wires which both chips drove apart | 0 | 0 |
+| damaged messages | 658 | 646 |
+| of these noticed | 595 | 562 |
+| did no harm | 56 | 83 |
+| gave a wrong word | 7 | 1 |
+| right next exchanges | 658 | 646 |
+| planted mistakes which `frames.py` noticed | 1,894 of 1,894 | 1,900 of 1,902 |
+
+All 8 wrong words come from a device which stayed silent, where our controller read a low wire as an answer of 0s with a right check, a limit [named above](#two-of-our-chips-in-one-fpga). Both unnoticed mistakes sit in protocol 403, which only ever sends a 7 in three bits. Its check begins with eight 1s, so three 1s never bring its polynomial into play, and a copy with another polynomial reads equal bits.
+
+Why 49 protocols stopped is a matter of speed, since our compiler found a bit, a level or an answer too short for our 60 MHz.
+
 ## Languages our chip learns by ear
 
 `learn` does on a real FPGA what [learn.md](learn.md) does in simulation. Two strangers speak a language which a public lottery drew, our chip only listens, a program on a Raspberry Pi writes this language down in about ten lines, and with programs made from these lines alone our chip then takes either side.
@@ -543,5 +574,4 @@ A next run has to answer these points.
 | Point | Checks |
 |---|---|
 | a serial line without pauses is not read upside down | `nine` |
-| two of our chips speak drawn protocols with each other | `pair` |
 | an Arty or a Basys 3 works as well, with an Ethernet part, a USB cable, a keyboard, SPI of a Raspberry Pi and OpenOCD | `phy`, `usb`, `ps2`, `spi`, `flash-copy`, `jtag`, `listen`, `swd` |
