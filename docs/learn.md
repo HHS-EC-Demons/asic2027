@@ -4,7 +4,7 @@ Two strangers talk on up to four wires in a language from [our public lottery](i
 
 ## Result
 
-[Our only run](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52865032039) of this draw ended on December 31, 2026, 04:24 UTC. Our chip learned 945 of 1,000 protocols, our compiler stops for 45 and 10 were missed, and [learn35291212.csv](learn35291212.csv) has a line for each. No part ran twice, and all three numbers lie within [what we expected](#what-we-expect).
+[Our only run](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52865032039) of this draw ended on December 31, 2026, 04:24 UTC. Our chip learned 945 of 1,000 protocols, our compiler stops for 45, 10 were missed and none was broken, and [learn35291212.csv](learn35291212.csv) has a line for each. No part ran twice, and 945, 45 and 0 lie within [what we expected](#what-we-expect).
 
 | Code | Protocols | Learned | One side | Gave up | Wrong | Broken | Stopped |
 |---|---|---|---|---|---|---|---|
@@ -52,7 +52,7 @@ Our Verilog ran 110,309,071,041 clocks for this, and our learner took 0.4 second
 | 615 | gave up | an exchange is longer than our tape |
 | 765 | gave up | all frames were alike, so nothing told how long a character is |
 
-With a repaired line 23 and 317 pass on paper, and all other causes come from reading both descriptions side by side.
+On paper 23 passes with one line of our learner repaired and 317 with a corrected description, and neither repair is in our code. 156 passes on paper as learned, so only our Verilog noticed this one. All other causes come from reading both descriptions side by side.
 
 ## One protocol from start to end
 
@@ -107,7 +107,7 @@ Our tape ends a recording after 512 changes of a fast line, and a frame with far
 
 ## A copy in our Lab, and a known fault
 
-`web/learn` holds a copy of our learner in JavaScript. Frozen learner and copy gave equal answers for 15,301 recordings, 11,600 from a model, 265 from our Verilog and 3,436 with faults put in. These come from all finished parts of runs [1](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52881852050), [2](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52868044241) and [3](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52865120376), where 2 and 3 were ended by hand. Four more recordings with faults took over 10 minutes and were not compared.
+`web/learn` holds a copy of our learner in JavaScript. Frozen learner and copy gave equal answers for 15,301 recordings, 11,600 from a model, 265 from our Verilog and 3,436 with faults put in. These come from all finished parts of runs [1](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52881852050), [2](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52868044241) and [3](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52865120376), where 2 and 3 were cancelled before their end. Four more recordings with faults took over 10 minutes and were not compared.
 
 One of 11,865 recordings without faults ends our learner with an error, and we have not repaired this yet. Where an answer with parity seems to start right behind its request, `still()` in `learn/learn.py` sets `early` to -2. An exam would count this as broken, which happened to none of our 1,000.
 
