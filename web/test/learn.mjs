@@ -35,6 +35,7 @@ function paired(text, said, scale, { memory, rows }) {
 
 // one recording for both, python wrote its part already
 function compared({ name, way, text, scale, lines, pairs, said: want, seconds: python }) {
+  if (want.startsWith("! TimeoutError")) return { name, way, kind: "too long", why: want, python, ours: null, differ: null }; // our copy has no clock which stops it
   const start = performance.now();
   let said, fault = "", same = null;
   try {
@@ -43,9 +44,8 @@ function compared({ name, way, text, scale, lines, pairs, said: want, seconds: p
     said = e instanceof Unknown ? `# ${e.message}` : "!";
     fault = e.stack;
   }
-  const ours = (performance.now() - start) / 1000, late = want.startsWith("! TimeoutError"), kind = late ? "too long" : { "#": "gave up", "!": "crashed" }[want[0]] ?? "learned";
-  if (late) same = null;
-  else if (want[0] === "!" ? said !== "!" : said !== want) same = { python: want, ours: said === "!" ? fault : said };
+  const ours = (performance.now() - start) / 1000, kind = { "#": "gave up", "!": "crashed" }[want[0]] ?? "learned";
+  if (want[0] === "!" ? said !== "!" : said !== want) same = { python: want, ours: said === "!" ? fault : said };
   else if (pairs) {
     const got = paired(text, said, scale, pairs), i = pairs.rows.findIndex((row, n) => JSON.stringify(row) !== JSON.stringify(got.rows[n]));
     if (JSON.stringify(got) !== JSON.stringify(pairs)) same = { python: JSON.stringify(pairs.rows[i] ?? pairs), ours: JSON.stringify(got.rows[i] ?? got) };
@@ -94,8 +94,8 @@ async function play(way, seed, count, share = "1/1", runs = availableParallelism
 
 function table(rows) {
   const seconds = (key, list) => {
-    const all = list.map((r) => r[key]).sort((a, b) => a - b);
-    return [all[all.length >> 1], all.at(-1)].map((s) => s.toFixed(2)).join(" | ");
+    const all = list.map((r) => r[key]).filter((s) => s !== null).sort((a, b) => a - b);
+    return [all[all.length >> 1], all.at(-1)].map((s) => s?.toFixed(2)).join(" | ");
   };
   const names = ["learned", "gave up", "crashed", "too long"], out = [];
   out.push(`| recordings | all | ${names.join(" | ")} | differ | python, middle s | longest s | our page, middle s | longest s |`, `|---${"|---:".repeat(10)}|`);
