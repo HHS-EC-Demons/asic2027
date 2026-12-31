@@ -13,7 +13,7 @@ Other people recorded these signals from real devices with logic analyzers, and 
 | [recordings of 81 strangers](#fresh-recordings), played once after our program was final | 308 | 169 | 131 | 8 |
 | [other traffic of 52 strangers](#fresh-recordings), where no name is right | 240 | | 236 | 4 |
 
-We tuned commit a9a14c1 on these sets with older counts, and now 234 recordings of real devices, 207 of strangers and 8,541 cases of our first lottery get a right name, so [round four](#round-four) puts both versions side by side with each loss.
+We tuned commit a9a14c1 on these sets with older counts, and now 234 recordings of real devices, 207 of strangers and 8,541 cases of our first lottery get a right name, so [round four](#round-four) puts both versions side by side with each loss. Its successor 23d8ea45 repairs [two reads of unset words](#round-five), and one of these two could give reads of an i2c sensor a wrong name.
 
 ## Nine protocols
 
@@ -594,6 +594,20 @@ Of all 278 missing names 148 belong to bytes with two fixed bits and no rest, wh
 208 right names came with a word nobody sent or with traffic which stopped, 134 of these on spi at 5 MHz and 8 on swd at 10 MHz for [reasons given above](#made-traffic). 31 more are lines of text, where our chip begins inside a byte and tells odd words until bytes line up. Our judge accepts 8 such words, and five of six cases we traced on our C copy told 10 to 22, while a sixth came whole there.
 
 If more such cases follow, right names lie between 97.0 and 97.7 percent, missing names between 2.3 and 3.0 percent and wrong names below 0.04 percent, each with 95 percent confidence.
+
+## Round five
+
+Finished gates played our newest tests of a9a14c1 and gave an unknown level on a pin in 2 of 17 text cases in [run 52997191082](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52997191082), because a guess for a uart compared a first byte with a word nobody had set. So we listed every read of a word or a register which a thread never sets, and found a second one which matters more. A guess for i2c makes copies of itself, and a copy in a slot which no other guess of this round had used took a name out of an empty page. This needs an address with a single 1, such as 0x40 of many sensors, a register number of 0, two other wires which rest low, and reads whose last byte gets no answer. Our own i2c traffic had only written, so no test and no lottery case held such a read, and 10,282 of 10,560 stays true for a9a14c1 but says nothing about such a sensor.
+
+Commit 23d8ea45 repairs both, and [slow.py](../signals/slow.py) plays 200 such sensors at each rate, [run 53052825278](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53052825278).
+
+| right names of 200 | 400 kHz | 100 kHz | 50 kHz |
+|---|---|---|---|
+| adecd80, before round four | 200 | 200 | 200 |
+| a9a14c1, round four | 200 | 0, all others wrong | 0, all others wrong |
+| 23d8ea45, round five | 200 | 200 | 200 |
+
+Our generator now makes reads as well, which it calls `reads`, where a master looks for devices, sets registers and reads one to six bytes, with and without a stop before a read. With `--worn` memory of our chip holds random bits before each case, as after power on.
 
 ## Traffic of our own tests
 
