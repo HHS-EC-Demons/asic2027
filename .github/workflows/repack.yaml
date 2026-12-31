@@ -131,9 +131,10 @@ jobs:
           python3 -c "import zipfile; zipfile.ZipFile('bench_acorn.pyz').extract('board.bit', 'board/build/acorn')"
           cp bench_acorn.pyz board/build/acorn/
           commit=$(unzip -p bench_acorn.pyz build.json 2>/dev/null | jq -r .commit)
-          goals=${ONLY:+digits=$ONLY build/acorn/digits.txt}
+          # three languages which are quick to hear, since this circuit plays far slower than a real one
+          goals=(${ONLY:+"digits=${ONLY/learn/learn --numbers 46,61,18}" build/acorn/digits.txt})
           make -C board -j 4 -k -O BOARD=acorn LONG=1 COMMIT=$commit -o build/acorn/net.json -o build/acorn/net.fasm \
-            -o build/acorn/board.bit -o build/acorn/bench_acorn.pyz ${goals:-sims}
+            -o build/acorn/board.bit -o build/acorn/bench_acorn.pyz "${goals[@]:-sims}"
           for n in $(tr , " " <<< "${ONLY:-swd}"); do
             grep "^$n *passed" board/build/acorn/digits.txt || (grep -F "[$n]" board/build/acorn/digits.log | cut -c 1-300; exit 1)
           done
