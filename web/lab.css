@@ -60,6 +60,8 @@ form.over { outline: 2px solid var(--gold); } /* a file is held above our page *
 
 .bar { display: flex; align-items: center; gap: 12px; margin-top: 12px; }
 .bar button { height: var(--tall); padding-block: 0; }
+.keys { display: flex; flex-wrap: wrap; gap: 0 28px; }
+.hinted button { flex: none; white-space: nowrap; }
 .pair button { width: var(--tall); padding: 0; }
 output { font-variant-numeric: tabular-nums; min-width: 76px; text-align: right; }
 input[type="range"] { flex: 1; min-width: 0; height: var(--tall); margin: 0; background: none; appearance: none; cursor: pointer; }
@@ -167,7 +169,7 @@ th, td { padding: 2px 18px 2px 0; white-space: nowrap; }
   .buttons { flex: 1 1 100%; flex-wrap: wrap; }
   .buttons button { flex: 1; }
   #more { min-height: 2.8em; } /* its longest text has two lines here */
-  .bar { flex-wrap: wrap; }
+  .bar:not(.hinted) { flex-wrap: wrap; }
   .bar input { flex-basis: 100%; order: -1; }
   .bar .pair { margin-left: auto; }
   #log button { grid-template-columns: 82px minmax(0, 1fr); }
