@@ -380,3 +380,130 @@ class Ears:
         seen = [(t, v & 0x1FF) for t, v in b.recorded()]
         words = [] if q["dry"] else b.drain(1, q["count"], 4 * port.gap) + b.pull(1, 1)
         return seen[:1] + [now for was, now in zip(seen, seen[1:]) if was[1] != now[1]], words
+
+
+# ---- a whole draw ----
+Row = collections.namedtuple("Row", "number verdict controller device control exchanges changes words digest seconds why")
+
+
+class Play:
+    """one language after another, while learners work on those our chip has heard"""
+
+    def __init__(self, r, root, env, ear):
+        self.r, self.log, self.seed = r, r.log, r.draw or os.environ.get("WORDS") or SEED
+        self.root, self.env = root, env
+        self.strangers, self.judge = Truth(root, env), Truth(root, env)
+        self.ears = Ears(r.b, r.log, ear)
+        self.numbers = self.chosen(r.numbers)
+        self.rows, self.controls = [], collections.Counter()
+
+    def close(self):
+        self.strangers.close()
+        self.judge.close()
+
+    def chosen(self, words):
+        """numbers such as 3,17 or a part such as 1/4 of all"""
+        if words and "/" not in words:
+            return [int(n) for n in words.split(",")]
+        part, parts = map(int, (words or "1/1").split("/"))
+        return list(range(DRAWN if self.r.real else int(os.environ.get("MANY", 8))))[part - 1::parts]
+
+    def play(self, over):
+        """goes through all numbers until over() says time is up"""
+        left, ahead, waiting = collections.deque(self.numbers), collections.deque(), collections.deque()
+        try:
+            while left or ahead or waiting:
+                if over():
+                    left.clear()
+                while left and len(ahead) < 2:
+                    ahead.append(left.popleft())
+                    self.strangers.post("talk", seed=self.seed, n=ahead[-1], host=HOST)
+                if ahead and len(waiting) < LEARNERS and not (waiting and waiting[0][2].over()):
+                    n = ahead.popleft()
+                    try:
+                        talk = self.strangers.take()
+                        if not talk["reels"]:
+                            self.keep(Row(n, "gave up", "", "", "", 0, 0, 0, "", 0, LONG), None)
+                            continue
+                        words = self.ears.safe(lambda: self.ears.hear(talk["reels"]))
+                    except Broken as e:
+                        self.keep(Row(n, "broken", "", "", "", 0, 0, 0, "", 0, str(e)), None)
+                        continue
+                    waiting.append((talk, words, Learner(self.root, self.env, words)))
+                    continue
+                talk, words, learner = waiting.popleft()
+                self.keep(*self.judged(talk, words, learner))
+        finally:
+            for *_, learner in waiting:
+                learner.close()
+
+    def judged(self, talk, words, learner):
+        """a row for one language, and what our learner wrote"""
+        n, sides, control, learned, broken, begin = talk["n"], {}, "", None, "", learner.start
+        try:
+            learned, why = learner.said()
+            for role in ROLES if learned else ():
+                if role not in talk["stopped"]:
+                    sides[role] = self.ears.safe(lambda: self.ears.examine(self.judge, talk, learned, role))
+            if learned and len(sides) == 2 and not any(sides.values()):
+                control = self.control(talk, learned)
+        except Broken as e:
+            broken, why = str(e), ""
+        bad = sum(map(bool, sides.values()))
+        verdict = "broken" if broken else "gave up" if not learned else "stopped" if talk["stopped"] else ORDER[(0, 1, 3)[bad]]
+        said = [broken or why, *(f"{role}, {why}" for role, why in sides.items() if why), *(f"{k} stopped, {v}" for k, v in talk["stopped"].items())]
+        told = {role: "" if role not in sides else "wrong" if sides[role] else "right" for role in ROLES}
+        digest = hashlib.sha256("\n".join(words).encode()).hexdigest()[:16]
+        return Row(n, verdict, told["controller"], told["device"], control, talk["exchanges"], talk["changes"],
+                   sum(len(row.split()) for row in words), digest,
+                   round(time.monotonic() - begin, 1), "; ".join(t for t in said if t)), (talk, words, learned)
+
+    def control(self, talk, learned):
+        """one side of a changed copy of these lines, which has to fail"""
+        n, copies = talk["n"], self.judge.ask("controls", name=talk["name"], learned=learned)
+        kinds = [k for k in sorted(copies, reverse=bool(n >> 1 & 1)) if copies[k]]
+        if not kinds:
+            return ""
+        why = self.ears.safe(lambda: self.ears.examine(self.judge, talk, learned, ROLES[n & 1], copies[kinds[0]]))
+        self.controls[kinds[0], bool(why)] += 1
+        self.log(n, "control,", kinds[0], "for our", ROLES[n & 1], "noticed," if why else "NOT NOTICED,", why)
+        return "noticed" if why else "missed"
+
+    def keep(self, row, more):
+        self.rows.append(row)
+        self.log(*(f"{k} {v}" for k, v in row._asdict().items() if v != ""))
+        if more and row.verdict not in ("learned", "stopped"):
+            talk, words, learned = more
+            self.log("true lines", repr(talk["text"]))
+            self.log("learned lines", repr(learned))
+            self.log("words", base64.b64encode(zlib.compress("\n".join(words).encode(), 9)).decode())
+
+    # ---- what came out ----
+    def count(self, verdict):
+        return sum(row.verdict == verdict for row in self.rows)
+
+    def missed(self):
+        return sum(n for (_, seen), n in self.controls.items() if not seen)
+
+    def said(self):
+        parts = [f"{self.count('learned')} of {len(self.rows)} languages learned and spoken on both sides"]
+        parts += [f"{self.count(v)} {v}" for v in ORDER[1:] if self.count(v)]
+        played = sum(self.controls.values())
+        return ", ".join([*parts, f"{played - self.missed()} of {played} changed copies noticed",
+                          f"{sum(row.exchanges for row in self.rows):,} exchanges and {sum(row.changes for row in self.rows):,} level changes heard",
+                          f"{sum(row.words for row in self.rows):,} words read"])
+
+    def table(self):
+        """a line for each language which was not learned"""
+        return [f"{row.number:4} {row.verdict:9} {row.why[:150]}" for row in sorted(self.rows) if row.verdict != "learned"]
+
+
+def compared(rows, text):
+    """how many verdicts are as in a simulation of a same draw, whose rows have a number and a verdict in front"""
+    was = {int(m[1]): m[2] for m in re.finditer(r"(?m)^(\d+),(\w[\w ]*)", text)}
+    both = [row for row in rows if row.number in was]
+    return sum(was[row.number] == row.verdict for row in both), len(both)
+
+
+def program(asset):
+    return asm.assemble(asset("learn/ear.s").decode(), "ear").code
