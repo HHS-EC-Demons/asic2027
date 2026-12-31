@@ -8,9 +8,10 @@ from cocotb.utils import get_sim_time
 
 import eth
 import ping
-from chip import fresh, program
+from chip import asm, fresh, program
 
 SENDING, LOST, REPLIES, CRASHES, DROPPED, FULL = 200, 202, 203, 209, 210, 211
+OLDER = 500     # behind our program
 
 
 def some(n, seed=0):
@@ -179,10 +180,14 @@ async def waits_for_a_free_wire(dut):
 async def starts_beside_a_frame(dut):
     """our program starts while another station sends, so our first frame has to wait for an end of this one"""
     c, labels = await begin(dut), program("eth").labels
+    await c.load(asm.assemble("mov p, 30000\nloop: jmp loop"), OLDER)
     t = eth.Station(c)
     log = cocotb.start_soon(eth.watch(c, 1_800_000_000))
     ends = []
     for wait in (20, 60, 100):
+        for _ in range(asm.SLOTS):          # an older program leaves something in every slot
+            await c.go(OLDER)
+        await c.stop()
         talk = cocotb.start_soon(t.send(eth.packet(some(300, wait))))
         await Timer(wait, "us")
         for entry in ("hear", "send"):
