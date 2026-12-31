@@ -503,10 +503,13 @@ class Play:
     def keep(self, row, more):
         self.rows.append(row)
         self.log(*(f"{k} {v}" for k, v in row._asdict().items() if v != ""))
-        if more and row.verdict not in ("learned", "stopped"):
-            talk, words, learned = more
-            self.log("true lines", repr(talk["text"]))
+        if not more:
+            return
+        talk, words, learned = more
+        if learned:
             self.log("learned lines", repr(learned))
+        if row.verdict not in ("learned", "stopped"):
+            self.log("true lines", repr(talk["text"]))
             self.log("words", base64.b64encode(zlib.compress("\n".join(words).encode(), 9)).decode())
 
     # ---- what came out ----
