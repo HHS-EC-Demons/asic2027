@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: Apache-2.0
+"""our chip hears two strangers speak an unknown language on a board, and then takes each side of this language itself
+
+learn/tracks.py knows each true language, and our player makes levels of both strangers from there. our chip records these with
+learn/ear.s, and this host reads its words over our serial line. learn/learn.py, a process of its own, gets these words and nothing
+else, and writes a description. our compiler makes two programs from these lines alone, and our chip plays both against our player
+"""
+
+import base64
+import collections
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+import zlib
+
+import asm
+import line
+
+SEED = "practice"       # of a draw of our own
+DRAWN = 1000            # languages of a draw
+ROLES = "controller", "device"
+ORDER = "learned", "one side", "gave up", "wrong", "broken", "stopped"      # verdicts as in learn/run.py
+FILES = ["learn/ear.s", *(f"learn/{n}.py" for n in (
+    "bits", "checks", "clocked", "cut", "ends", "exam", "frame", "learn", "levels", "ours", "rule", "run", "talk", "tape", "timed",
+    "tracks", "turned", "turns", "wires")), "invented/draw.py", "invented/run.py",
+    *(f"tools/{n}.py" for n in ("asm", "describe", "lines", "sheet"))]
+
+BYTE = 600              # clocks a byte takes on our serial line
+CHUNK = 48              # most words our host reads at once
+CYCLE = 150             # bytes which come back in one cycle at least, so marks are 1.5 to 1.8 ms apart
+AHEAD = 6               # cycles which wait in our bridge, whose memory holds 2,048 bytes, so a busy computer does no harm
+FULL = 511              # level changes our tape holds
+LOOK = 64               # words after which our host knows whether this line is slow
+SLOW = 2000             # clocks of a shortest level, from here on silence may last longer than our tape counts, so our host marks time
+AWAY = 15               # levels of ui0 to ui3, which nobody moves, a look there and back marks time
+BACK = 5                # clocks such a look takes at most
+TRIES = 5               # times a part plays until all its words arrive
+LEARNERS = 3            # processes which learn while our board plays on
+LIMIT = 300             # seconds a learner may take, as in learn/run.py
+TORN = 20               # times our serial line may lose a byte
+OUT = 28                # first of four pins which end inside our fpga and show what our chip drives
+HOST = {"beat": (28 + 3 * CHUNK) * BYTE, "ahead": AHEAD, "chunk": CHUNK - 2, "room": FULL - 21}     # for strangers, who rest if need be
+LONG = "each message has more level changes than our tape holds, at a pace our serial line can not follow"
+
+
+class Broken(Exception):
+    """a fault of our own scripts"""
+
+
+class Torn(Exception):
+    """words of our tape got lost"""
+
+
+class Slow(Exception):
+    """a line on which our host has to mark time"""
+
+
+# ---- processes ----
+def unpacked(asset, folder):
+    """our learner and our judge as files again, since each runs as a process of its own"""
+    for name in FILES:
+        path = os.path.join(folder, name)
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "wb") as f:
+            f.write(asset(name.replace("tools/", "")))
+    return folder
+
+
+class Truth:
+    """a process which knows true languages, with a line of json for each question and each answer"""
+
+    def __init__(self, root, env):
+        self.run = subprocess.Popen([sys.executable, "-u", os.path.join(root, "learn", "tracks.py"), "serve"], stdin=subprocess.PIPE,
+                                    stdout=subprocess.PIPE, text=True, env=env)
+
+    def post(self, do, **q):
+        self.run.stdin.write(json.dumps({"do": do, **q}) + "\n")
+        self.run.stdin.flush()
+
+    def take(self):
+        said = self.run.stdout.readline()
+        if not said:
+            raise Broken("a process of our judge ended")
+        said = json.loads(said)
+        if "broken" in said:
+            raise Broken(said["broken"])
+        return said
+
+    def ask(self, do, **q):
+        self.post(do, **q)
+        return self.take()
+
+    def close(self):
+        self.run.kill()
+        self.run.wait()
+
+
+class Learner:
+    """a process of its own, which gets words of our tape and nothing else"""
+
+    def __init__(self, root, env, words):
+        self.file = tempfile.NamedTemporaryFile("w", suffix=".txt")
+        self.file.write("\n".join(words) + "\n")
+        self.file.flush()
+        self.start = time.monotonic()
+        self.run = subprocess.Popen([sys.executable, os.path.join(root, "learn", "learn.py"), self.file.name], stdout=subprocess.PIPE,
+                                    stderr=subprocess.DEVNULL, text=True, env=env, preexec_fn=lambda: os.nice(5))
+
+    def over(self):
+        return self.run.poll() is not None
+
+    def said(self):
+        """a description or a reason"""
+        try:
+            text = self.run.communicate(timeout=max(1, self.start + LIMIT - time.monotonic()))[0]
+        except subprocess.TimeoutExpired:
+            self.close()
+            raise Broken(f"our learner took more than {LIMIT} seconds") from None
+        self.file.close()
+        if not self.run.returncode:
+            return text, ""
+        why = text.strip("# \n")
+        if not why:
+            raise Broken(f"our learner ended with {self.run.returncode}")
+        return None, why
+
+    def close(self):
+        self.run.kill()
+        self.run.wait()
