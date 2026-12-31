@@ -4,6 +4,7 @@
 
 python3 board/heard.py practice docs/bench/bench_acorn_20261231_045425.log
 python3 board/heard.py round35297612 LOG LOG LOG --csv docs/heard.csv
+python3 board/heard.py round35297612 LOG LOG LOG --against LOG LOG          # tells which verdicts differ, such as in simulation
 """
 import argparse
 import collections
@@ -43,6 +44,7 @@ def main():
     p.add_argument("seed", help="practice, or round and a number of drand")
     p.add_argument("logs", nargs="+")
     p.add_argument("--csv", help="also write a line for each language")
+    p.add_argument("--against", nargs="+", default=[], help="logs of languages from this same draw, played somewhere else")
     a = p.parse_args()
     found = rows(a.logs)
     lines = {n: said(a.seed, n) for n in sorted(found)}
@@ -68,6 +70,13 @@ def main():
     for n in lines:
         if found[n]["verdict"] != "learned":
             print(f"{n:4} {found[n]['verdict']:8} {' '.join(lines[n]['code'])}, {found[n]['why']}")
+    if a.against:
+        other = rows(a.against)
+        both = sorted(set(found) & set(other))
+        apart = [n for n in both if found[n]["verdict"] != other[n]["verdict"]]
+        print(f"\n{len(both) - len(apart)} of {len(both)} languages which both played have one verdict")
+        for n in apart:
+            print(f"{n:4} {found[n]['verdict']}, there {other[n]['verdict']}, {found[n]['why'] or other[n]['why']}")
 
 
 if __name__ == "__main__":
