@@ -57,7 +57,8 @@ for (const name of ["chromium", "firefox", "webkit"]) {
   some.forEach(({ name: which, said }, i) => {
     if (said !== out[i].said && ++bad < 4) console.log(`${which} differs in ${name}\n${said}\n--\n${out[i].said}`);
   });
-  const [middle, most] = [seconds[seconds.length >> 1], seconds.at(-1)].map((s) => s.toFixed(2)), other = logs.map((x, i) => (x === Math.log2(i + 1) ? 0 : i + 1)).filter(Boolean);
+  const [middle, most] = [seconds[seconds.length >> 1], seconds.at(-1)].map((s) => s.toFixed(2));
+  const other = logs.map((x, i) => (x === Math.log2(i + 1) ? 0 : i + 1)).filter(Boolean);
   console.log(`${name} ${browser.version()} learns ${some.length} recordings, ${middle} s in the middle and ${most} s at most, other logarithms than node for ${other.join(" ") || "none"}`);
   await browser.close();
 }
