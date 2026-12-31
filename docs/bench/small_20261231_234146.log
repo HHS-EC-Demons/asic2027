@@ -1,0 +1,95 @@
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+ttboard.demoboard: [32;1mClocking at 12000000Hz[0m
+held ['uio0', 'uio1', 'uio2', 'uio3', 'uio6', 'uio7', 'ui_in0', 'ui_in1', 'ui_in2', 'ui_in3'] joined []
+   check port
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   status [0, 0, 0, 65280, 0, 8231, 1024] wrong 0 []
+   passed 100 of 100
+port     passed  100 of 100
+   check memory
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   data turn 0 wrong words []
+   data turn 1 wrong words []
+   tape turn 0 wrong words []
+   tape turn 1 wrong words []
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   program words0 wrong words []
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   program words1 wrong words []
+   passed 0 of 2559 words wrong
+memory   passed  0 of 2559 words wrong
+   check pins
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   held ['uio0', 'uio1', 'uio2', 'uio3', 'uio6', 'uio7', 'ui_in0', 'ui_in1', 'ui_in2', 'ui_in3'] joined []
+   wrong []
+   passed 23 of 23 looks
+pins     passed  23 of 23 looks
+   check slots
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   turn 0 alive 3 wrong slots []
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   turn 1 alive 3 wrong slots []
+   passed 2 of 2 slots, twice
+slots    passed  2 of 2 slots, twice
+   check race
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   wrong []
+   passed 7 of 7
+race     passed  7 of 7
+   check stops
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   wrong []
+   passed 12 of 12 stops
+stops    passed  12 of 12 stops
+   check sums
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   sums0 alive 0 wrong numbers []
+   sums0 alive 0 wrong numbers []
+   sums0 alive 0 wrong numbers []
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   sums1 alive 0 wrong numbers []
+   sums1 alive 0 wrong numbers []
+   sums1 alive 0 wrong numbers []
+   passed 60 of 60 numbers
+sums     passed  60 of 60 numbers
+   check talk
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   alive 0 sent [[60061, 13094, 49666, 25434]] heard [[60061, 13094, 49666, 25434]] rows [20479, 7252, 75, 0, 60061, 13094, 49666, 25434, 65139, 7185, 75, 1, 0, 0, 0, 0]
+   alive 0 sent [[64884, 25320, 65154, 61760]] heard [[64884, 25320, 65154, 61760]] rows [64676, 9, 57, 1, 0, 0, 0, 0, 5279, 40, 57, 32, 64884, 25320, 65154, 61760]
+   alive 0 sent [[49478, 7925, 3517, 20381]] heard [[49478, 7925, 3517, 20381]] rows [6143, 7700, 70, 0, 49478, 7925, 3517, 20381, 64677, 7697, 70, 1, 0, 0, 0, 0]
+   alive 0 sent [[51950, 62334, 26477, 50777]] heard [[51950, 62334, 26477, 50777]] rows [64677, 513, 55, 1, 0, 0, 0, 0, 6143, 516, 55, 0, 51950, 62334, 26477, 50777]
+   alive 0 sent [[54790, 41912, 63053, 54061]] heard [[54790, 41912, 63053, 54061]] rows [5279, 3622, 55, 32, 54790, 41912, 63053, 54061, 64676, 3584, 55, 0, 0, 0, 0, 0]
+   alive 0 sent [[45213, 28743, 8466, 17463]] heard [[45213, 28743, 8466, 17463]] rows [65139, 6672, 45, 0, 0, 0, 0, 0, 20479, 6736, 45, 0, 45213, 28743, 8466, 17463]
+   alive 0 sent [[47769, 24062, 9469, 21442]] heard [[47769, 24062, 9469, 21442]] rows [6143, 2064, 98, 0, 47769, 24062, 9469, 21442, 64677, 2064, 98, 0, 0, 0, 0, 0]
+   alive 0 sent [[16621, 37971, 10940, 5369]] heard [[16621, 37971, 10940, 5369]] rows [65139, 5137, 61, 1, 0, 0, 0, 0, 20479, 5204, 61, 0, 16621, 37971, 10940, 5369]
+   alive 0 sent [[7921, 59512, 47011, 7843]] heard [[7921, 59512, 47011, 7843]] rows [5279, 48, 77, 32, 7921, 59512, 47011, 7843, 64676, 17, 77, 1, 0, 0, 0, 0]
+   alive 0 sent [[49497, 31922, 1180, 61090]] heard [[49497, 31922, 1180, 61090]] rows [64677, 520, 92, 0, 0, 0, 0, 0, 6143, 520, 92, 0, 49497, 31922, 1180, 61090]
+   alive 0 sent [[5344, 40435, 18271, 62806]] heard [[5344, 40435, 18271, 62806]] rows [6143, 1560, 78, 0, 5344, 40435, 18271, 62806, 64677, 1560, 78, 0, 0, 0, 0, 0]
+   alive 0 sent [[44371, 22475, 52108, 16385]] heard [[44371, 22475, 52108, 16385]] rows [64676, 6656, 98, 0, 0, 0, 0, 0, 5279, 6694, 98, 32, 44371, 22475, 52108, 16385]
+   alive 0 sent [[37626, 26186, 34194, 24888]] heard [[37626, 26186, 34194, 24888]] rows [20479, 584, 87, 0, 37626, 26186, 34194, 24888, 65139, 520, 87, 0, 0, 0, 0, 0]
+   alive 0 sent [[25963, 2270, 53929, 61314]] heard [[25963, 2270, 53929, 61314]] rows [64677, 537, 90, 1, 0, 0, 0, 0, 6143, 540, 90, 0, 25963, 2270, 53929, 61314]
+   alive 0 sent [[31491, 12674, 55923, 19019]] heard [[31491, 12674, 55923, 19019]] rows [20479, 2120, 82, 0, 31491, 12674, 55923, 19019, 65139, 2056, 82, 0, 0, 0, 0, 0]
+   alive 0 sent [[44427, 29419, 19620, 20394]] heard [[44427, 29419, 19620, 20394]] rows [64676, 7192, 66, 0, 0, 0, 0, 0, 5279, 7230, 66, 32, 44427, 29419, 19620, 20394]
+   passed 16 of 16
+talk     passed  16 of 16
+   check pairs
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   right 104 clocks a bit inverted []
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   right 833 clocks a bit upright []
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   right 208 clocks a bit inverted []
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   right 5000 clocks a bit inverted []
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   right 833 clocks a bit upright []
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   right 417 clocks a bit upright []
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   right 5000 clocks a bit upright []
+ttboard.demoboard: [32;1mChanging reset to output mode[0m
+   right 48 clocks a bit inverted []
+   passed 8 of 8
+pairs    passed  8 of 8
+9 passed, 0 failed
