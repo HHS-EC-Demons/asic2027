@@ -107,14 +107,17 @@ Before these rules we practiced on seeds of our own, repaired our learner after 
 | [9](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52793632813) | p20, p21 | 938, 935 |
 | [10](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52800613754) | p22, p23 | 921, 941 |
 | [11](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52806808416) | p24 | 930 |
+| [12](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52842706240) | p27, p28 | 934, 946 |
 
-Our compiler stops for 30 to 57 of each 1,000 true descriptions, and no learner can win these.
+Our compiler stops for 30 to 57 of each 1,000 true descriptions, and no learner can win these. With code of our draw, [run 13](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52860846328) learned 8,486 of 9,000 from seeds we had repaired on, missed 88 and was stopped by our compiler for 426.
 
 | Run on our Verilog | Protocols | Learned | One side | Gave up | Wrong | Broken | Stopped |
 |---|---|---|---|---|---|---|---|
 | [p6](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52716725463), only rates of 100,000 or more | 442 | 381 | 13 | 4 | 5 | 0 | 39 |
 | [p14](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52752461818), ended by hand after half of its parts | 472 | 436 | 8 | 3 | 3 | 0 | 22 |
 | [p26](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52816956340) | 300 | 287 | 2 | 0 | 1 | 0 | 10 |
+| [a slow part of p14](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52843753191) once more | 33 | 31 | 0 | 0 | 0 | 0 | 2 |
+| [ten of p26](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52860890893) once more, with code of our draw | 10 | 9 | 1 | 0 | 0 | 0 | 0 |
 
 | Control noticed | p6 | p14 | p26 |
 |---|---|---|---|
@@ -122,7 +125,18 @@ Our compiler stops for 30 to 57 of each 1,000 true descriptions, and no learner 
 | a changed detail | 781 of 781 | 884 of 884 | 573 of 578 |
 | swapped wires | 424 of 424 | 488 of 488 | 347 of 347 |
 
-All 5 unnoticed ones, for protocols 15, 62, 89, 132 and 213 of p26, changed one bit of `fix0`, where our controller holds a data wire between a request and its answer and nobody reads. Since then a changed detail is never one of these bits.
+All 5 unnoticed ones, for protocols 15, 62, 89, 132 and 213 of p26, changed one bit of `fix0`, where our controller holds a data wire between a request and its answer and nobody reads. Since then a changed detail is never one of these bits, and both runs of old protocols noticed all controls.
+
+## What we expect
+
+We wrote this before our draw, so a reader can compare a result with what practice gave.
+
+| Seeds new to our learner | Protocols | Lowest | Middle | Highest |
+|---|---|---|---|---|
+| on paper, runs 6 to 12 | 15 times 1,000 | 91.5% | 93.8% | 94.7% |
+| on our Verilog | 442 of p6, 472 of p14, 300 of p26 | 86.2% | 92.4% | 95.7% |
+
+We expect 915 to 950 protocols of 1,000 learned, 30 to 57 stopped by our own compiler, and none broken. Our compiler stops more often on fast lines, which is why p6 is lowest, and p6 and p14 ran with older code.
 
 ## Rules
 
@@ -131,8 +145,9 @@ All 5 unnoticed ones, for protocols 15, 62, 89, 132 and 213 of p26, changed one 
 | Chip | `src` at commit 34c0d131 |
 | Assembler and compiler | `tools` at commit 50f3ccd8 |
 | Generator | `invented/draw.py` at commit 3a8c30cc |
-| Talk, recorder, learner and exam | `learn` at a commit named with our round |
-| Lottery | [drand](https://drand.love) quicknet, a round named at least 30 minutes ahead |
+| Models and judge of an exam | `invented` at commit aaf699fe |
+| Talk, recorder, learner and exam | `learn` at commit d9b655d7 |
+| Lottery | [drand](https://drand.love) quicknet, round 35291212, due on 2026-12-31 at 00:30:00 UTC and named 40 minutes before |
 
 A run on GitHub is pushed before this round is out, and its parts sleep until then. `invented/draw.py` turns this number into 1,000 descriptions, and nobody reads or edits a recording, a learned description or a program. We run this draw once and publish its first result, whatever comes out, with a line for each protocol. Only a part on a lost machine of GitHub runs again, with this same number, and a first complete result of a part counts. A learner gets 300 seconds for a protocol, a simulation 2.5 hours and a part 4.5 hours, and a protocol without a result by then is broken. Repairs after this result count only in another draw from a later round, told as such.
 

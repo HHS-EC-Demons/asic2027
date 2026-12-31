@@ -25,25 +25,44 @@ FAST = 100_000          # bits in a second of a slowest protocol our Verilog pla
 
 
 def torn(lines, rnd):
-    """a recording with faults, so a learner gives up more often"""
-    rows = [line.split() for line in lines]
-    kind = rnd.randrange(5)
+    """a recording with faults, so a learner gives up more often, each word holds four levels and clocks since one before"""
+    rows = [[int(x, 16) for x in line.split()] for line in lines]
+    kind = rnd.randrange(12)
     if kind == 0:                       # a short one
-        return [" ".join(rows[0][:rnd.randrange(1, 900)])]
-    if kind == 1:
+        rows = [rows[0][:rnd.randrange(1, 900)]]
+    elif kind == 1:                     # few lines
         rows = rnd.sample(rows, rnd.randrange(1, min(len(rows), 4) + 1))
+    elif kind == 2:                     # many lines
+        row, rows, at = rows[0], [], 0
+        while at < len(row):
+            rows.append(row[at:at + rnd.randrange(1, 400)])
+            at += len(rows[-1])
+    elif kind == 3:                     # an exchange again and again
+        row = rows[0][:rnd.randrange(20, 400)]
+        rows = [row * (4000 // len(row))]
+    elif kind == 4:                     # noise
+        rows = [[rnd.getrandbits(16) for _ in range(rnd.randrange(1, 600))] for _ in rows[:3]]
+    elif kind < 7:                      # a wire which holds one level, or always copies another
+        a, b = rnd.sample(range(12, 16), 2)
+        rows = [[x & ~(1 << a) | (x >> b & (kind == 6)) << a for x in row] for row in rows]
     for row in rows:
-        for _ in range(rnd.choice((1, 3, 10)) if kind > 1 and row else 0):
+        for _ in range(rnd.choice((1, 3, 10)) if kind > 6 and row else 0):
             i = rnd.randrange(len(row))
-            if kind == 2:               # a change nobody heard
+            if kind == 7:               # a change nobody heard
                 del row[i:i + rnd.randrange(1, 3)]
-            elif kind == 3:             # another time
-                row[i] = f"{int(row[i], 16) ^ rnd.getrandbits(11):04x}"
-            else:                       # another level
-                row[i] = f"{int(row[i], 16) ^ 1 << rnd.randrange(12, 16):04x}"
+            elif kind == 8:             # another time
+                row[i] ^= rnd.getrandbits(11)
+            elif kind == 9:             # another level
+                row[i] ^= 1 << rnd.randrange(12, 16)
+            elif kind == 10:            # a short pulse
+                now = row[i] & 0xF000
+                row[i + 1:i + 1] = [now ^ 1 << rnd.randrange(12, 16) | rnd.randrange(1, 40), now | rnd.randrange(1, 40)]
+            else:                       # another clock from here on
+                pace = rnd.uniform(0.7, 1.4)
+                row[i:] = [x & 0xF800 | min(int((x & 0x7FF) * pace), 0x7FF) for x in row[i:]]
             if not row:
                 break
-    return [" ".join(row) for row in rows if row]
+    return [" ".join(f"{x:04x}" for x in row) for row in rows if row]
 
 
 def tried(f, *more):

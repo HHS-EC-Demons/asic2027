@@ -35,6 +35,7 @@ function paired(text, said, scale, { memory, rows }) {
 
 // one recording for both, python wrote its part already
 function compared({ name, way, text, scale, lines, pairs, said: want, seconds: python }) {
+  if (want.startsWith("! TimeoutError")) return { name, way, kind: "too long", why: want, python, ours: null, differ: null }; // our copy has no clock which stops it
   const start = performance.now();
   let said, fault = "", same = null;
   try {
@@ -75,12 +76,13 @@ function work({ seed, way }) {
 async function play(way, seed, count, share = "1/1", runs = availableParallelism()) {
   const [part, parts] = share.split("/").map(Number), rows = [];
   const left = Array.from({ length: Number(count) }, (_, i) => i).filter((i) => i % parts === part - 1), all = left.length;
+  let seen = 0;
   await Promise.all(Array.from({ length: Math.min(runs, all) }, () => new Promise((done, fail) => {
     const worker = new Worker(new URL(import.meta.url), { workerData: { seed, way } }), next = () => worker.postMessage(left.shift() ?? null);
     worker.on("message", (row) => {
       if (row) rows.push(row);
       if (row?.differ) console.log(`${row.name} differs\npython says\n${row.differ.python}\nour page says\n${row.differ.ours}\n`);
-      if (rows.length % 50 === 0) console.log(`${rows.length} of ${all}`);
+      if (++seen % 50 === 0) console.log(`${seen} of ${all}`);
       next();
     });
     worker.on("error", fail);
@@ -92,12 +94,13 @@ async function play(way, seed, count, share = "1/1", runs = availableParallelism
 
 function table(rows) {
   const seconds = (key, list) => {
-    const all = list.map((r) => r[key]).sort((a, b) => a - b);
-    return [all[all.length >> 1], all.at(-1)].map((s) => s.toFixed(2)).join(" | ");
+    const all = list.map((r) => r[key]).filter((s) => s !== null).sort((a, b) => a - b);
+    return [all[all.length >> 1], all.at(-1)].map((s) => s?.toFixed(2)).join(" | ");
   };
-  const out = ["| recordings | all | learned | gave up | crashed | differ | python, middle s | longest s | our page, middle s | longest s |", `|---${"|---:".repeat(9)}|`];
+  const names = ["learned", "gave up", "crashed", "too long"], out = [];
+  out.push(`| recordings | all | ${names.join(" | ")} | differ | python, middle s | longest s | our page, middle s | longest s |`, `|---${"|---:".repeat(10)}|`);
   for (const way of [...new Set(rows.map((r) => r.way)), "all"]) {
-    const some = rows.filter((r) => way === "all" || r.way === way), kinds = ["learned", "gave up", "crashed"].map((kind) => some.filter((r) => r.kind === kind).length);
+    const some = rows.filter((r) => way === "all" || r.way === way), kinds = names.map((kind) => some.filter((r) => r.kind === kind).length);
     out.push(`| ${[way, some.length, ...kinds, some.filter((r) => r.differ).length, seconds("python", some), seconds("ours", some)].join(" | ")} |`);
   }
   const why = {};
