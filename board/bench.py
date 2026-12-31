@@ -56,7 +56,7 @@ def options(names):
     p.add_argument("--loaded", action="store_true", help="board holds our bitstream already")
     p.add_argument("--seed", type=int, help="number behind all random data, else from clock")
     p.add_argument("--minutes", type=float, default=8, help="how long pair, learn and both lottery checks may play, 8 if left out")
-    p.add_argument("--numbers", help="protocols for pair or learn, commas between, or 1/4 for a first of four parts, all if left out")
+    p.add_argument("--numbers", help="protocols for pair or learn, commas between, or 1/4 for a first of four parts, learn also takes 600-999, all if left out")
     p.add_argument("--draw", type=drawn, help="randomness of a later drand round, for 1,000 more protocols in pair or languages in learn which no simulation has played")
     p.add_argument("--log", help="name of raw log")
     p.add_argument("--model", nargs=2, metavar=("WORLD", "WIRES"),

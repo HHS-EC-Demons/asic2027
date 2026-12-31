@@ -435,9 +435,10 @@ class Play:
         self.judge.close()
 
     def chosen(self, words):
-        """numbers such as 3,17 or a part such as 1/4 of all"""
+        """numbers such as 3,17 or 600-999, or a part such as 1/4 of all"""
         if words and "/" not in words:
-            return [int(n) for n in words.split(",")]
+            ends = [[int(n) for n in some.split("-")] for some in words.split(",")]
+            return [n for some in ends for n in range(some[0], some[-1] + 1)]
         part, parts = map(int, (words or "1/1").split("/"))
         return list(range(DRAWN if self.r.real else int(os.environ.get("MANY", 8))))[part - 1::parts]
 
@@ -518,6 +519,7 @@ class Play:
     def said(self):
         parts = [f"{self.count('learned')} of {len(self.rows)} languages learned and spoken on both sides"]
         parts += [f"{self.count(v)} {v}" for v in ORDER[1:] if self.count(v)]
+        parts += [f"{n} not reached" for n in [len(self.numbers) - len(self.rows)] if n]
         played = sum(self.controls.values())
         return ", ".join([*parts, f"{played - self.missed()} of {played} changed copies noticed",
                           f"{sum(row.exchanges for row in self.rows):,} exchanges and {sum(row.changes for row in self.rows):,} level changes heard",
