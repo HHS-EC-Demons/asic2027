@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """tells how late each burst of a program may start, without a run
 
-A thread may go again 3 clocks after its last turn, and then waits for at most 13 others, which formal/core_props.svh proves as
-none_passed_over. So a longest path of instructions from one event to a next burst gives a bound which holds beside any programs.
+A thread is ready again 3 clocks after its last turn, and then waits for at most 13 others, which formal/core_props.svh proves as
+ready_after_3 and turn_within_n. So a longest path of instructions from one event to a next burst gives a bound which holds beside
+any programs.
 A fork takes every other clock while it copies, so beside threads which fork again and again a wait may last twice as long.
 
 python3 tools/pace.py programs/jtag_tap.s         # how fast this program may talk, and a path which decides

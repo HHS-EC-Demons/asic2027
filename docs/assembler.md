@@ -150,7 +150,17 @@ beside 13 threads which fork
 
 Then come lines of a path which decides, so you know which instructions to move or to save. [pace.csv](pace.csv) holds these numbers for all our programs, with an empty cell where a program has no such delay or clock. 41 of 170 have a delay which may be too short beside 13 others, so give such a program a slower rate or fewer neighbours.
 
-`pace.py` follows each path from an event to a next `do`. With n instructions between, a burst is ready 5 + 3 n clocks after an event alone, and at most 18 + 16 n beside any 13 threads. A thread may go again 3 clocks after its last turn, and `none_passed_over` in `formal/core_props.svh` proves at most 13 others go before. Threads which never rest take fixed turns and leave us 17 + 14 n clocks, while threads which wake in step can all go first again and again. Beside threads which fork again and again a wait takes up to twice as long.
+`pace.py` follows each path from an event to a next `do`. With n instructions between, a burst is ready 5 + 3 n clocks after an event alone, and at most 18 + 16 n beside any 13 threads. Threads which never rest take fixed turns and leave us 17 + 14 n clocks, while threads which wake in step can all go first again and again. Beside threads which fork again and again a wait takes up to twice as long.
+
+Our proof holds what this count rests on, for any program and all 14 slots.
+
+| Clocks | Proved as |
+|---|---|
+| a thread is ready 1 clock after its burst has ended | `burst_lets_go` |
+| a ready thread waits for at most 13 others | `turn_within_n` |
+| an instruction runs 2 clocks after its turn | `turn_is_run` |
+| its thread is ready 3 clocks after this turn, unless this instruction has to wait | `ready_after_3` |
+| a fork or a spawn ends within 17 clocks | `fork_ends_within_17` |
 
 - An outside clock is taken to stay high as long as low
 - A delay from memory is taken as long enough, and `pace.py` tells how many clocks it needs
