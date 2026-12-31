@@ -1,0 +1,12 @@
+# our chip learned these lines on a real board, and 4 bits last 30,004 clocks
+wires   data select
+code    pulse 1 1 1 4 stop 2
+rest    high
+lead    11 6
+order   low
+send    any1:8 fix1:10=954 count:4=0..9 fix2:1=0 word:28*count check
+reply   after 10..18 fix3:16=28602 fix4:10=770
+check   crc 11 poly 0x33 refin refout
+rate    7999 0.30%
+select  low 4 1
+gap     21

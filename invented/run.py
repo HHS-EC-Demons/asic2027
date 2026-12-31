@@ -8,7 +8,7 @@ usage run.py try mine.txt
       run.py table part*.json [--csv results.csv]
 try plays a description of your own, docs/describe.md tells how to write one
 seed is a word, or round and a number for a public random value of drand
-again plays each protocol of again.txt, which our compiler or our judge once got wrong
+again plays each protocol of again.txt, a seed and a number or a file, which our compiler or our judge once got wrong
 """
 
 import argparse
@@ -120,12 +120,20 @@ def play(a):
 def again(a):
     with open(os.path.join(HERE, "again.txt")) as f:
         todo = [line.split() for line in f if not line.startswith("#")]
-    known = [drawn(seed, int(i), False) for seed, i in todo]
-    for (seed, i), r in zip(todo, known):
-        print(verdict(r), seed, i)
-        if verdict(r) == "wrong":
+    bad = not todo
+    for name in todo:
+        if len(name) == 1:              # a description in a file, and both roles have to work
+            with open(os.path.join(HERE, name[0])) as f:
+                r = bench(0, f.read(), {})
+            did = "works" if all(outcome(r, role) == "works" for role in ROLES) else "wrong"
+        else:
+            r = drawn(name[0], int(name[1]), False)
+            did = verdict(r)
+        print(did, *name)
+        if did == "wrong":
             tell(r)
-    sys.exit(not known or any(verdict(r) == "wrong" for r in known))
+            bad = True
+    sys.exit(bad)
 
 
 def verdict(r):
