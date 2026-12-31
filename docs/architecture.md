@@ -206,7 +206,7 @@ A simulator may leave out a delay in silence, so `test/test_delays.py` adds up d
 | `flash_guess`, 9F, 05, 03, 0B | 11.49, 11.49, 5.71, 18.31 MHz | same | same |
 | Longest delay of one gate | 6.5 ns | 3.9 ns | 2.4 ns |
 
-Host access, a UART and all flash limits passed at all three corners. At our slow one 66 more tests passed, 41 of `test_spi`, `test_i2c`, `test_jtag`, `test_swd`, `test_ps2` and `test_can` in run 52455244598, 17 of `test_usb` and `test_mil1553` in run 52463186176, and 8 of `test_eth` in run 52468194078. So 85 tests pass at our slow corner, 19 of these at all three. A USB host accepts our keyboard there, and an Ethernet peer gets its ping back.
+Host access, a UART and all flash limits passed at all three corners. At our slow one 76 more tests passed, 41 of `test_spi`, `test_i2c`, `test_jtag`, `test_swd`, `test_ps2` and `test_can` in run 52455244598, 17 of `test_usb` and `test_mil1553` in run 52463186176, and all 18 of `test_eth`, 4 in run 52897653879, 3 in run 52897649621, 2 in run 52897657033, 2 in run 52897668773, 2 in run 52906487581, 1 in run 52897664450, 1 in run 52897660351, 1 in run 52906481248, 1 in run 52906494007 and 1 in run 52906499998. So 95 tests pass at our slow corner, 19 of these at all three. A USB host accepts our keyboard there, and an Ethernet peer gets its ping back.
 
 All 15 UART and SPI rates of `bench/run.py` stay as on our source there, run 52477251367, still with six guesses in our flash. With four guesses our flash keeps 18 MHz for a fast read there and answers after 51 to 67 ns, run 52770946691. Any UART format goes out at 15 Mbaud and comes in at 7.5 Mbaud, and SPI runs at 30 MHz as a controller and answers fast reads at 18 MHz.
 
