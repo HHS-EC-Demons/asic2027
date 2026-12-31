@@ -16,7 +16,7 @@ def read(*path):
         return f.read()
 
 
-FIRST, TEST, GUESS = re.findall(r"^```\n(.*?)^```", read("docs", "assembler.md"), re.S | re.M)
+FIRST, TEST, GUESS, *_ = re.findall(r"^```\n(.*?)^```", read("docs", "assembler.md"), re.S | re.M)
 
 
 @cocotb.test()
