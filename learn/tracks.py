@@ -165,9 +165,11 @@ class Track:
         self.edges.append((at, wire, int(level)))
 
     def echo(self, moves, wire, at=0):
-        """our chip hears its own frames on a shared wire, as clocks and levels which our recorder had"""
+        """our chip hears its own frames on a shared wire, as clocks and levels which our recorder had
+
+        on a slow line both come on a same clock, so our recorder needs one word and not two"""
         for t, level in moves:
-            self.drive(at + t - 1, wire, level)
+            self.drive(at + t - (self.unit < 1000), wire, level)
 
     def frame(self, at, wire, row, scale, rnd):
         """one frame, gives when it ends"""
