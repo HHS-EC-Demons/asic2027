@@ -161,19 +161,23 @@ def cleaned(words):
     """words without our own looks away where a wire moved meanwhile
 
     a look and its way back are two words. levels which stay as they were tell a look, and so does a next word right behind,
-    unless all wires rose and a look came right after"""
+    unless all wires rose and a look came right after, or unless one wire rose and another one fell right behind"""
     soon = [w & 0xFFF < BACK for w in words] + [False, False]
     out, i = words[:1], 1
     while i < len(words):
-        w, still = words[i], out[-1] >> 12 == AWAY
-        if w >> 12 != AWAY or not soon[i + 1] or not still and words[i + 1] >> 12 == AWAY and soon[i + 2]:
+        w, was = words[i], out[-1] >> 12
+        if w >> 12 != AWAY or not soon[i + 1] or was != AWAY and words[i + 1] >> 12 == AWAY and soon[i + 2]:
             out.append(w)
             i += 1
             continue
-        if words[i + 1] >> 12 == out[-1] >> 12:
-            out += words[i:i + 2]
-        else:
-            out.append(words[i + 1] & 0xF000 | w & 0xFFF)
+        back = words[i + 1]
+        moved = [1 << k for k in range(4) if (back >> 12 ^ was) >> k & 1]
+        if not moved or len(moved) == 2 and (was ^ AWAY) in moved and (back >> 12 ^ AWAY) in moved:
+            out += [w, back]
+        else:                                                   # each wire moved during this look, nobody knows in which order
+            for k, wire in enumerate(moved):
+                was ^= wire
+                out.append(was << 12 | (1 if k else w & 0xFFF))
         i += 2
     return out
 
