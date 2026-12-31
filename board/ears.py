@@ -158,13 +158,23 @@ def shortest(words):
 
 
 def cleaned(words):
-    """words without our own looks away where a wire moved meanwhile"""
-    out = []
-    for w in words:
-        if out[1:] and (w & 0xFFF) < BACK and out[-1] >> 12 == AWAY and w >> 12 != out[-2] >> 12:
-            out[-1] = w & 0xF000 | out[-1] & 0xFFF
-        else:
+    """words without our own looks away where a wire moved meanwhile
+
+    a look and its way back are two words. levels which stay as they were tell a look, and so does a next word right behind,
+    unless all wires rose and a look came right after"""
+    soon = [w & 0xFFF < BACK for w in words] + [False, False]
+    out, i = words[:1], 1
+    while i < len(words):
+        w, still = words[i], out[-1] >> 12 == AWAY
+        if w >> 12 != AWAY or not soon[i + 1] or not still and words[i + 1] >> 12 == AWAY and soon[i + 2]:
             out.append(w)
+            i += 1
+            continue
+        if words[i + 1] >> 12 == out[-1] >> 12:
+            out += words[i:i + 2]
+        else:
+            out.append(words[i + 1] & 0xF000 | w & 0xFFF)
+        i += 2
     return out
 
 
