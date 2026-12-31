@@ -665,7 +665,7 @@ class Pulse extends Line {
     b.wire({ out: this.talkOn });
     b.mode(this.lsb);
     b.path.push({ kind: "leave" });
-    this.space = min(clocks, 30000); // what p holds, or less
+    this.space = clocks <= 30000 ? clocks : min(clocks - 100, 30000); // what p holds, and a pause before has time to end
     if (clocks > this.space) b.pause(clocks - this.space, drive ? this.rest : "");
     b.set("p", this.space);
     if (lead.length) b.set("q", round(lead[0] * this.t / ceil(lead[0] * this.t / WINDOW)));

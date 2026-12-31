@@ -604,7 +604,7 @@ class Pulse(Line):
         self.b.wire(out=self.talk_on)
         self.b.mode(self.lsb)
         self.b.path.append(("leave",))
-        self.space = min(clocks, 30000)     # what p holds, or less
+        self.space = clocks if clocks <= 30000 else min(clocks - 100, 30000)    # what p holds, and a pause before has time to end
         if clocks > self.space:
             self.b.pause(clocks - self.space, self.rest if drive else "")
         self.b.set("p", self.space)
