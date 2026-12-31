@@ -49,6 +49,7 @@ export function framing(windows, wire, others, level, slack, least = 0) {
   }
   if (rests.length > 7) {
     const long = max(...rests), short = min(...rests);
+    if (long >= 1.2 * short && !leads.length) throw new Error("nothing to compare");
     if (long < 1.2 * short || max(...leads) - min(...leads) > 2 * (long - short) + 10 * slack) return 0;
   }
   return rests.length && at(rests, 2) < least ? 0 : held;
