@@ -132,3 +132,63 @@ class Learner:
     def close(self):
         self.run.kill()
         self.run.wait()
+
+
+# ---- words of our tape ----
+def clocks_of(word):
+    return (word & 0x7FF) << 6 if word & 0x800 else word & 0x7FF
+
+
+def shortest(words):
+    """fewest clocks any wire kept a level"""
+    now, since, least, was = 0, [None] * 4, 1 << 30, words[0] >> 12
+    for w in words[1:]:
+        now += clocks_of(w)
+        for i in range(4):
+            if (w >> 12 ^ was) >> i & 1:
+                if since[i] is not None:
+                    least = min(least, now - since[i])
+                since[i] = now
+        was = w >> 12
+    return least
+
+
+def cleaned(words):
+    """words without our own looks away where a wire moved meanwhile"""
+    out = []
+    for w in words:
+        if out[1:] and (w & 0xFFF) < BACK and out[-1] >> 12 == AWAY and w >> 12 != out[-2] >> 12:
+            out[-1] = w & 0xF000 | out[-1] & 0xFFF
+        else:
+            out.append(w)
+    return out
+
+
+def lines(parts):
+    """lines for our learner, from words of each part and numbers of changes at which a new line begins, as if our tape was full"""
+    out = [[]]
+    for words, cuts in parts:
+        n, i, cuts = 0, 1, set(cuts)
+        if len(out[-1]) < 2:
+            out[-1] = words[:1]
+        was = words[0]
+        while i < len(words):
+            some = words[i:i + 2]
+            if len(some) > 1 and some[0] >> 12 == AWAY and some[1] >> 12 == was >> 12 and (some[1] & 0xFFF) < BACK:
+                out[-1] += some             # our own look away
+                i += 2
+                continue
+            if n in cuts:
+                out.append([])
+            out[-1].append(some[0])
+            was, n, i = some[0], n + 1, i + 1
+    return [" ".join(f"{w:04x}" for w in row + row[-1:]) for row in out if len(row) > 2]
+
+
+def moved(words):
+    """how many level changes these words hold"""
+    n, i = 0, 1
+    while i < len(words):
+        away = i + 1 < len(words) and words[i] >> 12 == AWAY and words[i + 1] >> 12 == words[i - 1] >> 12 and (words[i + 1] & 0xFFF) < BACK
+        n, i = n + (not away), i + 1 + away
+    return n
