@@ -54,6 +54,8 @@
     if ($past(x_here & x_wait)) block_is_noted : assert ((w == $past(x_kind)) & (wch == $past(x_ch)));
     if ($past(alive & ~x_here & ~wake)) block_is_kept : assert ((w == $past(w)) & (wch == $past(wch)));
     if ($past(x_here & x_toh)) handler_runs : assert (pc == $past(h));
+    // and a thread goes on 1 clock after its burst has ended, as tools/pace.py counts
+    if ($past(alive & (w == W_PORT) & ~run & ~x_here)) burst_lets_go : assert (w == W_NONE);
   end
 
   // a pull blocked beside a stream runs again once this stream has failed

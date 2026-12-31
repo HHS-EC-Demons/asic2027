@@ -182,6 +182,59 @@
   always @(posedge clk) gave <= rst_n & lets & ~s_go;
   always @* if (past & rst_n & gave & lets) turns_go_on : assert (s_go);
 
+  // ---- so no program beside N - 1 others waits longer than tools/pace.py counts, unless a host or a fork takes clocks ----
+  // a ready thread waits for at most N - 1 clocks
+  wire for_us = ~h_imem & ~h_reg & ~host_waits & ~sending;
+  always @* if (past & rst_n & for_us & |ready) each_clock_has_a_turn : assert (s_go);
+  reg [4:0] stands[0:N-1];
+  always @(posedge clk)
+    for (b = 0; b < N; b = b + 1)
+      stands[b] <= (rst_n & ready[b] & ~(s_go & (s_tid == b[3:0]))) ? stands[b] + {4'd0, for_us} : 5'd0;
+  always @* if (past & rst_n)
+    for (b = 0; b < N; b = b + 1)
+      if (ready[b]) begin
+        turn_comes_nearer : assert (stands[b] + ahead(last_tid, b[3:0]) <= N);
+        turn_within_n : assert (stands[b] < N);
+      end
+
+  // an instruction runs 2 clocks after its turn, and its thread is ready again 1 clock later, if this instruction waits for nothing
+  // and no host reads its registers meanwhile, by our own reading of its word, as `x_wait` itself may wait too often
+  function goes_on(input [31:0] i, input has_word, input has_room, input port_rests);
+    reg alu, from_io, to_io;
+    begin
+      alu = (i[31:30] == 2'b01);
+      from_io = (i[20:17] == 4'd5) | (alu & (i[29:26] != 4'd11) & (i[29:26] != 4'd12) & ~i[25] & (i[2:0] == 3'd5));
+      to_io = (i[24:21] == 4'd5) & (alu ? (i[29:26] != 4'd12) : (i[31:26] == 6'b111001));
+      case (i[31:30])
+        2'b00: goes_on = i[28] & port_rests;                                                // a stream, which runs beside its thread
+        2'b01: goes_on = ((i[29:26] != 4'd12) | i[9]) & (~from_io | has_word) & (~to_io | from_io | has_room);  // no shared store
+        2'b10: goes_on = ~from_io | has_word;
+        default: goes_on = ((i[29:26] == 4'd2) | (i[29:26] == 4'd8) | (i[29:26] == 4'd9) | (i[29:26] == 4'd11)) &  // cut jr jal idle
+                           (~from_io | has_word) & (~to_io | from_io | has_room);
+      endcase
+    end
+  endfunction
+  reg took1, took2, goes, begins;
+  reg [3:0] tid1, tid2, tid3;
+  reg had_word, asked;
+  wire has_room = (hs[tid2*2+:2] == 2'd0) | ((hs[tid2*2+:2] == 2'd2) & ~run[tid2]);
+  always @(posedge clk) begin
+    {tid1, tid2, tid3} <= {s_tid, tid1, tid2};
+    took1 <= rst_n & s_go & ~die[s_tid];
+    took2 <= rst_n & took1 & ~die[tid1];
+    had_word <= (hs[tid1*2+:2] == 2'd2);
+    asked <= h_rgo & (h_slot == tid1);
+    goes <= rst_n & took2 & ~die[tid2] & ~asked & ~(h_rgo & (h_slot == tid2)) &
+            goes_on(x_insn, had_word, has_room, ~run[tid2]);
+    begins <= rst_n & took2 & ~die[tid2] & (x_insn[31:30] == 2'b00) & ~run[tid2] & ~rf[tid2];
+  end
+  always @* if (past & rst_n) begin
+    if (took1) turn_is_read : assert (d_v & ~d_host & (d_tid == tid1) & alive[tid1]);
+    if (took2) turn_is_run : assert (x_live & (x_tid == tid2));
+    if (goes) ready_after_3 : assert (ready[tid3]);
+    if (begins) burst_begins : assert (run[tid3]);
+  end
+
   // ---- a fork held up by others stays on our chip's list until this thread runs again ----
   reg [N-1:0] waits;  // a list of our own, as a property on `held` alone holds for a chip which forgets
   always @(posedge clk)
@@ -209,6 +262,13 @@
   reg stood;
   always @(posedge clk) stood <= rst_n & sending & ~c_go;
   always @* if (past & rst_n & stood) copies_go_on : assert (c_go);
+  reg [4:0] copying;  // clocks since a fork ran, 7 pairs leave within 14 and land 3 later
+  always @(posedge clk) copying <= ~rst_n ? 5'd0 : (do_fork | do_spawn) ? 5'd1 : busy ? copying + 5'd1 : 5'd0;
+  always @* if (past & rst_n) begin
+    if (sending) pairs_leave_in_time : assert ((copying != 5'd0) & (copying + {4'd0, ~turn} < {1'b0, cp, 1'b0}));
+    if (busy) fork_ends_within_17 : assert ((copying != 5'd0) & (copying <= 5'd16));
+    if (busy & ~sending) last_pairs_land : assert (copying <= 5'd14 + (d_copy ? 5'd0 : x_copy ? 5'd1 : 5'd2));
+  end
 
   // ---- 4. fork fills only free slots, makes each of its copies and numbers these from 1 up ----
   always @* if (rst_n) fork_takes_free : assert ((load & (alive | fill)) == 0);
