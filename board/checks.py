@@ -1917,7 +1917,7 @@ def mates(r):
 
 # ---------------------------------------------------------------- unknown languages
 
-@check("learn", "our chip hears two strangers speak languages drawn by a public lottery, a program which gets words of its tape and nothing else writes each language down, and our chip then takes both sides with programs made from these lines alone, 85 of 100 languages work on both sides, none breaks our scripts, and each changed copy of learned lines fails", limit=180)
+@check("learn", "our chip hears two strangers speak languages drawn by a public lottery, a program which gets words of its tape and nothing else writes each language down, and our chip then takes both sides with programs made from these lines alone, 90 of 100 languages work on both sides, none breaks our scripts, and each changed copy of learned lines fails", limit=180)
 def learn(r):
     if r.board["name"] not in ("acorn", "pair") or r.b.khz != 60000:
         raise Skip("needs our chip at 60 MHz behind a serial line at 1 Mbaud, and pins which end inside its FPGA, as on an Acorn")
@@ -1954,5 +1954,5 @@ def learn(r):
         print(*play.table(), sep="\n", flush=True)
     r.b.free()
     n = len(play.rows)
-    need(n and play.count("learned") >= 0.85 * n and not play.count("broken") and not play.missed(), play.said())
+    need(n and play.count("learned") >= 0.9 * n and not play.count("broken") and not play.missed(), play.said())
     return play.said()
