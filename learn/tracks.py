@@ -338,3 +338,87 @@ class Own:
             near = min(t - self.last[role], some[0][0] - t if some else self.bit)
             if near < STRAY * self.bit - LATE:
                 raise Wrong(f"bit {i + 1} of {what} changes {near:.1f} clocks from an edge which takes it")
+
+
+class Exam:
+    """our chip takes one side with a program from learned lines, and our player is another side as a true description has it
+
+    our player can not wait for anybody, so a run without an answer tells first when our chip has sent a request, and a next one
+    has an answer there"""
+
+    def __init__(self, text, learned, scale, name, role):
+        pair = self.pair = Pair(Sheet(text), Sheet(learned), scale)
+        t = self.t = pair.true
+        self.role, self.name, self.bit = role, name, CLK / t.rate
+        self.turns, memory, self.image = plan(pair, role, name)
+        self.data = t.wires.index("data")
+        self.back = t.wires.index("back") if "back" in t.wires else self.data
+        self.shared = bool(t.reply) and self.back == self.data
+        rnd, self.rows = random.Random(f"{name}/{role}/wrong"), []      # same wrong bits as an exam on paper has
+        for turn in self.turns:
+            v = turn.values
+            ask, a = encode(t, t.send, v), answer(t, v, memory) if t.reply else {}
+            say = encode(t, t.reply, a) if t.reply else ""
+            if turn.kind == BROKEN and role == "device":
+                ask = hurt(t, t.send, v, rnd)
+            elif turn.kind == BROKEN:
+                say = hurt(t, t.reply, a, rnd)
+            self.rows.append((turn.kind, ask, say))
+        self.free = role == "controller" and not any(turn.gives for turn in self.turns)     # no word of its host starts an exchange
+        every = set(range(len(t.wires)))
+        if role == "device":
+            self.plays = every - {self.back} | {self.data} if t.reply else every
+        else:
+            self.plays = {self.back} if t.reply else set()
+
+    def wires(self):
+        """where inputs uio0 to uio3 of our chip listen, to our player or to our chip's own output, and a wire which marks a beginning"""
+        return [f"play{i}" if i in self.plays else 28 + i if i < len(self.t.wires) else "high" for i in range(4)], \
+            f"play{Track(self.t, self.plays).mark}"
+
+    def rnd(self, i):
+        return random.Random(f"{self.name}/{self.role}/{i}/track")
+
+    def lasts(self, row):
+        """clocks of a frame"""
+        return len(row) * self.bit if self.t.code == "clock" else sum(n for _, n in shapes(self.t, row)) * unit(self.t)
+
+    def turn(self, i):
+        """clocks one exchange takes at most, with a pause before it"""
+        t, (_, ask, say) = self.t, self.rows[i]
+        bits = 2.5 * t.gap + (sum(t.select[1:]) if t.select else 0) + (t.after[1] if say else 0) + 6
+        return bits * self.bit + 1.03 * (self.lasts(ask) + self.lasts(say)) + 8000
+
+    def changes(self, i):
+        """level changes of one exchange at most"""
+        _, ask, say = self.rows[i]
+        if self.t.code == "clock":
+            return 3 * (len(ask) + len(say) + self.t.after[0] if say else len(ask)) + 4
+        return sum(len(shapes(self.t, row)) for row in (ask, say) if row) + 6
+
+    def sessions(self):
+        """exchanges of one run, as many as both queues of our chip and our recorder hold"""
+        most, out, words, seen = 2 if max(map(self.turn, range(len(self.turns)))) > LONG else 4, [], [0, 0], 0
+        for i, turn in enumerate(self.turns):
+            now = len(turn.gives), len(turn.expects)
+            words, seen = [a + b for a, b in zip(words, now)], seen + self.changes(i)
+            if not out or max(words) > QUEUE or seen > SEEN or len(out[-1]) == most:
+                out.append([])
+                words, seen = list(now), self.changes(i)
+            out[-1].append(i)
+        return out
+
+    def words(self, some, got):
+        """raises Wrong if a host got other words than it should"""
+        due = [w for i in some for w in self.turns[i].expects]
+        if got[:len(due)] != due or not self.free and len(got) != len(due):
+            raise Wrong(f"a host got {got} in place of {due}")
+
+    def asks(self, track, clocks, some, **more):
+        """one run for our bench"""
+        return {"play": track.roll(clocks), "clocks": int(clocks), "gives": [], "free": False, "dry": False,
+                "count": sum(len(self.turns[i].expects) for i in some), **more}
+
+    def run(self):
+        """asks for one run after another, and ends or raises Wrong"""
+        yield from self.device() if self.role == "device" else self.controller()
