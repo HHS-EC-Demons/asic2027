@@ -54,6 +54,49 @@ Our Verilog ran 110,309,071,041 clocks for this, and our learner took 0.4 second
 
 With a repaired line 23 and 317 pass on paper, and all other causes come from reading both descriptions side by side.
 
+## One protocol from start to end
+
+Number 65 of seed `mine` has four wires, a crc and an answer from memory. This one is no part of our draw, so anyone can play this talk on paper in a few seconds with `python3 learn/run.py paper mine 66 --only 65`. Both strangers and our judge know these lines, and our learner never gets them.
+
+```
+wires   back select clock data
+code    clock second
+rate    1770 3%
+rest    high
+order   high
+select  low 3 2
+send    reg:6 check
+reply   after 4 word:8*2=memory[reg+1] check
+check   crc 16 poly 0x8005
+gap     8
+```
+
+From 40 exchanges come 6,110 words, and each holds levels of four wires with clocks since a change before.
+
+| Word | back | select | clock | data | Clocks |
+|---|---|---|---|---|---|
+| `58c1` | 1 | 0 | 1 | 0 | 12,352 |
+| `1926` | 1 | 0 | 0 | 0 | 18,816 |
+| `95f7` | 1 | 0 | 0 | 1 | 1,527 |
+| `d8e7` | 1 | 0 | 1 | 1 | 14,784 |
+
+In 0.3 seconds our learner turned these words into a language.
+
+```
+wires   back select clock data
+code    clock second
+rest    high
+rate    1718 1%
+select  low 3 2
+gap     8
+order   high
+send    place:6 check
+reply   after 4 got:8*2=memory[place] check
+check   crc 16 poly 0x8005
+```
+
+Names differ, since a wire tells how a field behaves and not what a field means, and no wire tells from which place a device reads. Our compiler wrote programs of 83 and 73 words from these lines, and on paper both sides passed.
+
 ## What this does not show
 
 Both strangers, our chip and all wires are simulated, so no noise, no gates and no real board had a part in this. Strangers of this draw come from our own generator, and we tuned our learner on practice protocols of this same generator, so a share of 1,000 counts for this family of languages and for no other. A learner which has to hear acknowledge bits within a frame, several kinds of request, block codes, whitening or several data wires side by side finds nothing, since [our language](describe.md) has no words for these.
