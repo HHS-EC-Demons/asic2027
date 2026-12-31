@@ -14,7 +14,7 @@ on:
 
 env:
   PLAYWRIGHT: 1.66.1
-  SITE: ${{ inputs.site || '52660259904' }} # page run which this film shows
+  SITE: ${{ inputs.site || '52867042200' }} # page run which this film shows
   PARTS: 12
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
