@@ -331,3 +331,52 @@ class Ears:
         if last and last[1] and head - last[0] > FULL:
             raise Torn("newer words came before our host read these")
         return last[1] if last else []
+
+    # ---- our chip speaks ----
+    def examine(self, judge, talk, learned, role, program=None):
+        """why our chip fails on one side of a language, nothing if all is right"""
+        b = self.b
+        q = judge.ask("examine", learned=learned, role=role, program=program, **{k: talk[k] for k in ("text", "name", "scale")})
+        if "why" in q:
+            return q["why"]
+        b.reset()
+        for i, source in enumerate(q["hear"]):
+            b.hear(f"uio{i}", source)
+        b.hear("ui0", q["mark"])
+        b.play((2 << 4 | q["idle"]).to_bytes(3, "big"))         # so no wire moves as a run begins
+        self.code(q["code"])
+        data, poly = [], q["poly"]
+        for at, word in q["data"]:
+            if data and data[-1][0] + len(data[-1][1]) == at:
+                data[-1][1].append(word)
+            else:
+                data.append((at, [word]))
+        while "why" not in q:
+            seen, words = self.once(q, data, poly)
+            q = judge.ask("next", seen=seen, words=words)
+        return q["why"]
+
+    def once(self, q, data, poly):
+        """one run, gives what our recorder heard and words for a host
+
+        all commands which have to come on exact clocks wait in our bridge behind some which only take time, so each run is as a last"""
+        b, port, wait = self.b, self.port, (b"V", 12)
+        b.reset()
+        for at, words in data:
+            b.write(at, words)
+        self.load(bytes.fromhex(q["play"]))
+        start, go = framed(0x60, 0, 0), (b"G", 1)
+        some = [(b"X", 1), wait, framed(0xA0, 0, 0, *halves([poly, 0])), (b"A", 1)]
+        some += [wait, go, start] if q["free"] else [start, wait, go]
+        if q["gives"]:
+            some.append(framed(0x40, *halves(q["gives"])))
+        some = [wait] * (sum(len(c) for c, _ in some) // 12 + 2) + some
+        size = sum(n for _, n in some)
+        port.write(b"".join(c for c, _ in some))
+        got = port.read(size, port.wait)
+        if len(got) < size:
+            raise line.Lost(f"our bridge gave {len(got)} of {size} bytes")
+        port.sleep(q["clocks"] / (b.khz * 1000))
+        seen = [(t, v & 0x1FF) for t, v in b.recorded()]
+        words = [] if q["dry"] else b.drain(1, q["count"], 4 * port.gap) + b.pull(1, 1)
+        return seen[:1] + [now for was, now in zip(seen, seen[1:]) if was[1] != now[1]], words
