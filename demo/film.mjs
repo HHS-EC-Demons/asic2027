@@ -301,9 +301,9 @@ async function lesson(at) {
     window.lesson();
     const { style } = document.body, old = style.transform, wide = innerWidth / innerHeight;
     style.transform = "none";
-    const [text, page] = ["#talk-text", "#talk-learned"].map((id) => document.querySelector(id).getBoundingClientRect()), width = page.right - text.left + 40;
+    const [text, page, hint] = ["#talk-text", "#talk-learned", "#talk-learned .hint"].map((id) => document.querySelector(id).getBoundingClientRect()), width = hint.right - text.left + 40;
     style.transform = old;
-    return [text.left - 20, page.bottom + 20 - width / wide, width];
+    return [text.left - 20, page.bottom + 20 - width / wide, width]; // learned lines are short, so our camera leaves out an empty part on their right
   });
   const says = await lab.textContent("#talk-says");
   if (!/learned your language/.test(says)) fault(`our film's language ends with ${says}`);
