@@ -68,7 +68,7 @@ Ours is ahead in 15 benchmarks, another design is ahead in 7, 6 are level and 5 
 
 ## Rates beside other programs
 
-All 14 slots take turns, so a thread computes 4.7 times slower once 13 others never rest, while a burst which has started keeps its pace. [Run 52806981127](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52806981127) plays our benchmarks on a copy of our source where each free slot takes its turn as if a program computed there without rest.
+All 14 slots take turns, so a thread computes 4.7 times slower once 13 others never rest, while a burst which has started keeps its pace. [Run 52806981127](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52806981127) plays our benchmarks on a copy of our source where each free slot takes its turn as if a program computed there without rest. We changed `jtag_tap.s` later, and [run 52903719527](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52903719527) gives both JTAG rates again.
 
 | benchmark | alone | beside 13 busy threads | program beside these |
 |---|---|---|---|
