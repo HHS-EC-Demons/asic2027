@@ -44,7 +44,7 @@ LEARNERS = 3            # processes which learn while our board plays on
 LIMIT = 300             # seconds a learner may take, as in learn/run.py
 TORN = 20               # times our serial line may lose a byte
 OUT = 28                # first of four pins which end inside our fpga and show what our chip drives
-HOST = {"beat": (28 + 3 * CHUNK) * BYTE, "ahead": AHEAD, "chunk": CHUNK - 2, "room": FULL - 21}     # for strangers, who rest if need be
+HOST = {"byte": BYTE + 1, "cycle": CYCLE, "ahead": AHEAD, "chunk": CHUNK, "full": FULL - 1}         # for strangers, who rest if need be
 LONG = "each message has more level changes than our tape holds, at a pace our serial line can not follow"
 
 

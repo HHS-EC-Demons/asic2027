@@ -85,25 +85,28 @@ def strangers(text, name, exchanges=EXCHANGES):
 
 
 class Host:
-    """how our bench reads our tape, so strangers know how long they have to rest"""
+    """how board/ears.py reads our tape in cycles, so strangers know how long they have to rest"""
 
-    def __init__(self, beat, ahead, chunk, room):
-        """clocks of a cycle, cycles which wait in our bridge, words our host reads in each, and changes our tape holds for sure"""
-        self.beat, self.ahead, self.chunk, self.room = beat, ahead, chunk, room
-        self.times, self.cycle, self.at = [], 0, 0
+    def __init__(self, byte, cycle, ahead, chunk, full):
+        """clocks of a byte, bytes a cycle has at least, cycles which wait in our bridge, words of a read, and changes our tape holds"""
+        self.byte, self.cycle, self.ahead, self.chunk, self.full = byte, cycle, ahead, chunk, full
+        self.times = []                                 # of all changes so far
+        self.now = 0, 1, (1, 1), (1,) * ahead           # clock, next word to read, last ones where a read began, and looks on their way
 
     def keeps(self, more):
-        """takes level changes at these clocks if our host reads each before a newer one is written over it"""
-        times, cycle, at = self.times + more, self.cycle, self.at
+        """takes level changes at these clocks if our host reads each before a newer one is written over it, also one cycle late"""
+        times, (clock, at, was, looks) = self.times + more, self.now
         while True:
-            seen = (cycle + 2) * self.beat          # a look right behind a read shows whether its words were still there
-            if bisect_right(times, seen) - at > self.room:
+            head = 1 + bisect_right(times, clock)       # a look tells whether words of a read before were still there
+            if head - was[0] > self.full:
                 return False
-            if seen > more[-1]:
+            if clock > more[-1]:
                 break
-            at += min(self.chunk, max(0, bisect_right(times, (cycle - self.ahead) * self.beat) - at))
-            cycle += 1
-        self.times, self.cycle, self.at = times, cycle, at
+            n = min(self.chunk, looks[0] - at, 512 - (at & 511))        # a read ends where our tape goes on from its begin
+            size = 28 + 3 * n if n else 25
+            size += 12 * max(0, -((size - self.cycle) // 12))
+            clock, at, was, looks = clock + size * self.byte, at + n, (was[1], at), looks[1:] + (head,)
+        self.times, self.now = times, (clock, at, was, looks)
         return True
 
 
@@ -132,21 +135,21 @@ def placed(items, quiet, host):
     """parts with as many of these items as our tape can hold, and how many come after their usual pause
 
     each item is levels before it, a pause, its changes from there on, its length, and a change at which a new line begins"""
-    out, close, keeps = [], 0, None
+    out, close, keeps, wait = [], 0, None, host["cycle"] * host["byte"] // 2
     for level, pause, moves, long, cut in items:
         for new in (False, True):           # an item which a part can not take opens a next one
             if new or not out or len(out[-1].moves) + len(moves) > REEL:
                 out.append(Part(level, quiet))
                 keeps, pause = Host(**host), 0
             part = out[-1]
-            late = next((k for k in range(60) if keeps.keeps([part.clocks + pause + k * host["beat"] // 2 + t for t, _ in moves])), None)
+            late = next((k * wait for k in range(80) if keeps.keeps([part.clocks + pause + k * wait + t for t, _ in moves])), None)
             if late is not None or not part.moves:
                 break
         if late is None:                    # too long and too fast for our tape
             out.pop()
             continue
         close += bool(part.moves) and not late
-        begin = part.clocks + pause + late * host["beat"] // 2
+        begin = part.clocks + pause + late
         if cut:
             part.cuts.append(len(part.moves) + cut)
         part.moves += [(begin + t, v) for t, v in moves]
