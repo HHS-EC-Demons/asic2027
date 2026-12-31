@@ -1,0 +1,256 @@
+    0.000 [start] HARDWARE 2026-12-31T04:54:25+00:00
+    0.047 [start] python 3.11.2 32bit Linux 6.12.119+rpt-rpi-v8 aarch64
+    0.049 [start] file bench_acorn.pyz sha256 22e38f05af93a5d6682726f9d3cba1604928e679e74172e63fd7ddb5f058db21
+    0.050 [start] script bench.py sha256 6e8534bfd68d824e52bd2412d3f43bec3aa88b1dd9e4b92120b470f6cc873687
+    0.051 [start] script checks.py sha256 60f48656ee6106b4d959aff42dd67ed87cb5763bb71ad2ec74962ca315b5261c
+    0.051 [start] script line.py sha256 a203e904fd324d29d48af4f941d1c5c20581da03f3ee29ac38f3cfe853d4009b
+    0.052 [start] script look.py sha256 12a90cfad0d3f18560266892fbf58206fc510917c88d9c25b6868c95422bc677
+    0.052 [start] script pi.py sha256 6939379ede5ee4ae637b42664556019a64a71a2b593c407a3d261a64dc015206
+    0.053 [start] script lottery.py sha256 624ee3f72b0d20c2045875864fe822f6fd8df2581ee80a0baf0adcba0dd3ab6b
+    0.074 [start] script lottery.csv sha256 b9dee1601d09ae3a357df006fdc8ff0fcb399a2ddb91f1a9e988ded0343b3a39
+    0.075 [start] script pair.py sha256 d197c928da0ad2060bac20067caab05ee6d8cbc0ff5904e7f5ee18d56fa9d4fa
+    0.075 [start] script frames.py sha256 45b07af7595ed8c3e4db46788c60832b1f8f17f4878e647bc4961e888a81e6c2
+    0.075 [start] script pair.csv is not in this file
+    0.076 [start] script ears.py sha256 05c9f2dae980d9670146207352be1ca4f619877fd55de9086f42fe523e9eb07a
+    0.076 [start] build {"board": "acorn", "commit": "356d6831", "khz": 60000, "sha256": "f76b9d9d642fa49bc15600db183af33f7274efe1a844fc7447c526099a0112db", "run": "52345069648", "programs": "53fcbd97", "repacked": "52902575029"} seed 1798692865
+    0.350 [start] look free
+    0.409 [start] bitstream 9730766 bytes, sha256 f76b9d9d642fa49bc15600db183af33f7274efe1a844fc7447c526099a0112db
+    0.677 [start] look free
+    0.687 [start] command fuser -s /dev/ttyAMA0 gave 1
+    0.741 [start] command sudo -n sh -c echo 1 > /sys/bus/pci/devices/0001:01:00.0/remove gave 0
+    0.803 [start] command sudo -n gpiodetect gave 0 'gpiochip15 [pinctrl-rp1] (54 lines)' 'gpiochip11 [gpio-brcmstb@107d517c00] (15 lines)' 'gpiochip12 [gpio-brcmstb@107d517c20] (6 lines)' 'gpiochip13 [gpio-brcmstb@107d508500] (32 lines)' 'gpiochip14 [gpio-brcmstb@107d508520] (4 lines)' 'gpiochip15 [pinctrl-rp1] (54 lines)'
+   93.034 [start] command openFPGALoader --cable libgpiod --pins 10:9:11:8 /tmp/bench97n1rf2j.bit gave 0 '' 'Load SRAM: [==================================================] 100.00%' '' 'Done' 'Shift IR 35' 'ir: 1 isc_done 1 isc_ena 0 init 1 done 1'
+   93.095 [start] command sudo -n pinctrl set 8 ip pd gave 0
+   93.152 [start] command sudo -n pinctrl set 9 ip pd gave 0
+   93.208 [start] command sudo -n pinctrl set 10 ip pd gave 0
+   93.264 [start] command sudo -n pinctrl set 11 ip pd gave 0
+   93.266 [start] loaded in 92.6 s
+   94.430 [start] look free
+   94.430 [start] serial device /dev/ttyAMA0
+   94.430 [start] Raspberry Pi 5 Model B Rev 1.1 called pi-sw2-p44
+   95.056 [start] board acorn raspberry pi Raspberry Pi 5 Model B Rev 1.1
+   95.222 [start] look free
+   95.222 [who] rule bridge and chip answer 0x2027, with 14 slots and commit of this build
+   95.222 [who] clock khz 60000 slots 14 commit 356d6831 chip 0x2027
+   95.222 [who] result passed 14 slots at 60 MHz, commit 356d6831
+   95.381 [who] look free
+   95.381 [wires] rule every known wire to a Raspberry Pi follows both of its ends, on a bare board one jumper is found
+   95.417 [wires] low while nobody drives [] pi 0x18
+   95.441 [wires] wire J5 joins [] gpio [3]
+   95.465 [wires] wire H5 joins [] gpio [4]
+   95.500 [wires] other than its documents say {}
+   95.500 [wires] result passed 2 pins and 2 GPIO follow
+   95.654 [wires] look free
+   95.654 [learn] rule our chip hears two strangers speak languages drawn by a public lottery, a program which gets words of its tape and nothing else writes each language down, and our chip then takes both sides with programs made from these lines alone, 90 of 100 languages work on both sides, none breaks our scripts, and each changed copy of learned lines fails
+   95.679 [learn] languages drawn from practice
+  104.435 [learn] number 0 verdict stopped exchanges 181 changes 20796 words 20598 digest f028ee294e748dac seconds 5.5 why controller stopped, too fast, a level of 166.20 clocks lasts 170 on our chip, which counts whole ones, and may be off by 2.49; device stopped, too fast, a level of 166.20 clocks lasts 170 on our chip, which counts whole ones, and may be off by 2.49
+  104.435 [learn] learned lines 'wires   data\ncode    uart 7 stop 2\nrest    high\nparity  odd\norder   low\nsend    any1:7 fix1:14=4737 count:7=0..16 word:14*count check\ncheck   xor 7 init 0x30\nrate    3592051 0.10%\ngap     13\n'
+  112.186 [learn] 1 control, a changed detail for our device noticed, a host got [] in place of [35358, 44485, 31042, 8092, 17365, 60472, 43793, 29874, 20577, 64835, 24846]
+  112.187 [learn] number 1 verdict learned controller right device right control noticed exchanges 40 changes 4462 words 10930 digest c49da690b8114294 seconds 7.8
+  112.187 [learn] learned lines 'wires   select data\ncode    plain\nrest    high\nstuff   7 equal\nlead    0101000110001110010010\norder   high\nsend    word:16*11 check\ncheck   crc 11 poly 0x385 xor 0x29 refout\nrate    2010 1.05%\nselect  low 4 2\ngap     26\n'
+  113.904 [learn] 2 control, a changed detail for our controller noticed, level change 4 of a request comes -50336.0 clocks off
+  113.905 [learn] number 2 verdict learned controller right device right control noticed exchanges 40 changes 2440 words 8434 digest 92041f757f0cd425 seconds 4.5
+  113.905 [learn] learned lines 'wires   data\ncode    uart 9 stop 1\nrest    high\nparity  odd\norder   low\nsend    count:9=0..17 word:9*count check\ncheck   xor 9\nrate    1201 1.05%\ngap     16\n'
+  125.758 [learn] 3 control, swapped wires for our device noticed, an answer has 0 of 102 level changes
+  125.761 [learn] number 3 verdict learned controller right device right control noticed exchanges 141 changes 42916 words 42478 digest 25c8d58d8c54e72b seconds 7.8
+  125.761 [learn] learned lines 'wires   back data\ncode    biphase 0\nrest    low\nlead    1111111101100001001011101\norder   high\nsend    count:5=0..6 any1:16 word:16*count check\nreply   after 1..7 fix1:6=32 any1:16=any1^42712 word:16*count=word^42712 check\ncheck   crc 8 poly 0xbf init 0xd7 refin refout\nrate    395001 5.05%\ngap     4\n'
+  127.707 [learn] 4 control, a changed detail for our controller noticed, bit 208 of a request is wrong
+  127.709 [learn] number 4 verdict learned controller right device right control noticed exchanges 40 changes 23641 words 23403 digest 27701c0abc0b3c73 seconds 5.9
+  127.709 [learn] learned lines 'wires   data select clock\ncode    clock second\nrest    high\nrate    29555 1%\nselect  high 2 1\ngap     9\norder   high\nsend    fix1:11=1848 word:6*31 check\nreply   after 1 ones:6=63 fix2:16=14511\ncheck   crc 16 poly 0x3d65 init 0xffff\n'
+  128.255 [learn] 5 control, a changed detail for our device noticed, a host got [] in place of [59107, 56631, 14977, 29152, 7535, 61348, 25345, 4249, 39128, 37589, 39369, 36988]
+  128.255 [learn] number 5 verdict learned controller right device right control noticed exchanges 40 changes 4680 words 5310 digest 2ed34b8a2490af03 seconds 5.7
+  128.255 [learn] learned lines 'wires   data\ncode    pulse 3 3 3 6 stop 2\nrest    high\nlead    16 8\norder   high\nsend    word:16*3 check\ncheck   xor 8\nrate    40034 1.05%\ngap     28\n'
+  134.326 [learn] 6 control, swapped wires for our controller noticed, a request has 0 of 30 level changes
+  134.327 [learn] number 6 verdict learned controller right device right control noticed exchanges 40 changes 8940 words 10094 digest 11f3b04a7de0caa0 seconds 4.7
+  134.327 [learn] learned lines 'wires   data back\ncode    manchester fall\nrest    low\nlead    1010101000\norder   high\nsend    place:11\nreply   after 1..9 fix1:7=116 got:28*4=memory[place]\nrate    7499 3.05%\ngap     10\n'
+  137.342 [learn] 7 control, a changed detail for our device noticed, an answer has 0 of 72 level changes
+  137.344 [learn] number 7 verdict learned controller right device right control noticed exchanges 148 changes 38756 words 38358 digest ce7e97da0e05791a seconds 3.9
+  137.344 [learn] learned lines 'wires   data\ncode    pulse 5 3 3 2\nrest    high\nlead    13 8\norder   high\nsend    fix1:1=0 count:3=0..4 fix2:13=7335 word:21*count check\nreply   after 3..9 word:21*count=word^4874 check\ncheck   crc 14 poly 0x805 init 0x3fff\nrate    2999995 0.55%\ngap     52\n'
+  139.259 [learn] 8 control, a changed detail for our controller noticed, level change 2 of a request comes 2001.0 clocks off
+  139.260 [learn] number 8 verdict learned controller right device right control noticed exchanges 40 changes 21334 words 21136 digest b258e86cedf3aa7b seconds 3.0
+  139.260 [learn] learned lines 'wires   data\ncode    manchester fall\nrest    high\nlead    01010101010101010001010\norder   high\nparity  odd\nsend    any1:2 place:12 fix1:3=2 count:5=0..17 check\nreply   after 13..27 got:32*count=memory[place] check\ncheck   xor 8\nrate    14997 1.56%\ngap     18\n'
+  144.545 [learn] 9 control, a changed detail for our device noticed, a host got [] in place of [0, 3]
+  144.546 [learn] number 9 verdict learned controller right device right control noticed exchanges 64 changes 6742 words 6704 digest fa198e4a65d839d9 seconds 3.8
+  144.546 [learn] learned lines 'wires   data\ncode    manchester fall\nrest    high\nlead    010101\norder   high\nsend    fix1:4=0 count:5=0..16 any1:4 word:8*count\nrate    38095 1.05%\ngap     10\n'
+  148.698 [learn] 10 control, a changed detail for our controller noticed, level change 26 of a request comes 20.2 clocks off
+  148.700 [learn] number 10 verdict learned controller right device right control noticed exchanges 174 changes 32890 words 32572 digest 3f3e3a3ee11e4c83 seconds 4.5
+  148.700 [learn] learned lines 'wires   data\ncode    manchester rise\nrest    high\nlead    101010101010101011\norder   high\nsend    fix1:6=0 count:4=0..8 word:23*count check\ncheck   sum 8 init 0xff\nrate    1523803 1.05%\ngap     35\n'
+  153.656 [learn] 11 control, swapped wires for our device noticed, bit 1 of an answer is wrong
+  153.657 [learn] number 11 verdict learned controller right device right control noticed exchanges 40 changes 17304 words 21238 digest a38b7deccf9ce55f seconds 5.2
+  153.657 [learn] learned lines 'wires   clock select data\ncode    clock first\nrest    high\nrate    2526 1%\nselect  low 1 4\ngap     17\norder   high\nsend    any1:3 count:4=0..11 word:22*count check\nreply   after 1 ones:1=1 fix1:6=25 fix2:16=25\ncheck   xor 16\n'
+  153.854 [learn] 12 control, a changed detail for our controller noticed, level change 4 of a request comes 150.0 clocks off
+  153.854 [learn] number 12 verdict learned controller right device right control noticed exchanges 122 changes 5652 words 5614 digest 30fe6c2c29c4f3cc seconds 3.9
+  153.854 [learn] learned lines 'wires   data select\ncode    pulse 2 2 3 3\nrest    low\nlead    16 2\norder   high\nsend    place:6 any1:6\nreply   after 1..40 got:8=memory[place]\nrate    399991 0.16%\nselect  low 1 1\ngap     28\n'
+  155.974 [learn] look free
+  158.513 [learn] 13 control, a changed detail for our device noticed, an answer has 0 of 20 level changes
+  158.514 [learn] number 13 verdict learned controller right device right control noticed exchanges 174 changes 12366 words 12248 digest 2499e797b420e2ff seconds 2.7
+  158.514 [learn] learned lines 'wires   data\ncode    uart 8 stop 2\nrest    high\nparity  odd\norder   low\nsend    any1:8 count:8=0..6 word:16*count check\nreply   after 14..34 any1:8=any1+1 fix1:8=108 check\ncheck   sum 8 xor 0xff\nrate    1999987 0.30%\ngap     29\n'
+  159.171 [learn] 14 control, swapped wires for our controller noticed, bit 1 of a request is wrong
+  159.172 [learn] number 14 verdict learned controller right device right control noticed exchanges 46 changes 13571 words 13453 digest a9787ffd158c58a2 seconds 1.2
+  159.172 [learn] learned lines 'wires   data back select clock\ncode    clock second\nrest    low\nrate    40609 1%\nselect  high 2 4\ngap     8\norder   high\nsend    any1:5 place:10 fix1:16=55006 any2:9 check\nreply   after 16 any1:5=any1^24 any2:9=any2+1 got:16=memory[place] check\ncheck   xor 16 init 0xffff\n'
+  165.061 [learn] 15 control, swapped wires for our device noticed, a host got [] in place of [89, 1, 11, 51, 2, 208, 34]
+  165.062 [learn] number 15 verdict learned controller right device right control noticed exchanges 40 changes 4023 words 4899 digest f7debeb7bf2095ec seconds 5.0
+  165.062 [learn] learned lines 'wires   data select clock\ncode    clock second\nrest    high\nrate    4011 1%\nselect  low 4 1\ngap     17\norder   low\nsend    any1:7 count:2=0..3 fix1:2=0 word:8*count check\ncheck   crc 16 poly 0x6a19 init 0x2bb0 refin refout\n'
+  175.459 [learn] 16 control, a changed detail for our controller noticed, a host got [1, 1] in place of [0, 593, 0, 1333]
+  175.460 [learn] number 16 verdict learned controller right device right control noticed exchanges 40 changes 9917 words 14761 digest e5ba2c8733c8d664 seconds 11.0
+  175.460 [learn] learned lines 'wires   select clock back data\ncode    clock second\nrest    low\nrate    1224 1%\nselect  low 3 1\ngap     9\norder   high\nsend    any1:12 any2:4 fix1:11=2044 word:14*3\nreply   after 0 ones:4=15 any1:12=any1 fix2:16=65414\n'
+  176.721 [learn] 17 control, a changed detail for our device noticed, bit 1 of an answer is wrong
+  176.726 [learn] number 17 verdict learned controller right device right control noticed exchanges 153 changes 84681 words 83803 digest ae675c13128bc295 seconds 4.5
+  176.726 [learn] learned lines 'wires   clock data select back\ncode    clock second\nrest    high\nrate    970890 1%\nselect  low 4 1\ngap     4\norder   low\nsend    any1:5 any2:16 any3:9 any4:16 any5:9 any6:16 any7:9 any8:16 any9:9 any10:16 any11:9 any12:16 any13:9 any14:16 any15:9 check\nreply   after 8 any1:5=any1^27 check\ncheck   xor 16\n'
+  183.670 [learn] 18 control, swapped wires for our controller noticed, a request has 0 of 36 level changes
+  183.670 [learn] number 18 verdict learned controller right device right control noticed exchanges 203 changes 7040 words 7002 digest 7f7edbcf343a98b6 seconds 5.5
+  183.670 [learn] learned lines 'wires   back data\ncode    uart 8 stop 1\nrest    high\nparity  odd\norder   high\nsend    word:8*5\nreply   after 1..6 fix1:8=123\nrate    1860281 0.57%\ngap     20\n'
+  192.991 [learn] 19 control, swapped wires for our device noticed, bit 3 of an answer is wrong
+  192.992 [learn] number 19 verdict learned controller right device right control noticed exchanges 40 changes 9903 words 15951 digest b08231505d2777f5 seconds 9.5
+  192.992 [learn] learned lines 'wires   back clock select data\ncode    clock first\nrest    high\nrate    1088 1%\nselect  low 1 2\ngap     17\norder   high\nsend    count:3=0..7 fix1:8=223 any1:4 word:18*count\nreply   after 12 ones:4=15 any1:4=any1+1\n'
+  195.532 [learn] 20 control, a changed detail for our controller noticed, level change 6 of a request comes -17985.0 clocks off
+  195.533 [learn] number 20 verdict learned controller right device right control noticed exchanges 40 changes 16586 words 22956 digest 4a0b4690a979f6a6 seconds 5.9
+  195.533 [learn] learned lines 'wires   data\ncode    pulse 4 3 1 4 stop 1\nrest    high\nlead    13 3\norder   high\nsend    fix1:2=0 count:5=0..17 word:27*count check\ncheck   crc 8 poly 0x31 xor 0x90\nrate    9975 1.05%\ngap     20\n'
+  204.714 [learn] 21 control, a changed detail for our device noticed, an answer has 0 of 62 level changes
+  204.715 [learn] number 21 verdict learned controller right device right control noticed exchanges 40 changes 4674 words 9258 digest 4ccd866329ae3ea7 seconds 5.3
+  204.715 [learn] learned lines 'wires   back data\ncode    manchester rise\nrest    high\nlead    101\norder   low\nsend    any1:3 place:6 check\nreply   after 5..19 fix1:7=3 got:18=memory[place] check\ncheck   xor 16\nrate    1250 3.05%\ngap     19\n'
+  205.744 [learn] 22 control, swapped wires for our controller noticed, a request has 0 of 28 level changes
+  205.744 [learn] number 22 verdict learned controller right device right control noticed exchanges 40 changes 2588 words 3548 digest f3de127296e15c11 seconds 5.4
+  205.744 [learn] learned lines 'wires   data back\ncode    flip 1\nrest    high\nstuff   7 zeros\nlead    111111110101\norder   high\nparity  even\nsend    any1:7 place:15 count:8=0..10 check\nreply   after 1..15 any1:7=any1 fix1:8=18 got:4*count+1=memory[place] check\ncheck   xor 8 init 0xff\nrate    7999 0.14%\ngap     9\n'
+  213.867 [learn] number 23 verdict stopped exchanges 163 changes 32920 words 32602 digest e0c509d1b1f5cdbb seconds 4.8 why controller stopped, too fast, a next bit is due 25 clocks after one before and our program needs 29; device stopped, too fast, a next bit is due 25 clocks after one before and our program needs 29
+  213.867 [learn] learned lines 'wires   select data\ncode    pulse 2 2 3 1\nrest    high\nlead    6 6\norder   high\nparity  odd\nsend    any1:4 any2:4 fix1:13=1934 place:5 check\nreply   after 15..20 any2:4=any2 fix2:13=1934 got:5*6=memory[place] check\ncheck   crc 5 poly 0x15 xor 0x1f\nrate    2360031 0.99%\nselect  high 3 1\ngap     18\n'
+  214.396 [learn] 24 control, a changed detail for our controller noticed, bit 4 of a request is wrong
+  214.396 [learn] number 24 verdict learned controller right device right control noticed exchanges 40 changes 4693 words 5107 digest 6a31322d05f369cd seconds 4.7
+  214.396 [learn] learned lines 'wires   select back data clock\ncode    clock second\nrest    high\nrate    7143 1%\nselect  low 2 1\ngap     4\norder   high\nparity  even\nsend    any1:3 fix1:12=3676 check\nreply   after 8 any1:3=any1 check\ncheck   crc 8 poly 0x31 init 0xff xor 0xff\n'
+  218.211 [learn] 25 control, a changed detail for our device noticed, level change 40 of an answer comes -12500.0 clocks off
+  218.212 [learn] number 25 verdict learned controller right device right control noticed exchanges 40 changes 10364 words 14962 digest 074226dd9d786d58 seconds 4.4
+  218.212 [learn] learned lines 'wires   data\ncode    manchester rise\nrest    low\nlead    101010101010101000010\norder   high\nsend    fix1:3=0 count:4=0..9 any1:8 any2:16 word:18*count check\nreply   after 6..14 fix2:4=12 fix3:16=44700\ncheck   crc 16 poly 0xc867 init 0xb8f0\nrate    2400 2.05%\ngap     20\n'
+  218.403 [learn] look free
+  226.796 [learn] number 26 verdict stopped exchanges 183 changes 58062 words 57464 digest 4830cf969f02d719 seconds 3.1 why controller stopped, too fast, a next bit is due 20 clocks after one before and our program needs 26; device stopped, too fast, a next bit is due 20 clocks after one before and our program needs 26
+  226.796 [learn] learned lines 'wires   data\ncode    pulse 1 1 1 4 stop 1\nrest    low\nlead    8 8\norder   high\nsend    fix1:5=9 any1:8 word:16*8\nreply   after 2..7 any1:8=any1 fix2:4=1\nrate    2940091 0.49%\ngap     17\n'
+  229.383 [learn] 27 control, a changed detail for our device noticed, a host got [] in place of [1, 8962, 160, 7, 4149, 137, 135, 246, 23, 250, 62, 46, 1, 5767, 198]
+  229.383 [learn] number 27 verdict learned controller right device right control noticed exchanges 82 changes 5254 words 5216 digest 14c827fd55d2c4d4 seconds 4.3
+  229.384 [learn] learned lines 'wires   data\ncode    flip 1\nrest    high\nstuff   5 zeros\nlead    1111111111111111111111111010011111110101\norder   low\nsend    count:4=0..8 fix1:9=128 any1:14 word:8*count\nrate    63366 1.05%\ngap     8\n'
+  230.528 [learn] 28 control, a changed detail for our controller noticed, level change 17 of a request comes -5625.0 clocks off
+  230.528 [learn] number 28 verdict learned controller right device right control noticed exchanges 40 changes 5240 words 5202 digest fb47b95c4a52c095 seconds 4.6
+  230.528 [learn] learned lines 'wires   back data\ncode    pulse 1 4 1 7 stop 1\nrest    high\nlead    14 5\norder   low\nsend    any1:6 fix1:3=3 word:9*4 check\nreply   after 4..12 fix2:12=1678\ncheck   xor 4\nrate    31998 0.30%\ngap     30\n'
+  231.246 [learn] 29 control, a changed detail for our device noticed, an answer has 0 of 46 level changes
+  231.247 [learn] number 29 verdict learned controller right device right control noticed exchanges 145 changes 16652 words 16494 digest 6f76f25e7cfdabd4 seconds 2.2
+  231.247 [learn] learned lines 'wires   data\ncode    manchester rise\nrest    low\nlead    1010101010101010111011011010100\norder   high\nsend    any1:14 check\nreply   after 5..9 fix1:7=54\ncheck   crc 7 poly 0x9 xor 0x3b\nrate    419996 1.55%\ngap     36\n'
+  234.693 [learn] 30 control, a changed detail for our controller noticed, level change 16 of a request comes 259.6 clocks off
+  234.694 [learn] number 30 verdict learned controller right device right control noticed exchanges 125 changes 5324 words 5286 digest aceb9ba12b697c0d seconds 2.1
+  234.694 [learn] learned lines 'wires   data\ncode    uart 8 stop 1\nrest    low\nparity  even\norder   low\nsend    any1:8 any2:8 check\nreply   after 2..22 any2:8=any2+1 check\ncheck   crc 16 poly 0xc867 init 0x312c refin refout\nrate    230403 0.55%\ngap     15\n'
+  244.768 [learn] 31 control, swapped wires for our device noticed, an answer has 0 of 60 level changes
+  244.769 [learn] number 31 verdict learned controller right device right control noticed exchanges 45 changes 11304 words 11226 digest 00b6a5981086fd89 seconds 10.4
+  244.769 [learn] learned lines 'wires   select back data\ncode    manchester fall\nrest    high\nlead    101010111000\norder   high\nsend    place:9 count:3=0..7 check\nreply   after 1..13 fix1:7=4 got:26*count=memory[place] check\ncheck   sum 16 init 0xffff\nrate    47999 5.05%\nselect  low 3 4\ngap     10\n'
+  249.703 [learn] 32 control, a changed detail for our controller noticed, bit 5 of a request is wrong
+  249.710 [learn] number 32 verdict learned controller right device right control noticed exchanges 183 changes 113314 words 112156 digest 6d2825ae6f7b03b3 seconds 5.8
+  249.710 [learn] learned lines 'wires   clock back data\ncode    clock second\nrest    high\nrate    2105301 1%\ngap     16\norder   high\nparity  even\nsend    fix1:4=3 any1:8 count:8=0..15 place:14 check\nreply   after 4 fix2:4=3 any1:8=any1 got:22*count=memory[place] check\ncheck   crc 16 poly 0x8005 xor 0x1ac6\n'
+  250.278 [learn] 33 control, a changed detail for our device noticed, bit 4 of an answer is wrong
+  250.280 [learn] number 33 verdict learned controller right device right control noticed exchanges 219 changes 39398 words 39000 digest db465d63a300c8d6 seconds 1.7
+  250.280 [learn] learned lines 'wires   back select clock data\ncode    clock first\nrest    high\nrate    824727 1%\nselect  low 4 2\ngap     4\norder   high\nsend    fix1:11=1820 any1:16 any2:16 check\nreply   after 0 ones:7=127 fix2:16=7225\ncheck   crc 8 poly 0x1d init 0xff xor 0xff\n'
+  263.467 [learn] number 34 verdict stopped controller wrong exchanges 189 changes 39080 words 38682 digest cfae19e7722ff8f8 seconds 9.3 why controller, without a run, parity; device stopped, too fast, our program is 690 clocks behind when an answer is due
+  263.467 [learn] learned lines 'wires   data\ncode    manchester fall\nrest    high\nlead    010101010010101\norder   high\nsend    any1:4 word:7*7\nreply   after 14..34 fix1:9=505 word:7*7=word\nrate    2480001 2.05%\ngap     10\n'
+  264.816 [learn] 35 control, swapped wires for our device noticed, bit 1 of an answer is wrong
+  264.816 [learn] number 35 verdict learned controller right device right control noticed exchanges 40 changes 4772 words 5986 digest 669bec47c47ed02d seconds 9.4
+  264.816 [learn] learned lines 'wires   clock data select\ncode    clock second\nrest    low\nrate    3106 1%\nselect  low 2 3\ngap     16\norder   high\nsend    fix1:7=41 any1:1 place:13 fix0:1=1\nreply   after 1 any1:1=any1^1 fix2:5=1 got:17=memory[place]\n'
+  266.487 [learn] 36 control, a changed detail for our controller noticed, level change 2 of a request comes -9474.6 clocks off
+  266.488 [learn] number 36 verdict learned controller right device right control noticed exchanges 40 changes 4798 words 14344 digest 850249f6a3c4375e seconds 3.0
+  266.488 [learn] learned lines 'wires   data\ncode    flip 1\nrest    high\nstuff   4 zeros\nlead    1\norder   high\nsend    any1:11 fix1:3=0 count:5=0..17 word:28*count\nrate    1296 1.05%\ngap     7\n'
+  269.267 [learn] 37 control, a changed detail for our device noticed, a host got [] in place of [806, 637, 532, 693, 379, 228, 408, 60, 357, 333, 951, 947, 896, 311, 85, 365]
+  269.267 [learn] number 37 verdict learned controller right device right control noticed exchanges 40 changes 4919 words 5319 digest aea5db192e1d09bd seconds 2.2
+  269.267 [learn] learned lines 'wires   select clock data\ncode    clock second\nrest    low\nrate    7281 1%\nselect  low 1 2\ngap     2\norder   high\nsend    word:10*4 check\ncheck   crc 8 poly 0x31 xor 0xdf\n'
+  269.402 [learn] 38 control, a changed detail for our controller noticed, level change 51 of a request comes 454.0 clocks off
+  269.403 [learn] number 38 verdict learned controller right device right control noticed exchanges 120 changes 9920 words 9842 digest 086eed07a5da9b11 seconds 0.6
+  269.403 [learn] learned lines 'wires   data\ncode    pulse 1 2 1 5 stop 2\nrest    low\nlead    14 6\norder   high\nsend    fix1:10=747 any1:13 check\ncheck   crc 16 poly 0x4753 xor 0x69f6\nrate    398015 1.05%\ngap     36\n'
+  276.384 [learn] look free
+  277.351 [learn] 39 control, swapped wires for our device noticed, a host got [] in place of [65, 46, 53, 27, 105, 118, 68, 10, 117, 31, 94, 62, 60, 106, 122, 72, 18, 123, 53]
+  277.352 [learn] number 39 verdict learned controller right device right control noticed exchanges 129 changes 30226 words 29948 digest 635d04e0273f80ff seconds 4.8
+  277.353 [learn] learned lines 'wires   data select\ncode    manchester rise\nrest    low\nlead    01111111111000100\norder   high\nsend    word:7*19\nrate    277668 1.05%\nselect  low 1 3\ngap     10\n'
+  277.480 [learn] 40 control, a changed detail for our controller noticed, level change 2 of a request comes -14.6 clocks off
+  277.481 [learn] number 40 verdict learned controller right device right control noticed exchanges 179 changes 16844 words 16686 digest f0fda7d774efba89 seconds 2.7
+  277.481 [learn] learned lines 'wires   data\ncode    manchester fall\nrest    high\nlead    1010101010101010101010100010\norder   low\nsend    count:4=0..8 fix1:8=117 word:8*count\nrate    2237117 1.05%\ngap     35\n'
+  277.796 [learn] 41 control, a changed detail for our device noticed, a host got [] in place of [0, 1, 40946, 52, 1, 5, 43559, 69, 54190, 36, 23732, 448, 97, 95, 53440, 112]
+  277.797 [learn] number 41 verdict learned controller right device right control noticed exchanges 105 changes 6066 words 6028 digest 1d15dd9072e1c0ab seconds 1.6
+  277.797 [learn] learned lines 'wires   data\ncode    plain\nrest    high\nstuff   4 equal\nlead    01011101\norder   high\nsend    any1:1 fix1:8=92 count:3=0..6 word:25*count\nrate    150752 1.05%\ngap     22\n'
+  284.963 [learn] number 42 verdict stopped controller right exchanges 189 changes 29092 words 28814 digest ba05bda63333c8d9 seconds 4.0 why device stopped, too fast, our program is 472 clocks behind when an answer is due
+  284.963 [learn] learned lines 'wires   data\ncode    biphase 0\nrest    high\nlead    000000001101010\norder   high\nsend    count:3=0..4 place:16 check\nreply   after 2..11 got:8*count=memory[place] check\ncheck   crc 16 poly 0xb491 init 0xffff\nrate    2500013 2.99%\ngap     10\n'
+  286.141 [learn] 43 control, a changed detail for our device noticed, an answer has 0 of 46 level changes
+  286.141 [learn] number 43 verdict learned controller right device right control noticed exchanges 40 changes 6628 words 6590 digest ce284ae4e17c2670 seconds 4.7
+  286.141 [learn] learned lines 'wires   data\ncode    manchester fall\nrest    high\nlead    010101010101\norder   high\nsend    place:15 fix1:14=11241 any1:5 fix2:1=0 count:3=0..5 any2:6 check\nreply   after 1..7 any2:6=any2+1 got:16*count=memory[place] check\ncheck   xor 4\nrate    19995 5.05%\ngap     6\n'
+  287.002 [learn] this part plays once more, our tape has 541 of 540 level changes
+  287.085 [learn] this part plays once more, our tape has 541 of 540 level changes
+  287.167 [learn] this part plays once more, our tape has 541 of 540 level changes
+  287.250 [learn] this part plays once more, our tape has 541 of 540 level changes
+  287.332 [learn] this part plays once more, our tape has 541 of 540 level changes
+  287.332 [learn] number 45 verdict broken exchanges 0 changes 0 words 0 seconds 0 why words got lost 5 times
+  287.528 [learn] 44 control, a changed detail for our controller noticed, level change 2 of a request comes 18.2 clocks off
+  287.529 [learn] number 44 verdict learned controller right device right control noticed exchanges 197 changes 28044 words 27766 digest 1481aad4f5c80ce1 seconds 3.0
+  287.529 [learn] learned lines 'wires   data\ncode    biphase 0\nrest    low\nlead    000000000000000000000000000000100010\norder   high\nsend    any1:8 count:3=0..5 any2:8 word:8*count check\ncheck   crc 8 poly 0x9f init 0x4b\nrate    1624364 1.05%\ngap     4\n'
+  292.985 [learn] 46 control, a changed detail for our controller noticed, level change 2 of a request comes -294.0 clocks off
+  292.985 [learn] number 46 verdict learned controller right device right control noticed exchanges 66 changes 2252 words 2254 digest 5ae65cc07dbcf24d seconds 5.2
+  292.985 [learn] learned lines 'wires   data\ncode    plain\nrest    high\nstuff   3 equal\nlead    01010101010101010\norder   high\nsend    any1:9 any2:16\nrate    39795 1.05%\ngap     20\n'
+  294.120 [learn] 47 control, swapped wires for our device noticed, bit 2 of an answer is wrong
+  294.122 [learn] number 47 verdict learned controller right device right control noticed exchanges 81 changes 29721 words 29443 digest 8a0735a87024800f seconds 3.2
+  294.122 [learn] learned lines 'wires   data clock\ncode    clock first\nrest    high\nrate    142860 1%\ngap     33\norder   high\nsend    fix1:13=5160 count:3=0..7 any1:5 word:16*count check\nreply   after 1 fix2:3=5 word:16*count=word check\ncheck   crc 7 poly 0x9 init 0x7f\n'
+  294.335 [learn] 48 control, a changed detail for our controller noticed, bit 4 of a request is wrong
+  294.335 [learn] number 48 verdict learned controller right device right control noticed exchanges 80 changes 11496 words 11378 digest 6814b810249f8d8c seconds 1.4
+  294.335 [learn] learned lines 'wires   clock data back\ncode    clock second\nrest    low\nrate    47293 1%\ngap     4\norder   low\nsend    count:3=0..6 fix1:3=0 place:3\nreply   after 0 got:16*count=memory[place]\n'
+  299.878 [learn] 49 control, a changed detail for our device noticed, a host got [] in place of [0, 0, 3, 10, 2, 2, 2, 74, 233, 85, 3, 0, 3, 142]
+  299.879 [learn] number 49 verdict learned controller right device right control noticed exchanges 142 changes 12652 words 12534 digest 5463d66bac41dd49 seconds 3.6
+  299.879 [learn] learned lines 'wires   data\ncode    biphase 1\nrest    low\nlead    111011100100111000001111\norder   low\nsend    any1:2 count:2=0..3 fix1:5=0 any2:2 any3:8 word:8*count check\ncheck   sum 8 init 0x62\nrate    196081 1.05%\ngap     10\n'
+  302.554 [learn] 50 control, swapped wires for our controller noticed, a request has 0 of 94 level changes
+  302.556 [learn] number 50 verdict learned controller right device right control noticed exchanges 59 changes 29984 words 29706 digest c108272fce06a687 seconds 3.0
+  302.556 [learn] learned lines 'wires   data back\ncode    manchester fall\nrest    low\nlead    101010101010101001\norder   high\nsend    place:14 fix1:1=0 count:5=0..19 any1:4 fix2:10=391 check\nreply   after 14..22 fix3:10=391 got:27*count+1=memory[place] check\ncheck   crc 10 poly 0x371 init 0x3ff xor 0x3ff\nrate    149999 5.05%\ngap     37\n'
+  303.467 [learn] 51 control, a changed detail for our device noticed, an answer has 0 of 20 level changes
+  303.467 [learn] number 51 verdict learned controller right device right control noticed exchanges 40 changes 7090 words 7052 digest aecda09e9e047077 seconds 2.1
+  303.467 [learn] learned lines 'wires   data\ncode    uart 8 stop 1\nrest    high\norder   low\nsend    count:8=0..17 place:16 fix1:16=36412 check\nreply   after 3..17 got:24*count=memory[place] check\ncheck   crc 8 poly 0x1d init 0xff\nrate    85188 0.15%\ngap     29\n'
+  307.047 [learn] 52 control, a changed detail for our controller noticed, level change 2 of a request comes 16.9 clocks off
+  307.048 [learn] number 52 verdict learned controller right device right control noticed exchanges 150 changes 8772 words 8694 digest 640b4edad1d06bd2 seconds 2.0
+  307.048 [learn] learned lines 'wires   data\ncode    uart 8 stop 1\nrest    high\nparity  even\norder   low\nsend    any1:8 count:8=0..15 word:8*count\nrate    912466 1.05%\ngap     28\n'
+  312.118 [learn] this part plays once more, our tape has 3801 of 3800 level changes
+  313.673 [learn] this part plays once more, our tape has 3801 of 3800 level changes
+  315.248 [learn] this part plays once more, our tape has 3801 of 3800 level changes
+  316.805 [learn] this part plays once more, our tape has 3801 of 3800 level changes
+  318.363 [learn] this part plays once more, our tape has 3801 of 3800 level changes
+  318.363 [learn] number 54 verdict broken exchanges 0 changes 0 words 0 seconds 0 why words got lost 5 times
+  318.559 [learn] 53 control, a changed detail for our device noticed, level change 3 of an answer comes 60.0 clocks off
+  318.559 [learn] number 53 verdict learned controller right device right control noticed exchanges 211 changes 11306 words 11228 digest 0976800d1912c687 seconds 11.7
+  318.559 [learn] learned lines 'wires   data back\ncode    uart 8 stop 1\nrest    low\norder   high\nsend    fix1:8=91 any1:8 any2:16 any3:16\nreply   after 5..11 fix2:8=219 any1:8=any1^43 fix3:8=162\nrate    3000101 0.56%\ngap     12\n'
+  322.576 [learn] this part plays once more, our host marked time too late
+  327.444 [learn] 55 control, a changed detail for our device noticed, level change 10 of an answer comes 120.0 clocks off
+  327.446 [learn] number 55 verdict learned controller right device right control noticed exchanges 177 changes 27516 words 27238 digest d2ba542fbdcfe255 seconds 5.8
+  327.446 [learn] learned lines 'wires   data\ncode    uart 8 stop 1\nrest    high\norder   low\nsend    count:8=1..14 fix1:16=18340 word:24*count check\nreply   after 3..13 fix2:16=18340 fix3:8=107\ncheck   crc 8 poly 0x9b xor 0xff refin refout\nrate    1000071 0.31%\ngap     19\n'
+  328.048 [learn] 56 control, a changed detail for our controller noticed, level change 2 of a request comes 2815.5 clocks off
+  328.048 [learn] number 56 verdict learned controller right device right control noticed exchanges 40 changes 1360 words 2440 digest 96ac7b4aefb321e1 seconds 4.6
+  328.048 [learn] learned lines 'wires   select data\ncode    plain\nrest    low\nlead    10101010101010101101101001110111010111100\norder   high\nsend    fix1:3=3\nrate    5225 1.05%\nselect  high 1 5\ngap     40\n'
+  331.918 [learn] 57 control, a changed detail for our device noticed, an answer has 0 of 4 level changes
+  331.918 [learn] number 57 verdict learned controller right device right control noticed exchanges 40 changes 2848 words 6922 digest c8cc1b58f66ba16b seconds 5.1
+  331.918 [learn] learned lines 'wires   data\ncode    uart 8 stop 1\nrest    high\nparity  odd\norder   low\nsend    place:8 count:8=0..6 check\nreply   after 14..27 got:32*count=memory[place] check\ncheck   crc 16 poly 0xc867 init 0xffff xor 0xffff refin refout\nrate    2400 1.05%\ngap     17\n'
+  337.348 [learn] this part plays once more, our tape has 3801 of 3800 level changes
+  339.025 [learn] this part plays once more, our tape has 3801 of 3800 level changes
+  342.472 [learn] this part plays once more, our tape has 3801 of 3800 level changes
+  344.154 [learn] this part plays once more, our tape has 3801 of 3800 level changes
+  345.841 [learn] this part plays once more, our tape has 3801 of 3800 level changes
+  347.504 [learn] this part plays once more, our tape has 3801 of 3800 level changes
+  349.170 [learn] this part plays once more, our tape has 3801 of 3800 level changes
+  349.171 [learn] number 58 verdict broken exchanges 0 changes 0 words 0 seconds 0 why words got lost 5 times
+  349.345 [learn] look free
+  353.144 [learn] 59 control, swapped wires for our device noticed, a host got [] in place of [15, 0, 3, 6, 62575, 64631, 58318, 3261, 55391, 41828, 2, 0, 14, 2, 21820, 18023]
+  353.145 [learn] number 59 verdict learned controller right device right control noticed exchanges 168 changes 26455 words 26217 digest 2c33efd102b6e422 seconds 0.9
+  353.146 [learn] learned lines 'wires   clock select data\ncode    clock first\nrest    high\nrate    994876 1%\nselect  low 1 2\ngap     8\norder   high\nsend    any1:4 fix1:7=0 count:3=0..7 word:16*count\n'
+  353.148 [learn]    0 stopped   controller stopped, too fast, a level of 166.20 clocks lasts 170 on our chip, which counts whole ones, and may be off by 2.49; device stopped, too fas
+  353.148 [learn]   23 stopped   controller stopped, too fast, a next bit is due 25 clocks after one before and our program needs 29; device stopped, too fast, a next bit is due 25 cl
+  353.148 [learn]   26 stopped   controller stopped, too fast, a next bit is due 20 clocks after one before and our program needs 26; device stopped, too fast, a next bit is due 20 cl
+  353.148 [learn]   34 stopped   controller, without a run, parity; device stopped, too fast, our program is 690 clocks behind when an answer is due
+  353.148 [learn]   42 stopped   device stopped, too fast, our program is 472 clocks behind when an answer is due
+  353.148 [learn]   45 broken    words got lost 5 times
+  353.148 [learn]   54 broken    words got lost 5 times
+  353.148 [learn]   58 broken    words got lost 5 times
+  353.148 [learn] learn took 4.29 minutes, serial line lost bytes 0 times, parts played once more 18
+  353.153 [learn] result failed 52 of 60 languages learned and spoken on both sides, 3 broken, 5 stopped, 52 of 52 changed copies noticed, 5,713 exchanges and 1,050,268 level changes heard, 1,104,574 words read
+  353.905 [learn] miss, words [] and [] status {'alive': '0x1', 'alone': '0x1', 'late': '0x0', 'queues': '0xff00', 'irq': '0x0', 'version': '0x2027', 'tape': '0x7bb'}
+  353.905 [learn] miss, data words from 128 [5, 4, 19582, 59965, 20754, 17823, 23841, 60361, 48766, 62996, 2, 0, 1, 1, 1, 1]
+  353.921 [learn] miss, tape f8e2 d8be c03b d01e c020 d020 c01a d022 c01e d01b 9004 8018 9021 801c 9021 801c 9020 801f 901f 801c 901e 8021 901a 801e 9022 801b 901c 8020 901d 8022 901b b079 91e4 803d 9021 801b 901f d002 c018 d022 c01b d022 9004 801a 901e 801e 901a 8020 901d 8021 901c 8023 9018 8022 901d 801d 9020 d004 c01a d01c c01f d01d 9006 801a 9020 d002 c01b d01b c020 d022 c01e d01a c020 d020 9005 8015 9021 d002 c01d d020 9004 801a 901a 8020 9020 801a 901f d002 c01e d01b c01d d01f 9004 801c 9021 d004 c017 d01c c021 d020 c01b d022 c019 d023 c01b d01f c021 d01d c01d d01d c01f d01c c022 d01c c01c d023 9004 8017 901d 801d 9023 801b 9020 d003 c01a d022 c01d d01e c01d d01b 9004 801d 901e d003 c019 d021 c020 d01a c021 d01f c01a d021 c01d d01c c020 d021 9004 801a 901e 801a 901e 8021 901d d002 c01c d01f c01f d01b c020 d021 c01e d01a 9003 801e 901e 801d 9020 d002 c019 d022 c01e d01d c01e d01c 9002 801d 9021 801a 901d 8020 9022 8019 9023 801e 901e d004 c019 d01d c01d d020 9002 801e 901f 801a 901f d006 c017 d01e 9005 8019 9022 d003 c01b d01e c01b d022 c01d d01c c01d d022 9005 8016 901e d002 c01c d020 c01c d01f c01f d01c 9002 801f 9020 d002 c01b d01f c01f d01b 9004 801b 901c 8020 9020 801c 901d 801c 9021 d004 c01c d01e 9002 801d 901b d003 c01d d01f c01d d01e c01e d01f c01a d020 c020 d01f c01b d023 9004 8015 9022 d005 c019 d01c 9005 801b 901e 801b 9022 801b 901d d006 c019 d020 c01c d01e 9002 801e 901c d004 c01e d01d c01c d021 9005 8019 901d 8021 901e d003 c01b d01d 9002 801d 901e 801f 9019 b079 91e4 803d 901f 801c 901d d004 c01f d01c 9006 8019 901b 801f 9020 8020 9019 8023 9019 8022 901d 801c 9020 8021 901b 8021 901f 8018 9023 801e 901a 801f 901f b078 91e5 d031 c009 d021 c01c d01f c020 d01b 9005 801c 901a 8022 901c 801e 9021 801c 901c 8021 9021 801e 901a 801f 901e 801f 9021 801c 901c d002 c01b d023 9002 801d 901b 8020 901d d002 c01d d020 9002 801b 901f d005 c017 d01e 9003 8019 9022 d003 c019 d01f 9002 801d 901e d002 c019 d022 9002 801d 901c 8020 901e d002 c01a d01b c023 d01f c01d d01d c01b d022 9002 801e 9019 8022 901e 801e 901b d002 c01c d021 9002 801c 9020 8019 901f 801e 901e d003 c01e d01b c01f d021 9002 801c 901b 8021 901e d002 c019 d01d c020 d01f 9004 801a 9021 801c 901d d004 c01a d01e c01f d01d c021 d01a f079 801e 9020 801d 901b 801f 9021 8020 9019 8020 9021 801c 901e 801b 9020 801e 901d 801d 9023 801d 901b 801f 901e 8020 9021 d005 c019 d01c 9004 801b 901d 8021 901c 8020 901d d002 c01a d01c c020 d01d 9002 8021 9019 d004 c01f d01d 9006 8016 9020 801e 901d 801c 9022 801c 901e 801d 901e d004 c01a d020 c01c d023 9002 801b 901e d003 c01d d01c f078 dfff
+  353.940 [learn] miss, clocks and levels 0 feff 9501 ffff 14577 fffd 14636 fffc 14666 fffd 14698 fffc 14730 fffd 14756 fffc 14790 fffd 14820 fffc 14847 fffd 14851 fff9 14875 fff8 14908 fff9 14936 fff8 14969 fff9 14997 fff8 15029 fff9 15060 fff8 15091 fff9 15119 fff8 15149 fff9 15182 fff8 15208 fff9 15238 fff8 15272 fff9 15299 fff8 15327 fff9 15359 fff8 15388 fff9 15422 fff8 15449 fff9 15570 fffb 16054 fff9 16115 fff8 16148 fff9 16175 fff8 16206 fff9 16208 fffd 16232 fffc 16266 fffd 16293 fffc 16327 fffd 16331 fff9 16357 fff8 16387 fff9 16417 fff8 16443 fff9 16475 fff8 16504 fff9 16537 fff8 16565 fff9 16600 fff8 16624 fff9 16658 fff8 16687 fff9 16716 fff8 16748 fff9 16752 fffd 16778 fffc 16806 fffd 16837 fffc 16866 fffd 16872 fff9 16898 fff8 16930 fff9 16932 fffd 16959 fffc 16986 fffd 17018 fffc 17052 fffd 17082 fffc 17108 fffd 17140 fffc 17172 fffd 17177 fff9 17198 fff8 17231 fff9 17233 fffd 17262 fffc 17294 fffd 17298 fff9 17324 fff8 17350 fff9 17382 fff8 17414 fff9 17440 fff8 17471 fff9 17473 fffd 17503 fffc 17530 fffd 17559 fffc 17590 fffd 17594 fff9 17622 fff8 17655 fff9 17659 fffd 17682 fffc 17710 fffd 17743 fffc 17775 fffd 17802 fffc 17836 fffd 17861 fffc 17896 fffd 17923 fffc 17954 fffd 17987 fffc 18016 fffd 18045 fffc 18074 fffd 18105 fffc 18133 fffd 18167 fffc 18195 fffd 18223 fffc 18258 fffd 18262 fff9 18285 fff8 18314 fff9 18343 fff8 18378 fff9 18405 fff8 18437 fff9 18440 fffd 18466 fffc 18500 fffd 18529 fffc 18559 fffd 18588 fffc 18615 fffd 18619 fff9 18648 fff8 18678 fff9 18681 fffd 18706 fffc 18739 fffd 18771 fffc 18797 fffd 18830 fffc 18861 fffd 18887 fffc 18920 fffd 18949 fffc 18977 fffd 19009 fffc 19042 fffd 19046 fff9 19072 fff8 19102 fff9 19128 fff8 19158 fff9 19191 fff8 19220 fff9 19222 fffd 19250 fffc 19281 fffd 19312 fffc 19339 fffd 19371 fffc 19404 fffd 19434 fffc 19460 fffd 19463 fff9 19493 fff8 19523 fff9 19552 fff8 19584 fff9 19586 fffd 19611 fffc 19645 fffd 19675 fffc 19704 fffd 19734 fffc 19762 fffd 19764 fff9 19793 fff8 19826 fff9 19852 fff8 19881 fff9 19913 fff8 19947 fff9 19972 fff8 20007 fff9 20037 fff8 20067 fff9 20071 fffd 20096 fffc 20125 fffd 20154 fffc 20186 fffd 20188 fff9 20218 fff8 20249 fff9 20275 fff8 20306 fff9 20312 fffd 20335 fffc 20365 fffd 20370 fff9 20395 fff8 20429 fff9 20432 fffd 20459 fffc 20489 fffd 20516 fffc 20550 fffd 20579 fffc 20607 fffd 20636 fffc 20670 fffd 20675 fff9 20697 fff8 20727 fff9 20729 fffd 20757 fffc 20789 fffd 20817 fffc 20848 fffd 20879 fffc 20907 fffd 20909 fff9 20940 fff8 20972 fff9 20974 fffd 21001 fffc 21032 fffd 21063 fffc 21090 fffd 21094 fff9 21121 fff8 21149 fff9 21181 fff8 21213 fff9 21241 fff8 21270 fff9 21298 fff8 21331 fff9 21335 fffd 21363 fffc 21393 fffd 21395 fff9 21424 fff8 21451 fff9 21454 fffd 21483 fffc 21514 fffd 21543 fffc 21573 fffd 21603 fffc 21634 fffd 21660 fffc 21692 fffd 21724 fffc 21755 fffd 21782 fffc 21817 fffd 21821 fff9 21842 fff8 21876 fff9 21881 fffd 21906 fffc 21934 fffd 21939 fff9 21966 fff8 21996 fff9 22023 fff8 22057 fff9 22084 fff8 22113 fff9 22119 fffd 22144 fffc 22176 fffd 22204 fffc 22234 fffd 22236 fff9 22266 fff8 22294 fff9 22298 fffd 22328 fffc 22357 fffd 22385 fffc 22418 fffd 22423 fff9 22448 fff8 22477 fff9 22510 fff8 22540 fff9 22543 fffd 22570 fffc 22599 fffd 22601 fff9 22630 fff8 22660 fff9 22691 fff8 22716 fff9 22837 fffb 23321 fff9 23382 fff8 23413 fff9 23441 fff8 23470 fff9 23474 fffd 23505 fffc 23533 fffd 23539 fff9 23564 fff8 23591 fff9 23622 fff8 23654 fff9 23686 fff8 23711 fff9 23746 fff8 23771 fff9 23805 fff8 23834 fff9 23862 fff8 23894 fff9 23927 fff8 23954 fff9 23987 fff8 24018 fff9 24042 fff8 24077 fff9 24107 fff8 24133 fff9 24164 fff8 24195 fff9 24315 fffb 24800 fff9 24849 fffd 24858 fffc 24891 fffd 24919 fffc 24950 fffd 24982 fffc 25009 fffd 25014 fff9 25042 fff8 25068 fff9 25102 fff8 25130 fff9 25160 fff8 25193 fff9 25221 fff8 25249 fff9 25282 fff8 25315 fff9 25345 fff8 25371 fff9 25402 fff8 25432 fff9 25463 fff8 25496 fff9 25524 fff8 25552 fff9 25554 fffd 25581 fffc 25616 fffd 25618 fff9 25647 fff8 25674 fff9 25706 fff8 25735 fff9 25737 fffd 25766 fffc 25798 fffd 25800 fff9 25827 fff8 25858 fff9 25863 fffd 25886 fffc 25916 fffd 25919 fff9 25944 fff8 25978 fff9 25981 fffd 26006 fffc 26037 fffd 26039 fff9 26068 fff8 26098 fff9 26100 fffd 26125 fffc 26159 fffd 26161 fff9 26190 fff8 26218 fff9 26250 fff8 26280 fff9 26282 fffd 26308 fffc 26335 fffd 26370 fffc 26401 fffd 26430 fffc 26459 fffd 26486 fffc 26520 fffd 26522 fff9 26552 fff8 26577 fff9 26611 fff8 26641 fff9 26671 fff8 26698 fff9 26700 fffd 26728 fffc 26761 fffd 26763 fff9 26791 fff8 26823 fff9 26848 fff8 26879 fff9 26909 fff8 26939 fff9 26942 fffd 26972 fffc 26999 fffd 27030 fffc 27063 fffd 27065 fff9 27093 fff8 27120 fff9 27153 fff8 27183 fff9 27185 fffd 27210 fffc 27239 fffd 27271 fffc 27302 fffd 27306 fff9 27332 fff8 27365 fff9 27393 fff8 27422 fff9 27426 fffd 27452 fffc 27482 fffd 27513 fffc 27542 fffd 27575 fffc 27601 fffd 27722 ffff
+  353.940 [learn] checks took 258.9 s
+  354.333 [end] check result measured
+  354.333 [end] who passed 14 slots at 60 MHz, commit 356d6831
+  354.333 [end] wires passed 2 pins and 2 GPIO follow
+  354.333 [end] learn failed 52 of 60 languages learned and spoken on both sides, 3 broken, 5 stopped, 52 of 52 changed copies noticed, 5,713 exchanges and 1,050,268 level changes heard, 1,104,574 words read
+  354.333 [end] 2 passed, 1 failed, 0 skipped

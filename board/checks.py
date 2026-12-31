@@ -36,6 +36,7 @@ if not os.path.isfile(HERE):
     sys.path.insert(0, os.path.join(HERE, "..", "tools"))
     sys.path.append(os.path.join(HERE, "..", "signals"))
 import asm  # noqa: E402
+import ears  # noqa: E402
 import line  # noqa: E402
 import look  # noqa: E402
 import lottery  # noqa: E402
@@ -164,8 +165,8 @@ class Run:
         self.held = {}          # program words our chip holds
         self.links = {}         # fpga pin to pins of a pi
         self.pairs = []         # two fpga pins on one wire
-        self.minutes = 8        # for pair and each lottery
-        self.numbers = ""       # of protocols for pair, all if empty
+        self.minutes = 8        # for pair, learn and each lottery
+        self.numbers = ""       # of protocols for pair or learn, all if empty
         self.draw = ""          # randomness of a later round, for a draw no simulation has played
         self.alone = lambda: None       # raises line.Lost once somebody else works here
 
@@ -1912,3 +1913,46 @@ def mates(r):
     wrong = f", second clock is off, {pair.KHZ[1] / 1000:.3f} MHz are right" if off > 3 else ""
     need(all(p.right() for p in plays) and not early and not wrong, said + wrong + early)
     return said
+
+
+# ---------------------------------------------------------------- unknown languages
+
+@check("learn", "our chip hears two strangers speak languages drawn by a public lottery, a program which gets words of its tape and nothing else writes each language down, and our chip then takes both sides with programs made from these lines alone, 90 of 100 languages work on both sides, none breaks our scripts, and each changed copy of learned lines fails", limit=180)
+def learn(r):
+    if r.board["name"] not in ("acorn", "pair") or r.b.khz != 60000:
+        raise Skip("needs our chip at 60 MHz behind a serial line at 1 Mbaud, and pins which end inside its FPGA, as on an Acorn")
+    if not r.minutes:
+        raise Skip("--minutes is 0")
+    r.held.clear()
+    begin, told = r.port.now(), 1
+
+    def over():
+        """true once --minutes are over, and once a minute a line for whoever reads along"""
+        nonlocal told
+        minutes = (r.port.now() - begin) / 60
+        if r.real and minutes > told:
+            told += 1
+            print("learn,", play.said(), flush=True)
+            r.alone()
+        return r.real and minutes > r.minutes
+
+    with tempfile.TemporaryDirectory(prefix="ears") as folder:
+        root = ears.unpacked(asset, folder) if os.path.isfile(HERE) else os.path.join(HERE, "..")
+        play = ears.Play(r, root, dict(os.environ, PYTHONPYCACHEPREFIX=os.path.join(folder, "cache")), ears.program(asset))
+        r.log("languages drawn from", play.seed)
+        try:
+            play.play(over)
+        except line.Lost as e:
+            r.log("ended early,", e)
+            need(False, f"ended early, {e}, {play.said()}")
+        finally:
+            play.close()
+            for row in play.table():
+                r.log(row)
+            r.log("learn took", round((r.port.now() - begin) / 60, 2), "minutes, serial line lost bytes", play.ears.torn,
+                  "times, parts played once more", play.ears.lost)
+        print(*play.table(), sep="\n", flush=True)
+    r.b.free()
+    n = len(play.rows)
+    need(n and play.count("learned") >= 0.9 * n and not play.count("broken") and not play.missed(), play.said())
+    return play.said()

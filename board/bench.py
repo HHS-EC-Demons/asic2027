@@ -55,9 +55,9 @@ def options(names):
     p.add_argument("--bit", help="bitstream to load, else one which came with this file")
     p.add_argument("--loaded", action="store_true", help="board holds our bitstream already")
     p.add_argument("--seed", type=int, help="number behind all random data, else from clock")
-    p.add_argument("--minutes", type=float, default=8, help="how long pair and both lottery checks may play, 8 if left out")
-    p.add_argument("--numbers", help="protocols for pair, commas between, or 1/4 for a first of four parts, all if left out")
-    p.add_argument("--draw", type=drawn, help="randomness of a later drand round, for 1,000 more protocols in pair which no simulation has played")
+    p.add_argument("--minutes", type=float, default=8, help="how long pair, learn and both lottery checks may play, 8 if left out")
+    p.add_argument("--numbers", help="protocols for pair or learn, commas between, or 1/4 for a first of four parts, learn also takes 600-999, all if left out")
+    p.add_argument("--draw", type=drawn, help="randomness of a later drand round, for 1,000 more protocols in pair or languages in learn which no simulation has played")
     p.add_argument("--log", help="name of raw log")
     p.add_argument("--model", nargs=2, metavar=("WORLD", "WIRES"),
                    help="simulation instead of a board, WIRES is chicago, adelaide, quiet or desk")
@@ -255,7 +255,7 @@ def one(log, state, entry, seed):
             raise checks.Skip("needs a real Raspberry Pi")
         state.rnd = random.Random(f"{seed} {name}")
         if state.real:
-            signal.setitimer(signal.ITIMER_REAL, limit + 60 * state.minutes * name.startswith(("lottery", "pair")))
+            signal.setitimer(signal.ITIMER_REAL, limit + 60 * state.minutes * name.startswith(("lottery", "pair", "learn")))
         try:
             got = "passed", check(state)
         finally:
@@ -350,7 +350,7 @@ def main():
     if os.path.isfile(checks.HERE):
         with open(checks.HERE, "rb") as f:
             log("file", os.path.basename(checks.HERE), "sha256", hashlib.sha256(f.read()).hexdigest())
-    for name in ("bench.py", "checks.py", "line.py", "look.py", "pi.py", "lottery.py", "lottery.csv", "pair.py", "frames.py", "pair.csv"):
+    for name in ("bench.py", "checks.py", "line.py", "look.py", "pi.py", "lottery.py", "lottery.csv", "pair.py", "frames.py", "pair.csv", "ears.py"):
         try:
             code = checks.asset("__main__.py" if name == "bench.py" and os.path.isfile(checks.HERE) else name)
             log("script", name, "sha256", hashlib.sha256(code).hexdigest())

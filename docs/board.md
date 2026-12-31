@@ -146,6 +146,7 @@ python3 bench_basys3.pyz --find
 | `lottery` | `nine` gives same answers as in simulation for [thousands of hidden devices](#hidden-devices-on-a-real-fpga) | 27 of 27 answers equal | 8,625 of 8,640 answers equal, 7,708 right, 929 without a name, 3 wrong, 1,501 a minute, pins 01/01, 15 of 15 different ones where both real pins move at once |
 | `lottery-inside` | same devices with all four wires inside this FPGA, where no pad adds a delay | in simulation 27 of 27 equal | 8,640 of 8,640 answers equal, 7,769 right, 870 without a name, 1 wrong, 1,524 a minute, pins 11/11 |
 | `pair` | two of our chips inside one FPGA speak [1,000 protocols of a lottery](#two-of-our-chips-in-one-fpga) with each other | needs another bitstream | needs another bitstream |
+| `learn` | our chip hears two strangers speak [languages of a public lottery](#languages-our-chip-learns-by-ear), a program writes each down, and our chip then takes both sides | not played yet | not played yet |
 
 A check without its part is skipped. So `phy` needs an Arty, `ps2` a Basys 3, `usb` one of both, `i2c`, `eeprom`, `capture`, `swd` and all checks with a name from `linux-` a Raspberry Pi on our wires, and `spi`, `flash-copy`, `jtag` and `listen` an Arty at ps1.
 
@@ -385,6 +386,38 @@ Simulation has already played these 1,000 protocols, so with `--draw` this check
 These four counts make 1,000, only first verdicts count, and levels have a count of their own as above. Our old 1,000 and this draw each have a table, and no number adds one to another. `pair` passes only if our old 1,000 end as foretold, and if this draw has no wrong protocol, no wrong levels, no wire driven apart, no wrong exchange before a damaged message and none which was not reached.
 
 Afterwards simulation plays this draw from the same file, and we publish each protocol whose verdict, levels or programs differ between hardware and simulation, with a reason where we find one.
+
+## Languages our chip learns by ear
+
+`learn` does on a real FPGA what [learn.md](learn.md) does in simulation. Two strangers speak a language which a public lottery drew, our chip only listens, a program on a Raspberry Pi writes this language down in about ten lines, and with programs made from these lines alone our chip then takes either side.
+
+| Part | On a board |
+|---|---|
+| Strangers | models on this Raspberry Pi work out a same talk as in simulation, 40 exchanges or 0.2 s at least, and a player inside our FPGA puts each level on its wire at its exact clock |
+| Our ear | our chip records `uio0` to `uio3` on its tape with `learn/ear.s`, and this Raspberry Pi reads each word through SPI over a serial line of 1 Mbaud |
+| Talk too fast for this serial line | our player says a part again and again, `board/window.s` stops our tape about 470 changes later each time, and wherever two recordings overlap these have to agree |
+| Learner | `learn/learn.py`, a process of its own which gets words of our tape and nothing else |
+| Exam | our chip takes one side, our player speaks for another side as a true description has it, and a recorder inside our FPGA notes each clock on which a wire moves |
+| Verdicts | as in [learn.md](learn.md#what-gets-judged) |
+| Control | a language our chip speaks on both sides gives one changed copy of its lines, which has to fail |
+| Wires | all four end inside this FPGA, so no pad, no cable and no other chip has a part in this |
+
+Two things differ from simulation. Our player can not wait for anybody, so one run without an answer tells when our chip sends a request, and a next run has an answer there. A wire nobody drives reads high on this board, so if a language rests low, a first or last edge of our chip may stay unseen, and our judge then takes its place from an edge beside it.
+
+### Practice on real boards
+
+These languages come from a seed of ours, so results here only told us what to repair. We publish each log all the same.
+
+| Start, UTC | Languages | Learned | One side | Gave up | Wrong | Broken | Stopped | Changed copies noticed | Raw log |
+|---|---|---|---|---|---|---|---|---|---|
+| December 31, 04:54 | 60 | 52 | 0 | 0 | 0 | 3 | 5 | 52 of 52 | [045425](bench/bench_acorn_20261231_045425.log) |
+| December 31, 05:10 | 70 | 62 | 4 | 0 | 0 | 0 | 4 | 62 of 62 | [051041](bench/bench_acorn_20261231_051041.log) |
+
+Our chip heard 5,713 exchanges with 1,050,268 level changes in our first visit, where 60 languages took 259 s, and 6,226 exchanges with 1,007,587 level changes in our second one. Verdicts here stay as each log has them, also where we found a fault of our own scripts later.
+
+All 3 broken ones of our first visit are a fault of our script and not of our chip. On a slow talk our chip looks away for 3 clocks every 1.5 to 1.8 ms, at wires which always read high, so a long silence keeps its time. If a talk rests high too and a wire falls within 5 clocks after such a look, `ears.py` took a way back for a next look and counted one change too many, five times in a row since a same part plays each time. [`looks.py`](../board/sim/looks.py) puts looks at any moment around a change, on paper. Before our repair 28,895 of 34,614 such tapes gave each change back, and now all do.
+
+All 4 which work on one side only in our second visit are faults of our scripts too. A line code of long and short pulses can be written in units half as long, and 3 of these 4 were learned in units half, a third and a quarter as long. Our judge worked out from both bit rates how long an answer lasts, so for such a description a next request came too early, in a rest which this language needs, and our chip rightly gave no answer. [`units.py`](../board/sim/units.py) writes drawn languages in finer units and compares what our judge asks. Before our repair 0 of 84 such descriptions got equal questions, and now all 84 do. In language 95 nearly every pause lasts longer than our tape counts and a shortest level lasts about 2,000 clocks, which was our limit for marking time. Our player expected marks, our host set none, and our chip learned too short a rest. This limit is 1,350 clocks now, and player and host use one rule.
 
 ## Runs on hardware
 

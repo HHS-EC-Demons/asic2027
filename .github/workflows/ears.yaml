@@ -1,0 +1,103 @@
+name: ears
+
+# our chip learns languages by ear on a board, first on paper and then in simulation of a whole board from our source
+# board/ears.plan may have a line `paper seed count` and a line `board seed count machines`
+on:
+  push:
+    branches: [ears]
+    paths:
+      - .github/workflows/ears.yaml
+      - board/ears.plan
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      paper: ${{ steps.read.outputs.paper }}
+      seed: ${{ steps.read.outputs.seed }}
+      many: ${{ steps.read.outputs.many }}
+      machines: ${{ steps.read.outputs.machines }}
+      parts: ${{ steps.read.outputs.parts }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: read
+        run: |
+          while read what seed many machines; do
+            [ $what = paper ] && echo "paper=$seed $many" >> $GITHUB_OUTPUT
+            [ $what = board ] && printf 'seed=%s\nmany=%s\nmachines=%s\nparts=[%s]\n' $seed $many $machines $(seq -s, 1 $machines) >> $GITHUB_OUTPUT
+          done < board/ears.plan
+          cat $GITHUB_OUTPUT
+
+  paper:
+    needs: plan
+    if: needs.plan.outputs.paper
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 -u learn/tracks.py paper ${{ needs.plan.outputs.paper }}
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.seed
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - run: board/sim/fast.sh plain
+      - uses: actions/upload-artifact@v7
+        with:
+          name: plain
+          path: |
+            board/build/plain/plain
+            board/build/plain/pads.h
+
+  board:
+    needs: [plan, build]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.plan.outputs.parts) }}
+    env:
+      KHZ: 60000
+      WORDS: ${{ needs.plan.outputs.seed }}
+      MANY: ${{ needs.plan.outputs.many }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: actions/download-artifact@v8
+        with:
+          name: plain
+          path: board/build/plain
+      - name: our chip listens and speaks
+        run: |
+          chmod +x board/build/plain/plain
+          all=$((4 * ${{ needs.plan.outputs.machines }}))
+          for k in 1 2 3 4; do
+            part=$((4 * (${{ matrix.part }} - 1) + k))
+            python3 -u board/bench.py --board pair --model board/build/plain/plain quiet --only learn --numbers $part/$all --seed 1 --log ears$part.log > said$part.txt 2>&1 &
+          done
+          wait
+          cat said*.txt
+      - name: raw logs
+        if: always()
+        run: cat ears*.log
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ears${{ matrix.part }}
+          path: |
+            ears*.log
+            said*.txt
