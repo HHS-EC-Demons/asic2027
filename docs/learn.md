@@ -2,6 +2,14 @@
 
 Two strangers talk on up to four wires in a language from [our public lottery](invented.md). Our chip only listens, a program on a host writes this language down in about ten lines, and from these lines our chip then takes either side.
 
+## What this does not show
+
+Both strangers, our chip and all wires are simulated, so no noise, no gates and no real board had a part in this. Strangers of this draw come from our own generator, and we tuned our learner on practice protocols of this same generator, so a share of 1,000 counts for this family of languages and for no other. A learner which has to hear acknowledge bits within a frame, several kinds of request, block codes, whitening or several data wires side by side finds nothing, since [our language](describe.md) has no words for these.
+
+This talk is friendly to a learner. Values are random, so every field moves. In real traffic a field may hold one value for a whole day, and our learner would write this field as a constant. A part nobody ever heard stays unknown as well, such as stuffing in a talk without a long run of equal bits, and a guess about it may fail in an exam. An answer which never moves its wire looks like no answer at all, and a wrong bit in a constant field goes unnoticed if this bit looked like rest in all we heard.
+
+Our tape ends a recording after 512 changes of a fast line, and a frame with far more never comes as a whole. Our learner names fields `place`, `got`, `fix` and `any`, since a wire tells how a field behaves and not what a field means.
+
 ## What is heard
 
 Every protocol gets this same amount of talk, whatever its language is.
@@ -83,13 +91,42 @@ Each side which passed runs again with each of these, and an exam has to notice.
 
 A control which nobody notices stays in our table, and no verdict changes by it.
 
-## What this does not show
+## Who did this first
 
-Both strangers, our chip and all wires are simulated, so no noise, no gates and no real board had a part in this. Strangers of this draw come from our own generator, and we tuned our learner on practice protocols of this same generator, so a share of 1,000 counts for this family of languages and for no other. A learner which has to hear acknowledge bits within a frame, several kinds of request, block codes, whitening or several data wires side by side finds nothing, since [our language](describe.md) has no words for these.
+[Chameleon](https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/main/docs/learning/README.md) learned 875 of 1,000 drawn protocols in simulation and 859 of another 1,000 on five FPGA boards, on one wire, in one direction and with no answers. Separate processes, an exam which looks at wires only and controls which have to fail come from there, and no code or text does.
 
-This talk is friendly to a learner. Values are random, so every field moves. In real traffic a field may hold one value for a whole day, and our learner would write this field as a constant. A part nobody ever heard stays unknown as well, such as stuffing in a talk without a long run of equal bits, and a guess about it may fail in an exam. An answer which never moves its wire looks like no answer at all, and a wrong bit in a constant field goes unnoticed if this bit looked like rest in all we heard.
+## Run it
 
-Our tape ends a recording after 512 changes of a fast line, and a frame with far more never comes as a whole. Our learner names fields `place`, `got`, `fix` and `any`, since a wire tells how a field behaves and not what a field means.
+```
+sh learn/build.sh                                 # needs docker and g++
+python3 learn/run.py play mine 5 --out part.json  # 5 protocols from a seed of yours
+python3 learn/run.py table part.json
+python3 learn/run.py paper mine 5 --out part.json # a model listens, no Verilog
+```
+
+## Rules
+
+| Part | Frozen at |
+|---|---|
+| Chip | `src` at commit 34c0d131 |
+| Assembler and compiler | `tools` at commit 50f3ccd8 |
+| Generator | `invented/draw.py` at commit 3a8c30cc |
+| Models and judge of an exam | `invented` at commit aaf699fe |
+| Talk, recorder, learner and exam | `learn` at commit d9b655d7 |
+| Lottery | [drand](https://drand.love) quicknet, round 35291212, due on 2026-12-31 at 00:30:00 UTC and named 40 minutes before |
+
+A run on GitHub is pushed before this round is out, and its parts sleep until then. `invented/draw.py` turns this number into 1,000 descriptions, and nobody reads or edits a recording, a learned description or a program. We run this draw once and publish its first result, whatever comes out, with a line for each protocol. Only a part on a lost machine of GitHub runs again, with this same number, and a first complete result of a part counts. A learner gets 300 seconds for a protocol, a simulation 2.5 hours and a part 4.5 hours, and a protocol without a result by then is broken. Repairs after this result count only in another draw from a later round, told as such.
+
+## What we expect
+
+We wrote this before our draw, so a reader can compare a result with what practice gave.
+
+| Seeds new to our learner | Protocols | Lowest | Middle | Highest |
+|---|---|---|---|---|
+| on paper, runs 6 to 12 | 15 times 1,000 | 91.5% | 93.8% | 94.7% |
+| on our Verilog | 442 of p6, 472 of p14, 300 of p26 | 86.2% | 92.4% | 95.7% |
+
+We expect 915 to 950 protocols of 1,000 learned, 30 to 57 stopped by our own compiler, and none broken. Our compiler stops more often on fast lines, which is why p6 is lowest, and p6 and p14 ran with older code.
 
 ## Practice
 
@@ -126,40 +163,3 @@ Our compiler stops for 30 to 57 of each 1,000 true descriptions, and no learner 
 | swapped wires | 424 of 424 | 488 of 488 | 347 of 347 |
 
 All 5 unnoticed ones, for protocols 15, 62, 89, 132 and 213 of p26, changed one bit of `fix0`, where our controller holds a data wire between a request and its answer and nobody reads. Since then a changed detail is never one of these bits, and both runs of old protocols noticed all controls.
-
-## What we expect
-
-We wrote this before our draw, so a reader can compare a result with what practice gave.
-
-| Seeds new to our learner | Protocols | Lowest | Middle | Highest |
-|---|---|---|---|---|
-| on paper, runs 6 to 12 | 15 times 1,000 | 91.5% | 93.8% | 94.7% |
-| on our Verilog | 442 of p6, 472 of p14, 300 of p26 | 86.2% | 92.4% | 95.7% |
-
-We expect 915 to 950 protocols of 1,000 learned, 30 to 57 stopped by our own compiler, and none broken. Our compiler stops more often on fast lines, which is why p6 is lowest, and p6 and p14 ran with older code.
-
-## Rules
-
-| Part | Frozen at |
-|---|---|
-| Chip | `src` at commit 34c0d131 |
-| Assembler and compiler | `tools` at commit 50f3ccd8 |
-| Generator | `invented/draw.py` at commit 3a8c30cc |
-| Models and judge of an exam | `invented` at commit aaf699fe |
-| Talk, recorder, learner and exam | `learn` at commit d9b655d7 |
-| Lottery | [drand](https://drand.love) quicknet, round 35291212, due on 2026-12-31 at 00:30:00 UTC and named 40 minutes before |
-
-A run on GitHub is pushed before this round is out, and its parts sleep until then. `invented/draw.py` turns this number into 1,000 descriptions, and nobody reads or edits a recording, a learned description or a program. We run this draw once and publish its first result, whatever comes out, with a line for each protocol. Only a part on a lost machine of GitHub runs again, with this same number, and a first complete result of a part counts. A learner gets 300 seconds for a protocol, a simulation 2.5 hours and a part 4.5 hours, and a protocol without a result by then is broken. Repairs after this result count only in another draw from a later round, told as such.
-
-## Who did this first
-
-[Chameleon](https://github.com/vignesh-nagarajan-vn/Chameleon-ASIC/blob/main/docs/learning/README.md) learned 875 of 1,000 drawn protocols in simulation and 859 of another 1,000 on five FPGA boards, on one wire, in one direction and with no answers. Separate processes, an exam which looks at wires only and controls which have to fail come from there, and no code or text does.
-
-## Run it
-
-```
-sh learn/build.sh                                 # needs docker and g++
-python3 learn/run.py play mine 5 --out part.json  # 5 protocols from a seed of yours
-python3 learn/run.py table part.json
-python3 learn/run.py paper mine 5 --out part.json # a model listens, no Verilog
-```
