@@ -172,7 +172,8 @@ We tried these on December 26, 2026 with 16 threads where a row names no other n
 | A copy with rivals never reaches a pin, a queue or shared memory | `formal/core_props.svh`, proved for any program and any length of run, with all 14 slots |
 | A wrong copy goes on a clock where its claim fails | `formal/core_props.svh` |
 | An event fires on its clock or sets `late` | `formal/thread_props.svh` |
-| Proofs notice bugs | `formal/plant.py` plants 73 bugs, one at a time, and 10 of these sit only in slot 13 |
+| A ready thread waits for at most 13 others, is ready again 3 clocks after its turn unless its instruction has to wait, and a fork ends within 17 clocks | `formal/core_props.svh`, proved for any program, with all 14 slots |
+| Proofs notice bugs | `formal/plant.py` plants 76 bugs, one at a time, and 10 of these sit only in slot 13 |
 | Tests notice bugs | `test/mutants.py` changes one symbol of our source at a time, 1,902 in all, and a test or a proof catches each one which matters |
 | Hardware matches docs/isa.md | `test/` |
 | Random programs match a separate model on every clock, also beside a busy host | `test/test_fuzz.py`, `test/test_loose.py` |
