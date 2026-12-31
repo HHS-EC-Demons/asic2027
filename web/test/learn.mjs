@@ -43,8 +43,9 @@ function compared({ name, way, text, scale, lines, pairs, said: want, seconds: p
     said = e instanceof Unknown ? `# ${e.message}` : "!";
     fault = e.stack;
   }
-  const ours = (performance.now() - start) / 1000, kind = { "#": "gave up", "!": "crashed" }[want[0]] ?? "learned";
-  if (want[0] === "!" ? said !== "!" : said !== want) same = { python: want, ours: said === "!" ? fault : said };
+  const ours = (performance.now() - start) / 1000, late = want.startsWith("! TimeoutError"), kind = late ? "too long" : { "#": "gave up", "!": "crashed" }[want[0]] ?? "learned";
+  if (late) same = null;
+  else if (want[0] === "!" ? said !== "!" : said !== want) same = { python: want, ours: said === "!" ? fault : said };
   else if (pairs) {
     const got = paired(text, said, scale, pairs), i = pairs.rows.findIndex((row, n) => JSON.stringify(row) !== JSON.stringify(got.rows[n]));
     if (JSON.stringify(got) !== JSON.stringify(pairs)) same = { python: JSON.stringify(pairs.rows[i] ?? pairs), ours: JSON.stringify(got.rows[i] ?? got) };
@@ -96,9 +97,10 @@ function table(rows) {
     const all = list.map((r) => r[key]).sort((a, b) => a - b);
     return [all[all.length >> 1], all.at(-1)].map((s) => s.toFixed(2)).join(" | ");
   };
-  const out = ["| recordings | all | learned | gave up | crashed | differ | python, middle s | longest s | our page, middle s | longest s |", `|---${"|---:".repeat(9)}|`];
+  const names = ["learned", "gave up", "crashed", "too long"], out = [];
+  out.push(`| recordings | all | ${names.join(" | ")} | differ | python, middle s | longest s | our page, middle s | longest s |`, `|---${"|---:".repeat(10)}|`);
   for (const way of [...new Set(rows.map((r) => r.way)), "all"]) {
-    const some = rows.filter((r) => way === "all" || r.way === way), kinds = ["learned", "gave up", "crashed"].map((kind) => some.filter((r) => r.kind === kind).length);
+    const some = rows.filter((r) => way === "all" || r.way === way), kinds = names.map((kind) => some.filter((r) => r.kind === kind).length);
     out.push(`| ${[way, some.length, ...kinds, some.filter((r) => r.differ).length, seconds("python", some), seconds("ours", some)].join(" | ")} |`);
   }
   const why = {};
