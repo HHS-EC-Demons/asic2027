@@ -313,7 +313,7 @@ We changed these rules after our fourth run, and pushed both before our fifth on
 | Part | Fixed before |
 |---|---|
 | Protocols | all 1,000 of drand's round 35220987 |
-| Blind | no more, since three misses of this draw led to repairs of our compiler, so [947 of 1,000](invented.md#result) stays our count for protocols nobody had seen, and this check counts what two chips do on hardware |
+| Blind | no more, since three misses of this draw led to repairs of our compiler, so [947 and 962 of 1,000](invented.md#result) in two draws stay our counts for protocols nobody had seen, and this check counts what two chips do on hardware |
 | Clocks | 60 MHz for our first chip and 59.649 MHz for our second one, made by two clock generators from one 200 MHz part, so 171 clocks of our first chip last as long as 170 of our second one |
 | Bitstream | placement 1 of [run 52598891388](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52598891388) at 60.15 and 61.83 MHz, since no other of 24 placements there and in [run 52620346339](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52620346339) met both clocks |
 | Programs | both programs of 623 protocols are written for 60 MHz, since these allow a clock to be 1% off or more. In 324 protocols, which allow 0.1%, 0.25% or 0.5%, a program on our second chip is written for 59.649 MHz |

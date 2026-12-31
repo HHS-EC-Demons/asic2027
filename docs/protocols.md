@@ -59,7 +59,7 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 
 ## Eight protocols at once
 
-`test_together` loads nine programs into one chip, and these fill all 14 threads, all 19 wires, all 8 queues, all 4 wires on chip and 381 of 512 instructions. Each partner is a separate model with times of its own. All talk for 6.8 ms, and our test fails on any wrong byte, any event which starts late and any wire which two sides drive against each other. This test passes [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52822882634) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52822887181), with equal counts.
+`test_together` loads nine programs into one chip, and these fill all 14 threads, all 19 wires, all 8 queues, all 4 wires on chip and 381 of 512 instructions. Each partner is a separate model with times of its own. All talk for 6.8 ms, and our test fails on any wrong byte, any event which starts late and any wire which two sides drive against each other. This test passes [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52845017967) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52845027630), with equal counts.
 
 | Program | Role | Rate | Threads | Instructions | In this test |
 |---|---|---|---|---|---|
@@ -68,14 +68,14 @@ While one thread drives, copies listen on all other wires at once. So 56 orders 
 | `spi_ctrl` | controller | 1 MHz | 1 | 25 | 270 bytes each way |
 | `i2c_regs` | target with 16 registers | 400 kHz | 3 | 52 | 187 bytes |
 | `ps2_device` | keyboard side | 12.5 kHz | 2 | 55 | 6 bytes, both ways |
-| `swd_target` | target | 800 kHz | 1 | 80 | 84 transfers |
+| `swd_target` | target | 500 kHz | 1 | 80 | 51 transfers |
 | `jtag_tap` | target | 500 kHz | 2 | 100 | 106 scans |
 | `ws2812_tx` | sender for 34 LEDs | 800 kHz | 2 | 29 | 136 colours |
 | `quadrature` | counts edges of a motor | up to 100,000 edges a second | 1 | 20 | 306 edges |
 
 ![Levels of all 19 wires for 0.2 ms, with eight protocols at once](together.svg)
 
-Slots take turns, so a program gets least time while all others compute. `test_busy` plays each of these 9 programs with its partner beside 11 to 13 threads which never rest and a host which reads on, and each keeps its rate, [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52811884614) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52821608361). No mix of programs leaves one less time than this case, unless others fork while they run.
+Slots take turns, so a program is slow while all others compute. `test_busy` plays each of these 9 programs with its partner beside 11 to 13 threads which never rest and a host which reads on, and each keeps its rate, [on our source](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52811884614) and [on our finished gates](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52821608361). `python3 tools/pace.py programs/eight.txt` [counts how fast each may talk](assembler.md#how-fast-a-program-may-run) beside any other 13 threads, and no clock above is faster.
 
 `python3 tools/join.py programs/eight.txt` seats each program on wires, queues and data words of its own, and stops if two clash. [assembler.md](assembler.md#several-programs-at-once) says how to write such a plan.
 

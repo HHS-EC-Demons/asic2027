@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: Apache-2.0
 """tells how late each burst of a program may start, without a run
 
-A ready thread gets its turn after at most 13 others, which formal/core_props.svh proves as none_passed_over. So a longest path
-of instructions from one event to a next burst gives a bound which holds beside any programs. A fork takes every other clock
-while it copies, so beside threads which fork again and again a turn may last twice as long.
+A thread may go again 3 clocks after its last turn, and then waits for at most 13 others, which formal/core_props.svh proves as
+none_passed_over. So a longest path of instructions from one event to a next burst gives a bound which holds beside any programs.
+A fork takes every other clock while it copies, so beside threads which fork again and again a wait may last twice as long.
 
 python3 tools/pace.py programs/jtag_tap.s         # how fast this program may talk, and a path which decides
 python3 tools/pace.py programs/jtag_tap.s 48      # longest path to a burst on line 48
@@ -23,7 +23,7 @@ X, Y, Z, P, Q, IO, H, MODE, GUARD, ZERO = (asm.REGS[r] for r in "x y z p q io h 
 KEPT = (X, Y, Z, P, Q, H, MODE, GUARD)          # registers whose values matter here
 TRIGGER = {v: k for k, v in asm.TRIG.items()}
 TIMED, EDGES = ("p", "q", "high"), ("rise", "fall", "edge")
-BUSY, FORKS = asm.SLOTS, 2 * asm.SLOTS          # clocks a turn may take beside 13 others
+ALONE, ANY, FORKS = 3, asm.SLOTS + 2, 2 * asm.SLOTS + 2     # clocks from one turn to a next one at most
 MHZ = 60
 UNKNOWN = "a delay from memory"     # taken for long enough
 NONE = frozenset()
@@ -86,10 +86,10 @@ class Pace:
     what is known of registers and of saved return addresses. A bound is a number of clocks, and a set of what may add to it.
     Clocks count from when an event was due, as our chip counts, or beside an outside clock with this period, from when it came."""
 
-    def __init__(self, prog, turn=BUSY, starts=(0,), period=None):
+    def __init__(self, prog, turn=ANY, starts=(0,), period=None, lead=2):
         self.prog, self.code, self.period = prog, [Step(w) for w in prog.code], period
-        self.turn, self.lead = turn, 3 if turn > 3 else 2
-        self.fork, self.born = (10, 14) if turn <= 3 else (26 + turn, 30 + turn)
+        self.turn, self.lead = turn, lead       # an event goes through as many stages before a first turn
+        self.fork, self.born = (10, 14) if turn <= ALONE else (26 + turn, 30 + turn)
         self.guesses = any(s.kind == 3 and s.op == 1 for s in self.code)
         self.links = {s.a for s in self.code if s.kind == 3 and s.op == 8} | {H}
         self.saved = sorted({s.place for s in self.code if s.op == 11 and s.place and s.into in self.links})
@@ -445,25 +445,28 @@ def summary(prog, turn, starts=(0,)):
     return p, margin, why, MHZ / max(clocks, p.period) if path else None, path
 
 
-def table(progs):
-    """a line of numbers for each program"""
-    print("program,delays alone,delays beside 13 busy threads,delays beside 13 which fork,outside clock alone,outside clock beside "
-          "13 busy threads,outside clock beside 13 which fork,delays from memory,clocks each needs beside 13 busy threads,open")
+def table(progs, threads):
+    """a line of numbers for each program on a chip where so many threads run"""
+    n = threads - 1
+    print(f"program,delays alone,delays beside any {n} threads,delays beside {n} which fork,outside clock alone,outside clock beside "
+          f"any {n} threads,outside clock beside {n} which fork,delays from memory,clocks each needs beside any {n} threads,open")
     for name, prog in progs:
-        rows = [summary(prog, turn) for turn in (3, BUSY, FORKS)]
+        rows = [summary(prog, turn) for turn in (ALONE, threads + 2, 2 * threads + 2)]
         least, several = rows[1][0].least()
         cells = [f"{r[1]:.2f}" if r[1] else "" for r in rows] + [f"{r[3]:.3f}" if r[3] else "" for r in rows]
         print(",".join([name, *cells, str(several), str(least or ""), str(rows[1][0].open())]), flush=True)
 
 
 def read(path):
-    """name and words of a program, or of each program in a plan"""
+    """name and words of a program, or of each program in a plan, and how many threads may run beside each other"""
     try:
         with open(path) as f:
             text = f.read()
         if path.endswith(".txt"):
-            return [(part[0], asm.assemble(join.source([part]), part[0])) for part in join.plan(text)]
-        return [(os.path.basename(path)[:-2], asm.assemble(text, path))]
+            parts = join.plan(text)
+            used = join.join(parts)[1]
+            return [(part[0], asm.assemble(join.source([part]), part[0])) for part in parts], sum(u["threads"] for u in used)
+        return [(os.path.basename(path)[:-2], asm.assemble(text, path))], asm.SLOTS
     except (OSError, asm.AsmError) as e:
         sys.exit(f"counting stopped, {e}")
 
@@ -471,9 +474,10 @@ def read(path):
 def main():
     paths = [a for a in sys.argv[1:] if a.endswith((".s", ".txt"))]
     lines = [a for a in sys.argv[1:] if a not in paths]
-    progs = [one for path in paths for one in read(path)]
+    files = [read(path) for path in paths]
+    progs = [one for some, _ in files for one in some]
     if len(progs) > 1 and not lines:
-        return table(progs)
+        return table(progs, max(threads for _, threads in files))
     if len(progs) != 1 or len(lines) > 1 or not all(a.isdigit() for a in lines):
         sys.exit("usage pace.py program.s [line]")
     prog = progs[0][1]
@@ -486,9 +490,9 @@ def main():
         if int(lines[0]) not in slow:
             sys.exit(f"no burst begins on line {lines[0]}, so name a line with do")
         ready, (what, at), path, *_ = slow[int(lines[0])]
-        print(f"ready {ready} clocks after {what} on line {full.line(at)}, beside 13 busy threads\n{text(path)}")
+        print(f"ready {ready} clocks after {what} on line {full.line(at)}, beside any 13 threads\n{text(path)}")
         return
-    for name, turn in ("alone", 3), ("beside 13 busy threads", BUSY), ("beside 13 threads which fork", FORKS):
+    for name, turn in ("alone", ALONE), ("beside any 13 threads", ANY), ("beside 13 threads which fork", FORKS):
         p, margin, why, clock, path = summary(prog, turn)
         least, several = p.least()
         print(name)

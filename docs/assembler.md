@@ -133,24 +133,24 @@ All threads take turns, so a program which keeps its rate alone may be late besi
 python3 tools/pace.py programs/jtag_tap.s         # how fast this program may talk
 python3 tools/pace.py programs/jtag_tap.s 48      # what makes a burst on line 48 wait
 python3 tools/pace.py programs/*.s                # a line for each program
-python3 tools/pace.py programs/eight_a.txt        # a line for each program of a plan, with constants as this plan sets these
+python3 tools/pace.py programs/eight_a.txt        # a plan, with its own constants and beside its own 12 threads only
 ```
 
 ```
 alone
   each delay is at least 1.00 times what it has to be
   an outside clock may run at 2.400 MHz
-beside 13 busy threads
+beside any 13 threads
   each delay is at least 1.00 times what it has to be
-  an outside clock may run at 0.577 MHz
+  an outside clock may run at 0.517 MHz
 beside 13 threads which fork
   each delay is at least 1.00 times what it has to be
-  an outside clock may run at 0.297 MHz
+  an outside clock may run at 0.280 MHz
 ```
 
-Then come lines of a path which decides, so you know which instructions to move or to save. [pace.csv](pace.csv) holds these numbers for all our programs, with an empty cell where a program has no such delay or clock. 41 of 170 have a delay which is too short beside 13 busy threads, so give such a program a slower rate or fewer neighbours.
+Then come lines of a path which decides, so you know which instructions to move or to save. [pace.csv](pace.csv) holds these numbers for all our programs, with an empty cell where a program has no such delay or clock. 41 of 170 have a delay which may be too short beside 13 others, so give such a program a slower rate or fewer neighbours.
 
-`pace.py` follows each path from an event to a next `do`. With n instructions between, a burst is ready 5 + 3 n clocks after an event alone, and 17 + 14 n beside 13 threads which compute. `none_passed_over` in `formal/core_props.svh` proves no thread gets less, unless others fork again and again, where a turn takes up to twice as long.
+`pace.py` follows each path from an event to a next `do`. With n instructions between, a burst is ready 5 + 3 n clocks after an event alone, and at most 18 + 16 n beside any 13 threads. A thread may go again 3 clocks after its last turn, and `none_passed_over` in `formal/core_props.svh` proves at most 13 others go before. Threads which never rest take fixed turns and leave us 17 + 14 n clocks, while threads which wake in step can all go first again and again. Beside threads which fork again and again a wait takes up to twice as long.
 
 - An outside clock is taken to stay high as long as low
 - A delay from memory is taken as long enough, and `pace.py` tells how many clocks it needs
