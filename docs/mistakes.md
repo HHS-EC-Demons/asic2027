@@ -49,7 +49,7 @@ git log --oneline b997d14..6501428 -- 'src/*.v'
 | Our JTAG target missed clocks at 1 MHz while 12 threads computed, so eight protocols at once had held by luck | this test played one mix of programs, whose timing left just enough room | a change of our PS/2 keyboard, which moved this timing | [an answer within seven instructions](https://github.com/HHS-EC-Demons/asic2027/commit/78fc55ac), 500 kHz beside other programs, and [a test where each program shares our chip with threads which never rest](https://github.com/HHS-EC-Demons/asic2027/commit/6635eb3b) |
 | Our display program had a default clock of 7.5 MHz, twice as fast as its own instructions allow | our tests set a clock of their own | [counting every path](assembler.md#how-fast-a-program-may-run) from one burst to a next one in all our programs | [3.75 MHz](https://github.com/HHS-EC-Demons/asic2027/commit/93edea3e) |
 | Our Sony receiver took some frames of an RC6 remote for words, and our RC6 receiver some Sony frames | each test had played one kind of remote | four kinds of remotes on one wire | [both check how soon a first bit comes](https://github.com/HHS-EC-Demons/asic2027/commit/0ced76b6) |
-| 7 of 308 recordings got a right wire and a right rate for a UART, but upside down | our generator sent random bytes, while text without pauses fits both ways | [recordings by 81 strangers](signals.md) | open |
+| 7 of 308 recordings got a right wire and a right rate for a UART, but upside down | our generator sent random bytes, while text without pauses fits both ways | [recordings by 81 strangers](signals.md) | our program [names a UART only once a rest, a silence or failed readings tell which way up a wire is](signals.md#round-four), and 1 of 308 still reads upside down |
 
 ## In our checks
 
