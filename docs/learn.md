@@ -1,6 +1,58 @@
 # A language nobody told us
 
-Two strangers talk on up to four wires in a language from [our public lottery](invented.md). Our chip only listens, a program on a host writes this language down in about ten lines, and from these lines our chip then takes either side.
+Two strangers talk on up to four wires in a language from [our public lottery](invented.md). Our chip only listens, a program on a host writes this language down in about ten lines, and from these lines our chip then takes either side. In a public draw of 1,000 such languages our chip learned 945.
+
+## Result
+
+[Our only run](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52865032039) of this draw ended on December 31, 2026, 04:24 UTC. Our chip learned 945 of 1,000 protocols, our compiler stops for 45 and 10 were missed, and [learn35291212.csv](learn35291212.csv) has a line for each. No part ran twice, and all three numbers lie within [what we expected](#what-we-expect).
+
+| Code | Protocols | Learned | One side | Gave up | Wrong | Broken | Stopped |
+|---|---|---|---|---|---|---|---|
+| clocked | 306 | 286 | 2 | 1 | 0 | 0 | 17 |
+| async characters | 159 | 154 | 0 | 1 | 1 | 0 | 3 |
+| pulse width or distance | 159 | 152 | 0 | 0 | 1 | 0 | 6 |
+| Manchester | 133 | 127 | 0 | 0 | 0 | 0 | 6 |
+| plain levels | 100 | 97 | 0 | 0 | 1 | 0 | 2 |
+| flips | 74 | 69 | 2 | 0 | 1 | 0 | 2 |
+| biphase | 69 | 60 | 0 | 0 | 0 | 0 | 9 |
+| all | 1,000 | 945 | 4 | 2 | 4 | 0 | 45 |
+
+| Wires | Protocols | Learned | One side | Gave up | Wrong | Broken | Stopped |
+|---|---|---|---|---|---|---|---|
+| 1 wire | 414 | 394 | 1 | 1 | 3 | 0 | 15 |
+| 2 wires | 303 | 287 | 2 | 0 | 1 | 0 | 13 |
+| 3 wires | 186 | 174 | 1 | 0 | 0 | 0 | 11 |
+| 4 wires | 97 | 90 | 0 | 1 | 0 | 0 | 6 |
+
+| An answer holds | Protocols | Learned | One side | Gave up | Wrong | Broken | Stopped |
+|---|---|---|---|---|---|---|---|
+| no answer | 250 | 241 | 0 | 0 | 1 | 0 | 8 |
+| no words | 265 | 251 | 1 | 1 | 1 | 0 | 11 |
+| words of a request | 123 | 113 | 1 | 1 | 0 | 0 | 8 |
+| words from memory | 362 | 340 | 2 | 0 | 2 | 0 | 18 |
+
+All 45 stops are limits of our compiler on fast lines, as in [our lottery](invented.md), and one side still passes in 28 of these. A controller works in 968 protocols and a device in 954.
+
+| Control | Runs | Noticed |
+|---|---|---|
+| another protocol | 1,922 | 1,922 |
+| a changed detail | 1,895 | 1,895 |
+| swapped wires | 1,105 | 1,105 |
+
+Our Verilog ran 110,309,071,041 clocks for this, and our learner took 0.4 seconds in a middle case and 49.4 at most.
+
+| Missed | Verdict | Cause |
+|---|---|---|
+| 23, 742 | wrong | a crc which takes each field from its other end stayed hidden, one with too many moving bits for 40 exchanges and one with a rare polynomial |
+| 317 | wrong | a count began with three zeros, our learner took these as part of a lead, and stuffing counts across this border |
+| 156 | wrong | all times of its pulses were even, so our learner read a unit twice as long, and our chip let go of a shared wire too late |
+| 217, 913 | one side | each field has a parity bit, and our learner cut a constant and a check of a request at wrong places |
+| 263 | one side | our learner wrote one field more than needed, and our compiler is too slow for this one on a fast line |
+| 544 | one side | last bits of a constant answer looked like rest, so a wrong bit there went unnoticed |
+| 615 | gave up | an exchange is longer than our tape |
+| 765 | gave up | all frames were alike, so nothing told how long a character is |
+
+With a repaired line 23 and 317 pass on paper, and all other causes come from reading both descriptions side by side.
 
 ## What this does not show
 
