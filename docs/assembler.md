@@ -152,7 +152,7 @@ Then come lines of a path which decides, so you know which instructions to move 
 
 `pace.py` follows each path from an event to a next `do`. With n instructions between, a burst is ready 5 + 3 n clocks after an event alone, and at most 18 + 16 n beside any 13 threads. Threads which never rest take fixed turns and leave us 17 + 14 n clocks, while threads which wake in step can all go first again and again. Beside threads which fork again and again a wait takes up to twice as long.
 
-Our proof holds what this count rests on, for any program and all 14 slots.
+Our proof holds what this count rests on, for any program and all 14 slots. With all slots busy we also noted each start in 129 test files, and none of 4,658 bursts in 617 programs starts later than this count says, apart from one by a clock which a host took ([run 52924944076](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52924944076)). GitHub marks this run as failed, since two files reached our limit of 40 minutes and count only until then.
 
 | Clocks | Proved as |
 |---|---|
