@@ -47,7 +47,8 @@ def main():
     p.add_argument("--against", nargs="+", default=[], help="logs of languages from this same draw, played somewhere else")
     a = p.parse_args()
     found = rows(a.logs)
-    lines = {n: said(a.seed, n) for n in sorted(found)}
+    seed = run.lottery.value(a.seed)
+    lines = {n: said(seed, n) for n in sorted(found)}
     if a.csv:
         with open(a.csv, "w", newline="") as f:
             out = csv.writer(f, lineterminator="\n")
