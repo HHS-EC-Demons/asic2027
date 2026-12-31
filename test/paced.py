@@ -21,7 +21,8 @@ HALT = 3 << 30
 
 
 def programs(lines):
-    """for each text of program memory where threads started, and for each burst its latest start and most threads by then"""
+    """for each text of program memory where threads started, and for each burst its latest start, most threads by then and its latest
+    start without clocks in which a host took a turn"""
     held, code, starts = {}, None, set()
     for line in lines:
         kind, *rest = line.split()
@@ -30,8 +31,8 @@ def programs(lines):
             held[code] = {int(pc) for pc in rest[1].split(",")}, {}
         elif kind == "SEEN":
             for row in rest:
-                pc, clocks, threads = map(int, row.split(","))
-                held[code][1][pc] = clocks, threads
+                pc, clocks, threads, *ours = map(int, row.split(","))
+                held[code][1][pc] = clocks, threads, *(ours or [clocks])
         elif kind == "reset":
             starts = set()
         elif kind == "code":        # threads of an older text may still run
@@ -41,20 +42,22 @@ def programs(lines):
             starts.add(int(rest[0]))
             held[code][0].add(int(rest[0]))
         else:
-            pc, clocks, threads = map(int, rest[:3])
+            pc, clocks, threads, *ours = map(int, rest)
             seen = held[code][1]
-            seen[pc] = max(seen.get(pc, (0, 0)), (clocks, threads))
+            old = seen.get(pc, (0, 0, 0))
+            seen[pc] = *max(old[:2], (clocks, threads)), max(old[2], *(ours or [clocks]))
     return held
 
 
-WORDS = "equal", "below", "in step", "beside a fork", "open", "not followed", "unknown", "above"
+WORDS = "equal", "below", "beside a host", "in step", "beside a fork", "open", "not followed", "unknown", "above"
 
 
 def judge(code, starts, seen, full):
     """yields each burst seen, with a word on how its latest start compares
 
     n threads which never rest take n turns, as free slots of a full chip do. Threads which rest and wake in step may each go
-    before ours whenever ours is ready, and a fork takes every other clock while it copies."""
+    before ours whenever ours is ready, and a fork takes every other clock while it copies. Clocks in which a host took a turn
+    are no part of our count."""
     prog = SimpleNamespace(code=code, lines=[(i, "") for i in range(len(code))])
     bounds = {}
 
@@ -63,18 +66,20 @@ def judge(code, starts, seen, full):
             p = pace.Pace(prog, turn, sorted(starts), lead=lead)
             bounds[turn, lead] = p.slowest(), p.notes
         return bounds[turn, lead]
-    for pc, (clocks, threads) in sorted(seen.items()):
+    for pc, (clocks, threads, ours) in sorted(seen.items()):
         n = asm.SLOTS if full else threads
         one, notes = bound(max(pace.ALONE, n), 2 + (n > pace.ALONE))
         if pc not in one:
             yield pc, clocks, None, "not followed" if notes else "unknown"
         elif clocks <= one[pc][0]:
             yield pc, clocks, one[pc], "equal" if clocks == one[pc][0] else "below"
+        elif ours <= one[pc][0]:
+            yield pc, clocks, one[pc], "beside a host"
         elif one[pc][4] or notes:
             yield pc, clocks, one[pc], "open"
-        elif clocks <= bound(n + 2)[0][pc][0]:
+        elif ours <= bound(n + 2)[0][pc][0]:
             yield pc, clocks, one[pc], "in step"
-        elif any(asm_forks(w) for w in code) and clocks <= bound(2 * n + 2)[0][pc][0]:
+        elif any(asm_forks(w) for w in code) and ours <= bound(2 * n + 2)[0][pc][0]:
             yield pc, clocks, one[pc], "beside a fork"
         else:
             yield pc, clocks, bound(n + 2)[0][pc], "above"
@@ -95,7 +100,7 @@ def main():
     for code, (starts, seen) in held.items():
         if not again:
             print("TEXT", "".join(f"{w:08x}" for w in code), ",".join(map(str, sorted(starts))))
-            print("SEEN", *(f"{pc},{clocks},{threads}" for pc, (clocks, threads) in sorted(seen.items())))
+            print("SEEN", *(",".join(map(str, (pc, *row))) for pc, row in sorted(seen.items())))
         for pc, clocks, bound, word in judge(code, starts, seen, sys.argv[2:] == ["full"]):
             count[word] += 1
             if word in ("above", "unknown"):
