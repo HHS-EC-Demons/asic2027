@@ -112,7 +112,7 @@ function still(one, after, two, ends) {
   if (!reply.length) return [];
   const constant = (x) => x !== "check" && x.value !== null, fixed = [send.at(-1), reply[0]].map(constant), free = !reply.includes("check");
   if (one.odd !== null) { // a field with two more ones has this same parity, and one more field needs a parity like its bits
-    const early = free && fixed[1] ? floor(min(after - !two, 4, WIDE - reply[0].bits) / 2) * 2 : 0, level = Number(sorted(ends).at(-1));
+    const early = free && fixed[1] ? floor(max(0, min(after - !two, 4, WIDE - reply[0].bits)) / 2) * 2 : 0, level = Number(sorted(ends).at(-1));
     const n = two && ends.size === 1 ? [3, 2, 1].find((n) => (n * level + one.odd) % 2 === level) : undefined;
     const more = n !== undefined && n + 1 <= after ? n + 1 : 0;
     return [[more, min(early, floor((after - more) / 2) * 2)], [0, early]].filter((w) => w[0] || w[1]);
