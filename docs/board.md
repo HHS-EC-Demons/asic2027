@@ -413,8 +413,9 @@ These languages come from a seed of ours, so results here only told us what to r
 | December 31, 04:54 | 60 | 52 | 0 | 0 | 0 | 3 | 5 | 52 of 52 | [045425](bench/bench_acorn_20261231_045425.log) |
 | December 31, 05:10 | 70 | 62 | 4 | 0 | 0 | 0 | 4 | 62 of 62 | [051041](bench/bench_acorn_20261231_051041.log) |
 | December 31, 07:26 | 311 | 284 | 5 | 1 | 0 | 6 | 15 | 284 of 284 | [072639](bench/bench_acorn_20261231_072639.log) |
+| December 31, 14:52 | 331 | 303 | 4 | 2 | 1 | 0 | 21 | 303 of 303 | [145218](bench/bench_acorn_20261231_145218.log) |
 
-Our chip heard 5,713 exchanges with 1,050,268 level changes in our first visit, where 60 languages took 259 s, 6,226 exchanges with 1,007,587 level changes in our second one, and 27,487 exchanges with 5,116,744 level changes in our third one, where 311 languages took 25 minutes. Verdicts here stay as each log has them, also where we found a fault of our own scripts later.
+Our chip heard 5,713 exchanges with 1,050,268 level changes in our first visit, where 60 languages took 259 s, 6,226 exchanges with 1,007,587 level changes in our second one, 27,487 exchanges with 5,116,744 level changes in our third one, where 311 languages took 25 minutes, and 31,288 exchanges with 5,329,725 level changes in our fourth one, where 331 languages took 26 minutes. Verdicts here stay as each log has them, also where we found a fault of our own scripts later.
 
 All 3 broken ones of our first visit are a fault of our script and not of our chip. On a slow talk our chip looks away for 3 clocks every 1.5 to 1.8 ms, at wires which always read high, so a long silence keeps its time. If a talk rests high too and a wire falls within 5 clocks after such a look, `ears.py` took a way back for a next look and counted one change too many, five times in a row since a same part plays each time. [`looks.py`](../board/sim/looks.py) puts looks at any moment around a change, on paper. Before our repair 28,895 of 34,614 such tapes gave each change back, and now all do.
 
@@ -430,7 +431,14 @@ In our third visit these four languages were learned on both sides, and 12 other
 | 353, one side | an answer of 1.4 s filled our recorder, since our chip's own changes and their echo came one clock apart and took two words each | on slow lines both come on one clock |
 | 279, one side | our learner found another bit order with other stuffing for this language, so an answer lasted one bit too long | open, this one also fails on paper |
 
-On paper our reader now gets each word as a board writes it, and it also has to give back each level change, so our 1,000 languages of practice pass through this same path before a next visit.
+On paper our reader now gets each word as a board writes it, and it also has to give back each level change. All 1,000 languages of practice passed through this same path before our fourth visit, 939 learned, 53 stopped, 4 one side, 3 given up, 1 wrong and none broken ([run 52984507737](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52984507737)).
+
+Our fourth visit began with 11 languages of these 12, all but 279, and learned all of them. Of 320 new ones 292 were learned, and none broke. Two verdicts differ from paper, and both are faults of our compiler which no simulation had met.
+
+| Language | What went wrong | Now |
+|---|---|---|
+| 555, one side | our chip learned a rate of 7,999 baud for a true 8,000, so a select wire leads by 30,004 clocks, and our compiler cut this pause into 30,000 and 4, which no program can keep | [a pause keeps at least 100 clocks for its rest](https://github.com/HHS-EC-Demons/asic2027/commit/7909c7ea) |
+| 558, one side | a frame without any word ends with another field than a frame with words, and our program looked for its last bit where a last word has one, so an answer left 4 units early | [a last bit has one place for any field](https://github.com/HHS-EC-Demons/asic2027/commit/165fff46) |
 
 ## Runs on hardware
 
