@@ -422,3 +422,72 @@ class Exam:
     def run(self):
         """asks for one run after another, and ends or raises Wrong"""
         yield from self.device() if self.role == "device" else self.controller()
+
+    # ---- our chip is a device ----
+    def device(self):
+        for some in self.sessions():
+            placed = {}                 # clocks from a request to its answer, and what our chip then hears of itself
+            for _ in range(4):
+                track, marks, end = self.requests(some, placed)
+                got = yield self.asks(track, end + 20000, some)
+                now = self.answered(Own(self.t, got["seen"]), some, marks)
+                self.words(some, got["words"])
+                if all(i in placed and abs(now[i][0] - placed[i][0]) <= LATE for i in now):
+                    break
+                placed = now            # a next request can come as early as this language lets it come
+            else:
+                raise Broken("our chip answers at another time in each run")
+
+    def requests(self, some, placed):
+        """all requests of one run, with what our judge needs to know of each, and when all is over"""
+        t, bit, scale, track, marks = self.t, self.bit, self.pair.scale, Track(self.t, self.plays), []
+        own, b = t.rate / self.pair.learned.rate, bit * scale
+        at = 4000 + 2.2 * t.gap * max(bit, b)
+        for i in some:
+            (kind, ask, say), rnd = self.rows[i], self.rnd(i)
+            if t.select:
+                track.drive(at, t.wires.index("select"), t.select[0])
+                at += t.select[1] * b
+            if t.code == "clock":
+                marks.append(track.clocked(at, ask, len(say), scale, rnd))
+                at = marks[-1][-1]
+            else:
+                at = track.frame(at, self.data, ask, scale, rnd)
+                marks.append(at)
+                if say and kind == GOOD:
+                    at += ((t.after[1] + 0.5) * bit if i not in placed else placed[i][0]) + self.lasts(say) * own
+            if self.shared and i in placed:
+                track.echo(placed[i][1], self.data, self.zero(marks[-1]))
+            if t.select:
+                at += t.select[2] * b
+                track.drive(at, t.wires.index("select"), not t.select[0])
+            at += t.gap * b + 2
+            if kind != GOOD:
+                at += (64 + 2 * t.gap + (t.after[1] if say else 0)) * bit + 1.5 * (self.lasts(ask) + self.lasts(say))
+        return track, marks, at
+
+    def zero(self, mark):
+        """clock from which on we count what our chip says"""
+        return mark[0] if self.t.code == "clock" else mark
+
+    def answered(self, own, some, marks):
+        """pauses before all answers of our chip in clocks, each with all changes of a wire our chip shares"""
+        t, bit, role, out = self.t, self.bit, self.t.wires[self.back], {}
+        for i, mark in zip(some, marks):
+            (kind, ask, say), first, pause = self.rows[i], len(own.mine), 0
+            if t.code == "clock" and say:
+                takes = mark[t.kind != "first"::2][len(ask) + t.after[0]:]
+                own.taken(role, takes, say if kind == GOOD else "1" * len(say), "an answer")
+                if not own.until(role, mark[-1] + bit) and self.shared:
+                    raise Wrong("our chip still drives a shared wire behind an answer")
+            elif say and kind == GOOD:
+                start, _ = own.frame(role, say, "an answer", self.shared)
+                pause = start - mark
+                if not (t.after[0] - LET) * bit - LATE <= pause <= (t.after[1] + LET) * bit + LATE:
+                    raise Wrong(f"an answer comes after {pause / bit:.2f} bits")
+            if say and (t.code != "clock" and kind == GOOD or t.code == "clock" and self.shared):
+                out[i] = pause, [(a - self.zero(mark), v) for a, v in own.mine[first:]]
+        for wire, left in own.moves.items():
+            if left and not (t.code == "clock" and wire == role and len(left) == 1 and left[0][1]):       # it lets go of a wire of its own
+                raise Wrong(f"our chip moves {wire} where nobody asked")
+        return out
