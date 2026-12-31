@@ -404,7 +404,17 @@ Afterwards simulation plays this draw from the same file, and we publish each pr
 
 Two things differ from simulation. Our player can not wait for anybody, so one run without an answer tells when our chip sends a request, and a next run has an answer there. A wire nobody drives reads high on this board, so if a language rests low, a first or last edge of our chip may stay unseen, and our judge then takes its place from an edge beside it.
 
-No real board has played this check yet.
+### Practice on real boards
+
+These languages come from a seed of ours, so results here only told us what to repair. We publish each log all the same.
+
+| Start, UTC | Languages | Learned | One side | Gave up | Wrong | Broken | Stopped | Changed copies noticed | Raw log |
+|---|---|---|---|---|---|---|---|---|---|
+| December 31, 04:54 | 60 | 52 | 0 | 0 | 0 | 3 | 5 | 52 of 52 | [045425](bench/bench_acorn_20261231_045425.log) |
+
+Our chip heard 5,713 exchanges with 1,050,268 level changes there, and 60 languages took 259 s.
+
+All 3 broken ones are a fault of our script and not of our chip. On a slow talk our chip looks away for 3 clocks every 1.5 to 1.8 ms, at wires which always read high, so a long silence keeps its time. If a talk rests high too and a wire falls within 5 clocks after such a look, `ears.py` took a way back for a next look and counted one change too many, five times in a row since a same part plays each time. [`looks.py`](../board/sim/looks.py) puts looks at any moment around a change, on paper. Before our repair 28,895 of 34,614 such tapes gave each change back, and now all do.
 
 ## Runs on hardware
 
