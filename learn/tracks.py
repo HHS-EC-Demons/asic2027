@@ -249,3 +249,92 @@ class Track:
 
     def start(self):
         return sum(v << i for i, v in enumerate(self.idle))
+
+
+class Own:
+    """changes our chip makes on its wires, by clocks of our player
+
+    a wire nobody drives reads 1 there, so one which rests low falls as our chip takes it and rises as our chip lets go"""
+
+    def __init__(self, sheet, seen):
+        s = self.s = sheet
+        self.bit, self.unit = CLK / s.rate, unit(s)
+        mark = next((t for (t, v), (_, was) in zip(seen[1:], seen) if v & ~was & 256), None)
+        if mark is None:
+            raise Broken("our recorder heard no beginning of a track")
+        self.moves, self.level, self.last, self.mine = {}, {}, {}, []       # mine are changes of a shared wire, which our chip hears again
+        low = {"select": bool(s.select and s.select[0]), "clock": s.code == "clock" and not s.rest}
+        for i, role in enumerate(s.wires):
+            some = [(t - mark + EARLY - 1, v >> 4 + i & 1) for t, v in seen]        # a wire of ours gets there a clock late
+            self.level[role], self.last[role] = some[0][1], some[0][0]
+            self.moves[role] = [now for now, was in zip(some[1:], some) if now[1] != was[1]]
+            if low.get(role) and self.moves[role] and not self.moves[role][0][1]:
+                self.last[role], self.level[role] = self.moves[role].pop(0)
+
+    def change(self, role, level, why):
+        some = self.moves[role]
+        if not some:
+            raise Short(why)
+        if some[0][1] != int(level):
+            raise Wrong(why)
+        return some.pop(0)[0]
+
+    def frame(self, role, row, what, shared):
+        """takes one frame, gives when it starts and ends"""
+        s, some, want, at, level = self.s, self.moves[role], [], 0, int(self.s.rest)
+        for v, units in shapes(s, row) + [(level, 0)]:
+            if v != level:
+                want.append((at, v))
+            at, level = at + units, v
+        if not s.rest and some and not some[0][1]:
+            some.pop(0)
+        mine = some[:len(want)]
+        del some[:len(want)]
+        for i, ((t, v), (units, level)) in enumerate(zip(mine, want)):
+            if v != level:
+                raise Wrong(f"{what} begins at a wrong level")
+            if i:
+                due = (units - want[i - 1][0]) * self.unit
+                off = t - mine[i - 1][0] - due
+                if abs(off) > STRAY * self.unit + s.error * due + LATE:
+                    raise Wrong(f"level change {i + 1} of {what} comes {off:.1f} clocks off")
+        if len(mine) < len(want):
+            raise Short(f"{what} has {len(mine)} of {len(want)} level changes")
+        self.mine += mine
+        start, end = mine[0][0] - want[0][0] * self.unit, mine[-1][0] + (at - want[-1][0]) * self.unit
+        if shared and not s.rest:
+            if not some or some[0][0] > end + 0.75 * self.bit + LATE:
+                raise Wrong(f"our chip still drives a shared wire behind {what}")
+            some.pop(0)
+        return start, end
+
+    def clock(self, due):
+        """so many edges of our chip's clock"""
+        s, mine, h = self.s, self.moves["clock"][:due], self.bit / 2
+        del self.moves["clock"][:due]
+        for i, (t, v) in enumerate(mine):
+            if v != int(s.rest) ^ (i % 2 == 0):
+                raise Wrong("a clock begins at a wrong level")
+            if i and abs(t - mine[i - 1][0] - h) > (STRAY + s.error) * h + LATE:
+                raise Wrong(f"half a clock lasts {t - mine[i - 1][0]} clocks and should last {h:.1f}")
+        if len(mine) < due:
+            raise Short(f"a clock has {len(mine)} of {due} edges")
+        return [t for t, _ in mine]
+
+    def until(self, role, at):
+        """level of a wire at this clock"""
+        some = self.moves[role]
+        while some and some[0][0] <= at:
+            self.mine.append(some[0])
+            self.last[role], self.level[role] = some.pop(0)
+        return self.level[role]
+
+    def taken(self, role, takes, row, what):
+        """bits of a wire at edges which take these"""
+        some = self.moves[role]
+        for i, (t, b) in enumerate(zip(takes, row)):
+            if str(self.until(role, t)) != b:
+                raise Wrong(f"bit {i + 1} of {what} is wrong")
+            near = min(t - self.last[role], some[0][0] - t if some else self.bit)
+            if near < STRAY * self.bit - LATE:
+                raise Wrong(f"bit {i + 1} of {what} changes {near:.1f} clocks from an edge which takes it")
