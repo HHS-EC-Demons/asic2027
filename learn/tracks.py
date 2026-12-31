@@ -618,7 +618,7 @@ def on_paper(side, slow, beat=95000):
             due += beat
         put(t, v)
         now = v
-    return [ears.line_of([words[:1], words[1:]])]
+    return [ears.line_of([[w] for w in words])]
 
 
 def tried(what):
