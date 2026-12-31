@@ -402,7 +402,7 @@ class Exam:
     def requests(self, some, placed):
         """all requests of one run, with what our judge needs to know of each, and when all is over"""
         t, bit, scale, track, marks = self.t, self.bit, self.pair.scale, Track(self.t, self.plays), []
-        own, b = t.rate / self.pair.learned.rate, bit * scale
+        b = bit * scale
         at = 4000 + 2.2 * t.gap * max(bit, b)
         for i in some:
             (kind, ask, say), rnd = self.rows[i], self.rnd(i)
@@ -416,7 +416,7 @@ class Exam:
                 at = track.frame(at, self.data, ask, scale, rnd)
                 marks.append(at)
                 if say and kind == GOOD:
-                    at += ((t.after[1] + 0.5) * bit if i not in placed else placed[i][0]) + self.lasts(say) * own
+                    at += placed[i][2] if i in placed else (t.after[1] + 0.5) * bit + 1.03 * self.lasts(say)
             if self.shared and i in placed:
                 track.echo(placed[i][1], self.data, self.zero(marks[-1]))
             if t.select:
@@ -432,22 +432,22 @@ class Exam:
         return mark[0] if self.t.code == "clock" else mark
 
     def answered(self, own, some, marks):
-        """pauses before all answers of our chip in clocks, each with all changes of a wire our chip shares"""
+        """pauses before all answers of our chip in clocks, each with all changes of a wire our chip shares and when it ends"""
         t, bit, role, out = self.t, self.bit, self.t.wires[self.back], {}
         for i, mark in zip(some, marks):
-            (kind, ask, say), first, pause = self.rows[i], len(own.mine), 0
+            (kind, ask, say), first, pause, end = self.rows[i], len(own.mine), 0, 0
             if t.code == "clock" and say:
                 takes = mark[t.kind != "first"::2][len(ask) + t.after[0]:]
                 own.taken(role, takes, say if kind == GOOD else "1" * len(say), "an answer")
                 if not own.until(role, mark[-1] + bit) and self.shared:
                     raise Wrong("our chip still drives a shared wire behind an answer")
             elif say and kind == GOOD:
-                start, _ = own.frame(role, say, "an answer", self.shared)
-                pause = start - mark
+                start, end = own.frame(role, say, "an answer", self.shared)
+                pause, end = start - mark, end - mark
                 if not (t.after[0] - LET) * bit - LATE <= pause <= (t.after[1] + LET) * bit + LATE:
                     raise Wrong(f"an answer comes after {pause / bit:.2f} bits")
             if say and (t.code != "clock" and kind == GOOD or t.code == "clock" and self.shared):
-                out[i] = pause, [(a - self.zero(mark), v) for a, v in own.mine[first:]]
+                out[i] = pause, [(a - self.zero(mark), v) for a, v in own.mine[first:]], end
         for wire, left in own.moves.items():
             if left and not (t.code == "clock" and wire == role and len(left) == 1 and left[0][1]):       # it lets go of a wire of its own
                 raise Wrong(f"our chip moves {wire} where nobody asked")
