@@ -801,7 +801,11 @@ function checked(roles, talk, found, way, asks, says, pairs) {
 }
 
 // name of a field which tells how many words follow
-const sheetCount = (sheet) => first([...sheet.send, ...sheet.reply], (f) => f.times?.[0]).times[0];
+const sheetCount = (sheet) => {
+  const field = [...sheet.send, ...sheet.reply].find((f) => f.times?.[0]);
+  if (!field) throw new Unknown("no field tells how long a frame is");
+  return field.times[0];
+};
 
 export function learn(lines) {
   SEEN.clear();
