@@ -39,6 +39,7 @@ def fill(out, bit, waves, build):
                 for name in ears.FILES:
                     if not name.startswith("tools/"):       # these lie at its top already
                         z.write(os.path.join(HERE, "..", name), name)
+                z.write(os.path.join(HERE, "window.s"), "window.s")
                 z.writestr("lottery.csv", lottery.turned(checks.asset("lottery.csv")))
                 z.writestr("waves.json", waves)
             z.writestr("board.bit", bit, zipfile.ZIP_LZMA if build["board"] == "pair" else None)     # a third smaller, but slower
