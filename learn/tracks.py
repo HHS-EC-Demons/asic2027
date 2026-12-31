@@ -491,3 +491,96 @@ class Exam:
             if left and not (t.code == "clock" and wire == role and len(left) == 1 and left[0][1]):       # it lets go of a wire of its own
                 raise Wrong(f"our chip moves {wire} where nobody asked")
         return out
+
+    # ---- our chip is a controller ----
+    def controller(self):
+        for some in self.sessions():
+            placed, echo, gives, more = [], [], [w for i in some for w in self.turns[i].gives], 1
+            for _ in range(2 * len(some) + 4):
+                track, ends = self.replies(some, placed)
+                track.echo(echo, self.data)
+                left = [k for k, i in enumerate(some) if k >= len(placed) and self.answers(i)]
+                clocks = more * sum(self.turn(i) for i in (some[:left[0] + 1] if left and self.t.code != "clock" else some)) + 20000
+                got = yield self.asks(track, clocks + WORD * len(gives), some, gives=gives, free=self.free, dry=bool(left))
+                own = Own(self.t, got["seen"])
+                try:
+                    now = self.served(own, some, placed, ends)
+                except Short:
+                    if more > 1:
+                        raise
+                    more = 2.5
+                    continue
+                echo = own.mine if self.shared else []
+                if now is None:
+                    self.words(some, got["words"])
+                    break
+                placed = now
+            else:
+                raise Broken("our chip sends at another time in each run")
+
+    def answers(self, i):
+        """true if our player has to answer this request"""
+        kind, _, say = self.rows[i]
+        return bool(say) and kind != SILENT
+
+    def replies(self, some, placed):
+        """answers behind requests whose end we know, with when each answer ends"""
+        t, other, track, ends = self.t, 2 - self.pair.scale, Track(self.t, self.plays), []
+        for i, place in zip(some, placed):
+            (_, ask, say), rnd = self.rows[i], self.rnd(i)
+            if place is None:
+                ends.append(None)
+            elif t.code == "clock":
+                track.shifted(place, self.back, say, len(ask) + t.after[0], rnd)
+                ends.append(place[-1])
+            else:                       # first a longest pause, then a shortest
+                part = 1 - i if i < 2 else rnd.random()
+                at = place + (t.after[0] + (t.after[1] - t.after[0]) * part) * self.bit * other
+                ends.append(track.frame(at, self.back, say, other, rnd))
+        return track, ends
+
+    def served(self, own, some, placed, ends):
+        """where answers belong if one is missing or came at a wrong time, or nothing once all are in place"""
+        t, bit, placed, end, same = self.t, self.bit, list(placed), None, True
+        rest = (t.gap * min(1, self.pair.scale) - LET) * bit - LATE     # whoever was heard may count this pause with a fast clock
+        for k, i in enumerate(some):
+            (kind, ask, say), on = self.rows[i], None
+            if t.select:
+                on = own.change("select", t.select[0], "no select comes")
+                if k and on < end + rest:
+                    raise Wrong(f"select rests {(on - end) / bit:.1f} bits")
+            if t.code == "clock":
+                place = own.clock(2 * (len(ask) + (t.after[0] + len(say) if say else 0)))
+                own.taken("data", place[t.kind != "first"::2][:len(ask)], ask, "a request")
+                start, stop = place[0], place[-1]
+            else:
+                start, stop = own.frame("data", ask, "a request", self.shared)
+                place = stop
+            if on is not None and start < on + (t.select[1] - LET) * bit - LATE:
+                raise Wrong(f"a request starts {(start - on) / bit:.1f} bits after select")
+            if on is None and k and start < end + rest:
+                raise Wrong(f"wires rest {(start - end) / bit:.1f} bits between frames")
+            if self.answers(i):
+                far = [abs(a - b) for a, b in zip(place, placed[k])] if t.code == "clock" and k < len(placed) else \
+                    [abs(place - placed[k])] if k < len(placed) else [LATE + 1]
+                if max(far) > LATE:         # an answer missed its place, so what follows may come at another time
+                    placed[k:] = [place]
+                    if t.code != "clock":
+                        return placed
+                    same = False
+                elif t.code != "clock":
+                    stop = ends[k]
+            elif k == len(placed):
+                placed.append(None)
+            if t.code == "clock" and self.shared:
+                own.until("data", stop + bit)
+            if t.select:
+                off = own.change("select", not t.select[0], "select stays on")
+                if kind == GOOD and off < stop + (t.select[2] - LET) * bit - LATE:
+                    raise Wrong(f"select ends {(off - stop) / bit:.1f} bits after a frame")
+                stop = off
+            end = stop
+        for wire, left in own.moves.items():
+            if left and not self.free and not (t.code == "clock" and wire == "data"):
+                raise Wrong(f"our chip moves {wire} behind a last exchange")
+        return None if same else placed
