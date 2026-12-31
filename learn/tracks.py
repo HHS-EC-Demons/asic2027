@@ -30,10 +30,12 @@ if "paper" in sys.argv:                 # only our bench has this file
     import ears                                                     # noqa: E402
 
 EXCHANGES = 40          # as many as a slow line has in our simulation
-CLOSE = 10              # exchanges which come after a pause of usual length, with fewer our learner can not know a shortest one
-MORE = 20               # changes our host then hears of a next exchange
+LOOK = 23               # bytes of a cycle until our host has looked for a newest word
 REEL = 3800             # changes of one part, since our player holds 4,096 entries and a long silence takes some
-QUIET = 100000          # clocks of silence around a part, and twice a gap of this language if this is more
+OVER = 40               # changes a part has once more from a part before it, so our host can join both
+FRESH = 470             # new words our tape holds each time it stops, so it also has some our host knows already
+TICK = 50000            # clocks between two looks away in board/window.s
+QUIET, REST = 100000, 5000      # clocks of silence before and behind a part
 ENTRY = 1 << 20         # clocks one entry of our player lasts at most
 EARLY = 8               # clock at which a wire of our player tells where a track begins
 STRAY, LET, LATE = 0.1, 0.25, 1.01      # of a unit, of a bit, and clocks a level change may be off, first two as in invented/bench.cpp
@@ -84,100 +86,51 @@ def strangers(text, name, exchanges=EXCHANGES):
     return side
 
 
-class Host:
-    """how board/ears.py reads our tape in cycles, so strangers know how long they have to rest"""
+def follows(moves, slow, host):
+    """does our host get all words of a part while it plays, if it reads in cycles as board/ears.py does, also one cycle late
 
-    def __init__(self, byte, cycle, ahead, chunk, full):
-        """clocks of a byte, bytes a cycle has at least, cycles which wait in our bridge, words of a read, and changes our tape holds"""
-        self.byte, self.cycle, self.ahead, self.chunk, self.full = byte, cycle, ahead, chunk, full
-        self.times = []                                 # of all changes so far
-        self.now = 0, 1, (1, 1), (1,) * ahead           # clock, next word to read, last ones where a read began, and looks on their way
-
-    def keeps(self, more):
-        """takes level changes at these clocks if our host reads each before a newer one is written over it, also one cycle late"""
-        times, (clock, at, was, looks) = self.times + more, self.now
-        while True:
-            head = 1 + bisect_right(times, clock)       # a look tells whether words of a read before were still there
-            if head - was[0] > self.full:
-                return False
-            if clock > more[-1]:
-                break
-            n = min(self.chunk, looks[0] - at, 512 - (at & 511))        # a read ends where our tape goes on from its begin
-            size = 28 + 3 * n if n else 25
-            size += 12 * max(0, -((size - self.cycle) // 12))
-            clock, at, was, looks = clock + size * self.byte, at + n, (was[1], at), looks[1:] + (head,)
-        self.times, self.now = times, (clock, at, was, looks)
-        return True
+    host has clocks of a byte, bytes a cycle has at least, cycles which wait in our bridge, words of a read and words our tape holds"""
+    times, clock, at, was, pairs = [t for t, _ in moves], 0, 1, (1, 1), 1
+    looks = [1] * host["ahead"]
+    while True:
+        pairs += 2 * slow                                               # a look away marks time in each cycle
+        head = pairs + bisect_right(times, clock + LOOK * host["byte"])
+        if head - was[0] > host["full"]:                                # a look tells whether words of a read before were still there
+            return False
+        if clock > times[-1]:
+            return True
+        n = min(host["chunk"], looks[0] - at, 512 - (at & 511))         # a read ends where our tape goes on from its begin
+        size = 28 + 3 * n if n else 25
+        size += 12 * max(0, -((size - host["cycle"]) // 12))
+        clock, at, was, looks = clock + size * host["byte"], at + n, (was[1], at), looks[1:] + [head]
 
 
-class Part:
-    """one reel, as levels before it, changes with their clocks, places where a new line begins, and clocks it lasts"""
-
-    def __init__(self, level, clocks):
-        self.level, self.moves, self.cuts, self.clocks = level, [], [], clocks
-
-
-def messages(side):
-    """each exchange with levels before it, when it begins and ends, and its changes"""
-    level, changes = talk.moves(side)
-    borders = [(a[1] + b[0]) / 2 for a, b in zip(side.ends, side.ends[1:])] + [1 << 60]     # in a pause, since an edge may stray
-    k = 0
-    for (begin, end), border in zip(side.ends, borders):
-        first = k
-        while k < len(changes) and changes[k][0] < border:
-            k += 1
-        if k > first:
-            yield level, begin, end, changes[first:k]
-            level = changes[k - 1][1]
-
-
-def placed(items, quiet, host):
-    """parts with as many of these items as our tape can hold, and how many come after their usual pause
-
-    each item is levels before it, a pause, its changes from there on, its length, and a change at which a new line begins"""
-    out, close, keeps, wait = [], 0, None, host["cycle"] * host["byte"] // 2
-    for level, pause, moves, long, cut in items:
-        for new in (False, True):           # an item which a part can not take opens a next one
-            if new or not out or len(out[-1].moves) + len(moves) > REEL:
-                out.append(Part(level, quiet))
-                keeps, pause = Host(**host), 0
-            part = out[-1]
-            late = next((k * wait for k in range(80) if keeps.keeps([part.clocks + pause + k * wait + t for t, _ in moves])), None)
-            if late is not None or not part.moves:
-                break
-        if late is None:                    # too long and too fast for our tape
-            out.pop()
-            continue
-        close += bool(part.moves) and not late
-        begin = part.clocks + pause + late
-        if cut:
-            part.cuts.append(len(part.moves) + cut)
-        part.moves += [(begin + t, v) for t, v in moves]
-        part.clocks = begin + long
-    for part in out:
-        part.clocks += quiet
-    return out, close
+def stops(moves, slow):
+    """moments at which our tape stops for a part which is too fast, so each time it has some new words and a few of those before"""
+    out, last = [], 0
+    for k, ((t, _), (after, _)) in enumerate(zip(moves, moves[1:])):
+        words = k + 1 + 2 * slow * (after // TICK)
+        if words - last >= FRESH:
+            out.append((t + after) // 2)
+            last = words
+    return out + [moves[-1][0] + REST // 2]
 
 
 def reels(side, host):
-    """a talk in parts for our player, where strangers rest only if our host would lose something
+    """a whole talk in parts for our player, with all levels and times as in our simulation
 
-    if long exchanges leave too few pauses of usual length, our host hears each together with a first piece of a next one"""
-    some, quiet = list(messages(side)), int(max(QUIET, 2 * side.s.gap * side.bit * max(1, side.scale)))
-    whole, last = [], None
-    for level, begin, end, moves in some:
-        whole.append((level, int(begin - last) if last else 0, [(t - int(begin), v) for t, v in moves], int(end - begin), 0))
-        last = end
-    out, close = placed(whole, quiet, host)
-    if close >= CLOSE:
-        return out
-    cut = []
-    for (level, begin, _, moves), (rest, *_, more) in zip(some, some[1:]):
-        n = next(i for i in range(min(MORE, len(more)), 0, -1) if more[i - 1][1] != rest)
-        both = [(t - int(begin), v) for t, v in moves + more[:n]]       # then our wires go to rest and a next line begins
-        cut.append((level, QUIET, both + [(both[-1][0] + 300, rest)], both[-1][0] + 300, len(both)))
-    more, _ = placed(cut, quiet, host)
-    return more if sum(len(part.cuts) for part in more) > close else out
+    our host reads a slow part while it plays. a faster one plays again and again, and our tape stops a little later each time"""
+    (first, changes), slow, out, n = talk.moves(side), side.unit >= host["slow"], [], 0
+    changes = spread(changes)
+    while True:
+        some = changes[n:n + REEL]
+        moves = [(t - some[0][0] + QUIET, v) for t, v in some]
+        clocks = moves[-1][0] + REST
+        out.append({"play": rolled([(0, changes[n - 1][1] if n else first), *moves], clocks), "clocks": clocks, "first": n, "changes": len(moves),
+                    "stops": [] if follows(moves, slow, host) else stops(moves, slow)})
+        n += REEL - OVER
+        if n + OVER >= len(changes):
+            return out
 
 
 # ---- an exam ----
@@ -305,10 +258,11 @@ class Own:
             raise Short(f"{what} has {len(mine)} of {len(want)} level changes")
         self.mine += mine
         start, end = mine[0][0] - want[0][0] * self.unit, mine[-1][0] + (at - want[-1][0]) * self.unit
-        if shared and not s.rest:
-            if not some or some[0][0] > end + 0.75 * self.bit + LATE:
+        if not s.rest:                      # a wire our chip lets go of rises
+            if some and some[0][0] <= end + 0.75 * self.bit + LATE:
+                some.pop(0)
+            elif shared:
                 raise Wrong(f"our chip still drives a shared wire behind {what}")
-            some.pop(0)
         return start, end
 
     def clock(self, due):
@@ -598,10 +552,7 @@ class Server:
         text, name = run.draw.text(run.draw.draw(seed, n)), f"{seed}/{n}"
         side = strangers(text, name)
         parts = reels(side, host)
-        return {"n": n, "text": text, "name": name, "scale": side.scale, "stopped": limits(text),
-                "exchanges": len(side.ends) if parts else 0, "changes": sum(len(p.moves) for p in parts),
-                "reels": [{"play": rolled(spread([(0, p.level), *p.moves]), p.clocks), "clocks": p.clocks, "changes": len(p.moves),
-                           "cuts": p.cuts} for p in parts]}
+        return {"n": n, "text": text, "name": name, "scale": side.scale, "stopped": limits(text), "exchanges": len(side.ends), "reels": parts}
 
     def examine(self, text, name, scale, learned, role, program=None):
         """an exam for one side, with a program of other lines as a control"""
@@ -644,29 +595,26 @@ def serve():
 
 
 # ---- tries without a chip ----
-def on_paper(parts, beat):
-    """lines as our tape and our host make these, with a pair of words every so many clocks on a slow line"""
-    out = []
-    for part in parts:
-        words, since, now, due = [part.level << 12], 0, part.level, beat or 1 << 60
+def on_paper(side, slow, beat=95000):
+    """a line as our tape and our host make it, with a pair of words every so many clocks if it is a slow one"""
+    now, changes = talk.moves(side)
+    words, since, due = [now << 12], changes[0][0] - QUIET, changes[0][0] if slow else 1 << 60
 
-        def put(t, v):
-            nonlocal since
-            dt = min(t - since, 131071)
-            words.append(v << 12 | (dt if dt < 2048 else 2048 | dt >> 6))
-            since = t
+    def put(t, v):
+        nonlocal since
+        dt = min(t - since, 131071)
+        words.append(v << 12 | (dt if dt < 2048 else 2048 | dt >> 6))
+        since = t
 
-        for t, v in part.moves + [(part.clocks, None)]:
-            while due + 3 < t:
-                if due > since:
-                    put(due, talk.AWAY)
-                    put(due + 3, now)
-                due += beat
-            if v is not None:
-                put(t, v)
-                now = v
-        out.append((words, part.cuts))
-    return ears.lines(out)
+    for t, v in spread(changes):
+        while due + 3 < t:
+            if due > since:
+                put(due, talk.AWAY)
+                put(due + 3, now)
+            due += beat
+        put(t, v)
+        now = v
+    return [ears.line_of([words[:1], words[1:]])]
 
 
 def tried(what):
@@ -674,10 +622,9 @@ def tried(what):
     seed, i = what
     r = run.drawn(seed, i)
     side = strangers(r["text"], f"{seed}/{i}")
-    parts = reels(side, ears.HOST)
     r.update(scale=side.scale, stopped=limits(r["text"]))
     try:
-        r["learned"], r["why"] = run.learner(on_paper(parts, 95000 if side.unit >= ears.SLOW else 0)) if parts else (None, ears.LONG)
+        r["learned"], r["why"] = run.learner(on_paper(side, side.unit >= ears.SLOW))
         if r["learned"]:
             run.on_paper(r)
     except run.Broken as e:
