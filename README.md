@@ -15,6 +15,7 @@ Try our chip in [your browser](https://asic2027.netlify.app), or begin with a [t
 | **29&nbsp;of&nbsp;29** | checks pass on this public board in our seventh run, where OpenOCD, a flash and seven Linux drivers talk with our chip, [board](docs/board.md) | FPGA board |
 | **33&nbsp;of&nbsp;33** | protocols we had no program for run with our source frozen, [protocols](docs/protocols.md) | source, gates |
 | **962&nbsp;of&nbsp;1,000** | protocols which a public lottery drew work in both roles, 38 stop at a timing limit and none is wrong, after 947, 50 and 3 in a first draw, [invented](docs/invented.md) | source |
+| **945&nbsp;of&nbsp;1,000** | languages from another public draw, which our chip learns by listening alone and then speaks on either side, 45 stop at a limit of our compiler and 10 fail, [learn](docs/learn.md) and [Lab](https://asic2027.netlify.app/lab.html#view=invent&learn=1&seed=7) | source |
 | **8&nbsp;protocols** | at once on one chip, where nine programs talk for 6.8 ms on all 19 wires with no wrong byte and no late event, [protocols](docs/protocols.md) | source, gates |
 | **105&nbsp;talks** | between two of our chips in your browser, with programs you can edit, and both chips speak in 61 of these, [Lab](https://asic2027.netlify.app/lab.html#view=programs) | source |
 | **180&nbsp;of&nbsp;180** | pings of stock Linux come back over 10BASE-T Ethernet, Linux takes our chip for a USB and a PS/2 keyboard, and OpenOCD and five cores by other people swap data with our chip, [partners](docs/partners.md) | source |
