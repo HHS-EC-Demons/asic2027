@@ -74,6 +74,9 @@ BUGS = [
     ("edge after its deadline", "thread.v", "& ~bad & ~gone & ~stale;", "& ~bad & ~gone;"),
     ("other wires make an edge", "thread.v", "ck_new = ck_tape & t_other & ~seen;", "ck_new = 1'b0;"),
     ("settings make no edge", "thread.v", "swap <= wb_en &", "swap <= 1'b0 &"),
+    ("thread rests after each instruction", "thread.v", "((x_ev & ~x_insn[28]) ? W_PORT", "(~x_insn[28] ? W_PORT"),
+    ("thread rests after its burst", "thread.v", "W_PORT:  wake = ~run | rf;", "W_PORT:  wake = (~run & ~ago[0]) | rf;"),
+    ("clock lost behind a host's read", "core.v", "& ~c_go & ~h_waits;", "& ~c_go & ~h_waits & (~d_host | d_copy);"),
 ]
 
 # faults of one slot which no copy with 4 slots has, so all 14 have to be there
