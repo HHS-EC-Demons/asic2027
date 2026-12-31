@@ -13,6 +13,12 @@ on:
       most:
         description: how many tasks run at once
         default: '1'
+      programs:
+        description: whole commits whose programs/nine.s play, where now is this one
+        default: '["now", "adecd80b84628c0a17115589b4abb4302d5d8c72"]'
+      tries:
+        description: options of signals/slow.py for each task
+        default: '["jtag,swd --first 500 --count 40", "dense --count 8", "steady,text --count 12", "parts --count 12"]'
 
 concurrency:
   group: slow-${{ github.ref }}
@@ -39,12 +45,8 @@ jobs:
       fail-fast: false
       max-parallel: ${{ fromJSON(inputs.most || '1') }}
       matrix:
-        program: [now, adecd80b84628c0a17115589b4abb4302d5d8c72]
-        tries:
-          - jtag,swd --first 500 --count 40
-          - dense --count 8
-          - steady,text --count 12
-          - parts --count 12
+        program: ${{ fromJSON(inputs.programs || '["now"]') }}
+        tries: ${{ fromJSON(inputs.tries || '["jtag,swd --first 500 --count 40", "dense --count 8", "steady,text --count 12", "parts --count 12"]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
