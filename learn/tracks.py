@@ -29,7 +29,6 @@ if "paper" in sys.argv:                 # only our bench has this file
     sys.path.append(os.path.join(HERE, "..", "board"))
     import ears                                                     # noqa: E402
 
-EXCHANGES = 40          # as many as a slow line has in our simulation
 LOOK = 23               # bytes of a cycle until our host has looked for a newest word
 REEL = 3800             # changes of one part, since our player holds 4,096 entries and a long silence takes some
 OVER = 40               # changes a part has once more from a part before it, so our host can join both
@@ -75,14 +74,10 @@ def spread(spans):
 
 
 # ---- two strangers talk ----
-def strangers(text, name, exchanges=EXCHANGES):
-    """same two sides as in our simulation, which say same words at same times, until so many exchanges are over"""
-    least, talk.LEAST = talk.LEAST, 0
-    try:
-        side = talk.Side(text, name)
-        side.all(exchanges)
-    finally:
-        talk.LEAST = least
+def strangers(text, name):
+    """same two sides as in our simulation, which say same words at same times"""
+    side = talk.Side(text, name)
+    side.all()
     return side
 
 
