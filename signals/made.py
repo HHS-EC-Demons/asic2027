@@ -12,6 +12,7 @@ import collections
 import concurrent.futures
 import csv
 import os
+import random
 import statistics
 
 import numpy
@@ -48,7 +49,11 @@ def one(job):
     what = cases.plain(kind)
     parts = [(t, said.words(what, sent)) for t, sent in parts]
     reader = readers.READERS[args.reader]
-    words, _, _ = replay.play(args, replay.frames(reader, args.program), numpy.array(at, "u8"), end)
+    sent = replay.frames(reader, args.program)
+    if args.worn:
+        r = random.Random(f"worn{kind}{seed}{late}{noise}")
+        sent = f"20 0 {' '.join(f'{r.getrandbits(16):x}' for _ in range(512))}\n{sent}"
+    words, _, _ = replay.play(args, sent, numpy.array(at, "u8"), end)
     answer, _ = reader.read([w for _, w in words])
     verdict = "undecided" if not answer else "right" if any(readers.same(t, answer) for t in truth) else "wrong"
     text = heard(what, parts, truth, answer, [w for _, w in words[2:]], end) if verdict == "right" and args.most < 0 else ("", "", "")
@@ -108,6 +113,7 @@ def main():
     p.add_argument("--ms", type=float, default=40, help="length of each wave")
     p.add_argument("--part", default="1/1")
     p.add_argument("--long", type=int, default=0, help="1 for long messages in every second case")
+    p.add_argument("--worn", action="store_true", help="random bits in data memory first, as on a real chip after power on")
     p.add_argument("--most", type=int, default=-1, help="words until a play stops")
     p.add_argument("--kinds", default="", help="a few kinds with commas")
     p.add_argument("--bauds", default="", help="other rates of a uart with commas")
