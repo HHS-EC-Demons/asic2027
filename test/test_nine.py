@@ -351,6 +351,45 @@ async def stops_in_a_last_clock(dut):
 
 
 @cocotb.test()
+@cocotb.parametrize(addr=[0x20, 0x40])
+async def reads_of_a_sensor(dut, addr):
+    """register 0 of a sensor beside two low wires, where each read ends without an answer
+
+    its address has a single 1, so a guess with both wires swapped lives longer than a first message
+    """
+    c = await fresh(dut)
+    for wire in (0, 2):
+        c.set_uio(wire, 0)
+    await c.load(program("nine"))
+    await c.frame(10, addr=2, words=[0x4CD1, 0])
+    bus = i2c.Bus(c, 1, 3)
+    mem = i2c.Memory(bus, addr)
+    ctrl = i2c.Controller(bus, 100)
+    cocotb.start_soon(bus.run())
+    cocotb.start_soon(mem.run())
+    await c.go(0)
+    await Timer(40, "us")
+    said = [FIRST | addr << 2, 0]
+
+    async def talk():
+        await ctrl.start()
+        assert await ctrl.write(addr << 1) and await ctrl.write(0)
+        await ctrl.stop()
+        for _ in range(9):
+            await ctrl.start()
+            assert await ctrl.write(addr << 1 | 1)
+            said.extend([FIRST | addr << 2 | 2, await ctrl.read(True) << 1, await ctrl.read(False) << 1 | 1])
+            await ctrl.stop()
+            await Timer(20, "us")
+    talking = cocotb.start_soon(talk())
+    n, wires = await c.drain(1, 2)
+    assert (NAMES[n], wires >> 10 & 31, wires >> 5 & 31) == ("i2c", 21, 23)
+    told = await c.drain(1, 20, 4000)
+    await talking
+    assert told == said[:20], f"told {told}, sent {said[:20]}"
+
+
+@cocotb.test()
 async def two_packets(dut):
     """a keyboard without news, called once soon after our chip begins to listen, and then a silent line"""
     c = await fresh(dut)
