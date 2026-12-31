@@ -10,18 +10,19 @@ Try our chip in [your browser](https://asic2027.netlify.app), or begin with a [t
 
 | Result | What this means | Shown on |
 |---|---|---|
-| **8,475&nbsp;of&nbsp;8,640** | hidden devices of UART, SPI, I2C, USB, Ethernet, JTAG, SWD, PS/2 and CAN, on four wires in any order, get a right name, 164 get none and 1 a wrong one. A public lottery drew these cases after our program was final, [signals](docs/signals.md) | source |
-| **8,640&nbsp;of&nbsp;8,640** | of these cases, with up to 4,096 changes each, get our simulation's answer from a real FPGA at 60 MHz in each of three runs, and 8,625 to 8,638 do where two wires cross real pins, [board](docs/board.md) | FPGA board |
+| **10,282&nbsp;of&nbsp;10,560** | hidden devices of UART, SPI, I2C, USB, Ethernet, JTAG, SWD, PS/2 and CAN, on four wires in any order, get a right name, 278 get none and none a wrong one. A public lottery drew these cases after our program was final, and in a first lottery an older program named 8,475 of 8,640 right and 1 wrong, [signals](docs/signals.md) | source |
+| **8,640&nbsp;of&nbsp;8,640** | cases of our first lottery, with up to 4,096 changes each, get our simulation's answer from a real FPGA at 60 MHz in each of three runs, and 8,625 to 8,638 do where two wires cross real pins, [board](docs/board.md) | FPGA board |
 | **29&nbsp;of&nbsp;29** | checks pass on this public board in our seventh run, where OpenOCD, a flash and seven Linux drivers talk with our chip, [board](docs/board.md) | FPGA board |
 | **33&nbsp;of&nbsp;33** | protocols we had no program for run with our source frozen, [protocols](docs/protocols.md) | source, gates |
 | **962&nbsp;of&nbsp;1,000** | protocols which a public lottery drew work in both roles, 38 stop at a timing limit and none is wrong, after 947, 50 and 3 in a first draw, [invented](docs/invented.md) | source |
-| **945&nbsp;of&nbsp;1,000** | languages from another public draw, which our chip learns by listening alone and then speaks on either side, 45 stop at a limit of our compiler and 10 fail, [learn](docs/learn.md) and [Lab](https://asic2027.netlify.app/lab.html#view=invent&learn=1&seed=7) | source |
+| **946&nbsp;of&nbsp;1,000** | languages from another public draw, which our chip learns on three real boards by listening alone and then speaks on either side. 42 stop at a limit of our compiler, 11 fail and our learner crashed on 1, [board](docs/board.md#result-of-this-draw) and [Lab](https://asic2027.netlify.app/lab.html#view=invent&learn=1&seed=7) | FPGA board |
+| **945&nbsp;of&nbsp;1,000** | languages from a draw before this one, which our chip learned in simulation, 45 stop and 10 fail, [learn](docs/learn.md) | source |
 | **8&nbsp;protocols** | at once on one chip, where nine programs talk for 6.8 ms on all 19 wires with no wrong byte and no late event, [protocols](docs/protocols.md) | source, gates |
 | **105&nbsp;talks** | between two of our chips in your browser, with programs you can edit, and both chips speak in 61 of these, [Lab](https://asic2027.netlify.app/lab.html#view=programs) | source |
 | **180&nbsp;of&nbsp;180** | pings of stock Linux come back over 10BASE-T Ethernet, Linux takes our chip for a USB and a PS/2 keyboard, and OpenOCD and five cores by other people swap data with our chip, [partners](docs/partners.md) | source |
 | **136&nbsp;of&nbsp;136** | cases for all 123 protocol decoders of sigrok read our pins as we meant, word by word, [catalogue](docs/catalogue.md) | source, gates for 48 cases |
 | **11.49&nbsp;MHz** | for an SPI flash with four guesses, against 7.21 MHz with our best single thread and 2.84 MHz with one which waits for a whole command, [benchmarks](docs/benchmarks.md) | source, gates with all wire delays |
-| **169&nbsp;of&nbsp;308** | fresh recordings by 81 strangers get a right name, 131 none and 8 a wrong one, [signals](docs/signals.md) | source |
+| **169&nbsp;of&nbsp;308** | fresh recordings by 81 strangers got a right name, 131 none and 8 a wrong one, and 207, 100 and 1 do since we tuned our program on these, [signals](docs/signals.md) | source |
 | **1,746&nbsp;of&nbsp;1,746** | planted mistakes which change something anybody can read get caught by a test or a proof, out of 1,902 changes of one symbol each, [faults](docs/faults.csv) | source, proof |
 | **Any&nbsp;program** | keeps a copy with rivals away from every pin, proven for all 14 threads and a run of any length, and a second chip in [Hardcaml](docs/hardcaml.md) is proven equal to ours | proof |
 | **60&nbsp;MHz** | for all 14 threads in Tiny Tapeout's flow and precheck | layout |

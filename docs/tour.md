@@ -22,5 +22,5 @@ cd test && make -B COCOTB_TEST_MODULES=test_hx711
 | what real FPGA boards showed, with each check which failed | [board.md](board.md) |
 | why a wrong guess never reaches a pin, with a proof and bugs planted against this proof | [architecture.md](architecture.md) |
 | how we handled protocols we had never seen | [protocols.md](protocols.md), [invented.md](invented.md) |
-| how our chip learned 945 of 1,000 languages by listening alone | [learn.md](learn.md) |
+| how our chip learned 945 of 1,000 languages by listening alone, and 946 of 1,000 others on real boards | [learn.md](learn.md) |
 | what went wrong, and what found each mistake | [mistakes.md](mistakes.md) |
