@@ -617,26 +617,29 @@ def serve():
 
 
 # ---- tries without a chip ----
+def word(level, clocks):
+    return level << 12 | (clocks if clocks < 2048 else 0x800 | min(clocks // 64, 0x7FF))
+
+
+def taped(first, changes, looks, back):
+    """words our chip writes, where a look away hides each change until our chip is back"""
+    out, last, now, away = [word(first, 7)], 0, first, False
+    todo = [(t, 0, v) for t, v in changes] + [(t, 1, None) for t in looks] + [(t + back, 2, None) for t in looks]
+    for t, what, level in sorted(todo, key=lambda e: e[:2]):
+        now = level if what == 0 else now
+        away = what == 1 or away and what == 0
+        if what or not away:
+            out.append(word(talk.AWAY if away else now, t - last))
+            last = t
+    return out
+
+
 def on_paper(side, slow, beat=95000):
-    """a line as our tape and our host make it, with a pair of words every so many clocks if it is a slow one"""
-    now, changes = talk.moves(side)
-    words, since, due = [now << 12], changes[0][0] - QUIET, changes[0][0] if slow else 1 << 60
-
-    def put(t, v):
-        nonlocal since
-        dt = min(t - since, 131071)
-        words.append(v << 12 | (dt if dt < 2048 else 2048 | dt >> 6))
-        since = t
-
-    for t, v in spread(changes):
-        while due + 3 < t:
-            if due > since:
-                put(due, talk.AWAY)
-                put(due + 3, now)
-            due += beat
-        put(t, v)
-        now = v
-    return [ears.line_of([[w] for w in words])]
+    """a line as our tape and our host make it, with a look away every so many clocks if it is a slow one"""
+    first, changes = talk.moves(side)
+    changes = [(t - changes[0][0] + QUIET, v) for t, v in spread(changes)]
+    words = taped(first, changes, range(QUIET, changes[-1][0], beat) if slow else [], 3)
+    return [ears.line_of([[w] for w in (ears.cleaned(words) if slow else words)])]
 
 
 def tried(what):
