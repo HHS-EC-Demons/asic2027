@@ -20,6 +20,7 @@ onmessage = ({ data: { lines, text, scale } }) => {
     const learned = learn(lines);
     postMessage({ learned, wrong: misheard(text, learned, scale) });
   } catch (e) {
-    postMessage(e instanceof Unknown ? { unknown: e.message } : { error: e.message });
+    if (!(e instanceof Unknown)) console.error(e);
+    postMessage({ unknown: e instanceof Unknown ? e.message : "our learner stopped at a fault of its own, so press Learn by ear to hear two other strangers" });
   }
 };
