@@ -11,7 +11,7 @@ import sys
 
 KINDS = "uart spi i2c usb jtag swd ps2 can".split()
 # same cases by two versions of nine.s
-PAIRS = (("fourth", "nine_third", "nine_fourth", ("path", "decoder")), ("fresh", "fresh_played", "fresh_again", ("repository", "path", "decoder")),
+PAIRS = (("fourth", "nine_third", "nine_fourth", ("path", "decoder")), ("fresh", "fresh_played", "fresh_again", ("repository", "path", "decoder", "wires")),
          ("lottery", "blind_lottery", "blind_lottery_fourth", ("kind", "seed", "start", "free")),
          ("own tests", "others_third_again", "others_fourth", ("case",)))
 LATER = "a rate outside our list"       # cause of a missing name in round one for rates which nine.s learned later
