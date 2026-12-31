@@ -89,11 +89,12 @@ def spi(r, half=500, mode=0, frames=None, together=False):
     return w, [a for f in frames for a, _ in f]
 
 
-def i2c(r, khz=100, messages=None):
+def i2c(r, khz=100, messages=None, again=()):
+    """messages whose numbers are in again begin without a stop before them"""
     w = Wires(scl=1, sda=1)
     q = 1e6 / khz / 4
     messages = messages or [[(0xA0, 0)] + [(r.randrange(256), 0) for _ in range(3)] for _ in range(4)]
-    for m in messages:
+    for i, m in enumerate(messages):
         w.put(sda=0)
         w.wait(2 * q)
         w.put(scl=0)
@@ -106,12 +107,13 @@ def i2c(r, khz=100, messages=None):
                 w.wait(2 * q)
                 w.put(scl=0)
         w.wait(q)
-        w.put(sda=0)
+        w.put(sda=int(i + 1 in again))
         w.wait(q)
         w.put(scl=1)
         w.wait(2 * q)
-        w.put(sda=1)
-        w.wait(8 * q)
+        if i + 1 not in again:
+            w.put(sda=1)
+            w.wait(8 * q)
     return w, messages
 
 
