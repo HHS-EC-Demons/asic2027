@@ -639,10 +639,10 @@ def on_paper(side, slow, beat=95000):
     first, changes = talk.moves(side)
     changes = [(t - changes[0][0] + QUIET, v) for t, v in spread(changes)]
     words = taped(first, changes, range(QUIET, changes[-1][0], beat) if slow else [], 3)
-    words = ears.cleaned(words) if slow else words
-    if len(ears.split(words)) != len(changes):
-        raise run.Broken(f"our tape has {len(ears.split(words))} of {len(changes)} level changes")
-    return [ears.line_of([[w] for w in words])]
+    try:
+        return [ears.line_of(ears.joined([], ears.cleaned(words) if slow else words, 0, len(changes)))]
+    except ears.Torn as e:
+        raise run.Broken(str(e)) from None
 
 
 def tried(what):
