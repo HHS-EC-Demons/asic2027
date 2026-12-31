@@ -66,6 +66,7 @@ invented.md,"| 947 | 50 | 3 | 1,934 of 1,934 |",52303448048,^table$,find,^contro
 invented.md,| commit ca3b25e9 | 962 | 38 | 0 |,52823148850,^table$,find,^\| all \| (\d+) \| (\d+) \| (\d+) \|,
 invented.md,"| 962 | 38 | 0 | 1,950 of 1,950 |",52823148850,^table$,find,^controls noticed (\d+) of (\d+),
 invented.md,"a controller works in 987 protocols and a device in 963",52823148850,^table$,find,"^(?:controller|device) works in (\d+), stopped",
+invented.md,"| 2,022 | 1,918 | 104 | 0 |",52990681989,^table$,find,^\| all \| (\d+) \| (\d+) \| (\d+) \|,
 invented.md,a longest one takes 409 of 512,52823148850,^table$,find,"^controller works in \d+, stopped in \d+, of 1000, largest program (\d+) words",
 invented.md,"where 947 work, 53 stop at a limit and none is wrong",52657571388,^table$,sum,"^\w+ works, levels right, (\d+)$",
 invented.md,"where 947 work, 53 stop at a limit and none is wrong",52657571388,^table$,sum,"^\w+ stopped, levels none, (\d+)$",
