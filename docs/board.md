@@ -443,6 +443,30 @@ Our fourth visit began with 11 languages of these 12, all but 279, and learned a
 
 Both were learned on a real board in our fifth visit.
 
+### A blind draw of languages
+
+Our languages of practice come from a seed of ours, so with `--draw` this check plays languages which nobody has seen. We pushed these rules on December 31, 2026, before a lottery number behind this draw existed.
+
+| Part | Rule |
+|---|---|
+| Lottery | [drand](https://drand.love) quicknet, [round 35309812](https://api.drand.sh/52db9ba70e0cc0f6eaf7803dd07447a1f5477735fd3f661792ba94600c84e971/public/35309812), due December 31, 2026, 16:00:00 UTC |
+| Languages | those which [`draw.py`](../invented/draw.py) makes from randomness of this round, in order from 0 |
+| Frozen | `bench_acorn.pyz` of 839,789 bytes, with sha256 `dd7ffed5a8618444d873d9ab7f667fd903a4547a20e4b13e8768b70a9a9d5723`. Each file inside equals one of [run 52990736953](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52990736953) and of commit [082cb114](https://github.com/HHS-EC-Demons/asic2027/commit/082cb11454a92e26ee9f34fee2b9da845ef2e3e2), so chip, compiler, learner, judge and script are fixed until our last visit |
+| Simulation | neither simulation, compiler nor learner gets this number before a real board has played |
+| How many | all 1,000 in up to four visits of 28 minutes each, on whichever board is free, where a next visit goes on with a next number. If these end earlier, we count what they reached |
+| Tries | a first verdict of a language is its only one, and we publish each log whatever comes out. Each language a visit has begun gets its verdict, and if a visit breaks off, one without a verdict comes first in a next visit |
+
+| Count | Meaning |
+|---|---|
+| learned | with learned lines our chip passes an exam on either side |
+| one side | our chip passes as controller only, or as device only |
+| gave up | our learner writes no lines |
+| wrong | our learner writes lines, and our chip fails on both sides |
+| stopped | our compiler has no program for this language even with true lines, and our log holds its reason |
+| broken | anything else, also an error of our own script |
+
+`learn` passes if at least 90 of 100 played languages count as learned, if none is broken, and if each changed copy of learned lines fails. Afterwards simulation plays each of these languages from this same file, and we publish each one whose verdict differs, with a reason where we find one.
+
 ## Runs on hardware
 
 Run 1 used one Acorn CLE-215+ beside a Raspberry Pi 5 at fpgas.online, runs 2 and 3 used another one, runs 4 and 6 a third one and runs 5 and 7 a fourth one. All had a same bitstream of [run 52345069648](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52345069648) and rules fixed before.
