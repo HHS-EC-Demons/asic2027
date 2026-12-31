@@ -210,7 +210,8 @@ class Track:
 class Own:
     """changes our chip makes on its wires, by clocks of our player
 
-    a wire nobody drives reads 1 there, so one which rests low falls as our chip takes it and rises as our chip lets go"""
+    a wire nobody drives reads 1 there. so one which rests low falls as our chip takes it and rises as our chip lets go, and if our chip
+    takes it with a high level, a first edge we see is where this level ends"""
 
     def __init__(self, sheet, seen):
         s = self.s = sheet
@@ -242,20 +243,14 @@ class Own:
             if v != level:
                 want.append((at, v))
             at, level = at + units, v
-        if not s.rest and some and not some[0][1]:
-            some.pop(0)
-        mine = some[:len(want)]
-        del some[:len(want)]
-        for i, ((t, v), (units, level)) in enumerate(zip(mine, want)):
-            if v != level:
-                raise Wrong(f"{what} begins at a wrong level")
-            if i:
-                due = (units - want[i - 1][0]) * self.unit
-                off = t - mine[i - 1][0] - due
-                if abs(off) > STRAY * self.unit + s.error * due + LATE:
-                    raise Wrong(f"level change {i + 1} of {what} comes {off:.1f} clocks off")
-        if len(mine) < len(want):
-            raise Short(f"{what} has {len(mine)} of {len(want)} level changes")
+        ways = [some]
+        if not s.rest and some and not some[0][1]:      # our chip takes this wire at rest, or with a first high level which nobody sees there
+            ways = [some[1:], [(some[0][0] - (want[1][0] - want[0][0]) * self.unit, 1), *some]]
+        whys = [self.differs(way, want, what) for way in ways]
+        if all(whys):
+            raise whys[0]
+        way = ways[whys.index(None)]
+        mine, some[:] = way[:len(want)], way[len(want):]
         self.mine += mine
         start, end = mine[0][0] - want[0][0] * self.unit, mine[-1][0] + (at - want[-1][0]) * self.unit
         if not s.rest:                      # a wire our chip lets go of rises
@@ -264,6 +259,20 @@ class Own:
             elif shared:
                 raise Wrong(f"our chip still drives a shared wire behind {what}")
         return start, end
+
+    def differs(self, way, want, what):
+        """what is wrong with changes of a wire, if anything is"""
+        for i, ((t, v), (units, level)) in enumerate(zip(way, want)):
+            if v != level:
+                return Wrong(f"{what} begins at a wrong level")
+            if i:
+                due = (units - want[i - 1][0]) * self.unit
+                off = t - way[i - 1][0] - due
+                if abs(off) > STRAY * self.unit + self.s.error * due + LATE:
+                    return Wrong(f"level change {i + 1} of {what} comes {off:.1f} clocks off")
+        if len(way) < len(want):
+            return Short(f"{what} has {len(way)} of {len(want)} level changes")
+        return None
 
     def clock(self, due):
         """so many edges of our chip's clock"""
