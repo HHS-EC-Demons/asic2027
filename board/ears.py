@@ -208,8 +208,8 @@ def joined(talk, words, first, count):
 
 
 def line_of(talk):
-    """a line for our learner, which never reads a last word"""
-    return " ".join(f"{w:04x}" for some in talk + talk[-1:] for w in some)
+    """a line for our learner, which never reads a last word, so this one comes twice"""
+    return " ".join(f"{w:04x}" for some in talk + [talk[-1][-1:]] for w in some)
 
 
 # ---- our board ----
