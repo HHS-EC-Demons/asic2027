@@ -13,6 +13,8 @@ Other people recorded these signals from real devices with logic analyzers, and 
 | [recordings of 81 strangers](#fresh-recordings), played once after our program was final | 308 | 169 | 131 | 8 |
 | [other traffic of 52 strangers](#fresh-recordings), where no name is right | 240 | | 236 | 4 |
 
+We tuned commit a9a14c1 on these sets with older counts, and now 234 recordings of real devices, 207 of strangers and 8,541 cases of our first lottery get a right name, so [round four](#round-four) puts both versions side by side with each loss.
+
 ## Nine protocols
 
 | traffic | devices | recordings | round one, 9415d6e | round two, f22b015 | round three, adecd80 | hold enough | of these right in round one | of these right in round two | of these right in round three |
@@ -421,6 +423,123 @@ All 8 wrong names say uart turned around. Our chip had a right wire and a right 
 
 Of 131 without a name 47 hold too little, 13 run at a rate or with a word length nine.s does not try, 45 change over 511 times before a right round comes, 8 send such long spi frames that two of these do not fit on our tape, and for 7 slow uarts a right round comes too seldom. 11 are left with other reasons, such as an spi clock of 33 MHz.
 
+## Round four
+
+All 8 wrong names among [fresh recordings](#fresh-recordings) say uart turned around, so nine.s of commit a9a14c1 names a uart only once a polarity is proven, by silence before a first byte, by a rest at an idle level or by failed readings upside down, as [protocols.md](protocols.md#names-of-unknown-wires) lists. We knew each case below before we finished this version, so these counts are tuned, and only [a second public lottery](#second-public-lottery) is a blind test. Results of commit adecd80 stay as before.
+
+| we played | cases | right, wrong, no name with adecd80 | with a9a14c1 | middle time with adecd80 | with a9a14c1 | runs |
+|---|---|---|---|---|---|---|
+| [recordings of real devices](#nine-protocols) | 320 | 212, 0, 108 | 234, 0, 86 | 2.6 ms | 1.86 ms | [52426526169](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52426526169) and [52797928414](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52797928414) |
+| [recordings of other protocols](#other-traffic) | 147 | 0, 2, 145 | 0, 0, 147 |  |  | [52426526169](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52426526169) and [52797928414](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52797928414) |
+| [recordings below our sample rate](#recordings-below-our-sample-rate) | 59 | 18, 3, 38 | 21, 1, 37 | 28 ms | 9.34 ms | [52426526169](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52426526169) and [52797928414](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52797928414) |
+| [recordings of 81 strangers](#fresh-recordings) | 308 | 169, 8, 131 | 207, 1, 100 | 7.43 ms | 9.57 ms | [52463446788](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52463446788) and [52889876675](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52889876675) |
+| other traffic of 52 strangers | 240 | 0, 4, 236 | 0, 3, 237 |  |  | [52463446788](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52463446788) and [52889876675](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52889876675) |
+| recordings of 7 strangers below our sample rate | 18 | 12, 2, 4 | 12, 2, 4 | 204 ms | 170 ms | [52463446788](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52463446788) and [52889876675](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52889876675) |
+| [an earlier blind test](#made-traffic) | 864 | 850, 0, 14 | 851, 0, 13 | 1.48 ms | 1.5 ms | [52426526116](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52426526116) and [52830023474](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52830023474) |
+| [devices drawn by a public lottery](#larger-blind-test) | 8,640 | 8,475, 1, 164 | 8,541, 1, 98 | 1.39 ms | 1.38 ms | [52438548801](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52438548801) and [52838832787](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52838832787) |
+| uarts with text or two fixed bits, from seeds of this lottery | 1,920 | 1,608, 282, 30 | 1,759, 0, 161 | 4.41 ms | 4.17 ms | [52552921483](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52552921483) and [52983827753](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52983827753) |
+| [traffic of our own tests](#traffic-of-our-own-tests) | 753 | 165, 7, 581 | 161, 7, 585 |  |  | [52908916077](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52908916077) |
+
+7 of these 8 wrong names are right now, and one stays, an spi of [femtorv-tinytapeout-fpga](https://github.com/kevargaso/femtorv-tinytapeout-fpga) whose clock moves together with select, so no reading of spi fits, while mosi also reads as a uart at 1 Mbaud upside down. Two i2c recordings below our sample rate still get a name with sda and scl swapped, as before.
+
+[made.py](../signals/made.py) can now send lines of text as well, and bytes in which two neighbour bits stay 0 and 1, and one in three of these streams never rests. Of 1,920 such uarts 282 had a wrong polarity in round three and 0 now, but a stream without rests whose fixed pair also fits upside down gets no name. 23 right names now come with a word nobody sent and 6 did before, because our chip begins inside a byte and text lines up late.
+
+| uarts | cases | right, wrong, no name with adecd80 | with a9a14c1 | middle time with adecd80 | with a9a14c1 |
+|---|---|---|---|---|---|
+| lines of text | 640 | 559, 64, 17 | 626, 0, 14 | 5.87 ms | 4.05 ms |
+| lines of text without rests | 320 | 245, 67, 8 | 313, 0, 7 | 6.1 ms | 6.68 ms |
+| bytes with two fixed bits | 624 | 554, 66, 4 | 588, 0, 36 | 3.79 ms | 4.09 ms |
+| bytes with two fixed bits, without rests | 336 | 250, 85, 1 | 232, 0, 104 | 3.78 ms | 3.99 ms |
+| all | 1,920 | 1,608, 282, 30 | 1,759, 0, 161 | 4.41 ms | 4.17 ms |
+
+Most new names on real devices are i2c, because a repeated start now counts and first looks at other protocols got shorter, and this table counts each protocol.
+
+| traffic | recordings of real devices with adecd80 | with a9a14c1 | recordings of strangers with adecd80 | with a9a14c1 | lottery with adecd80 | with a9a14c1 |
+|---|---|---|---|---|---|---|
+| uart | 80, 0, 28 | 81, 0, 27 | 81, 7, 69 | 112, 0, 45 | 881, 1, 78 | 922, 1, 37 |
+| spi | 15, 0, 19 | 12, 0, 22 | 28, 1, 23 | 25, 1, 26 | 922, 0, 38 | 922, 0, 38 |
+| i2c | 93, 0, 43 | 118, 0, 18 | 53, 0, 32 | 62, 0, 23 | 936, 0, 24 | 945, 0, 15 |
+| usb | 11, 0, 0 | 10, 0, 1 | 3, 0, 0 | 3, 0, 0 | 960, 0, 0 | 960, 0, 0 |
+| ethernet |  |  |  |  | 960, 0, 0 | 960, 0, 0 |
+| jtag | 2, 0, 10 | 3, 0, 9 | 2, 0, 4 | 2, 0, 4 | 960, 0, 0 | 960, 0, 0 |
+| swd | 3, 0, 0 | 2, 0, 1 | 0, 0, 2 | 1, 0, 1 | 955, 0, 5 | 959, 0, 1 |
+| ps2 | 2, 0, 0 | 2, 0, 0 |  |  | 941, 0, 19 | 953, 0, 7 |
+| can | 6, 0, 8 | 6, 0, 8 | 2, 0, 1 | 2, 0, 1 | 960, 0, 0 | 960, 0, 0 |
+
+### What round four cost
+
+Among all recordings of real devices 33 gain a right name, 26 on i2c, 2 on uart, 2 on swd, 2 on jtag and 1 on spi, and 9 lose one. 7 of these 9 belong to our 320, with 1 of 11 on usb, one lies below our sample rate and one is a uart with bytes of 9 bits.
+
+| recording | traffic | length | name with adecd80 after | why a9a14c1 has none |
+|---|---|---|---|---|
+| init.sr | swd | 0.062 s | 0.951 ms | over 511 changes pass before a right round |
+| ssi32_watchdog.sr | spi | 0.01 s | 9.39 ms | good frames lie over 511 changes apart |
+| uart_count_19200_9n1.sr | uart | 0.594 s | 460 ms | bytes of 9 bits, which no round holds |
+| midi_multiple_keys.sr | uart | 2 s | 541 ms | over 511 changes pass before a right round |
+| adns5020-cy7c63813_init.sr | spi | 0.993 s | 573 ms | over 511 changes pass before a right round |
+| usb_reset_and_setup_lowspeed.sr | usb | 0.691 s | 630 ms | over 511 changes pass before a right round |
+| stm32f429zit6_blank_check_is_blank.sr | swd | 2 s | 985 ms | recorded below our sample rate |
+| olimex_stm32-h103_cmd_reset_10s.sr | jtag | 2 s | 1,486 ms | over 511 changes pass before a right round |
+| max7219_4x_cascaded_chips.sr | spi | 1.64 s | 1,590 ms | over 511 changes pass before a right round |
+
+7 of these names came only after 0.46 to 1.6 s in round three. Both versions spend two rounds on uarts at 4,800 baud and slower, in which nothing else gets a name, and after a lone first change these ran from 0.31 to 0.73 s in round three and run from 0.21 to 1.07 s now, so a short call can fall into this gap.
+
+Among all recordings by strangers 46 gain a right name, 33 on uart, 11 on i2c, 1 on swd and 1 on spi, and 8 lose one. Of 45 which change over 511 times before a right round came in round three 25 have a right name now.
+
+| recording | from | traffic | length | name with adecd80 after | why a9a14c1 has none |
+|---|---|---|---|---|---|
+| TPM_STARTUP.sr | tim20190215/Protocol_Decoder | spi | 0.005 s | 1.13 ms | a clock of 33 MHz, over 10 MHz which our program reads |
+| TPM_READ_PCR_0.sr | tim20190215/Protocol_Decoder | spi | 0.007 s | 7.14 ms | a clock of 33 MHz, over 10 MHz which our program reads |
+| spi_2MHz.sr | Marios-Dimopoulos/stm32-freertos-iot-gateway | spi | 0.011 s | 12.1 ms | over 511 changes pass before a right round |
+| swd-capture.sr | gty77663/CC2340-unlock | swd | 2 s | 139 ms | over 511 changes pass before a right round |
+| raw.sr | serpis/mabu2 | uart | 2 s | 461 ms | over 511 changes pass before a right round |
+| uc1611s_spi_demo.sr | tuhde/Periph | spi | 2 s | 667 ms | over 511 changes pass before a right round |
+| fygimbal-power-on.sr | mudaltsov/fygimbal | uart | 2 s | 694 ms | over 511 changes pass before a right round |
+| SSD1331 Init and Pattern.sr | tuhde/Periph | spi | 1.25 s | 1,073 ms | over 511 changes pass before a right round |
+
+In our public lottery 113 cases gain a right name, 47 on uart, 26 on spi, 20 on i2c, 15 on ps2 and 5 on swd, and 47 lose one, 26 on spi, 11 on i2c, 6 on uart, 3 on ps2 and 1 on swd, and 19 of these 26 spi cases send long frames at 100 kHz. Our only wrong name there stays as before, an inverted uart at 57,600 baud, seed 2020551720, which reads as i2c together with a noisy wire.
+
+Of 4,320 lottery cases from rest 3,433 came through from a first word on in round three and 3,381 do now, which is uart 376 to 340, spi 143 to 104, i2c 343 to 420, jtag 469 to 432, swd 382 to 353, ps2 466 to 477, can 476 to 477. Our first pass takes about 0.1 ms longer, and a uart whose polarity needs more bytes gets a name after our tape has lost a first word.
+
+Of 753 cases in tests of our own 7 gain a right name, 2 on can, 1 on i2c, 1 on uart, 1 on spi, 1 on swd and 1 on usb, and 11 lose one, 4 on uart, 3 on usb, 2 on can, 1 on i2c and 1 on spi, while a fair coin splits 18 throws as unevenly in 48 of 100 tries. This count leaves out 7 files which test parts of our chip, our naming program or many protocols at once. Each version tells 7 names in traffic of other protocols, and 5 of these are right, since [test_dshot.py](../test/test_dshot.py) also sends letters at 1 Mbaud on a neighbour wire. Two wrong ones of adecd80 are i2c for a tm1637 display, and wrong ones of a9a14c1 are one of these and a uart for xy2_100 at 1 MHz, whose status word of 20 bits stays as before and so reads as two bytes at 1 Mbaud.
+
+Traffic with little to go by gets a name later or not at all, and this table shows both versions on such tries, played by [slow.py](../signals/slow.py) in run [52830340781](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52830340781). Text without rests came out upside down in 18 of 36 tries in round three and in none now, but a name comes 0.6 to 1.4 s later. At 250 kHz our tape of 511 changes holds 1.02 ms of a clock, so a debug session behind a long reset needs a second look before this, which came after 1.00 ms in round three and comes after 1.14 ms now.
+
+| traffic | rate | tries | right, wrong, no name with adecd80 | with a9a14c1 | middle time with adecd80 | longest | middle time with a9a14c1 | longest | most bytes before a name with a9a14c1 | first id told with adecd80 | with a9a14c1 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| uart, random bytes without a rest | 4,800 baud | 12 | 12, 0, 0 | 12, 0, 0 | 134 ms | 246 ms | 255 ms | 494 ms | 236 |  |  |
+| uart, random bytes without a rest | 2,400 baud | 12 | 12, 0, 0 | 12, 0, 0 | 168 ms | 283 ms | 298 ms | 510 ms | 122 |  |  |
+| uart, random bytes without a rest | 1,200 baud | 12 | 12, 0, 0 | 12, 0, 0 | 239 ms | 342 ms | 378 ms | 600 ms | 71 |  |  |
+| uart, lines of text without a rest | 4,800 baud | 12 | 6, 6, 0 | 12, 0, 0 | 34.1 ms | 54.6 ms | 716 ms | 1,150 ms | 551 |  |  |
+| uart, lines of text without a rest | 2,400 baud | 12 | 6, 6, 0 | 12, 0, 0 | 58.3 ms | 92.1 ms | 1,013 ms | 2,340 ms | 561 |  |  |
+| uart, lines of text without a rest | 1,200 baud | 12 | 6, 6, 0 | 12, 0, 0 | 127 ms | 205 ms | 1,447 ms | 1,655 ms | 199 |  |  |
+| uart, 14 random bytes and then 0.3 s of rest | 4,800 baud | 12 | 12, 0, 0 | 12, 0, 0 | 350 ms | 641 ms | 434 ms | 974 ms | 42 |  |  |
+| uart, 14 random bytes and then 0.3 s of rest | 2,400 baud | 12 | 12, 0, 0 | 12, 0, 0 | 491 ms | 2,567 ms | 638 ms | 985 ms | 42 |  |  |
+| uart, 14 random bytes and then 0.3 s of rest | 1,200 baud | 12 | 10, 1, 1 | 12, 0, 0 | 1,048 ms | 20,092 ms | 641 ms | 6,592 ms | 215 |  |  |
+| jtag, one session and then silence | 4,000 kHz | 40 | 38, 0, 2 | 38, 0, 2 | 0.202 ms | 0.344 ms | 0.224 ms | 0.388 ms |  | 38 | 38 |
+| jtag, one session and then silence | 1,000 kHz | 40 | 38, 0, 2 | 38, 0, 2 | 0.248 ms | 0.408 ms | 0.281 ms | 0.452 ms |  | 38 | 38 |
+| jtag, one session and then silence | 500 kHz | 40 | 38, 0, 2 | 38, 0, 2 | 0.34 ms | 0.52 ms | 0.34 ms | 0.564 ms |  | 38 | 38 |
+| jtag, one session and then silence | 250 kHz | 40 | 37, 0, 3 | 30, 0, 10 | 0.993 ms | 1.17 ms | 0.524 ms | 1.36 ms |  | 37 | 30 |
+| swd, one session and then silence | 4,000 kHz | 40 | 40, 0, 0 | 40, 0, 0 | 0.238 ms | 0.363 ms | 0.238 ms | 0.363 ms |  | 40 | 40 |
+| swd, one session and then silence | 1,000 kHz | 40 | 40, 0, 0 | 40, 0, 0 | 0.321 ms | 0.475 ms | 0.321 ms | 0.475 ms |  | 40 | 40 |
+| swd, one session and then silence | 500 kHz | 40 | 32, 0, 8 | 40, 0, 0 | 0.446 ms | 1.89 ms | 0.469 ms | 0.699 ms |  | 31 | 40 |
+| swd, one session and then silence | 250 kHz | 40 | 39, 0, 1 | 30, 0, 10 | 1.07 ms | 1.18 ms | 0.907 ms | 4.05 ms |  | 39 | 29 |
+| swd without a pause | 800 kHz | 8 | 8, 0, 0 | 8, 0, 0 | 0.479 ms | 0.523 ms | 0.479 ms | 0.523 ms |  | 8 | 8 |
+| swd without a pause | 600 kHz | 8 | 8, 0, 0 | 8, 0, 0 | 0.553 ms | 0.596 ms | 0.553 ms | 0.596 ms |  | 8 | 8 |
+| swd without a pause | 500 kHz | 8 | 8, 0, 0 | 8, 0, 0 | 0.613 ms | 6.68 ms | 0.613 ms | 0.699 ms |  | 5 | 8 |
+| swd without a pause | 400 kHz | 8 | 8, 0, 0 | 7, 0, 1 | 5.54 ms | 5.93 ms | 0.702 ms | 2.62 ms |  | 0 | 4 |
+| swd without a pause | 300 kHz | 8 | 6, 0, 2 | 5, 0, 3 | 5.27 ms | 5.34 ms | 1.84 ms | 1.87 ms |  | 0 | 0 |
+| swd without a pause | 250 kHz | 8 | 8, 0, 0 | 8, 0, 0 | 1.16 ms | 1.18 ms | 9.75 ms | 10.9 ms |  | 8 | 1 |
+| swd without a pause | 200 kHz | 8 | 8, 0, 0 | 8, 0, 0 | 9.09 ms | 10.6 ms | 1.38 ms | 1.39 ms |  | 0 | 8 |
+
+| still open | why |
+|---|---|
+| a uart which sends 128 odd bytes in a row without a rest | in 8.8 of 100,000 such runs of random bytes all 128 also read as text upside down, and then a name has a wrong polarity |
+| a uart without a rest whose fixed bits also fit upside down | only a rest at an idle level tells a polarity, so this uart gets no name |
+| 8 recordings of strangers with long spi frames | a name needs two frames, and two of these do not fit into 511 changes |
+| 3 recordings of infineon swi with a name of a uart | a second check of each byte would cost names at 9,600 and 19,200 baud |
+| 12 recordings of strangers at 7,812 baud | no round holds this rate, and one more round has no room in our program |
+
 ### Second public lottery
 
 Our program changed after a first blind test, so a second lottery draws cases nobody has played. We pushed these rules before this lottery drew a number, and we publish a first result, whatever comes out.
@@ -540,6 +659,8 @@ curl -sSfLO https://raw.githubusercontent.com/vignesh-nagarajan-vn/Chameleon-ASI
 python3 signals/known.py dumps sigrok-test --theirs results.json --out known.csv
 python3 signals/made.py --long 1 --out made.csv
 python3 signals/made.py --long 1 --first 10000 --out blind.csv
+python3 signals/made.py --long 1 --kinds text,pairs --out pairs.csv
+python3 signals/slow.py --out slow.csv
 python3 signals/others.py save 1/1 pads
 python3 signals/others.py play 1/1 others.csv pads
 python3 signals/lab.py dumps sigrok-test recordings
@@ -570,3 +691,13 @@ Each table comes from one of these files, which name every recording, wire order
 | [others_third.csv](signals/others_third.csv) | traffic of our own tests by nine.s of round three | [52405404128](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52405404128) |
 | [fresh_played.csv](signals/fresh_played.csv) | recordings by strangers, played once by nine.s of round three | [52463446788](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52463446788) |
 | [second_lottery.csv](signals/second_lottery.csv) | made traffic from seeds of a second public lottery, played once by nine.s of round four | [52860180058](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52860180058) |
+| [nine_fourth.csv](signals/nine_fourth.csv) | fourth round of nine.s, commit a9a14c1 | [52797928414](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52797928414) |
+| [fresh_again.csv](signals/fresh_again.csv) | these recordings by strangers again by nine.s of round four | [52889876675](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52889876675) |
+| [blind_fourth.csv](signals/blind_fourth.csv) | cases of blind.csv by nine.s of round four | [52830023474](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52830023474) |
+| [blind_lottery_fourth.csv](signals/blind_lottery_fourth.csv) | cases of blind_lottery.csv by nine.s of round four | [52838832787](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52838832787) |
+| [pairs_third.csv](signals/pairs_third.csv) | uarts with lines of text or two fixed bits from seeds of this lottery, by nine.s of round three | [52552921483](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52552921483) |
+| [pairs_fourth.csv](signals/pairs_fourth.csv) | same uarts by nine.s of round four | [52983827753](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52983827753) |
+| [others_third_again.csv](signals/others_third_again.csv) | traffic of our own tests by nine.s of round three, on tests we have now, with 7 of 8 parts saved by run [52888336140](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52888336140) | [52908916077](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52908916077) |
+| [others_fourth.csv](signals/others_fourth.csv) | same traffic by nine.s of round four | [52908916077](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52908916077) |
+| [slow_third.csv](signals/slow_third.csv) | slow uarts and debug ports by nine.s of round three | [52830340781](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52830340781) |
+| [slow_fourth.csv](signals/slow_fourth.csv) | same slow traffic by nine.s of round four | [52830340781](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52830340781) |
