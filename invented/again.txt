@@ -1,4 +1,4 @@
-# protocols which our compiler or our judge once got wrong, a seed and a number each
+# protocols which our compiler or our judge once got wrong, a seed and a number each, or a file
 practice8 32
 practice8 73
 practice8 437
@@ -13,3 +13,6 @@ more29 592
 more46 381
 more76 169
 more83 697
+# a real board found both
+practice 558
+pause.txt

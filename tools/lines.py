@@ -553,8 +553,15 @@ class Pulse(Line):
     def keep(self, n):
         """a last bit tells when a frame ends if no mark does"""
         if self.uneven:
-            self.b.op(f"st y, [{self.b.cell('last')}]")
-            self.last = 0 if not self.s.low_first else n - 1
+            b, s = self.b, self.s
+            f, self.last = (s.send if b.role == "device" else s.reply)[-1], n - 1 if s.low_first else 0
+            if s.low_first and f.times and not min(s.words(f)):     # a field before this one may end a frame, so both use one bit
+                self.last = 15
+                if n < 16:
+                    b.op(f"shl q, y, {16 - n}", f"st q, [{b.cell('last')}]")
+                    b.lose("q")
+                    return
+            b.op(f"st y, [{b.cell('last')}]")
 
     def rest_of(self):
         """time goes on to end of a last bit"""
@@ -597,7 +604,7 @@ class Pulse(Line):
         self.b.wire(out=self.talk_on)
         self.b.mode(self.lsb)
         self.b.path.append(("leave",))
-        self.space = min(clocks, 30000)     # what p holds, or less
+        self.space = clocks if clocks <= 30000 else min(clocks - 100, 30000)    # what p holds, and a pause before has time to end
         if clocks > self.space:
             self.b.pause(clocks - self.space, self.rest if drive else "")
         self.b.set("p", self.space)

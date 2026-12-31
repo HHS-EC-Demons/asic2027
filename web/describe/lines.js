@@ -613,8 +613,17 @@ class Pulse extends Line {
   // a last bit tells when a frame ends if no mark does
   keep(n) {
     if (!this.uneven) return;
-    this.b.op(`st y, [${this.b.cell("last")}]`);
-    this.last = this.s.lowFirst ? n - 1 : 0;
+    const { b, s } = this, f = (b.role === "device" ? s.send : s.reply).at(-1);
+    this.last = s.lowFirst ? n - 1 : 0;
+    if (s.lowFirst && f.times && !min(...s.words(f))) { // a field before this one may end a frame, so both use one bit
+      this.last = 15;
+      if (n < 16) {
+        b.op(`shl q, y, ${16 - n}`, `st q, [${b.cell("last")}]`);
+        b.lose("q");
+        return;
+      }
+    }
+    b.op(`st y, [${b.cell("last")}]`);
   }
 
   // time goes on to end of a last bit
@@ -656,7 +665,7 @@ class Pulse extends Line {
     b.wire({ out: this.talkOn });
     b.mode(this.lsb);
     b.path.push({ kind: "leave" });
-    this.space = min(clocks, 30000); // what p holds, or less
+    this.space = clocks <= 30000 ? clocks : min(clocks - 100, 30000); // what p holds, and a pause before has time to end
     if (clocks > this.space) b.pause(clocks - this.space, drive ? this.rest : "");
     b.set("p", this.space);
     if (lead.length) b.set("q", round(lead[0] * this.t / ceil(lead[0] * this.t / WINDOW)));
