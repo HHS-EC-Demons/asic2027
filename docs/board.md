@@ -411,10 +411,13 @@ These languages come from a seed of ours, so results here only told us what to r
 | Start, UTC | Languages | Learned | One side | Gave up | Wrong | Broken | Stopped | Changed copies noticed | Raw log |
 |---|---|---|---|---|---|---|---|---|---|
 | December 31, 04:54 | 60 | 52 | 0 | 0 | 0 | 3 | 5 | 52 of 52 | [045425](bench/bench_acorn_20261231_045425.log) |
+| December 31, 05:10 | 70 | 62 | 4 | 0 | 0 | 0 | 4 | 62 of 62 | [051041](bench/bench_acorn_20261231_051041.log) |
 
-Our chip heard 5,713 exchanges with 1,050,268 level changes there, and 60 languages took 259 s.
+Our chip heard 5,713 exchanges with 1,050,268 level changes in our first visit, where 60 languages took 259 s, and 6,226 exchanges with 1,007,587 level changes in our second one. Verdicts here stay as each log has them, also where we found a fault of our own scripts later.
 
-All 3 broken ones are a fault of our script and not of our chip. On a slow talk our chip looks away for 3 clocks every 1.5 to 1.8 ms, at wires which always read high, so a long silence keeps its time. If a talk rests high too and a wire falls within 5 clocks after such a look, `ears.py` took a way back for a next look and counted one change too many, five times in a row since a same part plays each time. [`looks.py`](../board/sim/looks.py) puts looks at any moment around a change, on paper. Before our repair 28,895 of 34,614 such tapes gave each change back, and now all do.
+All 3 broken ones of our first visit are a fault of our script and not of our chip. On a slow talk our chip looks away for 3 clocks every 1.5 to 1.8 ms, at wires which always read high, so a long silence keeps its time. If a talk rests high too and a wire falls within 5 clocks after such a look, `ears.py` took a way back for a next look and counted one change too many, five times in a row since a same part plays each time. [`looks.py`](../board/sim/looks.py) puts looks at any moment around a change, on paper. Before our repair 28,895 of 34,614 such tapes gave each change back, and now all do.
+
+All 4 which work on one side only in our second visit are faults of our scripts too. A line code of long and short pulses can be written in units half as long, and 3 of these 4 were learned in units half, a third and a quarter as long. Our judge worked out from both bit rates how long an answer lasts, so for such a description a next request came too early, in a rest which this language needs, and our chip rightly gave no answer. [`units.py`](../board/sim/units.py) writes drawn languages in finer units and compares what our judge asks. Before our repair 0 of 84 such descriptions got equal questions, and now all 84 do. In language 95 nearly every pause lasts longer than our tape counts and a shortest level lasts about 2,000 clocks, which was our limit for marking time. Our player expected marks, our host set none, and our chip learned too short a rest. This limit is 1,350 clocks now, and player and host use one rule.
 
 ## Runs on hardware
 
