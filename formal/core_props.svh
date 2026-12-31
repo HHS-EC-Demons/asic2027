@@ -262,6 +262,13 @@
   reg stood;
   always @(posedge clk) stood <= rst_n & sending & ~c_go;
   always @* if (past & rst_n & stood) copies_go_on : assert (c_go);
+  reg [4:0] copying;  // clocks since a fork ran, 7 pairs leave within 14 and land 3 later
+  always @(posedge clk) copying <= ~rst_n ? 5'd0 : (do_fork | do_spawn) ? 5'd1 : busy ? copying + 5'd1 : 5'd0;
+  always @* if (past & rst_n) begin
+    if (sending) pairs_leave_in_time : assert ((copying != 5'd0) & (copying + {4'd0, ~turn} < {1'b0, cp, 1'b0}));
+    if (busy) fork_ends_within_17 : assert ((copying != 5'd0) & (copying <= 5'd16));
+    if (busy & ~sending) last_pairs_land : assert (copying <= 5'd14 + (d_copy ? 5'd0 : x_copy ? 5'd1 : 5'd2));
+  end
 
   // ---- 4. fork fills only free slots, makes each of its copies and numbers these from 1 up ----
   always @* if (rst_n) fork_takes_free : assert ((load & (alive | fill)) == 0);
