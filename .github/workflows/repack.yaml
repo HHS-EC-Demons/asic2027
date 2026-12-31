@@ -13,6 +13,10 @@ on:
       - signals/cases.py
       - signals/readers.py
       - signals/traffic.py
+      - learn/*.py
+      - learn/ear.s
+      - board/window.s
+      - invented/*.py
   workflow_dispatch:
     inputs:
       only:
