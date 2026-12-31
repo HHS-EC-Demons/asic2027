@@ -53,7 +53,7 @@ class Step:
             self.steps = [TRIGGER[e >> 9] for e in events]
             self.get, self.put = any(e >> 8 & 1 for e in events), any(e >> 5 & 7 in (1, 2) for e in events)
             self.claims, self.edges = any(e & 7 for e in events), any(e >> 9 in (4, 5, 6) for e in events)
-            self.first = "now" if w >> 29 & 1 else self.steps[0]
+            self.first = "now" if w >> 29 & 1 or not self.steps else self.steps[0]
             first = next((t for t in [self.first] + self.steps[1:] if t != "now"), None)
             self.edge = first if first in EDGES else None       # what this burst looks for as soon as it starts
         elif self.kind == 1:
