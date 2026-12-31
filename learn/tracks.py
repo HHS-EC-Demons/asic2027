@@ -584,3 +584,57 @@ class Exam:
             if left and not self.free and not (t.code == "clock" and wire == "data"):
                 raise Wrong(f"our chip moves {wire} behind a last exchange")
         return None if same else placed
+
+
+# ---- questions of board/ears.py ----
+class Server:
+    exam = None
+
+    def talk(self, seed, n, host):
+        """what our player has to play for one language, for a host which reads at this pace, and roles without a program"""
+        text, name = run.draw.text(run.draw.draw(seed, n)), f"{seed}/{n}"
+        side = strangers(text, name)
+        parts = reels(side, host)
+        return {"n": n, "text": text, "name": name, "scale": side.scale, "stopped": limits(text),
+                "exchanges": len(side.ends) if parts else 0, "changes": sum(len(p.moves) for p in parts),
+                "reels": [{"play": rolled(spread([(0, p.level), *p.moves]), p.clocks), "clocks": p.clocks, "changes": len(p.moves),
+                           "cuts": p.cuts} for p in parts]}
+
+    def examine(self, text, name, scale, learned, role, program=None):
+        """an exam for one side, with a program of other lines as a control"""
+        try:
+            exam = Exam(text, learned, scale, name, role)
+            _, prog, poly = describe.write(program or learned, role)
+        except Wrong as e:
+            return {"why": f"without a run, {e}"}
+        except Limit as e:
+            return {"why": f"our compiler stops, {e}"}
+        except Mistake as e:
+            return {"why": f"nobody can read it, {e}"}
+        hear, mark = exam.wires()
+        self.exam = exam.run()
+        return {"code": prog.code, "data": sorted({**dict(enumerate(exam.image)), **prog.data}.items()), "poly": poly, "hear": hear,
+                "mark": mark, "idle": Track(exam.t, exam.plays).start(), **next(self.exam)}
+
+    def next(self, seen, words):
+        try:
+            return self.exam.send({"seen": seen, "words": words})
+        except StopIteration:
+            return {"why": ""}
+        except Wrong as e:
+            return {"why": str(e)}
+
+    def controls(self, name, learned):
+        """changed copies of learned lines, each has to fail"""
+        return {"a changed detail": run.changed(learned, name), "swapped wires": run.swapped(learned, name)}
+
+
+def serve():
+    server = Server()
+    for line in sys.stdin:
+        q = json.loads(line)
+        try:
+            a = getattr(server, q.pop("do"))(**q)
+        except Exception as e:
+            a = {"broken": f"{type(e).__name__}, {e}"}
+        print(json.dumps(a), flush=True)
