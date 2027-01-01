@@ -13,7 +13,13 @@ KINDS = "uart spi i2c usb jtag swd ps2 can".split()
 # same cases by two versions of nine.s
 PAIRS = (("fourth", "nine_third", "nine_fourth", ("path", "decoder")), ("fresh", "fresh_played", "fresh_again", ("repository", "path", "decoder", "wires")),
          ("lottery", "blind_lottery", "blind_lottery_fourth", ("kind", "seed", "start", "free")),
-         ("own tests", "others_third_again", "others_fourth", ("case",)))
+         ("own tests", "others_third_again", "others_fourth", ("case",)),
+         ("fifth", "nine_fourth", "nine_fifth", ("path", "decoder")), ("fresh fifth", "fresh_again", "fresh_fifth", ("repository", "path", "decoder", "wires")),
+         ("earlier fifth", "blind_fourth", "blind_fifth", ("kind", "seed", "start", "free")),
+         ("lottery fifth", "blind_lottery_fourth", "blind_lottery_fifth", ("kind", "seed", "start", "free")),
+         ("pairs fifth", "pairs_fourth", "pairs_fifth", ("kind", "seed", "start", "free")),
+         ("second fifth", "second_lottery", "second_lottery_fifth", ("kind", "seed", "start", "free")),
+         ("own tests fifth", "others_fourth", "others_fifth", ("case",)))
 LATER = "a rate outside our list"       # cause of a missing name in round one for rates which nine.s learned later
 
 
@@ -45,7 +51,7 @@ def main():
     first = rows("nine_first.csv")
     later = {(r["path"], r["decoder"]) for r in first if r["cause"] == LATER}
     full = {(r["path"], r["decoder"]) for name in ("first", "second") for r in rows(f"nine_{name}.csv") if r["enough"] == "yes"}
-    for name in ("first", "second", "third", "fourth"):
+    for name in ("first", "second", "third", "fourth", "fifth"):
         rs = rows(f"nine_{name}.csv")
         if not rs:
             continue
@@ -72,20 +78,21 @@ def main():
     tell("known now", len(rs), len(fine))
     tell("known at first", len(rs), sum(not r["group"] and not int(r["missing"] or 0) and not int(r["wrong"] or 0) for r in old))
     tell("known messages", *(sum(int(r[k] or 0) for r in rs) for k in ("missing", "messages", "wrong")))
-    for name in ("made", "made_third", "blind", "blind_lottery", "blind_fourth", "blind_lottery_fourth", "pairs_third", "pairs_fourth", "second_lottery"):
+    for name in ("made", "made_third", "blind", "blind_lottery", "blind_fourth", "blind_lottery_fourth", "pairs_third", "pairs_fourth", "second_lottery",
+                 "blind_fifth", "blind_lottery_fifth", "pairs_fifth", "second_lottery_fifth"):
         rs = rows(name + ".csv")
         if rs:
             tell(name, len(rs), *ends(rs))
             tell(f"{name} upside down", sum(r["verdict"] == "wrong" and flat(r["answer"]) == flat(r["truth"]) for r in rs))
             tell(f"{name} whole", *(sum(r["text"] == t for r in rs) for t in ("whole", "broken", "stopped")))
             tell(f"{name} from a first word", sum(r["text"] == "whole" and r["start"] == "rest" and not int(r["since"] or 0) for r in rs))
-    for name in ("fresh_played", "fresh_again"):
+    for name in ("fresh_played", "fresh_again", "fresh_fifth"):
         rs = rows(name + ".csv")
         for what, mine in (("ours", [r for r in rs if not r["group"] and r["row"] != "other protocols"]),
                            ("other", [r for r in rs if not r["group"] and r["row"] == "other protocols"]), ("slow", [r for r in rs if r["group"] == "slow"])):
             if mine:
                 tell(f"{name} {what}", len(mine), *ends(mine))
-    for name in ("others", "others_third", "others_third_again", "others_fourth"):
+    for name in ("others", "others_third", "others_third_again", "others_fourth", "others_fifth"):
         for group in dict.fromkeys(r["group"] for r in rows(name + ".csv") if r["group"] not in ("no traffic", "left out")):
             mine = [r for r in rows(name + ".csv") if r["group"] == group]
             given = [r["answer"].split()[0] == r["want"] for r in mine if r["answer"]]
