@@ -24,3 +24,4 @@ jobs:
           mkdir old && git archive 8cf5e5fe src | tar x -C old
           iverilog -g2012 -DSIM -DFUNCTIONAL -Wall -Wno-timescale -o chip src/*.v test/sram_model/*.v 2>&1 | head -20
           python3 formal/rest.py old/src src
+          git rev-parse HEAD:src
