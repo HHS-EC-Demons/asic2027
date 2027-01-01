@@ -251,7 +251,7 @@ Our simulation played all 8,640 devices through our bridge, our player and both 
 | our bridge reads one word of our chip every 1,803 clocks and our blind test one every 192, while a read can hold each thread for one clock | 7 |
 | two changes are closer than 2 clocks, and our player moves these apart | 2 |
 
-Two of three wrong names belong to one SPI sender at 5 MHz, whose name is right with delays of our second Acorn, and our blind test got a third one wrong too, which is a UART. 1,178 devices have another answer with at least one of nine pairs of delays, so [lottery.csv](../board/lottery.csv) holds 12,131 answers.
+Two of three wrong names belong to one SPI sender at 5 MHz, whose name is right with delays of our second Acorn, and our blind test got a third one wrong too, which is a UART. 1,178 devices have another answer with at least one of nine pairs of delays, so our file of answers held 12,131 rows for this program. [A newer one](#answers-of-our-repaired-program) took its place on January 1, 2027.
 
 All 8,640 devices take 5.55 minutes on a serial line at 1 Mbaud, which is 1,558 a minute, and Python on four arm64 cores of [run 52587350059](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52587350059) made levels of 4,939 a minute. A Raspberry Pi 5 then took 5.77 minutes for a whole play on a real board. In [run 52587345907](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52587345907) bytes reach our simulated bridge one after another as on a real serial line, and all 576 answers were equal.
 
@@ -306,6 +306,27 @@ We changed these rules after our fourth run, and pushed both before our fifth on
 |---|---|
 | `lottery` | measures delays of an edge which comes alone, and counts edges beside another one apart. All answers have to be equal, except for devices whose two real pins move at one clock |
 | `lottery-inside` | plays all 8,640 devices again with all four wires inside this FPGA, where no pad and no board wire adds a delay, and all answers have to be equal |
+
+### Answers of our repaired program
+
+Our seven runs all played `programs/nine.s` of commit adecd80, and we repaired this program twice since, in [round four](signals.md#round-four) and [round five](signals.md#round-five). So [lottery.csv](../board/lottery.csv) now holds 12,180 answers of commit 23d8ea45 from [run 53054202688](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53054202688), and a next run on a board counts against these. No board has played this commit yet.
+
+This table has delays of our first Acorn, and levels end after 4,096 changes as above. Answers of a9a14c1 come from [run 52996745711](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52996745711).
+
+| Protocol | Devices | Right, adecd80 | Right, a9a14c1 | Right, 23d8ea45 | No name, 23d8ea45 | Wrong, 23d8ea45 |
+|---|---|---|---|---|---|---|
+| UART | 960 | 879 | 918 | 917 | 42 | 1 |
+| SPI | 960 | 543 | 437 | 438 | 522 | 0 |
+| I2C | 960 | 851 | 856 | 868 | 92 | 0 |
+| USB | 960 | 960 | 960 | 960 | 0 | 0 |
+| Ethernet | 960 | 864 | 842 | 848 | 112 | 0 |
+| JTAG | 960 | 958 | 948 | 942 | 18 | 0 |
+| SWD | 960 | 756 | 816 | 817 | 143 | 0 |
+| PS/2 | 960 | 941 | 953 | 953 | 7 | 0 |
+| CAN | 960 | 960 | 960 | 960 | 0 | 0 |
+| all | 8,640 | 7,712 | 7,690 | 7,703 | 936 | 1 |
+
+From adecd80 to 23d8ea45 344 devices gained a right name, 353 lost one and 2 wrong names became none. Both repaired programs name fewer SPI senders within so few changes. A wrong name which stays belongs to one UART in mid traffic, and all three programs call this one I2C.
 
 ## Two of our chips in one FPGA
 
