@@ -372,7 +372,12 @@ module core #(
   wire is_claim = is_br & x_insn[29];
   wire is_dec = is_br & ~x_insn[29] & (x_insn[28:26] == 3'd6);
 
-  wire t_run = run[x_tid], t_rf = rf[x_tid], t_solo = solo[x_tid];
+  wire t_run = run[x_tid], t_rf = rf[x_tid];
+  // whether a rival lives, asked for one thread only, since alive comes late
+  wire [3:0] t_root = roots[x_tid*4+:4];
+  reg [N-1:0] rivals;
+  always @* for (i = 0; i < N; i = i + 1) rivals[i] = alive[i] & (roots[i*4+:4] == t_root) & (x_tid != i[3:0]);
+  wire t_solo = ~|rivals;
   wire [1:0] t_hs = hs[x_tid*2+:2];
   wire own = x_insn[9];  // private page, and no sum leaves it
   wire [8:0] ea = x_b[8:0] + x_insn[8:0];
@@ -532,7 +537,7 @@ module core #(
   assign load = (do_fork | do_spawn | h_took) ? f_sel : {N{1'b0}};
   assign load_fresh = ~(do_fork | do_spawn);
   assign load_tape = ~load_fresh & taped[x_tid];
-  assign load_root = do_fork ? roots[x_tid*4+:4] : new_root;
+  assign load_root = do_fork ? t_root : new_root;
   assign load_pc = load_fresh ? h_wdata[8:0] : do_fork ? pc1 : x_insn[8:0];
 
   // ---- queues, 8 of 16 words, any thread or host at either end ----
