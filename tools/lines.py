@@ -506,8 +506,8 @@ class Halves(Line):
         if self.b.tight:            # a sample stands between two edges half a bit apart
             t, e = self.t, self.s.error
             soon, last = ceil(t / 2 * (1 + e) + 0.1 * t), floor(t * (1 - e) - 0.1 * t)
-            self.p = (soon + last) // 2
-            self.free = min(last - self.p, self.p - soon)
+            self.p = (soon + last - 1) // 2     # a next edge needs one clock more, since our chip looks for it only after a sample
+            self.free = min(last - 1 - self.p, self.p - soon)
 
     def room(self):
         return self.t * (0.15 - 0.75 * self.s.error) - 0.5
