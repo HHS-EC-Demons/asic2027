@@ -387,6 +387,7 @@ async def many_tape_words(dut):
 async def tape_without_a_free_clock(dut):
     """while a wire changes on every clock a host reads a right word or none, and a word it writes goes in or nowhere"""
     c = await fresh(dut)
+    c.half = 4      # clocks below count on this
     await c.load(asm.assemble("mark ui0\n halt\n"))
     await c.go(0)
     await c.write(0, [0x1234])

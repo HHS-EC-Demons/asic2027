@@ -154,10 +154,14 @@ class Chip:
     async def reg(self, tid, first, n=1):
         return await self.frame(9, tid, addr=first, read=n)
 
+    def polls(self, n):
+        """as many looks as a host at a rate of its own has time for while one at 7.5 mbit/s looks n times"""
+        return range(n * 4 // self.half)
+
     async def drain(self, q, n, tries=1000):
         """wait for n words from a queue"""
         out = []
-        for _ in range(tries):
+        for _ in self.polls(tries):
             if len(out) == n:
                 return out
             v = (await self.pull(q, 1))[0]

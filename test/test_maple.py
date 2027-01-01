@@ -29,7 +29,7 @@ async def setup(dut, role, step, gap=0):
 async def heard(c):
     """bytes of a packet from our chip up to its verdict"""
     out = []
-    for _ in range(100):
+    for _ in c.polls(100):
         out += [v for v in await c.pull(1, 8) if v is not None]
         if out and out[-1] >= 0x100:
             return out
