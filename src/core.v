@@ -536,7 +536,7 @@ module core #(
       .alive   (alive | fill),
       .roots   (roots),
       .refute  (refute),
-      .cut     (x_go & ~b_in & y_cut),
+      .cut     (x_live & ~b_in & y_cut),
       .cut_id  (x_tid),
       .stop    (h_stop ? h_wdata[N-1:0] : {N{1'b0}}),
       .die     (die),
