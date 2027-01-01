@@ -720,9 +720,10 @@ other:  wire out=uo2
     return moved
 
 
-@measure("reload time", "46 instructions come from a host at 7.5 Mbit/s and start", "us", [0], tries=1)
+@measure("reload time", "46 instructions come from a host at 15 Mbit/s and start", "us", [0], tries=1)
 async def reload_time(dut, s, rnd, ns):
     c = await fresh(dut)
+    c.half = 2
     prog = asm.assemble("""
         wire out=uo1
         do 1 { now: d0 ; now: d1 }
