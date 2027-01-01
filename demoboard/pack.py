@@ -26,7 +26,7 @@ import readers  # noqa: E402
 KINDS = ["uart", "spi", "i2c", "usb", "eth", "jtag", "swd", "ps2", "can"]
 MOST, LONGEST = 6000, 30        # changes and ms of one hidden device
 PART, FLAG = 36, 126            # instructions of one thread in a program which computes, and a word all look at
-OTHER = {("uart", 1): 742, ("uart", 2): 750, ("eth", 3): 740, ("swd", 3): 740}  # these get a name in so short a time
+OTHER = {("uart", 1): 742, ("uart", 2): 750, ("eth", 3): 740}  # these get a name in so short a time
 
 
 def outputs():
