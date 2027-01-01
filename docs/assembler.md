@@ -173,5 +173,5 @@ Our proof holds what this count rests on, for any program and all 14 slots. With
 - A delay counts from our last event, so begin a burst after a wait with `now`. Our first `hx711.s` had none and read eight zeros before a first bit, since our chip sent pulses without rest to catch up on 20 us
 - A wire which only a resistor pulls up rises slowly, and a pad then sees short pulses beside its edges, so give such a wire a `clean` line and listen on its net, 4 clocks for I2C and 12 for 1-Wire. Both `swim` programs have no time for this at high speed, and `i2c_ctrl`, `i2c_multi` and `iec` drive and watch a wire in one burst, so these five listen to raw wires
 - Data words hold random bits after power on, and `y`, `z`, `p`, `q` and `h` old values after a start, so set each one before its first use
-- Read `io` before a next word arrives, since `io` holds one word
+- Read `io` once and before a next word arrives, since `io` holds one word and a second read blocks until a next one comes
 - A branch compares a register with a number, so to compare two registers use `xor x, y` and test for 0
