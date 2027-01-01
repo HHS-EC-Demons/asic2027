@@ -1,0 +1,38 @@
+    0.000 [start] HARDWARE 2027-01-01T02:54:06+00:00
+    0.454 [start] python 3.13.5 32bit Linux 6.18.50+rpt-rpi-v8 aarch64
+    0.461 [start] file bench_arty.pyz sha256 593e80038616e58e76f24f16c3dfcdafe929eb41486ab5243eec2c97ee6cf295
+    0.464 [start] script bench.py sha256 fd32ae32f9f1065ccfe7dc833a69945127d228cea08a52d9d2fc1e1df0037c03
+    0.467 [start] script checks.py sha256 d1216101ba17b1a216c6feed91fe1b785ea99844749340ad1553bb98ab5af44e
+    0.469 [start] script line.py sha256 a203e904fd324d29d48af4f941d1c5c20581da03f3ee29ac38f3cfe853d4009b
+    0.471 [start] script look.py sha256 3bd09ab0f9d0e98db1eba7916999e6c23af488f97aac11db00f53aba1cb5e4aa
+    0.473 [start] script pi.py sha256 217d657554490fb3855042cee1049313fa63f7af4d09a299d752190ed79942cc
+    0.476 [start] script lottery.py sha256 d6819f1ebe4f3455e67e94c99262eb550f96f364f1a4479afa12d07f62f2d865
+    0.545 [start] script lottery.csv sha256 b9dee1601d09ae3a357df006fdc8ff0fcb399a2ddb91f1a9e988ded0343b3a39
+    0.548 [start] script pair.py sha256 d197c928da0ad2060bac20067caab05ee6d8cbc0ff5904e7f5ee18d56fa9d4fa
+    0.550 [start] script frames.py sha256 45b07af7595ed8c3e4db46788c60832b1f8f17f4878e647bc4961e888a81e6c2
+    0.551 [start] script pair.csv is not in this file
+    0.554 [start] script ears.py sha256 99d1b7473de0964ec546431c94355ba7b952b449052bbd3ddd75ab081ddced78
+    0.554 [start] build {"board": "arty", "commit": "9936ec5d", "khz": 30000, "sha256": "aec253cbc469e6178c32254951d753c41e01a03e448e55703f299e9f444072c1", "run": "52480414499", "programs": "bc1604c8", "repacked": "53059078809"} seed 1798772047
+   11.232 [start] look free
+   11.278 [start] bitstream 2192124 bytes, sha256 aec253cbc469e6178c32254951d753c41e01a03e448e55703f299e9f444072c1
+   15.153 [start] look busy, a program has run in another ssh login for 0 s
+   15.163 [start] stopped Traceback (most recent call last):
+  File "/home/pi/Uploads/bench_arty.pyz/__main__.py", line 376, in main
+    port, helper, usb = connect(log, args, board, here), here, line.Usb()
+                        ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/pi/Uploads/bench_arty.pyz/__main__.py", line 229, in connect
+    load(log, board, args.bit, lambda: alone(log, args, here))
+    ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/pi/Uploads/bench_arty.pyz/__main__.py", line 203, in load
+    ask()
+    ~~~^^
+  File "/home/pi/Uploads/bench_arty.pyz/__main__.py", line 229, in <lambda>
+    load(log, board, args.bit, lambda: alone(log, args, here))
+                                       ~~~~~^^^^^^^^^^^^^^^^^
+  File "/home/pi/Uploads/bench_arty.pyz/__main__.py", line 104, in alone
+    raise line.Lost(f"{found[0][0]}, start again once nobody else works here, or add --share if all logins are yours")
+line.Lost: a program has run in another ssh login for 0 s, start again once nobody else works here, or add --share if all logins are yours
+
+   15.180 [end] check result measured
+   15.180 [end] run failed stopped, a program has run in another ssh login for 0 s, start again once nobody else works here, or add --share if all logins are yours
+   15.180 [end] 0 passed, 1 failed, 0 skipped
