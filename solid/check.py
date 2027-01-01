@@ -226,10 +226,10 @@ def errors(report, places):
     base.load(str(report))
     out = {}
     for item in base.each_item():
-        rule = base.category_by_id(item.category_id).name()
+        rule = base.category_by_id(item.category_id()).name()
         boxes = [v.box() if v.is_box() else (v.polygon() if v.is_polygon() else v.edge_pair() if v.is_edge_pair() else v.edge()).bbox()
                  for v in item.each_value() if v.is_polygon() or v.is_edge_pair() or v.is_edge() or v.is_box()]
-        cell = base.cell_by_id(item.cell_id).name()
+        cell = base.cell_by_id(item.cell_id()).name()
         over = bool(boxes) and all(any(b.contains(x.p1) and b.contains(x.p2) for b in places) for x in boxes)
         one = out.setdefault(rule, [0, 0, []])
         one[0] += 1
@@ -288,6 +288,9 @@ def rules(deck):
             bad += 1
         for report in found:
             rows = errors(report, places)
+            if name == "planted.gds" and not rows:
+                print("a fault on purpose got past this deck")
+                bad += 1
             print(f"{report.name}, {sum(r[0] for r in rows.values())} errors")
             for rule, (count, over, rest) in sorted(rows.items()):
                 print(f"| {rule} | {count} | {over} over a memory | {count - over} elsewhere | {' ; '.join(rest)} |")
