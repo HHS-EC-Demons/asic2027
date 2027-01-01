@@ -21,7 +21,7 @@ mpremote exec "import first; first.sweep(75)"         # raises our clock until a
 | `sums` | puts 5 numbers through random steps in each of 14 threads at once, 6 times | all 420 numbers, as our software model has them |
 | `talk` | sends 4 words from 7 threads to 7 others, 16 times in random line codings | all 448 words |
 | `pairs` | finds which of 32 UARTs talks, two guesses at a time, 8 times | each number and 192 bytes |
-| `names` | names 36 hidden devices of nine protocols | each name with its wires, its rate and its bytes |
+| `names` | names 36 hidden devices of nine protocols, after we replaced 3 whose 30 ms were too short for a name | each name with its wires, its rate and its bytes |
 | `digits` | names 14 drawings sent over an unknown wire | 14 digits |
 
 Before a first check this script lets each wire keep a level for a moment, so a switch which was left on gets named with its pin.
