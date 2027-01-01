@@ -697,7 +697,7 @@ Each table comes from one of these files, which name every recording, wire order
 | [damage.csv](signals/damage.csv) | damaged signals | [52422788980](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52422788980) |
 | [blind.csv](signals/blind.csv) | made traffic from seeds 10000 to 10047, played once after we had finished nine.s of round three | [52426526116](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52426526116) |
 | [blind_lottery.csv](signals/blind_lottery.csv) | made traffic from 480 seeds on, drawn by a public lottery after nine.s was final | [52438548801](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52438548801) |
-| [lottery.csv](../board/lottery.csv) | same cases through our bridge for [a real board](board.md#hidden-devices-on-a-real-fpga), with nine pairs of delays of both real pins | [52513405774](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52513405774), [52526736711](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52526736711) |
+| [lottery.csv](../board/lottery.csv) | same cases through our bridge for [a real board](board.md#hidden-devices-on-a-real-fpga), with nine pairs of delays of both real pins, by nine.s of round five | [53054202688](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53054202688) |
 | [made.csv](signals/made.csv) | made traffic from seeds 9000 to 9047 by nine.s of round two | [52339958698](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52339958698) |
 | [made_third.csv](signals/made_third.csv) | same cases by nine.s of round three | [52405404128](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52405404128) |
 | [made_copy.csv](signals/made_copy.csv) | same cases by nine.s of round two on our C copy | |
