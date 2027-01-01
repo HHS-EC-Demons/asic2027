@@ -3,7 +3,7 @@ name: invented
 # plays protocols nobody planned, a change of invented/plan starts this
 on:
   push:
-    branches: [invented]
+    branches: [invented, stops]
     paths:
       - invented/plan
       - .github/workflows/invented.yaml
