@@ -2,7 +2,7 @@
 
 `board/` builds our unchanged chip with all 14 slots for three FPGA boards. One file per board holds a bitstream, our programs and a script, which loads this chip, runs up to 36 physical checks, saves a raw log, draws recorded levels with decoded bytes and prints one table. Four lamps on each board show every name and digit in binary, highest bit left on an Acorn, with 1 to 9 for `uart`, `spi`, `i2c`, `usb`, `ethernet`, `jtag`, `swd`, `ps2` and `can`, or 0 for no name, and with 10 for a drawing which is no digit and 15 for no answer.
 
-Our chip ran on hardware seven times on December 29 and 30, 2026, at 60 MHz on four public Acorn boards. [Our seventh run](#result-of-our-seventh-run) passed all 29 checks whose parts are there, and 8 more had no part. There OpenOCD, a stock debugger, filled memory behind our chip and read this memory back over two real wires, Linux and our chip each named 40 of 40 infrared codes of the other, and Linux' own drivers sent colours to our chip and counted turns of a knob which our chip played. [Causes](#runs-on-hardware) of all misses in earlier runs are known. In each of our last three runs our chip heard [8,640 hidden devices](#hidden-devices-on-a-real-fpga), drawn by a public lottery, and with all wires inside this FPGA all 8,640 answers equal our simulation in name, wires, rate and every word. On December 31 three of these boards also [learned 946 of 1,000 languages](#result-of-this-draw) by listening alone, drawn by a public lottery after everything was frozen, and our learner crashed on one. Line 1 of each raw log says HARDWARE or SIMULATION. Before a simulation starts, [`readback.py`](../board/sim/readback.py) turns each finished bitstream back into a circuit, bit by bit with [prjxray's database](https://github.com/openXC7/prjxray-db), so our checks run on exactly those bits a board gets.
+Our chip ran on hardware eight times from December 29, 2026 to January 1, 2027, at 60 MHz on five public Acorn boards. [Our eighth run](#result-of-our-eighth-run) passed all 30 checks whose parts are there, and 8 more had no part. There OpenOCD, a stock debugger, filled memory behind our chip and read this memory back over two real wires, Linux and our chip each named 40 of 40 infrared codes of the other, and Linux' own drivers sent colours to our chip and counted turns of a knob which our chip played. [Causes](#runs-on-hardware) of all misses in earlier runs are known. In each of our last four runs our chip heard [8,640 hidden devices](#hidden-devices-on-a-real-fpga), drawn by a public lottery, and with all wires inside this FPGA all 8,640 answers equal our simulation in name, wires, rate and every word. On December 31 three of these boards also [learned 946 of 1,000 languages](#result-of-this-draw) by listening alone, drawn by a public lottery after everything was frozen, and our learner crashed on one. Line 1 of each raw log says HARDWARE or SIMULATION. Before a simulation starts, [`readback.py`](../board/sim/readback.py) turns each finished bitstream back into a circuit, bit by bit with [prjxray's database](https://github.com/openXC7/prjxray-db), so our checks run on exactly those bits a board gets.
 
 ![14 drawings as a real board got these over a serial wire in our third run, each above a camera picture of four lamps and an answer of our chip, all 14 right](bench/digits_20261229_140135.svg)
 
@@ -107,14 +107,14 @@ python3 bench_basys3.pyz --find
 
 `--list` prints a fixed rule for each check, and a failed check stays in its raw log. Simulated results come from circuits read back from our bitstreams, first from an Acorn at 60 MHz in [run 52525283846](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52525283846), whose bitstream equals our one on hardware, and else from an Arty or a Basys 3 at 30 MHz in [run 52480414499](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52480414499), where flash, Ethernet part, Raspberry Pi and laptop are models.
 
-| Check | What a pass means | Result on a read back circuit | Result of our seventh run on an Acorn |
+| Check | What a pass means | Result on a read back circuit | Result of our eighth run on an Acorn |
 |---|---|---|---|
 | `who` | our bitstream runs, with 14 slots and a commit of its own source | 14 slots | 14 slots at 60 MHz, commit 356d6831 |
 | `clock` | our clock generator makes its rate within 1% | 1.0000 s | 1.0000 s |
 | `memory` | all 1,535 words of our memories keep random bits | 0 words wrong | 0 words wrong |
 | `wires` | each wire ends where its bench says | 24 pins and 21 GPIO follow, JC1 and JC2 crossed | 2 pins and 2 GPIO follow |
 | `loop` | `uart_tx` and `uart_rx` talk over a real wire | 0 bytes wrong, over a wire from JA1 to JB1 | 0 bytes wrong, over one pin of this board, no wire found |
-| `edges` | edges of `uart_tx` and `spi_ctrl` leave on their exact clocks, by a recorder inside this FPGA | 92 serial and 256 SPI edges, none off | 102 serial and 256 SPI edges, none off |
+| `edges` | edges of `uart_tx` and `spi_ctrl` leave on their exact clocks, by a recorder inside this FPGA | 92 serial and 256 SPI edges, none off | 100 serial and 256 SPI edges, none off |
 | `pads` | a pin of this FPGA delays rises and falls by at most 1 clock against each other | rises 1 clock apart, falls 0 clocks apart | rises 1 clock apart, falls 0 clocks apart |
 | `reply` | `flash_guess` answers a status command in at most 7 clocks at 60 MHz, where `flash_plain` takes 24 | 5 clocks or 83 ns, flash_plain 24 clocks or 400 ns, in [run 52744994669](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52744994669) | 5 clocks or 83 ns, flash_plain 24 clocks or 400 ns |
 | `serial` | a serial chip with a clock of its own swaps bytes with our chip at 6 rates up to 921,600 baud | 0 bytes wrong | 0 bytes wrong |
@@ -125,8 +125,8 @@ python3 bench_basys3.pyz --find
 | `phy` | `mdio_ctrl` reads both ids of a real Ethernet part | address 1, id 2000 5c90 | no such part |
 | `usb` | a laptop takes `usb_kbd` for a keyboard, and turns its light on and off | found, light went on and off | no such part |
 | `ps2` | `ps2_host` talks with a real keyboard | echo right, 4 light commands taken | no such part |
-| `i2c` | `i2c_regs` answers an I2C controller of a Raspberry Pi | 0 of 10 wrong at 100 kHz | 0 of 100 wrong at 100 kHz, 2 pulses of at most 50 ns had no effect |
-| `eeprom` | `i2c_eeprom` keeps an image which a Raspberry Pi writes in pages | 24 bytes equal, busy 5 times | 256 bytes equal, busy 188 times, 0 pulses of at most 50 ns had no effect |
+| `i2c` | `i2c_regs` answers an I2C controller of a Raspberry Pi | 0 of 10 wrong at 100 kHz | 0 of 100 wrong at 100 kHz, 17 pulses of at most 50 ns had no effect |
+| `eeprom` | `i2c_eeprom` keeps an image which a Raspberry Pi writes in pages | 24 bytes equal, busy 5 times | 256 bytes equal, busy 190 times, 10 pulses of at most 50 ns had no effect |
 | `spi` | `spi_regs` answers an SPI controller of a Raspberry Pi | 0 of 8 frames wrong | no such wires |
 | `flash-copy` | `flash_guess`, still with six guesses, works as a flash of a Raspberry Pi | id 010215, 32 bytes equal by two read commands | no such wires |
 | `jtag` | OpenOCD, a stock debugger, finds `jtag_tap` | id 0x4ba09477 | no such wires |
@@ -135,18 +135,18 @@ python3 bench_basys3.pyz --find
 | `played` | `nine` names all nine contest protocols, whose levels this FPGA plays on its own pins | 36 of 36 senders of 9 protocols | can 4 of 4, ethernet 4 of 4, i2c 4 of 4, jtag 4 of 4, ps2 4 of 4, spi 4 of 4, swd 4 of 4, uart 4 of 4, usb 4 of 4 |
 | `listen` | `identify` names and reads talk between a Raspberry Pi and a real flash | flash id 012018, 16 bytes heard right | no such wires |
 | `digits` | `number` names drawn digits which arrive by serial line | 14 of 14 right | drawings 14 of 14 |
-| `capture` | a Raspberry Pi decodes bytes of our chip from edges on a wire | 32 bytes decoded, a serial bit takes 104.167 us | 48 bytes decoded, a serial bit takes 104.196 us |
-| `swd` | OpenOCD finds `swd_mem` over two wires, fills its memory and reads all back | id 0x2ba01477, 32 bytes, none wrong, in [run 52706516143](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52706516143) | id 0x2ba01477, 224 bytes written and read with none wrong, clock near 833 kHz |
-| `linux-eeprom` | Linux driver `at24` takes `i2c_eeprom` for a 24c02 and writes 32 bytes | not simulated | 32 bytes equal, 0 pulses of at most 50 ns had no effect |
-| `linux-1wire` | Linux driver `w1_therm` reads 21.5 degrees from `ds18b20` | not simulated | 28-0000b4c5d6e7, 21.5 degrees 3 times, 2 pulses of at most 50 ns had no effect |
+| `capture` | a Raspberry Pi decodes bytes of our chip from edges on a wire | 32 bytes decoded, a serial bit takes 104.167 us | 48 bytes decoded, a serial bit takes 104.198 us |
+| `swd` | OpenOCD finds `swd_mem` over two wires, fills its memory and reads all back | id 0x2ba01477, 32 bytes, none wrong, in [run 52706516143](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52706516143) | id 0x2ba01477, 224 bytes written and read with none wrong, clock near 845 kHz |
+| `linux-eeprom` | Linux driver `at24` takes `i2c_eeprom` for a 24c02 and writes 32 bytes | not simulated | 32 bytes equal, 4 pulses of at most 50 ns had no effect |
+| `linux-1wire` | Linux driver `w1_therm` reads 21.5 degrees from `ds18b20` | not simulated | 28-0000b4c5d6e7, 21.5 degrees 3 times, 9 pulses of at most 50 ns had no effect |
 | `linux-dht` | Linux driver `dht11` reads 21.5 degrees from `dht22_sensor` | not simulated | 21.5 degrees, 45.3 percent |
 | `linux-remote` | Linux names codes of four infrared remotes, and our four receivers name codes Linux sends | not simulated here, but [beside another Linux](partners.md) | 40 of 40 codes named by Linux and 40 of 40 by our receivers, 10 for each remote both ways |
 | `linux-lights` | `ws2812_rx` hears colours for 5 lights from a Linux driver | not simulated | pictures 10 of 10 |
 | `linux-knob` | Linux driver `rotary-encoder` counts turns which `encoder` plays | not simulated | turns 10 of 10 |
-| `lottery` | `nine` gives same answers as in simulation for [thousands of hidden devices](#hidden-devices-on-a-real-fpga) | 27 of 27 answers equal | 8,625 of 8,640 answers equal, 7,708 right, 929 without a name, 3 wrong, 1,501 a minute, pins 01/01, 15 of 15 different ones where both real pins move at once |
-| `lottery-inside` | same devices with all four wires inside this FPGA, where no pad adds a delay | in simulation 27 of 27 equal | 8,640 of 8,640 answers equal, 7,769 right, 870 without a name, 1 wrong, 1,524 a minute, pins 11/11 |
+| `lottery` | `nine` gives same answers as in simulation for [thousands of hidden devices](#hidden-devices-on-a-real-fpga) | 27 of 27 answers equal | 8,634 of 8,640 answers equal, 7,698 right, 941 without a name, 1 wrong, 1,529 a minute, pins 01/01, 6 of 6 different ones where both real pins move at once |
+| `lottery-inside` | same devices with all four wires inside this FPGA, where no pad adds a delay | in simulation 27 of 27 equal | 8,640 of 8,640 answers equal, 7,749 right, 890 without a name, 1 wrong, 1,541 a minute, pins 11/11 |
 | `pair` | two of our chips inside one FPGA speak [1,000 protocols of a lottery](#two-of-our-chips-in-one-fpga) with each other | needs another bitstream | needs another bitstream, and [951 of 1,000](#result-of-two-chips-on-a-real-board) new ones work there |
-| `learn` | our chip hears two strangers speak [languages of a public lottery](#languages-our-chip-learns-by-ear), a program writes each down, and our chip then takes both sides | not played yet | not played yet |
+| `learn` | our chip hears two strangers speak [languages of a public lottery](#languages-our-chip-learns-by-ear), a program writes each down, and our chip then takes both sides | not played yet | 103 of 112 languages of practice learned and spoken on both sides, 9 stop at a limit of our compiler |
 
 A check without its part is skipped. So `phy` needs an Arty, `ps2` a Basys 3, `usb` one of both, `i2c`, `eeprom`, `capture`, `swd` and all checks with a name from `linux-` a Raspberry Pi on our wires, and `spi`, `flash-copy`, `jtag` and `listen` an Arty at ps1.
 
@@ -215,6 +215,18 @@ We push these rules before this run, to publish its log whatever comes out. Our 
 | Board | whichever of acorn-willow, acorn-sycamore, acorn-holly and acorn-olive is free |
 | Tries | a first run which loads our chip counts |
 
+### Result of our eighth run
+
+This run used acorn-olive, a board none of our seven runs had, on January 1, 2027 at 11:30 UTC, and [its raw log](bench/bench_acorn_20270101_113044.log) has each answer. All 30 checks whose parts are there passed in 25 minutes.
+
+| Check | Result |
+|---|---|
+| `nine` | passed, since our repaired program named 19 of 19 real senders and lost no byte after a name |
+| `played` | passed with 36 of 36 senders of nine protocols |
+| `lottery-inside` | passed with 8,640 of 8,640 new answers equal |
+| `lottery` | passed with 8,634 of 8,640 new answers equal over two real pins, and all 6 others belong to devices whose two real pins move at one clock |
+| `learn` | passed, since our chip and our learner learned 103 of 112 languages of practice, and 9 stop at a limit of our compiler |
+
 ## Hidden devices on a real FPGA
 
 `lottery` plays devices of our [larger blind test](signals.md#larger-blind-test) into our chip on a real FPGA, and compares each answer with a simulation of equal levels and equal delays. We fixed these rules before any run of this check on hardware.
@@ -270,7 +282,7 @@ All 8,640 devices take 5.55 minutes on a serial line at 1 Mbaud, which is 1,558 
 
 ### Result on a real board
 
-Our fifth run played all 8,640 devices twice on December 30, 2026, and [its raw log](bench/bench_acorn_20261230_054236.log) has each answer. With all four wires inside this FPGA all 8,640 answers equal our simulation, each in name, wires, rate, count of words and a hash of all words. Over two real pins 8,638 do, and both others belong to devices whose two real pins move at one clock. Our sixth run did the same on [the board of our fourth one](bench/bench_acorn_20261230_124748.log), with all 8,640 equal inside this FPGA and 8,626 over two real pins, where all 14 others belong to such devices too. In [our seventh run](bench/bench_acorn_20261230_141741.log), on the board of our fifth one, again all 8,640 equal inside this FPGA and 8,625 over two real pins, and all 15 others belong to such devices.
+Our fifth run played all 8,640 devices twice on December 30, 2026, and [its raw log](bench/bench_acorn_20261230_054236.log) has each answer. With all four wires inside this FPGA all 8,640 answers equal our simulation, each in name, wires, rate, count of words and a hash of all words. Over two real pins 8,638 do, and both others belong to devices whose two real pins move at one clock. Our sixth run did the same on [the board of our fourth one](bench/bench_acorn_20261230_124748.log), with all 8,640 equal inside this FPGA and 8,626 over two real pins, where all 14 others belong to such devices too. In [our seventh run](bench/bench_acorn_20261230_141741.log), on the board of our fifth one, again all 8,640 equal inside this FPGA and 8,625 over two real pins, and all 15 others belong to such devices. [Our eighth run](#result-of-our-eighth-run) did this with our repaired program and its new answers.
 
 | Protocol | Devices | Right | No name | Wrong | Equal over two real pins | Equal with all wires inside |
 |---|---|---|---|---|---|---|
@@ -322,7 +334,7 @@ We changed these rules after our fourth run, and pushed both before our fifth on
 
 ### Answers of our repaired program
 
-Our seven runs all played `programs/nine.s` of commit adecd80, and we repaired this program twice since, in [round four](signals.md#round-four) and [round five](signals.md#round-five). So [lottery.csv](../board/lottery.csv) now holds 12,234 answers of commit 58235dbc from [run 53099252057](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53099252057), and a next run on a board counts against these. No board has played this commit yet.
+Our first seven runs all played `programs/nine.s` of commit adecd80, and we repaired this program twice since, in [round four](signals.md#round-four) and [round five](signals.md#round-five). So [lottery.csv](../board/lottery.csv) now holds 12,234 answers of commit 58235dbc from [run 53099252057](https://github.com/HHS-EC-Demons/asic2027/actions/runs/53099252057), and our eighth run on a board counted against these. With all four wires inside this FPGA all 8,640 answers were equal, and over two real pins 8,634.
 
 This table has delays of our first Acorn, and levels end after 4,096 changes as above. Answers of a9a14c1 come from [run 52996745711](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52996745711).
 
@@ -482,6 +494,7 @@ These languages come from a seed of ours, so results here only told us what to r
 | December 31, 07:26 | 311 | 284 | 5 | 1 | 0 | 6 | 15 | 284 of 284 | [072639](bench/bench_acorn_20261231_072639.log) |
 | December 31, 14:52 | 331 | 303 | 4 | 2 | 1 | 0 | 21 | 303 of 303 | [145218](bench/bench_acorn_20261231_145218.log) |
 | December 31, 15:33 | 52 | 50 | 0 | 1 | 0 | 0 | 1 | 50 of 50 | [153347](bench/bench_acorn_20261231_153347.log) |
+| January 1, 11:45, in our eighth run | 112 | 103 | 0 | 0 | 0 | 0 | 9 | 103 of 103 | [113044](bench/bench_acorn_20270101_113044.log) |
 
 Our chip heard 5,713 exchanges with 1,050,268 level changes in our first visit, where 60 languages took 259 s, 6,226 exchanges with 1,007,587 level changes in our second one, 27,487 exchanges with 5,116,744 level changes in our third one, where 311 languages took 25 minutes, and 31,288 exchanges with 5,329,725 level changes in our fourth one, where 331 languages took 26 minutes. Verdicts here stay as each log has them, also where we found a fault of our own scripts later.
 
@@ -584,7 +597,7 @@ On January 1, 2027 at 02:54 UTC our file began on board `pi3`, and its first loo
 
 ## Runs on hardware
 
-Run 1 used one Acorn CLE-215+ beside a Raspberry Pi 5 at fpgas.online, runs 2 and 3 used another one, runs 4 and 6 a third one and runs 5 and 7 a fourth one. All had a same bitstream of [run 52345069648](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52345069648) and rules fixed before.
+Run 1 used one Acorn CLE-215+ beside a Raspberry Pi 5 at fpgas.online, runs 2 and 3 used another one, runs 4 and 6 a third one, runs 5 and 7 a fourth one and run 8 a fifth one. All had a same bitstream of [run 52345069648](https://github.com/HHS-EC-Demons/asic2027/actions/runs/52345069648) and rules fixed before.
 
 | Run | Start, UTC | Passed | Failed | Hung | Never started | No part there | Raw log |
 |---|---|---|---|---|---|---|---|
@@ -595,6 +608,7 @@ Run 1 used one Acorn CLE-215+ beside a Raspberry Pi 5 at fpgas.online, runs 2 an
 | 5 | December 30, 05:42 | 25 | 0 | 0 | 0 | 8 | [054236](bench/bench_acorn_20261230_054236.log) |
 | 6 | December 30, 12:47 | 27 | 2 | 0 | 0 | 8 | [124748](bench/bench_acorn_20261230_124748.log) |
 | 7 | December 30, 14:17 | 29 | 0 | 0 | 0 | 8 | [141741](bench/bench_acorn_20261230_141741.log) |
+| 8 | January 1, 11:30 | 30 | 0 | 0 | 0 | 8 | [113044](bench/bench_acorn_20270101_113044.log) |
 
 No cause lies in `src`, which is unchanged since before our first run. Causes lie in our programs, in our script and in how a real wire differs from a simulated one.
 
@@ -634,5 +648,4 @@ A next run has to answer these points.
 
 | Point | Checks |
 |---|---|
-| a serial line without pauses is not read upside down | `nine` |
 | an Arty or a Basys 3 works as well, with an Ethernet part, a USB cable, a keyboard, SPI of a Raspberry Pi and OpenOCD | `phy`, `usb`, `ps2`, `spi`, `flash-copy`, `jtag`, `listen`, `swd` |
