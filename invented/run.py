@@ -80,7 +80,7 @@ def bench(i, text, wrong):
 def simple(text):
     """whether our compiler needs no tight program for it"""
     try:
-        return all(describe.write(text, role, (False,)) for role in ROLES)
+        return all(describe.write(text, role, (0,)) for role in ROLES)
     except Limit:
         return False
 

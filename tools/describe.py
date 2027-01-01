@@ -19,6 +19,8 @@ MEMORY = range(288, 512)        # words free for a program, pages of slots nobod
 TAPE = 480                      # changes our tape holds, less a few
 HOST = 260                      # clocks a host takes for a word once a queue is full
 ACTS = {"+": "add", "-": "sub", "^": "xor"}
+EARLY, LAND = 2, 3              # a device with a clock leaves its tape one edge before its answer, or before a last bit of a request
+TRIES = 0, 1, EARLY, LAND       # a simplest program comes first, then one which counts each clock
 
 
 class Run:
@@ -33,9 +35,11 @@ class Run:
 class Maker:
     """collects lines of a program, and `path`, its steps in time"""
 
-    def __init__(self, sheet, role, turn=0.5, boost=False, ahead=12, helped=False, tight=False):
+    def __init__(self, sheet, role, turn=0.5, boost=False, ahead=12, helped=False, tight=0):
         self.s, self.role, self.turn, self.boost, self.ahead = sheet, role, turn, boost, ahead
-        self.tight = tight              # a program for a protocol which a simpler one cannot play
+        self.tight = tight              # above 0 for a protocol which a simpler program cannot play, see TRIES
+        self.rest = ""                  # loads an answer but for its first bit, which goes out while a device lands
+        self.landed = False             # a device is back on pads before its request has ended
         self.helped = helped            # a second thread makes words of an answer
         self.made, self.extra, self.side = set(), [], []
         self.lines, self.path, self.have, self.labels = [], [], {}, 0
@@ -405,9 +409,19 @@ class Maker:
 
     def match(self, f):
         """a check in x is compared bit by bit as it comes in, so nothing is left to do after its last bit"""
+        cuts, low = self.pieces(f), self.s.low_first
         self.op("mov y, x")
-        for at, n, par in self.pieces(f):
+        for at, n, par in cuts:
+            if self.tight == LAND and cuts[1:] == [(0, 0, True)] and lands(self):       # a last bit is a parity bit alone
+                self.op("mov io, y")
+                self.piece(f, None, *cuts[1])
+                land(self, n, 0)
+                return
             self.piece(f, None, at, n, par)
+            if self.tight == LAND and (at, n, par) == cuts[-1] and lands(self):
+                self.op("mov io, q" if low else "shr io, q, 1")
+                land(self, n + par - 1, n + par - 1 if low else 0)
+                return
             self.op(f"mov {self.code.held}, q")
             self.lose("p", "q")
             self.code.same(n + par)
@@ -470,9 +484,16 @@ class Maker:
         if self.code.turned:
             self.op(f"xor q, {(1 << n + par) - 1}")
 
-    def give(self, fields, due=0):
-        """fields of a frame go out, `due` is a time for its first number if it has one of its own"""
+    def give(self, fields, due=0, rest=None):
+        """fields of a frame go out, `due` is a time for its first number if it has one of its own
+
+        `rest` loads all but a first bit of this number, if that bit is out"""
         def say(n, load, due):
+            nonlocal rest
+            if rest:
+                n, load, rest = n - 1, rest, None
+                if not n:
+                    return
             self.code.say(n, load, *([due] if due != 0 else []))
         for f in fields:
             cuts = self.pieces(f)
@@ -489,7 +510,7 @@ class Maker:
                     say(c[1] + c[2], lambda reg, place=place: self.op(f"ld {reg}, {place}"), due)
                     due = 0
             if f.times:
-                self.loop(f, body, (lambda: body(due)) if due != 0 else None)
+                self.loop(f, body, (lambda: body(due)) if due != 0 or rest else None)
             else:
                 body(due)
             due = 0
@@ -707,6 +728,8 @@ def device(m):
     else:
         inside = c.still()[0] * (1 + s.error)       # a rest longer than any within a frame
         least = (inside + s.gap) / 2 if 0 < inside < s.gap else 0.7 * s.gap
+        if m.tight == LAND:         # a clock may have stopped within an answer
+            m.op(f"pin {c.talk_on}, off")
         c.quiet(least)
         left = gap - least * c.t
     c.settle()
@@ -722,7 +745,8 @@ def device(m):
     c.body()
     m.take(s.send, m.run)
     m.path.append(("asked",))
-    c.finish()
+    if not m.landed:
+        c.finish()
     if s.reply:
         reply(m)
         m.op("mode tape")           # nothing is missed while values go to a host
@@ -733,6 +757,60 @@ def device(m):
     m.lines += m.extra
 
 
+def lands(m):
+    """whether a device can be back on pads before a last bit of a request, and an answer right behind it needs its first word"""
+    f = m.s.reply[0] if m.role == "device" and m.s.code == "clock" and m.s.reply else None
+    return f and m.counted and (m.s.after[0] > 0 or f not in m.made and (not f.times or m.s.words(f)[0] > 0))
+
+
+def land(m, n, place):
+    """n bits of a request have to be as in io, and a last one as in q at this place, before which a device goes back to pads
+
+    so nothing is left to do after that bit but to load an answer, and if this starts at once its first bit goes out
+    within that same burst, so each level of both bits has lines of its own"""
+    s, c, low = m.s, m.code, m.s.low_first
+    f, now, on = s.reply[0], not s.after[0], m.name("on")
+    cut = m.pieces(f)[0]
+    top, known = 0 if low else cut[1] + cut[2] - 1, f.value is not None and not f.times
+
+    def each(reg, bit, then):
+        one, path, have = m.name("one"), m.path, m.have
+        m.op(f"bset {reg}, {bit}, {one}")
+        path = list(m.path)
+        for level in (0, 1):
+            m.path, m.have = list(path), dict(have)
+            if level:
+                m.lines.append(f"{one}:")
+            then(level)
+
+    def last(act):
+        def bits(level):
+            m.set("p", c.hold)
+            c.same(n)
+            m.wire(**{"in": m.wired("uio", "data"), "ck": m.wired("uio", "clock"), "out": c.talk_on})
+            m.mode(*c.tx(), "" if s.select else "limit")
+            m.drive(f"do 1 {{ {c.take}: is{level} ; {c.shift}: {act} }}", c.soonest(2))
+            m.op(f"jmp {on}")
+        each("q", place, bits)
+
+    m.lose("p", "q")
+    if not now:
+        last("")
+    elif known:
+        v = m.constant(f, cut)
+        m.rest = f"mov io, {v >> 1 if low else v}"
+        last(f"d{v >> top & 1}")
+    else:
+        m.rest = f"ld io, {m.sent[f][0]}"
+        m.op(f"ld p, {m.sent[f][0]}")
+        if low:
+            m.rest = f"ld io, [{m.cell('rest')}]"
+            m.op("shr y, p, 1", f"st y, [{m.cell('rest')}]")
+        each("p", top, lambda level: last(f"d{level}"))
+    m.lines.append(f"{on}:")
+    m.landed = True
+
+
 def reply(m):
     """a device answers"""
     s, c = m.s, m.code
@@ -740,20 +818,28 @@ def reply(m):
         m.ready(s.reply)
     a, b = s.after
     if s.code == "clock":
-        if a:
-            m.set("p", max(2, c.T // 4))
-        late = 1                    # a first of these edges comes after half a clock
-        early = m.tight and a > 1   # then a last one comes on a pad, and wires change before
-        for k in chunks(a - early):
-            m.hear(f"do {k} {{ {c.shift}: }}", c.soonest(2 * k - late))
-            late = 0
-        m.wire(ck=m.wired("uio", "clock"), out=c.talk_on)
-        m.mode(*c.tx())
-        if early:
-            m.drive(f"do 1 {{ {c.shift}: }}", c.soonest(2))
-        m.give(s.reply, due=c.soonest(2 if a else 1))
-        m.set("p", max(2, c.T // 4))
-        m.drive(f"do 1 {{ {c.take}: ; p: dz }}", c.soonest(1))
+        hold = c.hold if m.tight else max(2, c.T // 4)
+        if m.landed:                # one edge has passed
+            for k in chunks(max(a - 1, 0)):
+                m.drive(f"do {k} {{ {c.shift}: }}", c.soonest(2), clocks=c.soonest(2 * k))
+        else:
+            if a:
+                m.set("p", hold)
+            late = 1                # a first of these edges comes after half a clock
+            early = m.tight == EARLY    # a last one comes on a pad, and wires change before
+            for k in chunks(a - early):
+                m.hear(f"do {k} {{ {c.shift}: }}", c.soonest(2 * k - late))
+                late = 0
+            m.wire(ck=m.wired("uio", "clock"), out=c.talk_on)
+            m.mode(*c.tx())
+            if early:
+                m.drive(f"do 1 {{ {c.shift}: }}", c.soonest(2))
+        m.give(s.reply, due=c.soonest(2 if a else 1) if not m.rest else 0, rest=m.rest and (lambda reg: m.op(m.rest)))
+        m.set("p", hold)
+        if m.tight:                 # a master takes this bit half a clock later, and a wire is free before a next one
+            m.drive("do 1 { p: dz }", hold)
+        else:
+            m.drive(f"do 1 {{ {c.take}: ; p: dz }}", c.soonest(1))
         return
     if m.boost:
         m.play(8)
@@ -1052,7 +1138,7 @@ def timing(m, counts):
     return now["worst"]
 
 
-def write(text, role, tries=(False, True)):
+def write(text, role, tries=TRIES):
     """returns a program for one role and polynomials for a host to load, a tight one only if no simpler one will do"""
     s = Sheet(text)
     if role not in ("controller", "device"):
@@ -1062,14 +1148,15 @@ def write(text, role, tries=(False, True)):
     room = s.after[1] - s.after[0] if device_only else 0
     turns = (0.5, 0.8, 1 - 0.25 / room, 1 - 0.1 / room, 1.0) if room else (0.5,)        # an edge strays by 0.1 bits
     helps = (False, True) if device_only and any(f.times for f in s.reply) else (False,)
-    for tight, helped, boost, turn, ahead in product(tries, helps, (False, True), turns,
+    early = device_only and s.code == "clock" and s.after[0] > 1
+    for tight, helped, boost, turn, ahead in product([k for k in tries if k != EARLY or early], helps, (False, True), turns,
                                                      (12, 20, 30) if device_only else (12,)):
         try:
             m = Maker(s, role, turn, boost, ahead, helped, tight)
             if boost and m.speed == 8:
                 continue
             (controller if role == "controller" else device)(m)
-            if helped and not m.side:
+            if helped and not m.side or tight == LAND and not m.landed:
                 continue
             most = max(s.counts())
             for count in s.counts():
