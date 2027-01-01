@@ -168,6 +168,7 @@
     newer <= h_mem | t_ack;
   end
   always @* if (past & rst_n) begin
+    on_its_way : assert (regs[2:0] == {m_host, x_v & x_host & ~x_copy, d_v & d_host & ~d_copy} & words[0] == (h_mrd | h_trd));
     answers_in_time : assert (h_done == (words[1] | regs[3]));
     if (words[1] & ~regs[3] & ~newer) empty_or_not : assert (h_valid == full[1]);
     if (regs[3]) registers_are_valid : assert (h_valid);
