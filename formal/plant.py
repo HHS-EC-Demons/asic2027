@@ -109,7 +109,7 @@ HOST = [
     ("read word of 15 bits", "host.v", "if (cnt == 5'd23) begin", "if (cnt == 5'd22) begin"),
     ("write word of 15 bits", "host.v", "else if (cnt == 5'd15) begin", "else if (cnt == 5'd14) begin"),
     ("address stays on a write", "host.v", "if (h_imem | h_dmem_wr | h_poly)", "if (h_imem | h_poly)"),
-    ("address steps on a queue", "host.v", "if (h_imem | h_dmem_wr | h_poly)", "if (h_imem | h_dmem_wr | h_poly | h_push)"),
+    ("address stays on a program", "host.v", "if (h_imem | h_dmem_wr | h_poly)", "if (h_dmem_wr | h_poly)"),
     ("address stays on a read", "host.v", "cnt <= 5'd0;\n              h_addr <= h_addr + 10'd1;", "cnt <= 5'd0;"),
     ("address of a frame before", "host.v", "h_addr <= 10'd0;\n            {h", "{h"),
     ("select leaves a count", "host.v", "ph   <= 2'd0;\n        cnt  <= 5'd0;", "ph   <= 2'd0;"),
